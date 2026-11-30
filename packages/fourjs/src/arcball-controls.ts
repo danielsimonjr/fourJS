@@ -14,6 +14,24 @@ type Pointer = Event & {
   button: number;
   isPrimary?: boolean;
 };
+/** Shared animation clock for browser frames, deterministic replay or a host render loop. */
+export interface ArcballClock {
+  now(): number;
+  request(callback: (time: number) => void): number;
+  cancel(id: number): void;
+}
+function browserClock(): ArcballClock | undefined {
+  const host = globalThis as typeof globalThis & {
+    requestAnimationFrame?: (f: (time: number) => void) => number;
+    cancelAnimationFrame?: (id: number) => void;
+  };
+  if (host.requestAnimationFrame && host.cancelAnimationFrame)
+    return {
+      now: () => performance.now(),
+      request: (f) => host.requestAnimationFrame!(f),
+      cancel: (id) => host.cancelAnimationFrame!(id),
+    };
+}
 type Click = { x: number; y: number; time: number };
 /** Controls a camera with a virtual ball, using picked scene surfaces as orbit pivots. */
 export class ArcballControls {
@@ -23,6 +41,50 @@ export class ArcballControls {
   enableZoom = true;
   rotateSpeed = 1;
   scaleFactor = 1.1;
+  enableAnimations = true;
+  /** Focus transition duration in milliseconds. */
+  focusAnimationTime = 500;
+  /** Angular deceleration, in radians per second squared. */
+  dampingFactor = 25;
+  /** Maximum release angular speed in radians per second. */
+  wMax = 20;
+  #frame?: number;
+  #rotating = false;
+  #motionTime = 0;
+  #angle = 0;
+  #speed = 0;
+  #previousSpeed = 0;
+  readonly #lastCursor = new Vector3();
+  readonly #releaseAxis = new Vector3();
+  /** Whether the rings should use their active opacity. */
+  get rotating() {
+    return this.#rotating;
+  }
+  /** Parent-space radius of the visible orbit rings at the current projection and zoom. */
+  get gizmoRadius() {
+    return this.#radius() / this.camera.zoom;
+  }
+  #stop() {
+    if (this.#frame !== undefined) this.clock?.cancel(this.#frame);
+    this.#frame = undefined;
+    this.#rotating = false;
+  }
+  #animate(step: (elapsed: number) => boolean) {
+    const clock = this.clock!;
+    let start: number | undefined;
+    const tick = (time: number) => {
+      this.#frame = undefined;
+      start ??= time;
+      if (
+        this.enabled &&
+        this.enableAnimations &&
+        step(Math.max(0, time - start))
+      )
+        this.#frame = clock.request(tick);
+      else this.#rotating = false;
+    };
+    this.#frame = clock.request(tick);
+  }
   readonly #hits: PickHit[] = [];
   readonly #first = new Vector3();
   readonly #current = new Vector3();
@@ -39,6 +101,7 @@ export class ArcballControls {
     readonly candidates: () => readonly Pickable[],
     target = new Vector3(),
     surface?: MapControlSurface,
+    readonly clock: ArcballClock | undefined = browserClock(),
   ) {
     camera.lookAt(target);
     const pivot = camera.parent
@@ -54,6 +117,7 @@ export class ArcballControls {
   }
   /** Positions the view around a world point while preserving its orientation. */
   focus(point: Vector3): void {
+    this.#stop();
     const c = this.camera;
     if (c.parent) worldToLocal(c.parent, point, this.rig.target);
     else this.rig.target.copy(point);
@@ -73,7 +137,27 @@ export class ArcballControls {
       this.camera.projectionDepthRange,
     )[0];
     if (!hit) return false;
-    this.focus(hit.point);
+    if (!this.enableAnimations || !this.clock || this.focusAnimationTime <= 0)
+      this.focus(hit.point);
+    else {
+      this.#stop();
+      const c = this.camera,
+        from = this.rig.target.clone(),
+        to = c.parent
+          ? worldToLocal(c.parent, hit.point, new Vector3())
+          : hit.point.clone();
+      const zoom = c.zoom,
+        distance = this.rig.distance;
+      this.#animate((elapsed) => {
+        const t = Math.min(1, elapsed / this.focusAnimationTime),
+          amount = 1 - (1 - t) ** 3;
+        this.rig.target.copy(from).lerp(to, amount);
+        c.zoom = zoom;
+        this.rig.distance = distance;
+        this.#zoom(this.enableZoom ? 1 + (this.scaleFactor - 1) * amount : 1);
+        return t < 1;
+      });
+    }
     return true;
   }
   /** Connects pointer drags, double clicks or taps, and wheel zoom. */
@@ -90,6 +174,7 @@ export class ArcballControls {
   }
   /** Releases the viewport and abandons unfinished clicks and drags. */
   disconnect() {
+    this.#stop();
     const s = this.#surface;
     if (!s) return;
     s.removeEventListener("pointerdown", this.#down);
@@ -110,6 +195,7 @@ export class ArcballControls {
     this.#pointer = undefined;
   }
   #cancel = () => {
+    this.#stop();
     this.#reset();
   };
   #zoom(scale: number) {
@@ -123,6 +209,7 @@ export class ArcballControls {
   }
   #wheel = (event: Event) => {
     if (this.enabled && this.enableZoom) {
+      this.#stop();
       event.preventDefault();
       const wheel = event as Event & {
         deltaX: number;
@@ -209,6 +296,12 @@ export class ArcballControls {
       !this.#project(e, this.#first)
     )
       return;
+    this.#stop();
+    this.#rotating = true;
+    this.#motionTime = this.clock?.now() ?? 0;
+    this.#angle = this.#speed = this.#previousSpeed = 0;
+    this.#lastCursor.copy(this.#first);
+    this.#releaseAxis.set(0, 0, 0);
     this.#pointer = e.pointerId;
     this.#press = { x: e.clientX, y: e.clientY, time: e.timeStamp };
     this.#startRotation.copy(this.rig.rotation);
@@ -229,8 +322,9 @@ export class ArcballControls {
       this.#press = this.#last = undefined;
     const axis = this.#axis.copy(this.#first).cross(this.#current);
     this.rig.rotation.copy(this.#startRotation);
+    let angle = 0;
     if (axis.lengthSq() > 0) {
-      const angle = Math.max(
+      angle = Math.max(
         this.#first.distanceTo(this.#current) / this.#radius(),
         this.#first.angleTo(this.#current),
       );
@@ -241,12 +335,53 @@ export class ArcballControls {
         ),
       );
     }
+    if (this.enableAnimations && this.clock) {
+      const now = this.clock.now(),
+        dt = (now - this.#motionTime) / 1000;
+      this.#previousSpeed = this.#speed;
+      this.#speed = dt > 0 ? (angle * this.rotateSpeed - this.#angle) / dt : 0;
+      this.#angle = angle * this.rotateSpeed;
+      this.#motionTime = now;
+      this.#releaseAxis.copy(this.#lastCursor).cross(this.#current).normalize();
+      this.#lastCursor.copy(this.#current);
+    }
     this.rig.applyTo(this.camera);
   };
   #up = (event: Event) => {
     const e = event as Pointer;
     if (e.pointerId !== this.#pointer) return;
     this.#pointer = undefined;
+    this.#rotating = false;
+    const speed = Math.min(
+      this.wMax,
+      Math.abs((this.#previousSpeed + this.#speed) / 2),
+    );
+    if (
+      this.enabled &&
+      this.enableAnimations &&
+      this.clock &&
+      speed > 0 &&
+      this.#releaseAxis.lengthSq() > 0 &&
+      this.clock.now() - this.#motionTime < 120
+    ) {
+      const rotation = this.rig.rotation.clone(),
+        axis = this.#releaseAxis.clone();
+      this.#rotating = true;
+      this.#animate((elapsed) => {
+        const t = elapsed / 1000;
+        if (speed - this.dampingFactor * t <= 0) return false;
+        this.rig.rotation
+          .copy(rotation)
+          .multiply(
+            this.#delta.setFromAxisAngle(
+              axis,
+              -t * (speed - 0.5 * this.dampingFactor * t),
+            ),
+          );
+        this.rig.applyTo(this.camera);
+        return true;
+      });
+    }
     const p = this.#press;
     this.#press = undefined;
     if (!this.enabled || !p || e.timeStamp - p.time > 250) {

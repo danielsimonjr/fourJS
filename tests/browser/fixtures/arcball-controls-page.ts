@@ -12,10 +12,21 @@ import {
 } from "three";
 declare global {
   interface Window {
+    arcAnimate: (active: boolean) => void;
+    arcTick: (time: number) => void;
     arcPose: (orthographic?: boolean) => number[][];
   }
 }
 const surface = document.querySelector("canvas")!;
+let stamp = 0;
+window.arcTick = (t) => {
+  stamp = t;
+  const tasks = [...frames.values()];
+  frames.clear();
+  for (const cb of tasks) cb(t);
+};
+const frames = new Map<number, FrameRequestCallback>();
+let token = 0;
 let cleanup: () => void, pose: () => number[][];
 window.arcPose = (ortho) => {
   if (ortho !== undefined) {
@@ -47,7 +58,25 @@ window.arcPose = (ortho) => {
     ];
     const native = new ArcballControls(c, () => opts, undefined, surface),
       ref = new ReferenceControls(r, surface, scene);
-    ref.enableAnimations = false;
+    native.enableAnimations = ref.enableAnimations = false;
+    window.arcAnimate = (active) => {
+      native.enableAnimations = ref.enableAnimations = active;
+      if (active) {
+        window.requestAnimationFrame = (f) => {
+          const id = ++token;
+          frames.set(id, f);
+          return id;
+        };
+        window.cancelAnimationFrame = (id) => {
+          frames.delete(id);
+        };
+        stamp = performance.now();
+        Object.defineProperty(performance, "now", {
+          configurable: true,
+          value: () => stamp,
+        });
+      }
+    };
     scene.updateMatrixWorld(true);
     pose = () => {
       r.updateMatrixWorld();
