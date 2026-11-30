@@ -475,3 +475,4 @@ export {
   countingSortIndices,
 } from "./gpu-sort.js";
 export { WebgpuDepthCube } from "./depth-cube.js";
+export { copyWebgpuTextureRegion } from "./texture-region-copy.js";

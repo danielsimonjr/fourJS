@@ -151,6 +151,8 @@ A dedicated worker renders and resizes while the main thread is busy. Chromium v
 | OBB                            | Oriented bounding boxes and spatial queries. [Intersection tests](../packages/math/tests/obb.test.ts)                                                                                                                  |
 | Octree                         | A native triangle hierarchy supports scene collision queries and resolution. The scene fixtures include comparisons against the r187 Octree. [Scene collision tests](../packages/fourjs/tests/scene-collision.test.ts) |
 
+**GPU texture copies.** Both native renderers copy rectangular or layered regions between explicit source and destination mips. Tests compare the copied texels and untouched neighboring texels, layers and mips against r187. [Texture region readbacks](../tests/browser/fixtures/texture-region-copy-page.mjs)
+
 **WebGPU execution.** Native indirect submission, meshlet culling, typed vertex streams, node materials, HDR targets and readback have distinct tests. Public graph expressiveness, material equivalence, device capabilities and private renderer implementation are separate questions. An equivalent WebGL pixel establishes dual-backend behavior only for the exercised feature. Storage/compute and WebXR need their own backend-specific checks. [Indirect drawing](../tests/browser/fixtures/indirect-page.ts) · [WebGPU node materials](../tests/browser/fixtures/webgpu-node-material-page.ts) · [Device tiers](COMPATIBILITY.md)
 
 ### Geometry and guide comparisons through #928
