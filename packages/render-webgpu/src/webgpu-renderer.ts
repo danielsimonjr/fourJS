@@ -2130,6 +2130,7 @@ export class WebgpuRenderer implements Renderer {
           }
           const state = this.#nodeFrame;
           state.fog = this.#fog;
+          state.surfaceHeight = surfaceHeight;
           state.viewProjection = this.#viewProjection;
           state.viewMirrored = viewMirrored;
           state.renderTime = this.renderTime;

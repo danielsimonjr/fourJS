@@ -494,6 +494,18 @@ export class ShaderGraphBuilder {
     return this.push({ kind: "customAttribute", name, type, rate });
   }
 
+  /** Evaluate a scalar or vector per vertex and interpolate it perspective-correctly for fragment shading. */
+  interpolate(value: ShaderOperand): ShaderExpression {
+    return this.push({
+      kind: "interpolate",
+      source: this.expression(value).nodeId,
+    });
+  }
+  /** Lower-left framebuffer pixel coordinates at the fragment center, including viewport offsets. */
+  fragmentPixel(): ShaderExpression {
+    return this.push({ kind: "fragmentPixel" });
+  }
+
   /** Fraction of directional light visible at a world-space position and unit normal. */
   directionalShadow(
     position: ShaderOperand,
