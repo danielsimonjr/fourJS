@@ -129,10 +129,17 @@ export type ShaderBinaryOp =
   | "min"
   | "max"
   | "dot"
+  | "distance"
+  | "cross"
+  | "reflect"
   | "step"
   | "pow"
   | "mod"
   | "atan2";
+
+/** Three-input shader builtins supported on both native backends. */
+export type ShaderTernaryOp =
+  "clamp" | "smoothstep" | "refract" | "faceForward";
 
 /**
  * One operator, as a closed discriminated union — closed for exactly the
@@ -188,6 +195,11 @@ export type ShaderNode =
       readonly op: ShaderBinaryOp;
       readonly left: ShaderNodeId;
       readonly right: ShaderNodeId;
+    }
+  | {
+      readonly kind: "ternary";
+      readonly op: ShaderTernaryOp;
+      readonly inputs: readonly [ShaderNodeId, ShaderNodeId, ShaderNodeId];
     }
   | {
       readonly kind: "mix";
@@ -500,6 +512,9 @@ export function forEachShaderNodeReference(
       visit(node.left);
       visit(node.right);
       return;
+    case "ternary":
+      for (const input of node.inputs) visit(input);
+      return;
     case "mix":
       visit(node.a);
       visit(node.b);
@@ -543,16 +558,28 @@ function binaryResultType(
       "mod",
       "atan2",
       "dot",
+      "distance",
+      "cross",
+      "reflect",
       "step",
     ].includes(op)
   ) {
     refuse(index, `unknown binary operator ${JSON.stringify(op)}`);
   }
-  if (op === "dot") {
-    if (isVector(left) && left === right) {
-      return "float";
-    }
-    refuse(index, `dot needs two vectors of one size; got ${left} · ${right}`);
+  if (op === "cross") {
+    if (left === "vec3" && right === "vec3") return "vec3";
+    refuse(index, "cross needs two vec3 operands");
+  }
+  if (op === "distance") {
+    if (left === right && isScalarOrVector(left)) return "float";
+    refuse(index, "distance needs two scalars or vectors of matching size");
+  }
+  if (op === "dot" || op === "reflect") {
+    if (isVector(left) && left === right) return op === "dot" ? "float" : left;
+    refuse(
+      index,
+      `${op} needs two vectors of one size; got ${left} and ${right}`,
+    );
   }
   if (op === "step") {
     if (isScalarOrVector(right) && (left === right || left === "float")) {
@@ -899,6 +926,42 @@ function analyzeGraph(
         types.push(
           binaryResultType(index, node.op, types[node.left], types[node.right]),
         );
+        break;
+      }
+      case "ternary": {
+        if (node.inputs.length !== 3)
+          refuse(index, "ternary needs three inputs");
+        for (const input of node.inputs)
+          requireReference(input, index, "ternary input");
+        const [a, b, c] = node.inputs.map((input) => types[input]);
+        switch (node.op) {
+          case "clamp":
+          case "smoothstep": {
+            const value = node.op === "clamp" ? a : c;
+            if (
+              !isScalarOrVector(value) ||
+              ![a, b, c].every((t) => t === value || t === "float")
+            )
+              refuse(index, node.op + " needs scalar or matching-width bounds");
+            types.push(value);
+            break;
+          }
+          case "refract":
+          case "faceForward":
+            if (
+              !isVector(a) ||
+              a !== b ||
+              c !== (node.op === "refract" ? "float" : a)
+            )
+              refuse(
+                index,
+                node.op + " has incompatible vector or ratio dimensions",
+              );
+            types.push(a);
+            break;
+          default:
+            refuse(index, "unknown ternary operator");
+        }
         break;
       }
       case "mix": {
@@ -1334,6 +1397,8 @@ export function freezeShaderGraph(graph: ShaderGraph): ShaderGraph {
       Object.freeze(node.value);
     } else if (node.kind === "compose") {
       Object.freeze(node.parts);
+    } else if (node.kind === "ternary") {
+      Object.freeze(node.inputs);
     }
     Object.freeze(node);
   }

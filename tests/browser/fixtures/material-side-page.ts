@@ -1,4 +1,4 @@
-import { planeGeometry } from "@fourjs/geometry";
+import { BufferGeometry, planeGeometry } from "@fourjs/geometry";
 import {
   LitMaterial,
   StandardMaterial,
@@ -6,7 +6,12 @@ import {
   type MaterialSide,
 } from "@fourjs/materials";
 import { Vector3 } from "@fourjs/math";
-import { Mesh, RenderTarget } from "@fourjs/render";
+import {
+  Mesh,
+  RenderTarget,
+  createRenderStatistics,
+  resetRenderStatistics,
+} from "@fourjs/render";
 import {
   WebglRenderer,
   registerStandardPipeline,
@@ -105,7 +110,41 @@ async function probe(backend: "webgl" | "webgpu") {
         shadow.push(await pixel());
       }
     }
-    return { rows, shadow, reflectedView };
+    scene.remove(caster, receiver);
+    const shell = new BufferGeometry({
+      positions: new Float32Array([
+        -1, -1, 0.5, 1, -1, 0.5, 0, 1, 0.5, -1, -1, 0, 0, 1, 0, 1, -1, 0,
+      ]),
+      colors: new Float32Array([
+        1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1,
+      ]),
+    });
+    const glass = new UnlitMaterial({
+      vertexColors: true,
+      transparent: true,
+      side: "double",
+      opacity: 0.5,
+    });
+    const statistics = createRenderStatistics();
+    renderer.statistics = statistics;
+    const mesh = new Mesh(shell, glass);
+    mesh.castShadow = false;
+    scene.add(mesh);
+    const blending = [];
+    try {
+      for (const single of [false, true]) {
+        glass.forceSinglePass = single;
+        resetRenderStatistics(statistics);
+        await pixel();
+        const bytes = new Uint8Array(await renderer.readPixels(target));
+        const i = (8 * 16 + 8) * 4;
+        blending.push([statistics.drawCalls, bytes[i], bytes[i + 2]]);
+      }
+    } finally {
+      shell.dispose();
+      glass.dispose();
+    }
+    return { rows, shadow, reflectedView, blending };
   } finally {
     flat.dispose();
     lit.dispose();

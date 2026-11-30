@@ -192,6 +192,16 @@ export class ShaderFunction {
             values[node.right],
           );
           break;
+        case "ternary": {
+          const [a, b, c] = node.inputs;
+          values[index] = builder.ternary(
+            node.op,
+            values[a],
+            values[b],
+            values[c],
+          );
+          break;
+        }
         case "mix":
           values[index] = builder.mix(
             values[node.a],
