@@ -128,6 +128,20 @@ export function registerGpuReadbackTest(): void {
     expect(r.metallic[0][0]).toBeGreaterThan(0);
     expect(r.metallic[1][0]).toBeGreaterThan(r.metallic[2][0]);
   });
+  test("hardware bounds visibility queries preserve color and count depth-passing samples", async ({
+    page,
+  }, info) => {
+    const results = await page.evaluate(
+      (b) => window.fourBoundsVisibilityProbe!(b as "webgl" | "webgpu"),
+      info.project.name === "webgpu" ? "webgpu" : "webgl",
+    );
+    for (const { first, second, preserved, uncovered } of results) {
+      expect(first).toEqual([true, false, true, true, false, true]);
+      expect(second).toEqual(first);
+      expect(preserved).toBe(true);
+      expect(uncovered).toEqual([true]);
+    }
+  });
   test("depth of field moves focus between identical near and far bars in perspective and orthographic views", async ({
     page,
   }, info) => {
