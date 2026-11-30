@@ -101,3 +101,41 @@ it.each([
     );
   },
 );
+
+it.each(["polygons", "polylist"])(
+  "triangulates a concave %s in its authored plane",
+  async (tag) => {
+    const coords = "0 0 0 0 3 0 0 3 3 0 1 1 0 0 3";
+    const positions = source
+      .replace(
+        /<float_array.*?<\/float_array>/,
+        '<float_array id="data" count="15">' + coords + "</float_array>",
+      )
+      .replace('offset="1" stride="4" count="3"', 'stride="3" count="5"')
+      .replace("<param/>", "");
+    const face =
+      "<" +
+      tag +
+      ' count="1"><input offset="0" semantic="VERTEX" source="#v"/>' +
+      (tag === "polylist" ? "<vcount>5</vcount>" : "") +
+      "<p>0 1 2 3 4</p></" +
+      tag +
+      ">";
+    const [draw] = await load(
+      doc
+        .replace(source, positions)
+        .replace(/<triangles.*?<\/triangles>/, face),
+    );
+    const array = draw.attributes.get("POSITION")!.array;
+    expect(array.length).toBe(27);
+    let area = 0;
+    for (let i = 0; i < array.length; i += 9) {
+      const cross =
+        (array[i + 4] - array[i + 1]) * (array[i + 8] - array[i + 2]) -
+        (array[i + 5] - array[i + 2]) * (array[i + 7] - array[i + 1]);
+      expect(cross).toBeGreaterThan(0);
+      area += cross / 2;
+    }
+    expect(area).toBe(6);
+  },
+);

@@ -1,3 +1,4 @@
+import { splitMeshPolygon } from "./mesh-polygon.js";
 import type { AssetLoader } from "./asset-manager.js";
 import {
   meshLoaderSettings,
@@ -91,12 +92,18 @@ const primitiveNames = new Set([
   "tristrips",
   "trifans",
   "polylist",
+  "polygons",
 ]);
 
+interface Stream {
+  source: ReturnType<typeof source>;
+  offset: number;
+}
 function primitiveIndices(
   p: Element,
   width: number,
   budget: ModelBudget,
+  position: Stream,
 ): number[] {
   if (!width) reject("Missing COLLADA primitive inputs.");
   const count = integer(p.attrs.count);
@@ -111,6 +118,41 @@ function primitiveIndices(
     budget.take(width * 8);
     for (let j = 0; j < width; j++) expanded.push(indices[idx * width + j]);
   }
+  function polygon(indices: number[], base: number, size: number) {
+    if (!Number.isInteger(size) || size < 3)
+      reject("Invalid COLLADA polygon size.");
+    if (size <= 4) {
+      for (const i of size === 3 ? [0, 1, 2] : [0, 1, 3, 1, 2, 3])
+        corner(indices, base + i);
+      return;
+    }
+    const s = position.source;
+    if (s.components.length < 3)
+      reject("Expected 3D COLLADA polygon positions.");
+    budget.take(size * 20);
+    const xyz = new Float32Array(size * 3),
+      ids = Array.from({ length: size }, (_, i) => i);
+    for (const i of ids) {
+      const index = indices[(base + i) * width + position.offset];
+      if (index >= s.count) reject("COLLADA position index out of range.");
+      for (let j = 0; j < 3; j++)
+        xyz[i * 3 + j] =
+          s.values[s.offset + index * s.stride + s.components[j]];
+    }
+    splitMeshPolygon(
+      ids,
+      xyz,
+      (face) => {
+        for (let j = 1; j + 1 < face.length; j++) {
+          corner(indices, base + face[0]);
+          corner(indices, base + face[j]);
+          corner(indices, base + face[j + 1]);
+        }
+      },
+      (bytes) => budget.take(bytes),
+      reject,
+    );
+  }
   if (p.name === "polylist") {
     const sizes = numbers(one(p, "vcount"), budget, true),
       indices = numbers(one(p, "p"), budget, true);
@@ -121,10 +163,7 @@ function primitiveIndices(
       reject("Invalid COLLADA polygon counts.");
     let base = 0;
     for (const size of sizes) {
-      if (size !== 3 && size !== 4)
-        reject("Expected a triangular or quadrilateral COLLADA polylist face.");
-      for (const i of size === 3 ? [0, 1, 2] : [0, 1, 3, 1, 2, 3])
-        corner(indices, base + i);
+      polygon(indices, base, size);
       base += size;
     }
     return expanded;
@@ -134,6 +173,10 @@ function primitiveIndices(
   for (const group of groups) {
     const indices = numbers(group, budget, true),
       length = indices.length / width;
+    if (p.name === "polygons") {
+      polygon(indices, 0, length);
+      continue;
+    }
     const lines = p.name === "linestrips",
       minimum = lines ? 2 : 3;
     if (!Number.isInteger(length) || length < minimum)
@@ -177,8 +220,7 @@ function build(geometry: Element, budget: ModelBudget): ColladaMeshDraw[] {
         (n, b) => Math.max(n, integer(b.attrs.offset) + 1),
         0,
       );
-      const indices = primitiveIndices(p, width, budget);
-      const count = indices.length / width;
+      const streams = new Map<string, Stream>();
       for (const binding of bindings) {
         const id = local(binding.attrs.source),
           offset = integer(binding.attrs.offset);
@@ -195,23 +237,31 @@ function build(geometry: Element, budget: ModelBudget): ColladaMeshDraw[] {
           const key = ["TEXCOORD", "COLOR"].includes(semantic)
             ? semantic + "_" + integer(input.attrs.set ?? "0")
             : semantic;
-          if (!key || attributes.has(key))
+          if (!key || streams.has(key))
             reject("Duplicate or missing COLLADA input semantic.");
-          const s = resolve(local(input.attrs.source)),
-            size = s.components.length;
-          budget.take(count * size * 4);
-          const array = new Float32Array(count * size);
-          for (let i = 0; i < count; i++) {
-            const idx = indices[i * width + offset];
-            if (idx >= s.count) reject("COLLADA attribute index out of range.");
-            for (let j = 0; j < size; j++)
-              array[i * size + j] =
-                s.values[s.offset + idx * s.stride + s.components[j]];
-          }
-          attributes.set(key, { width: size, array });
+          streams.set(key, {
+            source: resolve(local(input.attrs.source)),
+            offset,
+          });
         }
       }
-      if (!attributes.has("POSITION")) reject("Missing COLLADA positions.");
+      const pos = streams.get("POSITION");
+      if (!pos) reject("Missing COLLADA positions.");
+      const indices = primitiveIndices(p, width, budget, pos),
+        count = indices.length / width;
+      for (const [key, { source: s, offset }] of streams) {
+        const size = s.components.length;
+        budget.take(count * size * 4);
+        const array = new Float32Array(count * size);
+        for (let i = 0; i < count; i++) {
+          const idx = indices[i * width + offset];
+          if (idx >= s.count) reject("COLLADA attribute index out of range.");
+          for (let j = 0; j < size; j++)
+            array[i * size + j] =
+              s.values[s.offset + idx * s.stride + s.components[j]];
+        }
+        attributes.set(key, { width: size, array });
+      }
       return {
         geometry: geometry.attrs.id,
         material: p.attrs.material,
