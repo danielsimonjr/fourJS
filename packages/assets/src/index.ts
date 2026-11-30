@@ -109,11 +109,13 @@ export type {
   GltfNodeRecord,
   GltfCameraRecord,
   GltfPrimitiveMode,
+  GltfGaussianSplats,
   GltfPrimitiveRecord,
   GltfSceneRecord,
   GltfSkinRecord,
 } from "./gltf.js";
 export { GltfAsset, createGltfLoader } from "./gltf.js";
+export { decodeGltfGaussianSplats } from "./gltf-gaussian-splats.js";
 export type {
   ImageBitmapLike,
   ImageDecodeLike,
