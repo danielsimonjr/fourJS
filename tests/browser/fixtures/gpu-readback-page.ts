@@ -1,3 +1,4 @@
+import { probeGaussianSplats } from "./gaussian-page.js";
 import { probeWorldClipping } from "./world-clipping-page.js";
 import { probeWideLines } from "./wide-line-page.js";
 import { probeAmbientOcclusion } from "./ambient-occlusion-page.js";
@@ -45,6 +46,7 @@ import {
 
 declare global {
   interface Window {
+    fourGaussianProbe?: typeof probeGaussianSplats;
     fourFxaaProbe?: typeof probeFxaa;
     fourSpecularProbe?: typeof probeSpecular;
     fourSheenProbe?: typeof probeSheen;
@@ -74,6 +76,7 @@ declare global {
     ) => Promise<{ snapshot: number[]; sampled: number[]; wrapped: number[] }>;
   }
 }
+window.fourGaussianProbe = probeGaussianSplats;
 window.fourFxaaProbe = probeFxaa;
 window.fourSpecularProbe = probeSpecular;
 window.fourSheenProbe = probeSheen;
@@ -236,6 +239,7 @@ document.body.dataset["readbackReady"] = "1";
 
 declare global {
   interface Window {
+    fourGaussianProbe?: typeof probeGaussianSplats;
     fourStereoCameraProbe?: typeof probeStereoCamera;
   }
 }

@@ -28,6 +28,7 @@ export {
 
 export { boxLineGeometry, type BoxLineOptions } from "./box-lines.js";
 export { edgesGeometry, wireframeGeometry } from "./mesh-edges.js";
+export { encodeRgbaPng } from "./glb-png.js";
 export {
   exportGeometryGlb,
   exportMeshHierarchyGlb,

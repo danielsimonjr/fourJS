@@ -33,3 +33,13 @@ Use `makeAdditiveClip(source, referenceTime, referenceClip)` to apply authored m
 `subclip(clip, start, end, name)` extracts an interval in seconds for independent playback, including event markers at both boundaries. A cut between keys preserves the source interpolation, including cubic motion and authored Hermite tangents.
 
 `createMorphSequenceClip("walk", [2, 4, 7], { fps: 12 })` crossfades between target indices. Play it on a native `MorphWeights` component or set `weightPath` to an indexed property of another mixer target. Set `loop: false` to hold the final target. `createNamedMorphClips(names, options)` groups numbered pose names such as `walk001` and `walk002` into separate playable clips.
+
+### Editing authored keyframes
+
+`track.clone(path?)` creates independent keys and tangents, optionally rebinding
+the copy to a different property path. `track.retime(scale, offset)` scales key
+times and shifts them in seconds. Hermite tangents retain their derivative units
+under the new clock, including quaternion derivatives. `track.trim(start, end)`
+keeps keys inside an inclusive interval at their original times. An interval
+between keys retains the preceding key. Use `subclip` to sample new boundary
+poses and restart a clip's clock at zero.
