@@ -18,6 +18,10 @@ Implements the MVP tier of §61–66 in [`docs/SPECIFICATION.md`](../../docs/SPE
 
 _Added 2026-08-09 (gaps `R-23`, `R-16`, `R-8`): the sections above listed neither the shape family, the paint model, nor the per-view lists. Paint-object tier added 2026-08-29 (R-16's follow-up)._
 
+For a morphing StandardMaterial mesh, `mesh.geometry` exposes its current CPU pose for rendering, bounds, and picking. Read `mesh.bindGeometry` for authored positions, normals, tangents, and morph targets. CPU skinning applies the same morph weights before joint deformation.
+
+Weighted native StandardMaterial meshes automatically use CPU skinning. Switching to a GPU-skinned surface selects the requested GPU or bone-texture mode when its palette fits.
+
 ## HDR output
 
 Create a linear scene target with `format: "rgba16float"` when the initialized renderer reports `capabilities.floatRenderTargets`. WebGPU supports the format directly. WebGL 2 requires `EXT_color_buffer_float`. Render the scene to that target and present its colour texture through a final effect pass.
@@ -100,7 +104,3 @@ Render one camera view into a `RenderTarget` constructed with `depthTexture: tru
 `setMaterialClippingPlanes(material, planes, mode)` clips mesh triangles, lines and points in world coordinates before color, depth, shadow and GPU picking. Meshes that share the material share the live `Plane[]`. A negative signed distance falls behind a plane. The default `"union"` removes points behind any plane. `"intersection"` removes only points behind every plane. An empty list keeps all primitives. Call the returned controller's `dispose()` to remove clipping and release its generated meshes. The native render list caches clipped geometry per mesh until its world transform, planes, source or deformation changes. Vertex attributes are interpolated at cut edges and section interiors remain open.
 
 `createAmbientOcclusionPass({ source, camera, target, radius, intensity })` darkens visible creases using four pairs of screen-space depth samples. Render the camera view into a target with `depthTexture: true` and register the renderer's node-material pipeline. The pass converts normalized attachment depth to clip-space Z in [−1, 1] and reconstructs view positions with the camera's inverse projection. Radius is measured in scene units and intensity scales the darkening. Both default to one. Paired directions cancel on planar surfaces. Clear pixels and source alpha pass through. Geometry hidden from the camera cannot contribute occlusion.
-
-For a morphing StandardMaterial mesh, `mesh.geometry` exposes its current CPU pose for rendering, bounds, and picking. Read `mesh.bindGeometry` for authored positions, normals, tangents, and morph targets. CPU skinning applies the same morph weights before joint deformation.
-
-Weighted native StandardMaterial meshes automatically use CPU skinning. Switching to a GPU-skinned surface selects the requested GPU or bone-texture mode when its palette fits.
