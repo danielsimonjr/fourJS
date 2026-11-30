@@ -592,3 +592,8 @@ export {
 export { ArrayTexture } from "./array-texture.js";
 
 export { filmicToneShader } from "./filmic-tone-shader.js";
+
+export {
+  createPoissonDenoisePass,
+  type PoissonDenoiseOptions,
+} from "./poisson-denoise.js";

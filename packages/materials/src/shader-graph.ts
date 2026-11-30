@@ -187,7 +187,7 @@ export type ShaderNode =
       readonly position: ShaderNodeId;
       readonly normal: ShaderNodeId;
     }
-  | { readonly kind: "modelViewProjection" }
+  | { readonly kind: "modelViewProjection" | "modelMatrix" | "viewProjection" }
   | { readonly kind: "time" }
   | {
       readonly kind: "compose";
@@ -930,9 +930,11 @@ function analyzeGraph(
         types.push("vec4");
         break;
       }
+      case "modelMatrix":
+      case "viewProjection":
       case "modelViewProjection":
         if (graph.domain !== "surface")
-          refuse(index, "modelViewProjection requires a surface graph");
+          refuse(index, node.kind + " requires a surface graph");
         types.push("mat4");
         break;
       case "time": {

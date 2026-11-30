@@ -254,6 +254,9 @@ function nodeExpression(
         return `textureGrad(s_${node.name}, n${node.uv}, n${node.grad[0]}, n${node.grad[1]})`;
       const lod = node.level ?? node.bias;
       return `${node.level !== undefined ? "textureLod" : "texture"}(s_${node.name}, n${String(node.uv)}${lod !== undefined ? ", n" + String(lod) : ""})`;
+    case "modelMatrix":
+    case "viewProjection":
+      return node.kind === "modelMatrix" ? "model" : "viewProjection";
     case "modelViewProjection":
       return "(viewProjection * model)";
     case "time":
@@ -593,7 +596,10 @@ export function emitShaderGraphGlsl(
     usesMatcap ||
     graph.nodes.some(
       (node, i) =>
-        node.kind === "modelViewProjection" && analysis.colorReachable[i],
+        (node.kind === "modelViewProjection" ||
+          node.kind === "modelMatrix" ||
+          node.kind === "viewProjection") &&
+        analysis.colorReachable[i],
     )
   ) {
     fragment += "uniform mat4 viewProjection;\nuniform mat4 model;\n";

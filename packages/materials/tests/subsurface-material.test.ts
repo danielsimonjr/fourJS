@@ -1,0 +1,59 @@
+import { expect, it } from "vitest";
+import {
+  createSubsurfaceMaterial,
+  ShaderFunction,
+  ShaderGraphBuilder,
+  type MaterialTexture,
+} from "../src/index.js";
+
+it("supports uniform or mapped thickness and an independently mapped albedo", () => {
+  const bare = createSubsurfaceMaterial();
+  expect(bare.reflection.textures).toEqual([]);
+  expect(bare.getUniform("thicknessPower")[0]).toBe(2);
+  const map = {} as MaterialTexture,
+    thicknessMap = {} as MaterialTexture;
+  const mapped = createSubsurfaceMaterial({
+    map,
+    thicknessMap,
+    thicknessPower: 5,
+    thicknessDistortion: 0.2,
+    color: [0.5, 0, 0],
+    specular: [0, 0, 0],
+    thicknessColor: [0, 1, 0],
+    shininess: 3,
+    thicknessAmbient: 0.1,
+    thicknessAttenuation: 0.2,
+    thicknessScale: 2,
+  });
+  expect(mapped.getTexture("map")).toBe(map);
+  expect(mapped.getTexture("thicknessMap")).toBe(thicknessMap);
+  expect(mapped.getUniform("thicknessColor")).toEqual(
+    new Float32Array([0, 1, 0]),
+  );
+  mapped.setUniform("thicknessPower", 10);
+  expect(mapped.getUniform("thicknessPower")[0]).toBe(10);
+  expect(mapped.reflection.directionalShadow).toBe(true);
+});
+it("preserves per-draw transforms when a graph function is composed", () => {
+  for (const op of [
+    "modelMatrix",
+    "viewProjection",
+    "modelViewProjection",
+  ] as const) {
+    const surface = new ShaderGraphBuilder("surface");
+    surface.output.color = surface[op]().multiply(
+      surface.constant([1, 2, 3, 1]),
+    );
+    const fn = new ShaderFunction({
+      name: "transformPoint",
+      graph: surface.graph(),
+      parameters: [],
+    });
+    const output = new ShaderGraphBuilder("surface");
+    output.output.color = fn.call(output);
+    expect(output.graph().nodes).toEqual(surface.graph().nodes);
+    const screen = new ShaderGraphBuilder("screen");
+    screen.output.color = screen[op]().multiply(screen.constant([0, 0, 0, 1]));
+    expect(() => screen.graph()).toThrow(/surface graph/);
+  }
+});

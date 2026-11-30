@@ -1,4 +1,9 @@
-import { linearToSrgb, srgbToLinear, type ColorRGB } from "./color.js";
+import {
+  linearToSrgb,
+  srgbToLinear,
+  type ColorRGB,
+  type ColorRGBA,
+} from "./color.js";
 
 /** D65 RGB encodings for authoring colors and converting them into the native linear sRGB working space. */
 export type RgbColorSpace =
@@ -8,7 +13,8 @@ type Primaries = "srgb" | "p3" | "rec2020";
 
 // Row-major D65 transforms derived from the CIE xy primaries of IEC sRGB,
 // SMPTE Display P3 and ITU-R BT.2020. The second XYZ row is luminance.
-const toXyz = {
+/** Row-major D65 RGB-to-XYZ matrices shared with scoped color management. */
+export const toXyz = {
   srgb: [
     0.4123908, 0.3575843, 0.1804808, 0.212639, 0.7151687, 0.0721923, 0.0193308,
     0.1191948, 0.9505322,
@@ -21,8 +27,9 @@ const toXyz = {
     0.636958, 0.1446169, 0.168881, 0.2627002, 0.6779981, 0.0593017, 0,
     0.0280727, 1.0609851,
   ],
-};
-const fromXyz = {
+} as const;
+/** Row-major D65 XYZ-to-RGB matrices. */
+export const fromXyz = {
   srgb: [
     3.2409699, -1.5373832, -0.4986108, -0.9692436, 1.8759675, 0.0415551,
     0.0556301, -0.203977, 1.0569715,
@@ -35,7 +42,7 @@ const fromXyz = {
     1.7166512, -0.3556708, -0.2533663, -0.6666844, 1.6164812, 0.0157685,
     0.0176399, -0.0427706, 0.9421031,
   ],
-};
+} as const;
 
 function primaries(space: RgbColorSpace): Primaries {
   switch (space) {
@@ -53,7 +60,8 @@ function encoded(space: RgbColorSpace) {
   return space === "srgb" || space === "display-p3";
 }
 
-function transform(m: readonly number[], rgb: ColorRGB) {
+/** Applies a row-major 3×3 matrix to RGB, preserving optional alpha. */
+export function transform(m: readonly number[], rgb: ColorRGB | ColorRGBA) {
   const [r, g, b] = rgb;
   rgb[0] = m[0] * r + m[1] * g + m[2] * b;
   rgb[1] = m[3] * r + m[4] * g + m[5] * b;

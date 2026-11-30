@@ -66,7 +66,8 @@ export function instantiateVrml(
       }
       const variants = materials.get(a) ?? new Map<string, StandardMaterial>();
       materials.set(a, variants);
-      const variant = geom.mode + Boolean(geom.colors);
+      const side = n.geometry?.solid === false ? "double" : "front";
+      const variant = geom.mode + Boolean(geom.colors) + side;
       let mat = variants.get(variant);
       if (!mat) {
         const unlitPrimitive = geom.mode !== "triangles",
@@ -100,6 +101,7 @@ export function instantiateVrml(
         const opacity = alphaImage ? 1 : a.opacity;
         const tint = image && image.components >= 3 ? [1, 1, 1] : rgb;
         mat = new StandardMaterial({
+          side,
           baseColor: [tint[0], tint[1], tint[2], opacity],
           emissive: unlitPrimitive ? [0, 0, 0] : a.emissive,
           unlit: unlitPrimitive || a.unlit,

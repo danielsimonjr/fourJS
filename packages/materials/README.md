@@ -91,6 +91,12 @@ The glTF importer and exporter convert between the two conventions.
 
 Both GPU backends support directional, punctual, ambient, probe and cube environment lighting. For mapped diffuse transmission, each camera samples the authored textures into a per-material color/strength image. A second region stores occlusion and thickness when needed. The image uses the existing occlusion texture binding, preserving the baseline sampler count.
 
+### Thickness-based subsurface scattering
+
+`createSubsurfaceMaterial({ thicknessMap, thicknessColor, thicknessScale })` adds view-dependent light transmission to a Blinn–Phong surface. Use a linear data texture for the thickness map. The red channel scales the scattering tint. Without a texture the thickness is one. The optional albedo map and base color affect the reflected surface component.
+
+Register the backend’s node-material pipeline before initialization. Directional, point and spot lights contribute to scattering. Point and spot illumination follows inverse-square distance, range and cone attenuation. The primary directional light can also supply a shadow mask. Set `thicknessDistortion` to bias the scattering direction toward the surface normal, `thicknessPower` to narrow the lobe, `thicknessScale` to change its strength, and `thicknessAmbient` to add an angle-independent contribution per light. `thicknessAttenuation` scales both contributions. These uniforms can change after construction with `setUniform`.
+
 ### Matcap shading
 
 `createMatcapMaterial({ matcap, color, map })` shades each normal with the corresponding point on a capture sphere. Register the node-material pipeline for the selected GPU backend. The capture path works on geometry without UVs. The optional albedo map uses the mesh UVs. Supply painted captures as sRGB and linear radiance as linear. The tint and albedo alpha control opacity. A graph can reuse the same coordinates with `builder.matcapUv()`. Scene snapshots resolve the material and its textures through the native resource catalog.
