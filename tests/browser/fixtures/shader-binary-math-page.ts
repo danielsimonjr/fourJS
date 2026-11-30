@@ -19,7 +19,7 @@ import {
 /** Measures signed modulo and quadrant-aware angles with a live uniform on each backend. */
 export async function probeBinaryMath(
   backend: "webgl" | "webgpu",
-  mode: "binary" | "geometric" | "ternary" = "binary",
+  mode: "binary" | "geometric" | "ternary" | "derivatives" = "binary",
 ) {
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
@@ -72,6 +72,16 @@ export async function probeBinaryMath(
       smooth,
       refracted,
       facing.add(1).divide(2),
+    );
+  }
+  if (mode === "derivatives") {
+    const uv = b.uv();
+    const v = uv.swizzle("y").multiply(x);
+    b.output.color = b.vec4(
+      uv.dFdx().swizzle("x"),
+      uv.dFdy().swizzle("y"),
+      v.fwidth(),
+      v.dFdy().add(0.5),
     );
   }
   const material = b.build({ uniforms: { value: -1.25 } });

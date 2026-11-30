@@ -62,3 +62,16 @@ describe("shader graph — angle operator (RFC 0001)", () => {
     ).toBe(true);
   });
 });
+
+it("preserves derivative widths and rejects fragment operations in reachable vertex displacement", () => {
+  for (const op of ["dFdx", "dFdy", "fwidth"] as const) {
+    const b = new ShaderGraphBuilder();
+    const derivative = b.attribute("position")[op]();
+    b.output.color = b.vec4(derivative, 1);
+    expect(analyzeShaderGraph(b.graph()).nodeTypes[derivative.nodeId]).toBe(
+      "vec3",
+    );
+    b.output.positionOffset = derivative;
+    expect(() => analyzeShaderGraph(b.graph())).toThrow("fragment-stage only");
+  }
+});

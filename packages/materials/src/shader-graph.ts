@@ -112,6 +112,9 @@ const unaryOperators = [
   "saturate",
   "length",
   "angle",
+  "dFdx",
+  "dFdy",
+  "fwidth",
 ] as const;
 
 /** Scalar and vector operations supported by native shader graphs. */
@@ -1171,6 +1174,16 @@ function analyzeGraph(
   // Vertex sampling requires an explicit level because derivatives are fragment-only.
   for (let index = 0; index < nodes.length; index += 1) {
     const node = nodes[index];
+    if (
+      offsetReachable[index] &&
+      node.kind === "unary" &&
+      (node.op === "dFdx" || node.op === "dFdy" || node.op === "fwidth")
+    ) {
+      refuse(
+        index,
+        `${node.op} is fragment-stage only and cannot feed positionOffset`,
+      );
+    }
     if (
       offsetReachable[index] &&
       node.kind === "texture" &&

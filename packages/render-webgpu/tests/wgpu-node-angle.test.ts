@@ -79,6 +79,24 @@ it("emits geometric and interpolation operators with scalar bounds and ratio", (
     expect(source).toContain(expression);
 });
 
+it("emits fragment derivatives using the native Y-up convention", () => {
+  const graph: ShaderGraph = {
+    domain: "screen",
+    nodes: [
+      { kind: "attribute", name: "uv" },
+      { kind: "unary", op: "dFdx", source: 0 },
+      { kind: "unary", op: "dFdy", source: 0 },
+      { kind: "binary", op: "add", left: 1, right: 2 },
+      { kind: "unary", op: "fwidth", source: 0 },
+      { kind: "compose", type: "vec4", parts: [3, 4] },
+    ],
+    color: 5,
+  };
+  const source = emitShaderGraphWgsl(graph).code;
+  for (const expression of ["dpdx(n0)", "(-dpdy(n0))", "fwidth(n0)"])
+    expect(source).toContain(expression);
+});
+
 it.each(["2d", "cube", "3d", "array"] as const)(
   "emits distinct explicit and biased %s texture samples",
   (dimension) => {
