@@ -229,6 +229,10 @@ export { creasedNormalsGeometry } from "./creased-normals.js";
 export { computeTangents } from "./tangent-frames.js";
 
 export { transformGeometry, centerGeometry } from "./transform-geometry.js";
+export {
+  computeMorphBoundingBox,
+  computeMorphBoundingSphere,
+} from "./morph-bounds.js";
 
 export { simplifyGeometryByVertexCount } from "./simplify-meshopt.js";
 export { simplifyGeometry } from "./simplify.js";
