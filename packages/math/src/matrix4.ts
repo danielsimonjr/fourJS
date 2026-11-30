@@ -424,17 +424,6 @@ export class Matrix4 {
     coordinateSystem: number = WebGLCoordinateSystem,
     reversedDepth = false,
   ): this {
-    if (reversedDepth) {
-      return this.setOrthographic(
-        left,
-        right,
-        bottom,
-        top,
-        far,
-        near,
-        "zero-to-one",
-      );
-    }
     return this.setOrthographic(
       left,
       right,
@@ -442,7 +431,9 @@ export class Matrix4 {
       top,
       near,
       far,
-      projectionDepthRange(coordinateSystem),
+      reversedDepth
+        ? "reversed-zero-to-one"
+        : projectionDepthRange(coordinateSystem),
     );
   }
 
@@ -1108,35 +1099,28 @@ export class Matrix4 {
     const height = top - bottom;
     const depth = far - near;
 
-    const e = this.elements;
-    e[0] = 2 / width;
-    e[1] = 0;
-    e[2] = 0;
-    e[3] = 0;
-    e[4] = 0;
-    e[5] = 2 / height;
-    e[6] = 0;
-    e[7] = 0;
-    e[8] = 0;
-    e[9] = 0;
-    e[11] = 0;
-    e[12] = -(right + left) / width;
-    e[13] = -(top + bottom) / height;
-    e[15] = 1;
-
-    if (depthRange === "reversed-zero-to-one") {
-      e[10] = 1 / depth;
-      e[14] = far / depth;
-    } else if (depthRange === "zero-to-one") {
-      e[10] = -1 / depth;
-      e[14] = -near / depth;
-    } else {
-      e[10] = -2 / depth;
-      e[14] = -(far + near) / depth;
-    }
-
-    this.onChanged?.();
-    return this;
+    const reversed = depthRange === "reversed-zero-to-one";
+    const symmetric = depthRange === "negative-one-to-one";
+    const zScale = reversed ? 1 : symmetric ? -2 : -1;
+    const zOffset = reversed ? far : symmetric ? -(far + near) : -near;
+    return this.set(
+      2 / width,
+      0,
+      0,
+      -(right + left) / width,
+      0,
+      2 / height,
+      0,
+      -(top + bottom) / height,
+      0,
+      0,
+      zScale / depth,
+      zOffset / depth,
+      0,
+      0,
+      0,
+      1,
+    );
   }
 
   /**
