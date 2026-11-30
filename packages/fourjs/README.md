@@ -383,3 +383,5 @@ For a DAE with an active kinematics scene, `instantiateCollada(asset).joints` ma
 Use `instantiateMaterialXSurface(surface)` to convert a surface from
 `createMaterialXLoader()` into a native physical material. It maps base color,
 metalness, roughness, emission, coat, sheen, transmission, opacity and thin film.
+
+`createAnimationPathGuide(clip, trackPath, options)` samples the selected vector position track over the clip’s duration. Add the returned `scene` to the animated node’s parent. The `line` and optional `markers` expose their materials for editing. Call `dispose()` to release the guide.
