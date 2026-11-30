@@ -31,7 +31,8 @@ type Channel = {
 };
 type Entry = { channel: Channel; track: AnimationTrackLike; sample: unknown };
 type BlendMode = "normal" | "additive";
-type ActionModes = Map<BlendMode, AnimationAction<AnimationActionMixer>>;
+type MixerAction = AnimationAction<AnimationActionMixer>;
+type ActionModes = Map<BlendMode, MixerAction[]>;
 
 /** Blends independently scheduled clip actions on one target, using mixer time in seconds. */
 export class AnimationActionMixer {
@@ -44,8 +45,8 @@ export class AnimationActionMixer {
   readonly #events: AnimationActionEvent[] = [];
   readonly #host: {
     now(): number;
-    activate: (a: AnimationAction) => void;
-    deactivate: (a: AnimationAction) => void;
+    activate: (a: MixerAction) => void;
+    deactivate: (a: MixerAction) => void;
     active: (a: AnimationAction) => boolean;
   };
   readonly #queue = (event: AnimationActionEvent) => {
@@ -100,20 +101,26 @@ export class AnimationActionMixer {
     const clip = this.#resolve(selection, root);
     if (!clip) return undefined;
     mode ??= clip.blendMode;
+    const actions = this.#actionsFor(root, clip, mode);
+    const existing = actions.at(-1);
+    if (existing) return existing;
+    const action = new AnimationAction(clip, mode, this, root, this.#host);
+    actions.push(action);
+    return action;
+  }
+  #actionsFor(
+    root: object,
+    clip: AnimationClip,
+    mode: BlendMode,
+  ): MixerAction[] {
     let clips = this.#cache.get(root);
     if (!clips)
       this.#cache.set(root, (clips = new Map<AnimationClip, ActionModes>()));
     let modes = clips.get(clip);
-    if (!modes) {
-      modes = new Map();
-      clips.set(clip, modes);
-    }
-    let action = modes.get(mode);
-    if (!action) {
-      action = new AnimationAction(clip, mode, this, root, this.#host);
-      modes.set(mode, action);
-    }
-    return action;
+    if (!modes) clips.set(clip, (modes = new Map()));
+    let actions = modes.get(mode);
+    if (!actions) modes.set(mode, (actions = []));
+    return actions;
   }
   /** Looks up an action without allocating or creating a binding. */
   existingAction(
@@ -128,6 +135,7 @@ export class AnimationActionMixer {
         .get(root)
         ?.get(clip)
         ?.get(mode ?? clip.blendMode)
+        ?.at(-1)
     );
   }
   #resolve(
@@ -149,7 +157,8 @@ export class AnimationActionMixer {
     for (const [root, clips] of this.#cache) {
       const modes = clips.get(clip);
       if (!modes) continue;
-      for (const action of modes.values()) action.stop();
+      for (const actions of modes.values())
+        for (const action of actions) action.stop();
       clips.delete(clip);
       if (!clips.size) this.#cache.delete(root);
     }
@@ -160,7 +169,8 @@ export class AnimationActionMixer {
     const clips = this.#cache.get(root);
     if (clips) {
       for (const modes of clips.values())
-        for (const action of modes.values()) action.stop();
+        for (const actions of modes.values())
+          for (const action of actions) action.stop();
       this.#cache.delete(root);
     }
     return this;
@@ -173,9 +183,9 @@ export class AnimationActionMixer {
   ): this {
     const clips = this.#cache.get(root);
     const modes = clips?.get(clip);
-    const action = modes?.get(mode);
-    if (action && modes && clips) {
-      action.stop();
+    const actions = modes?.get(mode);
+    if (actions && modes && clips) {
+      for (const action of actions) action.stop();
       modes.delete(mode);
       if (!modes.size) clips.delete(clip);
       if (!clips.size) this.#cache.delete(root);
@@ -272,7 +282,7 @@ export class AnimationActionMixer {
     }
     return this;
   }
-  #activate(action: AnimationAction): void {
+  #activate(action: MixerAction): void {
     if (this.#active.has(action)) return;
     // Bind every path before acquiring claims, so an invalid clip leaves other writers intact.
     const entries: Entry[] = [];
@@ -332,6 +342,9 @@ export class AnimationActionMixer {
       }
       channel.users++;
     }
+    // A retained handle may be played after the clip, root or action was evicted.
+    const actions = this.#actionsFor(root, action.clip, action.blendMode);
+    if (!actions.includes(action)) actions.push(action);
     this.#active.set(action, entries);
   }
   #deactivate(action: AnimationAction): void {

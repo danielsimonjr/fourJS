@@ -222,3 +222,81 @@ it("uses the restored incoming rate on the update crossing a warped crossfade en
     expect(second.effectiveTimeScale).toBeCloseTo(b.getEffectiveTimeScale(), 6);
   }
 });
+
+it.each(["action", "root", "clip"])(
+  "recaches a retained handle after %s eviction, matching r187",
+  (kind) => {
+    const root = { x: 2 },
+      obj = Object.assign(new three.Object3D(), { x: 2 });
+    const mixer = new AnimationActionMixer(root),
+      oracle = new three.AnimationMixer(obj);
+    const clip = new AnimationClip({
+      name: "retained",
+      tracks: [
+        new AnimationTrack({
+          path: "x",
+          adapter: numberAdapter,
+          times: [0, 1],
+          values: [2, 6],
+        }),
+      ],
+    });
+    const rc = new three.AnimationClip("retained", 1, [
+      new three.NumberKeyframeTrack(".x", [0, 1], [2, 6]),
+    ]);
+    const a = mixer.action(clip),
+      b = oracle.clipAction(rc);
+    function evict() {
+      if (kind === "action") {
+        mixer.uncacheAction(clip);
+        oracle.uncacheAction(rc);
+      } else if (kind === "root") {
+        mixer.uncacheRoot(root);
+        oracle.uncacheRoot(obj);
+      } else {
+        mixer.uncache(clip);
+        oracle.uncacheClip(rc);
+      }
+    }
+    const sibling = new AnimationClip({
+      name: "shared binding",
+      tracks: clip.tracks,
+    });
+    const refSibling = rc.clone();
+    mixer.action(sibling);
+    oracle.clipAction(refSibling);
+    evict();
+    expect(mixer.existingAction(clip)).toBeUndefined();
+    expect(oracle.existingAction(rc)).toBeNull();
+    // Keep a live sibling binding during the pose comparison.
+    mixer.action(sibling).setWeight(0).play();
+    oracle.clipAction(refSibling).setEffectiveWeight(0).play();
+    a.play();
+    b.play();
+    expect(mixer.action(clip)).toBe(a);
+    expect(oracle.clipAction(rc)).toBe(b);
+    mixer.advance(0.5);
+    oracle.update(0.5);
+    expect(root.x).toBe(obj.x);
+    a.stop();
+    b.stop();
+    mixer.stopAll();
+    oracle.stopAllAction();
+    evict();
+    expect(root.x).toBe(2);
+    expect(mixer.existingAction(clip)).toBeUndefined();
+  },
+);
+
+it("releases both handles if a previously evicted action and its replacement are playing", () => {
+  const mixer = new AnimationActionMixer({});
+  const clip = new AnimationClip({ name: "shared", duration: 1, tracks: [] });
+  const original = mixer.action(clip);
+  mixer.uncacheAction(clip);
+  const replacement = mixer.action(clip).play();
+  original.play();
+  expect(mixer.existingAction(clip)).toBe(original);
+  mixer.uncacheAction(clip);
+  expect(replacement.scheduled || original.scheduled).toBe(false);
+  expect(mixer.state).toBe("idle");
+});

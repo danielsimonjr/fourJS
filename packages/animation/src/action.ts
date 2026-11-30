@@ -63,8 +63,8 @@ export class AnimationAction<Owner extends object = object> {
     readonly root: object,
     private readonly host: {
       now(): number;
-      activate(action: AnimationAction): void;
-      deactivate(action: AnimationAction): void;
+      activate(action: AnimationAction<Owner>): void;
+      deactivate(action: AnimationAction<Owner>): void;
       active(action: AnimationAction): boolean;
     },
   ) {}
