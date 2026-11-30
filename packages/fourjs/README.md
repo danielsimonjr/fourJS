@@ -449,6 +449,8 @@ For a DAE with an active kinematics scene, `instantiateCollada(asset).joints` ma
 
 For asset-manager loading, `createNativeObjLoader({ readLibrary, resolveTexture })` reads the OBJ and resolves its declared MTL files against the OBJ URL. The texture resolver receives each map URI resolved against its declaring library. Repeated library paths share one read, and later definitions take precedence.
 
+`createVertexDirectionGuide(mesh, "normal" | "tangent", size)` draws a world-space line per vertex. Add its `mesh` to the scene and call `update()` after changing the source geometry or transform. Call `dispose()` to release the guide.
+
 `createAnimationPathGuide(clip, trackPath, options)` samples the selected vector position track over the clip’s duration. Add the returned `scene` to the animated node’s parent. The `line` and optional `markers` expose their materials for editing. Set `markerSize` in physical pixels (default 5) to keep keyframes legible at any camera distance. Call `dispose()` to release the guide.
 
 FBX polygons with different material slots become ordered native draws. Shared
@@ -467,7 +469,7 @@ Add `new TextureHelper(texture, width, height, depth)` to a scene to inspect a l
 
 GLB scene export intersects each mesh's draw range with its material groups. It writes one primitive per submitted group, including overlaps, and shares vertex and morph attributes between primitives. Missing material slots and incomplete trailing primitives contribute no geometry. Single-material meshes use the draw range directly.
 
-Use `await renderTargetToAscii(renderer, target)` after drawing a frame into a readable render target. It returns top-down monospace text. Set `color: true` for preformatted HTML, `alpha: true` to retain opacity, or `block: true` to color cell backgrounds. The character ramp, sampling resolution, inversion and HTML font scale are configurable.
+Use `await renderTargetToAscii(renderer, target)` after drawing a frame into a readable render target. It returns top-down monospace text. Set `color: true` for preformatted HTML, `alpha: true` to retain opacity, or `block: true` to color cell backgrounds. Use `sampling: "scanline"` to sample alternating rows of the scaled image. The default averages the full character area. The character ramp, sampling resolution, inversion and HTML font scale are configurable.
 
 ### Arcball focus and orbit
 

@@ -8,6 +8,8 @@ export interface AsciiEffectOptions {
   readonly characters?: string;
   /** Fraction of the source width sampled into columns, in (0, 1]. Default 0.15. */
   readonly resolution?: number;
+  /** Sample alternating image rows like r187, or average the full character area (default). */
+  readonly sampling?: "area" | "scanline";
   /** Reverse the brightness ramp. */
   readonly invert?: boolean;
   /** Emit a colored, preformatted HTML element instead of plain text. */
@@ -42,7 +44,8 @@ export async function renderTargetToAscii(
     target,
   );
   const columns = Math.max(1, Math.floor(width * resolution));
-  const rows = Math.max(1, Math.ceil(Math.floor(height * resolution) / 2));
+  const scaledHeight = Math.max(1, Math.floor(height * resolution));
+  const rows = Math.ceil(scaledHeight / 2);
   const divisor = data instanceof Uint8Array ? 255 : 1;
   const toByte = (sum: number, weight: number) => {
     const value = sum / weight || 0;
@@ -57,8 +60,11 @@ export async function renderTargetToAscii(
   const lines: string[] = [];
   for (let y = 0; y < rows; y++) {
     let line = "";
-    const bottom = height - Math.floor(((y + 1) * height) / rows),
-      top = height - Math.floor((y * height) / rows);
+    const scanline = options.sampling === "scanline";
+    const gridHeight = scanline ? scaledHeight : rows;
+    const row = scanline ? y * 2 : y;
+    const bottom = height - Math.floor(((row + 1) * height) / gridHeight),
+      top = height - Math.floor((row * height) / gridHeight);
     for (let x = 0; x < columns; x++) {
       const left = Math.floor((x * width) / columns),
         right = Math.floor(((x + 1) * width) / columns);

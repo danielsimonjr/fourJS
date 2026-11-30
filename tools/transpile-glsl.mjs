@@ -50,13 +50,16 @@ const infix = new Map([
 ]);
 const comparisons = new Set(["<", ">", "<=", ">=", "==", "!="]);
 const token =
-  /\s+|\/\/[^\r\n]*|\/\*[\s\S]*?\*\/|(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|[A-Za-z_]\w*|<=|>=|==|!=|&&|\|\||[<>?:+*/=,;().{}-]/y;
+  /\s+|\/\/[^\r\n]*|\/\*[\s\S]*?\*\/|(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|[A-Za-z_]\w*|\+\+|--|[+*/-]=|<=|>=|==|!=|&&|\|\||[<>?:+*/=,;().{}-]/y;
 
 /** Compile trusted GLSL authoring text to a closed, validated native screen-effect graph. */
 export function transpileGlsl(source) {
   const lexer = new RegExp(token);
   const builder = new ShaderGraphBuilder("screen");
   const globals = new Map();
+  const integers = new Map();
+  let iterations = 0,
+    loopDepth = 0;
   let names = globals;
   const helpers = new Map();
   const active = new Set();
@@ -107,7 +110,7 @@ export function transpileGlsl(source) {
     return identifier();
   }
   function bind(name, value) {
-    if (names.has(name) || samplers.has(name))
+    if (names.has(name) || samplers.has(name) || integers.has(name))
       fail("duplicate variable " + name);
     names.set(name, value);
   }
@@ -138,6 +141,12 @@ export function transpileGlsl(source) {
     if (name === "shade" || name === "mainImage")
       fail("recursive call to shader entry point: " + name);
     if (helpers.has(name)) return invoke(name, args);
+    if (
+      name === "float" &&
+      args.length === 1 &&
+      builder.typeOf(args[0]) === "float"
+    )
+      return args[0];
     if (types.has(name) && name !== "float") {
       if (args.length === 1 && builder.typeOf(args[0]) === "float")
         args = Array(Number(name[3])).fill(args[0]);
@@ -183,7 +192,22 @@ export function transpileGlsl(source) {
       advance();
     } else {
       const name = identifier();
-      if (samplings.has(name) && take("(")) result = sample(name);
+      if (name === "float" && current === "(") {
+        const opening = start;
+        advance();
+        const integer = names.get(current) ?? integers.get(current);
+        if (typeof integer === "number") {
+          advance();
+          expect(")");
+          result = builder.constant(integer);
+        } else {
+          cursor = opening;
+          advance();
+          expect("(");
+          result = call(name, [expression()]);
+          expect(")");
+        }
+      } else if (samplings.has(name) && take("(")) result = sample(name);
       else if (take("(")) {
         const args = [];
         if (!take(")")) {
@@ -199,6 +223,11 @@ export function transpileGlsl(source) {
           result = result();
           names.set(name, result);
         }
+        if (
+          typeof result === "number" ||
+          (integers.has(name) && result === undefined)
+        )
+          fail("convert integer to float explicitly: " + name);
         if (!result) fail("unknown variable " + name);
       }
     }
@@ -270,12 +299,36 @@ export function transpileGlsl(source) {
     });
   }
   advance();
-  while (take("uniform")) {
+  function loopInteger(allowFloat = false) {
+    const negative = take("-");
+    if (names.has(current)) fail("loop bounds require unshadowed constants");
+    const value =
+      integers.get(current) ??
+      ((allowFloat ? /^\d+(?:\.0*)?$/ : /^\d+$/).test(current)
+        ? Number(current)
+        : undefined);
+    if (!Number.isSafeInteger(value) || Math.abs(value) > 16777216)
+      fail("expected exactly representable constant loop bound");
+    advance();
+    return negative ? -value : value;
+  }
+  while (current === "uniform" || current === "const") {
+    if (take("const")) {
+      expect("int");
+      const name = identifier();
+      if (integers.has(name) || names.has(name) || samplers.has(name))
+        fail("duplicate variable " + name);
+      expect("=");
+      integers.set(name, loopInteger());
+      expect(";");
+      continue;
+    }
+    expect("uniform");
     const declared = take("sampler2D") ? "sampler2D" : type();
     const name = identifier();
     expect(";");
     if (declared === "sampler2D") {
-      if (names.has(name) || samplers.has(name))
+      if (names.has(name) || samplers.has(name) || integers.has(name))
         fail("duplicate variable " + name);
       samplers.add(name);
     } else bind(name, builder.uniform(name, declared));
@@ -429,8 +482,93 @@ export function transpileGlsl(source) {
       }
       return yes.continues || no.continues;
     }
+    function unroll(guard) {
+      expect("(");
+      const integer = take("int");
+      if (!integer) expect("float");
+      const counter = identifier();
+      expect("=");
+      const first = loopInteger(!integer);
+      expect(";");
+      expect(counter);
+      const op = current;
+      if (!["<", "<=", ">", ">="].includes(op))
+        fail("expected fixed loop comparison");
+      advance();
+      const end = loopInteger(!integer);
+      expect(";");
+      let step;
+      if (current === "++" || current === "--") {
+        step = current === "++" ? 1 : -1;
+        advance();
+        expect(counter);
+      } else {
+        expect(counter);
+        if (take("++")) step = 1;
+        else if (take("--")) step = -1;
+        else if (take("+=")) step = loopInteger(!integer);
+        else {
+          expect("-=");
+          step = -loopInteger(!integer);
+        }
+      }
+      expect(")");
+      const increasing = op === "<" || op === "<=";
+      const positiveStep = step > 0;
+      if (!step || increasing !== positiveStep)
+        fail("loop step must progress toward its bound");
+      const distance = (end - first) * Math.sign(step);
+      const count = Math.max(
+        0,
+        op.endsWith("=")
+          ? Math.floor(distance / Math.abs(step)) + 1
+          : Math.ceil(distance / Math.abs(step)),
+      );
+      if (
+        count > 64 ||
+        iterations + count > MAX_SHADER_GRAPH_NODES ||
+        ++loopDepth > 16
+      )
+        fail("loop expansion limit exceeded");
+      const after = first + count * step;
+      if (!integer && Math.fround(after) !== after)
+        fail("loop counter loses float precision");
+      iterations += count;
+      if (current !== "{") fail("loop body requires braces");
+      const bodyStart = start;
+      let continues = true;
+      if (!count) {
+        let braces = 0;
+        do {
+          if (!current) fail("unterminated loop body");
+          if (current === "{") braces++;
+          if (current === "}") braces--;
+          advance();
+        } while (braces);
+      }
+      for (let index = 0; index < count && continues; index++) {
+        cursor = bodyStart;
+        advance();
+        const outerNames = names,
+          outerSlots = slots;
+        names = new Map(names);
+        slots = new Map(slots);
+        slots.delete(counter);
+        const value = first + step * index;
+        names.set(counter, integer ? value : builder.constant(value));
+        const iteration = scoped(guard);
+        names = outerNames;
+        slots = outerSlots;
+        for (const [slot, result] of iteration.writes)
+          if (slots.get(slot.name) === slot) assign(slot, result);
+        continues = iteration.continues;
+      }
+      loopDepth--;
+      return continues;
+    }
     function statement(guard, declaredHere) {
       if (take("if")) return conditional(guard);
+      if (take("for")) return unroll(guard);
       const immutable = take("const");
       if (immutable || types.has(current)) {
         const declared = type(),
@@ -459,10 +597,15 @@ export function transpileGlsl(source) {
       const name = identifier(),
         slot = slots.get(name);
       if (!slot) fail("assignment requires an initialized local: " + name);
-      expect("=");
-      const value = expression();
+      const compound = infix.get(current.slice(0, -1));
+      if (compound && current.endsWith("=")) advance();
+      else expect("=");
+      const right = expression();
       expect(";");
-      assign(slot, value);
+      assign(
+        slot,
+        compound ? builder.binary(compound[0], names.get(name), right) : right,
+      );
       return true;
     }
     function block(guard, declaredHere) {

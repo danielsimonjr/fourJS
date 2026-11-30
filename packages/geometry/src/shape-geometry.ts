@@ -26,13 +26,7 @@ export function shapeGeometry(
         uvs: new Float32Array(),
         indices: new Uint16Array(),
       });
-    const merged = mergeGeometries(parts);
-    let offset = 0;
-    for (const [materialIndex, part] of parts.entries()) {
-      merged.addGroup(offset, part.drawCount, materialIndex);
-      offset += part.drawCount;
-    }
-    return merged;
+    return mergeGeometries(parts, true);
   } finally {
     for (const part of parts) part.dispose();
   }

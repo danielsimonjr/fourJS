@@ -241,6 +241,7 @@ export function fitDirectionalCascades(
     far: number,
   ) => readonly number[],
   fade = 0,
+  firstSliceStart = 0,
 ): boolean {
   camera.updateViewMatrix?.();
   worldScratch.copy(camera.viewMatrix).invert();
@@ -294,7 +295,7 @@ export function fitDirectionalCascades(
   writeViewMatrix(viewScratch, basisRight, basisUp, basisForward, 0, 0, 0);
   for (let cascade = 0; cascade < count; cascade += 1) {
     const start = cascade ? splits[cascade - 1] : near;
-    const previous = cascade > 1 ? splits[cascade - 2] : 0;
+    const previous = cascade > 1 ? splits[cascade - 2] : firstSliceStart;
     const sliceNear = cascade
       ? Math.max(near, start - fade * (start - previous))
       : near;

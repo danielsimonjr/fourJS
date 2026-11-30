@@ -67,6 +67,11 @@ async function probe(backend: "webgl" | "webgpu") {
         samples.push(Array.from(pixels.slice(48, 51)));
       };
       await sample();
+      if (dimension === "2d") {
+        helper.rotation.set(0, 1, 0, 0);
+        resolveWorldTransforms(scene);
+        await sample();
+      }
       if (layers === 2) {
         const slice = new TextureSliceTarget({ texture, layer: 1 });
         const fill = [

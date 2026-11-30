@@ -222,3 +222,21 @@ today's tier does not change.
   and `docs/COMPATIBILITY.md` section 2 (the per-backend §62 tables).
 - `examples/first-2d-scene` (sprites + text), `examples/ui-demo` (skins over
   unlit quads), `examples/particles-demo` (instanced batching).
+
+### Procedural wood
+
+`WoodMaterial` in `@fourjs/render` samples a three-dimensional grain field into an sRGB color map for the native standard PBR pipeline. It supports the ten r187 wood species, the raw, matte, semigloss and gloss clearcoat finishes, an optional local transformation matrix and individual grain parameters. The default projection covers a two-unit square in the local XY plane at viewing distance two. Set the bake dimensions to match the visible grain detail.
+
+```ts
+import { WoodMaterial } from "@fourjs/render";
+
+const oak = new WoodMaterial({
+  species: "white_oak",
+  finish: "semigloss",
+  width: 256,
+  height: 64,
+  project: (u, v) => [0.25 + u * 0.3, 0.1, 4 * v, 3],
+});
+```
+
+The projection maps a texel center to local X, Y, Z and viewing distance. A longitudinal cut exposes different grain from an end-grain cut. Texture coordinates and the distance used for filtering are fixed at bake time. Construct a new material to change the projection. Disposing the material releases its generated map. Applications needing individual linear RGB samples can call `createWoodSampler` from `@fourjs/materials`. [GPU comparison with the r187 material](../../tests/browser/fixtures/wood-material.mjs)
