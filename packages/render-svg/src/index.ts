@@ -9,3 +9,8 @@ export type {
   SvgSurface,
 } from "./svg-renderer.js";
 export { SVG_NAMESPACE, SvgRenderer, isSvgSurface } from "./svg-renderer.js";
+
+export type {
+  SvgSceneElementFactory,
+  SvgSceneElementOptions,
+} from "./scene-elements.js";

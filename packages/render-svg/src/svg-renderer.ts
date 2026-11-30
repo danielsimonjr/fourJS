@@ -39,6 +39,13 @@
  * bottom-left-origin. `viewBox` is `0 0 W H` in drawing-buffer pixels.
  */
 
+import {
+  projectElements,
+  type SceneElement,
+  type ProjectedElement,
+  type SvgSceneElementFactory,
+  type SvgSceneElementOptions,
+} from "./scene-elements.js";
 import { FaceLighting } from "./face-lighting.js";
 import { clipDepthPlane, clipLineDepth, clipVertices } from "./clip-polygon.js";
 import { DEV, EventEmitter, FourError, devWarnOnce } from "@fourjs/core";
@@ -161,16 +168,23 @@ function isSpriteRectangle(
   return axisAligned && p[2] === p[5] && p[2] === p[8] && p[2] === p[11];
 }
 
-function painterOrder(a: ProjectedDraw, b: ProjectedDraw): number {
+function compareDepth(
+  a: { renderLayer: number; renderOrder: number },
+  az: number,
+  b: { renderLayer: number; renderOrder: number },
+  bz: number,
+): number {
   return (
-    a.item.renderLayer - b.item.renderLayer ||
-    a.item.renderOrder - b.item.renderOrder ||
-    b.depth - a.depth
+    a.renderLayer - b.renderLayer || a.renderOrder - b.renderOrder || bz - az
   );
 }
 
+function painterOrder(a: ProjectedDraw, b: ProjectedDraw): number {
+  return compareDepth(a.item, a.depth, b.item, b.depth);
+}
+
 interface Slot {
-  readonly tag: "rect" | "polygon" | "path";
+  readonly tag: "rect" | "polygon" | "path" | "anchor";
   readonly parent: SvgElement;
   readonly element: SvgElement;
   /** Last-written attribute text, so an unchanged attribute is not rewritten. */
@@ -188,6 +202,7 @@ interface ViewSlot {
   readonly group: SvgElement;
   readonly clipRect: Slot;
   readonly items: Slot[];
+  readonly elements: WeakMap<SceneElement, SvgElement>;
 }
 
 const viewProjection = new Matrix4();
@@ -247,6 +262,7 @@ export class SvgRenderer implements Renderer {
   #viewBox = "";
   #lineStyles = new WeakMap<object, string>();
   #wireframes = new WeakMap<object, string>();
+  #sceneElements?: WeakMap<Node, SceneElement>;
   #vertices = clipVertices(4);
   #lighting?: FaceLighting;
   #draws: ProjectedDraw[] = [];
@@ -298,6 +314,19 @@ export class SvgRenderer implements Renderer {
       material,
       `${strokeGeometry(style)};stroke-linejoin:${join}`,
     );
+  }
+
+  /** Attach a retained SVG node at this scene node's projected world origin. Pass null to detach it. */
+  setSceneElement(
+    node: Node,
+    create: SvgSceneElementFactory | null,
+    options: SvgSceneElementOptions = {},
+  ): void {
+    if (!create) {
+      this.#sceneElements?.delete(node);
+      return;
+    }
+    (this.#sceneElements ??= new WeakMap()).set(node, { ...options, create });
   }
 
   /** Number of elements this renderer currently owns on the surface. */
@@ -660,7 +689,36 @@ export class SvgRenderer implements Renderer {
       }
       this.#draws.length = drawCount;
       if (this.sortElements || this.sortObjects) this.#draws.sort(painterOrder);
+      const elements =
+        this.#sceneElements &&
+        projectElements(
+          root,
+          this.#sceneElements,
+          view,
+          viewProjection,
+          vx,
+          top,
+          vw,
+          vh,
+          num,
+        );
+      if (this.sortElements)
+        elements?.sort((a, b) => compareDepth(a, a.depth, b, b.depth));
+      let elementIndex = 0;
       for (const draw of this.#draws) {
+        while (
+          this.sortElements &&
+          elements &&
+          elementIndex < elements.length &&
+          compareDepth(
+            elements[elementIndex],
+            elements[elementIndex].depth,
+            draw.item,
+            draw.depth,
+          ) < 0
+        ) {
+          this.#sceneSlot(vs, used++, elements[elementIndex++]);
+        }
         const line = draw.item.geometry.mode === "lines";
         const wireframe =
           draw.item.geometry.mode === "triangles" &&
@@ -685,6 +743,9 @@ export class SvgRenderer implements Renderer {
           this.#fill(slot, draw.paint, draw.opacity);
         }
       }
+      if (elements)
+        for (; elementIndex < elements.length; elementIndex++)
+          this.#sceneSlot(vs, used++, elements[elementIndex]);
       this.#truncate(vs, used);
     }
     this.#truncateViews(viewIndex);
@@ -764,21 +825,45 @@ export class SvgRenderer implements Renderer {
         fillOpacity: "1",
       },
       items: [],
+      elements: new WeakMap(),
     };
     views.push(view);
     return view;
   }
 
+  #sceneSlot(view: ViewSlot, index: number, projected: ProjectedElement): void {
+    let element = view.elements.get(projected.binding);
+    if (!element) {
+      element = projected.binding.create(
+        (this.#surface as SvgSurface).ownerDocument,
+      );
+      view.elements.set(projected.binding, element);
+    }
+    this.#write(
+      this.#slot(view, index, "anchor", element),
+      0,
+      "transform",
+      projected.transform,
+    );
+  }
+
   /** The element for item `index` of a view, created/replaced only when needed. */
-  #slot(view: ViewSlot, index: number, tag: Slot["tag"]): Slot {
+  #slot(
+    view: ViewSlot,
+    index: number,
+    tag: Slot["tag"],
+    authored?: SvgElement,
+  ): Slot {
     const slots = view.items;
     const existing = slots[index] as Slot | undefined;
     if (existing !== undefined) {
-      if (existing.tag === tag) return existing;
+      if (existing.tag === tag && (!authored || authored === existing.element))
+        return existing;
       this.#truncate(view, index);
     }
     const surface = this.#surface as SvgSurface;
-    const element = surface.ownerDocument.createElementNS(SVG_NAMESPACE, tag);
+    const element =
+      authored ?? surface.ownerDocument.createElementNS(SVG_NAMESPACE, tag);
     view.group.appendChild(element as never);
     const slot: Slot = {
       tag,
