@@ -1,4 +1,4 @@
-import { materialFace } from "@fourjs/render";
+import { isViewMirrored, materialFace } from "@fourjs/render";
 import { applyGlFace } from "./gl-material-face.js";
 import {
   glDepthFunc,
@@ -1150,6 +1150,10 @@ export class WebglPickingService implements PickingService {
     let colorWrite = true;
     let depthTest = true;
     let depthFunc: number = GL.LEQUAL;
+    const viewMirrored = isViewMirrored(
+      view.camera.projectionMatrix,
+      view.camera.viewMatrix,
+    );
     let face = 0;
     let depthWrite = true;
     let stencilOn = false;
@@ -1301,7 +1305,7 @@ export class WebglPickingService implements PickingService {
           gl,
           face,
           !isParticleItem && geometry.mode === GL.TRIANGLES
-            ? materialFace(item.material, item.worldMatrix)
+            ? materialFace(item.material, item.worldMatrix, false, viewMirrored)
             : 0,
         );
         const compare = glDepthFunc(

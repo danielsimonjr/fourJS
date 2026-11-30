@@ -1651,6 +1651,7 @@ ${SHADOW_GLSL}
 void main() {
   float len = length(vNormal);
   vec3 n = len > 0.0 ? vNormal / len : vec3(0.0);
+  if (!gl_FrontFacing) n = -n;
   float diffuse = len > 0.0
     ? max(dot(n, -lightDirection), 0.0)
     : 0.0;
