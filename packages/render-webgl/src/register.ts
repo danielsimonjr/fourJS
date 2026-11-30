@@ -56,11 +56,10 @@ import { WebglRenderer } from "./webgl-renderer.js";
  * recovers from by moving to §62's next backend. This probe only has to be
  * right about "there is no point trying".
  */
-export function isWebgl2Supported(options?: RendererOptions): boolean {
+export function isWebgl2Supported(_options?: RendererOptions): boolean {
   // `options` is accepted to satisfy `RendererRegistration.isSupported` and is
   // deliberately unread — see above: the canvas must not be touched, and
   // nothing else in a `RendererOptions` can make WebGL 2 exist or not.
-  void options;
   return (
     typeof (globalThis as Record<string, unknown>)["WebGL2RenderingContext"] ===
     "function"

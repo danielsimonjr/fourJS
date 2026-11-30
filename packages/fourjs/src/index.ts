@@ -1,3 +1,4 @@
+export { instantiateLwo, type LwoInstance } from "./lwo.js";
 export { ArrowGuide, type ArrowGuideOptions } from "./arrow-guide.js";
 // The umbrella package (§98): one namespace per workspace package, plus the
 // §45 composition root, which is the only API `four` owns rather than re-exports.
@@ -280,3 +281,8 @@ export {
 export type { ColladaJointControl } from "./collada-joints.js";
 
 export { collectVertexDirections } from "./vertex-directions.js";
+
+export {
+  createAnimationPathGuide,
+  type AnimationPathGuideOptions,
+} from "./animation-path-guide.js";

@@ -16,8 +16,7 @@ import {
 import { PhysJSAdapter2D, PhysJSAdapter3D } from "./physjs-adapter.js";
 
 /** PhysJS is pure TypeScript: it can run wherever the engine does. */
-export function isPhysJSSupported(options?: PhysicsWorldOptions): boolean {
-  void options;
+export function isPhysJSSupported(_options?: PhysicsWorldOptions): boolean {
   return true;
 }
 

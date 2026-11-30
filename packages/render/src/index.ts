@@ -467,3 +467,14 @@ export {
 } from "./bounds-visibility.js";
 
 export { IesProfileBank } from "./ies-bank.js";
+
+export {
+  setVarianceShadows,
+  type VarianceShadowOptions,
+} from "./variance-shadows.js";
+
+export {
+  BatchedMesh,
+  type BatchedMeshOptions,
+  type BatchSortMode,
+} from "./batched-mesh.js";
