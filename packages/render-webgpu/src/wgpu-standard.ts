@@ -111,6 +111,7 @@ import { IRIDESCENCE_WGSL } from "./wgpu-iridescence.js";
  * written 0, so a zero default is "no change" exactly as in GL).
  */
 
+import { wgpuIes } from "./wgpu-ies-registry.js";
 import {
   SURFACE_EMISSIVE_BINDING,
   SURFACE_COAT_BINDING,
@@ -587,7 +588,7 @@ ${surfaceBindingWgsl(surfaceGroup, surface, false)}`
 
 ${shadedVertexStageWgsl(normals, map || metalRoughness || detail || surface.anisotropyFrame === "uv", morph, instanced, true, vertexColors, surface.secondaryUv, surface.anisotropyFrame === "tangent")}
 
-${PUNCTUAL_LIGHT_WGSL}
+${wgpuIes?.shader(PUNCTUAL_LIGHT_WGSL) ?? PUNCTUAL_LIGHT_WGSL}
 
 ${HEMISPHERE_IRRADIANCE_WGSL}${
     shadow

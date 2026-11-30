@@ -127,6 +127,35 @@ export function registerGpuReadbackTest(): void {
       expect(crease[2]).toBe(255);
     }
   });
+  test("IES photometry replaces the cone and rotates asymmetric LM-63 intensity with the spotlight", async ({
+    page,
+  }, info) => {
+    const r = await page.evaluate(
+      (b) => window.fourIesLightProbe!(b as "webgl" | "webgpu"),
+      info.project.name === "webgpu" ? "webgpu" : "webgl",
+    );
+    expect(r.first[0]).toBeCloseTo(51, 0);
+    expect(r.first[1]).toBeGreaterThan(85);
+    expect(r.first[2]).toBeLessThan(3);
+    expect(r.first[3]).toBeGreaterThan(20);
+    expect(r.first[3]).toBeLessThan(27);
+    expect(r.rotated[1]).toBe(r.first[2]);
+    expect(r.rotated[2]).toBe(r.first[1]);
+    expect(r.initialRadial).toEqual(r.symmetric);
+    expect(r.shared).toEqual(r.first);
+    for (let i = 0; i < r.first.length; i++) {
+      expect(
+        Math.abs(r.combined[i] - (r.first[i] + r.symmetric[i]) / 2),
+      ).toBeLessThanOrEqual(1);
+      expect(Math.abs(r.updated[i] - r.first[i] / 2)).toBeLessThanOrEqual(1);
+    }
+    expect(r.symmetric[0]).toBe(255);
+    expect(r.symmetric[1]).toBe(r.symmetric[2]);
+    expect(r.analytic.slice(1)).toEqual([0, 0, 0]);
+    expect(r.emptyShadow).toEqual(r.first);
+    expect(r.shadow[1]).toBeLessThan(r.first[1] / 2);
+    expect(r.pbr[1]).toBeGreaterThan(r.pbr[2] + 40);
+  });
   test("finite rectangular emission follows area, direction, rotation and the material lobe", async ({
     page,
   }, info) => {
@@ -541,6 +570,32 @@ export function registerGpuReadbackTest(): void {
     expect(result.rough).toBeLessThan(result.shiny);
     expect(result.reset).toBe(0);
   });
+  test("Khronos glTF instance draws agree with the individual cubes", async ({
+    page,
+  }, info) => {
+    const bytes = Array.from(
+      await readFile(
+        new URL(
+          "../../fixtures/gltf/instancing/SimpleInstancing.glb",
+          import.meta.url,
+        ),
+      ),
+    );
+    const result = await page.evaluate(
+      ({ bytes, backend }) => window.fourInstancedGltfProbe!(backend, bytes),
+      {
+        bytes,
+        backend:
+          info.project.name === "webgpu"
+            ? ("webgpu" as const)
+            : ("webgl" as const),
+      },
+    );
+    expect(result.individual).toBe(125);
+    expect(result.batched).toBe(1);
+    expect(result.visible).toBeGreaterThan(100);
+    expect(result.mismatches).toBe(0);
+  });
   test("meshopt geometry and quaternion-filtered animation render through the native scene", async ({
     page,
   }, info) => {
@@ -604,6 +659,38 @@ export function registerGpuReadbackTest(): void {
       false,
       true,
     ]);
+  });
+  test("COLLADA native cameras and lights project and illuminate the instanced mesh", async ({
+    page,
+  }, info) => {
+    const xml = await readFile(
+      new URL(
+        "../../../packages/fourjs/tests/fixtures/collada/cameras-lights.dae",
+        import.meta.url,
+      ),
+      "utf8",
+    );
+    const value = await page.evaluate(
+      ({ backend, xml }) => window.fourColladaOpticsProbe!(backend, xml),
+      {
+        backend:
+          info.project.name === "webgpu"
+            ? ("webgpu" as const)
+            : ("webgl" as const),
+        xml,
+      },
+    );
+    expect(value.dark.center).toEqual([0, 0, 0]);
+    expect(value.sun.center[0]).toBeGreaterThan(30);
+    expect(value.sun.center[1]).toBe(0);
+    expect(value.ambient.center[1]).toBeGreaterThan(20);
+    expect(value.both.center[1]).toBeGreaterThan(value.ambient.center[1]);
+    expect(value.point.center[2]).toBeGreaterThan(20);
+    expect(value.spot.center[2]).toBeGreaterThan(20);
+    expect(value.sun.lit).toBe(24 * 24);
+    expect(value.perspective.lit).toBeLessThan(value.sun.lit);
+    expect(value.perspective.lit).toBeGreaterThan(300);
+    expect(value.offscreen.lit).toBe(0);
   });
   test("glTF PBR skin renders and picks the animated GLB elbow", async ({
     page,

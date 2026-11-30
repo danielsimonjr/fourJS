@@ -285,6 +285,17 @@ describe("PointLight (§68, R-17)", () => {
 });
 
 describe("SpotLight (§68, R-17)", () => {
+  it("packs stable photometric roll at both polar and transverse light directions", () => {
+    const light = new SpotLight();
+    const frame = new Float32Array(4);
+    for (const axis of [new Vector3(0, 0, -1), new Vector3(0, 1, 0)]) {
+      light.writeIesFrame(frame, 0, axis);
+      expect([...frame]).toEqual([0, 1, 0, 3]);
+    }
+    light.writeIesFrame(frame, 0, AXIS_X);
+    expect([...frame]).toEqual([0, 0, 0, 3]);
+  });
+
   it("defaults to glTF's cone: inner 0, outer π/4", () => {
     const light = new SpotLight();
 

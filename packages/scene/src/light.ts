@@ -1192,8 +1192,22 @@ export class PointLight extends PunctualLight {
   readonly lightType = "point" as const;
 }
 
+/** A CPU-backed linear half-float angular texture, as produced by createIesTexture. */
+export interface IesAngularTexture {
+  /** Stable resource identifier, including in scene texture catalogs. */
+  readonly id: string;
+  readonly width: number;
+  readonly height: number;
+  readonly format?: string;
+  readonly data: Uint8Array | null;
+  readonly version: number;
+  readonly disposed: boolean;
+}
+
 /** Construction arguments of {@link SpotLight} (§68). */
 export interface SpotLightOptions extends PunctualLightOptions {
+  /** Angular radiant intensity profile. A null map uses the analytic cone. */
+  iesMap?: IesAngularTexture | null;
   /**
    * Initial {@link SpotLight.innerConeAngle}, in radians (§7a). Defaults to
    * `0` — glTF `KHR_lights_punctual`'s default, i.e. a cone that fades from
@@ -1243,6 +1257,8 @@ export interface SpotLightOptions extends PunctualLightOptions {
  */
 export class SpotLight extends PunctualLight {
   readonly lightType = "spot" as const;
+  /** Peak-normalized photometry. Polar angle runs across X, azimuth across Y. */
+  iesMap: IesAngularTexture | null;
 
   /** Half-angle of the fully-lit core, in radians (§7a). See the class header. */
   innerConeAngle: number;
@@ -1250,8 +1266,30 @@ export class SpotLight extends PunctualLight {
   /** Half-angle at which the cone reaches zero, in radians (§7a). */
   outerConeAngle: number;
 
+  /** Writes the emitter roll relative to the shader's horizontal basis around its world-space axis.
+   * @internal
+   */
+  writeIesFrame(parameters: Float32Array, offset: number, axis: Vector3): void {
+    const e = resolveWorldTransform(this).elements;
+    const { x, y, z } = axis,
+      polar = Math.abs(y) > 0.999;
+    const ux = polar ? y : -z,
+      uy = polar ? -x : 0,
+      uz = polar ? 0 : x;
+    const a = e[0] * ux + e[1] * uy + e[2] * uz;
+    const b =
+      e[0] * (uy * z - uz * y) +
+      e[1] * (uz * x - ux * z) +
+      e[2] * (ux * y - uy * x);
+    const length = Math.hypot(a, b) || 1;
+    parameters[offset + 1] = a / length;
+    parameters[offset + 2] = b / length;
+    parameters[offset + 3] = 3;
+  }
+
   constructor(options: SpotLightOptions = {}) {
     super(options);
+    this.iesMap = options.iesMap ?? null;
     this.innerConeAngle = requireFinite(
       "innerConeAngle",
       options.innerConeAngle ?? 0,

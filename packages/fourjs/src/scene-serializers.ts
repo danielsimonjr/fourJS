@@ -1235,7 +1235,7 @@ export function resourceCatalog<T extends object>(
  */
 function resourceKeyJson<T>(
   node: Node,
-  field: "geometry" | "material",
+  field: "geometry" | "material" | "iesMap",
   resource: T,
   catalog: SceneResourceCatalog<T> | undefined,
   policy: UnknownResourcePolicy,
@@ -1245,7 +1245,7 @@ function resourceKeyJson<T>(
   if (policy === "skip") return null;
   throw new FourError(
     "INVALID_APPLICATION_STATE",
-    `Node ${node.id} references a ${field} that no catalog names, so the document could not be loaded back; supply registerSceneNodeTypes's \`${field === "geometry" ? "geometries" : "materials"}\` option, or pass { unknownResources: "skip" } to write a null reference (§79).`,
+    `Node ${node.id} references a ${field} that no catalog names, so the document could not be loaded back; supply registerSceneNodeTypes's \`${field === "geometry" ? "geometries" : field === "iesMap" ? "textures" : "materials"}\` option, or pass { unknownResources: "skip" } to write a null reference (§79).`,
     { context: { node: node.id, field } },
   );
 }
@@ -1262,14 +1262,19 @@ function resourceKeyJson<T>(
  */
 function resolveResource<T>(
   document: SceneNodeDocument,
-  field: "geometry" | "material",
+  field: "geometry" | "material" | "iesMap",
   catalog: SceneResourceCatalog<T> | undefined,
 ): T {
   // One `??` for the whole function: a document node need not carry an id
   // (§79 ids are optional in the format), and `null` is what the context field
   // holds when it does not.
   const node = document.id ?? null;
-  const option = field === "geometry" ? "geometries" : "materials";
+  const option =
+    field === "geometry"
+      ? "geometries"
+      : field === "iesMap"
+        ? "textures"
+        : "materials";
   const key = readString(record(document.data)[field]);
   if (key === undefined) {
     throw new FourError(
@@ -1884,6 +1889,17 @@ export function registerRenderSerializers(
             color: [light.color[0], light.color[1], light.color[2]],
             intensity: light.intensity,
             range: light.range,
+            ...(light.iesMap
+              ? {
+                  iesMap: resourceKeyJson(
+                    node,
+                    "iesMap",
+                    light.iesMap,
+                    options.textures,
+                    policy,
+                  ),
+                }
+              : {}),
             innerConeAngle: light.innerConeAngle,
             outerConeAngle: light.outerConeAngle,
             ...shadowFields(light, punctualShadowJson),
@@ -2097,6 +2113,11 @@ export function registerRenderSerializers(
           const color = readColor(data.color);
           const castShadow = readBoolean(data.castShadow);
           return new SpotLight({
+            ...(typeof data.iesMap === "string"
+              ? {
+                  iesMap: resolveResource(document, "iesMap", options.textures),
+                }
+              : {}),
             ...finiteOptions(data, [
               "intensity",
               "range",
