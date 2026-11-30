@@ -8,6 +8,7 @@ import {
 import {
   DirectionalLight,
   HemisphereLight,
+  Group,
   LightProbe,
   OrthographicCamera,
   PerspectiveCamera,
@@ -19,6 +20,31 @@ import {
 } from "@fourjs/scene";
 
 type RecordData = Readonly<Record<string, unknown>>;
+// Object3D.toJSON fields shared with ordinary scene containers. Unknown payload
+// fields may require rendering, resource resolution or application behavior.
+const containerFields = new Set([
+  "uuid",
+  "type",
+  "name",
+  "children",
+  "matrix",
+  "position",
+  "quaternion",
+  "rotation",
+  "scale",
+  "pivot",
+  "matrixAutoUpdate",
+  "visible",
+  "layers",
+  "userData",
+  "animations",
+  "up",
+  "static",
+  "castShadow",
+  "receiveShadow",
+  "frustumCulled",
+  "renderOrder",
+]);
 const origin = new Vector3(),
   eye = new Vector3(),
   targetPosition = new Vector3(),
@@ -220,8 +246,15 @@ export function threeObjectOptics(
       outerConeAngle: outer,
       innerConeAngle: outer * (1 - value(data, "penumbra", 0)),
     });
-  } else
+  } else {
+    if (
+      typeof data.type === "string" &&
+      data.type.length > 0 &&
+      Object.keys(data).every((k) => containerFields.has(k))
+    )
+      return new Group();
     throw new RangeError("Unsupported Three Object node: " + String(data.type));
+  }
   if (light instanceof TargetDirectional || light instanceof TargetSpot)
     light.target = new Target(() =>
       typeof data.target === "string" ? nodes.get(data.target) : undefined,

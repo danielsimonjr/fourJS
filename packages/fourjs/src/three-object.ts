@@ -207,7 +207,9 @@ export function parseThreeObject(
         if (node[name] !== undefined) batchTextures.add(doc(node[name]).uuid);
     } else if (node.type === "Mesh") triangleSources.add(node.geometry);
     else if (
-      ["Points", "Line", "LineSegments", "LineLoop"].includes(String(node.type))
+      ["Points", "PointCloud", "Line", "LineSegments", "LineLoop"].includes(
+        String(node.type),
+      )
     )
       primitiveSources.add(node.geometry);
     for (const child of records(node.children)) pending.push(child);
@@ -369,11 +371,12 @@ export function parseThreeObject(
           meshes.push(batch);
           break;
         }
+        case "PointCloud":
         case "Points":
         case "Line":
         case "LineLoop":
         case "LineSegments": {
-          const type = d.type,
+          const type = d.type === "PointCloud" ? "Points" : d.type,
             { geometry } = byId(geometries, d.geometry),
             total = geometry.indices?.length ?? geometry.vertexCount;
           const options = {

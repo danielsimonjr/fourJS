@@ -126,7 +126,12 @@ it("rejects missing or duplicate references and unsupported node families", () =
       children: [p.json.object.children[0], p.json.object.children[0]],
     },
     { uuid: "x", type: "Mesh", geometry: "missing", material: p.red.uuid },
-    { uuid: "x", type: "UnsupportedNodeType" },
+    {
+      uuid: "x",
+      type: "CustomSurface",
+      geometry: p.g.uuid,
+      material: p.red.uuid,
+    },
     { uuid: "x", type: "Group", animations: ["missing"] },
     { uuid: "x", type: "Mesh", geometry: p.g.uuid, material: "missing" },
     { uuid: "x", type: "Group", matrix: [1, 2] },
@@ -415,4 +420,47 @@ it("requires matching sprite and mesh materials and rejects unsupported sprite s
   ).toThrow(/mesh or line material/);
   sprite.material.alphaTest = 0.4;
   expect(() => parseThreeObject(sprite.toJSON())).toThrow(/alphaTest/);
+});
+
+it("restores a custom transform-only Object3D hierarchy with a legacy PointCloud child", () => {
+  const scene = new THREE.Group(),
+    host = new THREE.Object3D(),
+    g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(1, 2, 3)]),
+    point = new THREE.Points(g, new THREE.PointsMaterial({ size: 3 }));
+  host.position.set(2, -3, 1);
+  host.name = "tracker";
+  host.layers.set(3);
+  host.userData = { tag: "view" };
+  host.add(point);
+  scene.add(host);
+  scene.updateMatrixWorld(true);
+  const json = JSON.parse(JSON.stringify(scene.toJSON()));
+  json.object.children[0].type = "TrackingAnchor";
+  json.object.children[0].children[0].type = "PointCloud";
+  const expected = new THREE.ObjectLoader().parse(json),
+    asset = parseThreeObject(json),
+    node = asset.nodes.get(host.uuid)!,
+    cloud = asset.nodes.get(point.uuid) as PointCloud;
+  expect(node).toBeInstanceOf(Group);
+  expect(node.name).toBe("tracker");
+  expect(node.metadata.tag).toBe("view");
+  expect(node.layers).toBe(8);
+  expect(cloud.parent).toBe(node);
+  expect(cloud).toBeInstanceOf(PointCloud);
+  expected.updateMatrixWorld(true);
+  expect(Array.from(resolveWorldTransform(cloud).elements)).toEqual(
+    expected.getObjectByProperty("uuid", point.uuid)!.matrixWorld.elements,
+  );
+  expect(cloud.source.vertexCount).toBe(1);
+  expect(cloud.material.size).toBe(3);
+  asset.dispose();
+  for (const object of [
+    { type: "Custom", skeleton: "rig" },
+    { type: "Custom", pluginState: {} },
+    { type: 0 },
+    { type: "" },
+  ])
+    expect(() =>
+      parseThreeObject({ object: { uuid: "x", ...object } }),
+    ).toThrow(/Unsupported Three Object node/);
 });
