@@ -260,6 +260,14 @@ export function registerCubeBackgroundTest(): void {
       (gpu) => window.shadowMapViewerProbe(gpu ? "webgpu" : "webgl"),
       info.project.name === "webgpu",
     );
+    const counts = r.focused.map(({ native, upstream }) => {
+      // Native atlas depth is linear, while r187 uses perspective depth.
+      const mask = native.map((v) => v > 0);
+      expect(mask).toEqual(upstream.map((v) => v > 0));
+      return mask.filter(Boolean).length;
+    });
+    expect(counts[0]).toBeGreaterThan(counts[1]);
+    expect(counts[1]).toBeGreaterThan(0);
     expect(r.faces.slice(0, 5)).toEqual([0, 0, 0, 0, 0]);
     expect(r.faces[5]).toBeGreaterThan(0);
     expect(r.ok && r.spotOk).toBe(true);
@@ -298,6 +306,7 @@ export function registerCubeBackgroundTest(): void {
       expect(
         Math.abs(r.midpoint[i] - (r.nearEdge[i] + r.farEdge[i]) / 2),
       ).toBeLessThanOrEqual(1);
+    expect(r.nodeValues).toEqual(r.values);
     expect(r.hard).toBe(0);
     for (let i = 0; i < expected.length; i++)
       expect(

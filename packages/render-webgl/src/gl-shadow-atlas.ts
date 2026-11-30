@@ -186,6 +186,8 @@ function bindUniforms(
       label === "node-material" ? 6 : undefined,
     ).map((name) => requireUniform(gl, program, name, label)),
   ];
+  const fade =
+    atlas[10] ?? requireUniform(gl, program, "shadowCascadeFade", label);
   let extended = false;
   return (lights: SceneLights) => {
     // W6.3: the atlas path. A frame with one cascade and no punctual shadow
@@ -207,7 +209,7 @@ function bindUniforms(
     gl.uniformMatrix4fv(atlas[2], false, lights.shadowCascadeMatrices);
     gl.uniform4fv(atlas[3], lights.shadowCascadeSplits);
     gl.uniform4fv(atlas[4], lights.shadowViewDepth);
-    gl.uniform1f(atlas[10], lights.shadowCascadeFade);
+    gl.uniform1f(fade, lights.shadowCascadeFade);
     atlasScratch[0] = lights.shadowAtlasColumns;
     atlasScratch[1] = lights.shadowAtlasRows;
     atlasScratch[2] = 1 / lights.shadowAtlasWidth;
