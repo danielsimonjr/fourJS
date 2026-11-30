@@ -11,7 +11,7 @@ import {
   Skeleton,
   resolveWorldTransform,
 } from "@fourjs/scene";
-import { Mesh, PlanarShadow } from "../src/index.js";
+import { buildRenderList, Mesh, PlanarShadow } from "../src/index.js";
 
 it("matches r187 world-space projections through independently transformed parents", () => {
   const geometry = new BufferGeometry({
@@ -107,4 +107,25 @@ it("borrows current morphed vertices and tracks replacement geometry", () => {
   material.dispose();
   geometry.dispose();
   replacement.dispose();
+});
+
+it("retains a multi-material caster’s authored draw range after morphing", () => {
+  const geometry = new BufferGeometry({
+    positions: new Float32Array(18),
+    positions1: new Float32Array(18).fill(1),
+  });
+  geometry.setDrawRange(3, 3);
+  const material = new UnlitMaterial(),
+    caster = new Mesh(geometry, [material, material]);
+  caster.addComponent(new MorphWeights([1]));
+  const shadow = new PlanarShadow(caster);
+  shadow.update(new Plane(new Vector3(0, 0, 1)), new Vector4(0, 0, 1, 0));
+  const [item] = buildRenderList(shadow, []);
+  expect([item.drawStart, item.drawCount, item.geometry.positions[0]]).toEqual([
+    3, 3, 1,
+  ]);
+  shadow.dispose();
+  caster.dispose();
+  geometry.dispose();
+  material.dispose();
 });

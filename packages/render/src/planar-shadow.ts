@@ -9,7 +9,7 @@ export class PlanarShadow extends Renderable<UnlitMaterial> {
   readonly #projection = new Matrix4();
   readonly #parentInverse = new Matrix4();
   readonly #appearance: UnlitMaterial;
-  constructor(readonly caster: Mesh<Material>) {
+  constructor(readonly caster: Mesh<Material | readonly Material[]>) {
     const appearance = new UnlitMaterial({
       color: [0, 0, 0, 1],
       opacity: 0.6,
@@ -25,6 +25,11 @@ export class PlanarShadow extends Renderable<UnlitMaterial> {
     });
     this.#appearance = appearance;
     this.transform.matrixAutoUpdate = false;
+  }
+
+  /** Authored geometry supplies the source element range even when the current pose has private vertex buffers. */
+  get bindGeometry() {
+    return this.caster.bindGeometry;
   }
 
   /** Light is a world-space position (w=1) or direction toward the light (w=0).
