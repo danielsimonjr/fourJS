@@ -1,0 +1,23 @@
+#usda 1.0
+(
+    defaultPrim = "Mover"
+    upAxis = "Y"
+    metersPerUnit = 1
+    startTimeCode = 0
+    endTimeCode = 48
+    timeCodesPerSecond = 24
+)
+def Xform "Mover" {
+    double3 xformOp:translate.timeSamples = {
+        0: (1,0,0), 48: (5,2,0)
+    }
+    quatf xformOp:orient.timeSamples = {
+        0: (1,0,0,0), 48: (0,0,0,1)
+    }
+    uniform token[] xformOpOrder = ["xformOp:translate","xformOp:orient"]
+    token visibility.timeSamples = {0: "inherited", 36: "invisible"}
+    def Xform "Fixed" {
+        double3 xformOp:translate = (7,0,0)
+        uniform token[] xformOpOrder = ["!resetXformStack!","xformOp:translate"]
+    }
+}

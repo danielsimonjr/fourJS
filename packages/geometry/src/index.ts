@@ -23,6 +23,11 @@ export {
   type GaussianRayHit,
 } from "./gaussian-raycast.js";
 export { gosperGeometry, hilbertGeometry } from "./fractal-lines.js";
+export {
+  buildMeshletLODs,
+  type MeshletLevel,
+  type MeshletLODs,
+} from "./meshlet-lods.js";
 export { decalGeometry, type DecalGeometryOptions } from "./decal.js";
 export { dashedLineGeometry, type DashedLineOptions } from "./dashed-line.js";
 export {
@@ -212,3 +217,4 @@ export {
 
 export { loftGeometry, type LoftOptions } from "./loft.js";
 export { packOctNormals, unpackOctNormals } from "./oct-normal.js";
+export { expandDrawIndices, type ConnectedTopology } from "@fourjs/core";

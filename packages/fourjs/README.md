@@ -280,6 +280,10 @@ its scene and release its meshes, geometry and materials.
 
 `new CurveFlow(path, segments, closed)` bakes a mesh along a native distance-parameterized path. Call `flow.deform(geometry, { distance, originX, bend })` to create a new renderable or exportable pose. Distances use scene units. Local X follows the curve, and the transported frame carries local Y and Z. Closed paths wrap, and open ends continue along their endpoint tangents. Set `bend: false` to place a rigid object along the path.
 
+## Drawing meshlets
+
+For static triangle meshes, construct a `MeshletDraw` with the result of `buildMeshletLODs` and a material, add its `mesh` to the scene, and call `update(camera, viewportHeight)` before drawing that view. Pass the height in pixels. The draw selects detail by projected error and submits frustum-visible clusters through the regular indexed renderer. Set `cullBackfaces` for single-sided meshes with consistent winding. Each simultaneous view needs its own draw and can share the same source data. Selection runs on the CPU and uses the undeformed base pose. Dispose each draw and then the shared LOD geometry.
+
 ## Direction arrows
 
 Add an `ArrowGuide` to a scene or parent node to mark a direction in its local coordinates. The line and cone share an unlit material. Use `setDirection` and `setLength` to animate the guide, and `guide.material.setColor(r, g, b)` to recolor it. The length is measured from the origin to the cone tip. When removing a guide permanently, call `dispose()` to release its geometry and material.
@@ -290,7 +294,26 @@ Add a `SkeletonGuide` for a native skeleton to the scene, then call `guide.updat
 
 `new SceneCollisionIndex(root, include)` captures selected triangle renderables and their current world transforms into a shared spatial index. Query with rays, spheres or capsules. `sourceOf(triangleIndex)` identifies the original renderable and local face. `resolveCapsule(capsule, translation)` computes a correction across multiple surfaces and leaves the supplied capsule in place.
 
+`instantiateUsd(asset)` builds a static native scene from authored mesh prims,
+ordered affine transforms and scalar UsdPreviewSurface inputs. It converts
+stage units to metres, preserves face-varying seams, and exposes prims by path. Mesh faces use their bound GeomSubset materials and retain stronger ancestral bindings.
+
+`instantiateTexturedUsd(asset, { decode, readExternalImage })` also follows
+UsdUVTexture, UsdPrimvarReader_float2 and UsdTransform2d connections. Pass
+the image decoder used by the asset pipeline. Packaged images resolve inside
+the USDZ archive. Standalone layers can resolve images via the optional callback.
+
+Use `instance.timeline.setTime(seconds)` to sample animated affine transforms and visibility at the stage frame rate. Quaternion operations use spherical interpolation. Reset stacks continue to hold world placement when an ancestor animates.
+
+USD camera prims retain perspective or orthographic projection, both aperture
+offsets, and clipping planes. Distant and sphere lights become directional,
+point or shaped spot emitters. The instance exposes its cameras and lights.
+
 Call `instantiateTds(asset, resolveTexture)` to build a scene from a decoded 3D Studio file. The root applies the file's unit scale. The optional resolver supplies externally owned diffuse and specular textures. The instance owns its meshes, geometries and materials.
+
+`exportMeshSceneObj(root, materialName?)` writes authored triangle meshes, line segments and points in world coordinates, including transforms inherited from outside the subtree. Material references use native IDs unless a resolver supplies names from your MTL library.
+
+`exportMeshSceneStl(root, "binary")` captures world-space triangles from the current bone and morph pose. Omit the format for ASCII STL. Line and point draws are skipped.
 
 `await exportRenderTargetKtx2(renderer, target)` captures a readable color attachment as KTX2. RGBA8 targets retain their authored transfer function. Linear RGBA16F and RGBA32F targets retain their component precision and HDR range.
 
