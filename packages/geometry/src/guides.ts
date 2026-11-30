@@ -89,7 +89,7 @@ export function polarGridGeometry(
   options: PolarGridGuideOptions = {},
 ): BufferGeometry {
   const radius = requirePositive("radius", options.radius ?? 10);
-  const rings = requireSegments("rings", options.rings ?? 8, 1);
+  const rings = requireSegments("rings", options.rings ?? 8, 0);
   const spokes = requireSegments("spokes", options.spokes ?? 16, 0);
   const segments = requireSegments("segments", options.segments ?? 64, 3);
   const lines = new GuideLines(rings * segments + spokes);
