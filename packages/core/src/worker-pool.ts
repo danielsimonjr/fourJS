@@ -21,7 +21,7 @@ interface Job<I, O, T> {
 
 /** Runs one request per worker at a time and dispatches queued requests in submission order. */
 export class WorkerPool<Input, Output, Transfer = ArrayBuffer> {
-  readonly #create: () => PoolWorker<Input, Output, Transfer>;
+  #create?: () => PoolWorker<Input, Output, Transfer>;
   readonly #workers = new Map<
     PoolWorker<Input, Output, Transfer>,
     Job<Input, Output, Transfer> | null
@@ -31,9 +31,14 @@ export class WorkerPool<Input, Output, Transfer = ArrayBuffer> {
   #disposed = false;
 
   /** Lazily creates workers from the supplied factory as concurrent requests arrive. */
-  constructor(create: () => PoolWorker<Input, Output, Transfer>, limit = 4) {
+  constructor(create?: () => PoolWorker<Input, Output, Transfer>, limit = 4) {
     this.#create = create;
     this.limit = limit;
+  }
+
+  /** Set the factory for future workers. Existing workers finish their jobs and remain available for reuse. */
+  setWorkerCreator(create: () => PoolWorker<Input, Output, Transfer>): void {
+    this.#create = create;
   }
 
   /** Maximum concurrent workers. Running requests finish when the limit is lowered. */
@@ -105,7 +110,12 @@ export class WorkerPool<Input, Output, Transfer = ArrayBuffer> {
   }
 
   #attach(): PoolWorker<Input, Output, Transfer> {
+    if (!this.#create)
+      throw new Error("Set a worker creator before submitting requests.");
     const worker = this.#create();
+    if (this.#workers.has(worker))
+      throw new Error("Worker creator must return a new worker.");
+
     worker.addEventListener("message", ({ data }) => {
       const job = this.#workers.get(worker);
       if (!job) return;

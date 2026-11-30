@@ -27,3 +27,7 @@ Implements §6a (component model), §6b (eventing), and the §83/§85 error mode
 Unit tests are colocated in `tests/` per §92.
 
 Workspace name `@fourjs/core`; publishes as `@danielsimonjr/fourjs-core`.
+
+### Worker pool setup
+
+Create a `WorkerPool` with a worker factory, or install one later with `setWorkerCreator(factory)`. The factory runs when a request needs a new worker. Replacing it affects future workers while the pool continues using existing workers for queued and active requests. Each factory call must return a fresh worker. A request submitted before a factory is available rejects and the pool can still be configured for subsequent requests.
