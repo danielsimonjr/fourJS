@@ -7,6 +7,8 @@ export interface NurbsTrajectoryOptions {
   readonly knots: readonly number[];
   readonly points: readonly { x: number; y: number; z: number; w?: number }[];
   readonly duration: number;
+  /** Optional knot indices delimiting the portion traversed over the duration. */
+  readonly knotRange?: readonly [number, number];
 }
 
 /** Degree and nondecreasing knot vector for one parameter of a rational spline. */
@@ -73,15 +75,36 @@ export class NurbsTrajectory implements Trajectory {
   readonly #points: Float64Array;
   #work: Float64Array;
   readonly #rate: number;
+  readonly #start: number;
+  readonly #end: number;
 
-  constructor({ degree, knots, points, duration }: NurbsTrajectoryOptions) {
+  constructor({
+    degree,
+    knots,
+    points,
+    duration,
+    knotRange,
+  }: NurbsTrajectoryOptions) {
     validateAxis(degree, knots, points.length);
     if (!(Number.isFinite(duration) && duration > 0))
       throw new RangeError("NURBS duration must be positive and finite.");
     this.duration = duration;
     this.#degree = degree;
     this.#knots = knots.slice();
-    this.#rate = (knots[points.length] - knots[degree]) / duration;
+    const [start, end] = knotRange ?? [degree, points.length];
+    if (
+      !Number.isInteger(start) ||
+      !Number.isInteger(end) ||
+      start < 0 ||
+      end >= knots.length ||
+      !(knots[start] < knots[end])
+    )
+      throw new RangeError(
+        "NURBS knot range must select two increasing knot values.",
+      );
+    this.#start = knots[start];
+    this.#end = knots[end];
+    this.#rate = (this.#end - this.#start) / duration;
     this.#points = packPoints(points);
     this.#work = new Float64Array(12 * (degree + 1));
   }
@@ -114,7 +137,7 @@ export class NurbsTrajectory implements Trajectory {
     const work = this.#work;
     const count = this.#points.length / 4;
     const u =
-      time === this.duration ? knots[count] : knots[p] + time * this.#rate;
+      time === this.duration ? this.#end : this.#start + time * this.#rate;
     // Choose the right-hand span at interior knots and extrapolate the end spans.
     const low = findSpan(p, knots, count, u);
     for (let j = 0; j <= p; j++) {

@@ -252,6 +252,45 @@ describe("rational B-spline trajectories", () => {
     });
     expectPoint(broken.samplePosition(1), options.points[0]);
   });
+  it("traverses a selected knot range over the trajectory duration", () => {
+    const knots = [0, 0, 0, 2, 3, 7, 7, 7];
+    const weighted = refPoints.map(
+      (p, i) => new three.Vector4(p.x, p.y, p.z, 1 + i / 2),
+    );
+    const reference = new NURBSCurve(2, knots, weighted, 3, 5);
+    const options = { degree: 2, points: weighted, knots, duration: 10 };
+    const curve = new NurbsTrajectory({ ...options, knotRange: [3, 5] });
+    for (let i = 0; i <= 50; i++) {
+      const t = i / 50;
+      expectPoint(curve.samplePosition(10 * t), reference.getPoint(t));
+      const derivatives = calcNURBSDerivatives(
+        2,
+        knots,
+        weighted,
+        2 + 5 * t,
+        2,
+      );
+      expectPoint(
+        curve.sampleVelocity(10 * t),
+        derivatives[1].multiplyScalar(0.5),
+      );
+      expectPoint(
+        curve.sampleAcceleration(10 * t),
+        derivatives[2].multiplyScalar(0.25),
+      );
+    }
+    for (const knotRange of [
+      [-1, 3],
+      [3, 8],
+      [0, 1],
+      [5, 3],
+      [1.5, 4],
+      [1, 3.5],
+    ] as const)
+      expect(() => new NurbsTrajectory({ ...options, knotRange })).toThrow(
+        RangeError,
+      );
+  });
   it("matches upstream rational cubic positions and tangent directions across nonuniform spans", () => {
     const knots = [0, 0, 0, 0, 0.15, 0.7, 1, 1, 1, 1];
     const weighted = [...refPoints, new three.Vector3(4, -1, 3)].map(
