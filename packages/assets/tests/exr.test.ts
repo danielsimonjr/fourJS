@@ -21,7 +21,7 @@ const parse = (input: Uint8Array | ArrayBuffer, options?: ExrLoaderOptions) =>
     "f.exr",
   );
 
-it.each(["none", "zip", "zips"] as const)(
+it.each(["none", "rle", "zip", "zips"] as const)(
   "reads decreasing-order mixed channel types from the OpenEXR reference writer (%s)",
   async (c) => {
     const a = await parse(fixture("mixed-" + c));
@@ -160,4 +160,54 @@ it("defaults absent color components to zero and alpha to one for single-channel
   for (const entry of [0, 1, 3]) b[f.channels + entry * 18] += 32;
   const a = await parse(b);
   expect([...a.data.slice(0, 4)]).toEqual([0, -2.25, 0, 1]);
+});
+
+it("uses verbatim fallback for incompressible RLE scanlines and compressed packets for flat rows", async () => {
+  const bits = new Uint32Array(256);
+  let seed = 1;
+  for (let i = 0; i < 128; i++) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    bits[i] = seed;
+  }
+  const image = { width: 32, height: 2, data: new Float32Array(bits.buffer) };
+  const raw = Buffer.from(
+    await exportExr(image, { compression: "none", sampleType: "float" }),
+  );
+  const encoded = Buffer.from(
+    await exportExr(image, { compression: "rle", sampleType: "float" }),
+  );
+  const { fields: f, table } = fields(encoded);
+  expect(encoded[f.compression]).toBe(1);
+  const first = Number(encoded.readBigUInt64LE(table)),
+    second = Number(encoded.readBigUInt64LE(table + 8));
+  expect(encoded.readUInt32LE(first + 4)).toBeLessThan(512);
+  expect(encoded.readUInt32LE(second + 4)).toBe(512);
+  const rawSecond = Number(raw.readBigUInt64LE(fields(raw).table + 8));
+  expect(encoded.subarray(second + 8)).toEqual(raw.subarray(rawSecond + 8));
+  expect((await parse(encoded)).data).toEqual((await parse(raw)).data);
+});
+it("checks literal and repeated RLE packets against both the input and exact scanline size", async () => {
+  const raw = Buffer.from(
+    await exportExr(
+      { width: 16, height: 1, data: new Float32Array(64) },
+      { compression: "none", sampleType: "float" },
+    ),
+  );
+  const { fields: f, table } = fields(raw),
+    block = Number(raw.readBigUInt64LE(table));
+  function packet(data: number[]) {
+    const b = Buffer.from(raw.subarray(0, block + 8 + data.length));
+    b[f.compression] = 1;
+    b.writeUInt32LE(data.length, block + 4);
+    b.set(data, block + 8);
+    return b;
+  }
+  for (const bad of [[255], [0], [128, 1], [127, 1], [127, 0, 127, 0, 0, 0]])
+    await expect(parse(packet(bad))).rejects.toThrow(/RLE/);
+  // Full signed literal (-128) and full repeat (+127) form exactly 256 bytes.
+  const literal = Array<number>(128).fill(128);
+  literal[0] = 0;
+  expect((await parse(packet([128, ...literal, 127, 128]))).data).toEqual(
+    new Float32Array(64),
+  );
 });

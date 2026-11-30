@@ -140,7 +140,7 @@ metadata are skipped. Surface colors and opacity come from the palette.
 ## OpenEXR images
 
 `createExrLoader()` imports a version 2, single-part scanline image with
-uncompressed, ZIPS (one-line zlib) or ZIP (sixteen-line zlib) storage.
+uncompressed, RLE (one-line run-length encoding), ZIPS (one-line zlib) or ZIP (sixteen-line zlib) storage.
 It produces bottom-row-first float32 RGBA and retains the signed data and
 display windows. Full-resolution half and float color channels may be mixed.
 Missing RGB components default to zero, and missing alpha defaults to one.

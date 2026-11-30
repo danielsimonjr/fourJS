@@ -3,8 +3,8 @@ import { DEFAULT_MAXIMUM_BYTES, type AssetLoader } from "./asset-manager.js";
 
 /** Inclusive OpenEXR pixel bounds, retaining the source coordinate origin. */
 export type ExrWindow = readonly [number, number, number, number];
-/** Supported scanline compression modes. ZIP uses blocks of sixteen lines and ZIPS one. */
-export type ExrCompression = "none" | "zips" | "zip";
+/** Supported scanline compression modes. ZIP uses blocks of sixteen lines. RLE and ZIPS use one scanline per block. */
+export type ExrCompression = "none" | "rle" | "zips" | "zip";
 /** Linear channel values in bottom-row-first RGBA order. Alpha is preserved as stored. */
 export interface ExrImage {
   readonly width: number;
@@ -28,7 +28,7 @@ export interface ExrExportOptions {
   readonly maximumWorkingBytes?: number;
 }
 const magic = 20000630;
-const codecs = { none: 0, zips: 2, zip: 3 } as const;
+const codecs = { none: 0, rle: 1, zips: 2, zip: 3 } as const;
 function reject(message: string): never {
   throw new FourError("UNTRUSTED_INPUT_REJECTED", message, {
     context: { loader: "exr" },
@@ -105,8 +105,7 @@ function parseHeader(bytes: Uint8Array, layer: string, working: number) {
     return f;
   }
   const compression = bytes[field("compression", "compression", 1).at];
-  if (compression !== 0 && compression !== 2 && compression !== 3)
-    reject("Unsupported OpenEXR compression.");
+  if (compression > 3) reject("Unsupported OpenEXR compression.");
   if (bytes[field("lineOrder", "lineOrder", 1).at] > 2)
     reject("Invalid OpenEXR line order.");
   const dataWindow = windowValue(view, field("dataWindow", "box2i", 16).at),
@@ -173,6 +172,10 @@ async function inflateBlock(
     reader.releaseLock();
   }
   if (at !== expected) reject("Truncated OpenEXR inflated block.");
+  return unfilter(decoded);
+}
+function unfilter(decoded: Uint8Array) {
+  const expected = decoded.length;
   for (let i = 1; i < decoded.length; i++)
     decoded[i] = (decoded[i - 1] + decoded[i] - 128) & 255;
   const raw = new Uint8Array(expected),
@@ -180,6 +183,26 @@ async function inflateBlock(
   for (let i = 0; i < expected; i++)
     raw[i] = decoded[(i >> 1) + (i % 2 ? odd : 0)];
   return raw;
+}
+
+function decodeRle(packed: Uint8Array, expected: number) {
+  const filtered = new Uint8Array(expected);
+  let src = 0,
+    dst = 0;
+  while (src < packed.length) {
+    const header = packed[src++];
+    const literal = header >= 128;
+    const count = literal ? 256 - header : header + 1;
+    if (count > expected - dst || (literal ? count : 1) > packed.length - src)
+      reject("Invalid OpenEXR RLE packet length.");
+    if (literal) {
+      filtered.set(packed.subarray(src, src + count), dst);
+      src += count;
+    } else filtered.fill(packed[src++], dst, dst + count);
+    dst += count;
+  }
+  if (dst !== expected) reject("Truncated OpenEXR RLE scanline.");
+  return unfilter(filtered);
 }
 
 /** Opens one ordinary scanline part as a bottom-row-first, linear floating-point RGBA image. */
@@ -242,7 +265,12 @@ export function createExrLoader(
         )
           reject("Invalid or overlapping OpenEXR scanline payload.");
         const packed = bytes.subarray(start, start + size),
-          raw = size === rawSize ? packed : await inflateBlock(packed, rawSize);
+          raw =
+            size === rawSize
+              ? packed
+              : compression === 1
+                ? decodeRle(packed, rawSize)
+                : await inflateBlock(packed, rawSize);
         const source = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
         let at = 0;
         for (let row = 0; row < rows; row++) {
@@ -330,15 +358,55 @@ function makeHeader(
   out.push(0);
   return Uint8Array.from(out);
 }
-async function deflateBlock(raw: Uint8Array<ArrayBuffer>): Promise<Uint8Array> {
-  if (typeof CompressionStream === "undefined")
-    throw new Error("ZIP OpenEXR requires CompressionStream.");
+function filter(raw: Uint8Array) {
   const filtered = new Uint8Array(raw.length),
     odd = Math.ceil(raw.length / 2);
   for (let i = 0; i < raw.length; i++)
     filtered[(i >> 1) + (i % 2 ? odd : 0)] = raw[i];
   for (let i = filtered.length - 1; i > 0; i--)
     filtered[i] = (filtered[i] - filtered[i - 1] + 128) & 255;
+  return filtered;
+}
+// A signed negative header copies literal bytes. Nonnegative headers repeat
+// one byte header+1 times. Save raw scanlines whenever packing would expand them.
+function encodeRle(raw: Uint8Array) {
+  const input = filter(raw),
+    packed = new Uint8Array(raw.length);
+  let src = 0,
+    dst = 0;
+  while (src < input.length) {
+    const start = src++;
+    while (
+      src < input.length &&
+      src - start < 128 &&
+      input[src] === input[start]
+    )
+      src++;
+    const run = src - start;
+    if (run >= 3) {
+      if (dst + 2 >= packed.length) return raw;
+      packed[dst++] = run - 1;
+      packed[dst++] = input[start];
+    } else {
+      while (
+        src < input.length &&
+        src - start < 128 &&
+        !(input[src] === input[src + 1] && input[src] === input[src + 2])
+      )
+        src++;
+      const count = src - start;
+      if (dst + 1 + count >= packed.length) return raw;
+      packed[dst++] = 256 - count;
+      packed.set(input.subarray(start, src), dst);
+      dst += count;
+    }
+  }
+  return packed.subarray(0, dst);
+}
+async function deflateBlock(raw: Uint8Array<ArrayBuffer>): Promise<Uint8Array> {
+  if (typeof CompressionStream === "undefined")
+    throw new Error("ZIP OpenEXR requires CompressionStream.");
+  const filtered = filter(raw);
   const reader = new Response(filtered)
     .body!.pipeThrough(new CompressionStream("deflate"))
     .getReader();
@@ -443,7 +511,8 @@ export async function exportExr(
           at += sample;
         }
     }
-    const packed = code ? await deflateBlock(raw) : raw;
+    const packed =
+      code === 1 ? encodeRle(raw) : code ? await deflateBlock(raw) : raw;
     view.setBigUint64(header.length + 8 * block, BigInt(cursor), true);
     view.setInt32(cursor, dataWindow[1] + y, true);
     view.setUint32(cursor + 4, packed.length, true);
