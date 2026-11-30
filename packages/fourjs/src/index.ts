@@ -280,3 +280,8 @@ export {
 } from "./collada.js";
 
 export type { ColladaJointControl } from "./collada-joints.js";
+
+export {
+  createAnimationPathGuide,
+  type AnimationPathGuideOptions,
+} from "./animation-path-guide.js";
