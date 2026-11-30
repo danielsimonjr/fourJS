@@ -264,8 +264,8 @@ describe("WP-R1.5 — the light block carries the shared record's packing", () =
       4,
     );
     expect(spotParams[3]).toBe(1);
-    // §59's eye, read off the view's camera world matrix.
-    expect(slot(floats, LIGHT_CAMERA_OFFSET)).toEqual([0, 0, 5, 0]);
+    // The orthographic eye is the world-space backward axis.
+    expect(slot(floats, LIGHT_CAMERA_OFFSET)).toEqual([0, 0, 1, 0]);
   });
 
   it("keeps the GL bound: the first eight lamps in scene order, one warning", async () => {
