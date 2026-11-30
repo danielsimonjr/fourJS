@@ -1,4 +1,9 @@
 import {
+  readColladaSkins,
+  type ColladaSkin,
+  type ColladaSkinInstance,
+} from "./collada-skin.js";
+import {
   readColladaMaterials,
   type ColladaMaterial,
 } from "./collada-material.js";
@@ -28,6 +33,7 @@ import { multiplyModelMatrices } from "./model-matrix.js";
 /** Material symbols bind independently for every geometry instance. */
 export interface ColladaGeometryInstance {
   morph?: ColladaMorph;
+  skin?: ColladaSkinInstance;
   geometry: string;
   materials: ReadonlyMap<string, string>;
   /** Texture-coordinate semantic to UV set for each bound material symbol. */
@@ -43,6 +49,7 @@ export interface ColladaSceneNode {
   matrix: Float32Array;
   cameras: ColladaCamera[];
   lights: ColladaLight[];
+  skins: ColladaSkinInstance[];
   morphs: ColladaMorph[];
   geometries: ColladaGeometryInstance[];
   children: ColladaSceneNode[];
@@ -53,6 +60,7 @@ export interface ColladaScene {
   animations: readonly ColladaAnimationClip[];
   cameras: ReadonlyMap<string, ColladaCamera>;
   lights: ReadonlyMap<string, ColladaLight>;
+  skins: ReadonlyMap<string, ColladaSkin>;
   morphs: ReadonlyMap<string, ColladaMorph>;
   scene: string;
   metersPerUnit: number;
@@ -177,6 +185,7 @@ export function buildVisualScene(
   for (const container of [...scenes, ...children(root, "library_nodes")])
     register(container);
   const morphs = readColladaMorphs(root, positions, budget);
+  const skins = readColladaSkins(root, positions, morphs, budget);
   const optics = readColladaOptics(root, budget);
   const ancestors = new Set<Element>();
   function instantiate(el: Element): ColladaSceneNode {
@@ -193,6 +202,7 @@ export function buildVisualScene(
       transforms: [],
       geometries: [],
       morphs: [],
+      skins: [],
       cameras: [],
       lights: [],
       children: [],
@@ -232,7 +242,9 @@ export function buildVisualScene(
         const id = local(part.attrs.url);
         const morph =
           part.name === "instance_controller" ? morphs.get(id) : undefined;
-        if (part.name === "instance_controller" && !morph) continue;
+        const skin =
+          part.name === "instance_controller" ? skins.get(id) : undefined;
+        if (part.name === "instance_controller" && !morph && !skin) continue;
         if (morph) node.morphs.push(morph);
         const materials = new Map<string, string>();
         const textureCoordinates = new Map<string, Map<string, number>>();
@@ -254,8 +266,17 @@ export function buildVisualScene(
           if (sets.size) textureCoordinates.set(binding.attrs.symbol, sets);
         }
         budget.take(64);
+        const skinInstance = skin && {
+          skin,
+          skeletons: children(part, "skeleton").map((e) =>
+            local(e.text.trim()),
+          ),
+          materials,
+        };
+        if (skinInstance) node.skins.push(skinInstance);
         node.geometries.push({
-          geometry: morph?.geometry ?? id,
+          geometry: skin?.geometry ?? morph?.geometry ?? id,
+          skin: skinInstance,
           morph,
           materials,
           textureCoordinates,
@@ -270,6 +291,7 @@ export function buildVisualScene(
     materials: readColladaMaterials(root, budget),
     ...optics,
     morphs,
+    skins,
     scene,
     metersPerUnit,
     upAxis,

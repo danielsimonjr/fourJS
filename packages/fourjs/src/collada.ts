@@ -10,7 +10,16 @@ import { BufferGeometry } from "@fourjs/geometry";
 import { StandardMaterial, type MaterialTexture } from "@fourjs/materials";
 import { Matrix4, Vector3 } from "@fourjs/math";
 import { Mesh } from "@fourjs/render";
-import { Group } from "@fourjs/scene";
+import {
+  Group,
+  type OrthographicCamera,
+  type PerspectiveCamera,
+  type DirectionalLight,
+  type LightProbe,
+  type PointLight,
+  type SpotLight,
+} from "@fourjs/scene";
+import { colladaCamera, colladaLight } from "./collada-optics.js";
 
 /** One instance of a position morph controller. Weights apply to all its material draws. */
 export interface ColladaMorphInstance {
@@ -24,6 +33,10 @@ export interface ColladaInstance {
   nodes: ReadonlyMap<ColladaSceneNode, Group>;
   meshes: readonly Mesh<StandardMaterial>[];
   morphs: readonly ColladaMorphInstance[];
+  /** Projection instances in visual-scene traversal order. */
+  cameras: readonly (OrthographicCamera | PerspectiveCamera)[];
+  /** Light instances, including additive constant-radiance ambient probes. */
+  lights: readonly (DirectionalLight | LightProbe | PointLight | SpotLight)[];
   syncTransforms(): void;
   dispose(): void;
 }
@@ -137,7 +150,9 @@ export function instantiateCollada(
 ): ColladaInstance {
   const scene = new Group(),
     nodes = new Map<ColladaSceneNode, Group>(),
-    meshes: Mesh<StandardMaterial>[] = [];
+    meshes: Mesh<StandardMaterial>[] = [],
+    cameras: ReturnType<typeof colladaCamera>[] = [],
+    lights: ReturnType<typeof colladaLight>[] = [];
   const morphs: ColladaMorphInstance[] = [];
   const deformable: BufferGeometry[] = [];
   const byId = new Map<string, ColladaMeshDraw[]>();
@@ -171,6 +186,16 @@ export function instantiateCollada(
     group.transform.setLocalMatrix(new Matrix4().fromArray(source.matrix));
     nodes.set(source, group);
     parent.add(group);
+    for (const camera of source.cameras) {
+      const child = colladaCamera(camera, asset.metersPerUnit);
+      group.add(child);
+      cameras.push(child);
+    }
+    for (const light of source.lights) {
+      const child = colladaLight(light, asset.metersPerUnit);
+      group.add(child);
+      lights.push(child);
+    }
     for (const instance of source.geometries) {
       const controller = instance.morph;
       const parts: { draw: ColladaMeshDraw; geometry: BufferGeometry }[] = [];
@@ -252,6 +277,8 @@ export function instantiateCollada(
     nodes,
     meshes,
     morphs,
+    cameras,
+    lights,
     dispose,
     syncTransforms() {
       for (const [source, node] of nodes)
