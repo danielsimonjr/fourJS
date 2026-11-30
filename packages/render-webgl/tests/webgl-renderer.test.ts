@@ -661,7 +661,9 @@ function createFakeGl(options: FakeGlOptions = {}): FakeGl {
     clear(mask) {
       record("clear", mask);
     },
-    blendFuncSeparate() {},
+    blendFuncSeparate(...factors) {
+      record("blendFuncSeparate", ...factors);
+    },
     blendFunc(sourceFactor, destinationFactor) {
       record("blendFunc", sourceFactor, destinationFactor);
     },
@@ -5921,6 +5923,28 @@ describe("WebglRenderer.render — §57 render state (R-11)", () => {
     }
   });
 
+  it("composites source alpha independently and restores the default blend factors", async () => {
+    const { renderer, gl, camera } = await initialized();
+    const root = createRoot();
+    root.add(
+      stateful({
+        transparent: true,
+        blendMode: "source-over" as TestMaterial["blendMode"],
+      }),
+    );
+    gl.reset();
+    renderer.render(root, [createView(camera)]);
+    expect(gl.callsOf("blendFuncSeparate")[0].args).toEqual([
+      GL.SRC_ALPHA,
+      GL.ONE_MINUS_SRC_ALPHA,
+      GL.ONE,
+      GL.ONE_MINUS_SRC_ALPHA,
+    ]);
+    expect(gl.callsOf("blendFunc").at(-1)?.args).toEqual([
+      GL.SRC_ALPHA,
+      GL.ONE_MINUS_SRC_ALPHA,
+    ]);
+  });
   it("issues one blendFunc for a run of items sharing a mode", async () => {
     const { renderer, gl, camera } = await initialized();
     const root = createRoot();
@@ -10073,6 +10097,25 @@ describe("ShadowUniforms — the receiver half (§69, R-18)", () => {
     ]);
   });
 
+  it("reuses enabled atlas state and handles an optimized-away atlas uniform", () => {
+    const gl = createFakeGl(),
+      program = LitProgram.create(gl),
+      lights = createSceneLights();
+    lights.hasShadow = true;
+    lights.shadowExtended = true;
+    const location = litUniforms(gl).get("shadowExtended");
+    program.setShadow(lights);
+    gl.reset();
+    program.setShadow(lights);
+    expect(
+      gl.callsOf("uniform1i").some((call) => call.args[0] === location),
+    ).toBe(false);
+    const other = createFakeGl(),
+      lookup = other.getUniformLocation.bind(other);
+    other.getUniformLocation = (p, name) =>
+      name === "shadowExtended" ? null : lookup(p, name);
+    expect(() => LitProgram.create(other).setShadow(lights)).not.toThrow();
+  });
   it("switches receiving per draw, and only on change", () => {
     const gl = createFakeGl();
     const program = LitProgram.create(gl);
