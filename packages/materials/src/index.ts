@@ -101,6 +101,10 @@ export type {
   ShaderSourceMap,
 } from "./shader-source-map.js";
 export {
+  HullOutlineMaterial,
+  type HullOutlineOptions,
+} from "./hull-outline-material.js";
+export {
   createMatcapMaterial,
   type MatcapMaterialOptions,
 } from "./matcap-material.js";

@@ -166,6 +166,7 @@ export type ShaderNode =
       readonly normal: ShaderNodeId;
       readonly eye: ShaderNodeId;
     }
+  | { readonly kind: "modelViewProjection" }
   | { readonly kind: "time" }
   | {
       readonly kind: "compose";
@@ -825,6 +826,11 @@ function analyzeGraph(
         types.push("vec4");
         break;
       }
+      case "modelViewProjection":
+        if (graph.domain !== "surface")
+          refuse(index, "modelViewProjection requires a surface graph");
+        types.push("mat4");
+        break;
       case "time": {
         types.push("float");
         break;

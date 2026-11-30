@@ -1989,3 +1989,18 @@ it("emits capture coordinates only for live material captures and requests no au
     "matcapUv",
   );
 });
+
+it("reads the clip matrix from the current surface draw uniforms", () => {
+  const graph: ShaderGraph = {
+    domain: "surface",
+    nodes: [
+      { kind: "modelViewProjection" },
+      { kind: "constant", type: "vec4", value: [0, 0, 0, 1] },
+      { kind: "binary", op: "multiply", left: 0, right: 1 },
+    ],
+    color: 2,
+  };
+  expect(emitShaderGraphWgsl(graph).code).toContain(
+    "(node.viewProjection * node.model)",
+  );
+});

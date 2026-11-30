@@ -457,6 +457,8 @@ function nodeExpression(
       }
       return `textureSample(t_${node.name}, s_${node.name}, ${coordinate})`;
     }
+    case "modelViewProjection":
+      return "(node.viewProjection * node.model)";
     case "time":
       return context.timeExpression;
     case "compose":

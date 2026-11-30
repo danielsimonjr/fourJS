@@ -462,6 +462,11 @@ export class ShaderGraphBuilder {
     });
   }
 
+  /** Model-to-clip transform for the current view and draw. */
+  modelViewProjection(): ShaderExpression {
+    return this.push({ kind: "modelViewProjection" });
+  }
+
   /**
    * §9 **render** time, in seconds — never simulation time (§42/§43: nothing
    * downstream of a shader may become simulation input). The application

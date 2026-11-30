@@ -301,6 +301,22 @@ export function registerGpuReadbackTest(): void {
     expect(r.shadow[1]).toBeLessThan(r.first[1] / 2);
     expect(r.pbr[1]).toBeGreaterThan(r.pbr[2] + 40);
   });
+  test("inverse-hull outlines match r187 silhouettes under depth occlusion", async ({
+    page,
+  }, info) => {
+    const backend = info.project.name === "webgpu" ? "webgpu" : "webgl";
+    const result = await page.evaluate(
+      (b) => window.fourHullOutline!(b as "webgl" | "webgpu"),
+      backend,
+    );
+    for (const [i, e] of result.entries()) {
+      expect(e.mismatch).toBeLessThan(10);
+      expect(e.fillPixels).toBeGreaterThan(250);
+      expect(e.occluded).toBeGreaterThan(100);
+      if (i % 3) expect(e.inkPixels).toBeGreaterThan(80);
+      else expect(e.inkPixels).toBe(0);
+    }
+  });
   test("finite rectangular emission follows area, direction, rotation and the material lobe", async ({
     page,
   }, info) => {

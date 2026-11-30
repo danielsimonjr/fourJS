@@ -4,6 +4,10 @@ Backend-independent renderer interface and render preparation. Part of [fourJS](
 
 Implements the MVP tier of §61–66 in [`docs/SPECIFICATION.md`](../../docs/SPECIFICATION.md); shipped across Phases 3, 3a, and 9. The logical scene never depends on a concrete backend — backends (`render-webgl`, …) implement the `Renderer` interface defined here.
 
+### Inverted-hull outlines
+
+Attach a silhouette with `new MeshOutline(mesh, new HullOutlineMaterial({ thickness: 0.025, color: [0, 0, 0] }))`. The source mesh supplies position, normal, deformation and group ranges. Register the native node-material pipeline before drawing. Back faces expand along projected normals in each viewport, and the depth buffer preserves the fill and nearer occluders. An array of outline materials selects an ink by geometry group. The source owns the outline child. Remove it to detach the effect and dispose caller-owned inks when finished.
+
 ## What's here
 
 - **`Renderer` (§61)** — the interface every backend implements, with `RendererCapabilities`, `RendererBackend`, resize events (`RendererEventMap`, `ResizeRecord`), and **`NullRenderer`** for headless composition.
