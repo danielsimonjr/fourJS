@@ -46,7 +46,10 @@ function setup() {
     ["offset", offset],
   ]);
   const item = {
-    geometry: { getAttribute: (name: string) => sources.get(name) },
+    geometry: {
+      vertexCount: 3,
+      getAttribute: (name: string) => sources.get(name),
+    },
     drawCount: 2,
     drawStart: 1,
   } as unknown as NodeRenderItem;
@@ -136,6 +139,9 @@ it("handles nonindexed draws, absent streams, incompatible metadata and allocati
     ),
   ).toBe(1);
   expect(gl.drawArraysInstanced).toHaveBeenCalledWith(4, 0, 3, 1);
+  tint.count = 2;
+  expect(binding.draw(record, item)).toBe(0);
+  tint.count = 3;
   tint.itemSize = 3;
   expect(binding.draw(record, item)).toBe(0);
   tint.rate = "instance";

@@ -47,6 +47,8 @@ export class GlNamedAttributes {
       if (
         !source ||
         source.rate !== field.rate ||
+        (source.rate === "vertex" &&
+          source.count !== item.geometry.vertexCount) ||
         source.itemSize !==
           (field.type === "float" ? 1 : Number(field.type.slice(3)))
       )
