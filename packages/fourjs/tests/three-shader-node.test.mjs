@@ -1,0 +1,145 @@
+import { NodeMaterial, NodeMaterialBuilder } from "@fourjs/materials";
+import { Scene, Mesh, BoxGeometry } from "three";
+import { MeshBasicNodeMaterial } from "three/webgpu";
+import {
+  float,
+  uniform,
+  vec2,
+  vec3,
+  vec4,
+  uv,
+  mix,
+  clamp,
+  sin,
+  normalize,
+  max,
+  smoothstep,
+  color,
+} from "three/tsl";
+import { expect, it } from "vitest";
+import {
+  parseThreeShaderNode,
+  parseThreeMaterial,
+  parseThreeObject,
+} from "../src/index.js";
+
+it("resolves r187 standalone and object graph UUIDs independently of record order and preserves shared uniforms", () => {
+  const gain = uniform(0.25),
+    colorNode = mix(vec3(0.2, 0.4, 0.8), vec3(0.8, 0.4, 0.2), gain).mul(
+      gain.add(1),
+    );
+  const basic = new MeshBasicNodeMaterial();
+  basic.colorNode = colorNode;
+  const source = basic.toJSON();
+  source.nodes.reverse();
+  const single = parseThreeMaterial(source);
+  expect(single.material).toBeInstanceOf(NodeMaterial);
+  const name = single.nodeUniforms.get(gain.uuid);
+  expect([...single.material.getUniform(name)]).toEqual([0.25]);
+  expect(
+    single.material.graph.nodes.filter((n) => n.kind === "uniform"),
+  ).toHaveLength(1);
+  single.material.setUniform(name, 0.75);
+  expect([...single.material.getUniform(name)]).toEqual([0.75]);
+  const scene = new Scene();
+  const geometry = new BoxGeometry();
+  scene.add(new Mesh(geometry, basic), new Mesh(geometry, basic));
+  const second = new MeshBasicNodeMaterial();
+  second.colorNode = gain.mul(vec3(0, 1, 1));
+  scene.add(new Mesh(geometry, second));
+  const loaded = parseThreeObject(scene.toJSON());
+  expect(loaded.materials.size).toBe(2);
+  const firstNative = loaded.materials.get(basic.uuid),
+    otherNative = loaded.materials.get(second.uuid);
+  firstNative.material.setUniform(
+    firstNative.nodeUniforms.get(gain.uuid),
+    0.625,
+  );
+  expect(
+    otherNative.material.getUniform(otherNative.nodeUniforms.get(gain.uuid))[0],
+  ).toBe(0.625);
+  second.dispose();
+  expect(loaded.materials.get(basic.uuid).material.graph).toEqual(
+    single.material.graph,
+  );
+  loaded.dispose();
+  single.material.dispose();
+  geometry.dispose();
+  basic.dispose();
+});
+
+it("converts actual scalar and vector colors, swizzles, joins and alpha nodes into surface graphs", () => {
+  const fromUv = uv(),
+    alpha = uniform(0.75),
+    basic = new MeshBasicNodeMaterial({ transparent: true, opacity: 0.25 });
+  basic.opacityNode = alpha;
+  for (const node of [
+    float(0.2),
+    vec2(0.2, 0.3),
+    vec3(0.2),
+    color(0x779911),
+    vec4(fromUv, 1, fromUv.x),
+    sin(float(1)),
+    normalize(vec3(1)),
+    max(float(0.1), float(0.2)),
+    clamp(float(0.2), 0, 1),
+    smoothstep(0, 1, float(0.3)),
+  ]) {
+    basic.colorNode = node;
+    const { material, nodeUniforms } = parseThreeMaterial(basic.toJSON());
+    expect(material.opacity).toBe(1);
+    expect([...material.getUniform(nodeUniforms.get(alpha.uuid))]).toEqual([
+      0.75,
+    ]);
+    material.dispose();
+  }
+  const builder = new NodeMaterialBuilder(),
+    one = parseThreeShaderNode(alpha.toJSON(), builder),
+    two = parseThreeShaderNode(uniform(0.5).toJSON(), builder);
+  builder.output.color = builder.vec4(one.expression, two.expression, 0, 1);
+  const combined = builder.build({
+    uniforms: { ...one.uniforms, ...two.uniforms },
+  });
+  expect(combined.reflection.uniforms).toHaveLength(2);
+  combined.dispose();
+  basic.dispose();
+});
+
+it("rejects malformed and unsupported serialized graphs before creating a native material", () => {
+  const source = float(0.5).add(1).toJSON(),
+    parse = (value) => parseThreeShaderNode(value, new NodeMaterialBuilder());
+  for (const value of [
+    { ...source, nodes: [...source.nodes, source.nodes[0]] },
+    { ...source, op: "&&" },
+    {
+      ...source,
+      inputNodes: { aNode: source.uuid, bNode: source.nodes[0].uuid },
+    },
+    { ...source, inputNodes: { aNode: "missing", bNode: "missing" } },
+    { ...source, nodes: Array(1025).fill(source) },
+    { ...source, type: "CodeNode" },
+    { ...source, type: "AttributeNode", _attributeName: "custom" },
+    { ...source, type: "MathNode", method: "unsupported" },
+    { ...source, type: "JoinNode", inputNodes: { nodes: [] } },
+    { ...source, type: "ConstNode", valueType: "mat4" },
+    { ...source, type: "ConstNode", valueType: "float", value: NaN },
+    { ...source, type: "ConstNode", valueType: "vec3", value: [1, 2] },
+    { ...source, type: "UniformNode", valueType: "vec2", nodeType: "int" },
+  ])
+    expect(() => parse(value)).toThrow();
+  const basic = new MeshBasicNodeMaterial();
+  const material = basic.toJSON();
+  expect(() =>
+    parseThreeMaterial({
+      ...material,
+      inputNodes: { positionNode: "missing" },
+    }),
+  ).toThrow(/positionNode/);
+  expect(() => parseThreeMaterial({ ...material, vertexColors: true })).toThrow(
+    /surface/,
+  );
+  expect(() => parseThreeMaterial({ ...material, unexpected: true })).toThrow(
+    /unexpected/,
+  );
+  basic.dispose();
+});
