@@ -10,7 +10,7 @@ On the §7b out-parameter policy, as shipped: instance methods mutate in place a
 
 - **Vectors** — `Vector2`, `Vector3`, `Vector4`.
 - **`Quaternion`** — with shortest-arc slerp (decision D8).
-- **Matrices** — `Matrix3` and `Matrix4`, including depth-range-parameterized projections (`DepthRange`).
+- **Matrices** — `Matrix2`, `Matrix3` and `Matrix4`, including depth-range-parameterized projections (`DepthRange`).
 - **`Rectangle2`** — an axis-aligned 2D rectangle (`isEmpty`, `containsPoint`, `equalsApprox`).
 - **`Frustum` (§87)** — the six clip planes of a view-projection matrix, with `setFromViewProjection` (both `DepthRange` conventions) and a conservative `intersectsSphere`. The one culling primitive; the world bounds it tests come from `@fourjs/render`.
 - **Color (§60a)** — the shared tuple types `ColorRGB` / `ColorRGBA` used by materials, animation, and particles, the sRGB transfer functions (`srgbToLinear`, `linearToSrgb`, and their `RGB` / `RGBA` in-place forms), and `parseColor` / `parseColorRGB`. Every conversion takes a required `out` tuple, is aliasing-safe, and allocates nothing; nothing clamps (odd extension, so out-of-gamut values survive).
