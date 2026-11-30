@@ -69,6 +69,14 @@ it("validates ownership and r187 descriptors and preserves caller bindings on er
           ...o,
         } as WebglBufferAttributeOptions),
       ).toThrow();
+    expect(() =>
+      bindWebglBufferAttribute(
+        { ...ctx, bindBuffer: () => {} },
+        geometry,
+        "shade",
+        opts,
+      ),
+    ).toThrow(/storage/);
     bytes = 1;
     expect(() =>
       bindWebglBufferAttribute(ctx, geometry, "shade", opts),
