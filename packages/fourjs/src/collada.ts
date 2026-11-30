@@ -9,13 +9,26 @@ import { BufferGeometry } from "@fourjs/geometry";
 import { StandardMaterial, type MaterialTexture } from "@fourjs/materials";
 import { Matrix4, Vector3 } from "@fourjs/math";
 import { Mesh } from "@fourjs/render";
-import { Group } from "@fourjs/scene";
+import {
+  Group,
+  type OrthographicCamera,
+  type PerspectiveCamera,
+  type DirectionalLight,
+  type LightProbe,
+  type PointLight,
+  type SpotLight,
+} from "@fourjs/scene";
+import { colladaCamera, colladaLight } from "./collada-optics.js";
 
 /** Native mesh scene. The instance owns its meshes, geometry and materials. The caller owns supplied textures. */
 export interface ColladaInstance {
   scene: Group;
   nodes: ReadonlyMap<ColladaSceneNode, Group>;
   meshes: readonly Mesh<StandardMaterial>[];
+  /** Projection instances in visual-scene traversal order. */
+  cameras: readonly (OrthographicCamera | PerspectiveCamera)[];
+  /** Light instances, including additive constant-radiance ambient probes. */
+  lights: readonly (DirectionalLight | LightProbe | PointLight | SpotLight)[];
   syncTransforms(): void;
   dispose(): void;
 }
@@ -121,7 +134,9 @@ export function instantiateCollada(
 ): ColladaInstance {
   const scene = new Group(),
     nodes = new Map<ColladaSceneNode, Group>(),
-    meshes: Mesh<StandardMaterial>[] = [];
+    meshes: Mesh<StandardMaterial>[] = [],
+    cameras: ReturnType<typeof colladaCamera>[] = [],
+    lights: ReturnType<typeof colladaLight>[] = [];
   const byId = new Map<string, ColladaMeshDraw[]>();
   for (const draw of asset.draws) {
     const group = byId.get(draw.geometry) ?? [];
@@ -153,6 +168,16 @@ export function instantiateCollada(
     group.transform.setLocalMatrix(new Matrix4().fromArray(source.matrix));
     nodes.set(source, group);
     parent.add(group);
+    for (const camera of source.cameras) {
+      const child = colladaCamera(camera, asset.metersPerUnit);
+      group.add(child);
+      cameras.push(child);
+    }
+    for (const light of source.lights) {
+      const child = colladaLight(light, asset.metersPerUnit);
+      group.add(child);
+      lights.push(child);
+    }
     for (const instance of source.geometries)
       for (const draw of byId.get(instance.geometry) ?? []) {
         const symbol = draw.material ?? "",
@@ -203,6 +228,8 @@ export function instantiateCollada(
     scene,
     nodes,
     meshes,
+    cameras,
+    lights,
     dispose,
     syncTransforms() {
       for (const [source, node] of nodes)
