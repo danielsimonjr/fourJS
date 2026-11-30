@@ -93,6 +93,7 @@ export {
 } from "./depth-of-field.js";
 export { AfterimagePass } from "./afterimage.js";
 export { SelectiveOutlinePass } from "./selective-outline.js";
+export { RenderPixelatedPass } from "./pixelated-pass.js";
 export { TemporalAntialiasingPass } from "./temporal-antialiasing.js";
 export { createBloomPasses, type BloomOptions } from "./bloom.js";
 export {
@@ -571,6 +572,8 @@ export {
   type SceneTransitionOptions,
 } from "./scene-transition.js";
 export { DotScreenPass, FilmPass } from "./dot-film.js";
+
+export { registerExtendedTextureFormats } from "@fourjs/core";
 export {
   CameraFacingSprite,
   type CameraFacingSpriteOptions,

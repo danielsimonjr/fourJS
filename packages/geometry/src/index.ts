@@ -1,5 +1,12 @@
+export { mergeGroups } from "./merge-groups.js";
+export {
+  packUnsignedNormals,
+  unpackUnsignedNormals,
+  type UnsignedNormalEncoding,
+} from "./unsigned-normal.js";
 export {
   quantizeAttribute,
+  quantizeUvs,
   dequantizeAttribute,
   type QuantizedAttribute,
 } from "./quantize-attribute.js";

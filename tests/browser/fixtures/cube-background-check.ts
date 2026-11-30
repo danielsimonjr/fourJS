@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
 import { build } from "vite";
+import { serveFixture } from "./fixture-server.js";
 
 /** Loads a native GPU fixture into a fresh browser page. */
 export async function loadProbe(
@@ -21,18 +22,17 @@ export async function loadProbe(
   });
   const output = Array.isArray(result) ? result[0] : result;
   if (!("output" in output)) throw new Error("Missing cube fixture bundle");
-  await page.goto("http://localhost:4173/");
-  await page.setContent("<!doctype html><body></body>");
-  await page.addScriptTag({
-    type: "module",
-    content: output.output
-      .filter((c) => c.type === "chunk")
-      .map((c) => c.code)
-      .join("\n"),
-  });
-  await page.waitForSelector(selector, {
-    state: "attached",
-  });
+  const code = output.output
+    .filter((chunk) => chunk.type === "chunk")
+    .map((chunk) => chunk.code)
+    .join("\n");
+  const host = await serveFixture(code);
+  try {
+    await page.goto(host.url);
+    await page.waitForSelector(selector, { state: "attached" });
+  } finally {
+    await host.close();
+  }
 }
 
 /** Checks the actual pixels produced by each GPU backend's cube-map pass. */
@@ -339,6 +339,25 @@ export function registerCubeBackgroundTest(): void {
     expect(frames[1].red + frames[1].green).toBeGreaterThan(
       frames[0].red + frames[0].green,
     );
+  });
+  test("low-resolution scene pixelation matches r187 depth and normal creases", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "pixelated-page.ts", "[data-pixelated='ready']");
+    const frames = await page.evaluate(
+      async (gpu) => [
+        ...(await window.pixelatedProbe(gpu)),
+        ...(await window.pixelatedProbe(gpu, true)),
+      ],
+      info.project.name === "webgpu",
+    );
+    for (const frame of frames)
+      expect(frame.max, JSON.stringify(frames)).toBeLessThanOrEqual(2);
+    expect(frames[0].dark + frames[0].bright).toBe(0);
+    expect(frames[1].dark).toBeGreaterThan(0);
+    expect(frames[2].bright).toBeGreaterThan(0);
+    expect(frames[3].dark).toBeGreaterThan(0);
+    expect(frames[3].bright).toBeGreaterThan(0);
   });
   test("transform gizmo renders axis handles and follows a captured drag", async ({
     page,

@@ -1,12 +1,11 @@
-import { createServer, type Server } from "node:http";
+import { serveFixture } from "./fixture-server.js";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 import { build } from "vite";
 
 export function registerGpuReadbackTest(): void {
-  let server: Server;
-  let url: string;
+  let fixture: Awaited<ReturnType<typeof serveFixture>>;
   test.beforeAll(async () => {
     const result = await build({
       logLevel: "error",
@@ -28,39 +27,13 @@ export function registerGpuReadbackTest(): void {
       .filter((chunk) => chunk.type === "chunk")
       .map((chunk) => chunk.code)
       .join("\n");
-    const bundle = Buffer.from(code);
-    server = createServer((request, response) => {
-      if (request.url === "/fixture.js") {
-        response
-          .writeHead(200, { "content-type": "text/javascript" })
-          .end(bundle);
-      } else if (request.url === "/") {
-        response
-          .writeHead(200, { "content-type": "text/html" })
-          .end(
-            '<!doctype html><body><script type="module" src="/fixture.js"></script></body>',
-          );
-      } else {
-        response.writeHead(404).end();
-      }
-    });
-    await new Promise<void>((resolve, reject) => {
-      server.once("error", reject);
-      server.listen(0, "127.0.0.1", resolve);
-    });
-    const address = server.address();
-    if (!address || typeof address === "string")
-      throw new Error("Missing fixture server port.");
-    url = "http://127.0.0.1:" + address.port + "/";
+    fixture = await serveFixture(code);
   });
   test.afterAll(async () => {
-    if (server?.listening)
-      await new Promise<void>((resolve, reject) =>
-        server.close((error) => (error ? reject(error) : resolve())),
-      );
+    await fixture?.close();
   });
   test.beforeEach(async ({ page }) => {
-    await page.goto(url);
+    await page.goto(fixture.url);
     await page.waitForSelector("body[data-readback-ready='1']", {
       state: "attached",
     });

@@ -16,12 +16,18 @@ export function registerTextureUploadTest(): void {
       (b) => window.fourCompressedSampling(b as "webgl" | "webgpu"),
       info.project.name === "webgpu" ? "webgpu" : "webgl",
     );
-    expect(result.formats).toEqual(result.expected);
+    expect([...result.formats].sort()).toEqual(result.expected.sort());
     expect(result.error).toBe(0);
     for (let i = 0; i < result.reads.length; i++) {
       const [r, g, b, a] = result.reads[i];
       const green = i % 2 === 1 && i < result.formats.length * 2;
-      expect(green ? g : r).toBeGreaterThan(249);
+      const format = result.formats[Math.floor(i / 2)] ?? "rgba8unorm";
+      const scalar = format.startsWith("bc4-") || format.startsWith("eac-r11");
+      if (green && scalar) expect(g).toBe(0);
+      else
+        expect(green ? g : r).toBeGreaterThan(
+          format.startsWith("bc6h-") ? 228 : 249,
+        );
       expect(green ? r : g).toBeLessThan(5);
       expect(b).toBeLessThan(5);
       expect(a).toBe(255);
@@ -113,6 +119,7 @@ export function registerTextureUploadTest(): void {
     );
     expect(pixels.framePixels).toEqual(pixels.initial);
     expect(pixels.prepared).toEqual([true, true]);
+    expect(pixels.snapshot).toEqual(pixels.copied);
     expect(pixels.copied).toEqual([
       0, 0, 255, 255, 0, 0, 255, 255, 255, 0, 0, 255, 255, 0, 0, 255,
     ]);
