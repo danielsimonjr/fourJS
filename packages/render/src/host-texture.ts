@@ -140,6 +140,15 @@ export class VideoFrameTexture extends Texture {
     this.#options = { ...options };
   }
 
+  /** Creates another frame sink initialized to the last captured frame. A later setFrame updates only its receiver. */
+  clone(): VideoFrameTexture {
+    if (this.disposed)
+      throw new Error("Cannot clone a disposed VideoFrameTexture.");
+    const clone = new VideoFrameTexture(this.#options);
+    if (this.data) clone.source = { ...this.source, data: this.data.slice() };
+    return clone;
+  }
+
   /** Copies the displayed frame, including its crop and display size. The caller may close it immediately. */
   setFrame(frame: {
     readonly displayWidth: number;
@@ -195,6 +204,14 @@ export class VideoTexture extends Texture {
     this.#video = video;
     this.#options = { ...options };
     this.#requestFrame();
+  }
+
+  /** Subscribes independently to the same video. The captured RGBA storage and cancellation handle belong to the new texture. */
+  clone(): VideoTexture {
+    if (this.disposed) throw new Error("Cannot clone a disposed VideoTexture.");
+    const clone = new VideoTexture(this.#video, this.#options);
+    if (this.data) clone.source = { ...this.source, data: this.data.slice() };
+    return clone;
   }
 
   /** Explicit signal for hosts without a frame callback or for a paused-frame edit. */

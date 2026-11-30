@@ -34,7 +34,13 @@ export class GlNamedAttributes {
     version?: number;
   }[] = [];
 
-  constructor(gl: WebglContext, fields: readonly ShaderCustomAttribute[]) {
+  readonly #tangentFrame: boolean;
+  constructor(
+    gl: WebglContext,
+    fields: readonly ShaderCustomAttribute[],
+    tangentFrame = false,
+  ) {
+    this.#tangentFrame = tangentFrame;
     this.#gl = gl as WebglContext & InstanceGlContext;
     this.#fields = fields;
   }
@@ -87,6 +93,11 @@ export class GlNamedAttributes {
           0,
         );
       } else gl.disableVertexAttribArray(slot);
+    }
+    if (this.#tangentFrame && record.tangentBuffer) {
+      gl.bindBuffer(GL.ARRAY_BUFFER, record.tangentBuffer);
+      gl.enableVertexAttribArray(15);
+      gl.vertexAttribPointer(15, 4, GL.FLOAT, false, 0, 0);
     }
     for (const [index, source] of inputs.entries()) {
       if ("buffer" in source) {

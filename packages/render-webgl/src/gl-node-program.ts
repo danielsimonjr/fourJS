@@ -67,6 +67,7 @@ import { DEV, FourError, devWarnOnce, type Disposable } from "@fourjs/core";
 import type { Matrix4 } from "@fourjs/math";
 import {
   analyzeShaderGraph,
+  graphForTangentStream,
   resolveShaderSelect,
   SHADER_LIGHT_ARRAY_TYPES,
   SHADER_LIGHT_SLOTS,
@@ -109,6 +110,7 @@ const effectUniformScratch = new Float32Array(1);
 
 /** What the emitter hands the program class — source plus binding metadata. */
 export interface EmittedNodeShader {
+  readonly tangentFrame?: boolean;
   readonly customAttributes?: readonly ShaderCustomAttribute[];
   readonly domain: ShaderDomain;
   /** Whether the surface fragment reads directional shadow visibility. */
@@ -135,6 +137,8 @@ const ATTRIBUTE_DECLARATIONS: Readonly<Record<ShaderAttributeName, string>> = {
   position: "layout(location = 0) in vec3 position;",
   normal: "layout(location = 1) in vec3 normal;",
   uv: "layout(location = 2) in vec2 uv;",
+  worldTangent: "layout(location=15) in vec4 tangent;",
+  worldBitangent: "",
   uv1: "layout(location = 2) in vec4 packedUv;\n#define uv packedUv.xy\n#define uv1 packedUv.zw",
   color: "layout(location = 3) in vec4 vertexColor;",
 };
@@ -146,6 +150,8 @@ const VERTEX_ATTRIBUTE_REFERENCES: Readonly<
   position: "position",
   normal: "normal",
   uv: "uv",
+  worldTangent: "worldTangent",
+  worldBitangent: "worldBitangent",
   uv1: "uv1",
   color: "vertexColor",
 };
@@ -155,6 +161,8 @@ const VARYING_NAMES: Readonly<Record<ShaderAttributeName, string>> = {
   position: "v_position",
   normal: "v_normal",
   uv: "v_uv",
+  worldTangent: "v_worldTangent",
+  worldBitangent: "v_worldBitangent",
   uv1: "v_uv1",
   color: "v_color",
 };
@@ -164,6 +172,8 @@ const VARYING_TYPES: Readonly<Record<ShaderAttributeName, string>> = {
   position: "vec3",
   normal: "vec3",
   uv: "vec2",
+  worldTangent: "vec3",
+  worldBitangent: "vec3",
   uv1: "vec2",
   color: "vec4",
 };
@@ -175,6 +185,8 @@ const ATTRIBUTE_ORDER: readonly ShaderAttributeName[] = [
   "uv",
   "color",
   "uv1",
+  "worldTangent",
+  "worldBitangent",
 ];
 
 /**
@@ -533,6 +545,12 @@ export function emitShaderGraphGlsl(
     declared.add(name);
   }
 
+  const tangentFrame =
+    declared.has("worldTangent") || declared.has("worldBitangent");
+  if (tangentFrame) {
+    declared.add("worldTangent");
+    declared.add("normal");
+  }
   let vertex = "#version 300 es\n";
   for (const name of ATTRIBUTE_ORDER) {
     if (declared.has(name) && !(name === "uv" && declared.has("uv1"))) {
@@ -540,6 +558,10 @@ export function emitShaderGraphGlsl(
     }
   }
   const custom = analysis.reflection.customAttributes ?? [];
+  if (tangentFrame && custom.length > 11)
+    throw new RangeError(
+      "Named attributes exceed the available locations with a tangent frame.",
+    );
   const fragmentCustom = custom.filter(({ name }) =>
     graph.nodes.some(
       (node, index) =>
@@ -591,6 +613,10 @@ export function emitShaderGraphGlsl(
     .map(samplerDeclaration)
     .join("");
   vertex += "\nvoid main() {\n";
+  if (tangentFrame)
+    vertex +=
+      "vec3 worldTangent=normalize(mat3(model)*tangent.xyz); vec3 worldBitangent=normalize(cross(transpose(inverse(mat3(model)))*normal,worldTangent)*tangent.w);\n";
+
   for (const field of fragmentCustom)
     vertex += `  v_named_${field.name} = a_named_${field.name};\n`;
   if (writePointSize) vertex += "  gl_PointSize = 1.0;\n";
@@ -692,6 +718,7 @@ vec2 matcapUv(vec3 position, vec3 normal, vec3 eye) {
     ...(analysis.reflection.directionalShadow && {
       directionalShadow: true as const,
     }),
+    ...(tangentFrame && { tangentFrame: true }),
     ...(custom.length ? { customAttributes: custom } : {}),
     ...(graph.uniformTransport === "std140" &&
     analysis.reflection.uniforms.length > 0
@@ -745,6 +772,7 @@ export class GlNodeProgram implements NodeMaterialProgram, Disposable {
 
   readonly #lightBindings: readonly LightBinding[];
 
+  readonly #tangentFrame: boolean;
   readonly #named?: GlNamedAttributes;
   readonly #gl: WebglContext;
 
@@ -795,10 +823,15 @@ export class GlNodeProgram implements NodeMaterialProgram, Disposable {
     }
     try {
       this.#gl = gl;
+      this.#tangentFrame = !!emitted.tangentFrame;
       if (emitted.directionalShadow)
         this.#shadow = ShadowUniforms.resolve(gl, program, "node-material");
       if (emitted.customAttributes)
-        this.#named = new GlNamedAttributes(gl, emitted.customAttributes);
+        this.#named = new GlNamedAttributes(
+          gl,
+          emitted.customAttributes,
+          this.#tangentFrame,
+        );
       this.#uniformRecords = emitted.uniforms;
       this.#program = program;
       const surface = emitted.domain === "surface";
@@ -1110,7 +1143,11 @@ export class GlNodeProgram implements NodeMaterialProgram, Disposable {
   /** Submits the active geometry interval and returns its rendered instance count. */
   drawSurface(record: GeometryRecord, item: NodeRenderItem): number {
     if (this.#named) return this.#named.draw(record, item);
-    this.#gl.bindVertexArray(record.vertexArray);
+    this.#gl.bindVertexArray(
+      this.#tangentFrame
+        ? (record.tangentVertexArray ?? record.vertexArray)
+        : record.vertexArray,
+    );
     drawGeometryRange(this.#gl, record, item);
     return 1;
   }
@@ -1159,7 +1196,8 @@ export class GlNodeProgramCache implements NodeMaterialPrograms {
     return this.#bySource.size;
   }
 
-  acquire(graph: ShaderGraph): GlNodeProgram | null {
+  acquire(graph: ShaderGraph, hasTangents = false): GlNodeProgram | null {
+    graph = graphForTangentStream(graph, hasTangents);
     const cached = this.#byGraph.get(graph);
     if (cached !== undefined) {
       return cached;
