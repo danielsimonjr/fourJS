@@ -333,7 +333,7 @@ Arnold and MaterialX OpenPBR shaders map their base, coat, transmission, specula
 
 USD camera prims retain perspective or orthographic projection, both aperture
 offsets, and clipping planes. Distant and sphere lights become directional,
-point or shaped spot emitters. The instance exposes its cameras and lights.
+point or shaped spot emitters. RectLight uses the native XY rectangular emitter. DiskLight uses an equal-area rectangle and retains the authored radius in metadata. The instance exposes its cameras and lights.
 
 Call `instantiateTds(asset, resolveTexture)` to build a scene from a decoded 3D Studio file. The root applies the file's unit scale. The optional resolver supplies externally owned diffuse and specular textures. The instance owns its meshes, geometries and materials.
 
