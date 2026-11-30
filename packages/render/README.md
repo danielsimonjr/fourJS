@@ -211,7 +211,7 @@ The flare samples nine scene-depth positions across a 16-pixel source footprint.
 
 ### Atmospheric sky
 
-`new AtmosphericSky({ sunPosition: [1, 0.25, -1] })` bakes Y-up daylight scattering into a linear RGBA16F cube. Pass `sky.texture` to `setCubeBackground` or `setEnvironmentLight`. Use `sky.update({ turbidity, rayleigh, mieCoefficient, mieDirectionalG })` when the weather or sun changes. Existing scene bindings see the refreshed texture. An overhead sun is the default. A sun position below the horizon also controls twilight fade through its height, as in r187. Set `showSunDisc: false` for diffuse lighting, or increase `faceSize` to resolve the small solar disc between texel centers. Call `sky.dispose()` to release the cube.
+`new AtmosphericSky({ sunPosition: [1, 0.25, -1] })` bakes Y-up daylight scattering into a linear RGBA16F cube. Pass `sky.texture` to `setCubeBackground` or `setEnvironmentLight`. Use `sky.update({ turbidity, rayleigh, mieCoefficient, mieDirectionalG })` when the weather or sun changes. Existing scene bindings see the refreshed texture. An overhead sun is the default. A sun position below the horizon also controls twilight fade through its height, as in r187. Use a numeric `showSunDisc` multiplier to fade or brighten the direct disc while preserving atmospheric scattering. Set `showSunDisc: false` for diffuse lighting, or increase `faceSize` to resolve the small solar disc between texel centers. Call `sky.dispose()` to release the cube.
 
 Cloud banks use four drifting gradient-noise octaves. Set `cloudCoverage` to zero for a clear sky. Adjust `cloudScale`, `cloudDensity`, `cloudElevation` and `cloudSpeed` to shape the layer. Call `sky.update({ time: elapsedSeconds })` to bake a new cloud frame into the existing cube. Smaller face sizes reduce CPU work during animation. The default `cloudOccludesSunDisc: true` follows r187 SkyMesh's direct-disc attenuation. Set it to false for r187 Sky's brighter disc beneath cloud.
 
@@ -268,6 +268,8 @@ For native BC1–BC6H, ETC2 RGB and punch-through alpha, EAC R/RG or ASTC 6×6, 
 ### Pixelated scene rendering
 
 `new RenderPixelatedPass(pixelSize)` renders the scene directly onto a reduced-resolution grid and expands it with nearest sampling. Call `pass.render(renderer, scene, camera, destination, clearColor)` instead of rendering the scene into that destination first. Change `pixelSize` at runtime to resize the grid. The pass darkens depth discontinuities with `depthEdgeStrength` (default 0.4) and brightens view-space normal creases with `normalEdgeStrength` (default 0.3). Setting either strength to zero disables that calculation. Register the backend node-material pipeline before initialization and call `dispose()` to release the capture surfaces.
+
+`computeMorphedAttributes(mesh)` returns authored position and normal streams alongside independent snapshots of the current local-space pose. It evaluates all vertices, including those outside the draw range, and applies morphs before skinning. Skinning transforms normals as directions. Meshes without normals return undefined normal streams.
 
 ### Optimizing a static scene
 

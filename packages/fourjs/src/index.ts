@@ -348,3 +348,13 @@ export type {
   FlowWaterOptions,
   WaterShadingOptions,
 } from "./water-material.js";
+
+export {
+  CSS2DObject,
+  CSS2DRenderer,
+  CSS3DRenderer,
+  CSS3DObject,
+  CSS3DSprite,
+  type CssElement,
+  type CssRendererOptions,
+} from "./css-renderer.js";
