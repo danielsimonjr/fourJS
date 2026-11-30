@@ -469,3 +469,4 @@ export {
   WebgpuCountingSort,
   countingSortIndices,
 } from "./gpu-sort.js";
+export { WebgpuDepthCube } from "./depth-cube.js";
