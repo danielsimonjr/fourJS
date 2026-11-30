@@ -185,6 +185,7 @@ export {
   MAX_LIGHT_SLOTS,
   MAX_PUNCTUAL_LIGHTS,
   collectSceneLights,
+  collectUnshadowedSceneLights,
   unionViewLayerMask,
   createSceneLights,
   isDirectionalLightSource,
@@ -715,3 +716,7 @@ export {
   type WoodMaterialOptions,
   type WoodProjection,
 } from "./wood-material.js";
+export {
+  resolveTextureRegionCopy,
+  type TextureRegionCopy,
+} from "./texture-region-copy.js";

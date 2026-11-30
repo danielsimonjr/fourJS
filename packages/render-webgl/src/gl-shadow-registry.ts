@@ -22,6 +22,7 @@
  * new failure direction is introduced.
  */
 
+import type { collectSceneLights } from "@fourjs/render";
 import type { Matrix4 } from "@fourjs/math";
 
 import type { WebglContext } from "./gl-program.js";
@@ -59,6 +60,8 @@ export interface ShadowCasterPipeline {
  * always did, and never per frame.
  */
 export interface ShadowPipelineFactory {
+  /** Collects lighting with per-light atlas fitting for the caster pass. */
+  readonly collectLights: typeof collectSceneLights;
   /**
    * Compiles the caster program on `gl`. May throw
    * `SHADER_COMPILATION_FAILED` (§89); the renderer catches it — §61 forbids
