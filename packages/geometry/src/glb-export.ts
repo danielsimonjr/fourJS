@@ -1081,6 +1081,26 @@ export function exportMeshHierarchyGlb(
         meshIndices.set(node.geometry, instances);
       }
       mesh = instances.get(key);
+      // Scene meshes may carry distinct material arrays with identical group draws.
+      if (mesh === undefined && node.draws) {
+        const authored = node.draws;
+        for (const [other, index] of instances) {
+          if (
+            other &&
+            !("color" in other) &&
+            other.length === authored.length &&
+            authored.every(
+              (draw, i) =>
+                draw.start === other[i].start &&
+                draw.count === other[i].count &&
+                draw.surface === other[i].surface,
+            )
+          ) {
+            mesh = index;
+            break;
+          }
+        }
+      }
       if (mesh === undefined) {
         let geometry = primitiveCache.get(node.geometry);
         if (!geometry) {

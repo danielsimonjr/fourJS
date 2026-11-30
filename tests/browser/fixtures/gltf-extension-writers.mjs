@@ -16,7 +16,12 @@ const material = new T.MeshStandardMaterial({
   emissiveMap: texture,
 });
 const upstream = new T.Group();
-upstream.add(new T.Mesh(geometry, material), new T.Mesh(geometry, material));
+geometry.addGroup(0, 3, 0);
+geometry.addGroup(3, 3, 1);
+upstream.add(
+  new T.Mesh(geometry, [material, material]),
+  new T.Mesh(geometry, [material, material]),
+);
 const exporter = new GLTFExporter();
 const referenceCalls = [];
 exporter.register((writer) => ({
@@ -33,8 +38,8 @@ exporter.register((writer) => ({
 }));
 const expected = await exporter.parseAsync(upstream);
 const nativeGeometry = new BufferGeometry({
-  positions: new Float32Array(9),
-  uvs: new Float32Array(6),
+  positions: new Float32Array(18),
+  uvs: new Float32Array(12),
 });
 const nativeTexture = new Texture({
   width: 1,
@@ -47,8 +52,10 @@ const nativeMaterial = new StandardMaterial({
   emissiveMap: nativeTexture,
 });
 const root = new Group();
-const first = new Mesh(nativeGeometry, nativeMaterial);
-root.add(first, new Mesh(nativeGeometry, nativeMaterial));
+nativeGeometry.addGroup(0, 3, 0);
+nativeGeometry.addGroup(3, 3, 1);
+const first = new Mesh(nativeGeometry, [nativeMaterial, nativeMaterial]);
+root.add(first, new Mesh(nativeGeometry, [nativeMaterial, nativeMaterial]));
 const calls = [];
 const actual = JSON.parse(
   exportMeshSceneGltf(root, {
