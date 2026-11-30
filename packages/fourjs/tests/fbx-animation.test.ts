@@ -137,3 +137,74 @@ it("deforms a real binary skinned vertex as the 45-track take advances", async (
   }
   instance.dispose();
 });
+
+it("binds shared morph channels once per model and drives every geometry occurrence", async () => {
+  const bytes = new Uint8Array(
+    readFileSync(new URL("morph_test.fbx", fixture)),
+  );
+  const asset = await createFbxLoader().load(new Response(bytes), "shapes.fbx");
+  const mesh = asset.meshes[0],
+    channel = asset.morphChannels!.get(mesh.id)![0],
+    model = asset.models.find((m) => m.meshIds.includes(mesh.id))!;
+  const models = [
+    { ...model, meshIds: [mesh.id, mesh.id], parentId: null },
+    { ...model, id: "copy", meshIds: [mesh.id], parentId: null },
+  ];
+  const curve = {
+    times: Float64Array.of(0, 1),
+    values: Float32Array.of(0, 100),
+  };
+  const shared = { ...asset, models };
+  const out = instantiateFbx({
+    ...shared,
+    animations: [
+      {
+        id: "1",
+        name: "take",
+        tracks: [
+          { kind: "morph", target: channel.id, axes: [curve] },
+          { kind: "rotation", target: "copy", axes: [undefined, curve] },
+        ],
+      },
+    ],
+  });
+  expect(out.animationTarget.morphs).toHaveLength(2);
+  new AnimationMixer(out.animationTarget).play(out.clips[0]).seek(0.5);
+  expect(out.meshes).toHaveLength(3);
+  for (const m of out.meshes) expect(m.morphTargetWeights![0]).toBeCloseTo(0.5);
+  out.dispose();
+  const legacy = { ...shared };
+  delete legacy.animations;
+  const ordinary = instantiateFbx(legacy);
+  expect(ordinary.clips).toEqual([]);
+  ordinary.dispose();
+});
+it("rejects broken skeleton bindings before publishing an animated instance", async () => {
+  const bytes = new Uint8Array(
+    readFileSync(new URL("animation_with_skeleton.fbx", fixture)),
+  );
+  const asset = await createFbxLoader().load(new Response(bytes), "rig.fbx");
+  const [id, skin] = [...asset.skins!][0];
+  expect(() =>
+    instantiateFbx({
+      ...asset,
+      skins: new Map([
+        [id, { ...skin, bones: skin.bones.map(() => "missing") }],
+      ]),
+    }),
+  ).toThrow(/Missing FBX skeleton bone/);
+  expect(() =>
+    instantiateFbx({
+      ...asset,
+      skins: new Map([
+        [
+          id,
+          {
+            ...skin,
+            transformLinks: skin.transformLinks.map(() => new Float64Array(16)),
+          },
+        ],
+      ]),
+    }),
+  ).toThrow(/Singular FBX cluster/);
+});
