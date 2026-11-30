@@ -5,10 +5,7 @@ import * as T from "three";
 // @ts-expect-error r187 does not publish declarations for the sculptor internals.
 import { SculptorMesh } from "three/addons/misc/SculptorMesh.js";
 // @ts-expect-error r187 does not publish declarations for the sculptor internals.
-import {
-  subdivisionPass,
-  decimationPass,
-} from "three/addons/misc/SculptorTools.js";
+import * as sculptTools from "three/addons/misc/SculptorTools.js";
 import {
   BufferGeometry,
   subdivideSculptGeometry,
@@ -40,7 +37,7 @@ function reference(
   const mesh = new SculptorMesh();
   mesh.initFromGeometry(geometry);
   const faces = Uint32Array.from({ length: source.drawCount / 3 }, (_, i) => i);
-  (subdivide ? subdivisionPass : decimationPass)(
+  (subdivide ? sculptTools.subdivisionPass : sculptTools.decimationPass)(
     mesh,
     faces,
     [center.x, center.y, center.z],
