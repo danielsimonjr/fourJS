@@ -666,7 +666,7 @@ describe("collectSceneLights — hemisphere (§68)", () => {
     ]).toEqual([0, 1, 0]);
   });
 
-  it("takes the first hemisphere in scene-graph order", () => {
+  it("retains the first hemisphere and sums additional axes into diffuse coefficients", () => {
     const scene = new Scene();
     scene.add(
       new HemisphereLight({ color: [1, 0, 0], groundColor: [0, 0, 0] }),
@@ -676,6 +676,10 @@ describe("collectSceneLights — hemisphere (§68)", () => {
     );
     const lights = collectSceneLights(scene, createSceneLights());
     expect(lights.hemisphereSky).toEqual([1, 0, 0]);
+    expect(lights.hasLightProbe).toBe(true);
+    expect(Array.from(lights.probeCoefficients.slice(0, 12))).toEqual([
+      0, 0.5, 0, 0, 0.5, 0, 0, 0, 0, 0, 0, 0,
+    ]);
   });
 
   it("prunes a hidden hemisphere the way it prunes a hidden sun", () => {

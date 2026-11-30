@@ -37,3 +37,19 @@ it("matches the flux and intensity queries of r187 emitters", () => {
   area.width = 0;
   expect(() => setLightPower(area, 10)).toThrow(RangeError);
 });
+
+it("validates authored spot shadow lens parameters", async () => {
+  const { setSpotShadowProjection } = await import("../src/index.js");
+  const lamp = new SpotLight();
+  setSpotShadowProjection(lamp);
+  expect(lamp.shadowProjection).toEqual({ focus: 1, aspect: 1 });
+  for (const [focus, aspect] of [
+    [0, 1],
+    [1, 0],
+    [Infinity, 1],
+    [1, NaN],
+  ])
+    expect(() => setSpotShadowProjection(lamp, focus, aspect)).toThrow(
+      RangeError,
+    );
+});
