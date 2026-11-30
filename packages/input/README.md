@@ -67,3 +67,9 @@ Exact triangle picks use the node material’s `side` for both live geometry and
 `StaticTriangleIndex.forEachBounds(visit)` visits nonempty local bounding boxes in depth-first order. The callback receives a reusable box, the depth (root is zero), and a leaf flag. Clone the box before retaining it. `nodeCount` gives the number of visited boxes.
 
 The `StaticTriangleIndexHelper` export from `fourJS` draws twelve line segments per box, including the root. Attach it under the same local-to-world transform as the indexed collision mesh. Call `helper.update(rebuiltIndex)` after replacing the mesh’s collision index and `helper.dispose()` when removing the visualization.
+
+### Axis-constrained transform editing
+
+Attach a manually controlled node to `new TransformControls(camera, options)`. Bind a pickable scene node with `controls.bindHandle(pointerInput, handleNode, "X")`, or feed normalized device coordinates to `begin(axis, x, y)`, `move(x, y)` and `end()`. A pointer cancellation, explicit `cancel()`, detach or disposal restores the transform captured at press.
+
+Set `options.mode` to `translate`, `rotate` or `scale` and `options.space` to `world` or `local`. Translation and scaling support axis, plane and `XYZ` handles. Rotation supports individual axes, the screen ring `E` and the free trackball `XYZE`. Scaling follows local axes. Translation snap is measured in scene units, rotation snap in radians and scale snap in scale-factor units. Settings take effect at the start of each gesture.

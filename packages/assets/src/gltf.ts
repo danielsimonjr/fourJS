@@ -271,8 +271,18 @@ type GltfGaussianDecoder = (
   where: string,
 ) => GltfGaussianSplats | undefined;
 
+/** A glTF application-defined vertex stream with its original component storage and semantic. */
+export interface GltfCustomAttribute {
+  readonly semantic: string;
+  readonly array:
+    Int8Array | Uint8Array | Int16Array | Uint16Array | Float32Array;
+  readonly itemSize: 1 | 2 | 3 | 4;
+  readonly normalized: boolean;
+}
+
 /** One primitive's decoded vertex streams, in the geometry layer's layout. */
 export interface GltfPrimitiveRecord {
+  readonly customAttributes?: readonly GltfCustomAttribute[];
   /** Decoded ellipse splats when the Gaussian decoder is enabled. */
   readonly gaussianSplats?: GltfGaussianSplats;
   /** Vertex positions, xyz triplets — finite (§85, §96). */
@@ -1862,6 +1872,74 @@ function accessorElements(
       }
     }
   };
+}
+
+/** Decodes a custom vertex accessor without converting normalized integers to floats. */
+function readCustomVertex(
+  context: ParseContext,
+  semantic: string,
+  index: number,
+  where: string,
+  decoded?: GltfCustomAttribute["array"],
+): GltfCustomAttribute {
+  const a = context.accessors[index],
+    itemSize = TYPE_COMPONENTS[a.type];
+  if (
+    (itemSize !== 1 && itemSize !== 2 && itemSize !== 3 && itemSize !== 4) ||
+    a.type.startsWith("MAT") ||
+    a.componentType === 5125 ||
+    (a.componentType === 5126 && a.normalized)
+  )
+    refuse(
+      context.url,
+      where,
+      "Expected a scalar or vector vertex attribute with an allowed glTF component type and normalization.",
+    );
+  const Type =
+    a.componentType === 5120
+      ? Int8Array
+      : a.componentType === 5121
+        ? Uint8Array
+        : a.componentType === 5122
+          ? Int16Array
+          : a.componentType === 5123
+            ? Uint16Array
+            : Float32Array;
+  if (decoded) {
+    if (
+      !(decoded instanceof Type) ||
+      decoded.length !== a.count * itemSize ||
+      (decoded instanceof Float32Array && !decoded.every(Number.isFinite))
+    )
+      refuse(
+        context.url,
+        where,
+        "Decoded Draco custom vertex stream differs from its accessor.",
+      );
+    return { semantic, array: decoded, itemSize, normalized: a.normalized };
+  }
+  const size = itemSize * Type.BYTES_PER_ELEMENT,
+    visit = accessorElements(context, a, index, size, size, where);
+  const array = new Type(a.count * itemSize);
+  visit((element, view, offset) => {
+    for (let i = 0; i < itemSize; i++) {
+      const at = offset + i * Type.BYTES_PER_ELEMENT;
+      const value =
+        a.componentType === 5120
+          ? view.getInt8(at)
+          : a.componentType === 5121
+            ? view.getUint8(at)
+            : a.componentType === 5122
+              ? view.getInt16(at, true)
+              : a.componentType === 5123
+                ? view.getUint16(at, true)
+                : view.getFloat32(at, true);
+      if (!Number.isFinite(value))
+        refuse(context.url, where, "Non-finite custom vertex value.");
+      array[element * itemSize + i] = value;
+    }
+  });
+  return { semantic, array, itemSize, normalized: a.normalized };
 }
 
 /** Reads a strictly-increasing keyframe time accessor (§85, §17). */
@@ -4365,7 +4443,7 @@ function decodeDraco(
     `${at}.bufferView`,
   );
   const ids = asObject(body["attributes"], url, `${at}.attributes`);
-  const mapped: Record<string, number> = {};
+  const mapped = Object.create(null) as Record<string, number>;
   for (const key of Object.keys(ids)) {
     const id = ids[key];
     if (typeof id !== "number" || !Number.isInteger(id) || id < 0) {
@@ -4379,6 +4457,7 @@ function decodeDraco(
       );
     }
     if (
+      key.startsWith("_") ||
       key === uvKey ||
       key === secondaryKey ||
       (key !== "TEXCOORD_0" && KNOWN_ATTRIBUTES.has(key))
@@ -4404,6 +4483,14 @@ function decodeDraco(
     context.views[view].bytes,
     mapped as unknown as DracoAttributeIds,
   );
+  for (const key of Object.keys(mapped)) {
+    if (key.startsWith("_") && !streams.customAttributes?.has(key))
+      refuse(
+        url,
+        at,
+        "The Draco decoder did not return custom vertex attribute " + key + ".",
+      );
+  }
   if (streams.vertexCount !== vertexCount) {
     refuse(
       url,
@@ -4530,6 +4617,7 @@ function parsePrimitive(
     if (
       !(context.gaussianSplats && key.startsWith("KHR_gaussian_splatting:")) &&
       !KNOWN_ATTRIBUTES.has(key) &&
+      !key.startsWith("_") &&
       key !== uvKey &&
       key !== secondaryKey
     ) {
@@ -4932,7 +5020,20 @@ function parsePrimitive(
     attributeIndex,
     where,
   );
+  const customAttributes = Object.keys(attributes)
+    .filter((key) => key.startsWith("_"))
+    .map((semantic) => {
+      const index = attributeIndex(semantic)!;
+      return readCustomVertex(
+        context,
+        semantic,
+        index,
+        `${where}.attributes.${semantic}`,
+        compressed?.customAttributes?.get(semantic),
+      );
+    });
   const result: GltfPrimitiveRecord = {
+    ...(customAttributes.length && { customAttributes }),
     ...(gaussianSplats && { gaussianSplats }),
     positions,
     mode,

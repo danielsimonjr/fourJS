@@ -101,7 +101,7 @@ import {
   type ValueAdapter,
 } from "@fourjs/animation";
 import { FourError, type JsonValue } from "@fourjs/core";
-import { BufferGeometry } from "@fourjs/geometry";
+import { BufferAttribute, BufferGeometry } from "@fourjs/geometry";
 import {
   StandardMaterial,
   type StandardTextureSlot,
@@ -303,24 +303,44 @@ function resourcesFor(asset: GltfAsset): SharedResources {
       // The parse tier validated everything this constructor validates
       // (alignment, finiteness, index ranges), so construction cannot refuse
       // a parsed primitive; the arrays are handed over by reference.
-      list.push(
-        new BufferGeometry({
-          positions: primitive.positions,
-          normals: primitive.normals,
-          uvs: primitive.uvs,
-          uvs1: primitive.uvs1,
-          tangents: primitive.tangents,
-          colors: primitive.colors,
-          joints: primitive.joints,
-          weights: primitive.weights,
-          positions1: primitive.positions1,
-          normals1: primitive.normals1,
-          tangents1: primitive.tangents1,
-          extraMorphTargets: primitive.extraMorphTargets,
-          indices: primitive.indices,
-          mode: primitive.mode,
-        }),
-      );
+      const geometry = new BufferGeometry({
+        positions: primitive.positions,
+        normals: primitive.normals,
+        uvs: primitive.uvs,
+        uvs1: primitive.uvs1,
+        tangents: primitive.tangents,
+        colors: primitive.colors,
+        joints: primitive.joints,
+        weights: primitive.weights,
+        positions1: primitive.positions1,
+        normals1: primitive.normals1,
+        tangents1: primitive.tangents1,
+        extraMorphTargets: primitive.extraMorphTargets,
+        indices: primitive.indices,
+        mode: primitive.mode,
+      });
+      if (primitive.customAttributes) {
+        const reserved = new Set(
+          primitive.customAttributes.map((a) => a.semantic.slice(1)),
+        );
+        let serial = 0;
+        for (const a of primitive.customAttributes) {
+          let name = a.semantic.slice(1);
+          if (!BufferAttribute.acceptsName(name)) {
+            do {
+              name = "gltfAttribute" + String(serial++);
+            } while (reserved.has(name));
+          }
+          const attribute = new BufferAttribute(
+            a.array,
+            a.itemSize,
+            a.normalized,
+          );
+          attribute.semantic = a.semantic;
+          geometry.setAttribute(name, attribute);
+        }
+      }
+      list.push(geometry);
     }
     geometries.push(list);
   }
