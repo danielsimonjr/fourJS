@@ -809,8 +809,9 @@ async function deflateBlock(raw: Uint8Array<ArrayBuffer>): Promise<Uint8Array> {
 }
 /** Exports bottom-row-first linear RGBA samples with all four channels and both pixel windows. */
 export async function exportExr(
-  image: Pick<ExrImage, "width" | "height" | "data"> &
-    Partial<Pick<ExrImage, "dataWindow" | "displayWindow">>,
+  image: Pick<ExrImage, "width" | "height"> & {
+    readonly data: Float32Array | Uint16Array;
+  } & Partial<Pick<ExrImage, "dataWindow" | "displayWindow">>,
   options: ExrExportOptions = {},
 ): Promise<ArrayBuffer> {
   const { width, height, data } = image,
@@ -881,13 +882,20 @@ export async function exportExr(
       for (const c of [3, 2, 1, 0])
         for (let x = 0; x < width; x++) {
           const v = data[base + 4 * x + c];
-          if (sample === 2) {
+          if (data instanceof Uint16Array && sample === 2) {
+            values.setUint16(at, v, true);
+          } else if (sample === 2) {
             if (Number.isFinite(v) && Math.abs(v) > 65504)
               throw new RangeError(
                 "Finite OpenEXR sample exceeds binary16 range; select float output.",
               );
             values.setUint16(at, encodeFloat16(v), true);
-          } else values.setFloat32(at, v, true);
+          } else
+            values.setFloat32(
+              at,
+              data instanceof Uint16Array ? decodeFloat16(v) : v,
+              true,
+            );
           at += sample;
         }
     }
