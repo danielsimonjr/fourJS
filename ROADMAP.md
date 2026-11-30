@@ -4,15 +4,14 @@ The release ladder below is **normative** — it reproduces §94 (Release Strate
 [`docs/SPECIFICATION.md`](docs/SPECIFICATION.md). Everything else on this page (phase
 mapping, MVP notes) is guidance that points back at the spec and the implementation plan.
 
-This page said "this repository is currently at the scaffold-and-specification stage;
-nothing on this roadmap has shipped yet" until 2026-08-05. That was written before the
-implementation plan ran and was never revised: **the plan (§103–§113a) completed
-2026-08-02**, and the §120 MVP audit ([`docs/AUDIT-120.md`](docs/AUDIT-120.md)) records
-43 of 43 MVP items shipped as of the 2026-08-04 lighting packet. What is still true is
-that **no release below has been cut and nothing is published to npm** — the ladder is
-the release plan, not a record of releases. Read a row as "the scope exists in the
-workspace", not "the version exists on the registry"; where a row's scope ships only at
-a pinned MVP tier, `docs/AUDIT-120.md`'s staged lines (S-1…S-8) say so with dates.
+fourJS 0.1.0 was released on 2026-09-13. The release shipped 24 packages under
+the `@danielsimonjr` npm scope, including the `@danielsimonjr/fourjs` umbrella
+package. [Release notes](https://github.com/danielsimonjr/fourJS/releases/tag/v0.1.0)
+and [published npm package](https://www.npmjs.com/package/@danielsimonjr/fourjs/v/0.1.0).
+
+The table below gives the planned scope of each milestone. The §120 MVP audit
+records all 43 MVP items implemented as of 2026-08-04 and dates the staged
+capabilities in S-1 through S-8. [MVP audit](docs/AUDIT-120.md)
 
 ## Releases (§94)
 
