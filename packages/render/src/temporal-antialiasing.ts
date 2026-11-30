@@ -10,11 +10,17 @@ import {
   type Node,
   type Viewport,
 } from "@fourjs/scene";
+import { SSAARenderPass } from "./spatial-supersampling.js";
 import { COPY_EFFECT } from "./effect-pass.js";
 import { RenderTarget } from "./render-target.js";
 
 /** Accumulates 32 subpixel views of a static scene using linear half-float history. */
 export class TemporalAntialiasingPass {
+  /** When disabled, present a fresh spatially supersampled frame and reset temporal history. */
+  accumulate = true;
+  /** Compensate quantization in the spatial hold frame. */
+  unbiased = true;
+  readonly #spatial = new SSAARenderPass();
   #surfaces?: {
     hold: RenderTarget;
     sample: RenderTarget;
@@ -47,6 +53,13 @@ export class TemporalAntialiasingPass {
       throw RangeError(
         "Temporal sample level must be an integer from zero through five.",
       );
+    this.#spatial.sampleLevel = sampleLevel;
+    this.#spatial.unbiased = this.unbiased;
+    if (!this.accumulate) {
+      this.reset();
+      this.#spatial.render(renderer, scene, camera, target, clearColor);
+      return;
+    }
     const { width, height } = target;
     if (
       this.#renderer !== renderer ||
@@ -66,8 +79,12 @@ export class TemporalAntialiasingPass {
     }
     const buffers = this.#surfaces;
     const view = { ...createFullscreenViewport(camera), clearColor };
-    if (this.#count === 0)
-      renderer.render(scene, [view], undefined, buffers.hold);
+    if (this.#count === 0) {
+      if (sampleLevel === 0)
+        renderer.render(scene, [view], undefined, buffers.hold);
+      else
+        this.#spatial.render(renderer, scene, camera, buffers.hold, clearColor);
+    }
     const stop = Math.min(32, this.#count + 2 ** sampleLevel);
     if (this.#count < stop) {
       const projection = camera.projectionMatrix.clone(),
@@ -118,6 +135,7 @@ export class TemporalAntialiasingPass {
   dispose(): void {
     this.#release();
     this.#renderer = undefined;
+    this.#spatial.dispose();
     this.#disposed = true;
   }
 }

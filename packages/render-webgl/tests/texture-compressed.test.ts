@@ -153,3 +153,35 @@ it("uploads layered mip blocks with compressedTexImage3D", () => {
   t.dispose();
   cache.dispose();
 });
+
+it("uploads individual cube faces at every compressed mip with the 2D extension entry point", () => {
+  const { gl, compressed } = setup(["WEBGL_compressed_texture_etc"]);
+  const levels = [new Uint8Array(384), new Uint8Array(96), new Uint8Array(96)];
+  const texture = new Texture(
+    source("etc2-rgba8unorm", { dimension: "cube", levels }),
+  );
+  const cache = new TextureCache(gl);
+  try {
+    expect(cache.acquireResource(texture)).not.toBeNull();
+    for (const [i, call] of compressed.mock.calls.entries()) {
+      const mip = Math.floor(i / 6),
+        face = i % 6,
+        edge = 8 >> mip,
+        bytes = levels[mip].length / 6;
+      expect(call.slice(0, 6)).toEqual([
+        0x8515 + face,
+        mip,
+        0x9278,
+        edge,
+        edge,
+        0,
+      ]);
+      expect(call[6]).toHaveLength(bytes);
+      expect(call[6].byteOffset).toBe(face * bytes);
+    }
+    expect(compressed).toHaveBeenCalledTimes(18);
+  } finally {
+    texture.dispose();
+    cache.dispose();
+  }
+});

@@ -164,3 +164,5 @@ export {
   getNodeWorldQuaternion,
   getNodeWorldScale,
 } from "./node-transform-operations.js";
+
+export { appendNodeChild, clearNodeChildren } from "./child-operations.js";

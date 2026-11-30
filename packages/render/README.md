@@ -356,4 +356,8 @@ Use `createSepiaEffect(amount)` for a variable-strength sepia matrix, `createCol
 
 `createCopyEffect(opacity)` scales RGBA, including alpha. `createBlendEffect(destination, progress, opacity)` interpolates the source and destination before scaling RGBA. For depth encoded in a color texture, `createDepthVisualizationEffect({ encoding, reversedDepth, opacity })` displays forward depth as one minus depth and reversed depth directly. The default encoding reads red; `"rgba"` decodes a Three-style packed depth texel. The effect writes the specified alpha.
 
+CubeCamera.activeMipmapLevel selects a face resolution for the next capture. Capturing a higher level stores it in Texture.cubeMips and preserves the base and previously captured levels. Unwritten levels start transparent black. All six faces use the rig’s current visibility mask. RGBA8 and half-float captures support the same layout.
+
+Use `new Texture({ dimension: "cube", width, height, format, levels })` to upload authored block-compressed cube maps. Each mip packs six square faces in +X, −X, +Y, −Y, +Z, −Z order. Include the base level first and retain a full compression block for every face in sub-block mips. Use the renderer’s `compressedTextureFormats` to select a supported format.
+
 Use `cloneDataTexture(texture.source)` for a fresh resource sharing CPU texels, or pass `true` to copy all texel bytes. Assign `destination.source = copyTextureSource(source.source)` to update an existing texture while retaining its identity. `cloneRenderTarget(target)` duplicates the attachment configuration with separate GPU storage. Video textures have a live `clone()` method. [Texture capability inventory](../../docs/R187-TEXTURES.md)
