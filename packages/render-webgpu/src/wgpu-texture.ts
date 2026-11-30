@@ -1,3 +1,4 @@
+import { integerSampleType } from "@fourjs/render";
 import { textureBlockLayouts, type TextureBlockFormat } from "@fourjs/core";
 import { linearToSrgb, srgbToLinear } from "@fourjs/math";
 import {
@@ -617,8 +618,9 @@ export class WgpuTextureCache {
   }
 
   /** Group-1 layout for a view dimension other than `"2d"` (R-30c). */
-  #layoutFor(viewDimension: string): GpuBindGroupLayout {
-    let layout = this.#layouts.get(viewDimension);
+  #layoutFor(viewDimension: string, sampleType = "float"): GpuBindGroupLayout {
+    const key = viewDimension + ":" + sampleType;
+    let layout = this.#layouts.get(key);
     if (layout === undefined) {
       layout = this.#device.createBindGroupLayout({
         label: `fourJS:map:${viewDimension}`,
@@ -626,7 +628,7 @@ export class WgpuTextureCache {
           {
             binding: MAP_TEXTURE_BINDING,
             visibility: GPU_SHADER_STAGE.FRAGMENT,
-            texture: { sampleType: "float", viewDimension },
+            texture: { sampleType, viewDimension },
           },
           {
             binding: MAP_SAMPLER_BINDING,
@@ -635,7 +637,7 @@ export class WgpuTextureCache {
           },
         ],
       });
-      this.#layouts.set(viewDimension, layout);
+      this.#layouts.set(key, layout);
     }
     return layout;
   }
@@ -671,7 +673,11 @@ export class WgpuTextureCache {
     if (this.#disposed) {
       return null;
     }
-    if (!any && (texture.dimension ?? "2d") !== "2d") {
+    if (
+      !any &&
+      ((texture.dimension ?? "2d") !== "2d" ||
+        integerSampleType(texture.format))
+    ) {
       return null;
     }
     const existing = this.#records.get(texture.id);
@@ -1092,9 +1098,9 @@ export class WgpuTextureCache {
       bindGroup: device.createBindGroup({
         label: `fourJS:map:${texture.id}`,
         layout:
-          dimension === "2d"
+          dimension === "2d" && !integerSampleType(texture.format)
             ? this.bindGroupLayout
-            : this.#layoutFor(viewDimension),
+            : this.#layoutFor(viewDimension, integerSampleType(texture.format)),
         entries: [
           { binding: MAP_TEXTURE_BINDING, resource: view },
           { binding: MAP_SAMPLER_BINDING, resource: sampler },
@@ -1273,6 +1279,7 @@ function textureState(texture: WgpuCacheableTexture): string {
 }
 
 function uncompressedFormat(format: string | undefined, srgb: boolean): string {
+  if (format && integerSampleType(format)) return format;
   if (format === "r8unorm" || format === "rg8unorm" || format === "rgba16float")
     return format;
   return srgb ? "rgba8unorm-srgb" : "rgba8unorm";

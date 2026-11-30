@@ -295,3 +295,24 @@ describe("ShaderGraphBuilder", () => {
     expect(material.opacity).toBe(0.5);
   });
 });
+
+it("reflects integer bindings, rejects filtered or mismatched reads and detects resource replacement", () => {
+  const texture = { ...testTexture(), format: "rgba8sint" };
+  const graph = new NodeMaterialBuilder();
+  expect(() => graph.integerTexel(testTexture(), graph.uv())).toThrow(
+    RangeError,
+  );
+  const texel = graph.integerTexel(texture, graph.uv());
+  graph.output.color = texel;
+  const mat = graph.build();
+  expect(mat.reflection.textures).toEqual([
+    { name: "texture0", integer: "sint" },
+  ]);
+  expect(() =>
+    mat.setTexture("texture0", { ...texture, format: "rgba8uint" }),
+  ).toThrow(RangeError);
+  texture.format = "rgba8unorm";
+  expect(mat.getTexture("texture0")).toBeNull();
+  graph.output.color = texel.level(1);
+  expect(() => graph.build()).toThrow(RangeError);
+});

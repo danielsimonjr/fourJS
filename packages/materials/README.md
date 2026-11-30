@@ -147,3 +147,5 @@ two world-space vec3 expressions. Its scalar result ranges from zero (occluded) 
 The graph samples the renderer’s active directional shadow, including cascades. It returns one
 when no directional light casts a shadow or the mesh disables `receiveShadow`. Multiply the
 lighting contribution that the caster should block by this value.
+
+`builder.integerTexel(texture, pixel)` loads an exact RGBA8 signed or unsigned texel into a surface graph. Pixel coordinates truncate toward zero and clamp to the 2D base level. The graph receives unnormalized components in the range −128…127 for `rgba8sint` and 0…255 for `rgba8uint`. Both formats use four packed bytes per texel. Encode signed components as two’s-complement bytes. Full uploads and regional updates use the same representation.
