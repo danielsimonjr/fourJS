@@ -188,6 +188,9 @@ it("preserves an authored world matrix and resolves its moving descendants", () 
     end.position.set(0, 1, distance);
     compare();
   }
+  arm.transform.setWorldMatrix(new Matrix4());
+  joint.matrixWorld.identity();
+  compare();
   arm.transform.matrixWorldAutoUpdate = true;
   joint.matrixWorldAutoUpdate = true;
   compare();
