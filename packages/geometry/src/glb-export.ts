@@ -1,3 +1,4 @@
+import type { BufferAttribute } from "./buffer-attribute.js";
 import { cloneJsonValue } from "@fourjs/core";
 import {
   geometryPrimitiveRange,
@@ -12,6 +13,7 @@ type Stream = Float32Array | Uint16Array | Uint32Array;
 interface Accessor {
   bufferView: number;
   byteOffset?: number;
+  normalized?: boolean;
   componentType: number;
   count: number;
   type: "SCALAR" | "VEC2" | "VEC3" | "VEC4" | "MAT4";
@@ -291,6 +293,7 @@ export function exportMeshHierarchyGlb(
     byteOffset: number;
     byteLength: number;
     target?: number;
+    byteStride?: number;
   }[] = [];
   let binarySize = 0;
 
@@ -341,6 +344,62 @@ export function exportMeshHierarchyGlb(
     return index;
   }
 
+  /** Emits a glTF application vertex stream with four-byte-aligned vertices, including byte/short VEC3. */
+  function appendCustom(attribute: BufferAttribute): number {
+    const { array, itemSize, normalized, count } = attribute;
+    if (
+      array instanceof Int32Array ||
+      array instanceof Uint32Array ||
+      (array instanceof Float32Array && normalized)
+    )
+      throw new RangeError(
+        "Unsupported glTF custom vertex attribute component type or normalization.",
+      );
+    const componentType =
+      array instanceof Int8Array
+        ? 5120
+        : array instanceof Uint8Array
+          ? 5121
+          : array instanceof Int16Array
+            ? 5122
+            : array instanceof Uint16Array
+              ? 5123
+              : 5126;
+    const elementSize = itemSize * array.BYTES_PER_ELEMENT,
+      stride = Math.ceil(elementSize / 4) * 4;
+    const packed = new Uint8Array(count * stride),
+      view = new DataView(packed.buffer);
+    for (let vertex = 0; vertex < count; vertex++)
+      for (let c = 0; c < itemSize; c++) {
+        const at = vertex * stride + c * array.BYTES_PER_ELEMENT,
+          value = array[vertex * itemSize + c];
+        if (componentType === 5126) {
+          if (!Number.isFinite(value))
+            throw new RangeError("Non-finite glTF custom vertex attribute.");
+          view.setFloat32(at, value, true);
+        } else if (array.BYTES_PER_ELEMENT === 1) view.setUint8(at, value);
+        else view.setUint16(at, value, true);
+      }
+    const index = accessors.length;
+    accessors.push({
+      bufferView: bufferViews.length,
+      componentType,
+      count,
+      type: (["SCALAR", "VEC2", "VEC3", "VEC4"] as const)[itemSize - 1],
+      ...(normalized && { normalized }),
+    });
+    bufferViews.push({
+      buffer: 0,
+      byteOffset: binarySize,
+      byteLength: packed.length,
+      target: 34962,
+      ...(stride !== elementSize && { byteStride: stride }),
+    });
+    binarySize += packed.length;
+    streams.push(packed);
+    return index;
+  }
+
   // A shared stream must be emitted once if any draw uses it. An unused native
   // colour stream need not meet glTF's tighter normalized range constraints.
   const coloredGeometries = new Set<BufferGeometry>();
@@ -370,6 +429,19 @@ export function exportMeshHierarchyGlb(
     const attributes: Record<string, number> = {
       POSITION: append(geometry.positions, 3, true),
     };
+    if (geometry.attributes)
+      for (const [name, attribute] of geometry.attributes.entries()) {
+        if (attribute.rate !== "vertex") continue;
+        const semantic = attribute.semantic ?? "_" + name;
+        if (!semantic.startsWith("_") || Object.hasOwn(attributes, semantic))
+          throw new RangeError(
+            "Invalid or duplicate glTF custom vertex semantic.",
+          );
+        Object.defineProperty(attributes, semantic, {
+          value: appendCustom(attribute),
+          enumerable: true,
+        });
+      }
     if (geometry.joints && geometry.weights) {
       const w = geometry.weights;
       for (let i = 0; i < w.length; i += 4) {
