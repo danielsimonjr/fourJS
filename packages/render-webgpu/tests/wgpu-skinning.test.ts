@@ -363,6 +363,10 @@ describe("WgpuSkinnedProgramPair", () => {
     expect(gpu.countOf("device.createShaderModule")).toBe(1);
     expect(gpu.countOf("device.createRenderPipeline")).toBe(2);
     programs.unlit.acquire({ ...UNLIT, depthWrite: false });
+    programs.unlit.acquire({ ...UNLIT, depthTest: "gequal" });
+    expect(
+      gpu.callsOf("device.createRenderPipeline").at(-1)?.args[0],
+    ).toMatchObject({ depthStencil: { depthCompare: "greater-equal" } });
     expect(gpu.countOf("device.createPipelineLayout")).toBe(1);
   });
 
