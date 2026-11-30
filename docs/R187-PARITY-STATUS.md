@@ -1,6 +1,6 @@
 # Three r187 functional parity status
 
-This index records what a fourJS caller can do and where to find evidence. The baseline is [fourJS at 1e7348b](https://github.com/danielsimonjr/fourJS/tree/1e7348bb74ecc4830a858bf30ca9c9280c029ec4) and [Three r187](https://github.com/mrdoob/three.js/tree/r187). Equivalent native APIs count. Imported documents, CPU algorithms, real GPU comparisons and simulated device tests each establish different behavior.
+This index records what a fourJS caller can do and where to find evidence. The baseline is [fourJS at 7b49caa](https://github.com/danielsimonjr/fourJS/tree/7b49caa06424c5d54181007c63cdc17e0f15482c) and [Three r187](https://github.com/mrdoob/three.js/tree/r187). Equivalent native APIs count. Imported documents, CPU algorithms, real GPU comparisons and simulated device tests each establish different behavior.
 
 ## Reading and reproducing the counts
 
@@ -50,7 +50,7 @@ The CLI returns 483 modules: 482 in the 35 authored families below and the `Addo
 | animation      |       2 | Six procedural clip generators, CCD joint positions and constrained local joint rotations have direct r187 comparisons. See [animation add-on evidence](#animation-add-on-evidence).                                                                                                                         |
 | capabilities   |       2 | Chromium probes compare WebGL2, sRGB, Display P3, WebGPU adapter availability and support messages against r187. Physical GPU coverage remains open. [Browser probes](../tests/browser/fixtures/graphics-probe-check.ts)                                                                                     |
 | controls       |       9 | Partial. Arcball, fly and first-person behaviors have input comparisons. The complete control/event/option matrix remains unassessed. [Arcball](../packages/fourjs/tests/arcball-controls.test.ts) · [First person](../packages/input/tests/first-person-controls.test.ts)                                   |
-| csm            |       5 | Partial. Native cascade splitting and shadows have renderer coverage. Helper and node variants need individual comparison. [Render package](../packages/render/README.md)                                                                                                                                    |
+| csm            |       5 | Partial. Native cascade splitting and shadows have renderer coverage. Helper camera frusta and split centers match r187. Fitted boxes follow native atlas matrices. The shadow-node authoring API remains unassessed. [Helper tests](../packages/fourjs/tests/cascade-shadow-helper.test.mjs)                |
 | curves         |       5 | All 14 CurveExtras paths have r187 comparisons. See [curve evidence](#curve-evidence).                                                                                                                                                                                                                       |
 | effects        |       5 | Partial. Anaglyph, parallax barrier and hull outlines have native output fixtures. [Stereo display](../tests/browser/fixtures/stereo-display-page.ts) · [Hull outlines](../tests/browser/fixtures/hull-outline-page.ts)                                                                                      |
 | environments   |       3 | Partial. Color, room and diagnostic environments have targeted tests. [Color](../packages/fourjs/tests/color-environment.test.ts) · [Rendered environments](../tests/browser/fixtures/room-environment-page.ts)                                                                                              |
@@ -152,6 +152,12 @@ A dedicated worker renders and resizes while the main thread is busy. Chromium v
 | Octree                         | A native triangle hierarchy supports scene collision queries and resolution. The scene fixtures include comparisons against the r187 Octree. [Scene collision tests](../packages/fourjs/tests/scene-collision.test.ts) |
 
 **WebGPU execution.** Native indirect submission, meshlet culling, typed vertex streams, node materials, HDR targets and readback have distinct tests. Public graph expressiveness, material equivalence, device capabilities and private renderer implementation are separate questions. An equivalent WebGL pixel establishes dual-backend behavior only for the exercised feature. Storage/compute and WebXR need their own backend-specific checks. [Indirect drawing](../tests/browser/fixtures/indirect-page.ts) · [WebGPU node materials](../tests/browser/fixtures/webgpu-node-material-page.ts) · [Device tiers](COMPATIBILITY.md)
+
+### Geometry and guide comparisons through #928
+
+With omitted shape input, the planar builder produces the reference triangle. The extrusion builder produces the default beveled square with matching unique positions and cap/wall group counts after accounting for the native centered depth origin. Rounded boxes preserve six face materials. Selecting `uvMode: "rounded"` matches the reference face positions, normals and UV intervals across four radius/subdivision combinations. [Planar shapes](../packages/geometry/tests/shape-geometry.test.mjs) · [Default extrusion](../packages/geometry/tests/default-extrusion.test.mjs) · [Rounded boxes](../packages/geometry/tests/rounded-box-reference.test.mjs)
+
+Helvetiker text fixtures compare groups and surfaces for default, beveled, path-swept right-to-left and multiline vertical text. Additional geometry tests cover merged named vertex and instance attributes, axis color changes and polar spokes with zero concentric rings. [Text comparisons](../packages/text/tests/text-geometry.test.mjs) · [Merged attributes](../packages/geometry/tests/merge-named-attributes.test.mjs) · [Axis colors](../packages/geometry/tests/axis-colors.test.mjs) · [Polar spokes](../packages/geometry/tests/polar-spokes.test.mjs)
 
 ## Specification constraints and next comparisons
 
