@@ -34,10 +34,9 @@ export function reduceSceneVertices<T>(
   function walk(node: Node) {
     if (!node.visible) return;
     if (isRenderable(node)) {
-      const positions =
-        isMesh(node)
-          ? (posedPositions(node) ?? node.bindGeometry.positions)
-          : node.geometry.positions;
+      const positions = isMesh(node)
+        ? (posedPositions(node) ?? node.bindGeometry.positions)
+        : node.geometry.positions;
       for (let i = 0; i < positions.length; i += 3) {
         point
           .set(positions[i], positions[i + 1], positions[i + 2])
