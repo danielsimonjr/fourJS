@@ -1,0 +1,15 @@
+#usda 1.0
+(
+    defaultPrim = "World"
+    upAxis = "Y"
+    metersPerUnit = 1
+    subLayers = [@base.usda@]
+)
+over "World" {
+    int order = 2
+    def Xform "Instance" (prepend references = @models/panel.usda@</Model>) {
+        over "Panel" {
+            token visibility = "invisible"
+        }
+    }
+}

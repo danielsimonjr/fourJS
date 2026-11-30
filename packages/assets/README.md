@@ -261,3 +261,8 @@ layer. It exposes nested prims, absolute paths, attributes, relationships and
 metadata. Packaged resources can be read by name through `asset.readFile()`.
 
 The USD loader also accepts binary PXR-USDC layers with compressed structural tables, standalone or as the root of a USDZ package. It decodes prim hierarchy, typed attributes, relationships, connections, dictionaries, transforms and time samples into the same layer model. Crate versions before 0.4, multi-chunk (multi-gigabyte) compression, variant specs, payloads, reference list operations and list deletion/reordering are outside the current binary reader. Unsupported value codecs report a parse error.
+
+`composeUsd(asset, options)` resolves sublayers, internal and external
+references, payloads and inherited prims before scene assembly. Subordinate
+layers may be USDA or USDC. Packaged references stay inside the archive.
+Standalone layers can provide a `readExternalLayer` resolver.
