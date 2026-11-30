@@ -24,7 +24,8 @@
  */
 import type { BufferGeometry } from "@fourjs/geometry";
 import { StandardMaterial } from "@fourjs/materials";
-import { srgbToLinear, type ColorRGB } from "@fourjs/math";
+import type { ColorRGB } from "@fourjs/math";
+import { rgb, mix, scale, clamp, smooth } from "./city-surface-color.js";
 import { Texture } from "@fourjs/render";
 
 const cell = 32,
@@ -54,34 +55,6 @@ const groups = [
   [0xe8e6e0, 0xb8c4d8, 0xcfc8b8, 0x9aa7b8],
   [0x22242c, 0x35485b, 0x51473d, 0x7c7160, 0x252526],
 ];
-const colors = new Map<number, ColorRGB>();
-function rgb(hex: number): ColorRGB {
-  let c = colors.get(hex);
-  if (!c) {
-    c = [
-      srgbToLinear(((hex >>> 16) & 255) / 255),
-      srgbToLinear(((hex >>> 8) & 255) / 255),
-      srgbToLinear((hex & 255) / 255),
-    ];
-    colors.set(hex, c);
-  }
-  return c;
-}
-const mix = (a: ColorRGB, b: ColorRGB, t: number): ColorRGB => [
-  a[0] + (b[0] - a[0]) * t,
-  a[1] + (b[1] - a[1]) * t,
-  a[2] + (b[2] - a[2]) * t,
-];
-const scale = (a: ColorRGB, t: number): ColorRGB => [
-  a[0] * t,
-  a[1] * t,
-  a[2] * t,
-];
-const clamp = (x: number) => Math.max(0, Math.min(1, x));
-function smooth(a: number, b: number, x: number) {
-  const t = clamp((x - a) / (b - a));
-  return t * t * (3 - 2 * t);
-}
 // The large multiplier in r187's sine hash makes even sub-ULP trig differences
 // select different outfits. Use a deterministic float32 quarter-wave interpolation
 // through π/6, π/3 and π/2, as in Chromium's SwiftShader reference renderer.
