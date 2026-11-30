@@ -1,4 +1,8 @@
 export {
+  convertRgbaPixels,
+  type RgbaPixelBuffer,
+} from "./convert-rgba-pixels.js";
+export {
   ColorManagement,
   type RgbSpaceDefinition,
 } from "./color-management.js";
