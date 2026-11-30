@@ -14,25 +14,25 @@ copyCamera preserves lens settings, the current matrices (including custom proje
 
 ## PerspectiveCamera (12)
 
-| Reference method               | Native counterpart                                                       |
-| ------------------------------ | ------------------------------------------------------------------------ |
-| copy                           | copyCamera                                                               |
-| setFocalLength, getFocalLength | Same-name millimeter lens operations                                     |
-| getEffectiveFOV                | Same-name operation in radians                                           |
-| getFilmWidth, getFilmHeight    | Same-name millimeter film dimensions                                     |
-| getViewBounds, getViewSize     | getCameraViewBounds and getCameraViewSize on the current projection      |
-| setViewOffset, clearViewOffset | Same-name tile and full-image operations                                 |
-| updateProjectionMatrix         | Same-name operation with renderer depth range                            |
-| toJSON                         | Native camera scene serializer. parseThreeObject reads Three camera JSON |
+| Reference method               | Native counterpart                                                  |
+| ------------------------------ | ------------------------------------------------------------------- |
+| copy                           | copyCamera                                                          |
+| setFocalLength, getFocalLength | Same-name millimeter lens operations                                |
+| getEffectiveFOV                | Same-name operation in radians                                      |
+| getFilmWidth, getFilmHeight    | Same-name millimeter film dimensions                                |
+| getViewBounds, getViewSize     | getCameraViewBounds and getCameraViewSize on the current projection |
+| setViewOffset, clearViewOffset | Same-name tile and full-image operations                            |
+| updateProjectionMatrix         | Same-name operation with renderer depth range                       |
+| toJSON                         | writeThreeCamera emits ObjectLoader JSON; parseThreeObject reads it |
 
 ## OrthographicCamera (5)
 
-| Reference method               | Native counterpart                                                       |
-| ------------------------------ | ------------------------------------------------------------------------ |
-| copy                           | copyCamera                                                               |
-| setViewOffset, clearViewOffset | Same-name tile and full-image operations                                 |
-| updateProjectionMatrix         | Same-name operation with renderer depth range                            |
-| toJSON                         | Native camera scene serializer. parseThreeObject reads Three camera JSON |
+| Reference method               | Native counterpart                                                  |
+| ------------------------------ | ------------------------------------------------------------------- |
+| copy                           | copyCamera                                                          |
+| setViewOffset, clearViewOffset | Same-name tile and full-image operations                            |
+| updateProjectionMatrix         | Same-name operation with renderer depth range                       |
+| toJSON                         | writeThreeCamera emits ObjectLoader JSON; parseThreeObject reads it |
 
 ## StereoCamera (1)
 
@@ -54,3 +54,5 @@ Set aspect to one for the r187 full-aspect eye projection. The native default is
 The reference class stores a list of subcameras and per-camera culling configuration. Native renderers accept a list of Viewport objects with a camera and pixel or normalized rectangle per entry. Each viewport uses its own culling frustum. These APIs cover multi-camera output. There is no hardware multiview toggle on the native viewport list.
 
 [Perspective, orthographic, copy and stereo oracles](../../packages/scene/tests/camera-family-ledger.test.mjs) · [Native camera projections](../../packages/scene/tests/camera.test.ts) · [Serialized camera optics](../../packages/fourjs/tests/three-object-optics.test.ts) · [Scene round trips](../../packages/fourjs/tests/scene-serializers.test.ts) · [Cube capture](../../tests/browser/fixtures/cube-camera-page.ts) · [Stereo viewport readback](../../tests/browser/fixtures/stereo-camera-page.ts)
+
+writeThreeCamera writes finite camera lenses, local transforms, independent metadata, layer masks, disabled tiles and nested cameras or plain groups. A caller can provide original asset UUIDs. Native scene serialization also preserves infinite clipping and focus. [ObjectLoader round-trip tests](../../packages/fourjs/tests/three-camera-writing.test.mjs)

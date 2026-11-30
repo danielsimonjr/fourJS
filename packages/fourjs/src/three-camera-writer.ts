@@ -1,0 +1,111 @@
+import {
+  Group,
+  OrthographicCamera,
+  PerspectiveCamera,
+  type CameraViewOffset,
+  type Node,
+} from "@fourjs/scene";
+
+/** ObjectLoader camera or grouping-node record in a camera hierarchy. */
+export interface ThreeCameraRecord {
+  uuid: string;
+  type: "PerspectiveCamera" | "OrthographicCamera" | "Group";
+  name: string;
+  visible: boolean;
+  layers: number;
+  matrixAutoUpdate: boolean;
+  matrix: number[];
+  userData?: Record<string, unknown>;
+  children?: ThreeCameraRecord[];
+  near?: number;
+  far?: number;
+  zoom?: number;
+  view?: CameraViewOffset;
+  fov?: number;
+  aspect?: number;
+  filmGauge?: number;
+  filmOffset?: number;
+  focus?: number;
+  left?: number;
+  right?: number;
+  bottom?: number;
+  top?: number;
+}
+
+/** Exports finite lens parameters, local poses and camera/group descendants as Three.js ObjectLoader JSON. Native node IDs provide stable object keys unless a resolver supplies asset UUIDs. */
+export function writeThreeCamera(
+  camera: PerspectiveCamera | OrthographicCamera,
+  uuidForNode: (node: Node) => string = (node) => node.id,
+): {
+  metadata: { version: number; type: string; generator: string };
+  object: ThreeCameraRecord;
+} {
+  const ids = new Set<string>();
+  function encode(node: Node): ThreeCameraRecord {
+    const type =
+      node instanceof PerspectiveCamera
+        ? "PerspectiveCamera"
+        : node instanceof OrthographicCamera
+          ? "OrthographicCamera"
+          : node.constructor === Group
+            ? "Group"
+            : undefined;
+    if (!type)
+      throw new TypeError(
+        "Three camera export supports camera and Group descendants.",
+      );
+    const uuid = uuidForNode(node);
+    if (!uuid || ids.has(uuid))
+      throw new RangeError(
+        "Three camera hierarchy identifiers must be nonempty and unique.",
+      );
+    ids.add(uuid);
+    node.transform.updateLocalMatrix();
+    const data: ThreeCameraRecord = {
+      uuid,
+      type,
+      name: node.name,
+      visible: node.visible,
+      layers: node.layers,
+      matrixAutoUpdate: node.transform.matrixAutoUpdate,
+      matrix: Array.from(node.transform.localMatrix.elements),
+    };
+    if (Object.keys(node.metadata).length)
+      data.userData = structuredClone(node.metadata);
+    if (
+      node instanceof PerspectiveCamera ||
+      node instanceof OrthographicCamera
+    ) {
+      if (
+        !Number.isFinite(node.far) ||
+        (node instanceof PerspectiveCamera && !Number.isFinite(node.focus))
+      )
+        throw new RangeError(
+          "Three camera JSON requires finite far and focus distances.",
+        );
+      Object.assign(data, { near: node.near, far: node.far, zoom: node.zoom });
+      if (node.view) data.view = { ...node.view };
+      if (node instanceof PerspectiveCamera)
+        Object.assign(data, {
+          fov: (node.fieldOfView * 180) / Math.PI,
+          focus: node.focus,
+          aspect: node.aspect,
+          filmGauge: node.filmGauge,
+          filmOffset: node.filmOffset,
+        });
+      else
+        Object.assign(data, {
+          left: node.left,
+          right: node.right,
+          bottom: node.bottom,
+          top: node.top,
+        });
+    }
+    if (node.children.length) data.children = node.children.map(encode);
+    return data;
+  }
+  return {
+    metadata: { version: 4.7, type: "Object", generator: "fourJS" },
+    object: encode(camera),
+  };
+}
