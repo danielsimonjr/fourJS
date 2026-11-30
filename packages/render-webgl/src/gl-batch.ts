@@ -1,3 +1,4 @@
+import { woodShaders } from "@fourjs/render";
 import { aliasFogContext } from "./gl-program.js";
 /**
  * §65 batching for the WebGL 2 backend — the GPU half of `@fourjs/render`'s
@@ -518,6 +519,10 @@ export class GlBatching implements RenderBatching {
   instancedStandard(gl: WebglContext): StandardPipeline | null {
     if (this.#instanceGlFor !== gl) {
       this.#resetInstanced(gl);
+    }
+    if (woodShaders && this.#instancedStandard?.woodReady === false) {
+      this.#instancedStandard.dispose();
+      this.#instancedStandard = null;
     }
     const factory = resolveStandardPipelineFactory();
     if (

@@ -42,6 +42,8 @@ export const ENVIRONMENT_TEXTURE_UNIT = 7;
  * class that implements it.
  */
 export interface StandardPipeline {
+  /** Tracks whether this compiled GL program includes the optional native wood evaluator. */
+  readonly woodReady?: boolean;
   /** Makes this the current program. */
   use(): void;
   /** Uploads `projection * view`, once per viewport. */
@@ -121,6 +123,8 @@ export interface StandardPipeline {
   /** Switches the shadow comparison per draw (§49's `receiveShadow`). */
   setReceivesShadow(receiving: boolean): void;
   /** Uploads the eye position the specular lobe needs. */
+  /** Actual eye translation for local procedural materials in perspective and orthographic views. */
+  setWoodEye?(eye: ArrayLike<number>): void;
   setCameraPosition(x: number, y: number, z: number, w?: number): void;
   /**
    * Selects the albedo, metal-roughness, emissive, normal and occlusion map

@@ -720,3 +720,10 @@ export {
   resolveTextureRegionCopy,
   type TextureRegionCopy,
 } from "./texture-region-copy.js";
+
+export {
+  LiveWoodMaterial,
+  registerLiveWood,
+  type LiveWoodOptions,
+} from "./live-wood-material.js";
+export { woodShaders } from "./wood-shader-registration.js";

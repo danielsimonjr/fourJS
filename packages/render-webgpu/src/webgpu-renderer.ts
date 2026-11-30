@@ -1861,6 +1861,7 @@ export class WebgpuRenderer implements Renderer {
           environment?.orientation,
           wgpuClusters ? views.indexOf(view) : 0,
           orthographic,
+          viewEye,
         );
         // §69's tail of the same block (WP-R1.7): the shadow matrix and
         // biases when a light casts, zeros when none does — written on every
@@ -2381,17 +2382,17 @@ export class WebgpuRenderer implements Renderer {
                 : opticalPass
                   ? (item.material.thicknessMap ?? null)
                   : (material.map ?? null);
+          const liveWood =
+            item.kind === "standard" &&
+            !opticalPass &&
+            item.material.liveWood === true;
+          // Live wood fetches authored parameters by integer index, independently of mesh UVs.
+          const canSampleBase = record.uvBuffer !== null || liveWood;
           const mapBindGroup =
-            map === null || record.uvBuffer === null
-              ? null
-              : resolveFrameTexture(textures, renderTargets, activeTarget, map);
-          if (
-            map !== null &&
-            record.uvBuffer !== null &&
-            mapBindGroup === null
-          ) {
-            continue;
-          }
+            map !== null && canSampleBase
+              ? resolveFrameTexture(textures, renderTargets, activeTarget, map)
+              : null;
+          if (map !== null && canSampleBase && mapBindGroup === null) continue;
           const useMap = mapBindGroup !== null;
           // §59's packed metallic-roughness map: same resolve/skip/degrade
           // contract as albedo (`map`). Named + uvs + unresolved (disposed
@@ -2646,6 +2647,7 @@ export class WebgpuRenderer implements Renderer {
                   !item.material.unlit &&
                   (useOcclusionMap || diffusePass === "irradiance"))));
           request.uvTransform = extended;
+          request.wood = liveWood;
           const tangentBuffer = record.tangentBuffer;
           const directional =
             item.kind === "standard" &&
@@ -2963,6 +2965,7 @@ export class WebgpuRenderer implements Renderer {
         request.transmission = false;
         request.transmissionMap = false;
         request.uvTransform = false;
+        request.wood = false;
         request.anisotropyFrame = undefined;
         request.secondaryUv = false;
         request.environment = false;
@@ -4394,6 +4397,7 @@ export class WebgpuRenderer implements Renderer {
     request.transmission = false;
     request.transmissionMap = false;
     request.uvTransform = false;
+    request.wood = false;
     request.anisotropyFrame = undefined;
     request.secondaryUv = false;
     request.environment = false;
@@ -4514,6 +4518,7 @@ export class WebgpuRenderer implements Renderer {
     request.transmission = false;
     request.transmissionMap = false;
     request.uvTransform = false;
+    request.wood = false;
     request.anisotropyFrame = undefined;
     request.secondaryUv = false;
     request.environment = false;
