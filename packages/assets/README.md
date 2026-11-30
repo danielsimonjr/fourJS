@@ -263,7 +263,7 @@ metadata. Packaged resources can be read by name through `asset.readFile()`.
 
 `createKsplatLoader()` reads version 0.1 GaussianSplats3D KSPLAT files at compression levels 0–2, including section capacity, full and partial spatial buckets, and spherical harmonics through degree three. It returns Gaussian positions, covariances and RGBA bytes. The `harmonics` array holds interleaved RGB coefficient bytes for each splat through `harmonicDegree`. Lower-degree sections receive neutral coefficients for missing bands. The encoded and decoded byte limits apply across the entire file.
 
-The USD loader also accepts binary PXR-USDC layers with compressed structural tables, standalone or as the root of a USDZ package. It decodes prim hierarchy, typed attributes, relationships, connections, dictionaries, transforms and time samples into the same layer model. Crate versions before 0.4, multi-chunk (multi-gigabyte) compression, array edits, splines and relocates are outside the current binary reader. Unsupported value codecs report a parse error.
+The USD loader also accepts binary PXR-USDC layers with compressed structural tables, standalone or as the root of a USDZ package. It decodes prim hierarchy, typed attributes, relationships, connections, dictionaries, transforms and time samples into the same layer model. Binary variant sets retain separate overlays for each choice until composition selects a branch. Binary opinions preserve explicit, added, prepended, appended, deleted and ordered list items. Crate versions before 0.4, multi-chunk (multi-gigabyte) compression, array edits, splines and relocates are outside the current binary reader. Unsupported value codecs report a parse error.
 
 `composeUsd(asset, options)` resolves sublayers, internal and external
 references, payloads and inherited prims before scene assembly. Subordinate
@@ -275,7 +275,3 @@ authored selections, and `variantSelections` can override a set by prim path. La
 
 Layer composition preserves list edits on metadata and relationship targets,
 including explicit, add, prepend, append, delete and reorder operations.
-
-USDC variant sets retain separate prim overlays for each authored choice. Variant-only prims and properties enter the composed scene when their branch is selected.
-
-Binary USD layers retain authored list operations for relationship targets, connections and prim metadata, including explicit empty lists, deletion and reordering.
