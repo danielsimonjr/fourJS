@@ -10,6 +10,7 @@ export {
   type NativeLwoLoaderOptions,
   type LwoInstance,
 } from "./lwo.js";
+export { DirectionalLightHelper } from "./directional-light-helper.js";
 export { ArrowGuide, type ArrowGuideOptions } from "./arrow-guide.js";
 export { instantiateFbx, type FbxInstance } from "./fbx.js";
 // The umbrella package (§98): one namespace per workspace package, plus the

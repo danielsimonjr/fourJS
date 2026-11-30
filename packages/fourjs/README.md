@@ -367,6 +367,8 @@ A draw can supply a WGSL `shade(s: Surface) -> vec4f` function to evaluate its m
 
 ## Direction arrows
 
+Use `new DirectionalLightHelper(light, size, target?, color?)` to display the emitter and a line reaching a target node. Without a target the helper follows the light’s native forward axis. Call `update()` when the emitter or target moves.
+
 Add an `ArrowGuide` to a scene or parent node to mark a direction in its local coordinates. The line and cone share an unlit material. Use `setDirection` and `setLength` to animate the guide, and `guide.material.setColor(r, g, b)` to recolor it. The length is measured from the origin to the cone tip. When removing a guide permanently, call `dispose()` to release its geometry and material.
 
 `collectVertexDirections(buffer, draw, "normal" | "tangent", length, color)` appends vertex direction lines to a `DebugDrawBuffer`. Use a world-space debug overlay and collect again after changing the mesh or its ancestors. The segment length is measured in scene units.
