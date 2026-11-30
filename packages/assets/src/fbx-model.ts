@@ -1,4 +1,5 @@
 import { FbxTextureTable } from "./fbx-texture.js";
+import { FbxShapes } from "./fbx-shape.js";
 import {
   fbxMaterial,
   isFbxMaterialProperty,
@@ -78,9 +79,11 @@ export class FbxModelTable {
     this.budget.take(256);
     this.materials.set(header[0], fbxMaterial(header, shading, properties));
   }
-  private readonly edges: [string, string][] = [];
+  readonly edges: [string, string][] = [];
+  readonly shapes: FbxShapes;
   readonly textures: FbxTextureTable;
   constructor(private readonly budget: ModelBudget) {
+    this.shapes = new FbxShapes(budget);
     this.textures = new FbxTextureTable(budget);
   }
   model(header: string[], properties: string[][]) {
