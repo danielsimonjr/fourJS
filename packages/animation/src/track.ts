@@ -832,6 +832,13 @@ export class AnimationTrack<T> implements AnimationTrackLike {
  * exactly as `PropertyBinding` does.
  */
 export interface AnimationTrackLike {
+  /** Copies authored key data when the sampler supports independent cloning. */
+  clone?(path?: string): AnimationTrackLike;
+  /** Copies the keys within an inclusive interval when the sampler has authored key data. */
+  trim?(start: number, end: number): AnimationTrackLike;
+  /** Copies keys on a scaled and shifted timeline when supported. */
+  retime?(scale: number, offset?: number): AnimationTrackLike;
+
   /** Property path, resolved by the mixer. */
   readonly path: string;
   /** Adapter for the erased value type. */

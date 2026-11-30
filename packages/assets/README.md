@@ -115,6 +115,14 @@ uncompressed container with `maximumBytes` and temporary storage with
 `maximumWorkingBytes`. ZIP requires the host's zlib compression streams.
 Tiled, multipart, deep, subsampled and other compression modes are unsupported.
 
+## Quantized glTF meshes
+
+`createGltfLoader()` recognizes `KHR_mesh_quantization` and expands the supported integer position, normal, tangent and UV encodings to native float streams. Node transforms, inverse bind matrices and texture transforms carry authored dequantization. Signed position, normal and tangent morph offsets are applied to the base geometry.
+
+## glTF Gaussian splats
+
+Pass `{ gaussianSplats: decodeGltfGaussianSplats }` to `createGltfLoader` for `KHR_gaussian_splatting` ellipse primitives. Each decoded primitive exposes local covariance, RGBA, the authored Rec.709 display encoding and unquantized RGB spherical harmonics through degree three. `instantiateGltf` builds a native `GaussianSplatMesh`; call its `updateSplats(camera, width, height, depthRange)` before drawing each camera view. An optional extension falls back to ordinary points when the decoder is omitted.
+
 ## glTF WebP and AVIF images
 
 Pass `decodeWebp` or `decodeAvif` to `createGltfLoader` to enable

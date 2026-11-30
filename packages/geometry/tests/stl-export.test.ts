@@ -41,3 +41,18 @@ it("writes named ASCII facets in winding order and normalizes transformed normal
   expect(exportAsciiStl([])).toBe("solid mesh\nendsolid mesh\n");
   expect(() => exportAsciiStl([], "a\nendsolid")).toThrow(RangeError);
 });
+
+it("preserves outward facet winding under reflection in both output formats", () => {
+  const geometry = new BufferGeometry({
+    positions: Float32Array.of(0, 0, 0, 1, 0, 0, 0, 1, 0),
+  });
+  const transform = new Matrix4();
+  transform.elements[0] = -1;
+  const meshes = [{ geometry, transform }];
+  expect(exportAsciiStl(meshes)).toContain("facet normal 0 0 1");
+  const view = new DataView(exportBinaryStl(meshes));
+  expect(view.getFloat32(92, true)).toBe(1);
+  expect([view.getFloat32(112, true), view.getFloat32(120, true)]).toEqual([
+    1, -1,
+  ]);
+});

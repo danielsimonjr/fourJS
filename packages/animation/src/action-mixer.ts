@@ -233,7 +233,9 @@ export class AnimationActionMixer {
       for (const { channel, track } of entries) {
         if (--channel.users === 0) {
           try {
-            this.#write(channel, channel.baseline);
+            if (channel.claim.held && channel.binding.restore)
+              channel.binding.restore();
+            else this.#write(channel, channel.baseline);
           } finally {
             releaseProperty(
               channel.binding.owner,

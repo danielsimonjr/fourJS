@@ -100,6 +100,40 @@ export interface PropertyBinding {
    * Allocates nothing.
    */
   set(value: unknown): void;
+  /** Restores independently captured member values for a composite property. */
+  restore?(): void;
+}
+
+/** Optional root hook for composite animation targets such as a scene hierarchy or target group. */
+export const animationBinding = Symbol("fourJS.animationBinding");
+
+/** Supplies bindings for animation targets whose channels span ordinary object boundaries. */
+export interface AnimationBindingTarget {
+  [animationBinding](
+    path: string,
+    adapter?: ValueAdapter<unknown>,
+    initialValue?: unknown,
+  ): PropertyBinding;
+}
+
+/** Splits property access into dot segments and bracket indices or quoted keys at binding time. */
+export function bindingSegments(path: string): string[] {
+  if (!path.includes("[") && !path.includes("]")) return path.split(".");
+  const parts: string[] = [];
+  const token = /(?:^|\.)([^.[\]]+)|\[(?:"((?:[^"\\]|\\.)+)"|([^[\]"']+))\]/gy;
+  let end = 0;
+  for (const match of path.matchAll(token)) {
+    const [, plain, quoted, bare] = match;
+    parts.push(
+      quoted === undefined
+        ? (plain ?? bare)
+        : (JSON.parse('"' + quoted + '"') as string),
+    );
+    end = match.index + match[0].length;
+  }
+  if (end !== path.length)
+    invalidBinding("Invalid bracket property path.", { path });
+  return parts;
 }
 
 /** Short human-readable description of a value, for error messages. */
@@ -159,6 +193,7 @@ export function createBinding(
   target: object,
   path: string,
   adapter?: ValueAdapter<unknown>,
+  initialValue?: unknown,
 ): PropertyBinding {
   if (path.length === 0) {
     invalidBinding("Cannot create a property binding from an empty path.", {
@@ -166,7 +201,22 @@ export function createBinding(
     });
   }
 
-  const segments = path.split(".");
+  if (animationBinding in target)
+    return (target as AnimationBindingTarget)[animationBinding](
+      path,
+      adapter,
+      initialValue,
+    );
+  return bindPropertySegments(target, path, bindingSegments(path), adapter);
+}
+
+/** Resolves previously parsed keys while retaining the authored path for diagnostics and property claims. */
+export function bindPropertySegments(
+  target: object,
+  path: string,
+  segments: readonly string[],
+  adapter?: ValueAdapter<unknown>,
+): PropertyBinding {
   let owner: Record<string, unknown> = target as Record<string, unknown>;
 
   for (let index = 0; index < segments.length - 1; index += 1) {
@@ -276,7 +326,7 @@ export function bindClipTrack(
   track: AnimationTrackLike,
 ): PropertyBinding {
   const adapter = track.adapter;
-  const binding = createBinding(target, track.path, adapter);
+  const binding = createBinding(target, track.path, adapter, track.values[0]);
   if (adapter.kind !== "discrete") {
     const detected = detectAdapter(binding.get());
     if (detected === undefined || detected.kind !== adapter.kind) {
