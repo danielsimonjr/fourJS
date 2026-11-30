@@ -1,3 +1,7 @@
+import {
+  graphSurfaceNormal,
+  type SurfaceNormalMaps,
+} from "./graph-surface-normal.js";
 import type { Matrix3 } from "@fourjs/math";
 import type { MaterialOptions } from "./material.js";
 import type { MaterialTexture } from "./texture.js";
@@ -36,7 +40,8 @@ export interface SubsurfaceMaterialOptions extends MaterialOptions {
 }
 
 /** Lambert or normalized Blinn–Phong lighting with linear-light colors and independently transformed UV maps. */
-export interface ClassicLightingOptions extends MaterialOptions {
+export interface ClassicLightingOptions
+  extends MaterialOptions, SurfaceNormalMaps {
   model: "lambert" | "phong";
   /** Shade each triangle using its world-space geometric normal. */
   flatShading?: boolean;
@@ -57,11 +62,6 @@ export interface ClassicLightingOptions extends MaterialOptions {
   alphaMap?: MaterialTexture;
   alphaCutoff?: number;
   alphaHash?: boolean;
-  normalMap?: MaterialTexture;
-  normalSpace?: "object" | "tangent";
-  normalScale?: readonly [number, number];
-  bumpMap?: MaterialTexture;
-  bumpScale?: number;
   lightMap?: MaterialTexture;
   lightMapIntensity?: number;
   aoMap?: MaterialTexture;
@@ -186,83 +186,16 @@ function buildLighting(
     return projected.swizzle("xy");
   }
   const sample = (slot: ClassicMap) => g.sampler(slot, coordinates(slot));
-  if (classic?.normalMap) {
-    const uv = coordinates("normalMap");
-    const sampled = g
-      .sampler("normalMap", uv)
-      .swizzle("xyz")
-      .multiply(two)
-      .subtract(one);
-    if (classic.normalSpace === "object") {
-      normal = worldNormal(sampled).multiply(face);
-    } else {
-      const dx = position.dFdx(),
-        dy = position.dFdy(),
-        ds = uv.dFdx(),
-        dt = uv.dFdy();
-      const p = dy.cross(normal),
-        q = normal.cross(dx);
-      const tangent = p
-        .multiply(ds.swizzle("x"))
-        .add(q.multiply(dt.swizzle("x")));
-      const bitangent = p
-        .multiply(ds.swizzle("y"))
-        .add(q.multiply(dt.swizzle("y")));
-      const magnitude = tangent.length().max(bitangent.length()).max(epsilon);
-      const scaled = sampled
-        .swizzle("xy")
-        .multiply(g.uniform("normalScale", "vec2"))
-        .multiply(face)
-        .divide(magnitude);
-      const derived = unit(
-        tangent
-          .multiply(scaled.swizzle("x"))
-          .add(bitangent.multiply(scaled.swizzle("y")))
-          .add(normal.multiply(sampled.swizzle("z"))),
-      );
-      const x = unit(g.attribute("worldTangent")),
-        y = unit(g.attribute("worldBitangent"));
-      const strength = sampled
-        .swizzle("xy")
-        .multiply(g.uniform("normalScale", "vec2"));
-      const authored = unit(
-        x
-          .multiply(strength.swizzle("x"))
-          .add(y.multiply(strength.swizzle("y")))
-          .multiply(face)
-          .add(normal.multiply(sampled.swizzle("z"))),
-      );
-      g.define("geometryTangents", false);
-      normal = g.select("geometryTangents", authored, derived);
-    }
-  } else if (classic?.bumpMap) {
-    const uv = coordinates("bumpMap"),
-      height = g.sampler("bumpMap", uv).swizzle("x");
-    const scale = g.uniform("bumpScale", "float");
-    const dx = g
-      .sampler("bumpMap", uv.add(uv.dFdx()))
-      .swizzle("x")
-      .subtract(height)
-      .multiply(scale);
-    const dy = g
-      .sampler("bumpMap", uv.add(uv.dFdy()))
-      .swizzle("x")
-      .subtract(height)
-      .multiply(scale);
-    const px = unit(position.dFdx()),
-      py = unit(position.dFdy()),
-      r1 = py.cross(normal),
-      r2 = normal.cross(px);
-    // r187 reverses the winding and bump scale for BackSide draws.
-    const sign = classic.side === "double" ? face : one;
-    const det = px.dot(r1).multiply(sign);
-    let gradient = r1
-      .multiply(dx)
-      .add(r2.multiply(dy))
-      .multiply(g.unary("sign", det));
-    if (classic.side === "back") gradient = gradient.negate();
-    normal = unit(normal.multiply(det.abs()).subtract(gradient));
-  }
+  if (classic?.normalMap || classic?.bumpMap)
+    normal = graphSurfaceNormal(
+      g,
+      classic,
+      position,
+      normal,
+      face,
+      coordinates,
+      worldNormal,
+    );
   const texel = map ? sample("map") : undefined;
   const vertex = classic?.vertexColors ? g.attribute("color") : undefined;
   const base = vertex ? albedo.multiply(vertex.swizzle("xyz")) : albedo;

@@ -25,7 +25,12 @@ export function transformGeometry(
     : undefined;
   const singular = hasNormals && matrix.determinant() === 0;
   const vector = new Vector3();
-  function bake(stream: Float32Array | undefined, normal: boolean): void {
+  const restNormal = new Vector3();
+  function bake(
+    stream: Float32Array | undefined,
+    normal: boolean,
+    rest?: Float32Array,
+  ): void {
     if (!stream) return;
     if (normal && singular) {
       stream.fill(0);
@@ -33,7 +38,14 @@ export function transformGeometry(
     }
     for (let i = 0; i < stream.length; i += 3) {
       vector.set(stream[i], stream[i + 1], stream[i + 2]);
-      if (normal && normalMatrix) vector.applyNormalMatrix(normalMatrix);
+      if (normal && normalMatrix && rest) {
+        // One scale per vertex preserves weighted sums across absolute poses.
+        const length = restNormal
+          .fromArray(rest, i)
+          .applyMatrix3(normalMatrix)
+          .length();
+        vector.applyMatrix3(normalMatrix).scale(1 / (length || 1));
+      } else if (normal && normalMatrix) vector.applyNormalMatrix(normalMatrix);
       else vector.applyMatrix4(matrix);
       vector.toArray(stream, i);
       if (
@@ -84,11 +96,11 @@ export function transformGeometry(
         );
     bakeTangent(output.tangents1);
     bake(output.positions1, false);
-    bake(output.normals1, true);
+    bake(output.normals1, true, source.normals);
     for (const target of output.extraMorphTargets ?? []) {
       bakeTangent(target.tangents);
       bake(target.positions, false);
-      bake(target.normals, true);
+      bake(target.normals, true, source.normals);
     }
     output.markDirty();
     return output;
