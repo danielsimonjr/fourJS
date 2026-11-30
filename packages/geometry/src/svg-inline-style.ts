@@ -1,6 +1,8 @@
 const presentation = new Set([
   "fill",
   "stroke",
+  "stop-color",
+  "stop-opacity",
   "fill-rule",
   "stroke-width",
   "stroke-linecap",

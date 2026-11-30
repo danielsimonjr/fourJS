@@ -13,6 +13,7 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_MAXIMUM_SVG_DOCUMENT_LENGTH,
   formatSvgPathData,
+  svgGradientPaint,
   parseSvgDocument,
 } from "../src/index.js";
 
@@ -472,4 +473,53 @@ it("isolates strings, comments, and unsupported at-rules in stylesheet text", ()
   const [path] = parseSvgDocument(svg).paths;
   expect(path.fill).toBe('url("x}y")');
   expect(path.stroke).toBe("url('q\\;z')");
+});
+
+it("resolves forward gradient references and preserves independently authored stops", () => {
+  const svg = `<svg><rect width="5" height="4" fill="url(#a)"/><defs>
+ <radialGradient id="a" href="#b" cx="25%" spreadMethod="repeat"/>
+ <linearGradient id="b" gradientTransform="translate(3 4)" gradientUnits="userSpaceOnUse" x1="-1in" x2="2cm">
+ <stop offset="1" style="stop-color:red;stop-opacity:.4"/><stop offset="-.5" stop-color="green" style="stop-color:pink"/></linearGradient>
+ <linearGradient id="c" href="#b"><stop/></linearGradient><radialGradient id="default"/>
+ <linearGradient id="cycle" href="#other"/><linearGradient id="other" href="#cycle"/>
+ <linearGradient href="external.svg#x"/><linearGradient id="missing" href="#nope"/>
+ </defs></svg>`;
+  const doc = parseSvgDocument(svg);
+  const a = svgGradientPaint(doc.gradients, doc.paths[0].fill);
+  expect(a).toMatchObject({
+    type: "radialGradient",
+    cx: 0.25,
+    fx: 0.25,
+    cy: 0,
+    fy: 0,
+    r: 0,
+    spreadMethod: "repeat",
+    gradientUnits: "userSpaceOnUse",
+    stops: [
+      { offset: 0, color: "green", opacity: 1 },
+      { offset: 1, color: "red", opacity: 0.4 },
+    ],
+  });
+  expect(a?.gradientTransform?.elements[6]).toBe(3);
+  expect(doc.gradients.get("b")).toMatchObject({
+    type: "linearGradient",
+    x1: -90,
+    x2: 180 / 2.54,
+  });
+  expect(doc.gradients.get("c")?.stops).toEqual([
+    { offset: 0, color: "#000", opacity: 1 },
+  ]);
+  expect(doc.gradients.get("default")).toMatchObject({
+    cx: 0.5,
+    cy: 0.5,
+    fx: 0.5,
+    fy: 0.5,
+    r: 0.5,
+  });
+  expect(doc.gradients.get("cycle")?.stops).toEqual([]);
+  expect(svgGradientPaint(doc.gradients, "url( '#c' )")).toBe(
+    doc.gradients.get("c"),
+  );
+  expect(svgGradientPaint(doc.gradients, "red")).toBeUndefined();
+  expect(svgGradientPaint(doc.gradients, undefined)).toBeUndefined();
 });

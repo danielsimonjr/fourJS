@@ -27,6 +27,11 @@ import { Matrix3 } from "@fourjs/math";
 
 import type { StrokeLineCap, StrokeLineJoin } from "./tessellation.js";
 import { applySvgStylesheet, readSvgStylesheet } from "./svg-inline-style.js";
+import {
+  SvgGradientDefinition,
+  resolveSvgGradients,
+  type SvgGradient,
+} from "./svg-gradient.js";
 import { Path, type FillRule } from "./path.js";
 import {
   DEFAULT_MAXIMUM_PATH_DATA_LENGTH,
@@ -104,6 +109,7 @@ export interface SvgDocumentPath {
 
 /** Parsed SVG document: paths in document order, plus the root `viewBox`. */
 export interface SvgDocument {
+  readonly gradients: ReadonlyMap<string, SvgGradient>;
   readonly viewBox: SvgViewBox | undefined;
   readonly paths: readonly SvgDocumentPath[];
 }
@@ -161,6 +167,8 @@ export function parseSvgDocument(
   const scanner = { text: svg, index: 0 };
   const paths: SvgDocumentPath[] = [];
   let defsDepth = 0;
+  const definitions = new Map<string, SvgGradientDefinition>();
+  const gradientStack: SvgGradientDefinition[] = [];
   const sheet = new Map<string, Map<string, string>>();
   let viewBox: SvgViewBox | undefined;
   const stack: Presentation[] = [
@@ -195,6 +203,11 @@ export function parseSvgDocument(
     }
     if (next === CHAR_SLASH) {
       const name = readCloseTag(scanner);
+      if (name === "lineargradient" || name === "radialgradient") {
+        gradientStack.pop();
+        continue;
+      }
+      if (gradientStack.length) continue;
       if (name === "defs" && defsDepth) defsDepth--;
       if (SKIP_TREE.has(name)) {
         continue;
@@ -205,6 +218,21 @@ export function parseSvgDocument(
       continue;
     }
     const tag = readOpenTag(scanner);
+    if (tag.name === "lineargradient" || tag.name === "radialgradient") {
+      const definition = new SvgGradientDefinition(
+        tag.name === "radialgradient",
+        tag.attributes,
+      );
+      const id = tag.attributes.get("id");
+      if (id) definitions.set(id, definition);
+      if (!tag.selfClosing) gradientStack.push(definition);
+      continue;
+    }
+    if (gradientStack.length) {
+      if (tag.name === "stop")
+        gradientStack[gradientStack.length - 1].addStop(tag.attributes);
+      continue;
+    }
     if (tag.name === "defs") {
       if (!tag.selfClosing) defsDepth++;
       continue;
@@ -260,7 +288,11 @@ export function parseSvgDocument(
     }
   }
 
-  return { viewBox, paths };
+  return {
+    viewBox,
+    paths,
+    gradients: resolveSvgGradients(definitions, parseTransform, svgLength),
+  };
 }
 
 function effectiveLimit(value: number | undefined): number {
@@ -596,7 +628,10 @@ function inherit(
   const join = attributes.get("stroke-linejoin");
   const rawLimit = Number(attributes.get("stroke-miterlimit"));
   const strokeStyle = {
-    width: strokeWidth(attributes.get("stroke-width"), inherited.width),
+    width: Math.max(
+      0,
+      svgLength(attributes.get("stroke-width"), inherited.width),
+    ),
     lineCap:
       cap === "round" || cap === "square" || cap === "butt"
         ? cap
@@ -617,7 +652,7 @@ function inherit(
 }
 
 /** SVGLoader's default conversion from physical lengths to user pixels is 90 DPI. */
-function strokeWidth(raw: string | undefined, fallback: number): number {
+function svgLength(raw: string | undefined, fallback: number): number {
   if (!raw) return fallback;
   const match =
     /^([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)(px|in|cm|mm|pt|pc)?$/i.exec(
@@ -633,7 +668,7 @@ function strokeWidth(raw: string | undefined, fallback: number): number {
     pc: 15,
   };
   const width = Number(match[1]) * scale[(match[2] ?? "px").toLowerCase()];
-  return Number.isFinite(width) ? Math.max(0, width) : fallback;
+  return Number.isFinite(width) ? width : fallback;
 }
 
 function parseFillRule(value: string | undefined): FillRule | undefined {

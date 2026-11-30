@@ -88,6 +88,9 @@ test.describe("SVG backend (§62) in a real browser", () => {
       true,
       true,
     ]);
+    expect(await page.evaluate(() => window.compareSvgGradientImport())).toBe(
+      true,
+    );
     const control = await probe(0);
     // Top level = clipPath + g for the one view; rects = clip rect + background.
     expect(control.rects).toBe(2);
