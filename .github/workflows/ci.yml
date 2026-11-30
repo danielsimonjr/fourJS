@@ -41,7 +41,7 @@ jobs:
       verified: ${{ steps.tip.outputs.verified }}
       superseded: ${{ steps.tip.outputs.superseded }}
     name: Build and static checks
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 30
     steps:
       # A queued release runner may start minutes after the candidate check.
@@ -176,10 +176,6 @@ jobs:
           bun run graph:duplicates
           bun run graph:test
 
-      - name: Cross-package test suites
-        if: *eligible
-        run: bun run test:suites
-
       - name: Build API docs
         if: *eligible
         run: bun run docs
@@ -224,6 +220,11 @@ jobs:
       - name: Test
         if: *eligible
         run: bun run test
+
+      # Keep the cross-package deterministic SVG golden on its original x64 architecture.
+      - name: Cross-package test suites
+        if: *eligible
+        run: bun run test:suites
 
       - *release_verification
 
@@ -305,7 +306,8 @@ jobs:
     needs: [checks, unit, coverage, browser]
     # Release consumes the job results directly. PRs and standalone dispatches keep their required check.
     if: always() && !inputs.release_verification
-    runs-on: ubuntu-slim
+    # This shell-only join can use the hosted Arm pool independently of the x64 test lanes.
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 5
     permissions:
       contents: read
