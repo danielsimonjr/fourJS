@@ -143,3 +143,8 @@ export {
   type WoodSpecies,
   type WoodParameters,
 } from "./wood-presets.js";
+
+export {
+  createDistanceMaterial,
+  type DistanceMaterialOptions,
+} from "./distance-material.js";

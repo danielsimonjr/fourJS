@@ -1,3 +1,4 @@
+import { graphTextureUv } from "./graph-texture-uv.js";
 import type { TextureUvTransform } from "./texture-uv-transform.js";
 import type { MaterialOptions } from "./material.js";
 import { NodeMaterialBuilder } from "./node-material-builder.js";
@@ -47,13 +48,7 @@ export function createMatcapMaterial(
   const tint = builder.uniform("tint", "vec4");
   let surface = vertexColors ? tint.multiply(builder.attribute("color")) : tint;
   if (map) {
-    let uv =
-      mapTransform?.texCoord === 1 ? builder.attribute("uv1") : builder.uv();
-    if (mapTransform?.matrix)
-      uv = builder
-        .constant(Array.from(mapTransform.matrix.elements))
-        .multiply(builder.vec3(uv, 1))
-        .swizzle("xy");
+    const uv = graphTextureUv(builder, mapTransform);
     surface = surface.multiply(builder.sampler("map", uv));
   }
   builder.output.color = builder.vec4(

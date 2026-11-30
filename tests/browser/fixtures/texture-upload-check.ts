@@ -126,6 +126,33 @@ export function registerTextureUploadTest(): void {
       }
     }
   });
+  test("radial distance material matches r187 across moving references, mesh transforms and alpha masks", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "distance-material-page.mjs",
+      "[data-distance-material=ready]",
+    );
+    const rows = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            distanceMaterialProbe(gpu: boolean): Promise<number[][][]>;
+          }
+        ).distanceMaterialProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    for (const [native, ref] of rows)
+      for (let i = 0; i < ref.length; i++)
+        expect(
+          Math.abs(native[i] - ref[i]),
+          JSON.stringify(rows),
+        ).toBeLessThanOrEqual(1);
+    expect(rows[0][0].slice(0, 8)).toEqual([0, 0, 255, 255, 0, 0, 0, 255]);
+    expect(rows[1][0][8]).toBeGreaterThan(rows[2][0][8] + 70);
+    expect(rows[3][0].slice(8)).toEqual([255, 0, 0, 255]);
+  });
   test("r187 authored matcap fallback, capture and mapped tint match native pixels", async ({
     page,
   }, info) => {
