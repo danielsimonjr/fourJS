@@ -245,6 +245,16 @@ export class ShaderFunction {
           );
           break;
         case "storage":
+          if (node.find !== undefined) {
+            values[index] = builder.findStorage(
+              node.name,
+              node.type,
+              node.count,
+              values[node.find],
+              values[node.index],
+            );
+            break;
+          }
           values[index] =
             node.reduction === "sum"
               ? builder.sumStorage(

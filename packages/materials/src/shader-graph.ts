@@ -254,6 +254,8 @@ export type ShaderNode =
       readonly count: number;
       /** Sum the first floor(index) elements, bounded by count. Omit for a single element read. */
       readonly reduction?: "sum";
+      /** Find the first element equal to this node within the prefix of length index. */
+      readonly find?: ShaderNodeId;
       readonly index: ShaderNodeId;
     }
   | {
@@ -590,6 +592,7 @@ export function forEachShaderNodeReference(
       return;
     case "storage":
       visit(node.index);
+      if (node.find !== undefined) visit(node.find);
       return;
     case "select":
       // Structural walk: both branches. Liveness is define-aware elsewhere.
@@ -1225,6 +1228,11 @@ function analyzeGraph(
             `storage index must be float; got ${types[node.index]}`,
           );
         }
+        if (node.find !== undefined) {
+          requireReference(node.find, index, "storage search value");
+          if (node.reduction !== undefined || types[node.find] !== node.type)
+            refuse(index, "storage search requires one matching element value");
+        }
         const declared = storageDeclarations.get(node.name);
         if (
           declared !== undefined &&
@@ -1237,7 +1245,7 @@ function analyzeGraph(
           );
         }
         storageDeclarations.set(node.name, node);
-        types.push(node.type);
+        types.push(node.find === undefined ? node.type : "float");
         break;
       }
       case "select": {

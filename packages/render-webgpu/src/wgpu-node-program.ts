@@ -677,11 +677,22 @@ function emitLocals(
       continue;
     }
     const node = graph.nodes[index];
-    if (node.kind === "storage" && node.reduction === "sum") {
+    if (
+      node.kind === "storage" &&
+      (node.reduction === "sum" || node.find !== undefined)
+    ) {
       const id = String(index);
-      out += `  var n${id} : ${WGSL_TYPES[node.type]};\n`;
+      const declaration =
+        node.find === undefined ? WGSL_TYPES[node.type] : "f32 = -1.0";
+      out += `  var n${id} : ${declaration};\n`;
       out += `  let end${id} = u32(clamp(n${String(node.index)}, 0.0, ${String(node.count)}.0));\n`;
-      out += `  for (var i = 0u; i < end${id}; i++) { n${id} += st_${node.name}[i]; }\n`;
+      let body = `n${id} += st_${node.name}[i];`;
+      if (node.find !== undefined) {
+        const equal = `st_${node.name}[i] == n${String(node.find)}`;
+        const condition = node.type === "float" ? equal : `all(${equal})`;
+        body = `if (${condition}) { n${id} = f32(i); break; }`;
+      }
+      out += `  for (var i = 0u; i < end${id}; i++) { ${body} }\n`;
     } else {
       const expression = nodeExpression(node, stage, context);
       out += `  let n${String(index)} : ${WGSL_TYPES[context.types[index]]} = ${expression};\n`;

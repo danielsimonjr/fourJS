@@ -424,3 +424,23 @@ it("keeps prefix reductions typed and serializable across function inlining", ()
     /unknown storage reduction/,
   );
 });
+
+it("keeps a storage search scalar and reflects the needle through function inlining", () => {
+  const b = new ShaderGraphBuilder("surface");
+  const found = b.findStorage("keys", "vec2", 8, b.uniform("key", "vec2"), 3);
+  b.output.color = b.vec4(found, 0, 0, 1);
+  const fn = new ShaderFunction({
+    name: "find",
+    graph: b.graph(),
+    parameters: ["key"],
+  });
+  const c = new ShaderGraphBuilder("surface");
+  c.output.color = fn.call(c, c.uniform("needle", "vec2"));
+  const output = analyzeShaderGraph(c.graph()).reflection;
+  expect(output.uniforms.map((u) => u.name)).toEqual(["needle"]);
+  expect(output.storage).toEqual([{ name: "keys", type: "vec2", count: 8 }]);
+  const wrong = new ShaderGraphBuilder("surface");
+  expect(() => wrong.typeOf(wrong.findStorage("keys", "vec2", 3, 1))).toThrow(
+    /matching element/,
+  );
+});
