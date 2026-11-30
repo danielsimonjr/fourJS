@@ -1,6 +1,7 @@
 import {
   trackWebXRShapes,
-  type WebXRShape,
+  type WebXRLayerRequest,
+  type WebXRMediaBinding,
   type WebXRCompositionLayer,
 } from "./webxr-composition.js";
 import {
@@ -59,7 +60,9 @@ export interface WebXRPresentationOptions<
   /** Use the WebXR Layers API instead of a conventional base layer. */
   projectionLayer?: WebXRProjectionOptions;
   /** Compositor surfaces in declaration order, with optional scene fallbacks. */
-  compositionLayers?: readonly WebXRShape[];
+  compositionLayers?: readonly WebXRLayerRequest[];
+  /** An existing XRMediaBinding associated with the supplied session. */
+  mediaBinding?: WebXRMediaBinding;
   /** Receives source connection, disconnection and selection or squeeze actions. */
   onInput?: (event: WebXRControllerEvent) => void;
   /** Enable frame-local depth when the session omits enabledFeatures. Set false to skip depth reads. */
@@ -76,7 +79,10 @@ export interface WebXRPresentationOptions<
 
 /** A running WebXR presentation. Native session end events also stop the render loop. */
 export interface WebXRPresentation {
-  readonly compositionLayers: ReadonlyMap<WebXRShape, WebXRCompositionLayer>;
+  readonly compositionLayers: ReadonlyMap<
+    WebXRLayerRequest,
+    WebXRCompositionLayer
+  >;
   readonly projectionLayer: WebXRProjectionLayer | null;
   readonly referenceSpace: object;
   readonly views: readonly WebXRViewport[];
@@ -218,7 +224,15 @@ export async function startWebXRPresentation<Layer extends WebXRLayer>(
     if (config) {
       try {
         projection = createProjectionTarget(session, gl, config);
-        shapeLayers.setup(projection.binding);
+        shapeLayers.setup(projection.binding, () => {
+          if (options.mediaBinding) return options.mediaBinding;
+          const Media = (
+            globalThis as {
+              XRMediaBinding?: new (session: WebXRSession) => WebXRMediaBinding;
+            }
+          ).XRMediaBinding;
+          return Media && new Media(session);
+        });
         await session.updateRenderState({
           layers: [
             ...(config.underlays ?? []),
