@@ -38,8 +38,7 @@ import {
   buildInterpolatedRenderList,
   buildRenderList,
   createRenderStatistics,
-  buildViewRenderList,
-  viewLayerMask,
+  buildUnculledViewRenderList,
   type RenderInterpolation,
   type RenderItem,
   type RenderStatistics,
@@ -223,10 +222,11 @@ export class Canvas2dRenderer implements Renderer {
   #disposed = false;
   #bufferWidth = 0;
   #bufferHeight = 0;
-  #pendingSize: { width: number; height: number } | null = null;
+  #pendingSize = false;
   readonly #imageOf: (texture: object) => Canvas2dImageLike | null;
   readonly #contextAttributes: object | undefined;
   readonly #items: RenderItem[] = [];
+  readonly #viewItems: RenderItem[][] = [];
   readonly #rect: PixelRect = { x: 0, y: 0, width: 0, height: 0 };
   readonly #viewProjection = new Matrix4();
   readonly #matrix = new Matrix4();
@@ -250,46 +250,39 @@ export class Canvas2dRenderer implements Renderer {
 
   initialize(options?: RendererOptions): Promise<void> {
     return new Promise<void>((resolve) => {
-      this.#initialize(options);
+      if (this.#disposed) {
+        throw new FourError(
+          "INVALID_APPLICATION_STATE",
+          "Canvas2dRenderer.initialize() called after dispose().",
+        );
+      }
+      const candidate = options?.canvas ?? this.#surface;
+      if (!isSurface(candidate)) {
+        throw new FourError(
+          "RENDERER_INITIALIZATION_FAILED",
+          "Pass a canvas to Canvas2dRenderer.initialize({ canvas }).",
+          { context: { received: typeof candidate } },
+        );
+      }
+      const context = candidate.getContext("2d", this.#contextAttributes);
+      if (!isContext(context)) {
+        throw new FourError(
+          "RENDERER_INITIALIZATION_FAILED",
+          "Canvas 2D context unavailable or incomplete.",
+        );
+      }
+      this.#surface = candidate;
+      this.#context = context;
+      if (this.#pendingSize) {
+        // A resize() issued before initialize wins over the canvas's own size.
+        candidate.width = this.#bufferWidth;
+        candidate.height = this.#bufferHeight;
+        this.#pendingSize = false;
+      }
+      this.#bufferWidth = candidate.width;
+      this.#bufferHeight = candidate.height;
       resolve();
     });
-  }
-
-  #initialize(options?: RendererOptions): void {
-    if (this.#disposed) {
-      throw new FourError(
-        "INVALID_APPLICATION_STATE",
-        "Canvas2dRenderer.initialize() called after dispose().",
-      );
-    }
-    const candidate = options?.canvas ?? this.#surface;
-    if (!isSurface(candidate)) {
-      throw new FourError(
-        "RENDERER_INITIALIZATION_FAILED",
-        "The Canvas 2D backend needs a canvas: pass one as " +
-          "`initialize({ canvas })` (§61, §45).",
-        { context: { received: typeof candidate } },
-      );
-    }
-    const context = candidate.getContext("2d", this.#contextAttributes);
-    if (!isContext(context)) {
-      throw new FourError(
-        "RENDERER_INITIALIZATION_FAILED",
-        "The canvas did not hand out a 2D context (it may already hold " +
-          "another context type).",
-      );
-    }
-    this.#surface = candidate;
-    this.#context = context;
-    const pending = this.#pendingSize;
-    if (pending !== null) {
-      // A resize() issued before initialize wins over the canvas's own size.
-      candidate.width = pending.width;
-      candidate.height = pending.height;
-      this.#pendingSize = null;
-    }
-    this.#bufferWidth = candidate.width;
-    this.#bufferHeight = candidate.height;
   }
 
   resize(width: number, height: number, resolution = 1): void {
@@ -300,10 +293,7 @@ export class Canvas2dRenderer implements Renderer {
       surface.width = this.#bufferWidth;
       surface.height = this.#bufferHeight;
     } else {
-      this.#pendingSize = {
-        width: this.#bufferWidth,
-        height: this.#bufferHeight,
-      };
+      this.#pendingSize = true;
     }
   }
 
@@ -326,33 +316,28 @@ export class Canvas2dRenderer implements Renderer {
       this.#skip("render-target", "off-screen render targets");
       return;
     }
-    // Refuse before the first mark is made: a refused frame draws nothing,
-    // so every view's list is checked before any view is drawn.
-    for (const view of views) {
-      this.#assertNoFeedback(this.#list(root, view, interpolation));
-    }
-    for (const view of views) {
-      this.#drawView(context, view, this.#list(root, view, interpolation));
-    }
-  }
-
-  #list(
-    root: Node,
-    view: Viewport,
-    interpolation: RenderInterpolation | undefined,
-  ): RenderItem[] {
-    const mask = viewLayerMask(view);
-    const base =
+    // One frame snapshot supplies every view. Keep the derived lists alive until
+    // all feedback checks succeed, then draw exactly the lists we inspected.
+    const items =
       interpolation === undefined
-        ? buildRenderList(root, this.#items, mask)
+        ? buildRenderList(root, this.#items)
         : buildInterpolatedRenderList(
             root,
             interpolation.poseBuffer,
             interpolation.alpha,
             this.#items,
-            mask,
           );
-    return buildViewRenderList(base, view, this.#items);
+    this.#viewItems.length = views.length;
+    for (let index = 0; index < views.length; index++) {
+      const view = views[index];
+      const list = (this.#viewItems[index] ??= []);
+      buildUnculledViewRenderList(items, view, list);
+      this.#assertNoFeedback(list);
+    }
+    for (let index = 0; index < views.length; index++) {
+      const view = views[index];
+      this.#drawView(context, view, this.#viewItems[index]);
+    }
   }
 
   dispose(): void {
@@ -361,6 +346,7 @@ export class Canvas2dRenderer implements Renderer {
     this.#context = null;
     this.#surface = null;
     this.#items.length = 0;
+    this.#viewItems.length = 0;
     this.events.removeAllListeners();
   }
 
@@ -383,9 +369,7 @@ export class Canvas2dRenderer implements Renderer {
       if ((this.#imageOf(texture) as unknown) === surface) {
         throw new FourError(
           "INVALID_RENDER_GRAPH",
-          "A texture sourced from the surface being rendered would sample " +
-            "its own output: feedback loops are refused, not drawn " +
-            "(RFC 0004).",
+          "A texture samples the active Canvas 2D surface (RFC 0004 feedback loop).",
           { context: { materialId: item.materialId } },
         );
       }
@@ -413,7 +397,7 @@ export class Canvas2dRenderer implements Renderer {
       const clear = view.clearColor;
       if (clear !== undefined) {
         context.clearRect(rect.x, top, rect.width, rect.height);
-        context.fillStyle = cssColor(clear[0], clear[1], clear[2], clear[3]);
+        context.fillStyle = cssColor(...clear);
         context.fillRect(rect.x, top, rect.width, rect.height);
       }
       if (items.length > 0) {
@@ -490,8 +474,8 @@ export class Canvas2dRenderer implements Renderer {
     const geometry = item.geometry;
     const positions = geometry.positions;
     const indices = geometry.indices;
-    const count = indices === undefined ? positions.length / 3 : indices.length;
-    const triangles = Math.floor(count / 3);
+    const start = item.drawStart ?? 0,
+      end = start + (item.drawCount ?? indices?.length ?? positions.length / 3);
     const mvp = this.#matrix
       .copy(this.#viewProjection)
       .multiply(item.worldMatrix).elements;
@@ -500,37 +484,22 @@ export class Canvas2dRenderer implements Renderer {
     const c = this.#c;
     let emitted = 0;
     context.beginPath();
-    for (let t = 0; t < triangles; t += 1) {
-      const i0 = indices === undefined ? t * 3 : indices[t * 3];
-      const i1 = indices === undefined ? t * 3 + 1 : indices[t * 3 + 1];
-      const i2 = indices === undefined ? t * 3 + 2 : indices[t * 3 + 2];
+    const projectVertex = (element: number, out: ProjectedPoint) => {
+      const offset = (indices?.[element] ?? element) * 3;
       projectPoint(
         mvp,
-        positions[i0 * 3],
-        positions[i0 * 3 + 1],
-        positions[i0 * 3 + 2],
+        positions[offset],
+        positions[offset + 1],
+        positions[offset + 2],
         rect,
         top,
-        a,
+        out,
       );
-      projectPoint(
-        mvp,
-        positions[i1 * 3],
-        positions[i1 * 3 + 1],
-        positions[i1 * 3 + 2],
-        rect,
-        top,
-        b,
-      );
-      projectPoint(
-        mvp,
-        positions[i2 * 3],
-        positions[i2 * 3 + 1],
-        positions[i2 * 3 + 2],
-        rect,
-        top,
-        c,
-      );
+    };
+    for (let t = start; t + 3 <= end; t += 3) {
+      projectVertex(t, a);
+      projectVertex(t + 1, b);
+      projectVertex(t + 2, c);
       if (a.w <= 0 || b.w <= 0 || c.w <= 0) continue;
       // One winding for every triangle: with the non-zero rule, a front and a
       // back face of opposite winding would otherwise cancel where they overlap.
@@ -561,23 +530,13 @@ export class Canvas2dRenderer implements Renderer {
     rect: PixelRect,
     top: number,
   ): void {
-    const positions = item.geometry.positions;
-    let minX = Infinity;
-    let minY = Infinity;
-    let maxX = -Infinity;
-    let maxY = -Infinity;
-    for (let i = 0; i < positions.length; i += 3) {
-      minX = Math.min(minX, positions[i]);
-      maxX = Math.max(maxX, positions[i]);
-      minY = Math.min(minY, positions[i + 1]);
-      maxY = Math.max(maxY, positions[i + 1]);
-    }
+    const { min, max } = item.geometry.bounds;
     const mvp = this.#matrix
       .copy(this.#viewProjection)
       .multiply(item.worldMatrix).elements;
-    const origin = projectPoint(mvp, minX, maxY, 0, rect, top, this.#a);
-    const right = projectPoint(mvp, maxX, maxY, 0, rect, top, this.#b);
-    const down = projectPoint(mvp, minX, minY, 0, rect, top, this.#c);
+    const origin = projectPoint(mvp, min.x, max.y, 0, rect, top, this.#a);
+    const right = projectPoint(mvp, max.x, max.y, 0, rect, top, this.#b);
+    const down = projectPoint(mvp, min.x, min.y, 0, rect, top, this.#c);
     if (origin.w <= 0 || right.w <= 0 || down.w <= 0) return;
     // Frame is bottom-left-origin texels (§55); images are top-down.
     const frame = (
@@ -588,10 +547,7 @@ export class Canvas2dRenderer implements Renderer {
     const sw = frame?.width ?? image.width;
     const sh = frame?.height ?? image.height;
     const sx = frame?.x ?? 0;
-    const sy =
-      frame === null || frame === undefined
-        ? 0
-        : image.height - frame.y - frame.height;
+    const sy = frame == null ? 0 : image.height - frame.y - frame.height;
     if (!(sw > 0) || !(sh > 0)) return;
     context.save();
     try {

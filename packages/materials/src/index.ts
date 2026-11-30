@@ -12,6 +12,7 @@ export { LitMaterial } from "./lit-material.js";
 export type {
   BlendMode,
   DepthFunc,
+  PolygonOffset,
   MaterialOptions,
   MaterialSide,
 } from "./material.js";
@@ -103,3 +104,4 @@ export {
   createMatcapMaterial,
   type MatcapMaterialOptions,
 } from "./matcap-material.js";
+export { PointMaterial, type PointMaterialOptions } from "./point-material.js";

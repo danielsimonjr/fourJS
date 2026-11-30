@@ -1,5 +1,6 @@
 import { isViewMirrored, renderItemFace } from "@fourjs/render";
 import { applyGlFace } from "./gl-material-face.js";
+import { GlPolygonOffset } from "./gl-polygon-offset.js";
 import {
   glDepthFunc,
   glProjection,
@@ -97,7 +98,7 @@ import {
   type RenderItemClip,
 } from "@fourjs/render";
 
-import type { GeometryCache } from "./gl-geometry.js";
+import { drawGeometryRange, type GeometryCache } from "./gl-geometry.js";
 import {
   PARTICLE_VERTEX_SHADER_SOURCE,
   type ParticleBatchCache,
@@ -806,6 +807,7 @@ export class WebglPickingService implements PickingService {
     );
     const viewItems = buildViewRenderList(items, view, passViewItems, {
       frustum: passFrustum,
+      pixels: rect,
     });
 
     this.#updateCount += 1;
@@ -1134,6 +1136,7 @@ export class WebglPickingService implements PickingService {
     // way the frame renderer tracks `activeKind` across unlit/particle.
     let colorWrite = true;
     let depthTest = true;
+    const polygonOffset = new GlPolygonOffset();
     let depthFunc: number = GL.LEQUAL;
     const viewMirrored = isViewMirrored(
       view.camera.projectionMatrix,
@@ -1287,6 +1290,11 @@ export class WebglPickingService implements PickingService {
           wantDepthWrite = maskPass ? false : material?.depthWrite !== false;
         }
         face = applyGlFace(gl, face, renderItemFace(item, viewMirrored));
+        polygonOffset.apply(
+          gl,
+          maskPass ? undefined : item.material?.polygonOffset,
+          !!extension,
+        );
         const compare = glDepthFunc(
           GL_COMPARES[item.material?.depthFunc ?? "lequal"],
           !!extension,
@@ -1366,16 +1374,7 @@ export class WebglPickingService implements PickingService {
           skinnedProgram.setModel(item.worldMatrix);
           skinnedProgram.setJointMatrices(item.jointMatrices);
           gl.bindVertexArray(geometry.vertexArray);
-          if (geometry.indexType === null) {
-            gl.drawArrays(geometry.mode, 0, geometry.count);
-          } else {
-            gl.drawElements(
-              geometry.mode,
-              geometry.count,
-              geometry.indexType,
-              0,
-            );
-          }
+          drawGeometryRange(gl, geometry, item);
           continue;
         }
 
@@ -1421,11 +1420,7 @@ export class WebglPickingService implements PickingService {
         }
         program.setModel(item.worldMatrix);
         gl.bindVertexArray(geometry.vertexArray);
-        if (geometry.indexType === null) {
-          gl.drawArrays(geometry.mode, 0, geometry.count);
-        } else {
-          gl.drawElements(geometry.mode, geometry.count, geometry.indexType, 0);
-        }
+        drawGeometryRange(gl, geometry, item);
       }
       gl.bindVertexArray(null);
     } finally {
@@ -1442,6 +1437,7 @@ export class WebglPickingService implements PickingService {
       if (!depthWrite) {
         gl.depthMask(true);
       }
+      polygonOffset.apply(gl);
       if (depthFunc !== GL.LEQUAL) gl.depthFunc(GL.LEQUAL);
       if (!depthTest) {
         gl.enable(GL.DEPTH_TEST);

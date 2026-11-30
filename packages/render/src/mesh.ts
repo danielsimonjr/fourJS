@@ -114,7 +114,10 @@ interface PendingSkeleton {
  * restoration method every application would see. A discarded mesh takes its
  * pending reference with it.
  */
-const pendingSkeletons = new WeakMap<Mesh<Material>, PendingSkeleton>();
+const pendingSkeletons = new WeakMap<
+  Mesh<Material | readonly Material[]>,
+  PendingSkeleton
+>();
 
 /**
  * A drawable node with vertex geometry, an optional skeleton, and optional
@@ -131,7 +134,9 @@ const pendingSkeletons = new WeakMap<Mesh<Material>, PendingSkeleton>();
  * uniform or texture GPU palettes, or opt into CPU deformation for bounds
  * and picking. Meshes without joint influences retain their authored geometry.
  */
-export class Mesh<M extends Material = SurfaceMaterial> extends Renderable<M> {
+export class Mesh<
+  M extends Material | readonly Material[] = SurfaceMaterial,
+> extends Renderable<M> {
   #skeleton: Skeleton | null = null;
 
   #skinningMode: "gpu" | "cpu" | "texture" = "gpu";
@@ -152,14 +157,22 @@ export class Mesh<M extends Material = SurfaceMaterial> extends Renderable<M> {
    * rig over 48 joints with a development warning).
    */
   get skinningMode(): "gpu" | "cpu" | "texture" {
-    return this.skinningModeForMaterial(this.material);
+    return this.skinningModeForMaterial(this.primaryMaterial);
+  }
+
+  private get primaryMaterial(): Material | undefined {
+    return Array.isArray(this.material)
+      ? (this.material[0] as Material | undefined)
+      : (this.material as Material);
   }
 
   /** Selects a palette or a CPU pose for the material used by this draw. */
-  skinningModeForMaterial(material: Material): "gpu" | "cpu" | "texture" {
+  skinningModeForMaterial(
+    material: Material | undefined,
+  ): "gpu" | "cpu" | "texture" {
     // A StandardMaterial draw consumes a final geometry pose on both backends.
     if (
-      material.kind === "standard" &&
+      material?.kind === "standard" &&
       super.geometry.joints &&
       super.geometry.weights
     )
@@ -220,14 +233,14 @@ export class Mesh<M extends Material = SurfaceMaterial> extends Renderable<M> {
   /** Updates the CPU pose. Spatial queries can request the current posed vertices even when rendering uses a GPU palette. */
   updateCpuGeometry(
     worldOf?: (node: Node) => Matrix4,
-    material: Material = this.material,
+    material: Material | undefined = this.primaryMaterial,
     includeGpuPose = false,
   ): BufferGeometry {
     const source = super.geometry;
     const skeleton = this.skeleton;
     if (!skeleton) {
       if (
-        (includeGpuPose || material.kind === "standard") &&
+        (includeGpuPose || material?.kind === "standard") &&
         (source.positions1 ||
           source.normals1 ||
           source.tangents1 ||
@@ -428,7 +441,7 @@ export class Mesh<M extends Material = SurfaceMaterial> extends Renderable<M> {
  * resolution, and the bone count by {@link Mesh.skeleton}'s setter.
  */
 export function restoreMeshSkeleton(
-  mesh: Mesh<Material>,
+  mesh: Mesh<Material | readonly Material[]>,
   boneIds: readonly string[],
   inverseBindMatrices: Float32Array,
 ): void {

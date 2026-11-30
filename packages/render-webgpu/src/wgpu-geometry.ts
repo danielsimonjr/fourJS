@@ -99,9 +99,10 @@ export function submitMeshDraw(
   record: WgpuGeometryRecord,
   statistics: RenderStatistics | null = null,
   instances?: number,
+  range?: { drawStart?: number; drawCount?: number },
 ): void {
   const indexed = record.indexBuffer !== null && record.indexFormat !== null;
-  const command = record.indirect;
+  const command = range?.drawCount === undefined ? record.indirect : undefined;
   if (command && (command.buffer.disposed || command.indexed !== indexed))
     return;
   if (indexed) pass.setIndexBuffer(record.indexBuffer, record.indexFormat);
@@ -115,13 +116,22 @@ export function submitMeshDraw(
     if (statistics) statistics.drawCalls += command.commandCount;
     return;
   }
-  if (indexed) {
+  if (range?.drawCount !== undefined) {
+    if (indexed)
+      pass.drawIndexed(range.drawCount, instances ?? 1, range.drawStart);
+    else pass.draw(range.drawCount, instances ?? 1, range.drawStart);
+  } else if (indexed) {
     if (instances === undefined) pass.drawIndexed(record.count);
     else pass.drawIndexed(record.count, instances);
   } else if (instances === undefined) pass.draw(record.count);
   else pass.draw(record.count, instances);
   if (statistics)
-    countDraw(statistics, record.topology, record.count, instances ?? 1);
+    countDraw(
+      statistics,
+      record.topology,
+      range?.drawCount ?? record.count,
+      instances ?? 1,
+    );
 }
 
 /** Everything one cached geometry needs at draw time. */
