@@ -1176,3 +1176,31 @@ it("branches to discard before evaluating subsequent surface color nodes", () =>
   }).fragment;
   expect(shader).toMatch(/if \(n0 <= 0\.0\).*?discard;[^\n]*\n[^\n]*n1/);
 });
+
+it("emits texel loads with explicit lod for 2D, array and 3D samplers", () => {
+  for (const dimension of ["2d", "array", "3d"] as const) {
+    const code = emitShaderGraphGlsl({
+      domain: "surface",
+      nodes: [
+        {
+          kind: "constant",
+          type: dimension === "2d" ? "vec2" : "vec3",
+          value: dimension === "2d" ? [0, 0] : [0, 0, 0],
+        },
+        { kind: "constant", type: "float", value: [1] },
+        {
+          kind: "texture",
+          name: "image",
+          load: true,
+          dimension,
+          uv: 0,
+          level: 1,
+        },
+      ],
+      color: 2,
+    }).fragment;
+    expect(code).toContain(
+      `texelFetch(s_image, ${dimension === "2d" ? "ivec2" : "ivec3"}(n0), int(n1))`,
+    );
+  }
+});
