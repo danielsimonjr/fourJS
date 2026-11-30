@@ -14,7 +14,7 @@ import {
 import { parseObjectGeometry } from "./three-primitive.js";
 import { Matrix4, Euler, type EulerOrder } from "@fourjs/math";
 import { PointMaterial } from "@fourjs/materials";
-import { Mesh, PointCloud } from "@fourjs/render";
+import { CameraFacingSprite, Mesh, PointCloud } from "@fourjs/render";
 import {
   Group,
   LOD,
@@ -29,6 +29,7 @@ import {
   type ThreeMaterialImportOptions,
 } from "./three-material.js";
 
+import { ThreeSpriteMaterial } from "./three-sprite-material.js";
 import { threeLineDashes } from "./three-line-dashes.js";
 import {
   parseThreeTextureResources,
@@ -155,6 +156,12 @@ export function parseThreeObject(
     lodLevels = new Map<LOD, unknown[]>(),
     morphNames = new Map<Node, Doc>();
   const meshes: { dispose(): void }[] = [];
+  function meshMaterial(key: unknown) {
+    const material = byId(materials, key).material;
+    if (material instanceof ThreeSpriteMaterial)
+      throw new RangeError("Expected a Three mesh or line material.");
+    return material;
+  }
   const views = new Map<BufferGeometry, Map<string, BufferGeometry>>();
   function primitiveView(
     source: BufferGeometry,
@@ -291,6 +298,26 @@ export function parseThreeObject(
         case "Group":
           node = new Group();
           break;
+        case "Sprite": {
+          const material = byId(materials, d.material).material;
+          if (!(material instanceof ThreeSpriteMaterial))
+            throw new RangeError("Expected Three SpriteMaterial.");
+          const [x, y] = vector(d.center ?? [0.5, 0.5], 2);
+          const sprite = new CameraFacingSprite(material, {
+            width: 1,
+            height: 1,
+            anchor: { x, y },
+            screenRotation: material.rotation,
+            uvMatrix: material.uvMatrix,
+            sizeAttenuation: material.sizeAttenuation,
+            renderOrder: finite(d.renderOrder ?? 0),
+            castShadow: d.castShadow === true,
+            receiveShadow: d.receiveShadow === true,
+          });
+          meshes.push(sprite);
+          node = sprite;
+          break;
+        }
         case "Points":
         case "Line":
         case "LineLoop":
@@ -305,9 +332,10 @@ export function parseThreeObject(
             receiveShadow: d.receiveShadow === true,
           };
           const create = (key: unknown, start: number, count: number) => {
-            const { material, lineDash } = byId(materials, key),
+            const material = meshMaterial(key),
+              { lineDash } = byId(materials, key),
               view = primitiveView(geometry, type, start, count, lineDash);
-            let draw: PointCloud | Mesh<ThreeMaterialAsset["material"]>;
+            let draw: PointCloud | Mesh<ReturnType<typeof meshMaterial>>;
             if (type === "Points") {
               if (!(material instanceof PointMaterial))
                 throw new RangeError("Expected Three PointsMaterial.");
@@ -342,7 +370,7 @@ export function parseThreeObject(
         }
         case "Mesh": {
           const { geometry } = byId(geometries, d.geometry),
-            resolve = (k: unknown) => byId(materials, k).material;
+            resolve = meshMaterial;
           const material = Array.isArray(d.material)
             ? d.material.map(resolve)
             : resolve(d.material);

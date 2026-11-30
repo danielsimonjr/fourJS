@@ -1,6 +1,11 @@
 import { AnimationMixer } from "@fourjs/animation";
-import { buildRenderList, Mesh, PointCloud } from "@fourjs/render";
-import { Group, resolveWorldTransform } from "@fourjs/scene";
+import {
+  buildRenderList,
+  CameraFacingSprite,
+  Mesh,
+  PointCloud,
+} from "@fourjs/render";
+import { Group, PerspectiveCamera, resolveWorldTransform } from "@fourjs/scene";
 import * as THREE from "three";
 import { expect, it } from "vitest";
 import { createThreeObjectLoader, parseThreeObject } from "../src/index.js";
@@ -321,4 +326,93 @@ it("preserves authored Euler turns and axis order through component animation", 
     expect(() =>
       parseThreeObject({ object: { type: "Group", uuid: "n", rotation } }),
     ).toThrow(/Euler/);
+});
+
+it("imports Three billboard materials, rotated UVs and centers and matches both perspective sizing modes", () => {
+  const tex = new THREE.DataTexture(
+    new Uint8Array([100, 110, 120, 255, 130, 140, 150, 255]),
+    2,
+    1,
+  );
+  tex.offset.set(0.2, 0.3);
+  tex.rotation = 0.4;
+  tex.center.set(0.3, 0.1);
+  tex.updateMatrix();
+  const mat = new THREE.SpriteMaterial({
+    map: tex,
+    rotation: 0.6,
+    color: 0x4080c0,
+    opacity: 0.7,
+    sizeAttenuation: false,
+  });
+  const sprite = new THREE.Sprite(mat),
+    copy = new THREE.Sprite(mat),
+    plain = new THREE.Sprite();
+  sprite.center.set(0.25, 0.8);
+  sprite.position.set(1, 2, -5);
+  sprite.scale.set(3, 2, 1);
+  const group = new THREE.Group().add(sprite, copy, plain);
+  group.updateMatrixWorld(true);
+  const asset = parseThreeObject(JSON.parse(JSON.stringify(group.toJSON())));
+  const actual = asset.nodes.get(sprite.uuid) as CameraFacingSprite,
+    fallback = (asset.nodes.get(plain.uuid) as CameraFacingSprite).material
+      .texture;
+  expect(actual).toBeInstanceOf(CameraFacingSprite);
+  expect(actual.material).toBe(
+    (asset.nodes.get(copy.uuid) as CameraFacingSprite).material,
+  );
+  expect(actual.material.texture).toBe(
+    asset.textureResources.textures.get(tex.uuid),
+  );
+  expect(actual.material.opacity).toBe(0.7);
+  expect(actual.material.tint[1]).toBeCloseTo(mat.color.g, 6);
+  expect([actual.anchor.x, actual.anchor.y]).toEqual(sprite.center.toArray());
+  const expectedUv = new THREE.Vector2(0, 0).applyMatrix3(tex.matrix);
+  expect(actual.geometry.uvs![0]).toBeCloseTo(expectedUv.x, 6);
+  expect(actual.geometry.uvs![1]).toBeCloseTo(expectedUv.y, 6);
+  const camera = new PerspectiveCamera();
+  const world = resolveWorldTransform(actual);
+  const oracle = (attenuate: boolean) =>
+    new THREE.Matrix4()
+      .makeRotationZ(mat.rotation)
+      .scale(
+        new THREE.Vector3(3, 2, 1).multiply(
+          new THREE.Vector3(attenuate ? 1 : 5, attenuate ? 1 : 5, 1),
+        ),
+      )
+      .setPosition(1, 2, -5);
+  for (const attenuate of [false, true]) {
+    actual.sizeAttenuation = attenuate;
+    const m = actual.worldMatrixForView(camera, world);
+    for (let i = 0; i < 16; i++)
+      expect(m.elements[i]).toBeCloseTo(oracle(attenuate).elements[i], 6);
+  }
+  expect(fallback.disposed).toBe(false);
+  asset.dispose();
+  expect(fallback.disposed).toBe(true);
+});
+
+it("requires matching sprite and mesh materials and rejects unsupported sprite state", () => {
+  const sprite = new THREE.Sprite(),
+    json = sprite.toJSON();
+  const meshMat = new THREE.MeshBasicMaterial().toJSON();
+  expect(() =>
+    parseThreeObject({
+      ...json,
+      materials: [{ ...meshMat, uuid: sprite.material.uuid }],
+    }),
+  ).toThrow(/SpriteMaterial/);
+  const mesh = new THREE.Mesh(
+      new THREE.BoxGeometry(),
+      new THREE.MeshBasicMaterial(),
+    ),
+    meshJson = mesh.toJSON();
+  expect(() =>
+    parseThreeObject({
+      ...meshJson,
+      materials: [{ ...sprite.material.toJSON(), uuid: mesh.material.uuid }],
+    }),
+  ).toThrow(/mesh or line material/);
+  sprite.material.alphaTest = 0.4;
+  expect(() => parseThreeObject(sprite.toJSON())).toThrow(/alphaTest/);
 });
