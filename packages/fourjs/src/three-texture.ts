@@ -1,7 +1,7 @@
 import { type AssetLoader, jsonLoader } from "@fourjs/assets";
 import type { MaterialTexture } from "@fourjs/materials";
 import { Matrix3 } from "@fourjs/math";
-import { Texture, type TextureSource } from "@fourjs/render";
+import { Texture, encodeFloat16, type TextureSource } from "@fourjs/render";
 
 type RecordData = Readonly<Record<string, unknown>>;
 type Pixels = Uint8Array | Uint16Array;
@@ -88,6 +88,7 @@ interface ImagePixels {
   height: number;
   data: Pixels;
   host: boolean;
+  type: number;
 }
 function readImage(
   source: RecordData,
@@ -108,7 +109,13 @@ function readImage(
       raster.data.length !== width * height * 4
     )
       bad("host RGBA8 image");
-    return { width, height, data: new Uint8Array(raster.data), host };
+    return {
+      width,
+      height,
+      data: new Uint8Array(raster.data),
+      host,
+      type: 1009,
+    };
   }
   const src = record(source.url, "DataTexture image");
   const width = integer(src.width, 1, 0x7fffffff, "width"),
@@ -121,6 +128,14 @@ function readImage(
     values.length < width * height
   )
     bad("image data length");
+  if (src.type === "Float32Array") {
+    const data = Uint16Array.from(values, (v: unknown) => {
+      if (typeof v !== "number" || !Number.isFinite(v) || Math.abs(v) > 65504)
+        bad("Float32 component outside finite binary16 range");
+      return encodeFloat16(v);
+    });
+    return { width, height, data, host, type: 1015 };
+  }
   const half = src.type === "Uint16Array";
   if (!half && src.type !== "Uint8Array" && src.type !== "Uint8ClampedArray")
     bad("image component type");
@@ -130,6 +145,7 @@ function readImage(
     height,
     data: half ? Uint16Array.from(values, read) : Uint8Array.from(values, read),
     host,
+    type: half ? 1016 : 1009,
   };
 }
 const wraps = ["repeat", "clamp-to-edge", "mirrored-repeat"] as const;
@@ -155,7 +171,7 @@ function storage(image: ImagePixels, doc: RecordData) {
             : bad("pixel format");
   const half = image.data instanceof Uint16Array;
   if (
-    (doc.type ?? 1009) !== (half ? 1016 : 1009) ||
+    (doc.type ?? 1009) !== image.type ||
     image.data.length !== image.width * image.height * channels ||
     (half && channels !== 4) ||
     doc.internalFormat != null ||

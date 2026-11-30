@@ -4,6 +4,23 @@ import { build } from "vite";
 import { loadProbe } from "./cube-background-check.js";
 
 export function registerTextureUploadTest(): void {
+  test("samples serialized Three DataTexture images with r187 wrapping, flip and sRGB transfer", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "three-texture-page.ts",
+      "[data-three-texture='ready']",
+    );
+    const results = await page.evaluate(
+      (gpu) => window.fourThreeTexture(gpu),
+      info.project.name === "webgpu",
+    );
+    for (const result of results) {
+      expect(result.colors).toBe(4);
+      expect(result.error).toBeLessThanOrEqual(1);
+    }
+  });
   test("samples and releases caller-owned 2D textures on their originating device", async ({
     page,
   }, info) => {
