@@ -37,7 +37,7 @@ decoder intermediates can use more memory. Requesting a hard
 
 ## What's here
 
-Use `createPlyLoader({ vertexProperties: ["temperature"] })` to retain authored scalar vertex data. The returned `asset.properties.temperature` follows the same vertex order as positions, including duplicated vertices at face UV seams. Requested streams count toward the decoded byte limit.
+Use `createPlyLoader({ vertexProperties: ["temperature"] })` to retain authored scalar vertex data. The returned `asset.properties.temperature` follows the same vertex order as positions, including duplicated vertices at face UV seams. To pack components into a vector, pass `vertexProperties: { velocity: ["vx", "vy", "vz"] }`. The result includes `properties.velocity` in vertex-major order and `propertySizes.velocity`. Matching component types retain their scalar width. Mixed component types use float64 to preserve their values. Requested streams count toward the decoded byte limit.
 
 Each requested PLY property retains its declared integer or floating-point type. Unsigned 32-bit labels and double-precision measurements retain their original values.
 
