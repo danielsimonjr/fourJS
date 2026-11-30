@@ -1,7 +1,10 @@
-import { parseKtx2 } from "@fourjs/assets";
+import { parseKtx2, createExrLoader } from "@fourjs/assets";
 import { RenderTarget } from "@fourjs/render";
 import { expect, it } from "vitest";
-import { exportRenderTargetKtx2 } from "../src/render-target-ktx2.js";
+import {
+  exportRenderTargetKtx2,
+  exportRenderTargetExr,
+} from "../src/render-target-export.js";
 
 it("retains captured dimensions, transfer, row order and attachment precision", async () => {
   for (const format of ["rgba8", "rgba16float", "rgba32float"] as const) {
@@ -44,4 +47,21 @@ it("rejects renderers without readable attachments", async () => {
   await expect(
     exportRenderTargetKtx2({}, new RenderTarget({ width: 1, height: 1 })),
   ).rejects.toThrow("readback");
+});
+
+it("linearizes sRGB color and preserves alpha on EXR capture", async () => {
+  const target = new RenderTarget({ width: 1, height: 1, colorSpace: "srgb" });
+  const file = await exportRenderTargetExr(
+    { readPixels: async () => Uint8Array.of(128, 0, 255, 64).buffer },
+    target,
+    { sampleType: "float", compression: "none" },
+  );
+  const { data } = await createExrLoader().load(
+    new Response(file),
+    "capture.exr",
+  );
+  expect(data[0]).toBeCloseTo(0.21586, 5);
+  expect(data[1]).toBe(0);
+  expect(data[2]).toBe(1);
+  expect(data[3]).toBeCloseTo(64 / 255, 7);
 });
