@@ -237,6 +237,10 @@ export { tessellateMesh } from "./tessellate-mesh.js";
 
 export { mergeVertices } from "./merge-vertices.js";
 
+export {
+  rollerCoasterShadowGeometry,
+  rollerCoasterSkyGeometry,
+} from "./roller-coaster.js";
 export { TubeBrush } from "./tube-brush.js";
 export { fractureConvexHull } from "./convex-impact.js";
 
