@@ -134,6 +134,7 @@
       "version": "0.1.0",
       "dependencies": {
         "@fourjs/core": "workspace:*",
+        "@fourjs/geometry": "workspace:*",
         "@fourjs/math": "workspace:*",
         "@fourjs/scene": "workspace:*",
       },

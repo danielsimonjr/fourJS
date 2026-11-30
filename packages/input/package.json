@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "@fourjs/core": "workspace:*",
+    "@fourjs/geometry": "workspace:*",
     "@fourjs/math": "workspace:*",
     "@fourjs/scene": "workspace:*"
   }

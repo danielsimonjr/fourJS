@@ -113,10 +113,11 @@
  * mid-pick.
  */
 
+import { geometryPrimitiveRange, type BufferGeometry } from "@fourjs/geometry";
 import type { StaticTriangleIndex } from "./static-triangle-index.js";
 import {
   triangleParameter,
-  type TrianglePickSurface,
+  TrianglePickSurface,
   type TrianglePickPool,
   type TrianglePickSide,
   type PickableTriangles,
@@ -516,27 +517,94 @@ function assertTriangles(triangles: PickableTriangles, node: Node): void {
  * as {@link samplePickAlpha} must.
  */
 function intersectTriangles(
-  triangles: PickableTriangles,
+  pickable: Pickable,
   surface: TrianglePickSurface | undefined,
-  side: TrianglePickSide,
 ): number {
-  const count =
-    (triangles.indices?.length ?? triangles.positions.length / 3) / 3;
-  let best = Infinity;
-  for (let i = 0; i < count; i++) {
-    const t = triangleParameter(
-      triangles,
-      i,
-      localOrigin,
-      localDirection,
-      surface,
-      best,
-      side,
-    );
-    if (t >= 0 && t < best) best = t;
+  type Material = { side: TrianglePickSide };
+  const { triangles, triangleIndex, node } = pickable;
+  const mesh = node as Node & {
+    geometry?: BufferGeometry;
+    material?: Material | Material[];
+  };
+  const geometry = mesh.geometry;
+  const submitted =
+    geometry &&
+    geometry.mode === "triangles" &&
+    (!triangles ||
+      (triangles.positions === geometry.positions &&
+        triangles.indices === geometry.indices));
+  if (triangles && !triangleIndex) assertTriangles(triangles, node);
+  let nearest = Infinity;
+  function visit(
+    start: number,
+    end: number,
+    material: Material | undefined,
+    slot: number,
+  ): void {
+    const side = pickable.side ?? material?.side ?? "double";
+    let best = Infinity;
+    if (triangleIndex) {
+      const t = triangleIndex.intersectRay(
+        localOrigin,
+        localDirection,
+        surface && groupSurface,
+        side,
+        start,
+        end,
+      );
+      if (t >= 0) best = t;
+    } else if (triangles) {
+      for (let corner = start; corner + 2 < end; corner += 3) {
+        const t = triangleParameter(
+          triangles,
+          corner,
+          localOrigin,
+          localDirection,
+          surface && groupSurface,
+          best,
+          side,
+        );
+        if (t >= 0 && t < best) best = t;
+      }
+    }
+    if (best < nearest) {
+      nearest = best;
+      if (surface) {
+        Object.assign(surface, groupSurface);
+        surface.materialIndex = slot;
+      }
+    }
   }
-  return best === Infinity ? MISS : best;
+  if (submitted && Array.isArray(mesh.material)) {
+    for (const group of geometry.groups) {
+      const material = mesh.material[group.materialIndex];
+      if (!material) continue;
+      const range = geometryPrimitiveRange(geometry, group);
+      visit(
+        range.start,
+        range.start + range.count,
+        material,
+        group.materialIndex,
+      );
+    }
+  } else {
+    const range = submitted ? geometryPrimitiveRange(geometry) : undefined;
+    const end = range
+      ? range.start + range.count
+      : triangles
+        ? (triangles.indices?.length ?? triangles.positions.length / 3)
+        : Infinity;
+    visit(
+      range?.start ?? 0,
+      end,
+      Array.isArray(mesh.material) ? undefined : mesh.material,
+      0,
+    );
+  }
+  return nearest === Infinity ? MISS : nearest;
 }
+
+const groupSurface = new TrianglePickSurface();
 
 /**
  * Refuses a candidate whose node demanded a strategy its `Pickable` carries
@@ -717,23 +785,9 @@ function intersectCandidates(
       // record is actually consulted.
       let surface: TrianglePickSurface | undefined;
       if (exact) {
-        const side =
-          pickable.side ??
-          (node as Node & { material?: { side?: TrianglePickSide } }).material
-            ?.side ??
-          "double";
-        if (pickable.triangleIndex || pickable.triangles)
+        if (pickable.triangleIndex || pickable.triangles) {
           surface = surfaces?.at(count);
-        if (pickable.triangleIndex !== undefined) {
-          t = pickable.triangleIndex.intersectRay(
-            localOrigin,
-            localDirection,
-            surface,
-            side,
-          );
-        } else if (pickable.triangles !== undefined) {
-          assertTriangles(pickable.triangles, node);
-          t = intersectTriangles(pickable.triangles, surface, side);
+          t = intersectTriangles(pickable, surface);
         } else if (mode === "geometry") {
           refuseMissingModeData(node, mode, "triangles");
         }

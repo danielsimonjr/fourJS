@@ -143,17 +143,55 @@ export class StaticTriangleIndex {
     return this.#lastTriangleTests;
   }
 
-  /** Returns the nearest forward hit parameter or -1. Direction may be non-unit. On a hit, optionally writes its source triangle and weights. */
+  /** Returns the nearest forward hit parameter or -1. Direction may be non-unit. The optional [start, end) interval is in index or vertex elements. On a hit, optionally writes its source triangle and weights. */
   intersectRay(
     origin: Vector3,
     direction: Vector3,
     surface?: TrianglePickSurface,
     side: TrianglePickSide = "double",
+    start = 0,
+    end = Infinity,
   ): number {
+    if (
+      !Number.isSafeInteger(start) ||
+      start < 0 ||
+      !(Number.isSafeInteger(end) || end === Infinity)
+    )
+      throw new RangeError(
+        "Triangle query intervals require a nonnegative integral start and an integral or infinite end.",
+      );
     this.#lastTriangleTests = 0;
     const root = this.#root;
     if (rayBoxParameter(origin, direction, root.min, root.max) < 0) return -1;
-    const hit = this.#visit(root, origin, direction, Infinity, surface, side);
+    end = Math.min(end, this.#order.length * 3);
+    if (start % 3 !== 0) {
+      // A shifted draw assembles different triples from the indexed BVH leaves.
+      let best = Infinity;
+      for (let corner = start; corner + 2 < end; corner += 3) {
+        this.#lastTriangleTests++;
+        const t = triangleParameter(
+          this.#triangles,
+          corner,
+          origin,
+          direction,
+          surface,
+          best,
+          side,
+        );
+        if (t >= 0 && t < best) best = t;
+      }
+      return best === Infinity ? -1 : best;
+    }
+    const hit = this.#visit(
+      root,
+      origin,
+      direction,
+      Infinity,
+      surface,
+      side,
+      start,
+      end,
+    );
     return hit === Infinity ? -1 : hit;
   }
 
@@ -236,6 +274,8 @@ export class StaticTriangleIndex {
     best: number,
     surface?: TrianglePickSurface,
     side: TrianglePickSide = "double",
+    start = 0,
+    end = Infinity,
   ): number {
     if (node.left && node.right) {
       let first = node.left,
@@ -251,15 +291,35 @@ export class StaticTriangleIndex {
         t2 = t;
       }
       if (t1 >= 0 && t1 <= best)
-        best = this.#visit(first, origin, direction, best, surface, side);
+        best = this.#visit(
+          first,
+          origin,
+          direction,
+          best,
+          surface,
+          side,
+          start,
+          end,
+        );
       if (t2 >= 0 && t2 <= best)
-        best = this.#visit(second, origin, direction, best, surface, side);
+        best = this.#visit(
+          second,
+          origin,
+          direction,
+          best,
+          surface,
+          side,
+          start,
+          end,
+        );
     } else {
       for (let k = node.start; k < node.end; k++) {
+        const corner = this.#order[k] * 3;
+        if (corner < start || corner + 2 >= end) continue;
         this.#lastTriangleTests++;
         const t = triangleParameter(
           this.#triangles,
-          this.#order[k],
+          corner,
           origin,
           direction,
           surface,
