@@ -184,6 +184,13 @@ export {
 } from "./image-probe.js";
 export type { ImageDimensions } from "./image-probe.js";
 export {
+  createRhinoLoader,
+  type RhinoAsset,
+  type RhinoObject,
+  type RhinoPrimitive,
+} from "./rhino.js";
+
+export {
   createPcdLoader,
   type PcdAsset,
   type PcdLoaderOptions,

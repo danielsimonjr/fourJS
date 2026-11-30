@@ -366,3 +366,9 @@ Load an MTL file with `createMtlLoader()` and look up each OBJ draw range’s `m
 Use `createFbxLoader()` to read object-space mesh definitions from ASCII FBX 7.x.
 Each mesh carries its FBX identifier, name, control-point positions and triangulated
 indices. Scene placement, surface layers, deformers and binary FBX require further decoding.
+
+### Rhino 3DM
+
+Pass an initialized `rhino3dm` 8.32.1 module to `createRhinoLoader(codec)`. The application can reuse one WebAssembly instance and configure its WASM location when deploying in a browser. Native triangle meshes retain their indices, normals and UVs. Point clouds retain positions, normals and linearized vertex colors. The loader uses stored display meshes for Brep faces and extrusions. Single points use the object's Rhino display color. Model units, axes, names, layer visibility and hierarchy are preserved. Objects without supported display geometry appear in `asset.skipped` by UUID. Curves, block instances, material textures and CAD tessellation are outside this loader's scope.
+
+`maximumBytes` limits the input archive. `maximumDecodedBytes` bounds numeric attribute storage extracted from the codec, including color conversion. OpenNURBS parses the archive in its own WASM memory before extracting those attributes.
