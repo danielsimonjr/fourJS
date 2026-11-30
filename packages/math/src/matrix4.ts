@@ -498,25 +498,7 @@ export class Matrix4 {
 
   /** Resets this matrix to the identity. */
   identity(): this {
-    const e = this.elements;
-    e[0] = 1;
-    e[1] = 0;
-    e[2] = 0;
-    e[3] = 0;
-    e[4] = 0;
-    e[5] = 1;
-    e[6] = 0;
-    e[7] = 0;
-    e[8] = 0;
-    e[9] = 0;
-    e[10] = 1;
-    e[11] = 0;
-    e[12] = 0;
-    e[13] = 0;
-    e[14] = 0;
-    e[15] = 1;
-    this.onChanged?.();
-    return this;
+    return this.set(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1);
   }
 
   /** Copies the elements of `m` into this matrix. The change hook is not copied. */

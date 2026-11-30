@@ -232,18 +232,7 @@ export class Matrix3 {
 
   /** Resets this matrix to the identity. */
   identity(): this {
-    const e = this.elements;
-    e[0] = 1;
-    e[1] = 0;
-    e[2] = 0;
-    e[3] = 0;
-    e[4] = 1;
-    e[5] = 0;
-    e[6] = 0;
-    e[7] = 0;
-    e[8] = 1;
-    this.onChanged?.();
-    return this;
+    return this.set(1, 0, 0, 0, 1, 0, 0, 0, 1);
   }
 
   /** Copies the elements of `m` into this matrix. The change hook is not copied. */
