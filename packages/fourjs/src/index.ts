@@ -145,6 +145,11 @@ export { ComputePass } from "./compute-pass.js";
 // unused.
 export type { GltfInstance } from "./gltf.js";
 export { instantiateVox, type VoxInstance } from "./vox.js";
+export {
+  instantiateTexturedUsd,
+  type UsdImageOptions,
+} from "./usd-textures.js";
+export type { UsdTimeline } from "./usd-time.js";
 export { instantiateUsd, type UsdInstance } from "./usd.js";
 export { instantiateAmf, type AmfInstance } from "./amf.js";
 export { instantiateGltf } from "./gltf.js";
@@ -171,6 +176,8 @@ export { preloadManifestIntoCatalog } from "./manifest-catalog.js";
 export type { MeshSceneClip } from "./export-transform-clips.js";
 export { unwrapMeshUVs, type SceneUvAtlas } from "./unwrap-mesh-uvs.js";
 export { MeshletDraw } from "./meshlet-draw.js";
+export { WebgpuMeshletDraw } from "./webgpu-meshlet-draw.js";
+export { WebgpuDepthPyramid } from "./webgpu-depth-pyramid.js";
 export { CurveFlow, type CurveFlowOptions } from "./curve-flow.js";
 
 export type {
@@ -219,13 +226,13 @@ export type {
 } from "./webxr-layers.js";
 export { startWebXRPresentation } from "./webxr.js";
 
+export { exportMeshSceneUsdz, type UsdzExportOptions } from "./usdz.js";
 export { exportMeshSceneStl } from "./stl-scene.js";
 export { exportMeshSceneObj } from "./obj-scene.js";
 export {
   exportRenderTargetKtx2,
   exportRenderTargetExr,
 } from "./render-target-export.js";
-export { exportMeshSceneUsdz } from "./usdz.js";
 export { SkeletonGuide } from "./skeleton-guide.js";
 export { instantiateBvh, type BvhInstance } from "./bvh.js";
 
@@ -252,3 +259,4 @@ export type {
   WebXRShapeBinding,
   WebXRShape,
 } from "./webxr-composition.js";
+export { reduceSceneVertices } from "./reduce-scene-vertices.js";

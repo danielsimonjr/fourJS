@@ -1,3 +1,4 @@
+import { usdPrimitive } from "./usd-primitives.js";
 import type { UsdPrim, UsdValue } from "@fourjs/assets";
 import { BufferGeometry, triangulatePolygon } from "@fourjs/geometry";
 
@@ -18,7 +19,20 @@ export function usdNumbers(
 }
 
 /** Expands USD face corners to preserve independently indexed primvar seams. */
-export function usdGeometry(prim: UsdPrim): BufferGeometry {
+export function* usdGeometries(
+  prim: UsdPrim,
+  binding: string | undefined,
+  locked: boolean,
+): Generator<{
+  geometry: BufferGeometry;
+  points: number[];
+  binding: string | undefined;
+}> {
+  if (prim.typeName !== "Mesh") {
+    const geometry = usdPrimitive(prim);
+    if (geometry) yield { geometry, binding, points: [] };
+    return;
+  }
   const prop = (name: string) => prim.properties.get(name)?.value;
   const rawPoints = prop("points");
   if (!Array.isArray(rawPoints)) throw new Error("USD mesh requires points.");
@@ -32,7 +46,29 @@ export function usdGeometry(prim: UsdPrim): BufferGeometry {
   )
     throw new Error("Invalid USD face topology.");
   const holes = new Set(usdNumbers(prop("holeIndices") ?? []));
-  const positions: number[] = [];
+  const subsets = new Map<number, string>();
+  for (const child of prim.children) {
+    if (child.typeName !== "GeomSubset") continue;
+    const family = child.properties.get("familyName")?.value,
+      element = child.properties.get("elementType")?.value;
+    const path = child.properties.get("material:binding")?.value;
+    if (
+      (family && family !== "materialBind") ||
+      (element && element !== "face") ||
+      typeof path !== "string"
+    )
+      continue;
+    for (const face of usdNumbers(child.properties.get("indices")?.value)) {
+      if (
+        !Number.isSafeInteger(face) ||
+        face < 0 ||
+        face >= counts.length ||
+        subsets.has(face)
+      )
+        throw new Error("Invalid or overlapping USD material subset.");
+      subsets.set(face, path);
+    }
+  }
   function stream(name: string, size: number, fallback: string) {
     const attribute = prim.properties.get(name);
     if (!attribute) return;
@@ -66,13 +102,32 @@ export function usdGeometry(prim: UsdPrim): BufferGeometry {
     uv1 = stream("primvars:st1", 2, "constant"),
     color = stream("primvars:displayColor", 3, "constant"),
     opacity = stream("primvars:displayOpacity", 1, "constant");
-  const normals: number[] = [],
-    uvs: number[] = [],
-    uvs1: number[] = [],
-    colors: number[] = [];
+  interface Streams {
+    points: number[];
+    positions: number[];
+    normals: number[];
+    uvs: number[];
+    uvs1: number[];
+    colors: number[];
+  }
+  const groups = new Map<string | undefined, Streams>();
   let offset = 0;
   counts.forEach((count, face) => {
     if (!holes.has(face)) {
+      const material = locked ? binding : (subsets.get(face) ?? binding);
+      let group = groups.get(material);
+      if (!group) {
+        group = {
+          points: [],
+          positions: [],
+          normals: [],
+          uvs: [],
+          uvs1: [],
+          colors: [],
+        };
+        groups.set(material, group);
+      }
+      const { positions, normals, uvs, uvs1, colors } = group;
       const corners = indices
         .slice(offset, offset + count)
         .map((i) => points[i]);
@@ -106,6 +161,7 @@ export function usdGeometry(prim: UsdPrim): BufferGeometry {
       for (let k = 0; k < triangles.length; k += 3) {
         for (const t of reverse ? [0, 2, 1] : [0, 1, 2]) {
           const corner = offset + triangles[k + t];
+          group.points.push(indices[corner]);
           positions.push(...points[indices[corner]]);
           if (normal) normals.push(...normal(face, corner));
           if (uv) uvs.push(...uv(face, corner));
@@ -120,13 +176,16 @@ export function usdGeometry(prim: UsdPrim): BufferGeometry {
     }
     offset += count;
   });
-  const geometry = new BufferGeometry({
-    positions: new Float32Array(positions),
-    normals: normal ? new Float32Array(normals) : undefined,
-    uvs: uv ? new Float32Array(uvs) : undefined,
-    uvs1: uv1 ? new Float32Array(uvs1) : undefined,
-    colors: color || opacity ? new Float32Array(colors) : undefined,
-  });
-  if (!normal) geometry.computeVertexNormals();
-  return geometry;
+  for (const [binding, group] of groups) {
+    const { positions, normals, uvs, uvs1, colors } = group;
+    const geometry = new BufferGeometry({
+      positions: new Float32Array(positions),
+      normals: normal ? new Float32Array(normals) : undefined,
+      uvs: uv ? new Float32Array(uvs) : undefined,
+      uvs1: uv1 ? new Float32Array(uvs1) : undefined,
+      colors: color || opacity ? new Float32Array(colors) : undefined,
+    });
+    if (!normal) geometry.computeVertexNormals();
+    yield { geometry, binding, points: group.points };
+  }
 }
