@@ -7,7 +7,8 @@ import { jsonLoader, type AssetLoader } from "@fourjs/assets";
 import type { ThreeGeometryAsset } from "@fourjs/geometry";
 import { parseObjectGeometry } from "./three-primitive.js";
 import { Matrix4 } from "@fourjs/math";
-import { Mesh } from "@fourjs/render";
+import { Mesh, type Texture } from "@fourjs/render";
+import { bindThreeEnvironment } from "./three-environment.js";
 import {
   Group,
   LOD,
@@ -127,6 +128,7 @@ export function parseThreeObject(
     lodLevels = new Map<LOD, unknown[]>(),
     morphNames = new Map<Node, Doc>();
   const textureResources = parseThreeTextureResources(source, options);
+  const panoramaCubes = new Map<Texture, Texture>();
   const meshes: Mesh<
     ThreeMaterialAsset["material"] | readonly ThreeMaterialAsset["material"][]
   >[] = [];
@@ -139,6 +141,8 @@ export function parseThreeObject(
     for (const mesh of meshes) mesh.dispose();
     for (const asset of geometries.values()) asset.geometry.dispose();
     for (const asset of materials.values()) asset.material.dispose();
+    for (const cube of panoramaCubes.values()) cube.dispose();
+    panoramaCubes.clear();
     textureResources.dispose();
   }
   try {
@@ -184,6 +188,7 @@ export function parseThreeObject(
       switch (d.type) {
         case "Scene":
           node = new Scene();
+          bindThreeEnvironment(node, d, textureResources, panoramaCubes);
           break;
         case "Object3D":
         case "Group":

@@ -225,7 +225,7 @@ function storage(image: ImagePixels, doc: RecordData) {
     data: new Uint8Array(pixels.buffer, pixels.byteOffset, pixels.byteLength),
   } as const;
 }
-function createTexture(image: ImagePixels, doc: RecordData) {
+function textureSource(image: ImagePixels, doc: RecordData): TextureSource {
   const source = storage(image, doc);
   const [s, t] = pair(doc.wrap, 1001);
   const min = integer(
@@ -252,7 +252,50 @@ function createTexture(image: ImagePixels, doc: RecordData) {
           ? "linear"
           : bad("color space"),
   };
-  return new Texture(options);
+  return options;
+}
+
+/** Three samples serialized cube images in a left-handed frame. Convert faces to native cube coordinates once. */
+function createResource(
+  image: ImagePixels | ImagePixels[],
+  doc: RecordData,
+  mapping: number,
+): Texture {
+  if (!Array.isArray(image)) {
+    if (![300, 303, 304].includes(mapping)) bad("2D texture mapping");
+    return new Texture(textureSource(image, doc));
+  }
+  if (![301, 302].includes(mapping) || image.length !== 6)
+    bad("cube mapping or face count");
+  const faces = image.map((face) =>
+    textureSource(face, { ...doc, flipY: doc.flipY ?? false }),
+  );
+  const first = faces[0],
+    size = first.width;
+  if (
+    faces.some(
+      (face) =>
+        face.width !== size ||
+        face.height !== size ||
+        face.format !== first.format,
+    )
+  )
+    bad("cube face shape or format");
+  const faceBytes = first.data!.length,
+    stride = faceBytes / (size * size),
+    data = new Uint8Array(faceBytes * 6);
+  for (let f = 0; f < 6; f++) {
+    const src = faces[f === 0 ? 1 : f === 1 ? 0 : f].data!;
+    for (let y = 0; y < size; y++)
+      for (let x = 0; x < size; x++) {
+        const from = (y * size + size - 1 - x) * stride;
+        data.set(
+          src.subarray(from, from + stride),
+          f * faceBytes + (y * size + x) * stride,
+        );
+      }
+  }
+  return new Texture({ ...first, dimension: "cube", data });
 }
 
 /** Reads Object3D or material JSON texture/image tables. Host image decoding is supplied explicitly. */
@@ -265,7 +308,7 @@ export function parseThreeTextureResources(
     defs = index(root.textures, "texture");
   const textures = new Map<string, MaterialTexture>(),
     bindings = new Map<string, ThreeTextureBinding>(),
-    decoded = new Map<string, ImagePixels>(),
+    decoded = new Map<string, ImagePixels | ImagePixels[]>(),
     owned: Texture[] = [];
   let disposed = false;
   function dispose() {
@@ -311,15 +354,20 @@ export function parseThreeTextureResources(
         matrix,
       });
       if (!texture) {
-        if (!imageId || mapping !== 300) bad("image or UV mapping");
+        if (!imageId) bad("image UUID");
         let image = decoded.get(imageId);
         if (!image) {
           const src = images.get(imageId);
           if (!src) bad("missing image " + imageId);
-          image = readImage(src, imageId, options);
+          if (Array.isArray(src.url)) {
+            if (src.url.length !== 6) bad("cube face count");
+            image = src.url.map((url: unknown) =>
+              readImage({ url }, imageId, options),
+            );
+          } else image = readImage(src, imageId, options);
           decoded.set(imageId, image);
         }
-        const created = createTexture(image, doc);
+        const created = createResource(image, doc, mapping);
         owned.push(created);
         texture = created;
       }

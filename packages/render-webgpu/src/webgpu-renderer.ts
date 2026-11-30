@@ -1840,6 +1840,7 @@ export class WebgpuRenderer implements Renderer {
           environment?.intensity,
           this.#fog,
           environment?.texture.radianceMips?.length,
+          environment?.orientation,
         );
         // §69's tail of the same block (WP-R1.7): the shadow matrix and
         // biases when a light casts, zeros when none does — written on every
