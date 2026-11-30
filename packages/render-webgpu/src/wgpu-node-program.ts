@@ -114,6 +114,7 @@ import {
   analyzeShaderGraph,
   createShaderSourceMap,
   resolveShaderSelect,
+  graphForTangentStream,
   SHADER_LIGHT_ARRAY_TYPES,
   MAX_LIGHT_SLOTS,
   type ShaderStorageReflection,
@@ -306,6 +307,8 @@ const ATTRIBUTE_ORDER: readonly ShaderAttributeName[] = [
   "uv",
   "color",
   "uv1",
+  "worldTangent",
+  "worldBitangent",
 ];
 
 /**
@@ -317,6 +320,14 @@ const ATTRIBUTE_ORDER: readonly ShaderAttributeName[] = [
 const ATTRIBUTE_LAYOUTS: Readonly<
   Record<ShaderAttributeName, GpuVertexBufferLayout>
 > = {
+  worldTangent: {
+    arrayStride: 16,
+    attributes: [{ shaderLocation: 15, offset: 0, format: "float32x4" }],
+  },
+  worldBitangent: {
+    arrayStride: 16,
+    attributes: [{ shaderLocation: 15, offset: 0, format: "float32x4" }],
+  },
   position: POSITION_BUFFER_LAYOUT,
   normal: NORMAL_BUFFER_LAYOUT,
   uv: UV_BUFFER_LAYOUT,
@@ -331,6 +342,8 @@ const ATTRIBUTE_LAYOUTS: Readonly<
 const ATTRIBUTE_DECLARATIONS: Readonly<Record<ShaderAttributeName, string>> = {
   position: `@location(${String(POSITION_BUFFER_LAYOUT.attributes[0].shaderLocation)}) position : vec3<f32>`,
   normal: `@location(${String(NORMAL_BUFFER_LAYOUT.attributes[0].shaderLocation)}) normal : vec3<f32>`,
+  worldTangent: "@location(15) tangent : vec4<f32>",
+  worldBitangent: "",
   uv1: "@location(4) uv1 : vec2<f32>",
   uv: `@location(${String(UV_BUFFER_LAYOUT.attributes[0].shaderLocation)}) uv : vec2<f32>`,
   color: `@location(${String(COLOR_BUFFER_LAYOUT.attributes[0].shaderLocation)}) color : vec4<f32>`,
@@ -341,6 +354,8 @@ const VARYING_NAMES: Readonly<Record<ShaderAttributeName, string>> = {
   position: "v_position",
   normal: "v_normal",
   uv: "v_uv",
+  worldTangent: "v_worldTangent",
+  worldBitangent: "v_worldBitangent",
   uv1: "v_uv1",
   color: "v_color",
 };
@@ -350,6 +365,8 @@ const VARYING_TYPES: Readonly<Record<ShaderAttributeName, string>> = {
   position: "vec3<f32>",
   normal: "vec3<f32>",
   uv: "vec2<f32>",
+  worldTangent: "vec3<f32>",
+  worldBitangent: "vec3<f32>",
   uv1: "vec2<f32>",
   color: "vec4<f32>",
 };
@@ -876,9 +893,24 @@ fn matcapUv(position:vec3<f32>, normal:vec3<f32>, eye:vec3<f32>)->vec2<f32> {
   for (const name of [...vertexAttributes, ...fragmentAttributes]) {
     declared.add(name);
   }
-  const vertexStreams = ATTRIBUTE_ORDER.filter((name) => declared.has(name));
+  const tangentFrame =
+    declared.has("worldTangent") || declared.has("worldBitangent");
+  if (tangentFrame) {
+    declared.add("worldTangent");
+    declared.add("normal");
+  }
+  const vertexStreams = ATTRIBUTE_ORDER.filter(
+    (name) => name !== "worldBitangent" && declared.has(name),
+  );
 
   const customAttributes = analysis.reflection.customAttributes ?? [];
+  if (
+    tangentFrame &&
+    customAttributes.length + (declared.has("uv1") ? 1 : 0) > 11
+  )
+    throw new RangeError(
+      "Named attributes exceed the available locations with a tangent frame.",
+    );
   const fragmentNames = new Set(
     graph.nodes.flatMap((node, index) =>
       analysis.colorReachable[index] && node.kind === "customAttribute"
@@ -910,6 +942,12 @@ fn matcapUv(position:vec3<f32>, normal:vec3<f32>, eye:vec3<f32>)->vec2<f32> {
     code += `\n  @location(${String(index + (declared.has("uv1") ? 5 : 4))}) ${customInputName(input)} : ${WGSL_TYPES[input.type]},`;
   }
   code += "\n) -> VertexOutput {\n  var output : VertexOutput;\n";
+  if (tangentFrame)
+    code += `  let a = node.model[0].xyz; let b = node.model[1].xyz; let c = node.model[2].xyz;
+  let worldTangent = normalize((node.model * vec4<f32>(tangent.xyz,0.0)).xyz);
+  let n = (cross(b,c)*normal.x + cross(c,a)*normal.y + cross(a,b)*normal.z)*sign(dot(a,cross(b,c)));
+  let worldBitangent = normalize(cross(n,worldTangent)*tangent.w);
+`;
   for (const name of fragmentAttributes) {
     code += `  output.${VARYING_NAMES[name]} = ${name};\n`;
   }
@@ -1274,7 +1312,9 @@ export class WgpuNodePipelineStore
       // the renderer re-checks its own disposal after this call, and the
       // disposal check below keeps this store from allocating onto a dead
       // device if the accessor tore it down mid-scan.
-      const record = this.#acquire(item.material.graph);
+      const record = this.#acquire(
+        graphForTangentStream(item.material.graph, !!item.geometry.tangents),
+      );
       if (record !== null && record.emitted.domain === "surface") {
         bytesPerView += record.strideBytes;
       }
@@ -1299,9 +1339,13 @@ export class WgpuNodePipelineStore
       frame.shadowGroup &&
       item.receiveShadow &&
       material.reflection.directionalShadow;
+    const graph = graphForTangentStream(
+      material.graph,
+      !!item.geometry.tangents,
+    );
     const record = shadow
-      ? this.#acquire(material.graph, undefined, false, true)
-      : (this.#byGraph.get(material.graph) ?? null);
+      ? this.#acquire(graph, undefined, false, true)
+      : (this.#byGraph.get(graph) ?? null);
     // A latched or never-resolved graph, a `"screen"` graph on a renderable
     // (module header, draw-path divergence 2), or a frame that never sized
     // the buffer (a direct `draw` with no `beginFrame`): absence, not
@@ -2203,6 +2247,7 @@ export class WgpuNodePipelineStore
       readonly normalBuffer: GpuBuffer | null;
       readonly uvBuffer: GpuBuffer | null;
       readonly uv1Buffer?: GpuBuffer | null;
+      readonly tangentBuffer?: GpuBuffer | null;
       readonly colorBuffer: GpuBuffer | null;
     },
     stream: ShaderAttributeName,
@@ -2214,6 +2259,9 @@ export class WgpuNodePipelineStore
         return geometry.normalBuffer;
       case "uv":
         return geometry.uvBuffer;
+      case "worldTangent":
+      case "worldBitangent":
+        return geometry.tangentBuffer ?? null;
       case "uv1":
         return geometry.uv1Buffer ?? null;
       default:
