@@ -1,0 +1,10 @@
+#VRML V2.0 utf8
+Group {children [
+ Transform {translation -0.53 0.48 0 rotation 0 1 0 0.25 children Shape {
+   appearance DEF Red Appearance {material Material {diffuseColor 0 0 0 emissiveColor 1 0 0}}
+   geometry Box {size 0.44 0.52 0.24}
+ }}
+ Transform {translation 0.47 0.48 0 children Shape {appearance USE Red geometry Sphere {radius 0.28}}}
+ Transform {translation -0.53 -0.43 0 children Shape {appearance USE Red geometry Cone {bottomRadius 0.31 height 0.54 bottom FALSE}}}
+ Transform {translation 0.47 -0.43 0 rotation 1 0 0 0.35 children Shape {appearance USE Red geometry Cylinder {radius 0.22 height 0.52}}}
+]}

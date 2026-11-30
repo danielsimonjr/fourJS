@@ -1,3 +1,5 @@
+import type { BufferGeometry } from "@fourjs/geometry";
+import { submitMeshDraw } from "./wgpu-geometry.js";
 import {
   validateColorAttachments,
   type RenderTarget,
@@ -18,9 +20,15 @@ export class WebgpuColorAttachmentPass {
   private readonly pipelines = new Map<string, GpuRenderPipeline>();
   constructor(private readonly shader: AttachmentShader) {}
   /** Writes each WGSL fragment output to the correspondingly numbered target in one render pass. */
-  render(renderer: WebgpuRenderer, targets: readonly RenderTarget[]): void {
+  render(
+    renderer: WebgpuRenderer,
+    targets: readonly RenderTarget[],
+    geometry?: BufferGeometry,
+  ): void {
     validateColorAttachments(targets);
-    const { device, targets: cache } = renderer[webgpuTargetResources]();
+    if (Boolean(geometry) !== Boolean(this.shader.meshVertex))
+      throw new Error("Mesh vertex stages require geometry.");
+    const [device, cache, , geometries] = renderer[webgpuTargetResources]();
     if (!device || !cache || renderer.deviceLost)
       throw new Error("A live renderer is required.");
     if (this.device !== device) {
@@ -33,22 +41,46 @@ export class WebgpuColorAttachmentPass {
       return r;
     });
     const formats = records.map((r) => r.colorFormat);
-    const key = formats.join(",");
+    const mesh = geometry && geometries?.acquire(geometry, true);
+    if (geometry && !mesh) return;
+    const streams = mesh
+      ? [mesh.positionBuffer, mesh.normalBuffer, mesh.uvBuffer]
+      : [];
+    const topology = mesh?.topology ?? "triangle-list";
+    const key = [formats, topology, ...streams.map(Boolean)].join(",");
+
     let pipeline = this.pipelines.get(key);
     if (!pipeline) {
       pipeline = device.createRenderPipeline({
         layout: device.createPipelineLayout({ bindGroupLayouts: [] }),
         vertex: {
-          module: device.createShaderModule({ code: vertex }),
+          module: device.createShaderModule({
+            code: this.shader.meshVertex?.wgsl ?? vertex,
+          }),
           entryPoint: "vs",
-          buffers: [],
+          buffers: streams.flatMap((stream, location) =>
+            stream
+              ? [
+                  {
+                    arrayStride: location === 2 ? 8 : 12,
+                    attributes: [
+                      {
+                        shaderLocation: location,
+                        offset: 0,
+                        format: location === 2 ? "float32x2" : "float32x3",
+                      },
+                    ],
+                  },
+                ]
+              : [],
+          ),
         },
         fragment: {
           module: device.createShaderModule({ code: this.shader.wgsl }),
           entryPoint: "fs",
           targets: formats.map((format) => ({ format, writeMask: 15 })),
         },
-        primitive: { topology: "triangle-list" },
+        primitive: { topology },
       });
       this.pipelines.set(key, pipeline);
     }
@@ -61,7 +93,12 @@ export class WebgpuColorAttachmentPass {
       })),
     });
     pass.setPipeline(pipeline);
-    pass.draw(3);
+    if (mesh) {
+      let slot = 0;
+      for (const buffer of streams)
+        if (buffer) pass.setVertexBuffer(slot++, buffer);
+      submitMeshDraw(pass, mesh);
+    } else pass.draw(3);
     pass.end();
     device.queue.submit([encoder.finish()]);
   }

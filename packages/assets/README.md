@@ -4,6 +4,13 @@ Asset system. Part of [fourJS](../../README.md).
 
 Implements the MVP tier of §76–78 in [`docs/SPECIFICATION.md`](../../docs/SPECIFICATION.md); shipped in Phase 11 (§113a).
 
+`createMaterialXLoader()` reads named MaterialX surface materials linked to
+`standard_surface` definitions. Authored scalar and color values may be literal
+inputs or references to top-level constant nodes.
+Named graph outputs may use interface inputs, constant colors and component-wise
+add, subtract, multiply, divide, power, minimum and maximum operations. Scalar
+operands broadcast across color components.
+
 ## HDR JPEG XL
 
 Import `createJxlLoader` from `@fourjs/assets/jxl`. The returned first-frame
@@ -271,6 +278,14 @@ Parallel/multiple pieces, polyhedra with explicit face streams and higher-order
 cells are unsupported. Legacy 4.2 and 5.1 connectivity can be ASCII or binary.
 VTU arrays can be ASCII, inline binary, or appended base64/raw, with optional
 zlib block compression. Encoded and decoded byte limits apply.
+
+### VRML97 indexed scenes
+
+`createVrmlLoader()` reads UTF-8 VRML 2.0 `.wrl` scenes containing Group, Transform, Shape, IndexedFaceSet and IndexedLineSet. Scene instances retain DEF names and share geometry and appearance resources across USE references. Independent color, normal and texture indices, face winding, concave polygons and generated crease-angle normals are supported. Appearance colors are linear RGB and ImageTexture URLs are retained in authored order. The encoded and decoded byte limits both default to 64 MiB.
+
+PointSet retains per-point colors. ElevationGrid lays out row-major heights along authored X and Z dimensions, with generated or explicit UVs and per-cell or per-vertex colors and normals. Box, Sphere, Cone and Cylinder retain their dimensions and component flags for shared native tessellation.
+
+On a rectangular ElevationGrid the native loader places sample `x + z * xDimension` at `(x * xSpacing, height, z * zSpacing)`, following VRML97. The r187 loader transposes the X/Z sample indices. Native cone and cylinder component flags also allow cap-only geometry.
 
 ### LightWave object meshes
 

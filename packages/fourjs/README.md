@@ -1,6 +1,6 @@
 # four
 
-`instantiateCollada(asset, textures)` builds native mesh nodes in metres with Y up. Geometry and material instances share resources. Supply image textures by authored URI and call `syncTransforms()` after sampling a COLLADA node animation. Each entry in `instance.morphs` accepts per-instance weights through `setWeights(weights)`. Dispose the instance when unloading the model.
+`instantiateCollada(asset, textures)` builds native mesh nodes in metres with Y up. Geometry and material instances share resources. Supply image textures by authored URI and call `syncTransforms()` after sampling a COLLADA node animation. Each entry in `instance.morphs` accepts per-instance weights through `setWeights(weights)`. Dispose the instance when unloading the model. `createKmzSceneLoader({ images })` decodes the active scene’s image resources from its archive, and `createNativeColladaLoader({ images })` accepts a document-relative image resolver for standalone DAE files. Both return scene instances that own their loaded textures.
 
 `instance.cameras` and `instance.lights` list optics in visual-scene traversal order. Each occurrence of a shared node has a distinct camera or emitter. Perspective lenses retain the authored aspect ratio and orthographic lenses use the parsed half extents. Clip distances and light ranges are in metres. Ambient emitters add constant lighting through native diffuse probes. The native punctual model uses inverse-square attenuation and hard spot cones. The quadratic coefficient sets the range to its reciprocal square root in document units. All source attenuation coefficients and the spot falloff exponent remain in light metadata.
 
@@ -11,6 +11,10 @@ Implements §45 and §98 of [`docs/SPECIFICATION.md`](../../docs/SPECIFICATION.m
 Instanced glTF nodes retain their authored transform. Their child draws share primitive geometry, expose the local instance number in `metadata.gltfInstanceIndex`, and carry application-defined instance attributes under their glTF names.
 
 Imported glTF skins use per-mesh CPU deformation with native standard shading. Animation weights blend morph targets in bind space before the joint palette deforms positions and normals. Colour, depth, picking and shadow passes read the resulting geometry. Instances share their authored bind geometry.
+
+Use `instantiateMaterialXSurface(surface)` to convert a surface from
+`createMaterialXLoader()` into a native physical material. It maps base color,
+metalness, roughness, emission, coat, sheen, transmission, opacity and thin film.
 
 ## USDZ scene export
 
@@ -310,9 +314,13 @@ visibility.render(target, camera, [
 
 A draw can supply a WGSL `shade(s: Surface) -> vec4f` function to evaluate its material from world position, world normal, UV, textured color, barycentric weights, and integer object and triangle IDs. Object IDs start at one in draw-list order. Triangle IDs refer to the submitted index stream, including each meshlet level's offset. The target must have depth and no stencil. This path handles static opaque triangles in a full-target viewport. Use the forward renderer for blending, shadow reception, image-based lighting, transmission, iridescence, anisotropy, and animation deformation. Standard surfaces use the native GGX lighting functions, IOR, emissive color, specular tint, clearcoat, and sheen. Base-color, metal/roughness, emissive, normal, ambient-occlusion, specular, clearcoat and sheen maps retain their UV set, transform and sampler. Alpha cutoffs are evaluated while writing IDs so underlying primitives remain visible through cutouts. Dispose the pass to release its cached streams, uniforms and ID attachment.
 
+`collectLightGuide(buffer, light, options)` appends the emitter shape to a world-space debug line buffer. Point and spot guides use the light’s range or an explicit display distance. Area-light guides use the transformed emitter corners. Call again after moving the light or changing its shape.
+
 ## Direction arrows
 
 Add an `ArrowGuide` to a scene or parent node to mark a direction in its local coordinates. The line and cone share an unlit material. Use `setDirection` and `setLength` to animate the guide, and `guide.material.setColor(r, g, b)` to recolor it. The length is measured from the origin to the cone tip. When removing a guide permanently, call `dispose()` to release its geometry and material.
+
+`collectVertexDirections(buffer, draw, "normal" | "tangent", length, color)` appends vertex direction lines to a `DebugDrawBuffer`. Use a world-space debug overlay and collect again after changing the mesh or its ancestors. The segment length is measured in scene units.
 
 ## Inspecting joint poses
 
@@ -380,6 +388,10 @@ FBX instances expose shared native materials keyed by source material ID. Model
 connections select their diffuse, emissive and specular colors, opacity and
 shininess. Lambert surfaces suppress specular reflection. Phong exponents map
 to native roughness.
+
+`instantiateVrml(asset, textures?)` builds a native scene using shared VRML indexed geometry, independent transforms for each USE occurrence and material appearance bindings. Optional textures are keyed by authored ImageTexture URL. The material bridge maps VRML shininess to native roughness. The decoded asset preserves face sidedness and image repeat flags for callers that need those rendering policies. This loader covers static indexed geometry. Scripts and routes are outside its supported input.
+
+VRML point sets draw as unlit points. Elevation grids produce regular XZ terrain meshes. Boxes, spheres, cones and cylinders reuse native primitive builders. The side, top and bottom fields independently select rendered surfaces for cones and cylinders.
 
 Skinned COLLADA draws use each controller instance’s bound skeleton, material and UV channel. `syncTransforms()` resamples joint-deformed positions and authored normals after joint animation. A skin targeting a morph controller also exposes an independent `setWeights()` handle in `morphs`. Posed vertices are expressed in document world coordinates, so the scene’s axis and unit conversion applies once.
 

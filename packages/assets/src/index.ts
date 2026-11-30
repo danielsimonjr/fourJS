@@ -1,3 +1,4 @@
+export { createMaterialXLoader, type MaterialXSurface } from "./materialx.js";
 /**
  * `@fourjs/assets` — the asset system (§76–78).
  *
@@ -390,5 +391,16 @@ export { createFbxLoader, type FbxMesh, type FbxAsset } from "./fbx.js";
 export type { FbxMaterial } from "./fbx-material.js";
 export type { FbxRenderGeometry } from "./fbx-layers.js";
 export type { FbxModel, FbxTransform } from "./fbx-model.js";
+
+export {
+  createVrmlLoader,
+  type VrmlAsset,
+  type VrmlSceneNode,
+  type VrmlTransform,
+  type VrmlAppearance,
+} from "./vrml.js";
+export type { VrmlGeometry } from "./vrml-geometry.js";
+
+export type { VrmlPrimitive } from "./vrml-primitive.js";
 
 export { createKmzLoader, type KmzAsset } from "./kmz.js";
