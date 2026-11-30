@@ -512,6 +512,10 @@ horizontal water surface for its wave coordinates and lighting.
 
 ### DOM scene overlays
 
+`InteractionManager` aligns an `HTMLTexture` element with the front bounds of its native mesh. Register meshes with `add(mesh)`, connect the canvas and camera with `connect(canvas, camera)`, and call `update()` after camera or layout changes. The DOM element receives browser events at its projected location.
+
+`InteractiveGroup` supports texture-coordinate input on its direct triangle-mesh children. Connect the canvas with `listenToPointerEvents(canvas, camera)` and listen on a child with `mesh.on("surfaceinteraction", ({ type, data }) => …)`. Coordinates run from the upper-left texture corner. Feed XR select actions and per-frame moves into `onXRControllerEvent(type, controller.targetRay)`. Call `disconnect()` when the surface changes or input ends.
+
 Use `CSS2DObject` for an HTML label with a fractional anchor and a fixed CSS pixel size.
 `CSS3DObject` places a DOM panel in world units, and `CSS3DSprite` turns a panel toward the camera.
 Mount the corresponding renderer’s `domElement` over the scene canvas, call `setSize` with the
@@ -591,6 +595,4 @@ Three shader node JSON can be imported with `parseThreeShaderNode(input, builder
 
 `writeThreeObject(root)` exports static scene, group, bone, camera and mesh hierarchies for Three.js ObjectLoader. Meshes retain their local matrices, layers, grouped material slots and shared geometry and material identities. The default material conversion covers basic color and standard metallic/roughness surfaces. For authored shader or texture state, pass a `material` writer with Three texture and image tables. Native components and render-only root settings are outside the Three document format. Skinned meshes retain skeleton resources, bone references and bind frames. Imported instance sets retain their live matrices, linear colors and shared material slots.
 
-`InteractionManager` aligns an `HTMLTexture` element with the front bounds of its native mesh. Register meshes with `add(mesh)`, connect the canvas and camera with `connect(canvas, camera)`, and call `update()` after camera or layout changes. The DOM element receives browser events at its projected location.
-
-`InteractiveGroup` supports texture-coordinate input on its direct triangle-mesh children. Connect the canvas with `listenToPointerEvents(canvas, camera)` and listen on a child with `mesh.on("surfaceinteraction", ({ type, data }) => …)`. Coordinates run from the upper-left texture corner. Feed XR select actions and per-frame moves into `onXRControllerEvent(type, controller.targetRay)`. Call `disconnect()` when the surface changes or input ends.
+The Three scene writer emits light probes, ambient, hemisphere, point, spot, directional and rectangular area lighting. Native directional and spot emitters acquire a child target along local −Z. Imported Three targets retain their shared node identity. A native hemisphere light uses a grouping node and a positioned child emitter to preserve its world up direction and its descendants' transforms.
