@@ -286,6 +286,8 @@ For static triangle meshes, construct a `MeshletDraw` with the result of `buildM
 
 On WebGPU, `new WebgpuMeshletDraw(renderer, data, material)` uploads static indices and cluster bounds once. Call `update(camera, viewportHeight)` before rendering each camera-specific mesh. A compute pass selects LOD and tests each cluster's sphere and optional backface cone, then writes packed indexed indirect commands. Geometry and visibility stay on the device between frames. The mesh uses the same selection for color, picking and shadow passes. Use a separate draw for another viewpoint when it requires a different visibility set.
 
+For occlusion, render opaque occluders into a full `depthTexture: true` target, then call `pyramid.capture(camera)` on a `WebgpuDepthPyramid(renderer, target)`. Pass `{ occlusion: pyramid }` when updating meshlets for the same view. The GPU reduces maximum depth over every pixel in the target and rejects a cluster only when its entire projected bound lies behind the occluders. Refresh the capture whenever the opaque scene changes. A changed camera or invalidated capture keeps candidates visible. Recreate the pyramid after a target dimension change and dispose it when finished.
+
 ## Direction arrows
 
 Add an `ArrowGuide` to a scene or parent node to mark a direction in its local coordinates. The line and cone share an unlit material. Use `setDirection` and `setLength` to animate the guide, and `guide.material.setColor(r, g, b)` to recolor it. The length is measured from the origin to the cone tip. When removing a guide permanently, call `dispose()` to release its geometry and material.
