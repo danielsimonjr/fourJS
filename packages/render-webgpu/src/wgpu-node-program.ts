@@ -533,6 +533,9 @@ function nodeExpression(
       }
       return `${fn}(t_${node.name}, s_${node.name}, ${coordinate}${extra})`;
     }
+    case "modelMatrix":
+    case "viewProjection":
+      return node.kind === "modelMatrix" ? "node.model" : "node.viewProjection";
     case "modelViewProjection":
       return "(node.viewProjection * node.model)";
     case "time":

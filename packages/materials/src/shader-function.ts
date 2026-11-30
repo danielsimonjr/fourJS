@@ -149,6 +149,11 @@ export class ShaderFunction {
         case "uniform":
           values[index] = bindings.get(node.name)!;
           break;
+        case "modelViewProjection":
+        case "viewProjection":
+        case "modelMatrix":
+          values[index] = builder[node.kind]();
+          break;
         case "directionalShadow":
           values[index] = builder.directionalShadow(
             values[node.position],

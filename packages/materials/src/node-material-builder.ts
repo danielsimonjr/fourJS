@@ -552,6 +552,14 @@ export class ShaderGraphBuilder {
   modelViewProjection(): ShaderExpression {
     return this.push({ kind: "modelViewProjection" });
   }
+  /** Object to world space for the current draw. */
+  modelMatrix(): ShaderExpression {
+    return this.push({ kind: "modelMatrix" });
+  }
+  /** World to clip space for the current viewport. */
+  viewProjection(): ShaderExpression {
+    return this.push({ kind: "viewProjection" });
+  }
 
   /**
    * Returns a new sample, preserving the original expression.

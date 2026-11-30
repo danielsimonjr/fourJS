@@ -6,6 +6,10 @@ export { SHADER_OPERATORS } from "./capabilities.js";
 export type { ShaderOperatorFactory } from "./shader-operators.js";
 export { ShaderOperatorRegistry } from "./shader-operators.js";
 
+export {
+  createSubsurfaceMaterial,
+  type SubsurfaceMaterialOptions,
+} from "./subsurface-material.js";
 export type { LitMaterialOptions } from "./lit-material.js";
 export { ShadowMaterial } from "./shadow-material.js";
 export { LitMaterial } from "./lit-material.js";
