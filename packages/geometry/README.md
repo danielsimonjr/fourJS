@@ -8,6 +8,8 @@ Use `circleSectorGeometry2D({ thetaStart, thetaLength })` to build an indexed di
 
 Use `planeGeometry({ widthSegments, heightSegments })` to subdivide a lit XY plane along either axis. Each grid vertex has a +Z normal and planar UV coordinates.
 
+For an annular sector, pass `thetaStart` and `thetaLength` to `ringGeometry()` in radians. Negative sweeps reverse winding, and sweeps beyond a full turn overlap.
+
 ## Dashed paths
 
 `dashedLineGeometry(points, { dashSize, gapSize, offset, scale })` returns native line geometry. The pattern follows local 3D distance through corners. Use `closed` to include the closing edge or `segments` to restart the pattern at each independent pair.
@@ -57,7 +59,8 @@ Calling `extrudeGeometry()` creates a beveled unit-square extrusion centered on 
 - Pass a material array to `Mesh` or `Renderable` and call `geometry.addGroup(start, count, materialIndex)` for each draw. Indexed geometry measures intervals in indices, and non-indexed geometry measures them in vertices. `setDrawRange(start, count)` intersects every group. Overlapping groups issue independent draws, while gaps and unavailable material slots contribute no geometry. A single material draws the whole selected range.
 - **`BufferGeometry`** — positions, optional normals, index (`GeometryIndexArray`), draw mode (`GeometryDrawMode`, including `"lines"`), and bounds (`GeometryBounds`).
 - **PLY export** — `exportPly(meshes, format)` writes indexed or unindexed triangles, or point clouds, with optional affine transforms, normals, UVs, and vertex colors. The default format is `"ascii"`. Choose `"binary_little_endian"` or `"binary_big_endian"` for binary output. RGB uses sRGB bytes and alpha uses linear bytes.
-- **2D primitive factories** — `boxGeometry`, `planeGeometry`, `circleGeometry2D`, `polygonGeometry2D`, each with an options type.
+- **Box factories** — `boxGeometry` builds the standard six quads. `segmentedBoxGeometry` accepts `widthSegments`, `heightSegments` and `depthSegments` (positive integers, default 1). Material slots follow +X, −X, +Y, −Y, +Z, −Z.
+- **2D primitive factories** — `planeGeometry`, `circleGeometry2D`, `polygonGeometry2D`, each with an options type.
 - `shapeGeometry({ outline, holes })` builds a lit planar shape with +Z normals and XY texture coordinates. Pass an array of shapes to assign each surface its own material group. Call `shapeGeometry()` to create a unit-width triangle.
 - **3D primitive factories** — `sphereGeometry`, `cylinderGeometry`, `coneGeometry`, `capsuleGeometry`, `torusGeometry`, `latheGeometry`, `tubeGeometry`, `extrudeGeometry`, `heightFieldGeometry`. Pass `holes` to `extrudeGeometry` to cut openings through its end caps and build their interior walls.
 - **Camera frustum guides** — `new CameraFrustumGeometry(camera.inverseProjectionMatrix)` shows the local clip volume and up direction. Attach the line mesh to the camera and call `updateProjection` after changing its lens. Set `depthRange` for zero-to-one projections and `farDistance` for an infinite far plane.
@@ -116,6 +119,8 @@ Pass `{ cameras: true }` to include native perspective or centered orthographic 
 Pass `{ lights: true }` to export directional, point and spot lights through `KHR_lights_punctual`. The exporter retains linear RGB, intensity, local transforms and spot cone angles. A native range of zero produces an unbounded glTF light. Shadow-map settings and hemisphere illumination are engine-specific and are omitted.
 
 GLB hierarchy export supports skinned mesh nodes. Each skin retains joint order, inverse bind matrices and the mesh's bind-pose joint and weight streams. Multiple mesh nodes may share one palette.
+
+`cylinderGeometry` accepts independent `radiusBottom` and `radiusTop` values, each defaulting to `radius`. Set one end to zero for an apex. Cylinders and cones accept `thetaStart` and `thetaLength` in radians, measured from +X toward +Z. A partial sweep leaves its radial sides open and caps each nonzero end with a sector unless `capped: false`.
 
 `roundedBoxGeometry({ width, height, depth, radius, segments })` builds an indexed box with smooth cylindrical edges and spherical corners. Dimensions include the rounded surface. The six material slots follow +X, −X, +Y, −Y, +Z and −Z. Each face has its own UV chart. Pass `uvMode: "rounded"` to distribute the chart over the flat span and curved edge lengths as in r187, or keep the default planar chart.
 
@@ -303,4 +308,8 @@ the axial bevel. Both endpoints have caps by default; pass `capped: false` to op
 them. Path walls have flat triangle normals and world-projected UVs. The material
 indices are 0 for caps and 1 for walls.
 
+Use `capsuleGeometry({ heightSegments })` to subdivide the straight body independently of the two hemispherical caps.
+
 Use `torusGeometry({ arc, thetaStart, thetaLength })` to build an open ring or a partial tube cross-section. All angles are in radians. Both sweeps default to a full turn.
+
+Use `spherePatchGeometry({ phiStart, phiLength, thetaStart, thetaLength })` for an open spherical sector with the r187 longitude and polar-angle conventions. For example, `{ phiLength: Math.PI, thetaLength: Math.PI / 2 }` covers half the longitudes of the northern hemisphere. The texture chart runs from north to south, with half-column offsets at the poles. The existing `sphereGeometry` factory retains its south-first grid for native full-sphere meshes.

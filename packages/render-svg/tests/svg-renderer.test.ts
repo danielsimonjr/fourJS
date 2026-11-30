@@ -144,9 +144,9 @@ describe("SvgRenderer", () => {
     const { s, r } = await make();
     const stats = createRenderStatistics();
     r.statistics = stats;
-    const lines = new TestGeometry(new Float32Array(6));
-    lines.mode = "lines";
-    const scene = sceneOf(triangle(), triangle(undefined, lines));
+    const points = new TestGeometry(new Float32Array(6));
+    points.mode = "points";
+    const scene = sceneOf(triangle(), triangle(undefined, points));
     r.render(scene, views());
     r.render(scene, views());
     expect(stats.drawCalls).toBe(2);

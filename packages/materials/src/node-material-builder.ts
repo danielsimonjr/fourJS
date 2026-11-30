@@ -512,13 +512,15 @@ export class ShaderGraphBuilder {
     return this.push({ kind: "fragmentPixel" });
   }
 
-  /** Fraction of directional light visible at a world-space position and unit normal. */
+  /** Visibility of directional light 0–3 in collection order, at a world-space position and unit normal. */
   directionalShadow(
     position: ShaderOperand,
     normal: ShaderOperand,
+    lightIndex = 0,
   ): ShaderExpression {
     return this.push({
       kind: "directionalShadow",
+      ...(lightIndex !== 0 && { lightIndex }),
       position: this.expression(position).nodeId,
       normal: this.expression(normal).nodeId,
     });

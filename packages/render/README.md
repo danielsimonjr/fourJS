@@ -308,7 +308,7 @@ Attach one `ShadowMapViewer` to the renderer before rendering the shadow-casting
 
 `new RenderPixelatedPass(pixelSize)` renders the scene directly onto a reduced-resolution grid and expands it with nearest sampling. Call `pass.render(renderer, scene, camera, destination, clearColor)` instead of rendering the scene into that destination first. Change `pixelSize` at runtime to resize the grid. The pass darkens depth discontinuities with `depthEdgeStrength` (default 0.4) and brightens view-space normal creases with `normalEdgeStrength` (default 0.3). Setting either strength to zero disables that calculation. Register the backend node-material pipeline before initialization and call `dispose()` to release the capture surfaces.
 
-`computeMorphedAttributes(mesh)` returns authored position and normal streams alongside independent snapshots of the current local-space pose. It evaluates all vertices, including those outside the draw range, and applies morphs before skinning. Skinning transforms normals as directions. Meshes without normals return undefined normal streams.
+`computeMorphedAttributes(mesh)` returns authored position and normal streams alongside independent snapshots of the current local-space pose. It evaluates all vertices, including those outside the draw range, and applies morphs before skinning. Pass `"drawn"` as the second argument to leave unreferenced vertices zero. This scope intersects the draw range with valid material groups for a material array and includes only complete primitives. Skinning transforms normals as directions. Meshes without normals return undefined normal streams.
 
 ### Optimizing a static scene
 

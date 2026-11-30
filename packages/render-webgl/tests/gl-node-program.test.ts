@@ -399,6 +399,41 @@ function nodeMaterialDouble(
 }
 
 describe("GlNodeProgram", () => {
+  it("uploads directional ordinals after point lights and leaves absent suns unshadowed", () => {
+    const graph: ShaderGraph = {
+      domain: "surface",
+      nodes: [
+        { kind: "attribute", name: "position" },
+        { kind: "attribute", name: "normal" },
+        { kind: "directionalShadow", lightIndex: 2, position: 0, normal: 1 },
+        { kind: "compose", type: "vec4", parts: [2, 2, 2, 2] },
+      ],
+      color: 3,
+    };
+    const emitted = emitShaderGraphGlsl(graph);
+    const lights = createSceneLights();
+    lights.hasShadow = true;
+    lights.shadowExtended = true;
+    lights.punctualCount = 3;
+    lights.punctualParams.set([2, 0.25, 1, 2], 4);
+    lights.punctualParams.set([1, 0, 0, 2], 8);
+    registerGlShadowAtlas();
+    try {
+      const gl = createFakeGl(),
+        program = GlNodeProgram.create(gl, emitted);
+      program.setMaterial(nodeMaterialDouble({}), lights);
+      const location = gl.uniformLocations.get("nodeSunSettings[0]");
+      const upload = gl
+        .callsOf("uniform4fv")
+        .find((c) => c.args[0] === location);
+      expect(Array.from(upload?.args[1] as ArrayLike<number>)).toEqual([
+        -1, -1, -1, 0, 2, 0.25, 1, 2, 1, 0, 0, 3, -1, -1, -1, -1,
+      ]);
+      program.dispose();
+    } finally {
+      clearRegisteredShadowAtlas();
+    }
+  });
   it("binds only directional shadow uniforms and reuses them across draws in one view", () => {
     const graph: ShaderGraph = {
       domain: "surface",

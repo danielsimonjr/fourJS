@@ -519,7 +519,7 @@ function nodeExpression(
       return uniformReadExpression(node.type, context.uniformSlots[node.name]);
     case "directionalShadow":
       return context.directionalShadow
-        ? `shadowFactor(n${node.position}, n${node.normal})`
+        ? `${node.lightIndex ? `selectedSun(${node.lightIndex}, ` : "shadowFactor("}n${node.position}, n${node.normal})`
         : "1.0";
     case "matcapUv":
       return `matcapUv(n${String(node.position)}, n${String(node.normal)}, n${String(node.eye)})`;
@@ -850,6 +850,21 @@ export function emitShaderGraphWgsl(
       "\n" +
       SHADOW_FACTOR_WGSL +
       "\n";
+  }
+  if (
+    shadowGroup !== undefined &&
+    graph.nodes.some((n) => n.kind === "directionalShadow" && n.lightIndex)
+  ) {
+    code += `fn selectedSun(ordinal : i32, p : vec3f, n : vec3f) -> f32 {
+      var found = 0;
+      for (var i = 0; i < i32(lights.counts.x); i++) {
+        if (lights.punctualParams[i].w == 2.0) {
+          found++;
+          if (found == ordinal) { return punctualShadowFactor(i,p,n); }
+        }
+      }
+      return 1.0;
+    }\n`;
   }
   if (storageGroup !== null) {
     code += `\n${emitStorageDeclarations(storage, storageGroup)}`;

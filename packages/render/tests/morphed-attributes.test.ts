@@ -93,3 +93,73 @@ it("retains standalone morphs when a skeleton lacks geometry joint streams", () 
   expect(sampled.morphedPositionAttribute).toEqual(mesh.geometry.positions);
   mesh.dispose();
 });
+
+it.each([false, true])(
+  "matches r187 scoped pose streams with indexed=%s",
+  (indexed) => {
+    const positions = Float32Array.from({ length: 36 }, (_, i) => i + 1);
+    const normals = Float32Array.from(positions, (_, i) => Number(i % 3 === 2));
+    const target = Float32Array.from(positions, (x) => x + 4);
+    const indices = indexed
+      ? Uint16Array.from({ length: 12 }, (_, i) => (i * 5) % 12)
+      : undefined;
+    const native = new BufferGeometry({
+      positions,
+      normals,
+      positions1: target,
+      indices,
+    });
+    const upstream = new three.BufferGeometry();
+    upstream.setAttribute("position", new three.BufferAttribute(positions, 3));
+    upstream.setAttribute("normal", new three.BufferAttribute(normals, 3));
+    upstream.morphAttributes.position = [new three.BufferAttribute(target, 3)];
+    if (indices) upstream.setIndex(new three.BufferAttribute(indices, 1));
+    for (const g of [upstream, native]) {
+      g.setDrawRange(3, 9);
+      g.addGroup(0, 6, 0);
+      g.addGroup(3, 3, 0);
+      g.addGroup(9, 3, 0);
+    }
+    for (const grouped of [true, false]) {
+      const material = new StandardMaterial();
+      const mesh = new Mesh(native, grouped ? [material] : material);
+      mesh.addComponent(new MorphWeights(1));
+      mesh.morphTargetWeights![0] = 0.5;
+      const refMaterial = new three.MeshBasicMaterial();
+      const oracle = new three.Mesh(
+        upstream,
+        grouped ? [refMaterial] : refMaterial,
+      );
+      oracle.morphTargetInfluences![0] = 0.5;
+      const expected = reference(oracle) as {
+        morphedPositionAttribute: three.BufferAttribute;
+        morphedNormalAttribute: three.BufferAttribute;
+      };
+      const actual = computeMorphedAttributes(mesh, "drawn");
+      expect(actual.morphedPositionAttribute).toEqual(
+        expected.morphedPositionAttribute.array,
+      );
+      expect(actual.morphedNormalAttribute).toEqual(
+        expected.morphedNormalAttribute.array,
+      );
+      mesh.dispose();
+    }
+  },
+);
+
+it("skips absent material slots and incomplete primitives without authored normals", () => {
+  const geometry = new BufferGeometry({
+    positions: new Float32Array(9).fill(1),
+  });
+  geometry.addGroup(0, 3, 1);
+  geometry.addGroup(0, 2, 0);
+  const mesh = new Mesh(geometry, [new UnlitMaterial()]);
+  expect(
+    computeMorphedAttributes(mesh, "drawn").morphedPositionAttribute,
+  ).toEqual(new Float32Array(9));
+  geometry.addGroup(0, 3);
+  const pose = computeMorphedAttributes(mesh, "drawn");
+  expect(pose.morphedPositionAttribute).toEqual(geometry.positions);
+  expect(pose.morphedNormalAttribute).toBeUndefined();
+  mesh.dispose();
+});

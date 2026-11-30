@@ -10,7 +10,7 @@
  * Each frame the scene's unlit triangles are projected on the CPU and written
  * as `<polygon points="…" fill="…">` children of the surface, after one
  * background `<rect>` per view that has a `clearColor`, inside a clipped group
- * per view. The elements are
+ * per view. Line segments use stroked paths. The elements are
  * **retained**: slot *n* of the view reuses slot *n*'s element from the last
  * frame, and an attribute is written only when its text changed, so a static
  * scene costs no DOM mutation at all and two runs of one scene serialize
@@ -22,14 +22,14 @@
  *
  * ## Scope (deliberate)
  *
- * Only `"unlit"` triangle items are drawn, flat-filled in painter's (list)
+ * Unlit triangles and line segments are drawn in painter's (list)
  * order with no depth test, no back-face culling and no texture. Each view's
  * output sits in a retained `<g>` clipped by a `<clipPath>` of the view
  * rectangle (§48), ids `fourjs-svg-clip-<viewIndex>` (so two renderers sharing
  * one document would collide). The `points` string is allocated per triangle
  * per frame (§7b; acceptable for the SVG tier). Every other item kind is counted in {@link SvgRenderer.skippedItems}
- * and skipped, with one development warning per kind. Triangles with any
- * vertex at or behind the camera plane (`w <= 0`) are dropped.
+ * and skipped, with one development warning per kind. Triangles are clipped
+ * against the viewing depth interval in homogeneous coordinates.
  *
  * ## Coordinates (§7a, §48)
  *
@@ -39,6 +39,7 @@
  * bottom-left-origin. `viewBox` is `0 0 W H` in drawing-buffer pixels.
  */
 
+import { clipDepthPlane, clipLineDepth, clipVertices } from "./clip-polygon.js";
 import { DEV, EventEmitter, FourError, devWarnOnce } from "@fourjs/core";
 import { Matrix4, linearToSrgb } from "@fourjs/math";
 import {
@@ -101,8 +102,15 @@ export function isSvgSurface(value: unknown): value is SvgSurface {
   );
 }
 
+/** Stroke geometry in SVG user units, applied to native line segments. */
+export interface SvgLineStyle {
+  readonly width?: number;
+  readonly cap?: "butt" | "round" | "square";
+  readonly dash?: readonly [number, number];
+}
+
 interface Slot {
-  readonly tag: "rect" | "polygon";
+  readonly tag: "rect" | "polygon" | "path";
   readonly parent: SvgElement;
   readonly element: SvgElement;
   /** Last-written attribute text, so an unchanged attribute is not rewritten. */
@@ -157,7 +165,7 @@ export class SvgRenderer implements Renderer {
 
   readonly events = new EventEmitter<RendererEventMap>();
 
-  /** §84 counters: `drawCalls` and `triangles` count polygons written. */
+  /** §84 counters track visible primitives and triangulated polygon faces. */
   statistics: RenderStatistics | null = null;
 
   /** Render items skipped for want of support, cumulative. */
@@ -171,10 +179,45 @@ export class SvgRenderer implements Renderer {
   #width = 0;
   #height = 0;
   #viewBox = "";
+  #lineStyles = new WeakMap<object, string>();
+  #vertices = clipVertices(3);
+  #lower = clipVertices(4);
+  #upper = clipVertices(5);
+  #modelViewProjection = new Matrix4();
   #disposed = false;
 
   constructor(surface?: SvgSurface) {
     this.#surface = surface ?? null;
+  }
+
+  /** Configures strokes for a material on this renderer. Omit style to restore a solid round one-unit stroke. */
+  setLineStyle(
+    material: Extract<RenderItem, { kind: "unlit" }>["material"],
+    style: SvgLineStyle = {},
+  ): void {
+    const width = style.width ?? 1,
+      cap = style.cap ?? "round";
+    if (
+      !Number.isFinite(width) ||
+      width < 0 ||
+      !["butt", "round", "square"].includes(cap)
+    )
+      throw new RangeError(
+        "Expected a finite nonnegative line width and a supported cap.",
+      );
+    let stroke = `stroke-width:${width};stroke-linecap:${cap}`;
+    if (style.dash) {
+      const [dash, gap] = style.dash;
+      if (
+        ![dash, gap].every((n) => Number.isFinite(n) && n >= 0) ||
+        dash + gap === 0
+      )
+        throw new RangeError(
+          "Expected two nonnegative dash lengths with a positive sum.",
+        );
+      stroke += `;stroke-dasharray:${dash},${gap}`;
+    }
+    this.#lineStyles.set(material, stroke);
   }
 
   /** Number of elements this renderer currently owns on the surface. */
@@ -301,58 +344,106 @@ export class SvgRenderer implements Renderer {
       const camera = view.camera;
       camera.updateViewMatrix();
       viewProjection.copy(camera.projectionMatrix).multiply(camera.viewMatrix);
-      const m = viewProjection.elements;
+      const lowerW =
+        (camera.projectionDepthRange ?? "negative-one-to-one") ===
+        "negative-one-to-one"
+          ? 1
+          : 0;
       const viewItems = buildUnculledViewRenderList(
         items,
         view,
         this.#viewList,
       );
       for (const item of viewItems) {
-        if (item.kind !== "unlit" || item.geometry.mode !== "triangles") {
+        if (
+          item.kind !== "unlit" ||
+          (item.geometry.mode !== "triangles" && item.geometry.mode !== "lines")
+        ) {
           this.skippedItems += 1;
           if (DEV) {
             devWarnOnce(
               `render-svg:skip:${item.kind}:${item.geometry.mode}`,
-              `SvgRenderer draws unlit triangles only; skipped a "${item.kind}" item with mode "${item.geometry.mode}" (§62).`,
+              `SvgRenderer draws unlit triangles and lines; skipped a "${item.kind}" item with mode "${item.geometry.mode}" (§62).`,
             );
           }
           continue;
         }
-        const w = item.worldMatrix.elements;
+        this.#modelViewProjection
+          .copy(viewProjection)
+          .multiply(item.worldMatrix);
         const pos = item.geometry.positions;
         const idx = item.geometry.indices;
         const start = item.drawStart ?? 0,
           end = start + (item.drawCount ?? idx?.length ?? pos.length / 3);
         const color = item.material.color;
         const opacity = (item.material.opacity ?? 1) * color[3];
-        for (let t = start; t + 3 <= end; t += 3) {
+        const isLine = item.geometry.mode === "lines";
+        const size = isLine ? 2 : 3;
+        const lineStyle = isLine
+          ? `fill:none;stroke:${rgb(color)};stroke-opacity:${num(Math.min(1, Math.max(0, opacity)))};${this.#lineStyles.get(item.material) ?? "stroke-width:1;stroke-linecap:round"}`
+          : "";
+        for (let t = start; t + size <= end; t += size) {
+          let needsClip = false;
+          for (let k = 0; k < size; k++) {
+            const base = (idx?.[t + k] ?? t + k) * 3;
+            const vertex = this.#vertices[k]
+              .set(pos[base], pos[base + 1], pos[base + 2], 1)
+              .applyMatrix4(this.#modelViewProjection);
+            if (vertex.z < -lowerW * vertex.w || vertex.z > vertex.w)
+              needsClip = true;
+          }
+          if (isLine) {
+            const [a, b] = this.#vertices;
+            if (!clipLineDepth(a, b, lowerW)) continue;
+            const x1 = a.x / a.w,
+              y1 = a.y / a.w,
+              x2 = b.x / b.w,
+              y2 = b.y / b.w;
+            if (
+              Math.max(x1, x2) < -1 ||
+              Math.min(x1, x2) > 1 ||
+              Math.max(y1, y2) < -1 ||
+              Math.min(y1, y2) > 1
+            )
+              continue;
+            const slot = this.#slot(vs, used++, "path");
+            const d = `M${num(vx + ((x1 + 1) / 2) * vw)},${num(top + ((1 - y1) / 2) * vh)}L${num(vx + ((x2 + 1) / 2) * vw)},${num(top + ((1 - y2) / 2) * vh)}`;
+            this.#write(slot, 0, "d", d);
+            this.#write(slot, 1, "style", lineStyle);
+            if (stats) stats.drawCalls++;
+            continue;
+          }
+          let polygon = this.#vertices;
+          let count = 3;
+          if (needsClip) {
+            const lowerCount = clipDepthPlane(
+              polygon,
+              count,
+              this.#lower,
+              1,
+              lowerW,
+            );
+            count = clipDepthPlane(this.#lower, lowerCount, this.#upper, -1, 1);
+            if (count < 3) continue;
+            polygon = this.#upper;
+          }
           let points = "";
-          let ok = true;
-          for (let k = 0; k < 3; k += 1) {
-            const v = idx?.[t + k] ?? t + k;
-            const px = pos[v * 3];
-            const py = pos[v * 3 + 1];
-            const pz = pos[v * 3 + 2];
-            const wx = w[0] * px + w[4] * py + w[8] * pz + w[12];
-            const wy = w[1] * px + w[5] * py + w[9] * pz + w[13];
-            const wz = w[2] * px + w[6] * py + w[10] * pz + w[14];
-            const cw = m[3] * wx + m[7] * wy + m[11] * wz + m[15];
-            if (!(cw > 0)) {
-              ok = false;
+          for (let k = 0; k < count; k++) {
+            const { x, y, w } = polygon[k];
+            if (!(w > 0)) {
+              points = "";
               break;
             }
-            const cx = (m[0] * wx + m[4] * wy + m[8] * wz + m[12]) / cw;
-            const cy = (m[1] * wx + m[5] * wy + m[9] * wz + m[13]) / cw;
-            points += `${k === 0 ? "" : " "}${num(vx + ((cx + 1) / 2) * vw)},${num(top + ((1 - cy) / 2) * vh)}`;
+            points += `${k === 0 ? "" : " "}${num(vx + ((x / w + 1) / 2) * vw)},${num(top + ((1 - y / w) / 2) * vh)}`;
           }
-          if (!ok) continue;
+          if (!points) continue;
           const slot = this.#slot(vs, used, "polygon");
           used += 1;
           this.#write(slot, 0, "points", points);
           this.#fill(slot, color, opacity);
           if (stats !== null) {
             stats.drawCalls += 1;
-            stats.triangles += 1;
+            stats.triangles += count - 2;
           }
         }
       }
@@ -424,7 +515,7 @@ export class SvgRenderer implements Renderer {
   }
 
   /** The element for item `index` of a view, created/replaced only when needed. */
-  #slot(view: ViewSlot, index: number, tag: "rect" | "polygon"): Slot {
+  #slot(view: ViewSlot, index: number, tag: Slot["tag"]): Slot {
     const slots = view.items;
     const existing = slots[index] as Slot | undefined;
     if (existing !== undefined) {

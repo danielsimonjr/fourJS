@@ -58,7 +58,7 @@ export class TestGeometry {
   weights = undefined;
   positions1 = undefined;
   normals1 = undefined;
-  mode: "triangles" | "lines" = "triangles";
+  mode: "triangles" | "lines" | "points" = "triangles";
   constructor(
     public positions: Float32Array,
     public indices?: Uint16Array,
