@@ -120,6 +120,11 @@ import {
   type TrianglePickPool,
   type PickableTriangles,
 } from "./triangle-data.js";
+import { assertAlphaMask, samplePickAlpha } from "./pick-alpha.js";
+import type {
+  PrimitivePickGeometry,
+  PrimitivePickSurface,
+} from "./primitive-pick.js";
 import { FourError } from "@fourjs/core";
 import {
   Matrix4,
@@ -192,7 +197,12 @@ const inverseCache = new WeakMap<Node, InverseEntry>();
  * hit is rejected. NaN comparisons are false, so non-finite inputs fall
  * through to the exact test. Non-affine matrices skip the broad phase.
  */
-function passesBroadPhase(world: Matrix4, min: Vector3, max: Vector3): boolean {
+function passesBroadPhase(
+  world: Matrix4,
+  min: Vector3,
+  max: Vector3,
+  padding = 0,
+): boolean {
   const e = world.elements;
   if (e[3] !== 0 || e[7] !== 0 || e[11] !== 0 || e[15] !== 1) return true;
   // Reuse the candidate-ray scratch before it is overwritten by the inverse transform.
@@ -204,10 +214,11 @@ function passesBroadPhase(world: Matrix4, min: Vector3, max: Vector3): boolean {
   localDirection.crossVectors(localOrigin, rayDirection);
   const distSq = localDirection.lengthSq() / rayDirection.lengthSq();
   const radius =
+    padding +
     0.5 *
-    ((max.x - min.x) * Math.hypot(e[0], e[1], e[2]) +
-      (max.y - min.y) * Math.hypot(e[4], e[5], e[6]) +
-      (max.z - min.z) * Math.hypot(e[8], e[9], e[10]));
+      ((max.x - min.x) * Math.hypot(e[0], e[1], e[2]) +
+        (max.y - min.y) * Math.hypot(e[4], e[5], e[6]) +
+        (max.z - min.z) * Math.hypot(e[8], e[9], e[10]));
   return !(distSq > radius * radius * (1 + 1e-9) + 1e-300);
 }
 
@@ -448,6 +459,8 @@ export interface Pickable {
    * `hitTestMode` `null` and `"geometry"`; see {@link PickableTriangles}.
    */
   triangles?: PickableTriangles;
+  /** Optional exact point or line shape. Reports each threshold hit when the node uses default or geometry picking. */
+  primitives?: PrimitivePickGeometry;
   /** Custom narrow phase. Return a nonnegative world-distance parameter or null for a miss.
    * The two vectors are borrowed local-space snapshots valid until the callback returns. Direction preserves the scale of the world ray.
    * A callback may perform another pick using its own result array.
@@ -466,17 +479,18 @@ export interface PickHit {
   /** The candidate's node. */
   node: Node;
   /**
-   * World-space distance from the ray origin (the near plane) to
-   * {@link PickHit.point}. Zero when the ray starts inside the box.
+   * World-space distance from the ray origin (the near plane) along the ray. Zero when the ray starts inside the box.
    */
   distance: number;
   /**
-   * World-space entry point. A **pooled** vector owned by the hit — read it or
+   * World-space entry point. For line hits this is the nearest position on the segment. A **pooled** vector owned by the hit — read it or
    * copy it, never keep it across the next {@link pick} into the same array.
    */
   point: Vector3;
   /** Pooled source-face details for exact triangle hits. Bounds and pixel-only hits omit them. */
   surface?: TrianglePickSurface;
+  /** Closest points and source indices for an exact point or line hit. */
+  primitive?: PrimitivePickSurface;
 }
 
 /** Pooled backing store for one `out` array. */
@@ -518,86 +532,6 @@ function hitAt(pool: HitPool, index: number, node: Node): PickHit {
 /** Nearest first (§71). Ties keep candidate-list order, since `sort` is stable. */
 function compareHits(a: PickHit, b: PickHit): number {
   return a.distance - b.distance;
-}
-
-/**
- * Refuses a malformed {@link PickableAlphaMask} (§85) — a dimension that is
- * not a positive integer, a `data` too short for it, or a `region` outside
- * it. Refused rather than skipped, because a candidate that *asked* for
- * alpha testing and silently fell back to the box would pick texels the
- * author declared transparent; and refused from here — the call that can see
- * the mistake — because the mask is only ever read when its box is hit.
- *
- * @throws FourError `INVALID_APPLICATION_STATE`.
- */
-function assertAlphaMask(mask: PickableAlphaMask, node: Node): void {
-  const { width, height, data, region } = mask;
-  if (
-    !(Number.isInteger(width) && width > 0) ||
-    !(Number.isInteger(height) && height > 0) ||
-    data.length < width * height * 4
-  ) {
-    throw new FourError(
-      "INVALID_APPLICATION_STATE",
-      `§71: malformed alphaMask on "${node.id}" (§85).`,
-      { context: { node: node.id, width, height, dataLength: data.length } },
-    );
-  }
-  if (
-    region !== undefined &&
-    (!(Number.isInteger(region.x) && region.x >= 0) ||
-      !(Number.isInteger(region.y) && region.y >= 0) ||
-      !(Number.isInteger(region.width) && region.width > 0) ||
-      !(Number.isInteger(region.height) && region.height > 0) ||
-      region.x + region.width > width ||
-      region.y + region.height > height)
-  ) {
-    throw new FourError(
-      "INVALID_APPLICATION_STATE",
-      `§71: alphaMask region outside the mask on "${node.id}" (§85).`,
-      { context: { node: node.id, region: { ...region }, width, height } },
-    );
-  }
-}
-
-/**
- * Whether the box hit at parameter `t` lands on a present texel of `mask`
- * (§71's `"pixel"` strategy; see {@link PickableAlphaMask} for the sampling
- * contract). Reads the module's local-ray scratch, so it must run while that
- * still describes this candidate — immediately after {@link rayBoxParameter}.
- */
-function passesAlphaMask(
-  mask: PickableAlphaMask,
-  min: Vector3,
-  max: Vector3,
-  t: number,
-): boolean {
-  const regionX = mask.region?.x ?? 0;
-  const regionY = mask.region?.y ?? 0;
-  const regionWidth = mask.region?.width ?? mask.width;
-  const regionHeight = mask.region?.height ?? mask.height;
-
-  // The entry point, in the candidate's local space — the same
-  // parameterization the world-space `hit.point` uses, one transform earlier.
-  const hitX = localOrigin.x + t * localDirection.x;
-  const hitY = localOrigin.y + t * localDirection.y;
-  const extentX = max.x - min.x;
-  const extentY = max.y - min.y;
-  // A zero-extent axis (a flat sprite's thickness, a degenerate box the
-  // caller still gave a mask) reads as 0 rather than dividing to NaN.
-  const u = extentX > 0 ? (hitX - min.x) / extentX : 0;
-  const v = extentY > 0 ? (hitY - min.y) / extentY : 0;
-
-  // Nearest sample, clamped so the box's far edges land on the last texel
-  // rather than one past it (a hit exactly on the max edge has `u = 1`, and
-  // float error can put it a hair outside `[0, 1]`).
-  const sampleIndex = (value: number, count: number): number =>
-    value <= 0 ? 0 : value >= 1 ? count - 1 : Math.floor(value * count);
-  const column = regionX + sampleIndex(u, regionWidth);
-  const row = regionY + sampleIndex(v, regionHeight);
-
-  const alpha = mask.data[(row * mask.width + column) * 4 + 3] / 255;
-  return alpha > (mask.threshold ?? 0);
 }
 
 /**
@@ -672,7 +606,7 @@ function assertTriangles(triangles: PickableTriangles, node: Node): void {
  *
  * Reads the module's local-ray scratch, so it must run while that still
  * describes this candidate — immediately after {@link rayBoxParameter}, exactly
- * as {@link passesAlphaMask} must.
+ * as {@link samplePickAlpha} must.
  */
 function intersectTriangles(
   triangles: PickableTriangles,
@@ -816,11 +750,21 @@ function intersectCandidates(
       }
 
       const world = resolveWorldTransform(pickable.node);
-      if (world.determinant() === 0) {
+      const primitives =
+        mode === null || mode === "geometry" ? pickable.primitives : undefined;
+      if (!passesBroadPhase(world, min, max, primitives?.threshold)) continue;
+      if (primitives) {
+        count = primitives.intersect(
+          pickable,
+          world,
+          rayOrigin,
+          rayDirection,
+          out,
+          count,
+        );
         continue;
       }
-      // World-space broad phase before the inverse (M4); see passesBroadPhase.
-      if (!passesBroadPhase(world, min, max)) continue;
+      if (world.determinant() === 0) continue;
       const version = pickable.node.transform.worldVersion;
       let entry = inverseCache.get(pickable.node);
       if (entry === undefined) {
@@ -907,7 +851,15 @@ function intersectCandidates(
         // §71's `"pixel"` refinement (RFC 0005 alternative D): a candidate
         // that carries texels is hit only where they are present.
         assertAlphaMask(mask, pickable.node);
-        if (!passesAlphaMask(mask, min, max, t)) {
+        if (
+          !samplePickAlpha(
+            mask,
+            min,
+            max,
+            localOrigin.x + t * localDirection.x,
+            localOrigin.y + t * localDirection.y,
+          )
+        ) {
           continue;
         }
       }
