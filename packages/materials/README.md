@@ -161,3 +161,5 @@ Surface graphs read the second geometry UV set with `builder.attribute("uv1")`. 
 SpriteMaterial accepts an `alphaCutoff` and `alphaHash` for color draws. Both use texture alpha multiplied by tint alpha and opacity. Hashing is anchored in the sprite’s local coordinates and uses the same derivative-scaled threshold as standard surfaces. Cutout and hashed sprites use individual draws and honor their transparent blend setting.
 
 Set `builder.alphaDiscard` on a surface graph to clip at a positive cutoff, apply object-space hashed alpha, or combine both. The cutoff is applied to the output alpha times material opacity. The optional smooth cutoff uses fragment derivatives for alpha-to-coverage, and the opaque option writes unit alpha for surviving samples.
+
+Classic lighting samples a material-owned environment binding with the final surface normal and camera ray. Supply a native cube or a latitude–longitude 2D texture, select reflection or refraction, and combine the sampled color with the lit surface using multiply, mix or add. A borrowed environment texture can be shared across materials.

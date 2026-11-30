@@ -167,3 +167,18 @@ it("validates graph alpha discard rules and snapshots authored classic cutoffs",
   });
   expect(classic.reflection.textures[0].name).toBe("alphaMap");
 });
+
+it("creates unrotated environment graphs with default reflection strength or a refraction ratio", () => {
+  const environmentMap = { dimension: "cube" } as MaterialTexture;
+  const reflect = createClassicLightingMaterial({
+    model: "lambert",
+    environmentMap,
+  });
+  expect(reflect.getUniform("reflectivity")[0]).toBe(1);
+  const refract = createClassicLightingMaterial({
+    model: "phong",
+    environmentMap,
+    environmentMode: "refraction",
+  });
+  expect(refract.getUniform("refractionRatio")[0]).toBeCloseTo(0.98);
+});
