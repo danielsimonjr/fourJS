@@ -6,6 +6,12 @@ Implements the MVP tier of §76–78 in [`docs/SPECIFICATION.md`](../../docs/SPE
 
 ## What's here
 
+Use `createPlyLoader({ vertexProperties: ["temperature"] })` to retain authored scalar vertex data. The returned `asset.properties.temperature` follows the same vertex order as positions, including duplicated vertices at face UV seams. Requested streams count toward the decoded byte limit.
+
+Each requested PLY property retains its declared integer or floating-point type. Unsigned 32-bit labels and double-precision measurements retain their original values.
+
+Use `propertyNames` to map vendor field names to their PLY equivalents before decoding. For example, `{ Xpos: "x", diffuseRed: "red", corners: "vertex_indices" }` maps coordinate, color and face-list fields. Custom property requests use the mapped names.
+
 - **`AssetManager`** — deduplicating, reference-counted cache over an injectable `fetch` (`FetchLike`); concurrent requests for the same URL coalesce into one load, and releasing the last reference disposes the asset.
 - **§96 untrusted-content limits** — `maximumBytes` (default `DEFAULT_MAXIMUM_BYTES`, 64 MiB) checked against the declared `content-length` _and_ against the body a loader reads, plus `timeoutSeconds` (default `DEFAULT_TIMEOUT_SECONDS`, 30 s) over transport and decode together, through an injectable `TimerLike`. Both finite by default; see [`docs/guides/security-and-untrusted-content.md`](../../docs/guides/security-and-untrusted-content.md).
 - **PCD point clouds** — `createPcdLoader()` reads ASCII, interleaved binary, and LZF-compressed field-major records. It retains organized grid dimensions, positions, normals, linearized RGB/RGBA, intensity, and signed or unsigned integer labels in file order. Encoded input and total decoded attribute and LZF storage have independent 64 MiB limits by default.
@@ -253,12 +259,8 @@ Use `createMd2Loader()` to load a Quake II MD2 model with named frames and skin 
 
 Load PVRTC1-compressed PVR textures with `createPvrLoader()`. Each entry in `faces` contains its mip levels from largest to smallest. The entries retain their compressed bytes for upload on devices that support PVRTC.
 
-Use `createPlyLoader({ vertexProperties: ["temperature"] })` to retain authored scalar vertex data. The returned `asset.properties.temperature` follows the same vertex order as positions, including duplicated vertices at face UV seams. Requested streams count toward the decoded byte limit.
+`createSpzLoader()` loads gzip-compressed SPZ versions 1–3. Version 4 uses the host’s Zstandard DecompressionStream when available. Supply `decompressZstd(encoded, expectedBytes)` on hosts that need an external decoder. The result retains the source harmonic degree and packed RGB coefficients alongside Gaussian centers, colors, and covariances.
 
 `createGaussianSplatPlyLoader()` reads GraphDeco 3DGS vertex properties from ASCII, little-endian and big-endian PLY. It returns the same center, covariance and RGBA streams as the binary splat loader. Its `sphericalHarmonicsDegree` ranges from 0 to 3. The `sphericalHarmonics` Float32 array stores each splat's coefficients in increasing basis order, beginning with DC, with adjacent RGB channels. Coefficients retain their signed floating-point values.
-
-Each requested PLY property retains its declared integer or floating-point type. Unsigned 32-bit labels and double-precision measurements retain their original values.
-
-Use `propertyNames` to map vendor field names to their PLY equivalents before decoding. For example, `{ Xpos: "x", diffuseRed: "red", corners: "vertex_indices" }` maps coordinate, color and face-list fields. Custom property requests use the mapped names.
 
 `createKsplatLoader()` reads version 0.1 GaussianSplats3D KSPLAT files at compression levels 0–2, including section capacity, full and partial spatial buckets, and spherical harmonics through degree three. It returns Gaussian positions, covariances and RGBA bytes. The `harmonics` array holds interleaved RGB coefficient bytes for each splat through `harmonicDegree`. Lower-degree sections receive neutral coefficients for missing bands. The encoded and decoded byte limits apply across the entire file.
