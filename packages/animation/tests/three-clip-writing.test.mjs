@@ -176,3 +176,53 @@ it("rejects lossy geometry, event and discrete conversions", () => {
     ),
   ).toThrow(/quaternion/);
 });
+
+it("counts exact owned clip and track methods, separating static and instance JSON methods", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const doc = await readFile(
+    new URL("../../../docs/guides/three-animation-clips.md", import.meta.url),
+    "utf8",
+  );
+  const members = (c) =>
+    Object.getOwnPropertyNames(c).filter(
+      (k) =>
+        ![
+          "constructor",
+          "TimeBufferType",
+          "ValueBufferType",
+          "length",
+          "prototype",
+          "name",
+        ].includes(k) &&
+        !k.startsWith("_") &&
+        typeof c[k] === "function",
+    );
+  for (const [cls, count] of [
+    [T.AnimationClip, 11],
+    [T.KeyframeTrack, 14],
+  ]) {
+    const names = [
+      ...members(cls).map((k) => "static " + k),
+      ...members(cls.prototype),
+    ];
+    const section = doc.split(`## ${cls.name} (${count})`)[1].split("\n## ")[0];
+    const listed = section
+      .split("\n")
+      .filter((s) => s.startsWith("|"))
+      .slice(2)
+      .flatMap((s) => s.split("|")[1].trim().split(", "));
+    expect(names).toHaveLength(count);
+    expect(listed.sort()).toEqual(names.sort());
+  }
+  for (const cls of [
+    T.BooleanKeyframeTrack,
+    T.ColorKeyframeTrack,
+    T.NumberKeyframeTrack,
+    T.StringKeyframeTrack,
+    T.VectorKeyframeTrack,
+  ])
+    expect(members(cls.prototype)).toEqual([]);
+  expect(members(T.QuaternionKeyframeTrack.prototype)).toEqual([
+    "InterpolantFactoryMethodLinear",
+  ]);
+});
