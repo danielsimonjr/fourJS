@@ -241,25 +241,46 @@ describe("the skinned render-item kinds (§54, §64; RFC 0003)", () => {
     expect(palette[13]).toBe(2);
   });
 
-  it("skips a skinned mesh whose material family has no skinned pipeline", () => {
+  it("chooses the native CPU pose for StandardMaterial and follows material changes", () => {
     const scene = new Scene();
-    const mesh = new Mesh(skinnedTriangle(), new StandardMaterial());
+    const mesh = new Mesh<StandardMaterial | UnlitMaterial>(
+      skinnedTriangle(),
+      new UnlitMaterial(),
+    );
     const bone = new Bone();
     mesh.skeleton = new Skeleton([bone]);
-    const witness = new Renderable(planeGeometry(), new UnlitMaterial());
-    scene.add(mesh, bone, witness);
+    bone.position.set(2, 0, 0);
+    scene.add(mesh, bone);
+    expect(buildOne(scene)[0].kind).toBe("skinned-unlit");
+    mesh.material = new StandardMaterial();
+    expect(mesh.skinningMode).toBe("cpu");
+    const [item] = buildOne(scene);
+    expect(item.kind).toBe("standard");
+    expect(item.geometry.positions[0]).toBe(mesh.bindGeometry.positions[0] + 2);
+    mesh.material = new UnlitMaterial();
+    expect(mesh.skinningMode).toBe("gpu");
+    expect(buildOne(scene)[0].kind).toBe("skinned-unlit");
+    expect(warn).not.toHaveBeenCalled();
+  });
 
-    const items = buildOne(scene);
-    // The skinned standard draw is absent — not shown in bind pose — and the
-    // rest of the scene is untouched.
-    expect(items).toHaveLength(1);
-    expect(items[0].kind).toBe("unlit");
-    expect(warn).toHaveBeenCalledTimes(1);
-    expect(String(warn.mock.calls[0][0])).toMatch(/no skinned pipeline/);
-
-    // Once per node, not once per frame.
-    buildOne(scene);
-    expect(warn).toHaveBeenCalledTimes(1);
+  it("preserves an oversized native physical rig across a change to a GPU-capable material", () => {
+    const mesh = new Mesh<StandardMaterial | UnlitMaterial>(
+      skinnedTriangle(),
+      new StandardMaterial(),
+    );
+    const bones = Array.from({ length: 49 }, () => new Bone());
+    mesh.skeleton = new Skeleton(bones);
+    mesh.material = new UnlitMaterial();
+    expect(mesh.skinningMode).toBe("cpu");
+    expect(mesh.geometry).not.toBe(mesh.bindGeometry);
+    mesh.skinningMode = "texture";
+    expect(mesh.skinningMode).toBe("texture");
+    mesh.skeleton = null;
+    mesh.material = new StandardMaterial();
+    mesh.geometry = planeGeometry();
+    mesh.skinningMode = "cpu";
+    mesh.skeleton = new Skeleton([new Bone()]);
+    expect(mesh.geometry).toBe(mesh.bindGeometry);
   });
 
   it("draws unskinned, with a warning, when the geometry has no influences", () => {

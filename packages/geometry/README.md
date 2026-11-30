@@ -56,6 +56,10 @@ Store absolute tangent directions as three floats per vertex in `tangents1` and 
 
 ## Mesh simplification
 
+`unwrapUVs(geometry, options)` returns independent indexed geometry in `atlas.meshes[0].geometry`. The default lightmap goes into `uvs1`, preserving the primary UVs. Supply an array of `{ geometry, positions?, transform? }` to measure several meshes in one world-space atlas. `unwrapMeshUVs(root, options)` from the umbrella package applies this operation to triangle meshes in a scene hierarchy using their current skin and morph poses. Inputs keep their original geometry when padding prevents a fit.
+
+Choose `mode: "normal"` for least-squares conformal charts, `useInputUVs: true` to retain usable input islands, and `respectUVSeams: true` to treat discontinuities as chart boundaries. Chart rectangles are in pixels; UVs are normalized. The default atlas resolution is 1024 with four pixels of padding. A requested texel density that exceeds the atlas is reduced to fit. The result maps output vertices to their source indices, marks excluded faces with chart ID −1, and reports tiny and excluded triangles. All vertex and morph streams are remapped through seams. When replacing primary UVs on a normal-mapped material, recompute its tangent frame for the new parameterization.
+
 `splitMeshEdges(source, cutoffAngle, keepNormals = true)` retains indexed triangles and duplicates only vertices whose incident faces form separate shading groups. The cutoff angle is in radians. Nonindexed input first welds exact attribute matches, preserving authored seams. When rebuilding all base normals, welding disregards the old base normals. Base normals on split vertices are area-weighted. Unaffected vertices keep their authored normals unless `keepNormals` is false. Meshes without a normal stream retain that layout. Triangle order and all UV, skin, tangent and absolute morph streams are preserved.
 
 `simplifyGeometry(source, targetTriangles)` returns an independent indexed mesh for a lower level of detail. It ranks edge collapses by the error against original face planes, edge length, and changes in normals, both UV sets, color and skinning. Each retained vertex keeps its original base, skin and morph attributes. Nonindexed triangles first weld vertices with identical attributes.
@@ -131,10 +135,16 @@ The default quantization step is 0.0001. Use zero for exact matching.
 
 Use `TubeBrush` to record 3D paint strokes. Set its `radius` and linear RGBA `color` before each `lineTo(point)`, and lift the pen with `moveTo(point)`. `buildGeometry()` creates an independent indexed mesh with hemispherical tips. Render it with vertex colors enabled.
 
+`loftGeometry(sections, options)` builds a surface through equal-sized 3D cross sections. Sections may change shape, position and orientation. Choose closed rings or an open ribbon with `closed`, and use `capStart` and `capEnd` for independently triangulated ends. Side UVs follow distance along and around the loft.
+
 Use `splitConvexHull(hull, plane)` to cut a convex solid into closed positive and negative pieces in local coordinates. A tangent or disjoint plane returns the original solid on its occupied side. `measureConvexHull(piece)` returns its volume and centroid for assigning uniform-density masses, and `convexGeometry(piece)` builds its shaded surface.
+
+`hilbertGeometry(2)` draws a Hilbert curve in the XZ plane. Pass `3` for the spatial curve. `gosperGeometry(step, order)` draws a Gosper island in the XY plane. Both expose their ordered control points through `positions` and render directly as line segments.
 
 Use `buildMeshlets(geometry)` to group nearby triangles into independently cullable draws. Each cluster gives a local bounding box and a range in the returned index buffer. The indices address the original geometry's vertex attributes. For material groups, pass `firstTriangle` and `triangleCount`. Rebuild bounds after changing positions.
 
 Use `boxLineGeometry({ width: 6, widthSegments: 3 })` to draw a box with rectangular grids on its faces. Each grid line spans a face, and shared box edges are drawn once.
+
+`raycastGaussianSplats(cloud, localRay)` picks the nearest Gaussian ellipsoid and returns its source index and ray parameter. The default surface lies two standard deviations from the center, with a 20% opacity threshold. Pass a ray transformed into cloud coordinates and retain its direction magnitude to preserve the original distance parameter.
 
 `exportDraco(geometry, encoderModule)` compresses a triangle mesh or point cloud to standalone DRC bytes. Pass an initialized Google Draco encoder. Normals, UVs and colors are included when present. RGB vertex colors are encoded as sRGB and alpha stays linear.

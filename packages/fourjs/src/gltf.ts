@@ -737,7 +737,6 @@ export function instantiateGltf(asset: GltfAsset): GltfInstance {
     for (const mesh of nodeMeshes[i]) {
       // A node can also contain unweighted primitives, which retain bind geometry.
       if (mesh.bindGeometry.joints === undefined) continue;
-      mesh.skinningMode = "cpu";
       mesh.skeleton = skeletons[skin];
     }
   }

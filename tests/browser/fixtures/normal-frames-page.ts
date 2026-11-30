@@ -12,6 +12,8 @@ import {
 } from "@fourjs/render-webgpu";
 import {
   Scene,
+  Bone,
+  Skeleton,
   MorphWeights,
   OrthographicCamera,
   DirectionalLight,
@@ -136,7 +138,26 @@ export async function probeNormalFrames(backend: "webgl" | "webgpu") {
     mesh.morphTargetWeights![1] = 1;
     const morphMoved = (await read())[0];
     const movedHit = await pick();
+    mesh.morphTargetWeights![1] = 0;
+    geometry.joints = new Uint16Array(geometry.vertexCount * 4);
+    geometry.weights = Float32Array.from(
+      { length: geometry.vertexCount * 4 },
+      (_, i) => (i % 4 === 0 ? 1 : 0),
+    );
+    const bone = new Bone();
+    scene.add(bone);
+    mesh.skeleton = new Skeleton([bone]);
+    const nativeSkinRest = (await read())[0];
+    const nativeRestHit = await pick();
+    bone.position.set(4, 0, 0);
+    resolveWorldTransforms(scene);
+    const nativeSkinMoved = (await read())[0];
+    const nativeMovedHit = await pick();
     return {
+      nativeSkinRest,
+      nativeSkinMoved,
+      nativeRestHit,
+      nativeMovedHit,
       morphHit,
       movedHit,
       morphRest,
