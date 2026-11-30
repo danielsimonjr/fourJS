@@ -39,6 +39,7 @@ interface Probe {
 
 declare global {
   interface Window {
+    compareSvgUnits(): boolean;
     compareSvgSolidPaint(): boolean;
     compareSvgRoundedRects(): boolean;
     compareSvgUses(): boolean;
@@ -276,4 +277,36 @@ window.compareSvgSolidPaint = () => {
       return ok;
     }),
   );
+};
+
+window.compareSvgUnits = () => {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg"><defs><rect id="shape" x=".5in" y="3pc" width="120px" height="60" rx="5mm"/></defs>
+ <g stroke="red" stroke-width="12pt"><use href="#shape" x="1cm" y="1in"/><polygon points="1 2 120 15 4 115"/><path d="M10 3L35 15"/></g></svg>`;
+  return (["px", "in", "mm", "cm", "pt", "pc"] as const).every((unit) => {
+    const loader = new SVGLoader();
+    loader.defaultDPI = 120;
+    loader.defaultUnit = unit;
+    const refs = loader.parse(svg).paths,
+      actual = parseSvgDocument(svg, {
+        defaultDPI: 120,
+        defaultUnit: unit,
+      }).paths;
+    return (
+      refs.length === 3 &&
+      refs.every((p, i) => {
+        const a = samplePathContours(actual[i].path, 6)[0],
+          b = p.subPaths[0].getPoints(6);
+        return (
+          Math.abs(
+            actual[i].strokeStyle.width -
+              (p.userData.style as { strokeWidth: number }).strokeWidth,
+          ) < 1e-5 &&
+          b.every(
+            (v, j) =>
+              Math.abs(v.x - a[j].x) < 1e-4 && Math.abs(v.y - a[j].y) < 1e-4,
+          )
+        );
+      })
+    );
+  });
 };
