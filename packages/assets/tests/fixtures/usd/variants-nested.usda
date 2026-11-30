@@ -1,0 +1,44 @@
+#usda 1.0
+
+def Xform "World" (
+    variants = {
+        string model = "red"
+    }
+    prepend variantSets = "model"
+)
+{
+    def Scope "Always"
+    {
+    }
+    variantSet "model" = {
+        "blue" {
+            color3f color = (0, 0, 1)
+
+            def Scope "Marker"
+            {
+                int x = 42
+            }
+
+        }
+        "red" {
+            color3f color = (1, 0, 0)
+
+            def Mesh "Panel"
+            {
+                int[] faceVertexCounts = [3]
+            }
+            variantSet "details" = {
+                "heavy" {
+                    int count = 5
+
+                }
+                "light" {
+                    int count = 1
+
+                }
+            }
+
+        }
+    }
+}
+
