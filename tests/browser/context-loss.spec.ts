@@ -37,6 +37,7 @@
  * (a frozen canvas stays byte-identical; a live one does not).
  */
 
+import { registerGraphicsProbeTest } from "./fixtures/graphics-probe-check.js";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { framesFor, waitForFrames } from "./helpers/wait.js";
@@ -232,3 +233,5 @@ test.describe("§61 context loss and restore, against a real driver", () => {
     expect(errors).toEqual([]);
   });
 });
+
+registerGraphicsProbeTest(false);

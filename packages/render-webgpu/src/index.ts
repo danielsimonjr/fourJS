@@ -65,7 +65,11 @@ export {
   UNIFORM_STRIDE_BYTES,
 } from "./webgpu-device.js";
 export { hostGpu, WebgpuRenderer } from "./webgpu-renderer.js";
-export { isWebgpuSupported, registerWebgpuRenderer } from "./register.js";
+export {
+  isWebgpuSupported,
+  probeWebgpuAdapter,
+  registerWebgpuRenderer,
+} from "./register.js";
 export {
   DRAW_COLOR_OFFSET,
   DRAW_MODEL_OFFSET,
