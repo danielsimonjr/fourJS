@@ -1416,6 +1416,19 @@ export function registerGpuReadbackTest(): void {
     expect(result.bent.picks).toEqual([false, true]);
   });
 
+  test("glTF points and lines match r187 unlit color without lighting the shared triangle", async ({
+    page,
+  }, info) => {
+    const result = await page.evaluate(
+      (backend) => window.fourGltfBasicPrimitiveProbe!(backend),
+      info.project.name,
+    );
+    expect(result[0]).toEqual([3, 3]);
+    expect(result[1][0]).toBeGreaterThan(1);
+    expect(result[1][1]).toBe(result[1][0]);
+    expect(result[2]).toEqual([0, 0]);
+  });
+
   test("one-pixel indexed points draw and pick only their vertices", async ({
     page,
   }, info) => {

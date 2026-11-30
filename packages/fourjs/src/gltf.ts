@@ -638,6 +638,28 @@ export function instantiateGltf(
   const cameras: Camera[] = [];
   const namesByMesh = new Map<number, ReadonlyMap<string, number>>();
   const tintedMaterials = new Map<string, StandardMaterial>();
+  const basicMaterials = new Map<number | null, StandardMaterial>();
+  function basicOptions(index: number | null) {
+    const source = index === null ? undefined : materialOptions[index];
+    return {
+      unlit: true,
+      vertexColors: true,
+      baseColor: source?.baseColor,
+      textureTransforms: source?.textureTransforms,
+      map: source?.map,
+      side: source?.side,
+      transparent: source?.transparent,
+      alphaCutoff: source?.alphaCutoff,
+    };
+  }
+  function basicMaterial(index: number | null): StandardMaterial {
+    let material = basicMaterials.get(index);
+    if (!material) {
+      material = new StandardMaterial(basicOptions(index));
+      basicMaterials.set(index, material);
+    }
+    return material;
+  }
   const buildNode = (i: number) => {
     const record = asset.nodes[i];
     const skinned = record.skin !== null;
@@ -653,7 +675,12 @@ export function instantiateGltf(
         const instances = record.instances;
         const count = instances?.count ?? 1;
         const colors = instances?.attributes.get("_COLOR_0");
-        const base = splats ? undefined : materialFor(materialIndex);
+        const basic = meshRecord.primitives[p].mode !== "triangles";
+        const base = splats
+          ? undefined
+          : basic
+            ? basicMaterial(materialIndex)
+            : materialFor(materialIndex);
         for (let instance = 0; instance < count; instance++) {
           const mesh = splats
             ? new GaussianSplatMesh(splats)
@@ -672,14 +699,18 @@ export function instantiateGltf(
             if (mesh instanceof GaussianSplatMesh) {
               mesh.material.setColor(red, green, blue, alpha);
             } else {
-              const key = [materialIndex, red, green, blue, alpha].join(",");
+              const key = [materialIndex, basic, red, green, blue, alpha].join(
+                ",",
+              );
               let material = tintedMaterials.get(key);
               if (!material) {
                 const [r, g, b, a] = base!.baseColor;
                 material = new StandardMaterial({
-                  ...(materialIndex === null
-                    ? { vertexColors: true, metalness: 1, roughness: 1 }
-                    : materialOptions[materialIndex]),
+                  ...(basic
+                    ? basicOptions(materialIndex)
+                    : materialIndex === null
+                      ? { vertexColors: true, metalness: 1, roughness: 1 }
+                      : materialOptions[materialIndex]),
                   baseColor: [r * red, g * green, b * blue, a * alpha],
                 });
                 tintedMaterials.set(key, material);
