@@ -1,6 +1,13 @@
 import { Group as ThreeGroup } from "three";
 import { expect, it } from "vitest";
-import { Group, appendNodeChild, clearNodeChildren } from "../src/index.js";
+import {
+  Group,
+  appendNodeChild,
+  clearNodeChildren,
+  layersMatch,
+  ALL_LAYERS,
+  NO_LAYERS,
+} from "../src/index.js";
 
 it("moves an existing sibling to the end with r187 event order", () => {
   const parent = new Group(),
@@ -46,4 +53,34 @@ it("preserves new children and listener-directed reparenting during removal", ()
   b.on("removed", () => parent.add(replacement));
   clearNodeChildren(parent);
   expect(parent.children).toEqual([replacement]);
+});
+
+it("matches r187 layer membership through bit 31 independently of parent masks", () => {
+  const parent = new Group(),
+    child = new Group();
+  const reference = new ThreeGroup(),
+    leaf = new ThreeGroup();
+  parent.add(child);
+  reference.add(leaf);
+  reference.layers.disableAll();
+  parent.layers = NO_LAYERS;
+  for (const channel of [0, 9, 31]) {
+    const bit = (1 << channel) >>> 0;
+    child.layers = bit;
+    leaf.layers.set(channel);
+    expect(child.layers).toBe(leaf.layers.mask >>> 0);
+    child.layers = (child.layers | 4) >>> 0;
+    leaf.layers.enable(2);
+    child.layers = (child.layers ^ 16) >>> 0;
+    leaf.layers.toggle(4);
+    child.layers = (child.layers & ~4) >>> 0;
+    leaf.layers.disable(2);
+    expect(layersMatch(child.layers, bit)).toBe(leaf.layers.isEnabled(channel));
+    expect(layersMatch(child.layers, parent.layers)).toBe(
+      leaf.layers.test(reference.layers),
+    );
+    expect(child.layers).toBe(leaf.layers.mask >>> 0);
+  }
+  reference.layers.enableAll();
+  expect(ALL_LAYERS).toBe(reference.layers.mask >>> 0);
 });
