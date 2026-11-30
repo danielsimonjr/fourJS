@@ -1394,7 +1394,7 @@ describe("§67's stencil state on a pipeline (WP-R1.3)", () => {
 
 describe("the sprite uniform block, declared as data (§7's discipline)", () => {
   it("declares the binding the WGSL reads, side by side", () => {
-    expect(SPRITE_UNIFORM_BYTES).toBe(144);
+    expect(SPRITE_UNIFORM_BYTES).toBe(160);
     expect(SPRITE_TINT_OFFSET).toBe(128);
     expect(SPRITE_SHADER_SOURCE).toContain(SPRITE_UNIFORM_WGSL);
     expect(SPRITE_UNIFORM_WGSL).not.toContain("quad");

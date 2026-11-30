@@ -153,3 +153,5 @@ lighting contribution that the caster should block by this value.
 For a centered rotation, shear, or an imported affine transform, call `material.setTextureTransform("map", { matrix, texCoord: 0 })` with a `Matrix3`. The material copies its coefficients. Supply a new binding after editing the matrix. The GLB and USDZ material exporters preserve representable scale, rotation and translation. Bake sheared coordinates into a UV stream before exporting them.
 
 `mapTextureUv(texture, uv, out, matrix?, flipY?)` maps picking coordinates through an optional UV matrix, wraps each texture axis, and optionally converts V to a top-first image coordinate. For a centered texture rotation, build the matrix with `Matrix3.setUvTransform`. Supply the input vector as `out` to update it in place.
+
+SpriteMaterial accepts an `alphaCutoff` and `alphaHash` for color draws. Both use texture alpha multiplied by tint alpha and opacity. Hashing is anchored in the sprite’s local coordinates and uses the same derivative-scaled threshold as standard surfaces. Cutout and hashed sprites use individual draws and honor their transparent blend setting.
