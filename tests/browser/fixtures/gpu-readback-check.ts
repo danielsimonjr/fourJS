@@ -1241,10 +1241,7 @@ export function registerGpuReadbackTest(): void {
     page,
   }, info) => {
     const backend = info.project.name === "webgpu" ? "webgpu" : "webgl";
-    const rows = await page.evaluate(
-      (b) => window.fourPointCloud!(b),
-      backend as "webgl" | "webgpu",
-    );
+    const rows = await page.evaluate((b) => window.fourPointCloud!(b), backend);
     for (const [i, row] of rows.entries()) {
       const expected = Array.from({ length: 32 }, (_, x) =>
         x >= 8 && x < (i === 0 ? 12 : 16)

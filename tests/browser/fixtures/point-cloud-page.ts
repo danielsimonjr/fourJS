@@ -48,7 +48,12 @@ export async function pointCloudProbe(backend: "webgl" | "webgpu") {
   });
   const cloud = new PointCloud(source, material),
     scene = new Scene(),
-    camera = new PerspectiveCamera({ fieldOfView: Math.PI / 2, aspect: 1, near: 0.1, far: 20 });
+    camera = new PerspectiveCamera({
+      fieldOfView: Math.PI / 2,
+      aspect: 1,
+      near: 0.1,
+      far: 20,
+    });
   scene.add(camera, cloud);
   const view = {
     ...createFullscreenViewport(camera),
