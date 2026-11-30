@@ -12,15 +12,19 @@ import {
   type ThreeGeometryAsset,
 } from "@fourjs/geometry";
 import { parseObjectGeometry } from "./three-primitive.js";
-import { Matrix4, Euler, type EulerOrder } from "@fourjs/math";
+import { Matrix4 } from "@fourjs/math";
 import { PointMaterial } from "@fourjs/materials";
-import { Mesh, PointCloud } from "@fourjs/render";
+import { Mesh, PointCloud, type Texture } from "@fourjs/render";
+import { parseThreeEuler } from "./three-euler.js";
+import { bindThreeEnvironment } from "./three-environment.js";
 import {
+  Bone,
   Group,
   LOD,
   MorphWeights,
   Node,
   Scene,
+  type Skeleton,
   restoreNodeId,
 } from "@fourjs/scene";
 import {
@@ -29,7 +33,22 @@ import {
   type ThreeMaterialImportOptions,
 } from "./three-material.js";
 
+import { importThreeBatch } from "./three-batch.js";
 import { threeLineDashes } from "./three-line-dashes.js";
+import {
+  type Doc,
+  doc,
+  records,
+  id,
+  unique,
+  byId,
+  finite,
+  vector,
+} from "./three-object-data.js";
+import {
+  ThreeObjectRigs,
+  instantiateThreeInstances,
+} from "./three-object-rigs.js";
 import {
   parseThreeTextureResources,
   type ThreeTextureImportOptions,
@@ -40,7 +59,6 @@ import {
 export type ThreeObjectImportOptions = ThreeMaterialImportOptions &
   ThreeTextureImportOptions;
 
-type Doc = Readonly<Record<string, unknown>>;
 /** Resource ownership and UUID lookups for an imported Three Object JSON hierarchy. */
 export interface ThreeObjectAsset {
   readonly root: Node;
@@ -49,48 +67,12 @@ export interface ThreeObjectAsset {
   readonly textureResources: ThreeTextureResources;
   readonly materials: ReadonlyMap<string, ThreeMaterialAsset>;
   readonly animations: ReadonlyMap<string, ThreeAnimationClip>;
+  readonly skeletons: ReadonlyMap<string, Skeleton>;
   readonly nodeAnimations: ReadonlyMap<Node, readonly ThreeAnimationClip[]>;
   /** Binds tracks relative to any node, including UUID selectors and named morph slots. */
   animationTarget(root?: Node): SceneAnimationTarget;
   /** Detaches the root and releases owned meshes, geometry and materials once. Embedded textures are released with the scene. Caller-resolved textures stay with their owner. */
   dispose(): void;
-}
-function doc(value: unknown): Doc {
-  if (!value || typeof value !== "object" || Array.isArray(value))
-    throw new TypeError("Expected a Three Object JSON record.");
-  return value as Doc;
-}
-function records(value: unknown): unknown[] {
-  if (value === undefined) return [];
-  if (!Array.isArray(value))
-    throw new TypeError("Expected a Three Object JSON array.");
-  return value;
-}
-function id(value: unknown): string {
-  if (typeof value !== "string" || !value)
-    throw new TypeError("Expected a Three Object UUID.");
-  return value;
-}
-function unique<T>(map: Map<string, T>, key: string) {
-  if (map.has(key)) throw new RangeError("Duplicate Three Object UUID: " + key);
-}
-function byId<T>(map: Map<string, T>, key: unknown): T {
-  const name = id(key),
-    result = map.get(name);
-  if (result === undefined)
-    throw new RangeError("Missing Three Object resource: " + name);
-  return result;
-}
-function finite(value: unknown): number {
-  if (typeof value !== "number" || !Number.isFinite(value))
-    throw new RangeError("Invalid Three Object numeric value.");
-  return value;
-}
-function vector(value: unknown, width: number): number[] {
-  const array = records(value);
-  if (array.length !== width)
-    throw new RangeError("Invalid Three Object vector width.");
-  return array.map(finite);
 }
 function setTransform(node: Node, data: Doc) {
   const t = node.transform;
@@ -108,26 +90,8 @@ function setTransform(node: Node, data: Doc) {
   } else {
     if (data.position !== undefined)
       t.position.fromArray(vector(data.position, 3));
-    if (data.rotation !== undefined) {
-      const angles = records(data.rotation);
-      if (angles.length !== 3 && angles.length !== 4)
-        throw new RangeError("Invalid Three Euler rotation width.");
-      const order = angles[3] ?? "XYZ";
-      if (
-        typeof order !== "string" ||
-        !/^(XYZ|XZY|YXZ|YZX|ZXY|ZYX)$/.test(order)
-      )
-        throw new RangeError("Invalid Three Euler rotation order.");
-      setAnimationEulerRotation(
-        node,
-        new Euler(
-          finite(angles[0]),
-          finite(angles[1]),
-          finite(angles[2]),
-          order as EulerOrder,
-        ),
-      );
-    }
+    if (data.rotation !== undefined)
+      setAnimationEulerRotation(node, parseThreeEuler(data.rotation));
     if (data.quaternion !== undefined) {
       const q = vector(data.quaternion, 4);
       t.rotation.set(q[0], q[1], q[2], q[3]);
@@ -143,6 +107,9 @@ export function parseThreeObject(
 ): ThreeObjectAsset {
   const source = doc(input),
     nodes = new Map<string, Node>(),
+    rigs = new ThreeObjectRigs(),
+    materialDocs = new Map<ThreeMaterialAsset["material"], Doc>(),
+    tintMaterials = new Map<string, ThreeMaterialAsset["material"]>(),
     geometries = new Map<string, ThreeGeometryAsset>(),
     materials = new Map<string, ThreeMaterialAsset>(),
     animations = new Map<string, ThreeAnimationClip>(),
@@ -201,7 +168,41 @@ export function parseThreeObject(
     cache.set(key, view);
     return view;
   }
-  const textureResources = parseThreeTextureResources(source, options);
+  const batchTextures = new Set<unknown>(),
+    emptyBatches = new Set<unknown>();
+  const triangleSources = new Set<unknown>(),
+    primitiveSources = new Set<unknown>(),
+    pending = [source.object];
+  while (pending.length) {
+    const node = doc(pending.pop());
+    if (node.type === "BatchedMesh") {
+      primitiveSources.add(node.geometry);
+      if (node.geometryInitialized === false) emptyBatches.add(node.geometry);
+      for (const name of [
+        "matricesTexture",
+        "indirectTexture",
+        "colorsTexture",
+      ])
+        if (node[name] !== undefined) batchTextures.add(doc(node[name]).uuid);
+    } else if (node.type === "Mesh") triangleSources.add(node.geometry);
+    else if (
+      ["Points", "Line", "LineSegments", "LineLoop"].includes(String(node.type))
+    )
+      primitiveSources.add(node.geometry);
+    for (const child of records(node.children)) pending.push(child);
+  }
+  const textureResources = parseThreeTextureResources(
+    batchTextures.size
+      ? {
+          ...source,
+          textures: records(source.textures).filter(
+            (v) => !batchTextures.has(doc(v).uuid),
+          ),
+        }
+      : source,
+    options,
+  );
+  const panoramaCubes = new Map<Texture, Texture>();
   let root: Node | undefined,
     disposed = false;
   function dispose() {
@@ -213,23 +214,12 @@ export function parseThreeObject(
       for (const view of cache.values()) view.dispose();
     for (const asset of geometries.values()) asset.geometry.dispose();
     for (const asset of materials.values()) asset.material.dispose();
+    for (const material of tintMaterials.values()) material.dispose();
+    for (const cube of panoramaCubes.values()) cube.dispose();
+    panoramaCubes.clear();
     textureResources.dispose();
   }
   try {
-    const triangleSources = new Set<unknown>(),
-      primitiveSources = new Set<unknown>(),
-      pending = [source.object];
-    while (pending.length) {
-      const node = doc(pending.pop());
-      if (node.type === "Mesh") triangleSources.add(node.geometry);
-      else if (
-        ["Points", "Line", "LineSegments", "LineLoop"].includes(
-          String(node.type),
-        )
-      )
-        primitiveSources.add(node.geometry);
-      for (const child of records(node.children)) pending.push(child);
-    }
     const shapeDefinitions = new Map<string, Doc>();
     for (const data of records(source.shapes)) {
       const shape = doc(data),
@@ -238,8 +228,19 @@ export function parseThreeObject(
       shapeDefinitions.set(key, shape);
     }
     for (const value of records(source.geometries)) {
-      const key = id(doc(value).uuid);
+      const geometryRecord = doc(value),
+        key = id(geometryRecord.uuid);
       unique(geometries, key);
+      if (emptyBatches.has(key)) {
+        geometries.set(key, {
+          geometry: new BufferGeometry({ positions: new Float32Array(0) }),
+          name:
+            typeof geometryRecord.name === "string" ? geometryRecord.name : "",
+          uuid: key,
+          userData: doc(geometryRecord.userData ?? {}),
+        });
+        continue;
+      }
       geometries.set(
         key,
         parseObjectGeometry(
@@ -262,7 +263,9 @@ export function parseThreeObject(
     for (const value of records(source.materials)) {
       const key = id(doc(value).uuid);
       unique(materials, key);
-      materials.set(key, parseThreeMaterial(value, materialOptions));
+      const asset = parseThreeMaterial(value, materialOptions);
+      materials.set(key, asset);
+      materialDocs.set(asset.material, doc(value));
     }
     for (const value of records(source.animations)) {
       const key = id(doc(value).uuid);
@@ -281,11 +284,29 @@ export function parseThreeObject(
       switch (d.type) {
         case "Scene":
           node = new Scene();
+          bindThreeEnvironment(node, d, textureResources, panoramaCubes);
           break;
         case "Object3D":
         case "Group":
           node = new Group();
           break;
+        case "BatchedMesh": {
+          const batch = importThreeBatch(
+            d,
+            byId(geometries, d.geometry).geometry,
+            byId(materials, d.material).material,
+            textureResources.images,
+            {
+              renderOrder: finite(d.renderOrder ?? 0),
+              castShadow: d.castShadow === true,
+              receiveShadow: d.receiveShadow === true,
+              frustumCulled: d.frustumCulled !== false,
+            },
+          );
+          node = batch;
+          meshes.push(batch);
+          break;
+        }
         case "Points":
         case "Line":
         case "LineLoop":
@@ -335,18 +356,55 @@ export function parseThreeObject(
           node = lod;
           break;
         }
+        case "Bone":
+          node = new Bone();
+          break;
+        case "InstancedMesh":
+        case "SkinnedMesh":
         case "Mesh": {
           const { geometry } = byId(geometries, d.geometry),
             resolve = (k: unknown) => byId(materials, k).material;
           const material = Array.isArray(d.material)
             ? d.material.map(resolve)
             : resolve(d.material);
-          const mesh = new Mesh(geometry, material, {
+          const settings = {
             renderOrder: finite(d.renderOrder ?? 0),
             castShadow: d.castShadow === true,
             receiveShadow: d.receiveShadow === true,
             frustumCulled: d.frustumCulled !== false,
-          });
+          };
+          if (d.type === "InstancedMesh") {
+            node = instantiateThreeInstances(
+              d,
+              geometry,
+              material,
+              settings,
+              (source, tint) => {
+                const k = source.id + "/" + tint.join("/");
+                let m = tintMaterials.get(k);
+                if (!m) {
+                  m = parseThreeMaterial(
+                    materialDocs.get(source)!,
+                    materialOptions,
+                  ).material;
+                  if ("baseColor" in m) {
+                    const [r, g, b, a] = m.baseColor;
+                    m.setBaseColor(r * tint[0], g * tint[1], b * tint[2], a);
+                  } else {
+                    const [r, g, b, a] = m.color;
+                    m.setColor(r * tint[0], g * tint[1], b * tint[2], a);
+                  }
+                  tintMaterials.set(k, m);
+                }
+                return m;
+              },
+              meshes,
+            );
+            break;
+          }
+          const mesh = new Mesh(geometry, material, settings);
+          if (d.type === "SkinnedMesh" && d.skeleton !== undefined)
+            rigs.pending.set(mesh, d);
           meshes.push(mesh);
           node = mesh;
           const count = geometry.positions1
@@ -405,10 +463,12 @@ export function parseThreeObject(
       }
     }
     const sceneRoot = root!;
+    const skeletons = rigs.bind(records(source.skeletons), nodes);
     return {
       root: sceneRoot,
       nodes,
       geometries,
+      skeletons,
       textureResources,
       materials,
       animations,

@@ -1850,6 +1850,7 @@ export class WebgpuRenderer implements Renderer {
           environment?.intensity,
           this.#fog,
           environment?.texture.radianceMips?.length,
+          environment?.orientation,
         );
         // §69's tail of the same block (WP-R1.7): the shadow matrix and
         // biases when a light casts, zeros when none does — written on every
@@ -2580,7 +2581,8 @@ export class WebgpuRenderer implements Renderer {
           );
           const vertexColors =
             item.kind === "standard" &&
-            item.material.vertexColors &&
+            (item.material.vertexColors ||
+              item.geometry.instanceTinted === true) &&
             record.colorBuffer !== null;
           request.vertexColors = vertexColors;
           request.map = useMap;
@@ -2886,7 +2888,9 @@ export class WebgpuRenderer implements Renderer {
         // `continue`s.
         const material = (item as UnlitItem).material;
         const vertexColors =
-          material.vertexColors === true && record.colorBuffer !== null;
+          (material.vertexColors === true ||
+            item.geometry.instanceTinted === true) &&
+          record.colorBuffer !== null;
         // §57's `map` draws only when the geometry carries the uvs to sample it
         // with and the texture will upload — a texture disposed while still
         // referenced skips the draw rather than painting undefined content
@@ -5088,7 +5092,8 @@ export class WebgpuRenderer implements Renderer {
         const map = material?.map;
         const vertexColors =
           cutoff !== null &&
-          material?.vertexColors === true &&
+          (material?.vertexColors === true ||
+            item.geometry.instanceTinted === true) &&
           geometry.colorBuffer !== null;
         let maskGroup: GpuBindGroup | null = null;
         if (cutoff !== null) {

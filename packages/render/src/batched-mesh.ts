@@ -5,7 +5,7 @@ import {
   type GeometryIndexArray,
 } from "@fourjs/geometry";
 import type { Material } from "@fourjs/materials";
-import { Matrix4 } from "@fourjs/math";
+import { Frustum, Matrix4, type ColorRGBA } from "@fourjs/math";
 import type { Camera, Viewport } from "@fourjs/scene";
 import type { RenderItem } from "./render-list.js";
 import { Renderable, type RenderableOptions } from "./renderable.js";
@@ -16,6 +16,7 @@ export type BatchSortMode =
 /** Shared material state and instance sorting for a persistent batch. */
 export interface BatchedMeshOptions extends RenderableOptions {
   readonly sortMode?: BatchSortMode;
+  readonly perObjectFrustumCulled?: boolean;
 }
 
 interface Instance {
@@ -23,6 +24,7 @@ interface Instance {
   geometryId: number;
   matrix: Matrix4;
   baked: BufferGeometry;
+  color?: ColorRGBA;
   visible: boolean;
   start: number;
   count: number;
@@ -47,6 +49,10 @@ function requireHandle<T>(
     throw new RangeError("Unknown batch " + kind + " handle: " + handle);
   return value;
 }
+function validateId(id: number, next: number) {
+  if (!Number.isSafeInteger(id) || id < next)
+    throw new RangeError("Batch IDs must advance monotonically.");
+}
 function emptyGeometry() {
   return new BufferGeometry({
     positions: new Float32Array(0),
@@ -66,14 +72,20 @@ export class BatchedMesh<M extends Material> extends Renderable<M> {
   #nextGeometry = 0;
   #nextInstance = 0;
   #layoutDirty = false;
+  #sourceColors = false;
   #rangeRevision = 0;
   #poseRevision = 0;
   #packedRevision = 0;
   #sortMode: BatchSortMode = "automatic";
   #disposed = false;
   readonly #modelView = new Matrix4();
+  readonly #clip = new Matrix4();
+  readonly #frustum = new Frustum();
+  /** Culls individual transformed shapes against the active camera before packing draw indices. */
+  perObjectFrustumCulled: boolean;
   constructor(material: M, options: BatchedMeshOptions = {}) {
     super(emptyGeometry(), material, options);
+    this.perObjectFrustumCulled = options.perObjectFrustumCulled ?? false;
     this.sortMode = options.sortMode ?? "automatic";
   }
   /** Number of live registered shapes. */
@@ -96,7 +108,8 @@ export class BatchedMesh<M extends Material> extends Renderable<M> {
     this.#sortMode = value;
   }
   /** Copies a rigid shape and returns its persistent geometry ID. */
-  addGeometry(source: BufferGeometry): number {
+  addGeometry(source: BufferGeometry, id = this.#nextGeometry): number {
+    validateId(id, this.#nextGeometry);
     if (this.#disposed) throw new Error("Batch is disposed.");
     if (
       source.disposed ||
@@ -117,8 +130,8 @@ export class BatchedMesh<M extends Material> extends Renderable<M> {
       throw new RangeError(
         "Batch geometry topology and vertex attributes must match.",
       );
-    const snapshot = source.clone(),
-      id = this.#nextGeometry++;
+    const snapshot = source.clone();
+    this.#nextGeometry = id + 1;
     this.#shapes.set(id, snapshot);
     return id;
   }
@@ -132,10 +145,11 @@ export class BatchedMesh<M extends Material> extends Renderable<M> {
     this.#shapes.delete(id);
   }
   /** Adds one identity-transformed instance of a registered geometry. */
-  addInstance(geometryId: number): number {
+  addInstance(geometryId: number, id = this.#nextInstance): number {
+    validateId(id, this.#nextInstance);
     const source = requireHandle(this.#shapes, geometryId, "geometry");
-    const baked = source.clone(),
-      id = this.#nextInstance++;
+    const baked = source.clone();
+    this.#nextInstance = id + 1;
     this.#instances.set(id, {
       id,
       geometryId,
@@ -202,6 +216,19 @@ export class BatchedMesh<M extends Material> extends Renderable<M> {
       packed.markDirty();
       for (const record of this.#views.values()) record.geometry.markDirty();
     }
+  }
+  /** Assigns the linear RGBA multiplier applied to this instance's vertex colors. */
+  setColorAt(id: number, color: Readonly<ColorRGBA>): void {
+    if (!color.every(Number.isFinite))
+      throw new RangeError("Batch color must be finite.");
+    requireHandle(this.#instances, id, "instance").color = [...color];
+    this.#layoutDirty = true;
+  }
+  /** Copies the linear instance color multiplier, which defaults to opaque white. */
+  getColorAt(id: number): ColorRGBA {
+    return [
+      ...(requireHandle(this.#instances, id, "instance").color ?? [1, 1, 1, 1]),
+    ];
   }
   /** Whether this instance contributes primitives to the draw. */
   getVisibleAt(id: number): boolean {
@@ -270,11 +297,32 @@ export class BatchedMesh<M extends Material> extends Renderable<M> {
   }
   /** Returns the batch's visible geometry in insertion order for camera-independent consumers. */
   override get geometry(): BufferGeometry {
-    if (this.#layoutDirty) {
+    const sourceColors =
+      "vertexColors" in this.material && this.material.vertexColors === true;
+    if (
+      this.#layoutDirty ||
+      (super.geometry.instanceTinted && sourceColors !== this.#sourceColors)
+    ) {
+      this.#sourceColors = sourceColors;
       const entries = Array.from(this.#instances.values());
       const packed = entries.length
         ? mergeGeometries(entries.map((i) => i.baked))
         : emptyGeometry();
+      if (entries.some((entry) => entry.color)) {
+        const colors =
+          (sourceColors ? packed.colors : undefined) ??
+          new Float32Array(packed.vertexCount * 4).fill(1);
+        let vertex = 0;
+        for (const entry of entries) {
+          if (entry.color)
+            for (let i = 0; i < entry.baked.vertexCount; i++)
+              for (let k = 0; k < 4; k++)
+                colors[4 * (i + vertex) + k] *= entry.color[k];
+          vertex += entry.baked.vertexCount;
+        }
+        packed.colors = colors;
+        packed.instanceTinted = true;
+      }
       let offset = 0;
       for (const entry of entries) {
         entry.offset = offset;
@@ -304,7 +352,11 @@ export class BatchedMesh<M extends Material> extends Renderable<M> {
   }
   #forView(camera: Camera, world: Matrix4): BufferGeometry {
     const packed = super.geometry;
-    if (this.sortMode === "none" || !packed.drawCount) return packed;
+    if (
+      (!this.perObjectFrustumCulled && this.sortMode === "none") ||
+      !packed.drawCount
+    )
+      return packed;
     const direction =
       this.sortMode === "automatic"
         ? this.material.transparent
@@ -324,6 +376,7 @@ export class BatchedMesh<M extends Material> extends Renderable<M> {
       y = e[6] * direction,
       z = e[10] * direction;
     if (
+      !this.perObjectFrustumCulled &&
       record &&
       record.pose === this.#poseRevision &&
       record.revision === this.#rangeRevision &&
@@ -332,14 +385,23 @@ export class BatchedMesh<M extends Material> extends Renderable<M> {
       record.axis[2] === z
     )
       return record.geometry;
-    const entries = Array.from(this.#instances.values()).filter(
-      (i) => i.visible && i.count,
-    );
+    if (this.perObjectFrustumCulled)
+      this.#frustum.setFromViewProjection(
+        this.#clip.multiplyMatrices(camera.projectionMatrix, this.#modelView),
+        camera.projectionDepthRange,
+      );
+    const entries = Array.from(this.#instances.values()).filter((i) => {
+      if (!i.visible || !i.count) return false;
+      if (!this.perObjectFrustumCulled) return true;
+      const bound = i.baked.computeBounds();
+      return this.#frustum.intersectsSphere(bound.center, bound.radius);
+    });
     for (const i of entries) {
       const center = i.baked.computeBounds().center;
       i.depth = -(center.x * x + center.y * y + center.z * z);
     }
-    entries.sort((a, b) => a.depth - b.depth || a.id - b.id);
+    if (this.sortMode !== "none")
+      entries.sort((a, b) => a.depth - b.depth || a.id - b.id);
     if (!record) {
       const geometry = new BufferGeometry({
         mode: packed.mode,
@@ -351,6 +413,7 @@ export class BatchedMesh<M extends Material> extends Renderable<M> {
         colors: packed.colors,
         indices: new Uint16Array(0),
       });
+      geometry.instanceTinted = packed.instanceTinted;
       record = { geometry, order: [], revision: -1, pose: -1, axis: [0, 0, 0] };
       this.#views.set(camera, record);
     }
@@ -363,7 +426,7 @@ export class BatchedMesh<M extends Material> extends Renderable<M> {
       record.order = entries.map((i) => i.id);
       record.revision = this.#rangeRevision;
     }
-    record.pose = this.#poseRevision;
+    record.pose = this.perObjectFrustumCulled ? -1 : this.#poseRevision;
     record.axis[0] = x;
     record.axis[1] = y;
     record.axis[2] = z;
