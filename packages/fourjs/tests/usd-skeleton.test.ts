@@ -77,7 +77,7 @@ it.each([
     "uniform matrix4d[] restTransforms = [",
     "uniform matrix4d[] restTransforms = [",
   ],
-  ["uniform matrix4d[] bindTransforms", "uniform matrix4d[] unusedTransforms"],
+  ["bindTransforms = [", "bindTransforms = [(1,2),"],
   ["int[] primvars:skel:jointIndices", "int[] other"],
   ["float[] primvars:skel:jointWeights", "float[] other"],
   ["jointWeights = [1, 1, 1]", "jointWeights = [1,1]"],
@@ -88,4 +88,13 @@ it.each([
       ? fixture.replace(/(restTransforms = \[).*?\],?\n/, "$1(1,2),(3,4)]\n")
       : fixture.replace(before, after);
   await expect(load(value)).rejects.toThrow();
+});
+
+it("samples animated bones with omitted bind and rest poses", async () => {
+  const scene = await load(
+    fixture.replace(/^.*(?:bindTransforms|restTransforms) = .*$/gm, ""),
+  );
+  scene.timeline.setTime(0.5);
+  expect(scene.meshes[0].skeleton!.bones[1].transform.position.y).toBe(1);
+  scene.dispose();
 });

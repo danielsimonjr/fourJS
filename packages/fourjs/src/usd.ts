@@ -11,6 +11,7 @@ import {
 } from "@fourjs/scene";
 import { usdTransform, usdSamples, type UsdTimeline } from "./usd-time.js";
 import { usdSkeletons } from "./usd-skeleton.js";
+import { usdSurface } from "./usd-surface.js";
 import { usdOptics } from "./usd-optics.js";
 import { usdLinearGeometry } from "./usd-linear-geometry.js";
 import { usdNumbers, usdGeometries } from "./usd-geometry.js";
@@ -148,16 +149,7 @@ export function instantiateUsd(asset: UsdAsset): UsdInstance {
       : usdGeometries(prim, materialPath, childLocked);
     for (const { geometry: geom, binding, points } of geometries) {
       try {
-        const surface =
-          typeof binding === "string"
-            ? asset.prims
-                .get(binding)
-                ?.properties.get("outputs:surface.connect")?.value
-            : undefined;
-        const shader =
-          typeof surface === "string"
-            ? asset.prims.get(surface.split(".")[0])
-            : undefined;
+        const { shader, options } = usdSurface(asset, binding);
         const input = (k: string) =>
           shader?.properties.get("inputs:" + k)?.value;
         const rgb = usdNumbers(
@@ -184,6 +176,7 @@ export function instantiateUsd(asset: UsdAsset): UsdInstance {
             !threshold &&
             (a < 1 || !!geom.colors?.some((v, i) => i % 4 === 3 && v < 1)),
           vertexColors: !!geom.colors,
+          ...options,
         });
         if (shader) shaders.set(material, shader);
         const mesh = new Mesh(geom, material);

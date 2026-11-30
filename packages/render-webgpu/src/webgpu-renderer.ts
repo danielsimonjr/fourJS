@@ -243,7 +243,7 @@ import {
   WgpuPipelineMemo,
   createPipelineRequest,
 } from "./wgpu-pipeline-memo.js";
-import { readTexturePixels } from "./wgpu-readback.js";
+import { readTexturePixels, readbackBytesPerRow } from "./wgpu-readback.js";
 import {
   RENDER_TARGET_COLOR_FORMAT,
   RENDER_TARGET_DEPTH_TEXTURE_FORMAT,
@@ -3309,9 +3309,10 @@ export class WebgpuRenderer implements Renderer {
     geometry: CacheableGeometry,
     buffer: WgpuComputeBuffer | null,
     offset = 0,
+    commandCount = 1,
   ): void {
     this.#computeDevice("setIndirectDraw");
-    this.#geometries!.setIndirectDraw(geometry, buffer, offset);
+    this.#geometries!.setIndirectDraw(geometry, buffer, offset, commandCount);
   }
 
   /**
@@ -3442,6 +3443,38 @@ export class WebgpuRenderer implements Renderer {
       this.#particleDepthSources.set(simulation, bound);
     }
     simulation.bindSceneDepth(bound, viewProjection, bias);
+  }
+
+  /** Copies a full depth32float target to GPU storage and returns the 256-byte-aligned row stride in floats. Rows start at the top. */
+  copyDepthToComputeBuffer(
+    target: RenderTarget,
+    destination: WgpuComputeBuffer,
+  ): number {
+    const device = this.#computeDevice("copyDepthToComputeBuffer");
+    const record = this.#renderTargets?.acquire(target);
+    const stride = readbackBytesPerRow(target.width);
+    if (
+      !record?.depthTexture ||
+      record.depthFormat !== RENDER_TARGET_DEPTH_TEXTURE_FORMAT ||
+      !destination.belongsTo(device) ||
+      destination.byteLength < stride * target.height
+    )
+      throw new RangeError(
+        "Depth copy requires a live depth32float target and sufficient storage from this device.",
+      );
+    const encoder = device.createCommandEncoder();
+    if (!encoder.copyTextureToBuffer)
+      throw new FourError(
+        "UNSUPPORTED_GPU_FEATURE",
+        "This device cannot copy depth textures to storage.",
+      );
+    encoder.copyTextureToBuffer(
+      { texture: record.depthTexture, aspect: "depth-only" },
+      { buffer: destination.buffer, bytesPerRow: stride },
+      [target.width, target.height],
+    );
+    device.queue.submit([encoder.finish()]);
+    return stride / 4;
   }
 
   /**

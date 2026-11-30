@@ -17,8 +17,9 @@ export function usdTransform(
   const order = prim.properties.get("xformOpOrder")?.value ?? [];
   if (!Array.isArray(order)) throw new Error("Invalid USD xformOpOrder.");
   const local = new Matrix4();
-  for (const raw of order) {
-    if (raw === "!resetXformStack!") continue;
+  const reset = order.lastIndexOf("!resetXformStack!");
+  for (let i = reset + 1; i < order.length; i++) {
+    const raw = order[i];
     if (typeof raw !== "string") throw new Error("Invalid USD transform name.");
     const name = raw.replace(/^!invert!/, ""),
       op = name.split(":")[1],
@@ -59,7 +60,7 @@ export function usdTransform(
     } else throw new Error("Unsupported USD transform " + name);
     local.multiply(raw !== name ? m.invert() : m);
   }
-  return { local, reset: order.includes("!resetXformStack!") };
+  return { local, reset: reset !== -1 };
 }
 
 /** Compiles ordered attribute time samples once for repeated scene playback. */

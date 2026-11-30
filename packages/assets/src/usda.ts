@@ -101,14 +101,18 @@ export function parseUsda(text: string, budget: ModelBudget): UsdLayer {
     if (type === "uint64" || type === "uint64[]") return "unsigned";
     return undefined;
   }
-  function value(depth: number, integer64?: WideInteger): UsdValue {
+  function value(
+    depth: number,
+    integer64?: WideInteger,
+    arc = false,
+  ): UsdValue {
     if (depth > 128 || !token) fail("Invalid USDA value nesting.");
     budget.take(16);
     if (token === "[" || token === "(") {
       const end = next() === "[" ? "]" : ")";
       const result: UsdValue[] = [];
       while (String(token) !== end) {
-        result.push(value(depth + 1, integer64));
+        result.push(value(depth + 1, integer64, arc));
         if (String(token) === ",") next();
       }
       next();
@@ -132,11 +136,34 @@ export function parseUsda(text: string, budget: ModelBudget): UsdLayer {
       const numeric = Number(n);
       return Number.isSafeInteger(numeric) ? numeric : n;
     }
-    if (t.startsWith("@") && token.startsWith("<"))
-      return new Map<string, UsdValue>([
-        ["assetPath", literal(t)],
-        ["primPath", literal(next())],
-      ]);
+    if (arc && (t.startsWith("@") || t.startsWith("<"))) {
+      const file = t.startsWith("@") ? literal(t) : "";
+      const target = t.startsWith("<")
+        ? literal(t)
+        : token.startsWith("<")
+          ? literal(next())
+          : "";
+      if (token === "(") {
+        const params = fields("(", ")", depth + 1);
+        const map = new Map<string, UsdValue>([
+          ["assetPath", file],
+          ["primPath", target],
+          [
+            "layerOffset",
+            [params.get("offset") ?? 0, params.get("scale") ?? 1],
+          ],
+        ]);
+        if (params.has("customData"))
+          map.set("customData", params.get("customData")!);
+        return map;
+      }
+      if (file && target)
+        return new Map<string, UsdValue>([
+          ["assetPath", file],
+          ["primPath", target],
+        ]);
+      return file || target;
+    }
     if (t === "true" || t === "false") return t === "true";
     if (t === "None") return null;
     return /^[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?$/i.test(t)
@@ -159,7 +186,14 @@ export function parseUsda(text: string, budget: ModelBudget): UsdLayer {
       if (!key || !token) fail("Incomplete USDA metadata.");
       if (key.endsWith(":")) key = key.slice(0, -1);
       else expect("=");
-      result.set(key, value(depth, declared ?? integer64));
+      result.set(
+        key,
+        value(
+          depth,
+          declared ?? integer64,
+          ["references", "payload", "subLayers"].includes(key),
+        ),
+      );
       if (String(token) === ",") next();
     }
     next();
