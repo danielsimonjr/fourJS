@@ -1,3 +1,4 @@
+import { createSceneLights } from "@fourjs/render";
 import { expect, it, vi } from "vitest";
 import {
   registerGlVarianceShadows,
@@ -17,14 +18,19 @@ it("extends the registered shadow atlas and uploads or clears the per-view filte
   expect(source).toContain("filteredShadowVisibility(c.xy");
   const location = {},
     gl = { getUniformLocation: () => location, uniform3fv: vi.fn() };
-  const upload = varianceReceiver!.bind(gl, {});
+  const atlas = vi.fn();
+  const upload = varianceReceiver!.bind(gl, {}, atlas);
+  const lights = createSceneLights();
   const active = Float32Array.of(3, 0.001, 0.2);
-  upload(active);
-  upload();
+  lights.varianceShadows = active;
+  upload(lights);
+  delete lights.varianceShadows;
+  upload(lights);
+  expect(atlas).toHaveBeenCalledTimes(2);
   expect(gl.uniform3fv.mock.calls).toEqual([
     [location, active],
     [location, new Float32Array(3)],
   ]);
-  varianceReceiver!.bind({ ...gl, getUniformLocation: () => null }, {})();
+  varianceReceiver!.bind({ ...gl, getUniformLocation: () => null }, {})(lights);
   expect(gl.uniform3fv).toHaveBeenCalledTimes(2);
 });

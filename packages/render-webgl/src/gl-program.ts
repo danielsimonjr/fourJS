@@ -1534,12 +1534,8 @@ export class ShadowUniforms {
 
   readonly #locations: readonly GlUniformLocation[];
 
-  /**
-   * The atlas uniform locations, or `null` for a program compiled without
-   * `registerGlShadowAtlas()` — such a program is a single-map receiver and
-   * ignores `lights.shadowExtended`.
-   */
-  readonly #atlas: ((lights: SceneLights) => void) | undefined;
+  /** Uploads uniforms for the atlas and variance extensions registered on this program. */
+  readonly #extended: ((lights: SceneLights) => void) | undefined;
 
   /** CPU mirror of `useShadow`, seeded at GL's initial value. */
   #receiving = false;
@@ -1549,7 +1545,6 @@ export class ShadowUniforms {
 
   /** Whether the sampler unit has been uploaded; see {@link LitProgram.setFeatures}. */
   #samplerUploaded = false;
-  readonly #variance: ((filter?: Float32Array) => void) | undefined;
 
   private constructor(
     gl: WebglContext,
@@ -1560,8 +1555,7 @@ export class ShadowUniforms {
     this.#program = program;
     this.#gl = gl;
     this.#locations = locations;
-    this.#atlas = atlas;
-    this.#variance = varianceReceiver?.bind(gl, program);
+    this.#extended = varianceReceiver?.bind(gl, program, atlas) ?? atlas;
   }
 
   /**
@@ -1605,7 +1599,6 @@ export class ShadowUniforms {
       this.#samplerUploaded = true;
     }
     if (!lights.hasShadow) return;
-    this.#variance?.(lights.varianceShadows);
     matrixScratch.set(lights.shadowMatrix.elements);
     gl.uniformMatrix4fv(this.#locations[2], false, matrixScratch);
     gl.uniform1f(this.#locations[3], lights.shadowBias);
@@ -1615,7 +1608,7 @@ export class ShadowUniforms {
     // anything else — and `hasShadow` is only true for a light carrying a valid
     // record, so this cannot divide by zero on the path that reaches it.
     gl.uniform1f(this.#locations[5], 1 / lights.shadowMapSize);
-    this.#atlas?.(lights);
+    this.#extended?.(lights);
   }
 
   /**

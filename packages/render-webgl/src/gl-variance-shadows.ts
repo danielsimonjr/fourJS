@@ -25,10 +25,12 @@ float filteredShadowVisibility(vec2 uv, vec2 stepSize, vec2 lo, vec2 hi, float r
 export function registerGlVarianceShadows(): void {
   const disabled = new Float32Array(3);
   setVarianceReceiver({
-    bind(gl, program) {
+    bind(gl, program, atlas) {
       const location = gl.getUniformLocation(program, "varianceFilter");
-      return (params) => {
-        if (location) gl.uniform3fv(location, params ?? disabled);
+      return (lights) => {
+        atlas?.(lights);
+        if (location)
+          gl.uniform3fv(location, lights.varianceShadows ?? disabled);
       };
     },
     shader: (source) =>
