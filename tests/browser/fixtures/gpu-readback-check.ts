@@ -220,6 +220,19 @@ export function registerGpuReadbackTest(): void {
     expect(result.thick[2]).toBe(0);
     expect(result.blocked).toEqual([0, 0, 0]);
   });
+  test("authored signed tangent frames orient base and clearcoat normals", async ({
+    page,
+  }, info) => {
+    const r = await page.evaluate(
+      (b) => window.fourNormalFramesProbe!(b as "webgl" | "webgpu"),
+      info.project.name === "webgpu" ? "webgpu" : "webgl",
+    );
+    expect(Math.abs(r.authored - r.derivative)).toBeLessThanOrEqual(2);
+    expect(r.authored).toBeGreaterThan(r.turned + 10);
+    expect(r.mirrored).toBeGreaterThan(r.flipped + 15);
+    expect(r.coatMirrored).toBeGreaterThan(r.coatFlipped + 10);
+    expect(Math.abs(r.coatDerivative - r.coatAuthored)).toBeLessThanOrEqual(2);
+  });
   test("anisotropy rotates directional GGX highlights with mapped tangent vectors", async ({
     page,
   }, info) => {

@@ -257,19 +257,12 @@ export function surfaceBindingWgsl(
 }
 
 /** `gl-standard.ts`'s `mappedNormal`, ported (derivatives passed in, uniform flow). */
-const MAPPED_NORMAL_WGSL = `fn mappedNormal(n : vec3<f32>, dpdxV : vec3<f32>, dpdyV : vec3<f32>, duvdx : vec2<f32>, duvdy : vec2<f32>, sampled: vec3<f32>, scale:f32) -> vec3<f32> {
-  let tangent = cross(dpdyV, n) * duvdx.x + cross(n, dpdxV) * duvdy.x;
-  let bitangent = cross(dpdyV, n) * duvdx.y + cross(n, dpdxV) * duvdy.y;
-  let frameLength = max(dot(tangent, tangent), dot(bitangent, bitangent));
-  if (frameLength <= 1e-20) {
-    return n;
-  }
-  var sampleNormal = sampled * 2.0 - vec3<f32>(1.0);
-  sampleNormal = vec3<f32>(sampleNormal.xy * scale, sampleNormal.z);
-  let invFrame = inverseSqrt(frameLength);
-  let perturbed = mat3x3<f32>(tangent * invFrame, bitangent * invFrame, n) * sampleNormal;
-  let magnitude = length(perturbed);
-  return select(n, perturbed / magnitude, magnitude > 1e-10);
+const MAPPED_NORMAL_WGSL = `fn mappedNormal(n:vec3<f32>,authored:vec4<f32>,dx:vec3<f32>,dy:vec3<f32>,ux:vec2<f32>,uy:vec2<f32>,sampled:vec3<f32>,scale:f32,flipY:bool)->vec3<f32>{
+  let frame=surfaceTangent(n,authored,dx,dy,ux,uy);
+  if(frame.w==0.0){return n;}
+  let sampledNormal=sampled*2.0-vec3<f32>(1.0);
+  let result=scale*(frame.xyz*sampledNormal.x+cross(n,frame.xyz)*frame.w*select(1.0,-1.0,flipY)*sampledNormal.y)+n*sampledNormal.z;
+  return select(n,normalize(result),dot(result,result)>1e-20);
 }`;
 
 /** Byte offset of `StandardUniforms.viewProjection` — shared with `DrawUniforms`. */
@@ -513,8 +506,7 @@ ${environment ? ENVIRONMENT_WGSL : ""}
 
 ${IRIDESCENCE_WGSL}
 
-fn anisotropyFrame(n:vec3<f32>,authored:vec4<f32>,dx:vec3<f32>,dy:vec3<f32>,ux:vec2<f32>,uy:vec2<f32>,sampleValue:vec3<f32>,factors:vec4<f32>)->vec4<f32>{
-  if(factors.x<=0.0){return vec4<f32>(0.0);}
+fn surfaceTangent(n:vec3<f32>,authored:vec4<f32>,dx:vec3<f32>,dy:vec3<f32>,ux:vec2<f32>,uy:vec2<f32>)->vec4<f32>{
   var t = authored.xyz-n*dot(n,authored.xyz);
   var handed=authored.w;
   if(dot(t,t)<1e-10){
@@ -522,10 +514,16 @@ fn anisotropyFrame(n:vec3<f32>,authored:vec4<f32>,dx:vec3<f32>,dy:vec3<f32>,ux:v
     t=(dx*uy.y-dy*ux.y)*sign(determinantUV);
     t=t-n*dot(t,n);
     handed=sign(determinantUV*dot(cross(dx,dy),n));
-    if(dot(t,t)<1e-10){ t=cross(n,select(vec3<f32>(0,1,0),vec3<f32>(0,0,1),abs(n.z)<0.9)); handed=1.0; }
+
   }
-  t=normalize(t);
-  var b=cross(n,t)*handed;
+  if(dot(t,t)<1e-10){return vec4<f32>(0.0);}
+  return vec4<f32>(normalize(t),handed);
+}
+fn anisotropyFrame(n:vec3<f32>,authored:vec4<f32>,dx:vec3<f32>,dy:vec3<f32>,ux:vec2<f32>,uy:vec2<f32>,sampleValue:vec3<f32>,factors:vec4<f32>)->vec4<f32>{
+  if(factors.x<=0.0){return vec4<f32>(0.0);}
+  var frame=surfaceTangent(n,authored,dx,dy,ux,uy);
+  if(frame.w==0.0){frame=vec4<f32>(normalize(cross(n,select(vec3<f32>(0,1,0),vec3<f32>(0,0,1),abs(n.z)<0.9))),1.0);}
+  let t=frame.xyz; let b=cross(n,t)*frame.w;
   var dir=sampleValue.rg*2.0-vec2<f32>(1.0);
   if(dot(dir,dir)<1e-6){dir=vec2<f32>(1.0,0.0);}
   if(factors.w<0.0){dir.y=-dir.y;}
@@ -704,15 +702,15 @@ ${
   let coatUv=${uv(9)};
   let coatDx=dpdx(coatUv); let coatDy=dpdy(coatUv);
   let coatSample=textureSampleGrad(clearcoatNormalTexture,clearcoatNormalSampler,coatUv,coatDx,coatDy).xyz;
-  if (draw.coat.w > 0.0 && normalLength > 0.0) {
-    coatNormal = mappedNormal(coatNormal, wpdx, wpdy, coatDx, coatDy, coatSample, draw.coat.z);
+  if ((u32(draw.coat.w)&1u)!=0u && normalLength > 0.0) {
+    coatNormal = mappedNormal(coatNormal, ${surface.anisotropyFrame === "tangent" ? "input.tangent" : "vec4<f32>(0.0)"}, wpdx, wpdy, coatDx, coatDy, coatSample, draw.coat.z,(u32(draw.coat.w)&4u)!=0u);
   }`
       : ""
   }${
     surface.normal
       ? `
   if (normalLength > 0.0) {
-    nHemi = mappedNormal(nHemi, wpdx, wpdy, uvdx, uvdy, textureSampleGrad(normalTexture,surfaceSampler,${uv(3)},uvdx,uvdy).xyz,1.0+draw.surface.z);
+    nHemi = mappedNormal(nHemi, ${surface.anisotropyFrame === "tangent" ? "input.tangent" : "vec4<f32>(0.0)"}, wpdx, wpdy, uvdx, uvdy, textureSampleGrad(normalTexture,surfaceSampler,${uv(3)},uvdx,uvdy).xyz,1.0+draw.surface.z,(u32(draw.coat.w)&2u)!=0u);
   }`
       : ""
   }${
