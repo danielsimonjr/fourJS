@@ -589,6 +589,16 @@ writeThreeCamera exports a native perspective or orthographic camera hierarchy t
 
 Three shader node JSON can be imported with `parseThreeShaderNode(input, builder)`. The result exposes the native expression, its initial uniform values and the mapping from authored uniform UUIDs to update names. `parseThreeMaterial` and `parseThreeObject` accept supported MeshBasicNodeMaterial color and opacity graphs. A shared uniform remains linked across materials within the same imported scene. [Loader module inventory and supported nodes](../../docs/guides/three-loader-modules.md)
 
+`writeThreeObject(root)` exports static scene, group, bone, camera and mesh hierarchies for Three.js ObjectLoader. Meshes retain their local matrices, layers, grouped material slots and shared geometry and material identities. The default material conversion covers basic color and standard metallic/roughness surfaces. For authored shader or texture state, pass a `material` writer with Three texture and image tables. Native components and render-only root settings are outside the Three document format. Skeletal deformation and lights need separate export support.
+
+### Detailed skyscrapers
+
+`createSkyscraper({seed: 12, totalHeight: 60})` builds a native mesh with nine physical material zones. Its chamfered footprint, whole-floor tiers, setbacks and projecting piers determine the window runs. The base can have individual storefronts and awnings or a two-storey arcade with open arches. Air conditioners, cornices and crown finials are geometry. Call `building.dispose()` to release the generated mesh, geometry, textures and materials.
+
+Pass one of the city generator's shape records as the building options and position the result at the corresponding lot center. `skyscraperGeometry(options)` from `@fourjs/geometry` exposes the triangles, draw groups and native `partId`, `roomCenter`, and `roomSize` attributes for custom shaders.
+
+The standard facade uses a seed-selected stone palette, tiled masonry and native normal maps. Glazing uses r187's averaged-room color and lamp selection. The `interiors: false` option keeps rooms dark, and `relief: false` removes the masonry normal map. The distant material uses baked masonry detail. The reference shader's view-dependent furnished rooms and world-space soot are outside this implementation.
+
 `writeThreeObject(root)` exports static scene, group, bone, camera and mesh hierarchies for Three.js ObjectLoader. Meshes retain their local matrices, layers, grouped material slots and shared geometry and material identities. The default material conversion covers basic color and standard metallic/roughness surfaces. For authored shader or texture state, pass a `material` writer with Three texture and image tables. Native components and render-only root settings are outside the Three document format. Skinned meshes retain skeleton resources, bone references and bind frames. Imported instance sets retain their live matrices, linear colors and shared material slots.
 
 The `fourJS/geometry` entry point includes `streetlightGeometry`, `trafficlightGeometry`, `trashcanGeometry`, `benchGeometry` and `hydrantGeometry` for the matching `generateCity` placement streams. Each indexed mesh carries a per-vertex `partId` region for caller-defined shading and owns its geometry buffers.

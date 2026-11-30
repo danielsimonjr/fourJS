@@ -298,3 +298,4 @@ export {
   type GeneratedTerrain,
 } from "./terrain-generator.js";
 export { generateCity, type CityOptions } from "./city-layout.js";
+export { skyscraperGeometry, type SkyscraperOptions } from "./skyscraper.js";
