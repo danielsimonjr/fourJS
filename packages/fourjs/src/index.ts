@@ -198,6 +198,10 @@ export {
 } from "./webgpu-visibility-pass.js";
 export { WebgpuDepthPyramid } from "./webgpu-depth-pyramid.js";
 export { CurveFlow, type CurveFlowOptions } from "./curve-flow.js";
+export {
+  InstancedCurveFlow,
+  type InstancedCurveFlowOptions,
+} from "./instanced-curve-flow.js";
 
 export type {
   WebXRView,
