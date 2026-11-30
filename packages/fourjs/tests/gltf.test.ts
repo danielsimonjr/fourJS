@@ -671,6 +671,30 @@ describe("instantiateGltf: skins (§54)", () => {
     );
   });
 
+  it("binds shared skinned meshes to each scene's own animated joints", async () => {
+    const asset = await parse(
+      skinnedDocument((doc) => {
+        doc["scenes"] = [{ nodes: [0, 1] }, { nodes: [1, 0] }];
+        doc["scene"] = 1;
+      }),
+    );
+    const instance = instantiateGltf(asset);
+    const first = instance.getSceneAnimationTarget(0),
+      second = instance.getSceneAnimationTarget(1);
+    const a = first.nodes[0] as Mesh<StandardMaterial>,
+      b = second.nodes[0] as Mesh<StandardMaterial>;
+    expect(a.bindGeometry).toBe(b.bindGeometry);
+    expect(a.material).toBe(b.material);
+    expect(a.skeleton?.bones[1]).toBe(first.nodes[2]);
+    expect(b.skeleton?.bones[1]).toBe(second.nodes[2]);
+    const mixer = new AnimationMixer(first);
+    mixer.play(instance.animations[0]);
+    mixer.advance(1);
+    expect(first.nodes[2].transform.rotation.z).toBeCloseTo(Math.SQRT1_2);
+    expect(second.nodes[2].transform.rotation.z).toBe(0);
+    asset.dispose();
+  });
+
   it("defaults missing inverse binds to the identity", async () => {
     const asset = await parse(
       skinnedDocument((c) => {

@@ -202,6 +202,10 @@ export interface GltfInstance {
   readonly cameras: readonly Camera[];
   /** Every scene, in file order, each a `Group` over its root nodes. */
   readonly scenes: readonly Group[];
+  /** File-wide animation target with shared nodes and morph weights rebound to their copies in this scene. */
+  getSceneAnimationTarget(
+    sceneIndex: number,
+  ): Pick<GltfInstance, "nodes" | "morphWeights">;
   /**
    * The instantiated nodes, index-aligned with the file's `nodes` array —
    * the array every loaded clip's track paths index, and therefore the
@@ -460,10 +464,19 @@ function instantiateCamera(record: GltfCameraRecord): Camera {
  * wrong if nobody says so.
  *
  * @param asset - A loaded, undisposed glTF asset.
+ * @param options - Optional bound on additional live nodes created for repeated scene roots.
  * @returns The instantiated scene content.
  * @throws FourError `INVALID_APPLICATION_STATE` for a disposed asset.
  */
-export function instantiateGltf(asset: GltfAsset): GltfInstance {
+export function instantiateGltf(
+  asset: GltfAsset,
+  options: { maximumSceneCopies?: number } = {},
+): GltfInstance {
+  let remainingCopies = options.maximumSceneCopies ?? 100_000;
+  if (!Number.isSafeInteger(remainingCopies) || remainingCopies < 0)
+    throw new RangeError(
+      "maximumSceneCopies must be a nonnegative safe integer.",
+    );
   if (asset.isDisposed) {
     throw new FourError(
       "INVALID_APPLICATION_STATE",
@@ -622,15 +635,10 @@ export function instantiateGltf(asset: GltfAsset): GltfInstance {
   }
 
   // --- nodes, one engine node per glTF node (module header) -------------
-  const nodes: Node[] = [];
   const cameras: Camera[] = [];
-  const morphWeights: (Float32Array | null)[] = [];
-  const morphTargetIndices: (ReadonlyMap<string, number> | null)[] = [];
   const namesByMesh = new Map<number, ReadonlyMap<string, number>>();
-  /** The meshes each node carries, for skeleton assignment below. */
-  const nodeMeshes: (Mesh<StandardMaterial> | GaussianSplatMesh)[][] = [];
   const tintedMaterials = new Map<string, StandardMaterial>();
-  for (let i = 0; i < asset.nodes.length; i += 1) {
+  const buildNode = (i: number) => {
     const record = asset.nodes[i];
     const skinned = record.skin !== null;
     const buildMeshes = (): (Mesh<StandardMaterial> | GaussianSplatMesh)[] => {
@@ -724,7 +732,7 @@ export function instantiateGltf(asset: GltfAsset): GltfInstance {
       record.camera === undefined
         ? null
         : instantiateCamera(asset.cameras[record.camera]);
-    if (camera) cameras.push(camera);
+
     const meshes = buildMeshes();
     let node: Node;
     if (jointNodes.has(i)) {
@@ -776,7 +784,7 @@ export function instantiateGltf(asset: GltfAsset): GltfInstance {
         mesh.addComponent(new MorphWeights(sharedWeights));
       }
     }
-    morphWeights.push(sharedWeights ?? null);
+
     let indices: ReadonlyMap<string, number> | undefined;
     if (sharedWeights && record.mesh !== null) {
       indices = namesByMesh.get(record.mesh);
@@ -797,7 +805,7 @@ export function instantiateGltf(asset: GltfAsset): GltfInstance {
         indices = lookup;
       }
     }
-    morphTargetIndices.push(indices ?? null);
+
     if (record.matrix !== null) {
       matrixScratch
         .fromArray(record.matrix)
@@ -824,12 +832,27 @@ export function instantiateGltf(asset: GltfAsset): GltfInstance {
         record.scale[2],
       );
     }
-    nodes.push(node);
-    nodeMeshes.push(meshes);
-  }
+    return {
+      node,
+      meshes,
+      weights: sharedWeights ?? null,
+      indices: indices ?? null,
+      camera,
+    };
+  };
+  const records = asset.nodes.map((_, index) => buildNode(index));
+  type InstanceNode = (typeof records)[number];
+  const nodes = records.map((record) => record.node);
+  const morphWeights = records.map((record) => record.weights);
+  const morphTargetIndices = records.map((record) => record.indices);
+  for (const { camera } of records) if (camera) cameras.push(camera);
 
   // --- hierarchy, in file order (§33) -----------------------------------
-  for (let i = 0; i < asset.nodes.length; i += 1) {
+  function attachChildren(
+    i: number,
+    node: Node,
+    at: (index: number) => InstanceNode,
+  ): void {
     const record = asset.nodes[i];
     const extras = record.extras;
     if (
@@ -839,7 +862,7 @@ export function instantiateGltf(asset: GltfAsset): GltfInstance {
       "pivot" in extras
     ) {
       const pivot = extras.pivot;
-      const child = nodes[record.children[0]];
+      const child = at(record.children[0]).node;
       const offset = child.transform.position;
       // The r187 exporter wraps a pivoted object in a container and moves its
       // contents by -pivot. A generic application-defined pivot has no such contract.
@@ -850,54 +873,104 @@ export function instantiateGltf(asset: GltfAsset): GltfInstance {
         pivot[1] === -offset.y &&
         pivot[2] === -offset.z
       ) {
-        const transform = nodes[i].transform;
+        const transform = node.transform;
         transform.pivot.set(-offset.x, -offset.y, -offset.z);
         transform.position.sub(transform.pivot);
         offset.set(0, 0, 0);
       }
     }
     for (const child of record.children) {
-      nodes[i].add(nodes[child]);
+      node.add(at(child).node);
     }
   }
 
-  // --- skins: one Skeleton per skin per instantiation -------------------
-  const skeletons: Skeleton[] = [];
-  for (const skin of asset.skins) {
-    const bones: Bone[] = [];
-    for (const joint of skin.joints) {
-      // Parse guarantees every skin joint instantiated as a Bone above (and
-      // `Skeleton`'s constructor re-checks with `instanceof`).
-      bones.push(nodes[joint]);
-    }
-    skeletons.push(new Skeleton(bones, skin.inverseBindMatrices ?? undefined));
-  }
-  for (let i = 0; i < asset.nodes.length; i += 1) {
+  const original = (i: number) => records[i];
+  for (let i = 0; i < records.length; i++)
+    attachChildren(i, nodes[i], original);
+
+  function bindSkin(
+    i: number,
+    at: (index: number) => InstanceNode,
+    cache: Map<number, Skeleton>,
+  ): void {
     const skin = asset.nodes[i].skin;
-    if (skin === null) {
-      continue;
+    if (skin === null) return;
+    let skeleton = cache.get(skin);
+    if (!skeleton) {
+      const { joints, inverseBindMatrices } = asset.skins[skin];
+      skeleton = new Skeleton(
+        joints.map((j) => at(j).node),
+        inverseBindMatrices ?? undefined,
+      );
+      cache.set(skin, skeleton);
     }
-    for (const mesh of nodeMeshes[i]) {
-      // A node can also contain unweighted primitives, which retain bind geometry.
-      if (mesh.bindGeometry.joints === undefined) continue;
-      mesh.skeleton = skeletons[skin];
-    }
+    for (const mesh of at(i).meshes)
+      if (mesh.bindGeometry.joints !== undefined) mesh.skeleton = skeleton;
   }
+  const originalSkins = new Map<number, Skeleton>();
+  for (let i = 0; i < records.length; i++) bindSkin(i, original, originalSkins);
 
-  // --- scenes ------------------------------------------------------------
-  const scenes: Group[] = [];
-  for (const sceneRecord of asset.scenes) {
+  const scenes = asset.scenes.map((scene) => {
     const group = new Group();
-    group.name = sceneRecord.name;
-    for (const root of sceneRecord.nodes) {
-      group.add(nodes[root]);
+    group.name = scene.name;
+    return group;
+  });
+  const sceneCopies = new Map<number, Map<number, InstanceNode>>();
+  // Keep the default scene directly addressable through the instance's node array.
+  const order = scenes.map((_, i) => i);
+  if (asset.defaultScene !== null && asset.defaultScene !== 0) {
+    order.splice(asset.defaultScene, 1);
+    order.unshift(asset.defaultScene);
+  }
+  for (const sceneIndex of order) {
+    const roots = asset.scenes[sceneIndex].nodes;
+    const pending = roots.filter((root) => nodes[root].parent !== null);
+    const copies = new Map<number, InstanceNode>();
+    const at = (i: number) => copies.get(i) ?? records[i];
+    while (pending.length) {
+      const i = pending.pop()!;
+      // Include engine children emitted for primitives, instances, cameras and lights.
+      const emitted =
+        1 + records[i].node.children.length - asset.nodes[i].children.length;
+      if (emitted > remainingCopies)
+        throw new RangeError(
+          "Repeated glTF scene roots exceed maximumSceneCopies.",
+        );
+      remainingCopies -= emitted;
+      copies.set(i, buildNode(i));
+      for (const child of asset.nodes[i].children) pending.push(child);
     }
-    scenes.push(group);
+    if (copies.size) {
+      sceneCopies.set(sceneIndex, copies);
+      for (const [i, copy] of copies) attachChildren(i, copy.node, at);
+      const skins = new Map<number, Skeleton>();
+      // A fresh mesh can use joints in a different root of this scene.
+      const visit = [...roots];
+      while (visit.length) {
+        const i = visit.pop()!;
+        bindSkin(i, at, skins);
+        for (const child of asset.nodes[i].children) visit.push(child);
+      }
+    }
+    for (const root of roots) scenes[sceneIndex].add(at(root).node);
   }
 
   return {
     scene: asset.defaultScene === null ? null : scenes[asset.defaultScene],
     scenes,
+    getSceneAnimationTarget(sceneIndex) {
+      if (!scenes[sceneIndex])
+        throw new RangeError("Unknown glTF scene index.");
+      const copies = sceneCopies.get(sceneIndex);
+      if (!copies) return { nodes, morphWeights };
+      const sceneNodes = nodes.slice(),
+        sceneWeights = morphWeights.slice();
+      for (const [i, copy] of copies) {
+        sceneNodes[i] = copy.node;
+        sceneWeights[i] = copy.weights;
+      }
+      return { nodes: sceneNodes, morphWeights: sceneWeights };
+    },
     cameras,
     nodes,
     materials,
