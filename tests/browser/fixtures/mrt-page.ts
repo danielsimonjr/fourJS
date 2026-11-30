@@ -57,3 +57,120 @@ declare global {
   }
 }
 window.probeMrt = probeMrt;
+
+import { Texture, TextureSliceTarget } from "@fourjs/render";
+import {
+  copyWebglTextureSlice,
+  readWebglTextureSlice,
+  renderWebglTextureSlice,
+} from "@fourjs/render-webgl";
+import {
+  copyWebgpuTextureSlice,
+  readWebgpuTextureSlice,
+  renderWebgpuTextureSlice,
+} from "@fourjs/render-webgpu";
+import { planeGeometry } from "@fourjs/geometry";
+import { UnlitMaterial } from "@fourjs/materials";
+import { Mesh } from "@fourjs/render";
+import {
+  OrthographicCamera,
+  Scene,
+  createFullscreenViewport,
+  resolveWorldTransforms,
+} from "@fourjs/scene";
+
+/** Renders normal scene geometry into a selected mip slice and reads neighboring native storage. */
+async function probeSlice(
+  backend: "webgl" | "webgpu",
+  kind: "array" | "srgb" | "3d",
+) {
+  const renderer =
+    backend === "webgl" ? new WebglRenderer() : new WebgpuRenderer();
+  const dimension = kind === "srgb" ? "array" : kind;
+  const volume = dimension === "3d",
+    half = volume;
+  const texture = new Texture({
+    width: 4,
+    height: 4,
+    depth: 4,
+    dimension,
+    colorSpace: kind === "srgb" ? "srgb" : "linear",
+    format: half ? "rgba16float" : "rgba8unorm",
+    mipmaps: true,
+    filter: "nearest",
+  });
+  const target = new TextureSliceTarget({ texture, layer: 0 });
+  const geo = planeGeometry({ width: 2, height: 1 }),
+    mat = new UnlitMaterial({ color: [half ? 2 : 0.5, 0, 0, 1] });
+  const read = async (layer: number, mipLevel = 0) => {
+    const slice = { texture, layer, mipLevel };
+    const data =
+      renderer instanceof WebglRenderer
+        ? readWebglTextureSlice(renderer, slice)
+        : await readWebgpuTextureSlice(renderer, slice);
+    return Array.from(half ? new Float32Array(data) : new Uint8Array(data));
+  };
+  const copy = (source: RenderTarget, layer: number, mipLevel: number) => {
+    if (renderer instanceof WebglRenderer)
+      copyWebglTextureSlice(renderer, source, { texture, layer, mipLevel });
+    else copyWebgpuTextureSlice(renderer, source, { texture, layer, mipLevel });
+  };
+  try {
+    await renderer.initialize({ canvas: document.createElement("canvas") });
+    const scene = new Scene(),
+      camera = new OrthographicCamera({
+        left: -1,
+        right: 1,
+        bottom: -1,
+        top: 1,
+        near: 0.1,
+        far: 10,
+      }),
+      mesh = new Mesh(geo, mat);
+    camera.position.z = 2;
+    mesh.position.y = 0.5;
+    camera.updateProjectionMatrix();
+    scene.add(camera, mesh);
+    resolveWorldTransforms(scene);
+    const views = [
+      {
+        ...createFullscreenViewport(camera),
+        clearColor: [0, 0, 0, 0] as [number, number, number, number],
+      },
+    ];
+    const render = () => {
+      if (renderer instanceof WebglRenderer)
+        renderWebglTextureSlice(renderer, scene, views, target);
+      else renderWebgpuTextureSlice(renderer, scene, views, target);
+    };
+    target.select(2);
+    render();
+    const base = await read(2),
+      untouched = await read(1);
+    target.select(1, 1);
+    mat.color[0] = 0;
+    mat.color[2] = half ? 3 : 1;
+    render();
+    const mip = await read(1, 1);
+    copy(target.surface, 0, 1);
+    return {
+      base,
+      untouched,
+      mip,
+      copy: await read(0, 1),
+      retained: await read(2),
+    };
+  } finally {
+    target.dispose();
+    texture.dispose();
+    geo.dispose();
+    mat.dispose();
+    renderer.dispose();
+  }
+}
+declare global {
+  interface Window {
+    probeSlice: typeof probeSlice;
+  }
+}
+window.probeSlice = probeSlice;

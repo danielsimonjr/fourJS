@@ -476,6 +476,13 @@ export {
 } from "./color-attachments.js";
 
 export {
+  TextureSliceTarget,
+  textureSliceSize,
+  validateTextureSliceCopy,
+  type TextureSlice,
+} from "./texture-slice.js";
+
+export {
   setVarianceShadows,
   type VarianceShadowOptions,
 } from "./variance-shadows.js";

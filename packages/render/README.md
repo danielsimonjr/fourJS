@@ -128,6 +128,27 @@ data. Call `pass.render(renderer, [albedo, position])`, then sample each target'
 Both use bottom-left UV coordinates. Call `pass.dispose()` to release the compiled
 programs. The pass leaves depth and stencil contents available for later rendering.
 
+### Rendering texture array layers and volume slices
+
+Create a `TextureSliceTarget({ texture, layer, mipLevel })` for an RGBA8 or
+RGBA16F array or 3D texture. Call `renderWebglTextureSlice` or
+`renderWebgpuTextureSlice` with the renderer, scene, views, and target. The
+usual scene pipelines render geometry, depth, and transparency. A GPU transfer
+writes the selected color slice. Scene output is converted to sRGB for an
+sRGB texture. Native readback returns bottom-row-first RGBA8 bytes or float32
+HDR components through `readWebglTextureSlice` and `readWebgpuTextureSlice`.
+
+Use `target.select(layer, mipLevel)` to choose another subresource while retaining
+earlier results. Array layer counts stay fixed across mips and volume depth
+halves at each mip. Render each desired mip explicitly. To publish an existing
+render target, including an MRT output, use `copyWebglTextureSlice` or
+`copyWebgpuTextureSlice` with matching dimensions, format and color space.
+The copy preserves encoded sRGB components.
+
+GPU writes leave the CPU texture source intact. Redraw after replacing that
+source, marking it dirty, or restoring a lost GPU context. Disposing the slice
+target releases its staging surfaces. Its texture remains owned by the caller.
+
 ### Variance shadows
 
 Call `registerGlVarianceShadows()` from `@fourjs/render-webgl` or `registerWebgpuVarianceShadows()` from `@fourjs/render-webgpu` before initializing that backend. Select the filter with `setVarianceShadows(scene, { radius: 2, minimumVariance: 0.00002, lightBleedReduction: 0.2 })`. Passing `null` restores 3×3 percentage-closer filtering. WebGL spot, point and cascaded shadow maps also use the existing `registerGlShadowAtlas()` registration.
