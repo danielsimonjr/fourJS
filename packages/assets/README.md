@@ -372,3 +372,5 @@ indices. Binary meshes support 32-bit and 64-bit record offsets and raw or zlib-
 FBX meshes with geometry layers expose `renderGeometry`. Its indexed vertices split at authored normal, UV or colour seams. `controlPoints` maps every split vertex back to its original control point. The native scene consumes the first two named UV sets, supplied normals and linear RGBA vertex colours. `materialIndices` contains one FBX material slot per triangle when the file supplies a material layer.
 
 FBX `morphChannels` associates each mesh ID with its blend-shape channels. Each channel retains its authored percentage and progressive targets. Target positions and available normals are absolute streams aligned with the mesh’s rendered vertices. `instantiateFbx(asset).setMorphPercent(modelId, channelId, percent)` applies a channel across every material draw for that model. Up to four shapes use native geometry morph streams. Larger sets blend on the CPU.
+
+FBX animation stacks expose the first connected layer's transform and blend-shape curves. Tracks retain their target object IDs, scalar values and independent axis times in seconds. Morph curve values use FBX percentages.

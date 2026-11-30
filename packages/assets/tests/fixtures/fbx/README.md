@@ -5,3 +5,5 @@
 The binary [vertex-colored cube](https://github.com/mrdoob/three.js/blob/r187/examples/models/fbx/vCube.fbx) is also from Three.js r187. The corner signatures come from Three.js. Each hashes the unique, lexicographically sorted tuples of position, normal, primary UV and optional linear RGB, rounded to four decimal places. Material IDs and alpha have separate authored tests.
 
 The binary [morph_test model](https://github.com/mrdoob/three.js/blob/r187/examples/models/fbx/morph_test.fbx) is from Three.js r187. Its expected shape signature hashes the sorted unique base-position and relative-position tuples from its Three.js morph buffer, rounded to five decimal places.
+
+The animated world matrices in `animated-world.json` were sampled from the RotationTest take using Three.js r187's AnimationMixer at the listed times in seconds.

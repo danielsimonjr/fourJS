@@ -1,3 +1,4 @@
+import { FbxAnimationTable } from "./fbx-animation.js";
 import { FbxTextureTable } from "./fbx-texture.js";
 import { FbxShapes } from "./fbx-shape.js";
 import {
@@ -81,8 +82,10 @@ export class FbxModelTable {
   }
   readonly edges: [string, string][] = [];
   readonly shapes: FbxShapes;
+  readonly animations: FbxAnimationTable;
   readonly textures: FbxTextureTable;
   constructor(private readonly budget: ModelBudget) {
+    this.animations = new FbxAnimationTable(budget);
     this.shapes = new FbxShapes(budget);
     this.textures = new FbxTextureTable(budget);
   }
@@ -120,8 +123,10 @@ export class FbxModelTable {
     });
   }
   connection(p: string[]) {
-    if (p[0] === "OP" && p.length === 4)
+    if (p[0] === "OP" && p.length === 4) {
+      this.animations.property(p[1], p[2], p[3]);
       this.textures.connect(p[1], p[2], p[3]);
+    }
     if (p[0] !== "OO") return;
     if (p.length !== 3) invalid("Invalid FBX object connection.");
     this.budget.take(64);

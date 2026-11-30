@@ -28,6 +28,7 @@ export interface FbxMesh {
 
 /** Static mesh definitions and scene placements from an FBX 7 document. */
 export interface FbxAsset {
+  readonly animations?: readonly import("./fbx-animation.js").FbxAnimationStack[];
   readonly morphChannels?: ReadonlyMap<string, readonly FbxMorphChannel[]>;
   readonly meshes: readonly FbxMesh[];
   readonly textureBindings: ReadonlyMap<
@@ -220,6 +221,7 @@ export function createFbxLoader(
         return {
           meshes,
           models: table.finish(meshes),
+          animations: table.animations.finish(table.edges),
           materials: table.materials,
           textureBindings: table.textures.finish(),
           morphChannels: table.shapes.resolve(meshes, table.edges),
@@ -237,6 +239,22 @@ export function createFbxLoader(
         reject("Missing FBX Objects.");
       const meshes: FbxMesh[] = [];
       for (const node of objects.children) {
+        if (
+          [
+            "AnimationStack",
+            "AnimationLayer",
+            "AnimationCurveNode",
+            "AnimationCurve",
+          ].includes(node.key)
+        ) {
+          table.animations.resource(
+            node.key,
+            node.values,
+            node.key === "AnimationCurve" ? array(node, "KeyTime") : [],
+            node.key === "AnimationCurve" ? array(node, "KeyValueFloat") : [],
+          );
+          continue;
+        }
         if (node.key === "Texture" || node.key === "Video") {
           const field = (key: string) =>
             node.children.find((n) => n.key === key)?.values[0];
@@ -332,6 +350,7 @@ export function createFbxLoader(
       return {
         meshes,
         models: table.finish(meshes),
+        animations: table.animations.finish(table.edges),
         materials: table.materials,
         textureBindings: table.textures.finish(),
         morphChannels: table.shapes.resolve(meshes, table.edges),

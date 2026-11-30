@@ -1,7 +1,21 @@
+import { bindFbxAnimations, type FbxAnimationTarget } from "./fbx-animation.js";
+import type { AnimationClip } from "@fourjs/animation";
 import { fbxCpuMorph } from "./fbx-cpu-morph.js";
-import {setFbxMorphWeights,type FbxAsset,type FbxModel,type FbxTransform,type FbxMorphChannel,type FbxTexture,type FbxTextureSlot} from "@fourjs/assets";
-import {BufferGeometry, MAX_MORPH_TARGETS} from "@fourjs/geometry";
-import {StandardMaterial,type MaterialTexture,type StandardMaterialOptions} from "@fourjs/materials";
+import {
+  setFbxMorphWeights,
+  type FbxAsset,
+  type FbxModel,
+  type FbxTransform,
+  type FbxMorphChannel,
+  type FbxTexture,
+  type FbxTextureSlot,
+} from "@fourjs/assets";
+import { BufferGeometry, MAX_MORPH_TARGETS } from "@fourjs/geometry";
+import {
+  StandardMaterial,
+  type MaterialTexture,
+  type StandardMaterialOptions,
+} from "@fourjs/materials";
 import { srgbToLinear, Matrix4, Vector3 } from "@fourjs/math";
 import { Mesh } from "@fourjs/render";
 import { Group, MorphWeights } from "@fourjs/scene";
@@ -72,6 +86,8 @@ function localMatrix(
 }
 /** Native static FBX model groups, shared mesh definitions and their owned draw resources. */
 export interface FbxInstance {
+  readonly clips: readonly AnimationClip[];
+  readonly animationTarget: FbxAnimationTarget;
   readonly scene: Group;
   readonly models: ReadonlyMap<string, Group>;
   readonly meshes: readonly Mesh<StandardMaterial>[];
@@ -341,9 +357,17 @@ export function instantiateFbx(
         scene.add(group);
         attach(group, mesh.id, identity);
       }
+    return {
+      scene,
+      models,
+      meshes,
+      materials,
+      setMorphPercent,
+      dispose,
+      ...bindFbxAnimations(asset, models, setMorphPercent),
+    };
   } catch (e) {
     dispose();
     throw e;
   }
-  return { scene, models, meshes, materials, setMorphPercent, dispose };
 }

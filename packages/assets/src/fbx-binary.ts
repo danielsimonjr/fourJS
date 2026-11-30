@@ -91,15 +91,26 @@ export async function binaryFbxMeshes<Mesh>(
       at = end;
     }
   }
-  async function numbers(at: number, end: number, positions: boolean) {
+  async function numbers(
+    at: number,
+    end: number,
+    positions: boolean,
+    ticks = false,
+  ) {
     if (end - at < 13) invalid("Truncated FBX numeric property.");
     const type = String.fromCharCode(view.getUint8(at));
-    if (positions ? type !== "d" && type !== "f" : type !== "i")
+    if (
+      ticks
+        ? type !== "l"
+        : positions
+          ? type !== "d" && type !== "f"
+          : type !== "i"
+    )
       invalid("Invalid FBX numeric property.");
     const count = view.getUint32(at + 1, true),
       encoding = view.getUint32(at + 5, true),
       stored = view.getUint32(at + 9, true);
-    const stride = type === "d" ? 8 : 4,
+    const stride = type === "d" || ticks ? 8 : 4,
       size = count * stride;
     if (
       at + 13 + stored !== end ||
@@ -111,6 +122,10 @@ export async function binaryFbxMeshes<Mesh>(
     const packed = new Uint8Array(bytes, at + 13, stored);
     const raw = encoding ? await inflate(packed, size) : packed;
     const data = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
+    if (ticks)
+      return Float64Array.from({ length: count }, (_, i) =>
+        Number(data.getBigInt64(i * 8, true)),
+      );
     if (!positions)
       return Int32Array.from({ length: count }, (_, i) =>
         data.getInt32(i * 4, true),
@@ -167,6 +182,26 @@ export async function binaryFbxMeshes<Mesh>(
     if (root.key !== "Objects") continue;
     found = true;
     for (const geom of nodes(root.children, root.end)) {
+      if (
+        [
+          "AnimationStack",
+          "AnimationLayer",
+          "AnimationCurveNode",
+          "AnimationCurve",
+        ].includes(geom.key)
+      ) {
+        let times: ArrayLike<number> = [],
+          values: ArrayLike<number> = [];
+        if (geom.key === "AnimationCurve")
+          for (const field of nodes(geom.children, geom.end)) {
+            if (field.key === "KeyTime")
+              times = await numbers(field.props, field.children, true, true);
+            if (field.key === "KeyValueFloat")
+              values = await numbers(field.props, field.children, true);
+          }
+        table.animations.resource(geom.key, scalars(geom), times, values);
+        continue;
+      }
       if (geom.key === "Texture" || geom.key === "Video") {
         const [id] = scalars(geom);
         let relative = "",

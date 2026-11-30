@@ -396,3 +396,5 @@ models reuse the range geometries while resolving their own material connections
 The optional texture resolver on `instantiateFbx` receives each map’s role,
 source filename, embedded content where present, and sampler settings. It can
 supply caller-owned diffuse, emissive, specular, normal and occlusion textures.
+
+Play an FBX take with `new AnimationMixer(instance.animationTarget).play(instance.clips[0])`. Native tracks animate each model's local translation, rotation and scale, and update progressive blend shapes across material ranges. Each instance owns its animation bindings.

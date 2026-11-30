@@ -290,3 +290,5 @@ export {
   createAnimationPathGuide,
   type AnimationPathGuideOptions,
 } from "./animation-path-guide.js";
+
+export type { FbxAnimationTarget } from "./fbx-animation.js";
