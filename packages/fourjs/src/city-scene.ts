@@ -18,6 +18,10 @@ import {
 import { pedestrianGeometry, pedestrianInstances } from "./city-pedestrian.js";
 import { sidewalkGeometry } from "./city-sidewalk.js";
 import { streetTreeGeometry } from "./city-street-tree.js";
+import {
+  mapPersonGeometry,
+  cityPersonMaterial,
+} from "./city-person-surface.js";
 import { cityPropSurface } from "./city-prop-surface.js";
 import { createCityPaving, mapCityPaving } from "./city-paving.js";
 import { createSkyscraper } from "./skyscraper.js";
@@ -127,12 +131,25 @@ export function createCity(
         propMaterial = shaded.material;
       }
     }
+    if (seeds && (surface === "walk" || surface === "stand")) {
+      propMaterial = materialFor?.(surface, colors[surface]);
+      if (!propMaterial) {
+        const mapped = own(mapPersonGeometry(geometry));
+        if (mapped !== geometry) {
+          owned.delete(geometry);
+          geometry.dispose();
+          geometry = mapped;
+        }
+      }
+    }
     for (let i = 0; i < positions.length; i++) {
       const mesh = own(
         new Mesh(
           geometry,
           propMaterial ??
-            material(surface, paints?.[i] ?? colors[surface], geometry),
+            (seeds
+              ? own(cityPersonMaterial(seeds[i], own))
+              : material(surface, paints?.[i] ?? colors[surface], geometry)),
         ),
       );
       mesh.name = surface;

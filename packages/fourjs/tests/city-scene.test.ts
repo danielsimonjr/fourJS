@@ -117,3 +117,33 @@ it("shares role-specific physical maps and preserves the intensities of the two 
     city.dispose();
   }
 });
+
+it("shares the posed pedestrian mesh while keeping distinct seeded clothing and face resources", () => {
+  const city = createCity({
+    seed: 15,
+    lotsX: 2,
+    lotsZ: 1,
+    blocksX: 1,
+    blocksZ: 1,
+  });
+  const walkers = city.root.children
+    .at(-1)!
+    .children.filter((n) => n.name === "walk") as Mesh<StandardMaterial>[];
+  try {
+    expect(walkers.length).toBeGreaterThan(1);
+    const [a, b] = walkers,
+      ta = a.material.map as Texture,
+      tb = b.material.map as Texture;
+    expect(a.geometry).toBe(b.geometry);
+    expect(a.material).not.toBe(b.material);
+    expect(ta.source.width).toBe(128);
+    expect(ta.source.height).toBe(96);
+    expect(a.geometry.uvs1?.length).toBe(2 * a.geometry.vertexCount);
+    expect(ta.source.data).not.toEqual(tb.source.data);
+    city.dispose();
+    expect(ta.disposed).toBe(true);
+    expect(tb.disposed).toBe(true);
+  } finally {
+    city.dispose();
+  }
+});
