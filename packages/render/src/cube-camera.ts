@@ -9,6 +9,7 @@ import {
 } from "@fourjs/scene";
 import type { Renderer } from "./renderer.js";
 import { RenderTarget } from "./render-target.js";
+import { encodeFloat16 } from "./float16.js";
 import { Texture } from "./texture.js";
 
 /** Six 90-degree camera directions and their up vectors in native cube sampling order. */
@@ -25,13 +26,15 @@ const FACES = [
 export interface CubeCameraOptions {
   /** Width and height of one face in texels. Defaults to 128. */
   size?: number;
+  /** Preserve linear HDR radiance in a half-float cube. Defaults to false. */
+  hdr?: boolean;
   /** Near clip distance. Defaults to 0.1. */
   near?: number;
   /** Far clip distance. Defaults to 1000. */
   far?: number;
 }
 
-/** Captures a scene from one position into a reusable, linear RGBA8 cube texture. */
+/** Captures a scene from one position into a reusable, linear cube texture. */
 export class CubeCamera extends Group {
   /** Cube-map face width and height. */
   readonly size: number;
@@ -56,6 +59,7 @@ export class CubeCamera extends Group {
     this.far = options.far ?? 1000;
     this.texture = new Texture({
       dimension: "cube",
+      format: options.hdr ? "rgba16float" : "rgba8unorm",
       width: this.size,
       height: this.size,
       colorSpace: "linear",
@@ -65,6 +69,7 @@ export class CubeCamera extends Group {
       width: 3 * this.size,
       height: 2 * this.size,
       depth: true,
+      format: options.hdr ? "rgba16float" : "rgba8",
       colorSpace: "linear",
     });
     this.cameras = FACES.map(([x, y, z, ux, uy, uz]) => {
@@ -120,25 +125,33 @@ export class CubeCamera extends Group {
       }
       resolveWorldTransforms(root);
       renderer.render(root, this.#views, undefined, this.#target);
-      const pixels = new Uint8Array(await renderer.readPixels(this.#target));
+      const buffer = await renderer.readPixels(this.#target);
+      const hdr = this.#target.format === "rgba16float";
+      const pixels = hdr ? new Float32Array(buffer) : new Uint8Array(buffer);
       if (this.texture.disposed)
         throw new Error("Cube camera disposed during capture.");
       const row = this.size * 4,
         faceBytes = row * this.size;
       if (pixels.length !== 6 * faceBytes)
         throw new RangeError("Incomplete cube camera readback.");
-      const data = new Uint8Array(pixels.length);
+      const data = hdr
+        ? new Uint16Array(pixels.length)
+        : new Uint8Array(pixels.length);
       for (let i = 0; i < 6; i++) {
         const offset = Math.floor(i / 3) * 3 * faceBytes + (i % 3) * row;
         for (let y = 0; y < this.size; y++) {
           const start = offset + y * 3 * row;
-          data.set(
-            pixels.subarray(start, start + row),
-            i * faceBytes + y * row,
-          );
+          const destination = i * faceBytes + y * row;
+          if (hdr) {
+            for (let j = 0; j < row; j++)
+              data[destination + j] = encodeFloat16(pixels[start + j]);
+          } else data.set(pixels.subarray(start, start + row), destination);
         }
       }
-      this.texture.source = { ...this.texture.source, data };
+      this.texture.source = {
+        ...this.texture.source,
+        data: new Uint8Array(data.buffer),
+      };
       return this.texture;
     } finally {
       this.#busy = false;

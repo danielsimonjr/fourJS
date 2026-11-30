@@ -3,6 +3,11 @@ import { decodeFloat16, float16Words } from "./float16.js";
 import { SHADOW_CUBE_FACES } from "./shadow-atlas.js";
 import type { Texture } from "./texture.js";
 
+// Integral of the cube-face solid-angle density from (0,0) to (x,y).
+function area(x: number, y: number): number {
+  return Math.atan2(x * y, Math.sqrt(1 + x * x + y * y));
+}
+
 /** Projects a linear float32 radiance cube or a CPU-backed native cube texture into nine world-space RGB coefficients. */
 export function projectCubeToSH(
   cube:
@@ -13,6 +18,7 @@ export function projectCubeToSH(
         readonly data: Float32Array;
       },
   out = new SphericalHarmonics3(),
+  weighting: "center" | "exact" = "center",
 ): SphericalHarmonics3 {
   const { width: size, height, data } = cube;
   if (
@@ -61,7 +67,14 @@ export function projectCubeToSH(
         // The cube-to-sphere solid-angle Jacobian at the texel centre.
         // The constant texel area cancels in the final 4π normalization.
         const length = direction.length();
-        const weight = 1 / (length * length * length);
+        const half = 1 / size;
+        const weight =
+          weighting === "exact"
+            ? area(s + half, t + half) -
+              area(s - half, t + half) -
+              area(s + half, t - half) +
+              area(s - half, t - half)
+            : 1 / (length * length * length);
         totalWeight += weight;
         direction.scale(1 / length);
         SphericalHarmonics3.getBasisAt(direction, basis);

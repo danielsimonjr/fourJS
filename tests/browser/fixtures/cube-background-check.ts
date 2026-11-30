@@ -189,7 +189,19 @@ export function registerCubeBackgroundTest(): void {
       (b) => window.fourCubeCameraProbe!(b as "webgl" | "webgpu"),
       info.project.name === "webgpu" ? "webgpu" : "webgl",
     );
-    expect(capture).toEqual({
+    const { ambient, near, far, ...image } = capture;
+    for (let c = 0; c < 3; c++)
+      expect(ambient[c]).toBeCloseTo(
+        [2, 1, 0.5][c] * Math.sqrt(4 * Math.PI),
+        3,
+      );
+    // A nearby red plane blocks green HDR radiance from the first probe.
+    expect(near[1]).toBeLessThan(ambient[1] - 0.1);
+    // The plane obscures the -Z hemisphere, leaving a positive green L10 coefficient.
+    expect(near[7]).toBeGreaterThan(0.1);
+    expect(far[1]).toBeGreaterThan(near[1] + 0.1);
+    expect(far[1]).toBeLessThanOrEqual(ambient[1] + 0.001);
+    expect(image).toEqual({
       differences: 0,
       foreground: [255, 0, 0, 255],
       sampled: [255, 0, 0, 255],
