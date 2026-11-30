@@ -104,7 +104,21 @@ async function sample(gpu: boolean) {
         ["mapped", sun, THREE.DoubleSide, 0, 1],
         ["baked", null, THREE.FrontSide, 0, 1],
         ["occluded", sun, THREE.FrontSide, 0, 1],
+        ["normal", sun, THREE.FrontSide, 0, 1],
+        ["normal-back", sun, THREE.BackSide, Math.PI, 1],
+        ["normal-double", sun, THREE.DoubleSide, Math.PI, -1],
+        ["object-normal", sun, THREE.DoubleSide, Math.PI, -1],
+        ["bump", sun, THREE.FrontSide, 0, 1],
+        ["bump-back", sun, THREE.BackSide, Math.PI, 1],
       ] as const) {
+        material.normalMap = lightName.includes("normal") ? maps[1] : null;
+        material.normalMapType =
+          lightName === "object-normal"
+            ? THREE.ObjectSpaceNormalMap
+            : THREE.TangentSpaceNormalMap;
+        material.normalScale.set(0.5, -0.8);
+        material.bumpMap = lightName.includes("bump") ? maps[2] : null;
+        material.bumpScale = 0.75;
         material.lightMap =
           lightName === "baked" || lightName === "occluded" ? maps[0] : null;
         material.lightMapIntensity = 1.75;

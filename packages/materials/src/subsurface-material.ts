@@ -8,7 +8,14 @@ import {
 } from "./node-material-builder.js";
 import { SHADER_LIGHT_SLOTS } from "./shader-graph.js";
 
-type ClassicMap = "map" | "specularMap" | "emissiveMap" | "lightMap" | "aoMap";
+type ClassicMap =
+  | "map"
+  | "specularMap"
+  | "emissiveMap"
+  | "lightMap"
+  | "aoMap"
+  | "normalMap"
+  | "bumpMap";
 
 type RGB = readonly [number, number, number];
 /** Blinn–Phong surface with the r187 direct-light thickness approximation. Colors are linear. */
@@ -37,6 +44,11 @@ export interface ClassicLightingOptions extends MaterialOptions {
   specularMap?: MaterialTexture;
   emissive?: RGB;
   emissiveMap?: MaterialTexture;
+  normalMap?: MaterialTexture;
+  normalSpace?: "object" | "tangent";
+  normalScale?: readonly [number, number];
+  bumpMap?: MaterialTexture;
+  bumpScale?: number;
   lightMap?: MaterialTexture;
   lightMapIntensity?: number;
   aoMap?: MaterialTexture;
@@ -106,15 +118,23 @@ function buildLighting(
     b = xyz(model, 0, 1, 0, 0),
     c = xyz(model, 0, 0, 1, 0),
     bc = b.cross(c);
-  const n = g.attribute("normal");
-  let normal = unit(
-    bc
-      .multiply(n.swizzle("x"))
-      .add(c.cross(a).multiply(n.swizzle("y")))
-      .add(a.cross(b).multiply(n.swizzle("z"))),
-  ).multiply(g.unary("sign", a.dot(bc)));
-  if (classic?.side === "back") normal = normal.negate();
-  if (classic?.side === "double") normal = normal.multiply(g.faceDirection());
+  function worldNormal(n: ShaderExpression) {
+    return unit(
+      bc
+        .multiply(n.swizzle("x"))
+        .add(c.cross(a).multiply(n.swizzle("y")))
+        .add(a.cross(b).multiply(n.swizzle("z"))),
+    ).multiply(g.unary("sign", a.dot(bc)));
+  }
+  const face =
+    classic?.side === "back"
+      ? g.constant(-1)
+      : classic?.side === "double"
+        ? g.faceDirection()
+        : one;
+  let normal = worldNormal(g.attribute("normal"));
+  if (classic?.side === "double" || classic?.side === "back")
+    normal = normal.multiply(face);
   const position = model
     .multiply(g.vec4(g.attribute("position"), one))
     .swizzle("xyz");
@@ -127,14 +147,78 @@ function buildLighting(
       ),
   );
   const albedo = g.uniform("color", "vec3");
-  function sample(slot: ClassicMap) {
+  function coordinates(slot: ClassicMap) {
     const transform = classic?.textureCoordinates?.[slot];
     const uv = transform?.texCoord === 1 ? g.attribute("uv1") : g.uv();
-    if (!transform?.matrix) return g.sampler(slot, uv);
-    const coordinates = g
+    if (!transform?.matrix) return uv;
+    const projected = g
       .constant(Array.from(transform.matrix.elements))
       .multiply(g.vec3(uv, one));
-    return g.sampler(slot, coordinates.swizzle("xy"));
+    return projected.swizzle("xy");
+  }
+  const sample = (slot: ClassicMap) => g.sampler(slot, coordinates(slot));
+  if (classic?.normalMap) {
+    const uv = coordinates("normalMap");
+    const sampled = g
+      .sampler("normalMap", uv)
+      .swizzle("xyz")
+      .multiply(two)
+      .subtract(one);
+    if (classic.normalSpace === "object") {
+      normal = worldNormal(sampled).multiply(face);
+    } else {
+      const dx = position.dFdx(),
+        dy = position.dFdy(),
+        ds = uv.dFdx(),
+        dt = uv.dFdy();
+      const p = dy.cross(normal),
+        q = normal.cross(dx);
+      const tangent = p
+        .multiply(ds.swizzle("x"))
+        .add(q.multiply(dt.swizzle("x")));
+      const bitangent = p
+        .multiply(ds.swizzle("y"))
+        .add(q.multiply(dt.swizzle("y")));
+      const magnitude = tangent.length().max(bitangent.length()).max(epsilon);
+      const scaled = sampled
+        .swizzle("xy")
+        .multiply(g.uniform("normalScale", "vec2"))
+        .multiply(face)
+        .divide(magnitude);
+      normal = unit(
+        tangent
+          .multiply(scaled.swizzle("x"))
+          .add(bitangent.multiply(scaled.swizzle("y")))
+          .add(normal.multiply(sampled.swizzle("z"))),
+      );
+    }
+  } else if (classic?.bumpMap) {
+    const uv = coordinates("bumpMap"),
+      height = g.sampler("bumpMap", uv).swizzle("x");
+    const scale = g.uniform("bumpScale", "float");
+    const dx = g
+      .sampler("bumpMap", uv.add(uv.dFdx()))
+      .swizzle("x")
+      .subtract(height)
+      .multiply(scale);
+    const dy = g
+      .sampler("bumpMap", uv.add(uv.dFdy()))
+      .swizzle("x")
+      .subtract(height)
+      .multiply(scale);
+    const px = unit(position.dFdx()),
+      py = unit(position.dFdy()),
+      r1 = py.cross(normal),
+      r2 = normal.cross(px);
+    // r187 reverses the winding and bump scale for BackSide draws.
+    const sign = classic.side === "double" ? face : one;
+    const det = px.dot(r1).multiply(sign);
+    let gradient = r1
+      .multiply(dx)
+      .add(r2.multiply(dy))
+      .multiply(g.unary("sign", det));
+    if (classic.side === "back") gradient = gradient.negate();
+    normal = unit(normal.multiply(det.abs()).subtract(gradient));
   }
   const texel = map ? sample("map") : undefined;
   const vertex = classic?.vertexColors ? g.attribute("color") : undefined;
@@ -269,6 +353,12 @@ function buildLighting(
             lightMapIntensity: classic.lightMapIntensity ?? 1,
           }),
           ...(classic.aoMap && { aoMapIntensity: classic.aoMapIntensity ?? 1 }),
+          ...(classic.normalMap &&
+            classic.normalSpace !== "object" && {
+              normalScale: classic.normalScale ?? [1, 1],
+            }),
+          ...(classic.bumpMap &&
+            !classic.normalMap && { bumpScale: classic.bumpScale ?? 1 }),
           ...(classic.model === "phong" && { specular, shininess }),
         }
       : {
@@ -284,6 +374,9 @@ function buildLighting(
         },
     textures: {
       ...(map && { map }),
+      ...(classic?.normalMap && { normalMap: classic.normalMap }),
+      ...(classic?.bumpMap &&
+        !classic.normalMap && { bumpMap: classic.bumpMap }),
       ...(classic?.lightMap && { lightMap: classic.lightMap }),
       ...(classic?.aoMap && { aoMap: classic.aoMap }),
       ...(thicknessMap && { thicknessMap }),

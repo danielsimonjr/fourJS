@@ -239,10 +239,13 @@ export function parseThreeMaterial(
     unlit: basic,
   };
   const transforms: Partial<
-    Record<StandardTextureSlot | "lightMap", TextureUvTransform>
+    Record<StandardTextureSlot | "lightMap" | "bumpMap", TextureUvTransform>
   > = {};
   const cache = new Map<string, MaterialTexture>();
-  function bind(slot: StandardTextureSlot | "lightMap", value: unknown) {
+  function bind(
+    slot: StandardTextureSlot | "lightMap" | "bumpMap",
+    value: unknown,
+  ) {
     if (value == null) return;
     if (typeof value !== "string") fail(slot);
     const def = definitions.get(value);
@@ -252,7 +255,7 @@ export function parseThreeMaterial(
     if (texture.disposed || (texture.dimension ?? "2d") !== "2d")
       fail(slot + " texture");
     cache.set(value, texture);
-    config[slot] = texture;
+    if (slot !== "bumpMap") config[slot] = texture;
     const transform = uv(def);
     if (slot !== "lightMap" || classic) {
       if (transform) transforms[slot] = transform;
@@ -260,6 +263,7 @@ export function parseThreeMaterial(
       config.lightMapChannel = transform?.texCoord ?? 0;
       if (transform?.matrix) fail("lightMap transform");
     }
+    return texture;
   }
   bind("map", get("map"));
   if (classic) {
@@ -277,6 +281,12 @@ export function parseThreeMaterial(
       : undefined;
     const shininess = phong ? num("shininess", 30) : undefined;
     if (phong) bind("specularIntensityMap", get("specularMap"));
+    const normalMap = bind("normalMap", get("normalMap")),
+      bumpMap = bind("bumpMap", get("bumpMap"));
+    const normalMapType = num("normalMapType", 0),
+      normalScale = pair(get("normalScale", [1, 1]), "normalScale"),
+      bumpScale = num("bumpScale", 1);
+    if (normalMapType !== 0 && normalMapType !== 1) fail("normalMapType");
     bind("lightMap", get("lightMap"));
     bind("occlusionMap", get("aoMap"));
     const lightMapIntensity = num("lightMapIntensity", 1),
@@ -295,9 +305,16 @@ export function parseThreeMaterial(
         map: transforms.map,
         emissiveMap: transforms.emissiveMap,
         specularMap: transforms.specularIntensityMap,
+        normalMap: transforms.normalMap,
+        bumpMap: transforms.bumpMap,
         aoMap: transforms.occlusionMap,
         lightMap: transforms.lightMap,
       },
+      normalMap,
+      normalSpace: normalMapType === 1 ? "object" : "tangent",
+      normalScale,
+      bumpMap,
+      bumpScale,
       lightMap: config.lightMap ?? undefined,
       aoMap: config.occlusionMap ?? undefined,
       lightMapIntensity,
