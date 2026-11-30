@@ -409,3 +409,10 @@ export {
   writeThreeObject,
   type ThreeSceneWriteOptions,
 } from "./three-scene-writer.js";
+export {
+  streetlightGeometry,
+  trafficlightGeometry,
+  trashcanGeometry,
+  benchGeometry,
+  hydrantGeometry,
+} from "./city-furniture.js";
