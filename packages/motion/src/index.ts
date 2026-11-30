@@ -244,3 +244,4 @@ export {
   constrainCCDRotation,
   type CCDRotationBounds,
 } from "./ccd-joint-rotation.js";
+export { solveCCDPose, type CCDPoseLink } from "./ccd-pose.js";
