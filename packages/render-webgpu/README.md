@@ -45,3 +45,7 @@ For packed indirect draws, the optional fourth argument to `setIndirectDraw` giv
 ### Spatial light probes
 
 Call `registerWebgpuLightProbeGrids()` before initializing the renderer to sample visible scene `LightProbeGrid` volumes in Lambert and Standard materials. A fragment storage buffer holds transformed grid headers and RGB spherical harmonics. Each fragment selects the highest priority containing volume and interpolates its eight surrounding probes. Direct edits to probe coefficients take effect on the next render.
+
+`WebgpuBitonicSort(renderer, input, count, type)` sorts a storage buffer in place in ascending order. Choose `u32`, `i32` or finite `f32` elements. Call `compute()` for the entire network, or `computeStep()` until it returns true. Zero, singleton and non-power-of-two counts are supported. Elements after the selected count are preserved.
+
+`WebgpuCountingSort(renderer, count, binCount)` takes a GPU-generated or uploaded unsigned key buffer in `compute(keys)` and writes sorted source indices to its `order` storage buffer. Keys above the last bin map to that bin. Equal keys have unspecified GPU ordering. `countingSortIndices(keys, binCount)` provides a stable CPU permutation for the same keys. Counts and bin counts are bounded by the portable single-axis dispatch limit of 4,194,240 elements. Both sorters may be reused; calling `dispose()` releases their own scratch and output buffers. Input buffers remain caller-owned.

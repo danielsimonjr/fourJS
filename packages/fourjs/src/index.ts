@@ -388,6 +388,12 @@ export {
   type CssRendererOptions,
 } from "./css-renderer.js";
 
+export { InteractionManager } from "./interaction-manager.js";
+export {
+  InteractiveGroup,
+  type SurfaceInteraction,
+} from "./interactive-group.js";
+
 export {
   parseThreeObject,
   createThreeObjectLoader,
