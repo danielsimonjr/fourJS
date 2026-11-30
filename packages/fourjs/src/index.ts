@@ -285,6 +285,8 @@ export {
   type ColladaMorphInstance,
 } from "./collada.js";
 
+export { instantiateVrml, type VrmlInstance } from "./vrml.js";
+
 export type { ColladaJointControl } from "./collada-joints.js";
 export {
   createKmzSceneLoader,

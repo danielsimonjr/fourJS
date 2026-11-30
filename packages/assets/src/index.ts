@@ -398,6 +398,17 @@ export {
 export type { FbxRenderGeometry } from "./fbx-layers.js";
 export type { FbxModel, FbxTransform } from "./fbx-model.js";
 
+export {
+  createVrmlLoader,
+  type VrmlAsset,
+  type VrmlSceneNode,
+  type VrmlTransform,
+  type VrmlAppearance,
+} from "./vrml.js";
+export type { VrmlGeometry } from "./vrml-geometry.js";
+
+export type { VrmlPrimitive } from "./vrml-primitive.js";
+
 export { createKmzLoader, type KmzAsset } from "./kmz.js";
 
 export type {
