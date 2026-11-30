@@ -2528,13 +2528,10 @@ export class Rapier3dAdapter
    * bindings; nothing else in this adapter has to change when it does.
    */
   getJointReaction(
-    handle: PhysicsJointHandle,
-    outLinear: Vector3,
-    outAngular: Vector3,
+    _handle: PhysicsJointHandle,
+    _outLinear: Vector3,
+    _outAngular: Vector3,
   ): void {
-    void handle;
-    void outLinear;
-    void outAngular;
     throw new FourError(
       "NOT_IMPLEMENTED",
       `Rapier ${this.#version || "0.19.3"} reports no joint reaction: neither ImpulseJoint nor RawImpulseJointSet exposes a joint impulse, force, or torque (verified 2026-08-01, WP-6.3). Rapier3dAdapter.reportsJointReactions is false and §28 break thresholds are staged, not faked (plan P6-2).`,
