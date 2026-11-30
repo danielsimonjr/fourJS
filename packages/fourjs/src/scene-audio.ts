@@ -63,6 +63,34 @@ export class SpatialAudioPlugin implements FourPlugin {
     this.#updateEmitter(node, panner);
   }
 
+  /** Creates and connects a scene-bound panner with native distance, cone and panning options. */
+  createPanner<
+    D,
+    P extends SpatialEmitter & {
+      connect(destination: D): unknown;
+      disconnect(destination: D): void;
+    },
+  >(
+    node: Node,
+    destination: D & { readonly context: { createPanner(): P } },
+    configure?: (panner: P) => void,
+  ): { panner: P; dispose(): void } {
+    const panner = destination.context.createPanner();
+    configure?.(panner);
+    panner.connect(destination);
+    this.attach(node, panner);
+    let disposed = false;
+    return {
+      panner,
+      dispose: () => {
+        if (disposed) return;
+        disposed = true;
+        this.detach(panner);
+        panner.disconnect(destination);
+      },
+    };
+  }
+
   /** Releases the panner binding. The audio graph remains owned by its creator. */
   detach(panner: SpatialEmitter): boolean {
     return this.#emitters.delete(panner);
@@ -136,3 +164,7 @@ export {
   type AudioSpectrumNode,
   type BufferPlaybackContext,
 } from "./buffer-audio.js";
+
+export { AudioBus, type AudioRouteNode } from "./audio-bus.js";
+
+export { createAudioBufferLoader } from "./audio-loader.js";

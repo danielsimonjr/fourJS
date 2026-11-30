@@ -48,10 +48,10 @@ export function usdSkeletons(
     if (
       !joints.length ||
       new Set(joints).size !== joints.length ||
-      !Array.isArray(rest) ||
-      rest.length !== joints.length ||
-      !Array.isArray(bind) ||
-      bind.length !== joints.length
+      (rest !== undefined &&
+        (!Array.isArray(rest) || rest.length !== joints.length)) ||
+      (bind !== undefined &&
+        (!Array.isArray(bind) || bind.length !== joints.length))
     )
       throw new Error("Invalid USD skeleton bind or rest pose.");
     const bones = joints.map(() => new Bone()),
@@ -63,16 +63,19 @@ export function usdSkeletons(
         name.includes("/") ? name.slice(0, name.lastIndexOf("/")) : "",
       );
       (parent ?? node).add(bone);
-      matrix(rest[i]).decompose(
-        bone.transform.position,
-        bone.transform.rotation,
-        bone.transform.scale,
-      );
+      if (rest)
+        matrix(rest[i]).decompose(
+          bone.transform.position,
+          bone.transform.rotation,
+          bone.transform.scale,
+        );
     }
     rigs.set(prim.path, {
       joints,
       bones,
-      bind: bind.map((v) => matrix(v).invert()),
+      bind: bind
+        ? bind.map((v) => matrix(v).invert())
+        : joints.map(() => new Matrix4()),
     });
     const target = inherited(asset, prim, "skel:animationSource");
     if (typeof target !== "string") continue;

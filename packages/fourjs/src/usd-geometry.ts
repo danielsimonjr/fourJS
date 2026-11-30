@@ -98,7 +98,11 @@ export function* usdGeometries(
     };
   }
   const normal = stream("normals", 3, "vertex"),
-    uv = stream("primvars:st", 2, "constant"),
+    uv = stream(
+      prim.properties.has("primvars:st") ? "primvars:st" : "primvars:UVMap",
+      2,
+      "constant",
+    ),
     uv1 = stream("primvars:st1", 2, "constant"),
     color = stream("primvars:displayColor", 3, "constant"),
     opacity = stream("primvars:displayOpacity", 1, "constant");
@@ -176,16 +180,37 @@ export function* usdGeometries(
     }
     offset += count;
   });
+  // Generate normals on the original shared points before expanding material and UV seams.
+  if (!normal && groups.size) {
+    const topology = new BufferGeometry({
+      positions: Float32Array.from(points.flat()),
+      indices: Uint32Array.from(
+        Array.from(groups.values()).flatMap((group) => group.points),
+      ),
+    });
+    topology.computeVertexNormals();
+    const smooth = topology.normals!;
+    for (const group of groups.values()) {
+      for (const point of group.points) {
+        const offset = point * 3;
+        group.normals.push(
+          smooth[offset],
+          smooth[offset + 1],
+          smooth[offset + 2],
+        );
+      }
+    }
+    topology.dispose();
+  }
   for (const [binding, group] of groups) {
     const { positions, normals, uvs, uvs1, colors } = group;
     const geometry = new BufferGeometry({
       positions: new Float32Array(positions),
-      normals: normal ? new Float32Array(normals) : undefined,
+      normals: new Float32Array(normals),
       uvs: uv ? new Float32Array(uvs) : undefined,
       uvs1: uv1 ? new Float32Array(uvs1) : undefined,
       colors: color || opacity ? new Float32Array(colors) : undefined,
     });
-    if (!normal) geometry.computeVertexNormals();
     yield { geometry, binding, points: group.points };
   }
 }
