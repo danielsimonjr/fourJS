@@ -63,3 +63,30 @@ it("builds the untextured fallback for front, back and two-sided normals", () =>
   expect(defaultMaterial.side).toBe("front");
   defaultMaterial.dispose();
 });
+
+it("multiplies independent alpha coverage into the matcap output", () => {
+  const alphaMap = {} as MaterialTexture;
+  const mask = createMatcapMaterial({
+    alphaMap,
+    alphaMapTransform: { texCoord: 1, repeat: [-1, 1], offset: [1, 0] },
+    alphaCutoff: 0.35,
+    alphaHash: true,
+  });
+  expect(mask.getTexture("alphaMap")).toBe(alphaMap);
+  expect(mask.reflection.attributes).toContain("uv1");
+  expect(mask.graph.alphaDiscard).toMatchObject({
+    cutoff: 0.35,
+    hash: true,
+    opaque: true,
+  });
+  const opaque = createMatcapMaterial({ alphaMap });
+  expect(opaque.graph.alphaDiscard?.opaque).toBe(true);
+  expect(opaque.reflection.textures).toHaveLength(0);
+  const blended = createMatcapMaterial({ alphaMap, transparent: true });
+  expect(blended.graph.alphaDiscard).toBeUndefined();
+  expect(blended.getTexture("alphaMap")).toBe(alphaMap);
+  expect(
+    createMatcapMaterial({ alphaCutoff: 0.5, alphaToCoverage: true }).graph
+      .alphaDiscard,
+  ).toMatchObject({ smooth: true, opaque: false });
+});

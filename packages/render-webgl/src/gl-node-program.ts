@@ -128,6 +128,8 @@ export interface EmittedNodeShader {
   };
   /** Whether any reachable node reads §9 render time. */
   readonly usesTime: boolean;
+  /** Opaque output with no discard test can compile out opacity entirely. */
+  readonly ignoresOpacity?: boolean;
   /** Reachable uniforms, reflection order (§33). */
   readonly uniforms: readonly ShaderUniformReflection[];
   /** Reachable sampler names, reflection order (§33). */
@@ -763,6 +765,7 @@ vec2 matcapUv(vec3 position, vec3 normal, vec3 eye) {
 
   return {
     domain: "surface",
+    ...(rule?.opaque && !rule.cutoff && !rule.hash && { ignoresOpacity: true }),
     ...(analysis.reflection.directionalShadow && {
       directionalShadow: true as const,
     }),
@@ -907,9 +910,10 @@ export class GlNodeProgram implements NodeMaterialProgram, Disposable {
       this.#modelLocation = surface
         ? requireUniform(gl, program, "model", "node-material")
         : null;
-      this.#opacityLocation = surface
-        ? requireUniform(gl, program, "opacity", "node-material")
-        : null;
+      this.#opacityLocation =
+        surface && !emitted.ignoresOpacity
+          ? requireUniform(gl, program, "opacity", "node-material")
+          : null;
       this.#timeLocation = emitted.usesTime
         ? requireUniform(gl, program, "time", "node-material")
         : null;

@@ -11,6 +11,13 @@ export interface MatcapMaterialOptions extends MaterialOptions {
   matcap?: MaterialTexture;
   /** Authored albedo UV channel and affine transform. */
   mapTransform?: TextureUvTransform;
+  /** Green-channel coverage, multiplied by albedo and vertex alpha. */
+  alphaMap?: MaterialTexture;
+  alphaMapTransform?: TextureUvTransform;
+  /** Fragments below the threshold are discarded. */
+  alphaCutoff?: number;
+  /** Stochastic object-space alpha coverage. */
+  alphaHash?: boolean;
   /** Multiply surface tint by the mesh color stream. */
   vertexColors?: boolean;
   color?: readonly [number, number, number, number];
@@ -31,9 +38,28 @@ export function createMatcapMaterial(
     map,
     mapTransform,
     vertexColors,
+    alphaMap,
+    alphaMapTransform,
+    alphaCutoff = 0,
+    alphaHash = false,
     ...state
   } = options;
   const builder = new NodeMaterialBuilder();
+  const opaque =
+    !state.transparent &&
+    !state.alphaToCoverage &&
+    (!state.blendMode ||
+      state.blendMode === "normal" ||
+      state.blendMode === "source-over");
+  const sampleAlphaMap =
+    alphaMap && (!opaque || alphaCutoff || alphaHash) ? alphaMap : undefined;
+  if (alphaCutoff || alphaHash || (alphaMap && opaque))
+    builder.alphaDiscard = {
+      cutoff: alphaCutoff,
+      hash: alphaHash,
+      smooth: state.alphaToCoverage,
+      opaque,
+    };
   const normal = builder.attribute("normal");
   const oriented =
     state.side === "back"
@@ -51,13 +77,24 @@ export function createMatcapMaterial(
     const uv = graphTextureUv(builder, mapTransform);
     surface = surface.multiply(builder.sampler("map", uv));
   }
+  const alpha = surface.swizzle("w");
   builder.output.color = builder.vec4(
     surface.swizzle("xyz").multiply(capture),
-    surface.swizzle("w"),
+    sampleAlphaMap
+      ? alpha.multiply(
+          builder
+            .sampler("alphaMap", graphTextureUv(builder, alphaMapTransform))
+            .swizzle("y"),
+        )
+      : alpha,
   );
   return builder.build({
     ...state,
     uniforms: { tint: color },
-    textures: { ...(matcap && { matcap }), ...(map && { map }) },
+    textures: {
+      ...(matcap && { matcap }),
+      ...(map && { map }),
+      ...(sampleAlphaMap && { alphaMap: sampleAlphaMap }),
+    },
   });
 }
