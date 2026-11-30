@@ -611,7 +611,7 @@ vec3 indirect = environmentLobe(n,v,diffuseColor*(1.0-0.157*max(max(sheen.r,shee
       float nDotL = dot(n, l);
       if (nDotL < 0.0 && scatter.a > 0.0) {
         vec3 light = lightColor;
-        if(useShadow) light *= shadowFactor(vWorldPosition,-n);
+        if(receivesShadow()) light *= shadowFactor(vWorldPosition,-n);
         shaded += backColor * (-nDotL) * light * coatTransmission;
       }
       if (nDotL > 0.0 || (coat.x>0.0 && dot(coatNormal,l)>0.0)) {
