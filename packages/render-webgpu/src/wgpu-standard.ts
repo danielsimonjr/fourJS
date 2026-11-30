@@ -1,4 +1,4 @@
-import { woodShaders } from "@fourjs/render";
+import { GGX_ENERGY_WORDS, woodShaders } from "@fourjs/render";
 import { ALPHA_HASH_WGSL } from "./alpha-hash.js";
 import { IRIDESCENCE_WGSL } from "./wgpu-iridescence.js";
 /**
@@ -429,12 +429,24 @@ fn environmentLobe(worldN: vec3<f32>, worldV: vec3<f32>, diffuse: vec3<f32>, bac
 
 /** Direct GGX and Lambert lobes shared by the forward and visibility-buffer material evaluators. */
 function directLobeSource(surfaceResponse = ""): string {
-  return `fn directLobe(
+  return `const ggxEnergyWords=array<u32,64>(${GGX_ENERGY_WORDS});
+fn ggxEnergyAt(p:vec2u)->f32{
+  let word=ggxEnergyWords[4u*p.y+p.x/4u];
+  return f32((word>>(8u*(p.x%4u)))&255u)/255.0;
+}
+fn ggxEnergyLoss(rough:f32,nv:f32)->f32{
+  let uv=clamp(vec2f(rough,nv)*16.0-0.5,vec2f(0),vec2f(15));
+  let lo=vec2u(uv); let hi=min(lo+1u,vec2u(15)); let f=fract(uv);
+  let energy=mix(mix(ggxEnergyAt(lo),ggxEnergyAt(vec2u(hi.x,lo.y)),f.x),
+    mix(ggxEnergyAt(vec2u(lo.x,hi.y)),ggxEnergyAt(hi),f.x),f.y);
+  return 1.0/energy-1.0;
+}
+
+fn directLobe(
   n : vec3<f32>,
   v : vec3<f32>,
   l : vec3<f32>,
   nDotL : f32,
-  diffuseColor : vec3<f32>,
   f0 : vec3<f32>,
   f90 : f32,
   alpha2 : f32, film:vec4<f32>, aniso:vec4<f32>,
@@ -466,7 +478,7 @@ function directLobeSource(surfaceResponse = ""): string {
   let fresnel = f0 + (vec3<f32>(f90) - f0) * pow(1.0 - vDotH, 5.0);
   let specular = vec3<f32>(distribution * visibility) * mix(fresnel,film.rgb,film.a);
 
-  return diffuseColor + specular;
+  return specular;
 }
 
 // Portsmouth et al., EON (JCGT 2025). Lighting already incorporates 1/pi.
@@ -489,12 +501,13 @@ fn eonDiffuse(albedo:vec3<f32>, rough:f32, nv:f32, nl:f32, lv:f32) -> vec3<f32> 
   return rho*a*(1.0+rough*st)+multi*max(1e-7,1.0-ev)*max(1e-7,1.0-el)/max(1e-7,1.0-average);
 }
 
-fn layeredLobe(n:vec3<f32>, v:vec3<f32>, l:vec3<f32>, nDotL:f32, diffuseColor:vec3<f32>, f0:vec3<f32>, f90:f32, alpha2:f32, coat:vec2<f32>,coatNormal:vec3<f32>,sheen:vec4<f32>,film:vec4<f32>,aniso:vec4<f32>,retro:f32) -> vec3<f32> {
+fn layeredLobe(n:vec3<f32>, v:vec3<f32>, l:vec3<f32>, nDotL:f32, diffuseColor:vec3<f32>, f0:vec3<f32>, f90:f32, alpha2:f32, energyLoss:f32, coat:vec2<f32>,coatNormal:vec3<f32>,sheen:vec4<f32>,film:vec4<f32>,aniso:vec4<f32>,retro:f32) -> vec3<f32> {
   ${surfaceResponse}
   let baseDot=max(nDotL,0.0);
   let coatDot=max(dot(coatNormal,l),0.0);
-  var base = baseDot * directLobe(n,v,l,baseDot,diffuseColor,f0,f90,alpha2,film,aniso);
-  if (retro > 0.0) { base=mix(base,baseDot*directLobe(n,reflect(-v,n),l,baseDot,diffuseColor,f0,f90,alpha2,film,aniso),retro); }
+  var base = baseDot * directLobe(n,v,l,baseDot,f0,f90,alpha2,film,aniso);
+  if (retro > 0.0) { base=mix(base,baseDot*directLobe(n,reflect(-v,n),l,baseDot,f0,f90,alpha2,film,aniso),retro); }
+  base = baseDot * diffuseColor + base * (1.0 + f0 * energyLoss);
   if (any(sheen.rgb>vec3<f32>(0.0)) && baseDot>0.0) {
     let invAlpha=1.0/max(sheen.a*sheen.a,0.0049);
     let nh=clamp(dot(n,normalize(v+l)),0.0,1.0);
@@ -507,7 +520,7 @@ fn layeredLobe(n:vec3<f32>, v:vec3<f32>, l:vec3<f32>, nDotL:f32, diffuseColor:ve
   let fresnel = 0.04 + 0.96 * pow(1.0 - clamp(dot(coatNormal,v),0.0,1.0),5.0);
   let r=max(coat.y,MIN_ROUGHNESS);
   return base*(1.0-coat.x*fresnel) + coat.x*
-    coatDot * directLobe(coatNormal,v,l,coatDot,vec3<f32>(0.0),vec3<f32>(0.04),1.0,r*r*r*r,vec4<f32>(0.0),vec4<f32>(0.0));
+    coatDot * directLobe(coatNormal,v,l,coatDot,vec3<f32>(0.04),1.0,r*r*r*r,vec4<f32>(0.0),vec4<f32>(0.0));
 }`;
 }
 
@@ -885,6 +898,7 @@ ${
         : ""
     }
     var alpha = max(${metalRoughness ? "roughness" : "draw.surface.y"}, MIN_ROUGHNESS);
+    let energyLoss=ggxEnergyLoss(alpha,dot(n,v));
     alpha = alpha * alpha;
     let alpha2 = alpha * alpha;${
       environment
@@ -921,11 +935,11 @@ var indirect = environmentLobe(n, v, diffuseColor*(1.0-0.157*max(max(sheen.r,she
     if (mode < 0.0 || nDotL > 0.0 || (coat.x>0.0 && dot(coatNormal,l)>0.0)) {
       ${
         shadow
-          ? `var direct = layeredLobe(n, v, l, nDotL, eonDiffuse(albedo,diffuseRough,diffuseNV,max(0.0,nDotL),dot(l,v))*frontWeight, f0, f90, alpha2,coat,coatNormal,sheen,film,aniso,${surface.uvTransform ? "draw.uvRows[1].w" : "0.0"})
+          ? `var direct = layeredLobe(n, v, l, nDotL, eonDiffuse(albedo,diffuseRough,diffuseNV,max(0.0,nDotL),dot(l,v))*frontWeight, f0, f90, alpha2,energyLoss,coat,coatNormal,sheen,film,aniso,${surface.uvTransform ? "draw.uvRows[1].w" : "0.0"})
         * lights.lightColor.xyz;
       direct = direct * shadowFactor(input.worldPosition, n);
       shaded = shaded + direct;`
-          : `shaded = shaded + layeredLobe(n, v, l, nDotL, eonDiffuse(albedo,diffuseRough,diffuseNV,max(0.0,nDotL),dot(l,v))*frontWeight, f0, f90, alpha2,coat,coatNormal,sheen,film,aniso,${surface.uvTransform ? "draw.uvRows[1].w" : "0.0"})
+          : `shaded = shaded + layeredLobe(n, v, l, nDotL, eonDiffuse(albedo,diffuseRough,diffuseNV,max(0.0,nDotL),dot(l,v))*frontWeight, f0, f90, alpha2,energyLoss,coat,coatNormal,sheen,film,aniso,${surface.uvTransform ? "draw.uvRows[1].w" : "0.0"})
         * lights.lightColor.xyz;`
       }
     }
@@ -941,7 +955,7 @@ var indirect = environmentLobe(n, v, diffuseColor*(1.0-0.157*max(max(sheen.r,she
       }
       if (mode < 0.0 || pnDotL > 0.0 || (coat.x>0.0 && dot(coatNormal,punctual.direction)>0.0)) {
         shaded = shaded
-          + layeredLobe(n, v, punctual.direction, pnDotL, eonDiffuse(albedo,diffuseRough,diffuseNV,max(0.0,pnDotL),dot(punctual.direction,v))*frontWeight, f0, f90, alpha2,coat,coatNormal,sheen,film,aniso,${surface.uvTransform ? "draw.uvRows[1].w" : "0.0"})
+          + layeredLobe(n, v, punctual.direction, pnDotL, eonDiffuse(albedo,diffuseRough,diffuseNV,max(0.0,pnDotL),dot(punctual.direction,v))*frontWeight, f0, f90, alpha2,energyLoss,coat,coatNormal,sheen,film,aniso,${surface.uvTransform ? "draw.uvRows[1].w" : "0.0"})
           * punctual.irradiance${
             shadow
               ? `

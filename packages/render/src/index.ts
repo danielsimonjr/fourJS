@@ -726,6 +726,7 @@ export {
   registerLiveWood,
   type LiveWoodOptions,
 } from "./live-wood-material.js";
+export { GGX_ENERGY_WORDS } from "./ggx-energy.js";
 export { woodShaders } from "./wood-shader-registration.js";
 export {
   resolveFramebufferCopy,

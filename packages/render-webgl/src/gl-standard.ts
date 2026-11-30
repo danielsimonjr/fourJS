@@ -1,4 +1,4 @@
-import { woodShaders } from "@fourjs/render";
+import { GGX_ENERGY_WORDS, woodShaders } from "@fourjs/render";
 import { glClusters } from "./gl-cluster-registry.js";
 import { ALPHA_HASH_GLSL } from "./alpha-hash.js";
 import { IRIDESCENCE_GLSL } from "./gl-iridescence.js";
@@ -363,12 +363,24 @@ vec4 anisotropyFrame(vec3 n,vec4 authored,vec3 dx,vec3 dy,vec2 ux,vec2 uy,vec3 s
   vec2 rotated=vec2(factors.y*dir.x-factors.z*dir.y,factors.z*dir.x+factors.y*dir.y);
   return vec4(t*rotated.x+b*rotated.y,factors.x*sampleValue.b);
 }
+const uint ggxEnergyWords[64]=uint[64](${GGX_ENERGY_WORDS});
+float ggxEnergyAt(uvec2 p){
+  uint word=ggxEnergyWords[4u*p.y+p.x/4u];
+  return float((word>>(8u*(p.x%4u)))&255u)/255.0;
+}
+float ggxEnergyLoss(float rough,float nv){
+  vec2 uv=clamp(vec2(rough,nv)*16.0-0.5,0.0,15.0);
+  uvec2 lo=uvec2(uv),hi=min(lo+1u,uvec2(15)); vec2 f=fract(uv);
+  float energy=mix(mix(ggxEnergyAt(lo),ggxEnergyAt(uvec2(hi.x,lo.y)),f.x),
+    mix(ggxEnergyAt(uvec2(lo.x,hi.y)),ggxEnergyAt(hi),f.x),f.y);
+  return 1.0/energy-1.0;
+}
+
 vec3 directLobe(
   vec3 n,
   vec3 v,
   vec3 l,
   float nDotL,
-  vec3 diffuseColor,
   vec3 f0,
   float f90,
   float alpha2, vec4 film, vec4 aniso
@@ -400,7 +412,7 @@ vec3 directLobe(
   vec3 fresnel = f0 + (vec3(f90) - f0) * pow(1.0 - vDotH, 5.0);
   vec3 specular = vec3(distribution * visibility) * mix(fresnel,film.rgb,film.a);
 
-  return diffuseColor + specular;
+  return specular;
 }
 
 // A dielectric GGX top layer attenuates the base and adds a separate reflection.
@@ -425,7 +437,7 @@ vec3 eonDiffuse(vec3 albedo,float rough,float nv,float nl,float lv) {
   return rho*a*(1.0+rough*st)+multi*max(1e-7,1.0-ev)*max(1e-7,1.0-el)/max(1e-7,1.0-average);
 }
 
-vec3 layeredLobe(vec3 n, vec3 v, vec3 l, float nDotL, vec3 diffuseColor, vec3 f0, float f90, float alpha2, vec2 coat, vec3 coatNormal, vec4 sheen, vec4 film, vec4 aniso) {
+vec3 layeredLobe(vec3 n, vec3 v, vec3 l, float nDotL, vec3 diffuseColor, vec3 f0, float f90, float alpha2, float energyLoss, vec2 coat, vec3 coatNormal, vec4 sheen, vec4 film, vec4 aniso) {
   if (surfaceMode() < 0) {
     float u = nDotL * 0.5 + 0.5;
     float width = max(0.5 * fwidth(u), 1e-6);
@@ -434,8 +446,9 @@ vec3 layeredLobe(vec3 n, vec3 v, vec3 l, float nDotL, vec3 diffuseColor, vec3 f0
     return diffuseColor * band;
   }
   nDotL=max(nDotL,0.0);
-  vec3 base = nDotL * directLobe(n,v,l,nDotL,diffuseColor,f0,f90,alpha2,film,aniso);
-  if (retroreflectivity > 0.0) base = mix(base, nDotL * directLobe(n,reflect(-v,n),l,nDotL,diffuseColor,f0,f90,alpha2,film,aniso), retroreflectivity);
+  vec3 base = nDotL * directLobe(n,v,l,nDotL,f0,f90,alpha2,film,aniso);
+  if (retroreflectivity > 0.0) base = mix(base, nDotL * directLobe(n,reflect(-v,n),l,nDotL,f0,f90,alpha2,film,aniso), retroreflectivity);
+  base = nDotL * diffuseColor + base * (1.0 + f0 * energyLoss);
   if (any(greaterThan(sheen.rgb,vec3(0.0))) && nDotL > 0.0) {
     float invAlpha=1.0/max(sheen.a*sheen.a,0.0049);
     vec3 h=normalize(v+l);
@@ -449,7 +462,7 @@ vec3 layeredLobe(vec3 n, vec3 v, vec3 l, float nDotL, vec3 diffuseColor, vec3 f0
   float fresnel = 0.04 + 0.96 * pow(1.0 - clamp(dot(coatNormal,v),0.0,1.0),5.0);
   float r = max(coat.y, MIN_ROUGHNESS);
   return base * (1.0 - coat.x * fresnel) + coat.x *
-    coatDotL * directLobe(coatNormal,v,l,coatDotL,vec3(0.0),vec3(0.04),1.0,r*r*r*r,vec4(0.0),vec4(0.0));
+    coatDotL * directLobe(coatNormal,v,l,coatDotL,vec3(0.04),1.0,r*r*r*r,vec4(0.0),vec4(0.0));
 }
 
 // Reconstruct the tangent frame from world-position and UV derivatives.
@@ -660,6 +673,7 @@ void main() {
       float alpha = max(rough, MIN_ROUGHNESS);
       alpha = alpha * alpha;
       float alpha2 = alpha * alpha;
+      float energyLoss=ggxEnergyLoss(max(rough,MIN_ROUGHNESS),dot(n,v));
 
       if (surfaceMode() == 0 && environmentIntensity > 0.0) {
       float sr=sheen.a;
@@ -690,7 +704,7 @@ vec3 indirect = environmentLobe(n,v,diffuseColor*(1.0-0.157*max(max(sheen.r,shee
         shaded += backColor * (-nDotL) * light * coatTransmission;
       }
       if (surfaceMode() < 0 || nDotL > 0.0 || (coat.x>0.0 && dot(coatNormal,l)>0.0)) {
-        vec3 direct = layeredLobe(n, v, l, nDotL, eonDiffuse(albedo,diffuseRough,diffuseNV,max(0.0,nDotL),dot(l,v))*frontWeight, f0, f90, alpha2, coat, coatNormal,sheen,film,aniso)
+        vec3 direct = layeredLobe(n, v, l, nDotL, eonDiffuse(albedo,diffuseRough,diffuseNV,max(0.0,nDotL),dot(l,v))*frontWeight, f0, f90, alpha2, energyLoss, coat, coatNormal,sheen,film,aniso)
           * lightColor;
         if (useShadow) {
           direct *= shadowFactor(vWorldPosition, n);
@@ -709,7 +723,7 @@ vec3 indirect = environmentLobe(n,v,diffuseColor*(1.0-0.157*max(max(sheen.r,shee
         float pnDotL = dot(n, pl);
         if (pnDotL < 0.0) shaded += backColor * (-pnDotL) * irradiance * coatTransmission;
         if (surfaceMode() < 0 || pnDotL > 0.0 || (coat.x>0.0 && dot(coatNormal,pl)>0.0)) {
-          shaded += layeredLobe(n, v, pl, pnDotL, eonDiffuse(albedo,diffuseRough,diffuseNV,max(0.0,pnDotL),dot(pl,v))*frontWeight, f0, f90, alpha2, coat, coatNormal,sheen,film,aniso)
+          shaded += layeredLobe(n, v, pl, pnDotL, eonDiffuse(albedo,diffuseRough,diffuseNV,max(0.0,pnDotL),dot(pl,v))*frontWeight, f0, f90, alpha2, energyLoss, coat, coatNormal,sheen,film,aniso)
             * irradiance;
         }
       }
