@@ -1,3 +1,4 @@
+import { FbxSkinTable } from "./fbx-skin.js";
 import { FbxTextureTable } from "./fbx-texture.js";
 import {
   fbxMaterial,
@@ -80,8 +81,13 @@ export class FbxModelTable {
   }
   private readonly edges: [string, string][] = [];
   readonly textures: FbxTextureTable;
+  readonly deformations: FbxSkinTable;
+  skins(meshes: readonly import("./fbx.js").FbxMesh[]) {
+    return this.deformations.finish(meshes,new Set(this.models.keys()), this.edges);
+  }
   constructor(private readonly budget: ModelBudget) {
     this.textures = new FbxTextureTable(budget);
+    this.deformations = new FbxSkinTable(budget);
   }
   model(header: string[], properties: string[][]) {
     const [id, name, kind] = header;
