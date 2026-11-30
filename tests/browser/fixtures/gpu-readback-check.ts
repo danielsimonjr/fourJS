@@ -1704,10 +1704,9 @@ export function registerGpuReadbackTest(): void {
   test("seeded forest placement renders the r187 foreground", async ({
     page,
   }, info) => {
-    const backend = info.project.name === "webgpu" ? "webgpu" : "webgl";
     const result = await page.evaluate(
-      (b: "webgl" | "webgpu") => window.fourGeneratedForest!(b),
-      backend,
+      (gpu) => window.fourGeneratedForest!(gpu ? "webgpu" : "webgl"),
+      info.project.name === "webgpu",
     );
     expect(result.visible).toBeGreaterThan(40);
     expect(result.different).toBeLessThanOrEqual(2);

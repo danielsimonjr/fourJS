@@ -81,16 +81,14 @@ export function placeForest(
     throw new RangeError(
       "Forest requires finite parameters and a positive terrain extent and height span.",
     );
-  const random = createMulberry32(seed >>> 0 || 1).nextFloat01;
-  const cullRandom = createMulberry32(
-    (seed ^ 0x9e3779b9) >>> 0 || 1,
-  ).nextFloat01;
-  const dx = random() * 256,
-    dz = random() * 256,
-    ds = random() * 256;
-  const rx = cullRandom() * 256,
-    rz = cullRandom() * 256,
-    rs = cullRandom() * 256;
+  const random = createMulberry32(seed >>> 0 || 1);
+  const cullRandom = createMulberry32((seed ^ 0x9e3779b9) >>> 0 || 1);
+  const dx = random.nextFloat01() * 256,
+    dz = random.nextFloat01() * 256,
+    ds = random.nextFloat01() * 256;
+  const rx = cullRandom.nextFloat01() * 256,
+    rz = cullRandom.nextFloat01() * 256,
+    rs = cullRandom.nextFloat01() * 256;
   const matrices = new Float32Array(count * 16),
     cull = new Float32Array(count * 4),
     region = new Float32Array(count);
@@ -101,8 +99,8 @@ export function placeForest(
   const euler = { x: 0, y: 0, z: 0, order: "XYZ" as const };
   let placed = 0;
   for (let attempt = 0; attempt < count * 14 && placed < count; attempt++) {
-    const x = (random() - 0.5) * size,
-      z = (random() - 0.5) * size;
+    const x = (random.nextFloat01() - 0.5) * size,
+      z = (random.nextFloat01() - 0.5) * size;
     const y = terrain.sampleHeight(x, z),
       altitude = (y - terrain.minY) / span;
     if (
@@ -118,21 +116,27 @@ export function placeForest(
         0.22,
         improvedNoise(x * densityFrequency + dx, z * densityFrequency + dz, ds),
       ) * blend(altitudeMax, altitudeMax - 0.14, altitude);
-    if (random() >= density) continue;
+    if (random.nextFloat01() >= density) continue;
     pos.set(x, y - sink, z);
-    euler.x = (random() - 0.5) * 0.12;
-    euler.y = random() * Math.PI * 2;
-    euler.z = (random() - 0.5) * 0.12;
+    euler.x = (random.nextFloat01() - 0.5) * 0.12;
+    euler.y = random.nextFloat01() * Math.PI * 2;
+    euler.z = (random.nextFloat01() - 0.5) * 0.12;
     rotation.setFromEuler(euler);
-    const s = minScale + random() * random() * (maxScale - minScale);
-    scale.set(s * (0.85 + random() * 0.3), s, s * (0.85 + random() * 0.3));
+    const s =
+      minScale +
+      random.nextFloat01() * random.nextFloat01() * (maxScale - minScale);
+    scale.set(
+      s * (0.85 + random.nextFloat01() * 0.3),
+      s,
+      s * (0.85 + random.nextFloat01() * 0.3),
+    );
     matrix.compose(pos, rotation, scale);
     matrices.set(matrix.elements, placed * 16);
     const offset = placed * 4;
     cull[offset] = x;
     cull[offset + 1] = y - sink;
     cull[offset + 2] = z;
-    cull[offset + 3] = cullRandom();
+    cull[offset + 3] = cullRandom.nextFloat01();
     region[placed] = Math.min(
       1,
       Math.max(0, improvedNoise(x * 0.02 + rx, z * 0.02 + rz, rs) * 0.6 + 0.5),
