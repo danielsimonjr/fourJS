@@ -116,6 +116,11 @@
  * precedent, one level up: data below the seam, assembly above it).
  */
 
+import {
+  isMeshoptExtension,
+  meshoptViews,
+  type GltfMeshoptDecoder,
+} from "./gltf-meshopt.js";
 import type { GaussianSplatAsset } from "./gaussian-splat.js";
 import type {
   DracoAttributeIds,
@@ -173,6 +178,7 @@ const IRIDESCENCE_EXTENSION = "KHR_materials_iridescence";
 const SHEEN_EXTENSION = "KHR_materials_sheen";
 const SPECULAR_EXTENSION = "KHR_materials_specular";
 const UNLIT_EXTENSION = "KHR_materials_unlit";
+const DIFFUSE_ROUGHNESS_EXTENSION = "KHR_materials_diffuse_roughness";
 const DISPERSION_EXTENSION = "KHR_materials_dispersion";
 const VOLUME_EXTENSION = "KHR_materials_volume";
 const TRANSMISSION_EXTENSION = "KHR_materials_transmission";
@@ -343,6 +349,7 @@ export type GltfTextureSlot =
   | "normalTexture"
   | "occlusionTexture"
   | "specularTexture"
+  | "diffuseRoughnessTexture"
   | "diffuseTransmissionTexture"
   | "diffuseTransmissionColorTexture"
   | "anisotropyTexture"
@@ -388,6 +395,8 @@ export interface GltfMaterialRecord {
   readonly anisotropyRotation?: number;
   /** Linear RG tangent direction and blue strength texture index. */
   /** Diffuse BTDF weight, transmitted linear tint and their independent glTF texture slots. */
+  readonly diffuseRoughness?: number;
+  readonly diffuseRoughnessTexture?: number | null;
   readonly diffuseTransmission?: number;
   readonly diffuseTransmissionColor?: readonly [number, number, number];
   readonly diffuseTransmissionTexture?: number | null;
@@ -582,6 +591,8 @@ export interface GltfAnimationRecord {
 
 /** Construction options for {@link createGltfLoader}. */
 export interface GltfLoaderOptions {
+  /** Upstream meshoptimizer decoder for KHR and EXT compressed buffer views. */
+  readonly meshoptDecoder?: GltfMeshoptDecoder;
   /** Enable KHR_gaussian_splatting by passing decodeGltfGaussianSplats. */
   readonly gaussianSplats?: GltfGaussianDecoder;
   /**
@@ -1922,6 +1933,7 @@ export function createGltfLoader(
         maximumWorkingBytes: options.maximumWorkingBytes,
         decodeText,
         gaussianSplats: options.gaussianSplats,
+        meshoptDecoder: options.meshoptDecoder,
         dracoDecoder: options.dracoDecoder,
         basisTranscoder: options.basisTranscoder,
         supportedFormats: options.supportedFormats,
@@ -1936,6 +1948,7 @@ export function createGltfLoader(
 
 /** The resolved options {@link parseGltf} runs with. */
 interface ResolvedOptions {
+  readonly meshoptDecoder?: GltfMeshoptDecoder;
   readonly fetch: FetchLike<unknown> | undefined;
   readonly decodeTexture: TexelDecodeLike | undefined;
   readonly decodeWebp?: TexelDecodeLike;
@@ -2037,6 +2050,26 @@ function refuseFetch(
   );
 }
 
+/** Checks declared input bounds even for fallback buffers that need no allocation. */
+function bufferLength(
+  record: Record<string, unknown>,
+  index: number,
+  url: string,
+): number {
+  const where = `buffers[${index}]`;
+  const declared = record["byteLength"];
+  if (
+    typeof declared !== "number" ||
+    !Number.isSafeInteger(declared) ||
+    declared < 1
+  ) {
+    refuse(url, `${where}.byteLength`, "expected a positive integer.", {
+      found: declared,
+    });
+  }
+  return declared;
+}
+
 /** Resolves one buffer's bytes from BIN chunk, data URI, or transport. */
 async function resolveBuffer(
   record: Record<string, unknown>,
@@ -2044,18 +2077,9 @@ async function resolveBuffer(
   binary: Uint8Array | null,
   url: string,
   options: ResolvedOptions,
+  declared: number,
 ): Promise<Uint8Array> {
   const where = `buffers[${String(index)}]`;
-  const declared = record["byteLength"];
-  if (
-    typeof declared !== "number" ||
-    !Number.isInteger(declared) ||
-    declared < 1
-  ) {
-    refuse(url, `${where}.byteLength`, "expected a positive integer.", {
-      found: declared,
-    });
-  }
   if (declared > options.maximumBytes) {
     refuse(
       url,
@@ -2070,7 +2094,7 @@ async function resolveBuffer(
   }
   const uri = record["uri"];
   if (uri === undefined) {
-    if (binary === null) {
+    if (binary === null || index !== 0) {
       refuse(url, where, "has no uri, but the container has no BIN chunk.");
     }
     if (declared > binary.byteLength) {
@@ -2190,6 +2214,7 @@ async function parseGltf(
           entry === SHEEN_EXTENSION ||
           entry === SPECULAR_EXTENSION ||
           entry === UNLIT_EXTENSION ||
+          entry === DIFFUSE_ROUGHNESS_EXTENSION ||
           entry === DISPERSION_EXTENSION ||
           entry === VOLUME_EXTENSION ||
           entry === TRANSMISSION_EXTENSION ||
@@ -2198,6 +2223,7 @@ async function parseGltf(
           entry === EMISSION_EXTENSION ||
           (entry === "KHR_gaussian_splatting" &&
             options.gaussianSplats !== undefined) ||
+          (isMeshoptExtension(entry) && options.meshoptDecoder?.supported) ||
           (entry === DRACO_EXTENSION && options.dracoDecoder !== undefined) ||
           (entry === WEBP_EXTENSION && options.decodeWebp !== undefined) ||
           (entry === AVIF_EXTENSION && options.decodeAvif !== undefined) ||
@@ -2238,6 +2264,7 @@ async function parseGltf(
   if (used !== undefined) {
     const ignoredExtensions = asArray(used, url, "extensionsUsed").filter(
       (name) =>
+        (!isMeshoptExtension(name) || !options.meshoptDecoder?.supported) &&
         (name !== "KHR_gaussian_splatting" || !options.gaussianSplats) &&
         name !== QUANTIZATION_EXTENSION &&
         name !== LIGHTS_EXTENSION &&
@@ -2247,6 +2274,7 @@ async function parseGltf(
         name !== SHEEN_EXTENSION &&
         name !== SPECULAR_EXTENSION &&
         name !== UNLIT_EXTENSION &&
+        name !== DIFFUSE_ROUGHNESS_EXTENSION &&
         name !== DISPERSION_EXTENSION &&
         name !== VOLUME_EXTENSION &&
         name !== TRANSMISSION_EXTENSION &&
@@ -2265,21 +2293,54 @@ async function parseGltf(
   );
 
   // --- buffers → views → accessors (structure first, reads later) ------
-  const bufferRecords = collection(document, "buffers", url);
-  const buffers: Uint8Array[] = [];
-  for (let i = 0; i < bufferRecords.length; i += 1) {
-    const record = asObject(bufferRecords[i], url, `buffers[${String(i)}]`);
-    buffers.push(await resolveBuffer(record, i, binary, url, options));
+  const bufferRecords = collection(document, "buffers", url).map((value, i) =>
+    asObject(value, url, `buffers[${i}]`),
+  );
+  const lengths = bufferRecords.map((record, i) =>
+    bufferLength(record, i, url),
+  );
+  const buffers = new Map<number, Uint8Array>();
+  async function loadBuffer(i: number) {
+    let bytes = buffers.get(i);
+    if (!bytes) {
+      bytes = await resolveBuffer(
+        bufferRecords[i],
+        i,
+        binary,
+        url,
+        options,
+        lengths[i],
+      );
+      buffers.set(i, bytes);
+    }
+    return bytes;
   }
-
+  const usesMeshopt =
+    (Array.isArray(used) && used.some(isMeshoptExtension)) ||
+    (Array.isArray(required) && required.some(isMeshoptExtension));
+  if (!usesMeshopt)
+    for (let i = 0; i < bufferRecords.length; i++) await loadBuffer(i);
   const viewRecords = collection(document, "bufferViews", url);
+  const decoded =
+    usesMeshopt && options.meshoptDecoder?.supported
+      ? await meshoptViews(
+          url,
+          viewRecords,
+          bufferRecords,
+          loadBuffer,
+          options.meshoptDecoder,
+          options.maximumDecodedBytes ?? options.maximumBytes,
+          required,
+          binary !== null,
+        )
+      : undefined;
   const views = context.views as ViewRecord[];
   for (let i = 0; i < viewRecords.length; i += 1) {
     const where = `bufferViews[${String(i)}]`;
     const record = asObject(viewRecords[i], url, where);
     const buffer = requiredIndex(
       record["buffer"],
-      buffers.length,
+      lengths.length,
       url,
       `${where}.buffer`,
     );
@@ -2297,16 +2358,16 @@ async function parseGltf(
     if (
       !Number.isInteger(byteOffset) ||
       byteOffset < 0 ||
-      byteOffset + byteLength > buffers[buffer].byteLength
+      byteOffset + byteLength > lengths[buffer]
     ) {
       refuse(
         url,
         where,
-        `spans bytes ${String(byteOffset)}…${String(byteOffset + byteLength)} of a ${String(buffers[buffer].byteLength)}-byte buffer (§96 bounds checking).`,
+        `spans bytes ${String(byteOffset)}…${String(byteOffset + byteLength)} of a ${String(lengths[buffer])}-byte buffer (§96 bounds checking).`,
         {
           byteOffset,
           byteLength,
-          bufferByteLength: buffers[buffer].byteLength,
+          bufferByteLength: lengths[buffer],
         },
       );
     }
@@ -2331,7 +2392,12 @@ async function parseGltf(
     }
     views.push({
       hasTarget: record["target"] !== undefined,
-      bytes: buffers[buffer].subarray(byteOffset, byteOffset + byteLength),
+      bytes:
+        decoded?.get(i) ??
+        (await loadBuffer(buffer)).subarray(
+          byteOffset,
+          byteOffset + byteLength,
+        ),
       byteStride,
     });
   }
@@ -2706,6 +2772,8 @@ async function parseGltf(
     let attenuationDistance: number | undefined;
     let attenuationColor: readonly [number, number, number] | undefined;
     let thicknessTexture: number | null = null;
+    let diffuseRoughness: number | undefined;
+    let diffuseRoughnessTexture: number | null = null;
     let dispersion: number | undefined;
     let diffuseTransmission: number | undefined,
       diffuseTransmissionColor: [number, number, number] | undefined;
@@ -2933,6 +3001,30 @@ async function parseGltf(
           where + ".extensions." + UNLIT_EXTENSION,
         );
         unlit = true;
+      }
+      if (extensions[DIFFUSE_ROUGHNESS_EXTENSION] !== undefined) {
+        const at = where + ".extensions." + DIFFUSE_ROUGHNESS_EXTENSION;
+        const ext = asObject(extensions[DIFFUSE_ROUGHNESS_EXTENSION], url, at);
+        diffuseRoughness = optionalNumber(
+          ext,
+          "diffuseRoughnessFactor",
+          0,
+          url,
+          at,
+        );
+        if (diffuseRoughness < 0 || diffuseRoughness > 1)
+          refuse(url, at, "Diffuse roughness must be between zero and one.");
+        const slot = "diffuseRoughnessTexture";
+        if (ext[slot] !== undefined) {
+          diffuseRoughnessTexture = textureInfo(
+            ext[slot],
+            at + "." + slot,
+            slot,
+            coordinates,
+            transforms,
+          );
+          referenceTexture(diffuseRoughnessTexture, "linear");
+        }
       }
       if (extensions[DISPERSION_EXTENSION] !== undefined) {
         const at = where + ".extensions." + DISPERSION_EXTENSION;
@@ -3183,6 +3275,15 @@ async function parseGltf(
             sheenRoughnessTexture: usable(
               "sheenRoughnessTexture",
               sheenRoughnessTexture,
+            ),
+          }),
+      ...(diffuseRoughness === undefined
+        ? {}
+        : {
+            diffuseRoughness,
+            diffuseRoughnessTexture: usable(
+              "diffuseRoughnessTexture",
+              diffuseRoughnessTexture,
             ),
           }),
       ...(dispersion === undefined ? {} : { dispersion }),
@@ -3440,6 +3541,14 @@ async function parseGltf(
         emissiveTexture: drop("emissiveTexture", material.emissiveTexture),
         normalTexture: drop("normalTexture", material.normalTexture),
         occlusionTexture: drop("occlusionTexture", material.occlusionTexture),
+        ...(material.diffuseRoughness === undefined
+          ? {}
+          : {
+              diffuseRoughnessTexture: drop(
+                "diffuseRoughnessTexture",
+                material.diffuseRoughnessTexture ?? null,
+              ),
+            }),
         ...(material.diffuseTransmission === undefined
           ? {}
           : {
