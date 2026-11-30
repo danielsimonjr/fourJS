@@ -68,6 +68,16 @@ export function registerTextureUploadTest(): void {
           [255, channels === 2 ? 64 : 0, 0, 255],
         );
     }
+    for (const signed of [true, false]) {
+      const raw = [
+        0, 127, 128, 255, 17, 33, 250, 129, 254, 1, 2, 200, 22, 55, 77, 99, 11,
+        13, 17, 19, 255, 128, 127, 0,
+      ];
+      const encode = (x: number) => (signed ? (x + 128) % 256 : x);
+      expected.push(raw.map(encode));
+      raw.splice(16, 4, 197, 250, 2, 1);
+      expected.push(raw.map(encode));
+    }
     expect(results).toEqual(expected);
   });
   test("samples a native KTX2 ASTC cube-array face with its authored orientation and mips", async ({

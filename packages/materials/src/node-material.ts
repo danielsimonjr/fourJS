@@ -47,7 +47,7 @@ import {
   type ShaderValueType,
 } from "./shader-graph.js";
 import type { ShaderStorageBuffer } from "./shader-storage.js";
-import type { MaterialTexture } from "./texture.js";
+import { integerSampleType, type MaterialTexture } from "./texture.js";
 
 /**
  * Construction options: §57's shared render state plus initial uniform values
@@ -112,6 +112,7 @@ export class NodeMaterial extends Material {
     string,
     {
       dimension: NonNullable<MaterialTexture["dimension"]>;
+      integer?: "sint" | "uint";
       value: MaterialTexture | null;
     }
   >();
@@ -144,6 +145,7 @@ export class NodeMaterial extends Material {
     for (const texture of analysis.reflection.textures) {
       this.#textures.set(texture.name, {
         dimension: texture.dimension ?? "2d",
+        integer: texture.integer,
         value: null,
       });
     }
@@ -238,6 +240,10 @@ export class NodeMaterial extends Material {
     }
     if (texture && (texture.dimension ?? "2d") !== binding.dimension)
       throw new RangeError("Texture dimension does not match sampler " + name);
+    if (texture && integerSampleType(texture.format) !== binding.integer)
+      throw new RangeError(
+        "Texture numeric type does not match sampler " + name,
+      );
     binding.value = texture;
     return this;
   }
@@ -309,7 +315,8 @@ export class NodeMaterial extends Material {
       );
     }
     // A caller can replace a live texture's source with a different GPU dimension.
-    return (binding.value?.dimension ?? "2d") === binding.dimension
+    return (binding.value?.dimension ?? "2d") === binding.dimension &&
+      integerSampleType(binding.value?.format) === binding.integer
       ? binding.value
       : null;
   }

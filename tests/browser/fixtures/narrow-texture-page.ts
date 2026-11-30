@@ -1,5 +1,5 @@
 import { planeGeometry } from "@fourjs/geometry";
-import { UnlitMaterial } from "@fourjs/materials";
+import { NodeMaterialBuilder, UnlitMaterial } from "@fourjs/materials";
 import { Rectangle2 } from "@fourjs/math";
 import {
   Mesh,
@@ -8,11 +8,13 @@ import {
   TextureSliceTarget,
 } from "@fourjs/render";
 import {
+  registerNodeMaterialPipeline,
   readWebglTextureSlice,
   renderWebglTextureSlice,
   WebglRenderer,
 } from "@fourjs/render-webgl";
 import {
+  registerWebgpuNodeMaterialPipeline,
   readWebgpuTextureSlice,
   renderWebgpuTextureSlice,
   WebgpuRenderer,
@@ -123,6 +125,60 @@ async function probe(backend: "webgl" | "webgpu") {
         slice.dispose();
         volume.dispose();
       }
+    }
+    registerNodeMaterialPipeline();
+    registerWebgpuNodeMaterialPipeline();
+    for (const format of ["rgba8sint", "rgba8uint"] as const) {
+      const raw = Uint8Array.of(
+        0,
+        127,
+        128,
+        255,
+        17,
+        33,
+        250,
+        129,
+        254,
+        1,
+        2,
+        200,
+        22,
+        55,
+        77,
+        99,
+        11,
+        13,
+        17,
+        19,
+        255,
+        128,
+        127,
+        0,
+      );
+      const texture = new Texture({ width: 3, height: 2, data: raw, format });
+      const graph = new NodeMaterialBuilder();
+      const pixel = graph.uv().multiply(graph.vec2(3, 2));
+      const sample = graph.integerTexel(texture, pixel);
+      graph.output.color = (
+        format === "rgba8sint" ? sample.add(128) : sample
+      ).divide(255);
+      const surface = graph.build(),
+        mesh = new Mesh(geometry, surface),
+        panel = new Scene();
+      panel.add(mesh);
+      for (let i = 0; i < 2; i++) {
+        if (i) {
+          raw.set([197, 250, 2, 1], 16);
+          texture.markDirty(new Rectangle2(1, 1, 1, 1));
+        }
+        renderer.render(panel, [view], undefined, target);
+        results.push(
+          Array.from(new Uint8Array(await renderer.readPixels(target))),
+        );
+      }
+      texture.dispose();
+      mesh.dispose();
+      surface.dispose();
     }
     return results;
   } finally {

@@ -39,7 +39,7 @@ import {
   type ShaderValueType,
 } from "./shader-graph.js";
 import { NodeMaterial, type NodeMaterialOptions } from "./node-material.js";
-import type { MaterialTexture } from "./texture.js";
+import { integerSampleType, type MaterialTexture } from "./texture.js";
 
 /**
  * What builder methods accept wherever a value flows: an expression from the
@@ -528,6 +528,28 @@ export class ShaderGraphBuilder {
     return this.sampler(name, uv, texture.dimension);
   }
 
+  /** Loads one exact RGBA8 signed or unsigned texel using 2D pixel coordinates.
+   * Coordinates truncate toward zero and clamp to the texture. Values enter the graph unnormalized.
+   */
+  integerTexel(
+    texture: MaterialTexture,
+    pixel: ShaderOperand,
+  ): ShaderExpression {
+    const integer = integerSampleType(texture.format);
+    if (!integer)
+      throw new RangeError(
+        "integerTexel requires rgba8sint or rgba8uint storage.",
+      );
+    const name = "texture" + String(this.#textureCount++);
+    this.collectedTextures[name] = texture;
+    return this.push({
+      kind: "texture",
+      name,
+      integer,
+      uv: this.expression(pixel).nodeId,
+    });
+  }
+
   /**
    * Samples the named sampler at `uv` (the default uv stream when omitted)
    * without binding a value: a surface material binds one later with
@@ -579,6 +601,7 @@ export class ShaderGraphBuilder {
       name: node.name,
       uv: node.uv,
       ...(node.dimension && { dimension: node.dimension }),
+      ...(node.integer && { integer: node.integer }),
       ...(mode === "grad"
         ? {
             grad: [

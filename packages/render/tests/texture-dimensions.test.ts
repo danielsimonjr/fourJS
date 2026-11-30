@@ -147,3 +147,24 @@ it.each(["r8unorm", "rg8unorm"] as const)(
     expect(textureMemoryBytes()).toBe(baseline);
   },
 );
+
+it.each(["rgba8sint", "rgba8uint"] as const)(
+  "requires exact 2D base-level sampling for %s",
+  (format) => {
+    const source = { width: 3, height: 2, format, data: new Uint8Array(24) };
+    const texture = new Texture(source);
+    expect(texture.filter).toBe("nearest");
+    expect(texture.minFilter).toBe("nearest");
+    expect(texture.byteLength).toBe(24);
+    for (const options of [
+      { dimension: "array" as const, depth: 1 },
+      { mipmaps: true },
+      { colorSpace: "srgb" as const },
+      { filter: "linear" as const },
+      { minFilter: "linear" as const },
+      { anisotropy: 2 },
+    ])
+      expect(() => new Texture({ ...source, ...options })).toThrow(RangeError);
+    texture.dispose();
+  },
+);
