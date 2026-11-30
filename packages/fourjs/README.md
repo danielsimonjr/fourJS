@@ -514,6 +514,10 @@ horizontal water surface for its wave coordinates and lighting.
 
 ### DOM scene overlays
 
+`InteractionManager` aligns an `HTMLTexture` element with the front bounds of its native mesh. Register meshes with `add(mesh)`, connect the canvas and camera with `connect(canvas, camera)`, and call `update()` after camera or layout changes. The DOM element receives browser events at its projected location.
+
+`InteractiveGroup` supports texture-coordinate input on its direct triangle-mesh children. Connect the canvas with `listenToPointerEvents(canvas, camera)` and listen on a child with `mesh.on("surfaceinteraction", ({ type, data }) => …)`. Coordinates run from the upper-left texture corner. Feed XR select actions and per-frame moves into `onXRControllerEvent(type, controller.targetRay)`. Call `disconnect()` when the surface changes or input ends.
+
 Use `CSS2DObject` for an HTML label with a fractional anchor and a fixed CSS pixel size.
 `CSS3DObject` places a DOM panel in world units, and `CSS3DSprite` turns a panel toward the camera.
 Mount the corresponding renderer’s `domElement` over the scene canvas, call `setSize` with the
