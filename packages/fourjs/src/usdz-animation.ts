@@ -11,7 +11,15 @@ function quat(v: Quaternion) {
 }
 
 /** Builds local USD transform operations using the native clip's binding targets and key times in seconds. */
-export function usdAnimation(root: Node, binding: MeshSceneClip) {
+export function usdAnimation(
+  root: Node,
+  binding: MeshSceneClip,
+  sampleRate = 60,
+) {
+  if (!Number.isFinite(sampleRate) || sampleRate <= 0)
+    throw new RangeError(
+      "USD animation sample rate must be finite and positive.",
+    );
   const nodes = new Set<Node>();
   root.traverse((node) => {
     nodes.add(node);
@@ -33,10 +41,6 @@ export function usdAnimation(root: Node, binding: MeshSceneClip) {
     if (!node || !nodes.has(node) || !node.transform.matrixAutoUpdate)
       throw new RangeError(
         "USD animation requires an authored transform in the exported subtree.",
-      );
-    if (track.interpolation !== "linear" && track.interpolation !== "step")
-      throw new RangeError(
-        "USD transform export requires linear or stepped tracks.",
       );
     const tracks = channels.get(node) ?? new Map<string, AnimationTrackLike>();
     if (tracks.has(match[2]))
@@ -64,6 +68,11 @@ export function usdAnimation(root: Node, binding: MeshSceneClip) {
       lines.push(field + " = " + encode(value));
       if (track) {
         const samples: string[] = [];
+        const curved =
+          track.interpolation !== "linear" && track.interpolation !== "step";
+        const scratch = curved
+          ? track.adapter.clone(track.values[0])
+          : undefined;
         const bits = new DataView(new ArrayBuffer(8));
         for (let i = 0; i < track.times.length; i++) {
           const time = track.times[i];
@@ -74,6 +83,20 @@ export function usdAnimation(root: Node, binding: MeshSceneClip) {
             const before = time === 0 ? -Number.MIN_VALUE : bits.getFloat64(0);
             if (before > track.times[i - 1])
               samples.push(String(before) + ": " + encode(track.values[i - 1]));
+          }
+          if (i > 0 && curved) {
+            const start = track.times[i - 1];
+            const steps = Math.ceil((time - start) * sampleRate);
+            if (steps + samples.length > 1_000_000)
+              throw new RangeError(
+                "USD animation exceeds one million samples per curved channel.",
+              );
+            for (let j = 1; j < steps; j++) {
+              const at = start + (time - start) * (j / steps);
+              samples.push(
+                String(at) + ": " + encode(track.sample(at, scratch)),
+              );
+            }
           }
           samples.push(String(time) + ": " + encode(track.values[i]));
         }

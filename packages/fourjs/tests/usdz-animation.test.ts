@@ -66,3 +66,25 @@ it("holds a stepped channel up to the representable instant before its key", () 
     "0: (0, 0, 0), 1.9999999999999998: (0, 0, 0), 2: (4, 0, 0)",
   );
 });
+
+it("bakes Hermite interpolation between authored transform keys", () => {
+  const tangents = [new Vector3(), new Vector3()];
+  const track = new AnimationTrack({
+    path: "transform.position",
+    interpolation: "hermite",
+    adapter: vector3Adapter,
+    times: [0, 1],
+    values: [new Vector3(), new Vector3(1, 0, 0)],
+    inTangents: tangents,
+    outTangents: tangents,
+  });
+  const clip = new AnimationClip({ name: "ease", tracks: [track] });
+  const write = (animationSampleRate: number) =>
+    exportMeshSceneUsdz(new Group(), {
+      animation: { clip },
+      animationSampleRate,
+    });
+  expect(new TextDecoder().decode(write(4))).toContain("0.25: (0.15625, 0, 0)");
+  expect(() => write(Infinity)).toThrow("finite and positive");
+  expect(() => write(1e9)).toThrow("one million");
+});

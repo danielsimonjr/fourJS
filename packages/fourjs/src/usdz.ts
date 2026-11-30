@@ -28,6 +28,8 @@ function tuples(values: ArrayLike<number>, width: number): string {
 export interface UsdzExportOptions {
   /** Linear or stepped position, rotation and scale tracks for the stage timeline. */
   readonly animation?: MeshSceneClip;
+  /** Samples per second for curved transform tracks. Defaults to 60. */
+  readonly animationSampleRate?: number;
   /** Omit to retain ordinary USD placement. Plane anchoring defaults to horizontal alignment. */
   readonly anchoring?: { readonly type: string; readonly alignment?: string };
 }
@@ -37,7 +39,9 @@ export function exportMeshSceneUsdz(
   root: Node,
   options: UsdzExportOptions = {},
 ): Uint8Array<ArrayBuffer> {
-  const animated = options.animation && usdAnimation(root, options.animation);
+  const animated =
+    options.animation &&
+    usdAnimation(root, options.animation, options.animationSampleRate);
   const lines = [
     "#usda 1.0",
     "(",
