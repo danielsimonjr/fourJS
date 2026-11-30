@@ -242,6 +242,10 @@ Use `new StereoCamera({ aspect: 1 })` for full-frame eye targets. Update the rig
 
 `createImageEdgeEffect(filter, source.width, source.height)` produces an opaque grayscale edge map for `renderer.renderEffect`. Choose `"sobel"` for the gradient of the red channel, or `"frei-chen"` for edges relative to the total energy of the local RGB neighborhood. Both sample adjacent source texels on WebGL and WebGPU.
 
+`createVignetteEffect(offset, darkness)` shades RGB toward the corners while preserving alpha. `createMirrorEffect(side)` reflects the chosen source half (left, right, top or bottom). `createKaleidoscopeEffect(sides, angle)` repeats a reflected wedge around the screen center, with rotation in radians. Each returns a graph effect for `renderer.renderEffect`.
+
+`createTiltShiftEffect(axis, step, focusRow)` applies a nine-tap horizontal or vertical blur with zero spacing at the focus row. Chain both axes for a two-pass effect. `createFocusEffect(width, height, sampleDistance, waveFactor)` samples seven neighbors around each pixel, uses the lowest blue channel to select a color, and returns an opaque image. Pass source dimensions in pixels.
+
 `DotScreenPass` rotates and scales a halftone pattern in source-pixel coordinates. Edit its `center`, `angle` or `scale` and call `pass.render(renderer, source, target)` after rendering the scene. It reads the current source dimensions each frame.
 
 `FilmPass(intensity, grayscale)` adds animated grain. Call `pass.render(renderer, source, target, deltaSeconds)` to advance its clock. For a declarative screen-effect pass, `film.effect(timeSeconds)` evaluates at an absolute time and `dots.effect(source.width, source.height)` produces the halftone graph. Both preserve source alpha and use the native screen shader pipeline.
@@ -319,6 +323,8 @@ For WebGL, bind and populate a complete 2D color texture on the renderer's canva
 Assign the returned wrapper to a material map. Writes to the original allocation become visible on subsequent draws. The application must keep the handle valid while it is sampled, dispose the wrapper when finished, and release its own native texture. After context or device loss, create a new allocation and wrapper for the restored renderer.
 
 `setSceneTextureBackground(root, texture, { matrix, intensity })` draws a 2D image across each WebGL2 or WebGPU viewport behind scene geometry. The optional affine UV matrix is copied when assigned. Intensity scales sampled RGB and preserves alpha. Passing `null` reveals the cube background or viewport clear. The caller owns the texture.
+
+For photographic adjustments, pass `createExposureEffect(exposure)`, `createBrightnessContrastEffect(brightness, contrast)`, `createHueSaturationEffect(hue, saturation)`, or `createColorCorrectionEffect(power, multiply, add)` to `renderEffect`. All four operate on linear RGB and retain source alpha. Hue and saturation range from −1 to 1. Color correction accepts a separate exponent, gain and offset for each channel.
 
 Use `createSepiaEffect(amount)` for a variable-strength sepia matrix, `createColorifyEffect(tint)` to tint linear-sRGB luminance, or `createTechnicolorEffect()` for the opaque red/cyan two-strip approximation. Each factory returns a screen effect accepted by `renderEffect`. Sepia and colorify preserve source alpha.
 
