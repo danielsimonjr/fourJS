@@ -253,12 +253,11 @@ Use `createMd2Loader()` to load a Quake II MD2 model with named frames and skin 
 
 Load PVRTC1-compressed PVR textures with `createPvrLoader()`. Each entry in `faces` contains its mip levels from largest to smallest. The entries retain their compressed bytes for upload on devices that support PVRTC.
 
-`createSpzLoader()` loads gzip-compressed SPZ versions 1–3. Version 4 uses the host’s Zstandard DecompressionStream when available. Supply `decompressZstd(encoded, expectedBytes)` on hosts that need an external decoder. The result retains the source harmonic degree and packed RGB coefficients alongside Gaussian centers, colors, and covariances.
-
 `createGaussianSplatPlyLoader()` reads GraphDeco 3DGS vertex properties from ASCII, little-endian and big-endian PLY. It returns the same center, covariance and RGBA streams as the binary splat loader. Its `sphericalHarmonicsDegree` ranges from 0 to 3. The `sphericalHarmonics` Float32 array stores each splat's coefficients in increasing basis order, beginning with DC, with adjacent RGB channels. Coefficients retain their signed floating-point values.
 
+`createKsplatLoader()` reads version 0.1 GaussianSplats3D KSPLAT files at compression levels 0–2, including section capacity, full and partial spatial buckets, and spherical harmonics through degree three. It returns Gaussian positions, covariances and RGBA bytes. The `harmonics` array holds interleaved RGB coefficient bytes for each splat through `harmonicDegree`. Lower-degree sections receive neutral coefficients for missing bands. The encoded and decoded byte limits apply across the entire file.
 `createUsdLoader()` reads USDA 1.0 text or a USDZ package with a text root
 layer. It exposes nested prims, absolute paths, attributes, relationships and
 metadata. Packaged resources can be read by name through `asset.readFile()`.
 
-`createKsplatLoader()` reads version 0.1 GaussianSplats3D KSPLAT files at compression levels 0–2, including section capacity, full and partial spatial buckets, and spherical harmonics through degree three. It returns Gaussian positions, covariances and RGBA bytes. The `harmonics` array holds interleaved RGB coefficient bytes for each splat through `harmonicDegree`. Lower-degree sections receive neutral coefficients for missing bands. The encoded and decoded byte limits apply across the entire file.
+The USD loader also accepts binary PXR-USDC layers with compressed structural tables, standalone or as the root of a USDZ package. It decodes prim hierarchy, typed attributes, relationships, connections, dictionaries, transforms and time samples into the same layer model. Crate versions before 0.4, multi-chunk (multi-gigabyte) compression, variant specs, payloads, reference list operations and list deletion/reordering are outside the current binary reader. Unsupported value codecs report a parse error.

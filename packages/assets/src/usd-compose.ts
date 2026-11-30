@@ -1,6 +1,5 @@
-import type { UsdAsset } from "./usd.js";
+import { parseUsdLayer,type UsdAsset } from "./usd.js";
 import {
-  parseUsda,
   type UsdLayer,
   type UsdPrim,
   type UsdProperty,
@@ -35,7 +34,7 @@ function stronger(weak: UsdPrim | undefined, strong: UsdPrim): UsdPrim {
         ? {
             ...base,
             ...value,
-            value: value.value ?? base.value,
+            value: value.value === undefined ? base.value : value.value,
             metadata: new Map([...base.metadata, ...value.metadata]),
           }
         : value,
@@ -95,11 +94,7 @@ export async function composeUsd(
         return fail(
           "USD referenced layer unavailable or exceeds its byte limit: " + file,
         );
-      budget.take(bytes.length * 2);
-      authored = parseUsda(
-        settings.decode(Uint8Array.from(bytes).buffer),
-        budget,
-      );
+      authored = parseUsdLayer(bytes,settings.decode,budget);
     }
     const metadata = new Map<string, UsdValue>(),
       roots = new Map<string, UsdPrim>();
@@ -180,9 +175,8 @@ export async function composeUsd(
             external = true;
             const explicit =
               arc instanceof Map ? arc.get("primPath") : undefined;
-            path =
-              explicit ??
-              "/" + String(target.metadata.get("defaultPrim") ?? "");
+            const defaultPrim=target.metadata.get("defaultPrim");
+            path=explicit??(typeof defaultPrim==="string"?"/"+defaultPrim:undefined);
           }
           const prim =
             typeof path === "string" ? target.prims.get(path) : undefined;
@@ -194,7 +188,9 @@ export async function composeUsd(
       const children: UsdPrim[] = [];
       for (const child of p.children)
         children.push(await expand(child, [...trail, p.path]));
-      return stronger(acc, { ...p, children });
+      const metadata=new Map(p.metadata);
+      for(const arc of ["payload","references","inherits"]) metadata.delete(arc);
+      return stronger(acc, { ...p,metadata, children });
     }
     const result: UsdPrim[] = [];
     for (const prim of input.roots) result.push(await expand(prim, []));
