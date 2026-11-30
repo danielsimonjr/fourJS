@@ -46,6 +46,7 @@ import { probeMeshletDraws } from "./meshlet-page.js";
 import { probeMeshletDepth } from "./meshlet-depth-page.js";
 import { probeVisibilityMaterials } from "./visibility-page.js";
 import { probeVisibilityStandard } from "./visibility-standard-page.js";
+import { planarShadowProbe } from "./planar-shadow-page.js";
 import { probeAlphaCutoff } from "./alpha-cutoff-page.js";
 import { probeXrFramebuffer } from "./webxr-page.js";
 import {
@@ -99,6 +100,7 @@ declare global {
     fourInstancedGltfProbe?: typeof probeInstancedGltf;
     fourQuantizedGltfProbe?: typeof probeQuantizedGltf;
     fourMeshoptGltfProbe?: typeof probeMeshoptGltf;
+    fourPlanarShadow?: typeof planarShadowProbe;
     fourAlphaCutoffProbe?: typeof probeAlphaCutoff;
     fourXrFramebufferProbe?: typeof probeXrFramebuffer;
     fourWideLinesProbe?: typeof probeWideLines;
@@ -153,6 +155,7 @@ window.fourSkinnedGltfProbe = probeSkinnedGltf;
 window.fourInstancedGltfProbe = probeInstancedGltf;
 window.fourQuantizedGltfProbe = probeQuantizedGltf;
 window.fourMeshoptGltfProbe = probeMeshoptGltf;
+window.fourPlanarShadow = planarShadowProbe;
 window.fourAlphaCutoffProbe = probeAlphaCutoff;
 window.fourXrFramebufferProbe = probeXrFramebuffer;
 window.fourWideLinesProbe = probeWideLines;
