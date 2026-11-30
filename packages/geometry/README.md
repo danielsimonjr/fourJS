@@ -237,6 +237,8 @@ Use `packUnsignedNormals(normals, "cartesian" | "angles")` for Three.js DEFAULT 
 
 Pass a vertex attribute name as the third argument to `new MeshSurfaceSampler(geometry, random, "density")` to bias sampling by its decoded first component. Each triangle contributes its area times the mean density at its vertices. Mark the attribute dirty after editing its storage. The next sample refreshes the distribution. External per-vertex weight arrays are also supported via the same argument and require an explicit `rebuild()` after edits.
 
+Call `sampler.setWeights("density")` to switch streams or `sampler.setWeights()` to restore area-only sampling. Both rebuild the distribution immediately. Use `sampler.setRandomGenerator(random)` to restart a reproducible sequence while reusing the current distribution.
+
 ## Three.js BufferGeometry JSON
 
 `parseThreeBufferGeometry(await assets.load(url, jsonLoader))` returns a native `geometry`, its authored name, UUID, user data, optional bounding sphere and instance count. For a standalone line or point geometry, pass `{ mode: "lines" }` or `{ mode: "points" }`. Three stores primitive topology on the scene object. Native culling continues to compute bounds from the imported geometry.

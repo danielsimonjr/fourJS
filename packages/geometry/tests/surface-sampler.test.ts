@@ -56,6 +56,23 @@ describe("mesh surface sampling", () => {
     g.dispose();
     expect(() => sample.sample(p)).toThrow();
   });
+  it("changes weighting and randomness on an existing sampler and retains valid weights after rejection", () => {
+    const g = new BufferGeometry({ positions: positions.slice() });
+    g.setAttribute(
+      "first",
+      new BufferAttribute(new Float32Array([1, 1, 1, 0, 0, 0]), 1),
+    );
+    const sampler = new MeshSurfaceSampler(g, () => 0.5);
+    const p = new Vector3();
+    expect(sampler.sample(p)).toBe(1);
+    expect(sampler.setWeights("first").sample(p)).toBe(0);
+    expect(() => sampler.setWeights("missing")).toThrow();
+    g.markDirty();
+    expect(sampler.sample(p)).toBe(0);
+    expect(sampler.setWeights().sample(p)).toBe(1);
+    expect(sampler.setRandomGenerator(() => 0.1).sample(p)).toBe(0);
+    expect(p.x).toBeCloseTo(0.1);
+  });
   it("rejects zero total area, invalid weights, unsupported topology and invalid randomness", () => {
     const g = new BufferGeometry({ positions });
     for (const weights of [
