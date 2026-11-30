@@ -1,3 +1,4 @@
+import { FbxTextureTable } from "./fbx-texture.js";
 import {
   fbxMaterial,
   isFbxMaterialProperty,
@@ -47,6 +48,7 @@ export class FbxModelTable {
   /** Identifies scalar channels used to build static transforms. */
   static usesProperty(key: string) {
     return (
+      ["Translation", "Scaling", "WrapModeU", "WrapModeV"].includes(key) ||
       isFbxMaterialProperty(key) ||
       key === "RotationOrder" ||
       key === "InheritType" ||
@@ -77,7 +79,10 @@ export class FbxModelTable {
     this.materials.set(header[0], fbxMaterial(header, shading, properties));
   }
   private readonly edges: [string, string][] = [];
-  constructor(private readonly budget: ModelBudget) {}
+  readonly textures: FbxTextureTable;
+  constructor(private readonly budget: ModelBudget) {
+    this.textures = new FbxTextureTable(budget);
+  }
   model(header: string[], properties: string[][]) {
     const [id, name, kind] = header;
     if (!id || name === undefined || !kind || this.models.has(identifier(id)))
@@ -112,6 +117,8 @@ export class FbxModelTable {
     });
   }
   connection(p: string[]) {
+    if (p[0] === "OP" && p.length === 4)
+      this.textures.connect(p[1], p[2], p[3]);
     if (p[0] !== "OO") return;
     if (p.length !== 3) invalid("Invalid FBX object connection.");
     this.budget.take(64);
@@ -128,6 +135,7 @@ export class FbxModelTable {
     )
       invalid("Duplicate FBX object identifier.");
     for (const [child, parent] of this.edges) {
+      this.textures.connect(child, parent);
       const owner = this.models.get(parent);
       if (!owner) continue;
       const model = this.models.get(child);

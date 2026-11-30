@@ -1,6 +1,16 @@
-import type { FbxAsset, FbxModel, FbxTransform } from "@fourjs/assets";
+import type {
+  FbxAsset,
+  FbxModel,
+  FbxTransform,
+  FbxTexture,
+  FbxTextureSlot,
+} from "@fourjs/assets";
 import { BufferGeometry } from "@fourjs/geometry";
-import { StandardMaterial } from "@fourjs/materials";
+import {
+  StandardMaterial,
+  type MaterialTexture,
+  type StandardMaterialOptions,
+} from "@fourjs/materials";
 import { srgbToLinear, Matrix4, Vector3 } from "@fourjs/math";
 import { Mesh } from "@fourjs/render";
 import { Group } from "@fourjs/scene";
@@ -78,7 +88,13 @@ export interface FbxInstance {
   dispose(): void;
 }
 /** Builds FBX scene hierarchy with pivoted local transforms and geometry-only transforms. */
-export function instantiateFbx(asset: FbxAsset): FbxInstance {
+export function instantiateFbx(
+  asset: FbxAsset,
+  resolveTexture?: (
+    texture: FbxTexture,
+    slot: FbxTextureSlot,
+  ) => MaterialTexture | null,
+): FbxInstance {
   const scene = new Group(),
     models = new Map<string, Group>(),
     geometries = new Map<
@@ -124,9 +140,29 @@ export function instantiateFbx(asset: FbxAsset): FbxInstance {
       const [r, g, b] = surface.emissive,
         w = surface.emissiveIntensity,
         lambert = surface.shading === "lambert";
+      const textures: StandardMaterialOptions = {};
+      const transforms: Partial<
+        Record<
+          FbxTextureSlot,
+          {
+            offset: readonly [number, number];
+            repeat: readonly [number, number];
+          }
+        >
+      > = {};
+      for (const [slot, descriptor] of asset.textureBindings.get(surface.id) ??
+        []) {
+        textures[slot] = resolveTexture?.(descriptor, slot) ?? null;
+        transforms[slot] = {
+          offset: descriptor.offset,
+          repeat: descriptor.repeat,
+        };
+      }
       materials.set(
         surface.id,
         new StandardMaterial({
+          ...textures,
+          textureTransforms: transforms,
           baseColor: [...surface.diffuse, 1],
           vertexColors: true,
           opacity: surface.opacity,
