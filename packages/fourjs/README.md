@@ -364,6 +364,8 @@ Call `instantiateTds(asset, resolveTexture)` to build a scene from a decoded 3D 
 
 `exportMeshScenePly(root, format?, options?)` writes a world-space PLY for a scene subtree. Triangle-only subtrees retain faces. Subtrees with points export as point clouds, preserving indexed point draw order. Lines are skipped.
 
+USDZ preserves up to four blend shapes, with position and normal offsets, default weights and animated native weight tracks. USD import maps sparse point indices and animation tokens to each material draw. Native tangent morphs and authored USD in-between shapes are outside this representation.
+
 USDZ export writes native skeletons as UsdSkel rigs. Each material draw retains its vertex influences and joint order. The selected transform clip drives skeletal motion, including pivots and intermediate scene nodes. The exporter samples composed joint poses at `animationSampleRate` (60 Hz by default). Animated joint poses must decompose into translation, rotation and scale.
 
 USDZ export preserves perspective and orthographic cameras, including aperture shifts and asymmetric framing from the current projection matrix. Refresh the projection after editing lens properties, as for rendering.
