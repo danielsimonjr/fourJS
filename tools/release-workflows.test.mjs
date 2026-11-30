@@ -69,6 +69,7 @@ test("routes eligible main pushes through full CI once and preserves the standal
     "browser",
     "checks",
     "coverage",
+    "scope",
     "unit",
   ]);
 });
@@ -145,10 +146,19 @@ test("accepts the verified SHA, skips an older SHA and fails closed when main ca
 test("release consumes all verification results without queuing a status runner", () => {
   const aggregate = ci.jobs.ci;
   assert.equal(aggregate.if, "always() && !inputs.release_verification");
-  assert.equal(
-    aggregate.steps.at(-1).run,
-    'test "$RESULTS" = success,success,success,success',
-  );
+  assert.equal(ci.jobs.scope.if.includes("!inputs.release_verification"), true);
+  for (const job of [
+    ci.jobs.checks,
+    ci.jobs.unit,
+    ci.jobs.coverage,
+    ci.jobs.browser,
+  ]) {
+    assert.equal(job.needs, "scope");
+    assert.equal(
+      job.if,
+      "always() && !cancelled() && needs.scope.outputs.prose != 'true'",
+    );
+  }
   assert.deepEqual(ci.permissions, { contents: "read" });
   const tip = ci.jobs.checks.steps.at(-1);
   assert.equal(tip.id, "tip");
@@ -356,4 +366,61 @@ test("format verification scans the full tree by content and only trusted main v
     steps.indexOf(restore) < steps.indexOf(check) &&
       steps.indexOf(check) < steps.indexOf(save),
   );
+});
+
+test("only regular edits to existing prose ledgers can skip runtime checks", async () => {
+  const { proseLedgerPaths } = await import("./ci/parity-ledgers.mjs");
+  const path = "docs/R187-PARITY-STATUS.md";
+  const diff = (name, status = "M", mode = "100644") =>
+    `:100644 ${mode} abc def ${status}\0${name}\0`;
+  assert.deepEqual(
+    proseLedgerPaths(diff(path), () => "Evidence table"),
+    [path],
+  );
+  for (const bad of [
+    "",
+    diff("docs/guides/example.md"),
+    diff(path) + diff("src/example.ts"),
+    diff(path, "D"),
+    diff(path, "M", "120000"),
+  ])
+    assert.deepEqual(
+      proseLedgerPaths(bad, () => "text"),
+      [],
+    );
+  for (const marker of ["```ts", "~~~js", "    import x", "<script>"])
+    for (const rev of ["HEAD^1", "HEAD"])
+      assert.deepEqual(
+        proseLedgerPaths(diff(path), (_file, revision) =>
+          revision === rev ? marker : "text",
+        ),
+        [],
+      );
+});
+
+test("the required aggregate accepts only the expected combination of evidence", () => {
+  const shell = ci.jobs.ci.steps.at(-1).run;
+  const verdict = (scope, prose, results, event = "pull_request") =>
+    spawnSync("bash", ["-e", "-c", shell], {
+      env: {
+        ...process.env,
+        SCOPE: scope,
+        PROSE: prose,
+        RESULTS: results,
+        GITHUB_EVENT_NAME: event,
+      },
+    }).status;
+  const skipped = "skipped,skipped,skipped,skipped",
+    passed = "success,success,success,success";
+  assert.equal(verdict("success", "true", skipped), 0);
+  assert.equal(verdict("skipped", "", passed, "workflow_dispatch"), 0);
+  assert.equal(verdict("success", "", passed), 0);
+  for (const args of [
+    ["failure", "true", skipped],
+    ["success", "true", skipped, "workflow_dispatch"],
+    ["skipped", "", skipped],
+    ["failure", "", passed],
+    ["success", "", "success,failure,success,success"],
+  ])
+    assert.notEqual(verdict(...args), 0);
 });
