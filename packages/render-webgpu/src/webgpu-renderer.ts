@@ -1937,7 +1937,7 @@ export class WebgpuRenderer implements Renderer {
           background.cameraMatrix(camera.transform.worldMatrix),
           background.intensity,
           background.blurriness,
-          background.texture.radianceMips?.length ?? 0,
+          background.texture.cubeMips?.length ?? 0,
           0,
         );
         pass.setPipeline(
