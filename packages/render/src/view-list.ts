@@ -62,6 +62,7 @@
  * and neither feeds a number back into the simulation.
  */
 
+import type { BufferGeometry } from "@fourjs/geometry";
 import { Frustum, type Matrix4, Vector3 } from "@fourjs/math";
 import {
   layersMatch,
@@ -197,7 +198,15 @@ export function buildViewRenderList(
     ) {
       continue;
     }
-    out[count] = item;
+    out[count] =
+      (
+        item.geometry as BufferGeometry & {
+          itemForView?(
+            item: RenderItem,
+            camera: Viewport["camera"],
+          ): RenderItem;
+        }
+      ).itemForView?.(item, view.camera) ?? item;
     count += 1;
   }
   out.length = count;
