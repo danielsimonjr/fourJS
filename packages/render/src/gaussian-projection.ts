@@ -1,5 +1,5 @@
 import type { Matrix4, DepthRange } from "@fourjs/math";
-import type { GaussianRasterSource } from "./gaussian-raster.js";
+import type { GaussianRasterSource } from "./gaussian-source.js";
 
 /** Visits visible centers with their projected covariance in pixel units. */
 export function projectGaussians(
