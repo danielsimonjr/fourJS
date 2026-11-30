@@ -370,3 +370,8 @@ export {
   type CssElement,
   type CssRendererOptions,
 } from "./css-renderer.js";
+export {
+  parseThreeObject,
+  createThreeObjectLoader,
+  type ThreeObjectAsset,
+} from "./three-object.js";
