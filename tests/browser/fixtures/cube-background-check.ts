@@ -37,27 +37,22 @@ export async function loadProbe(
 
 /** Checks the actual pixels produced by each GPU backend's cube-map pass. */
 export function registerCubeBackgroundTest(): void {
-  test("transform gizmo renders axis handles and follows a captured drag", async ({
+  test("toon lighting samples signed light angles and a mutable red-channel ramp without mesh UVs", async ({
     page,
   }, info) => {
-    await loadProbe(
-      page,
-      "transform-gizmo-page.ts",
-      "[data-transform-gizmo='ready']",
-    );
-    const r = await page.evaluate(
-      (gpu) => window.transformGizmoProbe(gpu),
+    await loadProbe(page, "toon-page.ts", "[data-toon='ready']");
+    const pixels = await page.evaluate(
+      (gpu) => window.toonProbe(gpu ? "webgpu" : "webgl"),
       info.project.name === "webgpu",
     );
-    expect(r.before.red, JSON.stringify(r)).toBeGreaterThan(15);
-    expect(r.before.green).toBeGreaterThan(15);
-    expect(r.rings.red).toBeGreaterThan(15);
-    expect(r.rings.green).toBeGreaterThan(15);
-    expect(r.x).toBeCloseTo(0.25, 5);
-    expect(r.y).toBe(0);
-    expect(r.after.centerX - r.before.centerX).toBeCloseTo(12, 0);
+    for (const [i, expected] of [
+      179, 179, 255, 255, 32, 192, 179, 64, 45, 64,
+    ].entries())
+      expect(
+        Math.abs(pixels[i] - expected),
+        pixels.join(","),
+      ).toBeLessThanOrEqual(1);
   });
-
   test("shader textures select explicit and biased mip levels", async ({
     page,
   }, info) => {
@@ -78,6 +73,27 @@ export function registerCubeBackgroundTest(): void {
       [255, 255, 255, 255],
       [0, 0, 0, 255],
     ]);
+  });
+
+  test("transform gizmo renders axis handles and follows a captured drag", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "transform-gizmo-page.ts",
+      "[data-transform-gizmo='ready']",
+    );
+    const r = await page.evaluate(
+      (gpu) => window.transformGizmoProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(r.before.red, JSON.stringify(r)).toBeGreaterThan(15);
+    expect(r.before.green).toBeGreaterThan(15);
+    expect(r.rings.red).toBeGreaterThan(15);
+    expect(r.rings.green).toBeGreaterThan(15);
+    expect(r.x).toBeCloseTo(0.25, 5);
+    expect(r.y).toBe(0);
+    expect(r.after.centerX - r.before.centerX).toBeCloseTo(12, 0);
   });
 
   test("custom blend factors and independent RGB and alpha equations match r187", async ({

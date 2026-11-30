@@ -410,6 +410,13 @@ vec3 eonDiffuse(vec3 albedo,float rough,float nv,float nl,float lv) {
 }
 
 vec3 layeredLobe(vec3 n, vec3 v, vec3 l, float nDotL, vec3 diffuseColor, vec3 f0, float f90, float alpha2, vec2 coat, vec3 coatNormal, vec4 sheen, vec4 film, vec4 aniso) {
+  if (unlitMode < 0) {
+    float u = nDotL * 0.5 + 0.5;
+    float width = max(0.5 * fwidth(u), 1e-6);
+    float band = useMetalRoughnessMap ? textureLod(metalRoughnessMap, vec2(u, 0.0), 0.0).r
+      : mix(0.7, 1.0, smoothstep(0.7-width, 0.7+width, u));
+    return diffuseColor * band;
+  }
   nDotL=max(nDotL,0.0);
   vec3 base = nDotL * directLobe(n,v,l,nDotL,diffuseColor,f0,f90,alpha2,film,aniso);
   if (any(greaterThan(sheen.rgb,vec3(0.0))) && nDotL > 0.0) {
@@ -504,10 +511,10 @@ void main() {
   }
 
   vec4 result = base;
-  if (unlitMode == 0) {
+  if (unlitMode <= 0) {
     float metal = metalness;
     float rough = roughness;
-    if (useMetalRoughnessMap) {
+    if (useMetalRoughnessMap && unlitMode == 0) {
       vec4 mr = texture(metalRoughnessMap, slotUv(vUv, 1));
       metal *= mr.b;
       rough *= mr.g;
@@ -634,7 +641,7 @@ void main() {
       alpha = alpha * alpha;
       float alpha2 = alpha * alpha;
 
-      if (environmentIntensity > 0.0) {
+      if (unlitMode == 0 && environmentIntensity > 0.0) {
       float sr=sheen.a;
       float sr2=sr*sr;
       float inv=1.0/(sr+0.1);
@@ -661,7 +668,7 @@ vec3 indirect = environmentLobe(n,v,diffuseColor*(1.0-0.157*max(max(sheen.r,shee
         if(useShadow) light *= shadowFactor(vWorldPosition,-n);
         shaded += backColor * (-nDotL) * light * coatTransmission;
       }
-      if (nDotL > 0.0 || (coat.x>0.0 && dot(coatNormal,l)>0.0)) {
+      if (unlitMode < 0 || nDotL > 0.0 || (coat.x>0.0 && dot(coatNormal,l)>0.0)) {
         vec3 direct = layeredLobe(n, v, l, nDotL, eonDiffuse(albedo,diffuseRough,diffuseNV,max(0.0,nDotL),dot(l,v))*frontWeight, f0, f90, alpha2, coat, coatNormal,sheen,film,aniso)
           * lightColor;
         if (useShadow) {
@@ -680,7 +687,7 @@ vec3 indirect = environmentLobe(n,v,diffuseColor*(1.0-0.157*max(max(sheen.r,shee
         }
         float pnDotL = dot(n, pl);
         if (pnDotL < 0.0) shaded += backColor * (-pnDotL) * irradiance * coatTransmission;
-        if (pnDotL > 0.0 || (coat.x>0.0 && dot(coatNormal,pl)>0.0)) {
+        if (unlitMode < 0 || pnDotL > 0.0 || (coat.x>0.0 && dot(coatNormal,pl)>0.0)) {
           shaded += layeredLobe(n, v, pl, pnDotL, eonDiffuse(albedo,diffuseRough,diffuseNV,max(0.0,pnDotL),dot(pl,v))*frontWeight, f0, f90, alpha2, coat, coatNormal,sheen,film,aniso)
             * irradiance;
         }
@@ -1445,11 +1452,13 @@ export class StandardProgram implements Disposable {
     if (!material.unlit && !opticalPass) {
       for (const [slot, unit] of SURFACE_TEXTURE_UNITS) {
         const source =
-          slot === "occlusionMap"
-            ? (diffuseField ?? material.lightMap ?? material.occlusionMap)
-            : slot === "sheenRoughnessMap" && directionField
-              ? directionField
-              : material[slot];
+          slot === "metalRoughnessMap" && material.toon
+            ? material.toon.gradientMap
+            : slot === "occlusionMap"
+              ? (diffuseField ?? material.lightMap ?? material.occlusionMap)
+              : slot === "sheenRoughnessMap" && directionField
+                ? directionField
+                : material[slot];
         if (source && bind(unit, source)) maps |= 1 << unit;
       }
     }
@@ -1595,7 +1604,9 @@ export class StandardProgram implements Disposable {
             ? material.transparent && material.alphaCutoff == null
               ? 2
               : 1
-            : 0,
+            : material.toon
+              ? -1
+              : 0,
     );
     program.setSurface(
       material.metalness,
