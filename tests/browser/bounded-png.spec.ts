@@ -32,6 +32,9 @@ test("PNG uses a capped Wasm heap and validates checksums in Chromium", async ({
   await page.waitForSelector("body[data-bounded-png-ready='1']", {
     state: "attached",
   });
+  expect(await page.evaluate(() => window.compareImageDataUrl())).toEqual(
+    Array(8).fill(true),
+  );
   const wasm = Array.from(
     readFileSync(
       new URL(
