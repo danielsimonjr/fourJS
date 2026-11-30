@@ -550,6 +550,8 @@ InstancedMesh imports as a group containing one native mesh per active source in
 
 Explicit matrix ownership preserves static shear. Embedded image and texture tables populate materials automatically. The scene exposes shared maps and UV metadata through `textureResources`. Supply `resolveImage` for URL image sources or `resolveTexture` to borrow a caller-owned native map.
 
+Object JSON also imports PointsMaterial sprites and one-pixel LineBasicMaterial or LineDashedMaterial draws. Connected and closed lines expand into independent native line pairs per material group. Draws with matching topology share a geometry view. Dashed lines bake the imported lineDistance pattern and interpolate vertex colors and UVs at each dash boundary.
+
 Imported LOD groups resolve level UUIDs to their existing children. Distances and hysteresis control per-camera selection. A frozen group starts at the visible level saved by the producer and can switch through an explicit update.
 
 Use `asset.animationTarget(node)` to play a clip from `asset.nodeAnimations.get(node)` relative to that subtree. It also resolves named morph targets. Set `transformAuthority = "animation"` on nodes whose transforms are animated. `asset.dispose()` detaches the imported root and releases owned GPU-facing resources.
