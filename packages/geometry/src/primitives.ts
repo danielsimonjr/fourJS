@@ -282,13 +282,17 @@ export function boxGeometry(options: BoxGeometryOptions = {}): BufferGeometry {
     indices[offset + 5] = base + 3;
   }
 
-  return new BufferGeometry({
+  const geometry = new BufferGeometry({
     positions,
     normals,
     uvs,
     indices,
     mode: "triangles",
   });
+  // Material slots follow +X, -X, +Y, -Y, +Z, -Z while the native indices retain their authored order.
+  for (let face = 0; face < 6; face++)
+    geometry.addGroup(((face + 2) % 6) * 6, 6, face);
+  return geometry;
 }
 
 /**

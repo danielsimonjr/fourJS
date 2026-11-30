@@ -7,6 +7,8 @@ export const PACKAGE_NAME = "@fourjs/geometry";
 
 export type {
   BufferGeometryOptions,
+  GeometryDrawRange,
+  GeometryGroup,
   GeometryBounds,
   GeometryDrawMode,
   GeometryIndexArray,

@@ -404,6 +404,7 @@ interface PackedDraw {
     rows?: Float32Array | null;
   };
   readonly pipeline: GpuRenderPipeline;
+  readonly range: { drawStart?: number; drawCount?: number };
   readonly geometry: WgpuGeometryRecord;
   readonly model: Matrix4;
   readonly tableIndex: number;
@@ -746,6 +747,7 @@ export class WebgpuPickingService implements PickingService {
         );
         if (pipeline === null) continue;
         packedDraws.push({
+          range: item,
           pipeline,
           geometry,
           model: item.worldMatrix,
@@ -817,6 +819,7 @@ export class WebgpuPickingService implements PickingService {
       const pipeline = family(geometry.topology, item.material);
       if (pipeline === null) continue;
       packedDraws.push({
+        range: item,
         pipeline,
         geometry,
         model: item.worldMatrix,
@@ -1522,7 +1525,7 @@ export class WebgpuPickingService implements PickingService {
           if (draw.mask?.vertexColors)
             pass.setVertexBuffer(draw.mask.group ? 2 : 1, geometry.colorBuffer);
         }
-        submitMeshDraw(pass, geometry);
+        submitMeshDraw(pass, geometry, undefined, undefined, draw.range);
       }
     }
 

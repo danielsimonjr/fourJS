@@ -490,8 +490,8 @@ export class Canvas2dRenderer implements Renderer {
     const geometry = item.geometry;
     const positions = geometry.positions;
     const indices = geometry.indices;
-    const count = indices === undefined ? positions.length / 3 : indices.length;
-    const triangles = Math.floor(count / 3);
+    const start = item.drawStart ?? 0,
+      end = start + (item.drawCount ?? indices?.length ?? positions.length / 3);
     const mvp = this.#matrix
       .copy(this.#viewProjection)
       .multiply(item.worldMatrix).elements;
@@ -500,10 +500,10 @@ export class Canvas2dRenderer implements Renderer {
     const c = this.#c;
     let emitted = 0;
     context.beginPath();
-    for (let t = 0; t < triangles; t += 1) {
-      const i0 = indices === undefined ? t * 3 : indices[t * 3];
-      const i1 = indices === undefined ? t * 3 + 1 : indices[t * 3 + 1];
-      const i2 = indices === undefined ? t * 3 + 2 : indices[t * 3 + 2];
+    for (let t = start; t + 3 <= end; t += 3) {
+      const i0 = indices?.[t] ?? t;
+      const i1 = indices?.[t + 1] ?? t + 1;
+      const i2 = indices?.[t + 2] ?? t + 2;
       projectPoint(
         mvp,
         positions[i0 * 3],

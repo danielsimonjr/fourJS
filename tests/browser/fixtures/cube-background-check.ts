@@ -37,6 +37,24 @@ export async function loadProbe(
 
 /** Checks the actual pixels produced by each GPU backend's cube-map pass. */
 export function registerCubeBackgroundTest(): void {
+  test("multi-material draws match r187 for indexed and nonindexed intersections", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "material-groups-page.ts",
+      "[data-material-groups='ready']",
+    );
+    const results = await page.evaluate(
+      (b) => window.fourMaterialGroups!(b as "webgl" | "webgpu"),
+      info.project.name === "webgpu" ? "webgpu" : "webgl",
+    );
+    for (const r of results) {
+      expect(r.colored).toBeGreaterThan(30);
+      expect(r.mismatches).toBe(0);
+    }
+  });
+
   test("lens flare ghosts follow the viewport and fade behind camera-space occluders", async ({
     page,
   }, info) => {

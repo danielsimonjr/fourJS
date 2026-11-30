@@ -1240,7 +1240,7 @@ export class WgpuNodePipelineStore
       pass.setVertexBuffer(slot, this.#streamBuffer(geometry, stream));
       slot += 1;
     }
-    submitMeshDraw(pass, geometry, frame.statistics);
+    submitMeshDraw(pass, geometry, frame.statistics, undefined, item);
     this.#cursorBytes = cursor + record.strideBytes;
     return reference;
   }
