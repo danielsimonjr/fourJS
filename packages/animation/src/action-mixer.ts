@@ -1,3 +1,4 @@
+import { mixPropertySamples } from "./property-sample-mixer.js";
 import {
   Node,
   beginOwnedTransformWrite,
@@ -22,6 +23,7 @@ type Channel = {
   baseline: unknown;
   sum: unknown;
   weight: number;
+  selectedAdditive: unknown;
   users: number;
   claim: PropertyClaim;
   authority: Node | undefined;
@@ -29,12 +31,6 @@ type Channel = {
 type Entry = { channel: Channel; track: AnimationTrackLike; sample: unknown };
 type BlendMode = "normal" | "additive";
 type ActionModes = Map<BlendMode, AnimationAction<AnimationActionMixer>>;
-
-function mix(channel: Channel, value: unknown, fraction: number): unknown {
-  if (channel.adapter.kind === "boolean" || channel.adapter.kind === "discrete")
-    return fraction >= 0.5 ? value : channel.sum;
-  return channel.adapter.lerp(channel.sum, value, fraction, channel.sum);
-}
 
 /** Blends independently scheduled clip actions on one target, using mixer time in seconds. */
 export class AnimationActionMixer {
@@ -169,6 +165,7 @@ export class AnimationActionMixer {
     this.#time += delta;
     for (const channel of this.#channels.values()) {
       channel.weight = 0;
+      channel.selectedAdditive = channel.baseline;
       channel.sum = channel.adapter.copy(channel.baseline, channel.sum);
     }
     for (const [action, entries] of this.#active) {
@@ -182,23 +179,46 @@ export class AnimationActionMixer {
         channel.sum =
           channel.weight === weight
             ? channel.adapter.copy(value, channel.sum)
-            : mix(channel, value, weight / channel.weight);
+            : mixPropertySamples(
+                channel.adapter,
+                channel.sum,
+                value,
+                weight / channel.weight,
+              );
       }
     }
     for (const channel of this.#channels.values())
       if (channel.weight > 0 && channel.weight < 1)
-        channel.sum = mix(channel, channel.baseline, 1 - channel.weight);
+        channel.sum = mixPropertySamples(
+          channel.adapter,
+          channel.sum,
+          channel.baseline,
+          1 - channel.weight,
+        );
     for (const [action, entries] of this.#active) {
       const weight = action.effectiveWeight;
       if (!(weight > 0) || action.blendMode !== "additive") continue;
       for (const entry of entries) {
         const channel = entry.channel;
-        channel.sum = channel.adapter.add(
-          channel.sum,
-          entry.track.sample(action.sampleTime, entry.sample),
-          weight,
-          channel.sum,
-        );
+        const value = entry.track.sample(action.sampleTime, entry.sample);
+        if (
+          channel.adapter.kind === "boolean" ||
+          channel.adapter.kind === "discrete"
+        ) {
+          channel.selectedAdditive = mixPropertySamples(
+            channel.adapter,
+            channel.selectedAdditive,
+            value,
+            weight,
+          );
+          channel.sum = channel.selectedAdditive;
+        } else
+          channel.sum = channel.adapter.add(
+            channel.sum,
+            value,
+            weight,
+            channel.sum,
+          );
       }
     }
     beginOwnedTransformWrite();
@@ -245,6 +265,7 @@ export class AnimationActionMixer {
           baseline,
           sum: adapter.clone(baseline),
           weight: 0,
+          selectedAdditive: baseline,
           users: 0,
           claim: { held: false, writerKind: "animation actions" },
           authority:

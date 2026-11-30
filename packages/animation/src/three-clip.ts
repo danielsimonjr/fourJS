@@ -1,4 +1,5 @@
 import { Quaternion, Vector2, Vector3, Vector4 } from "@fourjs/math";
+import { parseThreeTrackPath } from "./three-track-path.js";
 import { bindingSegments } from "./binding.js";
 import { AnimationClip } from "./clip.js";
 import { AnimationTrack, type AnimationTrackLike } from "./track.js";
@@ -52,7 +53,23 @@ function text(v: unknown): string {
 function decodedPath(name: string, options: ThreeAnimationOptions) {
   let path = options.mapPath?.(name) ?? name;
   if (path === name) {
-    path = name.replace(
+    // Three directory or namespace prefix segments only qualify the authored selector.
+    // A slash inside a bracketed morph or bone name is part of that index.
+    if (/^[^.[\]]+[/:]/.test(name)) {
+      const parsed = parseThreeTrackPath(name);
+      path =
+        (parsed.nodeName ?? "") +
+        (parsed.objectName ? "." + parsed.objectName : "") +
+        (parsed.objectIndex === undefined
+          ? ""
+          : "[" + parsed.objectIndex + "]") +
+        "." +
+        parsed.propertyName +
+        (parsed.propertyIndex === undefined
+          ? ""
+          : "[" + parsed.propertyIndex + "]");
+    }
+    path = path.replace(
       /(^|\.)rotation(?:\[([xyz012]|order)\]|\.([xyz]|order))?$/,
       (
         _,
@@ -94,6 +111,33 @@ function decodedPath(name: string, options: ThreeAnimationOptions) {
     invalid("invalid property path");
   return path;
 }
+/** Collects timed values from sparse Three JSON key records, flattening vector and color components in order. */
+export function flattenThreeKeyframes(
+  keys: readonly unknown[],
+  property: string,
+): { times: number[]; values: unknown[] } {
+  const times: number[] = [],
+    values: unknown[] = [];
+  for (const input of keys) {
+    const key = record(input),
+      value = key[property];
+    if (value === undefined) continue;
+    times.push(numeric(key.time));
+    if (Array.isArray(value)) values.push(...(value as unknown[]));
+    else if (
+      value &&
+      typeof value === "object" &&
+      "toArray" in value &&
+      typeof value.toArray === "function"
+    ) {
+      (value.toArray as (into: unknown[], offset: number) => void)(
+        values,
+        values.length,
+      );
+    } else values.push(value);
+  }
+  return { times, values };
+}
 function parseTrack(
   data: unknown,
   fps: number,
@@ -103,8 +147,12 @@ function parseTrack(
     name = text(t.name),
     type = text(t.type).toLowerCase();
   const path = decodedPath(name, options);
-  const times = list(t.times).map((v) => Math.fround(numeric(v) / fps));
-  const inputs = list(t.values),
+  const authored =
+    t.times === undefined && t.keys !== undefined
+      ? flattenThreeKeyframes(list(t.keys), "value")
+      : t;
+  const times = list(authored.times).map((v) => Math.fround(numeric(v) / fps));
+  const inputs = list(authored.values),
     width = inputs.length / times.length;
   if (!Number.isSafeInteger(width) || width < 1)
     invalid("invalid track dimensions");
