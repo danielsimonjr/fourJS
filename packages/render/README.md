@@ -222,3 +222,9 @@ Use `new StereoCamera({ aspect: 1 })` for full-frame eye targets. Update the rig
 `createAnaglyphPass({ left, right, target })` combines linear RGB using the Dubois red/cyan calibration. Supply `colorMatrixLeft` and `colorMatrixRight` as column-major nine-element arrays to calibrate different filters. The pass preserves the greater eye alpha. Apply the usual output transform after compositing when presenting encoded color.
 
 `createParallaxBarrierPass({ left, right, target })` selects one complete eye pixel per physical destination row, starting with the right eye at the bottom. To render directly to the drawing buffer, pass `drawingBuffer: canvas` in place of `target`. Row parity follows destination resizing independently of the eye-target resolution.
+
+### Dot screen and film effects
+
+`DotScreenPass` rotates and scales a halftone pattern in source-pixel coordinates. Edit its `center`, `angle` or `scale` and call `pass.render(renderer, source, target)` after rendering the scene. It reads the current source dimensions each frame.
+
+`FilmPass(intensity, grayscale)` adds animated grain. Call `pass.render(renderer, source, target, deltaSeconds)` to advance its clock. For a declarative screen-effect pass, `film.effect(timeSeconds)` evaluates at an absolute time and `dots.effect(source.width, source.height)` produces the halftone graph. Both preserve source alpha and use the native screen shader pipeline.

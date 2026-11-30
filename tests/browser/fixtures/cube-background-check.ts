@@ -75,6 +75,21 @@ export function registerCubeBackgroundTest(): void {
     ]);
   });
 
+  test("dot screen and film passes match r187 on native targets", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "dot-film-page.ts", "[data-dot-film='ready']");
+    const frames = await page.evaluate(
+      (gpu) => window.dotFilmProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    for (const frame of frames) {
+      expect(frame.max, JSON.stringify(frames)).toBeLessThanOrEqual(2);
+      expect(frame.alpha).toBe(0);
+      expect(frame.range).toBeGreaterThan(10);
+    }
+  });
+
   test("custom blend factors and independent RGB and alpha equations match r187", async ({
     page,
   }, info) => {
