@@ -434,3 +434,6 @@ export {
   treeBarkGrain,
   type TreeBarkOptions,
 } from "./tree-bark.js";
+  createCubeTextureLoader,
+  type CubeTextureLoadOptions,
+} from "./cube-texture-loader.js";
