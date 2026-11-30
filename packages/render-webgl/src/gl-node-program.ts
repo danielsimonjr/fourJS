@@ -214,6 +214,7 @@ function nodeExpression(
   node: ShaderNode,
   stage: "vertex" | "fragment",
   uniformBlock: boolean,
+  types: readonly ShaderValueType[],
   defines: Readonly<Record<string, boolean>> | undefined,
 ): string {
   switch (node.kind) {
@@ -257,11 +258,17 @@ function nodeExpression(
     }
     case "binary": {
       const operator = BINARY_OPERATORS[node.op];
-      const left = `n${String(node.left)}`;
-      const right = `n${String(node.right)}`;
-      return operator === undefined
-        ? `${node.op}(${left}, ${right})`
-        : `(${left} ${operator} ${right})`;
+      let left = `n${String(node.left)}`;
+      let right = `n${String(node.right)}`;
+      if (operator !== undefined) return `(${left} ${operator} ${right})`;
+      const leftType = types[node.left],
+        rightType = types[node.right];
+      if (leftType !== rightType) {
+        if (leftType === "float") left = `${rightType}(${left})`;
+        else right = `${leftType}(${right})`;
+      }
+      const name = node.op === "atan2" ? "atan" : node.op;
+      return `${name}(${left}, ${right})`;
     }
     case "mix":
       return `mix(n${String(node.a)}, n${String(node.b)}, n${String(node.t)})`;
@@ -332,6 +339,7 @@ function emitLocals(
       graph.nodes[index],
       stage,
       graph.uniformTransport === "std140",
+      analysis.nodeTypes,
       graph.defines,
     );
     out += `  ${analysis.nodeTypes[index]} n${String(index)} = ${expression};\n`;
