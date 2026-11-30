@@ -28,7 +28,7 @@ void main(){color=vec4(0.0);}`;
  * Supply the camera's projection × view matrix as used for that frame. Results preserve input order.
  * True means some part of the projected bounds may be visible, including near-plane crossings.
  */
-export async function queryBoundsVisibility(
+export async function queryWebglBoundsVisibility(
   renderer: WebglRenderer,
   target: RenderTarget,
   viewProjection: Matrix4,
