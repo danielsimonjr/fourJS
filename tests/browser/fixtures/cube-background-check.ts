@@ -231,6 +231,29 @@ export function registerCubeBackgroundTest(): void {
     expect(r.background[0]).toBeGreaterThan(10);
     expect(r.background[0]).toBe(r.background[1]);
   });
+  test("selected screen outlines distinguish visible and occluded edges against r187", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "selective-outline-page.ts",
+      "[data-selective-outline='ready']",
+    );
+    const frames = await page.evaluate(
+      (gpu) => window.selectiveOutlineProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    for (const f of frames) {
+      expect(f.left[0], JSON.stringify(frames)).toBeGreaterThan(12);
+      expect(f.right[1]).toBeGreaterThan(12);
+      expect(f.left[1] + f.right[0]).toBe(0);
+      expect(f.inside).toEqual([0, 0]);
+      expect(f.max, JSON.stringify(frames)).toBeLessThanOrEqual(4);
+    }
+    expect(frames[1].red + frames[1].green).toBeGreaterThan(
+      frames[0].red + frames[0].green,
+    );
+  });
   test("transform gizmo renders axis handles and follows a captured drag", async ({
     page,
   }, info) => {
