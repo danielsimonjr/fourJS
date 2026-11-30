@@ -169,6 +169,7 @@ export {
   TONE_MAPPING_OPERATORS,
   supportsScreenEffects,
   validateEffectRenderPass,
+  writeEffectViewport,
 } from "./effect-pass.js";
 export type {
   AmbientLightSource,

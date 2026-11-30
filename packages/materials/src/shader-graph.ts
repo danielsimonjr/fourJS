@@ -222,6 +222,7 @@ export type ShaderNode =
         | "faceDirection"
         | "time"
         | "fragmentPixel"
+        | "viewport"
         | "screenCoordinate"
         | "screenSize"
         | "fragmentDepth";
@@ -1087,6 +1088,11 @@ function analyzeGraph(
         if (graph.domain !== "surface" || !isScalarOrVector(types[node.source]))
           refuse(index, "interpolation requires a surface scalar or vector");
         types.push(types[node.source]);
+        break;
+      case "viewport":
+        if (graph.domain !== "screen")
+          refuse(index, "viewport requires a screen graph");
+        types.push("vec4");
         break;
       case "screenCoordinate":
       case "screenSize":

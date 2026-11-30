@@ -1275,6 +1275,47 @@ describe("WgpuNodePipelineStore — §70 graph effects", () => {
     );
     expect(emitShaderGraphWgsl(graph).code).toContain("texture_2d<f32>");
   });
+  it("packs the viewport after all authored uniform lanes", () => {
+    const graph: ShaderGraph = {
+      domain: "screen",
+      nodes: [
+        { kind: "viewport" },
+        { kind: "uniform", name: "factor", type: "float" },
+        { kind: "binary", op: "multiply", left: 0, right: 1 },
+      ],
+      color: 2,
+    };
+    const { gpu, store, source, view } = effectHarness();
+    const effect = { kind: "graph", graph, uniforms: { factor: 0.5 } } as const;
+    store.renderGraphEffect(
+      effect,
+      source,
+      null,
+      "rgba8unorm",
+      view,
+      0,
+      null,
+      undefined,
+      7,
+      11,
+    );
+    expect(Array.from(lastUpload(gpu)).slice(4, 12)).toEqual([
+      0.5, 0, 0, 0, 0, 0, 11, 7,
+    ]);
+    store.renderGraphEffect(
+      effect,
+      source,
+      null,
+      "rgba8unorm",
+      view,
+      0,
+      null,
+      { x: 1.1, y: 2.6, width: 4.2, height: 2 },
+      7,
+      11,
+    );
+    expect(Array.from(lastUpload(gpu)).slice(8, 12)).toEqual([1, 3, 4, 2]);
+  });
   it("packs the actual output size and uses builtin position directly for screen coordinates", () => {
     const graph: ShaderGraph = {
       domain: "screen",

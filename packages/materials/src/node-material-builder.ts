@@ -513,6 +513,10 @@ export class ShaderGraphBuilder {
       source: this.expression(value).nodeId,
     });
   }
+  /** Active screen-pass rectangle as physical x, y, width and height. */
+  viewport(): ShaderExpression {
+    return this.push({ kind: "viewport" });
+  }
   /** Physical destination pixel center measured from the top-left corner, including viewport offsets. */
   screenCoordinate(): ShaderExpression {
     return this.push({ kind: "screenCoordinate" });

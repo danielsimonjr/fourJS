@@ -368,6 +368,20 @@ export interface EffectDestinationRect {
   readonly height: number;
 }
 
+/** Writes the rasterized viewport in physical x, y, width, height order for graph shaders. */
+export function writeEffectViewport(
+  out: Float32Array,
+  offset: number,
+  width: number,
+  height: number,
+  rect?: EffectDestinationRect,
+): void {
+  out[offset] = Math.round(rect?.x ?? 0);
+  out[offset + 1] = Math.round(rect?.y ?? 0);
+  out[offset + 2] = Math.round(rect?.width ?? width);
+  out[offset + 3] = Math.round(rect?.height ?? height);
+}
+
 /**
  * §70's full-screen effect, as a {@link RenderGraph} pass and as the argument
  * of {@link Renderer.renderEffect} (R-6).
