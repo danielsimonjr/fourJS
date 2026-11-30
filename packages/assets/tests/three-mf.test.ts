@@ -308,3 +308,37 @@ it("rejects cycles even in objects outside the printable build", async () => {
     ),
   ).rejects.toThrow(/Cyclic/);
 });
+
+it("resolves ordered metallic display entries on individual bases or on their group", async () => {
+  const xml = readFileSync(
+    new URL("./fixtures/3mf/metallic-display.model", import.meta.url),
+    "utf8",
+  );
+  const group = xml
+    .replaceAll(' displaypropertiesid="9"', "")
+    .replace(
+      '<basematerials id="2"',
+      '<basematerials id="2" displaypropertiesid="9"',
+    );
+  for (const source of [xml, group]) {
+    const asset = await parse(source);
+    expect([...asset.properties[0].metallicDisplay!.values()]).toEqual([
+      { name: "Matte dielectric", metalness: 0, roughness: 0.8 },
+      { name: "Smooth metal", metalness: 1, roughness: 0.25 },
+    ]);
+    expect(asset.ignoredExtensions).toEqual([]);
+  }
+  await expect(
+    parse(xml.replace('roughness=".25"', 'roughness="2"')),
+  ).rejects.toThrow(/factors/);
+  await expect(
+    parse(xml.replace(/<m:pbmetallic name="Smooth metal"[^>]*\/>/, "")),
+  ).rejects.toThrow(/indexed/);
+  expect(
+    (
+      await parse(
+        xml.replaceAll('displaypropertiesid="9"', 'displaypropertiesid="12"'),
+      )
+    ).properties[0].metallicDisplay,
+  ).toBeUndefined();
+});

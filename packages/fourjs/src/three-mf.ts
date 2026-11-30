@@ -62,6 +62,7 @@ export function instantiateThreeMf(
         maps.set(id, map);
       }
     }
+    const metallic = table?.metallicDisplay?.get(span.materialIndex ?? 0);
     const material = new StandardMaterial({
       baseColor: color
         ? [color[0], color[1], color[2], color[3]]
@@ -69,8 +70,8 @@ export function instantiateThreeMf(
       map,
       vertexColors: table?.kind === "color",
       flatShading: true,
-      metalness: 0,
-      roughness: 1,
+      metalness: metallic?.metalness ?? 0,
+      roughness: metallic?.roughness ?? 1,
       transparent: color ? color[3] < 1 : !!table?.colors.some((c) => c[3] < 1),
     });
     surfaces.set(key, material);

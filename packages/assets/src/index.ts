@@ -242,6 +242,7 @@ export {
   type ThreeMfLoaderOptions,
   type ThreeMfObject,
   type ThreeMfProperties,
+  type ThreeMfMetallicDisplay,
   type ThreeMfRange,
   type ThreeMfReference,
   type ThreeMfTexture,

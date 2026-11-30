@@ -1,0 +1,26 @@
+<?xml version="1.0"?>
+<model unit="meter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02" xmlns:m="http://schemas.microsoft.com/3dmanufacturing/material/2015/02">
+  <resources>
+    <basematerials id="2">
+      <base name="White ceramic" displaycolor="#FFFFFF" displaypropertiesid="9"/>
+      <base name="Polished metal" displaycolor="#FFFFFF" displaypropertiesid="9"/>
+    </basematerials>
+    <object id="1" type="model">
+      <mesh>
+        <vertices>
+          <vertex x="-1" y="-1" z="0"/><vertex x="1" y="-1" z="0"/>
+          <vertex x="1" y="1" z="0"/><vertex x="-1" y="1" z="0"/>
+        </vertices>
+        <triangles>
+          <triangle v1="0" v2="1" v3="2" pid="2" p1="0"/>
+          <triangle v1="0" v2="2" v3="3" pid="2" p1="1"/>
+        </triangles>
+      </mesh>
+    </object>
+    <m:pbmetallicdisplayproperties id="9">
+      <m:pbmetallic name="Matte dielectric" metallicness="0" roughness=".8"/>
+      <m:pbmetallic name="Smooth metal" metallicness="1" roughness=".25"/>
+    </m:pbmetallicdisplayproperties>
+  </resources>
+  <build><item objectid="1"/></build>
+</model>
