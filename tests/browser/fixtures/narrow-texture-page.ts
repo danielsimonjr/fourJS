@@ -94,7 +94,10 @@ async function probe(backend: "webgl" | "webgpu") {
               : 16 + 64 * Math.floor(i / (6 * channels)),
           ),
         });
-        const slice = new TextureSliceTarget({ texture: volume, layer: 1 });
+        const slice = new TextureSliceTarget(
+          { texture: volume, layer: 1 },
+          { samples: dimension === "3d" ? 4 : 1 },
+        );
         const read = async () =>
           Array.from(
             new Uint8Array(
