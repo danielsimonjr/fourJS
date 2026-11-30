@@ -142,11 +142,11 @@ metadata are skipped. Surface colors and opacity come from the palette.
 `createExrLoader()` imports a version 2, single-part scanline or tiled image with
 uncompressed, RLE (one-line run-length encoding), ZIPS (one-line zlib), ZIP (sixteen-line zlib), PIZ (32-line wavelet and Huffman), PXR24, B44, or B44A storage. B44 and B44A use lossy 4×4 tiles for HALF channels. PXR24 keeps HALF and UINT samples lossless and reduces FLOAT precision.
 It produces bottom-row-first float32 RGBA and retains the signed data and
-display windows. Full-resolution half and float color channels may be mixed.
+display windows. Half and float color channels may be mixed.
 Missing RGB components default to zero, and missing alpha defaults to one.
-A Y channel supplies grayscale when the selected layer has no RGB channels.
+A Y channel supplies grayscale when the selected layer has no RGB channels. When both RY and BY are present, the loader reconstructs RGB from luminance and color differences using the header’s primary chromaticities and white point, defaulting to Rec. 709 weights. Scanline sample grids expand by nearest-sample replication.
 Pass `{ layer: "beauty" }` to select names such as `beauty.R`. Other
-full-resolution channels are skipped. Stored alpha and channel values,
+channels are skipped. Stored alpha and channel values,
 including negatives, HDR, NaN and infinity, pass through without compositing
 or color-primary conversion.
 
@@ -156,7 +156,7 @@ values outside ±65504. The input file and decoded storage have independent
 `maximumBytes` and `maximumDecodedBytes` limits. Export bounds its worst-case
 uncompressed container with `maximumBytes` and temporary storage with
 `maximumWorkingBytes`. ZIP requires the host's zlib compression streams.
-Tiled input may use a single level or a mip pyramid with either rounding mode. The loader returns the full-resolution level. Ripmaps, multipart images, deep images and subsampled channels are unsupported.
+Tiled input may use a single level or a mip pyramid with either rounding mode. The loader returns the full-resolution level. Ripmaps and multipart or deep images are unsupported.
 
 ## Meshopt-compressed glTF buffer views
 

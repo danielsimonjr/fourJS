@@ -17,3 +17,7 @@ The same mixed-channel image is also supplied with PIZ storage. The Academy Open
 OpenEXR 3.5.5 generated the 21×35 B44 and B44A tile fixtures with flat regions, signed HALF samples, a perceptually linear HALF channel, FLOAT color and an auxiliary UINT channel. The ZIP reference contains the samples decoded by OpenEXR itself.
 
 The 31×19 tiled fixtures use 8×7 tiles and a data window starting at (−5, 7). OpenEXR 3.5.5 wrote the ZIP, PIZ and B44A fixtures. The ZIP scanline reference contains OpenEXR’s decoded B44A samples. OpenEXR 3.2.12 exrmaketiled generated the round-up and round-down mip pyramids from the reference.
+
+OpenEXR 3.5.5 wrote the yca scanline images. Y and A are full-resolution HALF channels, while RY and BY are sampled at 2×2 with varying positive and negative values. The lossless RGBA reference contains the B44A samples decoded by OpenEXR, expanded at the encoded sample grid and converted with Rec. 709 luminance weights.
+
+OpenEXR 3.5.5 generated the 48×69 PIZ and PXR24 phase fixtures with 2×3 chroma sampling at a data-window origin of (−6, −9). Their samples cross 32- and 16-row chunk boundaries. The PXR24 fixture declares Display P3 chromaticities.

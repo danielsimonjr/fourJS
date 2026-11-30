@@ -376,3 +376,60 @@ it.each(["u", "d"])(
     );
   },
 );
+
+it.each(["raw", "rle", "zips", "zip", "piz", "pxr24", "b44", "b44a"])(
+  "reconstructs luminance, chroma and alpha from sampled %s scanlines",
+  async (codec) => {
+    const a = await parse(fixture("yca-" + codec));
+    expect(a.dataWindow).toEqual([-4, 6, 27, 41]);
+    if (codec.startsWith("b44")) {
+      expect(a.data).toEqual((await parse(fixture("yca-b44-reference"))).data);
+      return;
+    }
+    for (let y = 0; y < 36; y++)
+      for (let x = 0; x < 32; x++) {
+        const luminance = 1 + (x % 7) * 0.125 + (y % 5) * 0.25;
+        const r = luminance * (1 + ((Math.floor(x / 2) % 4) - 2) * 0.125),
+          b = luminance * (1 + ((Math.floor(y / 2) % 4) - 1) * 0.25);
+        const at = 4 * ((35 - y) * 32 + x);
+        expect([...a.data.subarray(at, at + 4)]).toEqual([
+          r,
+          Math.fround((luminance - 0.2126 * r - 0.0722 * b) / 0.7152),
+          b,
+          ((x + y) % 4) * 0.25,
+        ]);
+      }
+  },
+);
+
+it.each(["piz", "pxr24"])(
+  "preserves a 2×3 sample grid across %s block boundaries",
+  async (codec) => {
+    const a = await parse(fixture("yca-phase-" + codec));
+    expect(a.dataWindow).toEqual([-6, -9, 41, 59]);
+    // The PXR24 image carries Display P3 primaries and a D65 white point.
+    const [wr, wg, wb] =
+      codec === "piz"
+        ? [0.2126, 0.7152, 0.0722]
+        : [0.2289746, 0.6917385, 0.0792869];
+    for (let y = 0; y < 69; y++)
+      for (let x = 0; x < 48; x++) {
+        const sy = Math.floor(y / 3),
+          sx = Math.floor(x / 2);
+        const Y = 1 + (x % 3) / 4 + (y % 5) / 8;
+        const r = Y * (1 + ((sy % 7) - 3) / 8 + (sx % 3) / 16),
+          b = Y * (1 + ((sy % 5) - 2) / 4);
+        const i = 4 * ((68 - y) * 48 + x);
+        expect(a.data[i]).toBe(r);
+        expect(a.data[i + 1]).toBeCloseTo((Y - wr * r - wb * b) / wg, 5);
+        expect(a.data[i + 2]).toBe(b);
+        expect(a.data[i + 3]).toBe(1);
+      }
+  },
+);
+it("rejects singular primaries when reconstructing luminance and chroma", async () => {
+  const source = fixture("yca-phase-pxr24");
+  const at = fields(source).fields.chromaticities;
+  source.fill(0, at, at + 32);
+  await expect(parse(source)).rejects.toThrow(/chromaticities/);
+});
