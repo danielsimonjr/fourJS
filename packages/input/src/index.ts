@@ -107,3 +107,9 @@ export {
   createWideLinePickable,
   type WideLinePickOptions,
 } from "./wide-line-pick.js";
+
+export {
+  SelectionHelper,
+  type SelectionElement,
+  type SelectionSurface,
+} from "./selection-helper.js";
