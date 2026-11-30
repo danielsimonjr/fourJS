@@ -1,18 +1,41 @@
+import { FocusShader } from "three/addons/shaders/FocusShader.js";
+import { VerticalTiltShiftShader } from "three/addons/shaders/VerticalTiltShiftShader.js";
+import { HorizontalTiltShiftShader } from "three/addons/shaders/HorizontalTiltShiftShader.js";
+import { KaleidoShader } from "three/addons/shaders/KaleidoShader.js";
+import { MirrorShader } from "three/addons/shaders/MirrorShader.js";
+import { VignetteShader } from "three/addons/shaders/VignetteShader.js";
 import { SepiaShader } from "three/addons/shaders/SepiaShader.js";
 import { ColorifyShader } from "three/addons/shaders/ColorifyShader.js";
 import { TechnicolorShader } from "three/addons/shaders/TechnicolorShader.js";
 import { SobelOperatorShader } from "three/addons/shaders/SobelOperatorShader.js";
+import { RGBShiftShader } from "three/addons/shaders/RGBShiftShader.js";
+import { BleachBypassShader } from "three/addons/shaders/BleachBypassShader.js";
 import { FreiChenShader } from "three/addons/shaders/FreiChenShader.js";
+import { BrightnessContrastShader } from "three/addons/shaders/BrightnessContrastShader.js";
+import { ExposureShader } from "three/addons/shaders/ExposureShader.js";
+import { HueSaturationShader } from "three/addons/shaders/HueSaturationShader.js";
+import { ColorCorrectionShader } from "three/addons/shaders/ColorCorrectionShader.js";
 import { DigitalGlitch } from "three/addons/shaders/DigitalGlitch.js";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import {
   createImageEdgeEffect,
+  createTiltShiftEffect,
+  createFocusEffect,
+  createVignetteEffect,
+  createMirrorEffect,
+  createKaleidoscopeEffect,
   createSepiaEffect,
   createTechnicolorEffect,
   createColorifyEffect,
   DotScreenPass,
+  createRgbShiftEffect,
+  createBleachBypassEffect,
   FilmPass,
   GlitchPass,
+  createBrightnessContrastEffect,
+  createExposureEffect,
+  createHueSaturationEffect,
+  createColorCorrectionEffect,
   RenderTarget,
 } from "@fourjs/render";
 import {
@@ -147,7 +170,103 @@ async function probe(gpu: boolean) {
     dots.render(native, source, target);
     rd.render(reference, rt, rs, 0, false);
     await compare("dots");
+    const shift = new ShaderPass(RGBShiftShader),
+      bleach = new ShaderPass(BleachBypassShader);
+    try {
+      for (const [amount, angle] of [
+        [0, 0],
+        [0.25, 0],
+        [0.3, 2.5],
+      ]) {
+        shift.uniforms.amount.value = amount;
+        shift.uniforms.angle.value = angle;
+        native.renderEffect({
+          kind: "effect",
+          source: source.colorTexture,
+          target,
+          effect: createRgbShiftEffect(amount, angle),
+        });
+        shift.render(reference, rt, rs, 0, false);
+        await compare("RGB shift");
+      }
+      for (const opacity of [0, 0.5, 1]) {
+        bleach.uniforms.opacity.value = opacity;
+        native.renderEffect({
+          kind: "effect",
+          source: source.colorTexture,
+          target,
+          effect: createBleachBypassEffect(opacity),
+        });
+        bleach.render(reference, rt, rs, 0, false);
+        await compare("bleach bypass");
+      }
+    } finally {
+      shift.dispose();
+      bleach.dispose();
+    }
     input(16, 8);
+    for (const [name, definition, effect, params] of [
+      [
+        "exposure",
+        ExposureShader,
+        createExposureEffect(1.35),
+        { exposure: 1.35 },
+      ],
+      [
+        "bright",
+        BrightnessContrastShader,
+        createBrightnessContrastEffect(0.08, 0.35),
+        { brightness: 0.08, contrast: 0.35 },
+      ],
+      [
+        "muted",
+        BrightnessContrastShader,
+        createBrightnessContrastEffect(-0.03, -0.4),
+        { brightness: -0.03, contrast: -0.4 },
+      ],
+      [
+        "hue",
+        HueSaturationShader,
+        createHueSaturationEffect(0.08, 0.23),
+        { hue: 0.08, saturation: 0.23 },
+      ],
+      [
+        "desaturate",
+        HueSaturationShader,
+        createHueSaturationEffect(-0.11, -0.32),
+        { hue: -0.11, saturation: -0.32 },
+      ],
+      [
+        "correction",
+        ColorCorrectionShader,
+        createColorCorrectionEffect(
+          [1.2, 1.3, 0.8],
+          [0.9, 1, 1.1],
+          [0.05, 0, 0.1],
+        ),
+        {
+          powRGB: new THREE.Vector3(1.2, 1.3, 0.8),
+          mulRGB: new THREE.Vector3(0.9, 1, 1.1),
+          addRGB: new THREE.Vector3(0.05, 0, 0.1),
+        },
+      ],
+    ] as const) {
+      const pass = new ShaderPass(definition);
+      try {
+        for (const [key, value] of Object.entries(params))
+          pass.uniforms[key].value = value;
+        native.renderEffect({
+          kind: "effect",
+          source: source.colorTexture,
+          target,
+          effect,
+        });
+        pass.render(reference, rt, rs, 0, false);
+        await compare(name);
+      } finally {
+        pass.dispose();
+      }
+    }
     dots.center.set(3, 2);
     dots.angle = 0.4;
     dots.scale = 0.3;
@@ -292,6 +411,117 @@ async function probe(gpu: boolean) {
         }
       } finally {
         referencePass.dispose();
+      }
+    }
+    input(24, 16);
+    for (let y = 0; y < 4; y++)
+      for (let x = 0; x < 4; x++) {
+        const c: [number, number, number, number] = [
+          (x * 53 + y * 13) / 255,
+          (x * 17 + y * 63) / 255,
+          (x * 29 + y * 37) / 255,
+          (x * 43 + y * 19 + 32) / 255,
+        ];
+        native.render(
+          scene,
+          [
+            {
+              ...view,
+              x: x / 4,
+              y: y / 4,
+              width: 0.25,
+              height: 0.25,
+              clearColor: c,
+            },
+          ],
+          undefined,
+          source,
+        );
+        reference.setRenderTarget(rs);
+        reference.setScissorTest(true);
+        reference.setScissor(x * 6, y * 4, 6, 4);
+        reference.setClearColor(new THREE.Color(c[0], c[1], c[2]), c[3]);
+        reference.clear();
+        reference.setScissorTest(false);
+      }
+    for (const [name, effect, definition, values] of [
+      [
+        "tilt h",
+        createTiltShiftEffect("horizontal", 0.13, 0.35),
+        HorizontalTiltShiftShader,
+        { h: 0.13, r: 0.35 },
+      ] as const,
+      [
+        "tilt v",
+        createTiltShiftEffect("vertical", 0.17, 0.6),
+        VerticalTiltShiftShader,
+        { v: 0.17, r: 0.6 },
+      ] as const,
+      [
+        "focus",
+        createFocusEffect(24, 16),
+        FocusShader,
+        { screenWidth: 24, screenHeight: 16 },
+      ] as const,
+      [
+        "focus custom",
+        createFocusEffect(24, 16, 1.2, 0.03),
+        FocusShader,
+        {
+          screenWidth: 24,
+          screenHeight: 16,
+          sampleDistance: 1.2,
+          waveFactor: 0.03,
+        },
+      ] as const,
+      ...(["left", "right", "top", "bottom"] as const).map(
+        (side, i) =>
+          [side, createMirrorEffect(side), MirrorShader, { side: i }] as const,
+      ),
+      ...(
+        [
+          [1, 1],
+          [0, 1],
+          [1.6, 1.2],
+        ] as const
+      ).map(
+        ([offset, darkness]) =>
+          [
+            "vignette",
+            createVignetteEffect(offset, darkness),
+            VignetteShader,
+            { offset, darkness },
+          ] as const,
+      ),
+      ...(
+        [
+          [6, 0],
+          [3.5, -0.37],
+        ] as const
+      ).map(
+        ([sides, angle]) =>
+          [
+            "kaleido",
+            createKaleidoscopeEffect(sides, angle),
+            KaleidoShader,
+            { sides, angle },
+          ] as const,
+      ),
+    ]) {
+      const pass = new ShaderPass(definition);
+      try {
+        for (const [key, value] of Object.entries(values))
+          pass.uniforms[key].value = value;
+        native.renderEffect({
+          kind: "effect",
+          source: source.colorTexture,
+          target,
+          effect,
+        });
+        pass.render(reference, rt, rs, 0, false);
+        await compare(name);
+      } finally {
+        pass.dispose();
       }
     }
     return samples;

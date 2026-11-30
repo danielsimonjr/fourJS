@@ -330,6 +330,10 @@ export type {
   RenderTargetOptions,
   RenderTargetTexture,
 } from "./render-target.js";
+export {
+  createRgbShiftEffect,
+  createBleachBypassEffect,
+} from "./channel-effects.js";
 export { RenderTarget, isRenderTargetTexture } from "./render-target.js";
 export {
   RENDER_TARGET_COLOR_BYTES,
@@ -589,6 +593,12 @@ export {
   type SceneTransitionOptions,
 } from "./scene-transition.js";
 export {
+  createBrightnessContrastEffect,
+  createExposureEffect,
+  createHueSaturationEffect,
+  createColorCorrectionEffect,
+} from "./color-adjustments.js";
+export {
   createSepiaEffect,
   createColorifyEffect,
   createTechnicolorEffect,
@@ -606,6 +616,14 @@ export {
 } from "./camera-facing-sprite.js";
 
 export { ArrayTexture } from "./array-texture.js";
+
+export {
+  createVignetteEffect,
+  createMirrorEffect,
+  createKaleidoscopeEffect,
+  type MirrorSide,
+} from "./screen-symmetry.js";
+export { createTiltShiftEffect, createFocusEffect } from "./focus-effects.js";
 
 export { filmicToneShader } from "./filmic-tone-shader.js";
 
