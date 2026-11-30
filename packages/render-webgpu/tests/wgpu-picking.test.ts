@@ -1327,16 +1327,14 @@ it("picks material groups at their indexed offsets with reversed depth and per-g
     [3, 1, 0],
     [3, 1, 3],
   ]);
-  const descriptors = gpu
-    .callsOf("device.createRenderPipeline")
-    .map(
-      (c) =>
-        c.args[0] as {
-          label: string;
-          primitive: { cullMode?: string };
-          depthStencil: { format: string; depthCompare: string };
-        },
-    );
+  const descriptors = gpu.callsOf("device.createRenderPipeline").map(
+    (c) =>
+      c.args[0] as {
+        label: string;
+        primitive: { cullMode?: string };
+        depthStencil: { format: string; depthCompare: string };
+      },
+  );
   expect(
     descriptors
       .filter((d) => d.label === "fourJS:pick-id")
