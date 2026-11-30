@@ -320,7 +320,9 @@ test("browser routing keeps timing, golden and new suites isolated and assigns e
     lanes.map((l) => l.workers),
     [1, 1, 2],
   );
-  assert.deepEqual(lanes.flatMap((l) => l.files).sort(), paths.toSorted());
+  const assigned = lanes.flatMap((lane) => lane.files);
+  assert.equal(assigned.length, paths.length);
+  assert.deepEqual(new Set(assigned), new Set(paths));
   assert.deepEqual(lanes[2].files, [paths.at(-1)]);
   assert.equal(
     lanes.reduce((s, l) => s + l.tests, 0),

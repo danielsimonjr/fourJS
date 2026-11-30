@@ -464,4 +464,9 @@ export { biasState as depthBiasFor } from "./wgpu-depth-bias.js";
 
 export { importWebgpuTexture } from "./external-texture.js";
 export { WebgpuScalarVolumePass } from "./scalar-volume.js";
+export {
+  WebgpuBitonicSort,
+  WebgpuCountingSort,
+  countingSortIndices,
+} from "./gpu-sort.js";
 export { WebgpuDepthCube } from "./depth-cube.js";
