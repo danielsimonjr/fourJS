@@ -34,16 +34,22 @@ import {
 
 declare global {
   interface Window {
-    fourFogProbe?: (backend: "webgl" | "webgpu") => Promise<number[][]>;
+    fourFogProbe?: (
+      backend: "webgl" | "webgpu",
+      reversedDepthBuffer?: boolean,
+    ) => Promise<number[][]>;
   }
 }
-window.fourFogProbe = async (backend) => {
+window.fourFogProbe = async (backend, reversedDepthBuffer = false) => {
   registerStandardPipeline();
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const renderer: Renderer =
     backend === "webgl" ? new WebglRenderer() : new WebgpuRenderer();
-  await renderer.initialize({ canvas: document.createElement("canvas") });
+  await renderer.initialize({
+    canvas: document.createElement("canvas"),
+    reversedDepthBuffer,
+  });
   const scene = new Scene();
   scene.ambientLight.fill(1);
   const nearCamera = new OrthographicCamera({

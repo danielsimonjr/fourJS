@@ -1,3 +1,5 @@
+import { instantiateMaterialXSurface } from "fourJS";
+import { createMaterialXLoader } from "@fourjs/assets";
 import { probeBatchedMesh } from "./batched-mesh-page.js";
 import { probeColladaOptics } from "./collada-optics-page.js";
 import { probeUltraHdr } from "./ultra-hdr-page.js";
@@ -10,7 +12,10 @@ import { probeAmbientOcclusion } from "./ambient-occlusion-page.js";
 import { probeIesLight } from "./ies-light-page.js";
 import { probeRectAreaLight } from "./rect-area-light-page.js";
 import { probeBoundsVisibility } from "./bounds-visibility-page.js";
-import { probeDepthFunctions } from "./depth-functions-page.js";
+import {
+  probeDepthFunctions,
+  probeGlDepthPrecision,
+} from "./depth-functions-page.js";
 import { probeDepthOfField } from "./depth-of-field-page.js";
 import { probeFxaa } from "./fxaa-page.js";
 import { probeSpecular } from "./specular-page.js";
@@ -57,7 +62,7 @@ import {
   Renderable,
   type Renderer,
 } from "@fourjs/render";
-import { WebglRenderer } from "@fourjs/render-webgl";
+import { registerStandardPipeline, WebglRenderer } from "@fourjs/render-webgl";
 import { WebgpuRenderer } from "@fourjs/render-webgpu";
 import {
   Scene,
@@ -99,6 +104,7 @@ declare global {
     fourVarianceShadowProbe?: typeof probeVarianceShadow;
     fourAfterimageProbe?: typeof probeAfterimage;
     fourShadowReceiverProbe?: typeof probeShadowReceiver;
+    fourGlDepthPrecision?: typeof probeGlDepthPrecision;
     fourDepthFunctions?: typeof probeDepthFunctions;
     fourWorldClippingProbe?: typeof probeWorldClipping;
     fourAmbientOcclusionProbe?: typeof probeAmbientOcclusion;
@@ -147,6 +153,7 @@ window.fourColorLutProbe = probeColorLut;
 window.fourVarianceShadowProbe = probeVarianceShadow;
 window.fourAfterimageProbe = probeAfterimage;
 window.fourShadowReceiverProbe = probeShadowReceiver;
+window.fourGlDepthPrecision = probeGlDepthPrecision;
 window.fourDepthFunctions = probeDepthFunctions;
 window.fourWorldClippingProbe = probeWorldClipping;
 window.fourAmbientOcclusionProbe = probeAmbientOcclusion;
@@ -251,6 +258,7 @@ window.fourReadbackProbe = async (backend) => {
 };
 /** Reads successive opaque and explicitly blended draws of the same half-alpha mesh. */
 async function probeUnlitBlend(backend: "webgl" | "webgpu") {
+  registerStandardPipeline();
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 4;
   const renderer =
@@ -271,7 +279,8 @@ async function probeUnlitBlend(backend: "webgl" | "webgpu") {
     camera.transform.position.z = 2;
     camera.updateProjectionMatrix();
     const scene = new Scene();
-    scene.add(camera, new Renderable(geometry, material));
+    const plane = new Renderable(geometry, material);
+    scene.add(camera, plane);
     resolveWorldTransforms(scene);
     const view = {
       ...createFullscreenViewport(camera),
@@ -289,7 +298,28 @@ async function probeUnlitBlend(backend: "webgl" | "webgpu") {
     material.blendMode = "premultiplied";
     const premultiplied = await draw();
     material.transparent = false;
-    return { opaque, blended, premultiplied, restored: await draw() };
+    const restored = await draw();
+    scene.remove(plane);
+    const xml =
+      '<materialx><surface_unlit name="lamp"><input name="emission_color" value=".25,.5,.75"/><input name="emission" value="2"/><input name="opacity" value=".5"/><input name="transmission" value=".75"/><input name="transmission_color" value="1,0,0"/></surface_unlit><surfacematerial name="mat"><input name="surfaceshader" nodename="lamp"/></surfacematerial></materialx>';
+    const {
+      materials: [surface],
+    } = await createMaterialXLoader().load(new Response(xml), "lamp.mtlx");
+    const unlit = instantiateMaterialXSurface(surface);
+    try {
+      scene.add(new Renderable(geometry, unlit));
+      resolveWorldTransforms(scene);
+      view.clearColor = [0.125, 0.25, 0.125, 0.5];
+      return {
+        opaque,
+        blended,
+        premultiplied,
+        restored,
+        materialX: await draw(),
+      };
+    } finally {
+      unlit.dispose();
+    }
   } finally {
     material.dispose();
     geometry.dispose();

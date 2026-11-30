@@ -467,6 +467,9 @@ class RenderTargetColorTexture implements RenderTargetTexture {
  * it is (A-5, 2026-08-07).
  */
 export class RenderTarget implements Disposable {
+  /** Depth direction most recently written to this target by a scene renderer. */
+  reversedDepthBuffer = false;
+
   /**
    * Stable identity (§83), assigned at construction from a monotonic counter
    * and formatted `render-target-<n>`. Unique within a process, ascending in

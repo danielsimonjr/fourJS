@@ -18,11 +18,14 @@ import {
   resolveWorldTransforms,
 } from "@fourjs/scene";
 
-export async function probeBoundsVisibility(backend: "webgpu" | "webgl") {
+export async function probeBoundsVisibility(
+  backend: "webgpu" | "webgl",
+  reversedDepthBuffer = false,
+) {
   const canvas = document.createElement("canvas");
   const renderer =
     backend === "webgpu" ? new WebgpuRenderer() : new WebglRenderer();
-  await renderer.initialize({ canvas });
+  await renderer.initialize({ canvas, reversedDepthBuffer });
   renderer.resize(32, 32);
   const target = new RenderTarget({ width: 32, height: 32 });
   const geometry = planeGeometry({ width: 1, height: 1 });
