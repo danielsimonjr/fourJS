@@ -267,6 +267,11 @@ export type {
 } from "./exr.js";
 export { exportKtx2, type Ktx2Image } from "./ktx2-export.js";
 export {
+  createKtx2BlockLoader,
+  type Ktx2BlockOptions,
+  type Ktx2BlockAsset,
+} from "./ktx2-block.js";
+export {
   createKtx2ImageLoader,
   type Ktx2ImageAsset,
   type Ktx2ImageOptions,

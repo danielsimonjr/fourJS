@@ -98,6 +98,8 @@ for complete accounting, trusted-code setup, native callback behavior, and CSP.
 
 ## KTX2 and Basis Universal (R-30c, §96)
 
+Use `createKtx2BlockLoader({layer, face, supportedFormats})` for precompressed BC7, ETC2 RGBA and ASTC 4×4 files. Pass the returned asset to `new Texture(asset)` and its `uvTransform` to the material’s corresponding texture slot. The loader keeps each native mip intact and accounts for leftward or top-down file orientation in UV coordinates. The optional format list can come directly from a renderer’s capabilities.
+
 `createKtx2ImageLoader({level, layer, face})` selects a raw Vulkan-format image and returns bottom-row-first R, RG or RGBA texels, retaining complete volume slices. Byte, binary16 and float32 sources retain their storage type. RGBA16_UNORM and packed RGB9E5 or R11G11B10 HDR expand to Float32Array. The loader supports uncompressed, zlib and Zstandard levels. Supply `decompressZstd` when the host lacks native Zstandard streams. The returned `info` includes the original data format descriptor.
 
 `parseKtx2(buffer, { maximumWorkingBytes })` is a bounds-checked KTX2 parser
