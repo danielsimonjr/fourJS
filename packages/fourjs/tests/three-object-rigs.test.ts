@@ -171,8 +171,11 @@ it("restores active instance count, exact transforms and linear material tints w
 
 it("rejects invalid skeleton dictionaries, missing mesh bindings and invalid palettes", () => {
   const p = skinned(),
-    wire = p.wire,
-    sk = wire.skeletons![0];
+    wire = p.wire as unknown as {
+      skeletons: Record<string, unknown>[];
+      object: { children: Record<string, unknown>[] };
+    },
+    sk = wire.skeletons[0];
   for (const edit of [
     { bones: [p.a.uuid, p.tip.uuid] },
     { bones: ["missing", p.tip.uuid] },
@@ -186,7 +189,7 @@ it("rejects invalid skeleton dictionaries, missing mesh bindings and invalid pal
   for (const d of [{ bindMode: "other" }, { bindMatrix: [0] }]) {
     const object = {
       ...wire.object,
-      children: wire.object.children!.map((n) =>
+      children: wire.object.children.map((n) =>
         n.uuid === p.a.uuid ? { ...n, ...d } : n,
       ),
     };
