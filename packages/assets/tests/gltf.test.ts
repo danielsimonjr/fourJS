@@ -4440,3 +4440,35 @@ it("converts glTF tangent handedness and rejects incomplete tangent frames", asy
   tangents[3] = 0;
   await expectRefusal(load(document()), /unit XYZ and W/);
 });
+
+it("uses a bump texture as the base normal input and gives an authored normal texture precedence", async () => {
+  const name = "EXT_materials_bump";
+  const parse = (
+    extension: Record<string, unknown>,
+    normalTexture?: { index: number; scale: number },
+  ) =>
+    load(
+      corrupt(texturedDocument(), (doc) => {
+        doc.extensionsRequired = doc.extensionsUsed = [name];
+        doc.materials = [{ extensions: { [name]: extension }, normalTexture }];
+      }),
+      { decodeTexture: fakeDecode },
+    );
+  const bump = await parse({ bumpTexture: { index: 0 } });
+  expect(bump.materials[0]).toMatchObject({
+    heightMapped: true,
+    normalScale: 1,
+    normalTexture: 0,
+  });
+  expect(bump.ignored).toEqual([]);
+  const normal = await parse(
+    { bumpTexture: { index: 0 }, bumpFactor: 0.5 },
+    { index: 0, scale: -1 },
+  );
+  expect(normal.materials[0].heightMapped).toBeUndefined();
+  expect(normal.materials[0].normalScale).toBe(-1);
+  expect(
+    (await parse({ bumpFactor: 0 })).materials[0].normalTexture,
+  ).toBeNull();
+  await expect(parse({ bumpFactor: "bad" })).rejects.toThrow(/finite number/);
+});
