@@ -274,6 +274,8 @@ export class TextureAtlas {
     if (
       texture.width === entry.width &&
       texture.height === entry.height &&
+      entry.page.colorSpace === colorSpaceOf(texture) &&
+      entry.page.filter === filterOf(texture) &&
       this.canPack(texture)
     ) {
       this.#blit(entry, texture);
