@@ -39,6 +39,9 @@ export class MapControls {
   /** Angular step per modified arrow press, in turns per viewport height. */
   keyRotateSpeed = 1;
   #keyboard?: EventTarget;
+  readonly #savedTarget = new Vector3();
+  readonly #savedPosition = new Vector3();
+  #savedZoom = 1;
   zoomSpeed = 1;
   screenSpacePanning = false;
   #surface?: MapControlSurface;
@@ -70,7 +73,30 @@ export class MapControls {
       pitch: distance ? Math.asin(offset.y / distance) : 0,
     });
     this.update();
+    this.saveState();
     if (surface) this.connect(surface);
+  }
+  /** Saves the current target, camera position and zoom as the reset view. */
+  saveState(): void {
+    this.#savedTarget.copy(this.target);
+    this.#savedPosition.setFromMatrixPosition(
+      this.camera.getViewWorldMatrix(this.#matrix),
+    );
+    this.#savedZoom = this.camera.zoom;
+  }
+  /** Restores the initial or most recently saved view and ends the active gesture. */
+  reset(): void {
+    this.target.copy(this.#savedTarget);
+    const offset = this.#origin.copy(this.#savedPosition).sub(this.target);
+    const distance = offset.length();
+    this.rig.distance = distance;
+    this.rig.yaw = Math.atan2(offset.x, offset.z);
+    this.rig.pitch = distance ? Math.asin(offset.y / distance) : 0;
+    this.camera.zoom = this.#savedZoom;
+    this.camera.updateProjectionMatrix(this.camera.projectionDepthRange);
+    this.#anchor = undefined;
+    this.#pointers.clear();
+    this.update();
   }
   /** Applies the current orbit radius and angles, then aims the camera at the target. */
   update() {
