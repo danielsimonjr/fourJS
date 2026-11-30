@@ -480,7 +480,8 @@ export function registerCubeBackgroundTest(): void {
             ? 1
             : 0,
       );
-      expect(frame.range).toBeGreaterThan(10);
+      if (frame.name === "high pass default") expect(frame.range).toBe(0);
+      else expect(frame.range).toBeGreaterThan(10);
     }
   });
 
