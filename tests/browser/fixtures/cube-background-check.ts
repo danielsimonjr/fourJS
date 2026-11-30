@@ -293,9 +293,7 @@ export function registerCubeBackgroundTest(): void {
       (gpu) =>
         (
           window as unknown as {
-            spotHelperProbe: (
-              gpu: boolean,
-            ) => Promise<
+            spotHelperProbe: (gpu: boolean) => Promise<
               {
                 actual: number;
                 expected: number;
