@@ -19,7 +19,7 @@ import {
   Surface,
   turn,
 } from "./three-primitive-surface.js";
-import { shapeGeometry } from "./three-shape.js";
+import { decodeThreeShapeGeometry } from "./three-shape.js";
 import { tube } from "./three-tube.js";
 function planar(d: RecordData) {
   const box = d.type === "BoxGeometry",
@@ -431,7 +431,7 @@ export function parseObjectGeometry(
 ): ThreeGeometryAsset {
   const make =
     d.type === "ShapeGeometry" || d.type === "ExtrudeGeometry"
-      ? (source: RecordData) => shapeGeometry(source, shapes)
+      ? (source: RecordData) => decodeThreeShapeGeometry(source, shapes)
       : primitives.get(String(d.type));
   if (!make) return parseThreeBufferGeometry(d, { mode });
   const metadata = d.userData ?? {};

@@ -172,6 +172,8 @@ export interface PolygonGeometry2DOptions {
    * points; the last is **not** repeated.
    */
   outline: readonly Point2D[];
+  /** Include +Z normals and use XY positions as UVs for a lit planar surface. */
+  planarSurface?: boolean;
   /**
    * Closed inner rings cut out of {@link PolygonGeometry2DOptions.outline},
    * each in either winding, each strictly inside it and disjoint from the
@@ -481,17 +483,27 @@ export function polygonGeometry2D(
 
   const positions = new Float32Array(vertexCount * 3);
   const uvs = new Float32Array(vertexCount * 2);
+  const normals = options.planarSurface
+    ? new Float32Array(vertexCount * 3)
+    : undefined;
   let vertex = 0;
   for (const ring of rings) {
     for (const point of ring) {
       positions[vertex * 3] = point.x;
       positions[vertex * 3 + 1] = point.y;
       positions[vertex * 3 + 2] = 0;
-      uvs[vertex * 2] = (point.x - minX) / spanX;
-      uvs[vertex * 2 + 1] = (point.y - minY) / spanY;
+      if (normals) normals[vertex * 3 + 2] = 1;
+      uvs[vertex * 2] = normals ? point.x : (point.x - minX) / spanX;
+      uvs[vertex * 2 + 1] = normals ? point.y : (point.y - minY) / spanY;
       vertex += 1;
     }
   }
 
-  return new BufferGeometry({ positions, uvs, indices, mode: "triangles" });
+  return new BufferGeometry({
+    positions,
+    normals,
+    uvs,
+    indices,
+    mode: "triangles",
+  });
 }

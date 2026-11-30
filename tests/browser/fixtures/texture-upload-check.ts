@@ -126,6 +126,20 @@ export function registerTextureUploadTest(): void {
       }
     }
   });
+  test("renders LDraw conditional edges against r187 as the camera rotates", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "ldraw-lines-page.ts", "[data-ldraw-lines='ready']");
+    const rows = await page.evaluate(
+      (gpu) => window.ldrawLinesProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(rows).toEqual([
+      [32, 32],
+      [0, 0],
+      [32, 32],
+    ]);
+  });
   test("renders detailed seeded skyscraper facades against r187", async ({
     page,
   }, info) => {

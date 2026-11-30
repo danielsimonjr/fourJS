@@ -127,7 +127,7 @@ function contour(record: RecordData, divisions: number): Point2D[] {
   return ring;
 }
 /** Reconstructs flat or extruded surfaces from scene-local Shape UUID references and their hole contours. */
-export function shapeGeometry(
+export function decodeThreeShapeGeometry(
   d: RecordData,
   shapes: ReadonlyMap<string, RecordData>,
 ) {
