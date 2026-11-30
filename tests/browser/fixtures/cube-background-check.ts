@@ -363,6 +363,22 @@ export function registerCubeBackgroundTest(): void {
         JSON.stringify(reference),
       ).toBeLessThanOrEqual(1);
     }
+    await loadProbe(
+      page,
+      "csm-node-reference.mjs",
+      "[data-csm-node-reference='ready']",
+    );
+    const csm = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            measureCsmNode(gpu: boolean): Promise<number[]>;
+          }
+        ).measureCsmNode(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(csm).toEqual([0, 0, 0, 255]);
+    expect(r.hardNode).toEqual(csm);
     expect(r.nodeValues).toEqual(r.values);
     expect(r.hard).toBe(0);
     expect(r.movedSun).toBe(255);
