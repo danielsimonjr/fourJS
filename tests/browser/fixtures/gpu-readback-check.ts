@@ -1080,6 +1080,8 @@ export function registerGpuReadbackTest(): void {
     );
     expect(pixels.opaque).toEqual([255, 0, 0, 128]);
     expect(pixels.restored).toEqual(pixels.opaque);
+    for (const [i, expected] of [84, 167, 211, 175].entries())
+      expect(Math.abs(pixels.materialX[i] - expected)).toBeLessThanOrEqual(2);
     for (const [i, expected] of [255, 0, 128, 255].entries())
       expect(Math.abs(pixels.premultiplied[i] - expected)).toBeLessThanOrEqual(
         1,

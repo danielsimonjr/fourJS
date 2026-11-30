@@ -56,3 +56,71 @@ it("evaluates scoped graph outputs, shared inputs and scalar broadcasts", async 
   ])
     await expect(load(bad)).rejects.toThrow();
 });
+
+const texturedUnlit = `<materialx version="1.39" fileprefix="maps/">
+  <nodegraph name="NG" fileprefix="sign/">
+    <texcoord name="secondary"><input name="index" value="1"/></texcoord>
+    <image name="paint" type="color3" colorspace="srgb_texture">
+      <input name="file" type="filename" value="color.png"/>
+      <input name="texcoord" nodename="secondary"/>
+    </image>
+    <image name="mask" type="float"><input name="file" type="filename" value="mask.png"/></image>
+    <multiply name="tint"><input name="in1" value="2,1,0.5"/><input name="in2" nodename="paint"/></multiply>
+    <multiply name="coverage"><input name="in1" nodename="mask"/><input name="in2" value="0.75"/></multiply>
+    <output name="out" nodename="tint"/><output name="opacity" nodename="coverage"/>
+  </nodegraph>
+  <surface_unlit name="backlit"><input name="emission_color" nodegraph="NG"/><input name="opacity" nodegraph="NG" output="opacity"/></surface_unlit>
+  <surfacematerial name="front"><input name="surfaceshader" nodename="backlit"/></surfacematerial>
+  <surfacematerial name="back"><input name="surfaceshader" nodename="backlit"/></surfacematerial>
+</materialx>`;
+
+it("retains shared unlit shader factors, image URLs and independent UV sets", async () => {
+  const { materials } = await createMaterialXLoader().load(
+    new Response(texturedUnlit),
+    "https://example.test/signs/lamp.mtlx",
+  );
+  expect(materials.map((m) => [m.name, m.shader, m.category])).toEqual([
+    ["front", "backlit", "surface_unlit"],
+    ["back", "backlit", "surface_unlit"],
+  ]);
+  for (const surface of materials) {
+    expect(Object.fromEntries(surface.inputs)).toEqual({
+      emission_color: [2, 1, 0.5],
+      opacity: [0.75],
+    });
+    expect(Object.fromEntries(surface.images!)).toEqual({
+      emission_color: {
+        url: "https://example.test/signs/maps/sign/color.png",
+        colorSpace: "srgb_texture",
+        texCoord: 1,
+      },
+      opacity: {
+        url: "https://example.test/signs/maps/sign/mask.png",
+        colorSpace: undefined,
+        texCoord: 0,
+      },
+    });
+  }
+});
+
+it("identifies unsupported image combinations and malformed texture connections", async () => {
+  for (const [from, to, error] of [
+    ['value="color.png"', 'value=""', /image filename/],
+    ['nodename="secondary"', 'nodename="mask"', /texture coordinate input/],
+    [
+      'name="index" value="1"',
+      'name="index" value="2"',
+      /texture coordinate set/,
+    ],
+    [
+      'name="in1" value="2,1,0.5"',
+      'name="in1" nodename="mask"',
+      /one image multiplied/,
+    ],
+    ['output="opacity"', 'output="missing"', /Missing MaterialX input/],
+  ] as const)
+    await expect(load(texturedUnlit.replace(from, to))).rejects.toThrow(error);
+  await expect(
+    load(texturedUnlit.replaceAll("multiply", "add")),
+  ).rejects.toThrow(/one image multiplied/);
+});

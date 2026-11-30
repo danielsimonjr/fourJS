@@ -124,3 +124,15 @@ it("resolves a named image graph to a native texture, constant tint and secondar
   material.dispose();
   tex.dispose();
 });
+it("premultiplies MaterialX unlit emission independently from transmitted background alpha", async () => {
+  const { createMaterialXLoader } = await import("@fourjs/assets");
+  const doc = `<materialx><surface_unlit name="u"><input name="opacity" value=".5"/><input name="emission" value="2"/><input name="emission_color" value=".25,.5,.75"/><input name="transmission" value=".75"/><input name="transmission_color" value="1,0,0"/></surface_unlit><surfacematerial name="m"><input name="surfaceshader" nodename="u"/></surfacematerial></materialx>`;
+  const {
+    materials: [surface],
+  } = await createMaterialXLoader().load(new Response(doc), "m.mtlx");
+  const material = instantiateMaterialXSurface(surface);
+  expect(material.unlit).toBe(true);
+  expect(material.transparent).toBe(true);
+  expect(material.blendMode).toBe("premultiplied");
+  expect(material.baseColor).toEqual([0.25, 0.5, 0.75, 0.375]);
+});

@@ -31,7 +31,10 @@ export function instantiateMaterialXSurface(
   for (const [name, image] of surface.images ?? []) {
     if (!Object.hasOwn(imageSlots, name))
       throw new RangeError("Unsupported MaterialX texture input " + name + ".");
-    const slot = imageSlots[name as keyof typeof imageSlots];
+    const slot =
+      surface.category === "surface_unlit" && name === "emission_color"
+        ? "map"
+        : imageSlots[name as keyof typeof imageSlots];
     textures[slot] = resolveImage?.(image, slot) ?? null;
     transforms[slot] = { texCoord: image.texCoord };
   }
@@ -58,6 +61,24 @@ export function instantiateMaterialXSurface(
     color[1] * weight,
     color[2] * weight,
   ];
+  if (surface.category === "surface_unlit") {
+    const opacity = scalar("opacity", 1),
+      transmission = scalar("transmission", 0);
+    const emission = scale(
+      rgb("emission_color", 1),
+      scalar("emission", 1) * opacity,
+    );
+    const tint = rgb("transmission_color", 1);
+    const alpha =
+      opacity * (1 - (transmission * (tint[0] + tint[1] + tint[2])) / 3);
+    return new StandardMaterial({
+      ...textures,
+      unlit: true,
+      baseColor: [...emission, alpha],
+      transparent: opacity !== 1 || transmission !== 0,
+      blendMode: "premultiplied",
+    });
+  }
   if (surface.category === "gltf_pbr") {
     const base = rgb("base_color", 1),
       mode = Math.round(scalar("alpha_mode", 0));
