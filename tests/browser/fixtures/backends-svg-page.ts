@@ -156,7 +156,7 @@ window.compareSvgGradientImport = () => {
 
 window.compareSvgGradientBake = () => {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg"><defs>
- <linearGradient id="a" x2="80%" spreadMethod="repeat"><stop stop-color="blue"/><stop offset="1" stop-color="red" stop-opacity=".5"/></linearGradient>
+ <linearGradient id="a" x2="80%" gradientTransform="skewY(24)" spreadMethod="repeat"><stop stop-color="blue"/><stop offset="1" stop-color="red" stop-opacity=".5"/></linearGradient>
  <radialGradient id="b" href="#a" fx=".3" fy=".45" spreadMethod="reflect" gradientTransform="translate(.1 -.1)"/>
  </defs><g transform="translate(15 3) scale(2 3)"><rect width="8" height="5" fill="url(#a)"/><rect x="2" width="4" height="3" fill="url(#b)"/></g></svg>`;
   const native = parseSvgDocument(svg);
@@ -218,7 +218,7 @@ window.compareSvgUses = () => {
 };
 
 window.compareSvgRoundedRects = () => {
-  const xml = `<svg xmlns="http://www.w3.org/2000/svg"><g transform="translate(7 3) scale(1.2 2)">
+  const xml = `<svg xmlns="http://www.w3.org/2000/svg"><g transform="translate(7 3) skewX(32) scale(1.2 2) skewY(-17)">
  <rect x="1mm" y="2pt" width="1in" height="2cm" rx="3mm" ry="2px"/>
  <rect width="8" height="6" ry="1"/><rect width="4" height="3" rx="3"/>
  <rect width="4" height="3" rx="0" ry="1"/></g></svg>`;

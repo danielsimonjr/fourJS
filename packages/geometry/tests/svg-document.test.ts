@@ -264,7 +264,7 @@ describe("parseSvgDocument — syntax refusals", () => {
     expect(() => parseSvgDocument(`<svg><rect x=1 /></svg>`)).toThrow(/quoted/);
     expect(() =>
       parseSvgDocument(
-        `<svg><rect transform="skewX(10)" width="1" height="1"/></svg>`,
+        `<svg><rect transform="perspective(10)" width="1" height="1"/></svg>`,
       ),
     ).toThrow(/unsupported transform/);
   });
@@ -560,4 +560,21 @@ it("preserves SVG rectangle corner radii and physical shape lengths", () => {
   expect(() =>
     parseSvgDocument('<rect width="4" height="5" rx="-1"/>'),
   ).toThrow(/radii/);
+});
+
+it("shears local geometry and gradient coordinates along either SVG axis", () => {
+  const xml =
+    '<svg><defs><linearGradient id="g" gradientTransform="skewY(-45)"/></defs><g transform="translate(3 7) skewX(45)"><line x1="1" y1="2" x2="3" y2="4" transform="skewY(-45)"/></g></svg>';
+  const doc = parseSvgDocument(xml);
+  expect(doc.paths[0].path.polylines()[0].points).toEqual([
+    { x: 5, y: 8 },
+    { x: 7, y: 8 },
+  ]);
+  expect(doc.gradients.get("g")!.gradientTransform!.elements[1]).toBeCloseTo(
+    -1,
+  );
+  for (const transform of ["skewX()", "skewY(2 4)"])
+    expect(() =>
+      parseSvgDocument(`<rect transform="${transform}" width="1" height="1"/>`),
+    ).toThrow(/one angle/);
 });

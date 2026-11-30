@@ -354,3 +354,5 @@ For local linear and radial gradient paints, call `svgGradientPaint(document.gra
 Use `computeMorphBoundingBox(mesh, box)` or `computeMorphBoundingSphere(mesh, sphere)` to enclose a mesh's base positions and all authored absolute position targets in local space. The sphere uses the combined box midpoint and the greatest vertex distance. These bounds cover convex blends of the poses. Extrapolated or additive weights can exceed them. Both functions reuse the supplied output.
 
 SVG rectangles preserve authored `rx` and `ry` as cubic corners. Either radius supplies the missing one. Shape coordinates and dimensions accept `px`, `in`, `cm`, `mm`, `pt` and `pc` using SVGLoader’s default 90 DPI.
+
+SVG transform lists support `skewX(angle)` and `skewY(angle)` in degrees on elements, groups, and gradients. They compose in authored order with translation, rotation, scale and matrix transforms.
