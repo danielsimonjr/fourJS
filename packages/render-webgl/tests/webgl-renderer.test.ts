@@ -5363,14 +5363,13 @@ describe("LitProgram — compilation and linking (§61, §68, §89)", () => {
     ).toEqual([
       "viewProjection",
       "model",
-      "normalMatrix",
       "color",
+      "map",
+      "useMap",
+      "normalMatrix",
       "ambientLight",
       "lightDirection",
       "lightColor",
-      // §57's albedo `map` and its switch (R-19, 2026-08-07).
-      "map",
-      "useMap",
       // §68's light set (R-17, 2026-08-09). Resolving five more locations is
       // the *only* thing R-17 costs a scene that has no point or spot light:
       // it happens once, at program creation, and no frame that draws such a
