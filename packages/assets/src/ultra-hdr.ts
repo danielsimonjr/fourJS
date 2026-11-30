@@ -51,7 +51,6 @@ interface GainMetadata {
   baseHeadroom: number;
   alternateHeadroom: number;
   useBase: boolean;
-  backward: boolean;
 }
 
 function isoMetadata(bytes: Uint8Array): GainMetadata {
@@ -82,7 +81,6 @@ function isoMetadata(bytes: Uint8Array): GainMetadata {
     baseHeadroom,
     alternateHeadroom,
     useBase: !!(flags & 64),
-    backward: !!(flags & 4),
   };
 }
 
@@ -122,19 +120,24 @@ function xmpMetadata(xml: string): GainMetadata | undefined {
     gamma = values("Gamma", 1),
     sdr = values("OffsetSDR", 1 / 64),
     hdr = values("OffsetHDR", 1 / 64);
+  const backward = get("BaseRenditionIsHDR")?.[0].toLowerCase() === "true";
+  const baseOffset = backward ? hdr : sdr,
+    alternateOffset = backward ? sdr : hdr;
+  const sdrHeadroom = values("HDRCapacityMin", 0)[0],
+    hdrHeadroom = values("HDRCapacityMax", 1)[0];
+  if (sdrHeadroom >= hdrHeadroom) reject("Invalid XMP display headroom range.");
   const channels = Array.from({ length: 3 }, (_, i) => ({
     min: min[i] ?? min[0],
     max: max[i] ?? max[0],
     gamma: gamma[i] ?? gamma[0],
-    baseOffset: sdr[i] ?? sdr[0],
-    alternateOffset: hdr[i] ?? hdr[0],
+    baseOffset: baseOffset[i] ?? baseOffset[0],
+    alternateOffset: alternateOffset[i] ?? alternateOffset[0],
   }));
   return {
     channels,
-    baseHeadroom: values("HDRCapacityMin", 0)[0],
-    alternateHeadroom: values("HDRCapacityMax", 1)[0],
+    baseHeadroom: backward ? hdrHeadroom : sdrHeadroom,
+    alternateHeadroom: backward ? sdrHeadroom : hdrHeadroom,
     useBase: true,
-    backward: get("BaseRenditionIsHDR")?.[0].toLowerCase() === "true",
   };
 }
 
@@ -236,8 +239,9 @@ const srgbToD50 = [
   0.4360747, 0.3850649, 0.1430804, 0.2225045, 0.7168786, 0.0606169, 0.0139322,
   0.0971045, 0.7141733,
 ];
-function primaries(chunks: Uint8Array[]): number[] {
-  if (!chunks.length) return srgbToD50;
+function colorProfile(chunks: Uint8Array[]) {
+  let transfer = 13; // An untagged base JPEG uses sRGB.
+  if (!chunks.length) return { matrix: srgbToD50, transfer };
   const size = chunks.reduce((n, b) => n + b.length, 0);
   const bytes = new Uint8Array(size);
   let at = 0;
@@ -258,10 +262,21 @@ function primaries(chunks: Uint8Array[]): number[] {
   for (let i = 0; i < n; i++) {
     const offset = 132 + i * 12,
       tag = text.decode(bytes.subarray(offset, offset + 4));
-    const c = ["rXYZ", "gXYZ", "bXYZ"].indexOf(tag);
-    if (c < 0) continue;
     const pos = v.getUint32(offset + 4),
       length = v.getUint32(offset + 8);
+    if (tag === "cicp") {
+      if (
+        length < 12 ||
+        pos + length > size ||
+        v.getUint32(pos) !== 0x63696370 ||
+        bytes[pos + 10] !== 0 ||
+        bytes[pos + 11] !== 1
+      )
+        reject("Invalid full-range RGB ICC CICP tag.");
+      transfer = bytes[pos + 9];
+    }
+    const c = ["rXYZ", "gXYZ", "bXYZ"].indexOf(tag);
+    if (c < 0) continue;
     if (length < 20 || pos + length > size || v.getUint32(pos) !== 0x58595a20)
       reject("Invalid ICC primary tag.");
     for (let row = 0; row < 3; row++)
@@ -272,7 +287,7 @@ function primaries(chunks: Uint8Array[]): number[] {
     Array.from(matrix).some((v) => !Number.isFinite(v))
   )
     reject("Missing ICC color primaries.");
-  return matrix;
+  return { matrix, transfer };
 }
 
 function inverse(m: number[]): number[] {
@@ -317,6 +332,29 @@ const linear = Array.from({ length: 256 }, (_, i) => {
   return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
 });
 
+// CICP transfer characteristics use extended linear light relative to 203-nit diffuse white.
+function transferTable(transfer: number): number[] {
+  if (transfer === 13) return linear;
+  if (transfer !== 8 && transfer !== 16 && transfer !== 18)
+    reject("Unsupported ICC CICP transfer function.");
+  return Array.from({ length: 256 }, (_, i) => {
+    const v = i / 255;
+    if (transfer === 8) return v;
+    if (transfer === 16) {
+      const p = v ** (1 / 78.84375);
+      return (
+        (10000 / 203) *
+        (Math.max(0, p - 0.8359375) / (18.8515625 - 18.6875 * p)) **
+          (1 / 0.1593017578125)
+      );
+    }
+    // HLG inverse OETF. The display OOTF uses all three scene-linear channels below.
+    return v <= 0.5
+      ? (v * v) / 3
+      : (Math.exp((v - 0.55991073) / 0.17883277) + 0.28466892) / 12;
+  });
+}
+
 /** Reconstructs Ultra HDR JPEGs using ISO 21496-1 or Adobe gain map metadata. */
 export function createUltraHdrLoader(
   options: UltraHdrLoaderOptions,
@@ -355,14 +393,13 @@ export function createUltraHdrLoader(
         : gain.xmp
           ? xmpMetadata(text.decode(gain.xmp))
           : undefined;
-      if (!metadata || metadata.backward)
-        reject("Expected SDR-base HDR gain map metadata.");
+      if (!metadata) reject("Expected HDR gain map metadata.");
       const { channels, baseHeadroom, alternateHeadroom } = metadata;
       if (
         !Number.isFinite(baseHeadroom) ||
         !Number.isFinite(alternateHeadroom) ||
         baseHeadroom < 0 ||
-        alternateHeadroom <= baseHeadroom ||
+        alternateHeadroom < 0 ||
         channels.some(
           (c) =>
             !Object.values(c).every(Number.isFinite) ||
@@ -387,11 +424,16 @@ export function createUltraHdrLoader(
       const { width, height } = a;
       if (Math.abs(width / height / (b.width / b.height) - 1) > 0.01)
         reject("Gain map aspect ratio mismatch.");
-      const baseGamut = primaries(base.icc);
+      const { matrix: baseGamut, transfer } = colorProfile(base.icc);
+      const lut = transferTable(transfer);
       const working =
-        metadata.useBase || !gain.icc.length ? baseGamut : primaries(gain.icc);
+        metadata.useBase || !gain.icc.length
+          ? baseGamut
+          : colorProfile(gain.icc).matrix;
       const inputMatrix = convert(baseGamut, working),
         outputMatrix = convert(working, srgbToD50);
+      const displayMatrix =
+        transfer === 18 ? convert(baseGamut, srgbToD50) : null;
       const full = await options.decodeJpeg(base.encoded),
         map = await options.decodeJpeg(gain.encoded);
       for (const [expected, actual] of [
@@ -405,14 +447,12 @@ export function createUltraHdrLoader(
           actual.data.length !== expected.width * expected.height * 4
         )
           reject("JPEG decoder returned inconsistent texels.");
-      const weight = Math.min(
-        1,
-        Math.max(
-          0,
-          (Math.log2(boost) - baseHeadroom) /
-            (alternateHeadroom - baseHeadroom),
-        ),
-      );
+      const span = alternateHeadroom - baseHeadroom;
+      const weight =
+        span === 0
+          ? 0
+          : Math.sign(span) *
+            Math.min(1, Math.max(0, (Math.log2(boost) - baseHeadroom) / span));
       const words = new Uint16Array(width * height * 4),
         rgb = [0, 0, 0],
         tmp = [0, 0, 0];
@@ -428,7 +468,16 @@ export function createUltraHdrLoader(
             fx = gx - x0;
           const source = (y * width + x) * 4,
             dest = ((height - 1 - y) * width + x) * 4;
-          for (let c = 0; c < 3; c++) rgb[c] = linear[full.data[source + c]];
+          for (let c = 0; c < 3; c++) rgb[c] = lut[full.data[source + c]];
+          if (displayMatrix) {
+            apply(displayMatrix, rgb, tmp);
+            const luma = Math.max(
+              0,
+              0.2126 * tmp[0] + 0.7152 * tmp[1] + 0.0722 * tmp[2],
+            );
+            const ootf = (1000 / 203) * luma ** 0.2;
+            for (let c = 0; c < 3; c++) rgb[c] *= ootf;
+          }
           apply(inputMatrix, rgb, tmp);
           for (let c = 0; c < 3; c++) {
             const top =
@@ -440,9 +489,10 @@ export function createUltraHdrLoader(
             const value = ((1 - fy) * top + fy * bottom) / 255,
               ch = channels[c] ?? channels[0];
             const stops = ch.min + (ch.max - ch.min) * value ** (1 / ch.gamma);
-            tmp[c] =
-              (tmp[c] + ch.baseOffset) * 2 ** (weight * stops) -
-              ch.alternateOffset;
+            if (weight !== 0)
+              tmp[c] =
+                (tmp[c] + ch.baseOffset) * 2 ** (weight * stops) -
+                ch.alternateOffset;
           }
           apply(outputMatrix, tmp, rgb);
           for (let c = 0; c < 3; c++)

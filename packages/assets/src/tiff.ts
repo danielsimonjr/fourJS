@@ -4,6 +4,7 @@ import {
   type TextureLoaderOptions,
   type TexelDecodeLike,
 } from "./texture.js";
+import { decodeTiffFax } from "./tiff-fax.js";
 import { decodeTiffJpeg } from "./tiff-jpeg.js";
 import { unpackTiffStrip } from "./tiff-strip.js";
 
@@ -99,6 +100,10 @@ async function decode(
     offsets = field(tiled ? 324 : 273),
     sizes = field(tiled ? 325 : 279),
     extra = field(338)?.at(0);
+  const fax = compression === 2 || compression === 3 || compression === 4;
+  const fillOrder = scalar(266, 1);
+  if (fax && (bits !== 1 || samples !== 1 || photometric > 1))
+    throw new RangeError("TIFF fax requires bilevel pixels.");
   const jpeg = compression === 7;
   if (
     jpeg &&
@@ -128,7 +133,7 @@ async function decode(
     !columns ||
     ![1, 2].includes(predictor) ||
     (predictor === 2 && bits < 8) ||
-    scalar(266, 1) !== 1 ||
+    (fillOrder !== 1 && !(fax && fillOrder === 2)) ||
     scalar(339, 1) !== 1
   )
     throw new RangeError("Unsupported TIFF pixel layout.");
@@ -178,11 +183,20 @@ async function decode(
           tiled ? rows : nrows,
           jpegDecoder!,
         )
-      : await unpackTiffStrip(
-          bytes.subarray(base, base + size),
-          compression,
-          rawLength,
-        );
+      : fax
+        ? decodeTiffFax(
+            bytes.subarray(base, base + size),
+            columns,
+            tiled ? rows : nrows,
+            compression,
+            fillOrder,
+            compression === 3 ? scalar(292, 0) : scalar(293, 0),
+          )
+        : await unpackTiffStrip(
+            bytes.subarray(base, base + size),
+            compression,
+            rawLength,
+          );
     const view = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
     const previous = new Uint32Array(channels);
     for (let y = 0; y < nrows; y++) {
