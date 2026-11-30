@@ -295,6 +295,8 @@ export type { ColladaTextures } from "./collada.js";
 
 export { collectVertexDirections } from "./vertex-directions.js";
 
+export { collectLightGuide, type LightGuideOptions } from "./light-guides.js";
+
 export {
   createAnimationPathGuide,
   type AnimationPathGuideOptions,
