@@ -1158,3 +1158,16 @@ it("rejects a named vertex input colliding with a tangent frame at slot 15", () 
     emitShaderGraphGlsl({ domain: "surface", nodes, color }),
   ).toThrow(/locations/);
 });
+
+it("branches to discard before evaluating subsequent surface color nodes", () => {
+  const shader = emitShaderGraphGlsl({
+    domain: "surface",
+    nodes: [
+      { kind: "constant", type: "float", value: [0] },
+      { kind: "constant", type: "vec4", value: [1, 0, 0, 1] },
+    ],
+    coverage: 0,
+    color: 1,
+  }).fragment;
+  expect(shader).toMatch(/if \(n0 <= 0\.0\).*?discard;[^\n]*\n[^\n]*n1/);
+});

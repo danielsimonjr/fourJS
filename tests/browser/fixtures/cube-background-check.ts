@@ -771,6 +771,27 @@ export function registerCubeBackgroundTest(): void {
       frames[0].actual.slice(12, 16),
     );
   });
+  test("surface discard preserves depth holes like r187 TSL Discard", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "surface-coverage-page.ts",
+      "[data-surface-coverage='ready']",
+    );
+    const frames = await page.evaluate(
+      (gpu) => window.surfaceCoverageProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    for (const { actual, expected } of frames) expect(actual).toEqual(expected);
+    const red = [255, 0, 0, 255],
+      blue = [0, 0, 255, 255];
+    expect(frames.map((f) => f.actual)).toEqual([
+      [red, red, red, red].flat(),
+      [blue, blue, red, red].flat(),
+      [blue, blue, blue, blue].flat(),
+    ]);
+  });
   test("bounded early exit freezes the accumulator like r187 TSL Break", async ({
     page,
   }, info) => {

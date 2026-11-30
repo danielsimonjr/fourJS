@@ -420,6 +420,12 @@ function emitLocals(
       selectedSun,
     );
     out += `  ${analysis.nodeTypes[index]} n${String(index)} = ${expression};\n`;
+    if (
+      stage === "fragment" &&
+      graph.domain === "surface" &&
+      index === graph.coverage
+    )
+      out += `  if (n${String(index)} <= 0.0) discard;\n`;
   }
   return out;
 }

@@ -331,7 +331,7 @@ export interface ShaderGraph {
   readonly defines?: Readonly<Record<string, boolean>>;
   /** `vec4`, required. The fragment result, in the domain's colour space (§60a). */
   readonly color: ShaderNodeId;
-  /** Optional screen pass coverage. Fragments with a nonpositive value leave the destination unchanged. */
+  /** Optional fragment coverage. Fragments with a nonpositive value leave the destination unchanged. */
   readonly coverage?: ShaderNodeId;
   /**
    * `vec3` object-space displacement added to `position`, or `undefined`.
@@ -1326,12 +1326,8 @@ function analyzeGraph(
   const colorRoots = [color];
   if (graph.coverage !== undefined) {
     const mask = graph.coverage;
-    if (
-      graph.domain !== "screen" ||
-      !Number.isInteger(mask) ||
-      types[mask] !== "float"
-    )
-      refuse(null, "coverage must name a float node in a screen graph");
+    if (!Number.isInteger(mask) || types[mask] !== "float")
+      refuse(null, "coverage must name a float node");
     colorRoots.push(mask);
   }
   const varyings = new Set<ShaderNodeId>();

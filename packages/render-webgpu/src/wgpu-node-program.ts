@@ -678,6 +678,12 @@ function emitLocals(
     }
     const expression = nodeExpression(graph.nodes[index], stage, context);
     out += `  let n${String(index)} : ${WGSL_TYPES[context.types[index]]} = ${expression};\n`;
+    if (
+      stage === "fragment" &&
+      graph.domain === "surface" &&
+      index === graph.coverage
+    )
+      out += `  if (n${String(index)} <= 0.0) { discard; }\n`;
   }
   return out;
 }
