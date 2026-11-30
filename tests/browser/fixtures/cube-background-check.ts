@@ -487,6 +487,30 @@ export function registerCubeBackgroundTest(): void {
     }
   });
 
+  test("mip depth of field biases derivative-selected color mips like r187", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "mip-depth-of-field-page.ts",
+      "[data-mip-dof='ready']",
+    );
+    const frames = await page.evaluate(
+      (gpu) => window.mipDofProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    for (const frame of frames) {
+      expect(frame.error, JSON.stringify(frames)).toBeLessThanOrEqual(2);
+      expect(frame.minAlpha).toBe(255);
+    }
+    const samples = frames[0].samples;
+    expect(samples[0][0]).toBe(255);
+    expect(samples[1][0]).toBeCloseTo(128, 0);
+    expect(samples[1][1]).toBeCloseTo(64, 0);
+    expect(samples[2][1]).toBeCloseTo(128, 0);
+    expect(samples[3][2]).toBeCloseTo(128, 0);
+    expect(frames[2].samples[0][0]).toBeCloseTo(128, 0);
+  });
   test("arcball rings render at the picked pivot on native targets", async ({
     page,
   }, info) => {

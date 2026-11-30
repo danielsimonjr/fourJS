@@ -100,6 +100,7 @@ export {
   createDepthOfFieldPass,
   type DepthOfFieldOptions,
 } from "./depth-of-field.js";
+export { createMipDepthOfFieldEffect } from "./mip-depth-of-field.js";
 export { AfterimagePass } from "./afterimage.js";
 export { SelectiveOutlinePass } from "./selective-outline.js";
 export { SceneOptimizer } from "./scene-optimizer.js";
