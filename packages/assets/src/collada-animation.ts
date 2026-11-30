@@ -73,6 +73,7 @@ function samples(el: Element, names: boolean, budget: ModelBudget) {
   return { data, width: fields.length, count };
 }
 
+/** Resolve document animations and named clip membership. */
 export function readColladaAnimations(
   root: Element,
   budget: ModelBudget,

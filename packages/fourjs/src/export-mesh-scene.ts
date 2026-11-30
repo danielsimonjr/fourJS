@@ -28,6 +28,8 @@ import { materialTextureWriter } from "./glb-material-textures.js";
 /** Controls whether the geometry export also writes native standard surfaces. */
 export interface MeshSceneGlbOptions {
   readonly materials?: boolean;
+  /** Instance attribute streams for each source mesh, expressed in its local frame. */
+  readonly instances?: ReadonlyMap<Node, NonNullable<GlbMeshNode["instances"]>>;
   readonly animations?: readonly MeshSceneClip[];
   /** Include perspective and centered orthographic lenses. Core glTF has no off-axis or tiled camera lens. */
   readonly cameras?: boolean;
@@ -185,6 +187,13 @@ export function exportMeshSceneGlb(
       ordered.push(child);
     }
   }
+  if (options.instances)
+    for (const node of options.instances.keys()) {
+      if (!(node instanceof Mesh) || !indices.has(node))
+        throw new RangeError(
+          "glTF instances must refer to a mesh in the exported subtree.",
+        );
+    }
   const animations = exportTransformClips(
     options.animations ?? [],
     root,
@@ -250,6 +259,7 @@ export function exportMeshSceneGlb(
           ? readCamera(node, root)
           : undefined,
       surface,
+      instances: options.instances?.get(node),
       skin,
       name: node.name || undefined,
       extras: node.metadata["gltfExtras"],
