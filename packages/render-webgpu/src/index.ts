@@ -441,4 +441,4 @@ export {
   skinningWgsl,
 } from "./wgpu-skinning.js";
 
-export { queryBoundsVisibility } from "./bounds-visibility.js";
+export { queryWebgpuBoundsVisibility as queryBoundsVisibility } from "./bounds-visibility.js";

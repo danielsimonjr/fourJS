@@ -13,7 +13,7 @@
  */
 
 import { resetDevWarnings } from "@fourjs/core";
-import { queryBoundsVisibility } from "../src/bounds-visibility.js";
+import { queryBoundsVisibility } from "../src/index.js";
 import { Box3, Matrix4, Vector3 } from "@fourjs/math";
 import {
   Renderable,
