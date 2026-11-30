@@ -1,3 +1,5 @@
+import { usdAnimation } from "./usdz-animation.js";
+import type { MeshSceneClip } from "./export-transform-clips.js";
 import { packageUsdz, type UsdzEntry } from "./usdz-package.js";
 import { usdMaterialWriter } from "./usdz-material.js";
 import { Mesh } from "@fourjs/render";
@@ -24,6 +26,8 @@ function tuples(values: ArrayLike<number>, width: number): string {
 
 /** Quick Look placement properties written on the default USD scene prim. */
 export interface UsdzExportOptions {
+  /** Linear position, rotation and scale tracks for the stage timeline. */
+  readonly animation?: MeshSceneClip;
   /** Omit to retain ordinary USD placement. Plane anchoring defaults to horizontal alignment. */
   readonly anchoring?: { readonly type: string; readonly alignment?: string };
 }
@@ -33,11 +37,19 @@ export function exportMeshSceneUsdz(
   root: Node,
   options: UsdzExportOptions = {},
 ): Uint8Array<ArrayBuffer> {
+  const animated = options.animation && usdAnimation(root, options.animation);
   const lines = [
     "#usda 1.0",
     "(",
     '    defaultPrim = "Scene"',
     "    metersPerUnit = 1",
+    ...(options.animation
+      ? [
+          "    startTimeCode = 0",
+          "    endTimeCode = " + options.animation.clip.duration,
+          "    timeCodesPerSecond = 1",
+        ]
+      : []),
     '    upAxis = "Y"',
     ")",
     'def Xform "Scene"',
@@ -74,10 +86,12 @@ export function exportMeshSceneUsdz(
         name +
         '"',
       "{",
-      "matrix4d xformOp:transform = (" +
-        tuples(node.transform.localMatrix.elements, 4) +
-        ")",
-      'uniform token[] xformOpOrder = ["xformOp:transform"]',
+      ...(animated?.(node) ?? [
+        "matrix4d xformOp:transform = (" +
+          tuples(node.transform.localMatrix.elements, 4) +
+          ")",
+        'uniform token[] xformOpOrder = ["xformOp:transform"]',
+      ]),
     );
     if (!node.visible) lines.push('token visibility = "invisible"');
     if (

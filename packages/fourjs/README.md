@@ -295,3 +295,5 @@ Add a `SkeletonGuide` for a native skeleton to the scene, then call `guide.updat
 Call `instantiateTds(asset, resolveTexture)` to build a scene from a decoded 3D Studio file. The root applies the file's unit scale. The optional resolver supplies externally owned diffuse and specular textures. The instance owns its meshes, geometries and materials.
 
 USDZ export preserves perspective and orthographic cameras, including aperture shifts and asymmetric framing from the current projection matrix. Refresh the projection after editing lens properties, as for rendering.
+
+Pass a single native clip through `animation: { clip, target, nodes }` to write linear translation, quaternion rotation and scale into the USD stage timeline. Key times are in seconds and pivot operations retain their native order. The exporter rejects unsupported tracks.

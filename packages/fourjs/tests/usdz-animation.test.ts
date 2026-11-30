@@ -1,0 +1,49 @@
+import {
+  AnimationClip,
+  AnimationTrack,
+  vector3Adapter,
+  quaternionAdapter,
+} from "@fourjs/animation";
+import { Vector3, Quaternion } from "@fourjs/math";
+import { Group } from "@fourjs/scene";
+import { expect, it } from "vitest";
+import { exportMeshSceneUsdz } from "../src/usdz.js";
+
+it("preserves pivoted transforms and binds linear tracks by node index", () => {
+  const root = new Group(),
+    child = new Group();
+  root.add(child);
+  child.transform.pivot.set(1, 0, 0);
+  const track = new AnimationTrack({
+    path: "nodes.0.transform.position",
+    adapter: vector3Adapter,
+    times: [0, 2],
+    values: [new Vector3(), new Vector3(4, 0, 0)],
+  });
+  const rotation = new AnimationTrack({
+    path: "nodes.0.transform.rotation",
+    adapter: quaternionAdapter,
+    times: [0, 2],
+    values: [new Quaternion(), new Quaternion(0, 0, 1, 0)],
+  });
+  const clip = new AnimationClip({ name: "move", tracks: [track, rotation] });
+  const file = exportMeshSceneUsdz(root, {
+    animation: { clip, nodes: [child] },
+  });
+  const view = new DataView(file.buffer);
+  const start = 30 + view.getUint16(26, true) + view.getUint16(28, true);
+  const stage = new TextDecoder().decode(
+    file.subarray(start, start + view.getUint32(18, true)),
+  );
+  expect(stage).toContain("timeCodesPerSecond = 1");
+  expect(stage).toContain(
+    "xformOp:translate.timeSamples = {0: (0, 0, 0), 2: (4, 0, 0)}",
+  );
+  expect(stage).toContain(
+    "xformOp:orient.timeSamples = {0: (1, 0, 0, 0), 2: (0, 0, 0, 1)}",
+  );
+  expect(stage).toContain("xformOp:translate:pivot = (1, 0, 0)");
+  expect(() =>
+    exportMeshSceneUsdz(root, { animation: { clip, nodes: [new Group()] } }),
+  ).toThrow("subtree");
+});
