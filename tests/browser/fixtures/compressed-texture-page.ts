@@ -116,7 +116,22 @@ async function probe(backend: "webgl" | "webgpu") {
     [
       "WEBGL_compressed_texture_astc",
       "texture-compression-astc",
-      ["astc-4x4-unorm", "astc-6x6-unorm"],
+      [
+        "astc-4x4-unorm",
+        "astc-5x4-unorm",
+        "astc-5x5-unorm",
+        "astc-6x5-unorm",
+        "astc-6x6-unorm",
+        "astc-8x5-unorm",
+        "astc-8x6-unorm",
+        "astc-8x8-unorm",
+        "astc-10x5-unorm",
+        "astc-10x6-unorm",
+        "astc-10x8-unorm",
+        "astc-10x10-unorm",
+        "astc-12x10-unorm",
+        "astc-12x12-unorm",
+      ],
     ],
     [
       "WEBGL_compressed_texture_etc",
@@ -160,7 +175,9 @@ async function probe(backend: "webgl" | "webgpu") {
   try {
     for (const format of [...formats, "rgba8unorm"]) {
       const rgba = format === "rgba8unorm";
-      const size = format === "astc-6x6-unorm" ? 12 : 8;
+      const footprint = /^astc-(\d+)x(\d+)-/.exec(format);
+      const width = footprint ? Number(footprint[1]) * 2 : 8;
+      const height = footprint ? Number(footprint[2]) * 2 : 8;
       const data = new Uint8Array(8 * 8 * 4);
       for (let i = 0; i < data.length; i += 4) data.set([255, 0, 0, 255], i);
       const r = block(format, false),
@@ -171,15 +188,15 @@ async function probe(backend: "webgl" | "webgpu") {
       const tex = rgba
         ? new Texture({ width: 8, height: 8, data })
         : new Texture({
-            width: size,
-            height: size,
+            width,
+            height,
             format: format as TextureFormat,
             levels: [base, block(format, true)],
             minFilter: "nearest-mipmap-nearest",
             filter: "nearest",
           });
       mat.map = tex;
-      for (const targetSize of [size, 1]) {
+      for (const targetSize of [Math.max(width, height), 1]) {
         const target = new RenderTarget({
           width: targetSize,
           height: targetSize,
