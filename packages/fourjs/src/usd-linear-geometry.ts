@@ -39,16 +39,7 @@ export function usdLinearGeometry(prim: UsdPrim): {
   const uv = usdStream(prim, undefined, "primvars:st", 2, "constant");
   const uv1 = usdStream(prim, undefined, "primvars:st1", 2, "constant");
   const normal = usdStream(prim, undefined, "normals", 3, "vertex");
-  const widthName = prim.properties.has("primvars:widths")
-    ? "primvars:widths"
-    : "widths";
-  const width = usdStream(
-    prim,
-    undefined,
-    widthName,
-    1,
-    widthName === "widths" ? "vertex" : "constant",
-  );
+  const width = usdStream(prim, undefined, "widths", 1, "vertex");
   const widths: number[] = [];
   const positions: number[] = [],
     colors: number[] = [],

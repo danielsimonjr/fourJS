@@ -42,3 +42,11 @@ it("retains authored diameters per native vertex, including periodic closure and
   expect(s.meshes[1].metadata.usdWidths).toEqual(Float32Array.of(7));
   s.dispose();
 });
+
+it("reads indexed primvar normals ahead of the built-in normal stream", async () => {
+  const s = await load(
+    'def Points "P" { point3f[] points=[(0,0,0),(1,0,0)] normal3f[] normals=[(0,0,1),(0,0,1)] normal3f[] primvars:normals=[(1,0,0),(0,1,0)] (interpolation="vertex") int[] primvars:normals:indices=[1,0] }',
+  );
+  expect([...s.meshes[0].geometry.normals!]).toEqual([0, 1, 0, 1, 0, 0]);
+  s.dispose();
+});

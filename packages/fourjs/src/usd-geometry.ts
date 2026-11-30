@@ -9,15 +9,22 @@ export function usdStream(
   size: number,
   fallback: string,
 ) {
-  const attribute = prim.properties.get(name);
+  // USD primvars override the built-in normals and widths attributes.
+  const override =
+    (name === "normals" || name === "widths") &&
+    prim.properties.has("primvars:" + name);
+  const field = override ? "primvars:" + name : name;
+  const attribute = prim.properties.get(field);
   if (!attribute) return;
   if (!Array.isArray(attribute.value)) throw new Error("Invalid USD primvar.");
   const values = attribute.value.map((v) =>
     size === 1 ? [...usdNumbers([v], 1)] : usdNumbers(v, size),
   );
-  const lookup = prim.properties.get(name + ":indices")?.value;
+  const lookup = prim.properties.get(field + ":indices")?.value;
   const remap = lookup === undefined ? undefined : usdNumbers(lookup);
-  const mode = attribute.metadata.get("interpolation") ?? fallback;
+  const mode =
+    attribute.metadata.get("interpolation") ??
+    (override ? "constant" : fallback);
   return (face: number, corner: number) => {
     const i =
       mode === "faceVarying"
