@@ -404,6 +404,8 @@ export interface GpuRenderPassDescriptor {
 
 /** The commands a render pass records. */
 export interface GpuRenderPassEncoder {
+  /** Dynamic blend constant for the current render pass. */
+  setBlendConstant?(constant: readonly [number, number, number, number]): void;
   /** Starts counting passing samples. */
   beginOcclusionQuery?(index: number): void;
   /** Ends the active sample count. */

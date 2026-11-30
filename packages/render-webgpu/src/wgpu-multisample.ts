@@ -64,6 +64,7 @@ export function multisampleScenePass(
   return {
     setPipeline: (pipeline) =>
       pass.setPipeline(targetPipeline(device, pipeline, 4)),
+    setBlendConstant: pass.setBlendConstant?.bind(pass),
     setBindGroup: pass.setBindGroup.bind(pass),
     setIndexBuffer: pass.setIndexBuffer.bind(pass),
     setVertexBuffer: pass.setVertexBuffer.bind(pass),
