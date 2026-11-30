@@ -46,6 +46,39 @@ export function* usdGeometries(
   )
     throw new Error("Invalid USD face topology.");
   const holes = new Set(usdNumbers(prop("holeIndices") ?? []));
+  const pairs = usdNumbers(prop("primvars:arnold:polygon_holes") ?? []);
+  const validFace = (value: number) =>
+    Number.isSafeInteger(value) && value >= 0 && value < counts.length;
+  if (
+    pairs.length % 2 ||
+    !pairs.every(validFace) ||
+    ![...holes].every(validFace)
+  )
+    throw new Error("Invalid USD hole face.");
+  const contours = new Map<number, number[]>();
+  for (let i = 0; i < pairs.length; i += 2) {
+    const child = pairs[i],
+      parent = pairs[i + 1];
+    if (
+      child === parent ||
+      holes.has(child) ||
+      holes.has(parent) ||
+      contours.has(child)
+    )
+      throw new Error("Invalid USD hole hierarchy.");
+    holes.add(child);
+    const rings = contours.get(parent) ?? [];
+    rings.push(child);
+    contours.set(parent, rings);
+  }
+  let faceOffset = 0;
+  const offsets = counts.map((count) => {
+    const start = faceOffset;
+    faceOffset += count;
+    return start;
+  });
+  const faceCorners = (face: number) =>
+    Array.from({ length: counts[face] }, (_, i) => offsets[face] + i);
   const subsets = new Map<number, string>();
   for (const child of prim.children) {
     if (child.typeName !== "GeomSubset") continue;
@@ -115,7 +148,6 @@ export function* usdGeometries(
     colors: number[];
   }
   const groups = new Map<string | undefined, Streams>();
-  let offset = 0;
   counts.forEach((count, face) => {
     if (!holes.has(face)) {
       const material = locked ? binding : (subsets.get(face) ?? binding);
@@ -132,9 +164,9 @@ export function* usdGeometries(
         groups.set(material, group);
       }
       const { positions, normals, uvs, uvs1, colors } = group;
-      const corners = indices
-        .slice(offset, offset + count)
-        .map((i) => points[i]);
+      const outline = faceCorners(face);
+      const cutouts = (contours.get(face) ?? []).map(faceCorners);
+      const corners = outline.map((c) => points[indices[c]]);
       const normalSum = [0, 0, 0];
       for (let i = 0; i < count; i++) {
         const a = corners[i],
@@ -147,24 +179,26 @@ export function* usdGeometries(
       const axis = normalSum
         .map(Math.abs)
         .indexOf(Math.max(...normalSum.map(Math.abs)));
-      const triangles =
-        count === 3
-          ? [0, 1, 2]
-          : Array.from(
-              triangulatePolygon(
-                corners.map((p) => ({
-                  x: p[(axis + 1) % 3],
-                  y: p[(axis + 2) % 3],
-                })),
-              ),
-            );
-      // The tessellator emits positive projected winding, independent of its input.
+      const project = (c: number) => {
+        const p = points[indices[c]];
+        return { x: p[(axis + 1) % 3], y: p[(axis + 2) % 3] };
+      };
+      const tessellated = count > 3 || cutouts.length > 0;
+      const triangles = tessellated
+        ? triangulatePolygon(
+            outline.map(project),
+            cutouts.map((ring) => ring.map(project)),
+          )
+        : [0, 1, 2];
+      const sourceCorners = cutouts.length
+        ? outline.concat(cutouts.flat())
+        : outline;
       const reverse =
-        (count > 3 && normalSum[axis] < 0) !==
+        (tessellated && normalSum[axis] < 0) !==
         (prop("orientation") === "leftHanded");
       for (let k = 0; k < triangles.length; k += 3) {
         for (const t of reverse ? [0, 2, 1] : [0, 1, 2]) {
-          const corner = offset + triangles[k + t];
+          const corner = sourceCorners[triangles[k + t]];
           group.points.push(indices[corner]);
           positions.push(...points[indices[corner]]);
           if (normal) normals.push(...normal(face, corner));
@@ -178,7 +212,6 @@ export function* usdGeometries(
         }
       }
     }
-    offset += count;
   });
   // Generate normals on the original shared points before expanding material and UV seams.
   if (!normal && groups.size) {
