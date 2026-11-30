@@ -983,24 +983,22 @@ function poolFor(out: RenderItem[]): ListPool {
   return pool;
 }
 
-/**
- * Returns pooled item `index`, creating it (once, ever, for this `out` array)
- * from the two fields that have no meaningful default — a geometry and a
- * matrix, both of which the caller has in hand. **Every field is overwritten by
- * the caller immediately**, including these two; they are parameters only
- * because `MutableRenderItem` cannot be constructed without them.
- */
+/** Reuses a pooled draw and refreshes its per-node snapshot independently of draw family. */
 function itemAt(
   pool: ListPool,
   index: number,
+  node: Node & { renderOrder: number; renderLayer: number },
   geometry: BufferGeometry,
-  worldMatrix: Matrix4,
+  layers: LayerMask,
+  clip: RenderItemClip | null,
+  poses: PoseBuffer | null,
+  alpha: number,
 ): MutableRenderItem {
   let item = pool.items[index];
   if (item === undefined) {
     item = {
       kind: "unlit",
-      worldMatrix,
+      worldMatrix: node.transform.worldMatrix,
       geometry,
       material: undefined,
       frame: null,
@@ -1029,6 +1027,19 @@ function itemAt(
     };
     pool.items[index] = item;
   }
+  item.shadowDraw = undefined;
+  item.drawStart = undefined;
+  item.drawCount = undefined;
+  item.geometry = geometry;
+  item.renderOrder = node.renderOrder;
+  item.renderLayer = node.renderLayer;
+  item.layers = layers;
+  item.viewDepth = 0;
+  item.worldBounds = null;
+  item.transformVersion = node.transform.worldVersion;
+  item.clip = clip;
+  item.scissor = scissorOf(node);
+  writeWorldMatrix(item, node, pool, index, poses, alpha);
   return item;
 }
 
@@ -1070,7 +1081,7 @@ interface SortTracker {
  * (2026-09-11; until then any mixed scene re-sorted every frame). The three
  * comparisons mirror `compareDefaultRenderItems` key for key.
  */
-function noteSortKeys(tracker: SortTracker, item: MutableRenderItem): void {
+function noteSortKeys(tracker: SortTracker, item: RenderItem): void {
   if (item.clip?.maskPass === true) {
     tracker.permute = true;
     return;
@@ -1317,6 +1328,25 @@ function isRenderable(node: Node): node is Renderable<Material> {
   return node instanceof Renderable;
 }
 
+/** A stencil writer uses the material geometry and frame but never joins the transparent or shadow passes. */
+function writeMaterial(
+  item: MutableRenderItem,
+  node: Renderable<Material>,
+  material: Material,
+  kind: RenderItemKind,
+  stencilWriter = false,
+): void {
+  item.kind = kind;
+  item.material = material as NonNullable<MutableRenderItem["material"]>;
+  item.frame =
+    kind === "sprite" ? ((node as FramedDrawable).frame ?? null) : null;
+  item.materialId = material.id ?? "";
+  item.transparent = !stencilWriter && material.transparent === true;
+  item.castShadow = !stencilWriter && node.castShadow !== false;
+  item.receiveShadow = !stencilWriter && node.receiveShadow !== false;
+  item.frustumCulled = !stencilWriter && node.frustumCulled !== false;
+}
+
 /** Selects the indexed material and writes the same element interval for color and stencil. */
 function selectSurfaceGroup(
   node: Renderable<Material>,
@@ -1324,9 +1354,6 @@ function selectSurfaceGroup(
   index: number,
   item: MutableRenderItem,
 ): Material | undefined {
-  item.shadowDraw = undefined;
-  item.drawStart = undefined;
-  item.drawCount = undefined;
   const slots = Array.isArray(node.material)
     ? (node.material as Material[])
     : null;
@@ -1347,64 +1374,6 @@ function selectSurfaceGroup(
     item.drawCount = end - start;
   }
   return slots ? slots[group!.materialIndex] : node.material;
-}
-
-function writeSurfaceState(
-  item: MutableRenderItem,
-  node: Renderable<Material>,
-  material: Material,
-  nodeLayers: LayerMask,
-  clip: RenderItemClip | null,
-): void {
-  item.renderLayer = node.renderLayer;
-  item.renderOrder = node.renderOrder;
-  item.layers = nodeLayers;
-  item.transparent = material.transparent === true;
-  item.materialId = material.id ?? "";
-  item.castShadow = node.castShadow !== false;
-  item.receiveShadow = node.receiveShadow !== false;
-  item.frustumCulled = node.frustumCulled !== false;
-  item.viewDepth = 0;
-  item.clip = clip;
-  item.scissor = scissorOf(node);
-  item.worldBounds = null;
-  item.transformVersion = node.transform.worldVersion;
-}
-
-/**
- * Appends one §55 sprite item — the hot path for atlas scenes (§86).
- *
- * Skips §54 skinning probes and {@link pipelineOf}: a sprite material never
- * deforms and always draws through the `"sprite"` pipeline.
- */
-function collectSpriteItem(
-  node: Renderable<Material>,
-  material: SpriteMaterial,
-  out: RenderItem[],
-  pool: ListPool,
-  index: number,
-  nodeLayers: LayerMask,
-  clip: RenderItemClip | null,
-  poses: PoseBuffer | null,
-  alpha: number,
-  sortTracker: SortTracker,
-): number {
-  const geometry = node.geometry;
-  const item = itemAt(pool, index, geometry, node.transform.worldMatrix);
-  item.kind = "sprite";
-  item.geometry = geometry;
-  item.material = material;
-  item.frame = (node as FramedDrawable).frame ?? null;
-  writeSurfaceState(item, node, material, nodeLayers, clip);
-  if (poses === null) {
-    item.worldMatrix = node.transform.worldMatrix;
-  } else {
-    writeWorldMatrix(item, node, pool, index, poses, alpha);
-  }
-  item.morphWeights = null;
-  out[index] = item as RenderItem;
-  noteSortKeys(sortTracker, item);
-  return index + 1;
 }
 
 /** A pooled, world-space gate for one level, chained through nested LOD groups. */
@@ -1532,26 +1501,26 @@ function collect(
   const onLayer = nodeOnLayer(nodeLayers, mask);
   if (onLayer && isRenderable(node)) {
     const source = (node as SkinnedDrawable).bindGeometry ?? node.geometry;
-    const grouped = Array.isArray(node.material);
-    for (let gi = 0; gi < (grouped ? source.groups.length : 1); gi++) {
-      const item = itemAt(pool, next, source, node.transform.worldMatrix);
+    const groupCount = Array.isArray(node.material) ? source.groups.length : 1;
+    for (let gi = 0; gi < groupCount; gi++) {
+      const item = itemAt(
+        pool,
+        next,
+        node,
+        source,
+        nodeLayers,
+        clip,
+        poses,
+        alpha,
+      );
       const original = selectSurfaceGroup(node, source, gi, item);
       if (!original) continue;
       const material =
         override && original.allowOverride !== false ? override : original;
       if (material.kind === "sprite") {
-        next = collectSpriteItem(
-          node,
-          material as SpriteMaterial,
-          out,
-          pool,
-          next,
-          nodeLayers,
-          clip,
-          poses,
-          alpha,
-          sortTracker,
-        );
+        writeMaterial(item, node, material, "sprite");
+        item.morphWeights = null;
+        out[next++] = item as RenderItem;
       } else {
         let geometry: BufferGeometry;
         const drawable = node as SkinnedDrawable;
@@ -1618,30 +1587,8 @@ function collect(
         if (skinSkipped) {
           // Skipped with the one-time warning above; children are still visited.
         } else {
-          item.kind = kind;
           item.geometry = geometry;
-          // The cast is the union's, not the material's: `MutableRenderItem` types
-          // this slot as the four known surface materials, and `pipelineOf` has just
-          // decided which of them the backend will read it as.
-          item.material = material as
-            | UnlitMaterial
-            | LitMaterial
-            | StandardMaterial
-            | SpriteMaterial
-            | NodeMaterial;
-          // §55's frame (R-29), read structurally and only where it can mean
-          // something. Written on **every** renderable, not only framed sprites: the
-          // item is pooled, so a slot that carried a framed sprite last frame would
-          // otherwise hand a stale sub-rectangle to whatever lands in it next — the
-          // same hazard the `material = undefined` line in the particle arm below
-          // exists for. `?? null` because a `Renderable` with a sprite material has
-          // no such property at all.
-          item.frame =
-            item.kind === "sprite"
-              ? ((node as FramedDrawable).frame ?? null)
-              : null;
-          writeSurfaceState(item, node, material, nodeLayers, clip);
-          writeWorldMatrix(item, node, pool, next, poses, alpha);
+          writeMaterial(item, node, material, kind);
           // §54's morph weights (RFC 0003): a LIVE reference to the component's
           // array (not a copy, not interpolated at alpha), written on **every** drawable for `clip`'s reason: the item is pooled,
           // and a slot that carried a morphing mesh last frame must not hand its
@@ -1674,6 +1621,13 @@ function collect(
             item.jointCount = activeSkin.bones.length;
             item.paletteTexture = skinningMode === "texture";
           }
+          item.shadowDraw = clipWorldDraw?.(
+            node,
+            item,
+            poses && poseMemo,
+            material,
+            gi,
+          ) as RenderItem | undefined;
           // The one cast in the module, and the only place the `kind`/`material`
           // correlation is established: both were just written from the same node, so
           // a "sprite" item carries a `SpriteMaterial`, a "lit" item a `LitMaterial`,
@@ -1682,15 +1636,7 @@ function collect(
           // construction. TypeScript cannot
           // see that across two assignments to a pooled object — see
           // `MutableRenderItem`.
-          item.shadowDraw = clipWorldDraw?.(
-            node,
-            item,
-            poses && poseMemo,
-            material,
-            gi,
-          ) as RenderItem | undefined;
           out[next] = item as RenderItem;
-          noteSortKeys(sortTracker, item);
           next += 1;
         }
       }
@@ -1702,12 +1648,8 @@ function collect(
     // `particles.ts` for the layout and for why this costs one pass per build.
     node.updateParticleInstances();
     const quad = particleQuadGeometry();
-    const item = itemAt(pool, next, quad, node.transform.worldMatrix);
-    item.drawStart = undefined;
-    item.drawCount = undefined;
-    item.shadowDraw = undefined;
+    const item = itemAt(pool, next, node, quad, nodeLayers, clip, poses, alpha);
     item.kind = "particles";
-    item.geometry = quad;
     // Drop a material this pooled slot may have carried for a `Renderable` in
     // an earlier frame: a particle item has none (§36), and keeping the
     // reference would both mislead a reader and retain a material the scene may
@@ -1728,9 +1670,6 @@ function collect(
       node.hasTrail === true ? node.trailVertices : undefined;
     item.trailVertexCount =
       node.hasTrail === true ? (node.trailVertexCount ?? 0) : 0;
-    item.renderLayer = node.renderLayer;
-    item.renderOrder = node.renderOrder;
-    item.layers = nodeLayers;
     // §66 key 2: a particle system has no material to declare `transparent`,
     // and its pipeline blends by construction (§36's colour ramp). It is
     // classified **opaque** so that key 2 leaves particle scenes in exactly the
@@ -1762,18 +1701,8 @@ function collect(
     // quad's bounds are a square at the emitter and would hide a wide system
     // whose origin left the frustum. Written rather than left.
     item.frustumCulled = false;
-    item.viewDepth = 0;
-    item.worldBounds = null;
-    item.transformVersion = node.transform.worldVersion;
-    // §67 (R-23): a particle system inside a clipped subtree is clipped like
-    // everything else — the test is per draw, and §36's batched item is one
-    // draw. Written rather than left, for the reason the resets above are.
-    item.clip = clip;
-    item.scissor = scissorOf(node);
-    writeWorldMatrix(item, node, pool, next, poses, alpha);
     writeParticleWorldBounds(item, node);
     out[next] = item as RenderItem;
-    noteSortKeys(sortTracker, item);
     next += 1;
   }
 
@@ -1790,51 +1719,31 @@ function collect(
       // `clip.ts` has warned, and this subtree keeps the clips it inherited —
       // it spills past this boundary rather than vanishing behind it.
       if (scope !== null) {
+        // The mask draw: this node's own geometry again, writing the plane and
+        // nothing else. It carries §46's every-layer mask and `frustumCulled:
+        // false` deliberately — a mask is not content, and a view that dropped
+        // it would draw *none* of this subtree rather than less of it.
         const geometry = node.geometry;
         for (
           let gi = 0;
           gi < (Array.isArray(node.material) ? geometry.groups.length : 1);
           gi++
         ) {
-          const item = itemAt(pool, next, geometry, node.transform.worldMatrix);
+          const item = itemAt(
+            pool,
+            next,
+            node,
+            geometry,
+            ALL_LAYERS,
+            scope.write,
+            poses,
+            alpha,
+          );
           const material = selectSurfaceGroup(node, geometry, gi, item);
           if (!material) continue;
-          // The mask draw: this node's own geometry again, writing the plane and
-          // nothing else. It carries §46's every-layer mask and `frustumCulled:
-          // false` deliberately — a mask is not content, and a view that dropped
-          // it would draw *none* of this subtree rather than less of it.
-          item.kind = pipelineOf(material);
-          item.geometry = geometry;
-          item.material = material as
-            | UnlitMaterial
-            | LitMaterial
-            | StandardMaterial
-            | SpriteMaterial
-            | NodeMaterial;
-          item.frame =
-            item.kind === "sprite"
-              ? ((node as FramedDrawable).frame ?? null)
-              : null;
-          // A mask is not content (R-23), so it is never skinned or morphed:
-          // the mask a skinned mesh writes is its bind-pose shape, the §67
-          // analogue of the bind-pose bounds `Mesh` documents.
+          writeMaterial(item, node, material, pipelineOf(material), true);
           item.morphWeights = null;
-          item.renderLayer = node.renderLayer;
-          item.renderOrder = node.renderOrder;
-          item.layers = ALL_LAYERS;
-          item.transparent = false;
-          item.materialId = material.id ?? "";
-          item.castShadow = false;
-          item.receiveShadow = false;
-          item.frustumCulled = false;
-          item.viewDepth = 0;
-          item.worldBounds = null;
-          item.transformVersion = node.transform.worldVersion;
-          item.clip = scope.write;
-          item.scissor = scissorOf(node);
-          writeWorldMatrix(item, node, pool, next, poses, alpha);
           out[next] = item as RenderItem;
-          noteSortKeys(sortTracker, item);
           next += 1;
         }
         childBits = scope.bits;
@@ -1858,6 +1767,7 @@ function collect(
   const lod = levelRange(node, inheritedLod, pool, poses, alpha);
   for (let i = count; i < next; i++) {
     const item = out[i];
+    noteSortKeys(sortTracker, item);
     item.lod = lod;
     // Shadow atlases are shared by every view. Cast only the closest
     // representation of each LOD so alternative surfaces do not stack.
@@ -2085,34 +1995,7 @@ export function buildRenderList(
   layerMask: LayerMask = ALL_LAYERS,
 ): RenderItem[] {
   if (DEV) assertLayerMask(layerMask, "buildRenderList(layerMask)");
-  const pool = poolFor(out);
-  pool.clips.begin();
-  const sortTracker: SortTracker = {
-    permute: false,
-    seen: false,
-    renderLayer: 0,
-    transparent: false,
-    renderOrder: 0,
-  };
-  const count = collect(
-    root,
-    out,
-    pool,
-    0,
-    null,
-    0,
-    layerMask,
-    0,
-    null,
-    sortTracker,
-    enclosingLevels(root, pool, null, 0),
-    (root as Scene).overrideMaterial ?? null,
-  );
-  out.length = count;
-  if (sortTracker.permute && count > 1) {
-    out.sort(compareDefaultRenderItems);
-  }
-  return out;
+  return collectRenderList(root, out, layerMask, null, 0);
 }
 
 /**
@@ -2156,9 +2039,19 @@ export function buildInterpolatedRenderList(
   layerMask: LayerMask = ALL_LAYERS,
 ): RenderItem[] {
   if (DEV) assertLayerMask(layerMask, "buildInterpolatedRenderList(layerMask)");
+  buildSerial += 1;
+  return collectRenderList(root, out, layerMask, poses, alpha);
+}
+
+function collectRenderList(
+  root: Node,
+  out: RenderItem[],
+  layerMask: LayerMask,
+  poses: PoseBuffer | null,
+  alpha: number,
+): RenderItem[] {
   const pool = poolFor(out);
   pool.clips.begin();
-  buildSerial += 1;
   const sortTracker: SortTracker = {
     permute: false,
     seen: false,
