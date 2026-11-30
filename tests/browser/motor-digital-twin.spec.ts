@@ -15,7 +15,7 @@
  * that decomposes into four measurable claims, which are what this file checks:
  *
  * 1. **The machine really moves, and the solver moves it.** The rotor's rotation
- *    is measured in changed pixels inside a cropped machine bay, and the shaft
+ *    is measured in changed rotor pixels inside a cropped machine bay, and the shaft
  *    angle the page publishes advances with it.
  * 2. **The loop closes, and the readouts are the engine's own state.** The PID
  *    reaches the setpoint within a stated margin, and every §40 display value is
@@ -406,6 +406,7 @@ function changedIn(
   b: DecodedImage,
   region: Region,
   slack = 8,
+  matches?: Classifier,
 ): number {
   const [x0, y0, x1, y1] = region;
   let changed = 0;
@@ -415,7 +416,13 @@ function changedIn(
       const dr = Math.abs(a.pixels[at] - b.pixels[at]);
       const dg = Math.abs(a.pixels[at + 1] - b.pixels[at + 1]);
       const db = Math.abs(a.pixels[at + 2] - b.pixels[at + 2]);
-      if (Math.max(dr, dg, db) > slack) changed += 1;
+      if (Math.max(dr, dg, db) <= slack) continue;
+      if (
+        !matches ||
+        matches(a.pixels[at], a.pixels[at + 1], a.pixels[at + 2]) ||
+        matches(b.pixels[at], b.pixels[at + 1], b.pixels[at + 2])
+      )
+        changed++;
     }
   }
   return changed;
@@ -659,8 +666,9 @@ test.describe("examples/flagship/motor-digital-twin (§119)", () => {
 
     // Both parts of the machine are on screen: an amber rotor inside a steel
     // frame. A page that drew the frame but lost the rotor fails on a count.
+    const rotorPixels = countIn(before, MACHINE_BAY, isRotorPixel);
     expect(
-      countIn(before, MACHINE_BAY, isRotorPixel),
+      rotorPixels,
       "no amber rotor pixels in the machine bay",
     ).toBeGreaterThan(2000);
     expect(
@@ -669,17 +677,22 @@ test.describe("examples/flagship/motor-digital-twin (§119)", () => {
     ).toBeGreaterThan(8000);
 
     // Sample consecutive fixed solver steps while the displayed pose is held.
-    // Wall-clock waits could alias all three screenshots onto the same vane.
+    // Compare amber rotor pixels relative to its visible area. The moving steel
+    // housing and its shadows cannot serve as evidence of shaft rotation.
+    const requiredMotion = Math.ceil(rotorPixels * 0.1);
     let changed = 0;
     let angularTravel = 0;
     for (
       let sample = 0;
-      sample < 6 && (changed <= 2500 || angularTravel <= 0.05);
+      sample < 6 && (changed <= requiredMotion || angularTravel <= 0.05);
       sample++
     ) {
       await clickControl(page, "step");
       const after = await shoot(page);
-      changed = Math.max(changed, changedIn(before, after, MACHINE_BAY));
+      changed = Math.max(
+        changed,
+        changedIn(before, after, MACHINE_BAY, 8, isRotorPixel),
+      );
       const delta = Number((await readStatus(page))["angle"]) - angleBefore;
       angularTravel = Math.max(
         angularTravel,
@@ -688,8 +701,8 @@ test.describe("examples/flagship/motor-digital-twin (§119)", () => {
     }
     expect(
       changed,
-      "the machine bay did not change while the rotor turned",
-    ).toBeGreaterThan(2500);
+      "the visible rotor did not move while the solver angle changed",
+    ).toBeGreaterThan(requiredMotion);
 
     // Any sampled phase can witness motion, including across the angle wrap.
     expect(angularTravel).toBeGreaterThan(0.05);
