@@ -26,9 +26,11 @@ const picked = await resolveRenderer("auto", { canvas: svg });
 
 Line geometry uses independent endpoint pairs and supports indices and draw ranges. Each segment produces a retained SVG path. Its stroke uses the material color and opacity. Set width, cap and screen-space dash lengths with `renderer.setLineStyle(material, { width: 3, cap: "square", dash: [5, 2] })`. Calling `renderer.setLineStyle(material)` restores the default solid round one-unit stroke.
 
+Within each render layer and explicit render order, polygons and line segments paint from far to near. Polygons use mean projected vertex depth and segments use the farther endpoint. Equal depths retain their input order. Set `renderer.sortElements = false` to keep faces together and order whole objects by their projected origins. Set `renderer.sortObjects = false` as well to keep the native render-list order.
+
 ## Limits (deliberate)
 
-Unlit triangles and line segments draw in render-list order with flat fills or strokes: no depth test, back-face culling, textures, lighting, picking or `readPixels`. Other kinds are counted in `skippedItems` and skipped with one development warning per kind. Triangles crossing the near or far plane produce a clipped polygon. Fully clipped triangles produce no element. Each view clips the projected output to its viewport rectangle.
+Unlit triangles and line segments draw with flat fills or strokes: no depth test, back-face culling, textures, lighting, picking or `readPixels`. Other kinds are counted in `skippedItems` and skipped with one development warning per kind. Triangles crossing the near or far plane produce a clipped polygon. Fully clipped triangles produce no element. Each view clips the projected output to its viewport rectangle.
 
 Unit tests are colocated in `tests/` per §92; the browser gate is `tests/browser/backends-svg.spec.ts`.
 

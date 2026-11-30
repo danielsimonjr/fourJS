@@ -22,7 +22,7 @@
  *
  * ## Scope (deliberate)
  *
- * Unlit triangles and line segments are drawn in painter's (list)
+ * Unlit triangles and line segments are drawn in configurable painter's
  * order with no depth test, no back-face culling and no texture. Each view's
  * output sits in a retained `<g>` clipped by a `<clipPath>` of the view
  * rectangle (§48), ids `fourjs-svg-clip-<viewIndex>` (so two renderers sharing
@@ -109,6 +109,22 @@ export interface SvgLineStyle {
   readonly dash?: readonly [number, number];
 }
 
+type UnlitItem = Extract<RenderItem, { kind: "unlit" }>;
+class ProjectedDraw {
+  constructor(public item: UnlitItem) {}
+  coordinates = "";
+  depth = 0;
+  stroke = "";
+}
+
+function painterOrder(a: ProjectedDraw, b: ProjectedDraw): number {
+  return (
+    a.item.renderLayer - b.item.renderLayer ||
+    a.item.renderOrder - b.item.renderOrder ||
+    b.depth - a.depth
+  );
+}
+
 interface Slot {
   readonly tag: "rect" | "polygon" | "path";
   readonly parent: SvgElement;
@@ -168,6 +184,12 @@ export class SvgRenderer implements Renderer {
   /** §84 counters track visible primitives and triangulated polygon faces. */
   statistics: RenderStatistics | null = null;
 
+  /** Paint projected polygons and lines from far to near within each layer and render order. */
+  sortElements = true;
+
+  /** When element sorting is disabled, paint objects by the depth of their projected origins. */
+  sortObjects = true;
+
   /** Render items skipped for want of support, cumulative. */
   skippedItems = 0;
 
@@ -181,6 +203,7 @@ export class SvgRenderer implements Renderer {
   #viewBox = "";
   #lineStyles = new WeakMap<object, string>();
   #vertices = clipVertices(3);
+  #draws: ProjectedDraw[] = [];
   #lower = clipVertices(4);
   #upper = clipVertices(5);
   #modelViewProjection = new Matrix4();
@@ -192,7 +215,7 @@ export class SvgRenderer implements Renderer {
 
   /** Configures strokes for a material on this renderer. Omit style to restore a solid round one-unit stroke. */
   setLineStyle(
-    material: Extract<RenderItem, { kind: "unlit" }>["material"],
+    material: UnlitItem["material"],
     style: SvgLineStyle = {},
   ): void {
     const width = style.width ?? 1,
@@ -354,6 +377,9 @@ export class SvgRenderer implements Renderer {
         view,
         this.#viewList,
       );
+      let drawCount = 0;
+      const depthSign =
+        camera.projectionDepthRange === "reversed-zero-to-one" ? -1 : 1;
       for (const item of viewItems) {
         if (
           item.kind !== "unlit" ||
@@ -371,6 +397,8 @@ export class SvgRenderer implements Renderer {
         this.#modelViewProjection
           .copy(viewProjection)
           .multiply(item.worldMatrix);
+        const matrix = this.#modelViewProjection.elements;
+        const objectDepth = matrix[15] === 0 ? 0 : matrix[14] / matrix[15];
         const pos = item.geometry.positions;
         const idx = item.geometry.indices;
         const start = item.drawStart ?? 0,
@@ -406,10 +434,12 @@ export class SvgRenderer implements Renderer {
               Math.min(y1, y2) > 1
             )
               continue;
-            const slot = this.#slot(vs, used++, "path");
+
             const d = `M${num(vx + ((x1 + 1) / 2) * vw)},${num(top + ((1 - y1) / 2) * vh)}L${num(vx + ((x2 + 1) / 2) * vw)},${num(top + ((1 - y2) / 2) * vh)}`;
-            this.#write(slot, 0, "d", d);
-            this.#write(slot, 1, "style", lineStyle);
+            const depth = this.sortElements
+              ? Math.max((depthSign * a.z) / a.w, (depthSign * b.z) / b.w)
+              : depthSign * objectDepth;
+            this.#record(drawCount++, item, d, depth, lineStyle);
             if (stats) stats.drawCalls++;
             continue;
           }
@@ -428,23 +458,41 @@ export class SvgRenderer implements Renderer {
             polygon = this.#upper;
           }
           let points = "";
+          let depthSum = 0;
           for (let k = 0; k < count; k++) {
-            const { x, y, w } = polygon[k];
+            const { x, y, z, w } = polygon[k];
             if (!(w > 0)) {
               points = "";
               break;
             }
+            depthSum += z / w;
             points += `${k === 0 ? "" : " "}${num(vx + ((x / w + 1) / 2) * vw)},${num(top + ((1 - y / w) / 2) * vh)}`;
           }
           if (!points) continue;
-          const slot = this.#slot(vs, used, "polygon");
-          used += 1;
-          this.#write(slot, 0, "points", points);
-          this.#fill(slot, color, opacity);
+          const depth =
+            depthSign * (this.sortElements ? depthSum / count : objectDepth);
+          this.#record(drawCount++, item, points, depth);
           if (stats !== null) {
             stats.drawCalls += 1;
             stats.triangles += count - 2;
           }
+        }
+      }
+      this.#draws.length = drawCount;
+      if (this.sortElements || this.sortObjects) this.#draws.sort(painterOrder);
+      for (const draw of this.#draws) {
+        const slot = this.#slot(vs, used++, draw.stroke ? "path" : "polygon");
+        if (draw.stroke) {
+          this.#write(slot, 0, "d", draw.coordinates);
+          this.#write(slot, 1, "style", draw.stroke);
+        } else {
+          this.#write(slot, 0, "points", draw.coordinates);
+          const material = draw.item.material;
+          this.#fill(
+            slot,
+            material.color,
+            (material.opacity ?? 1) * material.color[3],
+          );
         }
       }
       this.#truncate(vs, used);
@@ -457,7 +505,22 @@ export class SvgRenderer implements Renderer {
     this.#disposed = true;
     this.#truncateViews(0);
     this.#surface = null;
+    this.#draws.length = 0;
     this.events.removeAllListeners();
+  }
+
+  #record(
+    index: number,
+    item: UnlitItem,
+    coordinates: string,
+    depth: number,
+    stroke = "",
+  ): void {
+    const draw = (this.#draws[index] ??= new ProjectedDraw(item));
+    draw.item = item;
+    draw.coordinates = coordinates;
+    draw.depth = depth;
+    draw.stroke = stroke;
   }
 
   #setSize(width: number, height: number): void {
