@@ -87,6 +87,7 @@ export function countDraw(
 }
 
 interface IndirectCommand {
+  readonly commandCount: number;
   readonly buffer: WgpuComputeBuffer;
   readonly offset: number;
   readonly indexed: boolean;
@@ -105,10 +106,13 @@ export function submitMeshDraw(
     return;
   if (indexed) pass.setIndexBuffer(record.indexBuffer, record.indexFormat);
   if (command) {
-    if (indexed)
-      pass.drawIndexedIndirect(command.buffer.buffer, command.offset);
-    else pass.drawIndirect(command.buffer.buffer, command.offset);
-    if (statistics) statistics.drawCalls++;
+    const stride = indexed ? 20 : 16;
+    for (let i = 0; i < command.commandCount; i++) {
+      const offset = command.offset + i * stride;
+      if (indexed) pass.drawIndexedIndirect(command.buffer.buffer, offset);
+      else pass.drawIndirect(command.buffer.buffer, offset);
+    }
+    if (statistics) statistics.drawCalls += command.commandCount;
     return;
   }
   if (indexed) {
@@ -323,6 +327,7 @@ export class WgpuGeometryCache {
     geometry: CacheableGeometry,
     buffer: WgpuComputeBuffer | null,
     offset: number,
+    commandCount = 1,
   ): void {
     const indexed = geometry.indices !== undefined;
     if (
@@ -331,12 +336,17 @@ export class WgpuGeometryCache {
         !Number.isSafeInteger(offset) ||
         offset < 0 ||
         offset % 4 !== 0 ||
-        offset + (indexed ? 20 : 16) > buffer.byteLength)
+        !Number.isSafeInteger(commandCount) ||
+        commandCount < 1 ||
+        commandCount >
+          Math.floor((buffer.byteLength - offset) / (indexed ? 20 : 16)))
     )
       throw new RangeError(
         "Indirect draw needs a live indirect buffer from this device and a complete aligned command.",
       );
-    const command = buffer ? { buffer, offset, indexed } : undefined;
+    const command = buffer
+      ? { buffer, offset, indexed, commandCount }
+      : undefined;
     if (command) this.#commands.set(geometry, command);
     else this.#commands.delete(geometry);
     const record = this.#records.get(geometry.id);
