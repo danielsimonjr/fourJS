@@ -1,5 +1,11 @@
 import { Triangle, Vector3 } from "@fourjs/math";
 import { BufferGeometry, copyGeometryStreams } from "./buffer-geometry.js";
+import {
+  sculptNeighborhood,
+  curvedMidpoint,
+  relaxSubdivision,
+  projectAverage,
+} from "./sculpt-relaxation.js";
 import { midpointGeometry } from "./midpoint-streams.js";
 import { createIndices } from "./primitive-support.js";
 import { reduceMeshIndices } from "./simplify.js";
@@ -79,12 +85,14 @@ export function subdivideSculptGeometry(
     vertices: [indices[i * 3], indices[i * 3 + 1], indices[i * 3 + 2]],
     source: i,
   }));
+  const { normals, boundary } = sculptNeighborhood(points, faces);
   const parents: number[] = [];
   const tri = new Triangle(),
     closest = new Vector3();
   const edgeKey = (a: number, b: number) =>
     Math.min(a, b) + "," + Math.max(a, b);
   for (;;) {
+    const firstNew = points.length;
     const mids = new Map<string, number>();
     for (const {
       vertices: [a, b, c],
@@ -103,7 +111,10 @@ export function subdivideSculptGeometry(
       const key = edgeKey(u, v);
       if (!mids.has(key)) {
         mids.set(key, points.length);
-        points.push(points[u].clone().lerp(points[v], 0.5));
+        points.push(
+          curvedMidpoint(points[u], points[v], normals[u], normals[v]),
+        );
+        normals.push(normals[u].clone().lerp(normals[v], 0.5));
         parents.push(u, v);
       }
     }
@@ -140,6 +151,7 @@ export function subdivideSculptGeometry(
       for (const vertices of pieces)
         next.push({ vertices, source: face.source });
     }
+    relaxSubdivision(points, normals, boundary, next, firstNew);
     faces = next;
   }
   if (!parents.length) return source.clone();
@@ -152,6 +164,7 @@ export function subdivideSculptGeometry(
     points.map((_, i) => i),
     outIndices,
   );
+  if (source.normals) result.computeVertexNormals();
   source.attributes?.copyTo(result);
   return restoreGroups(
     source,
@@ -160,7 +173,7 @@ export function subdivideSculptGeometry(
   );
 }
 
-/** Collapses short edges whose endpoints lie within the brush, preserving native seam, boundary and manifold constraints. */
+/** Collapses short edges using face-centroid brush falloff and tangent-plane relocation under native topology constraints. */
 export function decimateSculptGeometry(
   source: BufferGeometry,
   center: Vector3,
@@ -182,19 +195,40 @@ export function decimateSculptGeometry(
         "Sculpt decimation requires nondegenerate triangles.",
       );
   }
-  const inside = points.map((p) => p.distanceToSq(center) <= radius * radius);
+  const faces = Array.from({ length: indices.length / 3 }, (_, i) => ({
+    vertices: [indices[i * 3], indices[i * 3 + 1], indices[i * 3 + 2]],
+    source: i,
+  }));
+  const { normals } = sculptNeighborhood(points, faces);
+  const centroid = new Vector3();
+
   const surviving: number[] = [];
-  const draw = reduceMeshIndices(
-    source,
-    indices,
-    0,
-    undefined,
-    surviving,
-    (a, b) =>
-      inside[a] &&
-      inside[b] &&
-      points[a].distanceToSq(points[b]) < minEdgeLength * minEdgeLength,
-  );
+  const draw = reduceMeshIndices(source, indices, 0, undefined, surviving, {
+    accepts(a, b, face) {
+      centroid
+        .copy(points[face[0]])
+        .add(points[face[1]])
+        .add(points[face[2]])
+        .multiplyScalar(1 / 3);
+      const distance = centroid.distanceTo(center) / radius;
+      if (distance >= Math.SQRT2) return false;
+      const t = Math.max(0, (distance - 1) / (Math.SQRT2 - 1));
+      const falloff = 1 - 4 * t ** 3 + 3 * t ** 4;
+      return points[a].distanceToSq(points[b]) < minEdgeLength ** 2 * falloff;
+    },
+    relocate(keep, drop, ring) {
+      return projectAverage(
+        points,
+        ring,
+        points[keep],
+        normals[keep].clone().add(normals[drop]),
+      );
+    },
+    commit(keep, drop, position) {
+      normals[keep].add(normals[drop]).normalize();
+      points[keep] = position;
+    },
+  });
   if (draw.length === indices.length) return source.clone();
   const order = Array.from(new Set(draw)),
     remap = new Map(order.map((v, i) => [v, i]));
@@ -202,9 +236,8 @@ export function decimateSculptGeometry(
   draw.forEach((v, i) => {
     output[i] = remap.get(v)!;
   });
-  return restoreGroups(
-    source,
-    copyGeometryStreams(source, Uint32Array.from(order), output),
-    surviving,
-  );
+  const result = copyGeometryStreams(source, Uint32Array.from(order), output);
+  order.forEach((v, i) => points[v].toArray(result.positions, i * 3));
+  if (source.normals) result.computeVertexNormals();
+  return restoreGroups(source, result, surviving);
 }
