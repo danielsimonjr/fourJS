@@ -70,3 +70,5 @@ records startup and warm shaping cost with host metadata. Initial instances shar
 runtime and may benefit from its compilation cache; these are observations, not gates.
 
 Load typeface.json through the native JSON asset loader and pass its decoded value to `new TypefaceFont(data)`. `font.paths(text, { size })` returns editable native glyph paths. `font.geometry(text, { size, depth, tolerance })` returns a single mesh with optional extrusion, including the interior openings of letters. Size and baseline advances use scene units. The layout supports newlines, fallback glyphs, and horizontal or vertical typeface drawing order.
+
+A registered OpenType font also supplies native outlines through `engine.paths(query, size)` and `engine.geometry(query, { size, depth, tolerance })`. Each query shapes one horizontal line. Kerning, ligatures, combining-mark offsets, and right-to-left placement follow the shaping result. Geometry preserves glyph holes in flat faces and extrusions.
