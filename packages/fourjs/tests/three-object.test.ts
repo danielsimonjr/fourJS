@@ -1,5 +1,5 @@
 import { AnimationMixer } from "@fourjs/animation";
-import { buildRenderList, Mesh } from "@fourjs/render";
+import { buildRenderList, Mesh, PointCloud } from "@fourjs/render";
 import { Group, resolveWorldTransform } from "@fourjs/scene";
 import * as THREE from "three";
 import { expect, it } from "vitest";
@@ -153,4 +153,138 @@ it("loads root groups and explicit translation, quaternion and scale", () => {
   expect(asset.root.rotation.y).toBe(1);
   expect(asset.root.scale.y).toBe(2);
   asset.dispose();
+});
+
+it("reads a Three producer's shared points, connected, closed and independent indexed lines", () => {
+  const scene = new THREE.Scene(),
+    geometry = new THREE.BufferGeometry();
+  geometry.setAttribute(
+    "position",
+    new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0], 3),
+  );
+  geometry.setIndex([2, 0, 3, 1]);
+  geometry.addGroup(0, 2, 0);
+  geometry.addGroup(2, 2, 1);
+  const lineMaterial = new THREE.LineBasicMaterial({ color: 0xff0000 }),
+    pointMaterial = new THREE.PointsMaterial({
+      size: 5,
+      sizeAttenuation: false,
+    });
+  const line = new THREE.Line(geometry, lineMaterial),
+    copy = line.clone(),
+    loop = new THREE.LineLoop(geometry, lineMaterial),
+    segments = new THREE.LineSegments(geometry, lineMaterial),
+    points = new THREE.Points(geometry, pointMaterial);
+  const grouped = new THREE.Line(geometry, [lineMaterial, lineMaterial]);
+  scene.add(line, copy, loop, segments, points, grouped);
+  const json = JSON.parse(JSON.stringify(scene.toJSON()));
+  expect(
+    new THREE.ObjectLoader().parse(json).children.map((c) => c.type),
+  ).toEqual(scene.children.map((c) => c.type));
+  const asset = parseThreeObject(json),
+    get = (i: string) => asset.nodes.get(i) as Mesh;
+  expect([...get(line.uuid).geometry.indices!]).toEqual([2, 0, 0, 3, 3, 1]);
+  expect(get(copy.uuid).geometry).toBe(get(line.uuid).geometry);
+  expect([...get(loop.uuid).geometry.indices!]).toEqual([
+    2, 0, 0, 3, 3, 1, 1, 2,
+  ]);
+  expect([...get(segments.uuid).geometry.indices!]).toEqual([2, 0, 3, 1]);
+  const cloud = asset.nodes.get(points.uuid) as PointCloud;
+  expect(cloud.source).toBe(asset.geometries.get(geometry.uuid)!.geometry);
+  expect(cloud.material.size).toBe(5);
+  expect(cloud.material.sizeAttenuation).toBe(false);
+  expect(
+    asset.nodes
+      .get(grouped.uuid)!
+      .children.map((c) => [...(c as Mesh).geometry.indices!]),
+  ).toEqual([
+    [2, 0],
+    [3, 1],
+  ]);
+  asset.dispose();
+});
+
+it("splits Three dashed lines using authored vertex distances and interpolates colors", () => {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute(
+    "position",
+    new THREE.Float32BufferAttribute([0, 0, 0, 4, 0, 0], 3),
+  );
+  g.setAttribute(
+    "color",
+    new THREE.Float32BufferAttribute([0, 0, 0, 1, 1, 1], 3),
+  );
+  const l = new THREE.Line(
+    g,
+    new THREE.LineDashedMaterial({
+      dashSize: 1,
+      gapSize: 1,
+      vertexColors: true,
+    }),
+  ).computeLineDistances();
+  const asset = parseThreeObject(l.toJSON());
+  const geometry = (asset.root as Mesh).geometry;
+  expect([...geometry.positions]).toEqual([0, 0, 0, 1, 0, 0, 2, 0, 0, 3, 0, 0]);
+  expect([...geometry.colors!].filter((_, i) => i % 4 === 0)).toEqual([
+    0, 0.25, 0.5, 0.75,
+  ]);
+  asset.dispose();
+});
+
+it("keeps shared mesh triangles and point/line views independent, including odd unindexed segments", () => {
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute(
+    "position",
+    new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 2, 0, 0], 3),
+  );
+  const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial()),
+    points = new THREE.Points(geometry, new THREE.PointsMaterial()),
+    segments = new THREE.LineSegments(geometry, new THREE.LineBasicMaterial());
+  const scene = new THREE.Group().add(mesh, points, segments),
+    asset = parseThreeObject(scene.toJSON());
+  const base = (asset.nodes.get(mesh.uuid) as Mesh).geometry,
+    cloud = asset.nodes.get(points.uuid) as PointCloud,
+    lines = (asset.nodes.get(segments.uuid) as Mesh).geometry;
+  expect(base.mode).toBe("triangles");
+  expect(base.indices).toBeUndefined();
+  expect(cloud.source.positions).toBe(base.positions);
+  expect(lines.indices).toEqual(Uint16Array.of(0, 1));
+  asset.dispose();
+});
+
+it("handles descending and constant lineDistance, missing distances and bounded subdivision", () => {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute(
+    "position",
+    new THREE.Float32BufferAttribute([0, 0, 0, 4, 0, 0], 3),
+  );
+  g.setAttribute("uv", new THREE.Float32BufferAttribute([0, 0, 1, 0], 2));
+  g.setAttribute("uv1", new THREE.Float32BufferAttribute([0, 1, 1, 1], 2));
+  const mat = new THREE.LineDashedMaterial({ dashSize: 1, gapSize: 1 });
+  const l = new THREE.Line(g, mat);
+  function read() {
+    const asset = parseThreeObject(l.toJSON());
+    const geometry = (asset.root as Mesh).geometry;
+    const snapshot = {
+      positions: geometry.positions,
+      uvs: geometry.uvs,
+      uvs1: geometry.uvs1,
+      indices: geometry.indices,
+    };
+    asset.dispose();
+    return snapshot;
+  }
+  expect(read().indices).toEqual(Uint16Array.of(0, 1));
+  const dist = (a: number, b: number) =>
+    g.setAttribute("lineDistance", new THREE.Float32BufferAttribute([a, b], 1));
+  dist(4, 0);
+  expect([...read().uvs!]).toEqual([0.25, 0, 0.5, 0, 0.75, 0, 1, 0]);
+  dist(0.5, 0.5);
+  expect([...read().uvs1!]).toEqual([0, 1, 1, 1]);
+  dist(1.5, 1.5);
+  expect(read().positions.length).toBe(0);
+  dist(0, 4e6);
+  expect(read).toThrow(/subdivision limit/);
+  mat.gapSize = -1;
+  expect(read).toThrow(/dashSize/);
 });

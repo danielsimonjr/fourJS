@@ -5,17 +5,22 @@ import {
 } from "@fourjs/animation";
 import { jsonLoader, type AssetLoader } from "@fourjs/assets";
 import {
+  BufferGeometry,
+  expandDrawIndices,
   parseThreeBufferGeometry,
   type ThreeGeometryAsset,
 } from "@fourjs/geometry";
 import { Matrix4 } from "@fourjs/math";
-import { Mesh } from "@fourjs/render";
+import { PointMaterial } from "@fourjs/materials";
+import { Mesh, PointCloud } from "@fourjs/render";
 import { Group, MorphWeights, Node, Scene, restoreNodeId } from "@fourjs/scene";
 import {
   parseThreeMaterial,
   type ThreeMaterialAsset,
   type ThreeMaterialImportOptions,
 } from "./three-material.js";
+
+import { threeLineDashes } from "./three-line-dashes.js";
 
 type Doc = Readonly<Record<string, unknown>>;
 /** Resource ownership and UUID lookups for an imported Three Object JSON hierarchy. */
@@ -109,9 +114,58 @@ export function parseThreeObject(
     animations = new Map<string, ThreeAnimationClip>(),
     nodeAnimations = new Map<Node, readonly ThreeAnimationClip[]>(),
     morphNames = new Map<Node, Doc>();
-  const meshes: Mesh<
-    ThreeMaterialAsset["material"] | readonly ThreeMaterialAsset["material"][]
-  >[] = [];
+  const meshes: { dispose(): void }[] = [];
+  const views = new Map<BufferGeometry, Map<string, BufferGeometry>>();
+  function primitiveView(
+    source: BufferGeometry,
+    type: string,
+    start: number,
+    count: number,
+    dash?: ThreeMaterialAsset["lineDash"],
+  ) {
+    const points = type === "Points";
+    if (
+      points &&
+      source.mode === "points" &&
+      start === 0 &&
+      count === (source.indices?.length ?? source.vertexCount)
+    )
+      return source;
+    let cache = views.get(source);
+    if (!cache) {
+      cache = new Map();
+      views.set(source, cache);
+    }
+    const key =
+        type + "/" + start + "/" + count + "/" + (dash?.join("/") ?? ""),
+      existing = cache.get(key);
+    if (existing) return existing;
+    const length = type === "LineSegments" ? count - (count % 2) : count;
+    const Index = source.vertexCount <= 65536 ? Uint16Array : Uint32Array;
+    const input =
+      source.indices?.subarray(start, start + length) ??
+      new Index(length).map((_, i) => i + start);
+    const indices =
+      type === "Line" || type === "LineLoop"
+        ? expandDrawIndices(
+            type === "Line" ? "line-strip" : "line-loop",
+            source.vertexCount,
+            input,
+          )
+        : input;
+    const view =
+      (dash && threeLineDashes(source, indices, dash)) ??
+      new BufferGeometry({
+        mode: points ? "points" : "lines",
+        positions: source.positions,
+        colors: source.colors,
+        uvs: source.uvs,
+        uvs1: source.uvs1,
+        indices,
+      });
+    cache.set(key, view);
+    return view;
+  }
   let root: Node | undefined,
     disposed = false;
   function dispose() {
@@ -119,14 +173,38 @@ export function parseThreeObject(
     disposed = true;
     if (root?.parent) root.parent.remove(root);
     for (const mesh of meshes) mesh.dispose();
+    for (const cache of views.values())
+      for (const view of cache.values()) view.dispose();
     for (const asset of geometries.values()) asset.geometry.dispose();
     for (const asset of materials.values()) asset.material.dispose();
   }
   try {
+    const triangleSources = new Set<unknown>(),
+      primitiveSources = new Set<unknown>(),
+      pending = [source.object];
+    while (pending.length) {
+      const node = doc(pending.pop());
+      if (node.type === "Mesh") triangleSources.add(node.geometry);
+      else if (
+        ["Points", "Line", "LineSegments", "LineLoop"].includes(
+          String(node.type),
+        )
+      )
+        primitiveSources.add(node.geometry);
+      for (const child of records(node.children)) pending.push(child);
+    }
     for (const value of records(source.geometries)) {
       const key = id(doc(value).uuid);
       unique(geometries, key);
-      geometries.set(key, parseThreeBufferGeometry(value));
+      geometries.set(
+        key,
+        parseThreeBufferGeometry(value, {
+          mode:
+            primitiveSources.has(key) && !triangleSources.has(key)
+              ? "points"
+              : "triangles",
+        }),
+      );
     }
     const materialOptions = {
       ...options,
@@ -162,6 +240,48 @@ export function parseThreeObject(
         case "Group":
           node = new Group();
           break;
+        case "Points":
+        case "Line":
+        case "LineLoop":
+        case "LineSegments": {
+          const type = d.type,
+            { geometry } = byId(geometries, d.geometry),
+            total = geometry.indices?.length ?? geometry.vertexCount;
+          const options = {
+            renderOrder: finite(d.renderOrder ?? 0),
+            frustumCulled: d.frustumCulled !== false,
+            castShadow: d.castShadow === true,
+            receiveShadow: d.receiveShadow === true,
+          };
+          const create = (key: unknown, start: number, count: number) => {
+            const { material, lineDash } = byId(materials, key),
+              view = primitiveView(geometry, type, start, count, lineDash);
+            let draw: PointCloud | Mesh<ThreeMaterialAsset["material"]>;
+            if (type === "Points") {
+              if (!(material instanceof PointMaterial))
+                throw new RangeError("Expected Three PointsMaterial.");
+              draw = new PointCloud(view, material, options);
+            } else draw = new Mesh(view, material, options);
+            draw.layers = finite(d.layers ?? 1) >>> 0;
+            meshes.push(draw);
+            return draw;
+          };
+          if (Array.isArray(d.material)) {
+            node = new Group();
+            for (const group of geometry.groups) {
+              const key = d.material[group.materialIndex];
+              if (key !== undefined && group.start < total)
+                node.add(
+                  create(
+                    key,
+                    group.start,
+                    Math.min(total - group.start, group.count),
+                  ),
+                );
+            }
+          } else node = create(d.material, 0, total);
+          break;
+        }
         case "Mesh": {
           const { geometry } = byId(geometries, d.geometry),
             resolve = (k: unknown) => byId(materials, k).material;

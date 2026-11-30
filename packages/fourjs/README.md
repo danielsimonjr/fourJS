@@ -537,3 +537,5 @@ The importer decodes sRGB hex colors into linear RGB, applies emission and sheen
 Use `asset.animationTarget(node)` to play a clip from `asset.nodeAnimations.get(node)` relative to that subtree. It also resolves named morph targets. Set `transformAuthority = "animation"` on nodes whose transforms are animated. `asset.dispose()` detaches the imported root and releases owned GPU-facing resources.
 
 This interchange path accepts the geometry, material and clip types documented by their respective readers. It supports explicit BufferGeometry mesh data. Parameter-only geometries, instanced or skinned meshes, scene backgrounds, lighting and camera nodes are outside this initial hierarchy reader.
+
+Object JSON also imports PointsMaterial sprites and one-pixel LineBasicMaterial or LineDashedMaterial draws. Connected and closed lines expand into independent native line pairs per material group. Draws with matching topology share a geometry view. Dashed lines bake the imported lineDistance pattern and interpolate vertex colors and UVs at each dash boundary.

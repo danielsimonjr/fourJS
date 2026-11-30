@@ -1,6 +1,7 @@
 import { jsonLoader, type AssetLoader } from "@fourjs/assets";
 import { srgbToLinear, type ColorRGB } from "@fourjs/math";
 import {
+  PointMaterial,
   StandardMaterial,
   UnlitMaterial,
   StencilState,
@@ -28,6 +29,8 @@ export interface ThreeMaterialAsset {
   uuid?: string;
   name: string;
   userData: Document;
+  /** Authored lineDistance pattern (dash, gap, scale) for a dashed line draw. */
+  lineDash?: readonly [number, number, number];
   material: StandardMaterial | UnlitMaterial;
 }
 function record(value: unknown, field: string): Document {
@@ -165,7 +168,9 @@ export function parseThreeMaterial(
     return typeof v === "boolean" ? v : fail(field);
   }
   const type = get("type"),
-    basic = type === "MeshBasicMaterial",
+    point = type === "PointsMaterial",
+    line = type === "LineBasicMaterial" || type === "LineDashedMaterial",
+    basic = type === "MeshBasicMaterial" || point || line,
     physical = type === "MeshPhysicalMaterial";
   if (!basic && !physical && type !== "MeshStandardMaterial")
     fail("type " + String(type));
@@ -376,10 +381,29 @@ export function parseThreeMaterial(
     config.clearcoatNormalScale = normal[0];
     config.clearcoatNormalMapFlipY = normal[0] !== normal[1];
   }
+  const pointOptions = point
+    ? { size: num("size", 1), sizeAttenuation: bool("sizeAttenuation", true) }
+    : undefined;
+  if (line) {
+    // Native WebGL2 and WebGPU render one-pixel hardware lines.
+    num("linewidth", 1);
+    get("linecap");
+    get("linejoin");
+  }
+  const lineDash =
+    type === "LineDashedMaterial"
+      ? ([num("dashSize", 3), num("gapSize", 1), num("scale", 1)] as const)
+      : undefined;
+  if (
+    lineDash &&
+    (lineDash[0] < 0 || lineDash[1] < 0 || !(lineDash[0] + lineDash[1] > 0))
+  )
+    fail("dashSize/gapSize");
   if (fields.size) fail([...fields].join(", "));
   config.textureTransforms = transforms;
-  const material =
-    basic && !alpha && !alphaHash && !Object.keys(transforms).length
+  const material = pointOptions
+    ? new PointMaterial({ ...config, ...pointOptions })
+    : basic && !alpha && !alphaHash && !Object.keys(transforms).length
       ? new UnlitMaterial({
           ...state,
           color: baseColor,
@@ -387,7 +411,7 @@ export function parseThreeMaterial(
           map: config.map,
         })
       : new StandardMaterial(config);
-  return { uuid: id, name, userData, material };
+  return { uuid: id, name, userData, material, ...(lineDash && { lineDash }) };
 }
 
 /** AssetManager loader for standalone Three material JSON responses. */
