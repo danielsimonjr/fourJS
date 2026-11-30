@@ -7,6 +7,7 @@ import { StandardMaterial, type Material } from "@fourjs/materials";
 import { type Matrix4, srgbToLinear } from "@fourjs/math";
 import { Mesh } from "@fourjs/render";
 import { Group } from "@fourjs/scene";
+import { createCityCarSurface } from "./city-car-surface.js";
 import { carGeometry, carInstances } from "./city-car.js";
 import {
   streetlightGeometry,
@@ -150,14 +151,37 @@ export function createCity(
       );
     }
     const paint = new Map(p.cars.map((c) => [c.matrix, c.color] as const));
-    for (const [kind, batch] of carInstances(p.cars))
-      place(
-        street,
-        kind,
-        batch.matrices,
-        () => carGeometry(kind),
-        batch.matrices.map((m) => paint.get(m)!),
-      );
+    for (const [kind, batch] of carInstances(p.cars)) {
+      let styled: ReturnType<typeof createCityCarSurface> | undefined;
+      let raw: BufferGeometry | undefined;
+      const variants = new Map<
+        number,
+        { material: Material; geometry: BufferGeometry }
+      >();
+      for (const matrix of batch.matrices) {
+        const color = paint.get(matrix)!;
+        let variant = variants.get(color);
+        if (!variant) {
+          const override = materialFor?.(kind, color);
+          if (override) {
+            raw ??= own(carGeometry(kind));
+            variant = { material: override, geometry: raw };
+          } else {
+            styled ??= own(createCityCarSurface(kind));
+            variant = {
+              material: styled.material(color),
+              geometry: styled.geometry,
+            };
+          }
+          variants.set(color, variant);
+        }
+        const mesh = own(new Mesh(variant.geometry, variant.material));
+        mesh.name = kind;
+        mesh.transform.matrixAutoUpdate = false;
+        mesh.transform.setLocalMatrix(matrix);
+        street.add(mesh);
+      }
+    }
     return { root, layout: city, dispose };
   } catch (error) {
     dispose();
