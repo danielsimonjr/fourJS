@@ -29,6 +29,7 @@ button.textContent = "Native";
 compareButton.style.pointerEvents = "none";
 button.onclick = () => {
   document.body.dataset.clicked = "yes";
+  button.style.pointerEvents = "none";
 };
 const texture = new HTMLTexture(button),
   geometry = new BufferGeometry({
@@ -72,12 +73,30 @@ document.body.dataset.delta = String(
   Math.max(...matrices[0].map((n, i) => Math.abs(n - matrices[1][i]))),
 );
 const recorded = [[], []];
-for (const type of ["click", "mousemove", "mousedown", "mouseup"])
+for (const type of [
+  "click",
+  "mousemove",
+  "mousedown",
+  "mouseup",
+  "pointermove",
+  "pointerdown",
+  "pointerup",
+])
   refMesh.addEventListener(type, (e) =>
     recorded[1].push([e.type, e.data.x, e.data.y]),
   );
 mesh.on("surfaceinteraction", (e) => {
-  if (["click", "mousemove", "mousedown", "mouseup"].includes(e.type))
+  if (
+    [
+      "click",
+      "mousemove",
+      "mousedown",
+      "mouseup",
+      "pointermove",
+      "pointerdown",
+      "pointerup",
+    ].includes(e.type)
+  )
     recorded[0].push([e.type, e.data.x, e.data.y]);
 });
 group.listenToPointerEvents(canvas, camera);
@@ -89,8 +108,6 @@ refRay.position.set(0.5, 0.5, 0);
 refRay.updateMatrixWorld();
 refGroup.listenToXRControllerEvents(refRay);
 window.runHits = () => {
-  for (const type of ["mousemove", "mousedown", "mouseup", "click"])
-    canvas.dispatchEvent(new MouseEvent(type, { clientX: 155, clientY: 85 }));
   for (const type of ["move", "selectstart", "selectend", "select"]) {
     group.onXRControllerEvent(type, ray);
     refRay.dispatchEvent({ type });
