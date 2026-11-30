@@ -534,7 +534,7 @@ function pageStreams(
 const SKIP = "no WebGPU adapter — is --enable-unsafe-webgpu still set?";
 
 test.describe("§60 node materials on a real WebGPU adapter (WP-R1.9)", () => {
-  for (const fixture of ["gradient", "sampler"])
+  for (const fixture of ["gradient", "sampler", "helpers"])
     test(`renders offline GLSL ${fixture} against the r187 WGSL transpiler`, async ({
       page,
     }) => {
