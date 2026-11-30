@@ -308,3 +308,11 @@ authored selections, and `variantSelections` can override a set by prim path. La
 `createPdbLoader()` reads fixed-column PDB atom coordinates and CONECT bonds. Its `atoms` and `bonds` streams can each construct a native BufferGeometry. Atom serials and element names retain file order. Use `model` to select a numbered MODEL from a multi-model structure.
 
 Atom colors use the [Jmol element palette](https://jmol.sourceforge.net/jscolors/) in linear RGB, with opaque alpha.
+
+### Ultra HDR JPEG
+
+`createUltraHdrLoader({ decodeJpeg, displayBoost })` reconstructs an SDR-base Ultra HDR JPEG as bottom-row-first, linear sRGB `rgba16float` texels. Pass the returned source directly to `new Texture(source)`. Bright highlights retain their radiance above one. The default uses the full authored HDR headroom. Set `displayBoost` to the ratio of peak display luminance to diffuse white to adapt the reconstruction.
+
+The loader reads ISO 21496-1 binary and Adobe XMP gain metadata, single- and three-channel gains, and MPF image offsets. The gain map uses bilinear sampling at base-image pixel centers. RGB matrix ICC primaries are converted to native linear sRGB, applying gain in the indicated color space. Supply a JPEG decoder that returns unrotated RGBA8 samples without applying an ICC conversion, such as `await createBoundedJpegDecoder({ wasmBinary })`. SDR base samples use the sRGB transfer function. HDR-base reverse maps and non-matrix ICC profiles fall outside this loader's supported inputs.
+
+`maximumBytes` limits the encoded file. `maximumDecodedBytes` limits the combined two decoded JPEGs and output texture before invoking the decoder. Both default to 64 MiB.
