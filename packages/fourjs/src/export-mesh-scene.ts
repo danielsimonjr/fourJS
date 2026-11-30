@@ -322,7 +322,7 @@ export function exportMeshSceneGltf(
     .trimEnd();
   const binaryHeader = 20 + jsonLength;
   if (binaryHeader === glb.byteLength) return json;
-  const document = JSON.parse(json);
+  const document = JSON.parse(json) as { buffers: [{ uri?: string }] };
   document.buffers[0].uri =
     "data:application/octet-stream;base64," +
     encodeBase64(glb.slice(binaryHeader + 8));
