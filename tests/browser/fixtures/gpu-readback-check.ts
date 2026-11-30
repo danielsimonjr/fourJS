@@ -39,6 +39,20 @@ export function registerGpuReadbackTest(): void {
     });
   });
 
+  test("Three Object JSON skins and instance colors match r187 raster output", async ({
+    page,
+  }, info) => {
+    const [rest, moved] = await page.evaluate(
+      (b) => window.fourThreeObjectRigs!(b),
+      info.project.name === "webgpu" ? ("webgpu" as const) : ("webgl" as const),
+    );
+    for (const frame of [rest, moved]) {
+      expect(frame.max, JSON.stringify([rest, moved])).toBeLessThanOrEqual(1);
+      expect(frame.red).toBeGreaterThan(20);
+      expect(frame.green).toBeGreaterThan(20);
+    }
+    expect(moved.blueY).toBeGreaterThan(rest.blueY);
+  });
   test("HTMLTexture samples a painted DOM child and retains caller-owned sibling listeners", async ({
     page,
   }, info) => {
