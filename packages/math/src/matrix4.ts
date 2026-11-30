@@ -1,7 +1,8 @@
+import { lookBack, lookRight, lookUp } from "./look-basis.js";
 import type { Matrix3 } from "./matrix3.js";
 import { noteConstruction } from "./alloc-counter.js";
 import { setQuaternionFromBasis, Quaternion } from "./quaternion.js";
-import { Vector3 } from "./vector3.js";
+import { axisLengthSquared, Vector3 } from "./vector3.js";
 
 /**
  * Default tolerance for {@link Matrix4.equalsApprox}. See `vector2.ts` for the
@@ -14,14 +15,6 @@ export const WebGLCoordinateSystem = 2000;
 /** Three.js coordinate system for WebGPU projection matrices. */
 export const WebGPUCoordinateSystem = 2001;
 
-/** Squared length of one of the matrix's three linear basis columns. */
-function axisLengthSquared(elements: Float64Array, start: number): number {
-  const x = elements[start],
-    y = elements[start + 1],
-    z = elements[start + 2];
-  return x * x + y * y + z * z;
-}
-
 function projectionDepthRange(coordinateSystem: number): DepthRange {
   if (coordinateSystem === WebGLCoordinateSystem) return "negative-one-to-one";
   if (coordinateSystem === WebGPUCoordinateSystem) return "zero-to-one";
@@ -33,9 +26,6 @@ function projectionDepthRange(coordinateSystem: number): DepthRange {
 const origin = new Vector3();
 const unitScale = new Vector3(1, 1, 1);
 const eulerRotation = new Quaternion();
-const lookRight = new Vector3();
-const lookUp = new Vector3();
-const lookBack = new Vector3();
 
 /**
  * Clip-space depth convention of a projection matrix (plan D8).
@@ -347,19 +337,19 @@ export class Matrix4 {
 
   /** Sets the three orientation columns so the negative Z axis faces the target. */
   lookAt(eye: Vector3, target: Vector3, up: Vector3): this {
-    lookBack.copy(eye).sub(target);
+    lookBack.subVectors(eye, target);
     if (lookBack.lengthSq() === 0) lookBack.z = 1;
     lookBack.normalize();
-    lookRight.copy(up).cross(lookBack);
+    lookRight.crossVectors(up, lookBack);
     if (lookRight.lengthSq() === 0) {
       // Perturb the view axis when a parallel up vector leaves roll ambiguous.
       if (Math.abs(up.z) === 1) lookBack.x += 0.0001;
       else lookBack.z += 0.0001;
       lookBack.normalize();
-      lookRight.copy(up).cross(lookBack);
+      lookRight.crossVectors(up, lookBack);
     }
     lookRight.normalize();
-    lookUp.copy(lookBack).cross(lookRight);
+    lookUp.crossVectors(lookBack, lookRight);
     const e = this.elements;
     e[0] = lookRight.x;
     e[1] = lookRight.y;
