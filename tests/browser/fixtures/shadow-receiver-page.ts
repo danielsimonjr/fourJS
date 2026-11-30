@@ -41,7 +41,11 @@ export async function probeShadowReceiver(
   const geometry = planeGeometry({ width: 2, height: 2 }),
     small = planeGeometry({ width: 1, height: 2 });
   const catcher = new ShadowMaterial({ opacity: 0.5 }),
-    casterMat = new UnlitMaterial({ colorWrite: false, depthWrite: false });
+    casterMat = new UnlitMaterial({
+      shadowSide: "double",
+      colorWrite: false,
+      depthWrite: false,
+    });
   const receiver = new Mesh(geometry, catcher),
     caster = new Mesh(small, casterMat);
   caster.position.set(-0.5, 0, 0.4);

@@ -86,3 +86,27 @@ it("rejects invalid faces and nonfinite radiance before modifying the destinatio
   );
   expect(out.equals(before)).toBe(true);
 });
+
+it.each(["r8unorm", "rg8unorm"] as const)(
+  "projects native %s cube channels without leaking neighboring texels",
+  (format) => {
+    const channels = format === "r8unorm" ? 1 : 2;
+    const cube = new Texture({
+      width: 1,
+      height: 1,
+      dimension: "cube",
+      format,
+      data: Uint8Array.from({ length: 6 * channels }, (_, i) =>
+        i % channels === 0 ? 64 : 128,
+      ),
+    });
+    const v = projectCubeToSH(cube).getIrradianceAt(
+      new Vector3(0, 1, 0),
+      new Vector3(),
+    );
+    expect(v.x / Math.PI).toBeCloseTo(64 / 255, 5);
+    expect(v.y / Math.PI).toBeCloseTo(channels === 2 ? 128 / 255 : 0, 5);
+    expect(v.z).toBe(0);
+    cube.dispose();
+  },
+);

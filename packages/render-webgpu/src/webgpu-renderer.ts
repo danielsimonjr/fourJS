@@ -1,3 +1,4 @@
+import { isViewMirrored, materialFace } from "@fourjs/render";
 import {
   targetColorAttachment,
   targetPipeline,
@@ -1791,6 +1792,7 @@ export class WebgpuRenderer implements Renderer {
       packViewFog(this.#fog, fog, this.#forwardProjection);
       camera.updateViewMatrix();
       this.#viewProjection.copy(this.#projection).multiply(camera.viewMatrix);
+      const viewMirrored = isViewMirrored(this.#projection, camera.viewMatrix);
       const viewEye = camera.transform.worldMatrix.elements;
 
       // §68 (WP-R1.5): this view's light block — the frame's lights plus the
@@ -1896,6 +1898,17 @@ export class WebgpuRenderer implements Renderer {
 
       for (let index = 0; index < viewItems.length; index += 1) {
         const item = viewItems[index];
+        this.#pipelineRequest.face =
+          item.kind === "particles" ||
+          item.kind === "sprite" ||
+          item.geometry.mode !== "triangles"
+            ? 0
+            : materialFace(
+                item.material,
+                item.worldMatrix,
+                false,
+                viewMirrored,
+              );
         if (itemScissorActive) {
           pass.setScissorRect(
             viewScissor.x,
@@ -2058,6 +2071,7 @@ export class WebgpuRenderer implements Renderer {
           const state = this.#nodeFrame;
           state.fog = this.#fog;
           state.viewProjection = this.#viewProjection;
+          state.viewMirrored = viewMirrored;
           state.renderTime = this.renderTime;
           state.colorFormat = this.#frameFormat;
           state.depthFormat = depthFormat;
@@ -2168,6 +2182,7 @@ export class WebgpuRenderer implements Renderer {
           // must not occlude, be occluded by, or be depth-rejected against
           // the content it masks.
           const pipeline = pipelines.acquire({
+            face: this.#pipelineRequest.face,
             kind: "unlit",
             vertexColors: false,
             map: false,
@@ -3787,6 +3802,7 @@ export class WebgpuRenderer implements Renderer {
   #acquireSkinnedShadowPipeline(
     programs: SkinnedPrograms,
     descriptor: {
+      face?: number;
       topology: "triangle-list" | "line-list" | "point-list";
       colorFormat: string;
       depthFormat: string;
@@ -3889,6 +3905,7 @@ export class WebgpuRenderer implements Renderer {
         : material.stencil
       : undefined;
     const descriptor: WgpuSkinnedDrawDescriptor = {
+      face: this.#pipelineRequest.face,
       paletteTexture: textured,
       vertexColors,
       map: useMap,
@@ -4551,6 +4568,7 @@ export class WebgpuRenderer implements Renderer {
     const mapGroup = batch.hasUvs ? mapBindGroup : null;
     const topology = geometryTopology(batch.mode);
     const pipeline = pipelines.acquire({
+      face: this.#pipelineRequest.face,
       kind: "batch",
       vertexColors: batch.hasColors,
       map: mapGroup !== null,
@@ -4948,6 +4966,10 @@ export class WebgpuRenderer implements Renderer {
           const skinnedPipeline = this.#acquireSkinnedShadowPipeline(
             skinnedPrograms,
             {
+              face:
+                geometry.topology === "triangle-list"
+                  ? materialFace(item.material, item.worldMatrix, true)
+                  : 0,
               topology: geometry.topology,
               colorFormat: RENDER_TARGET_COLOR_FORMAT,
               depthFormat,
@@ -5002,6 +5024,10 @@ export class WebgpuRenderer implements Renderer {
           }
         }
         const pipeline = pipelines.acquire({
+          face:
+            geometry.topology === "triangle-list"
+              ? materialFace(item.material, item.worldMatrix, true)
+              : 0,
           kind: "shadow",
           vertexColors,
           map: maskGroup !== null,

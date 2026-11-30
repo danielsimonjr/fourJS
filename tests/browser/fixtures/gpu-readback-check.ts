@@ -494,7 +494,7 @@ export function registerGpuReadbackTest(): void {
       info.project.name === "webgpu" ? "webgpu" : "webgl",
     );
     const sides = [true, false, true, false, true, true];
-    expect(ids).toEqual([...sides, ...sides]);
+    expect(ids).toEqual([...sides, ...sides, ...sides, ...sides]);
   });
   test("all depth comparisons select matching color and picking IDs at near, equal and far depths", async ({
     page,
