@@ -254,7 +254,7 @@ export function usdMaterialWriter(images: UsdzEntry[]) {
       );
     }
     return [
-      'def Material "Material"',
+      'def Material "' + path.slice(path.lastIndexOf("/") + 1) + '"',
       "{",
       "token outputs:surface.connect = <" + path + "/Shader.outputs:surface>",
       'def Shader "Shader"',

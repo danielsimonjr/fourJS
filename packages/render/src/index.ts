@@ -143,6 +143,7 @@ export {
   isHemisphereLightSource,
   isPunctualLightSource,
 } from "./lights.js";
+export { MeshOutline } from "./mesh-outline.js";
 export type { ShadowCubeFace, ShadowFitCamera } from "./shadow-atlas.js";
 export { PlanarShadow } from "./planar-shadow.js";
 export {

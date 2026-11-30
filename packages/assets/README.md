@@ -140,7 +140,8 @@ metadata are skipped. Surface colors and opacity come from the palette.
 ## OpenEXR images
 
 `createExrLoader()` imports a version 2, single-part scanline or tiled image with
-uncompressed, RLE (one-line run-length encoding), ZIPS (one-line zlib), ZIP (sixteen-line zlib), PIZ (32-line wavelet and Huffman), PXR24, B44, or B44A storage. B44 and B44A use lossy 4×4 tiles for HALF channels. PXR24 keeps HALF and UINT samples lossless and reduces FLOAT precision.
+uncompressed, RLE (one-line run-length encoding), ZIPS (one-line zlib), ZIP (sixteen-line zlib), PIZ (32-line wavelet and Huffman), PXR24, B44, B44A, DWAA, or DWAB storage. B44 and B44A use lossy 4×4 tiles for HALF channels. PXR24 keeps HALF and UINT samples lossless and reduces FLOAT precision.
+DWAA uses 32-row scanline blocks and DWAB uses 256-row blocks. Both also support tiled input. The decoder reconstructs lossy DCT channel groups and reads lossless alpha and auxiliary channels according to each block’s channel rules. Legacy DWA blocks use the original suffix conventions.
 It produces bottom-row-first float32 RGBA and retains the signed data and
 display windows. Half and float color channels may be mixed.
 Missing RGB components default to zero, and missing alpha defaults to one.

@@ -111,6 +111,20 @@ export function registerGpuReadbackTest(): void {
       );
     });
   });
+  test("fragment derivatives measure the signed screen-space UV gradient", async ({
+    page,
+  }, info) => {
+    const pixels = await page.evaluate(
+      (backend) => window.fourBinaryMathProbe!(backend, "derivatives"),
+      info.project.name === "webgpu" ? ("webgpu" as const) : ("webgl" as const),
+    );
+    [-1.25, 2.75].forEach((x, i) => {
+      const expected = [0.25, 0.25, Math.abs(x) / 4, Math.min(1, 0.5 + x / 4)];
+      expected.forEach((v, k) =>
+        expect(Math.abs(pixels[i][k] - 255 * v)).toBeLessThan(1.6),
+      );
+    });
+  });
   test("shader distance, cross and reflect match signed geometric results", async ({
     page,
   }, info) => {
@@ -386,6 +400,22 @@ export function registerGpuReadbackTest(): void {
     expect(r.emptyShadow).toEqual(r.first);
     expect(r.shadow[1]).toBeLessThan(r.first[1] / 2);
     expect(r.pbr[1]).toBeGreaterThan(r.pbr[2] + 40);
+  });
+  test("inverse-hull outlines match r187 silhouettes under depth occlusion", async ({
+    page,
+  }, info) => {
+    const backend = info.project.name === "webgpu" ? "webgpu" : "webgl";
+    const result = await page.evaluate(
+      (b) => window.fourHullOutline!(b as "webgl" | "webgpu"),
+      backend,
+    );
+    for (const [i, e] of result.entries()) {
+      expect(e.mismatch).toBeLessThan(10);
+      expect(e.fillPixels).toBeGreaterThan(250);
+      expect(e.occluded).toBeGreaterThan(100);
+      if (i % 3) expect(e.inkPixels).toBeGreaterThan(80);
+      else expect(e.inkPixels).toBe(0);
+    }
   });
   test("finite rectangular emission follows area, direction, rotation and the material lobe", async ({
     page,

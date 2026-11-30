@@ -23,3 +23,5 @@ OpenEXR 3.5.5 wrote the yca scanline images. Y and A are full-resolution HALF ch
 OpenEXR 3.5.5 generated the 48×69 PIZ and PXR24 phase fixtures with 2×3 chroma sampling at a data-window origin of (−6, −9). Their samples cross 32- and 16-row chunk boundaries. The PXR24 fixture declares Display P3 chromaticities.
 
 OpenEXR 3.5.5 wrote the 6×6 raw grayscale fixture with one FLOAT channel sampled at 3×3, including zero-byte scanlines.
+
+OpenEXR 3.5.5 wrote the DWA fixtures and their lossless ZIP references. The 23×37 DWAA and 17×265 DWAB images span multiple scanline chunks with independent HALF/FLOAT RGB colors, HALF alpha, UINT depth and a second luminance layer. A 41×35 tiled DWAA image uses a perceptually linear luminance channel and partial edge tiles. The DWAB unknown-channel fixture stores a lossless HALF auxiliary plane labeled Y after compression. OpenEXR independently decoded the relabeled file.
