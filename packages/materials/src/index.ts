@@ -150,3 +150,8 @@ export {
   createDistanceMaterial,
   type DistanceMaterialOptions,
 } from "./distance-material.js";
+
+export {
+  createNormalMaterial,
+  type NormalMaterialOptions,
+} from "./normal-material.js";

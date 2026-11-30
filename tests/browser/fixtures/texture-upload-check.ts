@@ -185,6 +185,33 @@ export function registerTextureUploadTest(): void {
     expect(rows[1][0][8]).toBeGreaterThan(rows[2][0][8] + 70);
     expect(rows[3][0].slice(8)).toEqual([255, 0, 0, 255]);
   });
+  test("standalone view normal colors match r187 authored materials", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "normal-material-page.mjs",
+      "[data-normal-material=ready]",
+    );
+    const rows = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            normalMaterialProbe(g: boolean): Promise<number[][][]>;
+          }
+        ).normalMaterialProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(rows).toHaveLength(36);
+    for (const [native, reference] of rows)
+      for (let i = 0; i < 4; i++)
+        expect(
+          Math.abs(native[i] - reference[i]),
+          JSON.stringify([native, reference]),
+        ).toBeLessThanOrEqual(2);
+    expect(rows[0][0]).not.toEqual(rows[6][0]);
+    expect(rows[0][0]).not.toEqual(rows[18][0]);
+  });
   test("r187 authored matcap fallback, capture and mapped tint match native pixels", async ({
     page,
   }, info) => {
