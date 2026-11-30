@@ -1,3 +1,8 @@
+import {
+  glDepthFunc,
+  glProjection,
+  setClipControl,
+} from "./gl-reversed-depth.js";
 /**
  * The WebGL 2 picking service (§71, §62; RFC 0005, 2026-08-28) — the id-buffer
  * pass and its asynchronous read-back, reached only through
@@ -591,7 +596,8 @@ interface FenceReadEntryPoints {
 /** Scratch shared by every service — consumed within one call (plan D7). */
 const passItems: RenderItem[] = [];
 const passViewItems: RenderItem[] = [];
-const passViewProjection = new Matrix4();
+const passViewProjection = new Matrix4(),
+  passProjection = new Matrix4();
 const passFrustum = new Frustum();
 const idScratch = new Float32Array(4);
 const rectScratch: PassRect = { x: 0, y: 0, width: 0, height: 0 };
@@ -803,10 +809,14 @@ export class WebglPickingService implements PickingService {
     // picture's item set (R-8's derivation, frustum included).
     const camera = view.camera;
     camera.updateViewMatrix();
+    const reversed = !!host.clipControl?.();
     passViewProjection
-      .copy(camera.projectionMatrix)
+      .copy(glProjection(camera, passProjection, reversed))
       .multiply(camera.viewMatrix);
-    passFrustum.setFromViewProjection(passViewProjection);
+    passFrustum.setFromViewProjection(
+      passViewProjection,
+      reversed ? "reversed-zero-to-one" : "negative-one-to-one",
+    );
     const viewItems = buildViewRenderList(items, view, passViewItems, {
       frustum: passFrustum,
     });
@@ -1145,14 +1155,16 @@ export class WebglPickingService implements PickingService {
     let activeKind: "id" | "particles" | "skinned" = "id";
 
     let sampledMask = false;
+    const extension = this.#host.clipControl?.();
     try {
+      setClipControl(extension, true);
       gl.bindFramebuffer(GL.FRAMEBUFFER, record.framebuffer);
       gl.viewport(rect.x, rect.y, rect.width, rect.height);
       gl.scissor(rect.x, rect.y, rect.width, rect.height);
       // Clear to id 0 — "nothing" — plus the depth every view owes and, on a
       // stencil-carrying target, clean bit planes (§67's leak rule).
       gl.clearColor(0, 0, 0, 0);
-      gl.clearDepth(1);
+      gl.clearDepth(extension ? 0 : 1);
       let mask = GL.COLOR_BUFFER_BIT | GL.DEPTH_BUFFER_BIT;
       if (record.stencil) {
         mask |= GL.STENCIL_BUFFER_BIT;
@@ -1282,7 +1294,10 @@ export class WebglPickingService implements PickingService {
           wantDepthTest = maskPass ? false : material?.depthTest !== false;
           wantDepthWrite = maskPass ? false : material?.depthWrite !== false;
         }
-        const compare = GL_COMPARES[item.material?.depthFunc ?? "lequal"];
+        const compare = glDepthFunc(
+          GL_COMPARES[item.material?.depthFunc ?? "lequal"],
+          !!extension,
+        );
         if (compare !== depthFunc) {
           gl.depthFunc(compare);
           depthFunc = compare;
@@ -1315,7 +1330,9 @@ export class WebglPickingService implements PickingService {
           if (activeKind !== "particles") {
             particleProgram.use();
             const camera = view.camera;
-            particleProgram.setProjection(camera.projectionMatrix);
+            particleProgram.setProjection(
+              glProjection(camera, passProjection, !!extension),
+            );
             particleProgram.setView(camera.viewMatrix);
             activeKind = "particles";
           }
@@ -1419,6 +1436,10 @@ export class WebglPickingService implements PickingService {
       }
       gl.bindVertexArray(null);
     } finally {
+      if (extension) {
+        setClipControl(extension, false);
+        gl.clearDepth(1);
+      }
       if (sampledMask) gl.bindTexture(GL.TEXTURE_2D, null);
       // Back to the baseline, issuing a call only for what moved.
       if (!colorWrite) {

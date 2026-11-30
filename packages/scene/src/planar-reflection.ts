@@ -126,6 +126,7 @@ export class PlanarReflectionCamera extends Camera {
   override updateProjectionMatrix(
     range: DepthRange = "negative-one-to-one",
   ): void {
+    this.projectionDepthRange = range;
     const p = this.projectionMatrix.copy(this.#glProjection).elements;
     if (range !== "negative-one-to-one") {
       const sign = range === "reversed-zero-to-one" ? -1 : 1;

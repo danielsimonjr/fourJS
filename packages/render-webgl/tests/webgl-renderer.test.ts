@@ -16011,6 +16011,11 @@ it("restores the GL depth pass before polling occlusion queries and cleans faile
     p === GL.QUERY_RESULT_AVAILABLE ? ++polls > 1 : true;
   expect(await query([new Box3(), box])).toEqual([false, true]);
   expect(deleteQuery).toHaveBeenCalledTimes(1);
+  target.reversedDepthBuffer = true;
+  expect(await query([box])).toEqual([true]);
+  expect(gl.callsOf("depthFunc").map((call) => call.args[0])).toContain(
+    GL.GEQUAL,
+  );
   gl.createQuery = () => null;
   await expect(query([box])).rejects.toThrow(/allocate/);
   target.dispose();
@@ -16056,4 +16061,57 @@ it("allocates and reuses the photometric atlas through the WebGL renderer", asyn
   expect(subImage).toHaveBeenCalledTimes(2);
   renderer.dispose();
   profile.dispose();
+});
+
+it("renders with reversed depth, selects floating attachments and restores the driver convention across context loss", async () => {
+  const gl = createFakeGl();
+  const modes: number[] = [];
+  gl.getExtension = (name) =>
+    name === "EXT_clip_control"
+      ? {
+          LOWER_LEFT_EXT: 1,
+          ZERO_TO_ONE_EXT: 2,
+          NEGATIVE_ONE_TO_ONE_EXT: 3,
+          clipControlEXT(_origin: number, mode: number) {
+            modes.push(mode);
+          },
+        }
+      : null;
+  const canvas = new TestCanvas(gl);
+  const renderer = new WebglRenderer();
+  await renderer.initialize({ canvas, reversedDepthBuffer: true });
+  const scene = createRoot();
+  scene.add(renderable(quadGeometry()));
+  const view = createView(new TestCamera());
+  try {
+    for (const options of [{}, { stencil: true }, { depthTexture: true }]) {
+      const target = new RenderTarget({ width: 4, height: 4, ...options });
+      gl.reset();
+      renderer.render(scene, [view], undefined, target);
+      expect(target.reversedDepthBuffer).toBe(true);
+      expect(gl.callsOf("clearDepth").map((c) => c.args[0])).toEqual([0, 1]);
+      expect(gl.callsOf("depthFunc").map((c) => c.args[0])).toContain(
+        GL.GEQUAL,
+      );
+      if (options.depthTexture) {
+        const depth = gl
+          .callsOf("texImage2D")
+          .find((call) => call.args[2] === GL.DEPTH_COMPONENT32F);
+        expect(depth?.args[7]).toBe(GL.FLOAT);
+      } else {
+        expect(gl.callsOf("renderbufferStorage")[0].args[1]).toBe(
+          options.stencil ? GL.DEPTH32F_STENCIL8 : GL.DEPTH_COMPONENT32F,
+        );
+      }
+      target.dispose();
+    }
+    expect(modes).toEqual([2, 3, 2, 3, 2, 3]);
+    canvas.dispatch("webglcontextlost");
+    expect(renderer.reversedDepthBuffer).toBe(false);
+    canvas.dispatch("webglcontextrestored");
+    expect(renderer.reversedDepthBuffer).toBe(true);
+  } finally {
+    renderer.dispose();
+  }
+  expect(renderer.reversedDepthBuffer).toBe(false);
 });

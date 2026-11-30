@@ -194,6 +194,12 @@ export function registerCubeBackgroundTest(): void {
       (backend) => window.fourFogProbe!(backend as "webgl" | "webgpu"),
       info.project.name === "webgpu" ? "webgpu" : "webgl",
     );
+    if (info.project.name !== "webgpu") {
+      const reversed = await page.evaluate(() =>
+        window.fourFogProbe!("webgl", true),
+      );
+      expect(reversed).toEqual(result);
+    }
     function check(actual: number[], factor: number): void {
       expect(Math.abs(actual[0] - 255 * (1 - factor))).toBeLessThanOrEqual(2);
       expect(actual[1]).toBe(0);

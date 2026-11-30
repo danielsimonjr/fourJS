@@ -3,7 +3,8 @@ import {
   type ShaderExpression,
   type ShaderGraph,
 } from "@fourjs/materials";
-import type { Camera } from "@fourjs/scene";
+import { copyCameraProjection, type Camera } from "@fourjs/scene";
+import { Matrix4 } from "@fourjs/math";
 import type { EffectRenderPass } from "./effect-pass.js";
 import type { RenderTarget } from "./render-target.js";
 
@@ -32,7 +33,7 @@ function ambientKernel(): ShaderGraph {
   const reconstruct = (coord: ShaderExpression) => {
     const depth = b.sampler("sourceDepth", coord).swizzle("x");
     const h = inverse.multiply(
-      b.vec4(coord.multiply(2).subtract(1), depth.multiply(2).subtract(1), one),
+      b.vec4(coord.multiply(2).subtract(1), depth, one),
     );
     const w = h.swizzle("w").max(1e-8);
     return { point: h.swizzle("xyz").divide(w), reciprocalW: w, depth };
@@ -83,7 +84,11 @@ function ambientKernel(): ShaderGraph {
     .multiply(0.5)
     .multiply(settings.swizzle("y"))
     .saturate()
-    .multiply(one.subtract(one.step(center.depth)));
+    .multiply(
+      one.subtract(
+        center.depth.subtract(b.uniform("clearDepth", "float")).abs().step(0),
+      ),
+    );
   b.output.color = b.vec4(
     source.swizzle("xyz").multiply(one.subtract(amount)),
     source.swizzle("w"),
@@ -104,6 +109,7 @@ export function createAmbientOcclusionPass(
     throw new RangeError(
       "Ambient occlusion needs finite nonnegative radius and intensity.",
     );
+  const projection = new Matrix4();
   return {
     kind: "effect",
     source: source.colorTexture,
@@ -114,8 +120,19 @@ export function createAmbientOcclusionPass(
       sourceDepth: true,
       uniforms: {
         settings: [radius, intensity],
+        get clearDepth() {
+          return source.reversedDepthBuffer ? 0 : 1;
+        },
         get inverseProjection() {
-          return Array.from(camera.inverseProjectionMatrix.elements);
+          return Array.from(
+            copyCameraProjection(
+              camera,
+              projection,
+              source.reversedDepthBuffer
+                ? "reversed-zero-to-one"
+                : "zero-to-one",
+            ).invert().elements,
+          );
         },
         get scale() {
           const e = camera.projectionMatrix.elements;
