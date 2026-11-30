@@ -49,7 +49,7 @@ export function registerCubeBackgroundTest(): void {
       179, 179, 255, 255, 32, 192, 179, 64, 45, 64,
     ].entries())
       expect(
-        Math.abs(pixels[i]! - expected),
+        Math.abs(pixels[i] - expected),
         pixels.join(","),
       ).toBeLessThanOrEqual(1);
   });
