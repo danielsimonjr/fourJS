@@ -20,10 +20,10 @@ it("retains captured dimensions, transfer, row order and attachment precision", 
       : new Float32Array([-2, 0, 1, 4, 5, 6, 7, 8]);
     const result = await exportRenderTargetKtx2(
       {
-        async readPixels(requested) {
+        readPixels(requested) {
           expect(requested).toBe(target);
           target.resize(2, 1);
-          return data.buffer;
+          return Promise.resolve(data.buffer);
         },
       },
       target,
@@ -52,7 +52,9 @@ it("rejects renderers without readable attachments", async () => {
 it("linearizes sRGB color and preserves alpha on EXR capture", async () => {
   const target = new RenderTarget({ width: 1, height: 1, colorSpace: "srgb" });
   const file = await exportRenderTargetExr(
-    { readPixels: async () => Uint8Array.of(128, 0, 255, 64).buffer },
+    {
+      readPixels: () => Promise.resolve(Uint8Array.of(128, 0, 255, 64).buffer),
+    },
     target,
     { sampleType: "float", compression: "none" },
   );
