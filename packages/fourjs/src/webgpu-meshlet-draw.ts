@@ -126,7 +126,7 @@ export class WebgpuMeshletDraw<M extends Material> {
     const view = this.#view;
     view.prepare(this.data, this.mesh, camera, viewportHeight, {
       ...options,
-      depthRange: "zero-to-one",
+      depthRange: "negative-one-to-one",
     });
     if (!this.#count) return;
     const params = this.#parameters;

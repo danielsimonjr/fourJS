@@ -30,8 +30,11 @@ it("uploads static bounds once and reuses indirect storage across view updates",
   expect(bind.mock.calls[0].slice(2)).toEqual([0, total]);
   const camera = new PerspectiveCamera();
   camera.position.set(0, 0, 5);
+  camera.updateProjectionMatrix();
+  const depthProjection = Array.from(camera.projectionMatrix.elements);
   draw.update(camera, 100);
   draw.update(camera, 100, { maxPixelError: 0, cullBackfaces: true });
+  expect([...camera.projectionMatrix.elements]).toEqual(depthProjection);
   expect(compute).toHaveBeenCalledTimes(2);
   expect(compute.mock.calls[0][0].workgroups).toEqual([
     Math.ceil(total / 64),
