@@ -129,3 +129,5 @@ Assign a mode from `customBlending({ equation, src, dst, equationAlpha, srcAlpha
 Use `sample.grad(dx, dy)` to select a mip from explicit spatial gradients in the fragment stage. Supply two `vec2` gradients for a 2D or array texture and two `vec3` gradients for a volume or cube. An array sample still takes its layer from the coordinate’s third component.
 
 Set `material.alphaToCoverage = true` to convert fragment alpha into sample coverage on a multisampled target. Covered samples participate in depth testing and writing. Standard materials with an alpha cutoff smooth the threshold over the fragment alpha derivative.
+
+Set `StandardMaterial.alphaHash` to render partially transparent layers with normal depth writes and opaque surviving samples. Keep blending disabled. The object-space threshold uses the projected pixel footprint to choose between adjacent noise scales. Base opacity, albedo texture alpha and vertex alpha multiply before the threshold test.

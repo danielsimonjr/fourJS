@@ -185,6 +185,8 @@ export interface StandardMaterialOptions extends MaterialOptions {
 
   /** Discard fragments below this alpha and write opaque alpha for survivors. Null disables masking. */
   alphaCutoff?: number | null;
+  /** Stochastically discard fragments using an object-space hash of their coverage. */
+  alphaHash?: boolean;
 
   /** Multiply base RGBA by the geometry colour stream when present. Defaults to false. */
   vertexColors?: boolean;
@@ -509,6 +511,8 @@ export class StandardMaterial extends Material {
   #vertexColors: boolean;
   #unlit: boolean;
   #alphaCutoff: number | null;
+  /** Object-space hashed transparency for lit and unlit standard surfaces. */
+  alphaHash: boolean;
   #normalScale: number;
   #clearcoatNormalMapFlipY: boolean;
   #normalMapFlipY: boolean;
@@ -584,6 +588,7 @@ export class StandardMaterial extends Material {
     this.#vertexColors = options.vertexColors ?? false;
     this.#unlit = options.unlit ?? false;
     this.#alphaCutoff = checkedAlphaCutoff(options.alphaCutoff ?? null);
+    this.alphaHash = options.alphaHash ?? false;
     this.#normalMap = options.normalMap ?? null;
     this.#occlusionMap = options.occlusionMap ?? null;
     this.#lightMap = options.lightMap ?? null;

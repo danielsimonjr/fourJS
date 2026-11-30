@@ -4981,6 +4981,24 @@ describe("WebgpuRenderer standard surface maps (WP-W4.2)", () => {
       .filter((desc) => desc.label === "fourJS:surface");
   }
 
+  it("preserves the signed toon and physical modes while toggling hashed coverage", () => {
+    const material = Object.assign(new TestStandardMaterial(), {
+      alphaHash: true,
+      toon: false,
+    });
+    const offset = UNIFORM_STRIDE_BYTES / 4 + DRAW_NORMAL_OFFSET / 4 + 11;
+    for (const [toon, hash, value] of [
+      [false, true, 32],
+      [true, true, -33],
+      [true, false, -1],
+    ] as const) {
+      material.toon = toon;
+      material.alphaHash = hash;
+      harness.gpu.reset();
+      draw(material);
+      expect(drawUniformUpload(harness.gpu)[offset]).toBe(value);
+    }
+  });
   it("binds authored and derived anisotropy frames and packs independent film and sheen maps", () => {
     const geometry = uvTriangle();
     geometry.uvs1 = new Float32Array(6);

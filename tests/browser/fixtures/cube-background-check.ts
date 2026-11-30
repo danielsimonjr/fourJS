@@ -168,6 +168,27 @@ export function registerCubeBackgroundTest(): void {
     if (r.restored) expect(r.restored).toEqual([0x8006, 0x8006, 0, 0, 0, 0]);
   });
 
+  test("hashed transparency matches r187 layer populations and preserves repeatable depth coverage", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "alpha-hash-page.ts", "[data-alpha-hash='ready']");
+    const r = await page.evaluate(
+      (gpu) => window.alphaHashProbe(gpu ? "webgpu" : "webgl"),
+      info.project.name === "webgpu",
+    );
+    for (const [i, row] of r.evidence.entries()) {
+      const alpha = [0, 0.25, 0.5, 1][i];
+      expect(row.stable).toBe(true);
+      const expected = [alpha, (1 - alpha) * 0.5, (1 - alpha) * 0.5];
+      for (let ch = 0; ch < 3; ch++) {
+        expect(Math.abs(row.native[ch] - row.reference[ch])).toBeLessThan(0.04);
+        expect(Math.abs(row.native[ch] - expected[ch])).toBeLessThan(0.04);
+      }
+    }
+    expect(r.shaded).toEqual(r.evidence[1].native);
+    expect(r.anchored).toBe(true);
+    expect(r.disabled).toEqual([1, 0, 0]);
+  });
   test("multisample targets resolve four-sample triangle edges, effects and isolated mip layers", async ({
     page,
   }, info) => {

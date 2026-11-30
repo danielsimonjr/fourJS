@@ -150,11 +150,13 @@ uniform mat3 normalMatrix;
 
 out vec3 vNormal;
 out vec3 vWorldPosition;
+out vec3 vHashPosition;
 out vec4 vUv;
 
 void main() {
   vec4 world = model * vec4(position, 1.0);
   vWorldPosition = world.xyz;
+  vHashPosition=position;
   vNormal = normalMatrix * normal;
   vTangent=vec4(mat3(model)*tangent.xyz,tangent.w*sign(determinant(mat3(model))));
   vUv = uv;
@@ -258,6 +260,25 @@ uniform float occlusionStrengthOffset;
 uniform float alphaCutoff;
 uniform bool alphaMaskEnabled;
 uniform int unlitMode;
+int surfaceMode() {return unlitMode % 32;}
+float hash2D(vec2 p){
+  return fract(1e4*sin(17.0*p.x+0.1*p.y)*(0.1+abs(sin(13.0*p.y+p.x))));
+}
+float hash3D(vec3 p){return hash2D(vec2(hash2D(p.xy),p.z));}
+// Wyman and McGuire, Hashed Alpha Testing: blend adjacent grid frequencies
+// and correct the distribution of their weighted sum.
+float hashThreshold(vec3 p){
+  float footprint=max(length(dFdx(p)),length(dFdy(p)));
+  float level=log2(20.0/max(footprint,1e-20));
+  float t=fract(level), a=min(t,1.0-t);
+  float x=mix(hash3D(floor(p*exp2(floor(level)))),hash3D(floor(p*exp2(ceil(level)))),t);
+  float threshold=x;
+  if(a>0.0){
+    float d=2.0*a*(1.0-a);
+    threshold=x<a ? x*x/d : x<1.0-a ? (x-0.5*a)/(1.0-a) : 1.0-(1.0-x)*(1.0-x)/d;
+  }
+  return clamp(threshold,1e-6,1.0);
+}
 uniform bool useVertexColors;
 in vec4 vColor;
 uniform float metalness;
@@ -275,6 +296,7 @@ uniform float environmentMaxLod;
 
 in vec3 vNormal;
 in vec3 vWorldPosition;
+in vec3 vHashPosition;
 in vec4 vTangent;
 in vec4 vUv;
 
@@ -410,7 +432,7 @@ vec3 eonDiffuse(vec3 albedo,float rough,float nv,float nl,float lv) {
 }
 
 vec3 layeredLobe(vec3 n, vec3 v, vec3 l, float nDotL, vec3 diffuseColor, vec3 f0, float f90, float alpha2, vec2 coat, vec3 coatNormal, vec4 sheen, vec4 film, vec4 aniso) {
-  if (unlitMode < 0) {
+  if (surfaceMode() < 0) {
     float u = nDotL * 0.5 + 0.5;
     float width = max(0.5 * fwidth(u), 1e-6);
     float band = useMetalRoughnessMap ? textureLod(metalRoughnessMap, vec2(u, 0.0), 0.0).r
@@ -473,27 +495,28 @@ void main() {
   vec2 normalUv = slotUv(vUv, 3);
   vec2 duvdx = dFdx(normalUv);
   vec2 duvdy = dFdy(normalUv);
-  if (unlitMode>=3) {
+  if (surfaceMode()>=3) {
     float coverage=baseColor.a*(useVertexColors ? vColor.a : 1.0);
     if ((specularMaps & 1)!=0) coverage*=texture(specularIntensityMap,slotUv(vUv,0)).a;
+    if (abs(unlitMode)>=32 && coverage<hashThreshold(vHashPosition)) discard;
     if (alphaMaskEnabled && coverage<alphaCutoff) discard;
-    if(unlitMode==7) {
+    if(surfaceMode()==7) {
       vec3 irradiance=texture(sheenColorMap,(specularMaps&262144)!=0?vUv.zw:vUv.xy).rgb;
       float exponent=clamp(ceil(log2(max(1e-38,max(irradiance.r,max(irradiance.g,irradiance.b))))),-126.0,127.0);
       fragColor=vec4(irradiance*exp2(-exponent),(exponent+127.0)/255.0);return;
     }
-    if(unlitMode==5) {
+    if(surfaceMode()==5) {
       vec3 tint=(specularMaps&128)!=0 ? texture(sheenColorMap,slotUv(vUv,18)).rgb : vec3(1);
       float weight=(specularMaps&256)!=0 ? texture(sheenRoughnessMap,slotUv(vUv,17)).a : 1.0;
       fragColor=vec4(tint,weight);return;
     }
-    if(unlitMode==6) {
+    if(surfaceMode()==6) {
       float occlusion=(specularMaps&128)!=0 ? texture(sheenColorMap,slotUv(vUv,4)).r : 1.0;
       float distance=(specularMaps&256)!=0 ? texture(sheenRoughnessMap,slotUv(vUv,13)).g : 1.0;
       float rough=(specularMaps&2)!=0 ? texture(specularColorMap,slotUv(vUv,19)).r : 1.0;
       fragColor=vec4(occlusion,distance,rough,1);return;
     }
-    if(unlitMode==4){
+    if(surfaceMode()==4){
       vec3 direction=texture(sheenColorMap,slotUv(vUv,16)).rgb;
       float sheen=(specularMaps&256)!=0?texture(sheenRoughnessMap,slotUv(vUv,12)).a:1.0;
       fragColor=vec4(direction,sheen); return;
@@ -510,11 +533,12 @@ void main() {
     base *= texture(map, slotUv(vUv, 0));
   }
 
+  if(abs(unlitMode)>=32 && base.a<hashThreshold(vHashPosition)) discard;
   vec4 result = base;
-  if (unlitMode <= 0) {
+  if (surfaceMode() <= 0) {
     float metal = metalness;
     float rough = roughness;
-    if (useMetalRoughnessMap && unlitMode == 0) {
+    if (useMetalRoughnessMap && surfaceMode() == 0) {
       vec4 mr = texture(metalRoughnessMap, slotUv(vUv, 1));
       metal *= mr.b;
       rough *= mr.g;
@@ -641,7 +665,7 @@ void main() {
       alpha = alpha * alpha;
       float alpha2 = alpha * alpha;
 
-      if (unlitMode == 0 && environmentIntensity > 0.0) {
+      if (surfaceMode() == 0 && environmentIntensity > 0.0) {
       float sr=sheen.a;
       float sr2=sr*sr;
       float inv=1.0/(sr+0.1);
@@ -668,7 +692,7 @@ vec3 indirect = environmentLobe(n,v,diffuseColor*(1.0-0.157*max(max(sheen.r,shee
         if(useShadow) light *= shadowFactor(vWorldPosition,-n);
         shaded += backColor * (-nDotL) * light * coatTransmission;
       }
-      if (unlitMode < 0 || nDotL > 0.0 || (coat.x>0.0 && dot(coatNormal,l)>0.0)) {
+      if (surfaceMode() < 0 || nDotL > 0.0 || (coat.x>0.0 && dot(coatNormal,l)>0.0)) {
         vec3 direct = layeredLobe(n, v, l, nDotL, eonDiffuse(albedo,diffuseRough,diffuseNV,max(0.0,nDotL),dot(l,v))*frontWeight, f0, f90, alpha2, coat, coatNormal,sheen,film,aniso)
           * lightColor;
         if (useShadow) {
@@ -687,7 +711,7 @@ vec3 indirect = environmentLobe(n,v,diffuseColor*(1.0-0.157*max(max(sheen.r,shee
         }
         float pnDotL = dot(n, pl);
         if (pnDotL < 0.0) shaded += backColor * (-pnDotL) * irradiance * coatTransmission;
-        if (unlitMode < 0 || pnDotL > 0.0 || (coat.x>0.0 && dot(coatNormal,pl)>0.0)) {
+        if (surfaceMode() < 0 || pnDotL > 0.0 || (coat.x>0.0 && dot(coatNormal,pl)>0.0)) {
           shaded += layeredLobe(n, v, pl, pnDotL, eonDiffuse(albedo,diffuseRough,diffuseNV,max(0.0,pnDotL),dot(pl,v))*frontWeight, f0, f90, alpha2, coat, coatNormal,sheen,film,aniso)
             * irradiance;
         }
@@ -695,7 +719,7 @@ vec3 indirect = environmentLobe(n,v,diffuseColor*(1.0-0.157*max(max(sheen.r,shee
       }
     }
     result = vec4(shaded + emit, alphaMaskEnabled ? 1.0 : base.a);
-  } else if (unlitMode == 1) {
+  } else if (surfaceMode() == 1) {
     result.a = 1.0;
   }
   if (alphaMaskEnabled) {
@@ -705,6 +729,7 @@ vec3 indirect = environmentLobe(n,v,diffuseColor*(1.0-0.157*max(max(sheen.r,shee
       if (result.a == 0.0) discard;
     } else if (base.a < alphaCutoff) discard;
   }
+  if(abs(unlitMode)>=32) result.a=1.0;
   fragColor = result;
 }
 `;
@@ -1591,6 +1616,24 @@ export class StandardProgram implements Disposable {
     program.setMapFactors(material.normalScale, material.occlusionStrength);
     program.setReceivesShadow(receivesShadow);
     program.setModel(model);
+    const mode = diffusePass
+      ? diffusePass === "color"
+        ? 5
+        : diffusePass === "irradiance"
+          ? 7
+          : 6
+      : opticalPass
+        ? directionPass
+          ? 4
+          : 3
+        : material.unlit
+          ? (material.transparent || material.alphaToCoverage) &&
+            material.alphaCutoff == null
+            ? 2
+            : 1
+          : material.toon
+            ? -1
+            : 0;
     program.setBaseColor(
       material.baseColor,
       opacity,
@@ -1598,24 +1641,7 @@ export class StandardProgram implements Disposable {
         ? -1 - material.alphaCutoff
         : material.alphaCutoff,
       material.vertexColors && vertexColors,
-      diffusePass
-        ? diffusePass === "color"
-          ? 5
-          : diffusePass === "irradiance"
-            ? 7
-            : 6
-        : opticalPass
-          ? directionPass
-            ? 4
-            : 3
-          : material.unlit
-            ? (material.transparent || material.alphaToCoverage) &&
-              material.alphaCutoff == null
-              ? 2
-              : 1
-            : material.toon
-              ? -1
-              : 0,
+      material.alphaHash ? mode + (mode < 0 ? -32 : 32) : mode,
     );
     program.setSurface(
       material.metalness,

@@ -12,6 +12,13 @@ import {
   type SpriteTexture,
 } from "../src/index.js";
 
+it("selects hashed standard coverage independently from blending and alpha testing", () => {
+  expect(new StandardMaterial().alphaHash).toBe(false);
+  const material = new StandardMaterial({ alphaHash: true, alphaCutoff: 0.1 });
+  expect(material.alphaHash).toBe(true);
+  expect(material.transparent).toBe(false);
+  expect(material.alphaCutoff).toBe(0.1);
+});
 describe("UnlitMaterial", () => {
   it("defaults to opaque white at version 0", () => {
     const material = new UnlitMaterial();
