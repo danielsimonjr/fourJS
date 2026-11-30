@@ -68,3 +68,27 @@ under the new clock, including quaternion derivatives. `track.trim(start, end)`
 keeps keys inside an inclusive interval at their original times. An interval
 between keys retains the preceding key. Use `subclip` to sample new boundary
 poses and restart a clip's clock at zero.
+
+### Bézier time handles
+
+`BezierKeyframeTrack` accepts `inHandles` and `outHandles` as flattened
+(time, value) pairs in key order, one pair per component. Each component
+solves for the curve parameter at the requested time. Scalar, vector, color
+and quaternion curves work through native mixers; quaternion outputs are
+normalized. Omitting both handle arrays selects the adapter's linear
+interpolation. Cloning, trimming and retiming preserve the authored handles.
+
+`createSmoothTrack(options, endings)` derives tangents from the adjacent
+secants at each key. Choose `natural` for a one-sided endpoint slope, `flat`
+for a zero derivative, or `wrap` to include the far side of a repeating curve.
+For a seamless loop, match the first and last values and wrap both endpoints.
+The resulting native Hermite track retains its derivatives for glTF export.
+
+### Saving authored clips
+
+`serializeAnimationClip(clip)` returns versioned native JSON text;
+`parseAnimationClip(text)` reconstructs the clip, including typed keys,
+explicit duration, markers, Hermite derivatives and Bézier time handles.
+Discrete keys and marker payloads accept JSON values. Opaque application
+objects, custom adapters and procedural sampling functions require an
+application-specific representation.
