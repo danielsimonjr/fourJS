@@ -170,6 +170,7 @@ interface FramedDrawable {
  * edge.
  */
 interface SkinnedDrawable {
+  readonly bindGeometry?: BufferGeometry;
   readonly skeleton?: Skeleton | null;
   readonly skinningMode?: "gpu" | "cpu" | "texture";
   updateCpuGeometry?(worldOf?: (node: Node) => Matrix4): BufferGeometry;
@@ -1623,7 +1624,8 @@ function collect(
         // weights to whatever lands in it next. `?? undefined ?? null`-free: a
         // plain `Renderable` has no such property and reports `undefined`.
         item.morphWeights =
-          drawable.skinningMode === "cpu" && drawable.skeleton != null
+          (drawable.skinningMode === "cpu" && drawable.skeleton != null) ||
+          (drawable.bindGeometry && drawable.bindGeometry !== geometry)
             ? null
             : (drawable.morphTargetWeights ?? null);
         // §54's palette (RFC 0003), refreshed in the same pass that builds the

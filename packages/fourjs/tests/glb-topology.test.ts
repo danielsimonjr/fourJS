@@ -1,4 +1,4 @@
-import { createGltfLoader } from "@fourjs/assets";
+import { createGltfLoader, GltfAsset } from "@fourjs/assets";
 import { BufferGeometry, type GeometryDrawMode } from "@fourjs/geometry";
 import { StandardMaterial } from "@fourjs/materials";
 import { Mesh } from "@fourjs/render";
@@ -102,4 +102,56 @@ it("rejects unknown draw modes, odd line lists and invalid mutable index referen
   expect(() => exportMeshSceneGlb(mesh)).toThrow(/indices/);
   geometry.dispose();
   mesh.material.dispose();
+});
+
+it("round trips tangent-only morphs and poses the original signed tangent before rendering", async () => {
+  const xyz = Float32Array.of(0, 0, 0, 1, 0, 0, 0, 1, 0);
+  const normals = xyz.map((_, i) => (i % 3 === 2 ? 1 : 0));
+  const tangents = Float32Array.of(1, 0, 0, -1, 1, 0, 0, 1, 1, 0, 0, -1);
+  const target = xyz.map((_, i) => (i % 3 === 1 ? 1 : 0));
+  const geometry = new BufferGeometry({
+    positions: xyz,
+    normals,
+    tangents,
+    tangents1: target,
+    extraMorphTargets: [
+      { positions: xyz, tangents: target.map((v) => (v ? -v : 0)) },
+    ],
+  });
+  const mesh = new Mesh(geometry, new StandardMaterial());
+  const first = await read(exportMeshSceneGlb(mesh));
+  const fromStreams = instantiateGltf(
+    new GltfAsset({
+      url: first.url,
+      materials: first.materials,
+      textures: first.textures,
+      nodes: first.nodes,
+      scenes: first.scenes,
+      defaultScene: first.defaultScene,
+      skins: first.skins,
+      animations: first.animations,
+      ignored: first.ignored,
+      meshes: first.meshes.map((m) => ({ ...m, morphTargetCount: undefined })),
+    }),
+  );
+  expect((fromStreams.nodes[0] as Mesh).morphTargetWeights).toEqual(
+    new Float32Array(2),
+  );
+  const inst = instantiateGltf(first);
+  const native = inst.nodes[0] as Mesh;
+  expect(native.morphTargetWeights).toEqual(new Float32Array(2));
+  native.morphTargetWeights![0] = 0.75;
+  native.morphTargetWeights![1] = 0.25;
+  expect(Array.from(native.geometry.tangents!.slice(0, 4))).toEqual([
+    0, 0.5, 0, -1,
+  ]);
+  const again = await read(exportMeshSceneGlb(inst.scene!));
+  expect(again.meshes[0].primitives[0]).toMatchObject({
+    tangents,
+    tangents1: target,
+    extraMorphTargets: [{ tangents: target.map((v) => (v ? -v : 0)) }],
+  });
+  expect(again.nodes.find((n) => n.mesh !== null)?.morphWeights).toEqual(
+    Float32Array.of(0.75, 0.25),
+  );
 });

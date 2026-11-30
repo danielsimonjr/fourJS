@@ -143,11 +143,12 @@ an application that pre-flipped its rows. Transcodes are capped per call by
 animation channels parse (SCALAR output, N values per key)
 and bind at `morphWeights.<node>.<k>`. `CUBICSPLINE` transform and morph channels
 use explicit per-key incoming and outgoing derivatives; rotations normalize after
-interpolation. Still refused: `TANGENT`
-morph streams and more than four targets. Sparse accessors overlay ordered index
+interpolation. A mesh supports up to four morph targets. Sparse accessors overlay ordered index
 and value records on zero-filled or strided dense bases. The per-document
 `maximumSparseBytes` limit defaults to 64 MiB and bounds expanded typed arrays
 across all sparse reads, including repeated references and RGB-to-RGBA conversion.
+
+glTF morph targets support `POSITION`, `NORMAL`, and `TANGENT` deltas. Tangent targets use VEC3 accessors and require a VEC4 base tangent. The importer keeps the base handedness for every pose.
 
 ## Bounded WebP and AVIF decoding (§96)
 
