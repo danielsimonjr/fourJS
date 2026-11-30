@@ -155,3 +155,5 @@ For a centered rotation, shear, or an imported affine transform, call `material.
 `mapTextureUv(texture, uv, out, matrix?, flipY?)` maps picking coordinates through an optional UV matrix, wraps each texture axis, and optionally converts V to a top-first image coordinate. For a centered texture rotation, build the matrix with `Matrix3.setUvTransform`. Supply the input vector as `out` to update it in place.
 
 A surface graph can read `builder.faceDirection()` in its fragment output. It returns +1 on a front-facing primitive and −1 on a back-facing primitive, accounting for the renderer's winding state and reflected transforms. Classic double-sided Lambert and Phong graphs use it to orient the lighting normal.
+
+SpriteMaterial accepts an `alphaCutoff` and `alphaHash` for color draws. Both use texture alpha multiplied by tint alpha and opacity. Hashing is anchored in the sprite’s local coordinates and uses the same derivative-scaled threshold as standard surfaces. Cutout and hashed sprites use individual draws and honor their transparent blend setting.

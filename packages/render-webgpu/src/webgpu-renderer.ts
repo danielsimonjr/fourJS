@@ -4357,7 +4357,7 @@ export class WebgpuRenderer implements Renderer {
     // Not a variant: a sprite always samples (§55), so the flag is fixed
     // and the family has exactly one WGSL module.
     request.map = true;
-    request.blend = material.blendMode ?? "normal";
+    request.blend = materialBlend(material, !material.alphaMask);
     // Normalized off on a depthless pass (WP-R1.6) — the shaded arm's note.
     request.depthTest = depthFormat !== null && materialDepthTest(material);
     request.depthWrite = depthFormat !== null && material.depthWrite !== false;
@@ -4401,6 +4401,9 @@ export class WebgpuRenderer implements Renderer {
       tint[2],
       tint[3] * opacity,
     );
+    const mask = block * UNIFORM_STRIDE_FLOATS + 36;
+    this.#uniformStaging[mask] = material.alphaCutoff ?? 0;
+    this.#uniformStaging[mask + 1] = material.alphaHash ? 1 : 0;
 
     pass.setPipeline(pipeline);
     pass.setBindGroup(0, this.#acquireSpriteBindGroup(device, uniformBuffer), [

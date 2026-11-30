@@ -48,6 +48,27 @@ function solve(
   return s;
 }
 
+/** Evaluates one packed time/value handle pair on each side of an interval. */
+export function sampleBezierComponent(
+  time: number,
+  start: number,
+  end: number,
+  a: number,
+  b: number,
+  outs: ArrayLike<number>,
+  l: number,
+  ins: ArrayLike<number>,
+  r: number,
+): number {
+  return cubic(
+    solve(time, start, outs[l], ins[r], end),
+    a,
+    outs[l + 1],
+    ins[r + 1],
+    b,
+  );
+}
+
 /** Samples authored time/value Bézier handles independently per scalar, vector or color component. */
 export class BezierKeyframeTrack<T> {
   readonly interpolation = "bezier";
@@ -139,19 +160,16 @@ export class BezierKeyframeTrack<T> {
     for (let c = 0; c < size; c++) {
       const l = (left * size + c) * 2,
         r = (right * size + c) * 2;
-      const s = solve(
+      scratch[2 * size + c] = sampleBezierComponent(
         time,
         times[left],
-        this.outHandles[l],
-        this.inHandles[r],
         times[right],
-      );
-      scratch[2 * size + c] = cubic(
-        s,
         scratch[c],
-        this.outHandles[l + 1],
-        this.inHandles[r + 1],
         scratch[size + c],
+        this.outHandles,
+        l,
+        this.inHandles,
+        r,
       );
     }
     return layout.write(scratch, 2 * size, out) as T;

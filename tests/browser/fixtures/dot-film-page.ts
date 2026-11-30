@@ -1,16 +1,22 @@
+import { HorizontalBlurShader } from "three/addons/shaders/HorizontalBlurShader.js";
+import { VerticalBlurShader } from "three/addons/shaders/VerticalBlurShader.js";
+import { ConvolutionShader } from "three/addons/shaders/ConvolutionShader.js";
 import { FocusShader } from "three/addons/shaders/FocusShader.js";
 import { VerticalTiltShiftShader } from "three/addons/shaders/VerticalTiltShiftShader.js";
 import { HorizontalTiltShiftShader } from "three/addons/shaders/HorizontalTiltShiftShader.js";
 import { KaleidoShader } from "three/addons/shaders/KaleidoShader.js";
 import { MirrorShader } from "three/addons/shaders/MirrorShader.js";
+import { LuminosityHighPassShader } from "three/addons/shaders/LuminosityHighPassShader.js";
 import { VignetteShader } from "three/addons/shaders/VignetteShader.js";
 import { SepiaShader } from "three/addons/shaders/SepiaShader.js";
 import { ColorifyShader } from "three/addons/shaders/ColorifyShader.js";
 import { TechnicolorShader } from "three/addons/shaders/TechnicolorShader.js";
+import { NormalMapShader } from "three/addons/shaders/NormalMapShader.js";
 import { SobelOperatorShader } from "three/addons/shaders/SobelOperatorShader.js";
 import { RGBShiftShader } from "three/addons/shaders/RGBShiftShader.js";
 import { BleachBypassShader } from "three/addons/shaders/BleachBypassShader.js";
 import { FreiChenShader } from "three/addons/shaders/FreiChenShader.js";
+import { TriangleBlurShader } from "three/addons/shaders/TriangleBlurShader.js";
 import { BrightnessContrastShader } from "three/addons/shaders/BrightnessContrastShader.js";
 import { ExposureShader } from "three/addons/shaders/ExposureShader.js";
 import { HueSaturationShader } from "three/addons/shaders/HueSaturationShader.js";
@@ -19,8 +25,13 @@ import { DigitalGlitch } from "three/addons/shaders/DigitalGlitch.js";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import {
   createImageEdgeEffect,
+  createHeightNormalEffect,
   createTiltShiftEffect,
   createFocusEffect,
+  createLuminosityHighPassEffect,
+  createConvolutionEffect,
+  createGaussianKernel,
+  createDirectionalBlurEffect,
   createVignetteEffect,
   createMirrorEffect,
   createKaleidoscopeEffect,
@@ -32,6 +43,7 @@ import {
   createBleachBypassEffect,
   FilmPass,
   GlitchPass,
+  createTriangleBlurEffect,
   createBrightnessContrastEffect,
   createExposureEffect,
   createHueSaturationEffect,
@@ -268,6 +280,41 @@ async function probe(gpu: boolean) {
       }
     }
     dots.center.set(3, 2);
+    // GLSL ES 3 translates texture2D to texture; keep the upstream sampler
+    // from shadowing that built-in in the reference WebGL2 compiler.
+    const blur = new ShaderPass(
+      {
+        ...TriangleBlurShader,
+        uniforms: {
+          sourceMap: TriangleBlurShader.uniforms.texture,
+          delta: TriangleBlurShader.uniforms.delta,
+        },
+        fragmentShader: TriangleBlurShader.fragmentShader.replace(
+          /\btexture\b/g,
+          "sourceMap",
+        ),
+      },
+      "sourceMap",
+    );
+    try {
+      for (const delta of [
+        [0, 0],
+        [0.2, 0],
+        [0.08, -0.14],
+      ] as const) {
+        blur.uniforms.delta.value.set(...delta);
+        native.renderEffect({
+          kind: "effect",
+          source: source.colorTexture,
+          target,
+          effect: createTriangleBlurEffect(delta),
+        });
+        blur.render(reference, rt, rs, 0, false);
+        await compare("triangle blur");
+      }
+    } finally {
+      blur.dispose();
+    }
     dots.angle = 0.4;
     dots.scale = 0.3;
     dotUniforms.center.value.set(3, 2);
@@ -349,6 +396,7 @@ async function probe(gpu: boolean) {
     }
     for (const [name, definition, sizeUniform] of [
       ["sobel", SobelOperatorShader, "resolution"],
+      ["height normal", NormalMapShader, "resolution"],
       ["frei-chen", FreiChenShader, "aspect"],
     ] as const) {
       // r187 FreiChenShader uses a reserved GLSL ES 3 identifier and a uniform in a global initializer.
@@ -365,7 +413,10 @@ async function probe(gpu: boolean) {
                 ),
             }
           : definition;
-      const referencePass = new ShaderPass(compatible);
+      const referencePass = new ShaderPass(
+        compatible,
+        name === "height normal" ? "heightMap" : "tDiffuse",
+      );
       try {
         for (const [w, h] of [
           [8, 4],
@@ -400,12 +451,18 @@ async function probe(gpu: boolean) {
           reference.clear();
           reference.setScissorTest(false);
           referencePass.uniforms[sizeUniform].value.set(w, h);
+          const normalZ = w === 8 ? 0.05 : 0.3;
+          if (name === "height normal")
+            referencePass.uniforms.height.value = normalZ;
           referencePass.render(reference, rt, rs, 0, false);
           native.renderEffect({
             kind: "effect",
             source: source.colorTexture,
             target,
-            effect: createImageEdgeEffect(name, w, h),
+            effect:
+              name === "height normal"
+                ? createHeightNormalEffect(w, h, normalZ)
+                : createImageEdgeEffect(name, w, h),
           });
           await compare(name);
         }
@@ -444,7 +501,46 @@ async function probe(gpu: boolean) {
         reference.clear();
         reference.setScissorTest(false);
       }
+    for (const [name, threshold, width, fallback] of [
+      ["high pass default", 1, 1, [0, 0, 0, 0]],
+      ["high pass blend", 0.16, 0.38, [0.6, 0.1, 0.4, 0.7]],
+      ["high pass narrow", 0.32, 0.015, [0, 0.6, 0.2, 0.4]],
+    ] as const) {
+      const pass = new ShaderPass(LuminosityHighPassShader);
+      try {
+        pass.uniforms.luminosityThreshold.value = threshold;
+        pass.uniforms.smoothWidth.value = width;
+        pass.uniforms.defaultColor.value.setRGB(
+          fallback[0],
+          fallback[1],
+          fallback[2],
+        );
+        pass.uniforms.defaultOpacity.value = fallback[3];
+        native.renderEffect({
+          kind: "effect",
+          source: source.colorTexture,
+          target,
+          effect: createLuminosityHighPassEffect(threshold, width, fallback),
+        });
+        pass.render(reference, rt, rs, 0, false);
+        await compare(name);
+      } finally {
+        pass.dispose();
+      }
+    }
     for (const [name, effect, definition, values] of [
+      [
+        "blur horizontal",
+        createDirectionalBlurEffect("horizontal", 0.083),
+        HorizontalBlurShader,
+        { h: 0.083 },
+      ] as const,
+      [
+        "blur vertical",
+        createDirectionalBlurEffect("vertical", 0.12),
+        VerticalBlurShader,
+        { v: 0.12 },
+      ] as const,
       [
         "tilt h",
         createTiltShiftEffect("horizontal", 0.13, 0.35),
@@ -522,6 +618,34 @@ async function probe(gpu: boolean) {
         await compare(name);
       } finally {
         pass.dispose();
+      }
+    }
+    for (const [weights, x, y] of [
+      [[1], 0.2, 0],
+      [[1.25, -0.25], 1 / 24, -1 / 16],
+      [[-0.2, 0.3, 0.4, 0.5], -1 / 24, 1 / 16],
+      [createGaussianKernel(5), 1 / 24, 0],
+    ] as const) {
+      const referencePass = new ShaderPass({
+        ...ConvolutionShader,
+        defines: {
+          KERNEL_SIZE_FLOAT: weights.length.toFixed(1),
+          KERNEL_SIZE_INT: String(weights.length),
+        },
+      });
+      try {
+        referencePass.uniforms.uImageIncrement.value.set(x, y);
+        referencePass.uniforms.cKernel.value = [...weights];
+        native.renderEffect({
+          kind: "effect",
+          source: source.colorTexture,
+          target,
+          effect: createConvolutionEffect(weights, [x, y]),
+        });
+        referencePass.render(reference, rt, rs, 0, false);
+        await compare("convolution");
+      } finally {
+        referencePass.dispose();
       }
     }
     return samples;

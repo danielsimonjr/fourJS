@@ -39,6 +39,28 @@ export function registerGpuReadbackTest(): void {
     });
   });
 
+  test("mixed Three Object JSON scene matches r187 before and after skeletal animation", async ({
+    page,
+  }, info) => {
+    const frames = await page.evaluate(
+      (b) => window.fourMixedThreeScene!(b),
+      info.project.name === "webgpu" ? ("webgpu" as const) : ("webgl" as const),
+    );
+    for (const frame of frames) {
+      expect(frame.nodeCount).toBeGreaterThan(12);
+      expect(frame.environment).toBeCloseTo(0.6);
+      expect(frame.samples[6][0]).toEqual([255, 0, 255]);
+      for (const [actual, reference] of frame.samples)
+        for (let c = 0; c < 3; c++)
+          expect(
+            Math.abs(actual[c] - reference[c]),
+            JSON.stringify(frames),
+          ).toBeLessThanOrEqual(2);
+      expect(Math.min(...frame.line)).toBeGreaterThan(7);
+    }
+    expect(frames[0].samples[4][0][2]).toBeGreaterThan(245);
+    expect(frames[1].samples[4][0][2]).toBeLessThan(30);
+  });
   test("Three Object JSON skins and instance colors match r187 raster output", async ({
     page,
   }, info) => {
