@@ -67,11 +67,47 @@ function fixture(version: number, compressed: boolean, coordType = "d") {
       ["PolygonVertexIndex", [array("i", [0, 1, -3])], []],
     ],
   ];
-  return Buffer.concat([
-    h,
-    node(["Objects", [], [["Model", [], []], mesh]], 27),
-    Buffer.alloc(header),
-  ]);
+  const raw = Buffer.from([82, 3, 0, 0, 0, 1, 2, 3]);
+  const objects = node(
+    [
+      "Objects",
+      [],
+      [
+        ["Model", [], []],
+        mesh,
+        [
+          "Texture",
+          [string("101")],
+          [["FileName", [string("fallback.png")], []]],
+        ],
+        [
+          "Video",
+          [string("102")],
+          [
+            ["RelativeFilename", [string("relative.png")], []],
+            ["Content", [raw], []],
+          ],
+        ],
+      ],
+    ],
+    27,
+  );
+  const connections = node(
+    [
+      "Connections",
+      [],
+      [
+        ["C", [string("OO"), string("102"), string("101")], []],
+        [
+          "C",
+          [string("OP"), string("101"), string("103"), string("EmissiveColor")],
+          [],
+        ],
+      ],
+    ],
+    27 + objects.length,
+  );
+  return Buffer.concat([h, objects, connections, Buffer.alloc(header)]);
 }
 const read = (buf: Buffer, opts = {}) =>
   createFbxLoader(opts).load(new Response(new Uint8Array(buf)), "mesh.fbx");
@@ -83,7 +119,11 @@ it.each([
   async (version, compressed, type) => {
     const {
       meshes: [mesh],
+      textureBindings,
     } = await read(fixture(version, compressed, type));
+    const texture = textureBindings.get("103")!.get("emissiveMap")!;
+    expect(texture.filename).toBe("relative.png");
+    expect(texture.content).toEqual(new Uint8Array([1, 2, 3]));
     expect([mesh.id, mesh.name]).toEqual(["9007199254740993", "test"]);
     expect([...mesh.indices]).toEqual([0, 1, 2]);
     expect([...mesh.positions]).toEqual([0, 0, 0, 2, 0, 0, 0, 3, 0]);
