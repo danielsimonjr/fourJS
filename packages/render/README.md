@@ -112,3 +112,5 @@ Add a `GaussianSplatMesh(cloud)` to a scene to blend splats into native WebGL2 a
 SPZ clouds with spherical harmonics shade by the viewing direction through degree three. The mesh computes the local eye automatically. For CPU rendering, pass `localCameraPosition` in the raster options when the cloud includes directional coefficients.
 
 glTF ellipse splats use radial camera distance for transparency sorting. The native mesh accounts for its world transform while retaining projected depth for opaque occlusion. For CPU rasterization, pass the camera position in local coordinates as `localCameraPosition` and the model matrix as `localToWorld` when the model has scale or shear. The scene compositor blends transparent draws in the renderer’s working space. Overlapping splats authored in sRGB can therefore differ from an encoded-space composition.
+
+`createIesTexture(profile)` packs an angular intensity profile into a filterable linear RGBA16F texture. Polar coordinates clamp at the poles and azimuth wraps around the light.
