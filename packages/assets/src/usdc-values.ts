@@ -47,9 +47,6 @@ export function crateValues(
           return r.i32();
         case 4:
           return r.u32();
-        case 5:
-        case 6:
-          return r.wide(t === 5);
         case 7:
           return decodeFloat16(r.u16());
         case 8:
@@ -79,6 +76,8 @@ export function crateValues(
         return quat ? [tuple[3], tuple[0], tuple[1], tuple[2]] : tuple;
       }
       if (type === 1) return !!(inline ? lo : r.u8());
+      if ((type === 5 || type === 6) && !inline)
+        return r.attribute64(type === 5);
       if ((type >= 2 && type <= 9) || type === 56) {
         if (!inline) return readNumber(type);
         if (type === 7) return decodeFloat16(lo & 65535);
@@ -118,6 +117,7 @@ export function crateValues(
           if (kind === 40) return tableItem(paths, r.u32());
           if (kind === 41) return token(r.u32());
           if (kind === 50) return string(r.u32());
+          if (kind === 5 || kind === 6) return r.attribute64(kind === 5);
           return readNumber(kind);
         });
       }
@@ -210,6 +210,7 @@ export function crateValues(
     const n = minor < 7 ? r.u32() : r.wide();
     source.budget.take(n * (16 + width * (matrix ? width : 1) * 8));
     if (compressed && n >= 16) {
+      if (type === 5 || type === 6) return r.ints64(n, type === 5);
       let lut: number[] | undefined;
       if (type >= 7 && type <= 9) {
         const mode = r.u8();

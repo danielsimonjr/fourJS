@@ -3477,6 +3477,25 @@ export class WebgpuRenderer implements Renderer {
     return stride / 4;
   }
 
+  /** Resolves the live device, opaque color/depth attachments and native material maps for an external visibility pass. */
+  visibilityPassContext(target: RenderTarget) {
+    const device = this.#computeDevice("visibilityPassContext"),
+      targets = this.#renderTargets!,
+      textures = this.#textures!,
+      attachment = targets.acquire(target);
+    if (!attachment?.depthView || attachment.stencil)
+      throw new RangeError(
+        "Visibility passes require a live color and depth target without stencil.",
+      );
+    return {
+      device,
+      attachment,
+      textureLayout: textures.bindGroupLayout,
+      texture: (texture: WgpuCacheableTexture) =>
+        resolveFrameTexture(textures, targets, target, texture),
+    };
+  }
+
   /**
    * Creates the device residency of one §36 `simulation: "gpu"` particle
    * system (R-31 wiring, 2026-08-29) — see `wgpu-particle-simulation.ts`'s
