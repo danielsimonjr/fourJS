@@ -175,6 +175,7 @@ export { instantiateAmf, type AmfInstance } from "./amf.js";
 export { instantiateGltf } from "./gltf.js";
 export {
   exportMeshSceneGlb,
+  exportMeshSceneGltf,
   type MeshSceneGlbOptions,
 } from "./export-mesh-scene.js";
 

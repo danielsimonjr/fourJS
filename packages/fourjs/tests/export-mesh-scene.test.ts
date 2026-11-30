@@ -1,3 +1,5 @@
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { Mesh as ThreeMesh } from "three";
 import {
   AnimationClip,
   AnimationTrack,
@@ -23,8 +25,11 @@ import {
   PerspectiveCamera,
 } from "@fourjs/scene";
 import { materialTextureWriter } from "../src/glb-material-textures.js";
-import { expect, it } from "vitest";
-import { exportMeshSceneGlb } from "../src/export-mesh-scene.js";
+import { expect, it, vi } from "vitest";
+import {
+  exportMeshSceneGlb,
+  exportMeshSceneGltf,
+} from "../src/export-mesh-scene.js";
 
 it("exports per-node morph weights and excludes skinned bind poses", () => {
   const root = new Group();
@@ -449,4 +454,59 @@ it("round-trips front and double-sided lit and unlit glTF materials on mirrored 
     /back-face-only/,
   );
   asset.dispose();
+});
+
+it("writes a standalone JSON scene with every binary byte accessible through its buffer URI", async () => {
+  const root = new Group();
+  root.name = "船";
+  expect(JSON.parse(exportMeshSceneGltf(root)).buffers).toBeUndefined();
+  const positions = new Float32Array([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  root.add(new Mesh(new BufferGeometry({ positions }), new StandardMaterial()));
+  const json = exportMeshSceneGltf(root, { materials: true });
+  const document = JSON.parse(json);
+  // Node's fetch streams bytes, while Three's FileLoader emits browser progress events.
+  vi.stubGlobal("ProgressEvent", Event);
+  const imported = await new GLTFLoader()
+    .parseAsync(json, "")
+    .finally(() => vi.unstubAllGlobals());
+  const importedMesh = imported.scene.getObjectByProperty("isMesh", true);
+  expect(importedMesh).toBeInstanceOf(ThreeMesh);
+  expect(
+    (importedMesh as ThreeMesh).geometry.getAttribute("position").array,
+  ).toEqual(positions);
+  expect(document.nodes[0].name).toBe("船");
+  expect(document.materials).toHaveLength(1);
+  const buffer = await (await fetch(document.buffers[0].uri)).arrayBuffer();
+  expect(buffer.byteLength).toBe(document.buffers[0].byteLength);
+  const index = document.meshes[0].primitives[0].attributes.POSITION;
+  const view = document.bufferViews[document.accessors[index].bufferView];
+  expect(new Float32Array(buffer, view.byteOffset, 9)).toEqual(positions);
+});
+
+it("round-trips optional node extensions through the r187 glTF reader", async () => {
+  const root = new Group();
+  root.name = "valve";
+  root.metadata.gltfExtras = { section: 4 };
+  root.metadata.gltfExtensions = { VENDOR_valve: { ports: [2, 3] } };
+  expect(JSON.parse(exportMeshSceneGltf(root)).extensionsUsed).toBeUndefined();
+  const options = { includeCustomExtensions: true };
+  const json = exportMeshSceneGltf(root, options);
+  expect(JSON.parse(json).extensionsUsed).toEqual(["VENDOR_valve"]);
+  const result = await new GLTFLoader().parseAsync(json, "");
+  expect(result.scene.getObjectByName("valve")?.userData).toMatchObject({
+    section: 4,
+    gltfExtensions: root.metadata.gltfExtensions,
+  });
+  for (const invalid of [
+    null,
+    [],
+    { VENDOR_valve: [] },
+    { KHR_lights_punctual: {} },
+    { EXT_mesh_gpu_instancing: {} },
+    { "": {} },
+    { VENDOR_valve: { invalid: Infinity } },
+  ]) {
+    root.metadata.gltfExtensions = invalid;
+    expect(() => exportMeshSceneGltf(root, options)).toThrow();
+  }
 });
