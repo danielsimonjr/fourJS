@@ -37,6 +37,7 @@ interface Probe {
 
 declare global {
   interface Window {
+    compareSvgGradientImport(): boolean;
     compareSvgStrokeImport(): boolean[];
     fourSvgProbe?: (planes: number) => Promise<Probe>;
   }
@@ -118,4 +119,31 @@ window.compareSvgStrokeImport = () => {
     b.dispose();
     return matches;
   });
+};
+
+window.compareSvgGradientImport = () => {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+    <rect fill="url(#rad)" width="4" height="8"/><defs>
+    <radialGradient id="rad" xlink:href="#line" cx="30%" fx=".1" spreadMethod="repeat"/>
+    <linearGradient id="line" x1="-1in" x2="75%" gradientUnits="userSpaceOnUse" gradientTransform="translate(3 5) scale(2)">
+      <stop offset="1" stop-color="blue"/><stop offset=".2" style="stop-color:red;stop-opacity:.5"/>
+    </linearGradient></defs></svg>`;
+  const native = parseSvgDocument(svg);
+  const oracle = new SVGLoader().parse(svg).paths[0].userData
+    .gradients as Record<
+    string,
+    Record<string, unknown> & { gradientTransform: { elements: number[] } }
+  >;
+  return (
+    [...native.gradients].every(([id, g]) => {
+      const ref = oracle[id];
+      return Object.entries(g).every(([key, value]) =>
+        key === "gradientTransform"
+          ? Array.from(g.gradientTransform!.elements).every(
+              (v, i) => v === ref.gradientTransform.elements[i],
+            )
+          : JSON.stringify(value) === JSON.stringify(ref[key]),
+      );
+    }) && native.gradients.size === Object.keys(oracle).length
+  );
 };

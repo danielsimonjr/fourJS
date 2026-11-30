@@ -340,7 +340,9 @@ Set `extrudePath.closed` on a closed 3D curve to distribute residual orientation
 
 Each entry in `parseSvgDocument(svg).paths` exposes `strokeStyle` with inherited stroke width, cap, join and miter limit from SVG presentation attributes. Widths in user units, px, in, cm, mm, pt and pc follow r187’s default 90 DPI and transform scale. To tessellate a painted path with positive width, call `expandStroke(path.polylines(tolerance), { ...strokeStyle, tolerance })`. Skip unpainted and zero-width strokes.
 
-Inline `style` declarations on SVG elements and groups override matching presentation attributes for fill, stroke, fill rule, stroke width, caps, joins, miter limit and display. Children inherit the resolved presentation. Inline declarations support local `!important` priority. Embedded stylesheets match simple class and ID selectors, including comma-separated lists in document order. Class names apply in the element’s authored order, then its ID, then inline declarations. Rules can appear in nested definitions. Complex selectors, conditional rules, and gradient definition resolution remain outside this parser.
+Inline `style` declarations on SVG elements and groups override matching presentation attributes for fill, stroke, fill rule, stroke width, caps, joins, miter limit and display. Children inherit the resolved presentation. Inline declarations support local `!important` priority. Embedded stylesheets match simple class and ID selectors, including comma-separated lists in document order. Class names apply in the element’s authored order, then its ID, then inline declarations. Rules can appear in nested definitions. Complex selectors and conditional rules remain outside this parser.
+
+For local linear and radial gradient paints, call `svgGradientPaint(document.gradients, entry.fill)` or pass the stroke paint string. It returns the resolved gradient coordinates, sorted color/opacity stops, spread method, units and transform. Definitions can inherit stops and attributes through forward fragment references. This import supplies paint data for a renderer; it does not bake gradient textures.
 
 ## Authored morph bounds
 

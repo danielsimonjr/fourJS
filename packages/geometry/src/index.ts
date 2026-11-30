@@ -352,3 +352,9 @@ export {
   serializeThreeShape,
 } from "./three-path-writer.js";
 export { signedContourArea, isContourClockwise } from "./contour-area.js";
+
+export {
+  svgGradientPaint,
+  type SvgGradient,
+  type SvgGradientStop,
+} from "./svg-gradient.js";
