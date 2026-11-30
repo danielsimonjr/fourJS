@@ -33,9 +33,12 @@ const shader = {
 };
 
 /** Renders independently positioned planes into six face attachments, then samples all axial directions on the GPU. */
-async function probe(gpu: boolean) {
+async function probe(gpu: boolean, reversedDepthBuffer = false) {
   const renderer = gpu ? new WebgpuRenderer() : new WebglRenderer();
-  await renderer.initialize({ canvas: document.createElement("canvas") });
+  await renderer.initialize({
+    canvas: document.createElement("canvas"),
+    reversedDepthBuffer,
+  });
   const cube =
     renderer instanceof WebgpuRenderer
       ? new WebgpuDepthCube(renderer, 8)
@@ -130,6 +133,7 @@ async function probe(gpu: boolean) {
     const expected = new Uint8Array(24);
     three.readRenderTargetPixels(refOut, 0, 0, 6, 1, expected);
     return {
+      reversed: renderer.reversedDepthBuffer,
       actual: [...actual.filter((_, i) => i % 4 === 0)],
       expected: [...expected.filter((_, i) => i % 4 === 0)],
     };
