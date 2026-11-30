@@ -1,4 +1,4 @@
-import { materialFace } from "@fourjs/render";
+import { isViewMirrored, materialFace } from "@fourjs/render";
 import { FOG_OFFSET, FOG_BINDING_BYTES } from "./wgpu-fog.js";
 /**
  * Draws fourJS scenes with WebGPU (§61, §62 backend 1).
@@ -1779,6 +1779,7 @@ export class WebgpuRenderer implements Renderer {
       packViewFog(this.#fog, fog, this.#forwardProjection);
       camera.updateViewMatrix();
       this.#viewProjection.copy(this.#projection).multiply(camera.viewMatrix);
+      const viewMirrored = isViewMirrored(this.#projection, camera.viewMatrix);
       const viewEye = camera.transform.worldMatrix.elements;
 
       // §68 (WP-R1.5): this view's light block — the frame's lights plus the
@@ -1889,7 +1890,12 @@ export class WebgpuRenderer implements Renderer {
           item.kind === "sprite" ||
           item.geometry.mode !== "triangles"
             ? 0
-            : materialFace(item.material, item.worldMatrix);
+            : materialFace(
+                item.material,
+                item.worldMatrix,
+                false,
+                viewMirrored,
+              );
         if (itemScissorActive) {
           pass.setScissorRect(
             viewScissor.x,
@@ -2052,6 +2058,7 @@ export class WebgpuRenderer implements Renderer {
           const state = this.#nodeFrame;
           state.fog = this.#fog;
           state.viewProjection = this.#viewProjection;
+          state.viewMirrored = viewMirrored;
           state.renderTime = this.renderTime;
           state.colorFormat = this.#frameFormat;
           state.depthFormat = depthFormat;

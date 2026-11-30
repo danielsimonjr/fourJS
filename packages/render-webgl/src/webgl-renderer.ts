@@ -1,4 +1,4 @@
-import { materialFace } from "@fourjs/render";
+import { isViewMirrored, materialFace } from "@fourjs/render";
 import { applyGlFace } from "./gl-material-face.js";
 import { resolveTexture } from "./resolve-texture.js";
 import {
@@ -2380,6 +2380,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
         setGlViewFog(gl, this.#fog);
         camera.updateViewMatrix();
         viewProjection.copy(projection).multiply(camera.viewMatrix);
+        const viewMirrored = isViewMirrored(projection, camera.viewMatrix);
 
         if (background !== undefined && !this.#cubeProgramFailed) {
           try {
@@ -2476,7 +2477,12 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               item.kind === "sprite" ||
               item.geometry.mode !== "triangles"
               ? 0
-              : materialFace(item.material, item.worldMatrix),
+              : materialFace(
+                  item.material,
+                  item.worldMatrix,
+                  false,
+                  viewMirrored,
+                ),
           );
           if (itemScissorActive) {
             gl.scissor(viewScissorX, viewScissorY, viewScissorW, viewScissorH);

@@ -71,6 +71,17 @@ async function probe(backend: "webgl" | "webgpu") {
         }
       scene.remove(mesh);
     }
+    const panel = new Mesh(g, flat);
+    scene.add(panel);
+    flat.side = "front";
+    camera.projectionMatrix.elements[5] *= -1;
+    const reflectedView = [await pixel()];
+    panel.scale.set(-1, 1, 1);
+    reflectedView.push(await pixel());
+    flat.side = "back";
+    reflectedView.push(await pixel());
+    scene.remove(panel);
+    camera.projectionMatrix.elements[5] *= -1;
     const caster = new Mesh(g, flat),
       receiver = new Mesh(g, lit);
     caster.position.set(0, 0, 0.5);
@@ -94,7 +105,7 @@ async function probe(backend: "webgl" | "webgpu") {
         shadow.push(await pixel());
       }
     }
-    return { rows, shadow };
+    return { rows, shadow, reflectedView };
   } finally {
     flat.dispose();
     lit.dispose();

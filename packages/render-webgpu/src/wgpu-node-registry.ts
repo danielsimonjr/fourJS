@@ -90,6 +90,8 @@ export interface WgpuNodePipelineHost {
  * the store must read it during the call and never retain it.
  */
 export interface WgpuNodeFrameState {
+  /** Whether the camera reverses projected triangle winding. */
+  viewMirrored?: boolean;
   /** The current view's `projection × view` (§47). */
   /** Fog parameters packed for the current camera. */
   fog?: Float32Array;

@@ -1167,7 +1167,12 @@ export class WgpuNodePipelineStore
       colorWrite: material.colorWrite !== false,
       face:
         geometry.topology === "triangle-list"
-          ? materialFace(item.material, item.worldMatrix)
+          ? materialFace(
+              item.material,
+              item.worldMatrix,
+              false,
+              frame.viewMirrored,
+            )
           : 0,
       topology: geometry.topology,
       colorFormat: frame.colorFormat,

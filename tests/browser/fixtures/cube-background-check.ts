@@ -71,6 +71,11 @@ export function registerCubeBackgroundTest(): void {
       (b) => window.fourMaterialSide!(b as "webgl" | "webgpu"),
       info.project.name === "webgpu" ? "webgpu" : "webgl",
     );
+    expect(result.reflectedView.map((v) => v > 20)).toEqual([
+      true,
+      true,
+      false,
+    ]);
     const rows = result.rows.map((row) => row.map((v) => v > 20));
     expect(rows).toEqual(
       Array.from({ length: 12 }, (_, i) =>
