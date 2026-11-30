@@ -53,3 +53,22 @@ it("uses a DAE fallback and rejects incomplete manifests, invalid URIs and exhau
     load([["a.dae", dae]], false, { maximumDecodedBytes: 32 }),
   ).rejects.toThrow();
 });
+it("resolves a named KML manifest and its aliases from its containing directory", async () => {
+  const entries: [string, string][] = [
+    ["unused.dae", "invalid"],
+    ["site/Building.KML", kml],
+    ["site/models/My Box.dae", dae],
+    ["site/textures/red.jpg", "paint"],
+  ];
+  const model = await load(entries);
+  expect(model.modelPath).toBe("site/models/My Box.dae");
+  expect(await model.readResource("C:/old/brick.jpg")).toEqual(
+    new TextEncoder().encode("paint"),
+  );
+  const root = await load([
+    ...entries,
+    ["doc.kml", kml.replace("models/My%20Box", "root")],
+    ["root.dae", dae],
+  ]);
+  expect(root.modelPath).toBe("root.dae");
+});
