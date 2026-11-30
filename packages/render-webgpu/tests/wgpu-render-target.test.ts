@@ -169,6 +169,26 @@ describe("WgpuRenderTargetCache", () => {
     };
   }
 
+  it("releases partial multisample allocations if the driver rejects depth storage, then retries", () => {
+    const { gpu, cache: targets, device } = cache();
+    const target = new RenderTarget({ width: 4, height: 4, samples: 4 });
+    const create = device.createTexture.bind(device);
+    const allocate = vi
+      .spyOn(device, "createTexture")
+      .mockImplementation((desc) => {
+        if (desc.format === RENDER_TARGET_DEPTH_FORMAT)
+          throw new Error("depth allocation");
+        return create(desc);
+      });
+    expect(() => targets.acquire(target)).toThrow("depth allocation");
+    expect(gpu.countOf("texture.destroy")).toBe(2);
+    expect(targets.size).toBe(0);
+    allocate.mockRestore();
+    expect(targets.acquire(target)?.multisampleView).toBeDefined();
+    targets.dispose();
+    target.dispose();
+  });
+
   it("allocates rgba8unorm colour with attachment, sampling and copy usage", () => {
     const { gpu, cache: targets } = cache();
     const target = new RenderTarget({ width: 32, height: 16 });

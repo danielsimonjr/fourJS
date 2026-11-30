@@ -10,7 +10,7 @@ export interface AttachmentShader {
   readonly wgsl: string;
 }
 
-/** Validates a portable, single-sample MRT framebuffer before either backend allocates or submits work. */
+/** Validates a portable MRT framebuffer with matching raster sample counts before either backend allocates or submits work. */
 export function validateColorAttachments(
   targets: readonly RenderTarget[],
 ): void {
