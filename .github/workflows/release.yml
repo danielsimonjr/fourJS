@@ -28,12 +28,12 @@ jobs:
   ci:
     uses: ./.github/workflows/ci.yml
     with:
-      check_release_tip: true
+      release_verification: true
 
   release:
     name: Version and publish
     needs: ci
-    if: github.ref == 'refs/heads/main' && needs.ci.outputs.superseded != 'true'
+    if: github.ref == 'refs/heads/main' && needs.ci.outputs.verified == 'true' && needs.ci.outputs.superseded != 'true'
     # Serialize writes, never verification. CI runs can finish out of push order.
     concurrency:
       group: release
