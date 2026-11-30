@@ -340,6 +340,32 @@ test("browser routing keeps timing, golden and new suites isolated and assigns e
   );
 });
 
+test("shares measured functional files with solo runners while preserving timing isolation", async () => {
+  const { browserShards } = await import("./ci/browser-shards.mjs");
+  const files = [
+    "animation",
+    "smoothness",
+    "a",
+    "b",
+    "c",
+    "d",
+    "e",
+    "f",
+    "g",
+    "h",
+  ].map((name) => ({ path: `tests/browser/${name}.spec.ts`, count: 1 }));
+  const means = Object.fromEntries(files.map((f) => [f.path, 1000]));
+  const lanes = browserShards(files, means);
+  assert.ok(lanes.slice(0, 2).every((l) => l.files.length > 1));
+  assert.ok(
+    lanes
+      .slice(0, 2)
+      .every((l) => l.files.some((p) => /animation|smoothness/.test(p))),
+  );
+  assert.equal(new Set(lanes.flatMap((l) => l.files)).size, files.length);
+  assert.ok(Math.max(...lanes.map((l) => l.duration / l.workers)) <= 3000);
+});
+
 test("format verification scans the full tree by content and only trusted main verification saves the shared seed", () => {
   const steps = ci.jobs.checks.steps;
   const restore = steps.find((step) => step.id === "format_cache");
