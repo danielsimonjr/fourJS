@@ -406,10 +406,6 @@ export {
 } from "./three-camera-writer.js";
 
 export {
-  writeThreeObject,
-  type ThreeSceneWriteOptions,
-} from "./three-scene-writer.js";
-export {
   createSkyscraper,
   skyscraperColor,
   Skyscraper,
