@@ -3,7 +3,7 @@ import { Frustum, Matrix4, Vector3, type DepthRange } from "@fourjs/math";
 import { resolveWorldTransform, type Camera, type Node } from "@fourjs/scene";
 /** Camera-dependent inputs shared by the CPU and GPU meshlet paths. */
 export class MeshletView {
-  readonly #matrix = new Matrix4();
+  readonly clipMatrix = new Matrix4();
   readonly #view = new Matrix4();
   readonly #inverse = new Matrix4();
   readonly frustum = new Frustum();
@@ -44,8 +44,8 @@ export class MeshletView {
       m = view.elements,
       p = camera.projectionMatrix.elements;
     const singular = view.determinantAffine() === 0;
-    this.#matrix.multiplyMatrices(camera.projectionMatrix, view);
-    this.frustum.setFromViewProjection(this.#matrix, depthRange);
+    this.clipMatrix.multiplyMatrices(camera.projectionMatrix, view);
+    this.frustum.setFromViewProjection(this.clipMatrix, depthRange);
     const perspective = p[15] === 0;
     // Gershgorin bound on the largest eigenvalue of A^T A, exact for
     // orthogonal axes and conservative for shear and nonuniform scale.

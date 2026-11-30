@@ -31,3 +31,5 @@ Create a compute buffer with `renderer.createComputeBuffer({ size: 20, indirect:
 Attach the command to the geometry actually drawn, including any CPU deformation or clipping output. Rebind after switching between indexed and non-indexed geometry. A disposed command buffer suppresses that draw. Pass `null` to restore the full geometry, then dispose the command buffer when finished. Draw-call statistics include indirect submissions. Vertex-dependent primitive and instance totals include only direct submissions.
 
 For packed indirect draws, the optional fourth argument to `setIndirectDraw` gives the command count. The renderer submits consecutive 20-byte indexed arguments or 16-byte non-indexed arguments starting at the byte offset. Draw statistics count each submitted command, including commands whose GPU-written count is zero.
+
+`copyDepthToComputeBuffer(target, storage)` transfers a full `depthTexture: true` target to GPU storage and returns the row stride in floats. Allocate at least `Math.ceil(target.width / 64) * 64 * target.height * 4` bytes. Rows are top-first and contain the hardware depth values. No CPU mapping is involved.

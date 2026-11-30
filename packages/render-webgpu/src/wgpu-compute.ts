@@ -144,15 +144,20 @@ export class WgpuComputeBuffer implements ComputeBuffer {
   constructor(
     buffer: GpuBuffer,
     byteLength: number,
-    private readonly indirectDevice?: GpuDevice,
+    private readonly device?: GpuDevice,
+    private readonly indirect = true,
   ) {
     this.buffer = buffer;
     this.byteLength = byteLength;
   }
 
+  /** Whether this live storage allocation was created on the supplied renderer device. */
+  belongsTo(device: GpuDevice): boolean {
+    return !this.#disposed && this.device === device;
+  }
   /** Whether this live buffer can supply indirect draw commands on this device. */
   supportsIndirectDraw(device: GpuDevice): boolean {
-    return !this.#disposed && this.indirectDevice === device;
+    return this.indirect && this.belongsTo(device);
   }
 
   /** Whether {@link WgpuComputeBuffer.dispose} has run. */
@@ -222,11 +227,7 @@ export function createComputeBuffer(
   if (data !== undefined) {
     device.queue.writeBuffer(buffer, 0, data);
   }
-  return new WgpuComputeBuffer(
-    buffer,
-    size,
-    options.indirect ? device : undefined,
-  );
+  return new WgpuComputeBuffer(buffer, size, device, options.indirect === true);
 }
 
 /**

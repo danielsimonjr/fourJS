@@ -1,20 +1,47 @@
 import { BufferGeometry, type MeshletLODs } from "@fourjs/geometry";
 import type { Material } from "@fourjs/materials";
-import { Mesh } from "@fourjs/render";
+import { Mesh, type ComputeBinding } from "@fourjs/render";
 import type { WebgpuRenderer, WgpuComputeBuffer } from "@fourjs/render-webgpu";
 import type { Camera } from "@fourjs/scene";
 import { MeshletView } from "./meshlet-view.js";
 
-const shader = `
+import type { WebgpuDepthPyramid } from "./webgpu-depth-pyramid.js";
+const depthTest = `
+@group(0) @binding(3) var<storage,read> pyramid:array<f32>;
+// Project the enclosing cube. A bound crossing the near plane stays visible.
+fn hidden(sphere:vec4f)->bool{
+  var lo=vec2f(1.0);var hi=vec2f(-1.0);var nearest=1.0;
+  for(var j=0u;j<8u;j++){
+    let signs=vec3f(f32(j&1u),f32((j>>1u)&1u),f32((j>>2u)&1u))*2.0-1.0;
+    let p=view.clip*vec4f(sphere.xyz+sphere.w*signs,1.0);
+    if(p.w<=0.0 || p.z<=-p.w){return false;}
+    let ndc=p.xyz/p.w;lo=min(lo,ndc.xy);hi=max(hi,ndc.xy);nearest=min(nearest,ndc.z*0.5+0.5);
+  }
+  var size=vec2u(view.depth.xy);
+  let extent=vec2f(size);
+  // Widen rather than truncate the coverage rectangle at pixel boundaries.
+  var a=vec2u(clamp(floor((vec2f(lo.x,-hi.y)*0.5+0.5)*extent-0.001),vec2f(0.0),extent-1.0));
+  var b=vec2u(clamp(floor((vec2f(hi.x,-lo.y)*0.5+0.5)*extent+0.001),vec2f(0.0),extent-1.0));
+  var stride=u32(view.depth.z);var offset=0u;
+  while(any(b-a>vec2u(1u))){
+    offset+=stride*size.y;size=(size+1u)/2u;stride=size.x;a=a/2u;b=b/2u;
+  }
+  let top=offset+a.y*stride;let bottom=offset+b.y*stride;
+  let farthest=max(max(pyramid[top+a.x],pyramid[top+b.x]),max(pyramid[bottom+a.x],pyramid[bottom+b.x]));
+  return nearest>farthest+view.depth.w;
+}`;
+function visibilityShader(occlusion: boolean): string {
+  return `
 struct Cluster {
   sphere:vec4f, cone:vec4f, apex:vec4f,
   first:u32, count:u32, minError:f32, nextError:f32,
 };
-struct View { planes:array<vec4f,6>, eye:vec4f, direction:vec4f, flags:vec4f };
+struct View { planes:array<vec4f,6>, eye:vec4f, direction:vec4f, flags:vec4f, clip:mat4x4f, depth:vec4f };
 struct Draw { count:u32, instances:u32, first:u32, base:i32, firstInstance:u32 };
 @group(0) @binding(0) var<storage,read> clusters:array<Cluster>;
 @group(0) @binding(1) var<storage,read> view:View;
 @group(0) @binding(2) var<storage,read_write> draws:array<Draw>;
+${occlusion ? depthTest : ""}
 @compute @workgroup_size(64) fn computeMain(@builtin(global_invocation_id) id:vec3u,@builtin(num_workgroups) groups:vec3u) {
   let i=id.x+id.y*groups.x*64u;
   if(i>=arrayLength(&clusters)){return;}
@@ -31,14 +58,18 @@ struct Draw { count:u32, instances:u32, first:u32, base:i32, firstInstance:u32 }
     let toEye=select(view.direction.xyz,view.eye.xyz-c.apex.xyz,view.flags.w!=0.0);
     visible=dot(toEye,c.cone.xyz)>=-c.cone.w*length(toEye)-1e-5;
   }
+  ${occlusion ? "if(visible && view.flags.y==0.0){visible=!hidden(c.sphere);}" : ""}
   draws[i]=Draw(select(0u,c.count,visible),1u,c.first,0,0u);
 }`;
+}
+const shader = visibilityShader(false),
+  occlusionShader = visibilityShader(true);
 
 /** WebGPU camera-specific static meshlet draw. A compute pass writes indirect commands without CPU visibility readback. */
 export class WebgpuMeshletDraw<M extends Material> {
   readonly mesh: Mesh<M>;
   readonly #view = new MeshletView();
-  readonly #parameters = new Float32Array(36);
+  readonly #parameters = new Float32Array(56);
   readonly #resources: WgpuComputeBuffer[] = [];
   #disposed = false;
   readonly #count: number;
@@ -119,7 +150,12 @@ export class WebgpuMeshletDraw<M extends Material> {
   update(
     camera: Camera,
     viewportHeight: number,
-    options: { maxPixelError?: number; cullBackfaces?: boolean } = {},
+    options: {
+      maxPixelError?: number;
+      cullBackfaces?: boolean;
+      occlusion?: WebgpuDepthPyramid;
+      depthBias?: number;
+    } = {},
   ): void {
     if (this.#geometry.disposed)
       throw new RangeError("Meshlet draw is disposed.");
@@ -145,15 +181,31 @@ export class WebgpuMeshletDraw<M extends Material> {
     const [bounds, uniforms, commands] = this.#resources,
       total = Math.ceil(this.#count / 64),
       width = Math.min(65535, total);
+    const pyramid = options.occlusion,
+      bias = options.depthBias ?? 1e-5;
+    if (pyramid && pyramid.renderer !== this.renderer)
+      throw new RangeError("Occlusion depth must belong to this renderer.");
+    if (!Number.isFinite(bias) || bias < 0)
+      throw new RangeError(
+        "Occlusion depth bias must be finite and nonnegative.",
+      );
+    const useDepth = pyramid?.matches(camera) === true;
+    if (useDepth) {
+      params.set(view.clipMatrix.elements, 36);
+      params.set([pyramid.width, pyramid.height, pyramid.stride, bias], 52);
+    }
+    const bindings: ComputeBinding[] = [
+      { buffer: bounds, access: "read-only" },
+      { buffer: uniforms, access: "read-only" },
+      { buffer: commands },
+    ];
+    if (useDepth)
+      bindings.push({ buffer: pyramid.storage, access: "read-only" });
     this.renderer.writeComputeBuffer(uniforms, params);
     this.renderer.compute({
-      shader,
+      shader: useDepth ? occlusionShader : shader,
       workgroups: [width, Math.ceil(total / width), 1],
-      bindings: [
-        { buffer: bounds, access: "read-only" },
-        { buffer: uniforms, access: "read-only" },
-        commands,
-      ],
+      bindings,
     });
   }
   /** Releases owned GPU command and attribute storage. The caller owns the material and input LODs. */

@@ -37,3 +37,15 @@ test("WebGPU cluster visibility and LOD commands produce CPU-equivalent pixels",
     [255, 0, 255],
   ]);
 });
+
+test("hierarchical depth occludes covered meshlets and keeps disoccluded, foreground and stale-view candidates", async ({
+  page,
+}) => {
+  expect(await page.evaluate(() => window.fourMeshletDepthProbe!())).toEqual([
+    [255, 255],
+    [0, 255],
+    [255, 0],
+    [255, 255],
+    [255, 255],
+  ]);
+});
