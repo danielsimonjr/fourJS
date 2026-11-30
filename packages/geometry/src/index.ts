@@ -256,3 +256,7 @@ export {
   type AttributeRate,
   type AttributeSize,
 } from "./buffer-attribute.js";
+export {
+  worldWideLineGeometry,
+  type WorldWideLineOptions,
+} from "./world-wide-lines.js";
