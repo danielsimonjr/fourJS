@@ -1,5 +1,5 @@
 import { registerExtendedTextureFormats } from "@fourjs/core";
-import { Texture } from "@fourjs/render";
+import { ArrayTexture, Texture } from "@fourjs/render";
 import { resetDevWarnings } from "@fourjs/core";
 import { describe, expect, it, vi } from "vitest";
 
@@ -167,4 +167,39 @@ it("copies rectangular ASTC block rows and pads partial mip extents", () => {
   expect(writes[0].args[2]).toMatchObject({ bytesPerRow: 32, rowsPerImage: 2 });
   texture.dispose();
   cache.dispose();
+});
+
+it("writes physical block rows into the published array layer and retains allocation until full invalidation", () => {
+  const gpu = createRecordingGpu({ features: ["texture-compression-bc"] }),
+    cache = new WgpuTextureCache(gpu.device!);
+  const texture = new ArrayTexture({
+    width: 8,
+    height: 8,
+    depth: 2,
+    format: "bc7-rgba-unorm",
+    levels: [new Uint8Array(128), new Uint8Array(32), new Uint8Array(32)],
+  });
+  try {
+    const first = cache.acquireResource(texture)!.texture;
+    gpu.reset();
+    texture.addLayerUpdate(1);
+    expect(cache.acquireResource(texture)!.texture).toBe(first);
+    const writes = gpu.callsOf("queue.writeTexture");
+    expect(writes.map((w) => w.args[3])).toEqual([
+      [8, 8, 1],
+      [4, 4, 1],
+      [4, 4, 1],
+    ]);
+    for (const [mip, w] of writes.entries())
+      expect(w.args[0]).toEqual({
+        texture: first,
+        mipLevel: mip,
+        origin: [0, 0, 1],
+      });
+    texture.markDirty();
+    expect(cache.acquireResource(texture)!.texture).not.toBe(first);
+  } finally {
+    texture.dispose();
+    cache.dispose();
+  }
 });

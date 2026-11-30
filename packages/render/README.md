@@ -360,4 +360,5 @@ CubeCamera.activeMipmapLevel selects a face resolution for the next capture. Cap
 
 Use `new Texture({ dimension: "cube", width, height, format, levels })` to upload authored block-compressed cube maps. Each mip packs six square faces in +X, −X, +Y, −Y, +Z, −Z order. Include the base level first and retain a full compression block for every face in sub-block mips. Use the renderer’s `compressedTextureFormats` to select a supported format.
 
+For a block-compressed array, edit the selected layer’s bytes at each authored mip and call `arrayTexture.addLayerUpdate(layer)`. Each renderer tracks its own revision and uploads the announced layers without recreating resident storage. Call `markDirty()` for a full refresh.
 Use `cloneDataTexture(texture.source)` for a fresh resource sharing CPU texels, or pass `true` to copy all texel bytes. Assign `destination.source = copyTextureSource(source.source)` to update an existing texture while retaining its identity. `cloneRenderTarget(target)` duplicates the attachment configuration with separate GPU storage. Video textures have a live `clone()` method. [Texture capability inventory](../../docs/R187-TEXTURES.md)
