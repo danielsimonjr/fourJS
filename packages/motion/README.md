@@ -42,3 +42,5 @@ control points with the last axis varying fastest, then call
 `getPoint([u, v], out)` or `getPoint([u, v, w], out)` with normalized coordinates.
 
 `classicTrajectory(name, { duration, scale })` creates a path for the existing motion samplers and followers. Presets include the helix, heart, Viviani curve, granny knot, trefoil, cinquefoil, polynomial knots and decorated torus knots.
+
+An `ArcLengthPath` can grow through `add(trajectory)` and close with a straight return through `closePath()`. Use `getCurveLengths()` for cumulative distances at section boundaries. `locateDistance(distance)` returns the section index and time in seconds, so authored position, velocity and acceleration can be evaluated at the same distance.
