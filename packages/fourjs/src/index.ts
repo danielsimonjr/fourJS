@@ -145,6 +145,7 @@ export { ComputePass } from "./compute-pass.js";
 // unused.
 export type { GltfInstance } from "./gltf.js";
 export { instantiateVox, type VoxInstance } from "./vox.js";
+export { instantiateUsd, type UsdInstance } from "./usd.js";
 export { instantiateAmf, type AmfInstance } from "./amf.js";
 export { instantiateGltf } from "./gltf.js";
 export {
