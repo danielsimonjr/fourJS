@@ -115,7 +115,17 @@ export type ShaderUnaryOp = (typeof unaryOperators)[number];
  * its right the value, matching GLSL's `step(edge, x)`.
  */
 export type ShaderBinaryOp =
-  "add" | "subtract" | "multiply" | "divide" | "min" | "max" | "dot" | "step";
+  | "add"
+  | "subtract"
+  | "multiply"
+  | "divide"
+  | "min"
+  | "max"
+  | "dot"
+  | "step"
+  | "pow"
+  | "mod"
+  | "atan2";
 
 /**
  * One operator, as a closed discriminated union — closed for exactly the
@@ -519,6 +529,9 @@ function binaryResultType(
       "divide",
       "min",
       "max",
+      "pow",
+      "mod",
+      "atan2",
       "dot",
       "step",
     ].includes(op)
