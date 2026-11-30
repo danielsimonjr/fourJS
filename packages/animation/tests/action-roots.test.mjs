@@ -300,3 +300,43 @@ it("releases both handles if a previously evicted action and its replacement are
   expect(replacement.scheduled || original.scheduled).toBe(false);
   expect(mixer.state).toBe("idle");
 });
+
+it("absolute seeking resets inactive cached clocks across roots before later playback", () => {
+  const roots = [{ x: 0 }, { x: 0 }, { x: 0 }],
+    refs = roots.map(() => Object.assign(new three.Object3D(), { x: 0 }));
+  const mixer = new AnimationActionMixer(roots[0]),
+    reference = new three.AnimationMixer(refs[0]);
+  const clip = new AnimationClip({
+    name: "seek",
+    tracks: [
+      new AnimationTrack({
+        path: "x",
+        adapter: numberAdapter,
+        times: [0, 8],
+        values: [0, 8],
+      }),
+    ],
+  });
+  const refClip = new three.AnimationClip("seek", 8, [
+    new three.NumberKeyframeTrack(".x", [0, 8], [0, 8]),
+  ]);
+  const actions = roots.map((root) => mixer.action(clip, "normal", root));
+  const refActions = refs.map((root) => reference.clipAction(refClip, root));
+  actions[0].play();
+  refActions[0].play();
+  for (let i = 0; i < actions.length; i++)
+    actions[i].time = refActions[i].time = 5;
+  mixer.uncacheRoot(roots[2]);
+  reference.uncacheRoot(refs[2]);
+  actions[2].time = refActions[2].time = 7;
+  mixer.timeScale = reference.timeScale = 0.5;
+  mixer.setTime(2);
+  reference.setTime(2);
+  expect(actions.map((a) => a.time)).toEqual(refActions.map((a) => a.time));
+  expect(actions.map((a) => a.time)).toEqual([1, 0, 7]);
+  actions[1].play();
+  refActions[1].play();
+  mixer.advance(0.5);
+  reference.update(0.5);
+  expect(roots.map((root) => root.x)).toEqual(refs.map((root) => root.x));
+});
