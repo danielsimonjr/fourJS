@@ -238,6 +238,7 @@ uniform vec4 transmissionParams;
 uniform vec4 volumeAttenuation;
 uniform vec4 diffuseTransmissionFactors;
 uniform float diffuseRoughness;
+uniform float lightMapIntensity;
 uniform sampler2D transmissionScene;
 uniform sampler2D transmissionMap;
 uniform vec4 sheenFactors;
@@ -469,6 +470,11 @@ void main() {
     float coverage=baseColor.a*(useVertexColors ? vColor.a : 1.0);
     if ((specularMaps & 1)!=0) coverage*=texture(specularIntensityMap,slotUv(vUv,0)).a;
     if (alphaMaskEnabled && coverage<alphaCutoff) discard;
+    if(unlitMode==7) {
+      vec3 irradiance=texture(sheenColorMap,(specularMaps&262144)!=0?vUv.zw:vUv.xy).rgb;
+      float exponent=clamp(ceil(log2(max(1e-38,max(irradiance.r,max(irradiance.g,irradiance.b))))),-126.0,127.0);
+      fragColor=vec4(irradiance*exp2(-exponent),(exponent+127.0)/255.0);return;
+    }
     if(unlitMode==5) {
       vec3 tint=(specularMaps&128)!=0 ? texture(sheenColorMap,slotUv(vUv,18)).rgb : vec3(1);
       float weight=(specularMaps&256)!=0 ? texture(sheenRoughnessMap,slotUv(vUv,17)).a : 1.0;
@@ -525,15 +531,22 @@ void main() {
     } else if ((specularMaps & 64) != 0) transmitted *= texture(transmissionMap, slotUv(vUv,10)).r;
     vec4 scatter=diffuseTransmissionFactors;
     vec3 auxiliary=vec3(1);
+    vec3 baked=vec3(0);
+    bool lightMapped=(specularMaps&131072)!=0;
     if((specularMaps & 16384)!=0) {
       vec4 entry=viewProjection*vec4(vWorldPosition,1);
       vec2 projected=entry.xy/entry.w*0.5+0.5;
-      if((specularMaps & 32768)!=0) {
-        projected.x*=0.5;
-        auxiliary=texture(occlusionMap,projected+vec2(0.5,0)).rgb;
+      bool paired=(specularMaps & 32768)!=0;
+      float panels=1.0+float(paired)+float(lightMapped);
+      projected.x/=panels;
+      if(paired) auxiliary=texture(occlusionMap,projected+vec2(1.0/panels,0)).rgb;
+      if(lightMapped){
+        vec4 rgbe=texture(occlusionMap,projected+vec2(1.0-1.0/panels,0));
+        baked=rgbe.rgb*exp2(round(rgbe.a*255.0)-127.0);
       }
       scatter*=texture(occlusionMap,projected);
-    } else if(useOcclusionMap) auxiliary.r=texture(occlusionMap,slotUv(vUv,4)).r;
+    } else if(useOcclusionMap && lightMapped) baked=texture(occlusionMap,(specularMaps&262144)!=0?vUv.zw:vUv.xy).rgb;
+    else if(useOcclusionMap) auxiliary.r=texture(occlusionMap,slotUv(vUv,4)).r;
     float diffuseWeight=(1.0-metal)*(1.0-transmitted);
     float frontWeight=diffuseWeight*(1.0-scatter.a);
     vec3 backColor=scatter.rgb*diffuseWeight*scatter.a;
@@ -580,7 +593,7 @@ void main() {
     float diffuseRough=diffuseRoughness*auxiliary.b;
     float diffuseNV=clamp(dot(n,normalize(cameraPosition-vWorldPosition)),0.0,1.0);
     vec3 diffuseColor=eonDiffuse(albedo,diffuseRough,diffuseNV,-1.0,0.0)*frontWeight;
-    vec3 shaded = (ambientLight + hemisphereAmbient(normalLength, n)) * diffuseColor * occlusion;
+    vec3 shaded = (ambientLight + hemisphereAmbient(normalLength, n) + baked * (lightMapIntensity / 3.14159265359)) * diffuseColor * occlusion;
     if (scatter.a > 0.0) shaded += (ambientLight + hemisphereAmbient(normalLength,-n)) * backColor * occlusion;
 
     if (normalLength > 0.0) {
@@ -849,6 +862,8 @@ export class StandardProgram implements Disposable {
   readonly #volumeLocation: GlUniformLocation;
   #absorbing = false;
   #diffusing = false;
+  #lightMapIntensity = 0;
+  #lightMapLocation: GlUniformLocation | null = null;
   #diffuseRoughness = 0;
   #diffuseRoughnessLocation: GlUniformLocation | null = null;
   #diffuseLocation: GlUniformLocation | null = null;
@@ -1305,7 +1320,18 @@ export class StandardProgram implements Disposable {
     weight = 0,
     color: readonly number[] = WHITE_SPECULAR,
     roughness = 0,
+    lightMapIntensity = 0,
   ): void {
+    if (lightMapIntensity !== this.#lightMapIntensity) {
+      this.#lightMapLocation ??= requireUniform(
+        this.#gl,
+        this.#program,
+        "lightMapIntensity",
+        "standard",
+      );
+      this.#gl.uniform1f(this.#lightMapLocation, lightMapIntensity);
+      this.#lightMapIntensity = lightMapIntensity;
+    }
     if (roughness !== this.#diffuseRoughness) {
       this.#diffuseRoughnessLocation ??= requireUniform(
         this.#gl,
@@ -1424,8 +1450,8 @@ export class StandardProgram implements Disposable {
     if (!material.unlit && !opticalPass) {
       for (const [slot, unit] of SURFACE_TEXTURE_UNITS) {
         const source =
-          slot === "occlusionMap" && diffuseField
-            ? diffuseField
+          slot === "occlusionMap"
+            ? (diffuseField ?? material.lightMap ?? material.occlusionMap)
             : slot === "sheenRoughnessMap" && directionField
               ? directionField
               : material[slot];
@@ -1452,7 +1478,9 @@ export class StandardProgram implements Disposable {
       const color =
         diffusePass === "color"
           ? material.diffuseTransmissionColorMap
-          : material.occlusionMap;
+          : diffusePass === "irradiance"
+            ? material.lightMap
+            : material.occlusionMap;
       const factor =
         diffusePass === "color"
           ? material.diffuseTransmissionMap
@@ -1503,6 +1531,7 @@ export class StandardProgram implements Disposable {
       material.diffuseTransmission,
       material.diffuseTransmissionColor,
       material.diffuseRoughness,
+      material.lightMap ? material.lightMapIntensity : 0,
     );
     program.setVolume?.(
       material.attenuationColor,
@@ -1522,6 +1551,8 @@ export class StandardProgram implements Disposable {
       material.specularIntensity,
       material.specularColor,
       physicalMapFlags(maps) |
+        (material.lightMap ? 131072 : 0) |
+        (material.lightMapChannel === 1 ? 262144 : 0) |
         (opticalField && !opticalPass ? 512 : 0) |
         (directionField ? 1024 : 0) |
         (diffuseField && maps & (1 << OCCLUSION_TEXTURE_UNIT) ? 16384 : 0) |
@@ -1558,7 +1589,9 @@ export class StandardProgram implements Disposable {
       diffusePass
         ? diffusePass === "color"
           ? 5
-          : 6
+          : diffusePass === "irradiance"
+            ? 7
+            : 6
         : opticalPass
           ? directionPass
             ? 4
