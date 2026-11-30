@@ -1,0 +1,50 @@
+import { expect, it } from "vitest";
+import {
+  createMatcapMaterial,
+  ShaderFunction,
+  ShaderGraphBuilder,
+  type MaterialTexture,
+} from "../src/index.js";
+
+it("retains named texture resources and serializable capture coordinates", () => {
+  const matcap = {} as MaterialTexture,
+    map = {} as MaterialTexture;
+  const bare = createMatcapMaterial({ matcap });
+  expect(bare.getTexture("matcap")).toBe(matcap);
+  expect(Array.from(bare.getUniform("tint"))).toEqual([1, 1, 1, 1]);
+  const mapped = createMatcapMaterial({
+    matcap,
+    map,
+    color: [0.5, 1, 0, 0.75],
+  });
+  expect(mapped.getTexture("map")).toBe(map);
+  expect(Array.from(mapped.getUniform("tint"))).toEqual([0.5, 1, 0, 0.75]);
+  const b = new ShaderGraphBuilder("surface");
+  const coord = b.matcapUv();
+  b.output.color = b.vec4(coord, 0, 1);
+  const fn = new ShaderFunction({
+    name: "captureCoordinate",
+    graph: JSON.parse(JSON.stringify(b.graph())) as ReturnType<typeof b.graph>,
+    parameters: [],
+    result: coord.nodeId,
+  });
+  const other = new ShaderGraphBuilder("surface");
+  other.output.color = other.vec4(fn.call(other), 0, 1);
+  expect(other.graph().nodes).toEqual(b.graph().nodes);
+});
+
+it("limits capture coordinates to three-component surface inputs in a fragment shader", () => {
+  for (const domain of ["screen", "surface"] as const) {
+    const builder = new ShaderGraphBuilder(domain);
+    const p = builder.constant([0, 0, 1]),
+      scalar = builder.constant(1);
+    const uv = builder.matcapUv(p, domain === "surface" ? scalar : p, p);
+    builder.output.color = builder.vec4(uv, 0, 1);
+    expect(() => builder.graph()).toThrow(/matcapUv/);
+  }
+  const b = new ShaderGraphBuilder("surface"),
+    p = b.constant([0, 0, 1]);
+  b.output.positionOffset = b.vec3(b.matcapUv(p, p, p), 0);
+  b.output.color = b.constant([1, 1, 1, 1]);
+  expect(() => b.graph()).toThrow(/fragment-stage/);
+});

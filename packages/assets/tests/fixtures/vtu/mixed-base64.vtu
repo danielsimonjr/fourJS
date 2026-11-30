@@ -1,0 +1,51 @@
+<?xml version="1.0"?>
+<VTKFile type="UnstructuredGrid" version="0.1" byte_order="LittleEndian" header_type="UInt32" compressor="vtkZLibDataCompressor">
+  <UnstructuredGrid>
+    <Piece NumberOfPoints="5"                    NumberOfCells="4"                   >
+      <PointData>
+      </PointData>
+      <CellData Scalars="Colors" Normals="Normals">
+        <DataArray type="Float32" Name="Normals" NumberOfComponents="3" format="appended" RangeMin="1"                    RangeMax="1"                    offset="0"                   >
+          <InformationKey name="L2_NORM_RANGE" location="vtkDataArray" length="2">
+            <Value index="0">
+              1
+            </Value>
+            <Value index="1">
+              1
+            </Value>
+          </InformationKey>
+        </DataArray>
+        <DataArray type="UInt8" Name="Colors" NumberOfComponents="4" format="appended" RangeMin="292.41238004"         RangeMax="510"                  offset="52"                  >
+          <InformationKey name="L2_NORM_RANGE" location="vtkDataArray" length="2">
+            <Value index="0">
+              292.41238004
+            </Value>
+            <Value index="1">
+              510
+            </Value>
+          </InformationKey>
+        </DataArray>
+      </CellData>
+      <Points>
+        <DataArray type="Float32" Name="Points" NumberOfComponents="3" format="appended" RangeMin="0"                    RangeMax="1"                    offset="104"                 >
+          <InformationKey name="L2_NORM_RANGE" location="vtkDataArray" length="2">
+            <Value index="0">
+              0
+            </Value>
+            <Value index="1">
+              1
+            </Value>
+          </InformationKey>
+        </DataArray>
+      </Points>
+      <Cells>
+        <DataArray type="Int64" Name="connectivity" format="appended" RangeMin=""                     RangeMax=""                     offset="156"                 />
+        <DataArray type="Int64" Name="offsets" format="appended" RangeMin=""                     RangeMax=""                     offset="220"                 />
+        <DataArray type="UInt8" Name="types" format="appended" RangeMin=""                     RangeMax=""                     offset="272"                 />
+      </Cells>
+    </Piece>
+  </UnstructuredGrid>
+  <AppendedData encoding="base64">
+   _AQAAAACAAAAwAAAAFQAAAA==eJxjYICBBnsGBHs/Kh8hDwBQWAN9AQAAAACAAAAQAAAAFAAAAA==eJz7z8Dwn6HhvwOQ/A8CAESTCbg=AQAAAACAAAA8AAAAEwAAAA==eJxjYEAGDfYMRPMb9gMARGQDfQ==AQAAAACAAABYAAAAHQAAAA==eJxjYIAARijNBKWZGVABE5o6FjR1LGjyAAOQABY=AQAAAACAAAAgAAAAEwAAAA==eJxjYYAADijNBaW5oTQAAlgAIg==AQAAAACAAAAEAAAADAAAAA==eJzj4mJmBAAAUQAZ
+  </AppendedData>
+</VTKFile>

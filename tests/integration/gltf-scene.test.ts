@@ -597,6 +597,10 @@ it("round-trips embedded PNG rows, RGBA channels, sampler reuse and transformed 
     occlusionStrength: 0.25,
     thickness: 0.85,
     dispersion: 0.82,
+    diffuseTransmission: 0.7,
+    diffuseTransmissionColor: [0.125, 0.5, 1],
+    diffuseTransmissionMap: packed,
+    diffuseTransmissionColorMap: color,
     attenuationDistance: 2.5,
     attenuationColor: [0, 0.45, 0.9],
     thicknessMap: packed,
@@ -633,6 +637,8 @@ it("round-trips embedded PNG rows, RGBA channels, sampler reuse and transformed 
       specularIntensityMap: { rotation: 0.23, offset: [0.4, 0.7] },
       sheenColorMap: { texCoord: 1, rotation: 0.95 },
       sheenRoughnessMap: { offset: [0.3, 0.4] },
+      diffuseTransmissionMap: { offset: [0.125, 0.25] },
+      diffuseTransmissionColorMap: { texCoord: 1, rotation: 0.4 },
       thicknessMap: { texCoord: 1, rotation: 0.6, offset: [0.25, 0.75] },
       transmissionMap: { texCoord: 1, offset: [0.25, 0.5] },
       specularColorMap: { texCoord: 1, repeat: [0.8, 0.6] },
@@ -726,6 +732,15 @@ it("round-trips embedded PNG rows, RGBA channels, sampler reuse and transformed 
   expect(document.extensionsUsed).toContain("KHR_materials_volume");
   expect(document.extensionsUsed).toContain("KHR_materials_dispersion");
   expect(a.material.dispersion).toBe(0.82);
+  expect(document.extensionsUsed).toContain(
+    "KHR_materials_diffuse_transmission",
+  );
+  expect(a.material.diffuseTransmission).toBe(0.7);
+  expect(a.material.diffuseTransmissionColor).toEqual([0.125, 0.5, 1]);
+  expect(a.material.diffuseTransmissionMap).toBe(a.material.normalMap);
+  expect(a.material.diffuseTransmissionColorMap).toBe(a.material.map);
+  expect(a.material.textureTransformRows?.[147]).toBe(1);
+  expect(a.material.textureTransformRows?.[138]).toBeCloseTo(0.125);
   expect(a.material.thickness).toBe(0.85);
   expect(a.material.attenuationDistance).toBe(2.5);
   expect(a.material.attenuationColor).toEqual([0, 0.45, 0.9]);
