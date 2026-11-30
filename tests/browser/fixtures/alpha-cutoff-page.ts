@@ -88,9 +88,23 @@ export async function probeAlphaCutoff(backend: "webgl" | "webgpu") {
     return [at(3), at(12)];
   };
   const receiverMaterial = new LitMaterial({ color: [1, 1, 1, 1] });
+  const override = new UnlitMaterial({ color: [0, 1, 0, 1] });
   const picking = renderer.createPickingService();
   try {
     const masked = await samples();
+    scene.overrideMaterial = override;
+    const overridden = await samples();
+    picking.update(scene, view);
+    const overridePick = await picking.pick({
+      viewport: view,
+      ndcX: -0.5,
+      ndcY: 0,
+    });
+    frontMaterial.allowOverride = false;
+    const protectedFront = await samples();
+    scene.overrideMaterial = null;
+    const restored = await samples();
+    frontMaterial.allowOverride = true;
     picking.update(scene, view);
     const left = await picking.pick({ viewport: view, ndcX: -0.5, ndcY: 0 });
     const right = await picking.pick({ viewport: view, ndcX: 0.5, ndcY: 0 });
@@ -193,6 +207,10 @@ export async function probeAlphaCutoff(backend: "webgl" | "webgpu") {
     const transformed = await samples();
     const transformedPick = await picks();
     return {
+      overridden,
+      protectedFront,
+      restored,
+      overridePickedFront: overridePick.nodeId === front.id,
       transformed,
       transformedPick,
       mirrored,
@@ -217,6 +235,7 @@ export async function probeAlphaCutoff(backend: "webgl" | "webgpu") {
       picked: [left.nodeId === back.id, right.nodeId === front.id],
     };
   } finally {
+    override.dispose();
     picking.dispose();
     receiverMaterial.dispose();
     geometry.dispose();

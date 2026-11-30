@@ -86,6 +86,9 @@ jobs:
           bun run graph:duplicates
           bun run graph:test
 
+      - name: Cross-package test suites
+        run: bun run test:suites
+
       - name: Build API docs
         run: bun run docs
 
@@ -118,9 +121,6 @@ jobs:
       - name: Unit test coverage thresholds
         run: bun run coverage
 
-      - name: Cross-package test suites
-        run: bun run test:suites
-
   browser:
     name: Browser tests (${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
@@ -149,7 +149,7 @@ jobs:
 
       - name: Browser test
         timeout-minutes: 20
-        run: bun run test:browser --shard=${{ matrix.shard }}/3
+        run: node tools/ci/browser-shard.mjs ${{ matrix.shard }}
 
       - name: Check bundle size
         if: matrix.shard == 1
