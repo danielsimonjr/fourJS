@@ -164,6 +164,13 @@ export {
   type RoundedBoxGeometryOptions,
 } from "./rounded-box.js";
 
+export {
+  unwrapUVs,
+  type UvAtlasInput,
+  type UvAtlasOptions,
+  type UvAtlas,
+  type UvAtlasMesh,
+} from "./unwrap-uvs.js";
 export { splitMeshEdges } from "./split-edges.js";
 export { creasedNormalsGeometry } from "./creased-normals.js";
 export { computeTangents } from "./tangent-frames.js";
