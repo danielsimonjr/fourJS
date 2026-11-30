@@ -256,9 +256,9 @@ export function registerTextureUploadTest(): void {
     expect([...result.formats].sort()).toEqual(result.expected.sort());
     expect(result.error).toBe(0);
     for (const { format, values } of result.arrayReads) {
-      expect(values, format).toHaveLength(4);
+      expect(values, format).toHaveLength(8);
       for (const [i, rgba] of values.entries()) {
-        const green = i === 1 || i === 2;
+        const green = i === 1 || i === 2 || i === 6 || i === 7;
         expect(rgba[green ? 1 : 0], format).toBeGreaterThan(249);
         expect(rgba[green ? 0 : 1], format).toBeLessThan(5);
         expect(rgba[3], format).toBe(255);

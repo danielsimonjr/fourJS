@@ -118,6 +118,9 @@ export class Transform {
    */
   matrixAutoUpdate = true;
 
+  /** Controls whether scene resolution derives the world matrix from the local matrix and parent. */
+  matrixWorldAutoUpdate = true;
+
   /**
    * Version stamp the resolver writes after resolving
    * {@link Transform.worldMatrix}, so callers can tell a resolved world matrix
