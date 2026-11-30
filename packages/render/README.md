@@ -63,7 +63,7 @@ Call `setEnvironmentLight(scene, cubeTexture, intensity)` to light standard mate
 
 To use a Radiance panorama, pass the decoded image to `equirectangularToCube` from `@fourjs/assets`, then pass its result to `createRadianceCube` from `@fourjs/render`. The texture stores six filterable, linear RGBA16F faces. Finite components retain values above one up to 65,504. Supply `{ mipmaps: true }` as the second argument to generate mipmaps.
 
-Use `setCubeBackground(scene, cubeTexture)` separately to show a sky. Either assignment can use its own texture and can be cleared with `null`. The caller owns both textures.
+Use `setCubeBackground(scene, cubeTexture, { intensity, rotation, blurriness })` to show a sky. Intensity scales linear RGB and defaults to one. Rotation takes world-space Euler angles in radians, with optional axis order (default XYZ). Blurriness ranges from zero to one. Both GPU backends sample authored GGX radiance levels when available and filter raw cube directions across face boundaries otherwise. The controls apply to this render root and leave material environment lighting independent. Either assignment can use its own texture and can be cleared with `null`. The caller owns both textures.
 
 Texture sources accept independent `wrapS`, `wrapT` and `wrapR` address modes. Each axis defaults to the existing `wrap` setting. UVs can repeat across one axis while clamping or mirroring across another.
 
@@ -175,6 +175,14 @@ Create one `AfterimagePass(damp)` per independent view. After drawing the curren
 
 `setBoxFromObject(box, root)` replaces a world-space Box3 with the bounds of the root and its descendants. `expandBoxByObject(box, root)` adds the subtree to the existing box. Both include geometry on hidden nodes and hidden batch instances. The default transforms cached local boxes. Pass `true` as the third argument for tighter bounds computed from individual posed vertices. Skinning and morphing follow the current pose in either mode.
 
+### Lens flares
+
+Add a `Lensflare` to a scene or light and attach `LensflareElement` textures. Render the camera view into a target with `depthTexture: true`, then execute the passes returned by `createLensflarePasses({ flare, view, source, target })` in order. Both native GPU backends use their registered node-material pipeline. The camera view and source dimensions determine each element’s framebuffer-pixel size. The distance runs from the source at 0 through the viewport center at 0.5 to the opposite side at 1.
+
+The flare samples nine scene-depth positions across a 16-pixel source footprint. Occluders progressively dim every element. Sources outside the view or too close to its edge to fit the footprint contribute no light. Source movement, tint, size, distance and texture updates apply on the next draw. Rebuild the pass list after adding or removing elements. To draw several flare sources in one view, pass their array as `flare`. Each source groups up to six elements per pass. Two passes require one intermediate color target. Longer chains reuse two in alternation. The caller owns textures and intermediate targets.
+
 ### Atmospheric sky
 
 `new AtmosphericSky({ sunPosition: [1, 0.25, -1] })` bakes Y-up daylight scattering into a linear RGBA16F cube. Pass `sky.texture` to `setCubeBackground` or `setEnvironmentLight`. Use `sky.update({ turbidity, rayleigh, mieCoefficient, mieDirectionalG })` when the weather or sun changes. Existing scene bindings see the refreshed texture. An overhead sun is the default. A sun position below the horizon also controls twilight fade through its height, as in r187. Set `showSunDisc: false` for diffuse lighting, or increase `faceSize` to resolve the small solar disc between texel centers. Call `sky.dispose()` to release the cube.
+
+Cloud banks use four drifting gradient-noise octaves. Set `cloudCoverage` to zero for a clear sky. Adjust `cloudScale`, `cloudDensity`, `cloudElevation` and `cloudSpeed` to shape the layer. Call `sky.update({ time: elapsedSeconds })` to bake a new cloud frame into the existing cube. Smaller face sizes reduce CPU work during animation. The default `cloudOccludesSunDisc: true` follows r187 SkyMesh's direct-disc attenuation. Set it to false for r187 Sky's brighter disc beneath cloud.

@@ -22,12 +22,18 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 */
 import { Vector3 } from "@fourjs/math";
+import {
+  cloudDefaults,
+  cloudDaylight,
+  sampleAtmosphericCloud,
+  type AtmosphericCloudParameters,
+} from "./atmospheric-clouds.js";
 import { cubeFaceRay } from "./cube-face-ray.js";
 import { encodeFloat16 } from "./float16.js";
 import { Texture } from "./texture.js";
 
-/** Parameters for the clear-sky Preetham daylight model used by r187 Sky and SkyMesh. */
-export interface AtmosphericSkyParameters {
+/** Parameters for cloud cover and the Preetham daylight model used by r187 Sky and SkyMesh. */
+export interface AtmosphericSkyParameters extends AtmosphericCloudParameters {
   /** World-space sun position above or below the Y-up horizon. Magnitude affects the twilight fade. */
   readonly sunPosition?: readonly [number, number, number];
   readonly turbidity?: number;
@@ -38,6 +44,7 @@ export interface AtmosphericSkyParameters {
   readonly showSunDisc?: boolean;
 }
 const defaults = {
+  ...cloudDefaults,
   sunPosition: [0, 1, 0] as const,
   turbidity: 2,
   rayleigh: 1,
@@ -104,6 +111,16 @@ export class AtmosphericSky {
       throw new RangeError(
         "Invalid atmospheric scattering parameters or sun position.",
       );
+    if (
+      ![next.cloudCoverage, next.cloudElevation].every(
+        (v) => Number.isFinite(v) && v >= 0 && v <= 1,
+      ) ||
+      ![next.cloudScale, next.cloudDensity].every(
+        (v) => Number.isFinite(v) && v >= 0,
+      ) ||
+      !Number.isFinite(next.time * next.cloudSpeed)
+    )
+      throw new RangeError("Invalid atmospheric cloud parameters.");
     const sunX = sx / length,
       sunY = sy / length,
       sunZ = sz / length;
@@ -122,6 +139,8 @@ export class AtmosphericSky {
     const twilight = Math.min(1, (1 - sunY) ** 5);
     const dir = new Vector3(),
       size = this.texture.width;
+    const cloud = { alpha: 0, light: 0 },
+      daylight = cloudDaylight(sunY);
     let offset = 0;
     for (let face = 0; face < 6; face++)
       for (let y = 0; y < size; y++)
@@ -154,6 +173,7 @@ export class AtmosphericSky {
           const disc = showSunDisc
             ? Math.min(1, Math.max(0, (cosine - 0.9999566769464484) * 50000))
             : 0;
+          sampleAtmosphericCloud(cloud, dir, cosine, next);
           for (let c = 0; c < 3; c++) {
             const r = betaR[c],
               m = betaM[c],
@@ -166,10 +186,19 @@ export class AtmosphericSky {
             const lin =
               (scattered * (1 - extinction)) ** 1.5 *
               (1 + twilight * (Math.sqrt(scattered * extinction) - 1));
-            const radiance =
-              (lin + 0.1 * extinction) * 0.04 +
-              760 * disc * Math.min(sunE * extinction, 80) +
-              ambient[c];
+            const solarDisc = 760 * disc * Math.min(sunE * extinction, 80);
+            const skyAmbient = lin * 0.04 + ambient[c],
+              night = 0.004 * extinction;
+            let radiance = skyAmbient + night + solarDisc;
+            if (cloud.alpha > 0) {
+              const cloudColor =
+                (skyAmbient + sunE * extinction * 0.0088 * cloud.light) *
+                daylight;
+              radiance -=
+                cloud.alpha *
+                (night + (next.cloudOccludesSunDisc ? solarDisc : 0));
+              radiance += cloud.alpha * extinction * (cloudColor - radiance);
+            }
             this.words[offset++] = encodeFloat16(Math.min(65504, radiance));
           }
           this.words[offset++] = 0x3c00;
