@@ -101,6 +101,10 @@ storage, including voxel grids, face records and mesh streams. Palette index
 remapping (IMAP) is unsupported. Material definitions, cameras and editor
 metadata are skipped. Surface colors and opacity come from the palette.
 
+## Photometric profiles
+
+`createIesLoader()` reads LM-63 photometric profiles into a linear, peak-normalized float image. X spans the polar angle from 0° to 180°. Azimuth wraps along Y, with one row for rotationally symmetric lamps. The result includes the measured peak in candela and any embedded tilt table.
+
 ## OpenEXR images
 
 `createExrLoader()` imports a version 2, single-part scanline image with
@@ -133,6 +137,10 @@ Pass `MeshoptDecoder` from `meshoptimizer/decoder` as `createGltfLoader({ meshop
 ## glTF Gaussian splats
 
 Pass `{ gaussianSplats: decodeGltfGaussianSplats }` to `createGltfLoader` for `KHR_gaussian_splatting` ellipse primitives. Each decoded primitive exposes local covariance, RGBA, the authored Rec.709 display encoding and unquantized RGB spherical harmonics through degree three. `instantiateGltf` builds a native `GaussianSplatMesh`; call its `updateSplats(camera, width, height, depthRange)` before drawing each camera view. An optional extension falls back to ordinary points when the decoder is omitted.
+
+## glTF height maps
+
+The glTF loader supports `EXT_materials_bump`, including signed bump factors and transformed texture coordinates. An authored tangent-space normal texture takes precedence when the material specifies both.
 
 ## glTF WebP and AVIF images
 
@@ -249,6 +257,10 @@ material IDs retain the object tint or the original AMF loader's default blue.
 The loader bounds input with `maximumBytes` and cumulative decoded storage with
 `maximumDecodedBytes`. Constellations, textures, composite materials and curved
 edges are unsupported.
+
+## TIFF images
+
+`createTiffTextureLoader()` reads the first image of classic TIFF files. It supports tiled and stripped storage, separate planes, grayscale, RGB, palette and CMYK pixels, associated alpha, and 1–16-bit unsigned integer samples. Raw, PackBits, LZW and Deflate blocks are supported, including horizontal prediction and image orientation.
 
 ## DDS textures
 

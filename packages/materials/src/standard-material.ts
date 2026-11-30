@@ -203,6 +203,8 @@ export interface StandardMaterialOptions extends MaterialOptions {
   clearcoatNormalMapFlipY?: boolean;
   /** Invert the normal texture’s green component for a downward-V tangent basis. */
   normalMapFlipY?: boolean;
+  /** Interpret the red channel of the normal texture as a scalar height field. */
+  heightMapped?: boolean;
   /** Signed XY scale of the coat normal, defaulting to one. */
   clearcoatNormalScale?: number;
 
@@ -498,6 +500,7 @@ export class StandardMaterial extends Material {
   #normalScale: number;
   #clearcoatNormalMapFlipY: boolean;
   #normalMapFlipY: boolean;
+  #heightMapped: boolean;
   #clearcoatNormalScale: number;
   #occlusionStrength: number;
 
@@ -571,6 +574,7 @@ export class StandardMaterial extends Material {
     this.#alphaCutoff = checkedAlphaCutoff(options.alphaCutoff ?? null);
     this.#normalMap = options.normalMap ?? null;
     this.#occlusionMap = options.occlusionMap ?? null;
+    this.#heightMapped = options.heightMapped ?? false;
     this.#normalMapFlipY = options.normalMapFlipY ?? false;
     this.#clearcoatNormalMapFlipY = options.clearcoatNormalMapFlipY ?? false;
     this.#normalScale = requireFiniteScalar(
@@ -1091,6 +1095,14 @@ export class StandardMaterial extends Material {
 
   set normalScale(value: number) {
     this.#normalScale = requireFiniteScalar("normalScale", value);
+    this.markDirty();
+  }
+  /** Perturb surface normals using red-channel height differences scaled by normalScale. */
+  get heightMapped(): boolean {
+    return this.#heightMapped;
+  }
+  set heightMapped(value: boolean) {
+    this.#heightMapped = value;
     this.markDirty();
   }
   /** Reverses the green component of the base normal texture. */
