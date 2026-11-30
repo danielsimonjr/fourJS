@@ -1,3 +1,4 @@
+import { createGraphicsAvailabilityMessage } from "fourJS/diagnostics";
 import { probeWebgl2Context } from "@fourjs/render-webgl";
 import { probeWebgpuAdapter } from "@fourjs/render-webgpu";
 import WebGL from "three/addons/capabilities/WebGL.js";
@@ -15,4 +16,19 @@ const reference = [
   WebGL.isColorSpaceAvailable("display-p3"),
   WebGPU.isAvailable(),
 ];
-document.body.textContent = JSON.stringify({ native, reference });
+const messages = [
+  createGraphicsAvailabilityMessage(document, "webgl2", "adapter"),
+  createGraphicsAvailabilityMessage(document, "webgpu"),
+];
+const upstreamMessages = [
+  WebGL.getWebGL2ErrorMessage(),
+  WebGPU.getErrorMessage(),
+];
+const labels = (items: HTMLElement[]) =>
+  items.map((el) => el.querySelector("a")?.textContent);
+document.body.textContent = JSON.stringify({
+  native,
+  reference,
+  messages: labels(messages),
+  upstreamMessages: labels(upstreamMessages),
+});

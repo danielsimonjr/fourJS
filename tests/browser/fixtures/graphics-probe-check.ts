@@ -32,9 +32,15 @@ export function registerGraphicsProbeTest(requireWebgpu: boolean) {
     );
     await page.goto("https://probe.test/");
     await expect(page.locator("body")).toContainText("reference");
-    const { native, reference } = JSON.parse(
+    const { native, reference, messages, upstreamMessages } = JSON.parse(
       await page.locator("body").innerText(),
-    ) as { native: boolean[]; reference: boolean[] };
+    ) as {
+      native: boolean[];
+      reference: boolean[];
+      messages: string[];
+      upstreamMessages: string[];
+    };
+    expect(messages).toEqual(upstreamMessages);
     expect(native).toEqual(reference);
     expect(native[0]).toBe(true);
     expect(native[1]).toBe(true);
