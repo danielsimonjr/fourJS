@@ -185,6 +185,8 @@ export type ShaderNode =
   | {
       readonly kind: "texture";
       readonly integer?: "sint" | "uint";
+      /** Read one unfiltered texel at integer coordinates and an explicit mip level. */
+      readonly load?: true;
       readonly dimension?: ShaderTextureReflection["dimension"];
       readonly name: string;
       readonly uv: ShaderNodeId;
@@ -957,6 +959,20 @@ function analyzeGraph(
               "(letter first, no double underscore, at most 64 characters)",
           );
         }
+        if (
+          node.load !== undefined &&
+          (node.load !== true ||
+            graph.domain !== "surface" ||
+            (node.dimension ?? "2d") !== "2d" ||
+            node.integer !== undefined ||
+            node.level === undefined ||
+            node.grad !== undefined ||
+            node.bias !== undefined)
+        )
+          refuse(
+            index,
+            "texel loads require a 2D surface texture with an explicit mip level",
+          );
         if (
           node.integer !== undefined &&
           (!(node.integer === "sint" || node.integer === "uint") ||
