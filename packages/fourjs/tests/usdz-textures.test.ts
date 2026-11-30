@@ -254,3 +254,40 @@ it("ships a single-channel image with opaque alpha and zero green/blue", () => {
   texture.dispose();
   geometry.dispose();
 });
+
+it("caps packaged PNG dimensions and preserves texel channels in narrow images", () => {
+  for (const [width, height] of [
+    [6, 2],
+    [2, 6],
+    [6, 1],
+    [1, 6],
+    [2, 2],
+  ]) {
+    const data = Uint8Array.from({ length: width * height * 4 }, (_, i) => i);
+    const map = new Texture({ width, height, data });
+    const mesh = new Mesh(boxGeometry(), new StandardMaterial({ map }));
+    const bytes = unzip(exportMeshSceneUsdz(mesh, { maxTextureSize: 2 })).get(
+      "textures/image0.png",
+    )!;
+    const view = new DataView(bytes.buffer, bytes.byteOffset);
+    const w = view.getUint32(16),
+      h = view.getUint32(20);
+    expect([w, h]).toEqual([width >= height ? 2 : 1, height >= width ? 2 : 1]);
+    const expected: number[] = [];
+    for (let y = 0; y < h; y++) {
+      expected.push(0);
+      for (let x = 0; x < w; x++) {
+        const offset =
+          4 *
+          (Math.floor(((h - y - 0.5) * height) / h) * width +
+            Math.floor(((x + 0.5) * width) / w));
+        expected.push(...data.subarray(offset, offset + 4));
+      }
+    }
+    expect(scanlines(bytes)).toEqual(expected);
+  }
+  for (const maxTextureSize of [0, 1.5, Infinity])
+    expect(() => exportMeshSceneUsdz(new Group(), { maxTextureSize })).toThrow(
+      /maxTextureSize/,
+    );
+});
