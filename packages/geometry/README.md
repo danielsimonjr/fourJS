@@ -224,3 +224,5 @@ All three exporters intersect each submitted draw with the geometry’s `drawRan
 For a direct OBJ export, pass an array of names as `ObjMesh.material` to emit the corresponding `usemtl` records. For direct PLY and STL exports, pass the selected `GeometryGroup` records as `groups`. PLY writes the local slot number as a per-face unsigned `material_index`; the native loader returns one `materialIndices` entry per decoded triangle. Binary and ASCII STL carry the submitted facets without material assignments.
 
 `BufferAttribute.getComponent(index, component)` and `getX/Y/Z/W(index)` decode individual scalars with the stream's integer normalization. Spatial queries can use these readers directly on packed positions.
+
+Use `packUnsignedNormals(normals, "cartesian" | "angles")` for Three.js DEFAULT byte triples or ANGLES word pairs. Both take unit directions. `unpackUnsignedNormals` restores unit vectors. For zero normals, use `packOctNormals`. `quantizeUvs` uses a fixed signed-unit range for UVs within [-1, 1] and fits each axis separately for tiled coordinates. Decode either result with `dequantizeAttribute`.
