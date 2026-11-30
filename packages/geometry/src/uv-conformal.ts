@@ -23,6 +23,7 @@
  * THE SOFTWARE.
  */
 import { Vector3 } from "@fourjs/math";
+/** Measures a triangle in a local basis aligned with its first edge. */
 export function triangleFrame(positions: Vector3[], triangle: number[]) {
   const [a, b, c] = triangle.map((i) => positions[i]);
   const ab = new Vector3().subVectors(b, a),
@@ -34,6 +35,7 @@ export function triangleFrame(positions: Vector3[], triangle: number[]) {
 
 // Least squares conformal maps, solved with Jacobi-preconditioned conjugate gradients.
 // Two pinned vertices remove the similarity null modes. Returns null on failure.
+/** Computes a least-squares conformal map with two pinned vertices. */
 export function solveLSCM(
   positions: Vector3[],
   triangles: number[][],

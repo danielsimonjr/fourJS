@@ -1,5 +1,6 @@
 import {
   CpuSkinning,
+  type BufferGeometry,
   unwrapUVs,
   type UvAtlas,
   type UvAtlasOptions,
@@ -14,7 +15,7 @@ export function unwrapMeshUVs(
   options: UvAtlasOptions = {},
 ): UvAtlas | null {
   resolveWorldTransforms(root);
-  const meshes: Mesh[] = [],
+  const meshes: { geometry: BufferGeometry }[] = [],
     inputs: UvAtlasInput[] = [];
   root.traverse((node) => {
     if (!(node instanceof Mesh) || node.bindGeometry.mode !== "triangles")

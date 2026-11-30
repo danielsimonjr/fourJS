@@ -11,6 +11,7 @@ import {
   unwrapUVs,
   torusGeometry,
   type UvAtlas,
+  liveGeometryCount,
 } from "../src/index.js";
 
 function square() {
@@ -214,4 +215,63 @@ it("excludes degenerate faces, rejects invalid settings and accepts empty geomet
   ).toThrow();
   mesh.dispose();
   expect(() => unwrapUVs(mesh)).toThrow();
+});
+
+it("splits a folded-over spiral ribbon into nonoverlapping charts", () => {
+  const positions: number[] = [],
+    indices: number[] = [];
+  for (let i = 0; i <= 20; i++) {
+    const a = (i * Math.PI) / 6,
+      z = i * 0.0005;
+    for (const r of [1, 2]) positions.push(r * Math.cos(a), r * Math.sin(a), z);
+    if (i > 0) {
+      const v = 2 * i;
+      indices.push(v - 2, v - 1, v + 1, v - 2, v + 1, v);
+    }
+  }
+  const ribbon = new BufferGeometry({
+    positions: Float32Array.from(positions),
+    indices: Uint16Array.from(indices),
+  });
+  const atlas = unwrapUVs(ribbon, { resolution: 128, padding: 1 })!;
+  expect(atlas.charts.length).toBeGreaterThan(1);
+  expect(atlas.warnings.excludedFaces).toBe(0);
+  expect(occupancy(atlas)).toBeGreaterThan(0.15);
+});
+it("drops charts collapsed by Float32 packing while preserving subtexel diagnostics", () => {
+  const mesh = square();
+  const atlas = unwrapUVs(
+    [
+      { geometry: mesh },
+      { geometry: mesh, transform: new Matrix4().makeScale(1e-12, 1e-12, 1) },
+    ],
+    { resolution: 64, padding: 2, texelsPerUnit: 20 },
+  )!;
+  expect(atlas.charts).toHaveLength(1);
+  expect(atlas.warnings.excludedFaces).toBe(2);
+  expect(atlas.meshes[1].faceCharts).toEqual(new Int32Array([-1, -1]));
+  const tiny = unwrapUVs(
+    [{ geometry: mesh, transform: new Matrix4().makeScale(0.001, 0.001, 1) }],
+    { resolution: 64, texelsPerUnit: 1 },
+  )!;
+  expect(tiny.warnings.tinyFaces).toBe(2);
+  mesh.uvs!.fill(0);
+  const repaired = unwrapUVs(mesh, {
+    mode: "normal",
+    useInputUVs: true,
+    resolution: 64,
+    padding: 1,
+  })!;
+  expect(repaired.warnings.excludedFaces).toBe(0);
+  expect(occupancy(repaired)).toBeGreaterThan(0.15);
+});
+
+it("releases earlier output meshes when a later source contains an invalid edited attribute", () => {
+  const a = square(),
+    b = square();
+  b.colors = new Float32Array(16);
+  b.colors[0] = Infinity;
+  const before = liveGeometryCount();
+  expect(() => unwrapUVs([{ geometry: a }, { geometry: b }])).toThrow();
+  expect(liveGeometryCount()).toBe(before);
 });

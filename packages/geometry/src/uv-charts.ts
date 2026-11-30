@@ -25,6 +25,7 @@
 import { Box2, Vector2, Vector3 } from "@fourjs/math";
 import type { BufferGeometry } from "./buffer-geometry.js";
 import { solveLSCM, triangleFrame } from "./uv-conformal.js";
+/** Distortion limits and atlas scale shared by the chart solvers. */
 export interface ChartSettings {
   mode: "normal" | "lightmap";
   useInputUVs: boolean;
@@ -33,6 +34,7 @@ export interface ChartSettings {
   resolution: number;
   padding: number;
 }
+/** The original triangle, its welded corners and adjacent face IDs. */
 export interface AtlasFace {
   vertices: number[];
   welds: number[];
@@ -41,6 +43,7 @@ export interface AtlasFace {
   ignored: boolean;
   neighbors: number[];
 }
+/** World-space chart topology and face assignments for one source mesh. */
 export interface AtlasRecord {
   geometry: BufferGeometry;
   points: Vector3[];
@@ -48,6 +51,7 @@ export interface AtlasRecord {
   vertexKeys: (number | string)[];
   faceCharts: Int32Array;
 }
+/** A connected surface patch with its parameterization and packed pixel rectangle. */
 export interface Chart {
   record: AtlasRecord;
   faces: number[];
@@ -62,6 +66,7 @@ export interface Chart {
   dropped: Set<number>;
   box: { x: number; y: number; width: number; height: number };
 }
+/** Collects connected face patches within the angular limit of each seed. */
 export function growCharts(
   record: AtlasRecord,
   settings: ChartSettings,
@@ -101,6 +106,7 @@ export function growCharts(
   return charts;
 }
 
+/** Assigns a planar or conformal map to a patch, subdividing distorted islands. */
 export function parameterize(
   record: AtlasRecord,
   faces: number[],
@@ -225,6 +231,7 @@ export function parameterize(
   });
 }
 
+/** Bisects an island and parameterizes each resulting connected component. */
 export function splitFaces(
   record: AtlasRecord,
   faces: number[],
@@ -305,7 +312,7 @@ function checkChart(
   return { area, maxStretch };
 }
 
-export function cross2(a: number[], b: number[], c: number[]): number {
+function cross2(a: number[], b: number[], c: number[]): number {
   return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
 }
 
@@ -431,6 +438,7 @@ function alignChart(uv: number[][]): void {
   }
 }
 
+/** Tests packed Float32 UVs and records any faces too small to survive rounding. */
 export function validateFloat32Chart(
   chart: Chart,
   settings: ChartSettings,

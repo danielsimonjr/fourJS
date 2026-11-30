@@ -1,3 +1,4 @@
+/*! Mesh chart topology and seam mapping adapted from Three.js r187. Copyright © 2010–2026 three.js authors. MIT license and permission notice in uv-charts.ts. */
 import { Vector3, type Matrix4 } from "@fourjs/math";
 import { BufferGeometry, copyGeometryStreams } from "./buffer-geometry.js";
 import { createIndices } from "./primitive-support.js";
@@ -349,7 +350,14 @@ export function unwrapUVs(
       if (area * resolution ** 2 < 0.01) tinyFaces++;
     }),
   );
-  const meshes = records.map((record) => rebuild(record, charts, attribute));
+  const meshes: UvAtlasMesh[] = [];
+  try {
+    for (const record of records)
+      meshes.push(rebuild(record, charts, attribute));
+  } catch (error) {
+    for (const mesh of meshes) mesh.geometry.dispose();
+    throw error;
+  }
   const excludedFaces = records.reduce(
     (sum, record) => sum + record.faceCharts.filter((v) => v === -1).length,
     0,

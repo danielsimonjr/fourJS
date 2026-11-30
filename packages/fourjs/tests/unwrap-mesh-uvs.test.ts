@@ -31,7 +31,7 @@ it("unwraps current skin and morph poses in world space while retaining bind pos
     padding: 1,
     texelsPerUnit: 5,
   })!;
-  function area(mesh: Mesh) {
+  function area(mesh: { bindGeometry: BufferGeometry }) {
     const g = mesh.bindGeometry,
       uv = g.uvs1!,
       indices = g.indices!;
