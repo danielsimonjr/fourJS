@@ -84,6 +84,11 @@ export class ShaderExpression {
     return this.#builder.textureLod(this, "bias", value);
   }
 
+  /** Samples this texture using explicit spatial gradients in the fragment stage. */
+  grad(dx: ShaderOperand, dy: ShaderOperand): ShaderExpression {
+    return this.#builder.textureLod(this, "grad", dx, dy);
+  }
+
   /** `this + other`. */
   add(other: ShaderOperand): ShaderExpression {
     return this.#builder.binary("add", this, other);
@@ -238,6 +243,21 @@ export class ShaderExpression {
    */
   angle(): ShaderExpression {
     return this.#unary("angle");
+  }
+
+  /** Horizontal fragment derivative, component by component. */
+  dFdx(): ShaderExpression {
+    return this.#unary("dFdx");
+  }
+
+  /** Vertical fragment derivative in bottom-up screen coordinates. */
+  dFdy(): ShaderExpression {
+    return this.#unary("dFdy");
+  }
+
+  /** Sum of the absolute horizontal and vertical fragment derivatives. */
+  fwidth(): ShaderExpression {
+    return this.#unary("fwidth");
   }
 
   #unary(op: ShaderUnaryOp): ShaderExpression {
@@ -493,18 +513,26 @@ export class ShaderGraphBuilder {
    */
   textureLod(
     sample: ShaderExpression,
-    mode: "level" | "bias",
-    value: ShaderOperand,
+    ...[mode, value, dy]:
+      | [mode: "level" | "bias", value: ShaderOperand]
+      | [mode: "grad", value: ShaderOperand, dy: ShaderOperand]
   ): ShaderExpression {
     const node = this.#nodes[this.expression(sample).nodeId];
     if (node.kind !== "texture")
-      throw new RangeError("Texture level and bias require a texture sample");
+      throw new RangeError("Mip selectors require a texture sample");
     return this.push({
       kind: "texture",
       name: node.name,
       uv: node.uv,
       ...(node.dimension && { dimension: node.dimension }),
-      [mode]: this.expression(value).nodeId,
+      ...(mode === "grad"
+        ? {
+            grad: [
+              this.expression(value).nodeId,
+              this.expression(dy).nodeId,
+            ] as const,
+          }
+        : { [mode]: this.expression(value).nodeId }),
     });
   }
 

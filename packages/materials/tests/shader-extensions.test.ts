@@ -284,3 +284,68 @@ describe("shader texture mip sampling", () => {
     expect(() => c.graph()).toThrow("vertex stage");
   });
 });
+
+describe("explicit texture gradients", () => {
+  it.each(["2d", "array", "cube", "3d"] as const)(
+    "checks the spatial width for %s and remaps function parameters",
+    (dimension) => {
+      const spatial =
+        dimension === "2d" || dimension === "array" ? "vec2" : "vec3";
+      const b = new ShaderGraphBuilder();
+      const dx = b.uniform("dx", spatial),
+        dy = b.uniform("dy", spatial);
+      const uv = dimension === "2d" ? b.vec2(0, 0) : b.vec3(0, 0, 0);
+      b.output.color = b.sampler("image", uv, dimension).grad(dx, dy);
+      const fn = new ShaderFunction({
+        name: "sampleGrad",
+        graph: b.graph(),
+        parameters: ["dx", "dy"],
+      });
+      const g = new ShaderGraphBuilder();
+      const a = g.uniform("gradientX", spatial),
+        c = g.uniform("gradientY", spatial);
+      g.output.color = fn.call(g, a, c);
+      const graph = g.graph();
+      expect(graph.nodes[graph.color]).toMatchObject({
+        grad: [a.nodeId, c.nodeId],
+      });
+      const sample = fn.definition.graph.nodes[fn.definition.graph.color];
+      expect(sample.kind === "texture" && Object.isFrozen(sample.grad)).toBe(
+        true,
+      );
+      const invalid = new ShaderGraphBuilder();
+      const coords =
+        dimension === "2d" ? invalid.vec2(0, 0) : invalid.vec3(0, 0, 0);
+      invalid.output.color = invalid
+        .sampler("image", coords, dimension)
+        .grad(
+          spatial === "vec2" ? [0, 0, 0] : [0, 0],
+          spatial === "vec2" ? [0, 0] : [0, 0, 0],
+        );
+      expect(() => invalid.graph()).toThrow(
+        "texture gradient must be " + spatial,
+      );
+      g.output.positionOffset = g.output.color.swizzle("xyz");
+      expect(() => g.graph()).toThrow("vertex stage");
+    },
+  );
+  it("rejects malformed pairs, conflicting level or bias, and invalid node references", () => {
+    const b = new ShaderGraphBuilder();
+    b.output.color = b.sampler("image").grad([1, 0], [0, 1]);
+    const g = b.graph();
+    for (const props of [
+      { grad: [1] },
+      { grad: null },
+      { level: 0 },
+      { bias: 0 },
+      { grad: [0, 999] },
+    ]) {
+      const nodes = g.nodes.map((n, i) =>
+        i === g.color ? { ...n, ...props } : n,
+      );
+      expect(() => analyzeShaderGraph({ ...g, nodes } as ShaderGraph)).toThrow(
+        RangeError,
+      );
+    }
+  });
+});

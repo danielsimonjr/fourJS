@@ -58,28 +58,38 @@ async function probe(gpu: boolean) {
       [0, 0, 1, 1],
       [1, 1, 0, 1],
     ];
-    for (const [mipLevel, clearColor] of colors.entries()) {
-      const slice = new TextureSliceTarget({
-        texture: tex,
-        mipLevel,
-        layer: 0,
-      });
-      const views = [{ ...viewport, clearColor }];
-      if (renderer instanceof WebglRenderer)
-        renderWebglTextureSlice(renderer, scene, views, slice);
-      else renderWebgpuTextureSlice(renderer, scene, views, slice);
-      slice.dispose();
-    }
+    for (const layer of [0, 1])
+      for (const [mipLevel, baseColor] of colors.entries()) {
+        const clearColor =
+          layer === 0 ? baseColor : colors[(mipLevel + 1) % colors.length];
+        const slice = new TextureSliceTarget({
+          texture: tex,
+          mipLevel,
+          layer,
+        });
+        const views = [{ ...viewport, clearColor }];
+        if (renderer instanceof WebglRenderer)
+          renderWebglTextureSlice(renderer, scene, views, slice);
+        else renderWebgpuTextureSlice(renderer, scene, views, slice);
+        slice.dispose();
+      }
     const pixels: number[][] = [];
     for (const choice of [
       "implicit",
       "level",
       "bias",
+      "grad-base",
+      "grad-coarse",
+      "grad-layer",
+      "grad-derivatives",
       "vertex-base",
       "vertex-coarse",
     ] as const) {
       const b = new NodeMaterialBuilder();
-      const sample = b.texture(tex, b.vec3(b.uv(), 0));
+      const sample = b.texture(
+        tex,
+        b.vec3(b.uv(), choice === "grad-layer" ? 1 : 0),
+      );
       if (choice === "vertex-base" || choice === "vertex-coarse") {
         b.output.color = b.vec4(1, 1, 1, 1);
         // Level two is blue. Use blue to move the quad entirely right of center.
@@ -91,6 +101,16 @@ async function probe(gpu: boolean) {
           0,
           0,
         );
+      } else if (choice === "grad-derivatives") {
+        const scaled = b.uv().multiply(2);
+        b.output.color = sample.grad(scaled.dFdx(), scaled.dFdy());
+      } else if (
+        choice === "grad-base" ||
+        choice === "grad-coarse" ||
+        choice === "grad-layer"
+      ) {
+        const step = choice === "grad-base" ? 1 / 16 : 4 / 16;
+        b.output.color = sample.grad([step, 0], [0, step]);
       } else
         b.output.color =
           choice === "implicit"

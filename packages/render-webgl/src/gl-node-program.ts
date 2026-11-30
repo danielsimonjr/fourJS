@@ -243,6 +243,8 @@ function nodeExpression(
         ? VERTEX_ATTRIBUTE_REFERENCES[node.name]
         : VARYING_NAMES[node.name];
     case "texture":
+      if (node.grad)
+        return `textureGrad(s_${node.name}, n${node.uv}, n${node.grad[0]}, n${node.grad[1]})`;
       const lod = node.level ?? node.bias;
       return `${node.level !== undefined ? "textureLod" : "texture"}(s_${node.name}, n${String(node.uv)}${lod !== undefined ? ", n" + String(lod) : ""})`;
     case "modelViewProjection":
