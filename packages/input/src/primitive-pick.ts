@@ -130,7 +130,7 @@ export class PrimitivePickGeometry {
     }
     const ray = this.#ray.set(origin, direction);
     const thresholdSq = this.threshold * this.threshold;
-    const last = points || (loop && end - start > 1) ? end : end - 1;
+    const last = points || loop ? end : end - 1;
     for (let i = start; i < last; i += this.kind === "line-segments" ? 2 : 1) {
       const a = indices?.[i] ?? i;
       const j = points ? i : i + 1 === end ? start : i + 1;
