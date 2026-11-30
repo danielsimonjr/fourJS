@@ -18,6 +18,7 @@ import {
 import { pedestrianGeometry, pedestrianInstances } from "./city-pedestrian.js";
 import { sidewalkGeometry } from "./city-sidewalk.js";
 import { streetTreeGeometry } from "./city-street-tree.js";
+import { cityPropSurface } from "./city-prop-surface.js";
 import { createCityPaving, mapCityPaving } from "./city-paving.js";
 import { createSkyscraper } from "./skyscraper.js";
 
@@ -105,12 +106,33 @@ export function createCity(
     seeds?: readonly number[],
   ) {
     if (!positions.length) return;
-    const geometry = own(build());
+    let geometry = own(build());
+    let propMaterial: Material | undefined;
+    if (
+      surface === "lights" ||
+      surface === "signals" ||
+      surface === "cans" ||
+      surface === "benches" ||
+      surface === "hydrants" ||
+      surface === "trees"
+    ) {
+      propMaterial = materialFor?.(surface, colors[surface]);
+      if (!propMaterial) {
+        const shaded = cityPropSurface(surface, geometry, own);
+        if (geometry !== shaded.geometry) {
+          owned.delete(geometry);
+          geometry.dispose();
+        }
+        geometry = shaded.geometry;
+        propMaterial = shaded.material;
+      }
+    }
     for (let i = 0; i < positions.length; i++) {
       const mesh = own(
         new Mesh(
           geometry,
-          material(surface, paints?.[i] ?? colors[surface], geometry),
+          propMaterial ??
+            material(surface, paints?.[i] ?? colors[surface], geometry),
         ),
       );
       mesh.name = surface;
