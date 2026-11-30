@@ -20,7 +20,7 @@ export function registerOffscreenTest() {
     });
     const result = Array.isArray(bundle) ? bundle[0] : bundle;
     if (!("output" in result)) throw new Error("Missing worker bundle");
-    const fixture = await serveFixture(result.output[0].code);
+    const fixture = await serveFixture(result.output[0].code, true);
     try {
       await page.goto(fixture.url);
       await page.evaluate(() => {
@@ -39,13 +39,30 @@ export function registerOffscreenTest() {
             const canvas = green
               ? undefined
               : document.querySelector("canvas")!.transferControlToOffscreen();
-            return new Promise((resolve) => {
+            const completion = green
+              ? new Int32Array(new SharedArrayBuffer(4))
+              : undefined;
+            return new Promise((resolve, reject) => {
               worker.onmessage = (event) => resolve(event.data);
               worker.onerror = (event) => resolve(event.message);
               worker.postMessage(
-                { canvas, size, green, backend },
+                { canvas, size, green, backend, completion },
                 canvas ? [canvas] : [],
               );
+              if (completion) {
+                // The main thread cannot dispatch events until the worker signals frame completion.
+                const deadline = performance.now() + 5000;
+                while (Atomics.load(completion, 0) === 0) {
+                  if (performance.now() >= deadline) {
+                    reject(
+                      new Error(
+                        "Worker did not render while the main thread was busy",
+                      ),
+                    );
+                    break;
+                  }
+                }
+              }
             });
           },
           {
