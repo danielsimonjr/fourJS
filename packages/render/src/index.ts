@@ -614,3 +614,7 @@ export {
   getSceneBackgroundColor,
   setSceneBackgroundColor,
 } from "./scene-background-color.js";
+export {
+  getSceneTextureBackground,
+  setSceneTextureBackground,
+} from "./texture-background.js";
