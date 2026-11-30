@@ -416,3 +416,8 @@ glTF primitive records expose application vertex semantics such as `_TEMPERATURE
 Pass `{part: index}` to `createExrLoader` to select a zero-based scanline or tiled image from a multipart OpenEXR. The default is the first part. Channel-layer selection applies within that part.
 
 For a `deepscanline` or `deeptile` part, the loader reads uncompressed, RLE or ZIPS count and sample streams and returns flat RGBA. It composites premultiplied samples front-to-back in stored order. Empty pixels remain transparent. A selected layer uses its own alpha, then the unqualified A channel if present. A sample with no alpha is opaque. Luminance/chroma reconstruction uses the part’s primary chromaticities for each sample before compositing.
+
+VRML97 `PixelTexture` accepts packed decimal or hexadecimal `SFImage` texels. One through
+four components expand to bottom-row-first RGBA8, preserving intensity and alpha channels.
+The loader checks dimensions, component ranges, texel count and the decoded-byte budget before
+allocating the image. `USE` retains shared image identity.

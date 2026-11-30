@@ -672,7 +672,8 @@ function intersectCandidates(
       };
       const world = viewNode.worldMatrixForView?.(viewer, model) ?? model;
       const primitives = exact ? pickable.primitives : undefined;
-      if (!passesBroadPhase(world, min, max, primitives?.threshold)) continue;
+      if (!passesBroadPhase(world, min, max, primitives?.broadPhasePadding))
+        continue;
       if (primitives) {
         count = primitives.intersect(
           pickable,
@@ -681,6 +682,7 @@ function intersectCandidates(
           rayDirection,
           out,
           count,
+          viewer,
         );
         continue;
       }

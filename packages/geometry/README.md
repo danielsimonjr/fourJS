@@ -232,3 +232,7 @@ Use `packUnsignedNormals(normals, "cartesian" | "angles")` for Three.js DEFAULT 
 `mergeGroups(geometry)` consolidates material groups into one indexed range per material. It retains overlapping draws and all vertex streams. It applies the current draw range before reordering the indices and resets that range to cover the result.
 
 `await simplifyGeometryByVertexCount(mesh, removeCount)` implements the r187 `SimplifyModifier` vertex-removal budget. It welds nonindexed triangles, loads meshoptimizer when invoked, and weights normals and UVs during edge selection. The returned indexed mesh drops unused vertices and compacts its built-in and named vertex streams together. Mesh topology can limit the achievable reduction. The modifier treats the full triangle stream as one mesh, as r187 does. Use `simplifyGeometry(mesh, targetTriangles)` for the native boundary-preserving triangle-budget algorithm.
+
+### Weighted surface sampling
+
+Pass a vertex attribute name as the third argument to `new MeshSurfaceSampler(geometry, random, "density")` to bias sampling by its decoded first component. Each triangle contributes its area times the mean density at its vertices. Mark the attribute dirty after editing its storage. The next sample refreshes the distribution. External per-vertex weight arrays are also supported via the same argument and require an explicit `rebuild()` after edits.

@@ -1,11 +1,11 @@
 import { expect, it } from "vitest";
-import { planeGeometry } from "@fourjs/geometry";
+import { planeGeometry, type BufferGeometry } from "@fourjs/geometry";
 import {
   NodeMaterial,
   StandardMaterial,
   UnlitMaterial,
 } from "@fourjs/materials";
-import { Group, OrthographicCamera, Scene } from "@fourjs/scene";
+import { Group, MorphWeights, OrthographicCamera, Scene } from "@fourjs/scene";
 import {
   Mesh,
   MotionVectorPass,
@@ -105,4 +105,68 @@ it("rejects incomplete capture targets and accepts distinct histories for one ca
   target.dispose();
   expect(() => run(target)).toThrow(/live/);
   pass.dispose();
+});
+
+it("keeps completed morph poses independent of failed frames and releases its scratch geometry", () => {
+  const shape = planeGeometry(),
+    material = new UnlitMaterial();
+  shape.positions1 = shape.positions.map((v, i) => (i % 3 === 0 ? v + 1 : v));
+  shape.addGroup(0, 3, 0);
+  shape.setDrawRange(1, 4);
+  const m = new Mesh(shape, [material]),
+    scene = new Scene(),
+    camera = new OrthographicCamera(),
+    pass = new MotionVectorPass();
+  scene.add(m, camera);
+  const target = new RenderTarget({
+    width: 4,
+    height: 4,
+    format: "rgba16float",
+  });
+  let fail = false,
+    geom: BufferGeometry = shape,
+    pair: number[] = [];
+  const renderer = {
+    render(s: Scene) {
+      geom = (s.children[0] as Mesh).geometry;
+      pair = [
+        geom.positions[0],
+        geom.getAttribute("previousPosition")?.array[0] ?? NaN,
+      ];
+      if (fail) throw Error("draw failed");
+    },
+  };
+  const capture = () => pass.render(renderer, scene, camera, target);
+  capture();
+  const weights = new MorphWeights([1]);
+  m.addComponent(weights);
+  capture();
+  expect(pair).toEqual([0.5, -0.5]);
+  const scratch = geom;
+  expect(scratch).not.toBe(shape);
+  expect(scratch.groups).toEqual(shape.groups);
+  expect(scratch.drawRange).toEqual(shape.drawRange);
+  weights.weights[0] = 0.25;
+  fail = true;
+  expect(capture).toThrow("draw failed");
+  weights.weights[0] = 0.5;
+  fail = false;
+  capture();
+  expect(pair).toEqual([0, 0.5]);
+  m.removeComponent(weights);
+  capture();
+  expect(pair).toEqual([-0.5, 0]);
+  capture();
+  expect(geom).toBe(shape);
+  const next = planeGeometry();
+  next.positions1 = next.positions.map((v) => v + 1);
+  m.geometry = next;
+  m.addComponent(weights);
+  capture();
+  expect(pair).toEqual([0, 0]);
+  expect(scratch.disposed).toBe(true);
+  const owned = geom;
+  pass.dispose();
+  expect(owned.disposed).toBe(true);
+  expect(shape.disposed || next.disposed || material.disposed).toBe(false);
 });
