@@ -121,10 +121,17 @@ export function parseThreeObject(
     for (const asset of materials.values()) asset.material.dispose();
   }
   try {
+    const shapeDefinitions = new Map<string, Doc>();
+    for (const data of records(source.shapes)) {
+      const shape = doc(data),
+        key = id(shape.uuid);
+      unique(shapeDefinitions, key);
+      shapeDefinitions.set(key, shape);
+    }
     for (const value of records(source.geometries)) {
       const key = id(doc(value).uuid);
       unique(geometries, key);
-      geometries.set(key, parseObjectGeometry(doc(value)));
+      geometries.set(key, parseObjectGeometry(doc(value), shapeDefinitions));
     }
     const materialOptions = {
       ...options,
