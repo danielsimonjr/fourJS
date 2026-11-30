@@ -1,4 +1,4 @@
-import { Texture, TextureComputation } from "@fourjs/render";
+import { RenderTarget, Texture, TextureComputation } from "@fourjs/render";
 import { ShaderGraphBuilder } from "@fourjs/materials";
 import {
   WebglRenderer,
@@ -94,12 +94,67 @@ window.computeTextures = async function (gpu) {
     n.compute(r);
     reference.compute();
   }
+  // Replace only one live generation using external data, keeping its history
+  // and the dependent velocity variable intact.
+  const replacement = seeds(177);
+  n.renderTexture(r, replacement.native, n.target("position"));
+  reference.renderTexture(
+    replacement.upstream,
+    reference.getCurrentRenderTarget(pos),
+  );
+  let copyError = 0,
+    copyCount = 0;
+  async function compareCopy(output, referenceOutput) {
+    const actual = new Float32Array(await r.readPixels(output));
+    const expected = new Float32Array(actual.length);
+    t.readRenderTargetPixels(
+      referenceOutput,
+      0,
+      0,
+      output.width,
+      output.height,
+      expected,
+    );
+    for (let j = 0; j < actual.length; j++) {
+      copyCount++;
+      copyError = Math.max(copyError, Math.abs(actual[j] - expected[j]));
+    }
+  }
+  for (const alternate of [false, true])
+    for (const variable of [pos, vel]) {
+      await compareCopy(
+        n.target(variable.name, alternate),
+        alternate
+          ? reference.getAlternateRenderTarget(variable)
+          : reference.getCurrentRenderTarget(variable),
+      );
+    }
+  n.compute(r);
+  reference.compute();
+  await compareCopy(
+    n.target("velocity"),
+    reference.getCurrentRenderTarget(vel),
+  );
+  const external = new RenderTarget({
+      width: 2,
+      height: 1,
+      format: "rgba16float",
+      depth: false,
+    }),
+    small = reference.createRenderTarget(2, 1);
+  n.renderTexture(r, n.target("velocity").colorTexture, external);
+  reference.renderTexture(reference.getCurrentRenderTarget(vel).texture, small);
+  await compareCopy(external, small);
+  external.dispose();
+  small.dispose();
+  replacement.native.dispose();
+  replacement.upstream.dispose();
   n.dispose();
   p.native.dispose();
   v.native.dispose();
   reference.dispose();
   r.dispose();
   t.dispose();
-  return { maxError, minimum, maximum, comparisons };
+  return { maxError, minimum, maximum, comparisons, copyCount, copyError };
 };
 document.body.dataset.computeTextures = "ready";

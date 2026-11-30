@@ -84,6 +84,7 @@ export { torusKnotGeometry } from "./torus-knot.js";
 export type {
   CapsuleGeometryOptions,
   ExtrudeGeometryOptions,
+  MultiShapeExtrudeGeometryOptions,
   HeightFieldGeometryOptions,
   LatheGeometryOptions,
   Point3D,

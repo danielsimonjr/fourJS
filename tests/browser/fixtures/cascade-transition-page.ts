@@ -122,6 +122,13 @@ export async function probeCascadeFade(backend: "webgl" | "webgpu") {
     nodeReceiver.visible = false;
     sun.shadow.cascadeFade = 0;
     const hard = (await sampleRow(3.75))[8];
+    receiver.visible = false;
+    nodeReceiver.visible = true;
+    const hardNode = [];
+    for (const depth of [1.75, 2.5, 3.75, 4.25])
+      hardNode.push((await sampleRow(depth))[8]);
+    receiver.visible = true;
+    nodeReceiver.visible = false;
     // With the light parallel to the camera, translating the receiver in depth
     // keeps each tile's filter pattern stationary while its blend weight changes.
     sun.shadow.cascadeFade = 0.5;
@@ -156,6 +163,7 @@ export async function probeCascadeFade(backend: "webgl" | "webgpu") {
       values,
       extraValues,
       nodeValues,
+      hardNode,
       hard,
       nearEdge,
       midpoint,

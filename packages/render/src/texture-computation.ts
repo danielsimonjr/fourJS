@@ -28,7 +28,10 @@ interface Variable {
 let seed: ShaderGraph | undefined;
 function seedGraph() {
   const g = new ShaderGraphBuilder("screen");
-  g.output.color = g.sampler("initial");
+  g.output.color = g.sampler(
+    "initial",
+    g.attribute("uv").multiply(g.uniform("extent", "vec2")),
+  );
   return g.graph();
 }
 
@@ -40,8 +43,8 @@ export class TextureComputation {
   private disposed = false;
   private renderer?: ScreenEffectRenderer;
   constructor(
-    width: number,
-    height: number,
+    readonly width: number,
+    readonly height: number,
     definitions: readonly TextureVariable[],
   ) {
     if (!definitions.length)
@@ -115,31 +118,50 @@ export class TextureComputation {
   initialize(renderer: ScreenEffectRenderer): void {
     if (this.disposed) throw new Error("Texture computation is disposed.");
     this.ready = false;
-    for (const v of this.variables.values()) {
-      const input = v.definition.initial;
-      if (
-        "renderTarget" in input ? input.renderTarget.disposed : input.disposed
-      )
-        throw new Error("Initial texture is disposed.");
-      for (const target of v.targets) {
-        const other = v.targets[target === v.targets[0] ? 1 : 0];
-        const pass: EffectRenderPass = {
-          kind: "effect",
-          source: other.colorTexture,
-          target,
-          effect: {
-            kind: "graph",
-            graph: (seed ??= seedGraph()),
-            textures: { initial: input },
-          },
-        };
-        validateEffectRenderPass(pass);
-        renderer.renderEffect(pass);
-      }
-    }
+    for (const v of this.variables.values())
+      for (const target of v.targets)
+        this.renderTexture(renderer, v.definition.initial, target);
     this.index = 0;
     this.ready = true;
     this.renderer = renderer;
+  }
+
+  /** Copies texels to a variable generation or an external target without advancing any kernel.
+   * Sampling uses destination pixel centers divided by the computation dimensions.
+   */
+  renderTexture(
+    renderer: ScreenEffectRenderer,
+    input: Texture | RenderTargetTexture,
+    output: RenderTarget,
+  ): void {
+    if (this.disposed) throw new Error("Texture computation is disposed.");
+    const source = "renderTarget" in input ? input.renderTarget : undefined;
+    if (
+      output.disposed ||
+      ("renderTarget" in input ? input.renderTarget.disposed : input.disposed)
+    )
+      throw new Error("Cannot copy a disposed compute texture.");
+    if (source === output)
+      throw new Error("A texture copy cannot sample its destination.");
+    // A data texture is an additional graph input. The effect API also requires
+    // a distinct primary target, which the kernel never samples.
+    const first = this.variables.values().next().value!.targets;
+    const primary = source ?? (first[0] === output ? first[1] : first[0]);
+    const pass: EffectRenderPass = {
+      kind: "effect",
+      source: primary.colorTexture,
+      target: output,
+      effect: {
+        kind: "graph",
+        graph: (seed ??= seedGraph()),
+        uniforms: {
+          extent: [output.width / this.width, output.height / this.height],
+        },
+        textures: { initial: input },
+      },
+    };
+    validateEffectRenderPass(pass);
+    renderer.renderEffect(pass);
   }
 
   /** Runs all kernels and publishes their outputs together. A failed step leaves current targets intact. */
