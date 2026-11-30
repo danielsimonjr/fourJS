@@ -13,3 +13,7 @@ export {
   type TimelineFrame,
   type TimelineCall,
 } from "./inspector-timeline.js";
+export {
+  InspectorSettings,
+  type InspectorStorage,
+} from "./inspector-settings.js";
