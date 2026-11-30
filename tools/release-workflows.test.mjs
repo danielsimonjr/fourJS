@@ -271,7 +271,7 @@ test("skips the privileged queue only after a successful lookup of a different v
   );
   assert.equal(
     ci.jobs.browser.strategy["max-parallel"],
-    "${{ inputs.release_verification && 2 || 3 }}",
+    "${{ inputs.release_verification && 2 || 4 }}",
   );
   assert.equal(lookup(next, 0), "verified=true\nsuperseded=true");
   assert.equal(lookup(next, 0, "3"), "verified_3=true\nsuperseded_3=true");
@@ -328,7 +328,7 @@ test("browser routing keeps timing, golden and new suites isolated and assigns e
   assert.equal(lanes.length, ci.jobs.browser.strategy.matrix.shard.length);
   assert.deepEqual(
     lanes.map((l) => l.workers),
-    [1, 1, 2],
+    [1, 1, 2, 2],
   );
   const assigned = lanes.flatMap((lane) => lane.files);
   assert.equal(assigned.length, paths.length);
@@ -353,6 +353,10 @@ test("shares measured functional files with solo runners while preserving timing
     "f",
     "g",
     "h",
+    "i",
+    "j",
+    "k",
+    "l",
   ].map((name) => ({ path: `tests/browser/${name}.spec.ts`, count: 1 }));
   const means = Object.fromEntries(files.map((f) => [f.path, 1000]));
   const lanes = browserShards(files, means);

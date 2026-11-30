@@ -28,6 +28,7 @@ export function browserShards(files, means) {
     { workers: 1, files: [], duration: 0, tests: 0 },
     { workers: 1, files: [], duration: 0, tests: 0 },
     { workers: 2, files: [], duration: 0, tests: 0 },
+    { workers: 2, files: [], duration: 0, tests: 0 },
   ];
   const ordered = files
     .map((file) => ({
@@ -67,7 +68,7 @@ export function browserShards(files, means) {
     }
   }
   for (const file of flexible) {
-    // Minimize projected wall time across the existing 1/1/2-worker runners.
+    // Minimize projected wall time across the existing 1/1/2/2-worker runners.
     const finish = (lane) => (lane.duration + file.duration) / lane.workers;
     assign(
       lanes.reduce((best, lane) => (finish(lane) < finish(best) ? lane : best)),
