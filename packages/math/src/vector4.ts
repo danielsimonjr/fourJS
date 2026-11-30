@@ -104,16 +104,12 @@ export class Vector4 {
 
   /** Squared length. Preferred over {@link Vector4.length} for comparisons. */
   lengthSq(): number {
-    return (
-      this.x * this.x + this.y * this.y + this.z * this.z + this.w * this.w
-    );
+    return this.dot(this);
   }
 
   /** Euclidean length over all four components. */
   length(): number {
-    return Math.sqrt(
-      this.x * this.x + this.y * this.y + this.z * this.z + this.w * this.w,
-    );
+    return Math.sqrt(this.lengthSq());
   }
 
   /**
