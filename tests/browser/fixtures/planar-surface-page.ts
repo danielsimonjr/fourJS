@@ -1,7 +1,7 @@
 import { PlanarSurface } from "fourJS";
 import { planeGeometry } from "@fourjs/geometry";
 import { UnlitMaterial } from "@fourjs/materials";
-import { Mesh, RenderTarget } from "@fourjs/render";
+import { Mesh, RenderTarget, Texture } from "@fourjs/render";
 import {
   WebglRenderer,
   registerNodeMaterialPipeline as registerGL,
@@ -18,6 +18,7 @@ import {
 import * as T from "three";
 import { Reflector } from "three/addons/objects/Reflector.js";
 import { Refractor } from "three/addons/objects/Refractor.js";
+import { WaterRefractionShader } from "three/addons/shaders/WaterRefractionShader.js";
 const size = 32,
   extent = 16;
 async function probe(gpu: boolean) {
@@ -47,10 +48,27 @@ async function probe(gpu: boolean) {
   const g = planeGeometry({ width: extent, height: extent }),
     tg = new T.PlaneGeometry(extent, extent);
   const results = [];
-  for (const mode of ["reflection", "refraction"] as const) {
+  const data = Uint8Array.from({ length: 8 * 8 * 4 }, (_, i) => {
+    const x = (i >> 2) % 8,
+      y = i >> 5;
+    return [(x * 101 + y * 59) % 256, (x * 37 + y * 89) % 256, 0, 255][i % 4];
+  });
+  const dudv = new Texture({
+    width: 8,
+    height: 8,
+    data,
+    role: "data",
+    wrap: "repeat",
+    filter: "nearest",
+  });
+  const td = new T.DataTexture(data, 8, 8);
+  td.wrapS = td.wrapT = T.RepeatWrapping;
+  td.needsUpdate = true;
+  for (const mode of ["reflection", "refraction", "dudv"] as const) {
     const color = [0.25, 0.6, 0.8] as const;
     const surface = new PlanarSurface(g, {
-      mode,
+      mode: mode === "dudv" ? "refraction" : mode,
+      ...(mode === "dudv" && { dudvMap: dudv }),
       width: size,
       height: size,
       color,
@@ -62,7 +80,17 @@ async function probe(gpu: boolean) {
       multisample: 0,
     };
     const referenceSurface =
-      mode === "reflection" ? new Reflector(tg, opts) : new Refractor(tg, opts);
+      mode === "reflection"
+        ? new Reflector(tg, opts)
+        : new Refractor(
+            tg,
+            mode === "dudv" ? { ...opts, shader: WaterRefractionShader } : opts,
+          );
+    const waterUniforms =
+      mode === "dudv" && referenceSurface instanceof Refractor
+        ? referenceSurface.material.uniforms
+        : undefined;
+    if (waterUniforms) waterUniforms.tDudv.value = td;
     surface.rotation.set(-Math.SQRT1_2, 0, 0, Math.SQRT1_2);
     referenceSurface.quaternion.set(-Math.SQRT1_2, 0, 0, Math.SQRT1_2);
     const scene = new Scene(),
@@ -99,7 +127,15 @@ async function probe(gpu: boolean) {
     const compare = [];
     const centerColors = [];
     const hook = referenceSurface.onBeforeRender.bind(referenceSurface);
-    for (const x of [0, 0.7]) {
+    let previous: Uint8Array | undefined;
+    let fullFrameError = 0;
+    let changedPixels = 0;
+    for (const frame of [0, 1]) {
+      const x = mode === "dudv" ? 0 : frame * 0.7;
+      if (waterUniforms) {
+        surface.time = frame * 11;
+        waterUniforms.time.value = surface.time;
+      }
       cam.position.set(x, 4, 0);
       tc.position.set(x, 4, 0);
       for (const o of [...objects, ...tObjects]) o.visible = true;
@@ -113,6 +149,17 @@ async function probe(gpu: boolean) {
       const native = new Uint8Array(await r.readPixels(nt)),
         upstream = new Uint8Array(size * size * 4);
       t.readRenderTargetPixels(tt, 0, 0, size, size, upstream);
+      let totalError = 0;
+      for (let i = 0; i < native.length; i += 4) {
+        for (let c = 0; c < 3; c++)
+          totalError += Math.abs(native[i + c] - upstream[i + c]);
+      }
+      fullFrameError = Math.max(fullFrameError, totalError / (3 * size * size));
+      if (previous) {
+        for (let i = 0; i < native.length; i += 4)
+          if (Math.abs(native[i] - previous[i]) > 20) changedPixels++;
+      }
+      previous = native;
       let error = 0;
       const colors = new Set<string>();
       let checked = 0;
@@ -151,12 +198,20 @@ async function probe(gpu: boolean) {
         ...native.slice((16 * size + 16) * 4, (16 * size + 16) * 4 + 3),
       ]);
     }
-    results.push({ mode, error: Math.max(...compare), centerColors });
+    results.push({
+      mode,
+      error: Math.max(...compare),
+      centerColors,
+      changedPixels,
+      fullFrameError,
+    });
     for (const obj of objects) obj.material.dispose();
     for (const o of tObjects) o.material.dispose();
     surface.dispose();
     referenceSurface.dispose();
   }
+  td.dispose();
+  dudv.dispose();
   tg.dispose();
   g.dispose();
   nt.dispose();
