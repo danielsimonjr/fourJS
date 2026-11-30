@@ -59,9 +59,9 @@ export function registerCubeBackgroundTest(): void {
             " channel " +
             channel +
             " got " +
-            pixel +
+            pixel.join(",") +
             " expected " +
-            r.oracle[i],
+            r.oracle[i].join(","),
         ).toBeLessThanOrEqual(2);
     expect(r.msaa).toEqual(r.pixels.at(-1));
     expect(r.opaque).toEqual([191, 128, 64, 128]);
