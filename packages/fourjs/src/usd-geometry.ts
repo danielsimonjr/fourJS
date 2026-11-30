@@ -18,6 +18,29 @@ export function usdNumbers(
   return value;
 }
 
+/** Selects the two native UV streams and retains their authored primvar names. */
+export function usdUvPrimvars(prim: UsdPrim): readonly [string, string] {
+  const named: string[] = [];
+  for (const [key, attribute] of prim.properties) {
+    if (
+      key.startsWith("primvars:") &&
+      /^texCoord2[fdh]\[\]$/.test(attribute.typeName)
+    )
+      named.push(key.slice("primvars:".length));
+  }
+  const primary = prim.properties.has("primvars:st")
+    ? "st"
+    : prim.properties.has("primvars:UVMap")
+      ? "UVMap"
+      : (named.find((name) => name !== "st1") ?? "st");
+  return [
+    primary,
+    prim.properties.has("primvars:st1")
+      ? "st1"
+      : (named.find((name) => name !== primary) ?? "st1"),
+  ];
+}
+
 /** Expands USD face corners to preserve independently indexed primvar seams. */
 export function* usdGeometries(
   prim: UsdPrim,
@@ -130,13 +153,10 @@ export function* usdGeometries(
       return value;
     };
   }
+  const [primary, secondary] = usdUvPrimvars(prim);
   const normal = stream("normals", 3, "vertex"),
-    uv = stream(
-      prim.properties.has("primvars:st") ? "primvars:st" : "primvars:UVMap",
-      2,
-      "constant",
-    ),
-    uv1 = stream("primvars:st1", 2, "constant"),
+    uv = stream("primvars:" + primary, 2, "constant"),
+    uv1 = stream("primvars:" + secondary, 2, "constant"),
     color = stream("primvars:displayColor", 3, "constant"),
     opacity = stream("primvars:displayOpacity", 1, "constant");
   interface Streams {
