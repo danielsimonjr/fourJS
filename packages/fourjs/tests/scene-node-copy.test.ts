@@ -17,6 +17,7 @@ import {
   Scene,
   SpotLight,
   resolveWorldTransform,
+  setNodeWorldMatrix,
 } from "@fourjs/scene";
 import { BufferGeometry } from "@fourjs/geometry";
 import {
@@ -85,7 +86,7 @@ it("copies camera projection and manual transforms without sharing view offsets 
     camera.updateProjectionMatrix();
     camera.transform.matrixAutoUpdate = false;
     camera.transform.setLocalMatrix(new Matrix4().makeTranslation(2, 3, 4));
-    camera.transform.setWorldMatrix(new Matrix4().makeTranslation(7, 8, 9));
+    setNodeWorldMatrix(camera, new Matrix4().makeTranslation(7, 8, 9));
     const c = cloneSceneNode(camera);
     expect(c.view).toEqual(camera.view);
     expect(c.view).not.toBe(camera.view);

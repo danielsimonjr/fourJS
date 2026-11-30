@@ -17,6 +17,7 @@ import {
   RectAreaLight,
   Scene,
   SpotLight,
+  setNodeWorldMatrix,
 } from "@fourjs/scene";
 import {
   Mesh,
@@ -147,7 +148,7 @@ function copyLocalState(target: Node, source: Node): void {
   to.pivot.copy(from.pivot);
   to.matrixAutoUpdate = from.matrixAutoUpdate;
   to.localMatrix.copy(from.localMatrix);
-  to.setWorldMatrix(from.worldMatrix);
+  setNodeWorldMatrix(target, from.worldMatrix);
   to.matrixWorldAutoUpdate = from.matrixWorldAutoUpdate;
   target.transformAuthority = source.transformAuthority;
 }
