@@ -1,3 +1,4 @@
+import { countDraw } from "@fourjs/render";
 import type { ShadowMapCapture } from "@fourjs/render";
 import {
   isViewMirrored,
@@ -114,12 +115,7 @@ import {
   resolveEffectPipelineFactory,
   type EffectPipeline,
 } from "./gl-effect-registry.js";
-import {
-  countDraw,
-  drawGeometryRange,
-  GeometryCache,
-  glMode,
-} from "./gl-geometry.js";
+import { drawGeometryRange, GeometryCache, glMode } from "./gl-geometry.js";
 import { GlGpuTimer, hasDisjointTimerQuery } from "./gl-gpu-timer.js";
 // §36's particle pipeline (2026-09-11), §70's effect pipeline and §69's
 // shadow pipeline are reached through their registry slots only — the
@@ -2482,8 +2478,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
                 background.blurriness,
                 background.texture.radianceMips?.length ?? 0,
               );
-              if (statistics !== null)
-                countDraw(statistics, GL.TRIANGLES, 3, 1);
+              if (statistics !== null) countDraw(statistics, true, 3);
               program.use();
               activeKind = "unlit";
             }
@@ -2611,9 +2606,8 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
                   // triangle count is unchanged and `drawCalls` falls.
                   countDraw(
                     statistics,
-                    glMode(batch.mode),
+                    glMode(batch.mode) === GL.TRIANGLES,
                     batch.indexCount,
-                    1,
                   );
                 }
               }
@@ -2828,7 +2822,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
             if (statistics !== null && instances > 0) {
               countDraw(
                 statistics,
-                nodeRecord.mode,
+                nodeRecord.mode === GL.TRIANGLES,
                 item.drawCount ?? nodeRecord.count,
                 instances,
               );
@@ -2932,7 +2926,12 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               // One draw call, `item.count` instances of the shared quad — the
               // §36 system's whole per-frame GPU cost, and the one place in
               // this backend where `instances` exceeds `drawCalls`.
-              countDraw(statistics, record.mode, record.count, item.count);
+              countDraw(
+                statistics,
+                record.mode === GL.TRIANGLES,
+                record.count,
+                item.count,
+              );
             }
 
             const trailCount = item.trailVertexCount ?? 0;
@@ -2967,7 +2966,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
                 gl.bindVertexArray(trailBatch.vertexArray);
                 gl.drawArrays(GL.TRIANGLES, 0, trailCount);
                 if (statistics !== null) {
-                  countDraw(statistics, GL.TRIANGLES, trailCount, 1);
+                  countDraw(statistics, true, trailCount);
                 }
               }
             }
@@ -3297,7 +3296,12 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               vertexArray,
             );
             if (statistics !== null) {
-              countDraw(statistics, record.mode, record.count, instRun.items);
+              countDraw(
+                statistics,
+                record.mode === GL.TRIANGLES,
+                record.count,
+                instRun.items,
+              );
             }
             index += instRun.items - 1;
             continue;
@@ -3579,7 +3583,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
         // One draw call, one instance, one triangle (§84) — counted here for
         // the same reason a scene draw is: what reached the GPU, not what was
         // asked for.
-        countDraw(statistics, GL.TRIANGLES, EFFECT_VERTEX_COUNT, 1);
+        countDraw(statistics, true, EFFECT_VERTEX_COUNT);
       }
     } finally {
       restoreGlState(gl, state);
@@ -4560,7 +4564,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
       gl.drawArrays(GL.TRIANGLES, 0, EFFECT_VERTEX_COUNT);
       destinationRecord?.multisample?.resolve();
       if (statistics !== null) {
-        countDraw(statistics, GL.TRIANGLES, EFFECT_VERTEX_COUNT, 1);
+        countDraw(statistics, true, EFFECT_VERTEX_COUNT);
       }
     } finally {
       restoreGlState(gl, state);

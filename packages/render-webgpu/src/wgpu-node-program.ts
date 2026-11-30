@@ -1,3 +1,4 @@
+import { countDraw } from "@fourjs/render";
 import type { EffectDestinationRect } from "@fourjs/render";
 import { renderItemFace } from "@fourjs/render";
 import { wgpuPrimitive } from "./wgpu-material-face.js";
@@ -8,7 +9,7 @@ import {
   targetPipeline,
 } from "./wgpu-multisample.js";
 import { forwardClipZ, cameraDepthShader } from "./camera-depth.js";
-import { countDraw, submitMeshDraw } from "./wgpu-geometry.js";
+import { submitMeshDraw } from "./wgpu-geometry.js";
 import { fogFragmentEntry } from "./wgpu-fog.js";
 /**
  * The node-material pipeline for WebGPU (§60, §62; RFC 0001 — WP-R1.9): a
@@ -1591,7 +1592,7 @@ export class WgpuNodePipelineStore
     renderPass.end();
     device.queue.submit([encoder.finish()]);
     if (statistics !== null) {
-      countDraw(statistics, "triangle-list", EFFECT_PASS_VERTEX_COUNT, 1);
+      countDraw(statistics, true, EFFECT_PASS_VERTEX_COUNT);
     }
   }
 

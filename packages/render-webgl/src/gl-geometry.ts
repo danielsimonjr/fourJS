@@ -63,6 +63,7 @@
  *   is already invalid and the context must not be touched (§61).
  */
 
+import { countDraw } from "@fourjs/render";
 import type { RenderItem, RenderStatistics } from "@fourjs/render";
 import { warnDisposedInUse } from "@fourjs/render";
 
@@ -865,33 +866,6 @@ export class GeometryCache {
   }
 }
 
-/**
- * Adds one *submitted* draw to §84's render counters (A-1, 2026-08-07).
- *
- * Called immediately after the GL draw entry point and only ever with a
- * non-null record: the frame reads `this.statistics` once, and every call site
- * is guarded by that one comparison, so a renderer with statistics off does not
- * reach this function and issues exactly the GL sequence it always did.
- *
- * `vertexCount` is the draw's element count — vertices for `drawArrays`,
- * indices for `drawElements` — which is the number GL divides by three either
- * way. Points and lines contribute no triangles; `Math.floor` because a
- * geometry whose count is not a multiple of three leaves GL a trailing partial
- * primitive that it does not draw.
- */
-export function countDraw(
-  statistics: RenderStatistics,
-  mode: number,
-  vertexCount: number,
-  instances: number,
-): void {
-  statistics.drawCalls += 1;
-  statistics.instances += instances;
-  if (mode === GL.TRIANGLES) {
-    statistics.triangles += Math.floor(vertexCount / 3) * instances;
-  }
-}
-
 /** Draws an element interval, converting index units to a byte offset for WebGL. */
 export function drawGeometryRange(
   gl: WebglContext,
@@ -909,5 +883,5 @@ export function drawGeometryRange(
       record.indexType,
       start * (record.indexType === GL.UNSIGNED_SHORT ? 2 : 4),
     );
-  if (statistics) countDraw(statistics, record.mode, count, 1);
+  if (statistics) countDraw(statistics, record.mode === GL.TRIANGLES, count);
 }
