@@ -13600,6 +13600,48 @@ describe("Standard material normal and occlusion maps", () => {
     renderer.render(root, [createView(camera)]);
     renderer.dispose();
   });
+  it("preserves diffuse transmission factors across paired, single and disabled optical passes", async () => {
+    const { renderer, gl, camera } = await initialized();
+    const root = createRoot();
+    const material = Object.assign(new TestStandardMaterial(), {
+      diffuseTransmission: 0.625,
+      diffuseTransmissionColor: [0.375, 0.5, 1],
+      diffuseTransmissionMap: new TestTexture().asTexture,
+      diffuseTransmissionColorMap: new TestTexture().asTexture,
+      occlusionMap: new TestTexture().asTexture,
+      thicknessMap: new TestTexture().asTexture,
+      thickness: 0.75,
+      map: new TestTexture().asTexture,
+      alphaCutoff: 0.25,
+    });
+    root.add(standardRenderable(litUvTriangleGeometry(), material));
+    const render = () => renderer.render(root, [createView(camera)]);
+    render();
+    const uniforms = standardUniforms(gl);
+    expect(uploadsAt(gl, uniforms.get("transmissionScene"))).toEqual([]);
+    expect(
+      uploadsAt(gl, uniforms.get("specularMaps")).some(
+        (value) => (Number(value) & 49152) === 49152,
+      ),
+    ).toBe(true);
+    Object.assign(material, {
+      diffuseTransmissionColorMap: null,
+      thicknessMap: null,
+      occlusionMap: null,
+      alphaCutoff: null,
+    });
+    render();
+    Object.assign(material, {
+      diffuseTransmissionMap: null,
+      diffuseTransmissionColorMap: new TestTexture().asTexture,
+    });
+    render();
+    Object.assign(material, { diffuseTransmissionColorMap: null });
+    render();
+    material.diffuseTransmission = 0;
+    render();
+    renderer.dispose();
+  });
   it("packs masked independent optical maps without reserving another fragment sampler", async () => {
     const { renderer, gl, camera } = await initialized();
     const root = createRoot();

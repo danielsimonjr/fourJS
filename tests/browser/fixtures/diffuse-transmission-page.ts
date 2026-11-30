@@ -92,6 +92,11 @@ export async function probeDiffuseTransmission(backend: "webgl" | "webgpu") {
     const mapped = await read();
     material.occlusionMap = ao;
     const independentAo = await read();
+    scene.remove(lamp);
+    scene.ambientLight.fill(1);
+    const ambientAo = await read();
+    scene.ambientLight.fill(0);
+    scene.add(lamp);
     material.setTextureTransform("diffuseTransmissionMap", {
       repeat: [0, 0],
       offset: [0.75, 0.5],
@@ -124,6 +129,7 @@ export async function probeDiffuseTransmission(backend: "webgl" | "webgpu") {
       back,
       mapped,
       independentAo,
+      ambientAo,
       blocked,
       attenuated,
       scaled,

@@ -291,7 +291,7 @@ vec3 environmentLobe(vec3 n, vec3 v, vec3 diffuse, vec3 backColor, vec3 f0, floa
   vec3 upR = abs(r.z) < 0.99 ? vec3(0,0,1) : vec3(1,0,0);
   vec3 tN = normalize(cross(upN,n)), tR = normalize(cross(upR,r));
   vec3 bN = cross(n,tN), bR = cross(r,tR);
-  vec3 irradiance = vec3(0), radiance = vec3(0);
+  vec3 irradiance = vec3(0), backIrradiance = vec3(0), radiance = vec3(0);
   float weight = 0.0;
   bool sampleDirections = environmentMaxLod == 0.0 || any(notEqual(diffuse+backColor, vec3(0)));
   for (int i = 0; i < 32 && sampleDirections; i++) {
@@ -299,8 +299,8 @@ vec3 environmentLobe(vec3 n, vec3 v, vec3 diffuse, vec3 backColor, vec3 f0, floa
     float phi = float(i) * 2.39996323;
     vec2 az = vec2(cos(phi),sin(phi));
     vec3 d = sqrt(u) * (tN * az.x + bN * az.y) + n * sqrt(1.0-u);
-    irradiance += textureLod(environmentMap,d,0.0).rgb * diffuse;
-    if(any(notEqual(backColor,vec3(0)))) irradiance += textureLod(environmentMap,-d,0.0).rgb * backColor;
+    irradiance += textureLod(environmentMap,d,0.0).rgb;
+    if(any(notEqual(backColor,vec3(0)))) backIrradiance += textureLod(environmentMap,-d,0.0).rgb;
     if (environmentMaxLod > 0.0) continue;
     float hz = sqrt((1.0-u)/(1.0 + (alpha2-1.0)*u));
     vec3 h = sqrt(max(0.0,1.0-hz*hz)) * (tR*az.x + bR*az.y) + r*hz;
@@ -315,7 +315,7 @@ vec3 environmentLobe(vec3 n, vec3 v, vec3 diffuse, vec3 backColor, vec3 f0, floa
   }
   float nv = clamp(dot(n,v),0.0,1.0);
   vec3 fresnel = f0 + (max(vec3(f90*(1.0-sqrt(sqrt(alpha2)))),f0)-f0)*pow(1.0-nv,5.0);
-  return environmentIntensity * (irradiance * (1.0-fresnel) / 32.0 + radiance * fresnel / max(weight,1e-5));
+  return environmentIntensity * ((irradiance * diffuse + backIrradiance * backColor) * (1.0-fresnel) / 32.0 + radiance * fresnel / max(weight,1e-5));
 }
 
 ${IRIDESCENCE_GLSL}
@@ -547,9 +547,8 @@ void main() {
       float distance=length(transpose(mat3(model))*n)*transmissionParams.y*auxiliary.g;
       if(distance>0.0) backColor*=pow(volumeAttenuation.rgb,vec3(distance*volumeAttenuation.w));
     }
-    vec3 shaded =
-      ((ambientLight + hemisphereAmbient(normalLength, n)) * diffuseColor +
-       (ambientLight + hemisphereAmbient(normalLength, -n)) * backColor) * occlusion;
+    vec3 shaded = (ambientLight + hemisphereAmbient(normalLength, n)) * diffuseColor * occlusion;
+    if (scatter.a > 0.0) shaded += (ambientLight + hemisphereAmbient(normalLength,-n)) * backColor * occlusion;
 
     if (normalLength > 0.0) {
       vec3 v = normalize(cameraPosition - vWorldPosition);

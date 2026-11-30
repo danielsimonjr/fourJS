@@ -178,6 +178,7 @@ export function registerGpuReadbackTest(): void {
     near(r.back, [255, 0, 0]);
     near(r.mapped, [0, 28, 128]);
     near(r.independentAo, r.mapped);
+    near(r.ambientAo, [0, 7, 64]);
     near(r.blocked, [0, 0, 0]);
     near(r.attenuated, [64, 128, 255]);
     near(r.scaled, [16, 64, 255]);

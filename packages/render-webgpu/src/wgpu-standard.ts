@@ -375,6 +375,7 @@ fn environmentLobe(n: vec3<f32>, v: vec3<f32>, diffuse: vec3<f32>, backColor:vec
   let bN = cross(n,tN);
   let bR = cross(r,tR);
   var irradiance = vec3<f32>(0);
+  var backIrradiance = vec3<f32>(0);
   var radiance = vec3<f32>(0);
   var weight = 0.0;
   let sampleDirections = lights.counts.w == 0.0 || any(diffuse+backColor != vec3<f32>(0));
@@ -383,8 +384,8 @@ fn environmentLobe(n: vec3<f32>, v: vec3<f32>, diffuse: vec3<f32>, backColor:vec
     let phi = f32(i)*2.39996323;
     let az = vec2<f32>(cos(phi),sin(phi));
     let d = sqrt(u)*(tN*az.x + bN*az.y) + n*sqrt(1.0-u);
-    irradiance += textureSampleLevel(environmentMap,environmentSampler,d,0).rgb*diffuse;
-    if(any(backColor!=vec3<f32>(0.0))){irradiance+=textureSampleLevel(environmentMap,environmentSampler,-d,0).rgb*backColor;}
+    irradiance += textureSampleLevel(environmentMap,environmentSampler,d,0).rgb;
+    if(any(backColor!=vec3<f32>(0.0))){backIrradiance+=textureSampleLevel(environmentMap,environmentSampler,-d,0).rgb;}
     if (lights.counts.w > 0.0) { continue; }
     let hz = sqrt((1.0-u)/(1.0+(alpha2-1.0)*u));
     let h = sqrt(max(0.0,1.0-hz*hz))*(tR*az.x+bR*az.y) + r*hz;
@@ -399,7 +400,7 @@ fn environmentLobe(n: vec3<f32>, v: vec3<f32>, diffuse: vec3<f32>, backColor:vec
   }
   let nv = clamp(dot(n,v),0.0,1.0);
   let fresnel = f0 + (max(vec3<f32>(f90*(1.0-sqrt(sqrt(alpha2)))),f0)-f0)*pow(1.0-nv,5.0);
-  return lights.counts.y*(irradiance*(1.0-fresnel)/32.0 + radiance*fresnel/max(weight,1e-5));
+  return lights.counts.y*((irradiance*diffuse+backIrradiance*backColor)*(1.0-fresnel)/32.0 + radiance*fresnel/max(weight,1e-5));
 }`;
 
 /**
@@ -753,7 +754,8 @@ ${
       : ""
   }
   var coatTransmission = 1.0;
-  var shaded = ((lights.ambientColor.xyz + hemisphereAmbient(normalLength, nHemi)) * diffuseColor + (lights.ambientColor.xyz + hemisphereAmbient(normalLength,-nHemi))*backColor)${surface.occlusion ? " * occlusion" : ""};
+  var shaded = (lights.ambientColor.xyz + hemisphereAmbient(normalLength, nHemi)) * diffuseColor${surface.occlusion ? " * occlusion" : ""};
+  if(scatter.a>0.0){shaded += (lights.ambientColor.xyz + hemisphereAmbient(normalLength,-nHemi))*backColor${surface.occlusion ? " * occlusion" : ""};}
   if (normalLength > 0.0) {
     let n = nHemi;
     let v = normalize(lights.cameraPosition.xyz - input.worldPosition);
