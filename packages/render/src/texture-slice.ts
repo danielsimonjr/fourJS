@@ -4,7 +4,7 @@ import {
 } from "./effect-pass.js";
 import type { Renderer } from "./renderer.js";
 import { RenderTarget, type RenderTargetOptions } from "./render-target.js";
-import { Texture } from "./texture.js";
+import { isNormalizedByteFormat, Texture } from "./texture.js";
 
 /** Selects one native array layer or volume Z slice at a mip level. */
 export interface TextureSlice {
@@ -23,10 +23,11 @@ export function textureSliceSize(slice: TextureSlice): {
   if (
     texture.disposed ||
     (!volume && texture.dimension !== "array") ||
-    (texture.format !== "rgba8unorm" && texture.format !== "rgba16float")
+    (texture.format !== "rgba16float" &&
+      !isNormalizedByteFormat(texture.format))
   )
     throw new RangeError(
-      "A texture slice requires a live uncompressed RGBA array or volume texture.",
+      "A texture slice requires a live uncompressed array or volume texture.",
     );
   const levels = texture.mipmaps
     ? 1 +
