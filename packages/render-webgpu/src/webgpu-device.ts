@@ -496,6 +496,7 @@ export interface GpuCommandEncoder {
   copyTextureToBuffer?(
     source: {
       readonly texture: GpuTexture;
+      readonly aspect?: "depth-only";
       readonly mipLevel?: number;
       /**
        * Top-left corner of the copied rectangle in the texture's own

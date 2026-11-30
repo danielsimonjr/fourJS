@@ -70,3 +70,36 @@ it("handles zero-scale axes and releases bindings on plugin uninstall", async ()
   host.uninstall(plugin.name);
   expect(plugin.detach(panner)).toBe(false);
 });
+
+it("configures, binds and releases a connected scene panner", () => {
+  const camera = new Group();
+  const plugin = new SpatialAudioPlugin(camera, pose());
+  const targets = new Set<object>();
+  const panner = {
+    ...pose(),
+    cone: 0,
+    connect(d: object) {
+      targets.add(d);
+    },
+    disconnect(d: object) {
+      expect(targets.delete(d)).toBe(true);
+    },
+  };
+  const destination = {
+    context: {
+      createPanner() {
+        return panner;
+      },
+    },
+  };
+  const source = plugin.createPanner(camera, destination, (p) => {
+    p.cone = 45;
+  });
+  expect(targets.has(destination)).toBe(true);
+  expect(source.panner.cone).toBe(45);
+  expect(source.panner.orientationZ.value).toBe(-1);
+  source.dispose();
+  source.dispose();
+  expect(plugin.detach(panner)).toBe(false);
+  expect(targets.size).toBe(0);
+});

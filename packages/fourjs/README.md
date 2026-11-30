@@ -286,6 +286,10 @@ its scene and release its meshes, geometry and materials.
 
 For static triangle meshes, construct a `MeshletDraw` with the result of `buildMeshletLODs` and a material, add its `mesh` to the scene, and call `update(camera, viewportHeight)` before drawing that view. Pass the height in pixels. The draw selects detail by projected error and submits frustum-visible clusters through the regular indexed renderer. Set `cullBackfaces` for single-sided meshes with consistent winding. Each simultaneous view needs its own draw and can share the same source data. Selection runs on the CPU and uses the undeformed base pose. Dispose each draw and then the shared LOD geometry.
 
+On WebGPU, `new WebgpuMeshletDraw(renderer, data, material)` uploads static indices and cluster bounds once. Call `update(camera, viewportHeight)` before rendering each camera-specific mesh. A compute pass selects LOD and tests each cluster's sphere and optional backface cone, then writes packed indexed indirect commands. Geometry and visibility stay on the device between frames. The mesh uses the same selection for color, picking and shadow passes. Use a separate draw for another viewpoint when it requires a different visibility set.
+
+For occlusion, render opaque occluders into a full `depthTexture: true` target, then call `pyramid.capture(camera)` on a `WebgpuDepthPyramid(renderer, target)`. Pass `{ occlusion: pyramid }` when updating meshlets for the same view. The GPU reduces maximum depth over every pixel in the target and rejects a cluster only when its entire projected bound lies behind the occluders. Refresh the capture whenever the opaque scene changes. A changed camera or invalidated capture keeps candidates visible. Recreate the pyramid after a target dimension change and dispose it when finished.
+
 ## Direction arrows
 
 Add an `ArrowGuide` to a scene or parent node to mark a direction in its local coordinates. The line and cone share an unlit material. Use `setDirection` and `setLength` to animate the guide, and `guide.material.setColor(r, g, b)` to recolor it. The length is measured from the origin to the cone tip. When removing a guide permanently, call `dispose()` to release its geometry and material.
@@ -307,11 +311,19 @@ the USDZ archive. Standalone layers can resolve images via the optional callback
 
 Use `instance.timeline.setTime(seconds)` to sample animated affine transforms and visibility at the stage frame rate. Quaternion operations use spherical interpolation. Reset stacks continue to hold world placement when an ancestor animates.
 
+USD skeletons preserve local rest poses, inverse bind transforms and mesh-specific joint orders. The stage clock also plays SkelAnimation joint translations, rotations and scales. For vertices with more than four positive influences the importer retains and normalizes the four largest weights.
+
+Cubes, spheres, cylinders, cones and capsules use native geometry builders with USD axis and dimension defaults.
+
+Arnold and MaterialX OpenPBR shaders map their base, coat, transmission, specular, sheen and thin-film inputs to native physical materials. Material outputs may point through a NodeGraph to the shader or image.
+
 USD camera prims retain perspective or orthographic projection, both aperture
 offsets, and clipping planes. Distant and sphere lights become directional,
 point or shaped spot emitters. The instance exposes its cameras and lights.
 
 Call `instantiateTds(asset, resolveTexture)` to build a scene from a decoded 3D Studio file. The root applies the file's unit scale. The optional resolver supplies externally owned diffuse and specular textures. The instance owns its meshes, geometries and materials.
+
+`exportMeshScenePly(root, format?, options?)` writes a world-space PLY for a scene subtree. Triangle-only subtrees retain faces. Subtrees with points export as point clouds, preserving indexed point draw order. Lines are skipped.
 
 USDZ export preserves perspective and orthographic cameras, including aperture shifts and asymmetric framing from the current projection matrix. Refresh the projection after editing lens properties, as for rendering.
 
@@ -324,3 +336,13 @@ Pass a single native clip through `animation: { clip, target, nodes }` to write 
 `await exportRenderTargetKtx2(renderer, target)` captures a readable color attachment as KTX2. RGBA8 targets retain their authored transfer function. Linear RGBA16F and RGBA32F targets retain their component precision and HDR range.
 
 `await exportRenderTargetExr(renderer, target, options)` captures a color attachment as a linear RGBA OpenEXR image. RGB from sRGB targets is linearized. Alpha stays linear. The default storage uses full floats for RGBA32F targets and half floats otherwise.
+
+The optional `fourJS/scene/audio` entry point also exports `AudioBus`. Connect
+sources to its `input`, set ordered effects with `setFilters(nodes)`, and adjust
+`output.gain` for listener or per-source volume. Its output accepts parallel FFT
+taps. `spatial.createPanner(emitter, bus.input, configure)` connects a scene-bound
+panner facing local −Z. Standard Web Audio panner options control attenuation,
+cone angles and stereo rendering. Call the returned `dispose()` to release it.
+Buffer players support `detune` in cents and `play(offset, delay)` in seconds.
+Media-element, media-stream and procedural Web Audio sources can connect directly
+to a bus or positional panner and retain their native transport.
