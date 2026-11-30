@@ -31,6 +31,7 @@ export interface ThreeTextureResources {
   readonly textures: ReadonlyMap<string, MaterialTexture>;
   readonly bindings: ReadonlyMap<string, ThreeTextureBinding>;
   resolveTexture(
+    this: void,
     uuid: string,
     definition?: RecordData,
   ): MaterialTexture | undefined;
