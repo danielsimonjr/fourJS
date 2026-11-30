@@ -114,9 +114,9 @@ export function nrrdValueRange(volume: NrrdVolume): readonly [number, number] {
   return [min, max];
 }
 
-/** Extracts a 2D voxel plane. The first remaining file axis increases fastest. */
-export function sliceNrrd(volume: NrrdVolume, axis: 0 | 1 | 2, index: number) {
-  const { sizes, data } = volume;
+/** Resolves a file-axis slice to its backing voxel strides. */
+function nrrdSliceLayout(volume: NrrdVolume, axis: 0 | 1 | 2, index: number) {
+  const { sizes } = volume;
   if (
     ![0, 1, 2].includes(axis) ||
     !Number.isInteger(index) ||
@@ -125,9 +125,44 @@ export function sliceNrrd(volume: NrrdVolume, axis: 0 | 1 | 2, index: number) {
   )
     throw new RangeError("NRRD slice outside volume.");
   const [u, v] = [0, 1, 2].filter((i) => i !== axis);
-  const width = sizes[u],
-    height = sizes[v],
-    strides = [1, sizes[0], sizes[0] * sizes[1]];
+  return {
+    u,
+    v,
+    width: sizes[u],
+    height: sizes[v],
+    strides: [1, sizes[0], sizes[0] * sizes[1]],
+  };
+}
+
+/** Describes a slice in the volume's named physical space. The origin is the
+ * center of the first pixel. Column and row steps retain oblique and reflected
+ * axes. The physical extent includes half a voxel beyond each end pixel.
+ */
+export function nrrdSlicePlane(
+  volume: NrrdVolume,
+  axis: 0 | 1 | 2,
+  index: number,
+) {
+  const { u, v, width, height } = nrrdSliceLayout(volume, axis, index);
+  const voxel = [0, 0, 0];
+  voxel[axis] = index;
+  const columnStep = volume.directions[u],
+    rowStep = volume.directions[v];
+  return {
+    width,
+    height,
+    origin: nrrdWorldPoint(volume, voxel[0], voxel[1], voxel[2]),
+    columnStep,
+    rowStep,
+    planeWidth: width * Math.hypot(...columnStep),
+    planeHeight: height * Math.hypot(...rowStep),
+  };
+}
+
+/** Extracts a 2D voxel plane. The first remaining file axis increases fastest. */
+export function sliceNrrd(volume: NrrdVolume, axis: 0 | 1 | 2, index: number) {
+  const { data } = volume;
+  const { u, v, width, height, strides } = nrrdSliceLayout(volume, axis, index);
   const pixels = data.slice(0, width * height);
   for (let row = 0; row < height; row++)
     for (let col = 0; col < width; col++)

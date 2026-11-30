@@ -335,6 +335,7 @@ export {
   createNrrdLoader,
   sliceNrrd,
   renderNrrdSlice,
+  nrrdSlicePlane,
   nrrdVoxelIndex,
   nrrdVoxelCoordinates,
   nrrdValueRange,
