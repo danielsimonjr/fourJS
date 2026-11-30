@@ -1016,9 +1016,9 @@ function collectFrom(node: Node, out: SceneLights): void {
       } else if (walkExtraCount < MAX_DIRECTIONAL_LIGHTS - 1) {
         writeExtraDirectional(node, out);
       }
-    } else if ("isLightProbeGrid" in node && node.isLightProbeGrid === true) {
+    } else if ((node as LightProbeGrid).isLightProbeGrid === true) {
       out.probeGrids.push(node as LightProbeGrid);
-    } else if ("isLightProbe" in node && node.isLightProbe === true) {
+    } else if ((node as LightProbe).isLightProbe === true) {
       const probe = node as LightProbe;
       out.hasLightProbe = true;
       probe.addDiffuseCoefficients(out.probeCoefficients, out.ambientColor);
@@ -1028,7 +1028,7 @@ function collectFrom(node: Node, out: SceneLights): void {
         out.hasLightProbe = true;
         node.addHemisphereCoefficients(out.probeCoefficients, lightScratch);
       }
-    } else if ("isRectAreaLight" in node && node.isRectAreaLight === true) {
+    } else if ((node as RectAreaLight).isRectAreaLight === true) {
       walkPunctualFound += 1;
       if (out.punctualCount < MAX_PUNCTUAL_LIGHTS) {
         (node as RectAreaLight).writeLightSlot(out, out.punctualCount++);
