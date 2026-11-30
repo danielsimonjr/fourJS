@@ -813,6 +813,55 @@ export class HemisphereLight extends Node {
   }
 }
 
+/** Dimensions and emitted linear radiance of a one-sided rectangular light. */
+export interface RectAreaLightOptions {
+  /** Linear RGB or a supported color string. Defaults to white. */
+  color?: LightColorInput;
+  /** Radiance multiplier per unit area. Defaults to one. */
+  intensity?: number;
+  /** Full local X extent in world units. Defaults to ten. */
+  width?: number;
+  /** Full local Y extent in world units. Defaults to ten. */
+  height?: number;
+}
+
+/** A finite rectangular emitter centered at the origin of its local XY plane, shining toward local −Z. */
+export class RectAreaLight extends Node {
+  /** Identifies the rectangular emitter during light collection. */
+  readonly isRectAreaLight = true;
+  /** Linear RGB emission. */
+  readonly color: ColorRGB;
+  /** Radiance per unit projected area. */
+  intensity: number;
+  /** Full width along local X. */
+  width: number;
+  /** Full height along local Y. */
+  height: number;
+  constructor(options: RectAreaLightOptions = {}) {
+    super();
+    this.color = resolveLightColor(options.color);
+    this.intensity = requireNonNegative("intensity", options.intensity ?? 1);
+    this.width = requireNonNegative("width", options.width ?? 10);
+    this.height = requireNonNegative("height", options.height ?? 10);
+  }
+
+  /** Packs world-space center and half-edge vectors for finite-emitter integration. */
+  writeWorldRectangle(
+    center: Float32Array,
+    halfX: Float32Array,
+    halfY: Float32Array,
+    vectorOffset: number,
+    parameterOffset: number,
+  ): void {
+    const e = resolveWorldTransform(this).elements;
+    for (let i = 0; i < 3; i++) {
+      center[vectorOffset + i] = e[12 + i];
+      halfX[vectorOffset + i] = e[i] * this.width * 0.5;
+      halfY[parameterOffset + i] = e[4 + i] * this.height * 0.5;
+    }
+  }
+}
+
 const DIFFUSE_PROBE_WEIGHTS = [
   0.282095, 0.325735, 0.325735, 0.325735, 0.273137, 0.273137, 0.078848,
   0.273137, 0.136569,
