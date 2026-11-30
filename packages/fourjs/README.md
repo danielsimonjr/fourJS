@@ -687,3 +687,9 @@ Choose a named sequence with `setAnimation`, select a weapon or skin by index, t
 `SsrGroundReflector` projects a reflected scene onto a horizontal ground mesh. Orient the plane's local +Z axis upward, call `capture(renderer, root, camera)` before drawing the main view, and control the reflected contribution with `maxDistance` (world Y), `opacity`, `distanceAttenuation` and `fresnel`. Its depth and color targets are owned by the receiver. The supplied mesh geometry stays caller-owned.
 
 `bakeSvgFillTexture(document, entry, resolution = 256)` bakes an imported SVG gradient fill using a browser or worker 2D canvas. It returns an owned sRGB texture and a matrix mapping document-space XY into texture UVs. Linear fills use one row, radial fills use a square image, and sampler wrapping follows the authored spread method. Dispose the texture after use.
+
+### Material mesh groups
+
+Use `createMeshesFromMaterialGroups(geometry, materials)` to turn material slots into independently editable mesh children, ordered by slot. Each child owns its extracted geometry and shares the supplied material. The source geometry keeps its original groups and indices. Attach the returned group under the desired scene transform and dispose the extracted geometries when finished.
+
+Use `createMultiMaterialObject(geometry, materials)` to layer the entire geometry once per material. Its children share the original geometry, so subsequent vertex edits affect every layer.
