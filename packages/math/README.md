@@ -53,3 +53,5 @@ Use `improvedNoise(x, y, z)` for a repeatable Perlin field with a 256-unit latti
 `boxIntersectsTriangle(box, triangle)` tests inclusive overlap of a finite axis-aligned box and a triangle. Boundary contacts count, including a triangle that collapses to a point or a segment.
 
 Use `new ScalarColorMap("cooltowarm", 64).setRange(min, max)` to assign colors to scalar measurements. `sample(value, rgb)` fills a linear RGB tuple. `legend()` returns a one-pixel-wide RGBA8 strip with the highest value first.
+
+`hslToRGB(hsl, out)` and `rgbToHSL(rgb, out)` use turns for hue and normalized saturation and lightness. Both support in-place conversion. CSS HSL strings accept degree, gradian, radian and turn angles.
