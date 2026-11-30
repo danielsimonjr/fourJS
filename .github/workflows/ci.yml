@@ -14,15 +14,15 @@ on:
       verified:
         description: All build, unit, and browser jobs passed.
         value: >-
-          ${{ jobs.checks.outputs.verified == 'true' && jobs.unit.outputs.verified == 'true' &&
+          ${{ jobs.checks.outputs.verified == 'true' && jobs.unit.outputs.verified == 'true' && jobs.coverage.outputs.verified == 'true' &&
           jobs.browser.outputs.verified_1 == 'true' && jobs.browser.outputs.verified_2 == 'true' &&
-          jobs.browser.outputs.verified_3 == 'true' }}
+          jobs.browser.outputs.verified_3 == 'true' && jobs.browser.outputs.verified_4 == 'true' }}
       superseded:
         description: True only when a successful lookup identifies a newer main tip.
         value: >-
-          ${{ jobs.checks.outputs.superseded == 'true' || jobs.unit.outputs.superseded == 'true' ||
+          ${{ jobs.checks.outputs.superseded == 'true' || jobs.unit.outputs.superseded == 'true' || jobs.coverage.outputs.superseded == 'true' ||
           jobs.browser.outputs.superseded_1 == 'true' || jobs.browser.outputs.superseded_2 == 'true' ||
-          jobs.browser.outputs.superseded_3 == 'true' }}
+          jobs.browser.outputs.superseded_3 == 'true' || jobs.browser.outputs.superseded_4 == 'true' }}
   # dependabot-bun-lock.yml dispatches this onto a regenerated lockfile commit.
   # A GITHUB_TOKEN push does not create a new pull_request run, so this is how
   # that SHA gets a CI check. The install step below stays --frozen-lockfile.
@@ -161,6 +161,21 @@ jobs:
       - name: Test
         run: bun run test
 
+      - *release_verification
+
+  coverage:
+    name: Package coverage thresholds
+    outputs: *tip_outputs
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - *checkout
+      - *set_up_bun
+      - *set_up_nodejs
+      - *install_dependencies
+      - name: Build
+        run: bun run build
+
       - name: Unit test coverage thresholds
         run: bun run coverage
 
@@ -174,16 +189,18 @@ jobs:
       verified_1: ${{ steps.tip.outputs.verified_1 }}
       verified_2: ${{ steps.tip.outputs.verified_2 }}
       verified_3: ${{ steps.tip.outputs.verified_3 }}
+      verified_4: ${{ steps.tip.outputs.verified_4 }}
       superseded_1: ${{ steps.tip.outputs.superseded_1 }}
       superseded_2: ${{ steps.tip.outputs.superseded_2 }}
       superseded_3: ${{ steps.tip.outputs.superseded_3 }}
-    name: Browser tests (${{ matrix.shard }}/3)
+      superseded_4: ${{ steps.tip.outputs.superseded_4 }}
+    name: Browser tests (${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     steps:
       - *checkout
 
@@ -215,8 +232,8 @@ jobs:
 
   ci:
     name: Build, test, and checks
-    needs: [checks, unit, browser]
-    # Release consumes the three job results directly. PRs and standalone dispatches keep their required check.
+    needs: [checks, unit, coverage, browser]
+    # Release consumes the job results directly. PRs and standalone dispatches keep their required check.
     if: always() && !inputs.release_verification
     runs-on: ubuntu-slim
     timeout-minutes: 5
@@ -226,4 +243,4 @@ jobs:
       - name: Require every job to pass
         env:
           RESULTS: ${{ join(needs.*.result, ',') }}
-        run: test "$RESULTS" = success,success,success
+        run: test "$RESULTS" = success,success,success,success
