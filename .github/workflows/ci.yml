@@ -345,10 +345,12 @@ jobs:
 
       - name: Supply Playwright package archives to Apt
         if: *eligible
+        env:
+          SHARD: ${{ matrix.shard }}
         run: |
           if compgen -G "$RUNNER_TEMP/playwright-apt/*.deb" > /dev/null; then
             sudo cp "$RUNNER_TEMP"/playwright-apt/*.deb /var/cache/apt/archives/
-          else
+          elif [[ "$SHARD" == 1 ]]; then
             # Copy only packages Apt actually installs before the runner's cleanup hooks run.
             printf 'DPkg::Pre-Install-Pkgs { "xargs -r cp -t %s/playwright-apt"; };\n' "$RUNNER_TEMP" | sudo tee /etc/apt/apt.conf.d/99-playwright-cache >/dev/null
           fi
@@ -365,7 +367,7 @@ jobs:
           exit "$install_status"
 
       - name: Save Playwright package archives
-        if: steps.queued.outputs.superseded != 'true' && steps.apt_cache.outputs.cache-hit != 'true'
+        if: matrix.shard == 1 && steps.queued.outputs.superseded != 'true' && steps.apt_cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
           path: ${{ runner.temp }}/playwright-apt
