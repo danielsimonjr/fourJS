@@ -12,8 +12,10 @@ it("makes scalar screen coverage a reachable shader output", () => {
     analyzeShaderGraph(b.graph()).reflection.uniforms.map((u) => u.name),
   ).toContain("mask");
   const g = b.graph();
+  expect(
+    analyzeShaderGraph({ ...g, domain: "surface" }).reflection.uniforms,
+  ).toEqual(analyzeShaderGraph(g).reflection.uniforms);
   for (const override of [
-    { domain: "surface" as const },
     { coverage: g.color },
     { coverage: 2.5 },
     { coverage: -1 },

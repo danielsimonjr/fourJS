@@ -295,7 +295,7 @@ export class ShaderGraphOutput {
 
   #color: ShaderExpression | null = null;
   #coverage: ShaderExpression | null = null;
-  /** Optional scalar screen coverage. Nonpositive values discard the fragment. */
+  /** Optional scalar fragment coverage. Nonpositive values discard the fragment. */
   get coverage(): ShaderExpression | null {
     return this.#coverage;
   }
