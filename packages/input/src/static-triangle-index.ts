@@ -13,6 +13,7 @@ import {
 } from "@fourjs/math";
 import {
   triangleParameter,
+  validateTriangleDrawRange,
   type PickableTriangles,
   type TrianglePickSurface,
   type TrianglePickSide,
@@ -72,6 +73,7 @@ export class StaticTriangleIndex {
         "Static triangle picking requires finite position triples and complete triangles with valid vertex indices.",
       );
     this.#triangles = {
+      drawRange: source.drawRange,
       positions: positions.slice(),
       indices: indices?.slice(),
     };
@@ -210,6 +212,12 @@ export class StaticTriangleIndex {
     this.#lastTriangleTests = 0;
     const root = this.#root;
     if (rayBoxParameter(origin, direction, root.min, root.max) < 0) return -1;
+    const range = this.#triangles.drawRange;
+    if (range) {
+      validateTriangleDrawRange(range);
+      start = Math.max(start, range.start);
+      end = Math.min(end, range.start + range.count);
+    }
     end = Math.min(end, this.#order.length * 3);
     if (start % 3 !== 0) {
       // A shifted draw assembles different triples from the indexed BVH leaves.
