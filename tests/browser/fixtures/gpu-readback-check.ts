@@ -33,6 +33,21 @@ export function registerGpuReadbackTest(): void {
     });
   });
 
+  test("planar reflection reverses the objects and clips across the mirror surface", async ({
+    page,
+  }, info) => {
+    const backend = info.project.name === "webgpu" ? "webgpu" : "webgl";
+    const result = await page.evaluate(
+      (b) => window.fourReflectionCameraProbe!(b as "webgl" | "webgpu"),
+      backend,
+    );
+    expect(result).toEqual([
+      [255, 0, 0, 255],
+      [0, 0, 0, 255],
+      [0, 255, 0, 255],
+    ]);
+  });
+
   test("ambient occlusion darkens a depth crease and preserves planar surfaces in both projections", async ({
     page,
   }, info) => {

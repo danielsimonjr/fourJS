@@ -18,6 +18,7 @@ import {
   probeColorLut,
 } from "./hdr-output-page.js";
 import { probePointLists } from "./point-list-page.js";
+import { probeReflectionCamera } from "./reflection-camera-page.js";
 import { probeStereoCamera } from "./stereo-camera-page.js";
 import { planeGeometry } from "@fourjs/geometry";
 import { UnlitMaterial } from "@fourjs/materials";
@@ -53,6 +54,7 @@ declare global {
     fourXrFramebufferProbe?: typeof probeXrFramebuffer;
     fourWideLinesProbe?: typeof probeWideLines;
     fourHdrOutputProbe?: typeof probeHdrOutput;
+    fourReflectionCameraProbe?: typeof probeReflectionCamera;
     fourColorLutProbe?: typeof probeColorLut;
     fourAmbientOcclusionProbe?: typeof probeAmbientOcclusion;
     fourDepthOfFieldProbe?: typeof probeDepthOfField;
@@ -77,6 +79,7 @@ window.fourAlphaCutoffProbe = probeAlphaCutoff;
 window.fourXrFramebufferProbe = probeXrFramebuffer;
 window.fourWideLinesProbe = probeWideLines;
 window.fourHdrOutputProbe = probeHdrOutput;
+window.fourReflectionCameraProbe = probeReflectionCamera;
 window.fourColorLutProbe = probeColorLut;
 window.fourAmbientOcclusionProbe = probeAmbientOcclusion;
 window.fourDepthOfFieldProbe = probeDepthOfField;
