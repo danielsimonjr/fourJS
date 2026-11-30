@@ -84,8 +84,12 @@ describe("standard Gaussian PLY", () => {
         expect([...cloud.colors]).toEqual([0, 128, 199, 191, 0, 128, 199, 191]);
         // Golden values generated independently with three@0.187.0, including off-diagonals.
         const covariance = [
-          8.555556297302246, 5.42222261428833, -3.1555557250976562,
-          22.84889030456543, -1.5022222995758057, 6.595555782318115,
+          8.555556297302246,
+          5.42222261428833,
+          -413605 / 131072,
+          22.84889030456543,
+          -1.5022222995758057,
+          6.595555782318115,
         ];
         expect([...cloud.covariances]).toEqual([...covariance, ...covariance]);
         expect(cloud.sphericalHarmonicsDegree).toBe(3);
@@ -106,6 +110,29 @@ describe("standard Gaussian PLY", () => {
         }
       },
     );
+  it("ignores normals, unused lists and scalar metadata and accepts an empty vertex stream", async () => {
+    const src = new TextDecoder().decode(fixture(0));
+    const [header, body] = src.split("end_header\n");
+    const extended = header.replace(
+      "element vertex 2",
+      "property float ignored\nelement vertex 2\nproperty float nx\nproperty list uchar float custom",
+    );
+    const [metadata, ...rows] = body.trim().split("\n");
+    const cloud = await load(
+      extended +
+        "end_header\n" +
+        metadata +
+        " 1\n" +
+        rows.map((row) => "0 1 2 " + row).join("\n"),
+    );
+    expect([...cloud.positions]).toEqual([1, -2, 3, 1, -2, 3]);
+    const empty = await load(
+      header.replace("element vertex 2", "element vertex 0") +
+        "end_header\n" +
+        metadata,
+    );
+    expect(empty.sphericalHarmonics).toHaveLength(0);
+  });
   it("recognizes each lower SH degree", async () => {
     for (const [degree, count] of [0, 9, 24].entries()) {
       const cloud = await load(fixture(count));
