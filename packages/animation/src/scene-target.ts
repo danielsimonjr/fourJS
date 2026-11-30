@@ -10,6 +10,7 @@ import {
   bindPropertySegments,
   type PropertyBinding,
 } from "./binding.js";
+import { eulerBinding } from "./euler-binding.js";
 import { isTransformOwner } from "./tween.js";
 import type { ValueAdapter } from "./values.js";
 
@@ -54,7 +55,12 @@ export class SceneAnimationTarget {
       !rootRelative &&
       segments.length > 1 &&
       !(segments[0] in node) &&
-      !["quaternion", "bones", "morphTargetInfluences"].includes(segments[0])
+      ![
+        "quaternion",
+        "bones",
+        "morphTargetInfluences",
+        "eulerRotation",
+      ].includes(segments[0])
     ) {
       const selector = segments.shift()!;
       const selected = find(node, selector);
@@ -107,8 +113,11 @@ export class SceneAnimationTarget {
     }
     if (!segments.length || segments.some((s) => !s))
       throw new Error("Animation path requires a property: " + path);
-    const binding = bindPropertySegments(node, path, segments, adapter);
-    if (!isTransformOwner(node, binding.owner)) return binding;
+    const isEuler = first === "eulerRotation";
+    const binding = isEuler
+      ? eulerBinding(node, path, segments, adapter)
+      : bindPropertySegments(node, path, segments, adapter);
+    if (!isEuler && !isTransformOwner(node, binding.owner)) return binding;
     return {
       ...binding,
       set: (value) => {
