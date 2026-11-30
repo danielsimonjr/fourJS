@@ -43,3 +43,12 @@ under the new clock, including quaternion derivatives. `track.trim(start, end)`
 keeps keys inside an inclusive interval at their original times. An interval
 between keys retains the preceding key. Use `subclip` to sample new boundary
 poses and restart a clip's clock at zero.
+
+### Bézier time handles
+
+`BezierKeyframeTrack` accepts `inHandles` and `outHandles` as flattened
+(time, value) pairs in key order, one pair per component. Each component
+solves for the curve parameter at the requested time. Scalar, vector, color
+and quaternion curves work through native mixers; quaternion outputs are
+normalized. Omitting both handle arrays selects the adapter's linear
+interpolation. Cloning, trimming and retiming preserve the authored handles.
