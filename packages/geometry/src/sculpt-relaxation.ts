@@ -1,5 +1,6 @@
 import { Vector3 } from "@fourjs/math";
 
+/** Indexed triangle and original face identity retained during local topology edits. */
 export interface SculptFace {
   vertices: number[];
   source: number;
@@ -87,6 +88,7 @@ export function relaxSubdivision(
   for (const [v, p] of updates) points[v] = p;
 }
 
+/** Projects a neighboring position mean onto the tangent plane through the original vertex. */
 export function projectAverage(
   points: Vector3[],
   ring: Iterable<number>,
