@@ -88,3 +88,28 @@ it("retains unquantized DC and signed float coefficients in the declared display
       ),
     ).toThrow();
 });
+it("orders overlapping off-axis splats by authored radial distance in world units", () => {
+  const source = {
+    positions: Float32Array.of(0, 0, -0.05, 0.2, 0, 0),
+    covariances: Float32Array.of(1, 0, 0, 1, 0, 1, 1, 0, 0, 1, 0, 1),
+    colors: Uint8Array.of(0, 0, 255, 255, 255, 0, 0, 255),
+    sortingMethod: "cameraDistance" as const,
+  };
+  const eye = new Vector3(0, 0, 1),
+    identity = new Matrix4();
+  const read = (scale: number) =>
+    rasterizeGaussianSplats(source, identity, 1, 1, {
+      localCameraPosition: eye,
+      localToWorld: new Matrix4().makeScale(scale, 1, 1),
+    }).data;
+  expect(read(1)[0]).toBeGreaterThan(245);
+  expect(read(2)[2]).toBe(255);
+  expect(
+    rasterizeGaussianSplats(source, identity, 1, 1, {
+      localCameraPosition: eye,
+    }).data,
+  ).toEqual(read(1));
+  expect(() => rasterizeGaussianSplats(source, identity, 1, 1)).toThrow(
+    /camera/,
+  );
+});

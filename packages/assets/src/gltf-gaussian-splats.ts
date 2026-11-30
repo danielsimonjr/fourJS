@@ -143,6 +143,7 @@ export function decodeGltfGaussianSplats(
     covariances,
     colors,
     colorSpace,
+    sortingMethod: "cameraDistance",
     sphericalHarmonics: sh,
     sphericalHarmonicsDegree: degree,
   };

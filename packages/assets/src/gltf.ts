@@ -243,6 +243,7 @@ export type GltfChannelPath = "translation" | "rotation" | "scale" | "weights";
 
 /** Local-space Gaussian splats and the authored display encoding of their reconstructed colors. */
 export interface GltfGaussianSplats extends GaussianSplatAsset {
+  readonly sortingMethod: "cameraDistance";
   readonly colorSpace: "srgb_rec709_display" | "lin_rec709_display";
   readonly sphericalHarmonicsDegree: number;
   /** Per-splat, increasing real SH order, RGB triplets including unquantized DC. */

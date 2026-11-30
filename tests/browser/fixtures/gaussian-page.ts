@@ -156,6 +156,30 @@ export async function probeGaussianSplats(backend: "webgl" | "webgpu") {
   result.push(
     Array.from(imported.subarray(4 * (16 * 33 + 16), 4 * (16 * 33 + 16) + 4)),
   );
+  // Two overlapping ellipses reverse order when the off-axis red center is scaled outward.
+  scene.remove(cloud);
+  const radial = new GaussianSplatMesh({
+    positions: Float32Array.of(0, 0, -0.05, 0.25, 0, 0),
+    covariances: Float32Array.of(1, 0, 0, 1, 0, 1, 1, 0, 0, 1, 0, 1),
+    colors: Uint8Array.of(0, 0, 255, 255, 255, 0, 0, 255),
+    sortingMethod: "cameraDistance",
+  });
+  scene.add(radial);
+  for (const sx of [1, 3]) {
+    radial.scale.set(sx, 1, 1);
+    radial.updateSplats(
+      camera,
+      33,
+      33,
+      backend === "webgl" ? "negative-one-to-one" : "zero-to-one",
+    );
+    renderer.render(scene, [view], undefined, target);
+    const rgba = new Uint8Array(await renderer.readPixels(target));
+    result.push(
+      Array.from(rgba.subarray(4 * (16 * 33 + 16), 4 * (16 * 33 + 16) + 4)),
+    );
+  }
+  radial.dispose();
   cloud.dispose();
   model.dispose();
   mesh.dispose();

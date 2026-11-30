@@ -1,5 +1,7 @@
 /** Packed local centers, symmetric covariance entries xx,xy,xz,yy,yz,zz and sRGB/opacity bytes. */
 export interface GaussianRasterSource {
+  /** glTF ellipse clouds sort centers by radial distance to the viewing camera. */
+  readonly sortingMethod?: "cameraDistance";
   readonly positions: Float32Array;
   readonly covariances: Float32Array;
   readonly colors: Uint8Array;
