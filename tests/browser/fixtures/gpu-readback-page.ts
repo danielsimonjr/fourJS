@@ -10,7 +10,10 @@ import { probeAmbientOcclusion } from "./ambient-occlusion-page.js";
 import { probeIesLight } from "./ies-light-page.js";
 import { probeRectAreaLight } from "./rect-area-light-page.js";
 import { probeBoundsVisibility } from "./bounds-visibility-page.js";
-import { probeDepthFunctions } from "./depth-functions-page.js";
+import {
+  probeDepthFunctions,
+  probeGlDepthPrecision,
+} from "./depth-functions-page.js";
 import { probeDepthOfField } from "./depth-of-field-page.js";
 import { probeFxaa } from "./fxaa-page.js";
 import { probeSpecular } from "./specular-page.js";
@@ -99,6 +102,7 @@ declare global {
     fourVarianceShadowProbe?: typeof probeVarianceShadow;
     fourAfterimageProbe?: typeof probeAfterimage;
     fourShadowReceiverProbe?: typeof probeShadowReceiver;
+    fourGlDepthPrecision?: typeof probeGlDepthPrecision;
     fourDepthFunctions?: typeof probeDepthFunctions;
     fourWorldClippingProbe?: typeof probeWorldClipping;
     fourAmbientOcclusionProbe?: typeof probeAmbientOcclusion;
@@ -147,6 +151,7 @@ window.fourColorLutProbe = probeColorLut;
 window.fourVarianceShadowProbe = probeVarianceShadow;
 window.fourAfterimageProbe = probeAfterimage;
 window.fourShadowReceiverProbe = probeShadowReceiver;
+window.fourGlDepthPrecision = probeGlDepthPrecision;
 window.fourDepthFunctions = probeDepthFunctions;
 window.fourWorldClippingProbe = probeWorldClipping;
 window.fourAmbientOcclusionProbe = probeAmbientOcclusion;
