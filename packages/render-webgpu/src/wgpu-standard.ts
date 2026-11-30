@@ -761,7 +761,17 @@ ${
     surface.normal
       ? `
   if (normalLength > 0.0) {
+    if ((u32(draw.coat.w)&8u)!=0u) {
+      let uv = ${uv(3)};
+      let h = textureSampleGrad(normalTexture,surfaceSampler,uv,uvdx,uvdy).r;
+      let hx = textureSampleGrad(normalTexture,surfaceSampler,uv+uvdx,uvdx,uvdy).r-h;
+      let hy = textureSampleGrad(normalTexture,surfaceSampler,uv+uvdy,uvdx,uvdy).r-h;
+      let r1 = cross(wpdy,nHemi); let r2 = cross(nHemi,wpdx);
+      let det = dot(wpdx,r1);
+      if (abs(det)>0.0) { nHemi=normalize(abs(det)*nHemi-sign(det)*(1.0+draw.surface.z)*(hx*r1+hy*r2)); }
+    } else {
     nHemi = mappedNormal(nHemi, ${surface.anisotropyFrame === "tangent" ? "input.tangent" : "vec4<f32>(0.0)"}, wpdx, wpdy, uvdx, uvdy, textureSampleGrad(normalTexture,surfaceSampler,${uv(3)},uvdx,uvdy).xyz,1.0+draw.surface.z,(u32(draw.coat.w)&2u)!=0u);
+    }
   }`
       : ""
   }${

@@ -87,6 +87,10 @@ Both GPU backends support directional, punctual, ambient, probe and cube environ
 
 `createMatcapMaterial({ matcap, color, map })` shades each normal with the corresponding point on a capture sphere. Register the node-material pipeline for the selected GPU backend. The capture path works on geometry without UVs. The optional albedo map uses the mesh UVs. Supply painted captures as sRGB and linear radiance as linear. The tint and albedo alpha control opacity. A graph can reuse the same coordinates with `builder.matcapUv()`. Scene snapshots resolve the material and its textures through the native resource catalog.
 
+### Height maps
+
+Set `heightMapped` on a standard material to interpret the red channel of its normal texture as height. The signed `normalScale` controls the slope. Both GPU backends evaluate the height gradient in world space.
+
 ### Rough diffuse reflection
 
 Set `StandardMaterial.diffuseRoughness` from 0 to 1 to control EON diffuse reflection. Zero gives Lambertian reflection. Direct lights use the directional BRDF, while ambient, probe and environment lighting use its hemispherically integrated response. Specular microfacet roughness stays independent. The optional `diffuseRoughnessMap` uses linear red and supports its own UV set and transform. Both glTF import and GLB export support `KHR_materials_diffuse_roughness`.
