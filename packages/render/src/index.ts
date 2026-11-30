@@ -469,6 +469,16 @@ export {
 export { IesProfileBank } from "./ies-bank.js";
 
 export {
+  validateColorAttachments,
+  type AttachmentShader,
+} from "./color-attachments.js";
+
+export {
+  setVarianceShadows,
+  type VarianceShadowOptions,
+} from "./variance-shadows.js";
+
+export {
   BatchedMesh,
   type BatchedMeshOptions,
   type BatchSortMode,
