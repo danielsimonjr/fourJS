@@ -404,3 +404,5 @@ FBX animation stacks expose the first connected layer's transform and blend-shap
 FBX skins expose four normalized influences per original mesh control point and each joint’s authored TransformLink matrix. Native FBX instances expand influences at UV and material seams and use the live bone hierarchy to deform standard materials.
 
 Pass `{part: index}` to `createExrLoader` to select a zero-based scanline or tiled image from a multipart OpenEXR. The default is the first part. Channel-layer selection applies within that part.
+
+For a `deepscanline` part, the loader reads uncompressed, RLE or ZIPS count and sample streams and returns flat RGBA. It composites premultiplied samples front-to-back in stored order. Empty pixels remain transparent. A selected layer uses its own alpha, then the unqualified A channel if present. A sample with no alpha is opaque. Luminance/chroma reconstruction uses the part’s primary chromaticities for each sample before compositing.
