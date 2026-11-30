@@ -20,7 +20,10 @@ export type {
   OrthographicCameraOptions,
   PerspectiveCameraOptions,
 } from "./camera.js";
-export { frameCameraWindow } from "./window-camera.js";
+export {
+  estimateCameraWindowFieldOfView,
+  frameCameraWindow,
+} from "./window-camera.js";
 export {
   getCameraViewBounds,
   projectWorldToNdc,
