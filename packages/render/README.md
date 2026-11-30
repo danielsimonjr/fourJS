@@ -118,6 +118,8 @@ A `ClippingGroup` applies its `clippingPlanes` to descendant meshes, including w
 
 `setMaterialClippingPlanes(material, planes, mode)` clips mesh triangles, lines and points in world coordinates before color, depth, shadow and GPU picking. Meshes that share the material share the live `Plane[]`. A negative signed distance falls behind a plane. The default `"union"` removes points behind any plane. `"intersection"` removes only points behind every plane. An empty list keeps all primitives. Call the returned controller's `dispose()` to remove clipping and release its generated meshes. The native render list caches clipped geometry per mesh until its world transform, planes, source or deformation changes. Vertex attributes are interpolated at cut edges and section interiors remain open.
 
+`createScreenSpaceReflectionPass({ source, camera, target, maxDistance, thickness, opacity })` reflects visible scene color from surfaces of any orientation. Render one camera into a target with sampleable depth and register the backend’s node-material pipeline. Sixteen samples trace each view-space ray. The first visible surface within the thickness band contributes its color. Distance falloff is enabled by default. An optional linear `normals` texture encodes view-space normals as RGB in [0, 1] and reflectivity in alpha. Otherwise the pass derives geometric normals from depth. Only the nearest depth surface at each pixel is available, so hidden geometry, geometry outside the view and intersections between samples can be missed. Planar capture remains available for mirrors that need offscreen content.
+
 `createAmbientOcclusionPass({ source, camera, target, radius, intensity })` darkens visible creases using four pairs of screen-space depth samples. Render the camera view into a target with `depthTexture: true` and register the renderer's node-material pipeline. The pass converts normalized attachment depth to clip-space Z in [−1, 1] and reconstructs view positions with the camera's inverse projection. Radius is measured in scene units and intensity scales the darkening. Both default to one. Paired directions cancel on planar surfaces. Clear pixels and source alpha pass through. Geometry hidden from the camera cannot contribute occlusion.
 
 `rasterizeGaussianSplats(cloud, localToClip, width, height)` projects Gaussian covariance ellipsoids into a CPU-rendered transparent texture. Pass the camera projection multiplied by the model-view matrix and select the camera's depth convention. The returned straight-alpha sRGB image can be uploaded as a native texture.
@@ -222,6 +224,12 @@ Use `new StereoCamera({ aspect: 1 })` for full-frame eye targets. Update the rig
 `createAnaglyphPass({ left, right, target })` combines linear RGB using the Dubois red/cyan calibration. Supply `colorMatrixLeft` and `colorMatrixRight` as column-major nine-element arrays to calibrate different filters. The pass preserves the greater eye alpha. Apply the usual output transform after compositing when presenting encoded color.
 
 `createParallaxBarrierPass({ left, right, target })` selects one complete eye pixel per physical destination row, starting with the right eye at the bottom. To render directly to the drawing buffer, pass `drawingBuffer: canvas` in place of `target`. Row parity follows destination resizing independently of the eye-target resolution.
+
+### Dot screen and film effects
+
+`DotScreenPass` rotates and scales a halftone pattern in source-pixel coordinates. Edit its `center`, `angle` or `scale` and call `pass.render(renderer, source, target)` after rendering the scene. It reads the current source dimensions each frame.
+
+`FilmPass(intensity, grayscale)` adds animated grain. Call `pass.render(renderer, source, target, deltaSeconds)` to advance its clock. For a declarative screen-effect pass, `film.effect(timeSeconds)` evaluates at an absolute time and `dots.effect(source.width, source.height)` produces the halftone graph. Both preserve source alpha and use the native screen shader pipeline.
 
 ### Temporal antialiasing for static scenes
 

@@ -157,7 +157,7 @@ values outside ±65504. The input file and decoded storage have independent
 `maximumBytes` and `maximumDecodedBytes` limits. Export bounds its worst-case
 uncompressed container with `maximumBytes` and temporary storage with
 `maximumWorkingBytes`. ZIP requires the host's zlib compression streams.
-Tiled input may use a single level or a mip pyramid with either rounding mode. The loader returns the full-resolution level. Ripmaps and multipart or deep images are unsupported.
+Tiled input may use a single level or a mip pyramid with either rounding mode. The loader returns the full-resolution level. Ripmaps are unsupported.
 
 ## Meshopt-compressed glTF buffer views
 
@@ -407,4 +407,4 @@ glTF primitive records expose application vertex semantics such as `_TEMPERATURE
 
 Pass `{part: index}` to `createExrLoader` to select a zero-based scanline or tiled image from a multipart OpenEXR. The default is the first part. Channel-layer selection applies within that part.
 
-For a `deepscanline` part, the loader reads uncompressed, RLE or ZIPS count and sample streams and returns flat RGBA. It composites premultiplied samples front-to-back in stored order. Empty pixels remain transparent. A selected layer uses its own alpha, then the unqualified A channel if present. A sample with no alpha is opaque. Luminance/chroma reconstruction uses the part’s primary chromaticities for each sample before compositing.
+For a `deepscanline` or `deeptile` part, the loader reads uncompressed, RLE or ZIPS count and sample streams and returns flat RGBA. It composites premultiplied samples front-to-back in stored order. Empty pixels remain transparent. A selected layer uses its own alpha, then the unqualified A channel if present. A sample with no alpha is opaque. Luminance/chroma reconstruction uses the part’s primary chromaticities for each sample before compositing.

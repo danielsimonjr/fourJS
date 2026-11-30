@@ -37,6 +37,32 @@ export async function loadProbe(
 
 /** Checks the actual pixels produced by each GPU backend's cube-map pass. */
 export function registerCubeBackgroundTest(): void {
+  test("screen-space reflection traces off-plane geometry and rejects obscured or offscreen hits", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "ssr-page.ts", "[data-ssr='ready']");
+    for (const [reverse, perspective] of [
+      [false, false],
+      [true, false],
+      [false, true],
+      [true, true],
+    ]) {
+      const r = await page.evaluate(
+        ([gpu, reversed, p]) =>
+          window.ssrProbe(gpu ? "webgpu" : "webgl", reversed, p),
+        [info.project.name === "webgpu", reverse, perspective] as const,
+      );
+      expect(r.raw).toEqual([255, 0, 0]);
+      expect(r.hit).toEqual([0, 0, 255]);
+      expect(r.short).toEqual(r.raw);
+      expect(r.thin).toEqual(r.raw);
+      expect(r.fade[2]).toBeGreaterThan(35);
+      expect(r.fade[2]).toBeLessThan(180);
+      expect(r.masked[2]).toBe(128);
+      expect(r.near).toEqual([0, 255, 0]);
+      expect(r.miss).toEqual(r.raw);
+    }
+  });
   test("toon lighting samples signed light angles and a mutable red-channel ramp without mesh UVs", async ({
     page,
   }, info) => {
@@ -73,6 +99,21 @@ export function registerCubeBackgroundTest(): void {
       [255, 255, 255, 255],
       [0, 0, 0, 255],
     ]);
+  });
+
+  test("dot screen and film passes match r187 on native targets", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "dot-film-page.ts", "[data-dot-film='ready']");
+    const frames = await page.evaluate(
+      (gpu) => window.dotFilmProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    for (const frame of frames) {
+      expect(frame.max, JSON.stringify(frames)).toBeLessThanOrEqual(2);
+      expect(frame.alpha).toBe(0);
+      expect(frame.range).toBeGreaterThan(10);
+    }
   });
 
   test("transform gizmo renders axis handles and follows a captured drag", async ({

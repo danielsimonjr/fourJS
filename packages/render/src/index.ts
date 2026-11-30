@@ -71,6 +71,10 @@ export {
   createAmbientOcclusionPass,
   type AmbientOcclusionOptions,
 } from "./ambient-occlusion.js";
+export {
+  createScreenSpaceReflectionPass,
+  type ScreenSpaceReflectionOptions,
+} from "./screen-space-reflection.js";
 export { ColorLutEffect, type ColorLutSource } from "./color-lut.js";
 export {
   createDepthOfFieldPass,
@@ -545,3 +549,4 @@ export { setBoxFromObject, expandBoxByObject } from "./subtree-bounds.js";
 
 export type { BlendMode } from "@fourjs/materials";
 export { PointCloud } from "./point-cloud.js";
+export { DotScreenPass, FilmPass } from "./dot-film.js";
