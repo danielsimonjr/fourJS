@@ -111,7 +111,7 @@ import { IRIDESCENCE_WGSL } from "./wgpu-iridescence.js";
  * written 0, so a zero default is "no change" exactly as in GL).
  */
 
-import { wgpuIes } from "./wgpu-ies-registry.js";
+import { wgpuIes, wgpuProbeGrid } from "./wgpu-ies-registry.js";
 import {
   SURFACE_EMISSIVE_BINDING,
   SURFACE_COAT_BINDING,
@@ -590,7 +590,7 @@ ${shadedVertexStageWgsl(normals, map || metalRoughness || detail || surface.anis
 
 ${wgpuIes?.shader(PUNCTUAL_LIGHT_WGSL) ?? PUNCTUAL_LIGHT_WGSL}
 
-${HEMISPHERE_IRRADIANCE_WGSL}${
+${wgpuProbeGrid?.shader(HEMISPHERE_IRRADIANCE_WGSL) ?? HEMISPHERE_IRRADIANCE_WGSL}${
     shadow
       ? `
 
@@ -795,8 +795,8 @@ ${
   let diffuseRough= ${surface.uvTransform ? "draw.diffuseRoughness" : "0.0"}*auxiliary.b;
   let diffuseNV=clamp(dot(nHemi,normalize(lights.cameraPosition.xyz-input.worldPosition)),0.0,1.0);
   let diffuseColor=eonDiffuse(albedo,diffuseRough,diffuseNV,-1.0,0.0)*frontWeight;
-  var shaded = (lights.ambientColor.xyz + hemisphereAmbient(normalLength, nHemi)) * diffuseColor${surface.occlusion ? " * occlusion" : ""};
-  if(scatter.a>0.0){shaded += (lights.ambientColor.xyz + hemisphereAmbient(normalLength,-nHemi))*backColor${surface.occlusion ? " * occlusion" : ""};}
+  var shaded = (lights.ambientColor.xyz + hemisphereAmbient(normalLength, nHemi,input.worldPosition)) * diffuseColor${surface.occlusion ? " * occlusion" : ""};
+  if(scatter.a>0.0){shaded += (lights.ambientColor.xyz + hemisphereAmbient(normalLength,-nHemi,input.worldPosition))*backColor${surface.occlusion ? " * occlusion" : ""};}
   if (normalLength > 0.0) {
     let n = nHemi;
     let v = normalize(lights.cameraPosition.xyz - input.worldPosition);

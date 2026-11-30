@@ -18,3 +18,10 @@ export let wgpuIes: WgpuIesLighting | undefined;
 export function setWgpuIes(value: WgpuIesLighting): void {
   wgpuIes = value;
 }
+
+/** Installs spatial probe grid sampling for the shaded program families. */
+export function setWgpuProbeGrid(value: WgpuIesLighting): void {
+  wgpuProbeGrid = value;
+}
+/** Installed spatial lighting operations. */
+export let wgpuProbeGrid: WgpuIesLighting | undefined;

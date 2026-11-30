@@ -290,7 +290,7 @@ describe("the shaded WGSL builders", () => {
     expect(flat).toContain(LIGHT_UNIFORM_WGSL);
     expect(flat).toContain(PUNCTUAL_LIGHT_WGSL);
     expect(flat).toContain(HEMISPHERE_IRRADIANCE_WGSL);
-    expect(flat).toContain("hemisphereAmbient(len, n)");
+    expect(flat).toContain("hemisphereAmbient(len, n, input.worldPosition)");
     expect(flat).toContain(
       "mat3x3<f32>(draw.normalColumn0.xyz, draw.normalColumn1.xyz, draw.normalColumn2.xyz) * normal",
     );
@@ -322,7 +322,7 @@ describe("the shaded WGSL builders", () => {
     expect(flat).toContain("directLobe");
     // R-13's conventions, spelled where the GL module spells them.
     expect(flat).toContain(HEMISPHERE_IRRADIANCE_WGSL);
-    expect(flat).toContain("hemisphereAmbient(normalLength, nHemi)");
+    expect(flat).toContain("hemisphereAmbient(normalLength, nHemi,input.worldPosition)");
     expect(flat).toContain("DIELECTRIC_F0 + draw.emissive.w");
     expect(flat).toContain("MIN_ROUGHNESS : f32 = 0.045");
     expect(flat).toContain("lights.cameraPosition.xyz");

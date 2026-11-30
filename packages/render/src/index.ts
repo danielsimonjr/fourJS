@@ -505,3 +505,4 @@ export {
   type BatchSortMode,
 } from "./batched-mesh.js";
 export { FrustumArray, type FrustumView } from "./frustum-array.js";
+export { packLightProbeGrids } from "./probe-grid-data.js";
