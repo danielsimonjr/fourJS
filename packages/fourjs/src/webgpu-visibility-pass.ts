@@ -282,6 +282,40 @@ export class WebgpuVisibilityPass {
     ctx.device.queue.writeBuffer(draw.uniform, 0, p);
     return draw;
   }
+  // Project all eight local box corners. A box crossing the eye plane can fill the viewport.
+  #scissor(g: BufferGeometry): [number, number, number, number] {
+    const { min, max } = g.bounds,
+      m = this.#matrix.elements;
+    let x0 = this.#width,
+      y0 = this.#height,
+      x1 = 0,
+      y1 = 0;
+    for (let i = 0; i < 8; i++) {
+      const x = i & 1 ? max.x : min.x,
+        y = i & 2 ? max.y : min.y,
+        z = i & 4 ? max.z : min.z;
+      const w = m[3] * x + m[7] * y + m[11] * z + m[15];
+      if (w <= 0) return [0, 0, this.#width, this.#height];
+      const sx =
+        (0.5 + (0.5 * (m[0] * x + m[4] * y + m[8] * z + m[12])) / w) *
+        this.#width;
+      const sy =
+        (0.5 - (0.5 * (m[1] * x + m[5] * y + m[9] * z + m[13])) / w) *
+        this.#height;
+      x0 = Math.min(x0, sx);
+      x1 = Math.max(x1, sx);
+      y0 = Math.min(y0, sy);
+      y1 = Math.max(y1, sy);
+    }
+    const left = Math.max(0, Math.floor(x0 - 1)),
+      top = Math.max(0, Math.floor(y0 - 1));
+    return [
+      left,
+      top,
+      Math.max(0, Math.min(this.#width, Math.ceil(x1 + 1)) - left),
+      Math.max(0, Math.min(this.#height, Math.ceil(y1 + 1)) - top),
+    ];
+  }
   /** Clears the target, rasterizes nearest opaque primitive IDs and depth, and resolves the winners' material colors. Object IDs start at one in input order. */
   render(
     target: RenderTarget,
@@ -361,6 +395,7 @@ export class WebgpuVisibilityPass {
       geometries.add(g);
       items.push({
         group: this.#state(context, mesh, index + 1, opacity).group,
+        scissor: this.#scissor(g),
         clusters,
         count: g.drawCount,
         map,
@@ -418,6 +453,7 @@ export class WebgpuVisibilityPass {
       ],
     });
     for (const item of items) {
+      resolve.setScissorRect(...item.scissor);
       resolve.setPipeline(item.pipeline);
       resolve.setBindGroup(0, item.group);
       resolve.setBindGroup(1, this.#idGroup!);
