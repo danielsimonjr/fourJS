@@ -30,18 +30,8 @@ import { varianceShadowParams } from "./variance-shadows.js";
  * - up to {@link MAX_PUNCTUAL_LIGHTS} **point, spot and rectangular** lights, flattened
  *   into the four packed arrays a backend uploads as uniform arrays.
  *
- * and, since R-18 (2026-08-09), the **shadow** the directional light casts
- * when it is asked to (§69): a view-projection, a map size, and two biases,
- * which together are everything a backend needs to render a depth map and
- * compare against it. Only the *directional* light casts at this tier — see
- * `@fourjs/scene`'s `DirectionalLightShadow` for §69's staged remainder.
- *
- * §68's rectangular-area type is still staged, and so are IBL and the
- * clustered/forward-plus path for *many* lights (light layers shipped with
- * W5.1, per frame as described above) — see
- * `@fourjs/scene`'s `light.ts`, which owns that list. Hemisphere ships
- * (2026-09-10) as the fields on {@link SceneLights} below.
- *
+ * The primary directional shadow uses dedicated cascade uniforms. Additional
+ * directional, point and spot shadows share projected records and atlas tiles.
  * ## Order, and what happens past the bound
  *
  * The walk is the depth-first, insertion-ordered traversal of §6 — the same
@@ -572,7 +562,7 @@ export interface SceneLights {
   readonly shadowCascadeMatrices: Float32Array;
 
   /**
-   * How many point/spot lights cast this frame, `0…`
+   * Number of additional shadow records in use, `0…`
    * {@link MAX_SHADOWED_PUNCTUAL_LIGHTS}; the first in scene-graph order.
    */
   shadowPunctualCount: number;
@@ -585,7 +575,7 @@ export interface SceneLights {
 
   /**
    * Per shadow index `k`, four floats: `baseTile`, `bias`, `normalBias`, and
-   * the kind ({@link SHADOW_KIND_SPOT} `1` or {@link SHADOW_KIND_POINT} `2`).
+   * the kind (spot `1`, point `2`, directional cascade `3`).
    * A point light's six faces are tiles `baseTile … baseTile + 5`.
    */
   readonly shadowPunctualParams: Float32Array;
@@ -594,7 +584,7 @@ export interface SceneLights {
   readonly shadowPunctualRange: Float32Array;
 
   /**
-   * The spot lights' view-projections, 4 × 16 floats indexed by shadow index
+   * The spot and secondary directional view-projections, 4 × 16 floats indexed by shadow index
    * `k`; a point light's entry is zero (its faces are projected analytically).
    */
   readonly shadowSpotMatrices: Float32Array;
@@ -1209,6 +1199,43 @@ const extraMatrices = Array.from(
   () => new Matrix4(),
 );
 
+function writeDirectionalMaps(
+  light: DirectionalLightSource,
+  shadow: DirectionalShadowSource,
+  direction: Vector3,
+  out: SceneLights,
+  camera: ShadowFitCamera | null,
+  splits: Float32Array,
+  matrices: readonly Matrix4[],
+  near: number,
+): number {
+  const count = Math.min(shadow.cascades ?? 1, MAX_SHADOW_CASCADES);
+  if (
+    count > 1 &&
+    camera &&
+    fitDirectionalCascades(
+      camera,
+      direction.x,
+      direction.y,
+      direction.z,
+      count,
+      shadow.cascadeLambda ?? 0.5,
+      shadow.cascadeDistance ?? 100,
+      shadow.mapSize,
+      shadow.far ?? 100,
+      splits,
+      out.shadowViewDepth,
+      matrices,
+      shadow.cascadeBreaks,
+      shadow.cascadeFade,
+      near,
+    )
+  )
+    return count;
+  light.computeShadowMatrix!(matrices[0]);
+  return 1;
+}
+
 function extraShadow(
   light: DirectionalLightSource,
   slot: number,
@@ -1220,33 +1247,19 @@ function extraShadow(
 ): number {
   const shadow = light.shadow!;
   const near = light.isSunLight && camera ? camera.near : 0;
-  let count = camera ? Math.min(shadow.cascades ?? 1, MAX_SHADOW_CASCADES) : 1;
-  const dir = slot * 3;
-  if (
-    count > 1 &&
-    camera &&
-    !fitDirectionalCascades(
-      camera,
-      out.punctualDirections[dir],
-      out.punctualDirections[dir + 1],
-      out.punctualDirections[dir + 2],
-      count,
-      shadow.cascadeLambda ?? 0.5,
-      shadow.cascadeDistance ?? 100,
-      shadow.mapSize,
-      shadow.far ?? 100,
-      extraSplits,
-      out.shadowViewDepth,
-      extraMatrices,
-      shadow.cascadeBreaks,
-      shadow.cascadeFade,
-      near,
-    )
-  )
-    count = 1;
+  lightScratch.fromArray(out.punctualDirections, slot * 3);
+  const count = writeDirectionalMaps(
+    light,
+    shadow,
+    lightScratch,
+    out,
+    camera,
+    extraSplits,
+    extraMatrices,
+    near,
+  );
   if (tile + count > maxTiles || entry + count > MAX_SHADOWED_PUNCTUAL_LIGHTS)
     return 0;
-  if (count === 1) light.computeShadowMatrix!(extraMatrices[0]);
   out.shadowPunctualSlot[slot] = entry + 1;
   out.punctualParams[slot * 4] = count;
   out.punctualParams[slot * 4 + 1] = shadow.cascadeFade ?? 0;
@@ -1330,6 +1343,35 @@ export function collectSceneLights(
   shadowCamera: ShadowFitCamera | null = null,
   owners?: Map<object, readonly [number, number]>,
 ): SceneLights {
+  return collectLights(
+    root,
+    out,
+    layerMask,
+    shadowCamera,
+    owners,
+    prepareShadowMaps,
+  );
+}
+
+/** Collects lighting and shadow requests without building maps, for renderers without a caster pipeline. */
+export function collectUnshadowedSceneLights(
+  root: Node,
+  out: SceneLights,
+  layerMask: LayerMask = ALL_LAYERS,
+  shadowCamera: ShadowFitCamera | null = null,
+  owners?: Map<object, readonly [number, number]>,
+): SceneLights {
+  return collectLights(root, out, layerMask, shadowCamera, owners);
+}
+
+function collectLights(
+  root: Node,
+  out: SceneLights,
+  layerMask: LayerMask = ALL_LAYERS,
+  shadowCamera: ShadowFitCamera | null = null,
+  owners?: Map<object, readonly [number, number]>,
+  prepare?: typeof prepareShadowMaps,
+): SceneLights {
   owners?.clear();
   clearSceneLights(out);
   if (varianceShadowParams) out.varianceShadows = varianceShadowParams(root);
@@ -1357,53 +1399,16 @@ export function collectSceneLights(
     out.hasDirectionalLight = true;
     light.getWorldDirection(out.direction);
     writeLightColor(out.directionalColor, 0, light.color, light.intensity);
-    const shadow = light.shadow;
-    if (
-      light.castShadow === true &&
-      shadow !== undefined &&
-      typeof light.computeShadowMatrix === "function"
-    ) {
-      out.hasShadow = true;
-      out.shadowCascadeCount = 1;
-      const requested = Math.min(shadow.cascades ?? 1, MAX_SHADOW_CASCADES);
-      const sunNear = light.isSunLight && shadowCamera ? shadowCamera.near : 0;
-      if (
-        requested > 1 &&
-        shadowCamera !== null &&
-        fitDirectionalCascades(
-          shadowCamera,
-          out.direction.x,
-          out.direction.y,
-          out.direction.z,
-          requested,
-          shadow.cascadeLambda ?? 0.5,
-          shadow.cascadeDistance ?? 100,
-          shadow.mapSize,
-          shadow.far ?? 100,
-          out.shadowCascadeSplits,
-          out.shadowViewDepth,
-          out.shadowTileMatrices,
-          shadow.cascadeBreaks,
-          shadow.cascadeFade,
-          sunNear,
-        )
-      ) {
-        out.shadowCascadeCount = requested;
-        out.shadowCascadeFade = shadow.cascadeFade ?? 0;
-        // Punctual ranges occupy xy. The solar receiver uses the second spare z
-        // component; variance filtering already uses the first record's zw.
-        out.shadowPunctualRange[6] = sunNear;
-      } else {
-        light.computeShadowMatrix(out.shadowTileMatrices[0]);
-      }
-      out.shadowMatrix.copy(out.shadowTileMatrices[0]);
-      owners?.set(light, [0, out.shadowCascadeCount]);
-      out.shadowMapSize = shadow.mapSize;
-      out.shadowBias = shadow.bias;
-      out.shadowNormalBias = shadow.normalBias;
-    }
   }
-  allocateShadowAtlas(root, out, shadowCamera, owners);
+  if (prepare) prepare(root, out, light, shadowCamera, owners);
+  else {
+    out.hasShadow =
+      walkShadowCount > 0 ||
+      (light?.castShadow === true &&
+        !!light.shadow &&
+        !!light.computeShadowMatrix);
+    walkShadowLights.length = 0;
+  }
 
   if (walkPunctualFound > MAX_PUNCTUAL_LIGHTS + (out.clustered?.length ?? 0))
     warnLightOverflow(
@@ -1422,6 +1427,44 @@ export function collectSceneLights(
       warnedDirectionalRoots,
     );
   return out;
+}
+
+function prepareShadowMaps(
+  root: Node,
+  out: SceneLights,
+  light: DirectionalLightSource | null,
+  shadowCamera: ShadowFitCamera | null,
+  owners?: Map<object, readonly [number, number]>,
+): void {
+  const shadow = light?.shadow;
+  if (
+    light?.castShadow === true &&
+    shadow !== undefined &&
+    typeof light.computeShadowMatrix === "function"
+  ) {
+    out.hasShadow = true;
+    const sunNear = light.isSunLight && shadowCamera ? shadowCamera.near : 0;
+    out.shadowCascadeCount = writeDirectionalMaps(
+      light,
+      shadow,
+      out.direction,
+      out,
+      shadowCamera,
+      out.shadowCascadeSplits,
+      out.shadowTileMatrices,
+      sunNear,
+    );
+    if (out.shadowCascadeCount > 1) {
+      out.shadowCascadeFade = shadow.cascadeFade ?? 0;
+      out.shadowPunctualRange[6] = sunNear;
+    }
+    out.shadowMatrix.copy(out.shadowTileMatrices[0]);
+    owners?.set(light, [0, out.shadowCascadeCount]);
+    out.shadowMapSize = shadow.mapSize;
+    out.shadowBias = shadow.bias;
+    out.shadowNormalBias = shadow.normalBias;
+  }
+  allocateShadowAtlas(root, out, shadowCamera, owners);
 }
 
 /**

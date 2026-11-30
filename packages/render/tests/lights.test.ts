@@ -20,6 +20,7 @@ import {
   MAX_LIGHT_SLOTS,
   MAX_PUNCTUAL_LIGHTS,
   collectSceneLights,
+  collectUnshadowedSceneLights,
   createSceneLights,
   unionViewLayerMask,
   isDirectionalLightSource,
@@ -529,6 +530,20 @@ describe("collectSceneLights — §69 shadows (R-18)", () => {
     expect([...out.shadowMatrix.elements]).toEqual([...new Matrix4().elements]);
   });
 
+  it("collects illumination and caster requests without fitting maps for an unregistered renderer", () => {
+    const scene = new Scene(),
+      sun = new DirectionalLight({ castShadow: true });
+    const fit = vi.spyOn(sun, "computeShadowMatrix");
+    scene.add(sun);
+    const out = collectUnshadowedSceneLights(scene, createSceneLights());
+    expect(out.hasShadow).toBe(true);
+    expect(out.shadowTileCount).toBe(0);
+    expect(fit).not.toHaveBeenCalled();
+    sun.castShadow = false;
+    expect(collectUnshadowedSceneLights(scene, out).hasShadow).toBe(false);
+    scene.add(new PointLight({ castShadow: true }));
+    expect(collectUnshadowedSceneLights(scene, out).hasShadow).toBe(true);
+  });
   it("packs a secondary shadow even when the primary sun casts none", () => {
     const scene = new Scene(),
       secondary = new DirectionalLight({ castShadow: true });
