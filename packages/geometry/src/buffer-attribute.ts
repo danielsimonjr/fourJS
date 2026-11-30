@@ -23,6 +23,13 @@ interface AttributeHost {
 
 /** A tightly packed shader input. Integer storage can be normalized to [0,1] or [-1,1]. */
 export class BufferAttribute {
+  /** Optional sparse-update hint for a backend holding an older version. Offsets and counts are scalar components. */
+  declare uploadRangesSince?: (
+    version: number,
+  ) =>
+    readonly { readonly start: number; readonly count: number }[] | undefined;
+  /** Invoked after this named input is successfully uploaded to an independent renderer cache. */
+  declare onUpload?: () => void;
   /** Optional source semantic retained when an external attribute needs a different native shader name. */
   declare semantic?: string;
   /** True for packed binary16 floating-point storage. */
@@ -97,8 +104,11 @@ export class BufferAttribute {
     host.markDirty();
   }
   /** Expands packed integers to shader floating-point inputs with WebGL normalization semantics. */
-  toFloat32(): Float32Array {
-    const a = this.array;
+  toFloat32(start = 0, count = this.array.length - start): Float32Array {
+    const a =
+      start === 0 && count === this.array.length
+        ? this.array
+        : this.array.subarray(start, start + count);
     if (a instanceof Float32Array) return a;
     return this.#divisor
       ? Float32Array.from(a, (value) => this.decode(value))

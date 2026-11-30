@@ -1403,8 +1403,19 @@ export class WgpuNodePipelineStore
         inputs.set(input.name, entry);
       }
       if (entry.version !== source.version) {
-        this.#host.device.queue.writeBuffer(entry.gpu, 0, source.toFloat32());
-        entry.version = source.version;
+        const version = source.version,
+          ranges = source.uploadRangesSince?.(entry.version);
+        if (ranges) {
+          for (const { start, count } of ranges)
+            this.#host.device.queue.writeBuffer(
+              entry.gpu,
+              start * 4,
+              source.toFloat32(start, count),
+            );
+        } else
+          this.#host.device.queue.writeBuffer(entry.gpu, 0, source.toFloat32());
+        entry.version = version;
+        source.onUpload?.();
       }
       namedBuffers.push(entry.gpu);
     }
