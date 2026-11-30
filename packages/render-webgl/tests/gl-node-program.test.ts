@@ -1067,3 +1067,59 @@ it("emits hard, smooth and hashed surface coverage using object coordinates", ()
   expect(emit({ hash: true, opaque: true })).toContain("hashThreshold(");
   expect(emit({ hash: true, opaque: true })).toContain("v_position");
 });
+
+it("binds the tangent VAO where the fourth normal morph target occupies the usual slot", () => {
+  const graph: ShaderGraph = {
+    domain: "surface",
+    nodes: [
+      { kind: "attribute", name: "worldBitangent" },
+      { kind: "constant", type: "float", value: [1] },
+      { kind: "compose", type: "vec4", parts: [0, 1] },
+    ],
+    color: 2,
+  };
+  const gl = createFakeGl();
+  const bindVertexArray = vi.fn();
+  gl.bindVertexArray = bindVertexArray;
+  gl.drawArrays = vi.fn();
+  const cache = new GlNodeProgramCache(gl),
+    program = cache.acquire(graph)!;
+  const item = { drawCount: 3 };
+  for (const v of [
+    { vertexArray: {}, tangentVertexArray: {} },
+    { vertexArray: {} },
+  ]) {
+    program.drawSurface(
+      { ...v, indexType: null, mode: 4, count: 3 } as never,
+      item as never,
+    );
+    expect(bindVertexArray).toHaveBeenLastCalledWith(
+      v.tangentVertexArray ?? v.vertexArray,
+    );
+  }
+  cache.dispose();
+});
+
+it("rejects a named vertex input colliding with a tangent frame at slot 15", () => {
+  const nodes: ShaderGraph["nodes"][number][] = [
+    { kind: "attribute", name: "worldTangent" },
+  ];
+  let sum = 0;
+  for (let i = 0; i < 12; i++) {
+    const source =
+      nodes.push({
+        kind: "customAttribute",
+        name: "custom" + i,
+        type: "vec3",
+        rate: "vertex",
+      }) - 1;
+    sum =
+      nodes.push({ kind: "binary", op: "add", left: sum, right: source }) - 1;
+  }
+  const alpha = nodes.push({ kind: "constant", type: "float", value: [1] }) - 1;
+  const color =
+    nodes.push({ kind: "compose", type: "vec4", parts: [sum, alpha] }) - 1;
+  expect(() =>
+    emitShaderGraphGlsl({ domain: "surface", nodes, color }),
+  ).toThrow(/locations/);
+});

@@ -168,7 +168,10 @@ export interface NodeMaterialProgram {
  */
 export interface NodeMaterialPrograms {
   /** The compiled program for `graph`, compiling on first sight, or `null`. */
-  acquire(graph: ShaderGraph): NodeMaterialProgram | null;
+  acquire(
+    graph: ShaderGraph,
+    hasTangents?: boolean,
+  ): NodeMaterialProgram | null;
 
   /** Distinct programs compiled so far — the lazy-compile observable. */
   readonly programCount: number;
