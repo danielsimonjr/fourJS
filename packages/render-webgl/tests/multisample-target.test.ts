@@ -15,8 +15,10 @@ it("checks the exact color and depth sample counts and releases draw and resolve
     format: "rgba16float",
   });
   expect(() => cache.acquire(target)).toThrow(/unavailable/);
-  gl.renderbufferStorageMultisample = vi.fn();
-  gl.blitFramebuffer = vi.fn();
+  const storage = vi.fn(),
+    blit = vi.fn();
+  gl.renderbufferStorageMultisample = storage;
+  gl.blitFramebuffer = blit;
   gl.getExtension = () => ({});
   gl.getInternalformatParameter = vi.fn((_, fmt) =>
     fmt === GL.RGBA16F ? [4] : [2],
@@ -28,7 +30,7 @@ it("checks the exact color and depth sample counts and releases draw and resolve
   const record = cache.acquire(target)!;
   expect(record.multisample?.framebuffer).not.toBe(record.framebuffer);
   expect(record.multisample?.stencil).toBe(true);
-  expect(gl.renderbufferStorageMultisample).toHaveBeenCalledWith(
+  expect(storage).toHaveBeenCalledWith(
     GL.RENDERBUFFER,
     4,
     GL.DEPTH32F_STENCIL8,
@@ -36,7 +38,7 @@ it("checks the exact color and depth sample counts and releases draw and resolve
     2,
   );
   record.multisample!.resolve();
-  expect(gl.blitFramebuffer).toHaveBeenCalledWith(
+  expect(blit).toHaveBeenCalledWith(
     0,
     0,
     4,
@@ -77,7 +79,8 @@ it("limits the exact sample counts separately for plain, floating and stencil de
   const gl = createRecordingGl().gl as WebglContext;
   gl.renderbufferStorageMultisample = vi.fn();
   gl.blitFramebuffer = vi.fn();
-  gl.getInternalformatParameter = vi.fn(() => [4]);
+  const sampleCounts = vi.fn(() => [4]);
+  gl.getInternalformatParameter = sampleCounts;
   gl.getExtension = () => null;
   const target = new RenderTarget({
     width: 1,
@@ -105,7 +108,7 @@ it("limits the exact sample counts separately for plain, floating and stencil de
     stencil: true,
   });
   cache.acquire(stencil);
-  expect(gl.getInternalformatParameter).toHaveBeenCalledWith(
+  expect(sampleCounts).toHaveBeenCalledWith(
     GL.RENDERBUFFER,
     GL.DEPTH24_STENCIL8,
     0x80a9,
@@ -113,7 +116,7 @@ it("limits the exact sample counts separately for plain, floating and stencil de
   const depth = new RenderTarget({ width: 1, height: 1, samples: 4 });
   const reversed = new RenderTargetCache(gl, true);
   reversed.acquire(depth);
-  expect(gl.getInternalformatParameter).toHaveBeenCalledWith(
+  expect(sampleCounts).toHaveBeenCalledWith(
     GL.RENDERBUFFER,
     GL.DEPTH_COMPONENT32F,
     0x80a9,

@@ -4,12 +4,6 @@
  * Limits live in `.size-limit.json`. JSON has no comment field, so A/B
  * justification is recorded here and referenced from that file by path.
  *
- * Offscreen multisampling uses the ordinary target cache for validated
- * per-format allocation, drawing and resolving. Against 167c1a34, sharing
- * depth-format selection across both paths measures first 3D 60,494 → 61,215 B,
- * particles 60,436 → 61,172 B, UI 69,043 → 69,764 B and soft-body
- * 58,626 → 59,341 B. Their ceilings retain 35–86 B of headroom.
- *
  * WebGL reversed depth: the selectable framebuffer format, clip convention,
  * projection and comparison state stay reachable through renderer initialization.
  * Against the shared depth foundation, first-3d measured 59.36 → 59.94 kB,

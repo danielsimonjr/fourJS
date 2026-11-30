@@ -13,7 +13,7 @@ export interface GlMultisampleSurface {
   readonly width: number;
   readonly height: number;
   readonly stencil: boolean;
-  resolve(): void;
+  resolve(this: void): void;
   dispose(): void;
 }
 
