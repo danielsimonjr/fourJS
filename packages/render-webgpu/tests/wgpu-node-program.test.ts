@@ -2182,3 +2182,20 @@ it("reads the clip matrix from the current surface draw uniforms", () => {
     "(node.viewProjection * node.model)",
   );
 });
+
+it.each(["sint", "uint"] as const)(
+  "declares and loads the native %s sampler",
+  (integer) => {
+    const graph: ShaderGraph = {
+      domain: "surface",
+      nodes: [
+        { kind: "attribute", name: "uv" },
+        { kind: "texture", name: "lookup", integer, uv: 0 },
+      ],
+      color: 1,
+    };
+    const code = emitShaderGraphWgsl(graph).code;
+    expect(code).toContain(`texture_2d<${integer === "sint" ? "i32" : "u32"}>`);
+    expect(code).toContain("textureLoad");
+  },
+);

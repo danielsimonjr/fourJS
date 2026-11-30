@@ -1,3 +1,4 @@
+import { integerSampleType } from "@fourjs/render";
 import { textureBlockLayouts, type TextureBlockFormat } from "@fourjs/core";
 import { float16Words, textureTexelBytes } from "@fourjs/render";
 /**
@@ -321,7 +322,12 @@ export class TextureCache {
 
   #acquire(texture: CacheableTexture, any: boolean): TextureRecord | null {
     if (this.#disposed) return null;
-    if (!any && glTarget(texture.dimension) !== GL.TEXTURE_2D) return null;
+    if (
+      !any &&
+      (glTarget(texture.dimension) !== GL.TEXTURE_2D ||
+        integerSampleType(texture.format))
+    )
+      return null;
     const gl = this.#gl;
     const existing = this.#records.get(texture.id);
     if (existing !== undefined) {
@@ -349,13 +355,12 @@ export class TextureCache {
         ((region && gl.texSubImage2D) || (layers && gl.texSubImage3D)) &&
         existing.state === textureState(texture)
       ) {
-        const half = texture.format === "rgba16float";
+        const integer = integerSampleType(texture.format);
         const bytesPerTexel = textureTexelBytes(texture.format);
         const target = existing.target,
-          format = externalFormat(bytesPerTexel),
-          type = half ? GL.HALF_FLOAT : GL.UNSIGNED_BYTE;
-        const pixels = (bytes: Uint8Array) =>
-          half ? float16Words(bytes) : bytes;
+          format = integer ? 0x8d99 : externalFormat(bytesPerTexel),
+          type = uploadType(texture.format);
+        const pixels = (bytes: Uint8Array) => uploadPixels(bytes, type);
         const data = texture.data;
         gl.bindTexture(target, existing.texture);
         withTightRows(gl, bytesPerTexel, () => {
@@ -640,21 +645,25 @@ export class TextureCache {
 
     gl.bindTexture(target, handle);
     const half = texture.format === "rgba16float";
-    const data =
-      half && texture.data !== null ? float16Words(texture.data) : texture.data;
-    const type = half ? GL.HALF_FLOAT : GL.UNSIGNED_BYTE;
+    const integer = integerSampleType(texture.format);
+    const type = uploadType(texture.format);
+    const data = texture.data && uploadPixels(texture.data, type);
     const stride = textureTexelBytes(texture.format);
-    const external = externalFormat(stride);
+    const external = integer ? 0x8d99 : externalFormat(stride);
     const internal =
-      stride === 1
-        ? 0x8229
-        : stride === 2
-          ? 0x822b
-          : half
-            ? GL.RGBA16F
-            : (texture.colorSpace ?? "linear") === "srgb"
-              ? GL.SRGB8_ALPHA8
-              : GL.RGBA8;
+      integer === "sint"
+        ? 0x8d8e
+        : integer === "uint"
+          ? 0x8d7c
+          : stride === 1
+            ? 0x8229
+            : stride === 2
+              ? 0x822b
+              : half
+                ? GL.RGBA16F
+                : (texture.colorSpace ?? "linear") === "srgb"
+                  ? GL.SRGB8_ALPHA8
+                  : GL.RGBA8;
     withTightRows(gl, stride, () => {
       if (compressedLevels !== null) {
         // An authored chain can stop before 1x1. Clamp mip selection to its final level.
@@ -897,4 +906,20 @@ function withTightRows(
   } finally {
     gl.pixelStorei!(alignment, previous);
   }
+}
+
+function uploadType(format?: string): number {
+  return format === "rgba8sint"
+    ? 0x1400
+    : format === "rgba16float"
+      ? GL.HALF_FLOAT
+      : GL.UNSIGNED_BYTE;
+}
+
+function uploadPixels(bytes: Uint8Array, type: number) {
+  return type === 0x1400
+    ? new Int8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+    : type === GL.HALF_FLOAT
+      ? float16Words(bytes)
+      : bytes;
 }

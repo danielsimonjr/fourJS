@@ -269,6 +269,7 @@ export {
   SHADER_VALUE_COMPONENTS,
   analyzeShaderGraph,
   forEachShaderNodeReference,
+  integerSampleType,
   resolveShaderSelect,
 } from "@fourjs/materials";
 export type {

@@ -182,3 +182,34 @@ it("samples an external drawable canvas through explicitly supplied bottom-first
   t.dispose();
   cache.dispose();
 });
+
+it.each(["rgba8sint", "rgba8uint"] as const)(
+  "uploads full and partial native %s texels from an offset byte view",
+  (format) => {
+    const { gl } = createRecordingGl(),
+      image = vi.spyOn(gl, "texImage2D"),
+      sub = vi.fn<NonNullable<WebglContext["texSubImage2D"]>>();
+    gl.texSubImage2D = sub;
+    const cache = new TextureCache(gl);
+    const data = Uint8Array.from([
+      11, 12, 0, 127, 128, 255, 2, 3, 222, 4, 99,
+    ]).subarray(2, 10);
+    const t = new Texture({ width: 2, height: 1, format, data }),
+      signed = format === "rgba8sint";
+    expect(cache.acquire(t)).toBeNull();
+    const resource = cache.acquireResource(t)!;
+    const args = image.mock.calls.at(-1)!;
+    expect(args[2]).toBe(signed ? 0x8d8e : 0x8d7c);
+    expect(args.slice(6, 8)).toEqual([0x8d99, signed ? 0x1400 : 0x1401]);
+    expect(Array.from(args[8] as Uint8Array)).toEqual(
+      signed ? [0, 127, -128, -1, 2, 3, -34, 4] : Array.from(data),
+    );
+    t.markDirty(new Rectangle2(1, 0, 1, 1));
+    expect(cache.acquireResource(t)!.texture).toBe(resource.texture);
+    expect(Array.from(sub.mock.calls[0][8] as Uint8Array)).toEqual(
+      signed ? [2, 3, -34, 4] : [2, 3, 222, 4],
+    );
+    t.dispose();
+    cache.dispose();
+  },
+);

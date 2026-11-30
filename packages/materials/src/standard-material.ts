@@ -86,9 +86,8 @@
  * neither family encodes its own output, because §60a makes the transform the
  * *final render-graph pass*, not a per-material step.
  *
- * Tone mapping (§68) is still staged — it is the other half of §60a's output
- * transform and needs the HDR float targets R-4 staged; `@fourjs/render`'s
- * `effect-pass.ts` carries the reason.
+ * Render into a linear HDR target to preserve highlights for §60a's final
+ * output-transform pass. The pass applies exposure, tone mapping and sRGB encoding.
  *
  * ## Putting one on a node (§49)
  *

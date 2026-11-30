@@ -189,3 +189,29 @@ it("uses bottom-first host pixels on a software device without importing a compo
   t.dispose();
   cache.dispose();
 });
+
+it.each(["rgba8sint", "rgba8uint"] as const)(
+  "binds %s storage with matching integer sample type",
+  (format) => {
+    const gpu = createRecordingGpu(),
+      cache = new WgpuTextureCache(gpu.device!);
+    const t = new Texture({
+      width: 1,
+      height: 1,
+      format,
+      data: Uint8Array.of(0, 127, 128, 255),
+    });
+    expect(cache.acquire(t)).toBeNull();
+    expect(cache.acquireResource(t)).not.toBeNull();
+    expect(gpu.callsOf("device.createTexture").at(-1)!.args[0]).toMatchObject({
+      format,
+    });
+    const layout = gpu.callsOf("device.createBindGroupLayout").at(-1)!
+      .args[0] as { entries: { texture?: { sampleType: string } }[] };
+    expect(layout.entries[0].texture?.sampleType).toBe(
+      format === "rgba8sint" ? "sint" : "uint",
+    );
+    t.dispose();
+    cache.dispose();
+  },
+);

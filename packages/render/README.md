@@ -48,12 +48,11 @@ renderer.renderEffect({
 
 Register the WebGL effect pipeline with `registerEffectPipeline()` before rendering the pass. Exposure scales linear RGB. Select clamped `"linear"`, `"reinhard"`, Narkowicz `"aces"`, Three.js ACES `"aces-filmic"`, `"agx"`, `"cineon"`, or Khronos PBR `"neutral"`. ACES filmic and AgX transform linear RGB primaries while compressing highlights. Neutral also desaturates bright colors. The default uses unit exposure and applies sRGB encoding. All operators preserve alpha. Read an HDR target with `new Float32Array(await renderer.readPixels(hdr))` to inspect its stored linear values.
 
-## Staged / not yet implemented
+## Batching and visibility
 
-- General instancing strategies — instancing is implemented for particles only (`R-22` is the mesh half). §65's consecutive-run batching lives in `RenderBatcher`, opt-in per renderer.
-- **Occlusion** culling (§87's second half) and any spatial index: culling here is a linear scan with an O(1) bounding-sphere test per item per view, which is what §87's "the public scene graph must not be forced to mirror a spatial tree" allows a first tier to be. A §36 particle system is never culled, because its item carries the shared instance quad rather than a bound over its live particles.
+Use `BatchedMesh` for independently transformed instances of rigid shapes with a shared material. `RenderBatcher` groups compatible consecutive draws. Each camera tests item bounds against its frustum. A particle emitter can supply live bounds for its particles.
 
-_Amended 2026-08-09 (`R-8`, `R-9`, `R-6`): this list said "the render graph, culling, sorting, and general batching/instancing strategies" long after the graph, the sort keys and the batcher had landed._
+For depth-based visibility, `queryBoundsVisibility` tests world-space bounds against a rendered depth target on WebGL 2 and WebGPU. Applications can use the returned visibility for later draws. The default render-list traversal uses per-view frustum tests.
 
 Unit tests are colocated in `tests/` per §92.
 
