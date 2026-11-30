@@ -31,7 +31,7 @@ function path(uri: string, base: string) {
   }
   return partPath(decoded, base, reject);
 }
-function manifest(xml: string) {
+function manifest(xml: string, manifestPath: string) {
   const tags: string[] = [],
     aliases = new Map<string, string>();
   let model = false,
@@ -72,7 +72,7 @@ function manifest(xml: string) {
     },
   );
   if (!href.trim()) reject("Missing KMZ model link.");
-  return { file: path(href.trim(), "doc.kml"), aliases };
+  return { file: path(href.trim(), manifestPath), aliases };
 }
 /** Loads the KML placemark’s COLLADA scene or the first DAE when the archive has no manifest. */
 export function createKmzLoader(
@@ -94,10 +94,13 @@ export function createKmzLoader(
           p.toLowerCase().endsWith(".dae"),
         ),
         aliases = new Map<string, string>();
-      if (archive.names.includes("doc.kml")) {
-        const data = await archive.read("doc.kml");
+      const manifestPath = archive.names.includes("doc.kml")
+        ? "doc.kml"
+        : archive.names.find((name) => name.toLowerCase().endsWith(".kml"));
+      if (manifestPath) {
+        const data = await archive.read(manifestPath);
         budget.take(data.byteLength * 2);
-        const kml = manifest(decode(data.slice().buffer));
+        const kml = manifest(decode(data.slice().buffer), manifestPath);
         modelPath = kml.file;
         aliases = kml.aliases;
       }
@@ -114,7 +117,10 @@ export function createKmzLoader(
         scene,
         readResource(uri) {
           const alias = aliases.get(uri),
-            name = alias ? path(alias, "doc.kml") : path(uri, file);
+            name =
+              alias && manifestPath
+                ? path(alias, manifestPath)
+                : path(uri, file);
           let read = cache.get(name);
           if (!read) {
             read = archive.read(name);
