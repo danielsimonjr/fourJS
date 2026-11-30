@@ -1,0 +1,1 @@
+The Helvetiker Regular typeface is the Three.js r187 example font. The JSON includes the original MAGENTA copyright and font license. [Upstream font](https://github.com/mrdoob/three.js/blob/r187/examples/fonts/helvetiker_regular.typeface.json)
