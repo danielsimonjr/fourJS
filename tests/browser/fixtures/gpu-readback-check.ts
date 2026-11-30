@@ -1305,6 +1305,19 @@ export function registerGpuReadbackTest(): void {
     }
   });
 
+  test("world-unit wide lines match r187 solid caps and dash gaps at two perspective distances and viewport sizes", async ({
+    page,
+  }, info) => {
+    const results = await page.evaluate(
+      (b) => window.fourWorldLinesProbe!(b),
+      info.project.name === "webgpu" ? ("webgpu" as const) : ("webgl" as const),
+    );
+    for (const { ink, mismatch } of results) {
+      expect(ink).toBeGreaterThan(50);
+      // A dash boundary can lie on pixel centers and cover one extra raster column.
+      expect(mismatch).toBeLessThanOrEqual(8);
+    }
+  });
   test("wide lines retain their pixel width at different depths", async ({
     page,
   }, info) => {
