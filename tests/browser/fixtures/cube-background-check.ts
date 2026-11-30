@@ -385,6 +385,25 @@ export function registerCubeBackgroundTest(): void {
     expect(f.triangles).toBe(8);
     expect(f.litPixels).toBeGreaterThan(120);
   });
+  test("instanced curve selections and live atlas updates match r187", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "instanced-flow-page.ts",
+      "[data-instanced-flow='ready']",
+    );
+    const frames = await page.evaluate(
+      (gpu) => window.instancedFlowProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    for (const f of frames) {
+      expect(f.mismatch, JSON.stringify(frames)).toBe(0);
+      expect(f.count).toBeGreaterThan(10);
+      expect(f.draws).toBe(1);
+    }
+    expect(new Set(frames.map((f) => f.sum)).size).toBe(6);
+  });
   test("transform gizmo renders axis handles and follows a captured drag", async ({
     page,
   }, info) => {
