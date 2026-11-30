@@ -1,10 +1,34 @@
 import * as THREE from "three";
+import { MeshBasicNodeMaterial } from "three/webgpu";
+import { mix, uniform, vec3 } from "three/tsl";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 import { build } from "vite";
 import { loadProbe } from "./cube-background-check.js";
 
 export function registerTextureUploadTest(): void {
+  test("samples all scene depth cube faces like r187", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "depth-cube-page.ts", "[data-depth-cube='ready']");
+    const gpu = info.project.name === "webgpu";
+    for (const reversed of [false, true]) {
+      const rows = await page.evaluate(
+        ({ gpu, reversed }) => window.depthCubeProbe(gpu, reversed),
+        { gpu, reversed },
+      );
+      expect(rows.expected).toEqual([32, 64, 96, 128, 159, 191]);
+      rows.actual.forEach((sample, i) => {
+        const expected = rows.reversed
+          ? 255 - rows.expected[i]
+          : rows.expected[i];
+        expect(
+          Math.abs(sample - expected),
+          JSON.stringify(rows),
+        ).toBeLessThanOrEqual(1);
+      });
+    }
+  });
   test("matches r187 classic environment reflection, refraction and blending", async ({
     page,
   }, info) => {
@@ -150,6 +174,36 @@ export function registerTextureUploadTest(): void {
         255,
       ],
     ]);
+  });
+  test("renders a shared r187 TSL uniform and color expression from node material JSON", async ({
+    page,
+  }, info) => {
+    const factor = uniform(0.25),
+      source = new MeshBasicNodeMaterial();
+    source.colorNode = mix(
+      vec3(0.2, 0.4, 0.6),
+      vec3(0.6, 0.8, 0.2),
+      factor,
+    ).mul(factor.add(1));
+    await loadProbe(
+      page,
+      "three-material-page.ts",
+      "[data-three-material='ready']",
+    );
+    const [pixel] = await page.evaluate(
+      ([backend, material]) =>
+        window.threeMaterialProbe(backend, [material], ""),
+      [
+        info.project.name === "webgpu" ? "webgpu" : "webgl",
+        source.toJSON(),
+      ] as const,
+    );
+    [0.375, 0.625, 0.625, 1].forEach((value, index) =>
+      expect(
+        Math.abs(pixel[index] - Math.round(255 * value)),
+      ).toBeLessThanOrEqual(1),
+    );
+    source.dispose();
   });
   test("samples serialized Three DataTexture images with r187 wrapping, flip and sRGB transfer", async ({
     page,
