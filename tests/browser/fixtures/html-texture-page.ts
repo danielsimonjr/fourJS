@@ -42,7 +42,6 @@ export async function probeHtmlTexture(backend: "webgl" | "webgpu") {
     }),
     other = new HTMLTexture(secondChild, {
       filter: "nearest",
-      colorSpace: "linear",
     });
   const input = new RenderTarget({ width: 4, height: 4 }),
     dest = new RenderTarget({ width: 4, height: 4 });
@@ -70,6 +69,7 @@ export async function probeHtmlTexture(backend: "webgl" | "webgpu") {
       width: 4,
       height: 4,
       data: bytes,
+      colorSpace: t.colorSpace,
       filter: "nearest",
     });
     try {
@@ -101,11 +101,11 @@ export async function probeHtmlTexture(backend: "webgl" | "webgpu") {
     const old = other.version,
       observed = events;
     secondChild.style.width = "8px";
-    secondChild.style.background = "magenta";
+    secondChild.style.background = "rgb(128, 64, 192)";
     await wait(other, old);
     const sibling =
       other.width === 8 &&
-      (await matches(other, [255, 0, 255, 255], [255, 0, 255, 255]));
+      (await matches(other, [128, 64, 192, 255], [128, 64, 192, 255]));
     return {
       first,
       edited,
