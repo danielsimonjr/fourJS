@@ -238,6 +238,29 @@ export function registerCubeBackgroundTest(): void {
       (gpu) => window.extraSunProbe(gpu ? "webgpu" : "webgl"),
       info.project.name === "webgpu",
     );
+    await loadProbe(page, "two-csm-reference.mjs", "[data-two-csm=ready]");
+    const reference = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            measureTwoCsm(gpu: boolean): Promise<number[][][]>;
+          }
+        ).measureTwoCsm(gpu),
+      info.project.name === "webgpu",
+    );
+    for (const [frame, ours] of [
+      r.first,
+      r.moved,
+      r.both,
+      r.primaryOnly,
+    ].entries()) {
+      for (let side = 0; side < 2; side++)
+        for (let ch = 0; ch < 3; ch++)
+          expect(
+            Math.abs(ours[side][ch] - reference[frame][side][ch]),
+            JSON.stringify(reference),
+          ).toBeLessThanOrEqual(2);
+    }
     const red = [204, 0, 0],
       green = [0, 179, 0],
       yellow = [204, 179, 0],
