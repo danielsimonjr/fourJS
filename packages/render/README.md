@@ -245,3 +245,8 @@ For a WebCodecs decoder, construct a `VideoFrameTexture` with a readable
 surface such as `new OffscreenCanvas(1, 1)`. Each `setFrame(frame)` copies the
 displayed image into restorable texture storage. The caller owns the frame and
 may close it as soon as the call returns.
+
+Use `createSceneTransitionPass({ from, to, progress, mask, threshold, target })`
+to blend two rendered scenes. Progress runs from zero to one. Omit the mask
+for a crossfade, or use its red channel to reveal low-valued regions first.
+Both source targets remain caller-owned.

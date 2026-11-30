@@ -110,7 +110,11 @@ export class ShaderFunction {
         "ShaderFunction: argument count must match parameters.",
       );
     }
-    const args = operands.map((operand) => builder.expression(operand));
+    const args = operands.map((operand, i) =>
+      this.#parameterTypes[i] === "mat2" && Array.isArray(operand)
+        ? builder.mat2(operand as readonly number[])
+        : builder.expression(operand),
+    );
     for (let index = 0; index < args.length; index += 1) {
       if (builder.typeOf(args[index]) !== this.#parameterTypes[index]) {
         throw new RangeError(
@@ -135,9 +139,12 @@ export class ShaderFunction {
       const node = graph.nodes[index];
       switch (node.kind) {
         case "constant":
-          values[index] = builder.constant(
-            node.type === "float" ? node.value[0] : node.value,
-          );
+          values[index] =
+            node.type === "mat2"
+              ? builder.mat2(node.value)
+              : builder.constant(
+                  node.type === "float" ? node.value[0] : node.value,
+                );
           break;
         case "uniform":
           values[index] = bindings.get(node.name)!;
@@ -181,11 +188,13 @@ export class ShaderFunction {
         case "compose": {
           const parts = node.parts.map((id) => values[id]);
           values[index] =
-            node.type === "vec2"
-              ? builder.vec2(...parts)
-              : node.type === "vec3"
-                ? builder.vec3(...parts)
-                : builder.vec4(...parts);
+            node.type === "mat2"
+              ? builder.mat2(...parts)
+              : node.type === "vec2"
+                ? builder.vec2(...parts)
+                : node.type === "vec3"
+                  ? builder.vec3(...parts)
+                  : builder.vec4(...parts);
           break;
         }
         case "swizzle":

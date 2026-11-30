@@ -336,4 +336,5 @@ export { ArcballControls } from "./arcball-controls.js";
 export { MapControls, type MapControlSurface } from "./map-controls.js";
 export { TransformGizmo } from "./transform-gizmo.js";
 
+export { ViewHelper, type ViewDirection } from "./view-helper.js";
 export { StaticBoxContact } from "@fourjs/input";

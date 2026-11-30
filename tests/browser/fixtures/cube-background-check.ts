@@ -113,6 +113,24 @@ export function registerCubeBackgroundTest(): void {
         pixels.join(","),
       ).toBeLessThanOrEqual(1);
   });
+  test("mat2 material uniforms and matrix products match r187 TSL", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "shader-mat2-page.ts", "[data-shader-mat2='ready']");
+    const frames = await page.evaluate(
+      (gpu) => window.shaderMat2Probe(gpu),
+      info.project.name === "webgpu",
+    );
+    for (const frame of frames) {
+      expect(frame.expected[0], JSON.stringify(frames)).toBeGreaterThan(20);
+      for (let c = 0; c < 4; c++)
+        expect(
+          Math.abs(frame.actual[c] - frame.expected[c]),
+          JSON.stringify(frame),
+        ).toBeLessThanOrEqual(1);
+    }
+    expect(frames[0].actual).not.toEqual(frames[1].actual);
+  });
   test("shader textures select explicit and biased mip levels", async ({
     page,
   }, info) => {
@@ -135,6 +153,24 @@ export function registerCubeBackgroundTest(): void {
     ]);
   });
 
+  test("scene transitions match r187 crossfade and masked output", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "scene-transition-page.ts",
+      "[data-transition='ready']",
+    );
+    const result = await page.evaluate(
+      (gpu) => window.compareSceneTransition(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(Math.max(...result.differences)).toBeLessThanOrEqual(1);
+    expect(result.hard).toEqual([
+      255, 0, 0, 255, 255, 0, 0, 255, 0, 0, 255, 64, 0, 0, 255, 64,
+    ]);
+  });
+
   test("dot screen and film passes match r187 on native targets", async ({
     page,
   }, info) => {
@@ -150,6 +186,27 @@ export function registerCubeBackgroundTest(): void {
     }
   });
 
+  test("orientation widget renders colored pickable axes and matches the r187 click orbit", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "view-helper-page.ts", "[data-view-helper='ready']");
+    const r = await page.evaluate(
+      (gpu) => window.viewHelperProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(r.hit && r.refHit).toBe(true);
+    expect(r.axisHits).toBe(6);
+    expect(r.glyphPixels).toBeGreaterThan(8);
+    expect(r.maxError).toBeLessThan(1e-6);
+    expect(r.xColor[0]).toBeGreaterThan(200);
+    expect(r.xColor[1]).toBeLessThan(100);
+    expect(r.yColor[1]).toBeGreaterThan(200);
+    expect(r.yColor[0]).toBeLessThan(100);
+    expect(r.zColor[2]).toBeGreaterThan(200);
+    expect(r.zColor[0]).toBeLessThan(100);
+    expect(r.background[0]).toBeGreaterThan(10);
+    expect(r.background[0]).toBe(r.background[1]);
+  });
   test("transform gizmo renders axis handles and follows a captured drag", async ({
     page,
   }, info) => {
