@@ -63,12 +63,22 @@ async function sample(gpu: boolean) {
       ["phong", glossy],
     ] as const) {
       mesh.material = material;
-      for (const [lightName, light] of [
-        ["ambient", null],
-        ["sun", sun],
-        ["point", bulb],
-        ["spot", spot],
+      for (const [lightName, light, side, angle, mirror] of [
+        ["ambient", null, THREE.FrontSide, 0, 1],
+        ["sun", sun, THREE.FrontSide, 0, 1],
+        ["point", bulb, THREE.FrontSide, 0, 1],
+        ["spot", spot, THREE.FrontSide, 0, 1],
+        ["back", sun, THREE.BackSide, Math.PI, 1],
+        ["double-front", sun, THREE.DoubleSide, 0, 1],
+        ["double-back", sun, THREE.DoubleSide, Math.PI, 1],
+        ["mirrored-front", sun, THREE.DoubleSide, 0, -1],
+        ["mirrored-back", sun, THREE.DoubleSide, Math.PI, -1],
+        ["culled", sun, THREE.BackSide, 0, 1],
       ] as const) {
+        material.side = side;
+        material.needsUpdate = true;
+        mesh.rotation.y = angle;
+        mesh.scale.x = mirror;
         if (light) scene.add(light);
         scene.updateMatrixWorld(true);
         oracle.setRenderTarget(refTarget);
@@ -81,7 +91,7 @@ async function sample(gpu: boolean) {
           resolveWorldTransforms(imported.root);
           native.render(
             imported.root,
-            [createFullscreenViewport(camera)],
+            [{ ...createFullscreenViewport(camera), clearColor: [0, 0, 0, 1] }],
             undefined,
             target,
           );
