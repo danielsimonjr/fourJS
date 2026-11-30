@@ -8,11 +8,12 @@ it("matches r187 box witnesses and ordered corrections on split octants for inde
   let seed = 720184;
   const random = () =>
     (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
-  const values = Array.from({ length: 36 }, () => {
+  const values = Array.from({ length: 36 }, (_, i) => {
     const x = Math.round(random() * 10),
       y = Math.round(random() * 7),
       z = Math.round(random() * 6);
-    return [x - 1, y, z, x + 2, y + 1, z - 1, x + 1, y - 1, z + 2];
+    const sign = i % 2 ? -1 : 1;
+    return [x - 1, y, z, x + 2, y + sign, z - (i % 3), x + sign, y - 1, z + 2];
   }).flat();
   const positions = new Float32Array(values),
     ref = new Octree(),
@@ -28,7 +29,8 @@ it("matches r187 box witnesses and ordered corrections on split octants for inde
   }
   ref.build();
   let hits = 0,
-    multiple = 0;
+    multiple = 0,
+    orderSensitive = 0;
   const index = new StaticTriangleIndex({ positions }),
     indexed = new StaticTriangleIndex({
       positions,
@@ -49,6 +51,22 @@ it("matches r187 box witnesses and ordered corrections on split octants for inde
       new THREE.Vector3(x + size, y + size, z + size),
     );
     const resolved = ref.boxIntersect(rb);
+    if (resolved) {
+      const candidates: THREE.Triangle[] = [];
+      ref.getBoxTriangles(rb, candidates);
+      const reversed = rb.clone();
+      for (const t of candidates.reverse()) {
+        const hit = ref.triangleBoxIntersect(reversed, t);
+        if (hit) reversed.translate(hit.normal.multiplyScalar(hit.depth));
+      }
+      const delta = reversed.min.sub(rb.min);
+      if (
+        delta.distanceTo(
+          resolved.normal.clone().multiplyScalar(resolved.depth),
+        ) > 1e-6
+      )
+        orderSensitive++;
+    }
     const singles = triangles
       .flatMap((triangle, i) => {
         const result = ref.triangleBoxIntersect(rb, triangle);
@@ -88,6 +106,7 @@ it("matches r187 box witnesses and ordered corrections on split octants for inde
   }
   expect(hits).toBeGreaterThan(25);
   expect(multiple).toBeGreaterThan(8);
+  expect(orderSensitive).toBeGreaterThan(0);
 });
 it("retains touching and degenerate zero-depth contacts and leaves misses untouched", () => {
   const positions = new Float32Array([
