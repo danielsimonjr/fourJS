@@ -85,6 +85,8 @@ export function writeThreeLight(node: Node, out: Fields): boolean {
   } else {
     out.castShadow = node.castShadow;
     let projection: Fields;
+    const optics =
+      node instanceof SpotLight ? node.shadowProjection : undefined;
     if (node instanceof DirectionalLight) {
       out.type = "DirectionalLight";
       const [left, right, bottom, top] = threeDirectionalBounds(node);
@@ -92,14 +94,14 @@ export function writeThreeLight(node: Node, out: Fields): boolean {
     } else {
       out.type = node instanceof SpotLight ? "SpotLight" : "PointLight";
       out.distance = node.range;
-      out.decay = 2;
+      out.decay = node.decay ?? 2;
       projection = {
         type: "PerspectiveCamera",
         fov:
           node instanceof SpotLight
-            ? (node.outerConeAngle * 360) / Math.PI
+            ? (node.outerConeAngle * 360 * (optics?.focus ?? 1)) / Math.PI
             : 90,
-        aspect: 1,
+        aspect: optics?.aspect ?? 1,
       };
       if (node instanceof SpotLight) {
         out.angle = node.outerConeAngle;
@@ -110,6 +112,7 @@ export function writeThreeLight(node: Node, out: Fields): boolean {
     }
     const shadow = node.shadow;
     out.shadow = {
+      ...optics,
       mapSize: [shadow.mapSize, shadow.mapSize],
       bias: -shadow.bias,
       normalBias: shadow.normalBias,
@@ -117,7 +120,8 @@ export function writeThreeLight(node: Node, out: Fields): boolean {
         ...projection,
         uuid: node.id + "-shadow",
         near: shadow.near,
-        far: shadow.far,
+        far:
+          node instanceof SpotLight && node.range > 0 ? node.range : shadow.far,
       },
     };
     if (node instanceof DirectionalLight || node instanceof SpotLight) {
