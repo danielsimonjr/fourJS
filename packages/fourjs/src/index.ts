@@ -469,6 +469,7 @@ export { MorphClipPlayback } from "./morph-clip-playback.js";
 export { SsrGroundReflector } from "./ssr-ground-reflector.js";
 
 export { bakeSvgFillTexture } from "./svg-fill-texture.js";
+export { createMeshesFromInstances } from "./instance-mesh-group.js";
 export {
   createMeshesFromMaterialGroups,
   createMultiMaterialObject,
