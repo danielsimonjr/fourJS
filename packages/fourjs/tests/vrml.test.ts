@@ -114,3 +114,16 @@ it("shares embedded SFImage textures across appearances and applies component-de
     expect(image.disposed).toBe(true);
   }
 });
+
+it("makes a two-sided open extrusion without changing a shared appearance's solid variant", async () => {
+  const asset = await load(
+    "#VRML V2.0 utf8\nShape {appearance DEF A Appearance {} geometry Extrusion {solid FALSE}} Shape {appearance USE A geometry Extrusion {solid TRUE}}",
+  );
+  const instance = instantiateVrml(asset);
+  expect(instance.meshes.map((m) => m.material.side)).toEqual([
+    "double",
+    "front",
+  ]);
+  expect(instance.meshes[0].material).not.toBe(instance.meshes[1].material);
+  instance.dispose();
+});

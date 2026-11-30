@@ -1,3 +1,4 @@
+import { vrmlExtrusionFaces } from "./vrml-extrusion.js";
 import { vrmlGridFaces } from "./vrml-grid.js";
 import {
   vrmlNumbers,
@@ -46,6 +47,7 @@ export function readVrmlGeometry(
   budget: ModelBudget,
 ): VrmlGeometry {
   if (n.kind === "ElevationGrid") n = vrmlGridFaces(n, budget);
+  if (n.kind === "Extrusion") n = vrmlExtrusionFaces(n, budget);
   const pointSet = n.kind === "PointSet";
   const face = n.kind === "IndexedFaceSet";
   if (!pointSet && !face && n.kind !== "IndexedLineSet")
