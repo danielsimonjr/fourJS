@@ -1,3 +1,4 @@
+export { extrusionLayers } from "./extrusion-layers.js";
 export { mergeGroups } from "./merge-groups.js";
 export {
   packUnsignedNormals,

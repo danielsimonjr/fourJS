@@ -1,14 +1,15 @@
 import {
   parseThreeAnimationClip,
+  setAnimationEulerRotation,
   SceneAnimationTarget,
   type ThreeAnimationClip,
 } from "@fourjs/animation";
 import { jsonLoader, type AssetLoader } from "@fourjs/assets";
 import type { ThreeGeometryAsset } from "@fourjs/geometry";
 import { parseObjectGeometry } from "./three-primitive.js";
-import { Matrix4 } from "@fourjs/math";
-import { readThreeColor } from "./three-color.js";
+import { Matrix4, Euler, type EulerOrder } from "@fourjs/math";
 import { Mesh, setSceneBackgroundColor, setSceneFog } from "@fourjs/render";
+import { readThreeColor } from "./three-color.js";
 import {
   Group,
   LOD,
@@ -23,18 +24,29 @@ import {
   type ThreeMaterialImportOptions,
 } from "./three-material.js";
 
+import {
+  parseThreeTextureResources,
+  type ThreeTextureImportOptions,
+  type ThreeTextureResources,
+} from "./three-texture.js";
+
+/** Image, texture and material resolution options used while importing a Three Object hierarchy. */
+export type ThreeObjectImportOptions = ThreeMaterialImportOptions &
+  ThreeTextureImportOptions;
+
 type Doc = Readonly<Record<string, unknown>>;
 /** Resource ownership and UUID lookups for an imported Three Object JSON hierarchy. */
 export interface ThreeObjectAsset {
   readonly root: Node;
   readonly nodes: ReadonlyMap<string, Node>;
   readonly geometries: ReadonlyMap<string, ThreeGeometryAsset>;
+  readonly textureResources: ThreeTextureResources;
   readonly materials: ReadonlyMap<string, ThreeMaterialAsset>;
   readonly animations: ReadonlyMap<string, ThreeAnimationClip>;
   readonly nodeAnimations: ReadonlyMap<Node, readonly ThreeAnimationClip[]>;
   /** Binds tracks relative to any node, including UUID selectors and named morph slots. */
   animationTarget(root?: Node): SceneAnimationTarget;
-  /** Detaches the root and releases owned meshes, geometry and materials once. Resolved textures belong to the caller. */
+  /** Detaches the root and releases owned meshes, geometry and materials once. Embedded textures are released with the scene. Caller-resolved textures stay with their owner. */
   dispose(): void;
 }
 function doc(value: unknown): Doc {
@@ -95,6 +107,26 @@ function setTransform(node: Node, data: Doc) {
   } else {
     if (data.position !== undefined)
       t.position.fromArray(vector(data.position, 3));
+    if (data.rotation !== undefined) {
+      const angles = records(data.rotation);
+      if (angles.length !== 3 && angles.length !== 4)
+        throw new RangeError("Invalid Three Euler rotation width.");
+      const order = angles[3] ?? "XYZ";
+      if (
+        typeof order !== "string" ||
+        !/^(XYZ|XZY|YXZ|YZX|ZXY|ZYX)$/.test(order)
+      )
+        throw new RangeError("Invalid Three Euler rotation order.");
+      setAnimationEulerRotation(
+        node,
+        new Euler(
+          finite(angles[0]),
+          finite(angles[1]),
+          finite(angles[2]),
+          order as EulerOrder,
+        ),
+      );
+    }
     if (data.quaternion !== undefined) {
       const q = vector(data.quaternion, 4);
       t.rotation.set(q[0], q[1], q[2], q[3]);
@@ -106,7 +138,7 @@ function setTransform(node: Node, data: Doc) {
 /** Parses Three.js Object3D.toJSON() scenes with groups and explicit BufferGeometry meshes. */
 export function parseThreeObject(
   input: unknown,
-  options: ThreeMaterialImportOptions = {},
+  options: ThreeObjectImportOptions = {},
 ): ThreeObjectAsset {
   const source = doc(input),
     nodes = new Map<string, Node>(),
@@ -116,6 +148,7 @@ export function parseThreeObject(
     nodeAnimations = new Map<Node, readonly ThreeAnimationClip[]>(),
     lodLevels = new Map<LOD, unknown[]>(),
     morphNames = new Map<Node, Doc>();
+  const textureResources = parseThreeTextureResources(source, options);
   const meshes: Mesh<
     ThreeMaterialAsset["material"] | readonly ThreeMaterialAsset["material"][]
   >[] = [];
@@ -128,15 +161,24 @@ export function parseThreeObject(
     for (const mesh of meshes) mesh.dispose();
     for (const asset of geometries.values()) asset.geometry.dispose();
     for (const asset of materials.values()) asset.material.dispose();
+    textureResources.dispose();
   }
   try {
+    const shapeDefinitions = new Map<string, Doc>();
+    for (const data of records(source.shapes)) {
+      const shape = doc(data),
+        key = id(shape.uuid);
+      unique(shapeDefinitions, key);
+      shapeDefinitions.set(key, shape);
+    }
     for (const value of records(source.geometries)) {
       const key = id(doc(value).uuid);
       unique(geometries, key);
-      geometries.set(key, parseObjectGeometry(doc(value)));
+      geometries.set(key, parseObjectGeometry(doc(value), shapeDefinitions));
     }
     const materialOptions = {
       ...options,
+      resolveTexture: textureResources.resolveTexture,
       textureDefinitions:
         source.textures === undefined
           ? options.textureDefinitions
@@ -277,6 +319,7 @@ export function parseThreeObject(
       root: sceneRoot,
       nodes,
       geometries,
+      textureResources,
       materials,
       animations,
       nodeAnimations,
@@ -298,7 +341,7 @@ export function parseThreeObject(
 
 /** Loads a Three Object JSON document through the native asset manager. */
 export function createThreeObjectLoader(
-  options: ThreeMaterialImportOptions = {},
+  options: ThreeObjectImportOptions = {},
 ): AssetLoader<ThreeObjectAsset> {
   return {
     name: "three-object",
