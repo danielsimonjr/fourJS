@@ -56,7 +56,7 @@ it("loads real basic JSON with identifiers, linear color, depth, stencil and bor
 });
 it("reconstructs r187 physical parameters, packed maps, normal handedness and transformed UVs", () => {
   const map = new THREE.DataTexture(new Uint8Array(4), 1, 1);
-  map.repeat.set(2, 2);
+  map.repeat.set(-2, 0.5);
   map.center.set(0.25, 0.75);
   map.offset.set(0.1, -0.3);
   map.rotation = 0.31;
