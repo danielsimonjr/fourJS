@@ -259,3 +259,5 @@ Load PVRTC1-compressed PVR textures with `createPvrLoader()`. Each entry in `fac
 `createUsdLoader()` reads USDA 1.0 text or a USDZ package with a text root
 layer. It exposes nested prims, absolute paths, attributes, relationships and
 metadata. Packaged resources can be read by name through `asset.readFile()`.
+
+The USD loader also accepts binary PXR-USDC layers with compressed structural tables, standalone or as the root of a USDZ package. It decodes prim hierarchy, typed attributes, relationships, connections, dictionaries, transforms and time samples into the same layer model. Crate versions before 0.4, multi-chunk (multi-gigabyte) compression, variant specs, payloads, reference list operations and list deletion/reordering are outside the current binary reader. Unsupported value codecs report a parse error.
