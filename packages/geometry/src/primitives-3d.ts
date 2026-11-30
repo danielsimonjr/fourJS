@@ -130,6 +130,12 @@ export interface CapsuleGeometryOptions {
 
 /** Options of {@link torusGeometry}. */
 export interface TorusGeometryOptions {
+  /** Angular extent around the main ring in radians. Defaults to a full turn. */
+  arc?: number;
+  /** Starting angle around the tube cross-section in radians. Defaults to zero. */
+  thetaStart?: number;
+  /** Angular extent of the tube cross-section in radians. Defaults to a full turn. */
+  thetaLength?: number;
   /** Distance from the centre to the middle of the tube; defaults to 1. */
   radius?: number;
   /** Radius of the tube itself; defaults to 0.4. */
@@ -617,6 +623,11 @@ export function torusGeometry(
     3,
   );
 
+  const arc = options.arc ?? 2 * Math.PI;
+  const start = options.thetaStart ?? 0;
+  const sweep = options.thetaLength ?? 2 * Math.PI;
+  if (![arc, start, sweep].every(Number.isFinite))
+    throw new RangeError("Torus angles must be finite.");
   const stride = columns + 1;
   const vertexCount = stride * (rings + 1);
   const positions = new Float32Array(vertexCount * 3);
@@ -625,13 +636,13 @@ export function torusGeometry(
 
   for (let ring = 0; ring <= rings; ring += 1) {
     const vFraction = ring / rings;
-    const v = 2 * Math.PI * vFraction;
+    const v = start + sweep * vFraction;
     const cosV = Math.cos(v);
     const sinV = Math.sin(v);
     const rowRadius = radius + tubeRadius * cosV;
     for (let column = 0; column <= columns; column += 1) {
       const uFraction = column / columns;
-      const u = 2 * Math.PI * uFraction;
+      const u = arc * uFraction;
       const cosU = Math.cos(u);
       const sinU = Math.sin(u);
       const index = ring * stride + column;
