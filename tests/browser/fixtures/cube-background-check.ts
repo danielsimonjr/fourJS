@@ -37,6 +37,27 @@ export async function loadProbe(
 
 /** Checks the actual pixels produced by each GPU backend's cube-map pass. */
 export function registerCubeBackgroundTest(): void {
+  test("transform gizmo renders axis handles and follows a captured drag", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "transform-gizmo-page.ts",
+      "[data-transform-gizmo='ready']",
+    );
+    const r = await page.evaluate(
+      (gpu) => window.transformGizmoProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(r.before.red, JSON.stringify(r)).toBeGreaterThan(15);
+    expect(r.before.green).toBeGreaterThan(15);
+    expect(r.rings.red).toBeGreaterThan(15);
+    expect(r.rings.green).toBeGreaterThan(15);
+    expect(r.x).toBeCloseTo(0.25, 5);
+    expect(r.y).toBe(0);
+    expect(r.after.centerX - r.before.centerX).toBeCloseTo(12, 0);
+  });
+
   test("shader textures select explicit and biased mip levels", async ({
     page,
   }, info) => {
