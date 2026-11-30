@@ -158,3 +158,24 @@ it("writes named scalar streams and omits selected built-in fields", () => {
   for (const properties of invalid)
     expect(() => exportPly([{ geometry, properties }])).toThrow();
 });
+
+it("encodes the selected slot as a uint32 face property in each endianness", () => {
+  const geometry = triangle();
+  geometry.addGroup(0, 3, 0x01020304);
+  const groups = geometry.groups;
+  for (const format of ["binary_little_endian", "binary_big_endian"] as const) {
+    const bytes = new Uint8Array(exportPly([{ geometry, groups }], format));
+    expect(
+      new TextDecoder().decode(bytes.subarray(0, bytes.indexOf(0))),
+    ).toContain("property uint material_index");
+    expect([...bytes.slice(-4)]).toEqual(
+      format === "binary_little_endian" ? [4, 3, 2, 1] : [1, 2, 3, 4],
+    );
+  }
+  for (const slot of [-1, 0x100000000, 1.5]) {
+    geometry.clearGroups();
+    geometry.addGroup(0, 3, slot);
+    expect(() => exportPly([{ geometry, groups }])).toThrow(/material indices/);
+  }
+  geometry.dispose();
+});

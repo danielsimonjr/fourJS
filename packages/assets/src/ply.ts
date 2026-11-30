@@ -26,6 +26,8 @@ export type PlyPropertyArray = InstanceType<
 export interface PlyAsset {
   /** Requested scalar streams aligned with the decoded positions. */
   readonly properties?: Readonly<Record<string, PlyPropertyArray>>;
+  /** Optional material_index of each decoded triangle, repeated for triangulated source polygons. */
+  readonly materialIndices?: Uint32Array;
   readonly mode: "triangles" | "points";
   readonly positions: Float32Array;
   readonly normals?: Float32Array;
@@ -362,6 +364,14 @@ function decodePly(
   const indexProp = faces?.properties.find(
     (p) => p.name === "vertex_indices" || p.name === "vertex_index",
   );
+  const materialField =
+    faces?.properties.findIndex((field) => field.name === "material_index") ??
+    -1;
+  if (materialField >= 0) {
+    const property = faces!.properties[materialField];
+    if (property.countType || property.type.startsWith("float"))
+      invalidPly("PLY material_index must be an integer scalar.");
+  }
   const faceUvProp = faces?.properties.find((p) => p.name === "texcoord");
   if (
     faces &&
@@ -415,7 +425,12 @@ function decodePly(
             faceSize = count;
             if (!write) {
               corners += 3 * (count - 2);
-              if (baseBytes + corners * bytesPerCorner > budget)
+              if (
+                baseBytes +
+                  corners * bytesPerCorner +
+                  (materialField >= 0 ? (corners / 3) * 4 : 0) >
+                budget
+              )
                 invalidPly("PLY triangulation exceeds maximumDecodedBytes.");
             }
             let first = 0,
@@ -466,6 +481,11 @@ function decodePly(
         }
         if (element === faces && faceUvProp && uvCount !== 2 * faceSize)
           invalidPly("PLY face needs a UV pair per corner.");
+        if (element === faces && materialField >= 0) {
+          const slot = values[materialField];
+          if (slot < 0) invalidPly("PLY material_index must be nonnegative.");
+          if (write) materialIndices!.fill(slot, firstOut / 3, out / 3);
+        }
         if (!write) continue;
         if (element === vertices) {
           for (const { name, index } of fields) {
@@ -501,6 +521,8 @@ function decodePly(
   }
 
   scan(false);
+  const materialIndices =
+    materialField >= 0 ? new Uint32Array(corners / 3) : undefined;
   const mode = corners ? "triangles" : "points";
   const sourceProperties = allocateProperties(vertices.count);
   const resultProperties = expand
@@ -518,13 +540,14 @@ function decodePly(
   const result: PlyAsset = expand
     ? {
         mode,
+        ...(materialIndices && { materialIndices }),
         ...(fields.length ? { properties: resultProperties } : {}),
         positions: new Float32Array(corners * 3),
         normals: normal ? new Float32Array(corners * 3) : undefined,
         uvs: uv || faceUvProp ? new Float32Array(corners * 2) : undefined,
         colors: color || faceColor ? new Float32Array(corners * 4) : undefined,
       }
-    : { ...source, indices };
+    : { ...source, indices, ...(materialIndices && { materialIndices }) };
   scan(true);
   if (expand && indices) {
     for (let i = 0; i < corners; i++) {

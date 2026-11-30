@@ -1,4 +1,5 @@
 import { Matrix3, Vector3, type Matrix4 } from "@fourjs/math";
+import { meshExportRanges } from "./mesh-export-ranges.js";
 import type { BufferGeometry } from "./buffer-geometry.js";
 
 /** A native geometry with its OBJ object name, group memberships and affine placement. */
@@ -6,7 +7,8 @@ export interface ObjMesh {
   readonly geometry: BufferGeometry;
   readonly objectName?: string;
   readonly groups?: readonly string[];
-  readonly material?: string;
+  /** A scalar material uses the draw range; an array names the material slots of submitted geometry groups. */
+  readonly material?: string | readonly (string | undefined)[];
   readonly transform?: Matrix4;
 }
 
@@ -67,23 +69,26 @@ export function exportObj(
     groups = [],
     material = "",
   } of meshes) {
-    const {
-      positions,
-      normals,
-      uvs,
-      colors,
-      indices,
-      vertexCount,
-      drawCount,
-      mode,
-    } = geometry;
+    const { positions, normals, uvs, colors, indices, vertexCount, mode } =
+      geometry;
+    const slots = typeof material === "string" ? undefined : material;
+    const draws = meshExportRanges(
+      geometry,
+      slots &&
+        geometry.groups.filter(
+          (group) => slots[group.materialIndex] !== undefined,
+        ),
+    );
+    if (!draws.length) continue;
     const group = groups.map((name) => objLabel(name, true)).join(" ");
     if (group !== previousGroup) {
       // Some readers treat both g and o as object declarations. Keep o last.
       records.push("g " + group);
       previousGroup = group;
     }
-    records.push("o " + objLabel(objectName), "usemtl " + objLabel(material));
+    records.push("o " + objLabel(objectName));
+    if (typeof material === "string")
+      records.push("usemtl " + objLabel(material));
     let normalMatrix: Matrix3 | undefined;
     let mirrored = false;
     if (transform) {
@@ -158,20 +163,23 @@ export function exportObj(
     }
     const faces = mode === "triangles";
     const width = faces ? 3 : mode === "lines" ? 2 : 1;
-    for (let i = 0; i < drawCount; i += width) {
-      let record = faces ? "f" : mode === "lines" ? "l" : "p";
-      for (let corner = 0; corner < width; corner++) {
-        const local =
-          i + (faces && mirrored && corner > 0 ? 3 - corner : corner);
-        const index = indices?.[local] ?? local;
-        if (index >= vertexCount)
-          throw new RangeError("OBJ index exceeds the vertex count.");
-        record += " " + String(index + positionBase);
-        if (mode !== "points" && (uvs || (faces && normals)))
-          record += "/" + (uvs ? String(index + uvBase) : "");
-        if (faces && normals) record += "/" + String(index + normalBase);
+    for (const { start, count, materialIndex } of draws) {
+      if (slots) records.push("usemtl " + objLabel(slots[materialIndex]!));
+      for (let i = start; i < start + count; i += width) {
+        let record = faces ? "f" : mode === "lines" ? "l" : "p";
+        for (let corner = 0; corner < width; corner++) {
+          const local =
+            i + (faces && mirrored && corner > 0 ? 3 - corner : corner);
+          const index = indices?.[local] ?? local;
+          if (index >= vertexCount)
+            throw new RangeError("OBJ index exceeds the vertex count.");
+          record += " " + String(index + positionBase);
+          if (mode !== "points" && (uvs || (faces && normals)))
+            record += "/" + (uvs ? String(index + uvBase) : "");
+          if (faces && normals) record += "/" + String(index + normalBase);
+        }
+        records.push(record);
       }
-      records.push(record);
     }
     positionBase += vertexCount;
     if (uvs) uvBase += vertexCount;
