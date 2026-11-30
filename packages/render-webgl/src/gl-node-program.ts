@@ -1,3 +1,6 @@
+import { GlNamedAttributes } from "./gl-named-attributes.js";
+import { drawGeometryRange, type GeometryRecord } from "./gl-geometry.js";
+import type { NodeRenderItem, ShaderCustomAttribute } from "@fourjs/render";
 import { resolveTexture, type TextureDrawTarget } from "./resolve-texture.js";
 import type { TextureCache } from "./gl-texture.js";
 import type { RenderTargetCache } from "./gl-render-target.js";
@@ -101,6 +104,7 @@ const effectUniformScratch = new Float32Array(1);
 
 /** What the emitter hands the program class — source plus binding metadata. */
 export interface EmittedNodeShader {
+  readonly customAttributes?: readonly ShaderCustomAttribute[];
   readonly domain: ShaderDomain;
   readonly uniformBlock?: boolean;
   readonly vertex: string;
@@ -231,6 +235,8 @@ function nodeExpression(
       return uniformReadExpression(node.name, node.type);
     case "matcapUv":
       return `matcapUv(n${String(node.position)}, n${String(node.normal)}, n${String(node.eye)})`;
+    case "customAttribute":
+      return `${stage === "vertex" ? "a" : "v"}_named_${node.name}`;
     case "attribute":
       return stage === "vertex"
         ? VERTEX_ATTRIBUTE_REFERENCES[node.name]
@@ -484,6 +490,20 @@ export function emitShaderGraphGlsl(
       vertex += `${ATTRIBUTE_DECLARATIONS[name]}\n`;
     }
   }
+  const custom = analysis.reflection.customAttributes ?? [];
+  const fragmentCustom = custom.filter(({ name }) =>
+    graph.nodes.some(
+      (node, index) =>
+        analysis.colorReachable[index] &&
+        node.kind === "customAttribute" &&
+        node.name === name,
+    ),
+  );
+  for (const [index, field] of custom.entries()) {
+    vertex += `layout(location = ${String(index + 4)}) in ${field.type} a_named_${field.name}; // ${field.rate}\n`;
+  }
+  for (const field of fragmentCustom)
+    vertex += `out ${field.type} v_named_${field.name};\n`;
   vertex += "\nuniform mat4 viewProjection;\nuniform mat4 model;\n";
   vertex += emitTimeDeclaration(graph, analysis.offsetReachable);
   vertex += emitUniformDeclarations(graph, analysis.offsetReachable);
@@ -491,6 +511,8 @@ export function emitShaderGraphGlsl(
     vertex += `out ${VARYING_TYPES[name]} ${VARYING_NAMES[name]};\n`;
   }
   vertex += "\nvoid main() {\n";
+  for (const field of fragmentCustom)
+    vertex += `  v_named_${field.name} = a_named_${field.name};\n`;
   if (writePointSize) vertex += "  gl_PointSize = 1.0;\n";
   for (const name of fragmentAttributes) {
     vertex += `  ${VARYING_NAMES[name]} = ${VERTEX_ATTRIBUTE_REFERENCES[name]};\n`;
@@ -510,6 +532,8 @@ export function emitShaderGraphGlsl(
   for (const name of fragmentAttributes) {
     fragment += `in ${VARYING_TYPES[name]} ${VARYING_NAMES[name]};\n`;
   }
+  for (const field of fragmentCustom)
+    fragment += `in ${field.type} v_named_${field.name};\n`;
   // §57's opacity multiplies the graph's alpha — the family rule, uploaded
   // per draw and mirrored at GL's initial 0 by the program class.
   fragment += "uniform float opacity;\n";
@@ -567,6 +591,7 @@ vec2 matcapUv(vec3 position, vec3 normal, vec3 eye) {
 
   return {
     domain: "surface",
+    ...(custom.length ? { customAttributes: custom } : {}),
     ...(graph.uniformTransport === "std140" &&
     analysis.reflection.uniforms.length > 0
       ? { uniformBlock: true }
@@ -617,6 +642,7 @@ export class GlNodeProgram implements NodeMaterialProgram, Disposable {
 
   readonly #lightBindings: readonly LightBinding[];
 
+  readonly #named?: GlNamedAttributes;
   readonly #gl: WebglContext;
 
   readonly #program: GlProgramHandle;
@@ -666,6 +692,8 @@ export class GlNodeProgram implements NodeMaterialProgram, Disposable {
     }
     try {
       this.#gl = gl;
+      if (emitted.customAttributes)
+        this.#named = new GlNamedAttributes(gl, emitted.customAttributes);
       this.#uniformRecords = emitted.uniforms;
       this.#program = program;
       const surface = emitted.domain === "surface";
@@ -968,12 +996,21 @@ export class GlNodeProgram implements NodeMaterialProgram, Disposable {
     }
   }
 
+  /** Submits the active geometry interval and returns its rendered instance count. */
+  drawSurface(record: GeometryRecord, item: NodeRenderItem): number {
+    if (this.#named) return this.#named.draw(record, item);
+    this.#gl.bindVertexArray(record.vertexArray);
+    drawGeometryRange(this.#gl, record, item);
+    return 1;
+  }
+
   /** Deletes the GL program (§83). Idempotent; live context only. */
   dispose(): void {
     if (this.#disposed) {
       return;
     }
     this.#disposed = true;
+    this.#named?.dispose();
     this.#block?.dispose();
     this.#gl.deleteProgram(this.#program);
   }

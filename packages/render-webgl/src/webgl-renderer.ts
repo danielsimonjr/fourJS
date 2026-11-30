@@ -2826,14 +2826,13 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
             }
             nodeProgram.setMaterial(nodeMaterial);
             nodeProgram.setModel(item.worldMatrix);
-            gl.bindVertexArray(nodeRecord.vertexArray);
-            drawGeometryRange(gl, nodeRecord, item);
-            if (statistics !== null) {
+            const instances = nodeProgram.drawSurface(nodeRecord, item);
+            if (statistics !== null && instances > 0) {
               countDraw(
                 statistics,
                 nodeRecord.mode,
                 item.drawCount ?? nodeRecord.count,
-                1,
+                instances,
               );
             }
             nodeProgram.releaseLayeredTextures();
