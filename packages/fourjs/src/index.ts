@@ -296,6 +296,7 @@ export {
   renderTargetToAscii,
   type AsciiEffectOptions,
 } from "./ascii-effect.js";
+export { HemisphereLightHelper } from "./hemisphere-light-helper.js";
 export { SkeletonGuide } from "./skeleton-guide.js";
 export { CCDGuide } from "./ccd-guide.js";
 export { StaticTriangleIndexHelper } from "./static-triangle-index-helper.js";
