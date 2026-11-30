@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { createUsdLoader } from "@fourjs/assets";
 import { expect, it } from "vitest";
 import { instantiateUsd } from "../src/usd.js";
@@ -75,6 +76,23 @@ it("retains exact signed 64-bit point IDs", async () => {
   );
   expect(s.meshes[0].metadata.usdPointIds).toEqual(
     BigInt64Array.of(-(1n << 63n), 42n, (1n << 63n) - 1n),
+  );
+  s.dispose();
+});
+
+it("materializes the OpenUSD binary point IDs without losing integer precision", async () => {
+  const bytes = await readFile(
+    new URL("./fixtures/usd/id-points.usdc", import.meta.url),
+  );
+  const s = instantiateUsd(
+    await createUsdLoader().load(
+      new Response(Uint8Array.from(bytes)),
+      "id-points.usdc",
+    ),
+  );
+  expect(s.meshes[0].geometry.mode).toBe("points");
+  expect(s.meshes[0].metadata.usdPointIds).toEqual(
+    BigInt64Array.of(2n ** 53n + 1n, -(2n ** 63n), 2n ** 63n - 1n),
   );
   s.dispose();
 });
