@@ -1,4 +1,8 @@
-import { MultiscaleBloomPass, RenderTarget } from "@fourjs/render";
+import {
+  createGaussianBloomPasses,
+  MultiscaleBloomPass,
+  RenderTarget,
+} from "@fourjs/render";
 import {
   WebglRenderer,
   registerEffectPipeline,
@@ -14,6 +18,7 @@ import {
   createFullscreenViewport,
 } from "@fourjs/scene";
 import * as T from "three";
+import { BloomPass } from "three/addons/postprocessing/BloomPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 
 async function probe(gpu: boolean) {
@@ -23,6 +28,7 @@ async function probe(gpu: boolean) {
   const n = gpu ? new WebgpuRenderer() : new WebglRenderer();
   await n.initialize({ canvas: document.createElement("canvas") });
   const r = new T.WebGLRenderer({ premultipliedAlpha: false });
+  r.autoClear = false;
   const bloom = new MultiscaleBloomPass(),
     ref = new UnrealBloomPass(new T.Vector2(64, 32), 1, 0, 0);
   const src = new RenderTarget({
@@ -37,6 +43,15 @@ async function probe(gpu: boolean) {
       format: "rgba16float",
       depth: false,
     });
+  const tmp = () =>
+    new RenderTarget({
+      width: 1,
+      height: 1,
+      format: "rgba16float",
+      depth: false,
+    });
+  const horizontal = tmp(),
+    vertical = tmp();
   const rs = new T.WebGLRenderTarget(64, 32, { type: T.HalfFloatType });
   const scene = new Scene(),
     v = createFullscreenViewport(new OrthographicCamera());
@@ -46,6 +61,8 @@ async function probe(gpu: boolean) {
       [64, 32, 0, 0.5, 1],
       [33, 19, 1, 0.05, 0.7],
       [64, 32, 0.3, 2, 0.5],
+      [64, 32, -1, 4, 1],
+      [33, 19, -1, 1, 0.4],
     ]) {
       src.resize(w, h);
       out.resize(w, h);
@@ -87,8 +104,33 @@ async function probe(gpu: boolean) {
         bloom.tints[i] = [1 - i / 6, 0.3 + i / 7, 0.2 + i / 5];
         ref.bloomTintColors[i].set(...bloom.tints[i]);
       }
-      bloom.render(n, src, out);
-      ref.render(r, rs, rs, 0, false);
+      if (radius < 0) {
+        horizontal.resize(w, h);
+        vertical.resize(w, h);
+        for (const pass of createGaussianBloomPasses({
+          source: src,
+          horizontal,
+          vertical,
+          target: out,
+          sigma: threshold,
+          strength,
+        }))
+          n.renderEffect(pass);
+        const gaussian = new BloomPass(
+          strength,
+          Math.min(25, 1 + 2 * Math.ceil(threshold * 3)),
+          threshold,
+        );
+        gaussian.setSize(w, h);
+        try {
+          gaussian.render(r, rs, rs, 0, false);
+        } finally {
+          gaussian.dispose();
+        }
+      } else {
+        bloom.render(n, src, out);
+        ref.render(r, rs, rs, 0, false);
+      }
       const actual = new Float32Array(await n.readPixels(out)),
         raw = new Uint16Array(actual.length);
       r.readRenderTargetPixels(rs, 0, 0, w, h, raw);
@@ -100,7 +142,18 @@ async function probe(gpu: boolean) {
       });
     }
   } finally {
-    for (const resource of [bloom, ref, src, out, rs, r, n]) resource.dispose();
+    for (const resource of [
+      bloom,
+      ref,
+      src,
+      out,
+      horizontal,
+      vertical,
+      rs,
+      r,
+      n,
+    ])
+      resource.dispose();
   }
   return frames;
 }

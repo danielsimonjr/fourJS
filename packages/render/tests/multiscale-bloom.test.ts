@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import {
+  createGaussianBloomPasses,
   MultiscaleBloomPass,
   RenderTarget,
   type EffectRenderPass,
@@ -45,4 +46,45 @@ it("reuses the HDR pyramid between frames, resizes odd levels and releases each 
   expect(levels.every((t) => t.disposed)).toBe(true);
   expect(frame).toThrow();
   source.dispose();
+});
+
+it("validates the full-size feedback-free Gaussian pass chain and controls its kernel", () => {
+  const target = () => new RenderTarget({ width: 16, height: 8 }),
+    source = target(),
+    horizontal = target(),
+    vertical = target(),
+    output = target();
+  const options = { source, horizontal, vertical, target: output };
+  try {
+    for (const strength of [1, 0.25]) {
+      const passes = createGaussianBloomPasses({ ...options, strength });
+      for (const pass of passes) validateEffectRenderPass(pass);
+      expect(passes.map((p) => p.target)).toEqual([
+        horizontal,
+        vertical,
+        output,
+      ]);
+    }
+    expect(
+      createGaussianBloomPasses({ source, horizontal, vertical })[2].target,
+    ).toBeNull();
+    for (const invalid of [
+      { strength: NaN },
+      { sigma: 0 },
+      { horizontal: source },
+      { vertical: horizontal },
+      { vertical: source },
+      { target: source },
+      { target: vertical },
+    ])
+      expect(() =>
+        createGaussianBloomPasses({ ...options, ...invalid }),
+      ).toThrow();
+    horizontal.resize(3, 8);
+    expect(() => createGaussianBloomPasses(options)).toThrow();
+    horizontal.resize(16, 9);
+    expect(() => createGaussianBloomPasses(options)).toThrow();
+  } finally {
+    for (const t of [source, horizontal, vertical, output]) t.dispose();
+  }
 });
