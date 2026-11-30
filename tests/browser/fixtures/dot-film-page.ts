@@ -2,6 +2,8 @@ import { SepiaShader } from "three/addons/shaders/SepiaShader.js";
 import { ColorifyShader } from "three/addons/shaders/ColorifyShader.js";
 import { TechnicolorShader } from "three/addons/shaders/TechnicolorShader.js";
 import { SobelOperatorShader } from "three/addons/shaders/SobelOperatorShader.js";
+import { RGBShiftShader } from "three/addons/shaders/RGBShiftShader.js";
+import { BleachBypassShader } from "three/addons/shaders/BleachBypassShader.js";
 import { FreiChenShader } from "three/addons/shaders/FreiChenShader.js";
 import { DigitalGlitch } from "three/addons/shaders/DigitalGlitch.js";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
@@ -11,6 +13,8 @@ import {
   createTechnicolorEffect,
   createColorifyEffect,
   DotScreenPass,
+  createRgbShiftEffect,
+  createBleachBypassEffect,
   FilmPass,
   GlitchPass,
   RenderTarget,
@@ -147,6 +151,40 @@ async function probe(gpu: boolean) {
     dots.render(native, source, target);
     rd.render(reference, rt, rs, 0, false);
     await compare("dots");
+    const shift = new ShaderPass(RGBShiftShader),
+      bleach = new ShaderPass(BleachBypassShader);
+    try {
+      for (const [amount, angle] of [
+        [0, 0],
+        [0.25, 0],
+        [0.3, 2.5],
+      ]) {
+        shift.uniforms.amount.value = amount;
+        shift.uniforms.angle.value = angle;
+        native.renderEffect({
+          kind: "effect",
+          source: source.colorTexture,
+          target,
+          effect: createRgbShiftEffect(amount, angle),
+        });
+        shift.render(reference, rt, rs, 0, false);
+        await compare("RGB shift");
+      }
+      for (const opacity of [0, 0.5, 1]) {
+        bleach.uniforms.opacity.value = opacity;
+        native.renderEffect({
+          kind: "effect",
+          source: source.colorTexture,
+          target,
+          effect: createBleachBypassEffect(opacity),
+        });
+        bleach.render(reference, rt, rs, 0, false);
+        await compare("bleach bypass");
+      }
+    } finally {
+      shift.dispose();
+      bleach.dispose();
+    }
     input(16, 8);
     dots.center.set(3, 2);
     dots.angle = 0.4;
