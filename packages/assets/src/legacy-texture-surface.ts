@@ -23,7 +23,7 @@ export interface LegacySurface {
 
 /** Expands one already validated byte or BC1/2/3 surface to native RGBA8. */
 export function decodeLegacySurface(
-  encoded: ArrayBuffer,
+  encoded: ArrayBufferLike,
   layout: LegacySurface,
 ): DecodedTexels {
   const {
