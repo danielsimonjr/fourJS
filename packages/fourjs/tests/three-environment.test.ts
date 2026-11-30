@@ -4,6 +4,7 @@ import {
   Texture,
   getCubeBackgroundSettings,
   getEnvironmentLight,
+  getSceneTextureBackground,
   decodeFloat16,
   float16Words,
 } from "@fourjs/render";
@@ -69,7 +70,7 @@ it("converts equirectangular color and HDR sources once per scene asset, releasi
   const asset = parseThreeObject(doc);
   const result = getEnvironmentLight(asset.root)!.texture;
   expect(result).toBe(getCubeBackgroundSettings(asset.root)!.texture);
-  expect(result.width).toBe(2);
+  expect(result.width).toBe(4);
   expect(decodeFloat16(float16Words(result.data!)[0])).toBeCloseTo(0.21586, 3);
   asset.dispose();
   expect(result.disposed).toBe(true);
@@ -119,4 +120,25 @@ it("validates scene maps, cube source shape and angular parameters", () => {
       }),
     ).toThrow(/cube/);
   }
+});
+
+it("binds a plain screen map and validates readable panorama storage", () => {
+  const t = new T.DataTexture(Uint8Array.of(3, 8, 99, 255), 1, 1),
+    s = new T.Scene();
+  s.background = t;
+  s.backgroundIntensity = 0.35;
+  const asset = parseThreeObject(s.toJSON());
+  expect(getSceneTextureBackground(asset.root)?.texture).toBe(
+    asset.textureResources.resolveTexture(t.uuid),
+  );
+  expect(getSceneTextureBackground(asset.root)?.intensity).toBe(0.35);
+  asset.dispose();
+  s.environment = t;
+  expect(() => parseThreeObject(s.toJSON())).toThrow(/mapping/);
+  t.mapping = T.EquirectangularReflectionMapping;
+  const empty = new Texture({ width: 2, height: 1 });
+  expect(() =>
+    parseThreeObject(s.toJSON(), { resolveTexture: () => empty }),
+  ).toThrow(/readable/);
+  empty.dispose();
 });

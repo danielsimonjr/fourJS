@@ -8546,6 +8546,19 @@ function standardRenderable(
 }
 
 describe("StandardProgram — compilation and linking (§59, §61, §89)", () => {
+  it("updates and clears the cached environment orientation on successive views", () => {
+    const gl = createFakeGl(),
+      program = StandardProgram.create(gl);
+    const q = Float32Array.of(0, 1, 0, 0);
+    program.setEnvironment(1, 0, q);
+    program.setEnvironment(1, 0, q);
+    program.setEnvironment(1);
+    const calls = gl.callsOf("uniform4fv");
+    expect(calls).toHaveLength(2);
+    expect(Array.from(calls[0].args[1] as Float32Array)).toEqual([0, 1, 0, 0]);
+    expect(Array.from(calls[1].args[1] as Float32Array)).toEqual([0, 0, 0, 0]);
+    program.dispose();
+  });
   it("compiles both stages, links, and resolves the standard material and alpha mask uniforms", () => {
     const gl = createFakeGl();
 

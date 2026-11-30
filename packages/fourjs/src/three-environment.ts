@@ -1,4 +1,4 @@
-import { equirectangularToCube } from "@fourjs/assets";
+import { DEFAULT_MAXIMUM_BYTES, equirectangularToCube } from "@fourjs/assets";
 import { srgbToLinear, type EulerOrder } from "@fourjs/math";
 import {
   Texture,
@@ -6,6 +6,7 @@ import {
   decodeFloat16,
   float16Words,
   setCubeBackground,
+  setSceneTextureBackground,
   setEnvironmentLight,
 } from "@fourjs/render";
 import type { Node } from "@fourjs/scene";
@@ -52,7 +53,21 @@ function panoramaCube(source: Texture): Texture {
             : n / 255,
         );
   return createRadianceCube(
-    equirectangularToCube({ width: source.width, height: source.height, data }),
+    equirectangularToCube(
+      { width: source.width, height: source.height, data },
+      {
+        faceSize: Math.min(
+          source.height,
+          Math.floor(Math.sqrt(DEFAULT_MAXIMUM_BYTES / 96)),
+        ),
+        filter: source.filter,
+      },
+    ),
+    {
+      filter: source.filter,
+      mipmaps: source.mipmaps,
+      minFilter: source.minFilter,
+    },
   );
 }
 
@@ -78,6 +93,17 @@ export function bindThreeEnvironment(
       throw new RangeError("Unresolved native Three scene texture: " + id);
     const binding = resources.bindings.get(id);
     const intensity = coefficient(scene[field + "Intensity"], 1);
+    if (
+      field === "background" &&
+      source.dimension === "2d" &&
+      (binding?.mapping ?? 300) === 300
+    ) {
+      setSceneTextureBackground(node, source, {
+        intensity,
+        matrix: binding?.matrix,
+      });
+      continue;
+    }
     const orientation = rotation(scene[field + "Rotation"]);
     let cube = source;
     if (source.dimension !== "cube") {

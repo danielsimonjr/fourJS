@@ -49,7 +49,7 @@ export function registerCubeBackgroundTest(): void {
       (gpu) => window.threeSceneEnvironment(gpu),
       info.project.name === "webgpu",
     );
-    for (const result of results) {
+    for (const result of [...results.cubes, results.flat, results.pano]) {
       for (let i = 0; i < 3; i++) {
         expect(
           Math.abs(result.sky[i] - result.refSky[i]),
@@ -61,8 +61,8 @@ export function registerCubeBackgroundTest(): void {
         ).toBeLessThanOrEqual(15);
       }
     }
-    expect(new Set(results.map((r) => r.sky.join(","))).size).toBe(3);
-    expect(new Set(results.map((r) => r.metal.join(","))).size).toBe(3);
+    expect(new Set(results.cubes.map((r) => r.sky.join(","))).size).toBe(3);
+    expect(new Set(results.cubes.map((r) => r.metal.join(","))).size).toBe(3);
   });
   test("a moving directional caster shades native sunlit water on both backends", async ({
     page,

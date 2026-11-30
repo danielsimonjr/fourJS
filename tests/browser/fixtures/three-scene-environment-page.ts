@@ -57,16 +57,7 @@ async function probe(gpu: boolean) {
     }),
     rc = new T.PerspectiveCamera(60, 1, 0.1, 10);
   camera.position.z = rc.position.z = 2;
-  const results = [];
-  for (const [sky, light, intensity] of [
-    [0, 0, 1],
-    [Math.PI / 2, -Math.PI / 2, 0.5],
-    [-Math.PI / 2, Math.PI / 2, 0.75],
-  ]) {
-    scene.backgroundRotation.y = sky;
-    scene.environmentRotation.y = light;
-    scene.backgroundIntensity = 0.6;
-    scene.environmentIntensity = intensity;
+  async function sample() {
     const asset = parseThreeObject(scene.toJSON());
     asset.root.add(camera);
     resolveWorldTransforms(asset.root);
@@ -82,15 +73,76 @@ async function probe(gpu: boolean) {
     oracle.readRenderTargetPixels(rt, 0, 0, 17, 17, reference);
     const rgb = (pixels: Uint8Array, index: number) =>
       Array.from(pixels.subarray(index * 4, index * 4 + 3));
-    results.push({
+    const result = {
       sky: rgb(read, 18),
       refSky: rgb(reference, 18),
       metal: rgb(read, 144),
       refMetal: rgb(reference, 144),
-    });
+    };
     asset.root.remove(camera);
     asset.dispose();
+    return result;
   }
+  const results = [];
+  for (const [sky, light, intensity] of [
+    [0, 0, 1],
+    [Math.PI / 2, -Math.PI / 2, 0.5],
+    [-Math.PI / 2, Math.PI / 2, 0.75],
+  ]) {
+    scene.backgroundRotation.y = sky;
+    scene.environmentRotation.y = light;
+    scene.backgroundIntensity = 0.6;
+    scene.environmentIntensity = intensity;
+    results.push(await sample());
+  }
+  const screen = new T.DataTexture(
+    Uint8Array.of(
+      250,
+      45,
+      15,
+      255,
+      20,
+      195,
+      32,
+      255,
+      75,
+      50,
+      200,
+      255,
+      17,
+      25,
+      35,
+      255,
+    ),
+    2,
+    2,
+  );
+  screen.center.set(0.5, 0.5);
+  screen.rotation = Math.PI / 2;
+  screen.needsUpdate = true;
+  scene.background = screen;
+  scene.backgroundIntensity = 0.5;
+  scene.environment = null;
+  mesh.visible = false;
+  const flat = await sample();
+  const colorsByLongitude = new Uint8Array(64 * 32 * 4);
+  for (let y = 0; y < 32; y++)
+    for (let x = 0; x < 64; x++)
+      colorsByLongitude.set(
+        [...colors[Math.floor(x / 16)], 255],
+        (y * 64 + x) * 4,
+      );
+  const panorama = new T.DataTexture(colorsByLongitude, 64, 32);
+  panorama.mapping = T.EquirectangularReflectionMapping;
+  panorama.needsUpdate = true;
+  scene.background = scene.environment = panorama;
+  scene.backgroundRotation.y = 0.5;
+  scene.environmentRotation.y = -0.5;
+  mesh.visible = true;
+  scene.environmentIntensity = 0.75;
+  const pano = await sample();
+  screen.dispose();
+  panorama.dispose();
   mat.dispose();
   g.dispose();
   cube.dispose();
@@ -98,7 +150,7 @@ async function probe(gpu: boolean) {
   target.dispose();
   oracle.dispose();
   renderer.dispose();
-  return results;
+  return { cubes: results, flat, pano };
 }
 declare global {
   interface Window {

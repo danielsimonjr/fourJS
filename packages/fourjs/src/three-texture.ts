@@ -289,10 +289,9 @@ function createResource(
     for (let y = 0; y < size; y++)
       for (let x = 0; x < size; x++) {
         const from = (y * size + size - 1 - x) * stride;
-        data.set(
-          src.subarray(from, from + stride),
-          f * faceBytes + (y * size + x) * stride,
-        );
+        const to = f * faceBytes + (y * size + x) * stride;
+        for (let byte = 0; byte < stride; byte++)
+          data[to + byte] = src[from + byte];
       }
   }
   return new Texture({ ...first, dimension: "cube", data });
