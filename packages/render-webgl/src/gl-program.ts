@@ -777,23 +777,15 @@ function uploadMorphWeights4(
   mirror: Float32Array,
   weights: Float32Array | null,
 ): void {
-  const a = weights?.[0] ?? 0;
-  const b = weights?.[1] ?? 0;
-  const c = weights?.[2] ?? 0;
-  const d = weights?.[3] ?? 0;
-  if (
-    mirror[0] === a &&
-    mirror[1] === b &&
-    mirror[2] === c &&
-    mirror[3] === d
-  ) {
-    return;
+  let changed = false;
+  for (let i = 0; i < 4; i++) {
+    const value = weights?.[i] ?? 0;
+    if (mirror[i] !== value) {
+      mirror[i] = value;
+      changed = true;
+    }
   }
-  mirror[0] = a;
-  mirror[1] = b;
-  mirror[2] = c;
-  mirror[3] = d;
-  gl.uniform4fv(location, mirror);
+  if (changed) gl.uniform4fv(location, mirror);
 }
 
 const MORPH_VERTEX_SHADER_SOURCE = `#version 300 es
@@ -2080,6 +2072,14 @@ abstract class MeshSurfaceProgram extends SurfaceProgram {
       count !== undefined && count > 1 ? new Float32Array(4).fill(NaN) : null;
   }
 
+  /** Uploads straight linear RGBA with material opacity applied to alpha. */
+  setColor(
+    color: readonly [number, number, number, number],
+    opacity = 1,
+  ): void {
+    this.uploadColor(color, opacity);
+  }
+
   /** Uploads the first target's weight when the scalar morph uniform is active. */
   setMorphWeight(weight: number): void {
     if (this.#morphWeightLocation !== null && weight !== this.#morphWeight) {
@@ -2182,22 +2182,6 @@ export class UnlitProgram extends MeshSurfaceProgram {
       FRAGMENT_SHADER_SOURCE,
       (program, uniform) => new UnlitProgram(gl, program, uniform, count),
     );
-  }
-  /**
-   * Uploads a straight-alpha, linear-light RGBA colour (§57, §60a), scaled by
-   * the material's `opacity`. Accepts the material's own live array; the values
-   * are copied into scratch, so the material keeps ownership of its array.
-   *
-   * `opacity` multiplies **alpha only** — §57 makes it a uniform transparency
-   * over whatever alpha the colour already carries — and defaults to `1`, at
-   * which `alpha × 1` is `alpha` bit for bit, so a material that never touches
-   * opacity uploads exactly what it did before the field existed.
-   */
-  setColor(
-    color: readonly [number, number, number, number],
-    opacity = 1,
-  ): void {
-    this.uploadColor(color, opacity);
   }
 
   /**
@@ -2425,19 +2409,6 @@ export class LitProgram extends MeshSurfaceProgram {
   override setModel(matrix: Matrix4): void {
     super.setModel(matrix);
     uploadNormalMatrix(this.gl, this.#normalMatrixLocation, matrix);
-  }
-  /**
-   * Uploads a straight-alpha, linear-light RGBA colour (§57, §60a) — the
-   * material's base color, scaled by its `opacity` exactly as
-   * `UnlitProgram.setColor` does. Accepts the material's own live array; the
-   * values are copied into scratch, so the material keeps ownership of its
-   * array.
-   */
-  setColor(
-    color: readonly [number, number, number, number],
-    opacity = 1,
-  ): void {
-    this.uploadColor(color, opacity);
   }
 
   /**
