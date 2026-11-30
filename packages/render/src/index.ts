@@ -1,3 +1,7 @@
+export {
+  computeMorphedAttributes,
+  type MorphedAttributes,
+} from "./morphed-attributes.js";
 export const PACKAGE_NAME = "@fourjs/render";
 
 export type {
