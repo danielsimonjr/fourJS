@@ -633,6 +633,12 @@ export interface WebglContext {
   clearDepth(depth: number): void;
   clear(mask: number): void;
   blendFunc(sourceFactor: number, destinationFactor: number): void;
+  blendFuncSeparate(
+    srcRgb: number,
+    dstRgb: number,
+    srcAlpha: number,
+    dstAlpha: number,
+  ): void;
   /**
    * Enables or disables writing to the depth buffer (§57's `depthWrite`).
    *
@@ -1172,6 +1178,18 @@ const HEMISPHERE_UNIFORM_NAMES = [
   "probe[0]",
 ] as const;
 
+type AtlasUniformBinder = (
+  gl: WebglContext,
+  program: GlProgramHandle,
+  label: string,
+) => ((lights: SceneLights) => void) | undefined;
+let bindAtlasUniforms: AtlasUniformBinder | undefined;
+
+/** Installs the uniform binder owned by the optionally registered shadow atlas. */
+export function setAtlasUniformBinder(binder: AtlasUniformBinder): void {
+  bindAtlasUniforms = binder;
+}
+
 /**
  * One shaded pipeline's hemisphere uniforms: the four locations, and the
  * CPU mirror that keeps a scene without a hemisphere emitting **no GL
@@ -1458,26 +1476,6 @@ const SHADOW_UNIFORM_NAMES = [
 ] as const;
 
 /**
- * The atlas-only uniform names, in the order `ShadowUniforms` indexes them —
- * present only in programs compiled after `registerGlShadowAtlas()`.
- */
-const SHADOW_ATLAS_UNIFORM_NAMES = [
-  "shadowExtended",
-  "shadowCascadeCount",
-  "shadowCascadeMatrix",
-  "shadowCascadeSplits",
-  "shadowViewDepth",
-  "shadowAtlas",
-  "shadowPunctualSlot",
-  "shadowPunctualParams",
-  "shadowPunctualRange",
-  "shadowSpotMatrix",
-] as const;
-
-/** Scratch for the atlas `vec4` upload (never per frame allocation, §7b). */
-const atlasScratch = new Float32Array(4);
-
-/**
  * One shaded pipeline's shadow uniforms: the six locations, the sampler-unit
  * upload, and the CPU mirror that keeps a frame with no casting light emitting
  * **no GL call at all** (§69, R-18).
@@ -1495,8 +1493,7 @@ const atlasScratch = new Float32Array(4);
  *
  * ## The skip rule, and why it is byte-identity rather than an optimisation
  *
- * `useShadow` is a `bool` uniform whose CPU mirror starts at `false`, which is
- * what GL initializes a `bool` uniform to. A frame in which no light casts
+ * GL initializes both boolean uniforms to false. The CPU mirrors start at the same value. A frame in which no light casts
  * therefore uploads nothing at all — not the matrix, not the biases, not the
  * sampler, not the switch — so a scene lit the way every scene was lit before
  * §69 shipped issues byte-for-byte the GL sequence it always did. The
@@ -1523,22 +1520,24 @@ export class ShadowUniforms {
    * `registerGlShadowAtlas()` — such a program is a single-map receiver and
    * ignores `lights.shadowExtended`.
    */
-  readonly #atlas: readonly GlUniformLocation[] | null;
+  readonly #atlas: ((lights: SceneLights) => void) | undefined;
 
   /** CPU mirror of `useShadow`, seeded at GL's initial value. */
   #receiving = false;
+  #shadowOnly = false;
+  #shadowOnlyLocation: GlUniformLocation | null = null;
+  readonly #program: GlProgramHandle;
 
   /** Whether the sampler unit has been uploaded; see {@link LitProgram.setFeatures}. */
   #samplerUploaded = false;
 
-  /** CPU mirror of `shadowExtended` (W6.3), seeded at GL's initial `false`. */
-  #extended = false;
-
   private constructor(
     gl: WebglContext,
+    program: GlProgramHandle,
     locations: readonly GlUniformLocation[],
-    atlas: readonly GlUniformLocation[] | null,
+    atlas: ((lights: SceneLights) => void) | undefined,
   ) {
+    this.#program = program;
     this.#gl = gl;
     this.#locations = locations;
     this.#atlas = atlas;
@@ -1558,20 +1557,14 @@ export class ShadowUniforms {
     const base = SHADOW_UNIFORM_NAMES.map((name) =>
       requireUniform(gl, program, name, label),
     );
-    // The atlas names exist only when the program was compiled with the
-    // registered chunk; `shadowExtended` (looked up first, in the order the
-    // names always had) stands for the whole group.
-    const first = gl.getUniformLocation(program, SHADOW_ATLAS_UNIFORM_NAMES[0]);
-    if (first === null) {
-      return new ShadowUniforms(gl, base, null);
-    }
-    const atlas = [first];
-    for (let i = 1; i < SHADOW_ATLAS_UNIFORM_NAMES.length; i += 1) {
-      atlas.push(
-        requireUniform(gl, program, SHADOW_ATLAS_UNIFORM_NAMES[i], label),
-      );
-    }
-    return new ShadowUniforms(gl, base, atlas);
+    return new ShadowUniforms(
+      gl,
+      program,
+      base,
+      resolveShadowAtlasGlsl()
+        ? bindAtlasUniforms?.(gl, program, label)
+        : undefined,
+    );
   }
 
   /**
@@ -1601,34 +1594,7 @@ export class ShadowUniforms {
     // anything else — and `hasShadow` is only true for a light carrying a valid
     // record, so this cannot divide by zero on the path that reaches it.
     gl.uniform1f(this.#locations[5], 1 / lights.shadowMapSize);
-    // W6.3: the atlas path. A frame with one cascade and no punctual shadow
-    // uploads none of this (and mirrors `shadowExtended` at GL's initial
-    // `false`), so it emits the pre-W6.3 sequence call for call.
-    const atlas = this.#atlas;
-    if (atlas === null || !lights.shadowExtended) {
-      if (this.#extended && atlas !== null) {
-        gl.uniform1i(atlas[0], 0);
-        this.#extended = false;
-      }
-      return;
-    }
-    if (!this.#extended) {
-      gl.uniform1i(atlas[0], 1);
-      this.#extended = true;
-    }
-    gl.uniform1i(atlas[1], lights.shadowCascadeCount);
-    gl.uniformMatrix4fv(atlas[2], false, lights.shadowCascadeMatrices);
-    gl.uniform4fv(atlas[3], lights.shadowCascadeSplits);
-    gl.uniform4fv(atlas[4], lights.shadowViewDepth);
-    atlasScratch[0] = lights.shadowAtlasColumns;
-    atlasScratch[1] = lights.shadowAtlasRows;
-    atlasScratch[2] = 1 / lights.shadowAtlasWidth;
-    atlasScratch[3] = 1 / lights.shadowAtlasHeight;
-    gl.uniform4fv(atlas[5], atlasScratch);
-    gl.uniform4fv(atlas[6], lights.shadowPunctualSlot);
-    gl.uniform4fv(atlas[7], lights.shadowPunctualParams);
-    gl.uniform4fv(atlas[8], lights.shadowPunctualRange);
-    gl.uniformMatrix4fv(atlas[9], false, lights.shadowSpotMatrices);
+    this.#atlas?.(lights);
   }
 
   /**
@@ -1641,12 +1607,21 @@ export class ShadowUniforms {
    * them into one uniform is what keeps a shadowless frame at zero calls while
    * a non-receiver inside a shadowed frame costs exactly one.
    */
-  setReceiving(receiving: boolean): void {
-    if (receiving === this.#receiving) {
-      return;
+  setReceiving(receiving: boolean, shadowOnly = false): void {
+    if (shadowOnly !== this.#shadowOnly) {
+      this.#shadowOnlyLocation ??= requireUniform(
+        this.#gl,
+        this.#program,
+        "shadowOnly",
+        "lit",
+      );
+      this.#gl.uniform1i(this.#shadowOnlyLocation, Number(shadowOnly));
+      this.#shadowOnly = shadowOnly;
     }
-    this.#gl.uniform1i(this.#locations[0], receiving ? 1 : 0);
-    this.#receiving = receiving;
+    if (receiving !== this.#receiving) {
+      this.#gl.uniform1i(this.#locations[0], Number(receiving));
+      this.#receiving = receiving;
+    }
   }
 }
 
@@ -1779,6 +1754,7 @@ export const LIT_FRAGMENT_SHADER_SOURCE = `#version 300 es
 precision highp float;
 
 uniform vec4 color;
+uniform bool shadowOnly;
 uniform sampler2D map;
 uniform bool useMap;
 uniform vec3 ambientLight;
@@ -1804,22 +1780,27 @@ void main() {
   if (useMap) {
     base *= texture(map, vUv);
   }
+  float visibility = 1.0;
+  bool sampleLighting = len > 0.0 || shadowOnly;
   vec3 direct = lightColor * diffuse;
-  if (useShadow && len > 0.0) {
-    direct *= shadowFactor(vWorldPosition, n);
+  if (useShadow && sampleLighting) {
+    visibility = shadowFactor(vWorldPosition, n);
+    direct *= visibility;
   }
   vec3 lighting = ambientLight + hemisphereAmbient(len, n) + direct;
-  if (len > 0.0) {
+  if (sampleLighting) {
     for (int i = 0; i < punctualCount; i += 1) {
       vec3 l;
       vec3 irradiance = punctualIrradiance(i, vWorldPosition, l);
       if (useShadow) {
-        irradiance *= punctualShadowFactor(i, vWorldPosition, n);
+        float factor = punctualShadowFactor(i, vWorldPosition, n);
+        irradiance *= factor;
+        visibility *= factor;
       }
       lighting += irradiance * max(dot(n, l), 0.0);
     }
   }
-  fragColor = vec4(base.rgb * lighting, base.a);
+  fragColor = shadowOnly ? vec4(base.rgb, base.a * (1.0 - visibility)) : vec4(base.rgb * lighting, base.a);
 }
 `;
 
@@ -1871,6 +1852,28 @@ export function uploadNormalMatrix(
 
 /** Scratch for {@link UnlitProgram.setColor}; see {@link matrixScratch}. */
 const colorScratch = new Float32Array(4);
+
+/** Uploads straight RGBA once per distinct color and opacity. A NaN first lane invalidates the mirror. */
+export function uploadMaterialColor(
+  gl: WebglContext,
+  location: GlUniformLocation,
+  mirror: number[],
+  color: readonly number[],
+  opacity: number,
+): void {
+  const alpha = color[3] * opacity;
+  if (
+    mirror[0] === color[0] &&
+    mirror[1] === color[1] &&
+    mirror[2] === color[2] &&
+    mirror[3] === alpha
+  )
+    return;
+  for (let i = 0; i < 3; i++) mirror[i] = color[i];
+  mirror[3] = alpha;
+  colorScratch.set(mirror);
+  gl.uniform4fv(location, colorScratch);
+}
 
 /** Scratch for the lit pipeline's `vec3` uploads; see {@link matrixScratch}. */
 const vec3Scratch = new Float32Array(3);
@@ -2110,7 +2113,7 @@ export class UnlitProgram implements Disposable {
 
   /**
    * CPU mirror of the last colour this program uploaded (audit A5,
-   * 2026-09-11) — four numbers plus a validity bit. A draw whose colour and
+   * 2026-09-11) — four numbers with NaN marking an invalid mirror. A draw whose colour and
    * opacity resolve to the four values already in the program object uploads
    * nothing: with N items sharing one material that is one `uniform4fv` per
    * program per frame instead of N. Invalidated by {@link use}, so a switch
@@ -2126,9 +2129,7 @@ export class UnlitProgram implements Disposable {
    * uploaded 5 000 times). The scratch `Float32Array` is filled from the
    * mirror for the upload itself.
    */
-  readonly #colorMirror: [number, number, number, number] = [0, 0, 0, 0];
-
-  #colorMirrorValid = false;
+  readonly #colorMirror = [NaN, 0, 0, 0];
 
   private constructor(
     gl: WebglContext,
@@ -2238,7 +2239,7 @@ export class UnlitProgram implements Disposable {
   /** Makes this the current program. Call once per frame, before any upload. */
   use(): void {
     useFogProgram(this.#gl, this.#program);
-    this.#colorMirrorValid = false;
+    this.#colorMirror[0] = NaN;
   }
 
   /**
@@ -2301,27 +2302,13 @@ export class UnlitProgram implements Disposable {
     color: readonly [number, number, number, number],
     opacity = 1,
   ): void {
-    const alpha = color[3] * opacity;
-    const mirror = this.#colorMirror;
-    if (
-      this.#colorMirrorValid &&
-      mirror[0] === color[0] &&
-      mirror[1] === color[1] &&
-      mirror[2] === color[2] &&
-      mirror[3] === alpha
-    ) {
-      return;
-    }
-    mirror[0] = color[0];
-    mirror[1] = color[1];
-    mirror[2] = color[2];
-    mirror[3] = alpha;
-    this.#colorMirrorValid = true;
-    colorScratch[0] = mirror[0];
-    colorScratch[1] = mirror[1];
-    colorScratch[2] = mirror[2];
-    colorScratch[3] = mirror[3];
-    this.#gl.uniform4fv(this.#colorLocation, colorScratch);
+    uploadMaterialColor(
+      this.#gl,
+      this.#colorLocation,
+      this.#colorMirror,
+      color,
+      opacity,
+    );
   }
 
   /**
@@ -2421,7 +2408,7 @@ export class SpriteProgram implements Disposable {
 
   /**
    * CPU mirror of the last colour this program uploaded (audit A5,
-   * 2026-09-11) — four numbers plus a validity bit. A draw whose colour and
+   * 2026-09-11) — four numbers with NaN marking an invalid mirror. A draw whose colour and
    * opacity resolve to the four values already in the program object uploads
    * nothing: with N items sharing one material that is one `uniform4fv` per
    * program per frame instead of N. Invalidated by {@link use}, so a switch
@@ -2437,9 +2424,7 @@ export class SpriteProgram implements Disposable {
    * uploaded 5 000 times). The scratch `Float32Array` is filled from the
    * mirror for the upload itself.
    */
-  readonly #colorMirror: [number, number, number, number] = [0, 0, 0, 0];
-
-  #colorMirrorValid = false;
+  readonly #colorMirror = [NaN, 0, 0, 0];
 
   private constructor(
     gl: WebglContext,
@@ -2494,7 +2479,7 @@ export class SpriteProgram implements Disposable {
   /** Makes this the current program. Call before any upload below. */
   use(): void {
     useFogProgram(this.#gl, this.#program);
-    this.#colorMirrorValid = false;
+    this.#colorMirror[0] = NaN;
   }
 
   /**
@@ -2540,27 +2525,13 @@ export class SpriteProgram implements Disposable {
    * ownership of its array.
    */
   setTint(tint: readonly [number, number, number, number], opacity = 1): void {
-    const alpha = tint[3] * opacity;
-    const mirror = this.#colorMirror;
-    if (
-      this.#colorMirrorValid &&
-      mirror[0] === tint[0] &&
-      mirror[1] === tint[1] &&
-      mirror[2] === tint[2] &&
-      mirror[3] === alpha
-    ) {
-      return;
-    }
-    mirror[0] = tint[0];
-    mirror[1] = tint[1];
-    mirror[2] = tint[2];
-    mirror[3] = alpha;
-    this.#colorMirrorValid = true;
-    colorScratch[0] = mirror[0];
-    colorScratch[1] = mirror[1];
-    colorScratch[2] = mirror[2];
-    colorScratch[3] = mirror[3];
-    this.#gl.uniform4fv(this.#tintLocation, colorScratch);
+    uploadMaterialColor(
+      this.#gl,
+      this.#tintLocation,
+      this.#colorMirror,
+      tint,
+      opacity,
+    );
   }
 
   /**
@@ -2655,7 +2626,7 @@ export class LitProgram implements Disposable {
 
   /**
    * CPU mirror of the last colour this program uploaded (audit A5,
-   * 2026-09-11) — four numbers plus a validity bit. A draw whose colour and
+   * 2026-09-11) — four numbers with NaN marking an invalid mirror. A draw whose colour and
    * opacity resolve to the four values already in the program object uploads
    * nothing: with N items sharing one material that is one `uniform4fv` per
    * program per frame instead of N. Invalidated by {@link use}, so a switch
@@ -2671,9 +2642,7 @@ export class LitProgram implements Disposable {
    * uploaded 5 000 times). The scratch `Float32Array` is filled from the
    * mirror for the upload itself.
    */
-  readonly #colorMirror: [number, number, number, number] = [0, 0, 0, 0];
-
-  #colorMirrorValid = false;
+  readonly #colorMirror = [NaN, 0, 0, 0];
 
   private constructor(
     gl: WebglContext,
@@ -2795,7 +2764,7 @@ export class LitProgram implements Disposable {
   /** Makes this the current program. Call before any upload below. */
   use(): void {
     useFogProgram(this.#gl, this.#program);
-    this.#colorMirrorValid = false;
+    this.#colorMirror[0] = NaN;
   }
 
   /**
@@ -2850,27 +2819,13 @@ export class LitProgram implements Disposable {
     color: readonly [number, number, number, number],
     opacity = 1,
   ): void {
-    const alpha = color[3] * opacity;
-    const mirror = this.#colorMirror;
-    if (
-      this.#colorMirrorValid &&
-      mirror[0] === color[0] &&
-      mirror[1] === color[1] &&
-      mirror[2] === color[2] &&
-      mirror[3] === alpha
-    ) {
-      return;
-    }
-    mirror[0] = color[0];
-    mirror[1] = color[1];
-    mirror[2] = color[2];
-    mirror[3] = alpha;
-    this.#colorMirrorValid = true;
-    colorScratch[0] = mirror[0];
-    colorScratch[1] = mirror[1];
-    colorScratch[2] = mirror[2];
-    colorScratch[3] = mirror[3];
-    this.#gl.uniform4fv(this.#colorLocation, colorScratch);
+    uploadMaterialColor(
+      this.#gl,
+      this.#colorLocation,
+      this.#colorMirror,
+      color,
+      opacity,
+    );
   }
 
   /**
@@ -2939,8 +2894,8 @@ export class LitProgram implements Disposable {
    * `receiveShadow`, §69) — see {@link ShadowUniforms.setReceiving}, whose
    * contract this is verbatim.
    */
-  setReceivesShadow(receiving: boolean): void {
-    this.#shadow.setReceiving(receiving);
+  setReceivesShadow(receiving: boolean, shadowOnly = false): void {
+    this.#shadow.setReceiving(receiving, shadowOnly);
   }
 
   /**

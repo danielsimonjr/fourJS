@@ -109,6 +109,24 @@ export function registerGpuReadbackTest(): void {
       expect(reset).toEqual(raw);
     }
   });
+  test("shadow-only receiver composites tint and opacity exclusively inside cast shadows", async ({
+    page,
+  }, info) => {
+    const r = await page.evaluate(
+      (b) => window.fourShadowReceiverProbe!(b as "webgl" | "webgpu"),
+      info.project.name === "webgpu" ? "webgpu" : "webgl",
+    );
+    const background = [64, 128, 255, 255];
+    expect(r.half[1]).toEqual(background);
+    expect(r.half[0][0]).toBeCloseTo(32, 0);
+    expect(r.half[0][1]).toBeCloseTo(64, 0);
+    expect([127, 128]).toContain(r.half[0][2]);
+    expect(r.tint).toEqual([[255, 0, 0, 255], background]);
+    expect(r.transparent[1][3]).toBe(0);
+    expect([127, 128]).toContain(r.transparent[0][3]);
+    expect(r.disabled).toEqual([background, background]);
+    expect(r.noLight).toEqual([background, background]);
+  });
   test("world clipping matches depth, picking and shadow silhouettes with union and intersection planes", async ({
     page,
   }, info) => {

@@ -7,6 +7,7 @@ export type { ShaderOperatorFactory } from "./shader-operators.js";
 export { ShaderOperatorRegistry } from "./shader-operators.js";
 
 export type { LitMaterialOptions } from "./lit-material.js";
+export { ShadowMaterial } from "./shadow-material.js";
 export { LitMaterial } from "./lit-material.js";
 export type { BlendMode, MaterialOptions } from "./material.js";
 export { Material } from "./material.js";
