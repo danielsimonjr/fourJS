@@ -1,3 +1,4 @@
+import { decomposeTextureAxes } from "./texture-transform-export.js";
 import { isNormalizedByteFormat, expandNormalizedTexels } from "@fourjs/render";
 import type { GlbSurface } from "@fourjs/geometry";
 import type {
@@ -56,12 +57,11 @@ function transform(rows: Float32Array | null, base: number) {
     b = -rows[base + 1],
     c = -rows[base + 4],
     d = 1 + rows[base + 5];
-  const sx = Math.hypot(a, c);
-  const rotation = sx ? Math.atan2(c, a) : Math.atan2(-b, d);
+  const { rotation, sx, sy } = decomposeTextureAxes(a, b, c, d);
   return {
     offset: [rows[base + 2] - b, 1 - rows[base + 6] - d],
     rotation,
-    scale: [sx, -Math.sin(rotation) * b + Math.cos(rotation) * d],
+    scale: [sx, sy],
   };
 }
 

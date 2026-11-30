@@ -1588,6 +1588,7 @@ export function registerGpuReadbackTest(): void {
     expect(cutoff.secondaryEmission[0][0]).toBeCloseTo(192, 0);
     expect(cutoff.separateSlots[1]).toEqual(cutoff.secondary[1]);
     expect(cutoff.secondaryShadow).toEqual(cutoff.mirroredShadow);
+    expect(cutoff.sheared).toEqual(cutoff.masked);
     expect(cutoff.mirroredPicks).toEqual([true, true]);
     expect(cutoff.mirrored).toEqual([cutoff.masked[1], cutoff.masked[0]]);
     expect(cutoff.vertexOnly[0]).toEqual([0, 0, 255, 255]);
