@@ -94,3 +94,7 @@ Set `heightMapped` on a standard material to interpret the red channel of its no
 ### Rough diffuse reflection
 
 Set `StandardMaterial.diffuseRoughness` from 0 to 1 to control EON diffuse reflection. Zero gives Lambertian reflection. Direct lights use the directional BRDF, while ambient, probe and environment lighting use its hemispherically integrated response. Specular microfacet roughness stays independent. The optional `diffuseRoughnessMap` uses linear red and supports its own UV set and transform. Both glTF import and GLB export support `KHR_materials_diffuse_roughness`.
+
+### Depth comparisons
+
+`Material.depthFunc` compares incoming fragment depth to stored depth when `depthTest` is enabled. Both native GPU backends default to `"lequal"`, so a later coplanar draw passes. The available predicates are `"never"`, `"less"`, `"equal"`, `"lequal"`, `"greater"`, `"notequal"`, `"gequal"`, and `"always"`. GPU mesh picking uses the same comparison. Set `depthWrite` separately to control updates to stored depth.

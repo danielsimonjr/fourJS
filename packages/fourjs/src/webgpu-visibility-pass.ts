@@ -18,6 +18,7 @@ import {
 } from "@fourjs/render";
 import {
   LIGHT_UNIFORM_STRIDE_FLOATS,
+  depthCompareFor,
   writeLightUniforms,
   LIGHT_UNIFORM_WGSL,
   HEMISPHERE_IRRADIANCE_WGSL,
@@ -201,12 +202,14 @@ export class WebgpuVisibilityPass {
     mapped = false,
     shade = flat,
     maps = 0,
+    depthCompare = "less-equal",
   ): GpuRenderPipeline {
     const { device, attachment } = ctx,
       id = phase === "id",
       format = id ? "rg32uint" : attachment.colorFormat;
     const key = JSON.stringify([
       phase,
+      depthCompare,
       id ? attachment.depthFormat : format,
       mapped,
       maps,
@@ -236,7 +239,7 @@ export class WebgpuVisibilityPass {
               depthStencil: {
                 format: attachment.depthFormat!,
                 depthWriteEnabled: true,
-                depthCompare: "less",
+                depthCompare,
               },
             }
           : {}),
@@ -508,7 +511,14 @@ export class WebgpuVisibilityPass {
         clusters,
         physical,
         maskMap,
-        idPipeline: this.#pipeline(context, "id", !!maskMap),
+        idPipeline: this.#pipeline(
+          context,
+          "id",
+          !!maskMap,
+          flat,
+          0,
+          depthCompareFor(m.depthFunc),
+        ),
         count: g.drawCount,
         map,
         pipeline: this.#pipeline(

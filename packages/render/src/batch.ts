@@ -548,6 +548,7 @@ function atlasJoinable(
     a.blendMode !== b.blendMode ||
     a.transparent !== b.transparent ||
     a.depthTest !== b.depthTest ||
+    a.depthFunc !== b.depthFunc ||
     a.depthWrite !== b.depthWrite ||
     a.colorWrite !== b.colorWrite ||
     a.stencil !== b.stencil

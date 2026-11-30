@@ -292,6 +292,7 @@ class TestNodeMaterial {
   blendMode?: "normal" | "additive" | "multiply" | "screen";
 
   depthTest?: boolean;
+  depthFunc?: "equal";
 
   depthWrite?: boolean;
 
@@ -1059,6 +1060,12 @@ describe("WgpuNodePipelineStore — programs and the frame buffer", () => {
     expect(second.depthStencil?.depthCompare).toBe("always");
     const third = descriptors[2].args[0] as { depthStencil?: object };
     expect(third.depthStencil).toBeUndefined();
+    material.depthTest = true;
+    material.depthFunc = "equal";
+    store.draw(pass, item as never, frameState());
+    expect(
+      gpu.callsOf("device.createRenderPipeline").at(-1)?.args[0],
+    ).toMatchObject({ depthStencil: { depthCompare: "equal" } });
   });
 
   it("regrows the shared buffer and rebuilds the dropped draw groups", () => {
