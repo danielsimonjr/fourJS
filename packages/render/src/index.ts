@@ -28,6 +28,10 @@ export {
   TextureAtlas,
 } from "./texture-atlas.js";
 
+export {
+  rasterizeGaussianSplats,
+  type GaussianRasterSource,
+} from "./gaussian-raster.js";
 export type { BoundingSphere } from "./bounds.js";
 export {
   computeWorldBoundingSphere,
