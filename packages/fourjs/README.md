@@ -432,6 +432,10 @@ GLB scene export intersects each mesh's draw range with its material groups. It 
 
 Use `await renderTargetToAscii(renderer, target)` after drawing a frame into a readable render target. It returns top-down monospace text. Set `color: true` for preformatted HTML, `alpha: true` to retain opacity, or `block: true` to color cell backgrounds. The character ramp, sampling resolution, inversion and HTML font scale are configurable.
 
+### Map navigation
+
+Use `new MapControls(camera, target, viewport)` to navigate a Y-up map. Drag with the left mouse button to keep a ground point beneath the cursor, drag with the right button to orbit, and use the wheel or middle button to zoom. A single finger pans on the ground, and two fingers pinch and rotate. Set `screenSpacePanning` for camera-plane panning. The controller exposes its `OrbitRig` and world-space target, and `dispose()` removes its viewport listeners.
+
 ### Pointer-lock controls
 
 Connect `new PointerLockControls(camera, element)` to enable relative mouse look. Call `lock()` from a click or other user gesture. The controls report browser lock changes, accept pitch limits and pointer speed, and expose `moveForward` and `moveRight` for ground navigation. Call `dispose()` to release the lock and remove listeners.
@@ -439,3 +443,7 @@ Connect `new PointerLockControls(camera, element)` to enable relative mouse look
 ### Transform gizmo
 
 Create a `TransformControls` from `@fourjs/input` and attach the object to edit. Construct `new TransformGizmo(controls, pointerInput)`, add it to the scene, and include its `pickables` in the pointer input’s candidate callback. Call `gizmo.update()` before picking or rendering when the camera, selection or edit mode changes. The helper follows the edited pivot and keeps a constant apparent size in perspective and orthographic views. Dispose it to release its meshes and pointer bindings.
+
+### Camera orientation widget
+
+Create `new ViewHelper(camera, canvas)`, set its world-space `center` to the camera's orbit pivot, and forward click events to `handleClick(event)`. In each frame call `update(deltaSeconds)`, render the scene, then call `helper.render(renderer, target)` to overlay the axes on the same destination. The default 128-CSS-pixel widget occupies the bottom-right corner. Set `location.left` or `location.top` to anchor the other edges. Positive endpoints can display custom text with `setLabels("X", "Y", "Z")` and `setLabelStyle(font, color, radius)`. Use `orientTo("negZ")` to select a view programmatically and `dispose()` to release the widget.

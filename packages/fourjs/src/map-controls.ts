@@ -1,0 +1,231 @@
+import { createPickRay } from "@fourjs/input";
+import { Matrix4, Vector3 } from "@fourjs/math";
+import { OrbitRig } from "@fourjs/motion";
+import { OrthographicCamera, type PerspectiveCamera } from "@fourjs/scene";
+
+type Point = { x: number; y: number };
+type Pointer = Event & {
+  pointerId: number;
+  pointerType: string;
+  clientX: number;
+  clientY: number;
+  button: number;
+  ctrlKey: boolean;
+  shiftKey: boolean;
+  metaKey: boolean;
+};
+type Wheel = Event & { deltaY: number; deltaMode: number; ctrlKey: boolean };
+/** Pointer viewport in CSS pixels. Pointer capture retains active drags outside the element. */
+export interface MapControlSurface extends EventTarget {
+  getBoundingClientRect(): {
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+  };
+  style: { touchAction: string };
+  readonly ownerDocument?: EventTarget;
+  setPointerCapture?(id: number): void;
+}
+/** Ground-plane navigation in the native Y-up world for perspective and orthographic cameras. */
+export class MapControls {
+  readonly target: Vector3;
+  readonly rig: OrbitRig;
+  enabled = true;
+  rotateSpeed = 1;
+  panSpeed = 1;
+  zoomSpeed = 1;
+  screenSpacePanning = false;
+  #surface?: MapControlSurface;
+  #touchAction = "";
+  #controlHeld = false;
+  #pointers = new Map<number, Point>();
+  #mode: "pan" | "rotate" | "zoom" = "pan";
+  #anchor?: Vector3;
+  readonly #matrix = new Matrix4();
+  readonly #origin = new Vector3();
+  readonly #direction = new Vector3();
+  constructor(
+    readonly camera: PerspectiveCamera | OrthographicCamera,
+    target = new Vector3(),
+    surface?: MapControlSurface,
+  ) {
+    this.target = target;
+    const offset = this.#origin
+      .setFromMatrixPosition(camera.getViewWorldMatrix(this.#matrix))
+      .sub(target);
+    const distance = offset.length();
+    this.rig = new OrbitRig({
+      target,
+      distance: Math.max(1e-6, distance),
+      minDistance: 1e-6,
+      minPitch: -Math.PI / 2 + 1e-6,
+      maxPitch: Math.PI / 2 - 1e-6,
+      yaw: Math.atan2(offset.x, offset.z),
+      pitch: distance ? Math.asin(offset.y / distance) : 0,
+    });
+    this.update();
+    if (surface) this.connect(surface);
+  }
+  /** Applies the current orbit radius and angles, then aims the camera at the target. */
+  update() {
+    this.rig.apply(this.camera);
+    this.camera.lookAt(this.target);
+  }
+  /** Adds mouse, wheel and multitouch navigation to one viewport. */
+  connect(surface: MapControlSurface) {
+    this.disconnect();
+    this.#surface = surface;
+    this.#touchAction = surface.style.touchAction;
+    surface.style.touchAction = "none";
+    surface.ownerDocument?.addEventListener("keydown", this.#key, true);
+    surface.ownerDocument?.addEventListener("keyup", this.#key, true);
+    surface.addEventListener("pointerdown", this.#down);
+    surface.addEventListener("pointermove", this.#move);
+    surface.addEventListener("pointerup", this.#up);
+    surface.addEventListener("pointercancel", this.#up);
+    surface.addEventListener("wheel", this.#wheel, { passive: false });
+    surface.addEventListener("contextmenu", this.#prevent);
+  }
+  /** Removes listeners, resets active pointers and restores the viewport's touch behavior. */
+  disconnect() {
+    const s = this.#surface;
+    if (!s) return;
+    s.ownerDocument?.removeEventListener("keydown", this.#key, true);
+    s.ownerDocument?.removeEventListener("keyup", this.#key, true);
+    this.#controlHeld = false;
+    s.removeEventListener("pointerdown", this.#down);
+    s.removeEventListener("pointermove", this.#move);
+    s.removeEventListener("pointerup", this.#up);
+    s.removeEventListener("pointercancel", this.#up);
+    s.removeEventListener("wheel", this.#wheel);
+    s.removeEventListener("contextmenu", this.#prevent);
+    s.style.touchAction = this.#touchAction;
+    this.#surface = undefined;
+    this.#pointers.clear();
+    this.#anchor = undefined;
+  }
+  /** Releases the connected viewport. */
+  dispose() {
+    this.disconnect();
+  }
+  #key = (event: Event) => {
+    if ((event as Event & { key: string }).key === "Control")
+      this.#controlHeld = event.type === "keydown";
+  };
+  #prevent = (event: Event) => {
+    if (this.enabled) event.preventDefault();
+  };
+  #zoom(scale: number) {
+    if (this.camera instanceof OrthographicCamera) {
+      this.camera.zoom /= scale;
+      this.camera.updateProjectionMatrix(this.camera.projectionDepthRange);
+    } else this.rig.distance *= scale;
+  }
+  #wheel = (event: Event) => {
+    if (!this.enabled || this.#pointers.size) return;
+    const e = event as Wheel;
+    event.preventDefault();
+    const units = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 100 : 1;
+    this.#zoom(
+      0.95 **
+        (-e.deltaY *
+          units *
+          (e.ctrlKey && !this.#controlHeld ? 10 : 1) *
+          0.01 *
+          this.zoomSpeed),
+    );
+    this.update();
+  };
+  #ground(point: Point) {
+    const r = this.#surface!.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    createPickRay(
+      this.camera,
+      (2 * (point.x - r.left)) / r.width - 1,
+      1 - (2 * (point.y - r.top)) / r.height,
+      this.#origin,
+      this.#direction,
+      this.camera.projectionDepthRange,
+    );
+    if (Math.abs(this.#direction.y) < 1e-12) return;
+    const t = (this.target.y - this.#origin.y) / this.#direction.y;
+    if (t >= 0) return this.#origin.addScaled(this.#direction, t);
+  }
+  #down = (event: Event) => {
+    if (!this.enabled) return;
+    const e = event as Pointer;
+    const p = { x: e.clientX, y: e.clientY };
+    if (e.pointerType !== "touch") {
+      if (e.button < 0 || e.button > 2) return;
+      const modifier = e.ctrlKey || e.shiftKey || e.metaKey;
+      this.#mode =
+        e.button === 1
+          ? "zoom"
+          : (e.button === 2) !== modifier
+            ? "rotate"
+            : "pan";
+      if (this.#mode === "pan" && !this.screenSpacePanning)
+        this.#anchor = this.#ground(p)?.clone();
+    }
+    this.#surface!.setPointerCapture?.(e.pointerId);
+    this.#pointers.set(e.pointerId, p);
+  };
+  #up = (e: Event) => {
+    this.#pointers.delete((e as Pointer).pointerId);
+    this.#anchor = undefined;
+  };
+  #move = (event: Event) => {
+    const e = event as Pointer,
+      p = this.#pointers.get(e.pointerId);
+    if (!p || !this.enabled) return;
+    let dx = e.clientX - p.x,
+      dy = e.clientY - p.y;
+    const rect = this.#surface!.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    let mode = this.#mode;
+    if (e.pointerType === "touch") {
+      mode = "pan";
+      if (this.#pointers.size === 2) {
+        const other = [...this.#pointers.values()].find((v) => v !== p)!;
+        const before = Math.hypot(other.x - p.x, other.y - p.y),
+          after = Math.hypot(other.x - e.clientX, other.y - e.clientY);
+        if (before && after) this.#zoom((before / after) ** this.zoomSpeed);
+        dx /= 2;
+        dy /= 2;
+        mode = "rotate";
+      } else if (this.#pointers.size > 2) return;
+    }
+    p.x = e.clientX;
+    p.y = e.clientY;
+    if (mode === "rotate") {
+      this.rig.yaw -= ((2 * Math.PI * dx) / rect.height) * this.rotateSpeed;
+      this.rig.pitch += ((2 * Math.PI * dy) / rect.height) * this.rotateSpeed;
+    } else if (mode === "zoom")
+      this.#zoom(0.95 ** (-dy * 0.01 * this.zoomSpeed));
+    else if (e.pointerType !== "touch" && !this.screenSpacePanning) {
+      const hit = this.#ground(p);
+      if (hit && this.#anchor)
+        this.target.add(this.#direction.copy(this.#anchor).sub(hit));
+    } else {
+      const c = this.camera;
+      let sx, sy;
+      if (c instanceof OrthographicCamera) {
+        sx = (c.right - c.left) / c.zoom / rect.width;
+        sy = (c.top - c.bottom) / c.zoom / rect.height;
+      } else
+        sx = sy =
+          (2 * this.rig.distance * Math.tan(c.fieldOfView / 2)) / rect.height;
+      c.getViewWorldMatrix(this.#matrix);
+      const right = this.#direction
+        .setFromMatrixColumn(this.#matrix, 0)
+        .normalize();
+      this.target.addScaled(right, -dx * sx * this.panSpeed);
+      if (this.screenSpacePanning)
+        this.#origin.setFromMatrixColumn(this.#matrix, 1).normalize();
+      else this.#origin.set(right.z, 0, -right.x);
+      this.target.addScaled(this.#origin, dy * sy * this.panSpeed);
+    }
+    this.update();
+  };
+}
