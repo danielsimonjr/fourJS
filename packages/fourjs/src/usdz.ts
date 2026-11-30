@@ -1,7 +1,11 @@
 import { packageUsdz, type UsdzEntry } from "./usdz-package.js";
 import { usdMaterialWriter } from "./usdz-material.js";
 import { Mesh } from "@fourjs/render";
-import { StandardMaterial, UnlitMaterial } from "@fourjs/materials";
+import {
+  LitMaterial,
+  StandardMaterial,
+  UnlitMaterial,
+} from "@fourjs/materials";
 import type { Node } from "@fourjs/scene";
 
 function tuples(values: ArrayLike<number>, width: number): string {
@@ -28,7 +32,10 @@ export function exportMeshSceneUsdz(root: Node): Uint8Array<ArrayBuffer> {
   ];
   const images: UsdzEntry[] = [];
   const writeMaterial = usdMaterialWriter(images);
-  const materials = new Map<StandardMaterial | UnlitMaterial, string>();
+  const materials = new Map<
+    LitMaterial | StandardMaterial | UnlitMaterial,
+    string
+  >();
   let next = 0;
   function visit(node: Node, parent: string) {
     const name = "N" + next++ + "_" + node.name.replace(/[^A-Za-z0-9_]/g, "_"),
@@ -83,7 +90,11 @@ export function exportMeshSceneUsdz(root: Node): Uint8Array<ArrayBuffer> {
             tuples(g.uvs1, 2) +
             '] (interpolation = "vertex")',
         );
-      if (mat instanceof StandardMaterial || mat instanceof UnlitMaterial) {
+      if (
+        mat instanceof LitMaterial ||
+        mat instanceof StandardMaterial ||
+        mat instanceof UnlitMaterial
+      ) {
         const existing = materials.get(mat);
         const materialPath = existing ?? path + "/Material";
         lines.push("rel material:binding = <" + materialPath + ">", "}");
