@@ -12,6 +12,7 @@ import { bakeSvgFillTexture } from "fourJS";
 import { SVGLoader } from "three/addons/loaders/SVGLoader.js";
 import {
   parseSvgDocument,
+  samplePathContours,
   expandStroke,
   planeGeometry,
 } from "@fourjs/geometry";
@@ -38,6 +39,7 @@ interface Probe {
 
 declare global {
   interface Window {
+    compareSvgRoundedRects(): boolean;
     compareSvgUses(): boolean;
     compareSvgGradientBake(): boolean;
     compareSvgGradientImport(): boolean;
@@ -208,6 +210,29 @@ window.compareSvgUses = () => {
         a.every(
           (v, j) =>
             Math.abs(v.x - b[j].x) < 1e-5 && Math.abs(v.y - b[j].y) < 1e-5,
+        )
+      );
+    })
+  );
+};
+
+window.compareSvgRoundedRects = () => {
+  const xml = `<svg xmlns="http://www.w3.org/2000/svg"><g transform="translate(7 3) scale(1.2 2)">
+ <rect x="1mm" y="2pt" width="1in" height="2cm" rx="3mm" ry="2px"/>
+ <rect width="8" height="6" ry="1"/><rect width="4" height="3" rx="3"/>
+ <rect width="4" height="3" rx="0" ry="1"/></g></svg>`;
+  const actual = parseSvgDocument(xml).paths,
+    ref = new SVGLoader().parse(xml).paths;
+  return (
+    actual.length === 4 &&
+    ref.every((path, i) => {
+      const a = samplePathContours(actual[i].path, 9)[0],
+        b = path.subPaths[0].getPoints(9);
+      return (
+        a.length === b.length &&
+        a.every(
+          (p, j) =>
+            Math.abs(p.x - b[j].x) < 1e-4 && Math.abs(p.y - b[j].y) < 1e-4,
         )
       );
     })
