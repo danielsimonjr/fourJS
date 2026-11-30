@@ -57,7 +57,9 @@ this file. Until then the stubs publish alongside everything else; each one's RE
 Each push to `main` starts one Release workflow that runs the full reusable CI suite for that commit.
 Pull requests and manual CI dispatches run CI directly. A manual Release dispatch also runs full CI.
 Only a successful verification on `refs/heads/main` can start the version-and-publish job. Its checkout
-uses that exact SHA. Release writes are serialized, and the job checks the current main tip before
+uses that exact SHA. On main pushes, the existing aggregate CI job reads the main ref. A verified SHA
+that has already been superseded skips the release queue. If that lookup fails, the release job runs
+its normal guard. Release writes are serialized, and the job checks the current main tip before
 running Changesets so that an older verification finishing late cannot replace a newer version PR.
 Failed or cancelled verification leaves the release steps skipped. The workflow publishes only
 when an `NPM_TOKEN` secret exists; with no token configured the publish step is skipped and the
