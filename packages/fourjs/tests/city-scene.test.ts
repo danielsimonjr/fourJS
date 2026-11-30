@@ -47,16 +47,21 @@ it("assembles seeded towers and street draws in r187 world-space, sharing and re
     ref.dispose();
   }
 });
-it("supports square corners", () => {
-  const options = { lotsX: 1, lotsZ: 1, blocksX: 1, blocksZ: 1 };
-  const a = createCity({ ...options, curbRadius: 0 });
-  a.dispose();
-});
-it("removes street-only curbs", () => {
-  const options = { lotsX: 1, lotsZ: 1, blocksX: 1, blocksZ: 1 };
-  const b = createCity({ ...options, curbHeight: 0 });
-  expect(b.root.children[1].children).toHaveLength(0);
-  b.dispose();
+it.each([
+  ["square corners", { curbRadius: 0 }, 2],
+  ["street-only curb removal", { curbHeight: 0 }, 0],
+] as const)("supports %s", (_, curb, count) => {
+  const surface = new UnlitMaterial();
+  const city = createCity(
+    { lotsX: 1, lotsZ: 1, blocksX: 1, blocksZ: 1, ...curb },
+    () => surface,
+  );
+  try {
+    expect(city.root.children[1].children).toHaveLength(count);
+  } finally {
+    city.dispose();
+    surface.dispose();
+  }
 });
 it("reports caller material failures and the detailed tower limit", () => {
   const options = { lotsX: 1, lotsZ: 1, blocksX: 1, blocksZ: 1 };
@@ -69,7 +74,11 @@ it("reports caller material failures and the detailed tower limit", () => {
 });
 
 it("uses physical pavement maps with metre-scaled UVs and releases them with the city", () => {
-  const city = createCity({ lotsX: 1, lotsZ: 1, blocksX: 1, blocksZ: 1 });
+  const other = new UnlitMaterial();
+  const city = createCity(
+    { lotsX: 1, lotsZ: 1, blocksX: 1, blocksZ: 1 },
+    (role) => (role === "slab" || role === "curb" ? undefined : other),
+  );
   const [slab, curb] = city.root.children[1]
     .children as Mesh<StandardMaterial>[];
   const texture = slab.material.map as Texture;
@@ -88,6 +97,7 @@ it("uses physical pavement maps with metre-scaled UVs and releases them with the
   city.dispose();
   expect(texture.disposed).toBe(true);
   expect(granite.disposed).toBe(true);
+  other.dispose();
 });
 
 it("shares role-specific physical maps and preserves the intensities of the two lit street fixtures", () => {
