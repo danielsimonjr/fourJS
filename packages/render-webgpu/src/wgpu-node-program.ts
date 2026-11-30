@@ -614,6 +614,10 @@ function nodeExpression(
         : `(${left} ${operator} ${right})`;
     }
     case "ternary": {
+      if (node.op === "choose") {
+        const [cond, yes, no] = node.inputs.map(String);
+        return `select(n${no}, n${yes}, n${cond} != 0.0)`;
+      }
       const type = context.types[node.inputs[node.op === "smoothstep" ? 2 : 0]];
       const args = node.inputs.map((input) => {
         const name = "n" + String(input);

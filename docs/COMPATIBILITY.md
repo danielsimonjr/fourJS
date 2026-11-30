@@ -1,6 +1,6 @@
 # fourJS compatibility tables
 
-The [r187 shader addon inventory](R187-SHADER-ADDONS.md) maps each upstream shader module to native rendering APIs, regression fixtures and remaining gaps.
+The [r187 parity status index](R187-PARITY-STATUS.md) covers the core source directories, add-on families, TSL and WebGPU. The [r187 shader addon inventory](R187-SHADER-ADDONS.md) maps each upstream shader module to native rendering APIs, regression fixtures and remaining gaps.
 
 §90 requires the project to publish compatibility tables for five things:
 browser support, WebGPU/WebGL feature tiers, physics solver adapters, scene
