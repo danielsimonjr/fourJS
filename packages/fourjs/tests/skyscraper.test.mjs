@@ -31,3 +31,29 @@ it("matches seeded palette selection and owns all nine facade surfaces and emiss
   ).toBe(true);
   dark.dispose();
 });
+it("builds and owns distinct room graphs that share a packed furniture atlas", () => {
+  const building = createSkyscraper(
+    { seed: 12, totalHeight: 45 },
+    { interiors: true },
+  );
+  const flat = building.material[4],
+    shop = building.material[6],
+    rooms = flat.getTexture("rooms"),
+    stock = shop.getTexture("stock");
+  expect(shop.getTexture("rooms")).toBe(rooms);
+  expect(() => flat.getTexture("stock")).toThrow(/no texture/);
+  expect(rooms.format).toBe("rgba16float");
+  expect(stock.width).toBeGreaterThan(8);
+  expect(rooms.width).toBe(rooms.height * 2);
+  for (const material of [flat, shop]) {
+    expect(
+      material.graph.nodes.some(
+        (n) => n.kind === "light" && n.member === "cameraPosition",
+      ),
+    ).toBe(true);
+    expect(material.graph.nodes.length).toBeLessThan(1024);
+  }
+  building.dispose();
+  expect(rooms.disposed).toBe(true);
+  expect(stock.disposed).toBe(true);
+});
