@@ -317,3 +317,7 @@ export {
   subdivideSculptGeometry,
   decimateSculptGeometry,
 } from "./sculpt-topology.js";
+export {
+  projectedExtrusionGeometry,
+  type ExtrusionPath,
+} from "./projected-extrusion.js";

@@ -86,3 +86,4 @@ export {
   offsetRgbHSL,
   lerpRgbHSL,
 } from "./color-interchange.js";
+export { computePathFrames, type PathFrames } from "./path-frames.js";

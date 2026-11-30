@@ -282,3 +282,10 @@ Pass a curve with arc-length `getPointAt` and unit `getTangentAt` samples to `ro
 ### Sculpt strokes
 
 Use `sculptGeometry(mesh, center, radius, stroke)` to deform vertices inside a local-space sphere. Pass a local eye-to-surface direction as the fifth argument to affect only front-facing or grazing vertices. Use `selectSculptSurface` to inspect the selected indices, center and average normal before editing. A drag stroke takes an `offset` vector. A brush stroke takes a unit `normal` and signed `strength` to raise or lower the surface along that direction. A crease pinches toward the stroke center while its signed strength raises or lowers the ridge. Flatten takes a unit normal and a `planePoint`, with the sign of the strength selecting the side to flatten. Inflate strokes move each vertex along its own normal and generate missing normals from the surface. Inflate, pinch and scale strokes take a signed `strength`. Smooth strokes average adjacent vertices from a single pre-stroke snapshot and follow boundary neighbors at open edges. The operation refreshes normals when positions change and returns the number of edited vertices.
+
+Use `extrudeGeometry({ shape, holes, extrudePath, steps })` to sweep a profile along
+a distance-parameterized curve such as a motion `ArcLengthPath`. Each cross-section
+uses the transported normal and binormal. The path supplies the extent and suppresses
+the axial bevel. Both endpoints have caps by default; pass `capped: false` to open
+them. Path walls have flat triangle normals and world-projected UVs. The material
+indices are 0 for caps and 1 for walls.
