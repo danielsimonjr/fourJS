@@ -71,6 +71,10 @@ export {
   createAmbientOcclusionPass,
   type AmbientOcclusionOptions,
 } from "./ambient-occlusion.js";
+export {
+  createScreenSpaceReflectionPass,
+  type ScreenSpaceReflectionOptions,
+} from "./screen-space-reflection.js";
 export { ColorLutEffect, type ColorLutSource } from "./color-lut.js";
 export {
   createDepthOfFieldPass,
