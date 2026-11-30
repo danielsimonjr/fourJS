@@ -396,7 +396,7 @@ it("preserves r187 Standard and Physical material flat shading from producer JSO
     source.dispose();
   }
   expect(() =>
-    parseThreeMaterial({ type: "MeshPhongMaterial", flatShading: true }),
+    parseThreeMaterial({ type: "MeshBasicMaterial", flatShading: true }),
   ).toThrow(/flatShading/);
 });
 

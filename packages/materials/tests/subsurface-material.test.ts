@@ -208,3 +208,13 @@ it("creates unrotated environment graphs with default reflection strength or a r
   });
   expect(refract.getUniform("refractionRatio")[0]).toBeCloseTo(0.98);
 });
+
+it("derives flat classic surface normals from triangle positions without a normal stream", () => {
+  for (const model of ["lambert", "phong"] as const) {
+    const smooth = createClassicLightingMaterial({ model }),
+      flat = createClassicLightingMaterial({ model, flatShading: true });
+    expect(smooth.reflection.attributes).toContain("normal");
+    expect(flat.reflection.attributes).not.toContain("normal");
+    expect(flat.reflection.attributes).toContain("position");
+  }
+});

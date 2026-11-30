@@ -30,6 +30,7 @@ async function sample(gpu: boolean) {
   const shape = new THREE.BufferGeometry().copy(
     new THREE.PlaneGeometry(2.5, 2.5),
   );
+  const authoredNormals = shape.getAttribute("normal");
   const uvs = shape.getAttribute("uv"),
     uv1 = new Float32Array(uvs.count * 2);
   for (let i = 0; i < uvs.count; i++) {
@@ -114,7 +115,21 @@ async function sample(gpu: boolean) {
         ["tangent-normal-negative", sun, THREE.FrontSide, 0, 1],
         ["bump", sun, THREE.FrontSide, 0, 1],
         ["bump-back", sun, THREE.BackSide, Math.PI, 1],
+        ["fold-smooth", sun, THREE.FrontSide, 0, 1],
+        ["fold-flat", sun, THREE.FrontSide, 0, 1],
+        ["fold-flat-back", sun, THREE.BackSide, Math.PI, 1],
+        ["fold-flat-mirrored", sun, THREE.DoubleSide, 0, -1],
+        ["fold-flat-no-stream", sun, THREE.FrontSide, 0, 1],
+        ["fold-flat-bump", sun, THREE.DoubleSide, 0, 1],
+        ["fold-flat-normal", sun, THREE.FrontSide, 0, 1],
       ] as const) {
+        if (lightName === "fold-flat-no-stream")
+          shape.deleteAttribute("normal");
+        else shape.setAttribute("normal", authoredNormals);
+        const vertices = shape.getAttribute("position");
+        vertices.setZ(3, lightName.startsWith("fold") ? 1.1 : 0);
+        vertices.needsUpdate = true;
+        material.flatShading = lightName.startsWith("fold-flat");
         if (lightName.startsWith("tangent")) {
           const handed = lightName.endsWith("negative") ? -1 : 1;
           shape.setAttribute(

@@ -38,6 +38,8 @@ export interface SubsurfaceMaterialOptions extends MaterialOptions {
 /** Lambert or normalized Blinn–Phong lighting with linear-light colors and independently transformed UV maps. */
 export interface ClassicLightingOptions extends MaterialOptions {
   model: "lambert" | "phong";
+  /** Shade each triangle using its world-space geometric normal. */
+  flatShading?: boolean;
   color?: RGB;
   map?: MaterialTexture;
   specular?: RGB;
@@ -159,12 +161,12 @@ function buildLighting(
       : classic?.side === "double"
         ? g.faceDirection()
         : one;
-  let normal = worldNormal(g.attribute("normal"));
-  if (classic?.side === "double" || classic?.side === "back")
-    normal = normal.multiply(face);
   const position = model
     .multiply(g.vec4(g.attribute("position"), one))
     .swizzle("xyz");
+  let normal = classic?.flatShading
+    ? unit(position.dFdx().cross(position.dFdy()))
+    : worldNormal(g.attribute("normal")).multiply(face);
   const view = unit(
     xyz(vp, 1, 0, 0, 0)
       .cross(xyz(vp, 0, 1, 0, 0))
