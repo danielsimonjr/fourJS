@@ -168,6 +168,27 @@ export function registerCubeBackgroundTest(): void {
     }
   });
 
+  test("orientation widget renders colored pickable axes and matches the r187 click orbit", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "view-helper-page.ts", "[data-view-helper='ready']");
+    const r = await page.evaluate(
+      (gpu) => window.viewHelperProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(r.hit && r.refHit).toBe(true);
+    expect(r.axisHits).toBe(6);
+    expect(r.glyphPixels).toBeGreaterThan(8);
+    expect(r.maxError).toBeLessThan(1e-6);
+    expect(r.xColor[0]).toBeGreaterThan(200);
+    expect(r.xColor[1]).toBeLessThan(100);
+    expect(r.yColor[1]).toBeGreaterThan(200);
+    expect(r.yColor[0]).toBeLessThan(100);
+    expect(r.zColor[2]).toBeGreaterThan(200);
+    expect(r.zColor[0]).toBeLessThan(100);
+    expect(r.background[0]).toBeGreaterThan(10);
+    expect(r.background[0]).toBe(r.background[1]);
+  });
   test("transform gizmo renders axis handles and follows a captured drag", async ({
     page,
   }, info) => {

@@ -443,3 +443,7 @@ Connect `new PointerLockControls(camera, element)` to enable relative mouse look
 ### Transform gizmo
 
 Create a `TransformControls` from `@fourjs/input` and attach the object to edit. Construct `new TransformGizmo(controls, pointerInput)`, add it to the scene, and include its `pickables` in the pointer input’s candidate callback. Call `gizmo.update()` before picking or rendering when the camera, selection or edit mode changes. The helper follows the edited pivot and keeps a constant apparent size in perspective and orthographic views. Dispose it to release its meshes and pointer bindings.
+
+### Camera orientation widget
+
+Create `new ViewHelper(camera, canvas)`, set its world-space `center` to the camera's orbit pivot, and forward click events to `handleClick(event)`. In each frame call `update(deltaSeconds)`, render the scene, then call `helper.render(renderer, target)` to overlay the axes on the same destination. The default 128-CSS-pixel widget occupies the bottom-right corner. Set `location.left` or `location.top` to anchor the other edges. Positive endpoints can display custom text with `setLabels("X", "Y", "Z")` and `setLabelStyle(font, color, radius)`. Use `orientTo("negZ")` to select a view programmatically and `dispose()` to release the widget.
