@@ -290,6 +290,20 @@ On WebGPU, `new WebgpuMeshletDraw(renderer, data, material)` uploads static indi
 
 For occlusion, render opaque occluders into a full `depthTexture: true` target, then call `pyramid.capture(camera)` on a `WebgpuDepthPyramid(renderer, target)`. Pass `{ occlusion: pyramid }` when updating meshlets for the same view. The GPU reduces maximum depth over every pixel in the target and rejects a cluster only when its entire projected bound lies behind the occluders. Refresh the capture whenever the opaque scene changes. A changed camera or invalidated capture keeps candidates visible. Recreate the pyramid after a target dimension change and dispose it when finished.
 
+### Primitive visibility and material resolve
+
+`WebgpuVisibilityPass` rasterizes object and triangle IDs into an integer attachment and writes the nearest surface depth to the supplied render target. A second pass reconstructs perspective-correct attributes for each winning primitive. It supports native opaque `UnlitMaterial` and Lambert `LitMaterial`, including their 2D color maps. Lit surfaces use the scene's ambient, hemisphere, light-probe, directional, point, and spot lighting. Supply `{ lights }` to override the light collection when composing independent scenes.
+
+```ts
+const visibility = new WebgpuVisibilityPass(renderer);
+visibility.render(target, camera, [
+  { source: opaqueMesh },
+  { source: meshletDraw, meshletOptions: { occlusion: pyramid } },
+]);
+```
+
+A draw can supply a WGSL `shade(s: Surface) -> vec4f` function to evaluate its material from world position, world normal, UV, textured color, barycentric weights, and integer object and triangle IDs. Object IDs start at one in draw-list order. Triangle IDs refer to the submitted index stream, including each meshlet level's offset. The target must have depth and no stencil. This path handles static opaque triangles in a full-target viewport. Use the forward renderer for blending, shadow reception, animation deformation and StandardMaterial PBR. Dispose the pass to release its cached streams, uniforms and ID attachment.
+
 ## Direction arrows
 
 Add an `ArrowGuide` to a scene or parent node to mark a direction in its local coordinates. The line and cone share an unlit material. Use `setDirection` and `setLength` to animate the guide, and `guide.material.setColor(r, g, b)` to recolor it. The length is measured from the origin to the cone tip. When removing a guide permanently, call `dispose()` to release its geometry and material.

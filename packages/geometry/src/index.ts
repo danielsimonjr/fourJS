@@ -216,5 +216,14 @@ export {
 } from "./split-convex.js";
 
 export { loftGeometry, type LoftOptions } from "./loft.js";
+export {
+  interleaveAttributes,
+  deinterleaveAttribute,
+  remapVertexStream,
+  type InterleavedVertices,
+  type VertexArray,
+  type VertexField,
+  type VertexStream,
+} from "./interleave-attributes.js";
 export { withMikkTangents, type MikkTSpaceGenerator } from "./mikk-tangents.js";
 export { expandDrawIndices, type ConnectedTopology } from "@fourjs/core";

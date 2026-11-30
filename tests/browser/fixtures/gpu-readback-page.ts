@@ -1,3 +1,4 @@
+import { probeDiffuseRoughness } from "./diffuse-roughness-page.js";
 import { probeGaussianSplats } from "./gaussian-page.js";
 import { probeWorldClipping } from "./world-clipping-page.js";
 import { probeWideLines } from "./wide-line-page.js";
@@ -21,6 +22,7 @@ import { probeShadowReceiver } from "./shadow-receiver-page.js";
 import { probeIndirectDraws } from "./indirect-page.js";
 import { probeMeshletDraws } from "./meshlet-page.js";
 import { probeMeshletDepth } from "./meshlet-depth-page.js";
+import { probeVisibilityMaterials } from "./visibility-page.js";
 import { probeAlphaCutoff } from "./alpha-cutoff-page.js";
 import { probeXrFramebuffer } from "./webxr-page.js";
 import {
@@ -57,6 +59,7 @@ declare global {
     fourSpecularProbe?: typeof probeSpecular;
     fourSheenProbe?: typeof probeSheen;
     fourVolumeProbe?: typeof probeVolume;
+    fourDiffuseRoughnessProbe?: typeof probeDiffuseRoughness;
     fourDiffuseTransmissionProbe?: typeof probeDiffuseTransmission;
     fourMatcapProbe?: typeof probeMatcap;
     fourTransmissionProbe?: typeof probeTransmission;
@@ -79,6 +82,7 @@ declare global {
     fourIndirectProbe?: typeof probeIndirectDraws;
     fourMeshletProbe?: typeof probeMeshletDraws;
     fourMeshletDepthProbe?: typeof probeMeshletDepth;
+    fourVisibilityProbe?: typeof probeVisibilityMaterials;
     fourDepthOfFieldProbe?: typeof probeDepthOfField;
     fourBloomProbe?: typeof probeBloom;
     fourPointListProbe?: typeof probePointLists;
@@ -115,6 +119,7 @@ window.fourAmbientOcclusionProbe = probeAmbientOcclusion;
 window.fourIndirectProbe = probeIndirectDraws;
 window.fourMeshletProbe = probeMeshletDraws;
 window.fourMeshletDepthProbe = probeMeshletDepth;
+window.fourVisibilityProbe = probeVisibilityMaterials;
 window.fourDepthOfFieldProbe = probeDepthOfField;
 window.fourBloomProbe = probeBloom;
 window.fourPointListProbe = probePointLists;
@@ -262,3 +267,5 @@ declare global {
   }
 }
 window.fourStereoCameraProbe = probeStereoCamera;
+
+window.fourDiffuseRoughnessProbe = probeDiffuseRoughness;
