@@ -1,5 +1,6 @@
 import { decodeFloat16 } from "@fourjs/core";
 import { CrateReader, crateError } from "./usdc-reader.js";
+import { applyUsdListEdit, type UsdListEdit } from "./usd-list.js";
 import type { UsdValue } from "./usda.js";
 
 /** Resolves a crate table index and rejects absent entries. */
@@ -14,6 +15,7 @@ export function crateValues(
   tokens: string[],
   strings: number[],
   paths: string[],
+  lists = new WeakMap<UsdValue[], UsdListEdit>(),
 ) {
   const scratch = new DataView(new ArrayBuffer(4));
   const token = (i: number) => tableItem(tokens, i),
@@ -158,22 +160,30 @@ export function crateValues(
       if (type === 47) return arc(false);
       if ((type >= 32 && type <= 39) || type === 55) {
         const flags = r.u8(),
-          items: UsdValue[] = [],
-          prepended: UsdValue[] = [];
+          op: Partial<Record<keyof UsdListEdit, UsdValue[]>> = {};
+        if (flags & 128 || (flags & 1 && flags & ~3))
+          crateError("list edit flags");
+        if (flags & 1) op.explicit = [];
         const base = [41, 50, 40, 0, 3, 5, 4, 6][type - 32];
-        // OpenUSD serializes explicit, add, prepend, append, delete, reorder.
-        for (const mask of [2, 4, 32, 64, 8, 16])
+        // The on-disk order differs from the order used for applying edits.
+        const buckets = [
+          [2, "explicit"],
+          [4, "added"],
+          [32, "prepended"],
+          [64, "appended"],
+          [8, "deleted"],
+          [16, "ordered"],
+        ] as const;
+        for (const [mask, key] of buckets)
           if (flags & mask) {
-            if (mask === 8 || mask === 16)
-              crateError("unsupported list editing operation");
-            const part =
+            op[key] =
               type === 35 || type === 55
                 ? Array.from({ length: r.count(64) }, () => arc(type === 35))
                 : vector(base);
-            const target = mask === 32 ? prepended : items;
-            for (const item of part) target.push(item);
           }
-        return prepended.concat(items);
+        const values = applyUsdListEdit([], op);
+        lists.set(values, op);
+        return values;
       }
       return crateError("unsupported value type " + type);
     }

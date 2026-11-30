@@ -1,3 +1,4 @@
+import type { UsdListEdit } from "./usd-list.js";
 import type { ModelBudget } from "./model-package.js";
 import { CrateReader, crateError } from "./usdc-reader.js";
 import { crateValues, tableItem } from "./usdc-values.js";
@@ -90,7 +91,10 @@ export function decodeUsdc(bytes: Uint8Array, budget: ModelBudget): UsdLayer {
     specPaths = specs.ints(numSpecs),
     fieldSets = specs.ints(numSpecs),
     types = specs.ints(numSpecs);
-  const decode = crateValues(file, minor, tokens, strings, paths),
+  const lists = new WeakMap<UsdValue[], UsdListEdit>();
+  const listOp = (value: UsdValue | undefined) =>
+    Array.isArray(value) ? lists.get(value) : undefined;
+  const decode = crateValues(file, minor, tokens, strings, paths, lists),
     cached = new Map<number, UsdValue>();
   type Prim = Omit<UsdPrim, "variantSets" | "properties" | "children"> & {
     children: UsdPrim[];
@@ -159,7 +163,7 @@ export function decodeUsdc(bytes: Uint8Array, budget: ModelBudget): UsdLayer {
       }
       const publicPath = path.replace(/\/\{[^{}]*\}/g, "");
       const name = publicPath.slice(publicPath.lastIndexOf("/") + 1),
-        spec = Number(take("specifier"));
+        spec = Number(take("specifier") ?? 1);
       if (scopes.has(path)) crateError("duplicate prim");
       take("variantSetChildren");
       const selection = take("variantSelection"),
@@ -179,6 +183,15 @@ export function decodeUsdc(bytes: Uint8Array, budget: ModelBudget): UsdLayer {
         children: [],
         properties: new Map(),
       };
+      const metadataOps = new Map<string, UsdListEdit>();
+      for (const [key, value] of fields) {
+        const op = listOp(value);
+        if (op) metadataOps.set(key, op);
+      }
+      const variantOps = listOp(sets);
+      if (variantOps) metadataOps.set("variantSets", variantOps);
+      if (metadataOps.size)
+        Object.assign(prim, { metadataListOps: metadataOps });
       scopes.set(path, prim);
       if (branch)
         variants.push({
@@ -197,7 +210,11 @@ export function decodeUsdc(bytes: Uint8Array, budget: ModelBudget): UsdLayer {
       take("targetChildren");
       const authored = (v: UsdValue | undefined) =>
         Array.isArray(v) && v.length === 1 ? v[0] : v;
-      const prop = (suffix: string, v: UsdValue | undefined) =>
+      const prop = (
+        suffix: string,
+        v: UsdValue | undefined,
+        op?: UsdListEdit,
+      ) =>
         pending.push({
           owner: path.slice(0, path.lastIndexOf(".")),
           key: path.slice(path.lastIndexOf(".") + 1) + suffix,
@@ -205,10 +222,12 @@ export function decodeUsdc(bytes: Uint8Array, budget: ModelBudget): UsdLayer {
             typeName: kind === 8 ? "rel" : typeName,
             value: v,
             metadata: fields,
+            ...(op ? { listOp: op } : {}),
           },
         });
-      prop("", kind === 8 ? authored(target) : value);
-      if (connect !== undefined) prop(".connect", authored(connect));
+      prop("", kind === 8 ? authored(target) : value, listOp(target));
+      if (connect !== undefined)
+        prop(".connect", authored(connect), listOp(connect));
       if (times !== undefined) prop(".timeSamples", times);
     } else crateError("unsupported spec " + kind);
   }
