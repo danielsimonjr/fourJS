@@ -274,3 +274,4 @@ export {
   type WebglBufferAttributeContext,
 } from "./external-buffer-attribute.js";
 export { WebglDepthCube } from "./depth-cube.js";
+export { copyWebglTextureRegion } from "./texture-region-copy.js";

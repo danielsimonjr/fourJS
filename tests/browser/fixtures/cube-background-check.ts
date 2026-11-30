@@ -438,6 +438,29 @@ export function registerCubeBackgroundTest(): void {
         JSON.stringify(rows),
       ).toBeLessThanOrEqual(3);
   });
+  test("texture subregion copies match r187 across independent layers and mips", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "texture-region-copy-page.mjs",
+      "[data-region-copy='ready']",
+    );
+    const output = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            textureRegionCopy(
+              gpu: boolean,
+            ): Promise<{ compared: number; changed: number; maxError: number }>;
+          }
+        ).textureRegionCopy(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(output.changed).toBe(17);
+    expect(output.compared).toBeGreaterThan(3000);
+    expect(output.maxError).toBe(0);
+  });
   test("synchronized texture kernels match r187 GPUComputationRenderer", async ({
     page,
   }, info) => {
