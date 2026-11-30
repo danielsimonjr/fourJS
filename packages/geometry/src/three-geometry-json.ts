@@ -103,10 +103,12 @@ export function parseThreeBufferGeometry(
     if (width < 1 || width > 4)
       throw new RangeError("Unsupported geometry attribute width.");
     let values: AttributeArray;
+    let layout = a;
     if (a.isInterleavedBufferAttribute === true) {
       const b = lookup(data.interleavedBuffers, a.data),
         Type = arrayType(b.type),
         key = b.buffer;
+      layout = b;
       if (typeof key !== "string")
         throw new TypeError("Expected an array buffer identifier.");
       let raw = buffers.get(key);
@@ -134,13 +136,15 @@ export function parseThreeBufferGeometry(
           i * width,
         );
     } else values = packed(a.type, a.array);
-    const instanced = a.isInstancedBufferAttribute === true;
+    const instanced =
+      layout.isInstancedInterleavedBuffer === true ||
+      a.isInstancedBufferAttribute === true;
     if (instanced) {
-      const repeat = natural(a.meshPerAttribute ?? 1);
+      const repeat = natural(layout.meshPerAttribute ?? 1);
       if (repeat < 1)
         throw new RangeError("Invalid instance attribute divisor.");
       if (repeat > 1) {
-        const Type = arrayType(a.type);
+        const Type = arrayType(layout.type);
         reserve(values.byteLength * repeat);
         const expanded = new Type(values.length * repeat);
         for (let i = 0; i < values.length; i += width)

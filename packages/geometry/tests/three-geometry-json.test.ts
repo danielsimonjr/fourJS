@@ -192,3 +192,21 @@ it("retains custom source names that require a shader alias", () => {
   expect(g.getAttribute("custom1")?.semantic).toBe("_TEMPERATURE");
   expect(g.getAttribute("custom1")?.getX(2)).toBe(40);
 });
+it("retains the rate and divisor of an interleaved instance buffer", () => {
+  const original = new THREE.InstancedBufferGeometry();
+  original.setAttribute("position", triangle().getAttribute("position"));
+  const offsets = new THREE.InstancedInterleavedBuffer(
+    new Float32Array([1, 10, 2, 20]),
+    2,
+    3,
+  );
+  original.setAttribute(
+    "phase",
+    new THREE.InterleavedBufferAttribute(offsets, 1, 1),
+  );
+  const a = parseThreeBufferGeometry(original.toJSON()).geometry.getAttribute(
+    "phase",
+  );
+  expect(a?.rate).toBe("instance");
+  expect(a?.array).toEqual(new Float32Array([10, 10, 10, 20, 20, 20]));
+});
