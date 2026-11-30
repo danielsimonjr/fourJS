@@ -98,6 +98,8 @@ for complete accounting, trusted-code setup, native callback behavior, and CSP.
 
 ## KTX2 and Basis Universal (R-30c, §96)
 
+Pass `renderer.capabilities.compressedTextureFormats` to the loader’s `supportedFormats` after initialization. WebGL2 reports the enabled BPTC, ETC and ASTC extensions. WebGPU requests the corresponding adapter features and reports the formats enabled on its device. Basis selects a supported 4×4 block format for aligned images and falls back to RGBA8 otherwise.
+
 `parseKtx2(buffer, { maximumWorkingBytes })` is a bounds-checked KTX2 parser
 (header, levels, DFD, supercompression, key/value). `createBoundedBasisTranscoder`
 runs an application-pinned raw-ABI Basis transcoder and returns a texture source
