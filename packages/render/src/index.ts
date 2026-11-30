@@ -657,6 +657,7 @@ export {
   getSceneTextureBackground,
   setSceneTextureBackground,
 } from "./texture-background.js";
+export { scalarVolumeParameters, type ScalarVolume } from "./scalar-volume.js";
 
 export {
   createCopyEffect,

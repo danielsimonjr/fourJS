@@ -1,7 +1,12 @@
 import { BufferGeometry, planeGeometry } from "@fourjs/geometry";
 import { expect, it, vi } from "vitest";
-import { RenderTarget } from "@fourjs/render";
-import { WebglColorAttachmentPass, WebglRenderer } from "../src/index.js";
+import { PerspectiveCamera } from "@fourjs/scene";
+import { Texture, RenderTarget } from "@fourjs/render";
+import {
+  WebglScalarVolumePass,
+  WebglColorAttachmentPass,
+  WebglRenderer,
+} from "../src/index.js";
 import { GL, type WebglContext } from "../src/gl-program.js";
 import { webglTargetResources } from "../src/target-resources.js";
 import { createRecordingGl } from "../../../tests/integration/helpers/recording-gl.js";
@@ -97,5 +102,75 @@ it("restores framebuffer and draw state across success, validation failures and 
     renderer.dispose();
     a.dispose();
     b.dispose();
+  }
+});
+
+it("restores the active texture unit on an unavailable volume and after drawing with borrowed textures", async () => {
+  const rec = createRecordingGl(),
+    gl = rec.gl as WebglContext,
+    renderer = new WebglRenderer(),
+    pass = new WebglScalarVolumePass();
+  const target = new RenderTarget({ width: 4, height: 4 }),
+    data = new Texture({
+      width: 2,
+      height: 2,
+      depth: 2,
+      dimension: "3d",
+      format: "r8unorm",
+    }),
+    colorMap = new Texture({ width: 2, height: 1 });
+  const volume = { data, colorMap, mode: "mip" as const },
+    camera = new PerspectiveCamera();
+  await renderer.initialize({
+    canvas: {
+      width: 4,
+      height: 4,
+      getContext: () => gl,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    },
+  });
+  gl.drawBuffers = vi.fn();
+  gl.texImage3D = vi.fn();
+  gl.pixelStorei = vi.fn();
+  const original = gl.getParameter.bind(gl);
+  gl.getParameter = (key) =>
+    key === 0x84e0
+      ? GL.TEXTURE0 + 3
+      : key === 0x0ba2
+        ? [0, 0, 4, 4]
+        : key === 0x0c23
+          ? [true, true, true, true]
+          : original(key);
+  const textures = renderer[webglTargetResources]()[2]!;
+  try {
+    pass.render(renderer, target, volume, camera);
+    expect(rec.callsOf("drawArrays").at(-1)?.args).toEqual([
+      GL.TRIANGLES,
+      0,
+      3,
+    ]);
+    const acquire = vi.spyOn(textures, "acquireResource");
+    acquire.mockReturnValueOnce(null);
+    expect(() => pass.render(renderer, target, volume, camera)).toThrow(
+      /Scalar texture/,
+    );
+    acquire
+      .mockReturnValueOnce(textures.acquireResource(data))
+      .mockReturnValueOnce(null);
+    expect(() => pass.render(renderer, target, volume, camera)).toThrow(
+      /Color map/,
+    );
+    expect(rec.callsOf("activeTexture").at(-1)?.args).toEqual([
+      GL.TEXTURE0 + 3,
+    ]);
+    pass.dispose();
+    expect(data.disposed || colorMap.disposed).toBe(false);
+  } finally {
+    pass.dispose();
+    renderer.dispose();
+    target.dispose();
+    data.dispose();
+    colorMap.dispose();
   }
 });
