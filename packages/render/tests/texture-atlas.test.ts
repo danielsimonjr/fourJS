@@ -1,4 +1,4 @@
-import { BufferGeometry } from "@fourjs/geometry";
+import { BufferGeometry, planeGeometry } from "@fourjs/geometry";
 import { SpriteMaterial, UnlitMaterial } from "@fourjs/materials";
 import { Scene, resolveWorldTransforms } from "@fourjs/scene";
 import { describe, expect, it } from "vitest";
@@ -609,6 +609,26 @@ describe("RenderBatcher — atlas grouping (W11.4)", () => {
         um(new UnlitMaterial(), uvQuad()),
       ]),
     ).toBe(0);
+  });
+
+  it("splits textured triangles at reflected winding and authored face boundaries", () => {
+    const a = new UnlitMaterial({ map: tex(4, 4) }),
+      b = new UnlitMaterial({ map: tex(4, 4) });
+    const g = planeGeometry(),
+      scene = new Scene(),
+      second = new RenderableNode(g, b);
+    scene.add(new RenderableNode(g, a), second);
+    const batcher = new RenderBatcher({ atlas: { pageSize: 32 } });
+    expect(batcher.next(listOf(scene), 0)?.items).toBe(2);
+    second.scale.set(-1, 1, 1);
+    expect(batcher.next(listOf(scene), 0)).toBeNull();
+    second.scale.set(1, 1, 1);
+    b.side = "back";
+    expect(batcher.next(listOf(scene), 0)).toBeNull();
+    batcher.dispose();
+    a.dispose();
+    b.dispose();
+    g.dispose();
   });
 
   it("does not atlas a run whose items all share one material", () => {
