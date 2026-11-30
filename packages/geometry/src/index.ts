@@ -231,6 +231,7 @@ export {
   convexGeometry,
   type ConvexHullFace,
 } from "./convex-hull.js";
+export { applyExtrusionUVs, type ExtrusionUVMapper } from "./extrusion-uvs.js";
 export { mergeGeometries } from "./merge-geometries.js";
 
 export { tessellateMesh } from "./tessellate-mesh.js";
