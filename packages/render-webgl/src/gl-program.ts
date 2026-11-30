@@ -143,6 +143,16 @@ export type GlQuery = object;
  * ({@link WebglContext.getParameter}), so the caller has to narrow.
  */
 export interface WebglContext {
+  /** Canvas that owns paint records used by native drawable element uploads. */
+  readonly canvas?: object;
+  /** Uploads an element paint record into allocated texture storage, when supported. */
+  texElementSubImage2D?(
+    target: number,
+    level: number,
+    x: number,
+    y: number,
+    image: object,
+  ): void;
   /** Uploads a 3D subresource from CPU storage or a byte offset into the bound unpack buffer. */
   texSubImage3D?(
     target: number,

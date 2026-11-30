@@ -39,6 +39,20 @@ export function registerGpuReadbackTest(): void {
     });
   });
 
+  test("HTMLTexture samples a painted DOM child and retains caller-owned sibling listeners", async ({
+    page,
+  }, info) => {
+    const result = await page.evaluate(
+      (backend) => window.fourHTMLTextureProbe!(backend),
+      info.project.name === "webgpu" ? ("webgpu" as const) : ("webgl" as const),
+    );
+    expect(result).toEqual({
+      first: true,
+      edited: true,
+      sibling: true,
+      owned: true,
+    });
+  });
   test("named vertex and instance inputs survive edits and use the shortest instance stream", async ({
     page,
   }, info) => {
