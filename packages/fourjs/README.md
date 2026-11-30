@@ -12,6 +12,10 @@ Instanced glTF nodes retain their authored transform. Their child draws share pr
 
 Imported glTF skins use per-mesh CPU deformation with native standard shading. Animation weights blend morph targets in bind space before the joint palette deforms positions and normals. Colour, depth, picking and shadow passes read the resulting geometry. Instances share their authored bind geometry.
 
+Use `instantiateMaterialXSurface(surface)` to convert a surface from
+`createMaterialXLoader()` into a native physical material. It maps base color,
+metalness, roughness, emission, coat, sheen, transmission, opacity and thin film.
+
 ## USDZ scene export
 
 For Quick Look placement, pass `{ anchoring: { type: "plane", alignment: "vertical" } }` as the second argument to `exportMeshSceneUsdz`. Plane alignment defaults to horizontal. Omit anchoring to export the scene without AR placement metadata.
