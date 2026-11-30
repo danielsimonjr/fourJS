@@ -1,3 +1,4 @@
+import { readBoundedBytes } from "./bounded-body.js";
 import type { AssetLoader } from "./asset-manager.js";
 import {
   meshLoaderSettings,
@@ -176,8 +177,10 @@ export function createAmfLoader(
   return {
     name: "amf",
     async load(response) {
-      const buffer = await response.arrayBuffer();
-      if (buffer.byteLength > maximumBytes) reject("AMF exceeds maximumBytes.");
+      const buffer = await readBoundedBytes(response, maximumBytes, () =>
+        reject("AMF exceeds maximumBytes."),
+      );
+
       if (!decode) reject("AMF requires a UTF-8 decoder.");
       const budget = new ModelBudget(maximumDecodedBytes, "amf");
       let bytes = new Uint8Array(buffer);

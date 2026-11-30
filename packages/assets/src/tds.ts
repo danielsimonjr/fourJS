@@ -1,3 +1,4 @@
+import { readBoundedBytes } from "./bounded-body.js";
 import type { AssetLoader } from "./asset-manager.js";
 import {
   meshLoaderSettings,
@@ -269,9 +270,10 @@ export function createTdsLoader(
   return {
     name: "3ds",
     async load(response) {
-      const bytes = await response.arrayBuffer();
-      if (bytes.byteLength > limits.maximumBytes)
-        invalid("3DS exceeds maximumBytes.");
+      const bytes = await readBoundedBytes(response, limits.maximumBytes, () =>
+        invalid("3DS exceeds maximumBytes."),
+      );
+
       const file = new Chunk(new DataView(bytes), 0, bytes.byteLength, 0);
       const budget = new ModelBudget(limits.maximumDecodedBytes, "3ds");
       const asset: TdsAsset = { meshes: [], materials: [], masterScale: 1 };

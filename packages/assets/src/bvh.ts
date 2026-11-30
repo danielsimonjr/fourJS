@@ -1,3 +1,4 @@
+import { readBoundedBytes } from "./bounded-body.js";
 import { FourError } from "@fourjs/core";
 import { DEFAULT_MAXIMUM_BYTES, type AssetLoader } from "./asset-manager.js";
 
@@ -144,9 +145,10 @@ export function createBvhLoader(
   return {
     name: "bvh",
     async load(response) {
-      const bytes = await response.arrayBuffer();
-      if (bytes.byteLength > maximum)
-        invalid("BVH file exceeds the maximum size.");
+      const bytes = await readBoundedBytes(response, maximum, () =>
+        invalid("BVH file exceeds the maximum size."),
+      );
+
       return parseBvh(new TextDecoder().decode(bytes));
     },
   };

@@ -1,3 +1,4 @@
+import { readBoundedBytes } from "./bounded-body.js";
 import type { AssetLoader } from "./asset-manager.js";
 import {
   linearMeshChannel,
@@ -289,10 +290,11 @@ export function createVtkLoader(
   return {
     name: "vtk",
     async load(response) {
-      const buffer = await response.arrayBuffer(),
+      const buffer = await readBoundedBytes(response, maximumBytes, () =>
+          invalidVtk("VTK file exceeds maximumBytes."),
+        ),
         bytes = new Uint8Array(buffer);
-      if (bytes.length > maximumBytes)
-        invalidVtk("VTK file exceeds maximumBytes.");
+
       const budget = new VtkBudget(maximumDecodedBytes);
       if (bytes[0] === 35) return readLegacy(bytes, budget);
       if (!decode) invalidVtk("VTP requires a text decoder.");

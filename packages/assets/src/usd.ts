@@ -1,3 +1,4 @@
+import { readBoundedBytes } from "./bounded-body.js";
 import type { AssetLoader } from "./asset-manager.js";
 import {
   meshLoaderSettings,
@@ -42,9 +43,10 @@ export function createUsdLoader(
   return {
     name: "usd",
     async load(response, url) {
-      const buffer = await response.arrayBuffer();
-      if (buffer.byteLength > maximumBytes)
-        modelError("usd", "USD exceeds maximumBytes.");
+      const buffer = await readBoundedBytes(response, maximumBytes, () =>
+        modelError("usd", "USD exceeds maximumBytes."),
+      );
+
       if (!decode) return modelError("usd", "USD requires a UTF-8 decoder.");
       const budget = new ModelBudget(maximumDecodedBytes, "usd");
       let bytes = new Uint8Array(buffer),

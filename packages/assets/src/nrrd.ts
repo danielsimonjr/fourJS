@@ -1,3 +1,4 @@
+import { readBoundedBytes } from "./bounded-body.js";
 import { FourError } from "@fourjs/core";
 import type { AssetLoader } from "./asset-manager.js";
 import { createGzipLoader } from "./gzip.js";
@@ -97,10 +98,11 @@ export function createNrrdLoader(
   return {
     name: "nrrd",
     async load(response, url) {
-      const file = await response.arrayBuffer(),
+      const file = await readBoundedBytes(response, settings.maximumBytes, () =>
+          invalid("file exceeds maximumBytes."),
+        ),
         bytes = new Uint8Array(file);
-      if (bytes.length > settings.maximumBytes)
-        invalid("file exceeds maximumBytes.");
+
       let i = 0,
         start = 0;
       for (; i < Math.min(bytes.length, 65536); i++) {

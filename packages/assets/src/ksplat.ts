@@ -1,3 +1,4 @@
+import { readBoundedBytes } from "./bounded-body.js";
 import { decodeFloat16 } from "@fourjs/core";
 import type { AssetLoader } from "./asset-manager.js";
 import {
@@ -34,17 +35,14 @@ export function createKsplatLoader(
   return {
     name: "ksplat",
     async load(response) {
-      const bytes = new Uint8Array(await response.arrayBuffer());
+      const bytes = new Uint8Array(
+        await readBoundedBytes(response, maximumBytes, () => invalid("header")),
+      );
       const view = new DataView(bytes.buffer);
       const u32 = (at: number) => view.getUint32(at, true);
       const u16 = (at: number) => view.getUint16(at, true);
       const f32 = (at: number) => view.getFloat32(at, true);
-      if (
-        bytes.length < headerBytes ||
-        bytes.length > maximumBytes ||
-        bytes[0] !== 0 ||
-        bytes[1] < 1
-      )
+      if (bytes.length < headerBytes || bytes[0] !== 0 || bytes[1] < 1)
         invalid("header");
       const sections = u32(4),
         count = u32(16),
