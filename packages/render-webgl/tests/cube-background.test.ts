@@ -1,6 +1,7 @@
 import { Matrix4 } from "@fourjs/math";
 import { expect, it, vi } from "vitest";
 import { createRecordingGl } from "../../../tests/integration/helpers/recording-gl.js";
+import { GlTextureBackground } from "../src/gl-texture-background.js";
 import { GlCubeBackground } from "../src/gl-cube-background.js";
 import { GL } from "../src/gl-program.js";
 
@@ -28,4 +29,20 @@ it("cleans up a linked program whose uniforms cannot be resolved", () => {
   const destroy = vi.spyOn(gl, "deleteProgram");
   expect(() => new GlCubeBackground(gl)).toThrow();
   expect(destroy).toHaveBeenCalledOnce();
+});
+
+it("binds the screen texture, restores its unit after a draw failure, and frees the shader", () => {
+  const { gl } = createRecordingGl();
+  const bind = vi.spyOn(gl, "bindTexture"),
+    destroy = vi.spyOn(gl, "deleteProgram");
+  const shader = new GlTextureBackground(gl);
+  vi.spyOn(gl, "drawArrays").mockImplementation(() => {
+    throw new Error("draw failed");
+  });
+  expect(() => shader.draw({}, new Matrix4(), 0.5)).toThrow(/draw failed/);
+  expect(bind.mock.calls.at(-1)).toEqual([GL.TEXTURE_2D, null]);
+  shader.dispose();
+  vi.spyOn(gl, "getUniformLocation").mockReturnValue(null);
+  expect(() => new GlTextureBackground(gl)).toThrow();
+  expect(destroy).toHaveBeenCalledTimes(2);
 });
