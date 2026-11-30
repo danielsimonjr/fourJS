@@ -87,6 +87,7 @@ export {
 } from "./depth-of-field.js";
 export { AfterimagePass } from "./afterimage.js";
 export { SelectiveOutlinePass } from "./selective-outline.js";
+export { RenderPixelatedPass } from "./pixelated-pass.js";
 export { TemporalAntialiasingPass } from "./temporal-antialiasing.js";
 export { createBloomPasses, type BloomOptions } from "./bloom.js";
 export {

@@ -258,3 +258,7 @@ Use `createSceneTransitionPass({ from, to, progress, mask, threshold, target })`
 to blend two rendered scenes. Progress runs from zero to one. Omit the mask
 for a crossfade, or use its red channel to reveal low-valued regions first.
 Both source targets remain caller-owned.
+
+### Pixelated scene rendering
+
+`new RenderPixelatedPass(pixelSize)` renders the scene directly onto a reduced-resolution grid and expands it with nearest sampling. Call `pass.render(renderer, scene, camera, destination, clearColor)` instead of rendering the scene into that destination first. Change `pixelSize` at runtime to resize the grid. The pass darkens depth discontinuities with `depthEdgeStrength` (default 0.4) and brightens view-space normal creases with `normalEdgeStrength` (default 0.3). Setting either strength to zero disables that calculation. Register the backend node-material pipeline before initialization and call `dispose()` to release the capture surfaces.

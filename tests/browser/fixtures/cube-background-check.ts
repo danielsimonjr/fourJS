@@ -254,6 +254,25 @@ export function registerCubeBackgroundTest(): void {
       frames[0].red + frames[0].green,
     );
   });
+  test("low-resolution scene pixelation matches r187 depth and normal creases", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "pixelated-page.ts", "[data-pixelated='ready']");
+    const frames = await page.evaluate(
+      async (gpu) => [
+        ...(await window.pixelatedProbe(gpu)),
+        ...(await window.pixelatedProbe(gpu, true)),
+      ],
+      info.project.name === "webgpu",
+    );
+    for (const frame of frames)
+      expect(frame.max, JSON.stringify(frames)).toBeLessThanOrEqual(2);
+    expect(frames[0].dark + frames[0].bright).toBe(0);
+    expect(frames[1].dark).toBeGreaterThan(0);
+    expect(frames[2].bright).toBeGreaterThan(0);
+    expect(frames[3].dark).toBeGreaterThan(0);
+    expect(frames[3].bright).toBeGreaterThan(0);
+  });
   test("transform gizmo renders axis handles and follows a captured drag", async ({
     page,
   }, info) => {
