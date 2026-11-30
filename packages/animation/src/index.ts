@@ -211,3 +211,9 @@ export {
 } from "./three-clip.js";
 
 export { setAnimationEulerRotation } from "./euler-binding.js";
+export {
+  PackedInterpolant,
+  PackedKeyframeInterpolant,
+  type PackedSample,
+  type PackedInterpolationOptions,
+} from "./packed-interpolant.js";
