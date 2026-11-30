@@ -2,4 +2,4 @@
 "@fourjs/geometry": minor
 ---
 
-Add local drag, pinch and scale sculpt strokes for triangle meshes.
+Add local brush, inflate, drag, pinch and scale sculpt strokes for triangle meshes.
