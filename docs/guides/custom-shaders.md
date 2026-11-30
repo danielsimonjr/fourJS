@@ -1,5 +1,7 @@
 # Custom shaders
 
+Runtime expression selection, storage access and compute dispatch have separate native contracts. [TSL control flow and compute comparison](../R187-TSL-COMPUTE.md)
+
 §60 specifies a shader and node-material system: a node-based material graph,
 reflection metadata, and safe shader/plugin boundaries (§96). **It landed.**
 RFC 0001 (accepted 2026-08-21) shipped on 2026-08-28: the shader-graph IR and
