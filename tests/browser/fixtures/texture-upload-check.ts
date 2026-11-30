@@ -65,18 +65,17 @@ export function registerTextureUploadTest(): void {
     );
     test.skip(pixels === null, "Adapter cannot sample ASTC 4×4");
     expect(pixels).toHaveLength(5);
-    const [a, b, c, d, mip] = pixels!;
-    expect([a[2], b[2], c[2], d[2]]).toEqual(
-      [...new Set([a[2], b[2], c[2], d[2]])].sort((x, y) => y - x),
-    );
-    expect(d[2]).toBe(0);
-    for (const p of pixels!) {
-      expect(p[0]).toBeGreaterThan(82);
-      expect(p[0]).toBeLessThan(97);
-      expect(p[3]).toBe(255);
-    }
-    expect(a[1]).toBe(0);
-    expect(mip[1]).toBeGreaterThan(249);
+    // Four oriented base blocks from one layer/face and its green mip.
+    const expected = [
+      [88, 0, 26, 255],
+      [88, 0, 12, 255],
+      [88, 0, 3, 255],
+      [88, 0, 0, 255],
+      [88, 253, 0, 255],
+    ];
+    for (const [i, pixel] of pixels!.entries())
+      for (const [c, value] of pixel.entries())
+        expect(Math.abs(value - expected[i][c])).toBeLessThanOrEqual(2);
   });
   test("bitmap copy, completed texture preparation, and regional uploads preserve pixels", async ({
     page,
