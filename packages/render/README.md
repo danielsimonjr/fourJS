@@ -244,6 +244,8 @@ Use `new StereoCamera({ aspect: 1 })` for full-frame eye targets. Update the rig
 
 `createVignetteEffect(offset, darkness)` shades RGB toward the corners while preserving alpha. `createMirrorEffect(side)` reflects the chosen source half (left, right, top or bottom). `createKaleidoscopeEffect(sides, angle)` repeats a reflected wedge around the screen center, with rotation in radians. Each returns a graph effect for `renderer.renderEffect`.
 
+`createTiltShiftEffect(axis, step, focusRow)` applies a nine-tap horizontal or vertical blur with zero spacing at the focus row. Chain both axes for a two-pass effect. `createFocusEffect(width, height, sampleDistance, waveFactor)` samples seven neighbors around each pixel, uses the lowest blue channel to select a color, and returns an opaque image. Pass source dimensions in pixels.
+
 `DotScreenPass` rotates and scales a halftone pattern in source-pixel coordinates. Edit its `center`, `angle` or `scale` and call `pass.render(renderer, source, target)` after rendering the scene. It reads the current source dimensions each frame.
 
 `FilmPass(intensity, grayscale)` adds animated grain. Call `pass.render(renderer, source, target, deltaSeconds)` to advance its clock. For a declarative screen-effect pass, `film.effect(timeSeconds)` evaluates at an absolute time and `dots.effect(source.width, source.height)` produces the halftone graph. Both preserve source alpha and use the native screen shader pipeline.
