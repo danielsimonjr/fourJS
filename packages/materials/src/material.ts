@@ -200,6 +200,8 @@ export interface MaterialOptions {
   opacity?: number;
   /** Initial {@link Material.transparent}; defaults to `false`. */
   transparent?: boolean;
+  /** Use fragment alpha as multisample coverage. Defaults to false. */
+  alphaToCoverage?: boolean;
   /** Initial {@link Material.blendMode}; defaults to `"normal"`. */
   blendMode?: BlendMode;
   /** Initial {@link Material.depthTest}; defaults to `true`. */
@@ -372,6 +374,8 @@ export abstract class Material implements Disposable {
    * animated alpha change the sort order mid-frame.
    */
   transparent: boolean;
+  /** Converts fragment alpha to a coverage mask when drawing to a multisampled target. */
+  alphaToCoverage: boolean;
 
   /**
    * How blended fragments combine with the buffer (§57, §66); `"normal"` — the
@@ -530,6 +534,7 @@ export abstract class Material implements Disposable {
     // the option and to every later write alike (F14, 2026-08-07).
     this.opacity = options.opacity ?? 1;
     this.transparent = options.transparent ?? false;
+    this.alphaToCoverage = options.alphaToCoverage ?? false;
     this.blendMode = options.blendMode ?? "normal";
     this.depthTest = options.depthTest ?? true;
     if (options.depthFunc !== undefined) this.depthFunc = options.depthFunc;

@@ -1743,8 +1743,9 @@ export class WebgpuRenderer implements Renderer {
       ...(timestampWrites === undefined ? {} : { timestampWrites }),
     });
 
+    let alphaToCoverage = false;
     const pass = targetRecord?.multisampleView
-      ? multisampleScenePass(device, nativePass)
+      ? multisampleScenePass(device, nativePass, () => alphaToCoverage)
       : nativePass;
 
     // §65's uploader (R-9's seam), read once for the frame exactly as
@@ -1764,6 +1765,7 @@ export class WebgpuRenderer implements Renderer {
     let stencilReference = 0;
 
     for (const view of views) {
+      alphaToCoverage = false;
       resolveRect(view, surfaceWidth, surfaceHeight, this.#rect);
       const rect = this.#rect;
       if (rect.width === 0 || rect.height === 0) {
@@ -1904,6 +1906,7 @@ export class WebgpuRenderer implements Renderer {
 
       for (let index = 0; index < viewItems.length; index += 1) {
         const item = viewItems[index];
+        alphaToCoverage = item.material?.alphaToCoverage === true;
         const blendMode = item.material?.blendMode;
         if (typeof blendMode === "object")
           pass.setBlendConstant!(blendMode.gpuConstant);
@@ -5099,7 +5102,12 @@ export class WebgpuRenderer implements Renderer {
     // Standard's final two normal-column padding words hold cutoff and enable.
     // Column zero remains the independent one-target morph weight.
     const normal = base + DRAW_NORMAL_OFFSET / 4;
-    staging[normal + 7] = material.alphaCutoff ?? 0;
+    staging[normal + 7] =
+      material.alphaToCoverage &&
+      material.alphaCutoff != null &&
+      !this.#transmission.opticalPass
+        ? -1 - material.alphaCutoff
+        : (material.alphaCutoff ?? 0);
     // The coverage word preserves the lit opaque/mask values 0/1. Unlit
     // opaque, blend and mask use 2, 3 and 4 in the same uniform layout.
     staging[normal + 11] = this.#transmission.opticalPass
@@ -5115,7 +5123,7 @@ export class WebgpuRenderer implements Renderer {
       : material.unlit
         ? material.alphaCutoff != null
           ? 4
-          : material.transparent
+          : material.transparent || material.alphaToCoverage
             ? 3
             : 2
         : material.toon
