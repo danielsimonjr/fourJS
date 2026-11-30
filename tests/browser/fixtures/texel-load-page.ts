@@ -35,6 +35,7 @@ async function probe(
   gpu: boolean,
   dimension: "2d" | "array" | "3d" = "2d",
   query = false,
+  gather?: 0 | 2,
 ) {
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
@@ -69,6 +70,7 @@ async function probe(
     height,
     data: query ? data.subarray(0, 4 * height * 4) : data,
     filter: "linear",
+    ...(gather !== undefined && { wrapS: "repeat" as const }),
     mipmaps: true,
   });
   const graph = new NodeMaterialBuilder();
@@ -95,6 +97,15 @@ async function probe(
       graph.textureSize("map", level).divide(4),
       0,
       1,
+    );
+  if (gather !== undefined)
+    graph.output.color = graph.gatherTexture(
+      "map",
+      graph.vec2(
+        graph.uv().swizzle("x").subtract(0.125),
+        level.multiply(0.375),
+      ),
+      gather,
     );
   const a = graph.build({ textures: { map } });
   const scene = new Scene();
@@ -124,6 +135,7 @@ async function probe(
   rm.generateMipmaps = true;
   rm.magFilter = T.LinearFilter;
   rm.minFilter = T.LinearMipmapLinearFilter;
+  if (gather !== undefined) rm.wrapS = T.RepeatWrapping;
   rm.needsUpdate = true;
   const coord = ivec2(
     int(uv().x.mul(4).floor().div(mip.exp2())),
@@ -149,6 +161,11 @@ async function probe(
       0,
       1,
     );
+  if (gather !== undefined)
+    ra.fragmentNode = texture(
+      rm,
+      vec2(uv().x.sub(0.125), mip.mul(0.375)),
+    ).gather(gather);
   const rs = new T.Scene(),
     rc = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
   rc.position.z = 2;

@@ -1221,3 +1221,17 @@ it("declares texture bindings used only by vertex-stage size queries", () => {
   expect(shader.vertex).toContain("sampler2DArray s_map;");
   expect(shader.vertex).toContain("textureSize(s_map, int(n0)).xy");
 });
+
+it("gathers the selected component from a texture footprint", () => {
+  const graph: ShaderGraph = {
+    domain: "surface",
+    nodes: [
+      { kind: "attribute", name: "uv" },
+      { kind: "texture", name: "image", uv: 0, gather: 3 },
+    ],
+    color: 1,
+  };
+  const shader = emitShaderGraphGlsl(graph);
+  expect(shader.fragment).toContain("gatherChannel(s_image, n0, 3)");
+  expect(shader.fragment.match(/textureLod\(image, centers/g)).toHaveLength(4);
+});

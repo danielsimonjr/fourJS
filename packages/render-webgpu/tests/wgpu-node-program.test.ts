@@ -2455,3 +2455,17 @@ it("declares texture bindings used only by vertex-stage size queries", () => {
   expect(shader.vertexTextures).toEqual([0]);
   expect(shader.code).toContain("textureDimensions(t_map, i32(n0)).xy");
 });
+
+it("gathers the selected component from a texture footprint", () => {
+  const graph: ShaderGraph = {
+    domain: "surface",
+    nodes: [
+      { kind: "attribute", name: "uv" },
+      { kind: "texture", name: "image", uv: 0, gather: 3 },
+    ],
+    color: 1,
+  };
+  expect(emitShaderGraphWgsl(graph).code).toContain(
+    "textureGather(3, t_image, s_image, n0)",
+  );
+});

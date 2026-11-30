@@ -836,6 +836,25 @@ export function registerCubeBackgroundTest(): void {
       frames[0].actual.slice(12, 16),
     );
   });
+  test("four-texel channel gather matches r187 across clamped and repeated edges", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "texel-load-page.ts", "[data-texel-load='ready']");
+    for (const channel of [0, 2] as const) {
+      const frames = await page.evaluate(
+        ({ gpu, c }) => window.texelLoadProbe(gpu, "2d", false, c),
+        { gpu: info.project.name === "webgpu", c: channel },
+      );
+      for (const { actual, expected } of frames)
+        expect(actual).toEqual(expected);
+      expect(frames[0].actual.slice(0, 4)).toEqual(
+        channel === 0 ? [24, 0, 0, 24] : [216, 240, 240, 216],
+      );
+      expect(frames[1].actual.slice(4, 8)).toEqual(
+        channel === 0 ? [64, 72, 40, 32] : [176, 168, 200, 208],
+      );
+    }
+  });
   test("shader texture dimensions match r187 across nonsquare mip levels", async ({
     page,
   }, info) => {

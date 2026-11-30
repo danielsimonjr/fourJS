@@ -193,6 +193,8 @@ export type ShaderNode =
       readonly integer?: "sint" | "uint";
       /** Read one unfiltered texel at integer coordinates and an explicit mip level. */
       readonly load?: true;
+      /** Channel to gather from the four neighboring base-level texels. */
+      readonly gather?: 0 | 1 | 2 | 3;
       readonly dimension?: ShaderTextureReflection["dimension"];
       readonly name: string;
       readonly uv: ShaderNodeId;
@@ -985,6 +987,23 @@ function analyzeGraph(
           types.push("vec2");
           break;
         }
+        if (
+          node.gather !== undefined &&
+          (!Number.isInteger(node.gather) ||
+            node.gather < 0 ||
+            node.gather > 3 ||
+            graph.domain !== "surface" ||
+            dimension !== "2d" ||
+            node.integer !== undefined ||
+            node.load !== undefined ||
+            node.level !== undefined ||
+            node.bias !== undefined ||
+            node.grad !== undefined)
+        )
+          refuse(
+            index,
+            "texture gather requires a 2D surface sampler and a constant channel from 0 to 3",
+          );
         if (
           node.load !== undefined &&
           (node.load !== true ||

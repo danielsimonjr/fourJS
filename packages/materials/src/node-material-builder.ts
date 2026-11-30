@@ -608,6 +608,20 @@ export class ShaderGraphBuilder {
     });
   }
 
+  /** Gathers one channel from the four neighboring base-level texels of a 2D surface texture. */
+  gatherTexture(
+    name: string,
+    coordinate: ShaderOperand,
+    channel: 0 | 1 | 2 | 3 = 0,
+  ): ShaderExpression {
+    return this.push({
+      kind: "texture",
+      name,
+      uv: this.expression(coordinate).nodeId,
+      gather: channel,
+    });
+  }
+
   /** Queries a texture mip's width and height from the GPU binding without sampling a texel. */
   textureSize(
     name: string,
@@ -676,6 +690,7 @@ export class ShaderGraphBuilder {
       ...(node.dimension && { dimension: node.dimension }),
       ...(node.integer && { integer: node.integer }),
       ...(node.load && { load: true }),
+      ...(node.gather !== undefined && { gather: node.gather }),
       ...(mode === "grad"
         ? {
             grad: [

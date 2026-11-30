@@ -278,6 +278,8 @@ function nodeExpression(
     case "textureSize":
       return `vec2(textureSize(s_${node.name}, int(n${String(node.level)})).xy)`;
     case "texture":
+      if (node.gather !== undefined)
+        return `gatherChannel(s_${node.name}, n${String(node.uv)}, ${node.gather})`;
       if (node.load)
         return `texelFetch(s_${node.name}, ${node.dimension === "array" || node.dimension === "3d" ? "ivec3" : "ivec2"}(n${String(node.uv)}), int(n${String(node.level)}))`;
       if (node.integer)
@@ -745,6 +747,26 @@ vec2 matcapUv(vec3 position, vec3 normal, vec3 eye) {
   if (rule?.hash) fragment += ALPHA_HASH_GLSL + "\n";
   fragment += emitLightDeclarations(analysis.reflection.lights);
   fragment += analysis.reflection.textures.map(samplerDeclaration).join("");
+  if (
+    graph.nodes.some(
+      (node, i) =>
+        analysis.colorReachable[i] &&
+        node.kind === "texture" &&
+        node.gather !== undefined,
+    )
+  ) {
+    fragment += `
+vec4 gatherChannel(sampler2D image, vec2 uv, int channel) {
+  vec2 size = vec2(textureSize(image, 0));
+  vec2 lower = floor(uv * size - 0.5) + 0.5;
+  vec4 centers = vec4(lower, lower + 1.0) / size.xyxy;
+  return vec4(textureLod(image, centers.xw, 0.0)[channel],
+              textureLod(image, centers.zw, 0.0)[channel],
+              textureLod(image, centers.zy, 0.0)[channel],
+              textureLod(image, centers.xy, 0.0)[channel]);
+}
+`;
+  }
   fragment += "\nout vec4 fragColor;\n\nvoid main() {\n";
   fragment += emitLocals(
     graph,
