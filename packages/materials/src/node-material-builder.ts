@@ -92,6 +92,21 @@ export class ShaderExpression {
     return this.#builder.binary("divide", this, other);
   }
 
+  /** Componentwise power, with this expression as the base. */
+  pow(exponent: ShaderOperand): ShaderExpression {
+    return this.#builder.binary("pow", this, exponent);
+  }
+
+  /** Floor-based modulo, with the sign of a nonzero divisor. */
+  mod(divisor: ShaderOperand): ShaderExpression {
+    return this.#builder.binary("mod", this, divisor);
+  }
+
+  /** Componentwise quadrant-aware angle in radians, treating this expression as y. */
+  atan2(x: ShaderOperand): ShaderExpression {
+    return this.#builder.binary("atan2", this, x);
+  }
+
   /** Componentwise minimum. */
   min(other: ShaderOperand): ShaderExpression {
     return this.#builder.binary("min", this, other);
