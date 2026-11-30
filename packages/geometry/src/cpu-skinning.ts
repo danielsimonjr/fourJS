@@ -12,8 +12,24 @@ function accumulateMorph(
     out[i] += (target[i] - base[i]) * weight;
 }
 
+// Draw ranges and groups can be edited without invalidating vertex buffers.
+function syncPoseDrawState(
+  source: BufferGeometry,
+  output: BufferGeometry,
+): void {
+  Object.assign(output.drawRange, source.drawRange);
+  if (source.drawRange.instanceCount === undefined)
+    delete output.drawRange.instanceCount;
+  for (let i = 0; i < source.groups.length; i++) {
+    const group = source.groups[i];
+    if (output.groups[i]) Object.assign(output.groups[i], group);
+    else output.groups.push({ ...group });
+  }
+  output.groups.length = source.groups.length;
+}
+
 function poseGeometry(source: BufferGeometry): BufferGeometry {
-  return new BufferGeometry({
+  const output = new BufferGeometry({
     positions: source.positions.slice(),
     normals: source.normals?.slice(),
     tangents: source.tangents?.slice(),
@@ -23,6 +39,8 @@ function poseGeometry(source: BufferGeometry): BufferGeometry {
     indices: source.indices?.slice(),
     mode: source.mode,
   });
+  syncPoseDrawState(source, output);
+  return output;
 }
 
 /** Writes bind-space positions, normals, and tangent xyz using the same weights. */
@@ -80,6 +98,7 @@ export class CpuMorphing {
       this.#outputVersion = -1;
     }
     const output = this.#output;
+    syncPoseDrawState(source, output);
     if (
       this.#outputVersion !== output.version ||
       weights.length !== this.#weights.length ||
@@ -190,6 +209,7 @@ export class CpuSkinning {
       if (this.#lastWeights[i] !== weight) weightsChanged = true;
       if (weight !== 0) hasMorph = true;
     }
+    syncPoseDrawState(source, output);
     const last = this.#lastPalette;
     if (
       !weightsChanged &&
