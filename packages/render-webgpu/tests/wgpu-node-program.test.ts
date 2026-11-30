@@ -2273,3 +2273,56 @@ it("emits hard, smooth and hashed surface coverage using object coordinates", ()
   expect(emit({ hash: true, opaque: true })).toContain("hashThreshold(");
   expect(emit({ hash: true, opaque: true })).toContain("v_position");
 });
+
+it("rejects a named vertex input colliding with a tangent frame at slot 15", () => {
+  const nodes: ShaderGraph["nodes"][number][] = [
+    { kind: "attribute", name: "worldTangent" },
+  ];
+  let sum = 0;
+  for (let i = 0; i < 12; i++) {
+    const source =
+      nodes.push({
+        kind: "customAttribute",
+        name: "custom" + i,
+        type: "vec3",
+        rate: "vertex",
+      }) - 1;
+    sum =
+      nodes.push({ kind: "binary", op: "add", left: sum, right: source }) - 1;
+  }
+  const alpha = nodes.push({ kind: "constant", type: "float", value: [1] }) - 1;
+  const color =
+    nodes.push({ kind: "compose", type: "vec4", parts: [sum, alpha] }) - 1;
+  expect(() =>
+    emitShaderGraphWgsl({ domain: "surface", nodes, color }),
+  ).toThrow(/locations/);
+});
+
+it("binds one signed tangent buffer for a world bitangent and skips an absent required stream", () => {
+  const { gpu, pass, store } = createStore();
+  const g: ShaderGraph = {
+    domain: "surface",
+    nodes: [
+      { kind: "attribute", name: "worldBitangent" },
+      { kind: "constant", type: "float", value: [1] },
+      { kind: "compose", type: "vec4", parts: [0, 1] },
+    ],
+    color: 2,
+  };
+  const emitted = emitShaderGraphWgsl(g);
+  expect(emitted.vertexStreams).toEqual(["position", "normal", "worldTangent"]);
+  expect(emitted.code).toContain("input.v_worldBitangent");
+  const material = new TestNodeMaterial(g);
+  for (const authored of [false, true]) {
+    const geometry = Object.assign(triangle(), {
+      normals: new Float32Array(9),
+      tangents: authored ? new Float32Array(12) : undefined,
+    });
+    const item = nodeItem(geometry, material);
+    store.beginFrame([item], 1);
+    store.draw(pass, item as never, frameState());
+    store.endFrame();
+    expect(gpu.countOf("pass.draw")).toBe(authored ? 1 : 0);
+  }
+  store.dispose();
+});
