@@ -37,6 +37,51 @@ import {
   exportMeshSceneGltf,
 } from "../src/export-mesh-scene.js";
 
+it("observes the same preparation and completion lifecycle as registered r187 plugins", async () => {
+  const native = new Group(),
+    upstream = new ThreeGroup();
+  const reference = new GLTFExporter();
+  const events: string[] = [];
+  reference.register(() => ({
+    beforeParse() {
+      events.push("before");
+      upstream.name = "included";
+    },
+    afterParse() {
+      events.push("after");
+      upstream.name = "finished";
+    },
+  }));
+  type Document = { nodes: { name: string }[] };
+  const expected = (await reference.parseAsync(upstream)) as Document;
+  const observed: string[] = [];
+  const actual = JSON.parse(
+    exportMeshSceneGltf(native, {
+      beforeExport(node) {
+        observed.push("before");
+        node.name = "included";
+      },
+      afterExport(node) {
+        observed.push("after");
+        node.name = "finished";
+      },
+    }),
+  ) as Document;
+  expect(observed).toEqual(events);
+  expect(actual.nodes[0].name).toBe(expected.nodes[0].name);
+  expect(native.name).toBe(upstream.name);
+  const afterExport = vi.fn();
+  expect(() =>
+    exportMeshSceneGlb(native, {
+      beforeExport() {
+        throw new Error("prepare");
+      },
+      afterExport,
+    }),
+  ).toThrow("prepare");
+  expect(afterExport).not.toHaveBeenCalled();
+});
+
 it("exports per-node morph weights and excludes skinned bind poses", () => {
   const root = new Group();
   const positions = new Float32Array(9);
