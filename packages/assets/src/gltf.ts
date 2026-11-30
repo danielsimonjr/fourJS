@@ -116,6 +116,7 @@
  * precedent, one level up: data below the seam, assembly above it).
  */
 
+import type { GaussianSplatAsset } from "./gaussian-splat.js";
 import type {
   DracoAttributeIds,
   DracoDecoder,
@@ -127,6 +128,7 @@ import { parseKtx2 } from "./ktx2.js";
 
 import {
   FourError,
+  expandDrawIndices,
   cloneJsonValue,
   devWarnOnce,
   isFourError,
@@ -240,8 +242,28 @@ export type GltfPrimitiveMode = "triangles" | "lines" | "points";
 /** An animation channel's target transform channel (§17). */
 export type GltfChannelPath = "translation" | "rotation" | "scale" | "weights";
 
+/** Local-space Gaussian splats and the authored display encoding of their reconstructed colors. */
+export interface GltfGaussianSplats extends GaussianSplatAsset {
+  readonly sortingMethod: "cameraDistance";
+  readonly colorSpace: "srgb_rec709_display" | "lin_rec709_display";
+  readonly sphericalHarmonicsDegree: number;
+  /** Per-splat, increasing real SH order, RGB triplets including unquantized DC. */
+  readonly sphericalHarmonics: Float32Array;
+}
+/** Hook for an optional Gaussian ellipse primitive decoder. */
+type GltfGaussianDecoder = (
+  context: ParseContext,
+  record: Record<string, unknown>,
+  positions: Float32Array,
+  indices: Uint16Array | Uint32Array | undefined,
+  attributeIndex: (key: string) => number | null,
+  where: string,
+) => GltfGaussianSplats | undefined;
+
 /** One primitive's decoded vertex streams, in the geometry layer's layout. */
 export interface GltfPrimitiveRecord {
+  /** Decoded ellipse splats when the Gaussian decoder is enabled. */
+  readonly gaussianSplats?: GltfGaussianSplats;
   /** Vertex positions, xyz triplets — finite (§85, §96). */
   readonly positions: Float32Array;
   /** Optional normals, xyz triplets, index-aligned with positions. */
@@ -559,6 +581,8 @@ export interface GltfAnimationRecord {
 
 /** Construction options for {@link createGltfLoader}. */
 export interface GltfLoaderOptions {
+  /** Enable KHR_gaussian_splatting by passing decodeGltfGaussianSplats. */
+  readonly gaussianSplats?: GltfGaussianDecoder;
   /**
    * Transport for **external** buffer and image URIs (`.bin` files, image
    * files), resolved against the asset's own URL — the same {@link FetchLike}
@@ -853,7 +877,7 @@ function punctualLights(
 }
 
 /** Throws this loader's §85-precise refusal (§96: never accept malformed data). */
-function refuse(
+export function refuse(
   url: string,
   where: string,
   message: string,
@@ -867,7 +891,7 @@ function refuse(
 }
 
 /** Narrows to a JSON object, refusing anything else. */
-function asObject(
+export function asObject(
   value: unknown,
   url: string,
   where: string,
@@ -1298,13 +1322,14 @@ interface AccessorRecord {
 }
 
 /** Which normalized integer component types a float read may accept. */
-type NormalizedPolicy = "none" | "unsigned" | "all";
+type NormalizedPolicy = "none" | "unsigned" | "all" | "scale";
 
 /**
  * Everything the per-document parse shares: the validated pools plus the
  * options, so helper signatures stay legible.
  */
-interface ParseContext {
+export interface ParseContext {
+  readonly gaussianSplats?: GltfGaussianDecoder;
   remainingSparseBytes: number;
   /** Remaining bytes for indices generated from strip, loop and fan primitives. */
   remainingAssemblyBytes: number;
@@ -1328,7 +1353,7 @@ function ignore(context: ParseContext, what: string): void {
  * Reads one accessor as converted floats — explicit little-endian
  * `DataView` arithmetic (§33), every value validated finite (§85, §96).
  */
-function readFloats(
+export function readFloats(
   context: ParseContext,
   accessorIndex: number,
   expectedTypes: readonly string[],
@@ -1351,9 +1376,10 @@ function readFloats(
     const unsigned = componentType === 5121 || componentType === 5123;
     const signed = componentType === 5120 || componentType === 5122;
     const allowed =
-      accessor.normalized &&
-      ((unsigned && normalizedPolicy !== "none") ||
-        (signed && normalizedPolicy === "all"));
+      (unsigned && normalizedPolicy === "scale") ||
+      (accessor.normalized &&
+        ((unsigned && normalizedPolicy !== "none") ||
+          (signed && normalizedPolicy === "all")));
     if (!allowed) {
       refuse(
         url,
@@ -1364,8 +1390,9 @@ function readFloats(
         { accessor: accessorIndex, componentType },
       );
     }
-    scale =
-      componentType === 5121
+    scale = !accessor.normalized
+      ? 1
+      : componentType === 5121
         ? 1 / 255
         : componentType === 5123
           ? 1 / 65535
@@ -1875,6 +1902,7 @@ export function createGltfLoader(
         maximumExpansionRatio: options.maximumExpansionRatio,
         maximumWorkingBytes: options.maximumWorkingBytes,
         decodeText,
+        gaussianSplats: options.gaussianSplats,
         dracoDecoder: options.dracoDecoder,
         basisTranscoder: options.basisTranscoder,
         supportedFormats: options.supportedFormats,
@@ -1900,6 +1928,7 @@ interface ResolvedOptions {
   readonly maximumExpansionRatio: number | undefined;
   readonly maximumWorkingBytes: number | undefined;
   readonly decodeText: TextDecodeLike | undefined;
+  readonly gaussianSplats?: GltfGaussianDecoder;
   readonly dracoDecoder: DracoDecoder | undefined;
   readonly basisTranscoder: BasisTranscoder | undefined;
   readonly supportedFormats: readonly BasisTextureFormat[] | undefined;
@@ -2147,6 +2176,8 @@ async function parseGltf(
           entry === CLEARCOAT_EXTENSION ||
           entry === IOR_EXTENSION ||
           entry === EMISSION_EXTENSION ||
+          (entry === "KHR_gaussian_splatting" &&
+            options.gaussianSplats !== undefined) ||
           (entry === DRACO_EXTENSION && options.dracoDecoder !== undefined) ||
           (entry === WEBP_EXTENSION && options.decodeWebp !== undefined) ||
           (entry === AVIF_EXTENSION && options.decodeAvif !== undefined) ||
@@ -2176,6 +2207,7 @@ async function parseGltf(
     views: [],
     accessors: [],
     ignored,
+    gaussianSplats: options.gaussianSplats,
     draco: options.dracoDecoder,
   };
 
@@ -2183,6 +2215,7 @@ async function parseGltf(
   if (used !== undefined) {
     const ignoredExtensions = asArray(used, url, "extensionsUsed").filter(
       (name) =>
+        (name !== "KHR_gaussian_splatting" || !options.gaussianSplats) &&
         name !== LIGHTS_EXTENSION &&
         name !== DIFFUSE_TRANSMISSION_EXTENSION &&
         name !== ANISOTROPY_EXTENSION &&
@@ -4234,22 +4267,15 @@ function assembleIndices(
       "Expanded primitive indices exceed the document assembly byte budget.",
     );
   context.remainingAssemblyBytes -= bytes;
-  const output = new Index(outputCount);
-  const at = (index: number): number => (source ? source[index] : index);
-  if (lines) {
-    for (let i = 0; i < outputCount / 2; i++) {
-      output[2 * i] = at(i);
-      output[2 * i + 1] = at((i + 1) % count);
-    }
-  } else {
-    for (let i = 0; i < count - 2; i++) {
-      const odd = mode === 5 && (i & 1) !== 0;
-      output[3 * i] = at(mode === 6 ? 0 : odd ? i + 1 : i);
-      output[3 * i + 1] = at(odd ? i : i + 1);
-      output[3 * i + 2] = at(i + 2);
-    }
-  }
-  return output;
+  const topology = (
+    {
+      2: "line-loop",
+      3: "line-strip",
+      5: "triangle-strip",
+      6: "triangle-fan",
+    } as const
+  )[mode];
+  return expandDrawIndices(topology, vertexCount, source);
 }
 
 /** Parses one mesh primitive into the geometry layer's layout (§53, §96). */
@@ -4301,7 +4327,12 @@ function parsePrimitive(
   // JSON object keys enumerate in the document's own insertion order, so this
   // scan is deterministic per input bytes (§33).
   for (const key of Object.keys(attributes)) {
-    if (!KNOWN_ATTRIBUTES.has(key) && key !== uvKey && key !== secondaryKey) {
+    if (
+      !(context.gaussianSplats && key.startsWith("KHR_gaussian_splatting:")) &&
+      !KNOWN_ATTRIBUTES.has(key) &&
+      key !== uvKey &&
+      key !== secondaryKey
+    ) {
       ignore(context, `${where}.attributes.${key}`);
     }
   }
@@ -4683,7 +4714,16 @@ function parsePrimitive(
       }
     }
   }
+  const gaussianSplats = context.gaussianSplats?.(
+    context,
+    record,
+    positions,
+    indices,
+    attributeIndex,
+    where,
+  );
   const result: GltfPrimitiveRecord = {
+    ...(gaussianSplats && { gaussianSplats }),
     positions,
     mode,
     material,

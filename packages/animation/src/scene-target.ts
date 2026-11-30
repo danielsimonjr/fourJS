@@ -1,0 +1,128 @@
+import {
+  Node,
+  beginOwnedTransformWrite,
+  endOwnedTransformWrite,
+  warnAuthorityConflict,
+} from "@fourjs/scene";
+import {
+  animationBinding,
+  bindingSegments,
+  bindPropertySegments,
+  type PropertyBinding,
+} from "./binding.js";
+import { isTransformOwner } from "./tween.js";
+import type { ValueAdapter } from "./values.js";
+
+function matches(node: Node, selector: string): boolean {
+  return node.id === selector || node.name === selector;
+}
+function find(root: Node, selector: string): Node | undefined {
+  if (!selector.includes("/")) {
+    let found: Node | undefined;
+    root.traverse((node) => {
+      if (!found && matches(node, selector)) found = node;
+    });
+    return found;
+  }
+  const parts = selector.split("/");
+  if (parts[0] === "" || matches(root, parts[0])) parts.shift();
+  let node: Node | undefined = root;
+  for (const name of parts)
+    node = node?.children.find((child) => matches(child, name));
+  return node;
+}
+
+/** Resolves authored node names, IDs, hierarchy paths, named bones and morph-weight slots for native animation players. */
+export class SceneAnimationTarget {
+  /** Creates a target rooted at a scene subtree. The optional callback maps authored morph names to native weight slots. */
+  constructor(
+    readonly root: Node,
+    private readonly morphIndex?: (
+      node: Node,
+      name: string,
+    ) => number | undefined,
+  ) {}
+  /** Resolves and retains the selected scene property, honoring the selected node's transform authority during playback. */
+  [animationBinding](
+    path: string,
+    adapter?: ValueAdapter<unknown>,
+  ): PropertyBinding {
+    const rootRelative = path.startsWith(".");
+    const segments = bindingSegments(rootRelative ? path.slice(1) : path);
+    let node = this.root;
+    if (
+      !rootRelative &&
+      segments.length > 1 &&
+      !(segments[0] in node) &&
+      !["quaternion", "bones", "morphTargetInfluences"].includes(segments[0])
+    ) {
+      const selector = segments.shift()!;
+      const selected = find(node, selector);
+      if (!selected) throw new Error("Animation node not found: " + selector);
+      node = selected;
+    }
+    if (
+      segments[0] === "bones" ||
+      (segments[0] === "skeleton" && segments[1] === "bones")
+    ) {
+      const skip = segments[0] === "bones" ? 1 : 2;
+      const key = segments[skip];
+      const bones = (
+        node as Node & { skeleton?: { bones: readonly Node[] } | null }
+      ).skeleton?.bones;
+      const bone =
+        bones &&
+        (/^\d+$/.test(key)
+          ? bones[Number(key)]
+          : bones.find((b) => matches(b, key)));
+      if (!bone) throw new Error("Animation bone not found: " + String(key));
+      segments.splice(0, skip + 1);
+      node = bone;
+    }
+    const first = segments[0];
+    if (
+      first === "position" ||
+      first === "rotation" ||
+      first === "quaternion" ||
+      first === "scale"
+    ) {
+      segments.splice(
+        0,
+        1,
+        "transform",
+        first === "quaternion" ? "rotation" : first,
+      );
+    } else if (
+      first === "morphTargetInfluences" ||
+      first === "morphTargetWeights"
+    ) {
+      segments[0] = "morphTargetWeights";
+      const key = segments[1];
+      if (key !== undefined && !/^\d+$/.test(key)) {
+        const slot = this.morphIndex?.(node, key);
+        if (slot === undefined || !Number.isSafeInteger(slot) || slot < 0)
+          throw new Error("Unknown animation morph weight: " + key);
+        segments[1] = String(slot);
+      }
+    }
+    if (!segments.length || segments.some((s) => !s))
+      throw new Error("Animation path requires a property: " + path);
+    const binding = bindPropertySegments(node, path, segments, adapter);
+    if (!isTransformOwner(node, binding.owner)) return binding;
+    return {
+      ...binding,
+      set: (value) => {
+        if (node.transformAuthority !== "animation") {
+          warnAuthorityConflict(node, "animation");
+          return;
+        }
+        beginOwnedTransformWrite();
+        try {
+          binding.set(value);
+        } finally {
+          endOwnedTransformWrite();
+        }
+      },
+    };
+  }
+}
