@@ -100,6 +100,7 @@ import {
 } from "@fourjs/render";
 import { DEV, devWarnOnce } from "@fourjs/core";
 
+import { glFilter } from "./gl-texture.js";
 import {
   GL,
   type GlFramebuffer,
@@ -107,6 +108,17 @@ import {
   type GlTexture,
   type WebglContext,
 } from "./gl-program.js";
+
+function releaseAttachments(
+  gl: WebglContext,
+  color: GlTexture,
+  depth: GlRenderbuffer | null,
+  depthTexture: GlTexture | null,
+) {
+  gl.deleteTexture(color);
+  if (depth !== null) gl.deleteRenderbuffer(depth);
+  if (depthTexture !== null) gl.deleteTexture(depthTexture);
+}
 
 function finishTargetTexture(gl: WebglContext, filter: number): void {
   gl.texParameteri(GL.TEXTURE_2D, GL.TEXTURE_MIN_FILTER, filter);
@@ -342,10 +354,7 @@ export class RenderTargetCache {
       floating ? GL.HALF_FLOAT : GL.UNSIGNED_BYTE,
       null,
     );
-    finishTargetTexture(
-      gl,
-      target.filter === "nearest" ? GL.NEAREST : GL.LINEAR,
-    );
+    finishTargetTexture(gl, glFilter(target.filter));
 
     // The depth attachment, in one of its two forms (R-18). A renderbuffer is
     // what a pass writes and nothing reads; a texture is the samplable form
@@ -392,13 +401,7 @@ export class RenderTargetCache {
 
     const framebuffer = gl.createFramebuffer();
     if (framebuffer === null) {
-      gl.deleteTexture(texture);
-      if (depthBuffer !== null) {
-        gl.deleteRenderbuffer(depthBuffer);
-      }
-      if (depthTexture !== null) {
-        gl.deleteTexture(depthTexture);
-      }
+      releaseAttachments(gl, texture, depthBuffer, depthTexture);
       return null;
     }
 
@@ -438,13 +441,7 @@ export class RenderTargetCache {
         : undefined;
     if (status !== GL.FRAMEBUFFER_COMPLETE || multisample === null) {
       gl.deleteFramebuffer(framebuffer);
-      gl.deleteTexture(texture);
-      if (depthBuffer !== null) {
-        gl.deleteRenderbuffer(depthBuffer);
-      }
-      if (depthTexture !== null) {
-        gl.deleteTexture(depthTexture);
-      }
+      releaseAttachments(gl, texture, depthBuffer, depthTexture);
       return null;
     }
 
@@ -469,13 +466,12 @@ export class RenderTargetCache {
     const gl = this.#gl;
     record.multisample?.dispose();
     gl.deleteFramebuffer(record.framebuffer);
-    gl.deleteTexture(record.texture);
-    if (record.depthBuffer !== null) {
-      gl.deleteRenderbuffer(record.depthBuffer);
-    }
-    if (record.depthTexture !== null) {
-      gl.deleteTexture(record.depthTexture);
-    }
+    releaseAttachments(
+      gl,
+      record.texture,
+      record.depthBuffer,
+      record.depthTexture,
+    );
   }
 }
 
