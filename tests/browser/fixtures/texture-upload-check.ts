@@ -32,6 +32,29 @@ export function registerTextureUploadTest(): void {
     }
     expect(results).toEqual(expected);
   });
+  test("samples a native KTX2 ASTC cube-array face with its authored orientation and mips", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "ktx2-block-page.ts", "[data-ktx-blocks='ready']");
+    const pixels = await page.evaluate(
+      (b) => window.fourKtxBlocks(b as "webgl" | "webgpu"),
+      info.project.name === "webgpu" ? "webgpu" : "webgl",
+    );
+    test.skip(pixels === null, "Adapter cannot sample ASTC 4×4");
+    expect(pixels).toHaveLength(5);
+    const [a, b, c, d, mip] = pixels!;
+    expect([a[2], b[2], c[2], d[2]]).toEqual(
+      [...new Set([a[2], b[2], c[2], d[2]])].sort((x, y) => y - x),
+    );
+    expect(d[2]).toBe(0);
+    for (const p of pixels!) {
+      expect(p[0]).toBeGreaterThan(82);
+      expect(p[0]).toBeLessThan(97);
+      expect(p[3]).toBe(255);
+    }
+    expect(a[1]).toBe(0);
+    expect(mip[1]).toBeGreaterThan(249);
+  });
   test("bitmap copy, completed texture preparation, and regional uploads preserve pixels", async ({
     page,
   }, info) => {
