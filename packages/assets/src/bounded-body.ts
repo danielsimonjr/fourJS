@@ -77,7 +77,7 @@ export async function collectBody(
     for (;;) {
       const result = await reader.read();
       if (result.done) return concatChunks(chunks);
-      if (result.value) chunks.push(result.value);
+      if (result.value?.byteLength) chunks.push(result.value);
     }
   } finally {
     reader.releaseLock?.();
