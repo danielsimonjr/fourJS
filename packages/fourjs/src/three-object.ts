@@ -9,12 +9,29 @@ import type { ThreeGeometryAsset } from "@fourjs/geometry";
 import { parseObjectGeometry } from "./three-primitive.js";
 import { Matrix4 } from "@fourjs/math";
 import { Mesh } from "@fourjs/render";
-import { Group, MorphWeights, Node, Scene, restoreNodeId } from "@fourjs/scene";
+import {
+  Group,
+  LOD,
+  MorphWeights,
+  Node,
+  Scene,
+  restoreNodeId,
+} from "@fourjs/scene";
 import {
   parseThreeMaterial,
   type ThreeMaterialAsset,
   type ThreeMaterialImportOptions,
 } from "./three-material.js";
+
+import {
+  parseThreeTextureResources,
+  type ThreeTextureImportOptions,
+  type ThreeTextureResources,
+} from "./three-texture.js";
+
+/** Image, texture and material resolution options used while importing a Three Object hierarchy. */
+export type ThreeObjectImportOptions = ThreeMaterialImportOptions &
+  ThreeTextureImportOptions;
 
 type Doc = Readonly<Record<string, unknown>>;
 /** Resource ownership and UUID lookups for an imported Three Object JSON hierarchy. */
@@ -22,12 +39,13 @@ export interface ThreeObjectAsset {
   readonly root: Node;
   readonly nodes: ReadonlyMap<string, Node>;
   readonly geometries: ReadonlyMap<string, ThreeGeometryAsset>;
+  readonly textureResources: ThreeTextureResources;
   readonly materials: ReadonlyMap<string, ThreeMaterialAsset>;
   readonly animations: ReadonlyMap<string, ThreeAnimationClip>;
   readonly nodeAnimations: ReadonlyMap<Node, readonly ThreeAnimationClip[]>;
   /** Binds tracks relative to any node, including UUID selectors and named morph slots. */
   animationTarget(root?: Node): SceneAnimationTarget;
-  /** Detaches the root and releases owned meshes, geometry and materials once. Resolved textures belong to the caller. */
+  /** Detaches the root and releases owned meshes, geometry and materials once. Embedded textures are released with the scene. Caller-resolved textures stay with their owner. */
   dispose(): void;
 }
 function doc(value: unknown): Doc {
@@ -99,7 +117,7 @@ function setTransform(node: Node, data: Doc) {
 /** Parses Three.js Object3D.toJSON() scenes with groups and explicit BufferGeometry meshes. */
 export function parseThreeObject(
   input: unknown,
-  options: ThreeMaterialImportOptions = {},
+  options: ThreeObjectImportOptions = {},
 ): ThreeObjectAsset {
   const source = doc(input),
     nodes = new Map<string, Node>(),
@@ -107,7 +125,9 @@ export function parseThreeObject(
     materials = new Map<string, ThreeMaterialAsset>(),
     animations = new Map<string, ThreeAnimationClip>(),
     nodeAnimations = new Map<Node, readonly ThreeAnimationClip[]>(),
+    lodLevels = new Map<LOD, unknown[]>(),
     morphNames = new Map<Node, Doc>();
+  const textureResources = parseThreeTextureResources(source, options);
   const meshes: Mesh<
     ThreeMaterialAsset["material"] | readonly ThreeMaterialAsset["material"][]
   >[] = [];
@@ -120,15 +140,24 @@ export function parseThreeObject(
     for (const mesh of meshes) mesh.dispose();
     for (const asset of geometries.values()) asset.geometry.dispose();
     for (const asset of materials.values()) asset.material.dispose();
+    textureResources.dispose();
   }
   try {
+    const shapeDefinitions = new Map<string, Doc>();
+    for (const data of records(source.shapes)) {
+      const shape = doc(data),
+        key = id(shape.uuid);
+      unique(shapeDefinitions, key);
+      shapeDefinitions.set(key, shape);
+    }
     for (const value of records(source.geometries)) {
       const key = id(doc(value).uuid);
       unique(geometries, key);
-      geometries.set(key, parseObjectGeometry(doc(value)));
+      geometries.set(key, parseObjectGeometry(doc(value), shapeDefinitions));
     }
     const materialOptions = {
       ...options,
+      resolveTexture: textureResources.resolveTexture,
       textureDefinitions:
         source.textures === undefined
           ? options.textureDefinitions
@@ -161,6 +190,13 @@ export function parseThreeObject(
         case "Group":
           node = new Group();
           break;
+        case "LOD": {
+          const lod = new LOD();
+          lod.autoUpdate = d.autoUpdate !== false;
+          lodLevels.set(lod, records(d.levels));
+          node = lod;
+          break;
+        }
         case "Mesh": {
           const { geometry } = byId(geometries, d.geometry),
             resolve = (k: unknown) => byId(materials, k).material;
@@ -211,11 +247,31 @@ export function parseThreeObject(
       for (let i = children.length - 1; i >= 0; i--)
         todo.push({ value: children[i], parent: node });
     }
+    for (const [lod, levels] of lodLevels) {
+      for (const entry of levels) {
+        const level = doc(entry);
+        const child = byId(nodes, level.object);
+        if (child.parent !== lod)
+          throw new RangeError(
+            "Three LOD level must reference a direct child.",
+          );
+        lod.addLevel(
+          child,
+          finite(level.distance),
+          finite(level.hysteresis ?? 0),
+        );
+        // Three serializes visibility from its last camera update. Native LOD
+        // selects per view, so an inactive serialized level must remain drawable.
+        if (!lod.autoUpdate && child.visible) lod.initialLevel ??= child;
+        if (levels.length > 1) child.visible = true;
+      }
+    }
     const sceneRoot = root!;
     return {
       root: sceneRoot,
       nodes,
       geometries,
+      textureResources,
       materials,
       animations,
       nodeAnimations,
@@ -237,7 +293,7 @@ export function parseThreeObject(
 
 /** Loads a Three Object JSON document through the native asset manager. */
 export function createThreeObjectLoader(
-  options: ThreeMaterialImportOptions = {},
+  options: ThreeObjectImportOptions = {},
 ): AssetLoader<ThreeObjectAsset> {
   return {
     name: "three-object",

@@ -378,8 +378,10 @@ export {
   type CssElement,
   type CssRendererOptions,
 } from "./css-renderer.js";
+
 export {
   parseThreeObject,
   createThreeObjectLoader,
   type ThreeObjectAsset,
+  type ThreeObjectImportOptions,
 } from "./three-object.js";

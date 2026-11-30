@@ -26,6 +26,9 @@ export class LOD extends Group {
   /** Set false to freeze each camera's selection until update(camera) is called. */
   autoUpdate = true;
 
+  /** Initial selection for cameras with no update history, such as a restored frozen LOD. */
+  initialLevel: Node | undefined;
+
   /** Runtime marker read by render and picking without retaining the LOD constructor. */
   readonly isLOD = true;
 
@@ -109,6 +112,7 @@ export class LOD extends Group {
     if (!this.autoUpdate && !force)
       return (
         this.#levels.find((level) => level.node.id === previous)?.node ??
+        this.#levels.find((level) => level.node === this.initialLevel)?.node ??
         this.#levels[0]?.node
       );
     const zoom = (camera as Node & { zoom?: number }).zoom ?? 1;
