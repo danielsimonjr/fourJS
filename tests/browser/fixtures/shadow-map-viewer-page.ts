@@ -17,6 +17,7 @@ import {
   PointLight,
   Scene,
   SpotLight,
+  setSpotShadowProjection,
   createFullscreenViewport,
   resolveWorldTransforms,
 } from "@fourjs/scene";
@@ -27,7 +28,7 @@ import { ShadowMapViewer as ThreeViewer } from "three/addons/utils/ShadowMapView
 
 /** Renders a real orthographic r187 shadow into the reference HUD. BasicShadowMap
  * stores depth on depthTexture; the GL viewer reads its supplied map.texture. */
-async function reference(gpu: boolean) {
+async function reference(gpu: boolean, focus?: number) {
   const r = gpu ? new WebGPURenderer() : new THREE.WebGLRenderer();
   if ("init" in r) await r.init();
   r.shadowMap.enabled = true;
@@ -36,7 +37,14 @@ async function reference(gpu: boolean) {
   r.setSize(16, 16);
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 5);
   camera.position.z = 2;
-  const sun = new THREE.DirectionalLight();
+  const sun =
+    focus === undefined
+      ? new THREE.DirectionalLight()
+      : new THREE.SpotLight(0xffffff, 1, 2.6, 0.5);
+  if (sun instanceof THREE.SpotLight) {
+    sun.shadow.focus = focus!;
+    sun.shadow.aspect = 1.5;
+  }
   sun.position.z = 2;
   sun.position.y = 0;
   sun.castShadow = true;
@@ -54,6 +62,10 @@ async function reference(gpu: boolean) {
     material = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
   const blocker = new THREE.Mesh(geometry, material);
   blocker.position.set(-0.5, 0.5, 1.5);
+  if (focus !== undefined) {
+    blocker.position.set(0.18, 0.1, 1);
+    blocker.scale.set(0.31, 0.26, 1);
+  }
   blocker.castShadow = true;
   const scene = new THREE.Scene();
   const receiving = new THREE.MeshLambertMaterial();
@@ -176,6 +188,20 @@ async function probe(backend: "webgl" | "webgpu") {
     draw();
     viewer.render(0, rect, target);
     const next = await read();
+    const focused = [];
+    spot.position.set(0, 0, 2);
+    spot.range = 2.6;
+    blocker.position.set(0.18, 0.1, 1);
+    blocker.scale.set(0.31, 0.26, 1);
+    for (const focus of [0.7, 1.15]) {
+      setSpotShadowProjection(spot, focus, 1.5);
+      draw();
+      viewer.render(spot, rect, target);
+      focused.push({
+        native: (await read()).tile,
+        upstream: await reference(backend === "webgpu", focus),
+      });
+    }
     sun.castShadow = false;
     spot.castShadow = false;
     point.castShadow = false;
@@ -183,6 +209,7 @@ async function probe(backend: "webgl" | "webgpu") {
     const stale = viewer.render(sun, rect, target);
     return {
       first,
+      focused,
       next,
       faces,
       ok,
