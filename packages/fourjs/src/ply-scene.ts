@@ -1,3 +1,4 @@
+import { exportDrawGroups } from "./export-draw-groups.js";
 import {
   exportPly,
   type PlyFormat,
@@ -34,7 +35,11 @@ export function exportMeshScenePly(
     if (!(node instanceof Renderable)) return;
     const geometry = node instanceof Mesh ? node.bindGeometry : node.geometry;
     if (geometry.mode !== "lines")
-      meshes.push({ geometry, transform: node.transform.worldMatrix });
+      meshes.push({
+        geometry,
+        groups: exportDrawGroups(geometry, node.material),
+        transform: node.transform.worldMatrix,
+      });
   });
   return exportPly(meshes, format, options);
 }

@@ -210,3 +210,9 @@ const material = shader.build();
 ```
 
 The normalization flag maps unsigned integers to [0, 1] and signed integers to [-1, 1]. Float32 storage passes through unchanged. After editing a stream in place, assign `weight.needsUpdate = true` or call `weight.markDirty()` to upload its new contents on the next draw. Missing streams and mismatched declarations suppress that draw.
+
+### OBJ, PLY and STL draw intervals
+
+All three exporters intersect each submitted draw with the geometry’s `drawRange` and discard an incomplete trailing primitive. A scalar scene material submits one interval. With an array of materials, the scene exporters visit geometry groups in authored order, skip missing material slots and emit overlapping primitives once per submitted group.
+
+For a direct OBJ export, pass an array of names as `ObjMesh.material` to emit the corresponding `usemtl` records. For direct PLY and STL exports, pass the selected `GeometryGroup` records as `groups`. PLY writes the local slot number as a per-face unsigned `material_index`; the native loader returns one `materialIndices` entry per decoded triangle. Binary and ASCII STL carry the submitted facets without material assignments.
