@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { Texture } from "@fourjs/render";
+import { Texture, RenderTarget } from "@fourjs/render";
 import { copyWebglTextureRegion } from "../src/texture-region-copy.ts";
 import { webglTargetResources } from "../src/target-resources.ts";
 it("restores split framebuffer bindings and scissor state when attachment or allocation fails", () => {
@@ -19,6 +19,18 @@ it("restores split framebuffer bindings and scissor state when attachment or all
   const cache = { acquireResource: vi.fn(() => ({ texture: {} })) };
   const r = { [webglTargetResources]: () => [gl, null, cache] };
   const run = () => copyWebglTextureRegion(r, a, b);
+  const target = new RenderTarget({ width: 8, height: 8 });
+  expect(() => copyWebglTextureRegion(r, a, target)).toThrow(/acquire/);
+  const color = {};
+  const rr = {
+    [webglTargetResources]: () => [
+      gl,
+      { acquire: () => ({ texture: color, colorTexture: color }) },
+      cache,
+    ],
+  };
+  copyWebglTextureRegion(rr, a, target);
+  target.dispose();
   run();
   expect(gl.enable).toHaveBeenCalledWith(0xc11);
   gl.checkFramebufferStatus.mockReturnValueOnce(0);

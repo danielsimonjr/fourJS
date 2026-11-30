@@ -536,11 +536,13 @@ export function registerCubeBackgroundTest(): void {
               changed: number;
               maxError: number;
               regionalBytes: number;
+              targetBytes: number;
             }>;
           }
         ).textureRegionCopy(gpu),
       info.project.name === "webgpu",
     );
+    expect(output.targetBytes).toBe(452);
     expect(output.regionalBytes).toBeGreaterThan(800);
     expect(output.changed).toBe(17);
     expect(output.compared).toBeGreaterThan(3000);

@@ -1,5 +1,5 @@
 import { Rectangle2 } from "@fourjs/math";
-import { Texture } from "@fourjs/render";
+import { Texture, RenderTarget } from "@fourjs/render";
 import {
   WebglRenderer,
   copyWebglTextureRegion,
@@ -218,8 +218,54 @@ window.textureRegionCopy = async function (gpu) {
   nativeArray.ref.dispose();
   t.setRenderTarget(null);
   referenceTarget.dispose();
+  const destination = new RenderTarget({ width: 6, height: 5, depth: false });
+  const upstreamTarget = new T.WebGLRenderTarget(6, 5, { depthBuffer: false });
+  let targetBytes = 0;
+  for (const [dimension, width, height] of [
+    ["2d", 6, 5],
+    ["array", 8, 6],
+    ["3d", 5, 7],
+  ]) {
+    const a = make(dimension, false),
+      z = dimension === "2d" ? 0 : 1;
+    destination.resize(width, height);
+    upstreamTarget.setSize(width, height);
+    t.initRenderTarget(upstreamTarget);
+    copy(r, a.n, destination, {
+      sourceMip: 1,
+      sourceOrigin: [1, 0, z],
+      destinationOrigin: [1, 2, 0],
+      extent: [3, 2, 1],
+    });
+    t.copyTextureToTexture(
+      a.ref,
+      upstreamTarget.texture,
+      new T.Box3(new T.Vector3(1, 0, z), new T.Vector3(4, 2, z + 1)),
+      new T.Vector3(1, 2, 0),
+      1,
+      0,
+    );
+    const expected = await t.readRenderTargetPixelsAsync(
+      upstreamTarget,
+      0,
+      0,
+      width,
+      height,
+      new Uint8Array(width * height * 4),
+    );
+    const actual = new Uint8Array(await r.readPixels(destination));
+    for (let i = 0; i < expected.length; i++)
+      maxError = Math.max(maxError, Math.abs(expected[i] - actual[i]));
+    if (actual[4 * (1 + 2 * width)] !== 28 || actual[3] !== 0)
+      throw Error("Wrong fresh render target region or surrounding bytes.");
+    targetBytes += actual.length;
+    a.n.dispose();
+    a.ref.dispose();
+  }
+  destination.dispose();
+  upstreamTarget.dispose();
   r.dispose();
   t.dispose();
-  return { compared, changed, maxError, regionalBytes };
+  return { compared, changed, maxError, regionalBytes, targetBytes };
 };
 document.body.dataset.regionCopy = "ready";

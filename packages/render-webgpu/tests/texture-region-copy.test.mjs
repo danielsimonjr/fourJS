@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { Texture } from "@fourjs/render";
+import { Texture, RenderTarget } from "@fourjs/render";
 import { copyWebgpuTextureRegion } from "../src/texture-region-copy.ts";
 import { webgpuTargetResources } from "../src/target-resources.ts";
 it("encodes selected origins and mips without touching CPU texels and reports unavailable devices", () => {
@@ -20,6 +20,18 @@ it("encodes selected origins and mips without touching CPU texels and reports un
       destinationOrigin: [0, 1, 0],
       extent: [2, 1, 1],
     });
+  const target = new RenderTarget({ width: 8, height: 8 });
+  expect(() => copyWebgpuTextureRegion(r, a, target)).toThrow(/acquire/);
+  const color = {};
+  const rr = {
+    [webgpuTargetResources]: () => [
+      device,
+      { acquire: () => ({ texture: color, colorTexture: color }) },
+      textures,
+    ],
+  };
+  copyWebgpuTextureRegion(rr, a, target);
+  target.dispose();
   run();
   expect(encoder.copyTextureToTexture).toHaveBeenCalledWith(
     { texture: a, origin: [1, 0, 0], mipLevel: 1 },

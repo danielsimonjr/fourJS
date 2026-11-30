@@ -1,3 +1,4 @@
+import type { RenderTarget } from "./render-target.js";
 import type { Texture } from "./texture.js";
 
 /** Integer texel bounds in the selected mip. Z addresses a layer or a volume slice. */
@@ -27,16 +28,26 @@ function dimensions(texture: Texture, mip: number): [number, number, number] {
 /** Checks matching linear RGBA storage and validates all spans against the two independently selected mip levels. */
 export function resolveTextureRegionCopy(
   source: Texture,
-  destination: Texture,
+  destination: Texture | RenderTarget,
   region: TextureRegionCopy = {},
 ) {
+  const target = "colorTexture" in destination;
+  const dimension = target ? "2d" : destination.dimension;
+  const format =
+    target && destination.format === "rgba8"
+      ? "rgba8unorm"
+      : destination.format;
+  if (target && destination.samples !== 1)
+    throw new RangeError(
+      "Texture copies require a single-sample destination render target.",
+    );
   if (
     source.disposed ||
     destination.disposed ||
-    (source.dimension === "3d") !== (destination.dimension === "3d") ||
-    !["2d", "array", "3d"].includes(destination.dimension) ||
+    (!target && (source.dimension === "3d") !== (dimension === "3d")) ||
+    !["2d", "array", "3d"].includes(dimension) ||
     !["2d", "array", "3d"].includes(source.dimension) ||
-    source.format !== destination.format ||
+    source.format !== format ||
     source.colorSpace !== "linear" ||
     destination.colorSpace !== "linear" ||
     !["rgba8unorm", "rgba16float"].includes(source.format)
@@ -52,11 +63,19 @@ export function resolveTextureRegionCopy(
   } = region;
   if (source === destination && sourceMip === destinationMip)
     throw new RangeError("Cannot copy within the same texture mip.");
+  if (target && destinationMip !== 0)
+    throw new RangeError("A render target has only destination mip zero.");
   const src = dimensions(source, sourceMip),
-    dst = dimensions(destination, destinationMip);
+    dst = target
+      ? [destination.width, destination.height, 1]
+      : dimensions(destination, destinationMip);
   const extent =
     region.extent ??
-    (src.map((n, i) => n - sourceOrigin[i]) as [number, number, number]);
+    (src.map((n, i) => (target && i === 2 ? 1 : n - sourceOrigin[i])) as [
+      number,
+      number,
+      number,
+    ]);
   for (let axis = 0; axis < 3; axis++) {
     const a = sourceOrigin[axis],
       b = destinationOrigin[axis],
