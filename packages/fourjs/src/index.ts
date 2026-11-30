@@ -262,6 +262,8 @@ export {
   type SceneTriangleSource,
 } from "./scene-collision.js";
 
+export { instantiateRhino } from "./rhino.js";
+
 export {
   instantiateTds,
   type TdsInstance,
