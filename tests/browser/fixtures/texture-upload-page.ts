@@ -4,6 +4,7 @@ import { Rectangle2 } from "@fourjs/math";
 import {
   ImageBitmapTexture,
   VideoFrameTexture,
+  VideoTexture,
   RenderTarget,
   Renderable,
   type Renderer,
@@ -26,6 +27,7 @@ declare global {
       copied: number[];
       snapshot: number[];
       framePixels: number[];
+      polledPixels: number[][];
     }>;
   }
 }
@@ -94,12 +96,45 @@ window.fourTextureProbe = async (backend) => {
   const framePixels = Array.from(
     new Uint8Array(await renderer.readPixels!(target)),
   );
+  // A canvas-backed host exposes changing frame content with a fixed playback clock.
+  const video = Object.assign(painted, {
+    videoWidth: 2,
+    videoHeight: 2,
+    readyState: 2,
+    currentTime: 0,
+  });
+  const playback = new VideoTexture(video, {
+    surface: new OffscreenCanvas(1, 1),
+    filter: "nearest",
+  });
+  material.map = playback;
+  const polledPixels = [];
+  for (const color of ["#ff0000", "#00ff00"]) {
+    context.fillStyle = color;
+    context.fillRect(0, 0, 2, 2);
+    playback.update();
+    renderer.render(scene, [view], undefined, target);
+    polledPixels.push(
+      Array.from(
+        new Uint8Array(await renderer.readPixels!(target)).subarray(0, 4),
+      ),
+    );
+  }
+  playback.dispose();
   frames.dispose();
   texture.dispose();
   geometry.dispose();
   material.dispose();
   target.dispose();
   renderer.dispose();
-  return { prepared, initial, changed, copied, snapshot, framePixels };
+  return {
+    prepared,
+    initial,
+    changed,
+    copied,
+    snapshot,
+    framePixels,
+    polledPixels,
+  };
 };
 document.body.dataset["textureReady"] = "1";

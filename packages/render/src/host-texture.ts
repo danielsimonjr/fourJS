@@ -181,7 +181,7 @@ export interface VideoTextureSource {
 
 /**
  * A restorable video texture. Frame callbacks only invalidate; the application calls
- * update() before rendering. Without callbacks, currentTime is the fallback signal.
+ * update() before rendering. Without callbacks, every update captures a ready frame.
  * The video and read surface remain caller-owned. New video dimensions are validated
  * against maximumBytes before any canvas or texture allocation changes.
  */
@@ -189,7 +189,6 @@ export class VideoTexture extends Texture {
   readonly #video: VideoTextureSource;
   readonly #options: HostTextureOptions;
   #dirty = true;
-  #time = Number.NaN;
   #callback: number | null = null;
 
   constructor(video: VideoTextureSource, options: HostTextureOptions) {
@@ -232,12 +231,10 @@ export class VideoTexture extends Texture {
     if (
       !this.#dirty &&
       !resized &&
-      (video.requestVideoFrameCallback !== undefined ||
-        video.currentTime === this.#time)
+      video.requestVideoFrameCallback !== undefined
     )
       return false;
     copyFrame(this, video, video.videoWidth, video.videoHeight, this.#options);
-    this.#time = video.currentTime;
     this.#dirty = false;
     return true;
   }
