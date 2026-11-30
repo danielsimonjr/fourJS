@@ -37,7 +37,12 @@ test("routes each main push through full CI once and preserves the standalone PR
   assert.equal(release.jobs.ci.if, undefined);
   assert.equal(release.concurrency, undefined);
   assert.equal(ci.jobs.ci.name, "Build, test, and checks");
-  assert.deepEqual(ci.jobs.ci.needs.toSorted(), ["browser", "checks", "unit"]);
+  assert.deepEqual(ci.jobs.ci.needs.toSorted(), [
+    "browser",
+    "checks",
+    "coverage",
+    "unit",
+  ]);
 });
 
 test("serializes privileged main-only work after verification and preserves the npm credential policy", () => {
@@ -114,7 +119,7 @@ test("release consumes all verification results without queuing a status runner"
   assert.equal(aggregate.if, "always() && !inputs.release_verification");
   assert.equal(
     aggregate.steps.at(-1).run,
-    'test "$RESULTS" = success,success,success',
+    'test "$RESULTS" = success,success,success,success',
   );
   assert.deepEqual(ci.permissions, { contents: "read" });
   const tip = ci.jobs.checks.steps.at(-1);
@@ -122,11 +127,11 @@ test("release consumes all verification results without queuing a status runner"
   assert.equal(tip.if, "inputs.release_verification");
   assert.equal(ci.on.workflow_call.inputs.release_verification.default, false);
   assert.equal(release.jobs.ci.with.release_verification, true);
-  for (const job of [ci.jobs.unit, ci.jobs.browser])
+  for (const job of [ci.jobs.unit, ci.jobs.coverage, ci.jobs.browser])
     assert.deepEqual(job.steps.at(-1), tip);
   const gates = ci.on.workflow_call.outputs.superseded.value;
   const verified = ci.on.workflow_call.outputs.verified.value;
-  for (const job of ["checks", "unit"]) {
+  for (const job of ["checks", "unit", "coverage"]) {
     assert.equal(
       ci.jobs[job].outputs.superseded,
       "${{ steps.tip.outputs.superseded }}",

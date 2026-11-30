@@ -3,11 +3,11 @@ import { readFileSync } from "node:fs";
 import { relative, resolve, sep } from "node:path";
 import { createRequire } from "node:module";
 
-const shardCount = 3;
+const shardCount = 4;
 const shard = Number(process.argv[2]);
 if (!Number.isInteger(shard) || shard < 1 || shard > shardCount)
   throw new Error(
-    "Usage: node tools/ci/browser-shard.mjs <1|2|3> [Playwright options]",
+    "Usage: node tools/ci/browser-shard.mjs <1|2|3|4> [Playwright options]",
   );
 
 const cli = createRequire(import.meta.url).resolve("@playwright/test/cli");
