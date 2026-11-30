@@ -413,7 +413,8 @@ export class WebgpuVisibilityPass {
       const mesh = item.source instanceof Mesh ? item.source : item.source.mesh;
       const g = mesh.geometry,
         m = mesh.material;
-      if (m.visible === false || m.disposed || g.disposed || !g.drawCount) continue;
+      if (m.visible === false || m.disposed || g.disposed || !g.drawCount)
+        continue;
       if (
         g.mode !== "triangles" ||
         m.transparent ||
