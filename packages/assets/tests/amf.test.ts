@@ -151,3 +151,16 @@ it("rejects misplaced scalar and color channels and finite coordinates outside f
   ])
     await expect(load(invalid)).rejects.toThrow();
 });
+
+it("preserves literal CDATA and joins adjacent AMF metadata text", async () => {
+  const model = await load(
+    xml.replace("Tom &amp; Lee", "A &amp; <![CDATA[<B> &amp;]]> C"),
+  );
+  expect(model.name).toBe("A & <B> &amp; C");
+  for (const invalid of [
+    "<![CDATA[]]>" + xml,
+    xml + "<![CDATA[x]]>",
+    xml.replace("Obj", "<![CDATA[x"),
+  ])
+    await expect(load(invalid)).rejects.toThrow(/CDATA/);
+});
