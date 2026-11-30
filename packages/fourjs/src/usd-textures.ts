@@ -32,6 +32,26 @@ function source(asset: UsdAsset, path: UsdValue | undefined) {
   if (!prim) throw new Error("Missing USD shader " + path);
   return { prim, channel: path.slice(split + 9) };
 }
+function imageSource(asset: UsdAsset, link: UsdValue | undefined) {
+  const seen = new Set<string>();
+  while (typeof link === "string") {
+    if (seen.has(link)) throw new Error("Cyclic USD image graph.");
+    seen.add(link);
+    const next = source(asset, link);
+    if (!next) return;
+    const { prim, channel } = next,
+      id = prim.properties.get("info:id")?.value;
+    if (prim.typeName === "NodeGraph")
+      link = prim.properties.get("outputs:" + channel + ".connect")?.value;
+    else if (typeof id === "string" && id.startsWith("ND_convert_"))
+      link = input(prim, "in.connect");
+    else if (id === "MayaND_fileTexture_color4")
+      link = input(prim, "inColor.connect");
+    else if (id === "arnold:bump2d") link = input(prim, "bump_map.connect");
+    else if (id === "arnold:color_correct") link = input(prim, "input.connect");
+    else return next;
+  }
+}
 function coordinates(asset: UsdAsset, texture: UsdPrim): TextureUvTransform {
   let reader = source(asset, input(texture, "st.connect"))?.prim;
   let offset, repeat, rotation;
@@ -140,9 +160,15 @@ export async function instantiateTexturedUsd(
   ) {
     const channels = [];
     for (const [name, destination, count] of plan) {
-      const link = source(asset, input(shader, name + ".connect"));
+      const link = imageSource(asset, input(shader, name + ".connect"));
       if (!link) continue;
-      const fileOpinion = link.prim.properties.get("inputs:file");
+      const imageId = link.prim.properties.get("info:id")?.value;
+      const imageNode =
+        imageId === "arnold:image" ||
+        (typeof imageId === "string" && imageId.startsWith("ND_image_"));
+      const fileOpinion = link.prim.properties.get(
+        imageId === "arnold:image" ? "inputs:filename" : "inputs:file",
+      );
       const file = fileOpinion?.value;
       const layer =
         fileOpinion &&
@@ -152,11 +178,12 @@ export async function instantiateTexturedUsd(
           : asset.rootLayer;
       if (
         typeof file !== "string" ||
-        link.prim.properties.get("info:id")?.value !== "UsdUVTexture"
+        (!imageNode && imageId !== "UsdUVTexture")
       )
         throw new Error("Expected a USD UV texture.");
       const sourceChannel =
-        link.channel === "rgb" && count === 3
+        (link.channel === "rgb" && count === 3) ||
+        (imageNode && link.channel === "out")
           ? 0
           : count === 1 && link.channel.length === 1
             ? "rgba".indexOf(link.channel)
@@ -168,6 +195,7 @@ export async function instantiateTexturedUsd(
         destination,
         count,
         sourceChannel,
+        imageNode,
         file,
         prim: link.prim,
         decoded: await image(file, layer),
@@ -211,7 +239,7 @@ export async function instantiateTexturedUsd(
             let value = c.decoded.data[i + k] / 255;
             if (srgb && k < 3) value = srgbToLinear(value);
             value = value * c.scale[k] + c.bias[k];
-            if (slot === "normalMap") value = 0.5 * (value + 1);
+            if (slot === "normalMap" && !c.imageNode) value = 0.5 * (value + 1);
             if (color && c.destination + j < 3) value = linearToSrgb(value);
             data[i + c.destination + j] = Math.round(
               255 * Math.min(1, Math.max(0, value)),

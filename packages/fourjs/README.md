@@ -305,6 +305,8 @@ USD skeletons preserve local rest poses, inverse bind transforms and mesh-specif
 
 Cubes, spheres, cylinders, cones and capsules use native geometry builders with USD axis and dimension defaults.
 
+Arnold and MaterialX OpenPBR shaders map their base, coat, transmission, specular, sheen and thin-film inputs to native physical materials. Material outputs may point through a NodeGraph to the shader or image.
+
 USD camera prims retain perspective or orthographic projection, both aperture
 offsets, and clipping planes. Distant and sphere lights become directional,
 point or shaped spot emitters. The instance exposes its cameras and lights.
