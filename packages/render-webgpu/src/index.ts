@@ -461,3 +461,5 @@ export { registerWebgpuVarianceShadows } from "./wgpu-variance-shadows.js";
 export { registerWebgpuLightProbeGrids } from "./wgpu-probe-grid.js";
 
 export { biasState as depthBiasFor } from "./wgpu-depth-bias.js";
+
+export { importWebgpuTexture } from "./external-texture.js";

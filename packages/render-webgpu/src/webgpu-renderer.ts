@@ -1151,6 +1151,11 @@ export class WebgpuRenderer implements Renderer {
     return this.#disposed;
   }
 
+  /** Device used by this renderer for native interoperation; null before initialization and after disposal. */
+  get nativeDevice(): GpuDevice | null {
+    return this.#device;
+  }
+
   /** Whether the device has been lost (§61). A lost renderer draws nothing. */
   get deviceLost(): boolean {
     return this.#deviceLost;

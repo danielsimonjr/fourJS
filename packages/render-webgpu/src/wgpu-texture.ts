@@ -674,6 +674,8 @@ export class WgpuTextureCache {
     if (!any && (texture.dimension ?? "2d") !== "2d") {
       return null;
     }
+    if (texture.externalRecord)
+      return texture.externalRecord(this.#device) as WgpuTextureRecord | null;
     const existing = this.#records.get(texture.id);
     if (existing !== undefined) {
       if (existing.version === texture.version) {
@@ -746,6 +748,10 @@ export class WgpuTextureCache {
   residency(
     texture: WgpuCacheableTexture,
   ): "absent" | "stale" | "uploading" | "resident" {
+    if (texture.externalRecord)
+      return !this.#disposed && texture.externalRecord(this.#device)
+        ? "resident"
+        : "absent";
     const record = this.#records.get(texture.id);
     if (record === undefined || texture.disposed) return "absent";
     if (record.version !== texture.version) return "stale";
@@ -757,6 +763,7 @@ export class WgpuTextureCache {
     texture: WgpuCacheableTexture,
   ): Promise<WgpuTextureRecord | null> {
     if (this.#disposed || texture.disposed) return null;
+    if (texture.externalRecord) return this.acquire(texture);
     const queue = this.#device.queue;
     if (queue.onSubmittedWorkDone === undefined)
       throw new FourError(
