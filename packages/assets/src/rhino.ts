@@ -66,7 +66,7 @@ export function createRhinoLoader(
       if (!doc) invalid("Invalid 3DM archive.");
       // Embind table classes overload delete(id). Use the base handle destructor for every wrapper.
       const baseHandle = doc as unknown as { delete(): void };
-      function using<T, R>(handle: T, read: (value: T) => R): R {
+      function withHandle<T, R>(handle: T, read: (value: T) => R): R {
         try {
           return read(handle);
         } finally {
@@ -84,18 +84,21 @@ export function createRhinoLoader(
       ): RhinoPrimitive | undefined {
         const mesh = source instanceof codec.Mesh;
         const vertices = mesh
-          ? using(source.vertices(), (v) => v.count)
+          ? withHandle(source.vertices(), (v) => v.count)
           : source.count;
         const indices = mesh
-          ? using(source.faces(), (f) => 3 * f.triangleCount + 6 * f.quadCount)
+          ? withHandle(
+              source.faces(),
+              (f) => 3 * f.triangleCount + 6 * f.quadCount,
+            )
           : 0;
         if (!vertices || (mesh && !indices)) return;
         const colors = mesh
-          ? using(source.vertexColors(), (v) => v.count) > 0
+          ? withHandle(source.vertexColors(), (v) => v.count) > 0
           : source.containsColors;
         const normals = mesh || source.containsNormals;
         const uvs =
-          mesh && using(source.textureCoordinates(), (v) => v.count) > 0;
+          mesh && withHandle(source.textureCoordinates(), (v) => v.count) > 0;
         reserve(
           4 *
             (vertices *
@@ -137,10 +140,10 @@ export function createRhinoLoader(
           indices: index,
         };
       }
-      return using(doc, (d) => {
-        const layers = using(d.layers(), (table) =>
+      return withHandle(doc, (d) => {
+        const layers = withHandle(d.layers(), (table) =>
           Array.from({ length: table.count }, (_, i) =>
-            using(table.get(i), (l) => ({
+            withHandle(table.get(i), (l) => ({
               id: l.id,
               parentId: l.parentLayerId,
               index: l.index,
@@ -151,10 +154,10 @@ export function createRhinoLoader(
         );
         const objects: RhinoObject[] = [],
           skipped: string[] = [];
-        using(d.objects(), (table) => {
+        withHandle(d.objects(), (table) => {
           for (let i = 0; i < table.count; i++)
-            using(table.get(i), (o) =>
-              using(o.attributes(), (a) => {
+            withHandle(table.get(i), (o) =>
+              withHandle(o.attributes(), (a) => {
                 const parts: RhinoPrimitive[] = [];
                 const append = (mesh: Mesh | PointCloud) => {
                   const p = primitive(mesh);
@@ -164,7 +167,7 @@ export function createRhinoLoader(
                   !a.isInstanceDefinitionObject &&
                   a.activeSpace !== codec.ActiveSpace.PageSpace
                 )
-                  using(o.geometry(), (g) => {
+                  withHandle(o.geometry(), (g) => {
                     if (
                       g instanceof codec.Mesh ||
                       g instanceof codec.PointCloud
@@ -178,13 +181,13 @@ export function createRhinoLoader(
                       });
                     } else if (g instanceof codec.Extrusion) {
                       const cached = g.getMesh(codec.MeshType.Any);
-                      if (cached) using(cached, append);
+                      if (cached) withHandle(cached, append);
                     } else if (g instanceof codec.Brep)
-                      using(g.faces(), (faces) => {
+                      withHandle(g.faces(), (faces) => {
                         for (let j = 0; j < faces.count; j++)
-                          using(faces.get(j), (face) => {
+                          withHandle(faces.get(j), (face) => {
                             const cached = face.getMesh(codec.MeshType.Any);
-                            if (cached) using(cached, append);
+                            if (cached) withHandle(cached, append);
                           });
                       });
                   });
