@@ -432,6 +432,10 @@ GLB scene export intersects each mesh's draw range with its material groups. It 
 
 Use `await renderTargetToAscii(renderer, target)` after drawing a frame into a readable render target. It returns top-down monospace text. Set `color: true` for preformatted HTML, `alpha: true` to retain opacity, or `block: true` to color cell backgrounds. The character ramp, sampling resolution, inversion and HTML font scale are configurable.
 
+### Arcball focus and orbit
+
+Create `new ArcballControls(camera, () => pickables, target, viewport)` to orbit around a pivot. Double-click or double-tap a surface to focus it immediately. Supply triangle candidates for exact surface intersections. Drag to orbit, use the wheel to zoom, or Shift-wheel on a perspective camera to change the lens while keeping the pivot plane's apparent size. The rig retains camera roll across drags. Call `dispose()` to remove input listeners.
+
 ### Map navigation
 
 Use `new MapControls(camera, target, viewport)` to navigate a Y-up map. Drag with the left mouse button to keep a ground point beneath the cursor, drag with the right button to orbit, and use the wheel or middle button to zoom. A single finger pans on the ground, and two fingers pinch and rotate. Set `screenSpacePanning` for camera-plane panning. The controller exposes its `OrbitRig` and world-space target, and `dispose()` removes its viewport listeners.

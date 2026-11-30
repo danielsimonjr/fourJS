@@ -332,6 +332,7 @@ export {
   type AudioConeGuideOptions,
 } from "./audio-cone-guide.js";
 export { TextureHelper } from "./texture-helper.js";
+export { ArcballControls } from "./arcball-controls.js";
 export { MapControls, type MapControlSurface } from "./map-controls.js";
 export { TransformGizmo } from "./transform-gizmo.js";
 
