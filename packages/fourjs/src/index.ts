@@ -409,3 +409,9 @@ export {
   writeThreeObject,
   type ThreeSceneWriteOptions,
 } from "./three-scene-writer.js";
+export { createTree } from "./tree.js";
+export {
+  createTreeMaterial,
+  treeBarkGrain,
+  type TreeBarkOptions,
+} from "./tree-bark.js";
