@@ -237,6 +237,7 @@ export { tessellateMesh } from "./tessellate-mesh.js";
 
 export { mergeVertices } from "./merge-vertices.js";
 
+export { selectSculptSurface } from "./sculpt-selection.js";
 export { TubeBrush } from "./tube-brush.js";
 export { fractureConvexHull } from "./convex-impact.js";
 
