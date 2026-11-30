@@ -49,7 +49,7 @@ it("uses stronger local selections across sublayers and external references", as
   ]) {
     const s = await composeUsd(
       await load("#usda 1.0\n" + header + " " + body),
-      { readExternalLayer: async () => fixture },
+      { readExternalLayer: () => Promise.resolve(fixture) },
     );
     expect(s.prims.get(path)?.typeName).toBe("Sphere");
   }
