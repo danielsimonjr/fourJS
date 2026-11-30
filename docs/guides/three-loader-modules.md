@@ -137,3 +137,7 @@ glTF instances expose authored blendshape names through `morphTargetIndices[node
 Each index addresses the corresponding live `morphWeights[node]` array, shared
 by the node's primitives. Missing names and malformed name lists fall back to
 decimal indices. The r187 comparison lives in `gltf-morph-names.test.mjs`.
+
+Pass `resourcePath` to `createGltfLoader` when buffers and images live in a
+different directory from the document. The r187 `setResourcePath` comparison verifies both
+the requested URLs and the loaded vertex positions in `gltf-resource-path.test.mjs`.
