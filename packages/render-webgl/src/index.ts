@@ -268,3 +268,4 @@ export {
   type WebglBufferAttributeOptions,
   type WebglBufferAttributeContext,
 } from "./external-buffer-attribute.js";
+export { WebglDepthCube } from "./depth-cube.js";
