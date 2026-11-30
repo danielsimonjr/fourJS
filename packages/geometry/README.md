@@ -146,3 +146,5 @@ Use `buildMeshlets(geometry)` to group nearby triangles into independently culla
 Use `boxLineGeometry({ width: 6, widthSegments: 3 })` to draw a box with rectangular grids on its faces. Each grid line spans a face, and shared box edges are drawn once.
 
 `exportDraco(geometry, encoderModule)` compresses a triangle mesh or point cloud to standalone DRC bytes. Pass an initialized Google Draco encoder. Normals, UVs and colors are included when present. RGB vertex colors are encoded as sRGB and alpha stays linear.
+
+`buildMeshletLODs(geometry, { ratios, maxTriangles, firstTriangle, triangleCount })` builds indexed levels that share welded vertex attributes. The first ratio must be 1 and later ratios must decrease. Topology and attribute seams can limit simplification. Each level records source triangle IDs, a local-space displacement bound, and spatial clusters with bounding spheres and optional backface cones. Dispose the returned geometry after its last user.
