@@ -389,3 +389,9 @@ export {
   writeThreeCamera,
   type ThreeCameraRecord,
 } from "./three-camera-writer.js";
+
+export {
+  cloneSceneNode,
+  copySceneNode,
+  type SceneNodeCopyOptions,
+} from "./scene-node-copy.js";
