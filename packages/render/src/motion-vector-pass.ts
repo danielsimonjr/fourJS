@@ -12,12 +12,13 @@ import {
   type Camera,
   type Node,
 } from "@fourjs/scene";
+import { BatchedMesh } from "./batched-mesh.js";
 import { Mesh } from "./mesh.js";
 import { Renderable } from "./renderable.js";
 import type { Renderer } from "./renderer.js";
 import type { RenderTarget } from "./render-target.js";
 
-function velocityGraph(deformed: boolean) {
+function velocityGraph(deformed: boolean, batched = false) {
   const b = new NodeMaterialBuilder();
   const local = b.vec4(b.attribute("position"), 1);
   const projected = (name: string, position: typeof local) =>
@@ -27,9 +28,11 @@ function velocityGraph(deformed: boolean) {
   const current = projected("current", local),
     previous = projected(
       "previous",
-      deformed
-        ? b.vec4(b.customAttribute("previousPosition", "vec3"), 1)
-        : local,
+      batched
+        ? b.customAttribute("previousBatchPosition", "vec4")
+        : deformed
+          ? b.vec4(b.customAttribute("previousPosition", "vec3"), 1)
+          : local,
     );
   b.output.color = b.vec4(
     ndc(current)
@@ -42,7 +45,13 @@ function velocityGraph(deformed: boolean) {
   return b.graph();
 }
 
+interface InstanceSpan {
+  shape: number;
+  offset: number;
+}
+
 interface Pose {
+  instances?: Map<number, InstanceSpan>;
   matrix: Matrix4;
   source: BufferGeometry;
   positions?: Float32Array;
@@ -60,6 +69,9 @@ export class MotionVectorPass {
   #history = new WeakMap<object, History>();
   readonly #materials: NodeMaterial[] = [];
   readonly #deformedMaterials: NodeMaterial[] = [];
+  readonly #batchMaterials: NodeMaterial[] = [];
+  readonly #batchGeometry: BufferGeometry[] = [];
+  readonly #batchGraph = velocityGraph(false, true);
   readonly #posedGeometry: BufferGeometry[] = [];
   readonly #graph = velocityGraph(false);
   readonly #deformedGraph = velocityGraph(true);
@@ -104,17 +116,24 @@ export class MotionVectorPass {
     const capture = new Scene();
     let allocated = 0,
       deformedMaterials = 0,
-      deformedMeshes = 0;
+      deformedMeshes = 0,
+      batchCount = 0;
 
     const add = (node: Renderable<Material | readonly Material[]>) => {
       const current = vp.clone().multiply(node.transform.worldMatrix);
       const mesh: Mesh | undefined =
         node instanceof Mesh ? (node as Mesh) : undefined;
+      const batch =
+        node instanceof BatchedMesh
+          ? (node as BatchedMesh<Material>)
+          : undefined;
       const source = mesh?.bindGeometry ?? node.geometry;
       const last = prior?.get(node);
       const previous =
-        last?.source === source &&
-        (!last.positions || last.positions.length === source.positions.length)
+        (batch && last?.instances) ||
+        (last?.source === source &&
+          (!last.positions ||
+            last.positions.length === source.positions.length))
           ? last
           : undefined;
       let posed: BufferGeometry | undefined;
@@ -141,11 +160,14 @@ export class MotionVectorPass {
           posed = mesh?.updateCpuGeometry(undefined, undefined, true) ?? source;
           deformed = posed !== source || Boolean(previous?.positions);
         }
-        const velocity = deformed
-          ? (this.#deformedMaterials[deformedMaterials++] ??= new NodeMaterial(
-              this.#deformedGraph,
+        const velocity = batch
+          ? (this.#batchMaterials[batchCount] ??= new NodeMaterial(
+              this.#batchGraph,
             ))
-          : (this.#materials[allocated++] ??= new NodeMaterial(this.#graph));
+          : deformed
+            ? (this.#deformedMaterials[deformedMaterials++] ??=
+                new NodeMaterial(this.#deformedGraph))
+            : (this.#materials[allocated++] ??= new NodeMaterial(this.#graph));
         velocity.side = m.side;
         velocity.depthFunc = m.depthFunc;
         velocity.setUniform("current", Array.from(current.elements));
@@ -156,16 +178,47 @@ export class MotionVectorPass {
         slots[i] = velocity;
       }
       if (!posed) return;
-      const geometry = deformed
-        ? this.#poseBuffer(
-            deformedMeshes++,
-            source,
-            posed.positions,
-            previous
-              ? (previous.positions ?? source.positions)
-              : posed.positions,
-          )
-        : source;
+      let instances: Map<number, InstanceSpan> | undefined;
+      let geometry: BufferGeometry;
+      if (batch) {
+        const spans = new Map<number, InstanceSpan>();
+        instances = spans;
+        const previousPositions = previous?.positions;
+        const historyPositions = new Float32Array(4 * source.vertexCount);
+        const sorted = batch.visitCameraGeometry(
+          camera,
+          (id, shape, offset, count) => {
+            spans.set(id, { shape, offset });
+            const before = previous?.instances?.get(id);
+            if (!before || before.shape !== shape || !previousPositions) return;
+            for (let i = 0; i < count; i++) {
+              const src = 3 * (before.offset + i),
+                dst = 4 * (offset + i);
+              historyPositions[dst] = previousPositions[src];
+              historyPositions[dst + 1] = previousPositions[src + 1];
+              historyPositions[dst + 2] = previousPositions[src + 2];
+              historyPositions[dst + 3] = 1;
+            }
+          },
+        );
+        geometry = this.#poseBuffer(
+          batchCount++,
+          sorted,
+          source.positions,
+          historyPositions,
+          true,
+        );
+      } else
+        geometry = deformed
+          ? this.#poseBuffer(
+              deformedMeshes++,
+              source,
+              posed.positions,
+              previous
+                ? (previous.positions ?? source.positions)
+                : posed.positions,
+            )
+          : source;
       const proxy = new Mesh(geometry, grouped ? slots : slots[0], {
         renderLayer: node.renderLayer,
         renderOrder: node.renderOrder,
@@ -181,7 +234,9 @@ export class MotionVectorPass {
       poses.set(node, {
         matrix: current,
         source,
-        positions: posed !== source ? posed.positions.slice() : undefined,
+        instances,
+        positions:
+          batch || posed !== source ? posed.positions.slice() : undefined,
       });
     };
     const visit = (node: Node) => {
@@ -189,7 +244,7 @@ export class MotionVectorPass {
       const type = node.constructor;
       if (
         node instanceof Renderable &&
-        (type === Renderable || type === Mesh) &&
+        (type === Renderable || type === Mesh || type === BatchedMesh) &&
         node.layers & camera.layers &&
         (node instanceof Mesh ? (node as Mesh).bindGeometry : node.geometry)
           .mode === "triangles"
@@ -218,12 +273,15 @@ export class MotionVectorPass {
     source: BufferGeometry,
     positions: Float32Array,
     previous: Float32Array,
+    batch = false,
   ): BufferGeometry {
-    let buffer = this.#posedGeometry[slot];
+    const buffers = batch ? this.#batchGeometry : this.#posedGeometry;
+    const name = batch ? "previousBatchPosition" : "previousPosition";
+    let buffer = buffers[slot];
     if (
       !buffer ||
       buffer.positions.length !== positions.length ||
-      buffer.indices !== source.indices
+      (!batch && buffer.indices !== source.indices)
     ) {
       buffer?.dispose();
       buffer = new BufferGeometry({
@@ -231,12 +289,13 @@ export class MotionVectorPass {
         indices: source.indices,
       });
       buffer.setAttribute(
-        "previousPosition",
-        new BufferAttribute(new Float32Array(positions.length), 3),
+        name,
+        new BufferAttribute(new Float32Array(previous.length), batch ? 4 : 3),
       );
-      this.#posedGeometry[slot] = buffer;
+      buffers[slot] = buffer;
     }
-    const old = buffer.getAttribute("previousPosition")!;
+    if (buffer.indices !== source.indices) buffer.indices = source.indices;
+    const old = buffer.getAttribute(name)!;
     old.array.set(previous);
     old.markDirty();
     buffer.positions.set(positions);
@@ -253,6 +312,9 @@ export class MotionVectorPass {
     this.#disposed = true;
     for (const material of this.#materials) material.dispose();
     for (const material of this.#deformedMaterials) material.dispose();
+    for (const material of this.#batchMaterials) material.dispose();
+    for (const buffer of this.#batchGeometry) buffer.dispose();
+    this.#batchMaterials.length = this.#batchGeometry.length = 0;
     for (const buffer of this.#posedGeometry) buffer.dispose();
     this.#deformedMaterials.length = this.#posedGeometry.length = 0;
     this.#materials.length = 0;
