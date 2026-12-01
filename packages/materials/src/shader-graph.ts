@@ -132,6 +132,8 @@ export type ShaderAttributeName =
 
 /** Type and input stepping for an application-defined numeric surface input. */
 export interface ShaderCustomAttribute {
+  /** A vertex color set accepts RGB or RGBA and defaults to opaque white when absent. */
+  readonly vertexColor?: true;
   readonly name: string;
   readonly type: "float" | "vec2" | "vec3" | "vec4";
   readonly rate: "vertex" | "instance";
@@ -1109,6 +1111,14 @@ function analyzeGraph(
           (node.rate !== "vertex" && node.rate !== "instance")
         )
           refuse(index, "Invalid custom attribute type or input rate.");
+        if (
+          node.vertexColor !== undefined &&
+          (node.vertexColor !== true ||
+            node.type !== "vec4" ||
+            node.rate !== "vertex" ||
+            !/^color(?:0|[1-9][0-9]*)$/.test(node.name))
+        )
+          refuse(index, "Invalid vertex color stream.");
         types.push(node.type);
         break;
       }
@@ -1732,7 +1742,9 @@ function analyzeGraph(
       const existing = customAttributes.get(node.name);
       if (
         existing &&
-        (existing.type !== node.type || existing.rate !== node.rate)
+        (existing.type !== node.type ||
+          existing.rate !== node.rate ||
+          existing.vertexColor !== node.vertexColor)
       )
         refuse(
           index,
@@ -1743,6 +1755,7 @@ function analyzeGraph(
           name: node.name,
           type: node.type,
           rate: node.rate,
+          ...(node.vertexColor && { vertexColor: true }),
         });
     } else if (node.kind === "attribute" && !seenAttributes.has(node.name)) {
       seenAttributes.add(node.name);

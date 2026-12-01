@@ -1478,7 +1478,7 @@ export class GlNodeProgramCache implements NodeMaterialPrograms {
       this.#latchFailure(graph, error);
       return null;
     }
-    const key = `${emitted.vertex}\u0000${emitted.fragment}`;
+    const key = `${emitted.vertex}\u0000${emitted.fragment}\u0000${JSON.stringify(emitted.customAttributes ?? [])}`;
     const existing = this.#bySource.get(key);
     if (existing !== undefined) {
       this.#byGraph.set(graph, existing);

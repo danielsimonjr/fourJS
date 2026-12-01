@@ -239,11 +239,9 @@ export class ShaderFunction {
           );
           break;
         case "customAttribute":
-          values[index] = builder.customAttribute(
-            node.name,
-            node.type,
-            node.rate,
-          );
+          values[index] = node.vertexColor
+            ? builder.vertexColor(Number(node.name.slice(5)))
+            : builder.customAttribute(node.name, node.type, node.rate);
           break;
         case "attribute":
           values[index] = builder.attribute(node.name);

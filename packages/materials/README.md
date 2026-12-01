@@ -1,5 +1,7 @@
 # @fourjs/materials
 
+Surface graphs can read `builder.vertexColor(index)`. Set zero reads the geometry’s packed RGBA colors. Positive indices read `color1`, `color2` and subsequent named vertex streams. Missing sets produce opaque white, including when one material is shared across differently colored geometries.
+
 Materials and shading. Part of [fourJS](../../README.md).
 
 Implements the MVP tier of §57–60 in [`docs/SPECIFICATION.md`](../../docs/SPECIFICATION.md); shipped in Phases 3 and 3a.

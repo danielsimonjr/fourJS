@@ -8,7 +8,7 @@ import {
 } from "@fourjs/render";
 import type { Node as SceneRoot } from "@fourjs/scene";
 import { nodeStorage } from "./wgpu-compute-storage.js";
-import { countDraw } from "@fourjs/render";
+import { countDraw, resolveShaderVertexColor } from "@fourjs/render";
 import { ALPHA_HASH_WGSL } from "./alpha-hash.js";
 import type { EffectDestinationRect } from "@fourjs/render";
 import { renderItemFace } from "@fourjs/render";
@@ -501,6 +501,7 @@ function builtinCall(
 
 /** Uploaded float data and the immutable source identity used to retire it. */
 interface NamedStreamRecord {
+  vertexColor?: true;
   source: NonNullable<ReturnType<NodeRenderItem["geometry"]["getAttribute"]>>;
   gpu: GpuBuffer;
   version: number;
@@ -508,7 +509,7 @@ interface NamedStreamRecord {
 
 /** Prefix user names to keep WGSL identifiers valid and cache identity rate-specific. */
 function customInputName(input: ShaderCustomAttribute): string {
-  return `attr_${input.rate}_${input.name}`;
+  return `attr_${input.vertexColor ? "color" : input.rate}_${input.name}`;
 }
 
 const CUSTOM_WIDTH = { float: 1, vec2: 2, vec3: 3, vec4: 4 } as const;
@@ -1492,7 +1493,12 @@ export class WgpuNodePipelineStore
     }
     for (const [owner, inputs] of this.#customBuffers) {
       for (const [name, entry] of inputs) {
-        if (owner.disposed || owner.getAttribute(name) !== entry.source) {
+        if (
+          owner.disposed ||
+          (entry.vertexColor
+            ? resolveShaderVertexColor(owner, name)
+            : owner.getAttribute(name)) !== entry.source
+        ) {
           entry.gpu.destroy();
           inputs.delete(name);
         }
@@ -1626,7 +1632,9 @@ export class WgpuNodePipelineStore
     let instances: number | undefined;
     const namedBuffers: GpuBuffer[] = [];
     for (const input of customInputs) {
-      const source = item.geometry.getAttribute(input.name);
+      const source = input.vertexColor
+        ? resolveShaderVertexColor(item.geometry, input.name)
+        : item.geometry.getAttribute(input.name);
       if (
         !source ||
         source.rate !== input.rate ||
@@ -1654,7 +1662,7 @@ export class WgpuNodePipelineStore
           size: source.array.length * 4,
           usage: GPU_BUFFER_USAGE.VERTEX | GPU_BUFFER_USAGE.COPY_DST,
         });
-        entry = { source, gpu, version: -1 };
+        entry = { source, gpu, version: -1, vertexColor: input.vertexColor };
         inputs.set(input.name, entry);
       }
       if (entry.version !== source.version) {
