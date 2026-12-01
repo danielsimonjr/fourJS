@@ -14,6 +14,8 @@ import {
   WebgpuRenderer,
   registerWebgpuNodeMaterialPipeline,
 } from "@fourjs/render-webgpu";
+import { Inspector } from "three/addons/inspector/Inspector.js";
+import { LUT_PRESETS } from "three/addons/inspector/extensions/color-grading/LUTMath.js";
 import { ColorGrading } from "three/addons/inspector/extensions/color-grading/ColorGrading.js";
 import * as T from "three/webgpu";
 import { vec4, texture3D } from "three/tsl";
@@ -25,8 +27,11 @@ import { HueModule } from "three/addons/inspector/extensions/color-grading/modul
 import { ContrastModule } from "three/addons/inspector/extensions/color-grading/modules/ContrastModule.js";
 import { SaturationModule } from "three/addons/inspector/extensions/color-grading/modules/SaturationModule.js";
 import { VibranceModule } from "three/addons/inspector/extensions/color-grading/modules/VibranceModule.js";
+import { CurveEditor } from "three/addons/inspector/extensions/color-grading/CurveEditor.js";
+import { CurvesModule } from "three/addons/inspector/extensions/color-grading/modules/CurvesModule.js";
 import { ColorWheelModule } from "three/addons/inspector/extensions/color-grading/modules/ColorWheelModule.js";
 const classes = {
+  curves: CurvesModule,
   whiteBalance: WhiteBalanceModule,
   exposure: ExposureModule,
   brightness: BrightnessModule,
@@ -49,23 +54,26 @@ const stages = [
   { kind: "vibrance", params: { vibrance: 0.34 } },
 ];
 function reference(entries, size) {
-  const modules = entries.map(({ kind, params = {}, enabled = true }) => {
-    const Factory = classes[kind];
-    const mod = Factory
-      ? new Factory({
-          ...params,
-          hueShift: params.hue,
-          contrastPivot: params.pivot,
-        })
-      : new ColorWheelModule(kind === "gamma" ? "gammaBal" : kind, kind, {
-          r: params.red ?? 0,
-          g: params.green ?? 0,
-          b: params.blue ?? 0,
-          y: params.master ?? 0,
-        });
-    mod.enabled = enabled;
-    return mod;
-  });
+  const modules = entries.map(
+    ({ kind, params = {}, enabled = true, curves }) => {
+      const Factory = classes[kind];
+      const mod = Factory
+        ? new Factory({
+            ...params,
+            curves,
+            hueShift: params.hue,
+            contrastPivot: params.pivot,
+          })
+        : new ColorWheelModule(kind === "gamma" ? "gammaBal" : kind, kind, {
+            r: params.red ?? 0,
+            g: params.green ?? 0,
+            b: params.blue ?? 0,
+            y: params.master ?? 0,
+          });
+      mod.enabled = enabled;
+      return mod;
+    },
+  );
   return ColorGrading.prototype.generate3DLUTData.call(
     {
       pipelineOrder: modules.map((_, i) => i),
@@ -121,9 +129,8 @@ window.inspectGradeProbe = async (gpu) => {
   );
   const quad = new T.QuadMesh(mat),
     out = new T.RenderTarget(1, 1);
-  const snap = async (entries) => {
-    const expected = reference(entries, 8),
-      actual = panel.exportLut().rgb;
+  const snap = async (entries, expected = reference(entries, 8)) => {
+    const actual = panel.exportLut().rgb;
     let max = 0;
     for (let i = 0; i < actual.length; i += 3) {
       const j = (i / 3) * 4;
@@ -169,6 +176,65 @@ window.inspectGradeProbe = async (gpu) => {
     await snap(
       reversed.map((s, i) => (i === 0 ? { ...s, enabled: false } : s)),
     );
+    const points = (...pairs) => pairs.map(([x, y]) => ({ x, y }));
+    const curves = {
+      rgb: points(
+        [0, 0.06],
+        [0.18, 0.36],
+        [0.49, 0.28],
+        [0.67, 0.84],
+        [1, 0.96],
+      ),
+      red: points([0.13, 0.23], [0.47, 0.89], [0.87, 0.3]),
+      green: points([0, 1], [0.36, 0.4], [1, 0]),
+      blue: points([0.4, 0.31]),
+    };
+    const includeCurves = [
+      { kind: "exposure", params: { exposure: 0.6 } },
+      { kind: "curves", curves },
+      { kind: "brightness", params: { brightness: -0.05 } },
+    ];
+    panel.setStages(includeCurves);
+    await snap(includeCurves);
+    const stage = [...host.querySelectorAll("details")].find(
+      (el) => el.querySelector("summary")?.textContent === "Curves",
+    );
+    const control = (el, text) =>
+      [...el.querySelectorAll("label")]
+        .find((label) => label.textContent === text)
+        .querySelector("input");
+    const selector = stage.querySelector("select");
+    selector.value = [...selector.options].find(
+      (o) => o.textContent === "Green",
+    ).value;
+    selector.dispatchEvent(new Event("change"));
+    const editedStage = [...host.querySelectorAll("details")].find(
+      (el) => el.querySelector("summary")?.textContent === "Curves",
+    );
+    const edited = control(editedStage, "Output 2");
+    edited.value = ".79";
+    edited.dispatchEvent(new Event("change"));
+    curves.green[1].y = 0.79;
+    await snap(includeCurves);
+    const profiler = new Inspector();
+    for (const [name, params] of Object.entries(LUT_PRESETS)) {
+      const upstream = new ColorGrading();
+      profiler.addTab(upstream);
+      try {
+        upstream.load({ params });
+        panel.applyPreset(name);
+        const expectedOrder = upstream.pipelineOrder
+          .filter((k) => k !== "renderer" && k !== "output")
+          .map((k) => (k === "gammaBal" ? "gamma" : k));
+        const order = panel.stages.map((s) => s.kind);
+        if (order.join() !== expectedOrder.join())
+          throw Error("Mismatched preset order: " + name);
+        await snap([], upstream.generate3DLUTData(8));
+      } finally {
+        profiler.removeTab(upstream);
+      }
+    }
+    profiler.dispose();
     return rows;
   } finally {
     panel.dispose();
@@ -181,4 +247,27 @@ window.inspectGradeProbe = async (gpu) => {
     mat.dispose();
     three.dispose();
   }
+};
+
+window.mountCurveEditors = () => {
+  const wrap = document.createElement("div");
+  wrap.style.cssText = "display:flex;align-items:flex-start;gap:40px";
+  const boxes = ["native-curve", "r187-curve"].map((id) => {
+    const element = document.createElement("section");
+    element.id = id;
+    element.style.width = "256px";
+    wrap.appendChild(element);
+    return element;
+  });
+  document.body.appendChild(wrap);
+  const grade = new ColorGradingInspector(boxes[0], [{ kind: "curves" }], 5);
+  const reference = new CurveEditor();
+  boxes[1].appendChild(reference.domElement);
+  window.curveEditorState = () => [
+    grade.stages[0].curves.rgb,
+    reference.getCurves().rgb,
+  ];
+  window.resizeCurveEditors = (width) => {
+    for (const box of boxes) box.style.width = width + "px";
+  };
 };

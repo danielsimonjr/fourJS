@@ -1,5 +1,7 @@
 import { expect, it, vi } from "vitest";
 import {
+  INSPECTOR_GRADE_PRESETS,
+  ParameterInspector,
   ColorGradingInspector,
   type InspectorGradeStage,
 } from "../src/diagnostics.js";
@@ -224,6 +226,182 @@ it("edits, reorders, resets, disables, removes and adds stages through mounted c
   expect(tex.version).toBe(version);
   inspector.dispose();
   expect(host.children).toEqual([sibling]);
+});
+
+it("applies cubic master mapping before channel curves and keeps snapshots independent", () => {
+  const host = new Element();
+  const master = [
+    { x: 0, y: 0 },
+    { x: 0.5, y: 1 },
+    { x: 1, y: 0 },
+  ];
+  const red = [
+    { x: 0.25, y: 1 },
+    { x: 0.75, y: 0 },
+  ];
+  const inspector = new ColorGradingInspector(
+    host,
+    [
+      {
+        kind: "curves",
+        curves: { rgb: master, red, green: [], blue: [{ x: 0.5, y: 0.2 }] },
+      },
+    ],
+    5,
+  );
+  // Master curve at 1/4 is 5/8. The descending red curve then returns 1/4.
+  expect(sample(inspector, 1, 2, 4)).toEqual([0.25, 1, Math.fround(0.2)]);
+  expect(inspector.stages[0].curves?.rgb).toEqual(master);
+  master[1].y = 0;
+  const saved = inspector.stages[0].curves!.red![0] as { x: number; y: number };
+  saved.y = 0;
+  expect(inspector.stages[0].curves?.red![0].y).toBe(1);
+  expect(inspector.stages[0].curves?.rgb![1].y).toBe(1);
+  const data = inspector.exportLut().rgb;
+  for (const bad of [
+    { kind: "brightness" as const, curves: {} },
+    {
+      kind: "curves" as const,
+      curves: {
+        rgb: [
+          { x: 0.2, y: 0 },
+          { x: 0.2, y: 1 },
+        ],
+      },
+    },
+    { kind: "curves" as const, curves: { red: [{ x: -0.1, y: 0 }] } },
+    { kind: "curves" as const, curves: { blue: [{ x: 1, y: NaN }] } },
+    { kind: "curves" as const, curves: { red: [], alpha: [] } },
+  ])
+    expect(() => inspector.setStages([bad])).toThrow(RangeError);
+  expect(inspector.exportLut().rgb).toEqual(data);
+  inspector.setStages([
+    {
+      kind: "curves",
+      curves: {
+        rgb: [
+          { x: 0, y: 0 },
+          { x: 0.499999, y: 0.1 },
+          { x: 0.500001, y: 0.4 },
+          { x: 1, y: 1 },
+        ],
+      },
+    },
+  ]);
+  expect(sample(inspector, 2, 2, 2)).toEqual(Array(3).fill(Math.fround(0.1)));
+  inspector.dispose();
+});
+
+it("edits normalized curve points per channel, preserves their order and resets the complete stage", () => {
+  const host = new Element(),
+    inspector = new ColorGradingInspector(host, [{ kind: "curves" }], 5),
+    tex = inspector.effect.textures.lut;
+  const root = host.children[0],
+    panel = () => root.find("summary", "Curves").parent!;
+  const channel = panel().find("select");
+  const version = tex.version;
+  channel.value = channel.find("option", "Red").value;
+  channel.dispatchEvent(new Event("change"));
+  expect(tex.version).toBe(version);
+  panel().click("Add point");
+  const edit = (label: string, value: string) => {
+    const input = panel().find("label", label).find("input");
+    input.value = value;
+    input.dispatchEvent(new Event("change"));
+  };
+  edit("Input 2", "0.25");
+  edit("Output 2", "0.75");
+  expect(sample(inspector, 1, 1, 1)).toEqual([0.75, 0.25, 0.25]);
+  edit("Input 2", "1");
+  expect(inspector.stages[0].curves!.red![1]).toEqual({ x: 0.25, y: 0.75 });
+  panel().click("Remove point 2");
+  expect(sample(inspector, 1, 1, 1)).toEqual([0.25, 0.25, 0.25]);
+  edit("Output 2", "0.5");
+  const toggle = panel().find("label", "Enabled").find("input");
+  toggle.checked = false;
+  toggle.dispatchEvent(new Event("change"));
+  expect(sample(inspector, 4, 4, 4)).toEqual([1, 1, 1]);
+  panel().click("Reset stage");
+  expect(inspector.stages[0].curves!.red).toEqual([
+    { x: 0, y: 0 },
+    { x: 1, y: 1 },
+  ]);
+  expect(inspector.stages[0].enabled).toBe(false);
+  inspector.dispose();
+});
+
+it("removes a failed custom editor mount without detaching its sibling controls", () => {
+  const host = new Element(),
+    panel = new ParameterInspector(host, "Editor");
+  panel.addAction("Existing action", () => {});
+  const original = host.children[0].children.slice();
+  expect(() =>
+    panel.addCustom(() => {
+      throw new Error("mount failed");
+    }),
+  ).toThrow("mount failed");
+  expect(host.children[0].children).toEqual(original);
+  panel.dispose();
+});
+
+it("selects editable preset stages, marks edits custom and restores a fresh neutral pipeline", () => {
+  const host = new Element(),
+    grade = new ColorGradingInspector(host, [], 5);
+  const atlas = grade.effect.textures.lut;
+  const initial = grade.exportLut().rgb;
+  const pipeline = () => host.find("summary", "Color grading").parent!;
+  const select = pipeline().find("option", "Neutral (Default)").parent!;
+  expect(select.children.map((o) => o.textContent)).toEqual([
+    "Custom",
+    ...INSPECTOR_GRADE_PRESETS,
+  ]);
+  select.value = select.find("option", "High Contrast B&W").value;
+  select.dispatchEvent(new Event("change"));
+  const bw = grade.exportLut().rgb;
+  expect(grade.preset).toBe("High Contrast B&W");
+  expect(grade.stages.map((s) => s.kind)).toEqual([
+    "curves",
+    "contrast",
+    "saturation",
+  ]);
+  const channels = sample(grade, 1, 2, 3);
+  expect(channels[0]).toBe(channels[1]);
+  expect(channels[1]).toBe(channels[2]);
+  const input = host
+    .find("summary", "Contrast")
+    .parent!.find("label", "Contrast")
+    .find("input");
+  input.value = "1";
+  input.dispatchEvent(new Event("change"));
+  expect(grade.preset).toBeUndefined();
+  expect(grade.exportLut().rgb).not.toEqual(bw);
+  grade.applyPreset("High Contrast B&W");
+  expect(grade.exportLut().rgb).toEqual(bw);
+  const version = atlas.version;
+  expect(() =>
+    grade.applyPreset("missing" as (typeof INSPECTOR_GRADE_PRESETS)[number]),
+  ).toThrow(RangeError);
+  expect(atlas.version).toBe(version);
+  expect(grade.preset).toBe("High Contrast B&W");
+  pipeline().click("Reset grade");
+  expect(grade.preset).toBe("Neutral (Default)");
+  expect(grade.exportLut().rgb).toEqual(initial);
+  expect(grade.stages.map((s) => s.kind)).toEqual([
+    "whiteBalance",
+    "lift",
+    "gamma",
+    "gain",
+    "offset",
+    "curves",
+    "saturation",
+    "vibrance",
+  ]);
+  expect(grade.effect.textures.lut).toBe(atlas);
+  for (const name of INSPECTOR_GRADE_PRESETS) grade.applyPreset(name);
+  grade.setStages([]);
+  expect(grade.preset).toBeUndefined();
+  grade.dispose();
+  expect(() => grade.applyPreset("Cyberpunk Neon")).toThrow(/disposed/);
 });
 
 it("exports the current grade and surfaces unavailable file encoders", async () => {
