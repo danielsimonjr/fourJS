@@ -7,6 +7,28 @@ ESLint, Prettier, TypeDoc, Vite, Changesets (choices recorded in `MEMORY.md`).
 > Task orchestration is `bun run --filter './packages/*'` (sequential for `build`,
 > parallel for `test`). Library emit remains `tsc -b`. See RFC 0006 and `CHANGELOG.md`.
 
+## Checking a pull request for merge
+
+The **Build, test, and checks** job shows **Skipped** when the CI workflow
+has already verified that revision. Open the CI run from the pull request's
+Checks tab to inspect its evidence. A full run has a successful static job,
+two successful package test and coverage shards, and four successful browser
+shards. On a prose-only pull request, the immutable ledger classification
+and the ledger formatting and documentation steps both pass, and the runtime
+jobs are skipped. An absent receipt, cancellation or failed worker runs the
+protected rejection job and prevents merging.
+
+A merge monitor can use the read-only verifier with an authenticated GitHub
+CLI. It also checks both documentation gates and accepts the successful result
+from earlier workflow revisions. It prints the verified commit SHA on success.
+Passing that SHA to GitHub keeps a later push from being merged on older
+results.
+
+```bash
+head_sha=$(node tools/ci/verified-pr.mjs "$pr_number" danielsimonjr/fourJS) &&
+  gh pr merge "$pr_number" --squash --match-head-commit "$head_sha"
+```
+
 ## Available now
 
 - `check-spec.mjs` — mechanical consistency checks for `docs/SPECIFICATION.md`: section
