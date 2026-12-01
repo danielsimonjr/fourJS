@@ -608,6 +608,25 @@ describe("WebgpuRenderer.initialize", () => {
     renderer.dispose();
   });
 
+  it("requests optional subgroups and reports them only for a live device", async () => {
+    const gpu = createRecordingGpu({ features: ["subgroups"] });
+    const renderer = new WebgpuRenderer();
+    expect(renderer.hasDeviceFeature("subgroups")).toBe(false);
+    await withHostGpu(gpu.gpu, () =>
+      renderer.initialize({ canvas: gpu.canvas }),
+    );
+    expect(gpu.callsOf("adapter.requestDevice")[0]?.args[0]).toEqual({
+      requiredFeatures: ["subgroups"],
+    });
+    expect(renderer.hasDeviceFeature("subgroups")).toBe(true);
+    expect(renderer.hasDeviceFeature("shader-f16")).toBe(false);
+    gpu.loseDevice();
+    await Promise.resolve();
+    expect(renderer.hasDeviceFeature("subgroups")).toBe(false);
+    renderer.dispose();
+    expect(renderer.hasDeviceFeature("subgroups")).toBe(false);
+  });
+
   it("does not request timestamp-query when the adapter lacks it (A-1)", async () => {
     const gpu = createRecordingGpu({ features: [] });
     const renderer = new WebgpuRenderer();

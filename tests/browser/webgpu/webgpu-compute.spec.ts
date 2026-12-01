@@ -243,3 +243,52 @@ test("bounds counted invocations and flattens their global IDs like r187", async
     expect(row.nativeMismatch, JSON.stringify(row)).toBe(-1);
   }
 });
+
+test("compares optional subgroup arithmetic, votes, shuffles and quad operations with r187", async ({
+  page,
+}) => {
+  await loadProbe(
+    page,
+    "compute-subgroups-page.mjs",
+    "[data-compute-subgroups='ready']",
+  );
+  const result = await page.evaluate(() =>
+    (
+      window as unknown as {
+        computeSubgroupProbe(): Promise<{
+          has: boolean;
+          refHas: boolean;
+          words?: number;
+          failures?: unknown[];
+        }>;
+      }
+    ).computeSubgroupProbe(),
+  );
+  expect(result.has).toBe(result.refHas);
+  test.skip(!result.has, "WebGPU adapter does not provide subgroups.");
+  expect(result.words).toBe(256 * 30);
+  expect(result.failures).toEqual([]);
+});
+
+test("synchronizes workgroup data and signed and unsigned storage atomics like r187", async ({
+  page,
+}) => {
+  await loadProbe(
+    page,
+    "compute-atomics-page.mjs",
+    "[data-compute-atomics='ready']",
+  );
+  const reports = await page.evaluate(() =>
+    (
+      window as unknown as { computeAtomicsProbe(): Promise<unknown[]> }
+    ).computeAtomicsProbe(),
+  );
+  expect(reports).toEqual(
+    [false, true].map((signed) => ({
+      signed,
+      words: 480,
+      mismatch: -1,
+      values: [],
+    })),
+  );
+});

@@ -1155,6 +1155,11 @@ export class WebgpuRenderer implements Renderer {
 
   readonly #rect: PixelRect = { x: 0, y: 0, width: 0, height: 0 };
 
+  /** Whether a live device enabled the named WebGPU feature when it was requested. */
+  hasDeviceFeature(name: string): boolean {
+    return !this.#deviceLost && (this.#device?.features?.has(name) ?? false);
+  }
+
   /** What this backend can do (§62), read off the device at initialization. */
   get capabilities(): RendererCapabilities {
     return this.#capabilities;
@@ -1233,6 +1238,7 @@ export class WebgpuRenderer implements Renderer {
       "texture-compression-bc",
       "texture-compression-etc2",
       "texture-compression-astc",
+      "subgroups",
     ]) {
       if (adapter.features?.has(feature)) requiredFeatures.push(feature);
     }
