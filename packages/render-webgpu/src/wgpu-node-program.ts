@@ -586,7 +586,7 @@ function nodeExpression(
         return shaderIntegerLiteral(node.type, node.value, true);
       return node.value.length === 1
         ? wgslNumber(node.value[0])
-        : `${WGSL_TYPES[node.type]}(${node.value.map(wgslNumber).join(", ")})`;
+        : `${WGSL_TYPES[resultType]}(${node.value.map(wgslNumber).join(", ")})`;
     case "uniform":
       return uniformReadExpression(node.type, context.uniformSlots[node.name]);
     case "directionalShadow":

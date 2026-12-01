@@ -545,7 +545,9 @@ function emitLocals(
       graph.defines,
       selectedSun,
     );
-    out += `  ${analysis.nodeTypes[index]} n${String(index)} = ${expression};\n`;
+    const qualifier =
+      node.kind === "constant" && node.precision ? node.precision + "p " : "";
+    out += `  ${qualifier}${analysis.nodeTypes[index]} n${String(index)} = ${expression};\n`;
     if (
       stage === "fragment" &&
       graph.domain === "surface" &&
@@ -568,8 +570,8 @@ function emitUniformDeclarations(
       "layout(std140) uniform FourNodeUniforms {\n" +
       uniforms
         .map(
-          ({ name, type }) =>
-            `  ${type === "mat3" || type === "mat4" ? "mat4" : "vec4"} u_${name};\n`,
+          ({ name, type, precision }) =>
+            `  ${precision ? precision + "p " : ""}${type === "mat3" || type === "mat4" ? "mat4" : "vec4"} u_${name};\n`,
         )
         .join("") +
       "};\n"
@@ -583,7 +585,7 @@ function emitUniformDeclarations(
       continue;
     }
     seen.add(node.name);
-    out += `uniform ${uniformDeclarationType(node.type)} u_${node.name};\n`;
+    out += `uniform ${node.precision ? node.precision + "p " : ""}${uniformDeclarationType(node.type)} u_${node.name};\n`;
   }
   return out;
 }

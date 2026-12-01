@@ -3,6 +3,9 @@ import { loadProbe } from "./cube-background-check.js";
 
 declare global {
   interface Window {
+    typedShaderInputs(
+      gpu: boolean,
+    ): Promise<{ actual: number[]; original: number[] }[]>;
     uniformFlowProbe(
       gpu: boolean,
     ): Promise<{ actual: number[]; original: number[] }[]>;
@@ -27,6 +30,27 @@ declare global {
 }
 
 export function registerPackedShaderTest() {
+  test("all nine r187 NodeType inputs render after a native graph JSON round trip", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "typed-shader-input-page.mjs",
+      "[data-typed-shader-inputs='ready']",
+    );
+    const frames = await page.evaluate(
+      (gpu) => window.typedShaderInputs(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(frames).toHaveLength(2);
+    for (const [phase, frame] of frames.entries()) {
+      const expected = [13, 29, 37, 41, 31, 43, 59, 47, 5, 7].flatMap(
+        (value) => [value, value + phase, 0, 255],
+      );
+      expect(frame.original, "r187 offset " + phase).toEqual(expected);
+      expect(frame.actual, "fourJS offset " + phase).toEqual(expected);
+    }
+  });
   test("uniformFlow preserves implicit mip gradients and integer choices on alternating fragments", async ({
     page,
   }, info) => {

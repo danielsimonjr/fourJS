@@ -56,6 +56,12 @@ export type ShaderIntegerType = "uint" | "int" | `${"i" | "u"}vec${2 | 3 | 4}`;
 /** All types carried by a graph edge. */
 export type ShaderValueType = ShaderFloatType | ShaderIntegerType;
 
+/** A saved literal retains its input type. Boolean predicates use zero or one on graph edges. */
+export type ShaderInputType = ShaderValueType | "bool";
+
+/** Requested numeric precision. GLSL supports precision qualifiers and WGSL uses 32-bit values. */
+export type ShaderPrecision = "low" | "medium" | "high";
+
 /** Recognizes the integer graph types that require bit-preserving transport. */
 export function isShaderIntegerType(type: string): type is ShaderIntegerType {
   return type === "int" || type === "uint" || /^[iu]vec[234]$/.test(type);
@@ -245,12 +251,14 @@ export type ShaderTernaryOp =
 export type ShaderNode =
   | {
       readonly kind: "constant";
-      readonly type: ShaderValueType;
+      readonly type: ShaderInputType;
+      readonly precision?: ShaderPrecision;
       readonly value: readonly number[];
     }
   | {
       readonly kind: "uniform";
       readonly type: ShaderFloatType;
+      readonly precision?: ShaderPrecision;
       readonly name: string;
     }
   | {
@@ -476,6 +484,7 @@ export interface ShaderGraph {
 
 /** One uniform a compiled shader exposes (§60 "reflection metadata"). */
 export interface ShaderUniformReflection {
+  readonly precision?: ShaderPrecision;
   readonly name: string;
   readonly type: ShaderFloatType;
 }
@@ -1052,7 +1061,10 @@ function analyzeGraph(
   validateDefines(graph.defines);
   const defines = graph.defines;
   const types: ShaderValueType[] = [];
-  const uniformTypes = new Map<string, ShaderValueType>();
+  const uniformTypes = new Map<
+    string,
+    Extract<ShaderNode, { kind: "uniform" }>
+  >();
   const storageDeclarations = new Map<
     string,
     Extract<ShaderNode, { kind: "storage" }>
@@ -1060,8 +1072,23 @@ function analyzeGraph(
 
   for (let index = 0; index < nodes.length; index += 1) {
     const node = nodes[index];
+    if (
+      (node.kind === "constant" || node.kind === "uniform") &&
+      node.precision !== undefined &&
+      !["low", "medium", "high"].includes(node.precision)
+    )
+      refuse(index, "unknown shader input precision");
     switch (node.kind) {
       case "constant": {
+        if (node.type === "bool") {
+          if (
+            node.value.length !== 1 ||
+            (node.value[0] !== 0 && node.value[0] !== 1)
+          )
+            refuse(index, "a boolean input needs a single zero or one");
+          types.push("float");
+          break;
+        }
         const components = SHADER_VALUE_COMPONENTS[node.type];
         if (typeof components !== "number") {
           refuse(index, `unknown type ${JSON.stringify(node.type)}`);
@@ -1111,14 +1138,16 @@ function analyzeGraph(
           );
         }
         const declared = uniformTypes.get(node.name);
-        if (declared !== undefined && declared !== node.type) {
+        if (declared !== undefined && declared.type !== node.type) {
           refuse(
             index,
-            `uniform ${JSON.stringify(node.name)} is declared ${declared} ` +
+            `uniform ${JSON.stringify(node.name)} is declared ${declared.type} ` +
               `and ${node.type}; one name has one type`,
           );
         }
-        uniformTypes.set(node.name, node.type);
+        if (declared && declared.precision !== node.precision)
+          refuse(index, "one uniform name has one precision");
+        uniformTypes.set(node.name, node);
         types.push(node.type);
         break;
       }
@@ -1862,7 +1891,11 @@ function analyzeGraph(
     const node = nodes[index];
     if (node.kind === "uniform" && !seenUniforms.has(node.name)) {
       seenUniforms.add(node.name);
-      uniforms.push({ name: node.name, type: node.type });
+      uniforms.push({
+        name: node.name,
+        type: node.type,
+        ...(node.precision && { precision: node.precision }),
+      });
     } else if (node.kind === "texture" || node.kind === "textureSize") {
       const dimension = node.dimension ?? "2d";
       const integer = node.kind === "texture" ? node.integer : undefined;

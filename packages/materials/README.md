@@ -215,6 +215,10 @@ Use `builder.switchValue(selector, cases, otherwise)` for a multiway selection. 
 
 Use `value.compare("<=", limit).choose(whenTrue, whenFalse)` for runtime scalar conditions in surface or screen graphs. Comparisons support `<`, `<=`, `>`, `>=`, `==`, and `!=` and return numeric 1 or 0. Combine predicates with `and`, `or`, `xor` and `not`. Each accepts nonzero scalars as true and returns zero or one. Use `vector.any()` or `vector.all()` to reduce two to four numeric components to a scalar predicate. For component-wise vector comparisons, `vector.compareComponents(operator, rhs)` accepts a scalar or matching vector.
 
+Pass JavaScript booleans or native `Vector2`–`Vector4` and `Matrix2`–`Matrix4` instances to `builder.constant(value)`. The graph snapshots their components and records the literal input type. `builder.constant(false).choose(yes, no)` uses the usual zero-or-one graph predicate. For raw numeric data, `builder.constant(-12, { type: "int" })` preserves integer arithmetic and `builder.constant([1, 2, 3, 4], { type: "mat2" })` specifies a column-major matrix. An unannotated four-element array produces a vec4.
+
+Set `builder.uniform("gain", "float", "medium")` or `builder.constant(0.5, { precision: "low" })` to preserve a precision request in graph JSON. WebGL emits the requested precision for the literal or uniform, including uniform-block members. WebGPU uses 32-bit scalar and vector lanes.
+
 Both alternatives of `choose` are evaluated before the selection. Adjacent fragments can choose different implicit-LOD texture samples while each sample retains its texture-coordinate gradients. The alternatives can also be matching 32-bit integer scalars or vectors, preserving their bits through selection. This corresponds to r187’s `uniformFlow(select(...))`, which its MaterialX noise helpers use for scalar selection and conditional negation.
 
 Use `builder.viewport()` in a screen graph to read the active pass rectangle as physical x, y, width and height. With no destination rectangle the result is the full target extent at the origin.

@@ -131,7 +131,7 @@ function fieldExpression(
     value instanceof ShaderExpression
       ? value
       : isShaderIntegerType(type)
-        ? builder.integer(type, value)
+        ? builder.constant(value, { type })
         : type === "mat2"
           ? builder.mat2(value)
           : builder.expression(value);

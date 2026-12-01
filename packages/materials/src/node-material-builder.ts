@@ -22,6 +22,14 @@
  * `float` constants; arrays become vector constants.
  */
 
+import type {
+  Matrix2,
+  Matrix3,
+  Matrix4,
+  Vector2,
+  Vector3,
+  Vector4,
+} from "@fourjs/math";
 import { ShaderGraphError, ShaderStackTrace } from "./shader-diagnostics.js";
 import {
   MAX_SHADER_GRAPH_NODES,
@@ -35,6 +43,8 @@ import {
   type ShaderBinaryOp,
   type ShaderPackedOp,
   type ShaderIntegerType,
+  type ShaderInputType,
+  type ShaderPrecision,
   type ShaderFloatType,
   type ShaderComparisonOp,
   type ShaderTernaryOp,
@@ -55,7 +65,20 @@ import { integerSampleType, type MaterialTexture } from "./texture.js";
  * same builder, a number (a `float` constant), or an array of 2–4 numbers (a
  * vector constant).
  */
-export type ShaderOperand = ShaderExpression | number | readonly number[];
+export type ShaderOperand =
+  ShaderExpression | boolean | number | readonly number[];
+
+/** Literal values copied into a data-only shader graph. */
+export type ShaderInputValue =
+  | boolean
+  | number
+  | readonly number[]
+  | Vector2
+  | Vector3
+  | Vector4
+  | Matrix2
+  | Matrix3
+  | Matrix4;
 
 /** A per-iteration predicate authored from the current accumulator and zero-based index. */
 type FoldPredicate = (value: ShaderExpression, index: number) => ShaderOperand;
@@ -852,23 +875,51 @@ export class ShaderGraphBuilder {
     return graph;
   }
 
-  /**
-   * A constant. A number is a `float`; an array of 2–4 numbers is the
-   * matching vector; 9 or 16 numbers are `mat3`/`mat4` (column-major, as
-   * `Matrix4.elements` is laid out).
-   */
-  constant(value: number | readonly number[]): ShaderExpression {
-    if (typeof value === "number") {
-      return this.push({ kind: "constant", type: "float", value: [value] });
+  /** Snapshot a scalar, vector or column-major matrix, optionally specifying its input type and precision. */
+  constant(
+    value: ShaderInputValue,
+    options: {
+      readonly type?: ShaderInputType;
+      readonly precision?: ShaderPrecision;
+    } = {},
+  ): ShaderExpression {
+    const { precision } = options;
+    let type = options.type;
+    let components: readonly number[];
+    if (typeof value === "boolean") {
+      if (type !== undefined && type !== "bool")
+        throw new RangeError("A boolean shader input requires type bool.");
+      type = "bool";
+      components = [Number(value)];
+    } else {
+      if (type === "bool")
+        throw new RangeError("A bool shader input requires true or false.");
+      if (typeof value === "number") {
+        type ??= "float";
+        components = [value];
+      } else if ("elements" in value) {
+        type ??=
+          "isMatrix2" in value
+            ? "mat2"
+            : "isMatrix3" in value
+              ? "mat3"
+              : "mat4";
+        components = Array.from(value.elements);
+      } else {
+        components = "toArray" in value ? value.toArray() : [...value];
+        type ??= CONSTANT_TYPES.get(components.length);
+      }
     }
-    const type = CONSTANT_TYPES.get(value.length);
-    if (type === undefined) {
+    if (type === undefined)
       throw new RangeError(
-        `ShaderGraphBuilder.constant: no shader type has ` +
-          `${String(value.length)} components (§60, §85).`,
+        `ShaderGraphBuilder.constant: no shader type has ${String(components.length)} components (§60, §85).`,
       );
-    }
-    return this.push({ kind: "constant", type, value: [...value] });
+    return this.push({
+      kind: "constant",
+      type,
+      value: components,
+      ...(precision !== undefined && { precision }),
+    });
   }
 
   /** A column-major 2×2 matrix. Supply four scalars, two vec2 columns, a four-element array, or one diagonal scalar. */
@@ -883,7 +934,7 @@ export class ShaderGraphBuilder {
           value: [value, 0, 0, value],
         });
       if (!(value instanceof ShaderExpression))
-        return this.push({ kind: "constant", type: "mat2", value: [...value] });
+        return this.constant(value, { type: "mat2" });
       const type = this.typeOf(value);
       if (type === "mat2") return value;
       if (type === "float") return this.#compose("mat2", [value, 0, 0, value]);
@@ -924,8 +975,17 @@ export class ShaderGraphBuilder {
    * value lives on each `NodeMaterial` (`setUniform`) or, for a screen graph,
    * on the §70 pass (`GraphEffect.uniforms`).
    */
-  uniform(name: string, type: ShaderFloatType): ShaderExpression {
-    return this.push({ kind: "uniform", type, name });
+  uniform(
+    name: string,
+    type: ShaderFloatType,
+    precision?: ShaderPrecision,
+  ): ShaderExpression {
+    return this.push({
+      kind: "uniform",
+      type,
+      name,
+      ...(precision !== undefined && { precision }),
+    });
   }
 
   /** Reads a fixed table of like-typed shader values at a runtime index, truncated and clamped to its bounds. */
