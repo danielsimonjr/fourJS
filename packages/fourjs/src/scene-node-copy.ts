@@ -138,6 +138,8 @@ function copyLocalState(target: Node, source: Node): void {
   target.enabled = source.enabled;
   target.opacity = source.opacity;
   target.layers = source.layers;
+  if (source.hasCustomUp) target.up.copy(source.up);
+  else if (target.hasCustomUp) target.up.set(0, 1, 0);
   target.clip = source.clip;
   target.hitTestMode = source.hitTestMode;
   target.tags = new Set(source.tags);

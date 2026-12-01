@@ -38,7 +38,7 @@ import {
 } from "@fourjs/scene";
 
 import { threeInstanceExport, threeSkinBinding } from "./three-object-rigs.js";
-import { threeCameraLens } from "./three-camera-writer.js";
+import { threeCameraLens, threeNodeUp } from "./three-camera-writer.js";
 
 type Fields = Record<string, unknown>;
 
@@ -349,6 +349,7 @@ export function writeThreeObject(
       visible: node.visible,
       layers: node.layers,
       matrix: Array.from(node.transform.localMatrix.elements),
+      up: threeNodeUp(node),
       matrixAutoUpdate: node.transform.matrixAutoUpdate,
     };
     const clips =

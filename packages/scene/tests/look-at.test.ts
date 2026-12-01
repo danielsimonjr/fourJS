@@ -93,6 +93,50 @@ describe("Node.lookAt (§44/§47, R-36)", () => {
     expectVectorCloseTo(node.getWorldDirection(new Vector3()), 0, 0, -1);
   });
 
+  it("owns its mutable roll reference and an explicit override lasts one aim", () => {
+    const camera = new PerspectiveCamera();
+    const sibling = new PerspectiveCamera();
+    const target = new Vector3(2, -3, -4);
+    resetConstructionCount();
+    expect(camera.hasCustomUp).toBe(false);
+    expect(constructionCount()).toBe(0);
+    const up = camera.up;
+    expect(camera.up).toBe(up);
+    expect(constructionCount()).toBe(1);
+    up.set(0, 0, 1);
+    expect(camera.hasCustomUp).toBe(true);
+    expect(sibling.hasCustomUp).toBe(false);
+    expectVectorCloseTo(sibling.up, 0, 1, 0);
+    camera.lookAt(target);
+    const rolled = camera.rotation.clone();
+    camera.lookAt(target, AXIS_Y);
+    sibling.lookAt(target);
+    expect(camera.rotation.equals(sibling.rotation)).toBe(true);
+    expect(camera.rotation.equals(rolled)).toBe(false);
+    camera.lookAt(target);
+    expect(camera.rotation.equals(rolled)).toBe(true);
+    up.copy(AXIS_Y);
+    expect(camera.hasCustomUp).toBe(false);
+  });
+
+  it("refuses nonfinite aim or authored up without corrupting a previous rotation", () => {
+    const camera = new PerspectiveCamera();
+    const target = new Vector3(2, -3, -4);
+    camera.lookAt(target);
+    const before = camera.rotation.clone();
+    expect(() => camera.lookAt(new Vector3(Infinity, 1, 3))).toThrow(FourError);
+    for (const invalid of [
+      new Vector3(),
+      target,
+      new Vector3(0, Infinity, 1),
+    ]) {
+      camera.up.copy(invalid);
+      expect(() => camera.lookAt(target)).toThrow(FourError);
+      expect(camera.rotation.equals(before)).toBe(true);
+      expect(camera.lookAt(target, AXIS_Y)).toBe(camera);
+    }
+  });
+
   it("aims along each world axis", () => {
     const cases: readonly (readonly [number, number, number])[] = [
       [1, 0, 0],

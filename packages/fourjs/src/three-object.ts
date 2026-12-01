@@ -97,6 +97,10 @@ export interface ThreeObjectAsset {
 }
 function setTransform(node: Node, data: Doc) {
   const t = node.transform;
+  if (data.up !== undefined) {
+    const [x, y, z] = vector(data.up, 3);
+    if (x !== 0 || y !== 1 || z !== 0) node.up.set(x, y, z);
+  }
   if (data.pivot !== undefined) t.pivot.fromArray(vector(data.pivot, 3));
   if (data.matrix !== undefined) {
     const matrix = new Matrix4().fromArray(vector(data.matrix, 16));

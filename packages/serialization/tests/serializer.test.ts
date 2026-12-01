@@ -480,6 +480,41 @@ describe("instantiateScene", () => {
     expect(second).toEqual(first);
   });
 
+  it("preserves authored aiming up and restores world +Y for older documents", () => {
+    const serializers = registry();
+    const group = new Group();
+    const original = serializeScene(group, serializers);
+    expect(original.nodes[0].up).toBeUndefined();
+    const preconfigured = new Group();
+    preconfigured.up.set(2, 3, 4);
+    expect(
+      instantiateScene(original, serializers, {
+        nodeFactory: () => preconfigured,
+      }).hasCustomUp,
+    ).toBe(false);
+    group.up.set(0.25, 0, 2);
+    const document = serializeScene(group, serializers);
+    group.up.set(1, 0, 0);
+    expect(document.nodes[0].up).toEqual({ x: 0.25, y: 0, z: 2 });
+    const restored = instantiateScene(
+      decodeSceneDocument(encodeSceneDocument(document)),
+      serializers,
+    );
+    expect(restored.up.x).toBe(0.25);
+    expect(restored.up.y).toBe(0);
+    expect(restored.up.z).toBe(2);
+    const withUp = (up: unknown) => ({
+      ...original,
+      nodes: [{ ...original.nodes[0], up }],
+    });
+    expect(
+      validateSceneDocument(withUp({ x: 0, y: 1, z: 0 })).nodes[0].up,
+    ).toBeUndefined();
+    expect(() =>
+      validateSceneDocument(withUp({ x: 0, y: Infinity, z: 0 })),
+    ).toThrow();
+  });
+
   it("restores every transform bit for bit", () => {
     const serializers = registry();
     const original = buildScene();

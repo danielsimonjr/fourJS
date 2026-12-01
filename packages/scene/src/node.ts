@@ -292,6 +292,17 @@ export abstract class Node
 
   /** Local transform (§7). Never replaced — write into it. */
   readonly transform: Transform = new Transform();
+  #up?: Vector3;
+
+  /** Live world-space roll reference for lookAt. Each node starts with world +Y. */
+  get up(): Vector3 {
+    return (this.#up ??= WORLD_UP.clone());
+  }
+
+  /** Whether the node's up direction differs from world +Y, without materializing the default vector. */
+  get hasCustomUp(): boolean {
+    return this.#up !== undefined && !this.#up.equals(WORLD_UP);
+  }
 
   /** Composes this node's parent and local matrices for simulation, queries and interpolated rendering. */
   composeWorldMatrix(parent: Matrix4, local: Matrix4, out: Matrix4): Matrix4 {
@@ -584,7 +595,8 @@ export abstract class Node
    * Turns this node so that its **−Z axis points at `target`**, with its +Y
    * axis as close to `up` as the aim allows (§44/§47's orientation helper —
    * "aiming a camera or a light" without hand-composing quaternions). Returns
-   * `this`.
+   * `this`. An omitted `up` uses this node’s {@link Node.up}. An explicit
+   * argument overrides it for this call.
    *
    * ```ts
    * camera.position.set(0, 2, 6);
@@ -652,10 +664,11 @@ export abstract class Node
    * Allocates nothing: the aim, the world rotation, and the parent's rotation
    * live in module scratch.
    */
-  lookAt(target: Vector3, up: Vector3 = WORLD_UP): this {
+  lookAt(target: Vector3, up: Vector3 = this.#up ?? WORLD_UP): this {
     aimScratch.setFromMatrixPosition(resolveWorldTransform(this));
     aimScratch.subVectors(target, aimScratch);
-    if (!(aimScratch.lengthSq() > 0)) {
+    const aimLengthSq = aimScratch.lengthSq();
+    if (!(aimLengthSq > 0 && Number.isFinite(aimLengthSq))) {
       throw refuseLookAt(
         this,
         "the target coincides with the node's own world position, or is " +
@@ -666,7 +679,10 @@ export abstract class Node
     // up × aim vanishes exactly when `up` is zero or parallel to the aim —
     // the same test `Quaternion.setFromLookDirection` makes on the negated
     // aim, so a node never reaches that method's silent branch.
-    if (!(decomposeScratch.crossVectors(up, aimScratch).lengthSq() > 0)) {
+    const crossLengthSq = decomposeScratch
+      .crossVectors(up, aimScratch)
+      .lengthSq();
+    if (!(crossLengthSq > 0 && Number.isFinite(crossLengthSq))) {
       throw refuseLookAt(
         this,
         "`up` is zero, not finite, or parallel to the aim, so the roll is " +

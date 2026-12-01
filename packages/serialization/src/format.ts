@@ -199,6 +199,8 @@ export interface SceneNodeDocument {
   readonly visible?: boolean;
   /** Authored 32-bit scene layer mask, default 1. */
   readonly layers?: number;
+  /** World-space up direction used for aiming. Absent means (0, 1, 0). */
+  readonly up?: Vector3Document;
   /** Whether this node clips descendants, default false. */
   readonly clip?: boolean;
   /** Picking override, default null. */
@@ -573,6 +575,10 @@ function validateNode(
     if (authority !== DEFAULT_TRANSFORM_AUTHORITY) {
       canonical.transformAuthority = authority;
     }
+  }
+  if (record.up !== undefined) {
+    const up = validateVector3Document(record.up, `${path}.up`);
+    if (up.x !== 0 || up.y !== 1 || up.z !== 0) canonical.up = up;
   }
   if (record.layers !== undefined) {
     const mask = asFiniteNumber(record.layers, `${path}.layers`);
