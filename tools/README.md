@@ -11,9 +11,13 @@ ESLint, Prettier, TypeDoc, Vite, Changesets (choices recorded in `MEMORY.md`).
 
 The **Build, test, and checks** job shows **Skipped** when the CI workflow
 has already verified that revision. Open the CI run from the pull request's
-Checks tab to inspect its evidence. A full run has a successful static job,
-two successful package test and coverage shards, and four successful browser
-shards. On a prose-only pull request, the immutable ledger classification
+Checks tab to inspect its evidence. A full run has a successful static job
+and three successful runtime workers. The first two workers each run one
+browser lane, a coverage partition and the complementary plain package tests.
+The first also checks bundle size. The second runs the remaining root suites.
+The third runs browser lanes three and four with their original worker counts.
+Each runtime worker checks that every assigned step succeeded. On a
+prose-only pull request, the immutable ledger classification
 and the ledger formatting and documentation steps both pass, and the runtime
 jobs are skipped. An absent receipt, cancellation or failed worker runs the
 protected rejection job and prevents merging.

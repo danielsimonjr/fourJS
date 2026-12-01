@@ -44,10 +44,10 @@ jobs:
     if: >-
       always() && !inputs.release_verification && !(needs.work.result == 'success' &&
       ((github.event_name == 'pull_request' && needs.work.outputs.scope == 'success' &&
-      needs.work.outputs.prose == 'true' && needs.work.outputs.results == 'skipped,skipped,skipped') ||
+      needs.work.outputs.prose == 'true' && needs.work.outputs.results == 'skipped,skipped') ||
       (needs.work.outputs.prose != 'true' &&
       (needs.work.outputs.scope == 'success' || needs.work.outputs.scope == 'skipped') &&
-      needs.work.outputs.results == 'success,success,success')))
+      needs.work.outputs.verified == 'true' && needs.work.outputs.results == 'success,success')))
     runs-on: ubuntu-slim
     timeout-minutes: 5
     permissions:

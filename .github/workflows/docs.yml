@@ -12,6 +12,17 @@ name: Docs
 on:
   push:
     branches: [main]
+    # These files do not contribute to the published API, guides, examples or specification.
+    paths-ignore:
+      - .github/workflows/ci.yml
+      - .github/workflows/ci-work.yml
+      - .github/workflows/dependabot-bun-lock.yml
+      - .github/workflows/doc-gates.yml
+      - .github/workflows/release.yml
+      - .github/workflows/verify-release.yml
+      - tools/release-workflows.test.mjs
+      - docs/R187-TSL-ACCESSORS.md
+      - docs/R187-TSL-MATH-UTILITIES.md
   workflow_dispatch:
 
 permissions:
@@ -35,7 +46,7 @@ jobs:
     # bound should track how much the measurement is trusted, not a house number.
     timeout-minutes: 15
     env:
-      # Every example directory that has a main.ts. Named once, looped over
+      # Examples linked from the project site. Named once, looped over
       # twice. Nested flagships (`flagship/<demo>`) are taken as written —
       # the `vite build` path, `--base` and `mkdir -p` all accept a slash.
       # `--base=/four.js/examples/<name>/` is required: Pages hosts this
