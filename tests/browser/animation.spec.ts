@@ -817,6 +817,22 @@ function describeSpan(values: readonly number[]): string {
   return `${low.toFixed(3)} … ${high.toFixed(3)} (span ${(high - low).toFixed(3)})`;
 }
 
+// Each worker observes one complete, read-only sweep. Individual tests can
+// still run alone; no browser page or live error listener survives its test.
+let sweep:
+  { samples: readonly PublishedSample[]; errors: ErrorLog } | undefined;
+
+async function publishedSweep(page: Page) {
+  if (sweep) return sweep;
+  const { errors } = await openDrawnExample(page);
+  const samples = await watchPublishedCluster(
+    page,
+    (seen) => simulationSpan(seen) >= SWEEP_MINIMUM_SECONDS,
+  );
+  sweep = { samples, errors: [...errors] };
+  return sweep;
+}
+
 // --- tests ------------------------------------------------------------------
 
 test.describe.configure({ mode: "serial" });
@@ -825,11 +841,7 @@ test.describe("§107: authored animation reaches the screen", () => {
   test("the diamond's vector tween moves it, and its colour tween pulses", async ({
     page,
   }) => {
-    const { errors } = await openDrawnExample(page);
-    const samples = await watchPublishedCluster(
-      page,
-      (seen) => simulationSpan(seen) >= SWEEP_MINIMUM_SECONDS,
-    );
+    const { errors, samples } = await publishedSweep(page);
     expectUsableSweep(samples);
     expectBeaconPresent(samples);
 
@@ -879,11 +891,7 @@ test.describe("§107: authored animation reaches the screen", () => {
   test("the vane's clip turns it and its scale tween pops it", async ({
     page,
   }) => {
-    const { errors } = await openDrawnExample(page);
-    const samples = await watchPublishedCluster(
-      page,
-      (seen) => simulationSpan(seen) >= SWEEP_MINIMUM_SECONDS,
-    );
+    const { errors, samples } = await publishedSweep(page);
     expectUsableSweep(samples);
     expectVanePresent(samples);
 
@@ -913,11 +921,7 @@ test.describe("§107: authored animation reaches the screen", () => {
   test("the timeline's marker steps the vane through its palette", async ({
     page,
   }) => {
-    const { errors } = await openDrawnExample(page);
-    const samples = await watchPublishedCluster(
-      page,
-      (seen) => simulationSpan(seen) >= SWEEP_MINIMUM_SECONDS,
-    );
+    const { errors, samples } = await publishedSweep(page);
     expectUsableSweep(samples);
     expectVanePresent(samples);
 
