@@ -249,3 +249,22 @@ it("binds caller-owned vertex and instance buffers and skips an expired handle",
   expect(gl.deleteBuffer).not.toHaveBeenCalled();
   release();
 });
+
+it("draws missing indexed colors as white and handles authored RGBA", () => {
+  const { gl, create, record, item, sources, tint } = setup();
+  const binding = create([
+    { name: "color1", type: "vec4", rate: "vertex", vertexColor: true },
+  ]);
+  try {
+    expect(binding.draw(record, item)).toBeGreaterThan(0);
+    expect(gl.bufferData).toHaveBeenCalledWith(
+      GL.ARRAY_BUFFER,
+      new Float32Array(12).fill(1),
+      GL.STATIC_DRAW,
+    );
+    sources.set("color1", tint);
+    expect(binding.draw(record, item)).toBeGreaterThan(0);
+  } finally {
+    binding.dispose();
+  }
+});

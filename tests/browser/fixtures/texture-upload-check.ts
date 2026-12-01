@@ -1031,6 +1031,52 @@ export function registerTextureUploadTest(): void {
         );
     }
   });
+  test("typed buffer attributes and indexed vertex colors match r187 across stream edits", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "shader-buffer-attributes-page.mjs",
+      "[data-buffer-attributes='ready']",
+    );
+    type Sample = {
+      name: string;
+      phase: number;
+      x: number;
+      actual: number[];
+      expected: number[];
+    };
+    const samples = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            attributePropertiesProbe(gpu: boolean): Promise<Sample[]>;
+          }
+        ).attributePropertiesProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(samples).toHaveLength(216);
+    for (const s of samples)
+      expect(s.actual, [s.name, s.phase, s.x].join(" ")).toEqual(s.expected);
+    const value = (name: string, phase: number, x = 12) =>
+      samples.find((r) => r.name === name && r.phase === phase && r.x === x)!
+        .actual;
+    expect(value("vertexColor1", 0)).toEqual([255, 255, 255, 255]);
+    expect(value("vertexColor0", 0)).toEqual([255, 255, 255, 255]);
+    expect(value("vertexColor2", 1)).not.toEqual(value("vertexColor1", 1));
+    for (const factory of [
+      "bufferAttribute",
+      "dynamicBufferAttribute",
+      "instancedBufferAttribute",
+      "instancedDynamicBufferAttribute",
+    ])
+      for (const shape of ["float", "vec3", "mat3", "mat4"]) {
+        const name = factory + "-" + shape;
+        expect(value(name, 0)).not.toEqual(value(name, 1));
+        if (factory.startsWith("instanced"))
+          expect(value(name, 1, 19)).not.toEqual(value(name, 1, 44));
+      }
+  });
   test("matches Three light radiometry in imported mesh scenes", async ({
     page,
   }, info) => {

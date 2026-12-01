@@ -763,6 +763,21 @@ export class ShaderGraphBuilder {
     return this.push({ kind: "attribute", name });
   }
 
+  /** Mesh vertex color set. The primary stream and missing color sets default to opaque white. */
+  vertexColor(index = 0): ShaderExpression {
+    if (!Number.isSafeInteger(index) || index < 0)
+      throw new RangeError(
+        "A vertex color index must be a nonnegative safe integer.",
+      );
+    return this.push({
+      kind: "customAttribute",
+      name: "color" + index,
+      type: "vec4",
+      rate: "vertex",
+      vertexColor: true,
+    });
+  }
+
   /** Reads a geometry input as the declared scalar or vector on each vertex or instance. */
   customAttribute(
     name: string,

@@ -689,6 +689,30 @@ describe("GlNodeProgramCache", () => {
     expect(cache.programCount).toBe(2);
   });
 
+  it("keys otherwise identical GLSL by optional color and instance binding layout", () => {
+    const cache = new GlNodeProgramCache(createFakeGl());
+    const get = (rate: "vertex" | "instance", optional: boolean) =>
+      cache.acquire({
+        domain: "surface",
+        nodes: [
+          {
+            kind: "customAttribute",
+            name: "color1",
+            type: "vec4",
+            rate,
+            ...(optional && { vertexColor: true as const }),
+          },
+        ],
+        color: 0,
+      });
+    try {
+      expect(get("vertex", true)).not.toBe(get("vertex", false));
+      expect(get("instance", false)).not.toBe(get("vertex", false));
+      expect(cache.programCount).toBe(3);
+    } finally {
+      cache.dispose();
+    }
+  });
   it("latches a malformed graph as null with one §85 warning (§61)", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     try {

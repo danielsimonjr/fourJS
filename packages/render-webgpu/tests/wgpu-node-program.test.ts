@@ -879,6 +879,55 @@ describe("WgpuNodePipelineStore — programs and the frame buffer", () => {
     expect(gpu.countOf("buffer.destroy")).toBe(3);
   });
 
+  it("retains missing vertex-color storage across frames and retires it on source replacement", () => {
+    const { gpu, store, pass } = createStore();
+    const graph: ShaderGraph = {
+      domain: "surface",
+      nodes: [
+        {
+          kind: "customAttribute",
+          name: "color1",
+          type: "vec4",
+          rate: "vertex",
+          vertexColor: true,
+        },
+      ],
+      color: 0,
+    };
+    expect(emitShaderGraphWgsl(graph).code).toContain(
+      "input.attr_color_color1",
+    );
+    const color = {
+      itemSize: 4,
+      rate: "vertex",
+      count: 3,
+      array: new Float32Array(12),
+      version: 0,
+      toFloat32: () => new Float32Array(12),
+    };
+    let supplied = false;
+    const geometry = Object.assign(triangle(), {
+      getAttribute: () => (supplied ? color : undefined),
+    });
+    const item = nodeItem(geometry, new TestNodeMaterial(graph));
+    const draw = () => {
+      store.beginFrame([item], 1);
+      store.draw(pass, item as never, frameState());
+      store.endFrame();
+    };
+    try {
+      draw();
+      draw();
+      expect(gpu.countOf("pass.draw")).toBe(2);
+      expect(gpu.countOf("buffer.destroy")).toBe(0);
+      supplied = true;
+      draw();
+      expect(gpu.countOf("pass.draw")).toBe(3);
+      expect(gpu.countOf("buffer.destroy")).toBe(1);
+    } finally {
+      store.dispose();
+    }
+  });
   it("records one draw: pipeline, dynamic offset, streams, packed block", () => {
     const { gpu, store, pass } = createStore();
     const material = new TestNodeMaterial(displacedGraph());
