@@ -1226,6 +1226,19 @@ export function registerCubeBackgroundTest(): void {
       expect(new Set(frames[0].actual).size).toBeGreaterThan(4);
     }
   });
+  test("scalar shader mix endpoints broadcast to per-component weights like r187", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "shader-mat2-page.ts", "[data-shader-mat2='ready']");
+    const frames = await page.evaluate(
+      (gpu) => window.shaderMat2Probe(gpu, "mix-endpoints"),
+      info.project.name === "webgpu",
+    );
+    for (const { actual, expected } of frames) {
+      expect(actual).toEqual(expected);
+      expect(new Set(actual).size).toBeGreaterThan(4);
+    }
+  });
   test("four shaping curves match r187 MathUtils across the gain midpoint and sinc peak", async ({
     page,
   }, info) => {

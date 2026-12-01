@@ -59,6 +59,8 @@ import {
   spritesheetUV,
   equirectUV,
   equirectDirection,
+  mix,
+  mixElement,
   sinh,
   cosh,
   tanh,
@@ -107,6 +109,7 @@ async function probe(
     | "range"
     | "packing"
     | "waves"
+    | "mix-endpoints"
     | "hyperbolic"
     | "inverse-hyperbolic"
     | "curves"
@@ -298,6 +301,20 @@ async function probe(
         ? vec3(sinh(x), cosh(x).sub(1), tanh(x))
         : vec3(asinh(x), acosh(x.add(2)), atanh(x));
     mat.fragmentNode = vec4(values.mul(0.25).add(0.5), 1);
+  }
+  if (runtimeSelect === "mix-endpoints") {
+    const x = uv().x,
+      t = vec2(x, gate.mul(0.25).add(0.25));
+    // r187 accepts vector weights. Its mixElement declaration only lists scalar weights.
+    const vectorMixElement = mixElement as unknown as (
+      weight: typeof t,
+      a: number,
+      b: number,
+    ) => THREE.Node<"vec2">;
+    mat.fragmentNode = vec4(
+      mix(0.125, vec2(0.875, 0.625), t),
+      vectorMixElement(t, 0.75, 0.25),
+    );
   }
   if (runtimeSelect === "curves") {
     const x = uv().x.sub(0.125),
@@ -561,6 +578,14 @@ async function probe(
                 b.unary("atanh", x),
               );
         b.output.color = b.vec4(values.multiply(0.25).add(0.5), 1);
+      }
+      if (runtimeSelect === "mix-endpoints") {
+        const x = b.uv().swizzle("x"),
+          t = b.vec2(x, b.uniform("gate", "float").multiply(0.25).add(0.25));
+        b.output.color = b.vec4(
+          b.mix(0.125, b.vec2(0.875, 0.625), t),
+          b.mix(0.75, 0.25, t),
+        );
       }
       if (runtimeSelect === "curves") {
         const x = b.uv().swizzle("x").subtract(0.125),
