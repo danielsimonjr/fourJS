@@ -82,6 +82,24 @@ test("routes eligible main pushes through full CI once and preserves the standal
       "ci-work-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}",
     "cancel-in-progress": "${{ github.event_name == 'pull_request' }}",
   });
+  assert.equal(
+    ci.jobs.work.with.release_verification,
+    "${{ inputs.release_verification || false }}",
+  );
+  assert.deepEqual(Object.keys(work.jobs).sort(), [
+    "browser",
+    "checks",
+    "coverage",
+    "scope",
+    "unit",
+  ]);
+  const outputs = work.on.workflow_call.outputs;
+  assert.equal(outputs.scope.value, "${{ jobs.scope.result }}");
+  assert.equal(outputs.prose.value, "${{ jobs.scope.outputs.prose }}");
+  assert.equal(
+    outputs.results.value,
+    "${{ format('{0},{1},{2},{3}', jobs.checks.result, jobs.unit.result, jobs.coverage.result, jobs.browser.result) }}",
+  );
   assert.deepEqual(ci.jobs.ci.steps.at(-1).env, {
     WORK: "${{ needs.work.result }}",
     SCOPE: "${{ needs.work.outputs.scope }}",
