@@ -17,6 +17,9 @@ const unary = new Set([
   "ceil",
   "cos",
   "degrees",
+  "dFdx",
+  "dFdy",
+  "fwidth",
   "exp",
   "exp2",
   "floor",
@@ -26,6 +29,8 @@ const unary = new Set([
   "log2",
   "normalize",
   "radians",
+  "round",
+  "trunc",
   "sign",
   "sin",
   "sqrt",
@@ -160,6 +165,21 @@ export function transpileGlsl(source) {
     }
     if (unary.has(name) && args.length === 1)
       return builder.unary(name, args[0]);
+    if (name === "inversesqrt" && args.length === 1)
+      return args[0].inverseSqrt();
+    if (name === "atan" && args.length === 2) return args[0].atan2(args[1]);
+    if ((name === "faceforward" || name === "refract") && args.length === 3) {
+      // WGSL geometric builtins require vector operands; extend GLSL scalars along X.
+      const scalar = builder.typeOf(args[0]) === "float";
+      const geometric = (arg) => (scalar ? builder.vec2(arg, 0) : arg);
+      const a = geometric(args[0]),
+        b = geometric(args[1]);
+      const result =
+        name === "faceforward"
+          ? a.faceForward(b, geometric(args[2]))
+          : a.refract(b, args[2]);
+      return scalar ? result.swizzle("x") : result;
+    }
     if (binary.has(name) && args.length === 2)
       return builder.binary(name, ...args);
     if (name === "mix" && args.length === 3) return builder.mix(...args);
