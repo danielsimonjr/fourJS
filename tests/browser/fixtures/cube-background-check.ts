@@ -85,9 +85,7 @@ export function registerCubeBackgroundTest(): void {
       (gpu) =>
         (
           window as unknown as {
-            shaderPlanarCaptureProbe(
-              gpu: boolean,
-            ): Promise<
+            shaderPlanarCaptureProbe(gpu: boolean): Promise<
               {
                 width: number;
                 height: number;
