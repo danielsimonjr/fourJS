@@ -10,6 +10,11 @@ import {
   cameraFar,
   cameraIndex,
   cameraViewport,
+  positionLocal,
+  reflectView,
+  refractView,
+  reflectVector,
+  refractVector,
   vec4,
   vec3,
   float,
@@ -77,6 +82,49 @@ function move(pair, x, y, z) {
   pair.ref.updateMatrixWorld();
 }
 
+const environmentNodes = {
+  reflectView,
+  refractView,
+  reflectWorld: reflectVector,
+  refractWorld: refractVector,
+};
+
+function environmentMaterial(member, custom) {
+  const b = new NodeMaterialBuilder();
+  const ref = new T.MeshStandardNodeMaterial();
+  ref.side = T.DoubleSide;
+  const refract = member.startsWith("refract");
+  const normal = [0.49, -0.34, 0.71];
+  const offset = [0.13, -0.08, 0.24];
+  if (custom) {
+    ref.normalNode = vec3(...normal).normalize();
+    ref.positionNode = positionLocal.add(vec3(...offset));
+    b.output.positionOffset = b.constant(offset);
+  }
+  const ray = b.cubeDirection(
+    refract ? b.uniform("eta", "float") : undefined,
+    member.endsWith("World") ? "world" : "view",
+    custom
+      ? {
+          position: b.attribute("position").add(offset),
+          // Normalizing a small nonzero shading normal preserves its direction.
+          normalView: b.constant(normal).multiply(1e-13),
+        }
+      : {},
+  );
+  b.output.color = b.vec4(ray.multiply(0.4).add(0.5), 1);
+  // r187 normalizes its world refraction vector even when refractView is zero.
+  // Its normalized zero is undefined, so use the defined view-space TIR sentinel.
+  const expected =
+    member === "refractWorld"
+      ? refractView.length().greaterThan(0).select(refractVector, vec3(0))
+      : environmentNodes[member];
+  ref.fragmentNode = vec4(expected.mul(0.4).add(0.5), 1);
+  const native = b.build(refract ? { uniforms: { eta: 0.8 } } : {});
+  native.side = "double";
+  return { native, ref, member, column: Number(custom), refract };
+}
+
 function material(member, column) {
   const b = new NodeMaterialBuilder(),
     live = new ShaderCameraBindings(b),
@@ -113,7 +161,7 @@ function material(member, column) {
   return { native, ref, member, column };
 }
 
-window.cameraShaderProbe = async (gpu, reversed) => {
+window.cameraShaderProbe = async (gpu, reversed, environment = false) => {
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const renderer = gpu ? new WebgpuRenderer() : new WebglRenderer();
@@ -149,31 +197,52 @@ window.cameraShaderProbe = async (gpu, reversed) => {
     rs.add(pair.ref);
   }
   const materials = [];
-  for (const name of [
-    "projection",
-    "inverseProjection",
-    "view",
-    "world",
-    "normal",
-    "position",
-    "planes",
-    "viewport",
-  ])
-    for (
-      let col = 0;
-      col <
-      (["position", "planes", "viewport"].includes(name)
-        ? 1
-        : name === "normal"
-          ? 3
-          : 4);
-      col++
-    )
-      materials.push(material(name, col));
+  if (environment) {
+    for (const member of Object.keys(environmentNodes))
+      for (const custom of [false, true])
+        materials.push(environmentMaterial(member, custom));
+  } else
+    for (const name of [
+      "projection",
+      "inverseProjection",
+      "view",
+      "world",
+      "normal",
+      "position",
+      "planes",
+      "viewport",
+    ])
+      for (
+        let col = 0;
+        col <
+        (["position", "planes", "viewport"].includes(name)
+          ? 1
+          : name === "normal"
+            ? 3
+            : 4);
+        col++
+      )
+        materials.push(material(name, col));
   const mesh = new Mesh(geo, materials[0].native),
     rm = new T.Mesh(rg, materials[0].ref);
   scene.add(mesh);
   rs.add(rm);
+  if (environment) {
+    const normal = new T.Vector3(0.41, -0.24, 0.89).normalize();
+    for (let i = 0; i < geo.normals.length; i += 3) {
+      geo.normals.set(normal.toArray(), i);
+      rg.attributes.normal.setXYZ(i / 3, normal.x, normal.y, normal.z);
+    }
+    rm.rotation.set(0.13, -0.29, 0.23);
+    mesh.rotation.set(
+      rm.quaternion.x,
+      rm.quaternion.y,
+      rm.quaternion.z,
+      rm.quaternion.w,
+    );
+    mesh.scale.set(1.3, 0.8, 0.7);
+    rm.scale.set(1.3, 0.8, 0.7);
+  }
   const rows = [];
   try {
     for (const mode of [
@@ -182,6 +251,7 @@ window.cameraShaderProbe = async (gpu, reversed) => {
       "orthographic",
       "array",
       "per-eye",
+      ...(environment ? ["back"] : []),
     ]) {
       let views, rc;
       if (mode === "array" || mode === "per-eye") {
@@ -201,7 +271,7 @@ window.cameraShaderProbe = async (gpu, reversed) => {
           pair,
           mode === "moved" ? 1.2 : -0.6,
           mode === "moved" ? -0.8 : 0.4,
-          mode === "orthographic" ? 4.1 : 3.4,
+          mode === "orthographic" ? 4.1 : mode === "back" ? -3.4 : 3.4,
         );
         if (mode === "moved") {
           pair.native.near = pair.ref.near = 0.75;
@@ -215,8 +285,16 @@ window.cameraShaderProbe = async (gpu, reversed) => {
         views = [createFullscreenViewport(pair.native)];
         rc = pair.ref;
       }
+      if (environment)
+        views = views.map((view) => ({ ...view, clearColor: [0, 0, 0, 0] }));
       resolveWorldTransforms(scene);
       for (const mat of materials) {
+        if (mat.refract) {
+          const eta =
+            mode === "orthographic" ? 1.8 : mode === "moved" ? 0.48 : 0.86;
+          mat.native.setUniform("eta", eta);
+          mat.ref.refractionRatio = eta;
+        }
         mesh.material = mat.native;
         rm.material = mat.ref;
         if (mode !== "per-eye")
@@ -230,12 +308,16 @@ window.cameraShaderProbe = async (gpu, reversed) => {
           width,
           height,
         );
-        const points = views.length === 2 ? [8, 24] : [16],
+        const capture = () =>
+          renderer.readPixels(target).then((bytes) => new Uint8Array(bytes));
+        const sharedFrame = mode === "per-eye" ? null : await capture();
+        const points =
+            views.length === 2 ? [8, 24] : environment ? [11, 16, 22] : [16],
           results = [];
         for (const [eye, x] of points.entries()) {
           if (mode === "per-eye")
             renderer.render(scene, [views[eye]], undefined, target);
-          const a = new Uint8Array(await renderer.readPixels(target));
+          const a = sharedFrame ?? (await capture());
           const ai = (x + 2 * width) * 4,
             ei = (x + (gpu ? height - 3 : 2) * width) * 4;
           results.push({

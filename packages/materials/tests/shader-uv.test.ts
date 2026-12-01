@@ -137,6 +137,26 @@ it("restores coordinate overrides after nested builders and errors", () => {
   expect(b.sample((uv) => uv, nested).nodeId).toBe(nested.nodeId);
 });
 
+it("uses an authored surface position and view-space shading normal for cube directions", () => {
+  const b = new ShaderGraphBuilder("surface");
+  const position = b.uniform("displaced", "vec3");
+  const normalView = b.uniform("shading", "vec3");
+  const ray = b.cubeDirection(0.83, "world", { position, normalView });
+  b.output.color = b.vec4(ray, 1);
+  const { nodes } = b.graph();
+  expect(nodes.some((node) => node.kind === "faceDirection")).toBe(false);
+  expect(nodes.some((n) => n.kind === "ternary" && n.op === "refract")).toBe(
+    true,
+  );
+  expect(
+    nodes.some(
+      (n) =>
+        n.kind === "attribute" &&
+        (n.name === "normal" || n.name === "position"),
+    ),
+  ).toBe(false);
+});
+
 it("uses surface reflection for unqualified cube lookups and preserves authored directions", () => {
   const b = new ShaderGraphBuilder("surface");
   const explicit = b.constant([0, 0, 1]);
