@@ -343,6 +343,7 @@ export type { PlyAsset, PlyLoaderOptions, PlyPropertyArray } from "./ply.js";
 export {
   createRgbeLoader,
   type RgbeAsset,
+  type RgbeLoader,
   type RgbeLoaderOptions,
 } from "./rgbe.js";
 export {

@@ -155,7 +155,9 @@ Tests compare every voxel of 27 r187 `Volume.extractPerpendicularPlane` results 
 
 TTFLoader outline conversion is available through [the optional OpenType typeface entry point](../../packages/text/src/opentype.ts). The HarfBuzz path listed above provides shaped glyph geometry. The [r187 comparison](../../packages/text/tests/opentype-typeface.test.mjs) covers TrueType and CFF outlines, advances, multiline layout and reversed contours.
 
-HDRLoader and RGBELoader share the Radiance decoder. USDZLoader delegates to USDLoader in r187. HDRCubeTextureLoader maps to createCubeTextureLoader with format rgbe. Its fixture loads six real Radiance files in both implementations and compares every face texel. [Six-URL cube tests](../../packages/fourjs/tests/cube-texture-loader.test.mjs) TTF maps to native HarfBuzz glyph outlines and text layout. FontLoader maps to TypefaceFont JSON. [Font outline tests](../../packages/text/tests/harfbuzz.test.ts)
+HDRLoader and RGBELoader share the Radiance decoder. `createRgbeLoader({ sampleType: "half" }).parse(buffer)` returns packed half-precision RGBA samples, including saturation at 65,504. The default float32 path matches each r187 sample exactly after row orientation. FourJS rounds binary16 to nearest even, and r187 truncates. All 8,192 samples from two real Radiance scanlines agree to within one half-precision step. [Radiance precision comparison](../../packages/assets/tests/rgbe-precision.test.mjs)
+
+USDZLoader delegates to USDLoader in r187. HDRCubeTextureLoader maps to createCubeTextureLoader with format rgbe. Its fixture loads six real Radiance files in both implementations and compares every face texel. [Six-URL cube tests](../../packages/fourjs/tests/cube-texture-loader.test.mjs) TTF maps to native HarfBuzz glyph outlines and text layout. FontLoader maps to TypefaceFont JSON. [Font outline tests](../../packages/text/tests/harfbuzz.test.ts)
 
 The MaterialX operator set, dependency-injected decoders such as Rhino and Draco, and USD composition each have their own supported subsets. [Assets guide](../../packages/assets/README.md)
 

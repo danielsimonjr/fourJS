@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-01 — Radiance texture storage
+
+- Decode in-memory HDR images and six-face Radiance environments directly into float32 or packed binary16 samples.
+
 ### 2026-12-01 — model resource loading
 
 - Parse decoded COLLADA XML into mesh draws, scene data or textured native scene instances. KMZ loaders also accept in-memory archives and retain their images for later reads.

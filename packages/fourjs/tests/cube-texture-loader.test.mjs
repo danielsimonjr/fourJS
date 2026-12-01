@@ -86,7 +86,13 @@ it("reconstructs six real Radiance files with the same HDR texels as Three.HDRCu
         manager,
         hdrUrls,
       );
+    const packed = await createCubeTextureLoader({
+      format: "rgbe",
+      sampleType: "half",
+      maximumDecodedBytes: 32,
+    })(manager, hdrUrls);
     try {
+      expect(packed.data).toEqual(native.data);
       expect(native.format).toBe("rgba16float");
       expect(native.colorSpace).toBe("linear");
       expect(native.mipmaps).toBe(false);
@@ -104,6 +110,7 @@ it("reconstructs six real Radiance files with the same HDR texels as Three.HDRCu
         ),
       ).toBe(65504);
     } finally {
+      packed.dispose();
       reference.images.forEach((t) => t.dispose());
       reference.dispose();
       native.dispose();
