@@ -93,6 +93,9 @@ export interface Checksum {
    */
   addFloat(x: number): void;
 
+  /** Absorb UTF-16 code units in order, using the same numeric encoding as addFloats. */
+  addText(text: string): void;
+
   /**
    * Absorbs every value of `xs` in iteration order.
    *
@@ -188,6 +191,10 @@ export function createChecksum(): Checksum {
     addFloat(x: number): void {
       state = absorbQuantized(state, quantize(x));
     },
+    addText(text: string): void {
+      for (let i = 0; i < text.length; i++)
+        state = absorbQuantized(state, text.charCodeAt(i) * QUANTIZATION_SCALE);
+    },
     addFloats(xs: Iterable<number>): void {
       for (const x of xs) {
         state = absorbQuantized(state, quantize(x));
@@ -212,5 +219,12 @@ export function createChecksum(): Checksum {
 export function hashFloats(xs: Iterable<number>): number {
   const checksum = createChecksum();
   checksum.addFloats(xs);
+  return checksum.digest();
+}
+
+/** Digest a string’s UTF-16 code units in order, preserving unpaired surrogates. */
+export function hashText(text: string): number {
+  const checksum = createChecksum();
+  checksum.addText(text);
   return checksum.digest();
 }

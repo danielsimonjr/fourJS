@@ -5112,6 +5112,8 @@ magnitude-preserving direction transforms for ray picking.
 
 - 2026-12-01 — The [r187 class method index](docs/R187-METHOD-EVIDENCE.md) traces original test calls to the declaring class. Review the native assertion and its runtime result before assigning behavior credit.
 
+- 2026-12-01 — Text diagnostics use the same UTF-16 code-unit sequence and quantized numeric checksum as other fourJS inputs. Serialized hash values are engine-specific. [Shader authoring guide](docs/guides/custom-shaders.md#inspecting-types-and-composing-calls)
+
 - 2026-12-01 — Count each exported TSL spelling once on its own entry point. The four original inventories contain 526 of the 819 spellings. Presence in a fixture requires further verification before crediting behavior.
 
 - 2026-12-01 — A point or spot light can use a zero decay exponent while retaining a distance cutoff. The native punctual light block supplies the authored exponent to graph-based materials on both renderers. [Lighting responses](packages/materials/README.md)

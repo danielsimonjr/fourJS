@@ -1,5 +1,10 @@
 import { planeGeometry } from "@fourjs/geometry";
-import { NodeMaterialBuilder, overrideShaderInputs } from "@fourjs/materials";
+import {
+  NodeMaterialBuilder,
+  ShaderFunction,
+  mergeShaderInputContexts,
+  overrideShaderInputs,
+} from "@fourjs/materials";
 import { Mesh, RenderTarget, Texture } from "@fourjs/render";
 import {
   registerNodeMaterialPipeline,
@@ -18,6 +23,8 @@ import {
 import * as T from "three/webgpu";
 import {
   context,
+  Fn,
+  mergeContext,
   overrideNode,
   overrideNodes,
   texture,
@@ -88,7 +95,60 @@ function overrideExpression(mode, refPhase) {
   return [b.build(), reference];
 }
 
-window.shaderInputContextProbe = async (gpu) => {
+function layeredArguments(refPhase) {
+  const definition = new NodeMaterialBuilder();
+  const left = definition.uniform("left", "float"),
+    right = definition.uniform("right", "float");
+  const result = left.add(right.multiply(2));
+  definition.output.color = definition.vec4(result, 0, 0, 1);
+  const blend = new ShaderFunction({
+    name: "blend",
+    parameters: ["left", "right"],
+    graph: definition.graph(),
+    result: result.nodeId,
+  });
+  const source = new NodeMaterialBuilder(),
+    x = source.constant(0.1),
+    y = source.constant(0.2);
+  source.output.color = source.vec4(
+    blend.call(source, { right: y, left: x }),
+    x,
+    y,
+    1,
+  );
+  const graph = source.graph(),
+    b = new NodeMaterialBuilder(),
+    phase = b.uniform("phase", "float");
+  const scope = mergeShaderInputContexts(
+    {
+      overrides: new Map([
+        [x.nodeId, phase],
+        [y.nodeId, b.constant(1)],
+      ]),
+    },
+    { overrides: new Map([[y.nodeId, phase.multiply(0.5)]]) },
+  );
+  b.output.color = overrideShaderInputs(b, graph, graph.color, scope);
+  const refBlend = Fn(({ left, right }) => left.add(right.mul(2)));
+  const rx = uniform(0.1),
+    ry = uniform(0.2);
+  const refScope = mergeContext(
+    {
+      overrideNodes: new Map([
+        [rx, () => refPhase],
+        [ry, () => 1],
+      ]),
+    },
+    { overrideNodes: new Map([[ry, () => refPhase.mul(0.5)]]) },
+  );
+  const original = vec4(refBlend({ right: ry, left: rx }), rx, ry, 1);
+  return [
+    b.build(),
+    new T.OverrideContextNode(refScope.overrideNodes, original),
+  ];
+}
+
+window.shaderInputContextProbe = async (gpu, utilities = false) => {
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const native = gpu ? new WebgpuRenderer() : new WebglRenderer();
@@ -122,18 +182,22 @@ window.shaderInputContextProbe = async (gpu) => {
     await native.initialize({ canvas: document.createElement("canvas") });
     await ref.init();
     ref.setRenderTarget(rt);
-    for (const mode of [
-      "context",
-      "ContextNode",
-      "overrideNode",
-      "overrideNodes",
-      "OverrideContextNode",
-    ]) {
+    for (const mode of utilities
+      ? ["layered"]
+      : [
+          "context",
+          "ContextNode",
+          "overrideNode",
+          "overrideNodes",
+          "OverrideContextNode",
+        ]) {
       const scope = mode === "context" || mode === "ContextNode";
       const refPhase = uniform(0);
-      const [material, refOutput] = scope
-        ? sampleContext(mode, map, refMap, refPhase)
-        : overrideExpression(mode, refPhase);
+      const [material, refOutput] = utilities
+        ? layeredArguments(refPhase)
+        : scope
+          ? sampleContext(mode, map, refMap, refPhase)
+          : overrideExpression(mode, refPhase);
       const rm = new T.MeshBasicNodeMaterial();
       rm.fragmentNode = refOutput;
       const scene = new Scene(),
@@ -154,13 +218,15 @@ window.shaderInputContextProbe = async (gpu) => {
             target,
           );
           ref.render(referenceScene, rc);
-          const expected = scope
-            ? [pass ? 160 : 32, 160, pass ? 224 : 80, 255]
-            : mode === "overrideNode"
-              ? [n + 40, n + 16, 24, 255]
-              : mode === "overrideNodes"
-                ? [n * 1.5, n, n / 2, 255]
-                : [n * 2, 16, 24, 255];
+          const expected = utilities
+            ? [n * 2, n, n / 2, 255]
+            : scope
+              ? [pass ? 160 : 32, 160, pass ? 224 : 80, 255]
+              : mode === "overrideNode"
+                ? [n + 40, n + 16, 24, 255]
+                : mode === "overrideNodes"
+                  ? [n * 1.5, n, n / 2, 255]
+                  : [n * 2, 16, 24, 255];
           const actual = new Uint8Array(await native.readPixels(target));
           const reference = await ref.readRenderTargetPixelsAsync(
             rt,

@@ -1,3 +1,4 @@
+import type { ShaderValueType } from "./shader-graph.js";
 /**
  * The read surface of a texture as a **material** and a rendering backend see
  * it (§77) — implemented by `@fourjs/render`'s `Texture`.
@@ -285,4 +286,26 @@ export function integerSampleType(
   if (format === "rgba8sint") return "sint";
   if (format === "rgba8uint" || format === "r32uint") return "uint";
   return undefined;
+}
+
+/** Native shader value carried by the stored texel channels, before sampler expansion to RGBA. */
+export function shaderTextureValueType({
+  format = "rgba8unorm",
+}: Pick<MaterialTexture, "format">): ShaderValueType {
+  if (format.startsWith("depth")) return "float";
+  const packed = /^(?:bc[456]h?-|eac-|etc2-)(rg?b?)/.exec(format);
+  const layout = /^(bgra|rgba|rgb|rg|r)\d/.exec(format)?.[1];
+  const channels = /^(?:rgb10a2|etc2-rgb8a1|etc2-rgba)/.test(format)
+    ? 4
+    : format === "rg11b10ufloat"
+      ? 3
+      : ((layout ?? packed?.[1])?.length ?? 4);
+  const integer = format.endsWith("uint")
+    ? "u"
+    : format.endsWith("sint")
+      ? "i"
+      : "";
+  if (channels === 1)
+    return integer === "u" ? "uint" : integer === "i" ? "int" : "float";
+  return `${integer}vec${channels}` as ShaderValueType;
 }

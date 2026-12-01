@@ -195,9 +195,38 @@ export class ShaderFunction {
    */
   call(
     builder: ShaderGraphBuilder,
+    named: Readonly<Record<string, ShaderOperand>>,
+  ): ShaderExpression;
+  call(
+    builder: ShaderGraphBuilder,
     ...operands: readonly ShaderOperand[]
+  ): ShaderExpression;
+  call(
+    builder: ShaderGraphBuilder,
+    ...arguments_: readonly (
+      ShaderOperand | Readonly<Record<string, ShaderOperand>>
+    )[]
   ): ShaderExpression {
     const { graph, parameters, result } = this.definition;
+    const first = arguments_[0];
+    let operands: readonly ShaderOperand[];
+    if (isNamedShaderArgument(first)) {
+      if (
+        arguments_.length !== 1 ||
+        Object.keys(first).length !== parameters.length ||
+        parameters.some((name) => !Object.hasOwn(first, name))
+      )
+        throw new RangeError(
+          "ShaderFunction: named arguments must match the declared parameters.",
+        );
+      operands = parameters.map((name) => first[name]);
+    } else {
+      if (arguments_.some(isNamedShaderArgument))
+        throw new RangeError(
+          "ShaderFunction: use either named or positional arguments.",
+        );
+      operands = arguments_ as readonly ShaderOperand[];
+    }
     if (graph.domain !== builder.domain) {
       throw new RangeError(
         "ShaderFunction: function and caller domains must match.",
@@ -246,6 +275,18 @@ export class ShaderFunction {
     calls.set(key, expression);
     return expression;
   }
+}
+
+/** Maps ordinary records to named arguments; vectors, expressions and numeric arrays remain positional. */
+function isNamedShaderArgument(
+  value: unknown,
+): value is Readonly<Record<string, ShaderOperand>> {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    (Object.getPrototypeOf(value) === Object.prototype ||
+      Object.getPrototypeOf(value) === null)
+  );
 }
 
 /** Applies the scalar and vector conversions of an overloaded function call. */

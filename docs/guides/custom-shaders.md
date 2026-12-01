@@ -319,6 +319,14 @@ module map. WebGL compilation errors include these maps in their context.
 `WgpuNodePipelineStore.compilationErrors` retains mapped asynchronous WebGPU
 compiler errors; development warnings include the affected graph nodes.
 
+### Inspecting types and composing calls
+
+Use `shaderTypeForWidth` to infer a float, vector or matrix from a literal’s component count. Four components default to a vector. An explicit `mat2` still selects a 2×2 matrix. `shaderTextureValueType(texture)` reports the stored channel type, such as `float` for R8, `vec2` for RG8 or `ivec4` for signed RGBA. The texture inspector uses it to display single-channel textures in grayscale. The renderer’s format and sampling capabilities determine which resources it can upload. [Type comparisons](../../packages/materials/tests/shader-node-utilities.test.mjs)
+
+A shader function accepts positional operands or one record keyed by its declared parameter names. `fn.call(builder, { right, left })` binds each value by name regardless of insertion order. To specialize an existing graph, pass a merged scope to `overrideShaderInputs`. `mergeShaderInputContexts(outer, inner)` retains substitutions and compile-time switches from both scopes. The inner scope wins where a node ID or switch name repeats. [Rendered comparison](../../tests/browser/fixtures/shader-input-context-page.mjs)
+
+For reproducible diagnostics, `hashText` from `@fourjs/diagnostics` hashes ordered UTF-16 code units using the same checksum as `hashFloats`. Incremental checksums accept mixed text and numbers with `addText` and `addFloats`. FourJS uses 32-bit FNV-1a over its numeric quantization grid. The r187 shader helpers use 53-bit hashes over integer words, so cached keys are specific to their generating engine. [Checksum comparisons](../../packages/diagnostics/tests/shader-checksum-reference.test.mjs)
+
 ## Uniform blocks
 
 Call `builder.useUniformBlock()` before `graph()` or `build()` to select padded

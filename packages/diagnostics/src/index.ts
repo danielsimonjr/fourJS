@@ -1,7 +1,7 @@
 export const PACKAGE_NAME = "@fourjs/diagnostics";
 
 export type { Checksum } from "./checksum.js";
-export { createChecksum, hashFloats } from "./checksum.js";
+export { createChecksum, hashFloats, hashText } from "./checksum.js";
 
 export type {
   ReplayRecorderOptions,

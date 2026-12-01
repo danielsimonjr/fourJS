@@ -1,6 +1,7 @@
 import { planeGeometry } from "@fourjs/geometry";
 import {
   integerSampleType,
+  shaderTextureValueType,
   NodeMaterialBuilder,
   type MaterialTexture,
   type NodeMaterial,
@@ -211,10 +212,9 @@ export class TextureInspector {
 
     const integer = integerSampleType(texture.format);
     const dimension = texture.dimension ?? "2d";
+    const type = shaderTextureValueType(texture);
     const channels =
-      texture.format === "r8unorm" || texture.format === "r32uint"
-        ? "xxx"
-        : "xyz";
+      type === "float" || type === "uint" || type === "int" ? "xxx" : "xyz";
     const key = (integer ?? dimension) + "-" + channels;
     let material = this.#previewMaterials.get(key);
     if (!material) {
