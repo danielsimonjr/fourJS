@@ -93,4 +93,50 @@ export function registerGraphEditorTest() {
       await page.evaluate(() => (window as unknown as GraphProbe).endGraph());
     }
   });
+
+  test("picks graph materials through the scene canvas like the r187 editor", async ({
+    page,
+  }) => {
+    await loadProbe(
+      page,
+      "inspector-graph-pick.mjs",
+      "[data-graph-picker='ready']",
+    );
+    const check = async (name: string | null) => {
+      const data = await page.evaluate(() =>
+        (
+          window as unknown as {
+            graphPickResult(): {
+              selected: string | null;
+              expected: string | null;
+              object: string | null;
+              highlighted: boolean;
+            };
+          }
+        ).graphPickResult(),
+      );
+      expect(data.selected).toBe(name);
+      expect(data.selected).toBe(data.expected);
+      expect(data.object).toBe(name);
+      expect(data.highlighted).toBe(name !== null);
+    };
+    await page.mouse.click(120, 115);
+    await check("Left");
+    await page.mouse.move(120, 115);
+    await page.mouse.down();
+    await page.mouse.move(320, 115);
+    await page.mouse.up();
+    await check("Left");
+    await page.mouse.click(320, 115);
+    await check("Right");
+    await page.mouse.click(220, 115);
+    await check(null);
+    await page.mouse.click(120, 115);
+    await check("Left");
+    await page.mouse.click(27, 27);
+    await check(null);
+    await page.evaluate(() =>
+      (window as unknown as { endGraphPick(): void }).endGraphPick(),
+    );
+  });
 }

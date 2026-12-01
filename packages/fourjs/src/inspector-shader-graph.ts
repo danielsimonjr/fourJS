@@ -1,3 +1,9 @@
+import type { Camera, Node } from "@fourjs/scene";
+import type { SceneRayHit } from "./scene-raycaster.js";
+import {
+  ShaderGraphScenePicker,
+  type GraphPickingSurface,
+} from "./inspector-graph-picker.js";
 import {
   analyzeShaderGraph,
   freezeShaderGraph,
@@ -37,6 +43,7 @@ export class ShaderGraphInspector {
   #list?: ParameterInspector;
   #nodes?: ParameterInspector;
   #disposed = false;
+  #picker?: ShaderGraphScenePicker;
 
   constructor(
     host: ParameterElement,
@@ -104,11 +111,34 @@ export class ShaderGraphInspector {
     this.#refreshList();
   }
   /** Selects an independently editable graph by its registered name. */
-  select(name: string): void {
-    if (!this.#entries.has(name)) throw new RangeError("Unknown shader graph.");
-    this.#selected = name;
+  select(name?: string): void {
+    if (this.#disposed) throw new Error("Shader graph editor is disposed.");
+    if (name !== undefined && !this.#entries.has(name))
+      throw new RangeError("Unknown shader graph.");
+    this.#picker?.clearHighlight();
+    this.#selected = name ?? "";
     this.#node = 0;
     this.#refreshList();
+  }
+  /** Connects scene picking to this editor. Return the registered graph name for each editable hit. */
+  listenToScene(
+    surface: GraphPickingSurface,
+    getView: () => { scene: Node; camera: Camera } | null,
+    graphForHit: (hit: SceneRayHit) => string | undefined,
+  ): ShaderGraphScenePicker {
+    if (this.#disposed) throw new Error("Shader graph editor is disposed.");
+    this.#picker?.dispose();
+    this.#picker = new ShaderGraphScenePicker(
+      (name) => this.select(name),
+      surface,
+      getView,
+      graphForHit,
+    );
+    return this.#picker;
+  }
+  /** Name of the active graph, or undefined after clearing the selection. */
+  get selectedName(): string | undefined {
+    return this.#selected || undefined;
   }
   /** The immutable graph for the current selection. */
   get graph(): ShaderGraph {
@@ -182,6 +212,14 @@ export class ShaderGraphInspector {
       () => this.#selected,
       (name) => this.select(name),
     );
+    if (!this.#selected) {
+      this.#nodes?.dispose();
+      this.#nodes = undefined;
+      this.#nodeInput.value = "";
+      this.#graphInput.value = "";
+      this.#status.textContent = "";
+      return;
+    }
     this.#refreshNodes();
   }
   #refreshNodes(): void {
@@ -241,6 +279,7 @@ export class ShaderGraphInspector {
   dispose(): void {
     if (this.#disposed) return;
     this.#disposed = true;
+    this.#picker?.dispose();
     this.#nodes?.dispose();
     this.#list?.dispose();
     this.#controls.dispose();
