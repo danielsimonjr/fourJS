@@ -140,7 +140,7 @@ jobs:
       - name: Restore verified formatting entries
         if: *eligible
         id: format_cache
-        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/prettier-cache
           key: prettier-v1-${{ runner.os }}-${{ hashFiles('bun.lock', '**/package.json', '**/.editorconfig', '**/.prettier*', '**/prettier.config.*') }}-${{ github.sha }}
@@ -155,7 +155,7 @@ jobs:
       # PRs can consume that seed but never publish formatting verdicts to it.
       - name: Save verified formatting entries
         if: github.ref == 'refs/heads/main' && (inputs.release_verification || github.event_name == 'workflow_dispatch') && steps.queued.outputs.superseded != 'true' && steps.format_cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/prettier-cache
           key: ${{ steps.format_cache.outputs.cache-primary-key }}
@@ -355,7 +355,7 @@ jobs:
       - name: Restore Playwright package archives
         if: *eligible
         id: apt_cache
-        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/playwright-apt
           key: playwright-apt-v1-${{ runner.arch }}-${{ steps.apt.outputs.image }}-${{ hashFiles('bun.lock') }}
@@ -385,7 +385,7 @@ jobs:
 
       - name: Save Playwright package archives
         if: matrix.shard == 1 && steps.queued.outputs.superseded != 'true' && steps.apt_cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/playwright-apt
           key: ${{ steps.apt_cache.outputs.cache-primary-key }}
