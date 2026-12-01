@@ -1,8 +1,17 @@
 import { createMaterialXLoader } from "@fourjs/assets";
-import type { NodeMaterial, StandardMaterial } from "@fourjs/materials";
-import { Texture } from "@fourjs/render";
+import {
+  NodeMaterialBuilder,
+  StandardMaterial,
+  type NodeMaterial,
+} from "@fourjs/materials";
+import {
+  Texture,
+  ShaderMaterialProperties,
+  setShaderDrawHooks,
+} from "@fourjs/render";
 import { instantiateMaterialXSurface } from "fourJS";
 import * as T from "three/webgpu";
+import { vec4 } from "three/tsl";
 import { MaterialXLoader } from "three/addons/loaders/MaterialXLoader.js";
 
 function png(data: Uint8ClampedArray<ArrayBuffer>) {
@@ -19,10 +28,21 @@ export async function sampledSwatch(
   renderNative: (
     material: StandardMaterial | NodeMaterial,
   ) => Promise<number[]>,
+  packed = false,
 ) {
   const a = new Uint8ClampedArray([204, 51, 102, 255, 51, 153, 230, 255]);
   const b = new Uint8ClampedArray([64, 192, 32, 255, 128, 64, 192, 255]);
-  const xml = `<materialx version="1.39"><nodegraph name="G">
+  const xml = packed
+    ? `<materialx version="1.39"><nodegraph name="G">
+    <texcoord name="uvB" type="vector2"><input name="index" type="integer" value="1"/></texcoord>
+    <image name="b" type="vector3"><input name="file" type="filename" value="b.png"/><input name="texcoord" type="vector2" nodename="uvB"/></image>
+    <separate3 name="split" type="multioutput"><input name="in" type="vector3" nodename="b"/></separate3>
+    <multiply name="rough" type="float"><input name="in1" type="float" nodename="split" output="outy"/><input name="in2" type="float" value=".5"/></multiply>
+    <multiply name="metal" type="float"><input name="in1" type="float" value=".75"/><input name="in2" type="float" nodename="split" output="outz"/></multiply>
+    <output name="r" type="float" nodename="rough"/><output name="m" type="float" nodename="metal"/></nodegraph>
+    <gltf_pbr name="ink" type="surfaceshader"><input name="roughness" type="float" nodegraph="G" output="r"/><input name="metallic" type="float" nodegraph="G" output="m"/></gltf_pbr>
+    <surfacematerial name="swatch" type="material"><input name="surfaceshader" type="surfaceshader" nodename="ink"/></surfacematerial></materialx>`
+    : `<materialx version="1.39"><nodegraph name="G">
     <texcoord name="uvB" type="vector2"><input name="index" type="integer" value="1"/></texcoord>
     <image name="a" type="color3"><input name="file" type="filename" value="a.png"/></image>
     <image name="b" type="color3"><input name="file" type="filename" value="b.png"/><input name="texcoord" type="vector2" nodename="uvB"/></image>
@@ -59,6 +79,7 @@ export async function sampledSwatch(
     ["a.png", png(a)],
     ["b.png", png(b)],
   ]);
+  if (packed) resources.delete("a.png");
   const requested = new Set<string>();
   const failures: string[] = [];
   const manager = new T.LoadingManager();
@@ -81,8 +102,7 @@ export async function sampledSwatch(
   for (let i = 0; i < uv1.count; i++) uv1.setX(i, 1 - uv1.getX(i));
   geometry.setAttribute("uv1", uv1);
   try {
-    const actual = await renderNative(material),
-      loaded = await ref.loadAsync("swatch.mtlx");
+    const loaded = await ref.loadAsync("swatch.mtlx");
     if (failures.length || requested.size !== resources.size)
       throw new Error(
         `MaterialX requested [${[...requested].join(", ")}], failed [${failures.join(", ")}].`,
@@ -90,9 +110,36 @@ export async function sampledSwatch(
     const reference = loaded.materials.swatch,
       scene = new T.Scene(),
       camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
+    let probeMaterial: NodeMaterial | undefined;
     camera.position.z = 2;
     scene.add(new T.Mesh(geometry, reference));
     try {
+      if (packed) {
+        if (
+          !(material instanceof StandardMaterial) ||
+          !(reference instanceof T.MeshPhysicalNodeMaterial) ||
+          !reference.roughnessNode ||
+          !reference.metalnessNode
+        )
+          throw new Error("Expected two physical MaterialX inputs");
+        const builder = new NodeMaterialBuilder();
+        const input = new ShaderMaterialProperties(builder, material);
+        builder.output.color = builder.vec4(
+          input.read("roughness"),
+          input.read("metalness"),
+          0,
+          1,
+        );
+        probeMaterial = builder.build();
+        setShaderDrawHooks(probeMaterial, { object: input.update });
+        reference.fragmentNode = vec4(
+          reference.roughnessNode as T.Node<"float">,
+          reference.metalnessNode as T.Node<"float">,
+          0,
+          1,
+        );
+      }
+      const actual = await renderNative(probeMaterial ?? material);
       await renderer.init();
       renderer.setRenderTarget(target);
       renderer.render(scene, camera);
@@ -101,6 +148,7 @@ export async function sampledSwatch(
       );
       return { actual, expected };
     } finally {
+      probeMaterial?.dispose();
       reference.dispose();
     }
   } finally {

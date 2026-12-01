@@ -25,6 +25,8 @@ a `NodeMaterial` for sampled arithmetic, vector operations and channel routing.
 Register `registerNodeMaterialPipeline()` for WebGL or
 `registerWebgpuNodeMaterialPipeline()` for WebGPU before drawing these graphs.
 
+A physical surface can read roughness from green and metalness from blue on the same MaterialX image. Return a linear 2D texture for the resolver’s `metalRoughnessMap` slot. The native standard material uses the authored UV set and multiplies each channel by its own scalar factor.
+
 Use `createGroundedSkybox(panorama, height, radius)` to surround a scene with a ground-projected photograph. Set the returned mesh's Y position to the photograph's capture height to place its ground at Y=0. The camera can move inside the mesh. Dispose its geometry and material when removing it. The supplied 2D panorama stays caller-owned.
 
 ## Interactive sculpting
