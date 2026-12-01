@@ -190,6 +190,7 @@ export {
   type PointMaterialOptions,
 } from "./point-material.js";
 
+export { overrideShaderInputs } from "./shader-input-overrides.js";
 export { MaterialUniformGroup } from "./uniform-group.js";
 
 export {

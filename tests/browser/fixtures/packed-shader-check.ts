@@ -18,6 +18,48 @@ declare global {
 }
 
 export function registerPackedShaderTest() {
+  test("scoped texture coordinates and shader input overrides match five r187 context bindings", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "shader-input-context-page.mjs",
+      "[data-shader-input-context='ready']",
+    );
+    const rows = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            shaderInputContextProbe(gpu: boolean): Promise<
+              {
+                mode: string;
+                pass: number;
+                actual: number[];
+                reference: number[];
+                expected: number[];
+              }[]
+            >;
+          }
+        ).shaderInputContextProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(rows.map(({ mode, pass }) => [mode, pass])).toEqual(
+      [
+        "context",
+        "ContextNode",
+        "overrideNode",
+        "overrideNodes",
+        "OverrideContextNode",
+      ].flatMap((mode) => [
+        [mode, 0],
+        [mode, 1],
+      ]),
+    );
+    for (const row of rows) {
+      expect(row.actual, JSON.stringify(row)).toEqual(row.expected);
+      expect(row.reference, JSON.stringify(row)).toEqual(row.expected);
+    }
+  });
   for (const [mode, count, title] of [
     [
       "packed",
