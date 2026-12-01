@@ -1980,6 +1980,32 @@ export function registerCubeBackgroundTest(): void {
       expect(frame.actual).toEqual(expected);
     }
   });
+  test("reflected shader arguments bind live uniforms, vertex varyings and local samples like r187", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "surface-coverage-page.ts",
+      "[data-surface-coverage='ready']",
+    );
+    const frames = await page.evaluate(
+      (gpu) => window.surfaceCoverageProbe(gpu, "signature"),
+      info.project.name === "webgpu",
+    );
+    expect(frames).toHaveLength(3);
+    for (const [i, frame] of frames.entries()) {
+      expect(frame.actual).toEqual(frame.expected);
+      const expected = Array.from({ length: 4 }, (_, pixel) => {
+        const x = (pixel + 0.5) / 4,
+          interpolated = 0.25 + 0.5 * x,
+          sample = interpolated * i * 0.5;
+        return [sample, sample + x * 0.25, interpolated, 1].map((channel) =>
+          Math.round(channel * 255),
+        );
+      }).flat();
+      expect(frame.actual).toEqual(expected);
+    }
+  });
   test("ordered shader locals retain snapshots and run side effects before their output", async ({
     page,
   }, info) => {

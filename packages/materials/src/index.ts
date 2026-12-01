@@ -154,7 +154,10 @@ export {
 } from "./shader-fragment-scope.js";
 export { ShaderSubBuilds } from "./shader-sub-builds.js";
 export { ShaderFunction } from "./shader-function.js";
-export type { ShaderFunctionDefinition } from "./shader-function.js";
+export type {
+  ShaderFunctionDefinition,
+  ShaderFunctionInput,
+} from "./shader-function.js";
 export { ShaderVariantSet } from "./shader-variants.js";
 export {
   createShaderSourceMap,

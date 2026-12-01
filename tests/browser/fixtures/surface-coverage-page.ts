@@ -8,6 +8,10 @@ import {
   scopedColor,
   referenceScopedColor,
 } from "./shader-fragment-colors.mjs";
+import {
+  signatureColor,
+  referenceSignatureColor,
+} from "./shader-signature-color.mjs";
 import { planeGeometry } from "@fourjs/geometry";
 import { NodeMaterialBuilder } from "@fourjs/materials";
 import { Mesh, RenderTarget } from "@fourjs/render";
@@ -30,7 +34,7 @@ import { Discard, Fn, uniform, uv, vec4 } from "three/tsl";
 
 async function probe(
   gpu: boolean,
-  flow?: "functions" | "constructors" | "scopes" | "sub-builds",
+  flow?: "functions" | "constructors" | "scopes" | "sub-builds" | "signature",
 ) {
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
@@ -45,6 +49,7 @@ async function probe(
   const front = new NodeMaterialBuilder(),
     back = new NodeMaterialBuilder();
   if (flow === "sub-builds") front.output.color = subBuildColor(front);
+  else if (flow === "signature") front.output.color = signatureColor(front);
   else if (flow === "scopes") front.output.color = scopedColor(front);
   else if (flow) front.output.color = orderedLocalColor(front);
   else {
@@ -77,8 +82,11 @@ async function probe(
     ra = new T.MeshBasicNodeMaterial(),
     rb = new T.MeshBasicNodeMaterial({ transparent: true });
   const cutoff = uniform(0);
-  ra.fragmentNode =
-    flow === "sub-builds"
+  const signature =
+    flow === "signature" ? referenceSignatureColor(cutoff, gpu) : undefined;
+  ra.fragmentNode = signature
+    ? signature.color
+    : flow === "sub-builds"
       ? referenceSubBuildColor(cutoff)
       : flow === "scopes"
         ? referenceScopedColor(cutoff)
@@ -100,7 +108,8 @@ async function probe(
   const frames = [];
   try {
     for (const value of [0, 0.5, 1]) {
-      cutoff.value = value;
+      if (signature) signature.update(value);
+      else cutoff.value = value;
       a.setUniform("cutoff", value);
       native.render(scene, [view], undefined, target);
       reference.setRenderTarget(rt);
