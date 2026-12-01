@@ -78,6 +78,9 @@ class TargetDirectional extends DirectionalLight {
     bottom: -5,
     top: 5,
   });
+  getWorldTargetPosition(out: Vector3) {
+    return worldPosition(this.target.resolve(), out);
+  }
   override getWorldDirection(out: Vector3) {
     return this.target.direction(this, out);
   }
@@ -98,6 +101,9 @@ class TargetDirectional extends DirectionalLight {
 }
 class TargetSpot extends SpotLight {
   target!: Target;
+  getWorldTargetPosition(out: Vector3) {
+    return worldPosition(this.target.resolve(), out);
+  }
   override getWorldDirection(out: Vector3) {
     return this.target.direction(this, out);
   }

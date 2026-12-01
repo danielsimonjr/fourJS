@@ -79,7 +79,7 @@ import {
   fitDirectionalCascades,
   writeCubeFaceShadowMatrix,
   spotShadowFov,
-  writeSpotShadowMatrix,
+  writeSpotLightProjection,
   type ShadowFitCamera,
 } from "./shadow-atlas.js";
 import {
@@ -1195,28 +1195,17 @@ function allocateShadowAtlas(
     out.shadowPunctualRange[params + 1] = shadow.far;
     if (kind === SHADOW_KIND_SPOT) {
       const spot = light as SpotLightSource;
-      const lens = spot.shadowProjection;
-      const far =
-        (lens || spot.projectorMap) && spot.range > shadow.near
-          ? spot.range
-          : shadow.far;
-      out.shadowPunctualRange[params + 1] = far;
       const matrix = out.shadowTileMatrices[tiles];
-      writeSpotShadowMatrix(
+      out.shadowPunctualRange[params + 1] = writeSpotLightProjection(
         matrix,
+        spot,
+        shadow,
         px,
         py,
         pz,
         out.punctualDirections[vector],
         out.punctualDirections[vector + 1],
         out.punctualDirections[vector + 2],
-        spot.outerConeAngle * (lens?.focus ?? 1),
-        shadow.near,
-        far,
-        lens?.aspect ??
-          (spot.projector && spot.projectorMap && !spot.projectorMap.disposed
-            ? spot.projectorMap.width / spot.projectorMap.height
-            : 1),
       );
       out.shadowSpotMatrices.set(matrix.elements, accepted * 16);
     } else {
