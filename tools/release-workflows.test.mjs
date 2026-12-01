@@ -1130,6 +1130,48 @@ test("Pages builds mixed main changes and accepts manual publication", () => {
     assert.equal(runs([".github/workflows/ci.yml", path]), true, path);
 });
 
+test("builds demo assets under the configured Pages path", () => {
+  const { env, steps } = workflow("docs").jobs.build;
+  const configure = steps.find((step) => step.id === "pages");
+  const build = steps.find((step) => step.name === "Build the example sites");
+  assert.match(configure.uses, /^actions\/configure-pages@/);
+  assert.ok(steps.indexOf(configure) < steps.indexOf(build));
+  assert.equal(
+    build.env.PAGES_BASE_PATH,
+    "${{ steps.pages.outputs.base_path }}",
+  );
+  const demos = env.EXAMPLES.split(/\s+/);
+  assert.ok(demos.includes("first-3d-scene"));
+  assert.ok(demos.includes("flagship/motor-digital-twin"));
+  const cases = [
+    ["", "/examples/"],
+    ["/", "/examples/"],
+    ["/fourJS", "/fourJS/examples/"],
+    ["/fourJS/", "/fourJS/examples/"],
+  ];
+  const output = execFileSync(
+    "bash",
+    [
+      "-euc",
+      [
+        'bunx() { [[ "$#" == 4 && "$1" == vite && "$2" == build ]]; printf "%s %s\\n" "$3" "$4"; }',
+        'for PAGES_BASE_PATH in "$@"; do',
+        build.run,
+        "done",
+      ].join("\n"),
+      "pages-build",
+      ...cases.map(([path]) => path),
+    ],
+    { encoding: "utf8", env: { ...process.env, EXAMPLES: env.EXAMPLES } },
+  );
+  assert.deepEqual(
+    output.trimEnd().split("\n"),
+    cases.flatMap(([, prefix]) =>
+      demos.map((name) => `examples/${name} --base=${prefix}${name}/`),
+    ),
+  );
+});
+
 test("uses the default-branch font fallback only after publishing the site and keeps full runtime verification", () => {
   const pages = workflow("docs").jobs.deploy.steps;
   const identify = pages.find((step) => step.id === "font_seed");

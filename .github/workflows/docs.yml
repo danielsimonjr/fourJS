@@ -49,10 +49,6 @@ jobs:
       # Examples linked from the project site. Named once, looped over
       # twice. Nested flagships (`flagship/<demo>`) are taken as written —
       # the `vite build` path, `--base` and `mkdir -p` all accept a slash.
-      # `--base=/four.js/examples/<name>/` is required: Pages hosts this
-      # repository at https://<owner>.github.io/four.js/, so a bundle built
-      # with the default base "/" requests assets from the domain root and
-      # loads nothing. See website/README.md.
       EXAMPLES: first-2d-scene first-3d-scene first-animated-scene first-physics-scene mixed-scene physics-playground mechanism blending particles-demo ui-demo character-controller flagship/one-scene-everything-moves flagship/motor-digital-twin
     steps:
       - name: Checkout
@@ -75,17 +71,16 @@ jobs:
       - name: Build API docs
         run: bun run docs
 
-      # Pages serves this repository at https://<owner>.github.io/four.js/, so
-      # every example is hosted under a subpath and needs `--base` at build time
-      # — a bundle built with the default base "/" requests its assets from the
-      # domain root and loads nothing. The example vite configs deliberately do
-      # not hardcode a base: it is a property of where a bundle is deployed, not
-      # of the example, and both `vite preview` and the Playwright browser gate
-      # serve at the root.
+      - name: Configure Pages
+        id: pages
+        uses: actions/configure-pages@v6
+
       - name: Build the example sites
+        env:
+          PAGES_BASE_PATH: ${{ steps.pages.outputs.base_path }}
         run: |
           for example in $EXAMPLES; do
-            bunx vite build "examples/$example" --base="/four.js/examples/$example/"
+            bunx vite build "examples/$example" --base="${PAGES_BASE_PATH%/}/examples/$example/"
           done
 
       - name: Assemble the site
@@ -103,9 +98,6 @@ jobs:
             cp -R "examples/$example/dist/." "_site/examples/$example/"
           done
           find _site -maxdepth 2 -type d
-
-      - name: Configure Pages
-        uses: actions/configure-pages@v6
 
       - name: Upload the site artifact
         uses: actions/upload-pages-artifact@v5
