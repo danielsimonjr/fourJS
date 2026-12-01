@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import {
+  INSPECTOR_GRADE_PRESETS,
   ParameterInspector,
   ColorGradingInspector,
   type InspectorGradeStage,
@@ -341,4 +342,64 @@ it("removes a failed custom editor mount without detaching its sibling controls"
   ).toThrow("mount failed");
   expect(host.children[0].children).toEqual(original);
   panel.dispose();
+});
+
+it("selects editable preset stages, marks edits custom and restores a fresh neutral pipeline", () => {
+  const host = new Element(),
+    grade = new ColorGradingInspector(host, [], 5);
+  const atlas = grade.effect.textures.lut;
+  const initial = grade.exportLut().rgb;
+  const pipeline = () => host.find("summary", "Color grading").parent!;
+  const select = pipeline().find("option", "Neutral (Default)").parent!;
+  expect(select.children.map((o) => o.textContent)).toEqual([
+    "Custom",
+    ...INSPECTOR_GRADE_PRESETS,
+  ]);
+  select.value = select.find("option", "High Contrast B&W").value;
+  select.dispatchEvent(new Event("change"));
+  const bw = grade.exportLut().rgb;
+  expect(grade.preset).toBe("High Contrast B&W");
+  expect(grade.stages.map((s) => s.kind)).toEqual([
+    "curves",
+    "contrast",
+    "saturation",
+  ]);
+  const channels = sample(grade, 1, 2, 3);
+  expect(channels[0]).toBe(channels[1]);
+  expect(channels[1]).toBe(channels[2]);
+  const input = host
+    .find("summary", "Contrast")
+    .parent!.find("label", "Contrast")
+    .find("input");
+  input.value = "1";
+  input.dispatchEvent(new Event("change"));
+  expect(grade.preset).toBeUndefined();
+  expect(grade.exportLut().rgb).not.toEqual(bw);
+  grade.applyPreset("High Contrast B&W");
+  expect(grade.exportLut().rgb).toEqual(bw);
+  const version = atlas.version;
+  expect(() =>
+    grade.applyPreset("missing" as (typeof INSPECTOR_GRADE_PRESETS)[number]),
+  ).toThrow(RangeError);
+  expect(atlas.version).toBe(version);
+  expect(grade.preset).toBe("High Contrast B&W");
+  pipeline().click("Reset grade");
+  expect(grade.preset).toBe("Neutral (Default)");
+  expect(grade.exportLut().rgb).toEqual(initial);
+  expect(grade.stages.map((s) => s.kind)).toEqual([
+    "whiteBalance",
+    "lift",
+    "gamma",
+    "gain",
+    "offset",
+    "curves",
+    "saturation",
+    "vibrance",
+  ]);
+  expect(grade.effect.textures.lut).toBe(atlas);
+  for (const name of INSPECTOR_GRADE_PRESETS) grade.applyPreset(name);
+  grade.setStages([]);
+  expect(grade.preset).toBeUndefined();
+  grade.dispose();
+  expect(() => grade.applyPreset("Cyberpunk Neon")).toThrow(/disposed/);
 });

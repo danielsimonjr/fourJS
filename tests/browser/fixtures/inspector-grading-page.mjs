@@ -14,6 +14,8 @@ import {
   WebgpuRenderer,
   registerWebgpuNodeMaterialPipeline,
 } from "@fourjs/render-webgpu";
+import { Inspector } from "three/addons/inspector/Inspector.js";
+import { LUT_PRESETS } from "three/addons/inspector/extensions/color-grading/LUTMath.js";
 import { ColorGrading } from "three/addons/inspector/extensions/color-grading/ColorGrading.js";
 import * as T from "three/webgpu";
 import { vec4, texture3D } from "three/tsl";
@@ -127,9 +129,8 @@ window.inspectGradeProbe = async (gpu) => {
   );
   const quad = new T.QuadMesh(mat),
     out = new T.RenderTarget(1, 1);
-  const snap = async (entries) => {
-    const expected = reference(entries, 8),
-      actual = panel.exportLut().rgb;
+  const snap = async (entries, expected = reference(entries, 8)) => {
+    const actual = panel.exportLut().rgb;
     let max = 0;
     for (let i = 0; i < actual.length; i += 3) {
       const j = (i / 3) * 4;
@@ -215,6 +216,25 @@ window.inspectGradeProbe = async (gpu) => {
     edited.dispatchEvent(new Event("change"));
     curves.green[1].y = 0.79;
     await snap(includeCurves);
+    const profiler = new Inspector();
+    for (const [name, params] of Object.entries(LUT_PRESETS)) {
+      const upstream = new ColorGrading();
+      profiler.addTab(upstream);
+      try {
+        upstream.load({ params });
+        panel.applyPreset(name);
+        const expectedOrder = upstream.pipelineOrder
+          .filter((k) => k !== "renderer" && k !== "output")
+          .map((k) => (k === "gammaBal" ? "gamma" : k));
+        const order = panel.stages.map((s) => s.kind);
+        if (order.join() !== expectedOrder.join())
+          throw Error("Mismatched preset order: " + name);
+        await snap([], upstream.generate3DLUTData(8));
+      } finally {
+        profiler.removeTab(upstream);
+      }
+    }
+    profiler.dispose();
     return rows;
   } finally {
     panel.dispose();

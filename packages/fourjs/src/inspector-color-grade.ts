@@ -14,6 +14,12 @@ import {
   type InspectorGradeCurves,
 } from "./inspector-grade-curves.js";
 
+import {
+  INSPECTOR_GRADE_PRESETS,
+  presetStages,
+  type InspectorGradePreset,
+} from "./inspector-grade-presets.js";
+
 function field(
   key: string,
   label: string,
@@ -199,6 +205,7 @@ export class ColorGradingInspector {
   #stages: Stage[];
   readonly #curveChannels = new Map<number, InspectorCurveChannel>();
   #disposed = false;
+  #preset?: InspectorGradePreset;
   #newKind: InspectorGradeOperation = "exposure";
   constructor(
     host: ParameterElement,
@@ -246,8 +253,23 @@ export class ColorGradingInspector {
   }
   /** Replaces all grading operations and their controls after validating the complete configuration. */
   setStages(stages: readonly InspectorGradeStage[]): void {
+    this.#replace(stages);
+  }
+  /** Apply a fresh copy of a built-in look. Selecting neutral restores the default grading order. */
+  applyPreset(name: InspectorGradePreset): void {
+    this.#replace(presetStages(name), name);
+  }
+  /** The active built-in look, or undefined after any manual stage edit. */
+  get preset(): InspectorGradePreset | undefined {
+    return this.#preset;
+  }
+  #replace(
+    stages: readonly InspectorGradeStage[],
+    name?: InspectorGradePreset,
+  ) {
     if (this.#disposed) throw new Error("Color grading inspector is disposed.");
     this.#apply(stages.map(prepare));
+    this.#preset = name;
     this.#curveChannels.clear();
     this.#controls();
   }
@@ -261,6 +283,8 @@ export class ColorGradingInspector {
     const next = this.#stages.slice();
     next[index] = stage;
     this.#apply(next);
+    this.#preset = undefined;
+    this.#panels[0].refresh();
   }
   #controls() {
     for (const panel of this.#panels) panel.dispose();
@@ -284,6 +308,20 @@ export class ColorGradingInspector {
     tools.addAction("Add stage", () =>
       this.setStages([...this.#stages, { kind: this.#newKind }]),
     );
+    const presets = new Map<string, InspectorGradePreset | undefined>([
+      ["Custom", undefined],
+    ]);
+    for (const name of INSPECTOR_GRADE_PRESETS) presets.set(name, name);
+    tools.addChoice(
+      "Preset",
+      presets,
+      () => this.#preset,
+      (name) => {
+        if (name) this.applyPreset(name);
+        else this.#preset = undefined;
+      },
+    );
+    tools.addAction("Reset grade", () => this.applyPreset("Neutral (Default)"));
     this.#stages.forEach((stage, i) => {
       const def = definitions[stage.kind],
         panel = new ParameterInspector(this.#root, def.label);

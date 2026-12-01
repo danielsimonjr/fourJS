@@ -35,3 +35,8 @@ export type {
   InspectorCurvePoint,
   InspectorGradeCurves,
 } from "./inspector-grade-curves.js";
+
+export {
+  INSPECTOR_GRADE_PRESETS,
+  type InspectorGradePreset,
+} from "./inspector-grade-presets.js";
