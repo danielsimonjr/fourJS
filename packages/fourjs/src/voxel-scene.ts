@@ -80,6 +80,40 @@ function sample(
   return pixel;
 }
 
+/** Visits supported visible triangle nodes in scene traversal order. */
+export function visitVoxelMeshes(
+  root: Node,
+  options: VoxelSceneOptions,
+  callback: (mesh: Renderable) => void,
+): void {
+  const visit = (node: Node) => {
+    if (!node.visible) return;
+    if (
+      node instanceof Renderable &&
+      !(node instanceof BatchedMesh) &&
+      node.geometry.mode === "triangles" &&
+      node.layers & (options.layers ?? DEFAULT_LAYER_MASK) &&
+      !options.exclude?.has(node)
+    )
+      callback(node as Renderable);
+    for (const child of node.children) visit(child);
+  };
+  visit(root);
+}
+
+/** Narrows visible, live materials supported by the voxel surface collector. */
+export function voxelMaterial(
+  material: unknown,
+): material is StandardMaterial | LitMaterial | UnlitMaterial {
+  return (
+    (material instanceof StandardMaterial ||
+      material instanceof LitMaterial ||
+      material instanceof UnlitMaterial) &&
+    material.visible &&
+    !material.disposed
+  );
+}
+
 /** Collects native unlit, lit and standard surfaces, including geometry draw ranges and material groups.
  * CPU-readable RGBA8 maps modulate triangle colors at their centroid. Unlit surfaces contribute emission.
  */
@@ -91,83 +125,63 @@ export function collectVoxelSceneTriangles(
   const minOpacity = options.minOpacity ?? 0.1;
   if (!Number.isFinite(minOpacity) || minOpacity < 0 || minOpacity > 1)
     throw new RangeError("minOpacity must be in [0,1].");
-  const visit = (node: Node) => {
-    if (!node.visible) return;
-    if (
-      node instanceof Renderable &&
-      !(node instanceof BatchedMesh) &&
-      node.geometry.mode === "triangles" &&
-      node.layers & (options.layers ?? DEFAULT_LAYER_MASK) &&
-      !options.exclude?.has(node)
-    ) {
-      const geometry: BufferGeometry = node.geometry;
-      const world = resolveWorldTransform(node);
-      const groups =
-        Array.isArray(node.material) && geometry.groups.length
-          ? geometry.groups
-          : [undefined];
-      for (const group of groups) {
-        const material: unknown = Array.isArray(node.material)
-          ? node.material[group?.materialIndex ?? 0]
-          : node.material;
+  visitVoxelMeshes(root, options, (node) => {
+    const geometry: BufferGeometry = node.geometry;
+    const world = resolveWorldTransform(node);
+    const groups =
+      Array.isArray(node.material) && geometry.groups.length
+        ? geometry.groups
+        : [undefined];
+    for (const group of groups) {
+      const material: unknown = Array.isArray(node.material)
+        ? node.material[group?.materialIndex ?? 0]
+        : node.material;
+      if (!voxelMaterial(material)) continue;
+      const standard = material instanceof StandardMaterial;
+      const color = standard ? material.baseColor : material.color;
+      const opacity = material.transparent ? material.opacity * color[3] : 1;
+      if (opacity < minOpacity) continue;
+      const rows = standard ? material.textureTransformRows : null;
+      const span = geometryPrimitiveRange(geometry, group);
+      for (let i = span.start; i + 2 < span.start + span.count; i += 3) {
+        const ids = [i, i + 1, i + 2].map((j) => geometry.indices?.[j] ?? j);
+        const pixel = sample(material.map, geometry, ids, rows, 0);
         if (
-          !(
-            material instanceof StandardMaterial ||
-            material instanceof LitMaterial ||
-            material instanceof UnlitMaterial
-          ) ||
-          !material.visible ||
-          material.disposed
+          opacity * pixel[3] <
+          Math.max(minOpacity, standard ? (material.alphaCutoff ?? 0) : 0)
         )
           continue;
-        const standard = material instanceof StandardMaterial;
-        const color = standard ? material.baseColor : material.color;
-        const opacity = material.transparent ? material.opacity * color[3] : 1;
-        if (opacity < minOpacity) continue;
-        const rows = standard ? material.textureTransformRows : null;
-        const span = geometryPrimitiveRange(geometry, group);
-        for (let i = span.start; i + 2 < span.start + span.count; i += 3) {
-          const ids = [i, i + 1, i + 2].map((j) => geometry.indices?.[j] ?? j);
-          const pixel = sample(material.map, geometry, ids, rows, 0);
-          if (
-            opacity * pixel[3] <
-            Math.max(minOpacity, standard ? (material.alphaCutoff ?? 0) : 0)
-          )
-            continue;
-          const position = (id: number) =>
-            new Vector3()
-              .fromArray(geometry.positions, 3 * id)
-              .applyMatrix4(world);
-          const vertices: [Vector3, Vector3, Vector3] = [
-            position(ids[0]),
-            position(ids[1]),
-            position(ids[2]),
-          ];
-          if (
-            vertices[0].distanceToSquared(vertices[1]) +
-              vertices[0].distanceToSquared(vertices[2]) <
-            1e-14
-          )
-            continue;
-          const diffuse = [0, 1, 2].map((c) => color[c] * pixel[c]);
-          const glow = standard
-            ? sample(material.emissiveMap, geometry, ids, rows, 16)
-                .slice(0, 3)
-                .map((v, c) => v * material.emissive[c])
-            : [0, 0, 0];
-          const unlit = material instanceof UnlitMaterial;
-          triangles.push({
-            vertices,
-            albedo: unlit ? [0, 0, 0] : diffuse,
-            emissive: unlit ? diffuse : glow,
-            side: material.side,
-          });
-        }
+        const position = (id: number) =>
+          new Vector3()
+            .fromArray(geometry.positions, 3 * id)
+            .applyMatrix4(world);
+        const vertices: [Vector3, Vector3, Vector3] = [
+          position(ids[0]),
+          position(ids[1]),
+          position(ids[2]),
+        ];
+        if (
+          vertices[0].distanceToSquared(vertices[1]) +
+            vertices[0].distanceToSquared(vertices[2]) <
+          1e-14
+        )
+          continue;
+        const diffuse = [0, 1, 2].map((c) => color[c] * pixel[c]);
+        const glow = standard
+          ? sample(material.emissiveMap, geometry, ids, rows, 16)
+              .slice(0, 3)
+              .map((v, c) => v * material.emissive[c])
+          : [0, 0, 0];
+        const unlit = material instanceof UnlitMaterial;
+        triangles.push({
+          vertices,
+          albedo: unlit ? [0, 0, 0] : diffuse,
+          emissive: unlit ? diffuse : glow,
+          side: material.side,
+        });
       }
     }
-    for (const child of node.children) visit(child);
-  };
-  visit(root);
+  });
   return triangles;
 }
 

@@ -176,7 +176,7 @@ test("release consumes all verification results without queuing a status runner"
     assert.deepEqual(job.steps.at(-1), tip);
   const gates = ci.on.workflow_call.outputs.superseded.value;
   const verified = ci.on.workflow_call.outputs.verified.value;
-  for (const job of ["checks", "unit", "coverage"]) {
+  for (const job of ["checks", "unit"]) {
     assert.equal(
       ci.jobs[job].outputs.superseded,
       "${{ steps.tip.outputs.superseded }}",
@@ -188,20 +188,25 @@ test("release consumes all verification results without queuing a status runner"
     assert.ok(verified.includes("jobs." + job + ".outputs.verified == 'true'"));
     assert.ok(gates.includes("jobs." + job + ".outputs.superseded == 'true'"));
   }
-  for (const shard of ci.jobs.browser.strategy.matrix.shard) {
-    const v = "verified_" + shard;
-    assert.equal(
-      ci.jobs.browser.outputs[v],
-      "${{ steps.tip.outputs." + v + " }}",
-    );
-    assert.ok(verified.includes("jobs.browser.outputs." + v + " == 'true'"));
-    const key = "superseded_" + shard;
-    assert.equal(
-      ci.jobs.browser.outputs[key],
-      "${{ steps.tip.outputs." + key + " }}",
-    );
-    assert.ok(gates.includes("jobs.browser.outputs." + key + " == 'true'"));
-  }
+  for (const job of ["browser", "coverage"])
+    for (const shard of ci.jobs[job].strategy.matrix.shard) {
+      const v = "verified_" + shard;
+      assert.equal(
+        ci.jobs[job].outputs[v],
+        "${{ steps.tip.outputs." + v + " }}",
+      );
+      assert.ok(
+        verified.includes("jobs." + job + ".outputs." + v + " == 'true'"),
+      );
+      const key = "superseded_" + shard;
+      assert.equal(
+        ci.jobs[job].outputs[key],
+        "${{ steps.tip.outputs." + key + " }}",
+      );
+      assert.ok(
+        gates.includes("jobs." + job + ".outputs." + key + " == 'true'"),
+      );
+    }
 });
 
 test("skips the privileged queue only after a successful lookup of a different valid SHA", (t) => {
