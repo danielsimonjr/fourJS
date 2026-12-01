@@ -1354,7 +1354,7 @@ function writeSurfaceState(
   // A clip-space vertex override invalidates both geometry bounds and depth-only casters.
   const usesSourceBounds =
     material.kind !== "node" ||
-    (material as NodeMaterial).graph.clipPosition === undefined;
+    (material as NodeMaterial).graph?.clipPosition === undefined;
   item.castShadow = usesSourceBounds && node.castShadow !== false;
   item.receiveShadow = node.receiveShadow !== false;
   item.frustumCulled = usesSourceBounds && node.frustumCulled !== false;
