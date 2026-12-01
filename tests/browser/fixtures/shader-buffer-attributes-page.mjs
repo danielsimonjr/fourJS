@@ -1,3 +1,4 @@
+import { compareObjectAttributes } from "./shader-object-attributes.mjs";
 import * as THREE from "three/webgpu";
 import {
   bufferAttribute,
@@ -32,7 +33,7 @@ import {
   WebgpuRenderer,
 } from "@fourjs/render-webgpu";
 
-window.attributePropertiesProbe = async (gpu) => {
+window.attributePropertiesProbe = async (gpu, references = false) => {
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const renderer = gpu ? new WebgpuRenderer() : new WebglRenderer();
@@ -74,6 +75,10 @@ window.attributePropertiesProbe = async (gpu) => {
       });
   };
   try {
+    if (references) {
+      await compareObjectAttributes(capture, gpu);
+      return rows;
+    }
     const colorBuilder = new NodeMaterialBuilder(),
       mode = colorBuilder.uniform("colorSet", "float"),
       refMode = uniform(0);

@@ -709,6 +709,11 @@ export {
   ShaderLightBindings,
   type ShaderLightProperty,
 } from "./shader-light.js";
+export {
+  setShaderAttributeReferences,
+  resolveShaderAttributeReference,
+  type ShaderAttributeReference,
+} from "./shader-attribute-references.js";
 export { bindShaderBufferAttribute } from "./shader-buffer-attribute.js";
 export { resolveShaderVertexColor } from "./shader-vertex-color.js";
 export { ShaderVelocityBindings } from "./shader-velocity.js";

@@ -1031,6 +1031,43 @@ export function registerTextureUploadTest(): void {
         );
     }
   });
+  test("object property attribute references match r187 for shared geometry and replaced streams", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "shader-buffer-attributes-page.mjs",
+      "[data-buffer-attributes='ready']",
+    );
+    const rows = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            attributePropertiesProbe(
+              gpu: boolean,
+              references: boolean,
+            ): Promise<
+              {
+                name: string;
+                phase: number;
+                x: number;
+                actual: number[];
+                expected: number[];
+              }[]
+            >;
+          }
+        ).attributePropertiesProbe(gpu, true),
+      info.project.name === "webgpu",
+    );
+    expect(rows).toHaveLength(96);
+    for (const row of rows) {
+      expect(
+        row.actual,
+        row.name + " phase " + row.phase + " at " + row.x,
+      ).toEqual(row.expected);
+      expect(row.expected[0]).toBeGreaterThan(0);
+    }
+  });
   test("typed buffer attributes and indexed vertex colors match r187 across stream edits", async ({
     page,
   }, info) => {

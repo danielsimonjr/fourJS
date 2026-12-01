@@ -8,7 +8,11 @@ import {
 } from "@fourjs/render";
 import type { Node as SceneRoot } from "@fourjs/scene";
 import { nodeStorage } from "./wgpu-compute-storage.js";
-import { countDraw, resolveShaderVertexColor } from "@fourjs/render";
+import {
+  countDraw,
+  resolveShaderVertexColor,
+  resolveShaderAttributeReference,
+} from "@fourjs/render";
 import { ALPHA_HASH_WGSL } from "./alpha-hash.js";
 import type { EffectDestinationRect } from "@fourjs/render";
 import { renderItemFace } from "@fourjs/render";
@@ -501,6 +505,7 @@ function builtinCall(
 
 /** Uploaded float data and the immutable source identity used to retire it. */
 interface NamedStreamRecord {
+  lastFrame: number;
   vertexColor?: true;
   source: NonNullable<ReturnType<NodeRenderItem["geometry"]["getAttribute"]>>;
   gpu: GpuBuffer;
@@ -1437,6 +1442,13 @@ export class WgpuNodePipelineStore
     NodeRenderItem["geometry"],
     Map<string, NamedStreamRecord>
   >();
+  /** Referenced source versions can serve distinct objects sharing a geometry in a single submission. */
+  readonly #referenceBuffers = new Map<
+    NamedStreamRecord["source"],
+    NamedStreamRecord[]
+  >();
+  readonly #retiredStreams = new Set<GpuBuffer>();
+  #attributeFrame = 0;
   /** GPU copies of storage buffers, keyed by the application's buffer. */
   readonly #storageBuffers = new Map<ShaderStorageBuffer, StorageRecord>();
 
@@ -1482,6 +1494,41 @@ export class WgpuNodePipelineStore
     return this.#disposed;
   }
 
+  #uploadStream(
+    input: ShaderCustomAttribute,
+    source: NamedStreamRecord["source"],
+    existing?: NamedStreamRecord,
+  ): NamedStreamRecord {
+    const entry = existing ?? {
+      source,
+      gpu: this.#host.device.createBuffer({
+        label: `fourJS:node-attribute:${input.name}`,
+        size: source.array.length * 4,
+        usage: GPU_BUFFER_USAGE.VERTEX | GPU_BUFFER_USAGE.COPY_DST,
+      }),
+      version: -1,
+      lastFrame: -1,
+      vertexColor: input.vertexColor,
+    };
+    if (entry.version !== source.version) {
+      const version = source.version,
+        ranges = source.uploadRangesSince?.(entry.version);
+      if (ranges) {
+        for (const { start, count } of ranges)
+          this.#host.device.queue.writeBuffer(
+            entry.gpu,
+            start * 4,
+            source.toFloat32(start, count),
+          );
+      } else
+        this.#host.device.queue.writeBuffer(entry.gpu, 0, source.toFloat32());
+      entry.version = version;
+      source.onUpload?.();
+    }
+    entry.lastFrame = this.#attributeFrame;
+    return entry;
+  }
+
   beginFrame(
     items: readonly RenderItem[],
     viewCount: number,
@@ -1490,6 +1537,18 @@ export class WgpuNodePipelineStore
     this.#cursorBytes = 0;
     if (this.#disposed) {
       return false;
+    }
+    this.#attributeFrame++;
+    for (const gpu of this.#retiredStreams) gpu.destroy();
+    this.#retiredStreams.clear();
+    for (const [source, entries] of this.#referenceBuffers) {
+      for (let i = entries.length - 1; i >= 0; i--) {
+        if (entries[i].lastFrame < this.#attributeFrame - 1) {
+          entries[i].gpu.destroy();
+          entries.splice(i, 1);
+        }
+      }
+      if (!entries.length) this.#referenceBuffers.delete(source);
     }
     for (const [owner, inputs] of this.#customBuffers) {
       for (const [name, entry] of inputs) {
@@ -1632,9 +1691,13 @@ export class WgpuNodePipelineStore
     let instances: number | undefined;
     const namedBuffers: GpuBuffer[] = [];
     for (const input of customInputs) {
-      const source = input.vertexColor
-        ? resolveShaderVertexColor(item.geometry, input.name)
-        : item.geometry.getAttribute(input.name);
+      const reference = resolveShaderAttributeReference(item, input.name);
+      if (reference === null) return frame.stencilReference;
+      const source =
+        reference ??
+        (input.vertexColor
+          ? resolveShaderVertexColor(item.geometry, input.name)
+          : item.geometry.getAttribute(input.name));
       if (
         !source ||
         source.rate !== input.rate ||
@@ -1649,36 +1712,33 @@ export class WgpuNodePipelineStore
           source.count,
           item.geometry.drawRange?.instanceCount ?? Infinity,
         );
-      let inputs = this.#customBuffers.get(item.geometry);
-      if (!inputs) {
-        inputs = new Map<string, NamedStreamRecord>();
-        this.#customBuffers.set(item.geometry, inputs);
-      }
-      let entry = inputs.get(input.name);
-      if (!entry || entry.source !== source) {
-        entry?.gpu.destroy();
-        const gpu = this.#host.device.createBuffer({
-          label: `fourJS:node-attribute:${input.name}`,
-          size: source.array.length * 4,
-          usage: GPU_BUFFER_USAGE.VERTEX | GPU_BUFFER_USAGE.COPY_DST,
-        });
-        entry = { source, gpu, version: -1, vertexColor: input.vertexColor };
+      let entry: NamedStreamRecord;
+      if (reference) {
+        let versions = this.#referenceBuffers.get(source);
+        if (!versions) this.#referenceBuffers.set(source, (versions = []));
+        const found =
+          versions.find((v) => v.version === source.version) ??
+          versions.find((v) => v.lastFrame !== this.#attributeFrame);
+        entry = this.#uploadStream(input, source, found);
+        if (!found) versions.push(entry);
+      } else {
+        let inputs = this.#customBuffers.get(item.geometry);
+        if (!inputs)
+          this.#customBuffers.set(item.geometry, (inputs = new Map()));
+        let prior = inputs.get(input.name);
+        if (
+          prior &&
+          (prior.source !== source ||
+            (prior.lastFrame === this.#attributeFrame &&
+              prior.version !== source.version))
+        ) {
+          if (prior.lastFrame === this.#attributeFrame)
+            this.#retiredStreams.add(prior.gpu);
+          else prior.gpu.destroy();
+          prior = undefined;
+        }
+        entry = this.#uploadStream(input, source, prior);
         inputs.set(input.name, entry);
-      }
-      if (entry.version !== source.version) {
-        const version = source.version,
-          ranges = source.uploadRangesSince?.(entry.version);
-        if (ranges) {
-          for (const { start, count } of ranges)
-            this.#host.device.queue.writeBuffer(
-              entry.gpu,
-              start * 4,
-              source.toFloat32(start, count),
-            );
-        } else
-          this.#host.device.queue.writeBuffer(entry.gpu, 0, source.toFloat32());
-        entry.version = version;
-        source.onUpload?.();
       }
       namedBuffers.push(entry.gpu);
     }
@@ -1942,6 +2002,8 @@ export class WgpuNodePipelineStore
     this.#textureLayouts.clear();
     this.#storageLayouts.clear();
     this.#customBuffers.clear();
+    this.#referenceBuffers.clear();
+    this.#retiredStreams.clear();
     this.#storageBuffers.clear();
     this.#buffer = null;
     this.#staging = new Float32Array(0);
@@ -1962,6 +2024,9 @@ export class WgpuNodePipelineStore
     for (const inputs of this.#customBuffers.values()) {
       for (const entry of inputs.values()) entry.gpu.destroy();
     }
+    for (const entries of this.#referenceBuffers.values())
+      for (const entry of entries) entry.gpu.destroy();
+    for (const gpu of this.#retiredStreams) gpu.destroy();
     for (const stored of this.#storageBuffers.values()) {
       stored.gpu.destroy();
     }

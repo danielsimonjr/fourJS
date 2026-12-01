@@ -1,5 +1,8 @@
 import { borrowedWebglField } from "./external-buffer-attribute.js";
-import { resolveShaderVertexColor } from "@fourjs/render";
+import {
+  resolveShaderVertexColor,
+  resolveShaderAttributeReference,
+} from "@fourjs/render";
 import type { NodeRenderItem, ShaderCustomAttribute } from "@fourjs/render";
 import type { GeometryRecord } from "./gl-geometry.js";
 import {
@@ -53,9 +56,14 @@ export class GlNamedAttributes {
       Attribute | NonNullable<ReturnType<typeof borrowedWebglField>>
     )[] = [];
     for (const field of this.#fields) {
-      const borrowed = borrowedWebglField(item.geometry, this.#gl, field.name);
+      const reference = resolveShaderAttributeReference(item, field.name);
+      if (reference === null) return 0;
+      const borrowed = reference
+        ? undefined
+        : borrowedWebglField(item.geometry, this.#gl, field.name);
       if (borrowed && !borrowed.context.isBuffer(borrowed.buffer)) return 0;
       const source =
+        reference ??
         borrowed ??
         (field.vertexColor
           ? resolveShaderVertexColor(item.geometry, field.name)
