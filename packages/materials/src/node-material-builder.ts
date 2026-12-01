@@ -284,6 +284,20 @@ export class ShaderExpression {
     return this.#builder.ternary("choose", this, whenTrue, whenFalse);
   }
 
+  /** Maps scalar or vector values between ranges, extrapolating outside the input interval by default. */
+  remap(
+    inLow: ShaderOperand,
+    inHigh: ShaderOperand,
+    outLow: ShaderOperand = 0,
+    outHigh: ShaderOperand = 1,
+    clamp = false,
+  ): ShaderExpression {
+    const span = this.#builder.expression(inHigh).subtract(inLow);
+    const t = this.subtract(inLow).divide(span);
+    const outSpan = this.#builder.expression(outHigh).subtract(outLow);
+    return (clamp ? t.saturate() : t).multiply(outSpan).add(outLow);
+  }
+
   /** Linear blend to `b` by `t` — GLSL `mix(this, b, t)`. */
   mix(b: ShaderOperand, t: ShaderOperand): ShaderExpression {
     return this.#builder.mix(this, b, t);
