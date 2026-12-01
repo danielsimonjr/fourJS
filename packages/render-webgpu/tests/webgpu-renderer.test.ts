@@ -608,17 +608,19 @@ describe("WebgpuRenderer.initialize", () => {
     renderer.dispose();
   });
 
-  it("requests optional subgroups and reports them only for a live device", async () => {
-    const gpu = createRecordingGpu({ features: ["subgroups"] });
+  it("enables optional compute and clipping features on the same live device", async () => {
+    const features = ["clip-distances", "subgroups", "texture-formats-tier2"];
+    const gpu = createRecordingGpu({ features });
     const renderer = new WebgpuRenderer();
     expect(renderer.hasDeviceFeature("subgroups")).toBe(false);
     await withHostGpu(gpu.gpu, () =>
       renderer.initialize({ canvas: gpu.canvas }),
     );
     expect(gpu.callsOf("adapter.requestDevice")[0]?.args[0]).toEqual({
-      requiredFeatures: ["subgroups"],
+      requiredFeatures: expect.arrayContaining(features),
     });
-    expect(renderer.hasDeviceFeature("subgroups")).toBe(true);
+    for (const feature of features)
+      expect(renderer.hasDeviceFeature(feature)).toBe(true);
     expect(renderer.hasDeviceFeature("shader-f16")).toBe(false);
     gpu.loseDevice();
     await Promise.resolve();
