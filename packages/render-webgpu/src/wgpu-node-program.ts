@@ -657,6 +657,8 @@ function nodeExpression(
       return "node.params.yz";
     case "fragmentDepth":
       return "input.position.z";
+    case "pointUV":
+      return "vec2<f32>(0.5)";
     case "fragmentPixel":
       return "vec2<f32>(input.position.x, node.params.z - input.position.y)";
     case "faceDirection":

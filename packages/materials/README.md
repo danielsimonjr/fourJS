@@ -280,3 +280,7 @@ To give a `ShaderFunction` an integer input, include its name in `parameters` an
 `"hardware"` mode writes up to eight union planes through `builder.output.clipDistances`. WebGPU requests the optional `clip-distances` feature when the adapter advertises it. WebGL2 and WebGPU devices without that feature interpolate the signed distances and discard fragments outside the planes. Custom graphs can supply their own vertex-computable float expressions to the same output. Intersection planes and unions exceeding eight planes use fragment coverage.
 
 Surface graphs can read `builder.builtin("fragmentCoordinate")` for lower-left physical pixel centers, `builder.builtin("fragmentDepth")` for window depth, and `builder.builtin("frontFacing")` for a zero-or-one facing value.
+
+### Shading point coordinates
+
+A surface graph's `builder.pointUV()` reads the lower-left coordinates within a WebGL point primitive. WebGPU point-list primitives have a fixed size of one pixel, whose center is `(0.5, 0.5)`. For sized points on either backend, construct a `ShaderPointMaterial` with the graph, set its `size` and `sizeAttenuation`, then pass it to `PointCloud`. Use `builder.pointUV("sprite")` for the coordinates across each generated camera-facing square.

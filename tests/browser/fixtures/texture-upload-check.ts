@@ -8,6 +8,38 @@ import { build } from "vite";
 import { loadProbe } from "./cube-background-check.js";
 
 export function registerTextureUploadTest(): void {
+  test("point primitive and sized sprite UVs match r187 WebGL point nodes", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "shader-point-uv-page.mjs",
+      "[data-point-uv='ready']",
+    );
+    const rows = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            pointUVProbe(gpu: boolean): Promise<
+              {
+                size: number;
+                primitive: boolean;
+                marked: number;
+                maxError: number;
+                worst: unknown;
+              }[]
+            >;
+          }
+        ).pointUVProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(rows).toHaveLength(10);
+    // Quad interpolation and the GL point rasterizer can round half-byte colors in opposite directions.
+    expect(
+      rows.filter((row) => row.maxError > (row.primitive ? 0 : 1)),
+    ).toEqual([]);
+    for (const row of rows) expect(row.marked).toBe(3 * row.size * row.size);
+  });
   test("shader clipping, clip distances and fragment builtins match r187", async ({
     page,
   }, info) => {

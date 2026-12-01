@@ -295,6 +295,7 @@ export type ShaderNode =
         | "faceDirection"
         | "time"
         | "fragmentPixel"
+        | "pointUV"
         | "viewport"
         | "screenCoordinate"
         | "screenSize"
@@ -1273,9 +1274,10 @@ function analyzeGraph(
           refuse(index, "fragmentDepth requires a surface graph");
         types.push("float");
         break;
+      case "pointUV":
       case "fragmentPixel":
         if (graph.domain !== "surface")
-          refuse(index, "fragmentPixel requires a surface graph");
+          refuse(index, node.kind + " requires a surface graph");
         types.push("vec2");
         break;
       case "faceDirection":
@@ -1724,6 +1726,7 @@ function analyzeGraph(
         node.kind === "interpolate" ||
         node.kind === "fragmentDepth" ||
         node.kind === "fragmentPixel" ||
+        node.kind === "pointUV" ||
         nodes[index].kind === "faceDirection" ||
         nodes[index].kind === "matcapUv" ||
         nodes[index].kind === "directionalShadow")

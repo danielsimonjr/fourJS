@@ -1,5 +1,5 @@
 import { BufferGeometry } from "@fourjs/geometry";
-import type { PointMaterial } from "@fourjs/materials";
+import type { PointMaterial, ShaderPointMaterial } from "@fourjs/materials";
 import { Matrix4 } from "@fourjs/math";
 import type { Viewport } from "@fourjs/scene";
 import type { ViewRenderListOptions } from "./view-list.js";
@@ -34,7 +34,9 @@ function expandedGeometry(source: BufferGeometry) {
 }
 
 /** Draws indexed or sequential points as camera-facing textured squares on both native backends. */
-export class PointCloud extends Renderable<PointMaterial> {
+export class PointCloud<
+  M extends PointMaterial | ShaderPointMaterial = PointMaterial,
+> extends Renderable<M> {
   readonly #views = new Map<
     string,
     {
@@ -53,7 +55,7 @@ export class PointCloud extends Renderable<PointMaterial> {
   readonly #source: BufferGeometry;
   constructor(
     source: BufferGeometry,
-    material: PointMaterial,
+    material: M,
     options: RenderableOptions = {},
   ) {
     if (source.mode !== "points")
