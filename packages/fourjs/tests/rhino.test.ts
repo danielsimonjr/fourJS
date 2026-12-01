@@ -7,13 +7,15 @@ import { rhinoSceneFixture } from "../../assets/tests/rhino-scene-fixture.js";
 import { expect, it } from "vitest";
 import { instantiateRhino } from "../src/rhino.js";
 
+const codec = await rhino3dm();
+
 it("builds native point and surface draws from an actual 3DM and releases them", async () => {
   const bytes = Uint8Array.from(
     readFileSync(
       new URL("../../assets/tests/fixtures/rhino/cached.3dm", import.meta.url),
     ),
   ).buffer;
-  const asset = await createRhinoLoader(await rhino3dm()).load(
+  const asset = await createRhinoLoader(codec).load(
     new Response(bytes),
     "scene.3dm",
   );
@@ -77,7 +79,7 @@ it("honors object and ancestor layer visibility and gives unlayered objects a ro
 });
 
 it("retains native shear and nested block placements while sharing and releasing their draw resources", async () => {
-  const { codec, bytes } = await rhinoSceneFixture(),
+  const { bytes } = await rhinoSceneFixture(codec),
     asset = createRhinoLoader(codec).parse(bytes);
   const [west, east] = asset.objects.slice(-2);
   const block = {

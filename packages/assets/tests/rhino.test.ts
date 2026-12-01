@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import rhino3dm from "rhino3dm";
 import { expect, it } from "vitest";
 import { createRhinoLoader } from "../src/index.js";
+import { rhinoSceneFixture } from "./rhino-scene-fixture.js";
 const bytes = Uint8Array.from(
   readFileSync(new URL("./fixtures/rhino/cached.3dm", import.meta.url)),
 ).buffer;
@@ -99,8 +100,7 @@ it("retains plain point clouds and reports an extrusion without render meshes", 
 });
 
 it("preserves exact line and polyline vertices, samples smooth curves, and resolves ordered block members", async () => {
-  const { rhinoSceneFixture } = await import("./rhino-scene-fixture.js");
-  const { codec, bytes } = await rhinoSceneFixture(),
+  const { bytes } = await rhinoSceneFixture(codec),
     loader = createRhinoLoader(codec);
   const model = loader.parse(bytes);
   expect(model.skipped).toEqual([]);

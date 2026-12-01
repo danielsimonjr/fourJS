@@ -1,8 +1,8 @@
-import initRhino, { type GeometryBase } from "rhino3dm";
+import initRhino, { type GeometryBase, type RhinoModule } from "rhino3dm";
 
 /** Writes an OpenNURBS model containing each reference curve family and two placements of one block. */
-export async function rhinoSceneFixture() {
-  const codec = await initRhino();
+export async function rhinoSceneFixture(initialized?: RhinoModule) {
+  const codec = initialized ?? (await initRhino());
   const doc = new codec.File3dm(),
     table = doc.objects(),
     defs = doc.instanceDefinitions();
