@@ -676,35 +676,45 @@ if (testsReadme === null) {
 //
 //    The census is the file's own item tables (Scene through Tooling): each
 //    row whose status cell is `shipped`, `shipped (MVP tier)`, or `staged`.
-//    The verdict table above them states three bold totals that must sum to
-//    that census. README.md's "43/43" is pinned only when the census is 43
-//    and staged is 0 — decided by reading the audit's table, not by
+//    Each named verdict must match the count of rows with that status.
+//    README.md's "43/43" is pinned only when the census is 43 and staged is 0 — decided by reading the audit's table, not by
 //    inventing a verdict.
 // ---------------------------------------------------------------------------
 
 if (audit !== null) {
-  const itemRow =
-    /^\| (?![-: ])(?!\s*§120 item).+\| (shipped(?: \(MVP tier\))?|staged)\s+\|/;
-  const items = audit.split("\n").filter((l) => itemRow.test(l));
-  const stagedItems = items.filter((l) => /\|\s*staged\s+\|/.test(l)).length;
-  const verdictTotals = [
-    ...audit.matchAll(/\|\s+\*\*(\d+)\*\*\s+\|\s+of 43\s+\|/g),
-  ].map((m) => Number(m[1]));
-  const verdictSum = verdictTotals.reduce((a, b) => a + b, 0);
-
-  if (items.length === 0) {
-    errors.push(`${auditRel}: no §120 item rows with a shipped/staged status`);
-  }
-  if (verdictTotals.length !== 3) {
+  const items = [
+    ...audit.matchAll(
+      /^\|[^|\n]+\|\s*(shipped(?: \(MVP tier\))?|staged)\s*\|/gm,
+    ),
+  ].map((match) => match[1]);
+  const stagedItems = items.filter((status) => status === "staged").length;
+  const verdicts = [
+    ...audit.matchAll(
+      /^\|\s*\*\*([^*|\n]+)\*\*[^|\n]*\|\s*\*\*(\d+)\*\*\s*\|\s*of 43\s*\|/gm,
+    ),
+  ];
+  const categories = [
+    ["Shipped", "shipped"],
+    ["Shipped at a pinned MVP tier", "shipped (MVP tier)"],
+    ["Staged", "staged"],
+  ];
+  if (verdicts.length !== categories.length)
     errors.push(
-      `${auditRel}: the Verdict table must state three bold totals as ` +
-        `"**N** | of 43" (shipped / MVP-tier / staged)`,
+      `${auditRel}: expected three named Verdict rows, found ${verdicts.length}`,
     );
-  } else if (verdictSum !== items.length) {
+  if (items.length !== 43)
     errors.push(
-      `${auditRel}: Verdict table sums to ${String(verdictSum)}, but the ` +
-        `item tables list ${String(items.length)} rows`,
+      `${auditRel}: expected 43 §120 item rows, found ${items.length}`,
     );
+  for (const [label, status] of categories) {
+    const declared = verdicts.filter((match) => match[1] === label);
+    const counted = items.filter((value) => value === status).length;
+    if (declared.length !== 1)
+      errors.push(`${auditRel}: expected one Verdict row for "${label}"`);
+    else if (Number(declared[0][2]) !== counted)
+      errors.push(
+        `${auditRel}: "${label}" verdict says ${declared[0][2]}, but ${counted} item rows say "${status}"`,
+      );
   }
 
   if (readme !== null && /\b43\/43\b/.test(readme)) {
