@@ -1,5 +1,5 @@
 import { planeGeometry } from "@fourjs/geometry";
-import { NodeMaterialBuilder } from "@fourjs/materials";
+import { NodeMaterialBuilder, shaderBlurredTexture } from "@fourjs/materials";
 import { Mesh, RenderTarget, Texture } from "@fourjs/render";
 import {
   WebglRenderer,
@@ -39,7 +39,7 @@ async function probe(
   dimension: "2d" | "array" | "3d" = "2d",
   query: boolean | "tall" | "wide" = false,
   gather?: 0 | 2,
-  scoped = false,
+  scoped: boolean | "blur" = false,
 ) {
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
@@ -112,7 +112,14 @@ async function probe(
       ),
       gather,
     );
-  if (scoped) {
+  if (scoped === "blur") {
+    graph.output.color = shaderBlurredTexture(
+      graph,
+      "map",
+      graph.vec2(graph.uv().swizzle("x"), 0.125),
+      level.multiply(0.5),
+    );
+  } else if (scoped) {
     const coordinates = (coord: ReturnType<typeof graph.uv>) =>
       graph.vec2(coord.swizzle("x"), level.multiply(0.25).add(0.125));
     const defaultSample = graph.sample(coordinates);
@@ -187,7 +194,9 @@ async function probe(
       rm,
       vec2(uv().x.sub(0.125), mip.mul(0.375)),
     ).gather(gather);
-  if (scoped) {
+  if (scoped === "blur") {
+    ra.fragmentNode = texture(rm, vec2(uv().x, 0.125)).blur(mip.mul(0.5));
+  } else if (scoped) {
     const coordinates = sample((coord) =>
       vec2(coord.x, mip.mul(0.25).add(0.125)),
     );
