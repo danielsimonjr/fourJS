@@ -13,3 +13,18 @@ it("round-trips IEEE binary16 patterns and rounds float samples to nearest even"
   expect(encodeFloat16(1e20)).toBe(0x7bff);
   expect(encodeFloat16(1e100)).toBe(0x7bff);
 });
+
+it("matches r187 DataUtils decoding for every binary16 bit pattern and encoding for all exactly representable finite values", async () => {
+  const { DataUtils } = await import("three");
+  for (let word = 0; word < 65536; word++) {
+    const expected = DataUtils.fromHalfFloat(word),
+      actual = decodeFloat16(word);
+    if (!Object.is(expected, actual))
+      throw new Error("Decoded half word mismatch at " + word);
+    if (
+      Number.isFinite(expected) &&
+      encodeFloat16(actual) !== DataUtils.toHalfFloat(expected)
+    )
+      throw new Error("Encoded half word mismatch at " + word);
+  }
+});
