@@ -62,6 +62,7 @@ export {
   type GlbPunctualLight,
   type GlbCamera,
   type GlbMeshNode,
+  type GlbExportScene,
   type GlbSurface,
   type GlbSkin,
   type GlbAnimation,

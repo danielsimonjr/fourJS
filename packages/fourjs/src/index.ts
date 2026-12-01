@@ -298,10 +298,13 @@ export {
   renderTargetToAscii,
   type AsciiEffectOptions,
 } from "./ascii-effect.js";
+export { HemisphereLightHelper } from "./hemisphere-light-helper.js";
 export { SkeletonGuide } from "./skeleton-guide.js";
 export { CCDGuide } from "./ccd-guide.js";
 export { StaticTriangleIndexHelper } from "./static-triangle-index-helper.js";
+export { PointLightHelper } from "./point-light-helper.js";
 export { SpotLightHelper } from "./spot-light-helper.js";
+export { BoxGuide } from "./box-guide.js";
 export { CameraHelper } from "./camera-helper.js";
 export { CascadeShadowHelper } from "./cascade-shadow-helper.js";
 export { LightProbeGridHelper } from "./light-probe-grid-helper.js";

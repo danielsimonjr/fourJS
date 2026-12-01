@@ -23,7 +23,7 @@ import {
   SpotLight,
   OrthographicCamera,
   PerspectiveCamera,
-  type Node,
+  Node,
   type Skeleton,
 } from "@fourjs/scene";
 
@@ -55,6 +55,8 @@ function writeExtensions<T>(
 
 /** Controls whether the geometry export also writes native standard surfaces. */
 export interface MeshSceneGlbOptions {
+  /** Index of the opening scene. Pass null to leave the default scene unspecified. */
+  readonly defaultScene?: number | null;
   /** Include optional extension objects from each node’s gltfExtensions metadata. */
   readonly includeCustomExtensions?: boolean;
   /** Named optional extension writers. Return undefined to omit an extension on a node. */
@@ -225,13 +227,16 @@ function readSurface(
 
 /** Exports the mesh geometry, morph weights, names and local transforms of a native subtree.
  * Options select native materials, camera lenses, punctual lights and animation clips.
- * Non-mesh nodes preserve their transform and children.
+ * Non-mesh nodes preserve their transform and children. Pass an array of scene containers
+ * to export their children as named glTF scenes sharing one resource table.
  */
 export function exportMeshSceneGlb(
-  root: Node,
+  root: Node | readonly Node[],
   options: MeshSceneGlbOptions = {},
 ): ArrayBuffer {
-  options.beforeExport?.(root);
+  const sources = root instanceof Node ? [root] : root;
+  if (!sources.length) throw new RangeError("Provide at least one glTF scene.");
+  for (const source of sources) options.beforeExport?.(source);
   const writeTextures = materialTextureWriter(
     options.textureExtensionWriters &&
       ((texture) => writeExtensions(texture, options.textureExtensionWriters)),
@@ -258,17 +263,36 @@ export function exportMeshSceneGlb(
     }
     return surface;
   }
-  const ordered: Node[] = options.onlyVisible && !root.visible ? [] : [root];
+  const ordered: Node[] = [],
+    owners: Node[] = [];
   const indices = new Map<Node, number>();
-  if (ordered.length) indices.set(root, 0);
+  function append(node: Node, owner: Node) {
+    const existing = indices.get(node);
+    if (existing !== undefined) return existing;
+    const index = ordered.length;
+    indices.set(node, index);
+    ordered.push(node);
+    owners.push(owner);
+    return index;
+  }
+  const scenes = sources.map((source) => ({
+    name: root instanceof Node ? undefined : source.name,
+    extras: root instanceof Node ? undefined : source.metadata["gltfExtras"],
+    extensions:
+      !(root instanceof Node) && options.includeCustomExtensions
+        ? source.metadata["gltfExtensions"]
+        : undefined,
+    nodes: (root instanceof Node ? [root] : source.children)
+      .filter((n) => !options.onlyVisible || n.visible)
+      .map((n) => append(n, source)),
+  }));
   const skins = new Map<Skeleton, GlbSkin>();
   const nodes: GlbMeshNode[] = [];
   for (let i = 0; i < ordered.length; i++) {
     const node = ordered[i];
     for (const child of node.children) {
       if (options.onlyVisible && !child.visible) continue;
-      indices.set(child, ordered.length);
-      ordered.push(child);
+      append(child, owners[i]);
     }
   }
   // Keep authored indices stable. Payload nodes for pivoted objects follow the authored nodes.
@@ -287,7 +311,7 @@ export function exportMeshSceneGlb(
     }
   const animations = exportTransformClips(
     options.animations ?? [],
-    root,
+    sources[0],
     indices,
   );
   const animatedNodes = new Set(
@@ -373,7 +397,7 @@ export function exportMeshSceneGlb(
       light: options.lights ? readLight(node) : undefined,
       camera:
         options.cameras && node instanceof Camera
-          ? readCamera(node, root)
+          ? readCamera(node, owners[index])
           : undefined,
       surface,
       draws,
@@ -443,7 +467,7 @@ export function exportMeshSceneGlb(
   }
   const bytes = exportMeshHierarchyGlb(
     nodes,
-    nodes.length ? [0] : [],
+    scenes,
     animations.map((clip) => ({
       ...clip,
       channels: clip.channels.map((channel) => {
@@ -457,14 +481,15 @@ export function exportMeshSceneGlb(
       }),
     })),
     options.copyright,
+    options.defaultScene,
   );
-  options.afterExport?.(root);
+  for (const source of sources) options.afterExport?.(source);
   return bytes;
 }
 
 /** Writes a self-contained glTF 2.0 JSON file with binary data embedded in a base64 buffer URI. */
 export function exportMeshSceneGltf(
-  root: Node,
+  root: Node | readonly Node[],
   options: MeshSceneGlbOptions = {},
 ): string {
   const glb = exportMeshSceneGlb(root, options);
