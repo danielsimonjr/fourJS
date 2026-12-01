@@ -123,8 +123,12 @@ export { liveMaterialCount } from "./resource-memory.js";
 export { ShaderFunction } from "./shader-function.js";
 export type { ShaderFunctionDefinition } from "./shader-function.js";
 export { ShaderVariantSet } from "./shader-variants.js";
-export { createShaderSourceMap } from "./shader-source-map.js";
+export {
+  createShaderSourceMap,
+  inspectShaderNode,
+} from "./shader-source-map.js";
 export type {
+  ShaderNodeSnippet,
   ShaderSourceLocation,
   ShaderSourceMap,
 } from "./shader-source-map.js";
@@ -184,6 +188,10 @@ export {
   shaderCdl,
   type ShaderCdlOptions,
 } from "./shader-color-adjustment.js";
+export {
+  shaderTextureBicubic,
+  shaderTextureBicubicLevel,
+} from "./shader-bicubic.js";
 export { shaderTriangleNoise3d } from "./shader-triangle-noise.js";
 export {
   rotateShaderUv,

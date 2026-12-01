@@ -22,7 +22,11 @@ it("owns both captures and rejects invalid attenuation controls and unsupported 
   expect(() =>
     s.capture({ capabilities: r.capabilities, render: () => {} }, scene, cam),
   ).toThrow(/graph/);
+  s.resizeCapture(18, 10, 0.5);
+  s.resizeCapture(9, 5);
   expect(s.capture(r, scene, cam)).toBe(true);
+  expect(r.lastEffectPass?.target?.width).toBe(9);
+  expect(r.lastEffectPass?.target?.height).toBe(5);
   s.dispose();
   expect(s.target.disposed).toBe(true);
   expect(g.disposed).toBe(false);

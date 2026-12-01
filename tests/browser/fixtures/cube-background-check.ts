@@ -73,6 +73,42 @@ export function registerCubeBackgroundTest(): void {
     expect(new Set(results.cubes.map((r) => r.sky.join(","))).size).toBe(3);
     expect(new Set(results.cubes.map((r) => r.metal.join(","))).size).toBe(3);
   });
+  test("reflector shader color and depth coverage match r187 across capture resizes", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "shader-planar-capture-page.mjs",
+      "[data-shader-planar='ready']",
+    );
+    const frames = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            shaderPlanarCaptureProbe(gpu: boolean): Promise<
+              {
+                width: number;
+                height: number;
+                actual: number[];
+                expected: number[];
+              }[]
+            >;
+          }
+        ).shaderPlanarCaptureProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(frames.map((f) => [f.width, f.height])).toEqual([
+      [12, 12],
+      [16, 16],
+    ]);
+    for (const frame of frames) {
+      expect(frame.actual).toEqual(frame.expected);
+      const colors = new Set<string>();
+      for (let i = 0; i < frame.actual.length; i += 4)
+        colors.add(frame.actual.slice(i, i + 3).join(","));
+      expect([...colors].sort()).toEqual(["0,0,0", "0,255,255", "255,0,255"]);
+    }
+  });
   test("a moving directional caster shades native sunlit water on both backends", async ({
     page,
   }, info) => {
@@ -645,6 +681,41 @@ export function registerCubeBackgroundTest(): void {
     expect(output.compared).toBeGreaterThan(3000);
     expect(output.maxError).toBe(0);
   });
+  test("shader render textures match r187 caching, invalidation, resizing and conversion", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "shader-render-texture-page.mjs",
+      "[data-shader-rtt='ready']",
+    );
+    const frames = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            shaderRenderTextureProbe(gpu: boolean): Promise<
+              {
+                actual: number[];
+                expected: number[];
+                width: number;
+                height: number;
+              }[]
+            >;
+          }
+        ).shaderRenderTextureProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    for (const frame of frames) expect(frame.actual).toEqual(frame.expected);
+    expect(frames[0].actual).toEqual(frames[1].actual);
+    expect(frames[2].actual).not.toEqual(frames[1].actual);
+    expect(frames.map((f) => [f.width, f.height])).toEqual([
+      [4, 1],
+      [4, 1],
+      [4, 1],
+      [3, 1],
+      [3, 1],
+    ]);
+  });
   test("synchronized texture kernels match r187 GPUComputationRenderer", async ({
     page,
   }, info) => {
@@ -1192,6 +1263,16 @@ export function registerCubeBackgroundTest(): void {
     expect(frames[0].actual).not.toEqual(frames[1].actual);
     expect(frames[1].actual).not.toEqual(frames[2].actual);
   });
+  test("shader debugging identifies the fragment expression and preserves r187 output", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "shader-mat2-page.ts", "[data-shader-mat2='ready']");
+    const frames = await page.evaluate(
+      (gpu) => window.shaderMat2Probe(gpu, "debug-expression"),
+      info.project.name === "webgpu",
+    );
+    for (const { actual, expected } of frames) expect(actual).toEqual(expected);
+  });
   test("scoped texture UVs and procedural sampling match r187", async ({
     page,
   }, info) => {
@@ -1518,6 +1599,20 @@ export function registerCubeBackgroundTest(): void {
     for (const { actual, expected } of frames) {
       expect(actual).toEqual(expected);
       expect(new Set(actual).size).toBeGreaterThan(4);
+    }
+  });
+  test("overload selection, argument conversions and declaration-order ties match r187", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "shader-mat2-page.ts", "[data-shader-mat2='ready']");
+    for (const mode of ["overloads", "overload-conversions"] as const) {
+      const frames = await page.evaluate(
+        ({ gpu, mode }) => window.shaderMat2Probe(gpu, mode),
+        { gpu: info.project.name === "webgpu", mode },
+      );
+      for (const { actual, expected } of frames)
+        expect(actual).toEqual(expected);
+      expect(new Set(frames[0].actual).size).toBeGreaterThan(4);
     }
   });
   test("screen projection and view reconstruction match r187 with perspective division", async ({

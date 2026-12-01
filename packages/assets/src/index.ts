@@ -462,8 +462,11 @@ export {
   type VrmlAsset,
   type VrmlSceneNode,
   type VrmlTransform,
+  type VrmlCamera,
+  type VrmlWorldInfo,
   type VrmlAppearance,
 } from "./vrml.js";
+export type { VrmlBackgroundLayer } from "./vrml-background.js";
 export type { VrmlPixelImage } from "./vrml-pixels.js";
 export type { VrmlGeometry } from "./vrml-geometry.js";
 

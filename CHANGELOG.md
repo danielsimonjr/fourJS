@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-01 — VRML scenes
+
+- Parse decoded VRML scenes, preserve WorldInfo and nested Anchor and Collision children, instantiate inline cameras, and render solid or graduated sky and ground backgrounds.
+
 ### 2026-11-30 — finite rectangular lights
 
 - Light Lambert and Standard materials with one-sided rectangular emitters on WebGL2 and WebGPU. Scene serialization preserves dimensions, intensity and color.
