@@ -644,6 +644,7 @@ export {
 
 export {
   BatchedMesh,
+  shaderBatchInputs,
   type BatchedMeshOptions,
   type BatchSortMode,
 } from "./batched-mesh.js";
@@ -826,3 +827,10 @@ export {
   voxelDiffuseEffect,
   type VoxelScreenOptions,
 } from "./voxel-screen.js";
+
+export { ShaderMorphBindings } from "./shader-morph.js";
+
+export {
+  ShaderInstanceBindings,
+  type ShaderInstanceSource,
+} from "./shader-instance.js";

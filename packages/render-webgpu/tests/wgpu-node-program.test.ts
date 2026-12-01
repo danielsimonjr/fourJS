@@ -2793,3 +2793,34 @@ it("gathers the selected component from a texture footprint", () => {
     "textureGather(3, t_image, s_image, n0)",
   );
 });
+
+it("selects clip-distance vertex output or interpolated signed distances from device capability", () => {
+  const graph: ShaderGraph = {
+    domain: "surface",
+    nodes: [
+      { kind: "constant", type: "vec4", value: [1, 0, 0, 1] },
+      { kind: "constant", type: "float", value: [0.25] },
+    ],
+    color: 0,
+    clipDistances: [1, 1, 1, 1, 1],
+  };
+  const fallback = emitShaderGraphWgsl(graph).code;
+  expect(fallback).toContain("output.clip1 = vec4<f32>(n1, 1.0, 1.0, 1.0)");
+  expect(fallback).toContain("any(input.clip1 < vec4<f32>(0.0))");
+  const hardware = emitShaderGraphWgsl(
+    graph,
+    undefined,
+    false,
+    false,
+    true,
+  ).code;
+  expect(hardware).toContain("enable clip_distances;");
+  expect(hardware).toContain(
+    "@builtin(clip_distances) distances : array<f32, 5>",
+  );
+  expect(hardware).toContain(
+    "output.distances = array<f32, 5>(n1, n1, n1, n1, n1)",
+  );
+  expect(hardware.split("@fragment")[1]).toContain("input : FragmentInput");
+  expect(hardware).not.toContain("input.clip");
+});
