@@ -1,8 +1,8 @@
 # r187 shader accessor inventory
 
-Three.js r187 exposes **193 public names across 44 accessor source modules**. The `three/tsl` entry point contributes 61 callable exports and 107 node values. The `three/webgpu` entry point contributes 25 node class constructors. Each of the 193 identifies a distinct source binding in this directory. The core `three` entry point contributes zero. [Pinned source](https://github.com/mrdoob/three.js/tree/r187/src/nodes/accessors)
+Three.js r187 exposes **193 public names across 44 accessor source modules**. The published `three/tsl` entry point exposes all 193 names, comprising 61 callable functions, 107 node values and 25 node class constructors. The published `three/webgpu` entry point re-exports those same 25 constructors. Each of the 193 identifies a distinct source binding in this directory. The core `three` entry point contributes zero. [Pinned source](https://github.com/mrdoob/three.js/tree/r187/src/nodes/accessors)
 
-At fourJS main [`45d67998`](https://github.com/danielsimonjr/fourJS/commit/45d67998c51a4562b660f1d035d5e4211307763e), the linked tests exercise **9 of 193** accessor names. Open PRs exercise **15 additional names**. The remaining **169** still need a named reference comparison. These counts track documented behavior, including inputs to larger comparisons. [Math and utility inventory](R187-TSL-MATH-UTILITIES.md)
+At fourJS main [`5ca39d71`](https://github.com/danielsimonjr/fourJS/commit/5ca39d715a735eff254f9ffbc6957e4baa7b2e3b), the linked tests exercise **11 of 193** accessor names. Open PRs exercise **23 additional names**. The remaining **159** still need a named reference comparison. These counts track documented behavior, including inputs to larger comparisons. [Math and utility inventory](R187-TSL-MATH-UTILITIES.md)
 
 ## Compared on main
 
@@ -18,14 +18,18 @@ The following fixtures exercise an accessor as part of a larger comparison. Each
 - `positionLocal`. A translated local-position expression supplies triplanar projection coordinates. Both renderers sample the resulting pattern. [Fixture](../tests/browser/fixtures/triplanar-texture-page.ts)
 - `texture3D`. Three samples linearly filtered 3D opacity and radiance fields in a cone gather. The native sampler consumes the same source values and compares the resulting irradiance. [Fixture](../tests/browser/fixtures/voxel-irradiance-reference.mjs)
 
+Additional merged comparisons cover these named operations.
+
+- `textureBicubic`, `textureBicubicLevel`. Cubic sampling across 64 coordinates, seven mip settings and clamp/repeat wrapping. Both backends compare against linear controls. [bicubic-texture-page.mjs](../tests/browser/fixtures/bicubic-texture-page.mjs)
+
 ## In open pull requests
 
 - `positionGeometry`. The clip-position control multiplies an authored position by 0.7. Native and r187 render the resulting coverage and interpolated UV colors. [PR #1231](https://github.com/danielsimonjr/fourJS/pull/1231) · [Fixture](https://github.com/danielsimonjr/fourJS/blob/4905aef99259d29a767ae8601d086b65a790b0f6/tests/browser/fixtures/billboard-shader-page.mjs)
-- `textureBicubic`, `textureBicubicLevel`. Cubic sampling across 64 coordinates, seven mip settings and clamp/repeat wrapping. Both backends compare against linear controls. [PR #1235](https://github.com/danielsimonjr/fourJS/pull/1235) · [Fixture](https://github.com/danielsimonjr/fourJS/blob/41e11ef3ce344f4fa35dd6a1f726a14ea1882ba2/tests/browser/fixtures/bicubic-texture-page.mjs)
 - `uniformArray`. Dynamic indexing and two uploads across 16 scalar, vector and matrix element types on WebGL2 and WebGPU. [PR #1236](https://github.com/danielsimonjr/fourJS/pull/1236) · [Fixture](https://github.com/danielsimonjr/fourJS/blob/16f11547aa65e11b600272078ff1da0a39d3571b/tests/browser/fixtures/uniform-array-page.mjs)
-- `TBNViewMatrix`, `bentNormalView`, `parallaxDirection`, `parallaxUV`, `tangentViewFrame`, `bitangentViewFrame`. Tangent and bitangent outputs, tangent-basis matrix, displaced coordinates and bent normals on ordinary, mirrored, collapsed and authored-tangent geometry. [PR #1239](https://github.com/danielsimonjr/fourJS/pull/1239) · [Fixture](https://github.com/danielsimonjr/fourJS/blob/c4d49ae7b8cee711020366d910512f0fc8ae9c2e/tests/browser/fixtures/shader-tangent-frame-page.mjs)
-- `reference`, `userData`, `materialReference`, `rendererReference`. Property values and textures change across three draws per backend. Shared materials read object-specific bindings. [PR #1241](https://github.com/danielsimonjr/fourJS/pull/1241) · [Fixture](https://github.com/danielsimonjr/fourJS/blob/ffbc3058c114cecc6eac762a8749932fcd4d76c4/tests/browser/fixtures/shader-property-bindings-page.mjs)
+- `TBNViewMatrix`, `bentNormalView`, `parallaxDirection`, `parallaxUV`, `tangentViewFrame`, `bitangentViewFrame`. Tangent and bitangent outputs, tangent-basis matrix, displaced coordinates and bent normals on ordinary, mirrored, collapsed and authored-tangent geometry. [PR #1239](https://github.com/danielsimonjr/fourJS/pull/1239) · [Fixture](https://github.com/danielsimonjr/fourJS/blob/23654cc86323e88834eda1cf7f4b2d321015ada4/tests/browser/fixtures/shader-tangent-frame-page.mjs)
+- `reference`, `userData`, `materialReference`, `rendererReference`. Property values and textures change across three draws per backend. Shared materials read object-specific bindings. [PR #1241](https://github.com/danielsimonjr/fourJS/pull/1241) · [Fixture](https://github.com/danielsimonjr/fourJS/blob/9082168f545a7a8bf3ad447aabb32238cc939df2/tests/browser/fixtures/shader-property-bindings-page.mjs)
 - `texture3DLevel`. A volume lookup at explicit level zero. The same PR compares default 3D coordinates, filtered volume normals at the center and at boundaries, and a 2D texture blur method. [PR #1243](https://github.com/danielsimonjr/fourJS/pull/1243) · [Fixture](https://github.com/danielsimonjr/fourJS/blob/10ff58b4fb42c54bb1812f521d478ae859fb016b/tests/browser/fixtures/volume-normal-page.mjs)
+- `cameraFar`, `cameraIndex`, `cameraNear`, `cameraNormalMatrix`, `cameraPosition`, `cameraProjectionMatrix`, `cameraProjectionMatrixInverse`, `cameraViewMatrix`, `cameraViewport`, `cameraWorldMatrix`. Compare live camera matrix columns, position, clipping planes, physical viewport and view index with a moving perspective camera, an orthographic camera and an array of two views. [PR #1248](https://github.com/danielsimonjr/fourJS/pull/1248) · [Fixture](https://github.com/danielsimonjr/fourJS/blob/b790b5d0d7338914ac9beef2eb0b7293a4286e41/tests/browser/fixtures/camera-shader-page.mjs)
 
 ## Remaining names by source module
 
@@ -37,7 +41,6 @@ Each entry groups the outstanding public exports by the file that defines them. 
 - **BufferAttributeNode.js**. `bufferAttribute`, `dynamicBufferAttribute`, `instancedBufferAttribute`, `instancedDynamicBufferAttribute`. Class `BufferAttributeNode`.
 - **BufferNode.js**. `buffer`. Class `BufferNode`.
 - **BuiltinNode.js**. `builtin`. Class `BuiltinNode`.
-- **Camera.js**. `cameraFar`, `cameraIndex`, `cameraNear`, `cameraNormalMatrix`, `cameraPosition`, `cameraProjectionMatrix`, `cameraProjectionMatrixInverse`, `cameraViewMatrix`, `cameraViewport`, `cameraWorldMatrix`.
 - **ClippingNode.js**. `clipping`, `clippingAlpha`, `hardwareClipping`. Class `ClippingNode`.
 - **CubeTextureNode.js**. `cubeTexture`, `cubeTextureBase`, `uniformCubeTexture`. Class `CubeTextureNode`.
 - **Instance.js**. `instance`, `instanceColor`, `instancedMesh`.
@@ -74,6 +77,47 @@ Each entry groups the outstanding public exports by the file that defines them. 
 
 ## Counting and verification
 
-Use the pinned `three@0.187.0` dev dependency. Enumerate the named and default exports of each JavaScript file under `src/nodes/accessors/`. For each export, match its runtime identity against the exports in `src/Three.js`, `src/Three.WebGPU.js` and `src/Three.TSL.js` from the same installation. Confirm the matching public names exist in the corresponding package entry points. This recovers the public names of default-exported classes. Count each public name once across the three routes. [Public core barrel](https://github.com/mrdoob/three.js/blob/r187/src/Three.js) · [WebGPU barrel](https://github.com/mrdoob/three.js/blob/r187/src/Three.WebGPU.js) · [TSL barrel](https://github.com/mrdoob/three.js/blob/r187/src/Three.TSL.js)
+Use the pinned `three@0.187.0` dev dependency. Enumerate the named and default exports of each JavaScript file under `src/nodes/accessors/`. For each export, match its runtime identity against the exports in `src/Three.js`, `src/Three.WebGPU.js` and `src/Three.TSL.js` from the same installation. For each matched source name, take its published value from that entry point, then search all three published entries for the same value. This second pass finds constructors added by the distribution bundle. Count each public name once across the routes. [Public core barrel](https://github.com/mrdoob/three.js/blob/r187/src/Three.js) · [WebGPU barrel](https://github.com/mrdoob/three.js/blob/r187/src/Three.WebGPU.js) · [TSL barrel](https://github.com/mrdoob/three.js/blob/r187/src/Three.TSL.js)
 
 Reference coverage requires a named upstream operation in a fixture and a comparison with a native result. Chained methods are recorded under the public accessor used by the fixture. For example, a call to `texture(map).level(0)` exercises the `texture` binding and leaves the separately exported `textureLevel` factory open. The 193 accessor names and 178 named math/utility callables have no names in common. Other node directories, entry-point overlaps, overloads and methods on the returned nodes need their own accounting.
+
+Run the following in the checkout with `node --input-type=module` to print the route, source file and public binding for every name.
+
+```js
+import { readdirSync } from "node:fs";
+
+const root = new URL("../src/", import.meta.resolve("three"));
+const accessors = new URL("nodes/accessors/", root);
+const routes = [
+  ["three", "Three.js"],
+  ["three/tsl", "Three.TSL.js"],
+  ["three/webgpu", "Three.WebGPU.js"],
+];
+const packages = new Map(
+  await Promise.all(
+    routes.map(async ([route]) => [route, await import(route)]),
+  ),
+);
+const publicValues = new Map();
+for (const [route, barrel] of routes) {
+  const source = await import(new URL(barrel, root));
+  const released = packages.get(route);
+  for (const file of readdirSync(accessors)
+    .filter((f) => f.endsWith(".js"))
+    .sort()) {
+    const bindings = new Set(
+      Object.values(await import(new URL(file, accessors))),
+    );
+    for (const [name, value] of Object.entries(source)) {
+      if (bindings.has(value) && name in released)
+        publicValues.set(released[name], file);
+    }
+  }
+}
+for (const [route, entry] of packages) {
+  for (const [name, value] of Object.entries(entry)) {
+    if (publicValues.has(value))
+      console.log(route, publicValues.get(value), name);
+  }
+}
+```

@@ -12,7 +12,7 @@ After `bun install --frozen-lockfile`, run `node tools/docs/three-parity-invento
 | `three/webgpu` |           637 | Overlaps core, includes node materials and WebGPU-specific facilities. See WebGPU below. |
 | `three/tsl`    |           819 | Includes graph constructors, operators, accessors and utility nodes. See TSL below.      |
 
-These are three overlapping sets. Source-file counts below are recursive counts of `*.js` in the installed package, including internal modules. The add-on counts group CLI paths by their first directory. Neither count measures the number of implemented features.
+The 1,899 entry-point/name pairs contain **1,332 distinct public names**. Two names refer to different bindings depending on the entry point. `PMREMGenerator` has distinct renderer implementations, and `log` names both a diagnostic logger and a shader logarithm. The inventory CLI reports the overlap in its `publicEntryPoints` summary. Source-file counts below are recursive counts of `*.js` in the installed package, including internal modules. The add-on counts group CLI paths by their first directory. Neither count measures the number of implemented features.
 
 - **Mapped** means a merged ledger covers every upstream module in the stated directory. Individual rows give the implementation or composition and the type of evidence.
 - **Partial** identifies specific native behavior with evidence. The rest of the family requires assessment. A native-only fixture establishes a capability; only a differential fixture compares the reference result.
