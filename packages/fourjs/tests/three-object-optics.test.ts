@@ -321,7 +321,7 @@ it("resolves r187 serialized spotlight images and shares their exported texture 
       images: json.images,
       lightTexture: () => tex.uuid,
     });
-    const ref = new THREE.ObjectLoader().parse(doc as never);
+    const ref = new THREE.ObjectLoader().parse(doc);
     const lamps = ref.children.filter((n) => n instanceof THREE.SpotLight);
     expect(lamps).toHaveLength(2);
     expect(lamps[0].map?.uuid).toBe(tex.uuid);

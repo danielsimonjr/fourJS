@@ -308,9 +308,7 @@ export function threeObjectOptics(
     const texture =
       typeof data.map === "string" ? resolveTexture?.(data.map) : undefined;
     if (!(light instanceof SpotLight) || !texture)
-      throw new RangeError(
-        "Unknown Three spotlight texture " + String(data.map),
-      );
+      throw new RangeError("Unknown Three spotlight texture UUID");
     light.projectorMap = texture;
   }
   shadow(light, data);
