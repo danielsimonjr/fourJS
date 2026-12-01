@@ -230,3 +230,14 @@ it("accepts scalar predicates and rejects vector logical operands", () => {
   const b = new ShaderGraphBuilder("screen");
   expect(() => b.typeOf(b.vec2(0, 1).not())).toThrow();
 });
+
+it("requires vector operands for both predicate reductions", () => {
+  const b = new ShaderGraphBuilder("screen");
+  expect(() => b.constant(1).any()).toThrow(/vector/);
+  expect(() => b.uniform("matrix", "mat2").all()).toThrow(/vector/);
+  for (const type of ["vec2", "vec3", "vec4"] as const) {
+    const value = b.uniform(type, type);
+    expect(b.typeOf(value.any())).toBe("float");
+    expect(b.typeOf(value.all())).toBe("float");
+  }
+});
