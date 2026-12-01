@@ -207,3 +207,152 @@ it("validates vector ranks, mix weights and dynamic image connections", async ()
     ),
   ).rejects.toThrow(/constant inputs/);
 });
+
+it("packs scalar, vector and color channels using their declared defaults", async () => {
+  const cases: [string, string, string, number[]][] = [
+    ["combine2", "vector2", '<input name="in2" value="2"/>', [0, 2]],
+    [
+      "combine2",
+      "color4",
+      '<input name="in1" value=".2,.4,.6"/>',
+      [0.2, 0.4, 0.6, 0],
+    ],
+    ["combine2", "vector4", '<input name="in2" value=".7"/>', [0, 0, 0, 0.7]],
+    ["combine2", "vector4", '<input name="in2" value="4,5"/>', [0, 0, 4, 5]],
+    ["combine3", "color3", '<input name="in3" value=".4"/>', [0, 0, 0.4]],
+    ["combine3", "vector3", '<input name="in2" value=".5"/>', [0, 0.5, 0]],
+    ["combine4", "color4", '<input name="in2" value=".7"/>', [0, 0.7, 0, 0]],
+    ["combine4", "vector4", '<input name="in4" value=".6"/>', [0, 0, 0, 0.6]],
+  ];
+  for (const [kind, type, inputs, expected] of cases) {
+    const xml = vectorGraph(
+      `<${kind} name="result" type="${type}">${inputs}</${kind}>`,
+    );
+    expect((await load(xml)).materials[0].inputs.get("base_color")).toEqual(
+      expected,
+    );
+  }
+  const paired =
+    '<combine2 name="result" nodedef="ND_combine2_vector4VV"><input name="in1" value="2,3"/></combine2>';
+  expect(
+    (await load(vectorGraph(paired))).materials[0].inputs.get("base_color"),
+  ).toEqual([2, 3, 0, 0]);
+});
+
+it("reads vector, color and serialized matrix columns by a connected index", async () => {
+  for (const [source, result, numbers, expected] of [
+    ["vector2", "float", "1,2", [2]],
+    ["vector3", "float", "1,2,3", [2]],
+    ["color3", "float", "3,5,7", [5]],
+    ["vector4", "float", "1,2,3,4", [2]],
+    ["color4", "float", "5,6,7,8", [6]],
+    ["matrix33", "vector3", "1,2,3,4,5,6,7,8,9", [4, 5, 6]],
+    [
+      "matrix44",
+      "vector4",
+      "1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16",
+      [5, 6, 7, 8],
+    ],
+  ] as const) {
+    const nodes = `<constant name="index" type="integer"><input name="value" value="1"/></constant>
+      <extract name="result" type="${result}"><input name="in" type="${source}" value="${numbers}"/>
+      <input name="index" nodename="index"/></extract>`;
+    expect(
+      (await load(vectorGraph(nodes))).materials[0].inputs.get("base_color"),
+    ).toEqual(expected);
+  }
+  const defaults = '<extract name="result" nodedef="ND_extract_matrix33"/>';
+  expect(
+    (await load(vectorGraph(defaults))).materials[0].inputs.get("base_color"),
+  ).toEqual([0, 0, 0]);
+});
+
+it("preserves independent named and default outputs of shared graph nodes", async () => {
+  for (const [kind, type, values, last] of [
+    ["separate2", "vector2", ".2,.5", "outy"],
+    ["separate3", "vector3", ".2,.3,.5", "outz"],
+    ["separate3", "color3", ".2,.3,.5", "outb"],
+    ["separate4", "vector4", ".2,.3,.4,.5", "outw"],
+    ["separate4", "color4", ".2,.3,.4,.5", "outa"],
+  ]) {
+    const graph = `<nodegraph name="palette"><${kind} name="split" type="multioutput"><input name="in" type="${type}" value="${values}"/></${kind}>
+      <output name="last" nodename="split" output="${last}"/><output name="first" nodename="split"/></nodegraph>
+      <combine3 name="result" type="color3"><input name="in1" nodegraph="palette" output="last"/>
+      <input name="in2" nodegraph="palette" output="first"/><input name="in3" nodegraph="palette" output="last"/></combine3>`;
+    expect(
+      (await load(vectorGraph(graph))).materials[0].inputs.get("base_color"),
+    ).toEqual([0.5, 0.2, 0.5]);
+  }
+  const direct =
+    '<constant name="color" type="color3"><input name="value" value=".1,.3,.7"/></constant>' +
+    '<combine2 name="result" type="vector2"><input name="in1" nodename="color" output="outb"/><input name="in2" nodename="color" output="outx"/></combine2>';
+  expect(
+    (await load(vectorGraph(direct))).materials[0].inputs.get("base_color"),
+  ).toEqual([0.7, 0.1]);
+});
+
+it("infers omitted signatures from connected constants and applies zero defaults", async () => {
+  for (const [graph, expected] of [
+    [
+      '<extract name="result"><input name="in" value="9,8,7,6"/></extract>',
+      [9],
+    ],
+    [
+      '<extract name="result"><input name="in" value="1,2,3,4,5,6,7,8,9"/></extract>',
+      [1, 2, 3],
+    ],
+    ['<extract name="result" type="vector4"/>', [0, 0, 0, 0]],
+    ['<extract name="result" type="vector3"/>', [0, 0, 0]],
+    ['<extract name="result"/>', [0]],
+    ['<separate4 name="result"/>', [0]],
+    [
+      '<combine2 name="result"><input name="in1" value="1,2"/></combine2>',
+      [1, 2, 0, 0],
+    ],
+    ['<combine2 name="result" nodedef="ND_combine2_vector4VF"/>', [0, 0, 0, 0]],
+    ['<combine2 name="result" nodedef="ND_combine2_color4CF"/>', [0, 0, 0, 0]],
+  ] as const)
+    expect(
+      (await load(vectorGraph(graph))).materials[0].inputs.get("base_color"),
+    ).toEqual(expected);
+});
+
+it("rejects malformed routing ranks, indices and requested channels", async () => {
+  for (const node of [
+    '<combine2 name="result" type="color4"><input name="in1" value="1,2"/></combine2>',
+    '<combine3 name="result" type="vector4"/>',
+    '<combine2 name="result" type="matrix44"/>',
+    '<combine2 name="result" type="color2"/>',
+    '<extract name="result"><input name="in" type="integer" value="1"/></extract>',
+    '<extract name="result"><input name="in" value="1,2,3,4,5"/></extract>',
+    '<extract name="result"><input name="in" type="matrix33" value="1,2,3"/></extract>',
+    '<extract name="result"><input name="index" value="-1"/></extract>',
+    '<extract name="result"><input name="index" value="0,1"/></extract>',
+    '<extract name="result"><input name="in" type="vector2" value="1,2"/><input name="index" value="2"/></extract>',
+    '<extract name="result" nodedef="ND_extract_vector2"><input name="index" value="2"/></extract>',
+    '<extract name="result"><input name="index" value="0.5"/></extract>',
+    '<extract name="result" type="vector3"><input name="in" value="1,2,3"/></extract>',
+    '<separate3 name="result"><input name="in" value="1,2"/></separate3>',
+  ])
+    await expect(load(vectorGraph(node))).rejects.toThrow(/Invalid MaterialX/);
+  const node = '<separate2 name="result"/>';
+  for (const output of ["outz", "unknown"])
+    await expect(
+      load(
+        vectorGraph(node).replace(
+          'nodename="result"',
+          `nodename="result" output="${output}"`,
+        ),
+      ),
+    ).rejects.toThrow(/channel/);
+  const image =
+    '<image name="result" type="color3"><input name="file" value="a.png"/></image>';
+  await expect(
+    load(
+      vectorGraph(image).replace(
+        'nodename="result"',
+        'nodename="result" output="outb"',
+      ),
+    ),
+  ).rejects.toThrow(/constant inputs/);
+});

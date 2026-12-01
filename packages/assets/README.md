@@ -11,6 +11,8 @@ Named graph outputs may use interface inputs, constant colors and component-wise
 add, subtract, multiply, divide, power, minimum and maximum operations. Scalar
 operands broadcast across color components. Constant graphs also evaluate vector magnitude, normalization, distance, dot and cross products. The `mix` node blends scalars, vectors or colors with either a shared weight or one weight per component.
 
+Use `combine2`, `combine3` and `combine4` to pack components, and `extract` to read a vector element or a column of a serialized `matrix33` or `matrix44`. The matching `separate2`, `separate3` and `separate4` nodes expose named scalar outputs such as `outg` or `outy`. A connection without an output selector uses the first separated component.
+
 MaterialX image nodes retain the resolved image URL, declared color space and
 primary or secondary texture coordinates. A constant factor can tint an image
 inside a named node graph.
