@@ -333,6 +333,26 @@ function nodeExpression(
       return `${node.type}(${node.parts
         .map((part) => `n${String(part)}`)
         .join(", ")})`;
+    case "bitcast": {
+      const source = types[node.source];
+      const value = `n${node.source}`;
+      if (source === node.type) return value;
+      if (!isShaderIntegerType(source))
+        return (
+          (node.type.startsWith("u") ? "floatBitsToUint" : "floatBitsToInt") +
+          "(" +
+          value +
+          ")"
+        );
+      if (!isShaderIntegerType(node.type))
+        return (
+          (source.startsWith("u") ? "uintBitsToFloat" : "intBitsToFloat") +
+          "(" +
+          value +
+          ")"
+        );
+      return `${node.type}(${value})`;
+    }
     case "swizzle":
       return `n${String(node.source)}.${node.pattern}`;
     case "unary": {

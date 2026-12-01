@@ -630,6 +630,8 @@ function nodeExpression(
       return `${WGSL_TYPES[node.type]}(${node.parts
         .map((part) => `n${String(part)}`)
         .join(", ")})`;
+    case "bitcast":
+      return `bitcast<${WGSL_TYPES[node.type]}>(n${node.source})`;
     case "swizzle":
       return `n${String(node.source)}.${node.pattern}`;
     case "unary": {

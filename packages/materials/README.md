@@ -232,3 +232,5 @@ Use `rotateShaderUv` and `spherizeShaderUv` to transform two-dimensional shader 
 For unit-interval shaping, `shaderParabola` controls the peak with a power, `shaderGain` adjusts contrast about the midpoint, and `shaderPowerCurve` accepts asymmetric positive powers. `shaderSinc` evaluates the phase-shifted sinc and guards the peak against division by zero.
 
 Use `rotateShaderPosition(builder, point, rotation, order)` for rotations about the origin. Pass a scalar angle for 2D points or three Euler angles for 3D points. Angles are in radians and the default order is `XYZ`.
+
+Use `builder.bitcast(value, type)` to reinterpret the bits of a 32-bit scalar or each lane of an equally wide vector. For example, `builder.bitcast(-1, "uint")` produces the unsigned word `0xbf800000`.

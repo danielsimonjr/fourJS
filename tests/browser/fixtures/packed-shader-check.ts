@@ -5,7 +5,7 @@ declare global {
   interface Window {
     packedWords(
       gpu: boolean,
-      mode?: "packed" | "bitcounts" | "operators",
+      mode?: "packed" | "count" | "bitcast" | "operators",
     ): Promise<
       {
         name: string;
@@ -25,7 +25,7 @@ export function registerPackedShaderTest() {
       "all 18 packed shader operations agree with r187 and exact byte words",
     ],
     [
-      "bitcounts",
+      "count",
       24,
       "integer bit counts across eight scalar and vector types match r187 and CPU words",
     ],
@@ -33,6 +33,11 @@ export function registerPackedShaderTest() {
       "operators",
       13,
       "integer bitwise, shifts and PCG hash match r187 and CPU",
+    ],
+    [
+      "bitcast",
+      13,
+      "integer and floating bitcasts match r187 and exact 32-bit words",
     ],
   ] as const) {
     test(title, async ({ page }, info) => {

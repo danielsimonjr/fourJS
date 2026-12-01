@@ -64,6 +64,25 @@ it("preserves signedness and lane width in bit counts of runtime inputs", () => 
   expect(() => b.typeOf(input.countOneBits())).toThrow(/integer/);
 });
 
+it("preserves bitcast result types in reusable functions and refuses width changes and matrices", () => {
+  const b = new ShaderGraphBuilder("screen");
+  const result = b.bitcast([-1, 0.25], "ivec2");
+  b.output.color = b.vec4(b.bitcast(result, "vec2"), 0, 1);
+  const fn = new ShaderFunction({
+    name: "bits",
+    graph: JSON.parse(JSON.stringify(b.graph())),
+    parameters: [],
+    result: result.nodeId,
+  });
+  const other = new ShaderGraphBuilder("screen");
+  expect(other.typeOf(fn.call(other))).toBe("ivec2");
+  for (const [source, type] of [
+    [b.constant(0), "ivec2"],
+    [b.constant([1, 2, 3, 4]), "mat2"],
+  ] as const)
+    expect(() => b.typeOf(b.bitcast(source, type))).toThrow(/equal width/);
+});
+
 it("validates the width and signedness of bitwise operations", () => {
   const b = new ShaderGraphBuilder("screen");
   const signed = b.integer("ivec2", [-1, 7]),
