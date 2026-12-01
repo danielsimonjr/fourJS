@@ -5,6 +5,15 @@ import {
   type ParameterElement,
 } from "./inspector-parameters.js";
 
+import {
+  addGradeCurveControls,
+  copyGradeCurves,
+  gradeCurveTransform,
+  type EditableGradeCurves,
+  type InspectorCurveChannel,
+  type InspectorGradeCurves,
+} from "./inspector-grade-curves.js";
+
 function field(
   key: string,
   label: string,
@@ -54,6 +63,7 @@ const definitions = {
   gamma: { label: "Gamma", fields: wheel },
   gain: { label: "Gain", fields: wheel },
   offset: { label: "Offset", fields: wheel },
+  curves: { label: "Curves", fields: [] },
 };
 /** An editable operation in the color grading pipeline. */
 export type InspectorGradeOperation = keyof typeof definitions;
@@ -63,12 +73,15 @@ export interface InspectorGradeStage {
   readonly kind: InspectorGradeOperation;
   readonly enabled?: boolean;
   readonly params?: Readonly<Record<string, number>>;
+  /** Only a curves stage accepts channel control points. */
+  readonly curves?: InspectorGradeCurves;
 }
 
 interface Stage {
   kind: InspectorGradeOperation;
   enabled: boolean;
   params: Record<string, number>;
+  curves?: EditableGradeCurves;
 }
 function prepare(input: InspectorGradeStage): Stage {
   if (!Object.hasOwn(definitions, input.kind))
@@ -84,11 +97,19 @@ function prepare(input: InspectorGradeStage): Stage {
       throw new RangeError("Grade field is outside its range: " + key);
     params[key] = n;
   }
-  return { kind: input.kind, enabled: input.enabled ?? true, params };
+  if (input.curves && input.kind !== "curves")
+    throw new RangeError("Only a curves stage accepts curve points.");
+  return {
+    kind: input.kind,
+    enabled: input.enabled ?? true,
+    params,
+    ...(input.kind === "curves" && { curves: copyGradeCurves(input.curves) }),
+  };
 }
 type Transform = (rgb: ColorRGB) => void;
 const clamp = (v: number) => Math.min(1, Math.max(0, v));
-function transform({ kind, params: p }: Stage): Transform {
+function transform({ kind, params: p, curves }: Stage): Transform {
+  if (curves) return gradeCurveTransform(curves);
   if (kind === "whiteBalance")
     return (c) => {
       c[0] += p.temperature / 1000;
@@ -146,7 +167,10 @@ function writeTable(
     .filter(
       (s) =>
         s.enabled &&
-        definitions[s.kind].fields.some((f) => s.params[f.key] !== f.initial),
+        (s.curves !== undefined ||
+          definitions[s.kind].fields.some(
+            (f) => s.params[f.key] !== f.initial,
+          )),
     )
     .map(transform);
   let offset = 0;
@@ -173,6 +197,7 @@ export class ColorGradingInspector {
   readonly #root: ParameterElement;
   readonly #panels: ParameterInspector[] = [];
   #stages: Stage[];
+  readonly #curveChannels = new Map<number, InspectorCurveChannel>();
   #disposed = false;
   #newKind: InspectorGradeOperation = "exposure";
   constructor(
@@ -203,10 +228,11 @@ export class ColorGradingInspector {
   }
   /** Current grading configuration in application order. */
   get stages(): readonly InspectorGradeStage[] {
-    return this.#stages.map(({ kind, enabled, params }) => ({
+    return this.#stages.map(({ kind, enabled, params, curves }) => ({
       kind,
       enabled,
       params: { ...params },
+      ...(curves && { curves: copyGradeCurves(curves) }),
     }));
   }
   /** Returns an independent red-fastest table suitable for saving or creating another effect. */
@@ -222,6 +248,7 @@ export class ColorGradingInspector {
   setStages(stages: readonly InspectorGradeStage[]): void {
     if (this.#disposed) throw new Error("Color grading inspector is disposed.");
     this.#apply(stages.map(prepare));
+    this.#curveChannels.clear();
     this.#controls();
   }
   #apply(stages: Stage[]) {
@@ -280,6 +307,25 @@ export class ColorGradingInspector {
             });
           },
           f,
+        );
+      if (stage.curves)
+        addGradeCurveControls(
+          panel,
+          stage.curves,
+          this.#curveChannels.get(i) ?? "rgb",
+          (channel) => {
+            this.#curveChannels.set(i, channel);
+            this.#controls();
+          },
+          (points) => {
+            const current = this.#stages[i];
+            const channel = this.#curveChannels.get(i) ?? "rgb";
+            this.#edit(i, {
+              ...current,
+              curves: { ...current.curves!, [channel]: points },
+            });
+          },
+          () => this.#controls(),
         );
       const move = (j: number) => {
         const next = this.#stages.slice();

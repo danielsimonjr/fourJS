@@ -25,7 +25,7 @@ export function registerGradingInspectorTest() {
         ).inspectGradeProbe(gpu),
       info.project.name === "webgpu",
     );
-    expect(rows).toHaveLength(4);
+    expect(rows).toHaveLength(6);
     for (const r of rows) {
       expect(r.max, JSON.stringify(rows)).toBeLessThan(0.000001);
       expect(r.stable).toBe(true);
@@ -34,6 +34,6 @@ export function registerGradingInspectorTest() {
         JSON.stringify(r),
       ).toBeLessThanOrEqual(1);
     }
-    expect(new Set(rows.map((r) => r.pixel.join(","))).size).toBe(4);
+    expect(new Set(rows.map((r) => r.pixel.join(","))).size).toBe(6);
   });
 }

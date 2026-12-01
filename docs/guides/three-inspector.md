@@ -135,4 +135,10 @@ renderer.renderEffect({
 });
 ```
 
-The default table has 32 samples per axis. Pass a third constructor argument from 2 to 64 to choose a different resolution. `grade.exportLut()` returns a copy of the floating-point RGB samples in red-fastest order and the input domain. Dispose the editor when the application finishes using the effect. Curves, imported LUT stages and graphical wheel controls remain open. [WebGL2 and WebGPU comparisons](../../tests/browser/fixtures/inspector-grading-check.ts)
+The default table has 32 samples per axis. Pass a third constructor argument from 2 to 64 to choose a different resolution. `grade.exportLut()` returns a copy of the floating-point RGB samples in red-fastest order and the input domain. Dispose the editor when the application finishes using the effect. Imported LUT stages and graphical wheel controls remain open. [WebGL2 and WebGPU comparisons](../../tests/browser/fixtures/inspector-grading-check.ts)
+
+### RGB grading curves
+
+Add a `{ kind: "curves", curves: { rgb, red, green, blue } }` stage to the color grading inspector. Each optional channel contains control points such as `[{ x: 0, y: 0 }, { x: 0.4, y: 0.6 }, { x: 1, y: 1 }]`. Supply normalized coordinates in strictly increasing input order. The master curve runs before the separate color channels. The cubic interpolation uses neighboring slopes and holds the nearest endpoint outside its input range.
+
+Select a channel in the inspector to edit its points using numeric fields or sliders. Add point inserts a knot in the widest input interval. Removing a point, resetting the stage or changing its order updates the bound LUT. [Reference curves](https://github.com/mrdoob/three.js/blob/r187/examples/jsm/inspector/extensions/color-grading/modules/CurvesModule.js) · [GPU comparison](../../tests/browser/fixtures/inspector-grading-page.mjs)

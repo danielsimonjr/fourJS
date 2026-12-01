@@ -25,8 +25,10 @@ import { HueModule } from "three/addons/inspector/extensions/color-grading/modul
 import { ContrastModule } from "three/addons/inspector/extensions/color-grading/modules/ContrastModule.js";
 import { SaturationModule } from "three/addons/inspector/extensions/color-grading/modules/SaturationModule.js";
 import { VibranceModule } from "three/addons/inspector/extensions/color-grading/modules/VibranceModule.js";
+import { CurvesModule } from "three/addons/inspector/extensions/color-grading/modules/CurvesModule.js";
 import { ColorWheelModule } from "three/addons/inspector/extensions/color-grading/modules/ColorWheelModule.js";
 const classes = {
+  curves: CurvesModule,
   whiteBalance: WhiteBalanceModule,
   exposure: ExposureModule,
   brightness: BrightnessModule,
@@ -49,23 +51,26 @@ const stages = [
   { kind: "vibrance", params: { vibrance: 0.34 } },
 ];
 function reference(entries, size) {
-  const modules = entries.map(({ kind, params = {}, enabled = true }) => {
-    const Factory = classes[kind];
-    const mod = Factory
-      ? new Factory({
-          ...params,
-          hueShift: params.hue,
-          contrastPivot: params.pivot,
-        })
-      : new ColorWheelModule(kind === "gamma" ? "gammaBal" : kind, kind, {
-          r: params.red ?? 0,
-          g: params.green ?? 0,
-          b: params.blue ?? 0,
-          y: params.master ?? 0,
-        });
-    mod.enabled = enabled;
-    return mod;
-  });
+  const modules = entries.map(
+    ({ kind, params = {}, enabled = true, curves }) => {
+      const Factory = classes[kind];
+      const mod = Factory
+        ? new Factory({
+            ...params,
+            curves,
+            hueShift: params.hue,
+            contrastPivot: params.pivot,
+          })
+        : new ColorWheelModule(kind === "gamma" ? "gammaBal" : kind, kind, {
+            r: params.red ?? 0,
+            g: params.green ?? 0,
+            b: params.blue ?? 0,
+            y: params.master ?? 0,
+          });
+      mod.enabled = enabled;
+      return mod;
+    },
+  );
   return ColorGrading.prototype.generate3DLUTData.call(
     {
       pipelineOrder: modules.map((_, i) => i),
@@ -169,6 +174,46 @@ window.inspectGradeProbe = async (gpu) => {
     await snap(
       reversed.map((s, i) => (i === 0 ? { ...s, enabled: false } : s)),
     );
+    const points = (...pairs) => pairs.map(([x, y]) => ({ x, y }));
+    const curves = {
+      rgb: points(
+        [0, 0.06],
+        [0.18, 0.36],
+        [0.49, 0.28],
+        [0.67, 0.84],
+        [1, 0.96],
+      ),
+      red: points([0.13, 0.23], [0.47, 0.89], [0.87, 0.3]),
+      green: points([0, 1], [0.36, 0.4], [1, 0]),
+      blue: points([0.4, 0.31]),
+    };
+    const includeCurves = [
+      { kind: "exposure", params: { exposure: 0.6 } },
+      { kind: "curves", curves },
+      { kind: "brightness", params: { brightness: -0.05 } },
+    ];
+    panel.setStages(includeCurves);
+    await snap(includeCurves);
+    const stage = [...host.querySelectorAll("details")].find(
+      (el) => el.querySelector("summary")?.textContent === "Curves",
+    );
+    const control = (el, text) =>
+      [...el.querySelectorAll("label")]
+        .find((label) => label.textContent === text)
+        .querySelector("input");
+    const selector = stage.querySelector("select");
+    selector.value = [...selector.options].find(
+      (o) => o.textContent === "Green",
+    ).value;
+    selector.dispatchEvent(new Event("change"));
+    const editedStage = [...host.querySelectorAll("details")].find(
+      (el) => el.querySelector("summary")?.textContent === "Curves",
+    );
+    const edited = control(editedStage, "Output 2");
+    edited.value = ".79";
+    edited.dispatchEvent(new Event("change"));
+    curves.green[1].y = 0.79;
+    await snap(includeCurves);
     return rows;
   } finally {
     panel.dispose();
