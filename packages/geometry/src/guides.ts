@@ -1,7 +1,13 @@
+import { srgbToLinear } from "@fourjs/math";
 import { BufferGeometry } from "./buffer-geometry.js";
 import { requirePositive, requireSegments } from "./primitive-support.js";
 
 type Rgb = readonly [number, number, number];
+
+const dark = /* @__PURE__ */ srgbToLinear(0x44 / 255);
+const light = /* @__PURE__ */ srgbToLinear(0x88 / 255);
+const darkGrid: Rgb = [dark, dark, dark];
+const lightGrid: Rgb = [light, light, light];
 
 /** Color-coded line segments for a native vertex-color unlit mesh. */
 class GuideLines {
@@ -14,7 +20,7 @@ class GuideLines {
     this.colors = new Float32Array(segments * 8);
   }
 
-  /** Appends a segment with the same linear color at both ends. */
+  /** Appends a segment with linear endpoint colors. */
   line(
     x: number,
     y: number,
@@ -23,9 +29,10 @@ class GuideLines {
     v: number,
     w: number,
     rgb: Rgb,
+    endColor: Rgb = rgb,
   ): void {
     this.positions.set([x, y, z, u, v, w], this.count * 6);
-    this.colors.set([...rgb, 1, ...rgb, 1], this.count * 8);
+    this.colors.set([...rgb, 1, ...endColor, 1], this.count * 8);
     this.count++;
   }
 
@@ -75,9 +82,9 @@ export function setAxesColors(
 export function axesGeometry(size = 1): BufferGeometry {
   requirePositive("size", size);
   const lines = new GuideLines(3);
-  lines.line(0, 0, 0, size, 0, 0, [1, 0, 0]);
-  lines.line(0, 0, 0, 0, size, 0, [0, 1, 0]);
-  lines.line(0, 0, 0, 0, 0, size, [0, 0, 1]);
+  lines.line(0, 0, 0, size, 0, 0, [1, 0, 0], [1, 0.6, 0]);
+  lines.line(0, 0, 0, 0, size, 0, [0, 1, 0], [0.6, 1, 0]);
+  lines.line(0, 0, 0, 0, 0, size, [0, 0, 1], [0, 0.6, 1]);
   return lines.geometry();
 }
 
@@ -98,8 +105,8 @@ export function gridGeometry(options: GridGuideOptions = {}): BufferGeometry {
     const offset = half * ((2 * i) / divisions - 1);
     const color =
       i * 2 === divisions
-        ? (options.centerColor ?? [0.25, 0.25, 0.25])
-        : (options.color ?? [0.5, 0.5, 0.5]);
+        ? (options.centerColor ?? darkGrid)
+        : (options.color ?? lightGrid);
     lines.line(-half, 0, offset, half, 0, offset, color);
     lines.line(offset, 0, -half, offset, 0, half, color);
   }
@@ -126,8 +133,8 @@ export function polarGridGeometry(
   const segments = requireSegments("segments", options.segments ?? 64, 3);
   const lines = new GuideLines(rings * segments + spokes);
   const colors: readonly Rgb[] = [
-    options.color ?? [0.5, 0.5, 0.5],
-    options.alternateColor ?? [0.25, 0.25, 0.25],
+    options.color ?? lightGrid,
+    options.alternateColor ?? darkGrid,
   ];
   for (let i = 0; i < spokes; i++) {
     const angle = (i * 2 * Math.PI) / spokes;
@@ -149,7 +156,7 @@ export function polarGridGeometry(
       const angle = ((j % segments) * 2 * Math.PI) / segments;
       const nextX = r * Math.cos(angle),
         nextZ = r * Math.sin(angle);
-      lines.line(x, 0, z, nextX, 0, nextZ, colors[(i - 1) % 2]);
+      lines.line(x, 0, z, nextX, 0, nextZ, colors[(rings - i) % 2]);
       x = nextX;
       z = nextZ;
     }

@@ -369,6 +369,8 @@ A draw can supply a WGSL `shade(s: Surface) -> vec4f` function to evaluate its m
 
 Use `new DirectionalLightHelper(light, size, target?, color?)` to display the emitter and a line reaching a target node. Without a target the helper follows the light’s native forward axis. Call `update()` when the emitter or target moves.
 
+Use `new HemisphereLightHelper(light, radius, color?)` to display sky and ground colors on the two halves of an octahedral wireframe. Call `update()` after moving or recoloring the light.
+
 Add an `ArrowGuide` to a scene or parent node to mark a direction in its local coordinates. The line and cone share an unlit material. Use `setDirection` and `setLength` to animate the guide, and `guide.material.setColor(r, g, b)` to recolor it. The length is measured from the origin to the cone tip. When removing a guide permanently, call `dispose()` to release its geometry and material.
 
 Use `new PlaneGuide(plane, size, color)` to visualize a mutable plane with an outlined square and translucent face. The plane equation uses the parent’s coordinates. Call `update()` after editing the plane or side length, and `dispose()` to release the guide.
@@ -379,7 +381,7 @@ Use `new PlaneGuide(plane, size, color)` to visualize a mutable plane with an ou
 
 Use `new BoxGuide(target)` to draw the twelve edges of a world-space `Box3` or a scene subtree’s world bounds. Place it outside the target subtree. Call `update()` after edits and `dispose()` when removing the guide.
 
-Add a `SkeletonGuide` for a native skeleton to the scene, then call `guide.updatePose()` after sampling animation. Lines connect each joint to its nearest ancestor in the same rig, including across intermediate transform nodes. The guide can have its own transformed parent. Call `guide.dispose()` when removing it permanently.
+Add a `SkeletonGuide` for a native skeleton to the scene, then call `guide.updatePose()` after sampling animation. Lines connect each joint to its nearest ancestor in the same rig, including across intermediate transform nodes. The guide can have its own transformed parent. Call `guide.dispose()` when removing it permanently. Call `guide.setColors(child, parent)` to color the ends of each link independently. The defaults are blue at the child and green at the parent.
 
 Use `new PointLightHelper(light, radius, color?)` to mark a point emitter with twelve wireframe edges. Set a fixed linear RGB color or use the emitter color. Call `update()` after pose and color changes.
 

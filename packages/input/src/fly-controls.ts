@@ -1,3 +1,4 @@
+import { EventEmitter } from "@fourjs/core";
 import { Quaternion, Vector3 } from "@fourjs/math";
 import type { Node } from "@fourjs/scene";
 
@@ -33,7 +34,7 @@ export type FlightSurface = Source<PointerAction, FlightPointer> &
     };
   };
 /** Six-axis flight in object-local coordinates. Call update with elapsed seconds under manual transform authority. */
-export class FlyControls {
+export class FlyControls extends EventEmitter<{ change: void }> {
   /** Local units per second on each active axis. */
   movementSpeed = 1;
   /** Scale for the incremental pitch, yaw and roll quaternion. */
@@ -62,7 +63,11 @@ export class FlyControls {
   readonly #move = new Vector3();
   readonly #turn = new Quaternion();
   #disconnect?: () => void;
-  constructor(readonly object: Node) {}
+  readonly #lastPosition = new Vector3();
+  readonly #lastRotation = new Quaternion();
+  constructor(readonly object: Node) {
+    super();
+  }
 
   /** Feed physical key codes directly for headless input or deterministic replay. */
   key(code: string, pressed: boolean): void {
@@ -147,6 +152,7 @@ export class FlyControls {
   /** Detaches browser input. */
   dispose(): void {
     this.disconnect();
+    this.removeAllListeners();
   }
 
   /** Translates along the current local axes, then composes pitch, yaw and roll in the same frame. */
@@ -175,5 +181,13 @@ export class FlyControls {
     );
     if (this.#turn.x || this.#turn.y || this.#turn.z)
       rotation.multiply(this.#turn.normalize());
+    if (
+      this.#lastPosition.distanceToSquared(this.object.position) > 1e-6 ||
+      8 * (1 - this.#lastRotation.dot(rotation)) > 1e-6
+    ) {
+      this.emit("change", undefined);
+      this.#lastPosition.copy(this.object.position);
+      this.#lastRotation.copy(rotation);
+    }
   }
 }
