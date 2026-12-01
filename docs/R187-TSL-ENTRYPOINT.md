@@ -55,6 +55,18 @@ At [`3d4f60d1`](https://github.com/danielsimonjr/fourJS/commit/3d4f60d1d05b88af8
 
 The MaterialX, shape and environment comparisons above passed on WebGL2 and WebGPU for the seven r187 bindings at [`385daefe`](https://github.com/danielsimonjr/fourJS/commit/385daefec3387520d353720c2144c83b32f54dde). Together with the four inventories and seven earlier fog, checker and lighting bindings, the documented lower bound at that revision is **540 of 819**. [WebGL2 results](https://github.com/danielsimonjr/fourJS/actions/runs/46762637745/job/143055122638) · [WebGPU results](https://github.com/danielsimonjr/fourJS/actions/runs/46762637745/job/143055122722) · [Earlier seven comparisons](R187-PARITY-STATUS.md#public-shader-entry-point)
 
+## Named comparisons through #1359
+
+At [`d3310205`](https://github.com/danielsimonjr/fourJS/commit/d331020578ba91f137bc438cddecd208eb952997) the documented behavioral lower bound is **571 of 819**. Of the 293 outside the four inventories, 45 have individual behavioral comparisons in this count. The scan found 86 outside names in test sources. Only the behavioral comparisons contribute to the lower bound.
+
+| Merged group           | Newly counted bindings                                                                                                                                                                            | Evidence                                                                                                |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| #1356 MaterialX (14)   | `mx_subtract`, `mx_modulo`, `mx_power`, `mx_invert`, `mx_rotate2d`, `mx_rotate3d`, `mx_aastep`, `mx_ramplr`, `mx_ramptb`, `mx_ramp4`, `mx_splitlr`, `mx_splittb`, `mx_transform_uv`, `mx_place2d` | [Function and typed-file comparisons](guides/materialx-shader-functions.md)                             |
+| #1356 display (8)      | `sRGBTransferEOTF`, `sRGBTransferOETF`, `convertColorSpace`, `workingToColorSpace`, `colorSpaceToWorking`, `ColorSpaceNode`, `premultiplyAlpha`, `unpremultiplyAlpha`                             | [Transfer, primaries and alpha comparisons](guides/shader-display-colors.md#eight-r187-display-exports) |
+| #1359 tone mapping (9) | `linearToneMapping`, `reinhardToneMapping`, `cineonToneMapping`, `acesFilmicToneMapping`, `agxToneMapping`, `neutralToneMapping`, `toneMapping`, `ToneMappingNode`, `toneMappingExposure`         | [Signed, dark and HDR readbacks](../tests/browser/fixtures/shader-tone-mapping-page.mjs)                |
+
+The five MaterialX bindings counted at #1353 bring its family subtotal to 19 of 49 at this revision. Together the new groups raised the lower bound from 540 to 562 at #1356, then to 571 at #1359. Both GPU API paths ran on Chromium’s software adapter. [Hosted project results and hardware scope](R187-PARITY-STATUS.md#public-shader-entry-point)
+
 ## Reproduce
 
 After `bun install --frozen-lockfile`, run the audit from the repository. The default table uses the committed test tree at `HEAD`. The JSON lists every exported name, its declaring file, ledger membership, overlapping routes and identifiable test files. Supply any locally available commit, tag or branch to `--ref` to inspect that revision’s fixtures.
