@@ -62,8 +62,12 @@ window.depthNormalProbe = async function (gpu, reversed) {
   const mat = new UnlitMaterial(),
     rm = new T.MeshBasicMaterial();
   const geometries = [];
+  const planeNormal = new T.Vector3(0, 0, 1)
+    .applyEuler(new T.Euler(0.14, -0.28, 0))
+    .toArray()
+    .map((k) => Math.round(255 * (0.5 + 0.5 * k)));
   for (const [w, h, x, y, z, tilt, yaw] of [
-    [2.8, 2.4, 0, 0, -0.4, 0.14, -0.28],
+    [4.1, 3.3, -0.85, -0.6, -0.4, 0.14, -0.28],
     [1.25, 1.15, 0.35, -0.13, 0.4, -0.36, 0.42],
   ]) {
     const g = planeGeometry({ width: w, height: h }),
@@ -145,10 +149,12 @@ window.depthNormalProbe = async function (gpu, reversed) {
       classificationErrors = 0,
       backgroundPixels = 0,
       foregroundPixels = 0,
-      edgePixels = 0;
+      edgePixels = 0,
+      borderError = 0,
+      borderPixels = 0;
     const colors = new Set();
-    for (let y = 2; y < size - 2; y++)
-      for (let x = 2; x < size - 2; x++) {
+    for (let y = 0; y < size; y++)
+      for (let x = 0; x < size; x++) {
         const j = 4 * (y * size + x),
           k = 4 * ((gpu ? size - 1 - y : y) * size + x);
         if (a[j + 3] !== e[k + 3]) classificationErrors++;
@@ -156,6 +162,15 @@ window.depthNormalProbe = async function (gpu, reversed) {
           backgroundPixels++;
           continue;
         }
+        if (y === 0 && x >= 4 && x <= 17) {
+          borderPixels++;
+          for (let i = 0; i < 3; i++)
+            borderError = Math.max(
+              borderError,
+              Math.abs(a[j + i] - planeNormal[i]),
+            );
+        }
+        if (x < 2 || y < 2 || x >= size - 2 || y >= size - 2) continue;
         foregroundPixels++;
         colors.add((a[j] >> 4) * 16 + (a[j + 1] >> 4));
         const spread = Math.max(
@@ -178,6 +193,8 @@ window.depthNormalProbe = async function (gpu, reversed) {
       backgroundPixels,
       foregroundPixels,
       edgePixels,
+      borderError,
+      borderPixels,
       colors: colors.size,
       reversed: native.reversedDepthBuffer,
       referenceReversed: ref.reversedDepthBuffer,

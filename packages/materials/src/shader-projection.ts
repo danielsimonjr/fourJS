@@ -69,16 +69,25 @@ export function shaderNormalFromDepth(
   const size = b.textureSize(depthSampler);
   const step = b.constant([1, 1]).divide(size);
   const pixel = uv.multiply(size).floor();
-  // Read the center of each texel and clamp texture coordinates at the boundary.
+  // Sample texel centers and explicitly zero off-image neighbors to match textureLoad.
   // Native samplers take bottom-left UVs; the projection helpers take top-left UVs.
   function depth(offset: readonly [number, number]) {
-    const neighbor = pixel.add(offset).max([0, 0]).min(size.subtract(1));
+    const neighbor = pixel.add(offset);
     const center = neighbor.add([0.5, 0.5]).divide(size);
     const nativeUv = b.vec2(
       center.swizzle("x"),
       b.constant(1).subtract(center.swizzle("y")),
     );
-    return b.sampler(depthSampler, nativeUv).swizzle("x");
+    const value = b.sampler(depthSampler, nativeUv).swizzle("x");
+    const amount = offset[0] || offset[1];
+    if (amount === 0) return value;
+    const axis = offset[0] ? "x" : "y";
+    const index = neighbor.swizzle(axis);
+    return (
+      amount < 0
+        ? index.compare(">=", 0)
+        : index.compare("<", size.swizzle(axis))
+    ).choose(value, 0);
   }
   const z = depth([0, 0]);
   const center = shaderViewPosition(b, uv, z, inverseProjection, range);

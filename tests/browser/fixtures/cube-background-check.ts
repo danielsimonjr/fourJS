@@ -699,6 +699,8 @@ export function registerCubeBackgroundTest(): void {
                 backgroundPixels: number;
                 foregroundPixels: number;
                 edgePixels: number;
+                borderPixels: number;
+                borderError: number;
                 colors: number;
                 reversed: boolean;
                 referenceReversed: boolean;
@@ -712,6 +714,8 @@ export function registerCubeBackgroundTest(): void {
       expect(result.classificationErrors).toBe(0);
       expect(result.backgroundPixels).toBeGreaterThan(100);
       expect(result.foregroundPixels).toBeGreaterThan(200);
+      expect(result.borderPixels).toBe(14);
+      expect(result.borderError).toBeLessThanOrEqual(2);
       expect(result.edgePixels).toBeGreaterThan(80);
       expect(result.colors).toBeGreaterThan(2);
       expect(result.max).toBeLessThanOrEqual(2);
