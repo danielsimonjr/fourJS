@@ -306,7 +306,12 @@ window.inspectGradeProbe = async (gpu) => {
         const order = panel.stages.map((s) => s.kind);
         if (order.join() !== expectedOrder.join())
           throw Error("Mismatched preset order: " + name);
-        await snap([], upstream.generate3DLUTData(8));
+        const expected = upstream.generate3DLUTData(8);
+        await snap([], expected);
+        panel.importProject(JSON.stringify({ params }));
+        if (panel.stages.map((s) => s.kind).join() !== expectedOrder.join())
+          throw Error("Mismatched legacy preset order: " + name);
+        await snap([], expected);
       } finally {
         profiler.removeTab(upstream);
       }

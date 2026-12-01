@@ -129,7 +129,8 @@ function prepare(input: InspectorGradeStage): Stage {
     if (!fields.some((f) => f.key === key))
       throw new RangeError("Unknown grade field: " + key);
   for (const { key, min, max, initial } of fields) {
-    const n = input.params?.[key] ?? initial;
+    const value = input.params?.[key];
+    const n = value === undefined ? initial : value;
     if (!Number.isFinite(n) || n < min || n > max)
       throw new RangeError("Grade field is outside its range: " + key);
     params[key] = n;
@@ -437,10 +438,13 @@ export class ColorGradingInspector {
   /** Restores an editable grading project and updates the bound LUT and output pass. */
   importProject(text: string): void {
     if (this.#disposed) throw new Error("Color grading inspector is disposed.");
-    const { stages, size, mode, exposure } = readGradeProject(text);
+    const { stages, size, mode, exposure, applyOutput } = readGradeProject(
+      text,
+      { size: this.size, mode: this.#mode, exposure: this.#exposure },
+    );
     const next = stages.map(prepare);
     this.#apply(next, size);
-    this.#setOutput(mode, exposure);
+    if (applyOutput) this.#setOutput(mode, exposure);
     this.#preset = undefined;
     this.#curveChannels.clear();
     this.#controls();

@@ -1,4 +1,6 @@
 import { parseCubeLut } from "@fourjs/assets";
+import { copyGradeCurves } from "./inspector-grade-curves.js";
+import { presetStages } from "./inspector-grade-presets.js";
 import type { InspectorGradeStage } from "./inspector-color-grade.js";
 
 const toneModes = [
@@ -190,25 +192,96 @@ function stage(entry: Params): InspectorGradeStage {
     ),
   };
 }
-/** Reads the active, ordered cards from an r187 version-two project. */
-export function readGradeProject(text: string) {
+/** Earlier projects store one parameter set per operation in source application order. */
+function legacyStages(params: Params): InspectorGradeStage[] {
+  const stages: InspectorGradeStage[] = [];
+  function scalars(
+    kind: InspectorGradeStage["kind"],
+    defaults: Record<string, number>,
+  ) {
+    const keys = Object.keys(defaults).filter((key) =>
+      Object.hasOwn(params, key),
+    );
+    if (keys.some((key) => params[key] !== defaults[key])) {
+      stages.push(
+        stage({
+          type: kind,
+          params: Object.fromEntries(keys.map((key) => [key, params[key]])),
+        }),
+      );
+    }
+  }
+  scalars("whiteBalance", { temperature: 0, tint: 0 });
+  scalars("exposure", { exposure: 0 });
+  scalars("brightness", { brightness: 0 });
+  scalars("hue", { hueShift: 0 });
+  for (const id of ["lift", "gammaBal", "gain", "offset"]) {
+    const wheel = params[id];
+    if (wheel === undefined) continue;
+    if (!isObject(wheel)) return invalid();
+    if (Object.values(wheel).some((value) => value !== 0))
+      stages.push(stage({ type: "colorWheel", mode: id, params: wheel }));
+  }
+  if (params.curves !== undefined) {
+    const entry = stage({ type: "curves", params: { curves: params.curves } });
+    const curves = copyGradeCurves(entry.curves);
+    if (
+      Object.values(curves).some(
+        (points) => points.length !== 2 || points.some((p) => p.x !== p.y),
+      )
+    )
+      stages.push(entry);
+  }
+  scalars("contrast", { contrast: 1, contrastPivot: 0.5 });
+  scalars("saturation", { saturation: 1 });
+  scalars("vibrance", { vibrance: 0 });
+  if (!stages.length) stages.push(...presetStages("Neutral (Default)"));
+  if (params.importedCubes !== undefined) {
+    if (!isObject(params.importedCubes)) return invalid();
+    for (const cube of Object.values(params.importedCubes))
+      stages.push(stage({ type: "importedCube", params: cube }));
+  }
+  return stages;
+}
+
+/** Reads active ordered cards or the earlier flat parameters accepted by r187. */
+export function readGradeProject(
+  text: string,
+  current: { size: number; mode: InspectorToneMapping; exposure: number },
+) {
   const project: unknown = JSON.parse(text);
+  if (!isObject(project)) return invalid();
+  if (project.modules === undefined) {
+    const params = project.params === undefined ? project : project.params;
+    if (
+      !isObject(params) ||
+      (project.params === undefined &&
+        !["temperature", "contrast", "curves"].some((k) =>
+          Object.hasOwn(project, k),
+        ))
+    )
+      return invalid();
+    const tone = params.rendererToneMapping ?? project.selectedToneMapping;
+    const mode =
+      tone === undefined
+        ? current.mode
+        : toneModes.find(([id]) => id === tone)?.[1];
+    const size = project.lutSize ?? current.size;
+    const exposure = params.rendererExposure ?? current.exposure;
+    return {
+      ...settings(size, mode, exposure),
+      stages: legacyStages(params),
+      applyOutput: tone !== undefined || params.rendererExposure !== undefined,
+    };
+  }
   if (
-    !isObject(project) ||
     project.version !== 2 ||
     !isObject(project.modules) ||
     !Array.isArray(project.pipelineOrder)
   )
     return invalid();
   const { lutSize: size, modules, pipelineOrder } = project;
-  if (
-    typeof size !== "number" ||
-    !Number.isInteger(size) ||
-    size < 2 ||
-    size > 64 ||
-    new Set(pipelineOrder).size !== pipelineOrder.length
-  )
-    return invalid();
+  if (new Set(pipelineOrder).size !== pipelineOrder.length) return invalid();
   const stages: InspectorGradeStage[] = [];
   let tone = project.selectedToneMapping ?? 0,
     exposure: unknown = 1;
@@ -223,7 +296,18 @@ export function readGradeProject(text: string) {
     } else if (id !== "output") stages.push(stage(entry));
   }
   const mode = toneModes.find(([value]) => value === tone)?.[1];
+  return { ...settings(size, mode, exposure), stages, applyOutput: true };
+}
+function settings(
+  size: unknown,
+  mode: InspectorToneMapping | undefined,
+  exposure: unknown,
+) {
   if (
+    typeof size !== "number" ||
+    !Number.isInteger(size) ||
+    size < 2 ||
+    size > 64 ||
     !mode ||
     typeof exposure !== "number" ||
     !Number.isFinite(exposure) ||
@@ -231,5 +315,5 @@ export function readGradeProject(text: string) {
     exposure > 5
   )
     return invalid();
-  return { size, stages, mode, exposure };
+  return { size, mode, exposure };
 }

@@ -927,3 +927,128 @@ it("composes resolved effect passes in place, preserves rects and restores the p
   source.dispose();
   target.dispose();
 });
+
+it("opens wrapped and flat legacy grades while preserving unmentioned renderer settings", () => {
+  const grade = new ColorGradingInspector(new Element(), [], 3);
+  grade.importProject(
+    JSON.stringify({
+      lutSize: 4,
+      selectedToneMapping: 4,
+      params: {
+        temperature: 20,
+        tint: -5,
+        exposure: 0.2,
+        brightness: 0.1,
+        hueShift: 20,
+        lift: { r: 0.2, y: 0 },
+        gammaBal: { y: 0.2 },
+        gain: { r: 0, g: 0, b: 0 },
+        offset: { b: -0.1 },
+        curves: {
+          green: [
+            { x: 0, y: 0.1 },
+            { x: 1, y: 1 },
+          ],
+        },
+        contrast: 1.1,
+        contrastPivot: 0.4,
+        saturation: 0.7,
+        vibrance: 0.1,
+        rendererToneMapping: 2,
+        rendererExposure: 1.7,
+        importedCubes: {
+          custom: {
+            size: 2,
+            dataLines: Array(8).fill([0.5, 0.2, 0.1]),
+            weight: 0.8,
+          },
+        },
+      },
+    }),
+  );
+  expect(grade.size).toBe(4);
+  expect(grade.outputEffect).toMatchObject({
+    toneMapping: "reinhard",
+    exposure: 1.7,
+  });
+  expect(grade.stages.map((s) => s.kind)).toEqual([
+    "whiteBalance",
+    "exposure",
+    "brightness",
+    "hue",
+    "lift",
+    "gamma",
+    "offset",
+    "curves",
+    "contrast",
+    "saturation",
+    "vibrance",
+    "cube",
+  ]);
+  expect(grade.stages[5].params).toMatchObject({ master: 0.2 });
+  expect(grade.stages[7].curves?.green?.[0]).toEqual({ x: 0, y: 0.1 });
+  expect(grade.stages.at(-1)?.params).toEqual({ weight: 0.8 });
+  grade.importProject(
+    JSON.stringify({
+      temperature: 0,
+      curves: {
+        rgb: [
+          { x: 0, y: 0 },
+          { x: 1, y: 1 },
+        ],
+      },
+    }),
+  );
+  expect(grade.stages.map((s) => s.kind)).toEqual([
+    "whiteBalance",
+    "lift",
+    "gamma",
+    "gain",
+    "offset",
+    "curves",
+    "saturation",
+    "vibrance",
+  ]);
+  expect(grade.size).toBe(4);
+  expect(grade.outputEffect).toMatchObject({
+    toneMapping: "reinhard",
+    exposure: 1.7,
+  });
+  grade.importProject(
+    JSON.stringify({
+      selectedToneMapping: 7,
+      params: {
+        curves: {
+          rgb: [
+            { x: 0, y: 0 },
+            { x: 0.5, y: 0.5 },
+            { x: 1, y: 1 },
+          ],
+        },
+      },
+    }),
+  );
+  expect(grade.stages.map((s) => s.kind)).toEqual(["curves"]);
+  expect(grade.outputEffect).toMatchObject({
+    toneMapping: "neutral",
+    exposure: 1.7,
+  });
+  const before = grade.exportProject(),
+    version = grade.effect.textures.lut.version;
+  for (const bad of [
+    {},
+    { params: [] },
+    { params: null },
+    { temperature: null },
+    { params: { lift: 3 } },
+    { params: { importedCubes: [] } },
+    { params: { rendererExposure: 7 } },
+    { params: { curves: { blue: 42 } } },
+    { temperature: "warm" },
+  ]) {
+    expect(() => grade.importProject(JSON.stringify(bad))).toThrow();
+  }
+  expect(grade.exportProject()).toBe(before);
+  expect(grade.effect.textures.lut.version).toBe(version);
+  grade.dispose();
+});

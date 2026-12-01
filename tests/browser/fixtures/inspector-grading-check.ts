@@ -94,7 +94,7 @@ export function registerGradingInspectorTest() {
         ).inspectGradeProbe(gpu),
       info.project.name === "webgpu",
     );
-    expect(rows).toHaveLength(20);
+    expect(rows).toHaveLength(26);
     for (const r of rows) {
       expect(r.max, JSON.stringify(rows)).toBeLessThan(0.000001);
       expect(r.stable).toBe(true);
@@ -103,7 +103,11 @@ export function registerGradingInspectorTest() {
         JSON.stringify(r),
       ).toBeLessThanOrEqual(1);
     }
-    for (const group of [rows.slice(0, 6), rows.slice(6, 12)])
+    const looks = rows.slice(6, 18);
+    const presets = looks.filter((_, i) => i % 2 === 0);
+    const flatFiles = looks.filter((_, i) => i % 2 === 1);
+    expect(flatFiles).toEqual(presets);
+    for (const group of [rows.slice(0, 6), presets])
       expect(new Set(group.map((r) => r.pixel.join(","))).size).toBe(6);
   });
   test("attaches live grading to a running composer and restores it on disable or disposal", async ({
