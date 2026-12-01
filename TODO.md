@@ -35,6 +35,8 @@ The capability table below records the **2026-11-30** review through native guid
 
 ### Verification scope
 
+- **Ultra HDR precision.** Chromium compares 2,048 decoded components with r187 for both the authored and zero-gain descriptors of a real JPEG and checks four authored radiance patches against libultrahdr. Float32 gain-map output is available independently of renderer texture filtering.
+
 - **OpenEXR output.** Float and half EXR files have direct r187 comparisons for single-channel, two-channel and RGBA output at both precisions. Additional fixtures check subsampled luminance, deep composition and chroma reconstruction.
 - **Radiance precision.** The file and cube loaders support direct binary16 decoding. Two real Radiance scanlines have r187 float and half-precision comparisons across all channels.
 

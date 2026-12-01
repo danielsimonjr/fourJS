@@ -1,3 +1,4 @@
+import { decodeUltraHdrJpeg } from "./ultra-hdr-jpeg.js";
 import { createUltraHdrLoader } from "@fourjs/assets";
 import { planeGeometry } from "@fourjs/geometry";
 import { UnlitMaterial } from "@fourjs/materials";
@@ -19,26 +20,7 @@ export async function probeUltraHdr(
 ) {
   const source = await createUltraHdrLoader({
     displayBoost,
-    decodeJpeg: async (data) => {
-      const bitmap = await createImageBitmap(
-        new Blob([data], { type: "image/jpeg" }),
-        { colorSpaceConversion: "none", imageOrientation: "none" },
-      );
-      try {
-        const { width, height } = bitmap;
-        const context = new OffscreenCanvas(width, height).getContext("2d")!;
-        context.drawImage(bitmap, 0, 0);
-        return {
-          width,
-          height,
-          data: new Uint8Array(
-            context.getImageData(0, 0, width, height).data.buffer,
-          ),
-        };
-      } finally {
-        bitmap.close();
-      }
-    },
+    decodeJpeg: decodeUltraHdrJpeg,
   }).load(new Response(Uint8Array.from(bytes)), "patches.jpg");
   const renderer =
     backend === "webgpu" ? new WebgpuRenderer() : new WebglRenderer();
