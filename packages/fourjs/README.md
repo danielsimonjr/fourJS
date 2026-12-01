@@ -117,6 +117,8 @@ presenting. Both packed 2D views and separate texture-array slices are covered
 by Chromium WebGL 2 readbacks with a simulated XR runtime. Physical headset
 composition, reprojection and display quality remain unverified.
 
+XR viewports retain their zero-based `cameraIndex` across per-eye projection-layer submissions. Node-material shader bindings can use this index in both shared-framebuffer and separate-eye renders.
+
 ### Quad, cylinder, equirectangular and cube layers
 
 Request `"layers"` as an optional session feature for devices that also need a

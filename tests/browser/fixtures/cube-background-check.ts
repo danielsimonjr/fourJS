@@ -347,7 +347,7 @@ export function registerCubeBackgroundTest(): void {
         [info.project.name === "webgpu", reversed] as const,
       );
       expect(result.reversed).toBe(result.referenceReversed);
-      expect(result.rows).toHaveLength(88);
+      expect(result.rows).toHaveLength(110);
       for (const row of result.rows)
         for (const { actual, expected } of row.results) {
           expect(expected[0]).toBeGreaterThan(0);

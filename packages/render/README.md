@@ -401,7 +401,7 @@ const material = builder.build();
 setShaderDrawHooks(material, { material: camera.update });
 ```
 
-Camera bindings include `projection`, `inverseProjection`, `view`, `world`, `normal`, `position`, `near`, `far`, `index`, and `viewport`. Both projection matrices follow the active backend’s clip range, including reversed depth. The normal matrix reads the camera’s authored normal transform with an identity default. The index counts from zero in the render call’s viewport list. The viewport reports its bottom-left origin and extent in physical target pixels. Each eye in a multi-viewport stereo render has its own camera and clip planes. The browser comparison exercises ordinary two-eye array rendering on WebGL2 and WebGPU. Hardware multiview and headset projection layers require a device run.
+Camera bindings include `projection`, `inverseProjection`, `view`, `world`, `normal`, `position`, `near`, `far`, `index`, and `viewport`. Both projection matrices follow the active backend’s clip range, including reversed depth. The normal matrix reads the camera’s authored normal transform with an identity default. The index uses the viewport’s optional `cameraIndex` or its zero-based position within the render call. WebXR supplies the eye index even when it submits each eye separately. The viewport reports its bottom-left origin and extent in physical target pixels. Each eye in a multi-viewport stereo render has its own camera and clip planes. The browser comparison exercises both a two-eye viewport list and separate eye submissions on WebGL2 and WebGPU. Node-material scenes use the per-eye path on XR projection layers. Single-pass hardware multiview currently supports unlit draws.
 
 ### Shader draw callbacks
 

@@ -176,14 +176,21 @@ window.cameraShaderProbe = async (gpu, reversed) => {
   rs.add(rm);
   const rows = [];
   try {
-    for (const mode of ["perspective", "moved", "orthographic", "array"]) {
+    for (const mode of [
+      "perspective",
+      "moved",
+      "orthographic",
+      "array",
+      "per-eye",
+    ]) {
       let views, rc;
-      if (mode === "array") {
+      if (mode === "array" || mode === "per-eye") {
         move(l, -0.8, 0.5, 3.2);
         move(r, 1.5, -0.9, 3.7);
         views = [l, r].map((eye, i) => ({
           ...createFullscreenViewport(eye.native),
           id: "eye" + i,
+          ...(mode === "per-eye" && { cameraIndex: i }),
           x: i / 2,
           width: 0.5,
         }));
@@ -212,20 +219,23 @@ window.cameraShaderProbe = async (gpu, reversed) => {
       for (const mat of materials) {
         mesh.material = mat.native;
         rm.material = mat.ref;
-        renderer.render(scene, views, undefined, target);
+        if (mode !== "per-eye")
+          renderer.render(scene, views, undefined, target);
         reference.setRenderTarget(rt);
         reference.render(rs, rc);
-        const a = new Uint8Array(await renderer.readPixels(target)),
-          e = await reference.readRenderTargetPixelsAsync(
-            rt,
-            0,
-            0,
-            width,
-            height,
-          );
-        const points = mode === "array" ? [8, 24] : [16],
+        const e = await reference.readRenderTargetPixelsAsync(
+          rt,
+          0,
+          0,
+          width,
+          height,
+        );
+        const points = views.length === 2 ? [8, 24] : [16],
           results = [];
-        for (const x of points) {
+        for (const [eye, x] of points.entries()) {
+          if (mode === "per-eye")
+            renderer.render(scene, [views[eye]], undefined, target);
+          const a = new Uint8Array(await renderer.readPixels(target));
           const ai = (x + 2 * width) * 4,
             ei = (x + (gpu ? height - 3 : 2) * width) * 4;
           results.push({

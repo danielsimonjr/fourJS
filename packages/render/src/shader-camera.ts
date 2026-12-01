@@ -95,7 +95,7 @@ export class ShaderCameraBindings {
       rect = bindings.get("viewport");
     if (near) near[0] = camera.near;
     if (far) far[0] = camera.far;
-    if (index) index[0] = viewIndex;
+    if (index) index[0] = view.cameraIndex ?? viewIndex;
     if (rect) {
       rect[0] = viewport.x;
       rect[1] = viewport.y;

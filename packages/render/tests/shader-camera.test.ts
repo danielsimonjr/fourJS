@@ -72,6 +72,14 @@ it("updates only the camera inputs used by each material, including an infinite 
     camera.updateViewMatrix();
     frame.beforeDraw(item, view, 1, rect, "reversed-zero-to-one");
     expect(material.getUniform("fourCamera_index")[0]).toBe(1);
+    beginShaderDrawUpdates(renderer, scene)!.beforeDraw(
+      item,
+      { ...view, cameraIndex: 1 },
+      0,
+      rect,
+      "zero-to-one",
+    );
+    expect(material.getUniform("fourCamera_index")[0]).toBe(1);
     expect(material.getUniform("fourCamera_position")[0]).toBe(-1);
     expect(material.getUniform("fourCamera_normal")[0]).toBeCloseTo(
       Math.cos(0.5),
