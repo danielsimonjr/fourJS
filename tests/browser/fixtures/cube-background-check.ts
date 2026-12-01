@@ -231,6 +231,33 @@ export function registerCubeBackgroundTest(): void {
       expect(r.miss).toEqual(r.raw);
     }
   });
+  test("RGB spotlight slide projection matches r187 with sRGB and linear or nearest filtering", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "projector-page.mjs", "[data-projector=ready]");
+    for (const circular of [false, true]) {
+      const frames = await page.evaluate(
+        ([gpu, circle]) =>
+          (
+            window as unknown as {
+              projectorProbe(
+                gpu: boolean,
+                cookie: boolean,
+                circular: boolean,
+              ): Promise<{ native: number[]; reference: number[] }[]>;
+            }
+          ).projectorProbe(gpu, true, circle),
+        [info.project.name === "webgpu", circular] as const,
+      );
+      for (const frame of frames)
+        for (let i = 0; i < frame.native.length; i++)
+          expect(
+            Math.abs(frame.native[i] - frame.reference[i]),
+            JSON.stringify({ i, circular, ...frame }),
+          ).toBeLessThanOrEqual(3);
+      expect(new Set(frames[0].native).size).toBeGreaterThan(8);
+    }
+  });
   test("rectangular spotlight footprints match r187 ProjectorLight across lens aspects", async ({
     page,
   }, info) => {

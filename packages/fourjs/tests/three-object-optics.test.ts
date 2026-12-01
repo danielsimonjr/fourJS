@@ -298,3 +298,41 @@ it("renders and re-exports a zoomed and tiled r187 directional shadow lens", () 
     }
   }
 });
+
+it("resolves r187 serialized spotlight images and shares their exported texture definition", () => {
+  const scene = new THREE.Scene(),
+    a = new THREE.SpotLight(),
+    b = new THREE.SpotLight();
+  const tex = new THREE.DataTexture(Uint8Array.of(255, 128, 32, 255), 1, 1);
+  a.map = b.map = tex;
+  scene.add(a, b, a.target, b.target);
+  const json = scene.toJSON(),
+    asset = parseThreeObject(json);
+  try {
+    const first = asset.nodes.get(a.uuid) as SpotLight,
+      second = asset.nodes.get(b.uuid) as SpotLight;
+    expect(first.projectorMap).toBe(
+      asset.textureResources.textures.get(tex.uuid),
+    );
+    expect(second.projectorMap).toBe(first.projectorMap);
+    expect(() => writeThreeObject(asset.root)).toThrow(/texture definition/);
+    // r187 emits root resource tables that SceneJSON's declaration omits.
+    const { textures, images } = json as typeof json & {
+      textures: Record<string, unknown>[];
+      images: Record<string, unknown>[];
+    };
+    const doc = writeThreeObject(asset.root, {
+      textures,
+      images,
+      lightTexture: () => tex.uuid,
+    });
+    const ref = new THREE.ObjectLoader().parse(doc);
+    const lamps = ref.children.filter((n) => n instanceof THREE.SpotLight);
+    expect(lamps).toHaveLength(2);
+    expect(lamps[0].map?.uuid).toBe(tex.uuid);
+    expect(lamps[0].map).toBe(lamps[1].map);
+  } finally {
+    asset.dispose();
+    tex.dispose();
+  }
+});

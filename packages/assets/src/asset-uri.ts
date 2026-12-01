@@ -5,6 +5,7 @@ export function isAbsoluteUri(uri: string): boolean {
 
 /** Resolves a resource reference against its containing document URL. */
 export function resolveAssetUri(baseUrl: string, uri: string): string {
+  if (!uri) return "";
   const documentPath = baseUrl.split(/[?#]/, 1)[0];
   // Keep the document's authority for both root-relative and path-relative resources.
   const authority =
@@ -33,4 +34,9 @@ export function resolveAssetUri(baseUrl: string, uri: string): string {
   const trailing =
     resolved && /(?:\/|(?:^|\/)\.\.?)$/.test(relative) ? "/" : "";
   return authority + (rooted ? "/" : "") + resolved + trailing + suffix;
+}
+
+/** Returns the containing directory for a hierarchical asset URL or a relative asset path. */
+export function assetDirectory(baseUrl: string): string {
+  return resolveAssetUri(baseUrl, "./") || "./";
 }

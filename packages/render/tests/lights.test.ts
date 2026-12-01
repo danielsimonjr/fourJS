@@ -902,3 +902,44 @@ it("packs projector aspect, vertical lens scale and the rectangular penumbra int
   expect(lights.punctualParams[1]).toBe(2);
   expect(Number.isFinite(lights.punctualParams[2])).toBe(true);
 });
+
+it("resolves projector image aspect and range per light and drops disposed images on reuse", () => {
+  const scene = new Scene(),
+    image = {
+      id: "slide",
+      width: 4,
+      height: 2,
+      filter: "nearest",
+      colorSpace: "linear",
+      data: new Uint8Array(32),
+      disposed: false,
+      version: 0,
+    };
+  const spot = new SpotLight({
+    projector: true,
+    projectorMap: image,
+    range: 20,
+    outerConeAngle: 0.5,
+    castShadow: true,
+    shadow: { near: 0.5, far: 40 },
+  });
+  scene.add(spot);
+  const lights = collectSceneLights(scene, createSceneLights());
+  expect(lights.projectorMask).toBe(1);
+  expect(lights.iesMaps?.[0]).toBe(image);
+  expect(lights.projectorLenses?.[0]).toBe(2);
+  expect(lights.projectorLenses?.[3]).toBe(20);
+  expect(lights.shadowPunctualRange[1]).toBe(20);
+  expect(lights.punctualParams[3]).toBeGreaterThan(12);
+  spot.projector = false;
+  collectSceneLights(scene, lights);
+  expect(lights.punctualParams[3]).toBe(17);
+  image.filter = "linear";
+  collectSceneLights(scene, lights);
+  expect(lights.punctualParams[3]).toBe(16);
+  image.disposed = true;
+  collectSceneLights(scene, lights);
+  expect(lights.projectorMask).toBe(0);
+  expect(lights.iesMaps?.[0]).toBeNull();
+  expect(lights.punctualParams[3]).toBe(1);
+});

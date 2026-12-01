@@ -264,6 +264,7 @@ function copyTypedState(target: Node, source: Node): void {
     target.innerConeAngle = source.innerConeAngle;
     target.outerConeAngle = source.outerConeAngle;
     target.projector = source.projector;
+    target.projectorMap = source.projectorMap;
     target.iesMap = source.iesMap;
     target.shadowProjection = source.shadowProjection && {
       ...source.shadowProjection,

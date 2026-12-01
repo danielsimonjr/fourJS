@@ -1269,20 +1269,27 @@ export class PointLight extends PunctualLight {
   readonly lightType = "point" as const;
 }
 
-/** A CPU-backed linear half-float angular texture, as produced by createIesTexture. */
-export interface IesAngularTexture {
+/** A borrowed CPU-backed image for photometric profiles or projected spotlight color. */
+export interface LightImageTexture {
   /** Stable resource identifier, including in scene texture catalogs. */
   readonly id: string;
   readonly width: number;
   readonly height: number;
   readonly format?: string;
+  readonly colorSpace?: string;
+  readonly filter?: string;
   readonly data: Uint8Array | null;
   readonly version: number;
   readonly disposed: boolean;
 }
 
+/** Borrowed angular radiance texture used for IES photometry. */
+export type IesAngularTexture = LightImageTexture;
+
 /** Construction arguments of {@link SpotLight} (§68). */
 export interface SpotLightOptions extends PunctualLightOptions {
+  /** RGB slide projected inside the spot shadow lens. */
+  projectorMap?: LightImageTexture | null;
   /** Apply a rectangular projector footprint using the spot shadow lens. */
   projector?: boolean;
   /** Angular radiant intensity profile. A null map uses the analytic cone. */
@@ -1337,6 +1344,8 @@ export interface SpotLightOptions extends PunctualLightOptions {
 export class SpotLight extends PunctualLight {
   /** Use a rectangular projection and the shadow lens aspect for direct lighting. */
   projector: boolean;
+  /** Borrowed CPU-backed RGBA8 image projected onto direct illumination. */
+  projectorMap: LightImageTexture | null;
   /** Explicit shadow camera lens. Its far plane tracks a positive emitter range. */
   declare shadowProjection?: {
     readonly focus: number;
@@ -1376,6 +1385,7 @@ export class SpotLight extends PunctualLight {
   constructor(options: SpotLightOptions = {}) {
     super(options);
     this.projector = options.projector ?? false;
+    this.projectorMap = options.projectorMap ?? null;
     this.iesMap = options.iesMap ?? null;
     this.innerConeAngle = requireFinite(
       "innerConeAngle",

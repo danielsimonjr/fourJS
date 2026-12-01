@@ -251,7 +251,10 @@ export { WebglRenderer } from "./webgl-renderer.js";
 
 export { queryWebglBoundsVisibility as queryBoundsVisibility } from "./bounds-visibility.js";
 
-export { registerGlIesLights } from "./gl-ies.js";
+export {
+  registerGlIesLights,
+  registerGlIesLights as registerGlProjectorLights,
+} from "./gl-ies.js";
 
 export { WebglColorAttachmentPass } from "./color-attachments.js";
 

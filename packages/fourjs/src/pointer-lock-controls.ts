@@ -29,6 +29,8 @@ export class PointerLockControls extends EventEmitter<{
   /** Largest polar angle in radians, measured from upright. */
   maxPolarAngle = Math.PI;
   readonly #angles = new Euler(0, 0, 0, "YXZ");
+  /** Parent-space up direction defining the plane of forward movement. */
+  readonly movementUp = new Vector3(0, 1, 0);
   readonly #right = new Vector3();
   #surface?: PointerLockSurface;
   #locked = false;
@@ -83,21 +85,24 @@ export class PointerLockControls extends EventEmitter<{
   getDirection(out: Vector3): Vector3 {
     return out.set(0, 0, -1).applyQuaternion(this.camera.rotation);
   }
-  /** Moves horizontally along the camera heading, ignoring look pitch. */
+  #rightAxis(): Vector3 {
+    const transform = this.camera.transform;
+    transform.updateLocalMatrix();
+    return this.#right.setFromMatrixColumn(transform.localMatrix, 0);
+  }
+  /** Moves along the camera heading in the plane perpendicular to movementUp. */
   moveForward(distance: number): void {
     if (!this.enabled) return;
-    const right = this.#right
-      .set(1, 0, 0)
-      .applyQuaternion(this.camera.rotation);
-    this.camera.position.addScaled(right.set(right.z, 0, -right.x), distance);
+    const right = this.#rightAxis();
+    this.camera.position.addScaled(
+      right.crossVectors(this.movementUp, right),
+      distance,
+    );
   }
-  /** Moves along the camera's local right axis. */
+  /** Moves along the camera's local right axis with its authored scale. */
   moveRight(distance: number): void {
     if (this.enabled)
-      this.camera.position.addScaled(
-        this.#right.set(1, 0, 0).applyQuaternion(this.camera.rotation),
-        distance,
-      );
+      this.camera.position.addScaled(this.#rightAxis(), distance);
   }
   /** Removes browser hooks and application listeners. */
   dispose(): void {

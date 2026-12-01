@@ -285,3 +285,61 @@ it.each([0.5e-8, 3e-8])(
     }
   },
 );
+
+it.each([0.4, 0.5, 0.6])(
+  "measures r187 bevel degeneracy as a square hole closes (size %s)",
+  (bevelSize) => {
+    const shape = ring(-3, -3, 6, 6),
+      hole = ring(-0.5, -0.5, 1, 1);
+    const source = new T.Shape(shape.map((p) => new T.Vector2(p.x, p.y)));
+    source.holes.push(
+      new T.Path(hole.map((p) => new T.Vector2(p.x, p.y)).reverse()),
+    );
+    const options = {
+      steps: 1,
+      depth: 2,
+      bevelEnabled: true,
+      bevelSize,
+      bevelSegments: 2,
+      bevelThickness: 0.25,
+    };
+    const ref = new T.ExtrudeGeometry(source, options);
+    try {
+      let collapsed = 0;
+      const crossings = new Set();
+      const positions = ref.attributes.position;
+      for (let i = 0; i < positions.count; i += 3) {
+        const triangle = [0, 1, 2].map((j) =>
+          new T.Vector3().fromBufferAttribute(positions, i + j),
+        );
+        if (new T.Triangle(...triangle).getArea() === 0) collapsed++;
+        for (let j = 0; j < 3; j++) {
+          let a = triangle[j],
+            b = triangle[(j + 1) % 3];
+          if (a.z > b.z) [a, b] = [b, a];
+          if (a.z < 0 && b.z === 0 && a.x * b.x < 0 && a.y * b.y < 0) {
+            const t = a.x / (a.x - b.x);
+            if (Math.abs(a.y + t * (b.y - a.y)) < 1e-8)
+              crossings.add(
+                [
+                  Math.sign(a.x),
+                  Math.sign(a.y),
+                  (a.z + t * (b.z - a.z)).toFixed(6),
+                ].join(","),
+              );
+          }
+        }
+      }
+      expect(collapsed).toBe(bevelSize === 0.5 ? 16 : 0);
+      expect(crossings.size).toBe(bevelSize > 0.5 ? 4 : 0);
+      if (bevelSize < 0.5)
+        extrudeGeometry({ shape, holes: [hole], ...options }).dispose();
+      else
+        expect(() =>
+          extrudeGeometry({ shape, holes: [hole], ...options }),
+        ).toThrow(/collapses|reverses/);
+    } finally {
+      ref.dispose();
+    }
+  },
+);

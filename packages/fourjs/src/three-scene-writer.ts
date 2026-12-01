@@ -23,6 +23,7 @@ import {
   OrthographicCamera,
   type Node,
   type Skeleton,
+  type LightImageTexture,
 } from "@fourjs/scene";
 
 import { threeInstanceExport, threeSkinBinding } from "./three-object-rigs.js";
@@ -35,6 +36,8 @@ export interface ThreeSceneWriteOptions {
   material?: (source: Material) => Fields;
   /** Chooses whose last level selection to serialize for multi-camera LODs. Defaults to the most recently updated view. */
   lodView?: Node;
+  /** UUID in the supplied texture definitions for a mapped spotlight. Defaults to its native resource ID. */
+  lightTexture?: (source: LightImageTexture) => string;
   textures?: readonly Fields[];
   images?: readonly Fields[];
 }
@@ -370,7 +373,7 @@ export function writeThreeObject(
       result.castShadow = mesh.castShadow;
       result.receiveShadow = mesh.receiveShadow;
       result.renderOrder = mesh.renderOrder;
-    } else if (!writeThreeLight(node, result))
+    } else if (!writeThreeLight(node, result, options))
       throw new TypeError(
         "Unsupported Three scene export node: " + node.constructor.name,
       );
