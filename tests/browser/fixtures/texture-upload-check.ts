@@ -8,6 +8,49 @@ import { build } from "vite";
 import { loadProbe } from "./cube-background-check.js";
 
 export function registerTextureUploadTest(): void {
+  test("MaterialX coordinate ramps and placement match r187 and analytic pixels", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "materialx-ramps-page.mjs",
+      "[data-materialx-ramps='ready']",
+    );
+    const rows = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            rampProbe(gpu: boolean): Promise<{ max: number }[]>;
+          }
+        ).rampProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(rows).toHaveLength(7);
+    expect(rows.filter((row) => !(row.max < 0.002))).toEqual([]);
+  });
+  test("MaterialX rotations and signed arithmetic match r187 and independent values", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "materialx-hsv-page.mjs",
+      "[data-materialx-hsv='ready']",
+    );
+    const rows = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            materialXHsvProbe(
+              gpu: boolean,
+              mode: "transform",
+            ): Promise<{ difference: number }[]>;
+          }
+        ).materialXHsvProbe(gpu, "transform"),
+      info.project.name === "webgpu",
+    );
+    expect(rows).toHaveLength(21);
+    expect(rows.filter((row) => !(row.difference < 0.002))).toEqual([]);
+  });
   test("MaterialX arithmetic and omitted operands match r187 TSL", async ({
     page,
   }, info) => {
@@ -451,7 +494,7 @@ export function registerTextureUploadTest(): void {
     }
     for (const [engine, pixels] of Object.entries(result.separate))
       expect(pixels, engine).toEqual([24, 144, 0, 255, 76, 24, 0, 255]);
-    const analytic = [214, 61, 169, 255, 66, 184, 220, 255];
+    const analytic = [13, 29, 30, 255, 98, 73, 0, 255];
     for (const [engine, values] of Object.entries(result.sampled)) {
       expect(values, engine).toHaveLength(analytic.length);
       values.forEach((v, i) =>
@@ -484,10 +527,16 @@ export function registerTextureUploadTest(): void {
       "add",
       "multiply",
       "divide",
+      "rotate3d",
+      "extract",
+      "subtract",
+      "modulo",
+      "power",
+      "invert",
     ]);
     expect(rows.map((row) => row.actual[0])).toEqual([
       140, 128, 194, 142, 75, 189, 217, 140, 204, 166, 234, 128, 64, 64, 64,
-      128, 32, 128,
+      128, 32, 128, 204, 64, 64, 64, 64, 191,
     ]);
     expect(rows[5].actual).toEqual([189, 117, 189, 255]);
     expect(rows.slice(6, 9).map((row) => row.actual)).toEqual([
@@ -1884,6 +1933,44 @@ export function registerTextureUploadTest(): void {
       expect(result.colors).toBe(4);
       expect(result.error).toBeLessThanOrEqual(1);
     }
+  });
+  test("RGBA shader transfers, RGB color spaces and alpha conventions agree with r187", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "shader-display-colors-page.mjs",
+      "[data-display-colors=ready]",
+    );
+    const rows = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            displayColorsProbe(gpu: boolean): Promise<
+              {
+                op: string;
+                actual: number[];
+                expected: number[];
+                reference: number[];
+              }[]
+            >;
+          }
+        ).displayColorsProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(rows).toHaveLength(78);
+    expect(new Set(rows.map((r) => r.op)).size).toBe(8);
+    for (const row of rows)
+      for (const [i, expected] of row.expected.entries()) {
+        const unit =
+          2 ** Math.max(-24, Math.floor(Math.log2(Math.abs(expected))) - 10);
+        for (const value of [row.actual[i], row.reference[i]])
+          expect(
+            Math.abs(value - expected),
+            JSON.stringify(row),
+          ).toBeLessThanOrEqual(unit * 0.55);
+        expect(row.actual[i], JSON.stringify(row)).toBe(row.reference[i]);
+      }
   });
   test("samples and releases caller-owned 2D textures on their originating device", async ({
     page,

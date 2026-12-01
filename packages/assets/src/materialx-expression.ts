@@ -14,10 +14,14 @@ const ports = {
   subtract: ["in1", "in2"],
   multiply: ["in1", "in2"],
   divide: ["in1", "in2"],
+  modulo: ["in1", "in2"],
+  invert: ["in", "amount"],
   min: ["in1", "in2"],
   max: ["in1", "in2"],
   power: ["in1", "in2"],
   normalize: ["in"],
+  rotate2d: ["in", "amount"],
+  rotate3d: ["in", "amount", "axis"],
   rgbtohsv: ["in"],
   hsvtorgb: ["in"],
   magnitude: ["in"],
@@ -30,7 +34,18 @@ const ports = {
 /** A constant or per-fragment MaterialX value with its validated component count. */
 export type MaterialXExpression = { readonly components: number } & (
   | { readonly kind: "constant"; readonly value: readonly number[] }
-  | { readonly kind: "image"; readonly image: MaterialXImage }
+  | {
+      readonly kind: "coordinate";
+      readonly operator:
+        "ramplr" | "ramptb" | "splitlr" | "splittb" | "ramp4" | "place2d";
+      readonly inputs: readonly MaterialXExpression[];
+    }
+  | { readonly kind: "uv"; readonly index: 0 | 1 }
+  | {
+      readonly kind: "image";
+      readonly image: MaterialXImage;
+      readonly uv?: MaterialXExpression;
+    }
   | {
       readonly kind: "channel";
       readonly source: MaterialXExpression;
@@ -100,8 +115,10 @@ export function materialXSampleOperation(
     sources.get("in1")?.value.length ??
     sources.get("in2")?.value.length ??
     components;
-  const inputs = ports[operator].map((name) =>
-    operand(name, name === "mix" ? 1 : width),
-  );
+  const inputs = ports[operator].map((name) => {
+    if (name === "axis" && !sources.has(name))
+      return { kind: "constant", components: 3, value: [0, 1, 0] } as const;
+    return operand(name, name === "mix" || name === "amount" ? 1 : width);
+  });
   return { kind: "math", operator, components, inputs };
 }

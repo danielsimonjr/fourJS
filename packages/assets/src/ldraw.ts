@@ -7,12 +7,21 @@ import {
 } from "./mesh-loader-support.js";
 import { ModelBudget, modelError } from "./model-package.js";
 
-type RGBA = readonly [number, number, number, number];
-/** One resolved LDraw colour, including its edge, opacity and surface finish. */
+/** One resolved LDraw colour, including its surface finish. Face and edge tuples contain linear red, green, blue and alpha. */
 export interface LdrawColor {
   readonly name: string;
-  readonly color: RGBA;
-  readonly edge: RGBA;
+  readonly color: readonly [
+    red: number,
+    green: number,
+    blue: number,
+    alpha: number,
+  ];
+  readonly edge: readonly [
+    red: number,
+    green: number,
+    blue: number,
+    alpha: number,
+  ];
   readonly finish: string;
   readonly luminance: number;
 }
@@ -107,7 +116,7 @@ function key(name: string) {
     fail("Invalid LDraw part path.");
   return k;
 }
-function rgb(hex: string, alpha: number): RGBA {
+function rgb(hex: string, alpha: number): LdrawColor["color"] {
   if (!/^#[a-f\d]{6}$/i.test(hex)) fail("Invalid LDraw colour.");
   return [
     linearMeshChannel(parseInt(hex.slice(1, 3), 16) / 255),

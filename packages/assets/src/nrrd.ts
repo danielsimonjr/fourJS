@@ -7,7 +7,6 @@ import {
   type MeshLoaderOptions,
 } from "./mesh-loader-support.js";
 
-type Triple = readonly [number, number, number];
 const formats = [
   [Int8Array, "signed char,int8,int8_t,char"],
   [Uint8Array, "uchar,unsigned char,uint8,uint8_t"],
@@ -18,14 +17,22 @@ const formats = [
   [Float32Array, "float"],
   [Float64Array, "double"],
 ] as const;
+/** Typed voxel storage selected from the NRRD header scalar format.
+ * @inline
+ */
 type Scalars = InstanceType<(typeof formats)[number][0]>;
 
 /** Scalar voxels in file-axis order, plus their physical space and affine coordinate axes. */
 export interface NrrdVolume {
-  readonly sizes: Triple;
+  readonly sizes: readonly [sizeI: number, sizeJ: number, sizeK: number];
   readonly data: Scalars;
-  readonly origin: Triple;
-  readonly directions: readonly [Triple, Triple, Triple];
+  readonly origin: readonly [x: number, y: number, z: number];
+  /** Physical displacement for one voxel step along each of the three file axes. */
+  readonly directions: readonly [
+    i: readonly [x: number, y: number, z: number],
+    j: readonly [x: number, y: number, z: number],
+    k: readonly [x: number, y: number, z: number],
+  ];
   readonly space?: string;
   /** Normalized header field names and their original textual values, including axis labels and units. */
   readonly header?: ReadonlyMap<string, string>;
@@ -42,12 +49,12 @@ function invalid(reason: string): never {
   throw new FourError("UNTRUSTED_INPUT_REJECTED", "Invalid NRRD: " + reason);
 }
 
-function triple(values: number[]): Triple {
+function triple(values: number[]): NrrdVolume["origin"] {
   if (values.length !== 3 || !values.every(Number.isFinite))
     invalid("expected three finite coordinates.");
   return [values[0], values[1], values[2]];
 }
-function vector(value: string): Triple {
+function vector(value: string): NrrdVolume["origin"] {
   if (!/^\([^()]+\)$/.test(value)) invalid("invalid space vector.");
   return triple(
     value
@@ -56,7 +63,7 @@ function vector(value: string): Triple {
       .map((x) => (x.trim() ? Number(x) : NaN)),
   );
 }
-function numbers(value: string): Triple {
+function numbers(value: string): NrrdVolume["origin"] {
   return triple(value.trim().split(/\s+/).map(Number));
 }
 
@@ -66,7 +73,7 @@ export function nrrdWorldPoint(
   x: number,
   y: number,
   z: number,
-): Triple {
+): NrrdVolume["origin"] {
   const [a, b, c] = volume.directions,
     o = volume.origin;
   return [
@@ -103,7 +110,7 @@ export function nrrdVoxelIndex(
 export function nrrdVoxelCoordinates(
   volume: NrrdVolume,
   index: number,
-): Triple {
+): NrrdVolume["origin"] {
   if (!Number.isInteger(index) || index < 0 || index >= volume.data.length)
     throw new RangeError("Voxel index outside volume.");
   const [width, height] = volume.sizes;

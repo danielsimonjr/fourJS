@@ -1,15 +1,14 @@
 import { linearMeshChannel } from "./mesh-loader-support.js";
 import { modelError } from "./model-package.js";
-type Triple = readonly [number, number, number];
 /** A named FBX Lambert or Phong surface, with colors decoded into linear RGB. */
 export interface FbxMaterial {
   readonly id: string;
   readonly name: string;
   readonly shading: string;
-  readonly diffuse: Triple;
-  readonly emissive: Triple;
+  readonly diffuse: readonly [red: number, green: number, blue: number];
+  readonly emissive: readonly [red: number, green: number, blue: number];
   readonly emissiveIntensity: number;
-  readonly specular: Triple;
+  readonly specular: readonly [red: number, green: number, blue: number];
   readonly shininess: number;
   readonly opacity: number;
 }
@@ -53,7 +52,7 @@ export function fbxMaterial(
       modelError("fbx", "Invalid FBX material property " + key + ".");
     return v;
   }
-  function color(key: string, fallback: number): Triple {
+  function color(key: string, fallback: number): FbxMaterial["diffuse"] {
     const v = values(key, 3) ?? values(key + "Color", 3);
     if (!v) return [fallback, fallback, fallback];
     return [

@@ -5,6 +5,7 @@ import {
   interleavedGradientNoise,
   vogelDiskSample,
   rotateShaderUv,
+  rotateMaterialXVector,
   shaderCoordinateRandom,
   shaderChecker,
   shaderShapeCircle,
@@ -216,4 +217,14 @@ it("uses a derivative only for a multisampled coverage mask", () => {
   }
   const graph = new ShaderGraphBuilder("surface");
   expect(() => shaderShapeCircle(graph, graph.constant(1))).toThrow(/vec2/);
+});
+
+it("validates MaterialX rotation angle and axis ranks", () => {
+  const b = new ShaderGraphBuilder("surface"),
+    v = b.uniform("point", "vec3");
+  expect(b.typeOf(rotateMaterialXVector(b, v))).toBe("vec3");
+  expect(b.typeOf(rotateMaterialXVector(b, b.uv()))).toBe("vec2");
+  expect(() => rotateMaterialXVector(b, v, v)).toThrow(/scalar/);
+  expect(() => rotateMaterialXVector(b, b.uv(), 0, v)).toThrow(/vec2/);
+  expect(() => rotateMaterialXVector(b, v, 1, b.uv())).toThrow(/vec3/);
 });

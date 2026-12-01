@@ -3,6 +3,9 @@ import type { Matrix4 } from "./matrix4.js";
 import { noteConstruction } from "./alloc-counter.js";
 import { Vector3 } from "./vector3.js";
 
+/** JSON encodes infinite coordinates as strings so empty bounds survive a round trip.
+ * @inline
+ */
 type BoundCoordinate = number | "Infinity" | "-Infinity";
 function encodeBound(value: number): BoundCoordinate {
   if (value === Infinity) return "Infinity";

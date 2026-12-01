@@ -7,6 +7,10 @@ import {
   NodeMaterialBuilder,
   shaderHsvToRgb,
   shaderRgbToHsv,
+  rotateMaterialXVector,
+  materialXDirectionalRamp,
+  materialXFourCornerRamp,
+  materialXPlace2d,
   type MaterialTexture,
   type ShaderExpression,
 } from "@fourjs/materials";
@@ -40,7 +44,8 @@ export function sampledMaterialXFactors(surface: MaterialXSurface) {
     if (
       expr?.kind === "channel" &&
       expr.index === index &&
-      expr.source.kind === "image"
+      expr.source.kind === "image" &&
+      !expr.source.uv
     )
       return { image: expr.source.image, scale };
   }
@@ -53,11 +58,15 @@ export function sampledMaterialXFactors(surface: MaterialXSurface) {
   return { roughness, metalness, factors };
 }
 
-/** Builds an unlit MaterialX surface whose authored image arithmetic runs independently at each fragment. */
-export function sampledMaterialXSurface(
+/** Builds a native unlit MaterialX graph for procedural values and optional resolved images. */
+export function createMaterialXUnlitGraph(
   surface: MaterialXSurface,
-  resolveImage: MaterialXImageResolver,
+  resolveImage?: MaterialXImageResolver,
 ) {
+  if (surface.category !== "surface_unlit")
+    throw new RangeError(
+      "MaterialX unlit graphs require a surface_unlit shader.",
+    );
   const builder = new NodeMaterialBuilder();
   const memo = new Map<MaterialXExpression, ShaderExpression>();
   const samples = new Map<MaterialXImage, ShaderExpression>();
@@ -76,10 +85,41 @@ export function sampledMaterialXSurface(
       case "constant":
         result = constant(expr.value);
         break;
+      case "uv":
+        result = builder.attribute(expr.index === 1 ? "uv1" : "uv");
+        break;
+      case "coordinate": {
+        const [a, b, c, d, e, f] = expr.inputs.map((input) =>
+          evaluate(input, slot),
+        );
+        switch (expr.operator) {
+          case "ramplr":
+          case "splitlr":
+            result = materialXDirectionalRamp(builder, "x", a, b, c, d);
+            break;
+          case "ramptb":
+          case "splittb":
+            result = materialXDirectionalRamp(builder, "y", a, b, c, d);
+            break;
+          case "ramp4":
+            result = materialXFourCornerRamp(builder, a, b, c, d, e);
+            break;
+          case "place2d":
+            result = materialXPlace2d(builder, a, {
+              pivot: b,
+              scale: c,
+              rotate: d,
+              offset: e,
+              operationOrder: f,
+            });
+            break;
+        }
+        break;
+      }
       case "image": {
         let texel = samples.get(expr.image);
         if (!texel) {
-          const texture = resolveImage(expr.image, slot);
+          const texture = resolveImage?.(expr.image, slot);
           if (!texture)
             throw new RangeError(
               "Missing MaterialX image " + expr.image.url + ".",
@@ -88,7 +128,9 @@ export function sampledMaterialXSurface(
             throw new RangeError("MaterialX images require a 2D texture.");
           texel = builder.texture(
             texture,
-            builder.attribute(expr.image.texCoord === 1 ? "uv1" : "uv"),
+            expr.uv
+              ? evaluate(expr.uv, slot)
+              : builder.attribute(expr.image.texCoord === 1 ? "uv1" : "uv"),
           );
           samples.set(expr.image, texel);
         }
@@ -111,6 +153,10 @@ export function sampledMaterialXSurface(
         const args = expr.inputs.map((v) => evaluate(v, slot));
         const [a, b] = args;
         switch (expr.operator) {
+          case "rotate2d":
+          case "rotate3d":
+            result = rotateMaterialXVector(builder, a, b, args[2]);
+            break;
           case "rgbtohsv":
             result = shaderRgbToHsv(builder, a);
             break;
@@ -149,6 +195,9 @@ export function sampledMaterialXSurface(
                 : value,
             );
             if (expr.operator === "mix") result = first.mix(second, weight);
+            else if (expr.operator === "invert")
+              result = second.subtract(first);
+            else if (expr.operator === "modulo") result = first.mod(second);
             else if (expr.operator === "power") result = first.pow(second);
             else result = first[expr.operator](second);
           }

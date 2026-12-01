@@ -13,6 +13,16 @@ specification; until then, entries are grouped by date under **Unreleased**.
 - Updated the documentation glob matcher and the standalone tool’s archive dependency. The TypeDoc patch retains package discovery with minimatch 11. [Documentation tool compatibility](docs/COMPATIBILITY.md)
 - Restored the Node.js 18+ command and Windows x64 packaging. The CommonJS bundle includes the shared comment scanner and YAML writer. [Standalone builds](tools/create-dependency-graph/README.md#build-the-standalone-cli)
 
+### 2026-12-01 — Shader color conversion and MaterialX coordinates
+
+- Convert live shader colors between sRGB and linear working spaces, including Display P3, and convert between straight and premultiplied alpha. [Display color conversions](docs/guides/shader-display-colors.md)
+- Rotate MaterialX vectors in degrees. MaterialX shaders and unlit files also support coordinate ramps, antialiased splits and UV placement, including the order of scale, rotation and translation. [MaterialX shader functions](docs/guides/materialx-shader-functions.md)
+
+### 2026-12-01 — Readable API parameter types
+
+- The generated API shows the accepted ray bounds, matrix storage, serialized box coordinates, RGB coefficients, animation modes and key buffers, and light types for luminous power.
+- Asset result types show tuple components, LightWave primitive modes and the eight supported NRRD voxel array types.
+
 ### 2026-12-01 — UV checker, authored light decay and spotlight profiles
 
 - Shader graphs can produce a two-by-two checker from the first UV channel or supplied coordinates. [Custom shaders](docs/guides/custom-shaders.md)

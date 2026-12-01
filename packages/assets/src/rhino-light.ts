@@ -1,32 +1,34 @@
 import { FourError } from "@fourjs/core";
 import type { Light, RhinoModule } from "rhino3dm";
 
-type Vector = readonly [number, number, number];
 /** Native world-light settings from OpenNURBS, expressed in the file's local coordinate system. */
 export type RhinoLight = {
-  readonly position: Vector;
-  readonly color: Vector;
+  readonly position: readonly [x: number, y: number, z: number];
+  readonly color: readonly [red: number, green: number, blue: number];
   readonly intensity: number;
   readonly enabled: boolean;
   readonly castsShadows: boolean;
 } & (
   | { readonly type: "point" }
-  | { readonly type: "directional"; readonly direction: Vector }
+  | {
+      readonly type: "directional";
+      readonly direction: readonly [x: number, y: number, z: number];
+    }
   | {
       readonly type: "spot";
-      readonly direction: Vector;
+      readonly direction: readonly [x: number, y: number, z: number];
       readonly angle: number;
       readonly hotSpot: number;
     }
   | {
       readonly type: "rectangular";
-      readonly direction: Vector;
-      readonly width: Vector;
-      readonly length: Vector;
+      readonly direction: readonly [x: number, y: number, z: number];
+      readonly width: readonly [x: number, y: number, z: number];
+      readonly length: readonly [x: number, y: number, z: number];
     }
 );
 
-function vector(values: number[]): Vector {
+function vector(values: number[]): RhinoLight["position"] {
   if (values.length !== 3 || !values.every(Number.isFinite))
     throw new FourError(
       "UNTRUSTED_INPUT_REJECTED",

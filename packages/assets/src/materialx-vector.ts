@@ -3,6 +3,8 @@ import { modelError } from "./model-package.js";
 type Numeric = readonly number[];
 const vectorNodes = new Set([
   "normalize",
+  "rotate2d",
+  "rotate3d",
   "rgbtohsv",
   "hsvtorgb",
   "magnitude",
@@ -27,6 +29,32 @@ export function materialXVector(
       "materialx",
       "Incompatible MaterialX component counts for " + kind + ".",
     );
+  }
+  if (kind === "rotate2d" || kind === "rotate3d") {
+    const width = kind === "rotate2d" ? 2 : 3;
+    const v = input("in") ?? Array<number>(width).fill(0),
+      amount = input("amount") ?? [0];
+    if (
+      (outputType && outputType !== "vector" + width) ||
+      v.length !== width ||
+      amount.length !== 1
+    )
+      incompatible();
+    const radians = (-amount[0] * Math.PI) / 180,
+      c = Math.cos(radians),
+      s = Math.sin(radians);
+    const [x, y, z] = v;
+    if (width === 2) return [x * c - y * s, x * s + y * c];
+    const axis = input("axis") ?? [0, 1, 0];
+    const length = Math.hypot(...axis);
+    if (axis.length !== 3 || length === 0) incompatible();
+    const [nx, ny, nz] = axis.map((a) => a / length);
+    const along = (nx * x + ny * y + nz * z) * (1 - c);
+    return [
+      c * x + s * (ny * z - nz * y) + nx * along,
+      c * y + s * (nz * x - nx * z) + ny * along,
+      c * z + s * (nx * y - ny * x) + nz * along,
+    ];
   }
   if (kind === "rgbtohsv" || kind === "hsvtorgb") {
     const color = input("in") ?? [0, 0, 0];

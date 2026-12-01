@@ -113,6 +113,35 @@ export async function vectorSwatches(gpu: boolean) {
         input("in1", "color3", "0.25,0.125,0.375") +
           input("in2", "float", value),
       ]);
+    cases.push(
+      [
+        "rotate3d",
+        "vector3",
+        input("in", "vector3", "1,0,0") + input("amount", "float", "90"),
+      ],
+      [
+        "extract",
+        "float",
+        '<input name="in" type="vector2" nodename="turn"/>' +
+          input("index", "integer", "0"),
+        '<rotate2d name="turn" type="vector2">' +
+          input("in", "vector2", "0,0.25") +
+          input("amount", "float", "90") +
+          "</rotate2d>",
+      ],
+      ["subtract", "color3", input("in1", "color3", "0.25,0.5,0.75")],
+      [
+        "modulo",
+        "float",
+        input("in1", "float", "-1.25") + input("in2", "float", "0.5"),
+      ],
+      [
+        "power",
+        "float",
+        input("in1", "float", "0.5") + input("in2", "float", "2"),
+      ],
+      ["invert", "color3", input("in", "color3", "0.25,0.5,0.75")],
+    );
     for (const [kind, type, ports, prefix = ""] of cases) {
       const vector = type === "vector3",
         color = type === "color3";

@@ -1,5 +1,8 @@
 import type { PointLight, RectAreaLight, SpotLight } from "./light.js";
 
+/** Light types with an intensity-to-luminous-flux conversion.
+ * @inline
+ */
 type PowerLight = PointLight | SpotLight | RectAreaLight;
 
 function lumensPerIntensity(light: PowerLight): number {

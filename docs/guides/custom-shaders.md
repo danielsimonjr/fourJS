@@ -48,6 +48,8 @@ For a float counter, an ascending loop can use `i < min(runtimeEnd, 8.0)`; a des
 
 The helper comparison changes a file-scope integer used by a nested helper while an entry parameter shadows that name. The native graph and r187’s emitted GLSL and WGSL code sections produce the same WebGL 2 and WebGPU pixels. [Shader fixture](../../tests/browser/fixtures/transpiler-code-portion.glsl) · [Renderer comparison](../../tests/browser/fixtures/shader-code-portion-page.mjs)
 
+Transfer encodings, RGB primary conversion and alpha association are available as graph expressions. [Display color and alpha](shader-display-colors.md)
+
 ## A first node material
 
 `NodeMaterialBuilder` is the fluent authoring surface; `build()` validates the
@@ -319,6 +321,9 @@ such as `shaderChecker(builder, builder.uv().multiply(4))` to change the repeat
 frequency. Negative coordinates repeat with the same half-unit boundaries.
 
 ## MaterialX arithmetic and color
+
+The [MaterialX shader inventory](materialx-shader-functions.md) maps all 49
+public r187 MaterialX functions to comparison evidence or open questions.
 
 For floating-point scalar and vector expressions, `add()`, `multiply()` and
 `divide()` accept the same optional second operand as MaterialX TSL. Addition

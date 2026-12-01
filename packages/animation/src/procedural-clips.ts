@@ -67,6 +67,9 @@ export function createPulsationClip(
   });
 }
 
+/** Local transform axis.
+ * @inline
+ */
 type Axis = "x" | "y" | "z";
 
 /** Rotates a node one complete turn around a local axis over the clip duration. */

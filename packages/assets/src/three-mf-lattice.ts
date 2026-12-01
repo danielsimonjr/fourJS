@@ -12,7 +12,10 @@ export const beamLatticeNamespace =
 export const ballLatticeNamespace =
   "http://schemas.microsoft.com/3dmanufacturing/beamlattice/balls/2020/07";
 
-type Point = [number, number, number];
+/** Object-local lattice coordinates in metres.
+ * @inline
+ */
+type Point = [x: number, y: number, z: number];
 /** Resolved beam endpoints and single joint spheres, in metres and object-local space. */
 export interface ThreeMfLattice {
   capped: boolean;

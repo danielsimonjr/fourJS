@@ -260,12 +260,21 @@ export {
   shaderParallaxUv,
   shaderAnisotropicBentNormal,
 } from "./shader-tangent-frame.js";
+export {
+  shaderSrgbToLinear,
+  shaderLinearToSrgb,
+  shaderConvertColorSpace,
+  shaderPremultiplyAlpha,
+  shaderUnpremultiplyAlpha,
+  type ShaderColorSpaceOptions,
+} from "./shader-color-space.js";
 export { shaderTriangleNoise3d } from "./shader-triangle-noise.js";
 export {
   depthSafeShaderUv,
   type DepthSafeShaderUvOptions,
   rotateShaderUv,
   rotateShaderPosition,
+  rotateMaterialXVector,
   spherizeShaderUv,
   shaderCoordinateRandom,
   spriteSheetShaderUv,
@@ -301,3 +310,10 @@ export {
   shaderExponentialHeightFogFactor,
   shaderFog,
 } from "./shader-fog.js";
+export {
+  materialXAntialiasedStep,
+  materialXDirectionalRamp,
+  materialXFourCornerRamp,
+  materialXPlace2d,
+  type MaterialXPlacement,
+} from "./materialx-coordinates.js";

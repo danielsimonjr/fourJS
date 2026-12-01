@@ -1,6 +1,6 @@
 import type { MaterialXImage, MaterialXSurface } from "@fourjs/assets";
 import {
-  sampledMaterialXSurface,
+  createMaterialXUnlitGraph,
   sampledMaterialXFactors,
   type MaterialXImageResolver,
 } from "./materialx-sampled.js";
@@ -41,9 +41,9 @@ export function instantiateMaterialXSurface(
       );
     if (!resolveImage)
       throw new RangeError(
-        "Sampled MaterialX arithmetic requires an image resolver.",
+        "Pass an image resolver for sampled MaterialX arithmetic. For procedural inputs, use createMaterialXUnlitGraph(surface).",
       );
-    return sampledMaterialXSurface(surface, resolveImage);
+    return createMaterialXUnlitGraph(surface, resolveImage);
   }
   const imageSlots = {
     base_color: "map",

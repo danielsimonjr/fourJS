@@ -1,7 +1,10 @@
 import { nrrdWorldPoint, type NrrdVolume } from "./nrrd.js";
 
 type Axis = 0 | 1 | 2;
-type Triple = [number, number, number];
+/** Three components of an anatomical slice displacement.
+ * @inline
+ */
+type Triple = [x: number, y: number, z: number];
 const signs = {
   "right-anterior-superior": [1, 1, 1],
   ras: [1, 1, 1],

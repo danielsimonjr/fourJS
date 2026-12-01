@@ -2,7 +2,6 @@ import type { ColorRGB, ColorRGBA } from "./color.js";
 import { Matrix3 } from "./matrix3.js";
 import { toXyz, fromXyz, transform } from "./rgb-spaces.js";
 
-type Triple = readonly [number, number, number];
 type Rows = Readonly<Parameters<Matrix3["set"]>>;
 /** Defines RGB primaries and the transfer to and from their linear values. Both XYZ transforms use row-major order. */
 export interface RgbSpaceDefinition {
@@ -11,7 +10,12 @@ export interface RgbSpaceDefinition {
   readonly transfer: "linear" | "srgb";
   readonly toXYZ: Rows;
   readonly fromXYZ: Rows;
-  readonly luminanceCoefficients: Triple;
+  /** Weights for converting linear red, green and blue to relative luminance. */
+  readonly luminanceCoefficients: readonly [
+    red: number,
+    green: number,
+    blue: number,
+  ];
   readonly drawingBufferColorSpace?: string;
   readonly unpackColorSpace?: string;
   readonly toneMappingMode?: "standard" | "extended";
@@ -28,7 +32,7 @@ export class ColorManagement {
     const space = (
       gamut: keyof typeof toXyz,
       primaries: RgbSpaceDefinition["primaries"],
-      luminanceCoefficients: Triple,
+      luminanceCoefficients: RgbSpaceDefinition["luminanceCoefficients"],
     ): RgbSpaceDefinition => ({
       primaries,
       whitePoint,
@@ -110,7 +114,9 @@ export class ColorManagement {
     return this.getSpace(name).toneMappingMode ?? "standard";
   }
   /** Returns the working or requested space's luminance coefficients. */
-  getLuminanceCoefficients(name = this.#working): Triple {
+  getLuminanceCoefficients(
+    name = this.#working,
+  ): readonly [red: number, green: number, blue: number] {
     return this.getSpace(name).luminanceCoefficients;
   }
   /** Supplies the linear-primary conversion matrix for a CPU or shader transformation. */
