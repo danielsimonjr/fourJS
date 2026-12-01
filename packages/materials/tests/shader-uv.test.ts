@@ -56,3 +56,45 @@ it("builds dynamic noise and disk offsets for screen-space samples", () => {
   expect(b.typeOf(noise)).toBe("float");
   expect(b.typeOf(offset)).toBe("vec2");
 });
+
+it("restores coordinate overrides after nested builders and errors", () => {
+  const b = new ShaderGraphBuilder("surface");
+  const previous = b.vec2(0.1, 0.2),
+    nested = b.vec2(0.3, 0.4);
+  const sources: number[] = [];
+  b.withDefaultTextureUv(
+    (name) => (name === "first" ? previous : nested),
+    () => {
+      sources.push(b.sampler("first").nodeId);
+      expect(() =>
+        b.withDefaultTextureUv(nested, () => {
+          sources.push(b.sampler("first").nodeId);
+          throw new Error("stop");
+        }),
+      ).toThrow("stop");
+      sources.push(
+        b.sampler("first").nodeId,
+        b.sampler("second").nodeId,
+        b.sampler("first", nested).nodeId,
+      );
+    },
+  );
+  sources.push(b.sampler("first").nodeId);
+  b.output.color = b.sampler("first");
+  const { nodes } = b.graph();
+  expect(
+    sources.map((id) => {
+      const node = nodes[id];
+      return node.kind === "texture" ? node.uv : -1;
+    }),
+  ).toEqual([
+    previous.nodeId,
+    nested.nodeId,
+    previous.nodeId,
+    nested.nodeId,
+    nested.nodeId,
+    b.uv().nodeId,
+  ]);
+  expect(b.sample((uv) => uv).nodeId).toBe(b.uv().nodeId);
+  expect(b.sample((uv) => uv, nested).nodeId).toBe(nested.nodeId);
+});

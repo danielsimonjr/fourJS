@@ -17,6 +17,9 @@ import {
   equirectShaderDirection,
   shaderParabola,
   shaderGain,
+  shaderScreenPositionFromClip,
+  shaderScreenPosition,
+  shaderViewPosition,
   shaderPowerCurve,
   shaderSinc,
   blendShaderColors,
@@ -49,6 +52,10 @@ import {
   blendScreen,
   blendOverlay,
   blendColor,
+  getScreenPositionFromClip,
+  getScreenPosition,
+  getViewPosition,
+  mat4,
   packNormalToRGB,
   unpackRGBToNormal,
   unpackNormal,
@@ -110,6 +117,7 @@ import {
   pcurve,
   sinc,
   mat2,
+  inverse,
   vec3,
   vec2,
   vec4,
@@ -126,6 +134,27 @@ import {
   uv,
   float,
 } from "three/tsl";
+
+// Column-major invertible projective transform with nonconstant W.
+const probeProjection = new THREE.Matrix4().set(
+  1.2,
+  0,
+  0,
+  0.15,
+  0,
+  0.8,
+  0,
+  -0.12,
+  0,
+  0,
+  1.1,
+  0.1,
+  0,
+  0,
+  0.25,
+  1,
+);
+const inverseProbeProjection = probeProjection.clone().invert();
 
 function isRotationOrder(value: unknown): value is THREE.EulerOrder {
   return ["XYZ", "XZY", "YXZ", "YZX", "ZXY", "ZYX"].includes(String(value));
@@ -145,6 +174,8 @@ async function probe(
   gpu: boolean,
   runtimeSelect:
     | boolean
+    | "project"
+    | "unproject"
     | "disk-sampling"
     | "logical"
     | "reduction"
@@ -163,6 +194,9 @@ async function probe(
     | "rounding"
     | "magnitudes-and-logs"
     | "mix-endpoints"
+    | "inverse-2"
+    | "inverse-3"
+    | "inverse-4"
     | "hyperbolic"
     | "inverse-hyperbolic"
     | "curves"
@@ -218,6 +252,21 @@ async function probe(
       select(x.greaterThan(0.625), float(0.75), float(0.25)),
     );
     mat.fragmentNode = vec4(pick, blue, alpha);
+  }
+  if (runtimeSelect === "project" || runtimeSelect === "unproject") {
+    const x = uv().x,
+      y = gate.mul(0.125).add(0.5);
+    const point = vec3(x.sub(0.5), y.sub(0.5), x.mul(0.6));
+    if (runtimeSelect === "project") {
+      const projection = mat4(probeProjection);
+      mat.fragmentNode = vec4(
+        getScreenPosition(point, projection),
+        getScreenPositionFromClip(projection.mul(vec4(point, 1))),
+      );
+    } else {
+      const view = getViewPosition(vec2(x, y), x, mat4(inverseProbeProjection));
+      mat.fragmentNode = vec4(view.mul(0.25).add(0.5), 1);
+    }
   }
   if (runtimeSelect === "logical") {
     const a = uv().x.lessThan(0.5),
@@ -463,6 +512,28 @@ async function probe(
       vectorMixElement(t, 0.75, 0.25),
     );
   }
+  const inverse3 = uniform(new THREE.Matrix3()),
+    inverse4 = uniform(new THREE.Matrix4());
+  if (
+    runtimeSelect === "inverse-2" ||
+    runtimeSelect === "inverse-3" ||
+    runtimeSelect === "inverse-4"
+  ) {
+    const x = uv().x;
+    const basis = vec4(
+      float(x.equal(0.125)),
+      float(x.equal(0.375)),
+      float(x.equal(0.625)),
+      float(x.equal(0.875)),
+    );
+    const result =
+      runtimeSelect === "inverse-2"
+        ? vec4(inverse(source).mul(basis.xy), 0, 1)
+        : runtimeSelect === "inverse-3"
+          ? vec4(inverse(inverse3).mul(basis.xyz), 1)
+          : inverse(inverse4).mul(basis);
+    mat.fragmentNode = result.mul(0.125).add(0.5);
+  }
   if (runtimeSelect === "curves") {
     const x = uv().x.sub(0.125),
       k = gate.add(2);
@@ -579,6 +650,30 @@ async function probe(
           .compare("<=", 0.375)
           .choose(1, x.compare(">", 0.625).choose(0.75, 0.25));
         b.output.color = b.vec4(pick, blue, alpha);
+      }
+      if (runtimeSelect === "project" || runtimeSelect === "unproject") {
+        const x = b.uv().swizzle("x"),
+          y = b.uniform("gate", "float").multiply(0.125).add(0.5);
+        const point = b.vec3(x.subtract(0.5), y.subtract(0.5), x.multiply(0.6));
+        if (runtimeSelect === "project") {
+          const projection = b.constant(probeProjection.elements);
+          b.output.color = b.vec4(
+            shaderScreenPosition(b, point, projection),
+            shaderScreenPositionFromClip(
+              b,
+              projection.multiply(b.vec4(point, 1)),
+            ),
+          );
+        } else {
+          const view = shaderViewPosition(
+            b,
+            b.vec2(x, y),
+            x,
+            inverseProbeProjection.elements,
+            gpu ? "zero-to-one" : "negative-one-to-one",
+          );
+          b.output.color = b.vec4(view.multiply(0.25).add(0.5), 1);
+        }
       }
       if (runtimeSelect === "logical") {
         const a = b.uv().swizzle("x").compare("<", 0.5);
@@ -870,6 +965,32 @@ async function probe(
           b.mix(0.75, 0.25, t),
         );
       }
+      if (
+        runtimeSelect === "inverse-2" ||
+        runtimeSelect === "inverse-3" ||
+        runtimeSelect === "inverse-4"
+      ) {
+        const x = b.uv().swizzle("x");
+        const basis = b.vec4(
+          x.compare("==", 0.125),
+          x.compare("==", 0.375),
+          x.compare("==", 0.625),
+          x.compare("==", 0.875),
+        );
+        const result =
+          runtimeSelect === "inverse-2"
+            ? b.vec4(m.inverse().multiply(basis.swizzle("xy")), 0, 1)
+            : runtimeSelect === "inverse-3"
+              ? b.vec4(
+                  b
+                    .uniform("inverseInput", "mat3")
+                    .inverse()
+                    .multiply(basis.swizzle("xyz")),
+                  1,
+                )
+              : b.uniform("inverseInput", "mat4").inverse().multiply(basis);
+        b.output.color = result.multiply(0.125).add(0.5);
+      }
       if (runtimeSelect === "curves") {
         const x = b.uv().swizzle("x").subtract(0.125),
           k = b.uniform("gate", "float").add(2);
@@ -963,7 +1084,44 @@ async function probe(
         [0.6, 0.2, 0.1, 0.8],
         [0.2, 0.1, 0.7, 0.9],
       ]) {
-        if (runtimeSelect || runtimeFold) {
+        if (runtimeSelect === "inverse-2") {
+          material.setUniform("basis", values);
+        } else if (runtimeSelect === "inverse-3") {
+          const data = [
+            1 + values[0],
+            0.1,
+            -0.2,
+            0.4,
+            1.1,
+            0.3,
+            -0.3,
+            0.6,
+            1.4,
+          ];
+          inverse3.value.fromArray(data);
+          material.setUniform("inverseInput", data);
+        } else if (runtimeSelect === "inverse-4") {
+          const data = [
+            1 + values[0],
+            -0.4,
+            0.2,
+            0.5,
+            0.2,
+            -1.3,
+            0.3,
+            -0.6,
+            -0.4,
+            0.1,
+            1.2,
+            0.7,
+            -0.2,
+            0.3,
+            -0.5,
+            1.4,
+          ];
+          inverse4.value.fromArray(data);
+          material.setUniform("inverseInput", data);
+        } else if (runtimeSelect || runtimeFold) {
           gate.value = block ? -1 : values[0] === 0.6 ? 0 : 1;
           material.setUniform("gate", gate.value);
         } else material.setUniform("basis", values);

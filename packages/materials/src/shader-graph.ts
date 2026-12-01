@@ -144,6 +144,7 @@ export interface ShaderCustomAttribute {
  */
 const unaryOperators = [
   "transpose",
+  "inverse",
   "determinant",
   "sin",
   "cos",
@@ -153,6 +154,7 @@ const unaryOperators = [
   "countLeadingZeros",
   "countTrailingZeros",
   "countOneBits",
+  "bitNot",
   "atan",
   "sinh",
   "cosh",
@@ -202,6 +204,11 @@ export function isShaderComparison(op: string): op is ShaderComparisonOp {
  */
 export type ShaderBinaryOp =
   | ShaderComparisonOp
+  | "bitAnd"
+  | "bitOr"
+  | "bitXor"
+  | "shiftLeft"
+  | "shiftRight"
   | "dot4I8Packed"
   | "dot4U8Packed"
   | "add"
@@ -718,6 +725,31 @@ function binaryResultType(
   left: ShaderValueType,
   right: ShaderValueType,
 ): ShaderValueType {
+  if (
+    op === "bitAnd" ||
+    op === "bitOr" ||
+    op === "bitXor" ||
+    op === "shiftLeft" ||
+    op === "shiftRight"
+  ) {
+    if (!isShaderIntegerType(left) || !isShaderIntegerType(right))
+      refuse(index, op + " requires integer operands");
+    const shift = op === "shiftLeft" || op === "shiftRight";
+    if (shift ? !right.startsWith("u") : left[0] !== right[0])
+      refuse(index, op + " requires compatible signedness");
+    if (
+      SHADER_VALUE_COMPONENTS[right] !== 1 &&
+      SHADER_VALUE_COMPONENTS[right] !== SHADER_VALUE_COMPONENTS[left]
+    )
+      refuse(index, op + " needs a scalar or matching-width right operand");
+    return left;
+  }
+  if (
+    isShaderIntegerType(left) &&
+    left === right &&
+    (op === "add" || op === "multiply")
+  )
+    return left;
   if (op === "dot4I8Packed" || op === "dot4U8Packed") {
     if (left !== "uint" || right !== "uint")
       refuse(index, op + " requires two packed uint words");
@@ -819,6 +851,7 @@ function unaryResultType(
   source: ShaderValueType,
 ): ShaderValueType {
   if (
+    op === "bitNot" ||
     op === "countLeadingZeros" ||
     op === "countTrailingZeros" ||
     op === "countOneBits"
@@ -836,7 +869,7 @@ function unaryResultType(
   if (!(unaryOperators as readonly string[]).includes(op)) {
     refuse(index, `unknown unary operator ${JSON.stringify(op)}`);
   }
-  if (op === "determinant" || op === "transpose") {
+  if (op === "determinant" || op === "transpose" || op === "inverse") {
     if (!source.startsWith("mat")) refuse(index, op + " requires a matrix");
     return op === "determinant" ? "float" : source;
   }

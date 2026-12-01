@@ -63,7 +63,12 @@ export async function compareVoxelScreen(
   const quad = new T.QuadMesh(oracle._material);
   try {
     const frames = [];
-    for (const frame of [0, 3]) {
+    for (const [frame, debug] of [
+      [0, undefined],
+      [3, undefined],
+      [0, "radiance"],
+      [0, "opacity"],
+    ]) {
       const controls =
         frame === 0
           ? {}
@@ -76,6 +81,8 @@ export async function compareVoxelScreen(
             };
       for (const [name, value] of Object.entries(controls))
         oracle[name].value = value;
+      oracle.debug.value =
+        debug === "radiance" ? 1 : debug === "opacity" ? 2 : 0;
       oracle._frame.value = frame;
       ref.setRenderTarget(oracle._renderTarget);
       quad.render(ref);
@@ -100,7 +107,7 @@ export async function compareVoxelScreen(
         source,
         camera,
         field.tracer,
-        { ...controls, frame, coneCount: 4, maxDistance: 5 },
+        { ...controls, frame, debug, coneCount: 4, maxDistance: 5 },
       );
       try {
         renderer.renderEffect({
