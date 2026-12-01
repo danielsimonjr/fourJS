@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { appendFileSync, readFileSync } from "node:fs";
 import { relative, resolve, sep } from "node:path";
 import { createRequire } from "node:module";
 
@@ -55,6 +55,25 @@ const options = process.argv.slice(3);
 const buildProbes =
   process.env.FOURJS_BATCH_BROWSER_PROBES === "1" &&
   !options.includes("--list");
+
+/** Isolate each grouped invocation's output so Playwright retains earlier failure traces. */
+function optionsForShard(shard) {
+  if (shardNumbers.length === 1) return options;
+  const dir = "shard-" + shard;
+  const end = options.indexOf("--");
+  const args = options.slice(0, end === -1 ? options.length : end);
+  const i = args.findLastIndex(
+    (arg) => arg === "--output" || arg.startsWith("--output="),
+  );
+  if (i === -1)
+    args.push("--output", resolve(config.projects[0].outputDir, dir));
+  else if (args[i] === "--output") {
+    if (args[i + 1] !== undefined) args[i + 1] = resolve(args[i + 1], dir);
+  } else
+    args[i] = "--output=" + resolve(args[i].slice("--output=".length), dir);
+  return end === -1 ? args : args.concat(options.slice(end));
+}
+
 let probesReady = false;
 for (const shard of shardNumbers) {
   const selected = shards[shard - 1];
@@ -83,11 +102,20 @@ for (const shard of shardNumbers) {
       "--workers",
       String(selected.workers),
       ...filters,
-      ...options,
+      ...optionsForShard(shard),
     ],
     { stdio: "inherit", env },
   );
   if (result.error) throw result.error;
   if (result.signal) process.exit(1);
   if (result.status !== 0) process.exitCode = result.status ?? 1;
+  else if (
+    process.env.FOURJS_BROWSER_RECEIPTS &&
+    selected.tests > 0 &&
+    options.length === 0
+  )
+    appendFileSync(
+      process.env.FOURJS_BROWSER_RECEIPTS,
+      `lane_${shard}=success\n`,
+    );
 }

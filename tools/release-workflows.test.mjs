@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -316,10 +317,7 @@ test("skips the privileged queue only after a successful lookup of a different v
     lookup(current, 0, "3", "push", script, { ALREADY_SUPERSEDED: "true" }),
     "superseded_3=true",
   );
-  assert.equal(
-    work.jobs.runtime.strategy["max-parallel"],
-    "${{ inputs.release_verification && 2 || 3 }}",
-  );
+  assert.deepEqual(work.jobs.runtime.strategy.matrix.shard, [1, 2]);
   assert.equal(lookup(next, 0), "verified=true\nsuperseded=true");
   assert.equal(lookup(next, 0, "3"), "verified_3=true\nsuperseded_3=true");
   assert.equal(lookup(current, 0), "verified=true");
@@ -329,72 +327,95 @@ test("skips the privileged queue only after a successful lookup of a different v
     assert.equal(lookup(invalid, 0), "verified=true");
 });
 
-test("the first two runtime workers run every plain and instrumented partition and one remaining suite", () => {
-  const job = work.jobs.runtime;
-  const coverage = job.steps.find(
-    (step) => step.name === "Unit test coverage thresholds",
+test("Arm executes both package partitions with affirmative evidence and keeps deterministic rendering on x64", () => {
+  const { checks, runtime } = work.jobs;
+  assert.equal(checks["runs-on"], "ubuntu-24.04-arm");
+  assert.equal(runtime["runs-on"], "ubuntu-latest");
+  assert.equal(runtime.strategy["fail-fast"], false);
+  assert.deepEqual(runtime.strategy.matrix.shard, [1, 2]);
+  const confirm = checks.steps.find(
+    (step) => step.name === "Confirm required package checks",
   );
-  const plain = job.steps.find((step) => step.name === "Plain package tests");
-  const remaining = job.steps.find(
-    (step) => step.name === "Cross-package deterministic and remaining suites",
-  );
-  assert.equal(job["runs-on"], "ubuntu-latest");
-  assert.equal(job.strategy["fail-fast"], false);
-  assert.deepEqual(job.strategy.matrix.shard, [1, 2, 3]);
-  assert.ok(coverage.if.includes("matrix.shard <= 2"));
-  assert.ok(plain.if.includes("matrix.shard <= 2"));
-  assert.equal(coverage.run, "bun run coverage --shard=${{ matrix.shard }}/2");
-  assert.equal(plain.env.COVERAGE_SHARD, "${{ matrix.shard }}");
-  assert.ok(plain.if.includes("!cancelled()"));
-  assert.ok(plain.if.includes("steps.build.outcome == 'success'"));
-  for (const shard of [1, 2]) {
-    const args = execFileSync(
-      "bash",
-      ["-ec", 'bun() { echo "$@"; }\n' + plain.run],
-      {
-        env: { ...process.env, COVERAGE_SHARD: String(shard) },
-        encoding: "utf8",
-      },
-    );
-    assert.equal(args.trim(), `run test --shard=${3 - shard}/2`);
-  }
+  const states = {};
+  for (const [id, cmd] of [
+    ["coverage", "coverage"],
+    ["plain", "test"],
+  ])
+    for (const n of [1, 2]) {
+      const key = id + "_" + n,
+        step = checks.steps.find((s) => s.id === key);
+      assert.equal(step.run, `bun run ${cmd} --shard=${n}/2`);
+      assert.ok(
+        step.if.includes("!cancelled()") &&
+          step.if.includes("steps.queued.outputs.superseded != 'true'") &&
+          step.if.includes("steps.packages.outcome == 'success'"),
+      );
+      assert.equal(
+        confirm.env[key.toUpperCase()],
+        "${{ steps." + key + ".outcome }}",
+      );
+      states[key.toUpperCase()] = "success";
+    }
+  const evaluate = (overrides) =>
+    spawnSync("bash", ["-ec", confirm.run], {
+      env: { ...process.env, ...states, ...overrides },
+    }).status;
+  assert.equal(evaluate({}), 0);
+  for (const key of Object.keys(states))
+    for (const bad of ["", "skipped", "failure", "cancelled"])
+      assert.equal(evaluate({ [key]: bad }), 1);
+  const remaining = runtime.steps.find((step) => step.id === "remaining");
   assert.ok(remaining.if.includes("matrix.shard == 2"));
   assert.equal(
     remaining.run,
     "bun run test:suites --exclude 'tests/integration/**'",
   );
+  assert.equal(
+    checks.steps.some((step) => step.id === "remaining"),
+    false,
+  );
 });
 
-test("every consolidated runtime worker requires affirmative evidence from its assigned steps", () => {
+test("each x64 worker requires positive receipts for both assigned Playwright invocations", () => {
   const job = work.jobs.runtime;
   const browser = job.steps.find((step) => step.id === "browser");
   assert.equal(
     browser.env.BROWSER_SHARDS,
-    "${{ matrix.shard == 3 && '3,4' || matrix.shard }}",
+    "${{ matrix.shard == 1 && '1,3' || '2,4' }}",
   );
+  assert.equal(browser.env.FOURJS_BATCH_BROWSER_PROBES, "1");
   assert.equal(
     browser.run,
-    'node tools/ci/browser-shard.mjs "$BROWSER_SHARDS"',
+    'FOURJS_BROWSER_RECEIPTS="$GITHUB_OUTPUT" node tools/ci/browser-shard.mjs "$BROWSER_SHARDS"',
   );
   const confirm = job.steps.find(
     (step) => step.name === "Confirm required runtime checks",
   );
-  const states = [
-    ["success", "success", "success", "success", "skipped"],
-    ["success", "skipped", "success", "success", "success"],
-    ["success", "skipped", "skipped", "skipped", "skipped"],
-  ];
-  const keys = ["BROWSER", "SIZE", "COVERAGE", "PLAIN", "REMAINING"];
-  for (const [index, expected] of states.entries()) {
-    const env = Object.fromEntries(keys.map((name, i) => [name, expected[i]]));
+  for (const n of [1, 2, 3, 4])
+    assert.equal(
+      confirm.env["LANE_" + n],
+      "${{ steps.browser.outputs.lane_" + n + " }}",
+    );
+  for (const shard of [1, 2]) {
+    const states = {
+      SHARD: String(shard),
+      BROWSER: "success",
+      LANE_1: "",
+      LANE_2: "",
+      LANE_3: "",
+      LANE_4: "",
+      SIZE: shard === 1 ? "success" : "skipped",
+      REMAINING: shard === 2 ? "success" : "skipped",
+    };
+    states["LANE_" + shard] = states["LANE_" + (shard + 2)] = "success";
     const evaluate = (overrides) =>
       spawnSync("bash", ["-ec", confirm.run], {
-        env: { ...process.env, ...env, SHARD: String(index + 1), ...overrides },
+        env: { ...process.env, ...states, ...overrides },
       }).status;
     assert.equal(evaluate({}), 0);
-    for (const key of keys) {
-      assert.equal(evaluate({ [key]: "" }), 1);
-      assert.equal(evaluate({ [key]: "cancelled" }), 1);
+    for (const key of Object.keys(states).filter((key) => key !== "SHARD")) {
+      for (const bad of ["", "skipped", "failure", "cancelled", "success"])
+        if (bad !== states[key]) assert.equal(evaluate({ [key]: bad }), 1);
     }
   }
 });
@@ -912,19 +933,31 @@ test("the merge monitor accepts only the actual completed producer jobs behind a
   const prose = [gate, scope, group(work.jobs.checks.name, "skipped")];
   const runtime = work.jobs.runtime;
   prose.push(group(runtime.name, "skipped"));
+  const passed = (names) =>
+    names.map((name) => ({ name, conclusion: "success" }));
+  const packageSteps = ["Unit test coverage thresholds", "Plain package tests"];
+  const browserSteps = ["Browser test", "Confirm required runtime checks"];
+  full[2].steps = passed([
+    "Confirm required package checks",
+    ...packageSteps.flatMap((name) =>
+      [1, 2].map((n) => name + " (" + n + "/2)"),
+    ),
+  ]);
+  function worker(count, shard, steps) {
+    return {
+      ...group("Runtime tests (" + shard + "/" + count + ")", "success"),
+      steps: passed(steps),
+    };
+  }
   for (const shard of runtime.strategy.matrix.shard) {
-    const job = group(
-      runtime.name.replace("${{ matrix.shard }}", String(shard)),
-      "success",
+    full.push(
+      worker(2, shard, [
+        ...browserSteps,
+        shard === 1
+          ? "Check bundle size"
+          : "Cross-package deterministic and remaining suites",
+      ]),
     );
-    const steps = ["Browser test", "Confirm required runtime checks"];
-    if (shard <= 2)
-      steps.push("Unit test coverage thresholds", "Plain package tests");
-    if (shard === 1) steps.push("Check bundle size");
-    if (shard === 2)
-      steps.push("Cross-package deterministic and remaining suites");
-    job.steps = steps.map((name) => ({ name, conclusion: "success" }));
-    full.push(job);
   }
   const proof = (jobs, context = run) =>
     hasWorkerEvidence(context, jobs, "abc", 9);
@@ -937,7 +970,26 @@ test("the merge monitor accepts only the actual completed producer jobs behind a
   ];
   assert.equal(proof(legacy), true);
   assert.equal(proof([...legacy, full.at(-1)]), false);
-  for (const job of full.slice(3)) {
+  const previous = [
+    ...full.slice(0, 3),
+    worker(3, 1, [...browserSteps, ...packageSteps, "Check bundle size"]),
+    worker(3, 2, [
+      ...browserSteps,
+      ...packageSteps,
+      "Cross-package deterministic and remaining suites",
+    ]),
+    worker(3, 3, browserSteps),
+  ];
+  previous[2] = { ...previous[2], steps: [] };
+  assert.equal(proof(previous), true);
+  assert.equal(
+    proof([
+      ...prose.slice(0, 3),
+      group("Runtime tests (${{ matrix.shard }}/3)", "skipped"),
+    ]),
+    true,
+  );
+  for (const job of full.slice(2)) {
     for (const step of job.steps) {
       const missing = { ...job, steps: job.steps.filter((s) => s !== step) };
       assert.equal(proof(full.map((j) => (j === job ? missing : j))), false);
@@ -1076,4 +1128,211 @@ test("Pages builds mixed main changes and accepts manual publication", () => {
     "bun.lock",
   ])
     assert.equal(runs([".github/workflows/ci.yml", path]), true, path);
+});
+
+test("builds demo assets under the configured Pages path", () => {
+  const { env, steps } = workflow("docs").jobs.build;
+  const configure = steps.find((step) => step.id === "pages");
+  const build = steps.find((step) => step.name === "Build the example sites");
+  assert.match(configure.uses, /^actions\/configure-pages@/);
+  assert.ok(steps.indexOf(configure) < steps.indexOf(build));
+  assert.equal(
+    build.env.PAGES_BASE_PATH,
+    "${{ steps.pages.outputs.base_path }}",
+  );
+  const demos = env.EXAMPLES.split(/\s+/);
+  assert.ok(demos.includes("first-3d-scene"));
+  assert.ok(demos.includes("flagship/motor-digital-twin"));
+  const cases = [
+    ["", "/examples/"],
+    ["/", "/examples/"],
+    ["/fourJS", "/fourJS/examples/"],
+    ["/fourJS/", "/fourJS/examples/"],
+  ];
+  const output = execFileSync(
+    "bash",
+    [
+      "-euc",
+      [
+        'bunx() { [[ "$#" == 4 && "$1" == vite && "$2" == build ]]; printf "%s %s\\n" "$3" "$4"; }',
+        'for PAGES_BASE_PATH in "$@"; do',
+        build.run,
+        "done",
+      ].join("\n"),
+      "pages-build",
+      ...cases.map(([path]) => path),
+    ],
+    { encoding: "utf8", env: { ...process.env, EXAMPLES: env.EXAMPLES } },
+  );
+  assert.deepEqual(
+    output.trimEnd().split("\n"),
+    cases.flatMap(([, prefix]) =>
+      demos.map((name) => `examples/${name} --base=${prefix}${name}/`),
+    ),
+  );
+});
+
+test("uses the default-branch font fallback only after publishing the site and keeps full runtime verification", () => {
+  const pages = workflow("docs").jobs.deploy.steps;
+  const identify = pages.find((step) => step.id === "font_seed");
+  const lookup = pages.find((step) => step.id === "font_cache");
+  const download = pages.find((step) => step.id === "font_download");
+  const save = pages.at(-1);
+  assert.ok(
+    pages.indexOf(identify) >
+      pages.findIndex((step) => step.id === "deployment"),
+  );
+  assert.equal(
+    identify.if,
+    "github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.deployment.outcome == 'success'",
+  );
+  assert.equal(lookup.if, "steps.font_seed.outputs.image != ''");
+  assert.equal(lookup.with["lookup-only"], true);
+  const gate = new Parser(
+    new Lexer(download.if).lex().tokens,
+    ["steps"],
+    [],
+  ).parse();
+  for (const [outcome, primary, hit, expected] of [
+    ["success", "font-key", "", true],
+    ["success", "font-key", "true", false],
+    ["success", "", "false", false],
+    ["failure", "font-key", "", false],
+    ["skipped", "", "", false],
+  ]) {
+    const outputs = { "cache-primary-key": primary, "cache-hit": hit };
+    const context = JSON.parse(
+      JSON.stringify({ steps: { font_cache: { outcome, outputs } } }),
+      data.reviver,
+    );
+    assert.equal(new Evaluator(gate, context).evaluate().value, expected);
+  }
+  assert.equal(
+    save.if,
+    "steps.font_download.outcome == 'success' && steps.font_download.outputs.complete == 'true'",
+  );
+  assert.equal(
+    save.with.key,
+    "${{ steps.font_cache.outputs.cache-primary-key }}",
+  );
+  for (const step of [identify, lookup, download, save]) {
+    assert.equal(step["continue-on-error"], true);
+    assert.ok(step["timeout-minutes"] <= 2);
+  }
+  const runtime = work.jobs.runtime.steps;
+  const restore = runtime.find((step) => step.id === "apt_cache");
+  const image = "${{ runner.arch }}-${{ steps.apt.outputs.image }}";
+  const seed = "playwright-fonts-v1-" + image + "-seed";
+  assert.equal(
+    lookup.with.key.replace("font_seed.outputs", "apt.outputs"),
+    seed,
+  );
+  assert.equal(
+    restore.with.key,
+    "playwright-apt-v1-" + image + "-${{ hashFiles('bun.lock') }}",
+  );
+  assert.deepEqual(restore.with["restore-keys"].trim().split("\n"), [
+    "playwright-apt-v1-" + image + "-",
+    seed,
+  ]);
+  assert.equal(lookup.with.path, restore.with.path);
+  assert.equal(save.with.path, restore.with.path);
+  const install = runtime.find((step) => step.id === "build");
+  assert.equal(install.if, restore.if);
+  assert.match(
+    install.run,
+    /bunx playwright install --with-deps --only-shell chromium/,
+  );
+  const fullSave = runtime.find(
+    (step) => step.name === "Save Playwright package archives",
+  );
+  assert.equal(
+    fullSave.with.key,
+    "${{ steps.apt_cache.outputs.cache-primary-key }}",
+  );
+  assert.ok(runtime.indexOf(fullSave) > runtime.indexOf(install));
+});
+
+test("saves all four downloaded fonts together and recollects exact archives after partial restores", () => {
+  const download = workflow("docs").jobs.deploy.steps.find(
+    (step) => step.id === "font_download",
+  );
+  const supply = work.jobs.runtime.steps.find(
+    (step) => step.name === "Supply Playwright package archives to Apt",
+  );
+  assert.equal(
+    supply.env.EXACT_HIT,
+    "${{ steps.apt_cache.outputs.cache-hit }}",
+  );
+  const fonts = [
+    "fonts-ipafont-gothic",
+    "fonts-freefont-ttf",
+    "fonts-unifont",
+    "fonts-wqy-zenhei",
+  ];
+  const dir = mkdtempSync(join(tmpdir(), "font-seed-"));
+  const output = join(dir, "output");
+  const cache = join(dir, "playwright-apt");
+  const run = (mocks, script, env) =>
+    spawnSync("bash", ["-ec", mocks + "\n" + script], {
+      encoding: "utf8",
+      env: { ...process.env, RUNNER_TEMP: dir, GITHUB_OUTPUT: output, ...env },
+    });
+  try {
+    for (const mode of [
+      "ok",
+      "update-failed",
+      "download-failed",
+      "missing",
+      "empty",
+    ]) {
+      rmSync(cache, { recursive: true, force: true });
+      writeFileSync(output, "");
+      const result = run(
+        [
+          'sudo() { [[ "$*" == "apt-get -o APT::Update::Error-Mode=any update" && "$MODE" != update-failed ]]; }',
+          'apt-get() { [[ "$1" == download ]] || return 2; shift; printf "%s\\n" "$@"; [[ "$MODE" != download-failed ]] || return 1;',
+          '  for p in "$@"; do if [[ "$p" == fonts-unifont && "$MODE" == missing ]]; then continue; fi; file="${p}_1_all.deb";',
+          '    if [[ "$p" == fonts-unifont && "$MODE" == empty ]]; then : > "$file"; else echo content > "$file"; fi; done; }',
+        ].join("\n"),
+        download.run,
+        { MODE: mode },
+      );
+      if (mode !== "update-failed")
+        assert.deepEqual(result.stdout.trim().split("\n"), fonts);
+      assert.equal(result.status === 0, mode === "ok");
+      assert.equal(
+        readFileSync(output, "utf8"),
+        mode === "ok" ? "complete=true\n" : "",
+      );
+    }
+    for (const [shard, hit, restored, recollect] of [
+      ["1", "true", true, false],
+      ["1", "false", true, true],
+      ["1", "", false, true],
+      ["2", "false", true, false],
+    ]) {
+      rmSync(cache, { recursive: true, force: true });
+      mkdirSync(cache);
+      if (restored) writeFileSync(join(cache, "font_1_all.deb"), "font");
+      writeFileSync(output, "");
+      const result = run(
+        'sudo() { case "$1" in cp) [[ -s "$2" ]] && echo copied;; tee) cat > "$GITHUB_OUTPUT";; *) return 2;; esac; }',
+        supply.run,
+        { SHARD: shard, EXACT_HIT: hit },
+      );
+      assert.equal(result.status, 0, result.stderr);
+      assert.equal(result.stdout.includes("copied"), restored);
+      assert.equal(
+        existsSync(join(cache, "font_1_all.deb")),
+        restored && !recollect,
+      );
+      assert.equal(
+        readFileSync(output, "utf8").includes("DPkg::Pre-Install-Pkgs"),
+        recollect,
+      );
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

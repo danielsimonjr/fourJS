@@ -12,18 +12,39 @@ const legacyGroups = [
 
 const runtimeGroup = "work / Runtime tests";
 
-function hasRuntimeSteps(job, shard) {
+const portableChecks = [
+  "Unit test coverage thresholds (1/2)",
+  "Unit test coverage thresholds (2/2)",
+  "Plain package tests (1/2)",
+  "Plain package tests (2/2)",
+  "Confirm required package checks",
+];
+
+function passedSteps(job, names) {
+  return names.every((name) =>
+    job.steps?.some(
+      (step) => step.name === name && step.conclusion === "success",
+    ),
+  );
+}
+
+function hasRuntimeSteps(job, shard, count) {
+  if (count === 2) {
+    const steps = ["Browser test", "Confirm required runtime checks"];
+    steps.push(
+      shard === 1
+        ? "Check bundle size"
+        : "Cross-package deterministic and remaining suites",
+    );
+    return passedSteps(job, steps);
+  }
   const required = ["Browser test", "Confirm required runtime checks"];
   if (shard <= 2)
     required.push("Unit test coverage thresholds", "Plain package tests");
   if (shard === 1) required.push("Check bundle size");
   if (shard === 2)
     required.push("Cross-package deterministic and remaining suites");
-  return required.every((name) =>
-    job.steps?.some(
-      (step) => step.name === name && step.conclusion === "success",
-    ),
-  );
+  return passedSteps(job, required);
 }
 
 /** Verifies the actual jobs behind a server-resolved required check on the specified revision. */
@@ -55,7 +76,13 @@ export function hasWorkerEvidence(run, jobs, head, gateId) {
   const consolidated = jobs.some((job) =>
     job.name.startsWith(runtimeGroup + " ("),
   );
-  const groups = consolidated ? [[runtimeGroup, 3]] : legacyGroups;
+  const count = jobs.some(
+    (job) =>
+      job.name.startsWith(runtimeGroup + " (") && job.name.endsWith("/2)"),
+  )
+    ? 2
+    : 3;
+  const groups = consolidated ? [[runtimeGroup, count]] : legacyGroups;
   const fullWorkers = groups.flatMap(([group, count]) =>
     Array.from(
       { length: count },
@@ -65,10 +92,14 @@ export function hasWorkerEvidence(run, jobs, head, gateId) {
   if (conclusion(staticName) === "success")
     return (
       byName.size === fullWorkers.length + 3 &&
+      (!consolidated ||
+        count !== 2 ||
+        passedSteps(byName.get(staticName), portableChecks)) &&
       fullWorkers.every(
         (name, index) =>
           conclusion(name) === "success" &&
-          (!consolidated || hasRuntimeSteps(byName.get(name), index + 1)),
+          (!consolidated ||
+            hasRuntimeSteps(byName.get(name), index + 1, count)),
       )
     );
   if (

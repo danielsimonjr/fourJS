@@ -6,24 +6,18 @@ transform authority, fixed-step simulation, units, performance, custom
 shaders, custom solver adapters, engineering dashboards, digital twins),
 and API documentation generated from TypeScript declarations.
 
-## What exists (2026-09-06)
+## What Pages publishes
 
 The Pages workflow publishes `index.html` and the following outputs from
 `main`. Pushes that change only CI files or parity inventories listed in
 `.github/workflows/docs.yml` reuse the previous deployment. A manual dispatch
 can rebuild the site at any time.
 
-- **the API reference** — TypeDoc output for all 24 packages (`bun run docs`),
-  at `/api/`;
+- **the API reference** — TypeDoc output for the workspace packages (`bun run docs`),
+  published under `api/`;
 - **the interactive demos** — the examples listed in the workflow’s `EXAMPLES` variable,
-  built with `--base=/four.js/examples/<name>/` because Pages hosts this
-  repository at `https://<owner>.github.io/four.js/`. A bundle built with the
-  default base `"/"` requests its assets from the domain root and loads
-  nothing. The example Vite configs deliberately do not hardcode a base: it
-  is a property of _where_ a bundle is deployed, not of the example. Local
-  `vite preview` and the Playwright browser gate still serve at `/`.
-  Deployed paths: `/examples/<name>/` (nested flagships keep the
-  `flagship/<demo>` segment). `character-controller` is in the `EXAMPLES`
+  published under `examples/<name>/`. Nested flagships keep the
+  `flagship/<demo>` segment. `character-controller` is in the `EXAMPLES`
   list. The three §93 names `first-animated-scene`, `first-physics-scene`
   and `mixed-scene` are thin entry points over existing scenes (see
   `docs/AUDIT-120.md` S-8);
@@ -34,12 +28,12 @@ can rebuild the site at any time.
   guide, and keeps the GitHub `.md` links beside them;
 - **`index.html`** — a hand-written page: Demos, API, Guides, Specification.
 
-**`--base` (why it is on the workflow, not in the example).** GitHub Pages
-for this repository is a project site, so every asset URL must be prefixed
-with `/four.js/`. `docs.yml` passes
-`--base="/four.js/examples/$example/"` to each `vite build`. Do not put that
-string in `examples/*/vite.config.ts`: preview and the browser gate would
-then 404 locally.
+The workflow reads the deployed site’s base path from `actions/configure-pages`
+and passes it to Vite for each example. A project site at `/fourJS/` serves
+the first 3D demo’s assets under `/fourJS/examples/first-3d-scene/`. On a
+custom-domain site at the domain root, the same assets use
+`/examples/first-3d-scene/`. Local preview and the browser tests use Vite’s
+default base.
 
 Pages is enabled (Settings → Pages → source "GitHub Actions"). The workflow
 is the deploy.

@@ -49,10 +49,6 @@ jobs:
       # Examples linked from the project site. Named once, looped over
       # twice. Nested flagships (`flagship/<demo>`) are taken as written —
       # the `vite build` path, `--base` and `mkdir -p` all accept a slash.
-      # `--base=/four.js/examples/<name>/` is required: Pages hosts this
-      # repository at https://<owner>.github.io/four.js/, so a bundle built
-      # with the default base "/" requests assets from the domain root and
-      # loads nothing. See website/README.md.
       EXAMPLES: first-2d-scene first-3d-scene first-animated-scene first-physics-scene mixed-scene physics-playground mechanism blending particles-demo ui-demo character-controller flagship/one-scene-everything-moves flagship/motor-digital-twin
     steps:
       - name: Checkout
@@ -75,17 +71,16 @@ jobs:
       - name: Build API docs
         run: bun run docs
 
-      # Pages serves this repository at https://<owner>.github.io/four.js/, so
-      # every example is hosted under a subpath and needs `--base` at build time
-      # — a bundle built with the default base "/" requests its assets from the
-      # domain root and loads nothing. The example vite configs deliberately do
-      # not hardcode a base: it is a property of where a bundle is deployed, not
-      # of the example, and both `vite preview` and the Playwright browser gate
-      # serve at the root.
+      - name: Configure Pages
+        id: pages
+        uses: actions/configure-pages@v6
+
       - name: Build the example sites
+        env:
+          PAGES_BASE_PATH: ${{ steps.pages.outputs.base_path }}
         run: |
           for example in $EXAMPLES; do
-            bunx vite build "examples/$example" --base="/four.js/examples/$example/"
+            bunx vite build "examples/$example" --base="${PAGES_BASE_PATH%/}/examples/$example/"
           done
 
       - name: Assemble the site
@@ -104,9 +99,6 @@ jobs:
           done
           find _site -maxdepth 2 -type d
 
-      - name: Configure Pages
-        uses: actions/configure-pages@v6
-
       - name: Upload the site artifact
         uses: actions/upload-pages-artifact@v5
         with:
@@ -116,9 +108,8 @@ jobs:
     name: Deploy to Pages
     needs: build
     runs-on: ubuntu-latest
-    # A Pages deploy is a single upload-and-activate step; it has no test tier to be slow in.
-    # Bounded so a Pages API stall fails fast instead of holding a runner to the 6-hour ceiling.
-    timeout-minutes: 10
+    # Activation retains its ten-minute limit; optional cache work happens after the site is live.
+    timeout-minutes: 16
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -126,3 +117,52 @@ jobs:
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v5
+        timeout-minutes: 10
+
+      - name: Identify the default-branch Playwright font cache
+        id: font_seed
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.deployment.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 1
+        run: |
+          source /etc/os-release
+          echo "image=${VERSION_CODENAME}-${ImageVersion}" >> "$GITHUB_OUTPUT"
+
+      - name: Look up Playwright font archives
+        id: font_cache
+        if: steps.font_seed.outputs.image != ''
+        continue-on-error: true
+        timeout-minutes: 1
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/playwright-apt
+          key: playwright-fonts-v1-${{ runner.arch }}-${{ steps.font_seed.outputs.image }}-seed
+          lookup-only: true
+
+      - name: Download the four frequently retried Ubuntu font archives
+        id: font_download
+        if: steps.font_cache.outcome == 'success' && steps.font_cache.outputs.cache-primary-key != '' && steps.font_cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        timeout-minutes: 2
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/playwright-apt"
+          cd "$RUNNER_TEMP/playwright-apt"
+          fonts=(fonts-ipafont-gothic fonts-freefont-ttf fonts-unifont fonts-wqy-zenhei)
+          sudo apt-get -o APT::Update::Error-Mode=any update
+          apt-get download "${fonts[@]}"
+          shopt -s nullglob
+          for font in "${fonts[@]}"; do
+            archives=("${font}"_*.deb)
+            [[ ${#archives[@]} == 1 && -s ${archives[0]} ]]
+          done
+          echo 'complete=true' >> "$GITHUB_OUTPUT"
+
+      - name: Save the default-branch Playwright font archives
+        if: steps.font_download.outcome == 'success' && steps.font_download.outputs.complete == 'true'
+        continue-on-error: true
+        timeout-minutes: 1
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/playwright-apt
+          key: ${{ steps.font_cache.outputs.cache-primary-key }}
