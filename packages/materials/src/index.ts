@@ -181,6 +181,8 @@ export {
 } from "./shader-color-adjustment.js";
 export { shaderTriangleNoise3d } from "./shader-triangle-noise.js";
 export {
+  depthSafeShaderUv,
+  type DepthSafeShaderUvOptions,
   rotateShaderUv,
   rotateShaderPosition,
   spherizeShaderUv,
