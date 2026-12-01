@@ -23,6 +23,14 @@ function buffer(byteLength: number): ComputeBuffer {
 const SHADER = "@compute fn computeMain() {}";
 
 describe("Four.ComputePass (§82)", () => {
+  it("snapshots an indirect dispatch offset while retaining the original buffer", () => {
+    const args = { buffer: buffer(24), byteOffset: 12 };
+    const pass = new ComputePass({ shader: SHADER, workgroups: args });
+    args.byteOffset = 0;
+    expect(pass.workgroups).toEqual({ buffer: args.buffer, byteOffset: 12 });
+    expect(Object.isFrozen(pass.workgroups)).toBe(true);
+    expect(Object.isFrozen(args.buffer)).toBe(false);
+  });
   it("maps a named record to binding indices in key insertion order", () => {
     const parameters = buffer(32);
     const positions = buffer(96);

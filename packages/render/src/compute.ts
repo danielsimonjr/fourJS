@@ -92,6 +92,16 @@ export interface ComputeBinding {
   readonly access?: ComputeBindingAccess;
 }
 
+/** A direct workgroup grid or three GPU-written uint32 counts at an aligned byte offset. */
+export type ComputeWorkgroups =
+  | readonly [number, number, number]
+  | {
+      /** A live buffer created with indirect command usage. */
+      readonly buffer: ComputeBuffer;
+      /** Offset of the X count in bytes, defaulting to zero. Y and Z follow it. */
+      readonly byteOffset?: number;
+    };
+
 /**
  * §82's `ComputePass`, backend-independent: a compute kernel's source, the
  * workgroup grid to dispatch, and the storage buffers it reads and writes —
@@ -112,9 +122,10 @@ export interface ComputePassDescriptor {
   readonly entryPoint?: string;
   /**
    * Workgroup counts along x, y, z — §82's `workgroups: [1024, 1, 1]`.
-   * Non-negative integers; a zero count is a defined no-op dispatch.
+   * Supply a buffer and optional byte offset to read three counts written by a GPU pass.
+   * A zero count along any axis is a no-op.
    */
-  readonly workgroups: readonly [number, number, number];
+  readonly workgroups: ComputeWorkgroups;
   /** The storage buffers, in binding order. A bare buffer binds read-write. */
   readonly bindings: readonly (ComputeBuffer | ComputeBinding)[];
 }

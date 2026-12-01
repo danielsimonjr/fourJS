@@ -153,6 +153,32 @@ describe("createComputeBuffer (§82, §83)", () => {
     ).toBe("INVALID_APPLICATION_STATE");
   });
 
+  it("releases new allocations when upload or readback submission throws", async () => {
+    const gpu = createRecordingGpu();
+    const base = gpu.device as GpuDevice;
+    const device = {
+      ...base,
+      queue: {
+        ...base.queue,
+        writeBuffer() {
+          throw new Error("upload failed");
+        },
+        submit() {
+          throw new Error("submission failed");
+        },
+      },
+    };
+    expect(() =>
+      createComputeBuffer(device, { data: new Uint32Array(1) }),
+    ).toThrow("upload failed");
+    const storage = createComputeBuffer(device, { size: 16 });
+    await expect(readComputeBufferBytes(device, storage)).rejects.toThrow(
+      "submission failed",
+    );
+    expect(gpu.countOf("buffer.destroy")).toBe(2);
+    expect(storage.disposed).toBe(false);
+    storage.dispose();
+  });
   it("dispose destroys the allocation once, idempotently (§83)", () => {
     const gpu = createRecordingGpu();
     const buffer = createComputeBuffer(gpu.device as GpuDevice, { size: 16 });
@@ -266,6 +292,64 @@ describe("WgpuComputeCache.dispatch (§82)", () => {
       4, 1, 1,
     ]);
     expect(gpu.countOf("queue.submit")).toBe(1);
+  });
+
+  it("dispatches three GPU-written counts from an aligned indirect buffer and validates its ownership", async () => {
+    const gpu = createRecordingGpu(),
+      device = gpu.device as GpuDevice;
+    const otherDevice = createRecordingGpu().device as GpuDevice;
+    const args = createComputeBuffer(device, { size: 24, indirect: true });
+    const ordinary = createComputeBuffer(device, { size: 12 });
+    const foreign = createComputeBuffer(otherDevice, {
+      size: 12,
+      indirect: true,
+    });
+    const cache = new WgpuComputeCache(device);
+    const base = { shader: DOUBLING_SHADER, bindings: [ordinary] };
+    for (const grid of [{ buffer: args }, { buffer: args, byteOffset: 12 }])
+      expect(cache.dispatch({ ...base, workgroups: grid })).toBe(true);
+    expect(
+      gpu.callsOf("computePass.dispatchWorkgroupsIndirect").map((c) => c.args),
+    ).toEqual([
+      [args.buffer, 0],
+      [args.buffer, 12],
+    ]);
+    gpu.reset();
+    for (const grid of [
+      { buffer: ordinary },
+      { buffer: foreign },
+      { buffer: args, byteOffset: 16 },
+      { buffer: args, byteOffset: 1 },
+      { buffer: args, byteOffset: -4 },
+      { buffer: args, byteOffset: Infinity },
+    ])
+      expect(() => cache.dispatch({ ...base, workgroups: grid })).toThrow(
+        /indirect/i,
+      );
+    expect(() =>
+      cache.dispatch({
+        ...base,
+        workgroups: { buffer: args },
+        bindings: [args],
+      }),
+    ).toThrow(/writing/);
+    expect(() =>
+      cache.dispatch({ ...base, workgroups: [1, 1, 1], bindings: [foreign] }),
+    ).toThrow(/device/);
+    expect(() =>
+      writeComputeBuffer(device, foreign, new Uint32Array(1)),
+    ).toThrow(/device/);
+    expect(() =>
+      writeComputeBuffer(device, ordinary, new Uint8Array(3)),
+    ).toThrow(/range/);
+    await expect(readComputeBufferBytes(device, foreign)).rejects.toThrow(
+      /device/,
+    );
+    args.dispose();
+    expect(() =>
+      cache.dispatch({ ...base, workgroups: { buffer: args } }),
+    ).toThrow(/indirect/i);
+    expect(gpu.countOf("queue.submit")).toBe(0);
   });
 
   it("defaults an object binding without an access mode to read-write", () => {
@@ -488,12 +572,11 @@ describe("readComputeBufferBytes (§82)", () => {
   it("resolves null on an encoder without copyBufferToBuffer", async () => {
     const gpu = createRecordingGpu();
     const raw = gpu.device as GpuDevice;
-    const buffer = createComputeBuffer(raw, { size: 16 });
+    const device = computelessDevice(raw);
+    const buffer = createComputeBuffer(device, { size: 16 });
     gpu.reset();
 
-    expect(
-      await readComputeBufferBytes(computelessDevice(raw), buffer),
-    ).toBeNull();
+    expect(await readComputeBufferBytes(device, buffer)).toBeNull();
     // Nothing was allocated for a copy that cannot be recorded.
     expect(gpu.countOf("device.createBuffer")).toBe(0);
   });
@@ -501,7 +584,6 @@ describe("readComputeBufferBytes (§82)", () => {
   it("resolves null — and destroys the staging buffer — when it cannot map", async () => {
     const gpu = createRecordingGpu();
     const raw = gpu.device as GpuDevice;
-    const buffer = createComputeBuffer(raw, { size: 16 });
     const stripped: GpuDevice = {
       ...raw,
       createBuffer: (descriptor) => {
@@ -509,6 +591,7 @@ describe("readComputeBufferBytes (§82)", () => {
         return { destroy: () => created.destroy() };
       },
     };
+    const buffer = createComputeBuffer(stripped, { size: 16 });
     gpu.reset();
 
     expect(await readComputeBufferBytes(stripped, buffer)).toBeNull();
