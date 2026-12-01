@@ -65,7 +65,7 @@ jobs:
           # same suites on PR and main. Future routing changes require a fresh review.
           if [[ -f proof-tools/tools/ci/release-pr-tree.mjs ]] &&
              [[ $(git -C proof-tools rev-parse HEAD:.github/workflows/ci.yml) == 464f9e0033a6186d1143236ac1cb8f0c61342bde ]] &&
-             [[ $(git -C proof-tools rev-parse HEAD:.github/workflows/ci-work.yml) == 96ce82ebec3245cb4a365a149bf82a0e16602de4 ]]; then
+             [[ $(git -C proof-tools rev-parse HEAD:.github/workflows/ci-work.yml) == 4a8c1d3d61a80b7bb1671885841093e3a544d661 ]]; then
             node proof-tools/tools/ci/release-pr-tree.mjs
           fi
         timeout-minutes: 1
