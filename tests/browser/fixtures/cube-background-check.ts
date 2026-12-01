@@ -46,6 +46,32 @@ export async function loadProbe(
 
 /** Checks the actual pixels produced by each GPU backend's cube-map pass. */
 export function registerCubeBackgroundTest(): void {
+  test("shader draw callbacks match r187 event order, scope and per-object pixels", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "shader-draw-events-page.mjs",
+      "[data-shader-draw-events='ready']",
+    );
+    const { actual, expected } = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            shaderDrawEventsProbe(gpu: boolean): Promise<{
+              expected: { trace: (number | string)[][]; pixels: number[][] };
+              actual: { trace: (number | string)[][]; pixels: number[][] };
+            }>;
+          }
+        ).shaderDrawEventsProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(actual.trace).toEqual(expected.trace);
+    expect(actual.trace).toHaveLength(60);
+    expect(actual.trace.some((row) => row.includes("culled"))).toBe(false);
+    expect(actual.pixels).toEqual(expected.pixels);
+    expect(actual.pixels[0]).not.toEqual(actual.pixels[1]);
+  });
   test("imports independently rotated Three scene backgrounds and reflection lighting", async ({
     page,
   }, info) => {

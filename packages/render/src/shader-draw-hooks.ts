@@ -1,0 +1,93 @@
+import type { NodeMaterial } from "@fourjs/materials";
+import type { Node, Viewport } from "@fourjs/scene";
+import type { NodeRenderItem } from "./render-list.js";
+import type { Renderer } from "./renderer.js";
+
+/** The live scene, view and pooled render item for this invocation. Read the item during the callback. */
+export interface ShaderDrawContext {
+  readonly renderer: Renderer;
+  readonly scene: Node;
+  readonly view: Viewport;
+  readonly item: Readonly<NodeRenderItem>;
+  /** Source node identifier. Absent on synthetic render items created without a scene node. */
+  readonly objectId: string | undefined;
+}
+
+type DrawHook = (context: ShaderDrawContext) => void;
+
+/** CPU callbacks for a node material on the normal WebGL2 and WebGPU color draw paths. */
+export interface ShaderDrawHooks {
+  /** Once for this material in a render call, before per-view and per-object preparation. */
+  readonly beforeFrame?: DrawHook;
+  /** Once for this material per viewport, before per-object preparation. */
+  readonly beforeMaterial?: DrawHook;
+  readonly beforeObject?: DrawHook;
+  /** Once for this material in a render call, after the before hooks. */
+  readonly frame?: DrawHook;
+  /** Once for this material per viewport, after the before hooks. */
+  readonly material?: DrawHook;
+  /** Update uniforms or texture bindings for this draw. */
+  readonly object?: DrawHook;
+  /** The backend has issued the draw command. */
+  readonly afterObject?: DrawHook;
+}
+
+const hooksByMaterial = new WeakMap<NodeMaterial, ShaderDrawHooks>();
+let createUpdates:
+  ((renderer: Renderer, scene: Node) => ShaderDrawUpdates) | undefined;
+
+/** Replace the callbacks for a material, or pass null to detach them. */
+export function setShaderDrawHooks(
+  material: NodeMaterial,
+  hooks: ShaderDrawHooks | null,
+): void {
+  if (hooks) {
+    hooksByMaterial.set(material, hooks);
+    createUpdates ??= (renderer, scene) =>
+      new ShaderDrawUpdates(renderer, scene);
+  } else hooksByMaterial.delete(material);
+}
+
+/** @internal The scheduler is installed by the first hook registration, keeping it optional in minimal renderer bundles. */
+export function beginShaderDrawUpdates(
+  renderer: Renderer,
+  scene: Node,
+): ShaderDrawUpdates | undefined {
+  return createUpdates?.(renderer, scene);
+}
+
+/** @internal Track the first draw of each registered material for one render call. */
+class ShaderDrawUpdates {
+  readonly #lastView = new Map<NodeMaterial, number>();
+
+  constructor(
+    private readonly renderer: Renderer,
+    private readonly scene: Node,
+  ) {}
+
+  beforeDraw(
+    item: NodeRenderItem,
+    view: Viewport,
+    viewIndex: number,
+  ): (() => void) | undefined {
+    const hooks = hooksByMaterial.get(item.material);
+    if (!hooks) return undefined;
+    const previous = this.#lastView.get(item.material);
+    this.#lastView.set(item.material, viewIndex);
+    const context: ShaderDrawContext = {
+      renderer: this.renderer,
+      scene: this.scene,
+      view,
+      item,
+      objectId: item.id,
+    };
+    if (previous === undefined) hooks.beforeFrame?.(context);
+    if (previous !== viewIndex) hooks.beforeMaterial?.(context);
+    hooks.beforeObject?.(context);
+    if (previous === undefined) hooks.frame?.(context);
+    if (previous !== viewIndex) hooks.material?.(context);
+    hooks.object?.(context);
+    const after = hooks.afterObject;
+    return after && (() => after(context));
+  }
+}

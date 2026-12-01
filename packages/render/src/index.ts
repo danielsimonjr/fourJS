@@ -47,6 +47,12 @@ export {
   orderedTransparentFaces,
   renderItemFace,
 } from "./material-face.js";
+export {
+  beginShaderDrawUpdates,
+  setShaderDrawHooks,
+  type ShaderDrawContext,
+  type ShaderDrawHooks,
+} from "./shader-draw-hooks.js";
 export { GaussianSplatMesh } from "./gaussian-mesh.js";
 export type { BoundingSphere } from "./bounds.js";
 export {
