@@ -1,3 +1,4 @@
+import { resizeRgba8 } from "./resize-rgba8.js";
 import { decomposeTextureAxes } from "./texture-transform-export.js";
 import { isNormalizedByteFormat, expandNormalizedTexels } from "@fourjs/render";
 import { srgbToLinear } from "@fourjs/math";
@@ -80,16 +81,13 @@ export function usdMaterialWriter(
         1,
         Math.floor((texture.height * maxTextureSize) / longest),
       );
-      const resized = new Uint8Array(4 * width * height);
-      for (let y = 0; y < height; y++) {
-        const sy = Math.floor(((y + 0.5) * texture.height) / height);
-        for (let x = 0; x < width; x++) {
-          const sx = Math.floor(((x + 0.5) * texture.width) / width);
-          const offset = 4 * (sy * texture.width + sx);
-          resized.set(pixels.subarray(offset, offset + 4), 4 * (y * width + x));
-        }
-      }
-      pixels = resized;
+      pixels = resizeRgba8(
+        pixels,
+        texture.width,
+        texture.height,
+        width,
+        height,
+      );
     }
     const name = "textures/image" + images.length + ".png";
     images.push({
