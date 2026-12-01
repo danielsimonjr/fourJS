@@ -256,7 +256,7 @@ export function registerTextureUploadTest(): void {
         ).normalNodeProbe(gpu, true),
       info.project.name === "webgpu",
     );
-    expect(rows).toHaveLength(9);
+    expect(rows).toHaveLength(11);
     for (const [i, [native, reference]] of rows.entries())
       for (let c = 0; c < 4; c++)
         expect(
@@ -264,6 +264,8 @@ export function registerTextureUploadTest(): void {
           JSON.stringify([i, native, reference]),
         ).toBeLessThanOrEqual(2);
     expect(rows[5][0][0]).toBeGreaterThan(rows[5][0][2] * 3);
+    expect(rows[9][0]).toEqual([0, 0, 0, 255]);
+    expect(rows[10][0][0]).toBeGreaterThan(120);
     expect(rows[2][0]).not.toEqual(rows[3][0]);
   });
   test("authored toon gradient maps match r187 under changing light directions", async ({

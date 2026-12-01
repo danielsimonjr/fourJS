@@ -1,5 +1,5 @@
 import * as T from "three/webgpu";
-import { vec3, uniform } from "three/tsl";
+import { attribute, vec3, uniform } from "three/tsl";
 import { parseThreeObject } from "fourJS";
 import { RenderTarget, Texture } from "@fourjs/render";
 import {
@@ -65,6 +65,12 @@ window.normalNodeProbe = async (gpu, matcap = false) => {
       [0, 0, 1, false, -0.3, 0.35, "normal"],
       [0, 0, 1, true, 0.4, 0.65, "opacity"],
       [0, 0, 1, false, 0, 0.4, "opaque"],
+      ...(matcap
+        ? [
+            [0, 0, 1, false, 0, 1, "moved"],
+            [0, 0, 1, false, 0, 1, "visible"],
+          ]
+        : []),
     ]) {
       for (let i = 0; i < g.attributes.normal.count; i++)
         g.attributes.normal.setXYZ(i, x, y, z);
@@ -74,6 +80,14 @@ window.normalNodeProbe = async (gpu, matcap = false) => {
           ? (matcap ? vec3(0.8, 0.45, 0.2) : vec3(0.3, -0.6, 0.12)).mul(gain)
           : null;
       if (matcap) {
+        m.positionNode =
+          custom === "moved" || custom === "visible"
+            ? attribute("position", "vec3")
+                .mul(0.5)
+                .add(vec3(gain, 0, 0))
+            : null;
+        m.displacementMap = m.positionNode ? capture : null;
+        m.displacementScale = 30;
         m.matcap = custom === "normal" || custom === "opacity" ? capture : null;
         m.map = m.alphaMap = custom === "both" ? capture : null;
       }
@@ -94,7 +108,7 @@ window.normalNodeProbe = async (gpu, matcap = false) => {
       try {
         if (custom && custom !== "opaque") {
           const loaded = asset.materials.get(m.uuid);
-          gain.value = 0.75;
+          gain.value = custom === "visible" ? 0.1 : 0.75;
           loaded.material.setUniform(
             loaded.nodeUniforms.get(gain.uuid),
             gain.value,

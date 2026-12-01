@@ -9,7 +9,10 @@ import {
 import { graphTextureUv } from "./graph-texture-uv.js";
 import type { TextureUvTransform } from "./texture-uv-transform.js";
 import type { MaterialOptions } from "./material.js";
-import { NodeMaterialBuilder } from "./node-material-builder.js";
+import {
+  NodeMaterialBuilder,
+  type ShaderExpression,
+} from "./node-material-builder.js";
 import type { ClassicLightingInputs } from "./subsurface-material.js";
 import type { NodeMaterial } from "./node-material.js";
 import type { MaterialTexture } from "./texture.js";
@@ -48,7 +51,7 @@ export function createMatcapMaterial(
   ) => Pick<
     ClassicLightingInputs,
     "color" | "opacity" | "uniforms" | "textures"
-  >,
+  > & { position?: ShaderExpression },
 ): NodeMaterial {
   const {
     matcap,
@@ -95,17 +98,27 @@ export function createMatcapMaterial(
     };
   const textures: Record<string, MaterialTexture> = {};
   const uniforms: Record<string, readonly number[]> = {};
-  const position = graphDisplacedPosition(
-    builder,
-    {
-      displacementMap,
-      displacementScale,
-      displacementBias,
-      displacementMapTransform,
-    },
-    textures,
-    uniforms,
-  );
+  // TSL positionNode assigns the final object-space position after displacement.
+  if (inputs?.position) {
+    if (builder.typeOf(inputs.position) !== "vec3")
+      throw new TypeError("Matcap position input must be a vec3.");
+    builder.output.positionOffset = inputs.position.subtract(
+      builder.attribute("position"),
+    );
+  }
+  const position = inputs?.position
+    ? builder.interpolate(inputs.position)
+    : graphDisplacedPosition(
+        builder,
+        {
+          displacementMap,
+          displacementScale,
+          displacementBias,
+          displacementMapTransform,
+        },
+        textures,
+        uniforms,
+      );
   const normal = graphWorldSurfaceNormal(
     builder,
     position,
