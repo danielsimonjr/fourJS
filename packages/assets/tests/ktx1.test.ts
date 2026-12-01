@@ -1,5 +1,9 @@
 import { expect, it } from "vitest";
+import { textureBlockLayouts } from "@fourjs/core";
+import { Texture } from "@fourjs/render";
+import { KTXLoader } from "three/addons/loaders/KTXLoader.js";
 import {
+  createKtx1BlockLoader,
   createKtx1TextureLoader,
   type Ktx1TextureOptions,
 } from "../src/ktx1.js";
@@ -129,11 +133,7 @@ it("skips unknown metadata keys and rejects malformed metadata or a missing mip 
   );
 });
 
-it("retains native r187 KTX format identifiers, block payloads and mip dimensions", async () => {
-  const { createKtx1BlockLoader } = await import("../src/ktx1.js");
-  const { textureBlockLayouts } = await import("@fourjs/core");
-  const { Texture } = await import("@fourjs/render");
-  const { KTXLoader } = await import("three/addons/loaders/KTXLoader.js");
+it("retains native r187 KTX format identifiers, block payloads and mip dimensions", () => {
   const native = createKtx1BlockLoader();
   for (const [name, layout] of Object.entries(textureBlockLayouts)) {
     const [, blockBytes, bw, gl, glSrgb, , , bh = bw] = layout;
@@ -174,7 +174,6 @@ it("retains native r187 KTX format identifiers, block payloads and mip dimension
   }
 });
 it("preserves KTX cube face order, can select one face and validates excluded mips", async () => {
-  const { createKtx1BlockLoader } = await import("../src/ktx1.js");
   const { bytes, put, starts } = file(0x8d64, [8, 8], 6);
   put(36, 4);
   put(40, 4);
