@@ -645,6 +645,41 @@ export function registerCubeBackgroundTest(): void {
     expect(output.compared).toBeGreaterThan(3000);
     expect(output.maxError).toBe(0);
   });
+  test("shader render textures match r187 caching, invalidation, resizing and conversion", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "shader-render-texture-page.mjs",
+      "[data-shader-rtt='ready']",
+    );
+    const frames = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            shaderRenderTextureProbe(gpu: boolean): Promise<
+              {
+                actual: number[];
+                expected: number[];
+                width: number;
+                height: number;
+              }[]
+            >;
+          }
+        ).shaderRenderTextureProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    for (const frame of frames) expect(frame.actual).toEqual(frame.expected);
+    expect(frames[0].actual).toEqual(frames[1].actual);
+    expect(frames[2].actual).not.toEqual(frames[1].actual);
+    expect(frames.map((f) => [f.width, f.height])).toEqual([
+      [4, 1],
+      [4, 1],
+      [4, 1],
+      [3, 1],
+      [3, 1],
+    ]);
+  });
   test("synchronized texture kernels match r187 GPUComputationRenderer", async ({
     page,
   }, info) => {
