@@ -825,6 +825,15 @@ export class ShaderGraphBuilder {
     });
   }
 
+  /** Returns log2 of the largest base-level face dimension, retaining fractional levels. */
+  maxMipLevel(
+    name: string,
+    dimension: MaterialTexture["dimension"] = "2d",
+  ): ShaderExpression {
+    const size = this.textureSize(name, 0, dimension);
+    return this.unary("log2", size.swizzle("x").max(size.swizzle("y")));
+  }
+
   /** Reads one unfiltered color texel. For array and volume textures, z selects the layer or depth slice. */
   loadTexel(
     name: string,

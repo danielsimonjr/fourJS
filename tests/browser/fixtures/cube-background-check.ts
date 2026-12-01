@@ -1069,6 +1069,21 @@ export function registerCubeBackgroundTest(): void {
       [64, 64],
     ]);
   });
+  test("maximum mip level preserves the fractional base size of tall and wide textures", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "texel-load-page.ts", "[data-texel-load='ready']");
+    for (const shape of ["tall", "wide"] as const) {
+      const frames = await page.evaluate(
+        ({ gpu, shape }) => window.texelLoadProbe(gpu, "2d", shape),
+        { gpu: info.project.name === "webgpu", shape },
+      );
+      for (const { actual, expected } of frames) {
+        expect(actual).toEqual(expected);
+        expect(actual[2]).toBe(Math.round((Math.log2(5) * 255) / 4));
+      }
+    }
+  });
   test("array and volume texel loads address distinct layers and mip slices like r187", async ({
     page,
   }, info) => {
