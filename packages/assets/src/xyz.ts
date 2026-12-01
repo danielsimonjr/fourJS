@@ -45,6 +45,45 @@ function* rows(text: string): Generator<string[]> {
   }
 }
 
+/** Parses decoded XYZ text into point attributes, bounding their combined byte length. */
+export function parseXyz(
+  text: string,
+  maximumDecodedBytes: number = DEFAULT_MAXIMUM_BYTES,
+): XyzAsset {
+  if (!Number.isSafeInteger(maximumDecodedBytes) || maximumDecodedBytes < 1)
+    throw new RangeError("XYZ decoded limit must be a positive safe integer.");
+  let count = 0,
+    colored = false;
+  for (const values of rows(text)) {
+    colored ||= values.length === 6;
+    if (++count * (colored ? 28 : 12) > maximumDecodedBytes)
+      throw invalid("XYZ attributes exceed maximumDecodedBytes.");
+  }
+  const positions = new Float32Array(count * 3);
+  const colors = colored ? new Float32Array(count * 4).fill(1) : undefined;
+  let point = 0;
+  for (const values of rows(text)) {
+    for (let j = 0; j < values.length; j++) {
+      const token = values[j];
+      const value = Number(token);
+      if (!decimal.test(token) || !Number.isFinite(Math.fround(value)))
+        throw invalid("Invalid XYZ component.");
+      if (j < 3) positions[point * 3 + j] = value;
+      else if (colors) {
+        if (value < 0 || value > 255)
+          throw invalid("XYZ colors must be in [0,255].");
+        const channel = value / 255;
+        colors[point * 4 + j - 3] =
+          channel <= 0.04045
+            ? channel / 12.92
+            : ((channel + 0.055) / 1.055) ** 2.4;
+      }
+    }
+    point++;
+  }
+  return { mode: "points", positions, ...(colors ? { colors } : {}) };
+}
+
 /** Loads ASCII XYZ and XYZRGB point clouds. RGB values use the 0–255 sRGB scale.
  * In a mixed file a position without RGB receives opaque white.
  */
@@ -67,36 +106,7 @@ export function createXyzLoader(
       if (!decode)
         throw new FourError("ASSET_LOAD_FAILED", "XYZ needs a text decoder.");
       const text = decode(bytes);
-      let count = 0,
-        colored = false;
-      for (const values of rows(text)) {
-        colored ||= values.length === 6;
-        if (++count * (colored ? 28 : 12) > decodedLimit)
-          throw invalid("XYZ attributes exceed maximumDecodedBytes.");
-      }
-      const positions = new Float32Array(count * 3);
-      const colors = colored ? new Float32Array(count * 4).fill(1) : undefined;
-      let point = 0;
-      for (const values of rows(text)) {
-        for (let j = 0; j < values.length; j++) {
-          const token = values[j];
-          const value = Number(token);
-          if (!decimal.test(token) || !Number.isFinite(Math.fround(value)))
-            throw invalid("Invalid XYZ component.");
-          if (j < 3) positions[point * 3 + j] = value;
-          else if (colors) {
-            if (value < 0 || value > 255)
-              throw invalid("XYZ colors must be in [0,255].");
-            const channel = value / 255;
-            colors[point * 4 + j - 3] =
-              channel <= 0.04045
-                ? channel / 12.92
-                : ((channel + 0.055) / 1.055) ** 2.4;
-          }
-        }
-        point++;
-      }
-      return { mode: "points", positions, ...(colors ? { colors } : {}) };
+      return parseXyz(text, decodedLimit);
     },
   };
 }

@@ -214,6 +214,7 @@ export {
 } from "./pdb.js";
 export {
   createXyzLoader,
+  parseXyz,
   type XyzAsset,
   type XyzLoaderOptions,
 } from "./xyz.js";
