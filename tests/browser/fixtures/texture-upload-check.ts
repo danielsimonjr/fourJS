@@ -1077,6 +1077,52 @@ export function registerTextureUploadTest(): void {
           expect(value(name, 1, 19)).not.toEqual(value(name, 1, 44));
       }
   });
+  test("motion vectors match r187 over camera, object and vertex history", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "shader-velocity-page.mjs",
+      "[data-velocity-ready='yes']",
+    );
+    type Sample = {
+      ortho: boolean;
+      phase: string;
+      side: string;
+      x: number;
+      actual: number[];
+      expected: number[];
+    };
+    const samples = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            velocityProbe(gpu: boolean): Promise<Sample[]>;
+          }
+        ).velocityProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(samples).toHaveLength(96);
+    for (const s of samples)
+      expect(s.actual, [s.ortho, s.phase, s.side, s.x].join(" ")).toEqual(
+        s.expected,
+      );
+    for (const ortho of [true, false]) {
+      const vector = (phase: string, side = "left") =>
+        samples
+          .find(
+            (s) => s.ortho === ortho && s.phase === phase && s.side === side,
+          )!
+          .actual.slice(0, 2);
+      expect(vector("initial")).toEqual([128, 128]);
+      expect(vector("settled")).toEqual(vector("initial"));
+      expect(vector("unjittered")).toEqual(vector("initial"));
+      expect(vector("object")[0]).toBeGreaterThan(128);
+      expect(vector("object", "right")[0]).toBeLessThan(128);
+      expect(vector("camera")).not.toEqual(vector("initial"));
+      expect(vector("localVertex")).not.toEqual(vector("previousVertex"));
+    }
+  });
   test("matches Three light radiometry in imported mesh scenes", async ({
     page,
   }, info) => {
