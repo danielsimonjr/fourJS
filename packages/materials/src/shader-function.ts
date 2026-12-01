@@ -1,4 +1,5 @@
 import {
+  isShaderIntegerType,
   analyzeShaderGraph,
   freezeShaderGraph,
   forEachShaderNodeReference,
@@ -139,8 +140,9 @@ export class ShaderFunction {
       const node = graph.nodes[index];
       switch (node.kind) {
         case "constant":
-          values[index] =
-            node.type === "mat2"
+          values[index] = isShaderIntegerType(node.type)
+            ? builder.integer(node.type, node.value)
+            : node.type === "mat2"
               ? builder.mat2(node.value)
               : builder.constant(
                   node.type === "float" ? node.value[0] : node.value,
