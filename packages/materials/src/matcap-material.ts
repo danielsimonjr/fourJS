@@ -39,6 +39,39 @@ export interface MatcapMaterialOptions
   map?: MaterialTexture;
 }
 
+/** Projects an authored camera-space normal using r187's orthographic or perspective view ray. */
+function viewNormalMatcapUv(
+  b: NodeMaterialBuilder,
+  position: ShaderExpression,
+  normal: ShaderExpression,
+) {
+  const rows = b.viewProjection().transpose();
+  const w = rows.multiply([0, 0, 0, 1]).swizzle("xyz");
+  const w2 = w.dot(w);
+  function axis(vector: readonly number[]) {
+    const row = rows.multiply(vector).swizzle("xyz");
+    return row
+      .subtract(w.multiply(row.dot(w).divide(w2.max(1e-12))))
+      .normalize();
+  }
+  const right = axis([1, 0, 0, 0]),
+    up = axis([0, 1, 0, 0]);
+  const world = b.modelMatrix().multiply(b.vec4(position, 1)).swizzle("xyz");
+  const ray = b.light("cameraPosition").subtract(world);
+  const direction = b
+    .constant([0, 0, 1])
+    .mix(
+      b.vec3(ray.dot(right), ray.dot(up), ray.dot(right.cross(up))),
+      b.constant(1e-12).step(w2),
+    )
+    .normalize();
+  const x = b
+    .vec3(direction.swizzle("z"), 0, direction.swizzle("x").negate())
+    .normalize();
+  const y = direction.cross(x);
+  return b.vec2(x.dot(normal), y.dot(normal)).multiply(0.495).add(0.5);
+}
+
 /**
  * Shades a mesh with the view-relative color of a photographed or painted sphere.
  * The capture needs normals and no UV stream. Use an sRGB texture for a painted
@@ -51,7 +84,7 @@ export function createMatcapMaterial(
   ) => Pick<
     ClassicLightingInputs,
     "color" | "opacity" | "uniforms" | "textures"
-  > & { position?: ShaderExpression },
+  > & { position?: ShaderExpression; normal?: ShaderExpression },
 ): NodeMaterial {
   const {
     matcap,
@@ -119,24 +152,31 @@ export function createMatcapMaterial(
         textures,
         uniforms,
       );
-  const normal = graphWorldSurfaceNormal(
-    builder,
-    position,
-    {
-      flatShading,
-      normalMap,
-      normalSpace,
-      normalScale,
-      normalMapTransform,
-      bumpMap,
-      bumpScale,
-      bumpMapTransform,
-      side: state.side,
-    },
-    textures,
-    uniforms,
-  );
-  const uv = builder.matcapUv(position, normal, undefined, true);
+  const uv = inputs?.normal
+    ? viewNormalMatcapUv(builder, position, inputs.normal)
+    : builder.matcapUv(
+        position,
+        graphWorldSurfaceNormal(
+          builder,
+          position,
+          {
+            flatShading,
+            normalMap,
+            normalSpace,
+            normalScale,
+            normalMapTransform,
+            bumpMap,
+            bumpScale,
+            bumpMapTransform,
+            side: state.side,
+          },
+          textures,
+          uniforms,
+        ),
+        undefined,
+        true,
+      );
+
   const capture = matcap
     ? builder.sampler("matcap", uv).swizzle("xyz")
     : uv.swizzle("y").multiply(0.6).add(0.2);
