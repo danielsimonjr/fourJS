@@ -24,6 +24,7 @@ import {
   Mesh,
   Renderable,
   getCubeBackgroundSettings,
+  getEnvironmentIntensity,
   getEnvironmentLight,
   getSceneBackgroundColor,
   getSceneBackgroundDefaults,
@@ -114,7 +115,7 @@ function copyRootSettings(target: Node, source: Node): void {
   setEnvironmentLight(
     target,
     env?.texture ?? null,
-    env?.intensity,
+    getEnvironmentIntensity(source),
     env?.rotation,
   );
   const uv = flat?.transform.elements;

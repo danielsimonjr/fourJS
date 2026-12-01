@@ -196,6 +196,7 @@ import {
   Sprite,
   Star,
   getCubeBackgroundSettings,
+  getEnvironmentIntensity,
   getEnvironmentLight,
   getSceneTextureBackground,
   setCubeBackground,
@@ -1814,6 +1815,9 @@ export function registerRenderSerializers(
           const cube = getCubeBackgroundSettings(scene),
             env = getEnvironmentLight(scene),
             flat = getSceneTextureBackground(scene);
+          const environmentIntensity = getEnvironmentIntensity(scene);
+          if (!env && environmentIntensity !== 1)
+            data.environmentIntensity = environmentIntensity;
           for (const [field, setting] of [
             ["cubeBackground", cube],
             ["environment", env],
@@ -2081,6 +2085,12 @@ export function registerRenderSerializers(
           const scene = new Scene(
             document.id === undefined ? {} : { id: document.id },
           );
+          if (data.environmentIntensity !== undefined)
+            setEnvironmentLight(
+              scene,
+              null,
+              readFinite(data.environmentIntensity),
+            );
           if (data.backgroundDefaults !== undefined) {
             const values = record(data.backgroundDefaults);
             setSceneBackgroundDefaults(scene, {

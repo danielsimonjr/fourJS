@@ -4,6 +4,7 @@ import {
   Texture,
   getCubeBackgroundSettings,
   getSceneBackgroundDefaults,
+  getEnvironmentIntensity,
   getEnvironmentLight,
   getSceneTextureBackground,
   decodeFloat16,
@@ -242,6 +243,18 @@ it("retains scalar scene background settings when the imported scene has no text
       intensity: 2.3,
       blurriness: 0.8,
     });
+  } finally {
+    asset.dispose();
+  }
+});
+
+it("imports Three's independent environment strength when its texture is absent", () => {
+  const scene = new T.Scene();
+  scene.environmentIntensity = 0.74;
+  const asset = parseThreeObject(scene.toJSON());
+  try {
+    expect(getEnvironmentLight(asset.root)).toBeUndefined();
+    expect(getEnvironmentIntensity(asset.root)).toBe(0.74);
   } finally {
     asset.dispose();
   }

@@ -55,4 +55,41 @@ export function registerMaterialPropertiesTest(): void {
       expect(phases[1].actual).not.toEqual(phases[0].actual);
     }
   });
+  test("material environment shaders follow scene inputs and per-material overrides", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "shader-material-values-page.mjs",
+      "[data-material-values='ready']",
+    );
+    const rows = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            materialValues(
+              gpu: boolean,
+              environmentOnly: boolean,
+            ): Promise<
+              {
+                name: string;
+                column: number;
+                actual: number[];
+                expected: number[];
+              }[]
+            >;
+          }
+        ).materialValues(gpu, true),
+      info.project.name === "webgpu",
+    );
+    expect(rows).toHaveLength(40);
+    for (const { name, column, actual, expected } of rows) {
+      expect(actual, name + " column " + column).toEqual(expected);
+      expect(expected.some((channel) => channel > 0)).toBe(true);
+    }
+    const states = rows.filter((row) => row.column === -1);
+    expect(
+      new Set(states.map((row) => row.expected[0])).size,
+    ).toBeGreaterThanOrEqual(5);
+  });
 }

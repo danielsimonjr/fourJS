@@ -1,3 +1,4 @@
+import { materialEnvironmentFrames } from "./shader-material-environment.mjs";
 import { BufferGeometry, planeGeometry } from "@fourjs/geometry";
 import { NodeMaterialBuilder, PointMaterial } from "@fourjs/materials";
 import {
@@ -232,7 +233,7 @@ function state(source, details, oracle, physical, step, textures, refs) {
   }
   oracle.needsUpdate = true;
 }
-export async function materialValues(gpu) {
+export async function materialValues(gpu, environmentOnly = false) {
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const renderer = gpu ? new WebgpuRenderer() : new WebglRenderer();
@@ -299,6 +300,19 @@ export async function materialValues(gpu) {
   const physical = new T.MeshPhysicalMaterial();
   const rows = [];
   try {
+    if (environmentOnly)
+      return await materialEnvironmentFrames({
+        renderer,
+        ref,
+        scene,
+        rs,
+        view,
+        tc,
+        target,
+        rt,
+        geometry,
+        referenceGeometry,
+      });
     for (const group of groups) {
       const source = new PointMaterial(),
         details =
