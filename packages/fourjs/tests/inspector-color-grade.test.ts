@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import {
   ColorGradingInspector,
   type InspectorGradeStage,
@@ -224,4 +224,67 @@ it("edits, reorders, resets, disables, removes and adds stages through mounted c
   expect(tex.version).toBe(version);
   inspector.dispose();
   expect(host.children).toEqual([sibling]);
+});
+
+it("exports the current grade and surfaces unavailable file encoders", async () => {
+  const host = new Element();
+  const inspector = new ColorGradingInspector(
+    host,
+    [{ kind: "brightness", params: { brightness: 0.25 } }],
+    2,
+  );
+  const cube = inspector.exportCube("Custom grade");
+  expect(cube.split("\n").slice(0, 5)).toEqual([
+    'TITLE "Custom grade"',
+    "LUT_3D_SIZE 2",
+    "",
+    "0.250000 0.250000 0.250000",
+    "1.000000 0.250000 0.250000",
+  ]);
+  for (const invalid of ['a"b', "a\nb", "a\rb"])
+    expect(() => inspector.exportCube(invalid)).toThrow(RangeError);
+  const doc = host.ownerDocument;
+  const create = doc.createElement;
+  let clicked = false;
+  let pixels = new Uint8ClampedArray(0);
+  let blob: Blob | null = new Blob(["PNG"], { type: "image/png" });
+  const canvas = Object.assign(new Element("canvas"), {
+    getContext: () => ({
+      createImageData: (width: number, height: number) => ({
+        data: (pixels = new Uint8ClampedArray(4 * width * height)),
+      }),
+      putImageData() {},
+    }),
+    toBlob: (respond: (value: Blob | null) => void) => respond(blob),
+  });
+  const anchor = Object.assign(new Element("a"), {
+    click: () => {
+      clicked = true;
+    },
+  });
+  // All child nodes in the mounted panel share the editor's document.
+  const panelDoc = host.children[0].ownerDocument;
+  panelDoc.createElement = (tag: string) =>
+    tag === "canvas" ? canvas : tag === "a" ? anchor : create(tag);
+  expect(await inspector.exportPng()).toBe(blob);
+  expect(Array.from(pixels.slice(0, 12))).toEqual([
+    64, 64, 64, 255, 255, 64, 64, 255, 64, 64, 255, 255,
+  ]);
+  host.click("Save CUBE");
+  expect(clicked).toBe(true);
+  expect(anchor.attributes.get("download")).toBe("Color Grade_2x2.cube");
+  host.click("Save PNG");
+  await vi.waitFor(() =>
+    expect(anchor.attributes.get("download")).toBe("Color Grade_2x2.png"),
+  );
+  blob = null;
+  await expect(inspector.exportPng()).rejects.toThrow(/encode/);
+  host.click("Save PNG");
+  await vi.waitFor(() =>
+    expect(host.find("output").textContent).toMatch(/encode/),
+  );
+  panelDoc.createElement = () =>
+    Object.assign(new Element("canvas"), { getContext: () => null });
+  await expect(inspector.exportPng()).rejects.toThrow(/2D canvas/);
+  inspector.dispose();
 });

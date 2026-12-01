@@ -1,4 +1,9 @@
 import { hsvToRGB, rgbToHSV, type ColorRGB } from "@fourjs/math";
+import {
+  gradeCube,
+  gradePng,
+  saveGradeFile,
+} from "./inspector-grade-export.js";
 import { ColorLutEffect } from "@fourjs/render";
 import {
   ParameterInspector,
@@ -171,6 +176,7 @@ export class ColorGradingInspector {
   #data: Float32Array;
   #scratch: Float32Array;
   readonly #root: ParameterElement;
+  readonly #fileStatus: ParameterElement;
   readonly #panels: ParameterInspector[] = [];
   #stages: Stage[];
   #disposed = false;
@@ -199,6 +205,8 @@ export class ColorGradingInspector {
     this.#root = host.ownerDocument.createElement("section");
     this.#root.setAttribute("aria-label", "Color grading");
     host.append(this.#root);
+    this.#fileStatus = host.ownerDocument.createElement("output");
+    this.#fileStatus.setAttribute("aria-live", "polite");
     this.#controls();
   }
   /** Current grading configuration in application order. */
@@ -217,6 +225,17 @@ export class ColorGradingInspector {
       domainMin: [0, 0, 0] as const,
       domainMax: [1, 1, 1] as const,
     };
+  }
+  /** Exports the active stages as a six-decimal Adobe CUBE table. */
+  exportCube(title = "Color Grade"): string {
+    return gradeCube({ size: this.size, rgb: this.#data }, title);
+  }
+  /** Exports a lossless horizontal PNG strip of the current 8-bit grade. */
+  exportPng(): Promise<Blob> {
+    return gradePng(
+      { size: this.size, rgb: this.#data },
+      this.#root.ownerDocument,
+    );
   }
   /** Replaces all grading operations and their controls after validating the complete configuration. */
   setStages(stages: readonly InspectorGradeStage[]): void {
@@ -238,6 +257,7 @@ export class ColorGradingInspector {
   #controls() {
     for (const panel of this.#panels) panel.dispose();
     this.#panels.length = 0;
+    this.#fileStatus.remove();
     const tools = new ParameterInspector(this.#root, "Color grading");
     this.#panels.push(tools);
     const kinds = new Map(
@@ -257,6 +277,12 @@ export class ColorGradingInspector {
     tools.addAction("Add stage", () =>
       this.setStages([...this.#stages, { kind: this.#newKind }]),
     );
+    tools.addAction("Save CUBE", () => {
+      void this.#save("cube");
+    });
+    tools.addAction("Save PNG", () => {
+      void this.#save("png");
+    });
     this.#stages.forEach((stage, i) => {
       const def = definitions[stage.kind],
         panel = new ParameterInspector(this.#root, def.label);
@@ -300,6 +326,23 @@ export class ColorGradingInspector {
         this.setStages(this.#stages.filter((_, j) => i !== j)),
       );
     });
+    this.#root.append(this.#fileStatus);
+  }
+  async #save(format: "cube" | "png") {
+    this.#fileStatus.textContent = "";
+    try {
+      const file =
+        format === "png"
+          ? await this.exportPng()
+          : new Blob([this.exportCube()], { type: "text/plain" });
+      saveGradeFile(
+        this.#root.ownerDocument,
+        file,
+        `Color Grade_${this.size}x${this.size}.${format}`,
+      );
+    } catch (error) {
+      this.#fileStatus.textContent = String(error);
+    }
   }
   /** Releases the editor's LUT and removes its controls. */
   dispose(): void {

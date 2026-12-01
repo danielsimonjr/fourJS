@@ -120,3 +120,5 @@ renderer.renderEffect({
 ```
 
 The default table has 32 samples per axis. Pass a third constructor argument from 2 to 64 to choose a different resolution. `grade.exportLut()` returns a copy of the floating-point RGB samples in red-fastest order and the input domain. Dispose the editor when the application finishes using the effect. Curves, imported LUT stages and graphical wheel controls remain open. [WebGL2 and WebGPU comparisons](../../tests/browser/fixtures/inspector-grading-check.ts)
+
+Choose **Save CUBE** to download the current table as a six-decimal text file or **Save PNG** for an 8-bit strip of blue slices. The PNG is `size²` pixels wide and `size` pixels high. Applications can supply their own save dialog using `grade.exportCube("My grade")` or `await grade.exportPng()`. Both formats round-trip through the native LUT loaders. [File download and r187 export comparisons](../../tests/browser/inspector-grade-files.spec.ts)
