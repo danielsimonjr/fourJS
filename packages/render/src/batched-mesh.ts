@@ -26,20 +26,22 @@ export interface BatchedMeshOptions extends RenderableOptions {
 
 const colorAttribute = "fourBatchColor",
   indexAttribute = "fourBatchIndex",
+  drawAttribute = "fourBatchDraw",
   tangentAttribute = "fourBatchTangent";
 
-/** Read the instance RGBA multiplier, stable uint32 handle and row-vector batch tangent of a BatchedMesh draw. */
+/** Read the instance RGBA multiplier, stable uint32 handle, visible draw ordinal and row-vector batch tangent of a BatchedMesh draw. */
 export function shaderBatchInputs(builder: ShaderGraphBuilder) {
   const color = builder.customAttribute(colorAttribute, "vec4");
-  const words = builder.unary(
-    "round",
-    builder.customAttribute(indexAttribute, "vec2"),
-  );
-  const low = builder.packed("toUint", words.swizzle("x"));
-  const high = builder.packed("toUint", words.swizzle("y"));
+  const index = (name: string) => {
+    const words = builder.unary("round", builder.customAttribute(name, "vec2"));
+    const low = builder.packed("toUint", words.swizzle("x"));
+    const high = builder.packed("toUint", words.swizzle("y"));
+    return low.bitOr(high.shiftLeft(builder.integer("uint", 16)));
+  };
   return {
     color,
-    index: low.bitOr(high.shiftLeft(builder.integer("uint", 16))),
+    index: index(indexAttribute),
+    drawIndex: index(drawAttribute),
     tangent: builder.customAttribute(tangentAttribute, "vec3"),
   };
 }
@@ -123,6 +125,7 @@ export class BatchedMesh<M extends Material> extends Renderable<M> {
   #sourceMaterial: Material | null = null;
   #shaderColor = false;
   #shaderIndex = false;
+  #shaderDraw = false;
   #shaderTangent = false;
   #rangeRevision = 0;
   #poseRevision = 0;
@@ -357,14 +360,25 @@ export class BatchedMesh<M extends Material> extends Renderable<M> {
   }
   #indices(
     instances: readonly Instance[],
-    vertices: number,
+    geometry: BufferGeometry,
   ): GeometryIndexArray {
+    const vertices = geometry.vertexCount;
+    const ordinals = this.#shaderDraw ? new Float32Array(vertices * 2) : null;
     const count = instances.reduce((n, i) => n + (i.visible ? i.count : 0), 0);
     const indices =
       vertices <= 65536 ? new Uint16Array(count) : new Uint32Array(count);
-    let at = 0;
+    let at = 0,
+      ordinal = 0;
     for (const i of instances)
-      if (i.visible) {
+      if (i.visible && i.count) {
+        if (ordinals) {
+          const end = i.offset + i.baked.vertexCount;
+          for (let v = i.offset; v < end; v++) {
+            ordinals[v * 2] = ordinal & 0xffff;
+            ordinals[v * 2 + 1] = ordinal >>> 16;
+          }
+          ordinal++;
+        }
         const indicesIn = i.baked.indices;
         const start = at;
         for (let k = i.start; k < i.start + i.count; k++)
@@ -378,6 +392,8 @@ export class BatchedMesh<M extends Material> extends Renderable<M> {
           }
         }
       }
+    if (ordinals)
+      geometry.setAttribute(drawAttribute, new BufferAttribute(ordinals, 2));
     return indices;
   }
   /** Returns the batch's visible geometry in insertion order for camera-independent consumers. */
@@ -390,15 +406,19 @@ export class BatchedMesh<M extends Material> extends Renderable<M> {
         inputs?.some((input) => input.name === colorAttribute) ?? false;
       const index =
         inputs?.some((input) => input.name === indexAttribute) ?? false;
+      const draw =
+        inputs?.some((input) => input.name === drawAttribute) ?? false;
       const tangent =
         inputs?.some((input) => input.name === tangentAttribute) ?? false;
       this.#layoutDirty ||=
         color !== this.#shaderColor ||
         index !== this.#shaderIndex ||
+        draw !== this.#shaderDraw ||
         tangent !== this.#shaderTangent;
       this.#shaderTangent = tangent;
       this.#shaderColor = color;
       this.#shaderIndex = index;
+      this.#shaderDraw = draw;
       this.#sourceMaterial = this.material;
     }
     const sourceColors =
@@ -470,7 +490,7 @@ export class BatchedMesh<M extends Material> extends Renderable<M> {
           indexAttribute,
           new BufferAttribute(shaderIndices, 2),
         );
-      packed.indices = this.#indices(entries, packed.vertexCount);
+      packed.indices = this.#indices(entries, packed);
       Object.assign(packed, {
         itemForView: (item: RenderItem, view: Viewport) => {
           const geometry = this.#forView(view.camera, item.worldMatrix);
@@ -486,7 +506,7 @@ export class BatchedMesh<M extends Material> extends Renderable<M> {
     } else if (this.#packedRevision !== this.#rangeRevision) {
       super.geometry.indices = this.#indices(
         Array.from(this.#instances.values()),
-        super.geometry.vertexCount,
+        super.geometry,
       );
       this.#packedRevision = this.#rangeRevision;
     }
@@ -566,7 +586,7 @@ export class BatchedMesh<M extends Material> extends Renderable<M> {
       record.order.length !== entries.length ||
       entries.some((i, n) => i.id !== record.order[n])
     ) {
-      record.geometry.indices = this.#indices(entries, packed.vertexCount);
+      record.geometry.indices = this.#indices(entries, record.geometry);
       record.order = entries.map((i) => i.id);
       record.revision = this.#rangeRevision;
     }

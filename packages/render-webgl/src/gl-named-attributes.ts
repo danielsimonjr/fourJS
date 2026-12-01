@@ -51,7 +51,7 @@ export class GlNamedAttributes {
 
   /** Draws all complete instances in the geometry interval. */
   draw(record: GeometryRecord, item: NodeRenderItem): number {
-    let instances = Infinity;
+    let instances = item.geometry.drawRange?.instanceCount ?? Infinity;
     const inputs: (
       Attribute | NonNullable<ReturnType<typeof borrowedWebglField>>
     )[] = [];
@@ -79,11 +79,7 @@ export class GlNamedAttributes {
       )
         return 0;
       if (source.rate === "instance")
-        instances = Math.min(
-          instances,
-          source.count,
-          item.geometry.drawRange?.instanceCount ?? Infinity,
-        );
+        instances = Math.min(instances, source.count);
       inputs.push(source);
     }
     if (instances === 0) return 0;

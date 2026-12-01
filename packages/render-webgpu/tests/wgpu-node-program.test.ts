@@ -2912,3 +2912,23 @@ it("selects clip-distance vertex output or interpolated signed distances from de
   expect(hardware.split("@fragment")[1]).toContain("input : FragmentInput");
   expect(hardware).not.toContain("input.clip");
 });
+
+it("binds native mesh indices and writes flat unsigned fragment inputs", () => {
+  const graph: ShaderGraph = {
+    domain: "surface",
+    nodes: [
+      { kind: "meshIndex", scope: "vertex" },
+      { kind: "meshIndex", scope: "instance" },
+      { kind: "unary", op: "uintToFloat", source: 0 },
+      { kind: "unary", op: "uintToFloat", source: 1 },
+      { kind: "compose", type: "vec4", parts: [2, 3, 2, 3] },
+    ],
+    color: 4,
+  };
+  const { code } = emitShaderGraphWgsl(graph);
+  expect(code).toContain("@builtin(vertex_index) vertexIndex : u32");
+  expect(code).toContain("@builtin(instance_index) instanceIndex : u32");
+  expect(code).toContain("@interpolate(flat) v_value0 : u32");
+  expect(code).toContain("@interpolate(flat) v_value1 : u32");
+  expect(code).toContain("input.v_value0");
+});

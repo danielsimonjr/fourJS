@@ -1443,3 +1443,23 @@ it("packs five signed vertex distances into two varyings shielding unused compon
   expect(vertex).toContain("v_clip1 = vec4(n1, 1.0, 1.0, 1.0)");
   expect(fragment).toContain("any(lessThan(v_clip1, vec4(0.0)))");
 });
+
+it("passes unsigned vertex and instance indices flat through a mesh fragment program", () => {
+  const graph: ShaderGraph = {
+    domain: "surface",
+    nodes: [
+      { kind: "meshIndex", scope: "vertex" },
+      { kind: "meshIndex", scope: "instance" },
+      { kind: "unary", op: "uintToFloat", source: 0 },
+      { kind: "unary", op: "uintToFloat", source: 1 },
+      { kind: "compose", type: "vec4", parts: [2, 3, 2, 3] },
+    ],
+    color: 4,
+  };
+  const result = emitShaderGraphGlsl(graph);
+  expect(result.vertex).toContain("uint(gl_VertexID)");
+  expect(result.vertex).toContain("uint(gl_InstanceID)");
+  expect(result.vertex).toContain("flat out uint v_value0;");
+  expect(result.fragment).toContain("flat in uint v_value1;");
+  expect(result.fragment).not.toContain("gl_VertexID");
+});

@@ -32,9 +32,46 @@ export function registerTextureUploadTest(): void {
           ).shaderBatchProbe(gpu, omit),
         [gpu, fallback] as const,
       );
-      expect(rows).toHaveLength(35);
+      expect(rows).toHaveLength(40);
       expect(rows.filter((r) => r.maxError > 0)).toEqual([]);
       expect(rows.every((r) => r.marked > 0 && r.marked < 768)).toBe(true);
+    }
+  });
+  test("mesh indices match r187 across indexed, nonindexed, instanced and sliced draws", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "shader-mesh-index-page.mjs",
+      "[data-mesh-index='ready']",
+    );
+    const rows = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            meshIndexProbe(
+              gpu: boolean,
+            ): Promise<
+              {
+                indexed: boolean;
+                count: number;
+                start: number;
+                actual: number[];
+                expected: number[];
+              }[]
+            >;
+          }
+        ).meshIndexProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(rows).toHaveLength(8);
+    for (const row of rows) {
+      expect(row.actual, [row.indexed, row.count, row.start].join(" ")).toEqual(
+        row.expected,
+      );
+      const covered = row.actual.filter((v, i) => i % 4 === 2 && v !== 0);
+      if (row.count === 0) expect(covered).toHaveLength(0);
+      else expect(new Set(covered).size).toBe(row.count);
     }
   });
   test("point primitive and sized sprite UVs match r187 WebGL point nodes", async ({

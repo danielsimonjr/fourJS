@@ -671,3 +671,44 @@ describe("surface clipping outputs", () => {
     );
   });
 });
+
+it("routes mesh indices through flat varyings only for fragment consumers", () => {
+  const b = new NodeMaterialBuilder(),
+    vertex = b.meshIndex("vertex"),
+    instance = b.meshIndex("instance");
+  const id = b.packed("uintToFloat", vertex);
+  b.output.color = b.vec4(id, id, id, 1);
+  b.output.positionOffset = b.vec3(b.packed("uintToFloat", instance), 0, 0);
+  const analysis = analyzeShaderGraph(b.graph());
+  expect(analysis.nodeTypes.slice(0, 2)).toEqual(["uint", "uint"]);
+  expect(analysis.varyingSources).toEqual([vertex.nodeId]);
+  expect(analysis.offsetReachable[instance.nodeId]).toBe(true);
+  const selected = new NodeMaterialBuilder();
+  const flat = selected.packed(
+    "uintToFloat",
+    selected.interpolate(selected.meshIndex("instance")),
+  );
+  selected.output.color = selected.vec4(flat, flat, flat, 1);
+  expect(analyzeShaderGraph(selected.graph()).varyingSources).toEqual([0]);
+  expect(() => {
+    const invalid = new NodeMaterialBuilder();
+    const wrong = invalid.meshIndex("bad" as "vertex");
+    invalid.output.color = invalid.vec4(
+      invalid.packed("uintToFloat", wrong),
+      0,
+      0,
+      1,
+    );
+    invalid.graph();
+  }).toThrow(/meshIndex/);
+  expect(() => {
+    const screen = new ShaderGraphBuilder("screen");
+    screen.output.color = screen.vec4(
+      screen.packed("uintToFloat", screen.meshIndex("vertex")),
+      0,
+      0,
+      1,
+    );
+    screen.graph();
+  }).toThrow(/meshIndex/);
+});

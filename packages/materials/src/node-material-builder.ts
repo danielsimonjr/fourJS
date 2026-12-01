@@ -934,6 +934,11 @@ export class ShaderGraphBuilder {
   viewport(): ShaderExpression {
     return this.push({ kind: "viewport" });
   }
+  /** Read the unsigned source vertex or instance index. Fragment reads use the primitive’s flat index. */
+  meshIndex(scope: "vertex" | "instance"): ShaderExpression {
+    return this.push({ kind: "meshIndex", scope });
+  }
+
   /** Read a surface builtin. Coordinates use lower-left physical pixels and frontFacing is zero or one. */
   builtin(
     name: "fragmentCoordinate" | "fragmentDepth" | "frontFacing",

@@ -311,6 +311,7 @@ export type ShaderNode =
       readonly elements: readonly ShaderNodeId[];
       readonly index: ShaderNodeId;
     }
+  | { readonly kind: "meshIndex"; readonly scope: "vertex" | "instance" }
   | { readonly kind: "interpolate"; readonly source: ShaderNodeId }
   | {
       readonly kind: "compose";
@@ -1254,9 +1255,24 @@ function analyzeGraph(
           refuse(index, node.kind + " requires a surface graph");
         types.push("mat4");
         break;
+      case "meshIndex":
+        if (
+          graph.domain !== "surface" ||
+          (node.scope !== "vertex" && node.scope !== "instance")
+        )
+          refuse(
+            index,
+            "meshIndex requires a surface graph and a vertex or instance scope",
+          );
+        types.push("uint");
+        break;
       case "interpolate":
         requireReference(node.source, index, "interpolation input");
-        if (graph.domain !== "surface" || !isScalarOrVector(types[node.source]))
+        if (
+          graph.domain !== "surface" ||
+          (!isScalarOrVector(types[node.source]) &&
+            !isShaderIntegerType(types[node.source]))
+        )
           refuse(index, "interpolation requires a surface scalar or vector");
         types.push(types[node.source]);
         break;
@@ -1896,6 +1912,7 @@ function markReachable(
       continue;
     }
     const node = nodes[index];
+    if (varyings && node.kind === "meshIndex") varyings.add(index);
     if (varyings && node.kind === "interpolate") {
       varyings.add(node.source);
       continue;
