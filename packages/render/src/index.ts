@@ -42,6 +42,10 @@ export {
   type LensflareOptions,
 } from "./lensflare.js";
 export {
+  ShaderCameraBindings,
+  type ShaderCameraMember,
+} from "./shader-camera.js";
+export {
   isViewMirrored,
   materialFace,
   orderedTransparentFaces,
@@ -53,10 +57,6 @@ export {
   type ShaderDrawContext,
   type ShaderDrawHooks,
 } from "./shader-draw-hooks.js";
-export {
-  ShaderCameraBindings,
-  type ShaderCameraMember,
-} from "./shader-camera.js";
 export { GaussianSplatMesh } from "./gaussian-mesh.js";
 export type { BoundingSphere } from "./bounds.js";
 export {
