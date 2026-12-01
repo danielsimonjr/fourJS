@@ -253,6 +253,11 @@ function uniformReadExpression(name: string, type: ShaderValueType): string {
 
 /** GLSL operator/function per binary op. */
 const BINARY_OPERATORS: Readonly<Record<string, string>> = {
+  bitAnd: "&",
+  bitOr: "|",
+  bitXor: "^",
+  shiftLeft: "<<",
+  shiftRight: ">>",
   add: "+",
   subtract: "-",
   multiply: "*",
@@ -324,6 +329,12 @@ function nodeExpression(
       return "(gl_FrontFacing ? 1.0 : -1.0)";
     case "time":
       return "time";
+    case "arrayElement": {
+      const size = node.elements.length;
+      const args = node.elements.map((id) => `n${id}`).join(", ");
+      const at = `clamp(n${node.index}, 0.0, ${size - 1}.0)`;
+      return `${resultType}[${size}](${args})[int(${at})]`;
+    }
     case "compose":
       return `${node.type}(${node.parts
         .map((part) => `n${String(part)}`)
@@ -354,6 +365,7 @@ function nodeExpression(
       const source = `n${String(node.source)}`;
       const packed = shaderPackingExpression(node.op, source, false);
       if (packed !== undefined) return packed;
+      if (node.op === "bitNot") return `(~${source})`;
       if (node.op === "negate") {
         return `(-${source})`;
       }

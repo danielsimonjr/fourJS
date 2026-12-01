@@ -109,6 +109,10 @@ export class ShaderExpression {
   transpose(): ShaderExpression {
     return this.#unary("transpose");
   }
+  /** Inverts a nonsingular square matrix. */
+  inverse(): ShaderExpression {
+    return this.#unary("inverse");
+  }
   /** Computes the determinant of a square matrix. */
   determinant(): ShaderExpression {
     return this.#unary("determinant");
@@ -132,6 +136,52 @@ export class ShaderExpression {
   /** `this / other`. */
   divide(other: ShaderOperand): ShaderExpression {
     return this.#builder.binary("divide", this, other);
+  }
+
+  /** Complement all bits of each signed or unsigned integer lane. */
+  bitNot(): ShaderExpression {
+    return this.#unary("bitNot");
+  }
+
+  /** Keeps the bits set in both operands. */
+  bitAnd(other: ShaderExpression): ShaderExpression {
+    return this.#builder.binary("bitAnd", this, other);
+  }
+
+  /** Keeps the bits set in either operand. */
+  bitOr(other: ShaderExpression): ShaderExpression {
+    return this.#builder.binary("bitOr", this, other);
+  }
+
+  /** Keeps the bits set in exactly one operand. */
+  bitXor(other: ShaderExpression): ShaderExpression {
+    return this.#builder.binary("bitXor", this, other);
+  }
+
+  /** Shifts each lane left by an unsigned count in [0, 31]. */
+  shiftLeft(other: ShaderExpression): ShaderExpression {
+    return this.#builder.binary("shiftLeft", this, other);
+  }
+
+  /** Shifts each lane right by an unsigned count in [0, 31], preserving the sign of signed lanes. */
+  shiftRight(other: ShaderExpression): ShaderExpression {
+    return this.#builder.binary("shiftRight", this, other);
+  }
+
+  /** Maps an unsigned 32-bit seed to the unit interval with the PCG hash used by r187. */
+  hash(): ShaderExpression {
+    if (this.#builder.typeOf(this) !== "uint")
+      throw new RangeError("hash requires a uint seed.");
+    const word = (n: number) => this.#builder.integer("uint", n);
+    const state = this.multiply(word(747796405)).add(word(2891336453));
+    const shift = state.shiftRight(word(28)).add(word(4));
+    const mixed = state
+      .shiftRight(shift)
+      .bitXor(state)
+      .multiply(word(277803737));
+    return this.#builder
+      .packed("uintToFloat", mixed.shiftRight(word(22)).bitXor(mixed))
+      .multiply(2 ** -32);
   }
 
   /** Count set bits in each 32-bit integer lane. */
@@ -556,6 +606,7 @@ export class ShaderGraphBuilder {
 
   /** The cached default-uv attribute node, created on first need. */
   #uvNode: ShaderExpression | null = null;
+  #defaultTextureUv?: ShaderOperand | ((name: string) => ShaderOperand);
 
   constructor(domain: ShaderDomain = "surface") {
     this.domain = domain;
@@ -672,6 +723,18 @@ export class ShaderGraphBuilder {
     return this.push({ kind: "uniform", type, name });
   }
 
+  /** Reads a fixed table of like-typed shader values at a runtime index, truncated and clamped to its bounds. */
+  arrayElement(
+    elements: readonly ShaderExpression[],
+    index: ShaderOperand,
+  ): ShaderExpression {
+    return this.push({
+      kind: "arrayElement",
+      elements: elements.map((value) => this.own(value).nodeId),
+      index: this.expression(index).nodeId,
+    });
+  }
+
   /**
    * A vertex attribute (§60 "vertex attributes") — R-19's four fixed streams
    * in a `"surface"` graph; in a `"screen"` graph only `"uv"`, the pass's own
@@ -754,6 +817,28 @@ export class ShaderGraphBuilder {
     return this.#uvNode;
   }
 
+  /** Builds a subgraph with a coordinate override for texture samples that omit their UVs. */
+  withDefaultTextureUv<T>(
+    uv: ShaderOperand | ((samplerName: string) => ShaderOperand),
+    build: () => T,
+  ): T {
+    const previous = this.#defaultTextureUv;
+    this.#defaultTextureUv = uv;
+    try {
+      return build();
+    } finally {
+      this.#defaultTextureUv = previous;
+    }
+  }
+
+  /** Evaluates a reusable coordinate-dependent expression at explicit UVs or the geometry UV. */
+  sample(
+    evaluate: (uv: ShaderExpression) => ShaderExpression,
+    uv: ShaderOperand = this.uv(),
+  ): ShaderExpression {
+    return this.own(evaluate(this.expression(uv)));
+  }
+
   /**
    * Samples `texture` (§60's example spelling): registers the value under an
    * auto-generated sampler name (`texture0`, `texture1`, …) that
@@ -801,7 +886,12 @@ export class ShaderGraphBuilder {
     uv?: ShaderOperand,
     dimension: MaterialTexture["dimension"] = "2d",
   ): ShaderExpression {
-    const coordinate = uv === undefined ? this.uv() : this.expression(uv);
+    const fallback = this.#defaultTextureUv;
+    const coordinate = this.expression(
+      uv ??
+        (typeof fallback === "function" ? fallback(name) : fallback) ??
+        this.uv(),
+    );
     return this.push({
       kind: "texture",
       name,

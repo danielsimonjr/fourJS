@@ -310,6 +310,8 @@ zlib block compression. Encoded and decoded byte limits apply.
 
 PointSet retains per-point colors. ElevationGrid lays out row-major heights along authored X and Z dimensions, with generated or explicit UVs and per-cell or per-vertex colors and normals. Box, Sphere, Cone and Cylinder retain their dimensions and component flags for shared native tessellation.
 
+The loader accepts decoded scenes through `createVrmlLoader().parse(text)`. It imports Anchor and Collision hierarchies, inline perspective and orthographic cameras, document WorldInfo, and solid or graduated sky and ground backgrounds. Pass the output aspect ratio as the third argument to `instantiateVrml` when importing an authored camera. Its default is 1. The native loader preserves all three authored position coordinates, including the camera’s Z coordinate.
+
 On a rectangular ElevationGrid the native loader places sample `x + z * xDimension` at `(x * xSpacing, height, z * zSpacing)`, following VRML97. The r187 loader transposes the X/Z sample indices. Native cone and cylinder component flags also allow cap-only geometry.
 
 ### LightWave object meshes
@@ -345,7 +347,7 @@ For TIFF compression 7, pass a JPEG-to-RGBA8 decoder as `decodeJpeg`. The loader
 
 ## DDS textures
 
-`createDdsTextureLoader({ face, level })` loads a selected surface as a native RGBA8 texture. It supports DXT1, DXT3, DXT5, 24-bit RGB/BGR and 32-bit RGBA/BGRA DDS files, including complete cubemaps. Face order is +X, −X, +Y, −Y, +Z, −Z. Both selectors default to zero. The loader checks the complete mip and face layout before decoding the selected surface.
+`createDdsTextureLoader({ face, level })` loads a selected surface as a native RGBA8 texture. It supports ETC1 RGB, DXT1, DXT3, DXT5, 24-bit RGB/BGR and 32-bit RGBA/BGRA DDS files, including complete cubemaps. Face order is +X, −X, +Y, −Y, +Z, −Z. Both selectors default to zero. The loader checks the complete mip and face layout before decoding the selected surface.
 
 ## KTX 1.1 textures
 
@@ -407,7 +409,7 @@ Pass an initialized `rhino3dm` 8.32.1 module to `createRhinoLoader(codec)`. The 
 
 ## Wavefront material libraries
 
-Load an MTL file with `createMtlLoader()` and look up each OBJ draw range’s `material` in the returned map. Materials retain authored RGB values, shininess, opacity, optical density and illumination model. Texture bindings preserve filenames relative to the MTL file, UV offsets and scales, clamp mode, bump strength and sample range.
+Load an MTL file with `createMtlLoader()` and look up each OBJ draw range’s `material` in the returned map. Materials retain authored RGB values, shininess, opacity, optical density and illumination model. Set `normalizeRGB` for libraries that write ambient, diffuse and specular colors as 0–255 values. `ignoreZeroRGBs` treats black entries in those channels as unspecified, and `invertTrProperty` reads Tr as opacity. These options also apply to external libraries loaded by `createNativeObjLoader`. Texture bindings preserve filenames relative to the MTL file, UV offsets and scales, clamp mode, bump strength and sample range.
 
 ## Autodesk FBX meshes and transforms
 
@@ -444,3 +446,7 @@ MaterialX loaders also accept stored or DEFLATE-compressed `.mtlx.zip` packages 
 The configured STL and G-code loaders also expose synchronous parsing. Pass decoded STL text or an ASCII or binary `ArrayBuffer` to `createStlLoader().parse(buffer)`, or decoded toolpath text to `createGcodeLoader().parse(text)`. Both apply the configured geometry allocation limit.
 
 Use `createPcdLoader(options).parse(bytes)` and `await createVtkLoader(options).parse(bytes)` with an ArrayBuffer or a Uint8Array view. The in-memory and managed loaders share their encoded and decoded byte limits.
+
+`createDdsBlockLoader()` preserves DDS mip chains for GPU upload, including signed and unsigned BC6H from DX10 headers, BC1/2/3 and ETC1 RGB. Call `new Texture(asset)` on the result. Complete cubemaps retain all six faces at each mip. Pass `face` for a 2D face or `mipmaps: false` for the base level. Block data stays in file orientation. Standalone surfaces can share the supplied buffer when using `.parse(buffer)`. Use `supportedFormats` to check the renderer’s enabled formats and `colorSpace` to specify the authored transfer function. BC6H is linear. The direct GPU path requires a 4×4-aligned base level.
+
+Use `createKtx1BlockLoader()` to keep KTX 1.1 mip chains and complete cubes in the renderer’s registered BC, ETC2, EAC and ASTC block formats. Pass the returned `uvTransform` to the corresponding 2D material slot to account for KTX orientation. Both KTX and DDS block loaders accept renderer capability lists, single-face selection and base-level-only output.
