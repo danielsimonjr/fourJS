@@ -664,6 +664,34 @@ test("only affirmative verification can skip the protected rejection job", () =>
   );
 });
 
+test("merge readiness rejects drafts, pending duplicates and incomplete documentation", async () => {
+  const { mergeableCiCheck } = await import("./ci/verified-pr.mjs");
+  const check = (name, workflowName) => ({
+    name,
+    workflowName,
+    status: "COMPLETED",
+    conclusion: "SUCCESS",
+  });
+  const ciCheck = check(ci.jobs.ci.name, "CI");
+  const architecture = check("Architecture docs gate", "Doc Gates");
+  const docs = check("Code docs gate", "Doc Gates");
+  const pr = {
+    baseRefName: "main",
+    state: "OPEN",
+    isDraft: false,
+    mergeStateStatus: "CLEAN",
+    statusCheckRollup: [architecture, docs, ciCheck],
+  };
+  assert.equal(mergeableCiCheck(pr), ciCheck);
+  assert.throws(() => mergeableCiCheck({ ...pr, isDraft: true }), /not ready/);
+  for (const statusCheckRollup of [
+    [architecture, docs, ciCheck, { ...ciCheck, status: "QUEUED" }],
+    [architecture, ciCheck],
+    [architecture, { ...docs, conclusion: "FAILURE" }, ciCheck],
+  ])
+    assert.throws(() => mergeableCiCheck({ ...pr, statusCheckRollup }));
+});
+
 test("the merge monitor accepts only the actual completed producer jobs behind a skipped required check", async () => {
   const { hasWorkerEvidence } = await import("./ci/verified-pr.mjs");
   const run = {

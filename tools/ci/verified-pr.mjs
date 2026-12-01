@@ -81,21 +81,12 @@ function gh(...args) {
   return JSON.parse(execFileSync("gh", args, { encoding: "utf8" }));
 }
 
-/** Returns the mergeable head after verifying the required CI context and both documentation gates. */
-function verifiedHead(number, repository) {
-  if (!/^[1-9]\d*$/.test(number ?? ""))
-    throw Error("Usage: node tools/ci/verified-pr.mjs PR [OWNER/REPO]");
-  const pr = gh(
-    "pr",
-    "view",
-    number,
-    ...(repository ? ["-R", repository] : []),
-    "--json",
-    "headRefOid,baseRefName,state,mergeStateStatus,statusCheckRollup",
-  );
+/** Requires a ready-for-review PR and exactly one completed result for each expected check. */
+export function mergeableCiCheck(pr) {
   if (
     pr.baseRefName !== "main" ||
     pr.state !== "OPEN" ||
+    pr.isDraft !== false ||
     pr.mergeStateStatus !== "CLEAN"
   )
     throw Error("The pull request is not ready to merge into main.");
@@ -110,7 +101,22 @@ function verifiedHead(number, repository) {
   for (const name of ["Architecture docs gate", "Code docs gate"])
     if (check(name, "Doc Gates").conclusion !== "SUCCESS")
       throw Error(name + " did not pass.");
-  const gate = check(gateName, "CI");
+  return check(gateName, "CI");
+}
+
+/** Returns the mergeable head after verifying the required CI context and both documentation gates. */
+function verifiedHead(number, repository) {
+  if (!/^[1-9]\d*$/.test(number ?? ""))
+    throw Error("Usage: node tools/ci/verified-pr.mjs PR [OWNER/REPO]");
+  const pr = gh(
+    "pr",
+    "view",
+    number,
+    ...(repository ? ["-R", repository] : []),
+    "--json",
+    "headRefOid,baseRefName,state,isDraft,mergeStateStatus,statusCheckRollup",
+  );
+  const gate = mergeableCiCheck(pr);
   if (gate.conclusion === "SUCCESS") return pr.headRefOid;
   if (gate.conclusion !== "SKIPPED")
     throw Error("The required CI result did not pass.");
