@@ -10,7 +10,8 @@ const palettes = {
 /** A normalized location and packed 24-bit linear RGB color. */
 export type ScalarColorStop = readonly [position: number, rgb: number];
 
-type Palette = string | readonly ScalarColorStop[];
+/** A registered scalar palette name or an authored series of normalized color stops. */
+export type ScalarColorPalette = string | readonly ScalarColorStop[];
 const named = new Map<string, readonly ScalarColorStop[]>(
   Object.entries(palettes).map(([name, colors]) => [
     name,
@@ -50,7 +51,7 @@ export class ScalarColorMap {
   get intervals(): number {
     return this.colors.length / 3 - 1;
   }
-  constructor(palette: Palette = "rainbow", intervals = 32) {
+  constructor(palette: ScalarColorPalette = "rainbow", intervals = 32) {
     this.setPalette(palette, intervals);
   }
   /** Registers or replaces a named palette for subsequent table configurations. */
@@ -61,7 +62,7 @@ export class ScalarColorMap {
     named.set(name, captureStops(stops));
   }
   /** Rebuilds this table while retaining its scalar range. Unknown palette names select rainbow. */
-  setPalette(palette: Palette = "rainbow", intervals = 32): this {
+  setPalette(palette: ScalarColorPalette = "rainbow", intervals = 32): this {
     if (!Number.isSafeInteger(intervals) || intervals < 1)
       throw new RangeError("Expected a positive interval count.");
     const stops =
