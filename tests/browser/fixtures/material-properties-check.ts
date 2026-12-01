@@ -32,7 +32,9 @@ export function registerMaterialPropertiesTest(): void {
     );
     expect(rows).toHaveLength(88);
     for (const row of rows) {
-      expect(row.actual, row.name + " phase " + row.phase).toEqual(row.expected);
+      expect(row.actual, row.name + " phase " + row.phase).toEqual(
+        row.expected,
+      );
       expect(row.expected[0]).toBeGreaterThan(0);
     }
     for (const name of new Set(rows.map((row) => row.name))) {
@@ -41,10 +43,16 @@ export function registerMaterialPropertiesTest(): void {
         .map((row) => row.expected.join());
       expect(new Set(values).size, name).toBeGreaterThan(1);
     }
-    for (const name of ["specularColorBlended", "diffuseContribution", "metalness"]) {
+    for (const name of [
+      "specularColorBlended",
+      "diffuseContribution",
+      "metalness",
+    ]) {
       const mapped = rows.filter((r) => r.name === name && r.phase === 1);
       expect(mapped).toHaveLength(1);
-      expect(mapped[0].expected.slice(0, 3)).not.toEqual(mapped[0].expected.slice(4, 7));
+      expect(mapped[0].expected.slice(0, 3)).not.toEqual(
+        mapped[0].expected.slice(4, 7),
+      );
     }
   });
   test("all material shader accessors follow native and r187 inputs across map changes", async ({

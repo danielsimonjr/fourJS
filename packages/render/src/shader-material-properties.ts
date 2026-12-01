@@ -174,6 +174,8 @@ export class ShaderMaterialProperties {
         );
       case "specularF90":
         return this.read("specularIntensity").mix(1, this.read("metalness"));
+      default:
+        throw new RangeError("Unknown physical shading term: " + String(term));
     }
   }
 

@@ -101,7 +101,11 @@ it("builds derived physical lighting terms from their mapped material inputs", (
   const source = new StandardMaterial();
   for (const [member, type, inputs] of [
     ["specularColor", "vec3", ["ior", "specularColor", "specularIntensity"]],
-    ["specularColorBlended", "vec3", ["ior", "specularColor", "metalness", "color"]],
+    [
+      "specularColorBlended",
+      "vec3",
+      ["ior", "specularColor", "metalness", "color"],
+    ],
     ["specularF90", "float", ["specularIntensity", "metalness"]],
     ["diffuseRoughness", "float", ["diffuseRoughness"]],
     ["diffuseContribution", "vec3", ["color", "metalness"]],
@@ -121,5 +125,13 @@ it("builds derived physical lighting terms from their mapped material inputs", (
     values.dispose();
     material.dispose();
   }
+  const bindings = new ShaderMaterialProperties(
+    new NodeMaterialBuilder(),
+    source,
+  );
+  expect(() => bindings.readPhysical("unknown")).toThrow(
+    /Unknown physical shading term/,
+  );
+  bindings.dispose();
   source.dispose();
 });

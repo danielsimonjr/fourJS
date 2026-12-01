@@ -399,7 +399,10 @@ export async function materialValues(gpu, mode = false) {
         rSelection = uniform(0);
       let n = b.constant([0, 0, 0]),
         r = vec3(0);
-      for (const [i, [name, reference, width = 1, shadingInput]] of group.entries()) {
+      for (const [
+        i,
+        [name, reference, width = 1, shadingInput],
+      ] of group.entries()) {
         const expr =
             shadingInput === "physical"
               ? bindings.readPhysical(name)
@@ -433,7 +436,9 @@ export async function materialValues(gpu, mode = false) {
               ? vec3(vec2(refNode), 0)
               : vec3(float(refNode));
         const gain = mode === "shading" && name === "specularColor" ? 16 : 1;
-        n = selection.compare("==", i).choose(gain === 1 ? rgb : rgb.multiply(gain), n);
+        n = selection
+          .compare("==", i)
+          .choose(gain === 1 ? rgb : rgb.multiply(gain), n);
         r = rSelection.equal(i).select(gain === 1 ? rr : rr.mul(gain), r);
       }
       b.output.color = b.vec4(n.multiply(0.22).add(0.31), 1);
