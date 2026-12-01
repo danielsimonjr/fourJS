@@ -50,6 +50,7 @@ import { importThreeBatch } from "./three-batch.js";
 import { threeLineDashes } from "./three-line-dashes.js";
 import {
   type Doc,
+  importedNodeAnimations,
   doc,
   records,
   id,
@@ -545,11 +546,11 @@ export function parseThreeObject(
       if (d.userData !== undefined)
         node.metadata = { ...node.metadata, ...doc(d.userData) };
       setTransform(node, d);
-      if (d.animations !== undefined)
-        nodeAnimations.set(
-          node,
-          records(d.animations).map((k) => byId(animations, k)),
-        );
+      if (d.animations !== undefined) {
+        const clips = records(d.animations).map((k) => byId(animations, k));
+        nodeAnimations.set(node, clips);
+        importedNodeAnimations.set(node, clips);
+      }
       const children = records(d.children);
       for (let i = children.length - 1; i >= 0; i--)
         todo.push({ value: children[i], parent: node });

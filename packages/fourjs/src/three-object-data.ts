@@ -1,3 +1,12 @@
+import type { ThreeAnimationClip } from "@fourjs/animation";
+import type { Node } from "@fourjs/scene";
+
+/** Imported clips follow their node when exporting a detached subtree. */
+export const importedNodeAnimations = new WeakMap<
+  Node,
+  readonly ThreeAnimationClip[]
+>();
+
 /** A validated Three.js JSON record. */
 export type Doc = Readonly<Record<string, unknown>>;
 /** Reads an object record. */

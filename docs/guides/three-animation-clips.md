@@ -37,6 +37,8 @@ BooleanKeyframeTrack, ColorKeyframeTrack, NumberKeyframeTrack, StringKeyframeTra
 
 writeThreeAnimationClip preserves an imported UUID, blend mode and JSON metadata. For newly authored clips it maintains a UUID per clip instance. Supply mapPath for application-specific target names. Numeric Catmull–Rom and Hermite segments are encoded as equivalent cubic Bézier curves, including distinct incoming and outgoing slopes. Three's tracks use float32 storage on import.
 
+The Three Object JSON writer keeps clips attached to imported nodes when exporting a scene or a subtree. For native scenes, pass a `nodeAnimations` map to `writeThreeObject`. Each entry supplies that node’s clips in order. An empty list clears its attachments for the export. Nodes that share a clip reference the same definition in the file. [Scene export and playback comparisons](../../packages/fourjs/tests/three-scene-writing.test.mjs)
+
 Three RGB tracks have three channels. Export opacity separately when it varies. The writer rejects timeline events, normalized quaternion splines and non-string discrete payloads, which have no lossless representation in this format.
 
 [Three playback and serialization tests](../../packages/animation/tests/three-clip-writing.test.mjs) · [Three import tests](../../packages/animation/tests/three-clip.test.ts) · [Interpolation oracle tests](../../packages/animation/tests/packed-interpolant.test.mjs)

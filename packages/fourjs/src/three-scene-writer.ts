@@ -1,3 +1,4 @@
+import { writeThreeAnimationClip, type AnimationClip } from "@fourjs/animation";
 import { readNodeMaterialSource } from "./three-node-export.js";
 import { ThreeToonNodeMaterial } from "./three-toon-node-material.js";
 import { ThreeShadowNodeMaterial } from "./three-shadow-node-material.js";
@@ -13,7 +14,15 @@ import { Matrix4 } from "@fourjs/math";
 import { writeThreeColor as color } from "./three-color.js";
 import { writeThreeLight } from "./three-light-writer.js";
 
-import { Mesh, Renderable, getSceneBackgroundColor } from "@fourjs/render";
+import {
+  Fog,
+  FogExp2,
+  Mesh,
+  Renderable,
+  getSceneBackgroundColor,
+  getSceneFog,
+} from "@fourjs/render";
+import { importedNodeAnimations } from "./three-object-data.js";
 import {
   Bone,
   Group,
@@ -34,6 +43,8 @@ type Fields = Record<string, unknown>;
 /** Optional Three material records for authored shaders and external assets. */
 export interface ThreeSceneWriteOptions {
   material?: (source: Material) => Fields;
+  /** Clips attached to each exported node, in playback order. An entry replaces any imported attachment. */
+  nodeAnimations?: ReadonlyMap<Node, readonly AnimationClip[]>;
   /** Chooses whose last level selection to serialize for multi-camera LODs. Defaults to the most recently updated view. */
   lodView?: Node;
   /** UUID in the supplied texture definitions for a mapped spotlight. Defaults to its native resource ID. */
@@ -226,6 +237,24 @@ export function writeThreeObject(
     Skeleton,
     { uuid: string; bones: string[]; boneInverses: number[][] }
   >();
+  const animations = new Map<
+    AnimationClip,
+    ReturnType<typeof writeThreeAnimationClip>
+  >();
+  const animationIds = new Set<string>();
+  function animationId(clip: AnimationClip): string {
+    let record = animations.get(clip);
+    if (!record) {
+      record = writeThreeAnimationClip(clip);
+      if (animationIds.has(record.uuid))
+        throw new RangeError(
+          "Conflicting Three animation clip UUID: " + record.uuid,
+        );
+      animationIds.add(record.uuid);
+      animations.set(clip, record);
+    }
+    return record.uuid;
+  }
   const emitted = new Set<Node>();
   function assets(
     result: Fields,
@@ -290,6 +319,9 @@ export function writeThreeObject(
       matrix: Array.from(node.transform.localMatrix.elements),
       matrixAutoUpdate: node.transform.matrixAutoUpdate,
     };
+    const clips =
+      options.nodeAnimations?.get(node) ?? importedNodeAnimations.get(node);
+    if (clips?.length) result.animations = clips.map(animationId);
     const { pivot } = node.transform;
     if (pivot.x !== 0 || pivot.y !== 0 || pivot.z !== 0)
       result.pivot = [pivot.x, pivot.y, pivot.z];
@@ -323,6 +355,15 @@ export function writeThreeObject(
     else if (node instanceof Bone) result.type = "Bone";
     else if (node instanceof Scene) {
       result.type = "Scene";
+      const fog = getSceneFog(node);
+      if (fog) {
+        const value =
+          fog.kind === "linear"
+            ? new Fog(fog.color, fog.near, fog.far)
+            : new FogExp2(fog.color, fog.density);
+        value.name = fog.name ?? "";
+        result.fog = value.toJSON();
+      }
       const bg = getSceneBackgroundColor(node);
       if (bg) result.background = color(bg);
       const ambient = node.ambientLight;
@@ -415,6 +456,7 @@ export function writeThreeObject(
   return {
     metadata: { version: 4.7, type: "Object", generator: "fourJS" },
     object,
+    ...(animations.size && { animations: Array.from(animations.values()) }),
     skeletons: Array.from(rigs.values()),
     geometries: Array.from(geometries.values()),
     materials: Array.from(materials.values()),
