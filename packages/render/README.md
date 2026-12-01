@@ -394,3 +394,9 @@ Set `debug: "radiance"` or `debug: "opacity"` on a screen-space voxel gather to 
 `VoxelConeTracer.diffuseRadianceSampler(count, tanHalfAngle, maxDistance)` creates a cosine-weighted gather for cached indirect lighting. Supply the surface position, normal, rotation in turns, elevation offset within each stratum and destination vector. It writes mean incident radiance in linear RGB.
 
 Subscribe through `graph.events.on("beforeRenderPipeline", listener)` to update inputs before `graph.execute(renderer)` draws its first enabled pass. `afterRenderPipeline` runs after the last enabled pass completes successfully. Both notify once per execution and pass the renderer to listeners in registration order. The returned function unsubscribes the listener. Explicit graph subscriptions take effect from the first execution. The corresponding Three.js TSL callbacks become available as the pipeline compiles its output node.
+
+### Shader draw callbacks
+
+Attach callbacks with `setShaderDrawHooks(material, hooks)` on a node material. On its first draw, the renderer calls `beforeFrame`, `beforeMaterial`, and `beforeObject`, then `frame`, `material`, and `object`. Each registered material gets its frame callbacks once per scene render call and its material callbacks once per viewport in that call. The object callbacks can set uniforms or texture bindings for the current draw. `afterObject` runs after the backend issues the draw command.
+
+Callbacks receive the renderer, scene, viewport, source object ID, and current render item. The item is pooled. Read it during the callback. Pass `null` to detach the material’s callbacks.
