@@ -31,6 +31,7 @@ export { ShaderOperatorRegistry } from "./shader-operators.js";
 
 export {
   createClassicLightingMaterial,
+  shaderPhongShininess,
   type ClassicLightingOptions,
   type ClassicLightingInputs,
   createSubsurfaceMaterial,
@@ -174,10 +175,14 @@ export {
   type BlendEquation,
   type BlendFactor,
 } from "./custom-blending.js";
-export { shaderLineDashMask } from "./shader-line-dash.js";
+export {
+  shaderLineDashMask,
+  shaderLineDashDistance,
+} from "./shader-line-dash.js";
 export {
   PointMaterial,
   ShaderPointMaterial,
+  shaderPointSpriteClipPosition,
   type PointMaterialOptions,
 } from "./point-material.js";
 

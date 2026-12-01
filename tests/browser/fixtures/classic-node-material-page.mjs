@@ -1,7 +1,9 @@
 import * as T from "three/webgpu";
-import { vec3, uniform } from "three/tsl";
+import { vec3, vec4, uniform, shininess } from "three/tsl";
+import { NodeMaterialBuilder, shaderPhongShininess } from "@fourjs/materials";
+import { planeGeometry } from "@fourjs/geometry";
 import { parseThreeObject } from "fourJS";
-import { RenderTarget } from "@fourjs/render";
+import { Mesh, RenderTarget } from "@fourjs/render";
 import {
   WebglRenderer,
   registerNodeMaterialPipeline,
@@ -12,12 +14,13 @@ import {
 } from "@fourjs/render-webgpu";
 import {
   OrthographicCamera,
+  Scene,
   createFullscreenViewport,
   resolveWorldTransforms,
 } from "@fourjs/scene";
 
 /** Samples genuine r187 Lambert/Phong node materials and their native scene imports. */
-window.classicNodeProbe = async (gpu) => {
+window.classicNodeProbe = async (gpu, inspectShininess = false) => {
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const renderer = gpu ? new WebgpuRenderer() : new WebglRenderer();
@@ -47,6 +50,17 @@ window.classicNodeProbe = async (gpu) => {
   source.add(sun, sun.target, ambient);
   const rows = [];
   try {
+    if (inspectShininess)
+      return await probeShininess({
+        renderer,
+        ref,
+        target,
+        rt,
+        camera,
+        rc,
+        geometry,
+        source,
+      });
     for (const Material of [
       T.MeshLambertNodeMaterial,
       T.MeshPhongNodeMaterial,
@@ -136,4 +150,101 @@ window.classicNodeProbe = async (gpu) => {
     ref.dispose();
   }
 };
+async function probeShininess({
+  renderer,
+  ref,
+  target,
+  rt,
+  camera,
+  rc,
+  geometry,
+  source,
+}) {
+  const b = new NodeMaterialBuilder(),
+    term = shaderPhongShininess(b.uniform("exponent", "float"));
+  b.output.color = b.vec4(
+    term.multiply(4000).min(1),
+    term.divide(32).min(1),
+    term.divide(128).min(1),
+    1,
+  );
+  const diagnostic = b.build(),
+    plane = planeGeometry({ width: 2, height: 2 }),
+    nativeScene = new Scene();
+  nativeScene.add(new Mesh(plane, diagnostic));
+  resolveWorldTransforms(nativeScene);
+  const rows = [];
+  async function pixels(nativeScene) {
+    renderer.render(
+      nativeScene,
+      [{ ...createFullscreenViewport(camera), clearColor: [0, 0, 0, 1] }],
+      undefined,
+      target,
+    );
+    ref.render(source, rc);
+    const a = new Uint8Array(await renderer.readPixels(target)),
+      v = await ref.readRenderTargetPixelsAsync(rt, 0, 8, 16, 1);
+    return [
+      [4, 8, 12].flatMap((x) =>
+        Array.from(a.slice(4 * (8 * 16 + x), 4 * (8 * 16 + x) + 4)),
+      ),
+      [4, 8, 12].flatMap((x) => Array.from(v.slice(4 * x, 4 * x + 4))),
+    ];
+  }
+  try {
+    for (const authored of [false, true]) {
+      const m = new T.MeshPhongNodeMaterial({
+          color: 0x080808,
+          specular: 0xa06040,
+          shininess: 16,
+        }),
+        probe = m.clone(),
+        gain = uniform(16);
+      if (authored) m.shininessNode = probe.shininessNode = gain;
+      probe.outputNode = vec4(
+        shininess.mul(4000).min(1),
+        shininess.div(32).min(1),
+        shininess.div(128).min(1),
+        1,
+      );
+      const mesh = new T.Mesh(geometry, m);
+      source.add(mesh);
+      source.updateMatrixWorld(true);
+      const asset = parseThreeObject(source.toJSON());
+      const loaded = asset.materials.get(m.uuid);
+      try {
+        for (const value of [-4, 0, 0.00005, 0.75, 8, 48]) {
+          gain.value = m.shininess = probe.shininess = value;
+          loaded.material.setUniform(
+            authored ? loaded.nodeUniforms.get(gain.uuid) : "shininess",
+            value,
+          );
+          diagnostic.setUniform("exponent", value);
+          resolveWorldTransforms(asset.root);
+          mesh.material = m;
+          const [lit, litReference] = await pixels(asset.root);
+          mesh.material = probe;
+          const [term, termReference] = await pixels(nativeScene);
+          rows.push({
+            authored,
+            value,
+            lit,
+            litReference,
+            term,
+            termReference,
+          });
+        }
+      } finally {
+        asset.dispose();
+        source.remove(mesh);
+        probe.dispose();
+        m.dispose();
+      }
+    }
+    return rows;
+  } finally {
+    diagnostic.dispose();
+    plane.dispose();
+  }
+}
 document.body.dataset.classicNode = "ready";

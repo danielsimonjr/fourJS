@@ -88,6 +88,13 @@ export interface ClassicLightingInputs {
   uniforms?: Readonly<Record<string, number | readonly number[]>>;
   textures?: Readonly<Record<string, MaterialTexture>>;
 }
+/** Material shininess used by the normalized Blinn–Phong lobe, including the exponent floor. */
+export function shaderPhongShininess(
+  value: ShaderExpression,
+): ShaderExpression {
+  return value.max(0.0001);
+}
+
 /** Builds a Lambert or Blinn–Phong graph for ambient, directional, point and spot lights. */
 export function createClassicLightingMaterial(
   options: ClassicLightingOptions,
@@ -250,8 +257,9 @@ function buildLighting(
   const power = g.uniform("thicknessPower", "float"),
     scale = g.uniform("thicknessScale", "float"),
     ambient = g.uniform("thicknessAmbient", "float");
-  const gloss =
-      inputs?.shininess?.max(0.0001) ?? g.uniform("shininess", "float"),
+  const gloss = shaderPhongShininess(
+      inputs?.shininess ?? g.uniform("shininess", "float"),
+    ),
     f0 = inputs?.specular ?? g.uniform("specular", "vec3"),
     f90 = g.constant([1, 1, 1]).subtract(f0);
   const normalization = gloss

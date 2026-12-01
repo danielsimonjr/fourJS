@@ -1,4 +1,9 @@
 import { NodeMaterial, type NodeMaterialOptions } from "./node-material.js";
+import type {
+  ShaderExpression,
+  ShaderGraphBuilder,
+  ShaderOperand,
+} from "./node-material-builder.js";
 import type { ShaderGraph } from "./shader-graph.js";
 import type { MaterialOptions } from "./material.js";
 import {
@@ -60,4 +65,26 @@ export class ShaderPointMaterial extends NodeMaterial {
   set size(value: number) {
     this.#size = pointSize(value);
   }
+}
+
+/**
+ * Project a centered unit quad around a local-space particle center. Assign this
+ * expression to the surface graph's clipPosition. Size and viewport dimensions
+ * use physical pixels; scalar sizes produce squares and vec2 sizes rectangles.
+ */
+export function shaderPointSpriteClipPosition(
+  builder: ShaderGraphBuilder,
+  center: ShaderOperand,
+  pixelSize: ShaderOperand,
+  viewportSize: ShaderOperand,
+): ShaderExpression {
+  const clip = builder.modelViewProjection().multiply(builder.vec4(center, 1));
+  const offset = builder
+    .attribute("position")
+    .swizzle("xy")
+    .multiply(pixelSize)
+    .multiply(2)
+    .divide(viewportSize)
+    .multiply(clip.swizzle("w"));
+  return clip.add(builder.vec4(offset, 0, 0));
 }

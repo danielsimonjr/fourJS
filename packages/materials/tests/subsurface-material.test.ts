@@ -257,3 +257,25 @@ it("uses a view-space toon normal and a vertex-authored position for lighting, w
   );
   material.dispose();
 });
+
+it("clamps a plain Phong shininess uniform before computing the lighting lobe", () => {
+  const material = createClassicLightingMaterial({
+    model: "phong",
+    shininess: -4,
+  });
+  const nodes = material.graph.nodes;
+  const exponent = nodes.findIndex(
+    (n) => n.kind === "uniform" && n.name === "shininess",
+  );
+  expect(exponent).toBeGreaterThanOrEqual(0);
+  expect(
+    nodes.some(
+      (n) =>
+        n.kind === "binary" &&
+        n.op === "max" &&
+        n.left === exponent &&
+        nodes[n.right].kind === "constant",
+    ),
+  ).toBe(true);
+  material.dispose();
+});
