@@ -1,13 +1,20 @@
 // Classify the checked-out PR merge, never the mutable PR files API or a truncated path list.
 import { execFileSync } from "node:child_process";
 import { readFileSync, realpathSync } from "node:fs";
-import { resolve, dirname, relative } from "node:path";
+import { resolve, dirname, relative, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 
-const inventory = "docs/R187-TSL-MATH-UTILITIES.md";
-// This ledger includes a runnable reference program. Only its surrounding prose may use the fast route.
-const reproduction =
-  /^## Reproduce the denominator\n\n[^\n]+\n\n```js\n[\s\S]*?^```$/m;
+// Protect the complete reproduction section in each inventory, including its counting rules.
+const reproductions = new Map([
+  [
+    "docs/R187-TSL-MATH-UTILITIES.md",
+    /^## Reproduce the denominator\n\n[^\n]+\n\n```js\n[\s\S]*?^```$/m,
+  ],
+  [
+    "docs/R187-TSL-ACCESSORS.md",
+    /^## Counting and verification\n(?:\n[^\n]+\n){3}\n```js\n[\s\S]*?^```$/m,
+  ],
+]);
 const referenceDefinition =
   /^\[([A-Za-z][\w-]*)\]: ([A-Za-z0-9_./-]+(?:#[A-Za-z0-9_.-]+)?|#[A-Za-z0-9_.-]+)$/gm;
 const unfamiliarMarkdown =
@@ -20,6 +27,7 @@ const ledgers = new Set(
     "SHADER-ADDONS",
     "TEXTURES",
     "TSL-COMPUTE",
+    "TSL-ACCESSORS",
     "TSL-MATH-UTILITIES",
   ].map((name) => `docs/R187-${name}.md`),
 );
@@ -39,8 +47,11 @@ export function proseLedgerPaths(raw, read) {
     // Restrict both revisions to prose. Guide examples, fenced/indented code,
     // raw HTML, and unfamiliar markup stay on the full suite.
     const revisions = [read(path, "HEAD^1"), read(path, "HEAD")];
-    if (path === inventory) {
-      const [before, after] = revisions.map(inventoryMarkdown);
+    const reproduction = reproductions.get(path);
+    if (reproduction) {
+      const [before, after] = revisions.map((text) =>
+        inventoryMarkdown(text, reproduction),
+      );
       if (
         !before.eligible ||
         !after.eligible ||
@@ -55,7 +66,7 @@ export function proseLedgerPaths(raw, read) {
 }
 
 /** Recognizes the inventory's prose, immutable program and simple local reference syntax. */
-function inventoryMarkdown(text) {
+function inventoryMarkdown(text, reproduction) {
   const program = text.match(reproduction)?.[0];
   const definitions = [];
   const prose = text
@@ -91,8 +102,11 @@ function inventoryMarkdown(text) {
 }
 
 /** Resolves fixture uses and checks every declared local destination, including unused evidence. */
-function inventoryDestinations(text) {
-  const { eligible, definitions, labels } = inventoryMarkdown(text);
+function inventoryDestinations(text, reproduction) {
+  const { eligible, definitions, labels } = inventoryMarkdown(
+    text,
+    reproduction,
+  );
   if (eligible) {
     const lookup = new Map(definitions);
     if (lookup.size !== definitions.length)
@@ -109,10 +123,13 @@ export function checkLedgerLinks(file, text, root = process.cwd()) {
     text.matchAll(/\]\(([^)]+)\)/g),
     (match) => match[1],
   );
-  const references =
-    resolve(file) === resolve(root, inventory)
-      ? inventoryDestinations(text)
-      : [];
+  const ledgerPath = relative(resolve(root), resolve(file))
+    .split(sep)
+    .join("/");
+  const reproduction = reproductions.get(ledgerPath);
+  const references = reproduction
+    ? inventoryDestinations(text, reproduction)
+    : [];
   for (const href of [...inline, ...references]) {
     if (/^https?:\/\//.test(href)) continue;
     const [path, fragment] = decodeURIComponent(href).split("#");
