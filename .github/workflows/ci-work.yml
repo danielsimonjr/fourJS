@@ -38,14 +38,21 @@ permissions:
 jobs:
   scope:
     name: Identify prose-only parity updates
-    # Known implementation and Actions dependency branches queue full verification
-    # immediately. Ledger-named branches retain content-based classification.
+    # Queue full verification immediately for implementation and dependency branches.
+    # Dependabot appends a changing hash to Bun group refs. Match its own PR and
+    # group announcement as well, so unrelated branches retain content classification.
     if: >-
       github.event_name == 'pull_request' && !inputs.release_verification &&
       github.event.pull_request.changed_files <= 8 &&
       (contains(github.head_ref, 'ledger') ||
       (!startsWith(github.head_ref, 'parity/') && !startsWith(github.head_ref, 'ci/') &&
-      !startsWith(github.head_ref, 'perf/') && !startsWith(github.head_ref, 'dependabot/github_actions/')))
+      !startsWith(github.head_ref, 'perf/') && !startsWith(github.head_ref, 'dependabot/github_actions/') &&
+      !(github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      ((startsWith(github.head_ref, 'dependabot/bun/dev-dependencies-') &&
+      startsWith(github.event.pull_request.body, 'Bumps the dev-dependencies group with ')) ||
+      (startsWith(github.head_ref, 'dependabot/bun/production-dependencies-') &&
+      startsWith(github.event.pull_request.body, 'Bumps the production-dependencies group with '))))))
     runs-on: ubuntu-slim
     timeout-minutes: 5
     outputs:
