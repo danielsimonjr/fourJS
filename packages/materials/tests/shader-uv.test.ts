@@ -7,6 +7,7 @@ import {
   rotateShaderUv,
   shaderCoordinateRandom,
   shaderChecker,
+  shaderShapeCircle,
   rotateShaderPosition,
   spherizeShaderUv,
   spriteSheetShaderUv,
@@ -196,4 +197,23 @@ it("serializes the checker and only reads mesh UVs when coordinates are omitted"
     ).toBe(!custom);
     expect(JSON.parse(JSON.stringify(graph))).toEqual(graph);
   }
+});
+
+it("uses a derivative only for a multisampled coverage mask", () => {
+  for (const [coverage, samples, soft] of [
+    [false, 4, false],
+    [true, 1, false],
+    [true, 4, true],
+  ] as const) {
+    const graph = new ShaderGraphBuilder("surface");
+    const mask = shaderShapeCircle(graph, undefined, {
+      alphaToCoverage: coverage,
+      samples,
+    });
+    graph.output.color = graph.vec4(mask, mask, mask, 1);
+    expect(graph.typeOf(mask)).toBe("float");
+    expect(JSON.stringify(graph.graph()).includes('"fwidth"')).toBe(soft);
+  }
+  const graph = new ShaderGraphBuilder("surface");
+  expect(() => shaderShapeCircle(graph, graph.constant(1))).toThrow(/vec2/);
 });

@@ -326,6 +326,8 @@ Use `depthSafeShaderUv` when a displaced screen texture sample could show an obj
 
 Use `rotateShaderUv` and `spherizeShaderUv` to transform two-dimensional shader coordinates around a pivot. Both default to the center of the unit square. `spriteSheetShaderUv` wraps signed frame indices over a grid in top-row-first order. `equirectShaderUv` and `equirectShaderDirection` convert between unit directions and panorama coordinates with +X at the center.
 
+`shaderShapeCircle(builder, uv, { alphaToCoverage, samples })` returns a scalar mask for a circle inscribed in the unit UV square. The default uses the mesh UV and includes points exactly on the radius. Pass the material's coverage flag and render target sample count when building a graph for a multisampled draw. The softened edge then follows the screen-space change of squared radius. [Rendering comparison](../../tests/browser/fixtures/shader-circle-page.mjs)
+
 For unit-interval shaping, `shaderParabola` controls the peak with a power, `shaderGain` adjusts contrast about the midpoint, and `shaderPowerCurve` accepts asymmetric positive powers. `shaderSinc` evaluates the phase-shifted sinc and guards the peak against division by zero.
 
 Use `rotateShaderPosition(builder, point, rotation, order)` for rotations about the origin. Pass a scalar angle for 2D points or three Euler angles for 3D points. Angles are in radians and the default order is `XYZ`.

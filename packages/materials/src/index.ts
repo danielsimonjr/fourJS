@@ -270,6 +270,7 @@ export {
   shaderCoordinateRandom,
   spriteSheetShaderUv,
   shaderChecker,
+  shaderShapeCircle,
   equirectShaderUv,
   equirectShaderDirection,
   interleavedGradientNoise,

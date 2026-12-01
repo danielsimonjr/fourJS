@@ -51,6 +51,45 @@ export function registerTextureUploadTest(): void {
     expect(rows).toHaveLength(23);
     expect(rows.filter((row) => !(row.difference < 0.001))).toEqual([]);
   });
+  test("shapeCircle matches r187 and independent hard, derivative and resolved coverage edges", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "shader-circle-page.mjs",
+      "[data-shader-circle=ready]",
+    );
+    const { supportsFour, rows } = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            circleProbe(gpu: boolean): Promise<{
+              supportsFour: boolean;
+              rows: {
+                samples: number;
+                coverage: boolean;
+                applyMask: boolean;
+                coord: number[];
+                oracleError: number;
+                pairError: number;
+                partial: number;
+                covered: number;
+              }[];
+            }>;
+          }
+        ).circleProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(rows).toHaveLength(supportsFour ? 14 : 8);
+    for (const row of rows) {
+      expect(row.pairError, JSON.stringify(row)).toBe(0);
+      expect(row.oracleError, JSON.stringify(row)).toBe(0);
+      expect(row.covered).toBeGreaterThan(200);
+      if (row.coverage && row.samples > 1)
+        expect(row.partial).toBeGreaterThan(8);
+      else expect(row.partial).toBe(0);
+    }
+  });
   test("procedural checker at default, signed and boundary UVs matches r187 and integer parity", async ({
     page,
   }, info) => {
