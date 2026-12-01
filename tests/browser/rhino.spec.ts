@@ -1,16 +1,17 @@
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { resolveWorldTransforms } from "@fourjs/scene";
-import type { Line, Light, RectAreaLight, SpotLight } from "three";
+import type { Line, Light, Mesh, RectAreaLight, SpotLight } from "three";
 import { createRhinoLoader } from "../../packages/assets/src/rhino.js";
-import { rhinoSceneFixture } from "../../packages/assets/tests/rhino-scene-fixture.js";
+import {
+  initRhino,
+  rhinoSceneFixture,
+} from "../../packages/assets/tests/rhino-scene-fixture.js";
 import { instantiateRhino } from "../../packages/fourjs/src/rhino.js";
 
-test("matches r187 Rhino curve segments, block placements and world lights", async ({
-  page,
-}) => {
-  const { codec, bytes } = await rhinoSceneFixture(undefined, true);
+async function serveRhinoReference(page: Page, bytes: ArrayBuffer) {
   const modules = createRequire(import.meta.url),
     build = dirname(modules.resolve("three"));
   const codecPath = dirname(
@@ -59,6 +60,13 @@ test("matches r187 Rhino curve segments, block placements and world lights", asy
       : route.fulfill({ status: 404 });
   });
   await page.goto("http://rhino.test/");
+}
+
+test("matches r187 Rhino curve segments, block placements and world lights", async ({
+  page,
+}) => {
+  const { codec, bytes } = await rhinoSceneFixture(undefined, true);
+  await serveRhinoReference(page, bytes);
   const reference = await page.evaluate(async () => {
     const modulePath = "/3DMLoader.js";
     const { Rhino3dmLoader } = (await import(
@@ -204,5 +212,59 @@ test("matches r187 Rhino curve segments, block placements and world lights", asy
     }
   } finally {
     instance.dispose();
+  }
+});
+
+test("matches r187 Rhino creased SubD display vertices, normals and triangle indices at three levels", async ({
+  page,
+}) => {
+  const bytes = Uint8Array.from(
+    readFileSync(
+      new URL(
+        "../../packages/assets/tests/fixtures/rhino/subd_creases.3dm",
+        import.meta.url,
+      ),
+    ),
+  ).buffer;
+  const codec = await initRhino();
+  await serveRhinoReference(page, bytes);
+  for (const level of [0, 1, 3]) {
+    const expected = await page.evaluate(async (level) => {
+      const path = "/3DMLoader.js";
+      const { Rhino3dmLoader } = (await import(
+        path
+      )) as typeof import("three/examples/jsm/loaders/3DMLoader.js");
+      const loader = new Rhino3dmLoader()
+        .setLibraryPath("/codec/")
+        .setWorkerLimit(1);
+      loader.setSubdivisionLevel(level);
+      try {
+        const scene = await loader.loadAsync("/model.3dm");
+        const mesh = scene.getObjectByProperty("isMesh", true) as Mesh;
+        return {
+          positions: Array.from(mesh.geometry.getAttribute("position").array),
+          normals: Array.from(mesh.geometry.getAttribute("normal").array),
+          indices: Array.from(mesh.geometry.index!.array),
+        };
+      } finally {
+        loader.dispose();
+      }
+    }, level);
+    const app = instantiateRhino(
+      createRhinoLoader(
+        codec,
+        level === 3 ? {} : { subdivisionLevel: level },
+      ).parse(bytes),
+    );
+    try {
+      expect(app.meshes).toHaveLength(1);
+      const g = app.meshes[0].geometry;
+      expect(expected.indices.length).toBe(36 * 4 ** level);
+      expect(Array.from(g.indices!)).toEqual(expected.indices);
+      expect(Array.from(g.positions)).toEqual(expected.positions);
+      expect(Array.from(g.normals!)).toEqual(expected.normals);
+    } finally {
+      app.dispose();
+    }
   }
 });

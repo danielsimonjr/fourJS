@@ -12,3 +12,5 @@ imports retain authored fog names and convert packed colors to linear RGB.
 
 Native scene copies share material and texture assets by design. r187 clones
 a scene's override material and texture wrappers. Native scene documents store fog, ambient color, all three background modes, environment lighting, and material overrides. Background and environment rotations preserve authored Euler order and revolutions. Materials and textures resolve from the supplied resource catalogs. [Round-trip and r187 comparisons](../packages/fourjs/tests/scene-render-state.test.mjs)
+
+For authored materials, the four operations in r187 `nodes/fog/Fog.js` are available as typed shader graph helpers. The range and density factors take forward camera depth. Exponential height fog also takes the fragment's world Y and a height threshold. The color mix preserves alpha. A three-pixel scanline crosses the threshold while both the camera and the mesh move. [WebGL2 and WebGPU comparison with r187 TSL](../tests/browser/fixtures/shader-height-fog-page.mjs)

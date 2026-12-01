@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import rhino3dm from "rhino3dm";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { createRhinoLoader } from "../src/index.js";
 import { rhinoSceneFixture } from "./rhino-scene-fixture.js";
 const bytes = Uint8Array.from(
@@ -183,5 +183,39 @@ it("charges world light numeric components against the model decode limit", () =
   } finally {
     const handle = doc as unknown as { delete(): void };
     for (const h of [light, attrs, table, doc]) handle.delete.call(h);
+  }
+});
+
+it("preflights SubD growth before refinement and mesh allocation, then reuses the decoder", () => {
+  const bytes = Uint8Array.from(
+    readFileSync(new URL("./fixtures/rhino/subd_creases.3dm", import.meta.url)),
+  ).buffer;
+  const subdivide = vi.spyOn(codec.SubD.prototype, "subdivide");
+  const mesh = vi.spyOn(codec.Mesh, "createFromSubDControlNet");
+  try {
+    for (const value of [-1, 0.5, Infinity])
+      expect(() =>
+        createRhinoLoader(codec, { subdivisionLevel: value }),
+      ).toThrow(/subdivisionLevel/);
+    for (const level of [0, 3, 64]) {
+      expect(() =>
+        createRhinoLoader(codec, {
+          subdivisionLevel: level,
+          maximumDecodedBytes: 100,
+        }).parse(bytes),
+      ).toThrow(/SubD.*maximumDecodedBytes/);
+    }
+    expect(subdivide).not.toHaveBeenCalled();
+    expect(mesh).not.toHaveBeenCalled();
+    const cage = createRhinoLoader(codec, { subdivisionLevel: 0 }).parse(bytes);
+    expect(cage.objects[0].primitives[0].indices).toHaveLength(36);
+    expect(subdivide).not.toHaveBeenCalled();
+    const refined = createRhinoLoader(codec).parse(bytes);
+    expect(refined.skipped).toEqual([]);
+    expect(refined.objects[0].primitives[0].indices).toHaveLength(2304);
+    expect(subdivide).toHaveBeenCalledWith(3);
+  } finally {
+    mesh.mockRestore();
+    subdivide.mockRestore();
   }
 });

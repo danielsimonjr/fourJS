@@ -1,5 +1,5 @@
 import { readBoundedBytes } from "./bounded-body.js";
-import type { Mesh, PointCloud, RhinoModule } from "rhino3dm";
+import type { Mesh, PointCloud, RhinoModule, SubD } from "rhino3dm";
 import { FourError } from "@fourjs/core";
 import { readRhinoLight, type RhinoLight } from "./rhino-light.js";
 export type { RhinoLight } from "./rhino-light.js";
@@ -63,12 +63,34 @@ function invalid(message: string): never {
   });
 }
 
-/** Loads OpenNURBS world lights, curves, meshes, points, block placements and stored Brep or extrusion display meshes. */
+/** Native display mesh settings for a 3DM document. */
+export interface RhinoLoaderOptions extends Pick<
+  MeshLoaderOptions,
+  "maximumBytes" | "maximumDecodedBytes"
+> {
+  /** Catmull-Clark steps before creating a SubD display mesh. Zero displays the authored cage. Defaults to three. */
+  readonly subdivisionLevel?: number;
+}
+
+// rhino3dm 8.35 implements these operations but omits their runtime arguments
+// and face iterator from its TypeScript declarations.
+interface SubDFaceIterator {
+  count: number;
+  first(): { edgeCount: number };
+  next(): { edgeCount: number };
+}
+
+/** Loads OpenNURBS world lights, curves, meshes, points, subdivided control nets, block placements and stored Brep or extrusion display meshes. */
 export function createRhinoLoader(
   codec: RhinoModule,
-  options: Pick<MeshLoaderOptions, "maximumBytes" | "maximumDecodedBytes"> = {},
+  options: RhinoLoaderOptions = {},
 ): AssetLoader<RhinoAsset> & { parse(buffer: ArrayBuffer): RhinoAsset } {
   const limits = meshLoaderSettings(options, "Rhino");
+  const subdivisionLevel = options.subdivisionLevel ?? 3;
+  if (!Number.isSafeInteger(subdivisionLevel) || subdivisionLevel < 0)
+    throw new RangeError(
+      "Rhino subdivisionLevel must be a nonnegative safe integer.",
+    );
   const lightComponents = {
     point: 7,
     directional: 10,
@@ -104,6 +126,46 @@ export function createRhinoLoader(
         if (!Number.isSafeInteger(count) || count < 0 || count > remaining)
           invalid("3DM exceeds maximumDecodedBytes.");
         remaining -= count;
+      }
+      function subdDisplayMesh(source: SubD): Mesh | null {
+        const subd = source as SubD & {
+          faces(): SubDFaceIterator;
+          subdivide(level: number): boolean;
+        };
+        // One quad per original face corner after the first Catmull-Clark
+        // step, then four per quad. At level zero an n-gon can fan into n
+        // triangles. Each fully split triangle stores three positions, three
+        // normals and three indices. The actual output is charged by primitive().
+        const trianglesPerCorner =
+          subdivisionLevel === 0 ? 1 : 2 * 4 ** (subdivisionLevel - 1);
+        const bytesPerTriangle =
+          3 * (3 + 3 + 1) * Float32Array.BYTES_PER_ELEMENT;
+        const maximumCorners = Math.floor(
+          remaining / (bytesPerTriangle * trianglesPerCorner),
+        );
+        const corners = withHandle(subd.faces(), (faces) => {
+          let count = 0;
+          for (let i = 0; i < faces.count; i++) {
+            const face = i === 0 ? faces.first() : faces.next();
+            const n = withHandle(face, (f) => f.edgeCount);
+            if (!Number.isSafeInteger(n) || n < 3)
+              invalid("Invalid 3DM SubD face.");
+            count += n;
+            if (count > maximumCorners)
+              invalid("3DM SubD refinement exceeds maximumDecodedBytes.");
+          }
+          return count;
+        });
+        if (corners === 0) return null;
+        if (subdivisionLevel > 0 && !subd.subdivide(subdivisionLevel))
+          invalid("Could not refine 3DM SubD.");
+        const factory = codec.Mesh as unknown as {
+          createFromSubDControlNet(
+            s: SubD,
+            includeTextureCoordinates: boolean,
+          ): Mesh | null;
+        };
+        return factory.createFromSubDControlNet(subd, false);
       }
       function primitive(
         source: Mesh | PointCloud,
@@ -248,6 +310,9 @@ export function createRhinoLoader(
                         mode: "points",
                         positions: new Float32Array(g.location),
                       });
+                    } else if (g instanceof codec.SubD) {
+                      const mesh = subdDisplayMesh(g);
+                      if (mesh) withHandle(mesh, append);
                     } else if (g instanceof codec.Extrusion) {
                       const cached = g.getMesh(codec.MeshType.Any);
                       if (cached) withHandle(cached, append);

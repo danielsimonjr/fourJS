@@ -2846,6 +2846,8 @@ gets read as history and never actioned. None is urgent; none blocks anything.
 
 ## Done
 
+- 2026-12-01 — Compared creased Rhino SubD display meshes with r187 at three levels. Added contrast-adaptive sharpening and verified rolled spotlight images and rectangular beams on both renderers. [Rhino comparison](tests/browser/rhino.spec.ts) · [Renderer comparisons](tests/browser/fixtures/cube-background-check.ts)
+
 - 2026-12-01 — Verified per-node animation clips, color morphs and fog across Three Object JSON round trips. The writer also preserves shared background and environment textures. r187 reloads exercise a reflective mesh and sky under independent rotations. [Animation and morphs](docs/guides/three-animation-clips.md) · [Environment fixture](tests/browser/fixtures/three-scene-environment-page.ts)
 
 
@@ -3196,3 +3198,5 @@ gets read as history and never actioned. None is urgent; none blocks anything.
 - 2026-12-01 — Compared custom direct, indirect and finish hooks against a Three.js r187 LightingModel subclass for seven scene configurations on both renderers. [Pixel comparison](tests/browser/fixtures/surface-lighting-model-page.mjs)
 
 - 2026-12-01 — Compared moving, resized, disabled and rotated rectangle-light frames and separate point and spot inputs to an r187 lighting model with an unchanged inset surface. [Pixel fixture](tests/browser/fixtures/surface-area-lighting-page.mjs)
+
+- 2026-12-01 — Mapped the 293 public r187 TSL names outside the four named inventories to their declaring source families and added a reproducible test-reference audit. [Inventory](docs/R187-TSL-ENTRYPOINT.md)

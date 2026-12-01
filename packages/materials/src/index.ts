@@ -289,3 +289,10 @@ export {
   shaderNormalFromDepth,
   shaderIsBackgroundDepth,
 } from "./shader-projection.js";
+
+export {
+  shaderRangeFogFactor,
+  shaderDensityFogFactor,
+  shaderExponentialHeightFogFactor,
+  shaderFog,
+} from "./shader-fog.js";
