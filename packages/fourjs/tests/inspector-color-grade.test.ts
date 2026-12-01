@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import {
+  ParameterInspector,
   ColorGradingInspector,
   type InspectorGradeStage,
 } from "../src/diagnostics.js";
@@ -326,4 +327,18 @@ it("edits normalized curve points per channel, preserves their order and resets 
   ]);
   expect(inspector.stages[0].enabled).toBe(false);
   inspector.dispose();
+});
+
+it("removes a failed custom editor mount without detaching its sibling controls", () => {
+  const host = new Element(),
+    panel = new ParameterInspector(host, "Editor");
+  panel.addAction("Existing action", () => {});
+  const original = host.children[0].children.slice();
+  expect(() =>
+    panel.addCustom(() => {
+      throw new Error("mount failed");
+    }),
+  ).toThrow("mount failed");
+  expect(host.children[0].children).toEqual(original);
+  panel.dispose();
 });

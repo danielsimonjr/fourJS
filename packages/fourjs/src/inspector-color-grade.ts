@@ -325,7 +325,6 @@ export class ColorGradingInspector {
               curves: { ...current.curves!, [channel]: points },
             });
           },
-          () => this.#controls(),
         );
       const move = (j: number) => {
         const next = this.#stages.slice();

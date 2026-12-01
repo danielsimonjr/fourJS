@@ -25,6 +25,7 @@ import { HueModule } from "three/addons/inspector/extensions/color-grading/modul
 import { ContrastModule } from "three/addons/inspector/extensions/color-grading/modules/ContrastModule.js";
 import { SaturationModule } from "three/addons/inspector/extensions/color-grading/modules/SaturationModule.js";
 import { VibranceModule } from "three/addons/inspector/extensions/color-grading/modules/VibranceModule.js";
+import { CurveEditor } from "three/addons/inspector/extensions/color-grading/CurveEditor.js";
 import { CurvesModule } from "three/addons/inspector/extensions/color-grading/modules/CurvesModule.js";
 import { ColorWheelModule } from "three/addons/inspector/extensions/color-grading/modules/ColorWheelModule.js";
 const classes = {
@@ -226,4 +227,27 @@ window.inspectGradeProbe = async (gpu) => {
     mat.dispose();
     three.dispose();
   }
+};
+
+window.mountCurveEditors = () => {
+  const wrap = document.createElement("div");
+  wrap.style.cssText = "display:flex;align-items:flex-start;gap:40px";
+  const boxes = ["native-curve", "r187-curve"].map((id) => {
+    const element = document.createElement("section");
+    element.id = id;
+    element.style.width = "256px";
+    wrap.appendChild(element);
+    return element;
+  });
+  document.body.appendChild(wrap);
+  const grade = new ColorGradingInspector(boxes[0], [{ kind: "curves" }], 5);
+  const reference = new CurveEditor();
+  boxes[1].appendChild(reference.domElement);
+  window.curveEditorState = () => [
+    grade.stages[0].curves.rgb,
+    reference.getCurves().rgb,
+  ];
+  window.resizeCurveEditors = (width) => {
+    for (const box of boxes) box.style.width = width + "px";
+  };
 };

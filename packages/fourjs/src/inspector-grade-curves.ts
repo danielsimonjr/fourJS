@@ -1,6 +1,7 @@
 import type { ColorRGB } from "@fourjs/math";
-import type { ParameterInspector } from "./inspector-parameters.js";
+import { ParameterInspector } from "./inspector-parameters.js";
 
+import { mountCurveCanvas } from "./inspector-curve-canvas.js";
 const channels = ["rgb", "red", "green", "blue"] as const;
 export type InspectorCurveChannel = (typeof channels)[number];
 /** Normalized input and output for a grading curve. Points are sorted by increasing input. */
@@ -116,7 +117,6 @@ export function addGradeCurveControls(
   channel: InspectorCurveChannel,
   select: (channel: InspectorCurveChannel) => void,
   write: (points: EditableGradeCurves[InspectorCurveChannel]) => void,
-  rebuild: () => void,
 ) {
   panel.addChoice(
     "Curve channel",
@@ -129,53 +129,70 @@ export function addGradeCurveControls(
     () => channel,
     select,
   );
-  let points = curves[channel];
-  const update = (next: typeof points) => {
-    write(next);
-    points = next;
-  };
-  const range = { min: 0, max: 1, step: 0.001 };
-  points.forEach((_, i) => {
-    panel.addNumber(
-      "Input " + (i + 1),
-      () => points[i].x,
-      (x) => {
-        if (x > (points[i - 1]?.x ?? -1) && x < (points[i + 1]?.x ?? 2)) {
-          update(points.map((p, j) => (i === j ? { ...p, x } : p)));
-        }
-      },
-      range,
+  panel.addCustom((host) => {
+    let points = curves[channel];
+    let fields: ParameterInspector;
+    const update = (next: typeof points) => {
+      write(next);
+      const resized = next.length !== points.length;
+      points = next;
+      if (resized) buildFields();
+      else fields.refresh();
+      plot?.draw();
+    };
+    const plot = mountCurveCanvas(
+      host,
+      channel,
+      () => points,
+      compileCurve,
+      update,
     );
-    panel.addNumber(
-      "Output " + (i + 1),
-      () => points[i].y,
-      (y) => {
-        update(points.map((p, j) => (i === j ? { ...p, y } : p)));
-      },
-      range,
-    );
-    if (points.length > 1)
-      panel.addAction("Remove point " + (i + 1), () => {
-        update(points.filter((_, j) => j !== i));
-        rebuild();
+    function buildFields() {
+      fields?.dispose();
+      fields = new ParameterInspector(host, "Control points");
+      const range = { min: 0, max: 1, step: 0.001 };
+      points.forEach((_, i) => {
+        fields.addNumber(
+          "Input " + (i + 1),
+          () => points[i].x,
+          (x) => {
+            if (x > (points[i - 1]?.x ?? -1) && x < (points[i + 1]?.x ?? 2))
+              update(points.map((p, j) => (i === j ? { ...p, x } : p)));
+          },
+          range,
+        );
+        fields.addNumber(
+          "Output " + (i + 1),
+          () => points[i].y,
+          (y) => update(points.map((p, j) => (i === j ? { ...p, y } : p))),
+          range,
+        );
+        if (i > 0 && i < points.length - 1)
+          fields.addAction("Remove point " + (i + 1), () =>
+            update(points.filter((_, j) => i !== j)),
+          );
       });
-  });
-  panel.addAction("Add point", () => {
-    // Insert in the widest available interval, including any space beyond the end knots.
-    const boundaries = [0, ...points.map((p) => p.x), 1];
-    let widest = 0;
-    for (let i = 1; i < boundaries.length - 1; i++)
-      if (
-        boundaries[i + 1] - boundaries[i] >
-        boundaries[widest + 1] - boundaries[widest]
-      )
-        widest = i;
-    const x = (boundaries[widest] + boundaries[widest + 1]) / 2;
-    update([
-      ...points.slice(0, widest),
-      { x, y: compileCurve(points)(x) },
-      ...points.slice(widest),
-    ]);
-    rebuild();
+      fields.addAction("Add point", () => {
+        const boundaries = [0, ...points.map((p) => p.x), 1];
+        let widest = 0;
+        for (let i = 1; i < boundaries.length - 1; i++)
+          if (
+            boundaries[i + 1] - boundaries[i] >
+            boundaries[widest + 1] - boundaries[widest]
+          )
+            widest = i;
+        const x = (boundaries[widest] + boundaries[widest + 1]) / 2;
+        update([
+          ...points.slice(0, widest),
+          { x, y: compileCurve(points)(x) },
+          ...points.slice(widest),
+        ]);
+      });
+    }
+    buildFields();
+    return () => {
+      plot?.dispose();
+      fields.dispose();
+    };
   });
 }
