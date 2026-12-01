@@ -110,7 +110,10 @@ export {
   shaderDefineKey,
   specializeShaderGraph,
 } from "./shader-graph.js";
-export { ShaderStorageBuffer } from "./shader-storage.js";
+export {
+  ShaderStorageBuffer,
+  createShaderComponentArray,
+} from "./shader-storage.js";
 export type {
   SpriteMaterialOptions,
   SpriteTexture,

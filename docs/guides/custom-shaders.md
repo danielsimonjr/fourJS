@@ -231,11 +231,14 @@ collects nothing and pays nothing.
 
 ## Storage buffers (§82, WebGPU only)
 
-`builder.storage(name, "float" | "vec2" | "vec4", count, index)` reads one
-element of a read-only storage buffer; the index is a float node, truncated
-and clamped to `[0, count - 1]`, so a read never leaves the allocation. Bind
-data with `material.setStorage(name, new ShaderStorageBuffer(type, count))`,
-write `buffer.data` in place and call `markUpdated()` to re-upload. At most
+`builder.storage(name, type, count, index)` reads one element. Use `float`,
+`int`, `uint` or a two-, three- or four-component vector of one of those
+types. The float index is truncated and clamped to `[0, count - 1]`. Bind
+a `ShaderStorageBuffer(type, count)` with `material.setStorage(name, buffer)`.
+Write tightly packed components to `buffer.data` and call `markUpdated()` to
+upload them. Signed and unsigned integer buffers preserve all 32 bits. Each
+three-component vector occupies four words in a GPU compute buffer bound to
+the same graph. At most
 `MAX_SHADER_GRAPH_STORAGE = 4` buffers of at most 65,536 elements; fragment
 stage and `"surface"` domain only. WebGL 2 has no storage buffers: the GLSL
 emitter refuses such a graph (one development warning, draws skipped, never an

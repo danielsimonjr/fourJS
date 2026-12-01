@@ -2,6 +2,8 @@ import * as T from "three/webgpu";
 import {
   batchColor,
   batchIndirectIndex,
+  drawIndex,
+  instanceIndex,
   float,
   normalLocal,
   positionLocal,
@@ -88,6 +90,12 @@ window.shaderBatchProbe = async (gpu, omitMultiDraw) => {
     b.vec4(values.tangent.normalize().multiply(0.4).add(0.5), 1),
     b.vertexColor(),
     b.vertexColor().multiply(values.color),
+    b.vec4(
+      b.packed("uintToFloat", values.drawIndex).add(1).divide(4),
+      0.25,
+      0.5,
+      1,
+    ),
   ];
   const referenceValues = [
     batchColor,
@@ -97,6 +105,14 @@ window.shaderBatchProbe = async (gpu, omitMultiDraw) => {
     vec4(varying(tangentLocal).normalize().mul(0.4).add(0.5), 1),
     vertexColor(),
     vertexColor().mul(batchColor),
+    vec4(
+      float(gpu ? instanceIndex : drawIndex)
+        .add(1)
+        .div(4),
+      0.25,
+      0.5,
+      1,
+    ),
   ];
   b.output.color = nativeValues.reduce((e, x, i) =>
     i ? mode.compare("==", i).choose(x, e) : x,

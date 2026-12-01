@@ -111,6 +111,14 @@ export type ShaderMaterialMember =
   | "lineDashOffset"
   | "pointSize";
 
+/** Derived terms used by the physical lighting model after material factors and maps have been evaluated. */
+export type ShaderPhysicalTerm =
+  | "diffuseContribution"
+  | "diffuseRoughness"
+  | "specularColor"
+  | "specularColorBlended"
+  | "specularF90";
+
 type Slot =
   StandardTextureSlot | "lightMap" | "alphaMap" | "specularMap" | "bumpMap";
 type Read = (draw: ShaderDrawContext) => number | ArrayLike<number>;
@@ -144,6 +152,33 @@ export class ShaderMaterialProperties {
     }
     return expression;
   }
+  /** Evaluate a derived physical shading term from the current material, textures and UV transforms. */
+  readPhysical(term: ShaderPhysicalTerm): ShaderExpression {
+    switch (term) {
+      case "diffuseContribution":
+        return this.read("color").multiply(this.read("metalness").oneMinus());
+      case "diffuseRoughness":
+        return this.read("diffuseRoughness").saturate();
+      case "specularColor": {
+        const ior = this.read("ior");
+        const reflectance = ior.subtract(1).divide(ior.add(1)).pow(2);
+        return this.read("specularColor")
+          .multiply(reflectance)
+          .min(1)
+          .multiply(this.read("specularIntensity"));
+      }
+      case "specularColorBlended":
+        return this.readPhysical("specularColor").mix(
+          this.read("color"),
+          this.read("metalness"),
+        );
+      case "specularF90":
+        return this.read("specularIntensity").mix(1, this.read("metalness"));
+      default:
+        throw new RangeError("Unknown physical shading term: " + String(term));
+    }
+  }
+
   #uniform(key: string, type: ShaderFloatType, value: Read) {
     const name = "material_" + key;
     this.#uniforms.set(name, value);
