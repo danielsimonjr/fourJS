@@ -1,4 +1,8 @@
 import {
+  referenceOverloadColor,
+  nativeOverloadColor,
+} from "./shader-overload-reference.mjs";
+import {
   interleavedGradientNoise as nativeGradientNoise,
   vogelDiskSample as nativeDiskSample,
   shaderLuminance,
@@ -158,6 +162,8 @@ async function probe(
     | "mix-endpoints"
     | "hyperbolic"
     | "inverse-hyperbolic"
+    | "overloads"
+    | "overload-conversions"
     | "curves"
     | "distort"
     | "atlas"
@@ -449,6 +455,11 @@ async function probe(
       vectorMixElement(t, 0.75, 0.25),
     );
   }
+  if (runtimeSelect === "overloads" || runtimeSelect === "overload-conversions")
+    mat.fragmentNode = referenceOverloadColor(
+      gate,
+      runtimeSelect === "overload-conversions",
+    );
   if (runtimeSelect === "curves") {
     const x = uv().x.sub(0.125),
       k = gate.add(2);
@@ -837,6 +848,14 @@ async function probe(
           b.mix(0.75, 0.25, t),
         );
       }
+      if (
+        runtimeSelect === "overloads" ||
+        runtimeSelect === "overload-conversions"
+      )
+        b.output.color = nativeOverloadColor(
+          b,
+          runtimeSelect === "overload-conversions",
+        );
       if (runtimeSelect === "curves") {
         const x = b.uv().swizzle("x").subtract(0.125),
           k = b.uniform("gate", "float").add(2);

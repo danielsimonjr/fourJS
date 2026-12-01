@@ -1359,6 +1359,20 @@ export function registerCubeBackgroundTest(): void {
       expect(new Set(actual).size).toBeGreaterThan(4);
     }
   });
+  test("overload selection, argument conversions and declaration-order ties match r187", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "shader-mat2-page.ts", "[data-shader-mat2='ready']");
+    for (const mode of ["overloads", "overload-conversions"] as const) {
+      const frames = await page.evaluate(
+        ({ gpu, mode }) => window.shaderMat2Probe(gpu, mode),
+        { gpu: info.project.name === "webgpu", mode },
+      );
+      for (const { actual, expected } of frames)
+        expect(actual).toEqual(expected);
+      expect(new Set(frames[0].actual).size).toBeGreaterThan(4);
+    }
+  });
   test("four shaping curves match r187 MathUtils across the gain midpoint and sinc peak", async ({
     page,
   }, info) => {
