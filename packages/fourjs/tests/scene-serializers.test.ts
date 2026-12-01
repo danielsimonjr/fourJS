@@ -1868,6 +1868,9 @@ describe("registerRenderSerializers — defensive reads", () => {
       shadow: { mapSize: 512, bias: 0.01, normalBias: 0.1, near: 0.3, far: 30 },
     });
     const spot = new SpotLight({ castShadow: true, shadow: { mapSize: 256 } });
+    sun.shadow.intensity = 0.25;
+    lamp.shadow.intensity = 0.5;
+    spot.shadow.intensity = 0;
     lamp.decay = 0;
     spot.decay = 1.25;
     setSpotShadowProjection(spot, 0.65, 1.75);
@@ -1881,6 +1884,9 @@ describe("registerRenderSerializers — defensive reads", () => {
     expect(rSun.shadow.cascadeFade).toBe(0.1);
     const rLamp = copy<PointLight>(lamp);
     const rSpot = copy<SpotLight>(spot);
+    expect([rSun, rLamp, rSpot].map((light) => light.shadow.intensity)).toEqual(
+      [0.25, 0.5, 0],
+    );
     expect([
       rSun.shadow.cascades,
       rSun.shadow.cascadeLambda,

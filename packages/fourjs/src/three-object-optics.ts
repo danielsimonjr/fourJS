@@ -165,6 +165,7 @@ function shadow(
     c = record(s.camera);
   const settings = light.shadow;
   settings.bias = -value(s, "bias", 0);
+  settings.intensity = value(s, "intensity", 1);
   settings.normalBias = value(s, "normalBias", 0);
   const size = s.mapSize;
   if (Array.isArray(size) && size.length === 2)

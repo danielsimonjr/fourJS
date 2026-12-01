@@ -189,6 +189,14 @@ export class DirectionalLightShadow {
   #bias: number;
 
   #normalBias: number;
+  #intensity = 1;
+  /** Fraction of the filtered occlusion applied by this light, between zero and one. */
+  get intensity(): number {
+    return this.#intensity;
+  }
+  set intensity(value: number) {
+    this.#intensity = requireUnit("shadow intensity", value);
+  }
 
   #extent: number;
 
@@ -221,6 +229,7 @@ export class DirectionalLightShadow {
   constructor(options: DirectionalLightShadowOptions = {}) {
     this.#mapSize = requireMapSize(options.mapSize ?? DEFAULT_SHADOW_MAP_SIZE);
     this.#bias = requireFinite("shadow bias", options.bias ?? DEFAULT_BIAS);
+    this.intensity = options.intensity ?? 1;
     this.#normalBias = requireNonNegative(
       "shadow normalBias",
       options.normalBias ?? 0,
@@ -412,6 +421,8 @@ export interface DirectionalLightShadowOptions {
   bias?: number;
   /** Initial {@link DirectionalLightShadow.normalBias}. Defaults to `0`. */
   normalBias?: number;
+  /** Initial shadow strength, defaulting to full occlusion. */
+  intensity?: number;
   /** Initial {@link DirectionalLightShadow.extent}. Defaults to `10`. */
   extent?: number;
   /** Initial {@link DirectionalLightShadow.near}. Defaults to `0.1`. */
@@ -985,6 +996,8 @@ export interface PunctualLightShadowOptions {
   bias?: number;
   /** Initial {@link PunctualLightShadow.normalBias}. Defaults to `0.02`. */
   normalBias?: number;
+  /** Initial shadow strength, defaulting to full occlusion. */
+  intensity?: number;
   /** Initial {@link PunctualLightShadow.near}. Defaults to `0.1`. */
   near?: number;
   /** Initial {@link PunctualLightShadow.far}. Defaults to `50`. */
@@ -1020,6 +1033,14 @@ export class PunctualLightShadow {
   #bias: number;
 
   #normalBias: number;
+  #intensity = 1;
+  /** Fraction of the filtered occlusion applied by this light, between zero and one. */
+  get intensity(): number {
+    return this.#intensity;
+  }
+  set intensity(value: number) {
+    this.#intensity = requireUnit("shadow intensity", value);
+  }
 
   #near: number;
 
@@ -1031,6 +1052,7 @@ export class PunctualLightShadow {
       "shadow bias",
       options.bias ?? DEFAULT_PUNCTUAL_BIAS,
     );
+    this.intensity = options.intensity ?? 1;
     this.#normalBias = requireNonNegative(
       "shadow normalBias",
       options.normalBias ?? DEFAULT_PUNCTUAL_NORMAL_BIAS,

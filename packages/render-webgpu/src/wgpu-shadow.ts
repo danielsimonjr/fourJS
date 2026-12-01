@@ -372,7 +372,7 @@ fn sampleExtraSun(k : i32, position : vec3<f32>, n : vec3<f32>) -> f32 {
   let ndc = clip.xyz / clip.w;
   let c = vec3<f32>(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5, ndc.z * 0.5 + 0.5);
   if (any(c < vec3<f32>(0.0)) || any(c > vec3<f32>(1.0))) { return 1.0; }
-  return shadowTileTaps(params.x, c.xy, c.z - params.y);
+  return mix(shadowTileTaps(params.x, c.xy, c.z - params.y), 1.0, lights.atlasRange[k].w);
 }
 
 fn extraSunVisibility(index : i32, first : i32, position : vec3<f32>, n : vec3<f32>) -> f32 {
@@ -421,8 +421,8 @@ fn punctualShadowFactor(index : i32, worldPosition : vec3<f32>, n : vec3<f32>) -
     if (any(c < vec3<f32>(0.0)) || any(c > vec3<f32>(1.0))) {
       return 1.0;
     }
-    return shadowTileTaps(
-      params.x, c.xy, shadowReceiverDepth(lightSpace.w, planes.x, planes.y, params.y));
+    return mix(shadowTileTaps(
+      params.x, c.xy, shadowReceiverDepth(lightSpace.w, planes.x, planes.y, params.y)), 1.0, lights.atlasRange[k].w);
   }
   let d = p - lights.punctualPosition[index].xyz;
   let a = abs(d);
@@ -441,11 +441,11 @@ fn punctualShadowFactor(index : i32, worldPosition : vec3<f32>, n : vec3<f32>) -
   let uv = vec2<f32>(
     dot(d, SHADOW_FACE_RIGHT[face]) / vz * 0.5 + 0.5,
     0.5 - dot(d, SHADOW_FACE_UP[face]) / vz * 0.5);
-  return shadowTileTaps(
-    params.x + f32(face), uv, shadowReceiverDepth(vz, planes.x, planes.y, params.y));
+  return mix(shadowTileTaps(
+    params.x + f32(face), uv, shadowReceiverDepth(vz, planes.x, planes.y, params.y)), 1.0, lights.atlasRange[k].w);
 }
 
-fn shadowFactor(worldPosition : vec3<f32>, n : vec3<f32>) -> f32 {
+fn rawShadowFactor(worldPosition : vec3<f32>, n : vec3<f32>) -> f32 {
   if (lights.info.y > 0.5) {
     return directionalShadowAtlas(worldPosition, n);
   }
@@ -465,6 +465,9 @@ fn shadowFactor(worldPosition : vec3<f32>, n : vec3<f32>) -> f32 {
     }
   }
   return lit / 9.0;
+}
+fn shadowFactor(worldPosition : vec3<f32>, n : vec3<f32>) -> f32 {
+  return mix(rawShadowFactor(worldPosition,n), 1.0, lights.atlasRange[3].z);
 }`;
 
 /** Receiver module used when building shadowed material pipelines. */
@@ -554,10 +557,13 @@ export function writeShadowUniforms(
   const filter = lights.varianceShadows;
   staging[params + 3] = filter?.[0] ?? 0;
   writeShadowAtlasTail(staging, floatBase, lights);
+  const range = floatBase + SHADOW_PUNCTUAL_RANGE_OFFSET / 4;
+  // The four range.z lanes carry minimum variance, solar near, bleed and
+  // primary lightening. Each range.w remains available for its own caster.
+  staging[range + 14] = 1 - lights.shadowIntensity;
   if (filter) {
-    const range = floatBase + SHADOW_PUNCTUAL_RANGE_OFFSET / 4;
     staging[range + 2] = filter[1];
-    staging[range + 3] = filter[2];
+    staging[range + 10] = filter[2];
   }
 }
 

@@ -838,6 +838,9 @@ function readShadowOptions(
   }
   const bias = readFinite(data.bias);
   if (bias !== undefined) options.bias = bias;
+  const strength = readFinite(data.intensity);
+  if (strength !== undefined && strength >= 0 && strength <= 1)
+    options.intensity = strength;
   const normalBias = readFinite(data.normalBias);
   if (normalBias !== undefined && normalBias >= 0) {
     options.normalBias = normalBias;
@@ -913,6 +916,7 @@ function directionalShadowJson(light: DirectionalLight): {
   const pick = (shadow: DirectionalLight["shadow"]) => ({
     mapSize: shadow.mapSize,
     bias: shadow.bias,
+    ...(shadow.intensity === 1 ? {} : { intensity: shadow.intensity }),
     normalBias: shadow.normalBias,
     extent: shadow.extent,
     near: shadow.near,
@@ -934,6 +938,7 @@ function punctualShadowJson(light: PointLight | SpotLight): {
   const pick = (shadow: PointLight["shadow"]) => ({
     mapSize: shadow.mapSize,
     bias: shadow.bias,
+    ...(shadow.intensity === 1 ? {} : { intensity: shadow.intensity }),
     normalBias: shadow.normalBias,
     near: shadow.near,
     far: shadow.far,
@@ -979,6 +984,9 @@ function readPunctualShadowOptions(value: JsonValue | undefined): {
   }
   const bias = readFinite(data.bias);
   if (bias !== undefined) options.bias = bias;
+  const strength = readFinite(data.intensity);
+  if (strength !== undefined && strength >= 0 && strength <= 1)
+    options.intensity = strength;
   const normalBias = readFinite(data.normalBias);
   if (normalBias !== undefined && normalBias >= 0) {
     options.normalBias = normalBias;

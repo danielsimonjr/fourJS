@@ -19,7 +19,7 @@ const moments = `fn filteredShadowVisibility(uv: vec2<f32>, stepSize: vec2<f32>,
   let variance = max(moments.y - moments.x * moments.x, lights.atlasRange[0].z);
   let delta = receiver - moments.x;
   let bound = variance / (variance + delta * delta);
-  let bleed = lights.atlasRange[0].w;
+  let bleed = lights.atlasRange[2].z;
   return clamp((bound - bleed) / (1.0 - bleed), 0.0, 1.0);
 }`;
 

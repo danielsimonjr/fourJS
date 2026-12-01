@@ -177,6 +177,7 @@ export interface DirectionalShadowSource {
 
   /** Offset along the receiver's normal, in metres (§69 "normal-bias"). */
   readonly normalBias: number;
+  readonly intensity?: number;
 
   /**
    * Cascade count `1…4` (W6.3); absent reads as `1`, the pre-W6.3 single
@@ -211,6 +212,7 @@ export interface PunctualShadowSource {
   readonly bias: number;
   /** Offset along the receiver's normal, in metres. */
   readonly normalBias: number;
+  readonly intensity?: number;
   /** Near plane of the perspective maps, metres. */
   readonly near: number;
   /** Far plane of the perspective maps, metres. */
@@ -532,6 +534,8 @@ export interface SceneLights {
 
   /** Normal-space bias, in metres (§69, §40); `0` when nothing casts. */
   shadowNormalBias: number;
+  /** Strength of the primary directional shadow. */
+  shadowIntensity: number;
 
   /**
    * How many cascades the directional light renders: `0` when it does not
@@ -580,7 +584,7 @@ export interface SceneLights {
    */
   readonly shadowPunctualParams: Float32Array;
 
-  /** Per shadow index `k`, four floats: `near`, `far`, `0`, `0`. */
+  /** Per shadow index `k`, four floats: near, far, receiver metadata, and one minus shadow intensity. */
   readonly shadowPunctualRange: Float32Array;
 
   /**
@@ -750,6 +754,7 @@ export function createSceneLights(): SceneLights {
     shadowMapSize: 0,
     shadowBias: 0,
     shadowNormalBias: 0,
+    shadowIntensity: 1,
     shadowCascadeCount: 0,
     shadowCascadeFade: 0,
     shadowCascadeSplits: take(4),
@@ -803,6 +808,7 @@ function clearSceneLights(out: SceneLights): void {
   out.shadowMapSize = 0;
   out.shadowBias = 0;
   out.shadowNormalBias = 0;
+  out.shadowIntensity = 1;
   // W6.3: the atlas record. Arrays are uploaded whole, so they are zeroed for
   // the same transcript-determinism reason as the light arrays above; the tile
   // matrices are only ever read below `shadowTileCount`, so they are left.
@@ -1131,6 +1137,7 @@ function allocateShadowAtlas(
     out.shadowPunctualParams[params + 1] = shadow.bias;
     out.shadowPunctualParams[params + 2] = shadow.normalBias;
     out.shadowPunctualParams[params + 3] = kind;
+    out.shadowPunctualRange[params + 3] = 1 - (shadow.intensity ?? 1);
     out.shadowPunctualRange[params] = shadow.near;
     out.shadowPunctualRange[params + 1] = shadow.far;
     if (kind === SHADOW_KIND_SPOT) {
@@ -1272,6 +1279,7 @@ function extraShadow(
     out.shadowPunctualParams[k + 1] = shadow.bias;
     out.shadowPunctualParams[k + 2] = shadow.normalBias;
     out.shadowPunctualParams[k + 3] = 3;
+    out.shadowPunctualRange[k + 3] = 1 - (shadow.intensity ?? 1);
     out.shadowPunctualRange[k] = i ? extraSplits[i - 1] : near;
     out.shadowPunctualRange[k + 1] = count > 1 ? extraSplits[i] : 0;
   }
@@ -1463,6 +1471,7 @@ function prepareShadowMaps(
     out.shadowMapSize = shadow.mapSize;
     out.shadowBias = shadow.bias;
     out.shadowNormalBias = shadow.normalBias;
+    out.shadowIntensity = shadow.intensity ?? 1;
   }
   allocateShadowAtlas(root, out, shadowCamera, owners);
 }

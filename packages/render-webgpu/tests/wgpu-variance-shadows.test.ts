@@ -25,8 +25,9 @@ it("uses raw depth and preserves atlas near/far while packing filtered moment co
   expect(staging[SHADOW_PARAMS_OFFSET / 4 + 3]).toBe(3);
   const offset = SHADOW_PUNCTUAL_RANGE_OFFSET / 4;
   expect(staging.slice(offset, offset + 4)).toEqual(
-    Float32Array.of(0.1, 12, 0.002, 0.25),
+    Float32Array.of(0.1, 12, 0.002, 0),
   );
+  expect(staging[offset + 10]).toBe(0.25);
   delete lights.varianceShadows;
   writeShadowUniforms(staging, 0, lights);
   expect(staging[SHADOW_PARAMS_OFFSET / 4 + 3]).toBe(0);
