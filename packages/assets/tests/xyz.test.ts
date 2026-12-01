@@ -1,7 +1,14 @@
 import { describe, it, expect } from "vitest";
-import { createMddLoader, createXyzLoader } from "../src/index.js";
+import { createMddLoader, createXyzLoader, parseXyz } from "../src/index.js";
 
 describe("XYZ point-cloud loading", () => {
+  it("parses caller-owned text with an exact output budget", () => {
+    expect(parseXyz("1 2 3", 12).positions).toEqual(
+      new Float32Array([1, 2, 3]),
+    );
+    expect(() => parseXyz("1 2 3", 11)).toThrow(/maximumDecodedBytes/);
+    expect(() => parseXyz("", NaN)).toThrow(RangeError);
+  });
   it("preserves positions and aligns linear colors across mixed rows", async () => {
     const cloud = await createXyzLoader().load(
       new Response("# comment\r\n1 2 3\n\n-4.5 +5e1 .6 0 128 255"),
