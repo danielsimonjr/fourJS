@@ -216,6 +216,45 @@ it("validates vector ranks, mix weights and dynamic image connections", async ()
   });
 });
 
+it("retains sampled channels, fixed indices and missing combine inputs", async () => {
+  const image =
+    '<image name="paint" type="color3"><input name="file" value="paint.png"/></image>';
+  const mask =
+    '<image name="mask" type="float"><input name="file" value="mask.png"/></image>';
+  const sampled = `<separate3 name="split"><input name="in" nodename="paint" type="color3"/></separate3>
+    <extract name="red" type="float"><input name="in" type="color3" nodename="paint"/></extract>
+    <combine3 name="rgb" type="color3"><input name="in1" nodename="split" output="outb"/><input name="in2" nodename="red"/></combine3>
+    <combine2 name="result" type="color4"><input name="in1" nodename="rgb"/></combine2>`;
+  const surface = (await load(vectorGraph(image + sampled))).materials[0];
+  const source = {
+    kind: "image",
+    components: 3,
+    image: { url: "paint.png", texCoord: 0 },
+  };
+  const zero = { kind: "constant", components: 1, value: [0] };
+  expect(surface.expressions?.get("base_color")).toMatchObject({
+    kind: "compose",
+    components: 4,
+    inputs: [
+      {
+        kind: "compose",
+        components: 3,
+        inputs: [
+          { kind: "channel", source, index: 2 },
+          { kind: "channel", source, index: 0 },
+          zero,
+        ],
+      },
+      zero,
+    ],
+  });
+  const dynamic =
+    '<extract name="result" type="float"><input name="in" type="color3" nodename="paint"/><input name="index" nodename="mask"/></extract>';
+  await expect(load(vectorGraph(image + mask + dynamic))).rejects.toThrow(
+    /constant index/,
+  );
+});
+
 it("packs scalar, vector and color channels using their declared defaults", async () => {
   const cases: [string, string, string, number[]][] = [
     ["combine2", "vector2", '<input name="in2" value="2"/>', [0, 2]],

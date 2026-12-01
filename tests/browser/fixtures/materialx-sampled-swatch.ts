@@ -22,12 +22,10 @@ export async function sampledSwatch(
 ) {
   const a = new Uint8ClampedArray([204, 51, 102, 255, 51, 153, 230, 255]);
   const b = new Uint8ClampedArray([64, 192, 32, 255, 128, 64, 192, 255]);
-  const first = png(a),
-    second = png(b);
   const xml = `<materialx version="1.39"><nodegraph name="G">
     <texcoord name="uvB" type="vector2"><input name="index" type="integer" value="1"/></texcoord>
-    <image name="a" type="color3"><input name="file" type="filename" value="${first}"/></image>
-    <image name="b" type="color3"><input name="file" type="filename" value="${second}"/><input name="texcoord" type="vector2" nodename="uvB"/></image>
+    <image name="a" type="color3"><input name="file" type="filename" value="a.png"/></image>
+    <image name="b" type="color3"><input name="file" type="filename" value="b.png"/><input name="texcoord" type="vector2" nodename="uvB"/></image>
     <multiply name="tint" type="color3"><input name="in1" type="color3" nodename="a"/><input name="in2" type="color3" value=".5,.25,.75"/></multiply>
     <add name="sum" type="color3"><input name="in1" type="color3" nodename="tint"/><input name="in2" type="color3" nodename="b"/></add>
     <mix name="blend" type="color3"><input name="bg" type="color3" nodename="a"/><input name="fg" type="color3" nodename="sum"/><input name="mix" type="float" value=".4"/></mix>
@@ -49,14 +47,32 @@ export async function sampledSwatch(
       }),
   );
   const material = instantiateMaterialXSurface(native.materials[0], (image) =>
-    image.url === first
+    image.url === "a.png"
       ? textures[0]
-      : image.url === second
+      : image.url === "b.png"
         ? textures[1]
         : null,
   );
-  const ref = new MaterialXLoader(),
-    url = URL.createObjectURL(new Blob([xml], { type: "application/xml" }));
+  const url = URL.createObjectURL(new Blob([xml], { type: "application/xml" }));
+  const resources = new Map([
+    ["swatch.mtlx", url],
+    ["a.png", png(a)],
+    ["b.png", png(b)],
+  ]);
+  const requested = new Set<string>();
+  const failures: string[] = [];
+  const manager = new T.LoadingManager();
+  manager.setURLModifier((name) => {
+    const resource = resources.get(name);
+    if (!resource) throw new Error("Unexpected MaterialX resource " + name);
+    requested.add(name);
+    return resource;
+  });
+  manager.onError = (url) => {
+    const entry = Array.from(resources).find(([, address]) => address === url);
+    failures.push(entry?.[0] ?? url);
+  };
+  const ref = new MaterialXLoader(manager);
   const renderer = new T.WebGPURenderer({ forceWebGL: !gpu }),
     target = new T.RenderTarget(2, 1);
   target.texture.colorSpace = T.NoColorSpace;
@@ -66,7 +82,11 @@ export async function sampledSwatch(
   geometry.setAttribute("uv1", uv1);
   try {
     const actual = await renderNative(material),
-      loaded = await ref.loadAsync(url);
+      loaded = await ref.loadAsync("swatch.mtlx");
+    if (failures.length || requested.size !== resources.size)
+      throw new Error(
+        `MaterialX requested [${[...requested]}], failed [${failures}].`,
+      );
     const reference = loaded.materials.swatch,
       scene = new T.Scene(),
       camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);

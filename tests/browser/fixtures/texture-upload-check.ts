@@ -279,10 +279,13 @@ export function registerTextureUploadTest(): void {
     );
     expect(result.materials).toEqual(["swatch"]);
     const analytic = [214, 61, 169, 255, 66, 184, 220, 255];
-    for (const values of [result.sampled.actual, result.sampled.expected]) {
-      expect(values).toHaveLength(analytic.length);
+    for (const [engine, values] of Object.entries(result.sampled)) {
+      expect(values, engine).toHaveLength(analytic.length);
       values.forEach((v, i) =>
-        expect(Math.abs(v - analytic[i])).toBeLessThanOrEqual(1),
+        expect(
+          Math.abs(v - analytic[i]),
+          `${engine}[${i}] in [${values}]`,
+        ).toBeLessThanOrEqual(1),
       );
     }
     const rows = await page.evaluate(
