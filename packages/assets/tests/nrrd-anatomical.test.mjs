@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { Vector3 } from "three";
 import { NRRDLoader } from "three/addons/loaders/NRRDLoader.js";
 import {
   createNrrdLoader,
@@ -99,7 +100,7 @@ it.each([
     }
   },
 );
-it("locates the first pixel and display steps in RAS and rejects ambiguous or oblique anatomy", async () => {
+it("locates the first pixel and display steps in RAS and rejects ambiguous anatomy and unsafe allocations", async () => {
   const { volume } = await read(
     [
       [2, 0, 0],
@@ -120,19 +121,132 @@ it("locates the first pixel and display steps in RAS and rejects ambiguous or ob
     expect(() => sliceNrrdAnatomical({ ...volume, space }, "axial", 0)).toThrow(
       /declared/,
     );
-  for (const directions of [
+  expect(() =>
+    sliceNrrdAnatomical(
+      {
+        ...volume,
+        directions: [
+          [1, 0, 0],
+          [1, 0, 0],
+          [0, 0, 1],
+        ],
+      },
+      "axial",
+      0,
+    ),
+  ).toThrow(/independent/);
+  expect(() => sliceNrrdAnatomical(volume, "axial", 0, 1)).toThrow(
+    /maximumBytes/,
+  );
+  expect(() => sliceNrrdAnatomical(volume, "axial", 0, NaN)).toThrow(
+    /maximumBytes/,
+  );
+});
+
+it.each([
+  [
+    [Math.cos(Math.PI / 12), Math.sin(Math.PI / 12), 0],
+    [-Math.sin(Math.PI / 12), Math.cos(Math.PI / 12), 0],
+    [0, 0, 1],
+  ],
+  [
+    [2, 1, 0],
+    [0, 3, 1],
+    [0, -1, 4],
+  ],
+])(
+  "resamples cardinal planes of a rotated or sheared file against the r187 physical matrix",
+  async (a, b, c) => {
+    const { volume, ref } = await read([a, b, c], "right-anterior-superior");
+    for (const [axis, plane] of ["sagittal", "coronal", "axial"].entries()) {
+      let measurements = 0;
+      for (let index = 0; ; index++) {
+        let result;
+        try {
+          result = sliceNrrdAnatomical(volume, plane, index);
+        } catch (error) {
+          expect(error.message).toMatch(/index/);
+          break;
+        }
+        const { origin, width, height, columnStep, rowStep, data } = result;
+        expect(columnStep[axis]).toBe(0);
+        expect(rowStep[axis]).toBe(0);
+        expect(data).toBeInstanceOf(Uint8Array);
+        for (let y = 0; y < height; y++)
+          for (let x = 0; x < width; x++) {
+            const ijk = new Vector3()
+              .fromArray(origin)
+              .addScaledVector(new Vector3().fromArray(columnStep), x)
+              .addScaledVector(new Vector3().fromArray(rowStep), y)
+              .sub(new Vector3().fromArray(volume.origin))
+              .applyMatrix4(ref.inverseMatrix)
+              .addScalar(1e-12)
+              .round();
+            const inside = ijk
+              .toArray()
+              .every((value, d) => value >= 0 && value < volume.sizes[d]);
+            expect(
+              data[y * width + x],
+              plane + " pixel " + [index, x, y].join(","),
+            ).toBe(inside ? ref.data[ref.access(ijk.x, ijk.y, ijk.z)] : 0);
+            measurements++;
+          }
+      }
+      expect(measurements).toBeGreaterThan(12);
+    }
+    expect(() => sliceNrrdAnatomical(volume, "axial", 0, 1)).toThrow(
+      /maximumBytes/,
+    );
+  },
+);
+
+it("preserves float32 intensities across coordinate conventions and uses zero outside the volume", async () => {
+  const { volume } = await read(
     [
-      [1, 1, 0],
+      [2, 4, 0],
+      [0, 2, 0],
+      [0, 0, 1],
+    ],
+    "right-anterior-superior",
+  );
+  const floats = {
+    ...volume,
+    data: Float32Array.from(volume.data, (v) => v / 16),
+  };
+  const labels = {
+    ...floats,
+    space: "left-posterior-superior",
+    origin: [-10, -20, 30],
+    directions: volume.directions.map(([x, y, z]) => [-x, -y, z]),
+  };
+  const output = sliceNrrdAnatomical(floats, "axial", 1);
+  expect(sliceNrrdAnatomical(labels, "axial", 1)).toEqual(output);
+  expect(output.data).toBeInstanceOf(Float32Array);
+  expect([...output.data]).toContain(0);
+  expect([...output.data].some((x) => x > 0 && x < 1)).toBe(true);
+});
+
+it("rejects a non-representable resampling grid before pixel allocation", async () => {
+  const { volume } = await read(
+    [
+      [1, 0, 0],
       [0, 1, 0],
       [0, 0, 1],
     ],
-    [
-      [1, 0, 0],
-      [1, 0, 0],
-      [0, 0, 1],
-    ],
-  ])
-    expect(() =>
-      sliceNrrdAnatomical({ ...volume, directions }, "axial", 0),
-    ).toThrow(/axis-aligned/);
+    "right-anterior-superior",
+  );
+  expect(() =>
+    sliceNrrdAnatomical(
+      {
+        ...volume,
+        directions: [
+          [1, 1, 0],
+          [1, 1 + Number.EPSILON, 0],
+          [0, 0, 1],
+        ],
+      },
+      "axial",
+      0,
+    ),
+  ).toThrow(/supported coordinate range/);
 });

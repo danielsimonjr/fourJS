@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { createKmzLoader } from "../src/index.js";
 import { zip } from "./model-zip.js";
 const dae =
@@ -71,4 +71,28 @@ it("resolves a named KML manifest and its aliases from its containing directory"
     ["root.dae", dae],
   ]);
   expect(root.modelPath).toBe("root.dae");
+});
+
+it("keeps lazy resources readable after the caller transfers its archive and rejects over-limit bytes", async () => {
+  const bytes = Uint8Array.from(
+    zip([
+      ["model.dae", dae],
+      ["map.png", "pixels"],
+    ]),
+  );
+  vi.stubGlobal("Response", undefined);
+  try {
+    const pending = createKmzLoader().parse(bytes.buffer);
+    structuredClone(bytes.buffer, { transfer: [bytes.buffer] });
+    const asset = await pending;
+    expect(asset.scene.scene).toBe("box");
+    expect(await asset.readResource("map.png")).toEqual(
+      new TextEncoder().encode("pixels"),
+    );
+  } finally {
+    vi.unstubAllGlobals();
+  }
+  await expect(
+    createKmzLoader({ maximumBytes: 1 }).parse(new ArrayBuffer(2)),
+  ).rejects.toThrow(/input limit/);
 });
