@@ -171,6 +171,7 @@ export type {
   ComputeBuffer,
   ComputeDispatcher,
   ComputePassDescriptor,
+  ComputeWorkgroups,
 } from "./compute.js";
 export { COMPUTE_ENTRY_POINT, supportsCompute } from "./compute.js";
 
@@ -823,3 +824,5 @@ export {
   voxelDiffuseEffect,
   type VoxelScreenOptions,
 } from "./voxel-screen.js";
+
+export { ShaderMorphBindings } from "./shader-morph.js";

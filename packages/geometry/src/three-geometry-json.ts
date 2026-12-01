@@ -1,3 +1,4 @@
+import { setMorphColorTargets } from "./morph-colors.js";
 import {
   BufferAttribute,
   type AttributeArray,
@@ -225,12 +226,20 @@ export function parseThreeBufferGeometry(
     else throw new TypeError("Unsupported geometry index storage.");
   }
   const morph = record(data.morphAttributes ?? {});
+  let colorTargets: BufferAttribute[] | undefined;
   const poses: {
     positions?: Float32Array;
     normals?: Float32Array;
     tangents?: Float32Array;
   }[] = [];
   for (const [key, entries] of Object.entries(morph)) {
+    if (key === "color") {
+      const targets = list(entries);
+      if (targets.length > MAX_MORPH_TARGETS)
+        throw new RangeError("Unsupported geometry morph targets.");
+      colorTargets = targets.map(attribute);
+      continue;
+    }
     if (key !== "position" && key !== "normal" && key !== "tangent")
       throw new TypeError("Unsupported native morph semantic: " + key);
     const stream =
@@ -296,6 +305,12 @@ export function parseThreeBufferGeometry(
       }
       geometry.setAttribute(name, a);
     }
+    if (colorTargets)
+      setMorphColorTargets(
+        geometry,
+        colorTargets,
+        data.morphTargetsRelative === true,
+      );
     for (const g of list(data.groups ?? data.drawcalls ?? data.offsets ?? [])) {
       const group = record(g);
       geometry.addGroup(

@@ -32,6 +32,7 @@ import {
   particleIntegratorWorkgroups,
 } from "@fourjs/render-webgpu";
 import { expect, test } from "@playwright/test";
+import { loadProbe } from "../fixtures/cube-background-check.js";
 
 /** Restates `PORT` in `playwright.config.ts` — the site whose origin is borrowed. */
 const PORT = 4173;
@@ -175,4 +176,32 @@ test.describe("WebGPU compute, on a real adapter (§82, WP-R1.8)", () => {
     expect(result.velocities).toEqual([1, -1, 0, 0, -1, 0, 5, 5, 5]);
     expect(result.positions).toEqual([0.5, -0.5, 0, 10, 19.5, 30, 7, 7, 7]);
   });
+});
+
+test("reads a GPU-produced three-dimensional dispatch grid in command order like r187", async ({
+  page,
+}) => {
+  await loadProbe(
+    page,
+    "indirect-compute-page.mjs",
+    "[data-indirect-compute='ready']",
+  );
+  const frames = await page.evaluate(() =>
+    (
+      window as unknown as {
+        indirectComputeProbe(): Promise<
+          { grid: number[]; native: number[]; reference: number[] }[]
+        >;
+      }
+    ).indirectComputeProbe(),
+  );
+  expect(frames).toHaveLength(5);
+  const expected = new Array<number>(16).fill(0);
+  for (const { grid, native, reference } of frames) {
+    for (let z = 0; z < grid[2]; z++)
+      for (let y = 0; y < grid[1]; y++)
+        for (let x = 0; x < grid[0]; x++) expected[x + 4 * y + 8 * z]++;
+    expect(reference).toEqual(expected);
+    expect(native).toEqual(reference);
+  }
 });

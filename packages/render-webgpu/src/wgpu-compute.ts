@@ -107,7 +107,7 @@ export interface ComputeBufferOptions {
   readonly size?: number;
   /** Initial contents; the allocation takes the view's `byteLength`. */
   readonly data?: ArrayBufferView;
-  /** Allow a compute kernel to write native indirect draw arguments into this buffer. */
+  /** Allow a compute kernel to write native indirect draw or compute arguments into this buffer. */
   readonly indirect?: boolean;
 }
 
@@ -175,7 +175,7 @@ export class WgpuComputeBuffer implements ComputeBuffer {
   belongsTo(device: GpuDevice): boolean {
     return !this.#disposed && this.device === device;
   }
-  /** Whether this live buffer can supply indirect draw commands on this device. */
+  /** Whether this live buffer can supply indirect commands on this device. */
   supportsIndirectDraw(device: GpuDevice): boolean {
     return this.indirect && this.belongsTo(device);
   }
@@ -245,7 +245,12 @@ export function createComputeBuffer(
       (options.indirect ? GPU_BUFFER_USAGE.INDIRECT : 0),
   });
   if (data !== undefined) {
-    device.queue.writeBuffer(buffer, 0, data);
+    try {
+      device.queue.writeBuffer(buffer, 0, data);
+    } catch (error) {
+      buffer.destroy();
+      throw error;
+    }
   }
   return new WgpuComputeBuffer(buffer, size, device, options.indirect === true);
 }
@@ -263,20 +268,24 @@ export function writeComputeBuffer(
   data: ArrayBufferView,
   byteOffset = 0,
 ): void {
-  if (buffer.disposed) {
-    refuse("writeComputeBuffer was given a disposed buffer (§83).", {
-      byteLength: buffer.byteLength,
-    });
+  if (!buffer.belongsTo(device)) {
+    refuse(
+      "writeComputeBuffer requires a live buffer from this device (§83).",
+      {
+        byteLength: buffer.byteLength,
+      },
+    );
   }
   if (
     !Number.isInteger(byteOffset) ||
     byteOffset < 0 ||
     byteOffset % 4 !== 0 ||
+    data.byteLength % 4 !== 0 ||
     byteOffset + data.byteLength > buffer.byteLength
   ) {
     refuse(
       "writeComputeBuffer's range must sit inside the allocation at a " +
-        "4-byte-aligned offset (§62).",
+        "4-byte-aligned offset with a byte length divisible by four (§62).",
       {
         byteOffset,
         dataBytes: data.byteLength,
@@ -303,10 +312,13 @@ export async function readComputeBufferBytes(
   device: GpuDevice,
   buffer: WgpuComputeBuffer,
 ): Promise<ArrayBuffer | null> {
-  if (buffer.disposed) {
-    refuse("readComputeBufferBytes was given a disposed buffer (§83).", {
-      byteLength: buffer.byteLength,
-    });
+  if (!buffer.belongsTo(device)) {
+    refuse(
+      "readComputeBufferBytes requires a live buffer from this device (§83).",
+      {
+        byteLength: buffer.byteLength,
+      },
+    );
   }
   const encoder = device.createCommandEncoder({
     label: "fourJS:compute-readback",
@@ -328,10 +340,9 @@ export async function readComputeBufferBytes(
     return null;
   }
 
-  encoder.copyBufferToBuffer(buffer.buffer, 0, staging, 0, buffer.byteLength);
-  device.queue.submit([encoder.finish()]);
-
   try {
+    encoder.copyBufferToBuffer(buffer.buffer, 0, staging, 0, buffer.byteLength);
+    device.queue.submit([encoder.finish()]);
     await staging.mapAsync(GPU_MAP_MODE.READ);
     const bytes = new Uint8Array(staging.getMappedRange()).slice();
     staging.unmap();
@@ -339,6 +350,52 @@ export async function readComputeBufferBytes(
   } finally {
     staging.destroy();
   }
+}
+
+/** Resolves device-local indirect storage or validates the direct grid before recording commands. */
+function resolveDispatchGrid(
+  device: GpuDevice,
+  pass: ComputePassDescriptor,
+):
+  | readonly [number, number, number]
+  | { buffer: GpuBuffer; byteOffset: number } {
+  const grid = pass.workgroups;
+  if ("buffer" in grid) {
+    const { buffer, byteOffset = 0 } = grid;
+    if (
+      !(buffer instanceof WgpuComputeBuffer) ||
+      !buffer.supportsIndirectDraw(device)
+    )
+      refuse(
+        "Indirect compute requires a live indirect buffer from this device.",
+        { label: pass.label },
+      );
+    if (
+      !Number.isSafeInteger(byteOffset) ||
+      byteOffset < 0 ||
+      byteOffset % 4 !== 0 ||
+      byteOffset + 12 > buffer.byteLength
+    )
+      refuse(
+        "Indirect compute requires three uint32 counts at a four-byte-aligned offset.",
+        { byteOffset, byteLength: buffer.byteLength },
+      );
+    return { buffer: buffer.buffer, byteOffset };
+  }
+
+  const maximum =
+    device.limits?.["maxComputeWorkgroupsPerDimension"] ?? 0xffffffff;
+  if (
+    grid.length !== 3 ||
+    grid.some(
+      (count) => !Number.isInteger(count) || count < 0 || count > maximum,
+    )
+  )
+    refuse(
+      "ComputePass.workgroups must be three non-negative integers within the device limit (§82).",
+      { workgroups: grid, maximum },
+    );
+  return grid;
 }
 
 /** A binding normalized to its buffer-and-access pair. */
@@ -414,14 +471,7 @@ export class WgpuComputeCache {
     if (device.createComputePipeline === undefined) {
       return false;
     }
-    for (const count of pass.workgroups) {
-      if (!Number.isInteger(count) || count < 0) {
-        refuse(
-          "ComputePass.workgroups must be three non-negative integers (§82).",
-          { workgroups: pass.workgroups },
-        );
-      }
-    }
+    const grid = resolveDispatchGrid(device, pass);
     const bindings: ResolvedBinding[] = pass.bindings.map((entry) => {
       const bare = (entry as Partial<ComputeBuffer>).isComputeBuffer === true;
       const buffer: unknown = bare ? entry : (entry as ComputeBinding).buffer;
@@ -445,11 +495,21 @@ export class WgpuComputeCache {
       };
     });
     for (const binding of bindings) {
-      if (binding.buffer.disposed) {
-        refuse("ComputePass.bindings names a disposed buffer (§83).", {
-          label: pass.label,
-        });
+      if (!binding.buffer.belongsTo(device)) {
+        refuse(
+          "ComputePass.bindings requires live buffers from this device (§83).",
+          { label: pass.label },
+        );
       }
+      if (
+        "buffer" in grid &&
+        binding.buffer.buffer === grid.buffer &&
+        binding.access === "read-write"
+      )
+        refuse(
+          "An indirect argument buffer cannot be bound for writing in the same dispatch.",
+          { label: pass.label },
+        );
     }
 
     const pattern = bindings
@@ -490,11 +550,9 @@ export class WgpuComputeCache {
         }),
       );
     }
-    computePass.dispatchWorkgroups(
-      pass.workgroups[0],
-      pass.workgroups[1],
-      pass.workgroups[2],
-    );
+    if ("buffer" in grid)
+      computePass.dispatchWorkgroupsIndirect(grid.buffer, grid.byteOffset);
+    else computePass.dispatchWorkgroups(...grid);
     computePass.end();
     device.queue.submit([encoder.finish()]);
     return true;
