@@ -37,7 +37,7 @@ it("holds a completed object's previous pose for every view and leaves skipped p
       (key) => material.getUniform("fourVelocity0_" + key)[12],
     );
   const draw = (x: number, finish: boolean, active = renderer) => {
-    mesh.position.x = x;
+    mesh.position.set(x, 0, 0);
     resolveWorldTransforms(scene);
     const [item] = buildRenderList(scene, []);
     if (item.kind !== "node") throw Error("Expected a node material");
