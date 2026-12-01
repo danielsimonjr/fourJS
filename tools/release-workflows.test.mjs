@@ -520,6 +520,10 @@ test("shader inventory prose preserves its runnable program and resolves referen
       (_path, rev) => (rev === "HEAD" ? after : base),
     );
   assert.deepEqual(route(base.replace("See", "Evidence for")), [path]);
+  assert.deepEqual(
+    route(base + "\nAt [`abc123`](https://example.com/commit/abc123)"),
+    [path],
+  );
   assert.doesNotThrow(() => validate(base));
   for (const after of [
     base.replace("log(1)", "log(2)"),

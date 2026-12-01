@@ -66,7 +66,7 @@ function inventoryMarkdown(text) {
     });
   const labels = [];
   const plain = prose
-    .replace(/`[^`\n]*`/g, "")
+    .replace(/`[^`\n]*`/g, " ")
     .replace(
       /\[([^[\]\n]+)\](?:\(([^()\n]+)\)|\[([a-zA-Z][\w-]*|)\])?/g,
       (match, label, inline, reference) => {
