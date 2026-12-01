@@ -121,7 +121,7 @@ it.each([false, true])(
   "reads embedded texture parts, UV seams and ZIP64 directory form %s",
   async (zip64) => {
     const resources =
-      '<m:texture2d id="2" path="../Textures/p.png" contenttype="image/png" tilestyleu="mirror"/><m:texture2dgroup id="3" texid="2"><m:tex2coord u="0" v="0"/><m:tex2coord u="1" v=".5"/></m:texture2dgroup>';
+      '<m:texture2d id="2" path="../Textures/p.png" contenttype="image/png" tilestyleu="mirror" filter="nearest"/><m:texture2dgroup id="3" texid="2"><m:tex2coord u="0" v="0"/><m:tex2coord u="1" v=".5"/></m:texture2dgroup>';
     const source = object
       .replace('v3="2"', 'v3="2" pid="3" p1="0" p2="1"')
       .replace(
@@ -143,6 +143,7 @@ it.each([false, true])(
       path: "Textures/p.png",
       tileStyleU: "mirror",
       tileStyleV: "wrap",
+      filter: "nearest",
     });
     expect([...m.textures[0].data]).toEqual([1, 2, 3]);
     expect(m.objects[0].geometry!.uvs!.slice(0, 4)).toEqual(

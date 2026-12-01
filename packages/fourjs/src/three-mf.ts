@@ -14,7 +14,7 @@ import { Group } from "@fourjs/scene";
 export interface ThreeMfInstance {
   readonly scene: Group;
   readonly meshes: readonly Mesh<readonly StandardMaterial[]>[];
-  /** Detaches the build and releases owned geometry and materials. Resolved textures are borrowed. */
+  /** Detaches the build and releases its geometry, materials and any textures created by the build. */
   dispose(): void;
 }
 

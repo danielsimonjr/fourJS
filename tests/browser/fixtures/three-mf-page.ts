@@ -1,8 +1,16 @@
 import { AssetManager, createThreeMfLoader } from "@fourjs/assets";
-import { instantiateThreeMf } from "fourJS";
-import { RenderTarget } from "@fourjs/render";
+import { instantiateTexturedThreeMf, instantiateThreeMf } from "fourJS";
+import { RenderTarget, Texture as NativeTexture } from "@fourjs/render";
 import { ThreeMFLoader } from "three/examples/jsm/loaders/3MFLoader.js";
-import type { Mesh as ReferenceMesh } from "three";
+import {
+  ClampToEdgeWrapping,
+  MirroredRepeatWrapping,
+  NearestFilter,
+  LinearFilter,
+  LoadingManager,
+  type Mesh as ReferenceMesh,
+  type MeshPhongMaterial,
+} from "three";
 import { WebglRenderer, registerStandardPipeline } from "@fourjs/render-webgl";
 import { WebgpuRenderer } from "@fourjs/render-webgpu";
 import {
@@ -301,3 +309,107 @@ declare global {
   }
 }
 window.fourThreeMfLattice = latticeMeshes;
+
+async function textureParameters(encoded: string) {
+  const bytes = Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0));
+  const asset = await createThreeMfLoader().parse(bytes);
+  const build = await instantiateTexturedThreeMf(asset, {
+    decode: async (buffer) => {
+      const bitmap = await createImageBitmap(new Blob([buffer]));
+      try {
+        const ctx = new OffscreenCanvas(bitmap.width, bitmap.height).getContext(
+          "2d",
+        )!;
+        ctx.drawImage(bitmap, 0, 0);
+        const pixels = ctx.getImageData(0, 0, bitmap.width, bitmap.height);
+        return {
+          width: pixels.width,
+          height: pixels.height,
+          data: new Uint8Array(pixels.data.buffer),
+        };
+      } finally {
+        bitmap.close();
+      }
+    },
+  });
+  try {
+    const manager = new LoadingManager();
+    const ready = new Promise<void>((ok, fail) => {
+      manager.onLoad = ok;
+      manager.onError = fail;
+    });
+    const ref = new ThreeMFLoader(manager).parse(bytes.buffer);
+    await ready;
+    const native = [];
+    function wrapping(v: number) {
+      return v === ClampToEdgeWrapping
+        ? "clamp-to-edge"
+        : v === MirroredRepeatWrapping
+          ? "mirrored-repeat"
+          : "repeat";
+    }
+    function filtering(v: number) {
+      return v === LinearFilter
+        ? "linear"
+        : v === NearestFilter
+          ? "nearest"
+          : "linear-mipmap-linear";
+    }
+    for (const mesh of build.meshes)
+      for (const material of mesh.material) {
+        const source = (material.map as NativeTexture).source;
+        native.push({
+          wrapS: source.wrapS,
+          wrapT: source.wrapT,
+          filter: source.filter,
+          minFilter: source.minFilter,
+          mipmaps: source.mipmaps,
+          colorSpace: source.colorSpace,
+          pixels: Array.from(source.data as Uint8Array),
+        });
+      }
+    const reference: {
+      wrapS: string;
+      wrapT: string;
+      filter: string;
+      minFilter: string;
+      mipmaps: boolean;
+      colorSpace: string;
+      pixels: number[];
+    }[] = [];
+    ref.traverse((object) => {
+      const mesh = object as ReferenceMesh;
+      if (!mesh.isMesh) return;
+      const material = mesh.material as MeshPhongMaterial;
+      const map = material.map!;
+      const img = map.image as HTMLImageElement;
+      const ctx = new OffscreenCanvas(img.width, img.height).getContext("2d")!;
+      if (map.flipY) {
+        ctx.translate(0, img.height);
+        ctx.scale(1, -1);
+      }
+      ctx.drawImage(img, 0, 0);
+      reference.push({
+        wrapS: wrapping(map.wrapS),
+        wrapT: wrapping(map.wrapT),
+        filter: filtering(map.magFilter),
+        minFilter: filtering(map.minFilter),
+        mipmaps: map.generateMipmaps,
+        colorSpace: map.colorSpace,
+        pixels: Array.from(ctx.getImageData(0, 0, img.width, img.height).data),
+      });
+      map.dispose();
+      material.dispose();
+      mesh.geometry.dispose();
+    });
+    return { native, reference };
+  } finally {
+    build.dispose();
+  }
+}
+declare global {
+  interface Window {
+    fourThreeMfTextures: typeof textureParameters;
+  }
+}
+window.fourThreeMfTextures = textureParameters;

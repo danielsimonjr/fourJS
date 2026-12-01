@@ -27,7 +27,7 @@ Reviewed **2026-11-30** through native guided denoising and VRML extrusion. [Rev
 
 ### Verification scope
 
-- **3MF extension hooks.** Browser differentials check namespace dispatch on two instances sharing a mesh and every tessellated lattice vertex for butt, sphere and hemisphere caps.
+- **3MF extension hooks.** Browser differentials check namespace dispatch on two instances sharing a mesh and every tessellated lattice vertex for butt, sphere and hemisphere caps, plus RGBA pixels and sampler settings for embedded PNG and JPEG images.
 - **TIFF samples.** Checked float32 grayscale, RGB and four-bit ThunderScan against r187 and decoded predicted and planar-alpha fixtures from libtiff.
 - **VRML scene nodes.** An r187 differential fixture checks camera projection, WorldInfo, nested groups, shared background meshes and each indexed gradient vertex. A WebGL comparison checks that opaque foreground geometry covers a background declared later in the document.
 - **Format scope.** The r187 EXR loader explicitly rejects ripmapped tiles. The native loader documentation records its accepted encodings and limits. [r187 tile handling](https://github.com/mrdoob/three.js/blob/r187/examples/jsm/loaders/EXRLoader.js#L2402-L2403) · [Asset formats](packages/assets/README.md)

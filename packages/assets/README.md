@@ -76,7 +76,7 @@ Workspace name `@fourjs/assets`; publishes as `@danielsimonjr/fourjs-assets`.
 
 ## 3MF build packages
 
-`createThreeMfLoader()` resolves the package’s internal start relationship and reads indexed meshes, build items, nested component transforms, named base materials, per-corner color groups, and embedded PNG/JPEG texture files with their UV groups and sampler declarations. Geometry coordinates and transform translations are in metres. The loader preserves model axes, the declared unit, mesh sharing, and contiguous material ranges. The texture records retain encoded bytes for a caller’s chosen texture decoder.
+`createThreeMfLoader()` resolves the package’s internal start relationship and reads indexed meshes, build items, nested component transforms, named base materials, per-corner color groups, and embedded PNG/JPEG texture files with their UV groups, U/V tile styles and filter declarations. Geometry coordinates and transform translations are in metres. The loader preserves model axes, the declared unit, mesh sharing, and contiguous material ranges. The texture records retain encoded bytes for a caller’s chosen texture decoder.
 
 Supply a `ThreeMfExtension` through the loader's `extensions` option or register one with `addExtension`. For each mesh in a declaring model part, handlers receive the namespace prefix, source XML, local object ID, part path and decoded geometry in metres. They can edit typed streams or return a replacement geometry. Registration order determines the order of application, and repeated build instances share the transformed geometry. `parse(bytes)` accepts an in-memory archive under the same limits as `load`.
 

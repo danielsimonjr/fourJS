@@ -84,6 +84,8 @@ export interface ThreeMfTexture {
   readonly contentType: string;
   readonly tileStyleU: string;
   readonly tileStyleV: string;
+  /** Declared texture sampling mode. Missing and unrecognized modes use automatic filtering. */
+  readonly filter?: string;
   readonly data: Uint8Array;
 }
 /** Converted build and resource graph; instances reference shared native mesh objects by numeric ID. */
@@ -129,6 +131,7 @@ interface RawTexture {
   contentType: string;
   tileStyleU: string;
   tileStyleV: string;
+  filter: string;
 }
 
 function integer(value: string | undefined): number {
@@ -596,6 +599,7 @@ export function createThreeMfLoader(
                 contentType: a.contenttype,
                 tileStyleU: a.tilestyleu ?? "wrap",
                 tileStyleV: a.tilestylev ?? "wrap",
+                filter: a.filter ?? "auto",
               });
             } else if (
               ns === MATERIAL &&

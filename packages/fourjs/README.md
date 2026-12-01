@@ -338,8 +338,10 @@ the scene and release its resources.
 Use `instantiateThreeMf(asset, resolveTexture?)` to draw a printable 3MF build. Beam lattices add a smooth native draw shared across instances of the same object. Beam lengths, taper radii and joint balls use model-local metres.
 The result contains `scene`, individual `meshes`, and `dispose()`. Component instances
 share geometry and material groups. Base-material metallic display records supply
-metalness and roughness to the rendered surface. For textured builds supply a resolver that
-returns a native texture for each referenced embedded image.
+metalness and roughness to the rendered surface. A resolver can supply existing, caller-owned textures.
+Use `await instantiateTexturedThreeMf(asset, { decode })` to decode embedded PNG and JPEG parts
+with a platform image decoder. The build owns those textures, shares one decode per referenced part,
+and applies the authored U/V wrapping and nearest, linear or automatic mipmapped sampling.
 
 `instantiateAmf(asset)` creates a named group for each print object and a
 shaded mesh for each volume. It computes missing vertex normals and preserves

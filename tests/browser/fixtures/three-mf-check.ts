@@ -188,4 +188,57 @@ export function registerThreeMfRendering(backend: "webgl" | "webgpu"): void {
         expect(result.native).toEqual(result.reference);
       }
     });
+  if (backend === "webgl")
+    test("matches embedded 3MF texture pixels and sampler modes with r187", async ({
+      page,
+    }) => {
+      const png = Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAGElEQVR4nAXBAQEAAAjDIG7/zhNE0k3CAz7tBf5/xlWuAAAAAElFTkSuQmCC",
+        "base64",
+      );
+      const jpg = readFileSync(
+        new URL(
+          "../../../packages/assets/tests/fixtures/ultrahdr/patches.jpg",
+          import.meta.url,
+        ),
+      );
+      const start =
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/a.model" Id="r1" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>';
+      const images =
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/Textures/p.png" Id="t1" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dtexture"/></Relationships>';
+      await page.goto("/");
+      await page.addScriptTag({ type: "module", content: code });
+      await page.waitForFunction(
+        () => typeof window.fourThreeMfTextures === "function",
+      );
+      for (const [wrapU, wrapV, filter, imageType, imageData] of [
+        ["mirror", "clamp", "nearest", "png", png],
+        ["none", "wrap", "linear", "png", png],
+        ["wrap", "mirror", "auto", "jpeg", jpg],
+      ] as const) {
+        const imagePath = "3D/Textures/p." + imageType;
+        const model = `<model xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02" xmlns:m="http://schemas.microsoft.com/3dmanufacturing/material/2015/02" unit="meter"><resources><m:texture2d id="2" path="/${imagePath}" contenttype="image/${imageType}" tilestyleu="${wrapU}" tilestylev="${wrapV}" filter="${filter}"/><m:texture2dgroup id="3" texid="2"><m:tex2coord u="0" v="0"/><m:tex2coord u="1" v="0"/><m:tex2coord u="0" v="1"/></m:texture2dgroup><object id="1" type="model"><mesh><vertices><vertex x="0" y="0" z="0"/><vertex x="1" y="0" z="0"/><vertex x="0" y="1" z="0"/></vertices><triangles><triangle v1="0" v2="1" v3="2" pid="3" p1="0" p2="1" p3="2"/></triangles></mesh></object></resources><build><item objectid="1"/></build></model>`;
+        const archive = zip([
+          ["_rels/.rels", start],
+          ["3D/a.model", model],
+          [
+            "3D/_rels/a.model.rels",
+            images.replace("3D/Textures/p.png", imagePath),
+          ],
+          [imagePath, imageData],
+        ]).toString("base64");
+        const { native, reference } = await page.evaluate(
+          (data) => window.fourThreeMfTextures(data),
+          archive,
+        );
+        expect(reference).toHaveLength(1);
+        if (imageType === "jpeg")
+          expect(reference[0].pixels).toHaveLength(32 * 16 * 4);
+        else
+          expect(reference[0].pixels).toEqual([
+            0, 0, 255, 255, 255, 255, 0, 255, 255, 0, 0, 255, 0, 255, 0, 255,
+          ]);
+        expect(native).toEqual(reference);
+      }
+    });
 }

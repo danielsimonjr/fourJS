@@ -3,6 +3,7 @@ import { Matrix4 } from "@fourjs/math";
 import { Texture } from "@fourjs/render";
 import { Group } from "@fourjs/scene";
 import { expect, it, vi } from "vitest";
+import { instantiateTexturedThreeMf } from "../src/three-mf-images.js";
 import { instantiateThreeMf } from "../src/three-mf.js";
 
 function build(): ThreeMfAsset {
@@ -254,4 +255,73 @@ it("shares lattice draws across build instances, displays mixed triangle meshes,
   });
   expect(empty.meshes).toHaveLength(2);
   empty.dispose();
+});
+
+it("decodes a shared image part once for distinct samplers and owns the resulting textures", async () => {
+  const asset = build();
+  const first = {
+    ...asset.textures[0],
+    filter: "nearest",
+    tileStyleU: "mirror",
+  };
+  const second = {
+    ...first,
+    id: 6,
+    filter: "linear",
+    tileStyleU: "none",
+    tileStyleV: "wrap",
+  };
+  const decode = vi.fn(() =>
+    Promise.resolve({
+      width: 1,
+      height: 1,
+      data: Uint8Array.from([4, 5, 6, 255]),
+    }),
+  );
+  const result = await instantiateTexturedThreeMf(
+    {
+      ...asset,
+      properties: asset.properties.map((p) =>
+        p.id === 4 ? { ...p, textureId: 6 } : p,
+      ),
+      textures: [first, second, { ...second, id: 7, path: "unused.png" }],
+    },
+    { decode },
+  );
+  const [a, b] = result.meshes[0].material
+    .slice(1)
+    .map((m) => m.map as Texture);
+  expect(decode).toHaveBeenCalledTimes(1);
+  expect(a.source.data).toBe(b.source.data);
+  expect(a.source).toMatchObject({
+    colorSpace: "srgb",
+    filter: "nearest",
+    minFilter: "nearest",
+    mipmaps: false,
+    wrapS: "mirrored-repeat",
+    wrapT: "clamp-to-edge",
+  });
+  expect(b.source).toMatchObject({
+    colorSpace: "srgb",
+    filter: "linear",
+    minFilter: "linear",
+    mipmaps: false,
+    wrapS: "clamp-to-edge",
+    wrapT: "repeat",
+  });
+  result.dispose();
+  expect(a.disposed && b.disposed).toBe(true);
+});
+it("releases allocated 3MF textures if decoding a model image fails", async () => {
+  const dispose = vi.spyOn(Texture.prototype, "dispose");
+  try {
+    await expect(
+      instantiateTexturedThreeMf(build(), {
+        decode: () => Promise.reject(new Error("invalid model image")),
+      }),
+    ).rejects.toThrow();
+    expect(dispose).toHaveBeenCalledTimes(1);
+  } finally {
+    dispose.mockRestore();
+  }
 });

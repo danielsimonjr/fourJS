@@ -10,7 +10,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ### 2026-12-01 — 3MF mesh extensions and beam lattices
 
-- Register handlers for model namespaces and apply them to shared mesh geometry before build instantiation. Render tapered beam lattices with butt and rounded ends and shared joint balls. Read an in-memory archive through the same bounded parser used for response bodies.
+- Register handlers for model namespaces and apply them to shared mesh geometry before build instantiation. Render tapered beam lattices with butt and rounded ends and shared joint balls. Read an in-memory archive through the same bounded parser used for response bodies. A textured build bridge decodes embedded PNG and JPEG parts and applies their sampler settings.
 
 ### 2026-12-01 — TIFF textures
 
