@@ -1,7 +1,7 @@
 import { parseCubeLut } from "@fourjs/assets";
 import { copyGradeCurves } from "./inspector-grade-curves.js";
 import { presetStages } from "./inspector-grade-presets.js";
-import type { InspectorGradeStage } from "./inspector-color-grade.js";
+import type { InspectorGradeStage } from "./inspector-grade-stages.js";
 
 const toneModes = [
   [0, "none", "None"],
@@ -12,6 +12,7 @@ const toneModes = [
   [6, "agx", "AgX"],
   [7, "neutral", "Neutral"],
 ] as const;
+/** Tone mapping modes supported by the grading project and renderer output pass. */
 export type InspectorToneMapping = (typeof toneModes)[number][1];
 export const toneChoices = new Map<string, InspectorToneMapping>(
   toneModes.map(([, key, label]) => [label, key]),

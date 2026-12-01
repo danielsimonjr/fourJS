@@ -2,22 +2,20 @@ import type { ColorRGB } from "@fourjs/math";
 import { ParameterInspector } from "./inspector-parameters.js";
 
 import { mountCurveCanvas } from "./inspector-curve-canvas.js";
-const channels = ["rgb", "red", "green", "blue"] as const;
-export type InspectorCurveChannel = (typeof channels)[number];
-/** Normalized input and output for a grading curve. Points are sorted by increasing input. */
-export interface InspectorCurvePoint {
-  readonly x: number;
-  readonly y: number;
-}
-/** Optional master (rgb) and individual channel mappings. Missing and empty curves are identity. */
-export type InspectorGradeCurves = Partial<
-  Record<InspectorCurveChannel, readonly InspectorCurvePoint[]>
->;
-export type EditableGradeCurves = Record<
+import {
+  gradeCurveChannels as channels,
+  type EditableGradeCurves,
+  type InspectorCurveChannel,
+  type InspectorGradeCurves,
+  type InspectorCurvePoint,
+} from "./inspector-grade-stages.js";
+export type {
   InspectorCurveChannel,
-  { x: number; y: number }[]
->;
+  InspectorCurvePoint,
+  InspectorGradeCurves,
+} from "./inspector-grade-stages.js";
 
+/** Validates ordered knots and copies each channel, filling missing channels with identity curves. */
 export function copyGradeCurves(
   input: InspectorGradeCurves = {},
 ): EditableGradeCurves {
@@ -97,6 +95,7 @@ function compileCurve(points: readonly InspectorCurvePoint[]) {
     );
   };
 }
+/** Compiles the master and channel curves into a reusable in-place RGB transform. */
 export function gradeCurveTransform(curves: EditableGradeCurves) {
   const master = compileCurve(curves.rgb),
     rgb = [
@@ -111,6 +110,7 @@ export function gradeCurveTransform(curves: EditableGradeCurves) {
 
 // A point's numeric input and output are editable independently. Rebuild only when the channel
 // or point count changes so sliders retain their active listeners throughout a drag.
+/** Adds numeric and pointer-driven controls for editing the selected curve channel. */
 export function addGradeCurveControls(
   panel: ParameterInspector,
   curves: EditableGradeCurves,

@@ -32,9 +32,6 @@ import {
   addGradeCurveControls,
   copyGradeCurves,
   gradeCurveTransform,
-  type EditableGradeCurves,
-  type InspectorCurveChannel,
-  type InspectorGradeCurves,
 } from "./inspector-grade-curves.js";
 
 import {
@@ -43,74 +40,18 @@ import {
   type InspectorGradePreset,
 } from "./inspector-grade-presets.js";
 
-function field(
-  key: string,
-  label: string,
-  min: number,
-  max: number,
-  step: number,
-  initial = 0,
-) {
-  return { key, label, min, max, step, initial };
-}
-const wheel = ["red", "green", "blue", "master"].map((k) =>
-  field(k, k[0].toUpperCase() + k.slice(1), -1, 1, 0.01),
-);
-const definitions = {
-  whiteBalance: {
-    label: "White balance",
-    fields: [
-      field("temperature", "Temperature", -100, 100, 1),
-      field("tint", "Tint", -100, 100, 1),
-    ],
-  },
-  exposure: {
-    label: "Exposure",
-    fields: [field("exposure", "Exposure", -3, 3, 0.05)],
-  },
-  brightness: {
-    label: "Brightness",
-    fields: [field("brightness", "Brightness", -1, 1, 0.02)],
-  },
-  hue: { label: "Hue", fields: [field("hue", "Hue shift", -180, 180, 1)] },
-  contrast: {
-    label: "Contrast",
-    fields: [
-      field("contrast", "Contrast", 0.2, 2, 0.01, 1),
-      field("pivot", "Pivot", 0.1, 0.9, 0.01, 0.5),
-    ],
-  },
-  saturation: {
-    label: "Saturation",
-    fields: [field("saturation", "Saturation", 0, 2, 0.01, 1)],
-  },
-  vibrance: {
-    label: "Vibrance",
-    fields: [field("vibrance", "Vibrance", -1, 1, 0.01)],
-  },
-  cube: {
-    label: "Imported LUT",
-    fields: [field("weight", "Mix weight", 0, 1, 0.01, 1)],
-  },
-  lift: { label: "Lift", fields: wheel },
-  gamma: { label: "Gamma", fields: wheel },
-  gain: { label: "Gain", fields: wheel },
-  offset: { label: "Offset", fields: wheel },
-  curves: { label: "Curves", fields: [] },
-};
-/** An editable operation in the color grading pipeline. */
-export type InspectorGradeOperation = keyof typeof definitions;
-
-/** One enabled or bypassed grading stage. Field names correspond to its controls. */
-export interface InspectorGradeStage {
-  readonly kind: InspectorGradeOperation;
-  /** Original CUBE file contents for an imported table. */
-  readonly cube?: string;
-  readonly enabled?: boolean;
-  readonly params?: Readonly<Record<string, number>>;
-  /** Only a curves stage accepts channel control points. */
-  readonly curves?: InspectorGradeCurves;
-}
+import {
+  gradeStageDefinitions as definitions,
+  gradeWheelFields as wheel,
+  type EditableGradeCurves,
+  type InspectorCurveChannel,
+  type InspectorGradeOperation,
+  type InspectorGradeStage,
+} from "./inspector-grade-stages.js";
+export type {
+  InspectorGradeOperation,
+  InspectorGradeStage,
+} from "./inspector-grade-stages.js";
 
 interface Stage {
   kind: InspectorGradeOperation;

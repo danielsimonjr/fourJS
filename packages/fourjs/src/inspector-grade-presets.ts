@@ -1,5 +1,5 @@
-import type { InspectorGradeStage } from "./inspector-color-grade.js";
-import type { InspectorCurvePoint } from "./inspector-grade-curves.js";
+import type { InspectorGradeStage } from "./inspector-grade-stages.js";
+import type { InspectorCurvePoint } from "./inspector-grade-stages.js";
 
 function knots(...xy: readonly [number, number][]): InspectorCurvePoint[] {
   return xy.map(([x, y]) => ({ x, y }));
@@ -84,6 +84,7 @@ const stages = {
 export type InspectorGradePreset = keyof typeof stages;
 export const INSPECTOR_GRADE_PRESETS: readonly InspectorGradePreset[] =
   Object.freeze(Object.keys(stages) as InspectorGradePreset[]);
+/** Returns the ordered stage definitions for a built-in color grading look. */
 export function presetStages(
   name: InspectorGradePreset,
 ): readonly InspectorGradeStage[] {

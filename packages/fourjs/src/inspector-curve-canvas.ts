@@ -2,7 +2,7 @@ import type { ParameterElement } from "./inspector-parameters.js";
 import type {
   InspectorCurveChannel,
   InspectorCurvePoint,
-} from "./inspector-grade-curves.js";
+} from "./inspector-grade-stages.js";
 
 type Point = { x: number; y: number };
 interface Pointer {
