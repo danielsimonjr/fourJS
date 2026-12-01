@@ -59,6 +59,16 @@ import {
   spritesheetUV,
   equirectUV,
   equirectDirection,
+  pow2,
+  pow3,
+  pow4,
+  cbrt,
+  reciprocal,
+  inverseSqrt,
+  inversesqrt,
+  oneMinus,
+  difference,
+  lengthSq,
   sin,
   cos,
   tan,
@@ -123,6 +133,9 @@ async function probe(
     | "range"
     | "packing"
     | "waves"
+    | "powers"
+    | "reciprocals"
+    | "magnitudes"
     | "trigonometry"
     | "inverse-trig"
     | "rounding"
@@ -318,6 +331,35 @@ async function probe(
         ? vec3(sinh(x), cosh(x).sub(1), tanh(x))
         : vec3(asinh(x), acosh(x.add(2)), atanh(x));
     mat.fragmentNode = vec4(values.mul(0.25).add(0.5), 1);
+  }
+  if (
+    runtimeSelect === "powers" ||
+    runtimeSelect === "reciprocals" ||
+    runtimeSelect === "magnitudes"
+  ) {
+    const x = uv().x.sub(0.5).add(gate.mul(0.125));
+    const pair = vec2(x, x.add(0.25));
+    if (runtimeSelect === "powers")
+      mat.fragmentNode = vec4(
+        pow2(x),
+        pow3(x).add(0.5),
+        pow4(x),
+        cbrt(x).mul(0.5).add(0.5),
+      );
+    if (runtimeSelect === "reciprocals") {
+      const positive = pair.add(2);
+      mat.fragmentNode = vec4(
+        reciprocal(positive),
+        inverseSqrt(positive.x),
+        inversesqrt(positive.y),
+      );
+    }
+    if (runtimeSelect === "magnitudes")
+      mat.fragmentNode = vec4(
+        lengthSq(pair),
+        oneMinus(uv().x),
+        difference(pair, vec2(0.125, -0.25)),
+      );
   }
   if (runtimeSelect === "trigonometry") {
     const x = uv().x.sub(0.5).add(gate.mul(0.125));
@@ -617,6 +659,36 @@ async function probe(
                 b.unary("atanh", x),
               );
         b.output.color = b.vec4(values.multiply(0.25).add(0.5), 1);
+      }
+      if (
+        runtimeSelect === "powers" ||
+        runtimeSelect === "reciprocals" ||
+        runtimeSelect === "magnitudes"
+      ) {
+        const u = b.uv().swizzle("x"),
+          x = u.subtract(0.5).add(b.uniform("gate", "float").multiply(0.125));
+        const pair = b.vec2(x, x.add(0.25));
+        if (runtimeSelect === "powers")
+          b.output.color = b.vec4(
+            x.square(),
+            x.cube().add(0.5),
+            x.fourthPower(),
+            x.cbrt().multiply(0.5).add(0.5),
+          );
+        if (runtimeSelect === "reciprocals") {
+          const positive = pair.add(2);
+          b.output.color = b.vec4(
+            positive.reciprocal(),
+            positive.swizzle("x").inverseSqrt(),
+            positive.swizzle("y").inverseSqrt(),
+          );
+        }
+        if (runtimeSelect === "magnitudes")
+          b.output.color = b.vec4(
+            pair.lengthSq(),
+            u.oneMinus(),
+            pair.difference([0.125, -0.25]),
+          );
       }
       if (runtimeSelect === "trigonometry") {
         const x = b

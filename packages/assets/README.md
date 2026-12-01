@@ -275,6 +275,8 @@ horizontal or vertical strip of square slices and returns a native RGBA8 3D
 texture source. The decoder supplies top-row-first texels. Use
 `flipSliceRows: true` for images with the green axis reversed.
 
+For decoded inputs, use `parseImageLut(pixels, width, height)`, `parseCubeLut(text)`, or `parse3dlLut(text)`.
+
 Load a 3D `.cube` color grade with `createCubeLutLoader()`. Use
 `sampleCubeLut(lut, rgb)` for float output, including values outside 0–1.
 `cubeLutTextureSource(lut)` creates a normalized RGBA8 volume. For GPU sampling,

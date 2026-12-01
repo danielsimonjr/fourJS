@@ -1250,6 +1250,20 @@ export function registerCubeBackgroundTest(): void {
         expect(actual).toEqual(expected);
     });
   }
+  test("signed powers, reciprocals and magnitudes match r187", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "shader-mat2-page.ts", "[data-shader-mat2='ready']");
+    for (const mode of ["powers", "reciprocals", "magnitudes"] as const) {
+      const frames = await page.evaluate(
+        ({ gpu, mode }) => window.shaderMat2Probe(gpu, mode),
+        { gpu: info.project.name === "webgpu", mode },
+      );
+      for (const { actual, expected } of frames)
+        expect(actual).toEqual(expected);
+      expect(new Set(frames[0].actual).size).toBeGreaterThan(4);
+    }
+  });
   test("hyperbolic and inverse hyperbolic functions match r187 across signed inputs", async ({
     page,
   }, info) => {
@@ -1309,6 +1323,21 @@ export function registerCubeBackgroundTest(): void {
     expect(result.bounds).toEqual(result.expected);
     for (const difference of result.errors)
       expect(difference).toBeLessThanOrEqual(1 / 255 + 0.0001);
+  });
+  test("directional, point and spot lights inject matching voxel radiance on r187 WebGPU", async ({
+    page,
+  }, info) => {
+    test.skip(
+      info.project.name !== "webgpu",
+      "The r187 voxelizer requires WebGPU.",
+    );
+    await loadProbe(page, "vxgi-scene-page.ts", "[data-vxgi-scene='ready']");
+    const result = await page.evaluate(() =>
+      window.vxgiSceneProbe(false, true),
+    );
+    for (const peak of result.peak) expect(peak).toBeGreaterThan(0.01);
+    for (const error of result.errors) expect(error).toBeLessThan(0.005);
+    expect(result.cones.error).toBeLessThan(0.015);
   });
   test("closed emissive mesh matches r187 solid occupancy and unlit interior radiance", async ({
     page,
