@@ -1242,6 +1242,15 @@ export class ShaderGraphBuilder {
     });
   }
 
+  /** Reinterprets the bits of each 32-bit scalar or vector lane without numeric conversion. */
+  bitcast(source: ShaderOperand, type: ShaderValueType): ShaderExpression {
+    return this.push({
+      kind: "bitcast",
+      type,
+      source: this.expression(source).nodeId,
+    });
+  }
+
   /** Packs, unpacks or combines exact integer words and explicitly converts shader lanes. */
   packed(
     op: ShaderPackedOp,

@@ -16,7 +16,89 @@ import {
   resolveWorldTransforms,
 } from "@fourjs/scene";
 import * as Three from "three/webgpu";
-import * as tsl from "three/tsl";
+import {
+  float,
+  uniform,
+  bitcast,
+  floatBitsToUint,
+  floatBitsToInt,
+  uintBitsToFloat,
+  intBitsToFloat,
+  uint,
+  vec2,
+  vec4,
+  ivec4,
+  uvec4,
+  int,
+  ivec2,
+  ivec3,
+  uvec2,
+  uvec3,
+  vec3,
+  packHalf2x16,
+  packSnorm2x16,
+  packUnorm2x16,
+  packSnorm4x8,
+  packUnorm4x8,
+  pack4xI8,
+  pack4xU8,
+  pack4xI8Clamp,
+  pack4xU8Clamp,
+  unpackHalf2x16,
+  unpackSnorm2x16,
+  unpackUnorm2x16,
+  unpackSnorm4x8,
+  unpackUnorm4x8,
+  unpack4xI8,
+  unpack4xU8,
+  dot4I8Packed,
+  dot4U8Packed,
+  countOneBits,
+  countLeadingZeros,
+  countTrailingZeros,
+} from "three/tsl";
+
+const bitcastNodes = {
+  floatBitsToUint,
+  floatBitsToInt,
+  uintBitsToFloat,
+  intBitsToFloat,
+};
+const valueNodes = {
+  float,
+  uint,
+  vec2,
+  vec4,
+  ivec4,
+  uvec4,
+  int,
+  ivec2,
+  ivec3,
+  uvec2,
+  uvec3,
+  vec3,
+};
+const packedNodes = {
+  packHalf2x16,
+  packSnorm2x16,
+  packUnorm2x16,
+  packSnorm4x8,
+  packUnorm4x8,
+  pack4xI8,
+  pack4xU8,
+  pack4xI8Clamp,
+  pack4xU8Clamp,
+  unpackHalf2x16,
+  unpackSnorm2x16,
+  unpackUnorm2x16,
+  unpackSnorm4x8,
+  unpackUnorm4x8,
+  unpack4xI8,
+  unpack4xU8,
+  dot4I8Packed,
+  dot4U8Packed,
+};
+const countNodes = { countOneBits, countLeadingZeros, countTrailingZeros };
 
 // Each RGBA8 channel carries one complete byte, least significant first.
 // The independent CPU words also detect matching pack/unpack lane permutations.
@@ -124,8 +206,76 @@ function bitcountCases(a) {
   return out;
 }
 
-window.packedWords = async (gpu, bitcounts = false) => {
-  const makeCases = bitcounts ? bitcountCases : cases;
+function bitcastCases(a) {
+  const rows = [];
+  const bytes = (word) => a.float4(a.op("unpack4xU8", word));
+  for (const [op, type] of [
+    ["floatBitsToInt", "int"],
+    ["floatBitsToUint", "uint"],
+  ]) {
+    const bits = a.bits(op, a.runtimeWord(), type);
+    const word = type === "uint" ? bits : a.bits("bitcast", bits, "uint");
+    const input = type === "uint" ? -0.625 : -1.234375;
+    rows.push([
+      op,
+      bytes(word),
+      type === "uint" ? 0xbf200000 : 0xbf9e0000,
+      input,
+    ]);
+  }
+  const vectorWords = new Uint32Array([
+    0x3f800031, 0xbf80007a, 0x4020008f, 0xc03800ac,
+  ]);
+  const values = a.value(
+    "vec4",
+    Array.from(new Float32Array(vectorWords.buffer)),
+  );
+  for (const [op, type, pack] of [
+    ["floatBitsToInt", "ivec4", "pack4xI8"],
+    ["floatBitsToUint", "uvec4", "pack4xU8"],
+  ]) {
+    const lanes = a.bits(op, values, type);
+    rows.push([op + " vec4", bytes(a.op(pack, lanes)), 0xac8f7a31]);
+  }
+  // Exercise both signedness conversions with the sign bit and the low byte set.
+  const high = a.value("uint", 0xfedcba97);
+  const signed = a.bits("bitcast", high, "int");
+  rows.push([
+    "uint to int to uint",
+    bytes(a.bits("bitcast", signed, "uint")),
+    0xfedcba97,
+  ]);
+  for (const width of [1, 2, 3, 4]) {
+    const values = [-31, 3, 94, -107].slice(0, width);
+    const words = new Uint32Array(new Float32Array(values).buffer);
+    const expected = values.reduce((w, v, i) => w | ((v + 128) << (8 * i)), 0);
+    for (const unsigned of [true, false]) {
+      const op = unsigned ? "uintBitsToFloat" : "intBitsToFloat";
+      const type =
+        width === 1
+          ? unsigned
+            ? "uint"
+            : "int"
+          : (unsigned ? "uvec" : "ivec") + width;
+      const ints = unsigned ? words : new Int32Array(words.buffer);
+      const input = a.value(type, width === 1 ? ints[0] : Array.from(ints));
+      const vector = a.bits(op, input, width === 1 ? "float" : "vec" + width);
+      rows.push([
+        op + " " + type,
+        a.vec4(a.add(vector, 128), ...Array(4 - width).fill(0)),
+        expected,
+      ]);
+    }
+  }
+  return rows;
+}
+
+window.packedWords = async (gpu, mode = "packed") => {
+  const makeCases = {
+    packed: cases,
+    count: bitcountCases,
+    bitcast: bitcastCases,
+  }[mode];
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const native = gpu ? new WebgpuRenderer() : new WebglRenderer();
@@ -152,24 +302,30 @@ window.packedWords = async (gpu, bitcounts = false) => {
     await native.initialize({ canvas: document.createElement("canvas") });
     await ref.init();
     native.resize(2, 2);
+    const runtimeWord = uniform(0);
     const refCases = makeCases({
-      count: (op, x) => tsl[op](x),
+      runtimeWord: () => runtimeWord,
+      bits: (op, x, target) =>
+        op === "bitcast" ? bitcast(x, target) : bitcastNodes[op](x),
+      count: (op, x) => countNodes[op](x),
       floatLanes: (type, value) =>
-        (type.endsWith("int") ? tsl.float : tsl[type.slice(1)])(value),
-      value: (t, v) => tsl[t](...(Array.isArray(v) ? v : [v])),
-      op: (op, ...inputs) => tsl[op](...inputs),
-      float4: (v) => tsl.vec4(v),
+        (type.endsWith("int") ? float : valueNodes[type.slice(1)])(value),
+      value: (t, v) => valueNodes[t](...(Array.isArray(v) ? v : [v])),
+      op: (op, ...inputs) => packedNodes[op](...inputs),
+      float4: (v) => vec4(v),
       add: (x, y) => x.add(y),
-      scalar: (v) => tsl.float(v),
+      scalar: (v) => float(v),
       byte: (x, k) => x.div(k).floor().mod(256),
-      vec4: tsl.vec4,
+      vec4,
     });
     const b = new NodeMaterialBuilder();
     const nativeCases = makeCases({
+      runtimeWord: () => b.uniform("runtimeWord", "float"),
+      bits: (_, x, type) => b.bitcast(x, type),
       count: (op, x) => x[op](),
       floatLanes: (type, value) => b.packed(type + "ToFloat", value),
       value: (t, v) =>
-        t === "vec2" || t === "vec4" ? b.constant(v) : b.integer(t, v),
+        t === "float" || t.startsWith("vec") ? b.constant(v) : b.integer(t, v),
       op: (op, ...inputs) => b.packed(op, ...inputs),
       float4: (v, signed) =>
         b.packed(signed ? "ivec4ToFloat" : "uvec4ToFloat", v),
@@ -178,12 +334,19 @@ window.packedWords = async (gpu, bitcounts = false) => {
       byte: (x, k) => x.divide(k).floor().mod(256),
       vec4: (...v) => (v.length === 1 ? v[0] : b.vec4(...v)),
     });
-    for (const [i, [name, oracle, expected]] of refCases.entries()) {
+    for (const [
+      i,
+      [name, oracle, expected, uniformValue],
+    ] of refCases.entries()) {
       const [, node] = nativeCases[i];
       b.output.color = node.divide(255);
       const material = b.build(),
         rm = new Three.MeshBasicNodeMaterial();
       try {
+        if (uniformValue !== undefined) {
+          runtimeWord.value = uniformValue;
+          material.setUniform("runtimeWord", uniformValue);
+        }
         rm.fragmentNode = oracle.div(255);
         const scene = new Scene(),
           rs = new Three.Scene();

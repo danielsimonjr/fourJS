@@ -5,7 +5,7 @@ declare global {
   interface Window {
     packedWords(
       gpu: boolean,
-      bitcounts?: boolean,
+      mode?: "packed" | "count" | "bitcast",
     ): Promise<
       {
         name: string;
@@ -18,11 +18,13 @@ declare global {
 }
 
 export function registerPackedShaderTest() {
-  for (const bitcounts of [false, true]) {
+  for (const mode of ["packed", "count", "bitcast"] as const) {
     test(
-      bitcounts
-        ? "integer bit counts across eight scalar and vector types match r187 and CPU words"
-        : "all 18 packed shader operations agree with r187 and exact byte words",
+      mode === "bitcast"
+        ? "integer and floating bitcasts match r187 and exact 32-bit words"
+        : mode === "count"
+          ? "integer bit counts across eight scalar and vector types match r187 and CPU words"
+          : "all 18 packed shader operations agree with r187 and exact byte words",
       async ({ page }, info) => {
         await loadProbe(
           page,
@@ -30,10 +32,10 @@ export function registerPackedShaderTest() {
           "[data-packed-shader='ready']",
         );
         const rows = await page.evaluate(
-          ({ gpu, bitcounts }) => window.packedWords(gpu, bitcounts),
-          { gpu: info.project.name === "webgpu", bitcounts },
+          ({ gpu, mode }) => window.packedWords(gpu, mode),
+          { gpu: info.project.name === "webgpu", mode },
         );
-        expect(rows).toHaveLength(bitcounts ? 24 : 18);
+        expect(rows).toHaveLength({ packed: 18, count: 24, bitcast: 13 }[mode]);
         for (const row of rows) {
           expect(row.reference, row.name + " r187").toEqual(row.expected);
           expect(row.actual, row.name + " native").toEqual(row.expected);
