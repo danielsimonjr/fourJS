@@ -2,6 +2,7 @@ import { createMaterialXLoader } from "@fourjs/assets";
 import { Texture } from "@fourjs/render";
 import { expect, it } from "vitest";
 import { instantiateMaterialXSurface } from "../src/materialx.js";
+import { createMaterialXUnlitGraph } from "../src/materialx-sampled.js";
 it("maps coat tint, partial transmission, film and emission to native physical parameters", () => {
   const inputs = new Map(
     Object.entries({
@@ -339,5 +340,38 @@ it("binds scaled green roughness and blue metalness to the authored physical tex
       );
   } finally {
     texture.dispose();
+  }
+});
+
+it("retains secondary UV placement and procedural shading in an image-free unlit surface", async () => {
+  const document = `<materialx>
+    <texcoord name="uvB" type="vector2"><input name="index" type="integer" value="1"/></texcoord>
+    <place2d name="placed" type="vector2"><input name="texcoord" nodename="uvB"/></place2d>
+    <ramp4 name="tint" type="color3"><input name="texcoord" nodename="placed"/>
+      <input name="valuetl" type="color3" value="1,0,0"/>
+      <input name="valuebr" type="color3" value="0,0,1"/></ramp4>
+    <splittb name="coverage" type="float"><input name="valuet" type="float" value="1"/></splittb>
+    <surface_unlit name="ink"><input name="emission_color" nodename="tint"/>
+      <input name="opacity" nodename="coverage"/></surface_unlit>
+    <surfacematerial name="paint"><input name="surfaceshader" nodename="ink"/></surfacematerial>
+    </materialx>`;
+  const { materials } = await createMaterialXLoader().load(
+    new Response(document),
+    "paint.mtlx",
+  );
+  const material = createMaterialXUnlitGraph(materials[0]);
+  try {
+    expect(material.kind).toBe("node");
+    expect(material.reflection.textures).toHaveLength(0);
+    expect(material.graph.nodes).toContainEqual({
+      kind: "attribute",
+      name: "uv1",
+    });
+    expect(material.graph.nodes).toContainEqual({
+      kind: "attribute",
+      name: "uv",
+    });
+  } finally {
+    material.dispose();
   }
 });
