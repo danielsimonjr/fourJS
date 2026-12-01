@@ -1,6 +1,7 @@
 import { expect, it, vi } from "vitest";
-import { InspectorSettings } from "../src/diagnostics.js";
 import {
+  ConsoleInspector,
+  InspectorSettings,
   FrameTimelineInspector,
   ParameterInspector,
 } from "../src/diagnostics.js";
@@ -12,7 +13,10 @@ class Element extends EventTarget {
   attrs = new Map<string, string>();
   value = "";
   checked = false;
+  hidden = false;
   removed = false;
+  setPointerCapture(_id: number) {}
+  blur() {}
   append(...els: Element[]) {
     this.children.push(...els);
   }
@@ -59,10 +63,10 @@ it("refreshes bound controls, normalizes numeric input and disconnects retained 
     });
   const [header, num, free, check, select, action] = host.children[0].children;
   expect(header.textContent).toBe("Lights");
-  const box = num.children[0].children[0],
+  const box = num.children[0].children[1],
     slider = num.children[1],
-    toggle = check.children[0].children[0],
-    choice = select.children[0].children[0];
+    toggle = check.children[0].children[1],
+    choice = select.children[0].children[1];
   box.value = "77";
   box.dispatchEvent(new Event("change"));
   expect(n).toBe(4);
@@ -76,7 +80,7 @@ it("refreshes bound controls, normalizes numeric input and disconnects retained 
   box.value = "bogus";
   box.dispatchEvent(new Event("change"));
   expect(changed).toHaveBeenCalledTimes(2);
-  const text = free.children[0].children[0];
+  const text = free.children[0].children[1];
   text.value = "-26";
   text.dispatchEvent(new Event("change"));
   expect(n).toBe(-26);
@@ -111,6 +115,173 @@ it("refreshes bound controls, normalizes numeric input and disconnects retained 
   expect(n).toBe(1);
   expect(host.children[0].removed).toBe(true);
   expect(() => panel.addAction("Gone", () => {})).toThrow(/disposed/);
+});
+
+it("preserves individual control identity while editing, hiding and renaming repeated labels", () => {
+  const host = new Element(),
+    panel = new ParameterInspector(host, "Material");
+  let text = "Original",
+    color = "#112233",
+    n = 2;
+  panel
+    .addText(
+      "Value",
+      () => text,
+      (v) => {
+        text = v;
+      },
+    )
+    .addColor(
+      "Value",
+      () => color,
+      (v) => {
+        color = v;
+      },
+    )
+    .addNumber(
+      "Gain",
+      () => n,
+      (v) => {
+        n = v;
+      },
+      { min: 0, max: 4 },
+    )
+    .addAction("Apply", () => {});
+  const [, textRow, colorRow, numRow, button] = host.children[0].children;
+  const field = textRow.children[0].children[1],
+    picker = colorRow.children[0].children[1];
+  const [title, tint, gain, apply] = panel.controls;
+  title.rename("Title");
+  tint.rename("Tint");
+  tint.setVisible(false);
+  expect(textRow.children[0].children[0].textContent).toBe("Title");
+  expect(colorRow.children[0].children[0].textContent).toBe("Tint");
+  expect(colorRow.hidden).toBe(true);
+  tint.setVisible(true);
+  expect(colorRow.hidden).toBe(false);
+  gain.rename("Exposure");
+  expect(numRow.children[1].attrs.get("aria-label")).toBe("Exposure slider");
+  apply.rename("Save");
+  expect(button.textContent).toBe("Save");
+  field.value = "";
+  field.dispatchEvent(new Event("input"));
+  expect(text).toBe("");
+  picker.value = "#998877";
+  picker.dispatchEvent(new Event("input"));
+  expect(color).toBe("#998877");
+  text = "From model";
+  panel.refresh();
+  expect(field.value).toBe("From model");
+  panel.dispose();
+  expect(panel.controls).toHaveLength(0);
+  field.value = "detached";
+  field.dispatchEvent(new Event("input"));
+  expect(text).toBe("From model");
+});
+
+it("scrubs a number with one pointer and releases it on cancellation or completion", () => {
+  const host = new Element(),
+    panel = new ParameterInspector(host, "Gain");
+  let n = 1;
+  panel.addNumber(
+    "Value",
+    () => n,
+    (v) => {
+      n = v;
+    },
+  );
+  const field = host.children[0].children[1].children[0].children[1];
+  const send = (name: string, x: number, y: number, id = 4, button = 0) => {
+    field.dispatchEvent(
+      Object.assign(new Event(name), {
+        clientX: x,
+        clientY: y,
+        pointerId: id,
+        button,
+      }),
+    );
+  };
+  send("pointerdown", 0, 10, 4, 2);
+  send("pointermove", 0, 0);
+  expect(n).toBe(1);
+  send("pointerdown", 0, 10);
+  send("pointerdown", 0, 12, 5);
+  send("pointermove", 5, 10);
+  send("pointermove", 0, -9);
+  expect(n).toBe(1);
+  send("pointerdown", 0, 10);
+  send("pointermove", 0, 9);
+  send("pointermove", 0, 6);
+  send("pointermove", 0, -4, 5);
+  expect(n).toBe(1);
+  send("pointermove", 0, -4);
+  expect(n).toBe(2);
+  send("pointerup", 0, -4, 5);
+  send("pointermove", 0, 1);
+  expect(n).toBe(1.5);
+  send("pointercancel", 0, 1);
+  send("pointermove", 0, -14);
+  expect(n).toBe(1.5);
+  send("pointerdown", 0, 10);
+  send("pointermove", 0, 6);
+  send("pointermove", 0, -4);
+  send("pointerup", 0, -4);
+  send("pointermove", 0, -14);
+  expect(n).toBe(2.5);
+  panel.dispose();
+});
+
+it("filters and copies a bounded console while retaining unread and repeated diagnostics", async () => {
+  const host = new Element(),
+    writeText = vi.fn(),
+    panel = new ConsoleInspector(host, writeText);
+  panel.setActive(false);
+  panel.addMessage("warn", "Frame late");
+  panel.addMessage("warn", "Frame late");
+  panel.addMessage("error", "Frame lost");
+  panel.addMessage("info", "Booted");
+  expect(panel.unreadWarnings).toBe(2);
+  expect(panel.unreadErrors).toBe(1);
+  panel.setFilter("fRaMe");
+  expect(panel.visibleText).toBe("Frame late\nFrame lost");
+  panel.setLevelEnabled("warn", false);
+  await panel.copy();
+  expect(writeText).toHaveBeenCalledWith("Frame lost");
+  panel.setActive(true);
+  expect(panel.unreadErrors).toBe(0);
+  expect(panel.unreadWarnings).toBe(0);
+  panel.setFilter("");
+  panel.setLevelEnabled("warn", true);
+  for (let i = 0; i < 201; i++) panel.addMessage("info", "Line " + i);
+  const lines = panel.visibleText.split("\n");
+  expect(lines).toHaveLength(200);
+  expect(lines[0]).toBe("Line 1");
+  expect(lines.at(-1)).toBe("Line 200");
+  panel.dispose();
+  expect(panel.visibleText).toBe("");
+  expect(() => panel.addMessage("warn", "gone")).toThrow(/disposed/);
+  const offline = new ConsoleInspector(host);
+  try {
+    const [controls, , status] = host.children.at(-1)!.children;
+    const [, filter, , warnings, , copy] = controls.children;
+    offline.addMessage("warn", "Slow frame");
+    offline.addMessage("info", "Booted");
+    const text = filter.children[0].children.at(-1)!;
+    text.value = "frame";
+    text.dispatchEvent(new Event("input"));
+    expect(offline.visibleText).toBe("Slow frame");
+    const enabled = warnings.children[0].children.at(-1)!;
+    enabled.checked = false;
+    enabled.dispatchEvent(new Event("change"));
+    expect(offline.visibleText).toBe("");
+    await expect(offline.copy()).rejects.toThrow(/clipboard/i);
+    copy.dispatchEvent(new Event("click"));
+    await vi.waitFor(() =>
+      expect(status.textContent).toBe("Clipboard unavailable"),
+    );
+  } finally {
+    offline.dispose();
+  }
 });
 
 it("records bounded frame statistics, scrubs, exports and releases controls", () => {
@@ -191,7 +362,7 @@ it("restores registered editors, respects storage scope and owns only mounted co
   expect(mount).toHaveBeenCalledTimes(4);
   const [settings] = host.children.slice(-1);
   const [, , clear, edit] = settings.children;
-  const input = edit.children[0].children[0];
+  const input = edit.children[0].children[1];
   input.checked = true;
   input.dispatchEvent(new Event("change"));
   expect(mount).toHaveBeenCalledTimes(5);
@@ -235,7 +406,7 @@ it("restores boolean preferences before editing and reapplies defaults on clear"
   const a = new InspectorSettings(host, { storage, url: "site" });
   a.addBoolean("Overdraw", false, apply);
   expect(() => a.addBoolean("Overdraw", false, apply)).toThrow();
-  const input = host.children[0].children[3].children[0].children[0];
+  const input = host.children[0].children[3].children[0].children[1];
   input.checked = true;
   input.dispatchEvent(new Event("change"));
   expect(apply).toHaveBeenLastCalledWith(true);
