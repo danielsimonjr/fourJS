@@ -1149,6 +1149,32 @@ export function registerCubeBackgroundTest(): void {
         }
     }
   });
+  test("refraction rejects foreground samples across camera projections and depth conventions", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "depth-safe-uv-page.mjs", "[data-safe-uv='ready']");
+    for (const perspective of [false, true])
+      for (const reversed of [false, true]) {
+        const frames = await page.evaluate(
+          ({ gpu, reversed, perspective }) =>
+            (
+              window as unknown as {
+                depthSafeUvProbe(
+                  gpu: boolean,
+                  reversed: boolean,
+                  perspective: boolean,
+                ): Promise<{ actual: number[]; expected: number[] }[]>;
+              }
+            ).depthSafeUvProbe(gpu, reversed, perspective),
+          { gpu: info.project.name === "webgpu", reversed, perspective },
+        );
+        for (const frame of frames)
+          expect(frame.actual).toEqual(frame.expected);
+        expect(
+          new Set(frames.map((frame) => frame.actual.join(","))).size,
+        ).toBe(3);
+      }
+  });
   test("screen pixel centers and target sizes match r187 for unequal source and destination extents", async ({
     page,
   }, info) => {

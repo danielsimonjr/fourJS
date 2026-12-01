@@ -147,6 +147,41 @@ export function vogelDiskSample(
   return b.vec2(angle.cos(), angle.sin()).multiply(radius);
 }
 
+/** Inputs for rejecting refraction samples that would pull foreground geometry over a surface. */
+export interface DepthSafeShaderUvOptions {
+  /** Undistorted and proposed sampling locations, in the sampled image's coordinate convention. */
+  readonly screenUv: ShaderExpression;
+  readonly refractedUv: ShaderExpression;
+  /** Read scalar scene depth at the proposed location, from a completed depth capture. */
+  readonly sampleDepth: (uv: ShaderExpression) => ShaderExpression;
+  /** Depth of the refracting surface in the same projection. Defaults to raster depth for surface graphs. */
+  readonly surfaceDepth?: ShaderOperand;
+  /** Set when larger stored depth values are nearer the camera. */
+  readonly reversedDepth?: boolean;
+}
+
+/** Keep the original UV when the displaced sample lies in front of the refracting fragment. */
+export function depthSafeShaderUv(
+  b: ShaderGraphBuilder,
+  options: DepthSafeShaderUvOptions,
+): ShaderExpression {
+  const { screenUv, refractedUv } = options;
+  if (b.typeOf(screenUv) !== "vec2" || b.typeOf(refractedUv) !== "vec2")
+    throw new RangeError(
+      "Depth-safe refraction requires two vec2 coordinates.",
+    );
+  const sampled = options.sampleDepth(refractedUv);
+  const surface =
+    options.surfaceDepth === undefined
+      ? b.fragmentDepth()
+      : b.expression(options.surfaceDepth);
+  if (b.typeOf(sampled) !== "float" || b.typeOf(surface) !== "float")
+    throw new RangeError("Depth-safe refraction requires scalar depths.");
+  return sampled
+    .compare(options.reversedDepth ? ">" : "<", surface)
+    .choose(screenUv, refractedUv);
+}
+
 /** Deterministic scalar noise from 2D shader coordinates using the r187 rand function. */
 export function shaderCoordinateRandom(uv: ShaderExpression): ShaderExpression {
   return uv

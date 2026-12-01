@@ -239,6 +239,8 @@ Use `builder.oscillator(wave, phase)` for a unit-period sine, square, triangle o
 
 Shader color adjustments include luminance (grayscale), saturation, vibrance, hue rotation in radians, posterization and ASC CDL slope/offset/power/saturation. Luminance defaults to linear Rec. 709 weights and accepts custom RGB coefficients. CDL uses the original input luminance and preserves alpha.
 
+Use `depthSafeShaderUv` when a displaced screen texture sample could show an object in front of a refracting surface. Supply the undistorted UV, the proposed UV and a callback that reads scene depth at the proposed location. Surface graphs use raster depth by default. In a screen pass, provide the surface depth in the same projection as the source, and set `reversedDepth` when the source uses reversed depth.
+
 Use `rotateShaderUv` and `spherizeShaderUv` to transform two-dimensional shader coordinates around a pivot. Both default to the center of the unit square. `spriteSheetShaderUv` wraps signed frame indices over a grid in top-row-first order. `equirectShaderUv` and `equirectShaderDirection` convert between unit directions and panorama coordinates with +X at the center.
 
 For unit-interval shaping, `shaderParabola` controls the peak with a power, `shaderGain` adjusts contrast about the midpoint, and `shaderPowerCurve` accepts asymmetric positive powers. `shaderSinc` evaluates the phase-shifted sinc and guards the peak against division by zero.
