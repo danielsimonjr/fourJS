@@ -1181,7 +1181,7 @@ it("binds the tangent VAO where the fourth normal morph target occupies the usua
   gl.drawArrays = vi.fn();
   const cache = new GlNodeProgramCache(gl),
     program = cache.acquire(graph)!;
-  const item = { drawCount: 3 };
+  const item = { drawCount: 3, geometry: {} };
   for (const v of [
     { vertexArray: {}, tangentVertexArray: {} },
     { vertexArray: {} },
@@ -1442,4 +1442,54 @@ it("packs five signed vertex distances into two varyings shielding unused compon
   expect(vertex).toContain("v_clip0 = vec4(n1, n1, n1, n1)");
   expect(vertex).toContain("v_clip1 = vec4(n1, 1.0, 1.0, 1.0)");
   expect(fragment).toContain("any(lessThan(v_clip1, vec4(0.0)))");
+});
+
+it("passes unsigned vertex and instance indices flat through a mesh fragment program", () => {
+  const graph: ShaderGraph = {
+    domain: "surface",
+    nodes: [
+      { kind: "meshIndex", scope: "vertex" },
+      { kind: "meshIndex", scope: "instance" },
+      { kind: "unary", op: "uintToFloat", source: 0 },
+      { kind: "unary", op: "uintToFloat", source: 1 },
+      { kind: "compose", type: "vec4", parts: [2, 3, 2, 3] },
+    ],
+    color: 4,
+  };
+  const result = emitShaderGraphGlsl(graph);
+  expect(result.vertex).toContain("uint(gl_VertexID)");
+  expect(result.vertex).toContain("uint(gl_InstanceID)");
+  expect(result.vertex).toContain("flat out uint v_value0;");
+  expect(result.fragment).toContain("flat in uint v_value1;");
+  expect(result.fragment).not.toContain("gl_VertexID");
+});
+
+it("draws an explicit number of procedural instances without a named stream", () => {
+  const gl = createFakeGl(),
+    submit = vi.fn();
+  Object.assign(gl, {
+    createVertexArray: () => ({}),
+    bindVertexArray: vi.fn(),
+    bindBuffer: vi.fn(),
+    enableVertexAttribArray: vi.fn(),
+    disableVertexAttribArray: vi.fn(),
+    vertexAttribPointer: vi.fn(),
+    drawArraysInstanced: submit,
+    deleteVertexArray: vi.fn(),
+  });
+  const cache = new GlNodeProgramCache(gl);
+  const graph: ShaderGraph = {
+    domain: "surface",
+    nodes: [{ kind: "constant", type: "vec4", value: [0, 0, 0, 1] }],
+    color: 0,
+  };
+  const program = cache.acquire(graph)!;
+  const item = { drawCount: 3, geometry: { drawRange: { instanceCount: 2 } } },
+    record = { indexType: null, mode: 4, count: 3 };
+  expect(program.drawSurface(record as never, item as never)).toBe(2);
+  expect(submit).toHaveBeenCalledWith(4, 0, 3, 2);
+  item.geometry.drawRange.instanceCount = 0;
+  expect(program.drawSurface(record as never, item as never)).toBe(0);
+  expect(submit).toHaveBeenCalledTimes(1);
+  cache.dispose();
 });

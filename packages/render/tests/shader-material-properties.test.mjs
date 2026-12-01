@@ -96,3 +96,42 @@ it("accepts per-slot coordinates and explicit material values while leaving othe
   m.dispose();
   src.dispose();
 });
+
+it("builds derived physical lighting terms from their mapped material inputs", () => {
+  const source = new StandardMaterial();
+  for (const [member, type, inputs] of [
+    ["specularColor", "vec3", ["ior", "specularColor", "specularIntensity"]],
+    [
+      "specularColorBlended",
+      "vec3",
+      ["ior", "specularColor", "metalness", "color"],
+    ],
+    ["specularF90", "float", ["specularIntensity", "metalness"]],
+    ["diffuseRoughness", "float", ["diffuseRoughness"]],
+    ["diffuseContribution", "vec3", ["color", "metalness"]],
+  ]) {
+    const b = new NodeMaterialBuilder(),
+      values = new ShaderMaterialProperties(b, source);
+    const expression = values.readPhysical(member);
+    expect(b.typeOf(expression)).toBe(type);
+    b.output.color =
+      type === "vec3"
+        ? b.vec4(expression, 1)
+        : b.vec4(expression, expression, expression, 1);
+    const material = b.build();
+    expect(material.reflection.uniforms.map((x) => x.name)).toEqual(
+      expect.arrayContaining(inputs.map((x) => "material_" + x)),
+    );
+    values.dispose();
+    material.dispose();
+  }
+  const bindings = new ShaderMaterialProperties(
+    new NodeMaterialBuilder(),
+    source,
+  );
+  expect(() => bindings.readPhysical("unknown")).toThrow(
+    /Unknown physical shading term/,
+  );
+  bindings.dispose();
+  source.dispose();
+});

@@ -218,3 +218,32 @@ it("keeps uint32 handles exact, material-selected batch inputs distinct and name
   material.dispose();
   plain.dispose();
 });
+
+it("compacts batch draw ordinals independently for visibility and each camera order", () => {
+  const b = new NodeMaterialBuilder();
+  const number = b.packed("uintToFloat", shaderBatchInputs(b).drawIndex);
+  b.output.color = b.vec4(number, 0, 0, 1);
+  const material = b.build(),
+    batch = new BatchedMesh(material, { sortMode: "none" });
+  const source = shape(),
+    id = batch.addGeometry(source);
+  const first = batch.addInstance(id),
+    middle = batch.addInstance(id),
+    last = batch.addInstance(id);
+  const ordinals = (g: BufferGeometry) =>
+    [0, 3, 6].map((i) => g.getAttribute("fourBatchDraw")!.getX(i));
+  expect(ordinals(batch.geometry)).toEqual([0, 1, 2]);
+  batch.setVisibleAt(middle, false);
+  expect(ordinals(batch.geometry)).toEqual([0, 0, 1]);
+  batch.setVisibleAt(middle, true);
+  batch.setMatrixAt(first, new Matrix4().makeTranslation(0, 0, -2));
+  batch.setMatrixAt(last, new Matrix4().makeTranslation(0, 0, 2));
+  batch.sortMode = "front-to-back";
+  const near = new OrthographicCamera();
+  const sorted = batch.visitCameraGeometry(near, () => {});
+  expect(ordinals(sorted)).toEqual([2, 1, 0]);
+  expect(ordinals(batch.geometry)).toEqual([0, 1, 2]);
+  batch.dispose();
+  material.dispose();
+  source.dispose();
+});

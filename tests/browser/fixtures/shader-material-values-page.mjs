@@ -71,7 +71,76 @@ import {
   materialLineWidth,
   materialLineDashOffset,
   materialPointSize,
+  diffuseColor,
+  diffuseContribution,
+  metalness,
+  diffuseRoughness,
+  specularColor,
+  specularColorBlended,
+  specularF90,
+  ior,
+  clearcoat,
+  sheen,
+  sheenRoughness,
+  iridescence,
+  iridescenceIOR,
+  iridescenceThickness,
+  transmission,
+  thickness,
+  attenuationDistance,
+  attenuationColor,
+  dispersion,
+  emissive,
+  ambientOcclusion,
+  retroreflectivity,
 } from "three/tsl";
+
+const shadingMapFamilies = [
+  ["map", "metalnessMap", "diffuseRoughnessMap"],
+  ["map", "metalnessMap", "specularColorMap", "specularIntensityMap"],
+  [
+    "clearcoatMap",
+    "sheenColorMap",
+    "sheenRoughnessMap",
+    "iridescenceThicknessMap",
+  ],
+  ["transmissionMap", "thicknessMap"],
+  ["emissiveMap", "aoMap"],
+];
+const shadingGroups = [
+  [
+    ["diffuseColor", diffuseColor, 3, "color"],
+    ["diffuseContribution", diffuseContribution, 3, "physical"],
+    ["metalness", metalness, 1, "metalness"],
+    ["diffuseRoughness", diffuseRoughness, 1, "physical"],
+  ],
+  [
+    ["specularColor", specularColor, 3, "physical"],
+    ["specularColorBlended", specularColorBlended, 3, "physical"],
+    ["specularF90", specularF90, 1, "physical"],
+    ["ior", ior, 1, "ior"],
+  ],
+  [
+    ["clearcoat", clearcoat, 1, "clearcoat"],
+    ["sheen", sheen, 3, "sheen"],
+    ["sheenRoughness", sheenRoughness, 1, "sheenRoughness"],
+    ["iridescence", iridescence, 1, "iridescence"],
+    ["iridescenceIOR", iridescenceIOR, 1, "iridescenceIOR"],
+    ["iridescenceThickness", iridescenceThickness, 1, "iridescenceThickness"],
+  ],
+  [
+    ["transmission", transmission, 1, "transmission"],
+    ["thickness", thickness, 1, "thickness"],
+    ["attenuationDistance", attenuationDistance, 1, "attenuationDistance"],
+    ["attenuationColor", attenuationColor, 3, "attenuationColor"],
+    ["dispersion", dispersion, 1, "dispersion"],
+  ],
+  [
+    ["emissive", emissive, 3, "emissive"],
+    ["ambientOcclusion", ambientOcclusion, 1, "ao"],
+    ["retroreflectivity", retroreflectivity, 1, "retroreflectivity"],
+  ],
+];
 
 const groups = [
   [
@@ -233,7 +302,7 @@ function state(source, details, oracle, physical, step, textures, refs) {
   }
   oracle.needsUpdate = true;
 }
-export async function materialValues(gpu, environmentOnly = false) {
+export async function materialValues(gpu, mode = false) {
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const renderer = gpu ? new WebgpuRenderer() : new WebglRenderer();
@@ -300,7 +369,7 @@ export async function materialValues(gpu, environmentOnly = false) {
   const physical = new T.MeshPhysicalMaterial();
   const rows = [];
   try {
-    if (environmentOnly)
+    if (mode === true)
       return await materialEnvironmentFrames({
         renderer,
         ref,
@@ -313,7 +382,7 @@ export async function materialValues(gpu, environmentOnly = false) {
         geometry,
         referenceGeometry,
       });
-    for (const group of groups) {
+    for (const group of mode === "shading" ? shadingGroups : groups) {
       const source = new PointMaterial(),
         details =
           group[0][0] === "normalObject" ? { normalSpace: "object" } : {},
@@ -330,16 +399,23 @@ export async function materialValues(gpu, environmentOnly = false) {
         rSelection = uniform(0);
       let n = b.constant([0, 0, 0]),
         r = vec3(0);
-      for (const [i, [name, reference, width = 1]] of group.entries()) {
-        const expr = bindings.read(
-            name === "constructor"
-              ? "roughness"
-              : name.startsWith("normal")
-                ? "normal"
-                : name.startsWith("clearcoatTangent")
-                  ? "clearcoatNormal"
-                  : name,
-          ),
+      for (const [
+        i,
+        [name, reference, width = 1, shadingInput],
+      ] of group.entries()) {
+        const expr =
+            shadingInput === "physical"
+              ? bindings.readPhysical(name)
+              : bindings.read(
+                  shadingInput ??
+                    (name === "constructor"
+                      ? "roughness"
+                      : name.startsWith("normal")
+                        ? "normal"
+                        : name.startsWith("clearcoatTangent")
+                          ? "clearcoatNormal"
+                          : name),
+                ),
           refNode = reference ?? new T.MaterialNode("roughness");
         const value =
           name === "opacityChannels"
@@ -359,11 +435,16 @@ export async function materialValues(gpu, environmentOnly = false) {
             : width === 2
               ? vec3(vec2(refNode), 0)
               : vec3(float(refNode));
-        n = selection.compare("==", i).choose(rgb, n);
-        r = rSelection.equal(i).select(rr, r);
+        const gain = mode === "shading" && name === "specularColor" ? 16 : 1;
+        n = selection
+          .compare("==", i)
+          .choose(gain === 1 ? rgb : rgb.multiply(gain), n);
+        r = rSelection.equal(i).select(gain === 1 ? rr : rr.mul(gain), r);
       }
       b.output.color = b.vec4(n.multiply(0.22).add(0.31), 1);
-      rm.fragmentNode = vec4(r.mul(0.22).add(0.31), 1);
+      const routed = vec4(r.mul(0.22).add(0.31), 1);
+      if (mode === "shading") rm.outputNode = routed;
+      else rm.fragmentNode = routed;
       const m = b.build(),
         mesh = new Mesh(
           group[0][0] === "normalTangent" ? nativeTangent : geometry,
@@ -387,11 +468,21 @@ export async function materialValues(gpu, environmentOnly = false) {
             [null, ...nativeTex, null],
             [null, ...refTex, null],
           );
+          if (mode === "shading") rm.alphaTest = 0;
           source.setTextureTransform(
             "map",
             phase === 2 ? { offset: [1, 0], repeat: [-1, 1] } : null,
           );
           rm.map = [null, ...colorTextures, null][phase];
+          if (mode === "shading") {
+            const active = new Set(
+              shadingMapFamilies[shadingGroups.indexOf(group)],
+            );
+            for (const [, ...referenceNames] of slots)
+              for (const name of referenceNames)
+                if (!active.has(name)) rm[name] = null;
+            if (!active.has("transmissionMap")) rm.transmission = 0;
+          }
           rm.needsUpdate = true;
           source.normalMapFlipY = source.clearcoatNormalMapFlipY = phase === 2;
           rm.normalScale.y = source.normalMapFlipY

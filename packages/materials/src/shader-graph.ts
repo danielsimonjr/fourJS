@@ -311,6 +311,7 @@ export type ShaderNode =
       readonly elements: readonly ShaderNodeId[];
       readonly index: ShaderNodeId;
     }
+  | { readonly kind: "meshIndex"; readonly scope: "vertex" | "instance" }
   | { readonly kind: "interpolate"; readonly source: ShaderNodeId }
   | {
       readonly kind: "compose";
@@ -384,12 +385,25 @@ export type ShaderNode =
       readonly index?: ShaderNodeId;
     };
 
-/** Floating scalar and vector elements a storage node may read. */
-export type ShaderStorageElementType = "float" | "vec2" | "vec3" | "vec4";
+/** Numeric scalar and vector elements a storage node may read. */
+export type ShaderStorageElementType =
+  "float" | "vec2" | "vec3" | "vec4" | ShaderIntegerType;
 
-/** Storage-array stride in floats, including the WGSL alignment of a vec3 element. */
+/** Recognizes scalar and vector types in serialized storage declarations. */
+export function isShaderStorageElementType(
+  type: unknown,
+): type is ShaderStorageElementType {
+  return (
+    typeof type === "string" &&
+    Object.hasOwn(SHADER_VALUE_COMPONENTS, type) &&
+    !type.startsWith("mat")
+  );
+}
+
+/** Storage-array stride in 32-bit words, including the WGSL alignment of a vec3 element. */
 export function shaderStorageStride(type: ShaderStorageElementType): number {
-  return type === "vec3" ? 4 : SHADER_VALUE_COMPONENTS[type];
+  const components = SHADER_VALUE_COMPONENTS[type];
+  return components === 3 ? 4 : components;
 }
 
 /** Scalar members of the light family and their types. */
@@ -1254,9 +1268,24 @@ function analyzeGraph(
           refuse(index, node.kind + " requires a surface graph");
         types.push("mat4");
         break;
+      case "meshIndex":
+        if (
+          graph.domain !== "surface" ||
+          (node.scope !== "vertex" && node.scope !== "instance")
+        )
+          refuse(
+            index,
+            "meshIndex requires a surface graph and a vertex or instance scope",
+          );
+        types.push("uint");
+        break;
       case "interpolate":
         requireReference(node.source, index, "interpolation input");
-        if (graph.domain !== "surface" || !isScalarOrVector(types[node.source]))
+        if (
+          graph.domain !== "surface" ||
+          (!isScalarOrVector(types[node.source]) &&
+            !isShaderIntegerType(types[node.source]))
+        )
           refuse(index, "interpolation requires a surface scalar or vector");
         types.push(types[node.source]);
         break;
@@ -1510,15 +1539,10 @@ function analyzeGraph(
               "(letter first, no double underscore, at most 64 characters)",
           );
         }
-        if (
-          node.type !== "float" &&
-          node.type !== "vec2" &&
-          node.type !== "vec3" &&
-          node.type !== "vec4"
-        ) {
+        if (!isShaderStorageElementType(node.type)) {
           refuse(
             index,
-            `storage element type must be float, vec2, vec3 or vec4; got ${JSON.stringify(node.type)}`,
+            `storage element type must be a numeric scalar or vector; got ${JSON.stringify(node.type)}`,
           );
         }
         if (
@@ -1896,6 +1920,7 @@ function markReachable(
       continue;
     }
     const node = nodes[index];
+    if (varyings && node.kind === "meshIndex") varyings.add(index);
     if (varyings && node.kind === "interpolate") {
       varyings.add(node.source);
       continue;

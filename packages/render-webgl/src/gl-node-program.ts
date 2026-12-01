@@ -282,6 +282,7 @@ const BINARY_OPERATORS: Readonly<Record<string, string>> = {
 /** The GLSL expression computing `node`, referencing locals `n<id>`. */
 function nodeExpression(
   node: ShaderNode,
+  index: number,
   resultType: ShaderValueType,
   stage: "vertex" | "fragment",
   uniformBlock: boolean,
@@ -328,6 +329,11 @@ function nodeExpression(
       return node.kind === "modelMatrix" ? "model" : "viewProjection";
     case "modelViewProjection":
       return "(viewProjection * model)";
+    case "meshIndex":
+      if (stage === "fragment") return `v_value${index}`;
+      return node.scope === "vertex"
+        ? "uint(gl_VertexID)"
+        : "uint(gl_InstanceID)";
     case "interpolate":
       return `v_value${node.source}`;
     case "viewport":
@@ -531,6 +537,7 @@ function emitLocals(
     }
     const expression = nodeExpression(
       node,
+      index,
       analysis.nodeTypes[index],
       stage,
       graph.uniformTransport === "std140",
@@ -749,7 +756,7 @@ export function emitShaderGraphGlsl(
     vertex += `out ${field.type} v_named_${field.name};\n`;
   vertex += "\nuniform mat4 viewProjection;\nuniform mat4 model;\n";
   for (const id of analysis.varyingSources)
-    vertex += `out ${analysis.nodeTypes[id]} v_value${id};\n`;
+    vertex += `${isShaderIntegerType(analysis.nodeTypes[id]) ? "flat " : ""}out ${analysis.nodeTypes[id]} v_value${id};\n`;
   if (
     graph.nodes.some(
       (n, i) => n.kind === "light" && analysis.offsetReachable[i],
@@ -827,7 +834,7 @@ export function emitShaderGraphGlsl(
   let fragment = fragmentHeader;
   for (const i of clipGroups.keys()) fragment += `in vec4 v_clip${i};\n`;
   for (const id of analysis.varyingSources)
-    fragment += `in ${analysis.nodeTypes[id]} v_value${id};\n`;
+    fragment += `${isShaderIntegerType(analysis.nodeTypes[id]) ? "flat " : ""}in ${analysis.nodeTypes[id]} v_value${id};\n`;
   for (const name of fragmentAttributes) {
     fragment += `in ${VARYING_TYPES[name]} ${VARYING_NAMES[name]};\n`;
   }
@@ -1017,7 +1024,7 @@ export class GlNodeProgram implements NodeMaterialProgram, Disposable {
   readonly #lightBindings: readonly LightBinding[];
 
   readonly #tangentFrame: boolean;
-  readonly #named?: GlNamedAttributes;
+  #named?: GlNamedAttributes;
   readonly #gl: WebglContext;
 
   readonly #program: GlProgramHandle;
@@ -1444,7 +1451,13 @@ export class GlNodeProgram implements NodeMaterialProgram, Disposable {
 
   /** Submits the active geometry interval and returns its rendered instance count. */
   drawSurface(record: GeometryRecord, item: NodeRenderItem): number {
-    if (this.#named) return this.#named.draw(record, item);
+    if (
+      this.#named ||
+      Number.isFinite(item.geometry.drawRange?.instanceCount)
+    ) {
+      this.#named ??= new GlNamedAttributes(this.#gl, [], this.#tangentFrame);
+      return this.#named.draw(record, item);
+    }
     this.#gl.bindVertexArray(
       this.#tangentFrame
         ? (record.tangentVertexArray ?? record.vertexArray)

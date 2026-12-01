@@ -156,7 +156,7 @@ export type GeometryBounds = BoundingVolume;
 
 /** Contiguous index or vertex interval, measured in elements. */
 export interface GeometryDrawRange {
-  /** Optional upper bound for draws with named instance-rate streams. */
+  /** Instance count for node-material draws. Instance-rate streams cap the available count. */
   instanceCount?: number;
   start: number;
   count: number;
@@ -1430,7 +1430,7 @@ export function copyGeometryStreams(
   return copyGeometry;
 }
 
-/** Limits draws using instance-rate attributes to the given number of complete instances. */
+/** Sets the number of instances for a node-material draw. Infinity uses the capacity of bound instance-rate streams. */
 export function setGeometryInstanceCount(
   geometry: BufferGeometry,
   count: number,

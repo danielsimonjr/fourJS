@@ -131,6 +131,7 @@ import { DEV, FourError, devWarnOnce, type Disposable } from "@fourjs/core";
 import {
   SHADER_VALUE_COMPONENTS,
   shaderStorageStride,
+  createShaderComponentArray,
   analyzeShaderGraph,
   createShaderSourceMap,
   resolveShaderSelect,
@@ -574,6 +575,7 @@ function inverseMatrixExpression(
 /** The WGSL expression computing `node`, referencing locals `n<id>`. */
 function nodeExpression(
   node: ShaderNode,
+  index: number,
   resultType: ShaderValueType,
   stage: "vertex" | "fragment",
   context: EmissionContext,
@@ -653,6 +655,10 @@ function nodeExpression(
       return node.kind === "modelMatrix" ? "node.model" : "node.viewProjection";
     case "modelViewProjection":
       return "(node.viewProjection * node.model)";
+    case "meshIndex":
+      return stage === "fragment"
+        ? `input.v_value${index}`
+        : `${node.scope}Index`;
     case "interpolate":
       return `input.v_value${node.source}`;
     case "screenCoordinate":
@@ -815,13 +821,15 @@ function emitLocals(
       let body = `n${id} += st_${node.name}[i];`;
       if (node.find !== undefined) {
         const equal = `st_${node.name}[i] == n${String(node.find)}`;
-        const condition = node.type === "float" ? equal : `all(${equal})`;
+        const condition =
+          SHADER_VALUE_COMPONENTS[node.type] === 1 ? equal : `all(${equal})`;
         body = `if (${condition}) { n${id} = f32(i); break; }`;
       }
       out += `  for (var i = 0u; i < end${id}; i++) { ${body} }\n`;
     } else {
       const expression = nodeExpression(
         node,
+        index,
         context.types[index],
         stage,
         context,
@@ -1126,7 +1134,7 @@ fn matcapUv(position:vec3<f32>, normal:vec3<f32>, eye:vec3<f32>, inWorldSpace:bo
     fields += `  @location(${String(fragmentAttributes.length + index)}) ${customInputName(input)} : ${WGSL_TYPES[input.type]},\n`;
   }
   for (const [index, id] of analysis.varyingSources.entries()) {
-    fields += `  @location(${fragmentAttributes.length + customVaryings.length + index}) v_value${id} : ${WGSL_TYPES[analysis.nodeTypes[id]]},\n`;
+    fields += `  @location(${fragmentAttributes.length + customVaryings.length + index}) ${isShaderIntegerType(analysis.nodeTypes[id]) ? "@interpolate(flat) " : ""}v_value${id} : ${WGSL_TYPES[analysis.nodeTypes[id]]},\n`;
   }
   for (const i of clipGroups.keys())
     fields += `  @location(${fragmentAttributes.length + customVaryings.length + analysis.varyingSources.length + i}) clip${i} : vec4<f32>,\n`;
@@ -1141,6 +1149,17 @@ fn matcapUv(position:vec3<f32>, normal:vec3<f32>, eye:vec3<f32>, inWorldSpace:bo
     .join("\n");
   for (const [index, input] of customAttributes.entries()) {
     code += `\n  @location(${String(index + (declared.has("uv1") ? 5 : 4))}) ${customInputName(input)} : ${WGSL_TYPES[input.type]},`;
+  }
+  for (const scope of ["vertex", "instance"]) {
+    if (
+      graph.nodes.some(
+        (node, i) =>
+          node.kind === "meshIndex" &&
+          node.scope === scope &&
+          analysis.offsetReachable[i],
+      )
+    )
+      code += `\n  @builtin(${scope}_index) ${scope}Index : u32,`;
   }
   code += "\n) -> VertexOutput {\n  var output : VertexOutput;\n";
   if (tangentFrame)
@@ -1380,7 +1399,7 @@ const storageScratch: GpuBuffer[] = [];
 /** One uploaded storage buffer (§82): the GPU copy and the version it holds. */
 interface StorageRecord {
   /** Cached padded CPU upload for vec3. Other element types already have native stride. */
-  readonly padded?: Float32Array;
+  readonly padded?: ShaderStorageBuffer["data"];
   readonly gpu: GpuBuffer;
   version: number;
 }
@@ -1743,7 +1762,10 @@ export class WgpuNodePipelineStore
     }
 
     const customInputs = record.emitted.customAttributes ?? [];
-    let instances: number | undefined;
+    const limit = item.geometry.drawRange?.instanceCount;
+    let instances =
+      limit !== undefined && Number.isFinite(limit) ? limit : undefined;
+    if (instances === 0) return frame.stencilReference;
     const namedBuffers: GpuBuffer[] = [];
     for (const input of customInputs) {
       const reference = resolveShaderAttributeReference(item, input.name);
@@ -1762,11 +1784,7 @@ export class WgpuNodePipelineStore
       )
         return frame.stencilReference;
       if (source.rate === "instance")
-        instances = Math.min(
-          instances ?? source.count,
-          source.count,
-          item.geometry.drawRange?.instanceCount ?? Infinity,
-        );
+        instances = Math.min(instances ?? source.count, source.count);
       let entry: NamedStreamRecord;
       if (reference) {
         let versions = this.#referenceBuffers.get(source);
@@ -2365,7 +2383,9 @@ export class WgpuNodePipelineStore
       if (stored === undefined) {
         const size = bound.count * shaderStorageStride(bound.type);
         stored = {
-          ...(bound.type === "vec3" ? { padded: new Float32Array(size) } : {}),
+          ...(SHADER_VALUE_COMPONENTS[bound.type] === 3
+            ? { padded: createShaderComponentArray(bound.type, size) }
+            : {}),
           gpu: device.createBuffer({
             label: `fourJS:node-storage:${names[index].name}`,
             size: size * Float32Array.BYTES_PER_ELEMENT,
