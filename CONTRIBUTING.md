@@ -43,6 +43,10 @@ Root scripts, and the level each one gates (plan §8, "Verification stack"):
 | `bun run examples:build`        | Build all 13 browser fixture applications with their own Vite configs  | CI                          |
 | `bun run size`                  | Check all nine example gzip budgets, including the §86 150 kB 2D limit | CI                          |
 
+The aggregate example build runs each app’s Vite configuration in one Node process. Use the individual build script when working on a single example. [Example build command](tools/ci/build-examples.mjs)
+
+Generated API signatures link to the exact committed declaration when a type has no public documentation page. A GitHub checkout supplies the revision for those links. Unresolved references still produce TypeDoc warnings. [Source link resolver](tools/docs/source-type-links.mjs)
+
 These scripts live in the root `package.json`. Toolchain versions are **pinned exactly** —
 do not install, upgrade, or add dependencies as part of an unrelated change.
 
