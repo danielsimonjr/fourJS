@@ -17,9 +17,7 @@ export function registerMrtTest(backend: "webgl" | "webgpu"): void {
       (gpu) =>
         (
           window as unknown as {
-            namedAttachmentProbe(
-              gpu: boolean,
-            ): Promise<{
+            namedAttachmentProbe(gpu: boolean): Promise<{
               indexes: number[][];
               frames: {
                 name: string;

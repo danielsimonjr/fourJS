@@ -729,7 +729,7 @@ function validateGraphEffect(effect: GraphEffect, source: RenderTarget): void {
  * an application normally meets it; exported because an application that hand
  * -writes `renderer.renderEffect` has no graph to do it (module header).
  *
- * Five things are checked, and deliberately nothing else:
+ * Validation covers the following pass and effect properties:
  *
  * 1. **`source` really is a render-target texture** — the marker guard, not the
  *    type, because a JavaScript caller can hand over anything and a backend
@@ -744,7 +744,10 @@ function validateGraphEffect(effect: GraphEffect, source: RenderTarget): void {
  *    mistake rather than a washed-out frame;
  * 5. **`rect`, when named, is finite and non-negative in width/height** — a
  *    `NaN` scissor is a GL error and a negative extent is clamped-to-empty
- *    at draw time; refusing here keeps the mistake at setup.
+ *    at draw time; refusing here keeps the mistake at setup;
+ * 6. **graph inputs and outputs agree with the graph declarations** — graph
+ *    domain, uniform shapes, texture bindings and named color attachments
+ *    are checked before the pass enters the schedule.
  *
  * Not checked: whether the source is disposed, and whether it is the same
  * surface as `target`. Both are *frame*-time facts (a target may be disposed
