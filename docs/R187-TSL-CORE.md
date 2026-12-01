@@ -2,7 +2,7 @@
 
 Three.js r187 publishes **120 distinct top-level names** from 39 of the 42 JavaScript files in `src/nodes/core`. The public bindings comprise 37 classes, 32 functions, 42 node values, eight constants and one namespace. The `three/tsl` route exports 109, and `three/webgpu` exports 46, including 35 shared names. The `three` route contributes zero. These 120 names have no name collisions with the 193 accessor names or the 178 math and utility functions already inventoried. [Pinned source](https://github.com/mrdoob/three.js/tree/r187/src/nodes/core) · [Accessors](R187-TSL-ACCESSORS.md) · [Math and utilities](R187-TSL-MATH-UTILITIES.md)
 
-At [main commit d3439674](https://github.com/danielsimonjr/fourJS/commit/d3439674c4263978ba6f0a228233264e6cf86e17), existing fixtures compare **six** core exports in the scopes below. Published feature branches exercise **three** more. The other **111** require a named comparison. An entry requires an observed native result and a comparison with an operation on the named r187 binding. A type annotation, class registration or use solely in the reference harness does not establish a comparison. Alternate chain spellings and class constructors are tracked independently.
+At [main commit d3439674](https://github.com/danielsimonjr/fourJS/commit/d3439674c4263978ba6f0a228233264e6cf86e17), existing fixtures compare **six** core exports in the scopes below. Published feature branches exercise **15** more. The other **99** require a named comparison. An entry requires an observed native result and a comparison with an operation on the named r187 binding. A type annotation, class registration or use solely in the reference harness does not establish a comparison. Alternate chain spellings and class constructors are tracked independently.
 
 ## Reference comparisons
 
@@ -13,16 +13,19 @@ At [main commit d3439674](https://github.com/danielsimonjr/fourJS/commit/d343967
 - Pending `varying` interpolates vertex-evaluated skinned normals, tangents and positions. This comparison reads the interpolated fragment output. The same fixture uses `mrt` and `output` to route reference velocity into an attachment. Only that velocity attachment is compared, so neither routing primitive is counted. [PR #1298](https://github.com/danielsimonjr/fourJS/pull/1298) · [Fixture](https://github.com/danielsimonjr/fourJS/blob/50da58ddc1386ddb8fb808a77f45a463c89879d9/tests/browser/fixtures/shader-skinning-page.mjs)
 - Pending `invocationLocalIndex` and `invocationSubgroupIndex` supply lane indices in WebGPU workgroup atomics and optional hardware subgroup operations. The fixtures read indices and derived results from GPU storage. [Atomics](https://github.com/danielsimonjr/fourJS/blob/d57fa6ee475f7ab0b6f26db67c02c4b474575ee3/tests/browser/fixtures/compute-atomics-page.mjs) · [Subgroups](https://github.com/danielsimonjr/fourJS/blob/d57fa6ee475f7ab0b6f26db67c02c4b474575ee3/tests/browser/fixtures/compute-subgroups-page.mjs)
 
+- Pending `struct`, `StructNode` and `StructTypeNode` create named and positional records with typed member reads and writes. `array` and `ArrayNode` fetch a record using a changing per-pixel index. `Var`, `VarNode`, `Const`, `ConstNode`, `assign` and `AssignNode` supply an expression snapshot, scalar constant and member assignment. Twelve frames compare all RGBA channels on both backends. A WebGPU compute pass independently writes three structured records, including padded matrix columns and signed and unsigned extremes. [PR #1314](https://github.com/danielsimonjr/fourJS/pull/1314) · [Raster and storage fixture](https://github.com/danielsimonjr/fourJS/blob/c0a75e208d1d6fe573297954223d2afb2feca990/tests/browser/fixtures/shader-struct-cases.mjs)
+- Pending `NodeUtils` supplies two nested functions, `getAlignmentFromType` and `getMemoryLengthFromType`. The numeric pairwise layout test checks all 225 ordered field-type combinations, compares the resulting stride against the upstream class and independently verifies field alignment and field extent. [Layout comparisons](https://github.com/danielsimonjr/fourJS/blob/c0a75e208d1d6fe573297954223d2afb2feca990/packages/materials/tests/shader-struct.test.ts)
+
 ## Public names by defining module
 
 | Source | Compared on main | Compared in open branches | Awaiting a named comparison |
 | --- | --- | --- | --- |
-| ArrayNode.js | — | — | `array`, `ArrayNode` |
-| AssignNode.js | — | — | `assign`, `AssignNode` |
+| ArrayNode.js | — | `array`, `ArrayNode` | — |
+| AssignNode.js | — | `assign`, `AssignNode` | — |
 | AttributeNode.js | `attribute` | — | `AttributeNode` |
 | BypassNode.js | — | — | `bypass`, `BypassNode` |
 | constants.js | — | — | `defaultBuildStages`, `defaultShaderStages`, `NodeAccess`, `NodeShaderStage`, `NodeType`, `NodeUpdateType`, `shaderStages`, `vectorComponents` |
-| ConstNode.js | — | — | `ConstNode` |
+| ConstNode.js | — | `ConstNode` | — |
 | ContextNode.js | — | — | `builtinAOContext`, `builtinGIContext`, `builtinShadowContext`, `context`, `ContextNode`, `label`, `setName`, `uniformFlow` |
 | IndexNode.js | `instanceIndex` | `invocationLocalIndex`, `invocationSubgroupIndex` | `drawIndex`, `IndexNode`, `subgroupIndex`, `vertexIndex` |
 | InputNode.js | — | — | `InputNode` |
@@ -39,7 +42,7 @@ At [main commit d3439674](https://github.com/danielsimonjr/fourJS/commit/d343967
 | NodeFrame.js | — | — | `NodeFrame` |
 | NodeFunctionInput.js | — | — | `NodeFunctionInput` |
 | NodeUniform.js | — | — | `NodeUniform` |
-| NodeUtils.js | — | — | `NodeUtils` |
+| NodeUtils.js | — | `NodeUtils` | — |
 | NodeVar.js | — | — | `NodeVar` |
 | NodeVarying.js | — | — | `NodeVarying` |
 | OutputStructNode.js | — | — | `outputStruct`, `OutputStructNode` |
@@ -48,18 +51,18 @@ At [main commit d3439674](https://github.com/danielsimonjr/fourJS/commit/d343967
 | PropertyNode.js | `anisotropy`, `anisotropyB`, `roughness` | — | `alphaT`, `ambientOcclusion`, `anisotropyT`, `attenuationColor`, `attenuationDistance`, `clearcoat`, `clearcoatRoughness`, `dashSize`, `diffuseColor`, `diffuseContribution`, `diffuseRoughness`, `dispersion`, `emissive`, `gapSize`, `ior`, `iridescence`, `iridescenceIOR`, `iridescenceThickness`, `metalness`, `output`, `pointWidth`, `property`, `PropertyNode`, `retroreflectivity`, `sheen`, `sheenRoughness`, `shininess`, `specularColor`, `specularColorBlended`, `specularF90`, `thickness`, `transmission`, `varyingProperty` |
 | StackNode.js | — | — | `stack`, `StackNode` |
 | StackTrace.js | — | — | `StackTrace` |
-| StructNode.js | — | — | `struct`, `StructNode` |
-| StructTypeNode.js | — | — | `StructTypeNode` |
+| StructNode.js | — | `struct`, `StructNode` | — |
+| StructTypeNode.js | — | `StructTypeNode` | — |
 | SubBuildNode.js | — | — | `subBuild`, `SubBuildNode` |
 | TempNode.js | — | — | `TempNode` |
 | UniformGroupNode.js | — | — | `frameGroup`, `objectGroup`, `renderGroup`, `sharedUniformGroup`, `uniformGroup`, `UniformGroupNode` |
 | UniformNode.js | `uniform` | — | `UniformNode` |
-| VarNode.js | — | — | `Const`, `Var`, `VarNode` |
+| VarNode.js | — | `Const`, `Var`, `VarNode` | — |
 | VaryingNode.js | — | `varying` | `VaryingNode`, `vertexStage` |
 
 ## Members and chain syntax
 
-The `NodeUtils` namespace exposes 16 nested functions. The following properties belong to their named namespace or constant object. Each top-level binding remains one entry in the preceding table. The four other constants (`defaultBuildStages`, `defaultShaderStages`, `shaderStages`, `vectorComponents`) are ordered sequences. Their numeric indices are data.
+The `NodeUtils` namespace exposes 16 nested functions. The struct layout test exercises two of them in the pending branch (`getAlignmentFromType` and `getMemoryLengthFromType`). The following properties belong to their named namespace or constant object. Each top-level binding remains one entry in the preceding table. The four other constants (`defaultBuildStages`, `defaultShaderStages`, `shaderStages`, `vectorComponents`) are ordered sequences. Their numeric indices are data.
 
 - `NodeAccess` — `READ_ONLY`, `READ_WRITE`, `WRITE_ONLY`.
 - `NodeShaderStage` — `FRAGMENT`, `VERTEX`.
