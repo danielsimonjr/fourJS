@@ -474,7 +474,7 @@ test("only branches that attempt prose classification can wait for its runner", 
   assert.equal(
     work.jobs.scope.if,
     "github.event_name == 'pull_request' && !inputs.release_verification && " +
-      "github.event.pull_request.changed_files <= 7 && (contains(github.head_ref, 'ledger') || " +
+      "github.event.pull_request.changed_files <= 8 && (contains(github.head_ref, 'ledger') || " +
       "(!startsWith(github.head_ref, 'parity/') && !startsWith(github.head_ref, 'ci/')))",
   );
 });
@@ -492,6 +492,7 @@ test("full documentation verification catches broken ledger links from any branc
     "SHADER-ADDONS",
     "TEXTURES",
     "TSL-COMPUTE",
+    "TSL-ACCESSORS",
     "TSL-MATH-UTILITIES",
   ])
     writeFileSync(join(docs, "R187-" + ledger + ".md"), "# Evidence\n");
@@ -559,6 +560,62 @@ test("shader inventory prose preserves its runnable program and resolves referen
   assert.throws(
     () => validate(base.replace("fixture.md#evidence", "../../outside")),
     /Outside repository/,
+  );
+});
+
+test("accessor evidence preserves the checked-in public-export reproduction and resolves changed links", async (t) => {
+  const { checkLedgerLinks, proseLedgerPaths } =
+    await import("./ci/parity-ledgers.mjs");
+  const file = "docs/R187-TSL-ACCESSORS.md";
+  const before = readFileSync(new URL("../" + file, import.meta.url), "utf8");
+  const after =
+    before +
+    "\nAdditional comparisons cover `reflectView` and `refractView`.\n";
+  const record = ":100644 100644 abc def M\0" + file + "\0";
+  const route = (text, diff = record) =>
+    proseLedgerPaths(diff, (_file, revision) =>
+      revision === "HEAD" ? text : before,
+    );
+
+  assert.deepEqual(route(after), [file]);
+  const heading = "## Counting and verification";
+  for (const changed of [
+    after.replace(/^```js$/m, '```js\nconsole.log("a different export");'),
+    after.replace(heading, heading + "\n\nDifferent counting rules."),
+    after + "\n```js\nconsole.log(0);\n```",
+  ]) {
+    assert.notEqual(changed, after);
+    assert.deepEqual(route(changed), []);
+  }
+  assert.deepEqual(
+    route(
+      after,
+      record +
+        ":100644 100644 abc def M\0tools/docs/three-parity-inventory.mjs\0",
+    ),
+    [],
+  );
+  assert.deepEqual(
+    route(after, ":000000 100644 000 def A\0" + file + "\0"),
+    [],
+  );
+
+  const root = mkdtempSync(join(tmpdir(), "four-accessor-ledger-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(join(root, "docs"));
+  writeFileSync(join(root, "docs", "fixture.md"), "# Compared\n");
+  const evidence =
+    "- `textureLoad`. [Evidence][GPU]\n\n[GPU]: fixture.md#compared\n\n" +
+    before.slice(before.indexOf(heading));
+  const validate = (text) => checkLedgerLinks(join(root, file), text, root);
+  assert.doesNotThrow(() => validate(evidence));
+  assert.throws(
+    () => validate(evidence.replace("#compared", "#absent")),
+    /missing heading/,
+  );
+  assert.throws(
+    () => validate(evidence.replace("[Evidence][GPU]", "[Evidence][Missing]")),
+    /Missing ledger reference/,
   );
 });
 
