@@ -36,7 +36,10 @@ export {
   PerformanceInspector,
   type InspectorTimingPass,
 } from "./inspector-performance.js";
-export { ShaderGraphInspector } from "./inspector-shader-graph.js";
+export {
+  ShaderGraphInspector,
+  type InspectorUniformBinding,
+} from "./inspector-shader-graph.js";
 export type {
   ShaderGraphScenePicker,
   GraphPickingSurface,
