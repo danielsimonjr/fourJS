@@ -15,9 +15,7 @@ export function registerMaterialPropertiesTest(): void {
       (gpu) =>
         (
           window as unknown as {
-            materialValues(
-              gpu: boolean,
-            ): Promise<
+            materialValues(gpu: boolean): Promise<
               {
                 name: string;
                 phase: number;
