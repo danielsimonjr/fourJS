@@ -48,7 +48,10 @@ export function setShaderDrawHooks(
   } else hooksByMaterial.delete(material);
 }
 
-/** @internal The scheduler is installed by the first hook registration, keeping it optional in minimal renderer bundles. */
+/**
+ * The scheduler is installed by the first hook registration, keeping it optional in minimal renderer bundles.
+ * @internal
+ */
 export function beginShaderDrawUpdates(
   renderer: Renderer,
   scene: Node,
@@ -56,7 +59,10 @@ export function beginShaderDrawUpdates(
   return createUpdates?.(renderer, scene);
 }
 
-/** @internal Track the first draw of each registered material for one render call. */
+/**
+ * Track the first draw of each registered material for one render call.
+ * @internal
+ */
 class ShaderDrawUpdates {
   readonly #lastView = new Map<NodeMaterial, number>();
 
