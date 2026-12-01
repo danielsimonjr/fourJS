@@ -561,6 +561,8 @@ export interface RenderInterpolation {
  * ```
  */
 export interface Renderer extends Disposable {
+  /** Linear exposure read by opt-in shader tone-mapping draw bindings. Defaults to one. */
+  toneMappingExposure?: number;
   /** Samples this GPU renderer’s caches on demand. */
   getResourceAllocations?(): RendererResourceAllocations;
 

@@ -1701,6 +1701,9 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
    */
   renderTime = 0;
 
+  /** Optional override for shader tone-mapping draw bindings. Unset uses unit exposure. */
+  declare toneMappingExposure?: number;
+
   #contextLost = false;
   #iesAtlas: GlIesAtlas | null = null;
 
