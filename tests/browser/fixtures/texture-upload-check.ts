@@ -304,6 +304,43 @@ export function registerTextureUploadTest(): void {
     expect(rows[1][0][0]).toBeGreaterThan(rows[1][0][4] + 100);
     expect(rows[2][0]).toEqual(rows[3][0]);
   });
+  test("Three node shadow catchers preserve constant tint and opacity", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "shadow-node-material-page.mjs",
+      "[data-shadow-node-import=ready]",
+    );
+    const rows = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            shadowNodeImportProbe(
+              g: boolean,
+            ): Promise<[number[], number[], string, boolean, number, number][]>;
+          }
+        ).shadowNodeImportProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    for (const [native, reference, type] of rows) {
+      expect(type).toBe("ShadowNodeMaterial");
+      for (let i = 0; i < 8; i++)
+        expect(
+          Math.abs(native[i] - reference[i]),
+          JSON.stringify(rows),
+        ).toBeLessThanOrEqual(2);
+    }
+    expect(rows.map((row) => row.slice(3))).toEqual([
+      [true, 0, 0.5],
+      [true, 0xff8900, 0.4],
+      [false, 0x4466ff, 1],
+      [true, 0xff0000, 1],
+    ]);
+    expect(rows[0][0][0]).toBeLessThan(rows[0][0][4] - 20);
+    expect(rows[1][0][0]).toBeGreaterThan(rows[1][0][4] + 50);
+    expect(rows[2][0]).toEqual(rows[3][0]);
+  });
   test("masked depth colors and coverage match r187 across packing modes", async ({
     page,
   }, info) => {
