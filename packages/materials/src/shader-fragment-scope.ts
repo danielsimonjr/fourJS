@@ -29,14 +29,14 @@ export class ShaderFragmentScope {
 
   /** Construct the fragment on first use. A failed factory can be retried. */
   resolve(factory: ShaderFragmentFactory): ShaderExpression {
+    let cached = this.#expressions.get(factory);
     for (
-      let scope: ShaderFragmentScope | undefined = this;
-      scope;
-      scope = scope.#parent
-    ) {
-      const expression = scope.#expressions.get(factory);
-      if (expression !== undefined) return expression;
-    }
+      let ancestor = this.#parent;
+      cached === undefined && ancestor;
+      ancestor = ancestor.#parent
+    )
+      cached = ancestor.#expressions.get(factory);
+    if (cached !== undefined) return cached;
     if (this.#active.has(factory))
       throw new RangeError("Recursive shader fragment construction.");
     this.#active.add(factory);
