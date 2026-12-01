@@ -291,6 +291,12 @@ export class ShaderFunction {
         case "time":
           values[index] = builder.time();
           break;
+        case "arrayElement":
+          values[index] = builder.arrayElement(
+            node.elements.map((id) => values[id]),
+            values[node.index],
+          );
+          break;
         case "compose": {
           const parts = node.parts.map((id) => values[id]);
           values[index] =
