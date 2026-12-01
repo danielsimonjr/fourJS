@@ -290,58 +290,104 @@ export class VoxelConeTracer {
   }
   /** Creates a cosine-weighted world-space sampler for LightMapper; sample and texel coordinates rotate its cones. */
   irradianceSampler(coneCount = 8, maxDistance = 0): IrradianceSampler {
+    return this.gatherSampler({ coneCount, maxDistance });
+  }
+  /** Writes cosine-weighted irradiance and returns mean distance-weighted occlusion. */
+  gatherSampler({
+    coneCount = 3,
+    maxDistance = 0,
+    aoDistance,
+    coneAngle = 40,
+    normalOffset = 1.5,
+  }: {
+    coneCount?: number;
+    maxDistance?: number;
+    aoDistance?: number;
+    coneAngle?: number;
+    normalOffset?: number;
+  } = {}): (
+    position: Vector3,
+    normal: Vector3,
+    sample: number,
+    out: Vector3,
+    texelX?: number,
+    texelY?: number,
+  ) => number {
+    if (
+      !Number.isFinite(coneAngle) ||
+      coneAngle <= 0 ||
+      coneAngle >= 180 ||
+      !Number.isFinite(normalOffset) ||
+      normalOffset < 0
+    )
+      throw new RangeError("Invalid cone aperture or normal offset.");
     const gather = this.diffuseRadianceSampler(
       coneCount,
-      Math.tan(Math.PI / 9),
+      Math.tan((coneAngle * Math.PI) / 360),
       maxDistance,
+      normalOffset,
+      aoDistance,
     );
     return (p, n, s, out, x = 0.5, y = 0.5) => {
       const shift = s * 5.588238;
       const elevation = noise(x + shift + 5.588238, y + shift + 3.14159),
         rotation = noise(x + shift, y + shift);
-      gather(p, n, rotation, elevation, out);
+      const ao = gather(p, n, rotation, elevation, out);
       out.multiplyScalar(Math.PI);
+      return ao;
     };
   }
-
-  /** Averages incident radiance over a stratified cosine-weighted hemisphere at a surface position.
-   * Rotation is in turns and elevation offsets samples within their strata (0 through 1).
+  /** Averages incident radiance over a stratified hemisphere. Rotation is in turns.
+   * Writes linear RGB and returns the mean distance-weighted occlusion when requested.
    */
   diffuseRadianceSampler(
     coneCount: number,
     tanHalfAngle: number,
     maxDistance = 0,
+    normalOffset = 1.5,
+    aoDistance?: number,
   ): (
-    position: Vector3,
-    normal: Vector3,
+    p: Vector3,
+    n: Vector3,
     rotation: number,
     elevation: number,
     out: Vector3,
-  ) => void {
+  ) => number {
+    if (
+      aoDistance !== undefined &&
+      (!Number.isFinite(aoDistance) || aoDistance < 0)
+    )
+      throw new RangeError("Invalid occlusion distance.");
     if (
       !Number.isSafeInteger(coneCount) ||
       coneCount < 1 ||
       coneCount > 256 ||
-      !Number.isFinite(tanHalfAngle) ||
-      tanHalfAngle < 0 ||
       !Number.isFinite(maxDistance) ||
       maxDistance < 0
     )
       throw new RangeError("Invalid irradiance cone count or distance.");
+    if (
+      !Number.isFinite(tanHalfAngle) ||
+      tanHalfAngle < 0 ||
+      !Number.isFinite(normalOffset) ||
+      normalOffset < 0
+    )
+      throw new RangeError("Invalid cone aperture or normal offset.");
     const origin = new Vector3(),
       tangent = new Vector3(),
       bitangent = new Vector3(),
       direction = new Vector3(),
       cone = { color: new Vector3(), alpha: 0, ao: 0 };
-    const options = { tanHalfAngle, maxDistance };
+    const options = { tanHalfAngle, maxDistance, aoDistance };
     return (p, n, rotation, elevation, out) => {
-      origin.copy(p).addScaledVector(n, 1.5 * this.#volume.voxelSize);
+      origin.copy(p).addScaledVector(n, normalOffset * this.#volume.voxelSize);
       tangent
         .set(Math.abs(n.y) < 0.99 ? 0 : 1, Math.abs(n.y) < 0.99 ? 1 : 0, 0)
         .crossVectors(n, tangent)
         .normalize();
       bitangent.crossVectors(n, tangent);
       out.set(0, 0, 0);
+      let occlusion = 0;
       for (let i = 0; i < coneCount; i++) {
         const h = (i + elevation) / coneCount,
           angle = 2 * Math.PI * (i * 0.618034 + rotation);
@@ -353,8 +399,10 @@ export class VoxelConeTracer {
           .normalize();
         this.#trace(origin, direction, options, cone);
         out.add(cone.color);
+        occlusion += cone.ao;
       }
       out.multiplyScalar(1 / coneCount);
+      return occlusion / coneCount;
     };
   }
 }

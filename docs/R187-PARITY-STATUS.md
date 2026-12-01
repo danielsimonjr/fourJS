@@ -284,7 +284,7 @@ The native contracts govern new parity work. Sections 54, 57–63 and 77–82 sp
 Candidate follow-ups ordered by dependency and testability:
 
 1. **TSL and compute.** Map control flow, functions, data access and storage operations to native graph and trusted compute facilities. Use the verified sorting workloads as end-to-end cases when extending workgroup operations.
-2. **Lighting.** Extend voxelized surfaces with direct lighting and cached diffuse bounces to renderer shadow-map sampling and screen-space compositing.
+2. **Lighting.** Extend voxelized surfaces with direct-light injection, cone visibility and cached diffuse bounces to renderer shadow-map sampling.
 3. **Loaders and exporters.** Build a per-format ledger with external-resource handling, bounds, materials, animation and round-trip scope. The 73 loader and eight exporter modules span very different contracts.
 4. **Interactive tooling and content generation.** Audit event routing and offscreen worker presentation independently of the inspector UI. For generators, pin random input and compare hierarchy, transforms and geometry before image-level comparisons.
 
