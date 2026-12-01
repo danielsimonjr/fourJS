@@ -4,6 +4,7 @@ export interface ParameterElement {
   textContent: string | null;
   value?: string;
   checked?: boolean;
+  hidden?: boolean;
   setAttribute(name: string, value: string): void;
   append(...children: unknown[]): void;
   remove(): void;

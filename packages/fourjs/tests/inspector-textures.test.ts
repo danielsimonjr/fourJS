@@ -1,5 +1,6 @@
 import { expect, it, vi } from "vitest";
-import { Texture } from "@fourjs/render";
+import { Texture, RenderTarget, type EffectRenderPass } from "@fourjs/render";
+import { ShaderGraphBuilder } from "@fourjs/materials";
 import { TextureInspector } from "../src/diagnostics.js";
 
 class Element extends EventTarget {
@@ -32,7 +33,7 @@ class Element extends EventTarget {
 }
 const gpu = () => ({
   render: vi.fn(),
-  renderEffect: vi.fn(),
+  renderEffect: vi.fn<(_pass: EffectRenderPass) => void>(),
   readPixels: vi.fn(() =>
     Promise.resolve(new Uint8Array([1, 2, 3, 255, 4, 5, 6, 255]).buffer),
   ),
@@ -169,4 +170,101 @@ it("surfaces GPU read failures from automatic selections and retries after remov
   expect(status.textContent).toBe("1 × 2");
   inspector.dispose();
   source.dispose();
+});
+
+it("refreshes graph inputs and releases owned targets after readback", async () => {
+  const renderer = gpu(),
+    host = new Element(),
+    view = new TextureInspector(host, renderer, 1, 2);
+  const graph = new ShaderGraphBuilder("screen");
+  graph.output.color = graph.sampler("source");
+  const effect = { kind: "graph" as const, graph: graph.graph() };
+  const source = new RenderTarget({ width: 3, height: 2 });
+  expect(() => view.addGraph("", effect, source.colorTexture)).toThrow(/named/);
+  view.addGraph("Mask", effect, source.colorTexture);
+  await view.refresh();
+  const sampled = renderer.renderEffect.mock.calls[0][0].target!;
+  expect([sampled.width, sampled.height]).toEqual([3, 2]);
+  source.resize(4, 1);
+  let settle!: (data: ArrayBuffer) => void;
+  const started = new Promise<void>((resolve) =>
+    renderer.readPixels.mockImplementationOnce(() => {
+      resolve();
+      return new Promise((done) => {
+        settle = done;
+      });
+    }),
+  );
+  const draw = view.refresh();
+  await started;
+  expect([sampled.width, sampled.height]).toEqual([4, 1]);
+  view.addGraph("Mask", effect, source.colorTexture);
+  expect(sampled.disposed).toBe(false);
+  settle(new ArrayBuffer(8));
+  await draw;
+  await view.refresh();
+  expect(sampled.disposed).toBe(true);
+  const replacement = renderer.renderEffect.mock.calls.at(-2)![0].target!;
+  view.remove("Mask");
+  expect(replacement.disposed).toBe(true);
+  expect(source.disposed).toBe(false);
+  view.addGraph("Last", effect, source.colorTexture);
+  await view.refresh();
+  const last = renderer.renderEffect.mock.calls.at(-2)![0].target!;
+  view.dispose();
+  expect(last.disposed).toBe(true);
+  expect(() => view.addGraph("Late", effect, source.colorTexture)).toThrow();
+  source.dispose();
+});
+
+it("moves the live preview over the viewport and adjusts the divider without GPU work", async () => {
+  const host = new Element(),
+    viewport = Object.assign(new Element(), {
+      clientWidth: 1,
+      clientHeight: 2,
+    }),
+    renderer = gpu();
+  const view = new TextureInspector(host, renderer, 1, 2, viewport),
+    source = tex();
+  const [, thumbnail, , mode, slider] = host.children[0].children;
+  const [overlay] = viewport.children;
+  view.add("Color", source);
+  await view.refresh();
+  expect(thumbnail.putImageData).toHaveBeenCalledTimes(1);
+  mode.value = "split";
+  mode.dispatchEvent(new Event("change"));
+  await view.refresh();
+  expect(overlay.putImageData).toHaveBeenCalledTimes(1);
+  slider.value = "100";
+  slider.dispatchEvent(new Event("input"));
+  expect(overlay.clearRect).toHaveBeenLastCalledWith(0, 0, 1, 2);
+  expect(renderer.readPixels).toHaveBeenCalledTimes(2);
+  viewport.clientWidth = 2;
+  await view.setDisplay("fullscreen");
+  expect(overlay.attrs.get("width")).toBe("2");
+  expect(overlay.attrs.get("height")).toBe("2");
+  await view.setDisplay("preview");
+  expect(thumbnail.putImageData).toHaveBeenCalledTimes(2);
+  expect(() => view.setDisplay("broken" as "split")).toThrow(/mode/);
+  view.remove("Color");
+  slider.dispatchEvent(new Event("input"));
+  view.dispose();
+  expect(overlay.removed).toBe(true);
+  await expect(view.setDisplay("split")).rejects.toThrow(/viewport/);
+  source.dispose();
+
+  const plain = new TextureInspector(host, renderer);
+  await plain.setDisplay("preview");
+  await expect(plain.setDisplay("split")).rejects.toThrow(/viewport/);
+  plain.dispose();
+  const broken = Object.assign(new Element(), {
+    clientWidth: 1,
+    clientHeight: 1,
+  });
+  Object.assign(broken.ownerDocument, {
+    createElement: () => ({ getContext: () => null }),
+  });
+  expect(() => new TextureInspector(host, renderer, 1, 2, broken)).toThrow(
+    /overlay/,
+  );
 });

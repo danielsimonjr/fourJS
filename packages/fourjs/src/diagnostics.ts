@@ -7,6 +7,8 @@ export {
 export {
   TextureInspector,
   type TexturePreviewRenderer,
+  type TextureInspectorViewport,
+  type TextureInspectorMode,
 } from "./inspector-textures.js";
 export {
   FrameTimelineInspector,

@@ -14,8 +14,9 @@ import {
   WebgpuRenderer,
   registerWebgpuNodeMaterialPipeline,
 } from "@fourjs/render-webgpu";
+import { ShaderGraphBuilder } from "@fourjs/materials";
 import * as T from "three/webgpu";
-import { texture } from "three/tsl";
+import { texture, uniform, uv, vec4 } from "three/tsl";
 import { Viewer } from "three/addons/inspector/tabs/Viewer.js";
 const size = 16,
   rgba = new Uint8Array([
@@ -55,11 +56,15 @@ window.startTextureInspector = async (useGpu) => {
       timeline.pass("output", renderer, () => renderer.renderEffect(...args)),
     readPixels: (...args) => renderer.readPixels(...args),
   };
+  const viewport = document.createElement("div");
+  viewport.style.cssText = "position:relative;width:16px;height:16px";
+  document.body.append(viewport);
   const view = new TextureInspector(
     document.querySelector("#native"),
     previewRenderer,
     size,
     size,
+    viewport,
   );
   const fill = (color) =>
     renderer.render(
@@ -113,13 +118,112 @@ window.startTextureInspector = async (useGpu) => {
     size,
   );
   const ref = Array.from(buffer);
-  oracleTarget.dispose();
+  const graph = new ShaderGraphBuilder("screen"),
+    uniforms = { gain: 0.2 };
+  graph.output.color = graph.vec4(
+    graph.uv().swizzle("x"),
+    graph.uniform("gain", "float"),
+    0.4,
+    0.1,
+  );
+  const graphSource = new RenderTarget({
+    width: size,
+    height: size,
+    depth: false,
+  });
+  view.addGraph(
+    "Shader / Gradient",
+    { kind: "graph", graph: graph.graph(), uniforms },
+    graphSource.colorTexture,
+  );
+  const gain = uniform(0.2);
+  three.outputColorSpace = T.SRGBColorSpace;
+  const graphInfo = viewer.getCanvasDataByNode(three, {
+    id: 2,
+    getName: () => "Shader/Gradient",
+    node: vec4(uv().x, gain, 0.4, 0.1),
+    callback: null,
+  });
+  three.outputColorSpace = T.LinearSRGBColorSpace;
+  three.setSize(size, size);
   const canvas = document.querySelector("#native canvas");
   window.textureInspection = {
     reference: ref,
     firstPass: timeline.frames[0].calls[0],
     pixels: () => read(canvas),
     refresh: () => view.refresh(),
+    async displayFrames() {
+      three.domElement.style.cssText = "width:16px;height:16px";
+      document.body.append(three.domElement);
+      viewer.profiler = {
+        inspector: { getRenderer: () => three },
+        domElement: document.body,
+        panel: document.createElement("div"),
+      };
+      const slider = document.querySelector('[aria-label="Split position"]'),
+        frames = [];
+      await view.select("Material / Albedo");
+      for (const [mode, cut] of [
+        ["split", 0.5],
+        ["split", 0.25],
+        ["fullscreen", 0],
+      ]) {
+        await view.setDisplay(mode);
+        if (mode === "split") {
+          slider.value = String(cut * 100);
+          slider.dispatchEvent(new Event("input"));
+        }
+        if (viewer.splitActive) viewer.stopSplitMode();
+        viewer.splitFullscreen = mode === "fullscreen";
+        three.outputColorSpace = T.SRGBColorSpace;
+        viewer.startSplitMode(info);
+        viewer.splitUniforms.splitX.value = cut;
+        three.outputColorSpace = T.LinearSRGBColorSpace;
+        three.setClearColor(0, 0);
+        three.setRenderTarget(oracleTarget);
+        three.clear();
+        viewer.splitQuad.render(three);
+        const expected = Array.from(
+          await three.readRenderTargetPixelsAsync(
+            oracleTarget,
+            0,
+            0,
+            size,
+            size,
+          ),
+        );
+        frames.push({
+          actual: read(viewport.querySelector("canvas")),
+          expected,
+        });
+      }
+      viewer.stopSplitMode();
+      await view.setDisplay("preview");
+      return frames;
+    },
+    async graphFrames() {
+      const frames = [];
+      await view.select("Shader / Gradient");
+      for (const value of [0.2, 0.7]) {
+        uniforms.gain = gain.value = value;
+        await view.refresh();
+        three.setRenderTarget(oracleTarget);
+        graphInfo.quad.render(three);
+        graphInfo.rttNode.updateBefore({ renderer: three });
+        graphInfo.quad.render(three);
+        const expected = Array.from(
+          await three.readRenderTargetPixelsAsync(
+            oracleTarget,
+            0,
+            0,
+            size,
+            size,
+          ),
+        );
+        frames.push({ actual: read(canvas), expected });
+      }
+      return frames;
+    },
     async change() {
       fill([0, 0, 1, 0]);
       await view.refresh();
@@ -133,6 +237,8 @@ window.startTextureInspector = async (useGpu) => {
       view.dispose();
       viewer.dispose();
       data.dispose();
+      oracleTarget.dispose();
+      graphSource.dispose();
       three.dispose();
       rt.dispose();
       source.dispose();

@@ -70,7 +70,7 @@ export function registerTextureInspectorTest() {
     expect(original[3]).toBe(0);
     expect(original[4 * (8 * 16 + 8) + 3]).toBe(255);
     await page
-      .getByRole("combobox", { name: "Texture" })
+      .getByRole("combobox", { name: "Texture", exact: true })
       .selectOption("Scene / Color");
     await expect(page.locator("output")).toHaveText("3 × 3");
     expect((await pixels()).slice(0, 4)).toEqual([0, 255, 0, 255]);
@@ -90,6 +90,45 @@ export function registerTextureInspectorTest() {
       ).textureInspection.remove(),
     );
     expect(await pixels()).toEqual(original);
+    const frames = await page.evaluate(() =>
+      (
+        window as unknown as {
+          textureInspection: {
+            graphFrames(): Promise<{ actual: number[]; expected: number[] }[]>;
+          };
+        }
+      ).textureInspection.graphFrames(),
+    );
+    expect(frames).toHaveLength(2);
+    expect(frames[0].actual).not.toEqual(frames[1].actual);
+    for (const { actual, expected } of frames) {
+      expect(actual[3]).toBe(255);
+      expect(Math.abs(actual[0] - actual[15 * 4])).toBeGreaterThan(140);
+      expect(
+        Math.max(...actual.map((v, i) => Math.abs(v - expected[i]))),
+      ).toBeLessThanOrEqual(2);
+    }
+    const displays = await page.evaluate(() =>
+      (
+        window as unknown as {
+          textureInspection: {
+            displayFrames(): Promise<
+              { actual: number[]; expected: number[] }[]
+            >;
+          };
+        }
+      ).textureInspection.displayFrames(),
+    );
+    expect(
+      displays.map(
+        ({ actual }) =>
+          actual.filter((value, i) => i % 4 === 3 && value > 0).length,
+      ),
+    ).toEqual([128, 192, 256]);
+    for (const { actual, expected } of displays)
+      expect(
+        Math.max(...actual.map((v, i) => Math.abs(v - expected[i]))),
+      ).toBeLessThanOrEqual(2);
     await page.evaluate(() =>
       (
         window as unknown as { textureInspection: { dispose: () => void } }

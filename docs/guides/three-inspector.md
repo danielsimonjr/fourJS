@@ -7,7 +7,7 @@ The r187 inspector combines seven tabs with a renderer profiler and optional col
 | Open a parameter group, change a number with a slider or keyboard, toggle a property, select a named value or run a button action | `ParameterInspector` binds native DOM controls to getters, setters and commands. The browser comparison edits camera zoom, visibility and layer masks against the actual r187 Parameters tab. Call `refresh()` after external updates. |
 | Inspect render and compute timings and memory graphs                                                                              | Native statistics and resource readers expose counters. The interactive performance and memory tabs and their per-pass breakdowns remain open.                                                                                         |
 | Record, clear, inspect and export frame calls by hierarchy or count                                                               | FrameTimelineInspector records named renderer submissions, frame rates and per-pass draw counters. Hierarchical internal backend calls remain open.                                                                                    |
-| Browse a shader output, split the viewer or maximize it                                                                           | TextureInspector selects named color textures and live render targets, preserving aspect and applying sRGB output. Split views, fullscreen controls and arbitrary shader-node outputs remain open.                                     |
+| Browse a shader output, split the viewer or maximize it                                                                           | TextureInspector previews live 2D textures, render targets and screen-domain shader graphs. A positioned viewport host enables fullscreen inspection and an adjustable split over the rendered scene.                                  |
 | Filter console levels and copy messages                                                                                           | Native validation and warnings produce messages. A filterable console tab remains open.                                                                                                                                                |
 | Persist settings, switch profiler backend or edit a color grade or shader graph                                                   | InspectorSettings persists URL or origin preferences and mounts registered editors. Backend switching and built-in grading and graph editors remain open.                                                                              |
 | Edit text or color fields, drag a numeric scrubber, rename or hide individual controllers                                         | These additional r187 parameter controls remain open.                                                                                                                                                                                  |
@@ -57,6 +57,17 @@ textures.dispose();
 ```
 
 The renderer needs node-material sampling and screen output effects. Register `registerNodeMaterialPipeline()` and `registerEffectPipeline()` for WebGL2, or `registerWebgpuNodeMaterialPipeline()` for WebGPU. The viewer owns its preview resources. Source textures, rendering contexts and scene targets remain application-owned. Integer data, cube faces, array layers and volume slices require other visualization paths. [Renderer pixel comparisons](../../tests/browser/fixtures/inspector-texture-check.ts) · [Selection and resource lifetime tests](../../packages/fourjs/tests/inspector-textures.test.ts)
+
+To inspect a screen shader, pass its graph effect and a source color attachment. Each refresh evaluates the graph at the current source resolution with its current uniforms. The inspector owns the intermediate target and releases it when the entry is replaced or removed.
+
+```ts
+const view = new TextureInspector(container, renderer, 192, 128, viewport);
+view.addGraph("Post / Threshold", thresholdEffect, sceneTarget.colorTexture);
+await view.select("Post / Threshold");
+await view.setDisplay("split");
+```
+
+Use a positioned `viewport` element that covers the scene canvas. Split screen draws the selected output to the right of the divider and exposes the live scene on the left. The slider moves the divider without another GPU readback. Fullscreen view covers that viewport. The thumbnail preserves source aspect ratio, while split and fullscreen sample across the entire viewport. Call `refresh()` after a viewport resize or when the scene changes. [Pixel comparisons](../../tests/browser/fixtures/inspector-texture-check.ts)
 
 ## Renderer frame timeline
 
