@@ -4,6 +4,9 @@ interface Hook {
   listeners: Set<AroundCall>;
   original?: PropertyDescriptor;
 }
+function isMethod(value: unknown): value is Hook["invoke"] {
+  return typeof value === "function";
+}
 const targets = new WeakMap<object, Map<string, Hook>>();
 
 /** Records selected calls without replacing accessors or changing the original method's receiver. */
@@ -13,7 +16,10 @@ export function observeInspectorMethods(
   listener: AroundCall,
 ): () => void {
   let hooks = targets.get(target);
-  if (!hooks) targets.set(target, (hooks = new Map()));
+  if (!hooks) {
+    hooks = new Map<string, Hook>();
+    targets.set(target, hooks);
+  }
   const owned: [string, Hook][] = [];
   const release = () => {
     for (const [name, hook] of owned) {
@@ -40,23 +46,23 @@ export function observeInspectorMethods(
       if (!hook) {
         const original = Object.getOwnPropertyDescriptor(target, name);
         let descriptor = original,
-          proto = Object.getPrototypeOf(target);
+          proto = Reflect.getPrototypeOf(target);
         while (!descriptor && proto) {
           descriptor = Object.getOwnPropertyDescriptor(proto, name);
-          proto = Object.getPrototypeOf(proto);
+          proto = Reflect.getPrototypeOf(proto);
         }
-        const method = descriptor?.value;
-        if (typeof method !== "function")
+        const method: unknown = descriptor?.value;
+        if (!isMethod(method))
           throw new TypeError("Expected an observable method: " + name);
         const listeners = new Set<AroundCall>();
-        function invoke(this: object, ...args: unknown[]) {
+        const invoke = function (this: object, ...args: unknown[]) {
           const observers = [...listeners];
           const call = (i: number): unknown =>
             i === observers.length
               ? Reflect.apply(method, this, args)
               : observers[i](name, () => call(i + 1));
           return call(0);
-        }
+        };
         Object.defineProperty(
           target,
           name,

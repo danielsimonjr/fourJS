@@ -179,6 +179,10 @@ renderer.renderEffect({
 });
 ```
 
+The connection diagram arranges nodes by dependency depth. Click a node to select its corresponding controls. Drag the diagram to pan across wider or deeper graphs. Selecting a node in the list brings it back into view. The DOM controls also work with the keyboard.
+
 The optional storage argument restores independent edits by name on the next visit. **Reset graph** restores the graph supplied at registration. `exportGraph()` and `importGraph(text)` serialize and load a selected graph. The application owns its bindings and resources. [Node editing, persistence and r187 rendering comparisons](../../tests/browser/fixtures/inspector-graph-editor-check.ts)
 
 Use `editor.listenToScene(canvas, readView, graphForHit)` to connect scene picking. Return the current scene and camera from `readView`, and map the frontmost mesh or sprite hit to a registered graph name. An unregistered object occludes editable objects behind it. Clicking empty space clears the selection, and dragging leaves it in place. The returned picker exposes `object` and `refresh()` for updating the selection bounds after a transform. Disposing the editor removes its listeners and wireframe. [r187 scene picker comparison](../../tests/browser/fixtures/inspector-graph-pick.mjs)
+
+Pass an optional fourth argument to `editor.add` to expose live uniform controls. For a material, pass `() => material` and update that variable when the graph apply callback builds a replacement. Each reachable scalar, vector or matrix has numeric fields. Matrix indices identify the column and row. Editing one component preserves the current values of its siblings and updates the next draw without rebuilding the graph. Call `editor.refresh()` after changing values elsewhere. The application owns uniform values and their persistence.

@@ -92,7 +92,7 @@ export class MemoryInspector {
     const sizes = [geometryBytes, sample.textureBytes, targetBytes, null];
     this.#rows.forEach(({ count, size }, i) => {
       count.textContent = String(counts[i]);
-      size.textContent = sizes[i] === null ? "—" : formatBytes(sizes[i]!);
+      size.textContent = sizes[i] === null ? "—" : formatBytes(sizes[i]);
     });
     this.#total.textContent = "Total: " + formatBytes(sample.totalBytes);
     this.#graph.add(sample.totalBytes);

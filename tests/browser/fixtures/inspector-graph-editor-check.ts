@@ -13,6 +13,16 @@ interface GraphProbe {
     selected: number;
     upstreamSaved: number[];
   }>;
+  beginGraphUniforms(): void;
+  captureGraphUniforms(
+    color: number[],
+    strength: number,
+  ): Promise<{
+    pixel: number[];
+    reference: number[];
+    rebuilds: number;
+    versionChanged: boolean;
+  }>;
   reopenGraph(): void;
   endGraph(): void;
 }
@@ -94,6 +104,55 @@ export function registerGraphEditorTest() {
     }
   });
 
+  test("updates bound scalar and vector uniforms against the r187 editor without rebuilding the graph", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "inspector-graph-editor.mjs",
+      "[data-graph-editor='ready']",
+    );
+    await page.evaluate(async (gpu) => {
+      const probe = window as unknown as GraphProbe;
+      await probe.beginGraphComparisons(gpu);
+      probe.beginGraphUniforms();
+    }, info.project.name === "webgpu");
+    try {
+      const color = [0.8, 0.4, 0.2, 1];
+      let gain = 1;
+      const capture = async () => {
+        const data = await page.evaluate(
+          ({ color, gain }) =>
+            (window as unknown as GraphProbe).captureGraphUniforms(color, gain),
+          { color, gain },
+        );
+        expect(data.pixel).toEqual(data.reference);
+        expect(data.rebuilds).toBe(0);
+        expect(data.versionChanged).toBe(false);
+        for (const [i, value] of color.entries())
+          expect(
+            Math.abs(data.pixel[i] - Math.round(value * gain * 255)),
+          ).toBeLessThanOrEqual(1);
+      };
+      await capture();
+      for (const [name, value] of [
+        ["tint.y", 0.75],
+        ["gain", 0.5],
+        ["tint.x", 0.125],
+        ["tint.w", 0.25],
+      ] as const) {
+        const field = page.getByLabel(name, { exact: true });
+        await field.fill(String(value));
+        await field.press("Tab");
+        if (name === "gain") gain = value;
+        else color["xyzw".indexOf(name.slice(-1))] = value;
+        await capture();
+      }
+    } finally {
+      await page.evaluate(() => (window as unknown as GraphProbe).endGraph());
+    }
+  });
+
   test("picks graph materials through the scene canvas like the r187 editor", async ({
     page,
   }) => {
@@ -138,5 +197,53 @@ export function registerGraphEditorTest() {
     await page.evaluate(() =>
       (window as unknown as { endGraphPick(): void }).endGraphPick(),
     );
+  });
+
+  test("draws linked graph nodes and selects a distant node after panning the graph", async ({
+    page,
+  }) => {
+    await loadProbe(
+      page,
+      "inspector-graph-editor.mjs",
+      "[data-graph-editor='ready']",
+    );
+    const nodes: unknown[] = [
+      { kind: "constant", type: "vec4", value: [1, 0, 0, 1] },
+      { kind: "constant", type: "vec4", value: [0, 1, 0, 1] },
+    ];
+    for (let i = 2; i < 6; i++)
+      nodes.push({ kind: "binary", op: "max", left: i - 1, right: 0 });
+    await page
+      .getByLabel("Shader graph JSON")
+      .fill(JSON.stringify({ domain: "screen", nodes, color: 5 }));
+    await page.getByRole("button", { name: "Apply graph JSON" }).click();
+    const canvas = page.getByRole("img", { name: "Shader graph connections" });
+    const edge = await canvas.evaluate((el) =>
+      Array.from(
+        (el as HTMLCanvasElement).getContext("2d")!.getImageData(165, 29, 1, 1)
+          .data,
+      ),
+    );
+    expect(edge[1]).toBeGreaterThan(55);
+    const b = await canvas.boundingBox();
+    if (!b) throw new Error("Missing graph diagram.");
+    const xy = (x: number, y: number): [number, number] => [
+      b.x + (x * b.width) / 640,
+      b.y + (y * b.height) / 220,
+    ];
+    await page.mouse.click(...xy(40, 78));
+    await expect(page.getByLabel("Selected node")).toHaveValue("1");
+    await page.mouse.move(...xy(540, 160));
+    await page.mouse.down();
+    await page.mouse.move(...xy(40, 160));
+    await page.mouse.up();
+    await page.mouse.click(...xy(570, 26));
+    await expect(page.getByLabel("Selected node")).toHaveValue("5");
+    await expect(page.getByLabel("Left input")).toHaveValue("4");
+    await page
+      .getByLabel("Selected node")
+      .selectOption({ label: "0 · constant" });
+    await page.mouse.click(...xy(40, 78));
+    await expect(page.getByLabel("Selected node")).toHaveValue("1");
   });
 }
