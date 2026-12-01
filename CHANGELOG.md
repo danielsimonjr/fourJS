@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-01 — MaterialX channel routing
+
+- Pack and split constant colors and vectors, select named graph channels and extract matrix columns by index.
+
 ### 2026-12-01 — MaterialX constant vector graphs
 
 - Evaluate vector geometry and interpolation in constant material graphs.

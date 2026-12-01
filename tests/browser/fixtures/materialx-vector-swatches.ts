@@ -50,10 +50,57 @@ export async function vectorSwatches(gpu: boolean) {
           input("mix", "color3", "0.1,0.4,0.8"),
       ],
     ];
-    for (const [kind, type, ports] of cases) {
+    const linked = (name: string, node: string, output: string) =>
+      `<input name="${name}" type="float" nodename="${node}" output="${output}"/>`;
+    cases.push(
+      [
+        "combine3",
+        "color3",
+        linked("in1", "split", "outa") +
+          linked("in2", "split", "outr") +
+          linked("in3", "split", "outb"),
+        '<separate4 name="split" type="multioutput">' +
+          input("in", "color4", ".15,.25,.45,.85") +
+          "</separate4>",
+      ],
+      [
+        "combine3",
+        "color3",
+        '<input name="in1" type="float" nodegraph="palette" output="green"/>' +
+          '<input name="in2" type="float" nodegraph="palette" output="first"/>' +
+          '<input name="in3" type="float" nodegraph="palette" output="green"/>',
+        '<nodegraph name="palette"><separate3 name="split" type="multioutput">' +
+          input("in", "vector3", ".25,.55,.75") +
+          '</separate3><output name="green" type="float" nodename="split" output="outy"/>' +
+          '<output name="first" type="float" nodename="split"/></nodegraph>',
+      ],
+      [
+        "combine3",
+        "color3",
+        linked("in1", "column", "outz") +
+          linked("in2", "column", "outx") +
+          linked("in3", "column", "outy"),
+        '<extract name="column" type="vector3">' +
+          input("in", "matrix33", ".01,.02,.03,.2,.4,.8,.96,.97,.98") +
+          input("index", "integer", "1") +
+          "</extract>",
+      ],
+      [
+        "extract",
+        "float",
+        '<input name="in" type="vector2" nodename="packed"/>' +
+          input("index", "integer", "1"),
+        '<combine2 name="packed" type="vector2">' +
+          input("in1", "float", ".15") +
+          input("in2", "float", ".65") +
+          "</combine2>",
+      ],
+    );
+    for (const [kind, type, ports, prefix = ""] of cases) {
       const vector = type === "vector3",
         color = type === "color3";
       const graph =
+        prefix +
         "<" +
         kind +
         ' name="v" type="' +

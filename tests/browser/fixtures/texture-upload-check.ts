@@ -254,11 +254,20 @@ export function registerTextureUploadTest(): void {
       "normalize",
       "crossproduct",
       "mix",
+      "combine3",
+      "combine3",
+      "combine3",
+      "extract",
     ]);
     expect(rows.map((row) => row.actual[0])).toEqual([
-      140, 128, 194, 142, 75, 189,
+      140, 128, 194, 142, 75, 189, 217, 140, 204, 166,
     ]);
     expect(rows[5].actual).toEqual([189, 117, 189, 255]);
+    expect(rows.slice(6, 9).map((row) => row.actual)).toEqual([
+      [217, 38, 115, 255],
+      [140, 64, 140, 255],
+      [204, 51, 102, 255],
+    ]);
     for (const row of rows) {
       expect(row.expected).toHaveLength(4);
       row.expected.forEach((value, i) =>

@@ -1,3 +1,4 @@
+import { materialXChannel, materialXRouting } from "./materialx-routing.js";
 import { materialXVector } from "./materialx-vector.js";
 import { readMaterialXArchive } from "./materialx-archive.js";
 import { readBoundedBytes } from "./bounded-body.js";
@@ -181,18 +182,23 @@ export function createMaterialXLoader(
             };
             value = node.attrs.type === "float" ? [1] : [1, 1, 1];
           } else {
-            const vector = materialXVector(
-              node.kind,
-              node.attrs.type,
-              (name) => {
-                const source = node.inputs.get(name);
-                if (!source) return;
-                const components = evaluate(source, scope);
-                if (imageValues.has(source))
-                  reject("MaterialX vector operators require constant inputs.");
-                return components;
-              },
-            );
+            const constantInput = (name: string) => {
+              const source = node.inputs.get(name);
+              if (!source) return;
+              const components = evaluate(source, scope);
+              if (imageValues.has(source))
+                reject("MaterialX operators require constant inputs.");
+              return components;
+            };
+            const vector =
+              materialXVector(node.kind, node.attrs.type, constantInput) ??
+              materialXRouting(
+                node.kind,
+                node.attrs.type,
+                node.attrs.nodedef,
+                node.inputs.get("in")?.type,
+                constantInput,
+              );
             if (vector) value = vector;
             else {
               const op = operations.get(node.kind);
@@ -218,6 +224,13 @@ export function createMaterialXLoader(
                 op(a[a.length === 1 ? 0 : i], b[b.length === 1 ? 0 : i]),
               );
             }
+          }
+          const separate = /^separate[234]$/.test(node.kind);
+          const output = port.output ?? (separate ? "outx" : "out");
+          if (output !== "out" || separate) {
+            if (image)
+              reject("MaterialX channel selection requires constant inputs.");
+            value = materialXChannel(value, output);
           }
         } else {
           if (port.value === undefined || !port.value.trim())
