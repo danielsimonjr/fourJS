@@ -8824,8 +8824,8 @@ describe("StandardProgram — compilation and linking (§59, §61, §89)", () =>
     program.setSurface(0, 1, [0, 0, 0]);
     expect(uploadsAt(gl, standardUniforms(gl).get("clearcoatFactors"))).toEqual(
       [
-        [0.75, 0.5, 0],
-        [0, 0, 0],
+        [0.75, 0.5, 0, 0],
+        [0, 0, 0, 0],
       ],
     );
   });
@@ -14027,7 +14027,9 @@ describe("Standard material normal and occlusion maps", () => {
     root.add(standardRenderable(litUvTriangleGeometry(), material));
     renderer.render(root, [createView(camera)]);
     const uniforms = standardUniforms(gl);
-    expect(uploadsAt(gl, uniforms.get("normalScaleOffset"))).toEqual([-0.5]);
+    expect(uploadsAt(gl, uniforms.get("normalScaleOffset"))).toEqual([
+      [-0.5, -0.5, 0],
+    ]);
     expect(uploadsAt(gl, uniforms.get("occlusionStrengthOffset"))).toEqual([
       -0.75,
     ]);

@@ -900,6 +900,37 @@ export function registerTextureUploadTest(): void {
     expect(rows[2][0]).toEqual([0, 0, 0, 0, 0, 255]);
     expect(rows[4][0]).toEqual([0, 0, 0, 0, 0, 0]);
   });
+  test("independent tangent normal axes match r187 on base and clearcoat layers", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "normal-axis-scales-page.mjs",
+      "[data-normal-axis-scales=ready]",
+    );
+    const rows = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            normalAxisScales(gpu: boolean): Promise<number[][][]>;
+          }
+        ).normalAxisScales(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(rows).toHaveLength(2);
+    for (const row of rows) {
+      expect(row).toHaveLength(4);
+      expect(
+        new Set(row.map(([, expected]) => expected)).size,
+        JSON.stringify(rows),
+      ).toBeGreaterThanOrEqual(3);
+      for (const [actual, expected] of row)
+        expect(
+          Math.abs(actual - expected),
+          JSON.stringify(rows),
+        ).toBeLessThanOrEqual(2);
+    }
+  });
   test("PBR tinted dielectric and mixed-metal diffuse energy matches r187", async ({
     page,
   }, info) => {

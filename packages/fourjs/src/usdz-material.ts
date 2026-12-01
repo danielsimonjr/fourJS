@@ -80,7 +80,11 @@ export function usdMaterialWriter(
       if (scaledNormal) {
         // A single common divisor preserves the normal direction after filtering
         // while keeping all components representable in the raw 8-bit image.
-        const divisor = Math.max(1, Math.abs(scaledNormal[0]));
+        const divisor = Math.max(
+          1,
+          Math.abs(scaledNormal[0]),
+          Math.abs(scaledNormal[1]),
+        );
         const factors = [
           scaledNormal[0] / divisor,
           scaledNormal[1] / divisor,
@@ -278,7 +282,9 @@ export function usdMaterialWriter(
         [...physical.emissive, 1],
       );
       const x = physical.normalScale,
-        y = physical.normalMapFlipY ? -x : x;
+        y = physical.normalMapFlipY
+          ? -physical.normalScaleY
+          : physical.normalScaleY;
       sample(
         "Normal",
         3,

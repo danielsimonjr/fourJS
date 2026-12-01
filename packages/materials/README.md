@@ -111,6 +111,8 @@ Register the backend’s node-material pipeline before initialization. Direction
 
 ### Height maps
 
+On `StandardMaterial`, setting `normalScale` or `clearcoatNormalScale` sets both tangent-space axes of that layer. Set `normalScaleY` or `clearcoatNormalScaleY` afterward to give the green channel its own signed strength. Each Y scale also accepts zero. The layer’s `normalMapFlipY` or `clearcoatNormalMapFlipY` convention applies after scaling.
+
 Set `heightMapped` on a standard material to interpret the red channel of its normal texture as height. The signed `normalScale` controls the slope. Both GPU backends evaluate the height gradient in world space.
 
 ### Rough diffuse reflection

@@ -206,6 +206,8 @@ export interface StandardMaterialOptions extends MaterialOptions {
 
   /** Tangent-space normal XY scale; defaults to 1. */
   normalScale?: number;
+  /** Independent tangent-space Y scale before the texture handedness correction. */
+  normalScaleY?: number;
   /** Invert the normal texture’s green component for a downward-V tangent basis. */
   clearcoatNormalMapFlipY?: boolean;
   /** Invert the normal texture’s green component for a downward-V tangent basis. */
@@ -216,6 +218,8 @@ export interface StandardMaterialOptions extends MaterialOptions {
   flatShading?: boolean;
   /** Signed XY scale of the coat normal, defaulting to one. */
   clearcoatNormalScale?: number;
+  /** Independent tangent-space Y scale before the texture handedness correction. */
+  clearcoatNormalScaleY?: number;
 
   /** Ambient occlusion strength; nominally 0–1, defaults to 1. */
   occlusionStrength?: number;
@@ -519,11 +523,13 @@ export class StandardMaterial extends Material {
   /** Object-space hashed transparency for lit and unlit standard surfaces. */
   alphaHash: boolean;
   #normalScale: number;
+  #normalScaleY: number;
   #clearcoatNormalMapFlipY: boolean;
   #normalMapFlipY: boolean;
   #heightMapped: boolean;
   #flatShading: boolean;
   #clearcoatNormalScale: number;
+  #clearcoatNormalScaleY: number;
   #occlusionStrength: number;
 
   #metalness: number;
@@ -612,9 +618,17 @@ export class StandardMaterial extends Material {
       "normalScale",
       options.normalScale ?? 1,
     );
+    this.#normalScaleY = requireFiniteScalar(
+      "normalScaleY",
+      options.normalScaleY ?? this.#normalScale,
+    );
     this.#clearcoatNormalScale = requireFiniteScalar(
       "clearcoatNormalScale",
       options.clearcoatNormalScale ?? 1,
+    );
+    this.#clearcoatNormalScaleY = requireFiniteScalar(
+      "clearcoatNormalScaleY",
+      options.clearcoatNormalScaleY ?? this.#clearcoatNormalScale,
     );
     this.#occlusionStrength = requireFiniteScalar(
       "occlusionStrength",
@@ -1160,8 +1174,19 @@ export class StandardMaterial extends Material {
 
   set normalScale(value: number) {
     this.#normalScale = requireFiniteScalar("normalScale", value);
+    this.#normalScaleY = this.#normalScale;
     this.markDirty();
   }
+
+  /** Tangent-space Y scale before the texture handedness correction. Setting normalScale sets both axes. */
+  get normalScaleY(): number {
+    return this.#normalScaleY;
+  }
+  set normalScaleY(value: number) {
+    this.#normalScaleY = requireFiniteScalar("normalScaleY", value);
+    this.markDirty();
+  }
+
   /** Whether the rendered surface uses one normal per triangle. */
   get flatShading(): boolean {
     return this.#flatShading;
@@ -1202,6 +1227,19 @@ export class StandardMaterial extends Material {
   set clearcoatNormalScale(value: number) {
     this.#clearcoatNormalScale = requireFiniteScalar(
       "clearcoatNormalScale",
+      value,
+    );
+    this.#clearcoatNormalScaleY = this.#clearcoatNormalScale;
+    this.markDirty();
+  }
+
+  /** Tangent-space Y scale before the texture handedness correction. Setting clearcoatNormalScale sets both axes. */
+  get clearcoatNormalScaleY(): number {
+    return this.#clearcoatNormalScaleY;
+  }
+  set clearcoatNormalScaleY(value: number) {
+    this.#clearcoatNormalScaleY = requireFiniteScalar(
+      "clearcoatNormalScaleY",
       value,
     );
     this.markDirty();

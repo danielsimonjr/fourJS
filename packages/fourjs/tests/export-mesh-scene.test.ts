@@ -494,6 +494,14 @@ it("encodes colour and data slots in their designated transfer functions and rej
   expect(write(m).clearcoatNormalTexture?.image).toBe(
     slots.occlusionTexture?.image,
   );
+  m.clearcoatNormalScaleY = 0;
+  expect(() => write(m)).toThrow(/equal X and Y/);
+  m.clearcoatNormalScaleY = m.clearcoatNormalScale;
+  m.normalScaleY = -m.normalScale;
+  expect(write(m).normalTexture?.image).toBe(slots.normalTexture?.image);
+  m.normalScaleY = 0;
+  expect(() => write(m)).toThrow(/equal X and Y/);
+  m.normalScaleY = m.normalScale;
   expect(slots.clearcoatNormalTexture?.scale).toBe(-0.25);
   for (const tex of [
     slots.iridescenceTexture,

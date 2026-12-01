@@ -130,6 +130,39 @@ it("reconstructs r187 physical parameters, packed maps, normal handedness and tr
   mat.dispose();
   nativeTexture.dispose();
 });
+it("preserves independent signed normal scales from r187 material JSON and updates them live", () => {
+  const map = new THREE.Texture(),
+    texture = new Texture({ width: 1, height: 1 });
+  const source = new THREE.MeshPhysicalMaterial({
+    normalMap: map,
+    clearcoatNormalMap: map,
+    normalScale: new THREE.Vector2(0, -0.75),
+    clearcoatNormalScale: new THREE.Vector2(-1.5, 0),
+  });
+  const material = parseThreeMaterial(source.toJSON(), {
+    resolveTexture: () => texture,
+  }).material as StandardMaterial;
+  expect(material).toMatchObject({
+    normalScale: 0,
+    normalScaleY: -0.75,
+    clearcoatNormalScale: -1.5,
+    clearcoatNormalScaleY: 0,
+  });
+  material.normalScale = 0.8;
+  material.clearcoatNormalScale = -0.6;
+  expect(material.normalScaleY).toBe(0.8);
+  expect(material.clearcoatNormalScaleY).toBe(-0.6);
+  expect(() => {
+    material.normalScaleY = NaN;
+  }).toThrow(/normalScaleY/);
+  expect(() => {
+    material.clearcoatNormalScaleY = Infinity;
+  }).toThrow(/clearcoatNormalScaleY/);
+  material.dispose();
+  map.dispose();
+  source.dispose();
+  texture.dispose();
+});
 it("keeps masked basic surfaces unlit and rejects unsupported authored behavior", () => {
   const m = parseThreeMaterial(
     new THREE.MeshBasicMaterial({ alphaTest: 0.4 }).toJSON(),
@@ -141,10 +174,6 @@ it("keeps masked basic surfaces unlit and rejects unsupported authored behavior"
   for (const material of [
     new THREE.ShaderMaterial(),
     new THREE.MeshBasicMaterial({ wireframe: true }),
-    new THREE.MeshStandardMaterial({
-      normalMap: t,
-      normalScale: new THREE.Vector2(1, 2),
-    }),
     new THREE.MeshPhysicalMaterial({ roughnessMap: t, metalness: 1 }),
     new THREE.MeshBasicMaterial({ alphaMap: t }),
   ]) {
@@ -212,7 +241,7 @@ it("checks externally supplied material JSON and reports the offending field", (
   expect(() =>
     parseThreeMaterial({
       type: "MeshPhysicalMaterial",
-      clearcoatNormalScale: [1, 0.5],
+      clearcoatNormalScale: [1, NaN],
     }),
   ).toThrow(/clearcoatNormalScale/);
   const add = parseThreeMaterial({

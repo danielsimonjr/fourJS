@@ -31,6 +31,8 @@ it("packs native surface factors, full map variants and UV transforms for the sa
     alphaCutoff: 0.4,
     clearcoat: 0.5,
     clearcoatNormalScale: 0.8,
+    clearcoatNormalScaleY: -0.25,
+    normalScaleY: 0,
     ior: 1.6,
   });
   const g = planeGeometry(),
@@ -63,6 +65,8 @@ it("packs native surface factors, full map variants and UV transforms for the sa
   expect(gpu.countOf("device.createRenderPipeline")).toBe(pipelines);
   const p = new Float32Array(236);
   writeVisibilityStandard(p, mat);
+  expect(p[87]).toBe(0);
+  expect(p[95]).toBe(-0.25);
   expect(p[52]).toBeCloseTo(0.85);
   expect(p[53]).toBe(0.5);
   expect(p[54]).toBeCloseTo(0.4);

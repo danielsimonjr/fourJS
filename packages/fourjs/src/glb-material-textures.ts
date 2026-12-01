@@ -52,6 +52,15 @@ const slots = [
   ["diffuseRoughnessMap", "diffuseRoughnessTexture"],
 ] as const;
 
+/** glTF applies one scale to both channels; an opposite Y sign is carried by the image. */
+function flipNormalGreen(x: number, y: number, flipY: boolean): boolean {
+  if (Math.abs(x) !== Math.abs(y))
+    throw new RangeError(
+      "glTF normal texture scale requires equal X and Y magnitudes.",
+    );
+  return flipY === (x !== y);
+}
+
 /** Converts F(T(F(uv))) into glTF offset, scale and rotation, where F flips V. */
 function transform(rows: Float32Array | null, base: number) {
   if (
@@ -128,9 +137,20 @@ export function materialTextureWriter(
       const flipDirection =
         (native === "anisotropyMap" && !standard?.anisotropyMapFlipY) ||
         (native === "normalMap" &&
-          !standard?.heightMapped &&
-          !standard?.normalMapFlipY) ||
-        (native === "clearcoatNormalMap" && !standard?.clearcoatNormalMapFlipY);
+          standard &&
+          !standard.heightMapped &&
+          flipNormalGreen(
+            standard.normalScale,
+            standard.normalScaleY,
+            standard.normalMapFlipY,
+          )) ||
+        (native === "clearcoatNormalMap" &&
+          standard &&
+          flipNormalGreen(
+            standard.clearcoatNormalScale,
+            standard.clearcoatNormalScaleY,
+            standard.clearcoatNormalMapFlipY,
+          ));
       const cache = color
         ? colorImages
         : flipDirection

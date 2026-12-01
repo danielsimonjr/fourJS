@@ -738,10 +738,9 @@ export function parseThreeMaterial(
     config.occlusionStrength = num("aoMapIntensity", 1);
     if (num("normalMapType", 0) !== 0) fail("normalMapType");
     const normal = pair(get("normalScale", [1, 1]), "normalScale");
-    if (Math.abs(normal[0]) !== Math.abs(normal[1]))
-      fail("normalScale independent axes");
     config.normalScale = normal[0];
-    config.normalMapFlipY = normal[0] !== normal[1];
+    config.normalMapFlipY = normal[0] !== normal[1] && normal[0] === -normal[1];
+    config.normalScaleY = config.normalMapFlipY ? -normal[1] : normal[1];
   }
   if (physical) {
     for (const key of [
@@ -804,10 +803,12 @@ export function parseThreeMaterial(
       get("clearcoatNormalScale", [1, 1]),
       "clearcoatNormalScale",
     );
-    if (Math.abs(normal[0]) !== Math.abs(normal[1]))
-      fail("clearcoatNormalScale independent axes");
     config.clearcoatNormalScale = normal[0];
-    config.clearcoatNormalMapFlipY = normal[0] !== normal[1];
+    config.clearcoatNormalMapFlipY =
+      normal[0] !== normal[1] && normal[0] === -normal[1];
+    config.clearcoatNormalScaleY = config.clearcoatNormalMapFlipY
+      ? -normal[1]
+      : normal[1];
   }
   const pointOptions = point
     ? { size: num("size", 1), sizeAttenuation: bool("sizeAttenuation", true) }

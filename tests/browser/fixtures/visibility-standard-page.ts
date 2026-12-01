@@ -101,6 +101,7 @@ export async function probeVisibilityStandard() {
         mat.emissiveMap = detail;
         mat.occlusionMap = detail;
         mat.normalScale = 0.75;
+        mat.normalScaleY = -0.35;
         mat.occlusionStrength = 0.6;
         mat.setTextureTransform("normalMap", { texCoord: 1 });
       }
@@ -116,6 +117,7 @@ export async function probeVisibilityStandard() {
         mat.specularIntensityMap = mask;
         mat.clearcoatMap = detail;
         mat.clearcoatNormalMap = detail;
+        mat.clearcoatNormalScaleY = 0;
         mat.clearcoatRoughnessMap = mr;
         mat.sheenColorMap = detail;
         mat.sheenRoughnessMap = mask;

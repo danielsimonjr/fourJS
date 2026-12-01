@@ -485,12 +485,14 @@ export async function materialValues(gpu, mode = false) {
           }
           rm.needsUpdate = true;
           source.normalMapFlipY = source.clearcoatNormalMapFlipY = phase === 2;
+          source.normalScaleY = phase === 1 ? 0 : -1.25;
+          source.clearcoatNormalScaleY = phase === 1 ? -1.5 : 0;
           rm.normalScale.y = source.normalMapFlipY
-            ? -source.normalScale
-            : source.normalScale;
+            ? -source.normalScaleY
+            : source.normalScaleY;
           rm.clearcoatNormalScale.y = source.clearcoatNormalMapFlipY
-            ? -source.clearcoatNormalScale
-            : source.clearcoatNormalScale;
+            ? -source.clearcoatNormalScaleY
+            : source.clearcoatNormalScaleY;
           if (group[0][0] === "normalBump") {
             details.bumpScale = rm.bumpScale = 0.32;
             details.bumpMap = source.normalMap;

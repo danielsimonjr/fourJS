@@ -15,6 +15,7 @@ export interface ToonMaterialOptions
       | "map"
       | "normalMap"
       | "normalScale"
+      | "normalScaleY"
       | "normalMapFlipY"
       | "alphaCutoff"
       | "lightMapChannel"

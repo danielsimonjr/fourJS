@@ -505,9 +505,10 @@ export class ShaderMaterialProperties {
         const strength = this.#uniform(member + "Scale", "vec2", () => {
           const coat = member === "clearcoatNormal";
           strengths[0] = coat ? s.clearcoatNormalScale : s.normalScale;
+          const y = coat ? s.clearcoatNormalScaleY : s.normalScaleY;
           strengths[1] = (coat ? s.clearcoatNormalMapFlipY : s.normalMapFlipY)
-            ? -strengths[0]
-            : strengths[0];
+            ? -y
+            : y;
           return strengths;
         });
         let xy = tex.swizzle("xy").multiply(strength);
