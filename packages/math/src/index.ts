@@ -35,6 +35,11 @@ export type { ComponentArray } from "./math-utils.js";
 export { improvedNoise, SimplexNoise } from "./gradient-noise.js";
 export { MathUtils } from "./math-utils.js";
 export {
+  quadraticBezier,
+  cubicBezier,
+  catmullRom,
+} from "./curve-interpolations.js";
+export {
   capsuleTriangleContact,
   CapsuleTriangleContact,
 } from "./capsule-triangle.js";

@@ -146,6 +146,8 @@ The r187 `src/extras/curves` directory contains ten curve implementations and th
 | LineCurve3, QuadraticBezierCurve3, CubicBezierCurve3, CatmullRomCurve3 | Native 3D trajectories and arc-length sampling reconstruct r187 tube paths, including open and closed Catmull–Rom variants. This comparison exercises serialized curves through a mesh builder. [Tests](../packages/fourjs/tests/three-tube.test.ts)                       |
 | Curves                                                                 | Barrel for the preceding modules.                                                                                                                                                                                                                                          |
 
+The scalar `Interpolations` operations are available in `@fourjs/math`. Native 2D path subdivisions use the same quadratic and cubic evaluators. [Catmull–Rom and Bézier reference samples](../packages/math/tests/curve-interpolations.test.mjs)
+
 `ShapeUtils.area` and `isClockWise` correspond to native signed-area and winding queries. `triangulateShape` has a native counterpart that preserves authored indices, including offsets after explicitly closed rings. [Area and winding](../packages/geometry/tests/contour-area.test.mjs) · [Triangulation](../packages/geometry/tests/shape-triangulation-reference.test.mjs)
 
 ### Core geometry modules

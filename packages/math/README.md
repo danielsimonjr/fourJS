@@ -65,3 +65,5 @@ Use `new ScalarColorMap("cooltowarm", 64).setRange(min, max)` to assign colors t
 The [r187 math function ledger](../../docs/guides/three-math-functions.md) maps public vector, rotation, matrix and spatial-query operations to their native equivalents and links each family's tests.
 
 [Three.js r187 color and scalar function equivalents](../../docs/guides/three-color-scalar-functions.md) covers RGB interchange, scoped color management and reproducible random streams.
+
+Use `quadraticBezier(t, start, control, end)`, `cubicBezier(t, start, control1, control2, end)` and `catmullRom(t, before, start, end, after)` to sample individual scalar channels. All three accept parameters outside [0, 1] for extrapolation.
