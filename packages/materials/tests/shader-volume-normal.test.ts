@@ -1,5 +1,9 @@
 import { expect, it } from "vitest";
-import { NodeMaterialBuilder, shaderVolumeNormal } from "../src/index.js";
+import {
+  NodeMaterialBuilder,
+  shaderBlurredTexture,
+  shaderVolumeNormal,
+} from "../src/index.js";
 
 it("compiles six filtered volume reads into one reflected texture binding", () => {
   const b = new NodeMaterialBuilder();
@@ -21,5 +25,33 @@ it("compiles six filtered volume reads into one reflected texture binding", () =
     expect(() => shaderVolumeNormal(b, "density", b.uv())).toThrow(/vec3/);
   } finally {
     material.dispose();
+  }
+});
+
+it("derives the mip bias from the same texture it samples", () => {
+  const b = new NodeMaterialBuilder();
+  b.output.color = shaderBlurredTexture(
+    b,
+    "albedo",
+    b.uv(),
+    b.uniform("blur", "float"),
+  );
+  const m = b.build();
+  try {
+    expect(m.reflection.textures).toEqual([{ name: "albedo" }]);
+    const nodes = m.graph.nodes;
+    const sample = nodes.at(-1);
+    expect(sample).toMatchObject({ kind: "texture", name: "albedo" });
+    if (sample?.kind !== "texture" || sample.bias === undefined)
+      throw Error("Expected mip bias");
+    expect(nodes[sample.bias]).toMatchObject({
+      kind: "binary",
+      op: "multiply",
+    });
+    expect(nodes).toContainEqual(
+      expect.objectContaining({ kind: "textureSize", name: "albedo" }),
+    );
+  } finally {
+    m.dispose();
   }
 });
