@@ -548,3 +548,83 @@ it("uses the latest picked CUBE and ignores pending reads after disposal", async
   await Promise.resolve();
   expect(inspector.stages).toHaveLength(1);
 });
+
+it("updates live wheel values, keeps master separate, and disconnects the old wheel on removal", () => {
+  const host = new Element(),
+    grade = new ColorGradingInspector(
+      host,
+      [{ kind: "gain", params: { master: 0.15 } }],
+      4,
+    );
+  const card = host.children[0].children[1];
+  const wheel = card.children
+    .flatMap((row) => row.children)
+    .find((el) => el.attributes.get("aria-label") === "Gain color wheel")!;
+  let width = 110;
+  const captured = vi.fn();
+  Object.assign(wheel, {
+    getBoundingClientRect: () => ({ left: 0, top: 0, width, height: width }),
+    setPointerCapture: captured,
+  });
+  const handle = wheel.children[1];
+  const texture = grade.effect.textures.lut;
+  const version = texture.version;
+  function fire(
+    type: string,
+    clientX: number,
+    clientY: number,
+    pointerId = 5,
+    button = 0,
+  ) {
+    wheel.dispatchEvent(
+      Object.assign(new Event(type), { clientX, clientY, pointerId, button }),
+    );
+  }
+  fire("pointerdown", 55, 55, 6, 1);
+  fire("pointermove", 80, 55, 5);
+  expect(texture.version).toBe(version);
+  fire("pointerdown", 96, 55);
+  expect(captured).toHaveBeenCalledWith(5);
+  expect(grade.stages[0].params).toEqual({
+    red: 0.5,
+    green: -0.25,
+    blue: -0.25,
+    master: 0.15,
+  });
+  expect(card.find("label", "Red").find("input").value).toBe("0.5");
+  expect(handle.attributes.get("style")).toContain("100% - 18px");
+  const changedVersion = texture.version;
+  fire("pointerdown", 55, -100, 4);
+  fire("pointermove", 55, -100, 4);
+  fire("pointerup", 0, 0, 4);
+  expect(texture.version).toBe(changedVersion);
+  fire("pointermove", 55, -100);
+  expect(grade.stages[0].params?.blue).toBeCloseTo(Math.sqrt(3) / 4);
+  fire("pointercancel", 55, -100);
+  fire("pointermove", 55, 500);
+  expect(grade.stages[0].params?.blue).toBeCloseTo(Math.sqrt(3) / 4);
+  width = 24;
+  fire("pointerdown", 12, 12);
+  expect(grade.stages[0].params?.blue).toBeCloseTo(Math.sqrt(3) / 4);
+  fire("lostpointercapture", 12, 12);
+  width = 140;
+  fire("pointerdown", 70, 70);
+  fire("pointerup", 70, 70);
+  const input = card.find("label", "Green").find("input");
+  input.value = "0.24";
+  input.dispatchEvent(new Event("change"));
+  expect(handle.attributes.get("style")).not.toContain("left:calc(50% - 0px)");
+  card.click("Reset color balance");
+  expect(grade.stages[0].params).toEqual({
+    red: 0,
+    green: 0,
+    blue: 0,
+    master: 0.15,
+  });
+  expect(grade.effect.textures.lut).toBe(texture);
+  card.click("Remove stage");
+  const removedVersion = texture.version;
+  fire("pointerdown", 10, 10);
+  expect(texture.version).toBe(removedVersion);
+  grade.dispose();
+});

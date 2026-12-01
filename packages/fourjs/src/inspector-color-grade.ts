@@ -1,3 +1,4 @@
+import { mountGradeWheel } from "./inspector-grade-wheel.js";
 import {
   DEFAULT_MAXIMUM_BYTES,
   parseCubeLut,
@@ -434,6 +435,30 @@ export class ColorGradingInspector {
           this.#edit(i, { ...this.#stages[i], enabled: v });
         },
       );
+      let wheelControl: ReturnType<typeof mountGradeWheel> | undefined;
+      if (def.fields === wheel) {
+        const changeBalance = (balance: Record<string, number>) => {
+          const current = this.#stages[i];
+          this.#edit(i, {
+            ...current,
+            params: { ...current.params, ...balance },
+          });
+          panel.refresh();
+        };
+        panel.addCustom((host) => {
+          wheelControl = mountGradeWheel(
+            host,
+            def.label,
+            () => this.#stages[i].params,
+            changeBalance,
+          );
+          return wheelControl.dispose;
+        });
+        panel.addAction("Reset color balance", () => {
+          changeBalance({ red: 0, green: 0, blue: 0 });
+          wheelControl?.refresh();
+        });
+      }
       for (const f of def.fields)
         panel.addNumber(
           f.label,
@@ -444,6 +469,7 @@ export class ColorGradingInspector {
               ...current,
               params: { ...current.params, [f.key]: v },
             });
+            wheelControl?.refresh();
           },
           f,
         );

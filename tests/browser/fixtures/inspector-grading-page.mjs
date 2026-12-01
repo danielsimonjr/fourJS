@@ -82,6 +82,76 @@ function reference(entries, size) {
     size,
   );
 }
+let wheelEditors;
+window.mountGradeWheels = () => {
+  const kinds = ["lift", "gamma", "gain", "offset"];
+  const host = document.createElement("div");
+  host.style.cssText =
+    "display:grid;grid-template-columns:1fr 1fr;align-items:start";
+  const native = document.createElement("section");
+  const other = document.createElement("section");
+  host.append(native, other);
+  document.body.append(host);
+  const panel = new ColorGradingInspector(
+    native,
+    kinds.map((kind) => ({ kind, params: { master: 0.14 } })),
+    8,
+  );
+  const upstream = kinds.map((kind) => {
+    const stage = new ColorWheelModule(
+      kind === "gamma" ? "gammaBal" : kind,
+      kind,
+      { y: 0.14 },
+    );
+    stage.updateUI();
+    stage.domElement.dataset.referenceWheel = kind;
+    other.append(stage.domElement);
+    return stage;
+  });
+  wheelEditors = { host, panel, upstream };
+};
+window.readGradeWheel = (index) => {
+  const { panel, upstream } = wheelEditors;
+  const { r, g, b, y } = upstream[index].params;
+  const disc = wheelEditors.host.querySelectorAll(
+    '[aria-label$=" color wheel"]',
+  )[index];
+  const bounds = disc.getBoundingClientRect();
+  const marker = disc.lastElementChild.getBoundingClientRect();
+  // Read the white marker drawn by the upstream widget.
+  const canvas = upstream[index].wheel.canvas;
+  const image = canvas
+    .getContext("2d")
+    .getImageData(0, 0, canvas.width, canvas.height).data;
+  let x = 0,
+    ySum = 0,
+    count = 0;
+  for (let i = 0; i < image.length; i += 4) {
+    if (
+      image[i] < 250 ||
+      image[i + 1] < 250 ||
+      image[i + 2] < 250 ||
+      image[i + 3] !== 255
+    )
+      continue;
+    x += ((i / 4) % canvas.width) + 0.5;
+    ySum += Math.floor(i / 4 / canvas.width) + 0.5;
+    count++;
+  }
+  return {
+    channels: [
+      panel.stages[index].params,
+      { red: r, green: g, blue: b, master: y },
+    ],
+    centers: [
+      [
+        marker.left + marker.width / 2 - bounds.left,
+        marker.top + marker.height / 2 - bounds.top,
+      ],
+      [x / count, ySum / count],
+    ],
+  };
+};
 document.body.dataset.gradeInspector = "ready";
 window.inspectGradeProbe = async (gpu) => {
   registerEffectPipeline();
@@ -235,10 +305,25 @@ window.inspectGradeProbe = async (gpu) => {
       }
     }
     profiler.dispose();
+    if (wheelEditors) {
+      const { upstream } = wheelEditors;
+      const expected = ColorGrading.prototype.generate3DLUTData.call(
+        {
+          pipelineOrder: upstream.map((stage) => stage.id),
+          modulesMap: new Map(upstream.map((stage) => [stage.id, stage])),
+        },
+        8,
+      );
+      panel.setStages(wheelEditors.panel.stages);
+      await snap([], expected);
+    }
     return rows;
   } finally {
     panel.dispose();
     host.remove();
+    wheelEditors?.panel.dispose();
+    wheelEditors?.host.remove();
+    wheelEditors = undefined;
     src.dispose();
     dest.dispose();
     renderer.dispose();
