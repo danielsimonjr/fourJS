@@ -261,7 +261,7 @@ channels and frame interval in seconds. `instantiateBvh(asset)` from `fourJS`
 returns a root bone, skeleton and animation clip. Add the root to your scene
 and call `new AnimationMixer(skeleton).play(clip)` to animate the hierarchy.
 
-Use `createMddLoader()` to load LightWave MDD vertex animation. Call
+Use `createMddLoader()` to load LightWave MDD vertex animation, or call `parseMdd(buffer)` for bytes already in memory. Use `copyFrame(index)` to obtain editable absolute XYZ coordinates for one morph target. Call
 `cache.sample(timeInSeconds, positions)` with a reusable XYZ buffer matching the
 original mesh's vertex order, then assign the result to `geometry.positions`.
 Sampling interpolates between the file's timestamps and holds the endpoints.
