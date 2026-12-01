@@ -1,6 +1,6 @@
 import { LoaderUtils } from "three";
 import { expect, it } from "vitest";
-import { resolveAssetUri } from "../src/asset-uri.js";
+import { assetDirectory, resolveAssetUri } from "../src/asset-uri.js";
 
 it.each([
   "https://cdn.example:8043/models/model.gltf",
@@ -31,4 +31,22 @@ it("keeps file-relative roots lexical and retains protocol-relative document aut
   expect(resolveAssetUri("https://cdn.example?path=/other", "/asset")).toBe(
     "https://cdn.example/asset",
   );
+});
+
+it("extracts containing directories and preserves empty child references", () => {
+  for (const url of [
+    "model.gltf",
+    "models/model.gltf",
+    "/assets/",
+    "https://cdn.example/models/robot.gltf",
+  ]) {
+    expect(assetDirectory(url)).toBe(LoaderUtils.extractUrlBase(url));
+    expect(resolveAssetUri(url, "")).toBe(
+      LoaderUtils.resolveURL("", assetDirectory(url)),
+    );
+  }
+  expect(assetDirectory("https://cdn.example?next=/other/file")).toBe(
+    "https://cdn.example/",
+  );
+  expect(assetDirectory("models/../meshes/robot.glb#part/1")).toBe("meshes/");
 });
