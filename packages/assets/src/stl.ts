@@ -188,16 +188,25 @@ export function createStlLoader(
   options: StlLoaderOptions = {},
 ): AssetLoader<StlAsset> & {
   /** Parses in-memory binary or ASCII STL with the configured output limits. */
-  parse(data: ArrayBuffer): StlAsset;
+  parse(data: ArrayBuffer | string): StlAsset;
 } {
   const { maximumBytes, maximumDecodedBytes, decode } = meshLoaderSettings(
     options,
     "STL",
   );
-  function parse(data: ArrayBuffer): StlAsset {
+  function parseText(text: string): StlAsset {
+    const count = scanSolids(text, maximumDecodedBytes);
+    const solids: StlSolid[] = [];
+    const mesh = allocateStreams(count, false, maximumDecodedBytes, solids);
+    scanSolids(text, maximumDecodedBytes, mesh, solids);
+    return mesh;
+  }
+  function parse(data: ArrayBuffer | string): StlAsset {
+    if (typeof data === "string") return parseText(data);
     if (data.byteLength > maximumBytes)
       throw invalidStl("STL exceeds maximumBytes.");
     const view = new DataView(data);
+    if (typeof data === "string") return parseText(data);
     if (data.byteLength >= 84) {
       const count = view.getUint32(80, true);
       if (84 + count * 50 === data.byteLength)
@@ -208,12 +217,7 @@ export function createStlLoader(
         "ASSET_LOAD_FAILED",
         "ASCII STL needs a UTF-8 decoder.",
       );
-    const text = decode(data);
-    const count = scanSolids(text, maximumDecodedBytes);
-    const solids: StlSolid[] = [];
-    const mesh = allocateStreams(count, false, maximumDecodedBytes, solids);
-    scanSolids(text, maximumDecodedBytes, mesh, solids);
-    return mesh;
+    return parseText(decode(data));
   }
   return {
     name: "stl",
