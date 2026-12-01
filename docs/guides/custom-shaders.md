@@ -147,6 +147,8 @@ Bounds, checked at validation: at most `MAX_SHADER_GRAPH_NODES = 1024` nodes
 and `MAX_SHADER_GRAPH_TEXTURES = 8` distinct samplers per graph (§96 input
 bounds — a graph is JSON a scene document may some day carry).
 
+Call `direction.transformDirection(matrix)` to apply the linear part of a mat3 or mat4 and normalize the result. For an orthonormal view matrix this converts a world-space normal to view space. Use `normal.transformNormalByInverseViewMatrix(viewMatrix)` for the reverse conversion.
+
 ## Vertex displacement
 
 A `"surface"` graph may assign `output.positionOffset` — a `vec3` object-space

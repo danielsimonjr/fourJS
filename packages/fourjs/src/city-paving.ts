@@ -27,58 +27,12 @@ import { StandardMaterial } from "@fourjs/materials";
 import { srgbToLinear } from "@fourjs/math";
 import { Texture } from "@fourjs/render";
 
+import { materialXGradientNoise as streetNoise } from "./materialx-gradient.js";
+export { streetNoise };
+
 const tile = 6,
   size = 256,
   spacing = tile / size;
-const fade = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
-const rotate = (x: number, n: number) => (x << n) | (x >>> (32 - n));
-function gradient(
-  ix: number,
-  iy: number,
-  iz: number,
-  x: number,
-  y: number,
-  z: number,
-) {
-  const init = 0xdeadbeef + 25;
-  let a = init + ix,
-    b = init + iy,
-    c = init + iz;
-  c = (c ^ b) - rotate(b, 14);
-  a = (a ^ c) - rotate(c, 11);
-  b = (b ^ a) - rotate(a, 25);
-  c = (c ^ b) - rotate(b, 16);
-  a = (a ^ c) - rotate(c, 4);
-  b = (b ^ a) - rotate(a, 14);
-  c = (c ^ b) - rotate(b, 24);
-  const h = c & 15,
-    u = h < 8 ? x : y,
-    v = h < 4 ? y : h === 12 || h === 14 ? x : z;
-  return (h & 1 ? -u : u) + (h & 2 ? -v : v);
-}
-/** Samples the three-dimensional MaterialX gradient field used by r187 street surfaces. */
-export function streetNoise(x: number, y: number, z: number) {
-  const ix = Math.floor(x),
-    iy = Math.floor(y),
-    iz = Math.floor(z);
-  x -= ix;
-  y -= iy;
-  z -= iz;
-  const u = fade(x),
-    v = fade(y),
-    w = fade(z);
-  let sum = 0;
-  for (let k = 0; k < 2; k++)
-    for (let j = 0; j < 2; j++)
-      for (let i = 0; i < 2; i++) {
-        sum +=
-          gradient(ix + i, iy + j, iz + k, x - i, y - j, z - k) *
-          (i ? u : 1 - u) *
-          (j ? v : 1 - v) *
-          (k ? w : 1 - w);
-      }
-  return sum * 0.982;
-}
 const rgb = (hex: number) =>
   [16, 8, 0].map((s) => srgbToLinear(((hex >>> s) & 255) / 255));
 function joint(x: number, width: number) {
