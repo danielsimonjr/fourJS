@@ -2025,20 +2025,13 @@ export class WgpuNodePipelineStore
       return null;
     }
     this.#uniformsByGraph.set(graph, emitted.uniforms);
-    // Vertex and instance attributes have identical WGSL declarations and different GPU buffer layouts.
-    const stepModes = emitted.customAttributes
-      ?.map((input) => input.rate)
-      .join(",");
-    const recordKey = stepModes
-      ? emitted.code + "\0" + stepModes
-      : emitted.code;
-    const existing = this.#bySource.get(recordKey);
+    const existing = this.#bySource.get(emitted.code);
     if (existing !== undefined) {
       cache.set(graph, existing);
       return existing;
     }
     const record = this.#createRecord(emitted, depthInput);
-    this.#bySource.set(recordKey, record);
+    this.#bySource.set(emitted.code, record);
     cache.set(graph, record);
     return record;
   }

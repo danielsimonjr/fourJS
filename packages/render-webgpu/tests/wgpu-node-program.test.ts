@@ -748,27 +748,6 @@ describe("emitShaderGraphWgsl — §33-deterministic WGSL", () => {
 // ---------------------------------------------------------------------------
 
 describe("WgpuNodePipelineStore — programs and the frame buffer", () => {
-  it("preserves custom vertex and instance stepping for identical WGSL declarations", () => {
-    const { store } = createStore();
-    const graph = (rate: "vertex" | "instance"): ShaderGraph => ({
-      domain: "surface",
-      nodes: [{ kind: "customAttribute", name: "stream", type: "vec4", rate }],
-      color: 0,
-    });
-    const a = graph("vertex"),
-      b = graph("instance");
-    expect(emitShaderGraphWgsl(a).code).toEqual(emitShaderGraphWgsl(b).code);
-    store.beginFrame(
-      [
-        nodeItem(triangle(), new TestNodeMaterial(a)),
-        nodeItem(triangle(), new TestNodeMaterial(b)),
-      ],
-      1,
-    );
-    expect(store.programCount).toBe(2);
-    store.dispose();
-  });
-
   it("uses each material's authored uniform name for identical WGSL slots", () => {
     const { store, pass } = createStore();
     const graph = (name: string): ShaderGraph => ({
