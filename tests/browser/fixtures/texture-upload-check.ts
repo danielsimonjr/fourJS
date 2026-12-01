@@ -1615,7 +1615,13 @@ export function registerTextureUploadTest(): void {
         ).cubeAccessorProbe(gpu),
       info.project.name === "webgpu",
     );
-    expect(rows).toHaveLength(84);
+    expect(rows).toHaveLength(104);
+    for (const mode of ["boxDirection", "boxSample"]) {
+      const projected = rows.filter((row) => row.mode === mode);
+      expect(
+        new Set(projected.map((row) => row.center.join(","))).size,
+      ).toBeGreaterThan(5);
+    }
     const bases = rows.filter((r) => r.mode === "base" && r.variant === 0);
     expect(new Set(bases.map((r) => r.center[0])).size).toBe(6);
     for (const mode of ["base", "class", "clone", "uniform", "bias"]) {

@@ -18,6 +18,7 @@ export {
 } from "./shader-mesh-positions.js";
 export {
   shaderVolumeNormal,
+  shaderParallaxCorrectNormal,
   shaderBlurredTexture,
 } from "./shader-texture-accessors.js";
 

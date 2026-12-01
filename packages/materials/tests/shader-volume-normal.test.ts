@@ -3,6 +3,7 @@ import {
   NodeMaterialBuilder,
   shaderBlurredTexture,
   shaderVolumeNormal,
+  shaderParallaxCorrectNormal,
 } from "../src/index.js";
 
 it("compiles six filtered volume reads into one reflected texture binding", () => {
@@ -53,5 +54,33 @@ it("derives the mip bias from the same texture it samples", () => {
     );
   } finally {
     m.dispose();
+  }
+});
+
+it("feeds box-projected world reflections to a cube texture through a serializable graph", () => {
+  const b = new NodeMaterialBuilder();
+  const world = b.interpolate(
+    b
+      .modelMatrix()
+      .multiply(b.vec4(b.attribute("position"), 1))
+      .swizzle("xyz"),
+  );
+  const ray = shaderParallaxCorrectNormal(
+    b,
+    b.cubeDirection(),
+    b.uniform("roomSize", "vec3"),
+    b.uniform("probeCenter", "vec3"),
+    world,
+  );
+  expect(b.typeOf(ray)).toBe("vec3");
+  b.output.color = b.sampler("room", ray, "cube");
+  const material = b.build();
+  try {
+    expect(material.reflection.textures).toEqual([
+      { name: "room", dimension: "cube" },
+    ]);
+    expect(JSON.parse(JSON.stringify(material.graph))).toEqual(material.graph);
+  } finally {
+    material.dispose();
   }
 });
