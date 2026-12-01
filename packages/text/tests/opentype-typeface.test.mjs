@@ -20,7 +20,7 @@ const loaderSource = readFileSync(
   )
   .replace(
     "'https://cdn.jsdelivr.net/npm/opentype.js@1.3.4/+esm'",
-    JSON.stringify(local("opentype.js")),
+    JSON.stringify(local("three-r187-opentype")),
   );
 const { TTFLoader } = await import(
   "data:text/javascript;base64," + Buffer.from(loaderSource).toString("base64")
