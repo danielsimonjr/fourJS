@@ -67,9 +67,7 @@ export function registerCubeBackgroundTest(): void {
       (gpu) =>
         (
           window as unknown as {
-            sharedShaderSamples(
-              gpu: boolean,
-            ): Promise<
+            sharedShaderSamples(gpu: boolean): Promise<
               {
                 base: string;
                 mode: string;
