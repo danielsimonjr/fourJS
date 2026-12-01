@@ -1,3 +1,4 @@
+import { advanceShaderFrame, shaderFrameNumber } from "./shader-frame.js";
 import type { NodeMaterial } from "@fourjs/materials";
 import type { Node, Viewport } from "@fourjs/scene";
 import type { NodeRenderItem } from "./render-list.js";
@@ -12,6 +13,8 @@ import {
 export interface ShaderDrawContext {
   /** Identifies this render call across its materials, objects and viewports. */
   readonly frameId: number;
+  /** One-based animation frame, shared by every draw in the enclosing withShaderFrame. */
+  readonly frameNumber: number;
   /** Renderer-owned identity shared by every draw in this invocation. @internal */
   readonly renderScope?: object;
   /** Packed shadow-light locations for the current render. @internal */
@@ -82,6 +85,7 @@ export function beginShaderDrawUpdates(
   scene: Node,
   slots?: WeakMap<object, number>,
 ): ShaderDrawUpdates | undefined {
+  advanceShaderFrame(renderer);
   return createUpdates?.(renderer, scene, slots);
 }
 
@@ -93,12 +97,15 @@ let nextDrawFrame = 0;
  */
 class ShaderDrawUpdates {
   readonly #frameId = ++nextDrawFrame;
+  readonly #frameNumber: number;
   readonly #lastView = new Map<NodeMaterial, number>();
   constructor(
     private readonly renderer: Renderer,
     private readonly scene: Node,
     private readonly slots?: WeakMap<object, number>,
-  ) {}
+  ) {
+    this.#frameNumber = shaderFrameNumber(renderer);
+  }
 
   beforeDraw(
     item: NodeRenderItem,
@@ -114,6 +121,7 @@ class ShaderDrawUpdates {
     const pose = item.worldMatrix;
     const context: ShaderDrawContext = {
       frameId: this.#frameId,
+      frameNumber: this.#frameNumber,
       renderScope: this,
       shadowSlots: this.slots,
       renderer: this.renderer,

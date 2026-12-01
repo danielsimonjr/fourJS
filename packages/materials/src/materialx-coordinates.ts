@@ -106,3 +106,27 @@ export function materialXPlace2d(
     return Math.abs(operationOrder) > Number.EPSILON ? trs() : srt();
   return b.expression(operationOrder).compare(">=", 0.5).choose(trs(), srt());
 }
+
+/** Encodes the UV-space normal of a scalar height field using fragment derivatives. */
+export function materialXHeightToNormal(
+  b: ShaderGraphBuilder,
+  height: ShaderExpression,
+  scale: ShaderOperand = 1,
+  uv: ShaderExpression = b.uv(),
+): ShaderExpression {
+  const slope = height.multiply(1 / 16);
+  const du = uv.dFdx(),
+    dv = uv.dFdy();
+  const tangent = b.vec3(du, slope.dFdx().multiply(scale));
+  const bitangent = b.vec3(dv, slope.dFdy().multiply(scale));
+  const normal = tangent.cross(bitangent);
+  const facing = normal
+    .swizzle("z")
+    .compare("<", 0)
+    .choose(normal.multiply(-1), normal);
+  const valid = normal
+    .dot(normal)
+    .compare("<", 1e-12)
+    .choose([0, 0, 1], facing);
+  return valid.normalize().multiply(0.5).add(0.5);
+}

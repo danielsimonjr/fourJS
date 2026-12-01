@@ -62,7 +62,7 @@ export {
   type ShaderUpdateFrequency,
   type ShaderUpdateTiming,
 } from "./shader-update.js";
-export { withShaderFrame } from "./shader-frame.js";
+export { shaderFrameNumber, withShaderFrame } from "./shader-frame.js";
 export {
   ShaderUniformGroup,
   type ShaderUniformFrequency,

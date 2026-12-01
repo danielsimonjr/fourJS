@@ -318,7 +318,17 @@ export {
 export {
   materialXAntialiasedStep,
   materialXDirectionalRamp,
+  materialXHeightToNormal,
   materialXFourCornerRamp,
   materialXPlace2d,
   type MaterialXPlacement,
 } from "./materialx-coordinates.js";
+
+export {
+  materialXAtan2,
+  materialXSafePower,
+  materialXContrast,
+  materialXSmoothstep,
+  materialXConditional,
+  materialXSeparate,
+} from "./materialx-numeric.js";

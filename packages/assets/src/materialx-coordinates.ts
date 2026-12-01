@@ -2,6 +2,7 @@ import type { MaterialXExpression } from "./materialx-expression.js";
 import { modelError } from "./model-package.js";
 
 const portNames = {
+  heighttonormal: ["in", "scale", "texcoord"],
   ramplr: ["valuel", "valuer", "texcoord"],
   ramptb: ["valueb", "valuet", "texcoord"],
   ramp4: ["valuetl", "valuetr", "valuebl", "valuebr", "texcoord"],
@@ -27,10 +28,16 @@ export function materialXCoordinates(
       : outputType === "float"
         ? 1
         : Number(/^(?:vector|color)([234])$/.exec(outputType ?? "")?.[1]);
-  if (!components || (operator === "place2d" && outputType !== "vector2"))
+  if (
+    !components ||
+    (operator === "heighttonormal" && outputType !== "vector3") ||
+    (operator === "place2d" && outputType !== "vector2")
+  )
     return modelError("materialx", "Invalid MaterialX procedural output type.");
   const inputs = portNames[operator].map((name) => {
-    const pair = ["texcoord", "pivot", "scale", "offset"].includes(name);
+    const pair =
+      ["texcoord", "pivot", "offset"].includes(name) ||
+      (operator === "place2d" && name === "scale");
     const width = pair ? 2 : name.startsWith("value") ? components : 1;
     const authored = read(name);
     if (authored) {

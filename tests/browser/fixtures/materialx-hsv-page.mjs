@@ -1,3 +1,4 @@
+import { numericCases } from "./materialx-numeric-cases.mjs";
 import { planeGeometry } from "@fourjs/geometry";
 import {
   NodeMaterialBuilder,
@@ -276,11 +277,13 @@ window.materialXHsvProbe = async (gpu, arithmetic = false) => {
     await native.initialize({ canvas: document.createElement("canvas") });
     await reference.init();
     reference.setRenderTarget(rt);
-    for (const test of arithmetic === "transform"
-      ? transformCases
-      : arithmetic
-        ? arithmeticCases
-        : hsvCases) {
+    for (const test of arithmetic === "numeric"
+      ? numericCases
+      : arithmetic === "transform"
+        ? transformCases
+        : arithmetic
+          ? arithmeticCases
+          : hsvCases) {
       const b = new NodeMaterialBuilder(),
         color = b.uniform("color", "vec3");
       const p = uniform(new T.Vector3());

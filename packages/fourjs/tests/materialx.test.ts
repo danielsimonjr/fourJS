@@ -375,3 +375,26 @@ it("retains secondary UV placement and procedural shading in an image-free unlit
     material.dispose();
   }
 });
+
+it("broadcasts a sampled color3FA scalar power into a color surface", async () => {
+  const xml = `<materialx version="1.39"><image name="sample" type="color3"><input name="file" type="filename" value="patch.png"/></image><safepower name="gray" type="color3" nodedef="ND_safepower_color3FA"><input name="in1" nodename="sample" type="color3"/><input name="in2" type="float" value=".5"/></safepower><surface_unlit name="ink" type="surfaceshader"><input name="emission_color" nodename="gray" type="color3"/></surface_unlit><surfacematerial name="m" type="material"><input name="surfaceshader" nodename="ink" type="surfaceshader"/></surfacematerial></materialx>`;
+  const { materials } = await createMaterialXLoader().load(
+    new Response(xml),
+    "patch.mtlx",
+  );
+  const tex = new Texture({
+    width: 1,
+    height: 1,
+    data: new Uint8Array([64, 128, 220, 255]),
+  });
+  try {
+    const material = createMaterialXUnlitGraph(materials[0], () => tex);
+    try {
+      expect(material.reflection.textures).toHaveLength(1);
+    } finally {
+      material.dispose();
+    }
+  } finally {
+    tex.dispose();
+  }
+});

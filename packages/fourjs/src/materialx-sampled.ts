@@ -4,16 +4,25 @@ import type {
   MaterialXSurface,
 } from "@fourjs/assets";
 import {
+  materialXConditional,
+  materialXAtan2,
+  materialXSafePower,
+  materialXContrast,
+  materialXSmoothstep,
   NodeMaterialBuilder,
   shaderHsvToRgb,
   shaderRgbToHsv,
   rotateMaterialXVector,
   materialXDirectionalRamp,
+  materialXHeightToNormal,
+  shaderSrgbToLinear,
   materialXFourCornerRamp,
   materialXPlace2d,
   type MaterialTexture,
   type ShaderExpression,
 } from "@fourjs/materials";
+
+import { setShaderDrawHooks } from "@fourjs/render";
 
 /** Binds a resolved MaterialX image and its surface input to a native texture. */
 export type MaterialXImageResolver = (
@@ -69,6 +78,7 @@ export function createMaterialXUnlitGraph(
     );
   const builder = new NodeMaterialBuilder();
   const memo = new Map<MaterialXExpression, ShaderExpression>();
+  let readsFrame = false;
   const samples = new Map<MaterialXImage, ShaderExpression>();
   const constant = (value: readonly number[]) =>
     builder.constant(value.length === 1 ? value[0] : value);
@@ -76,6 +86,11 @@ export function createMaterialXUnlitGraph(
     if (width === 2) return builder.vec2(...parts);
     if (width === 3) return builder.vec3(...parts);
     return builder.vec4(...parts);
+  }
+  function declaredWidth(value: ShaderExpression, components: number) {
+    return components > 1 && builder.typeOf(value) === "float"
+      ? compose(components, Array<ShaderExpression>(components).fill(value))
+      : value;
   }
   function evaluate(expr: MaterialXExpression, slot: string): ShaderExpression {
     const previous = memo.get(expr);
@@ -85,6 +100,13 @@ export function createMaterialXUnlitGraph(
       case "constant":
         result = constant(expr.value);
         break;
+      case "time":
+        result = builder.time();
+        break;
+      case "frame":
+        readsFrame = true;
+        result = builder.uniform("materialXFrame", "float");
+        break;
       case "uv":
         result = builder.attribute(expr.index === 1 ? "uv1" : "uv");
         break;
@@ -93,6 +115,9 @@ export function createMaterialXUnlitGraph(
           evaluate(input, slot),
         );
         switch (expr.operator) {
+          case "heighttonormal":
+            result = materialXHeightToNormal(builder, a, b, c);
+            break;
           case "ramplr":
           case "splitlr":
             result = materialXDirectionalRamp(builder, "x", a, b, c, d);
@@ -132,6 +157,13 @@ export function createMaterialXUnlitGraph(
               ? evaluate(expr.uv, slot)
               : builder.attribute(expr.image.texCoord === 1 ? "uv1" : "uv"),
           );
+          if (expr.decodeSrgb) {
+            const rgb = texel.swizzle("xyz");
+            texel = builder.vec4(
+              texture.colorSpace === "srgb" ? rgb : shaderSrgbToLinear(rgb),
+              1,
+            );
+          }
           samples.set(expr.image, texel);
         }
         result =
@@ -153,6 +185,30 @@ export function createMaterialXUnlitGraph(
         const args = expr.inputs.map((v) => evaluate(v, slot));
         const [a, b] = args;
         switch (expr.operator) {
+          case "atan2":
+            result = materialXAtan2(builder, a, b);
+            break;
+          case "safepower":
+            result = materialXSafePower(builder, a, b);
+            break;
+          case "smoothstep":
+            result = materialXSmoothstep(builder, a, b, args[2]);
+            break;
+          case "contrast":
+            result = materialXContrast(builder, a, b, args[2]);
+            break;
+          case "ifgreater":
+          case "ifgreatereq":
+          case "ifequal":
+            result = materialXConditional(
+              builder,
+              expr.operator,
+              a,
+              b,
+              declaredWidth(args[2], expr.components),
+              declaredWidth(args[3], expr.components),
+            );
+            break;
           case "rotate2d":
           case "rotate3d":
             result = rotateMaterialXVector(builder, a, b, args[2]);
@@ -204,6 +260,7 @@ export function createMaterialXUnlitGraph(
         }
       }
     }
+    result = declaredWidth(result, expr.components);
     memo.set(expr, result);
     return result;
   }
@@ -232,7 +289,7 @@ export function createMaterialXUnlitGraph(
     .subtract(transmission.multiply(tint))
     .multiply(opacity);
   builder.output.color = builder.vec4(light, alpha);
-  return builder.build({
+  const material = builder.build({
     transparent:
       !!surface.expressions?.has("opacity") ||
       !!surface.expressions?.has("transmission") ||
@@ -240,4 +297,10 @@ export function createMaterialXUnlitGraph(
       (surface.inputs.get("transmission")?.[0] ?? 0) !== 0,
     blendMode: "premultiplied",
   });
+  if (readsFrame)
+    setShaderDrawHooks(material, {
+      frame: ({ frameNumber }) =>
+        material.setUniform("materialXFrame", frameNumber),
+    });
+  return material;
 }

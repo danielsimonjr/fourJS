@@ -1,3 +1,4 @@
+import { numericFile, numericColorFile } from "./materialx-numeric-cases.mjs";
 import { createMaterialXLoader } from "@fourjs/assets";
 import { planeGeometry } from "@fourjs/geometry";
 import {
@@ -212,7 +213,7 @@ function fileCase() {
     "</materialx>"
   );
 }
-window.rampProbe = async (gpu) => {
+export async function compareMaterialXSwatches(gpu, swatches) {
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const native = gpu ? new WebgpuRenderer() : new WebglRenderer(),
@@ -244,26 +245,18 @@ window.rampProbe = async (gpu) => {
     await native.initialize({ canvas: document.createElement("canvas") });
     await ref.init();
     ref.setRenderTarget(rt);
-    const doc = fileCase();
-    for (const test of [
-      ...cases,
-      {
-        name: "MaterialX file",
-        expected: (u, v) => {
-          const a = edge(u, 0.5, 1, 0),
-            b = edge(v, 0.5, 0, 1);
-          return [((1 - a) * u) / 2 + a * v, b * v, u / 2];
-        },
-      },
-    ]) {
+    for (const test of swatches) {
       let m, rm;
-      if (test.graph) {
+      if (test.materials) {
+        [m, rm] = await test.materials();
+      } else if (test.graph) {
         const b = new NodeMaterialBuilder();
         b.output.color = b.vec4(test.graph(b), 1);
         m = b.build();
         rm = new T.MeshBasicNodeMaterial();
         rm.fragmentNode = vec4(test.reference(), 1);
       } else {
+        const doc = test.doc ?? test.xml();
         m = createMaterialXUnlitGraph(
           (await createMaterialXLoader().load(new Response(doc), "ramp.mtlx"))
             .materials[0],
@@ -276,33 +269,47 @@ window.rampProbe = async (gpu) => {
       rs.add(other);
       resolveWorldTransforms(scene);
       try {
-        native.render(scene, [createFullscreenViewport(cam)], undefined, t);
-        ref.render(rs, rc);
-        const actual = new Float32Array(await native.readPixels(t)),
-          reference = await ref.readRenderTargetPixelsAsync(
-            rt,
-            0,
-            0,
-            size,
-            size,
-          );
-        let max = 0,
-          worst;
-        for (let y = 0; y < size; y++)
-          for (let x = 0; x < size; x++) {
-            const expected = test.expected((x + 0.5) / size, (y + 0.5) / size);
-            for (let c = 0; c < 3; c++) {
-              const a = actual[(y * size + x) * 4 + c],
-                r = reference[((gpu ? size - y - 1 : y) * size + x) * 4 + c],
-                e = expected[c],
-                d = Math.max(Math.abs(a - r), Math.abs(a - e), Math.abs(r - e));
-              if (!(d <= max)) {
-                max = d;
-                worst = { x, y, c, a, r, e };
+        const draw = () => {
+          native.render(scene, [createFullscreenViewport(cam)], undefined, t);
+          ref.render(rs, rc);
+        };
+        for (const step of test.steps ?? [undefined]) {
+          if (test.draw) test.draw(native, ref, draw, step, m);
+          else draw();
+          const actual = new Float32Array(await native.readPixels(t)),
+            reference = await ref.readRenderTargetPixelsAsync(
+              rt,
+              0,
+              0,
+              size,
+              size,
+            );
+          let max = 0,
+            worst;
+          for (let y = 0; y < size; y++)
+            for (let x = 0; x < size; x++) {
+              const expected = test.expected(
+                (x + 0.5) / size,
+                (y + 0.5) / size,
+                step,
+              );
+              for (let c = 0; c < 3; c++) {
+                const a = actual[(y * size + x) * 4 + c],
+                  r = reference[((gpu ? size - y - 1 : y) * size + x) * 4 + c],
+                  e = expected[c],
+                  d = Math.max(
+                    Math.abs(a - r),
+                    Math.abs(a - e),
+                    Math.abs(r - e),
+                  );
+                if (!(d <= max)) {
+                  max = d;
+                  worst = { x, y, c, a, r, e };
+                }
               }
             }
-          }
-        rows.push({ name: test.name, max, worst });
+          rows.push({ name: test.name, max, worst });
+        }
       } finally {
         scene.remove(mesh);
         rs.remove(other);
@@ -320,5 +327,20 @@ window.rampProbe = async (gpu) => {
     rt.dispose();
   }
   return rows;
-};
+}
+window.rampProbe = (gpu) =>
+  compareMaterialXSwatches(gpu, [
+    ...cases,
+    numericFile,
+    numericColorFile,
+    {
+      name: "MaterialX file",
+      xml: fileCase,
+      expected: (u, v) => {
+        const a = edge(u, 0.5, 1, 0),
+          b = edge(v, 0.5, 0, 1);
+        return [((1 - a) * u) / 2 + a * v, b * v, u / 2];
+      },
+    },
+  ]);
 document.body.dataset.materialxRamps = "ready";
