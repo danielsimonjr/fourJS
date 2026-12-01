@@ -124,3 +124,37 @@ it("samples authored matcap normal maps in world space and validates their graph
     /normal space/,
   );
 });
+
+it("prioritizes authored graph normals, coordinates, tint and opacity over mapped defaults", () => {
+  const ignored = {} as MaterialTexture;
+  const material = createMatcapMaterial(
+    {
+      normalMap: ignored,
+      displacementMap: ignored,
+      map: ignored,
+      alphaMap: ignored,
+      transparent: true,
+      opacity: 0.25,
+    },
+    (b) => ({
+      normal: b.uniform("direction", "vec3"),
+      position: b.attribute("position").multiply(0.5),
+      color: b.constant([0.75, 0.25, 1, 0.8]),
+      opacity: b.constant(0.5),
+      uniforms: { direction: [0.5, 1, 0.25] },
+    }),
+  );
+  expect(material.reflection.textures).toHaveLength(0);
+  expect(material.reflection.attributes).not.toContain("normal");
+  expect(material.graph.nodes.some((n) => n.kind === "viewProjection")).toBe(
+    true,
+  );
+  expect(material.graph.positionOffset).toBeDefined();
+  expect(material.opacity).toBe(1);
+  material.setUniform("direction", [0, -0.2, 0.8]);
+  expect(material.getUniform("direction")[1]).toBeCloseTo(-0.2);
+  material.dispose();
+  expect(() =>
+    createMatcapMaterial({}, (b) => ({ position: b.constant(1) })),
+  ).toThrow(/position input/);
+});
