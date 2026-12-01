@@ -1,4 +1,8 @@
 import * as T from "three/webgpu";
+import {
+  voxelFixture,
+  compareVoxelCones,
+} from "./voxel-irradiance-reference.mjs";
 import { vec3 } from "three/tsl";
 import { LightMapper as Reference } from "three/addons/lighting/LightMapper.js";
 import { planeGeometry } from "@fourjs/geometry";
@@ -14,7 +18,7 @@ import { LightMapper, Mesh, RenderTarget, decodeFloat16 } from "@fourjs/render";
 import { WebglRenderer, registerStandardPipeline } from "@fourjs/render-webgl";
 import { WebgpuRenderer } from "@fourjs/render-webgpu";
 
-async function check(gpu) {
+async function check(gpu, voxel = false) {
   registerStandardPipeline();
   const renderer = gpu ? new WebgpuRenderer() : new WebglRenderer();
   await renderer.initialize({ canvas: document.createElement("canvas") });
@@ -57,16 +61,20 @@ async function check(gpu) {
   const sun = new T.DirectionalLight(0xffffff, 0.12 * Math.PI);
   sun.position.set(0, 0, 1);
   sun.updateMatrixWorld();
-  const mapper = new LightMapper(size, radiance, { lights: [light] });
+  const field = voxel ? voxelFixture(gpu) : null;
+  const mapper = new LightMapper(size, field?.native ?? radiance, {
+    lights: [light],
+  });
   const oracle = new Reference(
     ref,
     size,
-    (p, n, i) =>
-      vec3(
-        p.x.mul(0.4).add(1.5),
-        p.y.mul(0.2).add(n.z.mul(0.3)).add(0.4),
-        i.mul(0.12).add(0.2),
-      ),
+    field?.reference ??
+      ((p, n, i) =>
+        vec3(
+          p.x.mul(0.4).add(1.5),
+          p.y.mul(0.2).add(n.z.mul(0.3)).add(0.4),
+          i.mul(0.12).add(0.2),
+        )),
     { lights: [sun] },
   );
   mapper.addObjects([mesh]);
@@ -159,8 +167,20 @@ async function check(gpu) {
         refSamples: oracle.samples,
       });
     }
+    if (voxel) {
+      const comparison = await compareVoxelCones(ref);
+      if (
+        comparison.error > 2 ||
+        comparison.outputs[0] === comparison.outputs[1] ||
+        comparison.outputs[8] !== 0
+      )
+        throw new Error(
+          "Voxel directional/AO differential: " + JSON.stringify(comparison),
+        );
+    }
     return frames;
   } finally {
+    field?.dispose();
     mapper.dispose();
     oracle.dispose();
     renderer.dispose();

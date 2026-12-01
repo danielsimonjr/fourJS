@@ -748,7 +748,10 @@ export {
 export { Fog, FogExp2 } from "./fog-values.js";
 export { ShadowAtlasRefresh } from "./shadow-refresh.js";
 export { ShadowView } from "./shadow-view.js";
-export type {
-  VoxelIrradianceVolume,
-  VoxelMipLevel,
+export {
+  VoxelConeTracer,
+  type VoxelConeOptions,
+  type VoxelConeSample,
+  type VoxelIrradianceVolume,
+  type VoxelMipLevel,
 } from "./voxel-irradiance.js";

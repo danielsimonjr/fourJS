@@ -13,12 +13,14 @@ import { Texture } from "./texture.js";
 
 type StaticMesh = Mesh<Material | readonly Material[]>;
 type DirectLight = DirectionalLight | PunctualLight;
-/** Writes linear RGB irradiance in lux. Arguments are scratch vectors valid for this invocation. */
+/** Writes linear RGB irradiance in lux. Vectors are scratch storage. The optional final coordinates locate the atlas texel center in pixels. */
 export type IrradianceSampler = (
   position: Vector3,
   normal: Vector3,
   sample: number,
   out: Vector3,
+  texelX?: number,
+  texelY?: number,
 ) => void;
 /** Direct emitters and shadow visibility used when baking irradiance. */
 export interface LightMapperOptions {
@@ -297,7 +299,7 @@ export class LightMapper {
                 .normalize()
                 .multiplyScalar(sign);
               color.set(0, 0, 0);
-              this.#sampler(p, n, sample, color);
+              this.#sampler(p, n, sample, color, x + 0.5, y + 0.5);
               addDirectIrradiance(
                 emitters,
                 this.#options.visibility,

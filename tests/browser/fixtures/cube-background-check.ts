@@ -723,6 +723,41 @@ export function registerCubeBackgroundTest(): void {
       expect(f.samples).toBe(f.refSamples);
     }
   });
+  test("voxel cone irradiance bakes and lights a native receiver like r187 VXGI", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "light-mapper-page.mjs",
+      "[data-light-mapper='ready']",
+    );
+    const frames = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            lightMapperProbe: (
+              gpu: boolean,
+              voxel: boolean,
+            ) => Promise<
+              {
+                error: number;
+                shaded: number;
+                max: number;
+                samples: number;
+                refSamples: number;
+              }[]
+            >;
+          }
+        ).lightMapperProbe(gpu, true),
+      info.project.name === "webgpu",
+    );
+    for (const f of frames) {
+      expect(f.error, JSON.stringify(frames)).toBeLessThan(0.015);
+      expect(f.shaded, JSON.stringify(frames)).toBeLessThanOrEqual(3);
+      expect(f.max).toBeGreaterThan(0.4);
+      expect(f.samples).toBe(f.refSamples);
+    }
+  });
   test("orthographic physical highlights use parallel view rays on Standard materials", async ({
     page,
   }, info) => {
