@@ -1,3 +1,4 @@
+import { InspectorGraphCanvas } from "./inspector-graph-canvas.js";
 import type { Camera, Node } from "@fourjs/scene";
 import type { SceneRayHit } from "./scene-raycaster.js";
 import {
@@ -32,6 +33,7 @@ function snapshot(graph: ShaderGraph): ShaderGraph {
 /** Edits registered native shader graphs and publishes validated changes to their owners. */
 export class ShaderGraphInspector {
   readonly #root: ParameterElement;
+  readonly #canvas: InspectorGraphCanvas;
   readonly #controls: ParameterInspector;
   readonly #panel: ParameterElement;
   readonly #nodeInput: ParameterElement;
@@ -54,6 +56,10 @@ export class ShaderGraphInspector {
     this.#root.setAttribute("aria-label", "Shader graph editor");
     host.append(this.#root);
     this.#panel = doc.createElement("div");
+    this.#canvas = new InspectorGraphCanvas(this.#root, (id) => {
+      this.#node = id;
+      this.#refreshNodes();
+    });
     this.#root.append(this.#panel);
     this.#nodeInput = doc.createElement("textarea");
     this.#nodeInput.setAttribute("aria-label", "Shader node JSON");
@@ -213,6 +219,7 @@ export class ShaderGraphInspector {
       (name) => this.select(name),
     );
     if (!this.#selected) {
+      this.#canvas.show(undefined);
       this.#nodes?.dispose();
       this.#nodes = undefined;
       this.#nodeInput.value = "";
@@ -226,6 +233,7 @@ export class ShaderGraphInspector {
     this.#nodes?.dispose();
     const graph = this.graph;
     this.#node = Math.min(this.#node, graph.nodes.length - 1);
+    this.#canvas.show(graph, this.#node);
     this.#nodes = new ParameterInspector(this.#panel, "Nodes");
     const labels = graph.nodes.map(
       (node, i) => [`${i} · ${node.kind}`, i] as const,
@@ -280,6 +288,7 @@ export class ShaderGraphInspector {
     if (this.#disposed) return;
     this.#disposed = true;
     this.#picker?.dispose();
+    this.#canvas.dispose();
     this.#nodes?.dispose();
     this.#list?.dispose();
     this.#controls.dispose();

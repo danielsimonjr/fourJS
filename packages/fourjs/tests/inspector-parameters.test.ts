@@ -1,3 +1,4 @@
+import { InspectorGraphCanvas } from "../src/inspector-graph-canvas.js";
 import { boxGeometry } from "@fourjs/geometry";
 import { NodeMaterial } from "@fourjs/materials";
 import { Mesh } from "@fourjs/render";
@@ -722,4 +723,87 @@ it("owns scene-picking listeners and highlights while handling canceled, missing
   mesh.geometry.dispose();
   mesh.material.dispose();
   mesh.dispose();
+});
+
+it("draws dependency edges, pans a scaled canvas and detaches its retained listeners", () => {
+  const host = new Element();
+  const ctx = {
+    beginPath: vi.fn(),
+    moveTo: vi.fn(),
+    bezierCurveTo: vi.fn(),
+    stroke: vi.fn(),
+    strokeRect: vi.fn(),
+    fillRect: vi.fn(),
+    fillText: vi.fn(),
+  };
+  const rect = { left: 4, top: 12, width: 320, height: 110 };
+  const canvas = Object.assign(new Element(), {
+    width: 0,
+    height: 0,
+    getContext: () => ctx,
+    getBoundingClientRect: () => rect,
+  });
+  host.ownerDocument.createElement = () => canvas;
+  const select = vi.fn();
+  const diagram = new InspectorGraphCanvas(host, select);
+  const graph: ShaderGraph = {
+    domain: "screen",
+    nodes: Array.from({ length: 7 }, () => ({
+      kind: "constant",
+      type: "vec4",
+      value: [0, 0, 0, 1],
+    })),
+    color: 0,
+  };
+  const nodes = graph.nodes.slice();
+  for (let i = 0; i < 5; i++)
+    nodes.push({
+      kind: "binary",
+      op: "multiply",
+      left: nodes.length - 1,
+      right: 0,
+    });
+  const complete = { ...graph, nodes, color: nodes.length - 1 };
+  diagram.show(complete, 0);
+  expect(ctx.bezierCurveTo).toHaveBeenCalled();
+  const fire = (type: string, id = 1, x = 25, y = 25) =>
+    canvas.dispatchEvent(
+      Object.assign(new Event(type), { pointerId: id, clientX: x, clientY: y }),
+    );
+  fire("pointerup");
+  fire("pointerdown");
+  fire("pointerdown", 2);
+  fire("pointermove", 2);
+  fire("pointerup", 2);
+  fire("pointerup");
+  expect(select).toHaveBeenLastCalledWith(0);
+  fire("pointerdown", 1, 212, 105);
+  fire("pointermove", 1, 25, 105);
+  fire("pointerup", 1, 25, 105);
+  expect(select).toHaveBeenCalledTimes(1);
+  diagram.show(complete, complete.color);
+  expect(ctx.fillText.mock.calls.at(-1)?.[0]).toContain("multiply");
+  diagram.show(complete, 6);
+  fire("pointerdown");
+  fire("pointercancel");
+  fire("pointerup");
+  fire("pointerdown");
+  fire("lostpointercapture");
+  fire("pointerup");
+  rect.width = 0;
+  fire("pointerdown");
+  rect.width = 320;
+  fire("pointerdown");
+  rect.height = 0;
+  fire("pointermove");
+  fire("pointerup");
+  rect.height = 110;
+  diagram.show(undefined);
+  fire("pointerdown");
+  fire("pointerup");
+  diagram.dispose();
+  fire("pointerdown");
+  fire("pointerup");
+  expect(canvas.removed).toBe(true);
+  expect(select).toHaveBeenCalledTimes(1);
 });
