@@ -35,6 +35,11 @@ test("PNG uses a capped Wasm heap and validates checksums in Chromium", async ({
   expect(await page.evaluate(() => window.compareImageDataUrl())).toEqual(
     Array(8).fill(true),
   );
+  expect(await page.evaluate(() => window.compareLinearImages())).toEqual([
+    true,
+    true,
+    true,
+  ]);
   const wasm = Array.from(
     readFileSync(
       new URL(

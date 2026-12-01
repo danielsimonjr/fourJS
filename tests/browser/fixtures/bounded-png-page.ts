@@ -1,4 +1,4 @@
-import { imageDataUrl } from "@fourjs/render-canvas";
+import { drawLinearImage, imageDataUrl } from "@fourjs/render-canvas";
 import { ImageUtils } from "three";
 import { createBoundedPngDecoder, createTextureDecoder } from "@fourjs/assets";
 
@@ -61,6 +61,40 @@ window.compareImageDataUrl = async () => {
           imageDataUrl(source, mime) === oracle.getDataURL(source, mime),
       ),
     );
+  } finally {
+    bitmap.close();
+  }
+};
+
+declare global {
+  interface Window {
+    compareLinearImages(): Promise<boolean[]>;
+  }
+}
+window.compareLinearImages = async () => {
+  const source = document.createElement("canvas");
+  source.width = source.height = 2;
+  const input = new ImageData(
+    new Uint8ClampedArray([
+      128, 39, 67, 255, 190, 70, 200, 130, 0, 255, 10, 35, 1, 2, 3, 0,
+    ]),
+    2,
+    2,
+  );
+  source.getContext("2d")!.putImageData(input, 0, 0);
+  const bitmap = await createImageBitmap(source);
+  const img = new Image();
+  img.src = source.toDataURL();
+  await img.decode();
+  try {
+    return [source, bitmap, img].map((item) => {
+      const destination = drawLinearImage(
+        item,
+        document.createElement("canvas"),
+      );
+      const expected = ImageUtils.sRGBToLinear(item);
+      return destination.toDataURL() === expected.toDataURL();
+    });
   } finally {
     bitmap.close();
   }
