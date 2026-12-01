@@ -99,6 +99,7 @@ import {
   installKeyboardTraversal,
   keyboardFocusTarget,
   type WidgetActivationSource,
+  type UIWidget,
   type WidgetSkin,
 } from "fourJS/ui";
 import { Text } from "fourJS";
@@ -234,101 +235,61 @@ const ink = new UnlitMaterial({
 
 // --- the skins (the WidgetSkin seam) -----------------------------------------
 
-/**
- * A flat background quad filling the widget's box — the panel's skin.
- *
- * The quad is a unit plane scaled to the measured size and centred on the box
- * (`(w/2, −h/2)` in the widget's top-left-origin, y-down local frame). It is a
- * child of the widget, so the §74 layout that places the widget places it too;
- * the skin only ever writes its own node, which no §42 system claims.
- */
-function panelSkin(color: Rgba, z: number): WidgetSkin {
-  let quad: Renderable | null = null;
-  return {
-    onAttach(widget) {
-      quad = new Renderable(
-        planeGeometry({ width: 1, height: 1 }),
-        new UnlitMaterial({ color }),
-      );
-      quad.name = `${widget.name}-background`;
-      widget.add(quad);
-    },
-    onLayout(widget) {
-      if (quad === null) return;
-      quad.transform.position.set(
-        widget.measuredWidth / 2,
-        -widget.measuredHeight / 2,
-        z,
-      );
-      quad.transform.scale.set(widget.measuredWidth, widget.measuredHeight, 1);
-    },
-    onDetach(widget) {
-      if (quad !== null) widget.remove(quad);
-      quad = null;
-    },
-  };
+const skinGeometry = planeGeometry({ width: 1, height: 1 });
+
+function skinQuad(color: Rgba): Renderable {
+  return new Renderable(skinGeometry, new UnlitMaterial({ color }));
+}
+
+/** Center the surface in the widget's local box, including an optional border. */
+function fitSkinQuad(
+  quad: Renderable,
+  widget: UIWidget,
+  z: number,
+  margin = 0,
+): void {
+  const { measuredWidth, measuredHeight } = widget;
+  quad.transform.position.set(measuredWidth / 2, -measuredHeight / 2, z);
+  quad.transform.scale.set(
+    measuredWidth + 2 * margin,
+    measuredHeight + 2 * margin,
+    1,
+  );
 }
 
 /**
- * A button's face and focus ring.
- *
- * `onStateChange` is the whole §72 → pixels contract: the face colour follows
- * pressed > hovered > idle, and the ring — a slightly larger quad *behind* the
- * face, so only its border shows — is visible exactly while the widget holds
- * its scene root's focus (§75).
+ * Fit a face to the widget's measured box. Interactive faces also draw a focus
+ * ring behind it and follow the button's pressed, hover and focus states.
  */
-function buttonSkin(): WidgetSkin {
-  let face: Renderable | null = null;
-  let ring: Renderable | null = null;
+function surfaceSkin(color: Rgba, z: number, interactive = false): WidgetSkin {
+  const face = skinQuad(color);
+  const ring = interactive ? skinQuad(FOCUS_RING_COLOR) : null;
   return {
     onAttach(widget) {
-      ring = new Renderable(
-        planeGeometry({ width: 1, height: 1 }),
-        new UnlitMaterial({
-          color: FOCUS_RING_COLOR,
-        }),
-      );
-      ring.name = `${widget.name}-focus-ring`;
-      ring.visible = false;
-      widget.add(ring);
-
-      face = new Renderable(
-        planeGeometry({ width: 1, height: 1 }),
-        new UnlitMaterial({
-          color: BUTTON_IDLE_COLOR,
-        }),
-      );
-      face.name = `${widget.name}-face`;
+      if (ring) {
+        ring.name = `${widget.name}-focus-ring`;
+        widget.add(ring);
+      }
+      face.name = `${widget.name}-${ring ? "face" : "background"}`;
       widget.add(face);
     },
     onLayout(widget) {
-      if (face === null || ring === null) return;
-      const width = widget.measuredWidth;
-      const height = widget.measuredHeight;
-      face.transform.position.set(width / 2, -height / 2, BUTTON_QUAD_Z);
-      face.transform.scale.set(width, height, 1);
-      ring.transform.position.set(width / 2, -height / 2, FOCUS_RING_Z);
-      ring.transform.scale.set(
-        width + 2 * FOCUS_RING_MARGIN,
-        height + 2 * FOCUS_RING_MARGIN,
-        1,
-      );
+      fitSkinQuad(face, widget, z);
+      if (ring) fitSkinQuad(ring, widget, FOCUS_RING_Z, FOCUS_RING_MARGIN);
     },
     onStateChange(widget) {
-      if (face === null || ring === null) return;
-      const [red, green, blue, alpha] = widget.pressed
+      if (!ring) return;
+      const current = widget.pressed
         ? BUTTON_PRESSED_COLOR
         : widget.hovered
           ? BUTTON_HOVER_COLOR
-          : BUTTON_IDLE_COLOR;
-      face.material.setColor(red, green, blue, alpha);
+          : color;
+      face.material.setColor(...current);
       ring.visible = widget.focused;
     },
     onDetach(widget) {
-      if (face !== null) widget.remove(face);
-      if (ring !== null) widget.remove(ring);
-      face = null;
-      ring = null;
+      widget.remove(face);
+      if (ring) widget.remove(ring);
     },
   };
 }
@@ -456,10 +417,8 @@ const SWATCH_CENTER_Y = 0.4;
 const swatchMaterial = new UnlitMaterial({
   color: SWATCH_OPTIONS[0].color,
 });
-const swatch = new Renderable(
-  planeGeometry({ width: SWATCH_SIZE, height: SWATCH_SIZE }),
-  swatchMaterial,
-);
+const swatch = new Renderable(skinGeometry, swatchMaterial);
+swatch.transform.scale.set(SWATCH_SIZE, SWATCH_SIZE, 1);
 swatch.name = "swatch";
 swatch.transform.position.set(SWATCH_CENTER_X, SWATCH_CENTER_Y, 0);
 app.scene.add(swatch);
@@ -484,8 +443,7 @@ function selectSwatch(
   option: SwatchOption,
   source: WidgetActivationSource,
 ): void {
-  const [red, green, blue, alpha] = option.color;
-  swatchMaterial.setColor(red, green, blue, alpha);
+  swatchMaterial.setColor(...option.color);
   selectedName = option.name;
   activationCount += 1;
   lastSource = source;
@@ -532,12 +490,12 @@ const buttons: Button[] = SWATCH_OPTIONS.map((option, index) => {
     selectSwatch(option, event.source);
   });
 
-  button.skin = buttonSkin();
+  button.skin = surfaceSkin(BUTTON_IDLE_COLOR, BUTTON_QUAD_Z, true);
   caption.skin = labelSkin();
   return button;
 });
 
-uiRoot.skin = panelSkin(PANEL_COLOR, PANEL_QUAD_Z);
+uiRoot.skin = surfaceSkin(PANEL_COLOR, PANEL_QUAD_Z);
 title.skin = labelSkin();
 statusLabel.skin = labelSkin();
 
@@ -604,7 +562,7 @@ function publish(): void {
   data["focused"] = focusedWidget(app.scene)?.name ?? "none";
   data["hover"] = buttons.find((button) => button.hovered)?.name ?? "none";
   status.textContent =
-    `swatch: ${selectedName} — ${String(activationCount)} activations — ` +
+    `${statusLabel.text} — ${data["clicks"]} activations — ` +
     `click a button, or Tab + Enter`;
 }
 
