@@ -3,9 +3,7 @@ import { loadProbe } from "./cube-background-check.js";
 
 declare global {
   interface Window {
-    pipelineEvents(
-      gpu: boolean,
-    ): Promise<
+    pipelineEvents(gpu: boolean): Promise<
       {
         actual: number[];
         reference: number[];
