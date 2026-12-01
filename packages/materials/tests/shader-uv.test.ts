@@ -136,3 +136,27 @@ it("restores coordinate overrides after nested builders and errors", () => {
   expect(b.sample((uv) => uv).nodeId).toBe(b.uv().nodeId);
   expect(b.sample((uv) => uv, nested).nodeId).toBe(nested.nodeId);
 });
+
+it("uses surface reflection for unqualified cube lookups and preserves authored directions", () => {
+  const b = new ShaderGraphBuilder("surface");
+  const explicit = b.constant([0, 0, 1]);
+  expect(b.typeOf(b.cubeDirection(0.6, "view"))).toBe("vec3");
+  const directions = [
+    b.sampler("environment", undefined, "cube"),
+    b.sampler("environment", b.cubeDirection(0.6), "cube"),
+    b.withDefaultTextureUv(explicit, () =>
+      b.sampler("environment", undefined, "cube"),
+    ),
+  ];
+  b.output.color = directions[0].add(directions[1]).add(directions[2]);
+  const graph = b.graph();
+  const samples = directions.map((d) => graph.nodes[d.nodeId]);
+  expect(
+    samples.map((n) => n.kind === "texture" && graph.nodes[n.uv].kind),
+  ).toEqual(["binary", "ternary", "constant"]);
+  expect(samples[2]).toMatchObject({
+    kind: "texture",
+    dimension: "cube",
+    uv: explicit.nodeId,
+  });
+});

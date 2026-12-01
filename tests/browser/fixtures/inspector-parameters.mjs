@@ -113,7 +113,7 @@ window.refreshInspector = () => {
 };
 window.removeInspector = () => panel.dispose();
 
-import { FrameTimelineInspector } from "fourJS/diagnostics";
+import { FrameTimelineInspector, groupTimelineCalls } from "fourJS/diagnostics";
 import { countDraw, createRenderStatistics } from "@fourjs/render";
 import { Timeline } from "three/addons/inspector/tabs/Timeline.js";
 
@@ -275,4 +275,52 @@ window.compareInspectorConsole = async () => {
     host.remove();
     ref.content.remove();
   }
+};
+
+window.compareTimelineGroups = () => {
+  class Backend {
+    beginScope() {}
+    upload() {}
+    dispatch() {}
+    finishScope() {}
+  }
+  const ref = new Timeline(),
+    native = new FrameTimelineInspector(document.createElement("section"));
+  const a = new Backend(),
+    b = new Backend();
+  ref.renderer = { backend: b, info: { frame: 1 }, inspector: { fps: 60 } };
+  ref.startRecording();
+  native.observe(a, ["beginScope", "finishScope", "dispatch", "upload"]);
+  native.start();
+  native.beginFrame(1, 1 / 60);
+  for (const backend of [a, b]) {
+    backend.beginScope();
+    backend.upload();
+    backend.upload();
+    backend.beginScope();
+    backend.dispatch();
+    backend.finishScope();
+    backend.upload();
+    backend.finishScope();
+  }
+  native.stop();
+  ref.stopRecording();
+  const results = [];
+  for (const mode of ["hierarchy", "counts"]) {
+    ref.isHierarchicalView = mode === "hierarchy";
+    ref.renderTimelineTrack(ref.frames[0]);
+    const expected = ref.flatList.map((entry) => [
+      entry.call.method,
+      entry.call.count,
+      entry.indent,
+    ]);
+    const actual = groupTimelineCalls(native.frames[0], mode).map((entry) => [
+      entry.method,
+      entry.count,
+      entry.depth,
+    ]);
+    results.push({ actual, expected });
+  }
+  native.dispose();
+  return results;
 };

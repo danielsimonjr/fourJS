@@ -267,6 +267,18 @@ export class ParameterInspector {
     });
     return this;
   }
+  /** Mounts a custom editor in this group and releases its listeners when the group is disposed. */
+  addCustom(mount: (host: ParameterElement) => () => void): this {
+    const host = this.#create("div");
+    this.#root.append(host);
+    try {
+      this.#detach.push(mount(host));
+    } catch (error) {
+      host.remove();
+      throw error;
+    }
+    return this;
+  }
   /** Runs an application command and refreshes all displayed values. */
   addAction(label: string, action: () => void): this {
     const button = this.#create("button", label);

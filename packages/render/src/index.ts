@@ -450,6 +450,7 @@ export type {
 export { NullRenderer } from "./renderer.js";
 export {
   liveRenderTargetCount,
+  renderTargetMemoryBytes,
   liveTextureCount,
   textureMemoryBytes,
 } from "./resource-memory.js";

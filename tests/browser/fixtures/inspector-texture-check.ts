@@ -58,11 +58,27 @@ export function registerTextureInspectorTest() {
       ] as const;
     }, webgpu);
     expect(firstPass).toEqual({
-      method: "preview",
+      method: "render",
       drawCalls: 1,
       instances: 1,
       triangles: 2,
     });
+    const operations = await page.evaluate(
+      () =>
+        (
+          window as unknown as {
+            textureInspection: {
+              operations: { method: string; depth: number }[];
+            };
+          }
+        ).textureInspection.operations,
+    );
+    expect(operations.filter((op) => op.method === "render")).toHaveLength(1);
+    expect(operations).toContainEqual({ method: "renderEffect", depth: 0 });
+    if (!webgpu)
+      expect(
+        operations.some((op) => op.method.startsWith("draw") && op.depth > 0),
+      ).toBe(true);
     const original = await pixels();
     expect(
       Math.max(...original.map((v, i) => Math.abs(v - reference[i]))),
@@ -70,7 +86,7 @@ export function registerTextureInspectorTest() {
     expect(original[3]).toBe(0);
     expect(original[4 * (8 * 16 + 8) + 3]).toBe(255);
     await page
-      .getByRole("combobox", { name: "Texture" })
+      .getByRole("combobox", { name: "Texture", exact: true })
       .selectOption("Scene / Color");
     await expect(page.locator("output")).toHaveText("3 × 3");
     expect((await pixels()).slice(0, 4)).toEqual([0, 255, 0, 255]);
@@ -90,6 +106,85 @@ export function registerTextureInspectorTest() {
       ).textureInspection.remove(),
     );
     expect(await pixels()).toEqual(original);
+    const frames = await page.evaluate(() =>
+      (
+        window as unknown as {
+          textureInspection: {
+            graphFrames(): Promise<{ actual: number[]; expected: number[] }[]>;
+          };
+        }
+      ).textureInspection.graphFrames(),
+    );
+    expect(frames).toHaveLength(2);
+    expect(frames[0].actual).not.toEqual(frames[1].actual);
+    for (const { actual, expected } of frames) {
+      expect(actual[3]).toBe(255);
+      expect(Math.abs(actual[0] - actual[15 * 4])).toBeGreaterThan(140);
+      expect(
+        Math.max(...actual.map((v, i) => Math.abs(v - expected[i]))),
+      ).toBeLessThanOrEqual(2);
+    }
+    const timings = await page.evaluate(() =>
+      (
+        window as unknown as {
+          textureInspection: {
+            timingSamples(): {
+              actual: string[][];
+              expected: string[][];
+              graph: number[];
+              refGraph: number[];
+            }[];
+          };
+        }
+      ).textureInspection.timingSamples(),
+    );
+    for (const row of timings) {
+      expect(row.actual).toEqual(row.expected);
+      expect(row.graph).toEqual(row.refGraph);
+    }
+    expect(timings[0].actual).toEqual([
+      ["10.00", "20.00", "30.00"],
+      ["5.00", "9.00", "14.00"],
+      ["2.00", "9.00", "11.00"],
+    ]);
+    const memory = await page.evaluate(() =>
+      (
+        window as unknown as {
+          textureInspection: {
+            memorySamples(): { actual: number[]; expected: number[] }[];
+          };
+        }
+      ).textureInspection.memorySamples(),
+    );
+    for (const { actual, expected } of memory) expect(actual).toEqual(expected);
+    expect(memory.map((s) => s.actual)).toEqual([
+      [0, 0, 0],
+      [1, 32, 32],
+      [2, 288, 288],
+      [1, 256, 256],
+      [0, 0, 0],
+    ]);
+    const displays = await page.evaluate(() =>
+      (
+        window as unknown as {
+          textureInspection: {
+            displayFrames(): Promise<
+              { actual: number[]; expected: number[] }[]
+            >;
+          };
+        }
+      ).textureInspection.displayFrames(),
+    );
+    expect(
+      displays.map(
+        ({ actual }) =>
+          actual.filter((value, i) => i % 4 === 3 && value > 0).length,
+      ),
+    ).toEqual([128, 192, 256]);
+    for (const { actual, expected } of displays)
+      expect(
+        Math.max(...actual.map((v, i) => Math.abs(v - expected[i]))),
+      ).toBeLessThanOrEqual(2);
     await page.evaluate(() =>
       (
         window as unknown as { textureInspection: { dispose: () => void } }

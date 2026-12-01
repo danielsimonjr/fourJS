@@ -352,6 +352,45 @@ describe("WgpuComputeCache.dispatch (§82)", () => {
     expect(gpu.countOf("queue.submit")).toBe(0);
   });
 
+  it("submits an ordered batch once and discards it if a later kernel is rejected", () => {
+    const gpu = createRecordingGpu();
+    const device = gpu.device as GpuDevice;
+    const cache = new WgpuComputeCache(device);
+    const args = createComputeBuffer(device, { size: 12, indirect: true });
+    const writer: ComputePassDescriptor = {
+      shader: DOUBLING_SHADER,
+      bindings: [args],
+      workgroups: [1, 1, 1],
+    };
+    const reader: ComputePassDescriptor = {
+      shader: DOUBLING_SHADER,
+      bindings: [],
+      workgroups: { buffer: args },
+    };
+    gpu.reset();
+    expect(cache.dispatchBatch([])).toBe(true);
+    expect(gpu.calls).toHaveLength(0);
+    expect(() =>
+      cache.dispatchBatch([writer, { ...reader, bindings: [args] }]),
+    ).toThrow(/writing/);
+    expect(gpu.countOf("queue.submit")).toBe(0);
+
+    gpu.reset();
+    expect(cache.dispatchBatch([writer, reader, writer])).toBe(true);
+    expect(gpu.countOf("device.createCommandEncoder")).toBe(1);
+    expect(
+      gpu.calls
+        .map((c) => c.name)
+        .filter((n) => n.startsWith("computePass.dispatch")),
+    ).toEqual([
+      "computePass.dispatchWorkgroups",
+      "computePass.dispatchWorkgroupsIndirect",
+      "computePass.dispatchWorkgroups",
+    ]);
+    expect(gpu.countOf("queue.submit")).toBe(1);
+    expect(cache.pipelineCount).toBe(2);
+  });
+
   it("defaults an object binding without an access mode to read-write", () => {
     const gpu = createRecordingGpu();
     const device = gpu.device as GpuDevice;
