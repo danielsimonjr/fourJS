@@ -67,3 +67,19 @@ The [r187 math function ledger](../../docs/guides/three-math-functions.md) maps 
 [Three.js r187 color and scalar function equivalents](../../docs/guides/three-color-scalar-functions.md) covers RGB interchange, scoped color management and reproducible random streams.
 
 Use `quadraticBezier(t, start, control, end)`, `cubicBezier(t, start, control1, control2, end)` and `catmullRom(t, before, start, end, after)` to sample individual scalar channels. All three accept parameters outside [0, 1] for extrapolation.
+
+`ScalarColorMap.registerPalette(name, stops)` makes a named palette available to
+all tables. `setPalette(name, intervals)` rebuilds a table while retaining its
+range. Unknown names select rainbow, and the interval count defaults to 32.
+`copy(source)` captures the current table and range. Later palette and range
+edits on either instance are independent. The r187 `Lut.copy` implementation
+shares its mutable lookup array.
+
+`legend()` contains both endpoints in `intervals + 1` rows.
+`writeCanvasLegend()` produces the one-pixel-wide strip used by r187
+`Lut.createCanvas()` in exactly `intervals` rows. Its first sample is one step
+below the maximum. To repaint an existing canvas, pass the data from
+`ctx.getImageData(0, 0, 1, map.intervals)` and write the same image back with
+`ctx.putImageData(image, 0, 0)`. As in r187, rounding in the descending step
+can leave the last row intact for some interval counts. A fresh strip starts
+zero-filled, and each written row is opaque.

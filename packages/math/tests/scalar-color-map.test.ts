@@ -58,3 +58,46 @@ it.each(["rainbow", "cooltowarm", "blackbody", "grayscale"] as const)(
     }
   },
 );
+
+it("reconfigures named stops, copies the sampled range and retains independent snapshots", () => {
+  const stops: [number, number][] = [
+    [0, 0x110033],
+    [0.25, 0x336699],
+    [1, 0xfedcba],
+  ];
+  ScalarColorMap.registerPalette("unit-custom", stops);
+  const map = new ScalarColorMap()
+    .setMin(-2)
+    .setMax(5)
+    .setPalette("unit-custom", 8);
+  const ref = new Lut()
+    .addColorMap("unit-custom", stops)
+    .setColorMap("unit-custom", 8)
+    .setMin(-2)
+    .setMax(5);
+  const copy = new ScalarColorMap().copy(map),
+    refCopy = new Lut().copy(ref);
+  for (const x of [-8, -2, -1.5, 0, 1, 3, 5, 9]) {
+    const expected = refCopy.getColor(x).toArray();
+    copy
+      .sample(x, [0, 0, 0])
+      .forEach((v, i) => expect(v).toBeCloseTo(expected[i], 12));
+  }
+  const previous = copy.legend();
+  stops[0][1] = 0;
+  ScalarColorMap.registerPalette("unit-custom", [
+    [0, 0],
+    [1, 0],
+  ]);
+  expect(map.legend()).toEqual(previous);
+  expect(map.setPalette("unit-custom", 2)).toBe(map);
+  expect(map.sample(0, [1, 1, 1])).toEqual([0, 0, 0]);
+  expect(copy.intervals).toBe(8);
+  expect(copy.legend()).toEqual(previous);
+  expect(() => copy.setPalette([], 3)).toThrow();
+  expect(copy.legend()).toEqual(previous);
+  expect(() => copy.writeCanvasLegend(new Uint8ClampedArray(3))).toThrow();
+  expect(copy.setPalette().legend()).toEqual(
+    new ScalarColorMap("rainbow", 32).legend(),
+  );
+});
