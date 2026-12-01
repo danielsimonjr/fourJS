@@ -1,13 +1,14 @@
 import { readBoundedBytes } from "./bounded-body.js";
 import type { AssetLoader } from "./asset-manager.js";
 import type { ColladaScene } from "./collada-visual.js";
-import { packagedColladaLoader } from "./collada-mesh.js";
+import { parsePackagedCollada } from "./collada-mesh.js";
 import {
   meshLoaderSettings,
   type MeshLoaderOptions,
 } from "./mesh-loader-support.js";
 import {
   ModelBudget,
+  decodeModelXml,
   modelError,
   packageReader,
   partPath,
@@ -78,59 +79,65 @@ function manifest(xml: string, manifestPath: string) {
 /** Loads the KML placemark’s COLLADA scene or the first DAE when the archive has no manifest. */
 export function createKmzLoader(
   options: MeshLoaderOptions = {},
-): AssetLoader<KmzAsset> {
+): AssetLoader<KmzAsset> & {
+  /** Decodes an in-memory archive and retains its own bytes for later resource reads. */
+  parse(buffer: ArrayBuffer): Promise<KmzAsset>;
+} {
   const { decode, maximumBytes, maximumDecodedBytes } = meshLoaderSettings(
     options,
     "KMZ",
   );
+  async function read(buffer: ArrayBuffer): Promise<KmzAsset> {
+    if (!decode) reject("KMZ exceeds input limit or lacks a text decoder.");
+    const budget = new ModelBudget(maximumDecodedBytes, "kmz"),
+      archive = packageReader(new Uint8Array(buffer), decode, budget);
+    let modelPath = archive.names.find((p) => p.toLowerCase().endsWith(".dae")),
+      aliases = new Map<string, string>();
+    const manifestPath = archive.names.includes("doc.kml")
+      ? "doc.kml"
+      : archive.names.find((name) => name.toLowerCase().endsWith(".kml"));
+    if (manifestPath) {
+      const data = await archive.read(manifestPath);
+      const xml = decodeModelXml(data.slice().buffer, decode, budget);
+      const kml = manifest(xml, manifestPath);
+      modelPath = kml.file;
+      aliases = kml.aliases;
+    }
+    if (!modelPath) reject("Missing KMZ COLLADA model.");
+    const file = modelPath,
+      bytes = await archive.read(file);
+    const scene = parsePackagedCollada(
+      decodeModelXml(bytes.slice().buffer, decode, budget),
+      budget,
+    );
+    const cache = new Map<string, Promise<Uint8Array>>();
+    return {
+      modelPath: file,
+      scene,
+      readResource(uri) {
+        const alias = aliases.get(uri),
+          name =
+            alias && manifestPath ? path(alias, manifestPath) : path(uri, file);
+        let read = cache.get(name);
+        if (!read) {
+          read = archive.read(name);
+          cache.set(name, read);
+        }
+        return read;
+      },
+    };
+  }
   return {
     name: "kmz",
-    async load(response, url, context) {
-      const buffer = await readBoundedBytes(response, maximumBytes, () =>
-        reject("KMZ exceeds input limit or lacks a text decoder."),
+    async parse(buffer) {
+      if (buffer.byteLength > maximumBytes) reject("KMZ exceeds input limit.");
+      return read(buffer.slice(0));
+    },
+    async load(response) {
+      const bytes = await readBoundedBytes(response, maximumBytes, () =>
+        reject("KMZ exceeds input limit."),
       );
-      if (!decode) reject("KMZ exceeds input limit or lacks a text decoder.");
-      const budget = new ModelBudget(maximumDecodedBytes, "kmz"),
-        archive = packageReader(new Uint8Array(buffer), decode, budget);
-      let modelPath = archive.names.find((p) =>
-          p.toLowerCase().endsWith(".dae"),
-        ),
-        aliases = new Map<string, string>();
-      const manifestPath = archive.names.includes("doc.kml")
-        ? "doc.kml"
-        : archive.names.find((name) => name.toLowerCase().endsWith(".kml"));
-      if (manifestPath) {
-        const data = await archive.read(manifestPath);
-        budget.take(data.byteLength * 2);
-        const kml = manifest(decode(data.slice().buffer), manifestPath);
-        modelPath = kml.file;
-        aliases = kml.aliases;
-      }
-      if (!modelPath) reject("Missing KMZ COLLADA model.");
-      const file = modelPath,
-        bytes = await archive.read(file);
-      const scene = await packagedColladaLoader(
-        { ...options, maximumBytes: maximumDecodedBytes },
-        budget,
-      ).load(new Response(bytes), url, context);
-      const cache = new Map<string, Promise<Uint8Array>>();
-      return {
-        modelPath: file,
-        scene,
-        readResource(uri) {
-          const alias = aliases.get(uri),
-            name =
-              alias && manifestPath
-                ? path(alias, manifestPath)
-                : path(uri, file);
-          let read = cache.get(name);
-          if (!read) {
-            read = archive.read(name);
-            cache.set(name, read);
-          }
-          return read;
-        },
-      };
+      return read(bytes);
     },
   };
 }

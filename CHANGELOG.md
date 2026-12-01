@@ -10,6 +10,8 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ### 2026-12-01 — model resource loading
 
+- Parse decoded COLLADA XML into mesh draws, scene data or textured native scene instances. KMZ loaders also accept in-memory archives and retain their images for later reads.
+
 - Retain implicit-function definitions, ordered expressions, constants and typed graph ports per model part alongside the printable triangle mesh.
 - Fetch external 3DS material images relative to the document or resource directory and apply them to all four native Phong texture slots.
 

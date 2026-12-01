@@ -35,6 +35,8 @@ The capability table below records the **2026-11-30** review through native guid
 
 ### Verification scope
 
+- **COLLADA input.** Chromium compares the transformed geometry and Phong colors in standalone XML and a compressed KML-selected DAE with r187. Cached XML and fetched DAE documents share the scene parser, allocation budget, material handling and image resolution.
+
 - **3MF implicit functions.** Chromium compares the complete r187 operation and port records. Native tests also check namespace aliases, constants and model-part ID scoping.
 - **3DS external images.** Chromium compares decoded RGBA data for diffuse, specular, bump and opacity maps. Native tests check URL resolution, shared decodes, cancellation and cleanup.
 

@@ -4,6 +4,7 @@ import {
   createTextureDecoder,
   type AssetLoader,
   type ColladaScene,
+  type KmzAsset,
   type ColladaTextureBinding,
   type TextureAsset,
   type TextureLoaderOptions,
@@ -122,18 +123,26 @@ export interface KmzSceneLoaderOptions {
 /** Loads native KMZ scene nodes and optionally decodes image resources directly from the archive. */
 export function createKmzSceneLoader(
   options: KmzSceneLoaderOptions = {},
-): AssetLoader<ColladaInstance> {
+): AssetLoader<ColladaInstance> & {
+  /** Builds the archive's native scene and decodes its referenced images. */
+  parse(buffer: ArrayBuffer): Promise<ColladaInstance>;
+} {
   const parser = createKmzLoader(options.model);
+  function build(archive: KmzAsset) {
+    return options.images
+      ? instantiateTexturedCollada(archive.scene, {
+          ...options.images,
+          readImage: (uri) => archive.readResource(uri),
+        })
+      : instantiateCollada(archive.scene);
+  }
   return {
     name: "kmz-scene",
+    async parse(buffer) {
+      return build(await parser.parse(buffer));
+    },
     async load(response, url, context) {
-      const archive = await parser.load(response, url, context);
-      return options.images
-        ? instantiateTexturedCollada(archive.scene, {
-            ...options.images,
-            readImage: (uri) => archive.readResource(uri),
-          })
-        : instantiateCollada(archive.scene);
+      return build(await parser.load(response, url, context));
     },
   };
 }
@@ -145,19 +154,27 @@ export function createNativeColladaLoader(
       readImage: (uri: string, documentUrl: string) => Promise<Uint8Array>;
     };
   } = {},
-): AssetLoader<ColladaInstance> {
+): AssetLoader<ColladaInstance> & {
+  /** Builds a native scene from decoded XML and passes its document URL to image callbacks. */
+  parse(xml: string, documentUrl?: string): Promise<ColladaInstance>;
+} {
   const parser = createColladaSceneLoader(options.model);
+  function build(asset: ColladaScene, url: string) {
+    const images = options.images;
+    return images
+      ? instantiateTexturedCollada(asset, {
+          ...images,
+          readImage: (uri) => images.readImage(uri, url),
+        })
+      : instantiateCollada(asset);
+  }
   return {
     name: "collada-native",
+    async parse(xml, documentUrl = "") {
+      return build(parser.parse(xml), documentUrl);
+    },
     async load(response, url, context) {
-      const asset = await parser.load(response, url, context),
-        images = options.images;
-      return images
-        ? instantiateTexturedCollada(asset, {
-            ...images,
-            readImage: (uri) => images.readImage(uri, url),
-          })
-        : instantiateCollada(asset);
+      return build(await parser.load(response, url, context), url);
     },
   };
 }

@@ -221,3 +221,21 @@ it("validates accessor extents and distinguishes absent named inputs from paddin
     load(doc.replace('semantic="COLOR"', 'other="COLOR"')),
   ).rejects.toThrow(/missing COLLADA input semantic/);
 });
+
+it("parses decoded XML directly and charges text expansion against the same scene budget", async () => {
+  const loader = createColladaMeshLoader({
+    decodeText() {
+      throw new Error("unexpected decoder");
+    },
+  });
+  expect(loader.parse(doc)).toEqual(await load(doc));
+  expect(() => loader.parse("<invalid/>")).toThrow(/COLLADA/);
+  const bounded = createColladaMeshLoader({
+    maximumDecodedBytes: 64,
+    decodeText: () => " ".repeat(80) + "<COLLADA/>",
+  });
+  expect(() => bounded.parse(" ".repeat(80))).toThrow(/maximumDecodedBytes/);
+  await expect(bounded.load(new Response("x"), "input.dae")).rejects.toThrow(
+    /maximumDecodedBytes/,
+  );
+});

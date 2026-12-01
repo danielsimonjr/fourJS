@@ -428,6 +428,7 @@ export { createKsplatLoader, type KsplatAsset } from "./ksplat.js";
 export {
   createColladaMeshLoader,
   createColladaSceneLoader,
+  type ColladaDocumentLoader,
   type ColladaMeshDraw,
 } from "./collada-mesh.js";
 export type {
