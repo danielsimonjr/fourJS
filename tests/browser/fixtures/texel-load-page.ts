@@ -17,6 +17,8 @@ import {
 } from "@fourjs/scene";
 import * as T from "three/webgpu";
 import {
+  sample,
+  replaceDefaultUV,
   textureLoad,
   textureSize,
   maxMipLevel,
@@ -37,6 +39,7 @@ async function probe(
   dimension: "2d" | "array" | "3d" = "2d",
   query: boolean | "tall" | "wide" = false,
   gather?: 0 | 2,
+  scoped = false,
 ) {
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
@@ -109,6 +112,20 @@ async function probe(
       ),
       gather,
     );
+  if (scoped) {
+    const coordinates = (coord: ReturnType<typeof graph.uv>) =>
+      graph.vec2(coord.swizzle("x"), level.multiply(0.25).add(0.125));
+    const defaultSample = graph.sample(coordinates);
+    const customSample = graph.sample(coordinates, graph.uv().multiply(0.5));
+    const color = graph.withDefaultTextureUv(
+      () => defaultSample,
+      () => graph.sampler("map"),
+    );
+    graph.output.color = graph.vec4(
+      color.swizzle("xy"),
+      graph.sampler("map", customSample).swizzle("xz"),
+    );
+  }
   const a = graph.build({ textures: { map } });
   const scene = new Scene();
   scene.add(new Mesh(geometry, a));
@@ -170,6 +187,14 @@ async function probe(
       rm,
       vec2(uv().x.sub(0.125), mip.mul(0.375)),
     ).gather(gather);
+  if (scoped) {
+    const coordinates = sample((coord) =>
+      vec2(coord.x, mip.mul(0.25).add(0.125)),
+    );
+    const color = replaceDefaultUV(() => coordinates, texture(rm));
+    const custom = texture(rm, coordinates.sample(uv().mul(0.5)));
+    ra.fragmentNode = vec4(color.rg, custom.rb);
+  }
   const rs = new T.Scene(),
     rc = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
   rc.position.z = 2;

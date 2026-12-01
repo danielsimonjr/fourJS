@@ -117,6 +117,7 @@ import {
   pcurve,
   sinc,
   mat2,
+  inverse,
   vec3,
   vec2,
   vec4,
@@ -176,6 +177,8 @@ async function probe(
     | "project"
     | "unproject"
     | "disk-sampling"
+    | "overloads"
+    | "overload-conversions"
     | "logical"
     | "reduction"
     | "relational"
@@ -193,10 +196,11 @@ async function probe(
     | "rounding"
     | "magnitudes-and-logs"
     | "mix-endpoints"
+    | "inverse-2"
+    | "inverse-3"
+    | "inverse-4"
     | "hyperbolic"
     | "inverse-hyperbolic"
-    | "overloads"
-    | "overload-conversions"
     | "curves"
     | "distort"
     | "atlas"
@@ -265,6 +269,11 @@ async function probe(
       mat.fragmentNode = vec4(view.mul(0.25).add(0.5), 1);
     }
   }
+  if (runtimeSelect === "overloads" || runtimeSelect === "overload-conversions")
+    mat.fragmentNode = referenceOverloadColor(
+      gate,
+      runtimeSelect === "overload-conversions",
+    );
   if (runtimeSelect === "logical") {
     const a = uv().x.lessThan(0.5),
       b = gate.notEqual(0);
@@ -509,11 +518,28 @@ async function probe(
       vectorMixElement(t, 0.75, 0.25),
     );
   }
-  if (runtimeSelect === "overloads" || runtimeSelect === "overload-conversions")
-    mat.fragmentNode = referenceOverloadColor(
-      gate,
-      runtimeSelect === "overload-conversions",
+  const inverse3 = uniform(new THREE.Matrix3()),
+    inverse4 = uniform(new THREE.Matrix4());
+  if (
+    runtimeSelect === "inverse-2" ||
+    runtimeSelect === "inverse-3" ||
+    runtimeSelect === "inverse-4"
+  ) {
+    const x = uv().x;
+    const basis = vec4(
+      float(x.equal(0.125)),
+      float(x.equal(0.375)),
+      float(x.equal(0.625)),
+      float(x.equal(0.875)),
     );
+    const result =
+      runtimeSelect === "inverse-2"
+        ? vec4(inverse(source).mul(basis.xy), 0, 1)
+        : runtimeSelect === "inverse-3"
+          ? vec4(inverse(inverse3).mul(basis.xyz), 1)
+          : inverse(inverse4).mul(basis);
+    mat.fragmentNode = result.mul(0.125).add(0.5);
+  }
   if (runtimeSelect === "curves") {
     const x = uv().x.sub(0.125),
       k = gate.add(2);
@@ -643,6 +669,14 @@ async function probe(
           b.output.color = b.vec4(view.multiply(0.25).add(0.5), 1);
         }
       }
+      if (
+        runtimeSelect === "overloads" ||
+        runtimeSelect === "overload-conversions"
+      )
+        b.output.color = nativeOverloadColor(
+          b,
+          runtimeSelect === "overload-conversions",
+        );
       if (runtimeSelect === "logical") {
         const a = b.uv().swizzle("x").compare("<", 0.5);
         const flag = b.uniform("gate", "float");
@@ -934,13 +968,31 @@ async function probe(
         );
       }
       if (
-        runtimeSelect === "overloads" ||
-        runtimeSelect === "overload-conversions"
-      )
-        b.output.color = nativeOverloadColor(
-          b,
-          runtimeSelect === "overload-conversions",
+        runtimeSelect === "inverse-2" ||
+        runtimeSelect === "inverse-3" ||
+        runtimeSelect === "inverse-4"
+      ) {
+        const x = b.uv().swizzle("x");
+        const basis = b.vec4(
+          x.compare("==", 0.125),
+          x.compare("==", 0.375),
+          x.compare("==", 0.625),
+          x.compare("==", 0.875),
         );
+        const result =
+          runtimeSelect === "inverse-2"
+            ? b.vec4(m.inverse().multiply(basis.swizzle("xy")), 0, 1)
+            : runtimeSelect === "inverse-3"
+              ? b.vec4(
+                  b
+                    .uniform("inverseInput", "mat3")
+                    .inverse()
+                    .multiply(basis.swizzle("xyz")),
+                  1,
+                )
+              : b.uniform("inverseInput", "mat4").inverse().multiply(basis);
+        b.output.color = result.multiply(0.125).add(0.5);
+      }
       if (runtimeSelect === "curves") {
         const x = b.uv().swizzle("x").subtract(0.125),
           k = b.uniform("gate", "float").add(2);
@@ -1013,7 +1065,44 @@ async function probe(
         [0.6, 0.2, 0.1, 0.8],
         [0.2, 0.1, 0.7, 0.9],
       ]) {
-        if (runtimeSelect || runtimeFold) {
+        if (runtimeSelect === "inverse-2") {
+          material.setUniform("basis", values);
+        } else if (runtimeSelect === "inverse-3") {
+          const data = [
+            1 + values[0],
+            0.1,
+            -0.2,
+            0.4,
+            1.1,
+            0.3,
+            -0.3,
+            0.6,
+            1.4,
+          ];
+          inverse3.value.fromArray(data);
+          material.setUniform("inverseInput", data);
+        } else if (runtimeSelect === "inverse-4") {
+          const data = [
+            1 + values[0],
+            -0.4,
+            0.2,
+            0.5,
+            0.2,
+            -1.3,
+            0.3,
+            -0.6,
+            -0.4,
+            0.1,
+            1.2,
+            0.7,
+            -0.2,
+            0.3,
+            -0.5,
+            1.4,
+          ];
+          inverse4.value.fromArray(data);
+          material.setUniform("inverseInput", data);
+        } else if (runtimeSelect || runtimeFold) {
           gate.value = block ? -1 : values[0] === 0.6 ? 0 : 1;
           material.setUniform("gate", gate.value);
         } else material.setUniform("basis", values);
