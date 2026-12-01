@@ -121,13 +121,18 @@ export class SceneAnimationTarget {
     ) {
       segments[0] = "morphTargetWeights";
       const key = segments[1];
-      if (key !== undefined && !/^\d+$/.test(key)) {
-        const slot =
-          this.morphIndex?.(node, key) ??
-          node.getComponent(MorphWeights)?.targetNames?.lastIndexOf(key);
-        if (slot === undefined || !Number.isSafeInteger(slot) || slot < 0)
-          throw new Error("Unknown animation morph weight: " + key);
-        segments[1] = String(slot);
+      if (key !== undefined) {
+        const numeric = /^\d+$/.test(key);
+        // Three looks up a named influence before falling back to its raw array index.
+        if (!numeric || first === "morphTargetInfluences") {
+          const slot =
+            this.morphIndex?.(node, key) ??
+            node.getComponent(MorphWeights)?.targetNames?.lastIndexOf(key);
+          if (slot !== undefined && Number.isSafeInteger(slot) && slot >= 0)
+            segments[1] = String(slot);
+          else if (!numeric)
+            throw new Error("Unknown animation morph weight: " + key);
+        }
       }
     }
     if (!segments.length || segments.some((s) => !s))

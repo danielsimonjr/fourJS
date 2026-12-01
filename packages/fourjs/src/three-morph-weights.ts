@@ -13,7 +13,7 @@ export function readThreeMorphWeights(
   source: unknown,
 ): MorphWeights {
   if (source === undefined) return new MorphWeights(weights);
-  const indices: Record<string, number> = Object.create(null);
+  const indices = Object.create(null) as Record<string, number>;
   const names = Array.from(weights, (_, i) => String(i));
   for (const [name, value] of Object.entries(doc(source))) {
     if (

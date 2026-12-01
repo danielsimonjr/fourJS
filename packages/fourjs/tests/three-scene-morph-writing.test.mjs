@@ -156,3 +156,37 @@ it("emits native target names and half-float shader attributes as numeric Three 
     mat.dispose();
   }
 });
+
+it("resolves numeric Three aliases before falling back to the raw influence index", () => {
+  const geometry = new T.BufferGeometry();
+  const base = new T.Float32BufferAttribute(new Float32Array(9), 3);
+  geometry.setAttribute("position", base);
+  geometry.morphAttributes.position = [base.clone(), base.clone()];
+  const mesh = new T.Mesh(geometry, new T.MeshBasicMaterial());
+  mesh.morphTargetDictionary = { 0: 1 };
+  mesh.animations = [
+    new T.AnimationClip("numeric alias", 1, [
+      new T.NumberKeyframeTrack(".morphTargetInfluences[0]", [0, 1], [0, 1]),
+    ]),
+  ];
+  const loaded = parseThreeObject(mesh.toJSON());
+  try {
+    const target = new T.ObjectLoader().parse(writeThreeObject(loaded.root));
+    const oracle = new T.AnimationMixer(target);
+    oracle.clipAction(target.animations[0]).play();
+    oracle.setTime(0.5);
+    new AnimationMixer(loaded.animationTarget())
+      .play(loaded.nodeAnimations.get(loaded.root)[0])
+      .seek(0.5);
+    expect(target.morphTargetInfluences).toEqual([0, 0.5]);
+    expect(Array.from(loaded.root.morphTargetWeights)).toEqual(
+      target.morphTargetInfluences,
+    );
+    target.geometry.dispose();
+    target.material.dispose();
+  } finally {
+    loaded.dispose();
+    geometry.dispose();
+    mesh.material.dispose();
+  }
+});
