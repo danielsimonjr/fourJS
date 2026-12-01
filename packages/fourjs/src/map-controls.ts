@@ -36,6 +36,14 @@ export class MapControls {
   enablePan = true;
   enableRotate = true;
   enableZoom = true;
+  /** Rotate around the target while no pointer gesture is active. */
+  autoRotate = false;
+  /** Revolutions per minute when auto-rotation is enabled. */
+  autoRotateSpeed = 2;
+  /** Center of the spherical region in which the target can move. */
+  readonly cursor = new Vector3();
+  minTargetRadius = 0;
+  maxTargetRadius = Infinity;
   /** Mouse actions in primary, middle and secondary button order. Null unbinds a button. */
   mouseButtons: [MouseAction | null, MouseAction | null, MouseAction | null] = [
     "pan",
@@ -113,8 +121,16 @@ export class MapControls {
     this.#pointers.clear();
     this.update();
   }
-  /** Applies the current orbit radius and angles, then aims the camera at the target. */
-  update() {
+  /** Advances idle rotation by elapsed seconds (one 60 Hz frame by default), constrains the target and applies the orbit. */
+  update(deltaSeconds = 1 / 60) {
+    if (this.autoRotate && this.#pointers.size === 0)
+      this.rig.yaw -=
+        ((2 * Math.PI) / 60) * this.autoRotateSpeed * deltaSeconds;
+    if (this.minTargetRadius !== 0 || this.maxTargetRadius !== Infinity)
+      this.target
+        .sub(this.cursor)
+        .clampLength(this.minTargetRadius, this.maxTargetRadius)
+        .add(this.cursor);
     this.rig.apply(this.camera);
     this.camera.lookAt(this.target);
   }

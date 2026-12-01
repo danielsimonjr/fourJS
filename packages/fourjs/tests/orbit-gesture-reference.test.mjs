@@ -86,3 +86,55 @@ it.each([false, true])(
     touch();
   },
 );
+
+it("matches idle orbit speed and target limits through input and variable frame intervals", () => {
+  const c = new PerspectiveCamera({ fieldOfView: Math.PI / 3, aspect: 2 }),
+    r = new Three.PerspectiveCamera(60, 2);
+  c.position.set(2, 5, 8);
+  r.position.set(2, 5, 8);
+  const s = surface(),
+    rs = surface(),
+    n = new OrbitControls(c, undefined, s),
+    ref = new ThreeOrbit(r, rs);
+  n.autoRotate = ref.autoRotate = true;
+  n.autoRotateSpeed = ref.autoRotateSpeed = -1.5;
+  function check(dt) {
+    n.update(dt);
+    ref.update(dt);
+    r.updateMatrixWorld();
+    for (const k of ["x", "y", "z"]) {
+      expect(c.position[k]).toBeCloseTo(r.position[k], 9);
+      expect(n.target[k]).toBeCloseTo(ref.target[k], 9);
+    }
+  }
+  for (const dt of [undefined, 0, 0.016, 0.1, 0.25]) check(dt);
+  function pointer(type) {
+    const e = () =>
+      Object.assign(new Event(type), {
+        clientX: 200,
+        clientY: 100,
+        pageX: 200,
+        pageY: 100,
+        pointerId: 1,
+        pointerType: "mouse",
+        button: 0,
+      });
+    s.dispatchEvent(e());
+    (type === "pointerdown" ? rs : rs.ownerDocument).dispatchEvent(e());
+  }
+  pointer("pointerdown");
+  const yaw = n.rig.yaw;
+  check(1);
+  expect(n.rig.yaw).toBe(yaw);
+  pointer("pointerup");
+  check(1);
+  n.cursor.set(2, 1, -3);
+  ref.cursor.set(2, 1, -3);
+  n.maxTargetRadius = ref.maxTargetRadius = 1.5;
+  check(0);
+  n.minTargetRadius = ref.minTargetRadius = 2.5;
+  n.maxTargetRadius = ref.maxTargetRadius = 4;
+  check(0.02);
+  n.autoRotate = ref.autoRotate = false;
+  check(1);
+});
