@@ -1,3 +1,4 @@
+import { setShaderAttributeReferences } from "@fourjs/render";
 import { Float16BufferAttribute } from "@fourjs/geometry";
 import { expect, it, vi } from "vitest";
 import type { NodeRenderItem, ShaderCustomAttribute } from "@fourjs/render";
@@ -265,6 +266,25 @@ it("draws missing indexed colors as white and handles authored RGBA", () => {
     sources.set("color1", tint);
     expect(binding.draw(record, item)).toBeGreaterThan(0);
   } finally {
+    binding.dispose();
+  }
+});
+
+it("looks up an explicit stream for the current draw and restores geometry after detaching it", () => {
+  const { create, item, record, tint } = setup();
+  const drawItem = { ...item, material: {} as NodeRenderItem["material"] };
+  const binding = create([fields[0]]);
+  try {
+    setShaderAttributeReferences(drawItem.material, { colorData: () => null });
+    expect(binding.draw(record, drawItem)).toBe(0);
+    setShaderAttributeReferences(drawItem.material, {
+      colorData: () => tint as never,
+    });
+    expect(binding.draw(record, drawItem)).toBe(1);
+    setShaderAttributeReferences(drawItem.material, null);
+    expect(binding.draw(record, drawItem)).toBe(1);
+  } finally {
+    setShaderAttributeReferences(drawItem.material, null);
     binding.dispose();
   }
 });

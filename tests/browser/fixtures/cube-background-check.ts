@@ -1323,10 +1323,12 @@ export function registerCubeBackgroundTest(): void {
       "[data-computed-storage='ready']",
     );
     for (const triples of [false, true]) {
-      const { frames, fallback, edited } = await page.evaluate(
+      const { initialized, frames, fallback, edited } = await page.evaluate(
         (triples) => window.computedStorageProbe(triples),
         triples,
       );
+      expect(initialized?.actual).toEqual(initialized?.expected);
+      expect(initialized?.actual[0]).toBe(16);
       for (const { actual, expected } of frames)
         expect(actual).toEqual(expected);
       expect(frames[0].actual[1]).toBe(64);

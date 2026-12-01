@@ -20,6 +20,7 @@ import {
   select,
   int,
   storage,
+  attributeArray,
   instanceIndex,
   float,
   vec4,
@@ -40,9 +41,17 @@ async function probe(triples = false, prefix = false, search = false) {
     rt = new T.RenderTarget(width, 1);
   rt.texture.colorSpace = T.NoColorSpace;
   const type = triples ? "vec3" : "vec4";
-  const a = new T.StorageBufferAttribute(4, triples ? 3 : 4),
-    s = storage(a, type, 4),
+  const widthPerElement = triples ? 3 : 4;
+  const initial = Float32Array.from(
+    { length: width * widthPerElement },
+    (_, i) => (i % widthPerElement === 3 ? 1 : (1 + ((i * 3) % 13)) / 16),
+  );
+  const s = triples
+    ? attributeArray(initial, "vec3")
+    : attributeArray(width, "vec4");
+  const a = s.value,
     phase = uniform(0);
+  if (!triples) a.array.set(initial);
   const kernel = Fn(() => {
     const x = float(instanceIndex).div(4);
     s.element(instanceIndex).assign(
@@ -52,7 +61,11 @@ async function probe(triples = false, prefix = false, search = false) {
     );
   })().compute(4);
   const rm = new T.MeshBasicNodeMaterial();
-  const sampled = storage(a, type, 4)
+  const sampled = (
+    triples
+      ? new T.StorageBufferNode<"vec3">(a, "vec3", 4)
+      : storage(a, "vec4", 4)
+  )
     .toReadOnly()
     .element(uv().x.mul(4).floor().toUint());
   rm.fragmentNode = triples ? vec4(sampled.xyz, 1) : sampled;
@@ -134,8 +147,31 @@ async function probe(triples = false, prefix = false, search = false) {
     native.render(ns, [createFullscreenViewport(nc)], undefined, nt);
     return [...new Uint8Array(await native.readPixels(nt))];
   };
+  const compare = async () => {
+    reference.setRenderTarget(rt);
+    reference.render(rs, rc);
+    const expected = await reference.readRenderTargetPixelsAsync(
+      rt,
+      0,
+      0,
+      width,
+      1,
+    );
+    return {
+      actual: await draw(),
+      expected: Array.from(expected).slice(0, 16),
+    };
+  };
   const frames = [];
   try {
+    const padded = new Float32Array(16);
+    for (let i = 0; i < width; i++)
+      padded.set(
+        initial.subarray(i * widthPerElement, (i + 1) * widthPerElement),
+        i * 4,
+      );
+    native.writeComputeBuffer(buffer, padded);
+    const initialized = !prefix && !search ? await compare() : undefined;
     for (const v of [0.25, 0.75]) {
       native.writeComputeBuffer(params, new Float32Array([v]));
       native.compute({
@@ -147,19 +183,7 @@ async function probe(triples = false, prefix = false, search = false) {
       });
       phase.value = v;
       await reference.computeAsync(kernel);
-      reference.setRenderTarget(rt);
-      reference.render(rs, rc);
-      const expected = await reference.readRenderTargetPixelsAsync(
-        rt,
-        0,
-        0,
-        4,
-        1,
-      );
-      frames.push({
-        actual: await draw(),
-        expected: Array.from(expected).slice(0, 16),
-      });
+      frames.push(await compare());
     }
     detach();
     const fallback = await draw();
@@ -167,7 +191,12 @@ async function probe(triples = false, prefix = false, search = false) {
       cpu.data.set([1, 0, 0, 0, 1, 0, 0, 0, 1, 0.25, 0.5, 0.75]);
       cpu.markUpdated();
     }
-    return { frames, fallback, edited: triples ? await draw() : fallback };
+    return {
+      initialized,
+      frames,
+      fallback,
+      edited: triples ? await draw() : fallback,
+    };
   } finally {
     detach();
     for (const resource of [

@@ -18,6 +18,7 @@ import { Matrix4, type Vector3 } from "@fourjs/math";
 import {
   Renderable,
   RenderTarget,
+  setShaderAttributeReferences,
   createRenderStatistics,
   MAX_LIGHT_SLOTS,
   SHADER_LIGHT_SLOTS,
@@ -812,6 +813,72 @@ describe("WgpuNodePipelineStore — programs and the frame buffer", () => {
     expect(store.beginFrame(items, 1)).toBe(false);
   });
 
+  it("retains attribute snapshots across draws in a single command submission", () => {
+    const { gpu, store, pass } = createStore();
+    const graph: ShaderGraph = {
+      domain: "surface",
+      nodes: [
+        { kind: "customAttribute", name: "tint", type: "vec4", rate: "vertex" },
+      ],
+      color: 0,
+    };
+    const makeSource = () => ({
+      itemSize: 4,
+      rate: "vertex",
+      count: 3,
+      version: 0,
+      array: new Float32Array(12),
+      toFloat32() {
+        return this.array;
+      },
+    });
+    let current = makeSource();
+    const material = new TestNodeMaterial(graph),
+      geometry = Object.assign(triangle(), { getAttribute: () => current });
+    const item = nodeItem(geometry, material);
+    const draw = () => {
+      store.draw(pass, item as never, frameState());
+      return gpu.callsOf("pass.setVertexBuffer").at(-1)?.args[1];
+    };
+    store.beginFrame([item], 1);
+    const first = draw();
+    current.version++;
+    const second = draw();
+    current = makeSource();
+    const third = draw();
+    expect(new Set([first, second, third]).size).toBe(3);
+    expect(gpu.countOf("buffer.destroy")).toBe(0);
+    store.endFrame();
+
+    setShaderAttributeReferences(material.asMaterial, {
+      tint: () => current as never,
+    });
+    store.beginFrame([item], 1);
+    expect(gpu.countOf("buffer.destroy")).toBe(2);
+    const original = draw();
+    expect(draw()).toBe(original);
+    current.version++;
+    expect(draw()).not.toBe(original);
+    store.endFrame();
+    store.beginFrame([item], 1);
+    current.version++;
+    expect(draw()).toBe(original);
+    setShaderAttributeReferences(material.asMaterial, {
+      tint: () => null,
+    });
+    const calls = gpu.countOf("pass.draw");
+    draw();
+    expect(gpu.countOf("pass.draw")).toBe(calls);
+    store.endFrame();
+    setShaderAttributeReferences(material.asMaterial, null);
+    for (let i = 0; i < 2; i++) {
+      store.beginFrame([item], 1);
+      draw();
+      store.endFrame();
+    }
+    expect(gpu.countOf("buffer.destroy")).toBeGreaterThanOrEqual(4);
+    store.dispose();
+  });
   it("binds normalized vertex colors and per-instance offsets, updates and releases the named streams", () => {
     const { gpu, store, pass } = createStore();
     const graph: ShaderGraph = {
