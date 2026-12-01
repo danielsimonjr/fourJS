@@ -55,6 +55,9 @@ export type {
   ShaderStorageReflection,
   ShaderTextureReflection,
   ShaderUnaryOp,
+  ShaderIntegerType,
+  ShaderPackedOp,
+  ShaderFloatType,
   ShaderUniformReflection,
   ShaderValueType,
 } from "./shader-graph.js";
@@ -66,6 +69,7 @@ export {
   MAX_SHADER_STORAGE_COUNT,
   shaderStorageStride,
   isShaderComparison,
+  isShaderIntegerType,
   SHADER_ATTRIBUTE_TYPES,
   SHADER_LIGHT_ARRAY_TYPES,
   SHADER_LIGHT_SCALAR_TYPES,

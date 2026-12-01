@@ -283,6 +283,9 @@ export type {
   ShaderStorageReflection,
   ShaderTextureReflection,
   ShaderUnaryOp,
+  ShaderIntegerType,
+  ShaderPackedOp,
+  ShaderFloatType,
   ShaderUniformReflection,
   ShaderValueType,
 } from "@fourjs/materials";
@@ -297,6 +300,7 @@ export {
   SHADER_VALUE_COMPONENTS,
   shaderStorageStride,
   isShaderComparison,
+  isShaderIntegerType,
   analyzeShaderGraph,
   graphForTangentStream,
   forEachShaderNodeReference,
@@ -748,6 +752,11 @@ export {
 export { Fog, FogExp2 } from "./fog-values.js";
 export { ShadowAtlasRefresh } from "./shadow-refresh.js";
 export { ShadowView } from "./shadow-view.js";
+
+export {
+  shaderIntegerLiteral,
+  shaderPackingExpression,
+} from "./shader-packing.js";
 export {
   VoxelConeTracer,
   type VoxelConeOptions,

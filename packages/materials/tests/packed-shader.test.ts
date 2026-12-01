@@ -1,0 +1,53 @@
+import { expect, it } from "vitest";
+import { ShaderGraphBuilder, ShaderFunction } from "../src/index.js";
+
+it("preserves exact words through a serialized function and verifies the signed dot result", () => {
+  const b = new ShaderGraphBuilder("screen");
+  const word = b.integer("uint", 0xfedcba98),
+    signed = b.packed("unpack4xI8", word);
+  const restored = b.packed("pack4xI8", signed),
+    dot = b.packed("dot4I8Packed", word, restored);
+  expect(b.typeOf(signed)).toBe("ivec4");
+  expect(b.typeOf(restored)).toBe("uint");
+  expect(b.typeOf(dot)).toBe("int");
+  b.output.color = b.packed("ivec4ToFloat", signed);
+  const fn = new ShaderFunction({
+    name: "word",
+    graph: JSON.parse(JSON.stringify(b.graph())),
+    parameters: [],
+    result: dot.nodeId,
+  });
+  const caller = new ShaderGraphBuilder("screen");
+  expect(caller.typeOf(fn.call(caller))).toBe("int");
+});
+it("rejects integer widths, wrong signedness, implicit float inputs and conflicting owners", () => {
+  const bad = (
+    test: (b: ShaderGraphBuilder) => ReturnType<ShaderGraphBuilder["constant"]>,
+  ) => {
+    const b = new ShaderGraphBuilder("screen");
+    return () => b.typeOf(test(b));
+  };
+  for (const v of [-1, 4294967296, 0.5])
+    expect(bad((b) => b.integer("uint", v))).toThrow(/range/);
+  for (const v of [-2147483649, 2147483648])
+    expect(bad((b) => b.integer("int", v))).toThrow(/range/);
+  expect(bad((b) => b.integer("uvec4", [1, 2]))).toThrow(/4 components/);
+  expect(
+    bad((b) => b.packed("pack4xI8", b.integer("uvec4", [1, 2, 3, 4]))),
+  ).toThrow(/ivec4/);
+  expect(bad((b) => b.packed("dot4U8Packed", b.integer("uint", 1), 2))).toThrow(
+    /uint words/,
+  );
+  expect(bad((b) => b.packed("packHalf2x16", 0, 0))).toThrow(/operand count/);
+  expect(bad((b) => b.integer("uint", 1).transpose())).toThrow(/matrix/);
+  // @ts-expect-error Also reject untyped JSON or JavaScript at runtime.
+  expect(bad((b) => b.uniform("word", "uint"))).toThrow(/integer uniforms/);
+  expect(
+    bad((b) =>
+      b.packed(
+        "unpack4xU8",
+        new ShaderGraphBuilder("screen").integer("uint", 1),
+      ),
+    ),
+  ).toThrow(/different builder/);
+});

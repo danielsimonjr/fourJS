@@ -29,6 +29,9 @@ import {
   type ShaderAttributeName,
   type ShaderCustomAttribute,
   type ShaderBinaryOp,
+  type ShaderPackedOp,
+  type ShaderIntegerType,
+  type ShaderFloatType,
   type ShaderComparisonOp,
   type ShaderTernaryOp,
   type ShaderDomain,
@@ -652,7 +655,7 @@ export class ShaderGraphBuilder {
    * value lives on each `NodeMaterial` (`setUniform`) or, for a screen graph,
    * on the §70 pass (`GraphEffect.uniforms`).
    */
-  uniform(name: string, type: ShaderValueType): ShaderExpression {
+  uniform(name: string, type: ShaderFloatType): ShaderExpression {
     return this.push({ kind: "uniform", type, name });
   }
 
@@ -1159,6 +1162,30 @@ export class ShaderGraphBuilder {
    */
   unary(op: ShaderUnaryOp, source: ShaderExpression): ShaderExpression {
     return this.push({ kind: "unary", op, source: this.own(source).nodeId });
+  }
+
+  /** Creates an exact signed or unsigned 32-bit scalar or four-lane constant. */
+  integer(
+    type: ShaderIntegerType,
+    value: number | readonly number[],
+  ): ShaderExpression {
+    return this.push({
+      kind: "constant",
+      type,
+      value: typeof value === "number" ? [value] : [...value],
+    });
+  }
+
+  /** Packs, unpacks or combines exact integer words and explicitly converts shader lanes. */
+  packed(
+    op: ShaderPackedOp,
+    ...operands: readonly ShaderOperand[]
+  ): ShaderExpression {
+    const binary = op === "dot4I8Packed" || op === "dot4U8Packed";
+    if (operands.length !== (binary ? 2 : 1))
+      throw new RangeError(op + ": incorrect operand count");
+    const first = this.expression(operands[0]);
+    return binary ? this.binary(op, first, operands[1]) : this.unary(op, first);
   }
 
   /**
