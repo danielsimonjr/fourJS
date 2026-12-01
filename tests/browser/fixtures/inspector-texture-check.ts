@@ -124,16 +124,18 @@ export function registerTextureInspectorTest() {
         Math.max(...actual.map((v, i) => Math.abs(v - expected[i]))),
       ).toBeLessThanOrEqual(2);
     }
-    const integers = await page.evaluate(() =>
+    type Frame = { format: string; actual: number[]; expected: number[] };
+    const { integers, layers } = await page.evaluate(() =>
       (
         window as unknown as {
           textureInspection: {
-            integerFrames(): Promise<
-              { format: string; actual: number[]; expected: number[] }[]
-            >;
+            inspectorDataFrames(): Promise<{
+              integers: Frame[];
+              layers: (Frame & { step: string })[];
+            }>;
           };
         }
-      ).textureInspection.integerFrames(),
+      ).textureInspection.inspectorDataFrames(),
     );
     const colors = [
       [0, 255, 0, 255],
@@ -158,6 +160,40 @@ export function registerTextureInspectorTest() {
       const right = 4 * (8 * 16 + 12);
       expect(actual.slice(left, left + 4)).toEqual(colors[i]);
       expect(actual.slice(right, right + 4)).toEqual(colors[i ^ 1]);
+    }
+    expect(layers.map(({ format, step }) => [format, step])).toEqual([
+      ["rgba8unorm", "initial"],
+      ["rgba8unorm", "layer 2"],
+      ["rgba8unorm", "layer 1"],
+      ["rgba8unorm", "edited"],
+      ["r8unorm", "initial"],
+      ["r8unorm", "layer 2"],
+      ["r8unorm", "layer 1"],
+      ["r8unorm", "edited"],
+      ["r8unorm", "2D"],
+    ]);
+    const leftColors = [
+      [255, 0, 0],
+      [0, 255, 255],
+      [0, 0, 255],
+      [255, 255, 255],
+      [0, 0, 0],
+      [255, 255, 255],
+      [137, 137, 137],
+      [255, 255, 255],
+      [137, 137, 137],
+    ];
+    for (const [index, { actual, expected }] of layers.entries()) {
+      expect(actual).toHaveLength(16 * 16 * 4);
+      expect(expected).toHaveLength(actual.length);
+      expect(
+        Math.max(...actual.map((v, i) => Math.abs(v - expected[i]))),
+      ).toBeLessThanOrEqual(2);
+      expect(actual.slice(0, 4)).toEqual([0, 0, 0, 0]);
+      const left = 4 * (8 * 16 + 4);
+      expect(actual[left + 3]).toBe(255);
+      for (const [channel, value] of leftColors[index].entries())
+        expect(Math.abs(actual[left + channel] - value)).toBeLessThanOrEqual(2);
     }
     const timings = await page.evaluate(() =>
       (
