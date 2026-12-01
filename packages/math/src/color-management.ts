@@ -2,6 +2,9 @@ import type { ColorRGB, ColorRGBA } from "./color.js";
 import { Matrix3 } from "./matrix3.js";
 import { toXyz, fromXyz, transform } from "./rgb-spaces.js";
 
+/** Luminance weights in red, green, blue order.
+ * @inline
+ */
 type Triple = readonly [number, number, number];
 type Rows = Readonly<Parameters<Matrix3["set"]>>;
 /** Defines RGB primaries and the transfer to and from their linear values. Both XYZ transforms use row-major order. */
@@ -11,6 +14,7 @@ export interface RgbSpaceDefinition {
   readonly transfer: "linear" | "srgb";
   readonly toXYZ: Rows;
   readonly fromXYZ: Rows;
+  /** Weights for converting linear red, green and blue to relative luminance. */
   readonly luminanceCoefficients: Triple;
   readonly drawingBufferColorSpace?: string;
   readonly unpackColorSpace?: string;

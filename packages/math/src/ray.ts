@@ -3,8 +3,17 @@ import type { Matrix4 } from "./matrix4.js";
 import { rayBoxParameter } from "./ray-box.js";
 import { Vector3 } from "./vector3.js";
 
+/** Opposite corners of the axis-aligned bounds in the ray’s coordinate space.
+ * @inline
+ */
 type BoxBounds = { min: Vector3; max: Vector3 };
+/** Sphere center and radius in the ray’s coordinate space.
+ * @inline
+ */
 type SphereBounds = { center: Vector3; radius: number };
+/** Plane equation normal · position + constant = 0.
+ * @inline
+ */
 type PlaneEquation = { normal: Vector3; constant: number };
 
 /**

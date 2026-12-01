@@ -479,6 +479,9 @@ export class Matrix3 {
   }
 }
 
+/** Writable floating-point storage for the normal matrix.
+ * @inline
+ */
 type Elements = Float32Array | Float64Array;
 
 /** Writes the inverse-transpose of a model's linear transform. A singular input leaves the target unchanged. */

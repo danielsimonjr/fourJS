@@ -2846,6 +2846,8 @@ gets read as history and never actioned. None is urgent; none blocks anything.
 
 ## Done
 
+- [x] 2026-12-01 — Show the public math, animation and luminous-power input shapes directly in the generated API.
+
 - 2026-12-01 — Compared signed and boundary checker coordinates with r187. Point and spot light comparisons now vary the decay exponent and distance cutoff independently on both renderers. Authored spotlight responses also match r187 projector masks, rolled RGB slides and photometric profiles. [Checker comparison](tests/browser/fixtures/shader-checker-page.mjs) · [Light attenuation comparison](tests/browser/fixtures/point-decay-page.mjs)
 
 - 2026-12-01 — Compared creased Rhino SubD display meshes with r187 at three levels. Added contrast-adaptive sharpening and verified rolled spotlight images and rectangular beams on both renderers. [Rhino comparison](tests/browser/rhino.spec.ts) · [Renderer comparisons](tests/browser/fixtures/cube-background-check.ts)

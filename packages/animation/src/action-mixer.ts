@@ -30,7 +30,10 @@ type Channel = {
   authority: Node | undefined;
 };
 type Entry = { channel: Channel; track: AnimationTrackLike; sample: unknown };
-type BlendMode = "normal" | "additive";
+/** Inherit the available blend modes from the clip being played.
+ * @inline
+ */
+type BlendMode = AnimationClip["blendMode"];
 type MixerAction = AnimationAction<AnimationActionMixer>;
 type ActionModes = Map<BlendMode, MixerAction[]>;
 

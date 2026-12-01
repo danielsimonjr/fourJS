@@ -93,18 +93,14 @@ export function keyframeOrder(times: ArrayLike<number>): number[] {
   return order.sort((a, b) => times[a] - times[b]);
 }
 
-type KeyBuffer<B> = {
-  readonly length: number;
-  [index: number]: unknown;
-  slice(): B;
-};
-
-/** Applies a key permutation to packed value blocks and preserves the source array's storage type. */
-export function reorderKeyframeValues<B extends KeyBuffer<B>>(
-  values: B,
-  stride: number,
-  order: ArrayLike<number>,
-): B {
+/** Reorders packed key values in a copy. Arrays and typed arrays retain their storage type. */
+export function reorderKeyframeValues<
+  B extends {
+    readonly length: number;
+    [index: number]: unknown;
+    slice(): B;
+  },
+>(values: B, stride: number, order: ArrayLike<number>): B {
   if (
     !Number.isSafeInteger(stride) ||
     stride < 1 ||

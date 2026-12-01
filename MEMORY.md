@@ -5115,3 +5115,5 @@ magnitude-preserving direction transforms for ray picking.
 - 2026-12-01 — A point or spot light can use a zero decay exponent while retaining a distance cutoff. The native punctual light block supplies the authored exponent to graph-based materials on both renderers. [Lighting responses](packages/materials/README.md)
 
 - 2026-12-01 — The standalone dependency graph executable bundles the same scanner used by the Bun source. Keep the generator as the bundle entry so its CommonJS main check still distinguishes execution from import.
+
+- 2026-12-01 — For small structural argument types used in public signatures, TypeDoc can expand the existing declaration with its inline modifier. Verify the emitted HTML shows the accepted values or fields.
