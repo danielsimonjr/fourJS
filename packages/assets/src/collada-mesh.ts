@@ -17,7 +17,7 @@ import {
   meshLoaderSettings,
   type MeshLoaderOptions,
 } from "./mesh-loader-support.js";
-import { ModelBudget, visitModelXml } from "./model-package.js";
+import { ModelBudget, decodeModelXml, visitModelXml } from "./model-package.js";
 
 function source(el: Element, budget: ModelBudget) {
   const accessor = one(one(el, "technique_common"), "accessor");
@@ -274,187 +274,200 @@ function build(
     });
 }
 
+/** Reads bounded COLLADA geometry or scene data from either a response or decoded XML. */
+export interface ColladaDocumentLoader<T> extends AssetLoader<T> {
+  /** Parses decoded XML with the same allocation limits as response loading. */
+  parse(xml: string): T;
+}
+
 /** Loads triangle and line draws from the COLLADA geometry library in document order. */
 export function createColladaMeshLoader(
   options: MeshLoaderOptions = {},
-): AssetLoader<ColladaMeshDraw[]> {
+): ColladaDocumentLoader<ColladaMeshDraw[]> {
   return documentLoader(options, false, (_root, draws) => draws);
 }
 
 /** Loads the selected visual scene, geometry bindings and document coordinate conventions. */
 export function createColladaSceneLoader(
   options: MeshLoaderOptions = {},
-): AssetLoader<ColladaScene> {
+): ColladaDocumentLoader<ColladaScene> {
   return documentLoader(options, true, buildVisualScene);
 }
-/** Reads a packaged scene against the container’s cumulative decoded-byte budget. */
-export function packagedColladaLoader(
-  options: MeshLoaderOptions,
+/** Parses a KMZ model whose decoded text is already charged to the package budget. */
+export function parsePackagedCollada(
+  xml: string,
   budget: ModelBudget,
-): AssetLoader<ColladaScene> {
-  return documentLoader(options, true, buildVisualScene, budget);
+): ColladaScene {
+  return readCollada(xml, budget, true, buildVisualScene);
+}
+
+type FinishDocument<T> = (
+  root: Element,
+  draws: ColladaMeshDraw[],
+  budget: ModelBudget,
+  positions: Map<string, Float32Array>,
+) => T;
+function readCollada<T>(
+  xml: string,
+  budget: ModelBudget,
+  scene: boolean,
+  finish: FinishDocument<T>,
+): T {
+  const stack: (Element | undefined)[] = [],
+    draws: ColladaMeshDraw[] = [];
+  const positions = new Map<string, Float32Array>();
+  let namespace = "";
+  let root: Element | undefined;
+  visitModelXml(
+    xml,
+    reject,
+    (tag) => {
+      const parent = stack.at(-1);
+      if (!stack.length) {
+        if (tag.name !== "COLLADA") reject("Expected a COLLADA document.");
+        namespace = tag.ns;
+      }
+      const keep =
+        tag.ns === namespace &&
+        (!stack.length ||
+          (parent &&
+            (parent.name === "COLLADA"
+              ? tag.name === "library_geometries" ||
+                (scene &&
+                  [
+                    "asset",
+                    "library_visual_scenes",
+                    "library_kinematics_models",
+                    "library_articulated_systems",
+                    "library_kinematics_scenes",
+                    "library_cameras",
+                    "library_controllers",
+                    "library_materials",
+                    "library_effects",
+                    "library_images",
+                    "library_animations",
+                    "library_animation_clips",
+                    "library_lights",
+                    "library_nodes",
+                    "scene",
+                  ].includes(tag.name))
+              : parent.name === "library_geometries"
+                ? tag.name === "geometry"
+                : true)));
+      if (!keep) {
+        stack.push(undefined);
+        return;
+      }
+      budget.take(96);
+      const node: Element = {
+        name: tag.name,
+        attrs: tag.attrs,
+        children: [],
+        text: "",
+      };
+      if (!stack.length) root = node;
+      if (parent && parent.name !== "library_geometries")
+        parent.children.push(node);
+      stack.push(node);
+    },
+    () => {
+      const node = stack.pop();
+      if (
+        node?.name === "geometry" &&
+        stack.at(-1)?.name === "library_geometries" &&
+        children(node, "mesh").length
+      )
+        for (const draw of build(node, budget, scene ? positions : undefined))
+          draws.push(draw);
+    },
+    (_, value) => {
+      const node = stack.at(-1);
+      if (
+        node &&
+        (node.name === "float_array" ||
+          node.name === "p" ||
+          node.name === "vcount" ||
+          (scene && node.name === "source" && node.attrs.id === undefined) ||
+          (scene &&
+            [
+              "matrix",
+              "rotate",
+              "scale",
+              "translate",
+              "lookat",
+              "skew",
+              "v",
+              "bind_shape_matrix",
+              "skeleton",
+              "up_axis",
+              "axis",
+              "min",
+              "max",
+              "SIDREF",
+              "param",
+              "init_from",
+              "ref",
+              "float",
+              "float4",
+              "float3",
+              "wrapU",
+              "wrapV",
+              "repeatU",
+              "repeatV",
+              "offsetU",
+              "offsetV",
+              "double_sided",
+              "wrap_s",
+              "wrap_t",
+              "minfilter",
+              "magfilter",
+              "IDREF_array",
+              "Name_array",
+              "color",
+              "xfov",
+              "yfov",
+              "xmag",
+              "ymag",
+              "aspect_ratio",
+              "znear",
+              "zfar",
+              "constant_attenuation",
+              "linear_attenuation",
+              "quadratic_attenuation",
+              "falloff_angle",
+              "falloff_exponent",
+            ].includes(node.name)))
+      )
+        node.text += value;
+    },
+  );
+  return finish(root!, draws, budget, positions);
 }
 function documentLoader<T>(
   options: MeshLoaderOptions,
   scene: boolean,
-  finish: (
-    root: Element,
-    draws: ColladaMeshDraw[],
-    budget: ModelBudget,
-    positions: Map<string, Float32Array>,
-  ) => T,
-  sharedBudget?: ModelBudget,
-): AssetLoader<T> {
+  finish: FinishDocument<T>,
+): ColladaDocumentLoader<T> {
   const { decode, maximumBytes, maximumDecodedBytes } = meshLoaderSettings(
     options,
     "COLLADA",
   );
   return {
     name: scene ? "collada-scene" : "collada-mesh",
+    parse(xml) {
+      const budget = new ModelBudget(maximumDecodedBytes, "collada");
+      budget.take(xml.length * 2);
+      return readCollada(xml, budget, scene, finish);
+    },
     async load(response) {
       const buffer = await readBoundedBytes(response, maximumBytes, () =>
         reject("COLLADA input exceeds size limit or lacks a text decoder."),
       );
       if (!decode)
         reject("COLLADA input exceeds size limit or lacks a text decoder.");
-      const budget =
-        sharedBudget ?? new ModelBudget(maximumDecodedBytes, "collada");
-      budget.take(buffer.byteLength * 2);
-      const stack: (Element | undefined)[] = [],
-        draws: ColladaMeshDraw[] = [];
-      const positions = new Map<string, Float32Array>();
-      let namespace = "";
-      let root: Element | undefined;
-      visitModelXml(
-        decode(buffer),
-        reject,
-        (tag) => {
-          const parent = stack.at(-1);
-          if (!stack.length) {
-            if (tag.name !== "COLLADA") reject("Expected a COLLADA document.");
-            namespace = tag.ns;
-          }
-          const keep =
-            tag.ns === namespace &&
-            (!stack.length ||
-              (parent &&
-                (parent.name === "COLLADA"
-                  ? tag.name === "library_geometries" ||
-                    (scene &&
-                      [
-                        "asset",
-                        "library_visual_scenes",
-                        "library_kinematics_models",
-                        "library_articulated_systems",
-                        "library_kinematics_scenes",
-                        "library_cameras",
-                        "library_controllers",
-                        "library_materials",
-                        "library_effects",
-                        "library_images",
-                        "library_animations",
-                        "library_animation_clips",
-                        "library_lights",
-                        "library_nodes",
-                        "scene",
-                      ].includes(tag.name))
-                  : parent.name === "library_geometries"
-                    ? tag.name === "geometry"
-                    : true)));
-          if (!keep) {
-            stack.push(undefined);
-            return;
-          }
-          budget.take(96);
-          const node: Element = {
-            name: tag.name,
-            attrs: tag.attrs,
-            children: [],
-            text: "",
-          };
-          if (!stack.length) root = node;
-          if (parent && parent.name !== "library_geometries")
-            parent.children.push(node);
-          stack.push(node);
-        },
-        () => {
-          const node = stack.pop();
-          if (
-            node?.name === "geometry" &&
-            stack.at(-1)?.name === "library_geometries" &&
-            children(node, "mesh").length
-          )
-            for (const draw of build(
-              node,
-              budget,
-              scene ? positions : undefined,
-            ))
-              draws.push(draw);
-        },
-        (_, value) => {
-          const node = stack.at(-1);
-          if (
-            node &&
-            (node.name === "float_array" ||
-              node.name === "p" ||
-              node.name === "vcount" ||
-              (scene &&
-                node.name === "source" &&
-                node.attrs.id === undefined) ||
-              (scene &&
-                [
-                  "matrix",
-                  "rotate",
-                  "scale",
-                  "translate",
-                  "lookat",
-                  "skew",
-                  "v",
-                  "bind_shape_matrix",
-                  "skeleton",
-                  "up_axis",
-                  "axis",
-                  "min",
-                  "max",
-                  "SIDREF",
-                  "param",
-                  "init_from",
-                  "ref",
-                  "float",
-                  "float4",
-                  "float3",
-                  "wrapU",
-                  "wrapV",
-                  "repeatU",
-                  "repeatV",
-                  "offsetU",
-                  "offsetV",
-                  "double_sided",
-                  "wrap_s",
-                  "wrap_t",
-                  "minfilter",
-                  "magfilter",
-                  "IDREF_array",
-                  "Name_array",
-                  "color",
-                  "xfov",
-                  "yfov",
-                  "xmag",
-                  "ymag",
-                  "aspect_ratio",
-                  "znear",
-                  "zfar",
-                  "constant_attenuation",
-                  "linear_attenuation",
-                  "quadratic_attenuation",
-                  "falloff_angle",
-                  "falloff_exponent",
-                ].includes(node.name)))
-          )
-            node.text += value;
-        },
-      );
-      return finish(root!, draws, budget, positions);
+      const budget = new ModelBudget(maximumDecodedBytes, "collada");
+      const xml = decodeModelXml(buffer, decode, budget);
+      return readCollada(xml, budget, scene, finish);
     },
   };
 }

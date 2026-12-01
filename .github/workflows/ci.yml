@@ -39,24 +39,26 @@ jobs:
   ci:
     name: Build, test, and checks
     needs: work
-    # Release consumes the job results directly. PRs and standalone dispatches keep their required check.
-    if: always() && !inputs.release_verification
-    # Keep the shell-only join off the standard runners used by the build and test jobs.
+    # GitHub resolves an affirmatively verified PR without allocating another runner.
+    # An always-evaluated rejection runs for failed, cancelled, skipped or missing work.
+    if: >-
+      always() && !inputs.release_verification && !(needs.work.result == 'success' &&
+      ((github.event_name == 'pull_request' && needs.work.outputs.scope == 'success' &&
+      needs.work.outputs.prose == 'true' && needs.work.outputs.results == 'skipped,skipped,skipped') ||
+      (needs.work.outputs.prose != 'true' &&
+      (needs.work.outputs.scope == 'success' || needs.work.outputs.scope == 'skipped') &&
+      needs.work.outputs.results == 'success,success,success')))
     runs-on: ubuntu-slim
     timeout-minutes: 5
     permissions:
       contents: read
     steps:
-      - name: Require every job to pass
+      - name: Reject incomplete verification
         env:
           WORK: ${{ needs.work.result }}
           SCOPE: ${{ needs.work.outputs.scope }}
           PROSE: ${{ needs.work.outputs.prose }}
           RESULTS: ${{ needs.work.outputs.results }}
         run: |
-          [[ "$WORK" == success ]] || exit 1
-          if [[ "$PROSE" == true ]]; then
-            [[ "$GITHUB_EVENT_NAME" == pull_request && "$SCOPE" == success && "$RESULTS" == skipped,skipped,skipped,skipped ]]
-          else
-            [[ "$SCOPE" =~ ^(success|skipped)$ && "$RESULTS" == success,success,success,success ]]
-          fi
+          echo "Verification rejected: work=$WORK scope=$SCOPE prose=$PROSE results=$RESULTS"
+          exit 1

@@ -12,15 +12,26 @@ export interface AsciiEffectOptions {
   readonly sampling?: "area" | "scanline";
   /** Reverse the brightness ramp. */
   readonly invert?: boolean;
-  /** Emit a colored, preformatted HTML element instead of plain text. */
+  /** Output format. Defaults to HTML for colored cells and plain text otherwise. */
+  readonly format?: "text" | "html";
+  /** Style HTML cells with their source color. */
   readonly color?: boolean;
   /** Give each colored cell its source opacity. */
   readonly alpha?: boolean;
   /** Use the cell color for its background as well. */
   readonly block?: boolean;
-  /** Font size multiplier in colored output. Default 1. */
+  /** Adjust HTML letter spacing for this character-density preset. Default low. */
+  readonly stringResolution?: "low" | "medium" | "high";
+  /** HTML font size multiplier. Default 1. */
   readonly scale?: number;
 }
+
+// CSS pixel adjustments for the five integer scales of each r187 text-density preset.
+const letterSpacing = {
+  low: [-1, -2.1, -2.1, -3.1, -4.15],
+  medium: [0, -1, -1.04, -2.1, -2.1],
+  high: [0, 0, -1, -1, -1],
+} as const;
 
 /** Renders bottom-row-first native readback as top-down text or colored HTML.
  * Each character averages a two-to-one pixel footprint, accounting for source alpha.
@@ -33,6 +44,7 @@ export async function renderTargetToAscii(
   const characters = Array.from(options.characters ?? " .:-=+*#%@");
   const resolution = options.resolution ?? 0.15,
     scale = options.scale ?? 1;
+  const html = (options.format ?? (options.color ? "html" : "text")) === "html";
   if (
     !characters.length ||
     !(resolution > 0 && resolution <= 1) ||
@@ -90,11 +102,12 @@ export async function renderTargetToAscii(
       const index = Math.round((1 - brightness) * (characters.length - 1));
       let glyph =
         characters[options.invert ? characters.length - 1 - index : index];
-      if (options.color) {
+      if (html)
         glyph = glyph
           .replace(/&/g, "&amp;")
           .replace(/</g, "&lt;")
           .replace(/>/g, "&gt;");
+      if (html && options.color) {
         const rgb = `rgb(${r},${g},${b})`;
         const opacity = weight / ((right - left) * (top - bottom));
         line += `<span style="color:${rgb};${options.block ? `background-color:${rgb};` : ""}${options.alpha ? `opacity:${opacity};` : ""}">${glyph}</span>`;
@@ -103,7 +116,9 @@ export async function renderTargetToAscii(
     lines.push(line);
   }
   const text = lines.join("\n");
-  return options.color
-    ? `<pre style="margin:0;font:${(scale * 2) / resolution}px/1 monospace">${text}</pre>`
-    : text;
+  if (!html) return text;
+  const spacing =
+    letterSpacing[options.stringResolution ?? "low"][scale - 1] ?? 0;
+  const size = (scale * 2) / resolution;
+  return `<pre style="margin:0;width:${width}px;height:${height}px;overflow:hidden;font:${size}px/1 'courier new',monospace;letter-spacing:${spacing}px">${text}</pre>`;
 }

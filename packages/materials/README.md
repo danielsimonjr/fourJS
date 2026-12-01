@@ -129,6 +129,8 @@ For coplanar decals, set `polygonOffset: { factor: 0, units: -4 }` on the overla
 
 Integer expressions support `bitAnd`, `bitOr`, `bitXor`, `bitNot`, `shiftLeft`, and `shiftRight`. Use the same signedness for bit masks. Shift counts are unsigned values from 0 through 31, passed as a scalar for all lanes or one value per lane. Right shifts preserve the sign of signed values. Call `hash()` on a scalar uint to generate a deterministic PCG value in the unit interval.
 
+Create a local value with `const cursor = builder.variable(initial)`. Read `cursor.value` to capture the current expression. `incrementBefore()` and `decrementBefore()` return the updated scalar or vector. `increment()` and `decrement()` capture the previous first lane as a signed 32-bit integer before updating all lanes, matching r187’s postfix conversion. Previously captured expressions retain their values.
+
 Use `countOneBits()`, `countLeadingZeros()`, and `countTrailingZeros()` on signed or unsigned integer expressions. Each lane returns a 32-bit integer with the original signedness. Both zero-count functions return 32 for a zero lane. Use `builder.integer("ivec3", [-1, 0, 4])` for exact constants or `builder.packed("toIvec3", value)` to convert a runtime vector.
 
 Use `builder.mix(a, b, weight)` to interpolate scalar or vector endpoints. A vector endpoint or weight sets the output width, and scalar endpoints broadcast to every lane.
@@ -223,6 +225,8 @@ Use `shaderNormalFromDepth(builder, topLeftUv, depthSampler, inverseProjection, 
 
 For disk sampling, pass pixel coordinates to `interleavedGradientNoise(position)`. Use the result to vary the rotation in radians for `vogelDiskSample(builder, index, count, rotation)`. Sample indices start at zero.
 
+Use `shaderVolumeNormal(builder, sampler, coordinate)` for scalar volumes. It reads the red channel on either side of each axis and returns the normalized direction toward decreasing values. Positions within 0.0001 of a face return its inward normal. Volume samplers default to the center of the unit cube when both explicit and scoped coordinates are absent. Use `shaderBlurredTexture(builder, sampler, uv, amount)` to add a fraction of the texture’s maximum mip level as a bias. A value of zero preserves the original filtering.
+
 Use `builder.textureSize(name, level, dimension)` to read a bound texture’s mip width and height as a `vec2` in a vertex or fragment expression. The defaults query level zero of a 2D texture. Use `builder.maxMipLevel(name, dimension)` for the base-two logarithm of the larger base-level dimension, including fractional values for non-power-of-two textures.
 
 Use `builder.loadTexel(name, xy, level)` to fetch one unfiltered color texel in a surface shader. Coordinates are zero-based for the selected mip and truncate to integers. Supply a valid coordinate and an allocated mip level. The level defaults to zero. Pass `"array"` or `"3d"` as the fourth argument and supply three coordinates to address an array layer or a volume slice. Array layers persist across mip levels, while a volume’s depth shrinks along with its width and height.
@@ -266,3 +270,5 @@ Use `ShaderFunction.overload(...functions)` to dispatch a reusable call by calle
 Use `shaderMeshNormals(builder, { viewPosition, viewMatrix, modelViewNormal, side, flatShading })` to read local normals, view and world geometry normals, and side-aware shading normals. The `viewPosition` expression should interpolate the view-space vertex position. Supply `local` for a deformed normal stream. Pass `hasNormals: false` for geometry without normals to use +Y for local reads and face derivatives for shading. Supply `surface` and `clearcoat` for authored material normals in view space. For a standalone normal transform, `shaderTransformNormal(builder, normal, matrix)` accepts a 3×3 or 4×4 matrix and defaults to the current model transform.
 
 Pass the results of `shaderMeshNormals` to `shaderMeshTangents` with the view position, view matrix and model-view matrix. The returned geometry tangent carries its original handedness in W. View and world tangents account for nonuniform model scales. For meshes without tangent attributes, set `hasTangents: false` to derive view-space tangents and bitangents from surface UV gradients.
+
+To give a `ShaderFunction` an integer input, include its name in `parameters` and map that name to an integer constant's node ID in `integerParameters`. A call substitutes the caller's typed expression for that slot. Overload resolution requires matching width and signedness for integer parameters, preserving all 32 bits in every lane.

@@ -5,7 +5,7 @@ declare global {
   interface Window {
     packedWords(
       gpu: boolean,
-      mode?: "packed" | "count" | "bitcast" | "operators",
+      mode?: "packed" | "count" | "bitcast" | "operators" | "variables",
     ): Promise<
       {
         name: string;
@@ -38,6 +38,11 @@ export function registerPackedShaderTest() {
       "bitcast",
       13,
       "integer and floating bitcasts match r187 and exact 32-bit words",
+    ],
+    [
+      "variables",
+      24,
+      "prefix and postfix variable updates match r187 captured and final values",
     ],
   ] as const) {
     test(title, async ({ page }, info) => {

@@ -115,3 +115,38 @@ it("validates the width and signedness of bitwise operations", () => {
     /integer/,
   );
 });
+
+it("round-trips exact integer function parameters and distinguishes integer overloads", () => {
+  const b = new ShaderGraphBuilder("screen");
+  const word = b.integer("uint", 0),
+    shifted = b.packed("unpack4xU8", word);
+  b.output.color = b.packed("uvec4ToFloat", shifted);
+  const definition = {
+    name: "bytes",
+    graph: b.graph(),
+    parameters: ["word"],
+    integerParameters: { word: word.nodeId },
+    result: shifted.nodeId,
+  };
+  const fn = new ShaderFunction(definition);
+  definition.integerParameters.word = 999;
+  const restored = new ShaderFunction(
+    JSON.parse(JSON.stringify(fn.definition)),
+  );
+  const caller = new ShaderGraphBuilder("screen"),
+    bits = caller.integer("uint", 0xfedcba98);
+  expect(caller.typeOf(restored.call(caller, bits))).toBe("uvec4");
+  expect(restored.call(caller, bits)).toBe(restored.call(caller, bits));
+  expect(() => ShaderFunction.overload(fn)(caller, 0.5)).toThrow(/compatible/);
+  const invalidSlots: Record<string, number>[] = [
+    { word: 999 },
+    { word: 0.5 },
+    { word: shifted.nodeId },
+    { word: word.nodeId, again: word.nodeId },
+    { "bad-name": word.nodeId },
+  ];
+  for (const slots of invalidSlots)
+    expect(
+      () => new ShaderFunction({ ...definition, integerParameters: slots }),
+    ).toThrow(/integer parameters/);
+});

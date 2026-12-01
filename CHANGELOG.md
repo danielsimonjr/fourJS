@@ -8,6 +8,38 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-01 — Oblique NRRD intensity views
+
+- Extract sagittal, coronal and axial planes from rotated and sheared voxel grids, retaining physical RAS placement, original scalar precision and a configurable allocation limit.
+
+### 2026-12-01 — HDR texture storage
+
+- Decode in-memory HDR images and six-face Radiance environments directly into float32 or packed binary16 samples.
+- Decode OpenEXR files to scalar, two-channel or RGBA textures with float32 or binary16 storage. Image parts, named layers, subsampling, chroma and deep composition share the same public loader.
+
+### 2026-12-01 — model resource loading
+
+- Parse decoded COLLADA XML into mesh draws, scene data or textured native scene instances. KMZ loaders also accept in-memory archives and retain their images for later reads.
+
+- Retain implicit-function definitions, ordered expressions, constants and typed graph ports per model part alongside the printable triangle mesh.
+- Fetch external 3DS material images relative to the document or resource directory and apply them to all four native Phong texture slots.
+
+### 2026-12-01 — 3D Studio scene materials and mesh frames
+
+- Draw native Phong, wireframe and textured 3DS materials, including opacity and bump slots. Named mesh groups preserve authored pivots and local geometry. 3DS scenes now expose node materials in place of physically based approximations.
+
+### 2026-12-01 — NRRD volume display
+
+- Parse in-memory scalar volumes, retain header fields and application metadata, select file-axis presentation for segmentation labels, and render intensity slices using the full volume’s display window.
+
+### 2026-12-01 — 3MF mesh extensions and beam lattices
+
+- Register handlers for model namespaces and apply them to shared mesh geometry before build instantiation. Render tapered beam lattices with butt and rounded ends and shared joint balls. Read an in-memory archive through the same bounded parser used for response bodies. A textured build bridge decodes embedded PNG and JPEG parts and applies their sampler settings.
+
+### 2026-12-01 — TIFF textures
+
+- Decode floating-point grayscale and RGB TIFFs, floating-point prediction, associated alpha planes and ThunderScan grayscale. Read baseline JPEG strips and interchange streams from TIFF 6.0 files. Texture loaders accept encoded bytes directly through `parse`.
+
 ### 2026-12-01 — VRML scenes
 
 - Parse decoded VRML scenes, preserve WorldInfo and nested Anchor and Collision children, instantiate inline cameras, and render solid or graduated sky and ground backgrounds.

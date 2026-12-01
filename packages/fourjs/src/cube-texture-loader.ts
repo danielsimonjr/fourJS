@@ -13,7 +13,7 @@ import { packThreeCubeFaces, type ThreeCubeFace } from "./three-cube-faces.js";
 
 /** Six source-image URLs use the authored +X, −X, +Y, −Y, +Z, −Z face order. RGBA decoders return top-first rows. */
 export type CubeTextureLoadOptions = (
-  | ({ format: "rgbe" } & RgbeLoaderOptions)
+  | ({ format: "rgbe" } & RgbeLoaderOptions<"half" | "float">)
   | ({ format: "rgba8" } & Pick<
       TextureLoaderOptions,
       | "decode"

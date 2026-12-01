@@ -237,6 +237,15 @@ export {
 } from "./draco.js";
 export { createStlLoader } from "./stl.js";
 export type { StlAsset, StlLoaderOptions, StlSolid } from "./stl.js";
+export type {
+  ThreeMfFunctionElement,
+  ThreeMfImplicitFunction,
+} from "./three-mf-implicit.js";
+export type { ThreeMfLattice } from "./three-mf-lattice.js";
+export type {
+  ThreeMfExtension,
+  ThreeMfExtensionContext,
+} from "./three-mf-extension.js";
 export {
   createThreeMfLoader,
   type ThreeMfAsset,
@@ -284,6 +293,7 @@ export type {
 export { createExrLoader, exportExr } from "./exr.js";
 export type {
   ExrImage,
+  ExrLoader,
   ExrLoaderOptions,
   ExrExportOptions,
   ExrWindow,
@@ -334,6 +344,7 @@ export type { PlyAsset, PlyLoaderOptions, PlyPropertyArray } from "./ply.js";
 export {
   createRgbeLoader,
   type RgbeAsset,
+  type RgbeLoader,
   type RgbeLoaderOptions,
 } from "./rgbe.js";
 export {
@@ -380,6 +391,7 @@ export {
 
 export {
   sliceNrrdAnatomical,
+  sliceNrrdDisplay,
   type NrrdAnatomicalPlane,
 } from "./nrrd-anatomical.js";
 export {
@@ -418,6 +430,7 @@ export { createKsplatLoader, type KsplatAsset } from "./ksplat.js";
 export {
   createColladaMeshLoader,
   createColladaSceneLoader,
+  type ColladaDocumentLoader,
   type ColladaMeshDraw,
 } from "./collada-mesh.js";
 export type {

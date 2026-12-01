@@ -31,8 +31,8 @@ const fontBytes = (name) =>
   );
 
 it.each([
-  ["NotoSans-Regular.ttf", "B O\n?é", false],
-  ["NotoSans-Regular.ttf", "B O", true],
+  ["noto-geometry.ttf", "B O\n?é", false],
+  ["noto-geometry.ttf", "B O", true],
   ["cubic-test.otf", "C", false],
   ["cubic-test.otf", "C", true],
 ])(

@@ -51,6 +51,8 @@ MVP tier was _"unlit colored geometry, WebGL 2 only"_ (plan §6a) and no later p
 it until the owner directed the lighting packet; it now ships at the pinned tier S-5
 records (one directional light, Lambert + scene ambient).
 
+The 2026-12-01 recount corrected the basic-colliders row to shipped. S-2 records the completed §24 shapes and explains how to compose colliders. The row counts now agree with the verdict above. [2D converter](../packages/physics-rapier/src/conversions2d.ts) · [3D converter](../packages/physics-rapier/src/conversions3d.ts)
+
 Counting note: the 43 items are §120's own bullets, one row each, in §120's order. Rows
 are not weighted — "Node" and "one solver adapter" count the same — so the totals are a
 coverage census, not a measure of effort or of risk.
@@ -105,7 +107,7 @@ coverage census, not a measure of effort or of risk.
 | PhysicsWorld                          | shipped            | `packages/physics/src/world.ts`                                                         | §20                                                                                                                     |
 | 2D and 3D world descriptors           | shipped            | `packages/physics/src/descriptors.ts`                                                   | §21; Y-up in both, 2D gravity is negative Y                                                                             |
 | static, dynamic, and kinematic bodies | shipped            | `packages/physics/src/rigid-body.ts`                                                    | §22–23 incl. both kinematic modes                                                                                       |
-| basic colliders                       | shipped (MVP tier) | `packages/physics/src/shapes.ts`, `collider.ts`                                         | §24's remaining shapes SHIPPED 2026-08-02 (PH-22a) — **S-2 resolved**; re-verified 2026-09-07                           |
+| basic colliders                       | shipped            | `packages/physics/src/shapes.ts`, `collider.ts`                                         | §24's remaining shapes SHIPPED 2026-08-02 (PH-22a) — **S-2 resolved**; re-verified 2026-09-07                           |
 | gravity                               | shipped            | `packages/physics/src/descriptors.ts` (`resolveGravity`)                                | Appendix A default `(0, −9.81, 0)`                                                                                      |
 | forces                                | shipped            | `packages/physics/src/rigid-body.ts` (`applyForce`, `applyForceAtPoint`, `applyTorque`) | §26; commands buffered and drained at the top of the step                                                               |
 | impulses                              | shipped            | `packages/physics/src/rigid-body.ts` (`applyImpulse`, `applyImpulseAtPoint`)            | §26                                                                                                                     |

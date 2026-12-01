@@ -24,6 +24,8 @@
 
 import {
   MAX_SHADER_GRAPH_NODES,
+  isShaderIntegerType,
+  SHADER_VALUE_COMPONENTS,
   analyzeShaderGraph,
   analyzeShaderNodeType,
   type ShaderAttributeName,
@@ -472,6 +474,32 @@ export class ShaderExpression {
     return this.#unary("fract");
   }
 
+  /** Applies the linear part of a mat3 or mat4 and normalizes the direction. */
+  transformDirection(matrix: ShaderOperand): ShaderExpression {
+    const transform = this.#builder.expression(matrix);
+    if (this.#builder.typeOf(this) !== "vec3")
+      throw new RangeError("Direction transforms require a vec3.");
+    switch (this.#builder.typeOf(transform)) {
+      case "mat3":
+        return transform.multiply(this).normalize();
+      case "mat4":
+        return transform
+          .multiply(this.#builder.vec4(this, 0))
+          .swizzle("xyz")
+          .normalize();
+      default:
+        throw new RangeError("Direction transforms require a mat3 or mat4.");
+    }
+  }
+
+  /** Moves a view-space normal to world space using the orthonormal axes of the view matrix. */
+  transformNormalByInverseViewMatrix(
+    viewMatrix: ShaderOperand,
+  ): ShaderExpression {
+    const matrix = this.#builder.expression(viewMatrix);
+    return this.transformDirection(this.#builder.unary("transpose", matrix));
+  }
+
   /** The unit vector along `this` (vectors only). */
   normalize(): ShaderExpression {
     return this.#unary("normalize");
@@ -517,6 +545,68 @@ export class ShaderExpression {
 
   #unary(op: ShaderUnaryOp): ShaderExpression {
     return this.#builder.unary(op, this);
+  }
+}
+
+/** A numeric local whose updates preserve earlier expression handles as snapshots. */
+export class ShaderVariable {
+  readonly #builder: ShaderGraphBuilder;
+  readonly #one: ShaderExpression;
+  #value: ShaderExpression;
+
+  /** Initialize a graph local with the supplied scalar or vector expression. */
+  constructor(builder: ShaderGraphBuilder, value: ShaderExpression) {
+    this.#builder = builder;
+    const type = builder.typeOf(value);
+    if (type.startsWith("mat"))
+      throw new RangeError("A shader variable requires a scalar or vector.");
+    const lanes = SHADER_VALUE_COMPONENTS[type];
+    this.#one = isShaderIntegerType(type)
+      ? builder.integer(type, Array(lanes).fill(1))
+      : builder.constant(1);
+    this.#value = value;
+  }
+
+  /** Read the value produced by all preceding updates. */
+  get value(): ShaderExpression {
+    return this.#value;
+  }
+
+  /** Add one to every lane and return the updated value. */
+  incrementBefore(): ShaderExpression {
+    this.#value = this.#value.add(this.#one);
+    return this.#value;
+  }
+
+  /** Subtract one from every lane and return the updated value. */
+  decrementBefore(): ShaderExpression {
+    this.#value = this.#value.subtract(this.#one);
+    return this.#value;
+  }
+
+  /** Capture the previous first lane as a signed integer, then increment every lane. */
+  increment(): ShaderExpression {
+    const previous = this.#previousInteger();
+    this.incrementBefore();
+    return previous;
+  }
+
+  /** Capture the previous first lane as a signed integer, then decrement every lane. */
+  decrement(): ShaderExpression {
+    const previous = this.#previousInteger();
+    this.decrementBefore();
+    return previous;
+  }
+
+  #previousInteger(): ShaderExpression {
+    const type = this.#builder.typeOf(this.#value);
+    const scalar =
+      SHADER_VALUE_COMPONENTS[type] === 1
+        ? this.#value
+        : this.#value.swizzle("x");
+    if (type.startsWith("i")) return scalar;
+    if (type.startsWith("u")) return this.#builder.bitcast(scalar, "int");
+    return this.#builder.packed("toInt", scalar);
   }
 }
 
@@ -924,7 +1014,7 @@ export class ShaderGraphBuilder {
     const coordinate = this.expression(
       uv ??
         (typeof fallback === "function" ? fallback(name) : fallback) ??
-        this.uv(),
+        (dimension === "3d" ? [0.5, 0.5, 0.5] : this.uv()),
     );
     return this.push({
       kind: "texture",
@@ -1373,6 +1463,11 @@ export class ShaderGraphBuilder {
       type,
       source: this.expression(source).nodeId,
     });
+  }
+
+  /** Create a graph local with prefix and postfix updates and persistent snapshots. */
+  variable(initial: ShaderOperand): ShaderVariable {
+    return new ShaderVariable(this, this.expression(initial));
   }
 
   /** Packs, unpacks or combines exact integer words and explicitly converts shader lanes. */

@@ -12,6 +12,11 @@ export {
   shaderMeshPositions,
   type ShaderMeshPositionInputs,
 } from "./shader-mesh-positions.js";
+export {
+  shaderVolumeNormal,
+  shaderBlurredTexture,
+} from "./shader-texture-accessors.js";
+
 export const PACKAGE_NAME = "@fourjs/materials";
 
 // §81's materials / shader-node token (RFC 0002): declared here;
@@ -48,6 +53,7 @@ export type {
 export {
   NodeMaterialBuilder,
   ShaderExpression,
+  ShaderVariable,
   ShaderGraphBuilder,
   ShaderGraphOutput,
 } from "./node-material-builder.js";
