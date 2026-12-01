@@ -1,3 +1,4 @@
+import { voxelSolidInterior } from "./voxel-solid.js";
 import { Box3, Vector3 } from "@fourjs/math";
 import type { VoxelIrradianceVolume, VoxelMipLevel } from "@fourjs/render";
 import type { Node } from "@fourjs/scene";
@@ -168,17 +169,25 @@ export function createSceneVoxelVolume(
       occupancy[index] |= bit;
       emission.data.set(triangle.emissive, 4 * index);
     });
+  const interiors = voxelSolidInterior(root, options, min, voxelSize, dims);
   for (let index = 0; index < occupancy.length; index++) {
-    const bits = occupancy[index];
+    const surface = occupancy[index],
+      bits = surface | interiors[index];
     if (!bits) continue;
     const offset = 4 * index;
     for (let axis = 0; axis < 3; axis++)
       for (const m of masks[axis])
         if (bits & m) coverage.data[offset + axis] += 0.25;
-    let weight = 0;
-    for (let bit = 1; bit < 256; bit *= 2) if (bits & bit) weight += 0.125;
-    coverage.data[offset + 3] = emission.data[offset + 3] = weight;
-    for (let axis = 0; axis < 3; axis++) emission.data[offset + axis] *= weight;
+    let weight = 0,
+      surfaceWeight = 0;
+    for (let bit = 1; bit < 256; bit *= 2) {
+      if (bits & bit) weight += 0.125;
+      if (surface & bit) surfaceWeight += 0.125;
+    }
+    coverage.data[offset + 3] = weight;
+    emission.data[offset + 3] = surfaceWeight;
+    for (let axis = 0; axis < 3; axis++)
+      emission.data[offset + axis] *= surfaceWeight;
   }
   const opacity = [coverage],
     radiance = [emission];

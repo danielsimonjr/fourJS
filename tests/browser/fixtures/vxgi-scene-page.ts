@@ -9,12 +9,16 @@ import * as T from "three/webgpu";
 import { Fn, storage, texture3D, instanceIndex, uvec3, uint } from "three/tsl";
 import { VXGIVolume } from "three/addons/lighting/vxgi/VXGIVolume.js";
 
-async function probe() {
+async function probe(solid = false) {
   const native = new Scene(),
     scene = new T.Scene();
-  const positions = new Float32Array([
-    -0.38, -0.23, 0.09, 0.31, -0.17, 0.13, 0.08, 0.29, 0.26,
-  ]);
+  const cube = new T.BoxGeometry(0.75, 0.75, 0.75).toNonIndexed();
+  const positions = solid
+    ? new Float32Array(cube.attributes.position.array)
+    : new Float32Array([
+        -0.38, -0.23, 0.09, 0.31, -0.17, 0.13, 0.08, 0.29, 0.26,
+      ]);
+  cube.dispose();
   const geom = new BufferGeometry({ positions }),
     mat = new UnlitMaterial({ color: [0.5, 0.25, 1, 1] });
   const mesh = new Mesh(geom, mat);
@@ -88,6 +92,11 @@ async function probe() {
     }
     return {
       cones: await compareSceneCones(renderer, volume, upstream),
+      inside: volume.opacity[0].data.slice(
+        4 * (9 + 18 * (9 + 18 * 9)),
+        4 * (9 + 18 * (9 + 18 * 9)) + 4,
+      ),
+      innerEmission: volume.radiance![0].data[4 * (9 + 18 * (9 + 18 * 9)) + 3],
       errors,
       occupied: volume.opacity[0].data.filter((v) => v > 0).length,
       bounds: upstream.worldBounds.min.toArray(),
