@@ -720,3 +720,5 @@ Use `createMeshesFromMaterialGroups(geometry, materials)` to turn material slots
 Use `createMultiMaterialObject(geometry, materials)` to layer the entire geometry once per material. Its children share the original geometry, so subsequent vertex edits affect every layer.
 
 `createSvgSolidPaintMaterial(entry, "fill" | "stroke")` builds an owned, double-sided unlit material from SVG paint. It uses inherited fill or stroke opacity and the overall opacity with r187's material semantics. Missing fill defaults to black. An absent stroke, `none`, or a paint-server URL returns `undefined`. Gradient fills use `bakeSvgFillTexture()`. Dispose the returned material after use.
+
+WebXR projection layers accept `multiview: true` to share opaque unlit geometry submissions across compatible eye layers on WebGL2. [Driver requirements and fallback behavior](../../docs/guides/three-camera-functions.md#webxr-projection-layer-multiview)

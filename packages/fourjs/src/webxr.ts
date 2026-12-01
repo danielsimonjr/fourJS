@@ -347,14 +347,15 @@ export async function startWebXRPresentation<Layer extends WebXRLayer>(
           if (active && views.length) {
             resolveWorldTransforms(scene);
             if (projection) {
-              for (let i = 0; i < views.length; i++) {
-                renderer.render(
-                  scene,
-                  [views[i]],
-                  undefined,
-                  projection.surface(images[i]),
-                );
-              }
+              if (!projection.renderStereo(renderer, scene, views, images))
+                for (let i = 0; i < views.length; i++) {
+                  renderer.render(
+                    scene,
+                    [views[i]],
+                    undefined,
+                    projection.surface(images[i]),
+                  );
+                }
             } else if (layer) {
               const framebuffer = layer.framebuffer;
               if (framebuffer !== null) {

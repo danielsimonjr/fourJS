@@ -215,6 +215,8 @@ type RenderTargetArgument = NonNullable<Parameters<Renderer["render"]>[3]>;
 
 /** A framebuffer borrowed from the host, including a WebXR compositor layer. The host owns its attachments. */
 export interface WebglFramebufferSurface {
+  /** Stereo shader for an OVR layered output whose two views share the unlit draw list. */
+  readonly stereoProgram?: UnlitProgram;
   /** Native framebuffer handle supplied by the host. */
   readonly framebuffer: object;
   /** Attachment width in physical pixels. */
@@ -1998,7 +2000,9 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     // them, and the narrowing has to happen somewhere. Skipping the frame is
     // the right behaviour if the invariant is ever broken: §61 forbids
     // throwing here.
-    const program = this.#program;
+    const program =
+      (target as WebglFramebufferSurface | undefined)?.stereoProgram ??
+      this.#program;
     const spriteProgram = this.#spriteProgram;
     const litProgram = this.#litProgram;
     const geometries = this.#geometries;

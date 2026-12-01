@@ -16,6 +16,7 @@ import { Scene } from "@fourjs/scene";
 /** Drives a simulated XR session with a real WebGL framebuffer and reads each eye's center pixel. */
 export async function probeXrFramebuffer(
   mode: "base" | "texture" | "texture-array" = "base",
+  stereo?: "forward" | "reversed",
 ): Promise<number[][]> {
   const canvas = document.createElement("canvas");
   canvas.width = 32;
@@ -77,9 +78,24 @@ export async function probeXrFramebuffer(
   red.transform.position.x = -2;
   green.transform.position.x = 2;
   scene.add(red, green);
+  const maxViews = gl.getExtension("OVR_multiview2");
+  let draws = 0;
+  if (stereo) {
+    red.frustumCulled = green.frustumCulled = false;
+    const draw = gl.drawElements.bind(gl);
+    gl.drawElements = (...args) => {
+      draws++;
+      draw(...args);
+    };
+  }
+  function layerIndex(left: boolean) {
+    return left === (stereo === "forward") ? 0 : 1;
+  }
   let scheduled: ((t: number, frame: WebXRFrame) => void) | undefined;
-  const media = mode === "texture-array" ? await mediaVideoProbe() : undefined;
-  const shapes = mode === "texture-array" ? shapeTextureProbe(gl) : undefined;
+  const media =
+    mode === "texture-array" && !stereo ? await mediaVideoProbe() : undefined;
+  const shapes =
+    mode === "texture-array" && !stereo ? shapeTextureProbe(gl) : undefined;
   const depthProbe = createDepthArrayProbe(gl);
   const depthPixels: number[][] = [];
   const session: WebXRSession = {
@@ -121,6 +137,7 @@ export async function probeXrFramebuffer(
         ? undefined
         : {
             textureType: mode,
+            multiview: Boolean(stereo),
             underlays: [underlay],
             overlays: [overlay],
             binding: {
@@ -147,7 +164,8 @@ export async function probeXrFramebuffer(
                   colorTexture: mode === "texture-array" ? arrayColor : texture,
                   depthStencilTexture:
                     mode === "texture-array" ? arrayDepth : null,
-                  imageIndex: mode === "texture-array" ? (left ? 1 : 0) : null,
+                  imageIndex:
+                    mode === "texture-array" ? layerIndex(left) : null,
                 };
               },
             },
@@ -191,6 +209,7 @@ export async function probeXrFramebuffer(
     },
   }));
   try {
+    draws = 0;
     scheduled!(0, { getViewerPose: () => ({ views }) });
     const pixel = new Uint8Array(4);
     function sample(x: number): number[] {
@@ -206,7 +225,7 @@ export async function probeXrFramebuffer(
         gl.COLOR_ATTACHMENT0,
         arrayColor,
         0,
-        left ? 1 : 0,
+        layerIndex(left),
       );
       return sample(8);
     }
@@ -214,6 +233,16 @@ export async function probeXrFramebuffer(
       sampleEye(true),
       sampleEye(false),
       canvasPixel,
+      ...(stereo
+        ? [
+            [
+              draws,
+              maxViews
+                ? (gl.getParameter(maxViews.MAX_VIEWS_OVR) as number)
+                : 0,
+            ],
+          ]
+        : []),
       ...depthPixels,
       ...(shapes?.pixels ?? []),
       ...(media?.pixels() ?? []),

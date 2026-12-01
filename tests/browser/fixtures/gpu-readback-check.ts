@@ -1661,6 +1661,24 @@ export function registerGpuReadbackTest(): void {
       ]);
   });
 
+  test("WebXR multiview shares geometry submissions across compatible compositor layers", async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name === "webgpu", "OVR_multiview2 uses WebGL");
+    for (const order of ["forward", "reversed"] as const) {
+      const [left, right, canvas, [draws, maxViews]] = await page.evaluate(
+        (o) => window.fourXrFramebufferProbe!("texture-array", o),
+        order,
+      );
+      expect([left, right, canvas]).toEqual([
+        [255, 0, 0, 255],
+        [0, 255, 0, 255],
+        [0, 0, 0, 0],
+      ]);
+      expect(draws).toBe(order === "forward" && maxViews >= 2 ? 2 : 4);
+    }
+  });
+
   test("indexed point clouds share textured pixel footprints with picking", async ({
     page,
   }, info) => {
