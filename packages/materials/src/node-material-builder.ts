@@ -797,6 +797,50 @@ export class ShaderGraphBuilder {
     });
   }
 
+  /** Blends three planar texture projections by the absolute local surface normal.
+   * Each omitted sampler uses the X-axis texture. Position, normal, and scale may be shader expressions.
+   */
+  triplanarTexture(
+    xSampler: string,
+    options: {
+      ySampler?: string;
+      zSampler?: string;
+      position?: ShaderOperand;
+      normal?: ShaderOperand;
+      scale?: ShaderOperand;
+    } = {},
+  ): ShaderExpression {
+    const position = this.expression(
+      options.position ?? this.attribute("position"),
+    );
+    const normal = this.expression(options.normal ?? this.attribute("normal"));
+    const scale = this.expression(options.scale ?? 1);
+    if (
+      this.typeOf(position) !== "vec3" ||
+      this.typeOf(normal) !== "vec3" ||
+      this.typeOf(scale) !== "float"
+    )
+      throw new RangeError(
+        "Triplanar sampling requires a vec3 position, vec3 normal, and scalar scale.",
+      );
+    const axis = normal.abs().normalize();
+    const weights = axis.divide(axis.dot([1, 1, 1]));
+    const projected = position.multiply(scale);
+    const x = this.sampler(xSampler, projected.swizzle("yz"));
+    const y = this.sampler(
+      options.ySampler ?? xSampler,
+      projected.swizzle("zx"),
+    );
+    const z = this.sampler(
+      options.zSampler ?? xSampler,
+      projected.swizzle("xy"),
+    );
+    return x
+      .multiply(weights.swizzle("x"))
+      .add(y.multiply(weights.swizzle("y")))
+      .add(z.multiply(weights.swizzle("z")));
+  }
+
   /** Gathers one channel from the four neighboring base-level texels of a 2D surface texture. */
   gatherTexture(
     name: string,
