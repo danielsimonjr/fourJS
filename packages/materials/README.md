@@ -260,3 +260,5 @@ Use `rotateShaderPosition(builder, point, rotation, order)` for rotations about 
 Use `builder.bitcast(value, type)` to reinterpret the bits of a 32-bit scalar or each lane of an equally wide vector. For example, `builder.bitcast(-1, "uint")` produces the unsigned word `0xbf800000`.
 
 Use `ShaderFunction.overload(...functions)` to dispatch a reusable call by caller domain, argument count and type. Pass the builder first and then the arguments. Exact parameter matches win, with declaration order resolving ties. Scalar and vector conversions follow TSL lane selection, splatting and padding. Pass an explicit matrix expression for a matrix parameter.
+
+To give a `ShaderFunction` an integer input, include its name in `parameters` and map that name to an integer constant's node ID in `integerParameters`. A call substitutes the caller's typed expression for that slot. Overload resolution requires matching width and signedness for integer parameters, preserving all 32 bits in every lane.

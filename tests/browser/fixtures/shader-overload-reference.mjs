@@ -1,5 +1,18 @@
 import { ShaderFunction, ShaderGraphBuilder } from "@fourjs/materials";
-import { Fn, overloadingFn, uv, vec2, vec4 } from "three/tsl";
+import {
+  countOneBits,
+  countTrailingZeros,
+  float,
+  Fn,
+  int,
+  ivec2,
+  overloadingFn,
+  uint,
+  unpack4xU8,
+  uv,
+  vec2,
+  vec4,
+} from "three/tsl";
 
 function referenceFunctions() {
   const scalar = Fn(([x]) => x.mul(0.5), { x: "float", return: "float" });
@@ -91,5 +104,63 @@ export function nativeOverloadColor(builder, conversions) {
     call(builder, v).swizzle("x"),
     call(builder, x, y),
     call(builder, x, v),
+  );
+}
+
+export function referenceIntegerOverload(gate) {
+  const call = overloadingFn([
+    Fn(([x]) => x.mul(0.125).add(0.5), { x: "float", return: "float" }),
+    Fn(([x]) => float(countOneBits(x)).div(32), { x: "int", return: "float" }),
+    Fn(([x]) => float(unpack4xU8(x).w).div(255), {
+      x: "uint",
+      return: "float",
+    }),
+    Fn(([x]) => float(countTrailingZeros(x).x).div(32), {
+      x: "ivec2",
+      return: "float",
+    }),
+  ]);
+  return vec4(
+    call(gate.add(uv().x)),
+    call(int(-2147483647)),
+    call(uint(0x80000001)),
+    call(ivec2(-256, 7)),
+  );
+}
+
+export function nativeIntegerOverload(b) {
+  function integerFunction(type, initial, body) {
+    const fn = new ShaderGraphBuilder();
+    const slot = fn.integer(type, initial);
+    const result = body(fn, slot);
+    fn.output.color = fn.constant([0, 0, 0, 1]);
+    return new ShaderFunction({
+      name: "integerFunction",
+      graph: fn.graph(),
+      parameters: ["x"],
+      integerParameters: { x: slot.nodeId },
+      result: result.nodeId,
+    });
+  }
+  const call = ShaderFunction.overload(
+    declaration("floatValue", ["float"], (x) => x.multiply(0.125).add(0.5)),
+    integerFunction("int", 0, (fn, x) =>
+      fn.packed("intToFloat", x.countOneBits()).divide(32),
+    ),
+    integerFunction("uint", 0, (fn, x) =>
+      fn
+        .packed("uvec4ToFloat", fn.packed("unpack4xU8", x))
+        .swizzle("w")
+        .divide(255),
+    ),
+    integerFunction("ivec2", [0, 0], (fn, x) =>
+      fn.packed("ivec2ToFloat", x.countTrailingZeros()).swizzle("x").divide(32),
+    ),
+  );
+  return b.vec4(
+    call(b, b.uniform("gate", "float").add(b.uv().swizzle("x"))),
+    call(b, b.integer("int", -2147483647)),
+    call(b, b.integer("uint", 0x80000001)),
+    call(b, b.integer("ivec2", [-256, 7])),
   );
 }
