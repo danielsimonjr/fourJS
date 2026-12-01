@@ -53,3 +53,11 @@ it("classifies G0 deposition, retraction and subsequent modal moves by extruder 
   ]);
   expect([...out.layers.z]).toEqual([0]);
 });
+
+it("parses caller-owned toolpath text with the configured geometry budget", async () => {
+  const text = "G0 X2\nG1 X3 E1";
+  expect(createGcodeLoader().parse(text)).toEqual(await read(text));
+  expect(() =>
+    createGcodeLoader({ maximumDecodedBytes: 59 }).parse(text),
+  ).toThrow(/maximumDecodedBytes/);
+});

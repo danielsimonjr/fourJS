@@ -438,3 +438,5 @@ The loader checks dimensions, component ranges, texel count and the decoded-byte
 allocating the image. `USE` retains shared image identity.
 
 MaterialX loaders also accept stored or DEFLATE-compressed `.mtlx.zip` packages with one material document. `asset.documentPath` identifies that document. A packaged `MaterialXImage` exposes its member path in `url` and caches a lazy `readBytes()` promise for the image. External images retain their ordinary URL. Package entries, XML and images share the loader's cumulative decoded-byte allowance.
+
+The configured STL and G-code loaders also expose synchronous parsing. Pass decoded STL text or an ASCII or binary `ArrayBuffer` to `createStlLoader().parse(buffer)`, or decoded toolpath text to `createGcodeLoader().parse(text)`. Both apply the configured geometry allocation limit.

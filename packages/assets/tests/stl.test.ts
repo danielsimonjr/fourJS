@@ -131,3 +131,18 @@ describe("createStlLoader", () => {
     expect(empty.positions).toHaveLength(0);
   });
 });
+
+it("parses caller-owned binary and ASCII STL with configured byte limits", async () => {
+  expect(createStlLoader().parse(solid)).toEqual(
+    await createStlLoader().load(new Response(solid), "ascii.stl"),
+  );
+  for (const data of [coloredFile(), new TextEncoder().encode(solid).buffer]) {
+    const loader = createStlLoader({ maximumBytes: data.byteLength });
+    expect(loader.parse(data)).toEqual(
+      await loader.load(new Response(data), "mesh.stl"),
+    );
+    expect(() =>
+      createStlLoader({ maximumBytes: data.byteLength - 1 }).parse(data),
+    ).toThrow(/maximumBytes/);
+  }
+});

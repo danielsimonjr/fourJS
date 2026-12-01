@@ -110,10 +110,56 @@ function visit(text: string, segment: Segment): void {
 /** Loads linear G-code toolpaths as geometry streams for display. */
 export function createGcodeLoader(
   options: MeshLoaderOptions = {},
-): AssetLoader<GcodeAsset> {
+): AssetLoader<GcodeAsset> & {
+  /** Parses in-memory linear G-code with the configured output limits. */
+  parse(text: string): GcodeAsset;
+} {
   const settings = meshLoaderSettings(options, "G-code");
+  function parse(text: string): GcodeAsset {
+    const counts = [0, 0];
+    let layers = 0,
+      lastZ: number | undefined;
+    visit(text, (extrusion, _a, b) => {
+      if (extrusion && lastZ !== b[2]) {
+        layers++;
+        lastZ = b[2];
+      }
+      counts[Number(extrusion)] += 6;
+      if (
+        (counts[0] + counts[1]) * 4 + layers * 12 >
+        settings.maximumDecodedBytes
+      )
+        invalid("G-code exceeds maximumDecodedBytes.");
+    });
+    const streams = counts.map((n) => new Float32Array(n)),
+      cursors = [0, 0];
+    const z = new Float32Array(layers),
+      travelStart = new Uint32Array(layers),
+      extrusionStart = new Uint32Array(layers);
+    lastZ = undefined;
+    let layer = 0;
+    visit(text, (extrusion, a, b) => {
+      if (extrusion && lastZ !== b[2]) {
+        z[layer] = b[2];
+        travelStart[layer] = layer ? cursors[0] / 3 : 0;
+        extrusionStart[layer] = cursors[1] / 3;
+        layer++;
+        lastZ = b[2];
+      }
+      const kind = Number(extrusion),
+        stream = streams[kind];
+      for (const point of [a, b])
+        for (let c = 0; c < 3; c++) stream[cursors[kind]++] = point[c];
+    });
+    return {
+      layers: { z, travelStart, extrusionStart },
+      travel: { mode: "lines", positions: streams[0] },
+      extrusion: { mode: "lines", positions: streams[1] },
+    };
+  }
   return {
     name: "gcode",
+    parse,
     async load(response) {
       const bytes = await readBoundedBytes(
         response,
@@ -126,47 +172,7 @@ export function createGcodeLoader(
           "ASSET_LOAD_FAILED",
           "G-code needs a text decoder.",
         );
-      const text = settings.decode(bytes);
-      const counts = [0, 0];
-      let layers = 0,
-        lastZ: number | undefined;
-      visit(text, (extrusion, _a, b) => {
-        if (extrusion && lastZ !== b[2]) {
-          layers++;
-          lastZ = b[2];
-        }
-        counts[Number(extrusion)] += 6;
-        if (
-          (counts[0] + counts[1]) * 4 + layers * 12 >
-          settings.maximumDecodedBytes
-        )
-          invalid("G-code exceeds maximumDecodedBytes.");
-      });
-      const streams = counts.map((n) => new Float32Array(n)),
-        cursors = [0, 0];
-      const z = new Float32Array(layers),
-        travelStart = new Uint32Array(layers),
-        extrusionStart = new Uint32Array(layers);
-      lastZ = undefined;
-      let layer = 0;
-      visit(text, (extrusion, a, b) => {
-        if (extrusion && lastZ !== b[2]) {
-          z[layer] = b[2];
-          travelStart[layer] = layer ? cursors[0] / 3 : 0;
-          extrusionStart[layer] = cursors[1] / 3;
-          layer++;
-          lastZ = b[2];
-        }
-        const kind = Number(extrusion),
-          stream = streams[kind];
-        for (const point of [a, b])
-          for (let c = 0; c < 3; c++) stream[cursors[kind]++] = point[c];
-      });
-      return {
-        layers: { z, travelStart, extrusionStart },
-        travel: { mode: "lines", positions: streams[0] },
-        extrusion: { mode: "lines", positions: streams[1] },
-      };
+      return parse(settings.decode(bytes));
     },
   };
 }
