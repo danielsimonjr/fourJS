@@ -24,7 +24,6 @@ export type {
   MaterialSide,
 } from "./material.js";
 export { Material, resolveMaterialSide } from "./material.js";
-export { ShaderVariable } from "./shader-variable.js";
 export type { NodeMaterialOptions } from "./node-material.js";
 export { NodeMaterial } from "./node-material.js";
 export type {
@@ -34,6 +33,7 @@ export type {
 export {
   NodeMaterialBuilder,
   ShaderExpression,
+  ShaderVariable,
   ShaderGraphBuilder,
   ShaderGraphOutput,
 } from "./node-material-builder.js";
