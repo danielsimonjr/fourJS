@@ -204,6 +204,10 @@ export {
   vogelDiskSample,
 } from "./shader-uv.js";
 export {
+  shaderBillboard,
+  type ShaderBillboardOptions,
+} from "./shader-billboard.js";
+export {
   shaderParabola,
   shaderGain,
   shaderPowerCurve,

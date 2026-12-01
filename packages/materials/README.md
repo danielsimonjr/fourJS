@@ -211,6 +211,8 @@ Use `builder.withDefaultTextureUv(uv, build)` to override omitted coordinates fo
 
 Use `builder.gatherTexture(name, uv, channel)` in a surface fragment shader to read one channel from the four texels surrounding a normalized coordinate. The result follows GPU gather order: upper left, upper right, lower right, lower left in native Y-up texture space. The channel defaults to red; valid channels are 0 through 3. Sampler wrapping applies at the edges.
 
+Assign `builder.output.clipPosition = shaderBillboard(builder, options)` to orient geometry towards the active camera. By default the horizontal axis faces the camera and the vertical axis follows the mesh. Set `vertical: true` to face both axes towards the view, or `horizontalRotation: true` to rotate around world Y towards the eye. Supply `position` to override the billboard’s center in world space. The helper uses each mesh’s current model matrix, including nonuniform scale.
+
 Use `shaderScreenPosition` and `shaderScreenPositionFromClip` for top-left screen coordinates. Pass those coordinates, the sampled depth, the inverse projection matrix, and the camera’s depth range to `shaderViewPosition` to reconstruct a view-space point.
 
 Use `shaderNormalFromDepth(builder, topLeftUv, depthSampler, inverseProjection, range)` to reconstruct a signed view-space normal from nine depth texels. It selects the horizontal and vertical depth slopes that agree best with the center sample and treats off-image neighbors as zero-valued depth texels. For a screen graph, pass `"sourceDepth"` and enable the pass’s depth binding. `shaderIsBackgroundDepth(builder, depth, range)` yields a numeric predicate at or past the far clear value, including reversed depth.
