@@ -8,6 +8,38 @@ import { build } from "vite";
 import { loadProbe } from "./cube-background-check.js";
 
 export function registerTextureUploadTest(): void {
+  test("indexed uniform arrays match r187 across two uploads and all scalar, vector, color and square matrix shapes", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "uniform-array-page.mjs",
+      "[data-uniform-array='ready']",
+    );
+    const rows = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            uniformArrayProbe(gpu: boolean): Promise<
+              {
+                type: string;
+                phase: number;
+                actual: number[];
+                expected: number[];
+              }[]
+            >;
+          }
+        ).uniformArrayProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(rows).toHaveLength(32);
+    for (const { type, phase, actual, expected } of rows)
+      expect(actual, type + " phase " + phase).toEqual(expected);
+    const first = rows.find((row) => row.type === "uint" && row.phase === 0);
+    expect(first?.actual).toEqual([
+      255, 255, 255, 255, 19, 208, 186, 127, 1, 0, 0, 1, 1, 0, 0, 128,
+    ]);
+  });
   test("HTML mesh texture and interactive controls match r187", async ({
     page,
   }, info) => {

@@ -749,6 +749,18 @@ export class ShaderGraphBuilder {
     return this.push({ kind: "uniform", type, name });
   }
 
+  /** Reads a fixed table of like-typed shader values at a runtime index, truncated and clamped to its bounds. */
+  arrayElement(
+    elements: readonly ShaderExpression[],
+    index: ShaderOperand,
+  ): ShaderExpression {
+    return this.push({
+      kind: "arrayElement",
+      elements: elements.map((value) => this.own(value).nodeId),
+      index: this.expression(index).nodeId,
+    });
+  }
+
   /**
    * A vertex attribute (§60 "vertex attributes") — R-19's four fixed streams
    * in a `"surface"` graph; in a `"screen"` graph only `"uv"`, the pass's own

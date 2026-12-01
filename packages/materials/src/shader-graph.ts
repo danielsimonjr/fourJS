@@ -302,6 +302,11 @@ export type ShaderNode =
       readonly type: ShaderValueType;
       readonly source: ShaderNodeId;
     }
+  | {
+      readonly kind: "arrayElement";
+      readonly elements: readonly ShaderNodeId[];
+      readonly index: ShaderNodeId;
+    }
   | { readonly kind: "interpolate"; readonly source: ShaderNodeId }
   | {
       readonly kind: "compose";
@@ -672,6 +677,10 @@ export function forEachShaderNodeReference(
       if (node.level !== undefined) visit(node.level);
       if (node.bias !== undefined) visit(node.bias);
       if (node.grad) for (const id of node.grad) visit(id);
+      return;
+    case "arrayElement":
+      visit(node.index);
+      for (const element of node.elements) visit(element);
       return;
     case "compose":
       for (const part of node.parts) {
@@ -1260,6 +1269,25 @@ function analyzeGraph(
         break;
       case "time": {
         types.push("float");
+        break;
+      }
+      case "arrayElement": {
+        requireReference(node.index, index, "array index");
+        if (
+          types[node.index] !== "float" ||
+          node.elements.length === 0 ||
+          node.elements.length > MAX_SHADER_GRAPH_NODES
+        )
+          refuse(
+            index,
+            "array access needs a scalar index and a nonempty bounded table",
+          );
+        for (const element of node.elements) {
+          requireReference(element, index, "array element");
+          if (types[element] !== types[node.elements[0]])
+            refuse(index, "array elements require matching types");
+        }
+        types.push(types[node.elements[0]]);
         break;
       }
       case "compose": {
@@ -1894,6 +1922,8 @@ export function freezeShaderGraph(graph: ShaderGraph): ShaderGraph {
   for (const node of graph.nodes) {
     if (node.kind === "constant") {
       Object.freeze(node.value);
+    } else if (node.kind === "arrayElement") {
+      Object.freeze(node.elements);
     } else if (node.kind === "compose") {
       Object.freeze(node.parts);
     } else if (node.kind === "ternary") {
