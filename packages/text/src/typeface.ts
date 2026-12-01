@@ -60,6 +60,8 @@ function parseOutline(value: unknown): Command[] {
   let i = 0;
   while (i < tokens.length) {
     const op = tokens[i++];
+    // OpenType outlines may explicitly close a contour; paths close each one at the next move or glyph end.
+    if (op === "z" && commands.length) continue;
     const count =
       op === "m" || op === "l" ? 2 : op === "q" ? 4 : op === "b" ? 6 : 0;
     if (
