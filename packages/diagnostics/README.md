@@ -16,9 +16,9 @@ Implements §33–34 (checksums, snapshots, replay) and the data side of §41/§
 - **§83/§85 development warnings and validation** — the opt-in, caller-driven family: `auditFrameAllocations`, `auditResourceLeaks` / `auditFinalizedLeaks`, the disposal tracker (`trackDisposable` / `trackedDisposableId` / `disposeTracked` / `reportFinalized` / `resetLeakRegistry`), the assertions (`assertFinite`, `assertFiniteVec3`, `assertNoSceneGraphCycle`), the scene validators (`validateSceneNode` / `validateSceneSubtree`) and the numerical-stability warnings (`warnCoordinateEnvelope`, `warnUnstableScale`, `warnSingularScale`, `warnImpossibleMass`, `warnImpossibleInertia`, `warnVersionMismatch`). Every one of them returns its production no-op without touching its arguments when `DEV` is `false`.
 - **Rollback** — `RollbackBuffer`, the §34 state ring the replay path rewinds through.
 
-## Staged / not yet implemented
+## Debug-draw availability
 
-Read the exported `DEBUG_DRAW_STAGED` list for dated, per-item reasons: joint-anchor/constraint visualization and applied-force vectors are staged. (Center-of-mass display landed 2026-08-04 and per-segment-colored drawing 2026-08-07; both entries are gone from the list.) Replay compatibility checks compare adapter name/version only — world _configuration_ mismatches are not refused.
+The exported `DEBUG_DRAW_STAGED` list is empty. Centre-of-mass markers, per-segment colours, joint anchors and applied force vectors are available. Snapshot restores compare adapter identity and version and, when recorded, world configuration. Replay files carry adapter identity and version.
 
 _Corrected 2026-09-19 (dogfood cycle 9): this paragraph ended "The §84 `app.stats.*` overlay surface is not implemented." It shipped on 2026-08-08 with the dev/production build split. `Application.stats` is a `FrameStats | null` — `null` unless `new Application({ stats: true })` asked for it, and always `null` in a production build, so a program reading `app.stats?.drawCalls` compiles and runs in both. Measured from a consumer seat in Chrome against the staged, packed, installed packages: `app.stats.drawCalls` was **4** and `app.stats.triangles` **4620** for a four-draw scene. What is genuinely absent is a **drawn** overlay widget; the numbers are there._
 

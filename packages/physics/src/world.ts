@@ -3804,6 +3804,12 @@ export class PhysicsWorld {
     adapter.resetForces(handle);
     if (!isZero(commands.force)) {
       adapter.applyForce(handle, commands.force);
+      this.#appliedForces?.recordCenter(
+        registration.id,
+        handle,
+        commands.force,
+        adapter,
+      );
     }
     if (!isZero(commands.torque)) {
       adapter.applyTorque(handle, commands.torque);
@@ -3811,6 +3817,12 @@ export class PhysicsWorld {
     for (let i = 0; i < commands.pointForceCount; i += 1) {
       const load = commands.pointForces[i];
       adapter.applyForceAtPoint(handle, load.value, load.point);
+      if (this.#appliedForces && !isZero(load.value))
+        this.#appliedForces.recordPoint(
+          registration.id,
+          load.point,
+          load.value,
+        );
     }
     if (!isZero(commands.impulse)) {
       adapter.applyImpulse(handle, commands.impulse);
@@ -3827,7 +3839,6 @@ export class PhysicsWorld {
     } else if (commands.sleepCommand === "sleep") {
       adapter.sleepBody(handle);
     }
-    this.#appliedForces?.record(registration.id, handle, commands, adapter);
     clearRigidBodyCommands(body);
   }
 

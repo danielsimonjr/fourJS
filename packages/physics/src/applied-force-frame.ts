@@ -1,6 +1,5 @@
 import { Vector3 } from "@fourjs/math";
 import type { SolverBodyAccess } from "./body-access.js";
-import type { RigidBodyCommands } from "./rigid-body.js";
 import type { PhysicsBodyHandle } from "./types.js";
 
 /** Opt-in, reusable records of world-space linear force commands submitted during a fixed step. */
@@ -21,23 +20,18 @@ export class AppliedForceFrame {
     this.#published = this.#count;
   }
 
-  /** Copies accepted linear commands before their per-step storage is cleared. */
-  record(
+  /** Records a centre force at its solver-space application point, before integration. */
+  recordCenter(
     id: number,
     handle: PhysicsBodyHandle,
-    commands: RigidBodyCommands,
+    force: Vector3,
     adapter: SolverBodyAccess,
   ): void {
-    if (commands.force.lengthSq() !== 0) {
-      adapter.getBodyCenterOfMass(handle, this.#center);
-      this.#append(id, this.#center, commands.force);
-    }
-    for (let i = 0; i < commands.pointForceCount; i++) {
-      const load = commands.pointForces[i];
-      if (load.value.lengthSq() !== 0) this.#append(id, load.point, load.value);
-    }
+    adapter.getBodyCenterOfMass(handle, this.#center);
+    this.recordPoint(id, this.#center, force);
   }
-  #append(id: number, point: Vector3, force: Vector3): void {
+  /** Copies an accepted nonzero point force into a reusable slot. */
+  recordPoint(id: number, point: Vector3, force: Vector3): void {
     const i = this.#count++;
     const row =
       this.#rows[i] ??

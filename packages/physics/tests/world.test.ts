@@ -1832,6 +1832,10 @@ it("retains submitted nonzero linear loads until the next fixed step without wak
       expect(rows[1]).toEqual([3, 1, 0, -1, 4, 0]);
     }
     expect(center).toHaveBeenCalledTimes(2);
+    body.applyForce(new Vector3(1e-200, 0, 0));
+    world.step(1 / 60);
+    expect(read()[0][3]).toBe(1e-200);
+
     world.removeBody(node);
     expect(read()).toEqual([]);
     world.captureAppliedForces = false;
