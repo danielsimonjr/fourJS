@@ -1,0 +1,39 @@
+import { expect, it } from "vitest";
+import {
+  ShaderGraphBuilder,
+  shaderScreenPosition,
+  shaderScreenPositionFromClip,
+  shaderViewPosition,
+} from "../src/index.js";
+import type { DepthRange } from "@fourjs/math";
+
+it("projects a view point through the same graph as an explicit clip position", () => {
+  function graph(explicit: boolean) {
+    const b = new ShaderGraphBuilder("screen");
+    const point = b.uniform("point", "vec3"),
+      matrix = b.uniform("projection", "mat4");
+    const uv = explicit
+      ? shaderScreenPositionFromClip(b, matrix.multiply(b.vec4(point, 1)))
+      : shaderScreenPosition(b, point, matrix);
+    b.output.color = b.vec4(uv, 0, 1);
+    return b.graph();
+  }
+  expect(graph(false)).toEqual(graph(true));
+});
+
+it("reconstructs reversed depth using the supplied reversed projection and zero-to-one clip space", () => {
+  function graph(range: DepthRange) {
+    const b = new ShaderGraphBuilder("screen");
+    const p = shaderViewPosition(
+      b,
+      b.uniform("uvIn", "vec2"),
+      b.uniform("depth", "float"),
+      b.uniform("inverseProjection", "mat4"),
+      range,
+    );
+    b.output.color = b.vec4(p, 1);
+    return b.graph();
+  }
+  expect(graph("reversed-zero-to-one")).toEqual(graph("zero-to-one"));
+  expect(graph("negative-one-to-one")).not.toEqual(graph("zero-to-one"));
+});

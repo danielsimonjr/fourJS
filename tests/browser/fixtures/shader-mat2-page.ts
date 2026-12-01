@@ -9,6 +9,7 @@ import {
   shaderSaturation,
   shaderVibrance,
   shaderHue,
+  shaderTriangleNoise3d,
   shaderPosterize,
   shaderCdl,
   rotateShaderUv,
@@ -19,6 +20,9 @@ import {
   equirectShaderDirection,
   shaderParabola,
   shaderGain,
+  shaderScreenPositionFromClip,
+  shaderScreenPosition,
+  shaderViewPosition,
   shaderPowerCurve,
   shaderSinc,
   blendShaderColors,
@@ -48,6 +52,10 @@ import {
   blendScreen,
   blendOverlay,
   blendColor,
+  getScreenPositionFromClip,
+  getScreenPosition,
+  getViewPosition,
+  mat4,
   packNormalToRGB,
   unpackRGBToNormal,
   unpackNormal,
@@ -58,6 +66,7 @@ import {
   oscSquare,
   oscTriangle,
   oscSawtooth,
+  triNoise3D,
   grayscale,
   saturation,
   vibrance,
@@ -125,6 +134,27 @@ import {
   float,
 } from "three/tsl";
 
+// Column-major invertible projective transform with nonconstant W.
+const probeProjection = new THREE.Matrix4().set(
+  1.2,
+  0,
+  0,
+  0.15,
+  0,
+  0.8,
+  0,
+  -0.12,
+  0,
+  0,
+  1.1,
+  0.1,
+  0,
+  0,
+  0.25,
+  1,
+);
+const inverseProbeProjection = probeProjection.clone().invert();
+
 function isRotationOrder(value: unknown): value is THREE.EulerOrder {
   return ["XYZ", "XZY", "YXZ", "YZX", "ZXY", "ZYX"].includes(String(value));
 }
@@ -143,10 +173,13 @@ async function probe(
   gpu: boolean,
   runtimeSelect:
     | boolean
+    | "project"
+    | "unproject"
     | "disk-sampling"
     | "logical"
     | "reduction"
     | "relational"
+    | "triangle-noise"
     | "range"
     | "packing"
     | "plane-rotation"
@@ -217,6 +250,21 @@ async function probe(
     );
     mat.fragmentNode = vec4(pick, blue, alpha);
   }
+  if (runtimeSelect === "project" || runtimeSelect === "unproject") {
+    const x = uv().x,
+      y = gate.mul(0.125).add(0.5);
+    const point = vec3(x.sub(0.5), y.sub(0.5), x.mul(0.6));
+    if (runtimeSelect === "project") {
+      const projection = mat4(probeProjection);
+      mat.fragmentNode = vec4(
+        getScreenPosition(point, projection),
+        getScreenPositionFromClip(projection.mul(vec4(point, 1))),
+      );
+    } else {
+      const view = getViewPosition(vec2(x, y), x, mat4(inverseProbeProjection));
+      mat.fragmentNode = vec4(view.mul(0.25).add(0.5), 1);
+    }
+  }
   if (runtimeSelect === "logical") {
     const a = uv().x.lessThan(0.5),
       b = gate.notEqual(0);
@@ -255,6 +303,12 @@ async function probe(
       eq.add(ne.mul(8)).div(64),
       vec3(a.lessThan(0)).dot(weights).div(8),
     );
+  }
+  if (runtimeSelect === "triangle-noise") {
+    const x = uv().x.mul(2).sub(1),
+      p = vec3(x, x.mul(0.7), gate.sub(0.375));
+    const value = triNoise3D(p, x.mul(3), gate.add(2));
+    mat.fragmentNode = vec4(vec3(value), 1);
   }
   if (runtimeSelect === "range") {
     const x = uv().x.add(gate.mul(0.125));
@@ -565,6 +619,30 @@ async function probe(
           .choose(1, x.compare(">", 0.625).choose(0.75, 0.25));
         b.output.color = b.vec4(pick, blue, alpha);
       }
+      if (runtimeSelect === "project" || runtimeSelect === "unproject") {
+        const x = b.uv().swizzle("x"),
+          y = b.uniform("gate", "float").multiply(0.125).add(0.5);
+        const point = b.vec3(x.subtract(0.5), y.subtract(0.5), x.multiply(0.6));
+        if (runtimeSelect === "project") {
+          const projection = b.constant(probeProjection.elements);
+          b.output.color = b.vec4(
+            shaderScreenPosition(b, point, projection),
+            shaderScreenPositionFromClip(
+              b,
+              projection.multiply(b.vec4(point, 1)),
+            ),
+          );
+        } else {
+          const view = shaderViewPosition(
+            b,
+            b.vec2(x, y),
+            x,
+            inverseProbeProjection.elements,
+            gpu ? "zero-to-one" : "negative-one-to-one",
+          );
+          b.output.color = b.vec4(view.multiply(0.25).add(0.5), 1);
+        }
+      }
       if (runtimeSelect === "logical") {
         const a = b.uv().swizzle("x").compare("<", 0.5);
         const flag = b.uniform("gate", "float");
@@ -597,6 +675,13 @@ async function probe(
           bits("==").add(bits("!=").multiply(8)).divide(64),
           a.compareComponents("<", 0).dot([1, 2, 4]).divide(8),
         );
+      }
+      if (runtimeSelect === "triangle-noise") {
+        const x = b.uv().swizzle("x").multiply(2).subtract(1),
+          g = b.uniform("gate", "float");
+        const p = b.vec3(x, x.multiply(0.7), g.subtract(0.375));
+        const value = shaderTriangleNoise3d(b, p, x.multiply(3), g.add(2));
+        b.output.color = b.vec4(value, value, value, 1);
       }
       if (runtimeSelect === "range") {
         const x = b
