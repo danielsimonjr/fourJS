@@ -1,7 +1,12 @@
 export * from "@fourjs/diagnostics";
 export {
+  ConsoleInspector,
+  type InspectorLogLevel,
+} from "./inspector-console.js";
+export {
   ParameterInspector,
   type ParameterElement,
+  type InspectorControl,
   type InspectorRange,
 } from "./inspector-parameters.js";
 export {
