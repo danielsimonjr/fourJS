@@ -177,7 +177,8 @@ export function parseThreeMaterial(
     depth = type === "MeshDepthMaterial",
     distance = type === "MeshDistanceMaterial",
     toon = type === "MeshToonMaterial",
-    normal = type === "MeshNormalMaterial",
+    normalNode = type === "MeshNormalNodeMaterial",
+    normal = normalNode || type === "MeshNormalMaterial",
     matcap = type === "MeshMatcapMaterial",
     physical = type === "MeshPhysicalMaterial";
   if (
@@ -400,6 +401,11 @@ export function parseThreeMaterial(
     };
   }
   if (normal) {
+    if (
+      normalNode &&
+      Object.keys(record(get("inputNodes", {}), "inputNodes")).length
+    )
+      fail("normal node inputs");
     const surfaceMaps = readSurfaceMaps();
     if (fields.size || config.map || alpha || alphaHash || vertexColors)
       fail("normal material " + [...fields].join(", "));
@@ -409,6 +415,7 @@ export function parseThreeMaterial(
       userData,
       material: createNormalMaterial({
         ...state,
+        packedColorSpace: normalNode ? "srgb" : "linear",
         ...surfaceMaps,
         normalMapTransform: transforms.normalMap,
         bumpMapTransform: transforms.bumpMap,

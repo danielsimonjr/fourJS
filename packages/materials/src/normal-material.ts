@@ -15,6 +15,8 @@ import type { MaterialTexture } from "./texture.js";
 export interface NormalMaterialOptions
   extends MaterialOptions, GraphDisplacementOptions, SurfaceNormalMaps {
   flatShading?: boolean;
+  /** Interpret packed normal RGB as sRGB before writing linear color, as in r187 MeshNormalNodeMaterial. */
+  packedColorSpace?: "linear" | "srgb";
 }
 
 /** Encodes normalized camera-space normals as linear RGB using the r187 MeshNormalMaterial convention. */
@@ -22,6 +24,7 @@ export function createNormalMaterial(
   options: NormalMaterialOptions = {},
 ): NodeMaterial {
   const {
+    packedColorSpace = "linear",
     flatShading,
     normalMap,
     normalSpace,
@@ -91,7 +94,16 @@ export function createNormalMaterial(
       state.blendMode === "source-over")
   )
     b.alphaDiscard = { opaque: true };
-  b.output.color = b.vec4(viewNormal.multiply(0.5).add(0.5), 1);
+  let packed = viewNormal.multiply(0.5).add(0.5);
+  if (packedColorSpace === "srgb") {
+    const low = packed.multiply(0.0773993808),
+      high = packed.multiply(0.9478672986).add(0.0521327014).pow(2.4);
+    packed = low.mix(
+      high,
+      b.constant([0.04045, 0.04045, 0.04045]).step(packed),
+    );
+  }
+  b.output.color = b.vec4(packed, 1);
   return b.build({
     ...state,
     textures,
