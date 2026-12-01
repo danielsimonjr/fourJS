@@ -114,7 +114,6 @@ import type { RenderItem } from "@fourjs/render";
 import { warnDisposedInUse } from "@fourjs/render";
 
 import {
-  GPU_SHADER_STAGE,
   GPU_TEXTURE_USAGE,
   type GpuBindGroup,
   type GpuBindGroupLayout,
@@ -625,21 +624,11 @@ export class WgpuTextureCache {
     const key = viewDimension + ":" + sampleType;
     let layout = this.#layouts.get(key);
     if (layout === undefined) {
-      layout = this.#device.createBindGroupLayout({
-        label: `fourJS:map:${viewDimension}`,
-        entries: [
-          {
-            binding: MAP_TEXTURE_BINDING,
-            visibility: GPU_SHADER_STAGE.FRAGMENT,
-            texture: { sampleType, viewDimension },
-          },
-          {
-            binding: MAP_SAMPLER_BINDING,
-            visibility: GPU_SHADER_STAGE.FRAGMENT,
-            sampler: { type: "filtering" },
-          },
-        ],
-      });
+      layout = createTextureBindGroupLayout(
+        this.#device,
+        viewDimension,
+        sampleType,
+      );
       this.#layouts.set(key, layout);
     }
     return layout;

@@ -240,6 +240,11 @@ export {
   readbackBytesPerRow,
 } from "./wgpu-readback.js";
 export type {
+  StorageTextureFormat,
+  StorageTextureOptions,
+  WgpuStorageTexture,
+} from "./wgpu-storage-texture.js";
+export type {
   ComputeBinding,
   ComputeBindingAccess,
   ComputeBufferOptions,

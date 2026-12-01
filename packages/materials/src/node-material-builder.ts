@@ -983,8 +983,8 @@ export class ShaderGraphBuilder {
     return this.sampler(name, uv, texture.dimension);
   }
 
-  /** Loads one exact RGBA8 signed or unsigned texel using 2D pixel coordinates.
-   * Coordinates truncate toward zero and clamp to the texture. Values enter the graph unnormalized.
+  /** Loads a signed or unsigned integer texel using 2D pixel coordinates.
+   * Coordinates truncate toward zero and clamp to the texture. Values enter the float graph unnormalized.
    */
   integerTexel(
     texture: MaterialTexture,
@@ -993,7 +993,7 @@ export class ShaderGraphBuilder {
     const integer = integerSampleType(texture.format);
     if (!integer)
       throw new RangeError(
-        "integerTexel requires rgba8sint or rgba8uint storage.",
+        "integerTexel requires a supported signed or unsigned integer texture format.",
       );
     const name = "texture" + String(this.#textureCount++);
     this.collectedTextures[name] = texture;

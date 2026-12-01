@@ -176,14 +176,19 @@ export const MAP_SAMPLER_BINDING = 1;
  */
 export function createTextureBindGroupLayout(
   device: GpuDevice,
+  viewDimension = "2d",
+  sampleType = "float",
 ): GpuBindGroupLayout {
   return device.createBindGroupLayout({
-    label: "fourJS:map",
+    label:
+      viewDimension === "2d" && sampleType === "float"
+        ? "fourJS:map"
+        : `fourJS:map:${viewDimension}`,
     entries: [
       {
         binding: MAP_TEXTURE_BINDING,
         visibility: GPU_SHADER_STAGE.FRAGMENT,
-        texture: { sampleType: "float", viewDimension: "2d" },
+        texture: { sampleType, viewDimension },
       },
       {
         binding: MAP_SAMPLER_BINDING,

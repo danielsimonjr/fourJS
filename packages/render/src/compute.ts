@@ -92,6 +92,26 @@ export interface ComputeBinding {
   readonly access?: ComputeBindingAccess;
 }
 
+/** A device-owned two- or three-dimensional image available to a compute kernel. */
+export interface ComputeStorageTexture {
+  /** Identifies a storage image without requiring a renderer-specific import. */
+  readonly isStorageTexture: true;
+  /** Whether the owner has released the image. */
+  readonly disposed: boolean;
+  /** Releases the image and the memory backing its texels. */
+  dispose(): void;
+}
+
+/** A typed storage-image binding. Write-only is the default access mode. */
+export interface ComputeTextureBinding {
+  /** Live storage image from the dispatching device. */
+  readonly texture: ComputeStorageTexture;
+  /** Mip to bind as the single storage view. Defaults to the base level. */
+  readonly mipLevel?: number;
+  /** Must match the WGSL storage texture declaration. */
+  readonly access?: "read-only" | "write-only" | "read-write";
+}
+
 /** A direct workgroup grid or three GPU-written uint32 counts at an aligned byte offset. */
 export type ComputeWorkgroups =
   | readonly [number, number, number]
@@ -126,8 +146,10 @@ export interface ComputePassDescriptor {
    * A zero count along any axis is a no-op.
    */
   readonly workgroups: ComputeWorkgroups;
-  /** The storage buffers, in binding order. A bare buffer binds read-write. */
-  readonly bindings: readonly (ComputeBuffer | ComputeBinding)[];
+  /** The storage buffers and textures, in binding order. A bare buffer binds read-write. */
+  readonly bindings: readonly (
+    ComputeBuffer | ComputeBinding | ComputeTextureBinding
+  )[];
 }
 
 /**

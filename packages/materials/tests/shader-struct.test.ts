@@ -15,15 +15,13 @@ it("matches r187 struct layouts for every pair of numeric field types", () => {
       const layout = new ShaderStructType(fields);
       const upstream = new StructTypeNode(fields);
       expect(layout.byteStride).toBe(4 * upstream.getLength());
+      let byteOffset = 0;
       for (const member of layout.members) {
-        expect(
-          member.byteOffset %
-            (4 * (NodeUtils.getAlignmentFromType(member.type) ?? 0)),
-        ).toBe(0);
-        expect(
-          4 * (NodeUtils.getMemoryLengthFromType(member.type) ?? 0) +
-            member.byteOffset,
-        ).toBeLessThanOrEqual(layout.byteStride);
+        const alignment =
+          4 * (NodeUtils.getAlignmentFromType(member.type) ?? 0);
+        byteOffset = Math.ceil(byteOffset / alignment) * alignment;
+        expect(member.byteOffset).toBe(byteOffset);
+        byteOffset += 4 * (NodeUtils.getMemoryLengthFromType(member.type) ?? 0);
       }
     }
 });

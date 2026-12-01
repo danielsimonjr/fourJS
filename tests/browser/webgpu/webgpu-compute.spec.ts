@@ -212,3 +212,94 @@ for (const batch of [false, true]) {
     }
   });
 }
+
+test("writes, loads and samples storage images and volumes like r187", async ({
+  page,
+}) => {
+  await loadProbe(
+    page,
+    "storage-image-page.mjs",
+    "[data-storage-image='ready']",
+  );
+  const rows = await page.evaluate(() =>
+    (
+      window as unknown as {
+        storageImageProbe(): Promise<
+          {
+            depth: number;
+            mipLevel: number;
+            untouchedBase: boolean;
+            actual: number[];
+            expected: number[];
+            direct: number[];
+            pixel: number[];
+          }[]
+        >;
+      }
+    ).storageImageProbe(),
+  );
+  expect(rows.map((r) => [r.depth, r.mipLevel])).toEqual([
+    [1, 0],
+    [1, 1],
+    [2, 0],
+    [2, 1],
+  ]);
+  for (const {
+    depth,
+    actual,
+    expected,
+    direct,
+    pixel,
+    untouchedBase,
+  } of rows) {
+    expect(untouchedBase).toBe(true);
+    const pattern = Array.from({ length: 15 * depth }, (_, i) => [
+      i + 1,
+      (Math.floor(i / 5) % 3) * 31,
+      Math.floor(i / 15) * 103,
+      255,
+    ]).flat();
+    expect(expected).toEqual(pattern);
+    expect(actual).toEqual(expected);
+    expect(direct).toEqual(expected);
+    expect(pixel).toEqual(expected.slice(-4));
+  }
+});
+
+test("shares updated unsigned storage texels across lanes with a texture barrier like r187", async ({
+  page,
+}) => {
+  await loadProbe(
+    page,
+    "storage-image-page.mjs",
+    "[data-storage-image='ready']",
+  );
+  const { results: rows, byteFormats } = await page.evaluate(() =>
+    (
+      window as unknown as {
+        storageIntegerProbe(): Promise<{
+          results: {
+            actual: number[];
+            expected: number[];
+            neighbors: number[];
+          }[];
+          byteFormats: number[][];
+        }>;
+      }
+    ).storageIntegerProbe(),
+  );
+  expect(byteFormats).toEqual([
+    [255, 128, 1, 0],
+    [128, 255, 0, 127],
+  ]);
+  expect(rows).toHaveLength(3);
+  let previous = Array<number>(6).fill(0);
+  for (const { actual, expected, neighbors } of rows) {
+    previous = previous.map((n, i) => (Math.imul(n, 3) + 0x81000001 + i) >>> 0);
+    expect(actual).toEqual(previous);
+    expect(expected).toEqual(
+      previous.map((_, i) => previous[Math.floor(i / 3) * 3 + ((i + 1) % 3)]),
+    );
+    expect(neighbors).toEqual(expected);
+  }
+});

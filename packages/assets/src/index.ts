@@ -463,6 +463,8 @@ export type {
 export {
   createUltraHdrLoader,
   type UltraHdrImage,
+  type UltraHdrFloatImage,
+  type UltraHdrLoader,
   type UltraHdrLoaderOptions,
 } from "./ultra-hdr.js";
 
