@@ -225,3 +225,17 @@ it("requires loop-local exits and preserves lexical boundaries across helper cal
     ).toThrow(/requires a loop/);
   }
 });
+
+it("retains vector hyperbolic operations in serialized graph data", () => {
+  for (const op of ["sinh", "cosh", "tanh", "asinh", "acosh", "atanh"]) {
+    const graph = transpileGlsl(
+      `vec4 shade(vec2 uv){return vec4(${op}(uv),0.,1.);}`,
+    );
+    expect(graph.nodes).toContainEqual(
+      expect.objectContaining({ kind: "unary", op }),
+    );
+    expect(() =>
+      analyzeShaderGraph(JSON.parse(JSON.stringify(graph))),
+    ).not.toThrow();
+  }
+});
