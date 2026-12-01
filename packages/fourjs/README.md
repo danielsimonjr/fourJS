@@ -517,7 +517,7 @@ Create `new ArcballControls(camera, () => pickables, target, viewport)` to orbit
 
 ### Map navigation
 
-Use `new MapControls(camera, target, viewport)` to navigate a Y-up map. Drag with the left mouse button to keep a ground point beneath the cursor, drag with the right button to orbit, and use the wheel or middle button to zoom. A single finger pans on the ground, and two fingers pinch and rotate. Set `screenSpacePanning` for camera-plane panning. The controller exposes its `OrbitRig` and world-space target, and `dispose()` removes its viewport listeners.
+Use `new MapControls(camera, target, viewport)` to navigate a Y-up map. Drag with the left mouse button to keep a ground point beneath the cursor, drag with the right button to orbit, and use the wheel or middle button to zoom. A single finger pans on the ground, and two fingers pinch and rotate. Set `screenSpacePanning` for camera-plane panning. Set `zoomToCursor` on map or orbit controls to dolly toward an off-center wheel pointer, the start of a middle-button drag, or the midpoint of a pinch. Orthographic cameras retain the world point under the cursor as the lens zooms within `minZoom` and `maxZoom`. The controller exposes its `OrbitRig` and world-space target, and `dispose()` removes its viewport listeners.
 
 ### Pointer-lock controls
 

@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import * as Three from "three";
 import { OrbitControls as ThreeOrbit } from "three/addons/controls/OrbitControls.js";
 import { MapControls as ThreeMap } from "three/addons/controls/MapControls.js";
-import { PerspectiveCamera } from "@fourjs/scene";
+import { PerspectiveCamera, OrthographicCamera } from "@fourjs/scene";
 import { OrbitControls, MapControls } from "../src/map-controls.js";
 function surface() {
   const doc = new EventTarget();
@@ -194,5 +194,105 @@ it.each([false, true])(
     n.enableDamping = ref.enableDamping = false;
     update(0.01);
     update(0.02);
+  },
+);
+
+it.each(
+  [false, true].flatMap((map) =>
+    [false, true].flatMap((ortho) =>
+      [false, true].map((horizon) => ({ map, ortho, horizon })),
+    ),
+  ),
+)(
+  "matches r187 cursor-centered wheel, drag and pinch (map=$map, orthographic=$ortho, horizon=$horizon)",
+  ({ map, ortho, horizon }) => {
+    const c = ortho
+      ? new OrthographicCamera({
+          left: -3,
+          right: 3,
+          bottom: -1.5,
+          top: 1.5,
+          near: 0.1,
+          far: 200,
+        })
+      : new PerspectiveCamera({ fieldOfView: Math.PI / 3, aspect: 2 });
+    const r = ortho
+      ? new Three.OrthographicCamera(-3, 3, 1.5, -1.5, 0.1, 200)
+      : new Three.PerspectiveCamera(60, 2);
+    c.position.set(1, horizon ? 0.8 : 6, 8);
+    r.position.copy(c.position);
+    const s = surface(),
+      rs = surface();
+    s.getBoundingClientRect = rs.getBoundingClientRect = () => ({
+      left: 27,
+      top: 13,
+      width: 400,
+      height: 200,
+    });
+    const n = new (map ? MapControls : OrbitControls)(c, undefined, s);
+    const ref = new (map ? ThreeMap : ThreeOrbit)(r, rs);
+    n.zoomToCursor = ref.zoomToCursor = true;
+    n.minZoom = ref.minZoom = 0.86;
+    n.maxZoom = ref.maxZoom = 1.18;
+    const compare = (step) => {
+      for (const k of ["x", "y", "z"]) {
+        expect(c.position[k], step + "/position/" + k).toBeCloseTo(
+          r.position[k],
+          7,
+        );
+        expect(n.target[k], step + "/target/" + k).toBeCloseTo(
+          ref.target[k],
+          7,
+        );
+      }
+      expect(c.zoom, step + "/zoom").toBeCloseTo(r.zoom, 10);
+    };
+    const send = (type, x, y, id = 1, deltaY = 0, touch = false) => {
+      r.updateMatrixWorld();
+      const event = () =>
+        Object.assign(new Event(type), {
+          clientX: x,
+          clientY: y,
+          pageX: x,
+          pageY: y,
+          button: 1,
+          pointerId: id,
+          pointerType: touch ? "touch" : "mouse",
+          deltaY,
+          deltaMode: 0,
+          ctrlKey: false,
+        });
+      s.dispatchEvent(event());
+      (type === "wheel" || type === "pointerdown"
+        ? rs
+        : rs.ownerDocument
+      ).dispatchEvent(event());
+      compare(type + "/" + x + "/" + deltaY);
+    };
+    try {
+      for (const [x, y, delta] of [
+        [321, 98, -150],
+        [100, 156, -450],
+        [391, 41, 950],
+        [227, 113, -100],
+      ])
+        send("wheel", x, y, 1, delta);
+      send("pointerdown", 122, 144);
+      send("pointermove", 156, 120);
+      send("pointermove", 228, 157);
+      send("pointerup", 228, 157);
+      send("pointerdown", 120, 92, 1, 0, true);
+      send("pointerdown", 245, 142, 2, 0, true);
+      send("pointermove", 275, 148, 2, 0, true);
+      send("pointermove", 150, 86, 1, 0, true);
+      send("pointerup", 275, 148, 2, 0, true);
+      send("pointerup", 150, 86, 1, 0, true);
+      ref.update();
+      n.update();
+      compare("idle");
+    } finally {
+      n.dispose();
+      ref.dispose();
+    }
   },
 );
