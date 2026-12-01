@@ -30,6 +30,10 @@ export interface PlanarSurfaceOptions {
   /** Dimensions of an owned linear HDR capture, default 512 by 512. */
   readonly width?: number;
   readonly height?: number;
+  /** Allocate sampleable depth for later effects reading the owned capture. */
+  readonly depthTexture?: boolean;
+  /** Raster samples for the owned capture. Defaults to one. */
+  readonly samples?: number;
 }
 
 /** A planar optical surface with a clipped, projectively sampled scene capture. */
@@ -51,6 +55,8 @@ export class PlanarSurface extends Mesh<NodeMaterial> {
         width: options.width ?? 512,
         height: options.height ?? 512,
         format: "rgba16float",
+        depthTexture: options.depthTexture,
+        samples: options.samples,
       });
     const g = new NodeMaterialBuilder();
     const clip = g
@@ -113,6 +119,29 @@ export class PlanarSurface extends Mesh<NodeMaterial> {
       "planarColor",
       options.color ?? [0.21223076, 0.21223076, 0.21223076],
     );
+  }
+
+  /** Match the capture to a drawing buffer in physical pixels, optionally at reduced resolution. */
+  resizeCapture(width: number, height: number, resolutionScale = 1): void {
+    if (
+      !Number.isSafeInteger(width) ||
+      width <= 0 ||
+      !Number.isSafeInteger(height) ||
+      height <= 0 ||
+      !Number.isFinite(resolutionScale) ||
+      resolutionScale <= 0
+    )
+      throw new RangeError(
+        "Capture dimensions must be positive integers and resolution scale finite and positive.",
+      );
+    const scaledWidth = Math.max(1, Math.round(width * resolutionScale));
+    const scaledHeight = Math.max(1, Math.round(height * resolutionScale));
+    if (
+      this.target.disposed ||
+      this.target.width !== scaledWidth ||
+      this.target.height !== scaledHeight
+    )
+      this.target.resize(scaledWidth, scaledHeight);
   }
 
   /** Camera used for the most recent capture, including its oblique projection. */

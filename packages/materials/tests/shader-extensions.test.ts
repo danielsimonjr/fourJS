@@ -410,3 +410,52 @@ describe("two-column shader matrices", () => {
     );
   });
 });
+
+it("selects compatible overloads by domain, arity and argument shape", () => {
+  const builder = new ShaderGraphBuilder();
+  const identity = (type: "vec2" | "vec3" | "vec4" | "mat2") => {
+    const b = new ShaderGraphBuilder(),
+      value = b.uniform("value", type);
+    b.output.color = b.constant([0, 0, 0, 1]);
+    return new ShaderFunction({
+      name: "identity",
+      graph: b.graph(),
+      parameters: ["value"],
+      result: value.nodeId,
+    });
+  };
+  const two = identity("vec2"),
+    three = identity("vec3"),
+    four = identity("vec4"),
+    matrix = identity("mat2");
+  const zero = new ShaderFunction({
+    name: "zero",
+    graph: solid(),
+    parameters: [],
+  });
+  const call = ShaderFunction.overload(two, three, four, matrix, zero);
+  expect(builder.typeOf(call(builder))).toBe("vec4");
+  expect(builder.typeOf(call(builder, builder.mat2(1)))).toBe("mat2");
+  expect(builder.typeOf(call(builder, builder.integer("ivec2", [-1, 2])))).toBe(
+    "vec2",
+  );
+  expect(builder.typeOf(call(builder, [1, 2, 3]))).toBe("vec3");
+  expect(builder.typeOf(call(builder, 0.25))).toBe("vec2");
+  for (const [fn, arg, expected] of [
+    [three, 0.25, "vec3"],
+    [four, 0.25, "vec4"],
+    [two, [1, 2, 3], "vec2"],
+    [three, [1, 2], "vec3"],
+    [four, [1, 2], "vec4"],
+    [four, [1, 2, 3], "vec4"],
+  ] as const)
+    expect(builder.typeOf(ShaderFunction.overload(fn)(builder, arg))).toBe(
+      expected,
+    );
+  expect(() => ShaderFunction.overload()).toThrow(/empty/);
+  expect(() => call(new ShaderGraphBuilder("screen"))).toThrow(/no compatible/);
+  expect(() => ShaderFunction.overload(matrix)(builder, [1, 2, 3, 4])).toThrow(
+    /no compatible/,
+  );
+  expect(() => call(builder, 1, 2, 3)).toThrow(/no compatible/);
+});
