@@ -385,6 +385,20 @@ it("updates floating LUT samples in place and leaves texture bytes and version i
   originalTexture.source = { ...originalTexture.source, data: unaligned };
   grade.setSamples(edited);
   expect(unaligned).toEqual(expectedBytes);
+  const smaller = new Float32Array(24).fill(0.5);
+  const previousVersion = originalTexture.version;
+  for (const size of [1, 4, 2.5, NaN])
+    expect(() => grade.setSamples(smaller, size)).toThrow(RangeError);
+  const nonfinite = smaller.slice();
+  nonfinite[23] = NaN;
+  expect(() => grade.setSamples(nonfinite, 2)).toThrow(RangeError);
+  expect(originalTexture.source.data).toBe(unaligned);
+  expect(originalTexture.version).toBe(previousVersion);
+  grade.setSamples(smaller, 2);
+  expect(grade.textures.lut).toBe(originalTexture);
+  expect(grade.uniforms.layoutInfo).toEqual([2, 2, 1 / 4, 1 / 2]);
+  expect(originalTexture.version).toBe(previousVersion + 1);
+  expect(new Uint16Array(originalTexture.source.data!.buffer)[0]).toBe(0x3800);
   originalTexture.source = {
     ...originalTexture.source,
     width: 1,
