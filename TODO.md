@@ -27,6 +27,7 @@ Reviewed **2026-11-30** through native guided denoising and VRML extrusion. [Rev
 
 ### Verification scope
 
+- **NRRD segmentation.** All segmentation display pixels on three orthogonal planes have r187 comparisons. Independent tests check per-pixel physical placement, oblique scan directions and asynchronous load options.
 - **3MF extension hooks.** Browser differentials check namespace dispatch on two instances sharing a mesh and every tessellated lattice vertex for butt, sphere and hemisphere caps, plus RGBA pixels and sampler settings for embedded PNG and JPEG images.
 - **TIFF samples.** Checked float32 grayscale, RGB and four-bit ThunderScan against r187 and decoded predicted and planar-alpha fixtures from libtiff.
 - **VRML scene nodes.** An r187 differential fixture checks camera projection, WorldInfo, nested groups, shared background meshes and each indexed gradient vertex. A WebGL comparison checks that opaque foreground geometry covers a background declared later in the document.

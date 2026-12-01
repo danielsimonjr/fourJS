@@ -385,6 +385,7 @@ export {
 
 export {
   sliceNrrdAnatomical,
+  sliceNrrdDisplay,
   type NrrdAnatomicalPlane,
 } from "./nrrd-anatomical.js";
 export {

@@ -71,6 +71,8 @@ on WebGL2 and WebGPU. [r187 comparison](../../packages/assets/tests/vox-volume.t
 
 ## Anatomical NRRD slices
 
+Enable `createNrrdLoader({ segmentation: true })` or toggle the loader with `setSegmentation` before parsing an in-memory file or loading a response. `sliceNrrdDisplay` preserves file-axis orientation for labels, including oblique scan directions, and retains each pixel's physical placement. For intensity volumes it uses the declared anatomical axes. Chromium-independent r187 comparisons cover every label and every index on all three display planes of a reflected volume. [Segmentation and display-window tests](../../packages/assets/tests/nrrd-segmentation.test.mjs)
+
 `sliceNrrdAnatomical(volume, plane, index)` returns sagittal, coronal or axial scalar slices from RAS, LPS and LAS volumes with axis-aligned space directions. Indices count voxels along the anatomical axis, starting at its lowest physical coordinate. The returned origin is the first pixel center in RAS coordinates. Add one `columnStep` or `rowStep` to reach the next pixel. Axis permutations, sign reversals, physical spacing and volume origin are preserved. Raw labels and scalar values retain their source array type. Oblique volumes can still use the file-axis `sliceNrrd` and `nrrdSlicePlane` APIs.
 
 Tests compare every voxel of 27 r187 `Volume.extractPerpendicularPlane` results across three input orientations and verify world-space pixel centers. [Orientation and origin comparisons](../../packages/assets/tests/nrrd-anatomical.test.mjs)
