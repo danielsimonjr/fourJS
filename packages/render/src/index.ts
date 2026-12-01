@@ -168,6 +168,8 @@ export { intersectScissor, scissorsEqual } from "./scissor.js";
 export type {
   ComputeBinding,
   ComputeBindingAccess,
+  ComputeStorageTexture,
+  ComputeTextureBinding,
   ComputeBuffer,
   ComputeDispatcher,
   ComputePassDescriptor,

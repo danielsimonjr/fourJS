@@ -266,6 +266,10 @@ import {
   WgpuPipelineMemo,
   createPipelineRequest,
 } from "./wgpu-pipeline-memo.js";
+import {
+  type WgpuStorageTexture,
+  type StorageTextureOptions,
+} from "./wgpu-storage-texture.js";
 import { readTexturePixels, readbackBytesPerRow } from "./wgpu-readback.js";
 import {
   RENDER_TARGET_COLOR_FORMAT,
@@ -942,6 +946,7 @@ export class WebgpuRenderer implements Renderer {
    * and disposal.
    */
   #compute: WgpuComputeCache | null = null;
+  #readableStorageTextures = false;
 
   /**
    * §36 GPU particle simulations by emitting-node id (R-31 wiring,
@@ -1222,12 +1227,17 @@ export class WebgpuRenderer implements Renderer {
       );
     }
 
+    this.#readableStorageTextures =
+      gpu.wgslLanguageFeatures?.has(
+        "readonly_and_readwrite_storage_textures",
+      ) === true;
     const timestampQueries = adapter.features?.has("timestamp-query") === true;
     const requiredFeatures = timestampQueries ? ["timestamp-query"] : [];
     for (const feature of [
       "texture-compression-bc",
       "texture-compression-etc2",
       "texture-compression-astc",
+      "texture-formats-tier2",
     ]) {
       if (adapter.features?.has(feature)) requiredFeatures.push(feature);
     }
@@ -3496,6 +3506,48 @@ export class WebgpuRenderer implements Renderer {
           "(WP-R1.6).",
       );
     }
+    return pixels;
+  }
+
+  /** Creates a device-local storage image for compute passes and material texture slots. */
+  createStorageTexture(options: StorageTextureOptions): WgpuStorageTexture {
+    const device = this.#computeDevice("createStorageTexture");
+    this.#compute ??= new WgpuComputeCache(device);
+    return this.#compute.createStorageTexture(
+      options,
+      this.#readableStorageTextures,
+    );
+  }
+
+  /** Copies a storage image's XY slice to tightly packed bytes in texture-coordinate order. */
+  async readStorageTexture(
+    texture: WgpuStorageTexture,
+    slice = 0,
+    mipLevel = 0,
+  ): Promise<ArrayBuffer> {
+    const device = this.#computeDevice("readStorageTexture");
+    const allocation = texture.allocation(device);
+    texture.assertMipLevel(mipLevel);
+    if (
+      !Number.isSafeInteger(slice) ||
+      slice < 0 ||
+      slice >= Math.max(1, texture.depth >> mipLevel)
+    )
+      throw new RangeError("Storage texture slice is out of range.");
+    const pixels = await readTexturePixels(
+      device,
+      allocation,
+      Math.max(1, texture.width >> mipLevel),
+      Math.max(1, texture.height >> mipLevel),
+      undefined,
+      false,
+      { layer: slice, mipLevel, format: texture.format },
+    );
+    if (!pixels)
+      throw new FourError(
+        "UNSUPPORTED_GPU_FEATURE",
+        "This device does not support storage texture readback.",
+      );
     return pixels;
   }
 
