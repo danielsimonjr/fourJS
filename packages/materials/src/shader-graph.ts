@@ -446,6 +446,8 @@ export interface ShaderGraph {
    * no §85 warning is raised when a displacing material sits on a collider.
    */
   readonly positionOffset?: ShaderNodeId;
+  /** Optional homogeneous clip-space vertex output. Mutually exclusive with positionOffset. */
+  readonly clipPosition?: ShaderNodeId;
 }
 
 /** One uniform a compiled shader exposes (§60 "reflection metadata"). */
@@ -1584,20 +1586,22 @@ function analyzeGraph(
   if (requireColor && types[color] !== "vec4") {
     refuse(null, `color must be vec4; got ${types[color]}`);
   }
-  const offset = graph.positionOffset;
+  const vertexSlot =
+    graph.clipPosition === undefined ? "positionOffset" : "clipPosition";
+  const offset = graph[vertexSlot];
   if (offset !== undefined) {
-    if (graph.domain === "screen") {
+    if (graph.positionOffset !== undefined && graph.clipPosition !== undefined)
+      refuse(null, "choose one of positionOffset or clipPosition");
+    if (graph.domain === "screen")
       refuse(
         null,
-        'a "screen" graph has no vertices to move; omit positionOffset',
+        `a "screen" graph has no vertices to move; omit ${vertexSlot}`,
       );
-    }
-    if (!Number.isInteger(offset) || offset < 0 || offset >= nodes.length) {
-      refuse(null, `positionOffset must name a node; got ${String(offset)}`);
-    }
-    if (types[offset] !== "vec3") {
-      refuse(null, `positionOffset must be vec3; got ${types[offset]}`);
-    }
+    if (!Number.isInteger(offset) || offset < 0 || offset >= nodes.length)
+      refuse(null, `${vertexSlot} must name a node; got ${String(offset)}`);
+    const expected = vertexSlot === "positionOffset" ? "vec3" : "vec4";
+    if (types[offset] !== expected)
+      refuse(null, `${vertexSlot} must be ${expected}; got ${types[offset]}`);
   }
 
   // Reachability, one back-to-front pass per output: every reference points at
@@ -1640,7 +1644,7 @@ function analyzeGraph(
     ) {
       refuse(
         index,
-        `${node.op} is fragment-stage only and cannot feed positionOffset`,
+        `${node.op} is fragment-stage only and cannot feed ${vertexSlot}`,
       );
     }
     if (
@@ -1651,7 +1655,7 @@ function analyzeGraph(
     ) {
       refuse(
         index,
-        "implicit, biased and gradient texture nodes cannot feed positionOffset (the vertex stage requires an explicit mip level)",
+        `implicit, biased and gradient texture nodes cannot feed ${vertexSlot} (the vertex stage requires an explicit mip level)`,
       );
     }
     if (
@@ -1668,7 +1672,7 @@ function analyzeGraph(
       refuse(
         index,
         `${nodes[index].kind} nodes are fragment-stage only and cannot feed ` +
-          "positionOffset",
+          vertexSlot,
       );
     }
   }

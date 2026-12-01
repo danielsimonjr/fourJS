@@ -189,6 +189,8 @@ Classic Lambert and Phong tangent-space normal maps use the geometry’s authore
 
 Set `builder.output.coverage` to a scalar expression to discard a surface fragment when its value is nonpositive. Construct the predicate before later color work to place the conditional discard first in the generated shader. A discarded fragment leaves color and depth untouched. This applies to the surface color pass.
 
+For a constant-pixel-width dashed stroke, enable `pathUvs` on `wideLineGeometry` and assign `shaderLineDashMask(builder, { length, gap, scale, offset })` to `builder.output.coverage`. Scale multiplies local path distance before adding the signed offset. Dash length and gap use those scaled units and must sum to a positive period. Each input accepts a scalar graph expression, so editing dash uniforms takes effect without rebuilding geometry.
+
 Set `builder.alphaDiscard` on a surface graph to clip at a positive cutoff, apply object-space hashed alpha, or combine both. The cutoff is applied to the output alpha times material opacity. The optional smooth cutoff uses fragment derivatives for alpha-to-coverage, and the opaque option writes unit alpha for surviving samples.
 
 `MaterialUniformGroup` shares live typed uniform storage between compatible node materials. Add named values using their shader types, bind one or more materials, and call `set` to publish a change. The release function from `bind` detaches a material at its current values. Cloning copies the group's values; disposal detaches all borrowers. Graph-selected std140 layout and backend buffer allocation remain per material.
@@ -209,7 +211,7 @@ Use `builder.withDefaultTextureUv(uv, build)` to override omitted coordinates fo
 
 Use `builder.gatherTexture(name, uv, channel)` in a surface fragment shader to read one channel from the four texels surrounding a normalized coordinate. The result follows GPU gather order: upper left, upper right, lower right, lower left in native Y-up texture space. The channel defaults to red; valid channels are 0 through 3. Sampler wrapping applies at the edges.
 
-Call `direction.transformDirection(matrix)` to apply the linear part of a mat3 or mat4 and normalize the result. For an orthonormal view matrix this converts a world-space normal to view space. Use `normal.transformNormalByInverseViewMatrix(viewMatrix)` for the reverse conversion.
+Assign `builder.output.clipPosition = shaderBillboard(builder, options)` to orient geometry towards the active camera. By default the horizontal axis faces the camera and the vertical axis follows the mesh. Set `vertical: true` to face both axes towards the view, or `horizontalRotation: true` to rotate around world Y towards the eye. Supply `position` to override the billboard’s center in world space. The helper uses each mesh’s current model matrix, including nonuniform scale.
 
 Use `shaderScreenPosition` and `shaderScreenPositionFromClip` for top-left screen coordinates. Pass those coordinates, the sampled depth, the inverse projection matrix, and the camera’s depth range to `shaderViewPosition` to reconstruct a view-space point.
 

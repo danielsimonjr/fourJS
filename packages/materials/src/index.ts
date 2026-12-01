@@ -144,6 +144,7 @@ export {
   type BlendEquation,
   type BlendFactor,
 } from "./custom-blending.js";
+export { shaderLineDashMask } from "./shader-line-dash.js";
 export { PointMaterial, type PointMaterialOptions } from "./point-material.js";
 
 export { MaterialUniformGroup } from "./uniform-group.js";
@@ -202,6 +203,10 @@ export {
   interleavedGradientNoise,
   vogelDiskSample,
 } from "./shader-uv.js";
+export {
+  shaderBillboard,
+  type ShaderBillboardOptions,
+} from "./shader-billboard.js";
 export {
   shaderParabola,
   shaderGain,
