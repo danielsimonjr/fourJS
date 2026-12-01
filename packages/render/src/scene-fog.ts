@@ -18,12 +18,11 @@ export function setSceneFog(root: Node, fog: SceneFog | null): void {
     fogs.delete(root);
     return;
   }
-  if (
-    !fog.color.every(
-      (value) => Number.isFinite(value) && value >= 0 && value <= 1,
-    )
-  )
-    throw new RangeError("Fog color channels must be in [0, 1].");
+  if (fog.color.length !== 3)
+    throw new RangeError("Fog color requires three channels.");
+  for (const channel of fog.color)
+    if (!Number.isFinite(channel) || channel < 0 || channel > 1)
+      throw new RangeError("Fog color channels must be in [0, 1].");
   if (fog.kind === "linear") {
     if (
       !Number.isFinite(fog.near) ||
@@ -32,8 +31,10 @@ export function setSceneFog(root: Node, fog: SceneFog | null): void {
       fog.far <= fog.near
     )
       throw new RangeError("Linear fog requires 0 <= near < far.");
-  } else if (!Number.isFinite(fog.density) || fog.density < 0)
-    throw new RangeError("Fog density must be finite and nonnegative.");
+  } else if (fog.kind === "exp2") {
+    if (!Number.isFinite(fog.density) || fog.density < 0)
+      throw new RangeError("Fog density must be finite and nonnegative.");
+  } else throw new RangeError("Unknown fog equation.");
   fogs.set(root, fog);
 }
 

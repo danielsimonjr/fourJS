@@ -29,6 +29,17 @@ it("validates and clears the fog of a single render root", () => {
     { kind: "exp2", color: [1, 1, 1], density: NaN },
   ] as SceneFog[])
     expect(() => setSceneFog(node, bad)).toThrow(RangeError);
+  for (const invalid of [
+    { ...linear, color: [1] },
+    { ...linear, color: Array(3) },
+    { ...linear, color: [0, 1, 0, 1] },
+    { kind: "other", density: 1, color: [0, 1, 0] },
+  ]) {
+    expect(() => setSceneFog(node, invalid as unknown as SceneFog)).toThrow(
+      RangeError,
+    );
+    expect(getSceneFog(node)).toBe(linear);
+  }
   const data = new Float32Array(4);
   const projection = new Matrix4();
   packViewFog(data, linear, projection);
