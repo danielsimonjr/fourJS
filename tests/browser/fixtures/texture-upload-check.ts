@@ -8,6 +8,67 @@ import { build } from "vite";
 import { loadProbe } from "./cube-background-check.js";
 
 export function registerTextureUploadTest(): void {
+  test("batched positions, frames, colors and indirect IDs match r187", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "shader-batch-page.mjs",
+      "[data-shader-batch='ready']",
+    );
+    const gpu = info.project.name === "webgpu";
+    for (const fallback of gpu ? [false] : [false, true]) {
+      const rows = await page.evaluate(
+        ([gpu, omit]) =>
+          (
+            window as unknown as {
+              shaderBatchProbe(
+                gpu: boolean,
+                omit: boolean,
+              ): Promise<
+                { channel: number; maxError: number; marked: number }[]
+              >;
+            }
+          ).shaderBatchProbe(gpu, omit),
+        [gpu, fallback] as const,
+      );
+      expect(rows).toHaveLength(35);
+      expect(rows.filter((r) => r.maxError > 0)).toEqual([]);
+      expect(rows.every((r) => r.marked > 0 && r.marked < 768)).toBe(true);
+    }
+  });
+  test("point primitive and sized sprite UVs match r187 WebGL point nodes", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "shader-point-uv-page.mjs",
+      "[data-point-uv='ready']",
+    );
+    const rows = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            pointUVProbe(gpu: boolean): Promise<
+              {
+                size: number;
+                primitive: boolean;
+                marked: number;
+                maxError: number;
+                worst: unknown;
+              }[]
+            >;
+          }
+        ).pointUVProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(rows).toHaveLength(10);
+    // Quad interpolation and the GL point rasterizer can round half-byte colors in opposite directions.
+    expect(
+      rows.filter((row) => row.maxError > (row.primitive ? 0 : 1)),
+    ).toEqual([]);
+    for (const row of rows) expect(row.marked).toBe(3 * row.size * row.size);
+  });
   test("shader clipping, clip distances and fragment builtins match r187", async ({
     page,
   }, info) => {
