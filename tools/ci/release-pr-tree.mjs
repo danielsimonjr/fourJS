@@ -8,6 +8,8 @@ const workflow = ".github/workflows/ci-work.yml";
 
 // Changes to test routing, build commands or dependency resolution need a fresh main run.
 function changesVerification(path) {
+  const file = path.split("/").at(-1);
+  if ([".npmrc", "bunfig.toml", ".gitmodules"].includes(file)) return true;
   return /^(\.github\/|tools\/|\.changeset\/config\.json$)|(^|\/)(scripts\/|package\.json$|bun\.lock$|[^/]*(?:\.config(?:\.[^/]+)?|tsconfig[^/]*\.json)$)/.test(
     path,
   );

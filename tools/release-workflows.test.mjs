@@ -1844,6 +1844,12 @@ test("links full PR verification to the exact immutable squash tree and protecte
       "compare/" + before + "..." + after,
       { ...changed, files: Array(300).fill(changed.files[0]) },
     ],
+    ...[".npmrc", "packages/example/bunfig.toml", ".gitmodules"].map(
+      (filename) => [
+        "compare/" + before + "..." + after,
+        { ...changed, files: [{ filename }] },
+      ],
+    ),
     ["actions/runs/7", { ...run, run_attempt: 2 }],
     ["actions/runs/7", { ...run, referenced_workflows: [] }],
     [
