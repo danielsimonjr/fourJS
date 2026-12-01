@@ -197,6 +197,8 @@ Use `builder.viewport()` in a screen graph to read the active pass rectangle as 
 
 In screen graphs, `builder.screenCoordinate()` gives the destination fragment center in physical pixels from the top left. `builder.screenSize()` gives the full destination extent, including when a pass writes a smaller rectangle or samples a differently sized source. Divide the coordinate by the size for normalized screen UVs.
 
+Use `builder.withDefaultTextureUv(uv, build)` to override omitted coordinates for texture samples created inside `build`. The override can be a function of the sampler name. Explicit coordinates take precedence, and nested callbacks restore their enclosing default on exit. Use `builder.sample(callback, uv)` to evaluate a procedural sample at a coordinate or omit the coordinate for the geometry UV.
+
 Use `builder.gatherTexture(name, uv, channel)` in a surface fragment shader to read one channel from the four texels surrounding a normalized coordinate. The result follows GPU gather order: upper left, upper right, lower right, lower left in native Y-up texture space. The channel defaults to red; valid channels are 0 through 3. Sampler wrapping applies at the edges.
 
 For disk sampling, pass pixel coordinates to `interleavedGradientNoise(position)`. Use the result to vary the rotation in radians for `vogelDiskSample(builder, index, count, rotation)`. Sample indices start at zero.

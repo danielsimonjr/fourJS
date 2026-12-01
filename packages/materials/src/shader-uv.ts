@@ -49,7 +49,8 @@ export function rotateShaderPosition(
     throw new RangeError("Unknown Euler rotation order.");
   let point = position;
   // The rightmost rotation in the Euler matrix product acts on the point first.
-  for (const axis of [...order].reverse()) {
+  for (let index = order.length - 1; index >= 0; index--) {
+    const axis = order[index];
     if (axis === "X") {
       const yz = rotatePlane(b, point.swizzle("yz"), angles.swizzle("x"));
       point = b.vec3(point.swizzle("x"), yz);
