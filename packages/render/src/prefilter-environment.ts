@@ -10,10 +10,14 @@ type RadianceFaces = {
   readonly data: Float32Array;
 };
 
-/** Bakes a sharp base cube and a GGX-filtered linear HDR mip for each equally spaced roughness. */
+/** Bakes an optionally preblurred base cube and a GGX-filtered linear HDR mip for each equally spaced roughness. */
 export function createPrefilteredEnvironment(
   cube: Texture | RadianceFaces,
-  options: { readonly faceSize?: number; readonly samples?: number } = {},
+  options: {
+    readonly faceSize?: number;
+    readonly samples?: number;
+    readonly sigma?: number;
+  } = {},
 ): Texture {
   const size = options.faceSize ?? Math.max(16, Math.min(128, cube.width));
   const samples = options.samples ?? 128;
@@ -29,6 +33,11 @@ export function createPrefilteredEnvironment(
       "Prefilter faceSize must be 1–1024 and samples must be 2–2048.",
     );
   }
+  const sigma = options.sigma ?? 0;
+  if (!Number.isFinite(sigma) || sigma < 0)
+    throw new RangeError(
+      "Prefilter sigma must be a finite nonnegative angle in radians.",
+    );
   const { width, height, data } = cube;
   if (
     !Number.isSafeInteger(width) ||
@@ -55,7 +64,19 @@ export function createPrefilteredEnvironment(
     );
   if (source.length !== width * width * 24 || !source.every(Number.isFinite))
     throw new RangeError("Invalid HDR cube face data.");
-  const samplers = sourcePyramid(source, width);
+  if (sigma > 0) {
+    let sampler = new CubeSampler(source, width);
+    for (let pass = 0; pass < 2; pass++) {
+      const blurred = filterLevel(
+        [sampler],
+        size,
+        gaussianLobe(sigma, sampler),
+      );
+      source = Float32Array.from(float16Words(blurred), decodeFloat16);
+      sampler = new CubeSampler(source, size);
+    }
+  }
+  const samplers = sourcePyramid(source, sigma > 0 ? size : width);
   const levels: Uint8Array[] = [];
   const maxLod = Math.floor(Math.log2(size));
   for (let level = 0; level <= maxLod; level++) {
@@ -63,8 +84,7 @@ export function createPrefilteredEnvironment(
       filterLevel(
         samplers,
         Math.max(1, size >> level),
-        level / Math.max(1, maxLod),
-        samples,
+        level === 0 ? [] : sampleLobe(level / maxLod, samples, samplers),
       ),
     );
   }
@@ -209,6 +229,7 @@ function sourcePyramid(data: Float32Array, edge: number): CubeSampler[] {
 
 interface LobeSample {
   readonly direction: Vector3;
+  readonly weight: number;
   readonly sampler: CubeSampler;
 }
 
@@ -241,19 +262,40 @@ function sampleLobe(
     lobe.push({
       direction: new Vector3(radius * Math.cos(phi), radius * Math.sin(phi), z),
       sampler: samplers[lod],
+      weight: z,
     });
   }
   return lobe;
 }
 
+/** Two passes with equal variance approximate a spherical Gaussian of the requested width. */
+function gaussianLobe(sigma: number, sampler: CubeSampler): LobeSample[] {
+  const deviation = Math.min(sigma, Math.PI) / Math.SQRT2;
+  const limit = Math.min(3, Math.PI / deviation);
+  const mass = -Math.expm1(-0.5 * limit * limit);
+  return Array.from({ length: 20 }, (_, i) => {
+    const theta =
+      deviation * Math.sqrt(-2 * Math.log1p(-((i + 0.5) / 20) * mass));
+    const phi = i * Math.PI * (3 - Math.sqrt(5));
+    const radius = Math.sin(theta);
+    return {
+      direction: new Vector3(
+        radius * Math.cos(phi),
+        radius * Math.sin(phi),
+        Math.cos(theta),
+      ),
+      weight: theta === 0 ? 1 : radius / theta,
+      sampler,
+    };
+  });
+}
+
 function filterLevel(
   samplers: CubeSampler[],
   edge: number,
-  roughness: number,
-  samples: number,
+  lobe: LobeSample[],
 ): Uint8Array {
   const pixels = new Uint16Array(24 * edge * edge);
-  const lobe = roughness === 0 ? [] : sampleLobe(roughness, samples, samplers);
   const baseSampler =
     samplers[
       Math.max(
@@ -269,7 +311,7 @@ function filterLevel(
     bitangent = new Vector3(),
     rgb = new Vector3(),
     sum = new Vector3();
-  const weight = lobe.reduce((total, v) => total + v.direction.z, 0);
+  const weight = lobe.reduce((total, v) => total + v.weight, 0);
   let index = 0;
   for (let f = 0; f < 6; f++)
     for (let row = 0; row < edge; row++)
@@ -287,14 +329,14 @@ function filterLevel(
           else tangent.set(0, -n.z, n.y).normalize();
           bitangent.crossVectors(n, tangent);
           sum.set(0, 0, 0);
-          for (const { direction: l, sampler } of lobe) {
+          for (const { direction: l, sampler, weight: sampleWeight } of lobe) {
             sampler.sample(
               tangent.x * l.x + bitangent.x * l.y + n.x * l.z,
               tangent.y * l.x + bitangent.y * l.y + n.y * l.z,
               tangent.z * l.x + bitangent.z * l.y + n.z * l.z,
               rgb,
             );
-            sum.addScaledVector(rgb, l.z);
+            sum.addScaledVector(rgb, sampleWeight);
           }
           sum.scale(1 / weight);
         }
