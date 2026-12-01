@@ -216,8 +216,7 @@ function readGraph(
       case "ConstNode":
       case "UniformNode": {
         const { value, type } = typedNodeValue(node);
-        if (node.type === "ConstNode")
-          result = builder.constant(value);
+        if (node.type === "ConstNode") result = builder.constant(value);
         else {
           const index = uniformCount.get(builder) ?? 0;
           const name = "threeUniform" + index;
@@ -469,7 +468,7 @@ export function buildThreeClassicNodeMaterial(
 export function parseThreeShadowConstants(
   inputs: Doc,
   definitions: readonly unknown[] | ReadonlyMap<string, Doc>,
-) {
+): { color?: [number, number, number, number]; opacity?: number } {
   for (const key of Object.keys(inputs))
     if (key !== "colorNode" && key !== "opacityNode") invalid(key);
   const nodes =
@@ -485,14 +484,10 @@ export function parseThreeShadowConstants(
     alpha = value("opacityNode");
   return {
     ...(rgb && {
-      color: (rgb.length === 1
-        ? [rgb[0], rgb[0], rgb[0], rgb[0]]
-        : [rgb[0], rgb[1], rgb[2] ?? 0, rgb[3] ?? 1]) as [
-        number,
-        number,
-        number,
-        number,
-      ],
+      color:
+        rgb.length === 1
+          ? [rgb[0], rgb[0], rgb[0], rgb[0]]
+          : [rgb[0], rgb[1], rgb[2] ?? 0, rgb[3] ?? 1],
     }),
     ...(alpha && { opacity: alpha[0] }),
   };
