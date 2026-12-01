@@ -55,3 +55,7 @@ The WebGL2 and WebGPU reference fixture renders the pinned r187 `SunShadowNode` 
 ### Inspecting a spotlight cone
 
 Add `new SpotLightHelper(light)` to the scene and call its `update()` method after moving the light or changing its outer cone angle, range or color. The helper shows the axis, four boundary rays and a 32-segment rim. An unlimited light uses a 1,000-unit visualization length. Supply a linear RGB tuple as the second argument to override the light color. [r187 segment comparison](../../packages/fourjs/tests/spot-light-helper.test.mjs)
+
+### Inspecting a collected shadow camera
+
+Use `ShadowView.read(lights, owners, light, face)` with the ownership map supplied to `collectSceneLights`. The snapshot retains its own view-projection matrix, world-space culling frustum and atlas viewport in pixels across subsequent collections. Directional lights expose their accepted cascades, spotlights expose one view and point lights expose six cube faces. Set the final argument to `true` for a top-first atlas. The spotlight fixture compares world-space inclusion against r187 `LightShadow.getFrustum()` and checks both near and far rejection. [Shadow view tests](../../packages/render/tests/shadow-view.test.mjs)
