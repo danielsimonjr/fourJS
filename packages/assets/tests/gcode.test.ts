@@ -42,3 +42,14 @@ it("rejects malformed moves, arcs, and excessive geometry before allocation", as
     /maximumBytes/,
   );
 });
+
+it("classifies G0 deposition, retraction and subsequent modal moves by extruder travel", async () => {
+  const out = await read("G0 X2 E1\nX3 E2\nG0 X4 E1\nG0 X5");
+  expect([...out.extrusion.positions]).toEqual([
+    0, 0, 0, 2, 0, 0, 2, 0, 0, 3, 0, 0,
+  ]);
+  expect([...out.travel.positions]).toEqual([
+    3, 0, 0, 4, 0, 0, 4, 0, 0, 5, 0, 0,
+  ]);
+  expect([...out.layers.z]).toEqual([0]);
+});
