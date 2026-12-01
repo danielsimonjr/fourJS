@@ -1,7 +1,14 @@
 // Exercise the production workflow definitions, including the shell gate used before Changesets.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -453,4 +460,60 @@ test("the required aggregate accepts only the expected combination of evidence",
     ["success", "", "success,failure,success,success"],
   ])
     assert.notEqual(verdict(...args), 0);
+});
+
+test("a refreshed, immutable prose merge must descend from the event base", () => {
+  const dir = mkdtempSync(join(tmpdir(), "fourjs-prose-base-"));
+  const repo = join(dir, "origin"),
+    checkout = join(dir, "runner");
+  const run = (cwd, ...args) =>
+    execFileSync("git", args, {
+      cwd,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    }).trim();
+  const tool = fileURLToPath(
+    new URL("./ci/parity-ledgers.mjs", import.meta.url),
+  );
+  try {
+    mkdirSync(repo);
+    run(repo, "init", "-b", "main");
+    run(repo, "config", "user.name", "Test");
+    run(repo, "config", "user.email", "test@example.invalid");
+    mkdirSync(join(repo, "docs"));
+    const path = "docs/R187-PARITY-STATUS.md";
+    writeFileSync(join(repo, path), "Old text");
+    run(repo, "add", ".");
+    run(repo, "commit", "-m", "base");
+    const base = run(repo, "rev-parse", "HEAD");
+    run(repo, "switch", "-c", "feature");
+    writeFileSync(join(repo, path), "New text");
+    run(repo, "commit", "-am", "prose");
+    const head = run(repo, "rev-parse", "HEAD");
+    run(repo, "switch", "main");
+    run(repo, "commit", "--allow-empty", "-m", "newer main");
+    const newer = run(repo, "rev-parse", "HEAD");
+    run(repo, "merge", "--no-ff", "-m", "synthetic merge", "feature");
+    const merge = run(repo, "rev-parse", "HEAD");
+    run(dir, "clone", "--depth=2", pathToFileURL(repo).href, checkout);
+    const classify = (sha, baseSha, headSha) =>
+      execFileSync(process.execPath, [tool], {
+        cwd: checkout,
+        env: {
+          ...process.env,
+          GITHUB_SHA: sha,
+          BASE_SHA: baseSha,
+          HEAD_SHA: headSha,
+        },
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+    assert.equal(classify(merge, base, head), path);
+    assert.equal(classify(merge, newer, head), path);
+    assert.equal(classify(merge, head, head), "");
+    assert.equal(classify(merge, base, newer), "");
+    assert.equal(classify(head, base, head), "");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

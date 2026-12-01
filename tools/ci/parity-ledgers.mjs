@@ -72,16 +72,36 @@ if (
   const git = (...args) => execFileSync("git", args, { encoding: "utf8" });
   let paths = [];
   try {
-    if (
-      git("rev-parse", "HEAD^1").trim() === process.env.BASE_SHA &&
-      git("rev-parse", "HEAD^2").trim() === process.env.HEAD_SHA
+    const base = process.env.BASE_SHA;
+    const [merge, first, second, ...extra] = git(
+      "rev-list",
+      "--parents",
+      "-n",
+      "1",
+      "HEAD",
     )
-      paths = proseLedgerPaths(
+      .trim()
+      .split(" ");
+    if (
+      /^[0-9a-f]{40}$/.test(base ?? "") &&
+      merge === process.env.GITHUB_SHA &&
+      second === process.env.HEAD_SHA &&
+      !extra.length
+    ) {
+      const candidates = proseLedgerPaths(
         git("diff", "--no-renames", "--raw", "-z", "HEAD^1", "HEAD"),
         (file, rev) => git("show", rev + ":" + file),
       );
+      if (candidates.length && first !== base) {
+        // GitHub can prepare the immutable PR merge on newer main than the event base.
+        // Deepen only that pinned parent and only after identifying a prose-only diff.
+        git("fetch", "--no-tags", "--depth=64", "origin", first);
+        git("merge-base", "--is-ancestor", base, first);
+      }
+      paths = candidates;
+    }
   } catch {
-    // Missing parents or incomplete diffs fall back to full verification.
+    // Unproven ancestry, missing parents or incomplete diffs use full verification.
   }
   for (const file of paths) checkLedgerLinks(file, readFileSync(file, "utf8"));
   process.stdout.write(paths.join(" "));
