@@ -66,25 +66,83 @@ function curve(d: RecordData): Trajectory {
           : "centripetal",
   });
 }
-/** Resolves a serialized 3D path to a native arc-length sampler. */
-export function curvePath(record: RecordData) {
-  const divisions = segments(record, "arcLengthDivisions", 200);
-  if (
-    divisions > 1000000 ||
-    (Array.isArray(record.points) && record.points.length > 100000)
-  )
-    throw new RangeError("Tube path exceeds sample limit.");
-  const section = curve(record);
-  // Nonlinear r187 curves estimate tangent direction with clamped finite differences.
-  const sampled =
-    record.type === "LineCurve3"
-      ? section
-      : new ParametricTrajectory({
-          duration: 1,
-          position: (time, out) =>
-            section.samplePosition(Math.min(1, Math.max(0, time)), out),
-        });
-  return Object.assign(new ArcLengthPath([sampled], divisions), {
+/** Resolves a serialized 3D curve or composite CurvePath to a native arc-length sampler. */
+export function curvePath(
+  record: RecordData,
+  usage: "tube" | "extrusion" = "tube",
+) {
+  let samples = 0,
+    knots = 0;
+  function read(
+    d: RecordData,
+    depth: number,
+  ): { path: ArcLengthPath; length: number; composite?: Trajectory } {
+    const divisions = segments(d, "arcLengthDivisions", 200);
+    samples += divisions;
+    knots += Array.isArray(d.points) ? d.points.length : 0;
+    if (depth > 64 || samples > 1_000_000 || knots > 100_000)
+      throw new RangeError("Tube path exceeds sample limit.");
+    if (d.type === "CurvePath") {
+      if (!Array.isArray(d.curves) || !d.curves.length)
+        throw new TypeError("A composite tube path requires curve sections.");
+      const children = d.curves.map((entry: unknown) => {
+        if (!entry || typeof entry !== "object")
+          throw new TypeError("Invalid tube path section.");
+        return read(entry as RecordData, depth + 1);
+      });
+      let length = 0;
+      const ends = children.map((child) => (length += child.length));
+      // CurvePath.getPoint parametrizes children by cumulative distance. The enclosing
+      // Curve.getPointAt applies its own sampled chord table to that composite curve.
+      const composite = new ParametricTrajectory({
+        duration: 1,
+        position(time, out) {
+          const distance = Math.min(1, Math.max(0, time)) * length;
+          let low = 0,
+            high = ends.length - 1;
+          while (low < high) {
+            const mid = Math.floor((low + high) / 2);
+            if (ends[mid] < distance) low = mid + 1;
+            else high = mid;
+          }
+          const child = children[low];
+          return child.path.getPointAt(
+            child.length ? 1 - (ends[low] - distance) / child.length : 0,
+            out,
+          );
+        },
+      });
+      return {
+        path: new ArcLengthPath([composite], divisions),
+        length,
+        composite,
+      };
+    }
+    const section = curve(d);
+    // Nonlinear r187 curves estimate tangent direction with clamped finite differences.
+    const sampled =
+      d.type === "LineCurve3"
+        ? section
+        : new ParametricTrajectory({
+            duration: 1,
+            position: (time, out) =>
+              section.samplePosition(Math.min(1, Math.max(0, time)), out),
+          });
+    const path = new ArcLengthPath([sampled], divisions);
+    return { path, length: path.length };
+  }
+  const { path, composite } = read(record, 0);
+  if (usage === "extrusion" && composite) {
+    // ExtrudeGeometry takes centers from CurvePath.getSpacedPoints, which
+    // dispatches to getPoint. Its transported frames still use getTangentAt.
+    return {
+      closed: false,
+      getPointAt: (t: number, out?: Vector3) =>
+        composite.samplePosition(t, out),
+      getTangentAt: (t: number, out?: Vector3) => path.getTangentAt(t, out),
+    };
+  }
+  return Object.assign(path, {
     closed: record.type === "CatmullRomCurve3" && record.closed === true,
   });
 }
