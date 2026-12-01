@@ -5,7 +5,7 @@ declare global {
   interface Window {
     packedWords(
       gpu: boolean,
-      bitcounts?: boolean | "operators",
+      mode?: "packed" | "bitcounts" | "operators",
     ): Promise<
       {
         name: string;
@@ -18,31 +18,38 @@ declare global {
 }
 
 export function registerPackedShaderTest() {
-  for (const bitcounts of [false, true, "operators"] as const) {
-    test(
-      bitcounts === "operators"
-        ? "integer bitwise, shifts and PCG hash match r187 and CPU"
-        : bitcounts
-          ? "integer bit counts across eight scalar and vector types match r187 and CPU words"
-          : "all 18 packed shader operations agree with r187 and exact byte words",
-      async ({ page }, info) => {
-        await loadProbe(
-          page,
-          "packed-shader-page.mjs",
-          "[data-packed-shader='ready']",
-        );
-        const rows = await page.evaluate(
-          ({ gpu, bitcounts }) => window.packedWords(gpu, bitcounts),
-          { gpu: info.project.name === "webgpu", bitcounts },
-        );
-        expect(rows).toHaveLength(
-          bitcounts === "operators" ? 13 : bitcounts ? 24 : 18,
-        );
-        for (const row of rows) {
-          expect(row.reference, row.name + " r187").toEqual(row.expected);
-          expect(row.actual, row.name + " native").toEqual(row.expected);
-        }
-      },
-    );
+  for (const [mode, count, title] of [
+    [
+      "packed",
+      18,
+      "all 18 packed shader operations agree with r187 and exact byte words",
+    ],
+    [
+      "bitcounts",
+      24,
+      "integer bit counts across eight scalar and vector types match r187 and CPU words",
+    ],
+    [
+      "operators",
+      13,
+      "integer bitwise, shifts and PCG hash match r187 and CPU",
+    ],
+  ] as const) {
+    test(title, async ({ page }, info) => {
+      await loadProbe(
+        page,
+        "packed-shader-page.mjs",
+        "[data-packed-shader='ready']",
+      );
+      const rows = await page.evaluate(
+        ({ gpu, mode }) => window.packedWords(gpu, mode),
+        { gpu: info.project.name === "webgpu", mode },
+      );
+      expect(rows).toHaveLength(count);
+      for (const row of rows) {
+        expect(row.reference, row.name + " r187").toEqual(row.expected);
+        expect(row.actual, row.name + " native").toEqual(row.expected);
+      }
+    });
   }
 }

@@ -145,13 +145,12 @@ function bitcountCases(a) {
   return out;
 }
 
-window.packedWords = async (gpu, bitcounts = false) => {
-  const makeCases =
-    bitcounts === "operators"
-      ? integerOperatorCases
-      : bitcounts
-        ? bitcountCases
-        : cases;
+window.packedWords = async (gpu, mode = "packed") => {
+  const makeCases = {
+    packed: cases,
+    bitcounts: bitcountCases,
+    operators: integerOperatorCases,
+  }[mode];
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const native = gpu ? new WebgpuRenderer() : new WebglRenderer();
