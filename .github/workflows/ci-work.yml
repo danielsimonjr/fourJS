@@ -11,14 +11,14 @@ on:
       verified:
         description: All build, unit, and browser jobs passed.
         value: >-
-          ${{ jobs.checks.outputs.verified == 'true' && jobs.unit.outputs.verified == 'true' &&
+          ${{ jobs.checks.outputs.verified == 'true' &&
           jobs.coverage.outputs.verified_1 == 'true' && jobs.coverage.outputs.verified_2 == 'true' &&
           jobs.browser.outputs.verified_1 == 'true' && jobs.browser.outputs.verified_2 == 'true' &&
           jobs.browser.outputs.verified_3 == 'true' && jobs.browser.outputs.verified_4 == 'true' }}
       superseded:
         description: True only when a successful lookup identifies a newer main tip.
         value: >-
-          ${{ jobs.checks.outputs.superseded == 'true' || jobs.unit.outputs.superseded == 'true' ||
+          ${{ jobs.checks.outputs.superseded == 'true' ||
           jobs.coverage.outputs.superseded_1 == 'true' || jobs.coverage.outputs.superseded_2 == 'true' ||
           jobs.browser.outputs.superseded_1 == 'true' || jobs.browser.outputs.superseded_2 == 'true' ||
           jobs.browser.outputs.superseded_3 == 'true' || jobs.browser.outputs.superseded_4 == 'true' }}
@@ -29,8 +29,8 @@ on:
         description: Whether this exact PR qualifies for the prose-only route.
         value: ${{ jobs.scope.outputs.prose }}
       results:
-        description: Results of the four required groups in gate order.
-        value: ${{ format('{0},{1},{2},{3}', jobs.checks.result, jobs.unit.result, jobs.coverage.result, jobs.browser.result) }}
+        description: Results of the three required groups in gate order.
+        value: ${{ format('{0},{1},{2}', jobs.checks.result, jobs.coverage.result, jobs.browser.result) }}
 
 permissions:
   contents: read
@@ -38,7 +38,13 @@ permissions:
 jobs:
   scope:
     name: Identify prose-only parity updates
-    if: github.event_name == 'pull_request' && !inputs.release_verification && github.event.pull_request.changed_files <= 6
+    # Runtime and CI branches can queue all checks immediately. A ledger-named
+    # branch still tries the exact same immutable, content-based prose route.
+    if: >-
+      github.event_name == 'pull_request' && !inputs.release_verification &&
+      github.event.pull_request.changed_files <= 7 &&
+      (contains(github.head_ref, 'ledger') ||
+      (!startsWith(github.head_ref, 'parity/') && !startsWith(github.head_ref, 'ci/')))
     runs-on: ubuntu-slim
     timeout-minutes: 5
     outputs:
@@ -243,42 +249,10 @@ jobs:
           ALREADY_SUPERSEDED: ${{ steps.queued.outputs.superseded }}
         run: *check_release_tip
 
-  unit:
-    needs: scope
-    if: *full_suite
-    outputs: *tip_outputs
-    name: Unit and integration tests
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - *queued_release
-      - *checkout
-
-      - *set_up_bun
-
-      - *set_up_nodejs
-
-      - *install_dependencies
-
-      - name: Build
-        if: *eligible
-        run: bun run build
-
-      - name: Test
-        if: *eligible
-        run: bun run test
-
-      # Keep the cross-package deterministic SVG golden on its original x64 architecture.
-      - name: Cross-package deterministic and remaining suites
-        if: *eligible
-        run: bun run test:suites --exclude 'tests/integration/**'
-
-      - *release_verification
-
   coverage:
     needs: scope
     if: *full_suite
-    name: Package coverage thresholds (${{ matrix.shard }}/2)
+    name: Package tests and coverage (${{ matrix.shard }}/2)
     strategy:
       fail-fast: false
       matrix:
@@ -299,12 +273,25 @@ jobs:
       - *set_up_nodejs
       - *install_dependencies
       - name: Build
+        id: build
         if: *eligible
         run: bun run build
 
       - name: Unit test coverage thresholds
         if: *eligible
         run: bun run coverage --shard=${{ matrix.shard }}/2
+
+      # Pair the heavier coverage partition with the lighter plain-test partition.
+      - name: Plain package tests
+        if: ${{ !cancelled() && steps.queued.outputs.superseded != 'true' && steps.build.outcome == 'success' }}
+        env:
+          COVERAGE_SHARD: ${{ matrix.shard }}
+        run: bun run test --shard="$((3 - COVERAGE_SHARD))/2"
+
+      # Keep the deterministic SVG golden on x64; run all remaining root suites once.
+      - name: Cross-package deterministic and remaining suites
+        if: ${{ !cancelled() && steps.queued.outputs.superseded != 'true' && steps.build.outcome == 'success' && matrix.shard == 2 }}
+        run: bun run test:suites --exclude 'tests/integration/**'
 
       - *release_verification
 

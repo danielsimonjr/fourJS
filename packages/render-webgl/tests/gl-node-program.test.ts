@@ -1336,6 +1336,28 @@ it("emits WebGL2 bit counts from a runtime input without ES 3.10 builtins", () =
   }
 });
 
+it("clamps a uniform integer-table index before reinterpreting and widening its selected word", () => {
+  const graph: ShaderGraph = {
+    domain: "screen",
+    nodes: [
+      { kind: "uniform", name: "slot", type: "float" },
+      { kind: "constant", type: "uint", value: [0x80000000] },
+      { kind: "constant", type: "uint", value: [0xbf800000] },
+      { kind: "arrayElement", elements: [1, 2], index: 0 },
+      { kind: "bitcast", source: 3, type: "float" },
+      { kind: "uniform", name: "tint", type: "vec4" },
+      { kind: "mix", a: 4, b: 5, t: 0 },
+    ],
+    color: 6,
+  };
+  const { fragment } = emitShaderGraphGlsl(graph);
+  expect(fragment).toContain("uint n1 = 2147483648u;");
+  expect(fragment).toContain("uint n2 = 3212836864u;");
+  expect(fragment).toContain("uint[2](n1, n2)[int(clamp(n0, 0.0, 1.0))]");
+  expect(fragment).toContain("uintBitsToFloat(n3)");
+  expect(fragment).toContain("mix(vec4(n4), n5, n0)");
+});
+
 it("selects GLSL bit reinterpretation builtins by integer signedness", () => {
   const graph: ShaderGraph = {
     domain: "screen",

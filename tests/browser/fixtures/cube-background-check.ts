@@ -1,3 +1,5 @@
+import { execFileSync } from "node:child_process";
+import type { ShaderGraph } from "@fourjs/materials";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
@@ -1150,6 +1152,40 @@ export function registerCubeBackgroundTest(): void {
           255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 64, 128, 191, 255,
         ]);
     }
+  });
+  test("bare returns retain preceding writes and skip later writes per invocation", async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name !== "webgpu", "Requires compute and storage.");
+    const local = (path: string) =>
+      fileURLToPath(new URL(path, import.meta.url));
+    const graph = JSON.parse(
+      execFileSync(
+        process.execPath,
+        [
+          local("../../../tools/transpile-glsl.mjs"),
+          local("./transpiler-bare-return.glsl"),
+        ],
+        { encoding: "utf8" },
+      ),
+    ) as ShaderGraph;
+    await loadProbe(
+      page,
+      "computed-storage-page.ts",
+      "[data-computed-storage='ready']",
+    );
+    const { frames } = await page.evaluate(
+      (graph) => window.computedStorageProbe(false, false, false, graph),
+      graph,
+    );
+    for (const { expected, actual, translated } of frames) {
+      expect(actual).toEqual(expected);
+      expect(translated).toEqual(expected);
+    }
+    expect(frames[0].expected).not.toEqual(frames[1].expected);
+    expect(frames[1].expected.filter((_, i) => i % 4 === 0)).toEqual([
+      0, 191, 191, 0,
+    ]);
   });
   test("storage search breaks on the first matching element like r187 TSL", async ({
     page,
