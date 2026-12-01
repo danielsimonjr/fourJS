@@ -239,6 +239,33 @@ export function registerTextureUploadTest(): void {
     expect(rows[0][0]).toEqual([55, 55, 255, 255]);
     expect(rows[1][0][0]).toBeLessThan(2);
   });
+  test("Imported matcap node captures match Three with live tint and opacity", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "normal-node-material-page.mjs",
+      "[data-normal-node=ready]",
+    );
+    const rows = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            normalNodeProbe(g: boolean, matcap: boolean): Promise<number[][][]>;
+          }
+        ).normalNodeProbe(gpu, true),
+      info.project.name === "webgpu",
+    );
+    expect(rows).toHaveLength(9);
+    for (const [i, [native, reference]] of rows.entries())
+      for (let c = 0; c < 4; c++)
+        expect(
+          Math.abs(native[c] - reference[c]),
+          JSON.stringify([i, native, reference]),
+        ).toBeLessThanOrEqual(2);
+    expect(rows[5][0][0]).toBeGreaterThan(rows[5][0][2] * 3);
+    expect(rows[2][0]).not.toEqual(rows[3][0]);
+  });
   test("authored toon gradient maps match r187 under changing light directions", async ({
     page,
   }, info) => {

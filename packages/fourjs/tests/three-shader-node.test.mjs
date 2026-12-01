@@ -4,6 +4,7 @@ import {
   MeshBasicNodeMaterial,
   ShadowNodeMaterial,
   MeshNormalNodeMaterial,
+  MeshMatcapNodeMaterial,
   MeshLambertNodeMaterial,
   MeshPhongNodeMaterial,
 } from "three/webgpu";
@@ -253,4 +254,31 @@ it("reads scalar and vector constant ShadowNodeMaterial inputs using r187 compon
   shadow.positionNode = vec3(1);
   expect(() => parseThreeMaterial(shadow.toJSON())).toThrow(/positionNode/);
   shadow.dispose();
+});
+
+it("imports matcap color expression dimensions and binds only active opacity inputs", () => {
+  const m = new MeshMatcapNodeMaterial();
+  const gain = uniform(0.75);
+  m.opacityNode = gain;
+  for (const node of [
+    float(0.5),
+    vec2(0.5, 0.1),
+    vec3(0.5, 0.2, 0.3),
+    vec4(0.8, 0.2, 0.3, 0.75),
+  ]) {
+    m.colorNode = node;
+    const asset = parseThreeMaterial(m.toJSON());
+    expect(asset.nodeUniforms.has(gain.uuid)).toBe(false);
+    asset.material.dispose();
+  }
+  m.transparent = true;
+  m.opacityNode = vec3(gain, 0.5, 1);
+  const asset = parseThreeMaterial(m.toJSON());
+  expect([
+    ...asset.material.getUniform(asset.nodeUniforms.get(gain.uuid)),
+  ]).toEqual([0.75]);
+  asset.material.dispose();
+  m.positionNode = vec3(1);
+  expect(() => parseThreeMaterial(m.toJSON())).toThrow(/positionNode/);
+  m.dispose();
 });

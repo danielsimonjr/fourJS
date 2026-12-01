@@ -10,6 +10,7 @@ import { graphTextureUv } from "./graph-texture-uv.js";
 import type { TextureUvTransform } from "./texture-uv-transform.js";
 import type { MaterialOptions } from "./material.js";
 import { NodeMaterialBuilder } from "./node-material-builder.js";
+import type { ClassicLightingInputs } from "./subsurface-material.js";
 import type { NodeMaterial } from "./node-material.js";
 import type { MaterialTexture } from "./texture.js";
 
@@ -42,6 +43,12 @@ export interface MatcapMaterialOptions
  */
 export function createMatcapMaterial(
   options: MatcapMaterialOptions = {},
+  buildInputs?: (
+    builder: NodeMaterialBuilder,
+  ) => Pick<
+    ClassicLightingInputs,
+    "color" | "opacity" | "uniforms" | "textures"
+  >,
 ): NodeMaterial {
   const {
     matcap,
@@ -68,6 +75,7 @@ export function createMatcapMaterial(
     ...state
   } = options;
   const builder = new NodeMaterialBuilder();
+  const inputs = buildInputs?.(builder);
   const opaque =
     !state.transparent &&
     !state.alphaToCoverage &&
@@ -75,7 +83,9 @@ export function createMatcapMaterial(
       state.blendMode === "normal" ||
       state.blendMode === "source-over");
   const sampleAlphaMap =
-    alphaMap && (!opaque || alphaCutoff || alphaHash) ? alphaMap : undefined;
+    !inputs?.opacity && alphaMap && (!opaque || alphaCutoff || alphaHash)
+      ? alphaMap
+      : undefined;
   if (alphaCutoff || alphaHash || opaque)
     builder.alphaDiscard = {
       cutoff: alphaCutoff,
@@ -84,7 +94,7 @@ export function createMatcapMaterial(
       opaque,
     };
   const textures: Record<string, MaterialTexture> = {};
-  const uniforms: Record<string, readonly number[]> = { tint: color };
+  const uniforms: Record<string, readonly number[]> = {};
   const position = graphDisplacedPosition(
     builder,
     {
@@ -117,30 +127,38 @@ export function createMatcapMaterial(
   const capture = matcap
     ? builder.sampler("matcap", uv).swizzle("xyz")
     : uv.swizzle("y").multiply(0.6).add(0.2);
-  const tint = builder.uniform("tint", "vec4");
+  const tint = inputs?.color ?? builder.uniform("tint", "vec4");
   let surface = vertexColors ? tint.multiply(builder.attribute("color")) : tint;
-  if (map) {
+  if (map && !inputs?.color) {
     const uv = graphTextureUv(builder, mapTransform);
     surface = surface.multiply(builder.sampler("map", uv));
   }
   const alpha = surface.swizzle("w");
   builder.output.color = builder.vec4(
     surface.swizzle("xyz").multiply(capture),
-    sampleAlphaMap
-      ? alpha.multiply(
-          builder
-            .sampler("alphaMap", graphTextureUv(builder, alphaMapTransform))
-            .swizzle("y"),
-        )
-      : alpha,
+    inputs?.opacity
+      ? alpha.multiply(inputs.opacity)
+      : sampleAlphaMap
+        ? alpha.multiply(
+            builder
+              .sampler("alphaMap", graphTextureUv(builder, alphaMapTransform))
+              .swizzle("y"),
+          )
+        : alpha,
   );
   return builder.build({
     ...state,
-    uniforms,
+    opacity: inputs?.opacity ? 1 : state.opacity,
+    uniforms: {
+      ...inputs?.uniforms,
+      ...uniforms,
+      ...(inputs?.color ? {} : { tint: color }),
+    },
     textures: {
+      ...inputs?.textures,
       ...textures,
       ...(matcap && { matcap }),
-      ...(map && { map }),
+      ...(map && !inputs?.color && { map }),
       ...(sampleAlphaMap && { alphaMap: sampleAlphaMap }),
     },
   });
