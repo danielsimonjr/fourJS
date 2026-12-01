@@ -133,7 +133,7 @@ export class TextureInspector {
   }
   #bindPreview(texture: MaterialTexture | null) {
     const previous = this.#mesh.material;
-    previous.setTexture(previous.reflection.textures[0]!.name, null);
+    previous.setTexture(previous.reflection.textures[0].name, null);
     if (!texture) return;
 
     let material = this.#colorMaterial;
@@ -152,7 +152,7 @@ export class TextureInspector {
       integer.setUniform("sourceSize", [texture.width, texture.height]);
       material = integer;
     }
-    material.setTexture(material.reflection.textures[0]!.name, texture);
+    material.setTexture(material.reflection.textures[0].name, texture);
     this.#mesh.material = material;
   }
 

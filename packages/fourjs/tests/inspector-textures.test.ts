@@ -172,12 +172,31 @@ it("switches numeric formats and releases preview materials while preserving the
     };
     await inspector.refresh();
     const preview = material();
-    expect(preview.getTexture(preview.reflection.textures[0]!.name)).toBe(
+    expect(preview.getTexture(preview.reflection.textures[0].name)).toBe(
       source,
     );
     expect(Array.from(preview.getUniform("sourceSize"))).toEqual([3, 1]);
     compiled.push(preview);
   }
+  // Device-local storage exposes its dimensions and format without CPU texels.
+  inspector.add("Data", {
+    id: "scalar",
+    version: 0,
+    width: 2,
+    height: 1,
+    disposed: false,
+    format: "r32uint",
+    data: null,
+  });
+  await inspector.refresh();
+  const scalar = material();
+  expect(scalar.graph.nodes).toContainEqual(
+    expect.objectContaining({
+      kind: "swizzle",
+      pattern: "xxx",
+    }),
+  );
+  compiled.push(scalar);
   source.source = {
     width: 1,
     height: 2,
@@ -185,12 +204,13 @@ it("switches numeric formats and releases preview materials while preserving the
     filter: "nearest",
     data: new Uint8Array(8),
   };
+  inspector.add("Data", source);
   await inspector.refresh();
   expect(material()).toBe(compiled[0]);
   expect(Array.from(material().getUniform("sourceSize"))).toEqual([1, 2]);
   inspector.remove("Data");
   expect(
-    material().getTexture(material().reflection.textures[0]!.name),
+    material().getTexture(material().reflection.textures[0].name),
   ).toBeNull();
   inspector.dispose();
   expect([color, ...compiled].every((preview) => preview.disposed)).toBe(true);

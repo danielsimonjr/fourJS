@@ -12,15 +12,16 @@ export async function integerFrames(view, renderer, readPreview, useGpu) {
   const target = new T.RenderTarget(16, 16, { type: T.UnsignedByteType });
   const frames = [];
   try {
-    for (const [format, left, right] of [
-      ["rgba8sint", [-3, 1, 0, -8], [2, 0, 9, 0]],
-      ["rgba8uint", [2, 0, 1, 0], [0, 1, 5, 9]],
-      ...(useGpu ? [["r32uint", [0], [8192]]] : []),
-    ]) {
+    const cases = [
+      { format: "rgba8sint", left: [-3, 1, 0, -8], right: [2, 0, 9, 0] },
+      { format: "rgba8uint", left: [2, 0, 1, 0], right: [0, 1, 5, 9] },
+    ];
+    if (useGpu) cases.push({ format: "r32uint", left: [0], right: [8192] });
+    for (const { format, left, right } of cases) {
       const scalar = format === "r32uint";
       const signed = format === "rgba8sint";
       const dimensions = { width: 2, height: 1, format };
-      const values = [...left, ...right];
+      const values = left.concat(right);
       const native = scalar
         ? renderer.createStorageTexture(dimensions)
         : new Texture({
@@ -68,7 +69,7 @@ export async function integerFrames(view, renderer, readPreview, useGpu) {
         await view.select("Integer");
         for (const flip of [false, true]) {
           if (flip) {
-            const edited = [...right, ...left];
+            const edited = right.concat(left);
             updateNative(edited);
             oracleValues.set(edited);
             data.needsUpdate = true;

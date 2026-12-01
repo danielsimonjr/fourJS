@@ -1,5 +1,5 @@
 import { fileURLToPath } from "node:url";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { build } from "vite";
 import { serveFixture } from "./fixture-server.js";
 
@@ -18,6 +18,41 @@ async function displayedPixel(page: Page) {
     },
     [...png],
   );
+}
+
+async function captureMouseEvent(
+  target: Locator,
+  type: "wheel" | "contextmenu",
+  dispatch: () => Promise<void>,
+) {
+  // Return the holder immediately, so the listener is installed before input is sent.
+  const pending = await target.evaluateHandle(
+    (el, type) => ({
+      result: new Promise<number[]>((resolve) => {
+        el.addEventListener(
+          type,
+          (raw) => {
+            const event = raw as MouseEvent;
+            const bounds = el.getBoundingClientRect();
+            resolve([
+              event.button,
+              event.clientX - bounds.left,
+              event.clientY - bounds.top,
+              Number(event.defaultPrevented),
+            ]);
+          },
+          { once: true },
+        );
+      }),
+    }),
+    type,
+  );
+  try {
+    await dispatch();
+    return await pending.evaluate(({ result }) => result);
+  } finally {
+    await pending.dispose();
+  }
 }
 
 async function workerFixture() {
@@ -237,17 +272,9 @@ export function registerOffscreenTest() {
           await page.mouse.move(left + 77, 82, { steps: 3 });
           await page.mouse.up();
           if (mode === "trackball") await page.keyboard.up("d");
-          await Promise.all([
-            page
-              .locator(selector)
-              .evaluate(
-                (el) =>
-                  new Promise<void>((done) =>
-                    el.addEventListener("wheel", () => done(), { once: true }),
-                  ),
-              ),
+          await captureMouseEvent(page.locator(selector), "wheel", () =>
             page.mouse.wheel(0, 42),
-          ]);
+          );
           if (selector === "#display") workerPose = (await sample()).worker;
         }
         const moved = await sample();
@@ -268,28 +295,9 @@ export function registerOffscreenTest() {
         }
         for (const selector of ["#display", "#r187-control"]) {
           const target = page.locator(selector);
-          const [menu] = await Promise.all([
-            target.evaluate(
-              (el) =>
-                new Promise<number[]>((done) => {
-                  el.addEventListener(
-                    "contextmenu",
-                    (raw) => {
-                      const event = raw as MouseEvent,
-                        bounds = el.getBoundingClientRect();
-                      done([
-                        event.button,
-                        event.clientX - bounds.left,
-                        event.clientY - bounds.top,
-                        Number(event.defaultPrevented),
-                      ]);
-                    },
-                    { once: true },
-                  );
-                }),
-            ),
+          const menu = await captureMouseEvent(target, "contextmenu", () =>
             target.click({ button: "right", position: { x: 52, y: 39 } }),
-          ]);
+          );
           expect(menu).toEqual([2, 52, 39, 1]);
           const forwarded = await page.evaluate(() =>
             (
