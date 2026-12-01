@@ -4,6 +4,7 @@ import { StandardMaterial, UnlitMaterial } from "@fourjs/materials";
 import { Matrix4 } from "@fourjs/math";
 import { Mesh } from "@fourjs/render";
 import { Group } from "@fourjs/scene";
+import { instantiateRhinoLight } from "./rhino-light.js";
 
 /** Constructs native layer, object and block groups in Rhino model coordinates. Repeated placements share draw resources. */
 export function instantiateRhino(
@@ -12,6 +13,7 @@ export function instantiateRhino(
 ) {
   const scene = new Group(),
     meshes: Mesh<StandardMaterial | UnlitMaterial>[] = [];
+  const lights: ReturnType<typeof instantiateRhinoLight>[] = [];
   const maximum = options.maximumBlockObjects ?? 1_000_000;
   if (!Number.isSafeInteger(maximum) || maximum < 0)
     throw new RangeError(
@@ -56,6 +58,13 @@ export function instantiateRhino(
       group.transform.setLocalMatrix(
         new Matrix4().fromArray(object.instance.transform),
       );
+    }
+    if (object.light) {
+      const light = instantiateRhinoLight(object.light);
+      light.name = object.name;
+      light.visible = object.light.enabled;
+      group.add(light);
+      lights.push(light);
     }
     if (!object.primitives.length) return group;
     let draws = resources.get(object);
@@ -136,5 +145,5 @@ export function instantiateRhino(
     dispose();
     throw e;
   }
-  return { scene, meshes, dispose };
+  return { scene, meshes, lights, dispose };
 }

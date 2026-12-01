@@ -1,7 +1,10 @@
 import initRhino, { type GeometryBase, type RhinoModule } from "rhino3dm";
 
 /** Writes an OpenNURBS model containing each reference curve family and two placements of one block. */
-export async function rhinoSceneFixture(initialized?: RhinoModule) {
+export async function rhinoSceneFixture(
+  initialized?: RhinoModule,
+  includeLights = false,
+) {
   const codec = initialized ?? (await initRhino());
   const doc = new codec.File3dm(),
     table = doc.objects(),
@@ -61,6 +64,39 @@ export async function rhinoSceneFixture(initialized?: RhinoModule) {
     ] as const) {
       const xf = own(codec.Transform.translationXYZ(x, 2, z));
       add(name, own(new Instance(viewed.id, xf)));
+    }
+    if (includeLights) {
+      const styles = codec.LightStyle;
+      for (const style of [
+        styles.WorldPoint,
+        styles.WorldDirectional,
+        styles.WorldSpot,
+        styles.WorldRectangular,
+        styles.WorldLinear,
+      ]) {
+        const light = own(new codec.Light());
+        light.lightStyle = style;
+        light.location =
+          style === styles.WorldRectangular
+            ? [5, 1, 3]
+            : style === styles.WorldPoint
+              ? [3, 2, 1]
+              : [0, 0, 0];
+        light.direction = [0, -1, 0];
+        light.diffuse = { r: 128, g: 64, b: 200, a: 255 };
+        light.intensity = 2.5;
+        if (style === styles.WorldSpot) {
+          light.spotAngleRadians = 0.45;
+          light.hotSpot = 0.4;
+        }
+        if (style === styles.WorldRectangular) {
+          light.width = [0, 0, -4];
+          light.length = [-6, 0, 0];
+        }
+        const a = attributes("Light");
+        a.castsShadows = style !== styles.WorldPoint;
+        table.add(light, a);
+      }
     }
     return { codec, bytes: Uint8Array.from(doc.toByteArray()).buffer };
   } finally {

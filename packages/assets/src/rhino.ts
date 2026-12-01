@@ -1,6 +1,8 @@
 import { readBoundedBytes } from "./bounded-body.js";
 import type { Mesh, PointCloud, RhinoModule } from "rhino3dm";
 import { FourError } from "@fourjs/core";
+import { readRhinoLight, type RhinoLight } from "./rhino-light.js";
+export type { RhinoLight } from "./rhino-light.js";
 import { visitRhinoCurveSegments } from "./rhino-curves.js";
 import type { AssetLoader } from "./asset-manager.js";
 import {
@@ -26,6 +28,8 @@ export interface RhinoObject {
   readonly visible: boolean;
   readonly color: readonly [number, number, number, number];
   readonly primitives: readonly RhinoPrimitive[];
+  /** World-space OpenNURBS emitter, positioned relative to its containing block. */
+  readonly light?: RhinoLight;
   /** Block definition and column-major affine placement for an instance reference. */
   readonly instance?: {
     readonly definitionId: string;
@@ -59,12 +63,18 @@ function invalid(message: string): never {
   });
 }
 
-/** Loads meshes, curves, points, point clouds and stored Brep/extrusion display meshes with an initialized rhino3dm codec. */
+/** Loads OpenNURBS world lights, curves, meshes, points, block placements and stored Brep or extrusion display meshes. */
 export function createRhinoLoader(
   codec: RhinoModule,
   options: Pick<MeshLoaderOptions, "maximumBytes" | "maximumDecodedBytes"> = {},
 ): AssetLoader<RhinoAsset> & { parse(buffer: ArrayBuffer): RhinoAsset } {
   const limits = meshLoaderSettings(options, "Rhino");
+  const lightComponents = {
+    point: 7,
+    directional: 10,
+    spot: 12,
+    rectangular: 16,
+  };
   const loader = {
     name: "rhino3dm",
     async load(response: Response) {
@@ -190,6 +200,7 @@ export function createRhinoLoader(
             withHandle(table.get(i), (o) =>
               withHandle(o.attributes(), (a) => {
                 let instance: RhinoObject["instance"];
+                let light: RhinoLight | undefined;
                 const parts: RhinoPrimitive[] = [];
                 const append = (mesh: Mesh | PointCloud) => {
                   const p = primitive(mesh);
@@ -197,7 +208,14 @@ export function createRhinoLoader(
                 };
                 if (a.activeSpace !== codec.ActiveSpace.PageSpace)
                   withHandle(o.geometry(), (g) => {
-                    if (g instanceof codec.InstanceReference) {
+                    if (g instanceof codec.Light) {
+                      light = readRhinoLight(codec, g, a.castsShadows);
+                      if (light)
+                        reserve(
+                          lightComponents[light.type] *
+                            Float64Array.BYTES_PER_ELEMENT,
+                        );
+                    } else if (g instanceof codec.InstanceReference) {
                       if (memberIds.has(g.parentIdefId)) {
                         reserve(16 * 8);
                         const transform = withHandle(g.xform, (x) =>
@@ -242,7 +260,7 @@ export function createRhinoLoader(
                           });
                       });
                   });
-                if (!parts.length && !instance) {
+                if (!parts.length && !instance && !light) {
                   skipped.push(a.id);
                   return;
                 }
@@ -269,6 +287,7 @@ export function createRhinoLoader(
                   ] as const,
                   primitives: parts,
                   ...(instance && { instance }),
+                  ...(light && { light }),
                 };
                 if (a.isInstanceDefinitionObject)
                   memberObjects.set(a.id, object);

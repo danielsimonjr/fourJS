@@ -197,6 +197,7 @@ export type { ImageDimensions } from "./image-probe.js";
 export {
   createRhinoLoader,
   type RhinoAsset,
+  type RhinoLight,
   type RhinoObject,
   type RhinoPrimitive,
 } from "./rhino.js";

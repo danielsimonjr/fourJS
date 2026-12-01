@@ -2,15 +2,15 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { test, expect } from "@playwright/test";
 import { resolveWorldTransforms } from "@fourjs/scene";
-import type { Line } from "three";
+import type { Line, Light, RectAreaLight, SpotLight } from "three";
 import { createRhinoLoader } from "../../packages/assets/src/rhino.js";
 import { rhinoSceneFixture } from "../../packages/assets/tests/rhino-scene-fixture.js";
 import { instantiateRhino } from "../../packages/fourjs/src/rhino.js";
 
-test("matches r187 world-space curve segments and both Rhino block placements", async ({
+test("matches r187 Rhino curve segments, block placements and world lights", async ({
   page,
 }) => {
-  const { codec, bytes } = await rhinoSceneFixture();
+  const { codec, bytes } = await rhinoSceneFixture(undefined, true);
   const modules = createRequire(import.meta.url),
     build = dirname(modules.resolve("three"));
   const codecPath = dirname(
@@ -71,7 +71,29 @@ test("matches r187 world-space curve segments and both Rhino block placements", 
       const scene = await loader.loadAsync("/model.3dm");
       scene.updateMatrixWorld(true);
       const result: Record<string, number[]> = {};
+      const lights: Record<string, number[]> = {};
       scene.traverse((obj) => {
+        const light = obj as Light;
+        if (light.isLight) {
+          const area = light as RectAreaLight;
+          const spot = light as SpotLight;
+          lights[light.type] = [
+            ...light.position.toArray(),
+            ...light.color.toArray(),
+            light.intensity,
+            ...(area.isRectAreaLight
+              ? [area.width, area.height]
+              : [+light.castShadow]),
+            ...(spot.isSpotLight ? [spot.angle] : []),
+            ...(spot.target
+              ? spot.target.position
+                  .clone()
+                  .sub(light.position)
+                  .normalize()
+                  .toArray()
+              : []),
+          ];
+        }
         const line = obj as Line;
         if (!line.isLine) return;
         const pos = line.geometry.getAttribute("position"),
@@ -94,7 +116,7 @@ test("matches r187 world-space curve segments and both Rhino block placements", 
           last = v;
         }
       });
-      return result;
+      return { segments: result, lights };
     } finally {
       loader.dispose();
     }
@@ -102,6 +124,38 @@ test("matches r187 world-space curve segments and both Rhino block placements", 
   const instance = instantiateRhino(createRhinoLoader(codec).parse(bytes));
   try {
     resolveWorldTransforms(instance.scene);
+    expect(Object.keys(reference.lights).sort()).toEqual([
+      "DirectionalLight",
+      "PointLight",
+      "RectAreaLight",
+      "SpotLight",
+    ]);
+    expect(instance.lights).toHaveLength(4);
+    for (const light of instance.lights) {
+      const name = light.constructor.name;
+      const values = [
+        ...light.transform.worldMatrix.elements.slice(12, 15),
+        ...light.color,
+        light.intensity,
+        ...("width" in light
+          ? [light.width, light.height]
+          : [+light.castShadow]),
+        ...("outerConeAngle" in light ? [light.outerConeAngle] : []),
+        ...("outerConeAngle" in light || "isDirectionalLight" in light
+          ? Array.from(
+              light.transform.worldMatrix.elements.slice(8, 11),
+              (v) => -v,
+            )
+          : []),
+      ];
+      expect(values).toHaveLength(reference.lights[name].length);
+      values.forEach((v, i) =>
+        expect(v, name + " component " + i).toBeCloseTo(
+          reference.lights[name][i],
+          6,
+        ),
+      );
+    }
     const native: Record<string, number[]> = {};
     for (const mesh of instance.meshes) {
       const g = mesh.geometry,
@@ -121,10 +175,12 @@ test("matches r187 world-space curve segments and both Rhino block placements", 
           );
       }
     }
-    expect(Object.keys(native).sort()).toEqual(Object.keys(reference).sort());
+    expect(Object.keys(native).sort()).toEqual(
+      Object.keys(reference.segments).sort(),
+    );
     expect(
       Object.fromEntries(
-        Object.entries(reference).map(([name, coords]) => [
+        Object.entries(reference.segments).map(([name, coords]) => [
           name,
           coords.length / 6,
         ]),
@@ -138,7 +194,7 @@ test("matches r187 world-space curve segments and both Rhino block placements", 
       Composite: 36,
       "Block diagonal": 2,
     });
-    for (const [name, values] of Object.entries(reference)) {
+    for (const [name, values] of Object.entries(reference.segments)) {
       expect(native[name]).toHaveLength(values.length);
       for (let i = 0; i < values.length; i++)
         expect(native[name][i], name + " coordinate " + i).toBeCloseTo(

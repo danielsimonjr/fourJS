@@ -46,7 +46,7 @@ The capability table below records the **2026-11-30** review through native guid
 - **3DS external images.** Chromium compares decoded RGBA data for diffuse, specular, bump and opacity maps. Native tests check URL resolution, shared decodes, cancellation and cleanup.
 
 - **3D Studio.** r187 comparisons cover local mesh coordinates, transformed object placement, Phong parameters, map bindings and wire indices. Chromium checks opacity and wireframe coverage.
-- **Rhino curves and blocks.** A real r187 worker comparison checks 179 world-space segments across six curve types and two block placements. Native tests cover nested shear, resource sharing and expansion limits.
+- **Rhino curves, blocks and lights.** A real r187 worker comparison checks 179 world-space segments across six curve types and two block placements, as well as four world-light types. Native tests cover nested shear, resource sharing and expansion limits.
 - **NRRD intensity views.** Anatomical slices cover rotated and sheared grids in RAS coordinates. All three axes have per-voxel comparisons against r187’s inverse physical matrix.
 - **NRRD segmentation.** All segmentation display pixels on three orthogonal planes have r187 comparisons. Independent tests check per-pixel physical placement, oblique scan directions and asynchronous load options.
 - **3MF extension hooks.** Browser differentials check namespace dispatch on two instances sharing a mesh and every tessellated lattice vertex for butt, sphere and hemisphere caps, plus RGBA pixels and sampler settings for embedded PNG and JPEG images.

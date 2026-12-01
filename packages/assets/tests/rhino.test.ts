@@ -136,3 +136,52 @@ it("preserves exact line and polyline vertices, samples smooth curves, and resol
     createRhinoLoader(codec, { maximumDecodedBytes: 256 }).parse(bytes),
   ).toThrow(/maximumDecodedBytes/);
 });
+
+it("reads all four world emitters and records unsupported linear lights by UUID", async () => {
+  const { bytes } = await rhinoSceneFixture(codec, true);
+  const asset = createRhinoLoader(codec).parse(bytes);
+  const lights = asset.objects.flatMap((o) => (o.light ? [o.light] : []));
+  expect(lights.map((l) => l.type)).toEqual([
+    "point",
+    "directional",
+    "spot",
+    "rectangular",
+  ]);
+  expect(lights[0]).toMatchObject({
+    position: [3, 2, 1],
+    color: [128 / 255, 64 / 255, 200 / 255],
+    intensity: 2.5,
+    enabled: true,
+    castsShadows: false,
+  });
+  expect(lights[1]).toMatchObject({
+    direction: [0, -1, 0],
+    castsShadows: true,
+  });
+  expect(lights[2]).toMatchObject({ angle: 0.45, hotSpot: 0.4 });
+  expect(lights[3]).toMatchObject({ width: [0, 0, -4], length: [-6, 0, 0] });
+  expect(asset.skipped).toHaveLength(1);
+  expect(asset.skipped[0]).toMatch(/^[0-9a-f-]{36}$/i);
+});
+
+it("charges world light numeric components against the model decode limit", () => {
+  const doc = new codec.File3dm(),
+    table = doc.objects(),
+    attrs = new codec.ObjectAttributes(),
+    light = new codec.Light();
+  try {
+    light.lightStyle = codec.LightStyle.WorldPoint;
+    table.add(light, attrs);
+    const bytes = Uint8Array.from(doc.toByteArray()).buffer;
+    expect(() =>
+      createRhinoLoader(codec, { maximumDecodedBytes: 55 }).parse(bytes),
+    ).toThrow(/maximumDecodedBytes/);
+    expect(
+      createRhinoLoader(codec, { maximumDecodedBytes: 56 }).parse(bytes)
+        .objects[0].light?.type,
+    ).toBe("point");
+  } finally {
+    const handle = doc as unknown as { delete(): void };
+    for (const h of [light, attrs, table, doc]) handle.delete.call(h);
+  }
+});
