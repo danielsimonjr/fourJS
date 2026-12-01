@@ -664,6 +664,97 @@ test("only affirmative verification can skip the protected rejection job", () =>
   );
 });
 
+test("the merge monitor accepts only the actual completed producer jobs behind a skipped required check", async () => {
+  const { hasWorkerEvidence } = await import("./ci/verified-pr.mjs");
+  const run = {
+    event: "pull_request",
+    path: ".github/workflows/ci.yml",
+    head_sha: "abc",
+    status: "completed",
+    conclusion: "success",
+  };
+  const gate = {
+    id: 9,
+    name: ci.jobs.ci.name,
+    conclusion: "skipped",
+    runner_id: null,
+  };
+  const scope = {
+    name: "work / " + work.jobs.scope.name,
+    conclusion: "success",
+    steps: [
+      {
+        name: "Classify the immutable merge and check ledger links",
+        conclusion: "success",
+      },
+      {
+        name: "Verify ledger formatting and documentation",
+        conclusion: "success",
+      },
+    ],
+  };
+  const group = (name, conclusion) => ({ name: "work / " + name, conclusion });
+  const full = [gate, scope, group(work.jobs.checks.name, "success")];
+  const prose = [gate, scope, group(work.jobs.checks.name, "skipped")];
+  for (const job of [work.jobs.coverage, work.jobs.browser]) {
+    prose.push(group(job.name, "skipped"));
+    for (const shard of job.strategy.matrix.shard)
+      full.push(
+        group(
+          job.name.replace("${{ matrix.shard }}", String(shard)),
+          "success",
+        ),
+      );
+  }
+  const proof = (jobs, context = run) =>
+    hasWorkerEvidence(context, jobs, "abc", 9);
+  assert.equal(proof(full), true);
+  assert.equal(proof(prose), true);
+  const expandedProse = [
+    ...prose.slice(0, 3),
+    ...full.slice(3).map((job) => ({ ...job, conclusion: "skipped" })),
+  ];
+  assert.equal(proof(expandedProse), true);
+  assert.equal(proof(expandedProse.slice(0, -1)), false);
+  assert.equal(
+    proof([{ ...gate, runner_name: "hosted" }, ...full.slice(1)]),
+    false,
+  );
+  assert.equal(proof(full, { ...run, event: "workflow_dispatch" }), true);
+  assert.equal(proof(prose, { ...run, event: "workflow_dispatch" }), false);
+  for (const change of [
+    { head_sha: "old" },
+    { conclusion: "failure" },
+    { status: "queued" },
+    { event: "push" },
+    { path: ".github/workflows/release.yml" },
+  ])
+    assert.equal(proof(full, { ...run, ...change }), false);
+  assert.equal(proof(full.slice(0, -1)), false);
+  assert.equal(proof([...full, full.at(-1)]), false);
+  for (const conclusion of ["cancelled", "skipped", "failure", undefined])
+    assert.equal(
+      proof([...full.slice(0, -1), { ...full.at(-1), conclusion }]),
+      false,
+    );
+  assert.equal(proof([{ ...gate, id: 10 }, ...full.slice(1)]), false);
+  assert.equal(
+    proof([gate, { ...scope, conclusion: "failure" }, ...full.slice(2)]),
+    false,
+  );
+  assert.equal(
+    proof([gate, { ...scope, steps: [] }, ...prose.slice(2)]),
+    false,
+  );
+  assert.equal(
+    proof([
+      ...prose.slice(0, -1),
+      { ...prose.at(-1), conclusion: "cancelled" },
+    ]),
+    false,
+  );
+});
+
 test("a refreshed, immutable prose merge must descend from the event base", () => {
   const dir = mkdtempSync(join(tmpdir(), "fourjs-prose-base-"));
   const repo = join(dir, "origin"),
