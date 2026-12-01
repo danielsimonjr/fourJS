@@ -150,10 +150,11 @@ async function probe(
   registerWebgpuNodeMaterialPipeline();
   const native = gpu ? new WebgpuRenderer() : new WebglRenderer();
   await native.initialize({ canvas: document.createElement("canvas") });
+  const referenceUsesWebGPU =
+    gpu && (skipIteration || typeof runtimeSelect === "string");
   const ref = new THREE.WebGPURenderer({
     canvas: document.createElement("canvas"),
-    forceWebGL:
-      skipIteration || typeof runtimeSelect === "string" ? !gpu : true,
+    forceWebGL: !referenceUsesWebGPU,
   });
   await ref.init();
   // r187's uniform uploader omits Matrix2Uniform. Assemble the TSL matrix
@@ -252,7 +253,7 @@ async function probe(
     );
   }
   if (runtimeSelect === "disk-sampling") {
-    const coord = vec2(uv().x.mul(24).sub(12), gate.mul(5));
+    const coord = uv().mul(24).sub(12);
     const noise = interleavedGradientNoise(coord);
     const index = uv().x.mul(7).add(0.75);
     const offset = vogelDiskSample(
@@ -538,10 +539,7 @@ async function probe(
         );
       }
       if (runtimeSelect === "disk-sampling") {
-        const coord = b.vec2(
-          b.uv().swizzle("x").multiply(24).subtract(12),
-          b.uniform("gate", "float").multiply(5),
-        );
+        const coord = b.uv().multiply(24).subtract(12);
         const noise = nativeGradientNoise(coord);
         const index = b.uv().swizzle("x").multiply(7).add(0.75);
         const offset = nativeDiskSample(
@@ -783,7 +781,14 @@ async function probe(
         column1.value.set(values[2], values[3]);
         ref.setRenderTarget(rt);
         ref.render(rs, rc);
-        const oracle = await ref.readRenderTargetPixelsAsync(rt, 0, 1, 4, 1);
+        // Native readPixels normalizes to bottom-up rows. Three reads WebGPU rows from the top.
+        const oracle = await ref.readRenderTargetPixelsAsync(
+          rt,
+          0,
+          referenceUsesWebGPU ? rt.height - 2 : 1,
+          4,
+          1,
+        );
         native.render(scene, [view], undefined, target);
         const pixel = new Uint8Array(await native.readPixels(target));
         results.push({
