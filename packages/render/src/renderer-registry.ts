@@ -357,7 +357,7 @@ function registrationAdvice(backend: RendererBackend): string {
     svg: "Svg",
   };
   const name = names[backend];
-  return `Call register${name}Renderer() from @fourjs/render-${name.toLowerCase()}, call ${custom}, or pass a Renderer instance.`;
+  return `Call register${name}Renderer() from the render-${name.toLowerCase()} package, call ${custom}, or pass a Renderer instance.`;
 }
 
 /** The declarable-name set, for {@link validateCapabilityDeclaration}. */
