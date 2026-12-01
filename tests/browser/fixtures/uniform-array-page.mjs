@@ -1,5 +1,7 @@
+import { structGraphs, compareStructPacking } from "./shader-struct-cases.mjs";
 import * as T from "three/webgpu";
 import {
+  uniform,
   uniformArray,
   uv,
   vec2,
@@ -116,7 +118,7 @@ function referenceColor(v, type) {
   if (type === "vec2") return vec4(v, 0, 1);
   return type === "vec4" ? v : vec4(v, 1);
 }
-async function probe(gpu) {
+async function probe(gpu, structs = false) {
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const native = gpu ? new WebgpuRenderer() : new WebglRenderer();
@@ -141,7 +143,54 @@ async function probe(gpu) {
     rc = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
   camera.position.z = rc.position.z = 2;
   const result = [];
+  async function compare(material, node, phases, update) {
+    const rm = new T.MeshBasicNodeMaterial();
+    rm.fragmentNode = node;
+    const mesh = new Mesh(ng, material),
+      refMesh = new T.Mesh(rg, rm);
+    ns.add(mesh);
+    rs.add(refMesh);
+    resolveWorldTransforms(ns);
+    try {
+      for (const phase of phases) {
+        const label = update(phase);
+        native.render(
+          ns,
+          [createFullscreenViewport(camera)],
+          undefined,
+          target,
+        );
+        reference.setRenderTarget(rt);
+        reference.render(rs, rc);
+        const actual = [...new Uint8Array(await native.readPixels(target))];
+        const expected = [
+          ...(await reference.readRenderTargetPixelsAsync(rt, 0, 0, 4, 1)),
+        ].slice(0, 16);
+        result.push({ ...label, actual, expected });
+      }
+    } finally {
+      ns.remove(mesh);
+      rs.remove(refMesh);
+      material.dispose();
+      rm.dispose();
+    }
+  }
   try {
+    if (structs) {
+      for (const explicit of [false, true]) {
+        const phase = uniform(0);
+        const { material, reference: node } = structGraphs(explicit, phase);
+        await compare(material, node, [0, 1, 3], (shift) => {
+          phase.value = shift;
+          material.setUniform("phase", shift);
+          return { explicit, shift };
+        });
+      }
+      return {
+        frames: result,
+        packed: gpu ? await compareStructPacking(reference) : null,
+      };
+    }
     for (const type of Object.keys(widths)) {
       const b = new NodeMaterialBuilder(),
         array = new ShaderUniformArray(
@@ -151,45 +200,20 @@ async function probe(gpu) {
         );
       const idx = b.uv().swizzle("x").multiply(4);
       b.output.color = nativeColor(b, array.element(b, idx), type);
-      const material = b.build(),
-        mesh = new Mesh(ng, material);
-      ns.add(mesh);
-      resolveWorldTransforms(ns);
+      const material = b.build();
       const convert = (row) =>
         constructors[type] ? new constructors[type]().fromArray(row) : row[0];
       const refArray = uniformArray(values(type, 0).map(convert), type);
-      const rm = new T.MeshBasicNodeMaterial();
-      rm.fragmentNode = referenceColor(
+      const node = referenceColor(
         refArray.element(uv().x.mul(4).toInt()),
         type,
       );
-      const refMesh = new T.Mesh(rg, rm);
-      rs.add(refMesh);
-      try {
-        for (const phase of [0, 1]) {
-          const rows = values(type, phase);
-          array.set(material, rows.flat());
-          refArray.array = rows.map(convert);
-          native.render(
-            ns,
-            [createFullscreenViewport(camera)],
-            undefined,
-            target,
-          );
-          reference.setRenderTarget(rt);
-          reference.render(rs, rc);
-          const actual = [...new Uint8Array(await native.readPixels(target))];
-          const expected = [
-            ...(await reference.readRenderTargetPixelsAsync(rt, 0, 0, 4, 1)),
-          ].slice(0, 16);
-          result.push({ type, phase, actual, expected });
-        }
-      } finally {
-        ns.remove(mesh);
-        rs.remove(refMesh);
-        material.dispose();
-        rm.dispose();
-      }
+      await compare(material, node, [0, 1], (phase) => {
+        const rows = values(type, phase);
+        array.set(material, rows.flat());
+        refArray.array = rows.map(convert);
+        return { type, phase };
+      });
     }
     return result;
   } finally {

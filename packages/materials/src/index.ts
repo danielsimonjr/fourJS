@@ -45,6 +45,7 @@ export type {
 export { Material, resolveMaterialSide } from "./material.js";
 export type { NodeMaterialOptions } from "./node-material.js";
 export { NodeMaterial } from "./node-material.js";
+export { ShaderStructType, type ShaderStructValue } from "./shader-struct.js";
 export { ShaderUniformArray } from "./shader-uniform-array.js";
 export type {
   ShaderOperand,
