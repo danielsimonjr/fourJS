@@ -295,6 +295,7 @@ export type ShaderNode =
         | "faceDirection"
         | "time"
         | "fragmentPixel"
+        | "pointUV"
         | "viewport"
         | "screenCoordinate"
         | "screenSize"
@@ -451,6 +452,8 @@ export interface ShaderGraph {
   readonly positionOffset?: ShaderNodeId;
   /** Optional homogeneous clip-space vertex output. Mutually exclusive with positionOffset. */
   readonly clipPosition?: ShaderNodeId;
+  /** Signed vertex distances to up to eight user clipping planes. The visible portion of the primitive has nonnegative distances. */
+  readonly clipDistances?: readonly ShaderNodeId[];
 }
 
 /** One uniform a compiled shader exposes (§60 "reflection metadata"). */
@@ -1271,9 +1274,10 @@ function analyzeGraph(
           refuse(index, "fragmentDepth requires a surface graph");
         types.push("float");
         break;
+      case "pointUV":
       case "fragmentPixel":
         if (graph.domain !== "surface")
-          refuse(index, "fragmentPixel requires a surface graph");
+          refuse(index, node.kind + " requires a surface graph");
         types.push("vec2");
         break;
       case "faceDirection":
@@ -1667,13 +1671,36 @@ function analyzeGraph(
       refuse(null, "coverage must name a float node");
     colorRoots.push(mask);
   }
+  const distances: unknown =
+    graph.clipDistances === undefined ? [] : graph.clipDistances;
+  if (
+    !Array.isArray(distances) ||
+    distances.length > 8 ||
+    (distances.length && graph.domain !== "surface")
+  )
+    refuse(
+      null,
+      "clipDistances require a surface graph and at most eight planes",
+    );
   const varyings = new Set<ShaderNodeId>();
   const colorReachable = markReachable(nodes, colorRoots, defines, varyings);
   const varyingSources = [...varyings].sort((a, b) => a - b);
-  const vertexRoots =
-    offset === undefined ? varyingSources : [...varyingSources, offset];
+  const vertexRoots = [...varyingSources];
+  for (const id of distances) {
+    if (
+      typeof id !== "number" ||
+      !Number.isInteger(id) ||
+      types[id] !== "float"
+    )
+      refuse(null, "clipDistances must name float nodes");
+    vertexRoots.push(id);
+  }
+  if (offset !== undefined) vertexRoots.push(offset);
   const offsetReachable = markReachable(nodes, vertexRoots, defines);
 
+  const vertexOutputs = distances.length
+    ? `vertex outputs including clipDistances`
+    : vertexSlot;
   // Vertex sampling requires an explicit level because derivatives are fragment-only.
   for (let index = 0; index < nodes.length; index += 1) {
     const node = nodes[index];
@@ -1684,7 +1711,7 @@ function analyzeGraph(
     ) {
       refuse(
         index,
-        `${node.op} is fragment-stage only and cannot feed ${vertexSlot}`,
+        `${node.op} is fragment-stage only and cannot feed ${vertexOutputs}`,
       );
     }
     if (
@@ -1695,7 +1722,7 @@ function analyzeGraph(
     ) {
       refuse(
         index,
-        `implicit, biased and gradient texture nodes cannot feed ${vertexSlot} (the vertex stage requires an explicit mip level)`,
+        `implicit, biased and gradient texture nodes cannot feed ${vertexOutputs} (the vertex stage requires an explicit mip level)`,
       );
     }
     if (
@@ -1705,6 +1732,7 @@ function analyzeGraph(
         node.kind === "interpolate" ||
         node.kind === "fragmentDepth" ||
         node.kind === "fragmentPixel" ||
+        node.kind === "pointUV" ||
         nodes[index].kind === "faceDirection" ||
         nodes[index].kind === "matcapUv" ||
         nodes[index].kind === "directionalShadow")
@@ -1712,7 +1740,7 @@ function analyzeGraph(
       refuse(
         index,
         `${nodes[index].kind} nodes are fragment-stage only and cannot feed ` +
-          vertexSlot,
+          vertexOutputs,
       );
     }
   }
@@ -1982,6 +2010,7 @@ export function freezeShaderGraph(graph: ShaderGraph): ShaderGraph {
   }
   Object.freeze(graph.nodes);
   if (graph.alphaDiscard) Object.freeze(graph.alphaDiscard);
+  if (graph.clipDistances) Object.freeze(graph.clipDistances);
   if (graph.defines !== undefined) {
     Object.freeze(graph.defines);
   }

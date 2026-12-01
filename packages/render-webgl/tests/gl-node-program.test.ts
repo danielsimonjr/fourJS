@@ -1427,3 +1427,19 @@ it("selects GLSL bit reinterpretation builtins by integer signedness", () => {
   ])
     expect(fragment).toContain(expression);
 });
+
+it("packs five signed vertex distances into two varyings shielding unused components from discard", () => {
+  const graph: ShaderGraph = {
+    domain: "surface",
+    nodes: [
+      { kind: "constant", type: "vec4", value: [1, 0, 0, 1] },
+      { kind: "constant", type: "float", value: [0.25] },
+    ],
+    color: 0,
+    clipDistances: [1, 1, 1, 1, 1],
+  };
+  const { vertex, fragment } = emitShaderGraphGlsl(graph);
+  expect(vertex).toContain("v_clip0 = vec4(n1, n1, n1, n1)");
+  expect(vertex).toContain("v_clip1 = vec4(n1, 1.0, 1.0, 1.0)");
+  expect(fragment).toContain("any(lessThan(v_clip1, vec4(0.0)))");
+});

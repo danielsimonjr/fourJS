@@ -3,6 +3,9 @@ import * as THREE from "three";
 import {
   parseThreeBufferGeometry,
   setGeometryInstanceCount,
+  setMorphColorTargets,
+  BufferAttribute,
+  planeGeometry,
 } from "../src/index.js";
 
 function triangle() {
@@ -222,4 +225,64 @@ it("retains the rate and divisor of an interleaved instance buffer", () => {
   );
   expect(a?.rate).toBe("instance");
   expect(a?.array).toEqual(new Float32Array([10, 10, 10, 20, 20, 20]));
+});
+
+it("preserves aligned normalized RGB morphs, their convention, and an existing attribute with the same candidate name", () => {
+  const source = triangle();
+  source.setIndex([2, 0, 1]);
+  source.setAttribute(
+    "fourMorphColor0",
+    new THREE.Float32BufferAttribute([1, 2, 3], 1),
+  );
+  source.morphAttributes.color = [
+    new THREE.Uint8BufferAttribute(
+      [5, 10, 20, 15, 25, 35, 45, 55, 65],
+      3,
+      true,
+    ),
+  ];
+  source.morphTargetsRelative = true;
+  const geometry = parseThreeBufferGeometry(source.toJSON()).geometry;
+  const clone = geometry.toNonIndexed(),
+    name = geometry.morphColors!.names[0];
+  try {
+    expect(name).toBe("fourMorphColor1");
+    expect(geometry.getAttribute("fourMorphColor0")?.getX(0)).toBe(1);
+    expect(clone.morphColors?.relative).toBe(true);
+    expect(clone.getAttribute(name)?.getX(0)).toBeCloseTo(45 / 255);
+    expect(geometry.getAttribute(name)?.getX(0)).toBeCloseTo(5 / 255);
+  } finally {
+    clone.dispose();
+    geometry.dispose();
+    source.dispose();
+  }
+});
+
+it("replaces color poses atomically and validates relative or absolute color layouts", () => {
+  const geo = planeGeometry();
+  const rgb = new BufferAttribute(new Float32Array(geo.vertexCount * 3), 3);
+  const rgba = new BufferAttribute(new Float32Array(geo.vertexCount * 4), 4);
+  setMorphColorTargets(geo, [rgb]);
+  for (const poses of [
+    [rgb, rgba],
+    [rgb, rgb, rgb, rgb, rgb],
+    [new BufferAttribute(new Float32Array(3), 3)],
+    [new BufferAttribute(new Float32Array(geo.vertexCount), 1)],
+    [new BufferAttribute(rgb.array, 3, false, "instance")],
+  ])
+    expect(() => setMorphColorTargets(geo, poses)).toThrow();
+  expect(geo.getAttribute(geo.morphColors!.names[0])).toBe(rgb);
+  setMorphColorTargets(geo, [rgba], true);
+  expect(geo.getAttribute(geo.morphColors!.names[0])).toBe(rgba);
+  setMorphColorTargets(geo, []);
+  expect(geo.morphColors).toBeUndefined();
+  geo.dispose();
+  expect(() => setMorphColorTargets(geo, [])).toThrow();
+  const source = triangle();
+  source.morphAttributes.color = Array.from(
+    { length: 5 },
+    () => new THREE.Float32BufferAttribute(new Float32Array(9), 3),
+  );
+  expect(() => parseThreeBufferGeometry(source.toJSON())).toThrow(/morph/);
+  source.dispose();
 });

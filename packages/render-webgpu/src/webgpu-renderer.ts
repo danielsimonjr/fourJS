@@ -1,3 +1,8 @@
+import {
+  createCountedComputeKernel,
+  type CountedComputeKernel,
+  type CountedComputeKernelOptions,
+} from "./counted-compute-kernel.js";
 import { getSceneBackgroundColor, countDraw } from "@fourjs/render";
 import type { ShadowMapCapture } from "@fourjs/render";
 import { materialBlend } from "./wgpu-pipeline-cache.js";
@@ -1155,6 +1160,11 @@ export class WebgpuRenderer implements Renderer {
 
   readonly #rect: PixelRect = { x: 0, y: 0, width: 0, height: 0 };
 
+  /** Whether a live device enabled the named WebGPU feature when it was requested. */
+  hasDeviceFeature(name: string): boolean {
+    return !this.#deviceLost && (this.#device?.features?.has(name) ?? false);
+  }
+
   /** What this backend can do (§62), read off the device at initialization. */
   get capabilities(): RendererCapabilities {
     return this.#capabilities;
@@ -1234,6 +1244,8 @@ export class WebgpuRenderer implements Renderer {
     const timestampQueries = adapter.features?.has("timestamp-query") === true;
     const requiredFeatures = timestampQueries ? ["timestamp-query"] : [];
     for (const feature of [
+      "clip-distances",
+      "subgroups",
       "texture-compression-bc",
       "texture-compression-etc2",
       "texture-compression-astc",
@@ -3510,6 +3522,17 @@ export class WebgpuRenderer implements Renderer {
     return pixels;
   }
 
+  /** Creates a reusable compute kernel with automatic bounds checks and flattened global invocation indices. */
+  createCountedComputeKernel(
+    options: CountedComputeKernelOptions,
+  ): CountedComputeKernel {
+    return createCountedComputeKernel(
+      () => this.#computeDevice("createCountedComputeKernel"),
+      this,
+      options,
+    );
+  }
+
   /** Creates a device-local storage image for compute passes and material texture slots. */
   createStorageTexture(options: StorageTextureOptions): WgpuStorageTexture {
     const device = this.#computeDevice("createStorageTexture");
@@ -3639,6 +3662,29 @@ export class WebgpuRenderer implements Renderer {
           "points (createComputePipeline / beginComputePass); presence is " +
           "the capability (WP-R1.8).",
       );
+    }
+  }
+
+  /** Precompiles compute kernels without submitting work. Progress counts completed descriptors, including cached kernels. */
+  async prepareCompute(
+    passes: readonly ComputePassDescriptor[],
+    onProgress?: (completed: number, total: number) => void,
+  ): Promise<void> {
+    const device = this.#computeDevice("prepareCompute");
+    const cache = (this.#compute ??= new WgpuComputeCache(device));
+    // Limit simultaneous driver requests for long lists.
+    const descriptors = [...passes];
+    const concurrency = 8;
+    let completed = 0;
+    for (let start = 0; start < descriptors.length; start += concurrency) {
+      const results = await Promise.allSettled(
+        descriptors.slice(start, start + concurrency).map(async (pass) => {
+          await cache.prepare(pass);
+          onProgress?.(++completed, descriptors.length);
+        }),
+      );
+      for (const result of results)
+        if (result.status === "rejected") throw result.reason;
     }
   }
 

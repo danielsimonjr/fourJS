@@ -240,6 +240,10 @@ export {
   readbackBytesPerRow,
 } from "./wgpu-readback.js";
 export type {
+  CountedComputeKernel,
+  CountedComputeKernelOptions,
+} from "./counted-compute-kernel.js";
+export type {
   StorageTextureFormat,
   StorageTextureOptions,
   WgpuStorageTexture,
@@ -486,3 +490,5 @@ export { WebgpuDepthCube } from "./depth-cube.js";
 export { copyWebgpuTextureRegion } from "./texture-region-copy.js";
 export { copyWebgpuFramebufferToTexture } from "./framebuffer-copy.js";
 export { clearWebgpuTarget } from "./clear-attachments.js";
+
+export { WebgpuSkinningCompute } from "./skinning-compute.js";

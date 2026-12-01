@@ -142,6 +142,10 @@ window.storageImageProbe = async function () {
       });
       camera.position.z = 2;
       try {
+        await Promise.all([
+          native.prepareCompute([writer, reader]),
+          reference.compileComputeAsync([referenceWriter, referenceReader]),
+        ]);
         native.computeBatch([writer, reader]);
         await reference.computeAsync([referenceWriter, referenceReader]);
         const expectedWords = Array.from(
