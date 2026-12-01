@@ -82,8 +82,34 @@ test("VRML97 reused indexed faces and colored polylines match the r187 WebGL ren
       contentType: "application/json",
     });
   }
+  const backdrop = await page.evaluate(() =>
+    window.fourVrmlComparison!(
+      `#VRML V2.0 utf8
+    Shape { geometry IndexedFaceSet { coord Coordinate { point [-.8 -.8 0, .8 -.8 0, 0 .8 0] } coordIndex [0 1 2 -1] color Color {color [1 0 0, 1 0 0, 1 0 0]} } appearance Appearance {material Material {emissiveColor 1 0 0 diffuseColor 0 0 0}} }
+    Background { skyColor [0 1 0] }`,
+      20000,
+    ),
+  );
+  expect(backdrop.red).toBeGreaterThan(2000);
+  expect(backdrop.green).toBeGreaterThan(5000);
+  expect(backdrop.disagree).toBeLessThanOrEqual(2);
+  const hemispheres = await page.evaluate(() =>
+    window.fourVrmlComparison!(
+      `#VRML V2.0 utf8
+    Background { skyColor [0 1 0] groundAngle [1.5] groundColor [1 0 0, 0 0 1] }`,
+      20000,
+    ),
+  );
+  expect(hemispheres.green).toBeGreaterThan(4000);
+  expect(hemispheres.blue).toBeGreaterThan(4000);
+  expect(hemispheres.disagree).toBeLessThanOrEqual(2);
   await test.info().attach("r187-pixel-comparison", {
-    body: JSON.stringify({ sharedShapes: counts, coloredLines: colors }),
+    body: JSON.stringify({
+      sharedShapes: counts,
+      coloredLines: colors,
+      backdrop,
+      hemispheres,
+    }),
     contentType: "application/json",
   });
 });

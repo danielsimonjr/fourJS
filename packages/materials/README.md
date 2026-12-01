@@ -137,6 +137,8 @@ Call `matrix.inverse()` on a nonsingular mat2, mat3, or mat4 shader expression t
 
 Use `shaderTriangleNoise3d(builder, position, speed, time)` for a time-varying scalar field. The graph combines four octaves at a three-dimensional position and accepts signed speed.
 
+Use `shaderTextureBicubicLevel(builder, "albedo", level, uv)` for cubic B-spline filtering at integer or fractional mip levels. `shaderTextureBicubic` accepts a normalized filtering strength, with zero selecting the base level. Bind a linearly filtered 2D texture with a full mip chain for positive levels. Both functions use the mesh UVs by default and respect the sampler’s wrap settings.
+
 Use `builder.triplanarTexture("albedo", { ySampler: "top", scale: 2 })` to project textures along the three axes. Bind the named textures on the material. Omitted Y and Z samplers share the X texture. The local vertex position and normal supply the coordinates and blend weights by default. Supply `position`, `normal`, or a shader-valued `scale` to control the projections.
 
 Call `direction.transformDirection(matrix)` to apply the linear part of a mat3 or mat4 and normalize the result. For an orthonormal view matrix this converts a world-space normal to view space. Use `normal.transformNormalByInverseViewMatrix(viewMatrix)` for the reverse conversion.
@@ -239,6 +241,8 @@ Use `builder.oscillator(wave, phase)` for a unit-period sine, square, triangle o
 
 Shader color adjustments include luminance (grayscale), saturation, vibrance, hue rotation in radians, posterization and ASC CDL slope/offset/power/saturation. Luminance defaults to linear Rec. 709 weights and accepts custom RGB coefficients. CDL uses the original input luminance and preserves alpha.
 
+Use `depthSafeShaderUv` when a displaced screen texture sample could show an object in front of a refracting surface. Supply the undistorted UV, the proposed UV and a callback that reads scene depth at the proposed location. Surface graphs use raster depth by default. In a screen pass, provide the surface depth in the same projection as the source, and set `reversedDepth` when the source uses reversed depth.
+
 Use `rotateShaderUv` and `spherizeShaderUv` to transform two-dimensional shader coordinates around a pivot. Both default to the center of the unit square. `spriteSheetShaderUv` wraps signed frame indices over a grid in top-row-first order. `equirectShaderUv` and `equirectShaderDirection` convert between unit directions and panorama coordinates with +X at the center.
 
 For unit-interval shaping, `shaderParabola` controls the peak with a power, `shaderGain` adjusts contrast about the midpoint, and `shaderPowerCurve` accepts asymmetric positive powers. `shaderSinc` evaluates the phase-shifted sinc and guards the peak against division by zero.
@@ -246,3 +250,5 @@ For unit-interval shaping, `shaderParabola` controls the peak with a power, `sha
 Use `rotateShaderPosition(builder, point, rotation, order)` for rotations about the origin. Pass a scalar angle for 2D points or three Euler angles for 3D points. Angles are in radians and the default order is `XYZ`.
 
 Use `builder.bitcast(value, type)` to reinterpret the bits of a 32-bit scalar or each lane of an equally wide vector. For example, `builder.bitcast(-1, "uint")` produces the unsigned word `0xbf800000`.
+
+Use `ShaderFunction.overload(...functions)` to dispatch a reusable call by caller domain, argument count and type. Pass the builder first and then the arguments. Exact parameter matches win, with declaration order resolving ties. Scalar and vector conversions follow TSL lane selection, splatting and padding. Pass an explicit matrix expression for a matrix parameter.

@@ -980,3 +980,52 @@ describe("RenderGraph.describe — §63 debug visualization (textual)", () => {
     );
   });
 });
+
+it("dispatches lifecycle callbacks once per pipeline execution around enabled passes", () => {
+  const graph = new RenderGraph(),
+    renderer = new NullRenderer();
+  const seen: string[] = [];
+  graph.addPass("world", { kind: "custom", execute: () => seen.push("world") });
+  graph.addPass("ui", { kind: "custom", execute: () => seen.push("ui") });
+  const off = graph.events.on("beforeRenderPipeline", (active) => {
+    expect(active).toBe(renderer);
+    seen.push("before");
+  });
+  graph.events.once("beforeRenderPipeline", () => seen.push("once"));
+  graph.events.on("afterRenderPipeline", (active) => {
+    expect(active).toBe(renderer);
+    seen.push("after");
+  });
+  expect(graph.execute(renderer)).toBe(2);
+  graph.setPassEnabled("ui", false);
+  expect(graph.execute(renderer)).toBe(1);
+  off();
+  expect(graph.execute(renderer)).toBe(1);
+  expect(seen).toEqual([
+    "before",
+    "once",
+    "world",
+    "ui",
+    "after",
+    "before",
+    "world",
+    "after",
+    "world",
+    "after",
+  ]);
+});
+
+it("does not report successful execution after a pass throws", () => {
+  const graph = new RenderGraph(),
+    renderer = new NullRenderer();
+  let after = 0;
+  graph.events.on("afterRenderPipeline", () => after++);
+  graph.addPass("failure", {
+    kind: "custom",
+    execute: () => {
+      throw new Error("pass failed");
+    },
+  });
+  expect(() => graph.execute(renderer)).toThrow("pass failed");
+  expect(after).toBe(0);
+});
