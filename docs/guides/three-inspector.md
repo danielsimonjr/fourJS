@@ -180,3 +180,5 @@ renderer.renderEffect({
 ```
 
 The optional storage argument restores independent edits by name on the next visit. **Reset graph** restores the graph supplied at registration. `exportGraph()` and `importGraph(text)` serialize and load a selected graph. The application owns its bindings and resources. [Node editing, persistence and r187 rendering comparisons](../../tests/browser/fixtures/inspector-graph-editor-check.ts)
+
+Use `editor.listenToScene(canvas, readView, graphForHit)` to connect scene picking. Return the current scene and camera from `readView`, and map the frontmost mesh or sprite hit to a registered graph name. An unregistered object occludes editable objects behind it. Clicking empty space clears the selection, and dragging leaves it in place. The returned picker exposes `object` and `refresh()` for updating the selection bounds after a transform. Disposing the editor removes its listeners and wireframe. [r187 scene picker comparison](../../tests/browser/fixtures/inspector-graph-pick.mjs)

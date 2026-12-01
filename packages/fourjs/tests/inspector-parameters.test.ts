@@ -1,3 +1,11 @@
+import { boxGeometry } from "@fourjs/geometry";
+import { NodeMaterial } from "@fourjs/materials";
+import { Mesh } from "@fourjs/render";
+import {
+  OrthographicCamera,
+  resolveWorldTransform,
+  Scene,
+} from "@fourjs/scene";
 import type { ShaderGraph } from "@fourjs/materials";
 import { expect, it, vi } from "vitest";
 import {
@@ -611,4 +619,107 @@ it("keeps shader graphs editable when stored data is invalid or storage is unava
   editor.reset();
   expect(editor.graph.color).toBe(0);
   editor.dispose();
+});
+
+it("owns scene-picking listeners and highlights while handling canceled, missing or zero-sized views", () => {
+  const host = new Element(),
+    editor = new ShaderGraphInspector(host);
+  const graph: ShaderGraph = {
+    domain: "surface",
+    nodes: [{ kind: "constant", type: "vec4", value: [1, 0, 0, 1] }],
+    color: 0,
+  };
+  editor.add("Box", graph, () => {});
+  const scene = new Scene(),
+    camera = new OrthographicCamera({
+      left: -2,
+      right: 2,
+      top: 1,
+      bottom: -1,
+      near: 0.1,
+      far: 10,
+    });
+  camera.position.set(0, 0, 4);
+  camera.updateProjectionMatrix();
+  const mesh = new Mesh(boxGeometry(), new NodeMaterial(graph));
+  scene.add(mesh);
+  const rect = { left: 30, top: 40, width: 400, height: 200 };
+  type Listener = (event: {
+    pointerId: number;
+    clientX: number;
+    clientY: number;
+  }) => void;
+  const listeners = new Map<string, Listener>();
+  const surface = {
+    getBoundingClientRect: () => rect,
+    addEventListener(kind: string, listener: Listener) {
+      listeners.set(kind, listener);
+    },
+    removeEventListener(kind: string, listener: Listener) {
+      if (listeners.get(kind) === listener) listeners.delete(kind);
+    },
+  };
+  let view: { scene: Scene; camera: OrthographicCamera } | null = {
+    scene,
+    camera,
+  };
+  const pick = editor.listenToScene(
+    surface,
+    () => view,
+    () => "Box",
+  );
+  const pointer = (kind: string, id = 1, x = 230, y = 140) =>
+    listeners.get(kind)?.({ pointerId: id, clientX: x, clientY: y });
+  pointer("pointerup");
+  pointer("pointerdown");
+  pointer("pointercancel");
+  pointer("pointerup");
+  pointer("pointerdown");
+  pointer("pointerup", 2);
+  pointer("pointerup", 1, 240);
+  expect(pick.object).toBeUndefined();
+  view = null;
+  pointer("pointerdown");
+  pointer("pointerup");
+  expect(pick.object).toBeUndefined();
+  view = { scene, camera };
+  rect.width = 0;
+  pointer("pointerdown");
+  pointer("pointerup");
+  rect.width = 400;
+  expect(pick.object).toBeUndefined();
+  pointer("pointerdown");
+  pointer("pointerup");
+  expect(pick.object).toBe(mesh);
+  mesh.position.set(1, 0, 0);
+  pick.refresh();
+  expect(resolveWorldTransform(scene.children[1]).elements[12]).toBeCloseTo(1);
+  editor.select();
+  expect(editor.selectedName).toBeUndefined();
+  expect(pick.object).toBeUndefined();
+  const other = editor.listenToScene(
+    surface,
+    () => view,
+    () => "Box",
+  );
+  mesh.position.set(0, 0, 0);
+  pointer("pointerdown");
+  pointer("pointerup");
+  expect(other.object).toBe(mesh);
+  editor.dispose();
+  expect(scene.children).toEqual([mesh]);
+  pointer("pointerdown");
+  pointer("pointerup");
+  expect(other.object).toBeUndefined();
+  expect(() => editor.select("Box")).toThrow(/disposed/);
+  expect(() =>
+    editor.listenToScene(
+      surface,
+      () => view,
+      () => "Box",
+    ),
+  ).toThrow(/disposed/);
+  mesh.geometry.dispose();
+  mesh.material.dispose();
+  mesh.dispose();
 });
