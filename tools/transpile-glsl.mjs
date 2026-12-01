@@ -427,9 +427,6 @@ export function transpileGlsl(source) {
     const clock = () => (time ??= builder.time());
     bind("iTime", clock);
     globals.set("iTime", clock);
-    bind(coordinate, () =>
-      builder.binary("multiply", builder.uv(), screenSize()),
-    );
     for (const channel of [
       "iChannel0",
       "iChannel1",
@@ -439,8 +436,10 @@ export function transpileGlsl(source) {
       if (names.has(channel)) fail("expected sampler2D for " + channel);
       samplers.add(channel);
     }
-    if (names.has(output) || samplers.has(output))
-      fail("duplicate variable " + output);
+    if (output === coordinate) fail("duplicate entry parameter " + output);
+    names.set(coordinate, () =>
+      builder.binary("multiply", builder.uv(), screenSize()),
+    );
   } else {
     expect("vec4");
     expect("shade");
@@ -449,7 +448,7 @@ export function transpileGlsl(source) {
     take("in");
     expect("vec2");
     coordinate = identifier();
-    bind(coordinate, builder.uv());
+    names.set(coordinate, builder.uv());
   }
   expect(")");
   builder.output.color = body(output, [
@@ -705,8 +704,7 @@ export function transpileGlsl(source) {
         expect(";");
         if (builder.typeOf(value) !== declared)
           fail("initializer type differs for " + name);
-        if (declaredHere.has(name) || samplers.has(name))
-          fail("duplicate variable " + name);
+        if (declaredHere.has(name)) fail("duplicate variable " + name);
         declaredHere.add(name);
         slots.set(name, { name, type: declared, mutable: !immutable });
         names.set(name, value);
@@ -775,7 +773,8 @@ export function transpileGlsl(source) {
       expect("}");
       return continues;
     }
-    if (block(undefined, new Set(names.keys()))) {
+    // Only declarations from this function share the initial block's scope.
+    if (block(undefined, new Set(slots.keys()))) {
       const value = names.get(outputValue);
       if (!output || !value) fail("all paths must produce an output");
       returns.push({ value });

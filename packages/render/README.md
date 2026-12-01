@@ -445,6 +445,20 @@ Camera bindings include `projection`, `inverseProjection`, `view`, `world`, `nor
 
 ### Shader draw callbacks
 
+Wrap a node-material draw hook with `scheduleShaderUpdate(frequency, callback)` to update a shared resource once per animation frame, once per render, or on every drawn object. Attach a separate wrapper to each phase that needs independent scheduling. The `afterObject` phase runs after the backend submits the draw command. A callback can return `false` to retry its update on the next eligible draw. The `"none"` frequency disables a callback.
+
+```ts
+const update = scheduleShaderUpdate("frame", (draw, timing) => {
+  sharedValues.set("pulse", Math.sin(timing.time));
+});
+const flush = scheduleShaderUpdate("render", (draw) => {
+  recordRenderedView(draw.view.camera);
+});
+setShaderDrawHooks(material, { beforeObject: update, afterObject: flush });
+```
+
+Reuse the same wrapper on several materials to share its update. Each renderer has its own schedule and monotonic clock. The second callback argument gives `time` and `deltaTime` in seconds, sampled once per observed animation frame starting with zero, plus separate `frameId` and `renderId` identities. `Application.step()` and `withShaderFrame` group synchronous renders into one animation frame. A standalone render is its own frame. Nested renders retain the outer render’s timing and completed callbacks when it resumes.
+
 Use `new ShaderUniformGroup(values, frequency, shared)` to sample the named values of a `MaterialUniformGroup` at a draw boundary. Install `group.update` as the `object` hook on each participating node material. Edit the source with `values.set(name, value)`. The `"object"` frequency reads the current values on every draw. The `"render"` frequency samples once per scene render call. The `"frame"` frequency samples once per `Application.step()`, including extra render calls made by listeners. In a standalone render loop, wrap the synchronous render calls for one animation frame in `withShaderFrame(renderer, () => { ... })`. Each unwrapped render call starts its own frame.
 
 A group constructed with the default `"manual"` frequency captures values on first use and after `group.invalidate()`. Invalidation refreshes any frequency on its next draw. Render and frame groups share one snapshot across the renderer's participating materials and objects by default. Pass `false` as the third argument to retain separate snapshots for each object and material, or pass `true` to share a manual group's snapshot. Renderers keep independent snapshots. Use `values.bind(material)` for immediate live edits when the material does not need scheduled sampling.

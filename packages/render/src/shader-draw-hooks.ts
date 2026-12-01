@@ -12,6 +12,8 @@ import {
 export interface ShaderDrawContext {
   /** Identifies this render call across its materials, objects and viewports. */
   readonly frameId: number;
+  /** Renderer-owned identity shared by every draw in this invocation. @internal */
+  readonly renderScope?: object;
   readonly renderer: Renderer;
   readonly scene: Node;
   readonly view: Viewport;
@@ -103,6 +105,7 @@ class ShaderDrawUpdates {
     const pose = item.worldMatrix;
     const context: ShaderDrawContext = {
       frameId: this.#frameId,
+      renderScope: this,
       renderer: this.renderer,
       scene: this.scene,
       view,

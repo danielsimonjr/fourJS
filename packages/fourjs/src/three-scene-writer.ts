@@ -290,6 +290,9 @@ export function writeThreeObject(
       matrix: Array.from(node.transform.localMatrix.elements),
       matrixAutoUpdate: node.transform.matrixAutoUpdate,
     };
+    const { pivot } = node.transform;
+    if (pivot.x !== 0 || pivot.y !== 0 || pivot.z !== 0)
+      result.pivot = [pivot.x, pivot.y, pivot.z];
     if (Object.keys(node.metadata).length)
       result.userData = structuredClone(node.metadata);
     let children = node.children;

@@ -43,6 +43,66 @@ export function registerPipelineEventTest() {
       ]);
     }
   });
+  test("NodeFrame callbacks and all NodeUpdateType frequencies match r187 traces and pixels", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "shader-update-frame-page.mjs",
+      "[data-shader-update-frame='ready']",
+    );
+    const results = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            shaderUpdateFrameProbe(gpu: boolean): Promise<
+              {
+                frequency: "none" | "frame" | "render" | "object";
+                actualLog: (number | string)[][];
+                referenceLog: (number | string)[][];
+                rows: {
+                  frame: number;
+                  pass: number;
+                  actual: number[];
+                  reference: number[];
+                }[];
+              }[]
+            >;
+          }
+        ).shaderUpdateFrameProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(results.map((r) => r.frequency)).toEqual([
+      "none",
+      "frame",
+      "render",
+      "object",
+    ]);
+    for (const r of results) {
+      expect(r.actualLog, r.frequency).toEqual(r.referenceLog);
+      expect(r.actualLog).toHaveLength(
+        { none: 0, frame: 6, render: 12, object: 24 }[r.frequency],
+      );
+      expect(r.rows).toHaveLength(4);
+      for (const row of r.rows) {
+        expect(row.actual, r.frequency).toEqual(row.reference);
+        const expected = [0, 1].flatMap((i) => {
+          const active =
+            r.frequency === "object" ||
+            (r.frequency === "render" && i === 0) ||
+            (r.frequency === "frame" && row.pass === 0 && i === 0);
+          const n = {
+            none: 0,
+            frame: row.frame + 1,
+            render: row.frame * 2 + row.pass + 1,
+            object: (row.frame * 2 + row.pass) * 2 + i + 1,
+          }[r.frequency];
+          return [n * 18, n * 18, (n - Number(active)) * 18, 255];
+        });
+        expect(row.actual, r.frequency).toEqual(expected);
+      }
+    }
+  });
   test("shader draw callbacks match r187 event order, scope and per-object pixels", async ({
     page,
   }, info) => {

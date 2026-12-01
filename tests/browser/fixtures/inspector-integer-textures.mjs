@@ -1,6 +1,7 @@
 import { Texture } from "@fourjs/render";
 import * as T from "three/webgpu";
 import { texture } from "three/tsl";
+import { expressionFrames } from "./inspector-expression-frames.mjs";
 import { arrayLayerFrames } from "./inspector-array-layers.mjs";
 import { Viewer } from "three/addons/inspector/tabs/Viewer.js";
 
@@ -97,7 +98,15 @@ export async function inspectorDataFrames(view, renderer, readPreview, useGpu) {
       viewer,
       target,
     );
-    return { integers: frames, layers };
+    const expressions = await expressionFrames(
+      view,
+      renderer,
+      readPreview,
+      three,
+      viewer,
+      target,
+    );
+    return { integers: frames, layers, expressions };
   } finally {
     target.dispose();
     viewer.dispose();
