@@ -3103,6 +3103,86 @@ describe("WebglRenderer — resize (§61, §45)", () => {
   });
 });
 
+describe("WebglRenderer — retained resource inspection", () => {
+  it("reports per-context cache ownership across reuse, eviction, loss and restoration", async () => {
+    const first = await initialized();
+    const second = await initialized();
+    const zero = {
+      geometries: 0,
+      textures: 0,
+      renderTargets: 0,
+      targetColorBytes: 0,
+    };
+    expect(new WebglRenderer().getResourceAllocations()).toEqual(zero);
+    const geometry = quadGeometry();
+    geometry.uvs = new Float32Array(8);
+    const texture = new TestTexture();
+    const material = new TestMaterial();
+    material.map = texture.asTexture;
+    const scene = renderable(geometry, material);
+    scene.add(renderable(geometry, material));
+    const target = new RenderTarget({ width: 4, height: 2, depth: true });
+    function draw(context: Harness) {
+      context.renderer.render(
+        scene,
+        [createView(context.camera)],
+        undefined,
+        target,
+      );
+    }
+    try {
+      expect(first.renderer.getResourceAllocations()).toEqual(zero);
+      draw(first);
+      draw(first);
+      const populated = {
+        geometries: 1,
+        textures: 1,
+        renderTargets: 1,
+        targetColorBytes: 32,
+      };
+      const snapshot = first.renderer.getResourceAllocations();
+      expect(snapshot).toEqual(populated);
+      expect(second.renderer.getResourceAllocations()).toEqual(zero);
+      draw(second);
+      target.resize(8, 4);
+      draw(first);
+      expect(first.renderer.getResourceAllocations()).toEqual({
+        ...populated,
+        targetColorBytes: 128,
+      });
+      expect(second.renderer.getResourceAllocations()).toEqual(populated);
+      expect(snapshot).toEqual(populated);
+      first.canvas.dispatch("webglcontextlost");
+      expect(first.renderer.getResourceAllocations()).toEqual(zero);
+      expect(second.renderer.getResourceAllocations()).toEqual(populated);
+      first.canvas.dispatch("webglcontextrestored");
+      expect(first.renderer.getResourceAllocations()).toEqual(zero);
+      draw(first);
+      texture.dispose();
+      expect(await first.renderer.prepareTexture(texture.asTexture)).toBe(
+        false,
+      );
+      expect(first.renderer.getResourceAllocations()).toEqual({
+        ...populated,
+        textures: 0,
+        targetColorBytes: 128,
+      });
+      target.dispose();
+      draw(first);
+      expect(first.renderer.getResourceAllocations()).toEqual({
+        ...zero,
+        geometries: 1,
+      });
+    } finally {
+      target.dispose();
+      first.renderer.dispose();
+      second.renderer.dispose();
+    }
+    expect(first.renderer.getResourceAllocations()).toEqual(zero);
+    expect(second.renderer.getResourceAllocations()).toEqual(zero);
+  });
+});
+
 describe("WebglRenderer — context loss and restore (§61)", () => {
   it("prevents the default on webglcontextlost, without which restore never fires", async () => {
     const { canvas } = await initialized();
@@ -3247,7 +3327,7 @@ describe("WebglRenderer — context loss and restore (§61)", () => {
     expect(gl.calls).toHaveLength(0);
   });
 
-  it("stays lost and emits nothing when the program will not rebuild", async () => {
+  it("releases rebuilt programs and stays lost when the final program fails", async () => {
     const gl = createFakeGl();
     const canvas = new TestCanvas(gl);
     const renderer = new WebglRenderer();
@@ -3257,11 +3337,13 @@ describe("WebglRenderer — context loss and restore (§61)", () => {
       restored += 1;
     });
     canvas.dispatch("webglcontextlost");
-    gl.getShaderParameter = (): boolean => false;
+    let stages = 0;
+    gl.getShaderParameter = (): boolean => ++stages <= 4;
 
     expect(() => {
       canvas.dispatch("webglcontextrestored");
     }).toThrow(FourError);
+    expect(gl.countOf("deleteProgram")).toBe(2);
     expect(restored).toBe(0);
     expect(renderer.contextLost).toBe(true);
   });
@@ -8756,7 +8838,37 @@ describe("StandardProgram — compilation and linking (§59, §61, §89)", () =>
     expect(gl.countOf("uniform4fv")).toBe(3);
     expect(
       Array.from(gl.callsOf("uniform4fv").at(-1)?.args[1] as Float32Array),
-    ).toEqual(Array(160).fill(0));
+    ).toEqual(Array(168).fill(0));
+  });
+
+  it("uploads split metalness UVs and clears stale slots when legacy material row layouts follow", () => {
+    const gl = createFakeGl(),
+      program = StandardProgram.create(gl);
+    const current = new Float32Array(168);
+    // Two vec4 rows per slot. The last W selects both independent source channels.
+    current[11] = 1;
+    current[160] = -0.5;
+    current[166] = 0.25;
+    current[167] = 3;
+    program.setTextureTransforms(current, 1);
+    const last = () => gl.callsOf("uniform4fv").at(-1)!.args[1];
+    expect(last()).toEqual(Array.from(current));
+
+    const previous = new Float32Array(160);
+    previous[159] = 0.75;
+    program.setTextureTransforms(previous, 1);
+    expect(last()).toEqual([...previous, ...Array<number>(8).fill(0)]);
+
+    const small = new Float32Array(40);
+    small[2] = -0.25;
+    program.setTextureTransforms(small, 1);
+    expect(last()).toEqual([...small, ...Array<number>(128).fill(0)]);
+
+    current[167] = 1;
+    program.setTextureTransforms(current, 2);
+    expect(last()).toEqual(Array.from(current));
+    expect(gl.countOf("uniform4fv")).toBe(4);
+    program.dispose();
   });
 
   it("uploads the view-projection, the model matrix and the base colour", () => {

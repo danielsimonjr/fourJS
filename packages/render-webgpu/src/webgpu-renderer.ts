@@ -170,6 +170,7 @@ import {
   type Renderer,
   beginShaderDrawUpdates,
   type RendererCapabilities,
+  type RendererResourceAllocations,
   type RendererEventMap,
   type RendererOptions,
   type ScissorRect,
@@ -1175,6 +1176,16 @@ export class WebgpuRenderer implements Renderer {
     return (
       this.#subgroupIdLanguageFeature && this.hasDeviceFeature("subgroups")
     );
+  }
+
+  /** Snapshot of resources currently retained by this renderer's GPU caches. */
+  getResourceAllocations(): RendererResourceAllocations {
+    return {
+      geometries: this.#geometries?.size ?? 0,
+      textures: this.#textures?.size ?? 0,
+      renderTargets: this.#renderTargets?.size ?? 0,
+      targetColorBytes: this.#renderTargets?.colorBytes ?? 0,
+    };
   }
 
   /** What this backend can do (§62), read off the device at initialization. */
@@ -2775,7 +2786,14 @@ export class WebgpuRenderer implements Renderer {
               const start = (block + 1) * UNIFORM_STRIDE_FLOATS;
               // Partial row arrays remain valid for pre-extension callers.
               this.#uniformStaging.fill(0, start, start + 160);
-              if (uvRows) this.#uniformStaging.set(uvRows, start);
+              if (uvRows) {
+                this.#uniformStaging.set(uvRows.subarray(0, 160), start);
+                // Second-row W lanes 1, 3 and 5 carry retroreflection and the normal scales.
+                // W lanes 7 through 21 hold the additional metalness transform.
+                for (let i = 0; i < 8; i++)
+                  this.#uniformStaging[start + 31 + 8 * i] =
+                    uvRows[160 + i] ?? 0;
+              }
               // A UV transform's second row uses xyz only.
               this.#uniformStaging[start + 7] =
                 item.material.retroreflectivity ?? 0;

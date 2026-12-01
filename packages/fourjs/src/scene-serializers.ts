@@ -142,7 +142,7 @@
  * `dispose()` to (§83). Refusing is the smaller lie.
  */
 
-import { Matrix3, type EulerOrder } from "@fourjs/math";
+import { Matrix3, Vector3, type EulerOrder } from "@fourjs/math";
 import { FourError, type JsonValue } from "@fourjs/core";
 import { Path, type BufferGeometry, type Point2D } from "@fourjs/geometry";
 import type {
@@ -639,17 +639,17 @@ function readFinitePair(
     : undefined;
 }
 
-/** §68's straight-RGB triple, all three components finite (§85). */
-function readColor(
+/** Reads three finite components from a JSON array. */
+function readFiniteTriple(
   value: JsonValue | undefined,
 ): [number, number, number] | undefined {
   if (!Array.isArray(value) || value.length !== 3) return undefined;
   const source = value as readonly JsonValue[];
-  const red = readFinite(source[0]);
-  const green = readFinite(source[1]);
-  const blue = readFinite(source[2]);
-  return red !== undefined && green !== undefined && blue !== undefined
-    ? [red, green, blue]
+  const x = readFinite(source[0]);
+  const y = readFinite(source[1]);
+  const z = readFinite(source[2]);
+  return x !== undefined && y !== undefined && z !== undefined
+    ? [x, y, z]
     : undefined;
 }
 
@@ -891,6 +891,12 @@ function shadowFields(
   if (light.castShadow) out.castShadow = true;
   const shadow: Record<string, JsonValue> = shadowJson(light as never);
   if (!light.shadow.autoUpdate) shadow.autoUpdate = false;
+  if (
+    (light instanceof PointLight || light instanceof SpotLight) &&
+    light.shadow.cameraUp
+  ) {
+    shadow.cameraUp = light.shadow.cameraUp.toArray();
+  }
   if (Object.keys(shadow).length > 0) out.shadow = shadow;
   return out;
 }
@@ -979,9 +985,7 @@ function readNearFar(
  * `PunctualLightShadow` will accept (W6.3) — {@link readShadowOptions}'s
  * rule: a corrupted field restores its default, `near`/`far` as a pair.
  */
-function readPunctualShadowOptions(value: JsonValue | undefined): {
-  readonly [key: string]: number | boolean;
-} {
+function readPunctualShadowOptions(value: JsonValue | undefined) {
   const data = record(value);
   const options: Record<string, number> = {};
   const mapSize = readFinite(data.mapSize);
@@ -998,9 +1002,9 @@ function readPunctualShadowOptions(value: JsonValue | undefined): {
     options.normalBias = normalBias;
   }
   readNearFar(data, options, (referencePunctual ??= new PointLight()).shadow);
-  return data.autoUpdate === false
-    ? { ...options, autoUpdate: false }
-    : options;
+  const up = readFiniteTriple(data.cameraUp);
+  const cameraUp = up ? new Vector3(...up) : undefined;
+  return { ...options, cameraUp, autoUpdate: data.autoUpdate !== false };
 }
 
 /** §74 insets as the four-number record `applyInsets` accepts. */
@@ -2098,8 +2102,8 @@ export function registerRenderSerializers(
               blurriness: readFinite(values.blurriness),
             });
           }
-          const bg = readColor(data.backgroundColor),
-            ambient = readColor(data.ambientLight);
+          const bg = readFiniteTriple(data.backgroundColor),
+            ambient = readFiniteTriple(data.ambientLight);
           if (bg) setSceneBackgroundColor(scene, bg);
           if (ambient)
             for (let i = 0; i < 3; i++) scene.ambientLight[i] = ambient[i];
@@ -2111,7 +2115,7 @@ export function registerRenderSerializers(
               data.overrideMaterial,
             );
           const fog = record(data.fog),
-            color = readColor(fog.color),
+            color = readFiniteTriple(fog.color),
             name = readString(fog.name);
           if (color && (fog.kind === "linear" || fog.kind === "exp2")) {
             const named = name === undefined ? {} : { name };
@@ -2335,7 +2339,7 @@ export function registerRenderSerializers(
           });
         }
         if (document.type === DIRECTIONAL_LIGHT_NODE_TYPE) {
-          const color = readColor(data.color);
+          const color = readFiniteTriple(data.color);
           const castShadow = readBoolean(data.castShadow);
           const Light = data.aimAtOrigin === true ? SunLight : DirectionalLight;
           const reference =
@@ -2350,7 +2354,7 @@ export function registerRenderSerializers(
           });
         }
         if (document.type === POINT_LIGHT_NODE_TYPE) {
-          const color = readColor(data.color);
+          const color = readFiniteTriple(data.color);
           const castShadow = readBoolean(data.castShadow);
           const decay = readFinite(data.decay);
           return new PointLight({
@@ -2362,7 +2366,7 @@ export function registerRenderSerializers(
           });
         }
         if (document.type === SPOT_LIGHT_NODE_TYPE) {
-          const color = readColor(data.color);
+          const color = readFiniteTriple(data.color);
           const castShadow = readBoolean(data.castShadow);
           const decay = readFinite(data.decay);
           const light = new SpotLight({
@@ -2413,15 +2417,15 @@ export function registerRenderSerializers(
           return probe;
         }
         if (document.type === RECT_AREA_LIGHT_NODE_TYPE) {
-          const color = readColor(data.color);
+          const color = readFiniteTriple(data.color);
           return new RectAreaLight({
             ...finiteOptions(data, ["width", "height", "intensity"]),
             ...(color ? { color } : {}),
           });
         }
         if (document.type === HEMISPHERE_LIGHT_NODE_TYPE) {
-          const color = readColor(data.color);
-          const groundColor = readColor(data.groundColor);
+          const color = readFiniteTriple(data.color);
+          const groundColor = readFiniteTriple(data.groundColor);
           return new HemisphereLight({
             ...finiteOptions(data, ["intensity"]),
             ...(color !== undefined ? { color } : {}),

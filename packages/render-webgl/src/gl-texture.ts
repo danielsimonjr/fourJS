@@ -330,7 +330,7 @@ export class TextureCache {
       return texture.externalRecord(this.#gl) as TextureRecord | null;
     const existing = this.#records.get(texture.id);
     if (existing !== undefined) {
-      if (existing.version === texture.version) {
+      if (!texture.disposed && existing.version === texture.version) {
         return existing;
       }
       if (
@@ -497,7 +497,12 @@ export class TextureCache {
     maximumPolls = 4096,
   ): Promise<TextureRecord | null> {
     const gl = this.#gl;
-    if (this.#disposed || texture.disposed) return null;
+    if (this.#disposed) return null;
+    if (texture.disposed) {
+      // Let the same eviction path used by synchronous draws release stale uploads.
+      if (!texture.externalRecord) this.#acquire(texture, true);
+      return null;
+    }
     if (texture.externalRecord) return this.acquire(texture);
     if (!Number.isSafeInteger(maximumPolls) || maximumPolls < 1)
       throw new RangeError("maximumPolls must be a positive safe integer.");

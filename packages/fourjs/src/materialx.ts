@@ -1,7 +1,7 @@
-import type { MaterialXSurface } from "@fourjs/assets";
+import type { MaterialXImage, MaterialXSurface } from "@fourjs/assets";
 import {
   sampledMaterialXSurface,
-  packedMaterialXFactors,
+  sampledMaterialXFactors,
   type MaterialXImageResolver,
 } from "./materialx-sampled.js";
 import {
@@ -25,19 +25,19 @@ export function instantiateMaterialXSurface(
   surface: MaterialXSurface,
   resolveImage?: MaterialXImageResolver,
 ): StandardMaterial | NodeMaterial {
-  const packed =
+  const sampled =
     surface.category === "surface_unlit"
       ? undefined
-      : packedMaterialXFactors(surface);
+      : sampledMaterialXFactors(surface);
   const graph = Array.from(surface.expressions?.keys() ?? []).some(
     (name) =>
-      (!surface.images?.has(name) && !packed?.factors.has(name)) ||
+      (!surface.images?.has(name) && !sampled?.factors.has(name)) ||
       (surface.category === "surface_unlit" && name !== "emission_color"),
   );
   if (graph) {
     if (surface.category !== "surface_unlit")
       throw new RangeError(
-        "Unsupported sampled MaterialX arithmetic on a physical surface; use packed green roughness and blue metalness, or an unlit surface.",
+        "Unsupported sampled MaterialX arithmetic on a physical surface; use green-channel roughness and blue-channel metalness, or an unlit surface.",
       );
     if (!resolveImage)
       throw new RangeError(
@@ -59,14 +59,28 @@ export function instantiateMaterialXSurface(
   } as const;
   const textures: StandardMaterialOptions = {};
   const transforms: Record<string, TextureUvTransform> = {};
-  if (packed) {
-    const texture = resolveImage?.(packed.image, "metalRoughnessMap");
-    if (!texture)
-      throw new RangeError("Missing MaterialX image " + packed.image.url + ".");
-    if (texture.dimension !== undefined && texture.dimension !== "2d")
-      throw new RangeError("MaterialX images require a 2D texture.");
-    textures.metalRoughnessMap = texture;
-    transforms.metalRoughnessMap = { texCoord: packed.image.texCoord };
+  if (sampled) {
+    const bindFactor = (
+      image: MaterialXImage,
+      slot: "roughnessMap" | "metalnessMap" | "metalRoughnessMap",
+    ) => {
+      const texture = resolveImage?.(image, slot);
+      if (!texture)
+        throw new RangeError("Missing MaterialX image " + image.url + ".");
+      if (texture.dimension !== undefined && texture.dimension !== "2d")
+        throw new RangeError("MaterialX images require a 2D texture.");
+      textures[slot] = texture;
+      transforms[slot === "roughnessMap" ? "metalRoughnessMap" : slot] = {
+        texCoord: image.texCoord,
+      };
+    };
+    const r = sampled.roughness?.image,
+      m = sampled.metalness?.image;
+    if (r && r === m) bindFactor(r, "metalRoughnessMap");
+    else {
+      if (r) bindFactor(r, "roughnessMap");
+      if (m) bindFactor(m, "metalnessMap");
+    }
   }
   for (const [name, image] of surface.images ?? []) {
     if (!Object.hasOwn(imageSlots, name))
@@ -89,7 +103,7 @@ export function instantiateMaterialXSurface(
     return values;
   };
   const scalar = (name: string, fallback: number) =>
-    packed?.factors.get(name) ?? input(name, [fallback])[0];
+    sampled?.factors.get(name) ?? input(name, [fallback])[0];
   const rgb = (name: string, fallback: number): [number, number, number] => {
     const [r, g, b] = input(name, [fallback, fallback, fallback]);
     return [r, g, b];

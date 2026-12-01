@@ -1,5 +1,5 @@
 import * as T from "three";
-import { parseThreeObject } from "fourJS";
+import { parseThreeObject, writeThreeObject } from "fourJS";
 import { RenderTarget } from "@fourjs/render";
 import { registerStandardPipeline, WebglRenderer } from "@fourjs/render-webgl";
 import { WebgpuRenderer } from "@fourjs/render-webgpu";
@@ -59,6 +59,9 @@ async function probe(gpu: boolean) {
   camera.position.z = rc.position.z = 2;
   async function sample() {
     const asset = parseThreeObject(scene.toJSON());
+    const exported = new T.ObjectLoader().parse(
+      writeThreeObject(asset.root),
+    ) as T.Scene;
     asset.root.add(camera);
     resolveWorldTransforms(asset.root);
     renderer.render(
@@ -71,6 +74,9 @@ async function probe(gpu: boolean) {
     const read = new Uint8Array(await renderer.readPixels(target)),
       reference = new Uint8Array(17 * 17 * 4);
     oracle.readRenderTargetPixels(rt, 0, 0, 17, 17, reference);
+    oracle.render(exported, rc);
+    const roundTrip = new Uint8Array(reference.length);
+    oracle.readRenderTargetPixels(rt, 0, 0, 17, 17, roundTrip);
     const rgb = (pixels: Uint8Array, index: number) =>
       Array.from(pixels.subarray(index * 4, index * 4 + 3));
     const result = {
@@ -78,7 +84,17 @@ async function probe(gpu: boolean) {
       refSky: rgb(reference, 18),
       metal: rgb(read, 144),
       refMetal: rgb(reference, 144),
+      exportedSky: rgb(roundTrip, 18),
+      exportedMetal: rgb(roundTrip, 144),
     };
+    for (const texture of new Set([exported.background, exported.environment]))
+      if (texture instanceof T.Texture) texture.dispose();
+    exported.traverse((node) => {
+      if (node instanceof T.Mesh) {
+        node.geometry.dispose();
+        node.material.dispose();
+      }
+    });
     asset.root.remove(camera);
     asset.dispose();
     return result;

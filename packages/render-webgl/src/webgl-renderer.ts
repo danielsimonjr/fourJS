@@ -92,6 +92,7 @@ import {
   type Renderer,
   beginShaderDrawUpdates,
   type RendererCapabilities,
+  type RendererResourceAllocations,
   type ScissorRect,
   type SceneLights,
   type RendererEventMap,
@@ -955,25 +956,16 @@ const SPRITE_TEXTURE_UNIT = 0;
  * is not the parent's `HTMLCanvasElement`).
  */
 function requireCanvas(value: unknown): WebglCanvas {
-  if (typeof value !== "object" || value === null) {
-    throw new FourError(
-      "RENDERER_INITIALIZATION_FAILED",
-      "The WebGL 2 backend needs a canvas: pass one as " +
-        "`initialize({ canvas })` (§61, §45).",
-      { context: { received: typeof value } },
-    );
-  }
-
-  const candidate = value as Partial<WebglCanvas>;
+  const canvas = value as Partial<WebglCanvas> | null | undefined;
   if (
-    typeof candidate.getContext !== "function" ||
-    typeof candidate.addEventListener !== "function" ||
-    typeof candidate.removeEventListener !== "function"
+    typeof canvas !== "object" ||
+    typeof canvas?.getContext !== "function" ||
+    typeof canvas.addEventListener !== "function" ||
+    typeof canvas.removeEventListener !== "function"
   ) {
     throw new FourError(
       "RENDERER_INITIALIZATION_FAILED",
-      "The value passed as `canvas` is not a canvas: it lacks " +
-        "getContext/addEventListener/removeEventListener (§61).",
+      "initialize({ canvas }) needs a canvas with getContext, addEventListener and removeEventListener.",
       { context: { received: typeof value } },
     );
   }
@@ -1751,43 +1743,29 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
       return;
     }
     this.#contextLost = true;
-    if (this.#gl) glClusters?.release(this.#gl, true);
-    if (this.#gl) glProbeGrid?.release(this.#gl, true);
+    if (this.#gl) {
+      glClusters?.release(this.#gl, true);
+      glProbeGrid?.release(this.#gl, true);
+    }
     this.#clipControl = null;
     this.#iesAtlas = null;
     // Every handle died with the context: drop them, never delete them.
-    this.#program = null;
-    this.#spriteProgram = null;
-    this.#litProgram = null;
     // The four registered pipelines (particles, effects, shadows, standard —
     // 2026-09-11) and §54's lazily compiled pair (RFC 0003) died with the
     // context like every other handle; the next draw that needs one
     // re-acquires it, and a fresh context may compile what this one refused,
     // so the latches clear too.
-    this.#standardProgram = null;
     this.#standardProgramFailed = false;
-    this.#particlePrograms = null;
     this.#particleProgramsFailed = false;
-    this.#effectProgram = null;
-    this.#screenBackground = null;
-    this.#cubeProgram = null;
     this.#cubeProgramFailed = false;
     this.#effectProgramFailed = false;
-    this.#shadowProgram = null;
     this.#shadowProgramFailed = false;
-    this.#skinnedPrograms = null;
     this.#skinnedProgramsFailed = false;
-    this.#skinnedTexturePrograms = null;
     this.#skinnedTextureFailed = false;
-    this.#morphUnlit = null;
-    this.#morphLit = null;
     this.#morphProgramsFailed = false;
-    this.#morphMulti.fill(null);
     this.#morphMultiFailed.fill(false);
     this.#skinnedShadowFailed = false;
-    // §60's node-program cache (RFC 0001) died with the context too; the
-    // next node-material draw re-creates it and recompiles per graph.
-    this.#nodePrograms = null;
+    this.#forgetPrograms();
     this.#geometries?.forget();
     this.#textures?.forget();
     this.#renderTargets?.forget();
@@ -1808,14 +1786,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     // If this throws (a driver that will not recompile), the renderer stays
     // lost and `contextrestored` is not emitted — a half-restored renderer that
     // claimed to be ready would fail on the next draw instead, with no clue.
-    this.#program = UnlitProgram.create(gl);
-    this.#spriteProgram = SpriteProgram.create(gl);
-    this.#shadowAtlasCompiled = resolveShadowAtlasGlsl() !== null;
-    this.#litProgram = LitProgram.create(gl);
-    this.#geometries = new GeometryCache(gl);
-    this.#textures = new TextureCache(gl);
-    this.#clipControl = readClipControl(gl, this.#reverseRequested);
-    this.#renderTargets = new RenderTargetCache(gl, this.reversedDepthBuffer);
+    this.#createContextResources(gl);
     this.#applyFixedState(gl);
     // Textures are re-uploaded lazily from the CPU-side sources their `Texture`
     // objects still retain — §61's "re-uploads user resources that retain
@@ -1826,6 +1797,16 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     this.#contextLost = false;
     this.events.emit("contextrestored", { renderer: this });
   };
+
+  /** Snapshot of resources currently retained by this renderer's GPU caches. */
+  getResourceAllocations(): RendererResourceAllocations {
+    return {
+      geometries: this.#geometries?.size ?? 0,
+      textures: this.#textures?.size ?? 0,
+      renderTargets: this.#renderTargets?.size ?? 0,
+      targetColorBytes: this.#renderTargets?.colorBytes ?? 0,
+    };
+  }
 
   /**
    * §62 capability report. `maxTextureSize` is `0` until
@@ -3867,8 +3848,10 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
    */
   dispose(): void {
     this.#clipControl = null;
-    if (this.#gl) glClusters?.release(this.#gl);
-    if (this.#gl) glProbeGrid?.release(this.#gl, false);
+    if (this.#gl) {
+      glClusters?.release(this.#gl);
+      glProbeGrid?.release(this.#gl, false);
+    }
     this.#iesAtlas?.dispose();
     this.#iesAtlas = null;
     this.#transmission?.dispose();
@@ -3888,24 +3871,28 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     }
 
     if (!this.#contextLost) {
-      this.#program?.dispose();
-      this.#spriteProgram?.dispose();
-      this.#litProgram?.dispose();
-      this.#standardProgram?.dispose();
-      this.#particlePrograms?.dispose();
-      this.#effectProgram?.dispose();
-      this.#screenBackground?.dispose();
-      this.#cubeProgram?.dispose();
-      this.#shadowProgram?.dispose();
-      this.#skinnedPrograms?.dispose();
-      this.#skinnedTexturePrograms?.dispose();
-      this.#morphUnlit?.dispose();
-      this.#morphLit?.dispose();
+      for (const program of [
+        this.#program,
+        this.#spriteProgram,
+        this.#litProgram,
+        this.#standardProgram,
+        this.#particlePrograms,
+        this.#effectProgram,
+        this.#screenBackground,
+        this.#cubeProgram,
+        this.#shadowProgram,
+        this.#skinnedPrograms,
+        this.#skinnedTexturePrograms,
+        this.#morphUnlit,
+        this.#morphLit,
+        this.#nodePrograms,
+      ]) {
+        program?.dispose();
+      }
       for (const pair of this.#morphMulti) {
         pair?.unlit.dispose();
         pair?.lit.dispose();
       }
-      this.#nodePrograms?.dispose();
       this.#geometries?.dispose();
       this.#textures?.dispose();
       this.#renderTargets?.dispose();
@@ -3915,22 +3902,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
       }
     }
 
-    this.#program = null;
-    this.#spriteProgram = null;
-    this.#particlePrograms = null;
-    this.#litProgram = null;
-    this.#standardProgram = null;
-    this.#effectProgram = null;
-    this.#screenBackground = null;
-    this.#cubeProgram = null;
-    this.#cubeProgramFailed = false;
-    this.#shadowProgram = null;
-    this.#skinnedPrograms = null;
-    this.#skinnedTexturePrograms = null;
-    this.#morphUnlit = null;
-    this.#morphLit = null;
-    this.#morphMulti.fill(null);
-    this.#nodePrograms = null;
+    this.#forgetPrograms();
     // The one `RenderTarget` this renderer created for itself (R-18), so the
     // one it owes a `dispose()` to (§83) — its bytes leave the process-wide
     // totals here. The framebuffer behind it is the cache's and was released
@@ -3990,43 +3962,9 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
       );
     }
 
-    // All three eager programs are built before anything is stored, so a
-    // shader failure leaves the renderer uninitialized rather than
-    // half-initialized — and each failure disposes the ones already built.
-    // Three since 2026-09-11 (eight before it): the particle, effect, shadow
-    // and — by owner decision — standard pipelines moved behind
-    // `register…Pipeline()` seams and compile on first use, the skinned
-    // pair's way — see `#particlePrograms`, `#effectProgram`,
-    // `#shadowProgram` and `#standardProgram`. `initialize` builds its
-    // pipelines in a fixed order (unlit, sprite, lit), and the failure-path
-    // tests reach the partial-disposal branches by index.
-    const program = UnlitProgram.create(gl);
-    let spriteProgram: SpriteProgram;
-    try {
-      spriteProgram = SpriteProgram.create(gl);
-    } catch (error: unknown) {
-      program.dispose();
-      throw error;
-    }
-    let litProgram: LitProgram;
-    this.#shadowAtlasCompiled = resolveShadowAtlasGlsl() !== null;
-    try {
-      litProgram = LitProgram.create(gl);
-    } catch (error: unknown) {
-      spriteProgram.dispose();
-      program.dispose();
-      throw error;
-    }
-
+    this.#createContextResources(gl);
     this.#canvas = canvas;
     this.#gl = gl;
-    this.#program = program;
-    this.#spriteProgram = spriteProgram;
-    this.#litProgram = litProgram;
-    this.#geometries = new GeometryCache(gl);
-    this.#textures = new TextureCache(gl);
-    this.#clipControl = readClipControl(gl, this.#reverseRequested);
-    this.#renderTargets = new RenderTargetCache(gl, this.reversedDepthBuffer);
     this.#capabilities = readCapabilities(gl);
     this.#applyFixedState(gl);
 
@@ -4041,6 +3979,46 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
 
     canvas.addEventListener("webglcontextlost", this.#onContextLost);
     canvas.addEventListener("webglcontextrestored", this.#onContextRestored);
+  }
+
+  /** Drop program references after loss or disposal without touching invalid handles. */
+  #forgetPrograms(): void {
+    this.#program = null;
+    this.#spriteProgram = null;
+    this.#particlePrograms = null;
+    this.#litProgram = null;
+    this.#standardProgram = null;
+    this.#effectProgram = null;
+    this.#screenBackground = null;
+    this.#cubeProgram = null;
+    this.#shadowProgram = null;
+    this.#skinnedPrograms = null;
+    this.#skinnedTexturePrograms = null;
+    this.#morphUnlit = null;
+    this.#morphLit = null;
+    this.#morphMulti.fill(null);
+    this.#nodePrograms = null;
+  }
+
+  /** Build fresh cache owners and eager programs for initialization or context restore. */
+  #createContextResources(gl: ParticleGlContext): void {
+    const unlit = UnlitProgram.create(gl);
+    let sprite: SpriteProgram | undefined;
+    try {
+      sprite = SpriteProgram.create(gl);
+      this.#shadowAtlasCompiled = resolveShadowAtlasGlsl() !== null;
+      this.#litProgram = LitProgram.create(gl);
+    } catch (error: unknown) {
+      sprite?.dispose();
+      unlit.dispose();
+      throw error;
+    }
+    this.#program = unlit;
+    this.#spriteProgram = sprite;
+    this.#geometries = new GeometryCache(gl);
+    this.#textures = new TextureCache(gl);
+    this.#clipControl = readClipControl(gl, this.#reverseRequested);
+    this.#renderTargets = new RenderTargetCache(gl, this.reversedDepthBuffer);
   }
 
   /**

@@ -16,6 +16,7 @@ import {
 } from "@fourjs/materials";
 import { Matrix4 } from "@fourjs/math";
 import { writeThreeColor as color } from "./three-color.js";
+import { createThreeEnvironmentWriter } from "./three-environment-writer.js";
 import { writeThreeLight } from "./three-light-writer.js";
 
 import {
@@ -23,7 +24,7 @@ import {
   FogExp2,
   Mesh,
   Renderable,
-  getSceneBackgroundColor,
+  type Texture,
   getSceneFog,
 } from "@fourjs/render";
 import { importedNodeAnimations } from "./three-object-data.js";
@@ -54,6 +55,8 @@ export interface ThreeSceneWriteOptions {
   lodView?: Node;
   /** UUID in the supplied texture definitions for a mapped spotlight. Defaults to its native resource ID. */
   lightTexture?: (source: LightImageTexture) => string;
+  /** Supplies a Three texture UUID from the texture and image tables for externally stored scene backgrounds or lighting. */
+  sceneTexture?: (source: Texture) => string | undefined;
   textures?: readonly Fields[];
   images?: readonly Fields[];
 }
@@ -268,6 +271,11 @@ export function writeThreeObject(
   const images = new Map<unknown, Fields>(
     (options.images ?? []).map((t) => [t.uuid, t]),
   );
+  const writeEnvironment = createThreeEnvironmentWriter(
+    textures,
+    images,
+    options.sceneTexture,
+  );
   const rigs = new Map<
     Skeleton,
     { uuid: string; bones: string[]; boneInverses: number[][] }
@@ -377,8 +385,10 @@ export function writeThreeObject(
         distance: level.distance,
         hysteresis: level.hysteresis,
       }));
-    } else if (node.constructor === Group) result.type = "Group";
-    else if (
+    } else if (node instanceof Group && node.constructor === Group) {
+      result.type = node.groupRenderOrder === undefined ? "Object3D" : "Group";
+      if (node.groupRenderOrder) result.renderOrder = node.groupRenderOrder;
+    } else if (
       node instanceof PerspectiveCamera ||
       node instanceof OrthographicCamera
     )
@@ -400,8 +410,7 @@ export function writeThreeObject(
         value.name = fog.name ?? "";
         result.fog = value.toJSON();
       }
-      const bg = getSceneBackgroundColor(node);
-      if (bg) result.background = color(bg);
+      writeEnvironment(node, result);
       const ambient = node.ambientLight;
       const peak = Math.max(...ambient);
       if (peak > 0)

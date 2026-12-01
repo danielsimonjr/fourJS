@@ -340,6 +340,7 @@ export function parseThreeMaterial(
   function bind(
     slot:
       | StandardTextureSlot
+      | "roughnessMap"
       | "lightMap"
       | "bumpMap"
       | "alphaMap"
@@ -359,7 +360,9 @@ export function parseThreeMaterial(
       config[slot] = texture;
     const transform = uv(def);
     if (slot !== "lightMap" || classic) {
-      if (transform) transforms[slot] = transform;
+      if (transform)
+        transforms[slot === "roughnessMap" ? "metalRoughnessMap" : slot] =
+          transform;
     } else {
       config.lightMapChannel = transform?.texCoord ?? 0;
       if (transform?.matrix) fail("lightMap transform");
@@ -721,13 +724,11 @@ export function parseThreeMaterial(
     );
     const rough = get("roughnessMap"),
       metal = get("metalnessMap");
-    if (
-      rough !== metal &&
-      ((rough != null && config.metalness !== 0) ||
-        (metal != null && config.roughness !== 0))
-    )
-      fail("independent roughnessMap/metalnessMap");
-    bind("metalRoughnessMap", rough ?? metal);
+    if (rough != null && rough === metal) bind("metalRoughnessMap", rough);
+    else {
+      bind("roughnessMap", rough);
+      bind("metalnessMap", metal);
+    }
     bind("normalMap", get("normalMap"));
     const emissiveMap = get("emissiveMap");
     if (toonConstants?.emissive) config.emissive = toonConstants.emissive;

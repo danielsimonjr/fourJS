@@ -734,8 +734,20 @@ ${
   var metalness = draw.surface.x;
   var roughness = draw.surface.y;
   let mr = textureSample(mrTexture, ${surfaceGroupUsed ? "surfaceSampler" : "mrSampler"}, ${uv(1)});
-  metalness = metalness * mr.b;
+  ${
+    surface.uvTransform
+      ? `let split = u32(draw.uvRows[21].w);
+  if (split != 2u) { roughness *= mr.g; }
+  if (split == 0u) { metalness *= mr.b; }
+  else if ((split & 2u) != 0u) {
+    let coord = ${surface.secondaryUv ? "select(input.uv,input.uv1,draw.uvRows[13].w==1.0)" : "input.uv"};
+    let p = vec3f(coord,1.0);
+    let adjusted = coord + vec2f(dot(vec3f(draw.uvRows[7].w,draw.uvRows[9].w,draw.uvRows[11].w),p),dot(vec3f(draw.uvRows[15].w,draw.uvRows[17].w,draw.uvRows[19].w),p));
+    metalness *= textureSample(mrTexture, ${surfaceGroupUsed ? "surfaceSampler" : "mrSampler"}, adjusted).b;
+  }`
+      : `metalness = metalness * mr.b;
   roughness = roughness * mr.g;`
+  }`
       : `
   let metalness = draw.surface.x;`
   }

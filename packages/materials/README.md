@@ -26,6 +26,8 @@ Implements the MVP tier of §57–60 in [`docs/SPECIFICATION.md`](../../docs/SPE
 
 _Corrected 2026-09-19 (dogfood cycle 9): this section listed only `UnlitMaterial` and `SpriteMaterial`, and the section below called `StandardMaterial`, lighting and the node-material system "staged". All three had shipped — lighting on 2026-08-04, `StandardMaterial` on 2026-08-08, the node-material system on 2026-08-28. Measured from a consumer seat against the staged, packed, installed packages: the `fourJS/materials` subpath resolves **26** exports, and an `UnlitMaterial`, a `LitMaterial` and a `StandardMaterial` drew **20,128**, **14,923** and **6,636** pixels in one WebGL 2 frame in Chrome. [`docs/guides/materials-and-render-graph.md`](../../docs/guides/materials-and-render-graph.md) had already been corrected; this file had not._
 
+Use `new StandardMaterial({ roughnessMap, metalnessMap })` to multiply the roughness factor by green from one image and the metalness factor by blue from another. A missing image leaves the corresponding scalar unchanged. Use `setMetalRoughnessMaps(roughness, metalness)` to replace both sources. The caller owns the sources, and marked texel edits appear on the next draw. Separate maps share one GPU texture binding. Distinct images require live, linear CPU-backed R8, RG8 or RGBA8 texels of equal dimensions and sampler settings, or one 1×1 input. Set the UVs separately through the `roughnessMap` and `metalnessMap` transform slots. USDZ can store both UV transforms. glTF requires both active channels to share one UV set and transform.
+
 ## Staged / not yet implemented
 
 - The separate `PhysicalMaterial` class. `ShaderMaterial` is permanently unshipped (spec rev 1.11).
@@ -256,6 +258,38 @@ Set `material.visible = false` to hide every surface or geometry group using the
 `createDistanceMaterial({ referencePosition, nearDistance, farDistance })` measures world-space distance from an authored point. It writes the near-to-far interval as red values from zero to one and clamps distances outside the interval. Update `referencePosition` and `distanceRange` through the material's uniforms to move the reference or change its range. Three stores the point light outside MeshDistanceMaterial JSON, so `parseThreeMaterial` accepts `distanceReference` for those values. The defaults match the origin and the r187 point-shadow camera interval of 0.5 to 500. A displacement map samples red at each vertex using its own UV coordinates and moves the vertex along the normalized object-space normal. Set the `displacement` uniform to `[scale, bias]` to update both the silhouette and the radial measurement. Register the node-material pipeline for the active backend.
 
 Set `flatShading: true` in `createClassicLightingMaterial` to shade each Lambert or Phong triangle with its geometric normal. This also works without a vertex normal stream. Tangent-space normal maps and bump maps perturb the resulting face normal. Three material JSON imports the same setting. `shaderPhongShininess(expression)` returns the exponent used by the lighting graph. Uniform and graph-authored exponents both have a lower bound of 0.0001.
+
+Return a `lightingModel` from the graph-input callback to replace the material’s direct and indirect response. The callbacks build shader expressions. Each directional, spot or point light supplies its direction toward the source and linear incident RGB, including its distance falloff and shadow. A black or inactive light contributes zero. The indirect callback receives the accumulated diffuse irradiance after light maps and ambient occlusion. Both use incident units in which a Lambert response divides by π. The optional `finish` callback receives the sum of outgoing radiance before the material adds emission or blends its environment map. Surface position, shading normal and view direction are in world space.
+
+```ts
+const material = createClassicLightingMaterial(
+  { model: "lambert" },
+  (graph) => ({
+    lightingModel: {
+      direct(surface, direction, incident) {
+        const wrap = surface.normal
+          .dot(direction)
+          .multiply(0.5)
+          .add(0.5)
+          .saturate();
+        return incident
+          .multiply(surface.color)
+          .multiply(wrap)
+          .multiply(1 / Math.PI);
+      },
+      indirect(surface, irradiance) {
+        return irradiance.multiply(surface.color).multiply(0.5 / Math.PI);
+      },
+      finish(_surface, outgoing) {
+        return outgoing.multiply(graph.uniform("gain", "float"));
+      },
+    },
+    uniforms: { gain: 1 },
+  }),
+);
+```
+
+Use `lightingModel.directRectArea(surface, light)` to shade rectangular emitters. The frame supplies the world-space center, oriented half-width and half-height vectors, and the emitted linear RGB radiance. The emitting side points opposite `halfWidth.cross(halfHeight)`. The vectors include the emitter’s dimensions and world transform. Return the outgoing radiance for that rectangle, including any geometric falloff or integration. Omitting this callback gives a rectangle zero contribution on classic graph materials. Directional, point and spot emitters still use `direct`. [Area-light graph and matching r187 subclass](../../tests/browser/fixtures/surface-area-lighting-page.mjs)
 
 Return `shadow: { slot, visibility }` from the graph-input callback of `createClassicLightingMaterial` to modify one light’s contribution. Supply a bound shadow slot and a float visibility or linear RGB transmission. The graph multiplies that light’s depth-map visibility by the authored value. Ambient illumination, emissive color and other lights retain their own responses. `graph.lightShadow(slot, worldPosition, worldNormal)` exposes the same depth-map sample to custom surface graphs. [Binding a light object](../render/README.md)
 

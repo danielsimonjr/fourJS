@@ -31,7 +31,11 @@ it("borrows a validated view without billing, uploading or destroying source sto
   expect(cache.residency(wrapper)).toBe("absent");
   expect(wrapper.disposed).toBe(false);
   wrapper.dispose();
-  expect(new WgpuTextureCache(device).acquire(wrapper)).toBeNull();
+  const empty = new WgpuTextureCache(device);
+  expect(await empty.acquireAsync(wrapper)).toBeNull();
+  expect(empty.acquire(wrapper)).toBeNull();
+  expect(empty.size).toBe(0);
+  empty.dispose();
   expect(handle.destroy).not.toHaveBeenCalled();
   handle.dimension = "3d";
   await expect(importWebgpuTexture(device, handle)).rejects.toThrow(/2D/);

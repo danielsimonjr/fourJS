@@ -28,16 +28,21 @@ export async function sampledSwatch(
   renderNative: (
     material: StandardMaterial | NodeMaterial,
   ) => Promise<number[]>,
-  packed = false,
+  packed: boolean | "separate" = false,
 ) {
   const a = new Uint8ClampedArray([204, 51, 102, 255, 51, 153, 230, 255]);
   const b = new Uint8ClampedArray([64, 192, 32, 255, 128, 64, 192, 255]);
+  if (packed === "separate") {
+    a[1] = 48;
+    a[5] = 152;
+  }
   const xml = packed
     ? `<materialx version="1.39"><nodegraph name="G">
     <texcoord name="uvB" type="vector2"><input name="index" type="integer" value="1"/></texcoord>
     <image name="b" type="vector3"><input name="file" type="filename" value="b.png"/><input name="texcoord" type="vector2" nodename="uvB"/></image>
     <separate3 name="split" type="multioutput"><input name="in" type="vector3" nodename="b"/></separate3>
-    <multiply name="rough" type="float"><input name="in1" type="float" nodename="split" output="outy"/><input name="in2" type="float" value=".5"/></multiply>
+    ${packed === "separate" ? '<image name="a" type="vector3"><input name="file" type="filename" value="a.png"/></image><separate3 name="roughChannels" type="multioutput"><input name="in" type="vector3" nodename="a"/></separate3>' : ""}
+    <multiply name="rough" type="float"><input name="in1" type="float" nodename="${packed === "separate" ? "roughChannels" : "split"}" output="outy"/><input name="in2" type="float" value=".5"/></multiply>
     <multiply name="metal" type="float"><input name="in1" type="float" value=".75"/><input name="in2" type="float" nodename="split" output="outz"/></multiply>
     <output name="r" type="float" nodename="rough"/><output name="m" type="float" nodename="metal"/></nodegraph>
     <gltf_pbr name="ink" type="surfaceshader"><input name="roughness" type="float" nodegraph="G" output="r"/><input name="metallic" type="float" nodegraph="G" output="m"/></gltf_pbr>
@@ -79,7 +84,7 @@ export async function sampledSwatch(
     ["a.png", png(a)],
     ["b.png", png(b)],
   ]);
-  if (packed) resources.delete("a.png");
+  if (packed === true) resources.delete("a.png");
   const requested = new Set<string>();
   const failures: string[] = [];
   const manager = new T.LoadingManager();

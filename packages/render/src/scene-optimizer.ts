@@ -1,7 +1,13 @@
 import { BufferGeometry, geometryPrimitiveRange } from "@fourjs/geometry";
 import { UnlitMaterial, type Material } from "@fourjs/materials";
 import { Matrix4 } from "@fourjs/math";
-import { LOD, resolveWorldTransform, type Node } from "@fourjs/scene";
+import {
+  Group,
+  LOD,
+  getGroupRenderOrder,
+  resolveWorldTransform,
+  type Node,
+} from "@fourjs/scene";
 import { BatchedMesh } from "./batched-mesh.js";
 import { ClippingGroup } from "./clipping-group.js";
 import { Mesh } from "./mesh.js";
@@ -206,12 +212,14 @@ export class SceneOptimizer {
   get batches(): readonly BatchedMesh<Material>[] {
     return this.#batches;
   }
-  /** Reduce static draw calls while retaining traversal order, effective material groups and world transforms. */
-  toBatchedMesh(): Node {
+  /** Reduce rigid draws. Static group ordering can combine separate groups at the same priority. Rebuild those batches after editing group priorities. */
+  toBatchedMesh(options: { groupOrder?: "live" | "static" } = {}): Node {
     if (this.#batches.length) return this.scene;
     const runs: Span[][] = [];
     let last: Span[] | undefined;
-    const visit = (node: Node) => {
+    let lastGroup: Group | number | null = null;
+    const visit = (node: Node, group: Group | null) => {
+      if (node instanceof Group) group = node;
       if (!node.visible || !node.enabled) return;
       if (node.clip || node instanceof LOD || node instanceof ClippingGroup) {
         last = undefined;
@@ -220,15 +228,23 @@ export class SceneOptimizer {
       if (node instanceof Renderable) {
         const draws = supported(node) ? spans(node) : null;
         if (!draws) last = undefined;
-        else
+        else {
+          // A live group must be free to move its own draws independently.
+          const key =
+            options.groupOrder === "static"
+              ? getGroupRenderOrder(node.parent)
+              : group;
           for (const span of draws) {
-            if (!last || !compatible(last[0], span)) runs.push((last = []));
+            if (!last || lastGroup !== key || !compatible(last[0], span))
+              runs.push((last = []));
+            lastGroup = key;
             last.push(span);
           }
+        }
       }
-      for (const child of node.children) visit(child);
+      for (const child of node.children) visit(child, group);
     };
-    visit(this.scene);
+    visit(this.scene, null);
     const merged = new Set<Source>();
     for (const run of runs)
       if (run.length > 1) for (const s of run) merged.add(s.mesh);

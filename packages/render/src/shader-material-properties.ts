@@ -291,6 +291,11 @@ export class ShaderMaterialProperties {
     return this.#builder.uniform(name, type);
   }
   #texture(slot: Slot) {
+    if (
+      slot === "metalRoughnessMap" &&
+      (this.#source.roughnessMap || this.#source.metalnessMap)
+    )
+      return this.#source.roughnessMap;
     return slot === "alphaMap" || slot === "specularMap" || slot === "bumpMap"
       ? this.#details[slot]
       : this.#source[slot];
@@ -336,7 +341,11 @@ export class ShaderMaterialProperties {
       scalar(slot + "Present", () => Number(Boolean(this.#texture(slot))));
     if (Object.hasOwn(mapped, member)) {
       const key = member as keyof typeof mapped;
-      const [slot, channel] = mapped[key];
+      const [packedSlot, channel] = mapped[key];
+      const slot =
+        key === "metalness" && (s.metalnessMap || s.roughnessMap)
+          ? "metalnessMap"
+          : packedSlot;
       const value = scalar(key, () => s[key]).multiply(
         this.#sample(slot).swizzle(channel),
       );

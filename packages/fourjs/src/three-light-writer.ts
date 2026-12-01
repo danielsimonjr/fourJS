@@ -10,7 +10,11 @@ import {
   type Node,
   type LightImageTexture,
 } from "@fourjs/scene";
-import { threeCameraLens } from "./three-camera-writer.js";
+import {
+  threeCameraLens,
+  threeNodeUp,
+  threeUpDirection,
+} from "./three-camera-writer.js";
 import { writeThreeColor } from "./three-color.js";
 import {
   threeDirectionalLens,
@@ -102,6 +106,7 @@ export function writeThreeLight(
         extent = node.shadow.extent;
       projection = {
         type: "OrthographicCamera",
+        up: lens ? threeNodeUp(lens) : [0, 1, 0],
         ...(lens
           ? threeCameraLens(lens)
           : { left: -extent, right: extent, bottom: -extent, top: extent }),
@@ -112,6 +117,7 @@ export function writeThreeLight(
       out.decay = node.decay ?? 2;
       projection = {
         type: "PerspectiveCamera",
+        up: threeUpDirection(node.shadow.cameraUp),
         fov:
           node instanceof SpotLight
             ? (node.outerConeAngle * 360 * (optics?.focus ?? 1)) / Math.PI

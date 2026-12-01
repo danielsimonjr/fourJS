@@ -1,3 +1,4 @@
+import { cubeFaceFrames } from "./inspector-cube-faces.mjs";
 import { volumeSliceFrames } from "./inspector-volume-slices.mjs";
 import { Texture } from "@fourjs/render";
 import * as T from "three/webgpu";
@@ -114,7 +115,14 @@ export async function inspectorDataFrames(view, renderer, readPreview, useGpu) {
       viewer,
       target,
     );
-    return { integers: frames, layers, expressions, volumes };
+    const faces = await cubeFaceFrames(
+      view,
+      readPreview,
+      three,
+      viewer,
+      target,
+    );
+    return { integers: frames, layers, expressions, volumes, faces };
   } finally {
     target.dispose();
     viewer.dispose();

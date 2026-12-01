@@ -1448,3 +1448,58 @@ describe("§66 default sort skip (2026-09-11 audit)", () => {
     ]);
   });
 });
+
+it("refreshes inherited group keys on pooled mesh sections within each layer and transparency pass", () => {
+  const scene = new Scene(),
+    group = new Group(),
+    holder = new Group(),
+    nested = new Group();
+  holder.groupRenderOrder = undefined;
+  group.groupRenderOrder = 6;
+  // Layer masks apply to individual draws while group ordering is shared by all views.
+  group.layers = 0;
+  const opaque = new UnlitMaterial(),
+    glass = new UnlitMaterial({ transparent: true });
+  const other = new Mesh(planeGeometry(), glass, { renderOrder: 1 });
+  const geometry = planeGeometry();
+  geometry.addGroup(0, 3, 0);
+  geometry.addGroup(3, 3, 1);
+  const sections = new Mesh(geometry, [glass, glass], { renderOrder: -1 });
+  const reset = new Mesh(planeGeometry(), opaque, { renderOrder: 8 });
+  const overlay = new Mesh(planeGeometry(), opaque, { renderLayer: 1 });
+  scene.add(group.add(holder.add(sections, nested.add(reset))), other, overlay);
+  const list: RenderItem[] = [];
+  const ids = (root: Node) =>
+    buildRenderList(root, list).map((item) => [
+      [sections, reset, other, overlay].find(
+        (node) => node.geometry === item.geometry,
+      )?.id,
+      item.groupRenderOrder,
+    ]);
+  expect(ids(scene)).toEqual([
+    [reset.id, 0],
+    [other.id, 0],
+    [sections.id, 6],
+    [sections.id, 6],
+    [overlay.id, 0],
+  ]);
+  group.groupRenderOrder = -2;
+  expect(ids(scene)).toEqual([
+    [reset.id, 0],
+    [sections.id, -2],
+    [sections.id, -2],
+    [other.id, 0],
+    [overlay.id, 0],
+  ]);
+  expect(ids(holder)).toEqual([
+    [reset.id, 0],
+    [sections.id, -2],
+    [sections.id, -2],
+  ]);
+  holder.parent = null;
+  expect(ids(holder)).toEqual([
+    [reset.id, 0],
+    [sections.id, 0],
+    [sections.id, 0],
+  ]);
+});

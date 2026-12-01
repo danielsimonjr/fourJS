@@ -459,6 +459,7 @@ export type {
   Renderer,
   RendererBackend,
   RendererCapabilities,
+  RendererResourceAllocations,
   RendererEventMap,
   RendererOptions,
   ResizeRecord,

@@ -567,6 +567,10 @@ function serializeNode(
     transformAuthority: node.transformAuthority,
     visible: node.visible,
     up: node.hasCustomUp ? vector3Json(node.up) : undefined,
+    groupRenderOrder:
+      node instanceof Group && node.groupRenderOrder !== 0
+        ? (node.groupRenderOrder ?? null)
+        : undefined,
     layers:
       node.layers !== 1 || node instanceof Camera ? node.layers : undefined,
     clip: node.clip,
@@ -773,6 +777,8 @@ function instantiateNode(
   if (document.up) node.up.set(document.up.x, document.up.y, document.up.z);
   else if (node.hasCustomUp) node.up.set(0, 1, 0);
   if (document.layers !== undefined) node.layers = document.layers;
+  if (node instanceof Group && document.groupRenderOrder !== undefined)
+    node.groupRenderOrder = document.groupRenderOrder ?? undefined;
   if (document.clip !== undefined) node.clip = document.clip;
   if (document.hitTestMode !== undefined)
     node.hitTestMode = document.hitTestMode;

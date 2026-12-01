@@ -101,6 +101,8 @@ export function materialTextureWriter(
     );
   const colorImages = new Map<MaterialTexture, ExportTexturePixels>();
   const directionImages = new Map<MaterialTexture, ExportTexturePixels>();
+  const roughnessImages = new Map<MaterialTexture, ExportTexturePixels>();
+  const metalnessImages = new Map<MaterialTexture, ExportTexturePixels>();
   const dataImages = new Map<MaterialTexture, ExportTexturePixels>();
   return (material: StandardMaterial | UnlitMaterial): Slots => {
     const standard = material.kind === "standard" ? material : undefined;
@@ -114,6 +116,29 @@ export function materialTextureWriter(
             ? null
             : standard?.[native];
       if (!texture) continue;
+      const factor = native === "metalRoughnessMap" ? standard : undefined;
+      const rough = factor?.roughnessMap,
+        metal = factor?.metalnessMap;
+      let uvSlot = i;
+      if (
+        metal &&
+        (!rough || rough.width * rough.height === 1 || factor?.roughness === 0)
+      )
+        uvSlot = 20;
+      if (
+        rough &&
+        metal &&
+        rough.width * rough.height > 1 &&
+        metal.width * metal.height > 1 &&
+        factor &&
+        factor.roughness !== 0 &&
+        factor.metalness !== 0 &&
+        rows &&
+        rows.subarray(8, 15).some((v, k) => v !== (rows[160 + k] ?? 0))
+      )
+        throw new RangeError(
+          "glTF requires one UV set and transform for its metallic-roughness texture.",
+        );
       const { data, width, height, format } = texture;
       const convert =
         format && Object.hasOwn(textureBlockLayouts, format)
@@ -151,11 +176,16 @@ export function materialTextureWriter(
             standard.clearcoatNormalScaleY,
             standard.clearcoatNormalMapFlipY,
           ));
-      const cache = color
-        ? colorImages
-        : flipDirection
-          ? directionImages
-          : dataImages;
+      const cache =
+        rough && !metal
+          ? roughnessImages
+          : metal && !rough
+            ? metalnessImages
+            : color
+              ? colorImages
+              : flipDirection
+                ? directionImages
+                : dataImages;
       const mag = texture.filter ?? "linear";
       const wrap = texture.wrap ?? "clamp-to-edge";
       if (
@@ -167,14 +197,14 @@ export function materialTextureWriter(
       const binding: Omit<TextureBinding, "image"> = {
         deferExtensions: defer && ((apply) => defer(texture, apply)),
         writeExtensions: write && (() => write(texture)),
-        texCoord: rows?.[i * 8 + 3] === 1 ? 1 : undefined,
+        texCoord: rows?.[uvSlot * 8 + 3] === 1 ? 1 : undefined,
         sampler: {
           magFilter: filters[mag],
           minFilter: filters[texture.minFilter ?? mag],
           wrapS: wraps[texture.wrapS ?? wrap],
           wrapT: wraps[texture.wrapT ?? wrap],
         },
-        transform: transform(rows, i * 8),
+        transform: transform(rows, uvSlot * 8),
         scale:
           native === "normalMap"
             ? standard?.normalScale
@@ -196,6 +226,10 @@ export function materialTextureWriter(
             pixels = pixels.map((byte, j) =>
               j % 4 === 3 ? byte : Math.round(255 * convert(byte / 255)),
             );
+          }
+          if ((rough && !metal) || (metal && !rough)) {
+            const missing = rough ? 2 : 1;
+            pixels = pixels.map((v, k) => (k % 4 === missing ? 255 : v));
           }
           if (flipDirection)
             pixels = pixels.map((value, i) =>

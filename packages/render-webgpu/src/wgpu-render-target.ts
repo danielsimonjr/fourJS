@@ -86,6 +86,7 @@
 import type { RenderTarget } from "@fourjs/render";
 import {
   RenderTargetPool,
+  renderTargetByteLength,
   warnDisposedInUse,
   type PassUsageRecord,
   type TransientTargetKey,
@@ -149,6 +150,8 @@ export function renderTargetDepthFormat(
 
 /** Everything one cached render target needs at frame time. */
 export interface WgpuRenderTargetRecord {
+  /** Byte size of the allocated single-sample color image and any multisample color backing. */
+  readonly colorBytes: number;
   /** The persistent multisample color attachment, resolved into colorTexture after each pass. */
   readonly multisampleColor?: GpuTexture;
   readonly multisampleView?: GpuTextureView;
@@ -254,6 +257,13 @@ export class WgpuRenderTargetCache {
   /** Number of targets currently allocated. Diagnostics and tests (§83, §84). */
   get size(): number {
     return this.#records.size;
+  }
+
+  /** Sum over live records at inspection time; resizing replaces a record on the next acquisition. */
+  get colorBytes(): number {
+    let bytes = 0;
+    for (const record of this.#records.values()) bytes += record.colorBytes;
+    return bytes;
   }
 
   /** Whether {@link WgpuRenderTargetCache.dispose} has run. */
@@ -481,6 +491,16 @@ export class WgpuRenderTargetCache {
       }
 
       return {
+        colorBytes: renderTargetByteLength(
+          width,
+          height,
+          target.format,
+          false,
+          false,
+          false,
+          false,
+          target.samples,
+        ),
         ...(multisampleColor && {
           multisampleColor,
           multisampleView: multisampleColor.createView(),

@@ -366,9 +366,20 @@ export function writeSpotShadowMatrix(
   near: number,
   far: number,
   aspect = 1,
+  cameraUp?: Vector3,
 ): Matrix4 {
-  buildBasis(dx, dy, dz, basisRight, basisUp, basisForward);
-  writeViewMatrix(viewScratch, basisRight, basisUp, basisForward, px, py, pz);
+  if (cameraUp) {
+    const origin = centerScratch.set(0, 0, 0);
+    const direction = cornerScratch.set(dx, dy, dz);
+    viewScratch
+      .identity()
+      .lookAt(origin, direction, cameraUp)
+      .setPosition(px, py, pz)
+      .invert();
+  } else {
+    buildBasis(dx, dy, dz, basisRight, basisUp, basisForward);
+    writeViewMatrix(viewScratch, basisRight, basisUp, basisForward, px, py, pz);
+  }
   const fov = spotShadowFov(outerConeAngle);
   projectionScratch.setPerspective(fov, aspect, near, far);
   return out.copy(projectionScratch).multiply(viewScratch);

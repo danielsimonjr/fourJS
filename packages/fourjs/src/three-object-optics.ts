@@ -1,3 +1,4 @@
+import { vector } from "./three-object-data.js";
 import { readThreeColor } from "./three-color.js";
 import { Matrix4, SphericalHarmonics3, Vector3 } from "@fourjs/math";
 import {
@@ -45,7 +46,6 @@ const containerFields = new Set([
 const origin = new Vector3(),
   eye = new Vector3(),
   targetPosition = new Vector3(),
-  up = new Vector3(0, 1, 0),
   view = new Matrix4();
 function value(data: RecordData, key: string, fallback: number): number {
   const v = data[key] ?? fallback;
@@ -87,7 +87,11 @@ class TargetDirectional extends DirectionalLight {
   override computeShadowMatrix(out: Matrix4) {
     worldPosition(this, eye);
     worldPosition(this.target.resolve(), targetPosition);
-    view.identity().lookAt(eye, targetPosition, up).setPosition(eye).invert();
+    view
+      .identity()
+      .lookAt(eye, targetPosition, this.lens.up)
+      .setPosition(eye)
+      .invert();
     if (
       this.lens.near !== this.shadow.near ||
       this.lens.far !== this.shadow.far
@@ -170,6 +174,14 @@ function shadow(
   if (!data.shadow) return;
   const s = record(data.shadow),
     c = record(s.camera);
+  if (c.up !== undefined) {
+    const [x, y, z] = vector(c.up, 3);
+    if (x !== 0 || y !== 1 || z !== 0) {
+      if (light instanceof TargetDirectional) light.lens.up.set(x, y, z);
+      else if (light instanceof PointLight || light instanceof SpotLight)
+        light.shadow.cameraUp = new Vector3(x, y, z);
+    }
+  }
   const settings = light.shadow;
   settings.bias = -value(s, "bias", 0);
   settings.intensity = value(s, "intensity", 1);

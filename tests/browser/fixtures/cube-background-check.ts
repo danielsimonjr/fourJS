@@ -48,6 +48,38 @@ export async function loadProbe(
 
 /** Checks the actual pixels produced by each GPU backend's cube-map pass. */
 export function registerCubeBackgroundTest(): void {
+  test("group and drawable render orders match r187 across nested scopes, edits and reparenting", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "group-render-order-page.mjs",
+      "[data-group-order='ready']",
+    );
+    const rows = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            groupOrderFrames(
+              gpu: boolean,
+            ): Promise<{ actual: number[]; expected: number[] }[]>;
+          }
+        ).groupOrderFrames(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(rows).toHaveLength(6);
+    // Alpha blending over black gives each overlaid plane a distinct channel weight.
+    expect(rows.map((row) => row.expected.slice(0, 3))).toEqual([
+      [128, 64, 32],
+      [32, 128, 64],
+      [64, 32, 128],
+      [64, 32, 128],
+      [128, 32, 64],
+      [128, 0, 64],
+    ]);
+    for (const row of rows) expect(row.actual).toEqual(row.expected);
+  });
+
   test("compiles shared texture samples through r187 defaultBuildStages for Node and TempNode", async ({
     page,
   }, info) => {
@@ -348,6 +380,16 @@ export function registerCubeBackgroundTest(): void {
           JSON.stringify(results),
         ).toBeLessThanOrEqual(15);
       }
+    }
+    for (const result of [...results.cubes, results.flat]) {
+      expect(result.exportedSky).toEqual(result.refSky);
+      expect(result.exportedMetal).toEqual(result.refMetal);
+    }
+    for (const [i, channel] of results.pano.exportedSky.entries()) {
+      expect(Math.abs(channel - results.pano.refSky[i])).toBeLessThanOrEqual(2);
+      expect(
+        Math.abs(results.pano.exportedMetal[i] - results.pano.refMetal[i]),
+      ).toBeLessThanOrEqual(15);
     }
     expect(new Set(results.cubes.map((r) => r.sky.join(","))).size).toBe(3);
     expect(new Set(results.cubes.map((r) => r.metal.join(","))).size).toBe(3);
@@ -716,6 +758,101 @@ export function registerCubeBackgroundTest(): void {
       );
       expect(new Set(projections).size).toBeGreaterThan(2);
     }
+  });
+  test("matches r187 directRectArea for moving rectangular emitters alongside punctual lights and an unchanged inset material", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "surface-area-lighting-page.mjs",
+      "[data-surface-area-lighting='ready']",
+    );
+    const rows = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            surfaceAreaLightingProbe(gpu: boolean): Promise<
+              {
+                name: string;
+                actual: number[];
+                reference: number[];
+                expected: number[];
+              }[]
+            >;
+          }
+        ).surfaceAreaLightingProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(rows.map((r) => r.name)).toEqual([
+      "centered",
+      "moved",
+      "resized",
+      "rotated",
+      "edge-on",
+      "zero-width",
+      "disabled",
+      "point",
+      "spot",
+      "mixed",
+    ]);
+    for (const row of rows) {
+      expect(row.actual).toHaveLength(12);
+      for (const [i, v] of row.actual.entries()) {
+        expect(
+          Math.abs(v - row.reference[i]),
+          JSON.stringify(row),
+        ).toBeLessThanOrEqual(1);
+        expect(
+          Math.abs(v - row.expected[i]),
+          JSON.stringify(row),
+        ).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+  test("replaces direct, indirect and finish shading like an r187 LightingModel subclass", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "surface-lighting-model-page.mjs",
+      "[data-surface-lighting-model='ready']",
+    );
+    const rows = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            surfaceLightingModelProbe(gpu: boolean): Promise<
+              {
+                label: string;
+                actual: number[];
+                reference: number[];
+                expected: number[];
+              }[]
+            >;
+          }
+        ).surfaceLightingModelProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(rows.map((r) => r.label)).toEqual([
+      "key",
+      "fill",
+      "ambient",
+      "all",
+      "tilted",
+      "finish",
+      "dark",
+    ]);
+    for (const row of rows)
+      for (const [i, value] of row.actual.entries()) {
+        expect(
+          Math.abs(value - row.reference[i]),
+          JSON.stringify(row),
+        ).toBeLessThanOrEqual(1);
+        expect(
+          Math.abs(value - row.expected[i]),
+          JSON.stringify(row),
+        ).toBeLessThanOrEqual(1);
+      }
   });
   for (const kind of ["directional", "spot", "point"] as const) {
     test(`authored shadows follow the selected r187 builtinShadowContext ${kind} light through repacking`, async ({
@@ -3173,6 +3310,9 @@ export function registerCubeBackgroundTest(): void {
       (gpu) => window.sceneOptimizerProbe(gpu),
       info.project.name === "webgpu",
     );
+    expect(f.liveDraws).toBe(4);
+    expect(f.liveDiff).toBe(0);
+    expect(f.instances).toBe(4);
     expect(f.groupedBefore).toBe(6);
     expect(f.groupedAfter).toBe(1);
     expect(f.groupedDiff).toBe(0);

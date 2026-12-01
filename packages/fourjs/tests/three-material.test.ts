@@ -174,7 +174,6 @@ it("keeps masked basic surfaces unlit and rejects unsupported authored behavior"
   for (const material of [
     new THREE.ShaderMaterial(),
     new THREE.MeshBasicMaterial({ wireframe: true }),
-    new THREE.MeshPhysicalMaterial({ roughnessMap: t, metalness: 1 }),
     new THREE.MeshBasicMaterial({ alphaMap: t }),
   ]) {
     const texture = new Texture({ width: 1, height: 1 });

@@ -90,6 +90,9 @@ async function probe(gpu: boolean) {
     const src = await draw(),
       ref = refDraw();
     opt.toBatchedMesh();
+    const live = await draw();
+    opt.dispose();
+    opt.toBatchedMesh({ groupOrder: "static" });
     const batch = await draw();
     new ThreeOptimizer(ts).toBatchedMesh();
     const refOptimized = refDraw();
@@ -120,6 +123,8 @@ async function probe(gpu: boolean) {
       groupedBefore: grouped.draws,
       groupedAfter: groupedBatch.draws,
       groupedDiff: count(grouped.pixels, groupedBatch.pixels),
+      liveDraws: live.draws,
+      liveDiff: count(src.pixels, live.pixels),
       before: src.draws,
       after: batch.draws,
       restored: restored.draws,
