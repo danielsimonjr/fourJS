@@ -731,6 +731,44 @@ export function registerCubeBackgroundTest(): void {
       expect(f.samples).toBe(f.refSamples);
     }
   });
+  test("screen-space voxel irradiance and ambient visibility match r187 across temporal rotations", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "light-mapper-page.mjs",
+      "[data-light-mapper='ready']",
+    );
+    const frames = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            lightMapperProbe(
+              gpu: boolean,
+              mode: "screen",
+            ): Promise<
+              {
+                error: number;
+                aoError: number;
+                compositeError: number;
+                max: number;
+                minAO: number;
+              }[]
+            >;
+          }
+        ).lightMapperProbe(gpu, "screen"),
+      info.project.name === "webgpu",
+    );
+    expect(frames).toHaveLength(2);
+    expect(frames[0].max).not.toBe(frames[1].max);
+    for (const f of frames) {
+      expect(f.error).toBeLessThan(0.006);
+      expect(f.aoError).toBeLessThan(0.005);
+      expect(f.compositeError).toBeLessThanOrEqual(2);
+      expect(f.max).toBeGreaterThan(1);
+      expect(f.minAO).toBeLessThan(0.5);
+    }
+  });
   test("voxel cone irradiance bakes and lights a native receiver like r187 VXGI", async ({
     page,
   }, info) => {
@@ -1182,6 +1220,19 @@ export function registerCubeBackgroundTest(): void {
     for (const { actual, expected } of frames) expect(actual).toEqual(expected);
     expect(frames[0].actual.slice(0, 4)).toEqual([32, 128, 169, 80]);
     expect(frames[1].actual.slice(0, 4)).toEqual([32, 255, 0, 80]);
+  });
+  test("rotated Vogel disk samples and interleaved gradient noise match r187", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "shader-mat2-page.ts", "[data-shader-mat2='ready']");
+    const frames = await page.evaluate(
+      (gpu) => window.shaderMat2Probe(gpu, "disk-sampling"),
+      info.project.name === "webgpu",
+    );
+    for (const { actual, expected } of frames) {
+      expect(actual).toEqual(expected);
+      expect(new Set(actual).size).toBeGreaterThan(4);
+    }
   });
   test("four oscillator waveforms match r187 across signed phase boundaries", async ({
     page,

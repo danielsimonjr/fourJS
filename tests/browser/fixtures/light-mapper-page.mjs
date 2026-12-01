@@ -1,3 +1,4 @@
+import { compareVoxelScreen } from "./voxel-screen-reference.mjs";
 import * as T from "three/webgpu";
 import {
   voxelFixture,
@@ -95,6 +96,17 @@ async function check(gpu, voxel = false) {
   rt.texture.colorSpace = T.NoColorSpace;
   const frames = [];
   try {
+    if (voxel === "screen")
+      return await compareVoxelScreen(
+        renderer,
+        ref,
+        field,
+        scene,
+        rs,
+        c,
+        rc,
+        gpu,
+      );
     for (const count of [1, 5, 2]) {
       if (count === 2) {
         mapper.reset();
