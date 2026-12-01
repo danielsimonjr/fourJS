@@ -143,7 +143,7 @@ export async function gatherVoxelScreen(
         (2 * (y + 0.5)) / height - 1,
         depth(x, y),
       )
-      .applyMatrix4(inverse);
+      .applyProjection(inverse);
   // Prefer the neighbor whose local depth slope extrapolates back to the center.
   const derivative = (
     x: number,

@@ -12,6 +12,7 @@ import {
   Scene,
   DirectionalLight,
   OrthographicCamera,
+  PerspectiveCamera,
   createFullscreenViewport,
   resolveWorldTransforms,
 } from "@fourjs/scene";
@@ -80,15 +81,26 @@ async function check(gpu, voxel = false) {
   );
   mapper.addObjects([mesh]);
   oracle.addObjects([rmesh]);
-  const c = new OrthographicCamera({
-      left: -1.1,
-      right: 1.1,
-      bottom: -1.1,
-      top: 1.1,
-      near: 0.1,
-      far: 10,
-    }),
-    rc = new T.OrthographicCamera(-1.1, 1.1, 1.1, -1.1, 0.1, 10);
+  const perspective = voxel === "screen-perspective";
+  const c = perspective
+      ? new PerspectiveCamera({
+          fieldOfView: (40 * Math.PI) / 180,
+          aspect: 1,
+          autoAspect: false,
+          near: 0.1,
+          far: 10,
+        })
+      : new OrthographicCamera({
+          left: -1.1,
+          right: 1.1,
+          bottom: -1.1,
+          top: 1.1,
+          near: 0.1,
+          far: 10,
+        }),
+    rc = perspective
+      ? new T.PerspectiveCamera(40, 1, 0.1, 10)
+      : new T.OrthographicCamera(-1.1, 1.1, 1.1, -1.1, 0.1, 10);
   c.position.set(0, 0, 3);
   rc.position.set(0, 0, 3);
   const target = new RenderTarget({ width: size, height: size }),
@@ -96,7 +108,7 @@ async function check(gpu, voxel = false) {
   rt.texture.colorSpace = T.NoColorSpace;
   const frames = [];
   try {
-    if (voxel === "screen")
+    if (voxel === "screen" || perspective)
       return await compareVoxelScreen(
         renderer,
         ref,
