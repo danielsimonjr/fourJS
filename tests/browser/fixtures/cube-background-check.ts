@@ -1135,6 +1135,19 @@ export function registerCubeBackgroundTest(): void {
         expect(actual).toEqual(expected);
     }
   });
+  test("animated 3D triangle noise matches r187 for signed speed and position", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "shader-mat2-page.ts", "[data-shader-mat2='ready']");
+    const frames = await page.evaluate(
+      (gpu) => window.shaderMat2Probe(gpu, "triangle-noise"),
+      info.project.name === "webgpu",
+    );
+    for (const { actual, expected } of frames) {
+      expect(actual).toEqual(expected);
+      expect(new Set(actual).size).toBeGreaterThan(3);
+    }
+  });
   test("array and volume texel loads address distinct layers and mip slices like r187", async ({
     page,
   }, info) => {
@@ -1433,6 +1446,22 @@ export function registerCubeBackgroundTest(): void {
       for (const error of result.errors) expect(error).toBeLessThan(0.004);
       expect(result.cones.error).toBeLessThan(0.01);
     }
+  });
+  test("six directional radiance blocks match r187 after two voxel bounces across three levels", async ({
+    page,
+  }, info) => {
+    test.skip(
+      info.project.name !== "webgpu",
+      "The r187 voxelizer requires WebGPU.",
+    );
+    await loadProbe(page, "vxgi-scene-page.ts", "[data-vxgi-scene='ready']");
+    const result = await page.evaluate(() =>
+      window.vxgiSceneProbe(false, false, 2, true),
+    );
+    expect(result.directionalWidths).toEqual([108, 54]);
+    expect(result.cones.highest).toBeGreaterThan(0.05);
+    expect(result.cones.error).toBeLessThan(0.005);
+    for (const error of result.errors) expect(error).toBeLessThan(0.004);
   });
   test("closed emissive mesh matches r187 solid occupancy and unlit interior radiance", async ({
     page,

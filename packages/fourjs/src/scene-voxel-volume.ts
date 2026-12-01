@@ -1,3 +1,4 @@
+import { directionalVoxelMips } from "./voxel-directional.js";
 import { pcgHash } from "./pcg-hash.js";
 import { voxelEmitters, injectVoxelLight } from "./voxel-direct-light.js";
 import { voxelSolidInterior } from "./voxel-solid.js";
@@ -21,6 +22,8 @@ export interface SceneVoxelVolumeOptions extends VoxelSceneOptions {
   readonly resolution?: number;
   /** Number of indirect diffuse bounces cached in the radiance field. Defaults to zero. */
   readonly bounces?: number;
+  /** Filter radiance separately along six travel directions at coarser levels. Defaults to false. */
+  readonly directionalRadiance?: boolean;
   /** Maximum visible directional, point and spot lights to bake. Defaults to eight; zero bakes emission only. */
   readonly maxLights?: number;
   /** World-space region to voxelize. By default collected surfaces determine the bounds. */
@@ -150,7 +153,7 @@ function downsample(parent: VoxelMipLevel, opacity: boolean): VoxelMipLevel {
   return next;
 }
 
-/** Builds anisotropic opacity and isotropic premultiplied direct and emissive radiance for a voxel cone tracer.
+/** Builds anisotropic opacity and premultiplied direct and emissive radiance for a voxel cone tracer.
  * Takes a snapshot of the visible scene. Surface intersections resolve in scene traversal order.
  */
 export function createSceneVoxelVolume(
@@ -183,8 +186,11 @@ export function createSceneVoxelVolume(
     emission = level(dims),
     occupancy = new Uint8Array(coverage.data.length / 4);
   const lights = voxelEmitters(root, options.maxLights ?? 8);
+  const directional = (options.directionalRadiance ?? false) && levels > 1;
   const surfaces =
-    lights.length || bounces ? new Uint32Array(occupancy.length) : undefined;
+    lights.length || bounces || directional
+      ? new Uint32Array(occupancy.length)
+      : undefined;
   triangles.forEach((triangle, id) => {
     voxelize(triangle, min, voxelSize, dims, (index, bit) => {
       occupancy[index] |= bit;
@@ -226,18 +232,28 @@ export function createSceneVoxelVolume(
   if (surfaces && lights.length)
     injectVoxelLight(field, emission, surfaces, triangles, lights, normals);
   function mips(fine: VoxelMipLevel) {
+    if (directional && surfaces)
+      return {
+        radiance: [fine],
+        directionalRadiance: directionalVoxelMips(
+          fine,
+          opacity,
+          surfaces,
+          normals,
+        ),
+      };
     const chain = [fine];
     for (let i = 1; i < levels; i++)
       chain.push(downsample(chain[i - 1], false));
-    return chain;
+    return { radiance: chain };
   }
-  let radiance = mips(emission);
+  let lighting = mips(emission);
   const pos = new Vector3(),
     incident = new Vector3();
   for (let bounce = 0; surfaces && bounce < bounces; bounce++) {
     const gather = new VoxelConeTracer({
       ...field,
-      radiance,
+      ...lighting,
     }).diffuseRadianceSampler(8, Math.tan(Math.PI / 6));
     const next = { ...emission, data: emission.data.slice() };
     for (let i = 0; i < surfaces.length; i++) {
@@ -255,7 +271,7 @@ export function createSceneVoxelVolume(
           incident.getComponent(c) *
           next.data[4 * i + 3];
     }
-    radiance = mips(next);
+    lighting = mips(next);
   }
-  return { ...field, radiance };
+  return { ...field, ...lighting };
 }

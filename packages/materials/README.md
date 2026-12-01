@@ -131,6 +131,8 @@ Use `builder.mix(a, b, weight)` to interpolate scalar or vector endpoints. A vec
 
 Numeric shader expressions support `square()`, `cube()`, `fourthPower()`, signed `cbrt()`, `reciprocal()`, `inverseSqrt()`, `oneMinus()` and componentwise `difference(other)`. Use `lengthSq()` for a scalar or vector’s squared magnitude.
 
+Use `shaderTriangleNoise3d(builder, position, speed, time)` for a time-varying scalar field. The graph combines four octaves at a three-dimensional position and accepts signed speed.
+
 Use `builder.triplanarTexture("albedo", { ySampler: "top", scale: 2 })` to project textures along the three axes. Bind the named textures on the material. Omitted Y and Z samplers share the X texture. The local vertex position and normal supply the coordinates and blend weights by default. Supply `position`, `normal`, or a shader-valued `scale` to control the projections.
 
 Call `direction.transformDirection(matrix)` to apply the linear part of a mat3 or mat4 and normalize the result. For an orthonormal view matrix this converts a world-space normal to view space. Use `normal.transformNormalByInverseViewMatrix(viewMatrix)` for the reverse conversion.
