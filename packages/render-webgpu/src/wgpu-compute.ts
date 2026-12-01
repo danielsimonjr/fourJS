@@ -634,6 +634,11 @@ export class WgpuComputeCache {
       const access = bare
         ? "read-write"
         : ((entry as ComputeBinding).access ?? "read-write");
+      if (access !== "read-only" && access !== "read-write")
+        refuse("Unknown compute buffer access mode.", {
+          access,
+          label: pass.label,
+        });
       if (
         "buffer" in grid &&
         buffer.buffer === grid.buffer &&
