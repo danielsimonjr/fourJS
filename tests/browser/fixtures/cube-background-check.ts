@@ -788,6 +788,46 @@ export function registerCubeBackgroundTest(): void {
       expect(row.gap).toEqual([Math.round([0.31, 0.57, 0.26][i % 3] * 255)]);
     }
   });
+  test("classic indirect lighting matches r187 builtinAOContext and builtinGIContext", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "indirect-lighting-context-page.mjs",
+      "[data-indirect-lighting-context='ready']",
+    );
+    const rows = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            indirectLightingContextProbe(gpu: boolean): Promise<
+              {
+                name: string;
+                x: number;
+                value: number;
+                actual: number[];
+                reference: number[];
+                expected: number[];
+              }[]
+            >;
+          }
+        ).indirectLightingContextProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(rows).toHaveLength(24);
+    for (const row of rows) {
+      for (let i = 0; i < 4; i++) {
+        expect(
+          Math.abs(row.actual[i] - row.reference[i]),
+          JSON.stringify(row),
+        ).toBeLessThanOrEqual(1);
+        expect(
+          Math.abs(row.actual[i] - row.expected[i]),
+          JSON.stringify(row),
+        ).toBeLessThanOrEqual(1);
+      }
+    }
+  });
   test("Blinn–Phong highlights and named shininess match r187 at and above the exponent floor", async ({
     page,
   }, info) => {
@@ -1911,6 +1951,56 @@ export function registerCubeBackgroundTest(): void {
         const channel = (p + 0.5) / 8 + i * 0.125;
         return [channel, channel, channel + 0.25, 1].map((v) =>
           Math.round(v * 255),
+        );
+      }).flat();
+      expect(frame.actual).toEqual(expected);
+    }
+  });
+  test("named and nested shader sub-builds match r187 pixels", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "surface-coverage-page.ts",
+      "[data-surface-coverage='ready']",
+    );
+    const frames = await page.evaluate(
+      (gpu) => window.surfaceCoverageProbe(gpu, "sub-builds"),
+      info.project.name === "webgpu",
+    );
+    expect(frames).toHaveLength(3);
+    for (const [i, frame] of frames.entries()) {
+      expect(frame.actual).toEqual(frame.expected);
+      const expected = Array.from({ length: 4 }, (_, p) => {
+        const channel = (p + 0.5) / 16 + i / 16;
+        return [channel, channel + 0.25, channel + 0.5, 1].map((v) =>
+          Math.round(v * 255),
+        );
+      }).flat();
+      expect(frame.actual).toEqual(expected);
+    }
+  });
+  test("reflected shader arguments bind live uniforms, vertex varyings and local samples like r187", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "surface-coverage-page.ts",
+      "[data-surface-coverage='ready']",
+    );
+    const frames = await page.evaluate(
+      (gpu) => window.surfaceCoverageProbe(gpu, "signature"),
+      info.project.name === "webgpu",
+    );
+    expect(frames).toHaveLength(3);
+    for (const [i, frame] of frames.entries()) {
+      expect(frame.actual).toEqual(frame.expected);
+      const expected = Array.from({ length: 4 }, (_, pixel) => {
+        const x = (pixel + 0.5) / 4,
+          interpolated = 0.25 + 0.5 * x,
+          sample = interpolated * i * 0.5;
+        return [sample, sample + x * 0.25, interpolated, 1].map((channel) =>
+          Math.round(channel * 255),
         );
       }).flat();
       expect(frame.actual).toEqual(expected);

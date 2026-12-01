@@ -304,6 +304,9 @@ export function registerTextureUploadTest(): void {
       [info.project.name === "webgpu", bytes] as const,
     );
     expect(result.materials).toEqual(["swatch"]);
+    for (const [source, values] of Object.entries(result.packed)) {
+      expect(values, source).toEqual([32, 144, 0, 255, 96, 24, 0, 255]);
+    }
     const analytic = [214, 61, 169, 255, 66, 184, 220, 255];
     for (const [engine, values] of Object.entries(result.sampled)) {
       expect(values, engine).toHaveLength(analytic.length);

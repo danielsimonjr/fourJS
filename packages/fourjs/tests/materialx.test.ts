@@ -254,3 +254,70 @@ it("builds validated per-fragment graph operations with shared samplers and inde
     texture.dispose();
   }
 });
+
+it("binds scaled green roughness and blue metalness to the authored physical texture", async () => {
+  const texture = new Texture({ width: 2, height: 1 });
+  async function read(
+    category: string,
+    split = "split",
+    channel = "outz",
+    metalOp = "multiply",
+  ) {
+    const rough = category === "gltf_pbr" ? "roughness" : "specular_roughness";
+    const metal =
+      category === "gltf_pbr"
+        ? "metallic"
+        : category === "standard_surface"
+          ? "metalness"
+          : "base_metalness";
+    const xml = `<materialx><texcoord name="uv" type="vector2"><input name="index" value="1"/></texcoord>
+      <image name="image" type="vector3"><input name="file" value="mr.png"/><input name="texcoord" nodename="uv"/></image>
+      <image name="other" type="vector3"><input name="file" value="other.png"/></image>
+      <separate3 name="split" type="multioutput"><input name="in" type="vector3" nodename="image"/></separate3>
+      <separate3 name="second" type="multioutput"><input name="in" type="vector3" nodename="other"/></separate3>
+      <multiply name="rough" type="float"><input name="in1" value=".5"/><input name="in2" nodename="split" output="outy"/></multiply>
+      <${metalOp} name="metal" type="float"><input name="in1" nodename="${split}" output="${channel}"/><input name="in2" value=".75"/></${metalOp}>
+      <${category} name="p"><input name="${rough}" nodename="rough"/><input name="${metal}" nodename="metal"/></${category}>
+      <surfacematerial name="m"><input name="surfaceshader" nodename="p"/></surfacematerial></materialx>`;
+    return (
+      await createMaterialXLoader().load(new Response(xml), "swatch.mtlx")
+    ).materials[0];
+  }
+  try {
+    for (const category of [
+      "gltf_pbr",
+      "standard_surface",
+      "open_pbr_surface",
+    ]) {
+      const surface = await read(category);
+      const resolved: string[] = [];
+      const material = instantiateMaterialXSurface(surface, (image, slot) => {
+        resolved.push(image.url, slot);
+        return texture;
+      });
+      try {
+        if (material.kind !== "standard")
+          throw new Error("Expected physical shading");
+        expect(resolved).toEqual(["mr.png", "metalRoughnessMap"]);
+        expect(material.metalRoughnessMap).toBe(texture);
+        expect(material.roughness).toBe(0.5);
+        expect(material.metalness).toBe(0.75);
+        expect(() => instantiateMaterialXSurface(surface)).toThrow(
+          /Missing MaterialX image/,
+        );
+      } finally {
+        material.dispose();
+      }
+    }
+    for (const surface of [
+      await read("gltf_pbr", "second"),
+      await read("gltf_pbr", "split", "outx"),
+      await read("gltf_pbr", "split", "outz", "add"),
+    ])
+      expect(() => instantiateMaterialXSurface(surface, () => texture)).toThrow(
+        /Unsupported sampled/,
+      );
+  } finally {
+    texture.dispose();
+  }
+});

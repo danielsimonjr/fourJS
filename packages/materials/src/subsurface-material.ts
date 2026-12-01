@@ -40,10 +40,20 @@ export interface SubsurfaceMaterialOptions extends MaterialOptions {
   thicknessScale?: number;
 }
 
+/** Per-fragment inputs for occluding existing indirect light and adding diffuse irradiance. */
+export interface IndirectLightingInputs {
+  /** Scalar ambient visibility. One preserves all incident light. */
+  visibility: ShaderExpression;
+  /** Optional linear RGB incident irradiance, already accounting for its own occlusion. */
+  irradiance?: ShaderExpression;
+}
+
 /** Lambert or normalized Blinn–Phong lighting with linear-light colors and independently transformed UV maps. */
 export interface ClassicLightingOptions
   extends MaterialOptions, SurfaceNormalMaps {
   model: "lambert" | "phong" | "toon";
+  /** Authors indirect lighting for this opaque surface. Transparent variants skip the callback. */
+  indirectLighting?: (builder: NodeMaterialBuilder) => IndirectLightingInputs;
   /** Red-channel toon irradiance across the signed incoming light angle. */
   gradientMap?: MaterialTexture;
   /** Shade each triangle using its world-space geometric normal. */
@@ -311,6 +321,21 @@ function buildLighting(
         .multiply(g.uniform("lightMapIntensity", "float"))
         .multiply(1 / Math.PI),
     );
+  if (classic?.indirectLighting && !classic.transparent) {
+    const { visibility, irradiance } = classic.indirectLighting(g);
+    if (g.typeOf(visibility) !== "float")
+      throw new RangeError("Indirect lighting visibility must be a float.");
+    if (irradiance === undefined) {
+      indirect = indirect.multiply(visibility);
+    } else {
+      if (g.typeOf(irradiance) !== "vec3")
+        throw new RangeError("Indirect lighting irradiance must be a vec3.");
+      // GI already includes its own visibility; material AO below still affects both terms.
+      indirect = indirect
+        .multiply(visibility.max(0.001))
+        .add(irradiance.multiply(1 / Math.PI));
+    }
+  }
   if (classic?.aoMap)
     indirect = indirect.multiply(
       one.add(

@@ -249,6 +249,21 @@ Set `material.visible = false` to hide every surface or geometry group using the
 
 Set `flatShading: true` in `createClassicLightingMaterial` to shade each Lambert or Phong triangle with its geometric normal. This also works without a vertex normal stream. Tangent-space normal maps and bump maps perturb the resulting face normal. Three material JSON imports the same setting. `shaderPhongShininess(expression)` returns the exponent used by the lighting graph. Uniform and graph-authored exponents both have a lower bound of 0.0001.
 
+Use the `indirectLighting` callback on `createClassicLightingMaterial` to apply ambient visibility to a single material. Its optional linear RGB `irradiance` represents incoming diffuse light that already accounts for its own occlusion. The graph applies visibility to ambient and baked light, adds the supplied irradiance, then applies the material’s AO map to both. Direct light and emissive color retain their original intensities. Construct a separate material for a transparent variant. Its graph skips the callback and preserves material AO.
+
+```ts
+const material = createClassicLightingMaterial({
+  model: "lambert",
+  indirectLighting(graph) {
+    const lighting = graph.texture(irradianceAndVisibility);
+    return {
+      visibility: lighting.swizzle("w"),
+      irradiance: lighting.swizzle("xyz"),
+    };
+  },
+});
+```
+
 Use `blendShaderColors(builder, mode, base, blend)` inside a surface or screen graph. The `burn`, `dodge`, `screen` and `overlay` modes combine two RGB vectors component by component. The `source-over` mode takes two straight-alpha RGBA vectors and returns straight-alpha RGBA. As in r187, its RGB result is undefined when both input alphas are zero.
 
 Use `value.remap(inLow, inHigh)` to map a scalar or vector from its source range to zero through one. Supply output endpoints to map into a different interval. The default extrapolates beyond the source range. Set the final `clamp` argument to true to clamp the normalized value before applying the output endpoints. Each source interval needs a nonzero width.
@@ -268,6 +283,8 @@ For unit-interval shaping, `shaderParabola` controls the peak with a power, `sha
 Use `rotateShaderPosition(builder, point, rotation, order)` for rotations about the origin. Pass a scalar angle for 2D points or three Euler angles for 3D points. Angles are in radians and the default order is `XYZ`.
 
 Use `builder.bitcast(value, type)` to reinterpret the bits of a 32-bit scalar or each lane of an equally wide vector. For example, `builder.bitcast(-1, "uint")` produces the unsigned word `0xbf800000`.
+
+Use `ShaderSubBuilds` when a reusable expression depends on the part of the material being built. For example, declare a fragment with `builds.fragment(["surface", "normal"], layer => ...)` and call it inside `builds.withLayer("normal", fragment)`. Calls outside the declared layers share the default expression. Nested calls use the last declared matching layer. Each variant can still read live uniforms and textures.
 
 Create a `ShaderFragmentScope` for a builder and call `resolve(factory)` to construct a shared part of the graph once. For example, multiple effects can reuse one sampled texture expression and binding. Keep the same factory function for each use. A child scope can read an expression built by its parent. Fragments built in the child stay local. The cache stores graph expressions. Uniform values and texture samples still update when the renderer evaluates those expressions. Use `isolate(false)` to rebuild even when a parent already holds that expression.
 
@@ -297,6 +314,8 @@ destination.output.color = overrideShaderInputs(
   new Map([[strength.nodeId, energy.multiply(0.5)]]),
 );
 ```
+
+Read `fn.inputs` to list a `ShaderFunction`’s arguments in call order. Each entry exposes its `name` and exact shader `type`, including signed and unsigned integer slots. The input list and its entries are immutable. Use `fn.resultType` for the return type. Material uniforms remain available through `material.reflection.uniforms` and `material.getUniform(name)`. For vertex-to-fragment values, `analyzeShaderGraph(graph).varyingSources` lists the source nodes and `nodeTypes` gives their numeric types. The renderers interpolate floating-point values and use flat interpolation for integers.
 
 Use `ShaderFunction.overload(...functions)` to dispatch a reusable call by caller domain, argument count and type. Pass the builder first and then the arguments. Exact parameter matches win, with declaration order resolving ties. Scalar and vector conversions follow TSL lane selection, splatting and padding. Pass an explicit matrix expression for a matrix parameter.
 

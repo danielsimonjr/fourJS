@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-01 — Indirect lighting inputs for classic materials
+
+- Lambert, Phong and toon materials accept per-fragment ambient visibility and diffuse irradiance. The inputs combine with material AO maps while direct light and emissive color retain their original intensities.
+
 ### 2026-12-01 — Array texture layer previews
 
 - Select a layer of a non-integer 2D array texture in TextureInspector or with `setLayer()`. Normalized single-channel 2D textures and array layers display in grayscale.

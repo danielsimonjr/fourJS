@@ -14,6 +14,12 @@ import type {
   ShaderOperand,
 } from "./node-material-builder.js";
 
+/** One ordered value argument accepted by a reusable shader function. */
+export interface ShaderFunctionInput {
+  readonly name: string;
+  readonly type: ShaderValueType;
+}
+
 /** Serializable named subgraph: parameters refer to uniforms or typed integer slots. */
 export interface ShaderFunctionDefinition {
   readonly name: string;
@@ -35,7 +41,8 @@ export interface ShaderFunctionDefinition {
 export class ShaderFunction {
   readonly definition: ShaderFunctionDefinition;
   readonly resultType: ShaderValueType;
-  readonly #parameterTypes: readonly ShaderValueType[];
+  /** Declared argument names and exact shader types in call order. */
+  readonly inputs: readonly ShaderFunctionInput[];
   readonly #integerSlots = new Map<ShaderNodeId, string>();
   readonly #reachable: readonly boolean[];
   readonly #calls = new WeakMap<
@@ -103,7 +110,11 @@ export class ShaderFunction {
         "ShaderFunction: parameters must name every uniform and integer slot exactly once.",
       );
     }
-    this.#parameterTypes = parameters.map((name) => parameterTypes.get(name)!);
+    this.inputs = Object.freeze(
+      parameters.map((name) =>
+        Object.freeze({ name, type: parameterTypes.get(name)! }),
+      ),
+    );
     this.resultType = analysis.nodeTypes[result];
     this.definition = Object.freeze({
       name: definition.name,
@@ -135,11 +146,11 @@ export class ShaderFunction {
       for (const fn of functions) {
         if (
           fn.definition.graph.domain !== builder.domain ||
-          fn.#parameterTypes.length !== args.length
+          fn.inputs.length !== args.length
         )
           continue;
         let score = 0;
-        for (const [index, expected] of fn.#parameterTypes.entries()) {
+        for (const [index, { type: expected }] of fn.inputs.entries()) {
           const actual = types[index];
           if (actual === expected) ++score;
           else if (
@@ -170,7 +181,7 @@ export class ShaderFunction {
             builder,
             arg,
             types[i],
-            selected.#parameterTypes[i],
+            selected.inputs[i].type,
           ),
         ),
       );
@@ -198,14 +209,14 @@ export class ShaderFunction {
       );
     }
     const args = operands.map((operand, i) =>
-      this.#parameterTypes[i] === "mat2" && Array.isArray(operand)
+      this.inputs[i].type === "mat2" && Array.isArray(operand)
         ? builder.mat2(operand as readonly number[])
         : builder.expression(operand),
     );
     for (let index = 0; index < args.length; index += 1) {
-      if (builder.typeOf(args[index]) !== this.#parameterTypes[index]) {
+      if (builder.typeOf(args[index]) !== this.inputs[index].type) {
         throw new RangeError(
-          `ShaderFunction ${this.definition.name}: argument ${String(index)} must be ${this.#parameterTypes[index]}.`,
+          `ShaderFunction ${this.definition.name}: argument ${String(index)} must be ${this.inputs[index].type}.`,
         );
       }
     }

@@ -282,6 +282,8 @@ selects a frozen graph alternative. Equivalent emitted sources share a backend
 program; different alternatives retain independent reflection and resources.
 This is a finite variant family; for per-define specialisation inside one graph see the previous section.
 
+Set `builder.captureStackTrace = true` before authoring the expressions you want to diagnose. If a later `builder.graph()`, `builder.build()` or `builder.typeOf(expression)` rejects one of those nodes, catch a `ShaderGraphError` from `@fourjs/materials`. Its `nodeId` identifies the invalid expression, and `error.stackTrace?.getError(error.message)` formats its authoring frames with files, lines and columns. Each frame’s `source` retains the script path for disambiguating files with the same name. The traced error retains the original validation error in `cause`. Graph-wide validation errors have a null node ID, and authoring frames depend on the JavaScript host providing a stack. Capture is off by default and the graph snapshot contains only shader data.
+
 Use `inspectShaderNode(emittedProgram, expression.nodeId)` from `@fourjs/materials` to inspect a particular expression after compilation. Each result includes the generated declaration, complete source text, shader stage, and one-based line and column. Nodes shared across stages can have multiple results. An unreachable node has none.
 
 Both emitters expose `sourceMap`: one-based line/column locations, graph node IDs,

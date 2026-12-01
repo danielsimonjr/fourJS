@@ -279,3 +279,45 @@ it("clamps a plain Phong shininess uniform before computing the lighting lobe", 
   ).toBe(true);
   material.dispose();
 });
+
+it("builds scoped indirect lighting only for opaque classic surfaces", () => {
+  for (const model of ["lambert", "phong", "toon"] as const) {
+    const options: ClassicLightingOptions = {
+      model,
+      indirectLighting: (g) => ({
+        visibility: g.uniform("visibility", "float"),
+        irradiance: g.uniform("irradiance", "vec3"),
+      }),
+    };
+    const opaque = createClassicLightingMaterial(options);
+    opaque.setUniform("visibility", 0.25);
+    opaque.setUniform("irradiance", [0.5, 0.25, 0]);
+    expect([...opaque.getUniform("irradiance")]).toEqual([0.5, 0.25, 0]);
+    opaque.dispose();
+    const transparent = createClassicLightingMaterial({
+      ...options,
+      transparent: true,
+      indirectLighting: () => {
+        throw new Error("transparent lighting callback ran");
+      },
+    });
+    expect(transparent.reflection.uniforms.map((u) => u.name)).not.toContain(
+      "visibility",
+    );
+    transparent.dispose();
+  }
+  const make = (indirectLighting: ClassicLightingOptions["indirectLighting"]) =>
+    createClassicLightingMaterial({ model: "lambert", indirectLighting });
+  const ao = make((g) => ({ visibility: g.uniform("ao", "float") }));
+  expect(ao.getUniform("ao")).toHaveLength(1);
+  ao.dispose();
+  expect(() => make((g) => ({ visibility: g.vec3(1, 0, 0) }))).toThrow(
+    /visibility/,
+  );
+  expect(() =>
+    make((g) => ({ visibility: g.constant(1), irradiance: g.constant(0) })),
+  ).toThrow(/irradiance/);
+  expect(() =>
+    make(() => ({ visibility: new NodeMaterialBuilder().constant(1) })),
+  ).toThrow(RangeError);
+});

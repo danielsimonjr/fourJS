@@ -15,6 +15,45 @@ export type MaterialXImageResolver = (
   slot: string,
 ) => MaterialTexture | null;
 
+/** Recognizes the native packed roughness (green) and metalness (blue) texture contract. */
+export function packedMaterialXFactors(surface: MaterialXSurface) {
+  const roughnessName =
+    surface.category === "gltf_pbr" ? "roughness" : "specular_roughness";
+  const metalnessName =
+    surface.category === "gltf_pbr"
+      ? "metallic"
+      : surface.category === "open_pbr_surface"
+        ? "base_metalness"
+        : "metalness";
+  function channel(name: string, index: number) {
+    let expr = surface.expressions?.get(name);
+    let scale = 1;
+    while (expr?.kind === "math" && expr.operator === "multiply") {
+      const [left, right] = expr.inputs;
+      const factor = left.kind === "constant" ? left : right;
+      if (factor.kind !== "constant" || factor.components !== 1) return;
+      scale *= factor.value[0];
+      expr = factor === left ? right : left;
+    }
+    if (
+      expr?.kind === "channel" &&
+      expr.index === index &&
+      expr.source.kind === "image"
+    )
+      return { image: expr.source.image, scale };
+  }
+  const roughness = channel(roughnessName, 1);
+  const metalness = channel(metalnessName, 2);
+  if (!roughness || !metalness || roughness.image !== metalness.image) return;
+  return {
+    image: roughness.image,
+    factors: new Map([
+      [roughnessName, roughness.scale],
+      [metalnessName, metalness.scale],
+    ]),
+  };
+}
+
 /** Builds an unlit MaterialX surface whose authored image arithmetic runs independently at each fragment. */
 export function sampledMaterialXSurface(
   surface: MaterialXSurface,

@@ -81,7 +81,7 @@ async function probe(gpu: boolean, bytes: number[]) {
     const pixels = Array.from(
       new Uint8Array(await renderer.readPixels(target)),
     );
-    const sampled = await sampledSwatch(gpu, async (graph) => {
+    const renderSwatch: Parameters<typeof sampledSwatch>[1] = async (graph) => {
       const quad = planeGeometry({ width: 2, height: 2 });
       quad.uvs1 = quad.uvs!.map((v, i) => (i % 2 === 0 ? 1 - v : v));
       const m = new Mesh(quad, graph),
@@ -100,8 +100,15 @@ async function probe(gpu: boolean, bytes: number[]) {
         m.dispose();
         quad.dispose();
       }
-    });
-    return { materials: Object.keys(expected.materials), pixels, sampled };
+    };
+    const sampled = await sampledSwatch(gpu, renderSwatch);
+    const packed = await sampledSwatch(gpu, renderSwatch, true);
+    return {
+      materials: Object.keys(expected.materials),
+      pixels,
+      sampled,
+      packed,
+    };
   } finally {
     renderer.dispose();
     target.dispose();

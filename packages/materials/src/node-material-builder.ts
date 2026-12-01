@@ -22,6 +22,7 @@
  * `float` constants; arrays become vector constants.
  */
 
+import { ShaderGraphError, ShaderStackTrace } from "./shader-diagnostics.js";
 import {
   MAX_SHADER_GRAPH_NODES,
   isShaderIntegerType,
@@ -731,6 +732,9 @@ export class ShaderGraphBuilder {
   readonly output: ShaderGraphOutput = new ShaderGraphOutput(this);
 
   readonly #nodes: ShaderNode[] = [];
+  /** Capture source locations for nodes authored while enabled. Traces stay outside the serialized graph. */
+  captureStackTrace = false;
+  #traces?: Map<ShaderNodeId, ShaderStackTrace>;
   #uniformBlock = false;
   /** Fragment coverage rules copied into each graph snapshot. */
   alphaDiscard?: ShaderGraph["alphaDiscard"];
@@ -804,7 +808,11 @@ export class ShaderGraphBuilder {
         clipPosition: this.output.clipPosition.nodeId,
       }),
     };
-    analyzeShaderGraph(graph);
+    try {
+      analyzeShaderGraph(graph);
+    } catch (error) {
+      this.#rethrowWithSource(error);
+    }
     return graph;
   }
 
@@ -1640,7 +1648,11 @@ export class ShaderGraphBuilder {
   /** Value type of an expression, validated with the graph's normal rules. */
   typeOf(expression: ShaderExpression): ShaderValueType {
     const id = this.own(expression).nodeId;
-    return analyzeShaderNodeType(this.#nodes, this.domain, id);
+    try {
+      return analyzeShaderNodeType(this.#nodes, this.domain, id);
+    } catch (error) {
+      this.#rethrowWithSource(error);
+    }
   }
 
   /**
@@ -1693,8 +1705,25 @@ export class ShaderGraphBuilder {
    * @internal
    */
   protected push(node: ShaderNode): ShaderExpression {
+    if (this.captureStackTrace) {
+      (this.#traces ??= new Map()).set(
+        this.#nodes.length,
+        new ShaderStackTrace(),
+      );
+    }
     this.#nodes.push(node);
     return new ShaderExpression(this, this.#nodes.length - 1);
+  }
+
+  #rethrowWithSource(error: unknown): never {
+    if (error instanceof ShaderGraphError && error.nodeId !== null) {
+      const trace = this.#traces?.get(error.nodeId);
+      if (trace)
+        throw new ShaderGraphError(error.message, error.nodeId, trace, {
+          cause: error,
+        });
+    }
+    throw error;
   }
 
   #sortedDefines(): Record<string, boolean> {
