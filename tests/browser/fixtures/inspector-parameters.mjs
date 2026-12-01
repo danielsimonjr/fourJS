@@ -65,6 +65,39 @@ group.add(
   },
   "Reset",
 );
+const settings = { title: "Key light", tint: "#44bb88" };
+const referenceSettings = {
+  title: settings.title,
+  tint: new T.Color(settings.tint),
+};
+panel
+  .addText(
+    "Title",
+    () => settings.title,
+    (v) => {
+      settings.title = v;
+    },
+  )
+  .addColor(
+    "Tint",
+    () => settings.tint,
+    (v) => {
+      settings.tint = v;
+    },
+  );
+const titleEditor = group.add(referenceSettings, "title");
+group.addColor(referenceSettings, "tint");
+window.compareEditableSettings = () => [
+  [settings.title, settings.tint],
+  [referenceSettings.title, "#" + referenceSettings.tint.getHexString()],
+];
+window.presentInspectorText = (visible) => {
+  panel.controls[4].rename("Display name");
+  panel.controls[4].setVisible(visible);
+  titleEditor.name("Display name");
+  if (visible) titleEditor.show();
+  else titleEditor.hide();
+};
 window.inspectorState = () => [
   [camera.zoom, camera.projectionMatrix.elements[0], node.visible, node.layers],
   [
@@ -126,4 +159,120 @@ window.compareFrameTimelines = () => {
   ];
   native.dispose();
   return result;
+};
+
+import { ConsoleInspector } from "fourJS/diagnostics";
+import { Console as ThreeConsole } from "three/addons/inspector/tabs/Console.js";
+
+window.compareInspectorConsole = async () => {
+  const host = document.createElement("section"),
+    ref = new ThreeConsole();
+  document.body.append(host, ref.content);
+  const nativeCopies = [],
+    refCopies = [];
+  const panel = new ConsoleInspector(host, (t) => {
+    nativeCopies.push(t);
+  });
+  const old = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+  Object.defineProperty(navigator, "clipboard", {
+    configurable: true,
+    value: {
+      writeText: (t) => {
+        refCopies.push(t);
+        return Promise.resolve();
+      },
+    },
+  });
+  const states = [];
+  const visible = () => [
+    ...ref.logContainer.querySelectorAll(".log-message:not(.hidden)"),
+  ];
+  const snap = () => {
+    const rows = [...host.querySelector('[role="log"]').children];
+    states.push({
+      actual: [
+        panel.visibleText,
+        panel.unreadErrors,
+        panel.unreadWarnings,
+        rows.length,
+        ...rows
+          .filter((r) => !r.hidden)
+          .map((r) => Number(r.lastChild.textContent) || 1),
+      ],
+      expected: [
+        visible()
+          .map((row) => row.dataset.rawText)
+          .join("\n"),
+        ref.unreadErrors,
+        ref.unreadWarns,
+        ref.logContainer.children.length,
+        ...visible().map(
+          (r) => Number(r.querySelector(".log-count-badge").textContent) || 1,
+        ),
+      ],
+    });
+  };
+  const add = (type, msg) => {
+    panel.addMessage(type, msg);
+    ref.addMessage(type, msg);
+  };
+  const copy = async () => {
+    await panel.copy();
+    ref.copyAll(ref.content.querySelector(".console-copy-button"));
+  };
+  try {
+    panel.setActive(false);
+    ref.setActive(false);
+    add("info", "ready");
+    add("warn", "Frame budget");
+    add("warn", "Frame budget");
+    add("error", "frame lost");
+    add("info", "last");
+    snap();
+    panel.setActive(true);
+    ref.setActive(true);
+    const search = host.querySelector('input[type="text"]'),
+      rs =
+        ref.content.querySelector(".console-filter-input") ??
+        ref.content.querySelector('input[type="text"]');
+    for (const input of [search, rs]) {
+      input.value = "FrAmE";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    snap();
+    await copy();
+    const warn = host.querySelectorAll('input[type="checkbox"]')[1],
+      rw = ref.content.querySelector('input[data-type="warn"]');
+    for (const input of [warn, rw]) {
+      input.checked = false;
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    snap();
+    await copy();
+    function select(node) {
+      const r = document.createRange();
+      r.setStart(node, 0);
+      r.setEnd(node, 5);
+      const selection = getSelection();
+      selection.removeAllRanges();
+      selection.addRange(r);
+    }
+    select(host.querySelector('[data-level="error"]').firstChild);
+    await panel.copy();
+    select(ref.logContainer.querySelector(".error .log-body").firstChild);
+    ref.copyAll(ref.content.querySelector(".console-copy-button"));
+    getSelection().removeAllRanges();
+    for (let i = 0; i < 205; i++) add("info", "system " + i);
+    panel.setFilter("");
+    ref.filterText = "";
+    ref.applyFilters();
+    snap();
+    return { states, nativeCopies, refCopies };
+  } finally {
+    if (old) Object.defineProperty(navigator, "clipboard", old);
+    else delete navigator.clipboard;
+    panel.dispose();
+    host.remove();
+    ref.content.remove();
+  }
 };
