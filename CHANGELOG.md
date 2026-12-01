@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-01 — 3MF implicit-function data
+
+- Retain implicit-function definitions, ordered expressions, constants and typed graph ports per model part alongside the printable triangle mesh.
+
 ### 2026-12-01 — 3D Studio scene materials and mesh frames
 
 - Draw native Phong, wireframe and textured 3DS materials, including opacity and bump slots. Named mesh groups preserve authored pivots and local geometry. 3DS scenes now expose node materials in place of physically based approximations.

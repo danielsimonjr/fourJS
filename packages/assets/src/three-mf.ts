@@ -1,3 +1,8 @@
+import {
+  implicitNamespace,
+  type ThreeMfImplicitFunction,
+  type ThreeMfFunctionElement,
+} from "./three-mf-implicit.js";
 import type {
   ThreeMfGeometry,
   ThreeMfMetallicDisplay,
@@ -97,6 +102,8 @@ export interface ThreeMfAsset {
   readonly instances: readonly ThreeMfReference[];
   readonly properties: readonly ThreeMfProperties[];
   readonly textures: readonly ThreeMfTexture[];
+  /** Ordered implicit-function graphs, available even when display uses a fallback triangle mesh. */
+  readonly implicitFunctions?: readonly ThreeMfImplicitFunction[];
   readonly ignoredExtensions: readonly string[];
 }
 /** Encoded archive limit (64 MiB) and cumulative package/model/geometry working budget (256 MiB). */
@@ -366,6 +373,7 @@ export function createThreeMfLoader(
       const rawObjects = new Map<number, RawObject>(),
         tables = new Map<number, Properties>(),
         textureDefs = new Map<number, RawTexture>();
+      const implicitFunctions: ThreeMfImplicitFunction[] = [];
       const displays = new Map<number, ThreeMfMetallicDisplay[]>();
       const displayRefs: { table: Properties; index: number; id: number }[] =
         [];
@@ -393,6 +401,7 @@ export function createThreeMfLoader(
           ids.add(n);
           return n;
         }
+        const implicitStack: ThreeMfFunctionElement[][] = [];
         const xml = await xmlPart(path);
         const handled = new Set<string>();
         visitModelXml(
@@ -402,6 +411,26 @@ export function createThreeMfLoader(
             const { name, ns, namespaces, attrs: a, parent } = tag;
             if (ignoredDepth) {
               ignoredDepth++;
+              return;
+            }
+            if (
+              implicitStack.length ||
+              (ns === implicitNamespace &&
+                name === "implicitfunction" &&
+                parent === "resources")
+            ) {
+              const children: ThreeMfFunctionElement[] = [];
+              const element = { namespace: ns, name, attributes: a, children };
+              budget.take(128 + 40 * Object.keys(a).length);
+              const siblings = implicitStack.at(-1);
+              if (siblings) siblings.push(element);
+              else
+                implicitFunctions.push({
+                  id: id(a.id),
+                  source: { part: path, id: integer(a.id) },
+                  declaration: element,
+                });
+              implicitStack.push(children);
               return;
             }
             if (ns === beamLatticeNamespace || ns === ballLatticeNamespace) {
@@ -455,6 +484,7 @@ export function createThreeMfLoader(
                 .split(/\s+/)
                 .filter(Boolean))
                 if (
+                  namespaces[prefix] !== implicitNamespace &&
                   namespaces[prefix] !== MATERIAL &&
                   namespaces[prefix] !== PRODUCTION &&
                   namespaces[prefix] !== beamLatticeNamespace &&
@@ -639,6 +669,10 @@ export function createThreeMfLoader(
               ignoredDepth--;
               return;
             }
+            if (implicitStack.length) {
+              implicitStack.pop();
+              return;
+            }
             if (ns === MATERIAL && name === "pbmetallicdisplayproperties")
               display = undefined;
             if (ns === beamLatticeNamespace && name === "beamlattice")
@@ -792,6 +826,7 @@ export function createThreeMfLoader(
         build,
         instances,
         properties: [...tables.values()],
+        implicitFunctions,
         textures,
         ignoredExtensions: [...ignored],
       };
