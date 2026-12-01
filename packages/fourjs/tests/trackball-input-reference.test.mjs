@@ -40,13 +40,19 @@ it.each([true, false])(
     r.position.set(2, 3, 8);
     const n = new TrackballControls(c, s, win),
       ref = new Reference(r, rs);
-    function frame(label="camera gesture") {
+    function frame(label = "camera gesture") {
       n.update();
       ref.update();
       for (const k of ["x", "y", "z"]) {
-        expect(c.position[k],label+"/position/"+k).toBeCloseTo(r.position[k], 8);
-        expect(n.up[k],label+"/up/"+k).toBeCloseTo(r.up[k], 8);
-        expect(n.target[k],label+"/target/"+k).toBeCloseTo(ref.target[k], 8);
+        expect(c.position[k], label + "/position/" + k).toBeCloseTo(
+          r.position[k],
+          8,
+        );
+        expect(n.up[k], label + "/up/" + k).toBeCloseTo(r.up[k], 8);
+        expect(n.target[k], label + "/target/" + k).toBeCloseTo(
+          ref.target[k],
+          8,
+        );
       }
       expect(c.zoom).toBeCloseTo(r.zoom, 8);
       expect(
@@ -130,17 +136,27 @@ it.each([true, false])(
       pointer("pointerup", 240, 113, 0, 11, true);
       frame();
       frame();
-      for(const staticMoving of [true,false]){
-        n.staticMoving=ref.staticMoving=staticMoving;
-        for(const [event,id,x,y] of [
-          ["pointerdown",11,211,98],["pointerdown",23,108,92],
-          ["pointermove",23,117,100],["pointerdown",37,133,41],["pointermove",37,151,68],
-          ["pointerdown",41,233,55],["pointermove",41,228,82],["pointermove",11,214,109],
-          ["pointerup",23,117,100],["pointermove",37,142,81],["pointerup",41,228,82],
-          ["pointermove",11,223,111],["pointerup",11,223,111],["pointermove",37,150,86],["pointerup",37,150,86]
-        ]){
-          pointer(event,x,y,0,id,true);
-          frame([event,id,x,y,staticMoving,roll].join("/"));
+      for (const staticMoving of [true, false]) {
+        n.staticMoving = ref.staticMoving = staticMoving;
+        for (const [event, id, x, y] of [
+          ["pointerdown", 11, 211, 98],
+          ["pointerdown", 23, 108, 92],
+          ["pointermove", 23, 117, 100],
+          ["pointerdown", 37, 133, 41],
+          ["pointermove", 37, 151, 68],
+          ["pointerdown", 41, 233, 55],
+          ["pointermove", 41, 228, 82],
+          ["pointermove", 11, 214, 109],
+          ["pointerup", 23, 117, 100],
+          ["pointermove", 37, 142, 81],
+          ["pointerup", 41, 228, 82],
+          ["pointermove", 11, 223, 111],
+          ["pointerup", 11, 223, 111],
+          ["pointermove", 37, 150, 86],
+          ["pointerup", 37, 150, 86],
+        ]) {
+          pointer(event, x, y, 0, id, true);
+          frame([event, id, x, y, staticMoving, roll].join("/"));
         }
       }
     }

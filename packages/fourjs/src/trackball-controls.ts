@@ -21,7 +21,7 @@ export class TrackballControls {
   multiTouchRoll = false;
   rollSpeed = 1;
   readonly #touches = new Map<number, Vector2>();
-  readonly #touchStarts = new Map<number,Vector2>();
+  readonly #touchStarts = new Map<number, Vector2>();
   readonly #midpoint = new Vector2();
   #pinch = 1;
   #touchZoom = false;
@@ -136,17 +136,17 @@ export class TrackballControls {
     const e = event as Pointer;
     if (!this.enabled || this.#pointer !== undefined) return;
     if (e.pointerType === "touch") {
-      const press=new Vector2(e.clientX,e.clientY);
-      this.#touchStarts.set(e.pointerId,press);
-      this.#touches.set(e.pointerId,press.clone());
+      const press = new Vector2(e.clientX, e.clientY);
+      this.#touchStarts.set(e.pointerId, press);
+      this.#touches.set(e.pointerId, press.clone());
       this.#surface!.setPointerCapture?.(e.pointerId);
       if (this.#touches.size === 1) {
         this.#rotate.set(0, 0);
       } else {
         this.#touchZoom = true;
-        const [first,second] = this.#touchStarts.values();
-        this.#distance = first!.distanceTo(second!);
-        this.#midpoint.copy(first!).add(second!).scale(0.5);
+        const [first, second] = this.#touchStarts.values();
+        this.#distance = first.distanceTo(second);
+        this.#midpoint.copy(first).add(second).scale(0.5);
         this.#pan.set(0, 0);
         this.#pinch = 1;
         if (this.#touches.size === 2) this.#twist = undefined;
@@ -168,11 +168,11 @@ export class TrackballControls {
   #release = (event: Event) => {
     const id = (event as Pointer).pointerId;
     if (this.#touchStarts.delete(id)) {
-      const [first,second]=this.#touches.keys();
+      const [first, second] = this.#touches.keys();
       this.#touches.delete(id);
       if (!this.#touches.size) this.#touchZoom = false;
-      if (first===id || second===id) this.#twist=undefined;
-      this.#rotate.set(0,0);
+      if (first === id || second === id) this.#twist = undefined;
+      this.#rotate.set(0, 0);
       return;
     }
     if (id === this.#pointer) {
@@ -198,7 +198,7 @@ export class TrackballControls {
         );
       else {
         const [first, second] = this.#touches.values();
-        const other = touch===first ? second : first;
+        const other = touch === first ? second : first;
         const distance = touch.distanceTo(other);
         if (distance > 0 && this.#distance > 0)
           this.#pinch *= this.#distance / distance;
@@ -267,7 +267,8 @@ export class TrackballControls {
         this.#twist = twist;
       }
       if (angle) this.#roll = angle * this.rollSpeed;
-      else if (!this.staticMoving) this.#roll *= Math.sqrt(1-this.dynamicDampingFactor);
+      else if (!this.staticMoving)
+        this.#roll *= Math.sqrt(1 - this.dynamicDampingFactor);
       if (this.#roll && (angle || !this.staticMoving))
         this.up.applyQuaternion(
           this.#turn.setFromAxisAngle(work.copy(eye).normalize(), this.#roll),
