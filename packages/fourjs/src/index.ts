@@ -387,7 +387,11 @@ export {
   type AudioConeGuideOptions,
 } from "./audio-cone-guide.js";
 export { TextureHelper } from "./texture-helper.js";
-export { ArcballControls, type ArcballClock } from "./arcball-controls.js";
+export {
+  ArcballControls,
+  type ArcballClock,
+  type ArcballClipboard,
+} from "./arcball-controls.js";
 export { ArcballGizmo } from "./arcball-gizmo.js";
 export { TrackballControls } from "./trackball-controls.js";
 export {

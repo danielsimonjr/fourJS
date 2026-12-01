@@ -18,11 +18,14 @@ type Pointer = Event & {
   shiftKey?: boolean;
   pointerType?: string;
 };
+type TouchPoint = Pick<Pointer, "clientX" | "clientY">;
 type MouseAction = "PAN" | "ROTATE" | "ZOOM" | "FOV";
 type MouseInput = 0 | 1 | 2 | "WHEEL";
 type Modifier = "CTRL" | "SHIFT" | null;
 
-function modifier(e: Pick<Pointer, "ctrlKey" | "metaKey" | "shiftKey">): Modifier {
+function modifier(
+  e: Pick<Pointer, "ctrlKey" | "metaKey" | "shiftKey">,
+): Modifier {
   return e.ctrlKey || e.metaKey ? "CTRL" : e.shiftKey ? "SHIFT" : null;
 }
 /** Shared animation clock for browser frames, deterministic replay or a host render loop. */
@@ -43,6 +46,28 @@ function browserClock(): ArcballClock | undefined {
       cancel: (id) => host.cancelAnimationFrame!(id),
     };
 }
+/** Clipboard text access used for exchanging saved camera views. */
+export interface ArcballClipboard {
+  readText(): Promise<string>;
+  writeText(text: string): Promise<void>;
+}
+
+function browserClipboard(): ArcballClipboard {
+  const clipboard = (
+    globalThis as { navigator?: { clipboard?: ArcballClipboard } }
+  ).navigator?.clipboard;
+  if (!clipboard) throw new Error("Arcball clipboard access is unavailable.");
+  return clipboard;
+}
+
+function finiteTuple(value: unknown, length: number): value is number[] {
+  return (
+    Array.isArray(value) &&
+    value.length === length &&
+    value.every((v: unknown) => typeof v === "number" && Number.isFinite(v))
+  );
+}
+
 type Click = { x: number; y: number; time: number };
 /** Controls a camera with a virtual ball, using picked scene surfaces as orbit pivots. */
 export class ArcballControls {
@@ -71,6 +96,7 @@ export class ArcballControls {
   /** Maximum release angular speed in radians per second. */
   wMax = 20;
   #frame?: number;
+  #savedState: string;
   #rotating = false;
   #motionTime = 0;
   #angle = 0;
@@ -116,6 +142,13 @@ export class ArcballControls {
   #surface?: MapControlSurface;
   #touchAction = "";
   #pointer?: number;
+  readonly #touches = new Map<number, TouchPoint>();
+  #multiLens = false;
+  #resumeTouch = false;
+  #lastSpan = 0;
+  #startSpan = 0;
+  readonly #touchBefore = new Vector3();
+  readonly #touchAfter = new Vector3();
   #action: MouseAction = "ROTATE";
   #button: number = 0;
   #startY = 0;
@@ -123,22 +156,39 @@ export class ArcballControls {
   #startZoom = 1;
   #startFov = 0;
   readonly #actions = new Map<string, MouseAction>([
-    ["0", "ROTATE"], ["0CTRL","PAN"], ["2","PAN"], ["1","ZOOM"], ["1SHIFT","FOV"],
-    ["WHEEL","ZOOM"], ["WHEELSHIFT","FOV"]
+    ["0", "ROTATE"],
+    ["0CTRL", "PAN"],
+    ["2", "PAN"],
+    ["1", "ZOOM"],
+    ["1SHIFT", "FOV"],
+    ["WHEEL", "ZOOM"],
+    ["WHEELSHIFT", "FOV"],
   ]);
   /** Bind an operation to a mouse button or wheel and optional modifier. */
-  setMouseAction(action: MouseAction, input: MouseInput, key: Modifier = null): boolean {
-    if (!["PAN","ROTATE","ZOOM","FOV"].includes(action) || ![0,1,2,"WHEEL"].includes(input) ||
-      ![null,"CTRL","SHIFT"].includes(key) || (input === "WHEEL" && (action === "PAN" || action === "ROTATE"))) return false;
-    this.#actions.set(String(input)+(key??""),action);
+  setMouseAction(
+    action: MouseAction,
+    input: MouseInput,
+    key: Modifier = null,
+  ): boolean {
+    if (
+      !["PAN", "ROTATE", "ZOOM", "FOV"].includes(action) ||
+      ![0, 1, 2, "WHEEL"].includes(input) ||
+      ![null, "CTRL", "SHIFT"].includes(key) ||
+      (input === "WHEEL" && (action === "PAN" || action === "ROTATE"))
+    )
+      return false;
+    this.#actions.set(String(input) + (key ?? ""), action);
     return true;
   }
   /** Remove the binding for a mouse button or wheel/modifier combination. */
   unsetMouseAction(input: MouseInput, key: Modifier = null): boolean {
-    return this.#actions.delete(String(input)+(key??""));
+    return this.#actions.delete(String(input) + (key ?? ""));
   }
   #mouseAction(input: number | "WHEEL", e: Pointer): MouseAction | undefined {
-    return this.#actions.get(String(input)+(modifier(e)??"")) ?? this.#actions.get(String(input));
+    return (
+      this.#actions.get(String(input) + (modifier(e) ?? "")) ??
+      this.#actions.get(String(input))
+    );
   }
   readonly #startTarget = new Vector3();
   #press?: Click;
@@ -160,7 +210,88 @@ export class ArcballControls {
       target: pivot,
       radius: 0.67,
     });
+    this.#savedState = this.getStateJSON();
     if (surface) this.connect(surface);
+  }
+  /** Serialize the parent-space pivot, orientation, distance, lens and clipping planes. */
+  getStateJSON(): string {
+    const camera = this.camera;
+    return JSON.stringify({
+      type:
+        camera instanceof OrthographicCamera ? "orthographic" : "perspective",
+      target: this.rig.target.toArray(),
+      rotation: this.rig.rotation.toArray(),
+      distance: this.rig.distance,
+      zoom: camera.zoom,
+      near: camera.near,
+      far: camera.far === Infinity ? null : camera.far,
+      ...(camera instanceof OrthographicCamera
+        ? {}
+        : { fieldOfView: camera.fieldOfView }),
+    });
+  }
+  /** Restore a serialized view after validating the entire camera state. */
+  setStateFromJSON(json: string): void {
+    const value: unknown = JSON.parse(json);
+    if (typeof value !== "object" || value === null)
+      throw new RangeError("Invalid Arcball view.");
+    const s = value as Record<string, unknown>,
+      camera = this.camera,
+      ortho = camera instanceof OrthographicCamera;
+    const { target, rotation, distance, zoom, near, fieldOfView } = s,
+      far = s.far === null ? Infinity : s.far;
+    if (
+      s.type !== (ortho ? "orthographic" : "perspective") ||
+      !finiteTuple(target, 3) ||
+      !finiteTuple(rotation, 4) ||
+      Math.abs(Math.hypot(...rotation) - 1) > 1e-6 ||
+      typeof distance !== "number" ||
+      !Number.isFinite(distance) ||
+      distance <= 0 ||
+      typeof zoom !== "number" ||
+      !Number.isFinite(zoom) ||
+      zoom <= 0 ||
+      typeof near !== "number" ||
+      !Number.isFinite(near) ||
+      (!ortho && near <= 0) ||
+      typeof far !== "number" ||
+      !(far > near) ||
+      (ortho && !Number.isFinite(far)) ||
+      (!ortho &&
+        (typeof fieldOfView !== "number" ||
+          !(fieldOfView > 0 && fieldOfView < Math.PI)))
+    )
+      throw new RangeError("Invalid Arcball view.");
+    this.#cancel();
+    this.rig.target.fromArray(target);
+    this.rig.rotation.fromArray(rotation).normalize();
+    this.rig.distance = distance;
+    camera.zoom = zoom;
+    camera.near = near;
+    camera.far = far;
+    if (
+      !(camera instanceof OrthographicCamera) &&
+      typeof fieldOfView === "number"
+    )
+      camera.fieldOfView = fieldOfView;
+    camera.updateProjectionMatrix(camera.projectionDepthRange);
+    this.rig.applyTo(camera);
+  }
+  /** Save the view used by reset. The initial camera view is saved on construction. */
+  saveState(): void {
+    this.#savedState = this.getStateJSON();
+  }
+  /** Restore the last saved view and stop active input or inertia. */
+  reset(): void {
+    this.setStateFromJSON(this.#savedState);
+  }
+  /** Copy the current camera view to the system clipboard or a supplied text clipboard. */
+  async copyState(clipboard?: ArcballClipboard): Promise<void> {
+    await (clipboard ?? browserClipboard()).writeText(this.getStateJSON());
+  }
+  /** Restore a view previously copied by an ArcballControls instance. */
+  async pasteState(clipboard?: ArcballClipboard): Promise<void> {
+    this.setStateFromJSON(await (clipboard ?? browserClipboard()).readText());
   }
   /** Positions the view around a world point while preserving its orientation. */
   focus(point: Vector3): void {
@@ -246,6 +377,8 @@ export class ArcballControls {
   #reset() {
     this.#press = this.#last = undefined;
     this.#pointer = undefined;
+    this.#touches.clear();
+    this.#multiLens = this.#resumeTouch = false;
   }
   #cancel = () => {
     this.#stop();
@@ -265,7 +398,7 @@ export class ArcballControls {
     this.rig.applyTo(c);
   }
   #wheel = (event: Event) => {
-    const action=this.#mouseAction("WHEEL",event as Pointer);
+    const action = this.#mouseAction("WHEEL", event as Pointer);
     if (this.enabled && this.enableZoom && action) {
       this.#stop();
       event.preventDefault();
@@ -281,11 +414,17 @@ export class ArcballControls {
     }
   };
   #lens(scale: number) {
-    const c=this.camera;
+    const c = this.camera;
     if (c instanceof OrthographicCamera) return;
     const halfHeight = this.rig.distance * Math.tan(c.fieldOfView / 2);
-    const distance = Math.max(this.minDistance,Math.min(this.maxDistance,this.rig.distance / scale));
-    c.fieldOfView = Math.max(this.minFov,Math.min(this.maxFov,2*Math.atan(halfHeight/distance)));
+    const distance = Math.max(
+      this.minDistance,
+      Math.min(this.maxDistance, this.rig.distance / scale),
+    );
+    c.fieldOfView = Math.max(
+      this.minFov,
+      Math.min(this.maxFov, 2 * Math.atan(halfHeight / distance)),
+    );
     c.updateProjectionMatrix(c.projectionDepthRange);
     this.rig.distance = halfHeight / Math.tan(c.fieldOfView / 2);
     this.rig.applyTo(c);
@@ -301,7 +440,7 @@ export class ArcballControls {
           this.rig.distance)
     );
   }
-  #project(e: Pointer, out: Vector3, plane = false) {
+  #project(e: TouchPoint, out: Vector3, plane = false) {
     const rect = this.#surface!.getBoundingClientRect();
     if (!rect.width || !rect.height) return false;
     const u = ((e.clientX - rect.left) * 2) / rect.width - 1,
@@ -354,26 +493,196 @@ export class ArcballControls {
     }
     return true;
   }
+  #touchCenter(): TouchPoint {
+    let x = 0,
+      y = 0;
+    for (const p of this.#touches.values()) {
+      x += p.clientX;
+      y += p.clientY;
+    }
+    return { clientX: x / this.#touches.size, clientY: y / this.#touches.size };
+  }
+  #touchPair(
+    first: TouchPoint,
+    second: TouchPoint,
+  ): { span: number; angle: number } {
+    const x = second.clientX - first.clientX,
+      y = second.clientY - first.clientY;
+    return { span: Math.hypot(x, y), angle: Math.atan2(y, x) };
+  }
+  #deviceScale(): number {
+    return (
+      (globalThis as { window?: { devicePixelRatio?: number } }).window
+        ?.devicePixelRatio ?? 1
+    );
+  }
+  #startTouch(e: Pointer): boolean {
+    if (this.#pointer !== undefined && !this.#touches.size) return true;
+    this.#touches.set(e.pointerId, e);
+    if (this.#touches.size === 1) return false;
+    this.#surface!.setPointerCapture?.(e.pointerId);
+    this.#stop();
+    this.#pointer = undefined;
+    this.#press = this.#last = undefined;
+    if (this.#touches.size === 2 && !this.#multiLens) {
+      const [first, second] = this.#touches.values();
+      this.#startSpan = this.#lastSpan = this.#touchPair(first!, second!).span;
+      this.#startDistance = this.rig.distance;
+      this.#startZoom = this.camera.zoom;
+    }
+    if (this.#touches.size === 3 && !this.#multiLens) {
+      this.#multiLens = true;
+      this.#startY = this.#touchCenter().clientY;
+      this.#startDistance = this.rig.distance;
+      this.#startFov =
+        this.camera instanceof OrthographicCamera ? 0 : this.camera.fieldOfView;
+    }
+    return true;
+  }
+  #moveTouch(e: Pointer): boolean {
+    const point = this.#touches.get(e.pointerId);
+    if (!point) return true;
+    if (!this.#multiLens && this.#touches.size === 1) {
+      if (this.#resumeTouch) {
+        if (
+          Math.hypot(point.clientX - e.clientX, point.clientY - e.clientY) *
+            this.#deviceScale() >=
+          32
+        ) {
+          this.#resumeTouch = false;
+          this.#pointer = e.pointerId;
+          this.#touches.set(e.pointerId, e);
+          this.#startAction(e, "ROTATE");
+        }
+        return true;
+      }
+      this.#touches.set(e.pointerId, e);
+      return false;
+    }
+    const oldCenter = this.#touchCenter();
+    const [first, second] = this.#touches.values();
+    const oldAngle = second ? this.#touchPair(first!, second).angle : 0;
+    this.#touches.set(e.pointerId, e);
+    const center = this.#touchCenter();
+    if (this.#multiLens) {
+      const height = this.#surface!.getBoundingClientRect().height;
+      if (
+        this.enableZoom &&
+        height &&
+        !(this.camera instanceof OrthographicCamera)
+      ) {
+        this.rig.distance = this.#startDistance;
+        this.camera.fieldOfView = this.#startFov;
+        this.#lens(
+          this.scaleFactor ** ((8 * (this.#startY - center.clientY)) / height),
+        );
+      }
+      return true;
+    }
+    const [a, b] = this.#touches.values();
+    const { span, angle } = this.#touchPair(a!, b!);
+    const rig = this.rig,
+      cam = this.camera;
+    if (!this.#project(center, this.#touchAfter, true)) return true;
+    if (this.enableRotate) {
+      const turn = this.#delta.setFromAxisAngle(
+        this.#axis.set(0, 0, 1),
+        angle - oldAngle,
+      );
+      if (this.enablePan) {
+        const offset = this.#touchAfter;
+        if (!(cam instanceof OrthographicCamera)) offset.scale(1 / cam.zoom);
+        rig.target.add(
+          this.#touchBefore.copy(offset).applyQuaternion(rig.rotation),
+        );
+        rig.target.sub(
+          offset.applyQuaternion(turn).applyQuaternion(rig.rotation),
+        );
+      }
+      rig.rotation.multiply(turn);
+    }
+    if (this.enableZoom) {
+      const distance = Math.max(span, 12 * this.#deviceScale());
+      this.#project(center, this.#touchAfter, true);
+      if (!this.enablePan) this.#touchAfter.set(0, 0, 0);
+      // A standalone pinch is measured from its initial view, including when it hits a limit.
+      const zoomOnly = !this.enablePan && !this.enableRotate;
+      if (zoomOnly) {
+        rig.distance = this.#startDistance;
+        cam.zoom = this.#startZoom;
+      }
+      const previousSpan = zoomOnly ? this.#startSpan : this.#lastSpan;
+      if (previousSpan > 0) {
+        let inverse = previousSpan / distance;
+        if (cam instanceof OrthographicCamera) {
+          const zoom = Math.max(
+            this.minZoom,
+            Math.min(this.maxZoom, cam.zoom / inverse),
+          );
+          inverse = cam.zoom / zoom;
+          cam.zoom = zoom;
+          cam.updateProjectionMatrix(cam.projectionDepthRange);
+        } else {
+          const radius = Math.hypot(rig.distance, this.#touchAfter.length());
+          inverse =
+            Math.max(
+              this.minDistance,
+              Math.min(this.maxDistance, radius * inverse),
+            ) / radius;
+          rig.distance *= inverse;
+        }
+        rig.target.addScaled(
+          this.#touchAfter.applyQuaternion(rig.rotation),
+          1 - inverse,
+        );
+      }
+      this.#lastSpan = distance;
+    }
+    if (this.enablePan) {
+      this.#project(oldCenter, this.#touchBefore, true);
+      this.#project(center, this.#touchAfter, true);
+      rig.target.add(
+        this.#touchBefore.sub(this.#touchAfter).applyQuaternion(rig.rotation),
+      );
+    }
+    rig.applyTo(cam);
+    return true;
+  }
   #down = (event: Event) => {
     const e = event as Pointer;
-    if (!this.enabled || e.isPrimary === false || this.#pointer !== undefined) return;
-    const action=e.pointerType === "touch" ? "ROTATE" : this.#mouseAction(e.button,e);
-    if (!action || !this.#startAction(e,action)) return;
+    if (!this.enabled) return;
+    if (e.pointerType === "touch" && this.#startTouch(e)) return;
+    if (
+      (e.isPrimary === false && e.pointerType !== "touch") ||
+      this.#pointer !== undefined
+    )
+      return;
+    const action =
+      e.pointerType === "touch" ? "ROTATE" : this.#mouseAction(e.button, e);
+    if (!action || !this.#startAction(e, action)) return;
     this.#button = e.button;
     this.#pointer = e.pointerId;
-    this.#press = action === "ROTATE" ? { x: e.clientX,y: e.clientY,time: e.timeStamp } : undefined;
+    this.#press =
+      action === "ROTATE"
+        ? { x: e.clientX, y: e.clientY, time: e.timeStamp }
+        : undefined;
     this.#surface!.setPointerCapture?.(e.pointerId);
   };
-  #startAction(e: Pointer,action: MouseAction): boolean {
-    if ((action === "PAN" && !this.enablePan) || ((action==="ZOOM" || action==="FOV") && !this.enableZoom) ||
-      (action==="FOV" && this.camera instanceof OrthographicCamera) ||
-      !this.#project(e,this.#first,action!=="ROTATE")) return false;
+  #startAction(e: Pointer, action: MouseAction): boolean {
+    if (
+      (action === "PAN" && !this.enablePan) ||
+      ((action === "ZOOM" || action === "FOV") && !this.enableZoom) ||
+      (action === "FOV" && this.camera instanceof OrthographicCamera) ||
+      !this.#project(e, this.#first, action !== "ROTATE")
+    )
+      return false;
     this.#stop();
     this.#action = action;
     this.#startY = e.clientY;
     this.#startDistance = this.rig.distance;
     this.#startZoom = this.camera.zoom;
-    this.#startFov = this.camera instanceof OrthographicCamera ? 0 : this.camera.fieldOfView;
+    this.#startFov =
+      this.camera instanceof OrthographicCamera ? 0 : this.camera.fieldOfView;
     this.#startTarget.copy(this.rig.target);
     this.#rotating = action === "ROTATE" && this.enableRotate;
     this.#motionTime = this.clock?.now() ?? 0;
@@ -385,29 +694,36 @@ export class ArcballControls {
   }
   #move = (event: Event) => {
     const e = event as Pointer;
-    if (!this.enabled || e.pointerId !== this.#pointer) return;
-    const action=e.pointerType === "touch" ? "ROTATE" : this.#mouseAction(this.#button,e);
-    if(!action) return;
-    if(action !== this.#action) {
-      this.#press=undefined;
-      this.#startAction(e,action);
+    if (
+      !this.enabled ||
+      (e.pointerType === "touch" && this.#moveTouch(e)) ||
+      e.pointerId !== this.#pointer
+    )
+      return;
+    const action =
+      e.pointerType === "touch" ? "ROTATE" : this.#mouseAction(this.#button, e);
+    if (!action) return;
+    if (action !== this.#action) {
+      this.#press = undefined;
+      this.#startAction(e, action);
       return;
     }
-    if(action==="ZOOM" || action==="FOV"){
-      if(!this.enableZoom) return;
-      const height=this.#surface!.getBoundingClientRect().height;
-      if(!height) return;
-      const scale = this.scaleFactor ** (8*(this.#startY-e.clientY)/height);
-      this.rig.distance=this.#startDistance;
-      this.camera.zoom=this.#startZoom;
-      if(action==="FOV" && !(this.camera instanceof OrthographicCamera)){
-        this.camera.fieldOfView=this.#startFov;
+    if (action === "ZOOM" || action === "FOV") {
+      if (!this.enableZoom) return;
+      const height = this.#surface!.getBoundingClientRect().height;
+      if (!height) return;
+      const scale =
+        this.scaleFactor ** ((8 * (this.#startY - e.clientY)) / height);
+      this.rig.distance = this.#startDistance;
+      this.camera.zoom = this.#startZoom;
+      if (action === "FOV" && !(this.camera instanceof OrthographicCamera)) {
+        this.camera.fieldOfView = this.#startFov;
         this.#lens(scale);
       } else this.#zoom(scale);
       return;
     }
-    if(!this.#project(e,this.#current,action==="PAN")) return;
-    if(action==="PAN"){
+    if (!this.#project(e, this.#current, action === "PAN")) return;
+    if (action === "PAN") {
       if (this.enablePan) {
         this.rig.target
           .copy(this.#startTarget)
@@ -455,6 +771,17 @@ export class ArcballControls {
   };
   #up = (event: Event) => {
     const e = event as Pointer;
+    if (e.pointerType === "touch" && this.#touches.delete(e.pointerId)) {
+      if (this.#multiLens) {
+        if (!this.#touches.size) this.#multiLens = false;
+        return;
+      }
+      if (this.#touches.size === 1) {
+        this.#resumeTouch = true;
+        return;
+      }
+      this.#resumeTouch = false;
+    }
     if (e.pointerId !== this.#pointer) return;
     this.#pointer = undefined;
     this.#rotating = false;
