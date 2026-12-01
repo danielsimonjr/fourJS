@@ -748,6 +748,7 @@ test("full documentation verification catches broken ledger links from any branc
   mkdirSync(docs);
   for (const ledger of [
     "EXPORTERS",
+    "METHOD-EVIDENCE",
     "PARITY-STATUS",
     "POSTPROCESSING",
     "SHADER-ADDONS",
@@ -755,6 +756,7 @@ test("full documentation verification catches broken ledger links from any branc
     "TSL-COMPUTE",
     "TSL-CORE",
     "TSL-ACCESSORS",
+    "TSL-ENTRYPOINT",
     "TSL-MATH-UTILITIES",
   ])
     writeFileSync(join(docs, "R187-" + ledger + ".md"), "# Evidence\n");
@@ -913,6 +915,124 @@ test("accessor evidence preserves the checked-in public-export reproduction and 
   );
 });
 
+test("a changed classifier or workflow cannot opt its own change into prose CI", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "four-policy-change-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const git = (...args) =>
+    execFileSync("git", args, { cwd: dir, stdio: "pipe" });
+  const classifier = "tools/ci/parity-ledgers.mjs",
+    workflow = ".github/workflows/ci-work.yml";
+  mkdirSync(join(dir, "tools/ci"), { recursive: true });
+  mkdirSync(join(dir, ".github/workflows"), { recursive: true });
+  git("init");
+  git("config", "user.name", "Test");
+  git("config", "user.email", "test@example.invalid");
+  const program =
+    'import {writeFileSync} from "node:fs"; writeFileSync("classified","yes"); console.log("docs/R187-TSL-ENTRYPOINT.md");';
+  writeFileSync(join(dir, classifier), program);
+  writeFileSync(join(dir, workflow), "base");
+  git("add", ".");
+  git("commit", "-m", "base");
+  const base = git("rev-parse", "HEAD").toString().trim();
+  const step = work.jobs.scope.steps.find((step) => step.id === "scope");
+  for (const file of [classifier, workflow, "prose.md"]) {
+    git("checkout", "-q", "--detach", base);
+    writeFileSync(
+      join(dir, file),
+      file === classifier ? program + "\n" : "changed",
+    );
+    git("add", file);
+    git("commit", "-m", "tested change");
+    const output = join(dir, "output");
+    writeFileSync(output, "");
+    const run = spawnSync("bash", ["-e", "-c", step.run], {
+      cwd: dir,
+      env: { ...process.env, GITHUB_OUTPUT: output },
+    });
+    assert.equal(run.status, 0);
+    assert.equal(existsSync(join(dir, "classified")), file === "prose.md");
+    assert.equal(
+      readFileSync(output, "utf8").includes("prose=true"),
+      file === "prose.md",
+    );
+  }
+});
+
+test("public TSL evidence preserves its complete reproduction and admits only plain evidence", async () => {
+  const { proseLedgerPaths } = await import("./ci/parity-ledgers.mjs");
+  const file = "docs/R187-TSL-ENTRYPOINT.md";
+  const before = readFileSync(new URL("../" + file, import.meta.url), "utf8");
+  const after = before.replace(
+    "## Where to look for evidence",
+    "New comparisons cover `mx_add`. [Core](R187-TSL-CORE.md)\n\n## Where to look for evidence",
+  );
+  assert.notEqual(after, before);
+  const record = ":100644 100644 abc def M\0" + file + "\0";
+  const route = (base, head, diff = record) =>
+    proseLedgerPaths(diff, (_file, rev) => (rev === "HEAD" ? head : base));
+  assert.deepEqual(route(before, after), [file]);
+  for (const edited of [
+    after.replace("bun install --frozen-lockfile", "bun install"),
+    after.replace("--json > tsl-audit.json", "--json"),
+    after.replace(
+      "The fixture scan follows",
+      "Different counting rules follow",
+    ),
+    after.replace("```sh", "```js"),
+    after + "\n```js\nexample()\n```",
+    after + "\n    example()",
+    after + "\n>     example()",
+    after + "\n<script></script>",
+    after + "\nRun `node example.js`.",
+    after.replace("## Reproduce", "## Other instructions"),
+  ]) {
+    assert.notEqual(after, edited);
+    assert.deepEqual(route(before, edited), []);
+    assert.deepEqual(route(edited, before), []);
+  }
+  for (const extra of [
+    "tools/ci/parity-ledgers.mjs",
+    ".github/workflows/ci.yml",
+    "tools/docs/three-tsl-inventory.mjs",
+  ])
+    assert.deepEqual(
+      route(
+        before,
+        after,
+        record + ":100644 100644 abc def M\0" + extra + "\0",
+      ),
+      [],
+    );
+});
+
+test("class-method evidence permits prose within the audited command and syntax boundaries", async () => {
+  const { proseLedgerPaths } = await import("./ci/parity-ledgers.mjs");
+  const file = "docs/R187-METHOD-EVIDENCE.md";
+  const base = readFileSync(new URL("../" + file, import.meta.url), "utf8");
+  const prose = base.replace(
+    "## Manually checked examples",
+    "Extra comparisons cover `Vector3.dot`.\n\n## Manually checked examples",
+  );
+  const raw = ":100644 100644 abc def M\0" + file + "\0";
+  const route = (head) =>
+    proseLedgerPaths(raw, (_path, rev) => (rev === "HEAD" ? head : base));
+  assert.notEqual(prose, base);
+  assert.deepEqual(route(prose), [file]);
+  for (const edited of [
+    prose.replace(
+      "node tools/docs/three-method-sites",
+      "bun tools/docs/three-method-sites",
+    ),
+    prose.replace("Both commands use", "These commands might use"),
+    prose.replace("In the JSON", "In another source"),
+    prose + "\n`new CircleGeometry(123)`",
+    prose + "\n~~~sh\nnode sample.mjs\n~~~",
+    prose + "\n<!-- markup -->",
+  ]) {
+    assert.notEqual(edited, prose);
+    assert.deepEqual(route(edited), []);
+  }
+});
 test("only regular edits to existing prose ledgers can skip runtime checks", async () => {
   const { proseLedgerPaths } = await import("./ci/parity-ledgers.mjs");
   const path = "docs/R187-PARITY-STATUS.md";

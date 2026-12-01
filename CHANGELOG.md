@@ -27,6 +27,11 @@ specification; until then, entries are grouped by date under **Unreleased**.
 - Groups can set a draw priority for their descendants. A nested group can reset that priority. Draw ordering survives scene copies, batching and serialization. [Group ordering](docs/guides/materials-and-render-graph.md)
 - The texture inspector can preview a volume slice or any of the six oriented cube faces. The memory inspector reports retained geometry, texture and target counts, plus nominal offscreen color attachment bytes including multisample resolves. [Inspector guide](docs/guides/three-inspector.md)
 
+### 2026-12-01 — Bounded GLSL loops and Three.js method comparisons
+
+- Added a revision-selectable index of r187 method call sites across the core and WebGPU entry points, with reviewed examples in the [evidence guide](docs/R187-METHOD-EVIDENCE.md).
+- The offline GLSL translator accepts float loops capped by a constant through `min` or `max`, including uniform bounds that change between draws. [Shader guide](docs/guides/custom-shaders.md)
+
 ### 2026-12-01 — Custom rectangle-light shading
 
 - Surface lighting models can shade each rectangular emitter using its center, oriented half-edges and radiance on WebGL2 and WebGPU. [Materials guide](packages/materials/README.md)

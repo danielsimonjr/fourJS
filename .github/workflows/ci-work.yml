@@ -63,6 +63,10 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
+          # A policy change needs full verification before it can classify a later PR.
+          if ! git diff --quiet --no-ext-diff HEAD^1 HEAD -- tools/ci/parity-ledgers.mjs .github/workflows; then
+            exit 0
+          fi
           files=$(node tools/ci/parity-ledgers.mjs)
           if [[ -n "$files" ]]; then
             echo "prose=true" >> "$GITHUB_OUTPUT"
@@ -213,7 +217,9 @@ jobs:
 
       - name: Check documentation truth
         if: *eligible
-        run: bun run check-docs
+        run: |
+          bun run check-docs
+          node --test tools/docs/three-method-sites.test.mjs
 
       - name: Check compatibility tables
         if: *eligible
