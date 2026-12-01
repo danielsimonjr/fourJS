@@ -111,3 +111,31 @@ it("refuses malformed mip fields and invalid cone inputs before sampling", () =>
   ])
     expect(() => tracer.trace(o, d, opts)).toThrow();
 });
+
+it("marches only to the visible surface and reports the first occupied snapped voxel", () => {
+  const fine = field(4, 4, 4, [0, 0, 0, 0]),
+    radiance = field(4, 4, 4, [0, 0, 0, 0]);
+  const p = 4 * (2 + 4 * (2 + 4 * 2));
+  fine.data.set([0.25, 0.5, 0.75, 1], p);
+  radiance.data.set([0.2, 0.4, 0.6, 0.5], p);
+  const t = new VoxelConeTracer({
+    ...volume,
+    opacity: [fine, mip],
+    radiance: [radiance, mip],
+  });
+  const origin = new Vector3(-1, 2.25, 2.25),
+    endpoint = new Vector3(4, 2.25, 2.25),
+    out = new Vector3();
+  t.debugSampler("opacity")(origin, endpoint, out);
+  expect(out.toArray()).toEqual([0.25, 0.5, 0.75]);
+  t.debugSampler("radiance")(origin, endpoint, out);
+  expect(out.x).toBeCloseTo(0.4);
+  expect(out.z).toBeCloseTo(1.2);
+  t.debugSampler("opacity", 1)(origin, endpoint, out);
+  expect(out.x).toBe(0.5);
+  t.debugSampler("opacity")(origin, new Vector3(1, 2.25, 2.25), out);
+  expect(out.lengthSq()).toBe(0);
+  new VoxelConeTracer(volume).debugSampler("radiance")(origin, endpoint, out);
+  expect(out.lengthSq()).toBe(0);
+  expect(() => t.debugSampler("opacity", 2)).toThrow(RangeError);
+});

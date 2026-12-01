@@ -319,3 +319,15 @@ it("updates copied entry coordinates, including lazy ShaderToy coordinates in a 
     ),
   ).toThrow(/read-only/);
 });
+
+it("bounds runtime loop guards and rejects disjunctions that bypass the static limit", () => {
+  const compile = (guard) =>
+    transpileGlsl(
+      `vec4 shade(vec2 uv){float sum=0.;for(int i=0;i<4 ${guard};++i){sum+=.25;}return vec4(sum);}`,
+    );
+  expect(() =>
+    analyzeShaderGraph(compile("&& float(i) < uv.x*4. && sum < uv.y")),
+  ).not.toThrow();
+  expect(() => compile("&& sum < uv.x || uv.y > 0.")).toThrow();
+  expect(() => compile("|| uv.y > 0.")).toThrow();
+});

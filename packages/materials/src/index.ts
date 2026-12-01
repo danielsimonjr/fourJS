@@ -196,3 +196,9 @@ export {
   shaderPowerCurve,
   shaderSinc,
 } from "./shader-curves.js";
+
+export {
+  shaderScreenPositionFromClip,
+  shaderScreenPosition,
+  shaderViewPosition,
+} from "./shader-projection.js";
