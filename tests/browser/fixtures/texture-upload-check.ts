@@ -966,6 +966,21 @@ export function registerTextureUploadTest(): void {
       ],
     ]);
   });
+  test("triplanar sampling matches r187 with shared, independent, and omitted axis textures", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "triplanar-texture-page.ts",
+      "[data-triplanar-texture='ready']",
+    );
+    const rows = await page.evaluate(
+      (gpu) => window.triplanarTextureProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(new Set(rows.map((row) => row.expected.join(","))).size).toBe(5);
+    for (const row of rows) expect(row.actual, row.mode).toEqual(row.expected);
+  });
   test("samples imported TSL TextureNodes with authored transforms, secondary UVs and explicit LOD", async ({
     page,
   }, info) => {
