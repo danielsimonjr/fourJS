@@ -748,6 +748,49 @@ describe("emitShaderGraphWgsl — §33-deterministic WGSL", () => {
 // ---------------------------------------------------------------------------
 
 describe("WgpuNodePipelineStore — programs and the frame buffer", () => {
+  it("preserves custom vertex and instance stepping for identical WGSL declarations", () => {
+    const { store } = createStore();
+    const graph = (rate: "vertex" | "instance"): ShaderGraph => ({
+      domain: "surface",
+      nodes: [{ kind: "customAttribute", name: "stream", type: "vec4", rate }],
+      color: 0,
+    });
+    const a = graph("vertex"),
+      b = graph("instance");
+    expect(emitShaderGraphWgsl(a).code).toEqual(emitShaderGraphWgsl(b).code);
+    store.beginFrame(
+      [
+        nodeItem(triangle(), new TestNodeMaterial(a)),
+        nodeItem(triangle(), new TestNodeMaterial(b)),
+      ],
+      1,
+    );
+    expect(store.programCount).toBe(2);
+    store.dispose();
+  });
+
+  it("uses each material's authored uniform name for identical WGSL slots", () => {
+    const { store, pass } = createStore();
+    const graph = (name: string): ShaderGraph => ({
+      domain: "surface",
+      nodes: [{ kind: "uniform", name, type: "vec4" }],
+      color: 0,
+    });
+    const a = graph("emissive"),
+      b = graph("specular");
+    expect(emitShaderGraphWgsl(a).code).toEqual(emitShaderGraphWgsl(b).code);
+    const left = new TestNodeMaterial(a),
+      right = new TestNodeMaterial(b);
+    const readLeft = vi.spyOn(left, "getUniform"),
+      readRight = vi.spyOn(right, "getUniform");
+    const items = [nodeItem(triangle(), left), nodeItem(triangle(), right)];
+    expect(store.beginFrame(items, 1)).toBe(true);
+    for (const item of items) store.draw(pass, item as never, frameState());
+    expect(readLeft).toHaveBeenCalledWith("emissive");
+    expect(readRight).toHaveBeenCalledWith("specular");
+    store.dispose();
+  });
+
   it("shares one module across graph identity and graph structure", () => {
     const { gpu, store } = createStore();
     const graph = colorGraph();

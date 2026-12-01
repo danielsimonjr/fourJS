@@ -1,3 +1,4 @@
+export { shaderBumpNormal } from "./graph-surface-normal.js";
 export {
   shaderMeshTangents,
   type ShaderMeshTangentInputs,
@@ -119,6 +120,7 @@ export type {
   MaterialTextureMinFilter,
   MaterialTextureWrap,
 } from "./texture.js";
+export { STANDARD_TEXTURE_SLOTS } from "./texture-uv-transform.js";
 export type {
   StandardTextureSlot,
   StandardTextureTransforms,

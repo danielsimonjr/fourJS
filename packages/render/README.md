@@ -441,3 +441,17 @@ setShaderDrawHooks(material, {
 ```
 
 `createShaderTransformReader(member, source?)` binds a model transform to a uniform. An omitted source uses the submitted pose, including interpolation. An explicit scene node uses its current world transform. Vector members provide world position, view position, world scale and direction. Direction follows the positive Z basis of an ordinary object and the negative Z basis of an explicit camera. Matrix members provide world, inverse world, model-view, world normal and view normal transforms. The model-view product is evaluated in CPU precision before the uniform upload. The radius uses the drawn geometry’s base and morph vertices and the largest world-axis scale of the selected transform.
+
+`ShaderMaterialProperties` reads a live `StandardMaterial` or `PointMaterial` into a surface graph. Call `read("roughness")`, `read("color")`, or another material member while authoring the graph. Install the binding's `update` callback as an object draw hook. It refreshes factors, native UV transforms and texture bindings on each draw, including map replacement or removal. Scalar reads use their material-specific channels, such as green for roughness and blue for metalness. A neutral texture supplies missing samples. Call `dispose()` on the bindings when the graph is retired.
+
+```ts
+const builder = new NodeMaterialBuilder();
+const properties = new ShaderMaterialProperties(builder, surface);
+const base = properties.read("color");
+const roughness = properties.read("roughness");
+builder.output.color = builder.vec4(base.multiply(roughness), 1);
+const graph = builder.build();
+setShaderDrawHooks(graph, { object: properties.update });
+```
+
+Pass a third options object for classic specular, emissive intensity, sprite rotation, line parameters, independent opacity and bump maps, or explicit shading normals. A standard material carries the sheen factor in its sheen color and the emissive intensity in its emissive color, so the optional multipliers default to one. The source selects the UV attribute, face mode and flat shading when the graph is built. Affine transforms, texture identities and scalar/color factors can change between draws. Infinite attenuation distance uses the maximum finite 32-bit shader value.
