@@ -1,5 +1,5 @@
 import { planeGeometry } from "@fourjs/geometry";
-import { NodeMaterialBuilder } from "@fourjs/materials";
+import { NodeMaterialBuilder, ShaderUniformArray } from "@fourjs/materials";
 import { Vector3 } from "@fourjs/math";
 import {
   Mesh,
@@ -25,13 +25,16 @@ import {
 import * as T from "three/webgpu";
 import {
   reference,
+  referenceBuffer,
+  uv,
+  uint,
   userData,
   materialReference,
   rendererReference,
   vec4,
 } from "three/tsl";
 
-window.shaderPropertyProbe = async function (gpu) {
+window.shaderPropertyProbe = async function (gpu, constructors = false) {
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const native = gpu ? new WebgpuRenderer() : new WebglRenderer();
@@ -62,17 +65,99 @@ window.shaderPropertyProbe = async function (gpu) {
     offset = b.uniform("offset", "float");
   const tint = b.uniform("tint", "vec3"),
     pattern = b.sampler("pattern");
-  b.output.color = b.vec4(
+  const external = { settings: { gain: 0.6 } };
+  const arrays = [],
+    tables = [];
+  const index = b.uv().swizzle("x").multiply(4),
+    refIndex = uint(uv().x.mul(4));
+  const direct = new T.UniformArrayNode([], "vec4");
+  function refreshTables(step) {
+    for (let n = 0; n < 3; n++) {
+      const data = Float32Array.from(
+        { length: 16 },
+        (_, i) => (1 + ((i * 7 + n * 11 + step * 5) % 29)) / 32,
+      );
+      tables[n] = data;
+    }
+    external.packed = tables[0];
+    external.indexed = [0, 1, 2, 3].map((i) =>
+      new T.Vector4().fromArray(tables[1], i * 4),
+    );
+    direct.array = [0, 1, 2, 3].map((i) =>
+      new T.Vector4().fromArray(tables[2], i * 4),
+    );
+  }
+  refreshTables(0);
+  const refGain = constructors
+    ? new T.ReferenceBaseNode("settings.gain", "float", external)
+    : reference("settings.gain", "float", external);
+  const refTint = constructors
+    ? new T.UserDataNode("style.tint", "vec3")
+    : userData("style.tint", "vec3");
+  const refPattern = constructors
+    ? new T.UserDataNode("style.image", "texture")
+    : userData("style.image", "texture");
+  const refOpacity = constructors
+    ? new T.MaterialReferenceNode("opacity", "float")
+    : materialReference("opacity", "float");
+  const refExposure = constructors
+    ? new T.RendererReferenceNode("toneMappingExposure", "float")
+    : rendererReference("toneMappingExposure", "float");
+  const refOffset = constructors
+    ? new T.ReferenceNode("position.x", "float")
+    : reference("position.x", "float");
+  let color = b.vec3(
     tint.swizzle("x").multiply(gain).add(pattern.swizzle("x").multiply(0.25)),
     opacity.multiply(gain),
     exposure.add(offset.multiply(0.125)),
-    1,
   );
+  let oracleColor = vec4(
+    refTint.x.mul(refGain).add(refPattern.r.mul(0.25)),
+    refOpacity.mul(refGain),
+    refExposure.add(refOffset.mul(0.125)),
+    1,
+  ).xyz;
+  if (constructors) {
+    const [packed, indexed, uniformTable] = ["packed", "indexed", "direct"].map(
+      (name, k) => {
+        const array = new ShaderUniformArray(name, "vec4", 4);
+        arrays.push({ array, read: () => tables[k] });
+        return array.element(b, index);
+      },
+    );
+    const packedRef = referenceBuffer("packed", "vec4", 4, external).element(
+      refIndex,
+    );
+    const indexedRef = new T.ReferenceElementNode(
+      new T.ReferenceNode("indexed", "vec4", external),
+      refIndex,
+    );
+    color = color
+      .multiply(0.45)
+      .add(
+        b
+          .vec3(
+            packed.swizzle("x"),
+            indexed.swizzle("y"),
+            uniformTable.swizzle("z"),
+          )
+          .multiply(0.5),
+      );
+    oracleColor = oracleColor
+      .mul(0.45)
+      .add(
+        vec4(packedRef.x, indexedRef.y, direct.element(refIndex).z, 1).xyz.mul(
+          0.5,
+        ),
+      );
+  }
+  b.output.color = b.vec4(color, 1);
   const material = b.build(),
     referenceMaterial = new T.MeshBasicNodeMaterial();
-  const external = { settings: { gain: 0.6 } };
+  referenceMaterial.fragmentNode = vec4(oracleColor, refOpacity);
   setShaderDrawHooks(material, {
     object: createShaderPropertyUpdates({
+      arrays,
       uniforms: {
         gain: () => external.settings.gain,
         liveOpacity: ({ item }) => item.material.opacity,
@@ -83,17 +168,6 @@ window.shaderPropertyProbe = async function (gpu) {
       textures: { pattern: ({ object }) => object.metadata.style.image },
     }),
   });
-  const refGain = reference("settings.gain", "float", external);
-  referenceMaterial.fragmentNode = vec4(
-    userData("style.tint", "vec3")
-      .x.mul(refGain)
-      .add(userData("style.image", "texture").r.mul(0.25)),
-    materialReference("opacity", "float").mul(refGain),
-    rendererReference("toneMappingExposure", "float").add(
-      reference("position.x", "float").mul(0.125),
-    ),
-    materialReference("opacity", "float"),
-  );
   const textures = [40, 160].map(
     (value) =>
       new Texture({
@@ -124,6 +198,7 @@ window.shaderPropertyProbe = async function (gpu) {
   try {
     resolveWorldTransforms(scene);
     for (let step = 0; step < 3; step++) {
+      if (constructors) refreshTables(step);
       external.settings = { gain: [0.6, 0.35, 0.9][step] };
       native.renderTime = ref.toneMappingExposure = 0.25 + step * 0.12;
       material.opacity = referenceMaterial.opacity = 0.8 - step * 0.2;
