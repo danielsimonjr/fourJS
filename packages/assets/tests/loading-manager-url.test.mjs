@@ -40,7 +40,8 @@ it("deduplicates logical requests across URL changes and keeps decoder dependenc
     "https://cdn.test/shared",
     "https://cdn.test/new",
   ]);
-  expect(decoded.sort()).toEqual(["models/a", "models/b"]);
+  expect(decoded).toHaveLength(2);
+  expect(new Set(decoded)).toEqual(new Set(["models/a", "models/b"]));
   expect(manager.refCount("models/a", decoder)).toBe(2);
   manager.release("models/a", decoder);
   manager.release("models/a", decoder);
