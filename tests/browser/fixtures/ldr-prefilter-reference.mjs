@@ -61,7 +61,15 @@ export function compareLdrPrefilter() {
         samples: 16,
       });
       try {
-        generator.fromCubemap(cube, target);
+        if (generator.fromCubemap(cube, target) !== target)
+          throw new Error("Expected supplied Three.js target");
+        if (
+          createPrefilteredEnvironment(native, {
+            target: output,
+            samples: 16,
+          }) !== output
+        )
+          throw new Error("Expected supplied fourJS target");
         const pixels = new Uint16Array(4);
         renderer.readRenderTargetPixels(target, 4, 4, 1, 1, pixels, 0);
         const ref = Array.from(pixels, (v) => DataUtils.fromHalfFloat(v));

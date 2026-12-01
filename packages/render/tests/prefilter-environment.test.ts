@@ -62,6 +62,37 @@ describe("GGX-prefiltered HDR cubes", () => {
       clamped.dispose();
     }
   });
+  it("refreshes a retained environment atomically and permits an in-place bake", () => {
+    const src = { width: 1, height: 1, data: new Float32Array(24).fill(0.25) };
+    const target = createPrefilteredEnvironment(src, { faceSize: 2 });
+    const old = target.source;
+    const version = target.version;
+    try {
+      expect(() =>
+        createPrefilteredEnvironment(
+          { ...src, data: new Float32Array(1) },
+          { target },
+        ),
+      ).toThrow();
+      expect(target.source).toBe(old);
+      src.data.fill(0.75);
+      expect(createPrefilteredEnvironment(src, { target })).toBe(target);
+      expect(target.width).toBe(2);
+      expect(target.version).toBe(version + 1);
+      expect(decodeFloat16(float16Words(target.data!)[0])).toBe(0.75);
+      expect(
+        createPrefilteredEnvironment(target, { target, faceSize: 1 }),
+      ).toBe(target);
+      expect(target.width).toBe(1);
+      expect(target.radianceMips).toHaveLength(0);
+    } finally {
+      target.dispose();
+    }
+    expect(() => createPrefilteredEnvironment(src, { target })).toThrow(
+      /live cube/,
+    );
+  });
+
   it.each(["srgb", "linear"] as const)(
     "prefilters %s RGBA8 into linear HDR radiance across every output mip",
     (colorSpace) => {
