@@ -17,6 +17,8 @@ export {
 } from "./inspector-textures.js";
 export {
   FrameTimelineInspector,
+  groupTimelineCalls,
+  type TimelineGroup,
   type TimelineFrame,
   type TimelineCall,
 } from "./inspector-timeline.js";

@@ -418,3 +418,76 @@ it("restores boolean preferences before editing and reapplies defaults on clear"
   expect(apply).toHaveBeenLastCalledWith(false);
   b.dispose();
 });
+
+it("observes native method order and restores descriptors across independent recorders", () => {
+  class Renderer {
+    draw(n: number) {
+      return n + 1;
+    }
+    run() {
+      return this.draw(2);
+    }
+    fail() {
+      throw new Error("driver failure");
+    }
+    get unavailable() {
+      throw Error("Getter must not run");
+    }
+  }
+  const a = new FrameTimelineInspector(new Element()),
+    host = new Element(),
+    b = new FrameTimelineInspector(host);
+  const r = new Renderer(),
+    original = r.draw;
+  const invalid = () => a.observe(r, ["draw", "unavailable"]);
+  expect(invalid).toThrow(/observable/);
+  expect(Object.hasOwn(r, "draw")).toBe(false);
+  const stop = a.observe(r, ["draw", "run", "draw", "fail"]);
+  b.observe(r, ["draw", "run", "fail"]);
+  expect(r.draw).toBe(original);
+  for (const p of [a, b]) {
+    p.start();
+    p.beginFrame(1, 0.1);
+  }
+  expect(r.run()).toBe(3);
+  expect(() => r.fail()).toThrow("driver failure");
+  expect(a.frames[0].calls.map((c) => c.method)).toEqual(["run", "draw"]);
+  expect(b.frames[0].calls).toEqual(a.frames[0].calls);
+  stop();
+  stop();
+  r.draw(4);
+  b.stop();
+  const [, , , detail, mode] = host.children[0].children;
+  mode.value = "counts";
+  mode.dispatchEvent(new Event("change"));
+  expect(detail.textContent).toBe("draw × 2\nrun × 1");
+  mode.value = "hierarchy";
+  mode.dispatchEvent(new Event("change"));
+  expect(detail.textContent).toBe("run × 1\n  draw × 1\ndraw × 1");
+  b.dispose();
+  expect(r.draw).toBe(original);
+  a.dispose();
+  const own = Object.defineProperty({ draw: original }, "draw", {
+    enumerable: false,
+    configurable: false,
+    writable: true,
+  });
+  const c = new FrameTimelineInspector(new Element());
+  const release = c.observe(own, ["draw"]);
+  release();
+  expect(Object.getOwnPropertyDescriptor(own, "draw")?.value).toBe(original);
+  const external = c.observe(r, ["draw"]);
+  c.start();
+  const replacement = () => 42;
+  r.draw = replacement;
+  external();
+  expect(r.draw).toBe(replacement);
+  c.stop();
+  const changed = { method: () => 1 };
+  c.observe(r, ["run"]);
+  c.observe(changed, ["method"]);
+  Object.defineProperty(changed, "method", { value: 0 });
+  expect(() => c.start()).toThrow(/observable/);
+  expect(Object.hasOwn(r, "run")).toBe(false);
+  c.dispose();
+});

@@ -43,7 +43,8 @@ window.startTextureInspector = async (useGpu) => {
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const renderer = useGpu ? new WebgpuRenderer() : new WebglRenderer();
-  await renderer.initialize({ canvas: document.createElement("canvas") });
+  const displayCanvas = document.createElement("canvas");
+  await renderer.initialize({ canvas: displayCanvas });
   const source = new Texture({
     width: 4,
     height: 2,
@@ -55,20 +56,20 @@ window.startTextureInspector = async (useGpu) => {
   const timeline = new FrameTimelineInspector(document.body);
   renderer.statistics = createRenderStatistics();
   timeline.start();
-  timeline.beginFrame(1, 1 / 60);
-  const previewRenderer = {
-    render: (...args) =>
-      timeline.pass("preview", renderer, () => renderer.render(...args)),
-    renderEffect: (...args) =>
-      timeline.pass("output", renderer, () => renderer.renderEffect(...args)),
-    readPixels: (...args) => renderer.readPixels(...args),
-  };
+  timeline.observe(renderer, ["render", "renderEffect"], renderer);
+  if (!useGpu)
+    timeline.observe(displayCanvas.getContext("webgl2"), [
+      "drawElements",
+      "drawArrays",
+      "drawElementsInstanced",
+      "drawArraysInstanced",
+    ]);
   const viewport = document.createElement("div");
   viewport.style.cssText = "position:relative;width:16px;height:16px";
   document.body.append(viewport);
   const view = new TextureInspector(
     document.querySelector("#native"),
-    previewRenderer,
+    renderer,
     size,
     size,
     viewport,
@@ -86,6 +87,7 @@ window.startTextureInspector = async (useGpu) => {
       rt,
     );
   fill([0, 1, 0, 0]);
+  timeline.beginFrame(1, 1 / 60);
   view.add("Material / Albedo", source);
   view.add("Scene / Color", rt.colorTexture);
   await view.refresh();
@@ -157,6 +159,10 @@ window.startTextureInspector = async (useGpu) => {
   window.textureInspection = {
     reference: ref,
     firstPass: timeline.frames[0].calls[0],
+    operations: timeline.frames[0].calls.map((call) => ({
+      method: call.method,
+      depth: call.depth ?? 0,
+    })),
     pixels: () => read(canvas),
     refresh: () => view.refresh(),
     timingSamples() {

@@ -58,11 +58,27 @@ export function registerTextureInspectorTest() {
       ] as const;
     }, webgpu);
     expect(firstPass).toEqual({
-      method: "preview",
+      method: "render",
       drawCalls: 1,
       instances: 1,
       triangles: 2,
     });
+    const operations = await page.evaluate(
+      () =>
+        (
+          window as unknown as {
+            textureInspection: {
+              operations: { method: string; depth: number }[];
+            };
+          }
+        ).textureInspection.operations,
+    );
+    expect(operations.filter((op) => op.method === "render")).toHaveLength(1);
+    expect(operations).toContainEqual({ method: "renderEffect", depth: 0 });
+    if (!webgpu)
+      expect(
+        operations.some((op) => op.method.startsWith("draw") && op.depth > 0),
+      ).toBe(true);
     const original = await pixels();
     expect(
       Math.max(...original.map((v, i) => Math.abs(v - reference[i]))),

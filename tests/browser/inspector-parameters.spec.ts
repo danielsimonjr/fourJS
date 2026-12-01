@@ -34,6 +34,23 @@ test("parameter controls change live camera projection and scene properties like
     ).compareFrameTimelines(),
   );
   expect(captured).toEqual(referenceFrames);
+  const groups = await page.evaluate(() =>
+    (
+      window as unknown as {
+        compareTimelineGroups(): {
+          actual: unknown[][];
+          expected: unknown[][];
+        }[];
+      }
+    ).compareTimelineGroups(),
+  );
+  for (const { actual, expected } of groups) expect(actual).toEqual(expected);
+  expect(groups[1].actual).toEqual([
+    ["upload", 3, 0],
+    ["beginScope", 2, 0],
+    ["dispatch", 1, 0],
+  ]);
+  expect(groups[0].actual).toContainEqual(["dispatch", 1, 2]);
   expect(captured).toEqual([
     [1, 48, [2]],
     [2, 48, [2, 4]],

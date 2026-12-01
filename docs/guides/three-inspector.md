@@ -6,7 +6,7 @@ The r187 inspector combines seven tabs with a renderer profiler and optional col
 | --------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Open a parameter group, change a number with a slider or keyboard, toggle a property, select a named value or run a button action | `ParameterInspector` binds native DOM controls to getters, setters and commands. The browser comparison edits camera zoom, visibility and layer masks against the actual r187 Parameters tab. Call `refresh()` after external updates. |
 | Inspect render and compute timings and memory graphs                                                                              | MemoryInspector plots described resource bytes and counts. PerformanceInspector plots frame rate, CPU and GPU load and displays nested pass timings. Driver-only allocations and automatic backend pass breakdowns remain open.        |
-| Record, clear, inspect and export frame calls by hierarchy or count                                                               | FrameTimelineInspector records named renderer submissions, frame rates and per-pass draw counters. Hierarchical internal backend calls remain open.                                                                                    |
+| Record, clear, inspect and export frame calls by hierarchy or count                                                               | FrameTimelineInspector records selected renderer and backend methods in call order. Browse their hierarchy, rank operations by frequency or export the raw calls.                                                                      |
 | Browse a shader output, split the viewer or maximize it                                                                           | TextureInspector previews live 2D textures, render targets and screen-domain shader graphs. A positioned viewport host enables fullscreen inspection and an adjustable split over the rendered scene.                                  |
 | Filter console levels and copy messages                                                                                           | `ConsoleInspector` filters a 200-row history by severity and text, groups consecutive repeats and copies selected or visible messages. [Browser comparison](../../tests/browser/inspector-parameters.spec.ts)                          |
 | Persist settings, switch profiler backend or edit a color grade or shader graph                                                   | InspectorSettings persists URL or origin preferences and mounts registered editors. Backend switching and built-in grading and graph editors remain open.                                                                              |
@@ -105,7 +105,7 @@ Both panels release their retained samples and remove their UI on `dispose()`. [
 
 ## Renderer frame timeline
 
-FrameTimelineInspector records named synchronous renderer submissions. Click Record, submit frames, then click Stop and use the frame slider to inspect the ordered calls. The default history holds the latest 500 frames, matching r187. Each submission snapshots changes in draw, instance and triangle counts from the renderer’s existing statistics. A backend without enabled counters reports null for those fields. The caller supplies elapsed wall-clock seconds between frames for FPS. The inspector records at the submission boundaries the application supplies. Internal GPU commands and asynchronous compute completion remain outside that measurement.
+FrameTimelineInspector records named synchronous renderer submissions. Click Record, submit frames, then click Stop and use the frame slider to inspect the ordered calls. The default history holds the latest 500 frames, matching r187. Each submission snapshots changes in draw, instance and triangle counts from the renderer’s existing statistics. A backend without enabled counters reports null for those fields. The caller supplies elapsed wall-clock seconds between frames for FPS. Use `observe()` to capture selected methods on a live renderer or backend. Nested calls retain their depth. The hierarchy groups consecutive matching operations and the count view ranks operations by frequency. The recording ends at synchronous submission.
 
 ```ts
 import { FrameTimelineInspector } from "fourJS/diagnostics";
@@ -120,6 +120,19 @@ function renderFrame(id: number, elapsedSeconds: number) {
 // Read the capture as JSON after stopping.
 const capture = timeline.exportJSON();
 ```
+
+To inspect calls made by existing rendering code, attach the timeline before submitting a frame. Select Hierarchy to see nested calls, or Count to rank methods by frequency.
+
+```ts
+const unsubscribe = timeline.observe(renderer, ["render"]);
+timeline.start();
+timeline.beginFrame(frameIndex, elapsedSeconds);
+renderer.render(scene, views);
+timeline.stop();
+unsubscribe();
+```
+
+The same timeline can observe explicit methods on a WebGL context, such as `drawElements`. Unsubscribing restores the original methods. `dispose()` releases any remaining subscriptions.
 
 ## Persistent editor settings
 
