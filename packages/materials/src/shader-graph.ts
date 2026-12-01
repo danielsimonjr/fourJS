@@ -46,8 +46,48 @@
 export type ShaderNodeId = number;
 
 /** The value shape flowing along an edge (§60 "reflection metadata"). */
-export type ShaderValueType =
+export type ShaderFloatType =
   "float" | "vec2" | "vec3" | "vec4" | "mat2" | "mat3" | "mat4";
+
+/** Exact 32-bit integer scalar and byte-vector intermediates. */
+export type ShaderIntegerType = "uint" | "int" | "ivec4" | "uvec4";
+/** All types carried by a graph edge. */
+export type ShaderValueType = ShaderFloatType | ShaderIntegerType;
+
+/** Recognizes the integer graph types that require bit-preserving transport. */
+export function isShaderIntegerType(type: string): type is ShaderIntegerType {
+  return (
+    type === "int" || type === "uint" || type === "ivec4" || type === "uvec4"
+  );
+}
+
+const packedSignatures = {
+  packHalf2x16: ["vec2", "uint"],
+  packSnorm2x16: ["vec2", "uint"],
+  packUnorm2x16: ["vec2", "uint"],
+  packUnorm4x8: ["vec4", "uint"],
+  packSnorm4x8: ["vec4", "uint"],
+  unpackHalf2x16: ["uint", "vec2"],
+  unpackSnorm2x16: ["uint", "vec2"],
+  unpackUnorm2x16: ["uint", "vec2"],
+  unpackSnorm4x8: ["uint", "vec4"],
+  unpackUnorm4x8: ["uint", "vec4"],
+  pack4xI8: ["ivec4", "uint"],
+  pack4xI8Clamp: ["ivec4", "uint"],
+  pack4xU8: ["uvec4", "uint"],
+  pack4xU8Clamp: ["uvec4", "uint"],
+  unpack4xI8: ["uint", "ivec4"],
+  unpack4xU8: ["uint", "uvec4"],
+  toIvec4: ["vec4", "ivec4"],
+  toUvec4: ["vec4", "uvec4"],
+  ivec4ToFloat: ["ivec4", "vec4"],
+  uvec4ToFloat: ["uvec4", "vec4"],
+  intToFloat: ["int", "float"],
+  uintToFloat: ["uint", "float"],
+} as const;
+/** Operations on packed words, typed lanes and explicit numeric conversions. */
+export type ShaderPackedOp =
+  keyof typeof packedSignatures | "dot4I8Packed" | "dot4U8Packed";
 
 /**
  * Which stage inputs a graph may name (§60 "vertex attributes"), and therefore
@@ -103,6 +143,12 @@ const unaryOperators = [
   "asin",
   "acos",
   "atan",
+  "sinh",
+  "cosh",
+  "tanh",
+  "asinh",
+  "acosh",
+  "atanh",
   "abs",
   "sign",
   "floor",
@@ -128,7 +174,8 @@ const unaryOperators = [
 ] as const;
 
 /** Scalar and vector operations supported by native shader graphs. */
-export type ShaderUnaryOp = (typeof unaryOperators)[number];
+export type ShaderUnaryOp =
+  (typeof unaryOperators)[number] | keyof typeof packedSignatures;
 
 /** Scalar comparisons produce numeric predicates for runtime selection. */
 export type ShaderComparisonOp = "<" | "<=" | ">" | ">=" | "==" | "!=";
@@ -144,6 +191,8 @@ export function isShaderComparison(op: string): op is ShaderComparisonOp {
  */
 export type ShaderBinaryOp =
   | ShaderComparisonOp
+  | "dot4I8Packed"
+  | "dot4U8Packed"
   | "add"
   | "subtract"
   | "multiply"
@@ -178,7 +227,7 @@ export type ShaderNode =
     }
   | {
       readonly kind: "uniform";
-      readonly type: ShaderValueType;
+      readonly type: ShaderFloatType;
       readonly name: string;
     }
   | {
@@ -374,7 +423,7 @@ export interface ShaderGraph {
 /** One uniform a compiled shader exposes (§60 "reflection metadata"). */
 export interface ShaderUniformReflection {
   readonly name: string;
-  readonly type: ShaderValueType;
+  readonly type: ShaderFloatType;
 }
 
 /** One sampler a compiled shader exposes (§60 "textures and samplers"). */
@@ -486,6 +535,10 @@ export const SHADER_LIGHT_ARRAY_TYPES: Readonly<
 export const SHADER_VALUE_COMPONENTS: Readonly<
   Record<ShaderValueType, number>
 > = Object.freeze({
+  uint: 1,
+  int: 1,
+  ivec4: 4,
+  uvec4: 4,
   float: 1,
   vec2: 2,
   vec3: 3,
@@ -644,6 +697,11 @@ function binaryResultType(
   left: ShaderValueType,
   right: ShaderValueType,
 ): ShaderValueType {
+  if (op === "dot4I8Packed" || op === "dot4U8Packed") {
+    if (left !== "uint" || right !== "uint")
+      refuse(index, op + " requires two packed uint words");
+    return op === "dot4I8Packed" ? "int" : "uint";
+  }
   if (isShaderComparison(op)) {
     if (left === "float" && right === "float") return "float";
     refuse(index, `scalar comparison ${op} requires two floats`);
@@ -739,11 +797,17 @@ function unaryResultType(
   op: ShaderUnaryOp,
   source: ShaderValueType,
 ): ShaderValueType {
-  if (!unaryOperators.includes(op)) {
+  if (Object.hasOwn(packedSignatures, op)) {
+    const [input, result] =
+      packedSignatures[op as keyof typeof packedSignatures];
+    if (source !== input) refuse(index, op + " requires " + input);
+    return result;
+  }
+  if (!(unaryOperators as readonly string[]).includes(op)) {
     refuse(index, `unknown unary operator ${JSON.stringify(op)}`);
   }
   if (op === "determinant" || op === "transpose") {
-    if (isScalarOrVector(source)) refuse(index, op + " requires a matrix");
+    if (!source.startsWith("mat")) refuse(index, op + " requires a matrix");
     return op === "determinant" ? "float" : source;
   }
   if (op === "normalize") {
@@ -876,6 +940,15 @@ function analyzeGraph(
           );
         }
         for (const component of node.value) {
+          if (isShaderIntegerType(node.type)) {
+            const signed = node.type === "int" || node.type === "ivec4";
+            if (
+              !Number.isInteger(component) ||
+              component < (signed ? -2147483648 : 0) ||
+              component > (signed ? 2147483647 : 4294967295)
+            )
+              refuse(index, "integer constant outside its 32-bit range");
+          }
           if (!Number.isFinite(component)) {
             refuse(
               index,
@@ -887,6 +960,8 @@ function analyzeGraph(
         break;
       }
       case "uniform": {
+        if (isShaderIntegerType(node.type))
+          refuse(index, "integer uniforms require explicit word transport");
         if (typeof SHADER_VALUE_COMPONENTS[node.type] !== "number") {
           refuse(index, `unknown type ${JSON.stringify(node.type)}`);
         }

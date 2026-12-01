@@ -1212,6 +1212,20 @@ export function registerCubeBackgroundTest(): void {
         expect(actual).toEqual(expected);
     });
   }
+  test("hyperbolic and inverse hyperbolic functions match r187 across signed inputs", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "shader-mat2-page.ts", "[data-shader-mat2='ready']");
+    for (const mode of ["hyperbolic", "inverse-hyperbolic"] as const) {
+      const frames = await page.evaluate(
+        ({ gpu, mode }) => window.shaderMat2Probe(gpu, mode),
+        { gpu: info.project.name === "webgpu", mode },
+      );
+      for (const { actual, expected } of frames)
+        expect(actual).toEqual(expected);
+      expect(new Set(frames[0].actual).size).toBeGreaterThan(4);
+    }
+  });
   test("four shaping curves match r187 MathUtils across the gain midpoint and sinc peak", async ({
     page,
   }, info) => {
