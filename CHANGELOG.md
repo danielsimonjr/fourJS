@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-01 — Ultra HDR gain maps
+
+- Decode ISO and Adobe gain-map JPEGs directly from memory to full-precision linear RGBA samples or packed binary16 texture data.
+
 ### 2026-12-01 — Oblique NRRD intensity views
 
 - Extract sagittal, coronal and axial planes from rotated and sheared voxel grids, retaining physical RAS placement, original scalar precision and a configurable allocation limit.
