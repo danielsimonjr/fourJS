@@ -471,7 +471,7 @@ test("only branches that attempt prose classification can wait for its runner", 
   assert.equal(
     work.jobs.scope.if,
     "github.event_name == 'pull_request' && !inputs.release_verification && " +
-      "github.event.pull_request.changed_files <= 6 && (contains(github.head_ref, 'ledger') || " +
+      "github.event.pull_request.changed_files <= 7 && (contains(github.head_ref, 'ledger') || " +
       "(!startsWith(github.head_ref, 'parity/') && !startsWith(github.head_ref, 'ci/')))",
   );
 });
@@ -489,6 +489,7 @@ test("full documentation verification catches broken ledger links from any branc
     "SHADER-ADDONS",
     "TEXTURES",
     "TSL-COMPUTE",
+    "TSL-MATH-UTILITIES",
   ])
     writeFileSync(join(docs, "R187-" + ledger + ".md"), "# Evidence\n");
   const file = join(docs, "R187-TEXTURES.md");
@@ -496,6 +497,62 @@ test("full documentation verification catches broken ledger links from any branc
   assert.doesNotThrow(() => checkAllLedgerLinks(root));
   writeFileSync(file, "[Reference](R187-EXPORTERS.md#missing)");
   assert.throws(() => checkAllLedgerLinks(root), /missing heading/);
+});
+
+test("shader inventory prose preserves its runnable program and resolves reference-style evidence", async (t) => {
+  const { proseLedgerPaths, checkLedgerLinks } =
+    await import("./ci/parity-ledgers.mjs");
+  const path = "docs/R187-TSL-MATH-UTILITIES.md";
+  const root = mkdtempSync(join(tmpdir(), "four-inventory-links-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(join(root, "docs"));
+  const program =
+    "## Reproduce the denominator\n\nRun the script.\n\n```js\nconsole.log(1);\n```";
+  const base =
+    "See [GPU], [Gpu][] and [other text][gpu].\n\n[GPU]: fixture.md#evidence\n\n" +
+    program;
+  writeFileSync(join(root, "docs", "fixture.md"), "# Evidence\n");
+  const file = join(root, path);
+  const validate = (text) => checkLedgerLinks(file, text, root);
+  const route = (after) =>
+    proseLedgerPaths(
+      ":100644 100644 abc def M\0" + path + "\0",
+      (_path, rev) => (rev === "HEAD" ? after : base),
+    );
+  assert.deepEqual(route(base.replace("See", "Evidence for")), [path]);
+  assert.doesNotThrow(() => validate(base));
+  for (const after of [
+    base.replace("log(1)", "log(2)"),
+    base.replace(program, ""),
+    base + "\n```js\nconsole.log(1);\n```",
+    base + "\n    new code",
+    base + "\n<script>",
+    base + "\n[New]: <some path>",
+    base + "\n[a [nested] label][gpu]",
+    base + "\n\\[escaped]",
+  ])
+    assert.deepEqual(route(after), []);
+  assert.throws(
+    () => validate(base.replace("and [other text][gpu]", "and [Missing]")),
+    /Missing ledger reference/,
+  );
+  assert.throws(
+    () => validate(base + "\n[gpu]: fixture.md"),
+    /Duplicate ledger reference/,
+  );
+  assert.throws(
+    () => validate(base.replace("#evidence", "#missing")),
+    /missing heading/,
+  );
+  assert.throws(
+    () => validate(base.replace("fixture.md#evidence", "missing.md")),
+    /ENOENT/,
+  );
+  assert.throws(() => validate(base + "\n[Unused]: missing.md"), /ENOENT/);
+  assert.throws(
+    () => validate(base.replace("fixture.md#evidence", "../../outside")),
+    /Outside repository/,
+  );
 });
 
 test("only regular edits to existing prose ledgers can skip runtime checks", async () => {
