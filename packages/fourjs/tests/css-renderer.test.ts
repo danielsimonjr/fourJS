@@ -163,3 +163,22 @@ it("allows a visible label to set its anchor before placement and inspect its pa
   expect(before).toHaveBeenCalledTimes(1);
   expect(after).toHaveBeenCalledTimes(1);
 });
+
+it("disposes only the most recent renderer's labels in a shared CSS2D host", () => {
+  const element = new Element(),
+    a = new CSS2DRenderer({ element }),
+    b = new CSS2DRenderer({ element });
+  const shared = new CSS2DObject(new Element()),
+    exclusive = new CSS2DObject(new Element());
+  const scene = new Group(),
+    camera = new PerspectiveCamera();
+  scene.add(shared, exclusive);
+  shared.position.z = exclusive.position.z = -2;
+  a.render(scene, camera);
+  b.render(shared, camera);
+  a.dispose();
+  expect(shared.element.parentNode).toBe(element);
+  expect(exclusive.element.parentNode).toBeNull();
+  b.dispose();
+  expect(shared.element.parentNode).toBeNull();
+});

@@ -1,3 +1,4 @@
+import "./css-overlay-ownership.mjs";
 import {
   CSS2DObject,
   CSS2DRenderer,

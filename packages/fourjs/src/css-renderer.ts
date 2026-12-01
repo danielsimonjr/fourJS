@@ -91,6 +91,9 @@ export interface CssRendererOptions<E extends CssElement = CssElement> {
   element?: E;
 }
 
+// Distinct 2D renderers may share one host and draw the same DOM element.
+const lastRenderer = /* @__PURE__ */ new WeakMap<CssElement, object>();
+
 class CssOverlay<E extends CssElement = DefaultElement> {
   readonly domElement: E;
   protected width = 0;
@@ -133,6 +136,7 @@ class CssOverlay<E extends CssElement = DefaultElement> {
           node.onBeforeRender?.(this, root, camera);
           draw(node);
           if (node.element.parentNode !== host) host.append(node.element);
+          lastRenderer.set(node.element, this);
           node.onAfterRender?.(this, root, camera);
         }
         if (node.element.parentNode === host) current.add(node);
@@ -162,14 +166,22 @@ class CssOverlay<E extends CssElement = DefaultElement> {
         this.watched.delete(node);
       }
     for (const prev of this.mounted)
-      if (!current.has(prev) && prev.element.parentNode === host)
+      if (
+        !current.has(prev) &&
+        prev.element.parentNode === host &&
+        lastRenderer.get(prev.element) === this
+      )
         prev.element.remove();
     this.mounted = current;
   }
   /** Release mounted elements, preserving other children of the supplied container. */
   dispose(): void {
     for (const obj of this.mounted)
-      if (obj.element.parentNode === this.host) obj.element.remove();
+      if (
+        obj.element.parentNode === this.host &&
+        lastRenderer.get(obj.element) === this
+      )
+        obj.element.remove();
     this.mounted.clear();
     for (const off of this.watched.values()) off();
     this.watched.clear();
