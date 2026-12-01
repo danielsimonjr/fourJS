@@ -2846,6 +2846,8 @@ gets read as history and never actioned. None is urgent; none blocks anything.
 
 ## Done
 
+- 2026-12-01 — Added material-scoped ambient visibility and diffuse irradiance to classic lighting graphs. Two renderer comparisons cover opaque and transparent variants. [Material guide](packages/materials/README.md) · [Fixture](tests/browser/fixtures/indirect-lighting-context-page.mjs)
+
 - 2026-12-01 — Rendered sub-binary16 radiance differences and regional updates from RGBA32F textures on WebGL 2 and WebGPU, including a WebGPU device without float32 filtering.
 
 - 2026-11-29: Completed mixed glTF UV selection, including native WebGL/WebGPU rendering, Draco attributes and textured GLB reimport.

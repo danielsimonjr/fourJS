@@ -788,6 +788,46 @@ export function registerCubeBackgroundTest(): void {
       expect(row.gap).toEqual([Math.round([0.31, 0.57, 0.26][i % 3] * 255)]);
     }
   });
+  test("classic indirect lighting matches r187 builtinAOContext and builtinGIContext", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "indirect-lighting-context-page.mjs",
+      "[data-indirect-lighting-context='ready']",
+    );
+    const rows = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            indirectLightingContextProbe(gpu: boolean): Promise<
+              {
+                name: string;
+                x: number;
+                value: number;
+                actual: number[];
+                reference: number[];
+                expected: number[];
+              }[]
+            >;
+          }
+        ).indirectLightingContextProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(rows).toHaveLength(24);
+    for (const row of rows) {
+      for (let i = 0; i < 4; i++) {
+        expect(
+          Math.abs(row.actual[i] - row.reference[i]),
+          JSON.stringify(row),
+        ).toBeLessThanOrEqual(1);
+        expect(
+          Math.abs(row.actual[i] - row.expected[i]),
+          JSON.stringify(row),
+        ).toBeLessThanOrEqual(1);
+      }
+    }
+  });
   test("Blinn–Phong highlights and named shininess match r187 at and above the exponent floor", async ({
     page,
   }, info) => {

@@ -34,6 +34,7 @@ export {
   shaderPhongShininess,
   type ClassicLightingOptions,
   type ClassicLightingInputs,
+  type IndirectLightingInputs,
   createSubsurfaceMaterial,
   type SubsurfaceMaterialOptions,
 } from "./subsurface-material.js";

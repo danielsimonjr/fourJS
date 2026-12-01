@@ -249,6 +249,21 @@ Set `material.visible = false` to hide every surface or geometry group using the
 
 Set `flatShading: true` in `createClassicLightingMaterial` to shade each Lambert or Phong triangle with its geometric normal. This also works without a vertex normal stream. Tangent-space normal maps and bump maps perturb the resulting face normal. Three material JSON imports the same setting. `shaderPhongShininess(expression)` returns the exponent used by the lighting graph. Uniform and graph-authored exponents both have a lower bound of 0.0001.
 
+Use the `indirectLighting` callback on `createClassicLightingMaterial` to apply ambient visibility to a single material. Its optional linear RGB `irradiance` represents incoming diffuse light that already accounts for its own occlusion. The graph applies visibility to ambient and baked light, adds the supplied irradiance, then applies the material’s AO map to both. Direct light and emissive color retain their original intensities. Construct a separate material for a transparent variant. Its graph skips the callback and preserves material AO.
+
+```ts
+const material = createClassicLightingMaterial({
+  model: "lambert",
+  indirectLighting(graph) {
+    const lighting = graph.texture(irradianceAndVisibility);
+    return {
+      visibility: lighting.swizzle("w"),
+      irradiance: lighting.swizzle("xyz"),
+    };
+  },
+});
+```
+
 Use `blendShaderColors(builder, mode, base, blend)` inside a surface or screen graph. The `burn`, `dodge`, `screen` and `overlay` modes combine two RGB vectors component by component. The `source-over` mode takes two straight-alpha RGBA vectors and returns straight-alpha RGBA. As in r187, its RGB result is undefined when both input alphas are zero.
 
 Use `value.remap(inLow, inHigh)` to map a scalar or vector from its source range to zero through one. Supply output endpoints to map into a different interval. The default extrapolates beyond the source range. Set the final `clamp` argument to true to clamp the normalized value before applying the output endpoints. Each source interval needs a nonzero width.

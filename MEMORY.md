@@ -5095,3 +5095,5 @@ The owner requested parity in features and functionality and explicitly allows
 different semantics. Use r187 as the comparison release for this pass. Keep
 fourJS contracts when they serve the same application need, including
 magnitude-preserving direction transforms for ray picking.
+
+- 2026-12-01 — Classic indirect-light graphs accept linear incident irradiance. The native scene packs diffuse lights in irradiance divided by π, so the material performs that conversion once when combining a supplied GI expression with scene lighting. A material AO map then attenuates both contributions. [Lighting implementation](packages/materials/src/subsurface-material.ts)
