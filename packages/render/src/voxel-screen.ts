@@ -1,3 +1,4 @@
+import { readPackedDepth } from "./read-packed-depth.js";
 import { encodeFloat16 } from "@fourjs/core";
 import { ShaderGraphBuilder } from "@fourjs/materials";
 import { Matrix4, Vector3 } from "@fourjs/math";
@@ -28,25 +29,6 @@ export interface VoxelScreenOptions {
   /** Changes cone rotation once per frame over a 64-frame cycle. */
   frame?: number;
 }
-
-/** Encodes the sampled depth as a 24-bit integer for portable RGBA8 readback. */
-function captureDepth() {
-  const b = new ShaderGraphBuilder("screen");
-  const word = b.unary(
-    "round",
-    b.sampler("sourceDepth").swizzle("x").multiply(16777215),
-  );
-  b.output.color = b
-    .vec4(
-      word.divide(65536).floor(),
-      word.divide(256).floor().mod(256),
-      word.mod(256),
-      255,
-    )
-    .divide(255);
-  return b.graph();
-}
-let depthCapture: ReturnType<typeof captureDepth>;
 
 /** Reads scene depth, gathers voxel irradiance on the CPU and returns caller-owned linear RGB irradiance with ambient visibility in alpha. */
 export async function gatherVoxelScreen(
@@ -100,28 +82,7 @@ export async function gatherVoxelScreen(
   const debug =
     options.debug && tracer.debugSampler(options.debug, options.debugLevel);
   const cameraPosition = new Vector3().setFromMatrixPosition(world);
-  const staging = new RenderTarget({
-    width,
-    height,
-    format: "rgba8",
-    depth: false,
-  });
-  let data: Uint8Array;
-  try {
-    renderer.renderEffect({
-      kind: "effect",
-      source: source.colorTexture,
-      target: staging,
-      effect: {
-        kind: "graph",
-        graph: (depthCapture ??= captureDepth()),
-        sourceDepth: true,
-      },
-    });
-    data = new Uint8Array(await renderer.readPixels(staging));
-  } finally {
-    staging.dispose();
-  }
+  const data = await readPackedDepth(renderer, source);
   const normals =
     !debug && viewNormals
       ? new Float32Array(await renderer.readPixels(viewNormals))

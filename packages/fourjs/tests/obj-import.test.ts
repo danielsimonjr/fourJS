@@ -95,3 +95,20 @@ it("loads libraries once, preserves declaration precedence and resolves texture 
     }).load(new Response("mtllib bad.mtl\nv 0 0 0\np 1"), "x.obj"),
   ).rejects.toThrow(/404/);
 });
+
+it("applies external MTL producer conventions to native OBJ draw materials", async () => {
+  const { createNativeObjLoader } = await import("../src/obj-loader.js");
+  const instance = await createNativeObjLoader({
+    normalizeRGB: true,
+    invertTrProperty: true,
+    readLibrary: () =>
+      Promise.resolve(new Response("newmtl ink\nKd 128 0 255\nTr .25")),
+  }).load(
+    new Response("mtllib paint.mtl\nv 0 0 0\nusemtl ink\np 1"),
+    "model.obj",
+  );
+  const material = instance.draws[0].mesh.material;
+  expect(material.baseColor[0]).toBeCloseTo(0.2158605, 6);
+  expect(material.baseColor.slice(1)).toEqual([0, 1, 0.25]);
+  instance.dispose();
+});

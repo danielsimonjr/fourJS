@@ -676,6 +676,52 @@ export function registerCubeBackgroundTest(): void {
     expect(result.maximum).toBeGreaterThan(1.5);
     expect(result.maxError).toBeLessThan(0.012);
   });
+  test("depth-derived normals and background masks match r187 at depth discontinuities", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "depth-normal-page.mjs",
+      "[data-depth-normal='ready']",
+    );
+    for (const reversed of [false, true]) {
+      const result = await page.evaluate(
+        ({ gpu, reversed }) =>
+          (
+            window as unknown as {
+              depthNormalProbe(
+                gpu: boolean,
+                reversed: boolean,
+              ): Promise<{
+                max: number;
+                edgeMax: number;
+                classificationErrors: number;
+                backgroundPixels: number;
+                foregroundPixels: number;
+                edgePixels: number;
+                borderPixels: number;
+                borderError: number;
+                colors: number;
+                reversed: boolean;
+                referenceReversed: boolean;
+              }>;
+            }
+          ).depthNormalProbe(gpu, reversed),
+        { gpu: info.project.name === "webgpu", reversed },
+      );
+      expect(result.reversed).toBe(reversed);
+      expect(result.referenceReversed).toBe(reversed);
+      expect(result.classificationErrors).toBe(0);
+      expect(result.backgroundPixels).toBeGreaterThan(100);
+      expect(result.foregroundPixels).toBeGreaterThan(200);
+      expect(result.borderPixels).toBe(14);
+      expect(result.borderError).toBeLessThanOrEqual(2);
+      expect(result.edgePixels).toBeGreaterThan(80);
+      expect(result.colors).toBeGreaterThan(2);
+      expect(result.max).toBeLessThanOrEqual(2);
+      expect(result.edgeMax).toBeLessThanOrEqual(2);
+    }
+  });
   test("projected planar surfaces match r187 reflector and refractor samples", async ({
     page,
   }, info) => {
@@ -1142,6 +1188,29 @@ export function registerCubeBackgroundTest(): void {
       }
     }
   });
+  test("scalar arithmetic, thresholds and vector geometry match r187 across signed inputs", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "shader-mat2-page.ts", "[data-shader-mat2='ready']");
+    for (const mode of [
+      "signed-values",
+      "bounds",
+      "arithmetic",
+      "powers-and-modulo",
+      "derivatives",
+      "direction-aliases",
+      "thresholds",
+      "vector-geometry",
+      "normal-directions",
+    ] as const) {
+      const frames = await page.evaluate(
+        ({ gpu, mode }) => window.shaderMat2Probe(gpu, mode),
+        { gpu: info.project.name === "webgpu", mode },
+      );
+      for (const { actual, expected } of frames)
+        expect(actual).toEqual(expected);
+    }
+  });
   test("animated 3D triangle noise matches r187 for signed speed and position", async ({
     page,
   }, info) => {
@@ -1496,6 +1565,31 @@ export function registerCubeBackgroundTest(): void {
     expect(result.cones.highest).toBeGreaterThan(0.05);
     expect(result.cones.error).toBeLessThan(0.005);
     for (const error of result.errors) expect(error).toBeLessThan(0.004);
+  });
+  test("GL and WebGPU shadow atlases inject matching r187 directional, point and spot voxel lighting", async ({
+    page,
+  }, info) => {
+    test.skip(
+      info.project.name !== "webgpu",
+      "The r187 shadow injection reference uses WebGPU compute.",
+    );
+    await loadProbe(page, "vxgi-shadow-page.ts", "[data-voxel-shadow='ready']");
+    for (const gpu of [false, true]) {
+      const result = await page.evaluate(
+        (gpu) => window.voxelShadowProbe(gpu),
+        gpu,
+      );
+      expect(result.sampled).toEqual([
+        [0, 1],
+        [0, 1],
+        [0, 1],
+      ]);
+      for (let c = 0; c < 3; c++) {
+        expect(result.error[c]).toBeLessThan(0.002);
+        expect(result.shadowed[c]).toBeGreaterThan(20);
+        expect(result.lit[c]).toBeGreaterThan(200);
+      }
+    }
   });
   test("closed emissive mesh matches r187 solid occupancy and unlit interior radiance", async ({
     page,

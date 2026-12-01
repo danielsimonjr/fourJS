@@ -137,6 +137,8 @@ Call `matrix.inverse()` on a nonsingular mat2, mat3, or mat4 shader expression t
 
 Use `shaderTriangleNoise3d(builder, position, speed, time)` for a time-varying scalar field. The graph combines four octaves at a three-dimensional position and accepts signed speed.
 
+Use `shaderTextureBicubicLevel(builder, "albedo", level, uv)` for cubic B-spline filtering at integer or fractional mip levels. `shaderTextureBicubic` accepts a normalized filtering strength, with zero selecting the base level. Bind a linearly filtered 2D texture with a full mip chain for positive levels. Both functions use the mesh UVs by default and respect the sampler’s wrap settings.
+
 Use `builder.triplanarTexture("albedo", { ySampler: "top", scale: 2 })` to project textures along the three axes. Bind the named textures on the material. Omitted Y and Z samplers share the X texture. The local vertex position and normal supply the coordinates and blend weights by default. Supply `position`, `normal`, or a shader-valued `scale` to control the projections.
 
 Use `builder.unary("sqrt", source)` for componentwise square roots of floats or vectors. The same graph operation accepts `tan`, `asin`, `acos`, `atan`, `sinh`, `cosh`, `tanh`, `asinh`, `acosh`, `atanh`, `sign`, `ceil`, `trunc`, `exp`, `exp2`, `log`, `log2`, `radians`, and `degrees` on both GPU backends.
@@ -206,6 +208,8 @@ Use `builder.withDefaultTextureUv(uv, build)` to override omitted coordinates fo
 Use `builder.gatherTexture(name, uv, channel)` in a surface fragment shader to read one channel from the four texels surrounding a normalized coordinate. The result follows GPU gather order: upper left, upper right, lower right, lower left in native Y-up texture space. The channel defaults to red; valid channels are 0 through 3. Sampler wrapping applies at the edges.
 
 Use `shaderScreenPosition` and `shaderScreenPositionFromClip` for top-left screen coordinates. Pass those coordinates, the sampled depth, the inverse projection matrix, and the camera’s depth range to `shaderViewPosition` to reconstruct a view-space point.
+
+Use `shaderNormalFromDepth(builder, topLeftUv, depthSampler, inverseProjection, range)` to reconstruct a signed view-space normal from nine depth texels. It selects the horizontal and vertical depth slopes that agree best with the center sample and treats off-image neighbors as zero-valued depth texels. For a screen graph, pass `"sourceDepth"` and enable the pass’s depth binding. `shaderIsBackgroundDepth(builder, depth, range)` yields a numeric predicate at or past the far clear value, including reversed depth.
 
 For disk sampling, pass pixel coordinates to `interleavedGradientNoise(position)`. Use the result to vary the rotation in radians for `vogelDiskSample(builder, index, count, rotation)`. Sample indices start at zero.
 

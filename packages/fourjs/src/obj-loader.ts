@@ -5,13 +5,13 @@ import {
   type AssetLoader,
   type FetchResponse,
   type AssetLoadContext,
-  type ObjLoaderOptions,
+  type MtlLoaderOptions,
   type MtlMaterial,
 } from "@fourjs/assets";
 import { instantiateObj, type ObjTextureResolver } from "./obj-import.js";
 
 /** Reads external libraries through the caller's transport. Texture URIs passed to the resolver are relative to their declaring MTL file and resolved against its URL. */
-export interface NativeObjLoaderOptions extends ObjLoaderOptions {
+export interface NativeObjLoaderOptions extends MtlLoaderOptions {
   readLibrary?(url: string, context?: AssetLoadContext): Promise<FetchResponse>;
   resolveTexture?: ObjTextureResolver;
 }
