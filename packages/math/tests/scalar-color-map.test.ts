@@ -101,3 +101,20 @@ it("reconfigures named stops, copies the sampled range and retains independent s
     new ScalarColorMap("rainbow", 32).legend(),
   );
 });
+
+it("writes the descending canvas strip into caller-owned pixels", () => {
+  const map = new ScalarColorMap(
+    [
+      [0, 0],
+      [0.5, 0xff0000],
+      [1, 0xffffff],
+    ],
+    4,
+  );
+  const pixels = new Uint8ClampedArray(16).fill(17);
+  expect(map.writeCanvasLegend(pixels)).toBe(pixels);
+  expect(Array.from(pixels)).toEqual([
+    255, 128, 128, 255, 255, 0, 0, 255, 128, 0, 0, 255, 0, 0, 0, 255,
+  ]);
+  expect(map.writeCanvasLegend()).toEqual(pixels);
+});
