@@ -1,5 +1,13 @@
-import type { MaterialXImage } from "./materialx.js";
 import { modelError } from "./model-package.js";
+
+/** A MaterialX image resolved against the containing document, with its authored color space and UV set. */
+export interface MaterialXImage {
+  readonly url: string;
+  readonly colorSpace?: string;
+  readonly texCoord: 0 | 1;
+  /** Reads the embedded image from a .mtlx.zip package; absent for external image URLs. */
+  readonly readBytes?: () => Promise<Uint8Array>;
+}
 
 const ports = {
   add: ["in1", "in2"],

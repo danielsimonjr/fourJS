@@ -1,6 +1,7 @@
 import {
   materialXSampleOperation,
   type MaterialXExpression,
+  type MaterialXImage,
 } from "./materialx-expression.js";
 import { materialXChannel, materialXRouting } from "./materialx-routing.js";
 import { materialXVector } from "./materialx-vector.js";
@@ -14,14 +15,8 @@ import {
 } from "./mesh-loader-support.js";
 import { ModelBudget, modelError, visitModelXml } from "./model-package.js";
 
-/** A MaterialX image resolved against the containing document, with its authored color space and UV set. */
-export interface MaterialXImage {
-  readonly url: string;
-  readonly colorSpace?: string;
-  readonly texCoord: 0 | 1;
-  /** Reads the embedded image from a .mtlx.zip package; absent for external image URLs. */
-  readonly readBytes?: () => Promise<Uint8Array>;
-}
+export type { MaterialXImage } from "./materialx-expression.js";
+
 /** A named MaterialX surface with its authored constant-valued inputs in linear space. */
 export interface MaterialXSurface {
   readonly name: string;
