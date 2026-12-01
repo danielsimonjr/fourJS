@@ -116,9 +116,8 @@ jobs:
     name: Deploy to Pages
     needs: build
     runs-on: ubuntu-latest
-    # A Pages deploy is a single upload-and-activate step; it has no test tier to be slow in.
-    # Bounded so a Pages API stall fails fast instead of holding a runner to the 6-hour ceiling.
-    timeout-minutes: 10
+    # Activation retains its ten-minute limit; optional cache work happens after the site is live.
+    timeout-minutes: 16
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -126,3 +125,52 @@ jobs:
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v5
+        timeout-minutes: 10
+
+      - name: Identify the default-branch Playwright font cache
+        id: font_seed
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.deployment.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 1
+        run: |
+          source /etc/os-release
+          echo "image=${VERSION_CODENAME}-${ImageVersion}" >> "$GITHUB_OUTPUT"
+
+      - name: Look up Playwright font archives
+        id: font_cache
+        if: steps.font_seed.outputs.image != ''
+        continue-on-error: true
+        timeout-minutes: 1
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/playwright-apt
+          key: playwright-fonts-v1-${{ runner.arch }}-${{ steps.font_seed.outputs.image }}-seed
+          lookup-only: true
+
+      - name: Download the four frequently retried Ubuntu font archives
+        id: font_download
+        if: steps.font_cache.outcome == 'success' && steps.font_cache.outputs.cache-primary-key != '' && steps.font_cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        timeout-minutes: 2
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/playwright-apt"
+          cd "$RUNNER_TEMP/playwright-apt"
+          fonts=(fonts-ipafont-gothic fonts-freefont-ttf fonts-unifont fonts-wqy-zenhei)
+          sudo apt-get -o APT::Update::Error-Mode=any update
+          apt-get download "${fonts[@]}"
+          shopt -s nullglob
+          for font in "${fonts[@]}"; do
+            archives=("${font}"_*.deb)
+            [[ ${#archives[@]} == 1 && -s ${archives[0]} ]]
+          done
+          echo 'complete=true' >> "$GITHUB_OUTPUT"
+
+      - name: Save the default-branch Playwright font archives
+        if: steps.font_download.outcome == 'success' && steps.font_download.outputs.complete == 'true'
+        continue-on-error: true
+        timeout-minutes: 1
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/playwright-apt
+          key: ${{ steps.font_cache.outputs.cache-primary-key }}
