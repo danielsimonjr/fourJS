@@ -255,15 +255,17 @@ async function probe(
         rotateUV(coord, gate, vec2(0.375, 0.5)),
         spherizeUV(coord, gate.mul(8)),
       );
-    if (runtimeSelect === "atlas")
+    if (runtimeSelect === "atlas") {
+      // r187's declaration leaves the SpriteSheetUV return type unparameterized.
+      const sheet = (
+        grid: Parameters<typeof spritesheetUV>[0],
+        frame: Parameters<typeof spritesheetUV>[2],
+      ) => spritesheetUV(grid, coord, frame) as THREE.Node<"vec2">;
       mat.fragmentNode = vec4(
-        spritesheetUV(
-          vec2(3, 2),
-          coord,
-          gate.mul(6).add(uv().x.mul(5)).sub(1.25),
-        ),
-        spritesheetUV(vec2(2, 3), coord, gate.mul(3)),
+        sheet(vec2(3, 2), gate.mul(6).add(uv().x.mul(5)).sub(1.25)),
+        sheet(vec2(2, 3), gate.mul(3)),
       );
+    }
     if (runtimeSelect === "equirect") {
       const dir = equirectDirection(coord);
       mat.fragmentNode = vec4(equirectUV(dir), dir.xy.mul(0.5).add(0.5));
