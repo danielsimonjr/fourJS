@@ -22,6 +22,10 @@ on:
 
 jobs:
   ci:
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
     uses: ./.github/workflows/verify-release.yml
     # The default single pending slot keeps the newest waiting push. An active
     # verification finishes normally; dispatches and retries have independent groups.
