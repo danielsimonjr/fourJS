@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-01 — Integer texture previews
+
+- Preview signed and unsigned RGBA data in TextureInspector on WebGL2 and WebGPU. On WebGPU, single-channel unsigned storage textures display in grayscale after compute writes.
+
 ### 2026-12-01 — MaterialX image arithmetic
 
 - Render unlit materials that combine image samples from primary and secondary UVs through arithmetic, vector operations and channel routing.

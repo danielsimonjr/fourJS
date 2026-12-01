@@ -72,7 +72,11 @@ textures.remove("Material / Albedo");
 textures.dispose();
 ```
 
-The renderer needs node-material sampling and screen output effects. Register `registerNodeMaterialPipeline()` and `registerEffectPipeline()` for WebGL2, or `registerWebgpuNodeMaterialPipeline()` for WebGPU. The viewer owns its preview resources. Source textures, rendering contexts and scene targets remain application-owned. Integer data, cube faces, array layers and volume slices require other visualization paths. [Renderer pixel comparisons](../../tests/browser/fixtures/inspector-texture-check.ts) · [Selection and resource lifetime tests](../../packages/fourjs/tests/inspector-textures.test.ts)
+The renderer needs node-material sampling and screen output effects. Register `registerNodeMaterialPipeline()` and `registerEffectPipeline()` for WebGL2, or `registerWebgpuNodeMaterialPipeline()` for WebGPU. The viewer owns its preview resources. Source textures, rendering contexts and scene targets remain application-owned.
+
+To inspect integer data, register a 2D `rgba8sint` or `rgba8uint` texture with `add(name, texture)` and select its name. Use nearest filtering. After editing the texture bytes, call `texture.markDirty()` and `await textures.refresh()`. RGB channels use their integer values directly, so zero and negative components display black and values of one or greater reach full intensity.
+
+WebGPU also accepts a single-channel `r32uint` storage texture from `renderer.createStorageTexture()`. Register it with `add()` and call `refresh()` after a compute pass writes to it. Its red channel displays in grayscale. The display does not show exact integer values. Cube faces, array layers and volume slices require other visualization paths. [Renderer pixel comparisons](../../tests/browser/fixtures/inspector-texture-check.ts) · [Selection and resource lifetime tests](../../packages/fourjs/tests/inspector-textures.test.ts)
 
 To inspect a screen shader, pass its graph effect and a source color attachment. Each refresh evaluates the graph at the current source resolution with its current uniforms. The inspector owns the intermediate target and releases it when the entry is replaced or removed.
 
