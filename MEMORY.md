@@ -10,8 +10,6 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
-- 2026-12-01 — Debug joint overlays read live adapter-local anchors. Captured force arrows use submitted linear force commands and the application points for the last completed step.
-
 - The repository is **fully implemented** (implementation plan complete 2026-08-02; this
   bullet said "scaffold only" until 2026-08-05 — it predated Phase 0): 24 packages build,
   test (~3,000 unit + suites + browser/visual), and lint, with ≥95% coverage gates. One
@@ -31,6 +29,8 @@ readable; never delete the pointer itself.
 - All 24 packages under `packages/` are `@fourjs/`-scoped; `four` is the umbrella package.
   Layering: stable `@fourjs/physics` API above solver adapters; backend-independent `@fourjs/render`
   above `render-*` backends; the logical scene never depends on a concrete backend.
+
+- 2026-12-01 — Debug joint overlays read live adapter-local anchors. Captured force arrows use submitted linear force commands and the application points for the last completed step.
 
 ## Decisions
 
