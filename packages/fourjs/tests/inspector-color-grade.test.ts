@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import {
   INSPECTOR_GRADE_PRESETS,
   ParameterInspector,
@@ -402,4 +402,149 @@ it("selects editable preset stages, marks edits custom and restores a fresh neut
   expect(grade.preset).toBeUndefined();
   grade.dispose();
   expect(() => grade.applyPreset("Cyberpunk Neon")).toThrow(/disposed/);
+});
+
+it("exports the current grade and surfaces unavailable file encoders", async () => {
+  const host = new Element();
+  const inspector = new ColorGradingInspector(
+    host,
+    [{ kind: "brightness", params: { brightness: 0.25 } }],
+    2,
+  );
+  const cube = inspector.exportCube("Custom grade");
+  expect(cube.split("\n").slice(0, 5)).toEqual([
+    'TITLE "Custom grade"',
+    "LUT_3D_SIZE 2",
+    "",
+    "0.250000 0.250000 0.250000",
+    "1.000000 0.250000 0.250000",
+  ]);
+  for (const invalid of ['a"b', "a\nb", "a\rb"])
+    expect(() => inspector.exportCube(invalid)).toThrow(RangeError);
+  const doc = host.ownerDocument;
+  const create = doc.createElement;
+  let clicked = false;
+  let pixels = new Uint8ClampedArray(0);
+  let blob: Blob | null = new Blob(["PNG"], { type: "image/png" });
+  const canvas = Object.assign(new Element("canvas"), {
+    getContext: () => ({
+      createImageData: (width: number, height: number) => ({
+        data: (pixels = new Uint8ClampedArray(4 * width * height)),
+      }),
+      putImageData() {},
+    }),
+    toBlob: (respond: (value: Blob | null) => void) => respond(blob),
+  });
+  const anchor = Object.assign(new Element("a"), {
+    click: () => {
+      clicked = true;
+    },
+  });
+  // All child nodes in the mounted panel share the editor's document.
+  const panelDoc = host.children[0].ownerDocument;
+  panelDoc.createElement = (tag: string) =>
+    tag === "canvas" ? canvas : tag === "a" ? anchor : create(tag);
+  expect(await inspector.exportPng()).toBe(blob);
+  expect(Array.from(pixels.slice(0, 12))).toEqual([
+    64, 64, 64, 255, 255, 64, 64, 255, 64, 64, 255, 255,
+  ]);
+  host.click("Save CUBE");
+  expect(clicked).toBe(true);
+  expect(anchor.attributes.get("download")).toBe("Color Grade_2x2.cube");
+  host.click("Save PNG");
+  await vi.waitFor(() =>
+    expect(anchor.attributes.get("download")).toBe("Color Grade_2x2.png"),
+  );
+  blob = null;
+  await expect(inspector.exportPng()).rejects.toThrow(/encode/);
+  host.click("Save PNG");
+  await vi.waitFor(() =>
+    expect(host.find("output").textContent).toMatch(/encode/),
+  );
+  panelDoc.createElement = () =>
+    Object.assign(new Element("canvas"), { getContext: () => null });
+  await expect(inspector.exportPng()).rejects.toThrow(/2D canvas/);
+  inspector.dispose();
+});
+
+const swappedCube = [
+  'TITLE "Blue and red"',
+  "LUT_3D_SIZE 2",
+  "DOMAIN_MIN 0 0 0",
+  "DOMAIN_MAX 2 1 1",
+  "0 0 0",
+  "0 0 1",
+  "0 1 0",
+  "0 1 1",
+  "1 0 0",
+  "1 0 1",
+  "1 1 0",
+  "1 1 1",
+].join("\n");
+it("mixes imported LUT domains, retains the table when resetting and rejects malformed imports atomically", () => {
+  const host = new Element(),
+    inspector = new ColorGradingInspector(host, [], 3);
+  inspector.importCube(swappedCube, 0.5);
+  expect(sample(inspector, 2, 1, 0)).toEqual([0.5, 0.5, 0.25]);
+  const panel = host.find("summary", "Blue and red").parent!;
+  panel.click("Reset stage");
+  expect(inspector.stages).toEqual([
+    { kind: "cube", enabled: true, params: { weight: 1 }, cube: swappedCube },
+  ]);
+  expect(sample(inspector, 2, 1, 0)).toEqual([0, 0.5, 0.5]);
+  const version = inspector.effect.textures.lut.version;
+  expect(() => inspector.importCube("no table")).toThrow();
+  expect(() => inspector.importCube(swappedCube, 2)).toThrow();
+  expect(() => inspector.setStages([{ kind: "cube" }])).toThrow(/contents/);
+  expect(() =>
+    inspector.setStages([{ kind: "lift", cube: swappedCube }]),
+  ).toThrow(/imported/);
+  expect(inspector.effect.textures.lut.version).toBe(version);
+  inspector.setStages([
+    { kind: "cube", cube: swappedCube, params: { weight: 0 } },
+  ]);
+  expect(sample(inspector, 2, 1, 0)).toEqual([1, 0.5, 0]);
+  inspector.dispose();
+  expect(() => inspector.importCube(swappedCube)).toThrow(/disposed/);
+});
+
+it("uses the latest picked CUBE and ignores pending reads after disposal", async () => {
+  const host = new Element(),
+    inspector = new ColorGradingInspector(host, [], 2);
+  const input = host.find("label", "Import CUBE").find("input") as Element & {
+    files?: ArrayLike<{ size: number; text(): Promise<string> }>;
+  };
+  const choose = (file?: { size: number; text(): Promise<string> }) => {
+    input.files = file ? [file] : [];
+    input.dispatchEvent(new Event("change"));
+  };
+  choose();
+  choose({ size: 100_000_000, text: () => Promise.resolve("") });
+  expect(host.find("output").textContent).toMatch(/size limit/);
+  let complete!: (value: string) => void;
+  choose({
+    size: 10,
+    text: () =>
+      new Promise((resolve) => {
+        complete = resolve;
+      }),
+  });
+  choose(new Blob([swappedCube]));
+  await vi.waitFor(() => expect(inspector.stages).toHaveLength(1));
+  complete("malformed old file");
+  await Promise.resolve();
+  expect(host.find("output").textContent).toBe("");
+  choose(new Blob(["bad cube"]));
+  await vi.waitFor(() => expect(host.find("output").textContent).not.toBe(""));
+  choose({
+    size: 10,
+    text: () =>
+      new Promise((resolve) => {
+        complete = resolve;
+      }),
+  });
+  inspector.dispose();
+  complete(swappedCube);
+  await Promise.resolve();
+  expect(inspector.stages).toHaveLength(1);
 });

@@ -1,4 +1,15 @@
+import {
+  DEFAULT_MAXIMUM_BYTES,
+  parseCubeLut,
+  sampleCubeLut,
+  type CubeLut,
+} from "@fourjs/assets";
 import { hsvToRGB, rgbToHSV, type ColorRGB } from "@fourjs/math";
+import {
+  gradeCube,
+  gradePng,
+  saveGradeFile,
+} from "./inspector-grade-export.js";
 import { ColorLutEffect } from "@fourjs/render";
 import {
   ParameterInspector,
@@ -65,6 +76,10 @@ const definitions = {
     label: "Vibrance",
     fields: [field("vibrance", "Vibrance", -1, 1, 0.01)],
   },
+  cube: {
+    label: "Imported LUT",
+    fields: [field("weight", "Mix weight", 0, 1, 0.01, 1)],
+  },
   lift: { label: "Lift", fields: wheel },
   gamma: { label: "Gamma", fields: wheel },
   gain: { label: "Gain", fields: wheel },
@@ -77,6 +92,8 @@ export type InspectorGradeOperation = keyof typeof definitions;
 /** One enabled or bypassed grading stage. Field names correspond to its controls. */
 export interface InspectorGradeStage {
   readonly kind: InspectorGradeOperation;
+  /** Original CUBE file contents for an imported table. */
+  readonly cube?: string;
   readonly enabled?: boolean;
   readonly params?: Readonly<Record<string, number>>;
   /** Only a curves stage accepts channel control points. */
@@ -87,6 +104,8 @@ interface Stage {
   kind: InspectorGradeOperation;
   enabled: boolean;
   params: Record<string, number>;
+  cube?: string;
+  table?: CubeLut;
   curves?: EditableGradeCurves;
 }
 function prepare(input: InspectorGradeStage): Stage {
@@ -105,6 +124,19 @@ function prepare(input: InspectorGradeStage): Stage {
   }
   if (input.curves && input.kind !== "curves")
     throw new RangeError("Only a curves stage accepts curve points.");
+  if (input.kind === "cube") {
+    if (typeof input.cube !== "string")
+      throw new RangeError("An imported grade needs CUBE file contents.");
+    return {
+      kind: input.kind,
+      enabled: input.enabled ?? true,
+      params,
+      cube: input.cube,
+      table: parseCubeLut(input.cube),
+    };
+  }
+  if (input.cube !== undefined)
+    throw new RangeError("Only an imported grade accepts CUBE contents.");
   return {
     kind: input.kind,
     enabled: input.enabled ?? true,
@@ -114,8 +146,16 @@ function prepare(input: InspectorGradeStage): Stage {
 }
 type Transform = (rgb: ColorRGB) => void;
 const clamp = (v: number) => Math.min(1, Math.max(0, v));
-function transform({ kind, params: p, curves }: Stage): Transform {
+function transform({ kind, params: p, curves, table }: Stage): Transform {
   if (curves) return gradeCurveTransform(curves);
+  if (table) {
+    const color = new Float32Array(3);
+    return (rgb) => {
+      sampleCubeLut(table, rgb, color);
+      for (let channel = 0; channel < 3; channel++)
+        rgb[channel] += (color[channel] - rgb[channel]) * p.weight;
+    };
+  }
   if (kind === "whiteBalance")
     return (c) => {
       c[0] += p.temperature / 1000;
@@ -173,10 +213,12 @@ function writeTable(
     .filter(
       (s) =>
         s.enabled &&
-        (s.curves !== undefined ||
-          definitions[s.kind].fields.some(
-            (f) => s.params[f.key] !== f.initial,
-          )),
+        (s.table
+          ? s.params.weight !== 0
+          : s.curves !== undefined ||
+            definitions[s.kind].fields.some(
+              (f) => s.params[f.key] !== f.initial,
+            )),
     )
     .map(transform);
   let offset = 0;
@@ -201,6 +243,29 @@ export class ColorGradingInspector {
   #data: Float32Array;
   #scratch: Float32Array;
   readonly #root: ParameterElement;
+  readonly #fileStatus: ParameterElement;
+  readonly #filePicker: ParameterElement;
+  readonly #fileInput: ParameterElement & { files?: ArrayLike<Blob> | null };
+  #selection = 0;
+  readonly #readFile = () => {
+    void this.#loadFile();
+  };
+  async #loadFile() {
+    const request = ++this.#selection;
+    const file = this.#fileInput.files?.[0];
+    if (!file) return;
+    this.#fileInput.value = "";
+    this.#fileStatus.textContent = "";
+    try {
+      if (file.size > DEFAULT_MAXIMUM_BYTES)
+        throw new RangeError("CUBE file exceeds the asset size limit.");
+      const text = await file.text();
+      if (request === this.#selection) this.importCube(text);
+    } catch (error) {
+      if (request === this.#selection)
+        this.#fileStatus.textContent = String(error);
+    }
+  }
   readonly #panels: ParameterInspector[] = [];
   #stages: Stage[];
   readonly #curveChannels = new Map<number, InspectorCurveChannel>();
@@ -231,15 +296,25 @@ export class ColorGradingInspector {
     this.#root = host.ownerDocument.createElement("section");
     this.#root.setAttribute("aria-label", "Color grading");
     host.append(this.#root);
+    this.#fileStatus = host.ownerDocument.createElement("output");
+    this.#fileStatus.setAttribute("aria-live", "polite");
+    this.#filePicker = host.ownerDocument.createElement("label");
+    this.#filePicker.textContent = "Import CUBE";
+    this.#fileInput = host.ownerDocument.createElement("input");
+    this.#fileInput.setAttribute("type", "file");
+    this.#fileInput.setAttribute("accept", ".cube");
+    this.#fileInput.addEventListener("change", this.#readFile);
+    this.#filePicker.append(this.#fileInput);
     this.#controls();
   }
   /** Current grading configuration in application order. */
   get stages(): readonly InspectorGradeStage[] {
-    return this.#stages.map(({ kind, enabled, params, curves }) => ({
+    return this.#stages.map(({ kind, enabled, params, curves, cube }) => ({
       kind,
       enabled,
       params: { ...params },
       ...(curves && { curves: copyGradeCurves(curves) }),
+      ...(cube !== undefined && { cube }),
     }));
   }
   /** Returns an independent red-fastest table suitable for saving or creating another effect. */
@@ -251,24 +326,40 @@ export class ColorGradingInspector {
       domainMax: [1, 1, 1] as const,
     };
   }
+  /** Appends a CUBE table, including its input domain, as a live mixable stage. */
+  importCube(text: string, weight = 1): void {
+    if (this.#disposed) throw new Error("Color grading inspector is disposed.");
+    this.#replace([
+      ...this.#stages,
+      prepare({ kind: "cube", cube: text, params: { weight } }),
+    ]);
+  }
+  /** Exports the active stages as a six-decimal Adobe CUBE table. */
+  exportCube(title = "Color Grade"): string {
+    return gradeCube({ size: this.size, rgb: this.#data }, title);
+  }
+  /** Exports a lossless horizontal PNG strip of the current 8-bit grade. */
+  exportPng(): Promise<Blob> {
+    return gradePng(
+      { size: this.size, rgb: this.#data },
+      this.#root.ownerDocument,
+    );
+  }
   /** Replaces all grading operations and their controls after validating the complete configuration. */
   setStages(stages: readonly InspectorGradeStage[]): void {
-    this.#replace(stages);
+    this.#replace(stages.map(prepare));
   }
   /** Apply a fresh copy of a built-in look. Selecting neutral restores the default grading order. */
   applyPreset(name: InspectorGradePreset): void {
-    this.#replace(presetStages(name), name);
+    this.#replace(presetStages(name).map(prepare), name);
   }
   /** The active built-in look, or undefined after any manual stage edit. */
   get preset(): InspectorGradePreset | undefined {
     return this.#preset;
   }
-  #replace(
-    stages: readonly InspectorGradeStage[],
-    name?: InspectorGradePreset,
-  ) {
+  #replace(stages: Stage[], name?: InspectorGradePreset) {
     if (this.#disposed) throw new Error("Color grading inspector is disposed.");
-    this.#apply(stages.map(prepare));
+    this.#apply(stages);
     this.#preset = name;
     this.#curveChannels.clear();
     this.#controls();
@@ -289,13 +380,14 @@ export class ColorGradingInspector {
   #controls() {
     for (const panel of this.#panels) panel.dispose();
     this.#panels.length = 0;
+    this.#filePicker.remove();
+    this.#fileStatus.remove();
     const tools = new ParameterInspector(this.#root, "Color grading");
     this.#panels.push(tools);
     const kinds = new Map(
-      Object.entries(definitions).map(([key, def]) => [
-        def.label,
-        key as InspectorGradeOperation,
-      ]),
+      Object.entries(definitions)
+        .filter(([key]) => key !== "cube")
+        .map(([key, def]) => [def.label, key as InspectorGradeOperation]),
     );
     tools.addChoice(
       "Operation",
@@ -306,8 +398,14 @@ export class ColorGradingInspector {
       },
     );
     tools.addAction("Add stage", () =>
-      this.setStages([...this.#stages, { kind: this.#newKind }]),
+      this.#replace([...this.#stages, prepare({ kind: this.#newKind })]),
     );
+    tools.addAction("Save CUBE", () => {
+      void this.#save("cube");
+    });
+    tools.addAction("Save PNG", () => {
+      void this.#save("png");
+    });
     const presets = new Map<string, InspectorGradePreset | undefined>([
       ["Custom", undefined],
     ]);
@@ -324,7 +422,10 @@ export class ColorGradingInspector {
     tools.addAction("Reset grade", () => this.applyPreset("Neutral (Default)"));
     this.#stages.forEach((stage, i) => {
       const def = definitions[stage.kind],
-        panel = new ParameterInspector(this.#root, def.label);
+        panel = new ParameterInspector(
+          this.#root,
+          stage.table?.title || def.label,
+        );
       this.#panels.push(panel);
       panel.addBoolean(
         "Enabled",
@@ -367,27 +468,50 @@ export class ColorGradingInspector {
       const move = (j: number) => {
         const next = this.#stages.slice();
         [next[i], next[j]] = [next[j], next[i]];
-        this.setStages(next);
+        this.#replace(next);
       };
       if (i > 0) panel.addAction("Move up", () => move(i - 1));
       if (i + 1 < this.#stages.length)
         panel.addAction("Move down", () => move(i + 1));
       panel.addAction("Reset stage", () =>
-        this.setStages(
+        this.#replace(
           this.#stages.map((s, j) =>
-            j === i ? { kind: s.kind, enabled: s.enabled } : s,
+            j !== i
+              ? s
+              : s.table
+                ? { ...s, params: { weight: 1 } }
+                : prepare({ kind: s.kind, enabled: s.enabled }),
           ),
         ),
       );
       panel.addAction("Remove stage", () =>
-        this.setStages(this.#stages.filter((_, j) => i !== j)),
+        this.#replace(this.#stages.filter((_, j) => i !== j)),
       );
     });
+    this.#root.append(this.#filePicker, this.#fileStatus);
+  }
+  async #save(format: "cube" | "png") {
+    this.#fileStatus.textContent = "";
+    try {
+      const file =
+        format === "png"
+          ? await this.exportPng()
+          : new Blob([this.exportCube()], { type: "text/plain" });
+      saveGradeFile(
+        this.#root.ownerDocument,
+        file,
+        `Color Grade_${this.size}x${this.size}.${format}`,
+      );
+    } catch (error) {
+      this.#fileStatus.textContent = String(error);
+    }
   }
   /** Releases the editor's LUT and removes its controls. */
   dispose(): void {
     if (this.#disposed) return;
     this.#disposed = true;
+    this.#selection++;
+    this.#fileInput.removeEventListener("change", this.#readFile);
     for (const panel of this.#panels) panel.dispose();
     this.#panels.length = 0;
     this.effect.dispose();

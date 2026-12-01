@@ -135,7 +135,7 @@ renderer.renderEffect({
 });
 ```
 
-The default table has 32 samples per axis. Pass a third constructor argument from 2 to 64 to choose a different resolution. `grade.exportLut()` returns a copy of the floating-point RGB samples in red-fastest order and the input domain. Dispose the editor when the application finishes using the effect. Imported LUT stages and graphical wheel controls remain open. [WebGL2 and WebGPU comparisons](../../tests/browser/fixtures/inspector-grading-check.ts)
+The default table has 32 samples per axis. Pass a third constructor argument from 2 to 64 to choose a different resolution. `grade.exportLut()` returns a copy of the floating-point RGB samples in red-fastest order and the input domain. Dispose the editor when the application finishes using the effect. Graphical wheel controls remain open. [WebGL2 and WebGPU comparisons](../../tests/browser/fixtures/inspector-grading-check.ts)
 
 ### Built-in grading presets
 
@@ -146,3 +146,7 @@ Use the Preset menu or call `grade.applyPreset("Vintage Warm Film")`. The six av
 Add a `{ kind: "curves", curves: { rgb, red, green, blue } }` stage to the color grading inspector. Each optional channel contains control points such as `[{ x: 0, y: 0 }, { x: 0.4, y: 0.6 }, { x: 1, y: 1 }]`. Supply normalized coordinates in strictly increasing input order. The master curve runs before the separate color channels. The cubic interpolation uses neighboring slopes and holds the nearest endpoint outside its input range.
 
 Select a channel to see its curve. Click the plot to add a point, drag it to change the grade, or double-click an interior point to remove it. Delete and Backspace remove the selected interior point, and Escape restores the state at the beginning of the last drag. The first and last knots move vertically on the plot. Numeric fields and sliders provide precise input and output coordinates. Add point inserts a knot in the widest input interval. Removing a point, resetting the stage or changing its order updates the bound LUT. [Reference curves](https://github.com/mrdoob/three.js/blob/r187/examples/jsm/inspector/extensions/color-grading/modules/CurvesModule.js) · [GPU comparison](../../tests/browser/fixtures/inspector-grading-page.mjs)
+
+Choose **Save CUBE** to download the current table as a six-decimal text file or **Save PNG** for an 8-bit strip of blue slices. The PNG is `size²` pixels wide and `size` pixels high. Applications can supply their own save dialog using `grade.exportCube("My grade")` or `await grade.exportPng()`. Both formats round-trip through the native LUT loaders. [File download and r187 export comparisons](../../tests/browser/inspector-grade-files.spec.ts)
+
+Choose **Import CUBE** to append a lookup table, then use **Mix weight** to blend between the incoming color and the imported result. The stage honors the file’s input domain, participates in reordering and bypass, and retains its table when reset. Call `grade.importCube(text, weight)` to load the same stage programmatically. Fractional input coordinates use trilinear interpolation. [File import and r187 GPU comparisons](../../tests/browser/fixtures/inspector-import-grade-check.ts)
