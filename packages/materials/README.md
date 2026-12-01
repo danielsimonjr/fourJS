@@ -402,3 +402,15 @@ For reflections inside a box-shaped room, pass a world-space ray, the full box s
 Use `shaderMeshPositions` with the current model-view transform to supply `points.view.swizzle("z").negate()` as forward camera depth and `points.world.swizzle("y")` as world height. The range, exponential-density and exponential-height factors can feed any graph expression. The height factor vanishes at and above the threshold, and rises as either camera depth or distance below the threshold grows. `shaderFog(builder, outputRGBA, fogRGB, factor)` mixes linear color and preserves the output alpha.
 
 For MaterialX shader graphs, `materialXAtan2(builder, y, x)` takes Y first. `materialXSafePower` and `materialXContrast` use the first component of their primary input as r187 does. `materialXSmoothstep` steps at the high edge when bounds coincide or are reversed. `materialXConditional` accepts the `ifgreater`, `ifgreatereq` and `ifequal` operators. `materialXSeparate` reads a numbered component or an output name such as `outg`. Imported float, vector and color graphs use the same operations with typed MaterialX ports.
+
+### MaterialX procedural noise
+
+Use `materialXPerlin(builder, point, { channels: 3 })` for signed gradient color or `materialXCell(builder, point, 3)` for one repeatable RGB value per integer cell. Both accept a `vec2` or `vec3` expression and default to UV coordinates. Perlin accepts amplitude and pivot expressions. A fourth channel samples an offset lattice.
+
+`materialXFractal(builder, point, { channels, octaves, lacunarity, diminish, amplitude })` sums signed gradient noise. Scalar `vec2` input selects the planar field. A `vec3` selects the volume field. Vector outputs use volume noise, with planar coordinates promoted to zero depth. Amplitude starts at one, diminishes each octave, and the final result uses the supplied amplitude. Each sample evaluates at most 32 octaves.
+
+`materialXWorley(builder, point, { channels, jitter, style, metric })` returns the nearest feature distances. Metric 0 gives Euclidean distance, 1 squared Euclidean, 2 Manhattan, and 3 Chebyshev. Scalar distance uses Euclidean. For three channels, style 1 returns the winning cell color. For a scalar it returns the winning cell value. Choose a `vec2` to search nine planar neighbors or a `vec3` to search 27. A zero depth still selects the volume.
+
+`materialXUnifiedNoise(builder, mode, point, options)` combines coordinate frequency and offset, jitter, color range and optional clamping. Modes 0 through 3 select Perlin, cell, Worley and fractal noise. The mode may be a live scalar expression. Supply a numeric mode to build only that field. The input coordinates, frequency, offset, jitter and output interval can vary per fragment. These functions also support vertex displacement and saved graphs.
+
+The raster checks compare native WebGL2 and WebGPU output with r187 and an independent numeric evaluator. RGB and RGBA fractal fields use the r187 WebGPU reference for both native renderers. The r187 RGBA fragment shader can exhaust SwiftShader during WebGL2 compilation.

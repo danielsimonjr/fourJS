@@ -283,6 +283,13 @@ export type ShaderNode =
       readonly bias?: ShaderNodeId;
       readonly grad?: readonly [ShaderNodeId, ShaderNodeId];
     }
+  | {
+      readonly kind: "materialXNoise";
+      readonly field: "perlin" | "cell" | "fractal" | "worley";
+      readonly channels: 1 | 2 | 3 | 4;
+      readonly position: ShaderNodeId;
+      readonly parameters: readonly ShaderNodeId[];
+    }
   /** Projects an object-space position and normal onto a view-oriented capture sphere. */
   | {
       readonly kind: "matcapUv";
@@ -735,6 +742,11 @@ export function forEachShaderNodeReference(
     case "directionalShadow":
       visit(node.position, "position");
       visit(node.normal, "normal");
+      return;
+    case "materialXNoise":
+      visit(node.position, "position");
+      for (const [i, id] of node.parameters.entries())
+        visit(id, "parameters", i);
       return;
     case "matcapUv":
       visit(node.position, "position");
@@ -1219,6 +1231,40 @@ function analyzeGraph(
             refuse(index, "directionalShadow inputs must be world-space vec3");
         }
         types.push("float");
+        break;
+      }
+      case "materialXNoise": {
+        requireReference(node.position, index, "noise coordinates");
+        if (types[node.position] !== "vec2" && types[node.position] !== "vec3")
+          refuse(index, "noise coordinates must be vec2 or vec3");
+        const { field, channels } = node;
+        if (
+          !["perlin", "cell", "fractal", "worley"].includes(field) ||
+          ![1, 2, 3, 4].includes(channels) ||
+          (field === "cell" && channels !== 1 && channels !== 3) ||
+          (field === "perlin" && channels === 2) ||
+          (field === "worley" && channels === 4)
+        )
+          refuse(index, "invalid noise field or channel count");
+        if (
+          field === "fractal" &&
+          channels > 1 &&
+          types[node.position] === "vec2"
+        )
+          refuse(index, "vector fractal fields require volume coordinates");
+        const parameters: readonly ShaderNodeId[] = node.parameters;
+        if (
+          !Array.isArray(node.parameters) ||
+          node.parameters.length !==
+            (field === "worley" || field === "fractal" ? 3 : 0)
+        )
+          refuse(index, "invalid noise parameters");
+        for (const id of parameters) {
+          requireReference(id, index, "noise parameter");
+          if (types[id] !== "float")
+            refuse(index, "noise parameters must be scalar");
+        }
+        types.push(channels === 1 ? "float" : `vec${channels}`);
         break;
       }
       case "matcapUv": {

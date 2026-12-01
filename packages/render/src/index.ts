@@ -858,3 +858,8 @@ export {
   ShaderInstanceBindings,
   type ShaderInstanceSource,
 } from "./shader-instance.js";
+
+export {
+  materialXNoiseSource,
+  materialXNoiseCall,
+} from "./materialx-noise-source.js";
