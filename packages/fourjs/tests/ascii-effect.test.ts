@@ -102,7 +102,7 @@ it("samples alternate top-down rows at full and reduced resolution, including th
 it("escapes monochrome HTML and leaves explicit text output unstyled", async () => {
   const target = new RenderTarget({ width: 1, height: 1 });
   const renderer = {
-    readPixels: async () => new Uint8Array([0, 0, 0, 255]).buffer,
+    readPixels: () => Promise.resolve(Uint8Array.of(0, 0, 0, 255).buffer),
   };
   const options = { characters: "<", resolution: 1 };
   expect(
