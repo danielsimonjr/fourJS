@@ -789,6 +789,10 @@ export interface GpuDevice {
   createComputePipeline?(
     descriptor: GpuComputePipelineDescriptor,
   ): GpuComputePipeline;
+  /** Compiles and validates a compute pipeline without blocking the JavaScript caller. */
+  createComputePipelineAsync?(
+    descriptor: GpuComputePipelineDescriptor,
+  ): Promise<GpuComputePipeline>;
   /** Opens a command encoder. */
   createCommandEncoder(descriptor?: {
     readonly label?: string;
