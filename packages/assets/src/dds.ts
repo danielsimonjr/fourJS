@@ -1,3 +1,9 @@
+import type { TextureBlockFormat } from "@fourjs/core";
+import {
+  blockTextureFileLoader,
+  type BlockTextureFileOptions,
+  type BlockTextureAsset,
+} from "./legacy-block-loader.js";
 import { decodeLegacySurface } from "./legacy-texture-surface.js";
 import { createTextureLoader, type TextureLoaderOptions } from "./texture.js";
 
@@ -10,7 +16,12 @@ export interface DdsTextureOptions extends Omit<
   readonly level?: number;
 }
 
-function surface(encoded: ArrayBuffer, face: number, level: number) {
+function surface(
+  encoded: ArrayBuffer,
+  face: number,
+  level: number,
+  onBlockLevel?: (face: number, level: number, data: Uint8Array) => void,
+) {
   const view = new DataView(encoded);
   const word = (offset: number) => view.getUint32(offset, true);
   if (
@@ -40,11 +51,30 @@ function surface(encoded: ArrayBuffer, face: number, level: number) {
     face >= (cube ? 6 : 1)
   )
     throw new RangeError("DDS face or mip level is out of range.");
-  const format =
+  let format =
     word(80) & 4
       ? String.fromCharCode(...new Uint8Array(encoded, 84, 4))
       : "rgb";
+  let offset = 128;
+  if (format === "DX10" && onBlockLevel) {
+    if (
+      encoded.byteLength < 148 ||
+      word(132) !== 3 ||
+      word(140) !== 1 ||
+      Boolean(word(136) & 4) !== cube
+    )
+      throw new RangeError("Expected a DX10 2D DDS image or a single cubemap.");
+    const dxgi = word(128);
+    if (dxgi !== 95 && dxgi !== 96)
+      throw new RangeError("Unsupported DX10 block format.");
+    format = dxgi === 95 ? "BC6HU" : "BC6HS";
+    offset = 148;
+  }
   const raw = format === "rgb";
+  if (onBlockLevel && (raw || width % 4 || height % 4))
+    throw new RangeError(
+      "Native DDS block textures require block-aligned dimensions and compressed data.",
+    );
   const pixelBytes = word(88) / 8;
   const redFirst = word(92) === 255;
   if (raw) {
@@ -59,11 +89,12 @@ function surface(encoded: ArrayBuffer, face: number, level: number) {
       ![0, 0xff000000].includes(word(104))
     )
       throw new RangeError("Unsupported DDS channel masks.");
-  } else if (!["DXT1", "DXT3", "DXT5", "ETC1"].includes(format))
+  } else if (
+    !["DXT1", "DXT3", "DXT5", "ETC1", "BC6HU", "BC6HS"].includes(format)
+  )
     throw new RangeError("Unsupported DDS block format.");
   const blockBytes = format === "DXT1" || format === "ETC1" ? 8 : 16;
-  let offset = 128,
-    selected = 0,
+  let selected = 0,
     stride = 0,
     w = 0,
     h = 0;
@@ -84,14 +115,17 @@ function surface(encoded: ArrayBuffer, face: number, level: number) {
         w = x;
         h = y;
       }
-      offset += pitch * (raw ? y : Math.ceil(y / 4));
-      if (offset > encoded.byteLength)
+      const size = pitch * (raw ? y : Math.ceil(y / 4));
+      if (size > encoded.byteLength - offset)
         throw new RangeError("Truncated DDS surface.");
+      onBlockLevel?.(f, m, new Uint8Array(encoded, offset, size));
+      offset += size;
       x = Math.max(1, Math.floor(x / 2));
       y = Math.max(1, Math.floor(y / 2));
     }
   }
   return {
+    cube,
     width: w,
     height: h,
     offset: selected,
@@ -117,4 +151,53 @@ export function createDdsTextureLoader(options: DdsTextureOptions = {}) {
     decode: (encoded) =>
       decodeLegacySurface(encoded, surface(encoded, face, level)),
   });
+}
+
+const nativeBlocks: Readonly<Record<string, TextureBlockFormat>> = {
+  DXT1: "bc1-rgba-unorm",
+  DXT3: "bc2-rgba-unorm",
+  DXT5: "bc3-rgba-unorm",
+  ETC1: "etc2-rgb8unorm",
+  BC6HU: "bc6h-rgb-ufloat",
+  BC6HS: "bc6h-rgb-float",
+};
+
+/** Preserves authored DDS blocks for direct upload. Omit face to retain a complete cube. */
+export function createDdsBlockLoader(
+  options: BlockTextureFileOptions & { colorSpace?: "linear" | "srgb" } = {},
+) {
+  const colorSpace = options.colorSpace ?? "linear";
+  return blockTextureFileLoader<BlockTextureAsset>(
+    "dds-block",
+    options,
+    (encoded, face, mipmaps) => {
+      const slices: Uint8Array[][] = [];
+      const {
+        width,
+        height,
+        format: fourCC,
+        cube,
+      } = surface(encoded, face ?? 0, 0, (f, m, bytes) => {
+        if ((face === undefined || f === face) && (!m || mipmaps))
+          (slices[m] ??= []).push(bytes);
+      });
+      const format = nativeBlocks[fourCC];
+      if (fourCC.startsWith("BC6H") && colorSpace !== "linear")
+        throw new RangeError("Unsupported DDS block format or color space.");
+      const levels = slices.map((parts) => {
+        if (parts.length === 1) return parts[0];
+        const data = new Uint8Array(parts[0].length * parts.length);
+        parts.forEach((part, index) => data.set(part, index * part.length));
+        return data;
+      });
+      return {
+        width,
+        height,
+        format,
+        dimension: cube && face === undefined ? "cube" : "2d",
+        levels,
+        colorSpace,
+      };
+    },
+  );
 }
