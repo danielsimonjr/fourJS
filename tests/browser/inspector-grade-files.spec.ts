@@ -45,4 +45,25 @@ test("exports CUBE and PNG files, round-trips every texel and downloads each fro
       expect(bytes.toString("utf8")).toBe(comparison.defaultCube);
     else expect(Array.from(bytes)).toEqual(comparison.pngBytes);
   }
+  const [project] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "Save grade project" }).click(),
+  ]);
+  expect(project.suggestedFilename()).toBe("Color Grade_5x5.json");
+  const bytes = await readFile(await project.path());
+  const read = () =>
+    page.evaluate(() =>
+      (
+        window as unknown as { savedGradeProject(): string }
+      ).savedGradeProject(),
+    );
+  expect(bytes.toString()).toBe(await read());
+  await page.getByRole("button", { name: "Reset grade", exact: true }).click();
+  expect(await read()).not.toBe(bytes.toString());
+  await page.getByLabel("Open grade project").setInputFiles({
+    name: "grade.json",
+    mimeType: "application/json",
+    buffer: bytes,
+  });
+  await expect.poll(read).toBe(bytes.toString());
 });

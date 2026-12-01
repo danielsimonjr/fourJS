@@ -11,7 +11,13 @@ import {
   gradePng,
   saveGradeFile,
 } from "./inspector-grade-export.js";
-import { ColorLutEffect } from "@fourjs/render";
+import { ColorLutEffect, type OutputTransformEffect } from "@fourjs/render";
+import {
+  readGradeProject,
+  writeGradeProject,
+  toneChoices,
+  type InspectorToneMapping,
+} from "./inspector-grade-project.js";
 import {
   ParameterInspector,
   type ParameterElement,
@@ -245,27 +251,42 @@ export class ColorGradingInspector {
   #scratch: Float32Array;
   readonly #root: ParameterElement;
   readonly #fileStatus: ParameterElement;
-  readonly #filePicker: ParameterElement;
-  readonly #fileInput: ParameterElement & { files?: ArrayLike<Blob> | null };
+  readonly #filePickers: { label: ParameterElement; dispose(): void }[];
   #selection = 0;
-  readonly #readFile = () => {
-    void this.#loadFile();
-  };
-  async #loadFile() {
-    const request = ++this.#selection;
-    const file = this.#fileInput.files?.[0];
-    if (!file) return;
-    this.#fileInput.value = "";
-    this.#fileStatus.textContent = "";
-    try {
-      if (file.size > DEFAULT_MAXIMUM_BYTES)
-        throw new RangeError("CUBE file exceeds the asset size limit.");
-      const text = await file.text();
-      if (request === this.#selection) this.importCube(text);
-    } catch (error) {
-      if (request === this.#selection)
-        this.#fileStatus.textContent = String(error);
-    }
+  #picker(label: string, extension: string, load: (text: string) => void) {
+    const doc = this.#root.ownerDocument;
+    const picker = doc.createElement("label");
+    picker.textContent = label;
+    const input = doc.createElement("input") as ParameterElement & {
+      files?: ArrayLike<Blob> | null;
+    };
+    input.setAttribute("type", "file");
+    input.setAttribute("accept", extension);
+    const changed = async () => {
+      const request = ++this.#selection;
+      const file = input.files?.[0];
+      if (!file) return;
+      input.value = "";
+      this.#fileStatus.textContent = "";
+      try {
+        if (file.size > DEFAULT_MAXIMUM_BYTES)
+          throw new RangeError("Grade file exceeds the asset size limit.");
+        const text = await file.text();
+        if (request === this.#selection) load(text);
+      } catch (error) {
+        if (request === this.#selection)
+          this.#fileStatus.textContent = String(error);
+      }
+    };
+    const read = () => {
+      void changed();
+    };
+    input.addEventListener("change", read);
+    picker.append(input);
+    return {
+      label: picker,
+      dispose: () => input.removeEventListener("change", read),
+    };
   }
   readonly #panels: ParameterInspector[] = [];
   #stages: Stage[];
@@ -273,6 +294,22 @@ export class ColorGradingInspector {
   #disposed = false;
   #preset?: InspectorGradePreset;
   #newKind: InspectorGradeOperation = "exposure";
+  #size: number;
+  #mode: InspectorToneMapping = "none";
+  #exposure = 1;
+  readonly #output = {
+    kind: "output-transform" as const,
+    toneMapping: "none" as InspectorToneMapping,
+    exposure: 1,
+  };
+  /** The current LUT resolution on each axis. */
+  get size(): number {
+    return this.#size;
+  }
+  /** Stable, live output pass for applying tone mapping and encoding the scene before grading. */
+  get outputEffect(): OutputTransformEffect {
+    return this.#output;
+  }
   constructor(
     host: ParameterElement,
     stages: readonly InspectorGradeStage[] = [
@@ -280,10 +317,11 @@ export class ColorGradingInspector {
       { kind: "contrast" },
       { kind: "saturation" },
     ],
-    readonly size = 32,
+    size = 32,
   ) {
     if (!Number.isInteger(size) || size < 2 || size > 64)
       throw new RangeError("Inspector LUT size must be from 2 to 64.");
+    this.#size = size;
     this.#stages = stages.map(prepare);
     this.#data = new Float32Array(3 * size ** 3);
     this.#scratch = new Float32Array(this.#data.length);
@@ -299,13 +337,12 @@ export class ColorGradingInspector {
     host.append(this.#root);
     this.#fileStatus = host.ownerDocument.createElement("output");
     this.#fileStatus.setAttribute("aria-live", "polite");
-    this.#filePicker = host.ownerDocument.createElement("label");
-    this.#filePicker.textContent = "Import CUBE";
-    this.#fileInput = host.ownerDocument.createElement("input");
-    this.#fileInput.setAttribute("type", "file");
-    this.#fileInput.setAttribute("accept", ".cube");
-    this.#fileInput.addEventListener("change", this.#readFile);
-    this.#filePicker.append(this.#fileInput);
+    this.#filePickers = [
+      this.#picker("Import CUBE", ".cube", (text) => this.importCube(text)),
+      this.#picker("Open grade project", ".json", (text) =>
+        this.importProject(text),
+      ),
+    ];
     this.#controls();
   }
   /** Current grading configuration in application order. */
@@ -326,6 +363,32 @@ export class ColorGradingInspector {
       domainMin: [0, 0, 0] as const,
       domainMax: [1, 1, 1] as const,
     };
+  }
+  /** Saves the editable stage pipeline, LUT resolution and renderer settings as version-two JSON. */
+  exportProject(): string {
+    return writeGradeProject(
+      this.stages,
+      this.size,
+      this.#mode,
+      this.#exposure,
+    );
+  }
+  /** Restores an editable grading project and updates the bound LUT and output pass. */
+  importProject(text: string): void {
+    if (this.#disposed) throw new Error("Color grading inspector is disposed.");
+    const { stages, size, mode, exposure } = readGradeProject(text);
+    const next = stages.map(prepare);
+    this.#apply(next, size);
+    this.#setOutput(mode, exposure);
+    this.#preset = undefined;
+    this.#curveChannels.clear();
+    this.#controls();
+  }
+  #setOutput(mode: InspectorToneMapping, exposure: number) {
+    this.#mode = mode;
+    this.#exposure = exposure;
+    this.#output.toneMapping = mode;
+    this.#output.exposure = mode === "none" ? 1 : exposure;
   }
   /** Appends a CUBE table, including its input domain, as a live mixable stage. */
   importCube(text: string, weight = 1): void {
@@ -365,10 +428,15 @@ export class ColorGradingInspector {
     this.#curveChannels.clear();
     this.#controls();
   }
-  #apply(stages: Stage[]) {
-    writeTable(stages, this.size, this.#scratch);
-    this.effect.setSamples(this.#scratch);
-    [this.#data, this.#scratch] = [this.#scratch, this.#data];
+  #apply(stages: Stage[], size = this.size) {
+    const resized = size !== this.size;
+    const next = resized ? new Float32Array(3 * size ** 3) : this.#scratch;
+    const scratch = resized ? new Float32Array(next.length) : this.#data;
+    writeTable(stages, size, next);
+    this.effect.setSamples(next, size);
+    this.#size = size;
+    this.#data = next;
+    this.#scratch = scratch;
     this.#stages = stages;
   }
   #edit(index: number, stage: Stage) {
@@ -381,7 +449,7 @@ export class ColorGradingInspector {
   #controls() {
     for (const panel of this.#panels) panel.dispose();
     this.#panels.length = 0;
-    this.#filePicker.remove();
+    for (const picker of this.#filePickers) picker.label.remove();
     this.#fileStatus.remove();
     const tools = new ParameterInspector(this.#root, "Color grading");
     this.#panels.push(tools);
@@ -407,6 +475,30 @@ export class ColorGradingInspector {
     tools.addAction("Save PNG", () => {
       void this.#save("png");
     });
+    tools.addAction("Save grade project", () => {
+      void this.#save("json");
+    });
+    tools.addNumber(
+      "LUT resolution",
+      () => this.size,
+      (value) => {
+        const size = Math.round(value);
+        if (size !== this.size) this.#apply(this.#stages, size);
+      },
+      { min: 2, max: 64, step: 1 },
+    );
+    tools.addChoice(
+      "Tone mapping",
+      toneChoices,
+      () => this.#mode,
+      (mode) => this.#setOutput(mode, this.#exposure),
+    );
+    tools.addNumber(
+      "Renderer exposure",
+      () => this.#exposure,
+      (v) => this.#setOutput(this.#mode, v),
+      { min: 0.1, max: 5, step: 0.05 },
+    );
     const presets = new Map<string, InspectorGradePreset | undefined>([
       ["Custom", undefined],
     ]);
@@ -514,15 +606,20 @@ export class ColorGradingInspector {
         this.#replace(this.#stages.filter((_, j) => i !== j)),
       );
     });
-    this.#root.append(this.#filePicker, this.#fileStatus);
+    this.#root.append(
+      ...this.#filePickers.map((picker) => picker.label),
+      this.#fileStatus,
+    );
   }
-  async #save(format: "cube" | "png") {
+  async #save(format: "cube" | "png" | "json") {
     this.#fileStatus.textContent = "";
     try {
       const file =
         format === "png"
           ? await this.exportPng()
-          : new Blob([this.exportCube()], { type: "text/plain" });
+          : format === "json"
+            ? new Blob([this.exportProject()], { type: "application/json" })
+            : new Blob([this.exportCube()], { type: "text/plain" });
       saveGradeFile(
         this.#root.ownerDocument,
         file,
@@ -537,7 +634,7 @@ export class ColorGradingInspector {
     if (this.#disposed) return;
     this.#disposed = true;
     this.#selection++;
-    this.#fileInput.removeEventListener("change", this.#readFile);
+    for (const picker of this.#filePickers) picker.dispose();
     for (const panel of this.#panels) panel.dispose();
     this.#panels.length = 0;
     this.effect.dispose();
