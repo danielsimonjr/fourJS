@@ -12,8 +12,9 @@ const pointerEvents = [
   "pointercancel",
   "lostpointercapture",
 ] as const;
+const canvasEvents = [...pointerEvents, "wheel", "contextmenu"] as const;
 const keyEvents = ["keydown", "keyup", "blur"] as const;
-const eventTypes = [...pointerEvents, ...keyEvents, "wheel"] as const;
+const eventTypes = [...canvasEvents, ...keyEvents] as const;
 type InputType = (typeof eventTypes)[number];
 
 const modifiers = ["altKey", "ctrlKey", "metaKey", "shiftKey"] as const;
@@ -146,7 +147,7 @@ export function forwardCanvasInput(
   syncBounds();
   port.addEventListener?.("message", controlMessage);
   port.start?.();
-  for (const type of [...pointerEvents, "wheel"])
+  for (const type of canvasEvents)
     canvas.addEventListener(type, forward, { passive: false });
   for (const type of keyEvents) keyboard.addEventListener(type, forward);
   return {
@@ -156,7 +157,7 @@ export function forwardCanvasInput(
       disposed = true;
       port.removeEventListener?.("message", controlMessage);
       setTouchAction("");
-      for (const type of [...pointerEvents, "wheel"])
+      for (const type of canvasEvents)
         canvas.removeEventListener(type, forward);
       for (const type of keyEvents) keyboard.removeEventListener(type, forward);
       for (const id of captured)
@@ -170,16 +171,21 @@ export function forwardCanvasInput(
 type ForwardedEvent<T extends InputType> = Event &
   (T extends (typeof pointerEvents)[number]
     ? SurfacePointerEvent
-    : T extends "keydown" | "keyup"
-      ? SurfaceKeyEvent
-      : T extends "wheel"
-        ? {
-            readonly deltaX: number;
-            readonly deltaY: number;
-            readonly deltaZ: number;
-            readonly deltaMode: number;
-          }
-        : object);
+    : T extends "contextmenu"
+      ? Readonly<
+          Record<"button" | "buttons" | "clientX" | "clientY", number> &
+            Record<(typeof modifiers)[number], boolean>
+        >
+      : T extends "keydown" | "keyup"
+        ? SurfaceKeyEvent
+        : T extends "wheel"
+          ? {
+              readonly deltaX: number;
+              readonly deltaY: number;
+              readonly deltaZ: number;
+              readonly deltaMode: number;
+            }
+          : object);
 type Listener = Parameters<EventTarget["addEventListener"]>[1];
 type ListenOptions = Parameters<EventTarget["addEventListener"]>[2];
 type RemoveOptions = Parameters<EventTarget["removeEventListener"]>[2];

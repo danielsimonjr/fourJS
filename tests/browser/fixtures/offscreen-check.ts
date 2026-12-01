@@ -204,7 +204,11 @@ export function registerOffscreenTest() {
             (
               window as unknown as {
                 motion: {
-                  sample(): Promise<{ direct: number[]; worker: number[] }>;
+                  sample(): Promise<{
+                    direct: number[];
+                    worker: number[];
+                    upstream: number[];
+                  }>;
                 };
               }
             ).motion.sample(),
@@ -224,6 +228,7 @@ export function registerOffscreenTest() {
         for (const [selector, left] of [
           ["#display", 35],
           ["#direct-control", 205],
+          ["#r187-control", 375],
         ] as const) {
           await page.locator(selector).focus();
           if (mode === "trackball") await page.keyboard.down("d");
@@ -251,11 +256,50 @@ export function registerOffscreenTest() {
             ...workerPose.map((v, i) => Math.abs(v - initial.worker[i])),
           ),
         ).toBeGreaterThan(0.01);
-        for (const [i, value] of workerPose.entries())
-          expect(value, mode + " camera component " + i).toBeCloseTo(
+        for (const [i, value] of workerPose.entries()) {
+          expect(value, mode + " DOM component " + i).toBeCloseTo(
             moved.direct[i],
             9,
           );
+          expect(value, mode + " r187 component " + i).toBeCloseTo(
+            moved.upstream[i],
+            7,
+          );
+        }
+        for (const selector of ["#display", "#r187-control"]) {
+          const target = page.locator(selector);
+          const [menu] = await Promise.all([
+            target.evaluate(
+              (el) =>
+                new Promise<number[]>((done) => {
+                  el.addEventListener(
+                    "contextmenu",
+                    (raw) => {
+                      const event = raw as MouseEvent,
+                        bounds = el.getBoundingClientRect();
+                      done([
+                        event.button,
+                        event.clientX - bounds.left,
+                        event.clientY - bounds.top,
+                        Number(event.defaultPrevented),
+                      ]);
+                    },
+                    { once: true },
+                  );
+                }),
+            ),
+            target.click({ button: "right", position: { x: 52, y: 39 } }),
+          ]);
+          expect(menu).toEqual([2, 52, 39, 1]);
+          const forwarded = await page.evaluate(() =>
+            (
+              window as unknown as {
+                motion: { menu(): Promise<number[]> };
+              }
+            ).motion.menu(),
+          );
+          expect(forwarded, mode + " secondary-button menu").toEqual(menu);
+        }
         await page.evaluate(() =>
           (
             window as unknown as { motion: { close(): Promise<void> } }
