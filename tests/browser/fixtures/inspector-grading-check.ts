@@ -118,9 +118,7 @@ export function registerGradingInspectorTest() {
       (gpu) =>
         (
           window as unknown as {
-            gradeConnectionProbe(
-              gpu: boolean,
-            ): Promise<
+            gradeConnectionProbe(gpu: boolean): Promise<
               {
                 output: boolean;
                 state: string;
