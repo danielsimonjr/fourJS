@@ -46,26 +46,27 @@ export function voxelFixture() {
     50 + z * 8,
     205,
   ]);
-  const native = new VoxelConeTracer({
+  const tracer = new VoxelConeTracer({
     boundsMin: min,
     voxelSize,
     opacity: opacity.levels,
     radiance: radiance.levels,
-  }).irradianceSampler(4, 5);
-  const reference = vxgiIrradiance(
-    {
-      opacityNode: opacity.node,
-      radianceNode: radiance.node,
-      boundsMinNode: vec3(...min),
-      volumeSizeNode: vec3(n * voxelSize),
-      voxelSizeNode: float(voxelSize),
-      maxLevelNode: float(0),
-      traceDistanceNode: float(5),
-      stepScale: float(0.5),
-    },
-    { coneCount: 4 },
-  );
+  });
+  const native = tracer.irradianceSampler(4, 5);
+  const volume = {
+    opacityNode: opacity.node,
+    radianceNode: radiance.node,
+    boundsMinNode: vec3(...min),
+    volumeSizeNode: vec3(n * voxelSize),
+    voxelSizeNode: float(voxelSize),
+    maxLevelNode: float(0),
+    traceDistanceNode: float(5),
+    stepScale: float(0.5),
+  };
+  const reference = vxgiIrradiance(volume, { coneCount: 4 });
   return {
+    tracer,
+    volume,
     native,
     reference,
     dispose: () => textures.forEach((t) => t.dispose()),
