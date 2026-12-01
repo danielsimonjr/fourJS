@@ -208,7 +208,7 @@ jobs:
 
       - name: Test CI and release routing
         if: *eligible
-        run: node --test tools/release-workflows.test.mjs
+        run: node --test tools/release-workflows.test.mjs tools/ci/preview-merges.test.mjs
 
       - name: Check specification
         if: *eligible
