@@ -35,7 +35,7 @@ function surface(
     sampler: "map" | "bumpMap" | "alphaMap" | "specularMap",
   ) {
     const map = source?.maps[slot];
-    if (!map) return;
+    if (!map?.name) return;
     const texture = resolve?.(map, slot);
     if (!texture) return;
     coordinates[sampler] = {

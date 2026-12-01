@@ -25,11 +25,12 @@ export const face = [...word(0), ...word(1), ...word(2), ...word(7)];
 export function framedTds(
   wire: boolean,
   frame = [0, -2, 0, 0, 0, 3, -4, 0, 0, 5, 7, 9],
+  sharedImage?: string,
 ) {
   const map = (id: number, name: string, i: number) =>
     chunk(
       id,
-      chunk(0xa300, str(name)),
+      chunk(0xa300, str(sharedImage ?? name)),
       chunk(0xa354, f(i + 1)),
       chunk(0xa356, f(1 / i)),
       chunk(0xa358, f(i / 8)),

@@ -8,9 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
-### 2026-12-01 — 3MF implicit-function data
+### 2026-12-01 — model resource loading
 
 - Retain implicit-function definitions, ordered expressions, constants and typed graph ports per model part alongside the printable triangle mesh.
+- Fetch external 3DS material images relative to the document or resource directory and apply them to all four native Phong texture slots.
 
 ### 2026-12-01 — 3D Studio scene materials and mesh frames
 
