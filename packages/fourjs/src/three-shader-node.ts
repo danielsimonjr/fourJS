@@ -538,13 +538,23 @@ export function buildThreeClassicNodeMaterial(
   return { material, nodeUniforms };
 }
 
-/** Resolves constant color and opacity inputs for a native shadow-only receiver. */
-export function parseThreeShadowConstants(
+/** Resolves constant surface inputs on imported toon and shadow receiver materials. */
+export function parseThreeSurfaceConstants(
   inputs: Doc,
   definitions: readonly unknown[] | ReadonlyMap<string, Doc>,
-): { color?: [number, number, number, number]; opacity?: number } {
+  emissiveAllowed = false,
+): {
+  emissive?: [number, number, number];
+  color?: [number, number, number, number];
+  opacity?: number;
+} {
   for (const key of Object.keys(inputs))
-    if (key !== "colorNode" && key !== "opacityNode") invalid(key);
+    if (
+      key !== "colorNode" &&
+      key !== "opacityNode" &&
+      !(emissiveAllowed && key === "emissiveNode")
+    )
+      invalid(key);
   const nodes =
     "get" in definitions ? definitions : indexThreeShaderNodes(definitions);
   function value(key: string) {
@@ -555,13 +565,20 @@ export function parseThreeShadowConstants(
     return typeof v === "number" ? [v] : v;
   }
   const rgb = value("colorNode"),
-    alpha = value("opacityNode");
+    alpha = value("opacityNode"),
+    emission = value("emissiveNode");
   return {
     ...(rgb && {
       color:
         rgb.length === 1
           ? [rgb[0], rgb[0], rgb[0], rgb[0]]
           : [rgb[0], rgb[1], rgb[2] ?? 0, rgb[3] ?? 1],
+    }),
+    ...(emission && {
+      emissive:
+        emission.length === 1
+          ? [emission[0], emission[0], emission[0]]
+          : [emission[0], emission[1], emission[2] ?? 0],
     }),
     ...(alpha && { opacity: alpha[0] }),
   };

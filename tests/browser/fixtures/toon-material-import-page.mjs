@@ -1,4 +1,6 @@
-import * as T from "three";
+import * as Classic from "three";
+import * as Nodes from "three/webgpu";
+import { vec3, vec4, float } from "three/tsl";
 import { parseThreeObject, writeThreeObject } from "fourJS";
 import { RenderTarget, Texture } from "@fourjs/render";
 import { WebglRenderer, registerStandardPipeline } from "@fourjs/render-webgl";
@@ -10,13 +12,20 @@ import {
 } from "@fourjs/scene";
 
 /** Compare authored r187 toon bands, gradient texture channels and indirect emission. */
-window.toonImportProbe = async (gpu) => {
+window.toonImportProbe = async (gpu, node = false) => {
+  const T = node ? Nodes : Classic;
   registerStandardPipeline();
   const renderer = gpu ? new WebgpuRenderer() : new WebglRenderer();
   await renderer.initialize({ canvas: document.createElement("canvas") });
-  const ref = new T.WebGLRenderer(),
-    target = new RenderTarget({ width: 16, height: 16 }),
-    rt = new T.WebGLRenderTarget(16, 16);
+  const ref = node
+    ? new Nodes.WebGPURenderer({ forceWebGL: !gpu })
+    : new Classic.WebGLRenderer();
+  if (node) await ref.init();
+  ref.setClearColor(0, 1);
+  const target = new RenderTarget({ width: 16, height: 16 }),
+    rt = node
+      ? new Nodes.RenderTarget(16, 16)
+      : new Classic.WebGLRenderTarget(16, 16);
   const c = new OrthographicCamera({
       left: -1,
       right: 1,
@@ -29,7 +38,9 @@ window.toonImportProbe = async (gpu) => {
   c.position.z = rc.position.z = 2;
   resolveWorldTransforms(c);
   const source = new T.Scene(),
-    material = new T.MeshToonMaterial({ color: 0xd8b490 }),
+    material = node
+      ? new Nodes.MeshToonNodeMaterial({ color: 0xd8b490 })
+      : new Classic.MeshToonMaterial({ color: 0xd8b490 }),
     mesh = new T.Mesh(new T.PlaneGeometry(2, 2), material),
     light = new T.DirectionalLight(0xffffff, Math.PI * 0.75),
     ambient = new T.AmbientLight(0xffffff, Math.PI * 0.1);
@@ -104,6 +115,7 @@ window.toonImportProbe = async (gpu) => {
       "ramp",
       "paint",
       "emissive",
+      ...(node ? ["constant", "transparent"] : []),
       "minified",
     ]) {
       material.gradientMap =
@@ -115,6 +127,19 @@ window.toonImportProbe = async (gpu) => {
       material.map = variant === "paint" ? textures[1].source : null;
       material.emissive.setHex(variant === "emissive" ? 0x606030 : 0);
       material.emissiveIntensity = 0.8;
+      if (node) {
+        material.colorNode =
+          variant === "constant" || variant === "transparent"
+            ? vec4(0.2, 0.35, 0.7, 0.85)
+            : null;
+        material.opacityNode = variant === "transparent" ? float(0.5) : null;
+        material.emissiveNode =
+          variant === "constant" ? vec3(0.3, 0.12, 0.02) : null;
+        material.transparent = variant === "transparent";
+        if (variant === "constant")
+          material.map = material.emissiveMap = textures[1].source;
+        else material.emissiveMap = null;
+      }
       material.needsUpdate = true;
       for (const z of [-0.72, 0.2, 0.42, 0.83]) {
         light.position.set(Math.sqrt(1 - z * z), 0, z);
@@ -133,19 +158,60 @@ window.toonImportProbe = async (gpu) => {
           );
           ref.setRenderTarget(rt);
           ref.render(source, rc);
-          const sample = new Uint8Array(4);
-          ref.readRenderTargetPixels(rt, 8, 8, 1, 1, sample);
+          const sample = node
+            ? (
+                await ref.readRenderTargetPixelsAsync(rt, 8, gpu ? 7 : 8, 1, 1)
+              ).slice(0, 4)
+            : new Uint8Array(4);
+          if (!node) ref.readRenderTargetPixels(rt, 8, 8, 1, 1, sample);
           const native = new Uint8Array(await renderer.readPixels(target));
           rows.push([
             Array.from(native.slice(4 * (8 * 16 + 8), 4 * (8 * 16 + 9))),
             Array.from(sample),
           ]);
-          if (variant === "default") {
-            const restored = new T.ObjectLoader().parse(
+          if (
+            variant === "default" ||
+            variant === "transparent" ||
+            variant === "constant"
+          ) {
+            const loader = node
+              ? new Nodes.NodeObjectLoader().setNodeMaterials({
+                  MeshToonNodeMaterial: Nodes.MeshToonNodeMaterial,
+                })
+              : new Classic.ObjectLoader();
+            const restored = loader.parse(
               writeThreeObject(asset.nodes.get(mesh.uuid)),
             );
-            if (!restored.material.isMeshToonMaterial)
+            if (
+              node
+                ? !restored.material.isMeshToonNodeMaterial
+                : !restored.material.isMeshToonMaterial
+            )
               throw Error("Expected Three toon material");
+            if (node) {
+              mesh.material = restored.material;
+              try {
+                ref.render(source, rc);
+                const roundtrip = await ref.readRenderTargetPixelsAsync(
+                  rt,
+                  8,
+                  gpu ? 7 : 8,
+                  1,
+                  1,
+                );
+                if (sample.some((v, i) => Math.abs(v - roundtrip[i]) > 2))
+                  throw new Error(
+                    "Restored toon appearance differs: " +
+                      JSON.stringify([
+                        variant,
+                        Array.from(sample),
+                        Array.from(roundtrip),
+                      ]),
+                  );
+              } finally {
+                mesh.material = material;
+              }
+            }
             restored.geometry.dispose();
             restored.material.dispose();
           }

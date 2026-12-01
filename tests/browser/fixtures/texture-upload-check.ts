@@ -299,6 +299,32 @@ export function registerTextureUploadTest(): void {
     expect(rows[7][0][0] - rows[4][0][0]).toBeGreaterThan(65);
     expect(rows[8][0][1]).toBeLessThan(rows[4][0][1]);
   });
+  test("Three toon node materials preserve light bands and constant surface inputs", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "toon-material-import-page.mjs",
+      "[data-toon-import=ready]",
+    );
+    const rows = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            toonImportProbe(g: boolean, node: boolean): Promise<number[][][]>;
+          }
+        ).toonImportProbe(gpu, true),
+      info.project.name === "webgpu",
+    );
+    expect(rows).toHaveLength(28);
+    for (const [i, [native, reference]] of rows.entries())
+      for (let c = 0; c < 4; c++)
+        expect(
+          Math.abs(native[c] - reference[c]),
+          JSON.stringify([i, native, reference]),
+        ).toBeLessThanOrEqual(2);
+    expect(rows[16][0]).not.toEqual(rows[20][0]);
+  });
   test("imported and exported Three shadow catchers preserve authored shadow tint", async ({
     page,
   }, info) => {
