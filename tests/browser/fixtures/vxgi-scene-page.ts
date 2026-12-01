@@ -1,0 +1,109 @@
+import { BufferGeometry } from "@fourjs/geometry";
+import { UnlitMaterial } from "@fourjs/materials";
+import { Box3, Vector3 } from "@fourjs/math";
+import { Mesh } from "@fourjs/render";
+import { Scene } from "@fourjs/scene";
+import { createSceneVoxelVolume } from "fourJS";
+import * as T from "three/webgpu";
+import { Fn, storage, texture3D, instanceIndex, uvec3, uint } from "three/tsl";
+import { VXGIVolume } from "three/addons/lighting/vxgi/VXGIVolume.js";
+
+async function probe() {
+  const native = new Scene(),
+    scene = new T.Scene();
+  const positions = new Float32Array([
+    -0.38, -0.23, 0.09, 0.31, -0.17, 0.13, 0.08, 0.29, 0.26,
+  ]);
+  const geom = new BufferGeometry({ positions }),
+    mat = new UnlitMaterial({ color: [0.5, 0.25, 1, 1] });
+  const mesh = new Mesh(geom, mat);
+  native.add(mesh);
+  const geometry = new T.BufferGeometry().setAttribute(
+    "position",
+    new T.BufferAttribute(positions, 3),
+  );
+  const material = new T.MeshBasicMaterial({
+    color: new T.Color(0.5, 0.25, 1),
+  });
+  scene.add(new T.Mesh(geometry, material));
+  const volume = createSceneVoxelVolume(native, {
+    bounds: new Box3(new Vector3(-1, -1, -1), new Vector3(1, 1, 1)),
+    resolution: 16,
+  });
+  const renderer = new T.WebGPURenderer({
+    canvas: document.createElement("canvas"),
+  });
+  const upstream = new VXGIVolume(16);
+  try {
+    await renderer.init();
+    upstream.bounds.set(new T.Vector3(-1, -1, -1), new T.Vector3(1, 1, 1));
+    upstream.bounces = 0;
+    upstream.directionalRadiance = false;
+    upstream.update(renderer, scene);
+    const errors: number[] = [];
+    for (let level = 0; level < volume.opacity.length; level++) {
+      const field = volume.opacity[level],
+        count = field.width * field.height * field.depth;
+      const result = new T.StorageBufferAttribute(count * 2, 4);
+      const out = storage(result, "vec4", count * 2);
+      const kernel = Fn(() => {
+        const coord = uvec3(
+          instanceIndex.mod(uint(field.width)),
+          instanceIndex.div(uint(field.width)).mod(uint(field.height)),
+          instanceIndex.div(uint(field.width * field.height)),
+        );
+        out
+          .element(instanceIndex)
+          .assign(
+            texture3D(upstream.opacityTexture).load(coord).level(uint(level)),
+          );
+        out
+          .element(instanceIndex.add(uint(count)))
+          .assign(
+            texture3D(upstream.radianceTexture).load(coord).level(uint(level)),
+          );
+      })().compute(count);
+      await renderer.compute(kernel);
+      const values = new Float32Array(
+        await renderer.getArrayBufferAsync(result),
+      );
+      let opacityError = 0,
+        lightError = 0;
+      for (let j = 0; j < field.data.length; j++) {
+        opacityError = Math.max(
+          opacityError,
+          Math.abs(field.data[j] - values[j]),
+        );
+        lightError = Math.max(
+          lightError,
+          Math.abs(
+            volume.radiance![level].data[j] - values[j + field.data.length],
+          ),
+        );
+      }
+      errors.push(opacityError, lightError);
+      kernel.dispose();
+      result.dispose();
+    }
+    return {
+      errors,
+      occupied: volume.opacity[0].data.filter((v) => v > 0).length,
+      bounds: upstream.worldBounds.min.toArray(),
+      expected: volume.boundsMin,
+    };
+  } finally {
+    upstream.dispose();
+    geometry.dispose();
+    material.dispose();
+    geom.dispose();
+    mat.dispose();
+    await renderer.dispose();
+  }
+}
+declare global {
+  interface Window {
+    vxgiSceneProbe: typeof probe;
+  }
+}
+window.vxgiSceneProbe = probe;
+document.body.dataset.vxgiScene = "ready";

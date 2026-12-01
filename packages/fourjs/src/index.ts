@@ -490,3 +490,12 @@ export {
 } from "./material-mesh-groups.js";
 
 export { createSvgSolidPaintMaterial } from "./svg-solid-paint.js";
+export {
+  createSceneVoxelVolume,
+  type SceneVoxelVolumeOptions,
+} from "./scene-voxel-volume.js";
+export {
+  collectVoxelSceneTriangles,
+  type VoxelSceneTriangle,
+  type VoxelSceneOptions,
+} from "./voxel-scene.js";

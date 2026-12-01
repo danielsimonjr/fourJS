@@ -1180,6 +1180,20 @@ export function registerCubeBackgroundTest(): void {
     for (const { actual, expected } of frames) expect(actual).toEqual(expected);
     expect(frames[0].actual.slice(8, 12)).toEqual([255, 128, 180, 255]);
   });
+  test("native scene voxel levels match r187 WebGPU conservative surface occupancy and emission", async ({
+    page,
+  }, info) => {
+    test.skip(
+      info.project.name !== "webgpu",
+      "The r187 VXGI compute volume requires WebGPU.",
+    );
+    await loadProbe(page, "vxgi-scene-page.ts", "[data-vxgi-scene='ready']");
+    const result = await page.evaluate(() => window.vxgiSceneProbe());
+    expect(result.occupied).toBeGreaterThan(0);
+    expect(result.bounds).toEqual(result.expected);
+    for (const difference of result.errors)
+      expect(difference).toBeLessThanOrEqual(1 / 255 + 0.0001);
+  });
   test("vector comparisons match all six relational operations in r187", async ({
     page,
   }, info) => {
