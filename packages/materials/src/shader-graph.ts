@@ -1293,10 +1293,15 @@ function analyzeGraph(
         break;
       }
       case "compose": {
-        if (!isVector(node.type) && node.type !== "mat2") {
+        if (
+          !isVector(node.type) &&
+          node.type !== "mat2" &&
+          node.type !== "mat3" &&
+          node.type !== "mat4"
+        ) {
           refuse(
             index,
-            `compose builds vectors; got ${JSON.stringify(node.type)}`,
+            `compose builds vectors or square matrices; got ${JSON.stringify(node.type)}`,
           );
         }
         const components = SHADER_VALUE_COMPONENTS[node.type];
@@ -1313,6 +1318,11 @@ function analyzeGraph(
               index,
               "mat2 requires four scalar elements or two vec2 columns",
             );
+          if (
+            (node.type === "mat3" && partType !== "vec3") ||
+            (node.type === "mat4" && partType !== "vec4")
+          )
+            refuse(index, `${node.type} needs matching vector columns`);
           if (!isScalarOrVector(partType)) {
             refuse(
               index,

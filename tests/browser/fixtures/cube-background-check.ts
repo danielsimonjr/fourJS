@@ -46,6 +46,37 @@ export async function loadProbe(
 
 /** Checks the actual pixels produced by each GPU backend's cube-map pass. */
 export function registerCubeBackgroundTest(): void {
+  test("tangent frames, parallax and anisotropic bent normals match r187", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "shader-tangent-frame-page.mjs",
+      "[data-tangent-frame='ready']",
+    );
+    const frames = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            shaderTangentFrameProbe(
+              gpu: boolean,
+            ): Promise<
+              { profile: string; mode: string; max: number; colors: number }[]
+            >;
+          }
+        ).shaderTangentFrameProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(frames).toHaveLength(24);
+    for (const frame of frames)
+      expect(frame.max, frame.profile + " " + frame.mode).toBe(0);
+    for (const frame of frames.filter(
+      (f) =>
+        f.mode === "bent" ||
+        (f.mode === "direction" && f.profile === "ordinary"),
+    ))
+      expect(frame.colors).toBeGreaterThan(8);
+  });
   test("imports independently rotated Three scene backgrounds and reflection lighting", async ({
     page,
   }, info) => {
