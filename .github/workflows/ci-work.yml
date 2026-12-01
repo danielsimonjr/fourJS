@@ -11,16 +11,23 @@ on:
       prose:
         value: "false"
       results:
-        value: ${{ format('{0},{0},{0},{0}', jobs.verify.result) }}
+        value: ${{ jobs.verify.outputs.results }}
 permissions:
   contents: read
 jobs:
   verify:
+    if: inputs.revision != 'skipped'
+    outputs:
+      results: ${{ steps.receipt.outputs.results }}
     runs-on: ubuntu-slim
     steps:
       - name: Verify
+        id: receipt
         env:
           REVISION: ${{ inputs.revision }}
         run: |
           if [[ "$REVISION" == old ]]; then sleep 60; fi
           [[ "$REVISION" != failed ]]
+          if [[ "$REVISION" != incomplete ]]; then
+            echo "results=success,success,success" >> "$GITHUB_OUTPUT"
+          fi
