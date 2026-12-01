@@ -837,10 +837,16 @@ export class ShaderGraphBuilder {
     elements: readonly ShaderExpression[],
     index: ShaderOperand,
   ): ShaderExpression {
+    const at = this.expression(index);
+    const type = this.typeOf(at);
+    const scalar =
+      type === "int" || type === "uint"
+        ? this.packed(type === "int" ? "intToFloat" : "uintToFloat", at)
+        : at;
     return this.push({
       kind: "arrayElement",
       elements: elements.map((value) => this.own(value).nodeId),
-      index: this.expression(index).nodeId,
+      index: scalar.nodeId,
     });
   }
 
