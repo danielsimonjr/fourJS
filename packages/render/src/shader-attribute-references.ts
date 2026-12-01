@@ -19,7 +19,9 @@ let references:
 let derived:
   WeakMap<NodeMaterial, Map<string, ShaderAttributeReference>> | undefined;
 
-/** @internal Add a derived input alongside user-authored attribute references. */
+/** Add a derived input alongside user-authored attribute references.
+ * @internal
+ */
 export function setDerivedShaderAttribute(
   material: NodeMaterial,
   name: string,
