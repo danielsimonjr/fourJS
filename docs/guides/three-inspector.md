@@ -135,7 +135,7 @@ renderer.renderEffect({
 });
 ```
 
-The default table has 32 samples per axis. Pass a third constructor argument from 2 to 64 to choose a different resolution. `grade.exportLut()` returns a copy of the floating-point RGB samples in red-fastest order and the input domain. Dispose the editor when the application finishes using the effect. Graphical wheel controls remain open. [WebGL2 and WebGPU comparisons](../../tests/browser/fixtures/inspector-grading-check.ts)
+The default table has 32 samples per axis. Pass a third constructor argument from 2 to 64 to choose a different resolution. `grade.exportLut()` returns a copy of the floating-point RGB samples in red-fastest order and the input domain. Dispose the editor when the application finishes using the effect. Drag a lift, gamma, gain or offset color wheel toward a hue to change its RGB balance. Distance from the center controls the strength. The channel fields and wheel update each other. Reset color balance keeps the master adjustment, and Reset stage restores all four channels. [WebGL2 and WebGPU comparisons](../../tests/browser/fixtures/inspector-grading-check.ts)
 
 ### Built-in grading presets
 
