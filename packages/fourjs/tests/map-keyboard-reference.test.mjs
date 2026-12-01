@@ -72,3 +72,41 @@ it.each([true, false])(
     expect(press(keys, "ArrowUp")).toBe(false);
   },
 );
+
+it("gates pan, orbit and wheel independently like r187", () => {
+  const c = new PerspectiveCamera({ fieldOfView: Math.PI / 3 }),
+    r = new Three.PerspectiveCamera(60, 2);
+  c.position.set(0, 4, 8);
+  r.position.set(0, 4, 8);
+  const surface = Object.assign(new EventTarget(), {
+    style: {},
+    clientWidth: 400,
+    clientHeight: 200,
+    ownerDocument: new EventTarget(),
+    getRootNode: () => new EventTarget(),
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 400, height: 200 }),
+  });
+  const n = new MapControls(c, undefined, surface),
+    ref = new Reference(r, surface),
+    keys = new EventTarget();
+  n.listenToKeyEvents(keys);
+  ref.listenToKeyEvents(keys);
+  for (const active of ["enablePan", "enableRotate", "enableZoom"]) {
+    for (const k of ["enablePan", "enableRotate", "enableZoom"])
+      n[k] = ref[k] = k === active;
+    for (const [type, fields] of [
+      ["keydown", { code: "ArrowUp" }],
+      ["keydown", { code: "ArrowLeft", shiftKey: true }],
+      ["wheel", { deltaMode: 0, deltaY: -125, clientX: 200, clientY: 100 }],
+    ]) {
+      r.updateMatrixWorld();
+      (type === "wheel" ? surface : keys).dispatchEvent(
+        Object.assign(new Event(type, { cancelable: true }), fields),
+      );
+      for (const k of ["x", "y", "z"]) {
+        expect(c.position[k]).toBeCloseTo(r.position[k], 8);
+        expect(n.target[k]).toBeCloseTo(ref.target[k], 8);
+      }
+    }
+  }
+});

@@ -137,3 +137,26 @@ it("keeps ground targets finite at the horizon, for empty viewports and when rec
   expect(n.target.toArray()).toEqual([0, 0, 0]);
   expect(s.style.touchAction).toBe("manipulation");
 });
+
+it.each([true, false])(
+  "keeps the enabled half of a two-finger dolly-orbit gesture (zoom=%s)",
+  (zoom) => {
+    const camera = new PerspectiveCamera();
+    camera.position.set(0, 5, 6);
+    const screen = new Surface(),
+      controls = new MapControls(camera, undefined, screen);
+    controls.enablePan = false;
+    controls.enableZoom = zoom;
+    controls.enableRotate = !zoom;
+    const radius = controls.rig.distance,
+      yaw = controls.rig.yaw;
+    screen.pointer("pointerdown", 80, 80, 0, 1, true);
+    screen.pointer("pointermove", 90, 90, 0, 1, true);
+    expect(controls.target.toArray()).toEqual([0, 0, 0]);
+    screen.pointer("pointerdown", 160, 90, 0, 2, true);
+    screen.pointer("pointermove", 185, 100, 0, 2, true);
+    expect(controls.rig.distance !== radius).toBe(zoom);
+    expect(controls.rig.yaw !== yaw).toBe(!zoom);
+    expect(camera.position.length()).toBeCloseTo(controls.rig.distance);
+  },
+);
