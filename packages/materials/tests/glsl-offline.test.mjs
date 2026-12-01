@@ -306,3 +306,15 @@ it("snapshots the output on a bare return and preserves later writes on live pat
   expect(() => compile("return vec4(1.);")).toThrow();
   expect(() => compile("if(p.x<1.) dst=vec4(0.); dst=vec4(1.);")).not.toThrow();
 });
+
+it("bounds runtime loop guards and rejects disjunctions that bypass the static limit", () => {
+  const compile = (guard) =>
+    transpileGlsl(
+      `vec4 shade(vec2 uv){float sum=0.;for(int i=0;i<4 ${guard};++i){sum+=.25;}return vec4(sum);}`,
+    );
+  expect(() =>
+    analyzeShaderGraph(compile("&& float(i) < uv.x*4. && sum < uv.y")),
+  ).not.toThrow();
+  expect(() => compile("&& sum < uv.x || uv.y > 0.")).toThrow();
+  expect(() => compile("|| uv.y > 0.")).toThrow();
+});
