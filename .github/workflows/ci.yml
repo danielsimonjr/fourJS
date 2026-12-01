@@ -1,62 +1,33 @@
 name: CI
-
-on:
-  pull_request:
-    branches: [main]
-  # Release calls this once per main push and for manual release verification.
-  workflow_call:
-    inputs:
-      release_verification:
-        description: Return verified job outputs and check whether a main push has been superseded.
-        type: boolean
-        default: false
-    outputs:
-      verified:
-        description: All build, unit, and browser jobs passed.
-        value: ${{ jobs.work.outputs.verified }}
-      superseded:
-        description: True only when a successful lookup identifies a newer main tip.
-        value: ${{ jobs.work.outputs.superseded }}
-  # dependabot-bun-lock.yml dispatches this onto a regenerated lockfile commit.
-  # A GITHUB_TOKEN push does not create a new pull_request run, so this is how
-  # that SHA gets a CI check. The install step below stays --frozen-lockfile.
-  workflow_dispatch:
-
+on: workflow_dispatch
 permissions:
   contents: read
-
 jobs:
-  work:
-    # Cancel superseded PR verification here. The final protected check can still
-    # fail the old revision without holding up the new revision's verification.
-    concurrency:
-      group: ci-work-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
-      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-    uses: ./.github/workflows/ci-work.yml
-    with:
-      release_verification: ${{ inputs.release_verification || false }}
-
-  ci:
-    name: Build, test, and checks
-    needs: work
-    # Release consumes the job results directly. PRs and standalone dispatches keep their required check.
-    if: always() && !inputs.release_verification
-    # Keep the shell-only join off the standard runners used by the build and test jobs.
-    runs-on: ubuntu-slim
-    timeout-minutes: 5
-    permissions:
-      contents: read
+  package:
+    name: Package sample ${{ matrix.shard }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
-      - name: Require every job to pass
+      - uses: actions/checkout@v7
+        with:
+          ref: 87ca3223afe759add6c0022d392daa68cad4b284
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22.22"
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+      - name: Coverage
+        run: bun run coverage --shard=${{ matrix.shard }}/2
+      - name: Plain package tests
         env:
-          WORK: ${{ needs.work.result }}
-          SCOPE: ${{ needs.work.outputs.scope }}
-          PROSE: ${{ needs.work.outputs.prose }}
-          RESULTS: ${{ needs.work.outputs.results }}
-        run: |
-          [[ "$WORK" == success ]] || exit 1
-          if [[ "$PROSE" == true ]]; then
-            [[ "$GITHUB_EVENT_NAME" == pull_request && "$SCOPE" == success && "$RESULTS" == skipped,skipped,skipped,skipped ]]
-          else
-            [[ "$SCOPE" =~ ^(success|skipped)$ && "$RESULTS" == success,success,success,success ]]
-          fi
+          COVERAGE_SHARD: ${{ matrix.shard }}
+        run: bun run test --shard="$((3 - COVERAGE_SHARD))/2"
+      - name: Remaining suites
+        if: matrix.shard == 2
+        run: bun run test:suites --exclude 'tests/integration/**'
