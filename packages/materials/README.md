@@ -280,6 +280,24 @@ const shared = child.resolve(sample); // Same expression and texture binding as 
 const separate = child.isolate(false).resolve(sample); // A new binding.
 ```
 
+Use `overrideShaderInputs(destination, graph, result, overrides)` to reuse an expression from a saved graph with local input replacements. The map keys are source node IDs and the values are same-typed expressions from the destination builder. Choose an intermediate node or the saved color output. To transform an original input, instantiate its node with an empty map and use that expression in the replacement. The helper copies live dependencies once, preserves resource names and resolves compile-time selections using the saved graph's defines. Bind any imported sampler or uniform on the resulting material.
+
+```ts
+const source = new NodeMaterialBuilder();
+const strength = source.uniform("strength", "float");
+source.output.color = source.vec4(strength, strength, 0, 1);
+const graph = source.graph();
+
+const destination = new NodeMaterialBuilder();
+const energy = destination.uniform("energy", "float");
+destination.output.color = overrideShaderInputs(
+  destination,
+  graph,
+  graph.color,
+  new Map([[strength.nodeId, energy.multiply(0.5)]]),
+);
+```
+
 Use `ShaderFunction.overload(...functions)` to dispatch a reusable call by caller domain, argument count and type. Pass the builder first and then the arguments. Exact parameter matches win, with declaration order resolving ties. Scalar and vector conversions follow TSL lane selection, splatting and padding. Pass an explicit matrix expression for a matrix parameter.
 
 `shaderMeshPositions(builder, { modelView, projection, orthographic })` supplies interpolated position expressions for mesh shading. It returns geometry, local, previous-local, world, view and homogeneous clip coordinates, plus normalized world and view directions. Configure the graph’s vertex offset or clip override before requesting its positions. With a clip override, `clip` reads the authored vertex output and `view` reconstructs its view-space position. The `projected` member retains the ordinary model-view-projection result. Supply `local` or `previous` to use authored vertex poses. Orthographic fragments face the positive view Z axis, while perspective fragments face the view origin.
