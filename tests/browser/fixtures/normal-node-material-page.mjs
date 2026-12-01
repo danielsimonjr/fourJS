@@ -1,7 +1,7 @@
 import * as T from "three/webgpu";
 import { vec3, uniform } from "three/tsl";
 import { parseThreeObject } from "fourJS";
-import { RenderTarget } from "@fourjs/render";
+import { RenderTarget, Texture } from "@fourjs/render";
 import {
   WebglRenderer,
   registerNodeMaterialPipeline,
@@ -16,8 +16,8 @@ import {
   resolveWorldTransforms,
 } from "@fourjs/scene";
 
-/** Compare native imports against r187's node renderer, which decodes packed normals from sRGB. */
-window.normalNodeProbe = async (gpu) => {
+/** Compares imported normal and capture materials with r187 node renderers under camera roll. */
+window.normalNodeProbe = async (gpu, matcap = false) => {
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const renderer = gpu ? new WebgpuRenderer() : new WebglRenderer();
@@ -41,11 +41,19 @@ window.normalNodeProbe = async (gpu) => {
   resolveWorldTransforms(c);
   const g = new T.BufferGeometry().copy(new T.PlaneGeometry(2, 2));
   const source = new T.Scene(),
-    m = new T.MeshNormalNodeMaterial({ side: T.DoubleSide }),
+    m = matcap
+      ? new T.MeshMatcapNodeMaterial({ side: T.DoubleSide })
+      : new T.MeshNormalNodeMaterial({ side: T.DoubleSide }),
     mesh = new T.Mesh(g, m);
   source.add(mesh);
   const samples = [];
   const gain = uniform(0.25);
+  const pixels = Uint8Array.of(170, 125, 80, 255);
+  const capture = matcap ? new T.DataTexture(pixels, 1, 1) : null;
+  const nativeCapture = matcap
+    ? new Texture({ width: 1, height: 1, data: pixels })
+    : null;
+  if (capture) capture.needsUpdate = true;
   try {
     for (const [x, y, z, flat, roll, opacity, custom] of [
       [0, 0, 1, false, 0, 1],
@@ -61,10 +69,14 @@ window.normalNodeProbe = async (gpu) => {
       for (let i = 0; i < g.attributes.normal.count; i++)
         g.attributes.normal.setXYZ(i, x, y, z);
       g.attributes.normal.needsUpdate = true;
-      m.normalNode =
+      m[matcap ? "colorNode" : "normalNode"] =
         custom === "both" || custom === "normal"
-          ? vec3(0.3, -0.6, 0.12).mul(gain)
+          ? (matcap ? vec3(0.8, 0.45, 0.2) : vec3(0.3, -0.6, 0.12)).mul(gain)
           : null;
+      if (matcap) {
+        m.matcap = custom === "normal" || custom === "opacity" ? capture : null;
+        m.map = m.alphaMap = custom === "both" ? capture : null;
+      }
       m.opacityNode =
         custom === "both" || custom === "opacity" ? gain.mul(0.8) : null;
       gain.value = 0.25;
@@ -75,7 +87,10 @@ window.normalNodeProbe = async (gpu) => {
       c.rotation.set(0, 0, Math.sin(roll / 2), Math.cos(roll / 2));
       rc.rotation.z = roll;
       resolveWorldTransforms(c);
-      const asset = parseThreeObject(source.toJSON());
+      const asset = parseThreeObject(source.toJSON(), {
+        resolveTexture: (uuid) =>
+          uuid === capture?.uuid ? nativeCapture : undefined,
+      });
       try {
         if (custom && custom !== "opaque") {
           const loaded = asset.materials.get(m.uuid);
@@ -105,6 +120,8 @@ window.normalNodeProbe = async (gpu) => {
     }
     return samples;
   } finally {
+    capture?.dispose();
+    nativeCapture?.dispose();
     g.dispose();
     m.dispose();
     target.dispose();

@@ -30,6 +30,7 @@ import {
 import {
   buildThreeNodeMaterial,
   buildThreeClassicNodeMaterial,
+  buildThreeMatcapNodeMaterial,
   parseThreeShadowConstants,
   buildThreeNormalNodeMaterial,
 } from "./three-shader-node.js";
@@ -192,7 +193,8 @@ export function parseThreeMaterial(
     toon = type === "MeshToonMaterial",
     normalNode = type === "MeshNormalNodeMaterial",
     normal = normalNode || type === "MeshNormalMaterial",
-    matcap = type === "MeshMatcapMaterial",
+    nodeMatcap = type === "MeshMatcapNodeMaterial",
+    matcap = nodeMatcap || type === "MeshMatcapMaterial",
     physical = type === "MeshPhysicalMaterial";
   if (
     !basic &&
@@ -484,31 +486,40 @@ export function parseThreeMaterial(
     };
   }
   if (matcap) {
+    const custom = nodeMatcap ? nodeInputs() : undefined;
     const surfaceMaps = readSurfaceMaps();
     const capture = lookupImage("matcap");
     const alphaMap = bind("alphaMap", get("alphaMap"));
     if (fields.size) fail([...fields].join(", "));
+    const options = {
+      ...state,
+      matcap: capture,
+      ...surfaceMaps,
+      normalMapTransform: transforms.normalMap,
+      bumpMapTransform: transforms.bumpMap,
+      flatShading,
+      ...displacement,
+      alphaMap,
+      alphaCutoff: alpha,
+      alphaHash,
+      alphaMapTransform: transforms.alphaMap,
+      map: config.map ?? undefined,
+      mapTransform: transforms.map,
+      vertexColors,
+      color: baseColor,
+    };
     return {
       uuid: id,
       name,
       userData,
-      material: createMatcapMaterial({
-        ...state,
-        matcap: capture,
-        ...surfaceMaps,
-        normalMapTransform: transforms.normalMap,
-        bumpMapTransform: transforms.bumpMap,
-        flatShading,
-        ...displacement,
-        alphaMap,
-        alphaCutoff: alpha,
-        alphaHash,
-        alphaMapTransform: transforms.alphaMap,
-        map: config.map ?? undefined,
-        mapTransform: transforms.map,
-        vertexColors,
-        color: baseColor,
-      }),
+      ...(custom
+        ? buildThreeMatcapNodeMaterial(
+            custom.inputs,
+            custom.nodes,
+            options,
+            nodeTexture,
+          )
+        : { material: createMatcapMaterial(options) }),
     };
   }
   if (classic) {

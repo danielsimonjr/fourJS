@@ -1,6 +1,8 @@
 import {
   MAX_SHADER_GRAPH_NODES,
   createNormalMaterial,
+  createMatcapMaterial,
+  type MatcapMaterialOptions,
   createClassicLightingMaterial,
   type ClassicLightingOptions,
   type NormalMaterialOptions,
@@ -323,6 +325,29 @@ export function parseThreeShaderNode(
   return { expression: resolve(root.uuid), uniforms, uniformNames, textures };
 }
 
+/** Expands a diffuse input with the same component rules as TSL vec4(). */
+function asColor(builder: NodeMaterialBuilder, color: ShaderExpression) {
+  const type = builder.typeOf(color);
+  if (type === "float") return builder.vec4(color, color, color, color);
+  if (type === "vec2") return builder.vec4(color, 0, 1);
+  if (type === "vec3") return builder.vec4(color, 1);
+  if (type === "vec4") return color;
+  return invalid("color type");
+}
+
+/** Determines whether the material pipeline actually consumes authored fragment opacity. */
+function usesOpacity(options: MatcapMaterialOptions | ClassicLightingOptions) {
+  return (
+    options.transparent ||
+    options.alphaCutoff ||
+    options.alphaHash ||
+    options.alphaToCoverage ||
+    (options.blendMode &&
+      options.blendMode !== "normal" &&
+      options.blendMode !== "source-over")
+  );
+}
+
 /** Builds the unlit surface represented by MeshBasicNodeMaterial color and opacity inputs. */
 export function buildThreeNodeMaterial(
   inputs: Doc,
@@ -335,15 +360,12 @@ export function buildThreeNodeMaterial(
     if (key !== "colorNode" && key !== "opacityNode") invalid(key);
   const builder = new NodeMaterialBuilder(),
     graph = readGraph(builder, nodes, resolveTexture);
-  let color =
+  let color = asColor(
+    builder,
     inputs.colorNode === undefined
       ? builder.constant(fallback)
-      : graph.resolve(inputs.colorNode);
-  const type = builder.typeOf(color);
-  if (type === "float") color = builder.vec4(color, color, color, color);
-  else if (type === "vec2") color = builder.vec4(color, 0, 1);
-  else if (type === "vec3") color = builder.vec4(color, 1);
-  else if (type !== "vec4") invalid("color type");
+      : graph.resolve(inputs.colorNode),
+  );
   let opacity = state.opacity ?? 1;
   if (!state.transparent) {
     color = builder.vec4(color.swizzle("xyz"), 1);
@@ -403,6 +425,40 @@ export function buildThreeNormalNodeMaterial(
   return { material, nodeUniforms };
 }
 
+/** Imports dynamic matcap tint and coverage inputs while retaining native capture shading. */
+export function buildThreeMatcapNodeMaterial(
+  inputs: Doc,
+  nodes: readonly unknown[] | ReadonlyMap<string, Doc>,
+  options: MatcapMaterialOptions,
+  resolveTexture: ResolveTexture,
+) {
+  for (const key of Object.keys(inputs))
+    if (key !== "colorNode" && key !== "opacityNode") invalid(key);
+  let nodeUniforms: ReadonlyMap<string, string> = new Map();
+  const material = createMatcapMaterial(options, (builder) => {
+    const graph = readGraph(builder, nodes, resolveTexture);
+    const color =
+      inputs.colorNode === undefined
+        ? undefined
+        : graph.resolve(inputs.colorNode);
+    const opacity =
+      inputs.opacityNode === undefined || !usesOpacity(options)
+        ? undefined
+        : graph.resolve(inputs.opacityNode);
+    nodeUniforms = graph.uniformNames;
+    return {
+      color: color && asColor(builder, color),
+      opacity:
+        opacity && builder.typeOf(opacity) !== "float"
+          ? opacity.swizzle("x")
+          : opacity,
+      uniforms: graph.uniforms,
+      textures: graph.textures,
+    };
+  });
+  return { material, nodeUniforms };
+}
+
 /** Binds the supported Lambert and Phong producer graph inputs, sharing UUID uniforms across slots. */
 export function buildThreeClassicNodeMaterial(
   inputs: Doc,
@@ -437,16 +493,7 @@ export function buildThreeClassicNodeMaterial(
       return invalid(key + " type");
     }
     const color = read("colorNode", "vec4"),
-      opacity =
-        options.transparent ||
-        options.alphaCutoff ||
-        options.alphaHash ||
-        options.alphaToCoverage ||
-        (options.blendMode &&
-          options.blendMode !== "source-over" &&
-          options.blendMode !== "normal")
-          ? read("opacityNode", "float")
-          : undefined,
+      opacity = usesOpacity(options) ? read("opacityNode", "float") : undefined,
       emissive = read("emissiveNode", "vec3"),
       specular = read("specularNode", "vec3"),
       shininess = read("shininessNode", "float");
