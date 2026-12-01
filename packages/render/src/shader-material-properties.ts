@@ -1,3 +1,9 @@
+import { Euler, Matrix4 } from "@fourjs/math";
+import {
+  getEnvironmentIntensity,
+  getEnvironmentLight,
+} from "./environment-light.js";
+import type { CubeBackgroundOptions } from "./cube-background.js";
 import {
   PointMaterial,
   STANDARD_TEXTURE_SLOTS,
@@ -25,6 +31,11 @@ export interface ShaderMaterialDetails {
   specular?: readonly [number, number, number];
   shininess?: number;
   reflectivity?: number;
+  refractionRatio?: number;
+  /** A material-owned lighting map takes precedence over the scene environment for these shader reads. */
+  environmentMap?: MaterialTexture | null;
+  environmentIntensity?: number;
+  environmentRotation?: CubeBackgroundOptions["rotation"];
   emissiveIntensity?: number;
   sheen?: number;
   rotation?: number;
@@ -63,6 +74,9 @@ const mapped = {
 export type ShaderMaterialMember =
   | keyof typeof mapped
   | "color"
+  | "refractionRatio"
+  | "environmentIntensity"
+  | "environmentRotation"
   | "colorChannels"
   | "emissiveChannels"
   | "opacityChannels"
@@ -188,6 +202,34 @@ export class ShaderMaterialProperties {
       return key === "sheenRoughness" ? value.clamp(0.0001, 1) : value;
     }
     switch (member) {
+      case "refractionRatio":
+        return scalar(member, () => d.refractionRatio ?? 0.98);
+      case "environmentIntensity":
+        return scalar(member, ({ scene }) =>
+          d.environmentMap
+            ? (d.environmentIntensity ?? 1)
+            : getEnvironmentIntensity(scene),
+        );
+      case "environmentRotation": {
+        const matrix = new Matrix4(),
+          angles = new Euler();
+        return this.#uniform(member, "mat4", ({ scene }) => {
+          const environment = d.environmentMap
+            ? undefined
+            : getEnvironmentLight(scene);
+          const rotation = environment
+            ? environment.rotation
+            : d.environmentRotation;
+          if (!rotation) return matrix.identity().elements;
+          angles.set(
+            rotation.x,
+            rotation.y,
+            rotation.z,
+            rotation.order ?? "XYZ",
+          );
+          return matrix.makeRotationFromEuler(angles).transpose().elements;
+        });
+      }
       case "color":
         return this.read("colorChannels").swizzle("xyz");
       case "colorChannels": {

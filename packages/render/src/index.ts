@@ -584,6 +584,7 @@ export {
   type CubeBackground,
 } from "./cube-background.js";
 export {
+  getEnvironmentIntensity,
   getEnvironmentLight,
   setEnvironmentLight,
   type EnvironmentLight,

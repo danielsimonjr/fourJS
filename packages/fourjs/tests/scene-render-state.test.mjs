@@ -21,6 +21,7 @@ import {
   setSceneTextureBackground,
   getSceneTextureBackground,
   setEnvironmentLight,
+  getEnvironmentIntensity,
   getEnvironmentLight,
 } from "@fourjs/render";
 import {
@@ -180,7 +181,15 @@ it("supports legacy empty scenes and validates serialized resource and transform
     read({ cubeBackground: { texture: "sky", rotation: [0, 0, 0, 42] } }),
   ).toThrow(/Euler/);
   const defaults = { intensity: 2.7, blurriness: 0.45 };
-  const authored = read({ backgroundDefaults: defaults });
+  const authored = read({
+    backgroundDefaults: defaults,
+    environmentIntensity: 0.63,
+  });
+  expect(getEnvironmentIntensity(cloneSceneNode(authored))).toBe(0.63);
+  expect(
+    serializeScene(authored, io.components, io.write).nodes[0].data
+      .environmentIntensity,
+  ).toBe(0.63);
   expect(getSceneBackgroundDefaults(cloneSceneNode(authored))).toEqual(
     defaults,
   );

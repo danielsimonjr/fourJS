@@ -4,6 +4,7 @@ import {
   Texture,
   getCubeBackground,
   setCubeBackground,
+  getEnvironmentIntensity,
   getEnvironmentLight,
   setEnvironmentLight,
 } from "../src/index.js";
@@ -42,4 +43,22 @@ it("validates and inverts authored environment orientation", () => {
     setEnvironmentLight(root, cube, 1, { x: NaN, y: 0, z: 0 }),
   ).toThrow(/rotation/);
   cube.dispose();
+});
+
+it("retains untextured strength and the previous settings when a change fails", () => {
+  const root = new Group(),
+    cube = new Texture({ width: 1, height: 1, dimension: "cube" });
+  try {
+    expect(getEnvironmentIntensity(root)).toBe(1);
+    setEnvironmentLight(root, null, 0);
+    expect(getEnvironmentIntensity(root)).toBe(0);
+    expect(() => setEnvironmentLight(root, null, NaN)).toThrow(/intensity/);
+    expect(getEnvironmentIntensity(root)).toBe(0);
+    setEnvironmentLight(root, cube, 1.6);
+    expect(getEnvironmentIntensity(root)).toBe(1.6);
+    setEnvironmentLight(root, null);
+    expect(getEnvironmentIntensity(root)).toBe(1);
+  } finally {
+    cube.dispose();
+  }
 });

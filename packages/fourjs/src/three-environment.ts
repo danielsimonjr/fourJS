@@ -71,6 +71,8 @@ export function bindThreeEnvironment(
       intensity: coefficient(scene.backgroundIntensity, 1),
       blurriness: coefficient(scene.backgroundBlurriness, 0),
     });
+  if (scene.environment == null && scene.environmentIntensity !== undefined)
+    setEnvironmentLight(node, null, coefficient(scene.environmentIntensity, 1));
   for (const field of ["background", "environment"] as const) {
     const id = scene[field];
     if (id == null) continue;
