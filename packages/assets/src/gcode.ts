@@ -36,8 +36,7 @@ function visit(text: string, segment: Segment): void {
   let position = [0, 0, 0, 0],
     absolute = true,
     absoluteE = true,
-    unit = 1,
-    motion = 0;
+    unit = 1;
   const word = /([A-Z])([+-]?(?:\d+\.?\d*|\.\d+))/gy;
   for (let start = 0; start < text.length;) {
     const next = text.indexOf("\n", start);
@@ -86,7 +85,6 @@ function visit(text: string, segment: Segment): void {
       absoluteE = command === "M82";
       continue;
     }
-    if (command === "G0" || command === "G1") motion = Number(command[1]);
     const end = position.slice();
     for (const [i, axis] of ["X", "Y", "Z", "E"].entries()) {
       const value = values.get(axis);
@@ -104,7 +102,7 @@ function visit(text: string, segment: Segment): void {
       end[1] !== position[1] ||
       end[2] !== position[2]
     )
-      segment(motion === 1 && end[3] > position[3], position, end);
+      segment(end[3] > position[3], position, end);
     position = end;
   }
 }
