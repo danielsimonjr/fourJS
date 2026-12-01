@@ -26,6 +26,7 @@ import * as T from "three/webgpu";
 import {
   reference,
   referenceBuffer,
+  buffer,
   uv,
   uint,
   userData,
@@ -71,14 +72,18 @@ window.shaderPropertyProbe = async function (gpu, constructors = false) {
   const index = b.uv().swizzle("x").multiply(4),
     refIndex = uint(uv().x.mul(4));
   const direct = new T.UniformArrayNode([], "vec4");
+  const bufferFactory = buffer(new Float32Array(16), "vec4", 4);
+  const bufferConstructor = new T.BufferNode(new Float32Array(16), "vec4", 4);
   function refreshTables(step) {
-    for (let n = 0; n < 3; n++) {
+    for (let n = 0; n < 5; n++) {
       const data = Float32Array.from(
         { length: 16 },
         (_, i) => (1 + ((i * 7 + n * 11 + step * 5) % 29)) / 32,
       );
       tables[n] = data;
     }
+    bufferFactory.value = tables[3];
+    bufferConstructor.value = tables[4];
     external.packed = tables[0];
     external.indexed = [0, 1, 2, 3].map((i) =>
       new T.Vector4().fromArray(tables[1], i * 4),
@@ -118,13 +123,17 @@ window.shaderPropertyProbe = async function (gpu, constructors = false) {
     1,
   ).xyz;
   if (constructors) {
-    const [packed, indexed, uniformTable] = ["packed", "indexed", "direct"].map(
-      (name, k) => {
-        const array = new ShaderUniformArray(name, "vec4", 4);
-        arrays.push({ array, read: () => tables[k] });
-        return array.element(b, index);
-      },
-    );
+    const [packed, indexed, uniformTable, uniformBuffer, constructedBuffer] = [
+      "packed",
+      "indexed",
+      "direct",
+      "uniformBuffer",
+      "constructedBuffer",
+    ].map((name, k) => {
+      const array = new ShaderUniformArray(name, "vec4", 4);
+      arrays.push({ array, read: () => tables[k] });
+      return array.element(b, index);
+    });
     const packedRef = referenceBuffer("packed", "vec4", 4, external).element(
       refIndex,
     );
@@ -143,13 +152,20 @@ window.shaderPropertyProbe = async function (gpu, constructors = false) {
           )
           .multiply(0.5),
       );
+    color = color
+      .multiply(0.65)
+      .add(uniformBuffer.swizzle("xyz").multiply(0.15))
+      .add(constructedBuffer.swizzle("zyx").multiply(0.15));
     oracleColor = oracleColor
       .mul(0.45)
       .add(
         vec4(packedRef.x, indexedRef.y, direct.element(refIndex).z, 1).xyz.mul(
           0.5,
         ),
-      );
+      )
+      .mul(0.65)
+      .add(bufferFactory.element(refIndex).xyz.mul(0.15))
+      .add(bufferConstructor.element(refIndex).zyx.mul(0.15));
   }
   b.output.color = b.vec4(color, 1);
   const material = b.build(),
