@@ -101,7 +101,8 @@ it("applies external MTL producer conventions to native OBJ draw materials", asy
   const instance = await createNativeObjLoader({
     normalizeRGB: true,
     invertTrProperty: true,
-    readLibrary: async () => new Response("newmtl ink\nKd 128 0 255\nTr .25"),
+    readLibrary: () =>
+      Promise.resolve(new Response("newmtl ink\nKd 128 0 255\nTr .25")),
   }).load(
     new Response("mtllib paint.mtl\nv 0 0 0\nusemtl ink\np 1"),
     "model.obj",
