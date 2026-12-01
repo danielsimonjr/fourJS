@@ -108,6 +108,46 @@ export function registerTextureInspectorTest() {
         Math.max(...actual.map((v, i) => Math.abs(v - expected[i]))),
       ).toBeLessThanOrEqual(2);
     }
+    const timings = await page.evaluate(() =>
+      (
+        window as unknown as {
+          textureInspection: {
+            timingSamples(): {
+              actual: string[][];
+              expected: string[][];
+              graph: number[];
+              refGraph: number[];
+            }[];
+          };
+        }
+      ).textureInspection.timingSamples(),
+    );
+    for (const row of timings) {
+      expect(row.actual).toEqual(row.expected);
+      expect(row.graph).toEqual(row.refGraph);
+    }
+    expect(timings[0].actual).toEqual([
+      ["10.00", "20.00", "30.00"],
+      ["5.00", "9.00", "14.00"],
+      ["2.00", "9.00", "11.00"],
+    ]);
+    const memory = await page.evaluate(() =>
+      (
+        window as unknown as {
+          textureInspection: {
+            memorySamples(): { actual: number[]; expected: number[] }[];
+          };
+        }
+      ).textureInspection.memorySamples(),
+    );
+    for (const { actual, expected } of memory) expect(actual).toEqual(expected);
+    expect(memory.map((s) => s.actual)).toEqual([
+      [0, 0, 0],
+      [1, 32, 32],
+      [2, 288, 288],
+      [1, 256, 256],
+      [0, 0, 0],
+    ]);
     const displays = await page.evaluate(() =>
       (
         window as unknown as {

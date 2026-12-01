@@ -25,3 +25,12 @@ export {
   type InspectorStorage,
 } from "./inspector-settings.js";
 export { createGraphicsAvailabilityMessage } from "./graphics-availability-message.js";
+
+export {
+  MemoryInspector,
+  type InspectorMemorySample,
+} from "./inspector-memory.js";
+export {
+  PerformanceInspector,
+  type InspectorTimingPass,
+} from "./inspector-performance.js";

@@ -1,4 +1,9 @@
-import { FrameTimelineInspector, TextureInspector } from "fourJS/diagnostics";
+import {
+  FrameTimelineInspector,
+  MemoryInspector,
+  PerformanceInspector,
+  TextureInspector,
+} from "fourJS/diagnostics";
 import { Texture, RenderTarget, createRenderStatistics } from "@fourjs/render";
 import {
   WebglRenderer,
@@ -18,6 +23,8 @@ import { ShaderGraphBuilder } from "@fourjs/materials";
 import * as T from "three/webgpu";
 import { texture, uniform, uv, vec4 } from "three/tsl";
 import { Viewer } from "three/addons/inspector/tabs/Viewer.js";
+import { Performance as ThreePerformance } from "three/addons/inspector/tabs/Performance.js";
+import { Memory as ThreeMemory } from "three/addons/inspector/tabs/Memory.js";
 const size = 16,
   rgba = new Uint8Array([
     80, 20, 130, 0, 0, 255, 40, 100, 30, 80, 220, 0, 40, 60, 120, 255, 255, 0,
@@ -152,6 +159,127 @@ window.startTextureInspector = async (useGpu) => {
     firstPass: timeline.frames[0].calls[0],
     pixels: () => read(canvas),
     refresh: () => view.refresh(),
+    timingSamples() {
+      const host = document.createElement("div"),
+        panel = new PerformanceInspector(host),
+        records = [];
+      for (const [fps, cpu, gpu] of [
+        [50, 0.01, 0.032],
+        [25, 0.0075, 0.002],
+        [60, 0.02, null],
+      ]) {
+        const ref = new ThreePerformance(),
+          data = new Map();
+        const outer = {
+          name: "Scene",
+          cpuSeconds: 0.005,
+          gpuSeconds: gpu === null ? undefined : 0.009,
+          children: [
+            {
+              name: "Draw",
+              cpuSeconds: 0.002,
+              gpuSeconds: gpu === null ? undefined : 0.015,
+            },
+          ],
+        };
+        const frame = {
+          cpu: cpu * 1000,
+          gpu: (gpu ?? 0) * 1000,
+          deltaTime: 1000 / fps,
+          miscellaneous: 0,
+          children: [],
+        };
+        function pass(source, parent) {
+          const stat = {
+            cid: data.size + 1,
+            name: source.name,
+            parent,
+            children: [],
+            gpuNotAvailable: source.gpuSeconds === undefined,
+          };
+          parent.children.push(stat);
+          data.set(stat.cid, {
+            cpu: source.cpuSeconds * 1000,
+            gpu: (source.gpuSeconds ?? 0) * 1000,
+          });
+          for (const child of source.children ?? []) pass(child, stat);
+        }
+        pass(outer, frame);
+        const inspector = {
+          fps,
+          getRenderer: () => ({ backend: { hasTimestamp: gpu !== null } }),
+          getStatsData: (id) => data.get(id),
+        };
+        ref.updateGraph(inspector, frame);
+        ref.updateText(inspector, frame);
+        panel.sample({ cpuFrameTime: cpu, gpuFrameTime: gpu ?? NaN }, 1 / fps, [
+          outer,
+        ]);
+        const actual = [...host.querySelectorAll("tbody tr")].map((row) =>
+          [...row.querySelectorAll("td")].map((c) =>
+            c.textContent.replace("—", "-"),
+          ),
+        );
+        const expected = [
+          ref.frameStats,
+          ...[...data.values()].map((entry) => entry.item),
+        ].map((row) => row.data.slice(1).map((el) => el.textContent));
+        const series = ["fps", "cpu", "gpu"];
+        records.push({
+          actual,
+          expected,
+          graph: series.map((s) => panel.history(s).at(-1)),
+          refGraph: series.map((s) => ref.graph.lines[s].points.at(-1)),
+        });
+      }
+      panel.dispose();
+      return records;
+    },
+    memorySamples() {
+      const memoryHost = document.createElement("div"),
+        panel = new MemoryInspector(memoryHost),
+        reference = new ThreeMemory(),
+        inspector = { getRenderer: () => three };
+      const capture = () => {
+        const sample = panel.sample();
+        reference.updateText(inspector);
+        reference.updateGraph(inspector);
+        return {
+          native: [sample.textures, sample.textureBytes, panel.history.at(-1)],
+          ref: [
+            Number(reference.textures.data[1].textContent),
+            three.info.memory.texturesSize,
+            reference.graph.lines.total.points.at(-1),
+          ],
+        };
+      };
+      const rows = [capture()];
+      const allocate = (w, h) => {
+        const data = new Uint8Array(w * h * 4),
+          native = new Texture({ width: w, height: h, data }),
+          other = new T.DataTexture(data, w, h);
+        other.generateMipmaps = false;
+        other.needsUpdate = true;
+        three.initTexture(other);
+        return () => {
+          native.dispose();
+          other.dispose();
+        };
+      };
+      const first = allocate(4, 2);
+      rows.push(capture());
+      const second = allocate(8, 8);
+      rows.push(capture());
+      first();
+      rows.push(capture());
+      second();
+      rows.push(capture());
+      panel.dispose();
+      return rows.map(({ native, ref }) => ({
+        actual: native.map((v, i) => v - rows[0].native[i]),
+        expected: ref.map((v, i) => v - rows[0].ref[i]),
+      }));
+    },
     async displayFrames() {
       three.domElement.style.cssText = "width:16px;height:16px";
       document.body.append(three.domElement);

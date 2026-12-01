@@ -5,7 +5,7 @@ The r187 inspector combines seven tabs with a renderer profiler and optional col
 | r187 operation                                                                                                                    | fourJS coverage                                                                                                                                                                                                                        |
 | --------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Open a parameter group, change a number with a slider or keyboard, toggle a property, select a named value or run a button action | `ParameterInspector` binds native DOM controls to getters, setters and commands. The browser comparison edits camera zoom, visibility and layer masks against the actual r187 Parameters tab. Call `refresh()` after external updates. |
-| Inspect render and compute timings and memory graphs                                                                              | Native statistics and resource readers expose counters. The interactive performance and memory tabs and their per-pass breakdowns remain open.                                                                                         |
+| Inspect render and compute timings and memory graphs                                                                              | MemoryInspector plots described resource bytes and counts. PerformanceInspector plots frame rate, CPU and GPU load and displays nested pass timings. Driver-only allocations and automatic backend pass breakdowns remain open.        |
 | Record, clear, inspect and export frame calls by hierarchy or count                                                               | FrameTimelineInspector records named renderer submissions, frame rates and per-pass draw counters. Hierarchical internal backend calls remain open.                                                                                    |
 | Browse a shader output, split the viewer or maximize it                                                                           | TextureInspector previews live 2D textures, render targets and screen-domain shader graphs. A positioned viewport host enables fullscreen inspection and an adjustable split over the rendered scene.                                  |
 | Filter console levels and copy messages                                                                                           | `ConsoleInspector` filters a 200-row history by severity and text, groups consecutive repeats and copies selected or visible messages. [Browser comparison](../../tests/browser/inspector-parameters.spec.ts)                          |
@@ -84,6 +84,24 @@ await view.setDisplay("split");
 ```
 
 Use a positioned `viewport` element that covers the scene canvas. Split screen draws the selected output to the right of the divider and exposes the live scene on the left. The slider moves the divider without another GPU readback. Fullscreen view covers that viewport. The thumbnail preserves source aspect ratio, while split and fullscreen sample across the entire viewport. Call `refresh()` after a viewport resize or when the scene changes. [Pixel comparisons](../../tests/browser/fixtures/inspector-texture-check.ts)
+
+## Frame timing and resource memory
+
+`MemoryInspector.sample()` reads the process-wide fourJS counters for geometry buffers, textures and render target attachments. The table includes live material counts. Its byte total represents the resource descriptions held by the application. Driver allocations such as compiled programs and staging buffers remain outside those counters. The graph retains 512 samples.
+
+`PerformanceInspector` reads CPU and GPU frame times from `app.stats` when application statistics are enabled. Pass the elapsed time between frames in seconds. The table shows milliseconds and caps overlapping GPU timings at the frame interval or nearest measured parent. A dash indicates an unavailable measurement. Wrap synchronous submissions with `measure()` to record nested CPU timings, or supply pass measurements from a backend profiler in the third argument to `sample()`.
+
+```ts
+import { MemoryInspector, PerformanceInspector } from "fourJS/diagnostics";
+
+const memory = new MemoryInspector(memoryContainer);
+const timing = new PerformanceInspector(performanceContainer);
+timing.measure("Scene", () => renderer.render(scene, views));
+if (app.stats) timing.sample(app.stats, elapsedSeconds);
+memory.sample();
+```
+
+Both panels release their retained samples and remove their UI on `dispose()`. [Renderer allocation and timing comparisons](../../tests/browser/fixtures/inspector-texture-check.ts)
 
 ## Renderer frame timeline
 
