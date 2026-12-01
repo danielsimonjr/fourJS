@@ -69,14 +69,10 @@
  *
  * ## Serialization (§46, §79)
  *
- * §46 requires the **names** in serialized scene files, never the bits: a
- * document that stored `layers: 4` would silently mean a different layer in a
- * process that defined its layers in a different order. A writer emits
- * {@link layerNames} plus each node's mask decoded through
- * {@link layerMaskNames}; a reader calls {@link resetLayers} and then
- * {@link defineLayer} once per saved name, in saved order, which reproduces the
- * document's assignment exactly. No extra API is needed for the round trip, and
- * none is invented here — `@fourjs/serialization` owns the document shape (§79).
+ * Native scene documents store selected registered names using {@link layerMaskNames}.
+ * The reader resolves names against the current process, defining missing names
+ * only after the scene has loaded. Unnamed bits retain their numeric positions.
+ * The all-bits mask continues to select future layers.
  *
  * ## What this module deliberately does not do
  *
@@ -177,8 +173,7 @@ let indices = new Map<string, number>([[DEFAULT_LAYER_NAME, DEFAULT_LAYER]]);
  * ```
  *
  * Allocation is by first definition (see the module header), so it is
- * deterministic given the same sequence of calls and reproducible from a
- * serialized document by replaying the saved names in order. Most code should
+ * deterministic given the same sequence of calls. Most code should
  * call {@link layerMask} instead and never see an index at all; this function is
  * for the caller that wants the bit position itself — a serializer, a
  * diagnostics table, or a consumer packing masks by hand.
@@ -239,8 +234,7 @@ export function layerName(index: number): string | undefined {
  *
  * A fresh copy, not the live array: the registry's ordering *is* its bit
  * assignment, and handing out a mutable view would let a caller renumber every
- * mask in the process. This is what a §79 writer emits so that a reader can
- * reproduce the assignment (see the module header).
+ * mask in the process. Scene readers use the snapshot when planning new names.
  */
 export function layerNames(): readonly string[] {
   return [...names];
@@ -409,10 +403,8 @@ export function applyLayers(root: LayeredNode, layers: LayerMask): void {
  * Forgets every layer but {@link DEFAULT_LAYER_NAME}, putting the registry back
  * to its initial state.
  *
- * Two callers, and the same reason `resetDevWarnings` exists: a test that
- * asserts "this name got bit 1" is only assertable from a known starting point,
- * and a §79 reader replaying a document's saved names needs the assignment to
- * start where the writer's did (see the module header).
+ * Useful for tests that need a known starting assignment. Scene loading never
+ * resets the registry.
  *
  * **Masks already held by nodes, cameras, and viewports are not rewritten** —
  * they are plain numbers and this function cannot reach them. Reset before

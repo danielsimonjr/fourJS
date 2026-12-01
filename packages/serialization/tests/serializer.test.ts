@@ -14,6 +14,9 @@
 import { FourError, isFourError, type ComponentHost } from "@fourjs/core";
 import { Matrix4 } from "@fourjs/math";
 import {
+  defineLayer,
+  layerNames,
+  resetLayers,
   resolveWorldTransform,
   Group,
   PoseTarget,
@@ -1021,7 +1024,7 @@ it("distinguishes a camera explicitly restricted to layer one from legacy docume
       nodeFactory: () => new PerspectiveCamera(),
     };
   const stored = serializeScene(camera, registry, options);
-  expect(stored.nodes[0].layers).toBe(1);
+  expect(stored.nodes[0].layerNames).toEqual(["default"]);
   expect(instantiateSceneNodes(stored, registry, options)[0].layers).toBe(1);
   expect(
     instantiateSceneNodes(
@@ -1054,4 +1057,88 @@ it("keeps absent group priorities at zero, restores inherited priorities and rej
   ).toEqual([undefined, 0]);
   outer.groupRenderOrder = Infinity;
   expect(() => serializeScene(scene, serializers)).toThrow(/groupRenderOrder/);
+});
+
+it("leaves existing and pending names untouched on component and registry capacity failures", () => {
+  resetLayers();
+  try {
+    const doc = (nodes: unknown[]) =>
+      validateSceneDocument({ formatVersion: 1, nodes });
+    const reg = registry();
+    defineLayer("live");
+    const saved = layerNames();
+    expect(() =>
+      instantiateSceneNodes(
+        doc([{ type: "group", layerNames: ["late"] }, { type: "unknown" }]),
+        reg,
+      ),
+    ).toThrow(/unknown/);
+    expect(() =>
+      instantiateScene(
+        doc([
+          {
+            type: "group",
+            layerNames: ["late"],
+            components: [{ type: "unknown", data: {} }],
+          },
+        ]),
+        reg,
+      ),
+    ).toThrow(/component/);
+    expect(layerNames()).toEqual(saved);
+    while (layerNames().length < 31)
+      defineLayer("occupied" + layerNames().length);
+    expect(() =>
+      instantiateScene(
+        doc([{ type: "group", layerNames: ["fresh", "too-many"] }]),
+        reg,
+      ),
+    ).toThrow(/32-layer/);
+    expect(layerNames()).toHaveLength(31);
+    expect(defineLayer("fresh")).toBe(31);
+    for (const invalid of [[""], ["dup", "dup"], [1], Array(33).fill("x")])
+      expect(() => doc([{ type: "group", layerNames: invalid }])).toThrow(
+        /layerNames/,
+      );
+    expect(
+      instantiateScene(doc([{ type: "group", layerNames: [] }]), reg).layers,
+    ).toBe(0);
+  } finally {
+    resetLayers();
+  }
+});
+
+it("preserves registrations made by a node factory while remapping staged masks", () => {
+  resetLayers();
+  try {
+    const doc = validateSceneDocument({
+      formatVersion: 1,
+      nodes: [
+        {
+          type: "group",
+          layerNames: ["in-file"],
+          children: [{ type: "plugin" }],
+        },
+      ],
+    });
+    const options = {
+      nodeFactory: () => {
+        defineLayer("from-plugin");
+        return new Group();
+      },
+    };
+    const loaded = instantiateScene(doc, registry(), options);
+    expect(layerNames()).toEqual(["default", "from-plugin", "in-file"]);
+    expect(loaded.layers).toBe(4);
+    resetLayers();
+    while (layerNames().length < 31) defineLayer("taken" + layerNames().length);
+    expect(() => instantiateScene(doc, registry(), options)).toThrow(
+      /32-layer/,
+    );
+    expect(layerNames()).toHaveLength(32);
+    expect(layerNames()).not.toContain("in-file");
+    expect(layerNames()).toContain("from-plugin");
+  } finally {
+    resetLayers();
+  }
 });

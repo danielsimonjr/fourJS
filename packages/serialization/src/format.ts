@@ -72,6 +72,7 @@ import {
 } from "@fourjs/core";
 import {
   DEFAULT_TRANSFORM_AUTHORITY,
+  LAYER_COUNT,
   TRANSFORM_AUTHORITIES,
   type TransformAuthority,
   type HitTestMode,
@@ -197,8 +198,10 @@ export interface SceneNodeDocument {
   readonly transformAuthority?: TransformAuthority;
   /** §6 visibility; absent means `true`. */
   readonly visible?: boolean;
-  /** Authored 32-bit scene layer mask, default 1. */
+  /** Legacy numeric mask, or unnamed positional bits to combine with layerNames. */
   readonly layers?: number;
+  /** Symbolic memberships, resolved against the receiving process registry. */
+  readonly layerNames?: readonly string[];
   /** World-space up direction used for aiming. Absent means (0, 1, 0). */
   readonly up?: Vector3Document;
   /** Group ordering scope. Null inherits the parent, and a missing value keeps the group default. */
@@ -592,6 +595,17 @@ function validateNode(
     if (!Number.isInteger(mask) || mask < -0x80000000 || mask > 0xffffffff)
       throw new TypeError(`${path}.layers must be a 32-bit layer mask.`);
     canonical.layers = mask;
+  }
+  if (record.layerNames !== undefined) {
+    const values = asArray(record.layerNames, `${path}.layerNames`);
+    if (values.length > LAYER_COUNT)
+      throw new TypeError(`${path}.layerNames exceeds ${LAYER_COUNT} layers.`);
+    const names = values.map((v, i) =>
+      asNonEmptyString(v, `${path}.layerNames[${i}]`),
+    );
+    if (new Set(names).size !== names.length)
+      throw new TypeError(`${path}.layerNames must be unique.`);
+    canonical.layerNames = Object.freeze(names);
   }
   if (record.clip !== undefined && asBoolean(record.clip, `${path}.clip`))
     canonical.clip = true;
