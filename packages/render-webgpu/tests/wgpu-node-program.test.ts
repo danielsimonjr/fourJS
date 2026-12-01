@@ -2468,6 +2468,22 @@ it("emits hard, smooth and hashed surface coverage using object coordinates", ()
   expect(emit({ hash: true, opaque: true })).toContain("v_position");
 });
 
+it("reserves one tangent input for raw handedness and derived world axes", () => {
+  const graph: ShaderGraph = {
+    domain: "surface",
+    nodes: [
+      { kind: "attribute", name: "worldBitangent" },
+      { kind: "attribute", name: "tangent" },
+      { kind: "swizzle", source: 1, pattern: "w" },
+      { kind: "compose", type: "vec4", parts: [0, 2] },
+    ],
+    color: 3,
+  };
+  const result = emitShaderGraphWgsl(graph);
+  expect(result.vertexStreams).toEqual(["position", "normal", "worldTangent"]);
+  expect(result.code.match(/@location\(15\) tangent/g)).toHaveLength(1);
+});
+
 it("rejects a named vertex input colliding with a tangent frame at slot 15", () => {
   const nodes: ShaderGraph["nodes"][number][] = [
     { kind: "attribute", name: "worldTangent" },

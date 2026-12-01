@@ -417,4 +417,21 @@ Camera bindings include `projection`, `inverseProjection`, `view`, `world`, `nor
 
 Attach callbacks with `setShaderDrawHooks(material, hooks)` on a node material. On its first draw, the renderer calls `beforeFrame`, `beforeMaterial`, and `beforeObject`, then `frame`, `material`, and `object`. Each registered material gets its frame callbacks once per scene render call and its material callbacks once per viewport in that call. The object callbacks can set uniforms or texture bindings for the current draw. `afterObject` runs after the backend issues the draw command.
 
-Callbacks receive the renderer, scene, viewport, source object ID, and current render item. The item is pooled. Read it during the callback. Pass `null` to detach the material’s callbacks.
+Callbacks receive the renderer, scene, viewport, source object and its ID, and current render item. The item is pooled. Read it during the callback. Pass `null` to detach the material’s callbacks.
+
+Use `createShaderPropertyUpdates` as the object callback to bind live data to a shared material. Each named reader gets the draw context and can read nested application properties, node metadata, renderer settings or material properties. Uniform readers may return a number, a numeric array, or a vector or matrix with `toArray()`. Texture readers can return a texture or `null`.
+
+```ts
+setShaderDrawHooks(material, {
+  object: createShaderPropertyUpdates({
+    uniforms: {
+      worldNormal: createShaderTransformReader("normal"),
+      gain: () => settings.lighting.gain,
+      offset: ({ object }) => object?.position.x ?? 0,
+    },
+    textures: { decal: ({ objectId }) => decals.get(objectId ?? "") ?? null },
+  }),
+});
+```
+
+`createShaderTransformReader(member, source?)` binds a model transform to a uniform. An omitted source uses the submitted pose, including interpolation. An explicit scene node uses its current world transform. Vector members provide world position, view position, world scale and direction. Direction follows the positive Z basis of an ordinary object and the negative Z basis of an explicit camera. Matrix members provide world, inverse world, model-view, world normal and view normal transforms. The model-view product is evaluated in CPU precision before the uniform upload. The radius uses the drawn geometry’s base and morph vertices and the largest world-axis scale of the selected transform.

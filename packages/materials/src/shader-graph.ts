@@ -126,6 +126,7 @@ export type ShaderAttributeName =
   | "uv"
   | "uv1"
   | "color"
+  | "tangent"
   | "worldTangent"
   | "worldBitangent";
 
@@ -590,6 +591,7 @@ export const SHADER_ATTRIBUTE_TYPES: Readonly<
   normal: "vec3",
   uv: "vec2",
   uv1: "vec2",
+  tangent: "vec4",
   worldTangent: "vec3",
   worldBitangent: "vec3",
   color: "vec4",

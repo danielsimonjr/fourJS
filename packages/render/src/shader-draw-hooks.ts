@@ -3,6 +3,10 @@ import type { Node, Viewport } from "@fourjs/scene";
 import type { NodeRenderItem } from "./render-list.js";
 import type { Renderer } from "./renderer.js";
 import type { ScissorRect } from "./scissor.js";
+import {
+  enableShaderDrawSources,
+  shaderDrawSource,
+} from "./shader-draw-sources.js";
 
 /** The live scene, view and pooled render item for this invocation. Read the item during the callback. */
 export interface ShaderDrawContext {
@@ -18,6 +22,8 @@ export interface ShaderDrawContext {
   readonly item: Readonly<NodeRenderItem>;
   /** Source node identifier. Absent on synthetic render items created without a scene node. */
   readonly objectId: string | undefined;
+  /** Source scene node, looked up on first use. Synthetic items can have no source node. */
+  readonly object: Node | undefined;
 }
 
 type DrawHook = (context: ShaderDrawContext) => void;
@@ -50,6 +56,7 @@ export function setShaderDrawHooks(
 ): void {
   if (hooks) {
     hooksByMaterial.set(material, hooks);
+    enableShaderDrawSources();
     createUpdates ??= (renderer, scene) =>
       new ShaderDrawUpdates(renderer, scene);
   } else hooksByMaterial.delete(material);
@@ -72,7 +79,6 @@ export function beginShaderDrawUpdates(
  */
 class ShaderDrawUpdates {
   readonly #lastView = new Map<NodeMaterial, number>();
-
   constructor(
     private readonly renderer: Renderer,
     private readonly scene: Node,
@@ -89,6 +95,7 @@ class ShaderDrawUpdates {
     if (!hooks) return undefined;
     const previous = this.#lastView.get(item.material);
     this.#lastView.set(item.material, viewIndex);
+    const pose = item.worldMatrix;
     const context: ShaderDrawContext = {
       renderer: this.renderer,
       scene: this.scene,
@@ -98,6 +105,9 @@ class ShaderDrawUpdates {
       depthRange,
       item,
       objectId: item.id,
+      get object() {
+        return shaderDrawSource(pose);
+      },
     };
     if (previous === undefined) hooks.beforeFrame?.(context);
     if (previous !== viewIndex) hooks.beforeMaterial?.(context);
