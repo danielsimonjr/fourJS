@@ -98,6 +98,7 @@ import {
   supportsScreenEffects,
   validateEffectRenderPass,
   type EffectRenderPass,
+  type ScreenEffectRenderer,
 } from "./effect-pass.js";
 import { buildRenderList, type RenderItem } from "./render-list.js";
 import { isRenderTargetTexture, type RenderTarget } from "./render-target.js";
@@ -325,6 +326,9 @@ export interface RenderGraphPass {
 
 /** Mutable form of {@link RenderGraphPass}; never leaves this module. */
 interface MutableGraphPass {
+  drawEffect?: (renderer: ScreenEffectRenderer, pass: EffectRenderPass) => void;
+  releaseEffect?: () => void;
+
   readonly name: string;
   readonly pass: RenderPass;
   readonly inputs: readonly string[];
@@ -699,7 +703,34 @@ export class RenderGraph {
     this.#passes.splice(this.#passes.indexOf(entry), 1);
     this.#byName.delete(name);
     this.#version += 1;
+    entry.releaseEffect?.();
     return true;
+  }
+
+  /** Binds a renderer for one effect pass, receiving its resolved source, destination and rectangle.
+   * The returned release function restores its ordinary draw. Removing the pass or disposing the graph releases it too. */
+  bindEffectPass(
+    name: string,
+    draw: (renderer: ScreenEffectRenderer, pass: EffectRenderPass) => void,
+    onRelease?: () => void,
+  ): () => void {
+    const entry = this.#byName.get(name);
+    if (!entry || !isEffectPass(entry.pass))
+      throw new FourError(GRAPH_ERROR_CODE, `No effect pass named ${name}.`);
+    if (entry.drawEffect)
+      throw new FourError(
+        GRAPH_ERROR_CODE,
+        `The effect pass ${name} already has a renderer bound.`,
+      );
+    entry.drawEffect = draw;
+    const release = () => {
+      if (entry.releaseEffect !== release) return;
+      delete entry.drawEffect;
+      delete entry.releaseEffect;
+      onRelease?.();
+    };
+    entry.releaseEffect = release;
+    return release;
   }
 
   /**
@@ -803,6 +834,7 @@ export class RenderGraph {
             { context: { name: entry.name } },
           );
         }
+        let resolved: EffectRenderPass = pass;
         if (
           plan !== null &&
           (slot !== null || entry.sourceTransient !== undefined)
@@ -818,10 +850,10 @@ export class RenderGraph {
           descriptor.rect = pass.rect;
           descriptor.source = source;
           descriptor.target = slot ?? pass.target;
-          renderer.renderEffect(descriptor);
-        } else {
-          renderer.renderEffect(pass);
+          resolved = descriptor;
         }
+        if (entry.drawEffect) entry.drawEffect(renderer, resolved);
+        else renderer.renderEffect(resolved);
       } else {
         renderer.render(
           pass.root,
@@ -937,8 +969,9 @@ export class RenderGraph {
     return out;
   }
 
-  /** Releases this graph's pooled slots; the graph stays usable (recompiles). */
+  /** Releases pooled slots and effect bindings. The graph can execute again with its ordinary passes. */
   dispose(): void {
+    for (const entry of this.#passes) entry.releaseEffect?.();
     this.#releaseCompiled();
     this.#fallbackPool?.dispose();
     this.#fallbackPool = null;

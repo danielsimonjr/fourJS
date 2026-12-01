@@ -135,4 +135,30 @@ renderer.renderEffect({
 });
 ```
 
-The default table has 32 samples per axis. Pass a third constructor argument from 2 to 64 to choose a different resolution. `grade.exportLut()` returns a copy of the floating-point RGB samples in red-fastest order and the input domain. Dispose the editor when the application finishes using the effect. Curves, imported LUT stages and graphical wheel controls remain open. [WebGL2 and WebGPU comparisons](../../tests/browser/fixtures/inspector-grading-check.ts)
+The default table has 32 samples per axis. Pass a third constructor argument from 2 to 64 to choose a different resolution. `grade.exportLut()` returns a copy of the floating-point RGB samples in red-fastest order and the input domain. Dispose the editor when the application finishes using the effect. Drag a lift, gamma, gain or offset color wheel toward a hue to change its RGB balance. Distance from the center controls the strength. The channel fields and wheel update each other. Reset color balance keeps the master adjustment, and Reset stage restores all four channels. [WebGL2 and WebGPU comparisons](../../tests/browser/fixtures/inspector-grading-check.ts)
+
+### Built-in grading presets
+
+Use the Preset menu or call `grade.applyPreset("Vintage Warm Film")`. The six available names are exported as `INSPECTOR_GRADE_PRESETS` from `fourJS/diagnostics`. Each choice restores its ordered stages, editable wheel values and curves. An edit changes the displayed preset to Custom. Reset grade restores the neutral lookup table and its default stage order. [Three.js r187 presets](https://github.com/mrdoob/three.js/blob/r187/examples/jsm/inspector/extensions/color-grading/LUTMath.js)
+
+### RGB grading curves
+
+Add a `{ kind: "curves", curves: { rgb, red, green, blue } }` stage to the color grading inspector. Each optional channel contains control points such as `[{ x: 0, y: 0 }, { x: 0.4, y: 0.6 }, { x: 1, y: 1 }]`. Supply normalized coordinates in strictly increasing input order. The master curve runs before the separate color channels. The cubic interpolation uses neighboring slopes and holds the nearest endpoint outside its input range.
+
+Select a channel to see its curve. Click the plot to add a point, drag it to change the grade, or double-click an interior point to remove it. Delete and Backspace remove the selected interior point, and Escape restores the state at the beginning of the last drag. The first and last knots move vertically on the plot. Numeric fields and sliders provide precise input and output coordinates. Add point inserts a knot in the widest input interval. Removing a point, resetting the stage or changing its order updates the bound LUT. [Reference curves](https://github.com/mrdoob/three.js/blob/r187/examples/jsm/inspector/extensions/color-grading/modules/CurvesModule.js) · [GPU comparison](../../tests/browser/fixtures/inspector-grading-page.mjs)
+
+Choose **Save CUBE** to download the current table as a six-decimal text file or **Save PNG** for an 8-bit strip of blue slices. The PNG is `size²` pixels wide and `size` pixels high. Applications can supply their own save dialog using `grade.exportCube("My grade")` or `await grade.exportPng()`. Both formats round-trip through the native LUT loaders. [File download and r187 export comparisons](../../tests/browser/inspector-grade-files.spec.ts)
+
+Choose **Import CUBE** to append a lookup table, then use **Mix weight** to blend between the incoming color and the imported result. The stage honors the file’s input domain, participates in reordering and bypass, and retains its table when reset. Call `grade.importCube(text, weight)` to load the same stage programmatically. Fractional input coordinates use trilinear interpolation. [File import and r187 GPU comparisons](../../tests/browser/fixtures/inspector-import-grade-check.ts)
+
+### Editable grading projects
+
+**Save grade project** writes a version-two JSON file with the ordered stages, their enabled states, curve knots, imported LUT samples and mix weights, the LUT resolution, and the renderer's tone mapping and exposure. **Open grade project** restores those settings. Applications can use `grade.exportProject()` and `grade.importProject(text)` for the same round trip. The editor reads and writes the module layout used by the r187 grading extension. Imported CUBE stages also preserve their input domains when restored in fourJS. Loading a project leaves the existing effect and texture bindings live, including across LUT resolution changes. FourJS samples all eight corners of a CUBE cell. The r187 inspector repeats its high-red, low-green corner on the lower blue plane, so some imported tables yield different fractional samples. [r187 interpolation source](https://github.com/mrdoob/three.js/blob/r187/examples/jsm/inspector/extensions/color-grading/LUTMath.js#L156)
+
+For the r187 output order, render the scene into a linear target, apply `grade.outputEffect` to a second target, then apply `grade.effect` to that result. The output pass preserves straight alpha, encodes sRGB and supports None, Linear, Reinhard, Cineon, ACES Filmic, AgX and Neutral tone mapping. Exposure applies when a tone mapper is active. Omit the output pass to grade an input that is already display-encoded. [Grading project and GPU comparisons](../../tests/browser/fixtures/inspector-grading-page.mjs)
+
+### Connect to a running render graph
+
+Call `grade.connect(graph, "present")` with the name of a compositor effect pass. Subsequent calls to `graph.execute(renderer)` draw the live grade at that point in the pipeline, including into a destination rectangle or a graph-managed target. An existing copy pass receives the LUT directly. A display output pass applies the renderer tone settings before the LUT. Other screen effects run first and their result is graded.
+
+The **Grade scene** checkbox or `grade.sceneGradingEnabled = false` bypasses the grade and releases its intermediate target. Re-enabling restores the current edits. Call `grade.disconnect()` to restore the original pass, or dispose the inspector to release the LUT too. Removing the connected pass or disposing the graph also disconnects the inspector. The graph retains its pass order and dependencies. [Rendered composer comparisons](../../tests/browser/fixtures/inspector-grade-connection-page.mjs)
