@@ -8,12 +8,6 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
-### 2026-12-01 — Signed-distance text
-
-- Render a prepared single-channel glyph distance field through the normal Text
-  node on WebGL 2 or WebGPU. Edge smoothing follows the projected glyph scale
-  and composites ink opacity on translucent backgrounds. [Text guide](packages/text/README.md#single-channel-signed-distance-text)
-
 ### 2026-12-01 — MaterialX numeric operators, time and file color conversion
 
 - Compare and select scalar or vector values, extract named channels, adjust contrast and evaluate signed powers, angles and smooth thresholds. The loader preserves declared color widths and the defaults of boolean equality definitions. [MaterialX shader functions](docs/guides/materialx-shader-functions.md)
@@ -102,6 +96,12 @@ specification; until then, entries are grouped by date under **Unreleased**.
 ### 2026-12-01 — Array texture layer previews
 
 - Select a layer of a non-integer 2D array texture in TextureInspector or with `setLayer()`. Normalized single-channel 2D textures and array layers display in grayscale.
+
+### 2026-12-01 — Signed-distance text
+
+- Render a prepared single-channel glyph distance field through the normal Text
+  node on WebGL 2 or WebGPU. Edge smoothing follows the projected glyph scale
+  and composites ink opacity on translucent backgrounds. [Text guide](packages/text/README.md#single-channel-signed-distance-text)
 
 ### 2026-12-01 — Integer texture previews
 
