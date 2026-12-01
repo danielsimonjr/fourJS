@@ -190,6 +190,8 @@ In screen graphs, `builder.screenCoordinate()` gives the destination fragment ce
 
 Use `builder.gatherTexture(name, uv, channel)` in a surface fragment shader to read one channel from the four texels surrounding a normalized coordinate. The result follows GPU gather order: upper left, upper right, lower right, lower left in native Y-up texture space. The channel defaults to red; valid channels are 0 through 3. Sampler wrapping applies at the edges.
 
+Use `rotateShaderPosition(builder, point, rotation, order)` for rotations about the origin. Pass a scalar angle for 2D points or three Euler angles for 3D points. Angles are in radians and the default order is `XYZ`.
+
 Use `builder.textureSize(name, level, dimension)` to read a bound texture’s mip width and height as a `vec2` in a vertex or fragment expression. The defaults query level zero of a 2D texture.
 
 Use `builder.loadTexel(name, xy, level)` to fetch one unfiltered color texel in a surface shader. Coordinates are zero-based for the selected mip and truncate to integers. Supply a valid coordinate and an allocated mip level. The level defaults to zero. Pass `"array"` or `"3d"` as the fourth argument and supply three coordinates to address an array layer or a volume slice. Array layers persist across mip levels, while a volume’s depth shrinks along with its width and height.

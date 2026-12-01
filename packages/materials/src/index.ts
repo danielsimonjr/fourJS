@@ -181,6 +181,7 @@ export {
 } from "./shader-color-adjustment.js";
 export {
   rotateShaderUv,
+  rotateShaderPosition,
   spherizeShaderUv,
   spriteSheetShaderUv,
   equirectShaderUv,
