@@ -1,3 +1,4 @@
+import { cubicBezier, quadraticBezier } from "@fourjs/math";
 import { advance, arcPoint, newCursor, type Path } from "./path.js";
 import type { Point2D } from "./tessellation.js";
 
@@ -52,22 +53,15 @@ export function samplePathContours(path: Path, divisions = 12): Point2D[][] {
         points = [];
       } else {
         for (let i = 1; i <= divisions; i++) {
-          const t = i / divisions,
-            s = 1 - t;
+          const t = i / divisions;
           const x =
             c.kind === "quadratic"
-              ? s * s * cursor.x + 2 * s * t * c.controlX + t * t * c.x
-              : s * s * s * cursor.x +
-                3 * s * s * t * c.control1X +
-                3 * s * t * t * c.control2X +
-                t * t * t * c.x;
+              ? quadraticBezier(t, cursor.x, c.controlX, c.x)
+              : cubicBezier(t, cursor.x, c.control1X, c.control2X, c.x);
           const y =
             c.kind === "quadratic"
-              ? s * s * cursor.y + 2 * s * t * c.controlY + t * t * c.y
-              : s * s * s * cursor.y +
-                3 * s * s * t * c.control1Y +
-                3 * s * t * t * c.control2Y +
-                t * t * t * c.y;
+              ? quadraticBezier(t, cursor.y, c.controlY, c.y)
+              : cubicBezier(t, cursor.y, c.control1Y, c.control2Y, c.y);
           add({ x, y });
         }
       }
