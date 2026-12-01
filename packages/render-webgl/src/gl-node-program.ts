@@ -135,6 +135,8 @@ export interface EmittedNodeShader {
   readonly directionalShadow?: true;
   /** The graph selects a directional shadow other than the primary light. */
   readonly selectedSun?: true;
+  /** The graph reads a light-object-selected shadow from the active atlas. */
+  readonly lightShadow?: true;
   readonly uniformBlock?: boolean;
   readonly vertex: string;
   readonly fragment: string;
@@ -301,6 +303,8 @@ function nodeExpression(
       if (uniformBlock && node.type === "float") return `u_${node.name}.x`;
       if (uniformBlock && node.type === "vec3") return `u_${node.name}.xyz`;
       return uniformReadExpression(node.name, node.type);
+    case "lightShadow":
+      return `(useShadow ? nodeLightShadow(n${node.slot}, n${node.position}, n${node.normal}) : 1.0)`;
     case "directionalShadow":
       return `(useShadow ? ${selectedSun ? `selectedSun(${node.lightIndex ?? 0}, ` : "shadowFactor("}n${node.position}, n${node.normal}) : 1.0)`;
     case "matcapUv":
@@ -894,6 +898,14 @@ vec2 matcapUv(vec3 position, vec3 normal, vec3 eye, bool inWorldSpace) {
       n.kind === "directionalShadow" &&
       n.lightIndex,
   );
+  const lightShadow = graph.nodes.some(
+    (n, i) => analysis.colorReachable[i] && n.kind === "lightShadow",
+  );
+  if (lightShadow) {
+    fragment += emitLightDeclarations(analysis.reflection.lights);
+    fragment +=
+      "#define FOUR_PACKED_LIGHT\n#define punctualPosition l_positions\n#define punctualParams l_params\n";
+  }
   if (selectedSun)
     fragment += "#define FOUR_SELECTED_SUN\nuniform vec4 nodeSunSettings[4];\n";
   if (analysis.reflection.directionalShadow)
@@ -913,8 +925,15 @@ vec2 matcapUv(vec3 position, vec3 normal, vec3 eye, bool inWorldSpace) {
       return 1.0;
     }
   `;
+  if (lightShadow)
+    fragment += `float nodeLightShadow(float slot, vec3 p, vec3 n) {
+      if (slot == 0.0) return shadowFactor(p,n);
+      if (slot < 1.0 || slot > ${SHADER_LIGHT_SLOTS}.0) return 1.0;
+      return punctualShadowFactor(int(slot)-1,p,n);
+    }\n`;
   if (rule?.hash) fragment += ALPHA_HASH_GLSL + "\n";
-  fragment += emitLightDeclarations(analysis.reflection.lights);
+  if (!lightShadow)
+    fragment += emitLightDeclarations(analysis.reflection.lights);
   fragment += analysis.reflection.textures.map(samplerDeclaration).join("");
   if (
     graph.nodes.some(
@@ -969,6 +988,7 @@ vec4 gatherChannel(sampler2D image, vec2 uv, int channel) {
       directionalShadow: true as const,
     }),
     ...(selectedSun && { selectedSun: true as const }),
+    ...(lightShadow && { lightShadow: true as const }),
     ...(usesTangent && { tangentFrame: true }),
     ...(custom.length ? { customAttributes: custom } : {}),
     ...(graph.uniformTransport === "std140" &&
@@ -1023,7 +1043,8 @@ export class GlNodeProgram implements NodeMaterialProgram, Disposable {
   readonly #sunSettings?: Float32Array;
   #shadowStamp = -2;
 
-  readonly #lightBindings: readonly LightBinding[];
+  readonly #lightBindings: LightBinding[];
+  readonly #packedShadow: boolean;
 
   readonly #tangentFrame: boolean;
   #named?: GlNamedAttributes;
@@ -1078,6 +1099,7 @@ export class GlNodeProgram implements NodeMaterialProgram, Disposable {
     }
     try {
       this.#gl = gl;
+      this.#packedShadow = !!emitted.lightShadow;
       this.#tangentFrame = !!emitted.tangentFrame;
       if (emitted.directionalShadow) {
         if (emitted.selectedSun) {
@@ -1092,7 +1114,9 @@ export class GlNodeProgram implements NodeMaterialProgram, Disposable {
         this.#shadow = ShadowUniforms.resolve(
           gl,
           program,
-          this.#selectedSun ? "selected-sun-node" : "node-material",
+          this.#selectedSun || emitted.lightShadow
+            ? "selected-sun-node"
+            : "node-material",
         );
       }
       if (emitted.customAttributes)
@@ -1147,15 +1171,16 @@ export class GlNodeProgram implements NodeMaterialProgram, Disposable {
       this.#samplerLocations = emitted.textures.map((name) =>
         requireUniform(gl, program, `s_${name}`, "node-material"),
       );
-      this.#lightBindings = emitted.lights.map((member) => ({
-        member,
-        location: requireUniform(
-          gl,
-          program,
-          LIGHT_UNIFORM_NAMES[member],
-          "node-material",
-        ),
-      }));
+      this.#lightBindings = [];
+      for (const member of emitted.lights) {
+        const name = LIGHT_UNIFORM_NAMES[member];
+        const location =
+          emitted.lightShadow &&
+          (member === "punctualParams" || member === "punctualPosition")
+            ? gl.getUniformLocation(program, name)
+            : requireUniform(gl, program, name, "node-material");
+        if (location !== null) this.#lightBindings.push({ member, location });
+      }
       this.usesLights = this.#lightBindings.length > 0;
       this.#block =
         emitted.uniformBlock === true
@@ -1314,7 +1339,9 @@ export class GlNodeProgram implements NodeMaterialProgram, Disposable {
     if (this.#shadow) {
       const receiving =
         !!lights &&
-        (this.#selectedSun ? lights.hasShadow : lights.shadowCascadeCount > 0);
+        (this.#selectedSun || this.#packedShadow
+          ? lights.hasShadow
+          : lights.shadowCascadeCount > 0);
       if (receiving && this.#shadowStamp !== this.viewStamp) {
         if (this.#selectedSun && this.#sunSettings) {
           this.#sunSettings.fill(-1);

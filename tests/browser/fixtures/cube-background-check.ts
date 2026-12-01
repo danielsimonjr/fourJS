@@ -717,6 +717,71 @@ export function registerCubeBackgroundTest(): void {
       expect(new Set(projections).size).toBeGreaterThan(2);
     }
   });
+  test("authored shadows follow the selected r187 builtinShadowContext light through repacking", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "selected-light-shadow-page.mjs",
+      "[data-selected-light-shadow='ready']",
+    );
+    for (const kind of ["directional", "spot", "point"] as const) {
+      const rows = await page.evaluate(
+        ([gpu, kind]) =>
+          (
+            window as unknown as {
+              selectedLightShadowProbe(
+                gpu: boolean,
+                kind: string,
+              ): Promise<
+                {
+                  mode: string;
+                  slot: number;
+                  actual: number[];
+                  reference: number[];
+                  expected: number[];
+                }[]
+              >;
+            }
+          ).selectedLightShadowProbe(gpu, kind),
+        [info.project.name === "webgpu", kind] as const,
+      );
+      expect(rows.map((r) => r.mode)).toEqual([
+        "primary",
+        "secondary",
+        "moved",
+        "no-shadow",
+        "receiver-off",
+        "absent",
+        "selected-view",
+        "other-view",
+        "restored",
+      ]);
+      expect(rows.map((r) => r.slot)).toEqual([
+        kind === "directional" ? 0 : 1,
+        2,
+        2,
+        -1,
+        -1,
+        -1,
+        kind === "directional" ? 0 : 1,
+        -1,
+        kind === "directional" ? 0 : 1,
+      ]);
+      for (const row of rows) {
+        for (const [i, n] of row.actual.entries()) {
+          expect(
+            Math.abs(n - row.reference[i]),
+            JSON.stringify({ kind, ...row }),
+          ).toBeLessThanOrEqual(1);
+          expect(
+            Math.abs(n - row.expected[i]),
+            JSON.stringify({ kind, ...row }),
+          ).toBeLessThanOrEqual(1);
+        }
+      }
+    }
+  });
   test("secondary directional shadows track occluders and preserve the primary light", async ({
     page,
   }, info) => {

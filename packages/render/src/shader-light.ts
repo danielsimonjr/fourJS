@@ -1,3 +1,4 @@
+import { watchShaderShadow } from "./shader-shadow-slots.js";
 import { Matrix4, Vector3 } from "@fourjs/math";
 import type { ShaderExpression, ShaderGraphBuilder } from "@fourjs/materials";
 import {
@@ -20,6 +21,7 @@ export type ShaderLightProperty =
   | "viewPosition"
   | "targetPosition"
   | "targetDirection"
+  | "shadowSlot"
   | "shadowMatrix";
 
 /** Bind one scene light to a shader graph. Multiple lights may share a graph and its draw callback. */
@@ -70,11 +72,16 @@ export class ShaderLightBindings {
       (member === "targetPosition" || member === "targetDirection")
     )
       throw new RangeError("Point lights have no target.");
+    if (member === "shadowSlot") watchShaderShadow(this.#light);
     const name = this.#prefix + member;
     this.#names.set(name, member);
     return this.#builder.uniform(
       name,
-      member === "shadowMatrix" ? "mat4" : "vec3",
+      member === "shadowSlot"
+        ? "float"
+        : member === "shadowMatrix"
+          ? "mat4"
+          : "vec3",
     );
   }
   /** Project a world position through the light's shadow transform. The default is the mesh vertex's world position. */
@@ -121,7 +128,7 @@ export class ShaderLightBindings {
     return m.premultiply(this.#bias);
   }
   /** Attach to the material draw hook to update live transforms for the active camera. */
-  readonly update = ({ item, view }: ShaderDrawContext): void => {
+  readonly update = ({ item, view, shadowSlots }: ShaderDrawContext): void => {
     const position = this.#position.setFromMatrixPosition(
       resolveWorldTransform(this.#light),
     );
@@ -130,6 +137,16 @@ export class ShaderLightBindings {
       if (!member) continue;
       let value: Vector3 | Matrix4;
       switch (member) {
+        case "shadowSlot": {
+          const active =
+            item.receiveShadow &&
+            (this.#light.layers & (view.layerMask ?? view.camera.layers)) !== 0;
+          item.material.setUniform(
+            name,
+            active ? (shadowSlots?.get(this.#light) ?? -1) : -1,
+          );
+          continue;
+        }
         case "position":
           value = position;
           break;

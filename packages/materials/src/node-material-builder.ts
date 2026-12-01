@@ -1094,6 +1094,20 @@ export class ShaderGraphBuilder {
     return this.push({ kind: "fragmentPixel" });
   }
 
+  /** Samples the actual shadow map for a bound light at a world-space surface. */
+  lightShadow(
+    slot: ShaderOperand,
+    position: ShaderOperand,
+    normal: ShaderOperand,
+  ): ShaderExpression {
+    return this.push({
+      kind: "lightShadow",
+      slot: this.expression(slot).nodeId,
+      position: this.expression(position).nodeId,
+      normal: this.expression(normal).nodeId,
+    });
+  }
+
   /** Visibility of directional light 0–3 in collection order, at a world-space position and unit normal. */
   directionalShadow(
     position: ShaderOperand,

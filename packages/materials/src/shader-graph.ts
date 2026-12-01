@@ -293,6 +293,12 @@ export type ShaderNode =
       readonly eye: ShaderNodeId;
     }
   | {
+      readonly kind: "lightShadow";
+      readonly slot: ShaderNodeId;
+      readonly position: ShaderNodeId;
+      readonly normal: ShaderNodeId;
+    }
+  | {
       readonly kind: "directionalShadow";
       /** Visible directional ordinal in traversal order. Omitted selects the primary light. */
       readonly lightIndex?: number;
@@ -702,6 +708,11 @@ export function forEachShaderNodeReference(
   visit: (id: ShaderNodeId, field: string, element?: number) => void,
 ): void {
   switch (node.kind) {
+    case "lightShadow":
+      visit(node.slot, "slot");
+      visit(node.position, "position");
+      visit(node.normal, "normal");
+      return;
     case "directionalShadow":
       visit(node.position, "position");
       visit(node.normal, "normal");
@@ -1153,8 +1164,15 @@ function analyzeGraph(
         types.push(node.type);
         break;
       }
+      case "lightShadow":
       case "directionalShadow": {
-        const lightIndex = node.lightIndex === undefined ? 0 : node.lightIndex;
+        if (node.kind === "lightShadow") {
+          requireReference(node.slot, index, "lightShadow slot");
+          if (types[node.slot] !== "float")
+            refuse(index, "lightShadow slot must be a float");
+        }
+        const lightIndex =
+          node.kind === "directionalShadow" ? (node.lightIndex ?? 0) : 0;
         if (!Number.isInteger(lightIndex) || lightIndex < 0 || lightIndex > 3)
           refuse(
             index,
@@ -1862,7 +1880,8 @@ function analyzeGraph(
         node.kind === "pointUV" ||
         nodes[index].kind === "faceDirection" ||
         nodes[index].kind === "matcapUv" ||
-        nodes[index].kind === "directionalShadow")
+        node.kind === "lightShadow" ||
+        node.kind === "directionalShadow")
     ) {
       refuse(
         index,
@@ -1951,8 +1970,19 @@ function analyzeGraph(
           count: node.count,
           stage,
         });
-    } else if (node.kind === "directionalShadow") {
+    } else if (
+      node.kind === "directionalShadow" ||
+      node.kind === "lightShadow"
+    ) {
       directionalShadow = true;
+      if (node.kind === "lightShadow") {
+        for (const member of ["punctualPosition", "punctualParams"] as const) {
+          if (!seenLights.has(member)) {
+            seenLights.add(member);
+            lights.push(member);
+          }
+        }
+      }
     } else if (node.kind === "light" && !seenLights.has(node.member)) {
       seenLights.add(node.member);
       lights.push(node.member);

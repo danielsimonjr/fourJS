@@ -2846,6 +2846,8 @@ gets read as history and never actioned. None is urgent; none blocks anything.
 
 ## Done
 
+- 2026-12-01 — Added stable per-light shadow transmission and compared three light types against r187 across reordering, movement and viewport filtering. [Renderer fixture](tests/browser/fixtures/selected-light-shadow-page.mjs)
+
 - 2026-12-01 — Added independent scheduling for shader draw phases and tested all four update frequencies against the r187 NodeFrame. [Unit tests](packages/render/tests/shader-update.test.mjs) · [Renderer comparison](tests/browser/fixtures/shader-update-frame-page.mjs)
 
 - 2026-12-01 — Added material-scoped ambient visibility and diffuse irradiance to classic lighting graphs. Two renderer comparisons cover opaque and transparent variants. [Material guide](packages/materials/README.md) · [Fixture](tests/browser/fixtures/indirect-lighting-context-page.mjs)

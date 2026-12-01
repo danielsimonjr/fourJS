@@ -257,6 +257,8 @@ Set `material.visible = false` to hide every surface or geometry group using the
 
 Set `flatShading: true` in `createClassicLightingMaterial` to shade each Lambert or Phong triangle with its geometric normal. This also works without a vertex normal stream. Tangent-space normal maps and bump maps perturb the resulting face normal. Three material JSON imports the same setting. `shaderPhongShininess(expression)` returns the exponent used by the lighting graph. Uniform and graph-authored exponents both have a lower bound of 0.0001.
 
+Return `shadow: { slot, visibility }` from the graph-input callback of `createClassicLightingMaterial` to modify one light’s contribution. Supply a bound shadow slot and a float visibility or linear RGB transmission. The graph multiplies that light’s depth-map visibility by the authored value. Ambient illumination, emissive color and other lights retain their own responses. `graph.lightShadow(slot, worldPosition, worldNormal)` exposes the same depth-map sample to custom surface graphs. [Binding a light object](../render/README.md)
+
 Use the `indirectLighting` callback on `createClassicLightingMaterial` to apply ambient visibility to a single material. Its optional linear RGB `irradiance` represents incoming diffuse light that already accounts for its own occlusion. The graph applies visibility to ambient and baked light, adds the supplied irradiance, then applies the material’s AO map to both. Direct light and emissive color retain their original intensities. Construct a separate material for a transparent variant. Its graph skips the callback and preserves material AO.
 
 ```ts

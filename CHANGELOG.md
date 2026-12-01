@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-01 — Per-light authored shadow transmission
+
+- Apply scalar or RGB shadow transmission to a directional, spot or point light in a classic material graph. The override stays attached to the same light as render order, camera layers and atlas tiles change.
+
 ### 2026-12-01 — Scheduled shader draw callbacks
 
 - Schedule before, update and after callbacks by draw, render or animation frame. Shared callbacks receive elapsed and delta time and can defer an update until the next draw.

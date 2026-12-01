@@ -589,6 +589,10 @@ function nodeExpression(
         : `${WGSL_TYPES[resultType]}(${node.value.map(wgslNumber).join(", ")})`;
     case "uniform":
       return uniformReadExpression(node.type, context.uniformSlots[node.name]);
+    case "lightShadow":
+      return context.directionalShadow
+        ? `nodeLightShadow(n${node.slot}, n${node.position}, n${node.normal})`
+        : "1.0";
     case "directionalShadow":
       return context.directionalShadow
         ? `${node.lightIndex ? `selectedSun(${node.lightIndex}, ` : "shadowFactor("}n${node.position}, n${node.normal})`
@@ -1048,6 +1052,15 @@ export function emitShaderGraphWgsl(
       return 1.0;
     }\n`;
   }
+  if (
+    shadowGroup !== undefined &&
+    graph.nodes.some((n) => n.kind === "lightShadow")
+  )
+    code += `fn nodeLightShadow(slot:f32, p:vec3<f32>, n:vec3<f32>) -> f32 {
+      if (slot == 0.0) {return shadowFactor(p,n);}
+      if (slot < 1.0 || slot > ${MAX_LIGHT_SLOTS}.0) {return 1.0;}
+      return punctualShadowFactor(i32(slot)-1,p,n);
+    }\n`;
   if (storageGroup !== null) {
     code += `\n${emitStorageDeclarations(storage, storageGroup)}`;
   }
