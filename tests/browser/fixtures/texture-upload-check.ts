@@ -72,6 +72,32 @@ export function registerTextureUploadTest(): void {
       else expect(new Set(covered).size).toBe(row.count);
     }
   });
+  test("per-instance point widths match r187 point sprites in both camera projections", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "point-width-page.mjs", "[data-point-width='ready']");
+    const rows = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            particleWidthProbe(g: boolean): Promise<
+              {
+                scale: number;
+                marked: number;
+                mismatches: number;
+                first: unknown;
+              }[]
+            >;
+          }
+        ).particleWidthProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(rows).toHaveLength(6);
+    for (const row of rows) {
+      expect(row.mismatches, JSON.stringify(row)).toBe(0);
+      expect(row.marked, JSON.stringify(row)).toBe(56 * row.scale ** 2);
+    }
+  });
   test("point primitive and sized sprite UVs match r187 WebGL point nodes", async ({
     page,
   }, info) => {

@@ -3,6 +3,7 @@ import {
   NodeMaterialBuilder,
   PointMaterial,
   ShaderPointMaterial,
+  shaderPointSpriteClipPosition,
   ShaderGraphBuilder,
 } from "../src/index.js";
 
@@ -66,4 +67,28 @@ it("reads lower-left sprite or primitive coordinates and validates live size cha
   s.output.color = s.vec4(s.pointUV(), 1, 1);
   expect(() => s.graph()).toThrow("pointUV requires a surface graph");
   mat.dispose();
+});
+
+it("uses a centered unit quad and a live physical size for each instance", () => {
+  const b = new NodeMaterialBuilder();
+  const center = b.customAttribute("center", "vec3", "instance");
+  const size = b.customAttribute("size", "vec2", "instance");
+  b.output.clipPosition = shaderPointSpriteClipPosition(
+    b,
+    center,
+    size,
+    b.uniform("viewportSize", "vec2"),
+  );
+  b.output.color = b.vec4(1, 1, 1, 1);
+  const material = b.build();
+  expect(material.reflection.attributes).toContain("position");
+  expect(material.reflection.uniforms.map(({ name }) => name)).toContain(
+    "viewportSize",
+  );
+  expect(
+    material.graph.nodes
+      .filter((n) => n.kind === "customAttribute")
+      .map((n) => n.name),
+  ).toEqual(["center", "size"]);
+  material.dispose();
 });

@@ -70,7 +70,9 @@ origin, so they need no extra `webServer`. The assertions are thresholds —
 canvas is not blank, frame pacing is smooth, pointer and keyboard reach the
 scene — because SwiftShader does not rasterise like a GPU.
 
-CI distributes whole Playwright entry files across four one-worker browser jobs. Each job discovers the current Chromium, visual and WebGPU tests, estimates file cost from the hosted mean milliseconds per test in `tools/ci/browser-file-timings.json`, and assigns the longest remaining file to the lightest shard. New files use the median recorded mean. A file's tests retain their Playwright order and serial hooks. Run `node tools/ci/browser-shard.mjs 1 --list` to inspect a shard or omit `--list` to run it. To refresh estimates, divide each entry file's summed hosted test durations by its number of timed tests. Shared fixture declarations count toward the entry file that registers them.
+Full CI runs four Playwright lanes on two x64 runners. Each runner discovers the Chromium, visual and WebGPU tests once. The first runner executes lanes 1 and 3 in sequence, and the second executes lanes 2 and 4. Lanes 1 and 2 each use one Playwright worker and handle timing-sensitive, visual and unmeasured suites. Lanes 3 and 4 each use two workers. Each lane writes to its own output directory to preserve failure traces.
+
+The scheduler keeps each entry file together and estimates its duration using the hosted mean milliseconds per test in `tools/ci/browser-file-timings.json`. New files use the median recorded mean. Measured functional files go to the lane with the earliest projected finish. Each file keeps its Playwright order and serial hooks. Run `node tools/ci/browser-shard.mjs 1 --list` to inspect one lane, or `node tools/ci/browser-shard.mjs 1,3` to run the first runner’s pair. To refresh the estimates, divide each file’s summed hosted test durations by its number of timed tests. Shared fixture declarations count toward the entry file that registers them.
 
 ## `visual/` — §92's visual-regression tier, seeded 2026-08-04
 

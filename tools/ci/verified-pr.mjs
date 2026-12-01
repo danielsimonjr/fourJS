@@ -5,6 +5,7 @@ import { pathToFileURL } from "node:url";
 const scopeName = "work / Identify prose-only parity updates";
 const staticName = "work / Build and static checks";
 const gateName = "Build, test, and checks";
+const documentationName = "Documentation checks";
 const legacyGroups = [
   ["work / Package tests and coverage", 2],
   ["work / Browser tests", 4],
@@ -137,8 +138,63 @@ function gh(...args) {
   return JSON.parse(execFileSync("gh", args, { encoding: "utf8" }));
 }
 
+/** Requires both pinned documentation checks to have succeeded on this PR revision. */
+export function hasDocumentationEvidence(run, jobs, head, jobId) {
+  const job = jobs[0];
+  if (
+    run.head_sha !== head ||
+    run.path !== ".github/workflows/doc-gates.yml" ||
+    run.event !== "pull_request" ||
+    run.status !== "completed" ||
+    run.conclusion !== "success" ||
+    jobs.length !== 1 ||
+    job.id !== jobId ||
+    job.run_id !== run.id ||
+    job.head_sha !== head ||
+    job.name !== documentationName ||
+    job.status !== "completed" ||
+    job.conclusion !== "success"
+  )
+    return false;
+  return [
+    "Check the architecture documents",
+    "Check the code doc comments",
+    "Confirm both documentation checks",
+  ].every((name) => {
+    const steps = job.steps?.filter((step) => step.name === name) ?? [];
+    return (
+      steps.length === 1 &&
+      steps[0].status === "completed" &&
+      steps[0].conclusion === "success"
+    );
+  });
+}
+
+function checkedActionsJob(check, pr, verify) {
+  const link = new URL(check.detailsUrl),
+    pull = new URL(pr.url);
+  const route = /^\/([^/]+\/[^/]+)\/actions\/runs\/(\d+)\/job\/(\d+)$/.exec(
+    link.pathname,
+  );
+  const repo = /^\/([^/]+\/[^/]+)\/pull\/\d+\/?$/.exec(pull.pathname);
+  if (
+    !route ||
+    !repo ||
+    link.origin !== pull.origin ||
+    route[1].toLowerCase() !== repo[1].toLowerCase()
+  )
+    return false;
+  const endpoint = "repos/" + repo[1] + "/actions/runs/" + route[2];
+  const run = gh("api", endpoint),
+    page = gh("api", endpoint + "/jobs?per_page=100");
+  return (
+    page.total_count === page.jobs.length &&
+    verify(run, page.jobs, pr.headRefOid, Number(route[3]))
+  );
+}
+
 /** Requires a ready-for-review PR and exactly one completed result for each expected check. */
-export function mergeableCiCheck(pr) {
+export function mergeableCiCheck(pr, verifyDocumentation) {
   if (
     pr.baseRefName !== "main" ||
     pr.state !== "OPEN" ||
@@ -154,9 +210,26 @@ export function mergeableCiCheck(pr) {
       throw Error("Missing or ambiguous completed check: " + name);
     return matches[0];
   };
-  for (const name of ["Architecture docs gate", "Code docs gate"])
-    if (check(name, "Doc Gates").conclusion !== "SUCCESS")
-      throw Error(name + " did not pass.");
+  const docs = pr.statusCheckRollup.filter(
+    (c) => c.workflowName === "Doc Gates",
+  );
+  if (docs.some((c) => c.name === documentationName)) {
+    const combined = check(documentationName, "Doc Gates");
+    if (
+      docs.length !== 1 ||
+      combined.conclusion !== "SUCCESS" ||
+      !verifyDocumentation?.(combined)
+    )
+      throw Error(
+        "The combined documentation check lacks both successful steps on this revision.",
+      );
+  } else {
+    if (docs.length !== 2)
+      throw Error("Missing or ambiguous documentation checks.");
+    for (const name of ["Architecture docs gate", "Code docs gate"])
+      if (check(name, "Doc Gates").conclusion !== "SUCCESS")
+        throw Error(name + " did not pass.");
+  }
   return check(gateName, "CI");
 }
 
@@ -170,28 +243,15 @@ function verifiedHead(number, repository) {
     number,
     ...(repository ? ["-R", repository] : []),
     "--json",
-    "headRefOid,baseRefName,state,isDraft,mergeStateStatus,statusCheckRollup",
+    "url,headRefOid,baseRefName,state,isDraft,mergeStateStatus,statusCheckRollup",
   );
-  const gate = mergeableCiCheck(pr);
+  const gate = mergeableCiCheck(pr, (check) =>
+    checkedActionsJob(check, pr, hasDocumentationEvidence),
+  );
   if (gate.conclusion === "SUCCESS") return pr.headRefOid;
   if (gate.conclusion !== "SKIPPED")
     throw Error("The required CI result did not pass.");
-  const link = new URL(gate.detailsUrl);
-  const path = /^\/([^/]+\/[^/]+)\/actions\/runs\/(\d+)\/job\/(\d+)$/.exec(
-    link.pathname,
-  );
-  if (
-    !path ||
-    (repository && path[1].toLowerCase() !== repository.toLowerCase())
-  )
-    throw Error("The required CI result has no matching Actions job.");
-  const endpoint = "repos/" + path[1] + "/actions/runs/" + path[2];
-  const run = gh("api", endpoint);
-  const page = gh("api", endpoint + "/jobs?per_page=100");
-  if (
-    page.total_count !== page.jobs.length ||
-    !hasWorkerEvidence(run, page.jobs, pr.headRefOid, Number(path[3]))
-  )
+  if (!checkedActionsJob(gate, pr, hasWorkerEvidence))
     throw Error(
       "The skipped check lacks affirmative verification evidence for this head.",
     );

@@ -749,6 +749,87 @@ export function registerCubeBackgroundTest(): void {
       ).toBeLessThanOrEqual(1);
     }
   });
+  test("wide-line dash and gap sizes and named interpolated distance match r187", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "dashed-screen-lines-page.mjs",
+      "[data-dash-line='ready']",
+    );
+    const frames = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            dashLineProbe(
+              gpu: boolean,
+              properties: boolean,
+            ): Promise<
+              {
+                mismatches: number;
+                ink: number;
+                maxPhaseError: number;
+                length: number[];
+                gap: number[];
+                phases: number;
+              }[]
+            >;
+          }
+        ).dashLineProbe(gpu, true),
+      info.project.name === "webgpu",
+    );
+    expect(frames).toHaveLength(6);
+    for (const [i, row] of frames.entries()) {
+      expect(row.mismatches).toBe(0);
+      expect(row.ink).toBeGreaterThan(40);
+      expect(row.maxPhaseError).toBeLessThanOrEqual(1);
+      expect(row.phases).toBeGreaterThan(8);
+      expect(row.length).toEqual([Math.round([0.55, 0.33, 0.75][i % 3] * 255)]);
+      expect(row.gap).toEqual([Math.round([0.31, 0.57, 0.26][i % 3] * 255)]);
+    }
+  });
+  test("Blinn–Phong highlights and named shininess match r187 at and above the exponent floor", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "classic-node-material-page.mjs",
+      "[data-classic-node='ready']",
+    );
+    const rows = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            classicNodeProbe(
+              gpu: boolean,
+              exponent: boolean,
+            ): Promise<
+              {
+                authored: boolean;
+                value: number;
+                lit: number[];
+                litReference: number[];
+                term: number[];
+                termReference: number[];
+              }[]
+            >;
+          }
+        ).classicNodeProbe(gpu, true),
+      info.project.name === "webgpu",
+    );
+    expect(rows).toHaveLength(12);
+    for (const r of rows) {
+      expect(r.term, [r.authored, r.value].join(" ")).toEqual(r.termReference);
+      expect(r.lit, [r.authored, r.value].join(" ")).toEqual(r.litReference);
+      if (r.value <= 0.0001) expect(r.term[0]).toBe(102);
+    }
+    for (const mode of [false, true]) {
+      const series = rows.filter((r) => r.authored === mode);
+      expect(series[0].lit).toEqual(series[1].lit);
+      expect(series[1].lit).toEqual(series[2].lit);
+      expect(new Set(series.map((r) => r.lit.join())).size).toBeGreaterThan(2);
+    }
+  });
   test("screen-width dashes follow r187 Line2 and LineSegments2 after uniform changes", async ({
     page,
   }, info) => {

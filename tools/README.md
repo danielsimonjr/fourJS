@@ -22,11 +22,16 @@ and the ledger formatting and documentation steps both pass, and the runtime
 jobs are skipped. Missing verification evidence, canceled runs and failed checks
 prevent a checked merge.
 
+The **Documentation checks** job runs the architecture drift check and the code
+comment check on one `ubuntu-slim` runner. Each installs its pinned version of
+`repo-tools` in a separate directory. The code comment check also runs when the
+architecture check fails, so both results are visible in the job log.
+
 A merge monitor can use the read-only verifier with an authenticated GitHub
-CLI. It also checks both documentation gates and accepts the successful result
-from earlier workflow revisions. It prints the verified commit SHA on success.
-Passing that SHA to GitHub keeps a later push from being merged on older
-results.
+CLI. It checks that both documentation steps succeeded on the exact PR head.
+For earlier workflow revisions, it checks both individual documentation jobs.
+The verifier prints the verified commit SHA. Passing that SHA to GitHub keeps a
+later push from being merged on older results.
 
 ```bash
 head_sha=$(node tools/ci/verified-pr.mjs "$pr_number" danielsimonjr/fourJS) &&

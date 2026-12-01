@@ -1,5 +1,9 @@
 import { wideLineGeometry } from "@fourjs/geometry";
-import { NodeMaterialBuilder, shaderLineDashMask } from "@fourjs/materials";
+import {
+  NodeMaterialBuilder,
+  shaderLineDashMask,
+  shaderLineDashDistance,
+} from "@fourjs/materials";
 import { Mesh, RenderTarget } from "@fourjs/render";
 import {
   PerspectiveCamera,
@@ -16,13 +20,13 @@ import {
   registerWebgpuNodeMaterialPipeline,
 } from "@fourjs/render-webgpu";
 import * as Three from "three/webgpu";
-import { uniform } from "three/tsl";
+import { dashSize, gapSize, varyingProperty, vec4, uniform } from "three/tsl";
 import { Line2 } from "three/addons/lines/webgpu/Line2.js";
 import { LineGeometry } from "three/addons/lines/LineGeometry.js";
 import { LineSegments2 } from "three/addons/lines/webgpu/LineSegments2.js";
 import { LineSegmentsGeometry } from "three/addons/lines/LineSegmentsGeometry.js";
 
-async function probe(gpu) {
+async function probe(gpu, inspectProperties = false) {
   const width = 64,
     height = 48;
   registerNodeMaterialPipeline();
@@ -43,12 +47,19 @@ async function probe(gpu) {
     referenceCamera = new Three.PerspectiveCamera(90, width / height, 1, 12);
   camera.updateProjectionMatrix();
   const builder = new NodeMaterialBuilder();
-  builder.output.color = builder.vec4(1, 1, 1, 1);
-  builder.output.coverage = shaderLineDashMask(builder, {
-    length: builder.uniform("length", "float"),
-    gap: builder.uniform("gap", "float"),
+  const length = builder.uniform("length", "float"),
+    gap = builder.uniform("gap", "float");
+  const phase = shaderLineDashDistance(builder, {
     scale: builder.uniform("scale", "float"),
     offset: builder.uniform("offset", "float"),
+  });
+  builder.output.color = inspectProperties
+    ? builder.vec4(length, gap, phase.multiply(0.073).add(0.09), 1)
+    : builder.vec4(1, 1, 1, 1);
+  builder.output.coverage = shaderLineDashMask(builder, {
+    length,
+    gap,
+    distance: phase,
   });
   const material = builder.build(),
     referenceUniforms = [uniform(0.55), uniform(0.31), uniform(1), uniform(0)];
@@ -63,6 +74,15 @@ async function probe(gpu) {
     referenceMaterial.dashScaleNode,
     referenceMaterial.offsetNode,
   ] = referenceUniforms;
+  if (inspectProperties) {
+    const phase = varyingProperty("float", "lineDistance");
+    referenceMaterial.outputNode = vec4(
+      dashSize,
+      gapSize,
+      phase.mul(0.073).add(0.09),
+      1,
+    );
+  }
   const frames = [];
   try {
     await renderer.initialize({ canvas: document.createElement("canvas") });
@@ -137,16 +157,43 @@ async function probe(gpu) {
               height,
             );
           let mismatches = 0,
-            ink = 0;
+            ink = 0,
+            maxPhaseError = 0;
+          const lengths = new Set(),
+            gaps = new Set(),
+            phases = new Set();
           for (let y = 0; y < height; y++)
             for (let x = 0; x < width; x++) {
-              const actual = native[4 * (y * width + x)] > 128;
-              const expected =
-                reference[4 * ((gpu ? height - 1 - y : y) * width + x)] > 128;
-              if (actual !== expected) mismatches++;
-              if (expected) ink++;
+              const a = 4 * (y * width + x),
+                r = 4 * ((gpu ? height - 1 - y : y) * width + x);
+              const visible = reference[r] !== 0;
+              if (visible) ink++;
+              if (inspectProperties) {
+                if (
+                  native[a] !== reference[r] ||
+                  native[a + 1] !== reference[r + 1] ||
+                  native[a + 3] !== reference[r + 3]
+                )
+                  mismatches++;
+                maxPhaseError = Math.max(
+                  maxPhaseError,
+                  Math.abs(native[a + 2] - reference[r + 2]),
+                );
+                if (visible) {
+                  lengths.add(reference[r]);
+                  gaps.add(reference[r + 1]);
+                  phases.add(reference[r + 2]);
+                }
+              } else if (native[a] > 128 !== visible) mismatches++;
             }
-          frames.push({ mismatches, ink });
+          frames.push({
+            mismatches,
+            ink,
+            maxPhaseError,
+            length: [...lengths],
+            gap: [...gaps],
+            phases: phases.size,
+          });
         }
       } finally {
         geometry.dispose();
