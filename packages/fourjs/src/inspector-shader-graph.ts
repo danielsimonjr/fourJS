@@ -9,6 +9,7 @@ import {
   SHADER_VALUE_COMPONENTS,
   analyzeShaderGraph,
   freezeShaderGraph,
+  forEachShaderNodeReference,
   type ShaderGraph,
   type ShaderNode,
 } from "@fourjs/materials";
@@ -279,16 +280,33 @@ export class ShaderGraphInspector {
             }),
         ),
       );
-    } else if (selected.kind === "binary") {
+    } else {
       const earlier = new Map(labels.slice(0, this.#node));
-      for (const input of ["left", "right"] as const)
-        this.#nodes.addChoice(
-          input === "left" ? "Left input" : "Right input",
+      const fields: Record<string, unknown> = { ...selected };
+      forEachShaderNodeReference(selected, (source, field, index) => {
+        const name = field[0].toUpperCase() + field.slice(1);
+        const label =
+          index === undefined
+            ? name + " input"
+            : (field === "grad" ? "Gradient" : name.slice(0, -1)) +
+              " " +
+              (index + 1);
+        const value = fields[field];
+        this.#nodes!.addChoice(
+          label,
           earlier,
-          () => selected[input],
+          () => source,
           (id) =>
-            this.#run(() => this.#replaceNode({ ...selected, [input]: id })),
+            this.#run(() => {
+              const updated = Array.isArray(value)
+                ? value.map((old: unknown, i: number) =>
+                    i === index ? id : old,
+                  )
+                : id;
+              this.#replaceNode({ ...selected, [field]: updated });
+            }),
         );
+      });
     }
     const binding = this.#entry().uniforms;
     if (binding) {
