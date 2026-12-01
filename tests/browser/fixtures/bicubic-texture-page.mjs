@@ -3,6 +3,9 @@ import {
   texture,
   textureBicubic,
   textureBicubicLevel,
+  textureLevel,
+  uniformTexture,
+  vec4,
   uv,
   vec2,
   uniform,
@@ -80,14 +83,27 @@ window.bicubicProbe = async (gpu) => {
         wrap: repeat ? "repeat" : "clamp-to-edge",
       });
       const rm = new T.DataTexture(data, width, height);
-      rm.magFilter = T.LinearFilter;
-      rm.minFilter = T.LinearMipmapLinearFilter;
-      rm.generateMipmaps = true;
-      rm.wrapS = rm.wrapT = repeat ? T.RepeatWrapping : T.ClampToEdgeWrapping;
-      rm.needsUpdate = true;
+      const changedData = data.map((v, i) => (i % 4 === 0 ? v + 32 : v));
+      const changedMap = new Texture({ ...map.source, data: changedData });
+      const changedReference = new T.DataTexture(changedData, width, height);
+      for (const image of [rm, changedReference]) {
+        image.magFilter = T.LinearFilter;
+        image.minFilter = T.LinearMipmapLinearFilter;
+        image.generateMipmaps = true;
+        image.wrapS = image.wrapT = repeat
+          ? T.RepeatWrapping
+          : T.ClampToEdgeWrapping;
+        image.needsUpdate = true;
+      }
       const ordinary = new Map();
       try {
-        for (const mode of ["linear", "level", "strength"]) {
+        for (const mode of [
+          "linear",
+          "level",
+          "strength",
+          "constructor",
+          "uniform",
+        ]) {
           const b = new NodeMaterialBuilder(),
             rmat = new T.MeshBasicNodeMaterial();
           // Probe across texture seams, at subtexel offsets on both axes.
@@ -101,18 +117,36 @@ window.bicubicProbe = async (gpu) => {
           const level = b.uniform("lod", "float"),
             rl = uniform(0),
             tex = texture(rm, rp);
-          b.output.color =
-            mode === "strength"
-              ? shaderTextureBicubic(b, "image", level, p)
-              : mode === "level"
-                ? shaderTextureBicubicLevel(b, "image", level, p)
-                : b.sampler("image", p).level(level);
-          rmat.fragmentNode =
-            mode === "strength"
-              ? textureBicubic(tex, rl)
-              : mode === "level"
-                ? textureBicubicLevel(tex, rl)
-                : tex.level(rl);
+          let secondReference;
+          if (mode === "strength") {
+            b.output.color = shaderTextureBicubic(b, "image", level, p);
+            rmat.fragmentNode = textureBicubic(tex, rl);
+          } else if (mode === "level") {
+            b.output.color = shaderTextureBicubicLevel(b, "image", level, p);
+            rmat.fragmentNode = textureBicubicLevel(tex, rl);
+          } else {
+            const sample = b.sampler("image", p).level(level);
+            if (mode === "uniform") {
+              const second = b.sampler("second", p).level(level);
+              const first = uniformTexture(rm);
+              secondReference = uniformTexture(rm);
+              const rFirst = first.sample(rp).level(rl),
+                rSecond = secondReference.sample(rp).level(rl);
+              b.output.color = b.vec4(
+                sample.swizzle("x"),
+                second.swizzle("x"),
+                second.swizzle("y"),
+                1,
+              );
+              rmat.fragmentNode = vec4(rFirst.r, rSecond.r, rSecond.g, 1);
+            } else {
+              b.output.color = sample;
+              rmat.fragmentNode =
+                mode === "constructor"
+                  ? new T.TextureNode(rm, rp, rl)
+                  : textureLevel(rm, rp, rl);
+            }
+          }
           const material = b.build();
           const mesh = new Mesh(geometry, material),
             rmesh = new T.Mesh(rg, rmat);
@@ -123,6 +157,14 @@ window.bicubicProbe = async (gpu) => {
             resolveWorldTransforms(scene);
             for (const lod of [0, 0.375, 1, 1.5, 2.625, 3, 4]) {
               const value = mode === "strength" ? lod / 4 : lod;
+              const changedBinding = lod > 0 && lod < 3;
+              if (secondReference) {
+                material.setTexture(
+                  "second",
+                  changedBinding ? changedMap : map,
+                );
+                secondReference.value = changedBinding ? changedReference : rm;
+              }
               material.setUniform("lod", value);
               rl.value = value;
               native.render(
@@ -142,10 +184,18 @@ window.bicubicProbe = async (gpu) => {
                 1,
               );
               if (mode === "linear") ordinary.set(lod, a);
+              let bindingError = 0;
               let max = 0,
                 different = 0,
                 range = 0;
               for (let x = 0; x < count; x++) {
+                if (secondReference)
+                  bindingError = Math.max(
+                    bindingError,
+                    Math.abs(
+                      a[x * 4 + 1] - a[x * 4] - (changedBinding ? 32 : 0),
+                    ),
+                  );
                 let changed = false;
                 for (let c = 0; c < 4; c++) {
                   const j = x * 4 + c;
@@ -155,7 +205,15 @@ window.bicubicProbe = async (gpu) => {
                 different += Number(changed);
                 range = Math.max(range, Math.abs(a[x * 4] - a[0]));
               }
-              rows.push({ repeat, mode, lod, max, different, range });
+              rows.push({
+                repeat,
+                mode,
+                lod,
+                max,
+                different,
+                range,
+                bindingError,
+              });
             }
           } finally {
             scene.remove(mesh);
@@ -167,6 +225,8 @@ window.bicubicProbe = async (gpu) => {
       } finally {
         map.dispose();
         rm.dispose();
+        changedMap.dispose();
+        changedReference.dispose();
       }
     }
     return rows;

@@ -1224,7 +1224,71 @@ export function registerTextureUploadTest(): void {
       ],
     ]);
   });
-  test("compares explicit and normalized bicubic mip filtering against r187", async ({
+  test("compares cube texture accessors, mapping and independent bindings with r187", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "cube-accessors-page.mjs",
+      "[data-cube-accessors='ready']",
+    );
+    type Row = {
+      mode: string;
+      direction: number;
+      variant: number;
+      max: number;
+      center: number[];
+    };
+    const rows = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            cubeAccessorProbe(gpu: boolean): Promise<Row[]>;
+          }
+        ).cubeAccessorProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(rows).toHaveLength(84);
+    const bases = rows.filter((r) => r.mode === "base" && r.variant === 0);
+    expect(new Set(bases.map((r) => r.center[0])).size).toBe(6);
+    for (const mode of ["base", "class", "clone", "uniform", "bias"]) {
+      const samples = rows.filter((r) => r.mode === mode);
+      for (const base of samples.filter((r) => r.variant === 0)) {
+        const changed = samples.find(
+          (r) => r.direction === base.direction && r.variant !== 0,
+        )!;
+        expect(changed.center).not.toEqual(base.center);
+        if (mode === "uniform") {
+          expect(changed.center[0]).toBe(base.center[0]);
+          expect(changed.center[1]).toBe(base.center[1] + 51);
+        }
+      }
+    }
+    for (const mode of [
+      "reflect",
+      "refract",
+      "reflectVector",
+      "refractVector",
+      "reflectView",
+      "refractView",
+    ]) {
+      const mapped = rows.filter((r) => r.mode === mode);
+      expect(
+        new Set(mapped.map((r) => r.center.join(","))).size,
+      ).toBeGreaterThan(1);
+    }
+    for (const path of ["reflect", "refract"]) {
+      const perspective = rows.filter((row) => row.variant === 1);
+      expect(
+        perspective.find((row) => row.mode === path + "View")!.center,
+      ).not.toEqual(
+        perspective.find((row) => row.mode === path + "Vector")!.center,
+      );
+    }
+    for (const row of rows)
+      expect(row.max, JSON.stringify(row)).toBeLessThanOrEqual(1);
+  });
+  test("compares 2D texture accessors and bicubic mip filtering against r187", async ({
     page,
   }, info) => {
     await loadProbe(page, "bicubic-texture-page.mjs", "[data-bicubic='ready']");
@@ -1235,6 +1299,7 @@ export function registerTextureUploadTest(): void {
       max: number;
       different: number;
       range: number;
+      bindingError: number;
     };
     const rows = await page.evaluate(
       (gpu) =>
@@ -1243,10 +1308,13 @@ export function registerTextureUploadTest(): void {
         ).bicubicProbe(gpu),
       info.project.name === "webgpu",
     );
-    expect(rows).toHaveLength(42);
+    expect(rows).toHaveLength(70);
     for (const row of rows) {
       expect(row.max, JSON.stringify(row)).toBeLessThanOrEqual(1);
-      if (row.mode !== "linear" && row.lod < 2) {
+      if (row.mode === "constructor") expect(row.different).toBe(0);
+      if (row.mode === "uniform")
+        expect(row.bindingError).toBeLessThanOrEqual(1);
+      if ((row.mode === "level" || row.mode === "strength") && row.lod < 2) {
         expect(row.different).toBeGreaterThan(30);
         expect(row.range).toBeGreaterThan(25);
       }

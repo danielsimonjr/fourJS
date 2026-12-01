@@ -1,4 +1,3 @@
-import { graphCameraBasis } from "./graph-camera-basis.js";
 import {
   graphSurfaceNormal,
   type SurfaceNormalMaps,
@@ -8,6 +7,7 @@ import type { MaterialOptions } from "./material.js";
 import type { MaterialTexture } from "./texture.js";
 import type { NodeMaterial } from "./node-material.js";
 import {
+  graphCameraBasis,
   NodeMaterialBuilder,
   type ShaderExpression,
 } from "./node-material-builder.js";

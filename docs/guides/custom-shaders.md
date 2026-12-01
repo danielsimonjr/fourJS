@@ -88,6 +88,10 @@ Facts worth knowing before you fight them:
   is a rendering artefact, and nothing downstream of one may become simulation
   input (§42/§43).
 
+### Cube textures
+
+Sample a bound cube with `builder.texture(cube)` or declare a named cube with `builder.sampler("sky", undefined, "cube")` and call `material.setTexture("sky", cube)`. Both use the reflected camera ray and transformed geometry normal by default. Pass a world-space direction as the second argument for an explicit lookup. For refraction, pass `builder.cubeDirection(indexRatio)` and supply the ratio of the incident and transmitted indices of refraction. The direction follows the active perspective or orthographic camera. Use `builder.cubeDirection(indexRatio, "view")` to obtain camera-space components. A named binding can be replaced after the material is built. Distinct sampler names can refer to the same initial cube and be updated independently. Use `.level(lod)` for an explicit mip level or `.bias(offset)` for a fragment mip bias. [Rendered comparisons](../../tests/browser/fixtures/cube-accessors-page.mjs)
+
 ## Registering a backend's node pipeline
 
 The emitters are the largest modules either backend owns, so neither is linked

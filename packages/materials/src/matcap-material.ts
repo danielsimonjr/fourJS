@@ -1,4 +1,3 @@
-import { graphCameraBasis } from "./graph-camera-basis.js";
 import {
   graphDisplacedPosition,
   type GraphDisplacementOptions,
@@ -11,6 +10,7 @@ import { graphTextureUv } from "./graph-texture-uv.js";
 import type { TextureUvTransform } from "./texture-uv-transform.js";
 import type { MaterialOptions } from "./material.js";
 import {
+  graphCameraBasis,
   NodeMaterialBuilder,
   type ShaderExpression,
 } from "./node-material-builder.js";

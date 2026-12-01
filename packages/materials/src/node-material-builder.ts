@@ -1014,7 +1014,11 @@ export class ShaderGraphBuilder {
     const coordinate = this.expression(
       uv ??
         (typeof fallback === "function" ? fallback(name) : fallback) ??
-        (dimension === "3d" ? [0.5, 0.5, 0.5] : this.uv()),
+        (dimension === "cube"
+          ? this.cubeDirection()
+          : dimension === "3d"
+            ? [0.5, 0.5, 0.5]
+            : this.uv()),
     );
     return this.push({
       kind: "texture",
@@ -1022,6 +1026,45 @@ export class ShaderGraphBuilder {
       uv: coordinate.nodeId,
       ...(dimension !== "2d" && { dimension }),
     });
+  }
+
+  /** Cube lookup direction from the camera ray and geometry normal in world or view space.
+   * Omit the index ratio for reflection, or pass the incident/transmitted index ratio for refraction.
+   */
+  cubeDirection(
+    refractionRatio?: ShaderOperand,
+    space: "world" | "view" = "world",
+  ): ShaderExpression {
+    const model = this.modelMatrix();
+    const position = model
+      .multiply(this.vec4(this.attribute("position"), 1))
+      .swizzle("xyz");
+    const normal = this.interpolate(
+      model
+        .inverse()
+        .transpose()
+        .multiply(this.vec4(this.attribute("normal"), 0))
+        .swizzle("xyz"),
+    ).normalize();
+    const { right, up, w2 } = graphCameraBasis(this);
+    const forward = right.cross(up);
+    const toEye = forward
+      .mix(
+        this.light("cameraPosition").subtract(position),
+        this.constant(1e-12).step(w2),
+      )
+      .normalize();
+    const incident = toEye.negate();
+    const ray =
+      refractionRatio === undefined
+        ? incident.reflect(normal)
+        : incident.refract(
+            normal.multiply(this.faceDirection()),
+            refractionRatio,
+          );
+    return space === "view"
+      ? this.vec3(ray.dot(right), ray.dot(up), ray.dot(forward))
+      : ray;
   }
 
   /** Blends three planar texture projections by the absolute local surface normal.
@@ -1587,4 +1630,20 @@ export class NodeMaterialBuilder extends ShaderGraphBuilder {
       textures: { ...this.collectedTextures, ...options.textures },
     });
   }
+}
+
+/** Derives camera right/up axes from an orthographic or asymmetric perspective projection. */
+export function graphCameraBasis(b: ShaderGraphBuilder) {
+  const rows = b.viewProjection().transpose();
+  const w = rows.multiply([0, 0, 0, 1]).swizzle("xyz");
+  const w2 = w.dot(w);
+  function axis(vector: readonly number[]) {
+    const row = rows.multiply(vector).swizzle("xyz");
+    return row
+      .subtract(w.multiply(row.dot(w).divide(w2.max(1e-12))))
+      .normalize();
+  }
+  const right = axis([1, 0, 0, 0]),
+    up = axis([0, 1, 0, 0]);
+  return { right, up, w2 };
 }
