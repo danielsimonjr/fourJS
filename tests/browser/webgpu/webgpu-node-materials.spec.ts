@@ -542,6 +542,7 @@ test.describe("§60 node materials on a real WebGPU adapter (WP-R1.9)", () => {
     "geometric",
     "sampler",
     "helpers",
+    "parameter-locals",
     "branches",
     "assignment",
     "components",

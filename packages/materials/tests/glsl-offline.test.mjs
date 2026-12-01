@@ -298,6 +298,28 @@ it("accepts scalar and vector GLSL faceforward and refraction", () => {
   }
 });
 
+it("allows local assignment to copied input parameters and preserves const inputs", () => {
+  const valid = `vec2 ramp(in vec2 point, float scale){point*=scale;return point;}
+    vec4 shade(vec2 uv){return vec4(ramp(uv,.25),uv);}`;
+  expect(() => analyzeShaderGraph(transpileGlsl(valid))).not.toThrow();
+  expect(() =>
+    transpileGlsl(valid.replace("in vec2 point", "const in vec2 point")),
+  ).toThrow(/read-only/);
+});
+
+it("updates copied entry coordinates, including lazy ShaderToy coordinates in a branch", () => {
+  for (const source of [
+    "vec4 shade(in vec2 uv){uv.yx=uv.xy;return vec4(uv,0.,1.);}",
+    "void mainImage(out vec4 dst,in vec2 p){if(iTime>1.){p.xy*=0.5;}dst=vec4(p,0.,1.);}",
+  ])
+    expect(() => analyzeShaderGraph(transpileGlsl(source))).not.toThrow();
+  expect(() =>
+    transpileGlsl(
+      "vec4 shade(const in vec2 uv){uv*=2.;return vec4(uv,0.,1.);}",
+    ),
+  ).toThrow(/read-only/);
+});
+
 it("snapshots the output on a bare return and preserves later writes on live paths", () => {
   const compile = (body) =>
     transpileGlsl("void mainImage(out vec4 dst,vec2 p){" + body + "}");
