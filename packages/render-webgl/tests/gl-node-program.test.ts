@@ -417,6 +417,56 @@ function nodeMaterialDouble(
 }
 
 describe("GlNodeProgram", () => {
+  it("binds a packed light shadow without requiring optimized-out punctual uniforms", () => {
+    const graph: ShaderGraph = {
+      domain: "surface",
+      nodes: [
+        { kind: "attribute", name: "position" },
+        { kind: "attribute", name: "normal" },
+        { kind: "uniform", type: "float", name: "slot" },
+        { kind: "lightShadow", slot: 2, position: 0, normal: 1 },
+        { kind: "compose", type: "vec4", parts: [3, 3, 3, 3] },
+      ],
+      color: 4,
+    };
+    const shader = emitShaderGraphGlsl(graph);
+    expect(shader.lightShadow).toBe(true);
+    expect(shader.fragment).toContain("nodeLightShadow(n2, n0, n1)");
+    registerGlShadowAtlas();
+    try {
+      for (const optimized of [false, true]) {
+        const gl = createFakeGl(),
+          lookup = gl.getUniformLocation.bind(gl);
+        gl.getUniformLocation = (program, name) =>
+          optimized &&
+          (name.startsWith("l_positions") || name.startsWith("l_params"))
+            ? null
+            : lookup(program, name);
+        const program = GlNodeProgram.create(gl, shader);
+        const uniforms = nodeMaterialDouble({ slot: [1] }),
+          lights = createSceneLights();
+        const location = gl.uniformLocations.get("useShadow");
+        gl.reset();
+        program.setMaterial(uniforms, lights);
+        lights.hasShadow = true;
+        program.viewStamp++;
+        program.setMaterial(uniforms, lights);
+        lights.hasShadow = false;
+        program.viewStamp++;
+        program.setMaterial(uniforms, lights);
+        expect(
+          gl
+            .callsOf("uniform1i")
+            .filter((c) => c.args[0] === location)
+            .map((c) => c.args[1]),
+        ).toEqual([1, 0]);
+        program.dispose();
+      }
+    } finally {
+      clearRegisteredShadowAtlas();
+    }
+  });
+
   it("uploads directional ordinals after point lights and leaves absent suns unshadowed", () => {
     const graph: ShaderGraph = {
       domain: "surface",

@@ -717,15 +717,15 @@ export function registerCubeBackgroundTest(): void {
       expect(new Set(projections).size).toBeGreaterThan(2);
     }
   });
-  test("authored shadows follow the selected r187 builtinShadowContext light through repacking", async ({
-    page,
-  }, info) => {
-    await loadProbe(
+  for (const kind of ["directional", "spot", "point"] as const) {
+    test(`authored shadows follow the selected r187 builtinShadowContext ${kind} light through repacking`, async ({
       page,
-      "selected-light-shadow-page.mjs",
-      "[data-selected-light-shadow='ready']",
-    );
-    for (const kind of ["directional", "spot", "point"] as const) {
+    }, info) => {
+      await loadProbe(
+        page,
+        "selected-light-shadow-page.mjs",
+        "[data-selected-light-shadow='ready']",
+      );
       const rows = await page.evaluate(
         ([gpu, kind]) =>
           (
@@ -780,8 +780,8 @@ export function registerCubeBackgroundTest(): void {
           ).toBeLessThanOrEqual(1);
         }
       }
-    }
-  });
+    });
+  }
   test("secondary directional shadows track occluders and preserve the primary light", async ({
     page,
   }, info) => {
