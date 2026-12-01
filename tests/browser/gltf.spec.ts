@@ -219,7 +219,7 @@ for (const [extension, suffix] of [
   );
 }
 
-test("matches r187 mesh and texture extension writers on shared resources", async ({
+test("matches r187 asynchronous material and texture hooks on shared mesh resources", async ({
   page,
 }) => {
   await loadProbe(
@@ -231,9 +231,9 @@ test("matches r187 mesh and texture extension writers on shared resources", asyn
     await page.locator("body").innerText(),
   ) as { expected: unknown; actual: unknown };
   expect(expected).toMatchObject({
-    calls: ["texture", "mesh"],
+    calls: ["material", "mesh", "texture"],
     refs: [0, 0],
-    used: ["VENDOR_mesh", "VENDOR_pixels"],
+    used: ["VENDOR_mesh", "VENDOR_pixels", "VENDOR_surface"],
   });
   expect(actual).toEqual(expected);
 });

@@ -70,6 +70,10 @@ export function materialTextureWriter(
   write?: (
     texture: MaterialTexture,
   ) => Readonly<Record<string, unknown>> | undefined,
+  defer?: (
+    texture: MaterialTexture,
+    apply: Parameters<NonNullable<GlbSurface["deferExtensions"]>>[0],
+  ) => void,
 ) {
   const colorImages = new Map<MaterialTexture, Image>();
   const directionImages = new Map<MaterialTexture, Image>();
@@ -142,6 +146,7 @@ export function materialTextureWriter(
         native === "normalMap" && standard?.heightMapped ? "bumpTexture" : key
       ] = {
         image,
+        deferExtensions: defer && ((apply) => defer(texture, apply)),
         writeExtensions: write && (() => write(texture)),
         texCoord: rows?.[i * 8 + 3] === 1 ? 1 : undefined,
         sampler: {

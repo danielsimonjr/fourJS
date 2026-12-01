@@ -59,6 +59,7 @@ export { encodeRgbaPng } from "./glb-png.js";
 export {
   exportGeometryGlb,
   exportMeshHierarchyGlb,
+  prepareMeshHierarchyGlb,
   type GlbPunctualLight,
   type GlbCamera,
   type GlbMeshNode,

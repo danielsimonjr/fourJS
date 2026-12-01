@@ -21,8 +21,14 @@ interface Accessor {
   max?: number[];
 }
 
+/** Registers a callback that attaches resource extensions before the prepared GLB is serialized. */
+type DeferExtensions = (
+  apply: (extensions: Readonly<Record<string, unknown>>) => void,
+) => void;
+
 /** Linear PBR factors and optional embedded texture bindings of a glTF material. */
 export interface GlbSurface {
+  readonly deferExtensions?: DeferExtensions;
   /** Optional application-defined material extension payloads. */
   readonly customExtensions?: Readonly<Record<string, unknown>>;
   /** Images contain bottom-up RGBA8 texels encoded for the target binding. Samplers use glTF numeric enums. */
@@ -50,6 +56,7 @@ export interface GlbSurface {
       | "clearcoatRoughnessTexture"
       | "clearcoatNormalTexture",
       {
+        readonly deferExtensions?: DeferExtensions;
         /** Called once when this image and sampler produce a texture definition. */
         readonly writeExtensions?: () =>
           Readonly<Record<string, unknown>> | undefined;
@@ -311,6 +318,23 @@ export function exportMeshHierarchyGlb(
   copyright?: string,
   defaultScene: number | null = 0,
 ): ArrayBuffer {
+  return prepareMeshHierarchyGlb(
+    nodes,
+    roots,
+    animations,
+    copyright,
+    defaultScene,
+  )();
+}
+
+/** Builds resource definitions and returns a serializer. Deferred extensions may be supplied before serialization. */
+export function prepareMeshHierarchyGlb(
+  nodes: readonly GlbMeshNode[],
+  roots: readonly number[] | readonly GlbExportScene[],
+  animations: readonly GlbAnimation[] = [],
+  copyright?: string,
+  defaultScene: number | null = 0,
+): () => ArrayBuffer {
   const streams: (Stream | Uint8Array)[] = [];
   const accessors: Accessor[] = [];
   const bufferViews: {
@@ -708,13 +732,15 @@ export function exportMeshHierarchyGlb(
     let index = textures.findIndex(
       (t) => t.source === source && t.sampler === sampler,
     );
-    if (index === -1)
-      index =
-        textures.push({
-          source,
-          sampler,
-          extensions: resourceExtensions(slot.writeExtensions),
-        }) - 1;
+    if (index === -1) {
+      const definition = {
+        source,
+        sampler,
+        extensions: resourceExtensions(slot.writeExtensions),
+      };
+      index = textures.push(definition) - 1;
+      deferExtensions(definition, slot.deferExtensions);
+    }
     if (slot.transform) extensionsUsed.add("KHR_texture_transform");
     return {
       index,
@@ -749,6 +775,17 @@ export function exportMeshHierarchyGlb(
       Object.defineProperty(target, name, { value: payload, enumerable: true });
       extensionsUsed.add(name);
     }
+  }
+
+  function deferExtensions(
+    definition: { extensions?: Record<string, unknown> },
+    defer?: DeferExtensions,
+  ) {
+    defer?.((payload) => {
+      const target = definition.extensions ?? {};
+      addExtensions(target, payload);
+      if (Object.keys(target).length) definition.extensions = target;
+    });
   }
 
   function resourceExtensions(
@@ -1137,7 +1174,9 @@ export function exportMeshHierarchyGlb(
           let material = surface && surfaces.get(surface);
           if (surface && material === undefined) {
             material = materials.length;
-            materials.push(encodeSurface(surface));
+            const definition = encodeSurface(surface);
+            materials.push(definition);
+            deferExtensions(definition, surface.deferExtensions);
             surfaces.set(surface, material);
           }
           let attributes = shared.attributes;
@@ -1380,52 +1419,57 @@ export function exportMeshHierarchyGlb(
     extensionsRequired: extensionsUsed.has(instancingExtension)
       ? [instancingExtension]
       : undefined,
-    extensionsUsed: extensionsUsed.size ? [...extensionsUsed] : undefined,
+    extensionsUsed: undefined as string[] | undefined,
     meshes: meshes.length ? meshes : undefined,
     accessors: accessors.length ? accessors : undefined,
     bufferViews: bufferViews.length ? bufferViews : undefined,
     buffers: binarySize ? [{ byteLength: binarySize }] : undefined,
   };
-  const json = new TextEncoder().encode(JSON.stringify(document));
-  const jsonLength = Math.ceil(json.length / 4) * 4;
-  const binaryHeader = 20 + jsonLength;
-  const total = binaryHeader + (binarySize ? 8 + binarySize : 0);
-  if (total > 0xffffffff)
-    throw new RangeError("GLB exceeds the unsigned 32-bit file length.");
-  const buffer = new ArrayBuffer(total);
-  const view = new DataView(buffer);
-  view.setUint32(0, 0x46546c67, true);
-  view.setUint32(4, 2, true);
-  view.setUint32(8, total, true);
-  view.setUint32(12, jsonLength, true);
-  view.setUint32(16, 0x4e4f534a, true);
-  const jsonChunk = new Uint8Array(buffer, 20, jsonLength);
-  jsonChunk.set(json);
-  jsonChunk.fill(0x20, json.byteLength);
-  if (!binarySize) return buffer;
-  view.setUint32(binaryHeader, binarySize, true);
-  view.setUint32(binaryHeader + 4, 0x004e4942, true);
-  for (let i = 0; i < streams.length; i++) {
-    const stream = streams[i];
-    let offset = binaryHeader + 8 + bufferViews[i].byteOffset;
-    if (stream instanceof Uint8Array) {
-      new Uint8Array(buffer, offset, stream.length).set(stream);
-      continue;
+  return () => {
+    document.extensionsUsed = extensionsUsed.size
+      ? [...extensionsUsed]
+      : undefined;
+    const json = new TextEncoder().encode(JSON.stringify(document));
+    const jsonLength = Math.ceil(json.length / 4) * 4;
+    const binaryHeader = 20 + jsonLength;
+    const total = binaryHeader + (binarySize ? 8 + binarySize : 0);
+    if (total > 0xffffffff)
+      throw new RangeError("GLB exceeds the unsigned 32-bit file length.");
+    const buffer = new ArrayBuffer(total);
+    const view = new DataView(buffer);
+    view.setUint32(0, 0x46546c67, true);
+    view.setUint32(4, 2, true);
+    view.setUint32(8, total, true);
+    view.setUint32(12, jsonLength, true);
+    view.setUint32(16, 0x4e4f534a, true);
+    const jsonChunk = new Uint8Array(buffer, 20, jsonLength);
+    jsonChunk.set(json);
+    jsonChunk.fill(0x20, json.byteLength);
+    if (!binarySize) return buffer;
+    view.setUint32(binaryHeader, binarySize, true);
+    view.setUint32(binaryHeader + 4, 0x004e4942, true);
+    for (let i = 0; i < streams.length; i++) {
+      const stream = streams[i];
+      let offset = binaryHeader + 8 + bufferViews[i].byteOffset;
+      if (stream instanceof Uint8Array) {
+        new Uint8Array(buffer, offset, stream.length).set(stream);
+        continue;
+      }
+      for (const value of stream) {
+        if (stream instanceof Float32Array) {
+          if (!Number.isFinite(value))
+            throw new RangeError(
+              "glTF attribute values must fit finite float32.",
+            );
+          view.setFloat32(offset, value, true);
+        } else if (stream instanceof Uint16Array)
+          view.setUint16(offset, value, true);
+        else view.setUint32(offset, value, true);
+        offset += stream.BYTES_PER_ELEMENT;
+      }
     }
-    for (const value of stream) {
-      if (stream instanceof Float32Array) {
-        if (!Number.isFinite(value))
-          throw new RangeError(
-            "glTF attribute values must fit finite float32.",
-          );
-        view.setFloat32(offset, value, true);
-      } else if (stream instanceof Uint16Array)
-        view.setUint16(offset, value, true);
-      else view.setUint32(offset, value, true);
-      offset += stream.BYTES_PER_ELEMENT;
-    }
-  }
-  return buffer;
+    return buffer;
+  };
 }
 
 /** Exports one native unskinned geometry. UVs use glTF's top-origin convention and morph targets use deltas. */
