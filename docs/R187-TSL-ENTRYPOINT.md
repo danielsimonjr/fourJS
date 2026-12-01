@@ -68,6 +68,16 @@ At [`d3310205`](https://github.com/danielsimonjr/fourJS/commit/d331020578ba91f13
 
 The five MaterialX bindings counted at #1353 bring its family subtotal to 19 of 49 at this revision. Together the new groups raised the lower bound from 540 to 562 at #1356, then to 571 at #1359. Both GPU API paths ran on Chromium’s software adapter. [Hosted project results and hardware scope](R187-PARITY-STATUS.md#public-shader-entry-point)
 
+## Named comparisons through #1361
+
+The merge order was #1364, then #1361. At [`eab9b0fe`](https://github.com/danielsimonjr/fourJS/commit/eab9b0fe493d6394e37cbea7decc0edc59e73c85), 63 of the 293 names outside the initial inventories have direct comparisons in the ledger, bringing the lower bound to **589 of 819**. The committed source scan identified 104 outside names across its 122 input files. [Package and renderer results](R187-PARITY-STATUS.md#public-shader-entry-point)
+
+| Group                                     | Newly counted bindings                                                                                                    | Evidence                                                                                                                                                                        |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| #1364 node utilities (6)                  | `getTextureType`, `getTypeFromLength`, `hashArray`, `hashString`, `isArrayAsParameter`, `mergeContext`                    | [Type and input comparisons](../packages/materials/tests/shader-node-utilities.test.mjs) · [Hash comparisons](../packages/diagnostics/tests/shader-checksum-reference.test.mjs) |
+| #1361 MaterialX numeric and selection (8) | `mx_atan2`, `mx_safepower`, `mx_contrast`, `mx_smoothstep`, `mx_ifgreater`, `mx_ifgreatereq`, `mx_ifequal`, `mx_separate` | [Numeric and typed-file comparisons](../tests/browser/fixtures/materialx-numeric-cases.mjs)                                                                                     |
+| #1361 MaterialX time and conversion (4)   | `mx_timer`, `mx_frame`, `mx_heighttonormal`, `mx_srgb_texture_to_lin_rec709`                                              | [Clock, normals and transfer comparisons](../tests/browser/fixtures/materialx-time-conversion-page.mjs)                                                                         |
+
 ## Reproduce
 
 After `bun install --frozen-lockfile`, run the audit from the repository. The default table uses the committed test tree at `HEAD`. The JSON lists every exported name, its declaring file, ledger membership, overlapping routes and identifiable test files. Supply any locally available commit, tag or branch to `--ref` to inspect that revision’s fixtures.
