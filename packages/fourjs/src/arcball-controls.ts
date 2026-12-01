@@ -526,7 +526,7 @@ export class ArcballControls {
     this.#press = this.#last = undefined;
     if (this.#touches.size === 2 && !this.#multiLens) {
       const [first, second] = this.#touches.values();
-      this.#startSpan = this.#lastSpan = this.#touchPair(first!, second!).span;
+      this.#startSpan = this.#lastSpan = this.#touchPair(first, second).span;
       this.#startDistance = this.rig.distance;
       this.#startZoom = this.camera.zoom;
     }
@@ -561,7 +561,7 @@ export class ArcballControls {
     }
     const oldCenter = this.#touchCenter();
     const [first, second] = this.#touches.values();
-    const oldAngle = second ? this.#touchPair(first!, second).angle : 0;
+    const oldAngle = second ? this.#touchPair(first, second).angle : 0;
     this.#touches.set(e.pointerId, e);
     const center = this.#touchCenter();
     if (this.#multiLens) {
@@ -580,7 +580,7 @@ export class ArcballControls {
       return true;
     }
     const [a, b] = this.#touches.values();
-    const { span, angle } = this.#touchPair(a!, b!);
+    const { span, angle } = this.#touchPair(a, b);
     const rig = this.rig,
       cam = this.camera;
     if (!this.#project(center, this.#touchAfter, true)) return true;

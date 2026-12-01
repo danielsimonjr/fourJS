@@ -141,7 +141,7 @@ it("matches r187 handle visibility for individual axis, plane and rotation filte
         scene.updateMatrixWorld(true);
         const picker = (
           ref as unknown as { _gizmo: { picker: Record<string, Three.Group> } }
-        )._gizmo.picker[mode]!;
+        )._gizmo.picker[mode];
         const visible = [
           ...new Set(
             picker.children
