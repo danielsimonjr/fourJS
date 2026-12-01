@@ -104,7 +104,7 @@ export interface TaperedGeometryOptions {
   radius?: number;
   /** Extent along Y; defaults to 1. The shape spans `[-height/2, height/2]`. */
   height?: number;
-  /** Segments around the axis; defaults to 32. A finite integer ≥ 3. */
+  /** Segments around the axis; defaults to 32. A finite integer ≥ 1. */
   radialSegments?: number;
   /** Subdivisions along the axis; defaults to 1. A finite integer ≥ 1. */
   heightSegments?: number;
@@ -170,7 +170,7 @@ export interface LatheGeometryOptions {
    * a height. At least two points, ordered from the `-Y` end to the `+Y` end.
    */
   points: readonly Point2D[];
-  /** Segments around the +Y axis; defaults to 32. A finite integer ≥ 3. */
+  /** Segments around the +Y axis; defaults to 32. A finite integer ≥ 1. */
   segments?: number;
   /** Starting angle in radians, from +X toward +Z. Defaults to zero. */
   phiStart?: number;
@@ -340,7 +340,7 @@ function taperedGeometry(
   const radialSegments = requireSegments(
     "radialSegments",
     options.radialSegments ?? 32,
-    3,
+    1,
   );
   const heightSegments = requireSegments(
     "heightSegments",
@@ -756,7 +756,7 @@ export function latheGeometry(
         `${String(points.length)} (§85).`,
     );
   }
-  const columns = requireSegments("segments", options.segments ?? 32, 3);
+  const columns = requireSegments("segments", options.segments ?? 32, 1);
   const start = options.phiStart ?? 0;
   const length = options.phiLength ?? 2 * Math.PI;
   if (!Number.isFinite(start) || !Number.isFinite(length)) {

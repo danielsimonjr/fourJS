@@ -284,7 +284,7 @@ describe("cylinderGeometry (§53)", () => {
   it("rejects extents and segment counts that cannot make a surface", () => {
     expect(() => cylinderGeometry({ radius: -1 })).toThrow(RangeError);
     expect(() => cylinderGeometry({ height: 0 })).toThrow(RangeError);
-    expect(() => cylinderGeometry({ radialSegments: 2 })).toThrow(RangeError);
+    expect(() => cylinderGeometry({ radialSegments: 0 })).toThrow(RangeError);
     expect(() => cylinderGeometry({ heightSegments: 0 })).toThrow(RangeError);
   });
 });
@@ -324,7 +324,7 @@ describe("coneGeometry (§53)", () => {
   it("rejects extents that cannot make a surface", () => {
     expect(() => coneGeometry({ radius: Number.NaN })).toThrow(RangeError);
     expect(() => coneGeometry({ height: -2 })).toThrow(RangeError);
-    expect(() => coneGeometry({ radialSegments: 1 })).toThrow(RangeError);
+    expect(() => coneGeometry({ radialSegments: 0 })).toThrow(RangeError);
     expect(() => coneGeometry({ heightSegments: 1.5 })).toThrow(RangeError);
   });
 });
@@ -563,7 +563,7 @@ describe("latheGeometry (§53)", () => {
           { x: 1, y: 0 },
           { x: 1, y: 1 },
         ],
-        segments: 2,
+        segments: 0,
       }),
     ).toThrow(RangeError);
   });
