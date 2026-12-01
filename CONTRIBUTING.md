@@ -29,18 +29,19 @@ same license.
 The workspace is a **Bun** monorepo (Bun ≥ 1.2, ESM only, strict TypeScript; RFC 0006).
 Root scripts, and the level each one gates (plan §8, "Verification stack"):
 
-| Command                         | Purpose                                        | Gate                        |
-| ------------------------------- | ---------------------------------------------- | --------------------------- |
-| `bun install --frozen-lockfile` | Install; never change the lockfile by hand     | always                      |
-| `bun run build`                 | `tsc -b` across `packages/*` (sequential)      | every change                |
-| `bun run test`                  | Per-package unit tests (Vitest)                | every change                |
-| `bun run test:suites`           | Root cross-package suites in `tests/`          | phase exits                 |
-| `bun run lint`                  | ESLint (type-checked)                          | every change                |
-| `bun run format`                | Prettier write                                 | as needed                   |
-| `bun run check-spec`            | `tools/check-spec.mjs` — spec integrity        | any change touching `docs/` |
-| `bun run docs`                  | TypeDoc API docs into `docs/api`               | CI                          |
-| `bun run example:build`         | Build `examples/first-2d-scene`                | CI                          |
-| `bun run size`                  | size-limit — built example ≤ 150 kB gzip (§86) | CI                          |
+| Command                         | Purpose                                                                | Gate                        |
+| ------------------------------- | ---------------------------------------------------------------------- | --------------------------- |
+| `bun install --frozen-lockfile` | Install; never change the lockfile by hand                             | always                      |
+| `bun run build`                 | `tsc -b` across `packages/*` (sequential)                              | every change                |
+| `bun run test`                  | Per-package unit tests (Vitest)                                        | every change                |
+| `bun run test:suites`           | Root cross-package suites in `tests/`                                  | phase exits                 |
+| `bun run lint`                  | ESLint (type-checked)                                                  | every change                |
+| `bun run format`                | Prettier write                                                         | as needed                   |
+| `bun run check-spec`            | `tools/check-spec.mjs` — spec integrity                                | any change touching `docs/` |
+| `bun run docs`                  | TypeDoc API docs into `docs/api`                                       | CI                          |
+| `bun run example:build`         | Build `examples/first-2d-scene`                                        | CI                          |
+| `bun run examples:build`        | Build all 13 browser fixture applications with their own Vite configs  | CI                          |
+| `bun run size`                  | Check all nine example gzip budgets, including the §86 150 kB 2D limit | CI                          |
 
 These scripts live in the root `package.json`. Toolchain versions are **pinned exactly** —
 do not install, upgrade, or add dependencies as part of an unrelated change.
