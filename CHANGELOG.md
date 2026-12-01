@@ -10,6 +10,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ### 2026-12-01 — Box-projected reflections, MaterialX and shared CSS overlays
 
+- Shader graphs can draw circular UV masks with a hard boundary or a derivative-smoothed edge for multisampled alpha-to-coverage. [Materials guide](packages/materials/README.md)
 - Cube maps can correct reflections for the position of a surface inside an axis-aligned room. The shader uses the room dimensions and the point where the cube map was captured. [Materials guide](packages/materials/README.md#box-projected-reflections)
 - Shader graphs can convert between RGB and HSV on WebGL2 and WebGPU. The MaterialX reader accepts constant colors and image-driven color conversions in unlit surfaces. Add, multiply and divide use the MaterialX defaults when the second input is omitted. [MaterialX shader graphs](docs/guides/custom-shaders.md#materialx-rgb-and-hsv)
 - Multiple CSS2D renderers can draw into one host. Disposing one renderer preserves labels last drawn by another. [DOM renderer guide](docs/guides/three-renderer-addons.md)
