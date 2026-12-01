@@ -137,3 +137,74 @@ it("clips preserved material intervals to their source, including unbounded coun
     b.dispose();
   }
 });
+
+it.each([
+  [-3, 0, false],
+  [0, 0, false],
+  [-3, 0, true],
+  [0, 0],
+  [-0.5, 0.25],
+  [2, 0],
+  [0, 0.25],
+])(
+  "matches signed or flat extrusion depth %s with bevel thickness %s",
+  (depth, bevelThickness, bevelEnabled = true) => {
+    const cfg = {
+      depth,
+      steps: 3,
+      bevelEnabled,
+      bevelSize: 0.03,
+      bevelThickness,
+      bevelSegments: 2,
+    };
+    const native = extrudeGeometry({
+        shapes,
+        ...cfg,
+        depthOrigin: "start",
+        linearUVs: "world",
+      }),
+      ref = new T.ExtrudeGeometry(threeShapes, cfg);
+    try {
+      expect(native.drawCount).toBe(ref.attributes.position.count);
+      for (let i = 0; i < native.groups.length; i++) {
+        const ga = native.groups[i],
+          gb = ref.groups[i],
+          a = metrics(native.positions, native.indices, ga, 0),
+          b = metrics(ref.attributes.position.array, undefined, gb, 0);
+        expect(a.corners).toEqual(b.corners);
+        expect(a.area).toBeCloseTo(b.area, 4);
+        expect(a.volume).toBeCloseTo(b.volume, 4);
+        for (let j = ga.start; j < ga.start + ga.count; j += 3) {
+          const at = (k) =>
+            new T.Vector3().fromArray(
+              native.positions,
+              native.indices[j + k] * 3,
+            );
+          const n = at(1)
+            .sub(at(0))
+            .cross(at(2).sub(at(0)));
+          if (n.lengthSq() < 1e-15) continue;
+          expect(
+            n
+              .normalize()
+              .dot(
+                new T.Vector3().fromArray(
+                  native.normals,
+                  3 * native.indices[j],
+                ),
+              ),
+          ).toBeCloseTo(1, 5);
+        }
+      }
+      const local = extrudeGeometry({ shapes, ...cfg });
+      try {
+        expect(local.uvs.every((v) => v >= 0 && v <= 1)).toBe(true);
+      } finally {
+        local.dispose();
+      }
+    } finally {
+      native.dispose();
+      ref.dispose();
+    }
+  },
+);

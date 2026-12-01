@@ -945,7 +945,9 @@ export function extrudeGeometry(
       options.extrudePath,
       capped,
     );
-  const depth = requirePositive("depth", options.depth ?? 1);
+  const depth = options.depth ?? 1;
+  if (!Number.isFinite(depth))
+    throw new RangeError("Extrusion depth must be finite.");
   const zOffset = options.depthOrigin === "start" ? depth / 2 : 0;
   const worldUVs = options.linearUVs === "world";
   const layers = extrusionLayers(rings, depth, options);
@@ -958,6 +960,13 @@ export function extrudeGeometry(
   const halfDepth = -layers[0].z;
   const capVertices = capIndices === undefined ? 0 : 2 * n;
   const walls = layers.slice(0, -1);
+  const distancesZ = [0];
+  for (let i = 0; i < walls.length; i++)
+    distancesZ.push(distancesZ[i] + Math.abs(layers[i + 1].z - layers[i].z));
+  const totalZ = distancesZ[walls.length];
+  const wallV = distancesZ.map((distance, i) =>
+    totalZ ? distance / totalZ : i / walls.length,
+  );
   const vertexCount = walls.reduce(
     (sum, l) => sum + n * (l.bevelToNext ? 6 : 4),
     capVertices,
@@ -997,8 +1006,8 @@ export function extrudeGeometry(
           p1 = low.rings[ringIndex][j],
           p2 = high.rings[ringIndex][j],
           p3 = high.rings[ringIndex][i];
-        const v0 = (low.z + halfDepth) / (2 * halfDepth),
-          v1 = (high.z + halfDepth) / (2 * halfDepth);
+        const v0 = wallV[layer],
+          v1 = wallV[layer + 1];
         const horizontalAxis =
           Math.abs(p1.x - p0.x) > Math.abs(p1.y - p0.y) ? "x" : "y";
         const base = vertex;
@@ -1067,8 +1076,9 @@ export function extrudeGeometry(
           const dx = p1.x - p0.x,
             dy = p1.y - p0.y,
             length = Math.hypot(dx, dy) || 1;
-          const nx = dy / length,
-            ny = -dx / length;
+          const direction = Math.sign(high.z - low.z);
+          const nx = (dy / length) * direction,
+            ny = (-dx / length) * direction;
           emit(p0, low.z, u0, v0, nx, ny, 0);
           emit(p1, low.z, u1, v0, nx, ny, 0);
           emit(p2, high.z, u1, v1, nx, ny, 0);

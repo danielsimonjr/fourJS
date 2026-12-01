@@ -1,4 +1,4 @@
-import { requirePositive, requireSegments } from "./primitive-support.js";
+import { requireNonNegative, requireSegments } from "./primitive-support.js";
 import { triangulatePolygon, type Point2D } from "./tessellation.js";
 
 type Rings = readonly (readonly Point2D[])[];
@@ -64,7 +64,7 @@ export function extrusionLayers(
   const layers: Layer[] = [];
   let body = rings;
   if (options.bevelEnabled) {
-    const thickness = requirePositive(
+    const thickness = requireNonNegative(
         "bevelThickness",
         options.bevelThickness ?? 0.2,
       ),

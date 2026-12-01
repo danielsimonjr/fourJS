@@ -180,7 +180,7 @@ describe("extrusion bevel profiles", () => {
       { steps: 0 },
       { bevelSegments: -1 },
       { bevelSegments: 1.2 },
-      { bevelThickness: 0 },
+      { bevelThickness: -1 },
       { bevelSize: Infinity },
       { bevelOffset: NaN },
     ])
