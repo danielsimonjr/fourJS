@@ -127,6 +127,8 @@ For coplanar decals, set `polygonOffset: { factor: 0, units: -4 }` on the overla
 
 Integer expressions support `bitAnd`, `bitOr`, `bitXor`, `bitNot`, `shiftLeft`, and `shiftRight`. Use the same signedness for bit masks. Shift counts are unsigned values from 0 through 31, passed as a scalar for all lanes or one value per lane. Right shifts preserve the sign of signed values. Call `hash()` on a scalar uint to generate a deterministic PCG value in the unit interval.
 
+Create a local value with `const cursor = builder.variable(initial)`. Read `cursor.value` to capture the current expression. `incrementBefore()` and `decrementBefore()` return the updated scalar or vector. `increment()` and `decrement()` capture the previous first lane as a signed 32-bit integer before updating all lanes, matching r187’s postfix conversion. Previously captured expressions retain their values.
+
 Use `countOneBits()`, `countLeadingZeros()`, and `countTrailingZeros()` on signed or unsigned integer expressions. Each lane returns a 32-bit integer with the original signedness. Both zero-count functions return 32 for a zero lane. Use `builder.integer("ivec3", [-1, 0, 4])` for exact constants or `builder.packed("toIvec3", value)` to convert a runtime vector.
 
 Use `builder.mix(a, b, weight)` to interpolate scalar or vector endpoints. A vector endpoint or weight sets the output width, and scalar endpoints broadcast to every lane.

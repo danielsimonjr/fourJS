@@ -34,6 +34,7 @@ export type {
 export {
   NodeMaterialBuilder,
   ShaderExpression,
+  ShaderVariable,
   ShaderGraphBuilder,
   ShaderGraphOutput,
 } from "./node-material-builder.js";

@@ -758,7 +758,7 @@ function binaryResultType(
   if (
     isShaderIntegerType(left) &&
     left === right &&
-    (op === "add" || op === "multiply")
+    (op === "add" || op === "subtract" || op === "multiply")
   )
     return left;
   if (op === "dot4I8Packed" || op === "dot4U8Packed") {
@@ -1362,7 +1362,13 @@ function analyzeGraph(
       case "swizzle": {
         requireReference(node.source, index, "swizzle source");
         const sourceType = types[node.source];
-        if (!isVector(sourceType)) {
+        if (
+          !isVector(sourceType) &&
+          !(
+            isShaderIntegerType(sourceType) &&
+            SHADER_VALUE_COMPONENTS[sourceType] > 1
+          )
+        ) {
           refuse(index, `swizzle needs a vector source; got ${sourceType}`);
         }
         if (!SWIZZLE_PATTERN.test(node.pattern)) {
@@ -1382,7 +1388,19 @@ function analyzeGraph(
           }
         }
         // Total over the pattern regex: 1–4 components.
-        types.push(SWIZZLE_RESULT_TYPES[node.pattern.length - 1]);
+        const width = node.pattern.length as 1 | 2 | 3 | 4;
+        if (isShaderIntegerType(sourceType)) {
+          const signed = sourceType.startsWith("i");
+          types.push(
+            width === 1
+              ? signed
+                ? "int"
+                : "uint"
+              : `${signed ? "i" : "u"}vec${width}`,
+          );
+        } else {
+          types.push(SWIZZLE_RESULT_TYPES[width - 1]);
+        }
         break;
       }
       case "unary": {
