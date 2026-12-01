@@ -139,6 +139,7 @@ export {
   type BlendEquation,
   type BlendFactor,
 } from "./custom-blending.js";
+export { shaderLineDashMask } from "./shader-line-dash.js";
 export { PointMaterial, type PointMaterialOptions } from "./point-material.js";
 
 export { MaterialUniformGroup } from "./uniform-group.js";
@@ -179,7 +180,10 @@ export {
   shaderCdl,
   type ShaderCdlOptions,
 } from "./shader-color-adjustment.js";
-export { shaderLineDashMask } from "./shader-line-dash.js";
+export {
+  shaderTextureBicubic,
+  shaderTextureBicubicLevel,
+} from "./shader-bicubic.js";
 export { shaderTriangleNoise3d } from "./shader-triangle-noise.js";
 export {
   rotateShaderUv,
