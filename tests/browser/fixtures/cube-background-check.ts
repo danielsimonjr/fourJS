@@ -1892,6 +1892,30 @@ export function registerCubeBackgroundTest(): void {
       [blue, blue, blue, blue].flat(),
     ]);
   });
+  test("inherited and independent shader fragment caches match r187 pixels", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "surface-coverage-page.ts",
+      "[data-surface-coverage='ready']",
+    );
+    const frames = await page.evaluate(
+      (gpu) => window.surfaceCoverageProbe(gpu, "scopes"),
+      info.project.name === "webgpu",
+    );
+    expect(frames).toHaveLength(3);
+    for (const [i, frame] of frames.entries()) {
+      expect(frame.actual).toEqual(frame.expected);
+      const expected = Array.from({ length: 4 }, (_, p) => {
+        const channel = (p + 0.5) / 8 + i * 0.125;
+        return [channel, channel, channel + 0.25, 1].map((v) =>
+          Math.round(v * 255),
+        );
+      }).flat();
+      expect(frame.actual).toEqual(expected);
+    }
+  });
   test("ordered shader locals retain snapshots and run side effects before their output", async ({
     page,
   }, info) => {

@@ -269,6 +269,17 @@ Use `rotateShaderPosition(builder, point, rotation, order)` for rotations about 
 
 Use `builder.bitcast(value, type)` to reinterpret the bits of a 32-bit scalar or each lane of an equally wide vector. For example, `builder.bitcast(-1, "uint")` produces the unsigned word `0xbf800000`.
 
+Create a `ShaderFragmentScope` for a builder and call `resolve(factory)` to construct a shared part of the graph once. For example, multiple effects can reuse one sampled texture expression and binding. Keep the same factory function for each use. A child scope can read an expression built by its parent. Fragments built in the child stay local. The cache stores graph expressions. Uniform values and texture samples still update when the renderer evaluates those expressions. Use `isolate(false)` to rebuild even when a parent already holds that expression.
+
+```ts
+const fragments = new ShaderFragmentScope(material);
+const sample = ({ builder }: ShaderFragmentScope) => builder.texture(texture);
+const base = fragments.resolve(sample);
+const child = fragments.isolate();
+const shared = child.resolve(sample); // Same expression and texture binding as base.
+const separate = child.isolate(false).resolve(sample); // A new binding.
+```
+
 Use `ShaderFunction.overload(...functions)` to dispatch a reusable call by caller domain, argument count and type. Pass the builder first and then the arguments. Exact parameter matches win, with declaration order resolving ties. Scalar and vector conversions follow TSL lane selection, splatting and padding. Pass an explicit matrix expression for a matrix parameter.
 
 `shaderMeshPositions(builder, { modelView, projection, orthographic })` supplies interpolated position expressions for mesh shading. It returns geometry, local, previous-local, world, view and homogeneous clip coordinates, plus normalized world and view directions. Configure the graph’s vertex offset or clip override before requesting its positions. With a clip override, `clip` reads the authored vertex output and `view` reconstructs its view-space position. The `projected` member retains the ordinary model-view-projection result. Supply `local` or `previous` to use authored vertex poses. Orthographic fragments face the positive view Z axis, while perspective fragments face the view origin.
