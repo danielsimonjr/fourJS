@@ -826,3 +826,8 @@ export {
 } from "./voxel-screen.js";
 
 export { ShaderMorphBindings } from "./shader-morph.js";
+
+export {
+  ShaderInstanceBindings,
+  type ShaderInstanceSource,
+} from "./shader-instance.js";
