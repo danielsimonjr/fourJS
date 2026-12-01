@@ -23,7 +23,8 @@ jobs are skipped. Missing verification evidence, canceled runs and failed checks
 prevent a checked merge.
 
 The **Documentation checks** job runs the architecture drift check and the code
-comment check on one `ubuntu-slim` runner. Each installs its pinned version of
+comment check on one runner. Pull requests use `ubuntu-24.04-arm` and main pushes
+and manual runs use `ubuntu-slim`. Each check installs its pinned version of
 `repo-tools` in a separate directory. The code comment check also runs when the
 architecture check fails, so both results are visible in the job log.
 
