@@ -676,45 +676,6 @@ export function registerCubeBackgroundTest(): void {
     expect(result.maximum).toBeGreaterThan(1.5);
     expect(result.maxError).toBeLessThan(0.012);
   });
-  test("camera-facing mesh billboards match r187 under both camera projections", async ({
-    page,
-  }, info) => {
-    await loadProbe(
-      page,
-      "billboard-shader-page.mjs",
-      "[data-billboard-shader='ready']",
-    );
-    const result = await page.evaluate(
-      (gpu) =>
-        (
-          window as unknown as {
-            billboardProbe: (
-              gpu: boolean,
-            ) => Promise<
-              {
-                ortho: boolean;
-                pixels: number;
-                maskError: number;
-                max: number;
-                hash: number;
-              }[]
-            >;
-          }
-        ).billboardProbe(gpu),
-      info.project.name === "webgpu",
-    );
-    expect(result).toHaveLength(16);
-    for (const ortho of [true, false])
-      expect(
-        new Set(result.filter((r) => r.ortho === ortho).map((r) => r.hash))
-          .size,
-      ).toBe(8);
-    for (const row of result) {
-      expect(row.pixels).toBeGreaterThan(50);
-      expect(row.maskError).toBeLessThanOrEqual(2);
-      expect(row.max).toBeLessThanOrEqual(2);
-    }
-  });
   test("projected planar surfaces match r187 reflector and refractor samples", async ({
     page,
   }, info) => {
@@ -930,6 +891,45 @@ export function registerCubeBackgroundTest(): void {
       expect(frame.max, JSON.stringify(frame)).toBeLessThanOrEqual(1);
     }
     expect(frames.filter((f) => f.style === "hatching")[0].colors).toBe(5);
+  });
+  test("camera-facing mesh billboards match r187 under both camera projections", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "billboard-shader-page.mjs",
+      "[data-billboard-shader='ready']",
+    );
+    const result = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            billboardProbe: (
+              gpu: boolean,
+            ) => Promise<
+              {
+                ortho: boolean;
+                pixels: number;
+                maskError: number;
+                max: number;
+                hash: number;
+              }[]
+            >;
+          }
+        ).billboardProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(result).toHaveLength(16);
+    for (const ortho of [true, false])
+      expect(
+        new Set(result.filter((r) => r.ortho === ortho).map((r) => r.hash))
+          .size,
+      ).toBe(8);
+    for (const row of result) {
+      expect(row.pixels).toBeGreaterThan(50);
+      expect(row.maskError).toBeLessThanOrEqual(2);
+      expect(row.max).toBeLessThanOrEqual(2);
+    }
   });
   test("toon lighting samples signed light angles and a mutable red-channel ramp without mesh UVs", async ({
     page,
