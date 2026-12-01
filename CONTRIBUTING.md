@@ -125,6 +125,13 @@ Amendments are an **owner decision**. When one is made:
   anything you had to decide that the packet or spec did not pin down.
 - CI runs the full verification stack; it must be green before merge.
 
+For several PRs targeting the same base, fetch their current heads and preview the
+squash merges locally. The command
+`node tools/ci/preview-merges.mjs origin/main feature-a feature-b` checks that order. Add `--all-orders` before the base to
+check every ordering in a small batch. The command reports conflicting paths or
+different final trees and exits with a failure status in either case. It writes
+temporary Git objects and leaves the checkout, index and refs untouched.
+
 ## 7. Reporting problems
 
 Open an issue describing what you expected (with a spec § reference where one applies),
