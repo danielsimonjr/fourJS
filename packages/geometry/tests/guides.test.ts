@@ -17,9 +17,34 @@ describe("native line guides", () => {
     expect([...axes.positions]).toEqual([
       0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1,
     ]);
-    expect([...axes.colors!]).toEqual([
-      1, 0, 0, 1, 1, 0, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 1,
-    ]);
+    expect(axes.colors!).toEqual(
+      Float32Array.of(
+        1,
+        0,
+        0,
+        1,
+        1,
+        0.6,
+        0,
+        1,
+        0,
+        1,
+        0,
+        1,
+        0.6,
+        1,
+        0,
+        1,
+        0,
+        0,
+        1,
+        1,
+        0,
+        0.6,
+        1,
+        1,
+      ),
+    );
   });
 
   it("spans the Cartesian grid and distinguishes both central lines", () => {

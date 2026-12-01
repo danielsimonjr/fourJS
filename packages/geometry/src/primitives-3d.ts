@@ -394,10 +394,31 @@ function taperedGeometry(
     }
   }
 
-  const indexCount =
-    heightSegments * radialSegments * 6 + capCount * radialSegments * 3;
-  const indices = createIndices(indexCount, vertexCount);
-  let nextIndex = gridIndices(heightSegments, radialSegments, indices);
+  const sides =
+    radialSegments *
+    3 *
+    (2 * heightSegments - Number(radiusBottom === 0) - Number(radiusTop === 0));
+  const indices = createIndices(
+    sides + capCount * radialSegments * 3,
+    vertexCount,
+  );
+  let nextIndex = 0;
+  for (let row = 0; row < heightSegments; row++) {
+    for (let col = 0; col < radialSegments; col++) {
+      const lower = row * stride + col,
+        upper = lower + stride;
+      if (radiusTop > 0 || row < heightSegments - 1) {
+        indices[nextIndex++] = upper;
+        indices[nextIndex++] = upper + 1;
+        indices[nextIndex++] = lower;
+      }
+      if (radiusBottom > 0 || row > 0) {
+        indices[nextIndex++] = lower;
+        indices[nextIndex++] = upper + 1;
+        indices[nextIndex++] = lower + 1;
+      }
+    }
+  }
   let nextVertex = sideVertices;
   if (capped && radiusBottom > 0) {
     nextVertex += writeCap(
@@ -440,8 +461,7 @@ function taperedGeometry(
     indices,
     mode: "triangles",
   });
-  const sides = heightSegments * radialSegments * 6,
-    cap = radialSegments * 3;
+  const cap = radialSegments * 3;
   geometry.addGroup(0, sides, 0);
   if (capped) {
     if (radiusTop > 0)
@@ -496,8 +516,7 @@ export function cylinderGeometry(
  * ring of `radialSegments + 1` coincident vertices rather than one shared
  * vertex. That is deliberate: a single apex vertex could carry only one normal
  * and one uv, which would shade the whole cone from one direction and smear the
- * texture. The degenerate quads collapse to zero-area triangles and rasterize
- * to nothing.
+ * texture. Each wedge emits only the triangle with two distinct base-ring vertices.
  *
  * Only the base is capped (`capped: false` omits it); an apex needs no disc.
  */
