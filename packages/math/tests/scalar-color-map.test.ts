@@ -70,11 +70,9 @@ it("reconfigures named stops, copies the sampled range and retains independent s
     .setMin(-2)
     .setMax(5)
     .setPalette("unit-custom", 8);
-  const ref = new Lut()
-    .addColorMap("unit-custom", stops)
-    .setColorMap("unit-custom", 8)
-    .setMin(-2)
-    .setMax(5);
+  const ref = new Lut();
+  ref.addColorMap("unit-custom", stops);
+  ref.setColorMap("unit-custom", 8).setMin(-2).setMax(5);
   const copy = new ScalarColorMap().copy(map),
     refCopy = new Lut().copy(ref);
   for (const x of [-8, -2, -1.5, 0, 1, 3, 5, 9]) {
