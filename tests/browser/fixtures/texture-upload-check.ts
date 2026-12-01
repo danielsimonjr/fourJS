@@ -20,9 +20,7 @@ export function registerTextureUploadTest(): void {
       (gpu) =>
         (
           window as unknown as {
-            uniformArrayProbe(
-              gpu: boolean,
-            ): Promise<
+            uniformArrayProbe(gpu: boolean): Promise<
               {
                 type: string;
                 phase: number;
