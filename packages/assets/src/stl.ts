@@ -186,36 +186,45 @@ function scanSolids(
 /** Prepares a bounded binary/ASCII STL decoder for an asset manager. */
 export function createStlLoader(
   options: StlLoaderOptions = {},
-): AssetLoader<StlAsset> {
+): AssetLoader<StlAsset> & {
+  /** Parses in-memory binary or ASCII STL with the configured output limits. */
+  parse(data: ArrayBuffer): StlAsset;
+} {
   const { maximumBytes, maximumDecodedBytes, decode } = meshLoaderSettings(
     options,
     "STL",
   );
+  function parse(data: ArrayBuffer): StlAsset {
+    if (data.byteLength > maximumBytes)
+      throw invalidStl("STL exceeds maximumBytes.");
+    const view = new DataView(data);
+    if (data.byteLength >= 84) {
+      const count = view.getUint32(80, true);
+      if (84 + count * 50 === data.byteLength)
+        return binaryStl(view, count, maximumDecodedBytes);
+    }
+    if (!decode)
+      throw new FourError(
+        "ASSET_LOAD_FAILED",
+        "ASCII STL needs a UTF-8 decoder.",
+      );
+    const text = decode(data);
+    const count = scanSolids(text, maximumDecodedBytes);
+    const solids: StlSolid[] = [];
+    const mesh = allocateStreams(count, false, maximumDecodedBytes, solids);
+    scanSolids(text, maximumDecodedBytes, mesh, solids);
+    return mesh;
+  }
   return {
     name: "stl",
+    parse,
     /** Detects binary STL by its exact record length, including headers beginning with "solid". */
     async load(response) {
       const data = await readBoundedBytes(response, maximumBytes, () => {
         throw invalidStl("STL exceeds maximumBytes.");
       });
 
-      const view = new DataView(data);
-      if (data.byteLength >= 84) {
-        const count = view.getUint32(80, true);
-        if (84 + count * 50 === data.byteLength)
-          return binaryStl(view, count, maximumDecodedBytes);
-      }
-      if (!decode)
-        throw new FourError(
-          "ASSET_LOAD_FAILED",
-          "ASCII STL needs a UTF-8 decoder.",
-        );
-      const text = decode(data);
-      const count = scanSolids(text, maximumDecodedBytes);
-      const solids: StlSolid[] = [];
-      const mesh = allocateStreams(count, false, maximumDecodedBytes, solids);
-      scanSolids(text, maximumDecodedBytes, mesh, solids);
-      return mesh;
+      return parse(data);
     },
   };
 }
