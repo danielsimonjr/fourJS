@@ -160,6 +160,7 @@ export interface WgpuNodeMaterialPipelines {
     pass: GpuRenderPassEncoder,
     item: NodeRenderItem,
     frame: WgpuNodeFrameState,
+    afterDraw?: () => void,
   ): number;
 
   /**

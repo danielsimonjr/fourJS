@@ -6,29 +6,21 @@ This file described §92's _taxonomy_ — the categories the specification asks 
 colocated in each package (`packages/<name>/tests/`); performance measurements live in
 [`benchmarks/`](../benchmarks/) and are recorded, never gated.
 
-| directory                      | runner                                      | what is committed                        |
-| ------------------------------ | ------------------------------------------- | ---------------------------------------- |
-| [`determinism/`](determinism/) | `bun run test:suites`                       | **29** suites + **24** committed goldens |
-| [`integration/`](integration/) | `bun run test:suites`                       | **82** suites                            |
-| [`browser/`](browser/)         | `bun run test:browser` (project `chromium`) | **61** Playwright specs                  |
-| [`visual/`](visual/)           | `bun run test:browser` (project `visual`)   | **2** specs, **3** committed PNG goldens |
+| directory                            | runner                                      | committed coverage                                           |
+| ------------------------------------ | ------------------------------------------- | ------------------------------------------------------------ |
+| [`determinism/`](determinism/)       | `bun run test:suites`                       | Replay suites and [reference checksums](determinism/golden/) |
+| [`integration/`](integration/)       | `bun run test:suites`                       | Cross-package scenarios                                      |
+| [`browser/`](browser/)               | `bun run test:browser` (project `chromium`) | Chromium rendering and interaction                           |
+| [`browser/webgpu/`](browser/webgpu/) | `bun run test:browser` (project `webgpu`)   | WebGPU rendering                                             |
+| [`visual/`](visual/)                 | `bun run test:browser` (project `visual`)   | Pixel comparisons with committed PNG references              |
 
-The bold numbers are pinned by `tools/check-docs.mjs`. Suite and spec counts come
-from the filesystem (`tests/determinism/*.test.ts` and `golden/*.json`,
-`tests/integration/*.test.ts`, `tests/browser/*.spec.ts`, `tests/visual/*.spec.ts`).
-The visual golden count comes from `git ls-files`, not from a disk walk: the
-visual tier writes a per-platform snapshot beside each committed one, and
-`.gitignore` keeps every non-Linux variant out of the repo. A disk walk counts
-those ignored artifacts, so the gate failed on any host that had run
-`test:browser` while CI, which checks out a fresh tree, always passed. Adding a
-file without updating this table fails that gate.
+Run `node tools/test-catalog.mjs` for the current file totals. Add `--list` to see the Git-tracked suites, browser specs and reference files in each group. Ignored local snapshots do not contribute to the totals.
 
 ## `determinism/` — §33, §92
 
-**28** suites. Eight of them are the original phase goldens (one per phase that
-produced a determinism obligation), each pinned to a committed checksum in
-`determinism/golden/phase<N>.json`. The rest pin later packets (path, stroke,
-camera rigs, glTF, …) against their own goldens under `determinism/golden/`:
+The original phase suites each pin their output to a committed checksum in
+`determinism/golden/phase<N>.json`. Later suites cover paths, strokes,
+camera rigs, glTF and other features. Examples include:
 
 | suite                              | golden    | what it pins                           |
 | ---------------------------------- | --------- | -------------------------------------- |
@@ -49,9 +41,8 @@ and is not claimed.
 
 ## `integration/` — §92
 
-**72** suites. Seven of them are the original scenario set plus the repository-hygiene
-suite; the rest landed with later packets. Scenario builders shared between them live
-in `integration/helpers/`.
+These suites exercise behavior across package boundaries. Shared scenario builders live
+in `integration/helpers/`. The table lists examples.
 
 | suite                                | what it crosses                                                                                                                                    |
 | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -70,8 +61,8 @@ in `integration/helpers/`.
 
 ## `browser/` — §92's browser tier
 
-**61** Playwright specs in the `chromium` project (`tests/browser/*.spec.ts`; the
-`webgpu/` subdirectory is a separate project). Most drive the **built** example
+The `chromium` project runs the browser specs outside the `webgpu/` subdirectory.
+Most drive the **built** example
 sites (`bun run examples:build` first — see `playwright.config.ts` for the
 site/port/spec map). A handful — batching, culling, stencil, the README Quick
 start snippet — bundle an inline fixture and inject it into the first site's
@@ -83,8 +74,8 @@ CI distributes whole Playwright entry files across four one-worker browser jobs.
 
 ## `visual/` — §92's visual-regression tier, seeded 2026-08-04
 
-**2** specs (`ui-demo.spec.ts`, `text.spec.ts`) with **3** committed PNG goldens
-under their `*.spec.ts-snapshots/` directories. They run in their own Playwright
+Visual specs compare against committed PNG goldens under their
+`*.spec.ts-snapshots/` directories. They run in their own Playwright
 project (`visual`) so that the comparison is SwiftShader-to-SwiftShader, which
 is what makes a pixel match legitimate here; the `chromium` project's
 no-golden-images doctrine does not apply to it. Refresh with

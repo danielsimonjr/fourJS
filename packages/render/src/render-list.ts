@@ -621,6 +621,8 @@ export interface StandardRenderItem extends RenderItemBase {
  * R-17's light-uniform contract).
  */
 export interface NodeRenderItem extends RenderItemBase {
+  /** Source scene node identifier for draw callbacks. */
+  id?: string;
   kind: "node";
   /** Surface appearance (§57, §60): the frozen graph plus its bindings. */
   material: NodeMaterial;
@@ -1231,6 +1233,7 @@ function writeWorldMatrix(
   poses: PoseBuffer | null,
   alpha: number,
 ): void {
+  item.id = node.id;
   if (poses === null) {
     item.worldMatrix = node.transform.worldMatrix;
     return;
@@ -1707,7 +1710,6 @@ function collect(
     // morph weights, for the same reason.
     item.frame = null;
     item.morphWeights = null;
-    item.id = node.id;
     item.count = node.particleCount;
     item.instances = node.particleInstances;
     item.instanceFloats =
