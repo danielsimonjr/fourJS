@@ -307,6 +307,8 @@ window.skinningProbe = async (gpu) => {
     try {
       for (let phase = 0; phase < 4; phase++) {
         pose(phase, false);
+        // r187 updates skeleton history once per animation frame, even across distinct render calls.
+        await new Promise((done) => requestAnimationFrame(done));
         renderer.render(
           scene,
           [{ ...createFullscreenViewport(camera), clearColor: [0, 0, 0, 1] }],
