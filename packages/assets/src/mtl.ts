@@ -6,6 +6,9 @@ import {
 } from "./mesh-loader-support.js";
 import { ModelBudget, modelError } from "./model-package.js";
 
+/** Three components of a Wavefront material property.
+ * @inline
+ */
 type Triplet = [number, number, number];
 /** A Wavefront texture reference in the material library’s coordinate system. */
 export interface MtlTexture {

@@ -22,8 +22,14 @@ import {
 } from "./vrml-fields.js";
 import { readVrmlGeometry, type VrmlGeometry } from "./vrml-geometry.js";
 
+/** Three components of a VRML vector or color.
+ * @inline
+ */
 type Vec3 = [number, number, number];
-type Vec4 = [number, number, number, number];
+/** VRML rotation axis followed by its angle in radians.
+ * @inline
+ */
+type Vec4 = [axisX: number, axisY: number, axisZ: number, angleRadians: number];
 /** Authored transform in VRML operation order, including scale orientation and pivot. */
 export interface VrmlTransform {
   translation: Vec3;

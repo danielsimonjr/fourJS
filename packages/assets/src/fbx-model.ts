@@ -8,7 +8,6 @@ import {
   type FbxMaterial,
 } from "./fbx-material.js";
 import { modelError, type ModelBudget } from "./model-package.js";
-type Triple = readonly [number, number, number];
 const vectors = [
   "Lcl Translation",
   "Lcl Rotation",
@@ -25,7 +24,10 @@ const vectors = [
 ] as const;
 /** FBX local translation, orientation, scale, pivot and geometry-only properties in source units and degrees. */
 export interface FbxTransform {
-  readonly vectors: ReadonlyMap<(typeof vectors)[number], Triple>;
+  readonly vectors: ReadonlyMap<
+    (typeof vectors)[number],
+    readonly [x: number, y: number, z: number]
+  >;
   readonly rotationOrder: number;
   readonly inheritType: number;
 }
@@ -104,7 +106,10 @@ export class FbxModelTable {
     if (!id || name === undefined || !kind || this.models.has(identifier(id)))
       invalid("Invalid or duplicate FBX model.");
     this.budget.take(192);
-    const values = new Map<(typeof vectors)[number], Triple>();
+    const values = new Map<
+      (typeof vectors)[number],
+      readonly [x: number, y: number, z: number]
+    >();
     let rotationOrder = 0,
       inheritType = 0;
     for (const p of properties) {

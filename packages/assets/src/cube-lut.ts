@@ -6,14 +6,12 @@ import {
   type MeshLoaderOptions,
 } from "./mesh-loader-support.js";
 
-type Triple = readonly [number, number, number];
-
-/** A .cube color-grading table in red-fastest order. RGB entries retain their original float range. */
+/** A .cube color-grading table in red-fastest order. Domain minima and maxima use red, green, blue order. RGB entries retain their original float range. */
 export interface CubeLut {
   readonly size: number;
   readonly title?: string;
-  readonly domainMin: Triple;
-  readonly domainMax: Triple;
+  readonly domainMin: readonly [red: number, green: number, blue: number];
+  readonly domainMax: readonly [red: number, green: number, blue: number];
   readonly rgb: Float32Array;
 }
 
@@ -87,8 +85,8 @@ export function parseCubeLut(
   if (!Number.isSafeInteger(maximumDecodedBytes) || maximumDecodedBytes < 1)
     throw new RangeError("LUT decoded limit must be a positive safe integer.");
   let title: string | undefined,
-    domainMin: Triple = [0, 0, 0],
-    domainMax: Triple = [1, 1, 1];
+    domainMin: CubeLut["domainMin"] = [0, 0, 0],
+    domainMax: CubeLut["domainMax"] = [1, 1, 1];
   let size = 0,
     offset = 0,
     rgb: Float32Array | undefined;
@@ -192,7 +190,7 @@ export function parse3dlLut(
 /** Applies a table using trilinear interpolation. Channels outside its input domain clamp to an endpoint. */
 export function sampleCubeLut(
   lut: CubeLut,
-  input: Triple,
+  input: readonly [red: number, green: number, blue: number],
   out = new Float32Array(3),
 ): Float32Array {
   if (out.length < 3 || !input.every(Number.isFinite))

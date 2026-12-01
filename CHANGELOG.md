@@ -21,6 +21,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 ### 2026-12-01 — Readable API parameter types
 
 - The generated API shows the accepted ray bounds, matrix storage, serialized box coordinates, RGB coefficients, animation modes and key buffers, and light types for luminous power.
+- Asset result types show tuple components, LightWave primitive modes and the eight supported NRRD voxel array types.
 
 ### 2026-12-01 — UV checker, authored light decay and spotlight profiles
 

@@ -7,19 +7,18 @@ import {
 } from "./mesh-loader-support.js";
 import { ModelBudget, modelError } from "./model-package.js";
 
-type Rgb = readonly [number, number, number];
 /** A texture name and its UV transform, resolved by the caller relative to the model. */
 export interface TdsMap {
   name: string;
   scale: [number, number];
   offset: [number, number];
 }
-/** Material properties from a 3D Studio mesh file. */
+/** Material properties from a 3D Studio mesh file. Ambient, diffuse and specular colors use red, green, blue order. */
 export interface TdsMaterial {
   name: string;
-  diffuse: Rgb;
-  specular: Rgb;
-  ambient: Rgb;
+  diffuse: readonly [red: number, green: number, blue: number];
+  specular: readonly [red: number, green: number, blue: number];
+  ambient: readonly [red: number, green: number, blue: number];
   shininess: number;
   opacity: number;
   doubleSided: boolean;
@@ -109,7 +108,10 @@ function floats(chunk: Chunk, count: number, budget: ModelBudget) {
   for (let i = 0; i < count; i++) out[i] = chunk.float();
   return out;
 }
-function color(parent: Chunk, fallback: Rgb): Rgb {
+function color(
+  parent: Chunk,
+  fallback: TdsMaterial["diffuse"],
+): TdsMaterial["diffuse"] {
   let result = fallback;
   for (const c of parent.children()) {
     const linear = c.id === 0x12 || c.id === 0x13;

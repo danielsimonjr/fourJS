@@ -8,7 +8,13 @@ import {
 } from "./mesh-loader-support.js";
 import { ModelBudget, modelError } from "./model-package.js";
 
+/** Three-component LightWave vector or surface color.
+ * @inline
+ */
 type Vec3 = [number, number, number];
+/** Topology of the indexed primitive.
+ * @inline
+ */
 type Mode = "points" | "lines" | "triangles";
 /** Geometry sharing a surface and primitive topology within one LightWave layer. */
 export interface LwoPrimitive {
