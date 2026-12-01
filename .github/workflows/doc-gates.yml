@@ -17,10 +17,10 @@ on:
     branches: [main]
   workflow_dispatch:
 
-# Only the latest revision of a PR can merge. Each main push keeps its own run.
+# Verify each PR independently, the latest main tip, and every manual run or retry.
 concurrency:
-  group: doc-gates-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: doc-gates-${{ github.run_attempt == 1 && (github.event.pull_request.number || (github.event_name == 'push' && github.ref)) || github.run_id }}
+  cancel-in-progress: ${{ github.run_attempt == 1 && (github.event_name == 'pull_request' || github.event_name == 'push') }}
 
 permissions:
   contents: read

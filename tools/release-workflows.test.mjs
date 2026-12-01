@@ -59,9 +59,8 @@ test("routes eligible main pushes through full CI once and preserves the standal
   assert.equal(release.jobs.ci.uses, "./.github/workflows/verify-release.yml");
   assert.deepEqual(release.jobs.ci.concurrency, {
     group:
-      "release-verify-${{ github.event_name == 'push' && github.ref || github.run_id }}",
+      "release-verify-${{ github.event_name == 'push' && github.run_attempt == 1 && github.ref || github.run_id }}",
     "cancel-in-progress": false,
-    queue: "max",
   });
   assert.deepEqual(verifyRelease.permissions, { contents: "read" });
   assert.equal(
@@ -112,6 +111,20 @@ test("routes eligible main pushes through full CI once and preserves the standal
       "${{ jobs.work.outputs." + output + " }}",
     );
   }
+});
+
+test("keeps PR documentation gates independent and coalesces obsolete main documentation", () => {
+  const docs = workflow("doc-gates");
+  assert.deepEqual(docs.on.push.branches, ["main"]);
+  assert.deepEqual(docs.on.pull_request.branches, ["main"]);
+  assert.ok("workflow_dispatch" in docs.on);
+  assert.deepEqual(docs.permissions, { contents: "read" });
+  assert.deepEqual(docs.concurrency, {
+    group:
+      "doc-gates-${{ github.run_attempt == 1 && (github.event.pull_request.number || (github.event_name == 'push' && github.ref)) || github.run_id }}",
+    "cancel-in-progress":
+      "${{ github.run_attempt == 1 && (github.event_name == 'pull_request' || github.event_name == 'push') }}",
+  });
 });
 
 test("serializes privileged main-only work after verification and preserves the npm credential policy", () => {
