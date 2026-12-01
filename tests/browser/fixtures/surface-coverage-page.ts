@@ -3,6 +3,8 @@ import {
   referenceLocalColor,
 } from "./ordered-shader-locals.mjs";
 import {
+  subBuildColor,
+  referenceSubBuildColor,
   scopedColor,
   referenceScopedColor,
 } from "./shader-fragment-colors.mjs";
@@ -28,7 +30,7 @@ import { Discard, Fn, uniform, uv, vec4 } from "three/tsl";
 
 async function probe(
   gpu: boolean,
-  flow?: "functions" | "constructors" | "scopes",
+  flow?: "functions" | "constructors" | "scopes" | "sub-builds",
 ) {
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
@@ -42,7 +44,8 @@ async function probe(
   const geometry = planeGeometry({ width: 2, height: 2 });
   const front = new NodeMaterialBuilder(),
     back = new NodeMaterialBuilder();
-  if (flow === "scopes") front.output.color = scopedColor(front);
+  if (flow === "sub-builds") front.output.color = subBuildColor(front);
+  else if (flow === "scopes") front.output.color = scopedColor(front);
   else if (flow) front.output.color = orderedLocalColor(front);
   else {
     front.output.coverage = front
@@ -75,14 +78,16 @@ async function probe(
     rb = new T.MeshBasicNodeMaterial({ transparent: true });
   const cutoff = uniform(0);
   ra.fragmentNode =
-    flow === "scopes"
-      ? referenceScopedColor(cutoff)
-      : flow
-        ? referenceLocalColor(cutoff, flow === "constructors")
-        : Fn(() => {
-            Discard(uv().x.lessThan(cutoff));
-            return vec4(1, 0, 0, 1);
-          })();
+    flow === "sub-builds"
+      ? referenceSubBuildColor(cutoff)
+      : flow === "scopes"
+        ? referenceScopedColor(cutoff)
+        : flow
+          ? referenceLocalColor(cutoff, flow === "constructors")
+          : Fn(() => {
+              Discard(uv().x.lessThan(cutoff));
+              return vec4(1, 0, 0, 1);
+            })();
   rb.fragmentNode = vec4(0, 0, 1, 1);
   const rs = new T.Scene(),
     rc = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);

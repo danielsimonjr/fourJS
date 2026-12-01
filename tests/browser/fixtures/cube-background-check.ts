@@ -1916,6 +1916,30 @@ export function registerCubeBackgroundTest(): void {
       expect(frame.actual).toEqual(expected);
     }
   });
+  test("named and nested shader sub-builds match r187 pixels", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "surface-coverage-page.ts",
+      "[data-surface-coverage='ready']",
+    );
+    const frames = await page.evaluate(
+      (gpu) => window.surfaceCoverageProbe(gpu, "sub-builds"),
+      info.project.name === "webgpu",
+    );
+    expect(frames).toHaveLength(3);
+    for (const [i, frame] of frames.entries()) {
+      expect(frame.actual).toEqual(frame.expected);
+      const expected = Array.from({ length: 4 }, (_, p) => {
+        const channel = (p + 0.5) / 16 + i / 16;
+        return [channel, channel + 0.25, channel + 0.5, 1].map((v) =>
+          Math.round(v * 255),
+        );
+      }).flat();
+      expect(frame.actual).toEqual(expected);
+    }
+  });
   test("ordered shader locals retain snapshots and run side effects before their output", async ({
     page,
   }, info) => {

@@ -269,6 +269,8 @@ Use `rotateShaderPosition(builder, point, rotation, order)` for rotations about 
 
 Use `builder.bitcast(value, type)` to reinterpret the bits of a 32-bit scalar or each lane of an equally wide vector. For example, `builder.bitcast(-1, "uint")` produces the unsigned word `0xbf800000`.
 
+Use `ShaderSubBuilds` when a reusable expression depends on the part of the material being built. For example, declare a fragment with `builds.fragment(["surface", "normal"], layer => ...)` and call it inside `builds.withLayer("normal", fragment)`. Calls outside the declared layers share the default expression. Nested calls use the last declared matching layer. Each variant can still read live uniforms and textures.
+
 Create a `ShaderFragmentScope` for a builder and call `resolve(factory)` to construct a shared part of the graph once. For example, multiple effects can reuse one sampled texture expression and binding. Keep the same factory function for each use. A child scope can read an expression built by its parent. Fragments built in the child stay local. The cache stores graph expressions. Uniform values and texture samples still update when the renderer evaluates those expressions. Use `isolate(false)` to rebuild even when a parent already holds that expression.
 
 ```ts
