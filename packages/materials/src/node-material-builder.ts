@@ -900,13 +900,13 @@ export class ShaderGraphBuilder {
   viewport(): ShaderExpression {
     return this.push({ kind: "viewport" });
   }
-  /** Read a portable fragment builtin; coordinate is measured in top-left physical pixels and frontFacing is zero or one. */
+  /** Read a surface builtin. Coordinates use lower-left physical pixels and frontFacing is zero or one. */
   builtin(
     name: "fragmentCoordinate" | "fragmentDepth" | "frontFacing",
   ): ShaderExpression {
     switch (name) {
       case "fragmentCoordinate":
-        return this.screenCoordinate();
+        return this.fragmentPixel();
       case "fragmentDepth":
         return this.fragmentDepth();
       case "frontFacing":

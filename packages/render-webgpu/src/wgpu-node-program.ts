@@ -1177,8 +1177,6 @@ fn matcapUv(position:vec3<f32>, normal:vec3<f32>, eye:vec3<f32>, inWorldSpace:bo
   code += emitLocals(graph, context, analysis.colorReachable, "fragment");
   for (const i of clipGroups.keys())
     code += `  if (any(input.clip${i} < vec4<f32>(0.0))) { discard; }\n`;
-  if (graph.coverage !== undefined)
-    code += `  if (n${graph.coverage} <= 0.0) { discard; }\n`;
   code += `  let c = n${String(graph.color)};\n`;
   // §57's opacity multiplies the graph's alpha — the family rule, packed per
   // draw into `params.x`.

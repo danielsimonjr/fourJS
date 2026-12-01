@@ -451,7 +451,7 @@ export interface ShaderGraph {
   readonly positionOffset?: ShaderNodeId;
   /** Optional homogeneous clip-space vertex output. Mutually exclusive with positionOffset. */
   readonly clipPosition?: ShaderNodeId;
-  /** Signed vertex distances to up to eight user clipping planes. A negative value clips the primitive. */
+  /** Signed vertex distances to up to eight user clipping planes. The visible portion of the primitive has nonnegative distances. */
   readonly clipDistances?: readonly ShaderNodeId[];
 }
 
@@ -1669,7 +1669,8 @@ function analyzeGraph(
       refuse(null, "coverage must name a float node");
     colorRoots.push(mask);
   }
-  const distances = graph.clipDistances ?? [];
+  const distances =
+    graph.clipDistances === undefined ? [] : graph.clipDistances;
   if (
     !Array.isArray(distances) ||
     distances.length > 8 ||
@@ -1685,14 +1686,13 @@ function analyzeGraph(
   const varyings = new Set<ShaderNodeId>();
   const colorReachable = markReachable(nodes, colorRoots, defines, varyings);
   const varyingSources = [...varyings].sort((a, b) => a - b);
-  const vertexRoots =
-    offset === undefined ? varyingSources : [...varyingSources, offset];
-  const offsetReachable = markReachable(
-    nodes,
-    [...vertexRoots, ...distances],
-    defines,
-  );
+  const vertexRoots = [...varyingSources, ...distances];
+  if (offset !== undefined) vertexRoots.push(offset);
+  const offsetReachable = markReachable(nodes, vertexRoots, defines);
 
+  const vertexOutputs = distances.length
+    ? `vertex outputs including clipDistances`
+    : vertexSlot;
   // Vertex sampling requires an explicit level because derivatives are fragment-only.
   for (let index = 0; index < nodes.length; index += 1) {
     const node = nodes[index];
@@ -1703,7 +1703,7 @@ function analyzeGraph(
     ) {
       refuse(
         index,
-        `${node.op} is fragment-stage only and cannot feed ${vertexSlot}`,
+        `${node.op} is fragment-stage only and cannot feed ${vertexOutputs}`,
       );
     }
     if (
@@ -1714,7 +1714,7 @@ function analyzeGraph(
     ) {
       refuse(
         index,
-        `implicit, biased and gradient texture nodes cannot feed ${vertexSlot} (the vertex stage requires an explicit mip level)`,
+        `implicit, biased and gradient texture nodes cannot feed ${vertexOutputs} (the vertex stage requires an explicit mip level)`,
       );
     }
     if (
@@ -1731,7 +1731,7 @@ function analyzeGraph(
       refuse(
         index,
         `${nodes[index].kind} nodes are fragment-stage only and cannot feed ` +
-          vertexSlot,
+          vertexOutputs,
       );
     }
   }
@@ -2001,6 +2001,7 @@ export function freezeShaderGraph(graph: ShaderGraph): ShaderGraph {
   }
   Object.freeze(graph.nodes);
   if (graph.alphaDiscard) Object.freeze(graph.alphaDiscard);
+  if (graph.clipDistances) Object.freeze(graph.clipDistances);
   if (graph.defines !== undefined) {
     Object.freeze(graph.defines);
   }

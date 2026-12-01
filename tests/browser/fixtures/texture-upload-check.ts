@@ -8,6 +8,63 @@ import { build } from "vite";
 import { loadProbe } from "./cube-background-check.js";
 
 export function registerTextureUploadTest(): void {
+  test("shader clipping, clip distances and fragment builtins match r187", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "shader-clip-distances-page.mjs",
+      "[data-shader-clip='ready']",
+    );
+    const gpu = info.project.name === "webgpu";
+    for (const omit of gpu ? [false, true] : [false]) {
+      const result = await page.evaluate(
+        async ([isGPU, fallback]) =>
+          (
+            window as unknown as {
+              shaderClipProbe(
+                gpu: boolean,
+                omit: boolean,
+              ): Promise<{
+                features: {
+                  available: boolean;
+                  enabled: boolean;
+                  hardware: boolean;
+                  fallback: boolean;
+                };
+                rows: {
+                  mode: string;
+                  name: string;
+                  phase: number;
+                  visible: number;
+                  edges: number;
+                  maxError: number;
+                  mismatch: unknown;
+                }[];
+              }>;
+            }
+          ).shaderClipProbe(isGPU, fallback),
+        [gpu, omit] as const,
+      );
+      expect(result.rows).toHaveLength(40);
+      expect(result.rows.filter((row) => row.maxError > 0)).toEqual([]);
+      expect(
+        result.rows
+          .filter((row) => row.name !== "empty")
+          .every((row) => row.visible > 0 && row.visible < 288),
+      ).toBe(true);
+      expect(
+        result.rows.some((row) => row.mode === "alpha" && row.edges > 0),
+      ).toBe(true);
+      if (gpu) {
+        expect(result.features.enabled).toBe(
+          result.features.available && !omit,
+        );
+        expect(result.features.hardware).toBe(result.features.enabled);
+        expect(result.features.fallback).toBe(!result.features.enabled);
+      }
+    }
+  });
   test("indexed uniform arrays match r187 across two uploads and all scalar, vector, color and square matrix shapes", async ({
     page,
   }, info) => {

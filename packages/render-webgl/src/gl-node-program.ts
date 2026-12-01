@@ -915,8 +915,6 @@ vec4 gatherChannel(sampler2D image, vec2 uv, int channel) {
   );
   for (const i of clipGroups.keys())
     fragment += `  if (any(lessThan(v_clip${i}, vec4(0.0)))) discard;\n`;
-  if (graph.coverage !== undefined)
-    fragment += `  if (n${graph.coverage} <= 0.0) discard;\n`;
   fragment += `  vec4 c = n${String(graph.color)};\n`;
   if (rule) {
     const source = rule.source === undefined ? "c.a" : `n${rule.source}`;

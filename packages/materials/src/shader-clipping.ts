@@ -21,38 +21,42 @@ export function applyShaderClipping(
 ): void {
   if (b.domain !== "surface")
     throw new RangeError("Shader clipping requires a surface graph.");
+  if (!options.union?.length && !options.intersection?.length) return;
   const point = b.vec4(position, 1),
     distance = (plane: ShaderOperand) => point.dot(plane);
   const union = (options.union ?? []).map(distance),
     intersection = (options.intersection ?? []).map(distance);
-  if (!union.length && !intersection.length) return;
-  const mode = options.mode ?? "fragment";
+  // Only the union of at most eight planes fits the optional vertex builtin.
+  const hardware =
+    options.mode === "hardware" &&
+    b.output.clipDistances.length + union.length <= 8;
+  const alpha = options.mode === "alpha";
   const visible = (d: ShaderExpression) => {
-    if (mode !== "alpha") return d.compare(">=", 0);
+    if (!alpha) return d.compare(">=", 0);
     const width = d.fwidth().multiply(0.5).max(1e-8);
     return d.smoothstep(width.negate(), width);
   };
-  let coverage = b.constant(1);
-  if (mode === "hardware")
+  if (hardware) {
     b.output.clipDistances = [...b.output.clipDistances, ...union];
-  else for (const d of union) coverage = coverage.multiply(visible(d));
+    if (!intersection.length) return;
+  }
+  let coverage = b.constant(1);
+  if (!hardware)
+    for (const d of union) coverage = coverage.multiply(visible(d));
   if (intersection.length) {
     let outside = b.constant(1);
     for (const d of intersection)
       outside = outside.multiply(visible(d).oneMinus());
     coverage = coverage.multiply(outside.oneMinus());
   }
-  if (mode === "alpha") {
+  if (alpha) {
     const color = b.output.color;
     if (!color)
       throw new RangeError(
         "Assign output.color before applying alpha clipping.",
       );
-    b.output.color = b.vec4(
-      color.swizzle("xyz"),
-      color.swizzle("w").multiply(coverage),
-    );
+    coverage = color.swizzle("w").multiply(coverage);
+    b.output.color = b.vec4(color.swizzle("xyz"), coverage);
   }
-  if (mode !== "hardware" || intersection.length)
-    b.output.coverage = b.output.coverage?.multiply(coverage) ?? coverage;
+  b.output.coverage = b.output.coverage?.multiply(coverage) ?? coverage;
 }
