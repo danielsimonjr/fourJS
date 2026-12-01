@@ -298,3 +298,45 @@ it("replaces buffers atomically, preserves routing and pitch, and can autoplay t
   player.setBuffer({ duration: 12 });
   expect(player.playing).toBe(false);
 });
+
+it("integrates and retargets exponential playback rate glides across a delayed start and a loop edit", () => {
+  const { ctx, voices, player } = fixture();
+  const create = ctx.createBufferSource.bind(ctx);
+  ctx.createBufferSource = () => {
+    const voice = create();
+    Object.assign(voice.playbackRate, {
+      setValueAtTime: vi.fn(),
+      setTargetAtTime: vi.fn(),
+    });
+    return voice;
+  };
+  player.play(0, 1);
+  player.rampPlaybackRate(3, 1);
+  ctx.currentTime = 2;
+  const expected = 3 - 2 * Math.exp(-1) * (1 - Math.exp(-1));
+  expect(player.position).toBeCloseTo(expected, 10);
+  player.setLoop(true, 0, 10);
+  ctx.currentTime = 2.5;
+  const afterLoop = 1.5 * 3 - 2 * Math.exp(-1) * (1 - Math.exp(-1.5));
+  expect(player.position).toBeCloseTo(afterLoop, 10);
+  player.rampPlaybackRate(1, 0.5);
+  ctx.currentTime = 3;
+  const afterRetarget =
+    afterLoop + 0.5 + (3 - 2 * Math.exp(-2.5) - 1) * 0.5 * (1 - Math.exp(-1));
+  expect(player.position).toBeCloseTo(afterRetarget, 10);
+  player.playbackRate = 2;
+  ctx.currentTime = 3.2;
+  expect(player.position).toBeCloseTo(afterRetarget + 0.4, 10);
+  player.pause();
+  expect(voices.at(-1)!.stop).toHaveBeenCalledOnce();
+  player.rampPlaybackRate(3);
+  expect(player.playbackRate).toBe(3);
+  for (const invalid of [0, Infinity, -1, NaN])
+    expect(() => player.rampPlaybackRate(2, invalid)).toThrow(RangeError);
+});
+it("rejects unavailable voice automation without replacing its live rate", () => {
+  const { player } = fixture();
+  player.play();
+  expect(() => player.rampPlaybackRate(2)).toThrow(/AudioParam/);
+  expect(player.playbackRate).toBe(1);
+});

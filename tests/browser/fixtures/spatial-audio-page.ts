@@ -203,6 +203,51 @@ declare global {
 }
 window.decodeAudioProbe = decodeAudioProbe;
 
+async function rateGlideReference() {
+  const hz = 8192;
+  async function render(reference: boolean) {
+    const ctx = new OfflineAudioContext(1, 1024, hz);
+    const buffer = ctx.createBuffer(1, 2048, hz);
+    const values = buffer.getChannelData(0);
+    for (let i = 0; i < values.length; i++) values[i] = Math.sin(i / 37) * 0.5;
+    let glide: (rate: number) => void;
+    if (reference) {
+      const player = new ReferenceAudio({
+        context: ctx,
+        getInput: () => ctx.destination,
+      } as unknown as AudioListener);
+      player.setBuffer(buffer);
+      player.play();
+      glide = (rate) => {
+        player.setPlaybackRate(rate);
+      };
+    } else {
+      const player = new AudioBufferPlayer(ctx, buffer, ctx.destination);
+      player.play();
+      glide = (rate) => {
+        player.rampPlaybackRate(rate);
+      };
+    }
+    const change = ctx.suspend(256 / hz).then(() => {
+      glide(2);
+      return ctx.resume();
+    });
+    const [out] = await Promise.all([ctx.startRendering(), change]);
+    return out.getChannelData(0);
+  }
+  const [a, b] = await Promise.all([render(false), render(true)]);
+  let error = 0;
+  for (let i = 0; i < a.length; i++)
+    error = Math.max(error, Math.abs(a[i] - b[i]));
+  return { error, sample: a[768] };
+}
+declare global {
+  interface Window {
+    rateGlideReference: typeof rateGlideReference;
+  }
+}
+window.rateGlideReference = rateGlideReference;
+
 async function boundedAudioReference() {
   const hz = 8192;
   async function render(reference: boolean, loop: boolean) {

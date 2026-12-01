@@ -298,7 +298,7 @@ player.play();
 ```
 
 `pause()` preserves the playhead for the next `play()`. Its `position` reports
-buffer seconds and follows `playbackRate` changes. `setLoop(true, start, end)`
+buffer seconds and follows `playbackRate` changes. Call `rampPlaybackRate(rate, timeConstant?)` for a smooth change while playing. The exponential transition defaults to a 10 ms time constant. `setLoop(true, start, end)`
 plays the intro and repeats the specified interval. An explicit offset passed
 to `play(offset)` starts a stopped or paused player at that position. `stop()`
 disconnects the player's source and returns the playhead to the authored offset, which defaults to zero.
