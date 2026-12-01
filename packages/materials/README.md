@@ -211,3 +211,5 @@ Use `value.remap(inLow, inHigh)` to map a scalar or vector from its source range
 Use `normal.packNormalToRGB()` to encode a signed vec3 direction as linear RGB and `rgb.unpackRGBToNormal()` to decode it. For two-channel tangent-space normals, `xy.unpackNormal()` expects signed XY and reconstructs nonnegative Z. XY outside the unit disc produces zero Z and preserves both input coordinates.
 
 Use `builder.oscillator(wave, phase)` for a unit-period sine, square, triangle or sawtooth wave in the zero-to-one range. Omit the phase to use render time in seconds, or supply a scalar expression to set the frequency and phase.
+
+Shader color adjustments include luminance (grayscale), saturation, vibrance, hue rotation in radians, posterization and ASC CDL slope/offset/power/saturation. Luminance defaults to linear Rec. 709 weights and accepts custom RGB coefficients. CDL uses the original input luminance and preserves alpha.

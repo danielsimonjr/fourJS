@@ -1087,6 +1087,21 @@ export function registerCubeBackgroundTest(): void {
     expect(frames[0].actual.slice(0, 4)).toEqual([0, 0, 0, 0]);
     expect(frames[0].actual.slice(12)).toEqual([128, 255, 128, 191]);
   });
+  for (const mode of ["luma", "vibrance", "grading"] as const) {
+    test(`color adjustment ${mode} matches r187`, async ({ page }, info) => {
+      await loadProbe(
+        page,
+        "shader-mat2-page.ts",
+        "[data-shader-mat2='ready']",
+      );
+      const frames = await page.evaluate(
+        ({ gpu, mode }) => window.shaderMat2Probe(gpu, mode),
+        { gpu: info.project.name === "webgpu", mode },
+      );
+      for (const { actual, expected } of frames)
+        expect(actual).toEqual(expected);
+    });
+  }
   test("vector comparisons match all six relational operations in r187", async ({
     page,
   }, info) => {
