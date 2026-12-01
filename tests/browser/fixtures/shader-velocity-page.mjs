@@ -44,6 +44,7 @@ window.velocityProbe = async (gpu) => {
   const rows = [];
   try {
     for (const ortho of [true, false]) {
+      const referenceVelocity = ortho ? velocity : new THREE.VelocityNode();
       const nativeCamera = ortho
         ? new OrthographicCamera({
             left: -1,
@@ -90,7 +91,11 @@ window.velocityProbe = async (gpu) => {
         positionPrevious.assign(positionGeometry.add(refPreviousOffset));
         return positionGeometry.add(refOffset);
       })();
-      refMaterial.fragmentNode = vec4(velocity.mul(1.5).add(0.5), 0.25, 1);
+      refMaterial.fragmentNode = vec4(
+        referenceVelocity.mul(1.5).add(0.5),
+        0.25,
+        1,
+      );
       setShaderDrawHooks(material, binding.hooks);
       const meshes = [
           new Mesh(geometry, material),
@@ -144,11 +149,11 @@ window.velocityProbe = async (gpu) => {
               const proj = refCamera.projectionMatrix.clone();
               binding.projectionMatrix.elements[8] += 0.027;
               proj.elements[8] += 0.027;
-              velocity.setProjectionMatrix(proj);
+              referenceVelocity.setProjectionMatrix(proj);
             }
           } else {
             binding.projectionMatrix = null;
-            velocity.setProjectionMatrix(null);
+            referenceVelocity.setProjectionMatrix(null);
           }
           group.position.set(gx, gy, 0.035);
           refGroup.position.copy(group.position);
@@ -212,7 +217,7 @@ window.velocityProbe = async (gpu) => {
           }
         }
       } finally {
-        velocity.setProjectionMatrix(null);
+        referenceVelocity.setProjectionMatrix(null);
         setShaderDrawHooks(material, null);
         material.dispose();
         refMaterial.dispose();
