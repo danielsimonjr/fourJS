@@ -1,10 +1,15 @@
 import {
   BufferGeometry,
+  BufferAttribute,
   mergeGeometries,
   transformGeometry,
   type GeometryIndexArray,
 } from "@fourjs/geometry";
-import type { Material } from "@fourjs/materials";
+import type {
+  Material,
+  NodeMaterial,
+  ShaderGraphBuilder,
+} from "@fourjs/materials";
 import { Frustum, Matrix4, type ColorRGBA } from "@fourjs/math";
 import type { Camera, Viewport } from "@fourjs/scene";
 import type { RenderItem } from "./render-list.js";
@@ -19,6 +24,26 @@ export interface BatchedMeshOptions extends RenderableOptions {
   readonly perObjectFrustumCulled?: boolean;
 }
 
+const colorAttribute = "fourBatchColor",
+  indexAttribute = "fourBatchIndex",
+  tangentAttribute = "fourBatchTangent";
+
+/** Read the instance RGBA multiplier, stable uint32 handle and row-vector batch tangent of a BatchedMesh draw. */
+export function shaderBatchInputs(builder: ShaderGraphBuilder) {
+  const color = builder.customAttribute(colorAttribute, "vec4");
+  const words = builder.unary(
+    "round",
+    builder.customAttribute(indexAttribute, "vec2"),
+  );
+  const low = builder.packed("toUint", words.swizzle("x"));
+  const high = builder.packed("toUint", words.swizzle("y"));
+  return {
+    color,
+    index: low.bitOr(high.shiftLeft(builder.integer("uint", 16))),
+    tangent: builder.customAttribute(tangentAttribute, "vec3"),
+  };
+}
+
 interface Instance {
   id: number;
   geometryId: number;
@@ -30,6 +55,28 @@ interface Instance {
   count: number;
   offset: number;
   depth: number;
+}
+// r187's batching shader postmultiplies the authored tangent by the three matrix columns.
+function writeShaderTangents(
+  instance: Instance,
+  source: BufferGeometry,
+  output: BufferAttribute,
+) {
+  const m = instance.matrix.elements;
+  for (let v = 0; v < source.vertexCount; v++) {
+    const at = (instance.offset + v) * 3;
+    const tangent = source.tangents;
+    if (!tangent) {
+      output.array.set([1, 0, 0], at);
+      continue;
+    }
+    const x = tangent[v * 4],
+      y = tangent[v * 4 + 1],
+      z = tangent[v * 4 + 2];
+    output.array[at] = m[0] * x + m[1] * y + m[2] * z;
+    output.array[at + 1] = m[4] * x + m[5] * y + m[6] * z;
+    output.array[at + 2] = m[8] * x + m[9] * y + m[10] * z;
+  }
 }
 interface CameraBatch {
   geometry: BufferGeometry;
@@ -73,6 +120,10 @@ export class BatchedMesh<M extends Material> extends Renderable<M> {
   #nextInstance = 0;
   #layoutDirty = false;
   #sourceColors = false;
+  #sourceMaterial: Material | null = null;
+  #shaderColor = false;
+  #shaderIndex = false;
+  #shaderTangent = false;
   #rangeRevision = 0;
   #poseRevision = 0;
   #packedRevision = 0;
@@ -238,6 +289,15 @@ export class BatchedMesh<M extends Material> extends Renderable<M> {
       if (next.normals) packed.normals!.set(next.normals, 3 * instance.offset);
       if (next.tangents)
         packed.tangents!.set(next.tangents, 4 * instance.offset);
+      const tangent = packed.getAttribute(tangentAttribute);
+      if (this.#shaderTangent && tangent) {
+        writeShaderTangents(
+          instance,
+          this.#shapes.get(instance.geometryId)!,
+          tangent,
+        );
+        tangent.markDirty();
+      }
       packed.markDirty();
       for (const record of this.#views.values()) record.geometry.markDirty();
     }
@@ -322,6 +382,25 @@ export class BatchedMesh<M extends Material> extends Renderable<M> {
   }
   /** Returns the batch's visible geometry in insertion order for camera-independent consumers. */
   override get geometry(): BufferGeometry {
+    if (this.material !== this.#sourceMaterial) {
+      const inputs = (
+        this.material as Material & Partial<Pick<NodeMaterial, "reflection">>
+      ).reflection?.customAttributes;
+      const color =
+        inputs?.some((input) => input.name === colorAttribute) ?? false;
+      const index =
+        inputs?.some((input) => input.name === indexAttribute) ?? false;
+      const tangent =
+        inputs?.some((input) => input.name === tangentAttribute) ?? false;
+      this.#layoutDirty ||=
+        color !== this.#shaderColor ||
+        index !== this.#shaderIndex ||
+        tangent !== this.#shaderTangent;
+      this.#shaderTangent = tangent;
+      this.#shaderColor = color;
+      this.#shaderIndex = index;
+      this.#sourceMaterial = this.material;
+    }
     const sourceColors =
       "vertexColors" in this.material && this.material.vertexColors === true;
     if (
@@ -333,7 +412,7 @@ export class BatchedMesh<M extends Material> extends Renderable<M> {
       const packed = entries.length
         ? mergeGeometries(entries.map((i) => i.baked))
         : emptyGeometry();
-      if (entries.some((entry) => entry.color)) {
+      if (!this.#shaderColor && entries.some((entry) => entry.color)) {
         const colors =
           (sourceColors ? packed.colors : undefined) ??
           new Float32Array(packed.vertexCount * 4).fill(1);
@@ -348,11 +427,49 @@ export class BatchedMesh<M extends Material> extends Renderable<M> {
         packed.colors = colors;
         packed.instanceTinted = true;
       }
+      const shaderColors = this.#shaderColor
+        ? new Float32Array(packed.vertexCount * 4)
+        : null;
+      const shaderIndices = this.#shaderIndex
+        ? new Float32Array(packed.vertexCount * 2)
+        : null;
+      const shaderTangents = this.#shaderTangent
+        ? new BufferAttribute(new Float32Array(packed.vertexCount * 3), 3)
+        : null;
       let offset = 0;
       for (const entry of entries) {
         entry.offset = offset;
+        if (shaderTangents)
+          writeShaderTangents(
+            entry,
+            this.#shapes.get(entry.geometryId)!,
+            shaderTangents,
+          );
+        if (shaderColors || shaderIndices) {
+          const color = entry.color ?? [1, 1, 1, 1];
+          const low = entry.id & 0xffff,
+            high = entry.id >>> 16;
+          for (let v = offset; v < offset + entry.baked.vertexCount; v++) {
+            if (shaderColors) shaderColors.set(color, v * 4);
+            if (shaderIndices) {
+              shaderIndices[v * 2] = low;
+              shaderIndices[v * 2 + 1] = high;
+            }
+          }
+        }
         offset += entry.baked.vertexCount;
       }
+      if (shaderTangents) packed.setAttribute(tangentAttribute, shaderTangents);
+      if (shaderColors)
+        packed.setAttribute(
+          colorAttribute,
+          new BufferAttribute(shaderColors, 4),
+        );
+      if (shaderIndices)
+        packed.setAttribute(
+          indexAttribute,
+          new BufferAttribute(shaderIndices, 2),
+        );
       packed.indices = this.#indices(entries, packed.vertexCount);
       Object.assign(packed, {
         itemForView: (item: RenderItem, view: Viewport) => {
@@ -438,6 +555,8 @@ export class BatchedMesh<M extends Material> extends Renderable<M> {
         colors: packed.colors,
         indices: new Uint16Array(0),
       });
+      for (const [name, attribute] of packed.attributes?.entries() ?? [])
+        geometry.setAttribute(name, attribute);
       geometry.instanceTinted = packed.instanceTinted;
       record = { geometry, order: [], revision: -1, pose: -1, axis: [0, 0, 0] };
       this.#views.set(camera, record);
