@@ -430,3 +430,39 @@ test("precompiles compute pipelines with progress before dispatch like r187", as
   expect(value.refEvents).toEqual(value.events);
   expect(value.rejected).toBe(true);
 });
+
+test("reads GPU-written byte ranges into reusable destinations like r187", async ({
+  page,
+}) => {
+  await loadProbe(
+    page,
+    "compute-readback-page.mjs",
+    "[data-compute-readback='ready']",
+  );
+  const frames = await page.evaluate(() =>
+    (
+      window as unknown as { computeReadbackProbe(): Promise<unknown[]> }
+    ).computeReadbackProbe(),
+  );
+  const expected = [1, 2].map((frame) => {
+    const row = Array.from(
+      { length: 12 },
+      (_, i) => (0xfffffff0 + 17 * i + frame * (3 * i + 1)) >>> 0,
+    );
+    const suffix = row.slice(8);
+    const target = [...row.slice(1, 4), 0xdecafbad, 0xdecafbad, 0xdecafbad];
+    const mapped = frame === 1 ? row.slice(2, 8) : row.slice(10);
+    return {
+      full: [row, row],
+      suffix: [suffix, suffix],
+      targets: [target, target],
+      targetIdentity: [true, true],
+      mapped: [mapped, mapped],
+      mappedIdentity: [true, true],
+      busy: ["rejected", "rejected"],
+      released: [true, true],
+      detached: [0, 0],
+    };
+  });
+  expect(frames).toEqual(expected);
+});

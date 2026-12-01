@@ -276,6 +276,10 @@ export type {
   ParticleSimulationField,
   ParticleSimulationFieldParams,
 } from "./wgpu-compute.js";
+export type {
+  ComputeReadbackOptions,
+  WgpuReadbackBuffer,
+} from "./wgpu-readback-buffer.js";
 export type { WgpuParticleRecord } from "./wgpu-particles.js";
 export {
   PARTICLE_GPU_INSTANCE_BUFFER_LAYOUT,

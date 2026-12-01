@@ -154,9 +154,9 @@ export interface GpuBuffer {
    * Resolves when the buffer's contents are mapped into CPU memory —
    * WP-R1.6's readback path. `mode` is a {@link GPU_MAP_MODE} bit.
    */
-  mapAsync?(mode: number): Promise<void>;
+  mapAsync?(mode: number, offset?: number, size?: number): Promise<void>;
   /** The mapped bytes. Valid only between `mapAsync` resolving and `unmap`. */
-  getMappedRange?(): ArrayBuffer;
+  getMappedRange?(offset?: number, size?: number): ArrayBuffer;
   /** Returns the mapped range to the GPU; the `ArrayBuffer` is detached. */
   unmap?(): void;
 }

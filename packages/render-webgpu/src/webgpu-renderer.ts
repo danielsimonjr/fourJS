@@ -249,6 +249,10 @@ import {
   type ComputePassDescriptor,
   type WgpuComputeBuffer,
 } from "./wgpu-compute.js";
+import type {
+  ComputeReadbackOptions,
+  WgpuReadbackBuffer,
+} from "./wgpu-readback-buffer.js";
 import {
   PARTICLE_MODEL_OFFSET,
   PARTICLE_PROJECTION_OFFSET,
@@ -3688,17 +3692,27 @@ export class WebgpuRenderer implements Renderer {
     }
   }
 
+  /** Creates reusable staging capacity; call release() after consuming each mapped result. */
+  createReadbackBuffer(byteLength: number): WgpuReadbackBuffer {
+    const device = this.#computeDevice("createReadbackBuffer");
+    this.#compute ??= new WgpuComputeCache(device);
+    return this.#compute.createReadbackBuffer(byteLength);
+  }
+
   /**
-   * Reads a compute buffer back as a tightly packed `ArrayBuffer` (§82) —
+   * Reads a four-byte-aligned range of a compute buffer, or the entire allocation by default (§82) —
    * `copyBufferToBuffer` + `mapAsync`, `readPixels`' honestly-asynchronous
    * contract for a buffer: rejects rather than skips, with the same codes
    * (`INVALID_APPLICATION_STATE` for a disposed renderer, one never
    * initialized, or a disposed buffer; `DEVICE_LOST` while lost;
    * `UNSUPPORTED_GPU_FEATURE` on a device surface without the entry points).
    */
-  async readComputeBuffer(buffer: WgpuComputeBuffer): Promise<ArrayBuffer> {
+  async readComputeBuffer(
+    buffer: WgpuComputeBuffer,
+    options?: ComputeReadbackOptions,
+  ): Promise<ArrayBuffer> {
     const device = this.#computeDevice("readComputeBuffer");
-    const bytes = await readComputeBufferBytes(device, buffer);
+    const bytes = await readComputeBufferBytes(device, buffer, options);
     if (bytes === null) {
       throw new FourError(
         "UNSUPPORTED_GPU_FEATURE",
