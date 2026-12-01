@@ -1,4 +1,7 @@
 import { ShaderGraphInspector } from "fourJS/diagnostics";
+import { NodeMaterial } from "@fourjs/materials";
+import { uniform } from "three/tsl";
+import TSLGraphEditor from "three/addons/inspector/extensions/tsl-graph/TSLGraphEditor.js";
 import { RenderTarget } from "@fourjs/render";
 import {
   WebglRenderer,
@@ -95,6 +98,75 @@ window.beginGraphComparisons = async (gpu) => {
       upstreamSaved: TSLGraphLoader.getGraph(name).color,
     };
   };
+  let live;
+  window.beginGraphUniforms = () => {
+    const graph = {
+      domain: "screen",
+      nodes: [
+        { kind: "uniform", type: "vec4", name: "tint" },
+        { kind: "uniform", type: "float", name: "gain" },
+        { kind: "binary", op: "multiply", left: 0, right: 1 },
+      ],
+      color: 2,
+    };
+    const start = [0.8, 0.4, 0.2, 1];
+    live = new NodeMaterial(graph, { uniforms: { tint: start, gain: 1 } });
+    let rebuilds = 0;
+    editor.add(
+      "Live uniforms",
+      graph,
+      () => {
+        rebuilds++;
+      },
+      () => live,
+    );
+    editor.select("Live uniforms");
+    const tint = uniform(new T.Vector4(...start)),
+      gain = uniform(1);
+    material.fragmentNode = tint.mul(gain);
+    material.needsUpdate = true;
+    const referenceVersion = material.version;
+    const referenceEditor = Object.create(TSLGraphEditor.prototype);
+    referenceEditor.uniforms = { tint, gain };
+    referenceEditor.material = material;
+    const effect = {
+      kind: "graph",
+      graph,
+      uniforms: {
+        get tint() {
+          return Array.from(live.getUniform("tint"));
+        },
+        get gain() {
+          return live.getUniform("gain")[0];
+        },
+      },
+    };
+    window.captureGraphUniforms = async (color, strength) => {
+      referenceEditor._updateUniforms([
+        { name: "tint", uniformType: "vec4", value: color },
+        { name: "gain", uniformType: "float", value: strength },
+      ]);
+      // The network editor owns code persistence. This fixture exercises live draws.
+      clearTimeout(referenceEditor._codeSaveTimeout);
+      three.setRenderTarget(target);
+      quad.render(three);
+      const reference = Array.from(
+        await three.readRenderTargetPixelsAsync(target, 0, 0, 1, 1),
+      );
+      native.renderEffect({
+        kind: "effect",
+        source: src.colorTexture,
+        target: out,
+        effect,
+      });
+      return {
+        pixel: Array.from(new Uint8Array(await native.readPixels(out))),
+        reference,
+        rebuilds,
+        versionChanged: material.version !== referenceVersion,
+      };
+    };
+  };
   window.reopenGraph = () => {
     editor.dispose();
     graph = original;
@@ -102,6 +174,7 @@ window.beginGraphComparisons = async (gpu) => {
   };
   window.endGraph = () => {
     editor.dispose();
+    live?.dispose();
     src.dispose();
     out.dispose();
     native.dispose();

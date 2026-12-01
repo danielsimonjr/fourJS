@@ -6,6 +6,7 @@ import {
   type GraphPickingSurface,
 } from "./inspector-graph-picker.js";
 import {
+  SHADER_VALUE_COMPONENTS,
   analyzeShaderGraph,
   freezeShaderGraph,
   type ShaderGraph,
@@ -17,10 +18,19 @@ import {
 } from "./inspector-parameters.js";
 import type { InspectorStorage } from "./inspector-settings.js";
 
+/** Per-draw uniform storage used by a graph owner, including a native NodeMaterial. */
+export interface InspectorUniformBinding {
+  /** Reads the current scalar or vector components in shader order. */
+  getUniform(name: string): ArrayLike<number>;
+  /** Applies the entire value for the next draw. */
+  setUniform(name: string, value: readonly number[]): void;
+}
+
 interface Entry {
   graph: ShaderGraph;
   original: ShaderGraph;
   apply: (graph: ShaderGraph) => void;
+  uniforms?: () => InspectorUniformBinding;
 }
 const storagePrefix = "fourjs-inspector-graph:";
 
@@ -92,11 +102,12 @@ export class ShaderGraphInspector {
     );
     this.#root.append(this.#nodeInput, this.#graphInput, this.#status);
   }
-  /** Registers an application-owned graph. Optional storage restores that name's last saved edits. */
+  /** Registers a graph and optionally resolves its current material or effect uniform storage after each edit. */
   add(
     name: string,
     graph: ShaderGraph,
     apply: (graph: ShaderGraph) => void,
+    uniforms?: () => InspectorUniformBinding,
   ): void {
     if (this.#disposed) throw new Error("Shader graph editor is disposed.");
     if (!name || this.#entries.has(name))
@@ -112,7 +123,7 @@ export class ShaderGraphInspector {
     if (current !== original && current.domain === original.domain)
       apply(current);
     else current = original;
-    this.#entries.set(name, { original, graph: current, apply });
+    this.#entries.set(name, { original, graph: current, apply, uniforms });
     if (!this.#selected) this.#selected = name;
     this.#refreshList();
   }
@@ -247,10 +258,10 @@ export class ShaderGraphInspector {
         this.#refreshNodes();
       },
     );
-    const types = analyzeShaderGraph(graph).nodeTypes;
+    const { nodeTypes, reflection } = analyzeShaderGraph(graph);
     this.#nodes.addChoice(
       "Fragment color",
-      new Map(labels.filter(([, i]) => types[i] === "vec4")),
+      new Map(labels.filter(([, i]) => nodeTypes[i] === "vec4")),
       () => graph.color,
       (i) => this.#run(() => this.setGraph({ ...graph, color: i })),
     );
@@ -279,9 +290,37 @@ export class ShaderGraphInspector {
             this.#run(() => this.#replaceNode({ ...selected, [input]: id })),
         );
     }
+    const binding = this.#entry().uniforms;
+    if (binding) {
+      for (const { name, type } of reflection.uniforms) {
+        const count = SHADER_VALUE_COMPONENTS[type];
+        for (let i = 0; i < count; i++) {
+          let label = name;
+          if (type.startsWith("mat")) {
+            const width = Math.sqrt(count);
+            label += `[${Math.floor(i / width)}][${i % width}]`;
+          } else if (count > 1) label += "." + "xyzw"[i];
+          this.#nodes.addNumber(
+            label,
+            () => binding().getUniform(name)[i],
+            (value) =>
+              this.#run(() => {
+                const target = binding();
+                const components = Array.from(target.getUniform(name));
+                components[i] = value;
+                target.setUniform(name, components);
+              }),
+          );
+        }
+      }
+    }
     this.#nodeInput.value = JSON.stringify(graph.nodes[this.#node], null, 2);
     this.#graphInput.value = this.exportGraph();
     this.#status.textContent = "";
+  }
+  /** Reads the selected graph's current values into the live controls after an application-side edit. */
+  refresh(): void {
+    this.#nodes?.refresh();
   }
   /** Disconnects the editor's controls. Registered graphs and materials remain owned by the application. */
   dispose(): void {

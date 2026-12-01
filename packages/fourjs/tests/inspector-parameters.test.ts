@@ -807,3 +807,62 @@ it("draws dependency edges, pans a scaled canvas and detaches its retained liste
   expect(canvas.removed).toBe(true);
   expect(select).toHaveBeenCalledTimes(1);
 });
+
+it("edits uniforms on the current material while preserving graph identity and sibling components", () => {
+  const host = new Element(),
+    editor = new ShaderGraphInspector(host);
+  const graph: ShaderGraph = {
+    domain: "surface",
+    nodes: [
+      { kind: "uniform", type: "vec4", name: "tint" },
+      { kind: "uniform", type: "float", name: "gain" },
+      { kind: "binary", op: "multiply", left: 0, right: 1 },
+      { kind: "uniform", type: "mat4", name: "transform" },
+      { kind: "binary", op: "multiply", left: 3, right: 2 },
+    ],
+    color: 4,
+  };
+  let current = new NodeMaterial(graph);
+  const original = current;
+  const bind = vi.fn((updated: ShaderGraph) => {
+    current = new NodeMaterial(updated);
+  });
+  editor.add("Surface", graph, bind, () => current);
+  function field(label: string) {
+    function visit(el: Element): Element | undefined {
+      if (el.removed) return;
+      if (el.children[0]?.textContent === label) return el.children[1];
+      for (const child of el.children) {
+        const result = visit(child);
+        if (result) return result;
+      }
+    }
+    return visit(host)!;
+  }
+  const edit = (el: Element, value: string) => {
+    el.value = value;
+    el.dispatchEvent(new Event("change"));
+  };
+  current.setUniform("tint", [1, 2, 3, 4]);
+  editor.refresh();
+  expect(field("tint.z").value).toBe("3");
+  current.setUniform("tint", [7, 8, 9, 10]);
+  edit(field("tint.z"), "0.25");
+  expect(Array.from(current.getUniform("tint"))).toEqual([7, 8, 0.25, 10]);
+  edit(field("gain"), "0.5");
+  expect(current.getUniform("gain")[0]).toBe(0.5);
+  edit(field("transform[3][2]"), "2");
+  expect(current.getUniform("transform")[14]).toBe(2);
+  expect(bind).not.toHaveBeenCalled();
+  const oldControl = field("gain");
+  editor.reset();
+  edit(oldControl, "13");
+  edit(field("gain"), "4");
+  expect(current.getUniform("gain")[0]).toBe(4);
+  expect(original.getUniform("gain")[0]).toBe(0.5);
+  editor.select();
+  editor.refresh();
+  editor.dispose();
+  current.dispose();
+  original.dispose();
+});
