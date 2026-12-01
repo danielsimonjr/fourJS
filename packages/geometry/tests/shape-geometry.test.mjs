@@ -120,3 +120,175 @@ it("removes a closing endpoint from each authored ring before indexing the combi
     reference.dispose();
   }
 });
+
+const bridge = [
+  [0, 0],
+  [6, 0],
+  [6, 6],
+  [0, 6],
+  [0, 0],
+  [1, 1],
+  [1, 2],
+  [2, 2],
+  [2, 1],
+  [1, 1],
+];
+
+function filledMesh(positions, indices, x, y) {
+  let inside = 0;
+  for (let i = 0; i < indices.length; i += 3) {
+    const points = Array.from(
+      indices.slice(i, i + 3),
+      (j) => new Vector2(positions[3 * j], positions[3 * j + 1]),
+    );
+    if (
+      points.every(
+        (p, j) =>
+          points[(j + 1) % 3].clone().sub(p).cross(new Vector2(x, y).sub(p)) >
+          0,
+      )
+    )
+      inside++;
+  }
+  return inside;
+}
+
+it.each([0, 3, 5])(
+  "fills a retraced bridge to a hole independently of the starting vertex (%s)",
+  (start) => {
+    for (const winding of [1, -1]) {
+      const shifted = [...bridge.slice(start), ...bridge.slice(0, start)];
+      if (winding < 0) shifted.reverse();
+      const outline = shifted.map((p) => new Vector2(...p));
+      const native = shapeGeometry({ outline }),
+        ref = new ShapeGeometry(new Shape(outline));
+      try {
+        expect(native.drawCount).toBe(ref.index.count);
+        for (let ix = -1; ix < 13; ix++)
+          for (let iy = -1; iy < 13; iy++) {
+            const x = ix / 2 + 0.127,
+              y = iy / 2 + 0.213;
+            const expected = Number(
+              x > 0 &&
+                x < 6 &&
+                y > 0 &&
+                y < 6 &&
+                !(x > 1 && x < 2 && y > 1 && y < 2),
+            );
+            expect(filledMesh(native.positions, native.indices, x, y)).toBe(
+              expected,
+            );
+            expect(
+              filledMesh(ref.attributes.position.array, ref.index.array, x, y),
+            ).toBe(expected);
+          }
+      } finally {
+        native.dispose();
+        ref.dispose();
+      }
+    }
+  },
+);
+
+it("retains rejection for a transverse bow tie whose r187 triangles omit a lobe", () => {
+  const outline = [
+    [0, 0],
+    [2, 2],
+    [0, 2],
+    [2, 0],
+  ].map((p) => new Vector2(...p));
+  const ref = new ShapeGeometry(new Shape(outline));
+  try {
+    expect(ref.index.count).toBe(3);
+    const p = ref.attributes.position.array;
+    expect(
+      filledMesh(p, ref.index.array, 1.05, 0.2) +
+        filledMesh(p, ref.index.array, 1.05, 1.8),
+    ).toBe(1);
+    expect(() => shapeGeometry({ outline })).toThrow(RangeError);
+  } finally {
+    ref.dispose();
+  }
+});
+
+it.each([false, true])(
+  "fills two lobes that share only a corner (reverse %s)",
+  (reverse) => {
+    const points = [
+      [0, 0],
+      [2, 0],
+      [2, 2],
+      [0, 2],
+      [0, 0],
+      [-2, 0],
+      [-2, -2],
+      [0, -2],
+    ].map((p) => new Vector2(...p));
+    if (reverse) points.reverse();
+    const ref = new ShapeGeometry(new Shape(points)),
+      native = shapeGeometry({ outline: points });
+    try {
+      expect(native.drawCount).toBe(ref.index.count);
+      expect(native.groups).toEqual(ref.groups);
+      for (let i = -5; i < 5; i++)
+        for (let j = -5; j < 5; j++) {
+          const x = i / 2 + 0.123,
+            y = j / 2 + 0.234;
+          const expected = Number(
+            Math.abs(x) < 2 && Math.abs(y) < 2 && x * y > 0,
+          );
+          expect(filledMesh(native.positions, native.indices, x, y)).toBe(
+            expected,
+          );
+          expect(
+            filledMesh(ref.attributes.position.array, ref.index.array, x, y),
+          ).toBe(expected);
+        }
+    } finally {
+      ref.dispose();
+      native.dispose();
+    }
+  },
+);
+
+it("refuses overlapping or oppositely wound lobes and invalid retraced bridges", () => {
+  const cases = [
+    [
+      [0, 0],
+      [2, 0],
+      [2, 2],
+      [0, 2],
+      [0, 0],
+      [1, 0],
+      [1, 1],
+      [0, 1],
+    ],
+    [
+      [0, 0],
+      [2, 0],
+      [2, 2],
+      [0, 2],
+      [0, 0],
+      [0, -2],
+      [-2, -2],
+      [-2, 0],
+    ],
+    [...bridge.slice(0, 5), ...bridge.slice(5).reverse()],
+    [
+      [0, 0],
+      [2, 0],
+      [2, 2],
+      [0, 2],
+      [0, 0],
+      [4, 2],
+      [4, 3],
+      [5, 3],
+      [5, 2],
+      [4, 2],
+    ],
+  ];
+  for (const pairs of cases)
+    expect(() =>
+      shapeGeometry({ outline: pairs.map((p) => new Vector2(...p)) }),
+    ).toThrow(RangeError);
+});
