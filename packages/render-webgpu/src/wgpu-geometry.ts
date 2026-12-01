@@ -87,11 +87,11 @@ export function submitMeshDraw(
   statistics: RenderStatistics | null = null,
   instances?: number,
   range?: { drawStart?: number; drawCount?: number },
-): void {
+): boolean {
   const indexed = record.indexBuffer !== null && record.indexFormat !== null;
   const command = range?.drawCount === undefined ? record.indirect : undefined;
   if (command && (command.buffer.disposed || command.indexed !== indexed))
-    return;
+    return false;
   if (indexed) pass.setIndexBuffer(record.indexBuffer, record.indexFormat);
   if (command) {
     const stride = indexed ? 20 : 16;
@@ -101,7 +101,7 @@ export function submitMeshDraw(
       else pass.drawIndirect(command.buffer.buffer, offset);
     }
     if (statistics) statistics.drawCalls += command.commandCount;
-    return;
+    return command.commandCount > 0;
   }
   if (range?.drawCount !== undefined) {
     if (indexed)
@@ -119,6 +119,7 @@ export function submitMeshDraw(
       range?.drawCount ?? record.count,
       instances ?? 1,
     );
+  return true;
 }
 
 /** Everything one cached geometry needs at draw time. */

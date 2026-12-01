@@ -90,6 +90,7 @@ import {
   type RenderItemKind,
   type RenderStatistics,
   type Renderer,
+  beginShaderDrawUpdates,
   type RendererCapabilities,
   type ScissorRect,
   type SceneLights,
@@ -2383,7 +2384,10 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
       const reversed = this.reversedDepthBuffer;
       setClipControl(this.#clipControl, true);
       state.reversed = reversed;
+      const shaderUpdates = beginShaderDrawUpdates(this, root);
+      let shaderViewIndex = 0;
       for (const view of views) {
+        shaderViewIndex++;
         setAlphaCoverage(gl, state, false);
         // §60's per-view stamp (RFC 0001): one increment per view, so each
         // node program uploads its view state once per view however many
@@ -2770,6 +2774,11 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
             if (nodeProgram === null) {
               continue;
             }
+            const afterDraw = shaderUpdates?.beforeDraw(
+              item,
+              view,
+              shaderViewIndex,
+            );
             const samplers = nodeProgram.textures;
             // A first texture upload binds on the current unit. Preserve the frame shadow map on unit 1.
             if (shadowBound && samplers.length && !mapUnitActive) {
@@ -2850,6 +2859,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               );
             }
             nodeProgram.releaseLayeredTextures();
+            if (instances > 0) afterDraw?.();
             continue;
           }
 
