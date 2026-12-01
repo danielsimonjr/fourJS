@@ -212,3 +212,30 @@ test("flake normal map matches every r187 pixel for default and rectangular canv
     expect(colors).toBeGreaterThan(100);
   }
 });
+
+test("scalar palette legends match r187 canvas creation and in-place repaint", async ({
+  page,
+}) => {
+  await loadProbe(
+    page,
+    "scalar-canvas-legend-page.mjs",
+    "[data-scalar-canvas-legend='ready']",
+  );
+  const rows = await page.evaluate(() =>
+    (
+      window as unknown as {
+        scalarCanvasLegend(): {
+          creation: boolean;
+          reused: boolean;
+          repaint: boolean;
+          retained: boolean;
+        }[];
+      }
+    ).scalarCanvasLegend(),
+  );
+  expect(rows).toHaveLength(48);
+  expect(
+    rows.filter((row) => !row.creation || !row.reused || !row.repaint),
+  ).toEqual([]);
+  expect(rows.some((row) => row.retained)).toBe(true);
+});

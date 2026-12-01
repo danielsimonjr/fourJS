@@ -2,6 +2,7 @@ import * as T from "three/webgpu";
 import {
   cubeTexture,
   cubeTextureBase,
+  getParallaxCorrectNormal,
   uniformCubeTexture,
   reflectVector,
   refractVector,
@@ -13,7 +14,10 @@ import {
   vec4,
 } from "three/tsl";
 import { planeGeometry } from "@fourjs/geometry";
-import { NodeMaterialBuilder } from "@fourjs/materials";
+import {
+  NodeMaterialBuilder,
+  shaderParallaxCorrectNormal,
+} from "@fourjs/materials";
 import { Mesh, RenderTarget, Texture } from "@fourjs/render";
 import {
   Scene,
@@ -113,6 +117,8 @@ window.cubeAccessorProbe = async (gpu) => {
   rc.rotation.y = 0.24;
   try {
     for (const mode of [
+      "boxDirection",
+      "boxSample",
       "base",
       "class",
       "clone",
@@ -134,7 +140,34 @@ window.cubeAccessorProbe = async (gpu) => {
       ];
       let rd, rl;
       let updateBinding;
-      if (automatic) {
+      const boxed = mode.startsWith("box");
+      let boxCenter;
+      if (boxed) {
+        rd = uniform(new T.Vector3());
+        boxCenter = uniform(new T.Vector3());
+        const size = [5.4, 4.2, 3.8];
+        const world = b.interpolate(
+          b
+            .modelMatrix()
+            .multiply(b.vec4(b.attribute("position"), 1))
+            .swizzle("xyz"),
+        );
+        const ray = shaderParallaxCorrectNormal(
+          b,
+          b.uniform("direction", "vec3"),
+          size,
+          b.uniform("center", "vec3"),
+          world,
+        );
+        const rr = getParallaxCorrectNormal(rd, vec3(...size), boxCenter);
+        if (mode === "boxDirection") {
+          b.output.color = b.vec4(ray.multiply(0.15).add(0.5), 1);
+          rm.fragmentNode = vec4(rr.mul(0.15).add(0.5), 1);
+        } else {
+          b.output.color = b.sampler("sky", ray, "cube").level(0);
+          rm.fragmentNode = cubeTexture(cube.reference, rr, 0);
+        }
+      } else if (automatic) {
         cube.reference.mapping = reflection
           ? T.CubeReflectionMapping
           : T.CubeRefractionMapping;
@@ -207,7 +240,8 @@ window.cubeAccessorProbe = async (gpu) => {
       }
       const material = b.build();
       if (automatic) material.side = "double";
-      if (mode !== "class" && !vector) material.setTexture("sky", cube.native);
+      if (mode !== "class" && mode !== "boxDirection" && !vector)
+        material.setTexture("sky", cube.native);
       if (mode === "uniform") material.setTexture("second", cube.native);
       const mesh = new Mesh(geometry, material),
         rmesh = new T.Mesh(rg, rm);
@@ -216,16 +250,24 @@ window.cubeAccessorProbe = async (gpu) => {
       scene.add(mesh);
       rs.add(rmesh);
       try {
-        const directions = automatic
-          ? [[0, 0, 1]]
-          : [
-              [1, 0.19, -0.37],
-              [-1, 0.23, 0.33],
-              [0.29, 1, -0.41],
-              [0.33, -1, 0.21],
-              [0.31, -0.25, 1],
-              [-0.23, 0.31, -1],
-            ];
+        const directions = boxed
+          ? [
+              [1, 0, 0],
+              [0, -1, 0],
+              [0, 0, -1],
+              [-0.7, 0.37, 0.55],
+              [0.23, -0.65, 0.84],
+            ]
+          : automatic
+            ? [[0, 0, 1]]
+            : [
+                [1, 0.19, -0.37],
+                [-1, 0.23, 0.33],
+                [0.29, 1, -0.41],
+                [0.33, -1, 0.21],
+                [0.31, -0.25, 1],
+                [-0.23, 0.31, -1],
+              ];
         for (const [di, d] of directions.entries()) {
           if (rd) {
             material.setUniform("direction", d);
@@ -238,6 +280,17 @@ window.cubeAccessorProbe = async (gpu) => {
               : mode === "bias"
                 ? [0, 6]
                 : [0, 2]) {
+            if (boxed) {
+              const center = variant
+                ? [0.45, -0.31, 0.27]
+                : [0.13, 0.17, -0.21];
+              boxCenter.value.set(...center);
+              material.setUniform("center", center);
+              for (const m of [mesh, rmesh])
+                m.position.set(variant ? 0.22 : 0, 0, variant ? -0.27 : 0);
+              for (const c of [ortho, ro])
+                c.position.set(variant ? -0.26 : 0, variant ? 0.27 : 0, 2);
+            }
             updateBinding?.(material, variant ? other : cube);
             if (rl) {
               material.setUniform("lod", variant);
@@ -281,6 +334,7 @@ window.cubeAccessorProbe = async (gpu) => {
           }
         }
       } finally {
+        for (const c of [ortho, ro]) c.position.set(0, 0, 2);
         scene.remove(mesh);
         rs.remove(rmesh);
         material.dispose();

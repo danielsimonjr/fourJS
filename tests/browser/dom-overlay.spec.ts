@@ -28,6 +28,15 @@ test("HTML labels, panels and sprites match r187 camera projection in Chromium",
     if (chunk.type === "chunk")
       await page.addScriptTag({ content: chunk.code });
   expect(errors).toEqual([]);
+  const frames = JSON.parse(
+    (await page.locator("body").getAttribute("data-ownership"))!,
+  );
+  expect(frames[0].hits).toEqual(["p", "a", "b"]);
+  expect(frames[1].hits).toEqual(["a", "b", "p"]);
+  expect(frames[2].hosts).toEqual(["panels", "panels", "labels"]);
+  expect(frames[3].hosts).toEqual(["labels", "labels", "labels"]);
+  expect(frames[4]).toEqual(frames[3]);
+  expect(frames[5]).toEqual(frames[3]);
   expect(
     Number((await page.locator("body").getAttribute("data-delta")) ?? NaN),
   ).toBeLessThan(0.02);

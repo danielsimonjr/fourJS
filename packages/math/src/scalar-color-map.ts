@@ -10,39 +10,65 @@ const palettes = {
 /** A normalized location and packed 24-bit linear RGB color. */
 export type ScalarColorStop = readonly [position: number, rgb: number];
 
+type Palette = string | readonly ScalarColorStop[];
+const named = new Map<string, readonly ScalarColorStop[]>(
+  Object.entries(palettes).map(([name, colors]) => [
+    name,
+    colors.map((rgb, i) => [[0, 0.2, 0.5, 0.8, 1][i], rgb] as const),
+  ]),
+);
+
+/** Validates and captures authored stops before publishing a palette or replacing a live table. */
+function captureStops(
+  stops: readonly ScalarColorStop[],
+): readonly ScalarColorStop[] {
+  if (
+    stops[0]?.[0] !== 0 ||
+    stops[stops.length - 1]?.[0] !== 1 ||
+    stops.some(
+      ([p, rgb], i) =>
+        !Number.isFinite(p) ||
+        (i > 0 && p <= stops[i - 1][0]) ||
+        !Number.isInteger(rgb) ||
+        rgb < 0 ||
+        rgb > 0xffffff,
+    )
+  )
+    throw new RangeError(
+      "Color stops must increase from zero to one and contain 24-bit RGB values.",
+    );
+  return stops.map(([position, rgb]) => [position, rgb] as const);
+}
+
 /** Maps scalar measurements to sampled colors for vertex coloring or a legend. */
 export class ScalarColorMap {
-  private readonly colors: Float64Array;
+  private colors!: Float64Array;
+  private stops!: readonly ScalarColorStop[];
   private min = 0;
   private max = 1;
-  constructor(
-    palette: keyof typeof palettes | readonly ScalarColorStop[] = "rainbow",
-    readonly intervals = 32,
-  ) {
+  /** Number of intervals between the inclusive lookup endpoints. */
+  get intervals(): number {
+    return this.colors.length / 3 - 1;
+  }
+  constructor(palette: Palette = "rainbow", intervals = 32) {
+    this.setPalette(palette, intervals);
+  }
+  /** Registers or replaces a named palette for subsequent table configurations. */
+  static registerPalette(
+    name: string,
+    stops: readonly ScalarColorStop[],
+  ): void {
+    named.set(name, captureStops(stops));
+  }
+  /** Rebuilds this table while retaining its scalar range. Unknown palette names select rainbow. */
+  setPalette(palette: Palette = "rainbow", intervals = 32): this {
     if (!Number.isSafeInteger(intervals) || intervals < 1)
       throw new RangeError("Expected a positive interval count.");
-    const stops: readonly ScalarColorStop[] =
+    const stops =
       typeof palette === "string"
-        ? palettes[palette].map(
-            (rgb, i) => [[0, 0.2, 0.5, 0.8, 1][i], rgb] as const,
-          )
-        : palette;
-    if (
-      stops[0]?.[0] !== 0 ||
-      stops[stops.length - 1]?.[0] !== 1 ||
-      stops.some(
-        ([p, rgb], i) =>
-          !Number.isFinite(p) ||
-          (i > 0 && p <= stops[i - 1][0]) ||
-          !Number.isInteger(rgb) ||
-          rgb < 0 ||
-          rgb > 0xffffff,
-      )
-    )
-      throw new RangeError(
-        "Color stops must increase from zero to one and contain 24-bit RGB values.",
-      );
-    this.colors = new Float64Array((intervals + 1) * 3);
+        ? (named.get(palette) ?? named.get("rainbow")!)
+        : captureStops(palette);
+    const colors = new Float64Array((intervals + 1) * 3);
     let segment = 0;
     for (let i = 0; i <= intervals; i++) {
       const t = i / intervals;
@@ -54,9 +80,28 @@ export class ScalarColorMap {
         const shift = 16 - 8 * c,
           low = (a >>> shift) & 255,
           high = (b >>> shift) & 255;
-        this.colors[i * 3 + c] = (low + (high - low) * weight) / 255;
+        colors[i * 3 + c] = (low + (high - low) * weight) / 255;
       }
     }
+    this.colors = colors;
+    this.stops = stops;
+    return this;
+  }
+  /** Copies the palette, interval count and domain. Either table can be reconfigured independently. */
+  copy(source: ScalarColorMap): this {
+    this.colors = source.colors;
+    this.stops = source.stops;
+    this.min = source.min;
+    this.max = source.max;
+    return this;
+  }
+  /** Sets only the lower end of the clamped domain. */
+  setMin(min: number): this {
+    return this.setRange(min, this.max);
+  }
+  /** Sets only the upper end of the clamped domain. */
+  setMax(max: number): this {
+    return this.setRange(this.min, max);
   }
   /** Sets the clamped scalar domain. */
   setRange(min: number, max: number): this {
@@ -90,5 +135,30 @@ export class ScalarColorMap {
       rgba[row * 4 + 3] = 255;
     }
     return rgba;
+  }
+  /** Writes r187 canvas rows into ImageData-compatible storage. A fresh strip starts zero-filled. */
+  writeCanvasLegend(out?: Uint8ClampedArray): Uint8ClampedArray {
+    const count = this.intervals;
+    if (out && out.length !== count * 4)
+      throw new RangeError("Expected four bytes per canvas legend row.");
+    out ??= new Uint8ClampedArray(count * 4);
+    const step = 1 / count;
+    let segment = this.stops.length - 2;
+    // Lut.updateCanvas excludes the maximum and steps downward by repeated subtraction.
+    // For certain counts rounding skips the final row, which keeps its previous pixels.
+    for (let row = 0, t = 1 - step; row < count && t >= 0; row++, t -= step) {
+      while (segment > 0 && t < this.stops[segment][0]) segment--;
+      const [low, a] = this.stops[segment],
+        [high, b] = this.stops[segment + 1];
+      const weight = (t - low) / (high - low);
+      for (let c = 0; c < 3; c++) {
+        const shift = 16 - 8 * c,
+          start = ((a >>> shift) & 255) / 255,
+          end = ((b >>> shift) & 255) / 255;
+        out[4 * row + c] = Math.round((start + (end - start) * weight) * 255);
+      }
+      out[4 * row + 3] = 255;
+    }
+    return out;
   }
 }

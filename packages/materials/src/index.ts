@@ -18,6 +18,7 @@ export {
 } from "./shader-mesh-positions.js";
 export {
   shaderVolumeNormal,
+  shaderParallaxCorrectNormal,
   shaderBlurredTexture,
 } from "./shader-texture-accessors.js";
 
@@ -245,6 +246,8 @@ export {
   shaderHue,
   shaderPosterize,
   shaderCdl,
+  shaderHsvToRgb,
+  shaderRgbToHsv,
   type ShaderCdlOptions,
 } from "./shader-color-adjustment.js";
 export {
@@ -267,6 +270,7 @@ export {
   shaderCoordinateRandom,
   spriteSheetShaderUv,
   shaderChecker,
+  shaderShapeCircle,
   equirectShaderUv,
   equirectShaderDirection,
   interleavedGradientNoise,

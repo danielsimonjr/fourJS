@@ -5,6 +5,8 @@ import type {
 } from "@fourjs/assets";
 import {
   NodeMaterialBuilder,
+  shaderHsvToRgb,
+  shaderRgbToHsv,
   type MaterialTexture,
   type ShaderExpression,
 } from "@fourjs/materials";
@@ -109,6 +111,12 @@ export function sampledMaterialXSurface(
         const args = expr.inputs.map((v) => evaluate(v, slot));
         const [a, b] = args;
         switch (expr.operator) {
+          case "rgbtohsv":
+            result = shaderRgbToHsv(builder, a);
+            break;
+          case "hsvtorgb":
+            result = shaderHsvToRgb(builder, a);
+            break;
           case "normalize": {
             const magnitude = a.length();
             const zero = builder.constant(

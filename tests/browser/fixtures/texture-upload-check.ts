@@ -8,6 +8,88 @@ import { build } from "vite";
 import { loadProbe } from "./cube-background-check.js";
 
 export function registerTextureUploadTest(): void {
+  test("MaterialX arithmetic and omitted operands match r187 TSL", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "materialx-hsv-page.mjs",
+      "[data-materialx-hsv='ready']",
+    );
+    const rows = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            materialXHsvProbe(
+              gpu: boolean,
+              arithmetic: boolean,
+            ): Promise<{ difference: number }[]>;
+          }
+        ).materialXHsvProbe(gpu, true),
+      info.project.name === "webgpu",
+    );
+    expect(rows).toHaveLength(6);
+    expect(rows.filter((row) => row.difference !== 0)).toEqual([]);
+  });
+  test("MaterialX live HSV conversions match r187 and independent hexagon interpolation", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "materialx-hsv-page.mjs",
+      "[data-materialx-hsv='ready']",
+    );
+    const rows = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            materialXHsvProbe(g: boolean): Promise<{ difference: number }[]>;
+          }
+        ).materialXHsvProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(rows).toHaveLength(23);
+    expect(rows.filter((row) => !(row.difference < 0.001))).toEqual([]);
+  });
+  test("shapeCircle matches r187 and independent hard, derivative and resolved coverage edges", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "shader-circle-page.mjs",
+      "[data-shader-circle=ready]",
+    );
+    const { supportsFour, rows } = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            circleProbe(gpu: boolean): Promise<{
+              supportsFour: boolean;
+              rows: {
+                samples: number;
+                coverage: boolean;
+                applyMask: boolean;
+                coord: number[];
+                oracleError: number;
+                pairError: number;
+                partial: number;
+                covered: number;
+              }[];
+            }>;
+          }
+        ).circleProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(rows).toHaveLength(supportsFour ? 14 : 8);
+    for (const row of rows) {
+      expect(row.pairError, JSON.stringify(row)).toBe(0);
+      expect(row.oracleError, JSON.stringify(row)).toBe(0);
+      expect(row.covered).toBeGreaterThan(200);
+      if (row.coverage && row.samples > 1)
+        expect(row.partial).toBeGreaterThan(8);
+      else expect(row.partial).toBe(0);
+    }
+  });
   test("procedural checker at default, signed and boundary UVs matches r187 and integer parity", async ({
     page,
   }, info) => {
@@ -394,9 +476,18 @@ export function registerTextureUploadTest(): void {
       "combine3",
       "combine3",
       "extract",
+      "rgbtohsv",
+      "hsvtorgb",
+      "add",
+      "multiply",
+      "divide",
+      "add",
+      "multiply",
+      "divide",
     ]);
     expect(rows.map((row) => row.actual[0])).toEqual([
-      140, 128, 194, 142, 75, 189, 217, 140, 204, 166,
+      140, 128, 194, 142, 75, 189, 217, 140, 204, 166, 234, 128, 64, 64, 64,
+      128, 32, 128,
     ]);
     expect(rows[5].actual).toEqual([189, 117, 189, 255]);
     expect(rows.slice(6, 9).map((row) => row.actual)).toEqual([
@@ -1615,7 +1706,13 @@ export function registerTextureUploadTest(): void {
         ).cubeAccessorProbe(gpu),
       info.project.name === "webgpu",
     );
-    expect(rows).toHaveLength(84);
+    expect(rows).toHaveLength(104);
+    for (const mode of ["boxDirection", "boxSample"]) {
+      const projected = rows.filter((row) => row.mode === mode);
+      expect(
+        new Set(projected.map((row) => row.center.join(","))).size,
+      ).toBeGreaterThan(5);
+    }
     const bases = rows.filter((r) => r.mode === "base" && r.variant === 0);
     expect(new Set(bases.map((r) => r.center[0])).size).toBe(6);
     for (const mode of ["base", "class", "clone", "uniform", "bias"]) {

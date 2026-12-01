@@ -200,3 +200,25 @@ export function shaderChecker(
   const cell = uv.multiply(2).floor();
   return b.unary("sign", cell.swizzle("x").add(cell.swizzle("y")).mod(2));
 }
+
+/** Circle mask in UV space. A multisampled alpha-to-coverage draw uses a one-derivative-wide transition at its edge. */
+export function shaderShapeCircle(
+  b: ShaderGraphBuilder,
+  uv = b.uv(),
+  options: {
+    readonly alphaToCoverage?: boolean;
+    readonly samples?: number;
+  } = {},
+): ShaderExpression {
+  if (b.typeOf(uv) !== "vec2")
+    throw new RangeError("A circle mask needs vec2 coordinates.");
+  const centered = uv.multiply(2).subtract(1);
+  const radiusSquared = centered.dot(centered);
+  if (!options.alphaToCoverage || (options.samples ?? 1) <= 1)
+    return radiusSquared.compare("<=", 1);
+  const width = radiusSquared.fwidth(),
+    one = b.constant(1);
+  return one.subtract(
+    radiusSquared.smoothstep(one.subtract(width), one.add(width)),
+  );
+}

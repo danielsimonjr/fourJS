@@ -316,6 +316,22 @@ its horizontal and vertical neighbors have value one. Pass a coordinate expressi
 such as `shaderChecker(builder, builder.uv().multiply(4))` to change the repeat
 frequency. Negative coordinates repeat with the same half-unit boundaries.
 
+## MaterialX arithmetic and color
+
+For floating-point scalar and vector expressions, `add()`, `multiply()` and
+`divide()` accept the same optional second operand as MaterialX TSL. Addition
+defaults to zero, multiplication and division to one. Typed MaterialX file
+nodes also default an omitted first operand to zero.
+
+`shaderRgbToHsv(builder, rgb)` and `shaderHsvToRgb(builder, hsv)` operate on
+live `vec3` expressions. Hue is measured in turns, and values above one retain
+their HDR range. RGB gray has zero hue and saturation. HSV saturation below
+0.0001 produces gray, following the MaterialX shader convention.
+
+The MaterialX reader evaluates constant `rgbtohsv` and `hsvtorgb` color3 nodes.
+An image-connected conversion in an unlit surface runs per fragment. Alpha
+can travel separately through the graph. File support here covers color3.
+
 ## What stays deferred
 
 - Texture-backed storage fallbacks on WebGL, additional vertex-stage light reads and writable storage bindings in material graphs.

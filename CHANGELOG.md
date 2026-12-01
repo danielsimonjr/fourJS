@@ -19,6 +19,14 @@ specification; until then, entries are grouped by date under **Unreleased**.
 - Authored lighting graphs use spotlight cone masks, rotated projector slides and IES profiles on WebGL2 and WebGPU. [Lighting responses](packages/materials/README.md)
 - Classic materials and shader light responses honor the authored decay exponent on point and spot lights, including zero, inside the light’s distance cutoff. [Lighting responses](packages/materials/README.md)
 
+### 2026-12-01 — Box-projected reflections, MaterialX and shared CSS overlays
+
+- Shader graphs can draw circular UV masks with a hard boundary or a derivative-smoothed edge for multisampled alpha-to-coverage. [Materials guide](packages/materials/README.md)
+- Cube maps can correct reflections for the position of a surface inside an axis-aligned room. The shader uses the room dimensions and the point where the cube map was captured. [Materials guide](packages/materials/README.md#box-projected-reflections)
+- Shader graphs can convert between RGB and HSV on WebGL2 and WebGPU. The MaterialX reader accepts constant colors and image-driven color conversions in unlit surfaces. Add, multiply and divide use the MaterialX defaults when the second input is omitted. [MaterialX shader graphs](docs/guides/custom-shaders.md#materialx-rgb-and-hsv)
+- Scalar color maps can register named palettes, change ranges and repaint a canvas legend in place. [Scalar color maps](packages/math/README.md)
+- Multiple CSS2D renderers can draw into one host. Disposing one renderer preserves labels last drawn by another. [DOM renderer guide](docs/guides/three-renderer-addons.md)
+
 ### 2026-12-01 — Rhino subdivision, sharpening, fog and spotlight projection
 
 - Import creased Rhino subdivision surfaces at a chosen refinement level, including the authored control cage at level zero. [Rhino loader](packages/assets/README.md)

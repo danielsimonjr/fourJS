@@ -222,8 +222,29 @@ export function createMaterialXLoader(
             else {
               const op = operations.get(node.kind);
               if (!op) reject("Unsupported MaterialX node " + node.kind + ".");
-              const a = read("in1"),
+              let a = read("in1"),
                 b = read("in2");
+              if (
+                (!a || !b) &&
+                ["add", "multiply", "divide"].includes(node.kind)
+              ) {
+                // Numeric node definitions use zero for in1 and the arithmetic identity for in2.
+                const type = node.attrs.type;
+                const width =
+                  type === "float"
+                    ? 1
+                    : Number(/^(?:color|vector)([234])$/.exec(type)?.[1]);
+                if (width) {
+                  if (!a) {
+                    a = Array<number>(width).fill(0);
+                    sources.set("in1", { value: a });
+                  }
+                  if (!b) {
+                    b = [node.kind === "add" ? 0 : 1];
+                    sources.set("in2", { value: b });
+                  }
+                }
+              }
               if (!a || !b) reject("Missing MaterialX input.");
               const aImage = imageValues.get(node.inputs.get("in1")!),
                 bImage = imageValues.get(node.inputs.get("in2")!);

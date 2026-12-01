@@ -100,3 +100,60 @@ export function shaderCdl(
     .max(0);
   return builder.vec4(graded, rgba.swizzle("w"));
 }
+
+/** Converts live RGB to MaterialX hue (turns), saturation and value without clamping HDR channels. */
+export function shaderRgbToHsv(
+  b: ShaderGraphBuilder,
+  rgb: ShaderExpression,
+): ShaderExpression {
+  if (b.typeOf(rgb) !== "vec3")
+    throw new RangeError("RGB conversion requires a vec3.");
+  const r = rgb.swizzle("x"),
+    g = rgb.swizzle("y"),
+    blue = rgb.swizzle("z");
+  const value = r.max(g).max(blue),
+    chroma = value.subtract(r.min(g).min(blue));
+  const positive = value.compare(">", 0),
+    chromatic = chroma.compare(">", 0);
+  const saturation = positive.choose(
+    chroma.divide(positive.choose(value, 1)),
+    0,
+  );
+  const difference = r
+    .compare("==", value)
+    .choose(
+      g.subtract(blue),
+      g.compare("==", value).choose(blue.subtract(r), r.subtract(g)),
+    );
+  const sector = r
+    .compare("==", value)
+    .choose(0, g.compare("==", value).choose(2, 4));
+  const hue = sector
+    .add(difference.divide(chromatic.choose(chroma, 1)))
+    .divide(6)
+    .fract();
+  return b.vec3(saturation.compare(">", 0).choose(hue, 0), saturation, value);
+}
+
+/** Converts a MaterialX HSV expression to RGB, wrapping hue in turns and retaining extended values. */
+export function shaderHsvToRgb(
+  b: ShaderGraphBuilder,
+  hsv: ShaderExpression,
+): ShaderExpression {
+  if (b.typeOf(hsv) !== "vec3")
+    throw new RangeError("HSV conversion requires a vec3.");
+  const saturation = hsv.swizzle("y"),
+    value = hsv.swizzle("z");
+  const ramps = hsv
+    .swizzle("x")
+    .fract()
+    .multiply(6)
+    .add([0, 4, 2])
+    .mod(6)
+    .subtract(3)
+    .abs()
+    .subtract(1)
+    .saturate();
+  const amount = saturation.compare("<", 0.0001).choose(0, saturation);
+  return ramps.subtract(1).multiply(amount).add(1).multiply(value);
+}

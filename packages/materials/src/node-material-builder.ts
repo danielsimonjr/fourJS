@@ -146,7 +146,7 @@ export class ShaderExpression {
   }
 
   /** `this + other`. */
-  add(other: ShaderOperand): ShaderExpression {
+  add(other: ShaderOperand = 0): ShaderExpression {
     return this.#builder.binary("add", this, other);
   }
 
@@ -156,12 +156,12 @@ export class ShaderExpression {
   }
 
   /** `this * other` (componentwise; matrices compose/transform). */
-  multiply(other: ShaderOperand): ShaderExpression {
+  multiply(other: ShaderOperand = 1): ShaderExpression {
     return this.#builder.binary("multiply", this, other);
   }
 
   /** `this / other`. */
-  divide(other: ShaderOperand): ShaderExpression {
+  divide(other: ShaderOperand = 1): ShaderExpression {
     return this.#builder.binary("divide", this, other);
   }
 

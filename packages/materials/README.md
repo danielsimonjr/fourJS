@@ -326,6 +326,8 @@ Use `depthSafeShaderUv` when a displaced screen texture sample could show an obj
 
 Use `rotateShaderUv` and `spherizeShaderUv` to transform two-dimensional shader coordinates around a pivot. Both default to the center of the unit square. `spriteSheetShaderUv` wraps signed frame indices over a grid in top-row-first order. `equirectShaderUv` and `equirectShaderDirection` convert between unit directions and panorama coordinates with +X at the center.
 
+`shaderShapeCircle(builder, uv, { alphaToCoverage, samples })` returns a scalar mask for a circle inscribed in the unit UV square. The default uses the mesh UV and includes points exactly on the radius. Pass the material's coverage flag and render target sample count when building a graph for a multisampled draw. The softened edge then follows the screen-space change of squared radius. [Rendering comparison](../../tests/browser/fixtures/shader-circle-page.mjs)
+
 For unit-interval shaping, `shaderParabola` controls the peak with a power, `shaderGain` adjusts contrast about the midpoint, and `shaderPowerCurve` accepts asymmetric positive powers. `shaderSinc` evaluates the phase-shifted sinc and guards the peak against division by zero.
 
 Use `rotateShaderPosition(builder, point, rotation, order)` for rotations about the origin. Pass a scalar angle for 2D points or three Euler angles for 3D points. Angles are in radians and the default order is `XYZ`.
@@ -390,6 +392,10 @@ Surface graphs can read `builder.builtin("fragmentCoordinate")` for lower-left p
 A surface graph's `builder.pointUV()` reads the lower-left coordinates within a WebGL point primitive. WebGPU point-list primitives have a fixed size of one pixel, whose center is `(0.5, 0.5)`. For sized points on either backend, construct a `ShaderPointMaterial` with the graph, set its `size` and `sizeAttenuation`, then pass it to `PointCloud`. Use `builder.pointUV("sprite")` for the coordinates across each generated camera-facing square.
 
 For a GPU-authored width per particle, draw a centered unit quad per instance. Assign `shaderPointSpriteClipPosition(builder, center, pixelSize, viewportSize)` to `builder.output.clipPosition`. The center can be a local-space instance attribute. The size can be any vertex-computable scalar or pair of physical pixel dimensions. Use the active viewport width and height, available through `ShaderCameraBindings.read("viewport").swizzle("zw")` in the render package. The projected quad keeps its screen-space size as the camera moves.
+
+### Box-projected reflections
+
+For reflections inside a box-shaped room, pass a world-space ray, the full box size, its capture center and the fragment's world position to `shaderParallaxCorrectNormal`. Feed the returned direction to a cube sampler. The box is axis-aligned and the shaded surface lies inside it.
 
 ### Shader fog factors
 

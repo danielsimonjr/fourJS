@@ -53,3 +53,33 @@ export function shaderBlurredTexture(
     .sampler(name, uv, dimension)
     .bias(b.expression(amount).multiply(b.maxMipLevel(name, dimension)));
 }
+
+/** Projects a world-space reflection ray onto an axis-aligned environment box.
+ * The returned vector points from the capture center to the exit point and can
+ * feed a cube sampler directly. Size is the full box extent in world units.
+ */
+export function shaderParallaxCorrectNormal(
+  b: ShaderGraphBuilder,
+  direction: ShaderOperand,
+  cubeSize: ShaderOperand,
+  cubeCenter: ShaderOperand,
+  worldPosition: ShaderOperand,
+): ShaderExpression {
+  const dir = b.expression(direction).normalize();
+  const center = b.expression(cubeCenter);
+  const position = b.expression(worldPosition);
+  const extent = b.expression(cubeSize).multiply(0.5);
+  const side = b.vec3(0, 0, 0).step(dir).multiply(2).subtract(1);
+  // An exactly parallel axis uses the positive slab, as in r187.
+  const safeDirection = dir.abs().max(1e-6).multiply(side);
+  const distances = extent
+    .multiply(side)
+    .add(center)
+    .subtract(position)
+    .divide(safeDirection);
+  const exit = distances
+    .swizzle("x")
+    .min(distances.swizzle("y"))
+    .min(distances.swizzle("z"));
+  return position.add(dir.multiply(exit)).subtract(center);
+}
