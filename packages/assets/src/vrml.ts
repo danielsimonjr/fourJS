@@ -1,3 +1,7 @@
+import {
+  readVrmlBackground,
+  type VrmlBackgroundLayer,
+} from "./vrml-background.js";
 import { readVrmlPixelImage, type VrmlPixelImage } from "./vrml-pixels.js";
 import { readBoundedBytes } from "./bounded-body.js";
 import { vrmlPrimitive, type VrmlPrimitive } from "./vrml-primitive.js";
@@ -48,6 +52,20 @@ export interface VrmlAppearance {
     rotation: number;
   };
 }
+/** An authored inline projection, using scene units and radians. */
+export interface VrmlCamera {
+  projection: "perspective" | "orthographic";
+  position: Vec3;
+  orientation: Vec4;
+  /** Vertical field of view in radians, or full orthographic height in world units. */
+  vertical: number;
+  focalDistance?: number;
+}
+/** Document-level metadata supplied by a WorldInfo node. */
+export interface VrmlWorldInfo {
+  title?: string;
+  info?: string[];
+}
 /** One VRML scene instance. USE occurrences share underlying geometry and appearance. */
 export interface VrmlSceneNode {
   name: string;
@@ -55,11 +73,14 @@ export interface VrmlSceneNode {
   transform?: VrmlTransform;
   geometry?: VrmlGeometry;
   primitive?: VrmlPrimitive;
+  camera?: VrmlCamera;
+  background?: VrmlBackgroundLayer[];
   appearance?: VrmlAppearance;
 }
 /** Decoded VRML97 scene roots in document order. */
 export interface VrmlAsset {
   nodes: VrmlSceneNode[];
+  worldInfo?: VrmlWorldInfo;
 }
 function appearance(
   n: VrmlNode | undefined,
@@ -129,13 +150,164 @@ function appearance(
     repeatT: tex ? vrmlFlag(tex, "repeatT", true) : true,
   };
 }
-/** Load bounded VRML97 Transform, Group, Shape, IndexedFaceSet and IndexedLineSet scene data. */
+// These bindable, interactive and external nodes have no static renderable in r187.
+const omittedSceneNodes = new Set([
+  "Billboard",
+  "Inline",
+  "LOD",
+  "Switch",
+  "AudioClip",
+  "DirectionalLight",
+  "PointLight",
+  "SpotLight",
+  "Sound",
+  "Script",
+  "CylinderSensor",
+  "PlaneSensor",
+  "ProximitySensor",
+  "SphereSensor",
+  "TimeSensor",
+  "TouchSensor",
+  "VisibilitySensor",
+  "ColorInterpolator",
+  "CoordinateInterpolator",
+  "NormalInterpolator",
+  "OrientationInterpolator",
+  "PositionInterpolator",
+  "ScalarInterpolator",
+  "Fog",
+  "NavigationInfo",
+  "Viewpoint",
+]);
+function readCamera(n: VrmlNode): VrmlCamera {
+  const perspective = n.kind === "PerspectiveCamera";
+  const vertical = perspective
+    ? vrmlNumbers(n, "heightAngle", 1, [(50 * Math.PI) / 180])[0]
+    : vrmlNumbers(n, "height", 1, [2])[0];
+  if (vertical <= 0 || (perspective && vertical >= Math.PI))
+    invalidVrml("Invalid VRML camera projection.");
+  const orientation = vrmlNumbers(n, "orientation", 4, [0, 0, 1, 0]) as Vec4;
+  if (
+    orientation[3] !== 0 &&
+    Math.hypot(orientation[0], orientation[1], orientation[2]) === 0
+  )
+    invalidVrml("Invalid VRML camera orientation axis.");
+  return {
+    projection: perspective ? "perspective" : "orthographic",
+    position: vrmlNumbers(n, "position", 3, [0, 0, 0]) as Vec3,
+    orientation,
+    vertical,
+    ...(n.fields.has("focalDistance") && {
+      focalDistance: vrmlNumbers(n, "focalDistance", 1)[0],
+    }),
+  };
+}
+function readWorldInfo(n: VrmlNode): VrmlWorldInfo {
+  const result: VrmlWorldInfo = {};
+  for (const key of ["title", "info"] as const) {
+    const value = n.fields.get(key);
+    if (value === undefined) continue;
+    if (!Array.isArray(value) || !value.every((v) => typeof v === "string"))
+      invalidVrml("Invalid VRML WorldInfo text.");
+    if (key === "info") result.info = value;
+    else {
+      if (value.length !== 1) invalidVrml("Expected one VRML WorldInfo title.");
+      result.title = value[0];
+    }
+  }
+  return result;
+}
+/** Load VRML97 scene hierarchies, cameras, geometry and materials. */
 export function createVrmlLoader(
   options: MeshLoaderOptions = {},
-): AssetLoader<VrmlAsset> {
+): AssetLoader<VrmlAsset> & {
+  /** Parses decoded text with the configured decoded-memory budget. */
+  parse(text: string): VrmlAsset;
+} {
   const settings = meshLoaderSettings(options, "VRML");
+  function parse(text: string): VrmlAsset {
+    const budget = new ModelBudget(settings.maximumDecodedBytes, "vrml");
+    budget.take(text.length * 2);
+    const roots = parseVrmlNodes(text, budget);
+    const asset: VrmlAsset = { nodes: [] };
+    const backgrounds = new Map<VrmlNode, VrmlBackgroundLayer[]>();
+    const images = new Map<VrmlNode, VrmlPixelImage>();
+    const geometry = new Map<VrmlNode, VrmlGeometry | VrmlPrimitive>(),
+      materials = new Map<VrmlNode | undefined, VrmlAppearance>();
+    function build(n: VrmlNode, depth: number): VrmlSceneNode[] {
+      if (depth > 128)
+        invalidVrml("Expanded VRML hierarchy exceeds 128 levels.");
+      budget.take(128);
+      const node: VrmlSceneNode = { name: n.name, children: [] };
+      if (n.kind === "Background") {
+        node.background = backgrounds.get(n) ?? readVrmlBackground(n, budget);
+        backgrounds.set(n, node.background);
+      } else if (n.kind === "Shape") {
+        const g = vrmlChild(n, "geometry");
+        if (!g || g.kind === "Text") return [];
+        let decoded = geometry.get(g);
+        if (!decoded) {
+          decoded = vrmlPrimitive(g) ?? readVrmlGeometry(g, budget);
+          if ("kind" in decoded) {
+            // Bound the fixed tessellation the native scene will allocate for each unique shape.
+            budget.take(
+              decoded.kind === "Sphere"
+                ? 16384
+                : decoded.kind === "Box"
+                  ? 1024
+                  : 6144,
+            );
+          }
+          geometry.set(g, decoded);
+        }
+        if ("kind" in decoded) node.primitive = decoded;
+        else node.geometry = decoded;
+        const a = vrmlChild(n, "appearance", "Appearance");
+        let m = materials.get(a);
+        if (!m) {
+          m = appearance(a, budget, images);
+          materials.set(a, m);
+        }
+        node.appearance = m;
+      } else if (
+        n.kind === "PerspectiveCamera" ||
+        n.kind === "OrthographicCamera"
+      ) {
+        node.camera = readCamera(n);
+      } else if (
+        ["Transform", "Group", "Anchor", "Collision"].includes(n.kind)
+      ) {
+        if (n.kind === "Transform")
+          node.transform = {
+            translation: vrmlNumbers(n, "translation", 3, [0, 0, 0]) as Vec3,
+            center: vrmlNumbers(n, "center", 3, [0, 0, 0]) as Vec3,
+            rotation: vrmlNumbers(n, "rotation", 4, [0, 0, 1, 0]) as Vec4,
+            scale: vrmlNumbers(n, "scale", 3, [1, 1, 1]) as Vec3,
+            scaleOrientation: vrmlNumbers(
+              n,
+              "scaleOrientation",
+              4,
+              [0, 0, 1, 0],
+            ) as Vec4,
+          };
+        const children = n.fields.get("children") ?? [];
+        for (const c of Array.isArray(children) ? children : [children]) {
+          if (!c || typeof c !== "object") invalidVrml("Invalid VRML child.");
+          for (const child of build(c, depth + 1)) node.children.push(child);
+        }
+      } else if (n.kind === "WorldInfo") {
+        if (depth === 0) asset.worldInfo = readWorldInfo(n);
+        return [];
+      } else if (omittedSceneNodes.has(n.kind)) return [];
+      else invalidVrml("Unsupported VRML scene node " + n.kind);
+      return [node];
+    }
+    asset.nodes = roots.flatMap((n) => build(n, 0));
+    return asset;
+  }
   return {
     name: "vrml",
+    parse,
     async load(response) {
       const buffer = await readBoundedBytes(
         response,
@@ -144,71 +316,7 @@ export function createVrmlLoader(
       );
       if (!settings.decode)
         invalidVrml("VRML exceeds maximumBytes or lacks a decoder.");
-      const budget = new ModelBudget(settings.maximumDecodedBytes, "vrml");
-      budget.take(buffer.byteLength * 2);
-      const roots = parseVrmlNodes(settings.decode(buffer), budget);
-      const images = new Map<VrmlNode, VrmlPixelImage>();
-      const geometry = new Map<VrmlNode, VrmlGeometry | VrmlPrimitive>(),
-        materials = new Map<VrmlNode | undefined, VrmlAppearance>();
-      function build(n: VrmlNode, depth: number): VrmlSceneNode[] {
-        if (depth > 128)
-          invalidVrml("Expanded VRML hierarchy exceeds 128 levels.");
-        budget.take(128);
-        const node: VrmlSceneNode = { name: n.name, children: [] };
-        if (n.kind === "Shape") {
-          const g = vrmlChild(n, "geometry");
-          if (!g) return [];
-          let decoded = geometry.get(g);
-          if (!decoded) {
-            decoded = vrmlPrimitive(g) ?? readVrmlGeometry(g, budget);
-            if ("kind" in decoded) {
-              // Bound the fixed tessellation the native scene will allocate for each unique shape.
-              budget.take(
-                decoded.kind === "Sphere"
-                  ? 16384
-                  : decoded.kind === "Box"
-                    ? 1024
-                    : 6144,
-              );
-            }
-            geometry.set(g, decoded);
-          }
-          if ("kind" in decoded) node.primitive = decoded;
-          else node.geometry = decoded;
-          const a = vrmlChild(n, "appearance", "Appearance");
-          let m = materials.get(a);
-          if (!m) {
-            m = appearance(a, budget, images);
-            materials.set(a, m);
-          }
-          node.appearance = m;
-        } else if (n.kind === "Transform" || n.kind === "Group") {
-          if (n.kind === "Transform")
-            node.transform = {
-              translation: vrmlNumbers(n, "translation", 3, [0, 0, 0]) as Vec3,
-              center: vrmlNumbers(n, "center", 3, [0, 0, 0]) as Vec3,
-              rotation: vrmlNumbers(n, "rotation", 4, [0, 0, 1, 0]) as Vec4,
-              scale: vrmlNumbers(n, "scale", 3, [1, 1, 1]) as Vec3,
-              scaleOrientation: vrmlNumbers(
-                n,
-                "scaleOrientation",
-                4,
-                [0, 0, 1, 0],
-              ) as Vec4,
-            };
-          const children = n.fields.get("children") ?? [];
-          for (const c of Array.isArray(children) ? children : [children]) {
-            if (!c || typeof c !== "object") invalidVrml("Invalid VRML child.");
-            for (const child of build(c, depth + 1)) node.children.push(child);
-          }
-        } else if (
-          ["WorldInfo", "NavigationInfo", "Viewpoint"].includes(n.kind)
-        )
-          return [];
-        else invalidVrml("Unsupported VRML scene node " + n.kind);
-        return [node];
-      }
-      return { nodes: roots.flatMap((n) => build(n, 0)) };
+      return parse(settings.decode(buffer));
     },
   };
 }

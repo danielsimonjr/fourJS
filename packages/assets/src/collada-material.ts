@@ -13,6 +13,9 @@ export interface ColladaTextureBinding {
   image: string;
   uri: string;
   texcoord?: string;
+  /** Authored texture-coordinate placement from a texture extra technique. */
+  offset?: readonly [number, number];
+  repeat?: readonly [number, number];
   wrapS?: string;
   wrapT?: string;
   minFilter?: string;
@@ -29,6 +32,7 @@ export interface ColladaMaterial {
     number | readonly number[] | ColladaTextureBinding
   >;
   opaqueMode: string;
+  doubleSided?: boolean;
 }
 function entries(root: Element, library: string, tag: string) {
   const result = new Map<string, Element>();
@@ -42,6 +46,41 @@ function entries(root: Element, library: string, tag: string) {
   }
   return result;
 }
+function extraFields(el: Element) {
+  return children(el, "extra").flatMap((extra) =>
+    children(extra, "technique").flatMap((t) => t.children),
+  );
+}
+
+function texturePlacement(
+  tex: Element,
+  budget: ModelBudget,
+): Pick<ColladaTextureBinding, "offset" | "repeat" | "wrapS" | "wrapT"> {
+  const offset: [number, number] = [0, 0],
+    repeat: [number, number] = [1, 1];
+  let wrapS = "CLAMP",
+    wrapT = "CLAMP",
+    placed = false;
+  for (const field of extraFields(tex)) {
+    if (field.name === "wrapU" || field.name === "wrapV") {
+      const value = field.text.trim().toLowerCase();
+      if (!["true", "false", "0", "1"].includes(value))
+        reject("Invalid COLLADA texture wrap switch.");
+      const wrap = value === "true" || value === "1" ? "REPEAT" : "CLAMP";
+      if (field.name === "wrapU") wrapS = wrap;
+      else wrapT = wrap;
+    } else if (
+      ["offsetU", "offsetV", "repeatU", "repeatV"].includes(field.name)
+    ) {
+      const values = numbers(field, budget);
+      if (values.length !== 1) reject("Invalid COLLADA texture placement.");
+      const pair = field.name.startsWith("offset") ? offset : repeat;
+      pair[field.name.endsWith("U") ? 0 : 1] = values[0];
+    } else continue;
+    placed = true;
+  }
+  return placed ? { offset, repeat, wrapS, wrapT } : {};
+}
 /** Resolve common-profile material channels and their texture references. */
 export function readColladaMaterials(root: Element, budget: ModelBudget) {
   const images = entries(root, "library_images", "image"),
@@ -54,7 +93,8 @@ export function readColladaMaterials(root: Element, budget: ModelBudget) {
     if (!definition) reject("Unknown COLLADA effect.");
     const profile = children(definition, "profile_COMMON")[0];
     if (!profile) continue;
-    const model = one(profile, "technique").children.find((e) =>
+    const technique = one(profile, "technique");
+    const model = technique.children.find((e) =>
       ["constant", "lambert", "phong", "blinn"].includes(e.name),
     );
     if (!model) reject("Missing COLLADA common shading model.");
@@ -124,6 +164,7 @@ export function readColladaMaterials(root: Element, budget: ModelBudget) {
           wrapT: field("wrap_t"),
           minFilter: field("minfilter"),
           magFilter: field("magfilter"),
+          ...texturePlacement(tex, budget),
         });
       } else {
         const val = slot.children.find((e) =>
@@ -144,6 +185,11 @@ export function readColladaMaterials(root: Element, budget: ModelBudget) {
       effect,
       shading: model.name as ColladaMaterial["shading"],
       channels,
+      doubleSided:
+        extraFields(technique)
+          .reverse()
+          .find((field) => field.name === "double_sided")
+          ?.text.trim() === "1",
       opaqueMode: children(model, "transparent")[0]?.attrs.opaque ?? "A_ONE",
     });
   }

@@ -3,6 +3,7 @@ import {
   VoxelConeTracer,
   type VoxelIrradianceVolume,
   type VoxelMipLevel,
+  type VoxelShadowVisibility,
 } from "@fourjs/render";
 import {
   DirectionalLight,
@@ -55,12 +56,14 @@ export function injectVoxelLight(
   triangles: readonly VoxelSceneTriangle[],
   emitters: readonly Emitter[],
   normals: readonly Vector3[],
+  shadowMaps?: VoxelShadowVisibility,
 ) {
   const tracer = new VoxelConeTracer(volume, { maxSteps: 256 });
   const size = volume.voxelSize,
     { width, height, data } = emission;
   const position = new Vector3(),
     origin = new Vector3(),
+    shadowPosition = new Vector3(),
     toward = new Vector3();
   const tanHalfAngle = Math.tan(Math.PI / 36);
   for (let i = 0; i < surfaces.length; i++) {
@@ -73,6 +76,7 @@ export function injectVoxelLight(
       volume.boundsMin[1] + ((Math.floor(i / width) % height) + 0.5) * size,
       volume.boundsMin[2] + (Math.floor(i / (width * height)) + 0.5) * size,
     );
+    shadowPosition.copy(position).addScaledVector(normal, size);
     origin.copy(position).addScaledVector(normal, 1.5 * size);
     for (const { source, position: lightPosition, axis } of emitters) {
       let attenuation = 1,
@@ -102,13 +106,14 @@ export function injectVoxelLight(
         triangle.side === "double" ? Math.abs(dot) : Math.max(dot, 0);
       if (!(cosine * attenuation > 0)) continue;
       const visibility =
-        distance <= size
+        shadowMaps?.(source, shadowPosition) ??
+        (distance <= size
           ? 1
           : 1 -
             tracer.trace(origin, toward, {
               tanHalfAngle,
               maxDistance: distance - size,
-            }).alpha;
+            }).alpha);
       const weight =
         (visibility *
           attenuation *

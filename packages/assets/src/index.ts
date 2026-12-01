@@ -266,7 +266,12 @@ export type {
   VoxLoaderOptions,
   VoxVolume,
 } from "./vox.js";
-export { createMtlLoader, type MtlMaterial, type MtlTexture } from "./mtl.js";
+export {
+  createMtlLoader,
+  type MtlLoaderOptions,
+  type MtlMaterial,
+  type MtlTexture,
+} from "./mtl.js";
 export { assetDirectory, resolveAssetUri } from "./asset-uri.js";
 export { createObjLoader } from "./obj.js";
 export type {
@@ -303,8 +308,21 @@ export {
 
 export { createSpzLoader, type SpzAsset, type SpzOptions } from "./spz.js";
 export { createPvrLoader, type PvrMip, type PvrTexture } from "./pvr.js";
-export { createKtx1TextureLoader, type Ktx1TextureOptions } from "./ktx1.js";
-export { createDdsTextureLoader, type DdsTextureOptions } from "./dds.js";
+export type {
+  BlockTextureAsset,
+  BlockTextureFileOptions,
+} from "./legacy-block-loader.js";
+export {
+  createKtx1BlockLoader,
+  type Ktx1BlockAsset,
+  createKtx1TextureLoader,
+  type Ktx1TextureOptions,
+} from "./ktx1.js";
+export {
+  createDdsBlockLoader,
+  createDdsTextureLoader,
+  type DdsTextureOptions,
+} from "./dds.js";
 export { createTiffTextureLoader, type TiffTextureOptions } from "./tiff.js";
 export { createTgaTextureLoader, type TgaTextureOptions } from "./tga.js";
 export {
@@ -457,8 +475,11 @@ export {
   type VrmlAsset,
   type VrmlSceneNode,
   type VrmlTransform,
+  type VrmlCamera,
+  type VrmlWorldInfo,
   type VrmlAppearance,
 } from "./vrml.js";
+export type { VrmlBackgroundLayer } from "./vrml-background.js";
 export type { VrmlPixelImage } from "./vrml-pixels.js";
 export type { VrmlGeometry } from "./vrml-geometry.js";
 

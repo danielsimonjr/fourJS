@@ -329,6 +329,12 @@ function nodeExpression(
       return "(gl_FrontFacing ? 1.0 : -1.0)";
     case "time":
       return "time";
+    case "arrayElement": {
+      const size = node.elements.length;
+      const args = node.elements.map((id) => `n${id}`).join(", ");
+      const at = `clamp(n${node.index}, 0.0, ${size - 1}.0)`;
+      return `${resultType}[${size}](${args})[int(${at})]`;
+    }
     case "compose":
       return `${node.type}(${node.parts
         .map((part) => `n${String(part)}`)

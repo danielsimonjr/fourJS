@@ -62,6 +62,19 @@ export class SsrGroundReflector extends PlanarSurface {
     });
     this.filtered = filtered;
   }
+  override resizeCapture(
+    width: number,
+    height: number,
+    resolutionScale = 1,
+  ): void {
+    super.resizeCapture(width, height, resolutionScale);
+    if (
+      this.filtered.width !== this.target.width ||
+      this.filtered.height !== this.target.height
+    )
+      this.filtered.resize(this.target.width, this.target.height);
+  }
+
   override capture(
     renderer: Pick<Renderer, "render" | "renderEffect" | "capabilities">,
     root: Node,
