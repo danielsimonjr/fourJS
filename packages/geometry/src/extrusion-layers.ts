@@ -1,5 +1,9 @@
 import { requireNonNegative, requireSegments } from "./primitive-support.js";
-import { triangulatePolygon, type Point2D } from "./tessellation.js";
+import {
+  openPolygonRing,
+  triangulatePolygon,
+  type Point2D,
+} from "./tessellation.js";
 
 type Rings = readonly (readonly Point2D[])[];
 interface Layer {
@@ -22,6 +26,36 @@ export interface ExtrusionProfileOptions {
   bevelOffset?: number;
   /** Quarter-ellipse subdivisions per end. Defaults to 3. */
   bevelSegments?: number;
+}
+
+/** Removes adjacent coincident samples before an extrusion constructs its walls and caps. */
+export function extrusionRing(
+  source: readonly Point2D[],
+  capped: boolean,
+): readonly Point2D[] {
+  const ring: Point2D[] = [];
+  function overlaps(a: Point2D, b: Point2D): boolean {
+    const magnitude = Math.max(
+      Math.abs(a.x),
+      Math.abs(a.y),
+      Math.abs(b.x),
+      Math.abs(b.y),
+    );
+    return Math.hypot(a.x - b.x, a.y - b.y) <= magnitude * 1e-10;
+  }
+  for (const p of source) {
+    if (!Number.isFinite(p.x) || !Number.isFinite(p.y))
+      throw new RangeError("Extrusion outline point is not finite.");
+    if (!ring.length || !overlaps(ring[ring.length - 1], p)) ring.push(p);
+  }
+  while (ring.length > 1 && overlaps(ring[ring.length - 1], ring[0]))
+    ring.pop();
+  const result = !capped && ring.length < 3 ? openPolygonRing(source) : ring;
+  if (result.length < 3)
+    throw new RangeError(
+      "An extruded outline needs at least 3 points after merging coincident endpoints.",
+    );
+  return result;
 }
 
 /** Builds the ring-offset direction from the right normals of adjacent edges. */

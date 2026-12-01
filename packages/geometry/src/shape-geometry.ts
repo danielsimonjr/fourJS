@@ -1,4 +1,5 @@
 import { BufferGeometry } from "./buffer-geometry.js";
+import { openPolygonRing } from "./tessellation.js";
 import { mergeGeometries } from "./merge-geometries.js";
 import {
   polygonGeometry2D,
@@ -22,7 +23,13 @@ export function shapeGeometry(
   const parts: BufferGeometry[] = [];
   try {
     for (const shape of shapes) {
-      parts.push(polygonGeometry2D({ ...shape, planarSurface: true }));
+      parts.push(
+        polygonGeometry2D({
+          outline: openPolygonRing(shape.outline),
+          holes: shape.holes?.map(openPolygonRing),
+          planarSurface: true,
+        }),
+      );
     }
     if (!grouped) return parts.pop()!;
     if (!parts.length)

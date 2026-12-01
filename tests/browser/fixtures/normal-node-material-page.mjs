@@ -1,6 +1,6 @@
 import * as T from "three/webgpu";
 import { attribute, vec3, uniform } from "three/tsl";
-import { parseThreeObject } from "fourJS";
+import { parseThreeObject, writeThreeObject } from "fourJS";
 import { RenderTarget, Texture } from "@fourjs/render";
 import {
   WebglRenderer,
@@ -12,9 +12,26 @@ import {
 } from "@fourjs/render-webgpu";
 import {
   OrthographicCamera,
+  PerspectiveCamera,
   createFullscreenViewport,
   resolveWorldTransforms,
 } from "@fourjs/scene";
+
+/** r187 NodeLoader assigns Node.uuid, whose base prototype only supplies a getter. */
+function readableNodeTypes(records) {
+  const constructors = {};
+  for (const { type } of records ?? []) {
+    constructors[type] ??= class extends T[type] {
+      get uuid() {
+        return super.uuid;
+      }
+      set uuid(value) {
+        this._uuid = value;
+      }
+    };
+  }
+  return constructors;
+}
 
 /** Compares imported normal and capture materials with r187 node renderers under camera roll. */
 window.normalNodeProbe = async (gpu, matcap = false) => {
@@ -28,7 +45,7 @@ window.normalNodeProbe = async (gpu, matcap = false) => {
     rt = new T.RenderTarget(16, 16);
   ref.setRenderTarget(rt);
   ref.setClearColor(0, 1);
-  const c = new OrthographicCamera({
+  const ortho = new OrthographicCamera({
       left: -1,
       right: 1,
       top: 1,
@@ -36,9 +53,19 @@ window.normalNodeProbe = async (gpu, matcap = false) => {
       near: 0.1,
       far: 10,
     }),
-    rc = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
-  c.position.z = rc.position.z = 2;
-  resolveWorldTransforms(c);
+    refOrtho = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
+  const perspective = new PerspectiveCamera({
+    fieldOfView: Math.PI / 3,
+    aspect: 1,
+    near: 0.1,
+    far: 10,
+  });
+  const refPerspective = new T.PerspectiveCamera(60, 1, 0.1, 10);
+  ortho.position.z =
+    refOrtho.position.z =
+    perspective.position.z =
+    refPerspective.position.z =
+      2;
   const g = new T.BufferGeometry().copy(new T.PlaneGeometry(2, 2));
   const source = new T.Scene(),
     m = matcap
@@ -69,6 +96,9 @@ window.normalNodeProbe = async (gpu, matcap = false) => {
         ? [
             [0, 0, 1, false, 0, 1, "moved"],
             [0, 0, 1, false, 0, 1, "visible"],
+            [0, 0, 1, false, 0.7, 1, "positiveNormal"],
+            [0, 0, 1, true, -0.6, 1, "negativeNormal"],
+            [0, 0, 1, false, 0.45, 1, "perspectiveNormal"],
           ]
         : []),
     ]) {
@@ -80,6 +110,12 @@ window.normalNodeProbe = async (gpu, matcap = false) => {
           ? (matcap ? vec3(0.8, 0.45, 0.2) : vec3(0.3, -0.6, 0.12)).mul(gain)
           : null;
       if (matcap) {
+        m.normalNode =
+          custom === "positiveNormal" ||
+          custom === "negativeNormal" ||
+          custom === "perspectiveNormal"
+            ? vec3(0.3, custom === "positiveNormal" ? 0.5 : -0.5, 1).mul(gain)
+            : null;
         m.positionNode =
           custom === "moved" || custom === "visible"
             ? attribute("position", "vec3")
@@ -98,6 +134,9 @@ window.normalNodeProbe = async (gpu, matcap = false) => {
       m.transparent = opacity < 1 && custom !== "opaque";
       m.opacity = opacity;
       m.needsUpdate = true;
+      const isPerspective = custom === "perspectiveNormal";
+      const c = isPerspective ? perspective : ortho,
+        rc = isPerspective ? refPerspective : refOrtho;
       c.rotation.set(0, 0, Math.sin(roll / 2), Math.cos(roll / 2));
       rc.rotation.z = roll;
       resolveWorldTransforms(c);
@@ -122,11 +161,47 @@ window.normalNodeProbe = async (gpu, matcap = false) => {
           target,
         );
         ref.render(source, rc);
-        const wanted = await ref.readRenderTargetPixelsAsync(rt, 8, 8, 1, 1);
+        const px = isPerspective ? 12 : 8;
+        const wanted = await ref.readRenderTargetPixelsAsync(
+          rt,
+          px,
+          gpu ? 7 : 8,
+          1,
+          1,
+        );
+        let roundtrip;
+        if (matcap) {
+          const exported = writeThreeObject(asset.root);
+          const restored = new T.NodeObjectLoader()
+            .setNodes(readableNodeTypes(exported.nodes))
+            .setNodeMaterials(T)
+            .parse(exported);
+          const mesh = restored.children[0];
+          try {
+            if (!mesh.material.isMeshMatcapNodeMaterial)
+              throw new Error("Missing exported matcap material");
+            ref.render(restored, rc);
+            roundtrip = await ref.readRenderTargetPixelsAsync(
+              rt,
+              px,
+              gpu ? 7 : 8,
+              1,
+              1,
+            );
+          } finally {
+            mesh.geometry.dispose();
+            const textures = new Set(
+              Object.values(mesh.material).filter((value) => value?.isTexture),
+            );
+            for (const texture of textures) texture.dispose();
+            mesh.material.dispose();
+          }
+        }
         const native = new Uint8Array(await renderer.readPixels(target));
         samples.push([
-          Array.from(native.slice(4 * (8 * 16 + 8), 4 * (8 * 16 + 9))),
+          Array.from(native.slice(4 * (8 * 16 + px), 4 * (8 * 16 + px + 1))),
           Array.from(wanted.slice(0, 4)),
+          ...(roundtrip ? [Array.from(roundtrip.slice(0, 4))] : []),
         ]);
       } finally {
         asset.dispose();

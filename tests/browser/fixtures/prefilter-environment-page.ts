@@ -1,3 +1,4 @@
+import { compareLdrPrefilter } from "./ldr-prefilter-reference.mjs";
 import { planeGeometry } from "@fourjs/geometry";
 import { StandardMaterial } from "@fourjs/materials";
 import {
@@ -125,3 +126,10 @@ window.fourPmremProbe = async (backend) => {
   }
 };
 document.body.dataset["pmrem"] = "ready";
+
+declare global {
+  interface Window {
+    compareLdrPrefilter: typeof compareLdrPrefilter;
+  }
+}
+window.compareLdrPrefilter = compareLdrPrefilter;

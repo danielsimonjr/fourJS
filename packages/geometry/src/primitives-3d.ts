@@ -50,6 +50,7 @@
 import { doubleSignedArea } from "./contour-area.js";
 import {
   extrusionLayers,
+  extrusionRing,
   type ExtrusionProfileOptions,
 } from "./extrusion-layers.js";
 import {
@@ -69,11 +70,7 @@ import {
   writeCap,
   type IndexArray,
 } from "./primitive-support.js";
-import {
-  openPolygonRing,
-  triangulatePolygon,
-  type Point2D,
-} from "./tessellation.js";
+import { triangulatePolygon, type Point2D } from "./tessellation.js";
 
 /** A point in 3D space, as {@link tubeGeometry} takes its path. */
 export interface Point3D {
@@ -921,17 +918,7 @@ export function extrudeGeometry(
   const capped = options.capped ?? true;
   const rings = [options.shape, ...(options.holes ?? [])].map(
     (source, index) => {
-      const ring = openPolygonRing(source);
-      if (ring.length < 3)
-        throw new RangeError(
-          `An extruded outline needs at least 3 points; got ${String(ring.length)} (§85).`,
-        );
-      for (let i = 0; i < ring.length; i++) {
-        if (!Number.isFinite(ring[i].x) || !Number.isFinite(ring[i].y))
-          throw new RangeError(
-            `Outline point ${String(i)} is not finite (§85: NaN and infinite values).`,
-          );
-      }
+      const ring = extrusionRing(source, capped);
       const reverse =
         index === 0 ? doubleSignedArea(ring) < 0 : doubleSignedArea(ring) > 0;
       return reverse ? [...ring].reverse() : ring;

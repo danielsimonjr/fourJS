@@ -1,15 +1,20 @@
+import { Group } from "@fourjs/scene";
+import { Texture } from "@fourjs/render";
 import { NodeMaterial, NodeMaterialBuilder } from "@fourjs/materials";
-import { Scene, Mesh, BoxGeometry } from "three";
+import { Scene, Mesh, BoxGeometry, DataTexture, Vector3 } from "three";
 import {
   MeshBasicNodeMaterial,
   ShadowNodeMaterial,
   MeshNormalNodeMaterial,
   MeshMatcapNodeMaterial,
+  NodeObjectLoader,
+  UniformNode,
   MeshLambertNodeMaterial,
   MeshPhongNodeMaterial,
 } from "three/webgpu";
 import {
   float,
+  texture,
   uniform,
   vec2,
   vec3,
@@ -28,6 +33,7 @@ import {
   parseThreeShaderNode,
   parseThreeMaterial,
   parseThreeObject,
+  writeThreeObject,
 } from "../src/index.js";
 
 it("resolves r187 standalone and object graph UUIDs independently of record order and preserves shared uniforms", () => {
@@ -284,7 +290,125 @@ it("imports matcap color expression dimensions and binds only active opacity inp
     expect(moved.material.graph.positionOffset).toBeDefined();
     moved.material.dispose();
   }
-  m.normalNode = vec3(1);
-  expect(() => parseThreeMaterial(m.toJSON())).toThrow(/normalNode/);
+  m.outputNode = vec3(1);
+  expect(() => parseThreeMaterial(m.toJSON())).toThrow(/outputNode/);
   m.dispose();
+});
+
+it("exports shared matcap node identities with current uniform data and repeatable output", () => {
+  const scene = new Scene(),
+    geometry = new BoxGeometry();
+  const gain = uniform(0.25);
+  for (let i = 0; i < 2; i++) {
+    const m = new MeshMatcapNodeMaterial();
+    m.colorNode = gain;
+    scene.add(new Mesh(geometry, m));
+  }
+  const input = scene.toJSON();
+  const asset = parseThreeObject(input);
+  const a = asset.materials.values().next().value;
+  a.material.setUniform(a.nodeUniforms.get(gain.uuid), 0.625);
+  const output = writeThreeObject(asset.root);
+  expect(
+    output.nodes.map((n) => n.uuid).sort((a, b) => a.localeCompare(b)),
+  ).toEqual(input.nodes.map((n) => n.uuid).sort((a, b) => a.localeCompare(b)));
+  expect(output.nodes.find((n) => n.uuid === gain.uuid)).toMatchObject({
+    uuid: gain.uuid,
+    value: 0.625,
+  });
+  expect(output.materials.map((m) => m.inputNodes.colorNode)).toEqual([
+    gain.uuid,
+    gain.uuid,
+  ]);
+  // The pinned r187 loader also fails on its producer's own nonempty graph.
+  const loader = new NodeObjectLoader()
+    .setNodes({ UniformNode })
+    .setNodeMaterials({ MeshMatcapNodeMaterial });
+  expect(() => loader.parse(input)).toThrow(/uuid/);
+  expect(() => loader.parse(output)).toThrow(/uuid/);
+  output.nodes.find((n) => n.uuid === gain.uuid).value = 0;
+  expect(
+    writeThreeObject(asset.root).nodes.find((n) => n.uuid === gain.uuid).value,
+  ).toBe(0.625);
+  asset.dispose();
+  geometry.dispose();
+  for (const mesh of scene.children) mesh.material.dispose();
+});
+
+it("requires external matcap resource records and respects caller image replacements", () => {
+  const tex = new DataTexture(Uint8Array.of(10, 20, 30, 255), 1, 1);
+  const material = new MeshMatcapNodeMaterial({ matcap: tex });
+  const mesh = new Mesh(new BoxGeometry(), material);
+  const input = mesh.toJSON();
+  const borrowed = new Texture({
+    width: 1,
+    height: 1,
+    data: Uint8Array.of(22, 33, 44, 255),
+  });
+  const { textures, images, ...external } = input;
+  const asset = parseThreeObject(external, { resolveTexture: () => borrowed });
+  expect(() => writeThreeObject(asset.root)).toThrow(/external matcap/);
+  expect(() => writeThreeObject(asset.root, { textures })).toThrow(
+    /external matcap/,
+  );
+  const result = writeThreeObject(asset.root, { textures, images });
+  expect(result.images).toEqual(images);
+  expect(result.textures).toEqual(textures);
+  asset.dispose();
+  borrowed.dispose();
+  tex.dispose();
+  mesh.geometry.dispose();
+  material.dispose();
+});
+
+it("rejects divergent live values when independently imported graphs reuse one UUID", () => {
+  const gain = uniform(0.25),
+    m = new MeshMatcapNodeMaterial();
+  m.colorNode = gain;
+  const mesh = new Mesh(new BoxGeometry(), m),
+    input = mesh.toJSON();
+  const a = parseThreeObject(input),
+    b = parseThreeObject(input);
+  const target = b.materials.get(m.uuid);
+  target.material.setUniform(target.nodeUniforms.get(gain.uuid), 0.5);
+  const group = new Group();
+  group.add(a.root, b.root);
+  expect(() => writeThreeObject(group)).toThrow(/Conflicting Three graph node/);
+  a.dispose();
+  b.dispose();
+  mesh.geometry.dispose();
+  m.dispose();
+});
+
+it("exports a shared embedded capture and graph sampler once with live RGB components", () => {
+  const map = new DataTexture(Uint8Array.of(220, 40, 20, 255), 1, 1);
+  const gain = uniform(new Vector3(1, 0.5, 0.25));
+  const scene = new Scene(),
+    g = new BoxGeometry();
+  for (let i = 0; i < 2; i++) {
+    const m = new MeshMatcapNodeMaterial({ matcap: map });
+    m.colorNode = vec4(texture(map).rgb.mul(gain), 0.75);
+    scene.add(new Mesh(g, m));
+  }
+  const json = scene.toJSON(),
+    asset = parseThreeObject(json);
+  const first = asset.materials.values().next().value;
+  first.material.setUniform(
+    first.nodeUniforms.get(gain.uuid),
+    [0.25, 0.75, 0.5],
+  );
+  json.images[0].url.data[0] = 11;
+  const out = writeThreeObject(asset.root);
+  expect(out.textures).toHaveLength(1);
+  expect(out.images).toHaveLength(1);
+  expect(out.images[0].url.data[0]).toBe(220);
+  expect(out.nodes.find((n) => n.uuid === gain.uuid).value).toEqual([
+    0.25, 0.75, 0.5,
+  ]);
+  out.images[0].url.data[0] = 9;
+  expect(writeThreeObject(asset.root).images[0].url.data[0]).toBe(220);
+  asset.dispose();
+  g.dispose();
+  map.dispose();
+  for (const mesh of scene.children) mesh.material.dispose();
 });

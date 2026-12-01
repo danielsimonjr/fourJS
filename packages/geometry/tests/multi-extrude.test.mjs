@@ -208,3 +208,80 @@ it.each([
     }
   },
 );
+
+it.each([false, true])(
+  "welds adjacent extrusion samples at r187's coordinate-scaled tolerance (bevel=%s)",
+  (bevelEnabled) => {
+    const near = (p) => ({ x: p.x + 1e-9, y: p.y });
+    const contour = (x, y, w, h) => {
+      const [a, b, c, d] = ring(x, y, w, h);
+      return [a, b, near(b), c, d, a, near(a)];
+    };
+    const outline = contour(100, 40, 12, 10),
+      hole = contour(103, 43, 3, 2);
+    const convert = (points) => points.map((p) => new T.Vector2(p.x, p.y));
+    const source = new T.Shape(convert(outline));
+    source.holes.push(new T.Path(convert(hole).reverse()));
+    const options = {
+      bevelEnabled,
+      steps: 2,
+      depth: 3,
+      bevelThickness: 0.25,
+      bevelSize: 0.15,
+    };
+    const ref = new T.ExtrudeGeometry(source, options);
+    const mesh = extrudeGeometry({
+      shape: outline,
+      holes: [hole],
+      depthOrigin: "start",
+      ...options,
+    });
+    try {
+      expect(mesh.groups.map((g) => [g.materialIndex, g.count])).toEqual(
+        ref.groups.map((g) => [g.materialIndex, g.count]),
+      );
+      for (const group of mesh.groups) {
+        const actual = metrics(mesh.positions, mesh.indices, group, 0),
+          expected = metrics(
+            ref.attributes.position.array,
+            undefined,
+            ref.groups[group.materialIndex],
+            0,
+          );
+        expect(actual.corners).toEqual(expected.corners);
+        expect(actual.area).toBeCloseTo(expected.area, 4);
+        expect(actual.volume).toBeCloseTo(expected.volume, 4);
+      }
+      expect(outline).toHaveLength(7);
+      expect(hole).toHaveLength(7);
+    } finally {
+      mesh.dispose();
+      ref.dispose();
+    }
+  },
+);
+
+it.each([0.5e-8, 3e-8])(
+  "retains corners beyond the relative extrusion weld radius (delta %s)",
+  (delta) => {
+    const outline = [
+      { x: 100, y: 0 },
+      { x: 101, y: 0 },
+      { x: 101, y: delta },
+      { x: 101, y: 1 },
+      { x: 100, y: 1 },
+    ];
+    const native = extrudeGeometry({ shape: outline });
+    const ref = new T.ExtrudeGeometry(
+      new T.Shape(outline.map((p) => new T.Vector2(p.x, p.y))),
+      { bevelEnabled: false },
+    );
+    try {
+      expect(native.groups[1].count).toBe(ref.groups[1].count);
+      expect(native.groups[1].count).toBe(delta < 1e-8 ? 24 : 30);
+    } finally {
+      native.dispose();
+      ref.dispose();
+    }
+  },
+);
