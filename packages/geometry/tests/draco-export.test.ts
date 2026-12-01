@@ -136,3 +136,54 @@ it("exports a point interval with duplicates and rejects an empty submission", (
   );
   expect(() => exportDraco(g, c.module, { groups: [] })).toThrow(RangeError);
 });
+
+it("can use r187 point deduplication and quantization for all five Draco semantics", async () => {
+  const { DRACOExporter } =
+    await import("three/addons/exporters/DRACOExporter.js");
+  const {
+    BufferGeometry: Geometry,
+    BufferAttribute,
+    Points,
+  } = await import("three");
+  const reference = codec();
+  vi.stubGlobal("DracoEncoderModule", () => reference.module);
+  try {
+    const bits = [16, 11, 9, 7, 6];
+    const g = new Geometry().setAttribute(
+      "position",
+      new BufferAttribute(positions, 3),
+    );
+    await new DRACOExporter().parseAsync(new Points(g), { quantization: bits });
+    const native = codec();
+    const cloud = new BufferGeometry({ positions, mode: "points" });
+    exportDraco(cloud, native.module, {
+      quantization: {
+        POSITION: 16,
+        NORMAL: 11,
+        COLOR: 9,
+        TEX_COORD: 7,
+        GENERIC: 6,
+      },
+      deduplicatePoints: true,
+    });
+    expect(native.quantize.mock.calls).toEqual(reference.quantize.mock.calls);
+    expect(native.encode).toHaveBeenCalledWith(
+      expect.anything(),
+      true,
+      expect.anything(),
+    );
+    expect(reference.encode).toHaveBeenCalledWith(
+      expect.anything(),
+      true,
+      expect.anything(),
+    );
+    exportDraco(cloud, native.module);
+    expect(native.encode).toHaveBeenLastCalledWith(
+      expect.anything(),
+      false,
+      expect.anything(),
+    );
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

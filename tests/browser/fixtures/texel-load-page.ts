@@ -19,6 +19,7 @@ import * as T from "three/webgpu";
 import {
   textureLoad,
   textureSize,
+  maxMipLevel,
   texture,
   vec2,
   vec4,
@@ -34,7 +35,7 @@ import {
 async function probe(
   gpu: boolean,
   dimension: "2d" | "array" | "3d" = "2d",
-  query = false,
+  query: boolean | "tall" | "wide" = false,
   gather?: 0 | 2,
 ) {
   registerNodeMaterialPipeline();
@@ -62,13 +63,14 @@ async function probe(
       ][i % 4];
     },
   );
-  const height = query ? 2 : 4;
+  const width = query === "tall" ? 2 : query === "wide" ? 5 : 4;
+  const height = query === "tall" ? 5 : query ? 2 : 4;
   const map = new Texture({
     dimension,
     ...(dimension !== "2d" && { depth: 4 }),
-    width: 4,
+    width,
     height,
-    data: query ? data.subarray(0, 4 * height * 4) : data,
+    data: query ? data.subarray(0, width * height * 4) : data,
     filter: "linear",
     ...(gather !== undefined && { wrapS: "repeat" as const }),
     mipmaps: true,
@@ -95,7 +97,7 @@ async function probe(
   if (query)
     graph.output.color = graph.vec4(
       graph.textureSize("map", level).divide(4),
-      0,
+      graph.maxMipLevel("map").divide(4),
       1,
     );
   if (gather !== undefined)
@@ -130,7 +132,7 @@ async function probe(
       ? new T.Data3DTexture(data, 4, 4, 4)
       : dimension === "array"
         ? new T.DataArrayTexture(data, 4, 4, 4)
-        : new T.DataTexture(data, 4, height);
+        : new T.DataTexture(data, width, height);
   rm.format = T.RGBAFormat;
   rm.generateMipmaps = true;
   rm.magFilter = T.LinearFilter;
@@ -158,7 +160,9 @@ async function probe(
           typeof uvec2
         >,
       ).div(4),
-      0,
+      maxMipLevel(
+        texture(rm) as unknown as Parameters<typeof maxMipLevel>[0],
+      ).div(4),
       1,
     );
   if (gather !== undefined)

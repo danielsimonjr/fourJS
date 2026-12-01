@@ -23,6 +23,7 @@ export interface DracoEncoderModule {
   readonly NORMAL: number;
   readonly TEX_COORD: number;
   readonly COLOR: number;
+  readonly GENERIC?: number;
   readonly Encoder: new () => {
     SetSpeedOptions(encode: number, decode: number): void;
     SetAttributeQuantization(kind: number, bits: number): void;
@@ -51,10 +52,12 @@ export function exportDraco(
     decodeSpeed?: number;
     method?: number;
     quantization?: Partial<
-      Record<"POSITION" | "NORMAL" | "TEX_COORD" | "COLOR", number>
+      Record<"POSITION" | "NORMAL" | "TEX_COORD" | "COLOR" | "GENERIC", number>
     >;
     /** Draw these material groups in submission order, intersected with the geometry draw range. */
     groups?: readonly GeometryGroup[];
+    /** Merge identical point-cloud attribute tuples during encoding. Defaults to preserving duplicate draws. */
+    deduplicatePoints?: boolean;
     normals?: boolean;
     uvs?: boolean;
     colors?: boolean;
@@ -87,14 +90,23 @@ export function exportDraco(
       bytes = own(new module.DracoInt8Array());
     encoder.SetSpeedOptions(encodeSpeed, decodeSpeed);
     if (options.method !== undefined) encoder.SetEncodingMethod(options.method);
-    for (const key of ["POSITION", "NORMAL", "TEX_COORD", "COLOR"] as const) {
+    for (const key of [
+      "POSITION",
+      "NORMAL",
+      "COLOR",
+      "TEX_COORD",
+      "GENERIC",
+    ] as const) {
       const bits = options.quantization?.[key];
       if (bits !== undefined) {
         if (!Number.isInteger(bits) || bits < 1 || bits > 30)
           throw new RangeError(
             "Draco quantization must use one to thirty bits.",
           );
-        encoder.SetAttributeQuantization(module[key], bits);
+        encoder.SetAttributeQuantization(
+          key === "GENERIC" ? (module.GENERIC ?? 4) : module[key],
+          bits,
+        );
       }
     }
     const full =
@@ -179,7 +191,11 @@ export function exportDraco(
     }
     const length = mesh
       ? encoder.EncodeMeshToDracoBuffer(target, bytes)
-      : encoder.EncodePointCloudToDracoBuffer(target, false, bytes);
+      : encoder.EncodePointCloudToDracoBuffer(
+          target,
+          options.deduplicatePoints ?? false,
+          bytes,
+        );
     if (!Number.isSafeInteger(length) || length <= 0)
       throw new Error("Draco encoding failed.");
     return Uint8Array.from({ length }, (_, i) => bytes.GetValue(i));
