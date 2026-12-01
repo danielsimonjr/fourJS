@@ -131,21 +131,17 @@ const decomposeScratch = /* @__PURE__ */ new Vector3();
 /** Once-per-node §83 detached-listener warn — see `#detach`. */
 const detachedListenerWarned = new WeakSet<Node>();
 
-/**
- * Builds {@link Node.lookAt}'s refusal (§85, §89) — one function for both
- * degenerate cases so the shared code and the shared error code live in one
- * place rather than twice inside the method.
- *
- * `reason` completes the sentence "Node.lookAt was refused because …". The
- * offending values are not repeated in `context`: the node id locates the
- * call, and the caller already holds the `target` and `up` it passed.
- */
+/** An aim or its perpendicular is usable only if it has a finite, positive length. */
+function hasDirection(vector: Vector3): boolean {
+  const lengthSq = vector.lengthSq();
+  return lengthSq > 0 && Number.isFinite(lengthSq);
+}
+
+/** Associates an invalid aim with the node whose rotation was refused (§85). */
 function refuseLookAt(node: Node, reason: string): FourError {
-  return new FourError(
-    "INVALID_SCENE_GRAPH",
-    `Node.lookAt was refused because ${reason} (§85: singular transforms).`,
-    { context: { node: node.id } },
-  );
+  return new FourError("INVALID_SCENE_GRAPH", `Node.lookAt: ${reason}.`, {
+    context: { node: node.id },
+  });
 }
 
 /**
@@ -667,26 +663,17 @@ export abstract class Node
   lookAt(target: Vector3, up: Vector3 = this.#up ?? WORLD_UP): this {
     aimScratch.setFromMatrixPosition(resolveWorldTransform(this));
     aimScratch.subVectors(target, aimScratch);
-    const aimLengthSq = aimScratch.lengthSq();
-    if (!(aimLengthSq > 0 && Number.isFinite(aimLengthSq))) {
-      throw refuseLookAt(
-        this,
-        "the target coincides with the node's own world position, or is " +
-          "not finite",
-      );
+    if (!hasDirection(aimScratch)) {
+      throw refuseLookAt(this, "Target direction must be finite and nonzero");
     }
 
     // up × aim vanishes exactly when `up` is zero or parallel to the aim —
     // the same test `Quaternion.setFromLookDirection` makes on the negated
     // aim, so a node never reaches that method's silent branch.
-    const crossLengthSq = decomposeScratch
-      .crossVectors(up, aimScratch)
-      .lengthSq();
-    if (!(crossLengthSq > 0 && Number.isFinite(crossLengthSq))) {
+    if (!hasDirection(decomposeScratch.crossVectors(up, aimScratch))) {
       throw refuseLookAt(
         this,
-        "`up` is zero, not finite, or parallel to the aim, so the roll is " +
-          "undetermined; aiming straight up or down needs an explicit `up`",
+        "Up must be finite, nonzero and nonparallel to the aim",
       );
     }
 
