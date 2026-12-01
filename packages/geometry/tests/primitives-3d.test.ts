@@ -97,7 +97,7 @@ function length(p: Point): number {
  * vertices' normals say it should, every normal is unit length, and every uv is
  * inside `[0, 1]` with one pair per vertex.
  *
- * Degenerate triangles — a sphere's poles, a cone's apex ring — are skipped for
+ * Degenerate triangles from collapsed profile rings are skipped for
  * the winding check and counted, because a zero-area face has no normal to
  * compare; the returned count is asserted per primitive so a builder cannot
  * quietly degenerate a face that should have had area.
@@ -290,12 +290,12 @@ describe("cylinderGeometry (§53)", () => {
 });
 
 describe("coneGeometry (§53)", () => {
-  it("winds outwards, degenerating exactly one ring at the apex", () => {
+  it("winds outwards without submitting collapsed apex triangles", () => {
     const radialSegments = 8;
     const geometry = coneGeometry({ radius: 1, height: 2, radialSegments });
 
     const { degenerate } = assertSurface(geometry, "cone");
-    expect(degenerate).toBe(radialSegments);
+    expect(degenerate).toBe(0);
     const bounds = geometry.computeBounds();
     expect(bounds.max.y).toBeCloseTo(1, 6);
     expect(bounds.min.y).toBeCloseTo(-1, 6);
