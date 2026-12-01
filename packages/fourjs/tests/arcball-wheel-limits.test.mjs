@@ -134,3 +134,40 @@ it.each([true, false])(
     ref.dispose();
   },
 );
+
+it.each([false,true])("compares remapped arcball buttons, wheel, modifier changes and lens limits to r187 (ortho=%s)",ortho=>{
+  const win=new EventTarget();vi.stubGlobal("window",Object.assign(win,{devicePixelRatio:1}));
+  const surface=Object.assign(new EventTarget(),{style:{},getBoundingClientRect:()=>({left:20,top:12,bottom:212,width:300,height:200})});
+  const camera=ortho?new OrthographicCamera({left:-3,right:3,top:2,bottom:-2}):new PerspectiveCamera({fieldOfView:Math.PI/3,aspect:1.5});
+  const r=ortho?new Three.OrthographicCamera(-3,3,2,-2):new Three.PerspectiveCamera(60,1.5);
+  camera.position.set(0,0,8);r.position.copy(camera.position);
+  const n=new ArcballControls(camera,()=>[],undefined,surface), ref=new Reference(r,surface);
+  n.enableAnimations=ref.enableAnimations=false;
+  n.minZoom=ref.minZoom=0.75;n.maxZoom=ref.maxZoom=1.1;n.minDistance=ref.minDistance=6;n.maxDistance=ref.maxDistance=9;
+  n.minFov=45*Math.PI/180;n.maxFov=72*Math.PI/180;ref.minFov=45;ref.maxFov=72;
+  const check=(stage)=>{
+    for(const k of ["x","y","z"]){
+      expect(camera.position[k],stage+"/position/"+k).toBeCloseTo(r.position[k],8);
+      expect(n.rig.target[k],stage+"/target/"+k).toBeCloseTo(ref._gizmos.position[k],8);
+    }
+    expect(camera.zoom,stage+"/zoom").toBeCloseTo(r.zoom,9);
+    if(!ortho)expect(camera.fieldOfView,stage+"/fov").toBeCloseTo(r.fov*Math.PI/180,9);
+  };
+  const send=(type,x,y,button,shiftKey=false,ctrlKey=false)=>{
+    const e=()=>Object.assign(new Event(type,{cancelable:true}),{clientX:x,clientY:y,button,pointerId:1,pointerType:"mouse",shiftKey,ctrlKey,deltaX:0,deltaY:125});
+    surface.dispatchEvent(e());if(type!=="pointerdown" && type!=="wheel")win.dispatchEvent(e());
+    check([type,x,y,button,shiftKey,ctrlKey].join("/"));
+  };
+  try {
+    for(const [operation,mouse,key] of [["ZOOM",0,null],["FOV",0,"SHIFT"],["PAN",1,null],["ROTATE",2,null],["ZOOM","WHEEL","CTRL"],["FOV","WHEEL",null],["PAN","WHEEL",null],["bogus",2,null],["PAN",7,null],["PAN",2,"ALT"]]){
+      expect(n.setMouseAction(operation,mouse,key)).toBe(ref.setMouseAction(operation,mouse,key));
+    }
+    send("pointerdown",165,105,0);send("pointermove",171,45,0);send("pointermove",180,184,0);
+    send("pointermove",164,90,0,true);send("pointermove",181,51,0,true);send("pointerup",181,51,0,true);
+    send("wheel",160,100,0,false,true);send("wheel",160,100,0);
+    send("pointerdown",145,102,1,false,true);send("pointermove",178,115,1,false,true);send("pointerup",178,115,1,false,true);
+    send("pointerdown",152,108,2);send("pointermove",172,110,2);send("pointerup",172,110,2);
+    for(const key of ["CTRL",null,null])expect(n.unsetMouseAction("WHEEL",key)).toBe(ref.unsetMouseAction("WHEEL",key));
+    send("wheel",151,109,0);
+  }finally{n.dispose();ref.dispose();}
+});
