@@ -99,3 +99,37 @@ it("handles padded 24-bit BGR rows with odd widths", async () => {
     14, 13, 12, 255, 17, 16, 15, 255,
   ]);
 });
+
+it("matches r187 ETC1 cubemap surfaces and expands each selected block", async () => {
+  const { DDSLoader } = await import("three/addons/loaders/DDSLoader.js");
+  const { RGB_ETC1_Format } = await import("three");
+  const { data, word } = image("ETC1", 4, 4, 6 * 3 * 8);
+  word(8, 0x20000);
+  word(28, 3);
+  word(112, 0xfe00);
+  for (let i = 0; i < 18; i++) {
+    data.set([0x12 + i, 0x38, 0x57, 0, 0, 0, 0, 0], 128 + i * 8);
+  }
+  const parsed = new DDSLoader().parse(data.buffer, true);
+  expect(parsed.format).toBe(RGB_ETC1_Format);
+  expect(parsed.isCubemap).toBe(true);
+  expect(parsed.mipmapCount).toBe(3);
+  for (const [i, ref] of parsed.mipmaps.entries()) {
+    const level = i % 3,
+      face = Math.floor(i / 3);
+    const decoded = await load(data, { face, level });
+    expect([decoded.width, decoded.height]).toEqual([ref.width, ref.height]);
+    const block = ref.data;
+    for (let j = 0; j < decoded.width * decoded.height; j++) {
+      const high = j % decoded.width < 2;
+      const expected = [...block.subarray(0, 3)].map((byte) =>
+        Math.min(255, (high ? byte >>> 4 : byte & 15) * 17 + 2),
+      );
+      expect([...decoded.data.subarray(j * 4, j * 4 + 4)]).toEqual([
+        ...expected,
+        255,
+      ]);
+    }
+  }
+  await expect(load(data.subarray(0, -1))).rejects.toThrow();
+});
