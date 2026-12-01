@@ -85,7 +85,7 @@ export async function sampledSwatch(
       loaded = await ref.loadAsync("swatch.mtlx");
     if (failures.length || requested.size !== resources.size)
       throw new Error(
-        `MaterialX requested [${[...requested]}], failed [${failures}].`,
+        `MaterialX requested [${[...requested].join(", ")}], failed [${failures.join(", ")}].`,
       );
     const reference = loaded.materials.swatch,
       scene = new T.Scene(),

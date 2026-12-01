@@ -205,7 +205,7 @@ it("builds validated per-fragment graph operations with shared samplers and inde
         expect(
           result.graph.nodes.filter((n) => n.kind === "texture"),
         ).toHaveLength(ports.includes('nodename="b"') ? 2 : 1);
-        expect(seen.sort()).toEqual(
+        expect(seen.sort((a, b) => a - b)).toEqual(
           ports.includes('nodename="b"') ? [0, 1] : [0],
         );
       } finally {

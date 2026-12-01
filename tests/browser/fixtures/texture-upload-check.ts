@@ -284,7 +284,7 @@ export function registerTextureUploadTest(): void {
       values.forEach((v, i) =>
         expect(
           Math.abs(v - analytic[i]),
-          `${engine}[${i}] in [${values}]`,
+          `${engine}[${i}] in [${values.join(", ")}]`,
         ).toBeLessThanOrEqual(1),
       );
     }
