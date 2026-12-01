@@ -316,9 +316,14 @@ it("resolves r187 serialized spotlight images and shares their exported texture 
     );
     expect(second.projectorMap).toBe(first.projectorMap);
     expect(() => writeThreeObject(asset.root)).toThrow(/texture definition/);
+    // r187 emits root resource tables that SceneJSON's declaration omits.
+    const { textures, images } = json as typeof json & {
+      textures: Record<string, unknown>[];
+      images: Record<string, unknown>[];
+    };
     const doc = writeThreeObject(asset.root, {
-      textures: json.textures,
-      images: json.images,
+      textures,
+      images,
       lightTexture: () => tex.uuid,
     });
     const ref = new THREE.ObjectLoader().parse(doc);
