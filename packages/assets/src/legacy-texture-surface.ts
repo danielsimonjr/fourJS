@@ -21,7 +21,7 @@ export interface LegacySurface {
   readonly alpha: boolean;
 }
 
-/** Expands one already validated byte or BC1/2/3 surface to native RGBA8. */
+/** Expands one already validated byte, BC1/2/3 or ETC1 surface to native RGBA8. */
 export function decodeLegacySurface(
   encoded: ArrayBufferLike,
   layout: LegacySurface,
