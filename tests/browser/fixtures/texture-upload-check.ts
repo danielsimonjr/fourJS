@@ -1067,6 +1067,15 @@ export function registerTextureUploadTest(): void {
       ).toEqual(row.expected);
       expect(row.expected[0]).toBeGreaterThan(0);
     }
+    for (const name of new Set(rows.map((row) => row.name))) {
+      const left = rows.find(
+        (row) => row.name === name && row.phase === 0 && row.x === 12,
+      );
+      const right = rows.find(
+        (row) => row.name === name && row.phase === 0 && row.x === 44,
+      );
+      expect(left?.actual, name).not.toEqual(right?.actual);
+    }
   });
   test("typed buffer attributes and indexed vertex colors match r187 across stream edits", async ({
     page,

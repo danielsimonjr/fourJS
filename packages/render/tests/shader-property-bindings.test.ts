@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { planeGeometry } from "@fourjs/geometry";
+import { BufferAttribute, planeGeometry } from "@fourjs/geometry";
 import { NodeMaterialBuilder, ShaderUniformArray } from "@fourjs/materials";
 import { Vector3 } from "@fourjs/math";
 import {
@@ -11,6 +11,8 @@ import {
 } from "@fourjs/scene";
 import {
   beginShaderDrawUpdates,
+  setShaderAttributeReferences,
+  resolveShaderAttributeReference,
   setShaderDrawHooks,
   createShaderPropertyUpdates,
   buildRenderList,
@@ -96,5 +98,44 @@ it("refreshes live properties by object identity across pooled and interpolated 
     image.dispose();
     m.dispose();
     g.dispose();
+  }
+});
+
+it("resolves separate source attributes from captured and interpolated poses without requiring a draw hook", () => {
+  const b = new NodeMaterialBuilder();
+  b.output.color = b.customAttribute("paint", "vec4");
+  const m = b.build(),
+    g = planeGeometry(),
+    scene = new Scene();
+  const a = new Mesh(g, m),
+    other = new Mesh(g, m);
+  restoreNodeId(other, a.id);
+  scene.add(a, other);
+  const attr = new BufferAttribute(new Float32Array(g.vertexCount * 4), 4);
+  setShaderAttributeReferences(m, {
+    paint: (obj) => (obj === a ? attr : null),
+  });
+  try {
+    for (const frame of [
+      buildRenderList(scene, []),
+      buildInterpolatedRenderList(scene, new PoseBuffer(), 0.5, []),
+    ]) {
+      const [first, second] = frame;
+      if (first.kind !== "node" || second.kind !== "node")
+        throw new Error("Missing node material draw");
+      expect(resolveShaderAttributeReference(first, "paint")).toBe(attr);
+      expect(resolveShaderAttributeReference(second, "paint")).toBeNull();
+      expect(
+        resolveShaderAttributeReference(first, "ordinary"),
+      ).toBeUndefined();
+    }
+    setShaderAttributeReferences(m, null);
+    const first = buildRenderList(scene, [])[0];
+    if (first.kind !== "node") throw new Error("Missing node material draw");
+    expect(resolveShaderAttributeReference(first, "paint")).toBeUndefined();
+  } finally {
+    setShaderAttributeReferences(m, null);
+    g.dispose();
+    m.dispose();
   }
 });
