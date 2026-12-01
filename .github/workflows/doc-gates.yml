@@ -26,47 +26,48 @@ permissions:
   contents: read
 
 jobs:
-  architecture-docs:
-    name: Architecture docs gate
+  documentation:
+    name: Documentation checks
     runs-on: ubuntu-slim
-    timeout-minutes: 10
+    timeout-minutes: 22
     steps:
       - name: Checkout
+        id: checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Node.js
+        id: node
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: "22.22"
 
-      # The tool reads the source files. It needs no install of the workspace.
-      # The version is pinned, so a new release cannot change the verdict.
-      - name: Install repo-tools
-        run: npm install --global @danielsimonjr/repo-tools@2.2.3
-
+      # Both tools inspect tracked files without installing the workspace. Install
+      # each exact version under its own runner-local prefix.
       - name: Check the architecture documents
-        run: repo-tools check . --docs=docs/Architecture
+        id: architecture
+        if: &ready ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
+        timeout-minutes: 10
+        env:
+          TOOL_PREFIX: ${{ runner.temp }}/architecture-docs
+        shell: bash
+        run: |
+          npm install --global --prefix "$TOOL_PREFIX" @danielsimonjr/repo-tools@2.2.3
+          "$TOOL_PREFIX/bin/repo-tools" check . --docs=docs/Architecture
 
-  code-docs:
-    name: Code docs gate
-    runs-on: ubuntu-slim
-    timeout-minutes: 10
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up Node.js
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version: "22.22"
-
-      # The `docs` command needs repo-tools 2.8.0 or later. The architecture job above
-      # keeps its own pin, so the two gates can move on their own.
-      - name: Install repo-tools
-        run: npm install --global @danielsimonjr/repo-tools@2.8.0
-
-      # Reads every file that git tracks. It fails on a missing doc comment (M1), a doc
-      # comment with no summary (M2), a stale parameter (M3), a TODO stub (M4), a mixed
-      # doc dialect (M5) or a file that does not parse.
       - name: Check the code doc comments
-        run: repo-tools docs check .
+        id: code
+        if: *ready
+        timeout-minutes: 10
+        env:
+          TOOL_PREFIX: ${{ runner.temp }}/code-docs
+        shell: bash
+        run: |
+          npm install --global --prefix "$TOOL_PREFIX" @danielsimonjr/repo-tools@2.8.0
+          "$TOOL_PREFIX/bin/repo-tools" docs check .
+
+      - name: Confirm both documentation checks
+        if: ${{ !cancelled() }}
+        env:
+          ARCHITECTURE: ${{ steps.architecture.outcome }}
+          CODE: ${{ steps.code.outcome }}
+        run: test "$ARCHITECTURE $CODE" = "success success"

@@ -127,6 +127,82 @@ test("keeps PR documentation gates independent and coalesces obsolete main docum
   });
 });
 
+test("both documentation tools run independently with the original pins and positive outcomes", (t) => {
+  const jobs = workflow("doc-gates").jobs;
+  assert.deepEqual(Object.keys(jobs), ["documentation"]);
+  const job = jobs.documentation;
+  assert.equal(job.name, "Documentation checks");
+  assert.equal(job["runs-on"], "ubuntu-slim");
+  const [checkout, node, architecture, code, confirm] = job.steps;
+  const dir = mkdtempSync(join(tmpdir(), "four-doc-binaries-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  assert.equal(job.steps.length, 5);
+  assert.equal(checkout.id, "checkout");
+  assert.equal(node.id, "node");
+  assert.equal(node.with["node-version"], "22.22");
+  for (const [step, pin, command] of [
+    [architecture, "2.2.3", "check . --docs=docs/Architecture"],
+    [code, "2.8.0", "docs check ."],
+  ]) {
+    assert.equal(
+      step.if,
+      "${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}",
+    );
+    assert.equal(step["timeout-minutes"], 10);
+    assert.equal(step.shell, "bash");
+    const suffix = step === architecture ? "architecture-docs" : "code-docs";
+    assert.equal(step.env.TOOL_PREFIX, "${{ runner.temp }}/" + suffix);
+    const prefix = join(dir, suffix);
+    mkdirSync(join(prefix, "bin"), { recursive: true });
+    writeFileSync(
+      join(prefix, "bin", "repo-tools"),
+      '#!/bin/sh\n[ "$*" = "$EXPECTED" ] || exit 99\necho checked\nexit "$CHECK"\n',
+      { mode: 0o755 },
+    );
+    assert.equal(
+      step.run.trim(),
+      `npm install --global --prefix "$TOOL_PREFIX" @danielsimonjr/repo-tools@${pin}\n"$TOOL_PREFIX/bin/repo-tools" ${command}`,
+    );
+    // bash -e stops on a failed install and never executes another globally installed version.
+    const script =
+      'npm() { [[ "$*" == "install --global --prefix $TOOL_PREFIX @danielsimonjr/repo-tools@$PIN" ]] || return 99; return "$INSTALL"; }\nrepo-tools() { return 99; }\n' +
+      step.run;
+    for (const [install, check, expected, ran] of [
+      [0, 0, 0, true],
+      [7, 0, 7, false],
+      [0, 9, 9, true],
+    ]) {
+      const out = spawnSync("bash", ["-eo", "pipefail", "-c", script], {
+        env: {
+          ...process.env,
+          TOOL_PREFIX: prefix,
+          PIN: pin,
+          EXPECTED: command,
+          INSTALL: String(install),
+          CHECK: String(check),
+        },
+        encoding: "utf8",
+      });
+      assert.equal(out.status, expected);
+      assert.equal(out.stdout.includes("checked"), ran);
+    }
+  }
+  assert.equal(confirm.if, "${{ !cancelled() }}");
+  assert.deepEqual(confirm.env, {
+    ARCHITECTURE: "${{ steps.architecture.outcome }}",
+    CODE: "${{ steps.code.outcome }}",
+  });
+  for (const a of ["success", "", "cancelled", "failure", "skipped"])
+    for (const c of ["success", "", "cancelled", "failure", "skipped"]) {
+      assert.equal(
+        spawnSync("bash", ["-ec", confirm.run], {
+          env: { ...process.env, ARCHITECTURE: a, CODE: c },
+        }).status === 0,
+        a === "success" && c === "success",
+      );
+    }
+});
+
 test("serializes privileged main-only work after verification and preserves the npm credential policy", () => {
   assert.equal(publish.needs, "ci");
   assert.equal(
@@ -897,6 +973,219 @@ test("merge readiness rejects drafts, pending duplicates and incomplete document
     [architecture, { ...docs, conclusion: "FAILURE" }, ciCheck],
   ])
     assert.throws(() => mergeableCiCheck({ ...pr, statusCheckRollup }));
+});
+
+test("combined documentation accepts only both successful pinned steps on the exact PR", async () => {
+  const { hasDocumentationEvidence, mergeableCiCheck } =
+    await import("./ci/verified-pr.mjs");
+  const run = {
+    id: 12,
+    head_sha: "abc",
+    event: "pull_request",
+    path: ".github/workflows/doc-gates.yml",
+    status: "completed",
+    conclusion: "success",
+  };
+  const names = [
+    "Check the architecture documents",
+    "Check the code doc comments",
+    "Confirm both documentation checks",
+  ];
+  const job = {
+    id: 99,
+    run_id: 12,
+    head_sha: "abc",
+    name: "Documentation checks",
+    status: "completed",
+    conclusion: "success",
+    steps: names.map((name) => ({
+      name,
+      status: "completed",
+      conclusion: "success",
+    })),
+  };
+  const proof = (j = [job], r = run) =>
+    hasDocumentationEvidence(r, j, "abc", 99);
+  assert.equal(proof(), true);
+  for (const change of [
+    { event: "push" },
+    { head_sha: "other" },
+    { id: 2 },
+    { path: ".github/workflows/ci.yml" },
+    { status: "in_progress" },
+    { conclusion: "cancelled" },
+  ])
+    assert.equal(proof([job], { ...run, ...change }), false);
+  for (const change of [
+    { id: 2 },
+    { run_id: 2 },
+    { head_sha: "other" },
+    { name: "Other" },
+    { status: "in_progress" },
+    { conclusion: "skipped" },
+  ])
+    assert.equal(proof([{ ...job, ...change }]), false);
+  for (const jobs of [[], [job, job]]) assert.equal(proof(jobs), false);
+  for (const step of job.steps) {
+    assert.equal(
+      proof([{ ...job, steps: job.steps.filter((s) => s !== step) }]),
+      false,
+    );
+    assert.equal(proof([{ ...job, steps: [...job.steps, step] }]), false);
+    for (const conclusion of [undefined, "failure", "cancelled", "skipped"])
+      assert.equal(
+        proof([
+          {
+            ...job,
+            steps: job.steps.map((s) =>
+              s === step ? { ...s, conclusion } : s,
+            ),
+          },
+        ]),
+        false,
+      );
+  }
+  const check = (name, workflowName) => ({
+    name,
+    workflowName,
+    status: "COMPLETED",
+    conclusion: "SUCCESS",
+  });
+  const ci = check("Build, test, and checks", "CI");
+  const docs = check("Documentation checks", "Doc Gates");
+  const pr = {
+    headRefOid: "abc",
+    baseRefName: "main",
+    state: "OPEN",
+    isDraft: false,
+    mergeStateStatus: "CLEAN",
+    statusCheckRollup: [ci, docs],
+  };
+  assert.equal(
+    mergeableCiCheck(pr, (c) => c === docs && proof()),
+    ci,
+  );
+  assert.throws(() => mergeableCiCheck(pr));
+  assert.throws(() => mergeableCiCheck(pr, () => false));
+  for (const extra of [
+    docs,
+    check("Code docs gate", "Doc Gates"),
+    check("Architecture docs gate", "Doc Gates"),
+  ])
+    assert.throws(() =>
+      mergeableCiCheck(
+        { ...pr, statusCheckRollup: [ci, docs, extra] },
+        () => true,
+      ),
+    );
+  for (const change of [
+    { status: "IN_PROGRESS" },
+    { conclusion: "SKIPPED" },
+    { conclusion: "FAILURE" },
+    { conclusion: "CANCELLED" },
+  ])
+    assert.throws(() =>
+      mergeableCiCheck(
+        { ...pr, statusCheckRollup: [ci, { ...docs, ...change }] },
+        () => true,
+      ),
+    );
+});
+
+test("the checked-merge CLI binds documentation evidence to the PR repository and head", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "four-doc-proof-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const file = (name, value) =>
+    writeFileSync(join(dir, name), JSON.stringify(value));
+  const docs = {
+    name: "Documentation checks",
+    workflowName: "Doc Gates",
+    status: "COMPLETED",
+    conclusion: "SUCCESS",
+    detailsUrl: "https://github.com/example/four/actions/runs/7/job/9",
+  };
+  const ci = {
+    name: "Build, test, and checks",
+    workflowName: "CI",
+    status: "COMPLETED",
+    conclusion: "SUCCESS",
+  };
+  const pr = {
+    url: "https://github.com/example/four/pull/42",
+    headRefOid: "abc",
+    baseRefName: "main",
+    state: "OPEN",
+    isDraft: false,
+    mergeStateStatus: "CLEAN",
+    statusCheckRollup: [docs, ci],
+  };
+  const job = {
+    id: 9,
+    run_id: 7,
+    head_sha: "abc",
+    name: docs.name,
+    status: "completed",
+    conclusion: "success",
+    steps: [
+      "Check the architecture documents",
+      "Check the code doc comments",
+      "Confirm both documentation checks",
+    ].map((name) => ({ name, status: "completed", conclusion: "success" })),
+  };
+  file("run", {
+    id: 7,
+    head_sha: "abc",
+    path: ".github/workflows/doc-gates.yml",
+    event: "pull_request",
+    status: "completed",
+    conclusion: "success",
+  });
+  file("jobs", { total_count: 1, jobs: [job] });
+  writeFileSync(
+    join(dir, "gh"),
+    [
+      "#!/bin/sh",
+      'case "$1 $2" in',
+      '  "pr view") cat "$FIXTURE/pr";;',
+      '  "api repos/example/four/actions/runs/7") cat "$FIXTURE/run";;',
+      '  "api repos/example/four/actions/runs/7/jobs?per_page=100") cat "$FIXTURE/jobs";;',
+      "  *) exit 2;;",
+      "esac",
+    ].join("\n"),
+    { mode: 0o755 },
+  );
+  const run = () =>
+    spawnSync(
+      process.execPath,
+      [
+        fileURLToPath(new URL("./ci/verified-pr.mjs", import.meta.url)),
+        "42",
+        "example/four",
+      ],
+      {
+        env: {
+          ...process.env,
+          FIXTURE: dir,
+          PATH: dir + ":" + process.env.PATH,
+        },
+        encoding: "utf8",
+      },
+    );
+  file("pr", pr);
+  const good = run();
+  assert.equal(good.status, 0, good.stderr);
+  assert.equal(good.stdout.trim(), "abc");
+  for (const detailsUrl of [
+    "https://github.com/other/repo/actions/runs/7/job/9",
+    "https://other.example/example/four/actions/runs/7/job/9",
+    "https://github.com/example/four/actions/runs/7/job/8",
+  ]) {
+    file("pr", { ...pr, statusCheckRollup: [ci, { ...docs, detailsUrl }] });
+    assert.notEqual(run().status, 0);
+  }
+  file("pr", pr);
+  file("jobs", { total_count: 2, jobs: [job] });
+  assert.notEqual(run().status, 0);
 });
 
 test("the merge monitor accepts only the actual completed producer jobs behind a skipped required check", async () => {

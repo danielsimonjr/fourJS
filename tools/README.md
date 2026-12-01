@@ -23,8 +23,8 @@ jobs are skipped. Missing verification evidence, canceled runs and failed checks
 prevent a checked merge.
 
 A merge monitor can use the read-only verifier with an authenticated GitHub
-CLI. It also checks both documentation gates and accepts the successful result
-from earlier workflow revisions. It prints the verified commit SHA on success.
+CLI. It verifies that the architecture and code documentation commands both succeeded
+on the exact head. Earlier workflow revisions supply two successful documentation jobs. It prints the verified commit SHA on success.
 Passing that SHA to GitHub keeps a later push from being merged on older
 results.
 
