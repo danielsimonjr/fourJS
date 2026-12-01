@@ -12,6 +12,10 @@
     "./harfbuzz": {
       "types": "./dist/harfbuzz/index.d.ts",
       "import": "./dist/harfbuzz/index.js"
+    },
+    "./opentype": {
+      "types": "./dist/opentype/index.d.ts",
+      "import": "./dist/opentype/index.js"
     }
   },
   "files": [
@@ -25,6 +29,10 @@
     "@fourjs/core": "workspace:*",
     "@fourjs/geometry": "workspace:*",
     "@fourjs/math": "workspace:*",
-    "harfbuzzjs": "0.4.13"
+    "harfbuzzjs": "0.4.13",
+    "opentype.js": "1.3.4"
+  },
+  "devDependencies": {
+    "@types/opentype.js": "1.3.8"
   }
 }

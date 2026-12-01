@@ -84,3 +84,7 @@ this builder and `font.geometry()` accept an `uvMapper` for solid text.
 With fixed `curveSegments`, typeface geometry classifies glyph outlines and holes at the r187 font resolution before sampling the requested display resolution. Reducing subdivisions preserves the glyph’s contour roles. Omitting `curveSegments` from `TypefaceFont.geometry` retains tolerance-based flattening.
 
 The r187-compatible `textGeometry()` entry point accepts signed depth. A negative value extends glyphs toward negative Z; a sweep uses its path to place each layer. With no font, the function returns r187’s default beveled square extrusion. Empty or whitespace-only text with a font returns empty position, normal and UV streams.
+
+### OpenType outlines for text geometry
+
+`parseOpenTypeTypeface(bytes, options)` from `fourJS/text/opentype` maps Unicode glyphs in a TTF or OpenType/CFF file to a `TypefaceFont`. Pass that font to `textGeometry(text, {font, size, depth})`. Set `reversed: true` to reverse every contour, including Bézier controls. The default encoded font limit is 16 MiB and can be changed with `maximumFontBytes`. The adapter uses the r187 TTFLoader scale and unkerned advances. The HarfBuzz entry point supports script shaping and ligatures.
