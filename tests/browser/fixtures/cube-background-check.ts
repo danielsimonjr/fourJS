@@ -488,6 +488,62 @@ export function registerCubeBackgroundTest(): void {
         ).toBeLessThanOrEqual(3);
     expect(frames[1].native[2]).toBeGreaterThan(frames[2].native[2] + 30);
   });
+  test("surface reflection and refraction follow perspective, orthographic and per-eye camera rays", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "camera-shader-page.mjs",
+      "[data-camera-shader='ready']",
+    );
+    type Row = {
+      mode: string;
+      member: string;
+      col: number;
+      results: { actual: number[]; expected: number[] }[];
+    };
+    const { rows } = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            cameraShaderProbe(
+              gpu: boolean,
+              reverse: boolean,
+              environment: boolean,
+            ): Promise<{ rows: Row[] }>;
+          }
+        ).cameraShaderProbe(gpu, false, true),
+      info.project.name === "webgpu",
+    );
+    expect(rows).toHaveLength(48);
+    for (const row of rows)
+      for (const { actual, expected } of row.results) {
+        expect(expected[3]).toBe(255);
+        expect(
+          Math.max(...actual.map((v, i) => Math.abs(v - expected[i]))),
+          JSON.stringify(row),
+        ).toBeLessThanOrEqual(1);
+      }
+    const directions = (mode: string) =>
+      rows
+        .find(
+          (row) =>
+            row.mode === mode && row.member === "reflectView" && row.col === 0,
+        )!
+        .results.map((r) => r.actual.join(","));
+    expect(new Set(directions("perspective")).size).toBe(3);
+    expect(new Set(directions("orthographic")).size).toBe(1);
+    const totalReflection = rows.filter(
+      (row) =>
+        row.mode === "orthographic" &&
+        row.col === 1 &&
+        row.member.startsWith("refract"),
+    );
+    expect(totalReflection).toHaveLength(2);
+    for (const row of totalReflection)
+      for (const result of row.results)
+        expect(result.actual).toEqual([128, 128, 128, 255]);
+  });
   test("camera shader accessors follow live projections, world transforms, and array camera views", async ({
     page,
   }, info) => {
