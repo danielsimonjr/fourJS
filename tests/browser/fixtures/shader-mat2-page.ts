@@ -1,4 +1,8 @@
 import {
+  referenceOverloadColor,
+  nativeOverloadColor,
+} from "./shader-overload-reference.mjs";
+import {
   interleavedGradientNoise as nativeGradientNoise,
   vogelDiskSample as nativeDiskSample,
   shaderLuminance,
@@ -208,6 +212,8 @@ async function probe(
     | "project"
     | "unproject"
     | "disk-sampling"
+    | "overloads"
+    | "overload-conversions"
     | "logical"
     | "reduction"
     | "relational"
@@ -307,6 +313,11 @@ async function probe(
       mat.fragmentNode = vec4(view.mul(0.25).add(0.5), 1);
     }
   }
+  if (runtimeSelect === "overloads" || runtimeSelect === "overload-conversions")
+    mat.fragmentNode = referenceOverloadColor(
+      gate,
+      runtimeSelect === "overload-conversions",
+    );
   if (runtimeSelect === "logical") {
     const a = uv().x.lessThan(0.5),
       b = gate.notEqual(0);
@@ -789,6 +800,14 @@ async function probe(
           b.output.color = b.vec4(view.multiply(0.25).add(0.5), 1);
         }
       }
+      if (
+        runtimeSelect === "overloads" ||
+        runtimeSelect === "overload-conversions"
+      )
+        b.output.color = nativeOverloadColor(
+          b,
+          runtimeSelect === "overload-conversions",
+        );
       if (runtimeSelect === "logical") {
         const a = b.uv().swizzle("x").compare("<", 0.5);
         const flag = b.uniform("gate", "float");
