@@ -257,18 +257,17 @@ export function transpileGlsl(source) {
         if (!result) fail("unknown variable " + name);
       }
     }
-    while (take(".")) {
-      const pattern = identifier();
-      if (!/^(?:[xyzw]{1,4}|[rgba]{1,4}|[stpq]{1,4})$/.test(pattern))
-        fail("invalid swizzle");
-      result = result.swizzle(
-        pattern.replace(
-          /[rgbastpq]/g,
-          (c) => "xyzw"[("rgba".includes(c) ? "rgba" : "stpq").indexOf(c)],
-        ),
-      );
-    }
+    while (take(".")) result = result.swizzle(swizzlePattern());
     return result;
+  }
+  function swizzlePattern() {
+    const pattern = identifier();
+    if (!/^(?:[xyzw]{1,4}|[rgba]{1,4}|[stpq]{1,4})$/.test(pattern))
+      fail("invalid swizzle");
+    return pattern.replace(
+      /[rgbastpq]/g,
+      (c) => "xyzw"[("rgba".includes(c) ? "rgba" : "stpq").indexOf(c)],
+    );
   }
   function arithmetic(minimum = 0) {
     let result = atom();
@@ -540,6 +539,23 @@ export function transpileGlsl(source) {
         fail("expected fixed loop comparison");
       advance();
       const end = loopInteger(!integer);
+      // A leading static bound caps graph expansion. Re-evaluate the remaining
+      // conjunction for each iteration, including changes to locals in the body.
+      const extraCondition = take("&&") ? start : undefined;
+      function loopCondition(value) {
+        const outer = names;
+        names = new Map(outer);
+        names.set(counter, integer ? value : builder.constant(value));
+        cursor = extraCondition;
+        advance();
+        let predicate = comparison(arithmetic());
+        while (take("&&"))
+          predicate = predicate.multiply(comparison(arithmetic()));
+        names = outer;
+        return predicate;
+      }
+      const initialCondition =
+        extraCondition === undefined ? undefined : loopCondition(first);
       expect(";");
       let step;
       if (current === "++" || current === "--") {
@@ -606,6 +622,16 @@ export function transpileGlsl(source) {
         index < count && continues && names.get(loop.active.name) !== disabled;
         index++
       ) {
+        const value = first + step * index;
+        if (initialCondition !== undefined) {
+          const predicate =
+            index === 0 ? initialCondition : loopCondition(value);
+          const active = names.get(loop.active.name);
+          names.set(
+            loop.active.name,
+            active === enabled ? predicate : active.multiply(predicate),
+          );
+        }
         names.set(loop.iteration.name, names.get(loop.active.name));
         cursor = bodyStart;
         advance();
@@ -614,7 +640,6 @@ export function transpileGlsl(source) {
         names = new Map(names);
         slots = new Map(slots);
         slots.delete(counter);
-        const value = first + step * index;
         names.set(counter, integer ? value : builder.constant(value));
         const iteration = scoped(guard);
         names = outerNames;
@@ -686,15 +711,42 @@ export function transpileGlsl(source) {
       const name = identifier(),
         slot = slots.get(name);
       if (!slot) fail("assignment requires an initialized local: " + name);
+      const pattern = take(".") ? swizzlePattern() : undefined;
+      const before = names.get(name);
       const compound = infix.get(current.slice(0, -1));
       if (compound && current.endsWith("=")) advance();
       else expect("=");
-      const right = expression();
+      let value = expression();
       expect(";");
-      assign(
-        slot,
-        compound ? builder.binary(compound[0], names.get(name), right) : right,
-      );
+      if (pattern !== undefined) {
+        const width = Number(slot.type.slice(3));
+        const lanes = "xyzw".slice(0, width);
+        if (
+          !slot.type.startsWith("vec") ||
+          [...pattern].some((lane) => !lanes.includes(lane)) ||
+          new Set(pattern).size !== pattern.length
+        )
+          fail("invalid swizzle assignment: " + pattern);
+        if (compound)
+          value = builder.binary(compound[0], before.swizzle(pattern), value);
+        if (
+          builder.typeOf(value) !==
+          (pattern.length === 1 ? "float" : "vec" + pattern.length)
+        )
+          fail("swizzle assignment dimensions differ");
+        // Evaluate the right side before replacing any lanes, including for xy = yx.
+        const replacement = value;
+        value = builder[slot.type](
+          ...[...lanes].map((lane) => {
+            const index = pattern.indexOf(lane);
+            if (index < 0) return before.swizzle(lane);
+            return pattern.length === 1
+              ? replacement
+              : replacement.swizzle("xyzw"[index]);
+          }),
+        );
+      } else if (compound) value = builder.binary(compound[0], before, value);
+      assign(slot, value);
       return true;
     }
     function block(guard, declaredHere) {

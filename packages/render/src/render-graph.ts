@@ -91,7 +91,7 @@ import { CanvasTexture } from "./raster.js";
  *    target is reported as sampling an `"unwritten"` surface.
  */
 
-import { DEV, FourError, devWarnOnce } from "@fourjs/core";
+import { DEV, EventEmitter, FourError, devWarnOnce } from "@fourjs/core";
 import type { Node, Viewport } from "@fourjs/scene";
 
 import {
@@ -128,6 +128,14 @@ import {
  * the packet that named the gap.
  */
 const GRAPH_ERROR_CODE = "INVALID_RENDER_GRAPH";
+
+/** Lifecycle notifications for an entire render-graph execution. */
+export interface RenderGraphEvents {
+  /** The renderer about to execute the graph's enabled passes. */
+  readonly beforeRenderPipeline: Renderer;
+  /** The renderer that finished executing the graph's enabled passes. */
+  readonly afterRenderPipeline: Renderer;
+}
 
 /**
  * What a {@link CustomRenderPass} is handed besides the renderer.
@@ -533,6 +541,13 @@ function collectSampledTargets(root: Node, out: Set<RenderTarget>): void {
  * texture (§83), applied one level up.
  */
 export class RenderGraph {
+  #events?: EventEmitter<RenderGraphEvents>;
+
+  /** Subscribe to callbacks around each execution of this pipeline. */
+  get events(): EventEmitter<RenderGraphEvents> {
+    return (this.#events ??= new EventEmitter<RenderGraphEvents>());
+  }
+
   readonly #passes: MutableGraphPass[] = [];
 
   readonly #byName = new Map<string, MutableGraphPass>();
@@ -754,6 +769,7 @@ export class RenderGraph {
     interpolation?: RenderInterpolation,
     viewSize?: { readonly width: number; readonly height: number },
   ): number {
+    this.#events?.emit("beforeRenderPipeline", renderer);
     const plan = this.#hasTransients()
       ? this.#ensureCompiled(renderer, viewSize)
       : null;
@@ -816,6 +832,7 @@ export class RenderGraph {
       }
       executed += 1;
     }
+    this.#events?.emit("afterRenderPipeline", renderer);
     return executed;
   }
 

@@ -321,6 +321,7 @@ export {
 export type {
   AddPassOptions,
   CustomRenderPass,
+  RenderGraphEvents,
   RenderGraphIssue,
   RenderGraphIssueCode,
   RenderGraphIssueSeverity,
@@ -633,6 +634,10 @@ export { createConvexHullFromObject } from "./subtree-hull.js";
 export { setBoxFromObject, expandBoxByObject } from "./subtree-bounds.js";
 
 export type { BlendMode } from "@fourjs/materials";
+export {
+  captureVoxelShadowMaps,
+  type VoxelShadowVisibility,
+} from "./voxel-shadow-maps.js";
 export { ShadowMapViewer, type ShadowMapCapture } from "./shadow-map-viewer.js";
 export { PointCloud } from "./point-cloud.js";
 export {
@@ -723,6 +728,11 @@ export {
   MaskedEffectSequence,
   type MaskedEffectStep,
 } from "./masked-effects.js";
+export {
+  ShaderRenderTexture,
+  convertToShaderTexture,
+  type ShaderRenderTextureOptions,
+} from "./shader-render-texture.js";
 export { MultiscaleBloomPass } from "./multiscale-bloom.js";
 export {
   copyTextureSource,

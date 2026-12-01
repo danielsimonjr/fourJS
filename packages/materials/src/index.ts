@@ -26,6 +26,7 @@ export type {
 export { Material, resolveMaterialSide } from "./material.js";
 export type { NodeMaterialOptions } from "./node-material.js";
 export { NodeMaterial } from "./node-material.js";
+export { ShaderUniformArray } from "./shader-uniform-array.js";
 export type {
   ShaderOperand,
   ShaderFoldControl,
@@ -118,8 +119,12 @@ export { liveMaterialCount } from "./resource-memory.js";
 export { ShaderFunction } from "./shader-function.js";
 export type { ShaderFunctionDefinition } from "./shader-function.js";
 export { ShaderVariantSet } from "./shader-variants.js";
-export { createShaderSourceMap } from "./shader-source-map.js";
+export {
+  createShaderSourceMap,
+  inspectShaderNode,
+} from "./shader-source-map.js";
 export type {
+  ShaderNodeSnippet,
   ShaderSourceLocation,
   ShaderSourceMap,
 } from "./shader-source-map.js";
@@ -139,6 +144,7 @@ export {
   type BlendEquation,
   type BlendFactor,
 } from "./custom-blending.js";
+export { shaderLineDashMask } from "./shader-line-dash.js";
 export { PointMaterial, type PointMaterialOptions } from "./point-material.js";
 
 export { MaterialUniformGroup } from "./uniform-group.js";
@@ -179,17 +185,34 @@ export {
   shaderCdl,
   type ShaderCdlOptions,
 } from "./shader-color-adjustment.js";
+export {
+  shaderTextureBicubic,
+  shaderTextureBicubicLevel,
+} from "./shader-bicubic.js";
+export {
+  shaderCotangentFrame,
+  shaderParallaxDirection,
+  shaderParallaxUv,
+  shaderAnisotropicBentNormal,
+} from "./shader-tangent-frame.js";
 export { shaderTriangleNoise3d } from "./shader-triangle-noise.js";
 export {
+  depthSafeShaderUv,
+  type DepthSafeShaderUvOptions,
   rotateShaderUv,
   rotateShaderPosition,
   spherizeShaderUv,
+  shaderCoordinateRandom,
   spriteSheetShaderUv,
   equirectShaderUv,
   equirectShaderDirection,
   interleavedGradientNoise,
   vogelDiskSample,
 } from "./shader-uv.js";
+export {
+  shaderBillboard,
+  type ShaderBillboardOptions,
+} from "./shader-billboard.js";
 export {
   shaderParabola,
   shaderGain,
@@ -201,4 +224,6 @@ export {
   shaderScreenPositionFromClip,
   shaderScreenPosition,
   shaderViewPosition,
+  shaderNormalFromDepth,
+  shaderIsBackgroundDepth,
 } from "./shader-projection.js";

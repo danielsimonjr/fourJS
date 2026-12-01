@@ -142,6 +142,8 @@ export interface EmittedNodeShader {
   readonly usesViewport?: boolean;
   /** Opaque output with no discard test can compile out opacity entirely. */
   readonly ignoresOpacity?: boolean;
+  /** A custom clip output can let the driver eliminate the standard transform uniforms. */
+  readonly customClip?: boolean;
   /** Reachable uniforms, reflection order (§33). */
   readonly uniforms: readonly ShaderUniformReflection[];
   /** Reachable sampler names, reflection order (§33). */
@@ -253,6 +255,11 @@ function uniformReadExpression(name: string, type: ShaderValueType): string {
 
 /** GLSL operator/function per binary op. */
 const BINARY_OPERATORS: Readonly<Record<string, string>> = {
+  bitAnd: "&",
+  bitOr: "|",
+  bitXor: "^",
+  shiftLeft: "<<",
+  shiftRight: ">>",
   add: "+",
   subtract: "-",
   multiply: "*",
@@ -324,6 +331,12 @@ function nodeExpression(
       return "(gl_FrontFacing ? 1.0 : -1.0)";
     case "time":
       return "time";
+    case "arrayElement": {
+      const size = node.elements.length;
+      const args = node.elements.map((id) => `n${id}`).join(", ");
+      const at = `clamp(n${node.index}, 0.0, ${size - 1}.0)`;
+      return `${resultType}[${size}](${args})[int(${at})]`;
+    }
     case "compose":
       return `${node.type}(${node.parts
         .map((part) => `n${String(part)}`)
@@ -354,6 +367,7 @@ function nodeExpression(
       const source = `n${String(node.source)}`;
       const packed = shaderPackingExpression(node.op, source, false);
       if (packed !== undefined) return packed;
+      if (node.op === "bitNot") return `(~${source})`;
       if (node.op === "negate") {
         return `(-${source})`;
       }
@@ -752,12 +766,18 @@ export function emitShaderGraphGlsl(
     vertex += `  ${VARYING_NAMES[name]} = ${VERTEX_ATTRIBUTE_REFERENCES[name]};\n`;
   }
   const offset = graph.positionOffset;
-  if (offset !== undefined || analysis.varyingSources.length) {
+  if (
+    graph.clipPosition !== undefined ||
+    offset !== undefined ||
+    analysis.varyingSources.length
+  ) {
     vertex += emitLocals(graph, analysis, analysis.offsetReachable, "vertex");
     for (const id of analysis.varyingSources)
       vertex += `  v_value${id} = n${id};\n`;
   }
-  if (offset === undefined) {
+  if (graph.clipPosition !== undefined) {
+    vertex += `  gl_Position = n${graph.clipPosition};\n}\n`;
+  } else if (offset === undefined) {
     vertex +=
       "  gl_Position = viewProjection * model * vec4(position, 1.0);\n}\n";
   } else {
@@ -893,6 +913,7 @@ vec4 gatherChannel(sampler2D image, vec2 uv, int channel) {
 
   return {
     domain: "surface",
+    ...(graph.clipPosition !== undefined && { customClip: true }),
     ...(rule?.opaque && !rule.cutoff && !rule.hash && { ignoresOpacity: true }),
     ...(analysis.reflection.directionalShadow && {
       directionalShadow: true as const,
@@ -1035,10 +1056,14 @@ export class GlNodeProgram implements NodeMaterialProgram, Disposable {
       const surface = emitted.domain === "surface";
       this.unitBase = surface ? NODE_SURFACE_TEXTURE_UNIT_BASE : 0;
       this.#viewProjectionLocation = surface
-        ? requireUniform(gl, program, "viewProjection", "node-material")
+        ? emitted.customClip
+          ? gl.getUniformLocation(program, "viewProjection")
+          : requireUniform(gl, program, "viewProjection", "node-material")
         : null;
       this.#modelLocation = surface
-        ? requireUniform(gl, program, "model", "node-material")
+        ? emitted.customClip
+          ? gl.getUniformLocation(program, "model")
+          : requireUniform(gl, program, "model", "node-material")
         : null;
       this.#opacityLocation =
         surface && !emitted.ignoresOpacity

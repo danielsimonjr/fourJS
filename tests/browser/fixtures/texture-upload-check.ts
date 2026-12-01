@@ -8,6 +8,38 @@ import { build } from "vite";
 import { loadProbe } from "./cube-background-check.js";
 
 export function registerTextureUploadTest(): void {
+  test("indexed uniform arrays match r187 across two uploads and all scalar, vector, color and square matrix shapes", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "uniform-array-page.mjs",
+      "[data-uniform-array='ready']",
+    );
+    const rows = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            uniformArrayProbe(gpu: boolean): Promise<
+              {
+                type: string;
+                phase: number;
+                actual: number[];
+                expected: number[];
+              }[]
+            >;
+          }
+        ).uniformArrayProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(rows).toHaveLength(32);
+    for (const { type, phase, actual, expected } of rows)
+      expect(actual, type + " phase " + phase).toEqual(expected);
+    const first = rows.find((row) => row.type === "uint" && row.phase === 0);
+    expect(first?.actual).toEqual([
+      255, 255, 255, 255, 19, 208, 186, 127, 1, 0, 0, 1, 1, 0, 0, 128,
+    ]);
+  });
   test("HTML mesh texture and interactive controls match r187", async ({
     page,
   }, info) => {
@@ -965,6 +997,35 @@ export function registerTextureUploadTest(): void {
         255,
       ],
     ]);
+  });
+  test("compares explicit and normalized bicubic mip filtering against r187", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "bicubic-texture-page.mjs", "[data-bicubic='ready']");
+    type Row = {
+      mode: string;
+      repeat: boolean;
+      lod: number;
+      max: number;
+      different: number;
+      range: number;
+    };
+    const rows = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as { bicubicProbe(gpu: boolean): Promise<Row[]> }
+        ).bicubicProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(rows).toHaveLength(42);
+    for (const row of rows) {
+      expect(row.max, JSON.stringify(row)).toBeLessThanOrEqual(1);
+      if (row.mode !== "linear" && row.lod < 2) {
+        expect(row.different).toBeGreaterThan(30);
+        expect(row.range).toBeGreaterThan(25);
+      }
+      if (row.lod === 4) expect(row.range).toBe(0);
+    }
   });
   test("triplanar sampling matches r187 with shared, independent, and omitted axis textures", async ({
     page,

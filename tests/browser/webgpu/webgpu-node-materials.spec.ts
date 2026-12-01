@@ -544,10 +544,12 @@ test.describe("§60 node materials on a real WebGPU adapter (WP-R1.9)", () => {
     "helpers",
     "branches",
     "assignment",
+    "components",
     "halftone-loop",
     "triangle-loop",
     "ssr-exits",
     "nested-exits",
+    "runtime-guard",
   ])
     test(`renders offline GLSL ${fixture} against the r187 WGSL transpiler`, async ({
       page,
@@ -633,8 +635,8 @@ ${body}`,
           }`,
         );
       }
-      const compile = (script: string) =>
-        execFileSync(process.execPath, [file(script), input], {
+      const compile = (script: string, source = input) =>
+        execFileSync(process.execPath, [file(script), source], {
           encoding: "utf8",
         });
       const graph = JSON.parse(
@@ -642,7 +644,12 @@ ${body}`,
       ) as ShaderGraph;
       const withTexture = fixture === "sampler" || fixture.endsWith("-loop");
       const native = emitShaderGraphWgsl(graph, ["image", "tDiffuse"]).code;
-      const reference = compile("../fixtures/reference-glsl-wgsl.mjs");
+      const reference = compile(
+        "../fixtures/reference-glsl-wgsl.mjs",
+        fixture === "components"
+          ? file("../fixtures/transpiler-components-reference.glsl")
+          : input,
+      );
       // Keep vertex coordinates and attachment state identical for both fragment functions.
       const oracle =
         native.slice(
@@ -663,7 +670,10 @@ ${body}`,
       const expected = await draw(oracle);
       test.skip(!expected.adapter, SKIP);
       expect(expected.error).toBeNull();
-      if (fixture === "ssr-exits") {
+      if (fixture === "runtime-guard") {
+        expect(expected.top[0]).toBe(255);
+        expect(expected.bottom[0]).toBe(64);
+      } else if (fixture === "ssr-exits") {
         expect(expected.top).toEqual([128, 0, 0, 255]);
         expect(expected.bottom).toEqual([64, 0, 0, 255]);
       } else if (fixture === "nested-exits") {

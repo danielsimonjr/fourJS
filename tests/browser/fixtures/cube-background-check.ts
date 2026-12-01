@@ -46,56 +46,36 @@ export async function loadProbe(
 
 /** Checks the actual pixels produced by each GPU backend's cube-map pass. */
 export function registerCubeBackgroundTest(): void {
-  test("live object, renderer, material and metadata shader bindings match r187", async ({
+  test("tangent frames, parallax and anisotropic bent normals match r187", async ({
     page,
   }, info) => {
     await loadProbe(
       page,
-      "shader-property-bindings-page.mjs",
-      "[data-shader-properties='ready']",
+      "shader-tangent-frame-page.mjs",
+      "[data-tangent-frame='ready']",
     );
     const frames = await page.evaluate(
       (gpu) =>
         (
           window as unknown as {
-            shaderPropertyProbe(
+            shaderTangentFrameProbe(
               gpu: boolean,
-            ): Promise<{ actual: number[]; expected: number[] }[]>;
+            ): Promise<
+              { profile: string; mode: string; max: number; colors: number }[]
+            >;
           }
-        ).shaderPropertyProbe(gpu),
+        ).shaderTangentFrameProbe(gpu),
       info.project.name === "webgpu",
     );
-    for (const frame of frames) {
-      expect(frame.actual).toEqual(frame.expected);
-      expect(frame.actual.slice(0, 4)).not.toEqual(frame.actual.slice(16, 20));
-    }
-    expect(new Set(frames.map((f) => f.actual.join(","))).size).toBe(3);
-  });
-  test("shader draw callbacks match r187 event order, scope and per-object pixels", async ({
-    page,
-  }, info) => {
-    await loadProbe(
-      page,
-      "shader-draw-events-page.mjs",
-      "[data-shader-draw-events='ready']",
-    );
-    const { actual, expected } = await page.evaluate(
-      (gpu) =>
-        (
-          window as unknown as {
-            shaderDrawEventsProbe(gpu: boolean): Promise<{
-              expected: { trace: (number | string)[][]; pixels: number[][] };
-              actual: { trace: (number | string)[][]; pixels: number[][] };
-            }>;
-          }
-        ).shaderDrawEventsProbe(gpu),
-      info.project.name === "webgpu",
-    );
-    expect(actual.trace).toEqual(expected.trace);
-    expect(actual.trace).toHaveLength(60);
-    expect(actual.trace.some((row) => row.includes("culled"))).toBe(false);
-    expect(actual.pixels).toEqual(expected.pixels);
-    expect(actual.pixels[0]).not.toEqual(actual.pixels[1]);
+    expect(frames).toHaveLength(24);
+    for (const frame of frames)
+      expect(frame.max, frame.profile + " " + frame.mode).toBe(0);
+    for (const frame of frames.filter(
+      (f) =>
+        f.mode === "bent" ||
+        (f.mode === "direction" && f.profile === "ordinary"),
+    ))
+      expect(frame.colors).toBeGreaterThan(8);
   });
   test("imports independently rotated Three scene backgrounds and reflection lighting", async ({
     page,
@@ -123,6 +103,42 @@ export function registerCubeBackgroundTest(): void {
     }
     expect(new Set(results.cubes.map((r) => r.sky.join(","))).size).toBe(3);
     expect(new Set(results.cubes.map((r) => r.metal.join(","))).size).toBe(3);
+  });
+  test("reflector shader color and depth coverage match r187 across capture resizes", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "shader-planar-capture-page.mjs",
+      "[data-shader-planar='ready']",
+    );
+    const frames = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            shaderPlanarCaptureProbe(gpu: boolean): Promise<
+              {
+                width: number;
+                height: number;
+                actual: number[];
+                expected: number[];
+              }[]
+            >;
+          }
+        ).shaderPlanarCaptureProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(frames.map((f) => [f.width, f.height])).toEqual([
+      [12, 12],
+      [16, 16],
+    ]);
+    for (const frame of frames) {
+      expect(frame.actual).toEqual(frame.expected);
+      const colors = new Set<string>();
+      for (let i = 0; i < frame.actual.length; i += 4)
+        colors.add(frame.actual.slice(i, i + 3).join(","));
+      expect([...colors].sort()).toEqual(["0,0,0", "0,255,255", "255,0,255"]);
+    }
   });
   test("a moving directional caster shades native sunlit water on both backends", async ({
     page,
@@ -488,6 +504,36 @@ export function registerCubeBackgroundTest(): void {
       ).toBeLessThanOrEqual(1);
     }
   });
+  test("screen-width dashes follow r187 Line2 and LineSegments2 after uniform changes", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "dashed-screen-lines-page.mjs",
+      "[data-dash-line='ready']",
+    );
+    const frames = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            dashLineProbe(
+              gpu: boolean,
+            ): Promise<{ mismatches: number; ink: number }[]>;
+          }
+        ).dashLineProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(frames).toHaveLength(6);
+    for (const frame of frames) {
+      expect(frame.mismatches).toBe(0);
+      expect(frame.ink).toBeGreaterThan(40);
+    }
+    for (const start of [0, 3]) {
+      expect(
+        new Set(frames.slice(start, start + 3).map((frame) => frame.ink)).size,
+      ).toBe(3);
+    }
+  });
   test("spotlight wire footprint and live colors match the r187 helper", async ({
     page,
   }, info) => {
@@ -696,6 +742,41 @@ export function registerCubeBackgroundTest(): void {
     expect(output.compared).toBeGreaterThan(3000);
     expect(output.maxError).toBe(0);
   });
+  test("shader render textures match r187 caching, invalidation, resizing and conversion", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "shader-render-texture-page.mjs",
+      "[data-shader-rtt='ready']",
+    );
+    const frames = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            shaderRenderTextureProbe(gpu: boolean): Promise<
+              {
+                actual: number[];
+                expected: number[];
+                width: number;
+                height: number;
+              }[]
+            >;
+          }
+        ).shaderRenderTextureProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    for (const frame of frames) expect(frame.actual).toEqual(frame.expected);
+    expect(frames[0].actual).toEqual(frames[1].actual);
+    expect(frames[2].actual).not.toEqual(frames[1].actual);
+    expect(frames.map((f) => [f.width, f.height])).toEqual([
+      [4, 1],
+      [4, 1],
+      [4, 1],
+      [3, 1],
+      [3, 1],
+    ]);
+  });
   test("synchronized texture kernels match r187 GPUComputationRenderer", async ({
     page,
   }, info) => {
@@ -726,6 +807,52 @@ export function registerCubeBackgroundTest(): void {
     expect(result.minimum).toBeLessThan(-0.1);
     expect(result.maximum).toBeGreaterThan(1.5);
     expect(result.maxError).toBeLessThan(0.012);
+  });
+  test("depth-derived normals and background masks match r187 at depth discontinuities", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "depth-normal-page.mjs",
+      "[data-depth-normal='ready']",
+    );
+    for (const reversed of [false, true]) {
+      const result = await page.evaluate(
+        ({ gpu, reversed }) =>
+          (
+            window as unknown as {
+              depthNormalProbe(
+                gpu: boolean,
+                reversed: boolean,
+              ): Promise<{
+                max: number;
+                edgeMax: number;
+                classificationErrors: number;
+                backgroundPixels: number;
+                foregroundPixels: number;
+                edgePixels: number;
+                borderPixels: number;
+                borderError: number;
+                colors: number;
+                reversed: boolean;
+                referenceReversed: boolean;
+              }>;
+            }
+          ).depthNormalProbe(gpu, reversed),
+        { gpu: info.project.name === "webgpu", reversed },
+      );
+      expect(result.reversed).toBe(reversed);
+      expect(result.referenceReversed).toBe(reversed);
+      expect(result.classificationErrors).toBe(0);
+      expect(result.backgroundPixels).toBeGreaterThan(100);
+      expect(result.foregroundPixels).toBeGreaterThan(200);
+      expect(result.borderPixels).toBe(14);
+      expect(result.borderError).toBeLessThanOrEqual(2);
+      expect(result.edgePixels).toBeGreaterThan(80);
+      expect(result.colors).toBeGreaterThan(2);
+      expect(result.max).toBeLessThanOrEqual(2);
+      expect(result.edgeMax).toBeLessThanOrEqual(2);
+    }
   });
   test("projected planar surfaces match r187 reflector and refractor samples", async ({
     page,
@@ -943,6 +1070,43 @@ export function registerCubeBackgroundTest(): void {
     }
     expect(frames.filter((f) => f.style === "hatching")[0].colors).toBe(5);
   });
+  test("camera-facing mesh billboards match r187 under both camera projections", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "billboard-shader-page.mjs",
+      "[data-billboard-shader='ready']",
+    );
+    const result = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            billboardProbe: (gpu: boolean) => Promise<
+              {
+                ortho: boolean;
+                pixels: number;
+                maskError: number;
+                max: number;
+                hash: number;
+              }[]
+            >;
+          }
+        ).billboardProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(result).toHaveLength(16);
+    for (const ortho of [true, false])
+      expect(
+        new Set(result.filter((r) => r.ortho === ortho).map((r) => r.hash))
+          .size,
+      ).toBe(8);
+    for (const row of result) {
+      expect(row.pixels).toBeGreaterThan(50);
+      expect(row.maskError).toBeLessThanOrEqual(2);
+      expect(row.max).toBeLessThanOrEqual(2);
+    }
+  });
   test("toon lighting samples signed light angles and a mutable red-channel ramp without mesh UVs", async ({
     page,
   }, info) => {
@@ -1083,6 +1247,32 @@ export function registerCubeBackgroundTest(): void {
         }
     }
   });
+  test("refraction rejects foreground samples across camera projections and depth conventions", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "depth-safe-uv-page.mjs", "[data-safe-uv='ready']");
+    for (const perspective of [false, true])
+      for (const reversed of [false, true]) {
+        const frames = await page.evaluate(
+          ({ gpu, reversed, perspective }) =>
+            (
+              window as unknown as {
+                depthSafeUvProbe(
+                  gpu: boolean,
+                  reversed: boolean,
+                  perspective: boolean,
+                ): Promise<{ actual: number[]; expected: number[] }[]>;
+              }
+            ).depthSafeUvProbe(gpu, reversed, perspective),
+          { gpu: info.project.name === "webgpu", reversed, perspective },
+        );
+        for (const frame of frames)
+          expect(frame.actual).toEqual(frame.expected);
+        expect(
+          new Set(frames.map((frame) => frame.actual.join(","))).size,
+        ).toBe(3);
+      }
+  });
   test("screen pixel centers and target sizes match r187 for unequal source and destination extents", async ({
     page,
   }, info) => {
@@ -1152,6 +1342,27 @@ export function registerCubeBackgroundTest(): void {
       );
     }
   });
+  test("shader debugging identifies the fragment expression and preserves r187 output", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "shader-mat2-page.ts", "[data-shader-mat2='ready']");
+    const frames = await page.evaluate(
+      (gpu) => window.shaderMat2Probe(gpu, "debug-expression"),
+      info.project.name === "webgpu",
+    );
+    for (const { actual, expected } of frames) expect(actual).toEqual(expected);
+  });
+  test("scoped texture UVs and procedural sampling match r187", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "texel-load-page.ts", "[data-texel-load='ready']");
+    const frames = await page.evaluate(
+      (gpu) => window.texelLoadProbe(gpu, "2d", false, undefined, true),
+      info.project.name === "webgpu",
+    );
+    for (const { actual, expected } of frames) expect(actual).toEqual(expected);
+    expect(frames[0].actual).not.toEqual(frames[1].actual);
+  });
   test("shader texture dimensions match r187 across nonsquare mip levels", async ({
     page,
   }, info) => {
@@ -1180,6 +1391,29 @@ export function registerCubeBackgroundTest(): void {
         expect(actual).toEqual(expected);
         expect(actual[2]).toBe(Math.round((Math.log2(5) * 255) / 4));
       }
+    }
+  });
+  test("scalar arithmetic, thresholds and vector geometry match r187 across signed inputs", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "shader-mat2-page.ts", "[data-shader-mat2='ready']");
+    for (const mode of [
+      "signed-values",
+      "bounds",
+      "arithmetic",
+      "powers-and-modulo",
+      "derivatives",
+      "direction-aliases",
+      "thresholds",
+      "vector-geometry",
+      "normal-directions",
+    ] as const) {
+      const frames = await page.evaluate(
+        ({ gpu, mode }) => window.shaderMat2Probe(gpu, mode),
+        { gpu: info.project.name === "webgpu", mode },
+      );
+      for (const { actual, expected } of frames)
+        expect(actual).toEqual(expected);
     }
   });
   test("animated 3D triangle noise matches r187 for signed speed and position", async ({
@@ -1386,6 +1620,20 @@ export function registerCubeBackgroundTest(): void {
       expect(new Set(frames[0].actual).size).toBeGreaterThan(4);
     }
   });
+  test("matrix inverses match every r187 column for nonsymmetric mat2, mat3 and mat4 uniforms", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "shader-mat2-page.ts", "[data-shader-mat2='ready']");
+    for (const mode of ["inverse-2", "inverse-3", "inverse-4"] as const) {
+      const frames = await page.evaluate(
+        ({ gpu, mode }) => window.shaderMat2Probe(gpu, mode),
+        { gpu: info.project.name === "webgpu", mode },
+      );
+      for (const { actual, expected } of frames)
+        expect(actual).toEqual(expected);
+      expect(new Set(frames[0].actual).size).toBeGreaterThan(4);
+    }
+  });
   test("hyperbolic and inverse hyperbolic functions match r187 across signed inputs", async ({
     page,
   }, info) => {
@@ -1430,6 +1678,20 @@ export function registerCubeBackgroundTest(): void {
     for (const { actual, expected } of frames) {
       expect(actual).toEqual(expected);
       expect(new Set(actual).size).toBeGreaterThan(4);
+    }
+  });
+  test("overload selection, argument conversions and declaration-order ties match r187", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "shader-mat2-page.ts", "[data-shader-mat2='ready']");
+    for (const mode of ["overloads", "overload-conversions"] as const) {
+      const frames = await page.evaluate(
+        ({ gpu, mode }) => window.shaderMat2Probe(gpu, mode),
+        { gpu: info.project.name === "webgpu", mode },
+      );
+      for (const { actual, expected } of frames)
+        expect(actual).toEqual(expected);
+      expect(new Set(frames[0].actual).size).toBeGreaterThan(4);
     }
   });
   test("screen projection and view reconstruction match r187 with perspective division", async ({
@@ -1522,6 +1784,31 @@ export function registerCubeBackgroundTest(): void {
     expect(result.cones.highest).toBeGreaterThan(0.05);
     expect(result.cones.error).toBeLessThan(0.005);
     for (const error of result.errors) expect(error).toBeLessThan(0.004);
+  });
+  test("GL and WebGPU shadow atlases inject matching r187 directional, point and spot voxel lighting", async ({
+    page,
+  }, info) => {
+    test.skip(
+      info.project.name !== "webgpu",
+      "The r187 shadow injection reference uses WebGPU compute.",
+    );
+    await loadProbe(page, "vxgi-shadow-page.ts", "[data-voxel-shadow='ready']");
+    for (const gpu of [false, true]) {
+      const result = await page.evaluate(
+        (gpu) => window.voxelShadowProbe(gpu),
+        gpu,
+      );
+      expect(result.sampled).toEqual([
+        [0, 1],
+        [0, 1],
+        [0, 1],
+      ]);
+      for (let c = 0; c < 3; c++) {
+        expect(result.error[c]).toBeLessThan(0.002);
+        expect(result.shadowed[c]).toBeGreaterThan(20);
+        expect(result.lit[c]).toBeGreaterThan(200);
+      }
+    }
   });
   test("closed emissive mesh matches r187 solid occupancy and unlit interior radiance", async ({
     page,

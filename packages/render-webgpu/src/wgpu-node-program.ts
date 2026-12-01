@@ -468,6 +468,11 @@ function uniformReadExpression(type: ShaderValueType, slot: number): string {
 
 /** WGSL infix operator per componentwise binary op; others are builtins. */
 const BINARY_OPERATORS: Readonly<Record<string, string>> = {
+  bitAnd: "&",
+  bitOr: "|",
+  bitXor: "^",
+  shiftLeft: "<<",
+  shiftRight: ">>",
   add: "+",
   subtract: "-",
   multiply: "*",
@@ -521,6 +526,33 @@ function customLayout(
       },
     ],
   };
+}
+
+/** WGSL provides determinant but no matrix inverse. Emit the transposed cofactor matrix divided by its determinant. */
+function inverseMatrixExpression(
+  matrix: string,
+  type: ShaderValueType,
+): string {
+  const size = type === "mat2" ? 2 : type === "mat3" ? 3 : 4;
+  const axes = Array.from({ length: size }, (_, index) => index);
+  const cofactors: string[] = [];
+  for (const column of axes) {
+    const minorRows = axes
+      .filter((row) => row !== column)
+      .map((row) => "xyzw"[row])
+      .join("");
+    for (const row of axes) {
+      const minorColumns = axes
+        .filter((index) => index !== row)
+        .map((index) => `${matrix}[${index}].${minorRows}`);
+      const minor =
+        size === 2
+          ? minorColumns[0]
+          : `determinant(mat${size - 1}x${size - 1}<f32>(${minorColumns.join(", ")}))`;
+      cofactors.push((column + row) % 2 === 0 ? minor : `(-${minor})`);
+    }
+  }
+  return `(${WGSL_TYPES[type]}(${cofactors.join(", ")}) * (1.0 / determinant(${matrix})))`;
 }
 
 /** The WGSL expression computing `node`, referencing locals `n<id>`. */
@@ -621,6 +653,12 @@ function nodeExpression(
       return "select(-1.0, 1.0, frontFacing)";
     case "time":
       return context.timeExpression;
+    case "arrayElement": {
+      const size = node.elements.length;
+      const args = node.elements.map((id) => `n${id}`).join(", ");
+      const at = `clamp(n${node.index}, 0.0, ${size - 1}.0)`;
+      return `array<${WGSL_TYPES[resultType]}, ${size}>(${args})[u32(${at})]`;
+    }
     case "compose":
       return `${WGSL_TYPES[node.type]}(${node.parts
         .map((part) => `n${String(part)}`)
@@ -631,8 +669,11 @@ function nodeExpression(
       return `n${String(node.source)}.${node.pattern}`;
     case "unary": {
       const source = `n${String(node.source)}`;
+      if (node.op === "inverse")
+        return inverseMatrixExpression(source, resultType);
       const packed = shaderPackingExpression(node.op, source, true);
       if (packed !== undefined) return packed;
+      if (node.op === "bitNot") return `(~${source})`;
       if (node.op === "negate") {
         return `(-${source})`;
       }
@@ -661,7 +702,16 @@ function nodeExpression(
         return `select(0.0, 1.0, n${String(node.left)} ${node.op} n${String(node.right)})`;
       const operator = BINARY_OPERATORS[node.op];
       const left = `n${String(node.left)}`;
-      const right = `n${String(node.right)}`;
+      let right = `n${String(node.right)}`;
+      const leftType = context.types[node.left],
+        rightType = context.types[node.right];
+      if (
+        isShaderIntegerType(leftType) &&
+        leftType.includes("vec") &&
+        (rightType === "uint" || rightType === "int")
+      ) {
+        right = `vec${leftType.at(-1)}${rightType[0]}(${right})`;
+      }
       return operator === undefined
         ? builtinCall(
             node.op,
@@ -1069,14 +1119,21 @@ fn matcapUv(position:vec3<f32>, normal:vec3<f32>, eye:vec3<f32>, inWorldSpace:bo
     code += `  output.${name} = ${name};\n`;
   }
   const offset = graph.positionOffset;
-  if (offset !== undefined || analysis.varyingSources.length) {
+  if (
+    graph.clipPosition !== undefined ||
+    offset !== undefined ||
+    analysis.varyingSources.length
+  ) {
     code += emitLocals(graph, context, analysis.offsetReachable, "vertex");
     for (const id of analysis.varyingSources)
       code += `  output.v_value${id} = n${id};\n`;
   }
   const displaced =
     offset === undefined ? "position" : `(position + n${String(offset)})`;
-  code += `  let clip = node.viewProjection * node.model * vec4<f32>(${displaced}, 1.0);\n`;
+  code +=
+    graph.clipPosition !== undefined
+      ? `  let clip = n${graph.clipPosition};\n`
+      : `  let clip = node.viewProjection * node.model * vec4<f32>(${displaced}, 1.0);\n`;
   code +=
     "  // WebGL clip depth [-w, w] onto WebGPU's [0, w]; see wgpu-unlit.ts.\n";
   code += `  output.position = vec4<f32>(clip.x, clip.y, ${forwardClipZ}, clip.w);\n`;

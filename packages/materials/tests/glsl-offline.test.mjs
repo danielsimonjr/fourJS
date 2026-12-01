@@ -240,6 +240,24 @@ it("retains vector hyperbolic operations in serialized graph data", () => {
   }
 });
 
+it("validates component writes with GLSL lane aliases, dimensions and mutability", () => {
+  const shader = (write) =>
+    transpileGlsl(
+      `vec4 shade(vec2 uv){vec3 c=vec3(uv,1.);const vec3 k=c;${write}return vec4(c,1.);}`,
+    );
+  for (const write of ["c.rg=c.gr;", "c.ts*=0.5;", "if(uv.x>.5){c.b+=c.g;}"])
+    expect(() => analyzeShaderGraph(shader(write))).not.toThrow();
+  for (const write of [
+    "c.rr=uv;",
+    "c.w=1.;",
+    "c.xr=uv;",
+    "c.x=uv;",
+    "c.xy=1.;",
+    "k.x=0.;",
+  ])
+    expect(() => shader(write)).toThrow();
+});
+
 it("lowers derivative, rounding, inverse-root and two-argument atan overloads", () => {
   for (const [expression, kind, op] of [
     ["dFdx(uv)", "unary", "dFdx"],
@@ -278,4 +296,16 @@ it("accepts scalar and vector GLSL faceforward and refraction", () => {
       expect(() => analyzeShaderGraph(graph)).not.toThrow();
     }
   }
+});
+
+it("bounds runtime loop guards and rejects disjunctions that bypass the static limit", () => {
+  const compile = (guard) =>
+    transpileGlsl(
+      `vec4 shade(vec2 uv){float sum=0.;for(int i=0;i<4 ${guard};++i){sum+=.25;}return vec4(sum);}`,
+    );
+  expect(() =>
+    analyzeShaderGraph(compile("&& float(i) < uv.x*4. && sum < uv.y")),
+  ).not.toThrow();
+  expect(() => compile("&& sum < uv.x || uv.y > 0.")).toThrow();
+  expect(() => compile("|| uv.y > 0.")).toThrow();
 });
