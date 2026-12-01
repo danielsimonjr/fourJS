@@ -127,7 +127,7 @@ async function probe(
           );
           out
             .element(instanceIndex)
-            .assign(texture3D(texture!).load(coord).level(uint(level)));
+            .assign(texture3D(texture).load(coord).level(uint(level)));
         })().compute(count);
         await renderer.compute(kernel);
         const values = new Float32Array(
