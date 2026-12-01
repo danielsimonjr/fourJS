@@ -198,3 +198,40 @@ it("preserves separately editable group scopes when static draws share materials
     optimizer.dispose();
   }
 });
+
+it("batches static groups by their inherited numeric priority, preserving different priorities", () => {
+  const scene = new Scene(),
+    high = new Group();
+  high.groupRenderOrder = 6;
+  const geometry = geom(),
+    material = new UnlitMaterial();
+  const mesh = () => new Mesh(geometry, material);
+  const first = mesh(),
+    second = mesh(),
+    third = mesh(),
+    fourth = mesh();
+  const inherited = new Group();
+  inherited.groupRenderOrder = undefined;
+  scene.add(
+    new Group().add(first),
+    new Group().add(second),
+    high.add(third, inherited.add(fourth)),
+  );
+  const optimizer = new SceneOptimizer(scene);
+  try {
+    optimizer.toBatchedMesh({ groupOrder: "static" });
+    expect(
+      optimizer.batches.map((batch) => [batch.parent, batch.instanceCount]),
+    ).toEqual([
+      [first, 2],
+      [third, 2],
+    ]);
+    expect(
+      buildRenderList(scene, []).map((item) => item.groupRenderOrder),
+    ).toEqual([0, 6]);
+  } finally {
+    optimizer.dispose();
+    geometry.dispose();
+    material.dispose();
+  }
+});

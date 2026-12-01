@@ -3310,6 +3310,9 @@ export function registerCubeBackgroundTest(): void {
       (gpu) => window.sceneOptimizerProbe(gpu),
       info.project.name === "webgpu",
     );
+    expect(f.liveDraws).toBe(4);
+    expect(f.liveDiff).toBe(0);
+    expect(f.instances).toBe(4);
     expect(f.groupedBefore).toBe(6);
     expect(f.groupedAfter).toBe(1);
     expect(f.groupedDiff).toBe(0);

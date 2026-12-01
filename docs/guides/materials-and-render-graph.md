@@ -165,6 +165,13 @@ A group order edit moves its descendants together on the next render, including
 geometry sections sharing a material. Camera layer masks filter individual draws.
 Group priorities apply across the shared render list for all views. Native scene files and Three ObjectLoader
 JSON preserve the distinction between inherited and explicit ordering.
+
+`SceneOptimizer.toBatchedMesh()` keeps independently editable groups in separate
+batches. For a rigid hierarchy whose group priorities stay fixed, call
+`toBatchedMesh({ groupOrder: "static" })` to combine draws from adjacent groups
+with the same effective priority. To change those priorities, dispose the
+optimizer’s batches, edit the groups and batch the scene again.
+
 §66's other two keys ship as separate, opt-in verbs, for the recorded reason
 that both permute co-planar draws a 2D scene depends on
 (`render-list.ts`): key 3 (pipeline/material grouping) is
