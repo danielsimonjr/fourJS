@@ -38,6 +38,12 @@ export class MapControls {
   enableZoom = true;
   /** Rotate around the target while no pointer gesture is active. */
   autoRotate = false;
+  /** Apply a fraction of accumulated angular and pan motion on each update. */
+  enableDamping = false;
+  dampingFactor = 0.05;
+  #yawDelta = 0;
+  #pitchDelta = 0;
+  readonly #panOffset = new Vector3();
   /** Revolutions per minute when auto-rotation is enabled. */
   autoRotateSpeed = 2;
   /** Center of the spherical region in which the target can move. */
@@ -124,8 +130,15 @@ export class MapControls {
   /** Advances idle rotation by elapsed seconds (one 60 Hz frame by default), constrains the target and applies the orbit. */
   update(deltaSeconds = 1 / 60) {
     if (this.autoRotate && this.#pointers.size === 0)
-      this.rig.yaw -=
+      this.#yawDelta -=
         ((2 * Math.PI) / 60) * this.autoRotateSpeed * deltaSeconds;
+    const fraction = this.enableDamping ? this.dampingFactor : 1;
+    this.rig.yaw += this.#yawDelta * fraction;
+    this.rig.pitch += this.#pitchDelta * fraction;
+    this.target.addScaled(this.#panOffset, fraction);
+    this.#yawDelta *= 1 - fraction;
+    this.#pitchDelta *= 1 - fraction;
+    this.#panOffset.scale(1 - fraction);
     if (this.minTargetRadius !== 0 || this.maxTargetRadius !== Infinity)
       this.target
         .sub(this.cursor)
@@ -201,8 +214,8 @@ export class MapControls {
     if (key.ctrlKey || key.metaKey || key.shiftKey) {
       const angle = (2 * Math.PI * this.keyRotateSpeed) / height;
       if (this.enableRotate) {
-        this.rig.yaw -= dx * angle;
-        this.rig.pitch += dy * angle;
+        this.#yawDelta -= dx * angle;
+        this.#pitchDelta += dy * angle;
       }
     } else if (this.enablePan)
       this.#pan(dx * this.keyPanSpeed, dy * this.keyPanSpeed, width, height);
@@ -221,11 +234,11 @@ export class MapControls {
     const right = this.#direction
       .setFromMatrixColumn(this.#matrix, 0)
       .normalize();
-    this.target.addScaled(right, -dx * sx);
+    this.#panOffset.addScaled(right, -dx * sx);
     if (this.screenSpacePanning)
       this.#origin.setFromMatrixColumn(this.#matrix, 1).normalize();
     else this.#origin.set(right.z, 0, -right.x);
-    this.target.addScaled(this.#origin, dy * sy);
+    this.#panOffset.addScaled(this.#origin, dy * sy);
   }
   #key = (event: Event) => {
     if ((event as Event & { key: string }).key === "Control")
@@ -339,14 +352,13 @@ export class MapControls {
       return;
     }
     if (mode === "rotate") {
-      this.rig.yaw -= ((2 * Math.PI * dx) / rect.height) * this.rotateSpeed;
-      this.rig.pitch += ((2 * Math.PI * dy) / rect.height) * this.rotateSpeed;
+      this.#yawDelta -= ((2 * Math.PI * dx) / rect.height) * this.rotateSpeed;
+      this.#pitchDelta += ((2 * Math.PI * dy) / rect.height) * this.rotateSpeed;
     } else if (mode === "zoom")
       this.#zoom(0.95 ** (-dy * 0.01 * this.zoomSpeed));
     else if (e.pointerType !== "touch" && !this.screenSpacePanning) {
       const hit = this.#ground(p);
-      if (hit && this.#anchor)
-        this.target.add(this.#direction.copy(this.#anchor).sub(hit));
+      if (hit && this.#anchor) this.#panOffset.copy(this.#anchor).sub(hit);
     } else {
       this.#pan(
         dx * this.panSpeed,
