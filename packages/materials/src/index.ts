@@ -72,6 +72,7 @@ export {
   ShaderExpression,
   ShaderVariable,
   ShaderGraphBuilder,
+  shaderTypeForWidth,
   ShaderGraphOutput,
 } from "./node-material-builder.js";
 export type {
@@ -144,7 +145,7 @@ export { MAX_STENCIL_VALUE, StencilState } from "./stencil-state.js";
 export type { ColorRGB, StandardMaterialOptions } from "./standard-material.js";
 export { ToonMaterial, type ToonMaterialOptions } from "./toon-material.js";
 export { StandardMaterial } from "./standard-material.js";
-export { integerSampleType } from "./texture.js";
+export { integerSampleType, shaderTextureValueType } from "./texture.js";
 export type {
   MaterialTexture,
   MaterialTextureFilter,
@@ -209,7 +210,11 @@ export {
   type PointMaterialOptions,
 } from "./point-material.js";
 
-export { overrideShaderInputs } from "./shader-input-overrides.js";
+export type { ShaderInputContext } from "./shader-input-overrides.js";
+export {
+  mergeShaderInputContexts,
+  overrideShaderInputs,
+} from "./shader-input-overrides.js";
 export { MaterialUniformGroup } from "./uniform-group.js";
 
 export {

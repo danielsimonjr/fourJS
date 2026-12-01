@@ -907,7 +907,7 @@ export class ShaderGraphBuilder {
         components = Array.from(value.elements);
       } else {
         components = "toArray" in value ? value.toArray() : [...value];
-        type ??= CONSTANT_TYPES.get(components.length);
+        type ??= shaderTypeForWidth(components.length);
       }
     }
     if (type === undefined)
@@ -1864,12 +1864,18 @@ export class ShaderGraphBuilder {
 
 /** Component count → constant type, for {@link ShaderGraphBuilder.constant}. */
 const CONSTANT_TYPES: ReadonlyMap<number, ShaderValueType> = new Map([
+  [1, "float"],
   [2, "vec2"],
   [3, "vec3"],
   [4, "vec4"],
   [9, "mat3"],
   [16, "mat4"],
 ]);
+
+/** Infers the unqualified float, vector or matrix type from a literal's component count. */
+export function shaderTypeForWidth(width: number): ShaderValueType | undefined {
+  return CONSTANT_TYPES.get(width);
+}
 
 /**
  * The `"surface"` builder whose output is a ready {@link NodeMaterial} —

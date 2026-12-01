@@ -72,6 +72,34 @@ export function registerPackedShaderTest() {
       expect(frame.actual, "fourJS offset " + offset).toEqual(expected);
     }
   });
+  test("named shader arguments and layered overrides match r187 across live uniform updates", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "shader-input-context-page.mjs",
+      "[data-shader-input-context='ready']",
+    );
+    const rows = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            shaderInputContextProbe(
+              gpu: boolean,
+              utilities: boolean,
+            ): Promise<
+              { actual: number[]; reference: number[]; expected: number[] }[]
+            >;
+          }
+        ).shaderInputContextProbe(gpu, true),
+      info.project.name === "webgpu",
+    );
+    expect(rows).toHaveLength(2);
+    for (const row of rows) {
+      expect(row.actual).toEqual(row.expected);
+      expect(row.reference).toEqual(row.expected);
+    }
+  });
   test("scoped texture coordinates and shader input overrides match five r187 context bindings", async ({
     page,
   }, info) => {

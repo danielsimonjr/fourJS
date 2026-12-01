@@ -11,6 +11,29 @@ import {
   type ShaderNodeId,
 } from "./shader-graph.js";
 
+/** Build-time switch values and replacements for node IDs in a saved shader graph. */
+export interface ShaderInputContext {
+  readonly defines?: Readonly<Record<string, boolean>>;
+  readonly overrides?: ReadonlyMap<ShaderNodeId, ShaderExpression>;
+}
+
+/** Merge nested input scopes. Inner switches and substitutions take precedence on matching keys. */
+export function mergeShaderInputContexts(
+  outer: ShaderInputContext,
+  inner: ShaderInputContext,
+): ShaderInputContext {
+  const overrides =
+    outer.overrides && inner.overrides && outer.overrides !== inner.overrides
+      ? new Map([...outer.overrides, ...inner.overrides])
+      : (inner.overrides ?? outer.overrides);
+  return {
+    ...(overrides && { overrides }),
+    ...((outer.defines || inner.defines) && {
+      defines: { ...outer.defines, ...inner.defines },
+    }),
+  };
+}
+
 /**
  * Instantiate one expression from a saved graph, replacing selected source nodes
  * with expressions from the destination builder. Replacements are simultaneous.
@@ -20,7 +43,7 @@ export function overrideShaderInputs(
   builder: ShaderGraphBuilder,
   graph: ShaderGraph,
   result: ShaderNodeId,
-  overrides: ReadonlyMap<ShaderNodeId, ShaderExpression>,
+  context: ReadonlyMap<ShaderNodeId, ShaderExpression> | ShaderInputContext,
 ): ShaderExpression {
   if (graph.domain !== builder.domain)
     throw new RangeError(
@@ -30,8 +53,12 @@ export function overrideShaderInputs(
   if (!Number.isInteger(result) || nodeTypes[result] === undefined)
     throw new RangeError("Shader override result must name an existing node.");
 
+  const scope = Symbol.iterator in context ? { overrides: context } : context;
+  const defines = scope.defines
+    ? { ...graph.defines, ...scope.defines }
+    : graph.defines;
   const values: ShaderExpression[] = [];
-  for (const [id, replacement] of overrides) {
+  for (const [id, replacement] of scope.overrides ?? []) {
     if (!Number.isInteger(id) || nodeTypes[id] === undefined)
       throw new RangeError(
         "Shader override target must name an existing node.",
@@ -49,7 +76,7 @@ export function overrideShaderInputs(
     if (!live.has(id) || values[id]) continue;
     const node = graph.nodes[id];
     if (node.kind === "select") {
-      live.add(resolveShaderSelect(node, graph.defines));
+      live.add(resolveShaderSelect(node, defines));
     } else {
       copies++;
       forEachShaderNodeReference(node, (input) => live.add(input));
@@ -63,7 +90,7 @@ export function overrideShaderInputs(
     const node = graph.nodes[id];
     values[id] =
       node.kind === "select"
-        ? values[resolveShaderSelect(node, graph.defines)]
+        ? values[resolveShaderSelect(node, defines)]
         : builder.inlineFunctionNode(node, values);
   }
   return values[result];

@@ -68,6 +68,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 - Author direct and indirect surface shading in linear light and optionally transform the combined radiance before adding emission. Custom graph models run on WebGL2 and WebGPU. [Materials guide](packages/materials/README.md)
 
+### 2026-12-01 — Shader authoring and diagnostic checksums
+
+- Shader functions accept named argument records and saved graph inputs can combine nested replacements. Literal and texture format queries report native shader types. Diagnostic checksums can mix text and numeric inputs. [Shader authoring guide](docs/guides/custom-shaders.md#inspecting-types-and-composing-calls)
+
 ### 2026-12-01 — Published TSL inventory
 
 - Added a source-family inventory for all 819 r187 TSL exports and a revision-selectable audit of their use in fourJS tests. [Inventory](docs/R187-TSL-ENTRYPOINT.md)
