@@ -13,10 +13,13 @@ if (!Number.isInteger(shard) || shard < 1 || shard > shardCount)
   );
 
 const cli = createRequire(import.meta.url).resolve("@playwright/test/cli");
+const inventoryEnv={...process.env};
+delete inventoryEnv.PLAYWRIGHT_JSON_OUTPUT_NAME;
 const inventory = spawnSync(
   process.execPath,
   [cli, "test", "--list", "--reporter=json"],
   {
+    env:inventoryEnv,
     encoding: "utf8",
     stdio: ["ignore", "pipe", "inherit"],
     maxBuffer: 32 * 1024 * 1024,
