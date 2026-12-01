@@ -10,6 +10,14 @@ export async function loadProbe(
   fixture: string,
   selector: string,
 ): Promise<void> {
+  if (
+    process.env["FOURJS_BUILT_BROWSER_PROBES"] === "1" &&
+    /-page\.(ts|mjs)$/.test(fixture)
+  ) {
+    await page.goto("/__probes/" + fixture + ".html");
+    await page.waitForSelector(selector, { state: "attached" });
+    return;
+  }
   const result = await build({
     logLevel: "error",
     build: {
