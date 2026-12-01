@@ -188,6 +188,7 @@ export {
   rotateShaderUv,
   rotateShaderPosition,
   spherizeShaderUv,
+  shaderCoordinateRandom,
   spriteSheetShaderUv,
   equirectShaderUv,
   equirectShaderDirection,
@@ -205,4 +206,6 @@ export {
   shaderScreenPositionFromClip,
   shaderScreenPosition,
   shaderViewPosition,
+  shaderNormalFromDepth,
+  shaderIsBackgroundDepth,
 } from "./shader-projection.js";

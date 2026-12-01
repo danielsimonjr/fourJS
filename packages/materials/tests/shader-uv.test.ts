@@ -4,6 +4,7 @@ import {
   interleavedGradientNoise,
   vogelDiskSample,
   rotateShaderUv,
+  shaderCoordinateRandom,
   rotateShaderPosition,
   spherizeShaderUv,
   spriteSheetShaderUv,
@@ -13,6 +14,7 @@ import {
 
 it("builds default UV and frame inputs and serializes atlas and panorama coordinates", () => {
   const b = new ShaderGraphBuilder("surface");
+  expect(b.typeOf(shaderCoordinateRandom(b.uv()))).toBe("float");
   const atlas = spriteSheetShaderUv(b, [4, 3]);
   const dir = equirectShaderDirection(b);
   b.output.color = b.vec4(atlas, equirectShaderUv(b, dir));

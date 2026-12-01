@@ -6,6 +6,7 @@ import {
   shaderSaturation,
   shaderVibrance,
   shaderHue,
+  shaderCoordinateRandom,
   shaderTriangleNoise3d,
   shaderPosterize,
   shaderCdl,
@@ -47,6 +48,40 @@ import {
 import * as THREE from "three/webgpu";
 import {
   debug,
+  abs,
+  sign,
+  negate,
+  round,
+  clamp,
+  saturate,
+  min,
+  max,
+  add,
+  sub,
+  mul,
+  div,
+  pow,
+  exp,
+  mod,
+  step,
+  stepElement,
+  smoothstep,
+  smoothstepElement,
+  dot,
+  cross,
+  distance,
+  length,
+  normalize,
+  reflect,
+  refract,
+  faceForward,
+  faceforward,
+  colorToDirection,
+  directionToColor,
+  dFdx,
+  dFdy,
+  fwidth,
+  rand,
   blendBurn,
   blendDodge,
   blendScreen,
@@ -180,6 +215,15 @@ async function probe(
     | "logical"
     | "reduction"
     | "relational"
+    | "signed-values"
+    | "bounds"
+    | "arithmetic"
+    | "powers-and-modulo"
+    | "derivatives"
+    | "direction-aliases"
+    | "thresholds"
+    | "vector-geometry"
+    | "normal-directions"
     | "triangle-noise"
     | "range"
     | "packing"
@@ -305,6 +349,93 @@ async function probe(
       gt.add(ge.mul(8)).div(64),
       eq.add(ne.mul(8)).div(64),
       vec3(a.lessThan(0)).dot(weights).div(8),
+    );
+  }
+  if (runtimeSelect === "signed-values") {
+    const x = uv().x.mul(1.5).sub(0.75).add(gate.mul(0.18));
+    mat.fragmentNode = vec4(
+      abs(x),
+      sign(x).mul(0.25).add(0.5),
+      negate(x).mul(0.25).add(0.5),
+      round(x.mul(2.25)).mul(0.2).add(0.5),
+    );
+  }
+  if (runtimeSelect === "bounds") {
+    const x = uv().x.mul(1.5).sub(0.75).add(gate.mul(0.18));
+    mat.fragmentNode = vec4(
+      clamp(x, 0.125, 0.75),
+      saturate(x),
+      min(x, 0.375).add(0.5),
+      max(x, -0.25).mul(0.5).add(0.5),
+    );
+  }
+  if (runtimeSelect === "arithmetic") {
+    const x = uv().x.mul(1.5).sub(0.75).add(gate.mul(0.18));
+    mat.fragmentNode = vec4(
+      add(x, 0.75),
+      sub(0.625, x),
+      mul(x, x),
+      div(0.25, x.add(1.5)),
+    );
+  }
+  if (runtimeSelect === "powers-and-modulo") {
+    const x = uv().x.mul(1.5).sub(0.75).add(gate.mul(0.18));
+    mat.fragmentNode = vec4(
+      pow(x.add(1), 2.5).mul(0.25),
+      exp(x).mul(0.4),
+      mod(x, 0.375).add(0.4),
+      mod(x, -0.625).add(0.75),
+    );
+  }
+  if (runtimeSelect === "derivatives") {
+    const v = uv()
+      .x.mul(uv().y)
+      .add(uv().x.mul(gate.mul(0.25)));
+    mat.fragmentNode = vec4(
+      dFdx(v).add(0.5),
+      dFdy(v).add(0.5),
+      fwidth(v),
+      rand(vec2(uv().x.sub(0.5), gate)),
+    );
+  }
+  if (runtimeSelect === "direction-aliases") {
+    const v = vec3(uv().x, gate.mul(0.25).add(0.5), 0.25);
+    mat.fragmentNode = vec4(
+      directionToColor(v).xy,
+      colorToDirection(v).x.mul(0.25).add(0.5),
+      faceforward(v, v, vec3(-1, 0, 0)).x,
+    );
+  }
+  if (runtimeSelect === "thresholds") {
+    const x = uv().x.mul(1.5).sub(0.75).add(gate.mul(0.18));
+    mat.fragmentNode = vec4(
+      step(0.25, x),
+      stepElement(x, -0.25),
+      smoothstep(-0.5, 0.625, x),
+      smoothstepElement(x, -0.625, 0.875),
+    );
+  }
+  if (runtimeSelect === "vector-geometry") {
+    const x = uv().x.mul(1.5).sub(0.75).add(gate.mul(0.18));
+    const v = vec3(x, 0.3, -0.7),
+      w = vec3(0.5, x, 0.25);
+    mat.fragmentNode = vec4(
+      dot(v, w).mul(0.25).add(0.5),
+      cross(v, w).x.mul(0.25).add(0.5),
+      distance(v, w).mul(0.4),
+      length(v).mul(0.5),
+    );
+  }
+  if (runtimeSelect === "normal-directions") {
+    const x = uv().x.mul(1.5).sub(0.75).add(gate.mul(0.18));
+    const v = vec3(x, 0.3, -0.7),
+      w = vec3(0.5, x, 0.25);
+    const n = w.normalize();
+    mat.fragmentNode = vec4(
+      normalize(v).x.mul(0.5).add(0.5),
+      reflect(v, n).z.mul(0.4).add(0.5),
+      refract(normalize(v), n, 0.67).y.mul(0.5).add(0.5),
+      faceForward(n, v, w).x.mul(0.5).add(0.5),
     );
   }
   if (runtimeSelect === "triangle-noise") {
@@ -706,6 +837,136 @@ async function probe(
           bits(">").add(bits(">=").multiply(8)).divide(64),
           bits("==").add(bits("!=").multiply(8)).divide(64),
           a.compareComponents("<", 0).dot([1, 2, 4]).divide(8),
+        );
+      }
+      if (runtimeSelect === "signed-values") {
+        const x = b
+          .uv()
+          .swizzle("x")
+          .multiply(1.5)
+          .subtract(0.75)
+          .add(b.uniform("gate", "float").multiply(0.18));
+        b.output.color = b.vec4(
+          x.abs(),
+          b.unary("sign", x).multiply(0.25).add(0.5),
+          x.negate().multiply(0.25).add(0.5),
+          b.unary("round", x.multiply(2.25)).multiply(0.2).add(0.5),
+        );
+      }
+      if (runtimeSelect === "bounds") {
+        const x = b
+          .uv()
+          .swizzle("x")
+          .multiply(1.5)
+          .subtract(0.75)
+          .add(b.uniform("gate", "float").multiply(0.18));
+        b.output.color = b.vec4(
+          x.clamp(0.125, 0.75),
+          x.saturate(),
+          x.min(0.375).add(0.5),
+          x.max(-0.25).multiply(0.5).add(0.5),
+        );
+      }
+      if (runtimeSelect === "arithmetic") {
+        const x = b
+          .uv()
+          .swizzle("x")
+          .multiply(1.5)
+          .subtract(0.75)
+          .add(b.uniform("gate", "float").multiply(0.18));
+        b.output.color = b.vec4(
+          x.add(0.75),
+          b.constant(0.625).subtract(x),
+          x.multiply(x),
+          b.constant(0.25).divide(x.add(1.5)),
+        );
+      }
+      if (runtimeSelect === "powers-and-modulo") {
+        const x = b
+          .uv()
+          .swizzle("x")
+          .multiply(1.5)
+          .subtract(0.75)
+          .add(b.uniform("gate", "float").multiply(0.18));
+        b.output.color = b.vec4(
+          x.add(1).pow(2.5).multiply(0.25),
+          b.unary("exp", x).multiply(0.4),
+          x.mod(0.375).add(0.4),
+          x.mod(-0.625).add(0.75),
+        );
+      }
+      if (runtimeSelect === "derivatives") {
+        const uv = b.uv(),
+          x = uv.swizzle("x"),
+          v = x
+            .multiply(uv.swizzle("y"))
+            .add(x.multiply(b.uniform("gate", "float").multiply(0.25)));
+        b.output.color = b.vec4(
+          v.dFdx().add(0.5),
+          v.dFdy().add(0.5),
+          v.fwidth(),
+          shaderCoordinateRandom(
+            b.vec2(x.subtract(0.5), b.uniform("gate", "float")),
+          ),
+        );
+      }
+      if (runtimeSelect === "direction-aliases") {
+        const v = b.vec3(
+          b.uv().swizzle("x"),
+          b.uniform("gate", "float").multiply(0.25).add(0.5),
+          0.25,
+        );
+        b.output.color = b.vec4(
+          v.packNormalToRGB().swizzle("xy"),
+          v.unpackRGBToNormal().swizzle("x").multiply(0.25).add(0.5),
+          v.faceForward(v, [-1, 0, 0]).swizzle("x"),
+        );
+      }
+      if (runtimeSelect === "thresholds") {
+        const x = b
+          .uv()
+          .swizzle("x")
+          .multiply(1.5)
+          .subtract(0.75)
+          .add(b.uniform("gate", "float").multiply(0.18));
+        b.output.color = b.vec4(
+          b.constant(0.25).step(x),
+          b.constant(-0.25).step(x),
+          x.smoothstep(-0.5, 0.625),
+          x.smoothstep(-0.625, 0.875),
+        );
+      }
+      if (runtimeSelect === "vector-geometry") {
+        const x = b
+          .uv()
+          .swizzle("x")
+          .multiply(1.5)
+          .subtract(0.75)
+          .add(b.uniform("gate", "float").multiply(0.18));
+        const v = b.vec3(x, 0.3, -0.7),
+          w = b.vec3(0.5, x, 0.25);
+        b.output.color = b.vec4(
+          v.dot(w).multiply(0.25).add(0.5),
+          v.cross(w).swizzle("x").multiply(0.25).add(0.5),
+          v.distance(w).multiply(0.4),
+          v.length().multiply(0.5),
+        );
+      }
+      if (runtimeSelect === "normal-directions") {
+        const x = b
+          .uv()
+          .swizzle("x")
+          .multiply(1.5)
+          .subtract(0.75)
+          .add(b.uniform("gate", "float").multiply(0.18));
+        const v = b.vec3(x, 0.3, -0.7),
+          w = b.vec3(0.5, x, 0.25);
+        const n = w.normalize();
+        b.output.color = b.vec4(
+          v.normalize().swizzle("x").multiply(0.5).add(0.5),
+          v.reflect(n).swizzle("z").multiply(0.4).add(0.5),
+          v.normalize().refract(n, 0.67).swizzle("y").multiply(0.5).add(0.5),
+          n.faceForward(v, w).swizzle("x").multiply(0.5).add(0.5),
         );
       }
       if (runtimeSelect === "triangle-noise") {
