@@ -111,15 +111,22 @@ it("resolves a named image graph to a native texture, constant tint and secondar
     expect(slot).toBe("map");
     return tex;
   });
+  if (material.kind !== "standard")
+    throw new Error("Expected a standard material for a simple image tint.");
   expect(material.map).toBe(tex);
   expect([...material.baseColor].slice(0, 3)).toEqual([0.2, 0.4, 0.6]);
   expect(material.textureTransformRows?.[3]).toBe(1);
   for (const bad of [
     xml.replace('value="1"', 'value="2"'),
     xml.replace('value="red.png"', 'value=""'),
-    xml.replace("<multiply", "<add").replace("</multiply", "</add"),
   ])
     await expect(load(bad)).rejects.toThrow();
+  const arithmetic = (
+    await load(xml.replace("<multiply", "<add").replace("</multiply", "</add"))
+  ).materials[0];
+  expect(() => instantiateMaterialXSurface(arithmetic, () => tex)).toThrow(
+    /unlit/,
+  );
   material.dispose();
   tex.dispose();
 });
@@ -133,4 +140,117 @@ it("premultiplies MaterialX unlit emission independently from transmitted backgr
   expect(material.transparent).toBe(true);
   expect(material.blendMode).toBe("premultiplied");
   expect(material.baseColor).toEqual([0.25, 0.5, 0.75, 0.375]);
+});
+
+it("builds validated per-fragment graph operations with shared samplers and independent UV sets", async () => {
+  const texture = new Texture({ width: 2, height: 1 });
+  const images =
+    '<texcoord name="uvB" type="vector2"><input name="index" type="integer" value="1"/></texcoord>' +
+    '<image name="a" type="color3"><input name="file" value="a.png"/></image><image name="b" type="color3"><input name="file" value="b.png"/><input name="texcoord" nodename="uvB"/></image>';
+  const link = (name: string, node: string, output = "") =>
+    `<input name="${name}" nodename="${node}"${output ? ' output="' + output + '"' : ""}/>`;
+  const scalar = '<input name="in2" value=".5"/>';
+  async function surface(nodes: string, input: string) {
+    const xml =
+      "<materialx>" +
+      images +
+      nodes +
+      '<surface_unlit name="shader">' +
+      input +
+      '</surface_unlit><surfacematerial name="m"><input name="surfaceshader" nodename="shader"/></surfacematerial></materialx>';
+    return (await createMaterialXLoader().load(new Response(xml), "model.mtlx"))
+      .materials[0];
+  }
+  try {
+    for (const [name, ports, output] of [
+      ...[
+        "add",
+        "subtract",
+        "multiply",
+        "divide",
+        "min",
+        "max",
+        "power",
+        "crossproduct",
+      ].map((op) => [
+        op,
+        link("in1", "a") + link("in2", "b"),
+        "emission_color",
+      ]),
+      ["dotproduct", link("in1", "a") + link("in2", "b"), "emission"],
+      ["distance", link("in1", "a"), "emission"],
+      ["magnitude", link("in", "a"), "emission"],
+      ["normalize", link("in", "a"), "emission_color"],
+      [
+        "mix",
+        link("fg", "a") + link("bg", "b") + link("mix", "a"),
+        "emission_color",
+      ],
+      ["add", link("in1", "a") + scalar, "emission_color"],
+    ]) {
+      const src = await surface(
+        `<${name} name="op">${ports}</${name}>`,
+        link(output, "op"),
+      );
+      const binding = src.expressions?.get(output);
+      expect(binding).toMatchObject({ kind: "math", operator: name });
+      const seen: number[] = [];
+      const result = instantiateMaterialXSurface(src, (image) => {
+        seen.push(image.texCoord);
+        return texture;
+      });
+      try {
+        if (result.kind !== "node")
+          throw new Error("Expected a sampled node material");
+        expect(
+          result.graph.nodes.filter((n) => n.kind === "texture"),
+        ).toHaveLength(ports.includes('nodename="b"') ? 2 : 1);
+        expect(seen.sort()).toEqual(
+          ports.includes('nodename="b"') ? [0, 1] : [0],
+        );
+      } finally {
+        result.dispose();
+      }
+    }
+    const split =
+      '<separate3 name="channels" type="multioutput">' +
+      link("in", "a") +
+      "</separate3>";
+    const pack =
+      '<combine2 name="pack" type="vector2">' +
+      link("in1", "channels", "outb") +
+      link("in2", "a", "outg") +
+      "</combine2>";
+    const index =
+      '<extract name="index" type="float">' +
+      link("in", "pack") +
+      '<input name="index" value="1"/></extract>';
+    const src = await surface(split + pack + index, link("opacity", "index"));
+    expect(() => instantiateMaterialXSurface(src)).toThrow(/image resolver/);
+    expect(() => instantiateMaterialXSurface(src, () => null)).toThrow(
+      /Missing MaterialX image/,
+    );
+    const result = instantiateMaterialXSurface(src, () => texture);
+    try {
+      if (result.kind !== "node")
+        throw new Error("Expected a sampled node material");
+      expect(result.transparent).toBe(true);
+      expect(
+        result.graph.nodes.filter((n) => n.kind === "texture"),
+      ).toHaveLength(1);
+    } finally {
+      result.dispose();
+    }
+    await expect(
+      surface(
+        '<extract name="bad">' +
+          link("in", "a") +
+          link("index", "a", "outr") +
+          "</extract>",
+        link("opacity", "bad"),
+      ),
+    ).rejects.toThrow(/constant index/);
+  } finally {
+    texture.dispose();
+  }
 });

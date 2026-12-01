@@ -19,6 +19,12 @@ For `open_pbr_surface`, the importer converts thin-film micrometers to nanometer
 normalizes coat reflectance and preserves thin-walled transmission. For
 `gltf_pbr`, it applies glTF metallic defaults and opaque, masked or blended alpha.
 
+Pass an image resolver to `instantiateMaterialXSurface(surface, resolveImage)`
+to sample multiple 2D images within a `surface_unlit` graph. The importer returns
+a `NodeMaterial` for sampled arithmetic, vector operations and channel routing.
+Register `registerNodeMaterialPipeline()` for WebGL or
+`registerWebgpuNodeMaterialPipeline()` for WebGPU before drawing these graphs.
+
 Use `createGroundedSkybox(panorama, height, radius)` to surround a scene with a ground-projected photograph. Set the returned mesh's Y position to the photograph's capture height to place its ground at Y=0. The camera can move inside the mesh. Dispose its geometry and material when removing it. The supplied 2D panorama stays caller-owned.
 
 ## Interactive sculpting
@@ -321,6 +327,8 @@ For USDZ intended for Apple Quick Look, pass `quickLookCompatible: true` to `exp
 The glTF exporters accept `maxTextureSize` to cap embedded PNG width and height independently. Oversized images use nearest texel sampling across the full source. The default retains their original dimensions.
 
 Use `exportMeshSceneGltfAsync` or `exportMeshSceneGlbAsync` when texture or material extension writers need to await resource conversion. The async exporters also await lifecycle callbacks and propagate rejected conversions.
+
+To export a live 2D block-compressed texture, pass `decompressTexture(source, maxTextureSize)` to an async exporter with `materials: true`. Return `{ width, height, data }` or a promise for it. The bytes must be tightly packed RGBA8 in the source texture’s color space, with row zero at the bottom. The callback may resize the image. The writer applies its configured size limit, retains the source sampler and material transform, and converts the source once across all emitted bindings in that export.
 
 Use `exportMeshSceneGltf(root, options)` for a standalone JSON file. Its embedded buffer URI carries mesh, animation and image bytes. Both exporters accept `includeCustomExtensions: true` to write application-defined node extensions from `node.metadata.gltfExtensions`. For example, `{ VENDOR_sensor: { unit: "Pa" } }` adds a sensor extension and declares it in `extensionsUsed`. Imported optional node extensions are available in the same metadata field, with an independent copy for each scene instance. Applications must update any extension-specific resource indices when changing the exported scene.
 

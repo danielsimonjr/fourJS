@@ -3,6 +3,57 @@ import { loadProbe } from "./cube-background-check.js";
 
 /** Compare live material factors, channel maps, transformed UVs and evaluated shading normals against r187. */
 export function registerMaterialPropertiesTest(): void {
+  test("physical roughness and anisotropy follow geometry derivatives and mapped tangent frames", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "physical-material-frame-page.mjs",
+      "[data-physical-frame='ready']",
+    );
+    const rows = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            physicalFrameProbe(gpu: boolean): Promise<
+              {
+                profile: string;
+                name: string;
+                phase: number;
+                actual: number[];
+                expected: number[];
+              }[]
+            >;
+          }
+        ).physicalFrameProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(rows).toHaveLength(144);
+    for (const row of rows)
+      expect(row.actual, [row.profile, row.name, row.phase].join(" ")).toEqual(
+        row.expected,
+      );
+    function reference(profile: string, name: string, phase: number) {
+      return rows.find(
+        (r) => r.profile === profile && r.name === name && r.phase === phase,
+      )!.expected;
+    }
+    expect(reference("curved", "roughness", 0)).not.toEqual(
+      reference("plane", "roughness", 0),
+    );
+    expect(reference("authored", "anisotropyT", 1)).not.toEqual(
+      reference("curved", "anisotropyT", 1),
+    );
+    expect(reference("mirrored", "anisotropyB", 2)).not.toEqual(
+      reference("curved", "anisotropyB", 2),
+    );
+    expect(reference("plane", "alphaT", 0)).not.toEqual(
+      reference("plane", "alphaT", 3),
+    );
+    expect(reference("plane", "clearcoatRoughness", 0)).toEqual(
+      reference("missing", "clearcoatRoughness", 0),
+    );
+  });
   test("physical shading terms match r187 after material setup and texture replacement", async ({
     page,
   }, info) => {

@@ -15,7 +15,9 @@ Use `combine2`, `combine3` and `combine4` to pack components, and `extract` to r
 
 MaterialX image nodes retain the resolved image URL, declared color space and
 primary or secondary texture coordinates. A constant factor can tint an image
-inside a named node graph.
+inside a named node graph. `surface.expressions` retains sampled arithmetic,
+vector operations and channel routing as a typed graph. Shared inputs reference
+the same image descriptor.
 
 ## HDR JPEG XL
 
