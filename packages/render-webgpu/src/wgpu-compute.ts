@@ -85,6 +85,7 @@ import {
   type GpuBindGroupLayout,
   type GpuCommandEncoder,
   type GpuComputePipeline,
+  type GpuComputePipelineDescriptor,
   type GpuDevice,
   type GpuPipelineLayout,
   type GpuShaderModule,
@@ -428,6 +429,9 @@ export class WgpuComputeCache {
   /** Pipelines by `pattern|entryPoint|source`. */
   readonly #pipelines = new Map<string, GpuComputePipeline>();
 
+  /** In-flight precompilations, shared by callers preparing the same kernel. */
+  readonly #pending = new Map<string, Promise<void>>();
+
   #disposed = false;
 
   constructor(device: GpuDevice) {
@@ -488,6 +492,46 @@ export class WgpuComputeCache {
     createPipeline: NonNullable<GpuDevice["createComputePipeline"]>,
   ): void {
     const device = this.#device;
+    const { grid, bindings, pattern } = this.#resolve(pass);
+    const bindGroupLayout = this.#acquireBindGroupLayout(pattern);
+    const pipeline = this.#acquirePipeline(
+      createPipeline,
+      pattern,
+      pass.entryPoint ?? COMPUTE_ENTRY_POINT,
+      pass.shader,
+    );
+
+    const computePass = beginPass({
+      label: `fourJS:compute:${pass.label ?? "pass"}`,
+    });
+    computePass.setPipeline(pipeline);
+    // `null` exactly for a binding-less kernel — the layout and the bindings
+    // array empty out together, so one comparison serves both.
+    if (bindGroupLayout !== null) {
+      computePass.setBindGroup(
+        0,
+        device.createBindGroup({
+          label: `fourJS:compute:${pass.label ?? "pass"}`,
+          layout: bindGroupLayout,
+          entries: bindings.map((binding, index) => ({
+            binding: index,
+            resource: {
+              buffer: binding.buffer.buffer,
+              offset: 0,
+              size: binding.buffer.byteLength,
+            },
+          })),
+        }),
+      );
+    }
+    if ("buffer" in grid)
+      computePass.dispatchWorkgroupsIndirect(grid.buffer, grid.byteOffset);
+    else computePass.dispatchWorkgroups(...grid);
+    computePass.end();
+  }
+
+  #resolve(pass: ComputePassDescriptor) {
+    const device = this.#device;
     const grid = resolveDispatchGrid(device, pass);
     const bindings: ResolvedBinding[] = pass.bindings.map((entry) => {
       const bare = (entry as Partial<ComputeBuffer>).isComputeBuffer === true;
@@ -532,41 +576,52 @@ export class WgpuComputeCache {
     const pattern = bindings
       .map((binding) => (binding.access === "read-only" ? "r" : "w"))
       .join("");
-    const bindGroupLayout = this.#acquireBindGroupLayout(pattern);
-    const pipeline = this.#acquirePipeline(
-      createPipeline,
-      pattern,
-      pass.entryPoint ?? COMPUTE_ENTRY_POINT,
-      pass.shader,
-    );
+    return { grid, bindings, pattern };
+  }
 
-    const computePass = beginPass({
-      label: `fourJS:compute:${pass.label ?? "pass"}`,
-    });
-    computePass.setPipeline(pipeline);
-    // `null` exactly for a binding-less kernel — the layout and the bindings
-    // array empty out together, so one comparison serves both.
-    if (bindGroupLayout !== null) {
-      computePass.setBindGroup(
-        0,
-        device.createBindGroup({
-          label: `fourJS:compute:${pass.label ?? "pass"}`,
-          layout: bindGroupLayout,
-          entries: bindings.map((binding, index) => ({
-            binding: index,
-            resource: {
-              buffer: binding.buffer.buffer,
-              offset: 0,
-              size: binding.buffer.byteLength,
-            },
-          })),
-        }),
+  /** Compiles a descriptor without dispatching. Simultaneous requests for the same layout and kernel share the result. */
+  async prepare(pass: ComputePassDescriptor): Promise<void> {
+    if (this.#disposed)
+      refuse("Cannot prepare a compute kernel on a released device.", {
+        label: pass.label,
+      });
+    const { pattern } = this.#resolve(pass);
+    const entry = pass.entryPoint ?? COMPUTE_ENTRY_POINT;
+    const key = this.#pipelineKey(pattern, entry, pass.shader);
+    if (this.#pipelines.has(key)) return;
+    const existing = this.#pending.get(key);
+    if (existing) return existing;
+    const device = this.#device;
+    if (device.createComputePipelineAsync === undefined) {
+      if (device.createComputePipeline === undefined)
+        throw new FourError(
+          "UNSUPPORTED_GPU_FEATURE",
+          "The device cannot compile compute pipelines.",
+        );
+      this.#acquirePipeline(
+        device.createComputePipeline.bind(device),
+        pattern,
+        entry,
+        pass.shader,
       );
+      return;
     }
-    if ("buffer" in grid)
-      computePass.dispatchWorkgroupsIndirect(grid.buffer, grid.byteOffset);
-    else computePass.dispatchWorkgroups(...grid);
-    computePass.end();
+    const pending = device
+      .createComputePipelineAsync(
+        this.#pipelineDescriptor(pattern, entry, pass.shader),
+      )
+      .then((pipeline) => {
+        if (this.#disposed)
+          refuse("Device was released during compute preparation.", {
+            label: pass.label,
+          });
+        if (!this.#pipelines.has(key)) this.#pipelines.set(key, pipeline);
+      })
+      .finally(() => {
+        this.#pending.delete(key);
+      });
+    this.#pending.set(key, pending);
+    return pending;
   }
 
   /**
@@ -580,6 +635,7 @@ export class WgpuComputeCache {
     this.#pipelineLayouts.clear();
     this.#modules.clear();
     this.#pipelines.clear();
+    this.#pending.clear();
   }
 
   /** The pipeline for (`pattern`, `entryPoint`, `source`), created on first use. */
@@ -589,11 +645,27 @@ export class WgpuComputeCache {
     entryPoint: string,
     source: string,
   ): GpuComputePipeline {
-    const key = `${pattern}|${entryPoint}|${source}`;
+    const key = this.#pipelineKey(pattern, entryPoint, source);
     const existing = this.#pipelines.get(key);
     if (existing !== undefined) {
       return existing;
     }
+    const pipeline = createComputePipeline(
+      this.#pipelineDescriptor(pattern, entryPoint, source),
+    );
+    this.#pipelines.set(key, pipeline);
+    return pipeline;
+  }
+
+  #pipelineKey(pattern: string, entryPoint: string, source: string): string {
+    return `${pattern}|${entryPoint}|${source}`;
+  }
+
+  #pipelineDescriptor(
+    pattern: string,
+    entryPoint: string,
+    source: string,
+  ): GpuComputePipelineDescriptor {
     let module = this.#modules.get(source);
     if (module === undefined) {
       module = this.#device.createShaderModule({
@@ -602,13 +674,11 @@ export class WgpuComputeCache {
       });
       this.#modules.set(source, module);
     }
-    const pipeline = createComputePipeline({
+    return {
       label: `fourJS:compute:${entryPoint}`,
       layout: this.#acquirePipelineLayout(pattern),
       compute: { module, entryPoint },
-    });
-    this.#pipelines.set(key, pipeline);
-    return pipeline;
+    };
   }
 
   /**

@@ -292,3 +292,43 @@ test("synchronizes workgroup data and signed and unsigned storage atomics like r
     })),
   );
 });
+
+test("precompiles compute pipelines with progress before dispatch like r187", async ({
+  page,
+}) => {
+  await loadProbe(
+    page,
+    "prepare-compute-page.mjs",
+    "[data-prepare-compute='ready']",
+  );
+  const value = await page.evaluate(() =>
+    (
+      window as unknown as {
+        prepareComputeProbe(): Promise<{
+          frames: { native: number[]; ref: number[] }[];
+          events: number[][];
+          refEvents: number[][];
+          rejected: boolean;
+        }>;
+      }
+    ).prepareComputeProbe(),
+  );
+  const initial = [7, 11, 23, 31],
+    after = initial.map((n) => (n + 3) * 2 + 3);
+  expect(value.frames).toEqual(
+    [initial, after, after, after.map((n) => n * 2)].map((row) => ({
+      native: row,
+      ref: row,
+    })),
+  );
+  expect(value.events).toEqual([
+    [1, 3],
+    [2, 3],
+    [3, 3],
+    [1, 3],
+    [2, 3],
+    [3, 3],
+  ]);
+  expect(value.refEvents).toEqual(value.events);
+  expect(value.rejected).toBe(true);
+});

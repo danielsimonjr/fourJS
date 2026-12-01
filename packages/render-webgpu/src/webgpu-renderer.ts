@@ -3609,6 +3609,29 @@ export class WebgpuRenderer implements Renderer {
     }
   }
 
+  /** Precompiles compute kernels without submitting work. Progress counts completed descriptors, including cached kernels. */
+  async prepareCompute(
+    passes: readonly ComputePassDescriptor[],
+    onProgress?: (completed: number, total: number) => void,
+  ): Promise<void> {
+    const device = this.#computeDevice("prepareCompute");
+    const cache = (this.#compute ??= new WgpuComputeCache(device));
+    // Limit simultaneous driver requests for long lists.
+    const descriptors = [...passes];
+    const concurrency = 8;
+    let completed = 0;
+    for (let start = 0; start < descriptors.length; start += concurrency) {
+      const results = await Promise.allSettled(
+        descriptors.slice(start, start + concurrency).map(async (pass) => {
+          await cache.prepare(pass);
+          onProgress?.(++completed, descriptors.length);
+        }),
+      );
+      for (const result of results)
+        if (result.status === "rejected") throw result.reason;
+    }
+  }
+
   /**
    * Reads a compute buffer back as a tightly packed `ArrayBuffer` (§82) —
    * `copyBufferToBuffer` + `mapAsync`, `readPixels`' honestly-asynchronous
