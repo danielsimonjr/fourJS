@@ -904,9 +904,7 @@ export function registerCubeBackgroundTest(): void {
       (gpu) =>
         (
           window as unknown as {
-            billboardProbe: (
-              gpu: boolean,
-            ) => Promise<
+            billboardProbe: (gpu: boolean) => Promise<
               {
                 ortho: boolean;
                 pixels: number;
