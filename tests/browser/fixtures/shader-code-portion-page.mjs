@@ -13,7 +13,7 @@ import {
   createFullscreenViewport,
 } from "@fourjs/scene";
 import * as T from "three/webgpu";
-import { glsl, glslFn, uv, wgsl, wgslFn } from "three/tsl";
+import { glsl, glslFn, uniform, uv, wgsl, wgslFn } from "three/tsl";
 
 window.shaderCodePortionProbe = async (gpu, cases) => {
   registerNodeMaterialPipeline();
@@ -45,38 +45,46 @@ window.shaderCodePortionProbe = async (gpu, cases) => {
       input,
     );
     const frames = [];
-    for (const { graph, helper, entry } of cases) {
-      native.renderEffect({
-        kind: "effect",
-        source: input.colorTexture,
-        target,
-        effect: { kind: "graph", graph },
-      });
+    for (const { graph, helper, entry, limits } of cases) {
       const portion = gpu ? wgsl(helper) : glsl(helper);
       const shade = gpu ? wgslFn(entry, [portion]) : glslFn(entry, [portion]);
-      material.fragmentNode = shade(uv());
+      const limit = uniform(0);
+      material.fragmentNode = limits ? shade(uv(), limit) : shade(uv());
       material.needsUpdate = true;
       builders.length = 0;
-      reference.setRenderTarget(rt);
-      reference.render(scene, camera);
-      const actual = Array.from(
-        new Uint8Array(await native.readPixels(target)),
-      );
-      const expected = Array.from(
-        (await reference.readRenderTargetPixelsAsync(rt, 0, 0, 4, 1)).slice(
-          0,
-          16,
-        ),
-      );
-      const emitted = builders.some((builder) =>
-        builder.codes.fragment?.some(
-          (record) =>
-            record instanceof T.NodeCode &&
-            record.code === helper &&
-            builder.fragmentShader.includes(record.code),
-        ),
-      );
-      frames.push({ actual, expected, emitted });
+      for (const value of limits ?? [0]) {
+        limit.value = value;
+        native.renderEffect({
+          kind: "effect",
+          source: input.colorTexture,
+          target,
+          effect: {
+            kind: "graph",
+            graph,
+            uniforms: limits ? { limit: value } : undefined,
+          },
+        });
+        reference.setRenderTarget(rt);
+        reference.render(scene, camera);
+        const actual = Array.from(
+          new Uint8Array(await native.readPixels(target)),
+        );
+        const expected = Array.from(
+          (await reference.readRenderTargetPixelsAsync(rt, 0, 0, 4, 1)).slice(
+            0,
+            16,
+          ),
+        );
+        const emitted = builders.some((builder) =>
+          builder.codes.fragment?.some(
+            (record) =>
+              record instanceof T.NodeCode &&
+              record.code === helper &&
+              builder.fragmentShader.includes(record.code),
+          ),
+        );
+        frames.push({ actual, expected, emitted });
+      }
     }
     return frames;
   } finally {

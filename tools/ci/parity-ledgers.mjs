@@ -5,7 +5,17 @@ import { resolve, dirname, relative, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 
 // Protect the complete reproduction section in each inventory, including its counting rules.
+const publicTslInventory = "docs/R187-TSL-ENTRYPOINT.md";
+const methodInventory = "docs/R187-METHOD-EVIDENCE.md";
 const reproductions = new Map([
+  [
+    methodInventory,
+    /^## Reproduce the index\n\n[^\n]+\n\n```sh\n[\s\S]*?^```\n\n[^\n]+$/m,
+  ],
+  [
+    publicTslInventory,
+    /^## Reproduce\n\n[^\n]+\n\n```sh\n[\s\S]*?^```\n\n[^\n]+$/m,
+  ],
   [
     "docs/R187-TSL-MATH-UTILITIES.md",
     /^## Reproduce the denominator\n\n[^\n]+\n\n```js\n[\s\S]*?^```$/m,
@@ -26,12 +36,14 @@ const unfamiliarMarkdown =
 const ledgers = new Set(
   [
     "EXPORTERS",
+    "METHOD-EVIDENCE",
     "PARITY-STATUS",
     "POSTPROCESSING",
     "SHADER-ADDONS",
     "TEXTURES",
     "TSL-COMPUTE",
     "TSL-CORE",
+    "TSL-ENTRYPOINT",
     "TSL-ACCESSORS",
     "TSL-MATH-UTILITIES",
   ].map((name) => `docs/R187-${name}.md`),
@@ -60,7 +72,11 @@ export function proseLedgerPaths(raw, read) {
       if (
         !before.eligible ||
         !after.eligible ||
-        before.program !== after.program
+        before.program !== after.program ||
+        ((path === publicTslInventory || path === methodInventory) &&
+          !revisions.every((text) =>
+            plainInventoryEvidence(text.replace(reproduction, ""), path),
+          ))
       )
         return [];
     } else if (revisions.some((text) => unfamiliarMarkdown.test(text)))
@@ -68,6 +84,19 @@ export function proseLedgerPaths(raw, read) {
     paths.push(path);
   }
   return paths;
+}
+
+/** Outside the pinned shell instructions, this inventory uses inline names and paths only. */
+function plainInventoryEvidence(prose, path) {
+  return (
+    !/^\s*>/m.test(prose) &&
+    [...prose.matchAll(/`([^`\n]*)`/g)].every(
+      ([, span]) =>
+        /^[a-zA-Z0-9_$./-]+$/.test(span) ||
+        (path === publicTslInventory && span === "entry namespace") ||
+        (path === methodInventory && span === "new CircleGeometry(…)"),
+    )
+  );
 }
 
 /** Recognizes the inventory's prose, immutable program and simple local reference syntax. */

@@ -2031,6 +2031,87 @@ export function registerCubeBackgroundTest(): void {
       0, 191, 191, 0,
     ]);
   });
+  test("clamped uniform loop bounds agree with r187 and per-pixel CPU iteration", async ({
+    page,
+  }, info) => {
+    const local = (name: string) =>
+      fileURLToPath(new URL(name, import.meta.url));
+    const input = local("./transpiler-capped-bound.glsl");
+    const compile = (script: string) =>
+      execFileSync(process.execPath, [local(script), input], {
+        encoding: "utf8",
+      });
+    const gpu = info.project.name === "webgpu";
+    const graph = JSON.parse(
+      compile("../../../tools/transpile-glsl.mjs"),
+    ) as ShaderGraph;
+    const code = gpu
+      ? compile("./reference-glsl-wgsl.mjs")
+      : readFileSync(input, "utf8");
+    const first = code.indexOf(gpu ? "const MAX_TAPS" : "const int MAX_TAPS"),
+      entryStart = code.indexOf(gpu ? "fn march(" : "vec4 march("),
+      end = code.indexOf(gpu ? "fn shade(" : "vec4 shade(");
+    expect(first).toBeGreaterThanOrEqual(0);
+    expect(entryStart).toBeGreaterThan(first);
+    expect(end).toBeGreaterThan(entryStart);
+    const limits = [-3, 0, 0.5, 2, 4.25, 6, 15, 0.5];
+    const cases = [
+      {
+        graph,
+        helper: code.slice(first, entryStart),
+        entry: code.slice(entryStart, end),
+        limits,
+      },
+    ];
+    await loadProbe(
+      page,
+      "shader-code-portion-page.mjs",
+      "[data-shader-code-portion='ready']",
+    );
+    const frames = await page.evaluate(
+      ([gpu, cases]) =>
+        (
+          window as unknown as {
+            shaderCodePortionProbe(
+              gpu: boolean,
+              cases: {
+                graph: ShaderGraph;
+                helper: string;
+                entry: string;
+                limits: number[];
+              }[],
+            ): Promise<
+              { actual: number[]; expected: number[]; emitted: boolean }[]
+            >;
+          }
+        ).shaderCodePortionProbe(gpu, cases),
+      [gpu, cases] as const,
+    );
+    expect(frames).toHaveLength(limits.length);
+    for (const [index, frame] of frames.entries()) {
+      const limit = limits[index];
+      const expected = [0.125, 0.375, 0.625, 0.875].flatMap((u) => {
+        let remaining = limit + u * 2,
+          total = 0,
+          down = 0,
+          stride = 0;
+        for (let i = 0; i < Math.min(remaining, 6); i++) {
+          total++;
+          remaining -= 0.5;
+        }
+        for (let j = 4; j >= Math.max(-2, limit - 2 + u); j -= 2) down++;
+        for (let k = 0; k <= Math.min(4, limit) && k < u * 12; k += 2) {
+          if (k !== 2) stride++;
+        }
+        return [total / 8, down / 4, stride / 2, 1].map((v) =>
+          Math.round(255 * v),
+        );
+      });
+      expect(frame.emitted).toBe(true);
+      expect(frame.actual).toEqual(frame.expected);
+      expect(frame.actual).toEqual(expected);
+    }
+  });
   test("renders offline GLSL helper portions against emitted r187 NodeCode", async ({
     page,
   }, info) => {

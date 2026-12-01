@@ -384,3 +384,34 @@ it("resolves globals in helper scope when an entry parameter or a local shadows 
     transpileGlsl("void mainImage(out vec4 p,in vec2 p){p=vec4(1.0);}"),
   ).toThrow(/duplicate entry parameter/);
 });
+
+it("requires a proven fixed cap in the direction of a runtime-bounded loop", () => {
+  const compile = (test, first = "0.0", step = "++", declarations = "") =>
+    transpileGlsl(`
+    uniform float count;
+    vec4 shade(vec2 uv){ ${declarations} float result=0.0;
+      for(float i=${first}; ${test}; i${step}){result+=1.0;}
+      return vec4(result);}
+  `);
+  for (const test of [
+    "i < count",
+    "i < max(count,4.0)",
+    "i < min(count,uv.x)",
+    "i < min(count,4.0)+4.0",
+    "i < min(count,65.0)",
+    "i < min(count,2.25)",
+    "i < min(count, float(i))",
+  ])
+    expect(() => compile(test)).toThrow();
+  expect(() => compile("i > min(count,0.0)", "6.0", "--")).toThrow();
+  expect(() =>
+    compile("i <= min(count,limit)", "0.0", "++", "float limit=4.0;"),
+  ).toThrow();
+  expect(() => compile("i < min(0.0,uv)")).toThrow();
+  expect(() =>
+    transpileGlsl(
+      "float min(float a,float b){return 100.;} vec4 shade(vec2 uv){float x=0.;for(float i=0.;i<min(1.,uv.x);i++){x+=1.;}return vec4(x);}",
+    ),
+  ).toThrow(/builtin/);
+  expect(() => compile("i < min(count,64.0)")).not.toThrow();
+});

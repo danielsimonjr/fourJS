@@ -1,12 +1,12 @@
 // Inventory the four documented r187 scopes and locate named TSL imports in a Git revision.
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, relative, sep } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import ts from "typescript";
+import { revisionTestProgram, testRevision } from "./three-test-sources.mjs";
 
 const { values } = parseArgs({
   options: {
@@ -14,20 +14,10 @@ const { values } = parseArgs({
     json: { type: "boolean", default: false },
   },
 });
-const repo = fileURLToPath(new URL("../..", import.meta.url));
-function git(...args) {
-  return execFileSync("git", ["-C", repo, ...args], {
-    encoding: "utf8",
-    maxBuffer: 32 * 1024 * 1024,
-  });
-}
-const revision = git(
-  "rev-parse",
-  "--verify",
-  "--end-of-options",
-  values.ref + "^{commit}",
-).trim();
-const resolveThree = createRequire(join(repo, "packages/math/package.json"));
+const revision = testRevision(values.ref);
+const resolveThree = createRequire(
+  new URL("../../packages/math/package.json", import.meta.url),
+);
 const root = dirname(dirname(resolveThree.resolve("three"))),
   src = join(root, "src");
 const { version } = JSON.parse(
@@ -252,45 +242,7 @@ const output = {
   families: {},
   bindings: byName,
 };
-// Read committed blobs so an untracked fixture or local edit cannot change a revision’s result.
-let matchingPaths;
-try {
-  matchingPaths = git(
-    "grep",
-    "--name-only",
-    "-z",
-    "-F",
-    "-e",
-    "three/tsl",
-    revision,
-    "--",
-    ":(glob)tests/**",
-    ":(glob)packages/*/tests/**",
-  );
-} catch (error) {
-  if (error.status !== 1) throw error;
-  matchingPaths = "";
-}
-const candidates = matchingPaths
-  .split("\0")
-  .filter(Boolean)
-  .map((entry) => entry.slice(revision.length + 1))
-  .filter((path) => /\.[cm]?[jt]sx?$/.test(path) && !path.endsWith(".d.ts"));
-const texts = new Map(
-  candidates.map((path) => [path, git("show", revision + ":" + path)]),
-);
-const compilerOptions = {
-  allowJs: true,
-  noResolve: true,
-  noLib: true,
-  types: [],
-};
-const host = ts.createCompilerHost(compilerOptions);
-host.getSourceFile = (path, version) =>
-  texts.has(path)
-    ? ts.createSourceFile(path, texts.get(path), version, true)
-    : undefined;
-const tests = ts.createProgram(candidates, compilerOptions, host);
+const { candidates, tests } = revisionTestProgram(revision, "three/tsl");
 const check = tests.getTypeChecker();
 const boundName = new Map(),
   namespace = new Set();

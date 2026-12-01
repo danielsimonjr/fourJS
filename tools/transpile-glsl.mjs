@@ -327,18 +327,60 @@ export function transpileGlsl(source) {
     });
   }
   advance();
+  function staticLoopInteger(spelling, allowFloat) {
+    return (
+      integers.get(spelling) ??
+      ((allowFloat ? /^\d+(?:\.0*)?$/ : /^\d+$/).test(spelling)
+        ? Number(spelling)
+        : undefined)
+    );
+  }
   function loopInteger(allowFloat = false) {
     const negative = take("-");
     if (names.has(current)) fail("loop bounds require unshadowed constants");
-    const value =
-      integers.get(current) ??
-      ((allowFloat ? /^\d+(?:\.0*)?$/ : /^\d+$/).test(current)
-        ? Number(current)
-        : undefined);
+    const value = staticLoopInteger(current, allowFloat);
     if (!Number.isSafeInteger(value) || Math.abs(value) > 16777216)
       fail("expected exactly representable constant loop bound");
     advance();
     return negative ? -value : value;
+  }
+  // Prove a finite expansion bound without interpreting the dynamic operand.
+  // The ordinary expression parser still validates both arguments on the first iteration.
+  function cappedLoopEnd(method, counter) {
+    if (helpers.has(method))
+      fail("a capped loop requires the builtin " + method);
+    expect(method);
+    expect("(");
+    const caps = [];
+    for (const delimiter of [",", ")"]) {
+      let depth = 0;
+      let pieces = [];
+      while (current && (depth || current !== delimiter)) {
+        if (current === "(") depth++;
+        if (current === ")") {
+          if (depth === 0) fail("invalid capped loop bound");
+          depth--;
+        }
+        pieces.push(current);
+        advance();
+      }
+      expect(delimiter);
+      if (pieces[0] === "float" && pieces[1] === "(" && pieces.at(-1) === ")")
+        pieces = pieces.slice(2, -1);
+      const negative = pieces[0] === "-";
+      if (negative) pieces = pieces.slice(1);
+      const [spelling] = pieces;
+      if (pieces.length === 1 && spelling !== counter && !names.has(spelling)) {
+        const cap = staticLoopInteger(spelling, true);
+        if (Number.isSafeInteger(cap) && Math.abs(cap) <= 16777216)
+          caps.push(negative ? -cap : cap);
+      }
+    }
+    if (!caps.length)
+      fail("capped loop needs an exactly representable constant bound");
+    if (current !== ";" && current !== "&&")
+      fail("min or max must be the complete loop bound");
+    return method === "min" ? Math.min(...caps) : Math.max(...caps);
   }
   while (current === "uniform" || current === "const") {
     if (take("const")) {
@@ -550,15 +592,24 @@ export function transpileGlsl(source) {
       expect("=");
       const first = loopInteger(!integer);
       expect(";");
+      const testStart = start;
       expect(counter);
       const op = current;
       if (!["<", "<=", ">", ">="].includes(op))
         fail("expected fixed loop comparison");
       advance();
-      const end = loopInteger(!integer);
-      // A leading static bound caps graph expansion. Re-evaluate the remaining
-      // conjunction for each iteration, including changes to locals in the body.
-      const extraCondition = take("&&") ? start : undefined;
+      const increasing = op === "<" || op === "<=";
+      const method = increasing ? "min" : "max";
+      const capped = !integer && current === method;
+      const end = capped
+        ? cappedLoopEnd(method, counter)
+        : loopInteger(!integer);
+      // Dynamic bounds and trailing guards must see the current counter and locals.
+      const extraCondition = capped
+        ? testStart
+        : take("&&")
+          ? start
+          : undefined;
       function loopCondition(value) {
         const outer = names;
         names = new Map(outer);
@@ -590,7 +641,6 @@ export function transpileGlsl(source) {
         }
       }
       expect(")");
-      const increasing = op === "<" || op === "<=";
       const positiveStep = step > 0;
       if (!step || increasing !== positiveStep)
         fail("loop step must progress toward its bound");

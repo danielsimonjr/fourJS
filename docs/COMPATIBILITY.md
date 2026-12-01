@@ -1,6 +1,6 @@
 # fourJS compatibility tables
 
-The [r187 parity status index](R187-PARITY-STATUS.md) covers the core source directories, add-on families, TSL and WebGPU. The [r187 shader addon inventory](R187-SHADER-ADDONS.md) maps each upstream shader module to native rendering APIs, regression fixtures and remaining gaps.
+The [r187 parity status index](R187-PARITY-STATUS.md) covers the core source directories, add-on families, TSL and WebGPU. The [r187 shader addon inventory](R187-SHADER-ADDONS.md) maps each upstream shader module to native rendering APIs, regression fixtures and remaining gaps. The [class method evidence guide](R187-METHOD-EVIDENCE.md) locates original method calls in tests for both main rendering entry points.
 
 The [published TSL inventory](R187-TSL-ENTRYPOINT.md) assigns all 819 r187 shader exports to their declaring source and identifies names outside the four existing inventories.
 
