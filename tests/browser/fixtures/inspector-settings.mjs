@@ -1,3 +1,7 @@
+import { RendererRegistry, resolveRenderer } from "@fourjs/render";
+import { registerWebglRenderer } from "@fourjs/render-webgl";
+import { registerWebgpuRenderer } from "@fourjs/render-webgpu";
+import { WebGPURenderer } from "three/webgpu";
 import { InspectorSettings } from "fourJS/diagnostics";
 import { Settings } from "three/addons/inspector/tabs/Settings.js";
 import { getItem } from "three/addons/inspector/Storage.js";
@@ -44,4 +48,27 @@ window.settingsState = () => [
 window.savedEditor = () => {
   const settings = getItem("settings");
   return [settings.storage, Object.keys(settings.activeExtensions ?? {})];
+};
+
+window.inspectBackendPreference = async () => {
+  const registry = new RendererRegistry();
+  registerWebglRenderer(registry);
+  registerWebgpuRenderer(registry);
+  const gpu = new WebGPURenderer({ canvas: document.createElement("canvas") });
+  const renderer = await resolveRenderer(
+    native.rendererSelection,
+    { canvas: document.createElement("canvas") },
+    registry,
+  );
+  try {
+    await gpu.init();
+    return [
+      native.rendererSelection,
+      renderer.capabilities.backend,
+      gpu.backend.isWebGLBackend ? "webgl2" : "webgpu",
+    ];
+  } finally {
+    renderer.dispose();
+    gpu.dispose();
+  }
 };

@@ -1,4 +1,6 @@
 import {
+  referenceIntegerOverload,
+  nativeIntegerOverload,
   referenceOverloadColor,
   nativeOverloadColor,
 } from "./shader-overload-reference.mjs";
@@ -216,6 +218,7 @@ async function probe(
     | "project"
     | "unproject"
     | "disk-sampling"
+    | "integer-overloads"
     | "overloads"
     | "overload-conversions"
     | "logical"
@@ -323,6 +326,8 @@ async function probe(
       gate,
       runtimeSelect === "overload-conversions",
     );
+  if (runtimeSelect === "integer-overloads")
+    mat.fragmentNode = referenceIntegerOverload(gate);
   if (runtimeSelect === "logical") {
     const a = uv().x.lessThan(0.5),
       b = gate.notEqual(0);
@@ -825,6 +830,8 @@ async function probe(
           b,
           runtimeSelect === "overload-conversions",
         );
+      if (runtimeSelect === "integer-overloads")
+        b.output.color = nativeIntegerOverload(b);
       if (runtimeSelect === "logical") {
         const a = b.uv().swizzle("x").compare("<", 0.5);
         const flag = b.uniform("gate", "float");

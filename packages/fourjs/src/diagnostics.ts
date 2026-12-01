@@ -44,3 +44,9 @@ export type {
   ShaderGraphScenePicker,
   GraphPickingSurface,
 } from "./inspector-graph-picker.js";
+
+export {
+  ColorGradingInspector,
+  type InspectorGradeOperation,
+  type InspectorGradeStage,
+} from "./inspector-color-grade.js";

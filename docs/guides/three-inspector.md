@@ -9,7 +9,7 @@ The r187 inspector combines seven tabs with a renderer profiler and optional col
 | Record, clear, inspect and export frame calls by hierarchy or count                                                               | FrameTimelineInspector records selected renderer and backend methods in call order. Browse their hierarchy, rank operations by frequency or export the raw calls.                                                                      |
 | Browse a shader output, split the viewer or maximize it                                                                           | TextureInspector previews live 2D textures, render targets and screen-domain shader graphs. A positioned viewport host enables fullscreen inspection and an adjustable split over the rendered scene.                                  |
 | Filter console levels and copy messages                                                                                           | `ConsoleInspector` filters a 200-row history by severity and text, groups consecutive repeats and copies selected or visible messages. [Browser comparison](../../tests/browser/inspector-parameters.spec.ts)                          |
-| Persist settings, switch profiler backend or edit a color grade or shader graph                                                   | InspectorSettings persists URL or origin preferences and mounts registered editors. ShaderGraphInspector edits and reapplies native material and effect graphs. Backend switching and built-in color grading remain open.              |
+| Persist settings, choose a renderer, or edit a color grade or shader graph                                                        | InspectorSettings persists preferences and exposes the selected backend. ColorGradingInspector edits ordered grading stages. ShaderGraphInspector edits individual inputs and live uniforms.                                           |
 | Edit text or color fields, drag a numeric scrubber, rename or hide individual controllers                                         | `addText` and `addColor` bind live text and sRGB hex fields. Vertical pointer drags adjust numbers. Use `panel.controls[index]` to rename or hide a row. [Chromium comparison](../../tests/browser/inspector-parameters.spec.ts)       |
 
 ```ts
@@ -160,7 +160,7 @@ Each editor binds controls to application state. Disabling an editor disconnects
 
 ## Editing shader graphs
 
-`ShaderGraphInspector` registers each material or effect graph with a name and a callback that applies edits to the running application. Select a node to edit its constant components or binary operation inputs. The fragment color selector connects a four-component node to the graph output. The node and graph JSON fields accept the native graph operators. Invalid edits leave the last working graph active and display an error.
+`ShaderGraphInspector` registers each material or effect graph with a name and a callback that applies edits to the running application. Select a node to edit its constant components or reconnect any of its inputs to an earlier node. Array operands, constructor components and texture gradients each have an individual selector. The fragment color selector connects a four-component node to the graph output. The node and graph JSON fields accept the native graph operators. Invalid edits leave the last working graph active and display an error.
 
 ```ts
 import { ShaderGraphInspector } from "fourJS/diagnostics";
@@ -186,3 +186,28 @@ The optional storage argument restores independent edits by name on the next vis
 Use `editor.listenToScene(canvas, readView, graphForHit)` to connect scene picking. Return the current scene and camera from `readView`, and map the frontmost mesh or sprite hit to a registered graph name. An unregistered object occludes editable objects behind it. Clicking empty space clears the selection, and dragging leaves it in place. The returned picker exposes `object` and `refresh()` for updating the selection bounds after a transform. Disposing the editor removes its listeners and wireframe. [r187 scene picker comparison](../../tests/browser/fixtures/inspector-graph-pick.mjs)
 
 Pass an optional fourth argument to `editor.add` to expose live uniform controls. For a material, pass `() => material` and update that variable when the graph apply callback builds a replacement. Each reachable scalar, vector or matrix has numeric fields. Matrix indices identify the column and row. Editing one component preserves the current values of its siblings and updates the next draw without rebuilding the graph. Call `editor.refresh()` after changing values elsewhere. The application owns uniform values and their persistence.
+
+### Choosing the rendering backend
+
+Construct `InspectorSettings` before initializing the application. Pass `settings.rendererSelection` to the application's `renderer` option or to `resolveRenderer`. **Force WebGL** selects `webgl2`. Clearing it restores the registry's automatic selection. The setting follows the chosen URL or origin storage scope. Supply `onRendererChange` to reinitialize the application or reload the page after a change. Reading or restoring settings leaves existing renderer instances under application control.
+
+## Live color grading
+
+ColorGradingInspector applies an ordered list of stages to a 3D lookup table. You can change exposure, white balance, brightness, hue, contrast, saturation and vibrance. Lift, gamma, gain and offset each have red, green, blue and master controls. Add, reorder, bypass or reset stages while a renderer uses the effect.
+
+```ts
+import { ColorGradingInspector } from "fourJS/diagnostics";
+
+const grade = new ColorGradingInspector(container, [
+  { kind: "exposure", params: { exposure: 0.5 } },
+  { kind: "contrast", params: { contrast: 1.2, pivot: 0.4 } },
+]);
+renderer.renderEffect({
+  kind: "effect",
+  source: sceneTarget.colorTexture,
+  target: outputTarget,
+  effect: grade.effect,
+});
+```
+
+The default table has 32 samples per axis. Pass a third constructor argument from 2 to 64 to choose a different resolution. `grade.exportLut()` returns a copy of the floating-point RGB samples in red-fastest order and the input domain. Dispose the editor when the application finishes using the effect. Curves, imported LUT stages and graphical wheel controls remain open. [WebGL2 and WebGPU comparisons](../../tests/browser/fixtures/inspector-grading-check.ts)

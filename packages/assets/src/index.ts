@@ -237,6 +237,15 @@ export {
 } from "./draco.js";
 export { createStlLoader } from "./stl.js";
 export type { StlAsset, StlLoaderOptions, StlSolid } from "./stl.js";
+export type {
+  ThreeMfFunctionElement,
+  ThreeMfImplicitFunction,
+} from "./three-mf-implicit.js";
+export type { ThreeMfLattice } from "./three-mf-lattice.js";
+export type {
+  ThreeMfExtension,
+  ThreeMfExtensionContext,
+} from "./three-mf-extension.js";
 export {
   createThreeMfLoader,
   type ThreeMfAsset,
@@ -380,6 +389,7 @@ export {
 
 export {
   sliceNrrdAnatomical,
+  sliceNrrdDisplay,
   type NrrdAnatomicalPlane,
 } from "./nrrd-anatomical.js";
 export {

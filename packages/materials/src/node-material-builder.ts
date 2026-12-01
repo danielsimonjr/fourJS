@@ -973,7 +973,7 @@ export class ShaderGraphBuilder {
     const coordinate = this.expression(
       uv ??
         (typeof fallback === "function" ? fallback(name) : fallback) ??
-        this.uv(),
+        (dimension === "3d" ? [0.5, 0.5, 0.5] : this.uv()),
     );
     return this.push({
       kind: "texture",

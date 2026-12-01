@@ -298,6 +298,55 @@ it("accepts scalar and vector GLSL faceforward and refraction", () => {
   }
 });
 
+it("allows local assignment to copied input parameters and preserves const inputs", () => {
+  const valid = `vec2 ramp(in vec2 point, float scale){point*=scale;return point;}
+    vec4 shade(vec2 uv){return vec4(ramp(uv,.25),uv);}`;
+  expect(() => analyzeShaderGraph(transpileGlsl(valid))).not.toThrow();
+  expect(() =>
+    transpileGlsl(valid.replace("in vec2 point", "const in vec2 point")),
+  ).toThrow(/read-only/);
+});
+
+it("updates copied entry coordinates, including lazy ShaderToy coordinates in a branch", () => {
+  for (const source of [
+    "vec4 shade(in vec2 uv){uv.yx=uv.xy;return vec4(uv,0.,1.);}",
+    "void mainImage(out vec4 dst,in vec2 p){if(iTime>1.){p.xy*=0.5;}dst=vec4(p,0.,1.);}",
+  ])
+    expect(() => analyzeShaderGraph(transpileGlsl(source))).not.toThrow();
+  expect(() =>
+    transpileGlsl(
+      "vec4 shade(const in vec2 uv){uv*=2.;return vec4(uv,0.,1.);}",
+    ),
+  ).toThrow(/read-only/);
+});
+
+it("snapshots the output on a bare return and preserves later writes on live paths", () => {
+  const compile = (body) =>
+    transpileGlsl("void mainImage(out vec4 dst,vec2 p){" + body + "}");
+  const graph = compile("dst=vec4(0.25); if(p.x<1.){return;} dst+=vec4(0.5);");
+  expect(graph.nodes[graph.color]).toMatchObject({
+    kind: "ternary",
+    op: "choose",
+  });
+  const [, early, late] = graph.nodes[graph.color].inputs;
+  expect(graph.nodes[early].kind).toBe("compose");
+  expect(graph.nodes[late]).toMatchObject({
+    kind: "binary",
+    op: "add",
+    left: early,
+  });
+  expect(() => compile("if(p.x<1.) dst=vec4(1.); return;")).toThrow(
+    /initialized output/,
+  );
+  const shadowed = compile(
+    "dst=vec4(0.25);if(p.x<1.){vec4 dst=vec4(1.);return;}dst=vec4(0.);",
+  );
+  const earlyValue = shadowed.nodes[shadowed.nodes[shadowed.color].inputs[1]];
+  expect(shadowed.nodes[earlyValue.parts[0]].value).toEqual([0.25]);
+  expect(() => compile("return vec4(1.);")).toThrow();
+  expect(() => compile("if(p.x<1.) dst=vec4(0.); dst=vec4(1.);")).not.toThrow();
+});
+
 it("bounds runtime loop guards and rejects disjunctions that bypass the static limit", () => {
   const compile = (guard) =>
     transpileGlsl(

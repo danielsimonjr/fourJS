@@ -163,6 +163,7 @@ import {
   type RenderItem,
   type RenderStatistics,
   type Renderer,
+  beginShaderDrawUpdates,
   type RendererCapabilities,
   type RendererEventMap,
   type RendererOptions,
@@ -1819,7 +1820,10 @@ export class WebgpuRenderer implements Renderer {
     // WebGPU's initial value is 0, so a clipless frame issues none at all.
     let stencilReference = 0;
 
+    const shaderUpdates = beginShaderDrawUpdates(this, root);
+    let shaderViewIndex = 0;
     for (const view of views) {
+      shaderViewIndex++;
       alphaToCoverage = false;
       resolveRect(view, surfaceWidth, surfaceHeight, this.#rect);
       const rect = this.#rect;
@@ -2176,7 +2180,12 @@ export class WebgpuRenderer implements Renderer {
           state.eyeX = viewEye[12];
           state.eyeY = viewEye[13];
           state.eyeZ = viewEye[14];
-          stencilReference = nodeFrame.draw(pass, item, state);
+          const afterDraw = shaderUpdates?.beforeDraw(
+            item,
+            view,
+            shaderViewIndex,
+          );
+          stencilReference = nodeFrame.draw(pass, item, state, afterDraw);
           continue;
         }
         if (!maskPass && item.kind === "particles") {

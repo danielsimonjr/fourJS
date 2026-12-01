@@ -6,6 +6,7 @@ interface GraphProbe {
   captureGraph(
     color: number[],
     multiplier?: number[],
+    mix?: number,
   ): Promise<{
     pixel: number[];
     reference: number[];
@@ -99,6 +100,59 @@ export function registerGraphEditorTest() {
       await capture(third, 3, 2, third);
       await page.getByRole("button", { name: "Reset graph" }).click();
       await capture(first, 1, 0);
+    } finally {
+      await page.evaluate(() => (window as unknown as GraphProbe).endGraph());
+    }
+  });
+
+  test("reconnects individual components and a mixing factor and renders the edited graph", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "inspector-graph-editor.mjs",
+      "[data-graph-editor='ready']",
+    );
+    await page.evaluate(
+      (gpu) => (window as unknown as GraphProbe).beginGraphComparisons(gpu),
+      info.project.name === "webgpu",
+    );
+    const graph = {
+      domain: "screen",
+      nodes: [
+        { kind: "constant", type: "float", value: [0.25] },
+        { kind: "constant", type: "float", value: [0.75] },
+        { kind: "constant", type: "float", value: [1] },
+        { kind: "compose", type: "vec4", parts: [0, 0, 1, 2] },
+        { kind: "constant", type: "vec4", value: [0, 1, 0, 1] },
+        { kind: "mix", a: 3, b: 4, t: 0 },
+      ],
+      color: 5,
+    };
+    try {
+      await page.getByLabel("Shader graph JSON").fill(JSON.stringify(graph));
+      await page.getByRole("button", { name: "Apply graph JSON" }).click();
+      const capture = async (components: number[], factor: number) => {
+        const data = await page.evaluate(
+          ({ components, factor }) =>
+            (window as unknown as GraphProbe).captureGraph(
+              components,
+              undefined,
+              factor,
+            ),
+          { components, factor },
+        );
+        expect(data.pixel).toEqual(data.reference);
+      };
+      await capture([0.25, 0.25, 0.75, 1], 0.25);
+      await page
+        .getByLabel("Selected node")
+        .selectOption({ label: "3 · compose" });
+      await page.getByLabel("Part 2").selectOption({ label: "1 · constant" });
+      await capture([0.25, 0.75, 0.75, 1], 0.25);
+      await page.getByLabel("Selected node").selectOption({ label: "5 · mix" });
+      await page.getByLabel("T input").selectOption({ label: "1 · constant" });
+      await capture([0.25, 0.75, 0.75, 1], 0.75);
     } finally {
       await page.evaluate(() => (window as unknown as GraphProbe).endGraph());
     }
