@@ -206,7 +206,6 @@ export function createStlLoader(
     if (data.byteLength > maximumBytes)
       throw invalidStl("STL exceeds maximumBytes.");
     const view = new DataView(data);
-    if (typeof data === "string") return parseText(data);
     if (data.byteLength >= 84) {
       const count = view.getUint32(80, true);
       if (84 + count * 50 === data.byteLength)
