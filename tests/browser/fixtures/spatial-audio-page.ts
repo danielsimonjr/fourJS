@@ -413,3 +413,49 @@ declare global {
   }
 }
 window.clonedAudioReference = clonedAudioReference;
+
+async function replacedAudioReference() {
+  const hz = 8192;
+  async function render(reference: boolean) {
+    const ctx = new OfflineAudioContext(1, 640, hz),
+      first = ctx.createBuffer(1, 256, hz),
+      next = ctx.createBuffer(1, 256, hz);
+    first.getChannelData(0).fill(0.25);
+    next.getChannelData(0).fill(0.75);
+    let replace: () => void;
+    if (reference) {
+      const source = new ReferenceAudio({
+        context: ctx,
+        getInput: () => ctx.destination,
+      } as unknown as AudioListener);
+      source.autoplay = true;
+      source.setBuffer(first);
+      replace = () => {
+        source.setBuffer(next);
+      };
+    } else {
+      const source = new AudioBufferPlayer(ctx, first, ctx.destination);
+      source.play();
+      replace = () => {
+        source.setBuffer(next, true);
+      };
+    }
+    const change = ctx.suspend(384 / hz).then(() => {
+      replace();
+      return ctx.resume();
+    });
+    const [audio] = await Promise.all([ctx.startRendering(), change]);
+    return audio.getChannelData(0);
+  }
+  const [a, b] = await Promise.all([render(false), render(true)]);
+  let error = 0;
+  for (let i = 0; i < a.length; i++)
+    error = Math.max(error, Math.abs(a[i] - b[i]));
+  return [error, a[64], a[300], a[500]];
+}
+declare global {
+  interface Window {
+    replacedAudioReference: typeof replacedAudioReference;
+  }
+}
+window.replacedAudioReference = replacedAudioReference;

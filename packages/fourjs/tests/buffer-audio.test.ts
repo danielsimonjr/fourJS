@@ -269,3 +269,32 @@ it("clones authored clip settings independently of a progressing or paused voice
       () => new AudioBufferPlayer(ctx, { duration: 10 }, output, clip),
     ).toThrow(RangeError);
 });
+
+it("replaces buffers atomically, preserves routing and pitch, and can autoplay the new clip", () => {
+  const { ctx, output, voices } = fixture();
+  const player = new AudioBufferPlayer(ctx, { duration: 10 }, output, {
+    offset: 2,
+    duration: 1,
+  });
+  player.playbackRate = 2;
+  player.setLoop(true, 1, 9);
+  player.play();
+  const old = voices[0],
+    clone = player.clone();
+  for (const duration of [0, NaN, 8]) {
+    expect(() => player.setBuffer({ duration }, true)).toThrow(RangeError);
+    expect(old.stop).not.toHaveBeenCalled();
+    expect(player.playing).toBe(true);
+  }
+  player.setLoop(true, 1, 10);
+  const next = { duration: 6 };
+  player.setBuffer(next, true);
+  expect(voices.at(-1)!.buffer).toBe(next);
+  expect(voices.at(-1)!.loopEnd).toBe(6);
+  expect(voices.at(-1)!.playbackRate.value).toBe(2);
+  expect(voices.at(-1)!.start).toHaveBeenCalledWith(0, 2, 1);
+  clone.play();
+  expect(voices.at(-1)!.buffer).toBe(old.buffer);
+  player.setBuffer({ duration: 12 });
+  expect(player.playing).toBe(false);
+});
