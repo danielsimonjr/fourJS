@@ -22,6 +22,9 @@ export interface VoxelScreenOptions {
   giIntensity?: number;
   aoIntensity?: number;
   aoMinVisibility?: number;
+  /** Inspect the first occupied voxel between the camera and each visible surface. */
+  debug?: "radiance" | "opacity";
+  debugLevel?: number;
   /** Changes cone rotation once per frame over a 64-frame cycle. */
   frame?: number;
 }
@@ -94,6 +97,9 @@ export async function gatherVoxelScreen(
     reversedDepthBuffer ? "reversed-zero-to-one" : "zero-to-one",
   ).invert();
   const world = camera.getViewWorldMatrix(new Matrix4());
+  const debug =
+    options.debug && tracer.debugSampler(options.debug, options.debugLevel);
+  const cameraPosition = new Vector3().setFromMatrixPosition(world);
   const staging = new RenderTarget({
     width,
     height,
@@ -116,9 +122,10 @@ export async function gatherVoxelScreen(
   } finally {
     staging.dispose();
   }
-  const normals = viewNormals
-    ? new Float32Array(await renderer.readPixels(viewNormals))
-    : null;
+  const normals =
+    !debug && viewNormals
+      ? new Float32Array(await renderer.readPixels(viewNormals))
+      : null;
   const words = new Uint16Array(width * height * 4);
   const center = new Vector3(),
     normal = new Vector3(),
@@ -167,32 +174,36 @@ export async function gatherVoxelScreen(
       words[i + 3] = encodeFloat16(1);
       if (depth(x, y) === (reversedDepthBuffer ? 0 : 1)) continue;
       position(x, y, center);
-      if (normals) normal.set(normals[i], normals[i + 1], normals[i + 2]);
-      else
-        normal.crossVectors(
-          derivative(x, y, true, dx),
-          derivative(x, y, false, dy),
+      if (debug) {
+        debug(cameraPosition, center.applyMatrix4(world), light);
+      } else {
+        if (normals) normal.set(normals[i], normals[i + 1], normals[i + 2]);
+        else
+          normal.crossVectors(
+            derivative(x, y, true, dx),
+            derivative(x, y, false, dy),
+          );
+        normal.transformDirection(world).normalize();
+        if (!normal.lengthSq()) continue;
+        center.applyMatrix4(world);
+        const ao = sample(
+          center,
+          normal,
+          frame % 64,
+          light,
+          x + 0.5,
+          height - y - 0.5,
         );
-      normal.transformDirection(world).normalize();
-      if (!normal.lengthSq()) continue;
-      center.applyMatrix4(world);
-      const ao = sample(
-        center,
-        normal,
-        frame % 64,
-        light,
-        x + 0.5,
-        height - y - 0.5,
-      );
-      light.multiplyScalar(giIntensity);
+        light.multiplyScalar(giIntensity);
+        words[i + 3] = encodeFloat16(
+          aoMinVisibility +
+            (1 - aoMinVisibility) *
+              Math.max(0, Math.min(1, 1 - ao)) ** aoIntensity,
+        );
+      }
       words[i] = encodeFloat16(light.x);
       words[i + 1] = encodeFloat16(light.y);
       words[i + 2] = encodeFloat16(light.z);
-      words[i + 3] = encodeFloat16(
-        aoMinVisibility +
-          (1 - aoMinVisibility) *
-            Math.max(0, Math.min(1, 1 - ao)) ** aoIntensity,
-      );
     }
   return new Texture({
     width,

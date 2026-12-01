@@ -122,6 +122,7 @@ export class VoxelConeTracer {
   readonly #stepScale: number;
   readonly #maxSteps: number;
   readonly #size: readonly [number, number, number];
+  readonly #interval: [number, number] = [0, Infinity];
   readonly #texel = new Float64Array(4);
   constructor(
     volume: VoxelIrradianceVolume,
@@ -211,14 +212,8 @@ export class VoxelConeTracer {
     this.#trace(origin, direction, options, out);
     return out;
   }
-  #trace(
-    origin: Vector3,
-    direction: Vector3,
-    options: VoxelConeOptions,
-    out: VoxelConeSample,
-  ) {
-    const { boundsMin, voxelSize, opacity, radiance, directionalRadiance } =
-      this.#volume;
+  #intersect(origin: Vector3, direction: Vector3) {
+    const { boundsMin } = this.#volume;
     let enter = 0,
       exit = Infinity;
     for (let i = 0; i < 3; i++) {
@@ -229,6 +224,80 @@ export class VoxelConeTracer {
       enter = Math.max(enter, Math.min(start, end));
       exit = Math.min(exit, Math.max(start, end));
     }
+    this.#interval[0] = enter;
+    this.#interval[1] = exit;
+    return this.#interval;
+  }
+  #radiance(u: number, v: number, w: number, lod: number, direction: Vector3) {
+    const { radiance, directionalRadiance } = this.#volume,
+      q = this.#texel;
+    q.fill(0);
+    if (directionalRadiance && lod >= 1) {
+      const level = lod - 1,
+        half = (2 ** Math.ceil(level) * 3) / directionalRadiance[0].width;
+      const clampU = Math.max(half, Math.min(1 - half, u));
+      for (let axis = 0; axis < 3; axis++) {
+        const c = direction.getComponent(axis);
+        sampleMips(
+          directionalRadiance,
+          (2 * axis + Number(c < 0) + clampU) / 6,
+          v,
+          w,
+          level,
+          c * c,
+          q,
+        );
+      }
+    } else if (radiance)
+      sampleMips(radiance, u, v, w, directionalRadiance ? 0 : lod, 1, q);
+  }
+  /** Finds the first occupied voxel on a camera-to-surface ray and writes its radiance or axis opacity. */
+  debugSampler(mode: "radiance" | "opacity", level = 0) {
+    const { opacity, boundsMin, voxelSize } = this.#volume;
+    if (
+      (mode !== "radiance" && mode !== "opacity") ||
+      !Number.isFinite(level) ||
+      level < 0 ||
+      level > opacity.length - 1
+    )
+      throw new RangeError("Invalid voxel debug field or mip level.");
+    const texel = voxelSize * 2 ** level,
+      direction = new Vector3();
+    const snap = (p: number, axis: number) =>
+      ((Math.floor((p - boundsMin[axis]) / texel) + 0.5) * texel) /
+      this.#size[axis];
+    return (origin: Vector3, surface: Vector3, out: Vector3) => {
+      const distance = direction.copy(surface).sub(origin).length();
+      direction.normalize();
+      const [enter, exit] = this.#intersect(origin, direction);
+      const limit = Math.min(exit, distance),
+        q = this.#texel;
+      out.set(0, 0, 0);
+      for (let i = 0, t = enter; i < 512 && t < limit; i++, t += texel / 4) {
+        const u = snap(origin.x + t * direction.x, 0),
+          v = snap(origin.y + t * direction.y, 1),
+          w = snap(origin.z + t * direction.z, 2);
+        if (mode === "radiance") this.#radiance(u, v, w, level, direction);
+        else {
+          q.fill(0);
+          sampleMips(opacity, u, v, w, level, 1, q);
+        }
+        if (q[3] > 0.01) {
+          out.set(q[0], q[1], q[2]);
+          if (mode === "radiance") out.multiplyScalar(1 / q[3]);
+          break;
+        }
+      }
+    };
+  }
+  #trace(
+    origin: Vector3,
+    direction: Vector3,
+    options: VoxelConeOptions,
+    out: VoxelConeSample,
+  ) {
+    const { boundsMin, voxelSize, opacity, radiance } = this.#volume;
+    const [enter, exit] = this.#intersect(origin, direction);
     let t = Math.max(enter, voxelSize);
     const limit = Math.min(exit, options.maxDistance || Infinity);
     const { x, y, z } = direction,
@@ -255,25 +324,7 @@ export class VoxelConeTracer {
           this.#stepScale;
       const weight = a * (1 - out.alpha);
       if (radiance && weight > 0) {
-        q.fill(0);
-        if (directionalRadiance && lod >= 1) {
-          const level = lod - 1,
-            half = (2 ** Math.ceil(level) * 3) / directionalRadiance[0].width;
-          const clampU = Math.max(half, Math.min(1 - half, u));
-          for (let axis = 0; axis < 3; axis++) {
-            const c = direction.getComponent(axis);
-            sampleMips(
-              directionalRadiance,
-              (2 * axis + Number(c < 0) + clampU) / 6,
-              v,
-              w,
-              level,
-              c * c,
-              q,
-            );
-          }
-        } else
-          sampleMips(radiance, u, v, w, directionalRadiance ? 0 : lod, 1, q);
+        this.#radiance(u, v, w, lod, direction);
         const scale = weight / Math.max(q[3], 0.0001);
         out.color.x += q[0] * scale;
         out.color.y += q[1] * scale;
