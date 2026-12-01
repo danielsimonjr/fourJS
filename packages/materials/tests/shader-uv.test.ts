@@ -4,6 +4,7 @@ import {
   interleavedGradientNoise,
   vogelDiskSample,
   rotateShaderUv,
+  rotateShaderPosition,
   spherizeShaderUv,
   spriteSheetShaderUv,
   equirectShaderUv,
@@ -27,6 +28,20 @@ it("uses default and custom centers for rotation and radial distortion", () => {
     strength = b.uniform("strength", "float");
   expect(b.typeOf(rotateShaderUv(b, uv, strength))).toBe("vec2");
   expect(b.typeOf(spherizeShaderUv(uv, strength, [0, 1]))).toBe("vec2");
+});
+
+it("validates plane and Euler rotation dimensions and serializes graph rotations", () => {
+  const b = new ShaderGraphBuilder("screen");
+  const xy = b.uniform("point", "vec2"),
+    xyz = b.vec3(xy, 0.5);
+  expect(b.typeOf(rotateShaderPosition(b, xy, 0.5))).toBe("vec2");
+  b.output.color = b.vec4(rotateShaderPosition(b, xyz, [1, 2, 3]), 1);
+  expect(JSON.parse(JSON.stringify(b.graph()))).toEqual(b.graph());
+  expect(() => rotateShaderPosition(b, xy, xyz)).toThrow(/Euler angles/);
+  expect(() => rotateShaderPosition(b, xyz, 1)).toThrow(/Euler angles/);
+  expect(() => rotateShaderPosition(b, xyz, xyz, "XXY" as "XYZ")).toThrow(
+    /order/,
+  );
 });
 
 it("builds dynamic noise and disk offsets for screen-space samples", () => {

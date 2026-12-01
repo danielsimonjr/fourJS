@@ -1221,6 +1221,27 @@ export function registerCubeBackgroundTest(): void {
     expect(frames[0].actual.slice(0, 4)).toEqual([32, 128, 169, 80]);
     expect(frames[1].actual.slice(0, 4)).toEqual([32, 255, 0, 80]);
   });
+  test("plane and ordered Euler position rotations match r187", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "shader-mat2-page.ts", "[data-shader-mat2='ready']");
+    for (const order of [
+      "plane-rotation",
+      "XYZ",
+      "YXZ",
+      "XZY",
+      "YZX",
+      "ZXY",
+      "ZYX",
+    ] as const) {
+      const frames = await page.evaluate(
+        ({ gpu, order }) => window.shaderMat2Probe(gpu, order),
+        { gpu: info.project.name === "webgpu", order },
+      );
+      for (const { actual, expected } of frames)
+        expect(actual).toEqual(expected);
+    }
+  });
   test("rotated Vogel disk samples and interleaved gradient noise match r187", async ({
     page,
   }, info) => {

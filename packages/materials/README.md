@@ -225,3 +225,5 @@ Shader color adjustments include luminance (grayscale), saturation, vibrance, hu
 Use `rotateShaderUv` and `spherizeShaderUv` to transform two-dimensional shader coordinates around a pivot. Both default to the center of the unit square. `spriteSheetShaderUv` wraps signed frame indices over a grid in top-row-first order. `equirectShaderUv` and `equirectShaderDirection` convert between unit directions and panorama coordinates with +X at the center.
 
 For unit-interval shaping, `shaderParabola` controls the peak with a power, `shaderGain` adjusts contrast about the midpoint, and `shaderPowerCurve` accepts asymmetric positive powers. `shaderSinc` evaluates the phase-shifted sinc and guards the peak against division by zero.
+
+Use `rotateShaderPosition(builder, point, rotation, order)` for rotations about the origin. Pass a scalar angle for 2D points or three Euler angles for 3D points. Angles are in radians and the default order is `XYZ`.
