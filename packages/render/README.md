@@ -157,6 +157,22 @@ glTF ellipse splats use radial camera distance for transparency sorting. The nat
 
 ### Multiple color attachments
 
+A screen-domain shader graph can write up to four offscreen targets in one draw. Register the backend's node-material pipeline, assign the primary RGBA expression to `builder.output.color`, and place extra RGBA expressions in `builder.output.attachments`. Pass the primary target as `target` and the remaining targets as an `attachments` object with matching names. The target object can use a different key order from the shader declaration. All targets must have matching dimensions and sample counts. `RenderGraph.validate()` tracks reads from each attachment.
+
+```ts
+const builder = new ShaderGraphBuilder("screen");
+const uv = builder.uv();
+builder.output.color = builder.vec4(uv, 0, 1);
+builder.output.attachments = { mask: builder.vec4(uv.swizzle("x"), 0, 0, 1) };
+renderer.renderEffect({
+  kind: "effect",
+  source: input.colorTexture,
+  effect: { kind: "graph", graph: builder.graph() },
+  target: colorTarget,
+  attachments: { mask: maskTarget },
+});
+```
+
 A `WebglColorAttachmentPass` or `WebgpuColorAttachmentPass` runs a paired
 `AttachmentShader` across one to four existing render targets with matching
 dimensions. Each fragment output location writes its own target in the same

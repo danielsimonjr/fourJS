@@ -101,6 +101,7 @@ export {
   SHADER_LIGHT_SCALAR_TYPES,
   SHADER_LIGHT_SLOTS,
   SHADER_VALUE_COMPONENTS,
+  shaderColorAttachmentIndex,
   analyzeShaderGraph,
   graphForTangentStream,
   forEachShaderNodeReference,

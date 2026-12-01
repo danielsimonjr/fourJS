@@ -561,6 +561,13 @@ export class WgpuTransientTargetPool extends RenderTargetPool {
       this.transitionCount += 1;
       this.#state.set(record.writes, "attachment");
     }
+    if (record.additionalWrites)
+      for (const id of record.additionalWrites) {
+        if (this.#state.get(id) !== "attachment") {
+          this.transitionCount += 1;
+          this.#state.set(id, "attachment");
+        }
+      }
   }
 
   protected override onAcquire(

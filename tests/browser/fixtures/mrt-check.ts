@@ -5,6 +5,46 @@ import { build } from "vite";
 
 /** Checks independent attachment values in the selected browser backend. */
 export function registerMrtTest(backend: "webgl" | "webgpu"): void {
+  test("named shader outputs match all r187 attachments in one GPU pass", async ({
+    page,
+  }) => {
+    await loadProbe(
+      page,
+      "shader-mrt-page.mjs",
+      "[data-named-attachments='ready']",
+    );
+    const result = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            namedAttachmentProbe(gpu: boolean): Promise<{
+              indexes: number[][];
+              frames: {
+                name: string;
+                mode: string;
+                delta: number;
+                actual: number[];
+                expected: number[];
+              }[];
+            }>;
+          }
+        ).namedAttachmentProbe(gpu),
+      backend === "webgpu",
+    );
+    expect(result.indexes).toEqual([
+      [0, 0],
+      [1, 1],
+      [2, 2],
+      [-1, -1],
+    ]);
+    expect(result.frames).toHaveLength(36);
+    for (const row of result.frames) {
+      expect(new Set(row.actual).size).toBeGreaterThan(3);
+      expect(row.actual, row.mode + " " + row.name + " " + row.delta).toEqual(
+        row.expected,
+      );
+    }
+  });
   test("selective attachment clears preserve depth, stencil and color like r187", async ({
     page,
   }) => {

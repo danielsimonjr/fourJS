@@ -42,12 +42,16 @@ import type { Node as SceneRoot } from "@fourjs/scene";
  */
 
 import type { TextureCache } from "./gl-texture.js";
-import type { RenderTargetCache } from "./gl-render-target.js";
+import type {
+  RenderTargetRecord,
+  RenderTargetCache,
+} from "./gl-render-target.js";
 import type { TextureDrawTarget } from "./resolve-texture.js";
 import type { Matrix4 } from "@fourjs/math";
 import type {
   EffectDestinationRect,
   GraphEffect,
+  EffectRenderPass,
   NodeRenderItem,
   SceneLights,
   ShaderGraph,
@@ -175,6 +179,12 @@ export interface NodeMaterialProgram {
  * frame).
  */
 export interface NodeMaterialPrograms {
+  /** Bind an MRT graph's framebuffer. The caller resolves and frees it after the draw. */
+  bindAttachments?(
+    pass: EffectRenderPass,
+    primary: RenderTargetRecord | null,
+    cache: RenderTargetCache,
+  ): { resolve(): void; dispose(): void } | undefined;
   /** The compiled program for `graph`, compiling on first sight, or `null`. */
   acquire(
     graph: ShaderGraph,

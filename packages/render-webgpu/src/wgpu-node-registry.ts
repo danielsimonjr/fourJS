@@ -1,4 +1,5 @@
 import type { Node as SceneRoot } from "@fourjs/scene";
+import type { EffectRenderPass } from "@fourjs/render";
 import type { EffectDestinationRect } from "@fourjs/render";
 /**
  * The WebGPU node-material pipeline's registration slot (§60, §62; RFC 0001;
@@ -189,6 +190,7 @@ export interface WgpuNodeMaterialPipelines {
     rect?: EffectDestinationRect,
     destinationHeight?: number,
     destinationWidth?: number,
+    pass?: EffectRenderPass,
   ): void;
 
   /** Distinct WGSL node modules compiled so far — the lazy-compile observable. */

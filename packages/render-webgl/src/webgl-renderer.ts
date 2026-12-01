@@ -4557,8 +4557,16 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     const statistics = this.statistics;
     let unitsBound = 0;
 
+    let attachments: { resolve(): void; dispose(): void } | undefined;
     try {
-      if (destinationRecord !== null) {
+      if (pass.attachments || effect.graph.attachments) {
+        attachments = nodePrograms.bindAttachments?.(
+          pass,
+          destinationRecord,
+          renderTargets,
+        );
+        if (!attachments) return;
+      } else if (destinationRecord !== null) {
         gl.bindFramebuffer(
           GL.FRAMEBUFFER,
           destinationRecord.multisample?.framebuffer ??
@@ -4585,10 +4593,12 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
       gl.bindVertexArray(null);
       gl.drawArrays(GL.TRIANGLES, 0, EFFECT_VERTEX_COUNT);
       destinationRecord?.multisample?.resolve();
+      attachments?.resolve();
       if (statistics !== null) {
         countDraw(statistics, true, EFFECT_VERTEX_COUNT);
       }
     } finally {
+      attachments?.dispose();
       restoreGlState(gl, state);
       for (let unit = unitsBound - 1; unit >= 0; unit -= 1) {
         gl.activeTexture(GL.TEXTURE0 + program.unitBase + unit);
