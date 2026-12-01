@@ -14,11 +14,13 @@ import type {
   ShaderOperand,
 } from "./node-material-builder.js";
 
-/** Serializable named subgraph: parameters refer to named uniform nodes. */
+/** Serializable named subgraph: parameters refer to uniforms or typed integer slots. */
 export interface ShaderFunctionDefinition {
   readonly name: string;
   readonly graph: ShaderGraph;
   readonly parameters: readonly string[];
+  /** Integer parameter names mapped to constant node IDs replaced at each call. */
+  readonly integerParameters?: Readonly<Record<string, ShaderNodeId>>;
   /** Defaults to graph.color; may select a scalar/vector/matrix intermediate. */
   readonly result?: ShaderNodeId;
 }
@@ -34,6 +36,7 @@ export class ShaderFunction {
   readonly definition: ShaderFunctionDefinition;
   readonly resultType: ShaderValueType;
   readonly #parameterTypes: readonly ShaderValueType[];
+  readonly #integerSlots = new Map<ShaderNodeId, string>();
   readonly #reachable: readonly boolean[];
   readonly #calls = new WeakMap<
     ShaderGraphBuilder,
@@ -68,26 +71,47 @@ export class ShaderFunction {
         });
     }
     this.#reachable = reachable;
-    const uniforms = new Map<string, ShaderValueType>();
+    const parameterTypes = new Map<string, ShaderValueType>();
     for (const node of graph.nodes) {
-      if (node.kind === "uniform") uniforms.set(node.name, node.type);
+      if (node.kind === "uniform") parameterTypes.set(node.name, node.type);
+    }
+    const slots = Object.entries(definition.integerParameters ?? {});
+    for (const [name, id] of slots) {
+      const node = graph.nodes[id];
+      if (
+        !Number.isInteger(id) ||
+        node?.kind !== "constant" ||
+        !isShaderIntegerType(node.type) ||
+        this.#integerSlots.has(id) ||
+        parameterTypes.has(name) ||
+        !/^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(name) ||
+        name.includes("__")
+      )
+        throw new RangeError(
+          "ShaderFunction: integer parameters require distinct named integer constants.",
+        );
+      this.#integerSlots.set(id, name);
+      parameterTypes.set(name, node.type);
     }
     const parameters = [...definition.parameters];
     if (
       new Set(parameters).size !== parameters.length ||
-      parameters.length !== uniforms.size ||
-      parameters.some((name) => !uniforms.has(name))
+      parameters.length !== parameterTypes.size ||
+      parameters.some((name) => !parameterTypes.has(name))
     ) {
       throw new RangeError(
-        "ShaderFunction: parameters must name every uniform exactly once.",
+        "ShaderFunction: parameters must name every uniform and integer slot exactly once.",
       );
     }
-    this.#parameterTypes = parameters.map((name) => uniforms.get(name)!);
+    this.#parameterTypes = parameters.map((name) => parameterTypes.get(name)!);
     this.resultType = analysis.nodeTypes[result];
     this.definition = Object.freeze({
       name: definition.name,
       graph: freezeShaderGraph(graph),
       parameters: Object.freeze(parameters),
+      ...(slots.length
+        ? { integerParameters: Object.freeze(Object.fromEntries(slots)) }
+        : {}),
       result,
     });
   }
@@ -118,7 +142,11 @@ export class ShaderFunction {
         for (const [index, expected] of fn.#parameterTypes.entries()) {
           const actual = types[index];
           if (actual === expected) ++score;
-          else if (expected.startsWith("mat") || actual.startsWith("mat")) {
+          else if (
+            isShaderIntegerType(expected) ||
+            expected.startsWith("mat") ||
+            actual.startsWith("mat")
+          ) {
             score = -1;
             break;
           }
@@ -197,7 +225,12 @@ export class ShaderFunction {
       if (!this.#reachable[index]) continue;
       const node = graph.nodes[index];
       switch (node.kind) {
-        case "constant":
+        case "constant": {
+          const parameter = this.#integerSlots.get(index);
+          if (parameter !== undefined) {
+            values[index] = bindings.get(parameter)!;
+            break;
+          }
           values[index] = isShaderIntegerType(node.type)
             ? builder.integer(node.type, node.value)
             : node.type === "mat2"
@@ -206,6 +239,7 @@ export class ShaderFunction {
                   node.type === "float" ? node.value[0] : node.value,
                 );
           break;
+        }
         case "uniform":
           values[index] = bindings.get(node.name)!;
           break;

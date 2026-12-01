@@ -11,3 +11,10 @@ export function nativeOverloadColor(
   builder: ShaderGraphBuilder,
   conversions: boolean,
 ): ShaderExpression;
+
+/** Compares floating and integer overload selection in r187. */
+export function referenceIntegerOverload(gate: Node<"float">): Node<"vec4">;
+/** Builds native integer overloads preserving high bits in the caller arguments. */
+export function nativeIntegerOverload(
+  builder: ShaderGraphBuilder,
+): ShaderExpression;
