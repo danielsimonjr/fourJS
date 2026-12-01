@@ -294,12 +294,22 @@ function isTrsMatrix(m: readonly number[]): boolean {
   return true;
 }
 
+/** A named glTF scene containing a list of root node indices. */
+export interface GlbExportScene {
+  /** Authored scene metadata serialized as glTF extras. */
+  readonly extras?: unknown;
+  /** Optional scene extension payloads, recorded in extensionsUsed. */
+  readonly extensions?: unknown;
+  readonly name?: string;
+  readonly nodes: readonly number[];
+}
 /** Writes a hierarchy in node order, sharing accessors and meshes when geometry is reused. */
 export function exportMeshHierarchyGlb(
   nodes: readonly GlbMeshNode[],
-  roots: readonly number[],
+  roots: readonly number[] | readonly GlbExportScene[],
   animations: readonly GlbAnimation[] = [],
   copyright?: string,
+  defaultScene: number | null = 0,
 ): ArrayBuffer {
   const streams: (Stream | Uint8Array)[] = [];
   const accessors: Accessor[] = [];
@@ -1224,7 +1234,24 @@ export function exportMeshHierarchyGlb(
   });
   // Each serialized node must be reachable once from the scene roots.
   const seen = new Set<number>();
-  const pending = roots.map((root) => ({ index: root, root }));
+  const scenes: readonly GlbExportScene[] =
+    roots.length && typeof roots[0] === "object"
+      ? (roots as readonly GlbExportScene[])
+      : [{ nodes: roots as readonly number[] }];
+  if (
+    defaultScene !== null &&
+    (!Number.isInteger(defaultScene) ||
+      defaultScene < 0 ||
+      defaultScene >= scenes.length)
+  )
+    throw new RangeError("Invalid glTF default scene index.");
+  const allRoots = new Set<number>();
+  for (const scene of scenes) {
+    if (new Set(scene.nodes).size !== scene.nodes.length)
+      throw new RangeError("Duplicate glTF scene root.");
+    for (const i of scene.nodes) allRoots.add(i);
+  }
+  const pending = Array.from(allRoots, (root) => ({ index: root, root }));
   const treeRoots = new Map<number, number>();
   while (pending.length) {
     const { index, root } = pending.pop()!;
@@ -1241,6 +1268,26 @@ export function exportMeshHierarchyGlb(
     const root = treeRoots.get(skin.joints[0]);
     if (skin.joints.some((joint) => treeRoots.get(joint) !== root))
       throw new RangeError("glTF skin joints must share a common ancestor.");
+  }
+  if (scenes.length > 1 && skins.length) {
+    const requiredRoots = new Map<number, Set<number>>();
+    for (const [index, node] of encodedNodes.entries()) {
+      if (node.skin === undefined) continue;
+      const meshRoot = treeRoots.get(index)!;
+      let needed = requiredRoots.get(meshRoot);
+      if (!needed) {
+        needed = new Set();
+        requiredRoots.set(meshRoot, needed);
+      }
+      needed.add(treeRoots.get(skins[node.skin].joints[0])!);
+    }
+    for (const scene of scenes) {
+      const members = new Set(scene.nodes);
+      for (const root of members)
+        for (const required of requiredRoots.get(root) ?? [])
+          if (!members.has(required))
+            throw new RangeError("glTF scene omits a referenced skeleton.");
+    }
   }
   const encodedAnimations = animations.map((clip) => {
     if (!clip.channels.length)
@@ -1307,8 +1354,20 @@ export function exportMeshHierarchyGlb(
   });
   const document = {
     asset: { version: "2.0", copyright: copyright || undefined },
-    scene: 0,
-    scenes: [{ nodes: roots.length ? roots : undefined }],
+    scene: defaultScene ?? undefined,
+    scenes: scenes.map((s) => {
+      const extensions = {};
+      addExtensions(extensions, s.extensions);
+      return {
+        name: s.name || undefined,
+        nodes: s.nodes.length ? s.nodes : undefined,
+        extras:
+          s.extras === undefined
+            ? undefined
+            : cloneJsonValue(s.extras, "scene.extras"),
+        extensions: Object.keys(extensions).length ? extensions : undefined,
+      };
+    }),
     nodes: encodedNodes.length ? encodedNodes : undefined,
     animations: encodedAnimations.length ? encodedAnimations : undefined,
     extensions: lights.length ? { [LIGHTS_EXTENSION]: { lights } } : undefined,
