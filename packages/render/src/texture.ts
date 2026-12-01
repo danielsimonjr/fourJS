@@ -759,7 +759,7 @@ export type Float32TextureSource = Omit<TextureSource, "format" | "data"> & {
 function isFloat32Source(
   source: TextureSource | Float32TextureSource,
 ): source is Float32TextureSource {
-  return source.data instanceof Float32Array;
+  return source.data?.[Symbol.toStringTag] === "Float32Array";
 }
 function byteSource(
   source: TextureSource | Float32TextureSource,
