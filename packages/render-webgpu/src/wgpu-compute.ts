@@ -72,6 +72,10 @@ import {
   WgpuStorageTexture,
   type StorageTextureOptions,
 } from "./wgpu-storage-texture.js";
+import {
+  WgpuReadbackBuffer,
+  type ComputeReadbackOptions,
+} from "./wgpu-readback-buffer.js";
 import { bindNodeStorage } from "./wgpu-compute-storage.js";
 import { FourError } from "@fourjs/core";
 import {
@@ -84,7 +88,6 @@ import {
 
 import {
   GPU_BUFFER_USAGE,
-  GPU_MAP_MODE,
   GPU_SHADER_STAGE,
   type GpuBindGroupLayout,
   type GpuBindGroupLayoutEntry,
@@ -308,8 +311,7 @@ export function writeComputeBuffer(
 /**
  * Copies `buffer`'s contents into a tightly packed `ArrayBuffer` —
  * `copyBufferToBuffer` + `mapAsync`, `readTexturePixels`' shape for a buffer
- * instead of a texture, with the same discipline: the staging buffer is
- * created per call and destroyed before resolving.
+ * instead of a texture, with the same discipline: a temporary staging allocation is destroyed before resolving unless the caller supplies a reusable handle.
  *
  * Resolves `null` when the device surface lacks the entry points
  * (`copyBufferToBuffer`, the mapping trio — presence is the capability); the
@@ -320,44 +322,52 @@ export function writeComputeBuffer(
 export async function readComputeBufferBytes(
   device: GpuDevice,
   buffer: WgpuComputeBuffer,
+  options: ComputeReadbackOptions = {},
 ): Promise<ArrayBuffer | null> {
-  if (!buffer.belongsTo(device)) {
+  if (!buffer.belongsTo(device))
     refuse(
       "readComputeBufferBytes requires a live buffer from this device (§83).",
-      {
-        byteLength: buffer.byteLength,
-      },
+      { byteLength: buffer.byteLength },
     );
-  }
-  const encoder = device.createCommandEncoder({
-    label: "fourJS:compute-readback",
-  });
-  if (encoder.copyBufferToBuffer === undefined) {
-    return null;
-  }
-  const staging = device.createBuffer({
-    label: "fourJS:compute-readback",
-    size: buffer.byteLength,
-    usage: GPU_BUFFER_USAGE.COPY_DST | GPU_BUFFER_USAGE.MAP_READ,
-  });
+  const {
+    byteOffset = 0,
+    byteLength = buffer.byteLength - byteOffset,
+    target,
+  } = options;
   if (
-    staging.mapAsync === undefined ||
-    staging.getMappedRange === undefined ||
-    staging.unmap === undefined
-  ) {
-    staging.destroy();
-    return null;
-  }
-
+    ![byteOffset, byteLength].every(
+      (n) => Number.isSafeInteger(n) && n >= 0 && n % 4 === 0,
+    ) ||
+    byteLength > buffer.byteLength - byteOffset
+  )
+    throw new RangeError(
+      "Compute readback range must be four-byte aligned and lie inside the source buffer.",
+    );
+  if (target instanceof WgpuReadbackBuffer)
+    return target.map(device, buffer.buffer, byteOffset, byteLength);
+  // Construct the view before allocating or recording, including for a detached CPU target.
+  const destination =
+    target === undefined ? null : new DataView(target, 0, byteLength);
+  const staging = new WgpuReadbackBuffer(device, byteLength);
   try {
-    encoder.copyBufferToBuffer(buffer.buffer, 0, staging, 0, buffer.byteLength);
-    device.queue.submit([encoder.finish()]);
-    await staging.mapAsync(GPU_MAP_MODE.READ);
-    const bytes = new Uint8Array(staging.getMappedRange()).slice();
-    staging.unmap();
-    return bytes.buffer;
+    const mapped = await staging.map(
+      device,
+      buffer.buffer,
+      byteOffset,
+      byteLength,
+    );
+    if (mapped === null) return null;
+    if (!destination) return mapped.slice(0);
+    new Uint8Array(destination.buffer, 0, byteLength).set(
+      new Uint8Array(mapped),
+    );
+    return destination.buffer;
   } finally {
-    staging.destroy();
+    try {
+      staging.release();
+    } finally {
+      staging.dispose();
+    }
   }
 }
 
@@ -442,8 +452,20 @@ export class WgpuComputeCache {
   #disposed = false;
 
   readonly #storageTextures = new Set<WgpuStorageTexture>();
+  readonly #readbacks = new Set<WgpuReadbackBuffer>();
   constructor(device: GpuDevice) {
     this.#device = device;
+  }
+
+  /** Creates a reusable staging handle that is invalidated along with its renderer device. */
+  createReadbackBuffer(byteLength: number): WgpuReadbackBuffer {
+    if (this.#disposed)
+      refuse("Cannot create readback storage on a disposed compute cache.", {});
+    const handle = new WgpuReadbackBuffer(this.#device, byteLength, (h) =>
+      this.#readbacks.delete(h),
+    );
+    this.#readbacks.add(handle);
+    return handle;
   }
 
   /** Allocates an image managed by this device cache until the application releases it. */
@@ -698,6 +720,7 @@ export class WgpuComputeCache {
   dispose(): void {
     this.#disposed = true;
     for (const image of this.#storageTextures) image.dispose();
+    for (const handle of this.#readbacks) handle.dispose();
     this.#layouts.clear();
     this.#pipelineLayouts.clear();
     this.#modules.clear();

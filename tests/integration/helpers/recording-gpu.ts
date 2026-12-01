@@ -181,11 +181,11 @@ export function createRecordingGpu(
         record("buffer.mapAsync", handle, mode);
         return Promise.resolve();
       },
-      getMappedRange: (): ArrayBuffer => {
+      getMappedRange: (offset = 0, length = size - offset): ArrayBuffer => {
         record("buffer.getMappedRange", handle);
-        const bytes = new Uint8Array(size);
-        for (let index = 0; index < size; index += 1) {
-          bytes[index] = index % 251;
+        const bytes = new Uint8Array(length);
+        for (let index = 0; index < length; index += 1) {
+          bytes[index] = (index + offset) % 251;
         }
         return bytes.buffer;
       },

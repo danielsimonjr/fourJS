@@ -620,22 +620,25 @@ describe("readComputeBufferBytes (§82)", () => {
     expect(gpu.countOf("device.createBuffer")).toBe(0);
   });
 
-  it("resolves null — and destroys the staging buffer — when it cannot map", async () => {
-    const gpu = createRecordingGpu();
-    const raw = gpu.device as GpuDevice;
-    const stripped: GpuDevice = {
-      ...raw,
-      createBuffer: (descriptor) => {
-        const created = raw.createBuffer(descriptor);
-        return { destroy: () => created.destroy() };
-      },
-    };
-    const buffer = createComputeBuffer(stripped, { size: 16 });
-    gpu.reset();
+  it("releases staging without recording a copy when any mapping capability is absent", async () => {
+    for (const method of ["mapAsync", "getMappedRange", "unmap"] as const) {
+      const gpu = createRecordingGpu();
+      const raw = gpu.device as GpuDevice;
+      const stripped: GpuDevice = {
+        ...raw,
+        createBuffer: (descriptor) => ({
+          ...raw.createBuffer(descriptor),
+          [method]: undefined,
+        }),
+      };
+      const buffer = createComputeBuffer(stripped, { size: 16 });
+      gpu.reset();
 
-    expect(await readComputeBufferBytes(stripped, buffer)).toBeNull();
-    expect(gpu.countOf("buffer.destroy")).toBe(1);
-    expect(gpu.countOf("encoder.copyBufferToBuffer")).toBe(0);
+      expect(await readComputeBufferBytes(stripped, buffer)).toBeNull();
+      expect(gpu.countOf("buffer.destroy")).toBe(1);
+      expect(gpu.countOf("encoder.copyBufferToBuffer")).toBe(0);
+      buffer.dispose();
+    }
   });
 });
 
@@ -947,8 +950,12 @@ describe("WebgpuRenderer's §82 methods (WP-R1.8)", () => {
       workgroups: [1, 1, 1],
       bindings: [buffer],
     });
+    const staging = renderer.createReadbackBuffer(16);
+    await renderer.readComputeBuffer(buffer, { target: staging });
     gpu.loseDevice();
     await Promise.resolve();
+    expect(staging.disposed).toBe(true);
+    expect(staging.buffer).toBeNull();
 
     expect(
       thrown(() =>
