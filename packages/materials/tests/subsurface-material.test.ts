@@ -218,3 +218,24 @@ it("derives flat classic surface normals from triangle positions without a norma
     expect(flat.reflection.attributes).toContain("position");
   }
 });
+
+it("samples one shared toon ramp for direct lights or builds a derivative-filtered fallback", () => {
+  const gradientMap = {} as MaterialTexture;
+  const mapped = createClassicLightingMaterial(
+    { model: "toon", gradientMap },
+    (g) => ({
+      color: g.uniform("live", "vec4"),
+      uniforms: { live: [0.25, 0.5, 0.75, 1] },
+    }),
+  );
+  expect(mapped.getTexture("gradientMap")).toBe(gradientMap);
+  expect(mapped.reflection.textures).toEqual([{ name: "gradientMap" }]);
+  expect([...mapped.getUniform("live")]).toEqual([0.25, 0.5, 0.75, 1]);
+  const fallback = createClassicLightingMaterial({ model: "toon" });
+  expect(
+    fallback.graph.nodes.some((n) => n.kind === "unary" && n.op === "fwidth"),
+  ).toBe(true);
+  expect(fallback.reflection.textures).toEqual([]);
+  mapped.dispose();
+  fallback.dispose();
+});

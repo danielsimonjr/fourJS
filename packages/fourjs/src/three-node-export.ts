@@ -1,9 +1,9 @@
-import type { Material, NodeMaterial } from "@fourjs/materials";
+import { NodeMaterial, ToonMaterial, type Material } from "@fourjs/materials";
 import { writeThreeColor } from "./three-color.js";
 import { doc, id, type Doc } from "./three-object-data.js";
 
-/** Reachable r187 records retained for repeatable export of an imported matcap graph. */
-interface MatcapSource {
+/** Reachable r187 records retained for repeatable export of an imported material graph. */
+interface NodeMaterialSource {
   material: Doc;
   nodes: Doc[];
   uniforms: ReadonlyMap<string, string>;
@@ -17,11 +17,11 @@ const imageSnapshots = new WeakMap<
   ReadonlyMap<string, Doc>,
   WeakMap<Doc, Doc>
 >();
-const sources = new WeakMap<Material, MatcapSource>();
+const sources = new WeakMap<Material, NodeMaterialSource>();
 
 /** Retains the producer graph and just its reachable resources, independently of the input document. */
-export function rememberMatcapSource(
-  native: NodeMaterial,
+export function rememberNodeMaterialSource(
+  native: NodeMaterial | ToonMaterial,
   source: Doc,
   definitions: ReadonlyMap<string, Doc>,
   uniforms: ReadonlyMap<string, string>,
@@ -37,6 +37,10 @@ export function rememberMatcapSource(
   for (const key of [
     "map",
     "matcap",
+    "gradientMap",
+    "emissiveMap",
+    "aoMap",
+    "lightMap",
     "alphaMap",
     "bumpMap",
     "normalMap",
@@ -91,19 +95,49 @@ export function rememberMatcapSource(
   });
 }
 
+/** Packs linear emission into Three's sRGB color and an intensity that retains HDR values. */
+function writeEmission(
+  material: Record<string, unknown>,
+  rgb: ArrayLike<number>,
+) {
+  const scale = Math.max(1, rgb[0], rgb[1], rgb[2]);
+  material.emissiveIntensity = scale;
+  material.emissive = writeThreeColor([
+    rgb[0] / scale,
+    rgb[1] / scale,
+    rgb[2] / scale,
+  ]);
+}
+
 /** Emits current graph uniforms with their original r187 node identifiers and vector shapes. */
-export function readMatcapSource(native: NodeMaterial) {
+export function readNodeMaterialSource(native: Material) {
   const source = sources.get(native);
   if (!source) return;
   const material = structuredClone({ ...source.material });
   const inputs = doc(material.inputNodes ?? {});
-  if (inputs.colorNode === undefined)
-    material.color = writeThreeColor(native.getUniform("tint"));
-  if (inputs.opacityNode === undefined) material.opacity = native.opacity;
+  if (native instanceof ToonMaterial) {
+    material.color = writeThreeColor(native.baseColor);
+    material.opacity = native.opacity * native.baseColor[3];
+    writeEmission(material, native.emissive);
+  } else if (native instanceof NodeMaterial) {
+    if (inputs.colorNode === undefined)
+      material.color = writeThreeColor(
+        native.getUniform(
+          material.type === "MeshToonNodeMaterial" ? "color" : "tint",
+        ),
+      );
+    if (inputs.opacityNode === undefined) material.opacity = native.opacity;
+    if (
+      material.type === "MeshToonNodeMaterial" &&
+      inputs.emissiveNode === undefined
+    ) {
+      writeEmission(material, native.getUniform("emissive"));
+    }
+  }
   const nodes = source.nodes.map((original) => {
     const node = structuredClone({ ...original });
     const name = source.uniforms.get(id(node.uuid));
-    if (name) {
+    if (name && native instanceof NodeMaterial) {
       const value = native.getUniform(name);
       node.value = node.valueType === "float" ? value[0] : Array.from(value);
     }

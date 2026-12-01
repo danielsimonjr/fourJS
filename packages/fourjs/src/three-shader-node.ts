@@ -511,6 +511,11 @@ export function buildThreeClassicNodeMaterial(
       const n = graph.resolve(inputs[key]),
         t = builder.typeOf(n);
       if (t === type) return n;
+      if (options.model === "toon") {
+        if (type === "vec4") return asColor(builder, n);
+        if (type === "float") return n.swizzle("x");
+        if (type === "vec3" && t === "vec2") return builder.vec3(n, 0);
+      }
       if (type === "vec4" && t === "vec3") return builder.vec4(n, 1);
       if (type === "vec3" && t === "vec4") return n.swizzle("xyz");
       if (type !== "float" && t === "float")

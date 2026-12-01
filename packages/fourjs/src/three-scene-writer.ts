@@ -1,10 +1,9 @@
-import { readMatcapSource } from "./three-matcap-export.js";
+import { readNodeMaterialSource } from "./three-node-export.js";
 import { ThreeToonNodeMaterial } from "./three-toon-node-material.js";
 import { ThreeShadowNodeMaterial } from "./three-shadow-node-material.js";
 import type { BufferGeometry } from "@fourjs/geometry";
 import {
   Material,
-  NodeMaterial,
   ShadowMaterial,
   StandardMaterial,
   ToonMaterial,
@@ -236,10 +235,9 @@ export function writeThreeObject(
     if (!geometries.has(g)) geometries.set(g, geometryRecord(g));
     const material = (m: Material) => {
       if (!materials.has(m)) {
-        const source =
-          !options.material && m instanceof NodeMaterial
-            ? readMatcapSource(m)
-            : undefined;
+        const source = !options.material
+          ? readNodeMaterialSource(m)
+          : undefined;
         if (source) {
           for (const record of source.nodes) {
             const prior = nodes.get(record.uuid);
@@ -263,7 +261,7 @@ export function writeThreeObject(
               (typeof texture.image === "string" && !images.has(texture.image))
             )
               throw new TypeError(
-                "Supply Three texture and image records for external matcap resources: " +
+                "Supply Three texture and image records for external material resources: " +
                   uuid,
               );
           }

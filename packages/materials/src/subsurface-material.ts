@@ -42,7 +42,9 @@ export interface SubsurfaceMaterialOptions extends MaterialOptions {
 /** Lambert or normalized Blinn–Phong lighting with linear-light colors and independently transformed UV maps. */
 export interface ClassicLightingOptions
   extends MaterialOptions, SurfaceNormalMaps {
-  model: "lambert" | "phong";
+  model: "lambert" | "phong" | "toon";
+  /** Red-channel toon irradiance across the signed incoming light angle. */
+  gradientMap?: MaterialTexture;
   /** Shade each triangle using its world-space geometric normal. */
   flatShading?: boolean;
   color?: RGB;
@@ -247,6 +249,15 @@ function buildLighting(
     ? sample("specularMap").swizzle("x")
     : undefined;
   function direct(l: ShaderExpression, radiance: ShaderExpression) {
+    if (classic?.model === "toon") {
+      const u = normal.dot(l).multiply(0.5).add(0.5);
+      const width = u.fwidth().multiply(0.5).max(1e-6);
+      const edge = g.constant(0.7);
+      const response = classic.gradientMap
+        ? g.sampler("gradientMap", g.vec2(u, 0)).swizzle("x")
+        : edge.mix(one, u.smoothstep(edge.subtract(width), edge.add(width)));
+      return diffuse.multiply(response).multiply(radiance);
+    }
     const irradiance = normal.dot(l).saturate();
     if (classic?.model === "lambert")
       return diffuse.multiply(irradiance).multiply(radiance);
@@ -427,6 +438,8 @@ function buildLighting(
         },
     textures: {
       ...inputs?.textures,
+      ...(classic?.model === "toon" &&
+        classic.gradientMap && { gradientMap: classic.gradientMap }),
       ...(map && !inputs?.color && { map }),
       ...(classic?.environmentMap && {
         environmentMap: classic.environmentMap,
