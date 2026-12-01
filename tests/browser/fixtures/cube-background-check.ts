@@ -46,6 +46,54 @@ export async function loadProbe(
 
 /** Checks the actual pixels produced by each GPU backend's cube-map pass. */
 export function registerCubeBackgroundTest(): void {
+  test("object and model shader transforms match r187 for live poses and cameras", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "shader-transform-page.mjs",
+      "[data-shader-transforms='ready']",
+    );
+    const frames = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            transformProbe(gpu: boolean): Promise<
+              {
+                name: string;
+                col: number;
+                pose: number;
+                actual: number[];
+                expected: number[];
+              }[]
+            >;
+          }
+        ).transformProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    for (const frame of frames) {
+      expect(
+        frame.actual,
+        frame.name + " pose " + frame.pose + " column " + frame.col,
+      ).toEqual(frame.expected);
+      expect(frame.expected[0]).toBeGreaterThan(0);
+    }
+    expect(new Set(frames.map((f) => f.name)).size).toBe(18);
+    for (const marker of [
+      "modelPosition",
+      "modelRadius",
+      "objectDirection",
+      "objectRadius",
+    ]) {
+      expect(
+        new Set(
+          frames
+            .filter((f) => f.name === marker)
+            .map((f) => f.actual.join(",")),
+        ).size,
+      ).toBe(2);
+    }
+  });
   test("tangent frames, parallax and anisotropic bent normals match r187", async ({
     page,
   }, info) => {

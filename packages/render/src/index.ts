@@ -58,6 +58,10 @@ export {
   type ShaderPropertyBindings,
   type ShaderPropertyValue,
 } from "./shader-property-bindings.js";
+export {
+  createShaderTransformReader,
+  type ShaderTransformMember,
+} from "./shader-transform.js";
 export { GaussianSplatMesh } from "./gaussian-mesh.js";
 export type { BoundingSphere } from "./bounds.js";
 export {
