@@ -534,6 +534,16 @@ it("shares a joint palette, validates vertex influences and rejects malformed bi
     1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1,
   ]);
   const skin = { joints: [1], inverseBindMatrices };
+  const nodes = [{ geometry, skin }, {}, { geometry, skin }];
+  expect(() =>
+    exportMeshHierarchyGlb(nodes, [{ nodes: [0, 1] }, { nodes: [2] }]),
+  ).toThrow(/skeleton/);
+  expect(() =>
+    exportMeshHierarchyGlb(nodes, [{ nodes: [0, 1] }, { nodes: [1, 2] }]),
+  ).not.toThrow();
+  expect(() =>
+    exportMeshHierarchyGlb(nodes, [{ nodes: [0, 0, 1] }, { nodes: [1, 2] }]),
+  ).toThrow(/Duplicate/);
   const encode = () =>
     exportMeshHierarchyGlb(
       [{ children: [1, 2, 3] }, {}, { geometry, skin }, { geometry, skin }],

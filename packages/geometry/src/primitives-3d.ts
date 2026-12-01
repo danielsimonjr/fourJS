@@ -110,7 +110,7 @@ export interface TaperedGeometryOptions {
   heightSegments?: number;
   /** Starting angle about Y, measured from +X towards +Z. Defaults to zero. */
   thetaStart?: number;
-  /** Positive sweep in radians up to one full turn (the default). */
+  /** Signed angular sweep in radians. Defaults to one full turn. */
   thetaLength?: number;
   /** Whether to close the flat end(s) with a cap disc; defaults to `true`. */
   capped?: boolean;
@@ -353,18 +353,16 @@ function taperedGeometry(
   const thetaStart = options.thetaStart ?? 0;
   if (!Number.isFinite(thetaStart))
     throw new RangeError("thetaStart must be finite.");
-  const thetaLength = requirePositive(
-    "thetaLength",
-    options.thetaLength ?? 2 * Math.PI,
-  );
-  if (thetaLength > 2 * Math.PI)
-    throw new RangeError("thetaLength must be at most one turn.");
+  const thetaLength = options.thetaLength ?? 2 * Math.PI;
+  if (!Number.isFinite(thetaLength))
+    throw new RangeError("thetaLength must be finite.");
   const stride = radialSegments + 1;
   const sideVertices = stride * (heightSegments + 1);
   const capCount = capped
     ? Number(radiusTop > 0) + Number(radiusBottom > 0)
     : 0;
-  const capVertices = radialSegments + 1 + Number(thetaLength < 2 * Math.PI);
+  const capVertices =
+    radialSegments + 1 + Number(Math.abs(thetaLength) !== 2 * Math.PI);
   const vertexCount = sideVertices + capCount * capVertices;
   const positions = new Float32Array(vertexCount * 3);
   const normals = new Float32Array(vertexCount * 3);
