@@ -310,6 +310,8 @@ zlib block compression. Encoded and decoded byte limits apply.
 
 PointSet retains per-point colors. ElevationGrid lays out row-major heights along authored X and Z dimensions, with generated or explicit UVs and per-cell or per-vertex colors and normals. Box, Sphere, Cone and Cylinder retain their dimensions and component flags for shared native tessellation.
 
+The loader accepts decoded scenes through `createVrmlLoader().parse(text)`. It imports Anchor and Collision hierarchies, inline perspective and orthographic cameras, document WorldInfo, and solid or graduated sky and ground backgrounds. Pass the output aspect ratio as the third argument to `instantiateVrml` when importing an authored camera. Its default is 1. The native loader preserves all three authored position coordinates, including the camera’s Z coordinate.
+
 On a rectangular ElevationGrid the native loader places sample `x + z * xDimension` at `(x * xSpacing, height, z * zSpacing)`, following VRML97. The r187 loader transposes the X/Z sample indices. Native cone and cylinder component flags also allow cap-only geometry.
 
 ### LightWave object meshes
