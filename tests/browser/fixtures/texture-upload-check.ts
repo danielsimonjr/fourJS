@@ -222,7 +222,7 @@ export function registerTextureUploadTest(): void {
     );
     expect(result).toEqual({ range: "75", texel: true });
   });
-  test("renders the embedded PNG from a deflated MaterialX package", async ({
+  test("renders a packaged MaterialX image and compares vector graphs with r187", async ({
     page,
   }, info) => {
     const bytes = Array.from(
@@ -243,6 +243,30 @@ export function registerTextureUploadTest(): void {
       [info.project.name === "webgpu", bytes] as const,
     );
     expect(result.materials).toEqual(["swatch"]);
+    const rows = await page.evaluate(
+      (gpu) => window.materialXVectorProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(rows.map((row) => row.kind)).toEqual([
+      "magnitude",
+      "distance",
+      "dotproduct",
+      "normalize",
+      "crossproduct",
+      "mix",
+    ]);
+    expect(rows.map((row) => row.actual[0])).toEqual([
+      140, 128, 194, 142, 75, 189,
+    ]);
+    expect(rows[5].actual).toEqual([189, 117, 189, 255]);
+    for (const row of rows) {
+      expect(row.expected).toHaveLength(4);
+      row.expected.forEach((value, i) =>
+        expect(Math.abs(value - row.actual[i]), row.kind).toBeLessThanOrEqual(
+          1,
+        ),
+      );
+    }
     const expected = [224, 32, 16, 255, 8, 72, 240, 255].map((v, i) => {
       if (i % 4 === 3) return 255;
       const c = v / 255;

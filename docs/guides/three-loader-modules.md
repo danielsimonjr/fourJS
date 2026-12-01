@@ -172,6 +172,8 @@ HDRLoader and RGBELoader share the Radiance decoder. `createRgbeLoader({ sampleT
 
 USDZLoader delegates to USDLoader in r187. HDRCubeTextureLoader maps to createCubeTextureLoader with format rgbe. Its fixture loads six real Radiance files in both implementations and compares every face texel. [Six-URL cube tests](../../packages/fourjs/tests/cube-texture-loader.test.mjs) TTF maps to native HarfBuzz glyph outlines and text layout. FontLoader maps to TypefaceFont JSON. [Font outline tests](../../packages/text/tests/harfbuzz.test.ts)
 
+Constant MaterialX graphs support vector magnitude, normalization, distance, dot and cross products, and scalar or component-weighted interpolation. A Chromium test compares six native swatches with r187 MaterialX node materials rendered on WebGL 2 and WebGPU. Image-driven vector arithmetic remains open. [MaterialX swatches](../../tests/browser/fixtures/materialx-vector-swatches.ts)
+
 The MaterialX operator set, dependency-injected decoders such as Rhino and Draco, and USD composition each have their own supported subsets. [Assets guide](../../packages/assets/README.md)
 
 glTF instances expose authored blendshape names through `morphTargetIndices[node]`.

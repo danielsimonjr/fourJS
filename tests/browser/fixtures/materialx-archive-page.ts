@@ -1,3 +1,4 @@
+import { vectorSwatches } from "./materialx-vector-swatches.js";
 import { createMaterialXLoader } from "@fourjs/assets";
 import { instantiateMaterialXSurface } from "fourJS";
 import { MaterialXLoader } from "three/addons/loaders/MaterialXLoader.js";
@@ -84,7 +85,9 @@ async function probe(gpu: boolean, bytes: number[]) {
 declare global {
   interface Window {
     materialXArchiveProbe: typeof probe;
+    materialXVectorProbe: typeof vectorSwatches;
   }
 }
 window.materialXArchiveProbe = probe;
+window.materialXVectorProbe = vectorSwatches;
 document.body.dataset.materialxArchive = "ready";
