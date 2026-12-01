@@ -168,8 +168,8 @@ describe("extrusion bevel profiles", () => {
       }),
     ).toThrow();
     expect(() =>
-      extrudeGeometry({ ...base, shape: [shape[0], ...shape] }),
-    ).toThrow(/nonzero/);
+      extrudeGeometry({ ...base, shape: [shape[0], shape[0], shape[1]] }),
+    ).toThrow(/at least 3 points/);
     expect(() =>
       extrudeGeometry({
         ...base,

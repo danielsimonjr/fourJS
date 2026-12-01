@@ -179,6 +179,8 @@ The r187 `src/geometries` directory contains 21 constructors and one export barr
 
 ### Geometry module comparisons
 
+ShapeGeometry comparisons cover planar XY UVs, positive-Z normals, hole area, per-outline material ranges and removal of repeated closing endpoints. ExtrudeGeometry comparisons cover depth origin, world UVs, signed depth, coplanar bevels, and coordinate-relative welding in both outer and hole rings. The native indexed extrusion stores wall and cap triangles at different offsets from r187. Self-intersecting filled contours and bevels that collapse holes remain outside the native builder’s supported inputs. [Flat surfaces](../packages/geometry/tests/shape-geometry.test.mjs) · [Depth and UVs](../packages/geometry/tests/extrusion-origin-uv.test.mjs) · [Extrusion profiles](../packages/geometry/tests/multi-extrude.test.mjs)
+
 Capsule arc-length UVs and polar offsets match r187 at short, tall and collapsed heights. [Capsule comparisons](../packages/geometry/tests/capsule-body-reference.test.mjs)
 
 | r187 module                                              | Compared behavior                                                                                                                                                                   |
