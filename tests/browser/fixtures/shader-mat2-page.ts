@@ -10,6 +10,10 @@ import {
   spriteSheetShaderUv,
   equirectShaderUv,
   equirectShaderDirection,
+  shaderParabola,
+  shaderGain,
+  shaderPowerCurve,
+  shaderSinc,
   blendShaderColors,
   type ShaderBlendMode,
   NodeMaterialBuilder,
@@ -55,6 +59,10 @@ import {
   spritesheetUV,
   equirectUV,
   equirectDirection,
+  parabola,
+  gain,
+  pcurve,
+  sinc,
   mat2,
   vec3,
   vec2,
@@ -93,6 +101,7 @@ async function probe(
     | "range"
     | "packing"
     | "waves"
+    | "curves"
     | "distort"
     | "atlas"
     | "equirect"
@@ -270,6 +279,16 @@ async function probe(
       const dir = equirectDirection(coord);
       mat.fragmentNode = vec4(equirectUV(dir), dir.xy.mul(0.5).add(0.5));
     }
+  }
+  if (runtimeSelect === "curves") {
+    const x = uv().x.sub(0.125),
+      k = gate.add(2);
+    mat.fragmentNode = vec4(
+      parabola(x, k),
+      gain(x, k),
+      pcurve(x, k, float(2)),
+      sinc(x, k).mul(0.5).add(0.5),
+    );
   }
   if (isBlendMode(runtimeSelect)) {
     const base = vec3(uv().x, 0.5, gate.mul(0.25).add(0.5)),
@@ -500,6 +519,16 @@ async function probe(
             dir.swizzle("xy").multiply(0.5).add(0.5),
           );
         }
+      }
+      if (runtimeSelect === "curves") {
+        const x = b.uv().swizzle("x").subtract(0.125),
+          k = b.uniform("gate", "float").add(2);
+        b.output.color = b.vec4(
+          shaderParabola(x, k),
+          shaderGain(x, k),
+          shaderPowerCurve(x, k, 2),
+          shaderSinc(x, k).multiply(0.5).add(0.5),
+        );
       }
       if (isBlendMode(runtimeSelect)) {
         const x = b.uv().swizzle("x"),
