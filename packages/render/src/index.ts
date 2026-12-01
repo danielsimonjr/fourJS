@@ -716,6 +716,11 @@ export {
   MaskedEffectSequence,
   type MaskedEffectStep,
 } from "./masked-effects.js";
+export {
+  ShaderRenderTexture,
+  convertToShaderTexture,
+  type ShaderRenderTextureOptions,
+} from "./shader-render-texture.js";
 export { MultiscaleBloomPass } from "./multiscale-bloom.js";
 export {
   copyTextureSource,
