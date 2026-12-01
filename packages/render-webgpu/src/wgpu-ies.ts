@@ -7,6 +7,26 @@ import {
 } from "./webgpu-device.js";
 import { setWgpuIes } from "./wgpu-ies-registry.js";
 const sampling = `@group(1) @binding(5) var<storage,read> iesData:array<f32>;
+fn cookieRGB(base:i32,width:i32,pos:vec2i)->vec3f{
+  let k=base+3*(pos.y*width+pos.x);
+  return vec3f(iesData[k],iesData[k+1],iesData[k+2]);
+}
+fn projectorCookie(slot:i32,axis:vec3f,ray:vec3f,mode:f32)->vec3f{
+  let k=24+4*slot;
+  let t=vec4f(iesData[k],iesData[k+1],iesData[k+2],iesData[k+3]);
+  let lens=t/(vec4f(1)-t);
+  let depth=dot(axis,ray);
+  if(depth<=lens.z || depth>=lens.w){return vec3f(1);}
+  let right=normalize(cross(axis,select(vec3f(0,1,0),vec3f(0,0,1),abs(axis.y)>0.999)));
+  let uv=0.5+0.5*vec2f(dot(right,ray)/lens.x,dot(cross(right,axis),ray))*lens.y/depth;
+  if(any(uv<=vec2f(0)) || any(uv>=vec2f(1))){return vec3f(1);}
+  let base=i32(iesData[slot*3]); let dims=vec2i(i32(iesData[slot*3+1]),i32(iesData[slot*3+2]));
+  let texel=uv*vec2f(dims);
+  if((mode>=12 && mode<16) || mode==17){return cookieRGB(base,dims.x,vec2i(texel));}
+  let at=texel-0.5; let lo=vec2i(floor(at)); let hi=min(lo+vec2i(1),dims-vec2i(1));let a=max(lo,vec2i(0));
+  return mix(mix(cookieRGB(base,dims.x,a),cookieRGB(base,dims.x,vec2i(hi.x,a.y)),fract(at.x)),
+    mix(cookieRGB(base,dims.x,vec2i(a.x,hi.y)),cookieRGB(base,dims.x,hi),fract(at.x)),fract(at.y));
+}
 fn iesWeight(slot:i32,axis:vec3f,ray:vec3f,roll:vec2f)->f32 {
   let base=i32(iesData[slot*3]); let width=i32(iesData[slot*3+1]); let height=i32(iesData[slot*3+2]);
   let u=normalize(cross(axis,select(vec3f(0,1,0),vec3f(0,0,1),abs(axis.y)>0.999)));
@@ -46,7 +66,11 @@ function record(device: GpuDevice) {
 function update(device: GpuDevice, lights: SceneLights): boolean {
   const state = record(device),
     previous = state.bank.version;
-  state.bank.update(lights.iesMaps ?? []);
+  state.bank.update(
+    lights.iesMaps ?? [],
+    lights.projectorMask,
+    lights.projectorLenses,
+  );
   if (state.bank.version === previous) return false;
   const data = state.bank.data,
     grew = data.byteLength > state.size;
@@ -80,9 +104,14 @@ export function registerWebgpuIesLights(): void {
     shader: (source) =>
       sampling +
       "\n" +
-      source.replace(
-        "if (params.w > 0.0) {",
-        "if(params.w==3.0){ attenuation *= iesWeight(index,lights.punctualDirection[index].xyz,-l,params.yz); } else if (params.w > 0.0) {",
-      ),
+      source
+        .replace(
+          "result.irradiance = lights.punctualColor[index].xyz * attenuation;",
+          "result.irradiance = lights.punctualColor[index].xyz * attenuation; if(params.w>=8.0){ result.irradiance *= projectorCookie(index,lights.punctualDirection[index].xyz,-offset,params.w); }",
+        )
+        .replace(
+          "if (params.w > 0.0) {",
+          "if(params.w==3.0){ attenuation *= iesWeight(index,lights.punctualDirection[index].xyz,-l,params.yz); } else if (params.w > 0.0) {",
+        ),
   });
 }

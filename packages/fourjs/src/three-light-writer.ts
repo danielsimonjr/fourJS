@@ -8,6 +8,7 @@ import {
   SpotLight,
   resolveWorldTransform,
   type Node,
+  type LightImageTexture,
 } from "@fourjs/scene";
 import { threeCameraLens } from "./three-camera-writer.js";
 import { writeThreeColor } from "./three-color.js";
@@ -20,7 +21,14 @@ import {
 type Fields = Record<string, unknown>;
 
 /** Converts native emitters and target frames into Three ObjectLoader light records. */
-export function writeThreeLight(node: Node, out: Fields): boolean {
+export function writeThreeLight(
+  node: Node,
+  out: Fields,
+  options: {
+    lightTexture?: (source: LightImageTexture) => string;
+    textures?: readonly Fields[];
+  },
+): boolean {
   if (node instanceof LightProbe) {
     if (threeLightAdapter(node) === "ambient") {
       const rgb = node.sh.coefficients[0]
@@ -111,6 +119,15 @@ export function writeThreeLight(node: Node, out: Fields): boolean {
         aspect: optics?.aspect ?? 1,
       };
       if (node instanceof SpotLight) {
+        if (node.projectorMap) {
+          const uuid =
+            options.lightTexture?.(node.projectorMap) ?? node.projectorMap.id;
+          if (!options.textures?.some((t) => t.uuid === uuid))
+            throw new RangeError(
+              "Supply the texture definition for the spotlight image " + uuid,
+            );
+          out.map = uuid;
+        }
         out.angle = node.outerConeAngle;
         out.penumbra = node.outerConeAngle
           ? 1 - node.innerConeAngle / node.outerConeAngle
@@ -122,6 +139,7 @@ export function writeThreeLight(node: Node, out: Fields): boolean {
       ...optics,
       mapSize: [shadow.mapSize, shadow.mapSize],
       bias: -shadow.bias,
+      intensity: shadow.intensity,
       normalBias: shadow.normalBias,
       camera: {
         ...projection,

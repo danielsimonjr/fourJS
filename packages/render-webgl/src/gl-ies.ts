@@ -17,6 +17,26 @@ float iesValue(int i) {
   return texelFetch(shadowMap,ivec2(i%width,i/width),1).r;
 }
 int iesHeader(int i) { return int(round(iesValue(i)*16777215.0)); }
+vec3 cookieRGB(int base,int width,ivec2 pos){
+  int k=base+3*(pos.y*width+pos.x);
+  return vec3(iesValue(k),iesValue(k+1),iesValue(k+2));
+}
+vec3 projectorCookie(int slot,vec3 axis,vec3 ray,float mode){
+  int k=24+4*slot;
+  vec4 t=vec4(iesValue(k),iesValue(k+1),iesValue(k+2),iesValue(k+3));
+  vec4 lens=t/(vec4(1)-t);
+  float depth=dot(axis,ray);
+  if(depth<=lens.z || depth>=lens.w)return vec3(1);
+  vec3 right=normalize(cross(axis,abs(axis.y)>0.999?vec3(0,0,1):vec3(0,1,0)));
+  vec2 uv=0.5+0.5*vec2(dot(right,ray)/lens.x,dot(cross(right,axis),ray))*lens.y/depth;
+  if(any(lessThanEqual(uv,vec2(0))) || any(greaterThanEqual(uv,vec2(1))))return vec3(1);
+  int base=iesHeader(slot*3);ivec2 dims=ivec2(iesHeader(slot*3+1),iesHeader(slot*3+2));
+  vec2 texel=uv*vec2(dims);
+  if((mode>=12.0 && mode<16.0)||mode==17.0)return cookieRGB(base,dims.x,ivec2(texel));
+  vec2 at=texel-0.5;ivec2 lo=ivec2(floor(at)), hi=min(lo+1,dims-1),a=max(lo,0);
+  return mix(mix(cookieRGB(base,dims.x,a),cookieRGB(base,dims.x,ivec2(hi.x,a.y)),fract(at.x)),
+    mix(cookieRGB(base,dims.x,ivec2(a.x,hi.y)),cookieRGB(base,dims.x,hi),fract(at.x)),fract(at.y));
+}
 float iesWeight(int slot,vec3 axis,vec3 ray,vec2 roll) {
   int base=iesHeader(slot*3), width=iesHeader(slot*3+1),height=iesHeader(slot*3+2);
   vec3 u=normalize(cross(axis,abs(axis.y)>0.999?vec3(0,0,1):vec3(0,1,0)));
@@ -32,6 +52,10 @@ float iesWeight(int slot,vec3 axis,vec3 ray,vec2 roll) {
 function shader(source: string): string {
   if (!source.includes("vec3 punctualIrradiance(")) return source;
   return source
+    .replace(
+      "return punctualColor[i] * attenuation;",
+      "return punctualColor[i] * attenuation * (params.w>=8.0 ? projectorCookie(i,punctualDirection[i],-offset,params.w) : vec3(1));",
+    )
     .replace("uniform sampler2D shadowMap;", "")
     .replace(
       "vec3 punctualIrradiance(",
@@ -73,7 +97,11 @@ class GlPhotometricAtlas implements GlIesAtlas {
     surface: GlFramebuffer | null,
   ): void {
     const gl = this.#gl;
-    this.#bank.update(lights.iesMaps ?? []);
+    this.#bank.update(
+      lights.iesMaps ?? [],
+      lights.projectorMask,
+      lights.projectorLenses,
+    );
     const edge = Math.max(
       2 ** Math.ceil(Math.log2(Math.ceil(Math.sqrt(this.#bank.data.length)))) *
         2,

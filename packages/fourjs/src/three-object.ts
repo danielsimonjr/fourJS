@@ -526,7 +526,7 @@ export function parseThreeObject(
           break;
         }
         default:
-          node = threeObjectOptics(d, nodes);
+          node = threeObjectOptics(d, nodes, textureResources.resolveTexture);
       }
       restoreNodeId(node, key);
       nodes.set(key, node);

@@ -327,6 +327,7 @@ export interface PointLightSource extends PunctualLightSourceBase {
 /** A {@link PunctualLightSourceBase} with a cone — §68's spot light. */
 export interface SpotLightSource extends PunctualLightSourceBase {
   readonly projector?: boolean;
+  readonly projectorMap?: IesAngularTexture | null;
   /** Authored lens for the spotlight's perspective shadow tile. */
   readonly shadowProjection?: {
     readonly focus: number;
@@ -414,6 +415,9 @@ export interface SceneLights {
   varianceShadows?: Float32Array;
   /** Photometric maps indexed by positional light slot, allocated on first IES use. */
   iesMaps?: (IesAngularTexture | null)[];
+  /** Mask and optical records for RGB images sharing the photometric light bank. */
+  projectorMask?: number;
+  projectorLenses?: Float32Array;
   /** The scene ambient term; `[0, 0, 0]` when the root offers none. */
   readonly ambientColor: [number, number, number];
 
@@ -796,6 +800,7 @@ function clearSceneLights(out: SceneLights): void {
   out.punctualCount = 0;
   if (out.clustered) out.clustered.length = 0;
   out.iesMaps?.fill(null);
+  if (out.projectorMask) out.projectorMask = 0;
   out.uniformData.fill(0);
   // Whole-array fills rather than "clear what the last frame wrote": the dead
   // tail is uploaded along with the live head (one `uniform3fv` per array, no
@@ -973,18 +978,49 @@ function writePunctualLight(
         MAX_PUNCTUAL_LIGHTS,
       ).fill(null))[index] = light.iesMap;
       light.writeIesFrame(out.punctualParams, params, lightScratch);
-    } else if (light.projector) {
-      // The rectangular beam has its own projection, plus r187's SDF penumbra angle.
-      out.punctualParams[params + 1] = light.shadowProjection?.aspect ?? 1;
-      out.punctualParams[params + 2] =
+    } else if (
+      light.projector ||
+      (light.projectorMap && !light.projectorMap.disposed)
+    ) {
+      const image = light.projectorMap;
+      const mapped = image && !image.disposed;
+      const aspect =
+        light.shadowProjection?.aspect ??
+        (light.projector && mapped ? image.width / image.height : 1);
+      const focal =
         1 /
         Math.tan(
           spotShadowFov(
             light.outerConeAngle * (light.shadowProjection?.focus ?? 1),
           ) / 2,
         );
+      if (mapped) {
+        (out.iesMaps ??= Array<IesAngularTexture | null>(
+          MAX_PUNCTUAL_LIGHTS,
+        ).fill(null))[index] = image;
+        out.projectorMask = (out.projectorMask ?? 0) | (1 << index);
+        const lens = (out.projectorLenses ??= new Float32Array(
+          MAX_PUNCTUAL_LIGHTS * 4,
+        ));
+        const near = light.shadow?.near ?? 0.5,
+          far = light.range > near ? light.range : (light.shadow?.far ?? 500);
+        lens[params] = aspect;
+        lens[params + 1] = focal;
+        lens[params + 2] = near;
+        lens[params + 3] = far;
+      }
+      // Rectangular modes have four-unit bands for the original penumbra angle;
+      // circular mapped modes retain the cone coefficients in the other lanes.
+      if (!light.projector) {
+        out.punctualParams[params + 3] = image?.filter === "nearest" ? 17 : 16;
+        return;
+      }
+      // The rectangular beam has its own projection, plus r187's SDF penumbra angle.
+      out.punctualParams[params + 1] = aspect;
+      out.punctualParams[params + 2] = focal;
+      const mode = mapped ? (image.filter === "nearest" ? 12 : 8) : 4;
       out.punctualParams[params + 3] =
-        4 + Math.acos(Math.min(cosInner, 0.99999));
+        mode + Math.acos(Math.min(cosInner, 0.99999));
     }
   }
 }
@@ -1064,7 +1100,7 @@ function collectFrom(node: Node, out: SceneLights): void {
         recordShadow(node, out.punctualCount - 1);
       } else if (
         node.lightType === "point" ||
-        (!node.iesMap && !node.projector)
+        (!node.iesMap && !node.projector && !node.projectorMap)
       ) {
         out.clustered?.push(node as PunctualLight);
       }
@@ -1160,7 +1196,10 @@ function allocateShadowAtlas(
     if (kind === SHADOW_KIND_SPOT) {
       const spot = light as SpotLightSource;
       const lens = spot.shadowProjection;
-      const far = lens && spot.range > shadow.near ? spot.range : shadow.far;
+      const far =
+        (lens || spot.projectorMap) && spot.range > shadow.near
+          ? spot.range
+          : shadow.far;
       out.shadowPunctualRange[params + 1] = far;
       const matrix = out.shadowTileMatrices[tiles];
       writeSpotShadowMatrix(
@@ -1174,7 +1213,10 @@ function allocateShadowAtlas(
         spot.outerConeAngle * (lens?.focus ?? 1),
         shadow.near,
         far,
-        lens?.aspect,
+        lens?.aspect ??
+          (spot.projector && spot.projectorMap && !spot.projectorMap.disposed
+            ? spot.projectorMap.width / spot.projectorMap.height
+            : 1),
       );
       out.shadowSpotMatrices.set(matrix.elements, accepted * 16);
     } else {

@@ -383,12 +383,12 @@ fn punctualLight(index : i32, p : vec3<f32>) -> PunctualLight {
     let window = clamp(1.0 - squared * squared, 0.0, 1.0);
     attenuation *= select(window,window*window,profile>0.0);
   }
-  if (params.w >= 4.0) {
+  if (params.w >= 4.0 && params.w < 16.0) {
     let axis=lights.punctualDirection[index].xyz;
     let depth=dot(axis,-l);
     let right=normalize(cross(axis,select(vec3<f32>(0,1,0),vec3<f32>(0,0,1),abs(axis.y)>0.999)));
     let uv=abs(vec2<f32>(dot(right,l)/params.y,dot(cross(right,axis),l)))*params.z/max(depth,1e-8);
-    attenuation *= select(0.0,clamp((1.0-max(uv.x,uv.y))/(params.w-4.0),0.0,1.0),depth>0.0);
+    attenuation *= select(0.0,clamp((1.0-max(uv.x,uv.y))/(params.w-4.0*floor(params.w/4.0)),0.0,1.0),depth>0.0);
   } else if (params.w > 0.0) {
     let cosTheta = dot(lights.punctualDirection[index].xyz, -l);
     let t = clamp((cosTheta - params.y) * params.z, 0.0, 1.0);

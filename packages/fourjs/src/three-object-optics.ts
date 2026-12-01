@@ -13,6 +13,7 @@ import {
   setSpotShadowProjection,
   resolveWorldTransform,
   type Node,
+  type IesAngularTexture,
 } from "@fourjs/scene";
 
 type RecordData = Readonly<Record<string, unknown>>;
@@ -225,6 +226,7 @@ class AmbientProbe extends LightProbe {
 export function threeObjectOptics(
   data: RecordData,
   nodes: ReadonlyMap<string, Node>,
+  resolveTexture?: (key: string) => IesAngularTexture | undefined,
 ): Node {
   if (data.type === "PerspectiveCamera" || data.type === "OrthographicCamera")
     return camera(data);
@@ -302,8 +304,13 @@ export function threeObjectOptics(
     light.target = new Target(() =>
       typeof data.target === "string" ? nodes.get(data.target) : undefined,
     );
-  if (data.map !== undefined)
-    throw new RangeError("Three spot projector maps are unsupported.");
+  if (data.map !== undefined) {
+    const texture =
+      typeof data.map === "string" ? resolveTexture?.(data.map) : undefined;
+    if (!(light instanceof SpotLight) || !texture)
+      throw new RangeError("Unknown Three spotlight texture UUID");
+    light.projectorMap = texture;
+  }
   shadow(light, data);
   return light;
 }
