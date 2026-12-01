@@ -184,6 +184,7 @@ export {
   rotateShaderUv,
   rotateShaderPosition,
   spherizeShaderUv,
+  shaderCoordinateRandom,
   spriteSheetShaderUv,
   equirectShaderUv,
   equirectShaderDirection,

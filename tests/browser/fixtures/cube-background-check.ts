@@ -1142,6 +1142,29 @@ export function registerCubeBackgroundTest(): void {
       }
     }
   });
+  test("scalar arithmetic, thresholds and vector geometry match r187 across signed inputs", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "shader-mat2-page.ts", "[data-shader-mat2='ready']");
+    for (const mode of [
+      "signed-values",
+      "bounds",
+      "arithmetic",
+      "powers-and-modulo",
+      "derivatives",
+      "direction-aliases",
+      "thresholds",
+      "vector-geometry",
+      "normal-directions",
+    ] as const) {
+      const frames = await page.evaluate(
+        ({ gpu, mode }) => window.shaderMat2Probe(gpu, mode),
+        { gpu: info.project.name === "webgpu", mode },
+      );
+      for (const { actual, expected } of frames)
+        expect(actual).toEqual(expected);
+    }
+  });
   test("animated 3D triangle noise matches r187 for signed speed and position", async ({
     page,
   }, info) => {
