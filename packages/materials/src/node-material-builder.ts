@@ -209,6 +209,29 @@ export class ShaderExpression {
     return this.#builder.binary(op, this, other);
   }
 
+  /** Logical conjunction of two scalar predicates, treating nonzero as true. */
+  and(other: ShaderOperand): ShaderExpression {
+    return this.choose(this.#builder.expression(other).compare("!=", 0), 0);
+  }
+
+  /** Logical disjunction of two scalar predicates, returning zero or one. */
+  or(other: ShaderOperand): ShaderExpression {
+    return this.choose(1, this.#builder.expression(other).compare("!=", 0));
+  }
+
+  /** Exclusive disjunction, true when exactly one scalar operand is nonzero. */
+  xor(other: ShaderOperand): ShaderExpression {
+    return this.compare("!=", 0).compare(
+      "!=",
+      this.#builder.expression(other).compare("!=", 0),
+    );
+  }
+
+  /** Logical negation, returning one for zero and zero otherwise. */
+  not(): ShaderExpression {
+    return this.compare("==", 0);
+  }
+
   /** Selects a value at runtime. A nonzero scalar chooses the first alternative. */
   choose(whenTrue: ShaderOperand, whenFalse: ShaderOperand): ShaderExpression {
     return this.#builder.ternary("choose", this, whenTrue, whenFalse);
