@@ -19,6 +19,8 @@ export function raycastGaussianSplats(
     minimumOpacity?: number;
     near?: number;
     far?: number;
+    /** Visit every qualifying splat in source order while computing the nearest hit. */
+    onHit?: (index: number, parameter: number) => void;
   } = {},
 ): GaussianRayHit | undefined {
   const { positions, covariances, colors } = source,
@@ -79,7 +81,9 @@ export function raycastGaussianSplats(
     if (radius < 0) continue;
     const half = Math.sqrt(radius / speed);
     const t = mid - half >= near ? mid - half : mid + half;
-    if (t >= near && t <= best && (index < 0 || t < best)) {
+    if (!(t >= near && t <= far)) continue;
+    options.onHit?.(i, t);
+    if (index < 0 || t < best) {
       best = t;
       index = i;
     }

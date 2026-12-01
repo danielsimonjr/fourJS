@@ -11,7 +11,15 @@ use it through the native API. Existing behavior can differ where fourJS
 provides the same functionality. For example, ray picking needs the magnitude
 of a transformed direction, so retain the fourJS transform contract.
 
-Reviewed **2026-11-30** through native guided denoising and VRML extrusion. [Reviewed revision](https://github.com/danielsimonjr/fourJS/tree/535f08e1fc7f2dc29692afc26a05df1daa173c14)
+### 2026-12-01 progress and remaining work
+
+Main through `169b231e` includes both geometry features. ShapeGeometry landed in #903. ExtrudeGeometry spans the hole and bevel builders (#262 and #282), custom UVs and curve sweeps (#904 and #905), multiple profiles (#930) and the joint shape/extrusion audit (#1153). §120's 43 audited MVP requirements comprise 37 shipped and six at their pinned tier. Broader Three.js parity remains partial. [Dated progress and merged evidence](docs/R187-PARITY-STATUS.md#progress-on-2026-12-01) · [§120 audit](docs/AUDIT-120.md#verdict)
+
+- Compare the remaining TSL accessor, node and compute operations by public function and backend. [Named math and utility inventory](docs/R187-TSL-MATH-UTILITIES.md) · [Storage and compute](docs/R187-TSL-COMPUTE.md)
+- Extend file-format and JSON fixtures to additional material, animation, external-resource and round-trip cases. [Loader modules](docs/guides/three-loader-modules.md) · [Exporter scope](docs/R187-EXPORTERS.md)
+- Verify further lighting and interactive-tool configurations and collect physical GPU and headset results for the documented device-dependent behaviors. [Lighting](docs/guides/three-light-functions.md) · [Inspector](docs/guides/three-inspector.md) · [Hardware scope](#verification-scope)
+
+The capability table below records the **2026-11-30** review through native guided denoising and VRML extrusion. [Reviewed revision](https://github.com/danielsimonjr/fourJS/tree/535f08e1fc7f2dc29692afc26a05df1daa173c14)
 
 | Capability | Verified fourJS functionality | Coverage details and remaining work |
 | --- | --- | --- |
@@ -27,6 +35,13 @@ Reviewed **2026-11-30** through native guided denoising and VRML extrusion. [Rev
 
 ### Verification scope
 
+- **3MF implicit functions.** Chromium compares the complete r187 operation and port records. Native tests also check namespace aliases, constants and model-part ID scoping.
+- **3DS external images.** Chromium compares decoded RGBA data for diffuse, specular, bump and opacity maps. Native tests check URL resolution, shared decodes, cancellation and cleanup.
+
+- **3D Studio.** r187 comparisons cover local mesh coordinates, transformed object placement, Phong parameters, map bindings and wire indices. Chromium checks opacity and wireframe coverage.
+- **NRRD segmentation.** All segmentation display pixels on three orthogonal planes have r187 comparisons. Independent tests check per-pixel physical placement, oblique scan directions and asynchronous load options.
+- **3MF extension hooks.** Browser differentials check namespace dispatch on two instances sharing a mesh and every tessellated lattice vertex for butt, sphere and hemisphere caps, plus RGBA pixels and sampler settings for embedded PNG and JPEG images.
+- **TIFF samples.** Checked float32 grayscale, RGB and four-bit ThunderScan against r187 and decoded predicted and planar-alpha fixtures from libtiff.
 - **VRML scene nodes.** An r187 differential fixture checks camera projection, WorldInfo, nested groups, shared background meshes and each indexed gradient vertex. A WebGL comparison checks that opaque foreground geometry covers a background declared later in the document.
 
 - **Format scope.** The r187 EXR loader explicitly rejects ripmapped tiles. The native loader documentation records its accepted encodings and limits. [r187 tile handling](https://github.com/mrdoob/three.js/blob/r187/examples/jsm/loaders/EXRLoader.js#L2402-L2403) · [Asset formats](packages/assets/README.md)

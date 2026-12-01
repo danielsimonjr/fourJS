@@ -339,11 +339,13 @@ groups, local transforms and shared, palette-colored native meshes. The
 returned instance owns its geometry and materials. Call `dispose()` to detach
 the scene and release its resources.
 
-Use `instantiateThreeMf(asset, resolveTexture?)` to draw a printable 3MF build.
+Use `instantiateThreeMf(asset, resolveTexture?)` to draw a printable 3MF build. Beam lattices add a smooth native draw shared across instances of the same object. Beam lengths, taper radii and joint balls use model-local metres.
 The result contains `scene`, individual `meshes`, and `dispose()`. Component instances
 share geometry and material groups. Base-material metallic display records supply
-metalness and roughness to the rendered surface. For textured builds supply a resolver that
-returns a native texture for each referenced embedded image.
+metalness and roughness to the rendered surface. A resolver can supply existing, caller-owned textures.
+Use `await instantiateTexturedThreeMf(asset, { decode })` to decode embedded PNG and JPEG parts
+with a platform image decoder. The build owns those textures, shares one decode per referenced part,
+and applies the authored U/V wrapping and nearest, linear or automatic mipmapped sampling.
 
 `instantiateAmf(asset)` creates a named group for each print object and a
 shaded mesh for each volume. It computes missing vertex normals and preserves
@@ -421,7 +423,9 @@ USD camera prims retain perspective or orthographic projection, both aperture
 offsets, and clipping planes. Distant and sphere lights become directional,
 point or shaped spot emitters. RectLight uses the native XY rectangular emitter. DiskLight uses an equal-area rectangle and retains the authored radius in metadata. The instance exposes its cameras and lights.
 
-Call `instantiateTds(asset, resolveTexture)` to build a scene from a decoded 3D Studio file. The root applies the file's unit scale. The optional resolver supplies externally owned diffuse and specular textures. The instance owns its meshes, geometries and materials.
+Use `instantiateTds(asset, resolveTexture?)` to draw a 3D Studio scene. Imported meshes use a native Phong node material, with authored shininess, specular color, sidedness and additive or transparent blending. The resolver receives diffuse, specular, bump and opacity map slots with independent UV transforms and retains ownership of its textures. Wire materials draw triangle edges. A named object group preserves its authored local mesh frame and its material ranges share the same pivot. Enable the node-material pipeline when constructing a low-level WebGL or WebGPU renderer. The root applies the file’s unit scale. Disposing the instance releases its meshes, geometry and materials.
+
+Use `createTdsSceneLoader({ images: { decode } })` to fetch and decode external map files automatically. Relative names resolve against the model URL or an optional `resourcePath`. Supply an `imageManager` to share URL rewriting, credentials, resource limits or pending requests with other loads. The build owns the resulting textures. It decodes each unique image once, tags diffuse color as sRGB by default and samples specular strength, bump height and opacity as linear data.
 
 `exportMeshScenePly(root, format?, options?)` writes a world-space PLY for a scene subtree. Triangle-only subtrees retain faces. Subtrees with points export as point clouds, preserving indexed point draw order. Lines are skipped.
 
@@ -505,7 +509,7 @@ Add `new TextureHelper(texture, width, height, depth)` to a scene to inspect a l
 
 GLB scene export intersects each mesh's draw range with its material groups. It writes one primitive per submitted group, including overlaps, and shares vertex and morph attributes between primitives. Missing material slots and incomplete trailing primitives contribute no geometry. Single-material meshes use the draw range directly.
 
-Use `await renderTargetToAscii(renderer, target)` after drawing a frame into a readable render target. It returns top-down monospace text. Set `color: true` for preformatted HTML, `alpha: true` to retain opacity, or `block: true` to color cell backgrounds. Use `sampling: "scanline"` to sample alternating rows of the scaled image. The default averages the full character area. The character ramp, sampling resolution, inversion and HTML font scale are configurable.
+Use `await renderTargetToAscii(renderer, target)` after drawing a frame into a readable render target. It returns top-down monospace text. Set `color: true` for preformatted HTML, `alpha: true` to retain opacity, or `block: true` to color cell backgrounds. Use `sampling: "scanline"` to sample alternating rows of the scaled image. The default averages the full character area. Set `format: "html"` for monochrome HTML with the same layout. The HTML clips to the target dimensions and accepts a font `scale` and a `stringResolution` spacing preset (`"low"`, `"medium"` or `"high"`). The character ramp, sampling resolution and inversion are configurable.
 
 ### Arcball focus and orbit
 

@@ -1,3 +1,32 @@
+import {
+  implicitNamespace,
+  type ThreeMfImplicitFunction,
+  type ThreeMfFunctionElement,
+} from "./three-mf-implicit.js";
+import type {
+  ThreeMfGeometry,
+  ThreeMfMetallicDisplay,
+  ThreeMfProperties,
+  ThreeMfRange,
+} from "./three-mf-mesh-types.js";
+export type {
+  ThreeMfGeometry,
+  ThreeMfMetallicDisplay,
+  ThreeMfProperties,
+  ThreeMfRange,
+} from "./three-mf-mesh-types.js";
+import {
+  extendThreeMfMesh,
+  type ThreeMfExtension,
+} from "./three-mf-extension.js";
+import {
+  beamLatticeNamespace,
+  ballLatticeNamespace,
+  readLatticeTag,
+  resolveThreeMfLattice,
+  type PendingThreeMfLattice,
+  type ThreeMfLattice,
+} from "./three-mf-lattice.js";
 import { readBoundedBytes } from "./bounded-body.js";
 import { multiplyModelMatrices } from "./model-matrix.js";
 import type { AssetLoader } from "./asset-manager.js";
@@ -7,6 +36,7 @@ import {
   type MeshLoaderOptions,
 } from "./mesh-loader-support.js";
 import {
+  modelDecimal,
   modelError,
   packageReader,
   partPath,
@@ -41,22 +71,6 @@ export interface ThreeMfReference {
   readonly objectId: number;
   readonly transform: Float32Array;
 }
-/** A contiguous span of triangle indices sharing the same material or texture group. */
-export interface ThreeMfRange {
-  readonly firstIndex: number;
-  indexCount: number;
-  readonly propertyId?: number;
-  readonly materialIndex?: number;
-}
-/** An indexed native triangle mesh. Vertices split only where property assignments differ. */
-export interface ThreeMfGeometry {
-  readonly mode: "triangles";
-  readonly positions: Float32Array;
-  readonly indices: Uint32Array;
-  readonly colors?: Float32Array;
-  readonly uvs?: Float32Array;
-  readonly ranges: readonly ThreeMfRange[];
-}
 /** Mesh or composite object referenced by build items and other objects. */
 export interface ThreeMfObject {
   /** Unique lookup key within the decoded build. Root objects retain their authored IDs. */
@@ -65,24 +79,8 @@ export interface ThreeMfObject {
   readonly source?: { readonly part: string; readonly id: number };
   readonly name: string;
   readonly geometry?: ThreeMfGeometry;
+  readonly lattice?: ThreeMfLattice;
   readonly components: readonly ThreeMfReference[];
-}
-/** One physically based metallic display entry in a 3MF material resource. */
-export interface ThreeMfMetallicDisplay {
-  readonly name: string;
-  readonly metalness: number;
-  readonly roughness: number;
-}
-/** Material property lookup table. Base material names and linear RGBA remain available alongside vertex colors. */
-export interface ThreeMfProperties {
-  readonly id: number;
-  readonly kind: "base" | "color" | "texture";
-  readonly colors: readonly (readonly number[])[];
-  readonly names: readonly string[];
-  readonly coords: readonly (readonly number[])[];
-  readonly textureId?: number;
-  /** Metallic display values keyed by zero-based base-material index. */
-  readonly metallicDisplay?: ReadonlyMap<number, ThreeMfMetallicDisplay>;
 }
 /** Embedded texture file and its 3MF sampler declarations. */
 export interface ThreeMfTexture {
@@ -91,6 +89,8 @@ export interface ThreeMfTexture {
   readonly contentType: string;
   readonly tileStyleU: string;
   readonly tileStyleV: string;
+  /** Declared texture sampling mode. Missing and unrecognized modes use automatic filtering. */
+  readonly filter?: string;
   readonly data: Uint8Array;
 }
 /** Converted build and resource graph; instances reference shared native mesh objects by numeric ID. */
@@ -102,10 +102,15 @@ export interface ThreeMfAsset {
   readonly instances: readonly ThreeMfReference[];
   readonly properties: readonly ThreeMfProperties[];
   readonly textures: readonly ThreeMfTexture[];
+  /** Ordered implicit-function graphs, available even when display uses a fallback triangle mesh. */
+  readonly implicitFunctions?: readonly ThreeMfImplicitFunction[];
   readonly ignoredExtensions: readonly string[];
 }
 /** Encoded archive limit (64 MiB) and cumulative package/model/geometry working budget (256 MiB). */
-export type ThreeMfLoaderOptions = MeshLoaderOptions;
+export interface ThreeMfLoaderOptions extends MeshLoaderOptions {
+  /** Initial mesh handlers, applied in registration order for matching namespaces. */
+  readonly extensions?: readonly ThreeMfExtension[];
+}
 interface RawObject {
   id: number;
   source?: ThreeMfObject["source"];
@@ -113,6 +118,7 @@ interface RawObject {
   pid: number;
   pindex: number;
   mesh: boolean;
+  lattice?: PendingThreeMfLattice;
   components: ThreeMfReference[];
   positions: number[];
   triangles: number[];
@@ -132,6 +138,7 @@ interface RawTexture {
   contentType: string;
   tileStyleU: string;
   tileStyleV: string;
+  filter: string;
 }
 
 function integer(value: string | undefined): number {
@@ -145,13 +152,10 @@ function integer(value: string | undefined): number {
   return Number(value);
 }
 function number(value: string | undefined): number {
-  if (
-    !value ||
-    !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(value) ||
-    !Number.isFinite(Math.fround(Number(value)))
-  )
+  const result = modelDecimal(value);
+  if (!Number.isFinite(Math.fround(result)))
     invalid3mf("Invalid 3MF numeric value.");
-  return Number(value);
+  return result;
 }
 function factor(value: string | undefined): number {
   const result = number(value);
@@ -288,7 +292,12 @@ function makeGeometry(
 /** Imports the primary 3MF build, applying declared units to coordinates and affine translations. */
 export function createThreeMfLoader(
   options: ThreeMfLoaderOptions = {},
-): AssetLoader<ThreeMfAsset> {
+): AssetLoader<ThreeMfAsset> & {
+  /** Register a mesh hook for subsequent parses and loads. */
+  addExtension(extension: ThreeMfExtension): void;
+  /** Parse a stored or deflated 3MF archive already held in memory. */
+  parse(bytes: ArrayBuffer | Uint8Array<ArrayBuffer>): Promise<ThreeMfAsset>;
+} {
   const { maximumBytes, maximumDecodedBytes, decode } = meshLoaderSettings(
     {
       ...options,
@@ -296,16 +305,34 @@ export function createThreeMfLoader(
     },
     "3MF",
   );
-  return {
-    name: "3mf",
-    async load(response) {
-      const buffer = await readBoundedBytes(response, maximumBytes, () =>
-        invalid3mf("3MF exceeds maximumBytes."),
+  const registered: ThreeMfExtension[] = [];
+  function addExtension(extension: ThreeMfExtension) {
+    if (
+      typeof extension.namespace !== "string" ||
+      !extension.namespace ||
+      typeof extension.apply !== "function"
+    )
+      throw new TypeError(
+        "A 3MF extension requires a namespace and apply function.",
       );
-
+    registered.push(extension);
+  }
+  for (const extension of options.extensions ?? []) addExtension(extension);
+  // Bind the registry before any response or model part is read asynchronously.
+  function decoderForLoad() {
+    const extensions = registered.slice();
+    return async (
+      bytes: ArrayBuffer | Uint8Array<ArrayBuffer>,
+    ): Promise<ThreeMfAsset> => {
+      if (bytes.byteLength > maximumBytes)
+        invalid3mf("3MF exceeds maximumBytes.");
       if (!decode) invalid3mf("3MF requires a UTF-8 decoder.");
       const budget = new ModelBudget(maximumDecodedBytes, "3mf"),
-        { read } = packageReader(new Uint8Array(buffer), decode, budget);
+        { read } = packageReader(
+          ArrayBuffer.isView(bytes) ? bytes : new Uint8Array(bytes),
+          decode,
+          budget,
+        );
       async function xmlPart(path: string): Promise<string> {
         const contents = await read(path);
         budget.take(2 * contents.length);
@@ -335,9 +362,18 @@ export function createThreeMfLoader(
       if (!modelPath) invalid3mf("Missing 3MF model relationship.");
       let unit = "millimeter";
       const partIndices = new Map([[modelPath, 0]]);
+      const extensionParts = new Map<
+        string,
+        {
+          xml: string;
+          hooks: { extension: ThreeMfExtension; prefix: string }[];
+        }
+      >();
+
       const rawObjects = new Map<number, RawObject>(),
         tables = new Map<number, Properties>(),
         textureDefs = new Map<number, RawTexture>();
+      const implicitFunctions: ThreeMfImplicitFunction[] = [];
       const displays = new Map<number, ThreeMfMetallicDisplay[]>();
       const displayRefs: { table: Properties; index: number; id: number }[] =
         [];
@@ -348,6 +384,7 @@ export function createThreeMfLoader(
         let partUnit = "millimeter",
           scale = 0.001,
           seenModel = false,
+          latticeOpen = false,
           ignoredDepth = 0,
           current: RawObject | undefined,
           properties: Properties | undefined,
@@ -364,21 +401,79 @@ export function createThreeMfLoader(
           ids.add(n);
           return n;
         }
+        const implicitStack: ThreeMfFunctionElement[][] = [];
+        const xml = await xmlPart(path);
+        const handled = new Set<string>();
         visitModelXml(
-          await xmlPart(path),
+          xml,
           invalid3mf,
-          ({ name, ns, namespaces, attrs: a, parent }) => {
+          (tag) => {
+            const { name, ns, namespaces, attrs: a, parent } = tag;
             if (ignoredDepth) {
               ignoredDepth++;
               return;
             }
+            if (
+              implicitStack.length ||
+              (ns === implicitNamespace &&
+                name === "implicitfunction" &&
+                parent === "resources")
+            ) {
+              const children: ThreeMfFunctionElement[] = [];
+              const element = { namespace: ns, name, attributes: a, children };
+              budget.take(128 + 40 * Object.keys(a).length);
+              const siblings = implicitStack.at(-1);
+              if (siblings) siblings.push(element);
+              else
+                implicitFunctions.push({
+                  id: id(a.id),
+                  source: { part: path, id: integer(a.id) },
+                  declaration: element,
+                });
+              implicitStack.push(children);
+              return;
+            }
+            if (ns === beamLatticeNamespace || ns === ballLatticeNamespace) {
+              const opens =
+                ns === beamLatticeNamespace &&
+                name === "beamlattice" &&
+                parent === "mesh";
+              if (current?.mesh && (opens || latticeOpen)) {
+                if (opens) latticeOpen = true;
+                current.lattice = readLatticeTag(
+                  tag,
+                  current.lattice,
+                  scale,
+                  budget,
+                );
+                if (
+                  name === "beamlattice" &&
+                  (a.clippingmode ?? a.clipping ?? "none") !== "none"
+                )
+                  ignored.add(beamLatticeNamespace + "#clipping");
+              }
+              return;
+            }
             if (ns !== CORE && ns !== MATERIAL) {
               ignoredDepth = 1;
-              if (ns) ignored.add(ns);
+              if (ns && !handled.has(ns)) ignored.add(ns);
               return;
             }
             if (name === "model" && ns === CORE && parent === "") {
               seenModel = true;
+              const prefixes = new Map(
+                Object.entries(namespaces).map(([prefix, uri]) => [
+                  uri,
+                  prefix,
+                ]),
+              );
+              const hooks = extensions.flatMap((extension) => {
+                const prefix = prefixes.get(extension.namespace);
+                if (prefix === undefined) return [];
+                handled.add(extension.namespace);
+                return [{ extension, prefix }];
+              });
+              if (hooks.length) extensionParts.set(path, { xml, hooks });
               partUnit = a.unit ?? partUnit;
               if (partIndex === 0) unit = partUnit;
               if (!Object.hasOwn(UNIT, partUnit))
@@ -389,8 +484,12 @@ export function createThreeMfLoader(
                 .split(/\s+/)
                 .filter(Boolean))
                 if (
+                  namespaces[prefix] !== implicitNamespace &&
                   namespaces[prefix] !== MATERIAL &&
-                  namespaces[prefix] !== PRODUCTION
+                  namespaces[prefix] !== PRODUCTION &&
+                  namespaces[prefix] !== beamLatticeNamespace &&
+                  namespaces[prefix] !== ballLatticeNamespace &&
+                  !handled.has(namespaces[prefix])
                 )
                   invalid3mf("Unsupported required 3MF extension: " + prefix);
             } else if (
@@ -530,6 +629,7 @@ export function createThreeMfLoader(
                 contentType: a.contenttype,
                 tileStyleU: a.tilestyleu ?? "wrap",
                 tileStyleV: a.tilestylev ?? "wrap",
+                filter: a.filter ?? "auto",
               });
             } else if (
               ns === MATERIAL &&
@@ -569,8 +669,14 @@ export function createThreeMfLoader(
               ignoredDepth--;
               return;
             }
+            if (implicitStack.length) {
+              implicitStack.pop();
+              return;
+            }
             if (ns === MATERIAL && name === "pbmetallicdisplayproperties")
               display = undefined;
+            if (ns === beamLatticeNamespace && name === "beamlattice")
+              latticeOpen = false;
             if (ns === CORE && name === "object") current = undefined;
             if (
               (ns === CORE || ns === MATERIAL) &&
@@ -632,12 +738,36 @@ export function createThreeMfLoader(
         for (const ref of raw.components)
           if (!rawObjects.has(ref.objectId))
             invalid3mf("Unknown 3MF component object.");
+        const part = raw.source?.part ?? modelPath;
+        const declared = extensionParts.get(part);
+        let geometry = raw.mesh ? makeGeometry(raw, tables, budget) : undefined;
+        const sourceVertexOrder = !geometry?.colors && !geometry?.uvs;
+        if (geometry && declared)
+          geometry = extendThreeMfMesh(
+            geometry,
+            declared.hooks,
+            declared.xml,
+            part,
+            raw.source?.id ?? raw.id,
+            tables,
+            budget,
+          );
         const object = {
           id: raw.id,
           source: raw.source,
           name: raw.name,
           components: raw.components,
-          geometry: raw.mesh ? makeGeometry(raw, tables, budget) : undefined,
+          lattice: raw.lattice
+            ? resolveThreeMfLattice(
+                raw.lattice,
+                sourceVertexOrder &&
+                  geometry?.positions.length === raw.positions.length
+                  ? geometry.positions
+                  : raw.positions,
+                budget,
+              )
+            : undefined,
+          geometry,
         };
         objects.push(object);
         lookup.set(object.id, object);
@@ -696,9 +826,24 @@ export function createThreeMfLoader(
         build,
         instances,
         properties: [...tables.values()],
+        implicitFunctions,
         textures,
         ignoredExtensions: [...ignored],
       };
+    };
+  }
+  return {
+    name: "3mf",
+    addExtension,
+    parse(bytes) {
+      return decoderForLoad()(bytes);
+    },
+    async load(response) {
+      const parse = decoderForLoad();
+      const bytes = await readBoundedBytes(response, maximumBytes, () =>
+        invalid3mf("3MF exceeds maximumBytes."),
+      );
+      return parse(bytes);
     },
   };
 }

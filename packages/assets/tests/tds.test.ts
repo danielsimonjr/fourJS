@@ -1,22 +1,16 @@
 import { expect, it } from "vitest";
 import { createTdsLoader } from "../src/index.js";
-const word = (n: number) => [n & 255, (n >>> 8) & 255];
-const dword = (n: number) => [...word(n), ...word(n >>> 16)];
-function f(value: number) {
-  const b = new DataView(new ArrayBuffer(4));
-  b.setFloat32(0, value, true);
-  return [...new Uint8Array(b.buffer)];
-}
-const str = (s: string) => [...Array.from(s, (c) => c.charCodeAt(0)), 0];
-const chunk = (id: number, ...items: number[][]) => {
-  const data = items.flat();
-  return [...word(id), ...dword(data.length + 6), ...data];
-};
-const part = (...data: number[][]) =>
-  chunk(0x4000, str("object"), chunk(0x4100, ...data));
-const file = (...parts: number[][]) => chunk(0x4d4d, chunk(0x3d3d, ...parts));
-const points = chunk(0x4110, word(3), [0, 0, 0, 1, 0, 0, 0, 1, 0].flatMap(f));
-const face = [...word(0), ...word(1), ...word(2), ...word(7)];
+import {
+  word,
+  dword,
+  f,
+  str,
+  chunk,
+  part,
+  file,
+  points,
+  face,
+} from "./tds-fixture.js";
 const read = (bytes: number[], options = {}) =>
   createTdsLoader(options).load(
     new Response(new Uint8Array(bytes)),

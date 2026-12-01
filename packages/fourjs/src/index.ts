@@ -179,6 +179,7 @@ export { instantiateUsd, type UsdInstance } from "./usd.js";
 export { mergeLdrawParts } from "./merge-ldraw.js";
 export { instantiateLdraw, type LdrawInstance } from "./ldraw.js";
 export { instantiateAmf, type AmfInstance } from "./amf.js";
+export { instantiateTexturedThreeMf } from "./three-mf-images.js";
 export { instantiateThreeMf, type ThreeMfInstance } from "./three-mf.js";
 export { instantiateGltf } from "./gltf.js";
 export {
@@ -323,6 +324,10 @@ export {
 
 export { instantiateRhino } from "./rhino.js";
 
+export {
+  createTdsSceneLoader,
+  type TdsSceneLoaderOptions,
+} from "./tds-images.js";
 export {
   instantiateTds,
   type TdsInstance,

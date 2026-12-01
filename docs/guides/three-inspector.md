@@ -8,9 +8,9 @@ The r187 inspector combines seven tabs with a renderer profiler and optional col
 | Inspect render and compute timings and memory graphs                                                                              | Native statistics and resource readers expose counters. The interactive performance and memory tabs and their per-pass breakdowns remain open.                                                                                         |
 | Record, clear, inspect and export frame calls by hierarchy or count                                                               | FrameTimelineInspector records named renderer submissions, frame rates and per-pass draw counters. Hierarchical internal backend calls remain open.                                                                                    |
 | Browse a shader output, split the viewer or maximize it                                                                           | TextureInspector selects named color textures and live render targets, preserving aspect and applying sRGB output. Split views, fullscreen controls and arbitrary shader-node outputs remain open.                                     |
-| Filter console levels and copy messages                                                                                           | Native validation and warnings produce messages. A filterable console tab remains open.                                                                                                                                                |
-| Persist settings, switch profiler backend or edit a color grade or shader graph                                                   | InspectorSettings persists URL or origin preferences and mounts registered editors. Backend switching and built-in grading and graph editors remain open.                                                                              |
-| Edit text or color fields, drag a numeric scrubber, rename or hide individual controllers                                         | These additional r187 parameter controls remain open.                                                                                                                                                                                  |
+| Filter console levels and copy messages                                                                                           | `ConsoleInspector` filters a 200-row history by severity and text, groups consecutive repeats and copies selected or visible messages. [Browser comparison](../../tests/browser/inspector-parameters.spec.ts)                          |
+| Persist settings, switch profiler backend or edit a color grade or shader graph                                                   | InspectorSettings persists URL or origin preferences and mounts registered editors. ColorGradingInspector edits ordered grading operations. Backend switching and the graph editor remain open.                                        |
+| Edit text or color fields, drag a numeric scrubber, rename or hide individual controllers                                         | `addText` and `addColor` bind live text and sRGB hex fields. Vertical pointer drags adjust numbers. Use `panel.controls[index]` to rename or hide a row. [Chromium comparison](../../tests/browser/inspector-parameters.spec.ts)       |
 
 ```ts
 import { ParameterInspector } from "fourJS/diagnostics";
@@ -39,6 +39,22 @@ panel.addAction("Reset", () => {
 ```
 
 `dispose()` disconnects the panel's input handlers and removes its DOM subtree. The host and application objects retain their ownership. [Browser comparison](../../tests/browser/inspector-parameters.spec.ts) · [Control lifecycle tests](../../packages/fourjs/tests/inspector-parameters.test.ts)
+
+## Console messages
+
+Pass application or renderer messages to `addMessage()`. The panel keeps up to 200 rows and groups consecutive repeats of a message at the same severity. Its Copy button uses the current text selection inside the log, or copies all visible messages when the selection is empty.
+
+```ts
+import { ConsoleInspector } from "fourJS/diagnostics";
+
+const log = new ConsoleInspector(container);
+log.addMessage("info", "Scene loaded");
+log.addMessage("warn", "Frame exceeded its budget");
+log.setFilter("frame");
+await log.copy();
+```
+
+Use `setActive(false)` when another tab takes focus. The panel counts unread warnings and errors until it becomes active again.
 
 ## Live texture previews
 
@@ -98,4 +114,25 @@ settings.register("Color grade", (panel) => {
 });
 ```
 
-Each editor binds controls to application state. Disabling an editor disconnects its controls. Disposing the settings panel retains its preferences for the next visit. Built-in color-grading and shader-graph editors remain open.
+Each editor binds controls to application state. Disabling an editor disconnects its controls. Disposing the settings panel retains its preferences for the next visit.
+
+## Live color grading
+
+ColorGradingInspector applies an ordered list of stages to a 3D lookup table. You can change exposure, white balance, brightness, hue, contrast, saturation and vibrance. Lift, gamma, gain and offset each have red, green, blue and master controls. Add, reorder, bypass or reset stages while a renderer uses the effect.
+
+```ts
+import { ColorGradingInspector } from "fourJS/diagnostics";
+
+const grade = new ColorGradingInspector(container, [
+  { kind: "exposure", params: { exposure: 0.5 } },
+  { kind: "contrast", params: { contrast: 1.2, pivot: 0.4 } },
+]);
+renderer.renderEffect({
+  kind: "effect",
+  source: sceneTarget.colorTexture,
+  target: outputTarget,
+  effect: grade.effect,
+});
+```
+
+The default table has 32 samples per axis. Pass a third constructor argument from 2 to 64 to choose a different resolution. `grade.exportLut()` returns a copy of the floating-point RGB samples in red-fastest order and the input domain. Dispose the editor when the application finishes using the effect. Curves, imported LUT stages and graphical wheel controls remain open. [WebGL2 and WebGPU comparisons](../../tests/browser/fixtures/inspector-grading-check.ts)

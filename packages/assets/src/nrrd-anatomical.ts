@@ -31,7 +31,7 @@ export function sliceNrrdAnatomical(
       "An anatomical slice needs a declared RAS, LAS or LPS space.",
     );
   const basis = signs[name as keyof typeof signs];
-  const axes: { file: Axis; step: number }[] = [];
+  const axes: DisplayAxis[] = [];
   for (const file of [0, 1, 2] as const) {
     const direction = volume.directions[file];
     const active = ([0, 1, 2] as const).filter((axis) => direction[axis] !== 0);
@@ -42,6 +42,40 @@ export function sliceNrrdAnatomical(
     const axis = active[0];
     axes[axis] = { file, step: direction[axis] * basis[axis] };
   }
+  return sampleAxes(volume, plane, index, axes, basis);
+}
+
+interface DisplayAxis {
+  file: Axis;
+  step: number;
+}
+const fileAxes: readonly DisplayAxis[] = [
+  { file: 0, step: 1 },
+  { file: 1, step: 1 },
+  { file: 2, step: 1 },
+];
+
+/** Extracts a display plane using anatomical orientation for intensity volumes or the original file axes for segmentation labels. In RAS, LAS and LPS spaces, output placement uses RAS coordinates. Otherwise segmentation planes retain the file's coordinate system. */
+export function sliceNrrdDisplay(
+  volume: NrrdVolume,
+  plane: NrrdAnatomicalPlane,
+  index: number,
+) {
+  if (!volume.segmentation) return sliceNrrdAnatomical(volume, plane, index);
+  const name = volume.space?.toLowerCase() ?? "";
+  const basis = Object.hasOwn(signs, name)
+    ? signs[name as keyof typeof signs]
+    : signs.ras;
+  return sampleAxes(volume, plane, index, fileAxes, basis);
+}
+
+function sampleAxes(
+  volume: NrrdVolume,
+  plane: NrrdAnatomicalPlane,
+  index: number,
+  axes: readonly DisplayAxis[],
+  basis: readonly number[],
+) {
   if (!Object.hasOwn(planes, plane))
     throw new RangeError("Unknown anatomical plane.");
   const view = planes[plane],
@@ -77,9 +111,15 @@ export function sliceNrrdAnatomical(
     world[1] * basis[1],
     world[2] * basis[2],
   ];
-  const columnStep: Triple = [0, 0, 0],
-    rowStep: Triple = [0, 0, 0];
-  columnStep[view.column] = Math.abs(column.step) * view.columnSign;
-  rowStep[view.row] = Math.abs(row.step) * view.rowSign;
+  function step(file: Axis, sign: number): Triple {
+    const axis = volume.directions[file];
+    return [
+      axis[0] * basis[0] * sign || 0,
+      axis[1] * basis[1] * sign || 0,
+      axis[2] * basis[2] * sign || 0,
+    ];
+  }
+  const columnStep = step(column.file, colSign),
+    rowStep = step(row.file, rowSign);
   return { width, height, data, origin, columnStep, rowStep };
 }
