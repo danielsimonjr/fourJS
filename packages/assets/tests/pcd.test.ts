@@ -71,7 +71,7 @@ function packed(body: Buffer, rawLength: number) {
   sizes.writeUInt32LE(rawLength, 4);
   return Buffer.concat([sizes, body]);
 }
-function binary(compressed: boolean) {
+function binary(compressed: boolean, littleEndian = true) {
   const rows: Buffer[][] = [[], []];
   const byField = columns.map((column, j) => {
     const [size, n] = fields[j],
@@ -84,6 +84,7 @@ function binary(compressed: boolean) {
       else if (j === 3 || j === 4) buf.writeInt8(v, at);
       else if (j === 6) buf.writeFloatLE(v, at);
       else buf.writeUInt32LE(v, at);
+      if (!littleEndian) buf.subarray(at, at + size).reverse();
     });
     for (let i = 0; i < 2; i++)
       rows[i].push(buf.subarray(i * size * n, (i + 1) * size * n));
@@ -99,6 +100,16 @@ function binary(compressed: boolean) {
     ]),
   );
 }
+
+it.each([false, true])(
+  "reads big-endian binary fields (compressed=%s)",
+  async (compressed) => {
+    const expected = await load(binary(compressed));
+    expect(
+      await load(binary(compressed, false), { littleEndian: false }),
+    ).toEqual(expected);
+  },
+);
 
 it.each(["ascii", "binary", "binary_compressed"])(
   "reads typed coordinates, unknown multi-component fields, normals, intensity, linearized RGBA and unsigned labels in %s",

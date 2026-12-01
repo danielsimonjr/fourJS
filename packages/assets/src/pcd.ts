@@ -20,10 +20,13 @@ export interface PcdAsset {
 }
 
 /** Encoded file and decoded attribute limits. Compressed input also budgets the LZF output. */
-export type PcdLoaderOptions = Pick<
+export interface PcdLoaderOptions extends Pick<
   MeshLoaderOptions,
   "maximumBytes" | "maximumDecodedBytes"
->;
+> {
+  /** Byte order of binary field values, including packed color words. Defaults to little-endian. */
+  readonly littleEndian?: boolean;
+}
 interface Field {
   name: string;
   size: number;
@@ -190,27 +193,30 @@ function lzf(input: Uint8Array, length: number): Uint8Array<ArrayBuffer> {
   return out;
 }
 
-/** Reads a declared scalar from a little-endian PCD record or column. Packed colors preserve their raw bits. */
+/** Reads a declared scalar from a binary PCD record or column. Packed colors preserve their raw bits. */
 function readBinary(
   view: DataView,
   at: number,
   field: Field,
   packed: boolean,
+  littleEndian: boolean,
 ): number {
   const { type, size } = field;
-  if (packed) return view.getUint32(at, true);
+  if (packed) return view.getUint32(at, littleEndian);
   if (type === "F")
-    return size === 4 ? view.getFloat32(at, true) : view.getFloat64(at, true);
+    return size === 4
+      ? view.getFloat32(at, littleEndian)
+      : view.getFloat64(at, littleEndian);
   if (type === "U") {
     if (size === 1) return view.getUint8(at);
-    if (size === 2) return view.getUint16(at, true);
-    if (size === 4) return view.getUint32(at, true);
-    return Number(view.getBigUint64(at, true));
+    if (size === 2) return view.getUint16(at, littleEndian);
+    if (size === 4) return view.getUint32(at, littleEndian);
+    return Number(view.getBigUint64(at, littleEndian));
   }
   if (size === 1) return view.getInt8(at);
-  if (size === 2) return view.getInt16(at, true);
-  if (size === 4) return view.getInt32(at, true);
-  return Number(view.getBigInt64(at, true));
+  if (size === 2) return view.getInt16(at, littleEndian);
+  if (size === 4) return view.getInt32(at, littleEndian);
+  return Number(view.getBigInt64(at, littleEndian));
 }
 
 const decimal = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i;
@@ -223,6 +229,7 @@ export function createPcdLoader(
     options,
     "PCD",
   );
+  const littleEndian = options.littleEndian ?? true;
   return {
     name: "pcd",
     async load(response) {
@@ -325,7 +332,9 @@ export function createPcdLoader(
           const offset = compressed
             ? f.offset * h.points + i * f.size * f.count
             : i * h.stride + f.offset;
-          const value = ascii ? token(f) : readBinary(view, offset, f, packed);
+          const value = ascii
+            ? token(f)
+            : readBinary(view, offset, f, packed, littleEndian);
           if (ascii) for (let extra = 1; extra < f.count; extra++) token(f);
           if (packed && colors) {
             for (let c = 0; c < 3; c++)
