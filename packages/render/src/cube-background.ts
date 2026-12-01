@@ -19,6 +19,8 @@ export interface CubeBackgroundOptions {
 
 /** The renderer's resolved background settings. The source texture belongs to the caller. */
 export interface CubeBackground {
+  /** Authored orientation, preserved in its original Euler order. */
+  readonly rotation?: CubeBackgroundOptions["rotation"];
   readonly texture: Texture;
   readonly intensity: number;
   readonly blurriness: number;
@@ -78,6 +80,16 @@ export function setCubeBackground(
     texture,
     intensity,
     blurriness,
+    ...(rotation
+      ? {
+          rotation: Object.freeze({
+            x: rotation.x,
+            y: rotation.y,
+            z: rotation.z,
+            order: rotation.order ?? "XYZ",
+          }),
+        }
+      : {}),
     cameraMatrix,
   });
 }

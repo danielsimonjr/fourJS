@@ -5,6 +5,8 @@ import type { Texture } from "./texture.js";
 
 /** Cube-map radiance and its linear strength for one render root. */
 export interface EnvironmentLight {
+  /** Authored world rotation, including the Euler order. */
+  readonly rotation?: CubeBackgroundOptions["rotation"];
   /** Borrowed six-face radiance texture. */
   readonly texture: Texture;
   /** Linear radiance multiplier. */
@@ -44,7 +46,21 @@ export function setEnvironmentLight(
       new Quaternion().setFromEuler({ x, y, z, order }).invert().toArray(),
     );
   }
-  environments.set(root, { texture, intensity, orientation });
+  environments.set(root, {
+    texture,
+    intensity,
+    orientation,
+    ...(rotation
+      ? {
+          rotation: Object.freeze({
+            x: rotation.x,
+            y: rotation.y,
+            z: rotation.z,
+            order: rotation.order ?? "XYZ",
+          }),
+        }
+      : {}),
+  });
 }
 
 /** Retrieves the live lighting source. The render root never owns its texture. */
