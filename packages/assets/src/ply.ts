@@ -255,9 +255,15 @@ function tuple(
   element: Element,
   components: readonly string[][],
 ): number[] | undefined {
-  const indices = components.map((names) =>
-    element.properties.findIndex((p) => !p.countType && names.includes(p.name)),
-  );
+  const indices = components.map((names) => {
+    for (const name of names) {
+      const index = element.properties.findIndex(
+        (p) => !p.countType && p.name === name,
+      );
+      if (index >= 0) return index;
+    }
+    return -1;
+  });
   if (indices.every((i) => i < 0)) return undefined;
   if (indices.some((i) => i < 0))
     invalidPly("Incomplete PLY vertex or face attribute.");
@@ -265,9 +271,9 @@ function tuple(
 }
 
 const COLOR = [
-  ["red", "r", "diffuse_red", "diffuse_r"],
-  ["green", "g", "diffuse_green", "diffuse_g"],
-  ["blue", "b", "diffuse_blue", "diffuse_b"],
+  ["red", "diffuse_red", "r", "diffuse_r"],
+  ["green", "diffuse_green", "g", "diffuse_g"],
+  ["blue", "diffuse_blue", "b", "diffuse_b"],
 ];
 const ALPHA = [["alpha", "a", "diffuse_alpha"]];
 
@@ -608,7 +614,10 @@ function decodePly(
 /** Loads ASCII or binary (little- or big-endian) PLY meshes and point clouds. */
 export function createPlyLoader(
   options: PlyLoaderOptions = {},
-): AssetLoader<PlyAsset> {
+): AssetLoader<PlyAsset> & {
+  /** Decodes an in-memory PLY byte stream with the same field mappings and limits as managed requests. */
+  parse(bytes: Uint8Array): PlyAsset;
+} {
   const { maximumBytes, maximumDecodedBytes } = meshLoaderSettings(
     options,
     "PLY",
@@ -624,8 +633,14 @@ export function createPlyLoader(
         name,
         [name],
       ]);
+  function parse(bytes: Uint8Array): PlyAsset {
+    if (bytes.byteLength > maximumBytes)
+      invalidPly("PLY exceeds maximumBytes.");
+    return decodePly(bytes, maximumDecodedBytes, requested, grouped, names);
+  }
   return {
     name: "ply",
+    parse,
     async load(response) {
       const bytes = new Uint8Array(
         await readBoundedBytes(response, maximumBytes, () =>
@@ -633,7 +648,7 @@ export function createPlyLoader(
         ),
       );
 
-      return decodePly(bytes, maximumDecodedBytes, requested, grouped, names);
+      return parse(bytes);
     },
   };
 }

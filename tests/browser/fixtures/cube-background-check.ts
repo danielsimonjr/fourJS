@@ -231,6 +231,29 @@ export function registerCubeBackgroundTest(): void {
       expect(r.miss).toEqual(r.raw);
     }
   });
+  test("rectangular spotlight footprints match r187 ProjectorLight across lens aspects", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "projector-page.mjs", "[data-projector=ready]");
+    const frames = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            projectorProbe(
+              gpu: boolean,
+            ): Promise<{ native: number[]; reference: number[] }[]>;
+          }
+        ).projectorProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    for (const frame of frames)
+      for (let i = 0; i < frame.native.length; i++)
+        expect(
+          Math.abs(frame.native[i] - frame.reference[i]),
+          JSON.stringify(frames),
+        ).toBeLessThanOrEqual(3);
+    expect(frames[1].native[2]).toBeGreaterThan(frames[2].native[2] + 30);
+  });
   test("secondary directional shadows track occluders and preserve the primary light", async ({
     page,
   }, info) => {
@@ -1087,6 +1110,21 @@ export function registerCubeBackgroundTest(): void {
     expect(frames[0].actual.slice(0, 4)).toEqual([0, 0, 0, 0]);
     expect(frames[0].actual.slice(12)).toEqual([128, 255, 128, 191]);
   });
+  for (const mode of ["luma", "vibrance", "grading"] as const) {
+    test(`color adjustment ${mode} matches r187`, async ({ page }, info) => {
+      await loadProbe(
+        page,
+        "shader-mat2-page.ts",
+        "[data-shader-mat2='ready']",
+      );
+      const frames = await page.evaluate(
+        ({ gpu, mode }) => window.shaderMat2Probe(gpu, mode),
+        { gpu: info.project.name === "webgpu", mode },
+      );
+      for (const { actual, expected } of frames)
+        expect(actual).toEqual(expected);
+    });
+  }
   test("vector comparisons match all six relational operations in r187", async ({
     page,
   }, info) => {

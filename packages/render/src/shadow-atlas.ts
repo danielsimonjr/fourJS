@@ -344,6 +344,11 @@ export function fitDirectionalCascades(
   return true;
 }
 
+/** Full vertical field of view shared by the spotlight shadow lens and its rectangular footprint. */
+export function spotShadowFov(halfAngle: number): number {
+  return Math.min(Math.max(2 * halfAngle, 0.01), MAX_SPOT_SHADOW_FOV);
+}
+
 /**
  * Writes a spot light's perspective view-projection into `out` — an eye at
  * `(px, py, pz)` looking along `(dx, dy, dz)`, a field of view of
@@ -364,7 +369,7 @@ export function writeSpotShadowMatrix(
 ): Matrix4 {
   buildBasis(dx, dy, dz, basisRight, basisUp, basisForward);
   writeViewMatrix(viewScratch, basisRight, basisUp, basisForward, px, py, pz);
-  const fov = Math.min(Math.max(2 * outerConeAngle, 0.01), MAX_SPOT_SHADOW_FOV);
+  const fov = spotShadowFov(outerConeAngle);
   projectionScratch.setPerspective(fov, aspect, near, far);
   return out.copy(projectionScratch).multiply(viewScratch);
 }

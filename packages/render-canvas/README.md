@@ -51,3 +51,5 @@ See [docs/guides/custom-renderer-backends.md](../../docs/guides/custom-renderer-
 Unit tests are colocated in `tests/` per §92. Workspace name `@fourjs/render-canvas`; publishes as `@danielsimonjr/fourjs-render-canvas`.
 
 `imageDataUrl(image, type = "image/png")` encodes a canvas, image, bitmap or top-down RGBA8 ImageData with the browser’s image encoder. Existing data URIs pass through. Without a canvas host, an external source URL is returned as authored. Browser canvas origin and MIME-type support apply.
+
+Use `linearizeImageData({width, height, data})` to copy and convert an RGBA byte or float image with the r187 ImageUtils transfer. It converts alpha as well as RGB. Use `drawLinearImage(source, destinationCanvas)` for an HTML image, bitmap or canvas. The destination resizes to match the source and receives the converted pixels.

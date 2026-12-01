@@ -1,4 +1,10 @@
 import {
+  shaderLuminance,
+  shaderSaturation,
+  shaderVibrance,
+  shaderHue,
+  shaderPosterize,
+  shaderCdl,
   blendShaderColors,
   type ShaderBlendMode,
   NodeMaterialBuilder,
@@ -33,6 +39,12 @@ import {
   oscSquare,
   oscTriangle,
   oscSawtooth,
+  grayscale,
+  saturation,
+  vibrance,
+  hue,
+  posterize,
+  cdl,
   mat2,
   vec3,
   vec2,
@@ -71,6 +83,9 @@ async function probe(
     | "range"
     | "packing"
     | "waves"
+    | "luma"
+    | "vibrance"
+    | "grading"
     | ShaderBlendMode = false,
   runtimeFold = false,
   earlyExit = false,
@@ -189,6 +204,32 @@ async function probe(
       oscTriangle(t),
       oscSawtooth(t),
     );
+  }
+  if (
+    runtimeSelect === "luma" ||
+    runtimeSelect === "vibrance" ||
+    runtimeSelect === "grading"
+  ) {
+    const rgb = vec3(uv().x, 0.25, 0.75),
+      weights = vec3(0.2, 0.3, 0.5);
+    const amount = gate.add(1);
+    if (runtimeSelect === "luma")
+      mat.fragmentNode = vec4(saturation(rgb, amount, weights), grayscale(rgb));
+    if (runtimeSelect === "vibrance")
+      mat.fragmentNode = vec4(
+        vibrance(rgb, gate).xy,
+        hue(rgb, gate).z,
+        posterize(uv().x, 3),
+      );
+    if (runtimeSelect === "grading")
+      mat.fragmentNode = cdl(
+        vec4(rgb, uv().x),
+        vec3(1.5, 0.75, 1),
+        vec3(-0.25, 0.125, 0),
+        vec3(1.5, 2, 0.5),
+        amount,
+        weights,
+      );
   }
   if (isBlendMode(runtimeSelect)) {
     const base = vec3(uv().x, 0.5, gate.mul(0.25).add(0.5)),
@@ -358,6 +399,36 @@ async function probe(
           b.oscillator("triangle", t),
           b.oscillator("sawtooth", t),
         );
+      }
+      if (
+        runtimeSelect === "luma" ||
+        runtimeSelect === "vibrance" ||
+        runtimeSelect === "grading"
+      ) {
+        const x = b.uv().swizzle("x"),
+          rgb = b.vec3(x, 0.25, 0.75),
+          g = b.uniform("gate", "float"),
+          amount = g.add(1);
+        const weights = [0.2, 0.3, 0.5];
+        if (runtimeSelect === "luma")
+          b.output.color = b.vec4(
+            shaderSaturation(rgb, amount, weights),
+            shaderLuminance(rgb),
+          );
+        if (runtimeSelect === "vibrance")
+          b.output.color = b.vec4(
+            shaderVibrance(rgb, g).swizzle("xy"),
+            shaderHue(b, rgb, g).swizzle("z"),
+            shaderPosterize(x, 3),
+          );
+        if (runtimeSelect === "grading")
+          b.output.color = shaderCdl(b, b.vec4(rgb, x), {
+            slope: [1.5, 0.75, 1],
+            offset: [-0.25, 0.125, 0],
+            power: [1.5, 2, 0.5],
+            saturation: amount,
+            coefficients: weights,
+          });
       }
       if (isBlendMode(runtimeSelect)) {
         const x = b.uv().swizzle("x"),

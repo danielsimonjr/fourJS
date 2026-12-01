@@ -1283,6 +1283,8 @@ export interface IesAngularTexture {
 
 /** Construction arguments of {@link SpotLight} (§68). */
 export interface SpotLightOptions extends PunctualLightOptions {
+  /** Apply a rectangular projector footprint using the spot shadow lens. */
+  projector?: boolean;
   /** Angular radiant intensity profile. A null map uses the analytic cone. */
   iesMap?: IesAngularTexture | null;
   /**
@@ -1333,6 +1335,8 @@ export interface SpotLightOptions extends PunctualLightOptions {
  * floodlight, not an error.
  */
 export class SpotLight extends PunctualLight {
+  /** Use a rectangular projection and the shadow lens aspect for direct lighting. */
+  projector: boolean;
   /** Explicit shadow camera lens. Its far plane tracks a positive emitter range. */
   declare shadowProjection?: {
     readonly focus: number;
@@ -1371,6 +1375,7 @@ export class SpotLight extends PunctualLight {
 
   constructor(options: SpotLightOptions = {}) {
     super(options);
+    this.projector = options.projector ?? false;
     this.iesMap = options.iesMap ?? null;
     this.innerConeAngle = requireFinite(
       "innerConeAngle",

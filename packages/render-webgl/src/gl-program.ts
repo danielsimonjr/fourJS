@@ -1025,7 +1025,13 @@ vec3 punctualIrradiance(int i, vec3 p, out vec3 l) {
     float window = clamp(1.0 - squared * squared, 0.0, 1.0);
     attenuation *= profile > 0.0 ? window*window : window;
   }
-  if (params.w > 0.0) {
+  if (params.w >= 4.0) {
+    vec3 axis=punctualDirection[i];
+    float depth=dot(axis,-l);
+    vec3 right=normalize(cross(axis,abs(axis.y)>0.999 ? vec3(0,0,1) : vec3(0,1,0)));
+    vec2 uv=abs(vec2(dot(right,l)/params.y,dot(cross(right,axis),l)))*params.z/max(depth,1e-8);
+    attenuation *= depth>0.0 ? clamp((1.0-max(uv.x,uv.y))/(params.w-4.0),0.0,1.0) : 0.0;
+  } else if (params.w > 0.0) {
     float cosTheta = dot(punctualDirection[i], -l);
     float t = clamp((cosTheta - params.y) * params.z, 0.0, 1.0);
     attenuation *= profile > 0.0 ? t*t*(3.0-2.0*t) : t;

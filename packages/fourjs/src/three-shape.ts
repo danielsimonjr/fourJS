@@ -167,7 +167,7 @@ function appendExtrusion(
   const path =
       options.extrudePath === undefined
         ? undefined
-        : curvePath(object(options.extrudePath)),
+        : curvePath(object(options.extrudePath), "extrusion"),
     depth = scalar(options, "depth", 1),
     steps = segments(options, "steps", 1),
     bevelEnabled = !path && options.bevelEnabled !== false,
