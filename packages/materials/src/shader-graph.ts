@@ -42,6 +42,8 @@
  * source and lets `tests/determinism/` pin the emission byte-for-byte.
  */
 
+import { ShaderGraphError } from "./shader-diagnostics.js";
+
 /** A node's identity inside one graph — its index in {@link ShaderGraph.nodes}. */
 export type ShaderNodeId = number;
 
@@ -659,7 +661,10 @@ const SWIZZLE_RESULT_TYPES: readonly ShaderValueType[] = [
 function refuse(index: number | null, detail: string): never {
   const where =
     index === null ? "ShaderGraph" : `ShaderGraph node ${String(index)}`;
-  throw new RangeError(`${where}: ${detail} (§60, §85; RFC 0001).`);
+  throw new ShaderGraphError(
+    `${where}: ${detail} (§60, §85; RFC 0001).`,
+    index,
+  );
 }
 
 /** Checks one node reference: an integer pointing at an earlier node. */
