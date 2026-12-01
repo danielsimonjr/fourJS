@@ -29,6 +29,10 @@ import {
   packNormalToRGB,
   unpackRGBToNormal,
   unpackNormal,
+  oscSine,
+  oscSquare,
+  oscTriangle,
+  oscSawtooth,
   mat2,
   vec3,
   vec2,
@@ -66,6 +70,7 @@ async function probe(
     | "relational"
     | "range"
     | "packing"
+    | "waves"
     | ShaderBlendMode = false,
   runtimeFold = false,
   earlyExit = false,
@@ -174,6 +179,15 @@ async function probe(
       packed.xy,
       hemisphere.z,
       signed.x.mul(0.25).add(0.5),
+    );
+  }
+  if (runtimeSelect === "waves") {
+    const t = uv().x.sub(0.125).add(gate.mul(0.875));
+    mat.fragmentNode = vec4(
+      oscSine(t),
+      oscSquare(t),
+      oscTriangle(t),
+      oscSawtooth(t),
     );
   }
   if (isBlendMode(runtimeSelect)) {
@@ -330,6 +344,19 @@ async function probe(
           hemisphere.packNormalToRGB().swizzle("xy"),
           hemisphere.swizzle("z"),
           signed.swizzle("x").multiply(0.25).add(0.5),
+        );
+      }
+      if (runtimeSelect === "waves") {
+        const t = b
+          .uv()
+          .swizzle("x")
+          .subtract(0.125)
+          .add(b.uniform("gate", "float").multiply(0.875));
+        b.output.color = b.vec4(
+          b.oscillator("sine", t),
+          b.oscillator("square", t),
+          b.oscillator("triangle", t),
+          b.oscillator("sawtooth", t),
         );
       }
       if (isBlendMode(runtimeSelect)) {

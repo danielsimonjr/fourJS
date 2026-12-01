@@ -272,3 +272,13 @@ it("requires signed XY for hemisphere reconstruction and RGB for normal encoding
   expect(() => xy.unpackRGBToNormal()).toThrow(/vec3/);
   expect(() => n.unpackNormal()).toThrow(/vec2/);
 });
+
+it("defaults oscillator phases to render time and accepts explicit scalar phase", () => {
+  for (const wave of ["sine", "square", "triangle", "sawtooth"] as const) {
+    const b = new ShaderGraphBuilder("screen");
+    b.output.color = b.vec4(b.oscillator(wave), 0, 0, 1);
+    expect(b.graph().nodes.some((node) => node.kind === "time")).toBe(true);
+    expect(b.typeOf(b.oscillator(wave, 0.5))).toBe("float");
+    expect(() => b.oscillator(wave, [0, 1])).toThrow(/scalar/);
+  }
+});
