@@ -24,6 +24,8 @@
 
 import {
   MAX_SHADER_GRAPH_NODES,
+  isShaderIntegerType,
+  SHADER_VALUE_COMPONENTS,
   analyzeShaderGraph,
   analyzeShaderNodeType,
   type ShaderAttributeName,
@@ -520,6 +522,68 @@ export class ShaderExpression {
   }
 }
 
+/** A numeric local whose updates preserve earlier expression handles as snapshots. */
+export class ShaderVariable {
+  readonly #builder: ShaderGraphBuilder;
+  readonly #one: ShaderExpression;
+  #value: ShaderExpression;
+
+  /** Initialize a graph local with the supplied scalar or vector expression. */
+  constructor(builder: ShaderGraphBuilder, value: ShaderExpression) {
+    this.#builder = builder;
+    const type = builder.typeOf(value);
+    if (type.startsWith("mat"))
+      throw new RangeError("A shader variable requires a scalar or vector.");
+    const lanes = SHADER_VALUE_COMPONENTS[type];
+    this.#one = isShaderIntegerType(type)
+      ? builder.integer(type, Array(lanes).fill(1))
+      : builder.constant(1);
+    this.#value = value;
+  }
+
+  /** Read the value produced by all preceding updates. */
+  get value(): ShaderExpression {
+    return this.#value;
+  }
+
+  /** Add one to every lane and return the updated value. */
+  incrementBefore(): ShaderExpression {
+    this.#value = this.#value.add(this.#one);
+    return this.#value;
+  }
+
+  /** Subtract one from every lane and return the updated value. */
+  decrementBefore(): ShaderExpression {
+    this.#value = this.#value.subtract(this.#one);
+    return this.#value;
+  }
+
+  /** Capture the previous first lane as a signed integer, then increment every lane. */
+  increment(): ShaderExpression {
+    const previous = this.#previousInteger();
+    this.incrementBefore();
+    return previous;
+  }
+
+  /** Capture the previous first lane as a signed integer, then decrement every lane. */
+  decrement(): ShaderExpression {
+    const previous = this.#previousInteger();
+    this.decrementBefore();
+    return previous;
+  }
+
+  #previousInteger(): ShaderExpression {
+    const type = this.#builder.typeOf(this.#value);
+    const scalar =
+      SHADER_VALUE_COMPONENTS[type] === 1
+        ? this.#value
+        : this.#value.swizzle("x");
+    if (type.startsWith("i")) return scalar;
+    if (type.startsWith("u")) return this.#builder.bitcast(scalar, "int");
+    return this.#builder.packed("toInt", scalar);
+  }
+}
+
 /**
  * The two output slots of a graph under construction — assigned, RFC 0001's
  * spelling, as properties: `builder.output.color = expr`.
@@ -537,6 +601,14 @@ export class ShaderGraphOutput {
     this.#coverage = value === null ? null : this.#builder.own(value);
   }
 
+  #clipPosition: ShaderExpression | null = null;
+  /** Optional final homogeneous clip-space vertex position for surface graphs. */
+  get clipPosition(): ShaderExpression | null {
+    return this.#clipPosition;
+  }
+  set clipPosition(value: ShaderExpression | null) {
+    this.#clipPosition = value === null ? null : this.#builder.own(value);
+  }
   #positionOffset: ShaderExpression | null = null;
 
   /**
@@ -650,6 +722,9 @@ export class ShaderGraphBuilder {
       color: color.nodeId,
       ...(this.output.coverage && { coverage: this.output.coverage.nodeId }),
       ...(offset === null ? {} : { positionOffset: offset.nodeId }),
+      ...(this.output.clipPosition && {
+        clipPosition: this.output.clipPosition.nodeId,
+      }),
     };
     analyzeShaderGraph(graph);
     return graph;
@@ -699,6 +774,14 @@ export class ShaderGraphBuilder {
     return this.#compose("mat2", parts);
   }
 
+  /** Construct a square matrix from two, three or four shader columns. */
+  matrixFromColumns(...columns: readonly ShaderOperand[]): ShaderExpression {
+    const width = columns.length;
+    if (width !== 2 && width !== 3 && width !== 4)
+      throw new RangeError("A square matrix needs two, three or four columns.");
+    return this.#compose(`mat${width}`, columns);
+  }
+
   /** `vec2(...)` — parts' components must total 2. */
   vec2(...parts: readonly ShaderOperand[]): ShaderExpression {
     return this.#compose("vec2", parts);
@@ -721,6 +804,18 @@ export class ShaderGraphBuilder {
    */
   uniform(name: string, type: ShaderFloatType): ShaderExpression {
     return this.push({ kind: "uniform", type, name });
+  }
+
+  /** Reads a fixed table of like-typed shader values at a runtime index, truncated and clamped to its bounds. */
+  arrayElement(
+    elements: readonly ShaderExpression[],
+    index: ShaderOperand,
+  ): ShaderExpression {
+    return this.push({
+      kind: "arrayElement",
+      elements: elements.map((value) => this.own(value).nodeId),
+      index: this.expression(index).nodeId,
+    });
   }
 
   /**
@@ -1327,6 +1422,11 @@ export class ShaderGraphBuilder {
       type,
       source: this.expression(source).nodeId,
     });
+  }
+
+  /** Create a graph local with prefix and postfix updates and persistent snapshots. */
+  variable(initial: ShaderOperand): ShaderVariable {
+    return new ShaderVariable(this, this.expression(initial));
   }
 
   /** Packs, unpacks or combines exact integer words and explicitly converts shader lanes. */

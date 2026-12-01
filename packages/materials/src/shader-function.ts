@@ -325,8 +325,18 @@ export class ShaderFunction {
         case "time":
           values[index] = builder.time();
           break;
+        case "arrayElement":
+          values[index] = builder.arrayElement(
+            node.elements.map((id) => values[id]),
+            values[node.index],
+          );
+          break;
         case "compose": {
           const parts = node.parts.map((id) => values[id]);
+          if (node.type === "mat3" || node.type === "mat4") {
+            values[index] = builder.matrixFromColumns(...parts);
+            break;
+          }
           values[index] =
             node.type === "mat2"
               ? builder.mat2(...parts)

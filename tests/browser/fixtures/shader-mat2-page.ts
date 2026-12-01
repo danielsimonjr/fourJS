@@ -7,6 +7,7 @@ import {
 import {
   interleavedGradientNoise as nativeGradientNoise,
   vogelDiskSample as nativeDiskSample,
+  inspectShaderNode,
   shaderLuminance,
   shaderSaturation,
   shaderVibrance,
@@ -35,10 +36,12 @@ import {
 import { planeGeometry } from "@fourjs/geometry";
 import { Mesh, RenderTarget } from "@fourjs/render";
 import {
+  emitShaderGraphGlsl,
   WebglRenderer,
   registerNodeMaterialPipeline,
 } from "@fourjs/render-webgl";
 import {
+  emitShaderGraphWgsl,
   WebgpuRenderer,
   registerWebgpuNodeMaterialPipeline,
 } from "@fourjs/render-webgpu";
@@ -50,6 +53,7 @@ import {
 } from "@fourjs/scene";
 import * as THREE from "three/webgpu";
 import {
+  debug,
   abs,
   sign,
   negate,
@@ -250,6 +254,7 @@ async function probe(
     | "inverse-hyperbolic"
     | "curves"
     | "distort"
+    | "debug-expression"
     | "atlas"
     | "equirect"
     | "luma"
@@ -685,6 +690,18 @@ async function probe(
       pcurve(x, k, float(2)),
       sinc(x, k).mul(0.5).add(0.5),
     );
+  }
+  let referenceInspected = false;
+  if (runtimeSelect === "debug-expression") {
+    const color = vec4(uv().x, gate.mul(0.25).add(0.5), 0.375, 1);
+    mat.fragmentNode = debug(color, (builder, snippet) => {
+      if (
+        "shaderStage" in builder &&
+        builder.shaderStage === "fragment" &&
+        snippet.length > 0
+      )
+        referenceInspected = true;
+    });
   }
   if (isBlendMode(runtimeSelect)) {
     const base = vec3(uv().x, 0.5, gate.mul(0.25).add(0.5)),
@@ -1271,6 +1288,27 @@ async function probe(
           shaderSinc(x, k).multiply(0.5).add(0.5),
         );
       }
+      if (runtimeSelect === "debug-expression") {
+        const color = b.vec4(
+          b.uv().swizzle("x"),
+          b.uniform("gate", "float").multiply(0.25).add(0.5),
+          0.375,
+          1,
+        );
+        b.output.color = color;
+        const program = gpu
+          ? emitShaderGraphWgsl(b.graph())
+          : emitShaderGraphGlsl(b.graph());
+        const [snippet] = inspectShaderNode(program, color.nodeId);
+        if (
+          snippet?.stage !== "fragment" ||
+          !snippet.declaration.includes("n" + color.nodeId) ||
+          !snippet.source.includes(snippet.declaration)
+        )
+          throw new Error(
+            "Missing generated fragment declaration for the inspected color",
+          );
+      }
       if (isBlendMode(runtimeSelect)) {
         const x = b.uv().swizzle("x"),
           g = b.uniform("gate", "float");
@@ -1401,6 +1439,10 @@ async function probe(
       }
       material.dispose();
     }
+    if (runtimeSelect === "debug-expression" && !referenceInspected)
+      throw new Error(
+        "The r187 debug callback did not receive a fragment expression",
+      );
     return results;
   } finally {
     await ref.dispose();
