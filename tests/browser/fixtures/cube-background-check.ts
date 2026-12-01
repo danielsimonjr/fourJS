@@ -1323,6 +1323,41 @@ export function registerCubeBackgroundTest(): void {
       ).toEqual(greater ? [255, 128, 0, 0] : [0, linear ? 128 : 255, 255, 255]);
     }
   });
+  test("marching surfaces reuse mesh buffers across changing draw ranges like r187", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "marching-cubes-update-page.mjs",
+      "[data-marching-edit='ready']",
+    );
+    const frames = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            marchingCubesUpdateProbe(gpu: boolean): Promise<
+              {
+                covered: number;
+                differences: number;
+                count: number;
+                expected: number;
+              }[]
+            >;
+          }
+        ).marchingCubesUpdateProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(frames).toHaveLength(5);
+    for (const f of frames) {
+      expect(f.differences).toBe(0);
+      expect(f.count).toBe(f.expected);
+    }
+    expect(frames[1].covered).toBeGreaterThan(frames[0].covered);
+    expect(frames[0].covered).toBeGreaterThan(frames[2].covered);
+    expect(frames[2].covered).toBeGreaterThan(0);
+    expect(frames[3].covered).toBe(0);
+    expect(frames[4].covered).toBeGreaterThan(0);
+  });
   test("four-texel channel gather matches r187 across clamped and repeated edges", async ({
     page,
   }, info) => {

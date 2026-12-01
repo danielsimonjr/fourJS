@@ -69,6 +69,39 @@ export class MarchingCubesField {
     this.palette?.fill(0);
   }
 
+  #cellIndex(x: number, y: number, z: number): number {
+    const n = this.resolution;
+    if (
+      !Number.isInteger(x) ||
+      !Number.isInteger(y) ||
+      !Number.isInteger(z) ||
+      x < 0 ||
+      x >= n ||
+      y < 0 ||
+      y >= n ||
+      z < 0 ||
+      z >= n
+    )
+      throw new RangeError(
+        "Marching cubes cell coordinates must be integer grid indices.",
+      );
+    return x + n * (y + n * z);
+  }
+
+  /** Reads one scalar sample by its integer grid coordinates. */
+  getCell(x: number, y: number, z: number): number {
+    return this.values[this.#cellIndex(x, y, z)];
+  }
+
+  /** Replaces one scalar sample without changing the other cells or their colors. */
+  setCell(x: number, y: number, z: number, value: number): void {
+    const index = this.#cellIndex(x, y, z);
+    const sample = Math.fround(value);
+    if (!Number.isFinite(sample))
+      throw new RangeError("Scalar samples must fit finite Float32 storage.");
+    this.values[index] = sample;
+  }
+
   /** Samples a function at native coordinates (2 × grid index / resolution − 1). */
   sample(scalar: (x: number, y: number, z: number) => number): void {
     const n = this.resolution,
@@ -234,6 +267,42 @@ export class MarchingCubesField {
     maxTriangles = 100_000,
     options: { uvs?: boolean; flatShading?: boolean } = {},
   ): BufferGeometry {
+    return this.#polygonize(isolation, maxTriangles, options);
+  }
+
+  /** Refreshes a preallocated nonindexed triangle mesh and sets its active draw range.
+   * The target supplies positions, normals and any desired UVs. A colored field also requires RGBA storage.
+   * Capacity and sample validation finish before any previous surface is overwritten.
+   */
+  extractInto(
+    target: BufferGeometry,
+    isolation = 80,
+    options: { flatShading?: boolean } = {},
+  ): BufferGeometry {
+    if (
+      target.disposed ||
+      target.indices ||
+      target.mode !== "triangles" ||
+      !target.normals ||
+      (this.palette && !target.colors)
+    )
+      throw new RangeError(
+        "Marching cubes requires live, nonindexed triangle geometry with normals and storage for the field's colors.",
+      );
+    return this.#polygonize(
+      isolation,
+      Math.min(1_000_000, Math.floor(target.vertexCount / 3)),
+      { ...options, uvs: target.uvs !== undefined },
+      target,
+    );
+  }
+
+  #polygonize(
+    isolation: number,
+    maxTriangles: number,
+    options: { uvs?: boolean; flatShading?: boolean },
+    target?: BufferGeometry,
+  ): BufferGeometry {
     if (
       !Number.isFinite(isolation) ||
       !Number.isSafeInteger(maxTriangles) ||
@@ -277,10 +346,12 @@ export class MarchingCubesField {
       if (count > 3 * maxTriangles)
         throw new RangeError("Marching cubes exceeds the triangle budget.");
     });
-    const positions = new Float32Array(count * 3),
-      normals = new Float32Array(count * 3);
+    const positions = target?.positions ?? new Float32Array(count * 3),
+      normals = target?.normals ?? new Float32Array(count * 3);
     const palette = this.palette,
-      colors = palette ? new Float32Array(count * 4) : undefined,
+      colors = palette
+        ? (target?.colors ?? new Float32Array(count * 4))
+        : undefined,
       edgeColors = palette ? new Float32Array(12 * 3) : undefined;
     if (palette && !palette.every(Number.isFinite))
       throw new RangeError(
@@ -324,7 +395,7 @@ export class MarchingCubesField {
         }
         for (let j = 0; j < 3; j++) {
           positions[out + j] = vertex[offset + j];
-          normals[out + j] = vertex[offset + 3 + j];
+          if (!options.flatShading) normals[out + j] = vertex[offset + 3 + j];
         }
         if (colors && edgeColors) {
           const dest = (out / 3) * 4;
@@ -334,27 +405,38 @@ export class MarchingCubesField {
         }
         out += 3;
       }
-    });
-    // Flat shading uses the mean of the three raw gradients, preserving their relative strengths.
-    if (options.flatShading) {
-      for (let i = 0; i < normals.length; i += 9) {
-        const x = normals[i] + normals[i + 3] + normals[i + 6];
-        const y = normals[i + 1] + normals[i + 4] + normals[i + 7];
-        const z = normals[i + 2] + normals[i + 5] + normals[i + 8];
-        const length = Math.hypot(x, y, z) || 1;
-        for (let j = i; j < i + 9; j += 3) {
-          normals[j] = x / length;
-          normals[j + 1] = y / length;
-          normals[j + 2] = z / length;
+      if (options.flatShading) {
+        // Keep gradients in double precision until their mean is normalized.
+        let dest = out - edges.length * 3;
+        for (let i = 0; i < edges.length; i += 3) {
+          const a = edges[i] * 6 + 3,
+            b = edges[i + 1] * 6 + 3,
+            c = edges[i + 2] * 6 + 3;
+          const nx = vertex[a] + vertex[b] + vertex[c];
+          const ny = vertex[a + 1] + vertex[b + 1] + vertex[c + 1];
+          const nz = vertex[a + 2] + vertex[b + 2] + vertex[c + 2];
+          const length = Math.hypot(nx, ny, nz) || 1;
+          for (let j = 0; j < 3; j++) {
+            normals[dest++] = nx / length;
+            normals[dest++] = ny / length;
+            normals[dest++] = nz / length;
+          }
         }
       }
-    }
-    const uvs = options.uvs ? new Float32Array(count * 2) : undefined;
+    });
+    const uvs = options.uvs
+      ? (target?.uvs ?? new Float32Array(count * 2))
+      : undefined;
     if (uvs) {
       for (let i = 0; i < count; i++) {
         uvs[2 * i] = positions[3 * i];
         uvs[2 * i + 1] = positions[3 * i + 2];
       }
+    }
+    if (target) {
+      target.setDrawRange(0, count);
+      target.markDirty();
+      return target;
     }
     return new BufferGeometry({ positions, normals, uvs, colors });
   }
