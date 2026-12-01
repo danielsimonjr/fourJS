@@ -802,6 +802,29 @@ describe("node std140 transport and provenance", () => {
     return { gl, uploads, deleteBuffer };
   }
 
+  it("carries requested precision through literal, individual and block declarations", () => {
+    const graph: ShaderGraph = {
+      domain: "surface",
+      nodes: [
+        { kind: "uniform", type: "float", name: "gain", precision: "medium" },
+        {
+          kind: "constant",
+          type: "vec3",
+          value: [0.1, 0.2, 0.3],
+          precision: "low",
+        },
+        { kind: "compose", type: "vec4", parts: [1, 0] },
+      ],
+      color: 2,
+    };
+    const ordinary = emitShaderGraphGlsl(graph).fragment;
+    expect(ordinary).toContain("uniform mediump float u_gain;");
+    expect(ordinary).toContain("lowp vec3 n1 =");
+    const block = emitShaderGraphGlsl({ ...graph, uniformTransport: "std140" });
+    expect(block.vertex).toContain("mediump vec4 u_gain;");
+    expect(block.fragment).toContain("mediump vec4 u_gain;");
+  });
+
   it("emits one identical std140 declaration per stage and pads all six types", () => {
     const graph = {
       ...surfaceKitchenSink(),
