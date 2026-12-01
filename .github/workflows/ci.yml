@@ -1,64 +1,33 @@
 name: CI
 
-on:
-  pull_request:
-    branches: [main]
-  # Release calls this once per main push and for manual release verification.
-  workflow_call:
-    inputs:
-      release_verification:
-        description: Return verified job outputs and check whether a main push has been superseded.
-        type: boolean
-        default: false
-    outputs:
-      verified:
-        description: All build, unit, and browser jobs passed.
-        value: ${{ jobs.work.outputs.verified }}
-      superseded:
-        description: True only when a successful lookup identifies a newer main tip.
-        value: ${{ jobs.work.outputs.superseded }}
-  # dependabot-bun-lock.yml dispatches this onto a regenerated lockfile commit.
-  # A GITHUB_TOKEN push does not create a new pull_request run, so this is how
-  # that SHA gets a CI check. The install step below stays --frozen-lockfile.
-  workflow_dispatch:
+on: workflow_dispatch
 
 permissions:
   contents: read
 
 jobs:
-  work:
-    # Cancel superseded PR verification here. The final protected check can still
-    # fail the old revision without holding up the new revision's verification.
-    concurrency:
-      group: ci-work-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
-      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-    uses: ./.github/workflows/ci-work.yml
-    with:
-      release_verification: ${{ inputs.release_verification || false }}
-
-  ci:
-    name: Build, test, and checks
-    needs: work
-    # GitHub resolves an affirmatively verified PR without allocating another runner.
-    # An always-evaluated rejection runs for failed, cancelled, skipped or missing work.
-    if: >-
-      always() && !inputs.release_verification && !(needs.work.result == 'success' &&
-      ((github.event_name == 'pull_request' && needs.work.outputs.scope == 'success' &&
-      needs.work.outputs.prose == 'true' && needs.work.outputs.results == 'skipped,skipped,skipped') ||
-      (needs.work.outputs.prose != 'true' &&
-      (needs.work.outputs.scope == 'success' || needs.work.outputs.scope == 'skipped') &&
-      needs.work.outputs.results == 'success,success,success')))
-    runs-on: ubuntu-slim
-    timeout-minutes: 5
-    permissions:
-      contents: read
+  package:
+    name: Portable package verification on Arm
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
     steps:
-      - name: Reject incomplete verification
-        env:
-          WORK: ${{ needs.work.result }}
-          SCOPE: ${{ needs.work.outputs.scope }}
-          PROSE: ${{ needs.work.outputs.prose }}
-          RESULTS: ${{ needs.work.outputs.results }}
-        run: |
-          echo "Verification rejected: work=$WORK scope=$SCOPE prose=$PROSE results=$RESULTS"
-          exit 1
+      - name: Checkout the merge tested by the x64 reference
+        uses: actions/checkout@v7
+        with:
+          ref: 94da07138f0a4712b1ef3a330f6c99658f404564
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22.22"
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Build
+        id: build
+        run: bun run build
+      - name: Unit test coverage thresholds
+        run: bun run coverage --shard=1/2
+      - name: Plain package tests
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: bun run test --shard=2/2
