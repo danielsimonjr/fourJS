@@ -14,8 +14,8 @@
     "noUnusedParameters": true,
     "noImplicitReturns": true,
     "noFallthroughCasesInSwitch": true,
-    "outDir": "./dist",
-    "rootDir": "./"
+    "allowJs": true,
+    "noEmit": true
   },
   "include": ["./**/*.ts"]
 }

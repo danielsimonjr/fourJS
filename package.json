@@ -57,6 +57,9 @@
     "typecheck:config": "node node_modules/typescript/bin/tsc --noEmit -p tsconfig.json",
     "typecheck:ts6": "node tools/docs/node_modules/typescript/bin/tsc --noEmit -p tests && node tools/docs/node_modules/typescript/bin/tsc --noEmit -p examples && node tools/docs/node_modules/typescript/bin/tsc --noEmit -p tsconfig.json"
   },
+  "overrides": {
+    "minimatch": "11.0.10"
+  },
   "devDependencies": {
     "@actions/expressions": "0.3.62",
     "@changesets/cli": "3.1.0",
@@ -103,5 +106,8 @@
     "vite": "8.4.0",
     "vitest": "5.1.2",
     "yaml": "2.9.1"
+  },
+  "patchedDependencies": {
+    "typedoc@0.28.20": "tools/docs/patches/typedoc@0.28.20.patch"
   }
 }

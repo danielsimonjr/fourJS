@@ -72,6 +72,11 @@ dependency resolves from the root, so Bun satisfied TypeDoc's `typescript` peer 
 the hoisted 7.0.2 and TypeDoc crashed. A **direct** dependency of a workspace member
 gets its own `node_modules`. Both paths were measured on 2026-09-08.
 
+TypeDoc also uses the workspace’s pinned `minimatch@11.0.10` for file discovery.
+The Bun patch for TypeDoc 0.28.20 uses the public partial-match API to traverse
+matching directories, including patterns with negation. Review the patch and
+override when TypeDoc supports this minimatch major directly. [Glob amplification advisory](https://github.com/advisories/GHSA-g3hv-75wg-m249) · [Escaping advisory](https://github.com/advisories/GHSA-c859-jr93-m5j4)
+
 The root carries **no** `typescript` version ignore in `.github/dependabot.yml` any
 more. Do not re-add one.
 
