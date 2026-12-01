@@ -98,6 +98,14 @@ Enable `createNrrdLoader({ segmentation: true })` or toggle the loader with `set
 
 Tests compare every voxel of 27 axis-aligned r187 `Volume.extractPerpendicularPlane` results. Further tests check rotated and sheared intensity slices against r187's inverse physical matrix on all three axes and compare results across RAS and LPS coordinate conventions. [Orientation and origin comparisons](../../packages/assets/tests/nrrd-anatomical.test.mjs)
 
+## Rhino 3DM curves, blocks and lights
+
+The native OpenNURBS reader accepts network responses or raw archive bytes. Lines and polylines retain their vertices. Degree-one NURBS retain their polyline representation. The reader samples arcs and higher-degree NURBS over their authored domains and visits each component of a polycurve. Repeated block placements reference one definition and share draw resources.
+
+A real Chromium comparison uses r187’s Rhino worker and its OpenNURBS codec on the same model. All 179 line segments agree in world coordinates, including six curve families and two block placements. The same worker comparison checks point, directional, spot and rectangular world lights for placement, color and intensity, plus shadow flags, beam direction, cone angle or area dimensions where applicable. Rhino text dots, SubD display surfaces, material textures, camera-relative lights and linear emitters remain unsupported. Native tests additionally verify nested affine shear, cyclic block rejection, byte limits and disposal. [Browser comparison](../../tests/browser/rhino.spec.ts)
+
+OpenNURBS defines a rectangular light by one corner and two signed edge vectors. The native emitter uses the midpoint of its diagonals and retains its orientation. A spotlight’s inner cone angle equals its outer angle multiplied by its hot-spot setting. [OpenNURBS rectangle](https://github.com/mcneel/opennurbs/blob/eb92af3ba1806b0a34a99aba0d3bda83e3d46083/opennurbs_light.cpp#L314-L325) · [OpenNURBS spot cone](https://github.com/mcneel/opennurbs/blob/eb92af3ba1806b0a34a99aba0d3bda83e3d46083/opennurbs_light.cpp#L992-L1011)
+
 ## Addon loader modules
 
 | Three module                        | Native source                                                                                                        | Own callable operations                                                                                                                                                                                                                                                                                                            |

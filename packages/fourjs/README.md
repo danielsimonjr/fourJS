@@ -501,7 +501,7 @@ supply caller-owned diffuse, emissive, specular, normal and occlusion textures.
 
 Play an FBX take with `new AnimationMixer(instance.animationTarget).play(instance.clips[0])`. Native tracks animate each model's local translation, rotation and scale, and update progressive blend shapes across material ranges. Each instance owns its animation bindings.
 
-Use `instantiateRhino(asset)` to build a native layer hierarchy containing shaded triangle meshes and unlit point draws in original Rhino coordinates. The returned instance owns its geometries and materials. Call `dispose()` when removing it.
+Use `instantiateRhino(asset)` to build the Rhino layer hierarchy with shaded surfaces, unlit curves, point draws and world lights. The returned `lights` array includes point, directional, spot and rectangular emitters, including lights inside block placements. Nested block placements retain their model-space affine transforms and share their geometry and materials. Supply `{ maximumBlockObjects }` as an optional second argument to cap the number of objects expanded from block definitions. The default is one million. Call `dispose()` to detach the scene and release its draw resources.
 
 Use a `FrameTimer` to drive `Application.step(timer.delta)` from a browser animation frame. Call `timer.update(timestampMs)` once per frame. Its `delta` and `elapsed` values are in seconds. Calling `timer.connect(document)` excludes hidden-tab time and `timer.dispose()` releases the listener.
 
