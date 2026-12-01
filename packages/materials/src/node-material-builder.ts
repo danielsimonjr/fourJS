@@ -648,6 +648,14 @@ export class ShaderGraphBuilder {
     return this.#compose("mat2", parts);
   }
 
+  /** Construct a square matrix from two, three or four shader columns. */
+  matrixFromColumns(...columns: readonly ShaderOperand[]): ShaderExpression {
+    const width = columns.length;
+    if (width !== 2 && width !== 3 && width !== 4)
+      throw new RangeError("A square matrix needs two, three or four columns.");
+    return this.#compose(`mat${width}`, columns);
+  }
+
   /** `vec2(...)` — parts' components must total 2. */
   vec2(...parts: readonly ShaderOperand[]): ShaderExpression {
     return this.#compose("vec2", parts);

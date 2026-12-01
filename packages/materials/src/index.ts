@@ -179,6 +179,12 @@ export {
   shaderCdl,
   type ShaderCdlOptions,
 } from "./shader-color-adjustment.js";
+export {
+  shaderCotangentFrame,
+  shaderParallaxDirection,
+  shaderParallaxUv,
+  shaderAnisotropicBentNormal,
+} from "./shader-tangent-frame.js";
 export { shaderTriangleNoise3d } from "./shader-triangle-noise.js";
 export {
   rotateShaderUv,

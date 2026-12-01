@@ -131,6 +131,8 @@ Use `builder.mix(a, b, weight)` to interpolate scalar or vector endpoints. A vec
 
 Numeric shader expressions support `square()`, `cube()`, `fourthPower()`, signed `cbrt()`, `reciprocal()`, `inverseSqrt()`, `oneMinus()` and componentwise `difference(other)`. Use `lengthSq()` for a scalar or vector’s squared magnitude.
 
+Use `shaderCotangentFrame(builder, position, normal, uv)` to derive the tangent, bitangent and normal matrix from fragment derivatives. Supply positions, unit normals and the surface-to-eye direction in the same space. For an authored basis, assemble its axes with `builder.matrixFromColumns(tangent, bitangent, normal)`. Pass either matrix to `shaderParallaxDirection`, then use `shaderParallaxUv` to displace texture coordinates. `shaderAnisotropicBentNormal` computes a reflection normal from the view direction, anisotropy bitangent, material anisotropy and roughness.
+
 Use `shaderTriangleNoise3d(builder, position, speed, time)` for a time-varying scalar field. The graph combines four octaves at a three-dimensional position and accepts signed speed.
 
 Use `builder.triplanarTexture("albedo", { ySampler: "top", scale: 2 })` to project textures along the three axes. Bind the named textures on the material. Omitted Y and Z samplers share the X texture. The local vertex position and normal supply the coordinates and blend weights by default. Supply `position`, `normal`, or a shader-valued `scale` to control the projections.
