@@ -181,3 +181,13 @@ export function depthSafeShaderUv(
     .compare(options.reversedDepth ? ">" : "<", surface)
     .choose(screenUv, refractedUv);
 }
+
+/** Deterministic scalar noise from 2D shader coordinates using the r187 rand function. */
+export function shaderCoordinateRandom(uv: ShaderExpression): ShaderExpression {
+  return uv
+    .dot([12.9898, 78.233])
+    .mod(Math.PI)
+    .sin()
+    .multiply(43758.5453)
+    .fract();
+}

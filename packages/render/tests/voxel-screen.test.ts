@@ -157,3 +157,22 @@ it("validates inputs and disposes the staging target if readback rejects", async
     other.dispose();
   }
 });
+
+it("uses the camera ray for debug output and preserves full ambient visibility", async () => {
+  const source = new RenderTarget({ width: 1, height: 1, depthTexture: true });
+  try {
+    const tex = await gatherVoxelScreen(
+      renderer([0, 0, 0, 0.5]),
+      source,
+      camera,
+      tracer,
+      { debug: "opacity" },
+    );
+    expect(
+      Array.from(new Uint16Array(tex.data!.buffer), decodeFloat16),
+    ).toEqual([1, 1, 1, 1]);
+    tex.dispose();
+  } finally {
+    source.dispose();
+  }
+});

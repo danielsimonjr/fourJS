@@ -554,6 +554,22 @@ afterEach(() => {
 // ---------------------------------------------------------------------------
 
 describe("emitShaderGraphWgsl — §33-deterministic WGSL", () => {
+  it("emits the adjugate inverse for each square matrix size", () => {
+    for (const type of ["mat2", "mat3", "mat4"] as const) {
+      const { code } = emitShaderGraphWgsl({
+        domain: "screen",
+        nodes: [
+          { kind: "uniform", name: "sourceMatrix", type },
+          { kind: "unary", op: "inverse", source: 0 },
+          { kind: "unary", op: "determinant", source: 1 },
+          { kind: "compose", type: "vec4", parts: [2, 2, 2, 2] },
+        ],
+        color: 3,
+      });
+      expect(code).toContain("1.0 / determinant(n0)");
+      expect(code).not.toContain("inverse(n0)");
+    }
+  });
   it("emits every operator spelling, splatting mixed min/max/step", () => {
     const emitted = emitShaderGraphWgsl(operatorGraph());
     expect(emitted.domain).toBe("surface");

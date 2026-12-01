@@ -373,8 +373,11 @@ describe("two-column shader matrices", () => {
       expect(b.typeOf(m.multiply(0.5))).toBe("mat2");
       expect(b.typeOf(floating.multiply(m))).toBe("mat2");
       expect(b.typeOf(m.determinant())).toBe("float");
+      expect(b.typeOf(m.inverse())).toBe("mat2");
     }
     expect(() => b.typeOf(b.mat2([1, 2, 3]))).toThrow(RangeError);
+    const scalar = new ShaderGraphBuilder();
+    expect(() => scalar.typeOf(scalar.constant(1).inverse())).toThrow(/matrix/);
     const bad = new ShaderGraphBuilder();
     expect(() => bad.typeOf(bad.mat2(bad.vec3(1, 2, 3), 1))).toThrow(
       "four scalar",

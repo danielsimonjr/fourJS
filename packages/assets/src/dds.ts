@@ -59,9 +59,9 @@ function surface(encoded: ArrayBuffer, face: number, level: number) {
       ![0, 0xff000000].includes(word(104))
     )
       throw new RangeError("Unsupported DDS channel masks.");
-  } else if (!["DXT1", "DXT3", "DXT5"].includes(format))
+  } else if (!["DXT1", "DXT3", "DXT5", "ETC1"].includes(format))
     throw new RangeError("Unsupported DDS block format.");
-  const blockBytes = format === "DXT1" ? 8 : 16;
+  const blockBytes = format === "DXT1" || format === "ETC1" ? 8 : 16;
   let offset = 128,
     selected = 0,
     stride = 0,
@@ -104,7 +104,7 @@ function surface(encoded: ArrayBuffer, face: number, level: number) {
   };
 }
 
-/** Decodes legacy DXT1/3/5 and 24-bit RGB/BGR and 32-bit RGBA/BGRA DDS images into native RGBA8 textures. */
+/** Decodes ETC1, legacy DXT1/3/5 and 24-bit RGB/BGR and 32-bit RGBA/BGRA DDS images into native RGBA8 textures. */
 export function createDdsTextureLoader(options: DdsTextureOptions = {}) {
   const { face = 0, level = 0, ...texture } = options;
   if (![face, level].every((v) => Number.isSafeInteger(v) && v >= 0))
