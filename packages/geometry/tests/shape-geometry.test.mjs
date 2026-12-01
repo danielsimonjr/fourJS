@@ -72,3 +72,51 @@ it("builds the r187 default triangle when called without an outline", () => {
   native.dispose();
   reference.dispose();
 });
+
+it("removes a closing endpoint from each authored ring before indexing the combined surface", () => {
+  const rect = (x, y, w, h) =>
+    [
+      [x, y],
+      [x + w, y],
+      [x + w, y + h],
+      [x, y + h],
+      [x, y],
+    ].map(([a, b]) => new Vector2(a, b));
+  const outline = rect(2, 4, 8, 9),
+    hole = rect(3, 5, 2, 3);
+  const second = rect(20, 30, 2, 2);
+  const author = new Shape(outline);
+  author.holes.push(new Path(hole));
+  const reference = new ShapeGeometry([author, new Shape(second)]);
+  const native = shapeGeometry([
+    { outline, holes: [hole] },
+    { outline: second },
+  ]);
+  try {
+    expect(native.groups).toEqual(reference.groups);
+    expect(native.positions.length).toBe(
+      reference.attributes.position.array.length,
+    );
+    const corners = (positions, indices, group) =>
+      new Set(
+        Array.from(indices.slice(group.start, group.start + group.count), (i) =>
+          Array.from(positions.slice(3 * i, 3 * i + 3)).join(","),
+        ),
+      );
+    for (const group of native.groups) {
+      expect(corners(native.positions, native.indices, group)).toEqual(
+        corners(
+          reference.attributes.position.array,
+          reference.index.array,
+          group,
+        ),
+      );
+    }
+    expect(new Set(native.indices).size).toBe(native.vertexCount);
+    expect(outline).toHaveLength(5);
+    expect(hole).toHaveLength(5);
+  } finally {
+    native.dispose();
+    reference.dispose();
+  }
+});
