@@ -25,17 +25,20 @@ export interface BufferPlaybackContext<B, D> {
 
 /**
  * Plays an audio buffer into a caller-owned node, such as a GainNode, analyser or
- * positional panner. Playback positions and loop bounds are in buffer seconds.
+ * positional panner. The optional authored clip offset and duration, playback positions,
+ * and loop bounds are in buffer seconds.
  */
 export class AudioBufferPlayer<B extends TimedBuffer, D> {
   /** Called after the active voice finishes naturally or reaches its scheduled stop. */
   onEnded?: () => void;
   private voice?: BufferVoice<B, D>;
   private ended?: () => void;
-  private offset = 0;
+  private offset: number;
+  private readonly clipOffset: number;
+  private readonly clipDuration: number | undefined;
   private anchor = 0;
   private stopAt = Infinity;
-  private remaining = Infinity;
+  private remaining: number;
   private rate = 1;
   private cents = 0;
   private loop = false;
@@ -46,10 +49,43 @@ export class AudioBufferPlayer<B extends TimedBuffer, D> {
     private readonly context: BufferPlaybackContext<B, NoInfer<D>>,
     private readonly buffer: B,
     private readonly destination: D,
+    clip: { readonly offset?: number; readonly duration?: number } = {},
   ) {
     if (!Number.isFinite(buffer.duration) || buffer.duration <= 0)
       throw new RangeError("An audio buffer needs a positive finite duration.");
+    const offset = clip.offset ?? 0;
+    if (!Number.isFinite(offset) || offset < 0 || offset > buffer.duration)
+      throw new RangeError("Invalid audio clip offset.");
+    if (
+      clip.duration !== undefined &&
+      (!Number.isFinite(clip.duration) || clip.duration < 0)
+    )
+      throw new RangeError("Invalid audio clip duration.");
+    this.offset = this.clipOffset = offset;
+    this.clipDuration = clip.duration;
+    this.remaining = clip.duration ?? Infinity;
     this.end = buffer.duration;
+  }
+
+  /** Creates an idle player sharing the decoded buffer. Copies the authored clip, pitch and loop settings. Each clone owns its voice and playhead. */
+  clone(destination: D = this.destination): AudioBufferPlayer<B, D> {
+    const copy = new AudioBufferPlayer<B, D>(
+      this.context,
+      this.buffer,
+      destination,
+      { offset: this.clipOffset, duration: this.clipDuration },
+    );
+    copy.rate = this.rate;
+    copy.cents = this.cents;
+    copy.loop = this.loop;
+    copy.start = this.start;
+    copy.end = this.end;
+    return copy;
+  }
+
+  private resetClip(): void {
+    this.offset = this.clipOffset;
+    this.remaining = this.clipDuration ?? Infinity;
   }
 
   /** True from play until pause, stop, or natural completion. */
@@ -149,7 +185,8 @@ export class AudioBufferPlayer<B extends TimedBuffer, D> {
   play(offset?: number, delay = 0, duration?: number): void {
     if (this.voice) return;
     const remaining =
-      duration ?? (offset === undefined ? this.remaining : Infinity);
+      duration ??
+      (offset === undefined ? this.remaining : (this.clipDuration ?? Infinity));
     if (duration !== undefined && (!Number.isFinite(duration) || duration < 0))
       throw new RangeError("Invalid audio playback duration.");
     offset ??= this.position;
@@ -168,8 +205,7 @@ export class AudioBufferPlayer<B extends TimedBuffer, D> {
     const ended = () => {
       if (this.voice === voice) {
         this.release(false);
-        this.remaining = Infinity;
-        this.offset = 0;
+        this.resetClip();
         this.onEnded?.();
       }
     };
@@ -207,8 +243,7 @@ export class AudioBufferPlayer<B extends TimedBuffer, D> {
       return;
     }
     this.release(true);
-    this.remaining = Infinity;
-    this.offset = 0;
+    this.resetClip();
   }
   private release(stop: boolean): void {
     const voice = this.voice;

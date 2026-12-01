@@ -358,3 +358,58 @@ declare global {
   }
 }
 window.movingPoseReference = movingPoseReference;
+
+async function clonedAudioReference() {
+  const hz = 8192;
+  async function render(reference: boolean) {
+    const ctx = new OfflineAudioContext(1, 1024, hz);
+    const buffer = ctx.createBuffer(1, 512, hz);
+    for (let i = 0; i < buffer.length; i++)
+      buffer.getChannelData(0)[i] = (i + 1) / 1024;
+    const offset = 64 / hz,
+      duration = 256 / hz,
+      delay = 128 / hz;
+    if (reference) {
+      const source = new ReferenceAudio({
+        context: ctx,
+        getInput: () => ctx.destination,
+      } as unknown as AudioListener);
+      source.setBuffer(buffer);
+      source.offset = offset;
+      source.duration = duration;
+      source.setLoop(true);
+      source.setLoopStart(32 / hz);
+      source.setLoopEnd(192 / hz);
+      source.play();
+      const copy = source.clone();
+      copy.play(delay);
+    } else {
+      const source = new AudioBufferPlayer(ctx, buffer, ctx.destination, {
+        offset,
+        duration,
+      });
+      source.setLoop(true, 32 / hz, 192 / hz);
+      source.play();
+      const copy = source.clone();
+      copy.play(undefined, delay);
+    }
+    return (await ctx.startRendering()).getChannelData(0);
+  }
+  const [native, ref] = await Promise.all([render(false), render(true)]);
+  let error = 0;
+  for (let i = 0; i < native.length; i++)
+    error = Math.max(error, Math.abs(native[i] - ref[i]));
+  return {
+    error,
+    first: native[0],
+    copy: native[128],
+    last: native[383],
+    after: native[384],
+  };
+}
+declare global {
+  interface Window {
+    clonedAudioReference: typeof clonedAudioReference;
+  }
+}
+window.clonedAudioReference = clonedAudioReference;

@@ -42,6 +42,12 @@ test("renders spatial panning, buffer transport and frequency analysis offline",
     [0, 0, 193 / 1024, 576 / 1024, 0],
     [0, 0, 193 / 1024, 320 / 1024, 0],
   ]);
+  const cloned = await page.evaluate(() => window.clonedAudioReference());
+  expect(cloned.error).toBeLessThan(1e-6);
+  expect(cloned.first).toBeGreaterThan(0);
+  expect(cloned.copy).toBeGreaterThan(0);
+  expect(cloned.last).toBeGreaterThan(0);
+  expect(cloned.after).toBe(0);
   const playback = await page.evaluate(() => window.audioBufferProbe());
   const expected = [64, 0, 384, 832, 640, 512, 0];
   playback.samples.forEach((sample, i) =>
