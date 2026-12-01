@@ -10,8 +10,10 @@ it("restores both Three scene fog equations and linear color", () => {
     new THREE.Fog(0x3562af, 1.5, 23),
     new THREE.FogExp2(0x3562af, 0.071),
   ]) {
+    source.name = "mountain";
     scene.fog = source;
     const fog = getSceneFog(parseThreeObject(scene.toJSON()).root)!;
+    expect(fog.name).toBe(source.name);
     expect(fog).toMatchObject(
       source instanceof THREE.Fog
         ? { kind: "linear", near: 1.5, far: 23 }
