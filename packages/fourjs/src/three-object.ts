@@ -293,6 +293,7 @@ export function parseThreeObject(
     const materialOptions = {
       ...options,
       resolveTexture: textureResources.resolveTexture,
+      imageDefinitions: textureResources.images,
       nodeDefinitions:
         source.nodes === undefined
           ? options.nodeDefinitions

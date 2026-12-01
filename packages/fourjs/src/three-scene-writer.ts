@@ -1,7 +1,9 @@
+import { readMatcapSource } from "./three-matcap-export.js";
 import { ThreeShadowNodeMaterial } from "./three-shadow-node-material.js";
 import type { BufferGeometry } from "@fourjs/geometry";
 import {
   Material,
+  NodeMaterial,
   ShadowMaterial,
   StandardMaterial,
   ToonMaterial,
@@ -117,9 +119,10 @@ function geometryRecord(g: BufferGeometry): Fields {
   return { uuid: g.id, type: "BufferGeometry", data };
 }
 
-function materialRecord(m: Material, mode: string): Fields {
+function materialRecord(m: Material, mode: string, imported?: Fields): Fields {
   let record: Fields;
-  if (m instanceof UnlitMaterial) {
+  if (imported) record = imported;
+  else if (m instanceof UnlitMaterial) {
     if (m.map)
       throw new TypeError(
         "Supply a material record and texture definitions for mapped materials.",
@@ -178,7 +181,7 @@ function materialRecord(m: Material, mode: string): Fields {
   return {
     ...record,
     side: ["front", "back", "double"].indexOf(m.side),
-    ...(m.visible === false && { visible: false }),
+    ...(imported || m.visible === false ? { visible: m.visible } : {}),
     transparent: m.transparent,
     depthTest: m.depthTest,
     depthWrite: m.depthWrite,
@@ -204,6 +207,13 @@ export function writeThreeObject(
 ) {
   const geometries = new Map<BufferGeometry, Fields>();
   const materials = new Map<Material, Fields>();
+  const nodes = new Map<unknown, Fields>();
+  const textures = new Map<unknown, Fields>(
+    (options.textures ?? []).map((t) => [t.uuid, t]),
+  );
+  const images = new Map<unknown, Fields>(
+    (options.images ?? []).map((t) => [t.uuid, t]),
+  );
   const rigs = new Map<
     Skeleton,
     { uuid: string; bones: string[]; boneInverses: number[][] }
@@ -216,13 +226,46 @@ export function writeThreeObject(
   ) {
     if (!geometries.has(g)) geometries.set(g, geometryRecord(g));
     const material = (m: Material) => {
-      if (!materials.has(m))
+      if (!materials.has(m)) {
+        const source =
+          !options.material && m instanceof NodeMaterial
+            ? readMatcapSource(m)
+            : undefined;
+        if (source) {
+          for (const record of source.nodes) {
+            const prior = nodes.get(record.uuid);
+            if (prior && JSON.stringify(prior) !== JSON.stringify(record))
+              throw new RangeError(
+                "Conflicting Three graph node UUID: " + String(record.uuid),
+              );
+            nodes.set(record.uuid, record);
+          }
+          for (const [target, records] of [
+            [textures, source.textures],
+            [images, source.images],
+          ] as const)
+            for (const record of records)
+              if (!target.has(record.uuid))
+                target.set(record.uuid, structuredClone(record));
+          for (const uuid of source.textureIds) {
+            const texture = textures.get(uuid);
+            if (
+              !texture ||
+              (typeof texture.image === "string" && !images.has(texture.image))
+            )
+              throw new TypeError(
+                "Supply Three texture and image records for external matcap resources: " +
+                  uuid,
+              );
+          }
+        }
         materials.set(m, {
           ...(options.material
             ? options.material(m)
-            : materialRecord(m, g.mode)),
+            : materialRecord(m, g.mode, source?.material)),
           uuid: m.id,
         });
+      }
       return m.id;
     };
     result.geometry = g.id;
@@ -365,7 +408,8 @@ export function writeThreeObject(
     skeletons: Array.from(rigs.values()),
     geometries: Array.from(geometries.values()),
     materials: Array.from(materials.values()),
-    textures: options.textures,
-    images: options.images,
+    ...(nodes.size && { nodes: [...nodes.values()] }),
+    textures: textures.size ? [...textures.values()] : options.textures,
+    images: images.size ? [...images.values()] : options.images,
   };
 }
