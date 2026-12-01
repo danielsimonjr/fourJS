@@ -1671,7 +1671,7 @@ function analyzeGraph(
       refuse(null, "coverage must name a float node");
     colorRoots.push(mask);
   }
-  const distances =
+  const distances: unknown =
     graph.clipDistances === undefined ? [] : graph.clipDistances;
   if (
     !Array.isArray(distances) ||
@@ -1682,13 +1682,19 @@ function analyzeGraph(
       null,
       "clipDistances require a surface graph and at most eight planes",
     );
-  for (const id of distances)
-    if (!Number.isInteger(id) || types[id] !== "float")
-      refuse(null, "clipDistances must name float nodes");
   const varyings = new Set<ShaderNodeId>();
   const colorReachable = markReachable(nodes, colorRoots, defines, varyings);
   const varyingSources = [...varyings].sort((a, b) => a - b);
-  const vertexRoots = [...varyingSources, ...distances];
+  const vertexRoots = [...varyingSources];
+  for (const id of distances) {
+    if (
+      typeof id !== "number" ||
+      !Number.isInteger(id) ||
+      types[id] !== "float"
+    )
+      refuse(null, "clipDistances must name float nodes");
+    vertexRoots.push(id);
+  }
   if (offset !== undefined) vertexRoots.push(offset);
   const offsetReachable = markReachable(nodes, vertexRoots, defines);
 

@@ -606,7 +606,17 @@ describe("freezeShaderGraph", () => {
 describe("surface clipping outputs", () => {
   it("validates signed vertex distances and freezes graph-owned bindings", () => {
     const graph = colorOnly([FLOAT, VEC4]);
-    for (const distances of [[1], [2], [-1], [0.5], Array(9).fill(0), null])
+    for (const distances of [
+      [1],
+      [2],
+      [-1],
+      [0.5],
+      ["0"],
+      [null],
+      new Array<unknown>(1),
+      Array<number>(9).fill(0),
+      null,
+    ])
       expect(() =>
         analyzeShaderGraph({ ...graph, clipDistances: distances as never }),
       ).toThrow("clipDistances");
