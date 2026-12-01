@@ -137,6 +137,10 @@ renderer.renderEffect({
 
 The default table has 32 samples per axis. Pass a third constructor argument from 2 to 64 to choose a different resolution. `grade.exportLut()` returns a copy of the floating-point RGB samples in red-fastest order and the input domain. Dispose the editor when the application finishes using the effect. Imported LUT stages and graphical wheel controls remain open. [WebGL2 and WebGPU comparisons](../../tests/browser/fixtures/inspector-grading-check.ts)
 
+### Built-in grading presets
+
+Use the Preset menu or call `grade.applyPreset("Vintage Warm Film")`. The six available names are exported as `INSPECTOR_GRADE_PRESETS` from `fourJS/diagnostics`. Each choice restores its ordered stages, editable wheel values and curves. An edit changes the displayed preset to Custom. Reset grade restores the neutral lookup table and its default stage order. [Three.js r187 presets](https://github.com/mrdoob/three.js/blob/r187/examples/jsm/inspector/extensions/color-grading/LUTMath.js)
+
 ### RGB grading curves
 
 Add a `{ kind: "curves", curves: { rgb, red, green, blue } }` stage to the color grading inspector. Each optional channel contains control points such as `[{ x: 0, y: 0 }, { x: 0.4, y: 0.6 }, { x: 1, y: 1 }]`. Supply normalized coordinates in strictly increasing input order. The master curve runs before the separate color channels. The cubic interpolation uses neighboring slopes and holds the nearest endpoint outside its input range.
