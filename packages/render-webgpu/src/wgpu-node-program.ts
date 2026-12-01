@@ -586,9 +586,13 @@ function nodeExpression(
         return shaderIntegerLiteral(node.type, node.value, true);
       return node.value.length === 1
         ? wgslNumber(node.value[0])
-        : `${WGSL_TYPES[node.type]}(${node.value.map(wgslNumber).join(", ")})`;
+        : `${WGSL_TYPES[resultType]}(${node.value.map(wgslNumber).join(", ")})`;
     case "uniform":
       return uniformReadExpression(node.type, context.uniformSlots[node.name]);
+    case "lightShadow":
+      return context.directionalShadow
+        ? `nodeLightShadow(n${node.slot}, n${node.position}, n${node.normal})`
+        : "1.0";
     case "directionalShadow":
       return context.directionalShadow
         ? `${node.lightIndex ? `selectedSun(${node.lightIndex}, ` : "shadowFactor("}n${node.position}, n${node.normal})`
@@ -1048,6 +1052,15 @@ export function emitShaderGraphWgsl(
       return 1.0;
     }\n`;
   }
+  if (
+    shadowGroup !== undefined &&
+    graph.nodes.some((n) => n.kind === "lightShadow")
+  )
+    code += `fn nodeLightShadow(slot:f32, p:vec3<f32>, n:vec3<f32>) -> f32 {
+      if (slot == 0.0) {return shadowFactor(p,n);}
+      if (slot < 1.0 || slot > ${MAX_LIGHT_SLOTS}.0) {return 1.0;}
+      return punctualShadowFactor(i32(slot)-1,p,n);
+    }\n`;
   if (storageGroup !== null) {
     code += `\n${emitStorageDeclarations(storage, storageGroup)}`;
   }
@@ -1404,8 +1417,19 @@ interface StorageRecord {
   version: number;
 }
 
+/** The shader's declared prefix, including WGSL array-stride padding. */
+function storageBindingBytes(binding: ShaderStorageReflection): number {
+  return (
+    binding.count *
+    shaderStorageStride(binding.type) *
+    Float32Array.BYTES_PER_ELEMENT
+  );
+}
+
 /** One material's cached storage bind group and the GPU buffers it spans. */
 interface NodeStorageGroup {
+  readonly layout: GpuBindGroupLayout;
+  readonly sizes: readonly number[];
   readonly buffers: GpuBuffer[];
   readonly group: GpuBindGroup;
 }
@@ -1440,6 +1464,7 @@ interface NodeProgramRecord {
   /** Surface block stride: `blockBytes` aligned up to 256; `0` for screen. */
   readonly strideBytes: number;
   readonly pipelineLayout: GpuPipelineLayout;
+  readonly storageLayout: GpuBindGroupLayout | null;
   readonly vertexLayouts: readonly GpuVertexBufferLayout[];
   /** Pipelines by {@link nodePipelineKey}. */
   readonly pipelines: Map<string, GpuRenderPipeline>;
@@ -1509,7 +1534,7 @@ export class WgpuNodePipelineStore
   readonly #textureLayouts = new Map<string, GpuBindGroupLayout>();
 
   /** Storage-group layouts by buffer count (§82). */
-  readonly #storageLayouts = new Map<number, GpuBindGroupLayout>();
+  readonly #storageLayouts = new Map<string, GpuBindGroupLayout>();
 
   /** Named streams are scoped to geometry ownership and released on replacement. */
   readonly #customBuffers = new Map<
@@ -2172,6 +2197,36 @@ export class WgpuNodePipelineStore
       );
       const named = emitted.customAttributes?.length ?? 0;
       const limits = this.#host.device.limits;
+      if (emitted.storage.length) {
+        if (
+          emitted.storage.some(
+            (binding) =>
+              storageBindingBytes(binding) >
+              (limits?.maxStorageBufferBindingSize ?? Infinity),
+          )
+        )
+          throw new RangeError(
+            "Shader storage range exceeds the device binding size limit.",
+          );
+        const perStage = limits?.maxStorageBuffersPerShaderStage ?? 8;
+        const vertexLimit = Math.min(
+          perStage,
+          limits?.maxStorageBuffersInVertexStage ?? perStage,
+        );
+        const fragmentLimit = Math.min(
+          perStage,
+          limits?.maxStorageBuffersInFragmentStage ?? perStage,
+        );
+        if (
+          emitted.storage.filter((x) => x.stage !== "fragment").length >
+            vertexLimit ||
+          emitted.storage.filter((x) => x.stage !== "vertex").length >
+            fragmentLimit
+        )
+          throw new RangeError(
+            "Shader storage bindings exceed a device raster stage limit.",
+          );
+      }
       if (
         named &&
         (emitted.vertexStreams.length + named >
@@ -2249,7 +2304,7 @@ export class WgpuNodePipelineStore
         );
       }
       if (emitted.storageGroup !== null) {
-        groups.push(this.#storageLayout(emitted.storage.length));
+        groups.push(this.#storageLayout(emitted.storage));
       }
       if (emitted.shadowGroup !== undefined)
         groups.push(createShadowLightsBindGroupLayout(device));
@@ -2282,6 +2337,8 @@ export class WgpuNodePipelineStore
             NODE_STRIDE_ALIGNMENT
           : 0,
       pipelineLayout,
+      storageLayout:
+        emitted.storageGroup === null ? null : groups[emitted.storageGroup],
       vertexLayouts: [
         ...emitted.vertexStreams.map((stream) => ATTRIBUTE_LAYOUTS[stream]),
         ...(emitted.customAttributes ?? []).map((input, index) =>
@@ -2329,25 +2386,28 @@ export class WgpuNodePipelineStore
     return layout;
   }
 
-  /** The read-only storage layout for one buffer count (§82). */
-  #storageLayout(count: number): GpuBindGroupLayout {
-    const existing = this.#storageLayouts.get(count);
-    if (existing !== undefined) {
-      return existing;
-    }
-    const entries = [];
-    for (let index = 0; index < count; index += 1) {
-      entries.push({
-        binding: index,
-        visibility: GPU_SHADER_STAGE.FRAGMENT,
-        buffer: { type: "read-only-storage" as const },
-      });
-    }
+  /** Bind group layouts are shared when each binding has identical raster visibility. */
+  #storageLayout(
+    bindings: readonly ShaderStorageReflection[],
+  ): GpuBindGroupLayout {
+    const key = bindings.map((binding) => binding.stage).join(",");
+    const existing = this.#storageLayouts.get(key);
+    if (existing) return existing;
+    const entries = bindings.map(({ stage }, binding) => ({
+      binding,
+      visibility:
+        stage === "vertex"
+          ? GPU_SHADER_STAGE.VERTEX
+          : stage === "fragment"
+            ? GPU_SHADER_STAGE.FRAGMENT
+            : GPU_SHADER_STAGE.VERTEX | GPU_SHADER_STAGE.FRAGMENT,
+      buffer: { type: "read-only-storage" as const },
+    }));
     const layout = this.#host.device.createBindGroupLayout({
-      label: `fourJS:node-storage:${String(count)}`,
+      label: "fourJS:node-storage:" + key,
       entries,
     });
-    this.#storageLayouts.set(count, layout);
+    this.#storageLayouts.set(key, layout);
     return layout;
   }
 
@@ -2409,10 +2469,17 @@ export class WgpuNodePipelineStore
       storageScratch[index] = stored.gpu;
     }
     const cached = this.#storageGroups.get(material);
-    if (cached !== undefined && cached.buffers.length === names.length) {
+    if (
+      cached !== undefined &&
+      cached.layout === record.storageLayout &&
+      cached.buffers.length === names.length
+    ) {
       let same = true;
       for (let index = 0; index < names.length; index += 1) {
-        if (cached.buffers[index] !== storageScratch[index]) {
+        if (
+          cached.buffers[index] !== storageScratch[index] ||
+          cached.sizes[index] !== storageBindingBytes(names[index])
+        ) {
           same = false;
           break;
         }
@@ -2425,15 +2492,20 @@ export class WgpuNodePipelineStore
     for (let index = 0; index < names.length; index += 1) {
       entries.push({
         binding: index,
-        resource: { buffer: storageScratch[index] },
+        resource: {
+          buffer: storageScratch[index],
+          size: storageBindingBytes(names[index]),
+        },
       });
     }
     const group = device.createBindGroup({
       label: "fourJS:node-storage",
-      layout: this.#storageLayout(names.length),
+      layout: record.storageLayout!,
       entries,
     });
     this.#storageGroups.set(material, {
+      layout: record.storageLayout!,
+      sizes: names.map(storageBindingBytes),
       buffers: storageScratch.slice(0, names.length),
       group,
     });

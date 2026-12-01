@@ -60,6 +60,7 @@ export {
 export { ShaderUniformArray } from "./shader-uniform-array.js";
 export type {
   ShaderOperand,
+  ShaderInputValue,
   ShaderFoldControl,
 } from "./node-material-builder.js";
 export {
@@ -89,6 +90,8 @@ export type {
   ShaderTextureReflection,
   ShaderUnaryOp,
   ShaderIntegerType,
+  ShaderInputType,
+  ShaderPrecision,
   ShaderPackedOp,
   ShaderFloatType,
   ShaderUniformReflection,

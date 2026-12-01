@@ -2926,6 +2926,8 @@ const compute = new Four.ComputePass({
 });
 ```
 
+A WebGPU surface material can consume a compute buffer through a read-only storage binding in its vertex stage, fragment stage or both. Reflection identifies the stages reached by each named binding after graph specialization. Element reads clamp to the declared range, and a subsequent draw can consume the results of a completed dispatch on the same renderer without a CPU transfer. WebGL 2 skips draws that require storage buffers.
+
 Basic graphics and physics functionality must not require compute support.
 
 ### 83. Resource Lifecycle

@@ -226,9 +226,7 @@ clamped into `SHADER_LIGHT_SLOTS - 1 = 10`: `punctualPosition`,
 `punctualColor`, `punctualDirection` (`vec3`) and `punctualParams` (`vec4`:
 range, cos outer, cone scale, spot flag; `w > 1.5` marks an extra directional).
 Values are exactly what `SceneLights` and the WebGPU `LIGHT_UNIFORM_*` block
-carry, so a node material computes its own shading from them. Lights are
-fragment-stage only (reading one under `positionOffset` is refused) and are
-refused in the `"screen"` domain. A material that reads no light member
+carry, so a node material computes its own shading from them. Surface vertex expressions can read `cameraPosition`. The remaining light members require the fragment stage. A material that reads no light member
 collects nothing and pays nothing.
 
 ## Storage buffers (§82, WebGPU only)
@@ -240,11 +238,9 @@ a `ShaderStorageBuffer(type, count)` with `material.setStorage(name, buffer)`.
 Write tightly packed components to `buffer.data` and call `markUpdated()` to
 upload them. Signed and unsigned integer buffers preserve all 32 bits. Each
 three-component vector occupies four words in a GPU compute buffer bound to
-the same graph. At most
-`MAX_SHADER_GRAPH_STORAGE = 4` buffers of at most 65,536 elements; fragment
-stage and `"surface"` domain only. WebGL 2 has no storage buffers: the GLSL
-emitter refuses such a graph (one development warning, draws skipped, never an
-approximation). An unbound or disposed buffer skips the draw.
+the same graph. A surface graph can read up to four buffers of at most 65,536 elements each.
+
+Vertex displacement, clip distances and interpolated values can read the same bound allocation as fragment color. Each entry of `material.reflection.storage` records its live `stage` as `"vertex"`, `"fragment"` or `"both"`. To draw compute results directly, call `computeBuffer.bindNodeStorage(material, name)`, dispatch the compute pass, then draw the material with the same WebGPU renderer. The returned function restores the material’s CPU binding. Binding sizes use the declared element count and WGSL array stride. Unbound or disposed buffers and graphs exceeding device stage or range limits skip the draw. WebGL 2 skips draws using storage buffers.
 
 ## Compile-time defines and `select`
 
@@ -265,6 +261,8 @@ to the graph's colour output and can instead select a typed intermediate node.
 `fn.call(builder, ...arguments)` substitutes typed operands and remaps the
 subgraph into the caller's scope. Repeating the same call with identical argument
 expression handles reuses its result. Named samplers and storage buffers keep their declared binding types. A function that reads a mesh index uses the vertex or instance index at the draw that called it.
+
+Use `vector.withComponents(pattern, value)` to copy a floating-point vector with selected lanes replaced. Supply a distinct `xyzw` lane for each component of the replacement. For example, `uv.withComponents("yx", uv.swizzle("xy"))` swaps the original coordinates. The returned expression has the source vector’s type.
 
 Use `builder.variable(initial)` to hold a scalar or vector while building expressions. `local.assign(expression)` replaces the current value with another expression of the same type. Each read of `local.value` captures the expression that was current at that point.
 
@@ -288,6 +286,8 @@ Set `builder.captureStackTrace = true` before authoring the expressions you want
 
 Use `shaderNodeUseCounts(graph)` from `@fourjs/materials` to see which expressions a variant will compile. Index `vertex` or `fragment` by `expression.nodeId` to get the number of direct input and output references in that stage. A specialized `select` counts its selected input. A live `choose` counts both alternatives. A varying counts its shared vertex source once. Reusing the same sampled expression in two channels emits a single lookup per participating stage. Independent sample nodes retain their own lookups. The counts describe the generated graph before GPU driver optimization.
 
+To trace a material from authoring to compiled shader, call `builder.build({ textures })` to bind the inputs and obtain the validated graph, then use `shaderNodeUseCounts(material.graph)` to find which stages consume each expression. Pass the same graph to `emitShaderGraphGlsl` from `@fourjs/render-webgl` or `emitShaderGraphWgsl` from `@fourjs/render-webgpu` to inspect the resulting texture reads. The WebGL2 and WebGPU fixture follows r187’s setup, analysis and generation of a sampled expression, checks which material input each path binds, and compares the emitted reads with rendered pixels. [Build stage comparison](../../tests/browser/fixtures/shared-shader-samples-page.mjs)
+
 Use `inspectShaderNode(emittedProgram, expression.nodeId)` from `@fourjs/materials` to inspect a particular expression after compilation. Each result includes the generated declaration, complete source text, shader stage, and one-based line and column. Nodes shared across stages can have multiple results. An unreachable node has none.
 
 Both emitters expose `sourceMap`: one-based line/column locations, graph node IDs,
@@ -310,8 +310,7 @@ measurement command, limits, and screen-effect upload behavior.
 
 ## What stays deferred
 
-- Texture-backed storage fallbacks on WebGL, vertex-stage storage and light
-  reads, and writable (read-write) storage buffers.
+- Texture-backed storage fallbacks on WebGL, additional vertex-stage light reads and writable storage bindings in material graphs.
 - Per-renderable uniform overrides: a shared material still shares values.
 
 ## Cross-references

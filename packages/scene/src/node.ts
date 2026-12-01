@@ -131,21 +131,17 @@ const decomposeScratch = /* @__PURE__ */ new Vector3();
 /** Once-per-node §83 detached-listener warn — see `#detach`. */
 const detachedListenerWarned = new WeakSet<Node>();
 
-/**
- * Builds {@link Node.lookAt}'s refusal (§85, §89) — one function for both
- * degenerate cases so the shared code and the shared error code live in one
- * place rather than twice inside the method.
- *
- * `reason` completes the sentence "Node.lookAt was refused because …". The
- * offending values are not repeated in `context`: the node id locates the
- * call, and the caller already holds the `target` and `up` it passed.
- */
+/** An aim or its perpendicular is usable only if it has a finite, positive length. */
+function hasDirection(vector: Vector3): boolean {
+  const lengthSq = vector.lengthSq();
+  return lengthSq > 0 && Number.isFinite(lengthSq);
+}
+
+/** Associates an invalid aim with the node whose rotation was refused (§85). */
 function refuseLookAt(node: Node, reason: string): FourError {
-  return new FourError(
-    "INVALID_SCENE_GRAPH",
-    `Node.lookAt was refused because ${reason} (§85: singular transforms).`,
-    { context: { node: node.id } },
-  );
+  return new FourError("INVALID_SCENE_GRAPH", `Node.lookAt: ${reason}.`, {
+    context: { node: node.id },
+  });
 }
 
 /**
@@ -292,6 +288,17 @@ export abstract class Node
 
   /** Local transform (§7). Never replaced — write into it. */
   readonly transform: Transform = new Transform();
+  #up?: Vector3;
+
+  /** Live world-space roll reference for lookAt. Each node starts with world +Y. */
+  get up(): Vector3 {
+    return (this.#up ??= WORLD_UP.clone());
+  }
+
+  /** Whether the node's up direction differs from world +Y, without materializing the default vector. */
+  get hasCustomUp(): boolean {
+    return this.#up !== undefined && !this.#up.equals(WORLD_UP);
+  }
 
   /** Composes this node's parent and local matrices for simulation, queries and interpolated rendering. */
   composeWorldMatrix(parent: Matrix4, local: Matrix4, out: Matrix4): Matrix4 {
@@ -584,7 +591,8 @@ export abstract class Node
    * Turns this node so that its **−Z axis points at `target`**, with its +Y
    * axis as close to `up` as the aim allows (§44/§47's orientation helper —
    * "aiming a camera or a light" without hand-composing quaternions). Returns
-   * `this`.
+   * `this`. An omitted `up` uses this node’s {@link Node.up}. An explicit
+   * argument overrides it for this call.
    *
    * ```ts
    * camera.position.set(0, 2, 6);
@@ -652,25 +660,20 @@ export abstract class Node
    * Allocates nothing: the aim, the world rotation, and the parent's rotation
    * live in module scratch.
    */
-  lookAt(target: Vector3, up: Vector3 = WORLD_UP): this {
+  lookAt(target: Vector3, up: Vector3 = this.#up ?? WORLD_UP): this {
     aimScratch.setFromMatrixPosition(resolveWorldTransform(this));
     aimScratch.subVectors(target, aimScratch);
-    if (!(aimScratch.lengthSq() > 0)) {
-      throw refuseLookAt(
-        this,
-        "the target coincides with the node's own world position, or is " +
-          "not finite",
-      );
+    if (!hasDirection(aimScratch)) {
+      throw refuseLookAt(this, "Target direction must be finite and nonzero");
     }
 
     // up × aim vanishes exactly when `up` is zero or parallel to the aim —
     // the same test `Quaternion.setFromLookDirection` makes on the negated
     // aim, so a node never reaches that method's silent branch.
-    if (!(decomposeScratch.crossVectors(up, aimScratch).lengthSq() > 0)) {
+    if (!hasDirection(decomposeScratch.crossVectors(up, aimScratch))) {
       throw refuseLookAt(
         this,
-        "`up` is zero, not finite, or parallel to the aim, so the roll is " +
-          "undetermined; aiming straight up or down needs an explicit `up`",
+        "Up must be finite, nonzero and nonparallel to the aim",
       );
     }
 

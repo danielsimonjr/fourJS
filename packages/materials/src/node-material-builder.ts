@@ -22,6 +22,14 @@
  * `float` constants; arrays become vector constants.
  */
 
+import type {
+  Matrix2,
+  Matrix3,
+  Matrix4,
+  Vector2,
+  Vector3,
+  Vector4,
+} from "@fourjs/math";
 import { ShaderGraphError, ShaderStackTrace } from "./shader-diagnostics.js";
 import {
   MAX_SHADER_GRAPH_NODES,
@@ -35,6 +43,8 @@ import {
   type ShaderBinaryOp,
   type ShaderPackedOp,
   type ShaderIntegerType,
+  type ShaderInputType,
+  type ShaderPrecision,
   type ShaderFloatType,
   type ShaderComparisonOp,
   type ShaderTernaryOp,
@@ -55,7 +65,20 @@ import { integerSampleType, type MaterialTexture } from "./texture.js";
  * same builder, a number (a `float` constant), or an array of 2–4 numbers (a
  * vector constant).
  */
-export type ShaderOperand = ShaderExpression | number | readonly number[];
+export type ShaderOperand =
+  ShaderExpression | boolean | number | readonly number[];
+
+/** Literal values copied into a data-only shader graph. */
+export type ShaderInputValue =
+  | boolean
+  | number
+  | readonly number[]
+  | Vector2
+  | Vector3
+  | Vector4
+  | Matrix2
+  | Matrix3
+  | Matrix4;
 
 /** A per-iteration predicate authored from the current accumulator and zero-based index. */
 type FoldPredicate = (value: ShaderExpression, index: number) => ShaderOperand;
@@ -446,6 +469,42 @@ export class ShaderExpression {
     return this.#builder.mix(this, b, t);
   }
 
+  /**
+   * Returns a new floating-point vector whose selected components come from
+   * the replacement in written order. Reads always see the original value.
+   */
+  withComponents(
+    pattern: string,
+    replacement: ShaderOperand,
+  ): ShaderExpression {
+    const type = this.#builder.typeOf(this);
+    if (type !== "vec2" && type !== "vec3" && type !== "vec4")
+      throw new RangeError(
+        "Component replacement requires a floating-point vector.",
+      );
+    const components = "xyzw".slice(0, SHADER_VALUE_COMPONENTS[type]);
+    if (
+      typeof pattern !== "string" ||
+      !pattern.length ||
+      new Set(pattern).size !== pattern.length ||
+      Array.from(pattern).some((lane) => !components.includes(lane))
+    )
+      throw new RangeError("invalid swizzle assignment: " + pattern);
+    const value = this.#builder.expression(replacement);
+    if (
+      this.#builder.typeOf(value) !==
+      (pattern.length === 1 ? "float" : "vec" + String(pattern.length))
+    )
+      throw new RangeError("swizzle assignment dimensions differ");
+    return this.#builder[type](
+      ...Array.from(components, (lane) => {
+        const index = pattern.indexOf(lane);
+        if (index < 0) return this.swizzle(lane);
+        return pattern.length === 1 ? value : value.swizzle(components[index]);
+      }),
+    );
+  }
+
   /** Component selection — `"x"`, `"xy"`, `"zyx"`, … over `xyzw`. */
   swizzle(pattern: string): ShaderExpression {
     return this.#builder.swizzle(this, pattern);
@@ -816,23 +875,51 @@ export class ShaderGraphBuilder {
     return graph;
   }
 
-  /**
-   * A constant. A number is a `float`; an array of 2–4 numbers is the
-   * matching vector; 9 or 16 numbers are `mat3`/`mat4` (column-major, as
-   * `Matrix4.elements` is laid out).
-   */
-  constant(value: number | readonly number[]): ShaderExpression {
-    if (typeof value === "number") {
-      return this.push({ kind: "constant", type: "float", value: [value] });
+  /** Snapshot a scalar, vector or column-major matrix, optionally specifying its input type and precision. */
+  constant(
+    value: ShaderInputValue,
+    options: {
+      readonly type?: ShaderInputType;
+      readonly precision?: ShaderPrecision;
+    } = {},
+  ): ShaderExpression {
+    const { precision } = options;
+    let type = options.type;
+    let components: readonly number[];
+    if (typeof value === "boolean") {
+      if (type !== undefined && type !== "bool")
+        throw new RangeError("A boolean shader input requires type bool.");
+      type = "bool";
+      components = [Number(value)];
+    } else {
+      if (type === "bool")
+        throw new RangeError("A bool shader input requires true or false.");
+      if (typeof value === "number") {
+        type ??= "float";
+        components = [value];
+      } else if ("elements" in value) {
+        type ??=
+          "isMatrix2" in value
+            ? "mat2"
+            : "isMatrix3" in value
+              ? "mat3"
+              : "mat4";
+        components = Array.from(value.elements);
+      } else {
+        components = "toArray" in value ? value.toArray() : [...value];
+        type ??= CONSTANT_TYPES.get(components.length);
+      }
     }
-    const type = CONSTANT_TYPES.get(value.length);
-    if (type === undefined) {
+    if (type === undefined)
       throw new RangeError(
-        `ShaderGraphBuilder.constant: no shader type has ` +
-          `${String(value.length)} components (§60, §85).`,
+        `ShaderGraphBuilder.constant: no shader type has ${String(components.length)} components (§60, §85).`,
       );
-    }
-    return this.push({ kind: "constant", type, value: [...value] });
+    return this.push({
+      kind: "constant",
+      type,
+      value: components,
+      ...(precision !== undefined && { precision }),
+    });
   }
 
   /** A column-major 2×2 matrix. Supply four scalars, two vec2 columns, a four-element array, or one diagonal scalar. */
@@ -847,7 +934,7 @@ export class ShaderGraphBuilder {
           value: [value, 0, 0, value],
         });
       if (!(value instanceof ShaderExpression))
-        return this.push({ kind: "constant", type: "mat2", value: [...value] });
+        return this.constant(value, { type: "mat2" });
       const type = this.typeOf(value);
       if (type === "mat2") return value;
       if (type === "float") return this.#compose("mat2", [value, 0, 0, value]);
@@ -888,8 +975,17 @@ export class ShaderGraphBuilder {
    * value lives on each `NodeMaterial` (`setUniform`) or, for a screen graph,
    * on the §70 pass (`GraphEffect.uniforms`).
    */
-  uniform(name: string, type: ShaderFloatType): ShaderExpression {
-    return this.push({ kind: "uniform", type, name });
+  uniform(
+    name: string,
+    type: ShaderFloatType,
+    precision?: ShaderPrecision,
+  ): ShaderExpression {
+    return this.push({
+      kind: "uniform",
+      type,
+      name,
+      ...(precision !== undefined && { precision }),
+    });
   }
 
   /** Reads a fixed table of like-typed shader values at a runtime index, truncated and clamped to its bounds. */
@@ -996,6 +1092,20 @@ export class ShaderGraphBuilder {
   /** Lower-left framebuffer pixel coordinates at the fragment center, including viewport offsets. */
   fragmentPixel(): ShaderExpression {
     return this.push({ kind: "fragmentPixel" });
+  }
+
+  /** Samples the actual shadow map for a bound light at a world-space surface. */
+  lightShadow(
+    slot: ShaderOperand,
+    position: ShaderOperand,
+    normal: ShaderOperand,
+  ): ShaderExpression {
+    return this.push({
+      kind: "lightShadow",
+      slot: this.expression(slot).nodeId,
+      position: this.expression(position).nodeId,
+      normal: this.expression(normal).nodeId,
+    });
   }
 
   /** Visibility of directional light 0–3 in collection order, at a world-space position and unit normal. */

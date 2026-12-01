@@ -1,3 +1,4 @@
+import { recordShaderShadowSlots } from "./shader-shadow-slots.js";
 import { Matrix4 } from "@fourjs/math";
 import type { ShadowMapCapture } from "./shadow-map-viewer.js";
 import type { RenderTarget } from "./render-target.js";
@@ -49,6 +50,7 @@ export class ShadowAtlasRefresh {
     lights: SceneLights,
     topFirst: boolean,
   ): void {
+    recordShaderShadowSlots?.(lights, this.owners, target !== null);
     if (capture) {
       capture.owners.clear();
       for (const [owner, tiles] of this.owners)

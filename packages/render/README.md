@@ -378,6 +378,24 @@ To share a graph and its geometry across objects with independent streams, decla
 
 A surface shader can bind a scene light with `new ShaderLightBindings(builder, light)`. Attach `bindings.update` to the material draw hook. Use `read("position")` and `read("viewPosition")` for world and camera space. Directional and spot lights also expose `targetPosition` and a normalized, camera-space `targetDirection` from the target toward the emitter. Imported targets track their scene nodes. A native directional or spot light supplies a target one unit down its emission axis, and the native sun tracks the world origin.
 
+Use `read("shadowSlot")` with a classic lighting graph to apply per-fragment transmission to one directional, spot or point light. Select the light object once. The binding looks up its current shadow atlas slot before each object draws, even when another light takes its place in scene order. The renderer skips the override when the light is absent from the view, its shadow was not submitted, or the mesh has `receiveShadow = false`.
+
+```ts
+let selected: ShaderLightBindings;
+const material = createClassicLightingMaterial({ model: "phong" }, (graph) => {
+  selected = new ShaderLightBindings(graph, lamp);
+  return {
+    shadow: {
+      slot: selected.read("shadowSlot"),
+      visibility: graph.texture(transmissionMap).swizzle("xyz"),
+    },
+  };
+});
+setShaderDrawHooks(material, { object: (draw) => selected.update(draw) });
+```
+
+The renderer allocates a fresh weak lookup for each tracked atlas submission. A render into an offscreen target uses the lights submitted for that target. On WebGL2, register the shadow pipeline and the shadow atlas before creating the renderer when drawing positional or secondary directional shadows.
+
 Read `shadowMatrix` to transform world positions into the light’s texture coordinates. A point light instead supplies a translation into its local shadow cube. `projectionUV(worldPosition)` applies the matrix and divides by W. With no argument it uses the mesh vertex’s world position. To bind several lights to one material, call each binding’s `update(context)` in its material draw hook.
 
 `setSceneTextureBackground(root, texture, { matrix, intensity })` draws a 2D image across each WebGL2 or WebGPU viewport behind scene geometry. The optional affine UV matrix is copied when assigned. Intensity scales sampled RGB and preserves alpha. Passing `null` reveals the cube background or viewport clear. The caller owns the texture.

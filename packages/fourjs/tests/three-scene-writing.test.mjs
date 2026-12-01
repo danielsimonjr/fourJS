@@ -1,3 +1,4 @@
+import { AnimationMixer } from "@fourjs/animation";
 import { expect, it } from "vitest";
 import * as T from "three";
 import { BufferGeometry, BufferAttribute } from "@fourjs/geometry";
@@ -7,6 +8,7 @@ import {
   Renderable,
   Texture,
   setSceneBackgroundColor,
+  setSceneFog,
 } from "@fourjs/render";
 import {
   Group,
@@ -210,5 +212,89 @@ it("preserves authored pivots when r187 and native scenes are edited after expor
     }
   } finally {
     imported.dispose();
+  }
+});
+
+it("preserves named linear and exponential scene fog across native and r187 reloads", () => {
+  const original = new T.Scene();
+  for (const fog of [
+    new T.Fog(0x397dbc, 2, 18),
+    new T.FogExp2(0xb72960, 0.0375),
+  ]) {
+    fog.name = "valley mist";
+    original.fog = fog;
+    const asset = parseThreeObject(original.toJSON());
+    try {
+      const out = writeThreeObject(asset.root);
+      expect(out.object.fog).toEqual(fog.toJSON());
+      expect(new T.ObjectLoader().parse(out).fog.toJSON()).toEqual(
+        fog.toJSON(),
+      );
+      setSceneFog(asset.root, null);
+      expect(writeThreeObject(asset.root).object.fog).toBeUndefined();
+    } finally {
+      asset.dispose();
+    }
+  }
+});
+
+it("shares ordered animation attachments across nodes and plays a reloaded clip in both engines", () => {
+  const root = new T.Group(),
+    child = new T.Group();
+  root.add(child);
+  const motion = new T.AnimationClip("travel", 2, [
+    new T.NumberKeyframeTrack(".position[x]", [0, 2], [2, 10]),
+  ]);
+  const idle = new T.AnimationClip("rest", 1, []);
+  root.animations = [idle, motion];
+  child.animations = [motion];
+  const first = parseThreeObject(root.toJSON());
+  try {
+    const written = writeThreeObject(first.root);
+    expect(written.animations.map((c) => c.uuid)).toEqual([
+      idle.uuid,
+      motion.uuid,
+    ]);
+    const ref = new T.ObjectLoader().parse(written),
+      native = parseThreeObject(written);
+    try {
+      const refChild = ref.children[0],
+        nativeChild = native.root.children[0];
+      expect(ref.animations[1]).toBe(refChild.animations[0]);
+      const shared = native.nodeAnimations.get(nativeChild)[0];
+      expect(shared).toBe(native.nodeAnimations.get(native.root)[1]);
+      const mixer = new T.AnimationMixer(refChild);
+      mixer.clipAction(refChild.animations[0]).play();
+      nativeChild.transformAuthority = "animation";
+      const action = new AnimationMixer(
+        native.animationTarget(nativeChild),
+      ).play(shared);
+      for (const time of [0.25, 1.5]) {
+        mixer.setTime(time);
+        action.seek(time);
+        expect(refChild.position.x).toBeCloseTo(2 + 4 * time);
+        expect(nativeChild.position.x).toBeCloseTo(refChild.position.x);
+      }
+      const subtree = writeThreeObject(nativeChild);
+      expect(subtree.animations.map((c) => c.uuid)).toEqual([motion.uuid]);
+      const overrides = new Map([
+        [native.root, []],
+        [nativeChild, [native.animations.get(idle.uuid)]],
+      ]);
+      const replaced = writeThreeObject(native.root, {
+        nodeAnimations: overrides,
+      });
+      expect(replaced.object.animations).toBeUndefined();
+      expect(replaced.animations.map((c) => c.uuid)).toEqual([idle.uuid]);
+      expect(replaced.object.children[0].animations).toEqual([idle.uuid]);
+      overrides.set(nativeChild, [first.animations.get(motion.uuid), shared]);
+      expect(() =>
+        writeThreeObject(native.root, { nodeAnimations: overrides }),
+      ).toThrow(/clip UUID/);
+    } finally {
+      native.dispose();
+    }
+  } finally {
+    first.dispose();
   }
 });

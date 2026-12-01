@@ -66,6 +66,7 @@ export async function expressionFrames(
   const refQuad = new T.QuadMesh(refMaterial);
   const result = [];
   three.setSize(16, 16);
+  const outputColorSpace = three.outputColorSpace;
   try {
     view.addExpression(rawRef.getName(), owner, sample.nodeId);
     view.addExpression(mappedRef.getName(), owner, sample.nodeId, (v) =>
@@ -115,6 +116,7 @@ export async function expressionFrames(
       }
     }
   } finally {
+    three.outputColorSpace = outputColorSpace;
     view.remove("Signal / Raw");
     view.remove("Signal / Mapped");
     await view.refresh();

@@ -88,6 +88,8 @@ export interface ClassicLightingOptions
 
 /** Optional graph inputs for classic lighting, plus their authored resources. */
 export interface ClassicLightingInputs {
+  /** Multiply the selected light's shadow by a scalar visibility or linear RGB transmission. */
+  shadow?: { slot: ShaderExpression; visibility: ShaderExpression };
   position?: ShaderExpression;
   normal?: ShaderExpression;
   color?: ShaderExpression;
@@ -345,6 +347,24 @@ function buildLighting(
           .multiply(g.uniform("aoMapIntensity", "float")),
       ),
     );
+  const shadow = inputs?.shadow;
+  if (shadow) {
+    if (
+      g.typeOf(shadow.slot) !== "float" ||
+      !["float", "vec3"].includes(g.typeOf(shadow.visibility))
+    )
+      throw new RangeError(
+        "An authored light shadow requires a scalar light slot and scalar or RGB visibility.",
+      );
+  }
+  function visibility(slot: number, original: ShaderExpression) {
+    if (!shadow) return original;
+    const filter = shadow.visibility
+      .subtract(1)
+      .multiply(shadow.slot.compare("==", slot))
+      .add(1);
+    return original.multiply(filter);
+  }
   let result = diffuse
     .multiply(indirect)
     .add(
@@ -352,7 +372,7 @@ function buildLighting(
         g.light("directionalDirection").negate(),
         g
           .light("directionalColor")
-          .multiply(g.directionalShadow(position, normal)),
+          .multiply(visibility(0, g.directionalShadow(position, normal))),
       ),
     );
   for (let i = 0; i < SHADER_LIGHT_SLOTS; i++) {
@@ -387,7 +407,16 @@ function buildLighting(
     const radiance = g
       .light("punctualColor", idx)
       .multiply(falloff.multiply(zero.step(kind)));
-    result = result.add(direct(l, radiance));
+    result = result.add(
+      direct(
+        l,
+        shadow
+          ? radiance.multiply(
+              visibility(i + 1, g.lightShadow(i + 1, position, normal)),
+            )
+          : radiance,
+      ),
+    );
   }
   if (classic) {
     // Scene lights are packed in native diffuse units (Three intensity / π).

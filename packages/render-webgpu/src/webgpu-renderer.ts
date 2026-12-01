@@ -1857,7 +1857,11 @@ export class WebgpuRenderer implements Renderer {
     // WebGPU's initial value is 0, so a clipless frame issues none at all.
     let stencilReference = 0;
 
-    const shaderUpdates = beginShaderDrawUpdates(this, root);
+    const shaderUpdates = beginShaderDrawUpdates(
+      this,
+      root,
+      sceneLights.shaderShadowSlots,
+    );
     let shaderViewIndex = -1;
     for (const view of views) {
       shaderViewIndex++;

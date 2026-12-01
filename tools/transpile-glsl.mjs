@@ -733,32 +733,14 @@ export function transpileGlsl(source) {
       let value = expression();
       expect(";");
       if (pattern !== undefined) {
-        const width = Number(slot.type.slice(3));
-        const lanes = "xyzw".slice(0, width);
-        if (
-          !slot.type.startsWith("vec") ||
-          pattern.split("").some((lane) => !lanes.includes(lane)) ||
-          new Set(pattern).size !== pattern.length
-        )
-          fail("invalid swizzle assignment: " + pattern);
-        if (compound)
-          value = builder.binary(compound[0], before.swizzle(pattern), value);
-        if (
-          builder.typeOf(value) !==
-          (pattern.length === 1 ? "float" : "vec" + pattern.length)
-        )
-          fail("swizzle assignment dimensions differ");
-        // Evaluate the right side before replacing any lanes, including for xy = yx.
-        const replacement = value;
-        value = builder[slot.type](
-          ...lanes.split("").map((lane) => {
-            const index = pattern.indexOf(lane);
-            if (index < 0) return before.swizzle(lane);
-            return pattern.length === 1
-              ? replacement
-              : replacement.swizzle("xyzw"[index]);
-          }),
-        );
+        try {
+          if (compound)
+            value = builder.binary(compound[0], before.swizzle(pattern), value);
+          value = before.withComponents(pattern, value);
+        } catch (error) {
+          if (!(error instanceof RangeError)) throw error;
+          fail(error.message);
+        }
       } else if (compound) value = builder.binary(compound[0], before, value);
       assign(slot, value);
       return true;

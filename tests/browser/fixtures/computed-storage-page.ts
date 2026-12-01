@@ -5,7 +5,11 @@ import {
   ShaderStorageBuffer,
   type ShaderGraph,
 } from "@fourjs/materials";
-import { Mesh, RenderTarget } from "@fourjs/render";
+import { Mesh, RenderTarget, createRenderStatistics } from "@fourjs/render";
+import {
+  WebglRenderer,
+  registerNodeMaterialPipeline,
+} from "@fourjs/render-webgl";
 import {
   WebgpuRenderer,
   registerWebgpuNodeMaterialPipeline,
@@ -28,6 +32,7 @@ import {
   storage,
   attributeArray,
   instanceIndex,
+  positionLocal,
   float,
   vec4,
   vec3,
@@ -40,6 +45,7 @@ async function probe(
   prefix = false,
   search = false,
   returnGraph?: ShaderGraph,
+  stageFlow = false,
 ) {
   registerWebgpuNodeMaterialPipeline();
   const native = new WebgpuRenderer();
@@ -48,6 +54,15 @@ async function probe(
     canvas: document.createElement("canvas"),
   });
   await reference.init();
+  const builders: Partial<
+    Record<"vertexShader" | "fragmentShader" | "computeShader", string>
+  >[] = [];
+  if (stageFlow) {
+    reference.setClearColor(0, 1);
+    reference.debug.onNodeBuilderCreated = (builder) => {
+      builders.push(builder as (typeof builders)[number]);
+    };
+  }
   const width = 4,
     rt = new T.RenderTarget(width, 1);
   rt.texture.colorSpace = T.NoColorSpace;
@@ -155,6 +170,17 @@ async function probe(
     const found = b.findStorage("colors", "vec4", 4, value);
     b.output.color = b.vec4(found.add(1).multiply(0.25), 0, 0, 1);
   }
+  if (stageFlow) {
+    // The bounded native index clamps to element zero on both phases.
+    const shift = b
+      .storage("colors", "vec4", 4, -2)
+      .swizzle("y")
+      .subtract(0.5)
+      .multiply(2);
+    b.output.positionOffset = b.vec3(shift, 0, 0);
+    const read = storage(a, "vec4", 4).toReadOnly().element(0);
+    rm.positionNode = positionLocal.add(vec3(read.y.sub(0.5).mul(2), 0, 0));
+  }
   const material = b.build(),
     cpu = new ShaderStorageBuffer(type, 4);
   cpu.data.fill(1);
@@ -164,8 +190,10 @@ async function probe(
   const buffer = native.createComputeBuffer({ size: 64 }),
     params = native.createComputeBuffer({ size: 4 });
   const detach = buffer.bindNodeStorage(material, "colors");
+  const view = createFullscreenViewport(nc);
+  if (stageFlow) view.clearColor = [0, 0, 0, 1];
   const draw = async () => {
-    native.render(ns, [createFullscreenViewport(nc)], undefined, nt);
+    native.render(ns, [view], undefined, nt);
     return [...new Uint8Array(await native.readPixels(nt))];
   };
   const compare = async () => {
@@ -199,8 +227,9 @@ async function probe(
         initial.subarray(i * widthPerElement, (i + 1) * widthPerElement),
         i * 4,
       );
-    native.writeComputeBuffer(buffer, padded);
-    const initialized = !prefix && !search ? await compare() : undefined;
+    if (!stageFlow) native.writeComputeBuffer(buffer, padded);
+    const initialized =
+      !stageFlow && !prefix && !search ? await compare() : undefined;
     for (const v of [0.25, 0.75]) {
       native.writeComputeBuffer(params, new Float32Array([v]));
       native.compute({
@@ -234,6 +263,16 @@ async function probe(
       cpu.markUpdated();
     }
     return {
+      stages: stageFlow
+        ? T.shaderStages.filter((stage) =>
+            builders.some((builder) => {
+              const shader = builder[`${stage}Shader`];
+              return (
+                shader?.includes("var<storage") && shader.includes("@" + stage)
+              );
+            }),
+          )
+        : [],
       initialized,
       frames,
       fallback,
@@ -259,10 +298,52 @@ async function probe(
     await reference.dispose();
   }
 }
+async function webglStageStorage() {
+  registerNodeMaterialPipeline();
+  const renderer = new WebglRenderer();
+  await renderer.initialize({ canvas: document.createElement("canvas") });
+  const b = new NodeMaterialBuilder();
+  b.output.positionOffset = b.storage("offset", "vec3", 1, 0);
+  b.output.color = b.vec4(1, 1, 1, 1);
+  const buffer = new ShaderStorageBuffer("vec3", 1),
+    mat = b.build();
+  mat.setStorage("offset", buffer);
+  const geometry = planeGeometry({ width: 2, height: 2 }),
+    target = new RenderTarget({ width: 2, height: 1 });
+  const camera = new OrthographicCamera({
+    left: -1,
+    right: 1,
+    top: 1,
+    bottom: -1,
+    near: 0.1,
+    far: 10,
+  });
+  camera.position.z = 2;
+  const scene = new Scene();
+  scene.add(camera, new Mesh(geometry, mat));
+  const view = createFullscreenViewport(camera);
+  view.clearColor = [1, 0, 0, 1];
+  const stats = createRenderStatistics();
+  renderer.statistics = stats;
+  try {
+    resolveWorldTransforms(scene);
+    renderer.render(scene, [view], undefined, target);
+    return {
+      draws: stats.drawCalls,
+      pixels: [...new Uint8Array(await renderer.readPixels(target))],
+    };
+  } finally {
+    for (const value of [buffer, mat, geometry, target, renderer])
+      value.dispose();
+  }
+}
+
 declare global {
   interface Window {
     computedStorageProbe: typeof probe;
+    webglStageStorage: typeof webglStageStorage;
   }
 }
 window.computedStorageProbe = probe;
+window.webglStageStorage = webglStageStorage;
 document.body.dataset.computedStorage = "ready";

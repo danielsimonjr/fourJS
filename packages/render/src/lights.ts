@@ -411,6 +411,8 @@ export interface SceneLights {
   clustered?: PunctualLight[];
   /** Contiguous per-view light and shadow uniform arrays, cleared together before collection. */
   readonly uniformData: Float32Array;
+  /** Watched shadow-casting lights and their shader slots in this submitted atlas. @internal */
+  shaderShadowSlots?: WeakMap<object, number>;
   /** Optional filtered moment parameters for this view. */
   varianceShadows?: Float32Array;
   /** Photometric maps indexed by positional light slot, allocated on first IES use. */

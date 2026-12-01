@@ -48,7 +48,7 @@ export async function loadProbe(
 
 /** Checks the actual pixels produced by each GPU backend's cube-map pass. */
 export function registerCubeBackgroundTest(): void {
-  test("reuses shared texture samples once per shader stage like r187 Node and TempNode", async ({
+  test("compiles shared texture samples through r187 defaultBuildStages for Node and TempNode", async ({
     page,
   }, info) => {
     await loadProbe(
@@ -72,6 +72,13 @@ export function registerCubeBackgroundTest(): void {
                 base: string;
                 mode: string;
                 stages: { vertex: Usage; fragment: Usage };
+                defaultBuildStages: string[];
+                build: {
+                  phases: string[];
+                  generatedUses: number[];
+                  referenceInput: boolean;
+                  nativeInput: boolean;
+                }[];
                 actual: number[];
                 expected: number[];
               }[]
@@ -122,8 +129,25 @@ export function registerCubeBackgroundTest(): void {
         cases.map(({ mode }) => [base, mode]),
       ),
     );
-    for (const { base, mode, stages, actual, expected } of frames) {
+    for (const frame of frames) {
+      const { base, mode, stages, actual, expected } = frame;
       const oracle = cases.find((c) => c.mode === mode)!;
+      expect(frame.defaultBuildStages).toEqual([
+        "setup",
+        "analyze",
+        "generate",
+      ]);
+      expect(frame.build).toHaveLength(2);
+      for (const [i, record] of frame.build.entries()) {
+        const used = oracle.vertex[i] + oracle.fragment[i] > 0;
+        expect(record.phases).toEqual(used ? frame.defaultBuildStages : []);
+        expect(record.referenceInput).toBe(used);
+        expect(record.generatedUses).toEqual([
+          oracle.vertex[i],
+          oracle.fragment[i],
+        ]);
+        if (used) expect(record.nativeInput).toBe(true);
+      }
       for (const stage of ["vertex", "fragment"] as const) {
         const uses = oracle[stage],
           samples = uses.filter((n) => n > 0).length;
@@ -693,6 +717,71 @@ export function registerCubeBackgroundTest(): void {
       expect(new Set(projections).size).toBeGreaterThan(2);
     }
   });
+  for (const kind of ["directional", "spot", "point"] as const) {
+    test(`authored shadows follow the selected r187 builtinShadowContext ${kind} light through repacking`, async ({
+      page,
+    }, info) => {
+      await loadProbe(
+        page,
+        "selected-light-shadow-page.mjs",
+        "[data-selected-light-shadow='ready']",
+      );
+      const rows = await page.evaluate(
+        ([gpu, kind]) =>
+          (
+            window as unknown as {
+              selectedLightShadowProbe(
+                gpu: boolean,
+                kind: string,
+              ): Promise<
+                {
+                  mode: string;
+                  slot: number;
+                  actual: number[];
+                  reference: number[];
+                  expected: number[];
+                }[]
+              >;
+            }
+          ).selectedLightShadowProbe(gpu, kind),
+        [info.project.name === "webgpu", kind] as const,
+      );
+      expect(rows.map((r) => r.mode)).toEqual([
+        "primary",
+        "secondary",
+        "moved",
+        "no-shadow",
+        "receiver-off",
+        "absent",
+        "selected-view",
+        "other-view",
+        "restored",
+      ]);
+      expect(rows.map((r) => r.slot)).toEqual([
+        kind === "directional" ? 0 : 1,
+        2,
+        2,
+        -1,
+        -1,
+        -1,
+        kind === "directional" ? 0 : 1,
+        -1,
+        kind === "directional" ? 0 : 1,
+      ]);
+      for (const row of rows) {
+        for (const [i, n] of row.actual.entries()) {
+          expect(
+            Math.abs(n - row.reference[i]),
+            JSON.stringify({ kind, ...row }),
+          ).toBeLessThanOrEqual(1);
+          expect(
+            Math.abs(n - row.expected[i]),
+            JSON.stringify({ kind, ...row }),
+          ).toBeLessThanOrEqual(1);
+        }
+      }
+    });
+  }
   test("secondary directional shadows track occluders and preserve the primary light", async ({
     page,
   }, info) => {
@@ -1580,6 +1669,41 @@ export function registerCubeBackgroundTest(): void {
         Math.abs(pixels[i] - expected),
         pixels.join(","),
       ).toBeLessThanOrEqual(1);
+  });
+  test("GPU-written storage drives vertex displacement and fragment shading across r187 shader stages", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "computed-storage-page.ts",
+      "[data-computed-storage='ready']",
+    );
+    if (info.project.name !== "webgpu") {
+      expect(await page.evaluate(() => window.webglStageStorage())).toEqual({
+        draws: 0,
+        pixels: [255, 0, 0, 255, 255, 0, 0, 255],
+      });
+      return;
+    }
+    const { frames, stages } = await page.evaluate(() =>
+      window.computedStorageProbe(false, false, false, undefined, true),
+    );
+    expect(stages).toEqual(["fragment", "vertex", "compute"]);
+    const blank = [0, 0, 0, 255];
+    for (const [phase, frame] of frames.entries()) {
+      const color = (cell: number) => [
+        Math.round((255 * cell) / 4),
+        phase ? 191 : 64,
+        Math.round(255 * (1 - cell / 4)),
+        255,
+      ];
+      const expected = phase
+        ? [blank, color(0), color(1), color(2)]
+        : [color(1), color(2), color(3), blank];
+      expect(frame.expected).toEqual(expected.flat());
+      expect(frame.actual).toEqual(frame.expected);
+    }
+    expect(frames).toHaveLength(2);
   });
   test("compute storage drives fragment colors directly like r187 TSL", async ({
     page,

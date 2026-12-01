@@ -26,6 +26,11 @@ import {
   setSceneFog,
   type Texture,
 } from "@fourjs/render";
+import {
+  readThreeMorphWeights,
+  readThreeGeometryMorphNames,
+  importedMorphIndices,
+} from "./three-morph-weights.js";
 import { parseThreeEuler } from "./three-euler.js";
 import { bindThreeEnvironment } from "./three-environment.js";
 import { readThreeColor } from "./three-color.js";
@@ -50,6 +55,7 @@ import { importThreeBatch } from "./three-batch.js";
 import { threeLineDashes } from "./three-line-dashes.js";
 import {
   type Doc,
+  importedNodeAnimations,
   doc,
   records,
   id,
@@ -92,6 +98,10 @@ export interface ThreeObjectAsset {
 }
 function setTransform(node: Node, data: Doc) {
   const t = node.transform;
+  if (data.up !== undefined) {
+    const [x, y, z] = vector(data.up, 3);
+    if (x !== 0 || y !== 1 || z !== 0) node.up.set(x, y, z);
+  }
   if (data.pivot !== undefined) t.pivot.fromArray(vector(data.pivot, 3));
   if (data.matrix !== undefined) {
     const matrix = new Matrix4().fromArray(vector(data.matrix, 16));
@@ -130,8 +140,7 @@ export function parseThreeObject(
     materials = new Map<string, ThreeMaterialAsset>(),
     animations = new Map<string, ThreeAnimationClip>(),
     nodeAnimations = new Map<Node, readonly ThreeAnimationClip[]>(),
-    lodLevels = new Map<LOD, unknown[]>(),
-    morphNames = new Map<Node, Doc>();
+    lodLevels = new Map<LOD, unknown[]>();
   const meshes: { dispose(): void }[] = [];
   function meshMaterial(key: unknown) {
     return surfaceMaterial(byId(materials, key));
@@ -284,17 +293,16 @@ export function parseThreeObject(
         });
         continue;
       }
-      geometries.set(
-        key,
-        parseObjectGeometry(
-          geometryRecord,
-          shapeDefinitions,
-          primitiveSources.has(key) && !triangleSources.has(key)
-            ? "points"
-            : "triangles",
-          options.geometryReaders,
-        ),
+      const asset = parseObjectGeometry(
+        geometryRecord,
+        shapeDefinitions,
+        primitiveSources.has(key) && !triangleSources.has(key)
+          ? "points"
+          : "triangles",
+        options.geometryReaders,
       );
+      geometries.set(key, asset);
+      readThreeGeometryMorphNames(asset.geometry, geometryRecord.data);
     }
     const shaderUniforms = new Map<string, Float32Array>();
     const materialOptions = {
@@ -518,17 +526,20 @@ export function parseThreeObject(
             rigs.pending.set(mesh, d);
           meshes.push(mesh);
           node = mesh;
-          const count = geometry.positions1
-            ? 1 + (geometry.extraMorphTargets?.length ?? 0)
-            : 0;
+          const count = Math.max(
+            geometry.positions1
+              ? 1 + (geometry.extraMorphTargets?.length ?? 0)
+              : 0,
+            geometry.morphColors?.names.length ?? 0,
+          );
           if (count) {
             const weights =
               d.morphTargetInfluences === undefined
                 ? new Float32Array(count)
                 : Float32Array.from(vector(d.morphTargetInfluences, count));
-            mesh.addComponent(new MorphWeights(weights));
-            if (d.morphTargetDictionary !== undefined)
-              morphNames.set(mesh, doc(d.morphTargetDictionary));
+            mesh.addComponent(
+              readThreeMorphWeights(weights, d.morphTargetDictionary, geometry),
+            );
           }
           break;
         }
@@ -545,11 +556,11 @@ export function parseThreeObject(
       if (d.userData !== undefined)
         node.metadata = { ...node.metadata, ...doc(d.userData) };
       setTransform(node, d);
-      if (d.animations !== undefined)
-        nodeAnimations.set(
-          node,
-          records(d.animations).map((k) => byId(animations, k)),
-        );
+      if (d.animations !== undefined) {
+        const clips = records(d.animations).map((k) => byId(animations, k));
+        nodeAnimations.set(node, clips);
+        importedNodeAnimations.set(node, clips);
+      }
       const children = records(d.children);
       for (let i = children.length - 1; i >= 0; i--)
         todo.push({ value: children[i], parent: node });
@@ -586,10 +597,9 @@ export function parseThreeObject(
       nodeAnimations,
       animationTarget(subtree = sceneRoot) {
         return new SceneAnimationTarget(subtree, (node, name) => {
-          const names = morphNames.get(node),
-            index =
-              names && Object.hasOwn(names, name) ? names[name] : undefined;
-          return typeof index === "number" ? index : undefined;
+          const component = node.getComponent(MorphWeights);
+          const names = component && importedMorphIndices.get(component);
+          return names && Object.hasOwn(names, name) ? names[name] : undefined;
         });
       },
       dispose,

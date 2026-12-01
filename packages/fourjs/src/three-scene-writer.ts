@@ -1,7 +1,12 @@
+import { writeThreeAnimationClip, type AnimationClip } from "@fourjs/animation";
 import { readNodeMaterialSource } from "./three-node-export.js";
 import { ThreeToonNodeMaterial } from "./three-toon-node-material.js";
 import { ThreeShadowNodeMaterial } from "./three-shadow-node-material.js";
-import type { BufferGeometry } from "@fourjs/geometry";
+import type { BufferAttribute, BufferGeometry } from "@fourjs/geometry";
+import {
+  writeThreeMorphIndices,
+  writeThreeGeometryMorphs,
+} from "./three-morph-weights.js";
 import {
   Material,
   ShadowMaterial,
@@ -13,11 +18,20 @@ import { Matrix4 } from "@fourjs/math";
 import { writeThreeColor as color } from "./three-color.js";
 import { writeThreeLight } from "./three-light-writer.js";
 
-import { Mesh, Renderable, getSceneBackgroundColor } from "@fourjs/render";
+import {
+  Fog,
+  FogExp2,
+  Mesh,
+  Renderable,
+  getSceneBackgroundColor,
+  getSceneFog,
+} from "@fourjs/render";
+import { importedNodeAnimations } from "./three-object-data.js";
 import {
   Bone,
   Group,
   isLODGroup,
+  MorphWeights,
   Scene,
   PerspectiveCamera,
   OrthographicCamera,
@@ -27,19 +41,37 @@ import {
 } from "@fourjs/scene";
 
 import { threeInstanceExport, threeSkinBinding } from "./three-object-rigs.js";
-import { threeCameraLens } from "./three-camera-writer.js";
+import { threeCameraLens, threeNodeUp } from "./three-camera-writer.js";
 
 type Fields = Record<string, unknown>;
 
 /** Optional Three material records for authored shaders and external assets. */
 export interface ThreeSceneWriteOptions {
   material?: (source: Material) => Fields;
+  /** Clips attached to each exported node, in playback order. An entry replaces any imported attachment. */
+  nodeAnimations?: ReadonlyMap<Node, readonly AnimationClip[]>;
   /** Chooses whose last level selection to serialize for multi-camera LODs. Defaults to the most recently updated view. */
   lodView?: Node;
   /** UUID in the supplied texture definitions for a mapped spotlight. Defaults to its native resource ID. */
   lightTexture?: (source: LightImageTexture) => string;
   textures?: readonly Fields[];
   images?: readonly Fields[];
+}
+
+function attributeRecord(attribute: BufferAttribute) {
+  if (attribute.rate !== "vertex")
+    throw new TypeError(
+      "Three static scene export requires vertex attributes.",
+    );
+  const array = attribute.isFloat16BufferAttribute
+    ? attribute.toFloat32()
+    : attribute.array;
+  return {
+    itemSize: attribute.itemSize,
+    type: array.constructor.name,
+    array: Array.from(array),
+    normalized: !attribute.isFloat16BufferAttribute && attribute.normalized,
+  };
 }
 
 function geometryRecord(g: BufferGeometry): Fields {
@@ -66,19 +98,11 @@ function geometryRecord(g: BufferGeometry): Fields {
   put("skinIndex", 4, g.joints);
   put("skinWeight", 4, g.weights);
   for (const [name, attribute] of g.attributes?.entries() ?? []) {
-    if (attribute.rate !== "vertex" || attribute.isFloat16BufferAttribute)
-      throw new TypeError(
-        "Three static scene export requires ordinary vertex attributes.",
-      );
+    if (g.morphColors?.names.includes(name)) continue;
     const key = attribute.semantic ?? name;
     if (Object.hasOwn(attributes, key))
       throw new Error("Duplicate geometry attribute: " + key);
-    attributes[key] = {
-      itemSize: attribute.itemSize,
-      type: attribute.array.constructor.name,
-      array: Array.from(attribute.array),
-      normalized: attribute.normalized,
-    };
+    attributes[key] = attributeRecord(attribute);
   }
   const data: Fields = { attributes };
   if (g.indices)
@@ -87,12 +111,21 @@ function geometryRecord(g: BufferGeometry): Fields {
       array: Array.from(g.indices),
     };
   if (g.groups.length) data.groups = g.groups.map((group) => ({ ...group }));
+  const morphs: Record<string, Fields[]> = {};
+  const relative = g.morphColors?.relative ?? false;
+  if (g.morphColors) {
+    morphs.color = g.morphColors.names.map((name) => {
+      const attribute = g.getAttribute(name);
+      if (!attribute)
+        throw new TypeError("Missing color morph target: " + name);
+      return attributeRecord(attribute);
+    });
+  }
   if (g.positions1) {
     const poses = [
       { positions: g.positions1, normals: g.normals1, tangents: g.tangents1 },
       ...(g.extraMorphTargets ?? []),
     ];
-    const morphs: Fields = {};
     for (const [stream, semantic] of [
       ["positions", "position"],
       ["normals", "normal"],
@@ -108,6 +141,17 @@ function geometryRecord(g: BufferGeometry): Fields {
           stream === "tangents" && !pose.tangents
             ? Array.from(array).filter((_, i) => i % 4 !== 3)
             : Array.from(array);
+        if (relative) {
+          if (!base)
+            throw new TypeError(
+              "Missing base stream for relative morph target.",
+            );
+          for (let i = 0; i < values.length; i++) {
+            const j =
+              stream === "tangents" ? Math.floor(i / 3) * 4 + (i % 3) : i;
+            values[i] -= base[j];
+          }
+        }
         return {
           type: "Float32Array",
           itemSize: 3,
@@ -116,8 +160,10 @@ function geometryRecord(g: BufferGeometry): Fields {
         };
       });
     }
-    data.morphAttributes = morphs;
-    data.morphTargetsRelative = false;
+  }
+  if (Object.keys(morphs).length) {
+    data.morphAttributes = writeThreeGeometryMorphs(g, morphs);
+    data.morphTargetsRelative = relative;
   }
   return { uuid: g.id, type: "BufferGeometry", data };
 }
@@ -226,6 +272,24 @@ export function writeThreeObject(
     Skeleton,
     { uuid: string; bones: string[]; boneInverses: number[][] }
   >();
+  const animations = new Map<
+    AnimationClip,
+    ReturnType<typeof writeThreeAnimationClip>
+  >();
+  const animationIds = new Set<string>();
+  function animationId(clip: AnimationClip): string {
+    let record = animations.get(clip);
+    if (!record) {
+      record = writeThreeAnimationClip(clip);
+      if (animationIds.has(record.uuid))
+        throw new RangeError(
+          "Conflicting Three animation clip UUID: " + record.uuid,
+        );
+      animationIds.add(record.uuid);
+      animations.set(clip, record);
+    }
+    return record.uuid;
+  }
   const emitted = new Set<Node>();
   function assets(
     result: Fields,
@@ -288,8 +352,12 @@ export function writeThreeObject(
       visible: node.visible,
       layers: node.layers,
       matrix: Array.from(node.transform.localMatrix.elements),
+      up: threeNodeUp(node),
       matrixAutoUpdate: node.transform.matrixAutoUpdate,
     };
+    const clips =
+      options.nodeAnimations?.get(node) ?? importedNodeAnimations.get(node);
+    if (clips?.length) result.animations = clips.map(animationId);
     const { pivot } = node.transform;
     if (pivot.x !== 0 || pivot.y !== 0 || pivot.z !== 0)
       result.pivot = [pivot.x, pivot.y, pivot.z];
@@ -323,6 +391,15 @@ export function writeThreeObject(
     else if (node instanceof Bone) result.type = "Bone";
     else if (node instanceof Scene) {
       result.type = "Scene";
+      const fog = getSceneFog(node);
+      if (fog) {
+        const value =
+          fog.kind === "linear"
+            ? new Fog(fog.color, fog.near, fog.far)
+            : new FogExp2(fog.color, fog.density);
+        value.name = fog.name ?? "";
+        result.fog = value.toJSON();
+      }
       const bg = getSceneBackgroundColor(node);
       if (bg) result.background = color(bg);
       const ambient = node.ambientLight;
@@ -373,8 +450,12 @@ export function writeThreeObject(
           bindMatrix: Array.from((binding?.matrix ?? new Matrix4()).elements),
         });
       }
-      if (mesh instanceof Mesh && mesh.morphTargetWeights)
-        result.morphTargetInfluences = Array.from(mesh.morphTargetWeights);
+      const weights = mesh.getComponent(MorphWeights);
+      if (weights) {
+        result.morphTargetInfluences = Array.from(weights.weights);
+        const names = writeThreeMorphIndices(weights);
+        if (names) result.morphTargetDictionary = { ...names };
+      }
       assets(result, g, slots);
       result.frustumCulled = mesh.frustumCulled;
       result.castShadow = mesh.castShadow;
@@ -415,6 +496,7 @@ export function writeThreeObject(
   return {
     metadata: { version: 4.7, type: "Object", generator: "fourJS" },
     object,
+    ...(animations.size && { animations: Array.from(animations.values()) }),
     skeletons: Array.from(rigs.values()),
     geometries: Array.from(geometries.values()),
     materials: Array.from(materials.values()),

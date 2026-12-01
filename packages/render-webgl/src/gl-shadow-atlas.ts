@@ -103,7 +103,7 @@ float directionalShadowAtlas(vec3 worldPosition, vec3 n) {
   return visibility;
 }
 
-#if !defined(FOUR_DIRECTIONAL_NODE) || defined(FOUR_SELECTED_SUN)
+#if !defined(FOUR_DIRECTIONAL_NODE) || defined(FOUR_SELECTED_SUN) || defined(FOUR_PACKED_LIGHT)
 #define FOUR_EXTRA_SUN_MAPS
 float sampleExtraSun(int k, vec3 position, vec3 n) {
   vec4 params = shadowPunctualParams[k];
@@ -136,7 +136,7 @@ float extraSunVisibility(vec3 settings, int first, vec3 position, vec3 n) {
 }
 
 #endif
-#ifndef FOUR_DIRECTIONAL_NODE
+#if !defined(FOUR_DIRECTIONAL_NODE) || defined(FOUR_PACKED_LIGHT)
 float punctualShadowFactor(int i, vec3 worldPosition, vec3 n) {
   if (!shadowExtended) {
     return 1.0;

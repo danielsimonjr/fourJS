@@ -14,6 +14,8 @@ export interface ShaderDrawContext {
   readonly frameId: number;
   /** Renderer-owned identity shared by every draw in this invocation. @internal */
   readonly renderScope?: object;
+  /** Packed shadow-light locations for the current render. @internal */
+  readonly shadowSlots?: WeakMap<object, number>;
   readonly renderer: Renderer;
   readonly scene: Node;
   readonly view: Viewport;
@@ -51,7 +53,12 @@ export interface ShaderDrawHooks {
 
 const hooksByMaterial = new WeakMap<NodeMaterial, ShaderDrawHooks>();
 let createUpdates:
-  ((renderer: Renderer, scene: Node) => ShaderDrawUpdates) | undefined;
+  | ((
+      renderer: Renderer,
+      scene: Node,
+      slots?: WeakMap<object, number>,
+    ) => ShaderDrawUpdates)
+  | undefined;
 
 /** Replace the callbacks for a material, or pass null to detach them. */
 export function setShaderDrawHooks(
@@ -61,8 +68,8 @@ export function setShaderDrawHooks(
   if (hooks) {
     hooksByMaterial.set(material, hooks);
     enableShaderDrawSources();
-    createUpdates ??= (renderer, scene) =>
-      new ShaderDrawUpdates(renderer, scene);
+    createUpdates ??= (renderer, scene, slots) =>
+      new ShaderDrawUpdates(renderer, scene, slots);
   } else hooksByMaterial.delete(material);
 }
 
@@ -73,8 +80,9 @@ export function setShaderDrawHooks(
 export function beginShaderDrawUpdates(
   renderer: Renderer,
   scene: Node,
+  slots?: WeakMap<object, number>,
 ): ShaderDrawUpdates | undefined {
-  return createUpdates?.(renderer, scene);
+  return createUpdates?.(renderer, scene, slots);
 }
 
 let nextDrawFrame = 0;
@@ -89,6 +97,7 @@ class ShaderDrawUpdates {
   constructor(
     private readonly renderer: Renderer,
     private readonly scene: Node,
+    private readonly slots?: WeakMap<object, number>,
   ) {}
 
   beforeDraw(
@@ -106,6 +115,7 @@ class ShaderDrawUpdates {
     const context: ShaderDrawContext = {
       frameId: this.#frameId,
       renderScope: this,
+      shadowSlots: this.slots,
       renderer: this.renderer,
       scene: this.scene,
       view,

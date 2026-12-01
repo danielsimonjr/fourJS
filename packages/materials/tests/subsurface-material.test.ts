@@ -321,3 +321,41 @@ it("builds scoped indirect lighting only for opaque classic surfaces", () => {
     make(() => ({ visibility: new NodeMaterialBuilder().constant(1) })),
   ).toThrow(RangeError);
 });
+
+it("validates typed light-shadow inputs and keeps the classic default graph unchanged", () => {
+  const build = (invalid: "slot" | "visibility" | "none") =>
+    createClassicLightingMaterial({ model: "lambert" }, (g) => ({
+      shadow: {
+        slot: invalid === "slot" ? g.vec2(0, 1) : g.uniform("bound", "float"),
+        visibility:
+          invalid === "visibility" ? g.vec4(1, 1, 1, 1) : g.constant(0.5),
+      },
+    }));
+  expect(() => build("slot")).toThrow(/scalar light slot/);
+  expect(() => build("visibility")).toThrow(/RGB visibility/);
+  const normal = createClassicLightingMaterial({ model: "lambert" }),
+    scoped = build("none");
+  expect(
+    normal.graph.nodes.filter((n) => n.kind === "lightShadow"),
+  ).toHaveLength(0);
+  expect(
+    scoped.graph.nodes.filter((n) => n.kind === "lightShadow"),
+  ).toHaveLength(11);
+  const b = new NodeMaterialBuilder();
+  const p = b.attribute("position"),
+    n = b.attribute("normal");
+  const shadow = b.lightShadow(b.uniform("slot", "float"), p, n);
+  b.output.color = b.vec4(shadow, shadow, shadow, 1);
+  const graph = b.graph();
+  expect(analyzeShaderGraph(graph).reflection.lights).toEqual([
+    "punctualPosition",
+    "punctualParams",
+  ]);
+  const invalid = new NodeMaterialBuilder();
+  const q = invalid.attribute("position");
+  const value = invalid.lightShadow(q, q, q);
+  invalid.output.color = invalid.vec4(value, value, value, 1);
+  expect(() => invalid.build()).toThrow(/slot must be a float/);
+  normal.dispose();
+  scoped.dispose();
+});

@@ -51,12 +51,32 @@ function nativeGraph(mode) {
 function referenceGraph(mode, Base, image) {
   // Node.build handles a reused Node; TempNode also tests its builder's per-stage dependency count.
   class Read extends Base {
+    #coordinate;
+    phases = [];
+    usesAtGeneration = new Map();
+    recordPhase(builder) {
+      const phase = builder.getBuildStage();
+      if (this.phases.at(-1) !== phase) this.phases.push(phase);
+    }
     constructor(coord) {
       super("vec4");
-      this.input = texture(image, coord).level(float(0));
+      this.#coordinate = coord;
+    }
+    setup(builder) {
+      this.recordPhase(builder);
+      return texture(image, this.#coordinate).level(float(0));
+    }
+    analyze(builder, parent) {
+      this.recordPhase(builder);
+      super.analyze(builder, parent);
     }
     generate(builder, output) {
-      return this.input.build(builder, output);
+      this.recordPhase(builder);
+      this.usesAtGeneration.set(
+        builder.shaderStage,
+        builder.getDataFromNode(this).usageCount,
+      );
+      return super.generate(builder, output);
     }
   }
   const first = new Read(uv()),
@@ -180,7 +200,30 @@ window.sharedShaderSamples = async (gpu) => {
               16,
             ),
           );
-          frames.push({ base: Base.type, mode, stages, actual, expected });
+          const build = reads.map((read, i) => {
+            const graphNode = mat.graph.nodes[ids[i]];
+            const setup = compiled.getNodeProperties(read).outputNode;
+            return {
+              phases: read.phases,
+              generatedUses: [
+                read.usesAtGeneration.get("vertex") ?? 0,
+                read.usesAtGeneration.get("fragment") ?? 0,
+              ],
+              referenceInput: setup?.value === tex,
+              nativeInput:
+                graphNode.kind === "texture" &&
+                mat.getTexture(graphNode.name) === input,
+            };
+          });
+          frames.push({
+            base: Base.type,
+            mode,
+            stages,
+            defaultBuildStages: T.defaultBuildStages,
+            build,
+            actual,
+            expected,
+          });
         } finally {
           scene.remove(mesh);
           refScene.remove(refMesh);

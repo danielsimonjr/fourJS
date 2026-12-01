@@ -56,6 +56,12 @@ export type ShaderIntegerType = "uint" | "int" | `${"i" | "u"}vec${2 | 3 | 4}`;
 /** All types carried by a graph edge. */
 export type ShaderValueType = ShaderFloatType | ShaderIntegerType;
 
+/** A saved literal retains its input type. Boolean predicates use zero or one on graph edges. */
+export type ShaderInputType = ShaderValueType | "bool";
+
+/** Requested numeric precision. GLSL supports precision qualifiers and WGSL uses 32-bit values. */
+export type ShaderPrecision = "low" | "medium" | "high";
+
 /** Recognizes the integer graph types that require bit-preserving transport. */
 export function isShaderIntegerType(type: string): type is ShaderIntegerType {
   return type === "int" || type === "uint" || /^[iu]vec[234]$/.test(type);
@@ -245,12 +251,14 @@ export type ShaderTernaryOp =
 export type ShaderNode =
   | {
       readonly kind: "constant";
-      readonly type: ShaderValueType;
+      readonly type: ShaderInputType;
+      readonly precision?: ShaderPrecision;
       readonly value: readonly number[];
     }
   | {
       readonly kind: "uniform";
       readonly type: ShaderFloatType;
+      readonly precision?: ShaderPrecision;
       readonly name: string;
     }
   | {
@@ -283,6 +291,12 @@ export type ShaderNode =
       readonly position: ShaderNodeId;
       readonly normal: ShaderNodeId;
       readonly eye: ShaderNodeId;
+    }
+  | {
+      readonly kind: "lightShadow";
+      readonly slot: ShaderNodeId;
+      readonly position: ShaderNodeId;
+      readonly normal: ShaderNodeId;
     }
   | {
       readonly kind: "directionalShadow";
@@ -352,7 +366,7 @@ export type ShaderNode =
        * A read-only storage buffer element (§82; RFC 0001 addendum, accepted
        * 2026-11-04): `name` binds a `ShaderStorageBuffer` of `count` elements
        * of `type`; `index` is a float node, floored and clamped into
-       * `[0, count - 1]` at the read. Fragment stage, surface domain only.
+       * `[0, count - 1]` at the read. Vertex and fragment stages of the surface domain.
        */
       readonly kind: "storage";
       readonly name: string;
@@ -476,6 +490,7 @@ export interface ShaderGraph {
 
 /** One uniform a compiled shader exposes (§60 "reflection metadata"). */
 export interface ShaderUniformReflection {
+  readonly precision?: ShaderPrecision;
   readonly name: string;
   readonly type: ShaderFloatType;
 }
@@ -510,6 +525,8 @@ export interface ShaderReflection {
 
 /** One storage buffer a compiled shader reads (§82). */
 export interface ShaderStorageReflection {
+  /** Raster stages that read this binding in the specialized graph. */
+  readonly stage: "vertex" | "fragment" | "both";
   readonly name: string;
   readonly type: ShaderStorageElementType;
   /** The compile-time element bound reads are clamped to. */
@@ -691,6 +708,11 @@ export function forEachShaderNodeReference(
   visit: (id: ShaderNodeId, field: string, element?: number) => void,
 ): void {
   switch (node.kind) {
+    case "lightShadow":
+      visit(node.slot, "slot");
+      visit(node.position, "position");
+      visit(node.normal, "normal");
+      return;
     case "directionalShadow":
       visit(node.position, "position");
       visit(node.normal, "normal");
@@ -1052,7 +1074,10 @@ function analyzeGraph(
   validateDefines(graph.defines);
   const defines = graph.defines;
   const types: ShaderValueType[] = [];
-  const uniformTypes = new Map<string, ShaderValueType>();
+  const uniformTypes = new Map<
+    string,
+    Extract<ShaderNode, { kind: "uniform" }>
+  >();
   const storageDeclarations = new Map<
     string,
     Extract<ShaderNode, { kind: "storage" }>
@@ -1060,8 +1085,23 @@ function analyzeGraph(
 
   for (let index = 0; index < nodes.length; index += 1) {
     const node = nodes[index];
+    if (
+      (node.kind === "constant" || node.kind === "uniform") &&
+      node.precision !== undefined &&
+      !["low", "medium", "high"].includes(node.precision)
+    )
+      refuse(index, "unknown shader input precision");
     switch (node.kind) {
       case "constant": {
+        if (node.type === "bool") {
+          if (
+            node.value.length !== 1 ||
+            (node.value[0] !== 0 && node.value[0] !== 1)
+          )
+            refuse(index, "a boolean input needs a single zero or one");
+          types.push("float");
+          break;
+        }
         const components = SHADER_VALUE_COMPONENTS[node.type];
         if (typeof components !== "number") {
           refuse(index, `unknown type ${JSON.stringify(node.type)}`);
@@ -1111,19 +1151,28 @@ function analyzeGraph(
           );
         }
         const declared = uniformTypes.get(node.name);
-        if (declared !== undefined && declared !== node.type) {
+        if (declared !== undefined && declared.type !== node.type) {
           refuse(
             index,
-            `uniform ${JSON.stringify(node.name)} is declared ${declared} ` +
+            `uniform ${JSON.stringify(node.name)} is declared ${declared.type} ` +
               `and ${node.type}; one name has one type`,
           );
         }
-        uniformTypes.set(node.name, node.type);
+        if (declared && declared.precision !== node.precision)
+          refuse(index, "one uniform name has one precision");
+        uniformTypes.set(node.name, node);
         types.push(node.type);
         break;
       }
+      case "lightShadow":
       case "directionalShadow": {
-        const lightIndex = node.lightIndex === undefined ? 0 : node.lightIndex;
+        if (node.kind === "lightShadow") {
+          requireReference(node.slot, index, "lightShadow slot");
+          if (types[node.slot] !== "float")
+            refuse(index, "lightShadow slot must be a float");
+        }
+        const lightIndex =
+          node.kind === "directionalShadow" ? (node.lightIndex ?? 0) : 0;
         if (!Number.isInteger(lightIndex) || lightIndex < 0 || lightIndex > 3)
           refuse(
             index,
@@ -1824,15 +1873,15 @@ function analyzeGraph(
     }
     if (
       offsetReachable[index] &&
-      (node.kind === "storage" ||
-        (node.kind === "light" && node.member !== "cameraPosition") ||
+      ((node.kind === "light" && node.member !== "cameraPosition") ||
         node.kind === "interpolate" ||
         node.kind === "fragmentDepth" ||
         node.kind === "fragmentPixel" ||
         node.kind === "pointUV" ||
         nodes[index].kind === "faceDirection" ||
         nodes[index].kind === "matcapUv" ||
-        nodes[index].kind === "directionalShadow")
+        node.kind === "lightShadow" ||
+        node.kind === "directionalShadow")
     ) {
       refuse(
         index,
@@ -1850,10 +1899,9 @@ function analyzeGraph(
   const seenTextures = new Map<string, string>();
   const seenAttributes = new Set<ShaderAttributeName>();
   const customAttributes = new Map<string, ShaderCustomAttribute>();
-  const storage: ShaderStorageReflection[] = [];
+  const storage = new Map<string, ShaderStorageReflection>();
   const lights: ShaderLightMember[] = [];
   let directionalShadow = false;
-  const seenStorage = new Set<string>();
   const seenLights = new Set<ShaderLightMember>();
   for (let index = 0; index < nodes.length; index += 1) {
     if (!colorReachable[index] && !offsetReachable[index]) {
@@ -1862,7 +1910,11 @@ function analyzeGraph(
     const node = nodes[index];
     if (node.kind === "uniform" && !seenUniforms.has(node.name)) {
       seenUniforms.add(node.name);
-      uniforms.push({ name: node.name, type: node.type });
+      uniforms.push({
+        name: node.name,
+        type: node.type,
+        ...(node.precision && { precision: node.precision }),
+      });
     } else if (node.kind === "texture" || node.kind === "textureSize") {
       const dimension = node.dimension ?? "2d";
       const integer = node.kind === "texture" ? node.integer : undefined;
@@ -1903,20 +1955,43 @@ function analyzeGraph(
     } else if (node.kind === "attribute" && !seenAttributes.has(node.name)) {
       seenAttributes.add(node.name);
       attributes.push(node.name);
-    } else if (node.kind === "storage" && !seenStorage.has(node.name)) {
-      seenStorage.add(node.name);
-      storage.push({ name: node.name, type: node.type, count: node.count });
-    } else if (node.kind === "directionalShadow") {
+    } else if (node.kind === "storage") {
+      const previous = storage.get(node.name);
+      const vertex =
+        offsetReachable[index] || (previous && previous.stage !== "fragment");
+      const fragment =
+        colorReachable[index] || (previous && previous.stage !== "vertex");
+      const stage =
+        vertex && fragment ? "both" : vertex ? "vertex" : "fragment";
+      if (previous?.stage !== stage)
+        storage.set(node.name, {
+          name: node.name,
+          type: node.type,
+          count: node.count,
+          stage,
+        });
+    } else if (
+      node.kind === "directionalShadow" ||
+      node.kind === "lightShadow"
+    ) {
       directionalShadow = true;
+      if (node.kind === "lightShadow") {
+        for (const member of ["punctualPosition", "punctualParams"] as const) {
+          if (!seenLights.has(member)) {
+            seenLights.add(member);
+            lights.push(member);
+          }
+        }
+      }
     } else if (node.kind === "light" && !seenLights.has(node.member)) {
       seenLights.add(node.member);
       lights.push(node.member);
     }
   }
-  if (storage.length > MAX_SHADER_GRAPH_STORAGE) {
+  if (storage.size > MAX_SHADER_GRAPH_STORAGE) {
     refuse(
       null,
-      `${String(storage.length)} storage buffers exceed the limit of ` +
+      `${String(storage.size)} storage buffers exceed the limit of ` +
         String(MAX_SHADER_GRAPH_STORAGE),
     );
   }
@@ -1933,7 +2008,7 @@ function analyzeGraph(
       uniforms,
       textures,
       attributes,
-      storage,
+      storage: [...storage.values()],
       lights,
       ...(directionalShadow && { directionalShadow: true as const }),
       ...(customAttributes.size

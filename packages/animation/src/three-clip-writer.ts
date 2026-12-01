@@ -1,3 +1,4 @@
+import { parseThreeTrackPath } from "./three-track-path.js";
 import { sampleUuid } from "@fourjs/math";
 import { BezierKeyframeTrack } from "./bezier-track.js";
 import type { AnimationClip } from "./clip.js";
@@ -34,7 +35,11 @@ function clipUuid(clip: AnimationClip): string {
   return id;
 }
 function targetName(path: string): string {
-  const name = path
+  // Imported dotted node names are single quoted keys in native binding paths.
+  // Translate the property suffix by itself so transform aliases cannot rewrite the node name.
+  const quotedNode = /^\[("(?:[^"\\]|\\.)*")\](?=\.)/.exec(path);
+  const suffix = quotedNode ? path.slice(quotedNode[0].length) : path;
+  const name = suffix
     .replace(
       /(^|\.)transform\.(position|rotation|scale)(?=\.|\[|$)/g,
       (_, p: string, k: string) => p + (k === "rotation" ? "quaternion" : k),
@@ -42,6 +47,15 @@ function targetName(path: string): string {
     .replace(/(^|\.)eulerRotation(?=\.|\[|$)/g, "$1rotation")
     .replace(/\.(position|quaternion|scale|rotation)\.([xyzw])$/, ".$1[$2]")
     .replace(/^(position|quaternion|scale|rotation)\.([xyzw])$/, "$1[$2]");
+  if (quotedNode) {
+    const nodeName = JSON.parse(quotedNode[1]) as string;
+    const target = nodeName + name;
+    if (parseThreeTrackPath(target).nodeName !== nodeName)
+      throw new RangeError(
+        "Use mapPath to export this animation node selector: " + nodeName,
+      );
+    return target;
+  }
   return name.includes(".") ? name : "." + name;
 }
 /** Writes a property track in Three.js keyframe JSON, preserving segment shapes and independent Bézier handles. */

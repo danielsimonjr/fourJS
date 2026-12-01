@@ -15,6 +15,7 @@ export interface ThreeCameraRecord {
   layers: number;
   matrixAutoUpdate: boolean;
   matrix: number[];
+  up?: [number, number, number];
   userData?: Record<string, unknown>;
   children?: ThreeCameraRecord[];
   near?: number;
@@ -30,6 +31,18 @@ export interface ThreeCameraRecord {
   right?: number;
   bottom?: number;
   top?: number;
+}
+
+/** Encodes Object3D's explicit up so loading is independent of Three's current DEFAULT_UP. */
+export function threeNodeUp(node: Node): [number, number, number] {
+  if (!node.hasCustomUp) return [0, 1, 0];
+  const { x, y, z } = node.up;
+  const values: [number, number, number] = [x, y, z];
+  if (!values.every(Number.isFinite))
+    throw new RangeError(
+      "Three node up direction must have finite components.",
+    );
+  return values;
 }
 
 /** Exports finite lens parameters, local poses and camera/group descendants as Three.js ObjectLoader JSON. Native node IDs provide stable object keys unless a resolver supplies asset UUIDs. */
@@ -69,6 +82,7 @@ export function writeThreeCamera(
       layers: node.layers,
       matrixAutoUpdate: node.transform.matrixAutoUpdate,
       matrix: Array.from(node.transform.localMatrix.elements),
+      up: threeNodeUp(node),
     };
     if (Object.keys(node.metadata).length)
       data.userData = structuredClone(node.metadata);

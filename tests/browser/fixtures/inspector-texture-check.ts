@@ -125,7 +125,7 @@ export function registerTextureInspectorTest() {
       ).toBeLessThanOrEqual(2);
     }
     type Frame = { format: string; actual: number[]; expected: number[] };
-    const { integers, layers, expressions } = await page.evaluate(() =>
+    const { integers, layers, expressions, volumes } = await page.evaluate(() =>
       (
         window as unknown as {
           textureInspection: {
@@ -140,6 +140,7 @@ export function registerTextureInspectorTest() {
                 unchanged: boolean;
               }[];
               layers: (Frame & { step: string })[];
+              volumes: (Frame & { step: string })[];
             }>;
           };
         }
@@ -202,6 +203,34 @@ export function registerTextureInspectorTest() {
       expect(actual[left + 3]).toBe(255);
       for (const [channel, value] of leftColors[index].entries())
         expect(Math.abs(actual[left + channel] - value)).toBeLessThanOrEqual(2);
+    }
+    expect(volumes.map((row) => [row.format, row.step])).toEqual(
+      ["rgba8unorm", "r8unorm"].flatMap((format) =>
+        ["front", "back", "middle", "edited"].map((step) => [format, step]),
+      ),
+    );
+    const centers = [
+      [255, 0, 0],
+      [0, 0, 255],
+      [0, 255, 0],
+      [255, 0, 255],
+      [0, 0, 0],
+      [255, 255, 255],
+      [188, 188, 188],
+      [137, 137, 137],
+    ];
+    for (const [i, { actual, expected }] of volumes.entries()) {
+      expect(actual).toHaveLength(16 * 16 * 4);
+      expect(expected).toHaveLength(actual.length);
+      expect(
+        Math.max(...actual.map((x, j) => Math.abs(x - expected[j]))),
+      ).toBeLessThanOrEqual(2);
+      const center = (8 * 16 + 8) * 4;
+      expect(actual[center + 3]).toBe(255);
+      for (const [channel, value] of centers[i].entries())
+        expect(Math.abs(actual[center + channel] - value)).toBeLessThanOrEqual(
+          2,
+        );
     }
     expect(expressions.map(({ name }) => name)).toEqual([
       "Signal / Raw",

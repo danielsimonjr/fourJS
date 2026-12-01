@@ -53,7 +53,7 @@ function supportsPreview(texture: MaterialTexture): boolean {
   const dimension = texture.dimension ?? "2d";
   return (
     dimension === "2d" ||
-    (dimension === "array" &&
+    ((dimension === "array" || dimension === "3d") &&
       !integerSampleType(texture.format) &&
       Number.isSafeInteger(texture.depth) &&
       (texture.depth ?? 0) > 0)
@@ -69,9 +69,9 @@ function createPreviewMaterial(
   if (texture && integerSampleType(texture.format)) {
     const pixel = graph.uv().multiply(graph.uniform("sourceSize", "vec2"));
     sample = graph.integerTexel(texture, pixel);
-  } else if (texture?.dimension === "array") {
+  } else if (texture?.dimension === "array" || texture?.dimension === "3d") {
     const coordinate = graph.vec3(graph.uv(), graph.uniform("layer", "float"));
-    sample = graph.sampler("preview", coordinate, "array");
+    sample = graph.sampler("preview", coordinate, texture.dimension);
   } else {
     sample = graph.sampler("preview", graph.uv());
   }
@@ -93,6 +93,7 @@ export class TextureInspector {
   readonly #display?: TextureInspectorDisplay;
   readonly #entries = new Map<string, PreviewEntry>();
   readonly #layerLabel: ParameterElement;
+  readonly #layerCaption: ParameterElement;
   readonly #layer: ParameterElement;
   readonly #scene = new Scene();
   readonly #camera = new OrthographicCamera({
@@ -142,14 +143,14 @@ export class TextureInspector {
         void this.refresh().catch(() => {});
       });
     this.#layerLabel = doc.createElement("label");
-    this.#layerLabel.textContent = "Array layer";
+    this.#layerCaption = doc.createElement("span");
     this.#layerLabel.hidden = true;
     this.#layer = doc.createElement("input");
     this.#layer.setAttribute("type", "number");
     this.#layer.setAttribute("aria-label", "Array layer");
     this.#layer.setAttribute("min", "0");
     this.#layer.setAttribute("step", "1");
-    this.#layerLabel.append(this.#layer);
+    this.#layerLabel.append(this.#layerCaption, this.#layer);
     this.#root.append(this.#layerLabel);
     this.#layer.addEventListener("change", this.#chooseLayer);
     host.append(this.#root);
@@ -191,15 +192,23 @@ export class TextureInspector {
     }
     if (integer)
       material.setUniform("sourceSize", [texture.width, texture.height]);
-    if (dimension === "array") material.setUniform("layer", layer);
+    if (dimension === "array" || dimension === "3d") {
+      const coordinate =
+        dimension === "array" ? layer : (layer + 0.5) / texture.depth!;
+      material.setUniform("layer", coordinate);
+    }
     material.setTexture(material.reflection.textures[0].name, texture);
     this.#mesh.material = material;
   }
 
   #syncLayer(entry?: PreviewEntry) {
-    const array = entry?.texture.dimension === "array";
-    this.#layerLabel.hidden = !array;
-    if (array) {
+    const dimension = entry?.texture.dimension;
+    const layered = dimension === "array" || dimension === "3d";
+    this.#layerLabel.hidden = !layered;
+    if (entry && layered) {
+      const caption = dimension === "array" ? "Array layer" : "Volume slice";
+      this.#layer.setAttribute("aria-label", caption);
+      this.#layerCaption.textContent = caption;
       const last = (entry.texture.depth ?? 1) - 1;
       entry.layer = Math.min(entry.layer, last);
       this.#layer.setAttribute("max", String(last));
@@ -214,20 +223,21 @@ export class TextureInspector {
       ),
     );
   };
-  /** Selects a zero-based layer of the current 2D array texture and refreshes its preview. */
+  /** Selects a zero-based array layer or volume depth slice and refreshes its preview. */
   setLayer(layer: number): Promise<void> {
     const entry =
       this.#selected === null ? undefined : this.#entries.get(this.#selected);
     if (
       !entry ||
-      entry.texture.dimension !== "array" ||
+      (entry.texture.dimension !== "array" &&
+        entry.texture.dimension !== "3d") ||
       !Number.isSafeInteger(layer) ||
       layer < 0 ||
       layer >= (entry.texture.depth ?? 0)
     )
       return Promise.reject(
         new RangeError(
-          "Expected a selected array texture and an in-range layer index.",
+          "Expected a selected array or volume texture and an in-range layer index.",
         ),
       );
     entry.layer = layer;
@@ -258,7 +268,7 @@ export class TextureInspector {
       !supportsPreview(texture)
     )
       throw new RangeError(
-        "Texture inspector requires a named live 2D texture or a non-integer 2D array.",
+        "Texture inspector requires a named live 2D texture, non-integer array or non-integer volume.",
       );
     this.#register(name, texture);
   }

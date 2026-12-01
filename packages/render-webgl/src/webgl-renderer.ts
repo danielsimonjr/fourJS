@@ -2384,7 +2384,11 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
       const reversed = this.reversedDepthBuffer;
       setClipControl(this.#clipControl, true);
       state.reversed = reversed;
-      const shaderUpdates = beginShaderDrawUpdates(this, root);
+      const shaderUpdates = beginShaderDrawUpdates(
+        this,
+        root,
+        sceneLights.shaderShadowSlots,
+      );
       let shaderViewIndex = -1;
       for (const view of views) {
         shaderViewIndex++;
