@@ -139,7 +139,7 @@ export function transpileGlsl(source) {
     active.add(helper);
     cursor = helper.body;
     advance();
-    const value = body();
+    const value = body(undefined, helper.params);
     if (builder.typeOf(value) !== helper.type)
       fail("return type differs for " + name);
     active.delete(helper);
@@ -376,13 +376,13 @@ export function transpileGlsl(source) {
       const params = [];
       if (current !== ")")
         do {
-          take("const");
+          const mutable = !take("const");
           take("in");
           const declared = type(),
             param = identifier();
           if (params.some((p) => p.name === param))
             fail("duplicate helper parameter " + param);
-          params.push({ type: declared, name: param });
+          params.push({ type: declared, name: param, mutable });
         } while (take(","));
       const signature = params.map((p) => p.type).join(",");
       if (!helpers.has(name)) helpers.set(name, new Map());
@@ -449,9 +449,9 @@ export function transpileGlsl(source) {
   builder.output.color = body(output);
   return builder.graph();
 
-  function body(output) {
+  function body(output, params = []) {
     const returns = [];
-    let slots = new Map();
+    let slots = new Map(params.map((param) => [param.name, param]));
     let writes = new Map();
     const loops = [];
     const enabled = 1;

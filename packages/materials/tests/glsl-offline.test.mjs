@@ -279,3 +279,12 @@ it("accepts scalar and vector GLSL faceforward and refraction", () => {
     }
   }
 });
+
+it("allows local assignment to copied input parameters and preserves const inputs", () => {
+  const valid = `vec2 ramp(in vec2 point, float scale){point*=scale;return point;}
+    vec4 shade(vec2 uv){return vec4(ramp(uv,.25),uv);}`;
+  expect(() => analyzeShaderGraph(transpileGlsl(valid))).not.toThrow();
+  expect(() =>
+    transpileGlsl(valid.replace("in vec2 point", "const in vec2 point")),
+  ).toThrow(/read-only/);
+});
