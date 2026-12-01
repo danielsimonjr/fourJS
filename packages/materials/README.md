@@ -209,3 +209,5 @@ Use `blendShaderColors(builder, mode, base, blend)` inside a surface or screen g
 Use `value.remap(inLow, inHigh)` to map a scalar or vector from its source range to zero through one. Supply output endpoints to map into a different interval. The default extrapolates beyond the source range. Set the final `clamp` argument to true to clamp the normalized value before applying the output endpoints. Each source interval needs a nonzero width.
 
 Use `normal.packNormalToRGB()` to encode a signed vec3 direction as linear RGB and `rgb.unpackRGBToNormal()` to decode it. For two-channel tangent-space normals, `xy.unpackNormal()` expects signed XY and reconstructs nonnegative Z. XY outside the unit disc produces zero Z and preserves both input coordinates.
+
+Use `builder.oscillator(wave, phase)` for a unit-period sine, square, triangle or sawtooth wave in the zero-to-one range. Omit the phase to use render time in seconds, or supply a scalar expression to set the frequency and phase.

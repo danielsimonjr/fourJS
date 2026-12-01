@@ -850,6 +850,31 @@ export class ShaderGraphBuilder {
     return this.push({ kind: "time" });
   }
 
+  /** Generates a unit-period, zero-to-one waveform from render time or an explicit scalar phase. */
+  oscillator(
+    wave: "sine" | "square" | "triangle" | "sawtooth",
+    phase: ShaderOperand = this.time(),
+  ): ShaderExpression {
+    const t = this.expression(phase);
+    if (this.typeOf(t) !== "float")
+      throw new RangeError("Oscillator phase must be scalar.");
+    switch (wave) {
+      case "sine":
+        return t
+          .add(0.75)
+          .multiply(2 * Math.PI)
+          .sin()
+          .multiply(0.5)
+          .add(0.5);
+      case "square":
+        return this.unary("round", t.fract());
+      case "triangle":
+        return t.add(0.5).fract().multiply(2).subtract(1).abs();
+      case "sawtooth":
+        return t.fract();
+    }
+  }
+
   /**
    * Sets the named compile-time boolean that {@link select} nodes read
    * (RFC 0001 addendum). Undeclared defines read as `false`.

@@ -1068,6 +1068,18 @@ export function registerCubeBackgroundTest(): void {
     expect(frames[0].actual.slice(0, 4)).toEqual([32, 128, 169, 80]);
     expect(frames[1].actual.slice(0, 4)).toEqual([32, 255, 0, 80]);
   });
+  test("four oscillator waveforms match r187 across signed phase boundaries", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "shader-mat2-page.ts", "[data-shader-mat2='ready']");
+    const frames = await page.evaluate(
+      (gpu) => window.shaderMat2Probe(gpu, "waves"),
+      info.project.name === "webgpu",
+    );
+    for (const { actual, expected } of frames) expect(actual).toEqual(expected);
+    expect(frames[0].actual.slice(0, 4)).toEqual([0, 0, 0, 0]);
+    expect(frames[0].actual.slice(12)).toEqual([128, 255, 128, 191]);
+  });
   test("vector comparisons match all six relational operations in r187", async ({
     page,
   }, info) => {

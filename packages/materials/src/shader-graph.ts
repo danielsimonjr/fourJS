@@ -108,6 +108,7 @@ const unaryOperators = [
   "floor",
   "ceil",
   "trunc",
+  "round",
   "fract",
   "sqrt",
   "exp",
