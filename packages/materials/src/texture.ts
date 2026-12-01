@@ -283,6 +283,6 @@ export function integerSampleType(
   format?: string,
 ): "sint" | "uint" | undefined {
   if (format === "rgba8sint") return "sint";
-  if (format === "rgba8uint") return "uint";
+  if (format === "rgba8uint" || format === "r32uint") return "uint";
   return undefined;
 }

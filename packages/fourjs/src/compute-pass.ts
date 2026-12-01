@@ -49,15 +49,10 @@
  * creator.
  */
 
-import type {
-  ComputeBinding,
-  ComputeBuffer,
-  ComputePassDescriptor,
-  ComputeWorkgroups,
-} from "@fourjs/render";
+import type { ComputePassDescriptor, ComputeWorkgroups } from "@fourjs/render";
 
 /** One `bindings` entry, either spelling: a bare buffer or a record. */
-export type ComputePassBindingEntry = ComputeBuffer | ComputeBinding;
+export type ComputePassBindingEntry = ComputePassDescriptor["bindings"][number];
 
 /**
  * §82's `bindings`, in either spelling: a named map whose key insertion
