@@ -69,6 +69,22 @@ import {
   oneMinus,
   difference,
   lengthSq,
+  sin,
+  cos,
+  tan,
+  atan,
+  asin,
+  acos,
+  radians,
+  degrees,
+  floor,
+  ceil,
+  trunc,
+  fract,
+  sqrt,
+  log,
+  log2,
+  exp2,
   sinh,
   cosh,
   tanh,
@@ -120,6 +136,10 @@ async function probe(
     | "powers"
     | "reciprocals"
     | "magnitudes"
+    | "trigonometry"
+    | "inverse-trig"
+    | "rounding"
+    | "magnitudes-and-logs"
     | "hyperbolic"
     | "inverse-hyperbolic"
     | "curves"
@@ -340,6 +360,42 @@ async function probe(
         oneMinus(uv().x),
         difference(pair, vec2(0.125, -0.25)),
       );
+  }
+  if (runtimeSelect === "trigonometry") {
+    const x = uv().x.sub(0.5).add(gate.mul(0.125));
+    mat.fragmentNode = vec4(
+      sin(x).div(4).add(0.5),
+      cos(x).div(4).add(0.5),
+      tan(x).div(4).add(0.5),
+      atan(x).div(4).add(0.5),
+    );
+  }
+  if (runtimeSelect === "inverse-trig") {
+    const x = uv().x.sub(0.5).add(gate.mul(0.125));
+    mat.fragmentNode = vec4(
+      asin(x).div(4).add(0.5),
+      acos(x).div(4).add(0.5),
+      radians(x).div(0.03125).add(0.5),
+      degrees(x).div(64).add(0.5),
+    );
+  }
+  if (runtimeSelect === "rounding") {
+    const x = uv().x.sub(0.5).add(gate.mul(0.125)).mul(5.5);
+    mat.fragmentNode = vec4(
+      floor(x).div(8).add(0.5),
+      ceil(x).div(8).add(0.5),
+      trunc(x).div(8).add(0.5),
+      fract(x).div(4).add(0.5),
+    );
+  }
+  if (runtimeSelect === "magnitudes-and-logs") {
+    const x = uv().x.sub(0.5).add(gate.mul(0.125)).add(1);
+    mat.fragmentNode = vec4(
+      sqrt(x).div(4).add(0.5),
+      log(x).div(4).add(0.5),
+      log2(x).div(4).add(0.5),
+      exp2(x).div(4).add(0.5),
+    );
   }
   if (runtimeSelect === "curves") {
     const x = uv().x.sub(0.125),
@@ -633,6 +689,60 @@ async function probe(
             u.oneMinus(),
             pair.difference([0.125, -0.25]),
           );
+      }
+      if (runtimeSelect === "trigonometry") {
+        const x = b
+          .uv()
+          .swizzle("x")
+          .subtract(0.5)
+          .add(b.uniform("gate", "float").multiply(0.125));
+        b.output.color = b.vec4(
+          b.unary("sin", x).divide(4).add(0.5),
+          b.unary("cos", x).divide(4).add(0.5),
+          b.unary("tan", x).divide(4).add(0.5),
+          b.unary("atan", x).divide(4).add(0.5),
+        );
+      }
+      if (runtimeSelect === "inverse-trig") {
+        const x = b
+          .uv()
+          .swizzle("x")
+          .subtract(0.5)
+          .add(b.uniform("gate", "float").multiply(0.125));
+        b.output.color = b.vec4(
+          b.unary("asin", x).divide(4).add(0.5),
+          b.unary("acos", x).divide(4).add(0.5),
+          b.unary("radians", x).divide(0.03125).add(0.5),
+          b.unary("degrees", x).divide(64).add(0.5),
+        );
+      }
+      if (runtimeSelect === "rounding") {
+        const x = b
+          .uv()
+          .swizzle("x")
+          .subtract(0.5)
+          .add(b.uniform("gate", "float").multiply(0.125))
+          .multiply(5.5);
+        b.output.color = b.vec4(
+          b.unary("floor", x).divide(8).add(0.5),
+          b.unary("ceil", x).divide(8).add(0.5),
+          b.unary("trunc", x).divide(8).add(0.5),
+          b.unary("fract", x).divide(4).add(0.5),
+        );
+      }
+      if (runtimeSelect === "magnitudes-and-logs") {
+        const x = b
+          .uv()
+          .swizzle("x")
+          .subtract(0.5)
+          .add(b.uniform("gate", "float").multiply(0.125))
+          .add(1);
+        b.output.color = b.vec4(
+          b.unary("sqrt", x).divide(4).add(0.5),
+          b.unary("log", x).divide(4).add(0.5),
+          b.unary("log2", x).divide(4).add(0.5),
+          b.unary("exp2", x).divide(4).add(0.5),
+        );
       }
       if (runtimeSelect === "curves") {
         const x = b.uv().swizzle("x").subtract(0.125),
