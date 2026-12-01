@@ -1494,7 +1494,11 @@ function analyzeGraph(
         const [a, b, c] = node.inputs.map((input) => types[input]);
         switch (node.op) {
           case "choose":
-            if (a !== "float" || b !== c || !isScalarOrVector(b))
+            if (
+              a !== "float" ||
+              b !== c ||
+              (!isScalarOrVector(b) && !isShaderIntegerType(b))
+            )
               refuse(
                 index,
                 "choose requires a scalar condition and matching scalar or vector alternatives",

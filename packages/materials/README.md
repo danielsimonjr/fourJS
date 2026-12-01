@@ -215,6 +215,8 @@ Use `builder.switchValue(selector, cases, otherwise)` for a multiway selection. 
 
 Use `value.compare("<=", limit).choose(whenTrue, whenFalse)` for runtime scalar conditions in surface or screen graphs. Comparisons support `<`, `<=`, `>`, `>=`, `==`, and `!=` and return numeric 1 or 0. Combine predicates with `and`, `or`, `xor` and `not`. Each accepts nonzero scalars as true and returns zero or one. Use `vector.any()` or `vector.all()` to reduce two to four numeric components to a scalar predicate. For component-wise vector comparisons, `vector.compareComponents(operator, rhs)` accepts a scalar or matching vector.
 
+Both alternatives of `choose` are evaluated before the selection. Adjacent fragments can choose different implicit-LOD texture samples while each sample retains its texture-coordinate gradients. The alternatives can also be matching 32-bit integer scalars or vectors, preserving their bits through selection. This corresponds to r187’s `uniformFlow(select(...))`, which its MaterialX noise helpers use for scalar selection and conditional negation.
+
 Use `builder.viewport()` in a screen graph to read the active pass rectangle as physical x, y, width and height. With no destination rectangle the result is the full target extent at the origin.
 
 In screen graphs, `builder.screenCoordinate()` gives the destination fragment center in physical pixels from the top left. `builder.screenSize()` gives the full destination extent, including when a pass writes a smaller rectangle or samples a differently sized source. Divide the coordinate by the size for normalized screen UVs.
