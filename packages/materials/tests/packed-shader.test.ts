@@ -138,13 +138,14 @@ it("round-trips exact integer function parameters and distinguishes integer over
   expect(caller.typeOf(restored.call(caller, bits))).toBe("uvec4");
   expect(restored.call(caller, bits)).toBe(restored.call(caller, bits));
   expect(() => ShaderFunction.overload(fn)(caller, 0.5)).toThrow(/compatible/);
-  for (const slots of [
+  const invalidSlots: Record<string, number>[] = [
     { word: 999 },
     { word: 0.5 },
     { word: shifted.nodeId },
     { word: word.nodeId, again: word.nodeId },
     { "bad-name": word.nodeId },
-  ])
+  ];
+  for (const slots of invalidSlots)
     expect(
       () => new ShaderFunction({ ...definition, integerParameters: slots }),
     ).toThrow(/integer parameters/);
