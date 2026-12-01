@@ -10,6 +10,20 @@ const ascii = (schema: string, body: string) =>
 const load = (body: string | ArrayBuffer, options?: PlyLoaderOptions) =>
   createPlyLoader(options).load(new Response(body), "sample.ply");
 
+it("prefers canonical fields over earlier aliases when parsing bytes directly", () => {
+  const text = ascii(
+    "element vertex 1\nproperty float px\nproperty float z\nproperty float x\nproperty float y\nproperty float u\nproperty float s\nproperty float t",
+    "99 3 1 2 0.8 0.25 0.75",
+  );
+  const bytes = new TextEncoder().encode(text);
+  const mesh = createPlyLoader({ maximumBytes: bytes.length }).parse(bytes);
+  expect([...mesh.positions]).toEqual([1, 2, 3]);
+  expect([...mesh.uvs!]).toEqual([0.25, 0.75]);
+  expect(() =>
+    createPlyLoader({ maximumBytes: bytes.length - 1 }).parse(bytes),
+  ).toThrow(/maximumBytes/);
+});
+
 it("reads reordered attributes, unknown lists, normalized vertex colors and native point topology", async () => {
   const mesh = await load(
     ascii(
