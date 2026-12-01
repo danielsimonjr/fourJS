@@ -190,3 +190,81 @@ it("resolves numeric Three aliases before falling back to the raw influence inde
     mesh.material.dispose();
   }
 });
+
+it.each([true, false])(
+  "retains shared geometry target names and first-stream order with colorsFirst=%s",
+  (colorsFirst) => {
+    const geometry = new T.BufferGeometry();
+    const base = new T.Float32BufferAttribute(new Float32Array(9), 3);
+    geometry.setAttribute("position", base);
+    geometry.setAttribute("color", base.clone());
+    const semantics = colorsFirst
+      ? ["color", "position"]
+      : ["position", "color"];
+    for (const semantic of semantics) {
+      const poses = [base.clone(), base.clone(), base.clone()];
+      poses[0].name = semantic + "First";
+      poses[2].name = semantic + "Last";
+      geometry.morphAttributes[semantic] = poses;
+    }
+    const material = new T.MeshBasicMaterial({ vertexColors: true });
+    const scene = new T.Group();
+    const left = new T.Mesh(geometry, material);
+    const right = new T.Mesh(geometry, material);
+    right.morphTargetDictionary = { alias: 1 };
+    left.animations = [
+      new T.AnimationClip("fallback", 1, [
+        new T.NumberKeyframeTrack(
+          ".morphTargetInfluences[" + semantics[0] + "Last]",
+          [0, 1],
+          [0, 1],
+        ),
+      ]),
+    ];
+    scene.add(left, right);
+    const input = scene.toJSON();
+    delete input.object.children[0].morphTargetDictionary;
+    const ref = new T.ObjectLoader().parse(input);
+    const imported = parseThreeObject(input);
+    try {
+      const [a, b] = imported.root.children;
+      expect(a.geometry).toBe(b.geometry);
+      const mixer = new T.AnimationMixer(ref.children[0]);
+      mixer.clipAction(ref.children[0].animations[0]).play();
+      mixer.setTime(0.5);
+      new AnimationMixer(imported.animationTarget(a))
+        .play(imported.nodeAnimations.get(a)[0])
+        .seek(0.5);
+      expect(Array.from(a.morphTargetWeights)).toEqual(
+        ref.children[0].morphTargetInfluences,
+      );
+      expect(Array.from(b.morphTargetWeights)).toEqual([0, 0, 0]);
+      const output = writeThreeObject(imported.root);
+      expect(
+        output.object.children.map((child) => child.morphTargetDictionary),
+      ).toEqual(ref.children.map((child) => child.morphTargetDictionary));
+      const morphs = output.geometries[0].data.morphAttributes;
+      expect(Object.keys(morphs)).toEqual(semantics);
+      for (const semantic of semantics)
+        expect(morphs[semantic].map((pose) => pose.name ?? "")).toEqual([
+          semantic + "First",
+          "",
+          semantic + "Last",
+        ]);
+      delete output.object.children[0].morphTargetDictionary;
+      const again = new T.ObjectLoader().parse(output);
+      expect(again.children[0].morphTargetDictionary).toEqual(
+        ref.children[0].morphTargetDictionary,
+      );
+      expect(again.children[0].geometry).toBe(again.children[1].geometry);
+      again.children[0].geometry.dispose();
+      again.children[0].material.dispose();
+    } finally {
+      imported.dispose();
+      geometry.dispose();
+      material.dispose();
+      ref.children[0].geometry.dispose();
+      ref.children[0].material.dispose();
+    }
+  },
+);

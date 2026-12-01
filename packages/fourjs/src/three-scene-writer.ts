@@ -3,7 +3,10 @@ import { readNodeMaterialSource } from "./three-node-export.js";
 import { ThreeToonNodeMaterial } from "./three-toon-node-material.js";
 import { ThreeShadowNodeMaterial } from "./three-shadow-node-material.js";
 import type { BufferAttribute, BufferGeometry } from "@fourjs/geometry";
-import { writeThreeMorphIndices } from "./three-morph-weights.js";
+import {
+  writeThreeMorphIndices,
+  writeThreeGeometryMorphs,
+} from "./three-morph-weights.js";
 import {
   Material,
   ShadowMaterial,
@@ -108,7 +111,7 @@ function geometryRecord(g: BufferGeometry): Fields {
       array: Array.from(g.indices),
     };
   if (g.groups.length) data.groups = g.groups.map((group) => ({ ...group }));
-  const morphs: Fields = {};
+  const morphs: Record<string, Fields[]> = {};
   const relative = g.morphColors?.relative ?? false;
   if (g.morphColors) {
     morphs.color = g.morphColors.names.map((name) => {
@@ -159,7 +162,7 @@ function geometryRecord(g: BufferGeometry): Fields {
     }
   }
   if (Object.keys(morphs).length) {
-    data.morphAttributes = morphs;
+    data.morphAttributes = writeThreeGeometryMorphs(g, morphs);
     data.morphTargetsRelative = relative;
   }
   return { uuid: g.id, type: "BufferGeometry", data };

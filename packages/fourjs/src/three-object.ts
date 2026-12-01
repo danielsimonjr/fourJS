@@ -28,6 +28,7 @@ import {
 } from "@fourjs/render";
 import {
   readThreeMorphWeights,
+  readThreeGeometryMorphNames,
   importedMorphIndices,
 } from "./three-morph-weights.js";
 import { parseThreeEuler } from "./three-euler.js";
@@ -292,17 +293,16 @@ export function parseThreeObject(
         });
         continue;
       }
-      geometries.set(
-        key,
-        parseObjectGeometry(
-          geometryRecord,
-          shapeDefinitions,
-          primitiveSources.has(key) && !triangleSources.has(key)
-            ? "points"
-            : "triangles",
-          options.geometryReaders,
-        ),
+      const asset = parseObjectGeometry(
+        geometryRecord,
+        shapeDefinitions,
+        primitiveSources.has(key) && !triangleSources.has(key)
+          ? "points"
+          : "triangles",
+        options.geometryReaders,
       );
+      geometries.set(key, asset);
+      readThreeGeometryMorphNames(asset.geometry, geometryRecord.data);
     }
     const shaderUniforms = new Map<string, Float32Array>();
     const materialOptions = {
@@ -538,7 +538,7 @@ export function parseThreeObject(
                 ? new Float32Array(count)
                 : Float32Array.from(vector(d.morphTargetInfluences, count));
             mesh.addComponent(
-              readThreeMorphWeights(weights, d.morphTargetDictionary),
+              readThreeMorphWeights(weights, d.morphTargetDictionary, geometry),
             );
           }
           break;
