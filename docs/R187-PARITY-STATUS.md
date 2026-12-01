@@ -184,6 +184,8 @@ The r187 `src/geometries` directory contains 21 constructors and one export barr
 | RoundedBoxGeometry                                       | Six material groups and rounded-face UV charts. [Tests](../packages/geometry/tests/rounded-box-reference.test.mjs)                                                                  |
 | TextGeometry                                             | Typeface outlines with holes, bevels, material groups and extrusion along a curve. [Tests](../packages/text/tests/text-geometry.test.mjs)                                           |
 
+Native tangent-based tube meshes match r187 positions, normals, UVs and indices on open cubic and closed Catmull–Rom curves. [Curve tube comparisons](../packages/geometry/tests/curve-tube.test.mjs)
+
 ### Animation add-on evidence
 
 All six generators in `AnimationClipCreator` have native equivalents. Rotation uses a full quaternion turn, axis scale changes one component, and visibility switches at the midpoint. Material colors interpolate in RGBA. Shake and pulsation take a caller-supplied random source so applications can reproduce the keys. [Generator comparisons](../packages/animation/tests/procedural-clips.test.ts) · [Playback guide](../packages/animation/README.md#procedural-clips)
