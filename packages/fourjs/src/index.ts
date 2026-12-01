@@ -446,6 +446,7 @@ export {
   type ThreeObjectAsset,
   type ThreeObjectImportOptions,
 } from "./three-object.js";
+export type { ThreeGeometryReader } from "./three-primitive.js";
 
 export {
   SceneRaycaster,
