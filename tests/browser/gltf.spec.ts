@@ -252,3 +252,17 @@ test("matches r187's embedded image dimensions and colors at the glTF texture si
   expect(expected).toMatchObject({ width: 4, height: 2 });
   expect(actual).toEqual(expected);
 });
+
+test("matches r187 USDZ texture transforms in standard and Quick Look modes", async ({
+  page,
+}) => {
+  await loadProbe(page, "usdz-quick-look.mjs", "[data-quick-look='ready']");
+  const { expected, actual } = JSON.parse(
+    await page.locator("body").innerText(),
+  ) as { expected: number[][]; actual: number[][] };
+  expect(expected).toHaveLength(4);
+  expect(expected[0]).not.toEqual(expected[1]);
+  actual.forEach((transform, i) =>
+    transform.forEach((v, j) => expect(v).toBeCloseTo(expected[i][j], 5)),
+  );
+});
