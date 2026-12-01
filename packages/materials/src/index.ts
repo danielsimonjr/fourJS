@@ -175,3 +175,10 @@ export {
   shaderCdl,
   type ShaderCdlOptions,
 } from "./shader-color-adjustment.js";
+export {
+  rotateShaderUv,
+  spherizeShaderUv,
+  spriteSheetShaderUv,
+  equirectShaderUv,
+  equirectShaderDirection,
+} from "./shader-uv.js";

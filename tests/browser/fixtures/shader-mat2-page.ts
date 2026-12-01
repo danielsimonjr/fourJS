@@ -5,6 +5,11 @@ import {
   shaderHue,
   shaderPosterize,
   shaderCdl,
+  rotateShaderUv,
+  spherizeShaderUv,
+  spriteSheetShaderUv,
+  equirectShaderUv,
+  equirectShaderDirection,
   blendShaderColors,
   type ShaderBlendMode,
   NodeMaterialBuilder,
@@ -45,6 +50,11 @@ import {
   hue,
   posterize,
   cdl,
+  rotateUV,
+  spherizeUV,
+  spritesheetUV,
+  equirectUV,
+  equirectDirection,
   mat2,
   vec3,
   vec2,
@@ -83,6 +93,9 @@ async function probe(
     | "range"
     | "packing"
     | "waves"
+    | "distort"
+    | "atlas"
+    | "equirect"
     | "luma"
     | "vibrance"
     | "grading"
@@ -230,6 +243,31 @@ async function probe(
         amount,
         weights,
       );
+  }
+  if (
+    runtimeSelect === "distort" ||
+    runtimeSelect === "atlas" ||
+    runtimeSelect === "equirect"
+  ) {
+    const coord = vec2(uv().x, gate.mul(0.25).add(0.5));
+    if (runtimeSelect === "distort")
+      mat.fragmentNode = vec4(
+        rotateUV(coord, gate, vec2(0.375, 0.5)),
+        spherizeUV(coord, gate.mul(8)),
+      );
+    if (runtimeSelect === "atlas")
+      mat.fragmentNode = vec4(
+        spritesheetUV(
+          vec2(3, 2),
+          coord,
+          gate.mul(6).add(uv().x.mul(5)).sub(1.25),
+        ),
+        spritesheetUV(vec2(2, 3), coord, gate.mul(3)),
+      );
+    if (runtimeSelect === "equirect") {
+      const dir = equirectDirection(coord);
+      mat.fragmentNode = vec4(equirectUV(dir), dir.xy.mul(0.5).add(0.5));
+    }
   }
   if (isBlendMode(runtimeSelect)) {
     const base = vec3(uv().x, 0.5, gate.mul(0.25).add(0.5)),
@@ -429,6 +467,37 @@ async function probe(
             saturation: amount,
             coefficients: weights,
           });
+      }
+      if (
+        runtimeSelect === "distort" ||
+        runtimeSelect === "atlas" ||
+        runtimeSelect === "equirect"
+      ) {
+        const x = b.uv().swizzle("x"),
+          g = b.uniform("gate", "float"),
+          coord = b.vec2(x, g.multiply(0.25).add(0.5));
+        if (runtimeSelect === "distort")
+          b.output.color = b.vec4(
+            rotateShaderUv(b, coord, g, [0.375, 0.5]),
+            spherizeShaderUv(coord, g.multiply(8)),
+          );
+        if (runtimeSelect === "atlas")
+          b.output.color = b.vec4(
+            spriteSheetShaderUv(
+              b,
+              [3, 2],
+              coord,
+              g.multiply(6).add(x.multiply(5)).subtract(1.25),
+            ),
+            spriteSheetShaderUv(b, [2, 3], coord, g.multiply(3)),
+          );
+        if (runtimeSelect === "equirect") {
+          const dir = equirectShaderDirection(b, coord);
+          b.output.color = b.vec4(
+            equirectShaderUv(b, dir),
+            dir.swizzle("xy").multiply(0.5).add(0.5),
+          );
+        }
       }
       if (isBlendMode(runtimeSelect)) {
         const x = b.uv().swizzle("x"),

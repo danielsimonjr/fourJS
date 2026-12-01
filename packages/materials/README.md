@@ -213,3 +213,5 @@ Use `normal.packNormalToRGB()` to encode a signed vec3 direction as linear RGB a
 Use `builder.oscillator(wave, phase)` for a unit-period sine, square, triangle or sawtooth wave in the zero-to-one range. Omit the phase to use render time in seconds, or supply a scalar expression to set the frequency and phase.
 
 Shader color adjustments include luminance (grayscale), saturation, vibrance, hue rotation in radians, posterization and ASC CDL slope/offset/power/saturation. Luminance defaults to linear Rec. 709 weights and accepts custom RGB coefficients. CDL uses the original input luminance and preserves alpha.
+
+Use `rotateShaderUv` and `spherizeShaderUv` to transform two-dimensional shader coordinates around a pivot. Both default to the center of the unit square. `spriteSheetShaderUv` wraps signed frame indices over a grid in top-row-first order. `equirectShaderUv` and `equirectShaderDirection` convert between unit directions and panorama coordinates with +X at the center.
