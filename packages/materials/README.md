@@ -391,6 +391,8 @@ A surface graph's `builder.pointUV()` reads the lower-left coordinates within a 
 
 For a GPU-authored width per particle, draw a centered unit quad per instance. Assign `shaderPointSpriteClipPosition(builder, center, pixelSize, viewportSize)` to `builder.output.clipPosition`. The center can be a local-space instance attribute. The size can be any vertex-computable scalar or pair of physical pixel dimensions. Use the active viewport width and height, available through `ShaderCameraBindings.read("viewport").swizzle("zw")` in the render package. The projected quad keeps its screen-space size as the camera moves.
 
+### Box-projected reflections
+
 For reflections inside a box-shaped room, pass a world-space ray, the full box size, its capture center and the fragment's world position to `shaderParallaxCorrectNormal`. Feed the returned direction to a cube sampler. The box is axis-aligned and the shaded surface lies inside it.
 
 ### Shader fog factors

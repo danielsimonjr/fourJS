@@ -8,6 +8,11 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-01 — Box-projected reflections and MaterialX color conversion
+
+- Cube maps can correct reflections for the position of a surface inside an axis-aligned room. The shader uses the room dimensions and the point where the cube map was captured. [Materials guide](packages/materials/README.md#box-projected-reflections)
+- Shader graphs can convert between RGB and HSV on WebGL2 and WebGPU. The MaterialX reader accepts constant colors and image-driven color conversions in unlit surfaces. [MaterialX RGB and HSV](docs/guides/custom-shaders.md#materialx-rgb-and-hsv)
+
 ### 2026-12-01 — UV checker, authored light decay and spotlight profiles
 
 - Shader graphs can produce a two-by-two checker from the first UV channel or supplied coordinates. [Custom shaders](docs/guides/custom-shaders.md)

@@ -32,31 +32,23 @@ export function materialXVector(
     const color = input("in") ?? [0, 0, 0];
     if ((outputType && outputType !== "color3") || color.length !== 3)
       incompatible();
-    const [a, b, c] = color;
     if (kind === "hsvtorgb") {
-      const hue = (a - Math.floor(a)) * 6;
-      const saturation = b < 0.0001 ? 0 : b;
-      return [0, 4, 2].map(
-        (offset) =>
-          c *
-          (1 +
-            saturation *
-              (Math.max(
-                0,
-                Math.min(1, Math.abs(((hue + offset) % 6) - 3) - 1),
-              ) -
-                1)),
-      );
+      const [hue, saturation, value] = color;
+      if (saturation < 0.0001) return [value, value, value];
+      const sector = (hue - Math.floor(hue)) * 6;
+      return [0, 4, 2].map((offset) => {
+        const ramp = Math.abs(((sector + offset) % 6) - 3) - 1;
+        return value * (1 + saturation * (Math.max(0, Math.min(1, ramp)) - 1));
+      });
     }
-    const value = Math.max(a, b, c),
-      chroma = value - Math.min(a, b, c);
+    const [red, green, blue] = color;
+    const value = Math.max(red, green, blue);
+    const chroma = value - Math.min(red, green, blue);
     if (value <= 0 || chroma === 0) return [0, 0, value];
-    const sector =
-      value === a
-        ? (b - c) / chroma
-        : value === b
-          ? 2 + (c - a) / chroma
-          : 4 + (a - b) / chroma;
+    let sector: number;
+    if (value === red) sector = (green - blue) / chroma;
+    else if (value === green) sector = 2 + (blue - red) / chroma;
+    else sector = 4 + (red - green) / chroma;
     return [(sector < 0 ? sector + 6 : sector) / 6, chroma / value, value];
   }
   if (kind === "mix") {
