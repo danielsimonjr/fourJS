@@ -1,3 +1,4 @@
+import { textureBlockLayouts } from "@fourjs/core";
 import { resizeRgba8 } from "./resize-rgba8.js";
 import { decomposeTextureAxes } from "./texture-transform-export.js";
 import { isNormalizedByteFormat, expandNormalizedTexels } from "@fourjs/render";
@@ -10,7 +11,15 @@ import type {
 import { linearToSrgb, srgbToLinear } from "@fourjs/math";
 
 type Slots = NonNullable<GlbSurface["textures"]>;
-type Image = NonNullable<Slots["normalTexture"]>["image"];
+type TextureBinding = NonNullable<Slots["normalTexture"]>;
+/** Bottom-up base-level RGBA8 texels returned by an application texture converter. */
+export type GltfTexturePixels = TextureBinding["image"];
+
+/** Records a conversion needed by an emitted material binding. */
+export type DeferTexturePixels = (
+  source: MaterialTexture,
+  apply: (image: GltfTexturePixels) => void,
+) => void;
 const filters = {
   nearest: 9728,
   linear: 9729,
@@ -76,6 +85,7 @@ export function materialTextureWriter(
     apply: Parameters<NonNullable<GlbSurface["deferExtensions"]>>[0],
   ) => void,
   maxTextureSize = Infinity,
+  deferPixels?: DeferTexturePixels,
 ) {
   if (
     maxTextureSize !== Infinity &&
@@ -84,9 +94,9 @@ export function materialTextureWriter(
     throw new RangeError(
       "glTF maxTextureSize must be a positive integer or Infinity.",
     );
-  const colorImages = new Map<MaterialTexture, Image>();
-  const directionImages = new Map<MaterialTexture, Image>();
-  const dataImages = new Map<MaterialTexture, Image>();
+  const colorImages = new Map<MaterialTexture, GltfTexturePixels>();
+  const directionImages = new Map<MaterialTexture, GltfTexturePixels>();
+  const dataImages = new Map<MaterialTexture, GltfTexturePixels>();
   return (material: StandardMaterial | UnlitMaterial): Slots => {
     const standard = material.kind === "standard" ? material : undefined;
     const rows = standard?.textureTransformRows ?? null;
@@ -99,11 +109,14 @@ export function materialTextureWriter(
             ? null
             : standard?.[native];
       if (!texture) continue;
-      const { data, width, height } = texture;
+      const { data, width, height, format } = texture;
+      const convert =
+        format && Object.hasOwn(textureBlockLayouts, format)
+          ? deferPixels
+          : undefined;
       if (
-        !data ||
+        (!convert && (!data || !isNormalizedByteFormat(format))) ||
         texture.disposed ||
-        !isNormalizedByteFormat(texture.format) ||
         (texture.dimension ?? "2d") !== "2d" ||
         (texture.anisotropy ?? 1) > 1
       )
@@ -127,31 +140,6 @@ export function materialTextureWriter(
         : flipDirection
           ? directionImages
           : dataImages;
-      let image = cache.get(texture);
-      if (!image) {
-        let pixels = expandNormalizedTexels(data, texture.format);
-        if ((texture.colorSpace === "srgb") !== color) {
-          const convert = color ? linearToSrgb : srgbToLinear;
-          pixels = pixels.map((byte, j) =>
-            j % 4 === 3 ? byte : Math.round(255 * convert(byte / 255)),
-          );
-        }
-        if (flipDirection)
-          pixels = pixels.map((value, i) =>
-            i % 4 === 1 ? 255 - value : value,
-          );
-        const w = Math.min(width, maxTextureSize);
-        const h = Math.min(height, maxTextureSize);
-        image = {
-          width: w,
-          height: h,
-          data:
-            w === width && h === height
-              ? pixels
-              : resizeRgba8(pixels, width, height, w, h),
-        };
-        cache.set(texture, image);
-      }
       const mag = texture.filter ?? "linear";
       const wrap = texture.wrap ?? "clamp-to-edge";
       if (
@@ -160,10 +148,7 @@ export function materialTextureWriter(
         (standard.occlusionStrength < 0 || standard.occlusionStrength > 1)
       )
         throw new RangeError("glTF occlusion strength must be in [0, 1].");
-      result[
-        native === "normalMap" && standard?.heightMapped ? "bumpTexture" : key
-      ] = {
-        image,
+      const binding: Omit<TextureBinding, "image"> = {
         deferExtensions: defer && ((apply) => defer(texture, apply)),
         writeExtensions: write && (() => write(texture)),
         texCoord: rows?.[i * 8 + 3] === 1 ? 1 : undefined,
@@ -183,6 +168,41 @@ export function materialTextureWriter(
         strength:
           native === "occlusionMap" ? standard?.occlusionStrength : undefined,
       };
+      const assign = (
+        { width, height, data }: GltfTexturePixels,
+        format?: string,
+      ) => {
+        let image = cache.get(texture);
+        if (!image) {
+          let pixels = expandNormalizedTexels(data, format);
+          if ((texture.colorSpace === "srgb") !== color) {
+            const convert = color ? linearToSrgb : srgbToLinear;
+            pixels = pixels.map((byte, j) =>
+              j % 4 === 3 ? byte : Math.round(255 * convert(byte / 255)),
+            );
+          }
+          if (flipDirection)
+            pixels = pixels.map((value, i) =>
+              i % 4 === 1 ? 255 - value : value,
+            );
+          const w = Math.min(width, maxTextureSize);
+          const h = Math.min(height, maxTextureSize);
+          image = {
+            width: w,
+            height: h,
+            data:
+              w === width && h === height
+                ? pixels
+                : resizeRgba8(pixels, width, height, w, h),
+          };
+          cache.set(texture, image);
+        }
+        result[
+          native === "normalMap" && standard?.heightMapped ? "bumpTexture" : key
+        ] = { ...binding, image };
+      };
+      if (convert) convert(texture, assign);
+      else assign({ width, height, data: data! }, format);
     }
     return result;
   };

@@ -103,7 +103,7 @@ it("retains shared unlit shader factors, image URLs and independent UV sets", as
   }
 });
 
-it("identifies unsupported image combinations and malformed texture connections", async () => {
+it("retains sampled combinations and rejects malformed texture connections", async () => {
   for (const [from, to, error] of [
     ['value="color.png"', 'value=""', /image filename/],
     ['nodename="secondary"', 'nodename="mask"', /texture coordinate input/],
@@ -112,17 +112,20 @@ it("identifies unsupported image combinations and malformed texture connections"
       'name="index" value="2"',
       /texture coordinate set/,
     ],
-    [
-      'name="in1" value="2,1,0.5"',
-      'name="in1" nodename="mask"',
-      /one image multiplied/,
-    ],
     ['output="opacity"', 'output="missing"', /Missing MaterialX input/],
   ] as const)
     await expect(load(texturedUnlit.replace(from, to))).rejects.toThrow(error);
-  await expect(
-    load(texturedUnlit.replaceAll("multiply", "add")),
-  ).rejects.toThrow(/one image multiplied/);
+  for (const xml of [
+    texturedUnlit.replaceAll("multiply", "add"),
+    texturedUnlit.replace(
+      'name="in1" value="2,1,0.5"',
+      'name="in1" nodename="mask"',
+    ),
+  ]) {
+    const surface = (await load(xml)).materials[0];
+    expect(surface.expressions?.get("emission_color")?.kind).toBe("math");
+    expect(surface.inputs.has("emission_color")).toBe(false);
+  }
 });
 
 function vectorGraph(nodes: string) {
@@ -198,14 +201,58 @@ it("validates vector ranks, mix weights and dynamic image connections", async ()
     await expect(load(vectorGraph(nodes))).rejects.toThrow(/component counts/);
   const image =
     '<image name="img"><input name="file" value="map.png"/></image>';
-  await expect(
-    load(
+  const surface = (
+    await load(
       vectorGraph(
         image +
           '<normalize name="result"><input name="in" nodename="img"/></normalize>',
       ),
-    ),
-  ).rejects.toThrow(/constant inputs/);
+    )
+  ).materials[0];
+  expect(surface.expressions?.get("base_color")).toMatchObject({
+    kind: "math",
+    operator: "normalize",
+    components: 3,
+  });
+});
+
+it("retains sampled channels, fixed indices and missing combine inputs", async () => {
+  const image =
+    '<image name="paint" type="color3"><input name="file" value="paint.png"/></image>';
+  const mask =
+    '<image name="mask" type="float"><input name="file" value="mask.png"/></image>';
+  const sampled = `<separate3 name="split"><input name="in" nodename="paint" type="color3"/></separate3>
+    <extract name="red" type="float"><input name="in" type="color3" nodename="paint"/></extract>
+    <combine3 name="rgb" type="color3"><input name="in1" nodename="split" output="outb"/><input name="in2" nodename="red"/></combine3>
+    <combine2 name="result" type="color4"><input name="in1" nodename="rgb"/></combine2>`;
+  const surface = (await load(vectorGraph(image + sampled))).materials[0];
+  const source = {
+    kind: "image",
+    components: 3,
+    image: { url: "paint.png", texCoord: 0 },
+  };
+  const zero = { kind: "constant", components: 1, value: [0] };
+  expect(surface.expressions?.get("base_color")).toMatchObject({
+    kind: "compose",
+    components: 4,
+    inputs: [
+      {
+        kind: "compose",
+        components: 3,
+        inputs: [
+          { kind: "channel", source, index: 2 },
+          { kind: "channel", source, index: 0 },
+          zero,
+        ],
+      },
+      zero,
+    ],
+  });
+  const dynamic =
+    '<extract name="result" type="float"><input name="in" type="color3" nodename="paint"/><input name="index" nodename="mask"/></extract>';
+  await expect(load(vectorGraph(image + mask + dynamic))).rejects.toThrow(
+    /constant index/,
+  );
 });
 
 it("packs scalar, vector and color channels using their declared defaults", async () => {
@@ -347,12 +394,17 @@ it("rejects malformed routing ranks, indices and requested channels", async () =
     ).rejects.toThrow(/channel/);
   const image =
     '<image name="result" type="color3"><input name="file" value="a.png"/></image>';
-  await expect(
-    load(
+  const routed = (
+    await load(
       vectorGraph(image).replace(
         'nodename="result"',
         'nodename="result" output="outb"',
       ),
-    ),
-  ).rejects.toThrow(/constant inputs/);
+    )
+  ).materials[0];
+  expect(routed.expressions?.get("base_color")).toMatchObject({
+    kind: "channel",
+    index: 2,
+    components: 1,
+  });
 });

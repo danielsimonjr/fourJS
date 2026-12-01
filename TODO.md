@@ -13,9 +13,9 @@ of a transformed direction, so retain the fourJS transform contract.
 
 ### 2026-12-01 progress and remaining work
 
-Main through `169b231e` includes both geometry features. ShapeGeometry landed in #903. ExtrudeGeometry spans the hole and bevel builders (#262 and #282), custom UVs and curve sweeps (#904 and #905), multiple profiles (#930) and the joint shape/extrusion audit (#1153). §120's 43 audited MVP requirements comprise 37 shipped and six at their pinned tier. Broader Three.js parity remains partial. [Dated progress and merged evidence](docs/R187-PARITY-STATUS.md#progress-on-2026-12-01) · [§120 audit](docs/AUDIT-120.md#verdict)
+Both geometry features are on main. ShapeGeometry landed in #903. ExtrudeGeometry spans the hole and bevel builders (#262 and #282), custom UVs and curve sweeps (#904 and #905), multiple profiles (#930) and the joint shape/extrusion audit (#1153). The §120 audit records all 43 MVP requirements shipped, including six at their defined tier. The r187 progress ledger tracks the separate function and feature comparisons. [Merged evidence and open cases](docs/R187-PARITY-STATUS.md#progress-on-2026-12-01) · [§120 audit](docs/AUDIT-120.md#verdict)
 
-- Compare the remaining TSL accessor, node and compute operations by public function and backend. [Named math and utility inventory](docs/R187-TSL-MATH-UTILITIES.md) · [Storage and compute](docs/R187-TSL-COMPUTE.md)
+- Compare the remaining core shader-node exports and their application-visible behavior. Extend existing fixtures to new material and backend combinations. The accessor, math and six-module compute inventories record their verified scopes. [Core-node inventory](docs/R187-TSL-CORE.md) · [Accessors](docs/R187-TSL-ACCESSORS.md) · [Math and utilities](docs/R187-TSL-MATH-UTILITIES.md) · [Storage and compute](docs/R187-TSL-COMPUTE.md)
 - Extend file-format and JSON fixtures to additional material, animation, external-resource and round-trip cases. [Loader modules](docs/guides/three-loader-modules.md) · [Exporter scope](docs/R187-EXPORTERS.md)
 - Verify further lighting and interactive-tool configurations and collect physical GPU and headset results for the documented device-dependent behaviors. [Lighting](docs/guides/three-light-functions.md) · [Inspector](docs/guides/three-inspector.md) · [Hardware scope](#verification-scope)
 

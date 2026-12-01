@@ -50,6 +50,8 @@ export interface ShaderMaterialDetails {
     slot:
       StandardTextureSlot | "lightMap" | "alphaMap" | "specularMap" | "bumpMap",
   ) => ShaderExpression;
+  /** Set to false for geometry without a normal stream. Physical roughness then uses only the material factor. */
+  hasNormals?: boolean;
   /** Authored view-space base and clearcoat normals, used when the corresponding map is absent. */
   normal?: ShaderExpression;
   /** Object-space normal maps transform directly with the per-draw normal matrix. */
@@ -113,6 +115,12 @@ export type ShaderMaterialMember =
 
 /** Derived terms used by the physical lighting model after material factors and maps have been evaluated. */
 export type ShaderPhysicalTerm =
+  | "roughness"
+  | "clearcoatRoughness"
+  | "alphaT"
+  | "anisotropyT"
+  | "anisotropyB"
+  | "anisotropy"
   | "diffuseContribution"
   | "diffuseRoughness"
   | "specularColor"
@@ -132,6 +140,12 @@ export class ShaderMaterialProperties {
   readonly #maps = new Map<string, Slot>();
   readonly #expressions = new Map<ShaderMaterialMember, ShaderExpression>();
   #white?: Texture;
+  #geometry?: {
+    mv: ShaderExpression;
+    viewMatrix: ShaderExpression;
+    viewPosition: ShaderExpression;
+    normals: ReturnType<typeof shaderMeshNormals>;
+  };
 
   constructor(
     builder: ShaderGraphBuilder,
@@ -155,6 +169,21 @@ export class ShaderMaterialProperties {
   /** Evaluate a derived physical shading term from the current material, textures and UV transforms. */
   readPhysical(term: ShaderPhysicalTerm): ShaderExpression {
     switch (term) {
+      case "roughness":
+      case "clearcoatRoughness":
+        return this.#materialRoughness(term);
+      case "anisotropy":
+        return this.read("anisotropy").length().saturate();
+      case "alphaT": {
+        const strength = this.readPhysical("anisotropy"),
+          roughness = this.readPhysical("roughness");
+        return roughness
+          .multiply(roughness)
+          .mix(1, strength.multiply(strength));
+      }
+      case "anisotropyT":
+      case "anisotropyB":
+        return this.#anisotropyDirection(term === "anisotropyB");
       case "diffuseContribution":
         return this.read("color").multiply(this.read("metalness").oneMinus());
       case "diffuseRoughness":
@@ -177,6 +206,83 @@ export class ShaderMaterialProperties {
       default:
         throw new RangeError("Unknown physical shading term: " + String(term));
     }
+  }
+
+  #surfaceGeometry() {
+    if (this.#geometry) return this.#geometry;
+    const b = this.#builder,
+      s = this.#source;
+    const modelView = createShaderTransformReader("modelView"),
+      normalView = createShaderTransformReader("normalView");
+    const mv = this.#uniform(
+      "modelView",
+      "mat4",
+      (draw) => modelView(draw) as ArrayLike<number>,
+    );
+    const nm = this.#uniform(
+      "modelViewNormal",
+      "mat3",
+      (draw) => normalView(draw) as ArrayLike<number>,
+    );
+    const viewMatrix = this.#uniform(
+      "viewMatrix",
+      "mat4",
+      (draw) => draw.view.camera.viewMatrix.elements,
+    );
+    const viewPosition = b.interpolate(
+      mv.multiply(b.vec4(b.attribute("position"), 1)).swizzle("xyz"),
+    );
+    const normals = shaderMeshNormals(b, {
+      viewPosition,
+      modelViewNormal: nm,
+      viewMatrix,
+      side: s.side,
+      flatShading: s.flatShading,
+      hasNormals: this.#details.hasNormals !== false,
+    });
+    this.#geometry = { mv, viewMatrix, viewPosition, normals };
+    return this.#geometry;
+  }
+
+  #materialRoughness(member: "roughness" | "clearcoatRoughness") {
+    const roughness = this.read(member).max(0.045);
+    if (this.#details.hasNormals === false) return roughness.min(1);
+    const normal = this.#surfaceGeometry().normals.viewGeometry;
+    const change = normal.dFdx().abs().max(normal.dFdy().abs());
+    return roughness
+      .add(
+        change.swizzle("x").max(change.swizzle("y")).max(change.swizzle("z")),
+      )
+      .min(1);
+  }
+
+  #anisotropyDirection(bitangent: boolean) {
+    const b = this.#builder,
+      source = this.#source;
+    const amount = this.read("anisotropy"),
+      length = amount.length();
+    const direction = length
+      .compare("==", 0)
+      .choose(b.constant([1, 0]), amount.divide(length));
+    const x = direction.swizzle("x"),
+      y = direction.swizzle("y");
+    const { mv, viewMatrix, viewPosition, normals } = this.#surfaceGeometry();
+    const inputs = {
+      modelView: mv,
+      viewPosition,
+      viewMatrix,
+      normals: { ...normals, view: this.read("normal") },
+      flatShading: source.flatShading || this.#details.hasNormals === false,
+      side: source.side,
+    };
+    const oriented = (hasTangents: boolean) => {
+      const axis = shaderMeshTangents(b, { ...inputs, hasTangents });
+      return bitangent
+        ? axis.bitangentView.multiply(x).subtract(axis.view.multiply(y))
+        : axis.view.multiply(x).add(axis.bitangentView.multiply(y));
+    };
+    b.define("geometryTangents", false);
+    return b.select("geometryTangents", oriented(true), oriented(false));
   }
 
   #uniform(key: string, type: ShaderFloatType, value: Read) {
@@ -391,33 +497,8 @@ export class ShaderMaterialProperties {
         );
       case "normal":
       case "clearcoatNormal": {
-        const modelView = createShaderTransformReader("modelView"),
-          normalView = createShaderTransformReader("normalView");
-        const mv = this.#uniform(
-          "modelView",
-          "mat4",
-          (draw) => modelView(draw) as ArrayLike<number>,
-        );
-        const nm = this.#uniform(
-          "modelViewNormal",
-          "mat3",
-          (draw) => normalView(draw) as ArrayLike<number>,
-        );
-        const viewMatrix = this.#uniform(
-          "viewMatrix",
-          "mat4",
-          (draw) => draw.view.camera.viewMatrix.elements,
-        );
-        const viewPosition = b.interpolate(
-          mv.multiply(b.vec4(b.attribute("position"), 1)).swizzle("xyz"),
-        );
-        const normals = shaderMeshNormals(b, {
-          viewPosition,
-          modelViewNormal: nm,
-          viewMatrix,
-          side: s.side,
-          flatShading: s.flatShading,
-        });
+        const { mv, viewMatrix, viewPosition, normals } =
+          this.#surfaceGeometry();
         const slot = member === "normal" ? "normalMap" : "clearcoatNormalMap";
         const tex = this.#sample(slot).swizzle("xyz").multiply(2).subtract(1);
         const strengths = new Float32Array(2);

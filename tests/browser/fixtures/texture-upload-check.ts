@@ -278,6 +278,16 @@ export function registerTextureUploadTest(): void {
       [info.project.name === "webgpu", bytes] as const,
     );
     expect(result.materials).toEqual(["swatch"]);
+    const analytic = [214, 61, 169, 255, 66, 184, 220, 255];
+    for (const [engine, values] of Object.entries(result.sampled)) {
+      expect(values, engine).toHaveLength(analytic.length);
+      values.forEach((v, i) =>
+        expect(
+          Math.abs(v - analytic[i]),
+          `${engine}[${i}] in [${values.join(", ")}]`,
+        ).toBeLessThanOrEqual(1),
+      );
+    }
     const rows = await page.evaluate(
       (gpu) => window.materialXVectorProbe(gpu),
       info.project.name === "webgpu",

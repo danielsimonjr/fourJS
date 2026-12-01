@@ -1,3 +1,8 @@
+import {
+  materialXSampleOperation,
+  type MaterialXExpression,
+  type MaterialXImage,
+} from "./materialx-expression.js";
 import { materialXChannel, materialXRouting } from "./materialx-routing.js";
 import { materialXVector } from "./materialx-vector.js";
 import { readMaterialXArchive } from "./materialx-archive.js";
@@ -10,14 +15,8 @@ import {
 } from "./mesh-loader-support.js";
 import { ModelBudget, modelError, visitModelXml } from "./model-package.js";
 
-/** A MaterialX image resolved against the containing document, with its authored color space and UV set. */
-export interface MaterialXImage {
-  readonly url: string;
-  readonly colorSpace?: string;
-  readonly texCoord: 0 | 1;
-  /** Reads the embedded image from a .mtlx.zip package; absent for external image URLs. */
-  readonly readBytes?: () => Promise<Uint8Array>;
-}
+export type { MaterialXImage } from "./materialx-expression.js";
+
 /** A named MaterialX surface with its authored constant-valued inputs in linear space. */
 export interface MaterialXSurface {
   readonly name: string;
@@ -26,6 +25,8 @@ export interface MaterialXSurface {
     "standard_surface" | "open_pbr_surface" | "gltf_pbr" | "surface_unlit";
   readonly inputs: ReadonlyMap<string, readonly number[]>;
   readonly images?: ReadonlyMap<string, MaterialXImage>;
+  /** Per-fragment inputs, including their image samples and authored arithmetic. */
+  readonly expressions?: ReadonlyMap<string, MaterialXExpression>;
 }
 
 const operations = new Map<string, (a: number, b: number) => number>([
@@ -132,6 +133,8 @@ export function createMaterialXLoader(
       );
       const values = new Map<Port, readonly number[]>();
       const active = new Set<Port>();
+      const sampled = new Map<Port, MaterialXExpression>();
+      const imageNodes = new Map<Definition, MaterialXImage>();
       const imageValues = new Map<Port, MaterialXImage>();
       function evaluate(
         port: Port | undefined,
@@ -145,9 +148,11 @@ export function createMaterialXLoader(
         active.add(port);
         let value: readonly number[];
         let image: MaterialXImage | undefined;
+        let expression: MaterialXExpression | undefined;
         function inherit(other: Port | undefined, otherScope: string) {
           const result = evaluate(other, otherScope);
           image = imageValues.get(other!);
+          expression = sampled.get(other!);
           return result;
         }
         if (port.nodegraph) {
@@ -175,44 +180,56 @@ export function createMaterialXLoader(
             if (index !== 0 && index !== 1)
               reject("Unsupported MaterialX texture coordinate set.");
             const uri = node.prefix + filename;
-            image = {
+            image = imageNodes.get(node) ?? {
               ...(archive?.image(uri) ?? { url: resolveAssetUri(url, uri) }),
               colorSpace: node.attrs.colorspace,
               texCoord: index,
             };
-            value = node.attrs.type === "float" ? [1] : [1, 1, 1];
+            imageNodes.set(node, image);
+            const width =
+              node.attrs.type === "float"
+                ? 1
+                : Number(
+                    /^(?:color|vector)([234])$/.exec(node.attrs.type)?.[1] ?? 3,
+                  );
+            value = Array<number>(width).fill(1);
+            expression = { kind: "image", image, components: width };
           } else {
-            const constantInput = (name: string) => {
+            const sources = new Map<
+              string,
+              { value: readonly number[]; expression?: MaterialXExpression }
+            >();
+            const read = (name: string) => {
               const source = node.inputs.get(name);
               if (!source) return;
               const components = evaluate(source, scope);
-              if (imageValues.has(source))
-                reject("MaterialX operators require constant inputs.");
+              sources.set(name, {
+                value: components,
+                expression: sampled.get(source),
+              });
               return components;
             };
             const vector =
-              materialXVector(node.kind, node.attrs.type, constantInput) ??
+              materialXVector(node.kind, node.attrs.type, read) ??
               materialXRouting(
                 node.kind,
                 node.attrs.type,
                 node.attrs.nodedef,
                 node.inputs.get("in")?.type,
-                constantInput,
+                read,
               );
             if (vector) value = vector;
             else {
               const op = operations.get(node.kind);
               if (!op) reject("Unsupported MaterialX node " + node.kind + ".");
-              const a = evaluate(node.inputs.get("in1"), scope),
-                b = evaluate(node.inputs.get("in2"), scope);
+              const a = read("in1"),
+                b = read("in2");
+              if (!a || !b) reject("Missing MaterialX input.");
               const aImage = imageValues.get(node.inputs.get("in1")!),
                 bImage = imageValues.get(node.inputs.get("in2")!);
-              if (aImage || bImage) {
-                if (node.kind !== "multiply" || (aImage && bImage))
-                  reject(
-                    "MaterialX texture factors require one image multiplied by constants.",
-                  );
-                image = aImage ?? bImage;
+              if (node.kind === "multiply") {
+                if (aImage && !sources.get("in2")?.expression) image = aImage;
+                if (bImage && !sources.get("in1")?.expression) image = bImage;
               }
               const length = Math.max(a.length, b.length);
               if (
@@ -224,13 +241,32 @@ export function createMaterialXLoader(
                 op(a[a.length === 1 ? 0 : i], b[b.length === 1 ? 0 : i]),
               );
             }
+            if (
+              Array.from(sources.values()).some((source) => source.expression)
+            ) {
+              budget.take(320);
+              expression = materialXSampleOperation(
+                node.kind,
+                value.length,
+                sources,
+              );
+              if (!image) value = Array<number>(value.length).fill(1);
+            }
           }
           const separate = /^separate[234]$/.test(node.kind);
           const output = port.output ?? (separate ? "outx" : "out");
           if (output !== "out" || separate) {
-            if (image)
-              reject("MaterialX channel selection requires constant inputs.");
             value = materialXChannel(value, output);
+            if (expression) {
+              const index = "xyzwrgba".indexOf(output.slice(3)) % 4;
+              expression = {
+                kind: "channel",
+                components: 1,
+                source: expression,
+                index,
+              };
+              image = undefined;
+            }
           }
         } else {
           if (port.value === undefined || !port.value.trim())
@@ -247,6 +283,7 @@ export function createMaterialXLoader(
         active.delete(port);
         values.set(port, value);
         if (image) imageValues.set(port, image);
+        if (expression) sampled.set(port, expression);
         return value;
       }
       const cache = new Map<string, Map<string, readonly number[]>>();
@@ -267,17 +304,23 @@ export function createMaterialXLoader(
         if (!inputs) {
           inputs = new Map();
           for (const [name, input] of shader.inputs) {
-            inputs.set(name, evaluate(input, shader.scope));
+            const value = evaluate(input, shader.scope);
+            if (!sampled.has(input) || imageValues.has(input))
+              inputs.set(name, value);
           }
           cache.set(shader.name, inputs);
         }
         const images = new Map<string, MaterialXImage>();
+        const expressions = new Map<string, MaterialXExpression>();
         for (const [name, port] of shader.inputs) {
           const image = imageValues.get(port);
           if (image) images.set(name, image);
+          const graph = sampled.get(port);
+          if (graph) expressions.set(name, graph);
         }
         materials.push({
           images,
+          ...(expressions.size ? { expressions } : {}),
           name: material.name,
           shader: shader.name,
           category: shader.kind,

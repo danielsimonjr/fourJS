@@ -16,7 +16,11 @@ import {
 } from "@fourjs/animation";
 import { Vector3 } from "@fourjs/math";
 import { BufferGeometry } from "@fourjs/geometry";
-import { StandardMaterial, UnlitMaterial } from "@fourjs/materials";
+import {
+  StandardMaterial,
+  UnlitMaterial,
+  type MaterialTexture,
+} from "@fourjs/materials";
 import { Mesh, Texture } from "@fourjs/render";
 import {
   Bone,
@@ -1017,4 +1021,134 @@ it("round-trips scene extras, optional extensions and authored default selection
     expect(() => exportMeshSceneGltf([a, b], { defaultScene: index })).toThrow(
       /scene index/,
     );
+});
+
+it("shares compressed conversions across emitted bindings and isolates successive and failed exports", async () => {
+  const texture = new Texture({
+    width: 4,
+    height: 4,
+    format: "bc7-rgba-unorm",
+    levels: [new Uint8Array(16)],
+    colorSpace: "srgb",
+  });
+  const geometry = new BufferGeometry({
+    positions: new Float32Array(9),
+    uvs: new Float32Array(6),
+  });
+  const root = new Group();
+  const first = new StandardMaterial({ map: texture, emissiveMap: texture });
+  const second = new StandardMaterial({ map: texture });
+  root.add(new Mesh(geometry, first), new Mesh(geometry, second));
+  const unused = new Texture({
+    width: 4,
+    height: 4,
+    format: "bc7-rgba-unorm",
+    levels: [new Uint8Array(16)],
+  });
+  const hidden = new Mesh(geometry, new StandardMaterial({ map: unused }));
+  hidden.visible = false;
+  root.add(hidden);
+  const calls: string[] = [];
+  const options = {
+    materials: true,
+    onlyVisible: true,
+    maxTextureSize: 2,
+    beforeExport() {
+      calls.push("before");
+    },
+    decompressTexture(source: MaterialTexture, limit: number) {
+      expect(source).toBe(texture);
+      expect(limit).toBe(2);
+      calls.push("decode");
+      return Promise.resolve({
+        width: 4,
+        height: 4,
+        data: new Uint8Array(64).fill(127),
+      });
+    },
+    textureExtensionWriters: new Map([
+      [
+        "VENDOR_source",
+        (source: MaterialTexture) => {
+          expect(source).toBe(texture);
+          calls.push("texture");
+          return { source: source.id };
+        },
+      ],
+    ]),
+    afterExport() {
+      calls.push("after");
+    },
+  };
+  expect(() => exportMeshSceneGlb(root, { materials: true })).toThrow(
+    /CPU-backed/,
+  );
+  const doc = JSON.parse(await exportMeshSceneGltfAsync(root, options));
+  expect(doc.images).toHaveLength(1);
+  expect(doc.textures).toHaveLength(1);
+  expect(doc.materials[0].emissiveTexture.index).toBe(
+    doc.materials[1].pbrMetallicRoughness.baseColorTexture.index,
+  );
+  expect(calls).toEqual(["before", "decode", "texture", "after"]);
+  expect(
+    (await exportMeshSceneGlbAsync(root, options)).byteLength,
+  ).toBeGreaterThan(0);
+  expect(calls).toEqual([
+    "before",
+    "decode",
+    "texture",
+    "after",
+    "before",
+    "decode",
+    "texture",
+    "after",
+  ]);
+  const bytes = await exportMeshSceneGlbAsync(root, {
+    ...options,
+    maxTextureSize: undefined,
+    decompressTexture: (_source, limit) => {
+      expect(limit).toBe(Infinity);
+      return { width: 1, height: 1, data: new Uint8Array(4) };
+    },
+  });
+  expect(bytes.byteLength).toBeGreaterThan(0);
+  for (const invalid of [
+    null,
+    { width: 0.5, height: 1, data: new Uint8Array(2) },
+    { width: 1, height: NaN, data: new Uint8Array() },
+    { width: 1, height: 0, data: new Uint8Array() },
+    { width: 1, height: 2, data: new Uint8Array(4) },
+    { width: 0, height: 1, data: new Uint8Array() },
+    { width: 1, height: 1, data: new Uint16Array(2) },
+  ]) {
+    calls.length = 0;
+    await expect(
+      exportMeshSceneGltfAsync(root, {
+        ...options,
+        decompressTexture: () =>
+          invalid as { width: number; height: number; data: Uint8Array },
+      }),
+    ).rejects.toThrow(/tightly packed RGBA8/);
+    expect(calls).toEqual(["before"]);
+  }
+  calls.length = 0;
+  await expect(
+    exportMeshSceneGlbAsync(root, {
+      ...options,
+      decompressTexture: () =>
+        Promise.reject(new Error("application conversion failed")),
+    }),
+  ).rejects.toThrow("application conversion failed");
+  expect(calls).toEqual(["before"]);
+  calls.length = 0;
+  await expect(
+    exportMeshSceneGlbAsync(root, {
+      ...options,
+      decompressTexture() {
+        texture.dispose();
+        return { width: 1, height: 1, data: new Uint8Array(4) };
+      },
+    }),
+  ).rejects.toThrow(/live source/);
+  expect(calls).toEqual(["before"]);
 });

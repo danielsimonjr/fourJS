@@ -1,0 +1,150 @@
+import type {
+  MaterialXExpression,
+  MaterialXImage,
+  MaterialXSurface,
+} from "@fourjs/assets";
+import {
+  NodeMaterialBuilder,
+  type MaterialTexture,
+  type ShaderExpression,
+} from "@fourjs/materials";
+
+/** Binds a resolved MaterialX image and its surface input to a native texture. */
+export type MaterialXImageResolver = (
+  image: MaterialXImage,
+  slot: string,
+) => MaterialTexture | null;
+
+/** Builds an unlit MaterialX surface whose authored image arithmetic runs independently at each fragment. */
+export function sampledMaterialXSurface(
+  surface: MaterialXSurface,
+  resolveImage: MaterialXImageResolver,
+) {
+  const builder = new NodeMaterialBuilder();
+  const memo = new Map<MaterialXExpression, ShaderExpression>();
+  const samples = new Map<MaterialXImage, ShaderExpression>();
+  const constant = (value: readonly number[]) =>
+    builder.constant(value.length === 1 ? value[0] : value);
+  function compose(width: number, parts: ShaderExpression[]) {
+    if (width === 2) return builder.vec2(...parts);
+    if (width === 3) return builder.vec3(...parts);
+    return builder.vec4(...parts);
+  }
+  function evaluate(expr: MaterialXExpression, slot: string): ShaderExpression {
+    const previous = memo.get(expr);
+    if (previous) return previous;
+    let result: ShaderExpression;
+    switch (expr.kind) {
+      case "constant":
+        result = constant(expr.value);
+        break;
+      case "image": {
+        let texel = samples.get(expr.image);
+        if (!texel) {
+          const texture = resolveImage(expr.image, slot);
+          if (!texture)
+            throw new RangeError(
+              "Missing MaterialX image " + expr.image.url + ".",
+            );
+          if (texture.dimension !== undefined && texture.dimension !== "2d")
+            throw new RangeError("MaterialX images require a 2D texture.");
+          texel = builder.texture(
+            texture,
+            builder.attribute(expr.image.texCoord === 1 ? "uv1" : "uv"),
+          );
+          samples.set(expr.image, texel);
+        }
+        result =
+          expr.components === 4
+            ? texel
+            : texel.swizzle("xyzw".slice(0, expr.components));
+        break;
+      }
+      case "channel":
+        result = evaluate(expr.source, slot).swizzle("xyzw"[expr.index]);
+        break;
+      case "compose":
+        result = compose(
+          expr.components,
+          expr.inputs.map((v) => evaluate(v, slot)),
+        );
+        break;
+      case "math": {
+        const args = expr.inputs.map((v) => evaluate(v, slot));
+        const [a, b] = args;
+        switch (expr.operator) {
+          case "normalize": {
+            const magnitude = a.length();
+            const zero = builder.constant(
+              Array<number>(expr.components).fill(0),
+            );
+            result = magnitude
+              .compare("<", 1e-4)
+              .choose(zero, a.divide(magnitude.max(1e-4)));
+            break;
+          }
+          case "magnitude":
+            result = a.length();
+            break;
+          case "dotproduct":
+            result = a.dot(b);
+            break;
+          case "crossproduct":
+            result = a.cross(b);
+            break;
+          case "distance":
+            result = a.distance(b);
+            break;
+          default: {
+            const [first, second, weight] = args.map((value, index) =>
+              expr.components > 1 && expr.inputs[index].components === 1
+                ? compose(
+                    expr.components,
+                    Array<ShaderExpression>(expr.components).fill(value),
+                  )
+                : value,
+            );
+            if (expr.operator === "mix") result = first.mix(second, weight);
+            else if (expr.operator === "power") result = first.pow(second);
+            else result = first[expr.operator](second);
+          }
+        }
+      }
+    }
+    memo.set(expr, result);
+    return result;
+  }
+  function input(name: string, fallback: number[]) {
+    const expr = surface.expressions?.get(name);
+    const value = surface.inputs.get(name) ?? fallback;
+    if ((expr?.components ?? value.length) !== fallback.length)
+      throw new RangeError("Invalid MaterialX " + name + " components.");
+    return expr
+      ? evaluate(expr, name === "emission_color" ? "map" : name)
+      : constant(value);
+  }
+  const opacity = input("opacity", [1]),
+    emission = input("emission", [1]),
+    transmission = input("transmission", [0]);
+  const light = input("emission_color", [1, 1, 1])
+    .multiply(emission)
+    .multiply(opacity);
+  const tint = input("transmission_color", [1, 1, 1]).dot([
+    1 / 3,
+    1 / 3,
+    1 / 3,
+  ]);
+  const alpha = builder
+    .constant(1)
+    .subtract(transmission.multiply(tint))
+    .multiply(opacity);
+  builder.output.color = builder.vec4(light, alpha);
+  return builder.build({
+    transparent:
+      !!surface.expressions?.has("opacity") ||
+      !!surface.expressions?.has("transmission") ||
+      (surface.inputs.get("opacity")?.[0] ?? 1) !== 1 ||
+      (surface.inputs.get("transmission")?.[0] ?? 0) !== 0,
+    blendMode: "premultiplied",
+  });
+}
