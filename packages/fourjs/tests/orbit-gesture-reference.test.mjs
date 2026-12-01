@@ -138,3 +138,61 @@ it("matches idle orbit speed and target limits through input and variable frame 
   n.autoRotate = ref.autoRotate = false;
   check(1);
 });
+
+it.each([false, true])(
+  "matches damped pan, rotation and coasting with idle motion (map=%s)",
+  (map) => {
+    const c = new PerspectiveCamera({ fieldOfView: Math.PI / 3, aspect: 2 }),
+      r = new Three.PerspectiveCamera(60, 2);
+    c.position.set(1, 4, 7);
+    r.position.set(1, 4, 7);
+    const s = surface(),
+      rs = surface(),
+      n = new (map ? MapControls : OrbitControls)(c, undefined, s),
+      ref = new (map ? ThreeMap : ThreeOrbit)(r, rs);
+    n.enableDamping = ref.enableDamping = true;
+    n.dampingFactor = ref.dampingFactor = 0.2;
+    const compare = () => {
+      for (const k of ["x", "y", "z"]) {
+        expect(c.position[k]).toBeCloseTo(r.position[k], 8);
+        expect(n.target[k]).toBeCloseTo(ref.target[k], 8);
+      }
+    };
+    const update = (dt) => {
+      n.update(dt);
+      ref.update(dt);
+      r.updateMatrixWorld();
+      compare();
+    };
+    const pointer = (type, x, y, button) => {
+      r.updateMatrixWorld();
+      const e = () =>
+        Object.assign(new Event(type), {
+          clientX: x,
+          clientY: y,
+          pageX: x,
+          pageY: y,
+          pointerId: 1,
+          pointerType: "mouse",
+          button,
+        });
+      s.dispatchEvent(e());
+      (type === "pointerdown" ? rs : rs.ownerDocument).dispatchEvent(e());
+      compare();
+    };
+    for (const button of [0, 2]) {
+      pointer("pointerdown", 201, 101, button);
+      pointer("pointermove", 204, 103, button);
+      update(0.02);
+      pointer("pointermove", 211, 106, button);
+      pointer("pointerup", 211, 106, button);
+      for (const dt of [0, 0.001, 0.033, 0.25]) update(dt);
+    }
+    n.autoRotate = ref.autoRotate = true;
+    update(0.2);
+    update(0.1);
+    n.enableDamping = ref.enableDamping = false;
+    update(0.01);
+    update(0.02);
+  },
+);
