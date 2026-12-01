@@ -1,9 +1,9 @@
+import { curveTubeGeometry } from "@fourjs/geometry";
 import { Vector3 } from "@fourjs/math";
 import {
   ArcLengthPath,
   cardinalSplineTrajectory,
   ParametricTrajectory,
-  computePathFrames,
   CubicBezierTrajectory,
   LinearTrajectory,
   type Trajectory,
@@ -13,8 +13,6 @@ import {
   scalar,
   segments,
   reserve,
-  Surface,
-  turn,
 } from "./three-primitive-surface.js";
 
 function vector(value: unknown) {
@@ -99,37 +97,10 @@ export function tube(d: RecordData) {
   reserve((rows + 1) * (cols + 1));
   if (!d.path || typeof d.path !== "object")
     throw new TypeError("Missing tube path.");
-  const path = curvePath(d.path as RecordData),
-    frames = computePathFrames(path, rows, closed),
-    out = new Surface();
-  for (let row = 0; row <= rows; row++) {
-    const index = closed && row === rows ? 0 : row,
-      center = path.getPointAt(index / rows),
-      normal = frames.normals[index],
-      binormal = frames.binormals[index];
-    for (let col = 0; col <= cols; col++) {
-      const angle = (turn * col) / cols,
-        n = normal
-          .clone()
-          .scale(-Math.cos(angle))
-          .addScaled(binormal, Math.sin(angle))
-          .normalize();
-      out.vertex(
-        center.x + radius * n.x,
-        center.y + radius * n.y,
-        center.z + radius * n.z,
-        n.x,
-        n.y,
-        n.z,
-        row / rows,
-        col / cols,
-      );
-      if (row < rows && col < cols) {
-        const a = row * (cols + 1) + col,
-          b = a + cols + 1;
-        out.indices.push(a, b, a + 1, b, b + 1, a + 1);
-      }
-    }
-  }
-  return out.finish();
+  return curveTubeGeometry(curvePath(d.path as RecordData), {
+    tubularSegments: rows,
+    radialSegments: cols,
+    radius,
+    closed,
+  });
 }
