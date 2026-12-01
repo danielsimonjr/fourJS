@@ -757,3 +757,10 @@ export {
   shaderIntegerLiteral,
   shaderPackingExpression,
 } from "./shader-packing.js";
+export {
+  VoxelConeTracer,
+  type VoxelConeOptions,
+  type VoxelConeSample,
+  type VoxelIrradianceVolume,
+  type VoxelMipLevel,
+} from "./voxel-irradiance.js";

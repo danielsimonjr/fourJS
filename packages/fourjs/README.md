@@ -312,6 +312,8 @@ returns the mean magnitude across its bins.
 
 Pass `{ animations: [{ clip, nodes: instance.nodes }] }` to `exportMeshSceneGlb` for imported transform clips. For a clip authored against one node, pass `{ clip, target: node }`. Position, rotation and scale support step, linear and authored Hermite keys. Scalar morph tracks targeting the same mesh share a glTF weights channel. Step and linear tracks may have different key times. Hermite tracks use aligned keys and explicit tangents. Event markers and pivot animations require separate representations.
 
+For USDZ intended for Apple Quick Look, pass `quickLookCompatible: true` to `exportMeshSceneUsdz` to compensate transformed texture coordinates. The default writes ordinary USD transforms. Collapsed UV axes keep their finite offset.
+
 The glTF exporters accept `maxTextureSize` to cap embedded PNG width and height independently. Oversized images use nearest texel sampling across the full source. The default retains their original dimensions.
 
 Use `exportMeshSceneGltfAsync` or `exportMeshSceneGlbAsync` when texture or material extension writers need to await resource conversion. The async exporters also await lifecycle callbacks and propagate rejected conversions.
@@ -718,3 +720,5 @@ Use `createMeshesFromMaterialGroups(geometry, materials)` to turn material slots
 Use `createMultiMaterialObject(geometry, materials)` to layer the entire geometry once per material. Its children share the original geometry, so subsequent vertex edits affect every layer.
 
 `createSvgSolidPaintMaterial(entry, "fill" | "stroke")` builds an owned, double-sided unlit material from SVG paint. It uses inherited fill or stroke opacity and the overall opacity with r187's material semantics. Missing fill defaults to black. An absent stroke, `none`, or a paint-server URL returns `undefined`. Gradient fills use `bakeSvgFillTexture()`. Dispose the returned material after use.
+
+WebXR projection layers accept `multiview: true` to share opaque unlit geometry submissions across compatible eye layers on WebGL2. [Driver requirements and fallback behavior](../../docs/guides/three-camera-functions.md#webxr-projection-layer-multiview)

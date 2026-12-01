@@ -731,6 +731,41 @@ export function registerCubeBackgroundTest(): void {
       expect(f.samples).toBe(f.refSamples);
     }
   });
+  test("voxel cone irradiance bakes and lights a native receiver like r187 VXGI", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "light-mapper-page.mjs",
+      "[data-light-mapper='ready']",
+    );
+    const frames = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            lightMapperProbe: (
+              gpu: boolean,
+              voxel: boolean,
+            ) => Promise<
+              {
+                error: number;
+                shaded: number;
+                max: number;
+                samples: number;
+                refSamples: number;
+              }[]
+            >;
+          }
+        ).lightMapperProbe(gpu, true),
+      info.project.name === "webgpu",
+    );
+    for (const f of frames) {
+      expect(f.error, JSON.stringify(frames)).toBeLessThan(0.015);
+      expect(f.shaded, JSON.stringify(frames)).toBeLessThanOrEqual(3);
+      expect(f.max).toBeGreaterThan(0.4);
+      expect(f.samples).toBe(f.refSamples);
+    }
+  });
   test("orthographic physical highlights use parallel view rays on Standard materials", async ({
     page,
   }, info) => {
@@ -1177,6 +1212,20 @@ export function registerCubeBackgroundTest(): void {
         expect(actual).toEqual(expected);
     });
   }
+  test("hyperbolic and inverse hyperbolic functions match r187 across signed inputs", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "shader-mat2-page.ts", "[data-shader-mat2='ready']");
+    for (const mode of ["hyperbolic", "inverse-hyperbolic"] as const) {
+      const frames = await page.evaluate(
+        ({ gpu, mode }) => window.shaderMat2Probe(gpu, mode),
+        { gpu: info.project.name === "webgpu", mode },
+      );
+      for (const { actual, expected } of frames)
+        expect(actual).toEqual(expected);
+      expect(new Set(frames[0].actual).size).toBeGreaterThan(4);
+    }
+  });
   test("four shaping curves match r187 MathUtils across the gain midpoint and sinc peak", async ({
     page,
   }, info) => {

@@ -77,3 +77,20 @@ The GPU fixture compares the center, edge, corner and exterior of square, landsc
 Register `registerGlProjectorLights()` or `registerWebgpuProjectorLights()` before initializing the renderer. Assign a CPU-backed RGBA8 `Texture` to `spot.projectorMap`. Each forward light slot can project its own image, and two lights can borrow the same resource. RGB values modulate direct illumination inside the lens volume. Alpha is ignored. The base image supports nearest and bilinear sampling with clamped edges and decodes sRGB into linear light before filtering. Call `texture.markDirty()` after editing its pixels. For rectangular projectors, the image dimensions supply the default lens aspect. Set an explicit lens to override it.
 
 The native scene serializer accepts the spotlight image through its texture catalog. Three ObjectLoader JSON imports resolve the light’s map UUID through the shared texture table. When writing Three JSON, supply the matching texture and image definitions, and use `lightTexture` if their UUID differs from the native texture ID. [Reference pixels](../../tests/browser/fixtures/projector-page.mjs) · [Scene interchange](../../packages/fourjs/tests/three-object-optics.test.ts)
+
+### Baking indirect illumination from voxels
+
+`VoxelConeTracer` in `@fourjs/render` takes a world-space origin, cubic voxel size, and opacity mip levels. Each level contains four linear floats per voxel in x-fastest order. Opacity RGB stores the X, Y, and Z axis opacities. Optional radiance RGB is premultiplied by its alpha weight. Supply either an isotropic radiance chain or a fine radiance level plus six signed-axis blocks at each coarser level. The tracer borrows these arrays and sees edits on the next query.
+
+```ts
+const tracer = new VoxelConeTracer(volume);
+const mapper = new LightMapper(128, tracer.irradianceSampler(8));
+mapper.addObjects([receiver]);
+mapper.update(4);
+receiver.material.lightMap = mapper.texture;
+receiver.material.lightMapChannel = 1;
+```
+
+The CPU sampler traces cosine-weighted cones and integrates linear irradiance for a UV1 light map. For a single normalized ray, `tracer.trace(origin, direction, { tanHalfAngle, maxDistance, aoDistance })` returns linear radiance, accumulated opacity, and distance-weighted AO. A zero maximum distance traces to the box boundary. Omitting radiance computes occlusion alone.
+
+The comparison renders r187’s cone and irradiance functions on WebGL and WebGPU, checks directional mip lookup, compares progressive RGBA16F atlases, and renders the resulting Standard receivers on both native backends. Scene voxelization, cached secondary bounces and real-time screen-space GI are separate from this prepared-field sampler. [Rendered comparison](../../tests/browser/fixtures/voxel-irradiance-reference.mjs) · [Field and integration tests](../../packages/render/tests/voxel-irradiance.test.ts)

@@ -61,3 +61,76 @@ it.each([true, false])(
     ref.dispose();
   },
 );
+
+it.each([true, false])(
+  "pans the orbit pivot and camera with right/modified drag like r187 (orthographic=%s)",
+  (ortho) => {
+    const win = new EventTarget();
+    vi.stubGlobal("window", Object.assign(win, { devicePixelRatio: 1 }));
+    const surface = Object.assign(new EventTarget(), {
+      style: {},
+      getBoundingClientRect: () => ({
+        left: 22,
+        top: 15,
+        bottom: 215,
+        width: 300,
+        height: 200,
+      }),
+    });
+    const c = ortho
+      ? new OrthographicCamera({
+          left: -3,
+          right: 3,
+          top: 2,
+          bottom: -2,
+          zoom: 1.3,
+        })
+      : new PerspectiveCamera({
+          fieldOfView: Math.PI / 3,
+          aspect: 1.5,
+          zoom: 1.3,
+        });
+    const r = ortho
+      ? new Three.OrthographicCamera(-3, 3, 2, -2)
+      : new Three.PerspectiveCamera(60, 1.5);
+    r.zoom = 1.3;
+    r.updateProjectionMatrix();
+    c.position.set(2, 4, 8);
+    r.position.set(2, 4, 8);
+    const n = new ArcballControls(c, () => [], undefined, surface),
+      ref = new Reference(r, surface);
+    n.enableAnimations = ref.enableAnimations = false;
+    function send(type, x, y, button, ctrlKey) {
+      const event = () =>
+        Object.assign(new Event(type), {
+          clientX: x,
+          clientY: y,
+          button,
+          ctrlKey,
+          pointerType: "mouse",
+          pointerId: 3,
+        });
+      surface.dispatchEvent(event());
+      if (type !== "pointerdown") win.dispatchEvent(event());
+      for (const k of ["x", "y", "z"]) {
+        expect(c.position[k]).toBeCloseTo(r.position[k], 8);
+        expect(n.rig.target[k]).toBeCloseTo(ref._gizmos.position[k], 8);
+      }
+    }
+    for (const [button, ctrl] of [
+      [2, false],
+      [0, true],
+    ]) {
+      send("pointerdown", 142, 112, button, ctrl);
+      send("pointermove", 177, 93, button, ctrl);
+      send("pointermove", 129, 141, button, ctrl);
+      send("pointerup", 129, 141, button, ctrl);
+    }
+    n.enablePan = ref.enablePan = false;
+    send("pointerdown", 142, 112, 2, false);
+    send("pointermove", 159, 118, 2, false);
+    send("pointerup", 159, 118, 2, false);
+    n.dispose();
+    ref.dispose();
+  },
+);
