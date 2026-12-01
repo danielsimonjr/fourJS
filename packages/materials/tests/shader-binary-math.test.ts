@@ -219,3 +219,25 @@ it("validates the scalar predicate used to skip a fold update", () => {
     ),
   ).toThrow(/choose/);
 });
+
+it("accepts scalar predicates and rejects vector logical operands", () => {
+  for (const op of ["and", "or", "xor"] as const) {
+    const b = new ShaderGraphBuilder("screen");
+    const flag = b.uniform("flag", "float");
+    expect(b.typeOf(flag[op](-2))).toBe("float");
+    expect(() => b.typeOf(flag[op]([0, 1]))).toThrow();
+  }
+  const b = new ShaderGraphBuilder("screen");
+  expect(() => b.typeOf(b.vec2(0, 1).not())).toThrow();
+});
+
+it("requires vector operands for both predicate reductions", () => {
+  const b = new ShaderGraphBuilder("screen");
+  expect(() => b.constant(1).any()).toThrow(/vector/);
+  expect(() => b.uniform("matrix", "mat2").all()).toThrow(/vector/);
+  for (const type of ["vec2", "vec3", "vec4"] as const) {
+    const value = b.uniform(type, type);
+    expect(b.typeOf(value.any())).toBe("float");
+    expect(b.typeOf(value.all())).toBe("float");
+  }
+});

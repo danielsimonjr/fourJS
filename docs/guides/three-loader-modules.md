@@ -182,3 +182,13 @@ content node, following r187 GLTFExporter. When position is animated, a parent
 carries the translation track so playback agrees in readers that restore the
 pivot and readers that consume only ordinary glTF transforms. Rotation and
 scale animate the pivot container, and weight tracks target the mesh.
+
+Pass an array of scene containers to `exportMeshSceneGlb` or
+`exportMeshSceneGltf` to write each container's children as a distinct glTF
+scene. Scene order and empty scenes are preserved, and all scenes share a
+resource table. Passing one subtree keeps its root as a glTF node.
+
+Scene-array export retains `metadata.gltfExtras` and includes
+`metadata.gltfExtensions` when `includeCustomExtensions` is enabled.
+Set `defaultScene` to the index a viewer should open, or use `null` to
+preserve a document with no declared default.

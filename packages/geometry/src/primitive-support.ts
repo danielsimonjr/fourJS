@@ -181,7 +181,7 @@ export function writeCap(
   const centre = v;
   v += 1;
 
-  const rimCount = segments + Number(thetaLength < 2 * Math.PI);
+  const rimCount = segments + Number(Math.abs(thetaLength) !== 2 * Math.PI);
   for (let i = 0; i < rimCount; i += 1) {
     const angle = thetaStart + (thetaLength * i) / segments;
     const cos = Math.cos(angle);

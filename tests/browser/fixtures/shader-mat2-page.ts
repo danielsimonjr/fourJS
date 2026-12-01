@@ -36,7 +36,7 @@ import {
 
 async function probe(
   gpu: boolean,
-  runtimeSelect = false,
+  runtimeSelect: boolean | "logical" | "reduction" = false,
   runtimeFold = false,
   earlyExit = false,
   skipIteration = false,
@@ -47,7 +47,8 @@ async function probe(
   await native.initialize({ canvas: document.createElement("canvas") });
   const ref = new THREE.WebGPURenderer({
     canvas: document.createElement("canvas"),
-    forceWebGL: skipIteration ? !gpu : true,
+    forceWebGL:
+      skipIteration || typeof runtimeSelect === "string" ? !gpu : true,
   });
   await ref.init();
   // r187's uniform uploader omits Matrix2Uniform. Assemble the TSL matrix
@@ -79,6 +80,28 @@ async function probe(
       select(x.greaterThan(0.625), float(0.75), float(0.25)),
     );
     mat.fragmentNode = vec4(pick, blue, alpha);
+  }
+  if (runtimeSelect === "logical") {
+    const a = uv().x.lessThan(0.5),
+      b = gate.notEqual(0);
+    mat.fragmentNode = vec4(
+      float(a.and(b)),
+      float(a.or(b)),
+      float(a.xor(b)),
+      float(b.not()),
+    );
+  }
+  if (runtimeSelect === "reduction") {
+    const a = uv().x.lessThan(0.5),
+      b = gate.notEqual(0);
+    const pair = vec2(float(a), float(b));
+    const triple = vec4(pair, 0, 1);
+    mat.fragmentNode = vec4(
+      float(pair.notEqual(vec2(0)).any()),
+      float(pair.notEqual(vec2(0)).all()),
+      float(triple.xyz.notEqual(vec4(0).xyz).all()),
+      float(triple.notEqual(vec4(0)).any()),
+    );
   }
   if (runtimeFold) {
     mat.fragmentNode = Fn(() => {
@@ -160,6 +183,27 @@ async function probe(
           .compare("<=", 0.375)
           .choose(1, x.compare(">", 0.625).choose(0.75, 0.25));
         b.output.color = b.vec4(pick, blue, alpha);
+      }
+      if (runtimeSelect === "logical") {
+        const a = b.uv().swizzle("x").compare("<", 0.5);
+        const flag = b.uniform("gate", "float");
+        b.output.color = b.vec4(
+          a.and(flag),
+          a.or(flag),
+          a.xor(flag),
+          flag.not(),
+        );
+      }
+      if (runtimeSelect === "reduction") {
+        const a = b.uv().swizzle("x").compare("<", 0.5);
+        const pair = b.vec2(a, b.uniform("gate", "float"));
+        const quad = b.vec4(pair, 0, -2);
+        b.output.color = b.vec4(
+          pair.any(),
+          pair.all(),
+          quad.swizzle("xyz").all(),
+          quad.any(),
+        );
       }
       if (runtimeFold) {
         const count = b
