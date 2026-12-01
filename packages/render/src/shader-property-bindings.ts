@@ -1,4 +1,4 @@
-import type { MaterialTexture } from "@fourjs/materials";
+import type { MaterialTexture, ShaderUniformArray } from "@fourjs/materials";
 import type { ShaderDrawContext } from "./shader-draw-hooks.js";
 
 /** Values accepted from live shader properties, including native vectors and matrices. */
@@ -10,6 +10,11 @@ export interface ShaderPropertyBindings {
   readonly uniforms?: Readonly<
     Record<string, (draw: ShaderDrawContext) => ShaderPropertyValue>
   >;
+  /** Fixed-size shader arrays refreshed from flat scalar, vector or matrix components for this object. */
+  readonly arrays?: readonly {
+    readonly array: ShaderUniformArray;
+    readonly read: (draw: ShaderDrawContext) => ArrayLike<number>;
+  }[];
   readonly textures?: Readonly<
     Record<string, (draw: ShaderDrawContext) => MaterialTexture | null>
   >;
@@ -20,6 +25,7 @@ export function createShaderPropertyUpdates(
   bindings: ShaderPropertyBindings,
 ): (draw: ShaderDrawContext) => void {
   const uniforms = Object.entries(bindings.uniforms ?? {});
+  const arrays = bindings.arrays ?? [];
   const textures = Object.entries(bindings.textures ?? {});
   const scratch: number[] = [];
   return (draw) => {
@@ -33,6 +39,7 @@ export function createShaderPropertyUpdates(
         material.setUniform(name, value);
       }
     }
+    for (const { array, read } of arrays) array.set(material, read(draw));
     for (const [name, read] of textures) material.setTexture(name, read(draw));
   };
 }

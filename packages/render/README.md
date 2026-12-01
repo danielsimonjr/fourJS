@@ -429,7 +429,7 @@ Attach callbacks with `setShaderDrawHooks(material, hooks)` on a node material. 
 
 Callbacks receive the renderer, scene, viewport, source object and its ID, and current render item. The item is pooled. Read it during the callback. Pass `null` to detach the material’s callbacks.
 
-Use `createShaderPropertyUpdates` as the object callback to bind live data to a shared material. Each named reader gets the draw context and can read nested application properties, node metadata, renderer settings or material properties. Uniform readers may return a number, a numeric array, or a vector or matrix with `toArray()`. Texture readers can return a texture or `null`.
+Use `createShaderPropertyUpdates` as the object callback to bind live data to a shared material. A `ShaderUniformArray` declared in the graph can read flat per-object components through an `arrays` entry. Each named reader gets the draw context and can read nested application properties, node metadata, renderer settings or material properties. Uniform readers may return a number, a numeric array, or a vector or matrix with `toArray()`. Texture readers can return a texture or `null`.
 
 ```ts
 setShaderDrawHooks(material, {
@@ -439,6 +439,7 @@ setShaderDrawHooks(material, {
       gain: () => settings.lighting.gain,
       offset: ({ object }) => object?.position.x ?? 0,
     },
+    arrays: [{ array: weights, read: ({ object }) => object.metadata.weights }],
     textures: { decal: ({ objectId }) => decals.get(objectId ?? "") ?? null },
   }),
 });
