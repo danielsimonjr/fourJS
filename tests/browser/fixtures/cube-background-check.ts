@@ -78,7 +78,27 @@ export function registerCubeBackgroundTest(): void {
       ).toEqual(frame.expected);
       expect(frame.expected[0]).toBeGreaterThan(0);
     }
-    expect(new Set(frames.map((f) => f.name)).size).toBe(18);
+    expect(new Set(frames.map((f) => f.name)).size).toBe(27);
+    for (const pose of [0, 1]) {
+      const values = Object.fromEntries(
+        frames
+          .filter((frame) => frame.pose === pose)
+          .map((frame) => [frame.name, frame.actual]),
+      );
+      expect(values.positionLocal).not.toEqual(values.positionGeometry);
+      if (pose === 0) {
+        expect(values.positionPrevious).toEqual(values.positionGeometry);
+        expect(values.positionViewDirection.slice(0, 4)).toEqual(
+          values.positionViewDirection.slice(4),
+        );
+      } else {
+        expect(values.positionPrevious).not.toEqual(values.positionGeometry);
+        expect(values.positionViewDirection.slice(0, 4)).not.toEqual(
+          values.positionViewDirection.slice(4),
+        );
+      }
+      expect(values.clipSpace).toEqual(values.modelViewProjection);
+    }
     for (const marker of [
       "modelPosition",
       "modelRadius",
