@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { planeGeometry } from "@fourjs/geometry";
-import { NodeMaterialBuilder } from "@fourjs/materials";
+import { NodeMaterialBuilder, ShaderUniformArray } from "@fourjs/materials";
 import { Vector3 } from "@fourjs/math";
 import {
   Scene,
@@ -22,9 +22,11 @@ import {
 
 it("refreshes live properties by object identity across pooled and interpolated draws", () => {
   const b = new NodeMaterialBuilder();
+  const weights = new ShaderUniformArray("weights", "float", 2);
   b.output.color = b
     .sampler("image")
-    .multiply(b.vec4(b.uniform("color", "vec3"), b.uniform("gain", "float")));
+    .multiply(b.vec4(b.uniform("color", "vec3"), b.uniform("gain", "float")))
+    .multiply(weights.element(b, b.uv().swizzle("x")));
   const m = b.build(),
     g = planeGeometry(),
     image = new Texture({ width: 1, height: 1 });
@@ -40,6 +42,12 @@ it("refreshes live properties by object identity across pooled and interpolated 
   scene.add(a, other);
   const seen: unknown[] = [];
   const update = createShaderPropertyUpdates({
+    arrays: [
+      {
+        array: weights,
+        read: ({ object }) => (object === a ? [0.25, 0.5] : [0.75, 1]),
+      },
+    ],
     uniforms: {
       color: ({ object }) => object!.metadata.color as Vector3 | Float32Array,
       gain: () => 0.5,
@@ -64,6 +72,7 @@ it("refreshes live properties by object identity across pooled and interpolated 
         expect([...m.getUniform("color")]).toEqual(
           index === 0 ? [0.25, 0.5, 1] : [1, 0.5, 0.25],
         );
+        expect(m.getUniform("weights_0")[0]).toBe(index === 0 ? 0.25 : 0.75);
         expect(m.getTexture("image")).toBe(index === 0 ? image : null);
       }
     }
