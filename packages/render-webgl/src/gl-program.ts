@@ -2170,7 +2170,9 @@ export class UnlitProgram extends MeshSurfaceProgram {
   readonly #useVertexColorsLocation: GlUniformLocation;
   #useVertexColors = false;
 
-  /** @internal Initializes uniform locations for a linked native surface variant. */
+  /** Initializes uniform locations for a linked native surface variant.
+   * @internal
+   */
   constructor(
     gl: WebglContext,
     program: GlProgramHandle,
