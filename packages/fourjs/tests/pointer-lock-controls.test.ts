@@ -105,3 +105,31 @@ it("tracks external lock changes, reconnects, and only releases its own surface"
   doc.set(b);
   expect(events).toEqual(["lock", "unlock", "error", "lock", "unlock"]);
 });
+
+it("matches scaled strafing and forward travel on authored ground planes", () => {
+  const c = new PerspectiveCamera(),
+    r = new ReferenceCamera(),
+    n = new PointerLockControls(c),
+    ref = new ReferenceControls(r, null);
+  c.rotation.setFromAxisAngle(new Vector3(0, 0, 1), 0.6);
+  r.rotation.z = 0.6;
+  for (const scale of [2, -0.5, 0, 1.25]) {
+    c.scale.set(scale, 0.8, 3);
+    r.scale.set(scale, 0.8, 3);
+    r.updateMatrix();
+    for (const up of [
+      [0, 0, 1],
+      [1, 0, 0],
+      [0, 1, 0],
+    ] as const) {
+      n.movementUp.set(...up);
+      r.up.set(...up);
+      n.moveRight(-0.75);
+      ref.moveRight(-0.75);
+      n.moveForward(1.3);
+      ref.moveForward(1.3);
+      for (const k of ["x", "y", "z"] as const)
+        expect(c.position[k]).toBeCloseTo(r.position[k], 12);
+    }
+  }
+});
