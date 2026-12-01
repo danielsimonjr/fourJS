@@ -558,6 +558,8 @@ Create a `PlanarSurface` from local XY geometry. Its local +Z normal faces the v
 
 Register the backend’s node-material pipeline, add the surface to the scene, and call `surface.capture(renderer, scene, camera)` immediately before rendering each viewport. Pass a fourth argument containing any additional nodes to exclude. The method returns false when the capture cannot be refreshed. Supply an existing `target` to retain ownership, or set `width` and `height` for an owned HDR target. `surface.dispose()` releases the material and owned target. The source geometry stays caller-owned.
 
+Call `surface.resizeCapture(width, height, resolutionScale)` when the drawing buffer changes. Supply physical pixel dimensions. The capture rounds scaled dimensions to the nearest texel and keeps its texture identity. An owned capture accepts `depthTexture: true` for subsequent depth effects or `samples: 4` for multisampled color. To sample the mirror in another pass, use `surface.target.colorTexture` as the source and enable `sourceDepth` when reading depth.
+
 ### Animated planar water
 
 `WaterSurface` uses the registered WebGL2 or WebGPU node-material pipeline. Create the mesh with
