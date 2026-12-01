@@ -2,7 +2,7 @@
 
 ## Progress on 2026-12-01
 
-The reference is Three.js r187. This snapshot covers features merged into fourJS through `d3439674` (#1276). Equivalent native APIs count when an application can use the functionality. The three export inventories below overlap, and the project has no verified percentage for all r187 functions and features. [Pinned fourJS source](https://github.com/danielsimonjr/fourJS/tree/d3439674c4263978ba6f0a228233264e6cf86e17) · [Three.js r187](https://github.com/mrdoob/three.js/tree/r187)
+The reference is Three.js r187. This snapshot covers features merged into fourJS through `d3439674` (#1276). Equivalent native APIs count when an application can use the functionality. The package entry points re-export many of the same names. The three shader groups below have disjoint sets of directly exported names. The project has no verified percentage for all r187 functions and features. [Pinned fourJS source](https://github.com/danielsimonjr/fourJS/tree/d3439674c4263978ba6f0a228233264e6cf86e17) · [Three.js r187](https://github.com/mrdoob/three.js/tree/r187)
 
 **Specification.** The §120 release audit covers 43 MVP requirements. It records 37 shipped, six shipped at their defined MVP tier and zero staged. The six tiered rows cover layers, debug drawing, 2D primitives, lighting, text and examples. Wider specification requirements, including the §86 performance targets on suitable hardware, have separate evidence. [§120 requirements](SPECIFICATION.md#120-mvp-requirements) · [Item-by-item verdict](AUDIT-120.md#verdict) · [Performance measurements](../benchmarks/README.md)
 
