@@ -124,3 +124,86 @@ it("identifies unsupported image combinations and malformed texture connections"
     load(texturedUnlit.replaceAll("multiply", "add")),
   ).rejects.toThrow(/one image multiplied/);
 });
+
+function vectorGraph(nodes: string) {
+  return (
+    '<materialx version="1.39">' +
+    nodes +
+    '<standard_surface name="surface"><input name="base_color" nodename="result"/></standard_surface>' +
+    '<surfacematerial name="material"><input name="surfaceshader" nodename="surface"/></surfacematerial></materialx>'
+  );
+}
+
+it("evaluates connected vector geometry and scalar or per-channel mix weights", async () => {
+  const cases: [string, number[]][] = [
+    [
+      '<dotproduct name="result"><input name="in1" value="2,-1"/><input name="in2" value="1,3"/></dotproduct>',
+      [-1],
+    ],
+    [
+      '<crossproduct name="result"><input name="in1" value="2,1,0"/><input name="in2" value="1,-3,4"/></crossproduct>',
+      [4, -8, -7],
+    ],
+    [
+      '<magnitude name="result"><input name="in" value="1,2,2,4"/></magnitude>',
+      [5],
+    ],
+    [
+      '<distance name="result"><input name="in1" value="3,1"/><input name="in2" value="0,-3"/></distance>',
+      [5],
+    ],
+    [
+      '<constant name="direction"><input name="value" value="3,4,0"/></constant><normalize name="result"><input name="in" nodename="direction"/></normalize>',
+      [0.6, 0.8, 0],
+    ],
+    [
+      '<normalize name="result"><input name="in" value="0.000001,0"/></normalize>',
+      [0, 0],
+    ],
+    [
+      '<mix name="result" type="color3"><input name="bg" value=".25,.5,1"/><input name="fg" value="1,3,2"/><input name="mix" value="0,0.5,2"/></mix>',
+      [0.25, 1.75, 3],
+    ],
+    [
+      '<mix name="result" type="vector2"><input name="fg" value="4,8"/><input name="mix" value=".25"/></mix>',
+      [1, 2],
+    ],
+    ['<mix name="result" type="color4"/>', [0, 0, 0, 0]],
+    [
+      '<crossproduct name="result"><input name="in2" value="1,2,3"/></crossproduct>',
+      [0, 0, 0],
+    ],
+    ['<distance name="result"><input name="in2" value="3,4"/></distance>', [5]],
+    ['<dotproduct name="result"/>', [0]],
+    ['<normalize name="result" type="vector4"/>', [0, 0, 0, 0]],
+  ];
+  for (const [nodes, expected] of cases) {
+    const {
+      materials: [surface],
+    } = await load(vectorGraph(nodes));
+    expect(surface.inputs.get("base_color"), nodes).toEqual(expected);
+  }
+});
+
+it("validates vector ranks, mix weights and dynamic image connections", async () => {
+  for (const nodes of [
+    '<crossproduct name="result"><input name="in1" value="0,1"/></crossproduct>',
+    '<dotproduct name="result"><input name="in1" value="1,2"/><input name="in2" value="1,2,3"/></dotproduct>',
+    '<magnitude name="result"><input name="in" value="1"/></magnitude>',
+    '<normalize name="result" type="vector3"><input name="in" value="1,2"/></normalize>',
+    '<mix name="result" type="vector3"><input name="mix" value="1,0"/></mix>',
+    '<mix name="result" type="float"><input name="bg" value="1,2"/></mix>',
+    '<mix name="result" type="matrix33"/>',
+  ])
+    await expect(load(vectorGraph(nodes))).rejects.toThrow(/component counts/);
+  const image =
+    '<image name="img"><input name="file" value="map.png"/></image>';
+  await expect(
+    load(
+      vectorGraph(
+        image +
+          '<normalize name="result"><input name="in" nodename="img"/></normalize>',
+      ),
+    ),
+  ).rejects.toThrow(/constant inputs/);
+});

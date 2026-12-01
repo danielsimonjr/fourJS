@@ -9,7 +9,7 @@ Implements the MVP tier of §76–78 in [`docs/SPECIFICATION.md`](../../docs/SPE
 inputs or references to top-level constant nodes.
 Named graph outputs may use interface inputs, constant colors and component-wise
 add, subtract, multiply, divide, power, minimum and maximum operations. Scalar
-operands broadcast across color components.
+operands broadcast across color components. Constant graphs also evaluate vector magnitude, normalization, distance, dot and cross products. The `mix` node blends scalars, vectors or colors with either a shared weight or one weight per component.
 
 MaterialX image nodes retain the resolved image URL, declared color space and
 primary or secondary texture coordinates. A constant factor can tint an image

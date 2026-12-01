@@ -1,3 +1,5 @@
+import { createMaterialXLoader } from "@fourjs/assets";
+import { Texture } from "@fourjs/render";
 import { expect, it } from "vitest";
 import { instantiateMaterialXSurface } from "../src/materialx.js";
 it("maps coat tint, partial transmission, film and emission to native physical parameters", () => {
@@ -38,7 +40,6 @@ it("maps coat tint, partial transmission, film and emission to native physical p
   ).toThrow(/coat/);
 });
 it("loads and maps OpenPBR units, thin-walled absorption and dielectric coat reflectance", async () => {
-  const { createMaterialXLoader } = await import("@fourjs/assets");
   const xml = `<materialx><open_pbr_surface name="glass">
  <input name="transmission_weight" value=".8"/><input name="transmission_depth" value="2"/>
  <input name="geometry_thin_walled" value="true"/><input name="coat_weight" value=".6"/>
@@ -85,8 +86,6 @@ it("keeps glTF mask, blend and opaque behavior distinct and uses metallic defaul
   }
 });
 it("resolves a named image graph to a native texture, constant tint and secondary UV stream", async () => {
-  const { createMaterialXLoader } = await import("@fourjs/assets");
-  const { Texture } = await import("@fourjs/render");
   const xml = `<materialx fileprefix="maps/"><nodegraph name="NG" fileprefix="coat/">
  <texcoord name="uv"><input name="index" value="1"/></texcoord><image name="paint" type="color3" colorspace="srgb_texture">
  <input name="file" type="filename" value="red.png"/><input name="texcoord" nodename="uv"/></image>
@@ -125,7 +124,6 @@ it("resolves a named image graph to a native texture, constant tint and secondar
   tex.dispose();
 });
 it("premultiplies MaterialX unlit emission independently from transmitted background alpha", async () => {
-  const { createMaterialXLoader } = await import("@fourjs/assets");
   const doc = `<materialx><surface_unlit name="u"><input name="opacity" value=".5"/><input name="emission" value="2"/><input name="emission_color" value=".25,.5,.75"/><input name="transmission" value=".75"/><input name="transmission_color" value="1,0,0"/></surface_unlit><surfacematerial name="m"><input name="surfaceshader" nodename="u"/></surfacematerial></materialx>`;
   const {
     materials: [surface],

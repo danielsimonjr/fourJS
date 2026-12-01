@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-01 — MaterialX constant vector graphs
+
+- Evaluate vector geometry and interpolation in constant material graphs.
+
 ### 2026-12-01 — OpenNURBS curves and blocks
 
 - Decode raw 3DM archives, render authored curves as line segments, and expand transformed block references with shared geometry and materials, and instantiate point, directional, spot and rectangular world lights.

@@ -1,3 +1,4 @@
+import { materialXVector } from "./materialx-vector.js";
 import { readMaterialXArchive } from "./materialx-archive.js";
 import { readBoundedBytes } from "./bounded-body.js";
 import { resolveAssetUri } from "./asset-uri.js";
@@ -180,28 +181,43 @@ export function createMaterialXLoader(
             };
             value = node.attrs.type === "float" ? [1] : [1, 1, 1];
           } else {
-            const op = operations.get(node.kind);
-            if (!op) reject("Unsupported MaterialX node " + node.kind + ".");
-            const a = evaluate(node.inputs.get("in1"), scope),
-              b = evaluate(node.inputs.get("in2"), scope);
-            const aImage = imageValues.get(node.inputs.get("in1")!),
-              bImage = imageValues.get(node.inputs.get("in2")!);
-            if (aImage || bImage) {
-              if (node.kind !== "multiply" || (aImage && bImage))
-                reject(
-                  "MaterialX texture factors require one image multiplied by constants.",
-                );
-              image = aImage ?? bImage;
-            }
-            const length = Math.max(a.length, b.length);
-            if (
-              (a.length !== 1 && a.length !== length) ||
-              (b.length !== 1 && b.length !== length)
-            )
-              reject("Incompatible MaterialX component counts.");
-            value = Array.from({ length }, (_, i) =>
-              op(a[a.length === 1 ? 0 : i], b[b.length === 1 ? 0 : i]),
+            const vector = materialXVector(
+              node.kind,
+              node.attrs.type,
+              (name) => {
+                const source = node.inputs.get(name);
+                if (!source) return;
+                const components = evaluate(source, scope);
+                if (imageValues.has(source))
+                  reject("MaterialX vector operators require constant inputs.");
+                return components;
+              },
             );
+            if (vector) value = vector;
+            else {
+              const op = operations.get(node.kind);
+              if (!op) reject("Unsupported MaterialX node " + node.kind + ".");
+              const a = evaluate(node.inputs.get("in1"), scope),
+                b = evaluate(node.inputs.get("in2"), scope);
+              const aImage = imageValues.get(node.inputs.get("in1")!),
+                bImage = imageValues.get(node.inputs.get("in2")!);
+              if (aImage || bImage) {
+                if (node.kind !== "multiply" || (aImage && bImage))
+                  reject(
+                    "MaterialX texture factors require one image multiplied by constants.",
+                  );
+                image = aImage ?? bImage;
+              }
+              const length = Math.max(a.length, b.length);
+              if (
+                (a.length !== 1 && a.length !== length) ||
+                (b.length !== 1 && b.length !== length)
+              )
+                reject("Incompatible MaterialX component counts.");
+              value = Array.from({ length }, (_, i) =>
+                op(a[a.length === 1 ? 0 : i], b[b.length === 1 ? 0 : i]),
+              );
+            }
           }
         } else {
           if (port.value === undefined || !port.value.trim())
