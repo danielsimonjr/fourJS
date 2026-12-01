@@ -164,3 +164,4 @@ export {
   type DepthMaterialOptions,
   type DepthPacking,
 } from "./depth-material.js";
+export { blendShaderColors, type ShaderBlendMode } from "./shader-blend.js";
