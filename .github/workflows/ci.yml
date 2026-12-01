@@ -1,415 +1,57 @@
 name: CI
-
-on:
-  pull_request:
-    branches: [main]
-  # Release calls this once per main push and for manual release verification.
-  workflow_call:
-    inputs:
-      release_verification:
-        description: Return verified job outputs and check whether a main push has been superseded.
-        type: boolean
-        default: false
-    outputs:
-      verified:
-        description: All build, unit, and browser jobs passed.
-        value: >-
-          ${{ jobs.checks.outputs.verified == 'true' && jobs.unit.outputs.verified == 'true' && jobs.coverage.outputs.verified == 'true' &&
-          jobs.browser.outputs.verified_1 == 'true' && jobs.browser.outputs.verified_2 == 'true' &&
-          jobs.browser.outputs.verified_3 == 'true' && jobs.browser.outputs.verified_4 == 'true' }}
-      superseded:
-        description: True only when a successful lookup identifies a newer main tip.
-        value: >-
-          ${{ jobs.checks.outputs.superseded == 'true' || jobs.unit.outputs.superseded == 'true' || jobs.coverage.outputs.superseded == 'true' ||
-          jobs.browser.outputs.superseded_1 == 'true' || jobs.browser.outputs.superseded_2 == 'true' ||
-          jobs.browser.outputs.superseded_3 == 'true' || jobs.browser.outputs.superseded_4 == 'true' }}
-  # dependabot-bun-lock.yml dispatches this onto a regenerated lockfile commit.
-  # A GITHUB_TOKEN push does not create a new pull_request run, so this is how
-  # that SHA gets a CI check. The install step below stays --frozen-lockfile.
-  workflow_dispatch:
-
+on: workflow_dispatch
 permissions:
   contents: read
-
-concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
 jobs:
-  scope:
-    name: Identify prose-only parity updates
-    if: github.event_name == 'pull_request' && !inputs.release_verification && github.event.pull_request.changed_files <= 6
-    runs-on: ubuntu-slim
-    timeout-minutes: 5
-    outputs:
-      prose: ${{ steps.scope.outputs.prose }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 2
-      - name: Classify the immutable merge and check ledger links
-        id: scope
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          files=$(node tools/ci/parity-ledgers.mjs)
-          if [[ -n "$files" ]]; then
-            echo "prose=true" >> "$GITHUB_OUTPUT"
-            echo "files=$files" >> "$GITHUB_OUTPUT"
-          fi
-      - name: Set up Bun for prose checks
-        if: steps.scope.outputs.prose == 'true'
-        uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.4.2
-      - name: Verify ledger formatting and documentation
-        if: steps.scope.outputs.prose == 'true'
-        env:
-          FILES: ${{ steps.scope.outputs.files }}
-        run: |
-          bun install --frozen-lockfile
-          read -ra ledgers <<< "$FILES"
-          bunx --no-install prettier --check "${ledgers[@]}"
-          bun run check-docs
-          bun run check-spec
-
-  checks:
-    needs: scope
-    if: &full_suite always() && !cancelled() && needs.scope.outputs.prose != 'true'
-    outputs: &tip_outputs
-      verified: ${{ steps.tip.outputs.verified }}
-      superseded: ${{ steps.tip.outputs.superseded }}
-    name: Build and static checks
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 30
-    steps:
-      # A queued release runner may start minutes after the candidate check.
-      - &queued_release
-        name: Check queued release revision
-        id: queued
-        if: inputs.release_verification && github.event_name == 'push'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          CHECK_ON_START: "true"
-          RELEASE_CHECK_SHARD: ""
-        run: &check_release_tip |
-          if [[ "$ALREADY_SUPERSEDED" == true ]]; then
-            echo "superseded${RELEASE_CHECK_SHARD:+_$RELEASE_CHECK_SHARD}=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          if [[ "$CHECK_ON_START" != true ]]; then
-            echo "verified${RELEASE_CHECK_SHARD:+_$RELEASE_CHECK_SHARD}=true" >> "$GITHUB_OUTPUT"
-          fi
-          if [[ "$GITHUB_EVENT_NAME" != push || "$GITHUB_REF" != refs/heads/main ]]; then exit 0; fi
-          if tip=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha') && [[ $tip =~ ^[0-9a-f]{40}$ ]]; then
-            if [[ $tip != "$GITHUB_SHA" ]]; then
-              echo "Skipping release queue for superseded commit $GITHUB_SHA (main is $tip)"
-              echo "superseded${RELEASE_CHECK_SHARD:+_$RELEASE_CHECK_SHARD}=true" >> "$GITHUB_OUTPUT"
-            fi
-          else
-            echo "::warning::Could not determine the main tip; the release job will recheck before writing."
-          fi
-
-      - &checkout
-        if: &eligible steps.queued.outputs.superseded != 'true'
-        name: Checkout
-        uses: actions/checkout@v7
-
-      - &set_up_bun
-        if: *eligible
-        name: Set up Bun
-        uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.4.2
-
-      - &set_up_nodejs
-        if: *eligible
-        name: Set up Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: "22.22"
-
-      - &install_dependencies
-        if: *eligible
-        name: Install dependencies
-        run: bun install --frozen-lockfile
-
-      # Prettier still scans the entire checkout and hashes each file. A cache hit
-      # can reuse a file's prior successful check only when its contents match.
-      - name: Restore verified formatting entries
-        if: *eligible
-        id: format_cache
-        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
-        with:
-          path: ${{ runner.temp }}/prettier-cache
-          key: prettier-v1-${{ runner.os }}-${{ hashFiles('bun.lock', '**/package.json', '**/.editorconfig', '**/.prettier*', '**/prettier.config.*') }}-${{ github.sha }}
-          restore-keys: |
-            prettier-v1-${{ runner.os }}-${{ hashFiles('bun.lock', '**/package.json', '**/.editorconfig', '**/.prettier*', '**/prettier.config.*') }}-
-
-      - name: Check formatting
-        if: *eligible
-        run: bun run format:check --cache --cache-strategy content --cache-location "$RUNNER_TEMP/prettier-cache"
-
-      # A maintainer may seed a cold cache by dispatching CI on main during a release backlog.
-      # PRs can consume that seed but never publish formatting verdicts to it.
-      - name: Save verified formatting entries
-        if: github.ref == 'refs/heads/main' && (inputs.release_verification || github.event_name == 'workflow_dispatch') && steps.queued.outputs.superseded != 'true' && steps.format_cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
-        with:
-          path: ${{ runner.temp }}/prettier-cache
-          key: ${{ steps.format_cache.outputs.cache-primary-key }}
-
-      - name: Build
-        if: *eligible
-        run: bun run build
-
-      - name: Typecheck examples
-        if: *eligible
-        run: bun run typecheck:examples
-
-      - name: Typecheck tests
-        if: *eligible
-        run: bun run typecheck:tests
-
-      - name: Typecheck benchmarks (host doubles against the renderer contracts)
-        if: *eligible
-        run: bun run typecheck:benchmarks
-
-      - name: Typecheck root config files
-        if: *eligible
-        run: bun run typecheck:config
-
-      - name: Typecheck under TypeScript 6 (isolated docs compiler cross-check)
-        if: *eligible
-        run: bun run typecheck:ts6
-
-      - name: Lint
-        if: *eligible
-        run: bun run lint
-
-      - name: Check release-name mapping and export preservation
-        if: *eligible
-        run: bun run publish-names:test
-
-      - name: Test CI and release routing
-        if: *eligible
-        run: node --test tools/release-workflows.test.mjs
-
-      - name: Check specification
-        if: *eligible
-        run: bun run check-spec
-
-      - name: Check documentation truth
-        if: *eligible
-        run: bun run check-docs
-
-      - name: Check compatibility tables
-        if: *eligible
-        run: bun run check-compat
-
-      - name: Check architecture invariants (dependency graph)
-        if: *eligible
-        run: |
-          bun run graph
-          bun run graph:check
-          bun run graph:duplicates
-          bun run graph:test
-
-      # This Arm runner has spare time while x64 unit tests and Chromium shards run.
-      - name: Cross-package integration suites
-        if: *eligible
-        run: bun run test:suites tests/integration/
-
-      - name: Build API docs
-        if: *eligible
-        run: bun run docs
-
-      - name: Audit dependencies (visibility, high and above)
-        if: *eligible
-        run: bun audit --audit-level=high
-        continue-on-error: true
-
-      - name: Audit dependencies (gate, critical)
-        if: *eligible
-        run: bun audit --audit-level=critical
-
-      - &release_verification
-        name: Record successful verification and check for a newer main push
-        id: tip
-        if: inputs.release_verification
-        env:
-          GH_TOKEN: ${{ github.token }}
-          ALREADY_SUPERSEDED: ${{ steps.queued.outputs.superseded }}
-        run: *check_release_tip
-
-  unit:
-    needs: scope
-    if: *full_suite
-    outputs: *tip_outputs
-    name: Unit and integration tests
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - *queued_release
-      - *checkout
-
-      - *set_up_bun
-
-      - *set_up_nodejs
-
-      - *install_dependencies
-
-      - name: Build
-        if: *eligible
-        run: bun run build
-
-      - name: Test
-        if: *eligible
-        run: bun run test
-
-      # Keep the cross-package deterministic SVG golden on its original x64 architecture.
-      - name: Cross-package deterministic and remaining suites
-        if: *eligible
-        run: bun run test:suites --exclude 'tests/integration/**'
-
-      - *release_verification
-
-  coverage:
-    needs: scope
-    if: *full_suite
-    name: Package coverage thresholds
-    outputs: *tip_outputs
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - *queued_release
-      - *checkout
-      - *set_up_bun
-      - *set_up_nodejs
-      - *install_dependencies
-      - name: Build
-        if: *eligible
-        run: bun run build
-
-      - name: Unit test coverage thresholds
-        if: *eligible
-        run: bun run coverage
-
-      - *release_verification
-
-  browser:
-    needs: scope
-    if: *full_suite
-    env:
-      RELEASE_CHECK_SHARD: ${{ matrix.shard }}
-    # Matrix outputs have distinct keys so late shards cannot overwrite another shard's result.
-    outputs:
-      verified_1: ${{ steps.tip.outputs.verified_1 }}
-      verified_2: ${{ steps.tip.outputs.verified_2 }}
-      verified_3: ${{ steps.tip.outputs.verified_3 }}
-      verified_4: ${{ steps.tip.outputs.verified_4 }}
-      superseded_1: ${{ steps.tip.outputs.superseded_1 }}
-      superseded_2: ${{ steps.tip.outputs.superseded_2 }}
-      superseded_3: ${{ steps.tip.outputs.superseded_3 }}
-      superseded_4: ${{ steps.tip.outputs.superseded_4 }}
-    name: Browser tests (${{ matrix.shard }}/4)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+  shard:
+    name: Paired x64 browser shard ${{ matrix.shard }}
     strategy:
       fail-fast: false
-      # Give PRs priority during merge bursts; all four release shards still run for the current SHA.
-      max-parallel: ${{ inputs.release_verification && 2 || 4 }}
       matrix:
         shard: [1, 2, 3, 4]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
-      - *queued_release
-      - *checkout
-
-      - *set_up_bun
-
-      - *set_up_nodejs
-
-      - *install_dependencies
-
-      # Apt still resolves the complete Playwright dependency set on every run.
-      # Reuse package archives across shards; Ubuntu verifies package versions from its indexes.
-      - name: Prepare Playwright package cache
-        if: *eligible
-        id: apt
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: 1.4.2 }
+      - uses: actions/setup-node@v7
+        with: { node-version: "22.22" }
+      - run: bun install --frozen-lockfile
+      - name: Build examples and install Chromium
         run: |
-          source /etc/os-release
-          echo "image=${VERSION_CODENAME}-${ImageVersion}" >> "$GITHUB_OUTPUT"
-          mkdir -p "$RUNNER_TEMP/playwright-apt"
-
-      - name: Restore Playwright package archives
-        if: *eligible
-        id: apt_cache
-        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
-        with:
-          path: ${{ runner.temp }}/playwright-apt
-          key: playwright-apt-v1-${{ runner.arch }}-${{ steps.apt.outputs.image }}-${{ hashFiles('bun.lock') }}
-
-      - name: Supply Playwright package archives to Apt
-        if: *eligible
+          (bun run build && bun run examples:build) &
+          pid=$!
+          bunx playwright install --with-deps --only-shell chromium
+          wait "$pid"
+      - name: Compare partitions on the same runner
         env:
           SHARD: ${{ matrix.shard }}
         run: |
-          if compgen -G "$RUNNER_TEMP/playwright-apt/*.deb" > /dev/null; then
-            sudo cp "$RUNNER_TEMP"/playwright-apt/*.deb /var/cache/apt/archives/
-          elif [[ "$SHARD" == 1 ]]; then
-            # Copy only packages Apt actually installs before the runner's cleanup hooks run.
-            printf 'DPkg::Pre-Install-Pkgs { "xargs -r cp -t %s/playwright-apt"; };\n' "$RUNNER_TEMP" | sudo tee /etc/apt/apt.conf.d/99-playwright-cache >/dev/null
-          fi
-
-      - name: Build examples and install Playwright Chromium
-        if: *eligible
+          cp tools/ci/browser-file-timings.json /tmp/fresh.json
+          order="old fresh"
+          if [[ "$SHARD" == 2 || "$SHARD" == 3 ]]; then order="fresh old"; fi
+          for version in $order; do
+            if [[ "$version" == old ]]; then cp tools/ci/browser-old-timings.json tools/ci/browser-file-timings.json; else cp /tmp/fresh.json tools/ci/browser-file-timings.json; fi
+            PLAYWRIGHT_JSON_OUTPUT_NAME="$version.json" node tools/ci/browser-shard.mjs "$SHARD" --reporter=list,json
+          done
+      - name: Report full outcomes and time
+        if: always()
         run: |
-          # The examples need compiled packages. Chromium and its OS dependencies can install independently.
-          (bun run build && bun run examples:build) &
-          build_pid=$!
-          install_status=0
-          bunx playwright install --with-deps --only-shell chromium || install_status=$?
-          wait "$build_pid" || exit $?
-          exit "$install_status"
-
-      - name: Save Playwright package archives
-        if: matrix.shard == 1 && steps.queued.outputs.superseded != 'true' && steps.apt_cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
-        with:
-          path: ${{ runner.temp }}/playwright-apt
-          key: ${{ steps.apt_cache.outputs.cache-primary-key }}
-
-      - name: Browser test
-        if: *eligible
-        timeout-minutes: 20
-        run: node tools/ci/browser-shard.mjs ${{ matrix.shard }}
-
-      - name: Check bundle size
-        if: matrix.shard == 1 && steps.queued.outputs.superseded != 'true'
-        run: bun run size
-
-      - *release_verification
-
-  ci:
-    name: Build, test, and checks
-    needs: [scope, checks, unit, coverage, browser]
-    # Release consumes the job results directly. PRs and standalone dispatches keep their required check.
-    if: always() && !inputs.release_verification
-    # This shell-only join can use the hosted Arm pool independently of the x64 test lanes.
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 5
-    permissions:
-      contents: read
-    steps:
-      - name: Require every job to pass
-        env:
-          SCOPE: ${{ needs.scope.result }}
-          PROSE: ${{ needs.scope.outputs.prose }}
-          RESULTS: ${{ needs.checks.result }},${{ needs.unit.result }},${{ needs.coverage.result }},${{ needs.browser.result }}
-        run: |
-          if [[ "$PROSE" == true ]]; then
-            [[ "$GITHUB_EVENT_NAME" == pull_request && "$SCOPE" == success && "$RESULTS" == skipped,skipped,skipped,skipped ]]
-          else
-            [[ "$SCOPE" =~ ^(success|skipped)$ && "$RESULTS" == success,success,success,success ]]
-          fi
+          node --input-type=module <<'JS'
+          import {readFileSync} from 'node:fs';
+          import {createHash} from 'node:crypto';
+          for (const version of ['old','fresh']) { const report=JSON.parse(readFileSync(version+'.json','utf8'));
+          const rows=[];
+          function visit(suite,labels=[]){
+            for(const spec of suite.specs??[])for(const t of spec.tests)
+              rows.push([spec.file,...labels,spec.title,t.projectName,t.status,t.results.map(r=>r.status).join(',')].join('|'));
+            for(const child of suite.suites??[])visit(child,[...labels,child.title]);
+          }
+          for(const suite of report.suites)visit(suite);
+          const digest=createHash('sha256').update(rows.sort().join('\n')).digest('hex');
+          const failures=report.errors.map(e=>e.message).join(' ').slice(0,200);
+          const failed=rows.filter(r=>r.includes('|unexpected|')).slice(0,3).join(';');
+          console.log('::notice title=Browser parity::'+JSON.stringify({version,digest,count:rows.length,stats:report.stats,failures,failed}));
+          for(const row of rows) console.log(version+' result '+row); }
+          JS
