@@ -744,3 +744,5 @@ export {
   validateAttachmentClear,
   type AttachmentClear,
 } from "./clear-attachments.js";
+
+export { Fog, FogExp2 } from "./fog-values.js";
