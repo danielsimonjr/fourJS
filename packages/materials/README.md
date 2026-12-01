@@ -124,6 +124,9 @@ Set `StandardMaterial.diffuseRoughness` from 0 to 1 to control EON diffuse refle
 Triangle materials select the authored `"front"`, `"back"` or `"double"` side. The default is `"front"`. A reflected mesh transform preserves the authored front winding. Lit and standard materials shade the visible back using its outward-facing normal. Shadow casters default to the opposite side of a single-sided material. To make a thin plane cast from either light direction, set `material.shadowSide = "double"`. Double-sided transparent triangles blend their back faces before their front faces. Set `forceSinglePass: true` to draw both faces together, for example on flat foliage.
 
 For coplanar decals, set `polygonOffset: { factor: 0, units: -4 }` on the overlay material. A negative bias pulls a triangle toward the camera in forward and reversed depth. The slope factor scales with fragment depth slope, and the integer units apply a constant offset. Set the property to `undefined` to remove it.
+
+Use `countOneBits()`, `countLeadingZeros()`, and `countTrailingZeros()` on signed or unsigned integer expressions. Each lane returns a 32-bit integer with the original signedness. Both zero-count functions return 32 for a zero lane. Use `builder.integer("ivec3", [-1, 0, 4])` for exact constants or `builder.packed("toIvec3", value)` to convert a runtime vector.
+
 Use `builder.mix(a, b, weight)` to interpolate scalar or vector endpoints. A vector endpoint or weight sets the output width, and scalar endpoints broadcast to every lane.
 
 Numeric shader expressions support `square()`, `cube()`, `fourthPower()`, signed `cbrt()`, `reciprocal()`, `inverseSqrt()`, `oneMinus()` and componentwise `difference(other)`. Use `lengthSq()` for a scalar or vector’s squared magnitude.
