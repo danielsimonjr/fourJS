@@ -251,6 +251,8 @@ export interface GpuComputePassEncoder {
   setBindGroup(index: number, bindGroup: GpuBindGroup): void;
   /** Dispatches a workgroup grid. A zero count is a defined no-op. */
   dispatchWorkgroups(x: number, y?: number, z?: number): void;
+  /** Reads the X, Y and Z counts from GPU storage in command order. */
+  dispatchWorkgroupsIndirect(buffer: GpuBuffer, byteOffset: number): void;
   /** Closes the pass. Every `beginComputePass` owes exactly one of these. */
   end(): void;
 }
