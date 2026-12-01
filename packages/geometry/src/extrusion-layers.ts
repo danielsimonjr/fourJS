@@ -79,7 +79,7 @@ function cornerMoves(ring: readonly Point2D[]): Point2D[] {
         "Bevel contours cannot reverse along the same edge.",
       );
     // Intersection of the two offset lines, limited to sqrt(2) at sharp joins.
-    const scale = Math.min(2 / (length * length), Math.SQRT2 / length);
+    const scale = Math.min(2 / (x * x + y * y), Math.SQRT2 / length);
     return { x: x * scale, y: y * scale };
   });
 }
