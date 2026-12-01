@@ -144,6 +144,7 @@ import {
   type ShaderNode,
   type ShaderUniformReflection,
   type ShaderValueType,
+  type ShaderFloatType,
 } from "@fourjs/render";
 
 import {
@@ -307,11 +308,7 @@ const WGSL_TYPES: Readonly<Record<ShaderValueType, string>> = {
 };
 
 /** `vec4` lanes each uniform type occupies — the all-`vec4` transport rule. */
-const UNIFORM_SLOT_COUNTS: Readonly<Record<ShaderValueType, number>> = {
-  int: 1,
-  uint: 1,
-  ivec4: 1,
-  uvec4: 1,
+const UNIFORM_SLOT_COUNTS: Readonly<Record<ShaderFloatType, number>> = {
   float: 1,
   vec2: 1,
   vec3: 1,

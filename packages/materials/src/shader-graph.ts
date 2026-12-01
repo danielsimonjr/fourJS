@@ -221,7 +221,7 @@ export type ShaderNode =
     }
   | {
       readonly kind: "uniform";
-      readonly type: ShaderValueType;
+      readonly type: ShaderFloatType;
       readonly name: string;
     }
   | {
@@ -417,7 +417,7 @@ export interface ShaderGraph {
 /** One uniform a compiled shader exposes (§60 "reflection metadata"). */
 export interface ShaderUniformReflection {
   readonly name: string;
-  readonly type: ShaderValueType;
+  readonly type: ShaderFloatType;
 }
 
 /** One sampler a compiled shader exposes (§60 "textures and samplers"). */

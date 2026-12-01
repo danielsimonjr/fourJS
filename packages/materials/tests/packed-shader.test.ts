@@ -40,6 +40,7 @@ it("rejects integer widths, wrong signedness, implicit float inputs and conflict
   );
   expect(bad((b) => b.packed("packHalf2x16", 0, 0))).toThrow(/operand count/);
   expect(bad((b) => b.integer("uint", 1).transpose())).toThrow(/matrix/);
+  // @ts-expect-error Also reject untyped JSON or JavaScript at runtime.
   expect(bad((b) => b.uniform("word", "uint"))).toThrow(/integer uniforms/);
   expect(
     bad((b) =>

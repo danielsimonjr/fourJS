@@ -3,9 +3,7 @@ import { loadProbe } from "./cube-background-check.js";
 
 declare global {
   interface Window {
-    packedWords(
-      gpu: boolean,
-    ): Promise<
+    packedWords(gpu: boolean): Promise<
       {
         name: string;
         actual: number[];

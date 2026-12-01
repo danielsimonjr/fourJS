@@ -31,6 +31,7 @@ import {
   type ShaderBinaryOp,
   type ShaderPackedOp,
   type ShaderIntegerType,
+  type ShaderFloatType,
   type ShaderComparisonOp,
   type ShaderTernaryOp,
   type ShaderDomain,
@@ -607,7 +608,7 @@ export class ShaderGraphBuilder {
    * value lives on each `NodeMaterial` (`setUniform`) or, for a screen graph,
    * on the §70 pass (`GraphEffect.uniforms`).
    */
-  uniform(name: string, type: ShaderValueType): ShaderExpression {
+  uniform(name: string, type: ShaderFloatType): ShaderExpression {
     return this.push({ kind: "uniform", type, name });
   }
 
