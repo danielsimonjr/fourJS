@@ -19,6 +19,7 @@ import {
   Renderable,
   RenderTarget,
   setShaderAttributeReferences,
+  Texture,
   createRenderStatistics,
   MAX_LIGHT_SLOTS,
   SHADER_LIGHT_SLOTS,
@@ -453,8 +454,8 @@ interface StoreHarness {
   readonly pass: GpuRenderPassEncoder;
 }
 
-function createStore(): StoreHarness {
-  const gpu = createRecordingGpu();
+function createStore(features?: readonly string[]): StoreHarness {
+  const gpu = createRecordingGpu({ features });
   const device = gpu.device;
   if (device === null) {
     throw new Error("the recording device double is always present");
@@ -1151,6 +1152,48 @@ describe("WgpuNodePipelineStore — programs and the frame buffer", () => {
     );
   });
 
+  it.each([false, true])(
+    "uses an unfilterable layout for float32 shader reads with device filtering=%s",
+    (filterable) => {
+      const { gpu, store, pass } = createStore(
+        filterable ? ["float32-filterable"] : [],
+      );
+      const texture = new Texture({
+        width: 1,
+        height: 1,
+        format: "rgba32float",
+        data: Float32Array.of(1.00001, 2, 3, 1),
+      });
+      const material = new TestNodeMaterial(texturedGraph());
+      material.textures.set("map", texture);
+      const item = nodeItem(texturedTriangle(), material);
+      const draw = () => {
+        store.beginFrame([item], 1);
+        gpu.reset();
+        store.draw(pass, item as never, frameState());
+        return gpu.countOf("pass.draw");
+      };
+      expect(draw()).toBe(filterable ? 1 : 0);
+      material.graph = {
+        domain: "surface",
+        nodes: [
+          { kind: "constant", type: "vec2", value: [0, 0] },
+          { kind: "constant", type: "float", value: [0] },
+          { kind: "texture", load: true, name: "map", uv: 0, level: 1 },
+        ],
+        color: 2,
+      };
+      expect(emitShaderGraphWgsl(material.graph).sampleTypes).toEqual([
+        "unfilterable-float",
+      ]);
+      expect(draw()).toBe(1);
+      texture.source = { ...texture.source, mipmaps: true };
+      expect(draw()).toBe(filterable ? 1 : 0);
+      texture.dispose();
+      expect(draw()).toBe(0);
+      store.dispose();
+    },
+  );
   it("rebuilds a material's texture group when its graph changes count", () => {
     const { gpu, store, pass } = createStore();
     const material = new TestNodeMaterial(texturedGraph());

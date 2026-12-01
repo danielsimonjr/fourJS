@@ -2,9 +2,12 @@ import { readFileSync } from "node:fs";
 import rhino3dm from "rhino3dm";
 import { createRhinoLoader } from "@fourjs/assets";
 import { StandardMaterial, UnlitMaterial } from "@fourjs/materials";
-import { Group } from "@fourjs/scene";
+import { Group, resolveWorldTransforms } from "@fourjs/scene";
+import { rhinoSceneFixture } from "../../assets/tests/rhino-scene-fixture.js";
 import { expect, it } from "vitest";
 import { instantiateRhino } from "../src/rhino.js";
+
+const codec = await rhino3dm();
 
 it("builds native point and surface draws from an actual 3DM and releases them", async () => {
   const bytes = Uint8Array.from(
@@ -12,7 +15,7 @@ it("builds native point and surface draws from an actual 3DM and releases them",
       new URL("../../assets/tests/fixtures/rhino/cached.3dm", import.meta.url),
     ),
   ).buffer;
-  const asset = await createRhinoLoader(await rhino3dm()).load(
+  const asset = await createRhinoLoader(codec).load(
     new Response(bytes),
     "scene.3dm",
   );
@@ -26,11 +29,14 @@ it("builds native point and surface draws from an actual 3DM and releases them",
     "triangles",
     "triangles",
     "points",
+    "lines",
   ]);
   expect(instance.meshes[0].material).toBeInstanceOf(StandardMaterial);
   expect(instance.meshes[1].material).toBeInstanceOf(UnlitMaterial);
   expect(instance.meshes[1].material.vertexColors).toBe(true);
   expect(instance.meshes[4].material.vertexColors).toBe(false);
+  expect(instance.meshes[5].material).toBeInstanceOf(UnlitMaterial);
+  expect(instance.meshes[5].geometry.indices).toEqual(Uint32Array.of(0, 1));
   expect(instance.meshes[2].geometry.indices).toEqual(
     instance.meshes[0].geometry.indices,
   );
@@ -70,4 +76,94 @@ it("honors object and ancestor layer visibility and gives unlayered objects a ro
   expect(instance.scene.children[1].name).toBe("object");
   expect(instance.meshes[0].geometry.normals).toHaveLength(9);
   instance.dispose();
+});
+
+it("retains native shear and nested block placements while sharing and releasing their draw resources", async () => {
+  const { bytes } = await rhinoSceneFixture(codec),
+    asset = createRhinoLoader(codec).parse(bytes);
+  const [west, east] = asset.objects.slice(-2);
+  const block = {
+    ...west,
+    name: "Assembly",
+    instance: {
+      definitionId: "nested",
+      transform: [1, 0, 0, 0, 0.5, 1, 0, 0, 0, 0, 1, 0, 1, 0, 2, 1],
+    },
+  };
+  const definitions = new Map(asset.definitions);
+  definitions.set("nested", [west, east]);
+  const model = { ...asset, objects: [block], definitions };
+  const scene = instantiateRhino(model);
+  resolveWorldTransforms(scene.scene);
+  expect(
+    scene.meshes.map((mesh) => [
+      ...mesh.transform.worldMatrix.elements.slice(12, 15),
+    ]),
+  ).toEqual([
+    [0, 2, 3],
+    [5, 2, 6],
+  ]);
+  expect(scene.meshes[0].geometry).toBe(scene.meshes[1].geometry);
+  expect(scene.meshes[0].material).toBe(scene.meshes[1].material);
+  scene.dispose();
+  expect(scene.meshes[0].geometry.disposed).toBe(true);
+  expect(() => instantiateRhino(model, { maximumBlockObjects: 2 })).toThrow(
+    /maximumBlockObjects/,
+  );
+  expect(() => instantiateRhino(model, { maximumBlockObjects: -1 })).toThrow(
+    /maximumBlockObjects/,
+  );
+  definitions.set("nested", [block]);
+  expect(() => instantiateRhino(model)).toThrow(/Cyclic/);
+});
+
+it("preserves spot falloff and arbitrary rectangular axes inside a placed block", async () => {
+  const { bytes } = await rhinoSceneFixture(codec, true);
+  const asset = createRhinoLoader(codec).parse(bytes);
+  const spot = asset.objects.find((object) => object.light?.type === "spot")!;
+  const area = asset.objects.find(
+    (object) => object.light?.type === "rectangular",
+  )!;
+  if (area.light?.type !== "rectangular")
+    throw new Error("Missing rectangular light");
+  const rotated = {
+    ...area,
+    light: {
+      ...area.light,
+      enabled: false,
+      position: [0, 0, 0] as const,
+      width: [2, 2, 0] as const,
+      length: [0, 0, 4] as const,
+      direction: [2, -2, 0] as const,
+    },
+  };
+  const placement = asset.objects.find((object) => object.instance)!;
+  const model = instantiateRhino({
+    ...asset,
+    objects: [placement],
+    definitions: new Map([[placement.instance!.definitionId, [spot, rotated]]]),
+  });
+  try {
+    resolveWorldTransforms(model.scene);
+    const [cone, rectangle] = model.lights;
+    if (!("outerConeAngle" in cone) || !("width" in rectangle))
+      throw new Error("Missing native lights");
+    expect(cone.outerConeAngle).toBeCloseTo(0.45);
+    expect(cone.innerConeAngle).toBeCloseTo(0.18);
+    expect(cone.shadow.normalBias).toBe(0.1);
+    const beam = cone.transform.worldMatrix.elements.slice(8, 11);
+    expect(-beam[0]).toBeCloseTo(0);
+    expect(-beam[1]).toBeCloseTo(-1);
+    expect(-beam[2]).toBeCloseTo(0);
+    expect(rectangle.visible).toBe(false);
+    expect(rectangle.width).toBeCloseTo(Math.sqrt(8));
+    expect(rectangle.height).toBe(4);
+    const m = rectangle.transform.worldMatrix.elements;
+    expect([...m.slice(12, 15)]).toEqual([-1, 3, 3]);
+    expect(-m[8]).toBeCloseTo(Math.SQRT1_2);
+    expect(-m[9]).toBeCloseTo(-Math.SQRT1_2);
+    expect(-m[10]).toBeCloseTo(0);
+  } finally {
+    model.dispose();
+  }
 });

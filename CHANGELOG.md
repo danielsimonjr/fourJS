@@ -8,6 +8,14 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-01 — OpenNURBS curves and blocks
+
+- Decode raw 3DM archives, render authored curves as line segments, and expand transformed block references with shared geometry and materials, and instantiate point, directional, spot and rectangular world lights.
+
+### 2026-12-01 — Float32 HDR texture sampling
+
+- Both native backends upload linear 2D RGBA32F data, including Ultra HDR float32 output and rectangular updates. WebGPU exact shader texel loads also work without float32 filtering.
+
 ### 2026-12-01 — Ultra HDR gain maps
 
 - Decode ISO and Adobe gain-map JPEGs directly from memory to full-precision linear RGBA samples or packed binary16 texture data.
