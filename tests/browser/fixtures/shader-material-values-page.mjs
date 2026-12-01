@@ -75,6 +75,9 @@ import {
 const groups = [
   [
     ["color", materialColor, 3],
+    ["colorChannels", vec4(materialColor).a],
+    ["emissiveChannels", vec4(materialEmissive).a],
+    ["opacityChannels", vec4(materialOpacity).yzw, 3],
     ["opacity", materialOpacity],
     ["alphaTest", materialAlphaTest],
     ["emissive", materialEmissive, 3],
@@ -324,12 +327,18 @@ export async function materialValues(gpu) {
                   : name,
           ),
           refNode = reference ?? new T.MaterialNode("roughness");
+        const value =
+          name === "opacityChannels"
+            ? expr.swizzle("yzw")
+            : name.endsWith("Channels")
+              ? expr.swizzle("w")
+              : expr;
         const rgb =
           width === 3
-            ? expr
+            ? value
             : width === 2
-              ? b.vec3(expr, 0)
-              : b.vec3(expr, expr, expr);
+              ? b.vec3(value, 0)
+              : b.vec3(value, value, value);
         const rr =
           width === 3
             ? vec3(refNode)

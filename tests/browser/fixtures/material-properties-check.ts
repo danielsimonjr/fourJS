@@ -27,7 +27,7 @@ export function registerMaterialPropertiesTest(): void {
         ).materialValues(gpu),
       info.project.name === "webgpu",
     );
-    expect(rows).toHaveLength(180);
+    expect(rows).toHaveLength(192);
     for (const row of rows) {
       expect(row.actual, row.name + " phase " + row.phase).toEqual(
         row.expected,
@@ -36,6 +36,9 @@ export function registerMaterialPropertiesTest(): void {
     }
     for (const name of [
       "color",
+      "colorChannels",
+      "emissiveChannels",
+      "opacityChannels",
       "roughness",
       "metalness",
       "normal",

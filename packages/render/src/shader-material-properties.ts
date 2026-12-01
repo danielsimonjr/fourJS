@@ -63,6 +63,9 @@ const mapped = {
 export type ShaderMaterialMember =
   | keyof typeof mapped
   | "color"
+  | "colorChannels"
+  | "emissiveChannels"
+  | "opacityChannels"
   | "emissive"
   | "opacity"
   | "alphaTest"
@@ -186,19 +189,29 @@ export class ShaderMaterialProperties {
     }
     switch (member) {
       case "color":
-        return this.#uniform(member, "vec4", () => s.baseColor)
-          .swizzle("xyz")
-          .multiply(this.#sample("map").swizzle("xyz"));
+        return this.read("colorChannels").swizzle("xyz");
+      case "colorChannels": {
+        const rgb = this.#uniform("color", "vec4", () => s.baseColor).swizzle(
+          "xyz",
+        );
+        return b.vec4(rgb, 1).multiply(this.#sample("map"));
+      }
       case "opacity":
-        return scalar(member, () => s.opacity).multiply(
-          this.#sample("alphaMap").swizzle("x"),
+        return this.read("opacityChannels").swizzle("x");
+      case "opacityChannels":
+        return this.#sample("alphaMap").multiply(
+          scalar("opacity", () => s.opacity),
         );
       case "alphaTest":
         return scalar(member, () => s.alphaCutoff ?? 0);
       case "emissive":
-        return color(member, () => s.emissive)
-          .multiply(scalar("emissiveIntensity", () => d.emissiveIntensity ?? 1))
-          .multiply(this.#sample("emissiveMap").swizzle("xyz"));
+        return this.read("emissiveChannels").swizzle("xyz");
+      case "emissiveChannels": {
+        const rgb = color("emissive", () => s.emissive).multiply(
+          scalar("emissiveIntensity", () => d.emissiveIntensity ?? 1),
+        );
+        return b.vec4(rgb, 1).multiply(this.#sample("emissiveMap"));
+      }
       case "specularColor":
         return color(member, () => s.specularColor).multiply(
           this.#sample("specularColorMap").swizzle("xyz"),
