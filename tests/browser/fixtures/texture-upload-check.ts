@@ -1062,7 +1062,7 @@ export function registerTextureUploadTest(): void {
     for (const row of rows)
       expect(row.max, JSON.stringify(row)).toBeLessThanOrEqual(1);
   });
-  test("compares explicit and normalized bicubic mip filtering against r187", async ({
+  test("compares 2D texture accessors and bicubic mip filtering against r187", async ({
     page,
   }, info) => {
     await loadProbe(page, "bicubic-texture-page.mjs", "[data-bicubic='ready']");
@@ -1073,6 +1073,7 @@ export function registerTextureUploadTest(): void {
       max: number;
       different: number;
       range: number;
+      bindingError: number;
     };
     const rows = await page.evaluate(
       (gpu) =>
@@ -1081,10 +1082,13 @@ export function registerTextureUploadTest(): void {
         ).bicubicProbe(gpu),
       info.project.name === "webgpu",
     );
-    expect(rows).toHaveLength(42);
+    expect(rows).toHaveLength(70);
     for (const row of rows) {
       expect(row.max, JSON.stringify(row)).toBeLessThanOrEqual(1);
-      if (row.mode !== "linear" && row.lod < 2) {
+      if (row.mode === "constructor") expect(row.different).toBe(0);
+      if (row.mode === "uniform")
+        expect(row.bindingError).toBeLessThanOrEqual(1);
+      if ((row.mode === "level" || row.mode === "strength") && row.lod < 2) {
         expect(row.different).toBeGreaterThan(30);
         expect(row.range).toBeGreaterThan(25);
       }
