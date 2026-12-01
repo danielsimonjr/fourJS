@@ -104,3 +104,77 @@ it("validates old JPEG directory tables and segment boundaries before invoking t
     ),
   ).rejects.toThrow(/scan header/);
 });
+
+it("applies TIFF RGB weights and black and white references to decoded full-range JPEG pixels", async () => {
+  function calibrated(weights, levels) {
+    const original = file("full"),
+      first = new DataView(original.buffer);
+    const oldOffset = first.getUint32(4, true),
+      count = first.getUint16(oldOffset, true);
+    const newIfd = original.length,
+      valuesAt = newIfd + 2 + (count + 2) * 12 + 4;
+    const bytes = new Uint8Array(
+        valuesAt + (weights.length + levels.length) * 8,
+      ),
+      v = new DataView(bytes.buffer);
+    bytes.set(original);
+    v.setUint32(4, newIfd, true);
+    v.setUint16(newIfd, count + 2, true);
+    bytes.set(
+      original.subarray(oldOffset + 2, oldOffset + 2 + count * 12),
+      newIfd + 2,
+    );
+    let entry = newIfd + 2 + count * 12,
+      ptr = valuesAt;
+    for (const [tag, values] of [
+      [529, weights],
+      [532, levels],
+    ]) {
+      v.setUint16(entry, tag, true);
+      v.setUint16(entry + 2, 5, true);
+      v.setUint32(entry + 4, values.length, true);
+      v.setUint32(entry + 8, ptr, true);
+      for (const number of values) {
+        v.setUint32(ptr, Math.round(number * 1000), true);
+        v.setUint32(ptr + 4, 1000, true);
+        ptr += 8;
+      }
+      entry += 12;
+    }
+    return bytes;
+  }
+  const weights = [0.299, 0.587, 0.114],
+    limited = [16, 235, 128, 240, 128, 240];
+  const loader = createTiffTextureLoader({
+    flipY: false,
+    decodeJpeg: () => {
+      const data = new Uint8Array(16 * 8 * 4);
+      data.set([
+        16, 16, 16, 255, 235, 235, 235, 255, 126, 126, 126, 255, 150, 90, 60,
+        255,
+      ]);
+      return { width: 16, height: 8, data };
+    },
+  });
+  const low = await loader.parse(calibrated(weights, limited).buffer);
+  expect([...low.data.slice(0, 12)]).toEqual([
+    0, 0, 0, 255, 255, 255, 255, 255, 128, 128, 128, 255,
+  ]);
+  const full = await loader.parse(
+    calibrated(weights, [0, 255, 128, 255, 128, 255]).buffer,
+  );
+  expect([...full.data.slice(12, 16)]).toEqual([150, 90, 60, 255]);
+  const rec709 = await loader.parse(
+    calibrated([0.2126, 0.7152, 0.0722], [0, 255, 128, 255, 128, 255]).buffer,
+  );
+  expect([...rec709.data.slice(12, 16)]).toEqual([156, 94, 58, 255]);
+  await expect(
+    loader.parse(calibrated([0.2, 0.3], limited).buffer),
+  ).rejects.toThrow(/count/);
+  await expect(
+    loader.parse(calibrated([0.2, 0.3, 0.6], limited).buffer),
+  ).rejects.toThrow(/calibration/);
+  await expect(
+    loader.parse(calibrated(weights, [12, 12, 128, 255, 128, 255]).buffer),
+  ).rejects.toThrow(/calibration/);
+});

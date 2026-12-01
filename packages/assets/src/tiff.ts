@@ -7,7 +7,7 @@ import {
 import { decodeTiffFax } from "./tiff-fax.js";
 import { oldTiffJpegBlocks, oldTiffInterchange } from "./tiff-old-jpeg.js";
 import { decodeTiffThunder } from "./tiff-thunder.js";
-import { decodeTiffJpeg } from "./tiff-jpeg.js";
+import { decodeTiffJpeg, tiffJpegColorTransform } from "./tiff-jpeg.js";
 import { tiffFloatByte, undoTiffFloatPredictor } from "./tiff-float.js";
 import { unpackTiffStrip } from "./tiff-strip.js";
 
@@ -44,9 +44,11 @@ function directory(encoded: ArrayBuffer) {
           ? 2
           : type === 4
             ? 4
-            : type === 1 || (type === 7 && tag === 347)
-              ? 1
-              : 0,
+            : type === 5 && (tag === 529 || tag === 532)
+              ? 8
+              : type === 1 || (type === 7 && tag === 347)
+                ? 1
+                : 0,
       n = view.getUint32(p + 4, little);
     if (!size || !n) throw new RangeError("Invalid TIFF field type or count.");
     const base = n * size <= 4 ? p + 8 : view.getUint32(p + 8, little);
@@ -60,7 +62,10 @@ function directory(encoded: ArrayBuffer) {
           ? view.getUint8(base + i)
           : size === 2
             ? view.getUint16(base + 2 * i, little)
-            : view.getUint32(base + 4 * i, little),
+            : size === 8
+              ? view.getUint32(base + 8 * i, little) /
+                view.getUint32(base + 8 * i + 4, little)
+              : view.getUint32(base + 4 * i, little),
     };
   }
   const scalar = (tag: number, fallback: number) =>
@@ -137,6 +142,20 @@ async function decode(
     throw new RangeError(
       "JPEG TIFF requires a JPEG decoder and grayscale or YCbCr samples.",
     );
+  function calibrationValues(tag: number, count: number) {
+    const values = field(tag);
+    if (!values) return;
+    if (values.count !== count)
+      throw new RangeError("Invalid TIFF JPEG calibration tag count.");
+    return Array.from({ length: count }, (_, i) => values.at(i));
+  }
+  const jpegColor =
+    jpeg && photometric === 6
+      ? tiffJpegColorTransform(
+          calibrationValues(529, 3),
+          calibrationValues(532, 6),
+        )
+      : undefined;
   const sharedTables = compression === 7 ? field(347)?.bytes : undefined;
   const layout =
     photometric === 5 ? 4 : photometric === 2 || photometric === 6 ? 3 : 1;
@@ -268,6 +287,7 @@ async function decode(
         if (jpeg) {
           const source = (y * columns + x) * 4;
           data.set(raw.subarray(source, source + 4), dest);
+          jpegColor?.(data, dest);
           continue;
         }
         for (let k = 0; k < channels; k++) {
