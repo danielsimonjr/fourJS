@@ -1,3 +1,4 @@
+import { checkOfflineTslModule } from "./offline-tsl-check.js";
 import { execFileSync } from "node:child_process";
 import type { ShaderGraph } from "@fourjs/materials";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -48,6 +49,17 @@ export async function loadProbe(
 
 /** Checks the actual pixels produced by each GPU backend's cube-map pass. */
 export function registerCubeBackgroundTest(): void {
+  test("imports offline GLSL as TSL and matches native, handwritten and r187 transpiler pixels", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "offline-tsl-native-page.mjs",
+      "[data-offline-tsl='ready']",
+    );
+    await checkOfflineTslModule(page, info.project.name.includes("webgpu"));
+  });
+
   test("world-height fog matches r187 across camera depths and world heights", async ({
     page,
   }, info) => {

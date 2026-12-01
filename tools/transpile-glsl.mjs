@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
+import { parseArgs } from "node:util";
+import { emitTslModule } from "./glsl-tsl-module.mjs";
 import { MAX_SHADER_GRAPH_NODES, ShaderGraphBuilder } from "@fourjs/materials";
 
 const types = new Set(["float", "vec2", "vec3", "vec4"]);
@@ -818,17 +820,27 @@ export function transpileGlsl(source) {
   }
 }
 
+/** Compile the supported screen shader to an importable Three.js TSL module. */
+export function transpileGlslToTsl(source) {
+  return emitTslModule(transpileGlsl(source));
+}
+
 if (
   process.argv[1] &&
   import.meta.url === pathToFileURL(process.argv[1]).href
 ) {
-  if (process.argv.length !== 3)
-    throw new Error("Usage: node tools/transpile-glsl.mjs input.glsl");
-  console.log(
-    JSON.stringify(
-      transpileGlsl(readFileSync(process.argv[2], "utf8")),
-      null,
-      2,
-    ),
+  const { positionals, values } = parseArgs({
+    allowPositionals: true,
+    options: { format: { type: "string", default: "json" } },
+  });
+  if (positionals.length !== 1 || !["json", "tsl"].includes(values.format))
+    throw new Error(
+      "Usage: node tools/transpile-glsl.mjs [--format=json|tsl] input.glsl",
+    );
+  const source = readFileSync(positionals[0], "utf8");
+  process.stdout.write(
+    values.format === "tsl"
+      ? transpileGlslToTsl(source)
+      : JSON.stringify(transpileGlsl(source), null, 2) + "\n",
   );
 }
