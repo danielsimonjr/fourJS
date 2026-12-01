@@ -1,15 +1,16 @@
 import type { TextureUvTransform } from "./texture-uv-transform.js";
 
-/** Maps image UVs to a surface, centering the crop or fitting the full image. Coordinates outside the image use the texture's wrap mode. */
+/** Maps image UVs to a surface, centering the crop or fitting the full image. An image awaiting dimensions uses a square placeholder. Coordinates outside the image use the texture's wrap mode. */
 export function fitTextureUv(
-  image: { readonly width: number; readonly height: number },
+  image: { readonly width: number; readonly height: number } | null | undefined,
   surfaceAspect: number,
   mode: "contain" | "cover" | "fill",
 ): TextureUvTransform {
-  const imageAspect = image.width / image.height;
+  const { width, height } = image ?? { width: 1, height: 1 };
+  const imageAspect = width / height;
   const ratio = imageAspect / surfaceAspect;
   if (
-    ![image.width, image.height, surfaceAspect, ratio, 1 / ratio].every(
+    ![width, height, surfaceAspect, ratio, 1 / ratio].every(
       (value) => Number.isFinite(value) && value > 0,
     )
   )

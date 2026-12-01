@@ -43,7 +43,7 @@ Use `createToonShaderMaterial({ style, lightDirection, lightColor, ambientColor,
 
 Standard materials select either native UV stream per texture binding. For example, `textureTransforms: { map: { texCoord: 1 }, occlusionMap: { texCoord: 0 } }` samples base colour at `BufferGeometry.uvs1` and occlusion at `uvs`. Supply both streams when selecting the secondary set. Each slot's offset, repeat and rotation apply to the selected coordinates.
 
-For a centered image crop, call `material.setTextureTransform("map", fitTextureUv(texture, surfaceWidth / surfaceHeight, "cover"))`. Use `"contain"` to fit the entire image, with the texture's wrap mode controlling the margins, or `"fill"` to map the full image across the surface. Each material can fit the same texture independently.
+For a centered image crop, call `material.setTextureTransform("map", fitTextureUv(texture, surfaceWidth / surfaceHeight, "cover"))`. Use `"contain"` to fit the entire image, with the texture's wrap mode controlling the margins, or `"fill"` to map the full image across the surface. Each material can fit the same texture independently. Pass `null` or `undefined` for an image that is still loading to fit a square placeholder.
 
 `StandardMaterial.clearcoat` sets the coverage of a dielectric top layer and
 `clearcoatRoughness` controls its specular highlight. Both accept values from

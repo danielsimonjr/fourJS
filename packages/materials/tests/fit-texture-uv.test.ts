@@ -55,3 +55,28 @@ it("rejects unusable fits before a transform is installed", () => {
     fitTextureUv({ width: 1, height: 1 }, 1, "other" as "cover"),
   ).toThrow(RangeError);
 });
+
+it("matches r187 fitting before image load and after landscape and portrait images arrive", async () => {
+  const { TextureUtils, Texture } = await import("three");
+  for (const image of [
+    null,
+    { width: 11, height: 7 },
+    { width: 5, height: 9 },
+  ]) {
+    const ref = new Texture();
+    ref.image = image;
+    for (const aspect of [0.5, 1, 2])
+      for (const mode of ["contain", "cover", "fill"] as const) {
+        if (mode === "fill") TextureUtils.fill(ref);
+        else TextureUtils[mode](ref, aspect);
+        const actual = fitTextureUv(image, aspect, mode);
+        actual.repeat!.forEach((value, i) =>
+          expect(value).toBeCloseTo(ref.repeat.toArray()[i], 10),
+        );
+        actual.offset!.forEach((value, i) =>
+          expect(value).toBeCloseTo(ref.offset.toArray()[i], 10),
+        );
+      }
+    ref.dispose();
+  }
+});
