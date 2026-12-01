@@ -125,6 +125,8 @@ Triangle materials select the authored `"front"`, `"back"` or `"double"` side. T
 
 For coplanar decals, set `polygonOffset: { factor: 0, units: -4 }` on the overlay material. A negative bias pulls a triangle toward the camera in forward and reversed depth. The slope factor scales with fragment depth slope, and the integer units apply a constant offset. Set the property to `undefined` to remove it.
 
+Integer expressions support `bitAnd`, `bitOr`, `bitXor`, `bitNot`, `shiftLeft`, and `shiftRight`. Use the same signedness for bit masks. Shift counts are unsigned values from 0 through 31, passed as a scalar for all lanes or one value per lane. Right shifts preserve the sign of signed values. Call `hash()` on a scalar uint to generate a deterministic PCG value in the unit interval.
+
 Use `countOneBits()`, `countLeadingZeros()`, and `countTrailingZeros()` on signed or unsigned integer expressions. Each lane returns a 32-bit integer with the original signedness. Both zero-count functions return 32 for a zero lane. Use `builder.integer("ivec3", [-1, 0, 4])` for exact constants or `builder.packed("toIvec3", value)` to convert a runtime vector.
 
 Use `builder.mix(a, b, weight)` to interpolate scalar or vector endpoints. A vector endpoint or weight sets the output width, and scalar endpoints broadcast to every lane.
@@ -132,6 +134,8 @@ Use `builder.mix(a, b, weight)` to interpolate scalar or vector endpoints. A vec
 Numeric shader expressions support `square()`, `cube()`, `fourthPower()`, signed `cbrt()`, `reciprocal()`, `inverseSqrt()`, `oneMinus()` and componentwise `difference(other)`. Use `lengthSq()` for a scalar or vector’s squared magnitude.
 
 Use `shaderCotangentFrame(builder, position, normal, uv)` to derive the tangent, bitangent and normal matrix from fragment derivatives. Supply positions, unit normals and the surface-to-eye direction in the same space. For an authored basis, assemble its axes with `builder.matrixFromColumns(tangent, bitangent, normal)`. Pass either matrix to `shaderParallaxDirection`, then use `shaderParallaxUv` to displace texture coordinates. `shaderAnisotropicBentNormal` computes a reflection normal from the view direction, anisotropy bitangent, material anisotropy and roughness.
+
+Call `matrix.inverse()` on a nonsingular mat2, mat3, or mat4 shader expression to obtain its inverse with the same dimensions.
 
 Use `shaderTriangleNoise3d(builder, position, speed, time)` for a time-varying scalar field. The graph combines four octaves at a three-dimensional position and accepts signed speed.
 
