@@ -209,6 +209,32 @@ export class ShaderExpression {
     return this.#builder.binary(op, this, other);
   }
 
+  /** Compares each vector lane with its counterpart or a broadcast scalar, yielding zero/one lanes. */
+  compareComponents(
+    op: ShaderComparisonOp,
+    other: ShaderOperand,
+  ): ShaderExpression {
+    const type = this.#builder.typeOf(this);
+    const operand = this.#builder.expression(other);
+    const operandType = this.#builder.typeOf(operand);
+    if (
+      (type !== "vec2" && type !== "vec3" && type !== "vec4") ||
+      (operandType !== "float" && operandType !== type)
+    )
+      throw new RangeError(
+        "Component comparison requires a vector and a scalar or matching vector.",
+      );
+    const lanes = type === "vec2" ? "xy" : type === "vec3" ? "xyz" : "xyzw";
+    return this.#builder[type](
+      ...Array.from(lanes, (lane) =>
+        this.swizzle(lane).compare(
+          op,
+          operandType === "float" ? operand : operand.swizzle(lane),
+        ),
+      ),
+    );
+  }
+
   /** Logical conjunction of two scalar predicates, treating nonzero as true. */
   and(other: ShaderOperand): ShaderExpression {
     return this.choose(this.#builder.expression(other).compare("!=", 0), 0);

@@ -339,6 +339,7 @@ export function parseThreeObject(
             const color = readThreeColor(fog.color, "fog.color");
             if (fog.type === "Fog")
               setSceneFog(node, {
+                ...(typeof fog.name === "string" ? { name: fog.name } : {}),
                 kind: "linear",
                 color,
                 near: finite(fog.near),
@@ -346,6 +347,7 @@ export function parseThreeObject(
               });
             else if (fog.type === "FogExp2")
               setSceneFog(node, {
+                ...(typeof fog.name === "string" ? { name: fog.name } : {}),
                 kind: "exp2",
                 color,
                 density: finite(fog.density),

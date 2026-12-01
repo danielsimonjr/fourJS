@@ -363,3 +363,5 @@ export {
   type SvgGradient,
   type SvgGradientStop,
 } from "./svg-gradient.js";
+
+export { curveTubeGeometry } from "./curve-tube.js";

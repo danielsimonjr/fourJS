@@ -3,22 +3,32 @@ import { TorusGeometry } from "three";
 import { torusGeometry } from "../src/index.js";
 
 it.each([
-  [2, -0.4, 1.3],
-  [0, 1, 0],
-  [3, 2, -4],
+  [2, -0.4, 1.3, 5, 7],
+  [0.7, 0.4, 0.9, 1, 1],
+  [-1.3, 0.2, -0.5, 1, 2],
+  [0, 1, 0, 5, 7],
+  [3, 2, -4, 5, 7],
 ])(
   "matches r187 torus sweep %s, %s, %s in native Y-up coordinates",
-  (arc, thetaStart, thetaLength) => {
+  (arc, thetaStart, thetaLength, radialSegments, tubularSegments) => {
     const native = torusGeometry({
       radius: 2,
       tubeRadius: 0.3,
-      radialSegments: 5,
-      tubularSegments: 7,
+      radialSegments,
+      tubularSegments,
       arc,
       thetaStart,
       thetaLength,
     });
-    const ref = new TorusGeometry(2, 0.3, 5, 7, arc, thetaStart, thetaLength);
+    const ref = new TorusGeometry(
+      2,
+      0.3,
+      radialSegments,
+      tubularSegments,
+      arc,
+      thetaStart,
+      thetaLength,
+    );
     for (const [values, attribute] of [
       [native.positions, ref.attributes.position],
       [native.normals, ref.attributes.normal],

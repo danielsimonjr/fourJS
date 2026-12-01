@@ -3,6 +3,8 @@ import type { Node } from "@fourjs/scene";
 
 /** Scene haze measured along the camera's forward axis. Color is linear RGB. */
 export type SceneFog = {
+  /** Optional authored fog name. */
+  readonly name?: string;
   readonly color: readonly [number, number, number];
 } & (
   | { readonly kind: "linear"; readonly near: number; readonly far: number }

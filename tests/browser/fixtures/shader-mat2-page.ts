@@ -18,6 +18,7 @@ import {
 import * as THREE from "three/webgpu";
 import {
   mat2,
+  vec3,
   vec2,
   vec4,
   uniform,
@@ -36,7 +37,7 @@ import {
 
 async function probe(
   gpu: boolean,
-  runtimeSelect: boolean | "logical" | "reduction" = false,
+  runtimeSelect: boolean | "logical" | "reduction" | "relational" = false,
   runtimeFold = false,
   earlyExit = false,
   skipIteration = false,
@@ -101,6 +102,23 @@ async function probe(
       float(pair.notEqual(vec2(0)).all()),
       float(triple.xyz.notEqual(vec4(0).xyz).all()),
       float(triple.notEqual(vec4(0)).any()),
+    );
+  }
+  if (runtimeSelect === "relational") {
+    const a = vec3(uv().x, gate, -1),
+      b = vec3(0.375, 0, -1);
+    const weights = vec3(1, 2, 4);
+    const lt = vec3(a.lessThan(b)).dot(weights),
+      le = vec3(a.lessThanEqual(b)).dot(weights);
+    const gt = vec3(a.greaterThan(b)).dot(weights),
+      ge = vec3(a.greaterThanEqual(b)).dot(weights);
+    const eq = vec3(a.equal(b)).dot(weights),
+      ne = vec3(a.notEqual(b)).dot(weights);
+    mat.fragmentNode = vec4(
+      lt.add(le.mul(8)).div(64),
+      gt.add(ge.mul(8)).div(64),
+      eq.add(ne.mul(8)).div(64),
+      vec3(a.lessThan(0)).dot(weights).div(8),
     );
   }
   if (runtimeFold) {
@@ -203,6 +221,18 @@ async function probe(
           pair.all(),
           quad.swizzle("xyz").all(),
           quad.any(),
+        );
+      }
+      if (runtimeSelect === "relational") {
+        const a = b.vec3(b.uv().swizzle("x"), b.uniform("gate", "float"), -1);
+        const rhs = [0.375, 0, -1];
+        const bits = (op: "<" | "<=" | ">" | ">=" | "==" | "!=") =>
+          a.compareComponents(op, rhs).dot([1, 2, 4]);
+        b.output.color = b.vec4(
+          bits("<").add(bits("<=").multiply(8)).divide(64),
+          bits(">").add(bits(">=").multiply(8)).divide(64),
+          bits("==").add(bits("!=").multiply(8)).divide(64),
+          a.compareComponents("<", 0).dot([1, 2, 4]).divide(8),
         );
       }
       if (runtimeFold) {

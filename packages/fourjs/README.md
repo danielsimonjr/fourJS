@@ -371,7 +371,7 @@ Use `new DirectionalLightHelper(light, size, target?, color?)` to display the em
 
 Use `new HemisphereLightHelper(light, radius, color?)` to display sky and ground colors on the two halves of an octahedral wireframe. Call `update()` after moving or recoloring the light.
 
-Add an `ArrowGuide` to a scene or parent node to mark a direction in its local coordinates. The line and cone share an unlit material. Use `setDirection` and `setLength` to animate the guide, and `guide.material.setColor(r, g, b)` to recolor it. The length is measured from the origin to the cone tip. When removing a guide permanently, call `dispose()` to release its geometry and material.
+Add an `ArrowGuide` to a scene or parent node to mark a direction in its local coordinates. The line and cone share an unlit material. Use `setDirection` and `setLength` to animate the guide, and `guide.material.setColor(r, g, b)` to recolor it. The length is measured from the origin to the cone tip. When removing a guide permanently, call `dispose()` to release its geometry and material. The default direction is +Z, with a five-sided head whose diameter is one fifth of its length.
 
 Use `new PlaneGuide(plane, size, color)` to visualize a mutable plane with an outlined square and translucent face. The plane equation uses the parent’s coordinates. Call `update()` after editing the plane or side length, and `dispose()` to release the guide.
 
