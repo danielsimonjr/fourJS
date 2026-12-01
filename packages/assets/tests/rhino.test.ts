@@ -219,3 +219,28 @@ it("preflights SubD growth before refinement and mesh allocation, then reuses th
     subdivide.mockRestore();
   }
 });
+
+it("decodes model and block text dots without a canvas and charges their strings and coordinates", async () => {
+  const { bytes } = await rhinoSceneFixture(codec, false, true);
+  const read = (maximumDecodedBytes: number) =>
+    createRhinoLoader(codec, { maximumDecodedBytes }).parse(bytes);
+  const asset = read(8192);
+  const label = asset.objects.find((o) => o.name === "Model label")!;
+  expect(label.textDot).toEqual({
+    text: "North 23",
+    fontHeight: 18,
+    fontFace: "monospace",
+    point: [1, 2, 3],
+    background: [24, 86, 138, 128],
+  });
+  expect(asset.layers.find((l) => l.index === label.layerIndex)?.name).toBe(
+    "Annotations",
+  );
+  const member = [...asset.definitions!.values()]
+    .flat()
+    .find((o) => o.name === "Block label")!;
+  expect(member.textDot).toEqual(label.textDot);
+  const used = 8192 - asset.textDotRasterBytes!;
+  expect(read(used).textDotRasterBytes).toBe(0);
+  expect(() => read(used - 1)).toThrow(/maximumDecodedBytes/);
+});

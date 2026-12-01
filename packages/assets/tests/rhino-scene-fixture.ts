@@ -5,6 +5,7 @@ export { initRhino };
 export async function rhinoSceneFixture(
   initialized?: RhinoModule,
   includeLights = false,
+  includeText = false,
 ) {
   const codec = initialized ?? (await initRhino());
   const doc = new codec.File3dm(),
@@ -44,14 +45,39 @@ export async function rhinoSceneFixture(
     composite.appendArc(arc);
     add("Composite", composite);
     const diagonal = own(new codec.LineCurve([0, 0, 0], [1, 1, 0]));
+    const members: GeometryBase[] = [diagonal];
+    const memberAttributes = [attributes("Block diagonal")];
+    if (includeText) {
+      const Dot = codec.TextDot as unknown as new (
+        text: string,
+        point: number[],
+      ) => InstanceType<typeof codec.TextDot>;
+      const label = own(new Dot("North 23", [1, 2, 3]));
+      label.fontHeight = 18;
+      label.fontFace = "monospace";
+      const layers = own(doc.layers());
+      const layer = own(new codec.Layer());
+      layer.name = "Annotations";
+      const style = attributes("Model label");
+      style.layerIndex = layers.add(layer);
+      style.colorSource = codec.ObjectColorSource.ColorFromObject;
+      style.objectColor = { r: 24, g: 86, b: 138, a: 128 };
+      table.add(label, style);
+      members.push(label);
+      const member = attributes("Block label");
+      member.layerIndex = style.layerIndex;
+      member.colorSource = style.colorSource;
+      member.objectColor = style.objectColor;
+      memberAttributes.push(member);
+    }
     const index = defs.add(
       "Symbol",
       "",
       "",
       "",
       [0, 0, 0],
-      [diagonal],
-      [attributes("Block diagonal")],
+      members,
+      memberAttributes,
     );
     const viewed = own(defs.get(index));
     // The codec's constructor overload is missing from its own declaration file.

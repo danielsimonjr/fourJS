@@ -1,9 +1,19 @@
+import { build } from "vite";
+import { fileURLToPath } from "node:url";
+import type { inspectRhinoLabels } from "./fixtures/rhino-text-dot-page.js";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { test, expect, type Page } from "@playwright/test";
 import { resolveWorldTransforms } from "@fourjs/scene";
-import type { Line, Light, Mesh, RectAreaLight, SpotLight } from "three";
+import type {
+  Line,
+  Light,
+  Mesh,
+  RectAreaLight,
+  SpotLight,
+  Sprite,
+} from "three";
 import { createRhinoLoader } from "../../packages/assets/src/rhino.js";
 import {
   initRhino,
@@ -266,5 +276,106 @@ test("matches r187 Rhino creased SubD display vertices, normals and triangle ind
     } finally {
       app.dispose();
     }
+  }
+});
+
+test("matches r187 text dot canvas pixels, billboard size and model and block placements", async ({
+  page,
+}) => {
+  const { codec, bytes } = await rhinoSceneFixture(undefined, false, true);
+  const asset = createRhinoLoader(codec).parse(bytes);
+  await serveRhinoReference(page, bytes);
+  const reference = await page.evaluate(async () => {
+    const path = "/3DMLoader.js";
+    const { Rhino3dmLoader } = (await import(
+      path
+    )) as typeof import("three/examples/jsm/loaders/3DMLoader.js");
+    const loader = new Rhino3dmLoader()
+      .setLibraryPath("/codec/")
+      .setWorkerLimit(1);
+    try {
+      const scene = await loader.loadAsync("/model.3dm");
+      scene.updateMatrixWorld(true);
+      const labels = [];
+      for (const sprite of scene.getObjectsByProperty(
+        "isSprite",
+        true,
+      ) as Sprite[]) {
+        const canvas = sprite.material.map!.image as HTMLCanvasElement;
+        labels.push({
+          name: sprite.name,
+          size: [sprite.scale.x, sprite.scale.y],
+          origin: sprite.matrixWorld.elements.slice(12, 15),
+          depthTest: sprite.material.depthTest,
+          pixels: Array.from(
+            canvas
+              .getContext("2d")!
+              .getImageData(0, 0, canvas.width, canvas.height).data,
+          ),
+        });
+      }
+      return labels;
+    } finally {
+      loader.dispose();
+    }
+  });
+  const output = await build({
+    logLevel: "error",
+    build: {
+      write: false,
+      target: "es2022",
+      lib: {
+        entry: fileURLToPath(
+          new URL("fixtures/rhino-text-dot-page.ts", import.meta.url),
+        ),
+        formats: ["iife"],
+        name: "RhinoLabels",
+      },
+    },
+  });
+  const bundle = Array.isArray(output) ? output[0] : output;
+  if (!("output" in bundle)) throw Error("Missing Rhino text fixture");
+  for (const item of bundle.output)
+    if (item.type === "chunk") await page.addScriptTag({ content: item.code });
+  const result = await page.evaluate(
+    ({ objects, definitions, layers }) =>
+      (
+        globalThis as unknown as {
+          inspectRhinoLabels: typeof inspectRhinoLabels;
+        }
+      ).inspectRhinoLabels(objects, definitions, layers),
+    {
+      objects: [...asset.objects],
+      definitions: [...asset.definitions!],
+      layers: asset.layers,
+    },
+  );
+  expect(result.unique).toBe(2);
+  expect(result.rejected).toBe(true);
+  expect(result.disposed).toBe(true);
+  expect(result.labels).toHaveLength(3);
+  expect(reference).toHaveLength(3);
+  expect(
+    result.labels.map((x) => x.origin).sort((a, b) => a[0] - b[0]),
+  ).toEqual([
+    [-1, 4, 4],
+    [1, 2, 3],
+    [4, 4, 7],
+  ]);
+  for (const { facing, ...label } of result.labels) {
+    expect(facing[0]).toBeCloseTo(1);
+    expect(facing[2]).toBeCloseTo(0);
+    expect(label.pixels.slice(0, 4)).toEqual([24, 86, 138, 255]);
+    expect(
+      label.pixels.some(
+        (r, i, p) =>
+          i % 4 === 0 && r === 255 && p[i + 1] === 255 && p[i + 2] === 255,
+      ),
+    ).toBe(true);
+    expect(label).toEqual(
+      reference.find(
+        (r) => r.name === label.name && r.origin[0] === label.origin[0],
+      ),
+    );
   }
 });

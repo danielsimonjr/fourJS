@@ -2,8 +2,9 @@ import type { RhinoAsset, RhinoObject } from "@fourjs/assets";
 import { BufferGeometry } from "@fourjs/geometry";
 import { StandardMaterial, UnlitMaterial } from "@fourjs/materials";
 import { Matrix4 } from "@fourjs/math";
-import { Mesh } from "@fourjs/render";
+import { CameraFacingSprite, Mesh } from "@fourjs/render";
 import { Group } from "@fourjs/scene";
+import { rasterRhinoTextDot } from "./rhino-text-dot.js";
 import { instantiateRhinoLight } from "./rhino-light.js";
 
 /** Constructs native layer, object and block groups in Rhino model coordinates. Repeated placements share draw resources. */
@@ -14,6 +15,13 @@ export function instantiateRhino(
   const scene = new Group(),
     meshes: Mesh<StandardMaterial | UnlitMaterial>[] = [];
   const lights: ReturnType<typeof instantiateRhinoLight>[] = [];
+  const textDots: CameraFacingSprite[] = [];
+  const labels = new Map<RhinoObject, ReturnType<typeof rasterRhinoTextDot>>();
+  let remaining = asset.textDotRasterBytes ?? 64 * 1024 * 1024;
+  if (!Number.isSafeInteger(remaining) || remaining < 0)
+    throw new RangeError(
+      "Rhino textDotRasterBytes must be a nonnegative safe integer.",
+    );
   const maximum = options.maximumBlockObjects ?? 1_000_000;
   if (!Number.isSafeInteger(maximum) || maximum < 0)
     throw new RangeError(
@@ -29,6 +37,12 @@ export function instantiateRhino(
   let count = 0;
   function dispose() {
     scene.parent?.remove(scene);
+    for (const sprite of textDots) sprite.dispose();
+    for (const { texture, material } of labels.values()) {
+      material.dispose();
+      texture.dispose();
+    }
+    labels.clear();
     for (const mesh of meshes) mesh.dispose();
     for (const group of resources.values())
       for (const { geometry, material } of group) {
@@ -58,6 +72,22 @@ export function instantiateRhino(
       group.transform.setLocalMatrix(
         new Matrix4().fromArray(object.instance.transform),
       );
+    }
+    if (object.textDot) {
+      let label = labels.get(object);
+      if (!label) {
+        label = rasterRhinoTextDot(object.textDot, remaining);
+        remaining -= label.texture.width * label.texture.height * 4;
+        labels.set(object, label);
+      }
+      const sprite = new CameraFacingSprite(label.material, {
+        width: label.width,
+        height: label.height,
+      });
+      sprite.name = object.name;
+      sprite.transform.position.fromArray(object.textDot.point);
+      group.add(sprite);
+      textDots.push(sprite);
     }
     if (object.light) {
       const light = instantiateRhinoLight(object.light);
@@ -145,5 +175,5 @@ export function instantiateRhino(
     dispose();
     throw e;
   }
-  return { scene, meshes, lights, dispose };
+  return { scene, meshes, lights, textDots, dispose };
 }

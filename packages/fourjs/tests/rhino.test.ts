@@ -4,7 +4,8 @@ import { createRhinoLoader } from "@fourjs/assets";
 import { StandardMaterial, UnlitMaterial } from "@fourjs/materials";
 import { Group, resolveWorldTransforms } from "@fourjs/scene";
 import { rhinoSceneFixture } from "../../assets/tests/rhino-scene-fixture.js";
-import { expect, it } from "vitest";
+import type { Texture } from "@fourjs/render";
+import { expect, it, vi } from "vitest";
 import { instantiateRhino } from "../src/rhino.js";
 
 const codec = await rhino3dm();
@@ -166,4 +167,76 @@ it("preserves spot falloff and arbitrary rectangular axes inside a placed block"
   } finally {
     model.dispose();
   }
+});
+
+it("defers text rasterization until placement and rejects it without a canvas", async () => {
+  const { bytes } = await rhinoSceneFixture(codec, false, true);
+  const asset = createRhinoLoader(codec).parse(bytes);
+  expect(() => instantiateRhino(asset)).toThrow(/2D canvas/);
+  expect(instantiateRhino({ ...asset, objects: [] }).textDots).toEqual([]);
+});
+
+it("shares a bounded raster across placements, flips canvas rows and releases each resource", async () => {
+  const { bytes } = await rhinoSceneFixture(codec, false, true);
+  const asset = createRhinoLoader(codec).parse(bytes);
+  class Surface {
+    getContext() {
+      return {
+        measureText: () => ({ width: 10 }),
+        setTransform: vi.fn(),
+        fillRect: vi.fn(),
+        fillText: vi.fn(),
+        getImageData(_x: number, _y: number, w: number, h: number) {
+          const data = new Uint8ClampedArray(w * h * 4);
+          data[0] = 12;
+          data[(h - 1) * w * 4] = 34;
+          return { data };
+        },
+      };
+    }
+  }
+  vi.stubGlobal("OffscreenCanvas", Surface);
+  try {
+    const size = 20 * 28 * 4;
+    expect(() =>
+      instantiateRhino({ ...asset, textDotRasterBytes: 2 * size - 1 }),
+    ).toThrow(/maximumDecodedBytes/);
+    const app = instantiateRhino({ ...asset, textDotRasterBytes: 2 * size });
+    try {
+      const dots = app.textDots.filter((s) => s.name === "Block label");
+      expect(dots).toHaveLength(2);
+      expect(dots[0].material).toBe(dots[1].material);
+      expect(dots[0].geometry).not.toBe(dots[1].geometry);
+      const texture = dots[0].material.texture as Texture;
+      expect(texture.data![0]).toBe(34);
+      expect(texture.data![(texture.height - 1) * texture.width * 4]).toBe(12);
+      app.dispose();
+      expect(texture.disposed).toBe(true);
+      expect(
+        dots.every((s) => s.geometry.disposed && s.material.disposed),
+      ).toBe(true);
+    } finally {
+      app.dispose();
+    }
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it("rejects invalid deferred raster budgets on hand-authored models", () => {
+  for (const textDotRasterBytes of [
+    NaN,
+    Infinity,
+    -1,
+    2.5,
+    Number.MAX_SAFE_INTEGER + 1,
+  ])
+    expect(() =>
+      instantiateRhino({
+        objects: [],
+        layers: [],
+        skipped: [],
+        textDotRasterBytes,
+      }),
+    ).toThrow(/nonnegative safe integer/);
 });
