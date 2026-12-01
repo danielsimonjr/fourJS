@@ -1401,6 +1401,26 @@ export function registerCubeBackgroundTest(): void {
     for (const error of result.errors) expect(error).toBeLessThan(0.005);
     expect(result.cones.error).toBeLessThan(0.015);
   });
+  test("one and two cached diffuse voxel bounces match r187 and increase indirect receiver radiance", async ({
+    page,
+  }, info) => {
+    test.skip(
+      info.project.name !== "webgpu",
+      "The r187 voxelizer requires WebGPU.",
+    );
+    await loadProbe(page, "vxgi-scene-page.ts", "[data-vxgi-scene='ready']");
+    let previous = 0;
+    for (const bounces of [1, 2]) {
+      const result = await page.evaluate(
+        (n) => window.vxgiSceneProbe(false, false, n),
+        bounces,
+      );
+      expect(result.receiver).toBeGreaterThan(previous + 0.01);
+      previous = result.receiver;
+      for (const error of result.errors) expect(error).toBeLessThan(0.004);
+      expect(result.cones.error).toBeLessThan(0.01);
+    }
+  });
   test("closed emissive mesh matches r187 solid occupancy and unlit interior radiance", async ({
     page,
   }, info) => {

@@ -9,27 +9,31 @@ import * as T from "three/webgpu";
 import { Fn, storage, texture3D, instanceIndex, uvec3, uint } from "three/tsl";
 import { VXGIVolume } from "three/addons/lighting/vxgi/VXGIVolume.js";
 
-async function probe(solid = false, lit = false) {
+async function probe(solid = false, lit = false, bounces = 0) {
   const native = new Scene(),
     scene = new T.Scene();
   const cube = new T.BoxGeometry(0.75, 0.75, 0.75).toNonIndexed();
-  const positions = solid
-    ? new Float32Array(cube.attributes.position.array)
-    : new Float32Array([
-        -0.38, -0.23, 0.09, 0.31, -0.17, 0.13, 0.08, 0.29, 0.26,
-      ]);
+  const positions = bounces
+    ? Float32Array.of(-0.7, -0.7, 0, 0.7, -0.7, 0, 0, 0.7, 0)
+    : solid
+      ? new Float32Array(cube.attributes.position.array)
+      : new Float32Array([
+          -0.38, -0.23, 0.09, 0.31, -0.17, 0.13, 0.08, 0.29, 0.26,
+        ]);
   cube.dispose();
   const geom = new BufferGeometry({ positions }),
-    mat = lit
-      ? new StandardMaterial({ baseColor: [0.5, 0.25, 1, 1] })
-      : new UnlitMaterial({ color: [0.5, 0.25, 1, 1] });
+    mat =
+      lit || bounces
+        ? new StandardMaterial({ baseColor: [0.5, 0.25, 1, 1] })
+        : new UnlitMaterial({ color: [0.5, 0.25, 1, 1] });
   const mesh = new Mesh(geom, mat);
   native.add(mesh);
   const geometry = new T.BufferGeometry().setAttribute(
     "position",
     new T.BufferAttribute(positions, 3),
   );
-  const Material = lit ? T.MeshStandardMaterial : T.MeshBasicMaterial;
+  const Material =
+    lit || bounces ? T.MeshStandardMaterial : T.MeshBasicMaterial;
   const material = new Material({
     color: new T.Color(0.5, 0.25, 1),
   });
@@ -58,9 +62,30 @@ async function probe(solid = false, lit = false) {
     scene.add(sunRef, lampRef, spotRef);
     scene.updateMatrixWorld();
   }
+  const glow = new UnlitMaterial({ color: [0.5, 0.25, 1, 1] }),
+    glowRef = new T.MeshBasicMaterial({ color: new T.Color(0.5, 0.25, 1) });
+  if (bounces) {
+    const emitter = new Mesh(geom, glow),
+      emitterRef = new T.Mesh(geometry, glowRef);
+    emitter.position.z = emitterRef.position.z = 0.65;
+    native.add(emitter);
+    scene.add(emitterRef);
+    // The wall faces both the source and the lower receiver. Secondary
+    // reflection from it contributes to the second bounce.
+    const wall = new Mesh(geom, mat),
+      wallRef = new T.Mesh(geometry, material);
+    wall.position.set(-0.5, 0, 0.3);
+    wallRef.position.set(-0.5, 0, 0.3);
+    wall.rotation.setFromAxisAngle(new Vector3(0, 1, 0), Math.PI / 2);
+    wallRef.rotation.y = Math.PI / 2;
+    native.add(wall);
+    scene.add(wallRef);
+    scene.updateMatrixWorld();
+  }
   const volume = createSceneVoxelVolume(native, {
     bounds: new Box3(new Vector3(-1, -1, -1), new Vector3(1, 1, 1)),
     resolution: 16,
+    bounces,
   });
   const renderer = new T.WebGPURenderer({
     canvas: document.createElement("canvas"),
@@ -69,7 +94,7 @@ async function probe(solid = false, lit = false) {
   try {
     await renderer.init();
     upstream.bounds.set(new T.Vector3(-1, -1, -1), new T.Vector3(1, 1, 1));
-    upstream.bounces = 0;
+    upstream.bounces = bounces;
     upstream.directionalRadiance = false;
     upstream.update(renderer, scene);
     const errors: number[] = [];
@@ -124,6 +149,7 @@ async function probe(solid = false, lit = false) {
           0,
         ),
       ),
+      receiver: volume.radiance![0].data[4 * (9 + 18 * (9 + 18 * 9)) + 2],
       cones: await compareSceneCones(renderer, volume, upstream),
       inside: volume.opacity[0].data.slice(
         4 * (9 + 18 * (9 + 18 * 9)),
@@ -139,6 +165,8 @@ async function probe(solid = false, lit = false) {
     upstream.dispose();
     geometry.dispose();
     material.dispose();
+    glow.dispose();
+    glowRef.dispose();
     geom.dispose();
     mat.dispose();
     await renderer.dispose();
