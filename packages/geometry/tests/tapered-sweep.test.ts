@@ -3,6 +3,11 @@ import { expect, it } from "vitest";
 import { coneGeometry, cylinderGeometry } from "../src/index.js";
 
 it.each([
+  { bottom: 0.8, top: 0, start: 0.23, sweep: -Math.PI / 3 },
+  { bottom: 2, top: 0.4, start: 1.2, sweep: 0 },
+  { bottom: 2, top: 0.4, start: -0.7, sweep: Math.PI * 2.75 },
+  { bottom: 2, top: 0.4, start: 0.7, sweep: -Math.PI * 2 },
+  { bottom: 0, top: 0.8, start: 0.7, sweep: -Math.PI * 3.25 },
   { bottom: 2, top: 0.4, start: 0.32, sweep: Math.PI * 1.4 },
   { bottom: 0, top: 1.2, start: -1.1, sweep: Math.PI / 3 },
   { bottom: 0.8, top: 0, start: 2.9, sweep: Math.PI / 2 },
@@ -109,6 +114,6 @@ it("validates radii and angular bounds and retains the radius shorthand", () => 
   expect(() => cylinderGeometry({ radiusTop: -1 })).toThrow(RangeError);
   expect(() => cylinderGeometry({ radiusBottom: NaN })).toThrow(RangeError);
   expect(() => coneGeometry({ thetaStart: Infinity })).toThrow(RangeError);
-  expect(() => coneGeometry({ thetaLength: 0 })).toThrow(RangeError);
-  expect(() => coneGeometry({ thetaLength: 7 })).toThrow(RangeError);
+  expect(() => coneGeometry({ thetaLength: NaN })).toThrow(RangeError);
+  expect(() => coneGeometry({ thetaLength: Infinity })).toThrow(RangeError);
 });
