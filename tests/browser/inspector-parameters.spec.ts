@@ -74,12 +74,84 @@ test("parameter controls change live camera projection and scene properties like
   await expect(native.getByRole("spinbutton", { name: "Zoom" })).toHaveValue(
     "4",
   );
+  for (const scope of [native, reference]) {
+    await scope.locator('input[type="text"]').fill("Rim light");
+    await scope.locator('input[type="color"]').evaluate((el) => {
+      (el as HTMLInputElement).value = "#6b28de";
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  }
+  const settings = await page.evaluate(() =>
+    (
+      window as unknown as { compareEditableSettings(): string[][] }
+    ).compareEditableSettings(),
+  );
+  expect(settings).toEqual([
+    ["Rim light", "#6b28de"],
+    ["Rim light", "#6b28de"],
+  ]);
+  for (const visible of [false, true]) {
+    await page.evaluate(
+      (show) =>
+        (
+          window as unknown as { presentInspectorText(show: boolean): void }
+        ).presentInspectorText(show),
+      visible,
+    );
+    for (const scope of [native, reference]) {
+      const control = scope.locator('input[type="text"]');
+      if (visible) {
+        await expect(control).toBeVisible();
+        await expect(
+          scope.getByText("Display name", { exact: true }),
+        ).toBeVisible();
+      } else await expect(control).toBeHidden();
+    }
+  }
+  for (const scope of [native, reference]) {
+    const number = scope.locator('input[type="number"]');
+    await number.fill("2");
+    await number.press("Tab");
+    await number.scrollIntoViewIfNeeded();
+    const box = await number.boundingBox();
+    if (!box) throw Error("Missing visible numeric field");
+    const x = box.x + box.width / 2,
+      y = box.y + box.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, y - 4);
+    await page.mouse.move(x, y - 29);
+    await page.mouse.up();
+  }
+  [a, b] = await state();
+  expect(a).toEqual(b);
+  expect(a[0]).toBe(3);
   await native.locator("summary").click();
   await expect(native.getByRole("spinbutton", { name: "Zoom" })).toBeHidden();
   await page.evaluate(() =>
     (window as unknown as { removeInspector: () => void }).removeInspector(),
   );
   await expect(native.locator("details")).toHaveCount(0);
+  const logs = await page.evaluate(() =>
+    (
+      window as unknown as {
+        compareInspectorConsole(): Promise<{
+          states: { actual: unknown[]; expected: unknown[] }[];
+          nativeCopies: string[];
+          refCopies: string[];
+        }>;
+      }
+    ).compareInspectorConsole(),
+  );
+  for (const s of logs.states) expect(s.actual).toEqual(s.expected);
+  expect(logs.states[0].actual.slice(1, 4)).toEqual([1, 2, 4]);
+  expect(logs.states.at(-1)!.actual[3]).toBe(200);
+  expect(logs.nativeCopies).toEqual(logs.refCopies);
+  expect(logs.nativeCopies).toEqual([
+    "Frame budget\nframe lost",
+    "frame lost",
+    "frame",
+  ]);
 });
 
 registerTextureInspectorTest();
