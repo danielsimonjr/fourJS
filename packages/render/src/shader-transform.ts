@@ -37,7 +37,11 @@ export function createShaderTransformReader(
       return (draw) => pose(draw).elements;
     case "inverseWorld": {
       const inverse = new Matrix4();
-      return (draw) => inverse.copy(pose(draw)).invert().elements;
+      return (draw) => {
+        const world = pose(draw);
+        if (world.determinant() === 0) return inverse.elements.fill(0);
+        return inverse.copy(world).invert().elements;
+      };
     }
     case "modelView": {
       const modelView = new Matrix4();

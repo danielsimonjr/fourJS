@@ -102,6 +102,20 @@ it("compares captured and explicit poses against all six r187 model and object n
         e = expected.elements;
       for (let j = 0; j < e.length; j++) expect(a[j]).toBeCloseTo(e[j], 9);
     }
+    const inverse = createShaderTransformReader("inverseWorld");
+    tm.scale.set(0, 1, 2);
+    tm.updateMatrixWorld();
+    captured.fromArray(tm.matrixWorld.elements);
+    expect(array(inverse(draw))).toEqual(
+      tm.matrixWorld.clone().invert().elements,
+    );
+    tm.scale.set(1, 1, 2);
+    tm.updateMatrixWorld();
+    captured.fromArray(tm.matrixWorld.elements);
+    const recovered = array(inverse(draw));
+    const expected = tm.matrixWorld.clone().invert().elements;
+    for (let i = 0; i < expected.length; i++)
+      expect(recovered[i]).toBeCloseTo(expected[i], 9);
   } finally {
     refGeometry.dispose();
     geometry.dispose();
