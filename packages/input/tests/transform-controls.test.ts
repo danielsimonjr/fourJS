@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { TransformControls as Reference } from "three/examples/jsm/controls/TransformControls.js";
 import { Group, OrthographicCamera, PerspectiveCamera } from "@fourjs/scene";
-import { Vector3 } from "@fourjs/math";
+import { Box3, Vector3 } from "@fourjs/math";
 import {
   TransformControls,
   type TransformAxis,
@@ -95,6 +95,64 @@ describe("deterministic transform handles", () => {
         expect(a[k]).toBeCloseTo(b[k], 7);
     expect(o.rotation.w).toBeCloseTo(ro.quaternion.w, 7);
   });
+  it.each(["local", "world"] as const)(
+    "bounds a snapped planar drag in parent coordinates (%s)",
+    (space) => {
+      const o = new Group(),
+        parent = new Group();
+      parent.rotation.setFromAxisAngle(new Vector3(0, 0, 1), 0.25);
+      parent.add(o);
+      o.position.z = 0.3;
+      const bounds = new Box3(
+        new Vector3(-0.3, -0.4, -0.1),
+        new Vector3(0.4, 0.3, 0.1),
+      );
+      const n = new TransformControls(camera(), {
+        space,
+        translationSnap: 0.25,
+        translationBounds: bounds,
+      }).attach(o);
+      const rc = new THREE.OrthographicCamera(-2, 2, 2, -2, 0.1, 50),
+        rp = new THREE.Group(),
+        ro = new THREE.Group(),
+        scene = new THREE.Scene();
+      rc.position.z = 8;
+      rp.rotation.z = 0.25;
+      ro.position.z = 0.3;
+      rp.add(ro);
+      const r = new Reference(rc);
+      r.attach(ro);
+      r.setSpace(space);
+      r.setTranslationSnap(0.25);
+      r.axis = "XY";
+      Object.assign(r, {
+        minX: -0.3,
+        minY: -0.4,
+        minZ: -0.1,
+        maxX: 0.4,
+        maxY: 0.3,
+        maxZ: 0.1,
+      });
+      scene.add(rc, rp, r.getHelper());
+      scene.updateMatrixWorld(true);
+      const pointer = (x: number, y: number, button: number) =>
+        ({ x, y, button }) as Parameters<Reference["pointerDown"]>[0];
+      n.begin("XY", 0.1, 0.1);
+      r.pointerDown(pointer(0.1, 0.1, 0));
+      for (const [x, y] of [
+        [0.9, 0.9],
+        [-0.8, -0.7],
+        [0.2, 0.25],
+      ]) {
+        n.move(x, y);
+        r.pointerMove(pointer(x, y, -1));
+        for (const axis of ["x", "y", "z"] as const)
+          expect(o.position[axis]).toBeCloseTo(ro.position[axis], 8);
+      }
+      n.cancel();
+      expect(o.position.toArray()).toEqual([0, 0, 0.3]);
+    },
+  );
   it("handles perspective depth conventions, cancellation, unsupported axes and singular frames", () => {
     const c = new PerspectiveCamera({
       near: 0.25,
