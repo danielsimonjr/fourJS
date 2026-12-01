@@ -269,6 +269,7 @@ export {
   shaderSrgbToLinear,
   shaderLinearToSrgb,
   shaderConvertColorSpace,
+  shaderWorkingLuminanceCoefficients,
   shaderPremultiplyAlpha,
   shaderUnpremultiplyAlpha,
   type ShaderColorSpaceOptions,
