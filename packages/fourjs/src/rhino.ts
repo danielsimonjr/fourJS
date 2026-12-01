@@ -1,22 +1,98 @@
-import type { RhinoAsset } from "@fourjs/assets";
+import type { RhinoAsset, RhinoObject } from "@fourjs/assets";
 import { BufferGeometry } from "@fourjs/geometry";
 import { StandardMaterial, UnlitMaterial } from "@fourjs/materials";
+import { Matrix4 } from "@fourjs/math";
 import { Mesh } from "@fourjs/render";
 import { Group } from "@fourjs/scene";
 
-/** Constructs native layer and object groups in Rhino model coordinates and owns their draw resources. */
-export function instantiateRhino(asset: RhinoAsset) {
+/** Constructs native layer, object and block groups in Rhino model coordinates. Repeated placements share draw resources. */
+export function instantiateRhino(
+  asset: RhinoAsset,
+  options: { maximumBlockObjects?: number } = {},
+) {
   const scene = new Group(),
     meshes: Mesh<StandardMaterial | UnlitMaterial>[] = [];
+  const maximum = options.maximumBlockObjects ?? 1_000_000;
+  if (!Number.isSafeInteger(maximum) || maximum < 0)
+    throw new RangeError(
+      "Rhino maximumBlockObjects must be a nonnegative safe integer.",
+    );
   const layers = new Map(asset.layers.map((layer) => [layer.id, new Group()]));
   const indices = new Map<number, Group>();
+  const resources = new Map<
+    RhinoObject,
+    { geometry: BufferGeometry; material: StandardMaterial | UnlitMaterial }[]
+  >();
+  const active = new Set<string>();
+  let count = 0;
   function dispose() {
     scene.parent?.remove(scene);
-    for (const mesh of meshes) {
-      mesh.geometry.dispose();
-      mesh.material.dispose();
-      mesh.dispose();
+    for (const mesh of meshes) mesh.dispose();
+    for (const group of resources.values())
+      for (const { geometry, material } of group) {
+        geometry.dispose();
+        material.dispose();
+      }
+    resources.clear();
+  }
+  function place(object: RhinoObject, parent: Group, member: boolean): Group {
+    if (member && ++count > maximum)
+      throw new RangeError(
+        "Rhino block expansion exceeds maximumBlockObjects.",
+      );
+    const group = new Group();
+    group.name = object.name;
+    group.visible = object.visible;
+    if (member) {
+      let layer = indices.get(object.layerIndex);
+      while (layer) {
+        group.visible &&= layer.visible;
+        layer = layer.parent instanceof Group ? layer.parent : undefined;
+      }
     }
+    parent.add(group);
+    if (object.instance) {
+      group.transform.matrixAutoUpdate = false;
+      group.transform.setLocalMatrix(
+        new Matrix4().fromArray(object.instance.transform),
+      );
+    }
+    if (!object.primitives.length) return group;
+    let draws = resources.get(object);
+    if (!draws) {
+      draws = [];
+      resources.set(object, draws);
+      for (const p of object.primitives) {
+        const geometry = new BufferGeometry(p);
+        try {
+          if (p.mode === "triangles" && !p.normals)
+            geometry.computeVertexNormals();
+          const color = p.colors ? ([1, 1, 1, 1] as const) : object.color;
+          const material =
+            p.mode === "triangles"
+              ? new StandardMaterial({
+                  baseColor: color,
+                  vertexColors: !!p.colors,
+                  metalness: 0,
+                })
+              : new UnlitMaterial({ color, vertexColors: !!p.colors });
+          draws.push({ geometry, material });
+        } catch (error) {
+          geometry.dispose();
+          throw error;
+        }
+      }
+    }
+    for (const draw of draws) {
+      const mesh = new Mesh<StandardMaterial | UnlitMaterial>(
+        draw.geometry,
+        draw.material,
+      );
+      mesh.name = object.name;
+      group.add(mesh);
+      meshes.push(mesh);
+    }
+    return group;
   }
   try {
     for (const layer of asset.layers) {
@@ -26,31 +102,34 @@ export function instantiateRhino(asset: RhinoAsset) {
       (layers.get(layer.parentId) ?? scene).add(group);
       indices.set(layer.index, group);
     }
-    for (const obj of asset.objects) {
-      const group = new Group();
-      group.name = obj.name;
-      group.visible = obj.visible;
-      (indices.get(obj.layerIndex) ?? scene).add(group);
-      for (const p of obj.primitives) {
-        const geometry = new BufferGeometry(p);
-        if (p.mode === "triangles" && !p.normals)
-          geometry.computeVertexNormals();
-        const color = p.colors ? ([1, 1, 1, 1] as const) : obj.color;
-        const material =
-          p.mode === "points"
-            ? new UnlitMaterial({ color, vertexColors: !!p.colors })
-            : new StandardMaterial({
-                baseColor: color,
-                vertexColors: !!p.colors,
-                metalness: 0,
-              });
-        const mesh = new Mesh<StandardMaterial | UnlitMaterial>(
-          geometry,
-          material,
-        );
-        mesh.name = obj.name;
-        group.add(mesh);
-        meshes.push(mesh);
+    const frames: {
+      objects: readonly RhinoObject[];
+      next: number;
+      parent?: Group;
+      definition?: string;
+    }[] = [{ objects: asset.objects, next: 0 }];
+    while (frames.length) {
+      const frame = frames[frames.length - 1];
+      if (frame.next === frame.objects.length) {
+        if (frame.definition) active.delete(frame.definition);
+        frames.pop();
+        continue;
+      }
+      const obj = frame.objects[frame.next++];
+      const parent = frame.parent ?? indices.get(obj.layerIndex) ?? scene;
+      const group = place(obj, parent, frame.parent !== undefined);
+      if (!obj.instance) continue;
+      const id = obj.instance.definitionId;
+      if (active.has(id)) throw new RangeError("Cyclic Rhino block reference.");
+      const children = asset.definitions?.get(id);
+      if (children) {
+        active.add(id);
+        frames.push({
+          objects: children,
+          next: 0,
+          parent: group,
+          definition: id,
+        });
       }
     }
   } catch (e) {

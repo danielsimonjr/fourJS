@@ -18,8 +18,17 @@ it("imports real OpenNURBS meshes, point clouds, cached faces and extrusions wit
     "Cached face",
     "Cached extrusion",
     "Point",
+    "Curve",
   ]);
-  expect(asset.skipped).toHaveLength(1);
+  expect(asset.skipped).toHaveLength(0);
+  expect(asset.objects[5].primitives[0]).toMatchObject({
+    mode: "lines",
+    indices: Uint32Array.of(0, 1),
+  });
+  expect(createRhinoLoader(codec).parse(bytes)).toEqual(asset);
+  expect(() =>
+    createRhinoLoader(codec, { maximumBytes: 3 }).parse(bytes),
+  ).toThrow(/maximumBytes/);
   const quad = asset.objects[0].primitives[0];
   expect(Array.from(quad.positions)).toEqual([
     0, 0, 3, 2, 0, 3, 2, 1, 3, 0, 1, 3,
@@ -87,4 +96,43 @@ it("retains plain point clouds and reports an extrusion without render meshes", 
   const base = doc as unknown as { delete(): void };
   for (const h of [extrusion, curve, cloud, attr, table, doc])
     base.delete.call(h);
+});
+
+it("preserves exact line and polyline vertices, samples smooth curves, and resolves ordered block members", async () => {
+  const { rhinoSceneFixture } = await import("./rhino-scene-fixture.js");
+  const { codec, bytes } = await rhinoSceneFixture(),
+    loader = createRhinoLoader(codec);
+  const model = loader.parse(bytes);
+  expect(model.skipped).toEqual([]);
+  expect(model.objects.map((o) => o.name)).toEqual([
+    "Segment",
+    "Polyline",
+    "Arc",
+    "Spline",
+    "Degree-one spline",
+    "Composite",
+    "West",
+    "East",
+  ]);
+  const parts = model.objects.map((o) => o.primitives);
+  expect([...parts[0][0].positions]).toEqual([0, 0, 0, 2, 0, 1]);
+  expect([...parts[1][0].indices!]).toEqual([0, 1, 1, 2, 2, 3]);
+  expect(parts[2][0].positions.length).toBeGreaterThanOrEqual(35 * 3);
+  expect(parts[3][0].positions).toHaveLength(300);
+  expect(parts[4][0].positions).toEqual(parts[1][0].positions);
+  expect(parts[5]).toHaveLength(2);
+  const placements = model.objects.slice(-2).map((o) => o.instance!);
+  expect(placements[0].definitionId).toBe(placements[1].definitionId);
+  expect(placements.map((p) => p.transform.slice(12, 15))).toEqual([
+    [-2, 2, 1],
+    [3, 2, 4],
+  ]);
+  expect(
+    model
+      .definitions!.get(placements[0].definitionId)!
+      .map((child) => child.name),
+  ).toEqual(["Block diagonal"]);
+  expect(() =>
+    createRhinoLoader(codec, { maximumDecodedBytes: 256 }).parse(bytes),
+  ).toThrow(/maximumDecodedBytes/);
 });

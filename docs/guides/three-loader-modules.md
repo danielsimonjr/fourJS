@@ -98,6 +98,12 @@ Enable `createNrrdLoader({ segmentation: true })` or toggle the loader with `set
 
 Tests compare every voxel of 27 axis-aligned r187 `Volume.extractPerpendicularPlane` results. Further tests check rotated and sheared intensity slices against r187's inverse physical matrix on all three axes and compare results across RAS and LPS coordinate conventions. [Orientation and origin comparisons](../../packages/assets/tests/nrrd-anatomical.test.mjs)
 
+## Rhino 3DM curves and blocks
+
+The native OpenNURBS reader accepts network responses or raw archive bytes. Lines and polylines retain their vertices. Degree-one NURBS retain their polyline representation. The reader samples arcs and higher-degree NURBS over their authored domains and visits each component of a polycurve. Repeated block placements reference one definition and share draw resources.
+
+A real Chromium comparison uses r187’s Rhino worker and its OpenNURBS codec on the same model. All 179 line segments agree in world coordinates, including six curve families and two block placements. Rhino text dots, lights, SubD display surfaces and material textures remain outside the native bridge. Native tests additionally verify nested affine shear, cyclic block rejection, byte limits and disposal. [World-space segment comparison](../../tests/browser/rhino.spec.ts)
+
 ## Addon loader modules
 
 | Three module                        | Native source                                                                                                        | Own callable operations                                                                                                                                                                                                                                                                                                            |
