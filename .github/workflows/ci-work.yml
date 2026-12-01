@@ -12,16 +12,14 @@ on:
         description: All build, unit, and browser jobs passed.
         value: >-
           ${{ jobs.checks.outputs.verified == 'true' &&
-          jobs.coverage.outputs.verified_1 == 'true' && jobs.coverage.outputs.verified_2 == 'true' &&
-          jobs.browser.outputs.verified_1 == 'true' && jobs.browser.outputs.verified_2 == 'true' &&
-          jobs.browser.outputs.verified_3 == 'true' && jobs.browser.outputs.verified_4 == 'true' }}
+          jobs.runtime.outputs.verified_1 == 'true' && jobs.runtime.outputs.verified_2 == 'true' &&
+          jobs.runtime.outputs.verified_3 == 'true' }}
       superseded:
         description: True only when a successful lookup identifies a newer main tip.
         value: >-
           ${{ jobs.checks.outputs.superseded == 'true' ||
-          jobs.coverage.outputs.superseded_1 == 'true' || jobs.coverage.outputs.superseded_2 == 'true' ||
-          jobs.browser.outputs.superseded_1 == 'true' || jobs.browser.outputs.superseded_2 == 'true' ||
-          jobs.browser.outputs.superseded_3 == 'true' || jobs.browser.outputs.superseded_4 == 'true' }}
+          jobs.runtime.outputs.superseded_1 == 'true' || jobs.runtime.outputs.superseded_2 == 'true' ||
+          jobs.runtime.outputs.superseded_3 == 'true' }}
       scope:
         description: Result of the prose classification job.
         value: ${{ jobs.scope.result }}
@@ -29,8 +27,8 @@ on:
         description: Whether this exact PR qualifies for the prose-only route.
         value: ${{ jobs.scope.outputs.prose }}
       results:
-        description: Results of the three required groups in gate order.
-        value: ${{ format('{0},{1},{2}', jobs.checks.result, jobs.coverage.result, jobs.browser.result) }}
+        description: Results of the static and runtime groups in gate order.
+        value: ${{ format('{0},{1}', jobs.checks.result, jobs.runtime.result) }}
 
 permissions:
   contents: read
@@ -208,7 +206,7 @@ jobs:
 
       - name: Test CI and release routing
         if: *eligible
-        run: node --test tools/release-workflows.test.mjs tools/ci/preview-merges.test.mjs
+        run: node --test tools/release-workflows.test.mjs tools/ci/preview-merges.test.mjs tools/ci/browser-shard.test.mjs
 
       - name: Check specification
         if: *eligible
@@ -251,59 +249,12 @@ jobs:
       - &release_verification
         name: Record successful verification and check for a newer main push
         id: tip
-        if: inputs.release_verification
         env:
           GH_TOKEN: ${{ github.token }}
           ALREADY_SUPERSEDED: ${{ steps.queued.outputs.superseded }}
         run: *check_release_tip
 
-  coverage:
-    needs: scope
-    if: *full_suite
-    name: Package tests and coverage (${{ matrix.shard }}/2)
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2]
-    env:
-      RELEASE_CHECK_SHARD: ${{ matrix.shard }}
-    outputs:
-      verified_1: ${{ steps.tip.outputs.verified_1 }}
-      verified_2: ${{ steps.tip.outputs.verified_2 }}
-      superseded_1: ${{ steps.tip.outputs.superseded_1 }}
-      superseded_2: ${{ steps.tip.outputs.superseded_2 }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - *queued_release
-      - *checkout
-      - *set_up_bun
-      - *set_up_nodejs
-      - *install_dependencies
-      - name: Build
-        id: build
-        if: *eligible
-        run: bun run build
-
-      - name: Unit test coverage thresholds
-        if: *eligible
-        run: bun run coverage --shard=${{ matrix.shard }}/2
-
-      # Pair the heavier coverage partition with the lighter plain-test partition.
-      - name: Plain package tests
-        if: ${{ !cancelled() && steps.queued.outputs.superseded != 'true' && steps.build.outcome == 'success' }}
-        env:
-          COVERAGE_SHARD: ${{ matrix.shard }}
-        run: bun run test --shard="$((3 - COVERAGE_SHARD))/2"
-
-      # Keep the deterministic SVG golden on x64; run all remaining root suites once.
-      - name: Cross-package deterministic and remaining suites
-        if: ${{ !cancelled() && steps.queued.outputs.superseded != 'true' && steps.build.outcome == 'success' && matrix.shard == 2 }}
-        run: bun run test:suites --exclude 'tests/integration/**'
-
-      - *release_verification
-
-  browser:
+  runtime:
     needs: scope
     if: *full_suite
     env:
@@ -313,20 +264,18 @@ jobs:
       verified_1: ${{ steps.tip.outputs.verified_1 }}
       verified_2: ${{ steps.tip.outputs.verified_2 }}
       verified_3: ${{ steps.tip.outputs.verified_3 }}
-      verified_4: ${{ steps.tip.outputs.verified_4 }}
       superseded_1: ${{ steps.tip.outputs.superseded_1 }}
       superseded_2: ${{ steps.tip.outputs.superseded_2 }}
       superseded_3: ${{ steps.tip.outputs.superseded_3 }}
-      superseded_4: ${{ steps.tip.outputs.superseded_4 }}
-    name: Browser tests (${{ matrix.shard }}/4)
+    name: Runtime tests (${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
-      # Give PRs priority during merge bursts; all four release shards still run for the current SHA.
-      max-parallel: ${{ inputs.release_verification && 2 || 4 }}
+      # Give PRs priority during merge bursts; all three runtime shards still run for the current SHA.
+      max-parallel: ${{ inputs.release_verification && 2 || 3 }}
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3]
     steps:
       - *queued_release
       - *checkout
@@ -368,6 +317,7 @@ jobs:
           fi
 
       - name: Build examples and install Playwright Chromium
+        id: build
         if: *eligible
         run: |
           # The examples need compiled packages. Chromium and its OS dependencies can install independently.
@@ -386,14 +336,58 @@ jobs:
           key: ${{ steps.apt_cache.outputs.cache-primary-key }}
 
       - name: Browser test
+        id: browser
         env:
+          BROWSER_SHARDS: ${{ matrix.shard == 3 && '3,4' || matrix.shard }}
           FOURJS_BATCH_BROWSER_PROBES: "1"
         if: *eligible
         timeout-minutes: 20
-        run: node tools/ci/browser-shard.mjs ${{ matrix.shard }}
+        run: node tools/ci/browser-shard.mjs "$BROWSER_SHARDS"
 
       - name: Check bundle size
+        id: size
         if: matrix.shard == 1 && steps.queued.outputs.superseded != 'true'
         run: bun run size
+
+      - name: Unit test coverage thresholds
+        id: coverage
+        if: ${{ !cancelled() && steps.queued.outputs.superseded != 'true' && steps.build.outcome == 'success' && matrix.shard <= 2 }}
+        run: bun run coverage --shard=${{ matrix.shard }}/2
+
+      # Pair the heavier coverage partition with the lighter plain-test partition.
+      - name: Plain package tests
+        id: plain
+        if: ${{ !cancelled() && steps.queued.outputs.superseded != 'true' && steps.build.outcome == 'success' && matrix.shard <= 2 }}
+        env:
+          COVERAGE_SHARD: ${{ matrix.shard }}
+        run: bun run test --shard="$((3 - COVERAGE_SHARD))/2"
+
+      # Keep the deterministic SVG golden on x64; run all remaining root suites once.
+      - name: Cross-package deterministic and remaining suites
+        id: remaining
+        if: ${{ !cancelled() && steps.queued.outputs.superseded != 'true' && steps.build.outcome == 'success' && matrix.shard == 2 }}
+        run: bun run test:suites --exclude 'tests/integration/**'
+
+      - name: Confirm required runtime checks
+        if: ${{ !cancelled() && steps.queued.outputs.superseded != 'true' }}
+        env:
+          SHARD: ${{ matrix.shard }}
+          BROWSER: ${{ steps.browser.outcome }}
+          SIZE: ${{ steps.size.outcome }}
+          COVERAGE: ${{ steps.coverage.outcome }}
+          PLAIN: ${{ steps.plain.outcome }}
+          REMAINING: ${{ steps.remaining.outcome }}
+        run: |
+          case "$SHARD" in
+            1) expected='success success success success skipped' ;;
+            2) expected='success skipped success success success' ;;
+            3) expected='success skipped skipped skipped skipped' ;;
+            *) exit 1 ;;
+          esac
+          actual="$BROWSER $SIZE $COVERAGE $PLAIN $REMAINING"
+          if [[ "$actual" != "$expected" ]]; then
+            echo "::error::Shard $SHARD expected [$expected], received [$actual]"
+            exit 1
+          fi
 
       - *release_verification

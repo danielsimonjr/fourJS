@@ -87,9 +87,8 @@ test("routes eligible main pushes through full CI once and preserves the standal
     "${{ inputs.release_verification || false }}",
   );
   assert.deepEqual(Object.keys(work.jobs).sort(), [
-    "browser",
     "checks",
-    "coverage",
+    "runtime",
     "scope",
   ]);
   const outputs = work.on.workflow_call.outputs;
@@ -97,7 +96,7 @@ test("routes eligible main pushes through full CI once and preserves the standal
   assert.equal(outputs.prose.value, "${{ jobs.scope.outputs.prose }}");
   assert.equal(
     outputs.results.value,
-    "${{ format('{0},{1},{2}', jobs.checks.result, jobs.coverage.result, jobs.browser.result) }}",
+    "${{ format('{0},{1}', jobs.checks.result, jobs.runtime.result) }}",
   );
   assert.deepEqual(ci.jobs.ci.steps.at(-1).env, {
     WORK: "${{ needs.work.result }}",
@@ -205,7 +204,7 @@ test("release consumes all verification results without queuing a status runner"
     work.jobs.scope.if.includes("!inputs.release_verification"),
     true,
   );
-  for (const job of [work.jobs.checks, work.jobs.coverage, work.jobs.browser]) {
+  for (const job of [work.jobs.checks, work.jobs.runtime]) {
     assert.equal(job.needs, "scope");
     assert.equal(
       job.if,
@@ -215,11 +214,10 @@ test("release consumes all verification results without queuing a status runner"
   assert.deepEqual(ci.permissions, { contents: "read" });
   const tip = work.jobs.checks.steps.at(-1);
   assert.equal(tip.id, "tip");
-  assert.equal(tip.if, "inputs.release_verification");
+  assert.equal(tip.if, undefined);
   assert.equal(ci.on.workflow_call.inputs.release_verification.default, false);
   assert.equal(verifyRelease.jobs.ci.with.release_verification, true);
-  for (const job of [work.jobs.coverage, work.jobs.browser])
-    assert.deepEqual(job.steps.at(-1), tip);
+  assert.deepEqual(work.jobs.runtime.steps.at(-1), tip);
   const gates = work.on.workflow_call.outputs.superseded.value;
   const verified = work.on.workflow_call.outputs.verified.value;
   assert.equal(
@@ -232,25 +230,23 @@ test("release consumes all verification results without queuing a status runner"
   );
   assert.ok(verified.includes("jobs.checks.outputs.verified == 'true'"));
   assert.ok(gates.includes("jobs.checks.outputs.superseded == 'true'"));
-  for (const job of ["browser", "coverage"])
-    for (const shard of work.jobs[job].strategy.matrix.shard) {
-      const v = "verified_" + shard;
-      assert.equal(
-        work.jobs[job].outputs[v],
-        "${{ steps.tip.outputs." + v + " }}",
-      );
-      assert.ok(
-        verified.includes("jobs." + job + ".outputs." + v + " == 'true'"),
-      );
-      const key = "superseded_" + shard;
-      assert.equal(
-        work.jobs[job].outputs[key],
-        "${{ steps.tip.outputs." + key + " }}",
-      );
-      assert.ok(
-        gates.includes("jobs." + job + ".outputs." + key + " == 'true'"),
-      );
-    }
+  const job = "runtime";
+  for (const shard of work.jobs[job].strategy.matrix.shard) {
+    const v = "verified_" + shard;
+    assert.equal(
+      work.jobs[job].outputs[v],
+      "${{ steps.tip.outputs." + v + " }}",
+    );
+    assert.ok(
+      verified.includes("jobs." + job + ".outputs." + v + " == 'true'"),
+    );
+    const key = "superseded_" + shard;
+    assert.equal(
+      work.jobs[job].outputs[key],
+      "${{ steps.tip.outputs." + key + " }}",
+    );
+    assert.ok(gates.includes("jobs." + job + ".outputs." + key + " == 'true'"));
+  }
 });
 
 test("skips the privileged queue only after a successful lookup of a different valid SHA", (t) => {
@@ -296,7 +292,7 @@ test("skips the privileged queue only after a successful lookup of a different v
   for (const invalid of ["", "null", "incomplete", next + "\n" + current])
     assert.equal(preflight(invalid, 0), "");
   const queued = work.jobs.checks.steps[0];
-  for (const job of [work.jobs.checks, work.jobs.coverage, work.jobs.browser]) {
+  for (const job of [work.jobs.checks, work.jobs.runtime]) {
     assert.deepEqual(job.steps[0], queued);
     for (const step of job.steps.slice(1, -1)) {
       assert.ok(
@@ -321,8 +317,8 @@ test("skips the privileged queue only after a successful lookup of a different v
     "superseded_3=true",
   );
   assert.equal(
-    work.jobs.browser.strategy["max-parallel"],
-    "${{ inputs.release_verification && 2 || 4 }}",
+    work.jobs.runtime.strategy["max-parallel"],
+    "${{ inputs.release_verification && 2 || 3 }}",
   );
   assert.equal(lookup(next, 0), "verified=true\nsuperseded=true");
   assert.equal(lookup(next, 0, "3"), "verified_3=true\nsuperseded_3=true");
@@ -333,8 +329,8 @@ test("skips the privileged queue only after a successful lookup of a different v
     assert.equal(lookup(invalid, 0), "verified=true");
 });
 
-test("the two x64 package jobs run every plain and instrumented partition and one remaining suite", () => {
-  const job = work.jobs.coverage;
+test("the first two runtime workers run every plain and instrumented partition and one remaining suite", () => {
+  const job = work.jobs.runtime;
   const coverage = job.steps.find(
     (step) => step.name === "Unit test coverage thresholds",
   );
@@ -344,12 +340,14 @@ test("the two x64 package jobs run every plain and instrumented partition and on
   );
   assert.equal(job["runs-on"], "ubuntu-latest");
   assert.equal(job.strategy["fail-fast"], false);
-  assert.deepEqual(job.strategy.matrix.shard, [1, 2]);
+  assert.deepEqual(job.strategy.matrix.shard, [1, 2, 3]);
+  assert.ok(coverage.if.includes("matrix.shard <= 2"));
+  assert.ok(plain.if.includes("matrix.shard <= 2"));
   assert.equal(coverage.run, "bun run coverage --shard=${{ matrix.shard }}/2");
   assert.equal(plain.env.COVERAGE_SHARD, "${{ matrix.shard }}");
   assert.ok(plain.if.includes("!cancelled()"));
   assert.ok(plain.if.includes("steps.build.outcome == 'success'"));
-  for (const shard of job.strategy.matrix.shard) {
+  for (const shard of [1, 2]) {
     const args = execFileSync(
       "bash",
       ["-ec", 'bun() { echo "$@"; }\n' + plain.run],
@@ -367,8 +365,42 @@ test("the two x64 package jobs run every plain and instrumented partition and on
   );
 });
 
+test("every consolidated runtime worker requires affirmative evidence from its assigned steps", () => {
+  const job = work.jobs.runtime;
+  const browser = job.steps.find((step) => step.id === "browser");
+  assert.equal(
+    browser.env.BROWSER_SHARDS,
+    "${{ matrix.shard == 3 && '3,4' || matrix.shard }}",
+  );
+  assert.equal(
+    browser.run,
+    'node tools/ci/browser-shard.mjs "$BROWSER_SHARDS"',
+  );
+  const confirm = job.steps.find(
+    (step) => step.name === "Confirm required runtime checks",
+  );
+  const states = [
+    ["success", "success", "success", "success", "skipped"],
+    ["success", "skipped", "success", "success", "success"],
+    ["success", "skipped", "skipped", "skipped", "skipped"],
+  ];
+  const keys = ["BROWSER", "SIZE", "COVERAGE", "PLAIN", "REMAINING"];
+  for (const [index, expected] of states.entries()) {
+    const env = Object.fromEntries(keys.map((name, i) => [name, expected[i]]));
+    const evaluate = (overrides) =>
+      spawnSync("bash", ["-ec", confirm.run], {
+        env: { ...process.env, ...env, SHARD: String(index + 1), ...overrides },
+      }).status;
+    assert.equal(evaluate({}), 0);
+    for (const key of keys) {
+      assert.equal(evaluate({ [key]: "" }), 1);
+      assert.equal(evaluate({ [key]: "cancelled" }), 1);
+    }
+  }
+});
+
 test("browser preparation waits for the build and requires the browser install to pass", () => {
-  const prepare = work.jobs.browser.steps.find(
+  const prepare = work.jobs.runtime.steps.find(
     (step) => step.name === "Build examples and install Playwright Chromium",
   );
   const mocks = [
@@ -410,7 +442,7 @@ test("browser routing keeps timing, golden and new suites isolated and assigns e
     paths.filter((p) => !p.endsWith("/new.spec.ts")).map((p) => [p, 25]),
   );
   const lanes = browserShards(files, means);
-  assert.equal(lanes.length, work.jobs.browser.strategy.matrix.shard.length);
+  assert.equal(lanes.length, 4);
   assert.deepEqual(
     lanes.map((l) => l.workers),
     [1, 1, 2, 2],
@@ -762,10 +794,13 @@ test("only affirmative verification can skip the protected rejection job", () =>
     results,
     event = "pull_request",
     release = false,
+    verified = "true",
   ) => {
     const context = JSON.parse(
       JSON.stringify({
-        needs: { work: { result: work, outputs: { scope, prose, results } } },
+        needs: {
+          work: { result: work, outputs: { scope, prose, results, verified } },
+        },
         github: { event_name: event },
         inputs: { release_verification: release },
       }),
@@ -773,8 +808,8 @@ test("only affirmative verification can skip the protected rejection job", () =>
     );
     return new Evaluator(expression, context, functions).evaluate().value;
   };
-  const full = "success,success,success";
-  const skipped = "skipped,skipped,skipped";
+  const full = "success,success";
+  const skipped = "skipped,skipped";
   assert.equal(rejects("success", "success", "true", skipped), false);
   assert.equal(rejects("success", "success", "", full), false);
   assert.equal(
@@ -787,8 +822,8 @@ test("only affirmative verification can skip the protected rejection job", () =>
     assert.equal(rejects(work, undefined, undefined, undefined), true);
   }
   for (const bad of ["failure", "cancelled", "skipped", ""]) {
-    for (let i = 0; i < 3; i++) {
-      const statuses = ["success", "success", "success"];
+    for (let i = 0; i < 2; i++) {
+      const statuses = ["success", "success"];
       statuses[i] = bad;
       assert.equal(rejects("success", "success", "", statuses.join(",")), true);
     }
@@ -800,6 +835,8 @@ test("only affirmative verification can skip the protected rejection job", () =>
     ["success", "skipped", "true", skipped],
     ["success", "success", "", skipped],
     ["success", "success", "", undefined],
+    ["success", "success", "", full, "pull_request", false, ""],
+    ["success", "success", "", full, "pull_request", false, "false"],
   ])
     assert.equal(rejects(...args), true);
   assert.equal(
@@ -873,18 +910,39 @@ test("the merge monitor accepts only the actual completed producer jobs behind a
   const group = (name, conclusion) => ({ name: "work / " + name, conclusion });
   const full = [gate, scope, group(work.jobs.checks.name, "success")];
   const prose = [gate, scope, group(work.jobs.checks.name, "skipped")];
-  for (const job of [work.jobs.coverage, work.jobs.browser]) {
-    prose.push(group(job.name, "skipped"));
-    for (const shard of job.strategy.matrix.shard)
-      full.push(
-        group(
-          job.name.replace("${{ matrix.shard }}", String(shard)),
-          "success",
-        ),
-      );
+  const runtime = work.jobs.runtime;
+  prose.push(group(runtime.name, "skipped"));
+  for (const shard of runtime.strategy.matrix.shard) {
+    const job = group(
+      runtime.name.replace("${{ matrix.shard }}", String(shard)),
+      "success",
+    );
+    const steps = ["Browser test", "Confirm required runtime checks"];
+    if (shard <= 2)
+      steps.push("Unit test coverage thresholds", "Plain package tests");
+    if (shard === 1) steps.push("Check bundle size");
+    if (shard === 2)
+      steps.push("Cross-package deterministic and remaining suites");
+    job.steps = steps.map((name) => ({ name, conclusion: "success" }));
+    full.push(job);
   }
   const proof = (jobs, context = run) =>
     hasWorkerEvidence(context, jobs, "abc", 9);
+  const legacy = [
+    ...full.slice(0, 3),
+    ...[1, 2].map((n) =>
+      group("Package tests and coverage (" + n + "/2)", "success"),
+    ),
+    ...[1, 2, 3, 4].map((n) => group("Browser tests (" + n + "/4)", "success")),
+  ];
+  assert.equal(proof(legacy), true);
+  assert.equal(proof([...legacy, full.at(-1)]), false);
+  for (const job of full.slice(3)) {
+    for (const step of job.steps) {
+      const missing = { ...job, steps: job.steps.filter((s) => s !== step) };
+      assert.equal(proof(full.map((j) => (j === job ? missing : j))), false);
+    }
+  }
   assert.equal(proof(full), true);
   assert.equal(proof(prose), true);
   const expandedProse = [
@@ -986,4 +1044,36 @@ test("a refreshed, immutable prose merge must descend from the event base", () =
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("Pages builds mixed main changes and accepts manual publication", () => {
+  const pages = workflow("docs");
+  assert.deepEqual(pages.on.push.branches, ["main"]);
+  assert.ok("workflow_dispatch" in pages.on);
+  const ignored = pages.on.push["paths-ignore"];
+  // Literal exclusions keep GitHub's 300-file path-filter limit from hiding site inputs.
+  assert.ok(ignored.length < 300);
+  assert.ok(ignored.every((path) => /^[\w./-]+$/.test(path)));
+  const runs = (paths) => paths.some((path) => !ignored.includes(path));
+  assert.equal(
+    runs([".github/workflows/ci-work.yml", "tools/release-workflows.test.mjs"]),
+    false,
+  );
+  assert.equal(
+    runs(["docs/R187-TSL-ACCESSORS.md", "docs/R187-TSL-MATH-UTILITIES.md"]),
+    false,
+  );
+  for (const path of [
+    ".github/workflows/docs.yml",
+    "docs/SPECIFICATION.md",
+    "docs/guides/custom-shaders.md",
+    "packages/materials/src/index.ts",
+    "website/index.html",
+    "examples/first-3d-scene/main.ts",
+    "tools/render-guides.mjs",
+    "tools/render-spec-pdf.mjs",
+    "package.json",
+    "bun.lock",
+  ])
+    assert.equal(runs([".github/workflows/ci.yml", path]), true, path);
 });

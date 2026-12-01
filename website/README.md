@@ -8,12 +8,14 @@ and API documentation generated from TypeScript declarations.
 
 ## What exists (2026-09-06)
 
-`index.html` here, plus `.github/workflows/docs.yml`, which on every push to
-`main` builds and deploys to GitHub Pages:
+The Pages workflow publishes `index.html` and the following outputs from
+`main`. Pushes that change only CI files or parity inventories listed in
+`.github/workflows/docs.yml` reuse the previous deployment. A manual dispatch
+can rebuild the site at any time.
 
 - **the API reference** — TypeDoc output for all 24 packages (`bun run docs`),
   at `/api/`;
-- **the interactive demos** — every example directory that has a `main.ts`,
+- **the interactive demos** — the examples listed in the workflow’s `EXAMPLES` variable,
   built with `--base=/four.js/examples/<name>/` because Pages hosts this
   repository at `https://<owner>.github.io/four.js/`. A bundle built with the
   default base `"/"` requests its assets from the domain root and loads

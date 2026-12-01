@@ -5,10 +5,26 @@ import { pathToFileURL } from "node:url";
 const scopeName = "work / Identify prose-only parity updates";
 const staticName = "work / Build and static checks";
 const gateName = "Build, test, and checks";
-const groups = [
+const legacyGroups = [
   ["work / Package tests and coverage", 2],
   ["work / Browser tests", 4],
 ];
+
+const runtimeGroup = "work / Runtime tests";
+
+function hasRuntimeSteps(job, shard) {
+  const required = ["Browser test", "Confirm required runtime checks"];
+  if (shard <= 2)
+    required.push("Unit test coverage thresholds", "Plain package tests");
+  if (shard === 1) required.push("Check bundle size");
+  if (shard === 2)
+    required.push("Cross-package deterministic and remaining suites");
+  return required.every((name) =>
+    job.steps?.some(
+      (step) => step.name === name && step.conclusion === "success",
+    ),
+  );
+}
 
 /** Verifies the actual jobs behind a server-resolved required check on the specified revision. */
 export function hasWorkerEvidence(run, jobs, head, gateId) {
@@ -35,6 +51,11 @@ export function hasWorkerEvidence(run, jobs, head, gateId) {
   )
     return false;
   const conclusion = (name) => byName.get(name)?.conclusion;
+  // Previously verified heads retain the worker layout they actually ran.
+  const consolidated = jobs.some((job) =>
+    job.name.startsWith(runtimeGroup + " ("),
+  );
+  const groups = consolidated ? [[runtimeGroup, 3]] : legacyGroups;
   const fullWorkers = groups.flatMap(([group, count]) =>
     Array.from(
       { length: count },
@@ -44,7 +65,11 @@ export function hasWorkerEvidence(run, jobs, head, gateId) {
   if (conclusion(staticName) === "success")
     return (
       byName.size === fullWorkers.length + 3 &&
-      fullWorkers.every((name) => conclusion(name) === "success")
+      fullWorkers.every(
+        (name, index) =>
+          conclusion(name) === "success" &&
+          (!consolidated || hasRuntimeSteps(byName.get(name), index + 1)),
+      )
     );
   if (
     run.event !== "pull_request" ||
