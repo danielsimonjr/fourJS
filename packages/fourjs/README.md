@@ -312,6 +312,8 @@ returns the mean magnitude across its bins.
 
 Pass `{ animations: [{ clip, nodes: instance.nodes }] }` to `exportMeshSceneGlb` for imported transform clips. For a clip authored against one node, pass `{ clip, target: node }`. Position, rotation and scale support step, linear and authored Hermite keys. Scalar morph tracks targeting the same mesh share a glTF weights channel. Step and linear tracks may have different key times. Hermite tracks use aligned keys and explicit tangents. Event markers and pivot animations require separate representations.
 
+The glTF exporters accept `maxTextureSize` to cap embedded PNG width and height independently. Oversized images use nearest texel sampling across the full source. The default retains their original dimensions.
+
 Use `exportMeshSceneGltfAsync` or `exportMeshSceneGlbAsync` when texture or material extension writers need to await resource conversion. The async exporters also await lifecycle callbacks and propagate rejected conversions.
 
 Use `exportMeshSceneGltf(root, options)` for a standalone JSON file. Its embedded buffer URI carries mesh, animation and image bytes. Both exporters accept `includeCustomExtensions: true` to write application-defined node extensions from `node.metadata.gltfExtensions`. For example, `{ VENDOR_sensor: { unit: "Pa" } }` adds a sensor extension and declares it in `extensionsUsed`. Imported optional node extensions are available in the same metadata field, with an independent copy for each scene instance. Applications must update any extension-specific resource indices when changing the exported scene.

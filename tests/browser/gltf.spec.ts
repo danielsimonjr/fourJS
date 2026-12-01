@@ -237,3 +237,18 @@ test("matches r187 asynchronous material and texture hooks on shared mesh resour
   });
   expect(actual).toEqual(expected);
 });
+
+test("matches r187's embedded image dimensions and colors at the glTF texture size limit", async ({
+  page,
+}) => {
+  await loadProbe(
+    page,
+    "gltf-image-size.mjs",
+    "[data-gltf-image-size='ready']",
+  );
+  const { expected, actual } = JSON.parse(
+    await page.locator("body").innerText(),
+  ) as { expected: unknown; actual: unknown };
+  expect(expected).toMatchObject({ width: 4, height: 2 });
+  expect(actual).toEqual(expected);
+});

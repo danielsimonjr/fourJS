@@ -140,6 +140,28 @@ it("waits for material writers once per exported resource and propagates hook fa
   material.dispose();
 });
 
+it("bounds each encoded glTF image axis and preserves uncapped source dimensions", () => {
+  const texture = new Texture({
+    width: 2,
+    height: 6,
+    data: new Uint8Array(48),
+    colorSpace: "srgb",
+  });
+  const material = new StandardMaterial({ map: texture, emissiveMap: texture });
+  const images = materialTextureWriter(undefined, undefined, 3)(material);
+  expect(images.baseColorTexture?.image).toMatchObject({ width: 2, height: 3 });
+  expect(images.emissiveTexture?.image).toBe(images.baseColorTexture?.image);
+  expect(
+    materialTextureWriter()(material).baseColorTexture?.image,
+  ).toMatchObject({ width: 2, height: 6 });
+  for (const limit of [0, -1, 1.5, NaN])
+    expect(() =>
+      exportMeshSceneGlb(new Group(), { maxTextureSize: limit }),
+    ).toThrow(/maxTextureSize/);
+  material.dispose();
+  texture.dispose();
+});
+
 it("exports per-node morph weights and excludes skinned bind poses", () => {
   const root = new Group();
   const positions = new Float32Array(9);
