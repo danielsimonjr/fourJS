@@ -407,6 +407,7 @@ Use `createShaderPropertyUpdates` as the object callback to bind live data to a 
 setShaderDrawHooks(material, {
   object: createShaderPropertyUpdates({
     uniforms: {
+      worldNormal: createShaderTransformReader("normal"),
       gain: () => settings.lighting.gain,
       offset: ({ object }) => object?.position.x ?? 0,
     },
@@ -414,3 +415,5 @@ setShaderDrawHooks(material, {
   }),
 });
 ```
+
+`createShaderTransformReader(member, source?)` binds a model transform to a uniform. An omitted source uses the submitted pose, including interpolation. An explicit scene node uses its current world transform. Vector members provide world position, view position, world scale and direction. Direction follows the positive Z basis of an ordinary object and the negative Z basis of an explicit camera. Matrix members provide world, inverse world, model-view, world normal and view normal transforms. The model-view product is evaluated in CPU precision before the uniform upload. The radius uses the drawn geometry’s base and morph vertices and the largest world-axis scale of the selected transform.
