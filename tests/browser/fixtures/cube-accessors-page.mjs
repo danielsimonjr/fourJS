@@ -5,6 +5,8 @@ import {
   uniformCubeTexture,
   reflectVector,
   refractVector,
+  reflectView,
+  refractView,
   uniform,
   uv,
   vec3,
@@ -120,12 +122,16 @@ window.cubeAccessorProbe = async (gpu) => {
       "refract",
       "reflectVector",
       "refractVector",
+      "reflectView",
+      "refractView",
     ]) {
       const b = new NodeMaterialBuilder(),
         rm = new T.MeshBasicNodeMaterial();
       const reflection = mode.startsWith("reflect");
       const automatic = reflection || mode.startsWith("refract");
-      const vector = mode.endsWith("Vector");
+      const vector = { reflectVector, refractVector, reflectView, refractView }[
+        mode
+      ];
       let rd, rl;
       let updateBinding;
       if (automatic) {
@@ -135,12 +141,12 @@ window.cubeAccessorProbe = async (gpu) => {
         rm.refractionRatio = 0.62;
         rm.side = T.DoubleSide;
         if (vector) {
-          const direction = b.cubeDirection(reflection ? undefined : 0.62);
-          b.output.color = b.vec4(direction.multiply(0.5).add(0.5), 1);
-          rm.fragmentNode = vec4(
-            (reflection ? reflectVector : refractVector).mul(0.5).add(0.5),
-            1,
+          const direction = b.cubeDirection(
+            reflection ? undefined : 0.62,
+            mode.endsWith("View") ? "view" : "world",
           );
+          b.output.color = b.vec4(direction.multiply(0.5).add(0.5), 1);
+          rm.fragmentNode = vec4(vector.mul(0.5).add(0.5), 1);
         } else {
           b.output.color = b.sampler(
             "sky",

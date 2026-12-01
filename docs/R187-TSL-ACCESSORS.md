@@ -2,7 +2,7 @@
 
 Three.js r187 exposes **193 public names across 44 accessor source modules**. The published `three/tsl` entry point exposes all 193 names, comprising 61 callable functions, 107 node values and 25 node class constructors. The published `three/webgpu` entry point re-exports those same 25 constructors. Each of the 193 identifies a distinct source binding in this directory. The core `three` entry point contributes zero. [Pinned source](https://github.com/mrdoob/three.js/tree/r187/src/nodes/accessors)
 
-The inventory links reference comparisons for **40 of 193** accessor names. The fixtures in the first section cover 17 names, including six cube texture and direction accessors. The separately pinned pull requests cover 23 additional names. The remaining **153** need a named reference comparison. Counts include inputs exercised within larger comparisons. [Math and utility inventory](R187-TSL-MATH-UTILITIES.md)
+The inventory links reference comparisons for **42 of 193** accessor names. The fixtures in the first section cover 19 names, including eight cube texture and direction accessors. The separately pinned pull requests cover 23 additional names. The remaining **151** need a named reference comparison. Counts include inputs exercised within larger comparisons. [Math and utility inventory](R187-TSL-MATH-UTILITIES.md)
 
 ## Compared by native fixtures
 
@@ -23,7 +23,7 @@ Additional merged comparisons cover these named operations.
 - `textureBicubic`, `textureBicubicLevel`. Cubic sampling across 64 coordinates, seven mip settings and clamp/repeat wrapping. Both backends compare against linear controls. [bicubic-texture-page.mjs](../tests/browser/fixtures/bicubic-texture-page.mjs)
 
 - `cubeTexture`, `cubeTextureBase`, `uniformCubeTexture`, `CubeTextureNode`. All six patterned faces, explicit levels and fragment mip bias are compared by pixel on both GPU backends. A cloned accessor follows the original texture binding after replacement. Two independent uniform bindings start with the same cube and only one changes. The default reflection and refraction mappings run with perspective and orthographic cameras on front and back faces. [Cube accessor fixture](../tests/browser/fixtures/cube-accessors-page.mjs)
-- `reflectVector`, `refractVector`. The same fixture encodes the world-space direction itself in RGB, including a rotated perspective camera and nonuniform model scale. [Cube accessor fixture](../tests/browser/fixtures/cube-accessors-page.mjs)
+- `reflectVector`, `refractVector`, `reflectView`, `refractView`. The same fixture encodes the world-space and view-space directions in RGB, including a rotated perspective camera and nonuniform model scale. [Cube accessor fixture](../tests/browser/fixtures/cube-accessors-page.mjs)
 
 ## Additional pinned comparisons
 
@@ -61,7 +61,6 @@ Each entry groups the outstanding public exports by the file that defines them. 
 - **ReferenceBaseNode.js**. Class `ReferenceBaseNode`.
 - **ReferenceElementNode.js**. Class `ReferenceElementNode`.
 - **ReferenceNode.js**. `referenceBuffer`. Class `ReferenceNode`.
-- **ReflectVector.js**. `reflectView`, `refractView`.
 - **RendererReferenceNode.js**. Class `RendererReferenceNode`.
 - **SceneProperties.js**. `backgroundBlurriness`, `backgroundIntensity`, `backgroundRotation`.
 - **Skinning.js**. `computeSkinning`, `skinning`.

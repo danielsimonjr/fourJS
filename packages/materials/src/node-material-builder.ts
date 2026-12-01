@@ -984,10 +984,13 @@ export class ShaderGraphBuilder {
     });
   }
 
-  /** World-space cube lookup from the camera ray and geometry normal.
+  /** Cube lookup direction from the camera ray and geometry normal in world or view space.
    * Omit the index ratio for reflection, or pass the incident/transmitted index ratio for refraction.
    */
-  cubeDirection(refractionRatio?: ShaderOperand): ShaderExpression {
+  cubeDirection(
+    refractionRatio?: ShaderOperand,
+    space: "world" | "view" = "world",
+  ): ShaderExpression {
     const model = this.modelMatrix();
     const position = model
       .multiply(this.vec4(this.attribute("position"), 1))
@@ -1000,20 +1003,24 @@ export class ShaderGraphBuilder {
         .swizzle("xyz"),
     ).normalize();
     const { right, up, w2 } = graphCameraBasis(this);
-    const toEye = right
-      .cross(up)
+    const forward = right.cross(up);
+    const toEye = forward
       .mix(
         this.light("cameraPosition").subtract(position),
         this.constant(1e-12).step(w2),
       )
       .normalize();
     const incident = toEye.negate();
-    return refractionRatio === undefined
-      ? incident.reflect(normal)
-      : incident.refract(
-          normal.multiply(this.faceDirection()),
-          refractionRatio,
-        );
+    const ray =
+      refractionRatio === undefined
+        ? incident.reflect(normal)
+        : incident.refract(
+            normal.multiply(this.faceDirection()),
+            refractionRatio,
+          );
+    return space === "view"
+      ? this.vec3(ray.dot(right), ray.dot(up), ray.dot(forward))
+      : ray;
   }
 
   /** Blends three planar texture projections by the absolute local surface normal.

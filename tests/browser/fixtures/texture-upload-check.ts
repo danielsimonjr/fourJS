@@ -1022,7 +1022,7 @@ export function registerTextureUploadTest(): void {
         ).cubeAccessorProbe(gpu),
       info.project.name === "webgpu",
     );
-    expect(rows).toHaveLength(76);
+    expect(rows).toHaveLength(84);
     const bases = rows.filter((r) => r.mode === "base" && r.variant === 0);
     expect(new Set(bases.map((r) => r.center[0])).size).toBe(6);
     for (const mode of ["base", "class", "clone", "uniform", "bias"]) {
@@ -1043,11 +1043,21 @@ export function registerTextureUploadTest(): void {
       "refract",
       "reflectVector",
       "refractVector",
+      "reflectView",
+      "refractView",
     ]) {
       const mapped = rows.filter((r) => r.mode === mode);
       expect(
         new Set(mapped.map((r) => r.center.join(","))).size,
       ).toBeGreaterThan(1);
+    }
+    for (const path of ["reflect", "refract"]) {
+      const perspective = rows.filter((row) => row.variant === 1);
+      expect(
+        perspective.find((row) => row.mode === path + "View")!.center,
+      ).not.toEqual(
+        perspective.find((row) => row.mode === path + "Vector")!.center,
+      );
     }
     for (const row of rows)
       expect(row.max, JSON.stringify(row)).toBeLessThanOrEqual(1);

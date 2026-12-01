@@ -140,6 +140,7 @@ it("restores coordinate overrides after nested builders and errors", () => {
 it("uses surface reflection for unqualified cube lookups and preserves authored directions", () => {
   const b = new ShaderGraphBuilder("surface");
   const explicit = b.constant([0, 0, 1]);
+  expect(b.typeOf(b.cubeDirection(0.6, "view"))).toBe("vec3");
   const directions = [
     b.sampler("environment", undefined, "cube"),
     b.sampler("environment", b.cubeDirection(0.6), "cube"),
