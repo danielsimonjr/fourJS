@@ -16,7 +16,16 @@ import {
   resolveWorldTransforms,
 } from "@fourjs/scene";
 import * as T from "three/webgpu";
-import { texture, uv, uniform, vec2, vec4 } from "three/tsl";
+import {
+  float,
+  texture,
+  uv,
+  uniform,
+  vec2,
+  vec4,
+  wgslFn,
+  samplerComparison,
+} from "three/tsl";
 
 async function probe(gpu: boolean, linear: boolean, greater: boolean) {
   registerNodeMaterialPipeline();
@@ -73,8 +82,19 @@ async function probe(gpu: boolean, linear: boolean, greater: boolean) {
     mat = new T.MeshBasicNodeMaterial(),
     pass = new T.Scene(),
     refDepth = uniform(0);
-  const test = texture(depth, uv().add(vec2(0.125, 0))).compare(refDepth);
-  mat.fragmentNode = vec4(test.x, test.x, test.x, 1);
+  const coord = uv().add(vec2(0.125, 0));
+  const test = gpu
+    ? wgslFn(`fn compareDepth(image: texture_depth_2d, state: sampler_comparison, coord: vec2f, referenceDepth: f32) -> f32 {
+        return textureSampleCompareLevel(image, state, coord, referenceDepth);
+      }`)({
+        image: texture(depth),
+        state: samplerComparison(depth),
+        coord,
+        referenceDepth: refDepth,
+      })
+    : texture(depth, coord).compare(refDepth).x;
+  const visibility = test as ReturnType<typeof float>;
+  mat.fragmentNode = vec4(visibility, visibility, visibility, 1);
   pass.add(new T.Mesh(quad, mat));
   try {
     native.render(scene, [createFullscreenViewport(camera)], undefined, source);
