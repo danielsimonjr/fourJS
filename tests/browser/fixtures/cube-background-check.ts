@@ -1015,6 +1015,17 @@ export function registerCubeBackgroundTest(): void {
       [blue, blue, blue, blue].flat(),
     ]);
   });
+  test("vector comparisons match all six relational operations in r187", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "shader-mat2-page.ts", "[data-shader-mat2='ready']");
+    const frames = await page.evaluate(
+      (gpu) => window.shaderMat2Probe(gpu, "relational"),
+      info.project.name === "webgpu",
+    );
+    for (const { actual, expected } of frames) expect(actual).toEqual(expected);
+    expect(frames[0].actual.slice(4, 8)).toEqual([223, 223, 28, 128]);
+  });
   test("vector predicate reductions match r187 TSL any and all", async ({
     page,
   }, info) => {

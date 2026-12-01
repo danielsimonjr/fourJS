@@ -1,5 +1,5 @@
 import type { Unsubscribe } from "@fourjs/core";
-import { Matrix4, Quaternion, Vector3 } from "@fourjs/math";
+import { Matrix4, Quaternion, Vector3, type Box3 } from "@fourjs/math";
 import { resolveWorldTransform, type Camera, type Node } from "@fourjs/scene";
 import { createPickRay } from "./pick.js";
 import type { PointerInput } from "./pointer-input.js";
@@ -16,6 +16,8 @@ export interface TransformControlOptions {
   mode?: TransformMode;
   space?: TransformSpace;
   translationSnap?: number;
+  /** Optional parent-space position bounds applied after snapping a translation. */
+  translationBounds?: Box3;
   rotationSnap?: number;
   scaleSnap?: number;
 }
@@ -64,6 +66,7 @@ class Gesture {
     readonly mode: TransformMode,
     space: TransformSpace,
     readonly step: number,
+    readonly translationBounds?: Box3,
   ) {
     this.startPosition = object.position.clone();
     this.startRotation = object.rotation.clone();
@@ -148,6 +151,8 @@ class Gesture {
           dest[k] = snap(dest[k], this.step);
       dest.applyQuaternion(this.startRotation);
     }
+    if (this.translationBounds)
+      dest.clamp(this.translationBounds.min, this.translationBounds.max);
     this.object.position.copy(dest);
   }
   scale(): boolean {
@@ -261,6 +266,7 @@ export class TransformControls {
       mode,
       this.options.space ?? "world",
       step,
+      this.options.translationBounds?.clone(),
     );
     if (g.distance === 0 || !g.point(x, y, g.start)) return false;
     this.#gesture = g;

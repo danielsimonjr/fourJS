@@ -41,6 +41,15 @@ export class ArcballControls {
   enableZoom = true;
   rotateSpeed = 1;
   scaleFactor = 1.1;
+  /** Perspective camera distance limits, measured from the orbit pivot. */
+  minDistance = 0;
+  maxDistance = Infinity;
+  /** Orthographic zoom limits. */
+  minZoom = 0;
+  maxZoom = Infinity;
+  /** Field of view limits for perspective dolly zoom, in radians. */
+  minFov = Math.PI / 36;
+  maxFov = Math.PI / 2;
   enableAnimations = true;
   /** Focus transition duration in milliseconds. */
   focusAnimationTime = 500;
@@ -202,9 +211,13 @@ export class ArcballControls {
     if (!(scale > 0 && Number.isFinite(scale))) return;
     const c = this.camera;
     if (c instanceof OrthographicCamera) {
-      c.zoom *= scale;
+      c.zoom = Math.max(this.minZoom, Math.min(this.maxZoom, c.zoom * scale));
       c.updateProjectionMatrix(c.projectionDepthRange);
-    } else this.rig.distance /= scale;
+    } else
+      this.rig.distance = Math.max(
+        this.minDistance,
+        Math.min(this.maxDistance, this.rig.distance / scale),
+      );
     this.rig.applyTo(c);
   }
   #wheel = (event: Event) => {
@@ -223,12 +236,13 @@ export class ArcballControls {
         const halfHeight = this.rig.distance * Math.tan(c.fieldOfView / 2);
         const delta = wheel.deltaX || Math.sign(wheel.deltaY) * 125;
         const size = this.scaleFactor ** (-delta / 125);
+        const distance = Math.max(
+          this.minDistance,
+          Math.min(this.maxDistance, this.rig.distance / size),
+        );
         c.fieldOfView = Math.max(
-          Math.PI / 36,
-          Math.min(
-            Math.PI / 2,
-            2 * Math.atan((halfHeight * size) / this.rig.distance),
-          ),
+          this.minFov,
+          Math.min(this.maxFov, 2 * Math.atan(halfHeight / distance)),
         );
         c.updateProjectionMatrix(c.projectionDepthRange);
         this.rig.distance = halfHeight / Math.tan(c.fieldOfView / 2);

@@ -1,5 +1,7 @@
 import {
   MAX_SHADER_GRAPH_NODES,
+  createNormalMaterial,
+  type NormalMaterialOptions,
   integerSampleType,
   type MaterialTexture,
   type TextureUvTransform,
@@ -363,4 +365,38 @@ export function buildThreeNodeMaterial(
     }),
     nodeUniforms: graph.uniformNames,
   };
+}
+
+/** Builds supported r187 normal and opacity node inputs with shared runtime uniforms. */
+export function buildThreeNormalNodeMaterial(
+  inputs: Doc,
+  nodes: readonly unknown[] | ReadonlyMap<string, Doc>,
+  options: NormalMaterialOptions,
+  resolveTexture: ResolveTexture,
+) {
+  for (const key of Object.keys(inputs))
+    if (key !== "normalNode" && key !== "opacityNode") invalid(key);
+  let nodeUniforms: ReadonlyMap<string, string> = new Map();
+  const material = createNormalMaterial(
+    { ...options, packedColorSpace: "srgb", preserveOpacity: true },
+    (builder) => {
+      const graph = readGraph(builder, nodes, resolveTexture);
+      const normal =
+        inputs.normalNode === undefined
+          ? undefined
+          : graph.resolve(inputs.normalNode);
+      const opacity =
+        inputs.opacityNode === undefined
+          ? undefined
+          : graph.resolve(inputs.opacityNode);
+      nodeUniforms = graph.uniformNames;
+      return {
+        normal,
+        opacity,
+        uniforms: graph.uniforms,
+        textures: graph.textures,
+      };
+    },
+  );
+  return { material, nodeUniforms };
 }

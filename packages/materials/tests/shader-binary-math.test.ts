@@ -241,3 +241,16 @@ it("requires vector operands for both predicate reductions", () => {
     expect(b.typeOf(value.all())).toBe("float");
   }
 });
+
+it("returns one comparison result per vector lane and rejects incompatible widths", () => {
+  const b = new ShaderGraphBuilder("screen");
+  for (const type of ["vec2", "vec3", "vec4"] as const) {
+    const v = b.uniform(type, type);
+    expect(b.typeOf(v.compareComponents("==", 0))).toBe(type);
+    expect(b.typeOf(v.compareComponents("<", v))).toBe(type);
+  }
+  expect(() => b.vec2(1, 0).compareComponents("!=", [1, 0, 1])).toThrow(
+    /matching vector/,
+  );
+  expect(() => b.constant(1).compareComponents(">=", 2)).toThrow(/vector/);
+});
