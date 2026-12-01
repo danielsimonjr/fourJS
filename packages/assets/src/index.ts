@@ -220,6 +220,7 @@ export {
 } from "./xyz.js";
 export {
   createImageLutLoader,
+  parseImageLut,
   type ImageLutSource,
   type ImageLutOptions,
 } from "./image-lut.js";
@@ -325,6 +326,8 @@ export {
 } from "./equirectangular.js";
 export {
   createCubeLutLoader,
+  parseCubeLut,
+  parse3dlLut,
   create3dlLutLoader,
   sampleCubeLut,
   cubeLutTextureSource,
