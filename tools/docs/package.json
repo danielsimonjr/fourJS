@@ -5,7 +5,7 @@
   "description": "Isolates TypeDoc and the TypeScript it needs, so the workspace root can be TypeScript 7 only.",
   "scripts": {
     "check-compiler": "node check-compiler.mjs",
-    "build": "node --test check-compiler.test.mjs && node check-compiler.mjs && node ./node_modules/typedoc/bin/typedoc --options ../../typedoc.json"
+    "build": "node --test check-compiler.test.mjs source-type-links.test.mjs && node check-compiler.mjs && node ./node_modules/typedoc/bin/typedoc --options ../../typedoc.json"
   },
   "devDependencies": {
     "typedoc": "0.28.20",
