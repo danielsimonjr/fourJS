@@ -19,3 +19,8 @@ export type { PixelRect, ProjectedPoint } from "./project.js";
 export { canvasTop, projectPoint, resolveViewRect } from "./project.js";
 export { isCanvas2dSupported, registerCanvasRenderer } from "./register.js";
 export { imageDataUrl, type CanvasImageSourceData } from "./image-data-url.js";
+export {
+  drawLinearImage,
+  linearizeImageData,
+  type PackedImage,
+} from "./linear-image.js";
