@@ -1,6 +1,12 @@
 import { expect, it, vi } from "vitest";
-import { Texture, RenderTarget, type EffectRenderPass } from "@fourjs/render";
-import { ShaderGraphBuilder } from "@fourjs/materials";
+import {
+  Texture,
+  RenderTarget,
+  type EffectRenderPass,
+  type Mesh,
+  type Renderer,
+} from "@fourjs/render";
+import { ShaderGraphBuilder, type NodeMaterial } from "@fourjs/materials";
 import { TextureInspector } from "../src/diagnostics.js";
 
 class Element extends EventTarget {
@@ -32,7 +38,7 @@ class Element extends EventTarget {
   }
 }
 const gpu = () => ({
-  render: vi.fn(),
+  render: vi.fn<Renderer["render"]>(),
   renderEffect: vi.fn<(_pass: EffectRenderPass) => void>(),
   readPixels: vi.fn(() =>
     Promise.resolve(new Uint8Array([1, 2, 3, 255, 4, 5, 6, 255]).buffer),
@@ -132,13 +138,6 @@ it("rejects unsupported sources and invalid preview sizes", async () => {
       depth: 2,
       data: new Uint8Array(8),
     }),
-    new Texture({
-      width: 1,
-      height: 1,
-      format: "rgba8uint",
-      filter: "nearest",
-      data: new Uint8Array(4),
-    }),
     disposed,
   ];
   for (const input of unsupported) {
@@ -151,6 +150,54 @@ it("rejects unsupported sources and invalid preview sizes", async () => {
   await expect(inspect.select(null)).rejects.toThrow();
   t.dispose();
 });
+it("switches numeric formats and releases preview materials while preserving their textures", async () => {
+  const renderer = gpu();
+  const inspector = new TextureInspector(new Element(), renderer, 1, 2);
+  const source = tex();
+  const material = () => {
+    const [scene] = renderer.render.mock.lastCall!;
+    return (scene.children[0] as Mesh<NodeMaterial>).material;
+  };
+  inspector.add("Data", source);
+  await inspector.refresh();
+  const color = material();
+  const compiled = [];
+  for (const format of ["rgba8sint", "rgba8uint"] as const) {
+    source.source = {
+      width: 3,
+      height: 1,
+      format,
+      filter: "nearest",
+      data: new Uint8Array(12),
+    };
+    await inspector.refresh();
+    const preview = material();
+    expect(preview.getTexture(preview.reflection.textures[0]!.name)).toBe(
+      source,
+    );
+    expect(Array.from(preview.getUniform("sourceSize"))).toEqual([3, 1]);
+    compiled.push(preview);
+  }
+  source.source = {
+    width: 1,
+    height: 2,
+    format: "rgba8sint",
+    filter: "nearest",
+    data: new Uint8Array(8),
+  };
+  await inspector.refresh();
+  expect(material()).toBe(compiled[0]);
+  expect(Array.from(material().getUniform("sourceSize"))).toEqual([1, 2]);
+  inspector.remove("Data");
+  expect(
+    material().getTexture(material().reflection.textures[0]!.name),
+  ).toBeNull();
+  inspector.dispose();
+  expect([color, ...compiled].every((preview) => preview.disposed)).toBe(true);
+  expect(source.disposed).toBe(false);
+  source.dispose();
+});
+
 it("surfaces GPU read failures from automatic selections and retries after removal", async () => {
   const host = new Element(),
     renderer = gpu(),

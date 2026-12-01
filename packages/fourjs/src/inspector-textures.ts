@@ -3,6 +3,7 @@ import {
   integerSampleType,
   NodeMaterialBuilder,
   type MaterialTexture,
+  type NodeMaterial,
 } from "@fourjs/materials";
 import {
   Mesh,
@@ -65,6 +66,8 @@ export class TextureInspector {
     far: 10,
   });
   readonly #mesh;
+  readonly #colorMaterial: NodeMaterial;
+  readonly #integerMaterials = new Map<string, NodeMaterial>();
   readonly #linear: RenderTarget;
   readonly #output: RenderTarget;
   #selected: string | null = null;
@@ -120,13 +123,39 @@ export class TextureInspector {
       graph.sampler("preview", graph.uv()).swizzle("xyz"),
       1,
     );
+    this.#colorMaterial = graph.build();
     this.#mesh = new Mesh(
       planeGeometry({ width: 2, height: 2 }),
-      graph.build(),
+      this.#colorMaterial,
     );
     this.#camera.position.z = 2;
     this.#scene.add(this.#mesh, this.#camera);
   }
+  #bindPreview(texture: MaterialTexture | null) {
+    const previous = this.#mesh.material;
+    previous.setTexture(previous.reflection.textures[0]!.name, null);
+    if (!texture) return;
+
+    let material = this.#colorMaterial;
+    const format = texture.format;
+    if (format && integerSampleType(format)) {
+      let integer = this.#integerMaterials.get(format);
+      if (!integer) {
+        const graph = new NodeMaterialBuilder();
+        const pixel = graph.uv().multiply(graph.uniform("sourceSize", "vec2"));
+        const texel = graph.integerTexel(texture, pixel);
+        const rgb = texel.swizzle(format === "r32uint" ? "xxx" : "xyz");
+        graph.output.color = graph.vec4(rgb, 1);
+        integer = graph.build();
+        this.#integerMaterials.set(format, integer);
+      }
+      integer.setUniform("sourceSize", [texture.width, texture.height]);
+      material = integer;
+    }
+    material.setTexture(material.reflection.textures[0]!.name, texture);
+    this.#mesh.material = material;
+  }
+
   #choose = () => {
     void this.select(this.#select.value ?? "").catch(() => {});
   };
@@ -149,8 +178,7 @@ export class TextureInspector {
       this.#disposed ||
       !name ||
       texture.disposed ||
-      (texture.dimension ?? "2d") !== "2d" ||
-      integerSampleType(texture.format)
+      (texture.dimension ?? "2d") !== "2d"
     )
       throw new RangeError(
         "Texture inspector requires a named live 2D color texture.",
@@ -214,7 +242,7 @@ export class TextureInspector {
     if (this.#disposed || (name !== null && !this.#entries.has(name)))
       return Promise.reject(new RangeError("Unknown texture inspector entry."));
     this.#selected = name;
-    if (name === null) this.#mesh.material.setTexture("preview", null);
+    if (name === null) this.#bindPreview(null);
     this.#select.value = name ?? "";
     this.#revision++;
     this.#context.clearRect(0, 0, this.width, this.height);
@@ -247,7 +275,7 @@ export class TextureInspector {
           ? 1
           : texture.width / texture.height / (width / height);
         this.#mesh.scale.set(Math.min(1, ratio), Math.min(1, 1 / ratio), 1);
-        this.#mesh.material.setTexture("preview", texture);
+        this.#bindPreview(texture);
         resolveWorldTransforms(this.#scene);
         this.renderer.render(
           this.#scene,
@@ -307,7 +335,11 @@ export class TextureInspector {
     this.#display?.dispose();
     this.#root.remove();
     const release = () => {
-      this.#mesh.material.dispose();
+      this.#bindPreview(null);
+      this.#colorMaterial.dispose();
+      for (const material of this.#integerMaterials.values())
+        material.dispose();
+      this.#integerMaterials.clear();
       this.#mesh.geometry.dispose();
       this.#mesh.dispose();
       this.#linear.dispose();

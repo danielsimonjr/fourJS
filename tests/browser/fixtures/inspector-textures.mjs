@@ -1,3 +1,4 @@
+import { integerFrames } from "./inspector-integer-textures.mjs";
 import {
   FrameTimelineInspector,
   MemoryInspector,
@@ -164,6 +165,8 @@ window.startTextureInspector = async (useGpu) => {
       depth: call.depth ?? 0,
     })),
     pixels: () => read(canvas),
+    integerFrames: () =>
+      integerFrames(view, renderer, () => read(canvas), useGpu),
     refresh: () => view.refresh(),
     timingSamples() {
       const host = document.createElement("div"),

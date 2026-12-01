@@ -124,6 +124,41 @@ export function registerTextureInspectorTest() {
         Math.max(...actual.map((v, i) => Math.abs(v - expected[i]))),
       ).toBeLessThanOrEqual(2);
     }
+    const integers = await page.evaluate(() =>
+      (
+        window as unknown as {
+          textureInspection: {
+            integerFrames(): Promise<
+              { format: string; actual: number[]; expected: number[] }[]
+            >;
+          };
+        }
+      ).textureInspection.integerFrames(),
+    );
+    const colors = [
+      [0, 255, 0, 255],
+      [255, 0, 255, 255],
+      [255, 0, 255, 255],
+      [0, 255, 255, 255],
+      [0, 0, 0, 255],
+      [255, 255, 255, 255],
+    ];
+    expect(integers.map(({ format }) => format)).toEqual([
+      "rgba8sint",
+      "rgba8sint",
+      "rgba8uint",
+      "rgba8uint",
+      ...(webgpu ? ["r32uint", "r32uint"] : []),
+    ]);
+    for (const [i, { actual, expected }] of integers.entries()) {
+      expect(actual).toHaveLength(16 * 16 * 4);
+      expect(actual).toEqual(expected);
+      expect(actual.slice(0, 4)).toEqual([0, 0, 0, 0]);
+      const left = 4 * (8 * 16 + 4);
+      const right = 4 * (8 * 16 + 12);
+      expect(actual.slice(left, left + 4)).toEqual(colors[i]);
+      expect(actual.slice(right, right + 4)).toEqual(colors[i ^ 1]);
+    }
     const timings = await page.evaluate(() =>
       (
         window as unknown as {
