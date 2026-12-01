@@ -179,6 +179,8 @@ The r187 `src/geometries` directory contains 21 constructors and one export barr
 
 ### Geometry module comparisons
 
+Capsule arc-length UVs and polar offsets match r187 at short, tall and collapsed heights. [Capsule comparisons](../packages/geometry/tests/capsule-body-reference.test.mjs)
+
 | r187 module                                              | Compared behavior                                                                                                                                                                   |
 | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | BoxLineGeometry, ParametricGeometry, ParametricFunctions | Box grid edges, default surface and four parametric functions, including UVs, triangle winding and normals. [Tests](../packages/geometry/tests/parametric-addon-reference.test.mjs) |

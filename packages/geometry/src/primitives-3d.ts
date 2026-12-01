@@ -126,6 +126,8 @@ export interface CylinderGeometryOptions extends TaperedGeometryOptions {
 
 /** Options of {@link capsuleGeometry}. */
 export interface CapsuleGeometryOptions {
+  /** Use r187's meridian arc length and half-segment pole offsets; defaults to uniform rings. */
+  uvLayout?: "rings" | "arc-length";
   /** Subdivisions along the cylindrical body. Defaults to one. */
   heightSegments?: number;
   /** Radius of the cylindrical middle and of both hemispherical caps; 0.5. */
@@ -552,7 +554,11 @@ export function capsuleGeometry(
   options: CapsuleGeometryOptions = {},
 ): BufferGeometry {
   const radius = requirePositive("radius", options.radius ?? 0.5);
-  const height = requirePositive("height", options.height ?? 1);
+  const authoredHeight = options.height ?? 1;
+  if (!Number.isFinite(authoredHeight))
+    throw new RangeError("Capsule height must be finite.");
+  const height = Math.max(0, authoredHeight);
+  const arcUVs = options.uvLayout === "arc-length";
   const columns = requireSegments(
     "radialSegments",
     options.radialSegments ?? 32,
@@ -589,7 +595,15 @@ export function capsuleGeometry(
       radius * Math.sin(angle);
     const normalY = Math.sin(angle);
     const normalR = Math.cos(angle);
-    const v = row / (rowCount - 1);
+    const v = arcUVs
+      ? ((angle + Math.PI / 2) * radius +
+          (height * bodyStep) / heightSegments) /
+        (Math.PI * radius + height)
+      : row / (rowCount - 1);
+    const poleOffset =
+      arcUVs && (row === 0 || row === rowCount - 1)
+        ? (row === 0 ? 0.5 : -0.5) / columns
+        : 0;
     for (let column = 0; column <= columns; column += 1) {
       const u = column / columns;
       const theta = 2 * Math.PI * u;
@@ -602,7 +616,7 @@ export function capsuleGeometry(
       normals[index * 3] = normalR * cos;
       normals[index * 3 + 1] = normalY;
       normals[index * 3 + 2] = normalR * sin;
-      uvs[index * 2] = u;
+      uvs[index * 2] = u + poleOffset;
       uvs[index * 2 + 1] = v;
     }
   }

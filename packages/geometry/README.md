@@ -357,4 +357,6 @@ SVG rectangles preserve authored `rx` and `ry` as cubic corners. Either radius s
 
 SVG transform lists support `skewX(angle)` and `skewY(angle)` in degrees on elements, groups, and gradients. They compose in authored order with translation, rotation, scale and matrix transforms.
 
+`capsuleGeometry({ uvLayout: "arc-length" })` maps V by distance along both hemispheres and the cylinder, with r187’s half-segment U offset at each pole. The default `"rings"` layout spaces V uniformly by row. A zero or negative body height produces adjoining hemispheres.
+
 `curveTubeGeometry(curve, options)` sweeps a circle along a curve with `getPointAt(fraction)` and `getTangentAt(fraction)`. It transports frames from the supplied tangents, including twist correction for `closed: true`. U runs along the path and V around each ring. The defaults are 64 axial segments, eight radial segments and radius one.
