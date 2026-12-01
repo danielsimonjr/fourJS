@@ -1616,6 +1616,14 @@ function collect(
               ? ((node as FramedDrawable).frame ?? null)
               : null;
           writeSurfaceState(item, node, material, nodeLayers, clip);
+          if (
+            kind === "node" &&
+            (material as NodeMaterial).graph.clipPosition !== undefined
+          ) {
+            // An arbitrary clip-space transform invalidates geometry-space bounds and depth-only casters.
+            item.frustumCulled = false;
+            item.castShadow = false;
+          }
           writeWorldMatrix(item, node, pool, next, poses, alpha);
           // §54's morph weights (RFC 0003): a LIVE reference to the component's
           // array (not a copy, not interpolated at alpha), written on **every** drawable for `clip`'s reason: the item is pooled,

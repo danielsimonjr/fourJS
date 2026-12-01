@@ -487,6 +487,14 @@ export class ShaderGraphOutput {
     this.#coverage = value === null ? null : this.#builder.own(value);
   }
 
+  #clipPosition: ShaderExpression | null = null;
+  /** Optional final homogeneous clip-space vertex position for surface graphs. */
+  get clipPosition(): ShaderExpression | null {
+    return this.#clipPosition;
+  }
+  set clipPosition(value: ShaderExpression | null) {
+    this.#clipPosition = value === null ? null : this.#builder.own(value);
+  }
   #positionOffset: ShaderExpression | null = null;
 
   /**
@@ -599,6 +607,9 @@ export class ShaderGraphBuilder {
       color: color.nodeId,
       ...(this.output.coverage && { coverage: this.output.coverage.nodeId }),
       ...(offset === null ? {} : { positionOffset: offset.nodeId }),
+      ...(this.output.clipPosition && {
+        clipPosition: this.output.clipPosition.nodeId,
+      }),
     };
     analyzeShaderGraph(graph);
     return graph;
