@@ -61,7 +61,7 @@ export async function rhinoSceneFixture(
       const style = attributes("Model label");
       style.layerIndex = layers.add(layer);
       style.colorSource = codec.ObjectColorSource.ColorFromObject;
-      style.objectColor = { r: 24, g: 86, b: 138, a: 255 };
+      style.objectColor = { r: 24, g: 86, b: 138, a: 128 };
       table.add(label, style);
       members.push(label);
       const member = attributes("Block label");

@@ -222,3 +222,21 @@ it("shares a bounded raster across placements, flips canvas rows and releases ea
     vi.unstubAllGlobals();
   }
 });
+
+it("rejects invalid deferred raster budgets on hand-authored models", () => {
+  for (const textDotRasterBytes of [
+    NaN,
+    Infinity,
+    -1,
+    2.5,
+    Number.MAX_SAFE_INTEGER + 1,
+  ])
+    expect(() =>
+      instantiateRhino({
+        objects: [],
+        layers: [],
+        skipped: [],
+        textDotRasterBytes,
+      }),
+    ).toThrow(/nonnegative safe integer/);
+});

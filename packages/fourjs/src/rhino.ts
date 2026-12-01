@@ -18,6 +18,10 @@ export function instantiateRhino(
   const textDots: CameraFacingSprite[] = [];
   const labels = new Map<RhinoObject, ReturnType<typeof rasterRhinoTextDot>>();
   let remaining = asset.textDotRasterBytes ?? 64 * 1024 * 1024;
+  if (!Number.isSafeInteger(remaining) || remaining < 0)
+    throw new RangeError(
+      "Rhino textDotRasterBytes must be a nonnegative safe integer.",
+    );
   const maximum = options.maximumBlockObjects ?? 1_000_000;
   if (!Number.isSafeInteger(maximum) || maximum < 0)
     throw new RangeError(

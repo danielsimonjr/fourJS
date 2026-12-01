@@ -231,7 +231,7 @@ it("decodes model and block text dots without a canvas and charges their strings
     fontHeight: 18,
     fontFace: "monospace",
     point: [1, 2, 3],
-    background: [24, 86, 138, 255],
+    background: [24, 86, 138, 128],
   });
   expect(asset.layers.find((l) => l.index === label.layerIndex)?.name).toBe(
     "Annotations",

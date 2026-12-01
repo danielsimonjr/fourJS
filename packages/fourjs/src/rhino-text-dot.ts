@@ -66,6 +66,7 @@ export function rasterRhinoTextDot(
   ctx.font = font;
   ctx.textBaseline = "middle";
   ctx.textAlign = "center";
+  // r187 passes the Rhino alpha byte straight to CSS, which clamps it to [0, 1].
   ctx.fillStyle = `rgba(${dot.background.join(",")})`;
   ctx.fillRect(0, 0, width, height);
   ctx.fillStyle = "white";
