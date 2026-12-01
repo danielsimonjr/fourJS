@@ -8,6 +8,55 @@ import { build } from "vite";
 import { loadProbe } from "./cube-background-check.js";
 
 export function registerTextureUploadTest(): void {
+  test("typed shader records and indexed record arrays match r187", async ({
+    page,
+  }, info) => {
+    const gpu = info.project.name === "webgpu";
+    await loadProbe(
+      page,
+      "uniform-array-page.mjs",
+      "[data-uniform-array='ready']",
+    );
+    const result = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            uniformArrayProbe(
+              gpu: boolean,
+              structs: true,
+            ): Promise<{
+              frames: {
+                explicit: boolean;
+                shift: number;
+                actual: number[];
+                expected: number[];
+              }[];
+              packed: {
+                actual: number[];
+                expected: number[];
+                stride: number;
+                referenceStride: number;
+              } | null;
+            }>;
+          }
+        ).uniformArrayProbe(gpu, true),
+      gpu,
+    );
+    expect(result.frames).toHaveLength(6);
+    for (const frame of result.frames) {
+      expect(new Set(frame.actual).size).toBeGreaterThan(5);
+      expect(
+        frame.actual,
+        JSON.stringify([frame.explicit, frame.shift]),
+      ).toEqual(frame.expected);
+    }
+    if (gpu) {
+      expect(result.packed?.stride).toBe(96);
+      expect(result.packed?.referenceStride).toBe(96);
+      expect(result.packed?.actual).toHaveLength(72);
+      expect(result.packed?.actual).toEqual(result.packed?.expected);
+    }
+  });
   test("indexed uniform arrays match r187 across two uploads and all scalar, vector, color and square matrix shapes", async ({
     page,
   }, info) => {
