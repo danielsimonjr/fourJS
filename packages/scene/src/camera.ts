@@ -69,7 +69,13 @@
  * not rewrite `viewMatrix`. A renderer calls it once per view per frame.
  */
 
-import { Matrix4, Quaternion, Vector3, type DepthRange } from "@fourjs/math";
+import {
+  type Matrix3,
+  Matrix4,
+  Quaternion,
+  Vector3,
+  type DepthRange,
+} from "@fourjs/math";
 
 import { ALL_LAYERS, type LayerMask } from "./layers.js";
 import { Node } from "./node.js";
@@ -141,6 +147,9 @@ export abstract class Camera extends Node {
    * {@link Camera.updateProjectionMatrix}; the instance is never replaced.
    */
   readonly projectionMatrix: Matrix4 = new Matrix4();
+
+  /** Optional authored camera normal transform for shader accessors. The default is identity. */
+  declare normalMatrix?: Matrix3;
 
   /** Clip-depth convention of the currently authored projection, including custom matrices. */
   projectionDepthRange: DepthRange = DEFAULT_DEPTH_RANGE;

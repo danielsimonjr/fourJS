@@ -389,4 +389,20 @@ Set `debug: "radiance"` or `debug: "opacity"` on a screen-space voxel gather to 
 
 Attach callbacks with `setShaderDrawHooks(material, hooks)` on a node material. On its first draw, the renderer calls `beforeFrame`, `beforeMaterial`, and `beforeObject`, then `frame`, `material`, and `object`. Each registered material gets its frame callbacks once per scene render call and its material callbacks once per viewport in that call. The object callbacks can set uniforms or texture bindings for the current draw. `afterObject` runs after the backend issues the draw command.
 
+Use `ShaderCameraBindings` to read the active camera in a surface vertex or fragment graph. Attach its `update` method to the per-viewport hook. The material can then move between perspective, orthographic and stereo views without rebinding its uniforms.
+
+```ts
+const builder = new NodeMaterialBuilder();
+const camera = new ShaderCameraBindings(builder);
+const worldPoint = builder
+  .modelMatrix()
+  .multiply(builder.vec4(builder.attribute("position"), 1));
+const viewPoint = camera.read("view").multiply(worldPoint);
+builder.output.color = builder.vec4(viewPoint.swizzle("xyz").abs(), 1);
+const material = builder.build();
+setShaderDrawHooks(material, { material: camera.update });
+```
+
+Camera bindings include `projection`, `inverseProjection`, `view`, `world`, `normal`, `position`, `near`, `far`, `index`, and `viewport`. Both projection matrices follow the active backend’s clip range, including reversed depth. The normal matrix reads the camera’s authored normal transform with an identity default. The index counts from zero in the render call’s viewport list. The viewport reports its bottom-left origin and extent in physical target pixels. Each eye in a multi-viewport stereo render has its own camera and clip planes. The browser comparison exercises ordinary two-eye array rendering on WebGL2 and WebGPU. Hardware multiview and headset projection layers require a device run.
+
 Callbacks receive the renderer, scene, viewport, source object ID, and current render item. The item is pooled. Read it during the callback. Pass `null` to detach the material’s callbacks.

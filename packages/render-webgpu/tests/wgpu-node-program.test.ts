@@ -1345,6 +1345,33 @@ describe("WgpuNodePipelineStore — §70 graph effects", () => {
     expect(Array.from(lastUpload(gpu)).slice(0, 3)).toEqual([0, 11, 7]);
   });
 
+  it("reuses packed WGSL while resolving the active screen graph's own uniform names", () => {
+    const { gpu, store, source, view } = effectHarness();
+    for (const [name, value] of [
+      ["gain", 0.25],
+      ["exposure", 0.75],
+    ] as const) {
+      const base = screenGradedGraph();
+      const graph = {
+        ...base,
+        nodes: base.nodes.map((n) =>
+          n.kind === "uniform" ? { ...n, name } : n,
+        ),
+      };
+      store.renderGraphEffect(
+        { kind: "graph", graph, uniforms: { [name]: value } },
+        source,
+        null,
+        "bgra8unorm",
+        view,
+        0,
+        null,
+      );
+      expect(lastUpload(gpu)[4]).toBe(value);
+    }
+    expect(gpu.countOf("device.createShaderModule")).toBe(1);
+  });
+
   it("draws a graph effect: pipeline, source group, sorted uniforms, time", () => {
     const { gpu, store, source, view } = effectHarness();
     const statistics = createRenderStatistics();
