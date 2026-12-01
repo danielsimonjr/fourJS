@@ -358,3 +358,29 @@ it("bounds runtime loop guards and rejects disjunctions that bypass the static l
   expect(() => compile("&& sum < uv.x || uv.y > 0.")).toThrow();
   expect(() => compile("|| uv.y > 0.")).toThrow();
 });
+
+it("resolves globals in helper scope when an entry parameter or a local shadows the name", () => {
+  for (const shaderToy of [false, true]) {
+    function program(parameter, local) {
+      const helper = `const int coords = 2; uniform float gain;
+        float use(float x){return gain*x+float(coords);}`;
+      const body = `float ${local} = ${parameter}.x; `;
+      return (
+        helper +
+        (shaderToy
+          ? `void mainImage(out vec4 result,in vec2 ${parameter}){${body}result=vec4(use(${local}));}`
+          : `vec4 shade(vec2 ${parameter}){${body}return vec4(use(${local}));}`)
+      );
+    }
+    expect(transpileGlsl(program("coords", "gain"))).toEqual(
+      transpileGlsl(program("pixel", "localGain")),
+    );
+  }
+  expect(() =>
+    transpileGlsl(`uniform sampler2D image;
+    vec4 shade(vec2 uv){float image=1.0;return texture(image,uv);}`),
+  ).toThrow(/expected declared sampler2D/);
+  expect(() =>
+    transpileGlsl("void mainImage(out vec4 p,in vec2 p){p=vec4(1.0);}"),
+  ).toThrow(/duplicate entry parameter/);
+});

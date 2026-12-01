@@ -156,3 +156,59 @@ it("requires explicit texture records for each textured material slot during sce
     surface.dispose();
   }
 });
+
+it("preserves authored pivots when r187 and native scenes are edited after export", () => {
+  const group = new T.Group();
+  group.pivot = new T.Vector3(2, -1, 0.5);
+  group.position.set(3, -4, 5);
+  group.scale.set(2, 0.75, 1.5);
+  group.rotation.z = 0.4;
+  group.updateMatrix();
+
+  const frozen = new T.Group();
+  frozen.matrixAutoUpdate = false;
+  frozen.pivot = new T.Vector3(-3, 1, 2);
+  frozen.matrix.makeTranslation(6, 7, 8);
+  group.add(frozen, new T.Group());
+
+  const imported = parseThreeObject(group.toJSON());
+  try {
+    const written = writeThreeObject(imported.root);
+    expect(written.object.pivot).toEqual([2, -1, 0.5]);
+    expect(written.object.children[0].pivot).toEqual([-3, 1, 2]);
+    expect(written.object.children[0].matrixAutoUpdate).toBe(false);
+    expect(written.object.children[1].pivot).toBeUndefined();
+
+    const reference = new T.ObjectLoader().parse(written);
+    const native = parseThreeObject(written);
+    try {
+      expect(reference.children[0].matrix.toArray()).toEqual(
+        frozen.matrix.toArray(),
+      );
+      for (const angle of [0, Math.PI / 2, -0.7]) {
+        group.rotation.z = reference.rotation.z = angle;
+        native.root.transform.rotation.set(
+          0,
+          0,
+          Math.sin(angle / 2),
+          Math.cos(angle / 2),
+        );
+        group.updateMatrix();
+        reference.updateMatrix();
+        native.root.transform.updateLocalMatrix();
+        const expected = group.matrix.elements;
+        for (const elements of [
+          reference.matrix.elements,
+          native.root.transform.localMatrix.elements,
+        ]) {
+          for (let i = 0; i < 16; i++)
+            expect(elements[i]).toBeCloseTo(expected[i], 5);
+        }
+      }
+    } finally {
+      native.dispose();
+    }
+  } finally {
+    imported.dispose();
+  }
+});

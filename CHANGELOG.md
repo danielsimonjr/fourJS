@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-01 — Scheduled shader draw callbacks
+
+- Schedule before, update and after callbacks by draw, render or animation frame. Shared callbacks receive elapsed and delta time and can defer an update until the next draw.
+
 ### 2026-12-01 — Indirect lighting inputs for classic materials
 
 - Lambert, Phong and toon materials accept per-fragment ambient visibility and diffuse irradiance. The inputs combine with material AO maps while direct light and emissive color retain their original intensities.

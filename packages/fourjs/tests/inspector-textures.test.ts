@@ -6,7 +6,11 @@ import {
   type Mesh,
   type Renderer,
 } from "@fourjs/render";
-import { ShaderGraphBuilder, type NodeMaterial } from "@fourjs/materials";
+import {
+  NodeMaterialBuilder,
+  ShaderGraphBuilder,
+  type NodeMaterial,
+} from "@fourjs/materials";
 import { TextureInspector } from "../src/diagnostics.js";
 
 class Element extends EventTarget {
@@ -410,4 +414,54 @@ it("selects array layers, remembers each entry and clamps its layer after a resi
   expect(atlas.disposed).toBe(false);
   atlas.dispose();
   color.dispose();
+});
+
+it("releases replaced expression previews after readback and preserves their owner", async () => {
+  const renderer = gpu(),
+    inspect = new TextureInspector(new Element(), renderer, 1, 2);
+  const b = new NodeMaterialBuilder(),
+    value = b.uniform("gain", "float");
+  b.output.color = b.vec4(value, 0, 0, 1);
+  const source = b.build({ uniforms: { gain: 0.5 } });
+  const previews: NodeMaterial[] = [];
+  renderer.render.mockImplementation((scene) => {
+    const material = (scene.children[0] as Mesh<NodeMaterial>).material;
+    if (material.reflection.uniforms.some((u) => u.name === "gain"))
+      previews.push(material);
+  });
+  let finish!: () => void;
+  const started = new Promise<void>((resolve) =>
+    renderer.readPixels.mockImplementationOnce(() => {
+      resolve();
+      return new Promise<ArrayBuffer>((accept) => {
+        finish = () => accept(new ArrayBuffer(8));
+      });
+    }),
+  );
+  try {
+    inspect.addExpression("Signal", source, value.nodeId);
+    const pending = inspect.refresh();
+    await started;
+    expect(() => inspect.addExpression("Signal", source, -1)).toThrow();
+    inspect.addExpression("Signal", source, value.nodeId, (v) =>
+      v.multiply(0.5),
+    );
+    expect(previews[0].disposed).toBe(false);
+    finish();
+    await pending;
+    await inspect.refresh();
+    expect(previews[0].disposed).toBe(true);
+    const current = previews[1];
+    expect(current.getUniform("gain")[0]).toBe(0.5);
+    inspect.remove("Signal");
+    expect(current.disposed).toBe(true);
+    expect(source.disposed).toBe(false);
+    inspect.dispose();
+    expect(() => inspect.addExpression("late", source, value.nodeId)).toThrow(
+      /live inspector/,
+    );
+  } finally {
+    inspect.dispose();
+    source.dispose();
+  }
 });

@@ -4,6 +4,7 @@ import {
   NodeMaterialBuilder,
   type MaterialTexture,
   type NodeMaterial,
+  type ShaderExpression,
 } from "@fourjs/materials";
 import {
   Mesh,
@@ -21,6 +22,7 @@ import {
   createFullscreenViewport,
   resolveWorldTransforms,
 } from "@fourjs/scene";
+import { createInspectorExpression } from "./inspector-expression.js";
 import type { ParameterElement } from "./inspector-parameters.js";
 
 import {
@@ -43,7 +45,7 @@ export interface TexturePreviewRenderer
 interface PreviewEntry {
   texture: MaterialTexture;
   option: ParameterElement;
-  graph?: GraphPreview;
+  preview?: PreviewPass;
   layer: number;
 }
 
@@ -77,12 +79,12 @@ function createPreviewMaterial(
   return graph.build();
 }
 
-interface GraphPreview {
-  pass: ShaderRenderTexture;
-  source: RenderTargetTexture;
+interface PreviewPass {
+  update(width: number, height: number): void;
+  dispose(): void;
 }
 
-/** Browses native textures, renderer-owned color attachments and live screen shader outputs. */
+/** Browses textures, renderer-owned attachments, screen graphs and material expressions. */
 export class TextureInspector {
   readonly #select: ParameterElement;
   readonly #status: ParameterElement;
@@ -272,40 +274,79 @@ export class TextureInspector {
         "Texture inspector requires a named graph with a live source.",
       );
     const pass = new ShaderRenderTexture(effect);
-    this.#register(name, pass.target.colorTexture, { pass, source });
+    this.#register(name, pass.target.colorTexture, {
+      update: () => pass.update(this.renderer, source),
+      dispose: () => pass.dispose(),
+    });
   }
 
-  #releaseGraph(graph?: GraphPreview) {
-    if (!graph) return;
+  /** Preview a named shader expression on a quad using the source material's current bindings. */
+  addExpression(
+    name: string,
+    source: NodeMaterial,
+    nodeId: number,
+    present?: (value: ShaderExpression) => ShaderExpression,
+  ): void {
+    if (this.#disposed || !name)
+      throw new RangeError(
+        "A live inspector and expression name are required.",
+      );
+    const { material, sync } = createInspectorExpression(
+      source,
+      nodeId,
+      present,
+    );
+    const target = new RenderTarget({
+      width: this.width,
+      height: this.height,
+      depth: false,
+      format: "rgba16float",
+    });
+    this.#register(name, target.colorTexture, {
+      update: (width, height) => {
+        sync();
+        if (target.width !== width || target.height !== height)
+          target.resize(width, height);
+        this.#draw(target, 1, material);
+      },
+      dispose: () => {
+        material.dispose();
+        target.dispose();
+      },
+    });
+  }
+
+  #releasePreview(preview?: PreviewPass) {
+    if (!preview) return;
     if (this.#pending) {
-      const release = () => graph.pass.dispose();
+      const release = () => preview.dispose();
       void this.#pending.done.then(release, release);
-    } else graph.pass.dispose();
+    } else preview.dispose();
   }
 
-  #register(name: string, texture: MaterialTexture, graph?: GraphPreview) {
+  #register(name: string, texture: MaterialTexture, preview?: PreviewPass) {
     let entry = this.#entries.get(name);
     if (entry) {
-      this.#releaseGraph(entry.graph);
+      this.#releasePreview(entry.preview);
       entry.texture = texture;
-      entry.graph = graph;
+      entry.preview = preview;
     } else {
       const option = this.#root.ownerDocument.createElement("option");
       option.textContent = name;
       option.value = name;
-      entry = { texture, option, graph, layer: 0 };
+      entry = { texture, option, preview, layer: 0 };
       this.#entries.set(name, entry);
       this.#select.append(option);
     }
     if (this.#selected === null || this.#selected === name)
       void this.select(name).catch(() => {});
   }
-  /** Removes the registration while preserving the source texture. */
+  /** Removes the registration while preserving its source resources. */
   remove(name: string): void {
     const entry = this.#entries.get(name);
     if (!entry) return;
     this.#entries.delete(name);
-    this.#releaseGraph(entry.graph);
+    this.#releasePreview(entry.preview);
     entry.option.remove();
     if (this.#selected === name)
       void this.select(this.#entries.keys().next().value ?? null).catch(
@@ -326,19 +367,40 @@ export class TextureInspector {
     this.#status.textContent = "";
     return this.refresh();
   }
+  #draw(target: RenderTarget, ratio: number, material: NodeMaterial) {
+    const previous = this.#mesh.material;
+    this.#mesh.material = material;
+    try {
+      this.#mesh.scale.set(Math.min(1, ratio), Math.min(1, 1 / ratio), 1);
+      resolveWorldTransforms(this.#scene);
+      this.renderer.render(
+        this.#scene,
+        [
+          {
+            ...createFullscreenViewport(this.#camera),
+            clearColor: [0, 0, 0, 0],
+          },
+        ],
+        undefined,
+        target,
+      );
+    } finally {
+      this.#mesh.material = previous;
+    }
+  }
+
   /** Samples the selected source again. Concurrent requests for one selection share a readback. */
   refresh(): Promise<void> {
     const revision = this.#revision;
     if (this.#disposed || this.#selected === null) return Promise.resolve();
     if (this.#pending?.revision === revision) return this.#pending.done;
     const entry = this.#entries.get(this.#selected)!;
-    const { texture, graph } = entry;
+    const { texture, preview } = entry;
     const previous = this.#pending?.done;
     const done = Promise.resolve(previous)
       .catch(() => {})
       .then(async () => {
         if (revision !== this.#revision) return;
-        if (graph) graph.pass.update(this.renderer, graph.source);
         if (texture.disposed) throw new Error("Selected texture is disposed.");
         if (!supportsPreview(texture))
           throw new Error("Unsupported texture preview format or dimension.");
@@ -347,6 +409,7 @@ export class TextureInspector {
           this.#display?.mode === "preview" ? undefined : this.#display;
         const [width, height] = display?.resize() ?? [this.width, this.height];
         const context = display?.context ?? this.#context;
+        preview?.update(width, height);
         if (width !== this.#output.width || height !== this.#output.height) {
           this.#linear.resize(width, height);
           this.#output.resize(width, height);
@@ -354,20 +417,8 @@ export class TextureInspector {
         const ratio = display
           ? 1
           : texture.width / texture.height / (width / height);
-        this.#mesh.scale.set(Math.min(1, ratio), Math.min(1, 1 / ratio), 1);
         this.#bindPreview(texture, entry.layer);
-        resolveWorldTransforms(this.#scene);
-        this.renderer.render(
-          this.#scene,
-          [
-            {
-              ...createFullscreenViewport(this.#camera),
-              clearColor: [0, 0, 0, 0],
-            },
-          ],
-          undefined,
-          this.#linear,
-        );
+        this.#draw(this.#linear, ratio, this.#mesh.material);
         this.renderer.renderEffect({
           kind: "effect",
           source: this.#linear.colorTexture,
@@ -409,7 +460,8 @@ export class TextureInspector {
     this.#disposed = true;
     this.#revision++;
     this.#selected = null;
-    for (const entry of this.#entries.values()) this.#releaseGraph(entry.graph);
+    for (const entry of this.#entries.values())
+      this.#releasePreview(entry.preview);
     this.#entries.clear();
     this.#select.removeEventListener("change", this.#choose);
     this.#layer.removeEventListener("change", this.#chooseLayer);

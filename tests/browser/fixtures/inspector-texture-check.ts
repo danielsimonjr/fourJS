@@ -125,12 +125,20 @@ export function registerTextureInspectorTest() {
       ).toBeLessThanOrEqual(2);
     }
     type Frame = { format: string; actual: number[]; expected: number[] };
-    const { integers, layers } = await page.evaluate(() =>
+    const { integers, layers, expressions } = await page.evaluate(() =>
       (
         window as unknown as {
           textureInspection: {
             inspectorDataFrames(): Promise<{
               integers: Frame[];
+              expressions: {
+                name: string;
+                actual: number[];
+                expected: number[];
+                owner: number[];
+                ownerExpected: number[];
+                unchanged: boolean;
+              }[];
               layers: (Frame & { step: string })[];
             }>;
           };
@@ -194,6 +202,33 @@ export function registerTextureInspectorTest() {
       expect(actual[left + 3]).toBe(255);
       for (const [channel, value] of leftColors[index].entries())
         expect(Math.abs(actual[left + channel] - value)).toBeLessThanOrEqual(2);
+    }
+    expect(expressions.map(({ name }) => name)).toEqual([
+      "Signal / Raw",
+      "Signal / Raw",
+      "Signal / Mapped",
+      "Signal / Mapped",
+    ]);
+    for (const [i, row] of expressions.entries()) {
+      expect(row.unchanged).toBe(true);
+      expect(row.actual).toHaveLength(16 * 16 * 4);
+      expect(row.expected).toHaveLength(row.actual.length);
+      expect(
+        Math.max(...row.actual.map((v, j) => Math.abs(v - row.expected[j]))),
+      ).toBeLessThanOrEqual(2);
+      expect(row.owner).toHaveLength(row.actual.length);
+      expect(row.owner).toEqual(row.ownerExpected);
+      if (i > 1) expect(row.owner).toEqual(expressions[i - 2].owner);
+      const pixel = 4 * (8 * 16 + 8);
+      const r = (8.5 / 16) * (i % 2 === 0 ? 0.5 : 0.75),
+        g = i % 2 === 0 ? 0.25 : 0.5;
+      const linear = i < 2 ? [r, g, 0.25] : [g / 2, r / 2, 0.125];
+      for (const [j, channel] of linear.entries()) {
+        const encoded = 255 * (1.055 * channel ** (1 / 2.4) - 0.055);
+        expect(Math.abs(row.actual[pixel + j] - encoded)).toBeLessThanOrEqual(
+          2,
+        );
+      }
     }
     const timings = await page.evaluate(() =>
       (

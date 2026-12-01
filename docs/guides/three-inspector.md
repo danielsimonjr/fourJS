@@ -7,7 +7,7 @@ The r187 inspector combines seven tabs with a renderer profiler and optional col
 | Open a parameter group, change a number with a slider or keyboard, toggle a property, select a named value or run a button action | `ParameterInspector` binds native DOM controls to getters, setters and commands. The browser comparison edits camera zoom, visibility and layer masks against the actual r187 Parameters tab. Call `refresh()` after external updates. |
 | Inspect render and compute timings and memory graphs                                                                              | MemoryInspector plots described resource bytes and counts. PerformanceInspector plots frame rate, CPU and GPU load and displays nested pass timings. Driver-only allocations and automatic backend pass breakdowns remain open.        |
 | Record, clear, inspect and export frame calls by hierarchy or count                                                               | FrameTimelineInspector records selected renderer and backend methods in call order. Browse their hierarchy, rank operations by frequency or export the raw calls.                                                                      |
-| Browse a shader output, split the viewer or maximize it                                                                           | TextureInspector previews live 2D textures, render targets and screen-domain shader graphs. A positioned viewport host enables fullscreen inspection and an adjustable split over the rendered scene.                                  |
+| Browse a shader output, split the viewer or maximize it                                                                           | TextureInspector previews live textures, render targets, screen graphs and named material expressions. A positioned viewport host enables fullscreen inspection and an adjustable split over the rendered scene.                       |
 | Filter console levels and copy messages                                                                                           | `ConsoleInspector` filters a 200-row history by severity and text, groups consecutive repeats and copies selected or visible messages. [Browser comparison](../../tests/browser/inspector-parameters.spec.ts)                          |
 | Persist settings, choose a renderer, or edit a color grade or shader graph                                                        | InspectorSettings persists preferences and exposes the selected backend. ColorGradingInspector edits ordered grading stages. ShaderGraphInspector edits individual inputs and live uniforms.                                           |
 | Edit text or color fields, drag a numeric scrubber, rename or hide individual controllers                                         | `addText` and `addColor` bind live text and sRGB hex fields. Vertical pointer drags adjust numbers. Use `panel.controls[index]` to rename or hide a row. [Chromium comparison](../../tests/browser/inspector-parameters.spec.ts)       |
@@ -91,6 +91,24 @@ await textures.refresh();
 ```
 
 The renderer samples the original array. Removing an entry or disposing the inspector releases its preview resources and leaves the application-owned atlas usable. The same selected layer appears in the thumbnail, split and fullscreen views. Integer uploads require a 2D texture. [Layer comparisons against the r187 Viewer](../../tests/browser/fixtures/inspector-array-layers.mjs)
+
+To inspect an intermediate in a surface material, pass its original graph node ID to `addExpression`. The inspector draws the expression on its preview quad. Uniforms, textures and storage buffers come from the source material on each refresh. A presentation callback can select channels or scale the displayed value. The source material keeps its original color output.
+
+```ts
+const b = new NodeMaterialBuilder();
+const signal = b.uv().swizzle("x").multiply(b.uniform("gain", "float"));
+b.output.color = b.vec4(0, signal, 0, 1);
+const material = b.build({ uniforms: { gain: 0.5 } });
+textures.addExpression("Surface / Signal", material, signal.nodeId);
+textures.addExpression("Surface / Inverted", material, signal.nodeId, (v) =>
+  v.multiply(-1).add(1),
+);
+await textures.select("Surface / Inverted");
+material.setUniform("gain", 0.75);
+await textures.refresh();
+```
+
+Scalar previews use grayscale and numeric vectors display as RGB with opaque alpha. For a matrix, return a scalar or vector such as `value.determinant()`. An expression that needs a binding must use one reachable from the source material. The preview uses the inspector quad’s geometry and camera. Removing or replacing a registration releases its preview after outstanding readbacks finish. The application owns the original material and its input resources. [Expression comparisons](../../tests/browser/fixtures/inspector-expression-frames.mjs)
 
 To inspect a screen shader, pass its graph effect and a source color attachment. Each refresh evaluates the graph at the current source resolution with its current uniforms. The inspector owns the intermediate target and releases it when the entry is replaced or removed.
 

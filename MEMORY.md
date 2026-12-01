@@ -5097,3 +5097,5 @@ fourJS contracts when they serve the same application need, including
 magnitude-preserving direction transforms for ray picking.
 
 - 2026-12-01 — Classic indirect-light graphs accept linear incident irradiance. The native scene packs diffuse lights in irradiance divided by π, so the material performs that conversion once when combining a supplied GI expression with scene lighting. A material AO map then attenuates both contributions. [Lighting implementation](packages/materials/src/subsurface-material.ts)
+
+- 2026-12-01 — Reusing a scheduled shader callback shares its update across materials on a renderer. Each render call owns a separate set of completed callbacks, so finishing an inner render preserves the outer render’s completed work. The renderer samples its monotonic callback clock on the first scheduled draw of an observed frame. [Scheduler](packages/render/src/shader-update.ts)

@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import type { ShaderGraph } from "@fourjs/materials";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
 import { build } from "vite";
@@ -1552,6 +1552,69 @@ export function registerCubeBackgroundTest(): void {
     expect(frames[1].expected.filter((_, i) => i % 4 === 0)).toEqual([
       0, 191, 191, 0,
     ]);
+  });
+  test("renders offline GLSL helper portions against emitted r187 NodeCode", async ({
+    page,
+  }, info) => {
+    const local = (name: string) =>
+      fileURLToPath(new URL(name, import.meta.url));
+    const source = readFileSync(
+      local("./transpiler-code-portion.glsl"),
+      "utf8",
+    );
+    const gpu = info.project.name === "webgpu";
+    const gains = [1, 3];
+    const cases = gains.map((gain) => {
+      const input = info.outputPath("code-portion-" + gain + ".glsl");
+      const code = source.replace("coords = 1", "coords = " + gain);
+      writeFileSync(input, code);
+      const compile = (script: string) =>
+        execFileSync(process.execPath, [local(script), input], {
+          encoding: "utf8",
+        });
+      const graph = JSON.parse(
+        compile("../../../tools/transpile-glsl.mjs"),
+      ) as ShaderGraph;
+      const reference = gpu ? compile("./reference-glsl-wgsl.mjs") : code;
+      const offset = reference.indexOf(gpu ? "fn shade(" : "vec4 shade(");
+      expect(offset).toBeGreaterThan(0);
+      return {
+        graph,
+        helper: reference.slice(0, offset),
+        entry: reference.slice(offset),
+      };
+    });
+    await loadProbe(
+      page,
+      "shader-code-portion-page.mjs",
+      "[data-shader-code-portion='ready']",
+    );
+    const frames = await page.evaluate(
+      ([gpu, cases]) =>
+        (
+          window as unknown as {
+            shaderCodePortionProbe(
+              gpu: boolean,
+              cases: { graph: ShaderGraph; helper: string; entry: string }[],
+            ): Promise<
+              { actual: number[]; expected: number[]; emitted: boolean }[]
+            >;
+          }
+        ).shaderCodePortionProbe(gpu, cases),
+      [gpu, cases] as const,
+    );
+    for (const [i, frame] of frames.entries()) {
+      const gain = gains[i];
+      const expected = [0.125, 0.375, 0.625, 0.875].flatMap((x) =>
+        [x, x * gain * 0.25, 1 - x * gain * 0.25, 1].map((v) =>
+          Math.round(v * 255),
+        ),
+      );
+      expect(frame.emitted).toBe(true);
+      expect(frame.expected).toEqual(expected);
+      expect(frame.actual).toEqual(frame.expected);
+    }
+    expect(frames).toHaveLength(2);
   });
   test("storage search breaks on the first matching element like r187 TSL", async ({
     page,
