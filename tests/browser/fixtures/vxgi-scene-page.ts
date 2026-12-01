@@ -1,15 +1,15 @@
 import { compareSceneCones } from "./vxgi-scene-trace.mjs";
 import { BufferGeometry } from "@fourjs/geometry";
-import { UnlitMaterial } from "@fourjs/materials";
+import { StandardMaterial, UnlitMaterial } from "@fourjs/materials";
 import { Box3, Vector3 } from "@fourjs/math";
 import { Mesh } from "@fourjs/render";
-import { Scene } from "@fourjs/scene";
+import { DirectionalLight, PointLight, SpotLight, Scene } from "@fourjs/scene";
 import { createSceneVoxelVolume } from "fourJS";
 import * as T from "three/webgpu";
 import { Fn, storage, texture3D, instanceIndex, uvec3, uint } from "three/tsl";
 import { VXGIVolume } from "three/addons/lighting/vxgi/VXGIVolume.js";
 
-async function probe(solid = false) {
+async function probe(solid = false, lit = false) {
   const native = new Scene(),
     scene = new T.Scene();
   const cube = new T.BoxGeometry(0.75, 0.75, 0.75).toNonIndexed();
@@ -20,17 +20,44 @@ async function probe(solid = false) {
       ]);
   cube.dispose();
   const geom = new BufferGeometry({ positions }),
-    mat = new UnlitMaterial({ color: [0.5, 0.25, 1, 1] });
+    mat = lit
+      ? new StandardMaterial({ baseColor: [0.5, 0.25, 1, 1] })
+      : new UnlitMaterial({ color: [0.5, 0.25, 1, 1] });
   const mesh = new Mesh(geom, mat);
   native.add(mesh);
   const geometry = new T.BufferGeometry().setAttribute(
     "position",
     new T.BufferAttribute(positions, 3),
   );
-  const material = new T.MeshBasicMaterial({
+  const Material = lit ? T.MeshStandardMaterial : T.MeshBasicMaterial;
+  const material = new Material({
     color: new T.Color(0.5, 0.25, 1),
   });
   scene.add(new T.Mesh(geometry, material));
+  if (lit) {
+    // A separate color channel for each emitter makes a missing branch observable.
+    const sun = new DirectionalLight({ color: [1, 0, 0] }),
+      lamp = new PointLight({ color: [0, 1, 0], range: 2, decay: 1.5 }),
+      spot = new SpotLight({
+        color: [0, 0, 1],
+        innerConeAngle: 0.3,
+        outerConeAngle: 0.6,
+        range: 2,
+      });
+    const sunRef = new T.DirectionalLight(0xff0000, 1),
+      lampRef = new T.PointLight(0x00ff00, 1, 2, 1.5),
+      spotRef = new T.SpotLight(0x0000ff, 1, 2, 0.6, 0.5);
+    sunRef.position.set(0, 0, 1);
+    lamp.position.set(0.5, 0.2, 1);
+    lampRef.position.set(0.5, 0.2, 1);
+    spot.position.set(0, 0, 1);
+    spotRef.position.set(0, 0, 1);
+    native.add(sun);
+    native.add(lamp);
+    native.add(spot);
+    scene.add(sunRef, lampRef, spotRef);
+    scene.updateMatrixWorld();
+  }
   const volume = createSceneVoxelVolume(native, {
     bounds: new Box3(new Vector3(-1, -1, -1), new Vector3(1, 1, 1)),
     resolution: 16,
@@ -91,6 +118,12 @@ async function probe(solid = false) {
       result.dispose();
     }
     return {
+      peak: [0, 1, 2].map((k) =>
+        volume.radiance![0].data.reduce(
+          (v, x, i) => (i % 4 === k ? Math.max(v, x) : v),
+          0,
+        ),
+      ),
       cones: await compareSceneCones(renderer, volume, upstream),
       inside: volume.opacity[0].data.slice(
         4 * (9 + 18 * (9 + 18 * 9)),
