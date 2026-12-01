@@ -446,6 +446,37 @@ test("format verification scans the full tree by content and only trusted main v
   );
 });
 
+test("only branches that attempt prose classification can wait for its runner", () => {
+  assert.equal(
+    work.jobs.scope.if,
+    "github.event_name == 'pull_request' && !inputs.release_verification && " +
+      "github.event.pull_request.changed_files <= 6 && (contains(github.head_ref, 'ledger') || " +
+      "(!startsWith(github.head_ref, 'parity/') && !startsWith(github.head_ref, 'ci/')))",
+  );
+});
+
+test("full documentation verification catches broken ledger links from any branch", async (t) => {
+  const { checkAllLedgerLinks } = await import("./ci/parity-ledgers.mjs");
+  const root = mkdtempSync(join(tmpdir(), "four-ledger-links-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const docs = join(root, "docs");
+  mkdirSync(docs);
+  for (const ledger of [
+    "EXPORTERS",
+    "PARITY-STATUS",
+    "POSTPROCESSING",
+    "SHADER-ADDONS",
+    "TEXTURES",
+    "TSL-COMPUTE",
+  ])
+    writeFileSync(join(docs, "R187-" + ledger + ".md"), "# Evidence\n");
+  const file = join(docs, "R187-TEXTURES.md");
+  writeFileSync(file, "[Reference](R187-EXPORTERS.md#evidence)");
+  assert.doesNotThrow(() => checkAllLedgerLinks(root));
+  writeFileSync(file, "[Reference](R187-EXPORTERS.md#missing)");
+  assert.throws(() => checkAllLedgerLinks(root), /missing heading/);
+});
+
 test("only regular edits to existing prose ledgers can skip runtime checks", async () => {
   const { proseLedgerPaths } = await import("./ci/parity-ledgers.mjs");
   const path = "docs/R187-PARITY-STATUS.md";

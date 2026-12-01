@@ -41,12 +41,12 @@ export function proseLedgerPaths(raw, read) {
 }
 
 /** Verifies repository-relative file and heading links in a parity ledger. */
-export function checkLedgerLinks(file, text) {
+export function checkLedgerLinks(file, text, root = process.cwd()) {
   for (const [, href] of text.matchAll(/\]\(([^)]+)\)/g)) {
     if (/^https?:\/\//.test(href)) continue;
     const [path, fragment] = decodeURIComponent(href).split("#");
     const target = path ? resolve(dirname(file), path) : resolve(file);
-    if (relative(process.cwd(), target).startsWith(".."))
+    if (relative(root, target).startsWith(".."))
       throw Error(`Outside repository: ${href}`);
     // Check every local file, including referenced fixtures, and Markdown heading IDs.
     const body = readFileSync(target, "utf8");
@@ -62,6 +62,14 @@ export function checkLedgerLinks(file, text) {
       if (!headings.includes(fragment))
         throw Error(`${file}: missing heading ${href}`);
     }
+  }
+}
+
+/** Checks local references in every ledger covered by the CI prose route. */
+export function checkAllLedgerLinks(root) {
+  for (const path of ledgers) {
+    const file = resolve(root, path);
+    checkLedgerLinks(file, readFileSync(file, "utf8"), root);
   }
 }
 
