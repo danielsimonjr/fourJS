@@ -3,6 +3,8 @@ import {
   Fn,
   attributeArray,
   computeSkinning,
+  morphColor,
+  vertexColor,
   instanceIndex,
   mrt,
   output,
@@ -20,6 +22,7 @@ import {
   Mesh,
   RenderTarget,
   ShaderVelocityBindings,
+  ShaderMorphBindings,
   setShaderDrawHooks,
 } from "@fourjs/render";
 import {
@@ -52,7 +55,9 @@ function inputs() {
     weights = floats(4),
     tangent = floats(4),
     normal = floats(3),
-    delta = floats(3);
+    delta = floats(3),
+    color = floats(4),
+    colorDelta = floats(4);
   for (let i = 0; i < n; i++) {
     joints.setXYZW(i, 0, 1, 0, 1);
     const w = 0.17 + 0.06 * i;
@@ -60,7 +65,11 @@ function inputs() {
     normal.setXYZ(i, 0.15, 0.25, 0.957);
     tangent.setXYZW(i, 0.81, 0.14, 0.16, -1);
     delta.setXYZ(i, 0.16, 0, 0.036);
+    color.setXYZW(i, 0.28, 0.49, 0.58, 0.74);
+    colorDelta.setXYZW(i, 0.09, -0.16, 0.21, -0.29);
   }
+  geometry.setAttribute("color", color);
+  geometry.morphAttributes.color = [colorDelta];
   geometry.setAttribute("normal", normal);
   geometry.setAttribute("tangent", tangent);
   geometry.setAttribute("skinIndex", joints);
@@ -129,6 +138,7 @@ window.skinningProbe = async (gpu) => {
   const b = new NodeMaterialBuilder(),
     mode = b.uniform("skinMode", "float"),
     refMode = uniform(0);
+  const morph = new ShaderMorphBindings(b, geo);
   const pick = (v) => b.vec4(b.interpolate(v).multiply(0.35).add(0.46), 1);
   b.output.color = mode
     .compare("==", 1)
@@ -138,17 +148,27 @@ window.skinningProbe = async (gpu) => {
         .compare("==", 2)
         .choose(
           pick(b.attribute("tangent").swizzle("xyz")),
-          pick(b.attribute("position")),
+          mode
+            .compare("==", 3)
+            .choose(morph.color(), pick(b.attribute("position"))),
         ),
     );
   const material = b.build(),
-    refMaterial = new THREE.MeshBasicNodeMaterial();
+    refMaterial = new THREE.MeshBasicNodeMaterial({ vertexColors: true });
+  setShaderDrawHooks(material, morph.hooks);
   const refPick = (v) => vec4(varying(v).mul(0.35).add(0.46), 1);
   refMaterial.fragmentNode = refMode
     .equal(1)
     .select(
       refPick(normalLocal),
-      refMode.equal(2).select(refPick(tangentLocal), refPick(positionLocal)),
+      refMode
+        .equal(2)
+        .select(
+          refPick(tangentLocal),
+          refMode
+            .equal(3)
+            .select(morphColor(vertexColor()), refPick(positionLocal)),
+        ),
     );
   const scene = new Scene(),
     refScene = new THREE.Scene(),
@@ -192,7 +212,7 @@ window.skinningProbe = async (gpu) => {
   try {
     for (let phase = 0; phase < 4; phase++) {
       pose(phase);
-      for (let channel = 0; channel < 3; channel++) {
+      for (let channel = 0; channel < 4; channel++) {
         material.setUniform("skinMode", channel);
         refMode.value = channel;
         renderer.render(
@@ -331,6 +351,8 @@ window.skinningProbe = async (gpu) => {
       rig.mesh.dispose();
       rig.refMesh.skeleton.dispose();
     }
+    setShaderDrawHooks(material, null);
+    morph.dispose();
     material.dispose();
     refMaterial.dispose();
     geo.dispose();

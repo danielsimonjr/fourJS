@@ -25,7 +25,7 @@ export function registerSkinningPropertiesTest(): void {
         ).skinningProbe(gpu),
       info.project.name === "webgpu",
     );
-    expect(rows).toHaveLength(176);
+    expect(rows).toHaveLength(216);
     for (const { name, phase, channel, x, actual, expected } of rows) {
       const description = [name, phase, channel, x].join("/");
       if (name === "compute") {

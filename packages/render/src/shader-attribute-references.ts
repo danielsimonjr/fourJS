@@ -27,7 +27,11 @@ export function setDerivedShaderAttribute(
 ): void {
   const materials = (derived ??= new WeakMap());
   let inputs = materials.get(material);
-  if (!inputs) materials.set(material, (inputs = new Map<string, ShaderAttributeReference>()));
+  if (!inputs)
+    materials.set(
+      material,
+      (inputs = new Map<string, ShaderAttributeReference>()),
+    );
   inputs.set(name, read);
 }
 

@@ -1,5 +1,6 @@
 import type { BufferGeometry } from "@fourjs/geometry";
 import type { ShaderExpression, ShaderGraphBuilder } from "@fourjs/materials";
+import { MorphWeights } from "@fourjs/scene";
 import type { ShaderDrawHooks } from "./shader-draw-hooks.js";
 import { MorphPoseTexture } from "./shader-morph-texture.js";
 
@@ -10,6 +11,7 @@ export class ShaderMorphBindings {
   readonly #geometry: BufferGeometry;
   readonly #weights: ShaderExpression;
   readonly #uniform: boolean;
+  readonly #colorWeights: ShaderExpression;
   readonly #values = new Float32Array(4);
   constructor(
     builder: ShaderGraphBuilder,
@@ -27,10 +29,12 @@ export class ShaderMorphBindings {
     this.#poses = new MorphPoseTexture(builder, geometry);
     this.#uniform = !weights;
     this.#weights = weights ?? builder.uniform("fourMorphWeights", "vec4");
+    this.#colorWeights =
+      weights ?? builder.uniform("fourMorphColorWeights", "vec4");
   }
   /** Install on the material to read each object's live MorphWeights component. The callback also uploads edited poses. */
   readonly hooks: ShaderDrawHooks = {
-    object: ({ item }) => {
+    object: ({ item, object }) => {
       if (
         this.#poses.texture &&
         item.material.reflection.textures.some(
@@ -40,16 +44,18 @@ export class ShaderMorphBindings {
         this.#poses.refresh();
         item.material.setTexture("fourMorphPoses", this.#poses.texture);
       }
-      if (
-        !this.#uniform ||
-        !item.material.reflection.uniforms.some(
-          (u) => u.name === "fourMorphWeights",
-        )
-      )
-        return;
-      const weights = item.morphWeights;
-      for (let i = 0; i < 4; i++) this.#values[i] = weights?.[i] ?? 0;
-      item.material.setUniform("fourMorphWeights", this.#values);
+      if (!this.#uniform) return;
+      for (const { name } of item.material.reflection.uniforms) {
+        if (name !== "fourMorphWeights" && name !== "fourMorphColorWeights")
+          continue;
+        // A CPU-skinned pose already includes position and normal morphs. Its colors retain their authored base.
+        const weights =
+          name === "fourMorphColorWeights"
+            ? (item.morphWeights ?? object?.getComponent(MorphWeights)?.weights)
+            : item.morphWeights;
+        for (let i = 0; i < 4; i++) this.#values[i] = weights?.[i] ?? 0;
+        item.material.setUniform(name, this.#values);
+      }
     },
   };
   /** The blended local vertex position. Subtract position to use it as a positionOffset. */
@@ -79,7 +85,7 @@ export class ShaderMorphBindings {
     const blended = this.#poses.blend(
       "colors",
       rgb ? base.swizzle("xyz") : base,
-      this.#weights,
+      this.#colorWeights,
       colors.relative,
     );
     return b.interpolate(rgb ? b.vec4(blended, base.swizzle("w")) : blended);
