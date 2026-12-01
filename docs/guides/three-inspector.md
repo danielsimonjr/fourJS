@@ -160,7 +160,7 @@ Each editor binds controls to application state. Disabling an editor disconnects
 
 ## Editing shader graphs
 
-`ShaderGraphInspector` registers each material or effect graph with a name and a callback that applies edits to the running application. Select a node to edit its constant components or binary operation inputs. The fragment color selector connects a four-component node to the graph output. The node and graph JSON fields accept the native graph operators. Invalid edits leave the last working graph active and display an error.
+`ShaderGraphInspector` registers each material or effect graph with a name and a callback that applies edits to the running application. Select a node to edit its constant components or reconnect any of its inputs to an earlier node. Array operands, constructor components and texture gradients each have an individual selector. The fragment color selector connects a four-component node to the graph output. The node and graph JSON fields accept the native graph operators. Invalid edits leave the last working graph active and display an error.
 
 ```ts
 import { ShaderGraphInspector } from "fourJS/diagnostics";

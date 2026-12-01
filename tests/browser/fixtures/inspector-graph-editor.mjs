@@ -58,11 +58,13 @@ window.beginGraphComparisons = async (gpu) => {
   material.userData.graphId = "edited";
   const quad = new T.QuadMesh(material),
     target = new T.RenderTarget(1, 1);
-  window.captureGraph = async (color, multiplier) => {
+  window.captureGraph = async (color, multiplier, mix) => {
     const vector = (values) => "vec4(" + values.join(",") + ")";
-    const expression = multiplier
+    let expression = multiplier
       ? vector(color) + ".mul(" + vector(multiplier) + ")"
       : vector(color);
+    if (mix !== undefined)
+      expression = "mix(" + expression + ",vec4(0,1,0,1)," + mix + ")";
     const code =
       "function tslGraph(material) { material.fragmentNode = " +
       expression +
@@ -73,11 +75,21 @@ window.beginGraphComparisons = async (gpu) => {
     loader
       .parse({
         materials: {
-          edited: { code, imports: [{ from: "three/tsl", imports: ["vec4"] }] },
+          edited: {
+            code,
+            imports: [{ from: "three/tsl", imports: ["vec4", "mix"] }],
+          },
         },
       })
       .apply(quad);
-    TSLGraphLoader.setGraph(name, { color: expected });
+    TSLGraphLoader.setGraph(name, {
+      color:
+        mix === undefined
+          ? expected
+          : expected.map(
+              (value, i) => value * (1 - mix) + [0, 1, 0, 1][i] * mix,
+            ),
+    });
     three.setRenderTarget(target);
     quad.render(three);
     const reference = Array.from(

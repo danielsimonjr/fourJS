@@ -570,6 +570,23 @@ it("edits graph connections and constants, rejects failed application and restor
   find("Replace node").dispatchEvent(new Event("click"));
   choice("Fragment color", "3 · constant");
   expect(editor.graph.color).toBe(3);
+  const prior = editor.graph;
+  editor.setGraph({
+    ...prior,
+    nodes: [
+      ...prior.nodes,
+      { kind: "swizzle", source: 0, pattern: "x" },
+      { kind: "compose", type: "vec4", parts: [4, 4, 4, 4] },
+    ],
+    color: 5,
+  });
+  choice("Selected node", "4 · swizzle");
+  choice("Source input", "1 · constant");
+  expect(editor.graph.nodes[4]).toMatchObject({ source: 1 });
+  choice("Selected node", "5 · compose");
+  choice("Part 2", "0 · constant");
+  expect(editor.graph.nodes[5]).toMatchObject({ parts: [4, 4, 4, 4] });
+  editor.setGraph(prior);
   const serialized = editor.exportGraph();
   graphInput.value = "{";
   find("Apply graph JSON").dispatchEvent(new Event("click"));

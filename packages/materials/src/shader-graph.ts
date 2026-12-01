@@ -653,74 +653,74 @@ function requireReference(id: ShaderNodeId, index: number, what: string): void {
 
 /**
  * Calls `visit` with every node id `node` references, in declaration order
- * (§33). Exported because the emitter's reachability walk and this module's
+ * (§33). The second argument names the field, and the third gives the index
+ * within an array field. Exported because the emitter's reachability walk and this module's
  * validation must agree on what "references" means, and one function cannot
  * drift from itself.
  */
 export function forEachShaderNodeReference(
   node: ShaderNode,
-  visit: (id: ShaderNodeId) => void,
+  visit: (id: ShaderNodeId, field: string, element?: number) => void,
 ): void {
   switch (node.kind) {
     case "directionalShadow":
-      visit(node.position);
-      visit(node.normal);
+      visit(node.position, "position");
+      visit(node.normal, "normal");
       return;
     case "matcapUv":
-      visit(node.position);
-      visit(node.normal);
-      visit(node.eye);
+      visit(node.position, "position");
+      visit(node.normal, "normal");
+      visit(node.eye, "eye");
       return;
     case "textureSize":
-      visit(node.level);
+      visit(node.level, "level");
       return;
     case "texture":
-      visit(node.uv);
-      if (node.level !== undefined) visit(node.level);
-      if (node.bias !== undefined) visit(node.bias);
-      if (node.grad) for (const id of node.grad) visit(id);
+      visit(node.uv, "uv");
+      if (node.level !== undefined) visit(node.level, "level");
+      if (node.bias !== undefined) visit(node.bias, "bias");
+      if (node.grad)
+        for (const [i, id] of node.grad.entries()) visit(id, "grad", i);
       return;
     case "arrayElement":
-      visit(node.index);
-      for (const element of node.elements) visit(element);
+      visit(node.index, "index");
+      for (const [i, id] of node.elements.entries()) visit(id, "elements", i);
       return;
     case "compose":
-      for (const part of node.parts) {
-        visit(part);
-      }
+      for (const [i, id] of node.parts.entries()) visit(id, "parts", i);
       return;
     case "interpolate":
     case "bitcast":
     case "swizzle":
-      visit(node.source);
+      visit(node.source, "source");
       return;
     case "unary":
-      visit(node.source);
+      visit(node.source, "source");
       return;
     case "binary":
-      visit(node.left);
-      visit(node.right);
+      visit(node.left, "left");
+      visit(node.right, "right");
       return;
     case "ternary":
-      for (const input of node.inputs) visit(input);
+      for (const [i, id] of node.inputs.entries()) visit(id, "inputs", i);
       return;
     case "mix":
-      visit(node.a);
-      visit(node.b);
-      visit(node.t);
+      visit(node.a, "a");
+      visit(node.b, "b");
+      visit(node.t, "t");
       return;
     case "storage":
-      visit(node.index);
-      if (node.find !== undefined) visit(node.find);
+      visit(node.index, "index");
+      if (node.find !== undefined) visit(node.find, "find");
       return;
     case "select":
       // Structural walk: both branches. Liveness is define-aware elsewhere.
-      visit(node.then);
-      visit(node.otherwise);
+      visit(node.then, "then");
+      visit(node.otherwise, "otherwise");
       return;
     case "light":
       if (node.index !== undefined) {
-        visit(node.index);
+        visit(node.index, "index");
       }
       return;
     default:
