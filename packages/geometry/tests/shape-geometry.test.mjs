@@ -210,3 +210,85 @@ it("retains rejection for a transverse bow tie whose r187 triangles omit a lobe"
     ref.dispose();
   }
 });
+
+it.each([false, true])(
+  "fills two lobes that share only a corner (reverse %s)",
+  (reverse) => {
+    const points = [
+      [0, 0],
+      [2, 0],
+      [2, 2],
+      [0, 2],
+      [0, 0],
+      [-2, 0],
+      [-2, -2],
+      [0, -2],
+    ].map((p) => new Vector2(...p));
+    if (reverse) points.reverse();
+    const ref = new ShapeGeometry(new Shape(points)),
+      native = shapeGeometry({ outline: points });
+    try {
+      expect(native.drawCount).toBe(ref.index.count);
+      expect(native.groups).toEqual(ref.groups);
+      for (let i = -5; i < 5; i++)
+        for (let j = -5; j < 5; j++) {
+          const x = i / 2 + 0.123,
+            y = j / 2 + 0.234;
+          const expected = Number(
+            Math.abs(x) < 2 && Math.abs(y) < 2 && x * y > 0,
+          );
+          expect(filledMesh(native.positions, native.indices, x, y)).toBe(
+            expected,
+          );
+          expect(
+            filledMesh(ref.attributes.position.array, ref.index.array, x, y),
+          ).toBe(expected);
+        }
+    } finally {
+      ref.dispose();
+      native.dispose();
+    }
+  },
+);
+
+it("refuses overlapping or oppositely wound lobes and invalid retraced bridges", () => {
+  const cases = [
+    [
+      [0, 0],
+      [2, 0],
+      [2, 2],
+      [0, 2],
+      [0, 0],
+      [1, 0],
+      [1, 1],
+      [0, 1],
+    ],
+    [
+      [0, 0],
+      [2, 0],
+      [2, 2],
+      [0, 2],
+      [0, 0],
+      [0, -2],
+      [-2, -2],
+      [-2, 0],
+    ],
+    [...bridge.slice(0, 5), ...bridge.slice(5).reverse()],
+    [
+      [0, 0],
+      [2, 0],
+      [2, 2],
+      [0, 2],
+      [0, 0],
+      [4, 2],
+      [4, 3],
+      [5, 3],
+      [5, 2],
+      [4, 2],
+    ],
+  ];
+  for (const pairs of cases)
+    expect(() =>
+      shapeGeometry({ outline: pairs.map((p) => new Vector2(...p)) }),
+    ).toThrow(RangeError);
+});

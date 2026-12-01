@@ -7,12 +7,14 @@ import {
   type PolygonGeometry2DOptions,
 } from "./primitives.js";
 
-/** Recovers one explicitly retraced bridge connecting a boundary to a hole. */
-function bridgedShape(
+/** Recovers exact boundary contacts with an unambiguous interior. */
+function touchingShape(
   outline: readonly Point2D[],
   holes: readonly (readonly Point2D[])[],
 ) {
   const edges = new Map<string, number>();
+  const vertices = new Map<string, number>();
+  let contact: [number, number] | undefined;
   const key = (p: Point2D) => p.x + "," + p.y;
   for (let i = 0; i < outline.length; i++) {
     const a = key(outline[i]),
@@ -33,6 +35,46 @@ function bridgedShape(
       });
     }
     edges.set(a + ":" + b, i);
+    const previous = vertices.get(a);
+    if (previous !== undefined) contact = [previous, i];
+    vertices.set(a, i);
+  }
+  if (!contact || holes.length) return;
+  const [start, end] = contact;
+  const lobes = [
+    outline.slice(start, end),
+    [...outline.slice(end), ...outline.slice(0, start)],
+  ];
+  if (doubleSignedArea(lobes[0]) * doubleSignedArea(lobes[1]) <= 0) return;
+  // Bounding boxes meeting at a single point certify disjoint interiors.
+  const bounds = lobes.map((ring) => {
+    const box = {
+      left: Infinity,
+      right: -Infinity,
+      bottom: Infinity,
+      top: -Infinity,
+    };
+    for (const p of ring) {
+      box.left = Math.min(box.left, p.x);
+      box.right = Math.max(box.right, p.x);
+      box.bottom = Math.min(box.bottom, p.y);
+      box.top = Math.max(box.top, p.y);
+    }
+    return box;
+  });
+  const [a, b] = bounds;
+  if (
+    Math.min(a.right, b.right) !== Math.max(a.left, b.left) ||
+    Math.min(a.top, b.top) !== Math.max(a.bottom, b.bottom)
+  )
+    return;
+  const parts: BufferGeometry[] = [];
+  try {
+    for (const ring of lobes)
+      parts.push(polygonGeometry2D({ outline: ring, planarSurface: true }));
+    return mergeGeometries(parts);
+  } finally {
+    for (const part of parts) part.dispose();
   }
 }
 
@@ -59,9 +101,9 @@ export function shapeGeometry(
         parts.push(polygonGeometry2D({ outline, holes, planarSurface: true }));
       } catch (error) {
         if (!(error instanceof RangeError)) throw error;
-        const bridged = bridgedShape(outline, holes);
-        if (!bridged) throw error;
-        parts.push(bridged);
+        const touching = touchingShape(outline, holes);
+        if (!touching) throw error;
+        parts.push(touching);
       }
     }
     if (!grouped) return parts.pop()!;
