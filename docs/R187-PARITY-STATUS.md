@@ -245,6 +245,8 @@ A dedicated worker renders and resizes while the main thread is busy. Chromium v
 
 **TSL authoring.** Native typed shader graphs cover scalar/vector math, matrix operations, varyings and texture reads. GPU readbacks exercise selected arithmetic, named attributes, node shadows and texture LOD. These fixtures establish concrete expressions on the tested backends. The 819-name `three/tsl` bundle, 220 `src/nodes` files and 69 authored add-on TSL modules measure different surfaces. No per-export mapping currently establishes branch/loop/function semantics, atomics, storage mutation, MaterialX or every display-node port. [Authoring guide](guides/custom-shaders.md) · [Binary math](../tests/browser/fixtures/shader-binary-math-page.ts) · [Texture LOD](../tests/browser/fixtures/shader-lod-page.ts)
 
+The accessor inventory identifies 193 public shader bindings from 44 source modules, including the TSL functions and node values and the WebGPU node constructors. Its per-name comparisons distinguish merged fixtures, open work and remaining cases. [Accessor inventory](R187-TSL-ACCESSORS.md)
+
 **Volume and geometry add-ons.**
 
 | r187 module            | Verified behavior                                                                                                                                                                                                                                                                                                                                                                        |
