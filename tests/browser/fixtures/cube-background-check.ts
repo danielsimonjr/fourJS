@@ -1225,6 +1225,8 @@ export function registerCubeBackgroundTest(): void {
     await loadProbe(page, "vxgi-scene-page.ts", "[data-vxgi-scene='ready']");
     const result = await page.evaluate(() => window.vxgiSceneProbe());
     expect(result.occupied).toBeGreaterThan(0);
+    expect(result.cones.highest).toBeGreaterThan(0.1);
+    expect(result.cones.error).toBeLessThan(0.015);
     expect(result.bounds).toEqual(result.expected);
     for (const difference of result.errors)
       expect(difference).toBeLessThanOrEqual(1 / 255 + 0.0001);

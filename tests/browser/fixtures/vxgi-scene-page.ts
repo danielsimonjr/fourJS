@@ -1,3 +1,4 @@
+import { compareSceneCones } from "./vxgi-scene-trace.mjs";
 import { BufferGeometry } from "@fourjs/geometry";
 import { UnlitMaterial } from "@fourjs/materials";
 import { Box3, Vector3 } from "@fourjs/math";
@@ -86,6 +87,7 @@ async function probe() {
       result.dispose();
     }
     return {
+      cones: await compareSceneCones(renderer, volume, upstream),
       errors,
       occupied: volume.opacity[0].data.filter((v) => v > 0).length,
       bounds: upstream.worldBounds.min.toArray(),
