@@ -1586,6 +1586,7 @@ export class WebgpuRenderer implements Renderer {
     // wants the frame's lights collected without joining the shaded families'
     // block (the node block carries its own copy).
     let hasNodeLights = false;
+    let hasNodeProfiles = false;
     let standardUvBlocks = 0;
     let skinnedCount = 0;
     let skinnedTextureDraws = 0;
@@ -1599,6 +1600,7 @@ export class WebgpuRenderer implements Renderer {
         standardUvBlocks += 3;
       if (item.kind === "node" && item.material.reflection.lights.length > 0) {
         hasNodeLights = true;
+        if (item.material.reflection.lightProfile) hasNodeProfiles = true;
       }
       if (
         item.kind === "lit" ||
@@ -1632,6 +1634,18 @@ export class WebgpuRenderer implements Renderer {
         this.#shadowRefresh.owners,
       );
     }
+    if (
+      (hasLitItems || hasNodeProfiles) &&
+      sceneLights.iesMaps?.some(Boolean)
+    ) {
+      if (!wgpuIes)
+        throw new FourError(
+          "UNSUPPORTED_GPU_FEATURE",
+          "Register WebGPU IES lighting before renderer initialization.",
+        );
+      if (wgpuIes.update(device, sceneLights) && this.#lightsBuffer)
+        this.#bindLightsBuffer(device, this.#lightsBuffer);
+    }
     if (hasLitItems) {
       if (
         wgpuClusters?.update(device, sceneLights, views) &&
@@ -1640,15 +1654,6 @@ export class WebgpuRenderer implements Renderer {
         this.#bindLightsBuffer(device, this.#lightsBuffer);
       if (wgpuProbeGrid?.update(device, sceneLights) && this.#lightsBuffer)
         this.#bindLightsBuffer(device, this.#lightsBuffer);
-      if (sceneLights.iesMaps?.some(Boolean)) {
-        if (!wgpuIes)
-          throw new FourError(
-            "UNSUPPORTED_GPU_FEATURE",
-            "Register WebGPU IES lighting before renderer initialization.",
-          );
-        if (wgpuIes.update(device, sceneLights) && this.#lightsBuffer)
-          this.#bindLightsBuffer(device, this.#lightsBuffer);
-      }
       // Sized before recording, like the draw uniforms below: one block per
       // view at most, and growth mid-pass would orphan the bound group.
       this.#growLights(device, views.length);

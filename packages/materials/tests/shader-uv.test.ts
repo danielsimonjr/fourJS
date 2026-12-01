@@ -6,6 +6,7 @@ import {
   vogelDiskSample,
   rotateShaderUv,
   shaderCoordinateRandom,
+  shaderChecker,
   rotateShaderPosition,
   spherizeShaderUv,
   spriteSheetShaderUv,
@@ -179,4 +180,20 @@ it("uses surface reflection for unqualified cube lookups and preserves authored 
     dimension: "cube",
     uv: explicit.nodeId,
   });
+});
+
+it("serializes the checker and only reads mesh UVs when coordinates are omitted", () => {
+  for (const custom of [true, false]) {
+    const b = new ShaderGraphBuilder("surface");
+    const value = custom
+      ? shaderChecker(b, b.uniform("coord", "vec2"))
+      : shaderChecker(b);
+    expect(b.typeOf(value)).toBe("float");
+    b.output.color = b.vec4(value, value, value, 1);
+    const graph = b.graph();
+    expect(
+      graph.nodes.some((n) => n.kind === "attribute" && n.name === "uv"),
+    ).toBe(!custom);
+    expect(JSON.parse(JSON.stringify(graph))).toEqual(graph);
+  }
 });

@@ -1,14 +1,19 @@
 import { Vector3 } from "@fourjs/math";
 import * as T from "three/webgpu";
 import { planeGeometry } from "@fourjs/geometry";
-import { LitMaterial } from "@fourjs/materials";
+import { LitMaterial, createClassicLightingMaterial } from "@fourjs/materials";
 import { Mesh, RenderTarget, Texture } from "@fourjs/render";
 import {
   WebglRenderer,
   registerGlIesLights,
+  registerNodeMaterialPipeline,
   registerShadowPipeline,
 } from "@fourjs/render-webgl";
-import { WebgpuRenderer, registerWebgpuIesLights } from "@fourjs/render-webgpu";
+import {
+  WebgpuRenderer,
+  registerWebgpuIesLights,
+  registerWebgpuNodeMaterialPipeline,
+} from "@fourjs/render-webgpu";
 import {
   Scene,
   OrthographicCamera,
@@ -18,8 +23,18 @@ import {
   resolveWorldTransforms,
 } from "@fourjs/scene";
 
-async function measure(gpu, cookie = false, circular = false) {
-  if (cookie) {
+async function measure(
+  gpu,
+  cookie = false,
+  circular = false,
+  authored = false,
+  photometric = false,
+) {
+  if (authored) {
+    registerNodeMaterialPipeline();
+    registerWebgpuNodeMaterialPipeline();
+  }
+  if (cookie || photometric) {
     registerGlIesLights();
     registerShadowPipeline();
     registerWebgpuIesLights();
@@ -54,7 +69,7 @@ async function measure(gpu, cookie = false, circular = false) {
   camera.position.z = 3;
   camera.updateProjectionMatrix();
   const light = new SpotLight({
-    projector: !circular,
+    projector: !circular && !photometric,
     outerConeAngle: 0.65,
     innerConeAngle: 0.3,
     intensity: 0.9,
@@ -62,13 +77,33 @@ async function measure(gpu, cookie = false, circular = false) {
   });
   light.position.z = 1;
   const geom = planeGeometry({ width: 4, height: 4 }),
-    mat = new LitMaterial({ color: [1, 1, 1, 1] });
+    mat = authored
+      ? createClassicLightingMaterial(
+          { model: "lambert", color: [1, 1, 1] },
+          (b) => ({
+            lightingModel: {
+              direct(surface, direction, incident) {
+                return incident
+                  .multiply(surface.normal.dot(direction).saturate())
+                  .divide(Math.PI);
+              },
+              indirect() {
+                return b.constant([0, 0, 0]);
+              },
+            },
+          }),
+        )
+      : new LitMaterial({ color: [1, 1, 1, 1] });
   scene.add(camera, light, new Mesh(geom, mat));
   const target = new RenderTarget({ width: size, height: size });
   const rs = new T.Scene(),
     rc = new T.OrthographicCamera(-2, 2, 2, -2, 0.1, 10);
   rc.position.z = 3;
-  const Source = circular ? T.SpotLight : T.ProjectorLight;
+  const Source = photometric
+    ? T.IESSpotLight
+    : circular
+      ? T.SpotLight
+      : T.ProjectorLight;
   const rl = new Source(0xffffff, 0.9 * Math.PI, 0, 0.65, 1 - 0.3 / 0.65, 2);
   rl.position.set(0, 0, 1);
   const rg = new T.PlaneGeometry(4, 4),
@@ -86,6 +121,40 @@ async function measure(gpu, cookie = false, circular = false) {
     await tr.init();
     tr.setRenderTarget(rt);
     for (const [frame, aspect] of [1, 2, 0.5, 2, 2, 2, 2].entries()) {
+      if (photometric) {
+        const width = 5 + Math.min(frame, 2) * 4,
+          height = 4;
+        const words = new Uint16Array(width * height * 4);
+        for (let y = 0; y < height; y++)
+          for (let x = 0; x < width; x++) {
+            const angle = x / (width - 1);
+            const power =
+              0.18 +
+              0.56 * Math.sin((angle * Math.PI) / 2) +
+              0.17 * Math.sin(0.5 * Math.PI * y) * Math.sin(angle * Math.PI);
+            words[4 * (y * width + x)] = T.DataUtils.toHalfFloat(power);
+            words[4 * (y * width + x) + 3] = T.DataUtils.toHalfFloat(1);
+          }
+        map = new Texture({
+          width,
+          height,
+          format: "rgba16float",
+          data: new Uint8Array(words.buffer),
+        });
+        refMap = new T.DataTexture(
+          words,
+          width,
+          height,
+          T.RGBAFormat,
+          T.HalfFloatType,
+        );
+        refMap.wrapT = T.RepeatWrapping;
+        refMap.minFilter = refMap.magFilter = T.LinearFilter;
+        refMap.needsUpdate = true;
+        light.iesMap = map;
+        rl.iesMap = refMap;
+        maps.push(map, refMap);
+      }
       if (cookie) {
         const nearest = frame === 0 || frame === 2;
         map = new Texture({
@@ -112,7 +181,7 @@ async function measure(gpu, cookie = false, circular = false) {
         maps.push(map, refMap);
       }
       rl.aspect = aspect;
-      if (circular) rl.shadow.aspect = aspect;
+      if (circular || photometric) rl.shadow.aspect = aspect;
       setSpotShadowProjection(light, 1, aspect);
       if (frame >= 3) {
         const up =

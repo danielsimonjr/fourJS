@@ -2306,8 +2306,10 @@ function lightGraph(): ShaderGraph {
       { kind: "binary", op: "add", left: 14, right: 8 },
       { kind: "compose", type: "vec4", parts: [15, 4] },
       { kind: "binary", op: "add", left: 16, right: 9 },
+      { kind: "light", member: "punctualDecay", index: 5 },
+      { kind: "binary", op: "add", left: 17, right: 18 },
     ],
-    color: 17,
+    color: 19,
   };
 }
 
@@ -2559,6 +2561,9 @@ describe("lights in the WGSL store (§68)", () => {
     );
     expect(emitted.code).toContain(
       `node.lights.punctualParams[clamp(i32(n5), 0, ${String(MAX_LIGHT_SLOTS - 1)})];`,
+    );
+    expect(emitted.code).toContain(
+      "select(2.0, node.lights.punctualPosition[clamp(i32(n5), 0, 10)].w - 1.0",
     );
     const plain = emitShaderGraphWgsl(colorGraph());
     expect(plain.usesLights).toBe(false);
@@ -3035,4 +3040,51 @@ it("draws an explicit instance count without a named stream and skips a zero cou
   draw();
   expect(gpu.countOf("pass.draw")).toBe(1);
   store.dispose();
+});
+
+it("reuses the positional profile bind group until its photometric storage grows", async () => {
+  const graph: ShaderGraph = {
+    domain: "surface",
+    nodes: [
+      { kind: "attribute", name: "position" },
+      { kind: "constant", type: "float", value: [0] },
+      { kind: "lightProfile", slot: 1, position: 0 },
+      { kind: "compose", type: "vec4", parts: [2, 1] },
+    ],
+    color: 3,
+  };
+
+  const { registerWebgpuIesLights } = await import("../src/wgpu-ies.js");
+  const basic = emitShaderGraphWgsl(graph);
+  expect(basic.code).toContain("nodeLightProfile(i32(n1), n0)");
+  expect(basic.profileBuffer).toBeUndefined();
+  registerWebgpuIesLights();
+  const plugin = (await import("../src/wgpu-ies-registry.js")).wgpuIes!;
+  const emitted = emitShaderGraphWgsl(graph);
+  expect(emitted.code).toContain("@group(0) @binding(5)");
+  const { gpu, store, pass } = createStore();
+  const item = nodeItem(triangle(), new TestNodeMaterial(graph));
+  const sceneLights = createSceneLights();
+  store.beginFrame([item], 4);
+  const draw = () =>
+    store.draw(pass, item as never, frameState({ lights: sceneLights }));
+  draw();
+  const original = gpu.countOf("device.createBindGroup");
+  draw();
+  expect(gpu.countOf("device.createBindGroup")).toBe(original);
+  const { createIesTexture } = await import("@fourjs/render");
+  const map = createIesTexture({
+    width: 2,
+    height: 1,
+    data: Float32Array.of(0.4, 0.6),
+  });
+  sceneLights.iesMaps = [map];
+  expect(plugin.update(gpu.device!, sceneLights)).toBe(true);
+  draw();
+  expect(gpu.countOf("device.createBindGroup")).toBe(original + 1);
+  draw();
+  expect(gpu.countOf("device.createBindGroup")).toBe(original + 1);
+  store.dispose();
+  plugin.release(gpu.device!);
+  map.dispose();
 });

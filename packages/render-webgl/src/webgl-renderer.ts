@@ -2215,6 +2215,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
       // one walk serves them together and a scene with neither still pays only
       // this comparison.
       let hasLitItems = false;
+      let hasNodeProfiles = false;
       // §60 + §68 (RFC 0001 addendum): a node material reading the `"lights"`
       // family wants the frame's lights collected too.
       let hasNodeLights = false;
@@ -2235,6 +2236,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
           item.material.reflection.lights.length > 0
         ) {
           hasNodeLights = true;
+          if (item.material.reflection.lightProfile) hasNodeProfiles = true;
         }
       }
       if (hasLitItems || hasNodeLights) {
@@ -2313,7 +2315,10 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
       // GL would not allocate skips the shadow, never the frame (§61).
       const shadowActive = shadowRecord !== null;
       if (hasLitItems) glProbeGrid?.update(gl, sceneLights);
-      if (hasLitItems && sceneLights.iesMaps?.some(Boolean)) {
+      if (
+        (hasLitItems || hasNodeProfiles) &&
+        sceneLights.iesMaps?.some(Boolean)
+      ) {
         if (!glIes)
           throw new FourError(
             "UNSUPPORTED_GPU_FEATURE",

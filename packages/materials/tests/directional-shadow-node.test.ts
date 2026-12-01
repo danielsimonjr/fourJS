@@ -54,3 +54,52 @@ it.each([-1, 4, 1.5, NaN])(
     expect(() => b.graph()).toThrow(/lightIndex/);
   },
 );
+
+it("replays positional profile reads with their slot and world position", () => {
+  const graph = new ShaderGraphBuilder("surface");
+  const profile = graph.lightProfile(
+    graph.uniform("slot", "float"),
+    graph.attribute("position"),
+  );
+  graph.output.color = graph.vec4(profile, 1);
+  const fn = new ShaderFunction({
+    name: "angularRGB",
+    graph: graph.graph(),
+    parameters: ["slot"],
+    result: profile.nodeId,
+  });
+  const receiver = new ShaderGraphBuilder("surface");
+  receiver.output.color = receiver.vec4(
+    fn.call(receiver, receiver.uniform("boundSlot", "float")),
+    1,
+  );
+  const { reflection } = analyzeShaderGraph(receiver.graph());
+  expect(reflection.lightProfile).toBe(true);
+  expect(reflection.directionalShadow).toBeUndefined();
+  expect(reflection.lights).toEqual([
+    "punctualPosition",
+    "punctualDirection",
+    "punctualParams",
+    "punctualDecay",
+  ]);
+  receiver.output.color = receiver.constant([1, 1, 1, 1]);
+  expect(
+    analyzeShaderGraph(receiver.graph()).reflection.lightProfile,
+  ).toBeUndefined();
+});
+
+it("requires a scalar slot and a world-space position in a surface fragment", () => {
+  for (const domain of ["screen", "surface"] as const) {
+    const graph = new ShaderGraphBuilder(domain);
+    const p = graph.lightProfile(
+      domain === "screen" ? 0 : [0, 1, 0],
+      [0, 0, 0],
+    );
+    graph.output.color = graph.vec4(p, 1);
+    expect(() => graph.graph()).toThrow(/lightProfile/);
+  }
+  const graph = new ShaderGraphBuilder("surface");
+  graph.output.positionOffset = graph.lightProfile(0, [0, 0, 0]);
+  graph.output.color = graph.constant([1, 1, 1, 1]);
+  expect(() => graph.graph()).toThrow(/fragment-stage/);
+});

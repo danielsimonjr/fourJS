@@ -191,3 +191,12 @@ export function shaderCoordinateRandom(uv: ShaderExpression): ShaderExpression {
     .multiply(43758.5453)
     .fract();
 }
+
+/** Alternates zero and one across half-unit UV cells, repeating in both directions. */
+export function shaderChecker(
+  b: ShaderGraphBuilder,
+  uv = b.uv(),
+): ShaderExpression {
+  const cell = uv.multiply(2).floor();
+  return b.unary("sign", cell.swizzle("x").add(cell.swizzle("y")).mod(2));
+}

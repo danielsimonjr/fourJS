@@ -86,6 +86,7 @@ import type { Matrix4 } from "@fourjs/math";
 import {
   analyzeShaderGraph,
   graphForTangentStream,
+  MAX_PUNCTUAL_LIGHTS,
   resolveShaderSelect,
   SHADER_LIGHT_ARRAY_TYPES,
   SHADER_LIGHT_SLOTS,
@@ -105,6 +106,8 @@ import {
 
 import {
   createLinkedProgram,
+  PUNCTUAL_PROFILE_GLSL,
+  SHADOW_TEXTURE_UNIT,
   SHADOW_GLSL,
   ShadowUniforms,
   matrixScratch,
@@ -137,6 +140,8 @@ export interface EmittedNodeShader {
   readonly selectedSun?: true;
   /** The graph reads a light-object-selected shadow from the active atlas. */
   readonly lightShadow?: true;
+  /** The graph samples the active positional angular profile. */
+  readonly lightProfile?: true;
   readonly uniformBlock?: boolean;
   readonly vertex: string;
   readonly fragment: string;
@@ -303,6 +308,8 @@ function nodeExpression(
       if (uniformBlock && node.type === "float") return `u_${node.name}.x`;
       if (uniformBlock && node.type === "vec3") return `u_${node.name}.xyz`;
       return uniformReadExpression(node.name, node.type);
+    case "lightProfile":
+      return `nodeLightProfile(int(n${node.slot}), n${node.position})`;
     case "lightShadow":
       return `(useShadow ? nodeLightShadow(n${node.slot}, n${node.position}, n${node.normal}) : 1.0)`;
     case "directionalShadow":
@@ -456,12 +463,14 @@ function nodeExpression(
       // Unreachable through `emitShaderGraphGlsl`, which refuses storage
       // first; kept so the switch is total over the closed union.
       throw new RangeError(STORAGE_REFUSAL);
-    default:
-      // "light" — the union's last member. Scalar members read their
-      // uniform; array members clamp the float index into the slot range.
-      return node.index === undefined
-        ? LIGHT_UNIFORM_NAMES[node.member]
-        : `${LIGHT_UNIFORM_NAMES[node.member]}[clamp(int(n${String(node.index)}), 0, ${String(SHADER_LIGHT_SLOTS - 1)})]`;
+    default: {
+      const name = LIGHT_UNIFORM_NAMES[node.member];
+      if (node.index === undefined) return name;
+      const index = `clamp(int(n${String(node.index)}), 0, ${String(SHADER_LIGHT_SLOTS - 1)})`;
+      return node.member === "punctualDecay"
+        ? `nodeDecay(${index})`
+        : `${name}[${index}]`;
+    }
   }
 }
 
@@ -481,17 +490,26 @@ const LIGHT_UNIFORM_NAMES: Readonly<Record<ShaderLightMember, string>> = {
   punctualColor: "l_colors",
   punctualDirection: "l_directions",
   punctualParams: "l_params",
+  punctualDecay: "l_falloff",
 };
 
 /** GLSL declarations for the light members a graph reads, reflection order. */
-function emitLightDeclarations(members: readonly ShaderLightMember[]): string {
+function emitLightDeclarations(
+  members: readonly ShaderLightMember[],
+  profile = false,
+): string {
   let out = "";
   for (const member of members) {
     const name = LIGHT_UNIFORM_NAMES[member];
-    if (member === "punctualCount") {
+    if (member === "punctualDecay") {
+      out += `uniform vec4 ${name}[${String(Math.ceil(MAX_PUNCTUAL_LIGHTS / 4) * (profile ? 2 : 1))}];\nfloat nodeDecay(int i) { if (i >= ${String(MAX_PUNCTUAL_LIGHTS)}) return 2.0; float packedValue = ${name}[i / 4][i % 4]; return packedValue > 0.0 ? packedValue - 1.0 : 2.0; }\n`;
+    } else if (member === "punctualCount") {
       out += `uniform float ${name};\n`;
     } else if (Object.hasOwn(SHADER_LIGHT_ARRAY_TYPES, member)) {
-      const type = member === "punctualParams" ? "vec4" : "vec3";
+      const type =
+        SHADER_LIGHT_ARRAY_TYPES[
+          member as keyof typeof SHADER_LIGHT_ARRAY_TYPES
+        ];
       out += `uniform ${type} ${name}[${String(SHADER_LIGHT_SLOTS)}];\n`;
     } else {
       out += `uniform vec3 ${name};\n`;
@@ -902,7 +920,10 @@ vec2 matcapUv(vec3 position, vec3 normal, vec3 eye, bool inWorldSpace) {
     (n, i) => analysis.colorReachable[i] && n.kind === "lightShadow",
   );
   if (lightShadow) {
-    fragment += emitLightDeclarations(analysis.reflection.lights);
+    fragment += emitLightDeclarations(
+      analysis.reflection.lights,
+      analysis.reflection.lightProfile,
+    );
     fragment +=
       "#define FOUR_PACKED_LIGHT\n#define punctualPosition l_positions\n#define punctualParams l_params\n";
   }
@@ -933,7 +954,20 @@ vec2 matcapUv(vec3 position, vec3 normal, vec3 eye, bool inWorldSpace) {
     }\n`;
   if (rule?.hash) fragment += ALPHA_HASH_GLSL + "\n";
   if (!lightShadow)
-    fragment += emitLightDeclarations(analysis.reflection.lights);
+    fragment += emitLightDeclarations(
+      analysis.reflection.lights,
+      analysis.reflection.lightProfile,
+    );
+  if (analysis.reflection.lightProfile)
+    fragment +=
+      PUNCTUAL_PROFILE_GLSL.replace("roll=falloff[", "roll=l_falloff[") +
+      `
+vec3 nodeLightProfile(int slot, vec3 position) {
+  int i=clamp(slot,0,${SHADER_LIGHT_SLOTS - 1});
+  vec3 offset=l_positions[i]-position; float d=length(offset);
+  return punctualProfile(i,l_params[i],l_directions[i],offset,offset/(d==0.0?1.0:d),1.0);
+}
+`;
   fragment += analysis.reflection.textures.map(samplerDeclaration).join("");
   if (
     graph.nodes.some(
@@ -989,6 +1023,7 @@ vec4 gatherChannel(sampler2D image, vec2 uv, int channel) {
     }),
     ...(selectedSun && { selectedSun: true as const }),
     ...(lightShadow && { lightShadow: true as const }),
+    ...(analysis.reflection.lightProfile && { lightProfile: true as const }),
     ...(usesTangent && { tangentFrame: true }),
     ...(custom.length ? { customAttributes: custom } : {}),
     ...(graph.uniformTransport === "std140" &&
@@ -1045,6 +1080,8 @@ export class GlNodeProgram implements NodeMaterialProgram, Disposable {
 
   readonly #lightBindings: LightBinding[];
   readonly #packedShadow: boolean;
+  #profileSampler?: GlUniformLocation;
+  readonly #profileOptics: boolean;
 
   readonly #tangentFrame: boolean;
   #named?: GlNamedAttributes;
@@ -1100,6 +1137,10 @@ export class GlNodeProgram implements NodeMaterialProgram, Disposable {
     try {
       this.#gl = gl;
       this.#packedShadow = !!emitted.lightShadow;
+      this.#profileOptics = !!emitted.lightProfile;
+      if (emitted.lightProfile)
+        this.#profileSampler =
+          gl.getUniformLocation(program, "shadowMap") ?? undefined;
       this.#tangentFrame = !!emitted.tangentFrame;
       if (emitted.directionalShadow) {
         if (emitted.selectedSun) {
@@ -1286,6 +1327,10 @@ export class GlNodeProgram implements NodeMaterialProgram, Disposable {
     eyeZ: number,
   ): void {
     const gl = this.#gl;
+    if (this.#profileSampler) {
+      gl.uniform1i(this.#profileSampler, SHADOW_TEXTURE_UNIT);
+      this.#profileSampler = undefined;
+    }
     for (const { member, location } of this.#lightBindings) {
       switch (member) {
         case "ambient":
@@ -1319,6 +1364,14 @@ export class GlNodeProgram implements NodeMaterialProgram, Disposable {
           break;
         case "punctualDirection":
           gl.uniform3fv(location, lights.punctualDirections);
+          break;
+        case "punctualDecay":
+          gl.uniform4fv(
+            location,
+            this.#profileOptics
+              ? lights.punctualOptics
+              : lights.punctualFalloff,
+          );
           break;
         default:
           // "punctualParams" — the union's last member.

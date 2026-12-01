@@ -208,7 +208,9 @@ import {
   LIGHT_UNIFORM_MEMBERS_WGSL,
   LIGHT_UNIFORM_STRIDE_FLOATS,
   writeLightUniforms,
+  PUNCTUAL_PROFILE_WGSL,
 } from "./wgpu-lights.js";
+import { wgpuIes } from "./wgpu-ies-registry.js";
 import { applyStencilReference, stencilDescriptor } from "./wgpu-stencil.js";
 import {
   COLOR_BUFFER_LAYOUT,
@@ -293,6 +295,8 @@ export interface EmittedWgslNodeShader {
   readonly lightsByteOffset: number;
   /** Bind group for the shared native atlas and the per-view lighting block. */
   readonly shadowGroup?: number;
+  /** The graph reads the registered photometric profile storage. */
+  readonly profileBuffer?: true;
   /** `vec4` lanes the material uniforms occupy (after the fixed prefix). */
   readonly uniformSlots: number;
   /** Bytes of the uniform block, or `0` for a block-less screen program. */
@@ -449,6 +453,7 @@ const LIGHT_SCALAR_READS: Readonly<Record<string, string>> = {
 /** Light-block WGSL array member per array `"light"` member. */
 const LIGHT_ARRAY_MEMBERS: Readonly<Record<string, string>> = {
   punctualPosition: "punctualPosition",
+  punctualDecay: "punctualPosition",
   punctualColor: "punctualColor",
   punctualDirection: "punctualDirection",
   punctualParams: "punctualParams",
@@ -589,6 +594,8 @@ function nodeExpression(
         : `${WGSL_TYPES[resultType]}(${node.value.map(wgslNumber).join(", ")})`;
     case "uniform":
       return uniformReadExpression(node.type, context.uniformSlots[node.name]);
+    case "lightProfile":
+      return `nodeLightProfile(i32(n${node.slot}), n${node.position})`;
     case "lightShadow":
       return context.directionalShadow
         ? `nodeLightShadow(n${node.slot}, n${node.position}, n${node.normal})`
@@ -791,6 +798,8 @@ function nodeExpression(
       const lane =
         `node.lights.${LIGHT_ARRAY_MEMBERS[node.member]}[clamp(i32(n` +
         `${String(node.index)}), 0, ${String(MAX_LIGHT_SLOTS - 1)})]`;
+      if (node.member === "punctualDecay")
+        return `select(2.0, ${lane}.w - 1.0, ${lane}.w > 0.0)`;
       return SHADER_LIGHT_ARRAY_TYPES[
         node.member as keyof typeof SHADER_LIGHT_ARRAY_TYPES
       ] === "vec4"
@@ -1061,6 +1070,23 @@ export function emitShaderGraphWgsl(
       if (slot < 1.0 || slot > ${MAX_LIGHT_SLOTS}.0) {return 1.0;}
       return punctualShadowFactor(i32(slot)-1,p,n);
     }\n`;
+  const profileBuffer = analysis.reflection.lightProfile && !!wgpuIes;
+  if (analysis.reflection.lightProfile) {
+    code +=
+      (profileBuffer
+        ? wgpuIes!
+            .shader(PUNCTUAL_PROFILE_WGSL)
+            .replace("@group(1)", "@group(0)")
+        : PUNCTUAL_PROFILE_WGSL
+      ).replace("lights.punctualDirection", "node.lights.punctualDirection") +
+      `
+fn nodeLightProfile(slot:i32, position:vec3f)->vec3f{
+  let i=clamp(slot,0,${MAX_LIGHT_SLOTS - 1}); let offset=node.lights.punctualPosition[i].xyz-position;
+  let d=length(offset);
+  return punctualProfile(i,node.lights.punctualParams[i],node.lights.punctualDirection[i].xyz,offset,offset/select(d,1.0,d==0.0),1.0);
+}
+`;
+  }
   if (storageGroup !== null) {
     code += `\n${emitStorageDeclarations(storage, storageGroup)}`;
   }
@@ -1254,6 +1280,7 @@ fn matcapUv(position:vec3<f32>, normal:vec3<f32>, eye:vec3<f32>, inWorldSpace:bo
     storage,
     storageGroup,
     ...(shadowGroup === undefined ? {} : { shadowGroup }),
+    ...(profileBuffer && { profileBuffer: true as const }),
     usesLights,
     lightsByteOffset,
     uniformSlots: total,
@@ -1470,6 +1497,7 @@ interface NodeProgramRecord {
   readonly pipelines: Map<string, GpuRenderPipeline>;
   /** Surface: the group over the shared buffer; dropped on regrowth. */
   drawBindGroup: GpuBindGroup | null;
+  profileBuffer?: GpuBuffer;
   /** Screen: this program's own block buffer, staging, and group. */
   screenBuffer: GpuBuffer | null;
   screenStaging: Float32Array | null;
@@ -2291,7 +2319,9 @@ export class WgpuNodePipelineStore
     this.#captureCompilationInfo(module, emitted);
     const groups: GpuBindGroupLayout[] = [];
     if (emitted.domain === "surface") {
-      groups.push(this.#blockLayout(emitted.blockBytes, true));
+      groups.push(
+        this.#blockLayout(emitted.blockBytes, true, emitted.profileBuffer),
+      );
       if (emitted.textureGroup !== null) {
         groups.push(
           this.#textureLayout(
@@ -2357,8 +2387,12 @@ export class WgpuNodePipelineStore
   }
 
   /** The block layout for one size — dynamic per draw, static per effect. */
-  #blockLayout(bytes: number, dynamic: boolean): GpuBindGroupLayout {
-    const key = `${dynamic ? "d" : "s"}:${String(bytes)}`;
+  #blockLayout(
+    bytes: number,
+    dynamic: boolean,
+    profile = false,
+  ): GpuBindGroupLayout {
+    const key = `${dynamic ? "d" : "s"}:${String(bytes)}:${profile}`;
     const existing = this.#blockLayouts.get(key);
     if (existing !== undefined) {
       return existing;
@@ -2366,6 +2400,7 @@ export class WgpuNodePipelineStore
     const layout = this.#host.device.createBindGroupLayout({
       label: `fourJS:node-uniforms:${key}`,
       entries: [
+        ...(profile ? wgpuIes!.layout : []),
         {
           binding: 0,
           // The surface block feeds both stages (matrices in the vertex
@@ -2711,10 +2746,22 @@ export class WgpuNodePipelineStore
 
   /** The surface draw group over the shared buffer, rebuilt after regrowth. */
   #drawBindGroup(record: NodeProgramRecord, buffer: GpuBuffer): GpuBindGroup {
+    const photo = record.emitted.profileBuffer
+      ? wgpuIes!.nodeBuffer(this.#host.device)
+      : undefined;
+    if (photo !== record.profileBuffer) {
+      record.profileBuffer = photo;
+      record.drawBindGroup = null;
+    }
     record.drawBindGroup ??= this.#host.device.createBindGroup({
       label: "fourJS:node-uniforms",
-      layout: this.#blockLayout(record.emitted.blockBytes, true),
+      layout: this.#blockLayout(
+        record.emitted.blockBytes,
+        true,
+        record.emitted.profileBuffer,
+      ),
       entries: [
+        ...(photo ? [{ binding: 5, resource: { buffer: photo } }] : []),
         {
           binding: 0,
           resource: { buffer, offset: 0, size: record.emitted.blockBytes },

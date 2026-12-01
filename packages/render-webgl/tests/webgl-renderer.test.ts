@@ -16178,8 +16178,10 @@ describe("WebglRenderer — node-material addendum (storage, defines, lights)", 
         { kind: "binary", op: "add", left: 14, right: 8 },
         { kind: "compose", type: "vec4", parts: [15, 4] },
         { kind: "binary", op: "add", left: 16, right: 9 },
+        { kind: "light", member: "punctualDecay", index: 5 },
+        { kind: "binary", op: "add", left: 17, right: 18 },
       ],
-      color: 17,
+      color: 19,
     };
   }
 
@@ -16228,6 +16230,9 @@ describe("WebglRenderer — node-material addendum (storage, defines, lights)", 
     expect(uploadsAt(gl, uniforms.get("l_count"))).toEqual([0]);
     expect(uploadsAt(gl, uniforms.get("l_positions"))).toHaveLength(1);
     expect(uploadsAt(gl, uniforms.get("l_params"))).toHaveLength(1);
+    expect(uploadsAt(gl, uniforms.get("l_falloff"))).toEqual([
+      Array(8).fill(0),
+    ]);
     expect(gl.countOf("drawArrays")).toBe(2);
   });
 });

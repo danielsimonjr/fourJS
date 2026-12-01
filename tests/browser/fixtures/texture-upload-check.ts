@@ -8,6 +8,30 @@ import { build } from "vite";
 import { loadProbe } from "./cube-background-check.js";
 
 export function registerTextureUploadTest(): void {
+  test("procedural checker at default, signed and boundary UVs matches r187 and integer parity", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "shader-checker-page.mjs",
+      "[data-shader-checker='ready']",
+    );
+    const rows = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            checkerProbe(
+              gpu: boolean,
+            ): Promise<{ nativeErrors: number; referenceErrors: number }[]>;
+          }
+        ).checkerProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(rows).toHaveLength(7);
+    expect(
+      rows.filter((row) => row.nativeErrors || row.referenceErrors),
+    ).toEqual([]);
+  });
   test("batched positions, frames, colors and indirect IDs match r187", async ({
     page,
   }, info) => {

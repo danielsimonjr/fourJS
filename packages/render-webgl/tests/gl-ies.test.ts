@@ -14,6 +14,17 @@ it("keeps photometry in the shadow texture's separate mip and releases its nativ
   registerGlIesLights();
   expect(glIesShader!("void main(){}")).toBe("void main(){}");
   expect(glIesShader!(PUNCTUAL_LIGHT_GLSL)).toContain("iesWeight");
+  const sampler = "uniform sampler2D shadowMap;";
+  for (const source of [
+    sampler + PUNCTUAL_LIGHT_GLSL,
+    PUNCTUAL_LIGHT_GLSL + sampler,
+  ]) {
+    const result = glIesShader!(source);
+    expect(result.split(sampler)).toHaveLength(2);
+    expect(result.indexOf(sampler)).toBeLessThan(
+      result.indexOf("float iesValue("),
+    );
+  }
   const gl = {
     createTexture: vi.fn(() => ({})),
     createFramebuffer: vi.fn(() => ({})),

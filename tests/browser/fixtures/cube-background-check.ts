@@ -652,6 +652,43 @@ export function registerCubeBackgroundTest(): void {
       expect(r.miss).toEqual(r.raw);
     }
   });
+  test("authored light graphs match r187 projector masks, RGB cookies and IES profiles", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "projector-page.mjs", "[data-projector=ready]");
+    for (const [kind, cookie, circle, ies] of [
+      ["projector", false, false, false],
+      ["image", true, false, false],
+      ["circle", true, true, false],
+      ["IES", false, false, true],
+    ] as const) {
+      const frames = await page.evaluate(
+        ([gpu, cookie, circle, ies]) =>
+          (
+            window as unknown as {
+              projectorProbe(
+                gpu: boolean,
+                cookie: boolean,
+                circle: boolean,
+                authored: boolean,
+                ies: boolean,
+              ): Promise<{ native: number[]; reference: number[] }[]>;
+            }
+          ).projectorProbe(gpu, cookie, circle, true, ies),
+        [info.project.name === "webgpu", cookie, circle, ies] as const,
+      );
+      expect(frames).toHaveLength(7);
+      expect(frames[4].reference).not.toEqual(frames[3].reference);
+      for (const [f, row] of frames.entries()) {
+        expect(new Set(row.reference).size).toBeGreaterThan(2);
+        for (const [i, value] of row.native.entries())
+          expect(
+            Math.abs(value - row.reference[i]),
+            JSON.stringify({ kind, f, i, ...row }),
+          ).toBeLessThanOrEqual(ies ? 1 : 0);
+      }
+    }
+  });
   test("RGB spotlight slide projection matches r187 with sRGB and linear or nearest filtering", async ({
     page,
   }, info) => {
@@ -867,6 +904,34 @@ export function registerCubeBackgroundTest(): void {
           JSON.stringify(row),
         ).toBeLessThanOrEqual(1);
       }
+    }
+  });
+  test("authored positional decay and cutoff match r187 point and spot lights and the direct attenuation functions", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "point-decay-page.mjs", "[data-point-decay='ready']");
+    const rows = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            pointDecayProbe(gpu: boolean): Promise<
+              {
+                kind: string;
+                actual: number[];
+                reference: number[];
+                explicit: number[];
+                expected: number[];
+              }[]
+            >;
+          }
+        ).pointDecayProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(rows).toHaveLength(28);
+    for (const row of rows) {
+      expect(row.actual, JSON.stringify(row)).toEqual(row.reference);
+      expect(row.actual, JSON.stringify(row)).toEqual(row.explicit);
+      expect(row.actual, JSON.stringify(row)).toEqual(row.expected);
     }
   });
   test("replaces direct, indirect and finish shading like an r187 LightingModel subclass", async ({

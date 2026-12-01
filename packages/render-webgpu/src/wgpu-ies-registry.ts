@@ -1,6 +1,7 @@
 import type { Viewport } from "@fourjs/scene";
 import type { SceneLights } from "@fourjs/render";
 import type {
+  GpuBuffer,
   GpuBindGroupEntry,
   GpuBindGroupLayoutEntry,
   GpuDevice,
@@ -13,10 +14,14 @@ export interface WgpuIesLighting {
   update(device: GpuDevice, lights: SceneLights): boolean;
   release(device: GpuDevice): void;
 }
+type PhotometricLighting = WgpuIesLighting & {
+  /** Storage for graph materials sampling the same photometric profiles as stock lighting. */
+  nodeBuffer(device: GpuDevice): GpuBuffer;
+};
 /** Installed photometric pipeline, shared by the shaded material families. */
-export let wgpuIes: WgpuIesLighting | undefined;
+export let wgpuIes: PhotometricLighting | undefined;
 /** Registers the photometric light operations before renderer initialization. */
-export function setWgpuIes(value: WgpuIesLighting): void {
+export function setWgpuIes(value: PhotometricLighting): void {
   wgpuIes = value;
 }
 

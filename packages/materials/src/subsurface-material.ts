@@ -231,9 +231,8 @@ function buildLighting(
     one = g.constant(1),
     two = g.constant(2),
     epsilon = g.constant(1e-8);
-  const three = g.constant(3),
-    four = g.constant(4),
-    minSquared = g.constant(0.01),
+  const four = g.constant(4),
+    minDenominator = g.constant(0.01),
     schlickA = g.constant(-5.55473),
     schlickB = g.constant(6.98316);
   const unit = (v: ShaderExpression) => v.divide(v.length().max(epsilon));
@@ -462,8 +461,8 @@ function buildLighting(
   }
   for (let i = 0; i < SHADER_LIGHT_SLOTS; i++) {
     const idx = g.constant(i);
-    if (lightingModel?.directRectArea && i >= SHADER_POSITIONAL_LIGHT_SLOTS) {
-      // These tail slots can contain only extra directionals. Leave the node budget for the authored area response.
+    if (i >= SHADER_POSITIONAL_LIGHT_SLOTS) {
+      // The collector reserves these tail slots for extra directionals; they have no positional falloff.
       result = result.add(
         direct(
           g.light("punctualDirection", idx).negate(),
@@ -478,30 +477,27 @@ function buildLighting(
     const axis = g.light("punctualDirection", idx),
       center = g.light("punctualPosition", idx),
       delta = center.subtract(position);
-    const distance = delta.length().max(epsilon),
-      local = delta.divide(distance);
-    const directional = two.step(kind),
+    const distance = delta.length(),
+      local = delta.divide(distance.add(distance.compare("==", zero)));
+    const directional = kind.compare("==", two),
       l = local.mix(axis.negate(), directional);
+    const unlimited = range.compare("==", zero);
     const cutoff = one
-      .subtract(distance.divide(range.max(epsilon)).pow(four))
+      .subtract(distance.divide(range.add(unlimited)).pow(four))
       .saturate();
-    const attenuation = one
-      .mix(cutoff.multiply(cutoff), epsilon.step(range))
-      .divide(distance.multiply(distance).max(minSquared));
-    const cone = axis
-      .dot(local.negate())
-      .subtract(params.swizzle("y"))
-      .multiply(params.swizzle("z"))
-      .saturate();
-    const softCone = cone
-      .multiply(cone)
-      .multiply(three.subtract(two.multiply(cone)));
-    const falloff = attenuation
-      .multiply(one.mix(softCone, one.step(kind)))
-      .mix(one, directional);
+    const decay = g.light("punctualDecay", idx);
+    // At zero exponent the denominator is one, even if the light touches the surface.
+    const powerBase = distance.max(decay.compare("==", zero));
+    const attenuation = cutoff
+      .multiply(cutoff)
+      .mix(one, unlimited)
+      .divide(powerBase.pow(decay).max(minDenominator));
+    const falloff = attenuation.mix(one, directional);
     // Rectangle lights use a separate area-light model and have negative kind.
     const emitted = g.light("punctualColor", idx);
-    const radiance = emitted.multiply(falloff.multiply(zero.step(kind)));
+    const radiance = emitted
+      .multiply(g.lightProfile(idx, position))
+      .multiply(falloff.multiply(zero.step(kind)));
     result = result.add(direct(l, packedShadow(i, radiance)));
     if (lightingModel?.directRectArea) {
       const area = rgb(
