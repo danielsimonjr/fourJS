@@ -1,3 +1,22 @@
+import { integerOperatorCases } from "./integer-operator-cases.mjs";
+import {
+  bitAnd,
+  bitNot,
+  bitOr,
+  bitXor,
+  shiftLeft,
+  shiftRight,
+  hash,
+} from "three/tsl";
+const integerOps = {
+  bitAnd,
+  bitNot,
+  bitOr,
+  bitXor,
+  shiftLeft,
+  shiftRight,
+  hash,
+};
 import { NodeMaterialBuilder } from "@fourjs/materials";
 import { planeGeometry } from "@fourjs/geometry";
 import { Mesh, RenderTarget } from "@fourjs/render";
@@ -275,6 +294,7 @@ window.packedWords = async (gpu, mode = "packed") => {
     packed: cases,
     count: bitcountCases,
     bitcast: bitcastCases,
+    operators: integerOperatorCases,
   }[mode];
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
@@ -304,6 +324,12 @@ window.packedWords = async (gpu, mode = "packed") => {
     native.resize(2, 2);
     const runtimeWord = uniform(0);
     const refCases = makeCases({
+      // Keep high-bit shifts out of WGSL constant-expression evaluation.
+      word: (n) => uniform(n, "uint"),
+      // Three's WGSL generator requires an explicit four-lane shift count.
+      broadcastCount: (n) => uvec4(n),
+      integerOp: (name, ...args) => integerOps[name](...args),
+      scale: (x, n) => x.mul(n),
       runtimeWord: () => runtimeWord,
       bits: (op, x, target) =>
         op === "bitcast" ? bitcast(x, target) : bitcastNodes[op](x),
@@ -320,6 +346,10 @@ window.packedWords = async (gpu, mode = "packed") => {
     });
     const b = new NodeMaterialBuilder();
     const nativeCases = makeCases({
+      word: (n) => b.integer("uint", n),
+      broadcastCount: (n) => b.integer("uint", n),
+      integerOp: (name, x, ...args) => x[name](...args),
+      scale: (x, n) => x.multiply(n),
       runtimeWord: () => b.uniform("runtimeWord", "float"),
       bits: (_, x, type) => b.bitcast(x, type),
       count: (op, x) => x[op](),
