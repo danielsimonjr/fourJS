@@ -11,8 +11,9 @@ import type {
 import { linearToSrgb, srgbToLinear } from "@fourjs/math";
 
 type Slots = NonNullable<GlbSurface["textures"]>;
+type TextureBinding = NonNullable<Slots["normalTexture"]>;
 /** Bottom-up base-level RGBA8 texels returned by an application texture converter. */
-export type GltfTexturePixels = NonNullable<Slots["normalTexture"]>["image"];
+export type GltfTexturePixels = TextureBinding["image"];
 
 /** Records a conversion needed by an emitted material binding. */
 export type DeferTexturePixels = (
@@ -147,11 +148,8 @@ export function materialTextureWriter(
         (standard.occlusionStrength < 0 || standard.occlusionStrength > 1)
       )
         throw new RangeError("glTF occlusion strength must be in [0, 1].");
-      const binding = {
-        deferExtensions:
-          defer &&
-          ((apply: Parameters<NonNullable<GlbSurface["deferExtensions"]>>[0]) =>
-            defer(texture, apply)),
+      const binding: Omit<TextureBinding, "image"> = {
+        deferExtensions: defer && ((apply) => defer(texture, apply)),
         writeExtensions: write && (() => write(texture)),
         texCoord: rows?.[i * 8 + 3] === 1 ? 1 : undefined,
         sampler: {
