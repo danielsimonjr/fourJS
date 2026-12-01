@@ -9,8 +9,8 @@
  * to finish so logs stay readable, then the process exits with that status.
  *
  * Usage:
- *   bun tools/run-in-packages.mjs [--concurrency=N] <cmd> [args…]
- *   bun tools/run-in-packages.mjs [--concurrency=N] --script <name>
+ *   bun tools/run-in-packages.mjs [--concurrency=N] [--shard=I/N] <cmd> [args…]
+ *   bun tools/run-in-packages.mjs [--concurrency=N] [--shard=I/N] --script <name>
  */
 
 import { readdirSync, statSync } from "node:fs";
@@ -30,10 +30,21 @@ const argv = process.argv.slice(2);
 
 let concurrency = 1;
 let scriptName = null;
+let shard = 1;
+let shardCount = 1;
 const cmdArgs = [];
 
 for (let i = 0; i < argv.length; i++) {
   const arg = argv[i];
+  if (arg.startsWith("--shard=")) {
+    const selection = /^--shard=(\d+)\/(\d+)$/.exec(arg);
+    if (!selection) throw new Error("Expected --shard=index/count.");
+    shard = Number(selection[1]);
+    shardCount = Number(selection[2]);
+    if (shard < 1 || shard > shardCount || !Number.isSafeInteger(shardCount))
+      throw new Error("Shard index must be between one and the shard count.");
+    continue;
+  }
   if (arg === "--sequential") {
     concurrency = 1;
     continue;
@@ -60,7 +71,7 @@ if (
   (scriptName != null && cmdArgs.length !== 0)
 ) {
   console.error(
-    "usage: bun tools/run-in-packages.mjs [--concurrency=N] (<cmd> [args…] | --script <name>)",
+    "usage: bun tools/run-in-packages.mjs [--concurrency=N] [--shard=I/N] (<cmd> [args…] | --script <name>)",
   );
   process.exit(2);
 }
@@ -73,7 +84,8 @@ const packages = readdirSync(packagesRoot)
       return false;
     }
   })
-  .sort();
+  .sort()
+  .filter((_, index) => index % shardCount === shard - 1);
 
 function runOne(name) {
   const cwd = join(packagesRoot, name);

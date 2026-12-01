@@ -1264,6 +1264,25 @@ export function registerCubeBackgroundTest(): void {
       expect(new Set(frames[0].actual).size).toBeGreaterThan(4);
     }
   });
+  test("elementary shader math matches r187 across changing uniforms and signed UV offsets", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "shader-mat2-page.ts", "[data-shader-mat2='ready']");
+    for (const mode of [
+      "trigonometry",
+      "inverse-trig",
+      "rounding",
+      "magnitudes-and-logs",
+    ] as const) {
+      const frames = await page.evaluate(
+        ({ gpu, mode }) => window.shaderMat2Probe(gpu, mode),
+        { gpu: info.project.name === "webgpu", mode },
+      );
+      for (const { actual, expected } of frames)
+        expect(actual).toEqual(expected);
+      expect(new Set(frames[0].actual).size).toBeGreaterThan(4);
+    }
+  });
   test("four shaping curves match r187 MathUtils across the gain midpoint and sinc peak", async ({
     page,
   }, info) => {
@@ -1288,6 +1307,21 @@ export function registerCubeBackgroundTest(): void {
     expect(result.cones.highest).toBeGreaterThan(0.1);
     expect(result.cones.error).toBeLessThan(0.015);
     expect(result.bounds).toEqual(result.expected);
+    for (const difference of result.errors)
+      expect(difference).toBeLessThanOrEqual(1 / 255 + 0.0001);
+  });
+  test("closed emissive mesh matches r187 solid occupancy and unlit interior radiance", async ({
+    page,
+  }, info) => {
+    test.skip(
+      info.project.name !== "webgpu",
+      "The r187 VXGI compute volume requires WebGPU.",
+    );
+    await loadProbe(page, "vxgi-scene-page.ts", "[data-vxgi-scene='ready']");
+    const result = await page.evaluate(() => window.vxgiSceneProbe(true));
+    expect(Array.from(result.inside)).toEqual([1, 1, 1, 1]);
+    expect(result.innerEmission).toBe(0);
+    expect(result.cones.error).toBeLessThan(0.015);
     for (const difference of result.errors)
       expect(difference).toBeLessThanOrEqual(1 / 255 + 0.0001);
   });
