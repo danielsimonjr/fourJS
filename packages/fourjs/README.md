@@ -722,3 +722,7 @@ Use `createMultiMaterialObject(geometry, materials)` to layer the entire geometr
 `createSvgSolidPaintMaterial(entry, "fill" | "stroke")` builds an owned, double-sided unlit material from SVG paint. It uses inherited fill or stroke opacity and the overall opacity with r187's material semantics. Missing fill defaults to black. An absent stroke, `none`, or a paint-server URL returns `undefined`. Gradient fills use `bakeSvgFillTexture()`. Dispose the returned material after use.
 
 WebXR projection layers accept `multiview: true` to share opaque unlit geometry submissions across compatible eye layers on WebGL2. [Driver requirements and fallback behavior](../../docs/guides/three-camera-functions.md#webxr-projection-layer-multiview)
+
+### Baking emissive voxel surfaces
+
+`createSceneVoxelVolume(scene, {resolution, bounds, layers, exclude, minOpacity})` creates a CPU snapshot suitable for voxel cone tracing. It projects triangles onto their dominant axis at twice the voxel resolution and records directional surface coverage in RGB, with occupied volume fraction in alpha. The radiance chain stores premultiplied unlit color or standard-material emission, averaged at coarser levels. Base color and emissive maps sample CPU-readable RGBA8 texels at triangle centroids with the material's UV transforms and color space. The bake handles visible static unlit, lit and standard meshes. It generates surface occupancy and emitted lighting. Closed-solid filling, injected scene lights and directional radiance mips are outside this bake.
