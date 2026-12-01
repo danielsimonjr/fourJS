@@ -804,3 +804,126 @@ it("restores ordered editable projects, imported domains, resolution and bound o
   expect(() => restored.importProject(project)).toThrow(/disposed/);
   grade.dispose();
 });
+
+it("composes resolved effect passes in place, preserves rects and restores the previous draw on teardown", async () => {
+  const { RenderGraph, RenderTarget, NullRenderer, COPY_EFFECT } =
+    await import("@fourjs/render");
+  const { Scene } = await import("@fourjs/scene");
+  const host = new Element(),
+    grade = new ColorGradingInspector(host, [], 3);
+  const graph = new RenderGraph(),
+    renderer = new NullRenderer();
+  const draw = vi.spyOn(renderer, "renderEffect").mockImplementation(() => {});
+  const source = new RenderTarget({ width: 2, height: 3 }),
+    target = new RenderTarget({ width: 9, height: 5, colorSpace: "srgb" });
+  const original = {
+    kind: "effect" as const,
+    source: source.colorTexture,
+    target,
+    effect: {
+      kind: "output-transform" as const,
+      toneMapping: "linear" as const,
+      exposure: 1.4,
+    },
+    rect: { x: 2, y: 1, width: 4.9, height: 3 },
+  };
+  graph.addPass(
+    "world",
+    { root: new Scene(), views: [] },
+    { transient: { width: 5, height: 3 } },
+  );
+  graph.addPass("screen", original, {
+    inputs: ["world"],
+    sourceTransient: "world",
+  });
+  expect(() => grade.connect(graph, "missing")).toThrow();
+  expect(() => grade.connect(graph, "world")).toThrow();
+  grade.connect(graph, "screen");
+  grade.connect(graph, "screen");
+  expect(grade.outputEffect).toEqual(original.effect);
+  expect(grade.sceneGradingEnabled).toBe(true);
+  expect(() => graph.bindEffectPass("screen", () => {})).toThrow();
+  graph.execute(renderer);
+  const [first, last] = draw.mock.calls.map(([call]) => call);
+  const scratch = first.target!;
+  expect([scratch.width, scratch.height, scratch.format]).toEqual([
+    5,
+    3,
+    "rgba16float",
+  ]);
+  expect(first.source).toBe(graph.transientTarget("world")!.colorTexture);
+  expect(first.rect).toBeUndefined();
+  expect(first.effect).toBe(original.effect);
+  expect(last.rect).toBe(original.rect);
+  expect(last.source).toBe(scratch.colorTexture);
+  expect(last.target).toBe(target);
+  expect(last.effect).toBe(grade.effect);
+  host.find("label", "Grade scene").find("input").checked = false;
+  host
+    .find("label", "Grade scene")
+    .find("input")
+    .dispatchEvent(new Event("change"));
+  expect(grade.sceneGradingEnabled).toBe(false);
+  expect(scratch.disposed).toBe(true);
+  draw.mockClear();
+  graph.execute(renderer);
+  expect(draw).toHaveBeenCalledTimes(1);
+  expect(draw.mock.calls[0][0].effect).toBe(original.effect);
+  grade.sceneGradingEnabled = true;
+  original.rect.height = 0;
+  draw.mockClear();
+  graph.execute(renderer);
+  expect(draw).toHaveBeenCalledTimes(1);
+  original.rect.height = 3;
+  graph.addPass("copy", {
+    kind: "effect",
+    source: source.colorTexture,
+    effect: COPY_EFFECT,
+  });
+  grade.connect(graph, "copy");
+  draw.mockClear();
+  graph.execute(renderer);
+  const copied = draw.mock.calls.at(-1)![0];
+  expect(copied.effect).toBe(grade.effect);
+  expect(copied.source).toBe(source.colorTexture);
+  expect(graph.removePass("copy")).toBe(true);
+  expect(grade.sceneGradingEnabled).toBe(false);
+  const plain = {
+    kind: "effect" as const,
+    source: source.colorTexture,
+    effect: { kind: "grade" as const, exposure: 1.1 },
+  };
+  graph.addPass("custom", plain);
+  grade.connect(graph, "custom");
+  draw.mockClear();
+  graph.execute(renderer);
+  const custom = draw.mock.calls.at(-2)![0];
+  expect(custom.effect).toBe(plain.effect);
+  expect(custom.target!.width).toBe(source.width);
+  source.resize(8, 6);
+  graph.execute(renderer);
+  expect(custom.target!.height).toBe(6);
+  const encoded = new RenderTarget({ width: 2, height: 2, colorSpace: "srgb" });
+  plain.source = encoded.colorTexture;
+  graph.execute(renderer);
+  expect(custom.target!.disposed).toBe(true);
+  const converted = draw.mock.calls.at(-2)![0].target!;
+  expect(converted.colorSpace).toBe("srgb");
+  grade.disconnect();
+  grade.disconnect();
+  expect(custom.target!.disposed).toBe(true);
+  draw.mockClear();
+  graph.execute(renderer);
+  expect(draw.mock.calls.at(-1)![0]).toBe(plain);
+  grade.connect(graph, "screen");
+  graph.execute(renderer);
+  graph.dispose();
+  expect(grade.sceneGradingEnabled).toBe(false);
+  grade.connect(graph, "screen");
+  grade.dispose();
+  expect(() => grade.connect(graph, "screen")).toThrow(/disposed/);
+  encoded.dispose();
+  graph.dispose();
+  source.dispose();
+  target.dispose();
+});

@@ -1,3 +1,4 @@
+import { bindGradeGraph } from "./inspector-grade-graph.js";
 import { mountGradeWheel } from "./inspector-grade-wheel.js";
 import {
   DEFAULT_MAXIMUM_BYTES,
@@ -11,7 +12,11 @@ import {
   gradePng,
   saveGradeFile,
 } from "./inspector-grade-export.js";
-import { ColorLutEffect, type OutputTransformEffect } from "@fourjs/render";
+import {
+  ColorLutEffect,
+  type OutputTransformEffect,
+  type RenderGraph,
+} from "@fourjs/render";
 import {
   readGradeProject,
   writeGradeProject,
@@ -296,12 +301,68 @@ export class ColorGradingInspector {
   #newKind: InspectorGradeOperation = "exposure";
   #size: number;
   #mode: InspectorToneMapping = "none";
+  #outputEdited = false;
   #exposure = 1;
   readonly #output = {
     kind: "output-transform" as const,
     toneMapping: "none" as InspectorToneMapping,
     exposure: 1,
   };
+  #binding?: {
+    graph: RenderGraph;
+    name: string;
+    suspend: () => void;
+    release: () => void;
+  };
+  #live = true;
+  /** Enables or bypasses the grade on the connected compositor pass. */
+  get sceneGradingEnabled(): boolean {
+    return this.#binding !== undefined && this.#live;
+  }
+  set sceneGradingEnabled(value: boolean) {
+    this.#live = value;
+    if (!value) this.#binding?.suspend();
+    this.#panels[0]?.refresh();
+  }
+  /** Grades the result of a named compositor effect. The original pass resumes when disconnected. */
+  connect(graph: RenderGraph, name: string): void {
+    if (this.#disposed) throw new Error("Color grading inspector is disposed.");
+    const previous = this.#binding;
+    if (previous?.graph === graph && previous.name === name) return;
+    const binding = bindGradeGraph(
+      graph,
+      name,
+      this.effect,
+      (original) => (this.#outputEdited ? this.outputEffect : original),
+      () => this.#live,
+      () => {
+        if (this.#binding?.release !== binding.release) return;
+        this.#binding = undefined;
+        if (!this.#disposed) this.#controls();
+      },
+    );
+    const pass = graph.getPass(name)!.pass;
+    if (
+      !this.#outputEdited &&
+      pass.kind === "effect" &&
+      pass.effect.kind === "output-transform"
+    ) {
+      const mode = pass.effect.toneMapping ?? "none",
+        exposure = pass.effect.exposure ?? 1;
+      if (mode !== "aces" && exposure >= 0.1 && exposure <= 5) {
+        this.#setOutput(mode, exposure);
+        this.#outputEdited = false;
+      }
+    }
+    this.#binding = { graph, name, ...binding };
+    this.#live = true;
+    previous?.release();
+    this.#controls();
+  }
+  /** Restores the connected pass and releases any intermediate grading surface. */
+  disconnect(): void {
+    this.#binding?.release();
+  }
   /** The current LUT resolution on each axis. */
   get size(): number {
     return this.#size;
@@ -385,6 +446,7 @@ export class ColorGradingInspector {
     this.#controls();
   }
   #setOutput(mode: InspectorToneMapping, exposure: number) {
+    this.#outputEdited = true;
     this.#mode = mode;
     this.#exposure = exposure;
     this.#output.toneMapping = mode;
@@ -453,6 +515,14 @@ export class ColorGradingInspector {
     this.#fileStatus.remove();
     const tools = new ParameterInspector(this.#root, "Color grading");
     this.#panels.push(tools);
+    if (this.#binding)
+      tools.addBoolean(
+        "Grade scene",
+        () => this.#live,
+        (value) => {
+          this.sceneGradingEnabled = value;
+        },
+      );
     const kinds = new Map(
       Object.entries(definitions)
         .filter(([key]) => key !== "cube")
@@ -633,6 +703,7 @@ export class ColorGradingInspector {
   dispose(): void {
     if (this.#disposed) return;
     this.#disposed = true;
+    this.disconnect();
     this.#selection++;
     for (const picker of this.#filePickers) picker.dispose();
     for (const panel of this.#panels) panel.dispose();

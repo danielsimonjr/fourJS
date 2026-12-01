@@ -106,4 +106,48 @@ export function registerGradingInspectorTest() {
     for (const group of [rows.slice(0, 6), rows.slice(6, 12)])
       expect(new Set(group.map((r) => r.pixel.join(","))).size).toBe(6);
   });
+  test("attaches live grading to a running composer and restores it on disable or disposal", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "inspector-grade-connection-page.mjs",
+      "[data-grade-connection='ready']",
+    );
+    const rows = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            gradeConnectionProbe(
+              gpu: boolean,
+            ): Promise<
+              {
+                output: boolean;
+                state: string;
+                actual: number[];
+                expected: number[];
+              }[]
+            >;
+          }
+        ).gradeConnectionProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(rows).toHaveLength(12);
+    for (const row of rows) {
+      const difference = Math.max(
+        ...row.actual.map((v, i) => Math.abs(v - row.expected[i])),
+      );
+      expect(difference, JSON.stringify(row)).toBeLessThanOrEqual(1);
+    }
+    for (const output of [false, true]) {
+      const [before, on, edited, off, again, disposed] = rows.filter(
+        (r) => r.output === output,
+      );
+      expect(on.actual).not.toEqual(before.actual);
+      expect(edited.actual).not.toEqual(on.actual);
+      expect(off.actual).toEqual(before.actual);
+      expect(again.actual).toEqual(edited.actual);
+      expect(disposed.actual).toEqual(before.actual);
+    }
+  });
 }
