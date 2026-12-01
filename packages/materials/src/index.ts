@@ -110,6 +110,7 @@ export {
   SHADER_VALUE_COMPONENTS,
   shaderColorAttachmentIndex,
   analyzeShaderGraph,
+  shaderNodeUseCounts,
   graphForTangentStream,
   forEachShaderNodeReference,
   freezeShaderGraph,

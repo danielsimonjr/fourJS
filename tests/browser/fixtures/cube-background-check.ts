@@ -48,6 +48,100 @@ export async function loadProbe(
 
 /** Checks the actual pixels produced by each GPU backend's cube-map pass. */
 export function registerCubeBackgroundTest(): void {
+  test("reuses shared texture samples once per shader stage like r187 Node and TempNode", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "shared-shader-samples-page.mjs",
+      "[data-shared-shader-samples='ready']",
+    );
+    interface Usage {
+      uses: number[];
+      refs: number[];
+      cached: boolean[];
+      samples: number;
+      referenceSamples: number;
+    }
+    const frames = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            sharedShaderSamples(
+              gpu: boolean,
+            ): Promise<
+              {
+                base: string;
+                mode: string;
+                stages: { vertex: Usage; fragment: Usage };
+                actual: number[];
+                expected: number[];
+              }[]
+            >;
+          }
+        ).sharedShaderSamples(gpu),
+      info.project.name === "webgpu",
+    );
+    const cases = [
+      {
+        mode: "shared",
+        vertex: [0, 0],
+        fragment: [2, 0],
+        red: [0, 0, 248, 248],
+        green: [32, 32, 200, 200],
+      },
+      {
+        mode: "separate",
+        vertex: [0, 0],
+        fragment: [1, 1],
+        red: [0, 0, 248, 248],
+        green: [200, 200, 32, 32],
+      },
+      {
+        mode: "interpolated",
+        vertex: [1, 0],
+        fragment: [1, 0],
+        red: [31, 93, 155, 217],
+        green: [32, 32, 200, 200],
+      },
+      {
+        mode: "forward",
+        vertex: [0, 0],
+        fragment: [1, 0],
+        red: [0, 0, 248, 248],
+        green: [64, 64, 64, 64],
+      },
+      {
+        mode: "mirrored",
+        vertex: [0, 0],
+        fragment: [0, 1],
+        red: [248, 248, 0, 0],
+        green: [64, 64, 64, 64],
+      },
+    ];
+    expect(frames.map(({ base, mode }) => [base, mode])).toEqual(
+      ["Node", "TempNode"].flatMap((base) =>
+        cases.map(({ mode }) => [base, mode]),
+      ),
+    );
+    for (const { base, mode, stages, actual, expected } of frames) {
+      const oracle = cases.find((c) => c.mode === mode)!;
+      for (const stage of ["vertex", "fragment"] as const) {
+        const uses = oracle[stage],
+          samples = uses.filter((n) => n > 0).length;
+        expect(stages[stage], base + " " + mode + " " + stage).toEqual({
+          uses,
+          refs: uses,
+          cached: uses.map((n) => n > 1),
+          samples,
+          referenceSamples: samples,
+        });
+      }
+      const { red, green } = oracle;
+      expect(expected).toEqual(red.flatMap((r, i) => [r, green[i], 0, 255]));
+      expect(actual).toEqual(expected);
+    }
+  });
   test("mesh normals and tangent frames match r187 for smooth, flat, back-facing and authored surfaces", async ({
     page,
   }, info) => {
