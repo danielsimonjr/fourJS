@@ -142,6 +142,7 @@
  * `dispose()` to (§83). Refusing is the smaller lie.
  */
 
+import { Matrix3, type EulerOrder } from "@fourjs/math";
 import { FourError, type JsonValue } from "@fourjs/core";
 import { Path, type BufferGeometry, type Point2D } from "@fourjs/geometry";
 import type {
@@ -194,6 +195,17 @@ import {
   Shape2D,
   Sprite,
   Star,
+  getCubeBackgroundSettings,
+  getEnvironmentLight,
+  getSceneTextureBackground,
+  setCubeBackground,
+  setEnvironmentLight,
+  setSceneTextureBackground,
+  Texture,
+  getSceneFog,
+  setSceneFog,
+  getSceneBackgroundColor,
+  setSceneBackgroundColor,
   resolveShapePaintSupport,
   restoreMeshSkeleton,
 } from "@fourjs/render";
@@ -222,6 +234,7 @@ import {
   SCREEN_ORIGINS,
   SCREEN_UNITS,
   ScreenCamera,
+  Scene,
   SpotLight,
   setSpotShadowProjection,
   restoreNodeId,
@@ -1244,7 +1257,7 @@ export function resourceCatalog<T extends object>(
  */
 function resourceKeyJson<T>(
   node: Node,
-  field: "geometry" | "material" | "iesMap",
+  field: "geometry" | "material" | "iesMap" | "texture",
   resource: T,
   catalog: SceneResourceCatalog<T> | undefined,
   policy: UnknownResourcePolicy,
@@ -1254,7 +1267,7 @@ function resourceKeyJson<T>(
   if (policy === "skip") return null;
   throw new FourError(
     "INVALID_APPLICATION_STATE",
-    `Node ${node.id} references a ${field} that no catalog names, so the document could not be loaded back; supply registerSceneNodeTypes's \`${field === "geometry" ? "geometries" : field === "iesMap" ? "textures" : "materials"}\` option, or pass { unknownResources: "skip" } to write a null reference (§79).`,
+    `Node ${node.id} references a ${field} that no catalog names, so the document could not be loaded back; supply registerSceneNodeTypes's \`${field === "geometry" ? "geometries" : field === "iesMap" || field === "texture" ? "textures" : "materials"}\` option, or pass { unknownResources: "skip" } to write a null reference (§79).`,
     { context: { node: node.id, field } },
   );
 }
@@ -1271,7 +1284,7 @@ function resourceKeyJson<T>(
  */
 function resolveResource<T>(
   document: SceneNodeDocument,
-  field: "geometry" | "material" | "iesMap",
+  field: "geometry" | "material" | "iesMap" | "texture",
   catalog: SceneResourceCatalog<T> | undefined,
   value: JsonValue | undefined = record(document.data)[field],
 ): T {
@@ -1282,7 +1295,7 @@ function resolveResource<T>(
   const option =
     field === "geometry"
       ? "geometries"
-      : field === "iesMap"
+      : field === "iesMap" || field === "texture"
         ? "textures"
         : "materials";
   const key = readString(value);
@@ -1756,6 +1769,71 @@ export function registerRenderSerializers(
       },
       nodeDataOf: (node: Node): JsonValue | undefined => {
         const constructor = node.constructor;
+        if (constructor === Scene) {
+          const scene = node as Scene,
+            fog = getSceneFog(scene),
+            bg = getSceneBackgroundColor(scene);
+          const data: Record<string, JsonValue> = {};
+          if (fog)
+            data.fog = {
+              kind: fog.kind,
+              ...(fog.name === undefined ? {} : { name: fog.name }),
+              color: [...fog.color],
+              ...(fog.kind === "linear"
+                ? { near: fog.near, far: fog.far }
+                : { density: fog.density }),
+            };
+          if (bg) data.backgroundColor = bg.slice(0, 3);
+          if (scene.ambientLight.some((v) => v !== 0))
+            data.ambientLight = [...scene.ambientLight];
+          if (scene.overrideMaterial)
+            data.overrideMaterial = resourceKeyJson(
+              node,
+              "material",
+              scene.overrideMaterial,
+              materials,
+              policy,
+            );
+          const cube = getCubeBackgroundSettings(scene),
+            env = getEnvironmentLight(scene),
+            flat = getSceneTextureBackground(scene);
+          for (const [field, setting] of [
+            ["cubeBackground", cube],
+            ["environment", env],
+          ] as const) {
+            if (!setting) continue;
+            const r = setting.rotation;
+            data[field] = {
+              texture: resourceKeyJson(
+                node,
+                "texture",
+                setting.texture,
+                options.textures,
+                policy,
+              ),
+              intensity: setting.intensity,
+              ...(r ? { rotation: [r.x, r.y, r.z, r.order ?? "XYZ"] } : {}),
+              ...("blurriness" in setting
+                ? { blurriness: setting.blurriness }
+                : {}),
+            };
+          }
+          if (flat) {
+            const m = flat.transform.elements;
+            data.textureBackground = {
+              texture: resourceKeyJson(
+                node,
+                "texture",
+                flat.texture,
+                options.textures,
+                policy,
+              ),
+              intensity: flat.intensity,
+              matrix: [m[0], m[1], 0, m[4], m[5], 0, m[12], m[13], 1],
+            };
+          }
+          return Object.keys(data).length ? data : undefined;
+        }
         if (constructor === Renderable) {
           const renderable = node as Renderable;
           return {
@@ -1970,6 +2048,102 @@ export function registerRenderSerializers(
     read: {
       nodeFactory: (document: SceneNodeDocument): Node | undefined => {
         const data = record(document.data);
+        if (document.type === "scene" && document.data !== undefined) {
+          const scene = new Scene(
+            document.id === undefined ? {} : { id: document.id },
+          );
+          const bg = readColor(data.backgroundColor),
+            ambient = readColor(data.ambientLight);
+          if (bg) setSceneBackgroundColor(scene, bg);
+          if (ambient)
+            for (let i = 0; i < 3; i++) scene.ambientLight[i] = ambient[i];
+          if (data.overrideMaterial !== undefined)
+            scene.overrideMaterial = resolveResource(
+              document,
+              "material",
+              materials,
+              data.overrideMaterial,
+            );
+          const fog = record(data.fog),
+            color = readColor(fog.color),
+            name = readString(fog.name);
+          if (color && (fog.kind === "linear" || fog.kind === "exp2")) {
+            const named = name === undefined ? {} : { name };
+            if (fog.kind === "linear")
+              setSceneFog(scene, {
+                ...named,
+                kind: "linear",
+                color,
+                near: readFinite(fog.near) ?? 1,
+                far: readFinite(fog.far) ?? 1000,
+              });
+            else
+              setSceneFog(scene, {
+                ...named,
+                kind: "exp2",
+                color,
+                density: readFinite(fog.density) ?? 0.00025,
+              });
+          }
+          for (const field of [
+            "cubeBackground",
+            "environment",
+            "textureBackground",
+          ] as const) {
+            if (data[field] === undefined) continue;
+            const settings = record(data[field]);
+            const texture = resolveResource(
+              document,
+              "texture",
+              options.textures,
+              settings.texture,
+            );
+            if (!(texture instanceof Texture))
+              throw new RangeError(
+                "A scene background or environment requires a native Texture.",
+              );
+            const intensity = readFinite(settings.intensity);
+            if (field === "textureBackground") {
+              const m = settings.matrix;
+              if (
+                !Array.isArray(m) ||
+                m.length !== 9 ||
+                !m.every((n) => typeof n === "number" && Number.isFinite(n))
+              )
+                throw new RangeError("Invalid background UV matrix.");
+              setSceneTextureBackground(scene, texture, {
+                intensity,
+                matrix: new Matrix3().fromArray(m),
+              });
+            } else {
+              const r = settings.rotation;
+              let rotation;
+              if (r !== undefined) {
+                if (
+                  !Array.isArray(r) ||
+                  r.length !== 4 ||
+                  !r.slice(0, 3).every((n) => typeof n === "number") ||
+                  typeof r[3] !== "string"
+                )
+                  throw new RangeError("Invalid scene texture Euler rotation.");
+                rotation = {
+                  x: Number(r[0]),
+                  y: Number(r[1]),
+                  z: Number(r[2]),
+                  order: r[3] as EulerOrder,
+                };
+              }
+              if (field === "cubeBackground")
+                setCubeBackground(scene, texture, {
+                  intensity,
+                  rotation,
+                  blurriness: readFinite(settings.blurriness),
+                });
+              else setEnvironmentLight(scene, texture, intensity, rotation);
+            }
+          }
+          return scene;
+        }
         if (document.type === RENDERABLE_NODE_TYPE) {
           const geometry = resolveResource<BufferGeometry>(
             document,

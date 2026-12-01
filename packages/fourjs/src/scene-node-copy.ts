@@ -1,4 +1,4 @@
-import { Euler, Matrix3, Matrix4, Quaternion } from "@fourjs/math";
+import { Matrix3 } from "@fourjs/math";
 import type { Material } from "@fourjs/materials";
 import {
   Bone,
@@ -96,29 +96,20 @@ function copyRootSettings(target: Node, source: Node): void {
     color ? [color[0], color[1], color[2]] : null,
   );
   setSceneFog(target, fog ? { ...fog, color: [...fog.color] } : null);
-  const rotation =
-    cube &&
-    new Euler().setFromRotationMatrix(
-      cube.cameraMatrix(new Matrix4()).clone().transpose(),
-    );
   setCubeBackground(
     target,
     cube?.texture ?? null,
     cube && {
       intensity: cube.intensity,
       blurriness: cube.blurriness,
-      rotation,
+      rotation: cube.rotation,
     },
   );
   setEnvironmentLight(
     target,
     env?.texture ?? null,
     env?.intensity,
-    env?.orientation
-      ? new Euler().setFromQuaternion(
-          new Quaternion().fromArray(env.orientation).invert(),
-        )
-      : undefined,
+    env?.rotation,
   );
   const uv = flat?.transform.elements;
   setSceneTextureBackground(

@@ -11,5 +11,4 @@ structural fog records work with the render-root setters. Three Object JSON
 imports retain authored fog names and convert packed colors to linear RGB.
 
 Native scene copies share material and texture assets by design. r187 clones
-a scene's override material and texture wrappers. Native scene document
-round-trip coverage for scene-specific render state is tracked separately.
+a scene's override material and texture wrappers. Native scene documents store fog, ambient color, all three background modes, environment lighting, and material overrides. Background and environment rotations preserve authored Euler order and revolutions. Materials and textures resolve from the supplied resource catalogs. [Round-trip and r187 comparisons](../packages/fourjs/tests/scene-render-state.test.mjs)
