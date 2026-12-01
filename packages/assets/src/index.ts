@@ -303,8 +303,21 @@ export {
 
 export { createSpzLoader, type SpzAsset, type SpzOptions } from "./spz.js";
 export { createPvrLoader, type PvrMip, type PvrTexture } from "./pvr.js";
-export { createKtx1TextureLoader, type Ktx1TextureOptions } from "./ktx1.js";
-export { createDdsTextureLoader, type DdsTextureOptions } from "./dds.js";
+export type {
+  BlockTextureAsset,
+  BlockTextureFileOptions,
+} from "./legacy-block-loader.js";
+export {
+  createKtx1BlockLoader,
+  type Ktx1BlockAsset,
+  createKtx1TextureLoader,
+  type Ktx1TextureOptions,
+} from "./ktx1.js";
+export {
+  createDdsBlockLoader,
+  createDdsTextureLoader,
+  type DdsTextureOptions,
+} from "./dds.js";
 export { createTiffTextureLoader, type TiffTextureOptions } from "./tiff.js";
 export { createTgaTextureLoader, type TgaTextureOptions } from "./tga.js";
 export {

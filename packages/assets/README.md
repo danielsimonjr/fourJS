@@ -444,3 +444,7 @@ MaterialX loaders also accept stored or DEFLATE-compressed `.mtlx.zip` packages 
 The configured STL and G-code loaders also expose synchronous parsing. Pass decoded STL text or an ASCII or binary `ArrayBuffer` to `createStlLoader().parse(buffer)`, or decoded toolpath text to `createGcodeLoader().parse(text)`. Both apply the configured geometry allocation limit.
 
 Use `createPcdLoader(options).parse(bytes)` and `await createVtkLoader(options).parse(bytes)` with an ArrayBuffer or a Uint8Array view. The in-memory and managed loaders share their encoded and decoded byte limits.
+
+`createDdsBlockLoader()` preserves DDS mip chains for GPU upload, including signed and unsigned BC6H from DX10 headers, BC1/2/3 and ETC1 RGB. Call `new Texture(asset)` on the result. Complete cubemaps retain all six faces at each mip. Pass `face` for a 2D face or `mipmaps: false` for the base level. Block data stays in file orientation. Standalone surfaces can share the supplied buffer when using `.parse(buffer)`. Use `supportedFormats` to check the renderer’s enabled formats and `colorSpace` to specify the authored transfer function. BC6H is linear. The direct GPU path requires a 4×4-aligned base level.
+
+Use `createKtx1BlockLoader()` to keep KTX 1.1 mip chains and complete cubes in the renderer’s registered BC, ETC2, EAC and ASTC block formats. Pass the returned `uvTransform` to the corresponding 2D material slot to account for KTX orientation. Both KTX and DDS block loaders accept renderer capability lists, single-face selection and base-level-only output.
