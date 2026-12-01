@@ -4,7 +4,10 @@ import type {
   ShaderOperand,
 } from "./node-material-builder.js";
 
-/** @internal Derivative axes before the common tangent-frame scale is applied. */
+/**
+ * Derivative axes before applying the common tangent-frame scale.
+ * @internal
+ */
 export function derivativeTangentAxes(
   position: ShaderExpression,
   normal: ShaderExpression,
