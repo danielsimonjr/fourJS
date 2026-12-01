@@ -3,6 +3,7 @@ import { Matrix4, Vector3 } from "@fourjs/math";
 import { OrbitRig } from "@fourjs/motion";
 import { OrthographicCamera, type PerspectiveCamera } from "@fourjs/scene";
 
+type MouseAction = "pan" | "rotate" | "zoom";
 type Point = { x: number; y: number };
 type Pointer = Event & {
   pointerId: number;
@@ -35,6 +36,17 @@ export class MapControls {
   enablePan = true;
   enableRotate = true;
   enableZoom = true;
+  /** Mouse actions in primary, middle and secondary button order. Null unbinds a button. */
+  mouseButtons: [MouseAction | null, MouseAction | null, MouseAction | null] = [
+    "pan",
+    "zoom",
+    "rotate",
+  ];
+  /** One-finger action and the action combined with a two-finger pinch. */
+  touches: {
+    one: "pan" | "rotate" | null;
+    two: "zoom-pan" | "zoom-rotate" | null;
+  } = { one: "pan", two: "zoom-rotate" };
   rotateSpeed = 1;
   panSpeed = 1;
   /** Pan distance in CSS pixels per arrow-key press. */
@@ -256,12 +268,14 @@ export class MapControls {
     if (e.pointerType !== "touch") {
       if (e.button < 0 || e.button > 2) return;
       const modifier = e.ctrlKey || e.shiftKey || e.metaKey;
+      const action = this.mouseButtons[e.button];
+      if (!action) return;
       this.#mode =
-        e.button === 1
-          ? "zoom"
-          : (e.button === 2) !== modifier
+        modifier && action !== "zoom"
+          ? action === "pan"
             ? "rotate"
-            : "pan";
+            : "pan"
+          : action;
       if (!this.#allowed(this.#mode)) return;
       if (this.#mode === "pan" && !this.screenSpacePanning)
         this.#anchor = this.#ground(p)?.clone();
@@ -282,24 +296,32 @@ export class MapControls {
     const rect = this.#surface!.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
     let mode = this.#mode;
+    let pinch = 1;
     if (e.pointerType === "touch") {
-      mode = "pan";
       if (this.#pointers.size === 2) {
+        if (!this.touches.two) return;
+        mode = this.touches.two === "zoom-pan" ? "pan" : "rotate";
         const other = [...this.#pointers.values()].find((v) => v !== p)!;
         const before = Math.hypot(other.x - p.x, other.y - p.y),
           after = Math.hypot(other.x - e.clientX, other.y - e.clientY);
-        if (this.enableZoom && before && after) {
-          this.#zoom((before / after) ** this.zoomSpeed);
-          if (!this.enableRotate) this.update();
-        }
+        if (this.enableZoom && before && after)
+          pinch = (before / after) ** this.zoomSpeed;
         dx /= 2;
         dy /= 2;
-        mode = "rotate";
-      } else if (this.#pointers.size > 2) return;
+      } else {
+        if (this.#pointers.size !== 1 || !this.touches.one) return;
+        mode = this.touches.one;
+      }
     }
     p.x = e.clientX;
     p.y = e.clientY;
-    if (!this.#allowed(mode)) return;
+    if (!this.#allowed(mode)) {
+      if (pinch !== 1) {
+        this.#zoom(pinch);
+        this.update();
+      }
+      return;
+    }
     if (mode === "rotate") {
       this.rig.yaw -= ((2 * Math.PI * dx) / rect.height) * this.rotateSpeed;
       this.rig.pitch += ((2 * Math.PI * dy) / rect.height) * this.rotateSpeed;
@@ -317,6 +339,21 @@ export class MapControls {
         rect.height,
       );
     }
+    if (pinch !== 1) this.#zoom(pinch);
     this.update();
   };
+}
+
+/** Orbit navigation with primary-button rotation, secondary-button screen pan and two-finger dolly/pan. */
+export class OrbitControls extends MapControls {
+  constructor(
+    camera: PerspectiveCamera | OrthographicCamera,
+    target = new Vector3(),
+    surface?: MapControlSurface,
+  ) {
+    super(camera, target, surface);
+    this.mouseButtons = ["rotate", "zoom", "pan"];
+    this.touches = { one: "rotate", two: "zoom-pan" };
+    this.screenSpacePanning = true;
+  }
 }
