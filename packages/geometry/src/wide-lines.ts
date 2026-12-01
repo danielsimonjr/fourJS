@@ -13,6 +13,8 @@ export interface WideLineOptions {
   readonly segments?: boolean;
   /** Connect the last polyline point to the first. */
   readonly closed?: boolean;
+  /** Emit UV.x as cumulative local path distance and UV.y across the stroke. Independent pairs omit the gaps between them. */
+  readonly pathUvs?: boolean;
   /** Maximum miter length in half-widths before switching to a bevel. Defaults to four. */
   readonly miterLimit?: number;
 }
@@ -22,6 +24,8 @@ interface Edge {
   b: Vector4;
   clippedStart: boolean;
   clippedEnd: boolean;
+  startDistance: number;
+  endDistance: number;
   normal: Offset;
   startOffset: Offset;
   endOffset: Offset;
@@ -63,7 +67,12 @@ export function wideLineGeometry(
     throw new RangeError("Wide lines require an invertible finite projection.");
   const inverse = clipFromLocal.clone().invert();
   const projected: Vector4[] = [];
-  for (const { x, y, z } of points) {
+  const distances: number[] | undefined = options.pathUvs ? [] : undefined;
+  let distance = 0;
+  const pointDistance = (a: Point3D, b: Point3D) =>
+    Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+  for (const [i, point] of points.entries()) {
+    const { x, y, z } = point;
     if (![x, y, z].every(Number.isFinite))
       throw new RangeError("Wide line positions must be finite.");
     const v = new Vector4(x, y, z, 1).applyMatrix4(clipFromLocal);
@@ -71,16 +80,31 @@ export function wideLineGeometry(
       segments ||
       !projected.length ||
       !v.equals(projected[projected.length - 1])
-    )
+    ) {
+      if (distances) {
+        if (i > 0 && (!segments || i % 2 === 1))
+          distance += pointDistance(points[i - 1], point);
+        distances.push(distance);
+      }
       projected.push(v);
+    }
   }
   if (
     closed &&
     projected.length > 1 &&
     projected[0].equals(projected[projected.length - 1])
-  )
+  ) {
     projected.pop();
-  function clip(a: Vector4, b: Vector4): Edge | null {
+    distances?.pop();
+  }
+  function clip(
+    startIndex: number,
+    endIndex: number,
+    endDistance = distances?.[endIndex] ?? 0,
+  ): Edge | null {
+    const a = projected[startIndex],
+      b = projected[endIndex];
+    const startDistance = distances?.[startIndex] ?? 0;
     let lo = 0,
       hi = 1;
     // Signed distances in homogeneous clip space, in near and far plane order.
@@ -106,6 +130,8 @@ export function wideLineGeometry(
     return {
       a: start,
       b: end,
+      startDistance: startDistance + (endDistance - startDistance) * lo,
+      endDistance: startDistance + (endDistance - startDistance) * hi,
       normal,
       startOffset: normal,
       endOffset: normal,
@@ -115,12 +141,21 @@ export function wideLineGeometry(
   }
   const edges: (Edge | null)[] = [];
   for (let i = 0; i + 1 < projected.length; i += segments ? 2 : 1)
-    edges.push(clip(projected[i], projected[i + 1]));
+    edges.push(clip(i, i + 1));
   if (closed && projected.length > 2)
-    edges.push(clip(projected[projected.length - 1], projected[0]));
+    edges.push(
+      clip(
+        projected.length - 1,
+        0,
+        distances
+          ? distance + pointDistance(points[points.length - 1], points[0])
+          : 0,
+      ),
+    );
   const positions: number[] = [];
+  const uvs: number[] | undefined = distances ? [] : undefined;
   const local = new Vector4();
-  function vertex(p: Vector4, off: Offset, side: number) {
+  function vertex(p: Vector4, off: Offset, side: number, along: number) {
     local
       .set(
         p.x + (off[0] * side * width * p.w) / w,
@@ -129,6 +164,7 @@ export function wideLineGeometry(
         p.w,
       )
       .applyMatrix4(inverse);
+    uvs?.push(along, 0.5 * (side + 1));
     positions.push(local.x / local.w, local.y / local.w, local.z / local.w);
   }
   if (!segments) {
@@ -151,21 +187,34 @@ export function wideLineGeometry(
         const turn = ax * by - ay * bx;
         if (turn === 0) continue;
         const side = turn > 0 ? -1 : 1;
-        vertex(prev.b, turn > 0 ? prev.normal : next.normal, side);
-        vertex(prev.b, turn > 0 ? next.normal : prev.normal, side);
-        vertex(prev.b, prev.normal, 0);
+        vertex(
+          prev.b,
+          turn > 0 ? prev.normal : next.normal,
+          side,
+          prev.endDistance,
+        );
+        vertex(
+          prev.b,
+          turn > 0 ? next.normal : prev.normal,
+          side,
+          prev.endDistance,
+        );
+        vertex(prev.b, prev.normal, 0, prev.endDistance);
       }
     }
   }
   for (const edge of edges) {
     if (!edge) continue;
     const { a, b, startOffset: s, endOffset: e } = edge;
-    vertex(a, s, 1);
-    vertex(a, s, -1);
-    vertex(b, e, 1);
-    vertex(b, e, 1);
-    vertex(a, s, -1);
-    vertex(b, e, -1);
+    vertex(a, s, 1, edge.startDistance);
+    vertex(a, s, -1, edge.startDistance);
+    vertex(b, e, 1, edge.endDistance);
+    vertex(b, e, 1, edge.endDistance);
+    vertex(a, s, -1, edge.startDistance);
+    vertex(b, e, -1, edge.endDistance);
   }
-  return new BufferGeometry({ positions: new Float32Array(positions) });
+  return new BufferGeometry({
+    positions: new Float32Array(positions),
+    ...(uvs && { uvs: Float32Array.from(uvs) }),
+  });
 }

@@ -473,6 +473,36 @@ export function registerCubeBackgroundTest(): void {
       ).toBeLessThanOrEqual(1);
     }
   });
+  test("screen-width dashes follow r187 Line2 and LineSegments2 after uniform changes", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "dashed-screen-lines-page.mjs",
+      "[data-dash-line='ready']",
+    );
+    const frames = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            dashLineProbe(
+              gpu: boolean,
+            ): Promise<{ mismatches: number; ink: number }[]>;
+          }
+        ).dashLineProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(frames).toHaveLength(6);
+    for (const frame of frames) {
+      expect(frame.mismatches).toBe(0);
+      expect(frame.ink).toBeGreaterThan(40);
+    }
+    for (const start of [0, 3]) {
+      expect(
+        new Set(frames.slice(start, start + 3).map((frame) => frame.ink)).size,
+      ).toBe(3);
+    }
+  });
   test("spotlight wire footprint and live colors match the r187 helper", async ({
     page,
   }, info) => {
