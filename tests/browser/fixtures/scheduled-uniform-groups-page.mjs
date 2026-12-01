@@ -33,7 +33,11 @@ import {
   vec4,
 } from "three/tsl";
 
-async function compare(app, native, reference, manual) {
+async function compare(app, native, reference, channel) {
+  const manual = channel >= 0;
+  // Each custom reference graph leaves WebGPU binding slots for the camera and object.
+  const channels = manual ? [channel] : [0, 1, 2];
+  const rgb = manual ? [channel, channel, channel] : channels;
   const names = ["first", "second", "third"];
   const sources = names.map((name) =>
     new MaterialUniformGroup().add(name, "float", 0),
@@ -59,11 +63,11 @@ async function compare(app, native, reference, manual) {
   const uniforms = refGroups.map((group) => uniform(0).setGroup(group));
   const b = new NodeMaterialBuilder();
   b.useUniformBlock();
-  const [r, g, blue] = names.map((name) => b.uniform(name, "float"));
-  b.output.color = b.vec4(r, g, blue, 1);
+  const expressions = names.map((name) => b.uniform(name, "float"));
+  b.output.color = b.vec4(...expressions, 1);
   const material = b.build(),
     refMaterial = new T.MeshBasicNodeMaterial();
-  refMaterial.fragmentNode = vec4(...uniforms, 1);
+  refMaterial.fragmentNode = vec4(...rgb.map((i) => uniforms[i]), 1);
   const scene = new Scene(),
     refScene = new T.Scene(),
     geometry = planeGeometry({ width: 0.9, height: 1.8 }),
@@ -142,6 +146,7 @@ async function compare(app, native, reference, manual) {
         );
         rows.push({
           manual,
+          channel,
           frame,
           pass,
           actual: [...actual],
@@ -178,10 +183,10 @@ window.scheduledUniformGroupsProbe = async (gpu) => {
     await app.initialize();
     app.start();
     await reference.init();
-    return [
-      ...(await compare(app, native, reference, false)),
-      ...(await compare(app, native, reference, true)),
-    ];
+    const rows = [];
+    for (const channel of [-1, 0, 1, 2])
+      rows.push(...(await compare(app, native, reference, channel)));
+    return rows;
   } finally {
     app.dispose();
     native.dispose();

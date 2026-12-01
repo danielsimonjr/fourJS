@@ -2627,6 +2627,7 @@ export function registerCubeBackgroundTest(): void {
             scheduledUniformGroupsProbe(gpu: boolean): Promise<
               {
                 manual: boolean;
+                channel: number;
                 frame: number;
                 pass: number;
                 actual: number[];
@@ -2637,9 +2638,21 @@ export function registerCubeBackgroundTest(): void {
         ).scheduledUniformGroupsProbe(gpu),
       info.project.name === "webgpu",
     );
-    expect(rows).toHaveLength(8);
+    expect(
+      rows.map(({ channel, frame, pass }) => [channel, frame, pass]),
+    ).toEqual(
+      [-1, 0, 1, 2].flatMap((channel) =>
+        [0, 1].flatMap((frame) => [0, 1].map((pass) => [channel, frame, pass])),
+      ),
+    );
     for (const row of rows) {
-      expect(row.actual, JSON.stringify(row)).toEqual(row.expected);
+      const compared = row.actual.map((value, i) => {
+        const component = i % 4;
+        return row.manual && component < 3
+          ? row.actual[i - component + row.channel]
+          : value;
+      });
+      expect(compared, JSON.stringify(row)).toEqual(row.expected);
       const frameStart = row.frame * 4 + 1;
       const renderStart = frameStart + row.pass * 2;
       const channels = [0, 1].flatMap((object) =>
