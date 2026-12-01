@@ -275,12 +275,13 @@ function readGraph(
         result = sample(node, input);
         break;
       case "AttributeNode":
-        if (node._attributeName !== "uv" && node._attributeName !== "uv1")
+        if (
+          node._attributeName !== "uv" &&
+          node._attributeName !== "uv1" &&
+          node._attributeName !== "position"
+        )
           invalid(node._attributeName);
-        result =
-          node._attributeName === "uv"
-            ? builder.uv()
-            : builder.attribute("uv1");
+        result = builder.attribute(node._attributeName);
         break;
       default:
         invalid(node.type);
@@ -433,7 +434,8 @@ export function buildThreeMatcapNodeMaterial(
   resolveTexture: ResolveTexture,
 ) {
   for (const key of Object.keys(inputs))
-    if (key !== "colorNode" && key !== "opacityNode") invalid(key);
+    if (key !== "colorNode" && key !== "opacityNode" && key !== "positionNode")
+      invalid(key);
   let nodeUniforms: ReadonlyMap<string, string> = new Map();
   const material = createMatcapMaterial(options, (builder) => {
     const graph = readGraph(builder, nodes, resolveTexture);
@@ -445,8 +447,20 @@ export function buildThreeMatcapNodeMaterial(
       inputs.opacityNode === undefined || !usesOpacity(options)
         ? undefined
         : graph.resolve(inputs.opacityNode);
+    let position =
+      inputs.positionNode === undefined
+        ? undefined
+        : graph.resolve(inputs.positionNode);
+    if (position) {
+      const type = builder.typeOf(position);
+      if (type === "float")
+        position = builder.vec3(position, position, position);
+      else if (type === "vec2") position = builder.vec3(position, 0);
+      else if (type === "vec4") position = position.swizzle("xyz");
+    }
     nodeUniforms = graph.uniformNames;
     return {
+      position,
       color: color && asColor(builder, color),
       opacity:
         opacity && builder.typeOf(opacity) !== "float"
