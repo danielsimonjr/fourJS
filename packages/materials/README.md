@@ -124,9 +124,14 @@ Set `StandardMaterial.diffuseRoughness` from 0 to 1 to control EON diffuse refle
 Triangle materials select the authored `"front"`, `"back"` or `"double"` side. The default is `"front"`. A reflected mesh transform preserves the authored front winding. Lit and standard materials shade the visible back using its outward-facing normal. Shadow casters default to the opposite side of a single-sided material. To make a thin plane cast from either light direction, set `material.shadowSide = "double"`. Double-sided transparent triangles blend their back faces before their front faces. Set `forceSinglePass: true` to draw both faces together, for example on flat foliage.
 
 For coplanar decals, set `polygonOffset: { factor: 0, units: -4 }` on the overlay material. A negative bias pulls a triangle toward the camera in forward and reversed depth. The slope factor scales with fragment depth slope, and the integer units apply a constant offset. Set the property to `undefined` to remove it.
+
+Use `countOneBits()`, `countLeadingZeros()`, and `countTrailingZeros()` on signed or unsigned integer expressions. Each lane returns a 32-bit integer with the original signedness. Both zero-count functions return 32 for a zero lane. Use `builder.integer("ivec3", [-1, 0, 4])` for exact constants or `builder.packed("toIvec3", value)` to convert a runtime vector.
+
 Use `builder.mix(a, b, weight)` to interpolate scalar or vector endpoints. A vector endpoint or weight sets the output width, and scalar endpoints broadcast to every lane.
 
 Numeric shader expressions support `square()`, `cube()`, `fourthPower()`, signed `cbrt()`, `reciprocal()`, `inverseSqrt()`, `oneMinus()` and componentwise `difference(other)`. Use `lengthSq()` for a scalar or vector’s squared magnitude.
+
+Use `builder.triplanarTexture("albedo", { ySampler: "top", scale: 2 })` to project textures along the three axes. Bind the named textures on the material. Omitted Y and Z samplers share the X texture. The local vertex position and normal supply the coordinates and blend weights by default. Supply `position`, `normal`, or a shader-valued `scale` to control the projections.
 
 Use `builder.unary("sqrt", source)` for componentwise square roots of floats or vectors. The same graph operation accepts `tan`, `asin`, `acos`, `atan`, `sinh`, `cosh`, `tanh`, `asinh`, `acosh`, `atanh`, `sign`, `ceil`, `trunc`, `exp`, `exp2`, `log`, `log2`, `radians`, and `degrees` on both GPU backends.
 
@@ -225,3 +230,5 @@ Shader color adjustments include luminance (grayscale), saturation, vibrance, hu
 Use `rotateShaderUv` and `spherizeShaderUv` to transform two-dimensional shader coordinates around a pivot. Both default to the center of the unit square. `spriteSheetShaderUv` wraps signed frame indices over a grid in top-row-first order. `equirectShaderUv` and `equirectShaderDirection` convert between unit directions and panorama coordinates with +X at the center.
 
 For unit-interval shaping, `shaderParabola` controls the peak with a power, `shaderGain` adjusts contrast about the midpoint, and `shaderPowerCurve` accepts asymmetric positive powers. `shaderSinc` evaluates the phase-shifted sinc and guards the peak against division by zero.
+
+Use `rotateShaderPosition(builder, point, rotation, order)` for rotations about the origin. Pass a scalar angle for 2D points or three Euler angles for 3D points. Angles are in radians and the default order is `XYZ`.

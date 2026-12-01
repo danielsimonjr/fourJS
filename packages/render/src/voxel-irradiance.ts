@@ -314,6 +314,46 @@ export class VoxelConeTracer {
     texelY?: number,
   ) => number {
     if (
+      !Number.isFinite(coneAngle) ||
+      coneAngle <= 0 ||
+      coneAngle >= 180 ||
+      !Number.isFinite(normalOffset) ||
+      normalOffset < 0
+    )
+      throw new RangeError("Invalid cone aperture or normal offset.");
+    const gather = this.diffuseRadianceSampler(
+      coneCount,
+      Math.tan((coneAngle * Math.PI) / 360),
+      maxDistance,
+      normalOffset,
+      aoDistance,
+    );
+    return (p, n, s, out, x = 0.5, y = 0.5) => {
+      const shift = s * 5.588238;
+      const elevation = noise(x + shift + 5.588238, y + shift + 3.14159),
+        rotation = noise(x + shift, y + shift);
+      const ao = gather(p, n, rotation, elevation, out);
+      out.multiplyScalar(Math.PI);
+      return ao;
+    };
+  }
+  /** Averages incident radiance over a stratified hemisphere. Rotation is in turns.
+   * Writes linear RGB and returns the mean distance-weighted occlusion when requested.
+   */
+  diffuseRadianceSampler(
+    coneCount: number,
+    tanHalfAngle: number,
+    maxDistance = 0,
+    normalOffset = 1.5,
+    aoDistance?: number,
+  ): (
+    p: Vector3,
+    n: Vector3,
+    rotation: number,
+    elevation: number,
+    out: Vector3,
+  ) => number {
+    if (
       aoDistance !== undefined &&
       (!Number.isFinite(aoDistance) || aoDistance < 0)
     )
@@ -327,9 +367,8 @@ export class VoxelConeTracer {
     )
       throw new RangeError("Invalid irradiance cone count or distance.");
     if (
-      !Number.isFinite(coneAngle) ||
-      coneAngle <= 0 ||
-      coneAngle >= 180 ||
+      !Number.isFinite(tanHalfAngle) ||
+      tanHalfAngle < 0 ||
       !Number.isFinite(normalOffset) ||
       normalOffset < 0
     )
@@ -339,15 +378,8 @@ export class VoxelConeTracer {
       bitangent = new Vector3(),
       direction = new Vector3(),
       cone = { color: new Vector3(), alpha: 0, ao: 0 };
-    const options = {
-      tanHalfAngle: Math.tan((coneAngle * Math.PI) / 360),
-      maxDistance,
-      aoDistance,
-    };
-    return (p, n, s, out, x = 0.5, y = 0.5) => {
-      const shift = s * 5.588238;
-      const elevation = noise(x + shift + 5.588238, y + shift + 3.14159),
-        rotation = noise(x + shift, y + shift);
+    const options = { tanHalfAngle, maxDistance, aoDistance };
+    return (p, n, rotation, elevation, out) => {
       origin.copy(p).addScaledVector(n, normalOffset * this.#volume.voxelSize);
       tangent
         .set(Math.abs(n.y) < 0.99 ? 0 : 1, Math.abs(n.y) < 0.99 ? 1 : 0, 0)
@@ -369,7 +401,7 @@ export class VoxelConeTracer {
         out.add(cone.color);
         occlusion += cone.ao;
       }
-      out.multiplyScalar(Math.PI / coneCount);
+      out.multiplyScalar(1 / coneCount);
       return occlusion / coneCount;
     };
   }

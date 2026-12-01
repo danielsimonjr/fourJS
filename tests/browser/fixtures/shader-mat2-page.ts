@@ -8,6 +8,7 @@ import {
   shaderPosterize,
   shaderCdl,
   rotateShaderUv,
+  rotateShaderPosition,
   spherizeShaderUv,
   spriteSheetShaderUv,
   equirectShaderUv,
@@ -53,6 +54,7 @@ import {
   packNormalToRGB,
   unpackRGBToNormal,
   unpackNormal,
+  rotate,
   interleavedGradientNoise,
   vogelDiskSample,
   oscSine,
@@ -147,6 +149,10 @@ const probeProjection = new THREE.Matrix4().set(
 );
 const inverseProbeProjection = probeProjection.clone().invert();
 
+function isRotationOrder(value: unknown): value is THREE.EulerOrder {
+  return ["XYZ", "XZY", "YXZ", "YZX", "ZXY", "ZYX"].includes(String(value));
+}
+
 function isBlendMode(value: unknown): value is ShaderBlendMode {
   return (
     value === "burn" ||
@@ -169,6 +175,8 @@ async function probe(
     | "relational"
     | "range"
     | "packing"
+    | "plane-rotation"
+    | THREE.EulerOrder
     | "waves"
     | "powers"
     | "reciprocals"
@@ -312,6 +320,16 @@ async function probe(
       hemisphere.z,
       signed.x.mul(0.25).add(0.5),
     );
+  }
+  if (runtimeSelect === "plane-rotation" || isRotationOrder(runtimeSelect)) {
+    const x = uv().x.sub(0.5),
+      angle = gate.add(0.375);
+    const point = vec3(x, 0.3, -0.45);
+    const rotated =
+      runtimeSelect === "plane-rotation"
+        ? vec3(rotate(point.xy, angle), point.z)
+        : rotate(point, vec3(angle, x, -0.75), runtimeSelect);
+    mat.fragmentNode = vec4(rotated.mul(0.5).add(0.5), 1);
   }
   if (runtimeSelect === "disk-sampling") {
     const coord = uv().mul(24).sub(12);
@@ -665,6 +683,27 @@ async function probe(
           hemisphere.swizzle("z"),
           signed.swizzle("x").multiply(0.25).add(0.5),
         );
+      }
+      if (
+        runtimeSelect === "plane-rotation" ||
+        isRotationOrder(runtimeSelect)
+      ) {
+        const x = b.uv().swizzle("x").subtract(0.5),
+          angle = b.uniform("gate", "float").add(0.375);
+        const point = b.vec3(x, 0.3, -0.45);
+        const rotated =
+          runtimeSelect === "plane-rotation"
+            ? b.vec3(
+                rotateShaderPosition(b, point.swizzle("xy"), angle),
+                point.swizzle("z"),
+              )
+            : rotateShaderPosition(
+                b,
+                point,
+                b.vec3(angle, x, -0.75),
+                runtimeSelect,
+              );
+        b.output.color = b.vec4(rotated.multiply(0.5).add(0.5), 1);
       }
       if (runtimeSelect === "disk-sampling") {
         const coord = b.uv().multiply(24).subtract(12);

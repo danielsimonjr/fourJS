@@ -1,3 +1,4 @@
+import type { EulerOrder } from "@fourjs/math";
 import type {
   ShaderExpression,
   ShaderGraphBuilder,
@@ -11,18 +12,56 @@ export function rotateShaderUv(
   radians: ShaderOperand,
   center: ShaderOperand = [0.5, 0.5],
 ): ShaderExpression {
-  const d = uv.subtract(center),
-    a = b.expression(radians);
-  const x = d.swizzle("x"),
-    y = d.swizzle("y"),
-    c = a.cos(),
-    s = a.sin();
-  return b
-    .vec2(
-      x.multiply(c).subtract(y.multiply(s)),
-      x.multiply(s).add(y.multiply(c)),
-    )
-    .add(center);
+  return rotatePlane(b, uv.subtract(center), b.expression(radians)).add(center);
+}
+
+function rotatePlane(
+  b: ShaderGraphBuilder,
+  point: ShaderExpression,
+  angle: ShaderExpression,
+): ShaderExpression {
+  const x = point.swizzle("x"),
+    y = point.swizzle("y");
+  const c = angle.cos(),
+    s = angle.sin();
+  return b.vec2(
+    x.multiply(c).subtract(y.multiply(s)),
+    x.multiply(s).add(y.multiply(c)),
+  );
+}
+
+/** Rotates a 2D position by a scalar angle or a 3D position by Euler angles in radians. */
+export function rotateShaderPosition(
+  b: ShaderGraphBuilder,
+  position: ShaderExpression,
+  rotation: ShaderOperand,
+  order: EulerOrder = "XYZ",
+): ShaderExpression {
+  const angles = b.expression(rotation);
+  const dimension = b.typeOf(position);
+  if (dimension === "vec2" && b.typeOf(angles) === "float")
+    return rotatePlane(b, position, angles);
+  if (dimension !== "vec3" || b.typeOf(angles) !== "vec3")
+    throw new RangeError(
+      "Rotation requires a vec2 and scalar angle or a vec3 and Euler angles.",
+    );
+  if (!["XYZ", "XZY", "YXZ", "YZX", "ZXY", "ZYX"].includes(order))
+    throw new RangeError("Unknown Euler rotation order.");
+  let point = position;
+  // The rightmost rotation in the Euler matrix product acts on the point first.
+  for (const axis of [...order].reverse()) {
+    if (axis === "X") {
+      const yz = rotatePlane(b, point.swizzle("yz"), angles.swizzle("x"));
+      point = b.vec3(point.swizzle("x"), yz);
+    } else if (axis === "Y") {
+      const zx = rotatePlane(b, point.swizzle("zx"), angles.swizzle("y"));
+      point = b.vec3(zx.swizzle("y"), point.swizzle("y"), zx.swizzle("x"));
+    } else {
+      const xy = rotatePlane(b, point.swizzle("xy"), angles.swizzle("z"));
+      point = b.vec3(xy, point.swizzle("z"));
+    }
+  }
+  return point;
 }
 
 /** Applies radial spherical distortion around the supplied UV center. */

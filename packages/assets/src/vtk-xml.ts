@@ -44,11 +44,26 @@ export function readVtkXmlInput(
     if (end < begin) invalidVtk("Missing raw VTK data terminator.");
     return {
       text:
-        decode(bytes.slice(0, begin).buffer) + decode(bytes.slice(end).buffer),
+        decode(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + begin)) +
+        decode(
+          bytes.buffer.slice(
+            bytes.byteOffset + end,
+            bytes.byteOffset + bytes.byteLength,
+          ),
+        ),
       raw: bytes.subarray(begin, end),
     };
   }
-  return { text: decode(bytes.buffer) };
+  return {
+    text: decode(
+      bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength
+        ? bytes.buffer
+        : bytes.buffer.slice(
+            bytes.byteOffset,
+            bytes.byteOffset + bytes.byteLength,
+          ),
+    ),
+  };
 }
 
 /** Parses the structural XML subset used by VTP, with no DTD, external entities, or DOM dependency. */
