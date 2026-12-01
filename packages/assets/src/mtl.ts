@@ -17,7 +17,17 @@ export interface MtlTexture {
   /** Base and gain applied to sampled values by the -mm option. */
   range: [number, number];
 }
-/** Authored Wavefront properties. Colors retain their numeric file values. */
+/** Conversion settings for Wavefront material libraries from different exporters. */
+export interface MtlLoaderOptions extends MeshLoaderOptions {
+  /** Interpret ambient, diffuse and specular channels as 0–255 values. */
+  readonly normalizeRGB?: boolean;
+  /** Treat all-zero ambient, diffuse and specular records as unspecified. */
+  readonly ignoreZeroRGBs?: boolean;
+  /** Interpret Tr as opacity instead of transparency. The d directive always supplies opacity. */
+  readonly invertTrProperty?: boolean;
+}
+
+/** Wavefront properties after applying the loader’s color and transparency conventions. */
 export interface MtlMaterial {
   name: string;
   ambient?: Triplet;
@@ -104,12 +114,13 @@ const maps = new Map<string, keyof MtlMaterial["maps"]>([
 
 /** Reads named Wavefront materials for selection by OBJ usemtl ranges. */
 export function createMtlLoader(
-  options: MeshLoaderOptions = {},
+  options: MtlLoaderOptions = {},
 ): AssetLoader<ReadonlyMap<string, MtlMaterial>> {
   const { maximumBytes, maximumDecodedBytes, decode } = meshLoaderSettings(
     options,
     "MTL",
   );
+  const { normalizeRGB, ignoreZeroRGBs, invertTrProperty } = options;
   return {
     name: "mtl",
     async load(response) {
@@ -140,11 +151,22 @@ export function createMtlLoader(
           const map = maps.get(op);
           if (color) {
             if (args.length !== 3) invalid("Expected RGB MTL color.");
-            material[color] = [
+            const channels: Triplet = [
               numeric(args[0]),
               numeric(args[1]),
               numeric(args[2]),
             ];
+            if (
+              color !== "emissive" &&
+              ignoreZeroRGBs &&
+              channels.every((channel) => channel === 0)
+            ) {
+              delete material[color];
+            } else {
+              if (color !== "emissive" && normalizeRGB)
+                for (let i = 0; i < channels.length; i++) channels[i] /= 255;
+              material[color] = channels;
+            }
           } else if (map) {
             budget.take(128);
             material.maps[map] = texture(args);
@@ -154,7 +176,10 @@ export function createMtlLoader(
             material.illuminationModel = numeric(args[0]);
           else if (op === "d")
             material.opacity = numeric(args[0] === "-halo" ? args[1] : args[0]);
-          else if (op === "tr") material.opacity = 1 - numeric(args[0]);
+          else if (op === "tr") {
+            const value = numeric(args[0]);
+            material.opacity = invertTrProperty ? value : 1 - value;
+          }
         }
       }
       return library;
