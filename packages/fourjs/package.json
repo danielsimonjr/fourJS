@@ -110,8 +110,8 @@
       "import": "./dist/application.js"
     },
     "./text/opentype": {
-      "types": "./dist/text-opentype.d.ts",
-      "import": "./dist/text-opentype.js"
+      "types": "./dist/text/opentype.d.ts",
+      "import": "./dist/text/opentype.js"
     },
     "./text/harfbuzz": {
       "types": "./dist/text-harfbuzz.d.ts",

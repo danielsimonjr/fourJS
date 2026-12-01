@@ -4,7 +4,7 @@ import { pathToFileURL } from "node:url";
 import { expect, it } from "vitest";
 import { Font } from "three/addons/loaders/FontLoader.js";
 import { TextGeometry } from "three/addons/geometries/TextGeometry.js";
-import { parseOpenTypeTypeface } from "../src/opentype/index.js";
+import { parseOpenTypeTypeface } from "../src/opentype.js";
 import { TypefaceFont, textGeometry } from "../src/index.js";
 
 const require = createRequire(import.meta.url);

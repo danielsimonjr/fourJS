@@ -1,6 +1,6 @@
 import { parse, type PathCommand } from "opentype.js";
-import { validateFontBytes } from "../shaping.js";
-import { TypefaceFont } from "../typeface.js";
+import { validateFontBytes } from "./shaping.js";
+import { TypefaceFont } from "./typeface.js";
 
 /** Controls contour winding and the encoded byte limit for OpenType typefaces. */
 export interface OpenTypeTypefaceOptions {

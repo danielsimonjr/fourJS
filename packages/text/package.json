@@ -14,8 +14,8 @@
       "import": "./dist/harfbuzz/index.js"
     },
     "./opentype": {
-      "types": "./dist/opentype/index.d.ts",
-      "import": "./dist/opentype/index.js"
+      "types": "./dist/opentype.d.ts",
+      "import": "./dist/opentype.js"
     }
   },
   "files": [

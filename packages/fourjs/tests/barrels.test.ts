@@ -37,6 +37,7 @@ const barrels: ReadonlyArray<readonly [string, () => Promise<object>]> = [
   ["serialization", () => import("../src/serialization.js")],
   ["text", () => import("../src/text.js")],
   ["text/harfbuzz", () => import("../src/text-harfbuzz.js")],
+  ["text/opentype", () => import("../src/text/opentype.js")],
   ["ui", () => import("../src/ui.js")],
   ["application", () => import("../src/application.js")],
   ["index", () => import("../src/index.js")],
