@@ -548,6 +548,7 @@ test.describe("§60 node materials on a real WebGPU adapter (WP-R1.9)", () => {
     "triangle-loop",
     "ssr-exits",
     "nested-exits",
+    "runtime-guard",
   ])
     test(`renders offline GLSL ${fixture} against the r187 WGSL transpiler`, async ({
       page,
@@ -663,7 +664,10 @@ ${body}`,
       const expected = await draw(oracle);
       test.skip(!expected.adapter, SKIP);
       expect(expected.error).toBeNull();
-      if (fixture === "ssr-exits") {
+      if (fixture === "runtime-guard") {
+        expect(expected.top[0]).toBe(255);
+        expect(expected.bottom[0]).toBe(64);
+      } else if (fixture === "ssr-exits") {
         expect(expected.top).toEqual([128, 0, 0, 255]);
         expect(expected.bottom).toEqual([64, 0, 0, 255]);
       } else if (fixture === "nested-exits") {
