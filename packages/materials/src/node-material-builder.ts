@@ -537,6 +537,14 @@ export class ShaderGraphOutput {
     this.#coverage = value === null ? null : this.#builder.own(value);
   }
 
+  #clipPosition: ShaderExpression | null = null;
+  /** Optional final homogeneous clip-space vertex position for surface graphs. */
+  get clipPosition(): ShaderExpression | null {
+    return this.#clipPosition;
+  }
+  set clipPosition(value: ShaderExpression | null) {
+    this.#clipPosition = value === null ? null : this.#builder.own(value);
+  }
   #positionOffset: ShaderExpression | null = null;
 
   /**
@@ -650,6 +658,9 @@ export class ShaderGraphBuilder {
       color: color.nodeId,
       ...(this.output.coverage && { coverage: this.output.coverage.nodeId }),
       ...(offset === null ? {} : { positionOffset: offset.nodeId }),
+      ...(this.output.clipPosition && {
+        clipPosition: this.output.clipPosition.nodeId,
+      }),
     };
     analyzeShaderGraph(graph);
     return graph;
@@ -699,6 +710,14 @@ export class ShaderGraphBuilder {
     return this.#compose("mat2", parts);
   }
 
+  /** Construct a square matrix from two, three or four shader columns. */
+  matrixFromColumns(...columns: readonly ShaderOperand[]): ShaderExpression {
+    const width = columns.length;
+    if (width !== 2 && width !== 3 && width !== 4)
+      throw new RangeError("A square matrix needs two, three or four columns.");
+    return this.#compose(`mat${width}`, columns);
+  }
+
   /** `vec2(...)` — parts' components must total 2. */
   vec2(...parts: readonly ShaderOperand[]): ShaderExpression {
     return this.#compose("vec2", parts);
@@ -721,6 +740,18 @@ export class ShaderGraphBuilder {
    */
   uniform(name: string, type: ShaderFloatType): ShaderExpression {
     return this.push({ kind: "uniform", type, name });
+  }
+
+  /** Reads a fixed table of like-typed shader values at a runtime index, truncated and clamped to its bounds. */
+  arrayElement(
+    elements: readonly ShaderExpression[],
+    index: ShaderOperand,
+  ): ShaderExpression {
+    return this.push({
+      kind: "arrayElement",
+      elements: elements.map((value) => this.own(value).nodeId),
+      index: this.expression(index).nodeId,
+    });
   }
 
   /**

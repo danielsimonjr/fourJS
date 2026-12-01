@@ -8,6 +8,7 @@ import {
 } from "@fourjs/math";
 import {
   LitMaterial,
+  NodeMaterialBuilder,
   StandardMaterial,
   UnlitMaterial,
   type Material,
@@ -87,6 +88,27 @@ function expectMatrix(actual: Matrix4, expected: Matrix4, digits = 12): void {
 function translationOf(m: Matrix4): [number, number, number] {
   return [m.elements[12], m.elements[13], m.elements[14]];
 }
+
+it("uses neither source bounds nor geometry-only shadow casters for custom clip output", () => {
+  const b = new NodeMaterialBuilder();
+  b.output.color = b.constant([0, 1, 0, 1]);
+  b.output.clipPosition = b.vec4(b.attribute("position"), 1);
+  const mesh = new Mesh(planeGeometry(), b.build(), {
+      castShadow: true,
+      frustumCulled: true,
+    }),
+    scene = new Scene().add(mesh);
+  const list: RenderItem[] = [];
+  expect(buildRenderList(scene, list)[0]).toMatchObject({
+    frustumCulled: false,
+    castShadow: false,
+  });
+  scene.overrideMaterial = new UnlitMaterial();
+  expect(buildRenderList(scene, list)[0]).toMatchObject({
+    frustumCulled: true,
+    castShadow: true,
+  });
+});
 
 describe("scene override material", () => {
   it("hides shared surfaces before overrides and still visits their visible children", () => {

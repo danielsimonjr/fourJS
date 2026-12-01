@@ -11,9 +11,9 @@ import {
   resolveWorldTransforms,
 } from "@fourjs/scene";
 const size = 96;
-function reference(source: string) {
+function reference(source: string, far: number) {
   const scene = new VRMLLoader().parse(source, ""),
-    camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
+    camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, far);
   camera.position.z = 2;
   const renderer = new THREE.WebGLRenderer({ antialias: false });
   renderer.setSize(size, size);
@@ -29,7 +29,7 @@ function reference(source: string) {
     renderer.dispose();
   }
 }
-async function native(source: string) {
+async function native(source: string, far: number) {
   const asset = await createVrmlLoader().load(
       new Response(source),
       "reference.wrl",
@@ -42,7 +42,7 @@ async function native(source: string) {
       bottom: -1,
       top: 1,
       near: 0.1,
-      far: 10,
+      far,
     });
   camera.transform.position.z = 2;
   camera.updateProjectionMatrix();
@@ -68,9 +68,9 @@ async function native(source: string) {
   }
 }
 /** Compare independently loaded r187 and native scenes in the same browser. */
-async function compare(source: string) {
-  const a = reference(source),
-    b = await native(source);
+async function compare(source: string, far = 10) {
+  const a = reference(source, far),
+    b = await native(source, far);
   let red = 0,
     green = 0,
     blue = 0,

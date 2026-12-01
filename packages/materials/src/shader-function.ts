@@ -1,4 +1,5 @@
 import {
+  SHADER_VALUE_COMPONENTS,
   isShaderIntegerType,
   analyzeShaderGraph,
   freezeShaderGraph,
@@ -89,6 +90,63 @@ export class ShaderFunction {
       parameters: Object.freeze(parameters),
       result,
     });
+  }
+
+  /**
+   * Groups functions by argument count and type. Among compatible signatures,
+   * the most exact argument matches win; declaration order breaks ties.
+   * Float vectors can widen or narrow, and matrix parameters require an exact type.
+   */
+  static overload(...functions: readonly ShaderFunction[]) {
+    if (!functions.length)
+      throw new RangeError("ShaderFunction: empty overload set.");
+    return (
+      builder: ShaderGraphBuilder,
+      ...operands: readonly ShaderOperand[]
+    ): ShaderExpression => {
+      const args = operands.map((value) => builder.expression(value));
+      const types = args.map((arg) => builder.typeOf(arg));
+      let best: ShaderFunction | undefined;
+      let bestScore = -1;
+      for (const fn of functions) {
+        if (
+          fn.definition.graph.domain !== builder.domain ||
+          fn.#parameterTypes.length !== args.length
+        )
+          continue;
+        let score = 0;
+        for (const [index, expected] of fn.#parameterTypes.entries()) {
+          const actual = types[index];
+          if (actual === expected) ++score;
+          else if (expected.startsWith("mat") || actual.startsWith("mat")) {
+            score = -1;
+            break;
+          }
+        }
+        if (score > bestScore) {
+          best = fn;
+          bestScore = score;
+        }
+      }
+      if (!best)
+        throw new RangeError(
+          "ShaderFunction: no compatible overload for (" +
+            types.join(", ") +
+            ").",
+        );
+      const selected = best;
+      return selected.call(
+        builder,
+        ...args.map((arg, i) =>
+          convertOverloadArgument(
+            builder,
+            arg,
+            types[i],
+            selected.#parameterTypes[i],
+          ),
+        ),
+      );
+    };
   }
 
   /**
@@ -233,8 +291,18 @@ export class ShaderFunction {
         case "time":
           values[index] = builder.time();
           break;
+        case "arrayElement":
+          values[index] = builder.arrayElement(
+            node.elements.map((id) => values[id]),
+            values[node.index],
+          );
+          break;
         case "compose": {
           const parts = node.parts.map((id) => values[id]);
+          if (node.type === "mat3" || node.type === "mat4") {
+            values[index] = builder.matrixFromColumns(...parts);
+            break;
+          }
           values[index] =
             node.type === "mat2"
               ? builder.mat2(...parts)
@@ -325,4 +393,31 @@ export class ShaderFunction {
     calls.set(key, expression);
     return expression;
   }
+}
+
+/** Applies the scalar and vector conversions of an overloaded function call. */
+function convertOverloadArgument(
+  builder: ShaderGraphBuilder,
+  arg: ShaderExpression,
+  actual: ShaderValueType,
+  expected: ShaderValueType,
+): ShaderExpression {
+  if (actual === expected) return arg;
+  const value = isShaderIntegerType(actual)
+    ? builder.packed(`${actual}ToFloat`, arg)
+    : arg;
+  const from = SHADER_VALUE_COMPONENTS[actual],
+    to = SHADER_VALUE_COMPONENTS[expected];
+  if (from === to) return value;
+  if (from > to) return value.swizzle("xyz".slice(0, to));
+  if (from === 1) {
+    const parts = Array<ShaderExpression>(to).fill(value);
+    return to === 2
+      ? builder.vec2(...parts)
+      : to === 3
+        ? builder.vec3(...parts)
+        : builder.vec4(...parts);
+  }
+  if (to === 3) return builder.vec3(value, 0);
+  return from === 2 ? builder.vec4(value, 0, 1) : builder.vec4(value, 1);
 }

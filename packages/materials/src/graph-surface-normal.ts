@@ -1,3 +1,4 @@
+import { derivativeTangentAxes } from "./shader-tangent-frame.js";
 import { graphTextureUv } from "./graph-texture-uv.js";
 import type { TextureUvTransform } from "./texture-uv-transform.js";
 import type { MaterialOptions } from "./material.js";
@@ -42,18 +43,11 @@ export function graphSurfaceNormal(
     if (options.normalSpace === "object") {
       normal = worldNormal(sampled).multiply(face);
     } else {
-      const dx = position.dFdx(),
-        dy = position.dFdy(),
-        ds = uv.dFdx(),
-        dt = uv.dFdy();
-      const p = dy.cross(normal),
-        q = normal.cross(dx);
-      const tangent = p
-        .multiply(ds.swizzle("x"))
-        .add(q.multiply(dt.swizzle("x")));
-      const bitangent = p
-        .multiply(ds.swizzle("y"))
-        .add(q.multiply(dt.swizzle("y")));
+      const { tangent, bitangent } = derivativeTangentAxes(
+        position,
+        normal,
+        uv,
+      );
       const magnitude = tangent.length().max(bitangent.length()).max(epsilon);
       const scaled = sampled
         .swizzle("xy")

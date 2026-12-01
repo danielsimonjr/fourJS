@@ -653,6 +653,12 @@ function nodeExpression(
       return "select(-1.0, 1.0, frontFacing)";
     case "time":
       return context.timeExpression;
+    case "arrayElement": {
+      const size = node.elements.length;
+      const args = node.elements.map((id) => `n${id}`).join(", ");
+      const at = `clamp(n${node.index}, 0.0, ${size - 1}.0)`;
+      return `array<${WGSL_TYPES[resultType]}, ${size}>(${args})[u32(${at})]`;
+    }
     case "compose":
       return `${WGSL_TYPES[node.type]}(${node.parts
         .map((part) => `n${String(part)}`)
@@ -1113,14 +1119,21 @@ fn matcapUv(position:vec3<f32>, normal:vec3<f32>, eye:vec3<f32>, inWorldSpace:bo
     code += `  output.${name} = ${name};\n`;
   }
   const offset = graph.positionOffset;
-  if (offset !== undefined || analysis.varyingSources.length) {
+  if (
+    graph.clipPosition !== undefined ||
+    offset !== undefined ||
+    analysis.varyingSources.length
+  ) {
     code += emitLocals(graph, context, analysis.offsetReachable, "vertex");
     for (const id of analysis.varyingSources)
       code += `  output.v_value${id} = n${id};\n`;
   }
   const displaced =
     offset === undefined ? "position" : `(position + n${String(offset)})`;
-  code += `  let clip = node.viewProjection * node.model * vec4<f32>(${displaced}, 1.0);\n`;
+  code +=
+    graph.clipPosition !== undefined
+      ? `  let clip = n${graph.clipPosition};\n`
+      : `  let clip = node.viewProjection * node.model * vec4<f32>(${displaced}, 1.0);\n`;
   code +=
     "  // WebGL clip depth [-w, w] onto WebGPU's [0, w]; see wgpu-unlit.ts.\n";
   code += `  output.position = vec4<f32>(clip.x, clip.y, ${forwardClipZ}, clip.w);\n`;

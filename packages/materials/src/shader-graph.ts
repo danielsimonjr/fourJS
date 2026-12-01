@@ -302,6 +302,11 @@ export type ShaderNode =
       readonly type: ShaderValueType;
       readonly source: ShaderNodeId;
     }
+  | {
+      readonly kind: "arrayElement";
+      readonly elements: readonly ShaderNodeId[];
+      readonly index: ShaderNodeId;
+    }
   | { readonly kind: "interpolate"; readonly source: ShaderNodeId }
   | {
       readonly kind: "compose";
@@ -441,6 +446,8 @@ export interface ShaderGraph {
    * no §85 warning is raised when a displacing material sits on a collider.
    */
   readonly positionOffset?: ShaderNodeId;
+  /** Optional homogeneous clip-space vertex output. Mutually exclusive with positionOffset. */
+  readonly clipPosition?: ShaderNodeId;
 }
 
 /** One uniform a compiled shader exposes (§60 "reflection metadata"). */
@@ -672,6 +679,10 @@ export function forEachShaderNodeReference(
       if (node.level !== undefined) visit(node.level);
       if (node.bias !== undefined) visit(node.bias);
       if (node.grad) for (const id of node.grad) visit(id);
+      return;
+    case "arrayElement":
+      visit(node.index);
+      for (const element of node.elements) visit(element);
       return;
     case "compose":
       for (const part of node.parts) {
@@ -1262,11 +1273,35 @@ function analyzeGraph(
         types.push("float");
         break;
       }
-      case "compose": {
-        if (!isVector(node.type) && node.type !== "mat2") {
+      case "arrayElement": {
+        requireReference(node.index, index, "array index");
+        if (
+          types[node.index] !== "float" ||
+          node.elements.length === 0 ||
+          node.elements.length > MAX_SHADER_GRAPH_NODES
+        )
           refuse(
             index,
-            `compose builds vectors; got ${JSON.stringify(node.type)}`,
+            "array access needs a scalar index and a nonempty bounded table",
+          );
+        for (const element of node.elements) {
+          requireReference(element, index, "array element");
+          if (types[element] !== types[node.elements[0]])
+            refuse(index, "array elements require matching types");
+        }
+        types.push(types[node.elements[0]]);
+        break;
+      }
+      case "compose": {
+        if (
+          !isVector(node.type) &&
+          node.type !== "mat2" &&
+          node.type !== "mat3" &&
+          node.type !== "mat4"
+        ) {
+          refuse(
+            index,
+            `compose builds vectors or square matrices; got ${JSON.stringify(node.type)}`,
           );
         }
         const components = SHADER_VALUE_COMPONENTS[node.type];
@@ -1283,6 +1318,11 @@ function analyzeGraph(
               index,
               "mat2 requires four scalar elements or two vec2 columns",
             );
+          if (
+            (node.type === "mat3" && partType !== "vec3") ||
+            (node.type === "mat4" && partType !== "vec4")
+          )
+            refuse(index, `${node.type} needs matching vector columns`);
           if (!isScalarOrVector(partType)) {
             refuse(
               index,
@@ -1556,20 +1596,22 @@ function analyzeGraph(
   if (requireColor && types[color] !== "vec4") {
     refuse(null, `color must be vec4; got ${types[color]}`);
   }
-  const offset = graph.positionOffset;
+  const vertexSlot =
+    graph.clipPosition === undefined ? "positionOffset" : "clipPosition";
+  const offset = graph[vertexSlot];
   if (offset !== undefined) {
-    if (graph.domain === "screen") {
+    if (graph.positionOffset !== undefined && graph.clipPosition !== undefined)
+      refuse(null, "choose one of positionOffset or clipPosition");
+    if (graph.domain === "screen")
       refuse(
         null,
-        'a "screen" graph has no vertices to move; omit positionOffset',
+        `a "screen" graph has no vertices to move; omit ${vertexSlot}`,
       );
-    }
-    if (!Number.isInteger(offset) || offset < 0 || offset >= nodes.length) {
-      refuse(null, `positionOffset must name a node; got ${String(offset)}`);
-    }
-    if (types[offset] !== "vec3") {
-      refuse(null, `positionOffset must be vec3; got ${types[offset]}`);
-    }
+    if (!Number.isInteger(offset) || offset < 0 || offset >= nodes.length)
+      refuse(null, `${vertexSlot} must name a node; got ${String(offset)}`);
+    const expected = vertexSlot === "positionOffset" ? "vec3" : "vec4";
+    if (types[offset] !== expected)
+      refuse(null, `${vertexSlot} must be ${expected}; got ${types[offset]}`);
   }
 
   // Reachability, one back-to-front pass per output: every reference points at
@@ -1612,7 +1654,7 @@ function analyzeGraph(
     ) {
       refuse(
         index,
-        `${node.op} is fragment-stage only and cannot feed positionOffset`,
+        `${node.op} is fragment-stage only and cannot feed ${vertexSlot}`,
       );
     }
     if (
@@ -1623,7 +1665,7 @@ function analyzeGraph(
     ) {
       refuse(
         index,
-        "implicit, biased and gradient texture nodes cannot feed positionOffset (the vertex stage requires an explicit mip level)",
+        `implicit, biased and gradient texture nodes cannot feed ${vertexSlot} (the vertex stage requires an explicit mip level)`,
       );
     }
     if (
@@ -1640,7 +1682,7 @@ function analyzeGraph(
       refuse(
         index,
         `${nodes[index].kind} nodes are fragment-stage only and cannot feed ` +
-          "positionOffset",
+          vertexSlot,
       );
     }
   }
@@ -1894,6 +1936,8 @@ export function freezeShaderGraph(graph: ShaderGraph): ShaderGraph {
   for (const node of graph.nodes) {
     if (node.kind === "constant") {
       Object.freeze(node.value);
+    } else if (node.kind === "arrayElement") {
+      Object.freeze(node.elements);
     } else if (node.kind === "compose") {
       Object.freeze(node.parts);
     } else if (node.kind === "ternary") {
