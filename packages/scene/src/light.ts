@@ -189,6 +189,10 @@ export class DirectionalLightShadow {
   #bias: number;
 
   #normalBias: number;
+  /** Refresh shadow depth on every rendered frame. */
+  autoUpdate: boolean;
+  /** Request one update on the next successful shadow pass. */
+  needsUpdate = false;
   #intensity = 1;
   /** Fraction of the filtered occlusion applied by this light, between zero and one. */
   get intensity(): number {
@@ -229,6 +233,7 @@ export class DirectionalLightShadow {
   constructor(options: DirectionalLightShadowOptions = {}) {
     this.#mapSize = requireMapSize(options.mapSize ?? DEFAULT_SHADOW_MAP_SIZE);
     this.#bias = requireFinite("shadow bias", options.bias ?? DEFAULT_BIAS);
+    this.autoUpdate = options.autoUpdate ?? true;
     this.intensity = options.intensity ?? 1;
     this.#normalBias = requireNonNegative(
       "shadow normalBias",
@@ -421,6 +426,8 @@ export interface DirectionalLightShadowOptions {
   bias?: number;
   /** Initial {@link DirectionalLightShadow.normalBias}. Defaults to `0`. */
   normalBias?: number;
+  /** Whether the renderer refreshes this shadow each frame. Defaults to true. */
+  autoUpdate?: boolean;
   /** Initial shadow strength, defaulting to full occlusion. */
   intensity?: number;
   /** Initial {@link DirectionalLightShadow.extent}. Defaults to `10`. */
@@ -996,6 +1003,8 @@ export interface PunctualLightShadowOptions {
   bias?: number;
   /** Initial {@link PunctualLightShadow.normalBias}. Defaults to `0.02`. */
   normalBias?: number;
+  /** Whether the renderer refreshes this shadow each frame. Defaults to true. */
+  autoUpdate?: boolean;
   /** Initial shadow strength, defaulting to full occlusion. */
   intensity?: number;
   /** Initial {@link PunctualLightShadow.near}. Defaults to `0.1`. */
@@ -1033,6 +1042,10 @@ export class PunctualLightShadow {
   #bias: number;
 
   #normalBias: number;
+  /** Refresh shadow depth on every rendered frame. */
+  autoUpdate: boolean;
+  /** Request one update on the next successful shadow pass. */
+  needsUpdate = false;
   #intensity = 1;
   /** Fraction of the filtered occlusion applied by this light, between zero and one. */
   get intensity(): number {
@@ -1052,6 +1065,7 @@ export class PunctualLightShadow {
       "shadow bias",
       options.bias ?? DEFAULT_PUNCTUAL_BIAS,
     );
+    this.autoUpdate = options.autoUpdate ?? true;
     this.intensity = options.intensity ?? 1;
     this.#normalBias = requireNonNegative(
       "shadow normalBias",

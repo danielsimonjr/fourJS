@@ -47,14 +47,27 @@ async function measure(gpu) {
   scene.add(receiver, blocker);
   const frames = [];
   try {
-    for (const [x, r, g, strength] of [
+    for (const [x, r, g, strength, freeze] of [
       [-0.5, 0, 1],
       [0.5, 0, 1],
       [0.5, 1, 1],
       [0.5, 1, 0],
       [0.5, 1, 1, [0.25, 0.75]],
       [0.5, 1, 1, [0, 0]],
+      [-0.5, 1, 1, [1, 1]],
+      [0.5, 1, 1, null, "primary"],
+      [0.5, 1, 1, null, "refresh"],
+      [-0.5, 1, 1, null, "both"],
     ]) {
+      if (freeze === "primary")
+        for (const cascade of projections[0].lights)
+          cascade.shadow.autoUpdate = false;
+      if (freeze === "refresh")
+        for (const cascade of projections[0].lights)
+          cascade.shadow.needsUpdate = true;
+      if (freeze === "both")
+        for (const cascade of projections[1].lights)
+          cascade.shadow.autoUpdate = false;
       blocker.position.set(x, 0, 1.5);
       if (strength)
         projections.forEach((node, i) => {
@@ -63,6 +76,8 @@ async function measure(gpu) {
         });
       red.value = r;
       green.value = g;
+      // r187 deduplicates updates per camera and animation frame.
+      await new Promise(requestAnimationFrame);
       renderer.render(scene, camera);
       const row = [];
       for (const pixel of [2, 13]) {

@@ -136,8 +136,21 @@ export async function probeExtraSun(backend: "webgl" | "webgpu") {
     primary.shadow.intensity = 0;
     sun.shadow.intensity = 0;
     const zero = await sample();
+    primary.shadow.intensity = sun.shadow.intensity = 1;
+    blocker.position.set(-0.5, 0, 1.5);
+    const baseline = await sample();
+    primary.shadow.autoUpdate = false;
+    blocker.position.set(0.5, 0, 1.5);
+    const frozen = await sample();
+    primary.shadow.needsUpdate = true;
+    const refreshed = await sample();
+    const consumed = !primary.shadow.needsUpdate;
+    sun.shadow.autoUpdate = false;
+    blocker.position.set(-0.5, 0, 1.5);
+    const bothFrozen = await sample();
     primary.intensity = sun.intensity = 0;
     primary.castShadow = sun.castShadow = false;
+    blocker.position.set(0.5, 0, 1.5);
     const punctual = [];
     for (const light of [
       new SpotLight({ outerConeAngle: 1 }),
@@ -159,6 +172,11 @@ export async function probeExtraSun(backend: "webgl" | "webgpu") {
       scene.remove(light);
     }
     return {
+      baseline,
+      frozen,
+      refreshed,
+      consumed,
+      bothFrozen,
       punctual,
       partial,
       zero,

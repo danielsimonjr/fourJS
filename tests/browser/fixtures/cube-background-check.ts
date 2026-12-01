@@ -256,6 +256,10 @@ export function registerCubeBackgroundTest(): void {
       r.primaryOnly,
       r.partial,
       r.zero,
+      r.baseline,
+      r.frozen,
+      r.refreshed,
+      r.bothFrozen,
     ].entries()) {
       for (let side = 0; side < 2; side++)
         for (let ch = 0; ch < 3; ch++)
@@ -264,6 +268,9 @@ export function registerCubeBackgroundTest(): void {
             JSON.stringify(reference),
           ).toBeLessThanOrEqual(2);
     }
+    expect(r.consumed).toBe(true);
+    expect(r.frozen).not.toEqual(r.refreshed);
+    expect(r.refreshed).toEqual(r.bothFrozen);
     for (const [lit, half, blocked] of r.punctual) {
       expect(lit - blocked).toBeGreaterThan(30);
       expect(Math.abs(half - (lit + blocked) / 2)).toBeLessThanOrEqual(2);
