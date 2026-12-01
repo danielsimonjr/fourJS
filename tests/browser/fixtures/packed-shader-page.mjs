@@ -16,7 +16,76 @@ import {
   resolveWorldTransforms,
 } from "@fourjs/scene";
 import * as Three from "three/webgpu";
-import * as tsl from "three/tsl";
+import {
+  float,
+  uint,
+  vec2,
+  vec4,
+  ivec4,
+  uvec4,
+  int,
+  ivec2,
+  ivec3,
+  uvec2,
+  uvec3,
+  vec3,
+  packHalf2x16,
+  packSnorm2x16,
+  packUnorm2x16,
+  packSnorm4x8,
+  packUnorm4x8,
+  pack4xI8,
+  pack4xU8,
+  pack4xI8Clamp,
+  pack4xU8Clamp,
+  unpackHalf2x16,
+  unpackSnorm2x16,
+  unpackUnorm2x16,
+  unpackSnorm4x8,
+  unpackUnorm4x8,
+  unpack4xI8,
+  unpack4xU8,
+  dot4I8Packed,
+  dot4U8Packed,
+  countOneBits,
+  countLeadingZeros,
+  countTrailingZeros,
+} from "three/tsl";
+
+const valueNodes = {
+  uint,
+  vec2,
+  vec4,
+  ivec4,
+  uvec4,
+  int,
+  ivec2,
+  ivec3,
+  uvec2,
+  uvec3,
+  vec3,
+};
+const packedNodes = {
+  packHalf2x16,
+  packSnorm2x16,
+  packUnorm2x16,
+  packSnorm4x8,
+  packUnorm4x8,
+  pack4xI8,
+  pack4xU8,
+  pack4xI8Clamp,
+  pack4xU8Clamp,
+  unpackHalf2x16,
+  unpackSnorm2x16,
+  unpackUnorm2x16,
+  unpackSnorm4x8,
+  unpackUnorm4x8,
+  unpack4xI8,
+  unpack4xU8,
+  dot4I8Packed,
+  dot4U8Packed,
+};
+const countNodes = { countOneBits, countLeadingZeros, countTrailingZeros };
 
 // Each RGBA8 channel carries one complete byte, least significant first.
 // The independent CPU words also detect matching pack/unpack lane permutations.
@@ -153,16 +222,16 @@ window.packedWords = async (gpu, bitcounts = false) => {
     await ref.init();
     native.resize(2, 2);
     const refCases = makeCases({
-      count: (op, x) => tsl[op](x),
+      count: (op, x) => countNodes[op](x),
       floatLanes: (type, value) =>
-        (type.endsWith("int") ? tsl.float : tsl[type.slice(1)])(value),
-      value: (t, v) => tsl[t](...(Array.isArray(v) ? v : [v])),
-      op: (op, ...inputs) => tsl[op](...inputs),
-      float4: (v) => tsl.vec4(v),
+        (type.endsWith("int") ? float : valueNodes[type.slice(1)])(value),
+      value: (t, v) => valueNodes[t](...(Array.isArray(v) ? v : [v])),
+      op: (op, ...inputs) => packedNodes[op](...inputs),
+      float4: (v) => vec4(v),
       add: (x, y) => x.add(y),
-      scalar: (v) => tsl.float(v),
+      scalar: (v) => float(v),
       byte: (x, k) => x.div(k).floor().mod(256),
-      vec4: tsl.vec4,
+      vec4,
     });
     const b = new NodeMaterialBuilder();
     const nativeCases = makeCases({
