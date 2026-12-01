@@ -310,6 +310,7 @@ export {
 export type {
   AddPassOptions,
   CustomRenderPass,
+  RenderGraphEvents,
   RenderGraphIssue,
   RenderGraphIssueCode,
   RenderGraphIssueSeverity,
