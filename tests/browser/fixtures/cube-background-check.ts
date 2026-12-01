@@ -1122,6 +1122,19 @@ export function registerCubeBackgroundTest(): void {
       }
     }
   });
+  test("animated 3D triangle noise matches r187 for signed speed and position", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "shader-mat2-page.ts", "[data-shader-mat2='ready']");
+    const frames = await page.evaluate(
+      (gpu) => window.shaderMat2Probe(gpu, "triangle-noise"),
+      info.project.name === "webgpu",
+    );
+    for (const { actual, expected } of frames) {
+      expect(actual).toEqual(expected);
+      expect(new Set(actual).size).toBeGreaterThan(3);
+    }
+  });
   test("array and volume texel loads address distinct layers and mip slices like r187", async ({
     page,
   }, info) => {
