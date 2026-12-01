@@ -151,7 +151,7 @@ export class ShaderExpression {
   }
 
   /** `this - other`. */
-  subtract(other: ShaderOperand): ShaderExpression {
+  subtract(other: ShaderOperand = 0): ShaderExpression {
     return this.#builder.binary("subtract", this, other);
   }
 
@@ -225,7 +225,7 @@ export class ShaderExpression {
   }
 
   /** Componentwise power, with this expression as the base. */
-  pow(exponent: ShaderOperand): ShaderExpression {
+  pow(exponent: ShaderOperand = 1): ShaderExpression {
     return this.#builder.binary("pow", this, exponent);
   }
 
@@ -277,7 +277,7 @@ export class ShaderExpression {
   }
 
   /** Floor-based modulo, with the sign of a nonzero divisor. */
-  mod(divisor: ShaderOperand): ShaderExpression {
+  mod(divisor: ShaderOperand = 1): ShaderExpression {
     return this.#builder.binary("mod", this, divisor);
   }
 

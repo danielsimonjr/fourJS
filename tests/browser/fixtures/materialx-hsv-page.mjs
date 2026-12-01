@@ -1,6 +1,7 @@
 import { planeGeometry } from "@fourjs/geometry";
 import {
   NodeMaterialBuilder,
+  rotateMaterialXVector,
   shaderHsvToRgb,
   shaderRgbToHsv,
 } from "@fourjs/materials";
@@ -21,6 +22,12 @@ import {
 } from "@fourjs/scene";
 import * as T from "three/webgpu";
 import {
+  mx_subtract,
+  mx_power,
+  mx_invert,
+  mx_modulo,
+  mx_rotate2d,
+  mx_rotate3d,
   mx_hsvtorgb,
   mx_rgbtohsv,
   mx_add,
@@ -146,6 +153,98 @@ const arithmeticCases = [
     inputs: arithmeticInputs,
   },
 ];
+// Quaternion multiplication supplies an independent oracle for the native Rodrigues graph.
+function rotateQuaternion(v, degrees, axis) {
+  const half = (-degrees * Math.PI) / 360,
+    norm = Math.hypot(...axis),
+    q = axis.map((a) => (a * Math.sin(half)) / norm),
+    w = Math.cos(half);
+  const cross = (a, b) => [
+    a[1] * b[2] - a[2] * b[1],
+    a[2] * b[0] - a[0] * b[2],
+    a[0] * b[1] - a[1] * b[0],
+  ];
+  const t = cross(q, v).map((x) => 2 * x),
+    u = cross(q, t);
+  return v.map((x, i) => x + w * t[i] + u[i]);
+}
+const transformCases = [
+  {
+    name: "rotation defaults",
+    graph: (b, v) => rotateMaterialXVector(b, v),
+    reference: (v) => mx_rotate3d(v),
+    evaluate: (v) => v,
+  },
+  {
+    name: "clockwise plane",
+    graph: (b, v) =>
+      b.vec3(rotateMaterialXVector(b, v.swizzle("xy"), v.swizzle("z")), 0),
+    reference: (v) => vec3(mx_rotate2d(v.xy, v.z), 0),
+    evaluate: ([x, y, d]) => rotateQuaternion([x, y, 0], d, [0, 0, 1]),
+  },
+  {
+    name: "unit Y",
+    graph: (b, v) => rotateMaterialXVector(b, v, 90),
+    reference: (v) => mx_rotate3d(v, 90),
+    evaluate: (v) => rotateQuaternion(v, 90, [0, 1, 0]),
+  },
+  {
+    name: "scaled oblique axis",
+    graph: (b, v) => rotateMaterialXVector(b, v, -35, [2, -3, 4]),
+    reference: (v) => mx_rotate3d(v, -35, vec3(2, -3, 4)),
+    evaluate: (v) => rotateQuaternion(v, -35, [2, -3, 4]),
+  },
+  {
+    name: "numeric defaults",
+    graph: (b, v) =>
+      b.vec3(
+        v.subtract().swizzle("x"),
+        v.mod().swizzle("y"),
+        v.abs().pow().swizzle("z"),
+      ),
+    reference: (v) =>
+      vec3(mx_subtract(v).x, mx_modulo(v).y, mx_power(v.abs()).z),
+    evaluate: ([x, y, z]) => [x, y - Math.floor(y), Math.abs(z)],
+  },
+  {
+    name: "signed modulo and power",
+    graph: (b, v) =>
+      b.vec3(
+        v.subtract(0.25).swizzle("x"),
+        v.mod(-1.25).swizzle("y"),
+        v.abs().pow(2).swizzle("z"),
+      ),
+    reference: (v) =>
+      vec3(
+        mx_subtract(v, 0.25).x,
+        mx_modulo(v, -1.25).y,
+        mx_power(v.abs(), 2).z,
+      ),
+    evaluate: ([x, y, z]) => [
+      x - 0.25,
+      y + 1.25 * Math.floor(y / -1.25),
+      z * z,
+    ],
+  },
+  {
+    name: "extended inversion",
+    graph: (b, v) =>
+      b.vec3(
+        b.constant(1).subtract(v.swizzle("x")),
+        b.constant(2).subtract(v.swizzle("y")),
+        b.constant(-1).subtract(v.swizzle("z")),
+      ),
+    reference: (v) => vec3(mx_invert(v).x, mx_invert(v, vec3(0, 2, -1)).yz),
+    evaluate: ([x, y, z]) => [1 - x, 2 - y, -1 - z],
+  },
+].map((test) => ({
+  ...test,
+  inputs: [
+    [1.25, -0.75, 2],
+    [-2.5, 1.75, -1],
+    [0.25, 0.5, 3],
+  ],
+}));
 window.materialXHsvProbe = async (gpu, arithmetic = false) => {
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
@@ -177,7 +276,11 @@ window.materialXHsvProbe = async (gpu, arithmetic = false) => {
     await native.initialize({ canvas: document.createElement("canvas") });
     await reference.init();
     reference.setRenderTarget(rt);
-    for (const test of arithmetic ? arithmeticCases : hsvCases) {
+    for (const test of arithmetic === "transform"
+      ? transformCases
+      : arithmetic
+        ? arithmeticCases
+        : hsvCases) {
       const b = new NodeMaterialBuilder(),
         color = b.uniform("color", "vec3");
       const p = uniform(new T.Vector3());

@@ -8,6 +8,29 @@ import { build } from "vite";
 import { loadProbe } from "./cube-background-check.js";
 
 export function registerTextureUploadTest(): void {
+  test("MaterialX rotations and signed arithmetic match r187 and independent values", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "materialx-hsv-page.mjs",
+      "[data-materialx-hsv='ready']",
+    );
+    const rows = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            materialXHsvProbe(
+              gpu: boolean,
+              mode: "transform",
+            ): Promise<{ difference: number }[]>;
+          }
+        ).materialXHsvProbe(gpu, "transform"),
+      info.project.name === "webgpu",
+    );
+    expect(rows).toHaveLength(21);
+    expect(rows.filter((row) => !(row.difference < 0.002))).toEqual([]);
+  });
   test("MaterialX arithmetic and omitted operands match r187 TSL", async ({
     page,
   }, info) => {
@@ -451,7 +474,7 @@ export function registerTextureUploadTest(): void {
     }
     for (const [engine, pixels] of Object.entries(result.separate))
       expect(pixels, engine).toEqual([24, 144, 0, 255, 76, 24, 0, 255]);
-    const analytic = [214, 61, 169, 255, 66, 184, 220, 255];
+    const analytic = [8, 39, 17, 255, 113, 43, 21, 255];
     for (const [engine, values] of Object.entries(result.sampled)) {
       expect(values, engine).toHaveLength(analytic.length);
       values.forEach((v, i) =>
@@ -484,10 +507,16 @@ export function registerTextureUploadTest(): void {
       "add",
       "multiply",
       "divide",
+      "rotate3d",
+      "extract",
+      "subtract",
+      "modulo",
+      "power",
+      "invert",
     ]);
     expect(rows.map((row) => row.actual[0])).toEqual([
       140, 128, 194, 142, 75, 189, 217, 140, 204, 166, 234, 128, 64, 64, 64,
-      128, 32, 128,
+      128, 32, 128, 204, 64, 64, 64, 64, 191,
     ]);
     expect(rows[5].actual).toEqual([189, 117, 189, 255]);
     expect(rows.slice(6, 9).map((row) => row.actual)).toEqual([

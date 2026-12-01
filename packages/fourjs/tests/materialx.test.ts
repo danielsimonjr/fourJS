@@ -171,6 +171,7 @@ it("builds validated per-fragment graph operations with shared samplers and inde
         "min",
         "max",
         "power",
+        "modulo",
         "crossproduct",
       ].map((op) => [
         op,
@@ -181,6 +182,9 @@ it("builds validated per-fragment graph operations with shared samplers and inde
       ["distance", link("in1", "a"), "emission"],
       ["magnitude", link("in", "a"), "emission"],
       ["normalize", link("in", "a"), "emission_color"],
+      ["rotate3d", link("in", "a"), "emission_color"],
+      ["rotate3d", link("in", "a") + link("axis", "b"), "emission_color"],
+      ["invert", link("in", "a") + link("amount", "b"), "emission_color"],
       [
         "mix",
         link("fg", "a") + link("bg", "b") + link("mix", "a"),

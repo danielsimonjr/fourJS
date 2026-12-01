@@ -222,3 +222,27 @@ export function shaderShapeCircle(
     radiusSquared.smoothstep(one.subtract(width), one.add(width)),
   );
 }
+
+/** Rotates a vector using MaterialX clockwise angles in degrees. For 3D the default axis is +Y. */
+export function rotateMaterialXVector(
+  b: ShaderGraphBuilder,
+  vector: ShaderExpression,
+  degrees: ShaderOperand = 0,
+  axis?: ShaderOperand,
+): ShaderExpression {
+  const angle = b.expression(degrees);
+  if (b.typeOf(angle) !== "float")
+    throw new RangeError("MaterialX rotation requires a scalar angle.");
+  const radians = angle.multiply(-Math.PI / 180);
+  if (b.typeOf(vector) === "vec2" && axis === undefined)
+    return rotatePlane(b, vector, radians);
+  const direction = b.expression(axis ?? [0, 1, 0]);
+  if (b.typeOf(vector) !== "vec3" || b.typeOf(direction) !== "vec3")
+    throw new RangeError("Expected a vec2 or a vec3 with a vec3 axis.");
+  const n = direction.normalize(),
+    c = radians.cos();
+  return vector
+    .multiply(c)
+    .add(n.cross(vector).multiply(radians.sin()))
+    .add(n.multiply(n.dot(vector)).multiply(b.constant(1).subtract(c)));
+}

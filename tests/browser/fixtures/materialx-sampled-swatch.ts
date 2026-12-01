@@ -57,8 +57,15 @@ export async function sampledSwatch(
     <rgbtohsv name="hsv" type="color3"><input name="in" type="color3" nodename="blend"/></rgbtohsv>
     <hsvtorgb name="rgb" type="color3"><input name="in" type="color3" nodename="hsv"/></hsvtorgb>
     <divide name="identity" type="color3"><input name="in1" type="color3" nodename="rgb"/></divide>
-    <output name="out" type="color3" nodename="identity"/></nodegraph>
-    <surface_unlit name="ink" type="surfaceshader"><input name="emission_color" type="color3" nodegraph="G" output="out"/></surface_unlit>
+    <modulo name="wrapped" type="color3"><input name="in1" type="color3" nodename="identity"/><input name="in2" type="float" value="2"/></modulo>
+    <invert name="negative" type="color3"><input name="in" type="color3" nodename="wrapped"/></invert>
+    <separate3 name="channels" type="multioutput"><input name="in" type="color3" nodename="a"/></separate3>
+    <combine2 name="rg" type="vector2"><input name="in1" type="float" nodename="channels" output="outr"/><input name="in2" type="float" nodename="channels" output="outg"/></combine2>
+    <rotate2d name="rotated" type="vector2"><input name="in" type="vector2" nodename="rg"/><input name="amount" type="float" value="90"/></rotate2d>
+    <extract name="gain" type="float"><input name="in" type="vector2" nodename="rotated"/><input name="index" type="integer" value="0"/></extract>
+    <output name="energy" type="float" nodename="gain"/>
+    <output name="out" type="color3" nodename="negative"/></nodegraph>
+    <surface_unlit name="ink" type="surfaceshader"><input name="emission" type="float" nodegraph="G" output="energy"/><input name="emission_color" type="color3" nodegraph="G" output="out"/></surface_unlit>
     <surfacematerial name="swatch" type="material"><input name="surfaceshader" type="surfaceshader" nodename="ink"/></surfacematerial></materialx>`;
   const native = await createMaterialXLoader().load(
     new Response(xml),

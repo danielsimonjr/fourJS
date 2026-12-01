@@ -266,6 +266,7 @@ export {
   type DepthSafeShaderUvOptions,
   rotateShaderUv,
   rotateShaderPosition,
+  rotateMaterialXVector,
   spherizeShaderUv,
   shaderCoordinateRandom,
   spriteSheetShaderUv,

@@ -212,6 +212,16 @@ it("evaluates connected vector geometry and scalar or per-channel mix weights", 
       '<divide name="result" type="vector2"><input name="in1" value="2,-3"/></divide>',
       [2, -3],
     ],
+    ['<rotate2d name="result" type="vector2"/>', [0, 0]],
+    [
+      '<rotate3d name="result" type="vector3"><input name="in" value="1,2,3"/></rotate3d>',
+      [1, 2, 3],
+    ],
+    ['<invert name="result" type="float"/>', [1]],
+    [
+      '<modulo name="result" type="float"><input name="in1" value="-.25"/></modulo>',
+      [0.75],
+    ],
     ['<normalize name="result" type="vector4"/>', [0, 0, 0, 0]],
   ];
   for (const [nodes, expected] of cases) {
@@ -231,6 +241,10 @@ it("validates vector ranks, mix weights and dynamic image connections", async ()
     '<mix name="result" type="vector3"><input name="mix" value="1,0"/></mix>',
     '<mix name="result" type="float"><input name="bg" value="1,2"/></mix>',
     '<mix name="result" type="matrix33"/>',
+    '<rotate2d name="result" type="vector3"/>',
+    '<rotate2d name="result" type="vector2"><input name="amount" value="1,2"/></rotate2d>',
+    '<rotate3d name="result" type="vector3"><input name="axis" value="0,0,0"/></rotate3d>',
+    '<rotate3d name="result" type="vector3"><input name="axis" value="1,0"/></rotate3d>',
     '<rgbtohsv name="result" type="float"/>',
     '<hsvtorgb name="result"><input name="in" value="1,1"/></hsvtorgb>',
   ])

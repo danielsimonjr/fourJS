@@ -66,7 +66,11 @@ export { OBB } from "./obb.js";
 export { Ray } from "./ray.js";
 export { rayBoxParameter } from "./ray-box.js";
 export { Rectangle2 } from "./rectangle2.js";
-export { ScalarColorMap, type ScalarColorPalette, type ScalarColorStop } from "./scalar-color-map.js";
+export {
+  ScalarColorMap,
+  type ScalarColorPalette,
+  type ScalarColorStop,
+} from "./scalar-color-map.js";
 export { Spherical } from "./spherical.js";
 export { SphericalHarmonics3 } from "./spherical-harmonics3.js";
 export { Vector2 } from "./vector2.js";

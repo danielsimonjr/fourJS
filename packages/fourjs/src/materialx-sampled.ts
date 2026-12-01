@@ -7,6 +7,7 @@ import {
   NodeMaterialBuilder,
   shaderHsvToRgb,
   shaderRgbToHsv,
+  rotateMaterialXVector,
   type MaterialTexture,
   type ShaderExpression,
 } from "@fourjs/materials";
@@ -111,6 +112,10 @@ export function sampledMaterialXSurface(
         const args = expr.inputs.map((v) => evaluate(v, slot));
         const [a, b] = args;
         switch (expr.operator) {
+          case "rotate2d":
+          case "rotate3d":
+            result = rotateMaterialXVector(builder, a, b, args[2]);
+            break;
           case "rgbtohsv":
             result = shaderRgbToHsv(builder, a);
             break;
@@ -149,6 +154,9 @@ export function sampledMaterialXSurface(
                 : value,
             );
             if (expr.operator === "mix") result = first.mix(second, weight);
+            else if (expr.operator === "invert")
+              result = second.subtract(first);
+            else if (expr.operator === "modulo") result = first.mod(second);
             else if (expr.operator === "power") result = first.pow(second);
             else result = first[expr.operator](second);
           }

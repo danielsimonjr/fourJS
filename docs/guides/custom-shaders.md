@@ -318,6 +318,9 @@ frequency. Negative coordinates repeat with the same half-unit boundaries.
 
 ## MaterialX arithmetic and color
 
+The [MaterialX shader inventory](materialx-shader-functions.md) maps all 49
+public r187 MaterialX functions to comparison evidence or open questions.
+
 For floating-point scalar and vector expressions, `add()`, `multiply()` and
 `divide()` accept the same optional second operand as MaterialX TSL. Addition
 defaults to zero, multiplication and division to one. Typed MaterialX file

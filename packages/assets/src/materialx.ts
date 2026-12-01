@@ -34,6 +34,8 @@ const operations = new Map<string, (a: number, b: number) => number>([
   ["subtract", (a, b) => a - b],
   ["multiply", (a, b) => a * b],
   ["divide", (a, b) => a / b],
+  ["modulo", (a, b) => a - b * Math.floor(a / b)],
+  ["invert", (a, b) => b - a],
   ["min", Math.min],
   ["max", Math.max],
   ["power", Math.pow],
@@ -222,11 +224,21 @@ export function createMaterialXLoader(
             else {
               const op = operations.get(node.kind);
               if (!op) reject("Unsupported MaterialX node " + node.kind + ".");
-              let a = read("in1"),
-                b = read("in2");
+              const first = node.kind === "invert" ? "in" : "in1",
+                second = node.kind === "invert" ? "amount" : "in2";
+              let a = read(first),
+                b = read(second);
               if (
                 (!a || !b) &&
-                ["add", "multiply", "divide"].includes(node.kind)
+                [
+                  "add",
+                  "subtract",
+                  "multiply",
+                  "divide",
+                  "modulo",
+                  "power",
+                  "invert",
+                ].includes(node.kind)
               ) {
                 // Numeric node definitions use zero for in1 and the arithmetic identity for in2.
                 const type = node.attrs.type;
@@ -237,11 +249,13 @@ export function createMaterialXLoader(
                 if (width) {
                   if (!a) {
                     a = Array<number>(width).fill(0);
-                    sources.set("in1", { value: a });
+                    sources.set(first, { value: a });
                   }
                   if (!b) {
-                    b = [node.kind === "add" ? 0 : 1];
-                    sources.set("in2", { value: b });
+                    b = [
+                      node.kind === "add" || node.kind === "subtract" ? 0 : 1,
+                    ];
+                    sources.set(second, { value: b });
                   }
                 }
               }
