@@ -271,7 +271,9 @@ it("reassembles active instance matrices and linear tints with shared outer geom
     batch = new THREE.InstancedMesh(g, m, 2);
   batch.setMatrixAt(0, new THREE.Matrix4().makeTranslation(3, 2, 1));
   batch.setColorAt(1, new THREE.Color(0.25, 0.5, 1));
-  src.add(batch, new THREE.Mesh(g, m));
+  const enclosing = new THREE.Group();
+  enclosing.renderOrder = 4;
+  src.add(enclosing.add(batch, new THREE.Mesh(g, m)));
   const asset = parseThreeObject(src.toJSON()),
     group = asset.nodes.get(batch.uuid)!;
   group.children[1].transform.setLocalMatrix(
@@ -279,7 +281,10 @@ it("reassembles active instance matrices and linear tints with shared outer geom
   );
   const wire = writeThreeObject(asset.root),
     out = new THREE.ObjectLoader().parse(JSON.parse(JSON.stringify(wire)));
-  const [instances, other] = out.children as [THREE.InstancedMesh, THREE.Mesh];
+  const [instances, other] = out.children[0].children as [
+    THREE.InstancedMesh,
+    THREE.Mesh,
+  ];
   expect(instances.isInstancedMesh).toBe(true);
   expect(instances.count).toBe(2);
   expect(instances.geometry).toBe(other.geometry);
@@ -291,9 +296,16 @@ it("reassembles active instance matrices and linear tints with shared outer geom
   expect(color.toArray()).toEqual([0.25, 0.5, 1]);
   expect(matrix.elements.slice(12, 15)).toEqual([-3, 4, 5]);
   group.children[0].visible = false;
-  expect(
-    new THREE.ObjectLoader().parse(writeThreeObject(asset.root)).children[0]
-      .type,
-  ).toBe("Group");
+  const restoredGroup = new THREE.ObjectLoader().parse(
+    writeThreeObject(asset.root),
+  ).children[0];
+  const expanded = restoredGroup.children[0];
+  // An expanded instance batch inherits its parent order in the original renderer.
+  expect(restoredGroup.renderOrder).toBe(4);
+  expect(expanded.type).toBe("Object3D");
+  expect(expanded.children.map((child) => child.visible)).toEqual([
+    false,
+    true,
+  ]);
   asset.dispose();
 });
