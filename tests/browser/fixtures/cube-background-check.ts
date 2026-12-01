@@ -231,6 +231,29 @@ export function registerCubeBackgroundTest(): void {
       expect(r.miss).toEqual(r.raw);
     }
   });
+  test("rectangular spotlight footprints match r187 ProjectorLight across lens aspects", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "projector-page.mjs", "[data-projector=ready]");
+    const frames = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            projectorProbe(
+              gpu: boolean,
+            ): Promise<{ native: number[]; reference: number[] }[]>;
+          }
+        ).projectorProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    for (const frame of frames)
+      for (let i = 0; i < frame.native.length; i++)
+        expect(
+          Math.abs(frame.native[i] - frame.reference[i]),
+          JSON.stringify(frames),
+        ).toBeLessThanOrEqual(3);
+    expect(frames[1].native[2]).toBeGreaterThan(frames[2].native[2] + 30);
+  });
   test("secondary directional shadows track occluders and preserve the primary light", async ({
     page,
   }, info) => {

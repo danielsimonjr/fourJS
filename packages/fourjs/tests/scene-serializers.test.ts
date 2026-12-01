@@ -1875,6 +1875,7 @@ describe("registerRenderSerializers — defensive reads", () => {
     spot.shadow.intensity = 0;
     lamp.decay = 0;
     spot.decay = 1.25;
+    spot.projector = true;
     setSpotShadowProjection(spot, 0.65, 1.75);
     const copy = <T>(node: DirectionalLight | PointLight | SpotLight): T =>
       io.read.nodeFactory({
@@ -1900,6 +1901,7 @@ describe("registerRenderSerializers — defensive reads", () => {
     ]).toEqual([3, 0.8, 60]);
     expect(rLamp.decay).toBe(0);
     expect(rSpot.decay).toBe(1.25);
+    expect(rSpot.projector).toBe(true);
     expect(rSpot.shadowProjection).toEqual(spot.shadowProjection);
     expect(rLamp.castShadow).toBe(true);
     expect([

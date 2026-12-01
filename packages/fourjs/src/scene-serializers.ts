@@ -2003,6 +2003,7 @@ export function registerRenderSerializers(
             intensity: light.intensity,
             range: light.range,
             ...(light.decay === undefined ? {} : { decay: light.decay }),
+            ...(light.projector ? { projector: true } : {}),
             ...(light.iesMap
               ? {
                   iesMap: resourceKeyJson(
@@ -2333,6 +2334,7 @@ export function registerRenderSerializers(
           const castShadow = readBoolean(data.castShadow);
           const decay = readFinite(data.decay);
           const light = new SpotLight({
+            projector: data.projector === true,
             ...(typeof data.iesMap === "string"
               ? {
                   iesMap: resolveResource(document, "iesMap", options.textures),
