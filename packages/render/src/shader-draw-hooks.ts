@@ -10,6 +10,8 @@ import {
 
 /** The live scene, view and pooled render item for this invocation. Read the item during the callback. */
 export interface ShaderDrawContext {
+  /** Identifies this render call across its materials, objects and viewports. */
+  readonly frameId: number;
   readonly renderer: Renderer;
   readonly scene: Node;
   readonly view: Viewport;
@@ -73,11 +75,14 @@ export function beginShaderDrawUpdates(
   return createUpdates?.(renderer, scene);
 }
 
+let nextDrawFrame = 0;
+
 /**
  * Track the first draw of each registered material for one render call.
  * @internal
  */
 class ShaderDrawUpdates {
+  readonly #frameId = ++nextDrawFrame;
   readonly #lastView = new Map<NodeMaterial, number>();
   constructor(
     private readonly renderer: Renderer,
@@ -97,6 +102,7 @@ class ShaderDrawUpdates {
     this.#lastView.set(item.material, viewIndex);
     const pose = item.worldMatrix;
     const context: ShaderDrawContext = {
+      frameId: this.#frameId,
       renderer: this.renderer,
       scene: this.scene,
       view,
