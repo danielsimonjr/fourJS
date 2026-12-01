@@ -93,7 +93,7 @@ async function meshPositionFrames(
     scene.add(camera);
     rs.add(tc);
     const view = createFullscreenViewport(camera);
-    for (const [name, key, reference] of [
+    for (const [name, key, reference, override] of [
       ["positionGeometry", "geometry", positionGeometry],
       ["positionLocal", "local", positionLocal],
       ["positionPrevious", "previous", positionPrevious],
@@ -102,14 +102,28 @@ async function meshPositionFrames(
       ["positionWorldDirection", "worldDirection", positionWorldDirection],
       ["positionViewDirection", "viewDirection", positionViewDirection],
       ["clipSpace", "clip", clipSpace],
-      ["modelViewProjection", "clip", modelViewProjection],
+      ["modelViewProjection", "projected", modelViewProjection],
+      ["overrideClip", "clip", clipSpace, true],
+      ["overrideProjected", "projected", modelViewProjection, true],
+      ["overrideView", "view", positionView, true],
+      ["overrideDirection", "viewDirection", positionViewDirection, true],
     ]) {
       const b = new NodeMaterialBuilder(),
         rm = new T.MeshBasicNodeMaterial();
       const offset = [0.17, -0.3, 0.12],
         old = [-0.13, 0.19, -0.23];
-      b.output.positionOffset = b.constant(offset);
-      const authoredPrevious = !orthographic;
+      if (override) {
+        const coord = b.attribute("position");
+        b.output.clipPosition = b.vec4(
+          coord.swizzle("xy").multiply(0.75),
+          0.4,
+          1.2,
+        );
+        rm.vertexNode = vec4(positionGeometry.xy.mul(0.75), 0.4, 1.2);
+      } else {
+        b.output.positionOffset = b.constant(offset);
+      }
+      const authoredPrevious = !orthographic && !override;
       const points = shaderMeshPositions(b, {
         modelView: b.uniform("toView", "mat4"),
         projection: b.uniform("toClip", "mat4"),
@@ -119,18 +133,21 @@ async function meshPositionFrames(
           previous: b.attribute("position").add(old),
         }),
       });
-      rm.positionNode = Fn(() => {
-        if (authoredPrevious)
-          positionPrevious.assign(positionGeometry.add(vec3(...old)));
-        return positionGeometry.add(vec3(...offset));
-      })();
+      if (!override)
+        rm.positionNode = Fn(() => {
+          if (authoredPrevious)
+            positionPrevious.assign(positionGeometry.add(vec3(...old)));
+          return positionGeometry.add(vec3(...offset));
+        })();
       const color = points[key],
         xyz =
-          key === "clip"
+          key === "clip" || key === "projected"
             ? color.swizzle("xyz").add(color.swizzle("w").multiply(0.21))
             : color;
       const rxyz =
-        key === "clip" ? reference.xyz.add(reference.w.mul(0.21)) : reference;
+        key === "clip" || key === "projected"
+          ? reference.xyz.add(reference.w.mul(0.21))
+          : reference;
       b.output.color = b.vec4(xyz.multiply(0.087).add(0.413), 1);
       rm.fragmentNode = vec4(rxyz.mul(0.087).add(0.413), 1);
       const m = b.build(),

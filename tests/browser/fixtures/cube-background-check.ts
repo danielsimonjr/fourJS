@@ -78,7 +78,8 @@ export function registerCubeBackgroundTest(): void {
       ).toEqual(frame.expected);
       expect(frame.expected[0]).toBeGreaterThan(0);
     }
-    expect(new Set(frames.map((f) => f.name)).size).toBe(27);
+    expect(frames).toHaveLength(106);
+    expect(new Set(frames.map((f) => f.name)).size).toBe(31);
     for (const pose of [0, 1]) {
       const values = Object.fromEntries(
         frames
@@ -98,6 +99,8 @@ export function registerCubeBackgroundTest(): void {
         );
       }
       expect(values.clipSpace).toEqual(values.modelViewProjection);
+      expect(values.overrideClip).not.toEqual(values.overrideProjected);
+      expect(values.overrideView).not.toEqual(values.positionView);
     }
     for (const marker of [
       "modelPosition",

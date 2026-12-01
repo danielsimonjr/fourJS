@@ -27,7 +27,16 @@ export function shaderMeshPositions(
   const vertex = b.vec4(local, 1);
   const worldMatrix = b.modelMatrix();
   const viewVertex = inputs.modelView.multiply(vertex);
-  const view = b.interpolate(viewVertex.swizzle("xyz"));
+  const viewPosition = b.interpolate(viewVertex.swizzle("xyz"));
+  const projected = b.interpolate(inputs.projection.multiply(viewVertex));
+  const override = b.output.clipPosition;
+  const clip = override ? b.interpolate(override) : projected;
+  const reconstructed = override
+    ? inputs.projection.inverse().multiply(clip)
+    : null;
+  const view = reconstructed
+    ? reconstructed.swizzle("xyz").divide(reconstructed.swizzle("w"))
+    : viewPosition;
   const direction = worldMatrix
     .multiply(b.vec4(local, 0))
     .swizzle("xyz")
@@ -38,10 +47,11 @@ export function shaderMeshPositions(
     previous: b.interpolate(inputs.previous ?? geometry),
     world: b.interpolate(worldMatrix.multiply(vertex).swizzle("xyz")),
     view,
-    clip: b.interpolate(inputs.projection.multiply(viewVertex)),
+    clip,
+    projected,
     worldDirection: b.interpolate(direction).normalize(),
     viewDirection: b
       .expression(inputs.orthographic)
-      .choose([0, 0, 1], view.negate().normalize()),
+      .choose([0, 0, 1], viewPosition.negate().normalize()),
   };
 }
