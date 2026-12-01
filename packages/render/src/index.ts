@@ -640,6 +640,7 @@ export {
 
 export {
   BatchedMesh,
+  shaderBatchInputs,
   type BatchedMeshOptions,
   type BatchSortMode,
 } from "./batched-mesh.js";
