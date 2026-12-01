@@ -95,7 +95,7 @@ window.attributePropertiesProbe = async (gpu, references = false) => {
     refMaterial.fragmentNode = refMode
       .equal(1)
       .select(
-        vertexColor(1),
+        new THREE.VertexColorNode(1),
         refMode.equal(2).select(vertexColor(2), vertexColor()),
       );
     try {
@@ -231,7 +231,16 @@ window.attributePropertiesProbe = async (gpu, references = false) => {
         const refField = matrix
           ? referenceBuffer
           : new THREE.InterleavedBufferAttribute(referenceBuffer, size, offset);
-        const refInput = factory(refField, shape, stride, offset);
+        const refInput =
+          shape === "vec3"
+            ? new THREE.BufferAttributeNode(refField, shape, stride, offset)
+                .setUsage(
+                  name.toLowerCase().includes("dynamic")
+                    ? THREE.DynamicDrawUsage
+                    : THREE.StaticDrawUsage,
+                )
+                .setInstanced(instanced)
+            : factory(refField, shape, stride, offset);
         let referenceOffset;
         if (instanced) {
           const shifts = new Float32Array([-0.5, 0, 0, 0.5, 0, 0]),
