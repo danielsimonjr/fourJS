@@ -97,7 +97,7 @@ function length(p: Point): number {
  * vertices' normals say it should, every normal is unit length, and every uv is
  * inside `[0, 1]` with one pair per vertex.
  *
- * Degenerate triangles — a sphere's poles, a cone's apex ring — are skipped for
+ * Degenerate triangles from collapsed profile rings are skipped for
  * the winding check and counted, because a zero-area face has no normal to
  * compare; the returned count is asserted per primitive so a builder cannot
  * quietly degenerate a face that should have had area.
