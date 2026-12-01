@@ -1,12 +1,11 @@
 import { FourError } from "@fourjs/core";
 import type { Curve, Polyline, RhinoModule } from "rhino3dm";
-import type { RhinoPrimitive } from "./rhino.js";
 
 /** Converts OpenNURBS model curves into indexed line segments in file coordinates. */
-export function readCurvePrimitives(
+export function visitRhinoCurveSegments(
   codec: RhinoModule,
   curve: Curve,
-  target: RhinoPrimitive[],
+  visit: (positions: Float32Array, indices: Uint32Array) => void,
   reserve: (bytes: number) => void,
   release: (handle: object) => void,
 ): void {
@@ -28,7 +27,7 @@ export function readCurvePrimitives(
         indices[(n - 1) * 2 + 1] = n;
       }
     }
-    target.push({ mode: "lines", positions, indices });
+    visit(positions, indices);
   }
   function sample(c: Curve) {
     if (c instanceof codec.LineCurve) {

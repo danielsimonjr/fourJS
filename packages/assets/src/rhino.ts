@@ -1,7 +1,7 @@
 import { readBoundedBytes } from "./bounded-body.js";
 import type { Mesh, PointCloud, RhinoModule } from "rhino3dm";
 import { FourError } from "@fourjs/core";
-import { readCurvePrimitives } from "./rhino-curves.js";
+import { visitRhinoCurveSegments } from "./rhino-curves.js";
 import type { AssetLoader } from "./asset-manager.js";
 import {
   linearMeshChannel,
@@ -211,8 +211,13 @@ export function createRhinoLoader(
                         instance = { definitionId: g.parentIdefId, transform };
                       }
                     } else if (g instanceof codec.Curve) {
-                      readCurvePrimitives(codec, g, parts, reserve, (handle) =>
-                        baseHandle.delete.call(handle),
+                      visitRhinoCurveSegments(
+                        codec,
+                        g,
+                        (positions, indices) =>
+                          parts.push({ mode: "lines", positions, indices }),
+                        reserve,
+                        (handle) => baseHandle.delete.call(handle),
                       );
                     } else if (
                       g instanceof codec.Mesh ||
