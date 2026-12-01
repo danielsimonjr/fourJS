@@ -63,7 +63,7 @@
  */
 
 import type { Unsubscribe } from "@fourjs/core";
-import { Vector3, type DepthRange } from "@fourjs/math";
+import { Quaternion, Vector3, type DepthRange } from "@fourjs/math";
 import { resolveWorldTransform, type Camera, type Node } from "@fourjs/scene";
 
 import { createPickRay } from "./pick.js";
@@ -105,6 +105,12 @@ export interface DragManagerOptions {
    * documentation.
    */
   onDrag: DragListener;
+  /** Receives an incremental rotation for premultiplication into the object's rotation. The quaternion is reused. */
+  onRotate?: (node: Node, delta: Quaternion, event: ScenePointerEvent) => void;
+  /** Radians per unit of normalized pointer travel. Defaults to one. */
+  rotateSpeed?: number;
+  /** Select a gesture on press. With onRotate, secondary mouse or pen presses rotate by default. */
+  rotateWhen?: (event: ScenePointerEvent) => boolean;
   /** Called when a drag begins, before any {@link DragManagerOptions.onDrag}. */
   onDragStart?: (node: Node, event: ScenePointerEvent) => void;
   /**
@@ -124,6 +130,7 @@ interface DragState {
   ndcY: number;
   /** Perspective depth factor, `depth / near`; `1` for an orthographic camera. */
   readonly scale: number;
+  readonly axes?: { up: Vector3; right: Vector3 };
 }
 
 /** Scratch for the two near-plane unprojections and their difference. */
@@ -131,6 +138,8 @@ const originNow = new Vector3();
 const originPrevious = new Vector3();
 const direction = new Vector3();
 const worldDelta = new Vector3();
+const dragYaw = new Quaternion(),
+  dragPitch = new Quaternion();
 const cameraForward = new Vector3();
 const cameraPosition = new Vector3();
 const toGrabPoint = new Vector3();
@@ -144,6 +153,10 @@ const toGrabPoint = new Vector3();
  */
 export class DragManager {
   readonly #pointerInput: PointerInput;
+  readonly #rotation: Pick<
+    DragManagerOptions,
+    "onRotate" | "rotateSpeed" | "rotateWhen"
+  >;
   readonly #camera: Camera | undefined;
   readonly #depthRange: DepthRange | undefined;
   readonly #onDrag: DragListener;
@@ -159,6 +172,7 @@ export class DragManager {
 
   constructor(options: DragManagerOptions) {
     this.#pointerInput = options.pointerInput;
+    this.#rotation = options;
     this.#camera = options.camera;
     this.#depthRange = options.depthRange;
     this.#onDrag = options.onDrag;
@@ -277,7 +291,21 @@ export class DragManager {
       return;
     }
     const camera = this.#camera ?? this.#pointerInput.camera;
+    const rotate =
+      this.#rotation.onRotate &&
+      (this.#rotation.rotateWhen?.(event) ??
+        (event.button === 2 && event.pointerType !== "touch"));
     this.#drags.set(event.pointerId, {
+      axes: rotate
+        ? {
+            up: new Vector3(0, 1, 0)
+              .applyQuaternion(camera.rotation)
+              .normalize(),
+            right: new Vector3(1, 0, 0)
+              .applyQuaternion(camera.rotation)
+              .normalize(),
+          }
+        : undefined,
       node,
       ndcX: event.ndcX,
       ndcY: event.ndcY,
@@ -292,6 +320,18 @@ export class DragManager {
   #move(node: Node, event: ScenePointerEvent): void {
     const state = this.#drags.get(event.pointerId);
     if (state === undefined || state.node !== node) {
+      return;
+    }
+    if (state.axes) {
+      const speed = this.#rotation.rotateSpeed ?? 1;
+      const yaw = (event.ndcX - state.ndcX) * speed,
+        pitch = (state.ndcY - event.ndcY) * speed;
+      state.ndcX = event.ndcX;
+      state.ndcY = event.ndcY;
+      dragPitch
+        .setFromAxisAngle(state.axes.right, pitch)
+        .multiply(dragYaw.setFromAxisAngle(state.axes.up, yaw));
+      this.#rotation.onRotate!(node, dragPitch, event);
       return;
     }
     const camera = this.#camera ?? this.#pointerInput.camera;

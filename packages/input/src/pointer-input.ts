@@ -164,6 +164,8 @@ export interface SurfacePointerEvent {
    * predates this field — stays valid.
    */
   readonly pointerType?: string;
+  /** Changed pointer button, using DOM button numbering when supplied. */
+  readonly button?: number;
 }
 
 /**
@@ -684,6 +686,7 @@ export class PointerInput {
     if (state.captured !== null) {
       return {
         pointerId: event.pointerId,
+        button: event.button,
         pointerType,
         ndcX,
         ndcY,
@@ -706,6 +709,7 @@ export class PointerInput {
       pick(this.camera, ndcX, ndcY, [mapped], hits, this.#depthRange);
       return {
         pointerId: event.pointerId,
+        button: event.button,
         pointerType,
         ndcX,
         ndcY,
@@ -718,6 +722,7 @@ export class PointerInput {
     pick(this.camera, ndcX, ndcY, pickables, hits, this.#depthRange);
     return {
       pointerId: event.pointerId,
+      button: event.button,
       pointerType,
       ndcX,
       ndcY,
@@ -779,6 +784,7 @@ export class PointerInput {
     state.ending = true;
     this.#updateHover(state, {
       pointerId: resolved.pointerId,
+      button: resolved.button,
       pointerType: resolved.pointerType,
       ndcX: resolved.ndcX,
       ndcY: resolved.ndcY,
@@ -809,6 +815,7 @@ export class PointerInput {
     if (state.captured !== null) {
       return {
         pointerId: event.pointerId,
+        button: event.button,
         pointerType,
         ndcX: ndc[0],
         ndcY: ndc[1],
@@ -827,6 +834,7 @@ export class PointerInput {
     );
     return {
       pointerId: event.pointerId,
+      button: event.button,
       pointerType,
       ndcX: ndc[0],
       ndcY: ndc[1],
@@ -857,6 +865,7 @@ export class PointerInput {
         new ScenePointerEvent({
           type: "pointerleave",
           pointerId: resolved.pointerId,
+          button: resolved.button,
           pointerType: resolved.pointerType,
           ndcX: resolved.ndcX,
           ndcY: resolved.ndcY,
@@ -917,6 +926,7 @@ interface Resolution {
   readonly pointerId: number;
   /** The device, once narrowed; `undefined` when the source did not say. */
   readonly pointerType: PointerDeviceType | undefined;
+  readonly button?: number;
   readonly ndcX: number;
   readonly ndcY: number;
   readonly target: Node | null;
@@ -929,6 +939,7 @@ function copySurfaceEvent(event: SurfacePointerEvent): SurfacePointerEvent {
     clientX: event.clientX,
     clientY: event.clientY,
     pointerId: event.pointerId,
+    button: event.button,
     pointerType: event.pointerType,
   };
 }
@@ -980,6 +991,7 @@ function createEvent(
   const init = {
     type,
     pointerId: resolved.pointerId,
+    button: resolved.button,
     ndcX: resolved.ndcX,
     ndcY: resolved.ndcY,
     target: resolved.target,

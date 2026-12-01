@@ -91,3 +91,9 @@ Pass `createMeshPickable(mesh, optionalStaticIndex)` to `pick` or `PointerInput`
 Use `new SelectionHelper(canvas, "selection-box", rect => updateSelection(selectRectangle(camera, rect, candidates)))` to show a pointer-transparent drag rectangle over a canvas. Style its border and background through the supplied CSS class. Cancelled gestures, disabled helpers, and disposal release the active selection without calling the callback.
 
 The `fourJS` facade also provides `SelectionBox(camera, root, deep?)` to traverse native scene meshes, lines, points, and individual instances. Its `instances` and `batches` maps retain authored indices and sparse handles. The `deep` limit measures forward camera-space depth for perspective views. All projection modes respect the near and far clip planes; r187 can include geometry beyond its far plane.
+
+To rotate a draggable node with the secondary mouse button, provide
+`onRotate: (node, delta) => node.rotation.premultiply(delta)` alongside
+`onDrag`. Each incremental rotation uses the camera's up and right axes
+at the start of the gesture. Set `rotateSpeed` to adjust sensitivity or
+`rotateWhen(event)` to select a different button or pointing device.

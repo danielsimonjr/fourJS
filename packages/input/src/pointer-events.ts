@@ -168,6 +168,8 @@ export interface ScenePointerEventInit {
    * {@link ScenePointerEvent.pointerType}.
    */
   readonly pointerType?: PointerDeviceType;
+  /** Changed pointer button when reported by the source. */
+  readonly button?: number;
   /** Horizontal normalized device coordinate, `[-1, 1]`, +X right (§7a). */
   readonly ndcX: number;
   /** Vertical normalized device coordinate, `[-1, 1]`, **+Y up** (§7a). */
@@ -216,6 +218,8 @@ export class ScenePointerEvent extends SceneInputEvent {
    * exist and a mouse has not (see `PointerInput`).
    */
   readonly pointerType?: PointerDeviceType;
+  /** Changed pointer button when reported by the source. */
+  readonly button?: number;
 
   /** Horizontal normalized device coordinate, `[-1, 1]`, +X right (§7a). */
   readonly ndcX: number;
@@ -239,6 +243,7 @@ export class ScenePointerEvent extends SceneInputEvent {
     super(init.target);
     this.type = init.type;
     this.pointerId = init.pointerId;
+    this.button = init.button;
     this.ndcX = init.ndcX;
     this.ndcY = init.ndcY;
     if (init.pointerType !== undefined) {
