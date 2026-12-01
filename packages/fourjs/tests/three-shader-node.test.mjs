@@ -1,6 +1,6 @@
 import { NodeMaterial, NodeMaterialBuilder } from "@fourjs/materials";
 import { Scene, Mesh, BoxGeometry } from "three";
-import { MeshBasicNodeMaterial } from "three/webgpu";
+import { MeshBasicNodeMaterial, MeshNormalNodeMaterial } from "three/webgpu";
 import {
   float,
   uniform,
@@ -142,4 +142,26 @@ it("rejects malformed and unsupported serialized graphs before creating a native
     /unexpected/,
   );
   basic.dispose();
+});
+
+it("preserves the distinct packed normal color convention across standalone and scene material records", () => {
+  const normal = new MeshNormalNodeMaterial();
+  const standalone = parseThreeMaterial(normal.toJSON()).material;
+  expect(
+    standalone.graph.nodes.some((n) => n.kind === "binary" && n.op === "pow"),
+  ).toBe(true);
+  const geometry = new BoxGeometry(),
+    scene = new Scene().add(new Mesh(geometry, normal));
+  const loaded = parseThreeObject(scene.toJSON());
+  expect(loaded.materials.get(normal.uuid).material.graph).toEqual(
+    standalone.graph,
+  );
+  normal.normalNode = vec3(0, 1, 0);
+  expect(() => parseThreeMaterial(normal.toJSON())).toThrow(
+    /normal node inputs/,
+  );
+  loaded.dispose();
+  standalone.dispose();
+  geometry.dispose();
+  normal.dispose();
 });

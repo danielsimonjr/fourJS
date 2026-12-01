@@ -185,6 +185,33 @@ export function registerTextureUploadTest(): void {
     expect(rows[1][0][8]).toBeGreaterThan(rows[2][0][8] + 70);
     expect(rows[3][0].slice(8)).toEqual([255, 0, 0, 255]);
   });
+  test("Three normal node scene imports match r187 node renderer working color", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "normal-node-material-page.mjs",
+      "[data-normal-node=ready]",
+    );
+    const rows = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            normalNodeProbe(g: boolean): Promise<number[][][]>;
+          }
+        ).normalNodeProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(rows).toHaveLength(5);
+    for (const [i, [native, reference]] of rows.entries())
+      for (let c = 0; c < 4; c++)
+        expect(
+          Math.abs(native[c] - reference[c]),
+          JSON.stringify([i, native, reference]),
+        ).toBeLessThanOrEqual(2);
+    expect(rows[0][0]).toEqual([55, 55, 255, 255]);
+    expect(rows[1][0][0]).toBeLessThan(2);
+  });
   test("authored toon gradient maps match r187 under changing light directions", async ({
     page,
   }, info) => {
