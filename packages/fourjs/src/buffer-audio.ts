@@ -8,7 +8,15 @@ interface BufferVoice<B, D> {
   loop: boolean;
   loopStart: number;
   loopEnd: number;
-  readonly playbackRate: { value: number };
+  readonly playbackRate: {
+    value: number;
+    setValueAtTime?(value: number, when: number): unknown;
+    setTargetAtTime?(
+      value: number,
+      when: number,
+      timeConstant: number,
+    ): unknown;
+  };
   connect(destination: D): unknown;
   disconnect(): void;
   start(when?: number, offset?: number, duration?: number): void;
@@ -40,6 +48,7 @@ export class AudioBufferPlayer<B extends TimedBuffer, D> {
   private stopAt = Infinity;
   private remaining: number;
   private rate = 1;
+  private ramp?: { from: number; when: number; timeConstant: number };
   private cents = 0;
   private loop = false;
   private start = 0;
@@ -119,13 +128,19 @@ export class AudioBufferPlayer<B extends TimedBuffer, D> {
 
   private get advance(): number {
     if (!this.voice) return 0;
-    return Math.min(
-      this.remaining,
-      Math.max(
-        0,
-        Math.min(this.stopAt, this.context.currentTime) - this.anchor,
-      ) * this.effectiveRate,
+    const elapsed = Math.max(
+      0,
+      Math.min(this.stopAt, this.context.currentTime) - this.anchor,
     );
+    const target = this.effectiveRate;
+    // Integrate the exponential AudioParam curve from the scheduled playback start.
+    // expm1 retains precision for short intervals compared with the time constant.
+    const extra = this.ramp
+      ? (this.rateAt(this.anchor) - target) *
+        this.ramp.timeConstant *
+        -Math.expm1(-elapsed / this.ramp.timeConstant)
+      : 0;
+    return Math.min(this.remaining, Math.max(0, elapsed * target + extra));
   }
 
   private savePosition(): void {
@@ -150,6 +165,15 @@ export class AudioBufferPlayer<B extends TimedBuffer, D> {
     this.setPitch(rate, this.cents);
   }
 
+  /** Glides an active voice to a playback rate with Web Audio target automation. The default time constant matches r187 in seconds. On an idle player this sets the rate for its next start. */
+  rampPlaybackRate(rate: number, timeConstant = 0.01): void {
+    if (!Number.isFinite(timeConstant) || timeConstant <= 0)
+      throw new RangeError(
+        "Audio pitch time constant must be finite and positive.",
+      );
+    this.setPitch(rate, this.cents, timeConstant);
+  }
+
   /** Pitch shift in cents, combined with playbackRate for both rendering and the tracked playhead. */
   get detune(): number {
     return this.cents;
@@ -162,15 +186,58 @@ export class AudioBufferPlayer<B extends TimedBuffer, D> {
     return Math.fround(this.rate * 2 ** (this.cents / 1200));
   }
 
-  private setPitch(rate: number, cents: number): void {
+  private rateAt(when: number): number {
+    const target = this.effectiveRate;
+    if (!this.ramp) return target;
+    return (
+      target +
+      (this.ramp.from - target) *
+        Math.exp(-Math.max(0, when - this.ramp.when) / this.ramp.timeConstant)
+    );
+  }
+
+  private scheduleGlide(
+    voice: BufferVoice<B, D>,
+    from: number,
+    target: number,
+    when: number,
+    timeConstant: number,
+  ): void {
+    const param = voice.playbackRate;
+    if (!param.setValueAtTime || !param.setTargetAtTime)
+      throw new Error(
+        "Playback rate automation requires a Web Audio AudioParam.",
+      );
+    param.setValueAtTime(from, when);
+    param.setTargetAtTime(target, when, timeConstant);
+    this.ramp = { from, when, timeConstant };
+  }
+
+  private setPitch(rate: number, cents: number, timeConstant?: number): void {
     const effective = Math.fround(rate * 2 ** (cents / 1200));
     if (!Number.isFinite(effective) || effective <= 0)
       throw new RangeError(
         "Detuned playback rate must be finite and positive.",
       );
-    this.savePosition();
-    this.anchor = Math.max(this.anchor, this.context.currentTime);
-    if (this.voice) this.voice.playbackRate.value = effective;
+    const now = this.context.currentTime;
+    const elapsed = this.advance;
+    if (this.voice && timeConstant !== undefined) {
+      this.scheduleGlide(
+        this.voice,
+        this.rateAt(now),
+        effective,
+        now,
+        timeConstant,
+      );
+    } else {
+      const param = this.voice?.playbackRate;
+      if (param?.setValueAtTime) param.setValueAtTime(effective, now);
+      else if (param) param.value = effective;
+      this.ramp = undefined;
+    }
+    this.offset = this.bufferPosition(this.offset + elapsed);
+    this.remaining -= elapsed;
+    this.anchor = Math.max(this.anchor, now);
     this.rate = rate;
     this.cents = cents;
   }
@@ -189,6 +256,8 @@ export class AudioBufferPlayer<B extends TimedBuffer, D> {
       active = this.playing;
     const delay = Math.max(0, this.anchor - this.context.currentTime);
     const stopAt = this.stopAt;
+    const ramp = this.ramp;
+    const currentRate = this.rateAt(this.context.currentTime);
     if (active) this.pause();
     this.loop = enabled;
     this.start = start;
@@ -196,6 +265,14 @@ export class AudioBufferPlayer<B extends TimedBuffer, D> {
     this.offset = p;
     if (active) {
       this.play(undefined, delay);
+      if (ramp && this.voice)
+        this.scheduleGlide(
+          this.voice,
+          currentRate,
+          this.effectiveRate,
+          this.context.currentTime,
+          ramp.timeConstant,
+        );
       if (Number.isFinite(stopAt))
         this.stop(Math.max(0, stopAt - this.context.currentTime));
     }
@@ -269,6 +346,7 @@ export class AudioBufferPlayer<B extends TimedBuffer, D> {
     const voice = this.voice;
     if (!voice) return;
     this.voice = undefined;
+    this.ramp = undefined;
     this.stopAt = Infinity;
     voice.removeEventListener("ended", this.ended!);
     this.ended = undefined;

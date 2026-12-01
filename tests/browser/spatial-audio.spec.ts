@@ -37,6 +37,9 @@ test("renders spatial panning, buffer transport and frequency analysis offline",
   expect(left[1]).toBeLessThan(left[0] * 0.001);
   expect(right[1]).toBeGreaterThan(1);
   expect(right[0]).toBeLessThan(right[1] * 0.001);
+  const glide = await page.evaluate(() => window.rateGlideReference());
+  expect(glide.error).toBeLessThan(1e-6);
+  expect(Math.abs(glide.sample)).toBeGreaterThan(0.01);
   const bounded = await page.evaluate(() => window.boundedAudioReference());
   expect(bounded).toEqual([
     [0, 0, 193 / 1024, 576 / 1024, 0],
