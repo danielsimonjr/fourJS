@@ -21,7 +21,7 @@ export class TrackballControls {
   multiTouchRoll = false;
   rollSpeed = 1;
   readonly #touches = new Map<number, Vector2>();
-  readonly #firstPress = new Vector2();
+  readonly #touchStarts = new Map<number, Vector2>();
   readonly #midpoint = new Vector2();
   #pinch = 1;
   #touchZoom = false;
@@ -111,6 +111,7 @@ export class TrackballControls {
     this.#pointer = undefined;
     this.#action = this.#keyMode = undefined;
     this.#touches.clear();
+    this.#touchStarts.clear();
     this.#touchZoom = false;
     this.#pinch = 1;
     this.#twist = undefined;
@@ -135,20 +136,20 @@ export class TrackballControls {
     const e = event as Pointer;
     if (!this.enabled || this.#pointer !== undefined) return;
     if (e.pointerType === "touch") {
-      this.#touches.set(e.pointerId, new Vector2(e.clientX, e.clientY));
+      const press = new Vector2(e.clientX, e.clientY);
+      this.#touchStarts.set(e.pointerId, press);
+      this.#touches.set(e.pointerId, press.clone());
       this.#surface!.setPointerCapture?.(e.pointerId);
       if (this.#touches.size === 1) {
-        this.#firstPress.set(e.clientX, e.clientY);
         this.#rotate.set(0, 0);
-      }
-      if (this.#touches.size === 2) {
+      } else {
         this.#touchZoom = true;
-        const [, b] = this.#touches.values();
-        this.#distance = this.#firstPress.distanceTo(b);
-        this.#midpoint.copy(this.#firstPress).add(b).scale(0.5);
+        const [first, second] = this.#touchStarts.values();
+        this.#distance = first.distanceTo(second);
+        this.#midpoint.copy(first).add(second).scale(0.5);
         this.#pan.set(0, 0);
         this.#pinch = 1;
-        this.#twist = undefined;
+        if (this.#touches.size === 2) this.#twist = undefined;
       }
       return;
     }
@@ -166,15 +167,12 @@ export class TrackballControls {
   };
   #release = (event: Event) => {
     const id = (event as Pointer).pointerId;
-    if (this.#touches.delete(id)) {
+    if (this.#touchStarts.delete(id)) {
+      const [first, second] = this.#touches.keys();
+      this.#touches.delete(id);
       if (!this.#touches.size) this.#touchZoom = false;
-      this.#pinch = 1;
-      this.#twist = undefined;
+      if (first === id || second === id) this.#twist = undefined;
       this.#rotate.set(0, 0);
-      if (this.#touches.size >= 2) {
-        const [a, b] = this.#touches.values();
-        this.#distance = a.distanceTo(b);
-      }
       return;
     }
     if (id === this.#pointer) {
@@ -199,14 +197,14 @@ export class TrackballControls {
           this.#rotate.y - (2 * dy) / width,
         );
       else {
-        const [a, b] = this.#touches.values();
-        if (a !== touch && b !== touch) return;
-        const distance = a.distanceTo(b);
+        const [first, second] = this.#touches.values();
+        const other = touch === first ? second : first;
+        const distance = touch.distanceTo(other);
         if (distance > 0 && this.#distance > 0)
           this.#pinch *= this.#distance / distance;
         this.#distance = distance;
-        const x = (a.x + b.x) / 2,
-          y = (a.y + b.y) / 2;
+        const x = (touch.x + other.x) / 2,
+          y = (touch.y + other.y) / 2;
         this.#pan.set(
           this.#pan.x + (x - this.#midpoint.x) / width,
           this.#pan.y + (y - this.#midpoint.y) / height,
@@ -245,11 +243,10 @@ export class TrackballControls {
         .addScaled(this.#axis.copy(this.up).normalize(), y);
       this.#axis.crossVectors(work, eye).normalize();
       this.#angle = Math.hypot(x, y) * this.rotateSpeed;
-    } else
-      this.#angle *= this.staticMoving
-        ? 0
-        : Math.sqrt(1 - this.dynamicDampingFactor);
-    if (this.#angle) {
+    } else if (!this.staticMoving) {
+      this.#angle *= Math.sqrt(1 - this.dynamicDampingFactor);
+    }
+    if (this.#angle && (x || y || !this.staticMoving)) {
       this.#turn.setFromAxisAngle(this.#axis, this.#angle);
       eye.applyQuaternion(this.#turn);
       this.up.applyQuaternion(this.#turn);
@@ -270,11 +267,9 @@ export class TrackballControls {
         this.#twist = twist;
       }
       if (angle) this.#roll = angle * this.rollSpeed;
-      else
-        this.#roll *= this.staticMoving
-          ? 0
-          : Math.sqrt(1 - this.dynamicDampingFactor);
-      if (this.#roll)
+      else if (!this.staticMoving)
+        this.#roll *= Math.sqrt(1 - this.dynamicDampingFactor);
+      if (this.#roll && (angle || !this.staticMoving))
         this.up.applyQuaternion(
           this.#turn.setFromAxisAngle(work.copy(eye).normalize(), this.#roll),
         );

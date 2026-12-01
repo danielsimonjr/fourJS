@@ -36,34 +36,24 @@
  * expect — the object stays under the finger — is the plane through the grab
  * point, parallel to the camera's near plane.
  *
- * Both projections are handled by unprojecting the two pointer positions onto
- * the **near plane** (`createPickRay`'s origin is exactly that point) and
- * taking the difference:
- *
- * - **Orthographic — exact.** Rays are parallel, so a near-plane displacement
- *   *is* the world displacement at every depth. This is exact under any affine
- *   camera transform: rotation, non-uniform scale, a parented camera rig —
- *   because the unprojection goes through the camera's world matrix.
- * - **Perspective — distance-proportional (MVP).** Near-plane displacements
- *   grow with depth by similar triangles, so the delta is scaled by
- *   `depth / camera.near`, where `depth` is the grab point's distance along the
- *   view axis, measured **once at drag start**. That is exact while the node
- *   stays on its starting plane, which is what dragging on a plane means, and
- *   it drifts if the callback moves the node towards or away from the camera
- *   (the scale is not recomputed mid-gesture). It also assumes the camera's
- *   world matrix carries no scale — a scaled *perspective* camera mixes camera
- *   units into `near`. Both limits are MVP-tier and documented rather than
- *   guessed around; the exact treatment is a ray/plane intersection against a
- *   drag plane, which belongs with §71's analytic tier.
- *
- * The projection is classified from the projection matrix rather than by
- * `instanceof`: `m[15]` is `1` for an orthographic projection and `0` for a
- * perspective one, whatever the camera class — including the custom-projection
- * cameras §47 requires later.
+ * A press establishes a camera-facing plane through the picked world point.
+ * Each move intersects its current picking ray with that plane, then compares
+ * the intersection with the previous one. Perspective and orthographic cameras
+ * both use their complete view transform, including scaled camera parents.
+ * A captured press with no hit uses the dragged node's world origin. When
+ * that point is behind the near plane, the near-plane ray origin supplies the
+ * incremental displacement instead.
  */
 
 import type { Unsubscribe } from "@fourjs/core";
-import { Quaternion, Vector3, type DepthRange } from "@fourjs/math";
+import {
+  Matrix4,
+  Plane,
+  Quaternion,
+  Ray,
+  Vector3,
+  type DepthRange,
+} from "@fourjs/math";
 import { resolveWorldTransform, type Camera, type Node } from "@fourjs/scene";
 
 import { createPickRay } from "./pick.js";
@@ -91,10 +81,8 @@ export interface DragManagerOptions {
    */
   camera?: Camera;
   /**
-   * Clip-space depth convention of that camera's projection (plan D8). Defaults
-   * to `"negative-one-to-one"` via `createPickRay`. It cancels out of the delta
-   * (both unprojections use it), so it matters only for the perspective depth
-   * measurement.
+   * Clip-space depth convention used to unproject the pointer rays. Defaults to
+   * the depth convention of the active camera.
    */
   depthRange?: DepthRange;
   /**
@@ -128,21 +116,19 @@ interface DragState {
   /** NDC of the previous move; the delta is measured from here. */
   ndcX: number;
   ndcY: number;
-  /** Perspective depth factor, `depth / near`; `1` for an orthographic camera. */
-  readonly scale: number;
+  /** Translation plane fixed at press. Behind-camera presses use the near plane. */
+  readonly plane?: Plane;
+  readonly previousPoint: Vector3;
   readonly axes?: { up: Vector3; right: Vector3 };
 }
 
-/** Scratch for the two near-plane unprojections and their difference. */
-const originNow = new Vector3();
-const originPrevious = new Vector3();
-const direction = new Vector3();
+/** Scratch for the current unprojection. Previous intersections belong to each pointer. */
+const pointerRay = new Ray();
+const cameraWorld = new Matrix4();
+const intersection = new Vector3();
 const worldDelta = new Vector3();
 const dragYaw = new Quaternion(),
   dragPitch = new Quaternion();
-const cameraForward = new Vector3();
-const cameraPosition = new Vector3();
-const toGrabPoint = new Vector3();
 
 /**
  * Turns pointer drags on nodes into world-space deltas (§72, §120). The class
@@ -295,6 +281,31 @@ export class DragManager {
       this.#rotation.onRotate &&
       (this.#rotation.rotateWhen?.(event) ??
         (event.button === 2 && event.pointerType !== "touch"));
+    const previousPoint = new Vector3();
+    let plane: Plane | undefined;
+    if (!rotate) {
+      createPickRay(
+        camera,
+        event.ndcX,
+        event.ndcY,
+        pointerRay.origin,
+        pointerRay.direction,
+        this.#depthRange ?? camera.projectionDepthRange,
+      );
+      const normal = new Vector3()
+        .setFromMatrixColumn(camera.getViewWorldMatrix(cameraWorld), 2)
+        .normalize();
+      const anchor =
+        event.worldPoint ??
+        intersection.setFromMatrixPosition(resolveWorldTransform(node));
+      const candidate = new Plane().setFromNormalAndCoplanarPoint(
+        normal,
+        anchor,
+      );
+      if (pointerRay.intersectPlane(candidate, previousPoint))
+        plane = candidate;
+      else previousPoint.copy(pointerRay.origin);
+    }
     this.#drags.set(event.pointerId, {
       axes: rotate
         ? {
@@ -309,7 +320,8 @@ export class DragManager {
       node,
       ndcX: event.ndcX,
       ndcY: event.ndcY,
-      scale: dragScale(camera, node, event.worldPoint),
+      plane,
+      previousPoint,
     });
     // Subsequent moves and the release come to `node` whatever the pointer is
     // over — without this, a fast drag outruns the node and stalls.
@@ -340,22 +352,16 @@ export class DragManager {
       camera,
       event.ndcX,
       event.ndcY,
-      originNow,
-      direction,
-      this.#depthRange,
+      pointerRay.origin,
+      pointerRay.direction,
+      this.#depthRange ?? camera.projectionDepthRange,
     );
-    createPickRay(
-      camera,
-      state.ndcX,
-      state.ndcY,
-      originPrevious,
-      direction,
-      this.#depthRange,
-    );
-    worldDelta.copy(originNow).sub(originPrevious).scale(state.scale);
-
-    state.ndcX = event.ndcX;
-    state.ndcY = event.ndcY;
+    const current = state.plane
+      ? pointerRay.intersectPlane(state.plane, intersection)
+      : pointerRay.origin;
+    if (!current) return;
+    worldDelta.subVectors(current, state.previousPoint);
+    state.previousPoint.copy(current);
     this.#onDrag(node, worldDelta, event);
   }
 
@@ -373,50 +379,4 @@ export class DragManager {
       }
     }
   }
-}
-
-/**
- * Factor converting a near-plane displacement into a world displacement at the
- * grab point's depth: `1` for an orthographic camera, `depth / near` for a
- * perspective one (see the module documentation).
- *
- * `worldPoint` is the picked grab point when there was one; without it — a
- * capture already in force, a target with no hit — the node's own world origin
- * is used, which is the same plane for anything small and the object's centre
- * for anything large. A grab point behind the camera, or a zero `near`, yields
- * a scale of `1` rather than a negative or infinite one: a degenerate camera
- * should make a drag useless, not explosive.
- */
-function dragScale(
-  camera: Camera,
-  node: Node,
-  worldPoint: Vector3 | undefined,
-): number {
-  const elements = camera.projectionMatrix.elements;
-  const orthographic = elements[15] !== 0;
-  if (orthographic) {
-    return 1;
-  }
-
-  const cameraWorld = resolveWorldTransform(camera).elements;
-  // Cameras look down their own −Z (§7a, D8); the third basis column is +Z.
-  cameraForward
-    .set(-cameraWorld[8], -cameraWorld[9], -cameraWorld[10])
-    .normalize();
-
-  if (worldPoint === undefined) {
-    const nodeWorld = resolveWorldTransform(node).elements;
-    toGrabPoint.set(nodeWorld[12], nodeWorld[13], nodeWorld[14]);
-  } else {
-    toGrabPoint.copy(worldPoint);
-  }
-  toGrabPoint.sub(
-    cameraPosition.set(cameraWorld[12], cameraWorld[13], cameraWorld[14]),
-  );
-
-  const depth = toGrabPoint.dot(cameraForward);
-  if (!(depth > 0) || !(camera.near > 0)) {
-    return 1;
-  }
-  return depth / camera.near;
 }

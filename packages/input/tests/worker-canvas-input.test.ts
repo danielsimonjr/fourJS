@@ -159,6 +159,41 @@ describe("worker canvas input", () => {
     expect(received).toHaveLength(9);
     worker.dispose();
   });
+  it("routes secondary-button menus with independently controlled host defaults", () => {
+    const canvas = new Canvas(),
+      port = new Port(),
+      worker = new WorkerCanvasInput(port);
+    const menus: number[][] = [];
+    worker.addEventListener("contextmenu", (event) => {
+      event.preventDefault();
+      menus.push([
+        event.button,
+        event.buttons,
+        event.clientX,
+        event.clientY,
+        Number(event.ctrlKey),
+      ]);
+    });
+    for (const suppress of [false, true]) {
+      const host = forwardCanvasInput(canvas, port, {
+        preventDefault: suppress ? ["contextmenu"] : [],
+      });
+      const menu = () =>
+        fire(canvas, "contextmenu", {
+          button: 2,
+          buttons: 2,
+          clientX: 16,
+          clientY: 23,
+          ctrlKey: true,
+        });
+      expect(menu().defaultPrevented).toBe(suppress);
+      expect(menus.pop()).toEqual([2, 2, 16, 23, 1]);
+      host.dispose();
+      expect(menu().defaultPrevented).toBe(false);
+      expect(menus).toHaveLength(0);
+    }
+    worker.dispose();
+  });
   it("allows a port without start, ordinary focused-canvas keys and independent teardown", () => {
     const events = new EventTarget(),
       canvas = new Canvas();
