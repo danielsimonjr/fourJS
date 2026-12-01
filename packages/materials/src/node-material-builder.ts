@@ -1030,24 +1030,36 @@ export class ShaderGraphBuilder {
 
   /** Cube lookup direction from the camera ray and geometry normal in world or view space.
    * Omit the index ratio for reflection, or pass the incident/transmitted index ratio for refraction.
+   * Supply a displaced local position or a shading normal in view space to follow an authored material.
    */
   cubeDirection(
     refractionRatio?: ShaderOperand,
     space: "world" | "view" = "world",
+    inputs: { position?: ShaderOperand; normalView?: ShaderOperand } = {},
   ): ShaderExpression {
     const model = this.modelMatrix();
     const position = model
-      .multiply(this.vec4(this.attribute("position"), 1))
+      .multiply(this.vec4(inputs.position ?? this.attribute("position"), 1))
       .swizzle("xyz");
-    const normal = this.interpolate(
-      model
-        .inverse()
-        .transpose()
-        .multiply(this.vec4(this.attribute("normal"), 0))
-        .swizzle("xyz"),
-    ).normalize();
     const { right, up, w2 } = graphCameraBasis(this);
     const forward = right.cross(up);
+    let normal: ShaderExpression;
+    if (inputs.normalView === undefined) {
+      normal = this.interpolate(
+        model
+          .inverse()
+          .transpose()
+          .multiply(this.vec4(this.attribute("normal"), 0))
+          .swizzle("xyz"),
+      ).normalize();
+    } else {
+      const n = this.expression(inputs.normalView);
+      normal = right
+        .multiply(n.swizzle("x"))
+        .add(up.multiply(n.swizzle("y")))
+        .add(forward.multiply(n.swizzle("z")))
+        .normalize();
+    }
     const toEye = forward
       .mix(
         this.light("cameraPosition").subtract(position),
@@ -1059,7 +1071,9 @@ export class ShaderGraphBuilder {
       refractionRatio === undefined
         ? incident.reflect(normal)
         : incident.refract(
-            normal.multiply(this.faceDirection()),
+            inputs.normalView === undefined
+              ? normal.multiply(this.faceDirection())
+              : normal,
             refractionRatio,
           );
     return space === "view"
