@@ -59,7 +59,7 @@
   },
   "devDependencies": {
     "@actions/expressions": "0.3.62",
-    "@changesets/cli": "3.0.3",
+    "@changesets/cli": "3.1.0",
     "@fourjs/animation": "workspace:*",
     "@fourjs/assets": "workspace:*",
     "@fourjs/core": "workspace:*",
