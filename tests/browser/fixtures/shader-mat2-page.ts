@@ -5,6 +5,7 @@ import {
   shaderSaturation,
   shaderVibrance,
   shaderHue,
+  shaderTriangleNoise3d,
   shaderPosterize,
   shaderCdl,
   rotateShaderUv,
@@ -87,6 +88,7 @@ import {
   oscSquare,
   oscTriangle,
   oscSawtooth,
+  triNoise3D,
   grayscale,
   saturation,
   vibrance,
@@ -185,6 +187,7 @@ async function probe(
     | "thresholds"
     | "vector-geometry"
     | "normal-directions"
+    | "triangle-noise"
     | "range"
     | "packing"
     | "plane-rotation"
@@ -373,6 +376,12 @@ async function probe(
       refract(normalize(v), n, 0.67).y.mul(0.5).add(0.5),
       faceForward(n, v, w).x.mul(0.5).add(0.5),
     );
+  }
+  if (runtimeSelect === "triangle-noise") {
+    const x = uv().x.mul(2).sub(1),
+      p = vec3(x, x.mul(0.7), gate.sub(0.375));
+    const value = triNoise3D(p, x.mul(3), gate.add(2));
+    mat.fragmentNode = vec4(vec3(value), 1);
   }
   if (runtimeSelect === "range") {
     const x = uv().x.add(gate.mul(0.125));
@@ -838,6 +847,13 @@ async function probe(
           v.normalize().refract(n, 0.67).swizzle("y").multiply(0.5).add(0.5),
           n.faceForward(v, w).swizzle("x").multiply(0.5).add(0.5),
         );
+      }
+      if (runtimeSelect === "triangle-noise") {
+        const x = b.uv().swizzle("x").multiply(2).subtract(1),
+          g = b.uniform("gate", "float");
+        const p = b.vec3(x, x.multiply(0.7), g.subtract(0.375));
+        const value = shaderTriangleNoise3d(b, p, x.multiply(3), g.add(2));
+        b.output.color = b.vec4(value, value, value, 1);
       }
       if (runtimeSelect === "range") {
         const x = b
