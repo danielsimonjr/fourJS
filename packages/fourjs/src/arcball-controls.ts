@@ -13,6 +13,8 @@ type Pointer = Event & {
   pointerId: number;
   button: number;
   isPrimary?: boolean;
+  ctrlKey?: boolean;
+  metaKey?: boolean;
 };
 /** Shared animation clock for browser frames, deterministic replay or a host render loop. */
 export interface ArcballClock {
@@ -39,6 +41,7 @@ export class ArcballControls {
   enabled = true;
   enableFocus = true;
   enableRotate = true;
+  enablePan = true;
   enableZoom = true;
   rotateSpeed = 1;
   scaleFactor = 1.1;
@@ -104,6 +107,8 @@ export class ArcballControls {
   #surface?: MapControlSurface;
   #touchAction = "";
   #pointer?: number;
+  #panning = false;
+  readonly #startTarget = new Vector3();
   #press?: Click;
   #last?: Click;
   constructor(
@@ -171,11 +176,16 @@ export class ArcballControls {
     return true;
   }
   /** Connects pointer drags, double clicks or taps, and wheel zoom. */
+  #contextMenu = (event: Event) => {
+    if (this.enabled && this.enablePan) event.preventDefault();
+  };
+
   connect(surface: MapControlSurface) {
     this.disconnect();
     this.#surface = surface;
     this.#touchAction = surface.style.touchAction;
     surface.style.touchAction = "none";
+    surface.addEventListener("contextmenu", this.#contextMenu);
     surface.addEventListener("pointerdown", this.#down);
     surface.addEventListener("pointermove", this.#move);
     surface.addEventListener("pointerup", this.#up);
@@ -187,6 +197,7 @@ export class ArcballControls {
     this.#stop();
     const s = this.#surface;
     if (!s) return;
+    s.removeEventListener("contextmenu", this.#contextMenu);
     s.removeEventListener("pointerdown", this.#down);
     s.removeEventListener("pointermove", this.#move);
     s.removeEventListener("pointerup", this.#up);
@@ -262,13 +273,27 @@ export class ArcballControls {
           this.rig.distance)
     );
   }
-  #project(e: Pointer, out: Vector3) {
+  #project(e: Pointer, out: Vector3, plane = false) {
     const rect = this.#surface!.getBoundingClientRect();
     if (!rect.width || !rect.height) return false;
     const u = ((e.clientX - rect.left) * 2) / rect.width - 1,
       v = 1 - ((e.clientY - rect.top) * 2) / rect.height,
       r = this.#radius(),
       c = this.camera;
+    if (plane) {
+      if (c instanceof OrthographicCamera)
+        out.set(
+          (u * (c.right - c.left)) / (2 * c.zoom),
+          (v * (c.top - c.bottom)) / (2 * c.zoom),
+          0,
+        );
+      else {
+        out.set(u, v, 0).applyProjection(c.inverseProjectionMatrix);
+        out.scale(-this.rig.distance / out.z);
+        out.z = 0;
+      }
+      return true;
+    }
     if (c instanceof OrthographicCamera) {
       const x = (u * (c.right - c.left)) / 2,
         y = (v * (c.top - c.bottom)) / 2,
@@ -303,22 +328,27 @@ export class ArcballControls {
   }
   #down = (event: Event) => {
     const e = event as Pointer;
+    const pan = e.button === 2 || (e.button === 0 && (e.ctrlKey || e.metaKey));
     if (
       !this.enabled ||
-      e.button !== 0 ||
+      (pan ? !this.enablePan : e.button !== 0) ||
       e.isPrimary === false ||
       this.#pointer !== undefined ||
-      !this.#project(e, this.#first)
+      !this.#project(e, this.#first, pan)
     )
       return;
     this.#stop();
-    this.#rotating = this.enableRotate;
+    this.#panning = !!pan;
+    this.#startTarget.copy(this.rig.target);
+    this.#rotating = !pan && this.enableRotate;
     this.#motionTime = this.clock?.now() ?? 0;
     this.#angle = this.#speed = this.#previousSpeed = 0;
     this.#lastCursor.copy(this.#first);
     this.#releaseAxis.set(0, 0, 0);
     this.#pointer = e.pointerId;
-    this.#press = { x: e.clientX, y: e.clientY, time: e.timeStamp };
+    this.#press = pan
+      ? undefined
+      : { x: e.clientX, y: e.clientY, time: e.timeStamp };
     this.#startRotation.copy(this.rig.rotation);
     this.#surface!.setPointerCapture?.(e.pointerId);
   };
@@ -327,9 +357,22 @@ export class ArcballControls {
     if (
       !this.enabled ||
       e.pointerId !== this.#pointer ||
-      !this.#project(e, this.#current)
+      !this.#project(e, this.#current, this.#panning)
     )
       return;
+    if (this.#panning) {
+      if (this.enablePan) {
+        this.rig.target
+          .copy(this.#startTarget)
+          .add(
+            this.#axis
+              .subVectors(this.#first, this.#current)
+              .applyQuaternion(this.#startRotation),
+          );
+        this.rig.applyTo(this.camera);
+      }
+      return;
+    }
     if (
       this.#press &&
       Math.hypot(e.clientX - this.#press.x, e.clientY - this.#press.y) > 24
