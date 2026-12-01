@@ -434,7 +434,12 @@ export function buildThreeMatcapNodeMaterial(
   resolveTexture: ResolveTexture,
 ) {
   for (const key of Object.keys(inputs))
-    if (key !== "colorNode" && key !== "opacityNode" && key !== "positionNode")
+    if (
+      key !== "colorNode" &&
+      key !== "opacityNode" &&
+      key !== "positionNode" &&
+      key !== "normalNode"
+    )
       invalid(key);
   let nodeUniforms: ReadonlyMap<string, string> = new Map();
   const material = createMatcapMaterial(options, (builder) => {
@@ -447,20 +452,28 @@ export function buildThreeMatcapNodeMaterial(
       inputs.opacityNode === undefined || !usesOpacity(options)
         ? undefined
         : graph.resolve(inputs.opacityNode);
-    let position =
-      inputs.positionNode === undefined
-        ? undefined
-        : graph.resolve(inputs.positionNode);
-    if (position) {
-      const type = builder.typeOf(position);
-      if (type === "float")
-        position = builder.vec3(position, position, position);
-      else if (type === "vec2") position = builder.vec3(position, 0);
-      else if (type === "vec4") position = position.swizzle("xyz");
+    function vec3Input(key: string) {
+      if (inputs[key] === undefined) return;
+      const value = graph.resolve(inputs[key]);
+      switch (builder.typeOf(value)) {
+        case "float":
+          return builder.vec3(value, value, value);
+        case "vec2":
+          return builder.vec3(value, 0);
+        case "vec4":
+          return value.swizzle("xyz");
+        case "vec3":
+          return value;
+        default:
+          return invalid(key + " type");
+      }
     }
+    const position = vec3Input("positionNode"),
+      normal = vec3Input("normalNode");
     nodeUniforms = graph.uniformNames;
     return {
       position,
+      normal,
       color: color && asColor(builder, color),
       opacity:
         opacity && builder.typeOf(opacity) !== "float"

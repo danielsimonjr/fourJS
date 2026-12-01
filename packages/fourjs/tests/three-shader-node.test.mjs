@@ -284,7 +284,7 @@ it("imports matcap color expression dimensions and binds only active opacity inp
     expect(moved.material.graph.positionOffset).toBeDefined();
     moved.material.dispose();
   }
-  m.normalNode = vec3(1);
-  expect(() => parseThreeMaterial(m.toJSON())).toThrow(/normalNode/);
+  m.outputNode = vec3(1);
+  expect(() => parseThreeMaterial(m.toJSON())).toThrow(/outputNode/);
   m.dispose();
 });
