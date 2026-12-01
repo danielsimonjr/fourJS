@@ -11,6 +11,7 @@
  * silently.
  */
 
+import { Layers, Object3D } from "three";
 import { isFourError } from "@fourjs/core";
 import { planeGeometry, type BufferGeometry } from "@fourjs/geometry";
 import {
@@ -33,6 +34,11 @@ import { Vector3 } from "@fourjs/math";
 import { Collider, RigidBody, SweptCharacterController } from "@fourjs/physics";
 import { Mesh, Renderable, Sprite, Texture } from "@fourjs/render";
 import {
+  ALL_LAYERS,
+  defineLayer,
+  layerMask,
+  resetLayers,
+  layersMatch,
   Bone,
   DirectionalLight,
   SunLight,
@@ -2422,4 +2428,67 @@ describe("registerSceneNodeTypes — Mesh, Bone, and MorphWeights (RFC 0003)", (
     expect(bone.id).toBe("node-saved-bone");
     expect(io.read.nodeFactory({ type: BONE_NODE_TYPE })).toBeInstanceOf(Bone);
   });
+});
+
+it("remaps native group, camera and light names across independent layer registries", () => {
+  resetLayers();
+  try {
+    const io = registerSceneNodeTypes(),
+      scene = new Scene();
+    defineLayer("hud");
+    for (let i = 2; i < 31; i++) defineLayer("unused" + i);
+    expect(defineLayer("edge")).toBe(31);
+    const group = new Group(),
+      light = new PointLight(),
+      camera = new PerspectiveCamera(),
+      wildcard = new OrthographicCamera();
+    group.layers = layerMask("hud", "edge");
+    light.layers = layerMask("edge");
+    camera.layers = layerMask("default", "hud");
+    for (const node of [group, light, camera, wildcard]) scene.add(node);
+    const text = encodeSceneDocument(
+      serializeScene(scene, io.components, io.write),
+    );
+    expect(text).toContain('"edge"');
+    expect(text).not.toContain("unused");
+    resetLayers();
+    const existing = new Group();
+    existing.layers = layerMask("keep");
+    defineLayer("edge");
+    const loaded = instantiateScene(
+      decodeSceneDocument(text),
+      io.components,
+      io.read,
+    );
+    expect(existing.layers).toBe(layerMask("keep"));
+    expect(loaded.children.map((n) => n.layers)).toEqual([
+      layerMask("edge", "hud"),
+      layerMask("edge"),
+      layerMask("default", "hud"),
+      ALL_LAYERS,
+    ]);
+    expect(layersMatch(loaded.children[3].layers, layerMask("future"))).toBe(
+      true,
+    );
+    const three = new Object3D();
+    three.layers.set(31);
+    const viewer = new Layers();
+    viewer.set(31);
+    expect(viewer.test(three.layers)).toBe(true);
+    expect(three.toJSON().object.layers >>> 0).toBe(0x80000000);
+    // Unassigned source bits keep their numeric positions alongside registered names.
+    group.layers = (layerMask("hud") | (1 << 31)) >>> 0;
+    const stored = serializeScene(group, io.components, io.write);
+    expect(stored.nodes[0].layerNames).toEqual(["hud"]);
+    expect(stored.nodes[0].layers).toBe(0x80000000);
+    expect(
+      instantiateScene(
+        decodeSceneDocument(encodeSceneDocument(stored)),
+        io.components,
+        io.read,
+      ).layers,
+    ).toBe(group.layers);
+  } finally {
+    resetLayers();
+  }
 });
