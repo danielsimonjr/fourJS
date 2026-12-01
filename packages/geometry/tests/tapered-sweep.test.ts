@@ -117,3 +117,48 @@ it("validates radii and angular bounds and retains the radius shorthand", () => 
   expect(() => coneGeometry({ thetaLength: NaN })).toThrow(RangeError);
   expect(() => coneGeometry({ thetaLength: Infinity })).toThrow(RangeError);
 });
+
+it.each([
+  [0, 1],
+  [1, 0],
+  [1, 0.4],
+])(
+  "matches r187 side triangle diagonals and apex UV corners for radii %s/%s",
+  (top, bottom) => {
+    const count = 9,
+      rows = 3;
+    const native = cylinderGeometry({
+      radiusTop: top,
+      radiusBottom: bottom,
+      radialSegments: count,
+      heightSegments: rows,
+    });
+    const reference = new CylinderGeometry(top, bottom, 1, count, rows);
+    const actual = native.indices!,
+      ref = reference.index!;
+    function key(a: number, b: number, c: number) {
+      return [
+        Math.min(a, b, c),
+        ...(a < b && a < c ? [b, c] : b < c ? [c, a] : [a, b]),
+      ].join(",");
+    }
+    try {
+      expect(native.groups[0].count).toBe(reference.groups[0].count);
+      const actualFaces = new Set<string>(),
+        expectedFaces = new Set<string>();
+      const map = (i: number) =>
+        (rows - Math.floor(i / (count + 1))) * (count + 1) + (i % (count + 1));
+      for (let i = 0; i < native.groups[0].count; i += 3) {
+        actualFaces.add(key(actual[i], actual[i + 1], actual[i + 2]));
+        // The +X native meridian swaps X/Z, reflecting the r187 frame.
+        expectedFaces.add(
+          key(map(ref.getX(i)), map(ref.getX(i + 2)), map(ref.getX(i + 1))),
+        );
+      }
+      expect(actualFaces).toEqual(expectedFaces);
+    } finally {
+      native.dispose();
+      reference.dispose();
+    }
+  },
+);

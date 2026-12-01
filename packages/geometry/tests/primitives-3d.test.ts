@@ -290,12 +290,12 @@ describe("cylinderGeometry (§53)", () => {
 });
 
 describe("coneGeometry (§53)", () => {
-  it("winds outwards, degenerating exactly one ring at the apex", () => {
+  it("winds outwards without submitting collapsed apex triangles", () => {
     const radialSegments = 8;
     const geometry = coneGeometry({ radius: 1, height: 2, radialSegments });
 
     const { degenerate } = assertSurface(geometry, "cone");
-    expect(degenerate).toBe(radialSegments);
+    expect(degenerate).toBe(0);
     const bounds = geometry.computeBounds();
     expect(bounds.max.y).toBeCloseTo(1, 6);
     expect(bounds.min.y).toBeCloseTo(-1, 6);
