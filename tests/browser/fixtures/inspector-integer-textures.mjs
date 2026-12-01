@@ -1,9 +1,10 @@
 import { Texture } from "@fourjs/render";
 import * as T from "three/webgpu";
 import { texture } from "three/tsl";
+import { arrayLayerFrames } from "./inspector-array-layers.mjs";
 import { Viewer } from "three/addons/inspector/tabs/Viewer.js";
 
-export async function integerFrames(view, renderer, readPreview, useGpu) {
+export async function inspectorDataFrames(view, renderer, readPreview, useGpu) {
   const three = new T.WebGPURenderer({ forceWebGL: !useGpu, antialias: false });
   await three.init();
   if (Boolean(three.backend.isWebGPUBackend) !== useGpu)
@@ -89,7 +90,14 @@ export async function integerFrames(view, renderer, readPreview, useGpu) {
       }
     }
     await view.refresh();
-    return frames;
+    const layers = await arrayLayerFrames(
+      view,
+      readPreview,
+      three,
+      viewer,
+      target,
+    );
+    return { integers: frames, layers };
   } finally {
     target.dispose();
     viewer.dispose();

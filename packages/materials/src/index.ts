@@ -147,6 +147,10 @@ export { UnlitMaterial } from "./unlit-material.js";
 export { fitTextureUv } from "./fit-texture-uv.js";
 export { mapTextureUv } from "./map-texture-uv.js";
 export { liveMaterialCount } from "./resource-memory.js";
+export {
+  ShaderFragmentScope,
+  type ShaderFragmentFactory,
+} from "./shader-fragment-scope.js";
 export { ShaderFunction } from "./shader-function.js";
 export type { ShaderFunctionDefinition } from "./shader-function.js";
 export { ShaderVariantSet } from "./shader-variants.js";

@@ -368,6 +368,103 @@ test("compares optional subgroup arithmetic, votes, shuffles and quad operations
   expect(result.failures).toEqual([]);
 });
 
+test("compares workgroup-local subgroup ordinals with r187 on supporting adapters", async ({
+  page,
+}) => {
+  await loadProbe(
+    page,
+    "compute-subgroup-index-page.mjs",
+    "[data-compute-subgroup-index='ready']",
+  );
+  const result = await page.evaluate(() =>
+    (
+      window as unknown as {
+        computeSubgroupIndexProbe(): Promise<{
+          has: boolean;
+          refHas: boolean;
+          groups?: number;
+          groupSize?: number;
+          columns?: number;
+          native?: number[];
+          reference?: number[];
+        }>;
+      }
+    ).computeSubgroupIndexProbe(),
+  );
+  expect(result.has).toBe(result.refHas);
+  test.skip(
+    !result.has,
+    "Workgroup subgroup ordinals require device subgroups and the subgroup_id WGSL language feature.",
+  );
+  const groups = 2,
+    groupSize = 256,
+    columns = 5;
+  expect([result.groups, result.groupSize, result.columns]).toEqual([
+    groups,
+    groupSize,
+    columns,
+  ]);
+  for (const words of [result.native!, result.reference!])
+    expect(words).toHaveLength(groups * groupSize * columns);
+  function membership(words: number[], group: number, reference: boolean) {
+    const ordinals = new Map<number, number[]>();
+    const anchors = new Map<number, number[]>();
+    const add = (map: Map<number, number[]>, key: number, local: number) => {
+      const members = map.get(key);
+      if (members) members.push(local);
+      else map.set(key, [local]);
+    };
+    const start = group * groupSize * columns;
+    const width = words[start + 2];
+    expect([4, 8, 16, 32, 64, 128]).toContain(width);
+    const pairs = new Set<number>();
+    const totals = new Set<number>();
+    const invalidRows: number[] = [];
+    const elected = new Map<number, number>();
+    for (let local = 0; local < groupSize; local++) {
+      const i = start + local * columns;
+      const [id, lane, size, anchor, check] = words.slice(i, i + columns);
+      if (size !== width || lane >= width || (reference && check > 1))
+        invalidRows.push(local);
+      add(ordinals, id, local);
+      add(anchors, anchor, local);
+      pairs.add(id * width + lane);
+      if (reference) {
+        elected.set(id, (elected.get(id) ?? 0) + check);
+      } else totals.add(check);
+    }
+    expect(invalidRows).toEqual([]);
+    expect(pairs.size).toBe(groupSize);
+    const ids = [...ordinals.keys()].sort((a, b) => a - b);
+    expect(ids).toEqual(Array.from({ length: ids.length }, (_, i) => i));
+    expect(ids.length).toBeGreaterThan(1);
+    if (reference) expect([...elected.values()]).toEqual(ids.map(() => 1));
+    else expect([...totals]).toEqual([ids.length]);
+
+    // An independent broadcast identifies the members of each subgroup without using its ordinal.
+    for (const [anchor, members] of anchors) expect(members).toContain(anchor);
+    const sortedMembers = (map: Map<number, number[]>) =>
+      [...map.values()].sort((a, b) => a[0] - b[0]);
+    expect(sortedMembers(ordinals)).toEqual(sortedMembers(anchors));
+    return {
+      width,
+      counts: ids.map((id) => ordinals.get(id)!.length).sort((a, b) => a - b),
+    };
+  }
+  for (let group = 0; group < groups; group++) {
+    const a = membership(result.native!, group, false),
+      b = membership(result.reference!, group, true);
+    // Compilers can choose different subgroup widths or leave lanes inactive.
+    // When both dispatches fill every subgroup, their ordinal population sizes are comparable.
+    if (
+      a.width === b.width &&
+      a.counts.every((n) => n === a.width) &&
+      b.counts.every((n) => n === b.width)
+    )
+      expect(a.counts).toEqual(b.counts);
+  }
+});
+
 test("synchronizes workgroup data and signed and unsigned storage atomics like r187", async ({
   page,
 }) => {

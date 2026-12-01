@@ -76,7 +76,21 @@ The renderer needs node-material sampling and screen output effects. Register `r
 
 To inspect integer data, register a 2D `rgba8sint` or `rgba8uint` texture with `add(name, texture)` and select its name. Use nearest filtering. After editing the texture bytes, call `texture.markDirty()` and `await textures.refresh()`. RGB channels use their integer values directly, so zero and negative components display black and values of one or greater reach full intensity.
 
-WebGPU also accepts a single-channel `r32uint` storage texture from `renderer.createStorageTexture()`. Register it with `add()` and call `refresh()` after a compute pass writes to it. Its red channel displays in grayscale. The display does not show exact integer values. Cube faces, array layers and volume slices require other visualization paths. [Renderer pixel comparisons](../../tests/browser/fixtures/inspector-texture-check.ts) · [Selection and resource lifetime tests](../../packages/fourjs/tests/inspector-textures.test.ts)
+WebGPU also accepts a single-channel `r32uint` storage texture from `renderer.createStorageTexture()`. Register it with `add()` and call `refresh()` after a compute pass writes to it. Its red channel displays in grayscale. The preview shows display colors. Cube faces and volume slices require other visualization paths. [Renderer pixel comparisons](../../tests/browser/fixtures/inspector-texture-check.ts) · [Selection and resource lifetime tests](../../packages/fourjs/tests/inspector-textures.test.ts)
+
+Register a non-integer 2D array texture with `add(name, texture)`. Select the entry, then choose its zero-based **Array layer** or call `await textures.setLayer(index)`. Each entry remembers its layer. If a replacement source has fewer layers, the next refresh clamps the selection to the last available layer. Normalized single-channel `r8unorm` sources display in grayscale in either dimension.
+
+```ts
+textures.add("Atlas", atlas);
+await textures.select("Atlas");
+await textures.setLayer(2);
+
+// After changing layer 2 in the ArrayTexture's CPU data:
+atlas.addLayerUpdate(2);
+await textures.refresh();
+```
+
+The renderer samples the original array. Removing an entry or disposing the inspector releases its preview resources and leaves the application-owned atlas usable. The same selected layer appears in the thumbnail, split and fullscreen views. Integer uploads require a 2D texture. [Layer comparisons against the r187 Viewer](../../tests/browser/fixtures/inspector-array-layers.mjs)
 
 To inspect a screen shader, pass its graph effect and a source color attachment. Each refresh evaluates the graph at the current source resolution with its current uniforms. The inspector owns the intermediate target and releases it when the entry is replaced or removed.
 

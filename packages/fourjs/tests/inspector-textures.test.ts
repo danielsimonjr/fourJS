@@ -15,6 +15,7 @@ class Element extends EventTarget {
   children: Element[] = [];
   value = "";
   removed = false;
+  hidden = false;
   putImageData = vi.fn();
   clearRect = vi.fn();
   ownerDocument = { createElement: () => new Element() };
@@ -134,7 +135,7 @@ it("rejects unsupported sources and invalid preview sizes", async () => {
     new Texture({
       width: 1,
       height: 1,
-      dimension: "array",
+      dimension: "3d",
       depth: 2,
       data: new Uint8Array(8),
     }),
@@ -334,4 +335,79 @@ it("moves the live preview over the viewport and adjusts the divider without GPU
   expect(() => new TextureInspector(host, renderer, 1, 2, broken)).toThrow(
     /overlay/,
   );
+});
+
+it("selects array layers, remembers each entry and clamps its layer after a resize", async () => {
+  const host = new Element(),
+    renderer = gpu(),
+    view = new TextureInspector(host, renderer, 1, 2);
+  const atlas = new Texture({
+    width: 1,
+    height: 2,
+    depth: 3,
+    dimension: "array",
+    data: new Uint8Array(24),
+  });
+  const color = tex();
+  const label = host.children[0].children.at(-1)!;
+  const input = label.children[0];
+  const active = () =>
+    (renderer.render.mock.lastCall![0].children[0] as Mesh<NodeMaterial>)
+      .material;
+  expect(label.hidden).toBe(true);
+  await expect(view.setLayer(0)).rejects.toThrow(/selected array/);
+  view.add("Atlas", atlas);
+  view.add("Color", color);
+  await view.refresh();
+  expect(label.hidden).toBe(false);
+  expect(input.attrs.get("max")).toBe("2");
+  expect(input.value).toBe("0");
+  await view.setLayer(2);
+  const material = active();
+  expect(material.getUniform("layer")[0]).toBe(2);
+  expect(material.getTexture("preview")).toBe(atlas);
+  expect(input.value).toBe("2");
+  for (const layer of [-1, 1.5, 3])
+    await expect(view.setLayer(layer)).rejects.toThrow(/in-range/);
+  input.value = "1";
+  input.dispatchEvent(new Event("change"));
+  await view.refresh();
+  expect(material.getUniform("layer")[0]).toBe(1);
+  input.value = "";
+  input.dispatchEvent(new Event("change"));
+  await Promise.resolve();
+  expect(input.value).toBe("1");
+  await view.select("Color");
+  expect(label.hidden).toBe(true);
+  expect(material.getTexture("preview")).toBeNull();
+  await view.select("Atlas");
+  expect(active()).toBe(material);
+  expect(input.value).toBe("1");
+  atlas.source = {
+    width: 1,
+    height: 1,
+    depth: 1,
+    dimension: "array",
+    data: new Uint8Array(4),
+  };
+  await view.refresh();
+  expect(input.value).toBe("0");
+  expect(material.getUniform("layer")[0]).toBe(0);
+  atlas.source = {
+    width: 1,
+    height: 1,
+    depth: 1,
+    dimension: "3d",
+    data: new Uint8Array(4),
+  };
+  await expect(view.refresh()).rejects.toThrow(/Unsupported texture preview/);
+  view.remove("Atlas");
+  await view.refresh();
+  expect(label.hidden).toBe(true);
+  expect(material.getTexture("preview")).toBeNull();
+  view.dispose();
+  expect(material.disposed).toBe(true);
+  expect(atlas.disposed).toBe(false);
+  atlas.dispose();
+  color.dispose();
 });

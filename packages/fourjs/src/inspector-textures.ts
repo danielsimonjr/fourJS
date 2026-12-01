@@ -40,6 +40,43 @@ export interface TexturePreviewRenderer
   extends Pick<Renderer, "render">, ScreenEffectRenderer {
   readPixels(target: RenderTarget): Promise<ArrayBuffer>;
 }
+interface PreviewEntry {
+  texture: MaterialTexture;
+  option: ParameterElement;
+  graph?: GraphPreview;
+  layer: number;
+}
+
+function supportsPreview(texture: MaterialTexture): boolean {
+  const dimension = texture.dimension ?? "2d";
+  return (
+    dimension === "2d" ||
+    (dimension === "array" &&
+      !integerSampleType(texture.format) &&
+      Number.isSafeInteger(texture.depth) &&
+      (texture.depth ?? 0) > 0)
+  );
+}
+
+function createPreviewMaterial(
+  texture?: MaterialTexture,
+  channels = "xyz",
+): NodeMaterial {
+  const graph = new NodeMaterialBuilder();
+  let sample;
+  if (texture && integerSampleType(texture.format)) {
+    const pixel = graph.uv().multiply(graph.uniform("sourceSize", "vec2"));
+    sample = graph.integerTexel(texture, pixel);
+  } else if (texture?.dimension === "array") {
+    const coordinate = graph.vec3(graph.uv(), graph.uniform("layer", "float"));
+    sample = graph.sampler("preview", coordinate, "array");
+  } else {
+    sample = graph.sampler("preview", graph.uv());
+  }
+  graph.output.color = graph.vec4(sample.swizzle(channels), 1);
+  return graph.build();
+}
+
 interface GraphPreview {
   pass: ShaderRenderTexture;
   source: RenderTargetTexture;
@@ -52,10 +89,9 @@ export class TextureInspector {
   readonly #root: ParameterElement;
   readonly #context: PreviewContext;
   readonly #display?: TextureInspectorDisplay;
-  readonly #entries = new Map<
-    string,
-    { texture: MaterialTexture; option: ParameterElement; graph?: GraphPreview }
-  >();
+  readonly #entries = new Map<string, PreviewEntry>();
+  readonly #layerLabel: ParameterElement;
+  readonly #layer: ParameterElement;
   readonly #scene = new Scene();
   readonly #camera = new OrthographicCamera({
     left: -1,
@@ -66,8 +102,7 @@ export class TextureInspector {
     far: 10,
   });
   readonly #mesh;
-  readonly #colorMaterial: NodeMaterial;
-  readonly #integerMaterials = new Map<string, NodeMaterial>();
+  readonly #previewMaterials = new Map<string, NodeMaterial>();
   readonly #linear: RenderTarget;
   readonly #output: RenderTarget;
   #selected: string | null = null;
@@ -104,6 +139,17 @@ export class TextureInspector {
         this.#revision++;
         void this.refresh().catch(() => {});
       });
+    this.#layerLabel = doc.createElement("label");
+    this.#layerLabel.textContent = "Array layer";
+    this.#layerLabel.hidden = true;
+    this.#layer = doc.createElement("input");
+    this.#layer.setAttribute("type", "number");
+    this.#layer.setAttribute("aria-label", "Array layer");
+    this.#layer.setAttribute("min", "0");
+    this.#layer.setAttribute("step", "1");
+    this.#layerLabel.append(this.#layer);
+    this.#root.append(this.#layerLabel);
+    this.#layer.addEventListener("change", this.#chooseLayer);
     host.append(this.#root);
     this.#select.addEventListener("change", this.#choose);
     this.#linear = new RenderTarget({
@@ -118,44 +164,73 @@ export class TextureInspector {
       depth: false,
       colorSpace: "srgb",
     });
-    const graph = new NodeMaterialBuilder();
-    graph.output.color = graph.vec4(
-      graph.sampler("preview", graph.uv()).swizzle("xyz"),
-      1,
-    );
-    this.#colorMaterial = graph.build();
-    this.#mesh = new Mesh(
-      planeGeometry({ width: 2, height: 2 }),
-      this.#colorMaterial,
-    );
+    const material = createPreviewMaterial();
+    this.#previewMaterials.set("2d-xyz", material);
+    this.#mesh = new Mesh(planeGeometry({ width: 2, height: 2 }), material);
     this.#camera.position.z = 2;
     this.#scene.add(this.#mesh, this.#camera);
   }
-  #bindPreview(texture: MaterialTexture | null) {
+  #bindPreview(texture: MaterialTexture | null, layer = 0) {
     const previous = this.#mesh.material;
     previous.setTexture(previous.reflection.textures[0].name, null);
     if (!texture) return;
 
-    let material = this.#colorMaterial;
-    const format = texture.format;
-    if (format && integerSampleType(format)) {
-      let integer = this.#integerMaterials.get(format);
-      if (!integer) {
-        const graph = new NodeMaterialBuilder();
-        const pixel = graph.uv().multiply(graph.uniform("sourceSize", "vec2"));
-        const texel = graph.integerTexel(texture, pixel);
-        const rgb = texel.swizzle(format === "r32uint" ? "xxx" : "xyz");
-        graph.output.color = graph.vec4(rgb, 1);
-        integer = graph.build();
-        this.#integerMaterials.set(format, integer);
-      }
-      integer.setUniform("sourceSize", [texture.width, texture.height]);
-      material = integer;
+    const integer = integerSampleType(texture.format);
+    const dimension = texture.dimension ?? "2d";
+    const channels =
+      texture.format === "r8unorm" || texture.format === "r32uint"
+        ? "xxx"
+        : "xyz";
+    const key = (integer ?? dimension) + "-" + channels;
+    let material = this.#previewMaterials.get(key);
+    if (!material) {
+      material = createPreviewMaterial(texture, channels);
+      this.#previewMaterials.set(key, material);
     }
+    if (integer)
+      material.setUniform("sourceSize", [texture.width, texture.height]);
+    if (dimension === "array") material.setUniform("layer", layer);
     material.setTexture(material.reflection.textures[0].name, texture);
     this.#mesh.material = material;
   }
 
+  #syncLayer(entry?: PreviewEntry) {
+    const array = entry?.texture.dimension === "array";
+    this.#layerLabel.hidden = !array;
+    if (array) {
+      const last = (entry.texture.depth ?? 1) - 1;
+      entry.layer = Math.min(entry.layer, last);
+      this.#layer.setAttribute("max", String(last));
+      this.#layer.value = String(entry.layer);
+    }
+  }
+  #chooseLayer = () => {
+    const value = this.#layer.value;
+    void this.setLayer(value ? Number(value) : NaN).catch(() =>
+      this.#syncLayer(
+        this.#selected === null ? undefined : this.#entries.get(this.#selected),
+      ),
+    );
+  };
+  /** Selects a zero-based layer of the current 2D array texture and refreshes its preview. */
+  setLayer(layer: number): Promise<void> {
+    const entry =
+      this.#selected === null ? undefined : this.#entries.get(this.#selected);
+    if (
+      !entry ||
+      entry.texture.dimension !== "array" ||
+      !Number.isSafeInteger(layer) ||
+      layer < 0 ||
+      layer >= (entry.texture.depth ?? 0)
+    )
+      return Promise.reject(
+        new RangeError(
+          "Expected a selected array texture and an in-range layer index.",
+        ),
+      );
+    entry.layer = layer;
+    return this.select(this.#selected);
+  }
   #choose = () => {
     void this.select(this.#select.value ?? "").catch(() => {});
   };
@@ -178,10 +253,10 @@ export class TextureInspector {
       this.#disposed ||
       !name ||
       texture.disposed ||
-      (texture.dimension ?? "2d") !== "2d"
+      !supportsPreview(texture)
     )
       throw new RangeError(
-        "Texture inspector requires a named live 2D color texture.",
+        "Texture inspector requires a named live 2D texture or a non-integer 2D array.",
       );
     this.#register(name, texture);
   }
@@ -218,7 +293,7 @@ export class TextureInspector {
       const option = this.#root.ownerDocument.createElement("option");
       option.textContent = name;
       option.value = name;
-      entry = { texture, option, graph };
+      entry = { texture, option, graph, layer: 0 };
       this.#entries.set(name, entry);
       this.#select.append(option);
     }
@@ -244,6 +319,7 @@ export class TextureInspector {
     this.#selected = name;
     if (name === null) this.#bindPreview(null);
     this.#select.value = name ?? "";
+    this.#syncLayer(name === null ? undefined : this.#entries.get(name));
     this.#revision++;
     this.#context.clearRect(0, 0, this.width, this.height);
     this.#display?.clear();
@@ -255,7 +331,8 @@ export class TextureInspector {
     const revision = this.#revision;
     if (this.#disposed || this.#selected === null) return Promise.resolve();
     if (this.#pending?.revision === revision) return this.#pending.done;
-    const { texture, graph } = this.#entries.get(this.#selected)!;
+    const entry = this.#entries.get(this.#selected)!;
+    const { texture, graph } = entry;
     const previous = this.#pending?.done;
     const done = Promise.resolve(previous)
       .catch(() => {})
@@ -263,6 +340,9 @@ export class TextureInspector {
         if (revision !== this.#revision) return;
         if (graph) graph.pass.update(this.renderer, graph.source);
         if (texture.disposed) throw new Error("Selected texture is disposed.");
+        if (!supportsPreview(texture))
+          throw new Error("Unsupported texture preview format or dimension.");
+        this.#syncLayer(entry);
         const display =
           this.#display?.mode === "preview" ? undefined : this.#display;
         const [width, height] = display?.resize() ?? [this.width, this.height];
@@ -275,7 +355,7 @@ export class TextureInspector {
           ? 1
           : texture.width / texture.height / (width / height);
         this.#mesh.scale.set(Math.min(1, ratio), Math.min(1, 1 / ratio), 1);
-        this.#bindPreview(texture);
+        this.#bindPreview(texture, entry.layer);
         resolveWorldTransforms(this.#scene);
         this.renderer.render(
           this.#scene,
@@ -332,14 +412,14 @@ export class TextureInspector {
     for (const entry of this.#entries.values()) this.#releaseGraph(entry.graph);
     this.#entries.clear();
     this.#select.removeEventListener("change", this.#choose);
+    this.#layer.removeEventListener("change", this.#chooseLayer);
     this.#display?.dispose();
     this.#root.remove();
     const release = () => {
       this.#bindPreview(null);
-      this.#colorMaterial.dispose();
-      for (const material of this.#integerMaterials.values())
+      for (const material of this.#previewMaterials.values())
         material.dispose();
-      this.#integerMaterials.clear();
+      this.#previewMaterials.clear();
       this.#mesh.geometry.dispose();
       this.#mesh.dispose();
       this.#linear.dispose();
