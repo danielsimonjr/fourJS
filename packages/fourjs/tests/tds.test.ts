@@ -76,7 +76,10 @@ it("applies opacity, additive blending and UV transforms from textured records",
   });
   expect(slots).toEqual(["diffuse", "specular"]);
   const m = instance.meshes[0];
-  expect(m.material.baseColor).toEqual([0.5, 0.6, 0.7, 0.5]);
+  expect(Array.from(m.material.getUniform("color"))).toEqual(
+    Array.from(Float32Array.of(0.5, 0.6, 0.7)),
+  );
+  expect(m.material.opacity).toBe(0.5);
   expect(m.material.blendMode).toBe("additive");
   expect(m.geometry.uvs).toEqual(asset.meshes[0].uvs);
   expect(() =>

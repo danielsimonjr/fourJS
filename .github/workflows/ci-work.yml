@@ -42,7 +42,7 @@ jobs:
     # branch still tries the exact same immutable, content-based prose route.
     if: >-
       github.event_name == 'pull_request' && !inputs.release_verification &&
-      github.event.pull_request.changed_files <= 7 &&
+      github.event.pull_request.changed_files <= 8 &&
       (contains(github.head_ref, 'ledger') ||
       (!startsWith(github.head_ref, 'parity/') && !startsWith(github.head_ref, 'ci/')))
     runs-on: ubuntu-slim

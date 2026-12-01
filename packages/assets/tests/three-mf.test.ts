@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { implicitNs, implicitResource } from "./three-mf-implicit-fixture.js";
 import { zip } from "./model-zip.js";
 import { expect, it } from "vitest";
 import {
@@ -704,4 +705,48 @@ it("uses an extension's transformed vertices for a lattice-only object", async (
   expect(lattice.beams[0].start[2]).toBe(0.5);
   expect(lattice.beams[0].end[2]).toBe(0.5);
   expect(lattice.balls[1].center[2]).toBe(0.5);
+});
+
+it("retains ordered implicit graphs by model-part resource ID and checks allocation bounds", async () => {
+  const file = (prefix: string) =>
+    model(
+      implicitResource(prefix) + object,
+      '<item objectid="1"/>',
+      `unit="meter" xmlns:${prefix}="${implicitNs}" requiredextensions="${prefix}"`,
+    );
+  const standalone = await parse(file("field"));
+  const graph = standalone.implicitFunctions![0];
+  expect(graph.source).toEqual({ part: "3D/a.model", id: 7 });
+  expect(graph.id).toBe(7);
+  expect(standalone.ignoredExtensions).toEqual([]);
+  expect(graph.declaration.children.map((n) => n.name)).toEqual([
+    "in",
+    "constant",
+    "length",
+    "subtraction",
+    "out",
+  ]);
+  expect(graph.declaration.children[1].attributes.value).toBe(".125");
+  expect(graph.declaration.children[4].children[0].attributes.ref).toBe(
+    "difference.result",
+  );
+  const root = file("i")
+    .replace(
+      '<item objectid="1"/>',
+      '<item objectid="1"/><item part:path="/3D/parts/body.model" objectid="1"/>',
+    )
+    .replace("xmlns:i=", `xmlns:part="${production}" xmlns:i=`);
+  const linked = await load(assembly(root, file("other")));
+  expect(
+    linked.implicitFunctions?.map((f) => [f.source.part, f.source.id, f.id]),
+  ).toEqual([
+    ["3D/a.model", 7, 7],
+    ["3D/parts/body.model", 7, 2 ** 32 + 7],
+  ]);
+  await expect(parse(file("i").replace('id="7"', 'id="1"'))).rejects.toThrow(
+    /Duplicate/,
+  );
+  await expect(
+    load(zip(entries(file("i"))), { maximumDecodedBytes: 8000 }),
+  ).rejects.toThrow(/maximumDecodedBytes/);
 });

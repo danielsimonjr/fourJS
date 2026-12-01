@@ -325,6 +325,10 @@ export {
 export { instantiateRhino } from "./rhino.js";
 
 export {
+  createTdsSceneLoader,
+  type TdsSceneLoaderOptions,
+} from "./tds-images.js";
+export {
   instantiateTds,
   type TdsInstance,
   type TdsTextureResolver,

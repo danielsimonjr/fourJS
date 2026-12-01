@@ -1,6 +1,10 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
+import {
+  implicitNs,
+  implicitResource,
+} from "../../../packages/assets/tests/three-mf-implicit-fixture.js";
 import { zip } from "../../../packages/assets/tests/model-zip.js";
 import { build } from "vite";
 
@@ -240,5 +244,32 @@ export function registerThreeMfRendering(backend: "webgl" | "webgpu"): void {
           ]);
         expect(native).toEqual(reference);
       }
+    });
+  if (backend === "webgl")
+    test("retains every r187 implicit-function operation and typed port while loading the fallback mesh", async ({
+      page,
+    }) => {
+      const rels =
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/a.model" Id="r1" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>';
+      const model = `<model xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02" xmlns:i="${implicitNs}" requiredextensions="i"><resources>${implicitResource()}<object id="1" type="model"><mesh><vertices><vertex x="0" y="0" z="0"/><vertex x="1" y="0" z="0"/><vertex x="0" y="1" z="0"/></vertices><triangles><triangle v1="0" v2="1" v3="2"/></triangles></mesh></object></resources><build><item objectid="1"/></build></model>`;
+      await page.goto("/");
+      await page.addScriptTag({ type: "module", content: code });
+      await page.waitForFunction(
+        () => typeof window.fourThreeMfImplicit === "function",
+      );
+      const data = zip([
+        ["_rels/.rels", rels],
+        ["3D/a.model", model],
+      ]).toString("base64");
+      const { reference, native, meshCount } = await page.evaluate(
+        (d) => window.fourThreeMfImplicit(d),
+        data,
+      );
+      expect(meshCount).toBe(1);
+      expect(reference).toHaveProperty(
+        "7.operations.difference.in.B.ref",
+        "inputs.radius",
+      );
+      expect(native).toEqual(reference);
     });
 }

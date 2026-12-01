@@ -58,6 +58,20 @@ Production-extension build items and components can reference another model insi
 
 A second fixture compares the two imported finishes with r187 ThreeMFLoader, then measures diffuse ambient response and the change in a metallic highlight when roughness increases. The Chromium fixture also compares all twelve triangle corners of the 3MF Consortium’s vertex-colored pyramid against r187 ThreeMFLoader and verifies native color coverage on WebGL2 and WebGPU. [Reference comparison](../../tests/browser/fixtures/three-mf-page.ts) · [Instancing and texture ownership](../../packages/fourjs/tests/three-mf.test.ts)
 
+## 3D Studio mesh frames and materials
+
+`createTdsLoader().parse(buffer)` decodes an in-memory 3DS file. `instantiateTds` retains named object transforms, shaded or wireframe geometry, per-face material ranges and all four Phong texture slots. The native importer distinguishes legacy gamma-coded color chunks from linear chunks. The resolver supplies diffuse, specular-strength, bump-height and opacity textures. Unit comparisons check local geometry, world placement and material parameters with r187. A WebGL readback checks opacity and wire coverage. [r187 scene comparisons](../../packages/fourjs/tests/tds-reference.test.mjs) · [WebGL readback](../../tests/browser/tds.spec.ts)
+
+### Remaining loader behavior
+
+| Format | Reference or format boundary                                                                              | Native behavior                                                                                                                                                                                                                              |
+| ------ | --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 3MF    | r187 parses implicit functions as data and displays the fallback mesh.                                    | The native asset retains ordered graphs, constants and part-scoped resource IDs, with a Chromium comparison of every r187 operation and port. Implicit solid evaluation and volumetric meshing are outside both readers’ tested behavior.    |
+| 3DS    | r187 resolves external images relative to the model or resource path.                                     | `createTdsSceneLoader` reads those maps through an asset manager. Chromium compares every decoded RGBA sample in the diffuse, specular, bump and opacity slots. Static scene import leaves 3DS keyframer animation outside the tested scope. |
+| NRRD   | An axis-aligned anatomical plane and an oblique file-axis label plane use different sampling coordinates. | The anatomical view only handles axis-aligned directions. Segmentation views retain oblique placement in file axes. Anatomical resampling across oblique voxels remains outside the tested scope.                                            |
+
+[3MF resource parsing](https://github.com/mrdoob/three.js/blob/r187/examples/jsm/loaders/3MFLoader.js) · [TDS texture loading](https://github.com/mrdoob/three.js/blob/r187/examples/jsm/loaders/TDSLoader.js) · [Volume display axes](https://github.com/mrdoob/three.js/blob/r187/examples/jsm/misc/Volume.js)
+
 ## MagicaVoxel occupancy textures
 
 The r187 VOX addon exposes both a surface mesh builder and `buildData3DTexture`.
@@ -70,6 +84,8 @@ r187, including a fully enclosed cell. Chromium reads all four uploaded layers
 on WebGL2 and WebGPU. [r187 comparison](../../packages/assets/tests/vox-volume.test.mjs) · [GPU readbacks](../../tests/browser/fixtures/vox-volume-page.mjs)
 
 ## Anatomical NRRD slices
+
+Enable `createNrrdLoader({ segmentation: true })` or toggle the loader with `setSegmentation` before parsing an in-memory file or loading a response. `sliceNrrdDisplay` preserves file-axis orientation for labels, including oblique scan directions, and retains each pixel's physical placement. For intensity volumes it uses the declared anatomical axes. Chromium-independent r187 comparisons cover every label and every index on all three display planes of a reflected volume. [Segmentation and display-window tests](../../packages/assets/tests/nrrd-segmentation.test.mjs)
 
 `sliceNrrdAnatomical(volume, plane, index)` returns sagittal, coronal or axial scalar slices from RAS, LPS and LAS volumes with axis-aligned space directions. Indices count voxels along the anatomical axis, starting at its lowest physical coordinate. The returned origin is the first pixel center in RAS coordinates. Add one `columnStep` or `rowStep` to reach the next pixel. Axis permutations, sign reversals, physical spacing and volume origin are preserved. Raw labels and scalar values retain their source array type. Oblique volumes can still use the file-axis `sliceNrrd` and `nrrdSlicePlane` APIs.
 
