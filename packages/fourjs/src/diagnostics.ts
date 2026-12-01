@@ -23,3 +23,9 @@ export {
   type InspectorStorage,
 } from "./inspector-settings.js";
 export { createGraphicsAvailabilityMessage } from "./graphics-availability-message.js";
+
+export {
+  ColorGradingInspector,
+  type InspectorGradeOperation,
+  type InspectorGradeStage,
+} from "./inspector-color-grade.js";
