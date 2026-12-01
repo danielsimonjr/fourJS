@@ -239,3 +239,43 @@ it("retains vector hyperbolic operations in serialized graph data", () => {
     ).not.toThrow();
   }
 });
+
+it("lowers derivative, rounding, inverse-root and two-argument atan overloads", () => {
+  for (const [expression, kind, op] of [
+    ["dFdx(uv)", "unary", "dFdx"],
+    ["dFdy(uv)", "unary", "dFdy"],
+    ["fwidth(uv)", "unary", "fwidth"],
+    ["round(uv)", "unary", "round"],
+    ["trunc(uv)", "unary", "trunc"],
+    ["inversesqrt(uv)", "unary", "sqrt"],
+    ["atan(uv, vec2(.5))", "binary", "atan2"],
+  ]) {
+    const graph = transpileGlsl(
+      `vec4 shade(vec2 uv){return vec4(${expression},0.,1.);}`,
+    );
+    expect(graph.nodes).toContainEqual(expect.objectContaining({ kind, op }));
+    expect(() =>
+      analyzeShaderGraph(JSON.parse(JSON.stringify(graph))),
+    ).not.toThrow();
+  }
+});
+
+it("accepts scalar and vector GLSL faceforward and refraction", () => {
+  for (const [name, op] of [
+    ["refract", "refract"],
+    ["faceforward", "faceForward"],
+  ]) {
+    for (const scalar of [true, false]) {
+      const value = scalar ? "uv.x" : "uv";
+      const third = name === "refract" ? "0.75" : value;
+      const call = `${name}(${value},${value},${third})`;
+      const graph = transpileGlsl(
+        `vec4 shade(vec2 uv){return vec4(${scalar ? call : call + ",0.,1."});}`,
+      );
+      expect(graph.nodes).toContainEqual(
+        expect.objectContaining({ kind: "ternary", op }),
+      );
+      expect(() => analyzeShaderGraph(graph)).not.toThrow();
+    }
+  }
+});
