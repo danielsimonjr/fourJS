@@ -135,3 +135,35 @@ it("builds derived physical lighting terms from their mapped material inputs", (
   bindings.dispose();
   source.dispose();
 });
+
+it("adapts physical roughness and anisotropy to missing normals and per-draw tangent streams", () => {
+  const source = new StandardMaterial();
+  for (const hasNormals of [false, true]) {
+    const b = new NodeMaterialBuilder(),
+      inputs = new ShaderMaterialProperties(b, source, { hasNormals });
+    const roughness = inputs.readPhysical("roughness"),
+      coat = inputs.readPhysical("clearcoatRoughness"),
+      alpha = inputs.readPhysical("alphaT");
+    b.output.color = b.vec4(roughness, coat, alpha, 1);
+    const m = b.build();
+    expect(m.reflection.attributes.includes("normal")).toBe(hasNormals);
+    expect(m.reflection.textures.map((x) => x.name)).toEqual(
+      expect.arrayContaining([
+        "material_metalRoughnessMap",
+        "material_clearcoatRoughnessMap",
+        "material_anisotropyMap",
+      ]),
+    );
+    m.dispose();
+    inputs.dispose();
+  }
+  const b = new NodeMaterialBuilder(),
+    inputs = new ShaderMaterialProperties(b, source);
+  const t = inputs.readPhysical("anisotropyT"),
+    bt = inputs.readPhysical("anisotropyB");
+  b.output.color = b.vec4(t.add(bt), 1);
+  expect(b.typeOf(t)).toBe("vec3");
+  expect(b.graph().defines.geometryTangents).toBe(false);
+  inputs.dispose();
+  source.dispose();
+});
