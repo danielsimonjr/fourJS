@@ -731,6 +731,44 @@ export function registerCubeBackgroundTest(): void {
       expect(f.samples).toBe(f.refSamples);
     }
   });
+  test("screen-space voxel irradiance and ambient visibility match r187 across temporal rotations", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "light-mapper-page.mjs",
+      "[data-light-mapper='ready']",
+    );
+    const frames = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            lightMapperProbe(
+              gpu: boolean,
+              mode: "screen",
+            ): Promise<
+              {
+                error: number;
+                aoError: number;
+                compositeError: number;
+                max: number;
+                minAO: number;
+              }[]
+            >;
+          }
+        ).lightMapperProbe(gpu, "screen"),
+      info.project.name === "webgpu",
+    );
+    expect(frames).toHaveLength(2);
+    expect(frames[0].max).not.toBe(frames[1].max);
+    for (const f of frames) {
+      expect(f.error).toBeLessThan(0.006);
+      expect(f.aoError).toBeLessThan(0.005);
+      expect(f.compositeError).toBeLessThanOrEqual(2);
+      expect(f.max).toBeGreaterThan(1);
+      expect(f.minAO).toBeLessThan(0.5);
+    }
+  });
   test("voxel cone irradiance bakes and lights a native receiver like r187 VXGI", async ({
     page,
   }, info) => {
@@ -1196,6 +1234,40 @@ export function registerCubeBackgroundTest(): void {
     expect(frames[0].actual.slice(0, 4)).toEqual([32, 128, 169, 80]);
     expect(frames[1].actual.slice(0, 4)).toEqual([32, 255, 0, 80]);
   });
+  test("plane and ordered Euler position rotations match r187", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "shader-mat2-page.ts", "[data-shader-mat2='ready']");
+    for (const order of [
+      "plane-rotation",
+      "XYZ",
+      "YXZ",
+      "XZY",
+      "YZX",
+      "ZXY",
+      "ZYX",
+    ] as const) {
+      const frames = await page.evaluate(
+        ({ gpu, order }) => window.shaderMat2Probe(gpu, order),
+        { gpu: info.project.name === "webgpu", order },
+      );
+      for (const { actual, expected } of frames)
+        expect(actual).toEqual(expected);
+    }
+  });
+  test("rotated Vogel disk samples and interleaved gradient noise match r187", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "shader-mat2-page.ts", "[data-shader-mat2='ready']");
+    const frames = await page.evaluate(
+      (gpu) => window.shaderMat2Probe(gpu, "disk-sampling"),
+      info.project.name === "webgpu",
+    );
+    for (const { actual, expected } of frames) {
+      expect(actual).toEqual(expected);
+      expect(new Set(actual).size).toBeGreaterThan(4);
+    }
+  });
   test("four oscillator waveforms match r187 across signed phase boundaries", async ({
     page,
   }, info) => {
@@ -1341,6 +1413,26 @@ export function registerCubeBackgroundTest(): void {
     for (const peak of result.peak) expect(peak).toBeGreaterThan(0.01);
     for (const error of result.errors) expect(error).toBeLessThan(0.005);
     expect(result.cones.error).toBeLessThan(0.015);
+  });
+  test("one and two cached diffuse voxel bounces match r187 and increase indirect receiver radiance", async ({
+    page,
+  }, info) => {
+    test.skip(
+      info.project.name !== "webgpu",
+      "The r187 voxelizer requires WebGPU.",
+    );
+    await loadProbe(page, "vxgi-scene-page.ts", "[data-vxgi-scene='ready']");
+    let previous = 0;
+    for (const bounces of [1, 2]) {
+      const result = await page.evaluate(
+        (n) => window.vxgiSceneProbe(false, false, n),
+        bounces,
+      );
+      expect(result.receiver).toBeGreaterThan(previous + 0.01);
+      previous = result.receiver;
+      for (const error of result.errors) expect(error).toBeLessThan(0.004);
+      expect(result.cones.error).toBeLessThan(0.01);
+    }
   });
   test("closed emissive mesh matches r187 solid occupancy and unlit interior radiance", async ({
     page,

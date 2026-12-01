@@ -17,14 +17,30 @@ export interface BvhInstance {
 }
 
 /** Builds BVH joints in file order and binds their channels by index, including duplicate joint names. */
-export function instantiateBvh(asset: BvhAsset): BvhInstance {
+export function instantiateBvh(
+  asset: BvhAsset,
+  {
+    animateBonePositions = true,
+    animateBoneRotations = true,
+  }: {
+    /** Emit local translation tracks, including the authored rest offsets. */
+    readonly animateBonePositions?: boolean;
+    /** Emit local quaternion tracks composed in the BVH channel order. */
+    readonly animateBoneRotations?: boolean;
+  } = {},
+): BvhInstance {
   const bones: Bone[] = [];
   const restPositions: Vector3[] = [];
   const inverses = new Float32Array(asset.joints.length * 16);
   const inverse = new Matrix4();
   const tracks: AnimationTrackLike[] = [];
   const times = Array.from(
-    { length: asset.channelCount ? asset.frameCount : 1 },
+    {
+      length:
+        asset.channelCount && (animateBonePositions || animateBoneRotations)
+          ? asset.frameCount
+          : 1,
+    },
     (_, i) => i * asset.frameTime,
   );
   const axes = {
@@ -48,44 +64,63 @@ export function instantiateBvh(asset: BvhAsset): BvhInstance {
       inverse.makeTranslation(-rest.x, -rest.y, -rest.z).elements,
       index * 16,
     );
-    if (joint.endSite) continue;
-    const animatedPosition = joint.channels.some((c) => c.endsWith("position"));
-    const animatedRotation = joint.channels.some((c) => c.endsWith("rotation"));
+    if (joint.endSite || (!animateBonePositions && !animateBoneRotations))
+      continue;
+    const animatedPosition =
+      animateBonePositions &&
+      joint.channels.some((c) => c.endsWith("position"));
+    const animatedRotation =
+      animateBoneRotations &&
+      joint.channels.some((c) => c.endsWith("rotation"));
     const positions: Vector3[] = [];
     const rotations: Quaternion[] = [];
-    for (let i = 0; i < (joint.channels.length ? times.length : 1); i++) {
+    for (
+      let i = 0;
+      i < (animatedPosition || animatedRotation ? times.length : 1);
+      i++
+    ) {
       const position =
-        animatedPosition || !i ? new Vector3(...joint.offset) : undefined;
-      const rotation = animatedRotation || !i ? new Quaternion() : undefined;
+        animateBonePositions && (animatedPosition || !i)
+          ? new Vector3(...joint.offset)
+          : undefined;
+      const rotation =
+        animateBoneRotations && (animatedRotation || !i)
+          ? new Quaternion()
+          : undefined;
       for (let c = 0; c < joint.channels.length; c++) {
         const channel = joint.channels[c];
         const axis = channel[0] as keyof typeof axes;
         const value =
           asset.samples[i * asset.channelCount + joint.channelOffset + c];
         if (channel.endsWith("rotation"))
-          rotation!.multiply(
+          rotation?.multiply(
             turn.setFromAxisAngle(axes[axis], value * (Math.PI / 180)),
           );
-        else position![axis.toLowerCase() as "x" | "y" | "z"] += value;
+        else if (position)
+          position[axis.toLowerCase() as "x" | "y" | "z"] += value;
       }
       if (position) positions.push(position);
       if (rotation) rotations.push(rotation);
     }
     const path = `bones.${String(index)}.transform.`;
-    tracks.push(
-      new AnimationTrack({
-        path: path + "position",
-        times: animatedPosition ? times : [0],
-        values: positions,
-        adapter: vector3Adapter,
-      }),
-      new AnimationTrack({
-        path: path + "rotation",
-        times: animatedRotation ? times : [0],
-        values: rotations,
-        adapter: quaternionAdapter,
-      }),
-    );
+    if (animateBonePositions)
+      tracks.push(
+        new AnimationTrack({
+          path: path + "position",
+          times: animatedPosition ? times : [0],
+          values: positions,
+          adapter: vector3Adapter,
+        }),
+      );
+    if (animateBoneRotations)
+      tracks.push(
+        new AnimationTrack({
+          path: path + "rotation",
+          times: animatedRotation ? times : [0],
+          values: rotations,
+          adapter: quaternionAdapter,
+        }),
+      );
   }
   return {
     root: bones[0],

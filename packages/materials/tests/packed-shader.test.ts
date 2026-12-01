@@ -51,3 +51,15 @@ it("rejects integer widths, wrong signedness, implicit float inputs and conflict
     ),
   ).toThrow(/different builder/);
 });
+
+it("preserves signedness and lane width in bit counts of runtime inputs", () => {
+  const b = new ShaderGraphBuilder("screen");
+  const input = b.uniform("lanes", "vec3");
+  const unsigned = b.packed("toUvec3", input);
+  expect(b.typeOf(unsigned.countLeadingZeros())).toBe("uvec3");
+  expect(b.typeOf(b.packed("toIvec3", input).countTrailingZeros())).toBe(
+    "ivec3",
+  );
+  expect(b.typeOf(b.integer("uint", 0xffffffff).countOneBits())).toBe("uint");
+  expect(() => b.typeOf(input.countOneBits())).toThrow(/integer/);
+});

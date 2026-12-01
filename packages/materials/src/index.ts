@@ -182,10 +182,13 @@ export {
 export { shaderTriangleNoise3d } from "./shader-triangle-noise.js";
 export {
   rotateShaderUv,
+  rotateShaderPosition,
   spherizeShaderUv,
   spriteSheetShaderUv,
   equirectShaderUv,
   equirectShaderDirection,
+  interleavedGradientNoise,
+  vogelDiskSample,
 } from "./shader-uv.js";
 export {
   shaderParabola,

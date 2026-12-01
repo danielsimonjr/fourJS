@@ -84,7 +84,48 @@ function cases(a) {
   }
   return out;
 }
-window.packedWords = async (gpu) => {
+function bitcountCases(a) {
+  const out = [];
+  for (const [type, values] of [
+    ["uint", [0x80000000]],
+    ["int", [-1]],
+    ["ivec2", [-2147483648, 0]],
+    ["uvec2", [0xffffffff, 1]],
+    ["ivec3", [-8, 0, 0x7fffffff]],
+    ["uvec3", [0, 0xaaaaaaaa, 16]],
+    ["ivec4", [-1, 0, -2, 0x40001000]],
+    ["uvec4", [0xff000000, 7, 0, 0xf0f00000]],
+  ]) {
+    for (const name of [
+      "countLeadingZeros",
+      "countTrailingZeros",
+      "countOneBits",
+    ]) {
+      const lanes = values.map((v) => {
+        if (name === "countLeadingZeros") return Math.clz32(v);
+        if (name === "countTrailingZeros")
+          return v === 0 ? 32 : 31 - Math.clz32(v & -v);
+        return (v >>> 0).toString(2).replaceAll("0", "").length;
+      });
+      const expected = lanes.reduce(
+        (word, count, n) => word | (count << (n * 8)),
+        0,
+      );
+      const input = a.value(type, values.length === 1 ? values[0] : values);
+      const counted = a.count(name, input);
+      const floats = a.floatLanes(type, counted);
+      out.push([
+        name + " " + type,
+        a.vec4(floats, ...Array(4 - lanes.length).fill(0)),
+        expected,
+      ]);
+    }
+  }
+  return out;
+}
+
+window.packedWords = async (gpu, bitcounts = false) => {
+  const makeCases = bitcounts ? bitcountCases : cases;
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const native = gpu ? new WebgpuRenderer() : new WebglRenderer();
@@ -111,7 +152,10 @@ window.packedWords = async (gpu) => {
     await native.initialize({ canvas: document.createElement("canvas") });
     await ref.init();
     native.resize(2, 2);
-    const refCases = cases({
+    const refCases = makeCases({
+      count: (op, x) => tsl[op](x),
+      floatLanes: (type, value) =>
+        (type.endsWith("int") ? tsl.float : tsl[type.slice(1)])(value),
       value: (t, v) => tsl[t](...(Array.isArray(v) ? v : [v])),
       op: (op, ...inputs) => tsl[op](...inputs),
       float4: (v) => tsl.vec4(v),
@@ -121,7 +165,9 @@ window.packedWords = async (gpu) => {
       vec4: tsl.vec4,
     });
     const b = new NodeMaterialBuilder();
-    const nativeCases = cases({
+    const nativeCases = makeCases({
+      count: (op, x) => x[op](),
+      floatLanes: (type, value) => b.packed(type + "ToFloat", value),
       value: (t, v) =>
         t === "vec2" || t === "vec4" ? b.constant(v) : b.integer(t, v),
       op: (op, ...inputs) => b.packed(op, ...inputs),
@@ -130,7 +176,7 @@ window.packedWords = async (gpu) => {
       add: (x, y) => x.add(y),
       scalar: (x, signed) => b.packed(signed ? "intToFloat" : "uintToFloat", x),
       byte: (x, k) => x.divide(k).floor().mod(256),
-      vec4: (...v) => b.vec4(...v),
+      vec4: (...v) => (v.length === 1 ? v[0] : b.vec4(...v)),
     });
     for (const [i, [name, oracle, expected]] of refCases.entries()) {
       const [, node] = nativeCases[i];

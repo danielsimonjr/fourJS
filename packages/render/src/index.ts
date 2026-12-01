@@ -764,3 +764,8 @@ export {
   type VoxelIrradianceVolume,
   type VoxelMipLevel,
 } from "./voxel-irradiance.js";
+export {
+  gatherVoxelScreen,
+  voxelDiffuseEffect,
+  type VoxelScreenOptions,
+} from "./voxel-screen.js";

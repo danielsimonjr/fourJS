@@ -1,4 +1,6 @@
 import {
+  interleavedGradientNoise as nativeGradientNoise,
+  vogelDiskSample as nativeDiskSample,
   shaderLuminance,
   shaderSaturation,
   shaderVibrance,
@@ -7,6 +9,7 @@ import {
   shaderPosterize,
   shaderCdl,
   rotateShaderUv,
+  rotateShaderPosition,
   spherizeShaderUv,
   spriteSheetShaderUv,
   equirectShaderUv,
@@ -45,6 +48,9 @@ import {
   packNormalToRGB,
   unpackRGBToNormal,
   unpackNormal,
+  rotate,
+  interleavedGradientNoise,
+  vogelDiskSample,
   oscSine,
   oscSquare,
   oscTriangle,
@@ -117,6 +123,10 @@ import {
   float,
 } from "three/tsl";
 
+function isRotationOrder(value: unknown): value is THREE.EulerOrder {
+  return ["XYZ", "XZY", "YXZ", "YZX", "ZXY", "ZYX"].includes(String(value));
+}
+
 function isBlendMode(value: unknown): value is ShaderBlendMode {
   return (
     value === "burn" ||
@@ -131,12 +141,15 @@ async function probe(
   gpu: boolean,
   runtimeSelect:
     | boolean
+    | "disk-sampling"
     | "logical"
     | "reduction"
     | "relational"
     | "triangle-noise"
     | "range"
     | "packing"
+    | "plane-rotation"
+    | THREE.EulerOrder
     | "waves"
     | "powers"
     | "reciprocals"
@@ -164,10 +177,11 @@ async function probe(
   registerWebgpuNodeMaterialPipeline();
   const native = gpu ? new WebgpuRenderer() : new WebglRenderer();
   await native.initialize({ canvas: document.createElement("canvas") });
+  const referenceUsesWebGPU =
+    gpu && (skipIteration || typeof runtimeSelect === "string");
   const ref = new THREE.WebGPURenderer({
     canvas: document.createElement("canvas"),
-    forceWebGL:
-      skipIteration || typeof runtimeSelect === "string" ? !gpu : true,
+    forceWebGL: !referenceUsesWebGPU,
   });
   await ref.init();
   // r187's uniform uploader omits Matrix2Uniform. Assemble the TSL matrix
@@ -270,6 +284,27 @@ async function probe(
       hemisphere.z,
       signed.x.mul(0.25).add(0.5),
     );
+  }
+  if (runtimeSelect === "plane-rotation" || isRotationOrder(runtimeSelect)) {
+    const x = uv().x.sub(0.5),
+      angle = gate.add(0.375);
+    const point = vec3(x, 0.3, -0.45);
+    const rotated =
+      runtimeSelect === "plane-rotation"
+        ? vec3(rotate(point.xy, angle), point.z)
+        : rotate(point, vec3(angle, x, -0.75), runtimeSelect);
+    mat.fragmentNode = vec4(rotated.mul(0.5).add(0.5), 1);
+  }
+  if (runtimeSelect === "disk-sampling") {
+    const coord = uv().mul(24).sub(12);
+    const noise = interleavedGradientNoise(coord);
+    const index = uv().x.mul(7).add(0.75);
+    const offset = vogelDiskSample(
+      int(index),
+      int(gate.add(9)),
+      noise.mul(6.28),
+    );
+    mat.fragmentNode = vec4(offset.mul(0.5).add(0.5), noise, 1);
   }
   if (runtimeSelect === "waves") {
     const t = uv().x.sub(0.125).add(gate.mul(0.875));
@@ -596,6 +631,39 @@ async function probe(
           signed.swizzle("x").multiply(0.25).add(0.5),
         );
       }
+      if (
+        runtimeSelect === "plane-rotation" ||
+        isRotationOrder(runtimeSelect)
+      ) {
+        const x = b.uv().swizzle("x").subtract(0.5),
+          angle = b.uniform("gate", "float").add(0.375);
+        const point = b.vec3(x, 0.3, -0.45);
+        const rotated =
+          runtimeSelect === "plane-rotation"
+            ? b.vec3(
+                rotateShaderPosition(b, point.swizzle("xy"), angle),
+                point.swizzle("z"),
+              )
+            : rotateShaderPosition(
+                b,
+                point,
+                b.vec3(angle, x, -0.75),
+                runtimeSelect,
+              );
+        b.output.color = b.vec4(rotated.multiply(0.5).add(0.5), 1);
+      }
+      if (runtimeSelect === "disk-sampling") {
+        const coord = b.uv().multiply(24).subtract(12);
+        const noise = nativeGradientNoise(coord);
+        const index = b.uv().swizzle("x").multiply(7).add(0.75);
+        const offset = nativeDiskSample(
+          b,
+          index,
+          b.uniform("gate", "float").add(9),
+          noise.multiply(6.28),
+        );
+        b.output.color = b.vec4(offset.multiply(0.5).add(0.5), noise, 1);
+      }
       if (runtimeSelect === "waves") {
         const t = b
           .uv()
@@ -865,7 +933,14 @@ async function probe(
         column1.value.set(values[2], values[3]);
         ref.setRenderTarget(rt);
         ref.render(rs, rc);
-        const oracle = await ref.readRenderTargetPixelsAsync(rt, 0, 1, 4, 1);
+        // Native readPixels normalizes to bottom-up rows. Three reads WebGPU rows from the top.
+        const oracle = await ref.readRenderTargetPixelsAsync(
+          rt,
+          0,
+          referenceUsesWebGPU ? rt.height - 2 : 1,
+          4,
+          1,
+        );
         native.render(scene, [view], undefined, target);
         const pixel = new Uint8Array(await native.readPixels(target));
         results.push({

@@ -20,6 +20,16 @@ it("emits exact minimum signed and highest unsigned integer literals in both lan
 });
 it("lowers every packed integer lane and normalized float layout without optional driver features", () => {
   const operators: ShaderPackedOp[] = [
+    "toInt",
+    "toUint",
+    "toIvec2",
+    "toUvec2",
+    "toIvec3",
+    "toUvec3",
+    "ivec2ToFloat",
+    "uvec2ToFloat",
+    "ivec3ToFloat",
+    "uvec3ToFloat",
     "toIvec4",
     "toUvec4",
     "ivec4ToFloat",
