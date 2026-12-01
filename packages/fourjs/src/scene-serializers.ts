@@ -1270,7 +1270,7 @@ export function resourceCatalog<T extends object>(
  */
 function resourceKeyJson<T>(
   node: Node,
-  field: "geometry" | "material" | "iesMap" | "texture",
+  field: "geometry" | "material" | "iesMap" | "texture" | "projectorMap",
   resource: T,
   catalog: SceneResourceCatalog<T> | undefined,
   policy: UnknownResourcePolicy,
@@ -1280,7 +1280,7 @@ function resourceKeyJson<T>(
   if (policy === "skip") return null;
   throw new FourError(
     "INVALID_APPLICATION_STATE",
-    `Node ${node.id} references a ${field} that no catalog names, so the document could not be loaded back; supply registerSceneNodeTypes's \`${field === "geometry" ? "geometries" : field === "iesMap" || field === "texture" ? "textures" : "materials"}\` option, or pass { unknownResources: "skip" } to write a null reference (§79).`,
+    `Node ${node.id} references a ${field} that no catalog names, so the document could not be loaded back; supply registerSceneNodeTypes's \`${field === "geometry" ? "geometries" : field === "iesMap" || field === "texture" || field === "projectorMap" ? "textures" : "materials"}\` option, or pass { unknownResources: "skip" } to write a null reference (§79).`,
     { context: { node: node.id, field } },
   );
 }
@@ -1297,7 +1297,7 @@ function resourceKeyJson<T>(
  */
 function resolveResource<T>(
   document: SceneNodeDocument,
-  field: "geometry" | "material" | "iesMap" | "texture",
+  field: "geometry" | "material" | "iesMap" | "texture" | "projectorMap",
   catalog: SceneResourceCatalog<T> | undefined,
   value: JsonValue | undefined = record(document.data)[field],
 ): T {
@@ -1308,7 +1308,7 @@ function resolveResource<T>(
   const option =
     field === "geometry"
       ? "geometries"
-      : field === "iesMap" || field === "texture"
+      : field === "iesMap" || field === "texture" || field === "projectorMap"
         ? "textures"
         : "materials";
   const key = readString(value);
@@ -2004,6 +2004,17 @@ export function registerRenderSerializers(
             range: light.range,
             ...(light.decay === undefined ? {} : { decay: light.decay }),
             ...(light.projector ? { projector: true } : {}),
+            ...(light.projectorMap
+              ? {
+                  projectorMap: resourceKeyJson(
+                    node,
+                    "projectorMap",
+                    light.projectorMap,
+                    options.textures,
+                    policy,
+                  ),
+                }
+              : {}),
             ...(light.iesMap
               ? {
                   iesMap: resourceKeyJson(
@@ -2335,6 +2346,15 @@ export function registerRenderSerializers(
           const decay = readFinite(data.decay);
           const light = new SpotLight({
             projector: data.projector === true,
+            ...(typeof data.projectorMap === "string"
+              ? {
+                  projectorMap: resolveResource(
+                    document,
+                    "projectorMap",
+                    options.textures,
+                  ),
+                }
+              : {}),
             ...(typeof data.iesMap === "string"
               ? {
                   iesMap: resolveResource(document, "iesMap", options.textures),

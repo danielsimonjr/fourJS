@@ -2051,6 +2051,12 @@ describe("registerRenderSerializers — defensive reads", () => {
     const support = registerRenderSerializers({
       textures: { keyOf: () => "fixture", get: () => map },
     });
+    const projector = new SpotLight({ projectorMap: map });
+    const projected = support.read.nodeFactory({
+      type: SPOT_LIGHT_NODE_TYPE,
+      data: support.write.nodeDataOf(projector),
+    }) as SpotLight;
+    expect(projected.projectorMap).toBe(map);
     const lamp = new SpotLight({ iesMap: map });
     const data = support.write.nodeDataOf(lamp);
     expect(
