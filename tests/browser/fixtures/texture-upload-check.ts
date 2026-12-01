@@ -966,6 +966,35 @@ export function registerTextureUploadTest(): void {
       ],
     ]);
   });
+  test("compares explicit and normalized bicubic mip filtering against r187", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "bicubic-texture-page.mjs", "[data-bicubic='ready']");
+    type Row = {
+      mode: string;
+      repeat: boolean;
+      lod: number;
+      max: number;
+      different: number;
+      range: number;
+    };
+    const rows = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as { bicubicProbe(gpu: boolean): Promise<Row[]> }
+        ).bicubicProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(rows).toHaveLength(42);
+    for (const row of rows) {
+      expect(row.max, JSON.stringify(row)).toBeLessThanOrEqual(1);
+      if (row.mode !== "linear" && row.lod < 2) {
+        expect(row.different).toBeGreaterThan(30);
+        expect(row.range).toBeGreaterThan(25);
+      }
+      if (row.lod === 4) expect(row.range).toBe(0);
+    }
+  });
   test("triplanar sampling matches r187 with shared, independent, and omitted axis textures", async ({
     page,
   }, info) => {
