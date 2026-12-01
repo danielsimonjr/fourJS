@@ -1370,8 +1370,9 @@ uniform mat4 shadowMatrix;
 uniform float shadowBias;
 uniform float shadowNormalBias;
 uniform float shadowTexelSize;
+uniform float shadowLighten;
 ${SHADOW_ATLAS_MARKER}
-float shadowFactor(vec3 worldPosition, vec3 n) {
+float rawShadowFactor(vec3 worldPosition, vec3 n) {
   ${SHADOW_ATLAS_BRANCH_MARKER}
   vec4 lightSpace = shadowMatrix * vec4(worldPosition + n * shadowNormalBias, 1.0);
   vec3 c = (lightSpace.xyz / lightSpace.w) * 0.5 + 0.5;
@@ -1387,6 +1388,9 @@ float shadowFactor(vec3 worldPosition, vec3 n) {
     }
   }
   return lit / 9.0;
+}
+float shadowFactor(vec3 worldPosition, vec3 n) {
+  return mix(rawShadowFactor(worldPosition, n), 1.0, shadowLighten);
 }
 `;
 
@@ -1452,6 +1456,7 @@ export class ShadowUniforms {
   /** CPU mirror of `useShadow`, seeded at GL's initial value. */
   #receiving = false;
   #shadowOnly = false;
+  #strength = 1;
   #shadowOnlyLocation: GlUniformLocation | null = null;
   readonly #program: GlProgramHandle;
 
@@ -1511,6 +1516,13 @@ export class ShadowUniforms {
       this.#samplerUploaded = true;
     }
     if (!lights.hasShadow) return;
+    if (this.#strength !== lights.shadowIntensity) {
+      this.#strength = lights.shadowIntensity;
+      gl.uniform1f(
+        requireUniform(gl, this.#program, "shadowLighten", "shadow receiver"),
+        1 - this.#strength,
+      );
+    }
     uploadMatrix4(gl, this.#locations[2], lights.shadowMatrix);
     gl.uniform1f(this.#locations[3], lights.shadowBias);
     gl.uniform1f(this.#locations[4], lights.shadowNormalBias);

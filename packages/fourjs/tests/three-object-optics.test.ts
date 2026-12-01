@@ -68,6 +68,7 @@ it("resolves moving directional and spot targets after parsing and keeps authore
   sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.mapSize.set(1024, 1024);
   sun.shadow.bias = -0.01;
+  sun.shadow.intensity = 0.4;
   s.add(sun, spot, p);
   s.updateMatrixWorld(true);
   const asset = parseThreeObject(s.toJSON()),
@@ -81,6 +82,7 @@ it("resolves moving directional and spot targets after parsing and keeps authore
   expect(d.castShadow).toBe(true);
   expect(d.shadow.mapSize).toBe(1024);
   expect(d.shadow.bias).toBeCloseTo(0.01);
+  expect(d.shadow.intensity).toBe(0.4);
   for (const x of [1, 5]) {
     target.position.x = x;
     n.position.set(x, 0, -1);

@@ -19,6 +19,8 @@ import {
   Scene,
   OrthographicCamera,
   DirectionalLight,
+  PointLight,
+  SpotLight,
   createFullscreenViewport,
   resolveWorldTransforms,
 } from "@fourjs/scene";
@@ -126,7 +128,40 @@ export async function probeExtraSun(backend: "webgl" | "webgpu") {
     primary.castShadow = true;
     sun.castShadow = false;
     const primaryNode = await sample();
+    receiver.material = material;
+    sun.castShadow = true;
+    primary.shadow.intensity = 0.25;
+    sun.shadow.intensity = 0.75;
+    const partial = await sample();
+    primary.shadow.intensity = 0;
+    sun.shadow.intensity = 0;
+    const zero = await sample();
+    primary.intensity = sun.intensity = 0;
+    primary.castShadow = sun.castShadow = false;
+    const punctual = [];
+    for (const light of [
+      new SpotLight({ outerConeAngle: 1 }),
+      new PointLight(),
+    ]) {
+      light.position.set(0.5, 0, 2);
+      light.castShadow = true;
+      light.shadow.mapSize = 64;
+      light.shadow.normalBias = 0;
+      light.shadow.near = 0.1;
+      light.shadow.far = 4;
+      scene.add(light);
+      const values = [];
+      for (const strength of [0, 0.5, 1]) {
+        light.shadow.intensity = strength;
+        values.push((await sample())[1][0]);
+      }
+      punctual.push(values);
+      scene.remove(light);
+    }
     return {
+      punctual,
+      partial,
+      zero,
       first,
       moved,
       both,

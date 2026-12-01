@@ -110,7 +110,7 @@ float sampleExtraSun(int k, vec3 position, vec3 n) {
   vec4 clip = shadowSpotMatrix[k] * vec4(position + n * params.z, 1.0);
   vec3 c = clip.xyz / clip.w * 0.5 + 0.5;
   if (any(lessThan(c, vec3(0))) || any(greaterThan(c, vec3(1)))) return 1.0;
-  return shadowTileTaps(params.x, c.xy, c.z - params.y);
+  return mix(shadowTileTaps(params.x, c.xy, c.z - params.y), 1.0, shadowPunctualRange[k].w);
 }
 
 float extraSunVisibility(vec3 settings, int first, vec3 position, vec3 n) {
@@ -159,9 +159,9 @@ float punctualShadowFactor(int i, vec3 worldPosition, vec3 n) {
     if (any(lessThan(c, vec3(0.0))) || any(greaterThan(c, vec3(1.0)))) {
       return 1.0;
     }
-    return shadowTileTaps(
+    return mix(shadowTileTaps(
       params.x, c.xy,
-      shadowReceiverDepth(lightSpace.w, range.x, range.y, params.y));
+      shadowReceiverDepth(lightSpace.w, range.x, range.y, params.y)), 1.0, shadowPunctualRange[k].w);
   }
   vec3 d = p - punctualPosition[i];
   vec3 a = abs(d);
@@ -178,9 +178,9 @@ float punctualShadowFactor(int i, vec3 worldPosition, vec3 n) {
     return 1.0;
   }
   vec2 uv = vec2(dot(d, SHADOW_FACE_RIGHT[f]), dot(d, SHADOW_FACE_UP[f])) / vz * 0.5 + 0.5;
-  return shadowTileTaps(
+  return mix(shadowTileTaps(
     params.x + float(f), uv,
-    shadowReceiverDepth(vz, range.x, range.y, params.y));
+    shadowReceiverDepth(vz, range.x, range.y, params.y)), 1.0, shadowPunctualRange[k].w);
 }
 #endif
 `;

@@ -234,6 +234,7 @@ function copyTypedState(target: Node, source: Node): void {
       b = source.shadow;
     a.mapSize = b.mapSize;
     a.bias = b.bias;
+    a.intensity = b.intensity;
     a.normalBias = b.normalBias;
     // Each setter checks its counterpart, so widen the interval before moving it.
     a.far = Math.max(a.far, b.far);
