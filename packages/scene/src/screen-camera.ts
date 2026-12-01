@@ -357,7 +357,7 @@ export class ScreenCamera extends Camera {
    * is checked here rather than on assignment (§85).
    */
   override updateProjectionMatrix(
-    depthRange: DepthRange = "negative-one-to-one",
+    depthRange: DepthRange = this.projectionDepthRange,
   ): void {
     this.#writeProjection(depthRange);
   }

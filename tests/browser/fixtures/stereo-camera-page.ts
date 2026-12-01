@@ -1,6 +1,11 @@
 import { planeGeometry } from "@fourjs/geometry";
 import { UnlitMaterial } from "@fourjs/materials";
-import { Mesh, RenderTarget } from "@fourjs/render";
+import {
+  Mesh,
+  RenderTarget,
+  FrustumArray,
+  createRenderStatistics,
+} from "@fourjs/render";
 import { WebglRenderer } from "@fourjs/render-webgl";
 import { WebgpuRenderer } from "@fourjs/render-webgpu";
 import {
@@ -42,7 +47,7 @@ export async function probeStereoCamera(backend: "webgl" | "webgpu") {
   try {
     renderer.render(scene, views, undefined, target);
     const pixels = new Uint8Array(await renderer.readPixels(target));
-    return [0, 32].map((start) => {
+    const eyes = [0, 32].map((start) => {
       let count = 0,
         sum = 0;
       for (let x = 0; x < 32; x++) {
@@ -53,6 +58,29 @@ export async function probeStereoCamera(backend: "webgl" | "webgpu") {
       }
       return { count, center: sum / count };
     });
+    mesh.position.set(2.3, 0, -2);
+    resolveWorldTransforms(scene);
+    const stats = createRenderStatistics();
+    renderer.statistics = stats;
+    renderer.render(scene, views, undefined, target);
+    const separate = stats.drawCalls;
+    const narrow = new Uint8Array(await renderer.readPixels(target));
+    const union = new FrustumArray().setFromCameras(views);
+    stats.drawCalls = 0;
+    renderer.render(
+      scene,
+      views.map((view) => ({ ...view, cullingFrustum: union })),
+      undefined,
+      target,
+    );
+    const shared = stats.drawCalls,
+      wide = new Uint8Array(await renderer.readPixels(target));
+    return {
+      eyes,
+      separate,
+      shared,
+      samePixels: wide.every((v, i) => v === narrow[i]),
+    };
   } finally {
     target.dispose();
     geometry.dispose();

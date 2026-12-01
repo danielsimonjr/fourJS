@@ -1,11 +1,14 @@
 import { expect, it } from "vitest";
 import * as T from "three";
-import { Vector2, Vector3 } from "@fourjs/math";
+import { Plane, Vector2, Vector3 } from "@fourjs/math";
 import {
   Group,
   PerspectiveCamera,
   OrthographicCamera,
   StereoCamera,
+  PlanarReflectionCamera,
+  PlanarRefractionCamera,
+  ScreenCamera,
   copyCamera,
   getCameraViewBounds,
   getCameraViewSize,
@@ -204,5 +207,74 @@ it("matches r187 camera views under mirrored and sheared parent transforms", () 
       camera.updateViewMatrix();
       matrix(camera.viewMatrix, ref.matrixWorldInverse);
     }
+  }
+});
+
+it("retains r187 clip conventions across ordinary lens edits and independent capture passes", () => {
+  const sun = new PerspectiveCamera({
+      fieldOfView: Math.PI / 3,
+      aspect: 2,
+      near: 0.1,
+      far: 50,
+    }),
+    ortho = new OrthographicCamera({
+      left: -2,
+      right: 2,
+      bottom: -1,
+      top: 1,
+      near: 0.1,
+      far: 50,
+    });
+  for (const range of [
+    "zero-to-one",
+    "reversed-zero-to-one",
+    "negative-one-to-one",
+  ]) {
+    for (const [native, reference] of [
+      [sun, new T.PerspectiveCamera(60, 2, 0.1, 50)],
+      [ortho, new T.OrthographicCamera(-2, 2, 1, -1, 0.1, 50)],
+    ]) {
+      reference.coordinateSystem =
+        range === "negative-one-to-one"
+          ? T.WebGLCoordinateSystem
+          : T.WebGPUCoordinateSystem;
+      reference._reversedDepth = range === "reversed-zero-to-one";
+      native.updateProjectionMatrix(range);
+      native.zoom = reference.zoom = 1.7;
+      native.updateProjectionMatrix();
+      reference.updateProjectionMatrix();
+      matrix(native.projectionMatrix, reference.projectionMatrix);
+      matrix(native.inverseProjectionMatrix, reference.projectionMatrixInverse);
+      expect(native.projectionDepthRange).toBe(range);
+    }
+    const stereo = new StereoCamera({ aspect: 1 });
+    stereo.update(sun);
+    expect(stereo.left.projectionDepthRange).toBe(range);
+    stereo.update(sun, "zero-to-one");
+    expect(sun.projectionDepthRange).toBe(range);
+    for (const eye of [stereo.left, stereo.right]) {
+      const old = eye.projectionMatrix.clone();
+      eye.updateProjectionMatrix();
+      matrix(eye.projectionMatrix, old);
+    }
+    sun.position.set(0, 0, 2);
+    const plane = new Plane(new Vector3(0, 0, 1), 0);
+    for (const capture of [
+      new PlanarReflectionCamera(),
+      new PlanarRefractionCamera(),
+    ]) {
+      expect(capture.update(sun, plane)).toBe(true);
+      expect(capture.projectionDepthRange).toBe(range);
+      expect(capture.update(sun, plane, "reversed-zero-to-one")).toBe(true);
+      const old = capture.projectionMatrix.clone();
+      capture.updateProjectionMatrix();
+      matrix(capture.projectionMatrix, old);
+      expect(sun.projectionDepthRange).toBe(range);
+    }
+    const screen = new ScreenCamera({ width: 200, height: 100 });
+    screen.updateProjectionMatrix(range);
+    screen.width = 400;
+    screen.updateProjectionMatrix();
+    expect(screen.projectionDepthRange).toBe(range);
   }
 });

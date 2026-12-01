@@ -1471,10 +1471,15 @@ export function registerGpuReadbackTest(): void {
         (b) => window.fourStereoCameraProbe!(b as "webgl" | "webgpu"),
         backend,
       ),
-    ).toEqual([
-      { count: 4, center: 20 },
-      { count: 4, center: 12 },
-    ]);
+    ).toEqual({
+      eyes: [
+        { count: 4, center: 20 },
+        { count: 4, center: 12 },
+      ],
+      separate: 1,
+      shared: 2,
+      samePixels: true,
+    });
   });
 
   test("RFC 0009 refresh then CanvasTexture upload preserves target pixels", async ({

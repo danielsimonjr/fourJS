@@ -53,7 +53,7 @@ Set aspect to one for the r187 full-aspect eye projection. The native default is
 
 ## ArrayCamera (0)
 
-The reference class stores a list of subcameras and per-camera culling configuration. Native renderers accept a list of Viewport objects with a camera and pixel or normalized rectangle per entry. Each viewport uses its own culling frustum. These APIs cover multi-camera output. There is no hardware multiview toggle on the native viewport list.
+The reference class stores a list of subcameras and per-camera culling configuration. Native renderers accept a list of Viewport objects with a camera and pixel or normalized rectangle per entry. Each viewport uses its own culling frustum by default. To select r187 ArrayCamera’s shared-frustum behavior, update a FrustumArray from all eyes and assign it to each viewport’s cullingFrustum. These APIs cover multi-camera output. There is no hardware multiview toggle on the native viewport list.
 
 [Perspective, orthographic, copy and stereo oracles](../../packages/scene/tests/camera-family-ledger.test.mjs) · [Native camera projections](../../packages/scene/tests/camera.test.ts) · [Serialized camera optics](../../packages/fourjs/tests/three-object-optics.test.ts) · [Scene round trips](../../packages/fourjs/tests/scene-serializers.test.ts) · [Cube capture](../../tests/browser/fixtures/cube-camera-page.ts) · [Stereo viewport readback](../../tests/browser/fixtures/stereo-camera-page.ts)
 
@@ -64,3 +64,9 @@ CubeCamera.activeMipmapLevel captures directly into an independently retained mi
 ### CameraHelper
 
 `CameraHelper(camera)` draws 25 line segments and follows the camera’s world transform. After changing the lens, refresh the camera projection and call `helper.update()`. Use `helper.setColors(frustum, cone, up, target, cross)` with linear RGB triples to distinguish the guide components. Supply a finite second argument to bound an infinite far plane. The existing `CameraFrustumGeometry` remains available for a compact 15-line guide. [Transformed camera and color comparisons](../../packages/fourjs/tests/camera-helper.test.mjs)
+
+### Rebuilding lenses across backends
+
+An explicit projection depth range persists across subsequent lens edits, tiled projection updates and inverse rebuilds. Stereo eyes and planar capture cameras inherit the source range unless the caller supplies one. A capture targeting a different range preserves the source camera’s authored projection convention. [Camera comparisons](../../packages/scene/tests/camera-family-ledger.test.mjs)
+
+To switch between r187’s shared and per-eye frustum decisions, set `view.cullingFrustum` to the current camera union or remove the override. Eye-specific layer masks still apply. The native GPU fixture submits an edge object to one or both eyes depending on this setting and compares the resulting pixels. [r187 draw-list comparison](../../packages/render/tests/array-camera-culling.test.mjs) · [Stereo pixel and draw counts](../../tests/browser/fixtures/stereo-camera-page.ts)
