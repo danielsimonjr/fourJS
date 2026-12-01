@@ -182,3 +182,9 @@ export {
   equirectShaderUv,
   equirectShaderDirection,
 } from "./shader-uv.js";
+export {
+  shaderParabola,
+  shaderGain,
+  shaderPowerCurve,
+  shaderSinc,
+} from "./shader-curves.js";

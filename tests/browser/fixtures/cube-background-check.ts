@@ -1169,6 +1169,17 @@ export function registerCubeBackgroundTest(): void {
         expect(actual).toEqual(expected);
     });
   }
+  test("four shaping curves match r187 MathUtils across the gain midpoint and sinc peak", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "shader-mat2-page.ts", "[data-shader-mat2='ready']");
+    const frames = await page.evaluate(
+      (gpu) => window.shaderMat2Probe(gpu, "curves"),
+      info.project.name === "webgpu",
+    );
+    for (const { actual, expected } of frames) expect(actual).toEqual(expected);
+    expect(frames[0].actual.slice(8, 12)).toEqual([255, 128, 180, 255]);
+  });
   test("vector comparisons match all six relational operations in r187", async ({
     page,
   }, info) => {
