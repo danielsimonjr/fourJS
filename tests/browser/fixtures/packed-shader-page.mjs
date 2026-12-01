@@ -1,3 +1,24 @@
+import { integerOperatorCases } from "./integer-operator-cases.mjs";
+import {
+  uniform,
+  uvec4,
+  bitAnd,
+  bitOr,
+  bitXor,
+  bitNot,
+  shiftLeft,
+  shiftRight,
+  hash,
+} from "three/tsl";
+const integerOps = {
+  bitAnd,
+  bitOr,
+  bitXor,
+  bitNot,
+  shiftLeft,
+  shiftRight,
+  hash,
+};
 import { NodeMaterialBuilder } from "@fourjs/materials";
 import { planeGeometry } from "@fourjs/geometry";
 import { Mesh, RenderTarget } from "@fourjs/render";
@@ -125,7 +146,12 @@ function bitcountCases(a) {
 }
 
 window.packedWords = async (gpu, bitcounts = false) => {
-  const makeCases = bitcounts ? bitcountCases : cases;
+  const makeCases =
+    bitcounts === "operators"
+      ? integerOperatorCases
+      : bitcounts
+        ? bitcountCases
+        : cases;
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const native = gpu ? new WebgpuRenderer() : new WebglRenderer();
@@ -153,6 +179,12 @@ window.packedWords = async (gpu, bitcounts = false) => {
     await ref.init();
     native.resize(2, 2);
     const refCases = makeCases({
+      // Keep high-bit shifts out of WGSL constant-expression evaluation.
+      word: (n) => uniform(n, "uint"),
+      // Three's WGSL generator requires an explicit four-lane shift count.
+      broadcastCount: (n) => uvec4(n),
+      integerOp: (name, ...args) => integerOps[name](...args),
+      scale: (x, n) => x.mul(n),
       count: (op, x) => tsl[op](x),
       floatLanes: (type, value) =>
         (type.endsWith("int") ? tsl.float : tsl[type.slice(1)])(value),
@@ -166,6 +198,10 @@ window.packedWords = async (gpu, bitcounts = false) => {
     });
     const b = new NodeMaterialBuilder();
     const nativeCases = makeCases({
+      word: (n) => b.integer("uint", n),
+      broadcastCount: (n) => b.integer("uint", n),
+      integerOp: (name, x, ...args) => x[name](...args),
+      scale: (x, n) => x.multiply(n),
       count: (op, x) => x[op](),
       floatLanes: (type, value) => b.packed(type + "ToFloat", value),
       value: (t, v) =>

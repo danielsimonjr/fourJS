@@ -253,6 +253,11 @@ function uniformReadExpression(name: string, type: ShaderValueType): string {
 
 /** GLSL operator/function per binary op. */
 const BINARY_OPERATORS: Readonly<Record<string, string>> = {
+  bitAnd: "&",
+  bitOr: "|",
+  bitXor: "^",
+  shiftLeft: "<<",
+  shiftRight: ">>",
   add: "+",
   subtract: "-",
   multiply: "*",
@@ -334,6 +339,7 @@ function nodeExpression(
       const source = `n${String(node.source)}`;
       const packed = shaderPackingExpression(node.op, source, false);
       if (packed !== undefined) return packed;
+      if (node.op === "bitNot") return `(~${source})`;
       if (node.op === "negate") {
         return `(-${source})`;
       }
