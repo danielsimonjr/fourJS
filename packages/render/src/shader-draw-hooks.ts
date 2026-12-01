@@ -1,8 +1,11 @@
-import type { Matrix4 } from "@fourjs/math";
 import type { NodeMaterial } from "@fourjs/materials";
 import type { Node, Viewport } from "@fourjs/scene";
 import type { NodeRenderItem } from "./render-list.js";
 import type { Renderer } from "./renderer.js";
+import {
+  enableShaderDrawSources,
+  shaderDrawSource,
+} from "./shader-draw-sources.js";
 
 /** The live scene, view and pooled render item for this invocation. Read the item during the callback. */
 export interface ShaderDrawContext {
@@ -35,12 +38,6 @@ export interface ShaderDrawHooks {
   readonly afterObject?: DrawHook;
 }
 
-let sources: WeakMap<Matrix4, WeakRef<Node>> | undefined;
-
-/** Remember the source of a captured pose, including an interpolated pose owned by the renderer. */
-export let recordShaderDrawSource:
-  ((matrix: Matrix4, node: Node) => void) | undefined;
-
 const hooksByMaterial = new WeakMap<NodeMaterial, ShaderDrawHooks>();
 let createUpdates:
   ((renderer: Renderer, scene: Node) => ShaderDrawUpdates) | undefined;
@@ -52,14 +49,7 @@ export function setShaderDrawHooks(
 ): void {
   if (hooks) {
     hooksByMaterial.set(material, hooks);
-    if (!sources) {
-      const poses = new WeakMap<Matrix4, WeakRef<Node>>();
-      sources = poses;
-      recordShaderDrawSource = (matrix, node) => {
-        if (poses.get(matrix)?.deref() !== node)
-          poses.set(matrix, new WeakRef(node));
-      };
-    }
+    enableShaderDrawSources();
     createUpdates ??= (renderer, scene) =>
       new ShaderDrawUpdates(renderer, scene);
   } else hooksByMaterial.delete(material);
@@ -104,7 +94,7 @@ class ShaderDrawUpdates {
       item,
       objectId: item.id,
       get object() {
-        return sources?.get(pose)?.deref();
+        return shaderDrawSource(pose);
       },
     };
     if (previous === undefined) hooks.beforeFrame?.(context);

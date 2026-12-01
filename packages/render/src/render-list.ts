@@ -101,7 +101,7 @@
  * the next build into the same array.
  */
 
-import { recordShaderDrawSource } from "./shader-draw-hooks.js";
+import { recordShaderDrawSource } from "./shader-draw-sources.js";
 import { DEV, devWarnOnce } from "@fourjs/core";
 import type { BufferGeometry } from "@fourjs/geometry";
 import { Matrix4, Quaternion, Vector3 } from "@fourjs/math";
