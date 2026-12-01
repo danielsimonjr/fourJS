@@ -1,6 +1,8 @@
+import type { ShaderGraph } from "@fourjs/materials";
 import { expect, it, vi } from "vitest";
 import {
   ConsoleInspector,
+  ShaderGraphInspector,
   InspectorSettings,
   FrameTimelineInspector,
   ParameterInspector,
@@ -421,7 +423,7 @@ it("restores boolean preferences before editing and reapplies defaults on clear"
 
 it("observes native method order and restores descriptors across independent recorders", () => {
   class Renderer {
-    draw(n: number) {
+    draw(this: void, n: number) {
       return n + 1;
     }
     run() {
@@ -490,4 +492,123 @@ it("observes native method order and restores descriptors across independent rec
   expect(() => c.start()).toThrow(/observable/);
   expect(Object.hasOwn(r, "run")).toBe(false);
   c.dispose();
+});
+
+it("edits graph connections and constants, rejects failed application and restores independent named graphs", () => {
+  const host = new Element(),
+    memory = new Map<string, string>();
+  const storage = {
+    getItem: (k: string) => memory.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      memory.set(k, v);
+    },
+    removeItem: (k: string) => {
+      memory.delete(k);
+    },
+  };
+  const graph: ShaderGraph = {
+    domain: "surface",
+    nodes: [
+      { kind: "constant", type: "vec4", value: [1, 0, 0, 1] },
+      { kind: "constant", type: "vec4", value: [0, 1, 0, 1] },
+      { kind: "binary", op: "add", left: 0, right: 1 },
+    ],
+    color: 2,
+  };
+  const bind = vi.fn();
+  const editor = new ShaderGraphInspector(host, storage);
+  expect(() => editor.graph).toThrow(/Select/);
+  editor.add("Surface", graph, bind);
+  editor.add("Effect", { ...graph, domain: "screen" }, () => {});
+  expect(() => editor.add("Surface", graph, bind)).toThrow(/unique/);
+  expect(() => editor.select("unknown")).toThrow();
+  expect(Object.isFrozen(graph.nodes)).toBe(false);
+  const elements = (node: Element): Element[] =>
+    node.removed ? [] : [node, ...node.children.flatMap(elements)];
+  const find = (name: string) =>
+    elements(host).find((node) => node.textContent === name)!;
+  function choice(name: string, label: string) {
+    const wrapper = elements(host).find((el) =>
+      el.children.some((child) => child.textContent === name),
+    )!;
+    const control = wrapper.children[1];
+    control.value = control.children.find(
+      (el) => el.textContent === label,
+    )!.value;
+    control.dispatchEvent(new Event("change"));
+  }
+  choice("Selected node", "2 · binary");
+  choice("Left input", "1 · constant");
+  expect(editor.graph.nodes[2]).toMatchObject({ left: 1, right: 1 });
+  choice("Right input", "0 · constant");
+  choice("Selected node", "0 · constant");
+  const component = elements(host).find((el) =>
+    el.children.some((child) => child.textContent === "Component 1"),
+  )!.children[1];
+  component.value = "0.25";
+  component.dispatchEvent(new Event("change"));
+  expect(editor.graph.nodes[0]).toMatchObject({ value: [0.25, 0, 0, 1] });
+  const textareas = () =>
+    elements(host).filter(
+      (el) =>
+        el.attrs.has("aria-label") &&
+        el.attrs.get("aria-label")!.endsWith("JSON"),
+    );
+  const [nodeInput, graphInput] = textareas();
+  nodeInput.value = '{"kind":"constant","type":"vec4","value":[0,0,1,1]}';
+  find("Append node").dispatchEvent(new Event("click"));
+  expect(editor.graph.nodes.length).toBe(4);
+  find("Replace node").dispatchEvent(new Event("click"));
+  choice("Fragment color", "3 · constant");
+  expect(editor.graph.color).toBe(3);
+  const serialized = editor.exportGraph();
+  graphInput.value = "{";
+  find("Apply graph JSON").dispatchEvent(new Event("click"));
+  const status = elements(host).find((el) => el.attrs.has("aria-live"))!;
+  expect(status.textContent).not.toBe("");
+  expect(editor.exportGraph()).toBe(serialized);
+  graphInput.value = serialized;
+  find("Apply graph JSON").dispatchEvent(new Event("click"));
+  expect(status.textContent).toBe("");
+  bind.mockImplementationOnce(() => {
+    throw new Error("binding failed");
+  });
+  expect(() => editor.setGraph(graph)).toThrow(/binding failed/);
+  expect(editor.exportGraph()).toBe(serialized);
+  choice("Active graph", "Effect");
+  expect(() => editor.importGraph(serialized)).toThrow(/domain/);
+  expect(editor.graph.domain).toBe("screen");
+  const reopened = new ShaderGraphInspector(new Element(), storage);
+  reopened.add("Surface", graph, bind);
+  expect(reopened.exportGraph()).toBe(serialized);
+  find("Reset graph").dispatchEvent(new Event("click"));
+  reopened.reset();
+  expect(memory.size).toBe(0);
+  editor.dispose();
+  editor.dispose();
+  reopened.dispose();
+  expect(() => editor.add("x", graph, bind)).toThrow(/disposed/);
+});
+
+it("keeps shader graphs editable when stored data is invalid or storage is unavailable", () => {
+  const graph: ShaderGraph = {
+    domain: "surface",
+    nodes: [{ kind: "constant", type: "vec4", value: [1, 1, 1, 1] }],
+    color: 0,
+  };
+  const storage = {
+    getItem: () => "{",
+    setItem: () => {
+      throw new Error("storage");
+    },
+    removeItem: () => {
+      throw new Error("storage");
+    },
+  };
+  const editor = new ShaderGraphInspector(new Element(), storage);
+  editor.add("one", graph, () => {});
+  editor.setGraph(graph);
+  editor.reset();
+  expect(editor.graph.color).toBe(0);
+  editor.dispose();
 });

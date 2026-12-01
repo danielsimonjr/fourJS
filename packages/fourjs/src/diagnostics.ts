@@ -36,3 +36,4 @@ export {
   PerformanceInspector,
   type InspectorTimingPass,
 } from "./inspector-performance.js";
+export { ShaderGraphInspector } from "./inspector-shader-graph.js";

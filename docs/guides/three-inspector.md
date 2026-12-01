@@ -9,7 +9,7 @@ The r187 inspector combines seven tabs with a renderer profiler and optional col
 | Record, clear, inspect and export frame calls by hierarchy or count                                                               | FrameTimelineInspector records selected renderer and backend methods in call order. Browse their hierarchy, rank operations by frequency or export the raw calls.                                                                      |
 | Browse a shader output, split the viewer or maximize it                                                                           | TextureInspector previews live 2D textures, render targets and screen-domain shader graphs. A positioned viewport host enables fullscreen inspection and an adjustable split over the rendered scene.                                  |
 | Filter console levels and copy messages                                                                                           | `ConsoleInspector` filters a 200-row history by severity and text, groups consecutive repeats and copies selected or visible messages. [Browser comparison](../../tests/browser/inspector-parameters.spec.ts)                          |
-| Persist settings, switch profiler backend or edit a color grade or shader graph                                                   | InspectorSettings persists URL or origin preferences and mounts registered editors. Backend switching and built-in grading and graph editors remain open.                                                                              |
+| Persist settings, switch profiler backend or edit a color grade or shader graph                                                   | InspectorSettings persists URL or origin preferences and mounts registered editors. ShaderGraphInspector edits and reapplies native material and effect graphs. Backend switching and built-in color grading remain open.              |
 | Edit text or color fields, drag a numeric scrubber, rename or hide individual controllers                                         | `addText` and `addColor` bind live text and sRGB hex fields. Vertical pointer drags adjust numbers. Use `panel.controls[index]` to rename or hide a row. [Chromium comparison](../../tests/browser/inspector-parameters.spec.ts)       |
 
 ```ts
@@ -156,4 +156,27 @@ settings.register("Color grade", (panel) => {
 });
 ```
 
-Each editor binds controls to application state. Disabling an editor disconnects its controls. Disposing the settings panel retains its preferences for the next visit. Built-in color-grading and shader-graph editors remain open.
+Each editor binds controls to application state. Disabling an editor disconnects its controls. Disposing the settings panel retains its preferences for the next visit.
+
+## Editing shader graphs
+
+`ShaderGraphInspector` registers each material or effect graph with a name and a callback that applies edits to the running application. Select a node to edit its constant components or binary operation inputs. The fragment color selector connects a four-component node to the graph output. The node and graph JSON fields accept the native graph operators. Invalid edits leave the last working graph active and display an error.
+
+```ts
+import { ShaderGraphInspector } from "fourJS/diagnostics";
+
+let effect = { kind: "graph" as const, graph: authoredGraph };
+const editor = new ShaderGraphInspector(container, localStorage);
+editor.add("Screen grade", effect.graph, (graph) => {
+  effect = { ...effect, graph };
+});
+// Submit the current effect each frame.
+renderer.renderEffect({
+  kind: "effect",
+  source: sceneTarget.colorTexture,
+  target: outputTarget,
+  effect,
+});
+```
+
+The optional storage argument restores independent edits by name on the next visit. **Reset graph** restores the graph supplied at registration. `exportGraph()` and `importGraph(text)` serialize and load a selected graph. The application owns its bindings and resources. [Node editing, persistence and r187 rendering comparisons](../../tests/browser/fixtures/inspector-graph-editor-check.ts)
