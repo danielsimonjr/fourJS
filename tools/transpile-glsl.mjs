@@ -732,7 +732,7 @@ export function transpileGlsl(source) {
         const lanes = "xyzw".slice(0, width);
         if (
           !slot.type.startsWith("vec") ||
-          [...pattern].some((lane) => !lanes.includes(lane)) ||
+          pattern.split("").some((lane) => !lanes.includes(lane)) ||
           new Set(pattern).size !== pattern.length
         )
           fail("invalid swizzle assignment: " + pattern);
@@ -746,7 +746,7 @@ export function transpileGlsl(source) {
         // Evaluate the right side before replacing any lanes, including for xy = yx.
         const replacement = value;
         value = builder[slot.type](
-          ...[...lanes].map((lane) => {
+          ...lanes.split("").map((lane) => {
             const index = pattern.indexOf(lane);
             if (index < 0) return before.swizzle(lane);
             return pattern.length === 1
