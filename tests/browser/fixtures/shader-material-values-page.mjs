@@ -432,8 +432,9 @@ export async function materialValues(gpu, mode = false) {
             : width === 2
               ? vec3(vec2(refNode), 0)
               : vec3(float(refNode));
-        n = selection.compare("==", i).choose(rgb, n);
-        r = rSelection.equal(i).select(rr, r);
+        const gain = mode === "shading" && name === "specularColor" ? 16 : 1;
+        n = selection.compare("==", i).choose(gain === 1 ? rgb : rgb.multiply(gain), n);
+        r = rSelection.equal(i).select(gain === 1 ? rr : rr.mul(gain), r);
       }
       b.output.color = b.vec4(n.multiply(0.22).add(0.31), 1);
       const routed = vec4(r.mul(0.22).add(0.31), 1);

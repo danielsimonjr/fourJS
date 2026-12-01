@@ -35,6 +35,12 @@ export function registerMaterialPropertiesTest(): void {
       expect(row.actual, row.name + " phase " + row.phase).toEqual(row.expected);
       expect(row.expected[0]).toBeGreaterThan(0);
     }
+    for (const name of new Set(rows.map((row) => row.name))) {
+      const values = rows
+        .filter((row) => row.name === name)
+        .map((row) => row.expected.join());
+      expect(new Set(values).size, name).toBeGreaterThan(1);
+    }
     for (const name of ["specularColorBlended", "diffuseContribution", "metalness"]) {
       const mapped = rows.filter((r) => r.name === name && r.phase === 1);
       expect(mapped).toHaveLength(1);
