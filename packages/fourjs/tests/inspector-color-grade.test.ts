@@ -288,3 +288,85 @@ it("exports the current grade and surfaces unavailable file encoders", async () 
   await expect(inspector.exportPng()).rejects.toThrow(/2D canvas/);
   inspector.dispose();
 });
+
+const swappedCube = [
+  'TITLE "Blue and red"',
+  "LUT_3D_SIZE 2",
+  "DOMAIN_MIN 0 0 0",
+  "DOMAIN_MAX 2 1 1",
+  "0 0 0",
+  "0 0 1",
+  "0 1 0",
+  "0 1 1",
+  "1 0 0",
+  "1 0 1",
+  "1 1 0",
+  "1 1 1",
+].join("\n");
+it("mixes imported LUT domains, retains the table when resetting and rejects malformed imports atomically", () => {
+  const host = new Element(),
+    inspector = new ColorGradingInspector(host, [], 3);
+  inspector.importCube(swappedCube, 0.5);
+  expect(sample(inspector, 2, 1, 0)).toEqual([0.5, 0.5, 0.25]);
+  const panel = host.find("summary", "Blue and red").parent!;
+  panel.click("Reset stage");
+  expect(inspector.stages).toEqual([
+    { kind: "cube", enabled: true, params: { weight: 1 }, cube: swappedCube },
+  ]);
+  expect(sample(inspector, 2, 1, 0)).toEqual([0, 0.5, 0.5]);
+  const version = inspector.effect.textures.lut.version;
+  expect(() => inspector.importCube("no table")).toThrow();
+  expect(() => inspector.importCube(swappedCube, 2)).toThrow();
+  expect(() => inspector.setStages([{ kind: "cube" }])).toThrow(/contents/);
+  expect(() =>
+    inspector.setStages([{ kind: "lift", cube: swappedCube }]),
+  ).toThrow(/imported/);
+  expect(inspector.effect.textures.lut.version).toBe(version);
+  inspector.setStages([
+    { kind: "cube", cube: swappedCube, params: { weight: 0 } },
+  ]);
+  expect(sample(inspector, 2, 1, 0)).toEqual([1, 0.5, 0]);
+  inspector.dispose();
+  expect(() => inspector.importCube(swappedCube)).toThrow(/disposed/);
+});
+
+it("uses the latest picked CUBE and ignores pending reads after disposal", async () => {
+  const host = new Element(),
+    inspector = new ColorGradingInspector(host, [], 2);
+  const input = host.find("label", "Import CUBE").find("input") as Element & {
+    files?: ArrayLike<{ size: number; text(): Promise<string> }>;
+  };
+  const choose = (file?: { size: number; text(): Promise<string> }) => {
+    input.files = file ? [file] : [];
+    input.dispatchEvent(new Event("change"));
+  };
+  choose();
+  choose({ size: 100_000_000, text: () => Promise.resolve("") });
+  expect(host.find("output").textContent).toMatch(/size limit/);
+  let complete!: (value: string) => void;
+  choose({
+    size: 10,
+    text: () =>
+      new Promise((resolve) => {
+        complete = resolve;
+      }),
+  });
+  choose(new Blob([swappedCube]));
+  await vi.waitFor(() => expect(inspector.stages).toHaveLength(1));
+  complete("malformed old file");
+  await Promise.resolve();
+  expect(host.find("output").textContent).toBe("");
+  choose(new Blob(["bad cube"]));
+  await vi.waitFor(() => expect(host.find("output").textContent).not.toBe(""));
+  choose({
+    size: 10,
+    text: () =>
+      new Promise((resolve) => {
+        complete = resolve;
+      }),
+  });
+  inspector.dispose();
+  complete(swappedCube);
+  await Promise.resolve();
+  expect(inspector.stages).toHaveLength(1);
+});
