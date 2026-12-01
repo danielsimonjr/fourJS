@@ -98,9 +98,9 @@ type: "float" | "vec2" | "vec4", count, index }`: element `index` (a float
    Validation matches the other resource nodes: identifier name (no `__`, at
    most 64 chars), element type, integer `count` in `[1, 65536]`, earlier float
    index, one name one shape, at most `MAX_SHADER_GRAPH_STORAGE = 4` buffers,
-   `"surface"` domain and fragment stage only (a storage node reachable from
-   `positionOffset` is refused). `ShaderReflection.storage` lists
-   `{ name, type, count }` for live nodes. `NodeMaterial.setStorage()` binds a
+   and the `"surface"` domain. The initial fragment-only implementation now
+   supports vertex storage reads under §82. `ShaderReflection.storage` lists
+   `{ name, type, count, stage }` for live bindings. `NodeMaterial.setStorage()` binds a
    `ShaderStorageBuffer` of equal type and at least `count` elements. WGSL emits
    `var<storage, read> st_<name> : array<T>` in the group after the textures
    (binding = reflection order); the store allocates `STORAGE | COPY_DST`

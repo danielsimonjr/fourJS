@@ -533,7 +533,7 @@ it("inlines stage indices, integer texture bindings and exact-width storage refe
     graph.nodes.filter((n) => n.kind === "meshIndex").map((n) => n.scope),
   ).toEqual(["vertex", "instance"]);
   expect(reflection.storage).toEqual([
-    { name: "words", type: "uint", count: 4 },
+    { name: "words", type: "uint", count: 4, stage: "fragment" },
   ]);
   expect(reflection.textures).toEqual([{ name: "texture0", integer: "sint" }]);
   expect(graph.color).toBe(declaration.graph().color + 1);

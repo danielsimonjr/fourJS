@@ -226,9 +226,7 @@ clamped into `SHADER_LIGHT_SLOTS - 1 = 10`: `punctualPosition`,
 `punctualColor`, `punctualDirection` (`vec3`) and `punctualParams` (`vec4`:
 range, cos outer, cone scale, spot flag; `w > 1.5` marks an extra directional).
 Values are exactly what `SceneLights` and the WebGPU `LIGHT_UNIFORM_*` block
-carry, so a node material computes its own shading from them. Lights are
-fragment-stage only (reading one under `positionOffset` is refused) and are
-refused in the `"screen"` domain. A material that reads no light member
+carry, so a node material computes its own shading from them. Surface vertex expressions can read `cameraPosition`. The remaining light members require the fragment stage. A material that reads no light member
 collects nothing and pays nothing.
 
 ## Storage buffers (§82, WebGPU only)
@@ -240,11 +238,9 @@ a `ShaderStorageBuffer(type, count)` with `material.setStorage(name, buffer)`.
 Write tightly packed components to `buffer.data` and call `markUpdated()` to
 upload them. Signed and unsigned integer buffers preserve all 32 bits. Each
 three-component vector occupies four words in a GPU compute buffer bound to
-the same graph. At most
-`MAX_SHADER_GRAPH_STORAGE = 4` buffers of at most 65,536 elements; fragment
-stage and `"surface"` domain only. WebGL 2 has no storage buffers: the GLSL
-emitter refuses such a graph (one development warning, draws skipped, never an
-approximation). An unbound or disposed buffer skips the draw.
+the same graph. A surface graph can read up to four buffers of at most 65,536 elements each.
+
+Vertex displacement, clip distances and interpolated values can read the same bound allocation as fragment color. Each entry of `material.reflection.storage` records its live `stage` as `"vertex"`, `"fragment"` or `"both"`. To draw compute results directly, call `computeBuffer.bindNodeStorage(material, name)`, dispatch the compute pass, then draw the material with the same WebGPU renderer. The returned function restores the material’s CPU binding. Binding sizes use the declared element count and WGSL array stride. Unbound or disposed buffers and graphs exceeding device stage or range limits skip the draw. WebGL 2 skips draws using storage buffers.
 
 ## Compile-time defines and `select`
 
@@ -314,8 +310,7 @@ measurement command, limits, and screen-effect upload behavior.
 
 ## What stays deferred
 
-- Texture-backed storage fallbacks on WebGL, vertex-stage storage and light
-  reads, and writable (read-write) storage buffers.
+- Texture-backed storage fallbacks on WebGL, additional vertex-stage light reads and writable storage bindings in material graphs.
 - Per-renderable uniform overrides: a shared material still shares values.
 
 ## Cross-references

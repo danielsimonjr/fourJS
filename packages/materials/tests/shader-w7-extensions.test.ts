@@ -40,7 +40,7 @@ describe("storage nodes (§82)", () => {
     b.output.color = element;
     const a = analyzeShaderGraph(b.graph());
     expect(a.reflection.storage).toEqual([
-      { name: "data", type: "vec4", count: 8 },
+      { name: "data", type: "vec4", count: 8, stage: "fragment" },
     ]);
     expect(a.nodeTypes.at(-1)).toBe("vec4");
   });
@@ -103,7 +103,7 @@ describe("storage nodes (§82)", () => {
     );
   });
 
-  it("limits distinct buffers and keeps reads out of the vertex stage", () => {
+  it("limits distinct buffers and accepts vertex-only reads", () => {
     const b = new ShaderGraphBuilder();
     const parts = [];
     for (let i = 0; i <= MAX_SHADER_GRAPH_STORAGE; i += 1) {
@@ -121,7 +121,30 @@ describe("storage nodes (§82)", () => {
     const read = v.storage("d", "vec4", 2, 0).swizzle("xyz");
     v.output.color = v.vec4(0, 0, 0, 1);
     v.output.positionOffset = read;
-    expect(() => v.graph()).toThrow(/fragment-stage only/);
+    expect(analyzeShaderGraph(v.graph()).reflection.storage[0].stage).toBe(
+      "vertex",
+    );
+  });
+
+  it("unions stage visibility by name across live graph branches and vertex reductions", () => {
+    const b = new ShaderGraphBuilder();
+    const total = b.sumStorage("shared", "float", 3, 2);
+    const found = b.findStorage("vertices", "float", 4, 1);
+    const varying = b.interpolate(found);
+    b.output.positionOffset = b.vec3(total, 0, 0);
+    const read = b.storage("shared", "float", 3, 1);
+    const other = b.storage("fragments", "float", 1, 0);
+    const dead = b.storage("unused", "float", 1, 0);
+    b.output.color = b.vec4(b.select("unused", dead, read), other, varying, 1);
+    expect(
+      analyzeShaderGraph(b.graph()).reflection.storage.map(
+        ({ name, stage }) => [name, stage],
+      ),
+    ).toEqual([
+      ["shared", "both"],
+      ["vertices", "vertex"],
+      ["fragments", "fragment"],
+    ]);
   });
 
   it("JSON round-trips and revalidates", () => {
@@ -372,7 +395,7 @@ describe("ShaderFunction inlines the new node kinds", () => {
     b.output.color = fn.call(b, 1);
     const analysis = analyzeShaderGraph(b.graph());
     expect(analysis.reflection.storage).toEqual([
-      { name: "s", type: "float", count: 4 },
+      { name: "s", type: "float", count: 4, stage: "fragment" },
     ]);
     expect(analysis.reflection.lights).toContain("punctualPosition");
     expect(b.graph().defines).toEqual({ D: true });
@@ -438,7 +461,9 @@ it("keeps a storage search scalar and reflects the needle through function inlin
   c.output.color = fn.call(c, c.uniform("needle", "vec2"));
   const output = analyzeShaderGraph(c.graph()).reflection;
   expect(output.uniforms.map((u) => u.name)).toEqual(["needle"]);
-  expect(output.storage).toEqual([{ name: "keys", type: "vec2", count: 8 }]);
+  expect(output.storage).toEqual([
+    { name: "keys", type: "vec2", count: 8, stage: "fragment" },
+  ]);
   const wrong = new ShaderGraphBuilder("surface");
   expect(() => wrong.typeOf(wrong.findStorage("keys", "vec2", 3, 1))).toThrow(
     /matching element/,

@@ -10,7 +10,7 @@ The following fixtures compare an accessor operation or its sampled data directl
 
 - `texture`, `uv`. Automatic and explicit geometry UVs, constant level zero, and zero gradients on serialized node materials. Native and r187 pixel readbacks use the same input texture. [Fixture](../tests/browser/fixtures/three-texture-nodes-page.ts)
 - `textureLoad`, `texture3DLoad`, `textureSize`. Integer texel coordinates, 2D array layers, volume slices and reported mip dimensions. The r187 WebGPU volume case uses its populated base level. [Fixture](../tests/browser/fixtures/texel-load-page.ts)
-- `storage`. A WebGPU compute pass writes vector elements. The fragment shader indexes the buffer and both renderers read back the result. [Fixture](../tests/browser/fixtures/computed-storage-page.ts)
+- `storage`. A WebGPU compute pass writes vector elements. Vertex displacement and fragment color both read the same allocation as it changes between draws. Native and r187 readbacks match. [Fixture](../tests/browser/fixtures/computed-storage-page.ts)
 
 The following fixtures exercise an accessor as part of a larger comparison. Each result establishes the integrated use described here.
 

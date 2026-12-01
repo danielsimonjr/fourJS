@@ -454,8 +454,11 @@ interface StoreHarness {
   readonly pass: GpuRenderPassEncoder;
 }
 
-function createStore(features?: readonly string[]): StoreHarness {
-  const gpu = createRecordingGpu({ features });
+function createStore(
+  features?: readonly string[],
+  limits?: Readonly<Record<string, number>>,
+): StoreHarness {
+  const gpu = createRecordingGpu({ features, limits });
   const device = gpu.device;
   if (device === null) {
     throw new Error("the recording device double is always present");
@@ -2325,6 +2328,88 @@ class TestStorage {
 }
 
 describe("storage nodes in the WGSL store (§82)", () => {
+  function staged(
+    stage: "vertex" | "fragment" | "both",
+    count = 3,
+  ): ShaderGraph {
+    return {
+      domain: "surface",
+      nodes: [
+        { kind: "constant", type: "float", value: [0] },
+        { kind: "storage", name: "values", type: "vec4", index: 0, count },
+        { kind: "constant", type: "vec4", value: [1, 0, 0, 1] },
+        { kind: "storage", name: "values", type: "vec4", index: 0, count },
+        { kind: "swizzle", source: 3, pattern: "xyz" },
+      ],
+      color: stage === "vertex" ? 2 : 1,
+      ...(stage !== "fragment" && { positionOffset: 4 }),
+    };
+  }
+  it("keys read-only layouts and cached material groups by live stages and buffer range", () => {
+    const { gpu, store, pass } = createStore();
+    const material = new TestNodeMaterial(staged("fragment"));
+    material.storage.set("values", new TestStorage("vec4", 9));
+    const item = nodeItem(triangle(), material);
+    for (const [stage, count] of [
+      ["fragment", 3],
+      ["vertex", 3],
+      ["both", 3],
+      ["both", 3],
+      ["both", 4],
+    ] as const) {
+      material.graph = staged(stage, count);
+      store.beginFrame([item], 1);
+      store.draw(pass, item as never, frameState());
+    }
+    const layouts = gpu
+      .callsOf("device.createBindGroupLayout")
+      .map(
+        (c) =>
+          c.args[0] as { label: string; entries: { visibility: number }[] },
+      )
+      .filter((d) => d.label.startsWith("fourJS:node-storage:"));
+    expect(layouts.map((d) => d.entries.map((e) => e.visibility))).toEqual([
+      [2],
+      [1],
+      [3],
+    ]);
+    const groups = gpu
+      .callsOf("device.createBindGroup")
+      .map(
+        (c) =>
+          c.args[0] as {
+            label: string;
+            entries: { resource: { size: number } }[];
+          },
+      )
+      .filter((d) => d.label === "fourJS:node-storage");
+    expect(groups.map((d) => d.entries[0].resource.size)).toEqual([
+      48, 48, 48, 64,
+    ]);
+    store.dispose();
+  });
+  it("skips stages or binding ranges beyond device limits before creating storage layouts", () => {
+    const { gpu, store, pass } = createStore(undefined, {
+      maxStorageBuffersInVertexStage: 0,
+      maxStorageBuffersInFragmentStage: 1,
+      maxStorageBufferBindingSize: 48,
+    });
+    for (const [stage, count] of [
+      ["vertex", 3],
+      ["both", 3],
+      ["fragment", 4],
+      ["fragment", 3],
+    ] as const) {
+      const material = new TestNodeMaterial(staged(stage, count));
+      material.storage.set("values", new TestStorage("vec4", 4));
+      const item = nodeItem(triangle(), material);
+      store.beginFrame([item], 1);
+      store.draw(pass, item as never, frameState());
+    }
+    expect(gpu.countOf("pass.draw")).toBe(1);
+    expect(warn).toHaveBeenCalledTimes(3);
+    store.dispose();
+  });
   it("emits read-only storage declarations behind the textures", () => {
     const bare = emitShaderGraphWgsl(storageGraph());
     expect(bare.storageGroup).toBe(1);

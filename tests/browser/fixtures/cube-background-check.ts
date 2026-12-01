@@ -1605,6 +1605,41 @@ export function registerCubeBackgroundTest(): void {
         pixels.join(","),
       ).toBeLessThanOrEqual(1);
   });
+  test("GPU-written storage drives vertex displacement and fragment shading across r187 shader stages", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "computed-storage-page.ts",
+      "[data-computed-storage='ready']",
+    );
+    if (info.project.name !== "webgpu") {
+      expect(await page.evaluate(() => window.webglStageStorage())).toEqual({
+        draws: 0,
+        pixels: [255, 0, 0, 255, 255, 0, 0, 255],
+      });
+      return;
+    }
+    const { frames, stages } = await page.evaluate(() =>
+      window.computedStorageProbe(false, false, false, undefined, true),
+    );
+    expect(stages).toEqual(["fragment", "vertex", "compute"]);
+    const blank = [0, 0, 0, 255];
+    for (const [phase, frame] of frames.entries()) {
+      const color = (cell: number) => [
+        Math.round((255 * cell) / 4),
+        phase ? 191 : 64,
+        Math.round(255 * (1 - cell / 4)),
+        255,
+      ];
+      const expected = phase
+        ? [blank, color(0), color(1), color(2)]
+        : [color(1), color(2), color(3), blank];
+      expect(frame.expected).toEqual(expected.flat());
+      expect(frame.actual).toEqual(frame.expected);
+    }
+    expect(frames).toHaveLength(2);
+  });
   test("compute storage drives fragment colors directly like r187 TSL", async ({
     page,
   }, info) => {

@@ -165,7 +165,7 @@ export class WgpuComputeBuffer implements ComputeBuffer {
     this.byteLength = byteLength;
   }
 
-  /** Bind this device allocation directly as read-only fragment storage. The returned function restores the material's CPU binding. */
+  /** Bind this device allocation directly as read-only vertex or fragment storage. The returned function restores the material's CPU binding. */
   bindNodeStorage(material: NodeMaterial, name: string): () => void {
     if (!this.device || this.disposed)
       throw new Error("Node storage requires a live device allocation.");
