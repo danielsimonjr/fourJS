@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { parse } from "yaml";
+import { Lexer, Parser, Evaluator, data } from "@actions/expressions";
 
 function workflow(name) {
   return parse(
@@ -184,7 +185,9 @@ test("accepts the verified SHA, skips an older SHA and fails closed when main ca
 
 test("release consumes all verification results without queuing a status runner", () => {
   const aggregate = ci.jobs.ci;
-  assert.equal(aggregate.if, "always() && !inputs.release_verification");
+  assert.ok(
+    aggregate.if.startsWith("always() && !inputs.release_verification &&"),
+  );
   assert.equal(
     work.jobs.scope.if.includes("!inputs.release_verification"),
     true,
@@ -589,40 +592,76 @@ test("only regular edits to existing prose ledgers can skip runtime checks", asy
       );
 });
 
-test("the required aggregate accepts only the expected combination of evidence", () => {
-  const shell = ci.jobs.ci.steps.at(-1).run;
-  const verdict = (
+test("only affirmative verification can skip the protected rejection job", () => {
+  const gate = ci.jobs.ci;
+  const always = {
+    name: "always",
+    minArgs: 0,
+    maxArgs: 0,
+    call: () => new data.BooleanData(true),
+  };
+  const expression = new Parser(
+    new Lexer(gate.if).lex().tokens,
+    ["needs", "inputs", "github"],
+    [always],
+  ).parse();
+  const functions = new Map([["always", always]]);
+  const rejects = (
+    work,
     scope,
     prose,
     results,
     event = "pull_request",
-    workResult = "success",
-  ) =>
-    spawnSync("bash", ["-e", "-c", shell], {
-      env: {
-        ...process.env,
-        WORK: workResult,
-        SCOPE: scope,
-        PROSE: prose,
-        RESULTS: results,
-        GITHUB_EVENT_NAME: event,
-      },
-    }).status;
-  const skipped = "skipped,skipped,skipped",
-    passed = "success,success,success";
-  assert.equal(verdict("success", "true", skipped), 0);
-  assert.equal(verdict("skipped", "", passed, "workflow_dispatch"), 0);
-  assert.equal(verdict("success", "", passed), 0);
+    release = false,
+  ) => {
+    const context = JSON.parse(
+      JSON.stringify({
+        needs: { work: { result: work, outputs: { scope, prose, results } } },
+        github: { event_name: event },
+        inputs: { release_verification: release },
+      }),
+      data.reviver,
+    );
+    return new Evaluator(expression, context, functions).evaluate().value;
+  };
+  const full = "success,success,success";
+  const skipped = "skipped,skipped,skipped";
+  assert.equal(rejects("success", "success", "true", skipped), false);
+  assert.equal(rejects("success", "success", "", full), false);
+  assert.equal(
+    rejects("success", "skipped", "", full, "workflow_dispatch"),
+    false,
+  );
+  for (const work of ["failure", "cancelled", "skipped", undefined]) {
+    assert.equal(rejects(work, "success", "", full), true);
+    assert.equal(rejects(work, "success", "true", skipped), true);
+    assert.equal(rejects(work, undefined, undefined, undefined), true);
+  }
+  for (const bad of ["failure", "cancelled", "skipped", ""]) {
+    for (let i = 0; i < 3; i++) {
+      const statuses = ["success", "success", "success"];
+      statuses[i] = bad;
+      assert.equal(rejects("success", "success", "", statuses.join(",")), true);
+    }
+  }
   for (const args of [
-    ["success", "", passed, "pull_request", "cancelled"],
-    ["", "", "", "pull_request", "cancelled"],
-    ["failure", "true", skipped],
-    ["success", "true", skipped, "workflow_dispatch"],
-    ["skipped", "", skipped],
-    ["failure", "", passed],
-    ["success", "", "success,failure,success"],
+    ["success", undefined, "", full],
+    ["success", "failure", "", full],
+    ["success", "success", "true", skipped, "workflow_dispatch"],
+    ["success", "skipped", "true", skipped],
+    ["success", "success", "", skipped],
+    ["success", "success", "", undefined],
   ])
-    assert.notEqual(verdict(...args), 0);
+    assert.equal(rejects(...args), true);
+  assert.equal(
+    rejects("failure", undefined, undefined, undefined, "push", true),
+    false,
+  );
+  // Release consumes the existing verification outputs. Every scheduled PR rejection fails.
+  assert.equal(
+    spawnSync("bash", ["-e", "-c", gate.steps.at(-1).run]).status,
+    1,
+  );
 });
 
 test("a refreshed, immutable prose merge must descend from the event base", () => {
