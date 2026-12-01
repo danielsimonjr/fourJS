@@ -1,6 +1,8 @@
 import {
   MAX_SHADER_GRAPH_NODES,
   createNormalMaterial,
+  createClassicLightingMaterial,
+  type ClassicLightingOptions,
   type NormalMaterialOptions,
   integerSampleType,
   type MaterialTexture,
@@ -398,5 +400,66 @@ export function buildThreeNormalNodeMaterial(
       };
     },
   );
+  return { material, nodeUniforms };
+}
+
+/** Binds the supported Lambert and Phong producer graph inputs, sharing UUID uniforms across slots. */
+export function buildThreeClassicNodeMaterial(
+  inputs: Doc,
+  nodes: readonly unknown[] | ReadonlyMap<string, Doc>,
+  options: ClassicLightingOptions,
+  resolveTexture: ResolveTexture,
+) {
+  for (const key of Object.keys(inputs))
+    if (
+      ![
+        "colorNode",
+        "opacityNode",
+        "emissiveNode",
+        ...(options.model === "phong" ? ["specularNode", "shininessNode"] : []),
+      ].includes(key)
+    )
+      invalid(key);
+  let nodeUniforms: ReadonlyMap<string, string> = new Map();
+  const material = createClassicLightingMaterial(options, (builder) => {
+    const graph = readGraph(builder, nodes, resolveTexture);
+    function read(key: string, type: "vec3" | "vec4" | "float") {
+      if (inputs[key] === undefined) return;
+      const n = graph.resolve(inputs[key]),
+        t = builder.typeOf(n);
+      if (t === type) return n;
+      if (type === "vec4" && t === "vec3") return builder.vec4(n, 1);
+      if (type === "vec3" && t === "vec4") return n.swizzle("xyz");
+      if (type !== "float" && t === "float")
+        return type === "vec4"
+          ? builder.vec4(n, n, n, n)
+          : builder.vec3(n, n, n);
+      return invalid(key + " type");
+    }
+    const color = read("colorNode", "vec4"),
+      opacity =
+        options.transparent ||
+        options.alphaCutoff ||
+        options.alphaHash ||
+        options.alphaToCoverage ||
+        (options.blendMode &&
+          options.blendMode !== "source-over" &&
+          options.blendMode !== "normal")
+          ? read("opacityNode", "float")
+          : undefined,
+      emissive = read("emissiveNode", "vec3"),
+      specular = read("specularNode", "vec3"),
+      shininess = read("shininessNode", "float");
+    nodeUniforms = graph.uniformNames;
+    return {
+      color,
+      opacity,
+      emissive,
+      specular,
+      shininess,
+      uniforms: graph.uniforms,
+      textures: graph.textures,
+    };
+  });
   return { material, nodeUniforms };
 }

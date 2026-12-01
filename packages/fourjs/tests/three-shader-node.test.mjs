@@ -1,6 +1,11 @@
 import { NodeMaterial, NodeMaterialBuilder } from "@fourjs/materials";
 import { Scene, Mesh, BoxGeometry } from "three";
-import { MeshBasicNodeMaterial, MeshNormalNodeMaterial } from "three/webgpu";
+import {
+  MeshBasicNodeMaterial,
+  MeshNormalNodeMaterial,
+  MeshLambertNodeMaterial,
+  MeshPhongNodeMaterial,
+} from "three/webgpu";
 import {
   float,
   uniform,
@@ -183,4 +188,44 @@ it("reconstructs shared uniform normal and opacity overrides in scene and standa
   single.material.dispose();
   normal.dispose();
   g.dispose();
+});
+
+it("imports Lambert and Phong scene and standalone inputs, including shared and inactive uniforms", () => {
+  const gain = uniform(0.25),
+    geometry = new BoxGeometry();
+  for (const Material of [MeshLambertNodeMaterial, MeshPhongNodeMaterial]) {
+    const m = new Material({ transparent: true });
+    m.colorNode = vec4(0.3, 0.6, 0.8, 0.7).mul(gain);
+    m.emissiveNode = vec4(0.3, 0.2, 0.1, 1);
+    m.opacityNode = gain;
+    if (m.isMeshPhongNodeMaterial) {
+      m.specularNode = float(0.5);
+      m.shininessNode = gain.mul(8);
+    }
+    const scene = new Scene().add(new Mesh(geometry, m)),
+      asset = parseThreeObject(scene.toJSON()),
+      single = parseThreeMaterial(m.toJSON());
+    expect(single.material.graph).toEqual(
+      asset.materials.get(m.uuid).material.graph,
+    );
+    expect(single.nodeUniforms.size).toBe(1);
+    asset.dispose();
+    single.material.dispose();
+    m.transparent = false;
+    m.colorNode = float(0.6);
+    m.emissiveNode = null;
+    m.specularNode = null;
+    m.shininessNode = null;
+    expect(parseThreeMaterial(m.toJSON()).nodeUniforms.size).toBe(0);
+    m.normalNode = vec3(1, 0, 0);
+    expect(() => parseThreeMaterial(m.toJSON())).toThrow(/normalNode/);
+    m.dispose();
+  }
+  const invalid = new MeshPhongNodeMaterial();
+  invalid.shininessNode = vec3(1, 2, 3);
+  expect(() => parseThreeMaterial(invalid.toJSON())).toThrow(
+    /shininessNode type/,
+  );
+  geometry.dispose();
+  invalid.dispose();
 });

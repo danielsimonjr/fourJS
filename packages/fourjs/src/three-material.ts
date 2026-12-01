@@ -4,6 +4,7 @@ import { parseThreeEuler } from "./three-euler.js";
 import { readThreeColor as color } from "./three-color.js";
 import {
   createClassicLightingMaterial,
+  type ClassicLightingOptions,
   createMatcapMaterial,
   createNormalMaterial,
   createDepthMaterial,
@@ -27,6 +28,7 @@ import {
 
 import {
   buildThreeNodeMaterial,
+  buildThreeClassicNodeMaterial,
   buildThreeNormalNodeMaterial,
 } from "./three-shader-node.js";
 import { ThreeSpriteMaterial } from "./three-sprite-material.js";
@@ -175,7 +177,12 @@ export function parseThreeMaterial(
     nodeBasic = type === "MeshBasicNodeMaterial",
     basic =
       nodeBasic || type === "MeshBasicMaterial" || point || line || sprite,
-    classic = type === "MeshLambertMaterial" || type === "MeshPhongMaterial",
+    classicNode =
+      type === "MeshLambertNodeMaterial" || type === "MeshPhongNodeMaterial",
+    classic =
+      classicNode ||
+      type === "MeshLambertMaterial" ||
+      type === "MeshPhongMaterial",
     shadowOnly = type === "ShadowMaterial",
     depth = type === "MeshDepthMaterial",
     distance = type === "MeshDistanceMaterial",
@@ -495,6 +502,7 @@ export function parseThreeMaterial(
     };
   }
   if (classic) {
+    const custom = classicNode ? nodeInputs() : undefined;
     const reflectivity = num("reflectivity", 1),
       envId = get("envMap");
     const combine =
@@ -532,7 +540,8 @@ export function parseThreeMaterial(
       num("emissiveIntensity", 1),
     );
     bind("emissiveMap", get("emissiveMap"));
-    const phong = type === "MeshPhongMaterial";
+    const phong =
+      type === "MeshPhongMaterial" || type === "MeshPhongNodeMaterial";
     const specular = phong
       ? color(get("specular", 0x111111), "specular")
       : undefined;
@@ -545,7 +554,7 @@ export function parseThreeMaterial(
     const lightMapIntensity = num("lightMapIntensity", 1),
       aoMapIntensity = num("aoMapIntensity", 1);
     if (fields.size) fail([...fields].join(", "));
-    const material = createClassicLightingMaterial({
+    const settings: ClassicLightingOptions = {
       ...state,
       model: phong ? "phong" : "lambert",
       flatShading,
@@ -581,8 +590,20 @@ export function parseThreeMaterial(
       aoMapIntensity,
       specularMap: config.specularIntensityMap ?? undefined,
       emissiveMap: config.emissiveMap ?? undefined,
-    });
-    return { uuid: id, name, userData, material };
+    };
+    return {
+      uuid: id,
+      name,
+      userData,
+      ...(custom
+        ? buildThreeClassicNodeMaterial(
+            custom.inputs,
+            custom.nodes,
+            settings,
+            nodeTexture,
+          )
+        : { material: createClassicLightingMaterial(settings) }),
+    };
   }
   if (basic) {
     if (num("reflectivity", 1) !== 1) fail("reflectivity");

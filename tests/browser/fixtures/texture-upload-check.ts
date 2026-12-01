@@ -185,6 +185,33 @@ export function registerTextureUploadTest(): void {
     expect(rows[1][0][8]).toBeGreaterThan(rows[2][0][8] + 70);
     expect(rows[3][0].slice(8)).toEqual([255, 0, 0, 255]);
   });
+  test("Lambert and Phong node lighting and live expressions match r187", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "classic-node-material-page.mjs",
+      "[data-classic-node=ready]",
+    );
+    const rows = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            classicNodeProbe(g: boolean): Promise<number[][][]>;
+          }
+        ).classicNodeProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(rows).toHaveLength(18);
+    for (const [i, [native, reference]] of rows.entries())
+      for (let c = 0; c < 4; c++)
+        expect(
+          Math.abs(native[c] - reference[c]),
+          JSON.stringify([i, native, reference]),
+        ).toBeLessThanOrEqual(2);
+    for (const i of [2, 4, 6, 10, 12, 14, 16])
+      expect(rows[i][0]).not.toEqual(rows[i + 1][0]);
+  });
   test("Three normal node scene imports match r187 node renderer working color", async ({
     page,
   }, info) => {

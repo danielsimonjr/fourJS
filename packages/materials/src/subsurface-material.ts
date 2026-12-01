@@ -73,9 +73,20 @@ export interface ClassicLightingOptions
   >;
 }
 
+/** Optional graph inputs for classic lighting, plus their authored resources. */
+export interface ClassicLightingInputs {
+  color?: ShaderExpression;
+  opacity?: ShaderExpression;
+  emissive?: ShaderExpression;
+  specular?: ShaderExpression;
+  shininess?: ShaderExpression;
+  uniforms?: Readonly<Record<string, number | readonly number[]>>;
+  textures?: Readonly<Record<string, MaterialTexture>>;
+}
 /** Builds a Lambert or Blinn–Phong graph for ambient, directional, point and spot lights. */
 export function createClassicLightingMaterial(
   options: ClassicLightingOptions,
+  buildInputs?: (builder: NodeMaterialBuilder) => ClassicLightingInputs,
 ): NodeMaterial {
   if (
     options.model === "lambert" &&
@@ -85,7 +96,7 @@ export function createClassicLightingMaterial(
     throw new RangeError(
       "A specular map requires Phong lighting or an environment map.",
     );
-  return buildLighting(options, options);
+  return buildLighting(options, options, buildInputs);
 }
 
 /** Creates a surface material for directional, point and spot illumination. */
@@ -98,6 +109,7 @@ export function createSubsurfaceMaterial(
 function buildLighting(
   options: SubsurfaceMaterialOptions,
   classic?: ClassicLightingOptions,
+  buildInputs?: (builder: NodeMaterialBuilder) => ClassicLightingInputs,
 ): NodeMaterial {
   const {
     color = [1, 1, 1],
@@ -114,16 +126,29 @@ function buildLighting(
     ...state
   } = options;
   const g = new NodeMaterialBuilder();
-  if (classic && (classic.alphaCutoff || classic.alphaHash))
+  const inputs = buildInputs?.(g);
+  const opaque =
+    classic &&
+    !classic.transparent &&
+    !classic.alphaToCoverage &&
+    (!classic.blendMode ||
+      classic.blendMode === "source-over" ||
+      classic.blendMode === "normal");
+  if (
+    classic &&
+    (classic.alphaCutoff || classic.alphaHash || (inputs && opaque))
+  )
     g.alphaDiscard = {
       cutoff: classic.alphaCutoff,
       hash: classic.alphaHash,
       smooth: classic.alphaToCoverage,
-      opaque:
-        !classic.transparent &&
-        !classic.alphaToCoverage &&
-        (!classic.blendMode || classic.blendMode === "source-over"),
+      opaque,
     };
+  const alphaMap =
+    inputs?.opacity ||
+    (inputs && opaque && !classic?.alphaCutoff && !classic?.alphaHash)
+      ? undefined
+      : classic?.alphaMap;
   const zero = g.constant(0),
     one = g.constant(1),
     two = g.constant(2),
@@ -175,7 +200,7 @@ function buildLighting(
         epsilon.step(xyz(vp, 0, 0, 0, 1).length()),
       ),
   );
-  const albedo = g.uniform("color", "vec3");
+  const albedo = inputs?.color?.swizzle("xyz") ?? g.uniform("color", "vec3");
   function coordinates(slot: ClassicMap) {
     const transform = classic?.textureCoordinates?.[slot];
     const uv = transform?.texCoord === 1 ? g.attribute("uv1") : g.uv();
@@ -196,7 +221,7 @@ function buildLighting(
       coordinates,
       worldNormal,
     );
-  const texel = map ? sample("map") : undefined;
+  const texel = map && !inputs?.color ? sample("map") : undefined;
   const vertex = classic?.vertexColors ? g.attribute("color") : undefined;
   const base = vertex ? albedo.multiply(vertex.swizzle("xyz")) : albedo;
   const diffuse = (texel ? base.multiply(texel.swizzle("xyz")) : base).multiply(
@@ -210,8 +235,9 @@ function buildLighting(
   const power = g.uniform("thicknessPower", "float"),
     scale = g.uniform("thicknessScale", "float"),
     ambient = g.uniform("thicknessAmbient", "float");
-  const gloss = g.uniform("shininess", "float"),
-    f0 = g.uniform("specular", "vec3"),
+  const gloss =
+      inputs?.shininess?.max(0.0001) ?? g.uniform("shininess", "float"),
+    f0 = inputs?.specular ?? g.uniform("specular", "vec3"),
     f90 = g.constant([1, 1, 1]).subtract(f0);
   const normalization = gloss
     .multiply(0.5)
@@ -309,9 +335,9 @@ function buildLighting(
   if (classic) {
     // Scene lights are packed in native diffuse units (Three intensity / π).
     result = result.multiply(Math.PI);
-    const emission = g.uniform("emissive", "vec3");
+    const emission = inputs?.emissive ?? g.uniform("emissive", "vec3");
     result = result.add(
-      classic.emissiveMap
+      classic.emissiveMap && !inputs?.emissive
         ? emission.multiply(sample("emissiveMap").swizzle("xyz"))
         : emission,
     );
@@ -356,17 +382,19 @@ function buildLighting(
         );
     }
   }
-  let alpha = texel?.swizzle("w") ?? one;
+  let alpha = inputs?.color?.swizzle("w") ?? texel?.swizzle("w") ?? one;
+  if (inputs?.opacity) alpha = alpha.multiply(inputs.opacity);
   if (vertex) alpha = alpha.multiply(vertex.swizzle("w"));
-  if (classic?.alphaMap)
-    alpha = alpha.multiply(sample("alphaMap").swizzle("y"));
+  if (alphaMap) alpha = alpha.multiply(sample("alphaMap").swizzle("y"));
   g.output.color = g.vec4(result, alpha);
   return g.build({
     ...state,
+    opacity: inputs?.opacity ? 1 : state.opacity,
     uniforms: classic
       ? {
-          color,
-          emissive: classic.emissive ?? [0, 0, 0],
+          ...inputs?.uniforms,
+          ...(!inputs?.color && { color }),
+          ...(!inputs?.emissive && { emissive: classic.emissive ?? [0, 0, 0] }),
           ...(classic.lightMap && {
             lightMapIntensity: classic.lightMapIntensity ?? 1,
           }),
@@ -383,7 +411,8 @@ function buildLighting(
               refractionRatio: classic.refractionRatio ?? 0.98,
             }),
           }),
-          ...(classic.model === "phong" && { specular, shininess }),
+          ...(classic.model === "phong" && !inputs?.specular && { specular }),
+          ...(classic.model === "phong" && !inputs?.shininess && { shininess }),
         }
       : {
           color,
@@ -397,11 +426,12 @@ function buildLighting(
           thicknessScale,
         },
     textures: {
-      ...(map && { map }),
+      ...inputs?.textures,
+      ...(map && !inputs?.color && { map }),
       ...(classic?.environmentMap && {
         environmentMap: classic.environmentMap,
       }),
-      ...(classic?.alphaMap && { alphaMap: classic.alphaMap }),
+      ...(alphaMap && { alphaMap }),
       ...(classic?.normalMap && { normalMap: classic.normalMap }),
       ...(classic?.bumpMap &&
         !classic.normalMap && { bumpMap: classic.bumpMap }),
@@ -409,7 +439,8 @@ function buildLighting(
       ...(classic?.aoMap && { aoMap: classic.aoMap }),
       ...(thicknessMap && { thicknessMap }),
       ...(classic?.specularMap && { specularMap: classic.specularMap }),
-      ...(classic?.emissiveMap && { emissiveMap: classic.emissiveMap }),
+      ...(classic?.emissiveMap &&
+        !inputs?.emissive && { emissiveMap: classic.emissiveMap }),
     },
   });
 }
