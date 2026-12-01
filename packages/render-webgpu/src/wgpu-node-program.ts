@@ -296,6 +296,10 @@ export interface EmittedWgslNodeShader {
 const WGSL_TYPES: Readonly<Record<ShaderValueType, string>> = {
   int: "i32",
   uint: "u32",
+  ivec2: "vec2i",
+  uvec2: "vec2u",
+  ivec3: "vec3i",
+  uvec3: "vec3u",
   ivec4: "vec4i",
   uvec4: "vec4u",
   float: "f32",

@@ -1,7 +1,12 @@
+import { pcgHash } from "./pcg-hash.js";
 import { voxelEmitters, injectVoxelLight } from "./voxel-direct-light.js";
 import { voxelSolidInterior } from "./voxel-solid.js";
 import { Box3, Vector3 } from "@fourjs/math";
-import type { VoxelIrradianceVolume, VoxelMipLevel } from "@fourjs/render";
+import {
+  VoxelConeTracer,
+  type VoxelIrradianceVolume,
+  type VoxelMipLevel,
+} from "@fourjs/render";
 import type { Node } from "@fourjs/scene";
 import {
   collectVoxelSceneTriangles,
@@ -14,6 +19,8 @@ import {
 export interface SceneVoxelVolumeOptions extends VoxelSceneOptions {
   /** Requested longest-axis resolution, from 8 through 128. Defaults to 32. */
   readonly resolution?: number;
+  /** Number of indirect diffuse bounces cached in the radiance field. Defaults to zero. */
+  readonly bounces?: number;
   /** Maximum visible directional, point and spot lights to bake. Defaults to eight; zero bakes emission only. */
   readonly maxLights?: number;
   /** World-space region to voxelize. By default collected surfaces determine the bounds. */
@@ -36,12 +43,17 @@ function voxelize(
   dims: readonly number[],
   write: (index: number, bit: number) => void,
 ) {
+  // The upstream collector uploads Float32 world-space vertices. Round before
+  // grid projection so a face rotated exactly onto a cell boundary occupies
+  // the same slice as the compute rasterizer.
   const p = triangle.vertices.map((v) =>
     v
-      .clone()
-      .sub(min)
-      .scale(2 / voxelSize)
-      .toArray(),
+      .toArray()
+      .map((value, axis) =>
+        Math.fround(
+          (Math.fround(value) - min.getComponent(axis)) * (2 / voxelSize),
+        ),
+      ),
   );
   const [a, b, c] = p;
   const u = b.map((v, i) => v - a[i]),
@@ -148,6 +160,9 @@ export function createSceneVoxelVolume(
   const resolution = options.resolution ?? 32;
   if (!Number.isInteger(resolution) || resolution < 8 || resolution > 128)
     throw new RangeError("Voxel resolution must be an integer from 8 to 128.");
+  const bounces = options.bounces ?? 0;
+  if (!Number.isSafeInteger(bounces) || bounces < 0)
+    throw new RangeError("Invalid voxel bounce count.");
   const triangles = collectVoxelSceneTriangles(root, options);
   const bounds = options.bounds?.clone() ?? voxelTriangleBounds(triangles);
   if (bounds.isEmpty())
@@ -168,9 +183,8 @@ export function createSceneVoxelVolume(
     emission = level(dims),
     occupancy = new Uint8Array(coverage.data.length / 4);
   const lights = voxelEmitters(root, options.maxLights ?? 8);
-  const surfaces = lights.length
-    ? new Uint32Array(occupancy.length)
-    : undefined;
+  const surfaces =
+    lights.length || bounces ? new Uint32Array(occupancy.length) : undefined;
   triangles.forEach((triangle, id) => {
     voxelize(triangle, min, voxelSize, dims, (index, bit) => {
       occupancy[index] |= bit;
@@ -198,21 +212,50 @@ export function createSceneVoxelVolume(
     for (let axis = 0; axis < 3; axis++)
       emission.data[offset + axis] *= surfaceWeight;
   }
-  const opacity = [coverage],
-    radiance = [emission];
+  const opacity = [coverage];
   const boundsMin: [number, number, number] = [min.x, min.y, min.z];
   for (let i = 1; i < levels; i++)
     opacity.push(downsample(opacity[i - 1], true));
-  if (surfaces)
-    injectVoxelLight(
-      { boundsMin, voxelSize, opacity },
-      emission,
-      surfaces,
-      triangles,
-      lights,
-    );
-  for (let i = 1; i < levels; i++) {
-    radiance.push(downsample(radiance[i - 1], false));
+  const field = { boundsMin, voxelSize, opacity };
+  const normals = surfaces
+    ? triangles.map(({ vertices: [a, b, c], side }) => {
+        const normal = b.clone().sub(a).cross(c.clone().sub(a)).normalize();
+        return side === "back" ? normal.negate() : normal;
+      })
+    : [];
+  if (surfaces && lights.length)
+    injectVoxelLight(field, emission, surfaces, triangles, lights, normals);
+  function mips(fine: VoxelMipLevel) {
+    const chain = [fine];
+    for (let i = 1; i < levels; i++)
+      chain.push(downsample(chain[i - 1], false));
+    return chain;
   }
-  return { boundsMin, voxelSize, opacity, radiance };
+  let radiance = mips(emission);
+  const pos = new Vector3(),
+    incident = new Vector3();
+  for (let bounce = 0; surfaces && bounce < bounces; bounce++) {
+    const gather = new VoxelConeTracer({
+      ...field,
+      radiance,
+    }).diffuseRadianceSampler(8, Math.tan(Math.PI / 6));
+    const next = { ...emission, data: emission.data.slice() };
+    for (let i = 0; i < surfaces.length; i++) {
+      const id = surfaces[i] - 1;
+      if (id < 0 || triangles[id].albedo.every((v) => v === 0)) continue;
+      pos.set(
+        min.x + ((i % dims[0]) + 0.5) * voxelSize,
+        min.y + ((Math.floor(i / dims[0]) % dims[1]) + 0.5) * voxelSize,
+        min.z + (Math.floor(i / (dims[0] * dims[1])) + 0.5) * voxelSize,
+      );
+      gather(pos, normals[id], pcgHash(i), 0.5, incident);
+      for (let c = 0; c < 3; c++)
+        next.data[4 * i + c] +=
+          triangles[id].albedo[c] *
+          incident.getComponent(c) *
+          next.data[4 * i + 3];
+    }
+    radiance = mips(next);
+  }
+  return { ...field, radiance };
 }

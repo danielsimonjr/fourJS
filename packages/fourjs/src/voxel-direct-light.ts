@@ -54,14 +54,11 @@ export function injectVoxelLight(
   surfaces: Uint32Array,
   triangles: readonly VoxelSceneTriangle[],
   emitters: readonly Emitter[],
+  normals: readonly Vector3[],
 ) {
   const tracer = new VoxelConeTracer(volume, { maxSteps: 256 });
   const size = volume.voxelSize,
     { width, height, data } = emission;
-  const normals = triangles.map(({ vertices: [a, b, c], side }) => {
-    const n = b.clone().sub(a).cross(c.clone().sub(a)).normalize();
-    return side === "back" ? n.negate() : n;
-  });
   const position = new Vector3(),
     origin = new Vector3(),
     toward = new Vector3();

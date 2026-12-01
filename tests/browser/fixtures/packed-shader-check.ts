@@ -3,7 +3,10 @@ import { loadProbe } from "./cube-background-check.js";
 
 declare global {
   interface Window {
-    packedWords(gpu: boolean): Promise<
+    packedWords(
+      gpu: boolean,
+      bitcounts?: boolean,
+    ): Promise<
       {
         name: string;
         actual: number[];
@@ -15,22 +18,27 @@ declare global {
 }
 
 export function registerPackedShaderTest() {
-  test("all 18 packed shader operations agree with r187 and exact byte words", async ({
-    page,
-  }, info) => {
-    await loadProbe(
-      page,
-      "packed-shader-page.mjs",
-      "[data-packed-shader='ready']",
+  for (const bitcounts of [false, true]) {
+    test(
+      bitcounts
+        ? "integer bit counts across eight scalar and vector types match r187 and CPU words"
+        : "all 18 packed shader operations agree with r187 and exact byte words",
+      async ({ page }, info) => {
+        await loadProbe(
+          page,
+          "packed-shader-page.mjs",
+          "[data-packed-shader='ready']",
+        );
+        const rows = await page.evaluate(
+          ({ gpu, bitcounts }) => window.packedWords(gpu, bitcounts),
+          { gpu: info.project.name === "webgpu", bitcounts },
+        );
+        expect(rows).toHaveLength(bitcounts ? 24 : 18);
+        for (const row of rows) {
+          expect(row.reference, row.name + " r187").toEqual(row.expected);
+          expect(row.actual, row.name + " native").toEqual(row.expected);
+        }
+      },
     );
-    const rows = await page.evaluate(
-      (gpu) => window.packedWords(gpu),
-      info.project.name === "webgpu",
-    );
-    expect(rows).toHaveLength(18);
-    for (const row of rows) {
-      expect(row.reference, row.name + " r187").toEqual(row.expected);
-      expect(row.actual, row.name + " native").toEqual(row.expected);
-    }
-  });
+  }
 }

@@ -134,6 +134,19 @@ export class ShaderExpression {
     return this.#builder.binary("divide", this, other);
   }
 
+  /** Count set bits in each 32-bit integer lane. */
+  countOneBits(): ShaderExpression {
+    return this.#builder.unary("countOneBits", this);
+  }
+  /** Count zero bits before the highest set bit (32 for zero). */
+  countLeadingZeros(): ShaderExpression {
+    return this.#builder.unary("countLeadingZeros", this);
+  }
+  /** Count zero bits after the lowest set bit (32 for zero). */
+  countTrailingZeros(): ShaderExpression {
+    return this.#builder.unary("countTrailingZeros", this);
+  }
+
   /** Componentwise power, with this expression as the base. */
   pow(exponent: ShaderOperand): ShaderExpression {
     return this.#builder.binary("pow", this, exponent);
@@ -1217,7 +1230,7 @@ export class ShaderGraphBuilder {
     return this.push({ kind: "unary", op, source: this.own(source).nodeId });
   }
 
-  /** Creates an exact signed or unsigned 32-bit scalar or four-lane constant. */
+  /** Creates an exact signed or unsigned 32-bit scalar or vector constant. */
   integer(
     type: ShaderIntegerType,
     value: number | readonly number[],

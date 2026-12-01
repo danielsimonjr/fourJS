@@ -1,3 +1,5 @@
+import { pcgHash as hash } from "./pcg-hash.js";
+export { hash };
 /*!
  * Palette and average room shading adapted from the Three.js r187 SkyscraperGenerator addon.
  * The MIT License
@@ -41,13 +43,6 @@ export function mix(a: ColorRGB, b: ColorRGB, t: number): ColorRGB {
 export function times(a: ColorRGB, n: number): ColorRGB {
   return [a[0] * n, a[1] * n, a[2] * n];
 }
-/** Portable unsigned PCG permutation used for the city materials. */
-export function hash(key: number) {
-  const state = (Math.imul(key, 747796405) + 2891336453) >>> 0,
-    word = Math.imul((state >>> ((state >>> 28) + 4)) ^ state, 277803737);
-  return ((word ^ (word >>> 22)) >>> 0) / 4294967296;
-}
-
 /** Creates the deterministic room random source from its pane-local center. */
 export function roomRandom(x: number, y: number, z: number) {
   const key =
