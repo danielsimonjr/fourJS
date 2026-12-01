@@ -11,6 +11,10 @@ const reproductions = new Map([
     /^## Reproduce the denominator\n\n[^\n]+\n\n```js\n[\s\S]*?^```$/m,
   ],
   [
+    "docs/R187-TSL-CORE.md",
+    /^## Reproduce the inventory\n\n[^\n]+\n\n```js\n[\s\S]*?^```$/m,
+  ],
+  [
     "docs/R187-TSL-ACCESSORS.md",
     /^## Counting and verification\n(?:\n[^\n]+\n){3}\n```js\n[\s\S]*?^```$/m,
   ],
@@ -27,6 +31,7 @@ const ledgers = new Set(
     "SHADER-ADDONS",
     "TEXTURES",
     "TSL-COMPUTE",
+    "TSL-CORE",
     "TSL-ACCESSORS",
     "TSL-MATH-UTILITIES",
   ].map((name) => `docs/R187-${name}.md`),

@@ -157,6 +157,10 @@ duplicates). Its amendments table records each revision. The original
 preserved unchanged and **frozen at the pre-1.0 text**; [docs/ERRATA.md](docs/ERRATA.md)
 documents its known defects and the old-to-new numbering map.
 
+The [§120 MVP audit](docs/AUDIT-120.md#verdict) records the outcome for each of the 43
+release requirements. The [Three.js r187 parity tracker](docs/R187-PARITY-STATUS.md)
+links the feature comparisons and lists the remaining gaps.
+
 Publish naming (§98): the umbrella package publishes as `@danielsimonjr/fourjs`, the
 sub-packages as `@danielsimonjr/fourjs-<name>`; workspace names remain `four`/`@fourjs/*`.
 

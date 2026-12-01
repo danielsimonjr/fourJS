@@ -8,7 +8,7 @@ import {
 } from "@fourjs/materials";
 import { Group } from "@fourjs/scene";
 import { Mesh, Texture } from "@fourjs/render";
-import { exportMeshSceneUsdz } from "../src/usdz.js";
+import { exportMeshSceneUsdz, exportMeshSceneUsdzAsync } from "../src/usdz.js";
 import { packageUsdz } from "../src/usdz-package.js";
 
 function unzip(bytes: Uint8Array<ArrayBuffer>) {
@@ -311,5 +311,93 @@ it("keeps collapsed UV axes finite with Quick Look compensation enabled", () => 
     geometry.dispose();
     material.dispose();
     texture.dispose();
+  }
+});
+
+it("converts only emitted compressed textures and reuses pixels for all normal variants", async () => {
+  const map = new Texture({
+    width: 4,
+    height: 4,
+    format: "bc7-rgba-unorm",
+    levels: [new Uint8Array(16)],
+  });
+  const hiddenMap = new Texture({
+    width: 4,
+    height: 4,
+    format: "bc7-rgba-unorm",
+    levels: [new Uint8Array(16)],
+  });
+  const material = new StandardMaterial({
+    map,
+    normalMap: map,
+    normalMapFlipY: true,
+  });
+  const hiddenMaterial = new StandardMaterial({ map: hiddenMap });
+  const geometry = boxGeometry();
+  const root = new Group();
+  const hidden = new Mesh(geometry, hiddenMaterial);
+  hidden.visible = false;
+  root.add(new Mesh(geometry, material), new Mesh(geometry, material), hidden);
+  let calls = 0;
+  const pixels = {
+    width: 1,
+    height: 2,
+    data: Uint8Array.of(20, 128, 255, 255, 30, 127, 255, 255),
+  };
+  try {
+    expect(() => exportMeshSceneUsdz(root)).toThrow(/async converter/);
+    await expect(exportMeshSceneUsdzAsync(root)).rejects.toThrow(
+      /async converter/,
+    );
+    await expect(
+      exportMeshSceneUsdzAsync(root, {
+        onlyVisible: true,
+        decompressTexture: () => ({ ...pixels, height: 1 }),
+      }),
+    ).rejects.toThrow(/tightly packed RGBA8/);
+    await expect(
+      exportMeshSceneUsdzAsync(root, {
+        onlyVisible: true,
+        decompressTexture: () => Promise.reject(new Error("decoder failed")),
+      }),
+    ).rejects.toThrow("decoder failed");
+    for (let run = 1; run <= 2; run++) {
+      const files = unzip(
+        await exportMeshSceneUsdzAsync(root, {
+          onlyVisible: true,
+          decompressTexture(source, limit) {
+            expect(source).toBe(map);
+            expect(limit).toBe(Infinity);
+            calls++;
+            return Promise.resolve(pixels);
+          },
+        }),
+      );
+      expect(calls).toBe(run);
+      expect(files.size).toBe(3);
+      expect(scanlines(files.get("textures/image0.png")!)).toEqual([
+        0, 30, 127, 255, 255, 0, 20, 128, 255, 255,
+      ]);
+      expect(scanlines(files.get("textures/image1.png")!)).toEqual([
+        0, 30, 128, 255, 255, 0, 20, 127, 255, 255,
+      ]);
+    }
+    expect(map.disposed).toBe(false);
+    await expect(
+      exportMeshSceneUsdzAsync(root, {
+        onlyVisible: true,
+        decompressTexture: async () => {
+          await Promise.resolve();
+          map.dispose();
+          return pixels;
+        },
+      }),
+    ).rejects.toThrow(/live source/);
+  } finally {
+    map.dispose();
+    hiddenMap.dispose();
+    material.dispose();
+    hiddenMaterial.dispose();
+    geometry.dispose();
   }
 });

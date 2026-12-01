@@ -2,7 +2,7 @@
 
 Three.js r187 publishes **120 distinct top-level names** from 39 of the 42 JavaScript files in `src/nodes/core`. The public bindings comprise 37 classes, 32 functions, 42 node values, eight constants and one namespace. The `three/tsl` route exports 109, and `three/webgpu` exports 46, including 35 shared names. The `three` route contributes zero. These 120 names have no name collisions with the 193 accessor names or the 178 math and utility functions already inventoried. [Pinned source](https://github.com/mrdoob/three.js/tree/r187/src/nodes/core) · [Accessors](R187-TSL-ACCESSORS.md) · [Math and utilities](R187-TSL-MATH-UTILITIES.md)
 
-At [main commit 4e87950c](https://github.com/danielsimonjr/fourJS/commit/4e87950c48e1f54635a343cd503f042d2037d7e2), fixtures compare **72 of 120** core exports. The remaining **48** await a named comparison. An entry requires an observed native result and a comparison with an operation on the named r187 binding. A type annotation, class registration or use solely in the reference harness does not establish a comparison. Alternate chain spellings and class constructors are tracked independently.
+At [main commit 75f84c44](https://github.com/danielsimonjr/fourJS/commit/75f84c443aa1150c988a15b7aa00e0aa7da0051b), fixtures compare **72 of 120** core exports. The remaining **48** await a named comparison. An entry requires an observed native result and a comparison with an operation on the named r187 binding. A type annotation, class registration or use solely in the reference harness does not establish a comparison. Alternate chain spellings and class constructors are tracked independently.
 
 ## Reference comparisons
 
@@ -29,6 +29,10 @@ At [main commit 4e87950c](https://github.com/danielsimonjr/fourJS/commit/4e87950
 - `shininess` controls the Blinn–Phong highlight. The native and r187 fixtures compare the named shader value and the lit result at and above the exponent floor using material settings and graph inputs. [Phong highlights](../tests/browser/fixtures/classic-node-material-page.mjs) · [WebGL2 result](https://github.com/danielsimonjr/fourJS/actions/runs/46708276849/job/142860389521) · [WebGPU result](https://github.com/danielsimonjr/fourJS/actions/runs/46708276849/job/142860389689)
 - `dashSize` and `gapSize` control visible and empty stretches of a wide line. `varyingProperty` interpolates distance along the line. Six frames check dash and gap lengths, visible coverage and interpolated phase. [Dashed lines](../tests/browser/fixtures/dashed-screen-lines-page.mjs)
 - A directly constructed `AttributeNode` supplies each particle’s size, and a live `UniformNode` scales it. The r187 graph assigns their product to `pointWidth` and consumes it as the sprite size. The rendered silhouettes follow the native per-instance widths in perspective and orthographic projections. [Point widths](../tests/browser/fixtures/point-width-page.mjs) · [WebGL2 result](https://github.com/danielsimonjr/fourJS/actions/runs/46708276849/job/142860389689) · [WebGPU result](https://github.com/danielsimonjr/fourJS/actions/runs/46708276849/job/142860389521)
+
+### Uniform group comparisons awaiting browser results
+
+The scheduled-uniform fixture exercises `objectGroup`, `renderGroup`, and `frameGroup` across two objects and two render calls in each animation frame. It also exercises a local `uniformGroup`, a `sharedUniformGroup`, and a directly constructed `UniformGroupNode` with manual invalidation and separate per-object buffers. The 72-name snapshot above includes results through #1331. [Scheduler tests](../packages/render/tests/shader-uniform-group.test.mjs) · [Native and r187 browser fixture](../tests/browser/fixtures/scheduled-uniform-groups-page.mjs)
 
 ## Public names by defining module
 

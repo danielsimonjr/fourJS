@@ -31,11 +31,12 @@ import {
   exportTransformClips,
   type MeshSceneClip,
 } from "./export-transform-clips.js";
+import { materialTextureWriter } from "./glb-material-textures.js";
 import {
-  materialTextureWriter,
+  textureConversions,
+  type DecompressTexture,
   type DeferTexturePixels,
-  type GltfTexturePixels,
-} from "./glb-material-textures.js";
+} from "./export-texture-pixels.js";
 
 type ExtensionWriters<T> = ReadonlyMap<
   string,
@@ -112,10 +113,7 @@ export interface MeshSceneGlbAsyncOptions extends Omit<
   | "afterExport"
 > {
   /** Converts a live 2D block-compressed texture to bottom-up RGBA8 in the source color space. Called once per texture in this export. */
-  readonly decompressTexture?: (
-    source: MaterialTexture,
-    maxTextureSize: number,
-  ) => GltfTexturePixels | PromiseLike<GltfTexturePixels>;
+  readonly decompressTexture?: DecompressTexture;
   readonly materialExtensionWriters?: AsyncWriters<
     StandardMaterial | UnlitMaterial
   >;
@@ -312,45 +310,20 @@ export async function exportMeshSceneGlbAsync(
   } = options;
   for (const source of sources) await beforeExport?.(source);
   const tasks: (() => Promise<void>)[] = [];
-  const conversions = new Map<
-    MaterialTexture,
-    ((image: GltfTexturePixels) => void)[]
-  >();
+  const conversions = textureConversions(
+    decompressTexture,
+    options.maxTextureSize ?? Infinity,
+    "glTF",
+  );
   const prepare = prepareScene(
     root,
     sources,
     sync,
     deferredWriters(materialExtensionWriters, tasks),
     deferredWriters(textureExtensionWriters, tasks),
-    decompressTexture &&
-      ((texture, apply) => {
-        const uses = conversions.get(texture);
-        if (uses) uses.push(apply);
-        else conversions.set(texture, [apply]);
-      }),
+    conversions?.defer,
   );
-  if (decompressTexture) {
-    for (const [texture, uses] of conversions) {
-      const image = await decompressTexture(
-        texture,
-        options.maxTextureSize ?? Infinity,
-      );
-      if (
-        texture.disposed ||
-        !image ||
-        !Number.isSafeInteger(image.width) ||
-        image.width < 1 ||
-        !Number.isSafeInteger(image.height) ||
-        image.height < 1 ||
-        !(image.data instanceof Uint8Array) ||
-        image.data.byteLength !== image.width * image.height * 4
-      )
-        throw new RangeError(
-          "glTF decompression requires a live source and tightly packed RGBA8 pixels with positive integer dimensions.",
-        );
-      for (const apply of uses) apply(image);
-    }
-  }
+  if (conversions) await conversions.resolve();
   const encode = prepare();
   for (const task of tasks) await task();
   const bytes = encode();

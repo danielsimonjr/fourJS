@@ -445,6 +445,10 @@ Camera bindings include `projection`, `inverseProjection`, `view`, `world`, `nor
 
 ### Shader draw callbacks
 
+Use `new ShaderUniformGroup(values, frequency, shared)` to sample the named values of a `MaterialUniformGroup` at a draw boundary. Install `group.update` as the `object` hook on each participating node material. Edit the source with `values.set(name, value)`. The `"object"` frequency reads the current values on every draw. The `"render"` frequency samples once per scene render call. The `"frame"` frequency samples once per `Application.step()`, including extra render calls made by listeners. In a standalone render loop, wrap the synchronous render calls for one animation frame in `withShaderFrame(renderer, () => { ... })`. Each unwrapped render call starts its own frame.
+
+A group constructed with the default `"manual"` frequency captures values on first use and after `group.invalidate()`. Invalidation refreshes any frequency on its next draw. Render and frame groups share one snapshot across the renderer's participating materials and objects by default. Pass `false` as the third argument to retain separate snapshots for each object and material, or pass `true` to share a manual group's snapshot. Renderers keep independent snapshots. Use `values.bind(material)` for immediate live edits when the material does not need scheduled sampling.
+
 Attach callbacks with `setShaderDrawHooks(material, hooks)` on a node material. On its first draw, the renderer calls `beforeFrame`, `beforeMaterial`, and `beforeObject`, then `frame`, `material`, and `object`. Each registered material gets its frame callbacks once per scene render call and its material callbacks once per viewport in that call. The object callbacks can set uniforms or texture bindings for the current draw. `afterObject` runs after the backend issues the draw command.
 
 Callbacks receive the renderer, scene, viewport, source object and its ID, and current render item. The item is pooled. Read it during the callback. Pass `null` to detach the material’s callbacks.

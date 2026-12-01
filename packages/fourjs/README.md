@@ -324,6 +324,8 @@ Pass `{ animations: [{ clip, nodes: instance.nodes }] }` to `exportMeshSceneGlb`
 
 For USDZ intended for Apple Quick Look, pass `quickLookCompatible: true` to `exportMeshSceneUsdz` to compensate transformed texture coordinates. The default writes ordinary USD transforms. Collapsed UV axes keep their finite offset.
 
+Use `exportMeshSceneUsdzAsync(root, { decompressTexture, maxTextureSize })` for live 2D block-compressed material maps. The converter receives the original texture and the maximum output edge (default `Infinity`). Return tightly packed bottom-up RGBA8 in the original color space, synchronously or in a promise. The writer converts each emitted source once, keeps its wrapping and UV transform, and packages a PNG with the configured aspect-preserving size limit. The application owns the source and any decoding resources. Converter errors reject the export.
+
 The glTF exporters accept `maxTextureSize` to cap embedded PNG width and height independently. Oversized images use nearest texel sampling across the full source. The default retains their original dimensions.
 
 Use `exportMeshSceneGltfAsync` or `exportMeshSceneGlbAsync` when texture or material extension writers need to await resource conversion. The async exporters also await lifecycle callbacks and propagate rejected conversions.

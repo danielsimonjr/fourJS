@@ -1,3 +1,8 @@
+import { textureBlockLayouts } from "@fourjs/core";
+import type {
+  DeferTexturePixels,
+  ExportTexturePixels,
+} from "./export-texture-pixels.js";
 import { resizeRgba8 } from "./resize-rgba8.js";
 import { decomposeTextureAxes } from "./texture-transform-export.js";
 import { isNormalizedByteFormat, expandNormalizedTexels } from "@fourjs/render";
@@ -24,6 +29,7 @@ export function usdMaterialWriter(
   images: UsdzEntry[],
   maxTextureSize?: number,
   quickLookCompatible = false,
+  deferPixels?: DeferTexturePixels,
 ) {
   if (
     maxTextureSize !== undefined &&
@@ -32,24 +38,31 @@ export function usdMaterialWriter(
     throw new RangeError(
       "USDZ maxTextureSize must be a positive safe integer.",
     );
+  let imageCount = 0;
   const files = new Map<MaterialTexture, Map<string, string>>();
   function image(
     texture: MaterialTexture,
     normal?: readonly [number, number],
   ): string {
+    const convert =
+      texture.format && Object.hasOwn(textureBlockLayouts, texture.format)
+        ? deferPixels
+        : undefined;
     if (
       texture.disposed ||
-      !texture.data ||
-      !isNormalizedByteFormat(texture.format) ||
+      (!convert &&
+        (!texture.data || !isNormalizedByteFormat(texture.format))) ||
       (texture.dimension ?? "2d") !== "2d"
     )
       throw new RangeError(
-        "USDZ image export requires a live CPU-backed 2D R8, RG8 or RGBA8 texture.",
+        "USDZ image export requires a live CPU-backed 2D R8, RG8 or RGBA8 texture, or an async converter for a live 2D block-compressed texture.",
       );
-    const conversion =
-      normal &&
-      (normal[0] !== 1 || normal[1] !== 1 || texture.colorSpace === "srgb");
-    const key = conversion ? normal.join(",") : "original";
+    const srgb = texture.colorSpace === "srgb";
+    const scaledNormal =
+      normal && (normal[0] !== 1 || normal[1] !== 1 || srgb)
+        ? normal
+        : undefined;
+    const key = scaledNormal?.join(",") ?? "original";
     let encodings = files.get(texture);
     if (!encodings) {
       encodings = new Map();
@@ -57,45 +70,51 @@ export function usdMaterialWriter(
     }
     const cached = encodings.get(key);
     if (cached) return cached;
-    let pixels = expandNormalizedTexels(texture.data, texture.format);
-    if (conversion) {
-      // A single common divisor preserves the normal direction after filtering
-      // while keeping all components representable in the raw 8-bit image.
-      const divisor = Math.max(1, Math.abs(normal[0]));
-      const factors = [normal[0] / divisor, normal[1] / divisor, 1 / divisor];
-      pixels = pixels.map((byte, i) => {
-        const channel = i % 4;
-        if (channel === 3) return byte;
-        const value =
-          texture.colorSpace === "srgb" ? srgbToLinear(byte / 255) : byte / 255;
-        return Math.round(((2 * value - 1) * factors[channel] + 1) * 127.5);
-      });
-    }
-    let { width, height } = texture;
-    const longest = Math.max(width, height);
-    if (maxTextureSize !== undefined && longest > maxTextureSize) {
-      width = Math.max(
-        1,
-        Math.floor((texture.width * maxTextureSize) / longest),
-      );
-      height = Math.max(
-        1,
-        Math.floor((texture.height * maxTextureSize) / longest),
-      );
-      pixels = resizeRgba8(
-        pixels,
-        texture.width,
-        texture.height,
-        width,
-        height,
-      );
-    }
-    const name = "textures/image" + images.length + ".png";
-    images.push({
-      name,
-      data: encodeRgbaPng(width, height, pixels),
-    });
+    const name = "textures/image" + imageCount++ + ".png";
     encodings.set(key, name);
+    function encode(
+      { width, height, data }: ExportTexturePixels,
+      format?: string,
+    ) {
+      let pixels = expandNormalizedTexels(data, format);
+      if (scaledNormal) {
+        // A single common divisor preserves the normal direction after filtering
+        // while keeping all components representable in the raw 8-bit image.
+        const divisor = Math.max(1, Math.abs(scaledNormal[0]));
+        const factors = [
+          scaledNormal[0] / divisor,
+          scaledNormal[1] / divisor,
+          1 / divisor,
+        ];
+        pixels = pixels.map((byte, i) => {
+          const channel = i % 4;
+          if (channel === 3) return byte;
+          const value = srgb ? srgbToLinear(byte / 255) : byte / 255;
+          return Math.round(((2 * value - 1) * factors[channel] + 1) * 127.5);
+        });
+      }
+      const sourceWidth = width,
+        sourceHeight = height;
+      const longest = Math.max(width, height);
+      if (maxTextureSize !== undefined && longest > maxTextureSize) {
+        width = Math.max(
+          1,
+          Math.floor((sourceWidth * maxTextureSize) / longest),
+        );
+        height = Math.max(
+          1,
+          Math.floor((sourceHeight * maxTextureSize) / longest),
+        );
+        pixels = resizeRgba8(pixels, sourceWidth, sourceHeight, width, height);
+      }
+      images.push({ name, data: encodeRgbaPng(width, height, pixels) });
+    }
+    if (convert) convert(texture, encode);
+    else
+      encode(
+        { width: texture.width, height: texture.height, data: texture.data! },
+        texture.format,
+      );
     return name;
   }
   return (

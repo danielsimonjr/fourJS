@@ -54,10 +54,7 @@ export class MaterialUniformGroup {
   /** Binds all group values by reference. Calling the returned function releases this material. */
   bind(material: NodeMaterial): () => void {
     this.#live();
-    if (material.disposed)
-      throw new RangeError("Cannot bind a disposed node material.");
-    for (const [name, entry] of this.#entries)
-      this.#match(material, name, entry.type);
+    this.#validateMaterial(material);
     const existing = this.#bindings.get(material);
     const bindings = existing ?? new Map<string, () => void>();
     if (!existing) {
@@ -76,6 +73,13 @@ export class MaterialUniformGroup {
     for (const release of bindings.values()) release();
     this.#bindings.delete(material);
   }
+  /** Copies the group's current values into a material without binding their storage. */
+  copyTo(material: NodeMaterial): void {
+    this.#live();
+    this.#validateMaterial(material);
+    for (const [name, entry] of this.#entries)
+      material.setUniform(name, entry.value);
+  }
   /** Creates an independently editable group containing snapshots of the current values. */
   clone(): MaterialUniformGroup {
     this.#live();
@@ -89,6 +93,12 @@ export class MaterialUniformGroup {
     for (const material of this.#bindings.keys()) this.unbind(material);
     this.#entries.clear();
     this.#disposed = true;
+  }
+  #validateMaterial(material: NodeMaterial): void {
+    if (material.disposed)
+      throw new RangeError("Cannot use a disposed node material.");
+    for (const [name, entry] of this.#entries)
+      this.#match(material, name, entry.type);
   }
   #match(material: NodeMaterial, name: string, type: ShaderValueType): void {
     if (
