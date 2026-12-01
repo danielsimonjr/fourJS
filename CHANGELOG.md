@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-01 — 3D Studio scene materials and mesh frames
+
+- Draw native Phong, wireframe and textured 3DS materials, including opacity and bump slots. Named mesh groups preserve authored pivots and local geometry. 3DS scenes now expose node materials in place of physically based approximations.
+
 ### 2026-12-01 — NRRD volume display
 
 - Parse in-memory scalar volumes, retain header fields and application metadata, select file-axis presentation for segmentation labels, and render intensity slices using the full volume’s display window.

@@ -58,6 +58,20 @@ Production-extension build items and components can reference another model insi
 
 A second fixture compares the two imported finishes with r187 ThreeMFLoader, then measures diffuse ambient response and the change in a metallic highlight when roughness increases. The Chromium fixture also compares all twelve triangle corners of the 3MF Consortium’s vertex-colored pyramid against r187 ThreeMFLoader and verifies native color coverage on WebGL2 and WebGPU. [Reference comparison](../../tests/browser/fixtures/three-mf-page.ts) · [Instancing and texture ownership](../../packages/fourjs/tests/three-mf.test.ts)
 
+## 3D Studio mesh frames and materials
+
+`createTdsLoader().parse(buffer)` decodes an in-memory 3DS file. `instantiateTds` retains named object transforms, shaded or wireframe geometry, per-face material ranges and all four Phong texture slots. The native importer distinguishes legacy gamma-coded color chunks from linear chunks. The resolver supplies diffuse, specular-strength, bump-height and opacity textures. Unit comparisons check local geometry, world placement and material parameters with r187. A WebGL readback checks opacity and wire coverage. [r187 scene comparisons](../../packages/fourjs/tests/tds-reference.test.mjs) · [WebGL readback](../../tests/browser/tds.spec.ts)
+
+### Remaining loader behavior
+
+| Format | Reference or format boundary                                                                                                  | Native behavior                                                                                                                                                                                   |
+| ------ | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 3MF    | r187 parses implicit-function resources as data and uses the printable mesh for display.                                      | Native import supports the printable mesh and rejects unhandled required implicit-function namespaces. Preserving the function graph as metadata is open.                                         |
+| 3DS    | r187 resolves image filenames relative to the model or resource path and requests those images when material chunks are read. | Native import passes the filename and sampler transform to a caller-supplied resolver. Automatic external-image loading remains open.                                                             |
+| NRRD   | An axis-aligned anatomical plane and an oblique file-axis label plane use different sampling coordinates.                     | The anatomical view only handles axis-aligned directions. Segmentation views retain oblique placement in file axes. Anatomical resampling across oblique voxels remains outside the tested scope. |
+
+[3MF resource parsing](https://github.com/mrdoob/three.js/blob/r187/examples/jsm/loaders/3MFLoader.js) · [TDS texture loading](https://github.com/mrdoob/three.js/blob/r187/examples/jsm/loaders/TDSLoader.js) · [Volume display axes](https://github.com/mrdoob/three.js/blob/r187/examples/jsm/misc/Volume.js)
+
 ## MagicaVoxel occupancy textures
 
 The r187 VOX addon exposes both a surface mesh builder and `buildData3DTexture`.
