@@ -345,7 +345,7 @@ For TIFF compression 7, pass a JPEG-to-RGBA8 decoder as `decodeJpeg`. The loader
 
 ## DDS textures
 
-`createDdsTextureLoader({ face, level })` loads a selected surface as a native RGBA8 texture. It supports DXT1, DXT3, DXT5, 24-bit RGB/BGR and 32-bit RGBA/BGRA DDS files, including complete cubemaps. Face order is +X, −X, +Y, −Y, +Z, −Z. Both selectors default to zero. The loader checks the complete mip and face layout before decoding the selected surface.
+`createDdsTextureLoader({ face, level })` loads a selected surface as a native RGBA8 texture. It supports ETC1 RGB, DXT1, DXT3, DXT5, 24-bit RGB/BGR and 32-bit RGBA/BGRA DDS files, including complete cubemaps. Face order is +X, −X, +Y, −Y, +Z, −Z. Both selectors default to zero. The loader checks the complete mip and face layout before decoding the selected surface.
 
 ## KTX 1.1 textures
 
@@ -407,7 +407,7 @@ Pass an initialized `rhino3dm` 8.32.1 module to `createRhinoLoader(codec)`. The 
 
 ## Wavefront material libraries
 
-Load an MTL file with `createMtlLoader()` and look up each OBJ draw range’s `material` in the returned map. Materials retain authored RGB values, shininess, opacity, optical density and illumination model. Texture bindings preserve filenames relative to the MTL file, UV offsets and scales, clamp mode, bump strength and sample range.
+Load an MTL file with `createMtlLoader()` and look up each OBJ draw range’s `material` in the returned map. Materials retain authored RGB values, shininess, opacity, optical density and illumination model. Set `normalizeRGB` for libraries that write ambient, diffuse and specular colors as 0–255 values. `ignoreZeroRGBs` treats black entries in those channels as unspecified, and `invertTrProperty` reads Tr as opacity. These options also apply to external libraries loaded by `createNativeObjLoader`. Texture bindings preserve filenames relative to the MTL file, UV offsets and scales, clamp mode, bump strength and sample range.
 
 ## Autodesk FBX meshes and transforms
 

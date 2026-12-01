@@ -558,6 +558,8 @@ Create a `PlanarSurface` from local XY geometry. Its local +Z normal faces the v
 
 Register the backend’s node-material pipeline, add the surface to the scene, and call `surface.capture(renderer, scene, camera)` immediately before rendering each viewport. Pass a fourth argument containing any additional nodes to exclude. The method returns false when the capture cannot be refreshed. Supply an existing `target` to retain ownership, or set `width` and `height` for an owned HDR target. `surface.dispose()` releases the material and owned target. The source geometry stays caller-owned.
 
+Call `surface.resizeCapture(width, height, resolutionScale)` when the drawing buffer changes. Supply physical pixel dimensions. The capture rounds scaled dimensions to the nearest texel and keeps its texture identity. An owned capture accepts `depthTexture: true` for subsequent depth effects or `samples: 4` for multisampled color. To sample the mirror in another pass, use `surface.target.colorTexture` as the source and enable `sourceDepth` when reading depth.
+
 ### Animated planar water
 
 `WaterSurface` uses the registered WebGL2 or WebGPU node-material pipeline. Create the mesh with
@@ -724,6 +726,8 @@ Use `createMultiMaterialObject(geometry, materials)` to layer the entire geometr
 WebXR projection layers accept `multiview: true` to share opaque unlit geometry submissions across compatible eye layers on WebGL2. [Driver requirements and fallback behavior](../../docs/guides/three-camera-functions.md#webxr-projection-layer-multiview)
 
 ### Baking voxel surface lighting
+
+Pass `shadowMaps` from `captureVoxelShadowMaps(renderer, draw)` in `@fourjs/render` to use the renderer’s last shadow draw for directional, point and spot lights. Unmapped lights use cone tracing.
 
 Set `bounces` to cache additional diffuse reflections from nearby surfaces. The default zero retains direct lighting. Each bounce traces eight cones per diffuse surface voxel and builds a radiance mip chain. Set `directionalRadiance: true` to store six signed-axis radiance blocks at each coarse level. Where multiple surfaces share a voxel, the native bake consistently uses scene traversal order.
 

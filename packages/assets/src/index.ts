@@ -266,7 +266,12 @@ export type {
   VoxLoaderOptions,
   VoxVolume,
 } from "./vox.js";
-export { createMtlLoader, type MtlMaterial, type MtlTexture } from "./mtl.js";
+export {
+  createMtlLoader,
+  type MtlLoaderOptions,
+  type MtlMaterial,
+  type MtlTexture,
+} from "./mtl.js";
 export { assetDirectory, resolveAssetUri } from "./asset-uri.js";
 export { createObjLoader } from "./obj.js";
 export type {

@@ -49,7 +49,8 @@ export function rotateShaderPosition(
     throw new RangeError("Unknown Euler rotation order.");
   let point = position;
   // The rightmost rotation in the Euler matrix product acts on the point first.
-  for (const axis of [...order].reverse()) {
+  for (let index = order.length - 1; index >= 0; index--) {
+    const axis = order[index];
     if (axis === "X") {
       const yz = rotatePlane(b, point.swizzle("yz"), angles.swizzle("x"));
       point = b.vec3(point.swizzle("x"), yz);
@@ -144,4 +145,14 @@ export function vogelDiskSample(
   const radius = b.unary("sqrt", index.add(0.5).divide(count));
   const angle = index.multiply(2.399963229728653).add(rotation);
   return b.vec2(angle.cos(), angle.sin()).multiply(radius);
+}
+
+/** Deterministic scalar noise from 2D shader coordinates using the r187 rand function. */
+export function shaderCoordinateRandom(uv: ShaderExpression): ShaderExpression {
+  return uv
+    .dot([12.9898, 78.233])
+    .mod(Math.PI)
+    .sin()
+    .multiply(43758.5453)
+    .fract();
 }
