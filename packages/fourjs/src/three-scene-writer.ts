@@ -1,3 +1,4 @@
+import { ThreeShadowNodeMaterial } from "./three-shadow-node-material.js";
 import type { BufferGeometry } from "@fourjs/geometry";
 import {
   Material,
@@ -140,7 +141,9 @@ function materialRecord(m: Material, mode: string): Fields {
         "Three ShadowMaterial cannot represent a receiver texture.",
       );
     record = {
-      type: "ShadowMaterial",
+      ...(m instanceof ThreeShadowNodeMaterial
+        ? { type: "ShadowNodeMaterial", inputNodes: {} }
+        : { type: "ShadowMaterial" }),
       color: color(m.color),
       opacity: m.opacity * m.color[3],
     };

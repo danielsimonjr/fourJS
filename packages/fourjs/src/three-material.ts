@@ -1,5 +1,6 @@
 import { jsonLoader, type AssetLoader } from "@fourjs/assets";
 import { Matrix3, Matrix4 } from "@fourjs/math";
+import { ThreeShadowNodeMaterial } from "./three-shadow-node-material.js";
 import { parseThreeEuler } from "./three-euler.js";
 import { readThreeColor as color } from "./three-color.js";
 import {
@@ -29,6 +30,7 @@ import {
 import {
   buildThreeNodeMaterial,
   buildThreeClassicNodeMaterial,
+  parseThreeShadowConstants,
   buildThreeNormalNodeMaterial,
 } from "./three-shader-node.js";
 import { ThreeSpriteMaterial } from "./three-sprite-material.js";
@@ -183,7 +185,8 @@ export function parseThreeMaterial(
       classicNode ||
       type === "MeshLambertMaterial" ||
       type === "MeshPhongMaterial",
-    shadowOnly = type === "ShadowMaterial",
+    nodeShadow = type === "ShadowNodeMaterial",
+    shadowOnly = nodeShadow || type === "ShadowMaterial",
     depth = type === "MeshDepthMaterial",
     distance = type === "MeshDistanceMaterial",
     toon = type === "MeshToonMaterial",
@@ -290,13 +293,20 @@ export function parseThreeMaterial(
   const flatShading = bool("flatShading", false);
   if (flatShading && basic) fail("flatShading");
   if (shadowOnly) {
+    const custom = nodeShadow ? nodeInputs() : undefined;
     if (fields.size || flatShading || vertexColors || alpha || alphaHash)
       fail("shadow material " + [...fields].join(", "));
     return {
       uuid: id,
       name,
       userData,
-      material: new ShadowMaterial({ ...state, color: baseColor }),
+      material: custom
+        ? new ThreeShadowNodeMaterial({
+            ...state,
+            color: baseColor,
+            ...parseThreeShadowConstants(custom.inputs, custom.nodes),
+          })
+        : new ShadowMaterial({ ...state, color: baseColor }),
     };
   }
   const config: StandardMaterialOptions = {

@@ -64,6 +64,29 @@ const binary = [
   "step",
   "mod",
 ] as const;
+/** Reads the finite components shared by constant and uniform JSON nodes. */
+function typedNodeValue(node: Doc) {
+  const type = node.valueType === "color" ? "vec3" : node.valueType;
+  if (type !== "float" && type !== "vec2" && type !== "vec3" && type !== "vec4")
+    invalid(type);
+  if (
+    node.nodeType != null &&
+    node.nodeType !== node.valueType &&
+    node.nodeType !== type
+  )
+    invalid(node.nodeType);
+  const value = node.value;
+  if (
+    type === "float"
+      ? typeof value !== "number" || !Number.isFinite(value)
+      : !Array.isArray(value) ||
+        value.length !== Number(type.slice(3)) ||
+        !value.every((v) => typeof v === "number" && Number.isFinite(v))
+  )
+    invalid("value");
+  return { value: value as Value, type } as const;
+}
+
 function invalid(detail: unknown): never {
   throw new RangeError(
     "Unsupported or invalid Three shader node: " + String(detail),
@@ -192,37 +215,15 @@ function readGraph(
     switch (node.type) {
       case "ConstNode":
       case "UniformNode": {
-        const type = node.valueType === "color" ? "vec3" : node.valueType;
-        if (
-          type !== "float" &&
-          type !== "vec2" &&
-          type !== "vec3" &&
-          type !== "vec4"
-        )
-          invalid(type);
-        if (
-          node.nodeType != null &&
-          node.nodeType !== node.valueType &&
-          node.nodeType !== type
-        )
-          invalid(node.nodeType);
-        const value = node.value;
-        if (
-          type === "float"
-            ? typeof value !== "number" || !Number.isFinite(value)
-            : !Array.isArray(value) ||
-              value.length !== Number(type.slice(3)) ||
-              !value.every((v) => typeof v === "number" && Number.isFinite(v))
-        )
-          invalid("value");
+        const { value, type } = typedNodeValue(node);
         if (node.type === "ConstNode")
-          result = builder.constant(value as Value);
+          result = builder.constant(value);
         else {
           const index = uniformCount.get(builder) ?? 0;
           const name = "threeUniform" + index;
           uniformCount.set(builder, index + 1);
           uniformNames.set(key, name);
-          uniforms[name] = value as Value;
+          uniforms[name] = value;
           result = builder.uniform(name, type);
         }
         break;
@@ -462,4 +463,37 @@ export function buildThreeClassicNodeMaterial(
     };
   });
   return { material, nodeUniforms };
+}
+
+/** Resolves constant color and opacity inputs for a native shadow-only receiver. */
+export function parseThreeShadowConstants(
+  inputs: Doc,
+  definitions: readonly unknown[] | ReadonlyMap<string, Doc>,
+) {
+  for (const key of Object.keys(inputs))
+    if (key !== "colorNode" && key !== "opacityNode") invalid(key);
+  const nodes =
+    "get" in definitions ? definitions : indexThreeShaderNodes(definitions);
+  function value(key: string) {
+    if (inputs[key] === undefined) return;
+    const record = byId(nodes, id(inputs[key]));
+    if (record.type !== "ConstNode") invalid(key + " requires a constant");
+    const { value: v } = typedNodeValue(record);
+    return typeof v === "number" ? [v] : v;
+  }
+  const rgb = value("colorNode"),
+    alpha = value("opacityNode");
+  return {
+    ...(rgb && {
+      color: (rgb.length === 1
+        ? [rgb[0], rgb[0], rgb[0], rgb[0]]
+        : [rgb[0], rgb[1], rgb[2] ?? 0, rgb[3] ?? 1]) as [
+        number,
+        number,
+        number,
+        number,
+      ],
+    }),
+    ...(alpha && { opacity: alpha[0] }),
+  };
 }

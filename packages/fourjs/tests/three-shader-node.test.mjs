@@ -2,6 +2,7 @@ import { NodeMaterial, NodeMaterialBuilder } from "@fourjs/materials";
 import { Scene, Mesh, BoxGeometry } from "three";
 import {
   MeshBasicNodeMaterial,
+  ShadowNodeMaterial,
   MeshNormalNodeMaterial,
   MeshLambertNodeMaterial,
   MeshPhongNodeMaterial,
@@ -228,4 +229,28 @@ it("imports Lambert and Phong scene and standalone inputs, including shared and 
   );
   geometry.dispose();
   invalid.dispose();
+});
+
+it("reads scalar and vector constant ShadowNodeMaterial inputs using r187 component conversion", () => {
+  const shadow = new ShadowNodeMaterial({ opacity: 0.8 });
+  for (const [input, expected] of [
+    [float(0.5), [0.5, 0.5, 0.5, 0.5]],
+    [vec2(0.25, 0.5), [0.25, 0.5, 0, 1]],
+    [vec3(0.25, 0.5, 0.75), [0.25, 0.5, 0.75, 1]],
+    [vec4(0, 0.25, 0.5, 0.75), [0, 0.25, 0.5, 0.75]],
+  ]) {
+    shadow.colorNode = input;
+    const { material } = parseThreeMaterial(shadow.toJSON());
+    expect([...material.color]).toEqual(expected);
+    expect(material.opacity).toBe(0.8);
+    material.dispose();
+  }
+  shadow.opacityNode = uniform(0.25);
+  expect(() => parseThreeMaterial(shadow.toJSON())).toThrow(
+    /requires a constant/,
+  );
+  shadow.opacityNode = null;
+  shadow.positionNode = vec3(1);
+  expect(() => parseThreeMaterial(shadow.toJSON())).toThrow(/positionNode/);
+  shadow.dispose();
 });
