@@ -381,4 +381,6 @@ Use `sampleDepthCompare(builder, reference, options)` in a screen graph with `so
 
 `gatherVoxelScreen(renderer, sceneTarget, camera, tracer, options)` reconstructs world positions from a rendered scene target with `depthTexture: true`. Supply an optional floating-point target of signed view-space normals, or let the gather reconstruct normals from neighboring depths. Register the backend's node-material pipeline before calling it. The returned caller-owned linear RGBA16F texture contains diffuse irradiance in RGB and ambient visibility in alpha. The gather reads the depth buffer back to the CPU and traces each visible pixel against the prepared voxel field. Set `frame` to vary the sampling direction over a 64-frame cycle.
 
+`await captureVoxelShadowMaps(renderer, draw)` captures the shadow pass submitted by a synchronous draw callback. It returns a CPU visibility lookup keyed by light and world position for scene voxel baking. The lookup retains depth and tile transforms across later frames.
+
 `VoxelConeTracer.diffuseRadianceSampler(count, tanHalfAngle, maxDistance)` creates a cosine-weighted gather for cached indirect lighting. Supply the surface position, normal, rotation in turns, elevation offset within each stratum and destination vector. It writes mean incident radiance in linear RGB.

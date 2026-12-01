@@ -1450,6 +1450,31 @@ export function registerCubeBackgroundTest(): void {
     expect(result.cones.error).toBeLessThan(0.005);
     for (const error of result.errors) expect(error).toBeLessThan(0.004);
   });
+  test("GL and WebGPU shadow atlases inject matching r187 directional, point and spot voxel lighting", async ({
+    page,
+  }, info) => {
+    test.skip(
+      info.project.name !== "webgpu",
+      "The r187 shadow injection reference uses WebGPU compute.",
+    );
+    await loadProbe(page, "vxgi-shadow-page.ts", "[data-voxel-shadow='ready']");
+    for (const gpu of [false, true]) {
+      const result = await page.evaluate(
+        (gpu) => window.voxelShadowProbe(gpu),
+        gpu,
+      );
+      expect(result.sampled).toEqual([
+        [0, 1],
+        [0, 1],
+        [0, 1],
+      ]);
+      for (let c = 0; c < 3; c++) {
+        expect(result.error[c]).toBeLessThan(0.002);
+        expect(result.shadowed[c]).toBeGreaterThan(20);
+        expect(result.lit[c]).toBeGreaterThan(200);
+      }
+    }
+  });
   test("closed emissive mesh matches r187 solid occupancy and unlit interior radiance", async ({
     page,
   }, info) => {

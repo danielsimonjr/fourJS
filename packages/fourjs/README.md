@@ -725,6 +725,8 @@ WebXR projection layers accept `multiview: true` to share opaque unlit geometry 
 
 ### Baking voxel surface lighting
 
+Pass `shadowMaps` from `captureVoxelShadowMaps(renderer, draw)` in `@fourjs/render` to use the renderer’s last shadow draw for directional, point and spot lights. Unmapped lights use cone tracing.
+
 Set `bounces` to cache additional diffuse reflections from nearby surfaces. The default zero retains direct lighting. Each bounce traces eight cones per diffuse surface voxel and builds a radiance mip chain. Set `directionalRadiance: true` to store six signed-axis radiance blocks at each coarse level. Where multiple surfaces share a voxel, the native bake consistently uses scene traversal order.
 
 `createSceneVoxelVolume(scene, {resolution, bounds, layers, exclude, minOpacity, maxLights})` creates a CPU snapshot suitable for voxel cone tracing. It projects triangles onto their dominant axis at twice the voxel resolution and records directional surface coverage in RGB, with occupied volume fraction in alpha. The radiance chain stores premultiplied unlit color or standard-material emission, averaged at coarser levels. Base color and emissive maps sample CPU-readable RGBA8 texels at triangle centroids with the material's UV transforms and color space. The bake handles visible static unlit, lit and standard meshes. Closed outward-facing opaque meshes fill their enclosed subvoxels for occlusion. Emitted radiance comes from their surfaces. Transparent, cutout, double-sided and open meshes retain surface occupancy only. The first eight visible directional, point and spot lights inject diffuse radiance using voxel-cone visibility. Set `maxLights` to change the limit or zero for emission only. By default coarser radiance levels are isotropic.

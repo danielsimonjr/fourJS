@@ -7,6 +7,7 @@ import {
   VoxelConeTracer,
   type VoxelIrradianceVolume,
   type VoxelMipLevel,
+  type VoxelShadowVisibility,
 } from "@fourjs/render";
 import type { Node } from "@fourjs/scene";
 import {
@@ -24,6 +25,8 @@ export interface SceneVoxelVolumeOptions extends VoxelSceneOptions {
   readonly bounces?: number;
   /** Filter radiance separately along six travel directions at coarser levels. Defaults to false. */
   readonly directionalRadiance?: boolean;
+  /** Snapshot of a rendered shadow atlas. Unmapped lights use cone visibility. */
+  readonly shadowMaps?: VoxelShadowVisibility;
   /** Maximum visible directional, point and spot lights to bake. Defaults to eight; zero bakes emission only. */
   readonly maxLights?: number;
   /** World-space region to voxelize. By default collected surfaces determine the bounds. */
@@ -230,7 +233,15 @@ export function createSceneVoxelVolume(
       })
     : [];
   if (surfaces && lights.length)
-    injectVoxelLight(field, emission, surfaces, triangles, lights, normals);
+    injectVoxelLight(
+      field,
+      emission,
+      surfaces,
+      triangles,
+      lights,
+      normals,
+      options.shadowMaps,
+    );
   function mips(fine: VoxelMipLevel) {
     if (directional && surfaces)
       return {
