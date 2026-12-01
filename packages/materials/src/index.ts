@@ -186,6 +186,8 @@ export {
   spriteSheetShaderUv,
   equirectShaderUv,
   equirectShaderDirection,
+  interleavedGradientNoise,
+  vogelDiskSample,
 } from "./shader-uv.js";
 export {
   shaderParabola,

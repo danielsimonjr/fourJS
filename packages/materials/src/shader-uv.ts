@@ -120,3 +120,28 @@ export function equirectShaderDirection(
     cos.multiply(theta.sin()),
   );
 }
+
+/** Computes interleaved gradient noise from two-dimensional pixel coordinates. */
+export function interleavedGradientNoise(
+  position: ShaderExpression,
+): ShaderExpression {
+  return position
+    .dot([0.06711056, 0.00583715])
+    .fract()
+    .multiply(52.9829189)
+    .fract();
+}
+
+/** Returns a rotated Vogel disk offset for a zero-based sample in a positive-size sequence. */
+export function vogelDiskSample(
+  b: ShaderGraphBuilder,
+  sampleIndex: ShaderOperand,
+  sampleCount: ShaderOperand,
+  rotation: ShaderOperand,
+): ShaderExpression {
+  const index = b.unary("trunc", b.expression(sampleIndex));
+  const count = b.unary("trunc", b.expression(sampleCount));
+  const radius = b.unary("sqrt", index.add(0.5).divide(count));
+  const angle = index.multiply(2.399963229728653).add(rotation);
+  return b.vec2(angle.cos(), angle.sin()).multiply(radius);
+}

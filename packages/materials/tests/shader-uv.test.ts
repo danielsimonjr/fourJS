@@ -1,6 +1,8 @@
 import { expect, it } from "vitest";
 import {
   ShaderGraphBuilder,
+  interleavedGradientNoise,
+  vogelDiskSample,
   rotateShaderUv,
   rotateShaderPosition,
   spherizeShaderUv,
@@ -40,4 +42,17 @@ it("validates plane and Euler rotation dimensions and serializes graph rotations
   expect(() => rotateShaderPosition(b, xyz, xyz, "XXY" as "XYZ")).toThrow(
     /order/,
   );
+});
+
+it("builds dynamic noise and disk offsets for screen-space samples", () => {
+  const b = new ShaderGraphBuilder("screen");
+  const noise = interleavedGradientNoise(b.uniform("pixel", "vec2"));
+  const offset = vogelDiskSample(
+    b,
+    b.uniform("sampleIndex", "float"),
+    12,
+    noise,
+  );
+  expect(b.typeOf(noise)).toBe("float");
+  expect(b.typeOf(offset)).toBe("vec2");
 });
