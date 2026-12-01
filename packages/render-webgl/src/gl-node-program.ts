@@ -157,6 +157,7 @@ const ATTRIBUTE_DECLARATIONS: Readonly<Record<ShaderAttributeName, string>> = {
   position: "layout(location = 0) in vec3 position;",
   normal: "layout(location = 1) in vec3 normal;",
   uv: "layout(location = 2) in vec2 uv;",
+  tangent: "",
   worldTangent: "layout(location=15) in vec4 tangent;",
   worldBitangent: "",
   uv1: "layout(location = 2) in vec4 packedUv;\n#define uv packedUv.xy\n#define uv1 packedUv.zw",
@@ -170,6 +171,7 @@ const VERTEX_ATTRIBUTE_REFERENCES: Readonly<
   position: "position",
   normal: "normal",
   uv: "uv",
+  tangent: "tangent",
   worldTangent: "worldTangent",
   worldBitangent: "worldBitangent",
   uv1: "uv1",
@@ -181,6 +183,7 @@ const VARYING_NAMES: Readonly<Record<ShaderAttributeName, string>> = {
   position: "v_position",
   normal: "v_normal",
   uv: "v_uv",
+  tangent: "v_tangent",
   worldTangent: "v_worldTangent",
   worldBitangent: "v_worldBitangent",
   uv1: "v_uv1",
@@ -192,6 +195,7 @@ const VARYING_TYPES: Readonly<Record<ShaderAttributeName, string>> = {
   position: "vec3",
   normal: "vec3",
   uv: "vec2",
+  tangent: "vec4",
   worldTangent: "vec3",
   worldBitangent: "vec3",
   uv1: "vec2",
@@ -205,6 +209,7 @@ const ATTRIBUTE_ORDER: readonly ShaderAttributeName[] = [
   "uv",
   "color",
   "uv1",
+  "tangent",
   "worldTangent",
   "worldBitangent",
 ];
@@ -688,10 +693,9 @@ export function emitShaderGraphGlsl(
 
   const tangentFrame =
     declared.has("worldTangent") || declared.has("worldBitangent");
-  if (tangentFrame) {
-    declared.add("worldTangent");
-    declared.add("normal");
-  }
+  const usesTangent = tangentFrame || declared.has("tangent");
+  if (usesTangent) declared.add("worldTangent");
+  if (tangentFrame) declared.add("normal");
   let vertex = "#version 300 es\n";
   for (const name of ATTRIBUTE_ORDER) {
     if (declared.has(name) && !(name === "uv" && declared.has("uv1"))) {
@@ -699,7 +703,7 @@ export function emitShaderGraphGlsl(
     }
   }
   const custom = analysis.reflection.customAttributes ?? [];
-  if (tangentFrame && custom.length > 11)
+  if (usesTangent && custom.length > 11)
     throw new RangeError(
       "Named attributes exceed the available locations with a tangent frame.",
     );
@@ -919,7 +923,7 @@ vec4 gatherChannel(sampler2D image, vec2 uv, int channel) {
       directionalShadow: true as const,
     }),
     ...(selectedSun && { selectedSun: true as const }),
-    ...(tangentFrame && { tangentFrame: true }),
+    ...(usesTangent && { tangentFrame: true }),
     ...(custom.length ? { customAttributes: custom } : {}),
     ...(graph.uniformTransport === "std140" &&
     analysis.reflection.uniforms.length > 0

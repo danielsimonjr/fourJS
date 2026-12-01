@@ -1,4 +1,8 @@
 export {
+  shaderMeshTangents,
+  type ShaderMeshTangentInputs,
+} from "./shader-mesh-tangents.js";
+export {
   shaderMeshNormals,
   shaderTransformNormal,
   type ShaderMeshNormalInputs,

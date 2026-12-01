@@ -1173,6 +1173,24 @@ it("binds the tangent VAO where the fourth normal morph target occupies the usua
   cache.dispose();
 });
 
+it("reserves one tangent input for raw handedness and derived world axes", () => {
+  const graph: ShaderGraph = {
+    domain: "surface",
+    nodes: [
+      { kind: "attribute", name: "worldBitangent" },
+      { kind: "attribute", name: "tangent" },
+      { kind: "swizzle", source: 1, pattern: "w" },
+      { kind: "compose", type: "vec4", parts: [0, 2] },
+    ],
+    color: 3,
+  };
+  const result = emitShaderGraphGlsl(graph);
+  expect(
+    result.vertex.match(/layout\(location=15\) in vec4 tangent/g),
+  ).toHaveLength(1);
+  expect(result.vertex).toContain("v_tangent = tangent;");
+});
+
 it("rejects a named vertex input colliding with a tangent frame at slot 15", () => {
   const nodes: ShaderGraph["nodes"][number][] = [
     { kind: "attribute", name: "worldTangent" },

@@ -46,7 +46,7 @@ export async function loadProbe(
 
 /** Checks the actual pixels produced by each GPU backend's cube-map pass. */
 export function registerCubeBackgroundTest(): void {
-  test("mesh normal accessors match r187 for smooth, flat, back-facing and authored surfaces", async ({
+  test("mesh normals and tangent frames match r187 for smooth, flat, back-facing and authored surfaces", async ({
     page,
   }, info) => {
     await loadProbe(
@@ -73,7 +73,7 @@ export function registerCubeBackgroundTest(): void {
         ).transformProbe(gpu, true),
       info.project.name === "webgpu",
     );
-    expect(frames).toHaveLength(65);
+    expect(frames).toHaveLength(107);
     for (const frame of frames) {
       expect(frame.actual, frame.profile + " " + frame.name).toEqual(
         frame.expected,
@@ -82,6 +82,12 @@ export function registerCubeBackgroundTest(): void {
     }
     const pixels = (name: string, profile: string) =>
       frames.find((f) => f.name === name && f.profile === profile)!.actual;
+    expect(pixels("tangentGeometry", "authored")).not.toEqual(
+      pixels("tangentGeometry", "smooth"),
+    );
+    expect(pixels("bitangentGeometry", "authored")).not.toEqual(
+      pixels("bitangentGeometry", "smooth"),
+    );
     expect(pixels("normalFlat", "smooth")).not.toEqual(
       pixels("normalViewGeometry", "smooth"),
     );

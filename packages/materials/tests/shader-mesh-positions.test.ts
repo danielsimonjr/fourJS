@@ -3,6 +3,7 @@ import {
   NodeMaterialBuilder,
   shaderMeshPositions,
   shaderMeshNormals,
+  shaderMeshTangents,
   shaderTransformNormal,
 } from "../src/index.js";
 
@@ -74,5 +75,46 @@ it("keeps flat, smooth and authored clearcoat normals independent", () => {
     );
     b.output.color = b.vec4(g.world, 1);
     expect(b.build().reflection.uniforms.length).toBeGreaterThan(0);
+  }
+});
+
+it("retains tangent handedness and derives both view axes without a tangent stream", () => {
+  for (const [hasTangents, flatShading, side] of [
+    [true, false, "back"],
+    [true, true, "front"],
+    [false, false, "double"],
+  ] as const) {
+    const b = new NodeMaterialBuilder();
+    const viewMatrix = b.uniform("view", "mat4"),
+      modelView = b.uniform("modelView", "mat4"),
+      viewPosition = b.interpolate(b.attribute("position"));
+    const normals = shaderMeshNormals(b, {
+      viewMatrix,
+      viewPosition,
+      modelViewNormal: b.uniform("normalView", "mat3"),
+      flatShading,
+      side,
+    });
+    const axes = shaderMeshTangents(b, {
+      modelView,
+      viewMatrix,
+      viewPosition,
+      normals,
+      hasTangents,
+      flatShading,
+      side,
+      ...(flatShading && { local: b.constant([1, 0, 0]) }),
+    });
+    b.output.color = b.vec4(
+      axes.view.add(axes.bitangentView).add(axes.world),
+      1,
+    );
+    expect(b.typeOf(axes.geometry)).toBe("vec4");
+    expect(b.graph().nodes[axes.geometry.nodeId].kind).toBe(
+      hasTangents ? "attribute" : "constant",
+    );
+    expect(b.build().reflection.attributes.includes("tangent")).toBe(
+      hasTangents,
+    );
   }
 });
