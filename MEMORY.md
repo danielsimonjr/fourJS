@@ -5119,3 +5119,5 @@ magnitude-preserving direction transforms for ray picking.
 - 2026-12-01 — The standalone dependency graph executable bundles the same scanner used by the Bun source. Keep the generator as the bundle entry so its CommonJS main check still distinguishes execution from import.
 
 - 2026-12-01 — For small structural argument types used in public signatures, TypeDoc can expand the existing declaration with its inline modifier. Verify the emitted HTML shows the accepted values or fields.
+
+- 2026-12-01 — Both offline GLSL output formats use the same validated native graph. The TSL emitter stores conditional results in typed temporaries so nested expressions compile on r187 WebGL2 and WebGPU. [Authoring guide](docs/guides/custom-shaders.md#emit-a-threejs-r187-tsl-module)

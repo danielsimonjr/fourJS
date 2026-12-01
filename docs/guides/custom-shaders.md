@@ -50,6 +50,25 @@ The helper comparison changes a file-scope integer used by a nested helper while
 
 Transfer encodings, RGB primary conversion and alpha association are available as graph expressions. [Display color and alpha](shader-display-colors.md)
 
+### Emit a Three.js r187 TSL module
+
+Use `node tools/transpile-glsl.mjs --format=tsl gradient.glsl > gradient.mjs` to compile the same source to a JavaScript module. Bun accepts the same arguments. The default output format is graph JSON. Both outputs share the parsing, type checking and bounded-loop limits above.
+
+```js
+import { MeshBasicNodeMaterial } from "three/webgpu";
+import { uniform } from "three/tsl";
+import createGradient from "./gradient.mjs";
+
+const gain = uniform(0.75);
+const material = new MeshBasicNodeMaterial();
+material.fragmentNode = createGradient({ uniforms: { gain } });
+gain.value = 0.5;
+```
+
+The factory uses the mesh’s first UV channel and Three’s frame time by default. Pass `coordinates` and `clock` to supply your own bottom-left UV and time nodes. Bind each uniform used by the output to a TSL node of its declared type and each sampled texture to a Three `Texture` in `textures`. For a ShaderToy entry that reads pixel coordinates, supply `uniforms.iResolution` as a vec2 node holding the current dimensions. A program sampling `iChannel0` reads `textures.iChannel0`. Uniforms and textures can be reused across material instances. [GLSL fixture](../../tests/browser/fixtures/transpiler-tsl-module.glsl)
+
+The renderer comparison imports both the fourJS module and the module produced by r187’s ShaderToy decoder and TSL encoder for the same wave shader. A second scene compares texture gradients, live uniforms, nested choices and geometric functions with a handwritten TSL material. [Wave shader](../../tests/browser/fixtures/transpiler-shadertoy.glsl) · [Renderer comparison](../../tests/browser/fixtures/offline-tsl-check.ts)
+
 ## A first node material
 
 `NodeMaterialBuilder` is the fluent authoring surface; `build()` validates the

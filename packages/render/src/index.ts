@@ -739,6 +739,13 @@ export {
 export { bindShaderBufferAttribute } from "./shader-buffer-attribute.js";
 export { resolveShaderVertexColor } from "./shader-vertex-color.js";
 export { ShaderVelocityBindings } from "./shader-velocity.js";
+export {
+  shaderToneMapRgb,
+  shaderToneMapping,
+  shaderToneMappingExposure,
+  updateShaderToneMappingExposure,
+  type ShaderToneMappingOperator,
+} from "./shader-tone-mapping.js";
 export { filmicToneShader } from "./filmic-tone-shader.js";
 
 export { ExternalTexture } from "./external-texture.js";

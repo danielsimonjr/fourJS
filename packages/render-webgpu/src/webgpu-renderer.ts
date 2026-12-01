@@ -1031,6 +1031,9 @@ export class WebgpuRenderer implements Renderer {
    */
   renderTime = 0;
 
+  /** Optional override for shader tone-mapping draw bindings. Unset uses unit exposure. */
+  declare toneMappingExposure?: number;
+
   /**
    * §68's per-view light block (WP-R1.5, `wgpu-lights.ts`): the group-1
    * layout, one buffer holding a 768-byte-strided block per rendered view,

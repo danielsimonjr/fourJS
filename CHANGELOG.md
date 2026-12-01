@@ -23,6 +23,11 @@ specification; until then, entries are grouped by date under **Unreleased**.
 - The generated API shows the accepted ray bounds, matrix storage, serialized box coordinates, RGB coefficients, animation modes and key buffers, and light types for luminous power.
 - Asset result types show tuple components, LightWave primitive modes and the eight supported NRRD voxel array types.
 
+### 2026-12-01 — Offline TSL modules and HDR tone mapping
+
+- Apply linear, Reinhard, Cineon, ACES Filmic, AgX and Neutral tone mapping to a shader color. Surface materials can use a draw hook to read the renderer’s current exposure. [Tone mapping in linear light](docs/guides/shader-display-colors.md#tone-mapping-in-linear-light)
+- Compile a GLSL screen effect to an importable Three.js r187 TSL module with `--format=tsl`. Its node factory accepts live uniforms, textures, coordinates and time. [Authoring guide](docs/guides/custom-shaders.md#emit-a-threejs-r187-tsl-module)
+
 ### 2026-12-01 — UV checker, authored light decay and spotlight profiles
 
 - Shader graphs can produce a two-by-two checker from the first UV channel or supplied coordinates. [Custom shaders](docs/guides/custom-shaders.md)

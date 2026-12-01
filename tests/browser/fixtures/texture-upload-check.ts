@@ -1972,6 +1972,61 @@ export function registerTextureUploadTest(): void {
         expect(row.actual[i], JSON.stringify(row)).toBe(row.reference[i]);
       }
   });
+  test("six HDR tone curves, constructor, factory and live renderer exposure agree with r187", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "shader-tone-mapping-page.mjs",
+      "[data-tone-mapping=ready]",
+    );
+    const rows = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            toneMappingProbe(gpu: boolean): Promise<
+              {
+                mode: string;
+                path: string;
+                index: number;
+                alpha: number;
+                actual: number[];
+                reference: number[];
+                expected?: number[];
+              }[]
+            >;
+          }
+        ).toneMappingProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(rows).toHaveLength(147);
+    expect(
+      new Set(
+        rows.filter((row) => row.path === "function").map((row) => row.mode),
+      ).size,
+    ).toBe(6);
+    for (const row of rows) {
+      expect(row.actual[3], JSON.stringify(row)).toBe(row.alpha);
+      for (const [i, reference] of row.reference.entries()) {
+        const unit =
+          2 ** Math.max(-24, Math.floor(Math.log2(Math.abs(reference))) - 10);
+        expect(
+          Math.abs(row.actual[i] - reference),
+          JSON.stringify(row),
+        ).toBeLessThanOrEqual(unit);
+        if (row.expected) {
+          const target = row.expected[i];
+          const error =
+            2 ** Math.max(-24, Math.floor(Math.log2(Math.abs(target))) - 10);
+          for (const measured of [row.actual[i], reference])
+            expect(
+              Math.abs(measured - target),
+              JSON.stringify(row),
+            ).toBeLessThanOrEqual(0.55 * error);
+        }
+      }
+    }
+  });
   test("samples and releases caller-owned 2D textures on their originating device", async ({
     page,
   }, info) => {
