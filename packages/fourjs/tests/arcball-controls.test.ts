@@ -235,3 +235,18 @@ it("continues quick rotations with deceleration, cancels on input and ignores sl
   n.dispose();
   expect(clock.pending.size).toBe(0);
 });
+
+it("locks arcball rotation while retaining wheel zoom", () => {
+  const c = new PerspectiveCamera();
+  c.position.z = 10;
+  const surface = new Surface(),
+    n = new ArcballControls(c, () => [], undefined, surface);
+  n.enableRotate = false;
+  const before = c.rotation.clone();
+  surface.pointer("pointerdown", 130, 100, 0);
+  surface.pointer("pointermove", 175, 110, 20);
+  surface.pointer("pointerup", 175, 110, 30);
+  expect(c.rotation.angleTo(before)).toBe(0);
+  surface.wheel(-125);
+  expect(n.rig.distance).toBeCloseTo(10 / 1.1);
+});

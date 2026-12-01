@@ -38,6 +38,7 @@ export class ArcballControls {
   readonly rig: TrackballRig;
   enabled = true;
   enableFocus = true;
+  enableRotate = true;
   enableZoom = true;
   rotateSpeed = 1;
   scaleFactor = 1.1;
@@ -311,7 +312,7 @@ export class ArcballControls {
     )
       return;
     this.#stop();
-    this.#rotating = true;
+    this.#rotating = this.enableRotate;
     this.#motionTime = this.clock?.now() ?? 0;
     this.#angle = this.#speed = this.#previousSpeed = 0;
     this.#lastCursor.copy(this.#first);
@@ -334,6 +335,7 @@ export class ArcballControls {
       Math.hypot(e.clientX - this.#press.x, e.clientY - this.#press.y) > 24
     )
       this.#press = this.#last = undefined;
+    if (!this.enableRotate) return;
     const axis = this.#axis.copy(this.#first).cross(this.#current);
     this.rig.rotation.copy(this.#startRotation);
     let angle = 0;
@@ -372,6 +374,7 @@ export class ArcballControls {
     );
     if (
       this.enabled &&
+      this.enableRotate &&
       this.enableAnimations &&
       this.clock &&
       speed > 0 &&

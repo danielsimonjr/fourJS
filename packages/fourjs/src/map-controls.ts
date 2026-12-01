@@ -32,6 +32,9 @@ export class MapControls {
   readonly target: Vector3;
   readonly rig: OrbitRig;
   enabled = true;
+  enablePan = true;
+  enableRotate = true;
+  enableZoom = true;
   rotateSpeed = 1;
   panSpeed = 1;
   /** Pan distance in CSS pixels per arrow-key press. */
@@ -169,9 +172,11 @@ export class MapControls {
     if (!width || !height) return;
     if (key.ctrlKey || key.metaKey || key.shiftKey) {
       const angle = (2 * Math.PI * this.keyRotateSpeed) / height;
-      this.rig.yaw -= dx * angle;
-      this.rig.pitch += dy * angle;
-    } else
+      if (this.enableRotate) {
+        this.rig.yaw -= dx * angle;
+        this.rig.pitch += dy * angle;
+      }
+    } else if (this.enablePan)
       this.#pan(dx * this.keyPanSpeed, dy * this.keyPanSpeed, width, height);
     event.preventDefault();
     this.update();
@@ -208,7 +213,7 @@ export class MapControls {
     } else this.rig.distance *= scale;
   }
   #wheel = (event: Event) => {
-    if (!this.enabled || this.#pointers.size) return;
+    if (!this.enabled || !this.enableZoom || this.#pointers.size) return;
     const e = event as Wheel;
     event.preventDefault();
     const units = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 100 : 1;
@@ -237,6 +242,13 @@ export class MapControls {
     const t = (this.target.y - this.#origin.y) / this.#direction.y;
     if (t >= 0) return this.#origin.addScaled(this.#direction, t);
   }
+  #allowed(mode: "pan" | "rotate" | "zoom"): boolean {
+    return mode === "pan"
+      ? this.enablePan
+      : mode === "rotate"
+        ? this.enableRotate
+        : this.enableZoom;
+  }
   #down = (event: Event) => {
     if (!this.enabled) return;
     const e = event as Pointer;
@@ -250,6 +262,7 @@ export class MapControls {
           : (e.button === 2) !== modifier
             ? "rotate"
             : "pan";
+      if (!this.#allowed(this.#mode)) return;
       if (this.#mode === "pan" && !this.screenSpacePanning)
         this.#anchor = this.#ground(p)?.clone();
     }
@@ -275,7 +288,10 @@ export class MapControls {
         const other = [...this.#pointers.values()].find((v) => v !== p)!;
         const before = Math.hypot(other.x - p.x, other.y - p.y),
           after = Math.hypot(other.x - e.clientX, other.y - e.clientY);
-        if (before && after) this.#zoom((before / after) ** this.zoomSpeed);
+        if (this.enableZoom && before && after) {
+          this.#zoom((before / after) ** this.zoomSpeed);
+          if (!this.enableRotate) this.update();
+        }
         dx /= 2;
         dy /= 2;
         mode = "rotate";
@@ -283,6 +299,7 @@ export class MapControls {
     }
     p.x = e.clientX;
     p.y = e.clientY;
+    if (!this.#allowed(mode)) return;
     if (mode === "rotate") {
       this.rig.yaw -= ((2 * Math.PI * dx) / rect.height) * this.rotateSpeed;
       this.rig.pitch += ((2 * Math.PI * dy) / rect.height) * this.rotateSpeed;
