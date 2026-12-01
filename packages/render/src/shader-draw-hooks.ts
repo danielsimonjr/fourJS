@@ -2,15 +2,30 @@ import type { NodeMaterial } from "@fourjs/materials";
 import type { Node, Viewport } from "@fourjs/scene";
 import type { NodeRenderItem } from "./render-list.js";
 import type { Renderer } from "./renderer.js";
+import type { ScissorRect } from "./scissor.js";
+import {
+  enableShaderDrawSources,
+  shaderDrawSource,
+} from "./shader-draw-sources.js";
 
 /** The live scene, view and pooled render item for this invocation. Read the item during the callback. */
 export interface ShaderDrawContext {
+  /** Identifies this render call across its materials, objects and viewports. */
+  readonly frameId: number;
   readonly renderer: Renderer;
   readonly scene: Node;
   readonly view: Viewport;
+  /** Zero-based position in this render call's viewport list. */
+  readonly viewIndex: number;
+  /** Active viewport in physical target pixels, measured from the bottom-left. */
+  readonly viewport: Readonly<ScissorRect>;
+  /** Depth convention of clip coordinates consumed by the backend. */
+  readonly depthRange: Viewport["camera"]["projectionDepthRange"];
   readonly item: Readonly<NodeRenderItem>;
   /** Source node identifier. Absent on synthetic render items created without a scene node. */
   readonly objectId: string | undefined;
+  /** Source scene node, looked up on first use. Synthetic items can have no source node. */
+  readonly object: Node | undefined;
 }
 
 type DrawHook = (context: ShaderDrawContext) => void;
@@ -43,6 +58,7 @@ export function setShaderDrawHooks(
 ): void {
   if (hooks) {
     hooksByMaterial.set(material, hooks);
+    enableShaderDrawSources();
     createUpdates ??= (renderer, scene) =>
       new ShaderDrawUpdates(renderer, scene);
   } else hooksByMaterial.delete(material);
@@ -59,13 +75,15 @@ export function beginShaderDrawUpdates(
   return createUpdates?.(renderer, scene);
 }
 
+let nextDrawFrame = 0;
+
 /**
  * Track the first draw of each registered material for one render call.
  * @internal
  */
 class ShaderDrawUpdates {
+  readonly #frameId = ++nextDrawFrame;
   readonly #lastView = new Map<NodeMaterial, number>();
-
   constructor(
     private readonly renderer: Renderer,
     private readonly scene: Node,
@@ -75,17 +93,27 @@ class ShaderDrawUpdates {
     item: NodeRenderItem,
     view: Viewport,
     viewIndex: number,
+    viewport: Readonly<ScissorRect> = view,
+    depthRange = view.camera.projectionDepthRange,
   ): (() => void) | undefined {
     const hooks = hooksByMaterial.get(item.material);
     if (!hooks) return undefined;
     const previous = this.#lastView.get(item.material);
     this.#lastView.set(item.material, viewIndex);
+    const pose = item.worldMatrix;
     const context: ShaderDrawContext = {
+      frameId: this.#frameId,
       renderer: this.renderer,
       scene: this.scene,
       view,
+      viewIndex,
+      viewport,
+      depthRange,
       item,
       objectId: item.id,
+      get object() {
+        return shaderDrawSource(pose);
+      },
     };
     if (previous === undefined) hooks.beforeFrame?.(context);
     if (previous !== viewIndex) hooks.beforeMaterial?.(context);

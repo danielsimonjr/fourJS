@@ -48,6 +48,136 @@ export async function loadProbe(
 
 /** Checks the actual pixels produced by each GPU backend's cube-map pass. */
 export function registerCubeBackgroundTest(): void {
+  test("mesh normals and tangent frames match r187 for smooth, flat, back-facing and authored surfaces", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "shader-transform-page.mjs",
+      "[data-shader-transforms='ready']",
+    );
+    const frames = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            transformProbe(
+              gpu: boolean,
+              normals: true,
+            ): Promise<
+              {
+                name: string;
+                profile: string;
+                actual: number[];
+                expected: number[];
+              }[]
+            >;
+          }
+        ).transformProbe(gpu, true),
+      info.project.name === "webgpu",
+    );
+    expect(frames).toHaveLength(107);
+    for (const frame of frames) {
+      expect(frame.actual, frame.profile + " " + frame.name).toEqual(
+        frame.expected,
+      );
+      expect(frame.expected[3]).toBe(255);
+    }
+    const pixels = (name: string, profile: string) =>
+      frames.find((f) => f.name === name && f.profile === profile)!.actual;
+    expect(pixels("tangentGeometry", "authored")).not.toEqual(
+      pixels("tangentGeometry", "smooth"),
+    );
+    expect(pixels("bitangentGeometry", "authored")).not.toEqual(
+      pixels("bitangentGeometry", "smooth"),
+    );
+    expect(pixels("normalFlat", "smooth")).not.toEqual(
+      pixels("normalViewGeometry", "smooth"),
+    );
+    expect(pixels("normalFlat", "flat")).toEqual(
+      pixels("normalViewGeometry", "flat"),
+    );
+    expect(pixels("normalView", "back")).not.toEqual(
+      pixels("normalViewGeometry", "back"),
+    );
+    expect(pixels("normalView", "authored")).not.toEqual(
+      pixels("clearcoatNormalView", "authored"),
+    );
+    expect(pixels("normalLocal", "missing")).not.toEqual(
+      pixels("normalLocal", "smooth"),
+    );
+  });
+
+  test("object and model shader transforms match r187 for live poses and cameras", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "shader-transform-page.mjs",
+      "[data-shader-transforms='ready']",
+    );
+    const frames = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            transformProbe(gpu: boolean): Promise<
+              {
+                name: string;
+                col: number;
+                pose: number;
+                actual: number[];
+                expected: number[];
+              }[]
+            >;
+          }
+        ).transformProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    for (const frame of frames) {
+      expect(
+        frame.actual,
+        frame.name + " pose " + frame.pose + " column " + frame.col,
+      ).toEqual(frame.expected);
+      expect(frame.expected[0]).toBeGreaterThan(0);
+    }
+    expect(frames).toHaveLength(106);
+    expect(new Set(frames.map((f) => f.name)).size).toBe(31);
+    for (const pose of [0, 1]) {
+      const values = Object.fromEntries(
+        frames
+          .filter((frame) => frame.pose === pose)
+          .map((frame) => [frame.name, frame.actual]),
+      );
+      expect(values.positionLocal).not.toEqual(values.positionGeometry);
+      if (pose === 0) {
+        expect(values.positionPrevious).toEqual(values.positionGeometry);
+        expect(values.positionViewDirection.slice(0, 4)).toEqual(
+          values.positionViewDirection.slice(4),
+        );
+      } else {
+        expect(values.positionPrevious).not.toEqual(values.positionGeometry);
+        expect(values.positionViewDirection.slice(0, 4)).not.toEqual(
+          values.positionViewDirection.slice(4),
+        );
+      }
+      expect(values.clipSpace).toEqual(values.modelViewProjection);
+      expect(values.overrideClip).not.toEqual(values.overrideProjected);
+      expect(values.overrideView).not.toEqual(values.positionView);
+    }
+    for (const marker of [
+      "modelPosition",
+      "modelRadius",
+      "objectDirection",
+      "objectRadius",
+    ]) {
+      expect(
+        new Set(
+          frames
+            .filter((f) => f.name === marker)
+            .map((f) => f.actual.join(",")),
+        ).size,
+      ).toBe(2);
+    }
+  });
   test("tangent frames, parallax and anisotropic bent normals match r187", async ({
     page,
   }, info) => {
@@ -357,6 +487,63 @@ export function registerCubeBackgroundTest(): void {
           JSON.stringify(frames),
         ).toBeLessThanOrEqual(3);
     expect(frames[1].native[2]).toBeGreaterThan(frames[2].native[2] + 30);
+  });
+  test("camera shader accessors follow live projections, world transforms, and array camera views", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "camera-shader-page.mjs",
+      "[data-camera-shader='ready']",
+    );
+    type Row = {
+      mode: string;
+      member: string;
+      col: number;
+      results: { actual: number[]; expected: number[] }[];
+    };
+    for (const reversed of [false, true]) {
+      const result = await page.evaluate(
+        ([gpu, reverse]) =>
+          (
+            window as unknown as {
+              cameraShaderProbe(
+                gpu: boolean,
+                reverse: boolean,
+              ): Promise<{
+                rows: Row[];
+                reversed: boolean;
+                referenceReversed: boolean;
+              }>;
+            }
+          ).cameraShaderProbe(gpu, reverse),
+        [info.project.name === "webgpu", reversed] as const,
+      );
+      expect(result.reversed).toBe(result.referenceReversed);
+      expect(result.rows).toHaveLength(110);
+      for (const row of result.rows)
+        for (const { actual, expected } of row.results) {
+          expect(expected[0]).toBeGreaterThan(0);
+          expect(
+            Math.max(...actual.map((v, i) => Math.abs(v - expected[i]))),
+            JSON.stringify(row),
+          ).toBeLessThanOrEqual(1);
+        }
+      for (const member of ["planes", "viewport", "position"]) {
+        const eyes = result.rows.find(
+          (row) => row.mode === "array" && row.member === member,
+        )!.results;
+        expect(eyes[0].actual).not.toEqual(eyes[1].actual);
+      }
+      const projections = ["perspective", "moved", "orthographic", "array"].map(
+        (mode) =>
+          result.rows
+            .filter((row) => row.mode === mode && row.member === "projection")
+            .flatMap((row) => row.results[0].actual)
+            .join(","),
+      );
+      expect(new Set(projections).size).toBeGreaterThan(2);
+    }
   });
   test("secondary directional shadows track occluders and preserve the primary light", async ({
     page,
@@ -1138,10 +1325,12 @@ export function registerCubeBackgroundTest(): void {
       "[data-computed-storage='ready']",
     );
     for (const triples of [false, true]) {
-      const { frames, fallback, edited } = await page.evaluate(
+      const { initialized, frames, fallback, edited } = await page.evaluate(
         (triples) => window.computedStorageProbe(triples),
         triples,
       );
+      expect(initialized?.actual).toEqual(initialized?.expected);
+      expect(initialized?.actual[0]).toBe(16);
       for (const { actual, expected } of frames)
         expect(actual).toEqual(expected);
       expect(frames[0].actual[1]).toBe(64);

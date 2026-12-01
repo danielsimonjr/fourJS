@@ -46,6 +46,8 @@ to draw order. Meshes sharing a source within a tile share one replacement. The 
 owner disposes the replacement geometries on unload and retains ownership of the
 original assets. Call `plugin.dispose()` to stop the worker and reject unfinished jobs.
 
+Scene import, cloning and serialization retain authored background intensity and blurriness for shader graphs, including scenes with a solid or empty background.
+
 ## Scene raycasting
 
 `new SceneRaycaster().setFromCamera(ndc, camera).intersectObject(root)` returns all surface hits nearest first, including both sides of a closed mesh when its material is double-sided. Set `layers`, `near`, `far`, `pointThreshold`, or `lineThreshold` on the query. For a world-space ray use `set(origin, direction)`. Set `camera` when querying camera-facing sprites with a world ray.
@@ -116,6 +118,8 @@ their content. `presentation.projectionLayer` exposes the native layer while
 presenting. Both packed 2D views and separate texture-array slices are covered
 by Chromium WebGL 2 readbacks with a simulated XR runtime. Physical headset
 composition, reprojection and display quality remain unverified.
+
+XR viewports retain their zero-based `cameraIndex` across per-eye projection-layer submissions. Node-material shader bindings can use this index in both shared-framebuffer and separate-eye renders.
 
 ### Quad, cylinder, equirectangular and cube layers
 

@@ -1,5 +1,7 @@
 # @fourjs/materials
 
+Surface graphs can read `builder.vertexColor(index)`. Set zero reads the geometry’s packed RGBA colors. Positive indices read `color1`, `color2` and subsequent named vertex streams. Missing sets produce opaque white, including when one material is shared across differently colored geometries.
+
 Materials and shading. Part of [fourJS](../../README.md).
 
 Implements the MVP tier of §57–60 in [`docs/SPECIFICATION.md`](../../docs/SPECIFICATION.md); shipped in Phases 3 and 3a.
@@ -262,5 +264,11 @@ Use `rotateShaderPosition(builder, point, rotation, order)` for rotations about 
 Use `builder.bitcast(value, type)` to reinterpret the bits of a 32-bit scalar or each lane of an equally wide vector. For example, `builder.bitcast(-1, "uint")` produces the unsigned word `0xbf800000`.
 
 Use `ShaderFunction.overload(...functions)` to dispatch a reusable call by caller domain, argument count and type. Pass the builder first and then the arguments. Exact parameter matches win, with declaration order resolving ties. Scalar and vector conversions follow TSL lane selection, splatting and padding. Pass an explicit matrix expression for a matrix parameter.
+
+`shaderMeshPositions(builder, { modelView, projection, orthographic })` supplies interpolated position expressions for mesh shading. It returns geometry, local, previous-local, world, view and homogeneous clip coordinates, plus normalized world and view directions. Configure the graph’s vertex offset or clip override before requesting its positions. With a clip override, `clip` reads the authored vertex output and `view` reconstructs its view-space position. The `projected` member retains the ordinary model-view-projection result. Supply `local` or `previous` to use authored vertex poses. Orthographic fragments face the positive view Z axis, while perspective fragments face the view origin.
+
+Use `shaderMeshNormals(builder, { viewPosition, viewMatrix, modelViewNormal, side, flatShading })` to read local normals, view and world geometry normals, and side-aware shading normals. The `viewPosition` expression should interpolate the view-space vertex position. Supply `local` for a deformed normal stream. Pass `hasNormals: false` for geometry without normals to use +Y for local reads and face derivatives for shading. Supply `surface` and `clearcoat` for authored material normals in view space. For a standalone normal transform, `shaderTransformNormal(builder, normal, matrix)` accepts a 3×3 or 4×4 matrix and defaults to the current model transform.
+
+Pass the results of `shaderMeshNormals` to `shaderMeshTangents` with the view position, view matrix and model-view matrix. The returned geometry tangent carries its original handedness in W. View and world tangents account for nonuniform model scales. For meshes without tangent attributes, set `hasTangents: false` to derive view-space tangents and bitangents from surface UV gradients.
 
 To give a `ShaderFunction` an integer input, include its name in `parameters` and map that name to an integer constant's node ID in `integerParameters`. A call substitutes the caller's typed expression for that slot. Overload resolution requires matching width and signedness for integer parameters, preserving all 32 bits in every lane.

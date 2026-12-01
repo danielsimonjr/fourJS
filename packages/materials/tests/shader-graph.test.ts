@@ -105,7 +105,7 @@ describe("analyzeShaderGraph — §85 refusals", () => {
     ],
     [
       "unknown attribute",
-      colorOnly([{ kind: "attribute", name: "tangent" as never }]),
+      colorOnly([{ kind: "attribute", name: "unsupported" as never }]),
       "unknown attribute",
     ],
     [

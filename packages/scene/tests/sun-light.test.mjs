@@ -9,6 +9,9 @@ it("emits parallel rays from the resolved world position like r187 SunLight", ()
     reference = new ThreeSunLight();
   const rig = new Node(),
     upstreamRig = new Group();
+  expect(sun.getWorldTargetPosition(new Vector3(10, 20, 30)).toArray()).toEqual(
+    [0, 0, 0],
+  );
   rig.add(sun);
   upstreamRig.add(reference);
   expect(sun.position.toArray()).toEqual(reference.position.toArray());

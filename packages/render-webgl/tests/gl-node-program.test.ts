@@ -689,6 +689,30 @@ describe("GlNodeProgramCache", () => {
     expect(cache.programCount).toBe(2);
   });
 
+  it("keys otherwise identical GLSL by optional color and instance binding layout", () => {
+    const cache = new GlNodeProgramCache(createFakeGl());
+    const get = (rate: "vertex" | "instance", optional: boolean) =>
+      cache.acquire({
+        domain: "surface",
+        nodes: [
+          {
+            kind: "customAttribute",
+            name: "color1",
+            type: "vec4",
+            rate,
+            ...(optional && { vertexColor: true as const }),
+          },
+        ],
+        color: 0,
+      });
+    try {
+      expect(get("vertex", true)).not.toBe(get("vertex", false));
+      expect(get("instance", false)).not.toBe(get("vertex", false));
+      expect(cache.programCount).toBe(3);
+    } finally {
+      cache.dispose();
+    }
+  });
   it("latches a malformed graph as null with one §85 warning (§61)", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     try {
@@ -1171,6 +1195,24 @@ it("binds the tangent VAO where the fourth normal morph target occupies the usua
     );
   }
   cache.dispose();
+});
+
+it("reserves one tangent input for raw handedness and derived world axes", () => {
+  const graph: ShaderGraph = {
+    domain: "surface",
+    nodes: [
+      { kind: "attribute", name: "worldBitangent" },
+      { kind: "attribute", name: "tangent" },
+      { kind: "swizzle", source: 1, pattern: "w" },
+      { kind: "compose", type: "vec4", parts: [0, 2] },
+    ],
+    color: 3,
+  };
+  const result = emitShaderGraphGlsl(graph);
+  expect(
+    result.vertex.match(/layout\(location=15\) in vec4 tangent/g),
+  ).toHaveLength(1);
+  expect(result.vertex).toContain("v_tangent = tangent;");
 });
 
 it("rejects a named vertex input colliding with a tangent frame at slot 15", () => {

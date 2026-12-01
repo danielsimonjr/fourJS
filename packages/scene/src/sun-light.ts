@@ -29,6 +29,11 @@ export class SunLight extends DirectionalLight {
     this.position.y = 1;
   }
 
+  /** Returns the world origin tracked by this light. */
+  getWorldTargetPosition(out: Vector3): Vector3 {
+    return out.set(0, 0, 0);
+  }
+
   /** Returns the emitted parallel ray direction from the resolved world position. */
   override getWorldDirection(out: Vector3): Vector3 {
     return out

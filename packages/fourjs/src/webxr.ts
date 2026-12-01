@@ -308,6 +308,7 @@ export async function startWebXRPresentation<Layer extends WebXRLayer>(
             if (!view) {
               view = {
                 id: `xr-${i}`,
+                cameraIndex: i,
                 eye: eye.eye,
                 depth: null,
                 camera: new EyeCamera(),

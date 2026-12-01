@@ -1,0 +1,42 @@
+import type { BufferAttribute } from "@fourjs/geometry";
+import type { NodeMaterial } from "@fourjs/materials";
+import type { Node } from "@fourjs/scene";
+import type { NodeRenderItem } from "./render-list.js";
+import {
+  enableShaderDrawSources,
+  shaderDrawSource,
+} from "./shader-draw-sources.js";
+
+/** Resolve one named graph input from the object being drawn or from a captured application object. */
+export type ShaderAttributeReference = (
+  object: Node | undefined,
+) => BufferAttribute | null | undefined;
+
+let references:
+  | WeakMap<NodeMaterial, ReadonlyMap<string, ShaderAttributeReference>>
+  | undefined;
+
+/** Set the material's per-object vertex and instance streams. Pass null to restore its geometry attributes. */
+export function setShaderAttributeReferences(
+  material: NodeMaterial,
+  readers: Readonly<Record<string, ShaderAttributeReference>> | null,
+): void {
+  if (readers === null) {
+    references?.delete(material);
+    return;
+  }
+  enableShaderDrawSources();
+  (references ??= new WeakMap()).set(
+    material,
+    new Map(Object.entries(readers)),
+  );
+}
+
+/** Return undefined for an ordinary geometry input, or null for a referenced stream missing on this draw. */
+export function resolveShaderAttributeReference(
+  item: NodeRenderItem,
+  name: string,
+): BufferAttribute | null | undefined {
+  const read = references?.get(item.material)?.get(name);
+  return read ? (read(shaderDrawSource(item.worldMatrix)) ?? null) : undefined;
+}

@@ -1,3 +1,17 @@
+export { shaderBumpNormal } from "./graph-surface-normal.js";
+export {
+  shaderMeshTangents,
+  type ShaderMeshTangentInputs,
+} from "./shader-mesh-tangents.js";
+export {
+  shaderMeshNormals,
+  shaderTransformNormal,
+  type ShaderMeshNormalInputs,
+} from "./shader-mesh-normals.js";
+export {
+  shaderMeshPositions,
+  type ShaderMeshPositionInputs,
+} from "./shader-mesh-positions.js";
 export {
   shaderVolumeNormal,
   shaderBlurredTexture,
@@ -112,6 +126,7 @@ export type {
   MaterialTextureMinFilter,
   MaterialTextureWrap,
 } from "./texture.js";
+export { STANDARD_TEXTURE_SLOTS } from "./texture-uv-transform.js";
 export type {
   StandardTextureSlot,
   StandardTextureTransforms,

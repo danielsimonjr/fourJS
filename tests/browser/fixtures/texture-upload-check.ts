@@ -766,6 +766,43 @@ export function registerTextureUploadTest(): void {
       expect(rows.length).toBe(6);
     }
   });
+  test("reads scene background settings across changes of texture and mapping against r187", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "background-properties-page.mjs",
+      "[data-background-properties='ready']",
+    );
+    type Row = {
+      name: string;
+      column: number;
+      actual: number[];
+      expected: number[];
+    };
+    const rows = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            backgroundPropertyProbe(gpu: boolean): Promise<Row[]>;
+          }
+        ).backgroundPropertyProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(rows).toHaveLength(40);
+    for (const { name, column: index, actual, expected } of rows)
+      expect(actual, name + " column " + index).toEqual(expected);
+    const column = (name: string, index: number) =>
+      rows.find((row) => row.name === name && row.column === index)!.actual;
+    for (const name of ["empty", "color", "uv", "cleared"])
+      for (let index = 0; index < 4; index++)
+        expect(column(name, index)).toEqual(column("default", index));
+    expect(column("mapped", 0)).not.toEqual(column("default", 0));
+    expect(column("changed", 0)).not.toEqual(column("mapped", 0));
+    for (let index = -1; index < 4; index++)
+      expect(column("revealed", index)).toEqual(column("changed", index));
+    expect(column("uv", -1)).not.toEqual(column("changed", -1));
+  });
   test("lights furnished glazing with a rotated scene environment against r187", async ({
     page,
   }, info) => {
@@ -942,6 +979,195 @@ export function registerTextureUploadTest(): void {
       frames.find((f) => f.name === "phong sun")!.reference,
     );
     expect(frames[2].reference).not.toEqual(frames[0].reference);
+  });
+  test("light positions, targets, shadow matrices and projections match r187 across live poses", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "light-properties-page.mjs",
+      "[data-light-properties='ready']",
+    );
+    type Sample = {
+      kind: string;
+      label: string;
+      phase: number;
+      x: number;
+      y: number;
+      actual: number[];
+      expected: number[];
+    };
+    const samples = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            lightPropertyProbe(gpu: boolean): Promise<Sample[]>;
+          }
+        ).lightPropertyProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(samples).toHaveLength(112);
+    for (const { kind, label, phase, x, y, actual, expected } of samples)
+      expect(actual, [kind, label, phase, x, y].join(" ")).toEqual(expected);
+    for (const kind of ["PointLight", "SpotLight", "DirectionalLight"]) {
+      const value = (label: string, phase: number, x: number) =>
+        samples.find(
+          (p) =>
+            p.kind === kind &&
+            p.label === label &&
+            p.phase === phase &&
+            p.x === x,
+        )!.actual;
+      expect(value("position", 0, 17)).not.toEqual(value("position", 1, 17));
+      expect(value("viewPosition", 0, 17)).not.toEqual(
+        value("position", 0, 17),
+      );
+      expect(value("projectMesh", 1, 17)).not.toEqual(
+        value("projectMesh", 1, 37),
+      );
+      if (kind !== "PointLight")
+        expect(value("targetPosition", 0, 17)).not.toEqual(
+          value("targetPosition", 1, 17),
+        );
+    }
+  });
+  test("object property attribute references match r187 for shared geometry and replaced streams", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "shader-buffer-attributes-page.mjs",
+      "[data-buffer-attributes='ready']",
+    );
+    const rows = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            attributePropertiesProbe(
+              gpu: boolean,
+              references: boolean,
+            ): Promise<
+              {
+                name: string;
+                phase: number;
+                x: number;
+                actual: number[];
+                expected: number[];
+              }[]
+            >;
+          }
+        ).attributePropertiesProbe(gpu, true),
+      info.project.name === "webgpu",
+    );
+    expect(rows).toHaveLength(96);
+    for (const row of rows) {
+      expect(
+        row.actual,
+        row.name + " phase " + row.phase + " at " + row.x,
+      ).toEqual(row.expected);
+      expect(row.expected[0]).toBeGreaterThan(0);
+    }
+    for (const name of new Set(rows.map((row) => row.name))) {
+      const left = rows.find(
+        (row) => row.name === name && row.phase === 0 && row.x === 12,
+      );
+      const right = rows.find(
+        (row) => row.name === name && row.phase === 0 && row.x === 44,
+      );
+      expect(left?.actual, name).not.toEqual(right?.actual);
+    }
+  });
+  test("typed buffer attributes and indexed vertex colors match r187 across stream edits", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "shader-buffer-attributes-page.mjs",
+      "[data-buffer-attributes='ready']",
+    );
+    type Sample = {
+      name: string;
+      phase: number;
+      x: number;
+      actual: number[];
+      expected: number[];
+    };
+    const samples = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            attributePropertiesProbe(gpu: boolean): Promise<Sample[]>;
+          }
+        ).attributePropertiesProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(samples).toHaveLength(216);
+    for (const s of samples)
+      expect(s.actual, [s.name, s.phase, s.x].join(" ")).toEqual(s.expected);
+    const value = (name: string, phase: number, x = 12) =>
+      samples.find((r) => r.name === name && r.phase === phase && r.x === x)!
+        .actual;
+    expect(value("vertexColor1", 0)).toEqual([255, 255, 255, 255]);
+    expect(value("vertexColor0", 0)).toEqual([255, 255, 255, 255]);
+    expect(value("vertexColor2", 1)).not.toEqual(value("vertexColor1", 1));
+    for (const factory of [
+      "bufferAttribute",
+      "dynamicBufferAttribute",
+      "instancedBufferAttribute",
+      "instancedDynamicBufferAttribute",
+    ])
+      for (const shape of ["float", "vec3", "mat3", "mat4"]) {
+        const name = factory + "-" + shape;
+        expect(value(name, 0)).not.toEqual(value(name, 1));
+        if (factory.startsWith("instanced"))
+          expect(value(name, 1, 19)).not.toEqual(value(name, 1, 44));
+      }
+  });
+  test("motion vectors match r187 over camera, object and vertex history", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "shader-velocity-page.mjs",
+      "[data-velocity-ready='yes']",
+    );
+    type Sample = {
+      ortho: boolean;
+      phase: string;
+      side: string;
+      x: number;
+      actual: number[];
+      expected: number[];
+    };
+    const samples = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            velocityProbe(gpu: boolean): Promise<Sample[]>;
+          }
+        ).velocityProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(samples).toHaveLength(96);
+    for (const s of samples)
+      expect(s.actual, [s.ortho, s.phase, s.side, s.x].join(" ")).toEqual(
+        s.expected,
+      );
+    for (const ortho of [true, false]) {
+      const vector = (phase: string, side = "left") =>
+        samples
+          .find(
+            (s) => s.ortho === ortho && s.phase === phase && s.side === side,
+          )!
+          .actual.slice(0, 2);
+      expect(vector("initial")).toEqual([128, 128]);
+      expect(vector("settled")).toEqual(vector("initial"));
+      expect(vector("unjittered")).toEqual(vector("initial"));
+      expect(vector("object")[0]).toBeGreaterThan(128);
+      expect(vector("object", "right")[0]).toBeLessThan(128);
+      expect(vector("camera")).not.toEqual(vector("initial"));
+      expect(vector("localVertex")).not.toEqual(vector("previousVertex"));
+    }
   });
   test("matches Three light radiometry in imported mesh scenes", async ({
     page,

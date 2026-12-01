@@ -16,6 +16,14 @@ export interface EnvironmentLight {
 }
 
 const environments = new WeakMap<Node, EnvironmentLight>();
+let untexturedIntensities: WeakMap<Node, number> | undefined;
+
+/** Read the root's environment strength, including a configured untextured scene. */
+export function getEnvironmentIntensity(root: Node): number {
+  return (
+    environments.get(root)?.intensity ?? untexturedIntensities?.get(root) ?? 1
+  );
+}
 
 /** Sets the indirect lighting for standard materials under this render root. */
 export function setEnvironmentLight(
@@ -24,16 +32,18 @@ export function setEnvironmentLight(
   intensity = 1,
   rotation?: CubeBackgroundOptions["rotation"],
 ): void {
-  if (texture === null) {
-    environments.delete(root);
-    return;
-  }
-  if (texture.dimension !== "cube")
-    throw new RangeError("Environment lighting requires a cube texture.");
   if (!Number.isFinite(intensity) || intensity < 0)
     throw new RangeError(
       "Environment intensity must be finite and nonnegative.",
     );
+  if (texture === null) {
+    environments.delete(root);
+    if (intensity === 1) untexturedIntensities?.delete(root);
+    else (untexturedIntensities ??= new WeakMap()).set(root, intensity);
+    return;
+  }
+  if (texture.dimension !== "cube")
+    throw new RangeError("Environment lighting requires a cube texture.");
   let orientation: Float32Array | undefined;
   if (rotation) {
     const { x, y, z, order = "XYZ" } = rotation;
@@ -46,6 +56,7 @@ export function setEnvironmentLight(
       new Quaternion().setFromEuler({ x, y, z, order }).invert().toArray(),
     );
   }
+  untexturedIntensities?.delete(root);
   environments.set(root, {
     texture,
     intensity,

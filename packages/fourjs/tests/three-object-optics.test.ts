@@ -95,6 +95,12 @@ it("resolves moving directional and spot targets after parsing and keeps authore
         .getWorldPosition(new THREE.Vector3())
         .sub(ref.getWorldPosition(new THREE.Vector3()))
         .normalize();
+      const targeted = native as typeof native & {
+        getWorldTargetPosition(out: Vector3): Vector3;
+      };
+      const actualTarget = targeted.getWorldTargetPosition(new Vector3());
+      const referenceTarget = ref.target.getWorldPosition(new THREE.Vector3());
+      expect(actualTarget.toArray()).toEqual(referenceTarget.toArray());
       const direction = native.getWorldDirection(new Vector3());
       expect(direction.x).toBeCloseTo(ray.x, 6);
       expect(direction.y).toBeCloseTo(ray.y, 6);

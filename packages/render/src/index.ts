@@ -1,3 +1,8 @@
+export {
+  ShaderMaterialProperties,
+  type ShaderMaterialMember,
+  type ShaderMaterialDetails,
+} from "./shader-material-properties.js";
 export { GlitchPass, type DigitalGlitchSettings } from "./glitch-pass.js";
 export {
   computeMorphedAttributes,
@@ -42,6 +47,10 @@ export {
   type LensflareOptions,
 } from "./lensflare.js";
 export {
+  ShaderCameraBindings,
+  type ShaderCameraMember,
+} from "./shader-camera.js";
+export {
   isViewMirrored,
   materialFace,
   orderedTransparentFaces,
@@ -53,6 +62,15 @@ export {
   type ShaderDrawContext,
   type ShaderDrawHooks,
 } from "./shader-draw-hooks.js";
+export {
+  createShaderPropertyUpdates,
+  type ShaderPropertyBindings,
+  type ShaderPropertyValue,
+} from "./shader-property-bindings.js";
+export {
+  createShaderTransformReader,
+  type ShaderTransformMember,
+} from "./shader-transform.js";
 export { GaussianSplatMesh } from "./gaussian-mesh.js";
 export type { BoundingSphere } from "./bounds.js";
 export {
@@ -567,6 +585,7 @@ export {
   type CubeBackground,
 } from "./cube-background.js";
 export {
+  getEnvironmentIntensity,
   getEnvironmentLight,
   setEnvironmentLight,
   type EnvironmentLight,
@@ -681,6 +700,24 @@ export {
   createGaussianKernel,
 } from "./convolution.js";
 
+export {
+  ShaderBackgroundBindings,
+  getSceneBackgroundDefaults,
+  setSceneBackgroundDefaults,
+  type SceneBackgroundDefaults,
+} from "./shader-background.js";
+export {
+  ShaderLightBindings,
+  type ShaderLightProperty,
+} from "./shader-light.js";
+export {
+  setShaderAttributeReferences,
+  resolveShaderAttributeReference,
+  type ShaderAttributeReference,
+} from "./shader-attribute-references.js";
+export { bindShaderBufferAttribute } from "./shader-buffer-attribute.js";
+export { resolveShaderVertexColor } from "./shader-vertex-color.js";
+export { ShaderVelocityBindings } from "./shader-velocity.js";
 export { filmicToneShader } from "./filmic-tone-shader.js";
 
 export { ExternalTexture } from "./external-texture.js";

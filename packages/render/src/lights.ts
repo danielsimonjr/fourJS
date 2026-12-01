@@ -1195,28 +1195,17 @@ function allocateShadowAtlas(
     out.shadowPunctualRange[params + 1] = shadow.far;
     if (kind === SHADOW_KIND_SPOT) {
       const spot = light as SpotLightSource;
-      const lens = spot.shadowProjection;
-      const far =
-        (lens || spot.projectorMap) && spot.range > shadow.near
-          ? spot.range
-          : shadow.far;
-      out.shadowPunctualRange[params + 1] = far;
       const matrix = out.shadowTileMatrices[tiles];
-      writeSpotShadowMatrix(
+      out.shadowPunctualRange[params + 1] = writeSpotLightProjection(
         matrix,
+        spot,
+        shadow,
         px,
         py,
         pz,
         out.punctualDirections[vector],
         out.punctualDirections[vector + 1],
         out.punctualDirections[vector + 2],
-        spot.outerConeAngle * (lens?.focus ?? 1),
-        shadow.near,
-        far,
-        lens?.aspect ??
-          (spot.projector && spot.projectorMap && !spot.projectorMap.disposed
-            ? spot.projectorMap.width / spot.projectorMap.height
-            : 1),
       );
       out.shadowSpotMatrices.set(matrix.elements, accepted * 16);
     } else {
@@ -1547,4 +1536,49 @@ export function unionViewLayerMask(views: readonly Viewport[]): LayerMask {
     mask |= viewLayerMask(views[i]);
   }
   return mask >>> 0;
+}
+
+/** Write the spotlight's current projector lens and return the far plane used for shadow sampling. */
+export function writeSpotLightProjection(
+  out: Matrix4,
+  light: Pick<
+    SpotLightSource,
+    | "range"
+    | "shadowProjection"
+    | "projector"
+    | "projectorMap"
+    | "outerConeAngle"
+  >,
+  shadow: Pick<PunctualShadowSource, "near" | "far">,
+  px: number,
+  py: number,
+  pz: number,
+  dx: number,
+  dy: number,
+  dz: number,
+): number {
+  const lens = light.shadowProjection;
+  const far =
+    (lens || light.projectorMap) && light.range > shadow.near
+      ? light.range
+      : shadow.far;
+  const aspect =
+    lens?.aspect ??
+    (light.projector && light.projectorMap && !light.projectorMap.disposed
+      ? light.projectorMap.width / light.projectorMap.height
+      : 1);
+  writeSpotShadowMatrix(
+    out,
+    px,
+    py,
+    pz,
+    dx,
+    dy,
+    dz,
+    light.outerConeAngle * (lens?.focus ?? 1),
+    shadow.near,
+    far,
+    aspect,
+  );
+  return far;
 }
