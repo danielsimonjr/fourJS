@@ -727,8 +727,8 @@ describe("extrudeGeometry (§53)", () => {
     ).toBe(5 * 4);
   });
 
-  it("rejects degenerate outlines and depths", () => {
-    expect(() => extrudeGeometry({ shape: square, depth: 0 })).toThrow(
+  it("rejects degenerate outlines and nonfinite depths", () => {
+    expect(() => extrudeGeometry({ shape: square, depth: NaN })).toThrow(
       RangeError,
     );
     expect(() => extrudeGeometry({ shape: [{ x: 0, y: 0 }] })).toThrow(

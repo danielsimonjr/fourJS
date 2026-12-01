@@ -53,6 +53,7 @@ scene.add(decal);
 ## Beveled extrusions
 
 Calling `extrudeGeometry()` creates a beveled unit-square extrusion centered on the origin.
+Linear extrusion accepts any finite signed depth. A zero bevel thickness keeps the bevel rings coplanar. Normalized wall V follows cumulative axial travel when the layers reverse direction.
 
 `extrudeGeometry({ shape, holes, depth, bevelEnabled: true, bevelThickness: 0.2, bevelSize: 0.1, bevelSegments: 3, steps: 2 })` adds rounded bands to both ends of a centered extrusion. The cap contour uses `bevelOffset`; the body uses `bevelOffset + bevelSize`. A positive offset expands the outer outline and narrows its holes. Dimensions must leave space between contours, and offset edges must retain their direction. The default straight extrusion has one body step and square ends.
 
