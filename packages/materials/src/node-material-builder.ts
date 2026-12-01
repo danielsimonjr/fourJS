@@ -134,6 +134,52 @@ export class ShaderExpression {
     return this.#builder.binary("divide", this, other);
   }
 
+  /** Complement all bits of each signed or unsigned integer lane. */
+  bitNot(): ShaderExpression {
+    return this.#unary("bitNot");
+  }
+
+  /** Keeps the bits set in both operands. */
+  bitAnd(other: ShaderExpression): ShaderExpression {
+    return this.#builder.binary("bitAnd", this, other);
+  }
+
+  /** Keeps the bits set in either operand. */
+  bitOr(other: ShaderExpression): ShaderExpression {
+    return this.#builder.binary("bitOr", this, other);
+  }
+
+  /** Keeps the bits set in exactly one operand. */
+  bitXor(other: ShaderExpression): ShaderExpression {
+    return this.#builder.binary("bitXor", this, other);
+  }
+
+  /** Shifts each lane left by an unsigned count in [0, 31]. */
+  shiftLeft(other: ShaderExpression): ShaderExpression {
+    return this.#builder.binary("shiftLeft", this, other);
+  }
+
+  /** Shifts each lane right by an unsigned count in [0, 31], preserving the sign of signed lanes. */
+  shiftRight(other: ShaderExpression): ShaderExpression {
+    return this.#builder.binary("shiftRight", this, other);
+  }
+
+  /** Maps an unsigned 32-bit seed to the unit interval with the PCG hash used by r187. */
+  hash(): ShaderExpression {
+    if (this.#builder.typeOf(this) !== "uint")
+      throw new RangeError("hash requires a uint seed.");
+    const word = (n: number) => this.#builder.integer("uint", n);
+    const state = this.multiply(word(747796405)).add(word(2891336453));
+    const shift = state.shiftRight(word(28)).add(word(4));
+    const mixed = state
+      .shiftRight(shift)
+      .bitXor(state)
+      .multiply(word(277803737));
+    return this.#builder
+      .packed("uintToFloat", mixed.shiftRight(word(22)).bitXor(mixed))
+      .multiply(2 ** -32);
+  }
+
   /** Count set bits in each 32-bit integer lane. */
   countOneBits(): ShaderExpression {
     return this.#builder.unary("countOneBits", this);

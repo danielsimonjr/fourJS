@@ -468,6 +468,11 @@ function uniformReadExpression(type: ShaderValueType, slot: number): string {
 
 /** WGSL infix operator per componentwise binary op; others are builtins. */
 const BINARY_OPERATORS: Readonly<Record<string, string>> = {
+  bitAnd: "&",
+  bitOr: "|",
+  bitXor: "^",
+  shiftLeft: "<<",
+  shiftRight: ">>",
   add: "+",
   subtract: "-",
   multiply: "*",
@@ -633,6 +638,7 @@ function nodeExpression(
       const source = `n${String(node.source)}`;
       const packed = shaderPackingExpression(node.op, source, true);
       if (packed !== undefined) return packed;
+      if (node.op === "bitNot") return `(~${source})`;
       if (node.op === "negate") {
         return `(-${source})`;
       }
@@ -661,7 +667,16 @@ function nodeExpression(
         return `select(0.0, 1.0, n${String(node.left)} ${node.op} n${String(node.right)})`;
       const operator = BINARY_OPERATORS[node.op];
       const left = `n${String(node.left)}`;
-      const right = `n${String(node.right)}`;
+      let right = `n${String(node.right)}`;
+      const leftType = context.types[node.left],
+        rightType = context.types[node.right];
+      if (
+        isShaderIntegerType(leftType) &&
+        leftType.includes("vec") &&
+        (rightType === "uint" || rightType === "int")
+      ) {
+        right = `vec${leftType.at(-1)}${rightType[0]}(${right})`;
+      }
       return operator === undefined
         ? builtinCall(
             node.op,
