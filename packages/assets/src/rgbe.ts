@@ -1,13 +1,15 @@
 import { readBoundedBytes } from "./bounded-body.js";
-import { FourError } from "@fourjs/core";
+import { encodeFloat16, FourError } from "@fourjs/core";
 import { DEFAULT_MAXIMUM_BYTES, type AssetLoader } from "./asset-manager.js";
 
 /** Linear Radiance texels with bottom-row-first native UV orientation. */
-export interface RgbeAsset {
+export interface RgbeAsset<
+  T extends Float32Array | Uint16Array = Float32Array,
+> {
   readonly width: number;
   readonly height: number;
-  /** Four float32 channels per pixel. Alpha is one and HDR radiance can exceed one. */
-  readonly data: Float32Array;
+  /** Four linear channels per pixel. Half-precision storage contains binary16 words. */
+  readonly data: T;
   readonly colorSpace: "linear";
   /** Informational Radiance header values, separate from the decoded radiance. */
   readonly exposure: number;
@@ -15,7 +17,9 @@ export interface RgbeAsset {
 }
 
 /** Independent limits on the file and the decoded RGBA floats plus RLE scanline scratch. */
-export interface RgbeLoaderOptions {
+export interface RgbeLoaderOptions<S extends "half" | "float" = "float"> {
+  /** Decode directly to float32 samples (default) or packed binary16 words. */
+  readonly sampleType?: S;
   readonly maximumBytes?: number;
   readonly maximumDecodedBytes?: number;
 }
@@ -98,7 +102,12 @@ function readHeader(bytes: Uint8Array) {
 }
 
 /** Decodes channel RLE and the older interleaved RGBE literal/repeat representation. */
-function decode(bytes: Uint8Array, budget: number): RgbeAsset {
+function decode<T extends Float32Array | Uint16Array>(
+  bytes: Uint8Array,
+  budget: number,
+  Storage: { new (length: number): T; readonly BYTES_PER_ELEMENT: number },
+  sample: (value: number) => number,
+): RgbeAsset<T> {
   const h = readHeader(bytes);
   let cursor = h.cursor;
   const modern =
@@ -108,11 +117,17 @@ function decode(bytes: Uint8Array, budget: number): RgbeAsset {
     bytes[cursor + 1] === 2 &&
     (bytes[cursor + 2] & 128) === 0;
   const scratchBytes = modern ? 4 * h.minor : 0;
-  if (h.major > Math.floor((budget - scratchBytes) / (16 * h.minor)))
+  if (
+    h.major >
+    Math.floor(
+      (budget - scratchBytes) / (4 * Storage.BYTES_PER_ELEMENT * h.minor),
+    )
+  )
     reject("Radiance texels exceed maximumDecodedBytes.");
   if (bytes.length - cursor < 4 * h.major)
     reject("Truncated Radiance scanlines.");
-  const data = new Float32Array(h.width * h.height * 4);
+  const data = new Storage(h.width * h.height * 4);
+  const alpha = sample(1);
   const scanline = new Uint8Array(scratchBytes);
   const minorStride = (h.majorIsX ? h.width : 1) * (h.minorPositive ? 1 : -1);
   for (let row = 0; row < h.major; row++) {
@@ -124,10 +139,10 @@ function decode(bytes: Uint8Array, budget: number): RgbeAsset {
     let offset = 4 * first;
     const write = (r: number, g: number, b: number, e: number): void => {
       const scale = e === 0 ? 0 : 2 ** (e - 128) / 255;
-      data[offset] = r * scale;
-      data[offset + 1] = g * scale;
-      data[offset + 2] = b * scale;
-      data[offset + 3] = 1;
+      data[offset] = sample(r * scale);
+      data[offset + 1] = sample(g * scale);
+      data[offset + 2] = sample(b * scale);
+      data[offset + 3] = alpha;
       offset += 4 * minorStride;
     };
     if (modern) {
@@ -212,28 +227,57 @@ function decode(bytes: Uint8Array, budget: number): RgbeAsset {
   };
 }
 
-/** Loads a Radiance RGBE image into bottom-row-first linear float32 RGBA radiance. */
+/** Loads encoded RGBE files or parses their bytes directly with the selected output representation. */
+export interface RgbeLoader<
+  T extends Uint16Array | Float32Array,
+> extends AssetLoader<RgbeAsset<T>> {
+  /** Parses a bounded Radiance buffer with the same byte limits as response loading. */
+  parse(buffer: ArrayBuffer): RgbeAsset<T>;
+}
+
+/** Loads bottom-row-first float32 RGBA radiance. */
 export function createRgbeLoader(
-  options: RgbeLoaderOptions = {},
-): AssetLoader<RgbeAsset> {
+  options?: RgbeLoaderOptions,
+): RgbeLoader<Float32Array>;
+/** Loads bottom-row-first binary16 RGBA radiance. */
+export function createRgbeLoader(
+  options: RgbeLoaderOptions<"half"> & { sampleType: "half" },
+): RgbeLoader<Uint16Array>;
+/** Loads Radiance images with a runtime-selected sample type. */
+export function createRgbeLoader(
+  options: RgbeLoaderOptions<"half" | "float">,
+): RgbeLoader<Uint16Array | Float32Array>;
+export function createRgbeLoader(
+  options: RgbeLoaderOptions<"half" | "float"> = {},
+): RgbeLoader<Uint16Array | Float32Array> {
   const maximumBytes = options.maximumBytes ?? DEFAULT_MAXIMUM_BYTES;
   const maximumDecodedBytes =
     options.maximumDecodedBytes ?? DEFAULT_MAXIMUM_BYTES;
+  const sampleType = options.sampleType ?? "float";
+  if (sampleType !== "half" && sampleType !== "float")
+    throw new RangeError("Unknown Radiance sample type.");
   for (const limit of [maximumBytes, maximumDecodedBytes])
     if (!Number.isSafeInteger(limit) || limit < 1)
       throw new RangeError(
         "Radiance byte limits must be positive safe integers.",
       );
+  function parse(buffer: ArrayBuffer) {
+    if (buffer.byteLength > maximumBytes)
+      reject("Radiance file exceeds maximumBytes.");
+    const bytes = new Uint8Array(buffer);
+    return sampleType === "half"
+      ? decode(bytes, maximumDecodedBytes, Uint16Array, encodeFloat16)
+      : decode(bytes, maximumDecodedBytes, Float32Array, (value) => value);
+  }
   return {
     name: "rgbe",
+    parse,
     async load(response) {
-      const bytes = new Uint8Array(
+      return parse(
         await readBoundedBytes(response, maximumBytes, () =>
           reject("Radiance file exceeds maximumBytes."),
         ),
       );
-
-      return decode(bytes, maximumDecodedBytes);
     },
   };
 }

@@ -35,10 +35,16 @@ The capability table below records the **2026-11-30** review through native guid
 
 ### Verification scope
 
+- **OpenEXR output.** Float and half EXR files have direct r187 comparisons for single-channel, two-channel and RGBA output at both precisions. Additional fixtures check subsampled luminance, deep composition and chroma reconstruction.
+- **Radiance precision.** The file and cube loaders support direct binary16 decoding. Two real Radiance scanlines have r187 float and half-precision comparisons across all channels.
+
+- **COLLADA input.** Chromium compares the transformed geometry and Phong colors in standalone XML and a compressed KML-selected DAE with r187. Cached XML and fetched DAE documents share the scene parser, allocation budget, material handling and image resolution.
+
 - **3MF implicit functions.** Chromium compares the complete r187 operation and port records. Native tests also check namespace aliases, constants and model-part ID scoping.
 - **3DS external images.** Chromium compares decoded RGBA data for diffuse, specular, bump and opacity maps. Native tests check URL resolution, shared decodes, cancellation and cleanup.
 
 - **3D Studio.** r187 comparisons cover local mesh coordinates, transformed object placement, Phong parameters, map bindings and wire indices. Chromium checks opacity and wireframe coverage.
+- **NRRD intensity views.** Anatomical slices cover rotated and sheared grids in RAS coordinates. All three axes have per-voxel comparisons against r187’s inverse physical matrix.
 - **NRRD segmentation.** All segmentation display pixels on three orthogonal planes have r187 comparisons. Independent tests check per-pixel physical placement, oblique scan directions and asynchronous load options.
 - **3MF extension hooks.** Browser differentials check namespace dispatch on two instances sharing a mesh and every tessellated lattice vertex for butt, sphere and hemisphere caps, plus RGBA pixels and sampler settings for embedded PNG and JPEG images.
 - **TIFF samples.** Checked float32 grayscale, RGB and four-bit ThunderScan against r187 and decoded predicted and planar-alpha fixtures from libtiff.
