@@ -503,7 +503,7 @@ it("reflects query-only textures and preserves their dimensions and mip in funct
     const b = new ShaderGraphBuilder("surface");
     b.output.color = b.vec4(
       b.textureSize("map", b.uniform("lod", "float"), dimension),
-      0,
+      b.maxMipLevel("map", dimension),
       1,
     );
     const fn = new ShaderFunction({
@@ -520,6 +520,7 @@ it("reflects query-only textures and preserves their dimensions and mip in funct
   }
   const effect = new ShaderGraphBuilder("screen");
   expect(effect.typeOf(effect.textureSize("source"))).toBe("vec2");
+  expect(effect.typeOf(effect.maxMipLevel("source"))).toBe("float");
   expect(() => effect.typeOf(effect.textureSize("source", [1, 2]))).toThrow(
     /mip must be float/,
   );
