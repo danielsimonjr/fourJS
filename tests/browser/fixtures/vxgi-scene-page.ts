@@ -9,7 +9,12 @@ import * as T from "three/webgpu";
 import { Fn, storage, texture3D, instanceIndex, uvec3, uint } from "three/tsl";
 import { VXGIVolume } from "three/addons/lighting/vxgi/VXGIVolume.js";
 
-async function probe(solid = false, lit = false, bounces = 0) {
+async function probe(
+  solid = false,
+  lit = false,
+  bounces = 0,
+  directional = false,
+) {
   const native = new Scene(),
     scene = new T.Scene();
   const cube = new T.BoxGeometry(0.75, 0.75, 0.75).toNonIndexed();
@@ -74,88 +79,89 @@ async function probe(solid = false, lit = false, bounces = 0) {
     // reflection from it contributes to the second bounce.
     const wall = new Mesh(geom, mat),
       wallRef = new T.Mesh(geometry, material);
-    wall.position.set(-0.5, 0, 0.3);
-    wallRef.position.set(-0.5, 0, 0.3);
+    // Separate surfaces in the finer directional fixture. The r187 voxelizer
+    // permits concurrent triangle ID writes when two materials share a voxel.
+    wall.position.set(directional ? -0.875 : -0.5, 0, 0.3);
+    wallRef.position.set(directional ? -0.875 : -0.5, 0, 0.3);
     wall.rotation.setFromAxisAngle(new Vector3(0, 1, 0), Math.PI / 2);
     wallRef.rotation.y = Math.PI / 2;
     native.add(wall);
     scene.add(wallRef);
     scene.updateMatrixWorld();
   }
+  const resolution = directional ? 32 : 16;
   const volume = createSceneVoxelVolume(native, {
     bounds: new Box3(new Vector3(-1, -1, -1), new Vector3(1, 1, 1)),
-    resolution: 16,
+    resolution,
+    directionalRadiance: directional,
     bounces,
   });
   const renderer = new T.WebGPURenderer({
     canvas: document.createElement("canvas"),
   });
-  const upstream = new VXGIVolume(16);
+  const upstream = new VXGIVolume(resolution);
   try {
     await renderer.init();
     upstream.bounds.set(new T.Vector3(-1, -1, -1), new T.Vector3(1, 1, 1));
     upstream.bounces = bounces;
-    upstream.directionalRadiance = false;
+    upstream.directionalRadiance = directional;
     upstream.update(renderer, scene);
     const errors: number[] = [];
-    for (let level = 0; level < volume.opacity.length; level++) {
-      const field = volume.opacity[level],
-        count = field.width * field.height * field.depth;
-      const result = new T.StorageBufferAttribute(count * 2, 4);
-      const out = storage(result, "vec4", count * 2);
-      const kernel = Fn(() => {
-        const coord = uvec3(
-          instanceIndex.mod(uint(field.width)),
-          instanceIndex.div(uint(field.width)).mod(uint(field.height)),
-          instanceIndex.div(uint(field.width * field.height)),
-        );
-        out
-          .element(instanceIndex)
-          .assign(
-            texture3D(upstream.opacityTexture).load(coord).level(uint(level)),
+    const fields = [
+      [volume.opacity, upstream.opacityTexture],
+      [volume.radiance!, upstream.radianceTexture],
+      ...(volume.directionalRadiance
+        ? [[volume.directionalRadiance, upstream.directionalTexture] as const]
+        : []),
+    ] as const;
+    for (const [levels, texture] of fields) {
+      for (const [level, field] of levels.entries()) {
+        const count = field.width * field.height * field.depth;
+        const result = new T.StorageBufferAttribute(count, 4);
+        const out = storage(result, "vec4", count);
+        const kernel = Fn(() => {
+          const coord = uvec3(
+            instanceIndex.mod(uint(field.width)),
+            instanceIndex.div(uint(field.width)).mod(uint(field.height)),
+            instanceIndex.div(uint(field.width * field.height)),
           );
-        out
-          .element(instanceIndex.add(uint(count)))
-          .assign(
-            texture3D(upstream.radianceTexture).load(coord).level(uint(level)),
-          );
-      })().compute(count);
-      await renderer.compute(kernel);
-      const values = new Float32Array(
-        await renderer.getArrayBufferAsync(result),
-      );
-      let opacityError = 0,
-        lightError = 0;
-      for (let j = 0; j < field.data.length; j++) {
-        opacityError = Math.max(
-          opacityError,
-          Math.abs(field.data[j] - values[j]),
+          out
+            .element(instanceIndex)
+            .assign(texture3D(texture).load(coord).level(uint(level)));
+        })().compute(count);
+        await renderer.compute(kernel);
+        const values = new Float32Array(
+          await renderer.getArrayBufferAsync(result),
         );
-        lightError = Math.max(
-          lightError,
-          Math.abs(
-            volume.radiance![level].data[j] - values[j + field.data.length],
+        errors.push(
+          field.data.reduce(
+            (max, value, j) => Math.max(max, Math.abs(value - values[j])),
+            0,
           ),
         );
+        kernel.dispose();
+        result.dispose();
       }
-      errors.push(opacityError, lightError);
-      kernel.dispose();
-      result.dispose();
     }
+    const fine = volume.opacity[0];
+    const [cx, cy, cz] = volume.boundsMin.map((min) =>
+      Math.floor(-min / volume.voxelSize),
+    );
+    const center = 4 * (cx + fine.width * (cy + fine.height * cz));
     return {
+      directionalWidths: volume.directionalRadiance?.map(
+        (level) => level.width,
+      ),
       peak: [0, 1, 2].map((k) =>
         volume.radiance![0].data.reduce(
           (v, x, i) => (i % 4 === k ? Math.max(v, x) : v),
           0,
         ),
       ),
-      receiver: volume.radiance![0].data[4 * (9 + 18 * (9 + 18 * 9)) + 2],
+      receiver: volume.radiance![0].data[center + 2],
       cones: await compareSceneCones(renderer, volume, upstream),
-      inside: volume.opacity[0].data.slice(
-        4 * (9 + 18 * (9 + 18 * 9)),
-        4 * (9 + 18 * (9 + 18 * 9)) + 4,
-      ),
-      innerEmission: volume.radiance![0].data[4 * (9 + 18 * (9 + 18 * 9)) + 3],
+      inside: volume.opacity[0].data.slice(center, center + 4),
+      innerEmission: volume.radiance![0].data[center + 3],
       errors,
       occupied: volume.opacity[0].data.filter((v) => v > 0).length,
       bounds: upstream.worldBounds.min.toArray(),
