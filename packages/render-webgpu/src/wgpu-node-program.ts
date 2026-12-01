@@ -523,6 +523,33 @@ function customLayout(
   };
 }
 
+/** WGSL provides determinant but no matrix inverse. Emit the transposed cofactor matrix divided by its determinant. */
+function inverseMatrixExpression(
+  matrix: string,
+  type: ShaderValueType,
+): string {
+  const size = type === "mat2" ? 2 : type === "mat3" ? 3 : 4;
+  const axes = Array.from({ length: size }, (_, index) => index);
+  const cofactors: string[] = [];
+  for (const column of axes) {
+    const minorRows = axes
+      .filter((row) => row !== column)
+      .map((row) => "xyzw"[row])
+      .join("");
+    for (const row of axes) {
+      const minorColumns = axes
+        .filter((index) => index !== row)
+        .map((index) => `${matrix}[${index}].${minorRows}`);
+      const minor =
+        size === 2
+          ? minorColumns[0]
+          : `determinant(mat${size - 1}x${size - 1}<f32>(${minorColumns.join(", ")}))`;
+      cofactors.push((column + row) % 2 === 0 ? minor : `(-${minor})`);
+    }
+  }
+  return `(${WGSL_TYPES[type]}(${cofactors.join(", ")}) * (1.0 / determinant(${matrix})))`;
+}
+
 /** The WGSL expression computing `node`, referencing locals `n<id>`. */
 function nodeExpression(
   node: ShaderNode,
@@ -631,6 +658,8 @@ function nodeExpression(
       return `n${String(node.source)}.${node.pattern}`;
     case "unary": {
       const source = `n${String(node.source)}`;
+      if (node.op === "inverse")
+        return inverseMatrixExpression(source, resultType);
       const packed = shaderPackingExpression(node.op, source, true);
       if (packed !== undefined) return packed;
       if (node.op === "negate") {

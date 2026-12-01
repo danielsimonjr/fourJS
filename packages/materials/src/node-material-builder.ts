@@ -109,6 +109,10 @@ export class ShaderExpression {
   transpose(): ShaderExpression {
     return this.#unary("transpose");
   }
+  /** Inverts a nonsingular square matrix. */
+  inverse(): ShaderExpression {
+    return this.#unary("inverse");
+  }
   /** Computes the determinant of a square matrix. */
   determinant(): ShaderExpression {
     return this.#unary("determinant");
