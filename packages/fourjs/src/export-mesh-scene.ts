@@ -78,6 +78,8 @@ export interface MeshSceneGlbOptions {
   /** Copyright notice written to the glTF asset metadata. */
   readonly copyright?: string;
   readonly materials?: boolean;
+  /** Maximum width and height of embedded texture images. Defaults to unbounded. */
+  readonly maxTextureSize?: number;
   /** Instance attribute streams for each source mesh, expressed in its local frame. */
   readonly instances?: ReadonlyMap<Node, NonNullable<GlbMeshNode["instances"]>>;
   readonly animations?: readonly MeshSceneClip[];
@@ -323,6 +325,7 @@ function prepareScene(
     options.textureExtensionWriters &&
       ((texture) => writeExtensions(texture, options.textureExtensionWriters)),
     deferTexture,
+    options.maxTextureSize,
   );
   const surfaces = new Map<StandardMaterial | UnlitMaterial, GlbSurface>();
   function surfaceFor(material: unknown): GlbSurface | undefined {

@@ -70,6 +70,8 @@ function drawStreams(g: BufferGeometry, range: GeometryDrawRange) {
 export interface UsdzExportOptions {
   /** Omit invisible nodes and their descendants, including their geometry, materials and rigs. */
   readonly onlyVisible?: boolean;
+  /** Compensate texture translation for the operation order used by Apple Quick Look. */
+  readonly quickLookCompatible?: boolean;
   /** Maximum packaged image edge. Oversized images preserve aspect ratio and use nearest texels. */
   readonly maxTextureSize?: number;
   /** Transform and morph-weight tracks for the stage timeline. */
@@ -179,7 +181,11 @@ export function exportMeshSceneUsdz(
     );
   }
   const images: UsdzEntry[] = [];
-  const writeMaterial = usdMaterialWriter(images, options.maxTextureSize);
+  const writeMaterial = usdMaterialWriter(
+    images,
+    options.maxTextureSize,
+    options.quickLookCompatible,
+  );
   const materials = new Map<
     LitMaterial | StandardMaterial | UnlitMaterial,
     string

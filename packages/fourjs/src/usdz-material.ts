@@ -1,3 +1,4 @@
+import { resizeRgba8 } from "./resize-rgba8.js";
 import { decomposeTextureAxes } from "./texture-transform-export.js";
 import { isNormalizedByteFormat, expandNormalizedTexels } from "@fourjs/render";
 import { srgbToLinear } from "@fourjs/math";
@@ -22,6 +23,7 @@ const tuple = (values: ArrayLike<number>) =>
 export function usdMaterialWriter(
   images: UsdzEntry[],
   maxTextureSize?: number,
+  quickLookCompatible = false,
 ) {
   if (
     maxTextureSize !== undefined &&
@@ -80,16 +82,13 @@ export function usdMaterialWriter(
         1,
         Math.floor((texture.height * maxTextureSize) / longest),
       );
-      const resized = new Uint8Array(4 * width * height);
-      for (let y = 0; y < height; y++) {
-        const sy = Math.floor(((y + 0.5) * texture.height) / height);
-        for (let x = 0; x < width; x++) {
-          const sx = Math.floor(((x + 0.5) * texture.width) / width);
-          const offset = 4 * (sy * texture.width + sx);
-          resized.set(pixels.subarray(offset, offset + 4), 4 * (y * width + x));
-        }
-      }
-      pixels = resized;
+      pixels = resizeRgba8(
+        pixels,
+        texture.width,
+        texture.height,
+        width,
+        height,
+      );
     }
     const name = "textures/image" + images.length + ".png";
     images.push({
@@ -164,6 +163,15 @@ export function usdMaterialWriter(
         c = rows[i + 4],
         d = 1 + rows[i + 5];
       const { rotation: angle, sx, sy } = decomposeTextureAxes(a, b, c, d);
+      let tx = rows[i + 2],
+        ty = rows[i + 6];
+      if (quickLookCompatible) {
+        // Native rows already contain the ordinary USD translation. Undo the
+        // ordinary rotation offset before applying Quick Look's repeat order.
+        // A collapsed axis has no inverse scale; keep its finite coordinate.
+        if (sx !== 0) tx = (tx + Math.sin(angle) * (1 - sx)) / sx;
+        if (sy !== 0) ty = ty / sy + 2 * (Math.cos(angle) - 1);
+      }
       shaders.push(
         'def Shader "' + name + 'Transform"',
         "{",
@@ -171,7 +179,7 @@ export function usdMaterialWriter(
         "float2 inputs:in.connect = <" + reader + ">",
         "float2 inputs:scale = " + tuple([sx, sy]),
         "float inputs:rotation = " + (angle * 180) / Math.PI,
-        "float2 inputs:translation = " + tuple([rows[i + 2], rows[i + 6]]),
+        "float2 inputs:translation = " + tuple([tx, ty]),
         "float2 outputs:result",
         "}",
       );

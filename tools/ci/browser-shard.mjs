@@ -56,6 +56,16 @@ if (!selected.files.length) process.exit(0);
 const filters = selected.files.map(
   (file) => resolve(file).replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "$",
 );
+const env = { ...process.env };
+if (
+  process.env.FOURJS_BATCH_BROWSER_PROBES === "1" &&
+  selected.workers > 1 &&
+  !process.argv.includes("--list")
+) {
+  const { buildBrowserProbes } = await import("./build-browser-probes.mjs");
+  await buildBrowserProbes();
+  env.FOURJS_BUILT_BROWSER_PROBES = "1";
+}
 const result = spawnSync(
   process.execPath,
   [
@@ -66,7 +76,7 @@ const result = spawnSync(
     ...filters,
     ...process.argv.slice(3),
   ],
-  { stdio: "inherit" },
+  { stdio: "inherit", env },
 );
 if (result.error) throw result.error;
 process.exit(result.status ?? 1);
