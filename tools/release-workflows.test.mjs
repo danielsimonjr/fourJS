@@ -1115,6 +1115,14 @@ test("Pages builds mixed main changes and accepts manual publication", () => {
     runs(["docs/R187-TSL-ACCESSORS.md", "docs/R187-TSL-MATH-UTILITIES.md"]),
     false,
   );
+  assert.equal(
+    runs(["docs/R187-PARITY-STATUS.md", "docs/R187-TSL-COMPUTE.md"]),
+    false,
+  );
+  assert.equal(
+    runs(["docs/R187-PARITY-STATUS.md", "docs/R187-TEXTURES.md"]),
+    true,
+  );
   for (const path of [
     ".github/workflows/docs.yml",
     "docs/SPECIFICATION.md",

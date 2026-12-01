@@ -21,7 +21,10 @@ on:
       - .github/workflows/release.yml
       - .github/workflows/verify-release.yml
       - tools/release-workflows.test.mjs
+      # TypeDoc copies R187-TEXTURES.md into api/media from the render package README.
+      - docs/R187-PARITY-STATUS.md
       - docs/R187-TSL-ACCESSORS.md
+      - docs/R187-TSL-COMPUTE.md
       - docs/R187-TSL-MATH-UTILITIES.md
   workflow_dispatch:
 
