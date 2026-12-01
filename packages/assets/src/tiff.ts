@@ -5,7 +5,9 @@ import {
   type TexelDecodeLike,
 } from "./texture.js";
 import { decodeTiffFax } from "./tiff-fax.js";
+import { decodeTiffThunder } from "./tiff-thunder.js";
 import { decodeTiffJpeg } from "./tiff-jpeg.js";
+import { tiffFloatByte, undoTiffFloatPredictor } from "./tiff-float.js";
 import { unpackTiffStrip } from "./tiff-strip.js";
 
 /** Sampling, orientation and decoded image limits for a classic TIFF texture. */
@@ -83,6 +85,7 @@ async function decode(
   encoded: ArrayBuffer,
   limit: number,
   jpegDecoder?: TexelDecodeLike,
+  srgbOutput = false,
 ) {
   const { w, h, width, height, orientation, field, scalar, little } =
     directory(encoded);
@@ -96,6 +99,9 @@ async function decode(
     columns = tiled ? scalar(322, 0) : w,
     rows = tiled ? scalar(323, 0) : scalar(278, h),
     predictor = scalar(317, 1);
+  const formats = field(339);
+  const format = formats?.at(0) ?? 1;
+  const floating = format === 3 && bits === 32;
   const palette = field(320),
     offsets = field(tiled ? 324 : 273),
     sizes = field(tiled ? 325 : 279),
@@ -104,6 +110,9 @@ async function decode(
   const fillOrder = scalar(266, 1);
   if (fax && (bits !== 1 || samples !== 1 || photometric > 1))
     throw new RangeError("TIFF fax requires bilevel pixels.");
+  const thunder = compression === 32809;
+  if (thunder && (bits !== 4 || samples !== 1 || photometric > 1))
+    throw new RangeError("TIFF ThunderScan requires four-bit grayscale.");
   const jpeg = compression === 7;
   if (
     jpeg &&
@@ -126,17 +135,28 @@ async function decode(
     (![0, 1, 2, 3, 5].includes(photometric) && !(jpeg && photometric === 6)) ||
     (photometric === 5 && scalar(332, 1) !== 1) ||
     ![1, 2].includes(planar) ||
-    ![1, 2, 4, 8, 16].includes(bits) ||
+    (floating
+      ? ![0, 1, 2].includes(photometric)
+      : format !== 1 || ![1, 2, 4, 8, 16].includes(bits)) ||
     samples < layout ||
     samples > layout + 1 ||
     !rows ||
     !columns ||
-    ![1, 2].includes(predictor) ||
+    !(floating
+      ? predictor === 1 || predictor === 3
+      : predictor === 1 || predictor === 2) ||
     (predictor === 2 && bits < 8) ||
-    (fillOrder !== 1 && !(fax && fillOrder === 2)) ||
-    scalar(339, 1) !== 1
+    (fillOrder !== 1 && !(fax && fillOrder === 2))
   )
     throw new RangeError("Unsupported TIFF pixel layout.");
+  if (
+    formats &&
+    ((formats.count !== 1 && formats.count !== samples) ||
+      Array.from({ length: formats.count }, (_, i) => formats.at(i)).some(
+        (v) => v !== format,
+      ))
+  )
+    throw new RangeError("Mixed TIFF sample formats.");
   if (
     bitsInfo &&
     ((bitsInfo.count !== 1 && bitsInfo.count !== samples) ||
@@ -160,8 +180,13 @@ async function decode(
     throw new RangeError("Invalid TIFF strip directory.");
   const data = new Uint8Array(w * h * 4).fill(255),
     bytes = new Uint8Array(encoded);
+  // Keep associated float colors at source precision until the alpha plane is available.
+  const associated =
+    floating && extra === 1 && samples > layout
+      ? new Float32Array(w * h * samples)
+      : undefined;
   const stride = Math.ceil((columns * bits * channels) / 8),
-    max = (1 << bits) - 1;
+    max = 2 ** bits - 1;
   for (let s = 0; s < offsets.count; s++) {
     const base = offsets.at(s),
       size = sizes.at(s);
@@ -173,7 +198,7 @@ async function decode(
       plane = Math.floor(s / strips);
     const rawLength = stride * (tiled ? rows : nrows);
     // An edge tile can have much more padding than the visible image.
-    if (rawLength > limit * 2.5)
+    if (rawLength > limit * (floating ? Math.max(2.5, samples) : 2.5))
       throw new RangeError("TIFF block exceeds decoded storage limit.");
     const raw = jpeg
       ? await decodeTiffJpeg(
@@ -192,15 +217,34 @@ async function decode(
             fillOrder,
             compression === 3 ? scalar(292, 0) : scalar(293, 0),
           )
-        : await unpackTiffStrip(
-            bytes.subarray(base, base + size),
-            compression,
-            rawLength,
-          );
-    const view = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
+        : thunder
+          ? decodeTiffThunder(
+              bytes.subarray(base, base + size),
+              columns,
+              tiled ? rows : nrows,
+            )
+          : await unpackTiffStrip(
+              bytes.subarray(base, base + size),
+              compression,
+              rawLength,
+            );
+    const rowBuffer = predictor === 3 ? new Uint8Array(stride) : undefined;
+    const decoded = rowBuffer ?? raw;
+    const view = new DataView(
+      decoded.buffer,
+      decoded.byteOffset,
+      decoded.byteLength,
+    );
     const previous = new Uint32Array(channels);
     for (let y = 0; y < nrows; y++) {
       previous.fill(0);
+      if (rowBuffer)
+        undoTiffFloatPredictor(
+          raw.subarray(y * stride, (y + 1) * stride),
+          channels,
+          little,
+          rowBuffer,
+        );
       const py = y0 + y;
       for (let x = 0; x < Math.min(columns, w - x0); x++) {
         const px = x0 + x;
@@ -222,8 +266,23 @@ async function decode(
         }
         for (let k = 0; k < channels; k++) {
           const bit = (x * channels + k) * bits,
-            off = y * stride + Math.floor(bit / 8),
+            off = (rowBuffer ? 0 : y * stride) + Math.floor(bit / 8),
             channel = planar === 2 ? plane : k;
+          if (floating) {
+            const sample = view.getFloat32(off, little);
+            if (associated) associated[(dest / 4) * samples + channel] = sample;
+            else if (channel === layout)
+              data[dest + 3] = tiffFloatByte(sample, false);
+            else if (photometric === 2)
+              data[dest + channel] = tiffFloatByte(sample, srgbOutput);
+            else
+              data.fill(
+                tiffFloatByte(photometric === 0 ? 1 - sample : sample, false),
+                dest,
+                dest + 3,
+              );
+            continue;
+          }
           let v =
             bits === 16
               ? view.getUint16(off, little)
@@ -251,7 +310,22 @@ async function decode(
       }
     }
   }
-  if (extra === 1) {
+  if (associated) {
+    for (let pixel = 0; pixel < w * h; pixel++) {
+      const src = pixel * samples,
+        dst = pixel * 4;
+      const alpha = associated[src + layout];
+      for (let c = 0; c < 3; c++) {
+        const raw = associated[src + (layout === 1 ? 0 : c)];
+        const straight = alpha > 0 ? raw / alpha : 0;
+        data[dst + c] = tiffFloatByte(
+          photometric === 0 && alpha > 0 ? 1 - straight : straight,
+          photometric === 2 && srgbOutput,
+        );
+      }
+      data[dst + 3] = tiffFloatByte(alpha, false);
+    }
+  } else if (!floating && extra === 1) {
     for (let i = 0; i < data.length; i += 4) {
       const alpha = data[i + 3];
       for (let c = 0; c < 3; c++)
@@ -265,16 +339,13 @@ async function decode(
 
 /** Loads the first image in a tiled or stripped TIFF into top-left RGBA8 texels. */
 export function createTiffTextureLoader(options: TiffTextureOptions = {}) {
+  const limit = options.maximumDecodedBytes ?? DEFAULT_MAXIMUM_DECODED_BYTES;
+  const { decodeJpeg, colorSpace } = options;
   return createTextureLoader({
     name: "tiff",
     ...options,
     probe: directory,
     requireProbe: true,
-    decode: (input) =>
-      decode(
-        input,
-        options.maximumDecodedBytes ?? DEFAULT_MAXIMUM_DECODED_BYTES,
-        options.decodeJpeg,
-      ),
+    decode: (input) => decode(input, limit, decodeJpeg, colorSpace === "srgb"),
   });
 }
