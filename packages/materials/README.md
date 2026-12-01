@@ -205,3 +205,5 @@ Set `material.visible = false` to hide every surface or geometry group using the
 Set `flatShading: true` in `createClassicLightingMaterial` to shade each Lambert or Phong triangle with its geometric normal. This also works without a vertex normal stream. Tangent-space normal maps and bump maps perturb the resulting face normal. Three material JSON imports the same setting.
 
 Use `blendShaderColors(builder, mode, base, blend)` inside a surface or screen graph. The `burn`, `dodge`, `screen` and `overlay` modes combine two RGB vectors component by component. The `source-over` mode takes two straight-alpha RGBA vectors and returns straight-alpha RGBA. As in r187, its RGB result is undefined when both input alphas are zero.
+
+Use `value.remap(inLow, inHigh)` to map a scalar or vector from its source range to zero through one. Supply output endpoints to map into a different interval. The default extrapolates beyond the source range. Set the final `clamp` argument to true to clamp the normalized value before applying the output endpoints. Each source interval needs a nonzero width.

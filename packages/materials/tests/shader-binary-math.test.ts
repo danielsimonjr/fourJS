@@ -254,3 +254,11 @@ it("returns one comparison result per vector lane and rejects incompatible width
   );
   expect(() => b.constant(1).compareComponents(">=", 2)).toThrow(/vector/);
 });
+
+it("broadcasts scalar range endpoints across vector lanes and preserves the result width", () => {
+  const b = new ShaderGraphBuilder("screen");
+  const v = b.uniform("source", "vec3");
+  expect(b.typeOf(v.remap(-1, 1))).toBe("vec3");
+  expect(b.typeOf(v.remap(-1, 1, [1, 2, 3], 0, true))).toBe("vec3");
+  expect(() => b.typeOf(v.remap([0, 1], 1))).toThrow();
+});

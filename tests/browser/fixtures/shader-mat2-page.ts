@@ -57,7 +57,12 @@ function isBlendMode(value: unknown): value is ShaderBlendMode {
 async function probe(
   gpu: boolean,
   runtimeSelect:
-    boolean | "logical" | "reduction" | "relational" | ShaderBlendMode = false,
+    | boolean
+    | "logical"
+    | "reduction"
+    | "relational"
+    | "range"
+    | ShaderBlendMode = false,
   runtimeFold = false,
   earlyExit = false,
   skipIteration = false,
@@ -139,6 +144,21 @@ async function probe(
       gt.add(ge.mul(8)).div(64),
       eq.add(ne.mul(8)).div(64),
       vec3(a.lessThan(0)).dot(weights).div(8),
+    );
+  }
+  if (runtimeSelect === "range") {
+    const x = uv().x.add(gate.mul(0.125));
+    const mapped = vec2(x, x).remap(
+      vec2(0.25, 0.75),
+      vec2(0.75, 0.25),
+      vec2(0.25, 0.75),
+      vec2(0.75, 0.25),
+    );
+    mat.fragmentNode = vec4(
+      mapped.x,
+      mapped.y,
+      x.remapClamp(0.75, 0.25),
+      x.remapClamp(0.25, 0.75, 0.75, 0.25),
     );
   }
   if (isBlendMode(runtimeSelect)) {
@@ -267,6 +287,20 @@ async function probe(
           bits(">").add(bits(">=").multiply(8)).divide(64),
           bits("==").add(bits("!=").multiply(8)).divide(64),
           a.compareComponents("<", 0).dot([1, 2, 4]).divide(8),
+        );
+      }
+      if (runtimeSelect === "range") {
+        const x = b
+          .uv()
+          .swizzle("x")
+          .add(b.uniform("gate", "float").multiply(0.125));
+        const mapped = b
+          .vec2(x, x)
+          .remap([0.25, 0.75], [0.75, 0.25], [0.25, 0.75], [0.75, 0.25]);
+        b.output.color = b.vec4(
+          mapped,
+          x.remap(0.75, 0.25, 0, 1, true),
+          x.remap(0.25, 0.75, 0.75, 0.25, true),
         );
       }
       if (isBlendMode(runtimeSelect)) {
