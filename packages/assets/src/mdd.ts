@@ -6,6 +6,8 @@ import { DEFAULT_MAXIMUM_BYTES, type AssetLoader } from "./asset-manager.js";
 export interface MddAsset {
   readonly times: Float32Array;
   readonly pointCount: number;
+  /** Copies an authored frame by index into independently editable XYZ coordinates. */
+  copyFrame(index: number): Float32Array;
   /** Writes linearly interpolated positions at time in seconds. Outside the clip the nearest pose is held. */
   sample(time: number, positions: Float32Array): Float32Array;
 }
@@ -21,6 +23,72 @@ function invalid(message: string): FourError {
   });
 }
 
+/** Parses a big-endian point cache directly from encoded bytes. */
+export function parseMdd(
+  buffer: ArrayBuffer,
+  maximumBytes = DEFAULT_MAXIMUM_BYTES,
+): MddAsset {
+  if (!Number.isSafeInteger(maximumBytes) || maximumBytes < 1)
+    throw new RangeError("MDD maximumBytes must be a positive safe integer.");
+  if (buffer.byteLength > maximumBytes) throw invalid("Invalid MDD file size.");
+  if (buffer.byteLength < 8) throw invalid("Invalid MDD file size.");
+  const view = new DataView(buffer);
+  const frames = view.getUint32(0);
+  const pointCount = view.getUint32(4);
+  const stride = pointCount * 3;
+  if (
+    !frames ||
+    !pointCount ||
+    buffer.byteLength !== 8 + 4 * frames * (1 + stride)
+  )
+    throw invalid("MDD frame and point counts do not match the file.");
+  const data = new Float32Array(frames * (1 + stride));
+  for (let i = 0; i < data.length; ++i) {
+    const value = view.getFloat32(8 + i * 4);
+    if (!Number.isFinite(value))
+      throw invalid("MDD contains a non-finite value.");
+    if (i > 0 && i < frames && value <= data[i - 1])
+      throw invalid("MDD timestamps must increase.");
+    data[i] = value;
+  }
+  const times = data.subarray(0, frames);
+  return {
+    pointCount,
+    times,
+    copyFrame(index) {
+      if (!Number.isInteger(index) || index < 0 || index >= frames)
+        throw new RangeError("MDD frame index is outside the clip.");
+      const start = frames + index * stride;
+      return data.slice(start, start + stride);
+    },
+    sample(time, positions) {
+      if (!Number.isFinite(time) || positions.length !== stride)
+        throw new RangeError(
+          "Expected a finite sample time and one XYZ triplet per MDD point.",
+        );
+      let lower = 0;
+      let upper = frames - 1;
+      while (upper - lower > 1) {
+        const middle = Math.floor((lower + upper) / 2);
+        if (times[middle] <= time) lower = middle;
+        else upper = middle;
+      }
+      const start = times[lower];
+      const end = times[upper];
+      const weight =
+        end === start
+          ? 0
+          : Math.max(0, Math.min(1, (time - start) / (end - start)));
+      for (let i = 0; i < stride; i++) {
+        const a = data[frames + lower * stride + i];
+        const b = data[frames + upper * stride + i];
+        positions[i] = (1 - weight) * a + weight * b;
+      }
+      return positions;
+    },
+  };
+}
+
 /** Loads a vertex animation without allocating a frame-by-frame morph weight matrix. */
 export function createMddLoader(
   options: MddLoaderOptions = {},
@@ -34,56 +102,7 @@ export function createMddLoader(
       const buffer = await readBoundedBytes(response, limit, () => {
         throw invalid("Invalid MDD file size.");
       });
-      if (buffer.byteLength < 8) throw invalid("Invalid MDD file size.");
-      const view = new DataView(buffer);
-      const frames = view.getUint32(0);
-      const pointCount = view.getUint32(4);
-      const stride = pointCount * 3;
-      if (
-        !frames ||
-        !pointCount ||
-        buffer.byteLength !== 8 + 4 * frames * (1 + stride)
-      )
-        throw invalid("MDD frame and point counts do not match the file.");
-      const data = new Float32Array(frames * (1 + stride));
-      for (let i = 0; i < data.length; ++i) {
-        const value = view.getFloat32(8 + i * 4);
-        if (!Number.isFinite(value))
-          throw invalid("MDD contains a non-finite value.");
-        if (i > 0 && i < frames && value <= data[i - 1])
-          throw invalid("MDD timestamps must increase.");
-        data[i] = value;
-      }
-      const times = data.subarray(0, frames);
-      return {
-        pointCount,
-        times,
-        sample(time, positions) {
-          if (!Number.isFinite(time) || positions.length !== stride)
-            throw new RangeError(
-              "Expected a finite sample time and one XYZ triplet per MDD point.",
-            );
-          let lower = 0;
-          let upper = frames - 1;
-          while (upper - lower > 1) {
-            const middle = Math.floor((lower + upper) / 2);
-            if (times[middle] <= time) lower = middle;
-            else upper = middle;
-          }
-          const start = times[lower];
-          const end = times[upper];
-          const weight =
-            end === start
-              ? 0
-              : Math.max(0, Math.min(1, (time - start) / (end - start)));
-          for (let i = 0; i < stride; i++) {
-            const a = data[frames + lower * stride + i];
-            const b = data[frames + upper * stride + i];
-            positions[i] = (1 - weight) * a + weight * b;
-          }
-          return positions;
-        },
-      };
+      return parseMdd(buffer, limit);
     },
   };
 }

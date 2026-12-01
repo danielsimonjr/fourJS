@@ -332,6 +332,7 @@ export {
 } from "./cube-lut.js";
 export {
   createMddLoader,
+  parseMdd,
   type MddAsset,
   type MddLoaderOptions,
 } from "./mdd.js";

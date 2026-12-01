@@ -1,5 +1,10 @@
 import { describe, it, expect } from "vitest";
-import { createMddLoader, createXyzLoader, parseXyz } from "../src/index.js";
+import {
+  createMddLoader,
+  parseMdd,
+  createXyzLoader,
+  parseXyz,
+} from "../src/index.js";
 
 describe("XYZ point-cloud loading", () => {
   it("parses caller-owned text with an exact output budget", () => {
@@ -69,6 +74,16 @@ describe("MDD animated point caches", () => {
   }
   const load = (bytes: ArrayBuffer) =>
     createMddLoader().load(new Response(bytes), "pose.mdd");
+  it("copies independent authored morph frames from an in-memory cache", () => {
+    const bytes = file([0, 1], [1, 2, 3, -4, -5, -6]);
+    const cache = parseMdd(bytes, bytes.byteLength);
+    cache.copyFrame(1).fill(0);
+    expect([...cache.copyFrame(1)]).toEqual([-4, -5, -6]);
+    for (const index of [-1, 0.5, 2])
+      expect(() => cache.copyFrame(index)).toThrow(RangeError);
+    expect(() => parseMdd(bytes, bytes.byteLength - 1)).toThrow();
+    expect(() => parseMdd(bytes, NaN)).toThrow(RangeError);
+  });
   it("samples absolute points between nonuniform timestamps and holds end frames", async () => {
     const cache = await load(file([1, 2, 5], [0, 1, 2, 2, 3, 4, 20, 21, 22]));
     const out = new Float32Array(3);
