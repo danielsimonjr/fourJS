@@ -41,7 +41,6 @@
  * @module
  */
 
-import type { PunctualShadowSource, SpotLightSource } from "./lights.js";
 import { Matrix4, Vector3 } from "@fourjs/math";
 
 /** The most cascades one directional light may use. */
@@ -373,51 +372,6 @@ export function writeSpotShadowMatrix(
   const fov = spotShadowFov(outerConeAngle);
   projectionScratch.setPerspective(fov, aspect, near, far);
   return out.copy(projectionScratch).multiply(viewScratch);
-}
-
-/** Write the spotlight's current projector lens and return the far plane used for shadow sampling. */
-export function writeSpotLightProjection(
-  out: Matrix4,
-  light: Pick<
-    SpotLightSource,
-    | "range"
-    | "shadowProjection"
-    | "projector"
-    | "projectorMap"
-    | "outerConeAngle"
-  >,
-  shadow: Pick<PunctualShadowSource, "near" | "far">,
-  px: number,
-  py: number,
-  pz: number,
-  dx: number,
-  dy: number,
-  dz: number,
-): number {
-  const lens = light.shadowProjection;
-  const far =
-    (lens || light.projectorMap) && light.range > shadow.near
-      ? light.range
-      : shadow.far;
-  const aspect =
-    lens?.aspect ??
-    (light.projector && light.projectorMap && !light.projectorMap.disposed
-      ? light.projectorMap.width / light.projectorMap.height
-      : 1);
-  writeSpotShadowMatrix(
-    out,
-    px,
-    py,
-    pz,
-    dx,
-    dy,
-    dz,
-    light.outerConeAngle * (lens?.focus ?? 1),
-    shadow.near,
-    far,
-    aspect,
-  );
-  return far;
 }
 
 /** Writes cube face `faceIndex`'s (0…5) 90° view-projection for a light at `(px, py, pz)`. */

@@ -7,7 +7,7 @@ import {
   type SpotLight,
 } from "@fourjs/scene";
 import type { ShaderDrawContext } from "./shader-draw-hooks.js";
-import { writeSpotLightProjection } from "./shadow-atlas.js";
+import { writeSpotLightProjection } from "./lights.js";
 
 type ShaderLight = (DirectionalLight | PointLight | SpotLight) & {
   getWorldTargetPosition?(out: Vector3): Vector3;

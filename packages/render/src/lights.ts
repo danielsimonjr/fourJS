@@ -79,7 +79,7 @@ import {
   fitDirectionalCascades,
   writeCubeFaceShadowMatrix,
   spotShadowFov,
-  writeSpotLightProjection,
+  writeSpotShadowMatrix,
   type ShadowFitCamera,
 } from "./shadow-atlas.js";
 import {
@@ -1536,4 +1536,49 @@ export function unionViewLayerMask(views: readonly Viewport[]): LayerMask {
     mask |= viewLayerMask(views[i]);
   }
   return mask >>> 0;
+}
+
+/** Write the spotlight's current projector lens and return the far plane used for shadow sampling. */
+export function writeSpotLightProjection(
+  out: Matrix4,
+  light: Pick<
+    SpotLightSource,
+    | "range"
+    | "shadowProjection"
+    | "projector"
+    | "projectorMap"
+    | "outerConeAngle"
+  >,
+  shadow: Pick<PunctualShadowSource, "near" | "far">,
+  px: number,
+  py: number,
+  pz: number,
+  dx: number,
+  dy: number,
+  dz: number,
+): number {
+  const lens = light.shadowProjection;
+  const far =
+    (lens || light.projectorMap) && light.range > shadow.near
+      ? light.range
+      : shadow.far;
+  const aspect =
+    lens?.aspect ??
+    (light.projector && light.projectorMap && !light.projectorMap.disposed
+      ? light.projectorMap.width / light.projectorMap.height
+      : 1);
+  writeSpotShadowMatrix(
+    out,
+    px,
+    py,
+    pz,
+    dx,
+    dy,
+    dz,
+    light.outerConeAngle * (lens?.focus ?? 1),
+    shadow.near,
+    far,
+    aspect,
+  );
+  return far;
 }
