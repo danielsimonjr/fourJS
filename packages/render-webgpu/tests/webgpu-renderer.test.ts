@@ -6132,6 +6132,34 @@ describe("WebgpuRenderer atlas shadows (W6.3)", () => {
     expect(lightSlot(floats, 0, SHADOW_INFO_OFFSET)).toEqual([0, 0, 0, 0]);
   });
 
+  it("retains a frozen light while clearing and drawing each live cubemap face", () => {
+    const { root, light } = shadowedScene(),
+      point = new CastingPunctualNode("point");
+    root.add(point);
+    const frozen = Object.assign(light.shadow, {
+      autoUpdate: false,
+      needsUpdate: false,
+    });
+    const capture = {
+      owners: new Map<object, readonly [number, number]>(),
+      publish: () => {},
+    };
+    harness.renderer.shadowMapCapture = capture;
+    const draw = () => {
+      harness.gpu.reset();
+      harness.renderer.render(root, [createView()]);
+      return harness.gpu.callsOf("pass.setViewport").map((c) => c.args);
+    };
+    draw();
+    expect(capture.owners.get(point)).toEqual([1, 6]);
+    expect(draw().filter((v) => v[4] === 1 && v[5] === 1)).toHaveLength(6);
+    Object.assign(point.shadow, { autoUpdate: false });
+    expect(draw()).toHaveLength(1);
+    frozen.needsUpdate = true;
+    expect(draw().filter((v) => v[4] === 1 && v[5] === 1)).toHaveLength(1);
+    expect(frozen.needsUpdate).toBe(false);
+  });
+
   it("draws every caster once per cascade tile into a 2x2 atlas", () => {
     const { root, light } = shadowedScene();
     Object.assign(light.shadow, { cascades: 3, cascadeDistance: 40 });

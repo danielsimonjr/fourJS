@@ -76,6 +76,7 @@ import {
   MAX_SHADOW_CASCADES,
   collectUnshadowedSceneLights,
   unionViewLayerMask,
+  ShadowAtlasRefresh,
   createSceneLights,
   isRenderTargetTexture,
   intersectScissor,
@@ -1538,6 +1539,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
    * — the descriptor is CPU-side, and only the cache's handles died.
    */
   declare shadowMapCapture?: ShadowMapCapture;
+  #shadowRefresh = new ShadowAtlasRefresh();
   #shadowTarget: RenderTarget | null = null;
 
   /**
@@ -2261,7 +2263,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
           sceneLights,
           unionViewLayerMask(views),
           views[0]?.camera ?? null,
-          this.shadowMapCapture?.owners,
+          this.#shadowRefresh.owners,
         );
         if (sceneLights.shadowExtended && !this.#shadowAtlasCompiled) {
           degradeToSingleShadowMap(sceneLights);
@@ -2314,7 +2316,8 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
           gl.bindFramebuffer(GL.FRAMEBUFFER, surface?.framebuffer ?? null);
         }
       }
-      this.shadowMapCapture?.publish(
+      this.#shadowRefresh.publish(
+        this.shadowMapCapture,
         shadowRecord ? this.#shadowTarget : null,
         sceneLights,
         false,
@@ -3915,6 +3918,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     // did not create them.
     this.#shadowTarget?.dispose();
     this.#shadowTarget = null;
+    this.#shadowRefresh = new ShadowAtlasRefresh();
     this.#geometries = null;
     this.#textures = null;
     this.#renderTargets = null;
@@ -4670,6 +4674,8 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
       return null;
     }
 
+    const retained = this.#shadowRefresh.retained(sceneLights, record);
+    if (retained === (1 << sceneLights.shadowTileCount) - 1) return record;
     gl.bindFramebuffer(GL.FRAMEBUFFER, record.framebuffer);
     // The whole map, always: unlike a view, a shadow pass has no sub-rectangle
     // to honour, and the scissor has to be opened to the full attachment or the
@@ -4682,7 +4688,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     // Depth only. The colour attachment is written by the caster stage and read
     // by nothing (`gl-shadow.ts`), so clearing it would be a call whose result
     // no one can observe.
-    gl.clear(GL.DEPTH_BUFFER_BIT);
+    if (!retained) gl.clear(GL.DEPTH_BUFFER_BIT);
 
     // `"shadow"` / `"skinned-shadow"` rather than `RenderItemKind`: the caster
     // pass has two programs for what the colour pass splits across families,
@@ -4694,6 +4700,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     const tileSize = sceneLights.shadowMapSize;
     const columns = sceneLights.shadowAtlasColumns;
     for (let tile = 0; tile < tileCount; tile += 1) {
+      if (retained & (1 << tile)) continue;
       const tileMatrix = sceneLights.shadowTileMatrices[tile];
       if (tileCount > 1) {
         // Each tile owns a square of the atlas. GL clips primitives to the
@@ -4703,6 +4710,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
         gl.scissor(x, y, tileSize, tileSize);
         gl.viewport(x, y, tileSize, tileSize);
       }
+      if (retained) gl.clear(GL.DEPTH_BUFFER_BIT);
       shadowProgram.use();
       shadowProgram.setViewProjection(tileMatrix);
       let activeKind: "shadow" | "skinned-shadow" = "shadow";
@@ -4817,6 +4825,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     }
     state.face = applyGlFace(gl, state.face, 0);
     if (sampledMask) gl.bindTexture(GL.TEXTURE_2D, null);
+    this.#shadowRefresh.commit(sceneLights, record);
     return record;
   }
 

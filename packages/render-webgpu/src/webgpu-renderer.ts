@@ -148,6 +148,7 @@ import {
   MAX_SHADOW_CASCADES,
   collectSceneLights,
   unionViewLayerMask,
+  ShadowAtlasRefresh,
   createSceneLights,
   isRenderTargetTexture,
   isSkinnedLitItem,
@@ -1068,6 +1069,7 @@ export class WebgpuRenderer implements Renderer {
    *   the view it was built against).
    */
   declare shadowMapCapture?: ShadowMapCapture;
+  #shadowRefresh = new ShadowAtlasRefresh();
   #shadowTarget: RenderTarget | null = null;
 
   #shadowLightsLayout: GpuBindGroupLayout | null = null;
@@ -1578,7 +1580,7 @@ export class WebgpuRenderer implements Renderer {
         sceneLights,
         unionViewLayerMask(views),
         views[0]?.camera ?? null,
-        this.shadowMapCapture?.owners,
+        this.#shadowRefresh.owners,
       );
     }
     if (hasLitItems) {
@@ -1745,7 +1747,8 @@ export class WebgpuRenderer implements Renderer {
       shadowRecord = shadow.record;
       block = shadow.block;
     }
-    this.shadowMapCapture?.publish(
+    this.#shadowRefresh.publish(
+      this.shadowMapCapture,
       shadowRecord ? this.#shadowTarget : null,
       sceneLights,
       true,
@@ -4262,6 +4265,7 @@ export class WebgpuRenderer implements Renderer {
     // above, and the §83 accounting closes with the object.
     this.#shadowTarget?.dispose();
     this.#shadowTarget = null;
+    this.#shadowRefresh = new ShadowAtlasRefresh();
     this.#shadowLightsLayout = null;
     this.#shadowSampler = null;
     this.#shadowBindGroup = null;
@@ -4311,6 +4315,7 @@ export class WebgpuRenderer implements Renderer {
     clearColor: boolean,
     depthFormat: string | null,
     frameStencil: boolean,
+    colorFormat = this.#frameFormat,
   ): void {
     const pipeline = pipelines.acquire({
       kind: "clear",
@@ -4326,7 +4331,7 @@ export class WebgpuRenderer implements Renderer {
       depthWrite: depthFormat !== null,
       colorWrite: clearColor,
       topology: "triangle-list",
-      colorFormat: this.#frameFormat,
+      colorFormat,
       // §67: a stencil-carrying surface's clear also zeroes the stencil
       // rectangle — see `CLEAR_STENCIL`. Both comparisons ignore the stencil
       // reference, so no `setStencilReference` accompanies this draw.
@@ -5013,6 +5018,9 @@ export class WebgpuRenderer implements Renderer {
       return { record: null, block };
     }
 
+    const retained = this.#shadowRefresh.retained(sceneLights, record);
+    if (retained === (1 << sceneLights.shadowTileCount) - 1)
+      return { record, block };
     const pass = encoder.beginRenderPass({
       label: "fourJS:shadow",
       colorAttachments: [
@@ -5020,7 +5028,7 @@ export class WebgpuRenderer implements Renderer {
       ],
       depthStencilAttachment: {
         view: record.depthView,
-        depthLoadOp: "clear",
+        depthLoadOp: retained ? "load" : "clear",
         depthClearValue: 1,
         depthStoreOp: "store",
       },
@@ -5029,13 +5037,28 @@ export class WebgpuRenderer implements Renderer {
     const tileSize = sceneLights.shadowMapSize;
     const columns = sceneLights.shadowAtlasColumns;
     for (let tile = 0; tile < tileCount; tile += 1) {
+      if (retained & (1 << tile)) continue;
       const tileMatrix = sceneLights.shadowTileMatrices[tile];
       if (tileCount > 1) {
         // Each tile owns a square of the atlas, in WebGPU's top-left space.
         const x = (tile % columns) * tileSize;
         const y = Math.floor(tile / columns) * tileSize;
-        pass.setViewport(x, y, tileSize, tileSize, 0, 1);
         pass.setScissorRect(x, y, tileSize, tileSize);
+        if (retained) {
+          // Clear just this tile to forward-depth far, under either camera convention.
+          pass.setViewport(x, y, tileSize, tileSize, 1, 1);
+          this.#drawClear(
+            pass,
+            pipelines,
+            bindGroup,
+            blockStart,
+            false,
+            record.depthFormat,
+            false,
+            record.colorFormat,
+          );
+        }
+        pass.setViewport(x, y, tileSize, tileSize, 0, 1);
       }
       for (let item of items) {
         // The caster filter — `wgpu-shadow.ts`'s header owns the list: §49's
@@ -5203,6 +5226,7 @@ export class WebgpuRenderer implements Renderer {
       }
     }
     pass.end();
+    this.#shadowRefresh.commit(sceneLights, record);
     return { record, block };
   }
 

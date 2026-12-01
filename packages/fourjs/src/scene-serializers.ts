@@ -827,7 +827,7 @@ function readShadowOptions(
   value: JsonValue | undefined,
   reference: DirectionalLight,
 ): {
-  readonly [key: string]: number;
+  readonly [key: string]: number | boolean;
 } {
   const data = record(value);
   const options: Record<string, number> = {};
@@ -869,7 +869,9 @@ function readShadowOptions(
   if (cascadeDistance !== undefined && cascadeDistance > 0) {
     options.cascadeDistance = cascadeDistance;
   }
-  return options;
+  return data.autoUpdate === false
+    ? { ...options, autoUpdate: false }
+    : options;
 }
 
 /**
@@ -884,7 +886,8 @@ function shadowFields(
 ): { castShadow?: boolean; shadow?: JsonValue } {
   const out: { castShadow?: boolean; shadow?: JsonValue } = {};
   if (light.castShadow) out.castShadow = true;
-  const shadow = shadowJson(light as never);
+  const shadow: Record<string, JsonValue> = shadowJson(light as never);
+  if (!light.shadow.autoUpdate) shadow.autoUpdate = false;
   if (Object.keys(shadow).length > 0) out.shadow = shadow;
   return out;
 }
@@ -974,7 +977,7 @@ function readNearFar(
  * rule: a corrupted field restores its default, `near`/`far` as a pair.
  */
 function readPunctualShadowOptions(value: JsonValue | undefined): {
-  readonly [key: string]: number;
+  readonly [key: string]: number | boolean;
 } {
   const data = record(value);
   const options: Record<string, number> = {};
@@ -992,7 +995,9 @@ function readPunctualShadowOptions(value: JsonValue | undefined): {
     options.normalBias = normalBias;
   }
   readNearFar(data, options, (referencePunctual ??= new PointLight()).shadow);
-  return options;
+  return data.autoUpdate === false
+    ? { ...options, autoUpdate: false }
+    : options;
 }
 
 /** §74 insets as the four-number record `applyInsets` accepts. */

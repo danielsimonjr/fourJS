@@ -15825,6 +15825,37 @@ describe("WebglRenderer — cascades and punctual shadows (W6.3)", () => {
     expect(renderer.capabilities.maximumShadowedPunctualLights).toBe(4);
   });
 
+  it("clears only the live cubemap faces, then refreshes the requested directional tile", async () => {
+    const { renderer, gl } = await initialized(),
+      root = new AmbientRoot([0.1, 0.1, 0.1]),
+      light = new TestShadowLight(8),
+      point = new TestPunctualShadowLight("point");
+    const frozen = Object.assign(light.shadow, {
+      autoUpdate: false,
+      needsUpdate: false,
+    });
+    const capture = {
+      owners: new Map<object, readonly [number, number]>(),
+      publish: () => {},
+    };
+    renderer.shadowMapCapture = capture;
+    root.add(light, point, litRenderable());
+    const draw = () => {
+      gl.reset();
+      renderer.render(root, [createView(fitCamera())]);
+      return gl.callsOf("clear").filter((c) => c.args[0] === 0x0100).length;
+    };
+    draw();
+    expect(capture.owners.get(point)).toEqual([1, 6]);
+    const live = draw();
+    Object.assign(point.shadow, { autoUpdate: false });
+    const allFrozen = draw();
+    expect(live - allFrozen).toBe(6);
+    frozen.needsUpdate = true;
+    expect(draw() - allFrozen).toBe(1);
+    expect(frozen.needsUpdate).toBe(false);
+  });
+
   it("renders one tile per cascade into a 2x2 atlas and switches the receiver to the atlas path", async () => {
     const { renderer, gl } = await initialized();
     const root = new AmbientRoot([0.1, 0.1, 0.1]);
