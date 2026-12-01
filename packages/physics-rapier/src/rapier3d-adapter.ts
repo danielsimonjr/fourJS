@@ -388,6 +388,8 @@ type RapierJointData3d = object;
 interface RapierImpulseJoint3d {
   readonly handle: number;
   setContactsEnabled(enabled: boolean): void;
+  anchor1(target: Vector3): RapierVector3;
+  anchor2(target: Vector3): RapierVector3;
   setAnchor1(newPos: { x: number; y: number; z: number }): void;
   setAnchor2(newPos: { x: number; y: number; z: number }): void;
 }
@@ -2618,6 +2620,17 @@ export class Rapier3dAdapter
     record.joint.setAnchor2(
       toRapierVector3("anchorB", anchorB, createRapierVector3()),
     );
+  }
+
+  /** Reads each local attachment point directly from the live Rapier constraint. */
+  getJointAnchors(
+    handle: PhysicsJointHandle,
+    outA: Vector3,
+    outB: Vector3,
+  ): void {
+    const joint = this.#requireJoint(handle).joint;
+    joint.anchor1(outA);
+    joint.anchor2(outB);
   }
 
   /** Returns the monotonic id of a joint (§28, §33). */

@@ -458,6 +458,14 @@ describe("live anchors and collision flag", () => {
       bodyB: bob,
       anchorB: new Vector3(-1, 0, 0),
     });
+    const localA = new Vector3(),
+      localB = new Vector3();
+    expect(() =>
+      a.setJointAnchors(j, new Vector3(20, 0, 0), new Vector3(1, 2, 3)),
+    ).toThrow();
+    a.setJointCollisionEnabled(j, true);
+    a.getJointAnchors(j, localA, localB);
+    expect([localA.x, localA.y, localB.x, localB.y]).toEqual([0, 0, -1, 0]);
     a.setJointAnchors(j, new Vector3(0, 1, 0), new Vector3(-1, 0, 0));
     expect(a.getJointId(j)).toBe(1);
     run(a, 120);

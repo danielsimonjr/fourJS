@@ -125,15 +125,9 @@
  * declarations against each other**; a change to `SolverBodyAccess` fails this
  * package's *tests*, which mirror the members, not its build.
  *
- * ## What the seams cannot answer (staged, 2026-08-02)
- *
- * Two items of §113's list are not obtainable through the seams as they exist,
- * and are staged with a dated note rather than approximated: constraint (joint
- * anchor) visualization and applied force vectors. See
- * {@link DEBUG_DRAW_STAGED} for the per-item reason, what ships instead, and
- * what would unblock each. Centre-of-mass display was staged with them and
- * unstaged 2026-08-04, when `SolverBodyAccess` grew `getBodyCenterOfMass` —
- * it ships as {@link collectCentersOfMass}.
+ * Constraint anchors use each body's solver pose and the joint's live local
+ * frames. Force vectors use the world’s opt-in record of submitted linear
+ * loads. Contact impulses remain a separate solver measurement.
  */
 
 import { Quaternion, Vector3 } from "@fourjs/math";
@@ -192,6 +186,10 @@ export const DEBUG_DRAW_DEFAULT_COLORS = {
   origin: [0, 1, 1, 1] as DebugColor,
   /** Centres of mass — white (see {@link collectCentersOfMass}). */
   centerOfMass: [1, 1, 1, 1] as DebugColor,
+  /** Constraint anchors and body-to-anchor segments — violet. */
+  jointAnchor: [0.7, 0.4, 1, 1] as DebugColor,
+  /** Applied linear forces in newtons — blue. */
+  appliedForce: [0.2, 0.5, 1, 1] as DebugColor,
   /** Contact points — red. */
   contact: [1, 0, 0, 1] as DebugColor,
   /** Contact normals — green. */
@@ -894,9 +892,8 @@ export interface DebugBodyAccess<THandle = unknown, TColliderHandle = unknown> {
  * `packages/physics/src/body-access.ts`, same seam rules as
  * {@link DebugBodyAccess}.
  *
- * Deliberately tiny: joint *anchors* are not on that interface at all, so joint
- * geometry cannot be drawn through the seam (see {@link DEBUG_DRAW_STAGED}).
- * What is readable is the joint set and whether the adapter reports reactions.
+ * Statistics need only iteration and the reaction capability. Anchor geometry
+ * uses the distinct world-space visitor in {@link DebugJointAnchorAccess}.
  */
 export interface DebugJointAccess<THandle = unknown> {
   /**
@@ -908,6 +905,67 @@ export interface DebugJointAccess<THandle = unknown> {
 
   /** Visits every live joint in creation order (§33). */
   forEachJoint(visit: (handle: THandle, id: number) => void): void;
+}
+
+/** World-space constraint frames supplied by PhysicsWorld.forEachJointAnchor. */
+export interface DebugJointAnchorAccess {
+  /** Visits the origin of each connected body and the world-space position of its local anchor. */
+  forEachJointAnchor(
+    visit: (
+      originA: Vector3Like,
+      anchorA: Vector3Like,
+      originB: Vector3Like,
+      anchorB: Vector3Like,
+    ) => void,
+  ): void;
+}
+
+/** Linear force input submitted to the adapter in the last completed fixed step. */
+export interface DebugAppliedForceAccess {
+  /** Visits world-space application points and forces in newtons. */
+  forEachAppliedForce(
+    visit: (point: Vector3Like, force: Vector3Like) => void,
+  ): void;
+}
+
+function samePoint(a: Vector3Like, b: Vector3Like): boolean {
+  return a.x === b.x && a.y === b.y && a.z === b.z;
+}
+
+/** Marks each distinct attachment point and joins it to its body origin. Separated anchors also get a connecting line. */
+export function collectJointAnchors(
+  access: DebugJointAnchorAccess,
+  buffer: DebugDrawBuffer,
+  options: { size?: number; color?: DebugColor } = {},
+): number {
+  const size = requirePositiveOption("size", options.size ?? 0.05);
+  const color = options.color ?? DEBUG_DRAW_DEFAULT_COLORS.jointAnchor;
+  const first = buffer.lineCount;
+  access.forEachJointAnchor((originA, a, originB, b) => {
+    buffer.addCross(a, size, color);
+    if (!samePoint(a, b)) {
+      buffer.addCross(b, size, color);
+      buffer.addLine(a, b, color);
+    }
+    if (!samePoint(originA, a)) buffer.addLine(originA, a, color);
+    if (!samePoint(originB, b)) buffer.addLine(originB, b, color);
+  });
+  return buffer.lineCount - first;
+}
+
+/** Draws applied linear force inputs in newtons, at the centre of mass or submitted world point for that step. */
+export function collectAppliedForces(
+  access: DebugAppliedForceAccess,
+  buffer: DebugDrawBuffer,
+  options: { scale?: number; color?: DebugColor } = {},
+): number {
+  const scale = requireFiniteOption("scale", options.scale ?? 1);
+  const color = options.color ?? DEBUG_DRAW_DEFAULT_COLORS.appliedForce;
+  const first = buffer.lineCount;
+  access.forEachAppliedForce((point, force) =>
+    buffer.addVector(point, force, scale, color),
+  );
+  return buffer.lineCount - first;
 }
 
 /**
@@ -1441,60 +1499,7 @@ export interface StagedVisualization {
   readonly staged: string;
 }
 
-/**
- * §113 visualizations this packet deliberately did **not** implement, each with
- * the reason, the honest substitute, and the change that would unblock it.
- *
- * Exported as data, not left in prose, so that an overlay can list what it
- * cannot show and a later packet can delete entries as it lands them. The
- * entries are asserted by `tests/debug-draw.test.ts`.
- *
- * Deleted so far: `"per-segment-colored-draw"` (staged 2026-08-02, **landed
- * 2026-08-07** by R-19's colour attribute plus {@link debugDrawStreams} — see
- * the module header).
- */
-export const DEBUG_DRAW_STAGED: readonly StagedVisualization[] = Object.freeze([
-  Object.freeze({
-    id: "joint-anchors",
-    specItem: "constraint visualization (§113)",
-    reason:
-      "SolverJointAccess (packages/physics/src/body-access.ts) is " +
-      "reportsJointReactions, getJointReaction, setJointLimits, " +
-      "setJointMotor, setJointCollisionEnabled, setJointAnchors, " +
-      "getJointId, forEachJoint (setJointAnchors landed 2026-09-06, " +
-      "PH-22f). A joint's anchors can be written through the seam but " +
-      "are not readable from it, and its connected bodies and type are " +
-      "held by the physics package's Joint descriptors, which the diagnostics package " +
-      "may not import — so there is no point in space to draw. " +
-      "getJointReaction is additionally unusable on both Rapier adapters, " +
-      "which declare reportsJointReactions false (Rapier 0.19.3 exposes no " +
-      "joint reaction to JS).",
-    shippedInstead:
-      "solverJointStatistics — live joint count and the reaction capability",
-    unblockedBy:
-      "either anchor accessors on SolverJointAccess " +
-      "(getJointAnchors(handle, outLocalA, outLocalB) plus the connected body " +
-      "handles), or a debug-draw provider inside the physics package that reads its " +
-      "own Joint registry and writes into a DebugDrawBuffer-shaped sink.",
-    staged: "2026-08-02",
-  }),
-  Object.freeze({
-    id: "applied-force-vectors",
-    specItem: "velocity and force vectors (§113) — the force half",
-    reason:
-      "The force channel of SolverBodyAccess is write-only: applyForce, " +
-      "applyForceAtPoint, applyTorque, applyImpulse, applyImpulseAtPoint, " +
-      "applyAngularImpulse, resetForces — seven writes, no getter. §26's " +
-      "per-step command buffers live in the physics package, which this package " +
-      "cannot import.",
-    shippedInstead:
-      "collectContactImpulses — per-contact normal impulses from §29 events, " +
-      "which is the force quantity a collision overlay wants; velocity " +
-      "vectors ship in full via collectBodyVelocities.",
-    unblockedBy:
-      "a read of the accumulated per-step force/torque, either on " +
-      "SolverBodyAccess or exposed by PhysicsWorld's §26 command buffers " +
-      "through a diagnostics-facing interface.",
-    staged: "2026-08-02",
-  }),
-]);
+/** Remaining staged §113 line-stream diagnostics. All four originally listed overlays are available. */
+export const DEBUG_DRAW_STAGED: readonly StagedVisualization[] = Object.freeze(
+  [],
+);
