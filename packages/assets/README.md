@@ -341,7 +341,7 @@ edges are unsupported. AMF names may combine escaped XML text and literal CDATA 
 
 `createTiffTextureLoader()` reads the first image of classic TIFF files. It supports tiled and stripped storage, separate planes, grayscale, RGB, palette and CMYK pixels, associated alpha, and 1–16-bit unsigned integer samples. Raw, PackBits, LZW and Deflate blocks are supported, including horizontal prediction and image orientation.
 
-`createTiffTextureLoader().parse(encoded)` accepts an in-memory ArrayBuffer and applies the same resource limits and texture options as a response load. Four-bit ThunderScan grayscale files support run, absolute and delta codes, including odd-width rows.
+`createTiffTextureLoader().parse(encoded)` accepts an in-memory ArrayBuffer and applies the same resource limits and texture options as a response load. Four-bit ThunderScan grayscale files support run, absolute and delta codes, including odd-width rows. The supplied JPEG decoder also accepts baseline TIFF 6.0 JPEG images with a complete interchange stream, self-contained JPEG strips, shared frame headers or separately stored component tables.
 
 IEEE float32 grayscale, RGB and alpha samples may be stored in strips or tiles, in either file byte order, with optional floating-point prediction. Normalized values are clipped and converted to RGBA8. RGB output uses the caller's requested `colorSpace` (linear by default). Alpha stays linear, and associated samples are unpremultiplied at float precision.
 

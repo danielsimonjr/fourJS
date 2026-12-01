@@ -5,6 +5,7 @@ import {
   type TexelDecodeLike,
 } from "./texture.js";
 import { decodeTiffFax } from "./tiff-fax.js";
+import { oldTiffJpegBlocks, oldTiffInterchange } from "./tiff-old-jpeg.js";
 import { decodeTiffThunder } from "./tiff-thunder.js";
 import { decodeTiffJpeg } from "./tiff-jpeg.js";
 import { tiffFloatByte, undoTiffFloatPredictor } from "./tiff-float.js";
@@ -15,7 +16,7 @@ export interface TiffTextureOptions extends Omit<
   TextureLoaderOptions,
   "probe" | "decode" | "requireProbe" | "maximumWorkingBytes"
 > {
-  /** JPEG decoder for grayscale and YCbCr strips or tiles (compression 7). */
+  /** JPEG decoder for grayscale and YCbCr strips or tiles (compression 6 or 7). */
   readonly decodeJpeg?: TexelDecodeLike;
 }
 
@@ -93,18 +94,26 @@ async function decode(
     photometric = scalar(262, 0),
     samples = scalar(277, 1),
     planar = scalar(284, 1);
+  const bytes = new Uint8Array(encoded);
+  const interchange =
+    compression === 6 ? oldTiffInterchange(bytes, field, samples) : undefined;
+  const whole = interchange?.complete;
   const bitsInfo = field(258),
     bits = bitsInfo?.at(0) ?? 1,
-    tiled = field(324) !== undefined,
+    tiled = !whole && field(324) !== undefined,
     columns = tiled ? scalar(322, 0) : w,
-    rows = tiled ? scalar(323, 0) : scalar(278, h),
+    rows = whole ? h : tiled ? scalar(323, 0) : scalar(278, h),
     predictor = scalar(317, 1);
   const formats = field(339);
   const format = formats?.at(0) ?? 1;
   const floating = format === 3 && bits === 32;
   const palette = field(320),
-    offsets = field(tiled ? 324 : 273),
-    sizes = field(tiled ? 325 : 279),
+    offsets = whole
+      ? { count: 1, at: () => whole.byteOffset }
+      : field(tiled ? 324 : 273),
+    sizes = whole
+      ? { count: 1, at: () => whole.byteLength }
+      : field(tiled ? 325 : 279),
     extra = field(338)?.at(0);
   const fax = compression === 2 || compression === 3 || compression === 4;
   const fillOrder = scalar(266, 1);
@@ -113,7 +122,7 @@ async function decode(
   const thunder = compression === 32809;
   if (thunder && (bits !== 4 || samples !== 1 || photometric > 1))
     throw new RangeError("TIFF ThunderScan requires four-bit grayscale.");
-  const jpeg = compression === 7;
+  const jpeg = compression === 6 || compression === 7;
   if (
     jpeg &&
     (!jpegDecoder ||
@@ -128,7 +137,7 @@ async function decode(
     throw new RangeError(
       "JPEG TIFF requires a JPEG decoder and grayscale or YCbCr samples.",
     );
-  const sharedTables = jpeg ? field(347)?.bytes : undefined;
+  const sharedTables = compression === 7 ? field(347)?.bytes : undefined;
   const layout =
     photometric === 5 ? 4 : photometric === 2 || photometric === 6 ? 3 : 1;
   if (
@@ -178,12 +187,15 @@ async function decode(
     sizes.count !== offsets.count
   )
     throw new RangeError("Invalid TIFF strip directory.");
-  const data = new Uint8Array(w * h * 4).fill(255),
-    bytes = new Uint8Array(encoded);
+  const data = new Uint8Array(w * h * 4).fill(255);
   // Keep associated float colors at source precision until the alpha plane is available.
   const associated =
     floating && extra === 1 && samples > layout
       ? new Float32Array(w * h * samples)
+      : undefined;
+  const oldJpeg =
+    compression === 6
+      ? oldTiffJpegBlocks(bytes, field, samples, interchange)
       : undefined;
   const stride = Math.ceil((columns * bits * channels) / 8),
     max = 2 ** bits - 1;
@@ -200,34 +212,28 @@ async function decode(
     // An edge tile can have much more padding than the visible image.
     if (rawLength > limit * (floating ? Math.max(2.5, samples) : 2.5))
       throw new RangeError("TIFF block exceeds decoded storage limit.");
+    const block = bytes.subarray(base, base + size);
+    const blockRows = tiled ? rows : nrows;
     const raw = jpeg
       ? await decodeTiffJpeg(
-          bytes.subarray(base, base + size),
+          oldJpeg ? oldJpeg(block, columns, blockRows) : block,
           sharedTables,
           columns,
-          tiled ? rows : nrows,
+          blockRows,
           jpegDecoder!,
         )
       : fax
         ? decodeTiffFax(
-            bytes.subarray(base, base + size),
+            block,
             columns,
-            tiled ? rows : nrows,
+            blockRows,
             compression,
             fillOrder,
             compression === 3 ? scalar(292, 0) : scalar(293, 0),
           )
         : thunder
-          ? decodeTiffThunder(
-              bytes.subarray(base, base + size),
-              columns,
-              tiled ? rows : nrows,
-            )
-          : await unpackTiffStrip(
-              bytes.subarray(base, base + size),
-              compression,
-              rawLength,
-            );
+          ? decodeTiffThunder(block, columns, blockRows)
+          : await unpackTiffStrip(block, compression, rawLength);
     const rowBuffer = predictor === 3 ? new Uint8Array(stride) : undefined;
     const decoded = rowBuffer ?? raw;
     const view = new DataView(

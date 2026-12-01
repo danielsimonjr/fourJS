@@ -10,7 +10,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ### 2026-12-01 — TIFF textures
 
-- Decode floating-point grayscale and RGB TIFFs, floating-point prediction, associated alpha planes and ThunderScan grayscale. Texture loaders accept encoded bytes directly through `parse`.
+- Decode floating-point grayscale and RGB TIFFs, floating-point prediction, associated alpha planes and ThunderScan grayscale. Read baseline JPEG strips and interchange streams from TIFF 6.0 files. Texture loaders accept encoded bytes directly through `parse`.
 
 ### 2026-12-01 — VRML scenes
 
