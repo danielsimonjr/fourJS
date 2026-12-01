@@ -6,6 +6,11 @@ import {
   resolveNodeEnvironment,
   writeEffectViewport,
 } from "@fourjs/render";
+import {
+  effectColorAttachments,
+  effectAttachmentFeedback,
+  type EffectRenderPass,
+} from "@fourjs/render";
 import type { Node as SceneRoot } from "@fourjs/scene";
 import { nodeStorage } from "./wgpu-compute-storage.js";
 import {
@@ -193,6 +198,7 @@ import {
 } from "./wgpu-node-registry.js";
 import type {
   WgpuCacheableRenderTarget,
+  WgpuRenderTargetRecord,
   WgpuRenderTargetCache,
 } from "./wgpu-render-target.js";
 import {
@@ -1311,12 +1317,22 @@ function emitScreen(
   if (usesUv) {
     code += "  output.v_uv = vec2<f32>((x + 1.0) * 0.5, (y + 1.0) * 0.5);\n";
   }
-  code += "  return output;\n}\n\n@fragment\nfn ";
-  code += `${FRAGMENT_ENTRY_POINT}(input : VertexOutput) -> @location(0) vec4<f32> {\n`;
+  const colors = [graph.color, ...Object.values(graph.attachments ?? {})];
+  let result = "@location(0) vec4<f32>";
+  code += "  return output;\n}\n\n";
+  if (colors.length > 1) {
+    result = "FragmentOutputs";
+    code +=
+      "struct FragmentOutputs {\n" +
+      colors.map((_, i) => `  @location(${i}) color${i}: vec4f,\n`).join("") +
+      "};\n\n";
+  }
+  code += `@fragment\nfn ${FRAGMENT_ENTRY_POINT}(input : VertexOutput) -> ${result} {\n`;
   code += emitLocals(graph, context, analysis.colorReachable, "fragment");
   if (graph.coverage !== undefined)
     code += `  if (n${graph.coverage} <= 0.0) { discard; }\n`;
-  code += `  return n${String(graph.color)};\n}\n`;
+  const values = colors.map((id) => "n" + id).join(", ");
+  code += `  return ${colors.length > 1 ? "FragmentOutputs(" + values + ")" : values};\n}\n`;
 
   return {
     domain: "screen",
@@ -1393,6 +1409,7 @@ interface NodePipelineState {
   readonly colorWrite: boolean;
   readonly topology: "triangle-list" | "line-list" | "point-list";
   readonly colorFormat: string;
+  readonly extraFormats?: readonly string[];
   readonly depthFormat: string | null;
   readonly stencil: WgpuStencilDescriptor | null;
 }
@@ -1423,7 +1440,9 @@ function nodePipelineKey(state: NodePipelineState): string {
     state.depthWrite ? "dw" : "-",
     state.colorWrite ? "cw" : "-",
     state.topology + (state.face ? "|face" + state.face : ""),
-    state.colorFormat,
+    state.extraFormats
+      ? [state.colorFormat, ...state.extraFormats].join(",")
+      : state.colorFormat,
     state.depthFormat ?? "-",
   ].join("|");
   key += biasKey(state.polygonOffset);
@@ -1926,6 +1945,7 @@ export class WgpuNodePipelineStore
     rect?: EffectDestinationRect,
     destinationHeight?: number,
     destinationWidth?: number,
+    pass?: EffectRenderPass,
   ): void {
     if (this.#disposed) {
       return;
@@ -1942,6 +1962,17 @@ export class WgpuNodePipelineStore
     // header's divergence 2.
     if (record === null || record.emitted.domain !== "screen") {
       return;
+    }
+    const extra = pass && effectColorAttachments(pass);
+    let additionalTargets: WgpuRenderTargetRecord[] | undefined;
+    if (extra && pass) {
+      if (effectAttachmentFeedback(pass, extra)) return;
+      additionalTargets = [];
+      for (const target of extra) {
+        const record = this.#host.renderTargets.acquire(target);
+        if (!record) return;
+        additionalTargets.push(record);
+      }
     }
     let textureGroup: GpuBindGroup | null = null;
     if (record.emitted.textures.length > 0) {
@@ -1963,6 +1994,9 @@ export class WgpuNodePipelineStore
       colorWrite: true,
       topology: "triangle-list",
       colorFormat,
+      ...(additionalTargets && {
+        extraFormats: additionalTargets.map((t) => t.colorFormat),
+      }),
       depthFormat: null,
       stencil: null,
     });
@@ -1998,6 +2032,9 @@ export class WgpuNodePipelineStore
             ? this.#host.renderTargets.acquire(destination)?.multisampleView
             : undefined,
         ),
+        ...(additionalTargets?.map((t) =>
+          targetColorAttachment(t.colorView, t.multisampleView),
+        ) ?? []),
       ],
     });
     if (rect) {
@@ -2531,6 +2568,10 @@ export class WgpuNodePipelineStore
             ...(blend === undefined ? {} : { blend }),
             writeMask: state.colorWrite ? COLOR_WRITE_ALL : 0,
           },
+          ...(state.extraFormats?.map((format) => ({
+            format,
+            writeMask: COLOR_WRITE_ALL,
+          })) ?? []),
         ],
       },
       primitive: wgpuPrimitive(state.topology, state.face),

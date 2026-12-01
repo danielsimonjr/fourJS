@@ -440,6 +440,8 @@ export interface ShaderGraph {
   readonly defines?: Readonly<Record<string, boolean>>;
   /** `vec4`, required. The fragment result, in the domain's colour space (§60a). */
   readonly color: ShaderNodeId;
+  /** Extra screen-pass color outputs in declaration order. Location zero is always the primary color. */
+  readonly attachments?: Readonly<Record<string, ShaderNodeId>>;
   /** Optional fragment coverage. Fragments with a nonpositive value leave the destination unchanged. */
   readonly coverage?: ShaderNodeId;
   /**
@@ -1652,6 +1654,24 @@ function analyzeGraph(
   // an earlier node, so marking from high indices to low is complete in one
   // sweep (§33: array order, never collection enumeration).
   const colorRoots = [color];
+  if (graph.attachments) {
+    const fields = Object.entries(graph.attachments);
+    if (graph.domain !== "screen" || fields.length < 1 || fields.length > 3)
+      refuse(
+        null,
+        "A screen graph can declare one to three extra color attachments.",
+      );
+    for (const [name, id] of fields) {
+      if (
+        !/^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(name) ||
+        name === "output" ||
+        !Number.isInteger(id) ||
+        types[id] !== "vec4"
+      )
+        refuse(null, "Invalid name or vec4 value for a color attachment.");
+      colorRoots.push(id);
+    }
+  }
   const source = graph.alphaDiscard?.source;
   if (source !== undefined) {
     if (
@@ -2009,6 +2029,7 @@ export function freezeShaderGraph(graph: ShaderGraph): ShaderGraph {
     Object.freeze(node);
   }
   Object.freeze(graph.nodes);
+  if (graph.attachments) Object.freeze(graph.attachments);
   if (graph.alphaDiscard) Object.freeze(graph.alphaDiscard);
   if (graph.clipDistances) Object.freeze(graph.clipDistances);
   if (graph.defines !== undefined) {
@@ -2018,6 +2039,17 @@ export function freezeShaderGraph(graph: ShaderGraph): ShaderGraph {
 }
 
 const tangentGraphs = new WeakMap<ShaderGraph, ShaderGraph>();
+/** Fragment output location by name, with the primary color at zero. Unknown names return -1. */
+export function shaderColorAttachmentIndex(
+  graph: ShaderGraph,
+  name: string,
+): number {
+  if (name === "output") return 0;
+  const fields = Object.keys(graph.attachments ?? {});
+  const index = fields.indexOf(name);
+  return index < 0 ? -1 : index + 1;
+}
+
 /** Selects an authored tangent frame for surface graphs that request geometry-dependent normal mapping. */
 export function graphForTangentStream(
   graph: ShaderGraph,

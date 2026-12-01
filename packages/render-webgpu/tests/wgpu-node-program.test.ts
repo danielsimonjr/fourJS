@@ -1928,6 +1928,51 @@ describe("WebgpuRenderer — the §60 node arm (WP-R1.9)", () => {
     expect(renderer.disposed).toBe(true);
   });
 
+  it("submits one render pass for multiple graph outputs and caches each ordered set of formats", async () => {
+    registerWebgpuNodeMaterialPipeline();
+    const { gpu, renderer } = await initialized();
+    const source = new RenderTarget({ width: 4, height: 1 }),
+      target = new RenderTarget({ width: 4, height: 1 }),
+      tag = new RenderTarget({ width: 4, height: 1 }),
+      floating = new RenderTarget({
+        width: 4,
+        height: 1,
+        format: "rgba16float",
+      });
+    const graph: ShaderGraph = {
+      domain: "screen",
+      nodes: [
+        { kind: "constant", type: "vec4", value: [1, 0, 0, 1] },
+        { kind: "constant", type: "vec4", value: [0, 1, 0, 1] },
+      ],
+      color: 0,
+      attachments: { tag: 1 },
+    };
+    const pass = {
+      kind: "effect",
+      source: source.colorTexture,
+      target,
+      attachments: { tag },
+      effect: { kind: "graph", graph },
+    } as const;
+    try {
+      gpu.reset();
+      renderer.renderEffect(pass);
+      renderer.renderEffect({ ...pass, attachments: { tag: floating } });
+      renderer.renderEffect(pass);
+      expect(gpu.countOf("pass.draw")).toBe(3);
+      expect(gpu.countOf("device.createRenderPipeline")).toBe(2);
+      renderer.renderEffect({ ...pass, attachments: { tag: source } });
+      expect(gpu.countOf("pass.draw")).toBe(3);
+    } finally {
+      source.dispose();
+      target.dispose();
+      tag.dispose();
+      floating.dispose();
+      renderer.dispose();
+    }
+  });
+
   it("routes a §70 graph effect through the store, and skips unregistered", async () => {
     clearRegisteredWebgpuNodeMaterialPipeline();
     const { gpu, renderer } = await initialized();

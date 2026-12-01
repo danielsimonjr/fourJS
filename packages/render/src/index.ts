@@ -196,6 +196,8 @@ export {
   TONE_MAPPING_OPERATORS,
   supportsScreenEffects,
   validateEffectRenderPass,
+  effectColorAttachments,
+  effectAttachmentFeedback,
   writeEffectViewport,
 } from "./effect-pass.js";
 export type {

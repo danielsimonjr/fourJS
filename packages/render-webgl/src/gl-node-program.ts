@@ -7,6 +7,14 @@ import {
   writeEffectViewport,
   type EffectDestinationRect,
 } from "@fourjs/render";
+import { bindColorFramebuffer } from "./gl-color-framebuffer.js";
+import type { RenderTargetRecord } from "./gl-render-target.js";
+import {
+  effectColorAttachments,
+  effectAttachmentFeedback,
+  type EffectRenderPass,
+} from "@fourjs/render";
+
 import type { Node as SceneRoot } from "@fourjs/scene";
 import { integerSampleType } from "@fourjs/render";
 import { ALPHA_HASH_GLSL } from "./alpha-hash.js";
@@ -645,6 +653,15 @@ export function emitShaderGraphGlsl(
       attributesUsed(graph, analysis.colorReachable).length > 0
         ? "in vec2 v_uv;\n"
         : "";
+    const extra = Object.values(graph.attachments ?? {});
+    const declarations = extra.length
+      ? [
+          "layout(location=0) out vec4 fragColor;",
+          ...extra.map(
+            (_, i) => `layout(location=${i + 1}) out vec4 fragExtra${i};`,
+          ),
+        ].join("\n")
+      : "out vec4 fragColor;";
     const fragment =
       fragmentHeader +
       varyingLine +
@@ -653,11 +670,14 @@ export function emitShaderGraphGlsl(
       emitTimeDeclaration(graph, analysis.colorReachable) +
       emitUniformDeclarations(graph, analysis.colorReachable) +
       textures.map((name) => `uniform sampler2D s_${name};\n`).join("") +
-      "\nout vec4 fragColor;\n\nvoid main() {\n" +
+      "\n" +
+      declarations +
+      "\n\nvoid main() {\n" +
       emitLocals(graph, analysis, analysis.colorReachable, "fragment") +
       (graph.coverage === undefined
         ? ""
         : `  if (n${graph.coverage} <= 0.0) discard;\n`) +
+      extra.map((id, i) => `  fragExtra${i} = n${id};\n`).join("") +
       `  fragColor = n${String(graph.color)};\n}\n`;
     return {
       domain: "screen",
@@ -1453,6 +1473,29 @@ export class GlNodeProgram implements NodeMaterialProgram, Disposable {
  * renderer.
  */
 export class GlNodeProgramCache implements NodeMaterialPrograms {
+  /** Attach the complete named framebuffer and schedule resolves of the secondary multisample targets. */
+  bindAttachments(
+    pass: EffectRenderPass,
+    primary: RenderTargetRecord | null,
+    cache: RenderTargetCache,
+  ) {
+    const extras = effectColorAttachments(pass);
+    if (!primary || !extras || effectAttachmentFeedback(pass, extras)) return;
+    const records = [primary];
+    for (const target of extras) {
+      const record = cache.acquire(target);
+      if (!record) return;
+      records.push(record);
+    }
+    const fb = bindColorFramebuffer(this.#gl, records);
+    return {
+      resolve: () => {
+        for (const record of records.slice(1)) record.multisample?.resolve();
+      },
+      dispose: () => this.#gl.deleteFramebuffer(fb),
+    };
+  }
+
   readonly #gl: WebglContext;
 
   /**

@@ -436,6 +436,12 @@ function targetOf(pass: RenderPass): RenderTarget | null {
   return pass.target ?? null;
 }
 
+function additionalTargets(pass: RenderPass): readonly RenderTarget[] {
+  return pass.kind === "effect" && pass.attachments
+    ? Object.values(pass.attachments)
+    : [];
+}
+
 /** True for the escape-hatch form; narrows the union. */
 function isCustomPass(pass: RenderPass): pass is CustomRenderPass {
   return pass.kind === "custom";
@@ -965,6 +971,8 @@ export class RenderGraph {
       if (record.writes !== null) {
         step(record.writes, "attachment");
       }
+      for (const target of record.additionalWrites ?? [])
+        step(target, "attachment");
     }
     return out;
   }
@@ -1131,7 +1139,14 @@ export class RenderGraph {
           reads.push(id);
         }
       }
-      return { pass: entry.name, index, reads, writes: outputId(entry) };
+      const extra = additionalTargets(entry.pass);
+      return {
+        pass: entry.name,
+        index,
+        reads,
+        writes: outputId(entry),
+        ...(extra.length && { additionalWrites: extra.map((t) => t.id) }),
+      };
     });
   }
 
@@ -1210,7 +1225,7 @@ export class RenderGraph {
           collectSampledTargets(pass.root, sampled);
         }
         for (const target of sampled) {
-          if (target === written) {
+          if (target === written || additionalTargets(pass).includes(target)) {
             issues.push({
               code: "feedback",
               severity: "error",
@@ -1265,6 +1280,8 @@ export class RenderGraph {
       if (written !== null) {
         writtenBefore.set(written, entry.name);
       }
+      for (const target of additionalTargets(pass))
+        writtenBefore.set(target, entry.name);
     }
     return issues;
   }
@@ -1359,7 +1376,10 @@ export class RenderGraph {
         seen = entry.name === consumer;
         continue;
       }
-      if (targetOf(entry.pass) === target) {
+      if (
+        targetOf(entry.pass) === target ||
+        additionalTargets(entry.pass).includes(target)
+      ) {
         return entry.name;
       }
     }

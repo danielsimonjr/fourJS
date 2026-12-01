@@ -619,6 +619,26 @@ export class ShaderGraphOutput {
 
   #color: ShaderExpression | null = null;
   #coverage: ShaderExpression | null = null;
+  #attachments?: Readonly<Record<string, ShaderExpression>>;
+
+  /** Set up to three additional named fragment outputs for a screen pass. */
+  set attachments(
+    values: Readonly<Record<string, ShaderExpression>> | undefined,
+  ) {
+    this.#attachments =
+      values &&
+      Object.freeze(
+        Object.fromEntries(
+          Object.entries(values).map(([name, value]) => [
+            name,
+            this.#builder.own(value),
+          ]),
+        ),
+      );
+  }
+  get attachments(): Readonly<Record<string, ShaderExpression>> | undefined {
+    return this.#attachments;
+  }
   /** Optional scalar fragment coverage. Nonpositive values discard the fragment. */
   get coverage(): ShaderExpression | null {
     return this.#coverage;
@@ -755,6 +775,14 @@ export class ShaderGraphBuilder {
         ? {}
         : { defines: this.#sortedDefines() }),
       color: color.nodeId,
+      ...(this.output.attachments && {
+        attachments: Object.fromEntries(
+          Object.entries(this.output.attachments).map(([name, expr]) => [
+            name,
+            expr.nodeId,
+          ]),
+        ),
+      }),
       ...(this.output.coverage && { coverage: this.output.coverage.nodeId }),
       ...(offset === null ? {} : { positionOffset: offset.nodeId }),
       ...(this.output.clipDistances.length && {

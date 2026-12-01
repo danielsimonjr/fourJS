@@ -1,3 +1,4 @@
+import { bindColorFramebuffer } from "./gl-color-framebuffer.js";
 import type { BufferGeometry } from "@fourjs/geometry";
 import {
   validateColorAttachments,
@@ -73,34 +74,7 @@ export class WebglColorAttachmentPass {
           record.multisample?.framebuffer ?? record.framebuffer,
         );
       } else {
-        framebuffer = gl.createFramebuffer();
-        if (!framebuffer)
-          throw new Error("Unable to allocate draw framebuffer.");
-        gl.bindFramebuffer(drawFramebuffer, framebuffer);
-        const buffers = records.map((r, i) => {
-          const location = GL.COLOR_ATTACHMENT0 + i;
-          if (r.multisample)
-            gl.framebufferRenderbuffer(
-              drawFramebuffer,
-              location,
-              GL.RENDERBUFFER,
-              r.multisample.color,
-            );
-          else
-            gl.framebufferTexture2D(
-              drawFramebuffer,
-              location,
-              GL.TEXTURE_2D,
-              r.texture,
-              0,
-            );
-          return location;
-        });
-        gl.drawBuffers(buffers);
-        if (
-          gl.checkFramebufferStatus(drawFramebuffer) !== GL.FRAMEBUFFER_COMPLETE
-        )
-          throw new Error("Incomplete color attachment framebuffer.");
+        framebuffer = bindColorFramebuffer(gl, records);
       }
       const oldDepthFunc = useTargetDepth ? Number(gl.getParameter(0x0b74)) : 0;
       const oldDepthMask = useTargetDepth && Boolean(gl.getParameter(0x0b72));

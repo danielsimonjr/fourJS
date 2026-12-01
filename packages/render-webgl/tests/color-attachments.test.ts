@@ -1,8 +1,9 @@
 import { BufferGeometry, planeGeometry } from "@fourjs/geometry";
 import { expect, it, vi } from "vitest";
 import { PerspectiveCamera } from "@fourjs/scene";
-import { Texture, RenderTarget } from "@fourjs/render";
+import { Texture, RenderTarget, type ShaderGraph } from "@fourjs/render";
 import {
+  registerNodeMaterialPipeline,
   WebglScalarVolumePass,
   WebglColorAttachmentPass,
   WebglRenderer,
@@ -194,5 +195,57 @@ it("restores the active texture unit on an unavailable volume and after drawing 
     target.dispose();
     data.dispose();
     colorMap.dispose();
+  }
+});
+
+it("binds named graph outputs through the optional node pipeline and refuses attachment feedback", async () => {
+  registerNodeMaterialPipeline();
+  const rec = createRecordingGl(),
+    gl = rec.gl as WebglContext,
+    renderer = new WebglRenderer();
+  const draws = vi.fn();
+  gl.drawBuffers = draws;
+  await renderer.initialize({
+    canvas: {
+      width: 4,
+      height: 1,
+      getContext: () => gl,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    },
+  });
+  const source = new RenderTarget({ width: 4, height: 1 }),
+    target = new RenderTarget({ width: 4, height: 1 }),
+    tag = new RenderTarget({ width: 4, height: 1 });
+  const graph: ShaderGraph = {
+    domain: "screen",
+    nodes: [
+      { kind: "constant", type: "vec4", value: [1, 0, 0, 1] },
+      { kind: "constant", type: "vec4", value: [0, 1, 0, 1] },
+    ],
+    color: 0,
+    attachments: { tag: 1 },
+  };
+  const pass = {
+    kind: "effect",
+    source: source.colorTexture,
+    target,
+    attachments: { tag },
+    effect: { kind: "graph", graph },
+  } as const;
+  try {
+    renderer.renderEffect(pass);
+    expect(draws).toHaveBeenCalledWith([
+      GL.COLOR_ATTACHMENT0,
+      GL.COLOR_ATTACHMENT0 + 1,
+    ]);
+    draws.mockClear();
+    renderer.renderEffect({ ...pass, attachments: { tag: source } });
+    expect(draws).not.toHaveBeenCalled();
+  } finally {
+    source.dispose();
+    target.dispose();
+    tag.dispose();
+    renderer.dispose();
   }
 });
