@@ -40,7 +40,7 @@ test("exports CUBE and PNG files, round-trips every texel and downloads each fro
     expect(file.suggestedFilename()).toBe("Color Grade_5x5." + format);
     const path = await file.path();
     expect(path).toBeTruthy();
-    const bytes = await readFile(path!);
+    const bytes = await readFile(path);
     if (format === "cube")
       expect(bytes.toString("utf8")).toBe(comparison.defaultCube);
     else expect(Array.from(bytes)).toEqual(comparison.pngBytes);
