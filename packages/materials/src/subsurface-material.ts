@@ -7,6 +7,7 @@ import type { MaterialOptions } from "./material.js";
 import type { MaterialTexture } from "./texture.js";
 import type { NodeMaterial } from "./node-material.js";
 import {
+  graphCameraBasis,
   NodeMaterialBuilder,
   type ShaderExpression,
 } from "./node-material-builder.js";
@@ -77,6 +78,8 @@ export interface ClassicLightingOptions
 
 /** Optional graph inputs for classic lighting, plus their authored resources. */
 export interface ClassicLightingInputs {
+  position?: ShaderExpression;
+  normal?: ShaderExpression;
   color?: ShaderExpression;
   opacity?: ShaderExpression;
   emissive?: ShaderExpression;
@@ -188,9 +191,12 @@ function buildLighting(
       : classic?.side === "double"
         ? g.faceDirection()
         : one;
-  const position = model
-    .multiply(g.vec4(g.attribute("position"), one))
-    .swizzle("xyz");
+  let localPosition = g.attribute("position");
+  if (inputs?.position) {
+    g.output.positionOffset = inputs.position.subtract(localPosition);
+    localPosition = g.interpolate(inputs.position);
+  }
+  const position = model.multiply(g.vec4(localPosition, one)).swizzle("xyz");
   let normal = classic?.flatShading
     ? unit(position.dFdx().cross(position.dFdy()))
     : worldNormal(g.attribute("normal")).multiply(face);
@@ -213,7 +219,14 @@ function buildLighting(
     return projected.swizzle("xy");
   }
   const sample = (slot: ClassicMap) => g.sampler(slot, coordinates(slot));
-  if (classic?.normalMap || classic?.bumpMap)
+  if (inputs?.normal) {
+    const { right, up } = graphCameraBasis(g);
+    const n = inputs.normal;
+    normal = right
+      .multiply(n.swizzle("x"))
+      .add(up.multiply(n.swizzle("y")))
+      .add(right.cross(up).multiply(n.swizzle("z")));
+  } else if (classic?.normalMap || classic?.bumpMap)
     normal = graphSurfaceNormal(
       g,
       classic,
@@ -410,11 +423,13 @@ function buildLighting(
             lightMapIntensity: classic.lightMapIntensity ?? 1,
           }),
           ...(classic.aoMap && { aoMapIntensity: classic.aoMapIntensity ?? 1 }),
-          ...(classic.normalMap &&
+          ...(!inputs?.normal &&
+            classic.normalMap &&
             classic.normalSpace !== "object" && {
               normalScale: classic.normalScale ?? [1, 1],
             }),
-          ...(classic.bumpMap &&
+          ...(!inputs?.normal &&
+            classic.bumpMap &&
             !classic.normalMap && { bumpScale: classic.bumpScale ?? 1 }),
           ...(classic.environmentMap && {
             reflectivity: classic.reflectivity ?? 1,
@@ -445,8 +460,10 @@ function buildLighting(
         environmentMap: classic.environmentMap,
       }),
       ...(alphaMap && { alphaMap }),
-      ...(classic?.normalMap && { normalMap: classic.normalMap }),
-      ...(classic?.bumpMap &&
+      ...(!inputs?.normal &&
+        classic?.normalMap && { normalMap: classic.normalMap }),
+      ...(!inputs?.normal &&
+        classic?.bumpMap &&
         !classic.normalMap && { bumpMap: classic.bumpMap }),
       ...(classic?.lightMap && { lightMap: classic.lightMap }),
       ...(classic?.aoMap && { aoMap: classic.aoMap }),

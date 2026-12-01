@@ -101,6 +101,7 @@
  * the next build into the same array.
  */
 
+import { recordShaderDrawSource } from "./shader-draw-sources.js";
 import { DEV, devWarnOnce } from "@fourjs/core";
 import type { BufferGeometry } from "@fourjs/geometry";
 import { Matrix4, Quaternion, Vector3 } from "@fourjs/math";
@@ -621,6 +622,8 @@ export interface StandardRenderItem extends RenderItemBase {
  * R-17's light-uniform contract).
  */
 export interface NodeRenderItem extends RenderItemBase {
+  /** Source scene node identifier for draw callbacks. */
+  id?: string;
   kind: "node";
   /** Surface appearance (§57, §60): the frozen graph plus its bindings. */
   material: NodeMaterial;
@@ -1231,13 +1234,15 @@ function writeWorldMatrix(
   poses: PoseBuffer | null,
   alpha: number,
 ): void {
+  item.id = node.id;
   if (poses === null) {
     item.worldMatrix = node.transform.worldMatrix;
-    return;
+  } else {
+    const matrix = matrixAt(pool, index);
+    composeRenderPoseMatrix(node, poses, alpha, matrix);
+    item.worldMatrix = matrix;
   }
-  const matrix = matrixAt(pool, index);
-  composeRenderPoseMatrix(node, poses, alpha, matrix);
-  item.worldMatrix = matrix;
+  if (item.kind === "node") recordShaderDrawSource?.(item.worldMatrix, node);
 }
 
 /**
@@ -1324,6 +1329,23 @@ function selectSurfaceGroup(
   return slots ? slots[group!.materialIndex] : node.material;
 }
 
+/** Resets the pooled fields shared by surfaces, mask writes and particle draws. */
+function writeNodeState(
+  item: MutableRenderItem,
+  node: Node & Pick<Renderable<Material>, "renderLayer" | "renderOrder">,
+  layers: LayerMask,
+  clip: RenderItemClip | null,
+): void {
+  item.renderLayer = node.renderLayer;
+  item.renderOrder = node.renderOrder;
+  item.layers = layers;
+  item.viewDepth = 0;
+  item.worldBounds = null;
+  item.transformVersion = node.transform.worldVersion;
+  item.clip = clip;
+  item.scissor = scissorOf(node);
+}
+
 function writeSurfaceState(
   item: MutableRenderItem,
   node: Renderable<Material>,
@@ -1331,19 +1353,16 @@ function writeSurfaceState(
   nodeLayers: LayerMask,
   clip: RenderItemClip | null,
 ): void {
-  item.renderLayer = node.renderLayer;
-  item.renderOrder = node.renderOrder;
-  item.layers = nodeLayers;
+  writeNodeState(item, node, nodeLayers, clip);
   item.transparent = material.transparent === true;
   item.materialId = material.id ?? "";
-  item.castShadow = node.castShadow !== false;
+  // A clip-space vertex override invalidates both geometry bounds and depth-only casters.
+  const usesSourceBounds =
+    material.kind !== "node" ||
+    (material as NodeMaterial).graph?.clipPosition === undefined;
+  item.castShadow = usesSourceBounds && node.castShadow !== false;
   item.receiveShadow = node.receiveShadow !== false;
-  item.frustumCulled = node.frustumCulled !== false;
-  item.viewDepth = 0;
-  item.clip = clip;
-  item.scissor = scissorOf(node);
-  item.worldBounds = null;
-  item.transformVersion = node.transform.worldVersion;
+  item.frustumCulled = usesSourceBounds && node.frustumCulled !== false;
 }
 
 /**
@@ -1371,11 +1390,7 @@ function collectSpriteItem(
   item.material = material;
   item.frame = (node as FramedDrawable).frame ?? null;
   writeSurfaceState(item, node, material, nodeLayers, clip);
-  if (poses === null) {
-    item.worldMatrix = node.transform.worldMatrix;
-  } else {
-    writeWorldMatrix(item, node, pool, index, poses, alpha);
-  }
+  writeWorldMatrix(item, node, pool, index, poses, alpha);
   item.morphWeights = null;
   out[index] = item as RenderItem;
   noteSortKeys(sortTracker, item);
@@ -1693,7 +1708,6 @@ function collect(
     // morph weights, for the same reason.
     item.frame = null;
     item.morphWeights = null;
-    item.id = node.id;
     item.count = node.particleCount;
     item.instances = node.particleInstances;
     item.instanceFloats =
@@ -1703,9 +1717,7 @@ function collect(
       node.hasTrail === true ? node.trailVertices : undefined;
     item.trailVertexCount =
       node.hasTrail === true ? (node.trailVertexCount ?? 0) : 0;
-    item.renderLayer = node.renderLayer;
-    item.renderOrder = node.renderOrder;
-    item.layers = nodeLayers;
+    writeNodeState(item, node, nodeLayers, clip);
     // §66 key 2: a particle system has no material to declare `transparent`,
     // and its pipeline blends by construction (§36's colour ramp). It is
     // classified **opaque** so that key 2 leaves particle scenes in exactly the
@@ -1737,14 +1749,6 @@ function collect(
     // quad's bounds are a square at the emitter and would hide a wide system
     // whose origin left the frustum. Written rather than left.
     item.frustumCulled = false;
-    item.viewDepth = 0;
-    item.worldBounds = null;
-    item.transformVersion = node.transform.worldVersion;
-    // §67 (R-23): a particle system inside a clipped subtree is clipped like
-    // everything else — the test is per draw, and §36's batched item is one
-    // draw. Written rather than left, for the reason the resets above are.
-    item.clip = clip;
-    item.scissor = scissorOf(node);
     writeWorldMatrix(item, node, pool, next, poses, alpha);
     writeParticleWorldBounds(item, node);
     out[next] = item as RenderItem;
@@ -1794,19 +1798,12 @@ function collect(
           // the mask a skinned mesh writes is its bind-pose shape, the §67
           // analogue of the bind-pose bounds `Mesh` documents.
           item.morphWeights = null;
-          item.renderLayer = node.renderLayer;
-          item.renderOrder = node.renderOrder;
-          item.layers = ALL_LAYERS;
+          writeNodeState(item, node, ALL_LAYERS, scope.write);
           item.transparent = false;
           item.materialId = material.id ?? "";
           item.castShadow = false;
           item.receiveShadow = false;
           item.frustumCulled = false;
-          item.viewDepth = 0;
-          item.worldBounds = null;
-          item.transformVersion = node.transform.worldVersion;
-          item.clip = scope.write;
-          item.scissor = scissorOf(node);
           writeWorldMatrix(item, node, pool, next, poses, alpha);
           out[next] = item as RenderItem;
           noteSortKeys(sortTracker, item);

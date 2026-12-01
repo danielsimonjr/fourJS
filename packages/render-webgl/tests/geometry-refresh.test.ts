@@ -404,3 +404,22 @@ it("retains separate tangent and fourth morph normal bindings on shared geometry
   expect(context.buffers.size).toBe(0);
   expect(context.vaos.size).toBe(1);
 });
+
+it("uploads vertex 65535 as an ordinary index on initial upload and refresh", () => {
+  const ctx = geometryContext(),
+    cache = new GeometryCache(ctx.gl);
+  const data = geometry(32);
+  data.positions = new Float32Array(65536 * 3);
+  data.indices = new Uint16Array([0, 1, 65535]);
+  for (const last of [65535, 65534, 65535]) {
+    data.indices[2] = last;
+    data.version++;
+    const record = cache.acquire(cacheable(data))!;
+    const expected =
+      last === 65535 ? Uint32Array.from(data.indices) : data.indices;
+    expect(record.indexType).toBe(
+      last === 65535 ? GL.UNSIGNED_INT : GL.UNSIGNED_SHORT,
+    );
+    expect(ctx.buffers.get(record.indexBuffer!)).toEqual(bytes(expected));
+  }
+});

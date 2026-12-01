@@ -191,6 +191,24 @@ beforeEach(() => {
 // ---------------------------------------------------------------------------
 
 describe("emitShaderGraphGlsl — §33-deterministic GLSL ES 3.00", () => {
+  it("emits a vertex-stage eye and directly writes a supplied clip position", () => {
+    const graph: ShaderGraph = {
+      domain: "surface",
+      nodes: [
+        { kind: "light", member: "cameraPosition" },
+        { kind: "constant", type: "float", value: [1] },
+        { kind: "compose", type: "vec4", parts: [0, 1] },
+      ],
+      color: 2,
+      clipPosition: 2,
+    };
+    const program = emitShaderGraphGlsl(graph);
+    expect(program.vertex).toContain("uniform vec3 l_camera;");
+    expect(program.vertex).toContain("gl_Position = n2;");
+    expect(program.vertex).not.toContain(
+      "gl_Position = viewProjection * model",
+    );
+  });
   it("emits the screen copy exactly, byte for byte", () => {
     const emitted = emitShaderGraphGlsl(screenCopyGraph());
     expect(emitted.domain).toBe("screen");
@@ -671,6 +689,30 @@ describe("GlNodeProgramCache", () => {
     expect(cache.programCount).toBe(2);
   });
 
+  it("keys otherwise identical GLSL by optional color and instance binding layout", () => {
+    const cache = new GlNodeProgramCache(createFakeGl());
+    const get = (rate: "vertex" | "instance", optional: boolean) =>
+      cache.acquire({
+        domain: "surface",
+        nodes: [
+          {
+            kind: "customAttribute",
+            name: "color1",
+            type: "vec4",
+            rate,
+            ...(optional && { vertexColor: true as const }),
+          },
+        ],
+        color: 0,
+      });
+    try {
+      expect(get("vertex", true)).not.toBe(get("vertex", false));
+      expect(get("instance", false)).not.toBe(get("vertex", false));
+      expect(cache.programCount).toBe(3);
+    } finally {
+      cache.dispose();
+    }
+  });
   it("latches a malformed graph as null with one §85 warning (§61)", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     try {
@@ -1139,7 +1181,7 @@ it("binds the tangent VAO where the fourth normal morph target occupies the usua
   gl.drawArrays = vi.fn();
   const cache = new GlNodeProgramCache(gl),
     program = cache.acquire(graph)!;
-  const item = { drawCount: 3 };
+  const item = { drawCount: 3, geometry: {} };
   for (const v of [
     { vertexArray: {}, tangentVertexArray: {} },
     { vertexArray: {} },
@@ -1153,6 +1195,24 @@ it("binds the tangent VAO where the fourth normal morph target occupies the usua
     );
   }
   cache.dispose();
+});
+
+it("reserves one tangent input for raw handedness and derived world axes", () => {
+  const graph: ShaderGraph = {
+    domain: "surface",
+    nodes: [
+      { kind: "attribute", name: "worldBitangent" },
+      { kind: "attribute", name: "tangent" },
+      { kind: "swizzle", source: 1, pattern: "w" },
+      { kind: "compose", type: "vec4", parts: [0, 2] },
+    ],
+    color: 3,
+  };
+  const result = emitShaderGraphGlsl(graph);
+  expect(
+    result.vertex.match(/layout\(location=15\) in vec4 tangent/g),
+  ).toHaveLength(1);
+  expect(result.vertex).toContain("v_tangent = tangent;");
 });
 
 it("rejects a named vertex input colliding with a tangent frame at slot 15", () => {
@@ -1293,4 +1353,143 @@ it("uploads the rasterized viewport rectangle of a graph draw", () => {
     Array.from(gl.callsOf("uniform4fv")[0].args[1] as ArrayLike<number>),
   ).toEqual([1, 3, 4, 2]);
   program.dispose();
+});
+
+it("emits WebGL2 bit counts from a runtime input without ES 3.10 builtins", () => {
+  for (const op of [
+    "countOneBits",
+    "countLeadingZeros",
+    "countTrailingZeros",
+  ] as const) {
+    const graph: ShaderGraph = {
+      domain: "screen",
+      nodes: [
+        { kind: "uniform", name: "words", type: "vec4" },
+        { kind: "unary", op: "toIvec4", source: 0 },
+        { kind: "unary", op, source: 1 },
+        { kind: "unary", op: "ivec4ToFloat", source: 2 },
+      ],
+      color: 3,
+    };
+    const { fragment } = emitShaderGraphGlsl(graph);
+    expect(fragment).toContain("uvec4 bits2 = uvec4(n1)");
+    expect(fragment).toContain("0x01010101u");
+    expect(fragment).not.toContain(op + "(");
+  }
+});
+
+it("clamps a uniform integer-table index before reinterpreting and widening its selected word", () => {
+  const graph: ShaderGraph = {
+    domain: "screen",
+    nodes: [
+      { kind: "uniform", name: "slot", type: "float" },
+      { kind: "constant", type: "uint", value: [0x80000000] },
+      { kind: "constant", type: "uint", value: [0xbf800000] },
+      { kind: "arrayElement", elements: [1, 2], index: 0 },
+      { kind: "bitcast", source: 3, type: "float" },
+      { kind: "uniform", name: "tint", type: "vec4" },
+      { kind: "mix", a: 4, b: 5, t: 0 },
+    ],
+    color: 6,
+  };
+  const { fragment } = emitShaderGraphGlsl(graph);
+  expect(fragment).toContain("uint n1 = 2147483648u;");
+  expect(fragment).toContain("uint n2 = 3212836864u;");
+  expect(fragment).toContain("uint[2](n1, n2)[int(clamp(n0, 0.0, 1.0))]");
+  expect(fragment).toContain("uintBitsToFloat(n3)");
+  expect(fragment).toContain("mix(vec4(n4), n5, n0)");
+});
+
+it("selects GLSL bit reinterpretation builtins by integer signedness", () => {
+  const graph: ShaderGraph = {
+    domain: "screen",
+    nodes: [
+      { kind: "uniform", name: "values", type: "vec4" },
+      { kind: "bitcast", source: 0, type: "ivec4" },
+      { kind: "bitcast", source: 1, type: "uvec4" },
+      { kind: "bitcast", source: 2, type: "vec4" },
+      { kind: "bitcast", source: 3, type: "uvec4" },
+      { kind: "bitcast", source: 4, type: "ivec4" },
+      { kind: "bitcast", source: 5, type: "vec4" },
+      { kind: "bitcast", source: 6, type: "vec4" },
+    ],
+    color: 7,
+  };
+  const { fragment } = emitShaderGraphGlsl(graph);
+  for (const expression of [
+    "floatBitsToInt(n0)",
+    "uvec4(n1)",
+    "uintBitsToFloat(n2)",
+    "floatBitsToUint(n3)",
+    "ivec4(n4)",
+    "intBitsToFloat(n5)",
+    "n7 = n6;",
+  ])
+    expect(fragment).toContain(expression);
+});
+
+it("packs five signed vertex distances into two varyings shielding unused components from discard", () => {
+  const graph: ShaderGraph = {
+    domain: "surface",
+    nodes: [
+      { kind: "constant", type: "vec4", value: [1, 0, 0, 1] },
+      { kind: "constant", type: "float", value: [0.25] },
+    ],
+    color: 0,
+    clipDistances: [1, 1, 1, 1, 1],
+  };
+  const { vertex, fragment } = emitShaderGraphGlsl(graph);
+  expect(vertex).toContain("v_clip0 = vec4(n1, n1, n1, n1)");
+  expect(vertex).toContain("v_clip1 = vec4(n1, 1.0, 1.0, 1.0)");
+  expect(fragment).toContain("any(lessThan(v_clip1, vec4(0.0)))");
+});
+
+it("passes unsigned vertex and instance indices flat through a mesh fragment program", () => {
+  const graph: ShaderGraph = {
+    domain: "surface",
+    nodes: [
+      { kind: "meshIndex", scope: "vertex" },
+      { kind: "meshIndex", scope: "instance" },
+      { kind: "unary", op: "uintToFloat", source: 0 },
+      { kind: "unary", op: "uintToFloat", source: 1 },
+      { kind: "compose", type: "vec4", parts: [2, 3, 2, 3] },
+    ],
+    color: 4,
+  };
+  const result = emitShaderGraphGlsl(graph);
+  expect(result.vertex).toContain("uint(gl_VertexID)");
+  expect(result.vertex).toContain("uint(gl_InstanceID)");
+  expect(result.vertex).toContain("flat out uint v_value0;");
+  expect(result.fragment).toContain("flat in uint v_value1;");
+  expect(result.fragment).not.toContain("gl_VertexID");
+});
+
+it("draws an explicit number of procedural instances without a named stream", () => {
+  const gl = createFakeGl(),
+    submit = vi.fn();
+  Object.assign(gl, {
+    createVertexArray: () => ({}),
+    bindVertexArray: vi.fn(),
+    bindBuffer: vi.fn(),
+    enableVertexAttribArray: vi.fn(),
+    disableVertexAttribArray: vi.fn(),
+    vertexAttribPointer: vi.fn(),
+    drawArraysInstanced: submit,
+    deleteVertexArray: vi.fn(),
+  });
+  const cache = new GlNodeProgramCache(gl);
+  const graph: ShaderGraph = {
+    domain: "surface",
+    nodes: [{ kind: "constant", type: "vec4", value: [0, 0, 0, 1] }],
+    color: 0,
+  };
+  const program = cache.acquire(graph)!;
+  const item = { drawCount: 3, geometry: { drawRange: { instanceCount: 2 } } },
+    record = { indexType: null, mode: 4, count: 3 };
+  expect(program.drawSurface(record as never, item as never)).toBe(2);
+  expect(submit).toHaveBeenCalledWith(4, 0, 3, 2);
+  item.geometry.drawRange.instanceCount = 0;
+  expect(program.drawSurface(record as never, item as never)).toBe(0);
+  expect(submit).toHaveBeenCalledTimes(1);
+  cache.dispose();
 });

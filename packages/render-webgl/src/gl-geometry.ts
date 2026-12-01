@@ -303,19 +303,6 @@ export function glMode(mode: CacheableGeometry["mode"]): number {
 }
 
 /**
- * Maps an index array onto its GL element type. `BufferGeometry` accepts
- * `Uint16Array` and `Uint32Array` (§53); absent indices select non-indexed draws.
- * WebGL also supports byte indices, but this geometry contract does not.
- */
-function glIndexType(indices: CacheableGeometry["indices"]): number | null {
-  return indices === undefined
-    ? null
-    : indices instanceof Uint16Array
-      ? GL.UNSIGNED_SHORT
-      : GL.UNSIGNED_INT;
-}
-
-/**
  * Per-context store of uploaded geometry (§61, §64 stage 7).
  *
  * One cache belongs to one GL context: the renderer builds it during
@@ -588,16 +575,12 @@ export class GeometryCache {
       );
       record[field] = buffer;
     }
-    if (geometry.indices !== undefined) {
-      gl.bindBuffer(GL.ELEMENT_ARRAY_BUFFER, existing.indexBuffer);
-      gl.bufferData(GL.ELEMENT_ARRAY_BUFFER, geometry.indices, GL.STATIC_DRAW);
-    }
+    record.indexType = this.#writeIndices(geometry, existing.indexBuffer);
     gl.bindVertexArray(null);
     gl.bindBuffer(GL.ARRAY_BUFFER, null);
     record.version = geometry.version;
     record.mode = glMode(geometry.mode);
     record.count = geometry.drawCount;
-    record.indexType = glIndexType(geometry.indices);
     return record;
   }
 
@@ -644,7 +627,7 @@ export class GeometryCache {
       version: geometry.version,
       mode: glMode(geometry.mode),
       count: geometry.drawCount,
-      indexType: glIndexType(indices),
+      indexType: null,
     };
     for (const [attribute, field] of OPTIONAL_ATTRIBUTES) {
       if (
@@ -704,7 +687,7 @@ export class GeometryCache {
       }
       gl.bindBuffer(GL.ELEMENT_ARRAY_BUFFER, record.indexBuffer);
     }
-    this.#writeGeometry(geometry, record, true);
+    record.indexType = this.#writeGeometry(geometry, record, true);
     return record;
   }
 
@@ -724,13 +707,13 @@ export class GeometryCache {
     geometry: CacheableGeometry,
     existing: GeometryRecord,
   ): GeometryRecord {
-    this.#writeGeometry(geometry, existing, false);
+    const indexType = this.#writeGeometry(geometry, existing, false);
     return {
       ...existing,
       version: geometry.version,
       mode: glMode(geometry.mode),
       count: geometry.drawCount,
-      indexType: glIndexType(geometry.indices),
+      indexType,
     };
   }
 
@@ -743,7 +726,7 @@ export class GeometryCache {
     geometry: CacheableGeometry,
     record: GeometryRecord,
     setup: boolean,
-  ): void {
+  ): number | null {
     const gl = this.#gl;
     gl.bindVertexArray(record.vertexArray);
     this.#writeAttribute(
@@ -823,12 +806,29 @@ export class GeometryCache {
         );
       }
     }
-    if (geometry.indices !== undefined) {
-      gl.bindBuffer(GL.ELEMENT_ARRAY_BUFFER, record.indexBuffer);
-      gl.bufferData(GL.ELEMENT_ARRAY_BUFFER, geometry.indices, GL.STATIC_DRAW);
-    }
+    const indexType = this.#writeIndices(geometry, record.indexBuffer);
     gl.bindVertexArray(null);
     gl.bindBuffer(GL.ARRAY_BUFFER, null);
+    return indexType;
+  }
+
+  /** Uploads indices while preserving vertex 65535 across WebGL2 fixed-index primitive restart. */
+  #writeIndices(
+    geometry: CacheableGeometry,
+    buffer: GlBuffer | null,
+  ): number | null {
+    let indices = geometry.indices;
+    if (indices === undefined) return null;
+    if (
+      indices instanceof Uint16Array &&
+      geometry.positions.length >= 65536 * 3 &&
+      indices.includes(65535)
+    )
+      indices = Uint32Array.from(indices);
+    const gl = this.#gl;
+    gl.bindBuffer(GL.ELEMENT_ARRAY_BUFFER, buffer);
+    gl.bufferData(GL.ELEMENT_ARRAY_BUFFER, indices, GL.STATIC_DRAW);
+    return indices instanceof Uint16Array ? GL.UNSIGNED_SHORT : GL.UNSIGNED_INT;
   }
 
   /** Uploads a present stream; configures its VAO slot only on first upload. */

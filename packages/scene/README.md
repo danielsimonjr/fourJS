@@ -15,6 +15,8 @@ Implements §6–8, §42–43, and §46–48 of [`docs/SPECIFICATION.md`](../../
 
 Listen for `childadded` or `childremoved` on a parent to observe changes to its direct children. Each notification includes the child as `node` and the parent as `parent`. Reparenting sends a removal to the previous parent and an addition to the new parent.
 
+Camera shaders can read an authored `camera.normalMatrix`. Assign a `Matrix3` when an application supplies this transform. Shader bindings use identity by default.
+
 ## Staged / not yet implemented
 
 - A render/UI consumer that _places_ a node from `NodeSpace`'s presentation modes (`screen` / `viewport` / `camera` / `billboard`). The declaration and §79 pair ship; placement is still §47/§48/§74.

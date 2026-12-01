@@ -15,7 +15,6 @@ type Pointer = Event & {
   shiftKey: boolean;
   metaKey: boolean;
 };
-type Wheel = Event & { deltaY: number; deltaMode: number; ctrlKey: boolean };
 /** Pointer viewport in CSS pixels. Pointer capture retains active drags outside the element. */
 export interface MapControlSurface extends EventTarget {
   getBoundingClientRect(): {
@@ -72,6 +71,16 @@ export class MapControls {
   readonly #savedPosition = new Vector3();
   #savedZoom = 1;
   zoomSpeed = 1;
+  /** Move toward the wheel pointer, initial dolly pointer or live pinch midpoint. */
+  zoomToCursor = false;
+  /** Lower zoom factor for orthographic cameras. */
+  minZoom = 0;
+  /** Upper zoom factor for orthographic cameras. */
+  maxZoom = Infinity;
+  #zoomStart?: Point;
+  #cursorScale = 1;
+  readonly #cursorNdc = { x: 0, y: 0 };
+  readonly #dollyDirection = new Vector3();
   screenSpacePanning = false;
   #surface?: MapControlSurface;
   #touchAction = "";
@@ -146,6 +155,7 @@ export class MapControls {
         .add(this.cursor);
     this.rig.apply(this.camera);
     this.camera.lookAt(this.target);
+    if (this.#cursorScale !== 1) this.#applyCursorZoom();
   }
   /** Adds mouse, wheel and multitouch navigation to one viewport. */
   connect(surface: MapControlSurface) {
@@ -247,15 +257,86 @@ export class MapControls {
   #prevent = (event: Event) => {
     if (this.enabled) event.preventDefault();
   };
-  #zoom(scale: number) {
-    if (this.camera instanceof OrthographicCamera) {
-      this.camera.zoom /= scale;
-      this.camera.updateProjectionMatrix(this.camera.projectionDepthRange);
+  #zoom(scale: number, point?: Point) {
+    const rect = this.#surface!.getBoundingClientRect();
+    if (
+      this.zoomToCursor &&
+      point &&
+      rect.width &&
+      rect.height &&
+      Number.isFinite(point.x) &&
+      Number.isFinite(point.y)
+    ) {
+      this.#cursorNdc.x = (2 * (point.x - rect.left)) / rect.width - 1;
+      this.#cursorNdc.y = 1 - (2 * (point.y - rect.top)) / rect.height;
+      this.#ray(this.#cursorNdc, this.#origin, this.#dollyDirection);
+      if (this.camera instanceof OrthographicCamera) {
+        // Measure the cursor offset in the input frame before a simultaneous pinch rotates the camera.
+        this.#zoomLens(scale);
+        this.#ray(this.#cursorNdc, this.#direction, this.#dollyDirection);
+        this.#dollyDirection.copy(this.#origin).sub(this.#direction);
+      }
+      this.#cursorScale = scale;
+    } else if (this.camera instanceof OrthographicCamera) {
+      this.#zoomLens(scale);
     } else this.rig.distance *= scale;
+  }
+  #zoomLens(scale: number) {
+    this.camera.zoom = Math.max(
+      this.minZoom,
+      Math.min(this.maxZoom, this.camera.zoom / scale),
+    );
+    this.camera.updateProjectionMatrix(this.camera.projectionDepthRange);
+  }
+  #ray(ndc: Point, origin: Vector3, direction: Vector3) {
+    createPickRay(
+      this.camera,
+      ndc.x,
+      ndc.y,
+      origin,
+      direction,
+      this.camera.projectionDepthRange,
+    );
+  }
+  #applyCursorZoom() {
+    const scale = this.#cursorScale;
+    this.#cursorScale = 1;
+    const world = this.camera.getViewWorldMatrix(this.#matrix);
+    const position = this.#origin.setFromMatrixPosition(world);
+    const radius = this.rig.distance;
+    if (this.camera instanceof OrthographicCamera) {
+      position.add(this.#dollyDirection);
+    } else {
+      this.rig.distance *= scale;
+      position.addScaled(this.#dollyDirection, radius - this.rig.distance);
+    }
+    const forward = this.#direction
+      .setFromMatrixColumn(world, 2)
+      .normalize()
+      .scale(-1);
+    if (this.screenSpacePanning) {
+      this.target.copy(position).addScaled(forward, this.rig.distance);
+    } else if (Math.abs(forward.y) >= Math.sin(Math.PI / 9)) {
+      // Intersect the ground plane. Keep the old target when looking near the horizon.
+      const distance = (this.target.y - position.y) / forward.y;
+      if (distance >= 0)
+        this.target.copy(position).addScaled(forward, distance);
+    }
+    const offset = position.sub(this.target);
+    const distance = offset.length();
+    this.rig.distance = distance;
+    this.rig.yaw = Math.atan2(offset.x, offset.z);
+    this.rig.pitch = distance ? Math.asin(offset.y / distance) : 0;
+    this.rig.apply(this.camera);
+    this.camera.lookAt(this.target);
   }
   #wheel = (event: Event) => {
     if (!this.enabled || !this.enableZoom || this.#pointers.size) return;
-    const e = event as Wheel;
+    const e = event as Event &
+      Pick<Pointer, "clientX" | "clientY" | "ctrlKey"> & {
+        deltaMode: number;
+        deltaY: number;
+      };
     event.preventDefault();
     const units = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 100 : 1;
     this.#zoom(
@@ -265,6 +346,7 @@ export class MapControls {
           (e.ctrlKey && !this.#controlHeld ? 10 : 1) *
           0.01 *
           this.zoomSpeed),
+      { x: e.clientX, y: e.clientY },
     );
     this.update();
   };
@@ -306,6 +388,7 @@ export class MapControls {
             : "pan"
           : action;
       if (!this.#allowed(this.#mode)) return;
+      if (this.#mode === "zoom") this.#zoomStart = { ...p };
       if (this.#mode === "pan" && !this.screenSpacePanning)
         this.#anchor = this.#ground(p)?.clone();
     }
@@ -326,6 +409,7 @@ export class MapControls {
     if (!rect.width || !rect.height) return;
     let mode = this.#mode;
     let pinch = 1;
+    let pinchCenter: Point | undefined;
     if (e.pointerType === "touch") {
       if (this.#pointers.size === 2) {
         if (!this.touches.two) return;
@@ -333,8 +417,13 @@ export class MapControls {
         const other = [...this.#pointers.values()].find((v) => v !== p)!;
         const before = Math.hypot(other.x - p.x, other.y - p.y),
           after = Math.hypot(other.x - e.clientX, other.y - e.clientY);
-        if (this.enableZoom && before && after)
+        if (this.enableZoom && before && after) {
           pinch = (before / after) ** this.zoomSpeed;
+          pinchCenter = {
+            x: (other.x + e.clientX) / 2,
+            y: (other.y + e.clientY) / 2,
+          };
+        }
         dx /= 2;
         dy /= 2;
       } else {
@@ -346,7 +435,7 @@ export class MapControls {
     p.y = e.clientY;
     if (!this.#allowed(mode)) {
       if (pinch !== 1) {
-        this.#zoom(pinch);
+        this.#zoom(pinch, pinchCenter);
         this.update();
       }
       return;
@@ -355,7 +444,7 @@ export class MapControls {
       this.#yawDelta -= ((2 * Math.PI * dx) / rect.height) * this.rotateSpeed;
       this.#pitchDelta += ((2 * Math.PI * dy) / rect.height) * this.rotateSpeed;
     } else if (mode === "zoom")
-      this.#zoom(0.95 ** (-dy * 0.01 * this.zoomSpeed));
+      this.#zoom(0.95 ** (-dy * 0.01 * this.zoomSpeed), this.#zoomStart);
     else if (e.pointerType !== "touch" && !this.screenSpacePanning) {
       const hit = this.#ground(p);
       if (hit && this.#anchor) this.#panOffset.copy(this.#anchor).sub(hit);
@@ -367,7 +456,7 @@ export class MapControls {
         rect.height,
       );
     }
-    if (pinch !== 1) this.#zoom(pinch);
+    if (pinch !== 1) this.#zoom(pinch, pinchCenter);
     this.update();
   };
 }

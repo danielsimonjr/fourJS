@@ -11,7 +11,15 @@ use it through the native API. Existing behavior can differ where fourJS
 provides the same functionality. For example, ray picking needs the magnitude
 of a transformed direction, so retain the fourJS transform contract.
 
-Reviewed **2026-11-30** through native guided denoising and VRML extrusion. [Reviewed revision](https://github.com/danielsimonjr/fourJS/tree/535f08e1fc7f2dc29692afc26a05df1daa173c14)
+### 2026-12-01 progress and remaining work
+
+Main through `169b231e` includes both geometry features. ShapeGeometry landed in #903. ExtrudeGeometry spans the hole and bevel builders (#262 and #282), custom UVs and curve sweeps (#904 and #905), multiple profiles (#930) and the joint shape/extrusion audit (#1153). §120's 43 audited MVP requirements comprise 37 shipped and six at their pinned tier. Broader Three.js parity remains partial. [Dated progress and merged evidence](docs/R187-PARITY-STATUS.md#progress-on-2026-12-01) · [§120 audit](docs/AUDIT-120.md#verdict)
+
+- Compare the remaining TSL accessor, node and compute operations by public function and backend. [Named math and utility inventory](docs/R187-TSL-MATH-UTILITIES.md) · [Storage and compute](docs/R187-TSL-COMPUTE.md)
+- Extend file-format and JSON fixtures to additional material, animation, external-resource and round-trip cases. [Loader modules](docs/guides/three-loader-modules.md) · [Exporter scope](docs/R187-EXPORTERS.md)
+- Verify further lighting and interactive-tool configurations and collect physical GPU and headset results for the documented device-dependent behaviors. [Lighting](docs/guides/three-light-functions.md) · [Inspector](docs/guides/three-inspector.md) · [Hardware scope](#verification-scope)
+
+The capability table below records the **2026-11-30** review through native guided denoising and VRML extrusion. [Reviewed revision](https://github.com/danielsimonjr/fourJS/tree/535f08e1fc7f2dc29692afc26a05df1daa173c14)
 
 | Capability | Verified fourJS functionality | Coverage details and remaining work |
 | --- | --- | --- |
@@ -26,6 +34,24 @@ Reviewed **2026-11-30** through native guided denoising and VRML extrusion. [Rev
 | Audio and XR | OfflineAudioContext fixtures verify directional playback, detuned buffers, listener filters and analysis. Simulated XR sessions cover tracked controllers, hands, hit tests and anchors. Chromium WebGL 2 covers per-eye projections, CPU/WebGL depth, composition layers and stereo video-layer ordering. [Audio #280](https://github.com/danielsimonjr/fourJS/pull/280), [filters #407](https://github.com/danielsimonjr/fourJS/pull/407), [controllers #260](https://github.com/danielsimonjr/fourJS/pull/260), [hands #274](https://github.com/danielsimonjr/fourJS/pull/274), [depth #296](https://github.com/danielsimonjr/fourJS/pull/296), [composition #329](https://github.com/danielsimonjr/fourJS/pull/329), [media layers #342](https://github.com/danielsimonjr/fourJS/pull/342). | Verify tracking, depth, compositor ownership and stereo video playback on physical XR hardware. |
 
 ### Verification scope
+
+- **Ultra HDR precision.** Chromium compares 2,048 decoded components with r187 for both the authored and zero-gain descriptors of a real JPEG and checks four authored radiance patches against libultrahdr. Float32 gain-map output is available independently of renderer texture filtering.
+
+- **OpenEXR output.** Float and half EXR files have direct r187 comparisons for single-channel, two-channel and RGBA output at both precisions. Additional fixtures check subsampled luminance, deep composition and chroma reconstruction.
+- **Radiance precision.** The file and cube loaders support direct binary16 decoding. Two real Radiance scanlines have r187 float and half-precision comparisons across all channels.
+
+- **COLLADA input.** Chromium compares the transformed geometry and Phong colors in standalone XML and a compressed KML-selected DAE with r187. Cached XML and fetched DAE documents share the scene parser, allocation budget, material handling and image resolution.
+
+- **3MF implicit functions.** Chromium compares the complete r187 operation and port records. Native tests also check namespace aliases, constants and model-part ID scoping.
+- **3DS external images.** Chromium compares decoded RGBA data for diffuse, specular, bump and opacity maps. Native tests check URL resolution, shared decodes, cancellation and cleanup.
+
+- **3D Studio.** r187 comparisons cover local mesh coordinates, transformed object placement, Phong parameters, map bindings and wire indices. Chromium checks opacity and wireframe coverage.
+- **Rhino curves, blocks and lights.** A real r187 worker comparison checks 179 world-space segments across six curve types and two block placements, as well as four world-light types. Native tests cover nested shear, resource sharing and expansion limits.
+- **NRRD intensity views.** Anatomical slices cover rotated and sheared grids in RAS coordinates. All three axes have per-voxel comparisons against r187’s inverse physical matrix.
+- **NRRD segmentation.** All segmentation display pixels on three orthogonal planes have r187 comparisons. Independent tests check per-pixel physical placement, oblique scan directions and asynchronous load options.
+- **3MF extension hooks.** Browser differentials check namespace dispatch on two instances sharing a mesh and every tessellated lattice vertex for butt, sphere and hemisphere caps, plus RGBA pixels and sampler settings for embedded PNG and JPEG images.
+- **TIFF samples.** Checked float32 grayscale, RGB and four-bit ThunderScan against r187 and decoded predicted and planar-alpha fixtures from libtiff.
+- **VRML scene nodes.** An r187 differential fixture checks camera projection, WorldInfo, nested groups, shared background meshes and each indexed gradient vertex. A WebGL comparison checks that opaque foreground geometry covers a background declared later in the document.
 
 - **Format scope.** The r187 EXR loader explicitly rejects ripmapped tiles. The native loader documentation records its accepted encodings and limits. [r187 tile handling](https://github.com/mrdoob/three.js/blob/r187/examples/jsm/loaders/EXRLoader.js#L2402-L2403) · [Asset formats](packages/assets/README.md)
 - **XR hardware.** Record the headset, browser, negotiated features and per-eye result for controller tracking, depth and video layers. Existing simulated session fixtures remain reproducible in Chromium.
@@ -2819,6 +2845,8 @@ gets read as history and never actioned. None is urgent; none blocks anything.
       pre-1.0 PDF.
 
 ## Done
+
+- 2026-12-01 — Rendered sub-binary16 radiance differences and regional updates from RGBA32F textures on WebGL 2 and WebGPU, including a WebGPU device without float32 filtering.
 
 - 2026-11-29: Completed mixed glTF UV selection, including native WebGL/WebGPU rendering, Draco attributes and textured GLB reimport.
 

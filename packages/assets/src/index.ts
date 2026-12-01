@@ -197,6 +197,7 @@ export type { ImageDimensions } from "./image-probe.js";
 export {
   createRhinoLoader,
   type RhinoAsset,
+  type RhinoLight,
   type RhinoObject,
   type RhinoPrimitive,
 } from "./rhino.js";
@@ -220,6 +221,7 @@ export {
 } from "./xyz.js";
 export {
   createImageLutLoader,
+  parseImageLut,
   type ImageLutSource,
   type ImageLutOptions,
 } from "./image-lut.js";
@@ -236,6 +238,15 @@ export {
 } from "./draco.js";
 export { createStlLoader } from "./stl.js";
 export type { StlAsset, StlLoaderOptions, StlSolid } from "./stl.js";
+export type {
+  ThreeMfFunctionElement,
+  ThreeMfImplicitFunction,
+} from "./three-mf-implicit.js";
+export type { ThreeMfLattice } from "./three-mf-lattice.js";
+export type {
+  ThreeMfExtension,
+  ThreeMfExtensionContext,
+} from "./three-mf-extension.js";
 export {
   createThreeMfLoader,
   type ThreeMfAsset,
@@ -265,7 +276,12 @@ export type {
   VoxLoaderOptions,
   VoxVolume,
 } from "./vox.js";
-export { createMtlLoader, type MtlMaterial, type MtlTexture } from "./mtl.js";
+export {
+  createMtlLoader,
+  type MtlLoaderOptions,
+  type MtlMaterial,
+  type MtlTexture,
+} from "./mtl.js";
 export { assetDirectory, resolveAssetUri } from "./asset-uri.js";
 export { createObjLoader } from "./obj.js";
 export type {
@@ -278,6 +294,7 @@ export type {
 export { createExrLoader, exportExr } from "./exr.js";
 export type {
   ExrImage,
+  ExrLoader,
   ExrLoaderOptions,
   ExrExportOptions,
   ExrWindow,
@@ -302,8 +319,21 @@ export {
 
 export { createSpzLoader, type SpzAsset, type SpzOptions } from "./spz.js";
 export { createPvrLoader, type PvrMip, type PvrTexture } from "./pvr.js";
-export { createKtx1TextureLoader, type Ktx1TextureOptions } from "./ktx1.js";
-export { createDdsTextureLoader, type DdsTextureOptions } from "./dds.js";
+export type {
+  BlockTextureAsset,
+  BlockTextureFileOptions,
+} from "./legacy-block-loader.js";
+export {
+  createKtx1BlockLoader,
+  type Ktx1BlockAsset,
+  createKtx1TextureLoader,
+  type Ktx1TextureOptions,
+} from "./ktx1.js";
+export {
+  createDdsBlockLoader,
+  createDdsTextureLoader,
+  type DdsTextureOptions,
+} from "./dds.js";
 export { createTiffTextureLoader, type TiffTextureOptions } from "./tiff.js";
 export { createTgaTextureLoader, type TgaTextureOptions } from "./tga.js";
 export {
@@ -315,6 +345,7 @@ export type { PlyAsset, PlyLoaderOptions, PlyPropertyArray } from "./ply.js";
 export {
   createRgbeLoader,
   type RgbeAsset,
+  type RgbeLoader,
   type RgbeLoaderOptions,
 } from "./rgbe.js";
 export {
@@ -325,6 +356,8 @@ export {
 } from "./equirectangular.js";
 export {
   createCubeLutLoader,
+  parseCubeLut,
+  parse3dlLut,
   create3dlLutLoader,
   sampleCubeLut,
   cubeLutTextureSource,
@@ -359,6 +392,7 @@ export {
 
 export {
   sliceNrrdAnatomical,
+  sliceNrrdDisplay,
   type NrrdAnatomicalPlane,
 } from "./nrrd-anatomical.js";
 export {
@@ -397,6 +431,7 @@ export { createKsplatLoader, type KsplatAsset } from "./ksplat.js";
 export {
   createColladaMeshLoader,
   createColladaSceneLoader,
+  type ColladaDocumentLoader,
   type ColladaMeshDraw,
 } from "./collada-mesh.js";
 export type {
@@ -429,6 +464,8 @@ export type {
 export {
   createUltraHdrLoader,
   type UltraHdrImage,
+  type UltraHdrFloatImage,
+  type UltraHdrLoader,
   type UltraHdrLoaderOptions,
 } from "./ultra-hdr.js";
 
@@ -454,8 +491,11 @@ export {
   type VrmlAsset,
   type VrmlSceneNode,
   type VrmlTransform,
+  type VrmlCamera,
+  type VrmlWorldInfo,
   type VrmlAppearance,
 } from "./vrml.js";
+export type { VrmlBackgroundLayer } from "./vrml-background.js";
 export type { VrmlPixelImage } from "./vrml-pixels.js";
 export type { VrmlGeometry } from "./vrml-geometry.js";
 

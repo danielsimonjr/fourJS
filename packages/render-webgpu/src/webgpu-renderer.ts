@@ -1,3 +1,8 @@
+import {
+  createCountedComputeKernel,
+  type CountedComputeKernel,
+  type CountedComputeKernelOptions,
+} from "./counted-compute-kernel.js";
 import { getSceneBackgroundColor, countDraw } from "@fourjs/render";
 import type { ShadowMapCapture } from "@fourjs/render";
 import { materialBlend } from "./wgpu-pipeline-cache.js";
@@ -163,6 +168,7 @@ import {
   type RenderItem,
   type RenderStatistics,
   type Renderer,
+  beginShaderDrawUpdates,
   type RendererCapabilities,
   type RendererEventMap,
   type RendererOptions,
@@ -243,6 +249,10 @@ import {
   type ComputePassDescriptor,
   type WgpuComputeBuffer,
 } from "./wgpu-compute.js";
+import type {
+  ComputeReadbackOptions,
+  WgpuReadbackBuffer,
+} from "./wgpu-readback-buffer.js";
 import {
   PARTICLE_MODEL_OFFSET,
   PARTICLE_PROJECTION_OFFSET,
@@ -265,6 +275,10 @@ import {
   WgpuPipelineMemo,
   createPipelineRequest,
 } from "./wgpu-pipeline-memo.js";
+import {
+  type WgpuStorageTexture,
+  type StorageTextureOptions,
+} from "./wgpu-storage-texture.js";
 import { readTexturePixels, readbackBytesPerRow } from "./wgpu-readback.js";
 import {
   RENDER_TARGET_COLOR_FORMAT,
@@ -941,6 +955,7 @@ export class WebgpuRenderer implements Renderer {
    * and disposal.
    */
   #compute: WgpuComputeCache | null = null;
+  #readableStorageTextures = false;
 
   /**
    * §36 GPU particle simulations by emitting-node id (R-31 wiring,
@@ -1149,6 +1164,11 @@ export class WebgpuRenderer implements Renderer {
 
   readonly #rect: PixelRect = { x: 0, y: 0, width: 0, height: 0 };
 
+  /** Whether a live device enabled the named WebGPU feature when it was requested. */
+  hasDeviceFeature(name: string): boolean {
+    return !this.#deviceLost && (this.#device?.features?.has(name) ?? false);
+  }
+
   /** What this backend can do (§62), read off the device at initialization. */
   get capabilities(): RendererCapabilities {
     return this.#capabilities;
@@ -1221,12 +1241,20 @@ export class WebgpuRenderer implements Renderer {
       );
     }
 
+    this.#readableStorageTextures =
+      gpu.wgslLanguageFeatures?.has(
+        "readonly_and_readwrite_storage_textures",
+      ) === true;
     const timestampQueries = adapter.features?.has("timestamp-query") === true;
     const requiredFeatures = timestampQueries ? ["timestamp-query"] : [];
     for (const feature of [
+      "clip-distances",
+      "subgroups",
       "texture-compression-bc",
       "texture-compression-etc2",
       "texture-compression-astc",
+      "texture-formats-tier2",
+      "float32-filterable",
     ]) {
       if (adapter.features?.has(feature)) requiredFeatures.push(feature);
     }
@@ -1819,7 +1847,10 @@ export class WebgpuRenderer implements Renderer {
     // WebGPU's initial value is 0, so a clipless frame issues none at all.
     let stencilReference = 0;
 
+    const shaderUpdates = beginShaderDrawUpdates(this, root);
+    let shaderViewIndex = -1;
     for (const view of views) {
+      shaderViewIndex++;
       alphaToCoverage = false;
       resolveRect(view, surfaceWidth, surfaceHeight, this.#rect);
       const rect = this.#rect;
@@ -2176,7 +2207,14 @@ export class WebgpuRenderer implements Renderer {
           state.eyeX = viewEye[12];
           state.eyeY = viewEye[13];
           state.eyeZ = viewEye[14];
-          stencilReference = nodeFrame.draw(pass, item, state);
+          const afterDraw = shaderUpdates?.beforeDraw(
+            item,
+            view,
+            shaderViewIndex,
+            viewScissor,
+            this.#reversedDepth ? "reversed-zero-to-one" : "zero-to-one",
+          );
+          stencilReference = nodeFrame.draw(pass, item, state, afterDraw);
           continue;
         }
         if (!maskPass && item.kind === "particles") {
@@ -3196,6 +3234,7 @@ export class WebgpuRenderer implements Renderer {
         pass.rect,
         destination?.height ?? Math.round(this.#height * this.#resolution),
         destination?.width ?? Math.round(this.#width * this.#resolution),
+        pass,
       );
       return;
     }
@@ -3488,6 +3527,59 @@ export class WebgpuRenderer implements Renderer {
     return pixels;
   }
 
+  /** Creates a reusable compute kernel with automatic bounds checks and flattened global invocation indices. */
+  createCountedComputeKernel(
+    options: CountedComputeKernelOptions,
+  ): CountedComputeKernel {
+    return createCountedComputeKernel(
+      () => this.#computeDevice("createCountedComputeKernel"),
+      this,
+      options,
+    );
+  }
+
+  /** Creates a device-local storage image for compute passes and material texture slots. */
+  createStorageTexture(options: StorageTextureOptions): WgpuStorageTexture {
+    const device = this.#computeDevice("createStorageTexture");
+    this.#compute ??= new WgpuComputeCache(device);
+    return this.#compute.createStorageTexture(
+      options,
+      this.#readableStorageTextures,
+    );
+  }
+
+  /** Copies a storage image's XY slice to tightly packed bytes in texture-coordinate order. */
+  async readStorageTexture(
+    texture: WgpuStorageTexture,
+    slice = 0,
+    mipLevel = 0,
+  ): Promise<ArrayBuffer> {
+    const device = this.#computeDevice("readStorageTexture");
+    const allocation = texture.allocation(device);
+    texture.assertMipLevel(mipLevel);
+    if (
+      !Number.isSafeInteger(slice) ||
+      slice < 0 ||
+      slice >= Math.max(1, texture.depth >> mipLevel)
+    )
+      throw new RangeError("Storage texture slice is out of range.");
+    const pixels = await readTexturePixels(
+      device,
+      allocation,
+      Math.max(1, texture.width >> mipLevel),
+      Math.max(1, texture.height >> mipLevel),
+      undefined,
+      false,
+      { layer: slice, mipLevel, format: texture.format },
+    );
+    if (!pixels)
+      throw new FourError(
+        "UNSUPPORTED_GPU_FEATURE",
+        "This device does not support storage texture readback.",
+      );
+    return pixels;
+  }
+
   /**
    * Allocates one §82 storage buffer (WP-R1.8, `wgpu-compute.ts`) — the
    * application owns it and owes its `dispose()` (§83).
@@ -3561,9 +3653,14 @@ export class WebgpuRenderer implements Renderer {
    * does nothing, the pipeline cache's recorded reading of the error model.
    */
   compute(pass: ComputePassDescriptor): void {
+    this.computeBatch([pass]);
+  }
+
+  /** Submits the kernels in order. Later dispatches see earlier storage writes. */
+  computeBatch(passes: readonly ComputePassDescriptor[]): void {
     const device = this.#computeDevice("compute");
     this.#compute ??= new WgpuComputeCache(device);
-    if (!this.#compute.dispatch(pass)) {
+    if (!this.#compute.dispatchBatch(passes)) {
       throw new FourError(
         "UNSUPPORTED_GPU_FEATURE",
         "This device surface does not implement the §82 compute entry " +
@@ -3573,17 +3670,50 @@ export class WebgpuRenderer implements Renderer {
     }
   }
 
+  /** Precompiles compute kernels without submitting work. Progress counts completed descriptors, including cached kernels. */
+  async prepareCompute(
+    passes: readonly ComputePassDescriptor[],
+    onProgress?: (completed: number, total: number) => void,
+  ): Promise<void> {
+    const device = this.#computeDevice("prepareCompute");
+    const cache = (this.#compute ??= new WgpuComputeCache(device));
+    // Limit simultaneous driver requests for long lists.
+    const descriptors = [...passes];
+    const concurrency = 8;
+    let completed = 0;
+    for (let start = 0; start < descriptors.length; start += concurrency) {
+      const results = await Promise.allSettled(
+        descriptors.slice(start, start + concurrency).map(async (pass) => {
+          await cache.prepare(pass);
+          onProgress?.(++completed, descriptors.length);
+        }),
+      );
+      for (const result of results)
+        if (result.status === "rejected") throw result.reason;
+    }
+  }
+
+  /** Creates reusable staging capacity; call release() after consuming each mapped result. */
+  createReadbackBuffer(byteLength: number): WgpuReadbackBuffer {
+    const device = this.#computeDevice("createReadbackBuffer");
+    this.#compute ??= new WgpuComputeCache(device);
+    return this.#compute.createReadbackBuffer(byteLength);
+  }
+
   /**
-   * Reads a compute buffer back as a tightly packed `ArrayBuffer` (§82) —
+   * Reads a four-byte-aligned range of a compute buffer, or the entire allocation by default (§82) —
    * `copyBufferToBuffer` + `mapAsync`, `readPixels`' honestly-asynchronous
    * contract for a buffer: rejects rather than skips, with the same codes
    * (`INVALID_APPLICATION_STATE` for a disposed renderer, one never
    * initialized, or a disposed buffer; `DEVICE_LOST` while lost;
    * `UNSUPPORTED_GPU_FEATURE` on a device surface without the entry points).
    */
-  async readComputeBuffer(buffer: WgpuComputeBuffer): Promise<ArrayBuffer> {
+  async readComputeBuffer(
+    buffer: WgpuComputeBuffer,
+    options?: ComputeReadbackOptions,
+  ): Promise<ArrayBuffer> {
     const device = this.#computeDevice("readComputeBuffer");
-    const bytes = await readComputeBufferBytes(device, buffer);
+    const bytes = await readComputeBufferBytes(device, buffer, options);
     if (bytes === null) {
       throw new FourError(
         "UNSUPPORTED_GPU_FEATURE",

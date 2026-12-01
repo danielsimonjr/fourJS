@@ -99,11 +99,8 @@ export class FlyControls extends EventEmitter<{ change: void }> {
     };
     const cancel = () => {
       this.#drags.clear();
-      this.#values.KeyS =
-        this.#values.KeyW =
-        this.#values.ArrowDown =
-        this.#values.ArrowLeft =
-          0;
+      if (this.dragToLook) this.#values.ArrowDown = this.#values.ArrowLeft = 0;
+      else this.#values.KeyS = this.#values.KeyW = 0;
     };
     const move = (e: FlightPointer) => {
       if (!this.enabled || (this.dragToLook && !this.#drags.has(e.pointerId)))

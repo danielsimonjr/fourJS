@@ -1,3 +1,7 @@
+import {
+  orderedLocalColor,
+  referenceLocalColor,
+} from "./ordered-shader-locals.mjs";
 import { planeGeometry } from "@fourjs/geometry";
 import { NodeMaterialBuilder } from "@fourjs/materials";
 import { Mesh, RenderTarget } from "@fourjs/render";
@@ -18,7 +22,7 @@ import {
 import * as T from "three/webgpu";
 import { Discard, Fn, uniform, uv, vec4 } from "three/tsl";
 
-async function probe(gpu: boolean) {
+async function probe(gpu: boolean, flow?: "functions" | "constructors") {
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const native = gpu ? new WebgpuRenderer() : new WebglRenderer();
@@ -31,11 +35,14 @@ async function probe(gpu: boolean) {
   const geometry = planeGeometry({ width: 2, height: 2 });
   const front = new NodeMaterialBuilder(),
     back = new NodeMaterialBuilder();
-  front.output.coverage = front
-    .uv()
-    .swizzle("x")
-    .compare(">=", front.uniform("cutoff", "float"));
-  front.output.color = front.vec4(1, 0, 0, 1);
+  if (flow) front.output.color = orderedLocalColor(front);
+  else {
+    front.output.coverage = front
+      .uv()
+      .swizzle("x")
+      .compare(">=", front.uniform("cutoff", "float"));
+    front.output.color = front.vec4(1, 0, 0, 1);
+  }
   back.output.color = back.vec4(0, 0, 1, 1);
   const a = front.build(),
     b = back.build({ transparent: true });
@@ -59,10 +66,12 @@ async function probe(gpu: boolean) {
     ra = new T.MeshBasicNodeMaterial(),
     rb = new T.MeshBasicNodeMaterial({ transparent: true });
   const cutoff = uniform(0);
-  ra.fragmentNode = Fn(() => {
-    Discard(uv().x.lessThan(cutoff));
-    return vec4(1, 0, 0, 1);
-  })();
+  ra.fragmentNode = flow
+    ? referenceLocalColor(cutoff, flow === "constructors")
+    : Fn(() => {
+        Discard(uv().x.lessThan(cutoff));
+        return vec4(1, 0, 0, 1);
+      })();
   rb.fragmentNode = vec4(0, 0, 1, 1);
   const rs = new T.Scene(),
     rc = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);

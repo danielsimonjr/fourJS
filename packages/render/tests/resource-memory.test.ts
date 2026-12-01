@@ -12,6 +12,7 @@ import { CanvasTexture } from "../src/raster.js";
 import { RenderTarget } from "../src/render-target.js";
 import {
   liveRenderTargetCount,
+  renderTargetMemoryBytes,
   liveTextureCount,
   textureMemoryBytes,
 } from "../src/resource-memory.js";
@@ -129,14 +130,18 @@ describe("§83 texture and render-target resource accounting (A-5)", () => {
 
   it("counts targets separately but reports their bytes together", () => {
     const bytes = textureMemoryBytes();
+    const attachmentBytes = renderTargetMemoryBytes();
     const textures = liveTextureCount();
     const targets = liveRenderTargetCount();
 
     const target = new RenderTarget({ width: 8, height: 8, depth: false });
 
     expect(textureMemoryBytes() - bytes).toBe(target.byteLength);
+    expect(renderTargetMemoryBytes() - attachmentBytes).toBe(target.byteLength);
     expect(liveTextureCount()).toBe(textures);
     expect(liveRenderTargetCount() - targets).toBe(1);
+    target.dispose();
+    expect(renderTargetMemoryBytes()).toBe(attachmentBytes);
   });
 
   it("follows a resize by the difference", () => {

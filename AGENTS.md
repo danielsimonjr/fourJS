@@ -18,10 +18,11 @@ adapters. The soft-body package simulates ropes, cloth and pressure bodies. WebG
 WebGPU, Canvas2D and SVG have native renderer implementations.
 
 Package coverage gates enforce at least 95% for lines, statements, functions and branches.
-Cross-package and determinism suites live in `tests/integration/` and `tests/determinism/`,
-Playwright gates in `tests/browser/`, pixel goldens in `tests/visual/`, examples in
-`examples/`, and performance records in `benchmarks/`. See
-[`docs/Architecture/OVERVIEW.md`](docs/Architecture/OVERVIEW.md) for the package graph.
+Run `bun run test` for the current package test results. The [test suite inventory](tests/README.md)
+lists cross-package, determinism, browser and visual suites. The [example catalog](examples/README.md)
+lists runnable sites with build commands. Run `node tools/check-docs.mjs` to verify the package,
+suite and example counts against this checkout. The [architecture overview](docs/Architecture/OVERVIEW.md)
+maps the packages, and [benchmarks](benchmarks/) record performance measurements.
 
 Common Bun scripts include `build`, `test`, `test:suites`, `test:browser`, `lint`,
 `coverage`, `docs`, `graph`, `check-spec` and `size`.
@@ -442,8 +443,8 @@ concrete backend; `four` aggregates everything.
 
 ## 8. Rules and guardrails for agents
 
-1. **Don't fabricate tooling.** There is no build/lint/test today. If asked to "run the
-   tests", explain the repo state instead of inventing commands.
+1. **Use the repository tooling.** The root `package.json` lists the current Bun commands
+   for builds, linting and tests. Run the applicable checks and report their results.
 2. **`SPECIFICATION.md` is the working reference; the PDF is the unmodified original.** The
    Markdown was corrected and then revised by owner decision (see the amendments table) —
    don't edit the PDF, and don't reintroduce its dual numbering. Substantive spec changes

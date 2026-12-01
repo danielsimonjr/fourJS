@@ -28,7 +28,7 @@ export interface TdsMaterial {
   wireWidth: number;
   maps: Partial<Record<"diffuse" | "opacity" | "bump" | "specular", TdsMap>>;
 }
-/** Geometry vertices are stored in file space. The 12-value local frame is metadata. */
+/** Geometry vertices are stored in file space. The 12-value local frame places the editable mesh origin. */
 export interface TdsMesh {
   name: string;
   mode: "triangles";
@@ -142,13 +142,14 @@ function texture(parent: Chunk): TdsMap {
   return m;
 }
 function material(parent: Chunk): TdsMaterial {
+  const highlight = linearMeshChannel(0x11 / 255);
   const m: TdsMaterial = {
     name: "",
     diffuse: [1, 1, 1],
     ambient: [0, 0, 0],
-    specular: [0, 0, 0],
+    specular: [highlight, highlight, highlight],
     opacity: 1,
-    shininess: 0,
+    shininess: 30,
     doubleSided: false,
     additive: false,
     wireframe: false,
@@ -185,7 +186,7 @@ function material(parent: Chunk): TdsMaterial {
         m.wireframe = true;
         break;
       case 0xa087:
-        m.wireWidth = c.float();
+        m.wireWidth = c.end - c.pos === 1 ? c.u8() : c.float();
         break;
       case 0xa200:
         m.maps.diffuse = texture(c);
@@ -265,43 +266,49 @@ function mesh(parent: Chunk, name: string, budget: ModelBudget): TdsMesh {
 /** Loads static triangle meshes, material groups and texture references from binary 3D Studio files. */
 export function createTdsLoader(
   options: MeshLoaderOptions = {},
-): AssetLoader<TdsAsset> {
+): AssetLoader<TdsAsset> & { parse(bytes: ArrayBuffer): TdsAsset } {
   const limits = meshLoaderSettings(options, "3DS");
-  return {
-    name: "3ds",
-    async load(response) {
-      const bytes = await readBoundedBytes(response, limits.maximumBytes, () =>
-        invalid("3DS exceeds maximumBytes."),
-      );
-
-      const file = new Chunk(new DataView(bytes), 0, bytes.byteLength, 0);
-      const budget = new ModelBudget(limits.maximumDecodedBytes, "3ds");
-      const asset: TdsAsset = { meshes: [], materials: [], masterScale: 1 };
-      const [root] = file.children();
-      if (
-        !root ||
-        ![0x4d4d, 0x3daa, 0xc23d].includes(root.id) ||
-        root.end !== bytes.byteLength
-      )
-        invalid("Invalid 3DS root.");
-      for (const block of root.children()) {
-        if (block.id !== 0x3d3d) continue;
-        for (const entry of block.children()) {
-          if (entry.id === 0x0100) asset.masterScale = entry.float();
-          else if (entry.id === 0xafff) {
-            budget.take(128);
-            asset.materials.push(material(entry));
-          } else if (entry.id === 0x4000) {
-            const name = entry.string();
-            for (const object of entry.children())
-              if (object.id === 0x4100) {
-                budget.take(64);
-                asset.meshes.push(mesh(object, name, budget));
-              }
-          }
+  function parse(bytes: ArrayBuffer): TdsAsset {
+    if (bytes.byteLength > limits.maximumBytes)
+      invalid("3DS exceeds maximumBytes.");
+    const file = new Chunk(new DataView(bytes), 0, bytes.byteLength, 0);
+    const budget = new ModelBudget(limits.maximumDecodedBytes, "3ds");
+    const asset: TdsAsset = { meshes: [], materials: [], masterScale: 1 };
+    const [root] = file.children();
+    if (
+      !root ||
+      ![0x4d4d, 0x3daa, 0xc23d].includes(root.id) ||
+      root.end !== bytes.byteLength
+    )
+      invalid("Invalid 3DS root.");
+    for (const block of root.children()) {
+      if (block.id !== 0x3d3d) continue;
+      for (const entry of block.children()) {
+        if (entry.id === 0x0100) asset.masterScale = entry.float();
+        else if (entry.id === 0xafff) {
+          budget.take(128);
+          asset.materials.push(material(entry));
+        } else if (entry.id === 0x4000) {
+          const name = entry.string();
+          for (const object of entry.children())
+            if (object.id === 0x4100) {
+              budget.take(64);
+              asset.meshes.push(mesh(object, name, budget));
+            }
         }
       }
-      return asset;
+    }
+    return asset;
+  }
+  return {
+    name: "3ds",
+    parse,
+    async load(response) {
+      return parse(
+        await readBoundedBytes(response, limits.maximumBytes, () =>
+          invalid("3DS exceeds maximumBytes."),
+        ),
+      );
     },
   };
 }

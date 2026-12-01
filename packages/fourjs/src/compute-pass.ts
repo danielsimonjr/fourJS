@@ -49,14 +49,10 @@
  * creator.
  */
 
-import type {
-  ComputeBinding,
-  ComputeBuffer,
-  ComputePassDescriptor,
-} from "@fourjs/render";
+import type { ComputePassDescriptor, ComputeWorkgroups } from "@fourjs/render";
 
 /** One `bindings` entry, either spelling: a bare buffer or a record. */
-export type ComputePassBindingEntry = ComputeBuffer | ComputeBinding;
+export type ComputePassBindingEntry = ComputePassDescriptor["bindings"][number];
 
 /**
  * §82's `bindings`, in either spelling: a named map whose key insertion
@@ -74,8 +70,8 @@ export interface ComputePassOptions {
   readonly shader: string;
   /** The kernel's entry point; the backend's default when omitted. */
   readonly entryPoint?: string;
-  /** Workgroup counts along x, y, z — §82's `workgroups: [1024, 1, 1]`. */
-  readonly workgroups: readonly [number, number, number];
+  /** Three direct counts, or a GPU buffer and optional byte offset holding those counts. */
+  readonly workgroups: ComputeWorkgroups;
   /** The storage buffers; omitted means a binding-less kernel. */
   readonly bindings?: ComputePassBindings;
 }
@@ -109,7 +105,7 @@ export class ComputePass implements ComputePassDescriptor {
   readonly entryPoint?: string;
 
   /** The workgroup grid, copied and frozen at construction. */
-  readonly workgroups: readonly [number, number, number];
+  readonly workgroups: ComputeWorkgroups;
 
   /**
    * The resolved **ordered** bindings — the descriptor's shape, frozen. For
@@ -130,11 +126,11 @@ export class ComputePass implements ComputePassDescriptor {
     this.label = options.label;
     this.shader = options.shader;
     this.entryPoint = options.entryPoint;
-    this.workgroups = Object.freeze<[number, number, number]>([
-      options.workgroups[0],
-      options.workgroups[1],
-      options.workgroups[2],
-    ]);
+    const grid = options.workgroups;
+    this.workgroups =
+      "buffer" in grid
+        ? Object.freeze({ ...grid })
+        : Object.freeze([...grid] as const);
 
     const bindings = options.bindings ?? [];
     if (isOrderedBindings(bindings)) {

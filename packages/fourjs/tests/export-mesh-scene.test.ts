@@ -34,6 +34,8 @@ import { materialTextureWriter } from "../src/glb-material-textures.js";
 import { expect, it, vi } from "vitest";
 import {
   exportMeshSceneGlb,
+  exportMeshSceneGlbAsync,
+  exportMeshSceneGltfAsync,
   exportMeshSceneGltf,
 } from "../src/export-mesh-scene.js";
 
@@ -80,6 +82,84 @@ it("observes the same preparation and completion lifecycle as registered r187 pl
     }),
   ).toThrow("prepare");
   expect(afterExport).not.toHaveBeenCalled();
+});
+
+it("waits for material writers once per exported resource and propagates hook failures", async () => {
+  const geometry = new BufferGeometry({ positions: new Float32Array(9) });
+  const material = new StandardMaterial();
+  const root = new Group();
+  root.add(new Mesh(geometry, material), new Mesh(geometry, material));
+  const events: string[] = [];
+  const options = {
+    materials: true,
+    beforeExport: async () => {
+      await Promise.resolve();
+      events.push("before");
+    },
+    materialExtensionWriters: new Map<
+      string,
+      () => Promise<{ value: number } | undefined>
+    >([
+      [
+        "VENDOR_resource",
+        async () => {
+          await Promise.resolve();
+          events.push("material");
+          return { value: 23 };
+        },
+      ],
+      ["VENDOR_missing", () => Promise.resolve(undefined)],
+    ]),
+    afterExport: async () => {
+      await Promise.resolve();
+      events.push("after");
+    },
+  };
+  const json = JSON.parse(await exportMeshSceneGltfAsync(root, options));
+  expect(events).toEqual(["before", "material", "after"]);
+  expect(json.materials[0].extensions).toEqual({
+    VENDOR_resource: { value: 23 },
+  });
+  expect(json.extensionsUsed).toEqual(["VENDOR_resource"]);
+  expect(json.buffers[0].uri).toMatch(/^data:/);
+  const binary = await exportMeshSceneGlbAsync(root, options);
+  expect(new DataView(binary).getUint32(8, true)).toBe(binary.byteLength);
+  const afterExport = vi.fn();
+  await expect(
+    exportMeshSceneGlbAsync(root, {
+      ...options,
+      afterExport,
+      materialExtensionWriters: new Map([
+        ["VENDOR_bad", () => Promise.reject(new Error("read failed"))],
+      ]),
+    }),
+  ).rejects.toThrow("read failed");
+  expect(afterExport).not.toHaveBeenCalled();
+  expect(await exportMeshSceneGlbAsync(root)).toEqual(exportMeshSceneGlb(root));
+  geometry.dispose();
+  material.dispose();
+});
+
+it("bounds each encoded glTF image axis and preserves uncapped source dimensions", () => {
+  const texture = new Texture({
+    width: 2,
+    height: 6,
+    data: new Uint8Array(48),
+    colorSpace: "srgb",
+  });
+  const material = new StandardMaterial({ map: texture, emissiveMap: texture });
+  const images = materialTextureWriter(undefined, undefined, 3)(material);
+  expect(images.baseColorTexture?.image).toMatchObject({ width: 2, height: 3 });
+  expect(images.emissiveTexture?.image).toBe(images.baseColorTexture?.image);
+  expect(
+    materialTextureWriter()(material).baseColorTexture?.image,
+  ).toMatchObject({ width: 2, height: 6 });
+  for (const limit of [0, -1, 1.5, NaN])
+    expect(() =>
+      exportMeshSceneGlb(new Group(), { maxTextureSize: limit }),
+    ).toThrow(/maxTextureSize/);
+  material.dispose();
+  texture.dispose();
 });
 
 it("exports per-node morph weights and excludes skinned bind poses", () => {

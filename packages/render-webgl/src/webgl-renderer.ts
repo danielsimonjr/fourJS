@@ -90,6 +90,7 @@ import {
   type RenderItemKind,
   type RenderStatistics,
   type Renderer,
+  beginShaderDrawUpdates,
   type RendererCapabilities,
   type ScissorRect,
   type SceneLights,
@@ -215,6 +216,8 @@ type RenderTargetArgument = NonNullable<Parameters<Renderer["render"]>[3]>;
 
 /** A framebuffer borrowed from the host, including a WebXR compositor layer. The host owns its attachments. */
 export interface WebglFramebufferSurface {
+  /** Stereo shader for an OVR layered output whose two views share the unlit draw list. */
+  readonly stereoProgram?: UnlitProgram;
   /** Native framebuffer handle supplied by the host. */
   readonly framebuffer: object;
   /** Attachment width in physical pixels. */
@@ -1998,7 +2001,9 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     // them, and the narrowing has to happen somewhere. Skipping the frame is
     // the right behaviour if the invariant is ever broken: §61 forbids
     // throwing here.
-    const program = this.#program;
+    const program =
+      (target as WebglFramebufferSurface | undefined)?.stereoProgram ??
+      this.#program;
     const spriteProgram = this.#spriteProgram;
     const litProgram = this.#litProgram;
     const geometries = this.#geometries;
@@ -2379,7 +2384,10 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
       const reversed = this.reversedDepthBuffer;
       setClipControl(this.#clipControl, true);
       state.reversed = reversed;
+      const shaderUpdates = beginShaderDrawUpdates(this, root);
+      let shaderViewIndex = -1;
       for (const view of views) {
+        shaderViewIndex++;
         setAlphaCoverage(gl, state, false);
         // §60's per-view stamp (RFC 0001): one increment per view, so each
         // node program uploads its view state once per view however many
@@ -2766,6 +2774,13 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
             if (nodeProgram === null) {
               continue;
             }
+            const afterDraw = shaderUpdates?.beforeDraw(
+              item,
+              view,
+              shaderViewIndex,
+              viewScissor,
+              reversed ? "reversed-zero-to-one" : "negative-one-to-one",
+            );
             const samplers = nodeProgram.textures;
             // A first texture upload binds on the current unit. Preserve the frame shadow map on unit 1.
             if (shadowBound && samplers.length && !mapUnitActive) {
@@ -2846,6 +2861,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               );
             }
             nodeProgram.releaseLayeredTextures();
+            if (instances > 0) afterDraw?.();
             continue;
           }
 
@@ -4541,8 +4557,16 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     const statistics = this.statistics;
     let unitsBound = 0;
 
+    let attachments: { resolve(): void; dispose(): void } | undefined;
     try {
-      if (destinationRecord !== null) {
+      if (pass.attachments || effect.graph.attachments) {
+        attachments = nodePrograms.bindAttachments?.(
+          pass,
+          destinationRecord,
+          renderTargets,
+        );
+        if (!attachments) return;
+      } else if (destinationRecord !== null) {
         gl.bindFramebuffer(
           GL.FRAMEBUFFER,
           destinationRecord.multisample?.framebuffer ??
@@ -4569,10 +4593,12 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
       gl.bindVertexArray(null);
       gl.drawArrays(GL.TRIANGLES, 0, EFFECT_VERTEX_COUNT);
       destinationRecord?.multisample?.resolve();
+      attachments?.resolve();
       if (statistics !== null) {
         countDraw(statistics, true, EFFECT_VERTEX_COUNT);
       }
     } finally {
+      attachments?.dispose();
       restoreGlState(gl, state);
       for (let unit = unitsBound - 1; unit >= 0; unit -= 1) {
         gl.activeTexture(GL.TEXTURE0 + program.unitBase + unit);

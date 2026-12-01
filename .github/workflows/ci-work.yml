@@ -1,0 +1,415 @@
+name: CI verification work
+
+on:
+  workflow_call:
+    inputs:
+      release_verification:
+        description: Return verified job outputs and check whether a main push has been superseded.
+        type: boolean
+        default: false
+    outputs:
+      verified:
+        description: All build, unit, and browser jobs passed.
+        value: >-
+          ${{ jobs.checks.outputs.verified == 'true' &&
+          jobs.runtime.outputs.verified_1 == 'true' && jobs.runtime.outputs.verified_2 == 'true' }}
+      superseded:
+        description: True only when a successful lookup identifies a newer main tip.
+        value: >-
+          ${{ jobs.checks.outputs.superseded == 'true' ||
+          jobs.runtime.outputs.superseded_1 == 'true' || jobs.runtime.outputs.superseded_2 == 'true' }}
+      scope:
+        description: Result of the prose classification job.
+        value: ${{ jobs.scope.result }}
+      prose:
+        description: Whether this exact PR qualifies for the prose-only route.
+        value: ${{ jobs.scope.outputs.prose }}
+      results:
+        description: Results of the static and runtime groups in gate order.
+        value: ${{ format('{0},{1}', jobs.checks.result, jobs.runtime.result) }}
+
+permissions:
+  contents: read
+
+jobs:
+  scope:
+    name: Identify prose-only parity updates
+    # Queue full verification immediately for implementation and dependency branches.
+    # Dependabot appends a changing hash to Bun group refs. Match its own PR and
+    # group announcement as well, so unrelated branches retain content classification.
+    if: >-
+      github.event_name == 'pull_request' && !inputs.release_verification &&
+      github.event.pull_request.changed_files <= 8 &&
+      (contains(github.head_ref, 'ledger') ||
+      (!startsWith(github.head_ref, 'parity/') && !startsWith(github.head_ref, 'ci/') &&
+      !startsWith(github.head_ref, 'perf/') && !startsWith(github.head_ref, 'dependabot/github_actions/') &&
+      !(github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      ((startsWith(github.head_ref, 'dependabot/bun/dev-dependencies-') &&
+      startsWith(github.event.pull_request.body, 'Bumps the dev-dependencies group with ')) ||
+      (startsWith(github.head_ref, 'dependabot/bun/production-dependencies-') &&
+      startsWith(github.event.pull_request.body, 'Bumps the production-dependencies group with '))))))
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    outputs:
+      prose: ${{ steps.scope.outputs.prose }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - name: Classify the immutable merge and check ledger links
+        id: scope
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          files=$(node tools/ci/parity-ledgers.mjs)
+          if [[ -n "$files" ]]; then
+            echo "prose=true" >> "$GITHUB_OUTPUT"
+            echo "files=$files" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Set up Bun for prose checks
+        if: steps.scope.outputs.prose == 'true'
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+      - name: Verify ledger formatting and documentation
+        if: steps.scope.outputs.prose == 'true'
+        env:
+          FILES: ${{ steps.scope.outputs.files }}
+        run: |
+          bun install --frozen-lockfile
+          read -ra ledgers <<< "$FILES"
+          bunx --no-install prettier --check "${ledgers[@]}"
+          bun run check-docs
+          bun run check-spec
+
+  checks:
+    needs: scope
+    if: &full_suite always() && !cancelled() && needs.scope.outputs.prose != 'true'
+    outputs: &tip_outputs
+      verified: ${{ steps.tip.outputs.verified }}
+      superseded: ${{ steps.tip.outputs.superseded }}
+    name: Build and static checks
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      # A queued release runner may start minutes after the candidate check.
+      - &queued_release
+        name: Check queued release revision
+        id: queued
+        if: inputs.release_verification && github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHECK_ON_START: "true"
+          RELEASE_CHECK_SHARD: ""
+        run: &check_release_tip |
+          if [[ "$ALREADY_SUPERSEDED" == true ]]; then
+            echo "superseded${RELEASE_CHECK_SHARD:+_$RELEASE_CHECK_SHARD}=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [[ "$CHECK_ON_START" != true ]]; then
+            echo "verified${RELEASE_CHECK_SHARD:+_$RELEASE_CHECK_SHARD}=true" >> "$GITHUB_OUTPUT"
+          fi
+          if [[ "$GITHUB_EVENT_NAME" != push || "$GITHUB_REF" != refs/heads/main ]]; then exit 0; fi
+          if tip=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha') && [[ $tip =~ ^[0-9a-f]{40}$ ]]; then
+            if [[ $tip != "$GITHUB_SHA" ]]; then
+              echo "Skipping release queue for superseded commit $GITHUB_SHA (main is $tip)"
+              echo "superseded${RELEASE_CHECK_SHARD:+_$RELEASE_CHECK_SHARD}=true" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            echo "::warning::Could not determine the main tip; the release job will recheck before writing."
+          fi
+
+      - &checkout
+        if: &eligible steps.queued.outputs.superseded != 'true'
+        name: Checkout
+        uses: actions/checkout@v7
+
+      - &set_up_bun
+        if: *eligible
+        name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+
+      - &set_up_nodejs
+        if: *eligible
+        name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22.22"
+
+      - &install_dependencies
+        if: *eligible
+        name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      # Prettier still scans the entire checkout and hashes each file. A cache hit
+      # can reuse a file's prior successful check only when its contents match.
+      - name: Restore verified formatting entries
+        if: *eligible
+        id: format_cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/prettier-cache
+          key: prettier-v1-${{ runner.os }}-${{ hashFiles('bun.lock', '**/package.json', '**/.editorconfig', '**/.prettier*', '**/prettier.config.*') }}-${{ github.sha }}
+          restore-keys: |
+            prettier-v1-${{ runner.os }}-${{ hashFiles('bun.lock', '**/package.json', '**/.editorconfig', '**/.prettier*', '**/prettier.config.*') }}-
+
+      - name: Check formatting
+        if: *eligible
+        run: bun run format:check --cache --cache-strategy content --cache-location "$RUNNER_TEMP/prettier-cache"
+
+      # A maintainer may seed a cold cache by dispatching CI on main during a release backlog.
+      # PRs can consume that seed but never publish formatting verdicts to it.
+      - name: Save verified formatting entries
+        if: github.ref == 'refs/heads/main' && (inputs.release_verification || github.event_name == 'workflow_dispatch') && steps.queued.outputs.superseded != 'true' && steps.format_cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/prettier-cache
+          key: ${{ steps.format_cache.outputs.cache-primary-key }}
+
+      - name: Build
+        id: packages
+        if: *eligible
+        run: bun run build
+
+      - name: Typecheck examples
+        if: *eligible
+        run: bun run typecheck:examples
+
+      - name: Typecheck tests
+        if: *eligible
+        run: bun run typecheck:tests
+
+      - name: Typecheck benchmarks (host doubles against the renderer contracts)
+        if: *eligible
+        run: bun run typecheck:benchmarks
+
+      - name: Typecheck root config files
+        if: *eligible
+        run: bun run typecheck:config
+
+      - name: Typecheck under TypeScript 6 (isolated docs compiler cross-check)
+        if: *eligible
+        run: bun run typecheck:ts6
+
+      - name: Lint
+        if: *eligible
+        run: bun run lint
+
+      - name: Check release-name mapping and export preservation
+        if: *eligible
+        run: bun run publish-names:test
+
+      - name: Test CI and release routing
+        if: *eligible
+        run: node --test tools/release-workflows.test.mjs tools/ci/preview-merges.test.mjs tools/ci/browser-shard.test.mjs
+
+      - name: Check specification
+        if: *eligible
+        run: bun run check-spec
+
+      - name: Check documentation truth
+        if: *eligible
+        run: bun run check-docs
+
+      - name: Check compatibility tables
+        if: *eligible
+        run: bun run check-compat
+
+      - name: Check architecture invariants (dependency graph)
+        if: *eligible
+        run: |
+          bun run graph
+          bun run graph:check
+          bun run graph:duplicates
+          bun run graph:test
+
+      - name: Cross-package integration suites
+        if: *eligible
+        run: bun run test:suites tests/integration/
+
+      - name: Build API docs
+        if: *eligible
+        run: bun run docs
+
+      - name: Audit dependencies (visibility, high and above)
+        if: *eligible
+        run: bun audit --audit-level=high
+        continue-on-error: true
+
+      - name: Audit dependencies (gate, critical)
+        if: *eligible
+        run: bun audit --audit-level=critical
+
+      # Each partition keeps its package list, Vitest configuration and concurrency.
+      - name: Unit test coverage thresholds (1/2)
+        id: coverage_1
+        if: &package_tests ${{ !cancelled() && steps.queued.outputs.superseded != 'true' && steps.packages.outcome == 'success' }}
+        run: bun run coverage --shard=1/2
+
+      - name: Plain package tests (2/2)
+        id: plain_2
+        if: *package_tests
+        run: bun run test --shard=2/2
+
+      - name: Unit test coverage thresholds (2/2)
+        id: coverage_2
+        if: *package_tests
+        run: bun run coverage --shard=2/2
+
+      - name: Plain package tests (1/2)
+        id: plain_1
+        if: *package_tests
+        run: bun run test --shard=1/2
+
+      - name: Confirm required package checks
+        if: ${{ !cancelled() && steps.queued.outputs.superseded != 'true' }}
+        env:
+          COVERAGE_1: ${{ steps.coverage_1.outcome }}
+          COVERAGE_2: ${{ steps.coverage_2.outcome }}
+          PLAIN_1: ${{ steps.plain_1.outcome }}
+          PLAIN_2: ${{ steps.plain_2.outcome }}
+        run: |
+          if [[ "$COVERAGE_1 $COVERAGE_2 $PLAIN_1 $PLAIN_2" != 'success success success success' ]]; then
+            echo "::error::Incomplete package verification: coverage=$COVERAGE_1,$COVERAGE_2 plain=$PLAIN_1,$PLAIN_2"
+            exit 1
+          fi
+
+      - &release_verification
+        name: Record successful verification and check for a newer main push
+        id: tip
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ALREADY_SUPERSEDED: ${{ steps.queued.outputs.superseded }}
+        run: *check_release_tip
+
+  runtime:
+    needs: scope
+    if: *full_suite
+    env:
+      RELEASE_CHECK_SHARD: ${{ matrix.shard }}
+    # Matrix outputs have distinct keys so late shards cannot overwrite another shard's result.
+    outputs:
+      verified_1: ${{ steps.tip.outputs.verified_1 }}
+      verified_2: ${{ steps.tip.outputs.verified_2 }}
+      superseded_1: ${{ steps.tip.outputs.superseded_1 }}
+      superseded_2: ${{ steps.tip.outputs.superseded_2 }}
+    name: Runtime tests (${{ matrix.shard }}/2)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - *queued_release
+      - *checkout
+
+      - *set_up_bun
+
+      - *set_up_nodejs
+
+      - *install_dependencies
+
+      # Apt still resolves the complete Playwright dependency set on every run.
+      # Reuse package archives across shards; Ubuntu verifies package versions from its indexes.
+      - name: Prepare Playwright package cache
+        if: *eligible
+        id: apt
+        run: |
+          source /etc/os-release
+          echo "image=${VERSION_CODENAME}-${ImageVersion}" >> "$GITHUB_OUTPUT"
+          mkdir -p "$RUNNER_TEMP/playwright-apt"
+
+      - name: Restore Playwright package archives
+        if: *eligible
+        id: apt_cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/playwright-apt
+          key: playwright-apt-v1-${{ runner.arch }}-${{ steps.apt.outputs.image }}-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            playwright-apt-v1-${{ runner.arch }}-${{ steps.apt.outputs.image }}-
+            playwright-fonts-v1-${{ runner.arch }}-${{ steps.apt.outputs.image }}-seed
+
+      - name: Supply Playwright package archives to Apt
+        if: *eligible
+        env:
+          EXACT_HIT: ${{ steps.apt_cache.outputs.cache-hit }}
+          SHARD: ${{ matrix.shard }}
+        run: |
+          if compgen -G "$RUNNER_TEMP/playwright-apt/*.deb" > /dev/null; then
+            sudo cp "$RUNNER_TEMP"/playwright-apt/*.deb /var/cache/apt/archives/
+          fi
+          if [[ "$SHARD" == 1 && "$EXACT_HIT" != true ]]; then
+            # A prefix or font seed may be partial. Save only archives selected by this installation.
+            rm -f -- "$RUNNER_TEMP"/playwright-apt/*.deb
+            printf 'DPkg::Pre-Install-Pkgs { "xargs -r cp -t %s/playwright-apt"; };\n' "$RUNNER_TEMP" | sudo tee /etc/apt/apt.conf.d/99-playwright-cache >/dev/null
+          fi
+
+      - name: Build examples and install Playwright Chromium
+        id: build
+        if: *eligible
+        run: |
+          # The examples need compiled packages. Chromium and its OS dependencies can install independently.
+          (bun run build && bun run examples:build) &
+          build_pid=$!
+          install_status=0
+          bunx playwright install --with-deps --only-shell chromium || install_status=$?
+          wait "$build_pid" || exit $?
+          exit "$install_status"
+
+      - name: Save Playwright package archives
+        if: matrix.shard == 1 && steps.queued.outputs.superseded != 'true' && steps.apt_cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/playwright-apt
+          key: ${{ steps.apt_cache.outputs.cache-primary-key }}
+
+      - name: Browser test
+        id: browser
+        env:
+          BROWSER_SHARDS: ${{ matrix.shard == 1 && '1,3' || '2,4' }}
+          FOURJS_BATCH_BROWSER_PROBES: "1"
+        if: *eligible
+        timeout-minutes: 20
+        run: FOURJS_BROWSER_RECEIPTS="$GITHUB_OUTPUT" node tools/ci/browser-shard.mjs "$BROWSER_SHARDS"
+
+      - name: Check bundle size
+        id: size
+        if: matrix.shard == 1 && steps.queued.outputs.superseded != 'true'
+        run: bun run size
+
+      # Keep the deterministic SVG golden on x64; run all remaining root suites once.
+      - name: Cross-package deterministic and remaining suites
+        id: remaining
+        if: ${{ !cancelled() && steps.queued.outputs.superseded != 'true' && steps.build.outcome == 'success' && matrix.shard == 2 }}
+        run: bun run test:suites --exclude 'tests/integration/**'
+
+      - name: Confirm required runtime checks
+        if: ${{ !cancelled() && steps.queued.outputs.superseded != 'true' }}
+        env:
+          SHARD: ${{ matrix.shard }}
+          BROWSER: ${{ steps.browser.outcome }}
+          LANE_1: ${{ steps.browser.outputs.lane_1 }}
+          LANE_2: ${{ steps.browser.outputs.lane_2 }}
+          LANE_3: ${{ steps.browser.outputs.lane_3 }}
+          LANE_4: ${{ steps.browser.outputs.lane_4 }}
+          SIZE: ${{ steps.size.outcome }}
+          REMAINING: ${{ steps.remaining.outcome }}
+        run: |
+          case "$SHARD" in
+            1) expected='success success absent success absent success skipped' ;;
+            2) expected='success absent success absent success skipped success' ;;
+            *) exit 1 ;;
+          esac
+          actual="$BROWSER ${LANE_1:-absent} ${LANE_2:-absent} ${LANE_3:-absent} ${LANE_4:-absent} $SIZE $REMAINING"
+          if [[ "$actual" != "$expected" ]]; then
+            echo "::error::Shard $SHARD expected [$expected], received [$actual]"
+            exit 1
+          fi
+
+      - *release_verification

@@ -13,6 +13,7 @@
  * existence stay the same fact.
  */
 
+import type { Frustum } from "@fourjs/math";
 import type { Camera } from "./camera.js";
 import type { LayerMask } from "./layers.js";
 
@@ -57,6 +58,12 @@ export interface Viewport {
 
   /** The camera whose view of the scene fills this rectangle (§48). */
   camera: Camera;
+
+  /** Index into a camera or eye array when its views are submitted in separate render calls. */
+  cameraIndex?: number;
+
+  /** Optional shared culling volume, for example a FrustumArray across stereo eyes. */
+  cullingFrustum?: Pick<Frustum, "intersectsSphere">;
 
   /** Left edge, in pixels — or a fraction of the surface width if `normalized`. */
   x: number;

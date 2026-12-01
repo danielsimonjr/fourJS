@@ -24,11 +24,17 @@
 
 import {
   MAX_SHADER_GRAPH_NODES,
+  isShaderIntegerType,
+  SHADER_VALUE_COMPONENTS,
   analyzeShaderGraph,
   analyzeShaderNodeType,
+  forEachShaderNodeReference,
   type ShaderAttributeName,
   type ShaderCustomAttribute,
   type ShaderBinaryOp,
+  type ShaderPackedOp,
+  type ShaderIntegerType,
+  type ShaderFloatType,
   type ShaderComparisonOp,
   type ShaderTernaryOp,
   type ShaderDomain,
@@ -106,6 +112,10 @@ export class ShaderExpression {
   transpose(): ShaderExpression {
     return this.#unary("transpose");
   }
+  /** Inverts a nonsingular square matrix. */
+  inverse(): ShaderExpression {
+    return this.#unary("inverse");
+  }
   /** Computes the determinant of a square matrix. */
   determinant(): ShaderExpression {
     return this.#unary("determinant");
@@ -131,9 +141,115 @@ export class ShaderExpression {
     return this.#builder.binary("divide", this, other);
   }
 
+  /** Complement all bits of each signed or unsigned integer lane. */
+  bitNot(): ShaderExpression {
+    return this.#unary("bitNot");
+  }
+
+  /** Keeps the bits set in both operands. */
+  bitAnd(other: ShaderExpression): ShaderExpression {
+    return this.#builder.binary("bitAnd", this, other);
+  }
+
+  /** Keeps the bits set in either operand. */
+  bitOr(other: ShaderExpression): ShaderExpression {
+    return this.#builder.binary("bitOr", this, other);
+  }
+
+  /** Keeps the bits set in exactly one operand. */
+  bitXor(other: ShaderExpression): ShaderExpression {
+    return this.#builder.binary("bitXor", this, other);
+  }
+
+  /** Shifts each lane left by an unsigned count in [0, 31]. */
+  shiftLeft(other: ShaderExpression): ShaderExpression {
+    return this.#builder.binary("shiftLeft", this, other);
+  }
+
+  /** Shifts each lane right by an unsigned count in [0, 31], preserving the sign of signed lanes. */
+  shiftRight(other: ShaderExpression): ShaderExpression {
+    return this.#builder.binary("shiftRight", this, other);
+  }
+
+  /** Maps an unsigned 32-bit seed to the unit interval with the PCG hash used by r187. */
+  hash(): ShaderExpression {
+    if (this.#builder.typeOf(this) !== "uint")
+      throw new RangeError("hash requires a uint seed.");
+    const word = (n: number) => this.#builder.integer("uint", n);
+    const state = this.multiply(word(747796405)).add(word(2891336453));
+    const shift = state.shiftRight(word(28)).add(word(4));
+    const mixed = state
+      .shiftRight(shift)
+      .bitXor(state)
+      .multiply(word(277803737));
+    return this.#builder
+      .packed("uintToFloat", mixed.shiftRight(word(22)).bitXor(mixed))
+      .multiply(2 ** -32);
+  }
+
+  /** Count set bits in each 32-bit integer lane. */
+  countOneBits(): ShaderExpression {
+    return this.#builder.unary("countOneBits", this);
+  }
+  /** Count zero bits before the highest set bit (32 for zero). */
+  countLeadingZeros(): ShaderExpression {
+    return this.#builder.unary("countLeadingZeros", this);
+  }
+  /** Count zero bits after the lowest set bit (32 for zero). */
+  countTrailingZeros(): ShaderExpression {
+    return this.#builder.unary("countTrailingZeros", this);
+  }
+
   /** Componentwise power, with this expression as the base. */
   pow(exponent: ShaderOperand): ShaderExpression {
     return this.#builder.binary("pow", this, exponent);
+  }
+
+  /** Squares each component of a scalar or vector. */
+  square(): ShaderExpression {
+    return this.multiply(this);
+  }
+
+  /** Cubes each component, preserving the sign of negative values. */
+  cube(): ShaderExpression {
+    return this.square().multiply(this);
+  }
+
+  /** Raises each component to the fourth power. */
+  fourthPower(): ShaderExpression {
+    return this.square().square();
+  }
+
+  /** Computes a real cube root for each signed component. */
+  cbrt(): ShaderExpression {
+    return this.#unary("sign").multiply(this.abs().pow(1 / 3));
+  }
+
+  /** Divides one by each component. */
+  reciprocal(): ShaderExpression {
+    return this.#builder.constant(1).divide(this);
+  }
+
+  /** Computes the reciprocal square root of each component. */
+  inverseSqrt(): ShaderExpression {
+    return this.#unary("sqrt").reciprocal();
+  }
+
+  /** Subtracts each component from one. */
+  oneMinus(): ShaderExpression {
+    return this.#builder.constant(1).subtract(this);
+  }
+
+  /** Returns the componentwise absolute distance between two values. */
+  difference(other: ShaderOperand): ShaderExpression {
+    return this.subtract(other).abs();
+  }
+
+  /** Computes the squared magnitude of a scalar or vector. */
+  lengthSq(): ShaderExpression {
+    return this.#builder.typeOf(this) === "float"
+      ? this.square()
+      : this.dot(this);
   }
 
   /** Floor-based modulo, with the sign of a nonzero divisor. */
@@ -359,6 +475,32 @@ export class ShaderExpression {
     return this.#unary("fract");
   }
 
+  /** Applies the linear part of a mat3 or mat4 and normalizes the direction. */
+  transformDirection(matrix: ShaderOperand): ShaderExpression {
+    const transform = this.#builder.expression(matrix);
+    if (this.#builder.typeOf(this) !== "vec3")
+      throw new RangeError("Direction transforms require a vec3.");
+    switch (this.#builder.typeOf(transform)) {
+      case "mat3":
+        return transform.multiply(this).normalize();
+      case "mat4":
+        return transform
+          .multiply(this.#builder.vec4(this, 0))
+          .swizzle("xyz")
+          .normalize();
+      default:
+        throw new RangeError("Direction transforms require a mat3 or mat4.");
+    }
+  }
+
+  /** Moves a view-space normal to world space using the orthonormal axes of the view matrix. */
+  transformNormalByInverseViewMatrix(
+    viewMatrix: ShaderOperand,
+  ): ShaderExpression {
+    const matrix = this.#builder.expression(viewMatrix);
+    return this.transformDirection(this.#builder.unary("transpose", matrix));
+  }
+
   /** The unit vector along `this` (vectors only). */
   normalize(): ShaderExpression {
     return this.#unary("normalize");
@@ -407,6 +549,79 @@ export class ShaderExpression {
   }
 }
 
+/** A numeric local whose updates preserve earlier expression handles as snapshots. */
+export class ShaderVariable {
+  readonly #builder: ShaderGraphBuilder;
+  readonly #one: ShaderExpression;
+  #value: ShaderExpression;
+
+  /** Initialize a graph local with the supplied scalar or vector expression. */
+  constructor(builder: ShaderGraphBuilder, value: ShaderExpression) {
+    this.#builder = builder;
+    const type = builder.typeOf(value);
+    if (type.startsWith("mat"))
+      throw new RangeError("A shader variable requires a scalar or vector.");
+    const lanes = SHADER_VALUE_COMPONENTS[type];
+    this.#one = isShaderIntegerType(type)
+      ? builder.integer(type, Array(lanes).fill(1))
+      : builder.constant(1);
+    this.#value = value;
+  }
+
+  /** Read the value produced by all preceding updates. */
+  get value(): ShaderExpression {
+    return this.#value;
+  }
+
+  /** Replace the local value while preserving previously captured reads. */
+  assign(value: ShaderOperand): ShaderExpression {
+    const expression = this.#builder.expression(value);
+    if (this.#builder.typeOf(expression) !== this.#builder.typeOf(this.#value))
+      throw new RangeError(
+        "Shader variable assignment must preserve its type.",
+      );
+    this.#value = expression;
+    return expression;
+  }
+
+  /** Add one to every lane and return the updated value. */
+  incrementBefore(): ShaderExpression {
+    this.#value = this.#value.add(this.#one);
+    return this.#value;
+  }
+
+  /** Subtract one from every lane and return the updated value. */
+  decrementBefore(): ShaderExpression {
+    this.#value = this.#value.subtract(this.#one);
+    return this.#value;
+  }
+
+  /** Capture the previous first lane as a signed integer, then increment every lane. */
+  increment(): ShaderExpression {
+    const previous = this.#previousInteger();
+    this.incrementBefore();
+    return previous;
+  }
+
+  /** Capture the previous first lane as a signed integer, then decrement every lane. */
+  decrement(): ShaderExpression {
+    const previous = this.#previousInteger();
+    this.decrementBefore();
+    return previous;
+  }
+
+  #previousInteger(): ShaderExpression {
+    const type = this.#builder.typeOf(this.#value);
+    const scalar =
+      SHADER_VALUE_COMPONENTS[type] === 1
+        ? this.#value
+        : this.#value.swizzle("x");
+    if (type.startsWith("i")) return scalar;
+    if (type.startsWith("u")) return this.#builder.bitcast(scalar, "int");
+    return this.#builder.packed("toInt", scalar);
+  }
+}
+
 /**
  * The two output slots of a graph under construction — assigned, RFC 0001's
  * spelling, as properties: `builder.output.color = expr`.
@@ -416,6 +631,26 @@ export class ShaderGraphOutput {
 
   #color: ShaderExpression | null = null;
   #coverage: ShaderExpression | null = null;
+  #attachments?: Readonly<Record<string, ShaderExpression>>;
+
+  /** Set up to three additional named fragment outputs for a screen pass. */
+  set attachments(
+    values: Readonly<Record<string, ShaderExpression>> | undefined,
+  ) {
+    this.#attachments =
+      values &&
+      Object.freeze(
+        Object.fromEntries(
+          Object.entries(values).map(([name, value]) => [
+            name,
+            this.#builder.own(value),
+          ]),
+        ),
+      );
+  }
+  get attachments(): Readonly<Record<string, ShaderExpression>> | undefined {
+    return this.#attachments;
+  }
   /** Optional scalar fragment coverage. Nonpositive values discard the fragment. */
   get coverage(): ShaderExpression | null {
     return this.#coverage;
@@ -424,6 +659,23 @@ export class ShaderGraphOutput {
     this.#coverage = value === null ? null : this.#builder.own(value);
   }
 
+  #clipDistances: readonly ShaderExpression[] = [];
+  /** Signed vertex clip distances. Inputs on the positive side of every plane remain visible. */
+  get clipDistances(): readonly ShaderExpression[] {
+    return this.#clipDistances;
+  }
+  set clipDistances(values: readonly ShaderExpression[]) {
+    this.#clipDistances = values.map((value) => this.#builder.own(value));
+  }
+
+  #clipPosition: ShaderExpression | null = null;
+  /** Optional final homogeneous clip-space vertex position for surface graphs. */
+  get clipPosition(): ShaderExpression | null {
+    return this.#clipPosition;
+  }
+  set clipPosition(value: ShaderExpression | null) {
+    this.#clipPosition = value === null ? null : this.#builder.own(value);
+  }
   #positionOffset: ShaderExpression | null = null;
 
   /**
@@ -493,6 +745,7 @@ export class ShaderGraphBuilder {
 
   /** The cached default-uv attribute node, created on first need. */
   #uvNode: ShaderExpression | null = null;
+  #defaultTextureUv?: ShaderOperand | ((name: string) => ShaderOperand);
 
   constructor(domain: ShaderDomain = "surface") {
     this.domain = domain;
@@ -534,8 +787,22 @@ export class ShaderGraphBuilder {
         ? {}
         : { defines: this.#sortedDefines() }),
       color: color.nodeId,
+      ...(this.output.attachments && {
+        attachments: Object.fromEntries(
+          Object.entries(this.output.attachments).map(([name, expr]) => [
+            name,
+            expr.nodeId,
+          ]),
+        ),
+      }),
       ...(this.output.coverage && { coverage: this.output.coverage.nodeId }),
       ...(offset === null ? {} : { positionOffset: offset.nodeId }),
+      ...(this.output.clipDistances.length && {
+        clipDistances: this.output.clipDistances.map((value) => value.nodeId),
+      }),
+      ...(this.output.clipPosition && {
+        clipPosition: this.output.clipPosition.nodeId,
+      }),
     };
     analyzeShaderGraph(graph);
     return graph;
@@ -585,6 +852,14 @@ export class ShaderGraphBuilder {
     return this.#compose("mat2", parts);
   }
 
+  /** Construct a square matrix from two, three or four shader columns. */
+  matrixFromColumns(...columns: readonly ShaderOperand[]): ShaderExpression {
+    const width = columns.length;
+    if (width !== 2 && width !== 3 && width !== 4)
+      throw new RangeError("A square matrix needs two, three or four columns.");
+    return this.#compose(`mat${width}`, columns);
+  }
+
   /** `vec2(...)` — parts' components must total 2. */
   vec2(...parts: readonly ShaderOperand[]): ShaderExpression {
     return this.#compose("vec2", parts);
@@ -605,8 +880,26 @@ export class ShaderGraphBuilder {
    * value lives on each `NodeMaterial` (`setUniform`) or, for a screen graph,
    * on the §70 pass (`GraphEffect.uniforms`).
    */
-  uniform(name: string, type: ShaderValueType): ShaderExpression {
+  uniform(name: string, type: ShaderFloatType): ShaderExpression {
     return this.push({ kind: "uniform", type, name });
+  }
+
+  /** Reads a fixed table of like-typed shader values at a runtime index, truncated and clamped to its bounds. */
+  arrayElement(
+    elements: readonly ShaderExpression[],
+    index: ShaderOperand,
+  ): ShaderExpression {
+    const at = this.expression(index);
+    const type = this.typeOf(at);
+    const scalar =
+      type === "int" || type === "uint"
+        ? this.packed(type === "int" ? "intToFloat" : "uintToFloat", at)
+        : at;
+    return this.push({
+      kind: "arrayElement",
+      elements: elements.map((value) => this.own(value).nodeId),
+      index: scalar.nodeId,
+    });
   }
 
   /**
@@ -616,6 +909,21 @@ export class ShaderGraphBuilder {
    */
   attribute(name: ShaderAttributeName): ShaderExpression {
     return this.push({ kind: "attribute", name });
+  }
+
+  /** Mesh vertex color set. The primary stream and missing color sets default to opaque white. */
+  vertexColor(index = 0): ShaderExpression {
+    if (!Number.isSafeInteger(index) || index < 0)
+      throw new RangeError(
+        "A vertex color index must be a nonnegative safe integer.",
+      );
+    return this.push({
+      kind: "customAttribute",
+      name: "color" + index,
+      type: "vec4",
+      rate: "vertex",
+      vertexColor: true,
+    });
   }
 
   /** Reads a geometry input as the declared scalar or vector on each vertex or instance. */
@@ -638,6 +946,27 @@ export class ShaderGraphBuilder {
   viewport(): ShaderExpression {
     return this.push({ kind: "viewport" });
   }
+  /** Read the unsigned source vertex or instance index. Fragment reads use the primitive’s flat index. */
+  meshIndex(scope: "vertex" | "instance"): ShaderExpression {
+    return this.push({ kind: "meshIndex", scope });
+  }
+
+  /** Read a surface builtin. Coordinates use lower-left physical pixels and frontFacing is zero or one. */
+  builtin(
+    name: "fragmentCoordinate" | "fragmentDepth" | "frontFacing",
+  ): ShaderExpression {
+    switch (name) {
+      case "fragmentCoordinate":
+        return this.fragmentPixel();
+      case "fragmentDepth":
+        return this.fragmentDepth();
+      case "frontFacing":
+        return this.faceDirection().compare(">", 0);
+      default:
+        throw new RangeError("Unknown shader builtin: " + String(name));
+    }
+  }
+
   /** Physical destination pixel center measured from the top-left corner, including viewport offsets. */
   screenCoordinate(): ShaderExpression {
     return this.push({ kind: "screenCoordinate" });
@@ -645,6 +974,12 @@ export class ShaderGraphBuilder {
   /** Full screen pass destination size in physical pixels, independent of its source and viewport. */
   screenSize(): ShaderExpression {
     return this.push({ kind: "screenSize" });
+  }
+  /** Lower-left coordinates within a rasterized point. Use the sprite variant for PointCloud camera-facing quads. */
+  pointUV(source: "primitive" | "sprite" = "primitive"): ShaderExpression {
+    return source === "sprite"
+      ? this.attribute("uv")
+      : this.push({ kind: "pointUV" });
   }
   /** Rasterized window depth in [0,1], including the active projection and reversed depth convention. */
   fragmentDepth(): ShaderExpression {
@@ -691,6 +1026,28 @@ export class ShaderGraphBuilder {
     return this.#uvNode;
   }
 
+  /** Builds a subgraph with a coordinate override for texture samples that omit their UVs. */
+  withDefaultTextureUv<T>(
+    uv: ShaderOperand | ((samplerName: string) => ShaderOperand),
+    build: () => T,
+  ): T {
+    const previous = this.#defaultTextureUv;
+    this.#defaultTextureUv = uv;
+    try {
+      return build();
+    } finally {
+      this.#defaultTextureUv = previous;
+    }
+  }
+
+  /** Evaluates a reusable coordinate-dependent expression at explicit UVs or the geometry UV. */
+  sample(
+    evaluate: (uv: ShaderExpression) => ShaderExpression,
+    uv: ShaderOperand = this.uv(),
+  ): ShaderExpression {
+    return this.own(evaluate(this.expression(uv)));
+  }
+
   /**
    * Samples `texture` (§60's example spelling): registers the value under an
    * auto-generated sampler name (`texture0`, `texture1`, …) that
@@ -705,8 +1062,8 @@ export class ShaderGraphBuilder {
     return this.sampler(name, uv, texture.dimension);
   }
 
-  /** Loads one exact RGBA8 signed or unsigned texel using 2D pixel coordinates.
-   * Coordinates truncate toward zero and clamp to the texture. Values enter the graph unnormalized.
+  /** Loads a signed or unsigned integer texel using 2D pixel coordinates.
+   * Coordinates truncate toward zero and clamp to the texture. Values enter the float graph unnormalized.
    */
   integerTexel(
     texture: MaterialTexture,
@@ -715,7 +1072,7 @@ export class ShaderGraphBuilder {
     const integer = integerSampleType(texture.format);
     if (!integer)
       throw new RangeError(
-        "integerTexel requires rgba8sint or rgba8uint storage.",
+        "integerTexel requires a supported signed or unsigned integer texture format.",
       );
     const name = "texture" + String(this.#textureCount++);
     this.collectedTextures[name] = texture;
@@ -738,13 +1095,119 @@ export class ShaderGraphBuilder {
     uv?: ShaderOperand,
     dimension: MaterialTexture["dimension"] = "2d",
   ): ShaderExpression {
-    const coordinate = uv === undefined ? this.uv() : this.expression(uv);
+    const fallback = this.#defaultTextureUv;
+    const coordinate = this.expression(
+      uv ??
+        (typeof fallback === "function" ? fallback(name) : fallback) ??
+        (dimension === "cube"
+          ? this.cubeDirection()
+          : dimension === "3d"
+            ? [0.5, 0.5, 0.5]
+            : this.uv()),
+    );
     return this.push({
       kind: "texture",
       name,
       uv: coordinate.nodeId,
       ...(dimension !== "2d" && { dimension }),
     });
+  }
+
+  /** Cube lookup direction from the camera ray and geometry normal in world or view space.
+   * Omit the index ratio for reflection, or pass the incident/transmitted index ratio for refraction.
+   * Supply a displaced local position or a shading normal in view space to follow an authored material.
+   */
+  cubeDirection(
+    refractionRatio?: ShaderOperand,
+    space: "world" | "view" = "world",
+    inputs: { position?: ShaderOperand; normalView?: ShaderOperand } = {},
+  ): ShaderExpression {
+    const model = this.modelMatrix();
+    const position = model
+      .multiply(this.vec4(inputs.position ?? this.attribute("position"), 1))
+      .swizzle("xyz");
+    const { right, up, w2 } = graphCameraBasis(this);
+    const forward = right.cross(up);
+    let normal: ShaderExpression;
+    if (inputs.normalView === undefined) {
+      normal = this.interpolate(
+        model
+          .inverse()
+          .transpose()
+          .multiply(this.vec4(this.attribute("normal"), 0))
+          .swizzle("xyz"),
+      ).normalize();
+    } else {
+      const n = this.expression(inputs.normalView);
+      normal = right
+        .multiply(n.swizzle("x"))
+        .add(up.multiply(n.swizzle("y")))
+        .add(forward.multiply(n.swizzle("z")))
+        .normalize();
+    }
+    const toEye = forward
+      .mix(
+        this.light("cameraPosition").subtract(position),
+        this.constant(1e-12).step(w2),
+      )
+      .normalize();
+    const incident = toEye.negate();
+    const ray =
+      refractionRatio === undefined
+        ? incident.reflect(normal)
+        : incident.refract(
+            inputs.normalView === undefined
+              ? normal.multiply(this.faceDirection())
+              : normal,
+            refractionRatio,
+          );
+    return space === "view"
+      ? this.vec3(ray.dot(right), ray.dot(up), ray.dot(forward))
+      : ray;
+  }
+
+  /** Blends three planar texture projections by the absolute local surface normal.
+   * Each omitted sampler uses the X-axis texture. Position, normal, and scale may be shader expressions.
+   */
+  triplanarTexture(
+    xSampler: string,
+    options: {
+      ySampler?: string;
+      zSampler?: string;
+      position?: ShaderOperand;
+      normal?: ShaderOperand;
+      scale?: ShaderOperand;
+    } = {},
+  ): ShaderExpression {
+    const position = this.expression(
+      options.position ?? this.attribute("position"),
+    );
+    const normal = this.expression(options.normal ?? this.attribute("normal"));
+    const scale = this.expression(options.scale ?? 1);
+    if (
+      this.typeOf(position) !== "vec3" ||
+      this.typeOf(normal) !== "vec3" ||
+      this.typeOf(scale) !== "float"
+    )
+      throw new RangeError(
+        "Triplanar sampling requires a vec3 position, vec3 normal, and scalar scale.",
+      );
+    const axis = normal.abs().normalize();
+    const weights = axis.divide(axis.dot([1, 1, 1]));
+    const projected = position.multiply(scale);
+    const x = this.sampler(xSampler, projected.swizzle("yz"));
+    const y = this.sampler(
+      options.ySampler ?? xSampler,
+      projected.swizzle("zx"),
+    );
+    const z = this.sampler(
+      options.zSampler ?? xSampler,
+      projected.swizzle("xy"),
+    );
+    return x
+      .multiply(weights.swizzle("x"))
+      .add(y.multiply(weights.swizzle("y")))
+      .add(z.multiply(weights.swizzle("z")));
   }
 
   /** Gathers one channel from the four neighboring base-level texels of a 2D surface texture. */
@@ -773,6 +1236,15 @@ export class ShaderGraphBuilder {
       level: this.expression(level).nodeId,
       ...(dimension !== "2d" && { dimension }),
     });
+  }
+
+  /** Returns log2 of the largest base-level face dimension, retaining fractional levels. */
+  maxMipLevel(
+    name: string,
+    dimension: MaterialTexture["dimension"] = "2d",
+  ): ShaderExpression {
+    const size = this.textureSize(name, 0, dimension);
+    return this.unary("log2", size.swizzle("x").max(size.swizzle("y")));
   }
 
   /** Reads one unfiltered color texel. For array and volume textures, z selects the layer or depth slice. */
@@ -1114,6 +1586,44 @@ export class ShaderGraphBuilder {
     return this.push({ kind: "unary", op, source: this.own(source).nodeId });
   }
 
+  /** Creates an exact signed or unsigned 32-bit scalar or vector constant. */
+  integer(
+    type: ShaderIntegerType,
+    value: number | readonly number[],
+  ): ShaderExpression {
+    return this.push({
+      kind: "constant",
+      type,
+      value: typeof value === "number" ? [value] : [...value],
+    });
+  }
+
+  /** Reinterprets the bits of each 32-bit scalar or vector lane without numeric conversion. */
+  bitcast(source: ShaderOperand, type: ShaderValueType): ShaderExpression {
+    return this.push({
+      kind: "bitcast",
+      type,
+      source: this.expression(source).nodeId,
+    });
+  }
+
+  /** Create a graph local with prefix and postfix updates and persistent snapshots. */
+  variable(initial: ShaderOperand): ShaderVariable {
+    return new ShaderVariable(this, this.expression(initial));
+  }
+
+  /** Packs, unpacks or combines exact integer words and explicitly converts shader lanes. */
+  packed(
+    op: ShaderPackedOp,
+    ...operands: readonly ShaderOperand[]
+  ): ShaderExpression {
+    const binary = op === "dot4I8Packed" || op === "dot4U8Packed";
+    if (operands.length !== (binary ? 2 : 1))
+      throw new RangeError(op + ": incorrect operand count");
+    const first = this.expression(operands[0]);
+    return binary ? this.binary(op, first, operands[1]) : this.unary(op, first);
+  }
+
   /**
    * Adds a swizzle of `source` by `pattern` and returns its handle.
    * `ShaderExpression.swizzle` calls this factory.
@@ -1159,6 +1669,23 @@ export class ShaderGraphBuilder {
       );
     }
     return expression;
+  }
+
+  /**
+   * Copy a validated function node, substituting each dependency with its caller expression.
+   * @internal
+   */
+  inlineFunctionNode(
+    node: ShaderNode,
+    values: readonly ShaderExpression[],
+  ): ShaderExpression {
+    const copy = structuredClone(node);
+    forEachShaderNodeReference(node, (id, field, element) => {
+      const mapped = this.own(values[id]).nodeId;
+      if (element === undefined) Reflect.set(copy, field, mapped);
+      else (Reflect.get(copy, field) as ShaderNodeId[])[element] = mapped;
+    });
+    return this.push(copy);
   }
 
   /**
@@ -1219,4 +1746,20 @@ export class NodeMaterialBuilder extends ShaderGraphBuilder {
       textures: { ...this.collectedTextures, ...options.textures },
     });
   }
+}
+
+/** Derives camera right/up axes from an orthographic or asymmetric perspective projection. */
+export function graphCameraBasis(b: ShaderGraphBuilder) {
+  const rows = b.viewProjection().transpose();
+  const w = rows.multiply([0, 0, 0, 1]).swizzle("xyz");
+  const w2 = w.dot(w);
+  function axis(vector: readonly number[]) {
+    const row = rows.multiply(vector).swizzle("xyz");
+    return row
+      .subtract(w.multiply(row.dot(w).divide(w2.max(1e-12))))
+      .normalize();
+  }
+  const right = axis([1, 0, 0, 0]),
+    up = axis([0, 1, 0, 0]);
+  return { right, up, w2 };
 }

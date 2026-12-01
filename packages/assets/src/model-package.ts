@@ -7,6 +7,13 @@ export function modelError(format: string, message: string): never {
   });
 }
 
+/** Read a model XML decimal or exponent without accepting JavaScript-only numeric spellings. */
+export function modelDecimal(value: string | undefined): number {
+  return value && /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(value)
+    ? Number(value)
+    : NaN;
+}
+
 /** Cumulative allowance for retained geometry, package contents, and working records. */
 export class ModelBudget {
   constructor(
@@ -25,6 +32,18 @@ const crcTable = Uint32Array.from({ length: 256 }, (_, i) => {
   for (let bit = 0; bit < 8; bit++) n = (n >>> 1) ^ (n & 1 ? 0xedb88320 : 0);
   return n >>> 0;
 });
+
+/** Reserves UTF-16 storage before decoding XML and charges any expansion from a custom decoder. */
+export function decodeModelXml(
+  buffer: ArrayBuffer,
+  decode: (bytes: ArrayBuffer) => string,
+  budget: ModelBudget,
+): string {
+  budget.take(buffer.byteLength * 2);
+  const text = decode(buffer);
+  budget.take(Math.max(0, text.length - buffer.byteLength) * 2);
+  return text;
+}
 
 /** Resolves an OPC part URI inside the package without consulting the network or filesystem. */
 export function partPath(
@@ -227,7 +246,8 @@ export function packageReader(
   return { read, names: [...entries.keys()] };
 }
 
-interface Tag {
+/** Namespace-aware model XML element passed to streaming visitors. */
+export interface ModelXmlTag {
   name: string;
   ns: string;
   attrs: Record<string, string>;
@@ -270,11 +290,11 @@ function unescapeXml(
 export function visitModelXml(
   text: string,
   reject: (message: string) => never,
-  open: (tag: Tag) => void,
-  close?: (tag: Tag) => void,
-  content?: (tag: Tag, value: string) => void,
+  open: (tag: ModelXmlTag) => void,
+  close?: (tag: ModelXmlTag) => void,
+  content?: (tag: ModelXmlTag, value: string) => void,
 ): void {
-  const stack: { raw: string; tag: Tag }[] = [];
+  const stack: { raw: string; tag: ModelXmlTag }[] = [];
   let at = 0,
     root = false;
   while (at < text.length) {

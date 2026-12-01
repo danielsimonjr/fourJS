@@ -1,3 +1,5 @@
+import { NodeMaterial, type NodeMaterialOptions } from "./node-material.js";
+import type { ShaderGraph } from "./shader-graph.js";
 import type { MaterialOptions } from "./material.js";
 import {
   StandardMaterial,
@@ -15,6 +17,12 @@ export interface PointMaterialOptions
   size?: number;
   sizeAttenuation?: boolean;
 }
+function pointSize(value: number): number {
+  if (!Number.isFinite(value) || value < 0)
+    throw new RangeError("Point size must be finite and nonnegative.");
+  return value;
+}
+
 /** Shared appearance of a PointCloud. Orthographic sizes are always measured in physical pixels. */
 export class PointMaterial extends StandardMaterial {
   #size = 1;
@@ -28,8 +36,28 @@ export class PointMaterial extends StandardMaterial {
     return this.#size;
   }
   set size(value: number) {
-    if (!Number.isFinite(value) || value < 0)
-      throw new RangeError("Point size must be finite and nonnegative.");
-    this.#size = value;
+    this.#size = pointSize(value);
+  }
+}
+
+/** Surface shader material for sized PointCloud sprites. The graph reads the generated sprite UVs. */
+export class ShaderPointMaterial extends NodeMaterial {
+  #size = 1;
+  sizeAttenuation: boolean;
+  constructor(
+    graph: ShaderGraph,
+    options: NodeMaterialOptions &
+      Pick<PointMaterialOptions, "size" | "sizeAttenuation"> = {},
+  ) {
+    super(graph, { side: "double", ...options });
+    this.size = options.size ?? 1;
+    this.sizeAttenuation = options.sizeAttenuation ?? true;
+  }
+  /** Square size in physical pixels for orthographic and non-attenuated views. */
+  get size(): number {
+    return this.#size;
+  }
+  set size(value: number) {
+    this.#size = pointSize(value);
   }
 }

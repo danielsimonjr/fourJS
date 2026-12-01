@@ -1,4 +1,9 @@
+import { compareVoxelScreen } from "./voxel-screen-reference.mjs";
 import * as T from "three/webgpu";
+import {
+  voxelFixture,
+  compareVoxelCones,
+} from "./voxel-irradiance-reference.mjs";
 import { vec3 } from "three/tsl";
 import { LightMapper as Reference } from "three/addons/lighting/LightMapper.js";
 import { planeGeometry } from "@fourjs/geometry";
@@ -7,6 +12,7 @@ import {
   Scene,
   DirectionalLight,
   OrthographicCamera,
+  PerspectiveCamera,
   createFullscreenViewport,
   resolveWorldTransforms,
 } from "@fourjs/scene";
@@ -14,7 +20,7 @@ import { LightMapper, Mesh, RenderTarget, decodeFloat16 } from "@fourjs/render";
 import { WebglRenderer, registerStandardPipeline } from "@fourjs/render-webgl";
 import { WebgpuRenderer } from "@fourjs/render-webgpu";
 
-async function check(gpu) {
+async function check(gpu, voxel = false) {
   registerStandardPipeline();
   const renderer = gpu ? new WebgpuRenderer() : new WebglRenderer();
   await renderer.initialize({ canvas: document.createElement("canvas") });
@@ -57,29 +63,44 @@ async function check(gpu) {
   const sun = new T.DirectionalLight(0xffffff, 0.12 * Math.PI);
   sun.position.set(0, 0, 1);
   sun.updateMatrixWorld();
-  const mapper = new LightMapper(size, radiance, { lights: [light] });
+  const field = voxel ? voxelFixture(gpu) : null;
+  const mapper = new LightMapper(size, field?.native ?? radiance, {
+    lights: [light],
+  });
   const oracle = new Reference(
     ref,
     size,
-    (p, n, i) =>
-      vec3(
-        p.x.mul(0.4).add(1.5),
-        p.y.mul(0.2).add(n.z.mul(0.3)).add(0.4),
-        i.mul(0.12).add(0.2),
-      ),
+    field?.reference ??
+      ((p, n, i) =>
+        vec3(
+          p.x.mul(0.4).add(1.5),
+          p.y.mul(0.2).add(n.z.mul(0.3)).add(0.4),
+          i.mul(0.12).add(0.2),
+        )),
     { lights: [sun] },
   );
   mapper.addObjects([mesh]);
   oracle.addObjects([rmesh]);
-  const c = new OrthographicCamera({
-      left: -1.1,
-      right: 1.1,
-      bottom: -1.1,
-      top: 1.1,
-      near: 0.1,
-      far: 10,
-    }),
-    rc = new T.OrthographicCamera(-1.1, 1.1, 1.1, -1.1, 0.1, 10);
+  const perspective = voxel === "screen-perspective";
+  const c = perspective
+      ? new PerspectiveCamera({
+          fieldOfView: (40 * Math.PI) / 180,
+          aspect: 1,
+          autoAspect: false,
+          near: 0.1,
+          far: 10,
+        })
+      : new OrthographicCamera({
+          left: -1.1,
+          right: 1.1,
+          bottom: -1.1,
+          top: 1.1,
+          near: 0.1,
+          far: 10,
+        }),
+    rc = perspective
+      ? new T.PerspectiveCamera(40, 1, 0.1, 10)
+      : new T.OrthographicCamera(-1.1, 1.1, 1.1, -1.1, 0.1, 10);
   c.position.set(0, 0, 3);
   rc.position.set(0, 0, 3);
   const target = new RenderTarget({ width: size, height: size }),
@@ -87,6 +108,17 @@ async function check(gpu) {
   rt.texture.colorSpace = T.NoColorSpace;
   const frames = [];
   try {
+    if (voxel === "screen" || perspective)
+      return await compareVoxelScreen(
+        renderer,
+        ref,
+        field,
+        scene,
+        rs,
+        c,
+        rc,
+        gpu,
+      );
     for (const count of [1, 5, 2]) {
       if (count === 2) {
         mapper.reset();
@@ -159,8 +191,20 @@ async function check(gpu) {
         refSamples: oracle.samples,
       });
     }
+    if (voxel) {
+      const comparison = await compareVoxelCones(ref);
+      if (
+        comparison.error > 2 ||
+        comparison.outputs[0] === comparison.outputs[1] ||
+        comparison.outputs[8] !== 0
+      )
+        throw new Error(
+          "Voxel directional/AO differential: " + JSON.stringify(comparison),
+        );
+    }
     return frames;
   } finally {
+    field?.dispose();
     mapper.dispose();
     oracle.dispose();
     renderer.dispose();

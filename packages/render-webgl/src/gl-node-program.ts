@@ -1,9 +1,20 @@
 import {
   isShaderComparison,
+  isShaderIntegerType,
+  shaderIntegerLiteral,
+  shaderPackingExpression,
   resolveNodeEnvironment,
   writeEffectViewport,
   type EffectDestinationRect,
 } from "@fourjs/render";
+import { bindColorFramebuffer } from "./gl-color-framebuffer.js";
+import type { RenderTargetRecord } from "./gl-render-target.js";
+import {
+  effectColorAttachments,
+  effectAttachmentFeedback,
+  type EffectRenderPass,
+} from "@fourjs/render";
+
 import type { Node as SceneRoot } from "@fourjs/scene";
 import { integerSampleType } from "@fourjs/render";
 import { ALPHA_HASH_GLSL } from "./alpha-hash.js";
@@ -139,6 +150,8 @@ export interface EmittedNodeShader {
   readonly usesViewport?: boolean;
   /** Opaque output with no discard test can compile out opacity entirely. */
   readonly ignoresOpacity?: boolean;
+  /** A custom clip output can let the driver eliminate the standard transform uniforms. */
+  readonly customClip?: boolean;
   /** Reachable uniforms, reflection order (§33). */
   readonly uniforms: readonly ShaderUniformReflection[];
   /** Reachable sampler names, reflection order (§33). */
@@ -152,6 +165,7 @@ const ATTRIBUTE_DECLARATIONS: Readonly<Record<ShaderAttributeName, string>> = {
   position: "layout(location = 0) in vec3 position;",
   normal: "layout(location = 1) in vec3 normal;",
   uv: "layout(location = 2) in vec2 uv;",
+  tangent: "",
   worldTangent: "layout(location=15) in vec4 tangent;",
   worldBitangent: "",
   uv1: "layout(location = 2) in vec4 packedUv;\n#define uv packedUv.xy\n#define uv1 packedUv.zw",
@@ -165,6 +179,7 @@ const VERTEX_ATTRIBUTE_REFERENCES: Readonly<
   position: "position",
   normal: "normal",
   uv: "uv",
+  tangent: "tangent",
   worldTangent: "worldTangent",
   worldBitangent: "worldBitangent",
   uv1: "uv1",
@@ -176,6 +191,7 @@ const VARYING_NAMES: Readonly<Record<ShaderAttributeName, string>> = {
   position: "v_position",
   normal: "v_normal",
   uv: "v_uv",
+  tangent: "v_tangent",
   worldTangent: "v_worldTangent",
   worldBitangent: "v_worldBitangent",
   uv1: "v_uv1",
@@ -187,6 +203,7 @@ const VARYING_TYPES: Readonly<Record<ShaderAttributeName, string>> = {
   position: "vec3",
   normal: "vec3",
   uv: "vec2",
+  tangent: "vec4",
   worldTangent: "vec3",
   worldBitangent: "vec3",
   uv1: "vec2",
@@ -200,6 +217,7 @@ const ATTRIBUTE_ORDER: readonly ShaderAttributeName[] = [
   "uv",
   "color",
   "uv1",
+  "tangent",
   "worldTangent",
   "worldBitangent",
 ];
@@ -250,6 +268,11 @@ function uniformReadExpression(name: string, type: ShaderValueType): string {
 
 /** GLSL operator/function per binary op. */
 const BINARY_OPERATORS: Readonly<Record<string, string>> = {
+  bitAnd: "&",
+  bitOr: "|",
+  bitXor: "^",
+  shiftLeft: "<<",
+  shiftRight: ">>",
   add: "+",
   subtract: "-",
   multiply: "*",
@@ -259,6 +282,8 @@ const BINARY_OPERATORS: Readonly<Record<string, string>> = {
 /** The GLSL expression computing `node`, referencing locals `n<id>`. */
 function nodeExpression(
   node: ShaderNode,
+  index: number,
+  resultType: ShaderValueType,
   stage: "vertex" | "fragment",
   uniformBlock: boolean,
   types: readonly ShaderValueType[],
@@ -267,6 +292,8 @@ function nodeExpression(
 ): string {
   switch (node.kind) {
     case "constant":
+      if (isShaderIntegerType(node.type))
+        return shaderIntegerLiteral(node.type, node.value, false);
       return node.value.length === 1
         ? glslNumber(node.value[0])
         : `${node.type}(${node.value.map(glslNumber).join(", ")})`;
@@ -302,6 +329,11 @@ function nodeExpression(
       return node.kind === "modelMatrix" ? "model" : "viewProjection";
     case "modelViewProjection":
       return "(viewProjection * model)";
+    case "meshIndex":
+      if (stage === "fragment") return `v_value${index}`;
+      return node.scope === "vertex"
+        ? "uint(gl_VertexID)"
+        : "uint(gl_InstanceID)";
     case "interpolate":
       return `v_value${node.source}`;
     case "viewport":
@@ -312,20 +344,51 @@ function nodeExpression(
       return "vec2(gl_FragCoord.x, destinationSize.y - gl_FragCoord.y)";
     case "fragmentDepth":
       return "gl_FragCoord.z";
+    case "pointUV":
+      return "vec2(gl_PointCoord.x, 1.0 - gl_PointCoord.y)";
     case "fragmentPixel":
       return "gl_FragCoord.xy";
     case "faceDirection":
       return "(gl_FrontFacing ? 1.0 : -1.0)";
     case "time":
       return "time";
+    case "arrayElement": {
+      const size = node.elements.length;
+      const args = node.elements.map((id) => `n${id}`).join(", ");
+      const at = `clamp(n${node.index}, 0.0, ${size - 1}.0)`;
+      return `${resultType}[${size}](${args})[int(${at})]`;
+    }
     case "compose":
       return `${node.type}(${node.parts
         .map((part) => `n${String(part)}`)
         .join(", ")})`;
+    case "bitcast": {
+      const source = types[node.source];
+      const value = `n${node.source}`;
+      if (source === node.type) return value;
+      if (!isShaderIntegerType(source))
+        return (
+          (node.type.startsWith("u") ? "floatBitsToUint" : "floatBitsToInt") +
+          "(" +
+          value +
+          ")"
+        );
+      if (!isShaderIntegerType(node.type))
+        return (
+          (source.startsWith("u") ? "uintBitsToFloat" : "intBitsToFloat") +
+          "(" +
+          value +
+          ")"
+        );
+      return `${node.type}(${value})`;
+    }
     case "swizzle":
       return `n${String(node.source)}.${node.pattern}`;
     case "unary": {
       const source = `n${String(node.source)}`;
+      const packed = shaderPackingExpression(node.op, source, false);
+      if (packed !== undefined) return packed;
+      if (node.op === "bitNot") return `(~${source})`;
       if (node.op === "negate") {
         return `(-${source})`;
       }
@@ -339,6 +402,13 @@ function nodeExpression(
       return `${node.op}(${source})`;
     }
     case "binary": {
+      if (node.op === "dot4I8Packed" || node.op === "dot4U8Packed")
+        return shaderPackingExpression(
+          node.op,
+          `n${node.left}`,
+          false,
+          `n${node.right}`,
+        )!;
       if (isShaderComparison(node.op))
         return `(n${String(node.left)} ${node.op} n${String(node.right)} ? 1.0 : 0.0)`;
       const operator = BINARY_OPERATORS[node.op];
@@ -370,8 +440,11 @@ function nodeExpression(
       const op = node.op === "faceForward" ? "faceforward" : node.op;
       return `${op}(${args.join(", ")})`;
     }
-    case "mix":
-      return `mix(n${String(node.a)}, n${String(node.b)}, n${String(node.t)})`;
+    case "mix": {
+      const endpoint = (id: number) =>
+        types[id] === resultType ? `n${id}` : `${resultType}(n${id})`;
+      return `mix(${endpoint(node.a)}, ${endpoint(node.b)}, n${node.t})`;
+    }
     case "select":
       // The dead branch was never marked reachable, so it has no local.
       return `n${String(resolveShaderSelect(node, defines))}`;
@@ -436,8 +509,36 @@ function emitLocals(
     if (!reachable[index]) {
       continue;
     }
+    const node = graph.nodes[index];
+    if (
+      node.kind === "unary" &&
+      (node.op === "countLeadingZeros" ||
+        node.op === "countTrailingZeros" ||
+        node.op === "countOneBits")
+    ) {
+      const type = analysis.nodeTypes[index];
+      const unsigned = type === "int" ? "uint" : type.replace(/^i/, "u");
+      const v = "bits" + String(index);
+      out += `  ${unsigned} ${v} = ${unsigned}(n${node.source});\n`;
+      if (node.op === "countLeadingZeros") {
+        // Propagate the highest set bit downwards and count its complement.
+        for (const shift of [1, 2, 4, 8, 16])
+          out += `  ${v} |= ${v} >> ${shift}u;\n`;
+        out += `  ${v} = ~${v};\n`;
+      } else if (node.op === "countTrailingZeros") {
+        // The mask below the lowest set bit is all ones for a zero input.
+        out += `  ${v} = (${v} & (0u - ${v})) - 1u;\n`;
+      }
+      // Parallel population count, using only GLSL ES 3.00 integer operations.
+      out += `  ${v} -= (${v} >> 1u) & 0x55555555u;\n`;
+      out += `  ${v} = (${v} & 0x33333333u) + ((${v} >> 2u) & 0x33333333u);\n`;
+      out += `  ${type} n${index} = ${type}((((${v} + (${v} >> 4u)) & 0x0f0f0f0fu) * 0x01010101u) >> 24u);\n`;
+      continue;
+    }
     const expression = nodeExpression(
-      graph.nodes[index],
+      node,
+      index,
+      analysis.nodeTypes[index],
       stage,
       graph.uniformTransport === "std140",
       analysis.nodeTypes,
@@ -539,6 +640,12 @@ export function emitShaderGraphGlsl(
       (analysis.colorReachable[index] || analysis.offsetReachable[index]),
   );
   const textures = analysis.reflection.textures.map((record) => record.name);
+  const fragmentHeader =
+    "#version 300 es\nprecision highp float;\n" +
+    (analysis.nodeTypes.some(isShaderIntegerType)
+      ? "precision highp int;\n"
+      : "") +
+    "\n";
 
   if (graph.domain === "screen") {
     const usesViewport = graph.nodes.some(
@@ -553,19 +660,31 @@ export function emitShaderGraphGlsl(
       attributesUsed(graph, analysis.colorReachable).length > 0
         ? "in vec2 v_uv;\n"
         : "";
+    const extra = Object.values(graph.attachments ?? {});
+    const declarations = extra.length
+      ? [
+          "layout(location=0) out vec4 fragColor;",
+          ...extra.map(
+            (_, i) => `layout(location=${i + 1}) out vec4 fragExtra${i};`,
+          ),
+        ].join("\n")
+      : "out vec4 fragColor;";
     const fragment =
-      "#version 300 es\nprecision highp float;\n\n" +
+      fragmentHeader +
       varyingLine +
       (usesViewport ? "uniform vec4 passViewport;\n" : "") +
       (usesScreenSize ? "uniform vec4 destinationSize;\n" : "") +
       emitTimeDeclaration(graph, analysis.colorReachable) +
       emitUniformDeclarations(graph, analysis.colorReachable) +
       textures.map((name) => `uniform sampler2D s_${name};\n`).join("") +
-      "\nout vec4 fragColor;\n\nvoid main() {\n" +
+      "\n" +
+      declarations +
+      "\n\nvoid main() {\n" +
       emitLocals(graph, analysis, analysis.colorReachable, "fragment") +
       (graph.coverage === undefined
         ? ""
         : `  if (n${graph.coverage} <= 0.0) discard;\n`) +
+      extra.map((id, i) => `  fragExtra${i} = n${id};\n`).join("") +
       `  fragColor = n${String(graph.color)};\n}\n`;
     return {
       domain: "screen",
@@ -591,6 +710,11 @@ export function emitShaderGraphGlsl(
   // Surface domain. The vertex stage evaluates the (optional) displacement
   // subgraph and forwards a varying for every attribute the colour subgraph
   // reads; the fragment stage evaluates the colour subgraph.
+  const clipDistances = graph.clipDistances ?? [];
+  const clipGroups = Array.from(
+    { length: Math.ceil(clipDistances.length / 4) },
+    (_, i) => clipDistances.slice(i * 4, i * 4 + 4),
+  );
   const fragmentAttributes = attributesUsed(graph, analysis.colorReachable);
   const rule = graph.alphaDiscard;
   if (rule?.hash && !fragmentAttributes.includes("position"))
@@ -603,10 +727,9 @@ export function emitShaderGraphGlsl(
 
   const tangentFrame =
     declared.has("worldTangent") || declared.has("worldBitangent");
-  if (tangentFrame) {
-    declared.add("worldTangent");
-    declared.add("normal");
-  }
+  const usesTangent = tangentFrame || declared.has("tangent");
+  if (usesTangent) declared.add("worldTangent");
+  if (tangentFrame) declared.add("normal");
   let vertex = "#version 300 es\n";
   for (const name of ATTRIBUTE_ORDER) {
     if (declared.has(name) && !(name === "uv" && declared.has("uv1"))) {
@@ -614,7 +737,7 @@ export function emitShaderGraphGlsl(
     }
   }
   const custom = analysis.reflection.customAttributes ?? [];
-  if (tangentFrame && custom.length > 11)
+  if (usesTangent && custom.length > 11)
     throw new RangeError(
       "Named attributes exceed the available locations with a tangent frame.",
     );
@@ -633,7 +756,7 @@ export function emitShaderGraphGlsl(
     vertex += `out ${field.type} v_named_${field.name};\n`;
   vertex += "\nuniform mat4 viewProjection;\nuniform mat4 model;\n";
   for (const id of analysis.varyingSources)
-    vertex += `out ${analysis.nodeTypes[id]} v_value${id};\n`;
+    vertex += `${isShaderIntegerType(analysis.nodeTypes[id]) ? "flat " : ""}out ${analysis.nodeTypes[id]} v_value${id};\n`;
   if (
     graph.nodes.some(
       (n, i) => n.kind === "light" && analysis.offsetReachable[i],
@@ -669,6 +792,7 @@ export function emitShaderGraphGlsl(
     .filter((t) => vertexTextures.has(t.name))
     .map(samplerDeclaration)
     .join("");
+  for (const index of clipGroups.keys()) vertex += `out vec4 v_clip${index};\n`;
   vertex += "\nvoid main() {\n";
   if (tangentFrame)
     vertex +=
@@ -681,12 +805,24 @@ export function emitShaderGraphGlsl(
     vertex += `  ${VARYING_NAMES[name]} = ${VERTEX_ATTRIBUTE_REFERENCES[name]};\n`;
   }
   const offset = graph.positionOffset;
-  if (offset !== undefined || analysis.varyingSources.length) {
+  if (
+    graph.clipPosition !== undefined ||
+    offset !== undefined ||
+    analysis.varyingSources.length ||
+    clipDistances.length
+  ) {
     vertex += emitLocals(graph, analysis, analysis.offsetReachable, "vertex");
     for (const id of analysis.varyingSources)
       vertex += `  v_value${id} = n${id};\n`;
   }
-  if (offset === undefined) {
+  for (const [i, group] of clipGroups.entries()) {
+    const values = group.map((id) => "n" + id);
+    while (values.length < 4) values.push("1.0");
+    vertex += `  v_clip${i} = vec4(${values.join(", ")});\n`;
+  }
+  if (graph.clipPosition !== undefined) {
+    vertex += `  gl_Position = n${graph.clipPosition};\n}\n`;
+  } else if (offset === undefined) {
     vertex +=
       "  gl_Position = viewProjection * model * vec4(position, 1.0);\n}\n";
   } else {
@@ -695,9 +831,10 @@ export function emitShaderGraphGlsl(
     )}, 1.0);\n}\n`;
   }
 
-  let fragment = "#version 300 es\nprecision highp float;\n\n";
+  let fragment = fragmentHeader;
+  for (const i of clipGroups.keys()) fragment += `in vec4 v_clip${i};\n`;
   for (const id of analysis.varyingSources)
-    fragment += `in ${analysis.nodeTypes[id]} v_value${id};\n`;
+    fragment += `${isShaderIntegerType(analysis.nodeTypes[id]) ? "flat " : ""}in ${analysis.nodeTypes[id]} v_value${id};\n`;
   for (const name of fragmentAttributes) {
     fragment += `in ${VARYING_TYPES[name]} ${VARYING_NAMES[name]};\n`;
   }
@@ -805,6 +942,8 @@ vec4 gatherChannel(sampler2D image, vec2 uv, int channel) {
     "fragment",
     selectedSun,
   );
+  for (const i of clipGroups.keys())
+    fragment += `  if (any(lessThan(v_clip${i}, vec4(0.0)))) discard;\n`;
   fragment += `  vec4 c = n${String(graph.color)};\n`;
   if (rule) {
     const source = rule.source === undefined ? "c.a" : `n${rule.source}`;
@@ -822,12 +961,13 @@ vec4 gatherChannel(sampler2D image, vec2 uv, int channel) {
 
   return {
     domain: "surface",
+    ...(graph.clipPosition !== undefined && { customClip: true }),
     ...(rule?.opaque && !rule.cutoff && !rule.hash && { ignoresOpacity: true }),
     ...(analysis.reflection.directionalShadow && {
       directionalShadow: true as const,
     }),
     ...(selectedSun && { selectedSun: true as const }),
-    ...(tangentFrame && { tangentFrame: true }),
+    ...(usesTangent && { tangentFrame: true }),
     ...(custom.length ? { customAttributes: custom } : {}),
     ...(graph.uniformTransport === "std140" &&
     analysis.reflection.uniforms.length > 0
@@ -884,7 +1024,7 @@ export class GlNodeProgram implements NodeMaterialProgram, Disposable {
   readonly #lightBindings: readonly LightBinding[];
 
   readonly #tangentFrame: boolean;
-  readonly #named?: GlNamedAttributes;
+  #named?: GlNamedAttributes;
   readonly #gl: WebglContext;
 
   readonly #program: GlProgramHandle;
@@ -964,10 +1104,14 @@ export class GlNodeProgram implements NodeMaterialProgram, Disposable {
       const surface = emitted.domain === "surface";
       this.unitBase = surface ? NODE_SURFACE_TEXTURE_UNIT_BASE : 0;
       this.#viewProjectionLocation = surface
-        ? requireUniform(gl, program, "viewProjection", "node-material")
+        ? emitted.customClip
+          ? gl.getUniformLocation(program, "viewProjection")
+          : requireUniform(gl, program, "viewProjection", "node-material")
         : null;
       this.#modelLocation = surface
-        ? requireUniform(gl, program, "model", "node-material")
+        ? emitted.customClip
+          ? gl.getUniformLocation(program, "model")
+          : requireUniform(gl, program, "model", "node-material")
         : null;
       this.#opacityLocation =
         surface && !emitted.ignoresOpacity
@@ -1307,7 +1451,13 @@ export class GlNodeProgram implements NodeMaterialProgram, Disposable {
 
   /** Submits the active geometry interval and returns its rendered instance count. */
   drawSurface(record: GeometryRecord, item: NodeRenderItem): number {
-    if (this.#named) return this.#named.draw(record, item);
+    if (
+      this.#named ||
+      Number.isFinite(item.geometry.drawRange?.instanceCount)
+    ) {
+      this.#named ??= new GlNamedAttributes(this.#gl, [], this.#tangentFrame);
+      return this.#named.draw(record, item);
+    }
     this.#gl.bindVertexArray(
       this.#tangentFrame
         ? (record.tangentVertexArray ?? record.vertexArray)
@@ -1336,6 +1486,29 @@ export class GlNodeProgram implements NodeMaterialProgram, Disposable {
  * renderer.
  */
 export class GlNodeProgramCache implements NodeMaterialPrograms {
+  /** Attach the complete named framebuffer and schedule resolves of the secondary multisample targets. */
+  bindAttachments(
+    pass: EffectRenderPass,
+    primary: RenderTargetRecord | null,
+    cache: RenderTargetCache,
+  ) {
+    const extras = effectColorAttachments(pass);
+    if (!primary || !extras || effectAttachmentFeedback(pass, extras)) return;
+    const records = [primary];
+    for (const target of extras) {
+      const record = cache.acquire(target);
+      if (!record) return;
+      records.push(record);
+    }
+    const fb = bindColorFramebuffer(this.#gl, records);
+    return {
+      resolve: () => {
+        for (const record of records.slice(1)) record.multisample?.resolve();
+      },
+      dispose: () => this.#gl.deleteFramebuffer(fb),
+    };
+  }
+
   readonly #gl: WebglContext;
 
   /**
@@ -1378,7 +1551,7 @@ export class GlNodeProgramCache implements NodeMaterialPrograms {
       this.#latchFailure(graph, error);
       return null;
     }
-    const key = `${emitted.vertex}\u0000${emitted.fragment}`;
+    const key = `${emitted.vertex}\u0000${emitted.fragment}\u0000${JSON.stringify(emitted.customAttributes ?? [])}`;
     const existing = this.#bySource.get(key);
     if (existing !== undefined) {
       this.#byGraph.set(graph, existing);

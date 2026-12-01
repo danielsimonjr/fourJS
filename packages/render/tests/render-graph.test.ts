@@ -39,7 +39,7 @@ import {
   createFullscreenViewport,
   type Viewport,
 } from "@fourjs/scene";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   COPY_EFFECT,
@@ -979,4 +979,103 @@ describe("RenderGraph.describe — §63 debug visualization (textual)", () => {
       "RenderGraph: 0 passes, 0 enabled",
     );
   });
+});
+
+it("dispatches lifecycle callbacks once per pipeline execution around enabled passes", () => {
+  const graph = new RenderGraph(),
+    renderer = new NullRenderer();
+  const seen: string[] = [];
+  graph.addPass("world", { kind: "custom", execute: () => seen.push("world") });
+  graph.addPass("ui", { kind: "custom", execute: () => seen.push("ui") });
+  const off = graph.events.on("beforeRenderPipeline", (active) => {
+    expect(active).toBe(renderer);
+    seen.push("before");
+  });
+  graph.events.once("beforeRenderPipeline", () => seen.push("once"));
+  graph.events.on("afterRenderPipeline", (active) => {
+    expect(active).toBe(renderer);
+    seen.push("after");
+  });
+  expect(graph.execute(renderer)).toBe(2);
+  graph.setPassEnabled("ui", false);
+  expect(graph.execute(renderer)).toBe(1);
+  off();
+  expect(graph.execute(renderer)).toBe(1);
+  expect(seen).toEqual([
+    "before",
+    "once",
+    "world",
+    "ui",
+    "after",
+    "before",
+    "world",
+    "after",
+    "world",
+    "after",
+  ]);
+});
+
+it("does not report successful execution after a pass throws", () => {
+  const graph = new RenderGraph(),
+    renderer = new NullRenderer();
+  let after = 0;
+  graph.events.on("afterRenderPipeline", () => after++);
+  graph.addPass("failure", {
+    kind: "custom",
+    execute: () => {
+      throw new Error("pass failed");
+    },
+  });
+  expect(() => graph.execute(renderer)).toThrow("pass failed");
+  expect(after).toBe(0);
+});
+
+it("binds a named effect after transient resolution and keeps old release functions from removing a new binding", () => {
+  const graph = new RenderGraph(),
+    source = target(),
+    renderer = new NullRenderer();
+  graph.addPass(
+    "scene",
+    { root: new Scene(), views: [] },
+    { transient: { width: 4, height: 4 } },
+  );
+  const copy = {
+    kind: "effect" as const,
+    source: source.colorTexture,
+    effect: COPY_EFFECT,
+  };
+  graph.addPass("display", copy, {
+    inputs: ["scene"],
+    sourceTransient: "scene",
+    transient: { width: 2, height: 2 },
+  });
+  expect(() => graph.bindEffectPass("scene", () => {})).toThrow();
+  expect(() => graph.bindEffectPass("missing", () => {})).toThrow();
+  const released = vi.fn(),
+    first = vi.fn();
+  const dispose = graph.bindEffectPass("display", first, released);
+  expect(() => graph.bindEffectPass("display", first)).toThrow();
+  graph.execute(renderer);
+  expect(first).toHaveBeenCalledWith(
+    renderer,
+    expect.objectContaining({
+      source: graph.transientTarget("scene")!.colorTexture,
+      target: graph.transientTarget("display"),
+    }),
+  );
+  dispose();
+  dispose();
+  expect(released).toHaveBeenCalledOnce();
+  const second = vi.fn();
+  const detach = graph.bindEffectPass("display", second);
+  dispose();
+  graph.execute(renderer);
+  expect(second).toHaveBeenCalledOnce();
+  graph.removePass("display");
+  detach();
+  graph.addPass("display", copy);
+  graph.execute(renderer);
+  expect(second).toHaveBeenCalledOnce();
+  graph.dispose();
+  source.dispose();
 });

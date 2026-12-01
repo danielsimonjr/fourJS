@@ -91,6 +91,7 @@ import {
   type ShaderGraph,
 } from "@fourjs/materials";
 
+import { validateColorAttachments } from "./color-attachments.js";
 import type { Texture } from "./texture.js";
 import type { RenderTarget, RenderTargetTexture } from "./render-target.js";
 import { isRenderTargetTexture } from "./render-target.js";
@@ -434,6 +435,8 @@ export interface EffectRenderPass {
    * post-processed frame on screen.
    */
   readonly target?: RenderTarget | null;
+  /** Extra offscreen color targets, keyed by the names in a screen graph's attachments. */
+  readonly attachments?: Readonly<Record<string, RenderTarget>>;
 
   /**
    * Optional destination-pixel rectangle (R-6 follow-up). Omitted or
@@ -485,6 +488,48 @@ export function supportsScreenEffects<TRenderer extends object>(
   return (
     typeof (renderer as Partial<ScreenEffectRenderer>).renderEffect ===
     "function"
+  );
+}
+
+/** Resolve a graph's additional targets in shader location order and check the framebuffer before drawing. */
+export function effectColorAttachments(
+  pass: EffectRenderPass,
+): readonly RenderTarget[] | undefined {
+  const names =
+    pass.effect.kind === "graph" ? pass.effect.graph.attachments : undefined;
+  const bound = pass.attachments;
+  if (!names && !bound) return;
+  if (
+    !names ||
+    !bound ||
+    !pass.target ||
+    Object.keys(names).length !== Object.keys(bound).length
+  )
+    throw new RangeError(
+      "A multi-output graph needs its primary target and every named attachment.",
+    );
+  const targets = Object.keys(names).map((name) => {
+    if (!Object.hasOwn(bound, name))
+      throw new RangeError("Missing color attachment: " + name);
+    return bound[name];
+  });
+  validateColorAttachments([pass.target, ...targets]);
+  return targets;
+}
+
+/** Checks secondary writes against every source the pass can sample. */
+export function effectAttachmentFeedback(
+  pass: EffectRenderPass,
+  targets: readonly RenderTarget[],
+): boolean {
+  if (targets.includes(pass.source.renderTarget)) return true;
+  const textures =
+    pass.effect.kind === "graph"
+      ? Object.values(pass.effect.textures ?? {})
+      : [];
+  return textures.some(
+    (texture) =>
+      isRenderTargetTexture(texture) && targets.includes(texture.renderTarget),
   );
 }
 
@@ -684,7 +729,7 @@ function validateGraphEffect(effect: GraphEffect, source: RenderTarget): void {
  * an application normally meets it; exported because an application that hand
  * -writes `renderer.renderEffect` has no graph to do it (module header).
  *
- * Five things are checked, and deliberately nothing else:
+ * Validation covers the following pass and effect properties:
  *
  * 1. **`source` really is a render-target texture** — the marker guard, not the
  *    type, because a JavaScript caller can hand over anything and a backend
@@ -699,7 +744,10 @@ function validateGraphEffect(effect: GraphEffect, source: RenderTarget): void {
  *    mistake rather than a washed-out frame;
  * 5. **`rect`, when named, is finite and non-negative in width/height** — a
  *    `NaN` scissor is a GL error and a negative extent is clamped-to-empty
- *    at draw time; refusing here keeps the mistake at setup.
+ *    at draw time; refusing here keeps the mistake at setup;
+ * 6. **graph inputs and outputs agree with the graph declarations** — graph
+ *    domain, uniform shapes, texture bindings and named color attachments
+ *    are checked before the pass enters the schedule.
  *
  * Not checked: whether the source is disposed, and whether it is the same
  * surface as `target`. Both are *frame*-time facts (a target may be disposed
@@ -714,6 +762,7 @@ export function validateEffectRenderPass(pass: EffectRenderPass): void {
         `${typeof pass.source} (§70, §85).`,
     );
   }
+  effectColorAttachments(pass);
   validateDestinationRect(pass.rect);
   const effect = pass.effect;
   switch (effect.kind) {

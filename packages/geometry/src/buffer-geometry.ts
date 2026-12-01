@@ -156,7 +156,7 @@ export type GeometryBounds = BoundingVolume;
 
 /** Contiguous index or vertex interval, measured in elements. */
 export interface GeometryDrawRange {
-  /** Optional upper bound for draws with named instance-rate streams. */
+  /** Instance count for node-material draws. Instance-rate streams cap the available count. */
   instanceCount?: number;
   start: number;
   count: number;
@@ -519,6 +519,11 @@ function storageBytes(
  * may point at one, and disposing it is the job of whoever created it (§83).
  */
 export class BufferGeometry extends Geometry {
+  /** Named RGB or RGBA poses installed by setMorphColorTargets, with their influence convention. */
+  declare morphColors?: {
+    readonly names: readonly string[];
+    readonly relative: boolean;
+  };
   /** Optional named vertex and instance inputs allocated on first attachment. */
   declare attributes?: GeometryAttributes;
   /** Attaches or replaces one typed input by shader name. */
@@ -1362,6 +1367,7 @@ export class BufferGeometry extends Geometry {
     const before = this.byteLength;
     this.#disposed = true;
     this.attributes = undefined;
+    this.morphColors = undefined;
     this.#positions = EMPTY_POSITIONS;
     this.#normals = undefined;
     this.#uvs = undefined;
@@ -1420,10 +1426,11 @@ export function copyGeometryStreams(
     mode: source.mode,
   });
   source.attributes?.copyTo(copyGeometry, order);
+  if (source.morphColors) copyGeometry.morphColors = source.morphColors;
   return copyGeometry;
 }
 
-/** Limits draws using instance-rate attributes to the given number of complete instances. */
+/** Sets the number of instances for a node-material draw. Infinity uses the capacity of bound instance-rate streams. */
 export function setGeometryInstanceCount(
   geometry: BufferGeometry,
   count: number,

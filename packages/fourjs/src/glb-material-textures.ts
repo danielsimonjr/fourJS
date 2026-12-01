@@ -1,3 +1,4 @@
+import { resizeRgba8 } from "./resize-rgba8.js";
 import { decomposeTextureAxes } from "./texture-transform-export.js";
 import { isNormalizedByteFormat, expandNormalizedTexels } from "@fourjs/render";
 import type { GlbSurface } from "@fourjs/geometry";
@@ -70,7 +71,19 @@ export function materialTextureWriter(
   write?: (
     texture: MaterialTexture,
   ) => Readonly<Record<string, unknown>> | undefined,
+  defer?: (
+    texture: MaterialTexture,
+    apply: Parameters<NonNullable<GlbSurface["deferExtensions"]>>[0],
+  ) => void,
+  maxTextureSize = Infinity,
 ) {
+  if (
+    maxTextureSize !== Infinity &&
+    (!Number.isSafeInteger(maxTextureSize) || maxTextureSize < 1)
+  )
+    throw new RangeError(
+      "glTF maxTextureSize must be a positive integer or Infinity.",
+    );
   const colorImages = new Map<MaterialTexture, Image>();
   const directionImages = new Map<MaterialTexture, Image>();
   const dataImages = new Map<MaterialTexture, Image>();
@@ -127,7 +140,16 @@ export function materialTextureWriter(
           pixels = pixels.map((value, i) =>
             i % 4 === 1 ? 255 - value : value,
           );
-        image = { width, height, data: pixels };
+        const w = Math.min(width, maxTextureSize);
+        const h = Math.min(height, maxTextureSize);
+        image = {
+          width: w,
+          height: h,
+          data:
+            w === width && h === height
+              ? pixels
+              : resizeRgba8(pixels, width, height, w, h),
+        };
         cache.set(texture, image);
       }
       const mag = texture.filter ?? "linear";
@@ -142,6 +164,7 @@ export function materialTextureWriter(
         native === "normalMap" && standard?.heightMapped ? "bumpTexture" : key
       ] = {
         image,
+        deferExtensions: defer && ((apply) => defer(texture, apply)),
         writeExtensions: write && (() => write(texture)),
         texCoord: rows?.[i * 8 + 3] === 1 ? 1 : undefined,
         sampler: {

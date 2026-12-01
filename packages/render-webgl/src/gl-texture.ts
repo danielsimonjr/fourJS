@@ -273,6 +273,7 @@ export class TextureCache {
    * default and therefore writes nothing at all.
    */
   #maxAnisotropy = 0;
+  #floatLinear?: boolean;
 
   #generation = 0;
   readonly #pending = new WeakMap<TextureRecord, number>();
@@ -350,6 +351,30 @@ export class TextureCache {
       return null;
     }
 
+    if (
+      texture.format === "rgba32float" &&
+      (texture.filter === "linear" ||
+        texture.minFilter?.includes("linear") ||
+        texture.mipmaps) &&
+      !(this.#floatLinear ??= !!gl.getExtension?.("OES_texture_float_linear"))
+    ) {
+      devWarnOnce(
+        "webgl-float32-filtering",
+        "Linear RGBA32F texture filtering requires OES_texture_float_linear. Use nearest sampling on this device.",
+      );
+      return null;
+    }
+    if (
+      texture.format === "rgba32float" &&
+      texture.mipmaps &&
+      !gl.getExtension?.("EXT_color_buffer_float")
+    ) {
+      devWarnOnce(
+        "webgl-float32-mips",
+        "Generating RGBA32F mipmaps requires EXT_color_buffer_float.",
+      );
+      return null;
+    }
     const record = this.#upload(texture);
     if (record === null) {
       return null;
@@ -533,6 +558,8 @@ export class TextureCache {
    * would be a GL call against a lost context for no benefit.
    */
   forget(): void {
+    this.#floatLinear = undefined;
+    this.#maxAnisotropy = 0;
     this.#generation += 1;
     this.#records.clear();
   }
@@ -678,11 +705,13 @@ export class TextureCache {
             ? 0x8229
             : stride === 2
               ? 0x822b
-              : half
-                ? GL.RGBA16F
-                : (texture.colorSpace ?? "linear") === "srgb"
-                  ? GL.SRGB8_ALPHA8
-                  : GL.RGBA8;
+              : texture.format === "rgba32float"
+                ? GL.RGBA32F
+                : half
+                  ? GL.RGBA16F
+                  : (texture.colorSpace ?? "linear") === "srgb"
+                    ? GL.SRGB8_ALPHA8
+                    : GL.RGBA8;
     let blockFormat: number | undefined;
     withTightRows(gl, stride, () => {
       if (compressedLevels !== null) {
@@ -959,6 +988,7 @@ function withTightRows(
 }
 
 function uploadType(format?: string): number {
+  if (format === "rgba32float") return GL.FLOAT;
   return format === "rgba8sint"
     ? 0x1400
     : format === "rgba16float"
@@ -967,6 +997,14 @@ function uploadType(format?: string): number {
 }
 
 function uploadPixels(bytes: Uint8Array, type: number) {
+  if (type === GL.FLOAT) {
+    const aligned = bytes.byteOffset % 4 === 0 ? bytes : Uint8Array.from(bytes);
+    return new Float32Array(
+      aligned.buffer,
+      aligned.byteOffset,
+      aligned.byteLength / 4,
+    );
+  }
   return type === 0x1400
     ? new Int8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength)
     : type === GL.HALF_FLOAT

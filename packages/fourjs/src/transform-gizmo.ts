@@ -219,6 +219,7 @@ export class TransformGizmo extends Group {
               ),
             ) > 0.1;
       }
+      mesh.visible = mesh.visible && this.controls.isAxisVisible(axis);
       if (mesh.visible) this.#pickables.push(handle.pick);
     }
     return this;

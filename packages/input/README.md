@@ -82,7 +82,7 @@ Create `new FlyControls(camera)`, call `connect(canvas, window)`, then `update(e
 
 Attach a manually controlled node to `new TransformControls(camera, options)`. Bind a pickable scene node with `controls.bindHandle(pointerInput, handleNode, "X")`, or feed normalized device coordinates to `begin(axis, x, y)`, `move(x, y)` and `end()`. A pointer cancellation, explicit `cancel()`, detach or disposal restores the transform captured at press.
 
-Set `options.mode` to `translate`, `rotate` or `scale` and `options.space` to `world` or `local`. Translation and scaling support axis, plane and `XYZ` handles. Rotation supports individual axes, the screen ring `E` and the free trackball `XYZE`. Scaling follows local axes. Translation snap is measured in scene units, rotation snap in radians and scale snap in scale-factor units. Settings take effect at the start of each gesture.
+Set `options.mode` to `translate`, `rotate` or `scale` and `options.space` to `world` or `local`. Translation and scaling support axis, plane and `XYZ` handles. Rotation supports individual axes, the screen ring `E` and the free trackball `XYZE`. Scaling follows local axes. Translation snap is measured in scene units, rotation snap in radians and scale snap in scale-factor units. Settings take effect at the start of each gesture. Set `options.hiddenAxes` to a set of axes, planes or rings to hide their render and picking handles. `axis-changed`, `dragging-changed`, `mouseDown`, `objectChange`, `mouseUp` and `change` report hover and edit transitions.
 
 Pass `createMeshPickable(mesh, optionalStaticIndex)` to `pick` or `PointerInput` to follow its current draw range and material groups. Each hit surface reports the submitted material slot, source vertex IDs and the source face ordinal (the first corner offset divided by three, rounded down). The picker returns the nearest hit per candidate and drops incomplete trailing triangles. Static triangle indices keep a snapshot of vertex and index data. Rebuild after topology or pose changes. Recreate the candidate when replacing its geometry or bounds. Draw intervals and material sides remain live. An interval starting between original faces scans its shifted triples in the snapshot.
 
@@ -97,3 +97,31 @@ To rotate a draggable node with the secondary mouse button, provide
 `onDrag`. Each incremental rotation uses the camera's up and right axes
 at the start of the gesture. Set `rotateSpeed` to adjust sensitivity or
 `rotateWhen(event)` to select a different button or pointing device.
+
+## Input on a transferred canvas
+
+Use `forwardCanvasInput` on the page and `WorkerCanvasInput` in the rendering worker. A dedicated `MessageChannel` keeps input for each canvas separate from frame commands.
+
+```ts
+// Page
+const channel = new MessageChannel();
+const drawingSurface = canvas.transferControlToOffscreen();
+worker.postMessage({ drawingSurface, inputPort: channel.port2 }, [
+  drawingSurface,
+  channel.port2,
+]);
+const bridge = forwardCanvasInput(canvas, channel.port1, {
+  keyboardTarget: window,
+  capturePointers: true,
+  preventDefault: ["wheel"],
+});
+
+// Worker, after receiving inputPort
+const surface = new WorkerCanvasInput(inputPort);
+const pointer = new PointerInput(surface, { camera, pickables });
+const keyboard = new KeyboardInput(surface, { focusTarget });
+```
+
+Pointer, wheel and keyboard events carry the CSS bounds sampled when the browser dispatched them. Scene picking therefore uses the current layout after scrolling, moving or scaling the canvas. Call `bridge.syncBounds()` to publish a layout change between input events. Keyboard events and blur default to the canvas when `keyboardTarget` is omitted. Enable pointer capture to retain a drag outside the canvas. Choose browser default suppression on the page because worker delivery is asynchronous. Dispose the input adapters, worker surface and host bridge when their scene closes. The application owns and closes both ports.
+
+Worker-side `MapControls`, `OrbitControls` and `TrackballControls` can connect to the same surface. Its CSS dimensions and document-level input reflect the connected canvas. Using a bidirectional `MessagePort` also lets controls set the canvas’s actual `touch-action` while connected. Disconnecting restores the previous setting and preserves any subsequent application override.

@@ -1,6 +1,6 @@
 # four
 
-`instantiateCollada(asset, textures)` builds native mesh nodes in metres with Y up. Geometry and material instances share resources. Supply image textures by authored URI and call `syncTransforms()` after sampling a COLLADA node animation. Each entry in `instance.morphs` accepts per-instance weights through `setWeights(weights)`. Dispose the instance when unloading the model. `createKmzSceneLoader({ images })` decodes the active scene’s image resources from its archive, and `createNativeColladaLoader({ images })` accepts a document-relative image resolver for standalone DAE files. Both return scene instances that own their loaded textures.
+`instantiateCollada(asset, textures)` builds native mesh nodes in metres with Y up. Geometry and material instances share resources. Supply image textures by authored URI and call `syncTransforms()` after sampling a COLLADA node animation. Each entry in `instance.morphs` accepts per-instance weights through `setWeights(weights)`. Dispose the instance when unloading the model. `createKmzSceneLoader({ images })` accepts a response or `parse(buffer)` and decodes the active scene’s image resources from its archive, and `createNativeColladaLoader({ images })` also accepts decoded DAE through `parse(xml, documentUrl)` and takes a document-relative image resolver for standalone DAE files. Both return scene instances that own their loaded textures.
 
 `instance.cameras` and `instance.lights` list optics in visual-scene traversal order. Each occurrence of a shared node has a distinct camera or emitter. Perspective lenses retain the authored aspect ratio and orthographic lenses use the parsed half extents. Clip distances and light ranges are in metres. Ambient emitters add constant lighting through native diffuse probes. The native punctual model uses inverse-square attenuation and hard spot cones. The quadratic coefficient sets the range to its reciprocal square root in document units. All source attenuation coefficients and the spot falloff exponent remain in light metadata.
 
@@ -45,6 +45,8 @@ using r187's position quantization and strict crease threshold. Indexed meshes e
 to draw order. Meshes sharing a source within a tile share one replacement. The tile
 owner disposes the replacement geometries on unload and retains ownership of the
 original assets. Call `plugin.dispose()` to stop the worker and reject unfinished jobs.
+
+Scene import, cloning and serialization retain authored background intensity and blurriness for shader graphs, including scenes with a solid or empty background.
 
 ## Scene raycasting
 
@@ -116,6 +118,8 @@ their content. `presentation.projectionLayer` exposes the native layer while
 presenting. Both packed 2D views and separate texture-array slices are covered
 by Chromium WebGL 2 readbacks with a simulated XR runtime. Physical headset
 composition, reprojection and display quality remain unverified.
+
+XR viewports retain their zero-based `cameraIndex` across per-eye projection-layer submissions. Node-material shader bindings can use this index in both shared-framebuffer and separate-eye renders.
 
 ### Quad, cylinder, equirectangular and cube layers
 
@@ -312,6 +316,12 @@ returns the mean magnitude across its bins.
 
 Pass `{ animations: [{ clip, nodes: instance.nodes }] }` to `exportMeshSceneGlb` for imported transform clips. For a clip authored against one node, pass `{ clip, target: node }`. Position, rotation and scale support step, linear and authored Hermite keys. Scalar morph tracks targeting the same mesh share a glTF weights channel. Step and linear tracks may have different key times. Hermite tracks use aligned keys and explicit tangents. Event markers and pivot animations require separate representations.
 
+For USDZ intended for Apple Quick Look, pass `quickLookCompatible: true` to `exportMeshSceneUsdz` to compensate transformed texture coordinates. The default writes ordinary USD transforms. Collapsed UV axes keep their finite offset.
+
+The glTF exporters accept `maxTextureSize` to cap embedded PNG width and height independently. Oversized images use nearest texel sampling across the full source. The default retains their original dimensions.
+
+Use `exportMeshSceneGltfAsync` or `exportMeshSceneGlbAsync` when texture or material extension writers need to await resource conversion. The async exporters also await lifecycle callbacks and propagate rejected conversions.
+
 Use `exportMeshSceneGltf(root, options)` for a standalone JSON file. Its embedded buffer URI carries mesh, animation and image bytes. Both exporters accept `includeCustomExtensions: true` to write application-defined node extensions from `node.metadata.gltfExtensions`. For example, `{ VENDOR_sensor: { unit: "Pa" } }` adds a sensor extension and declares it in `extensionsUsed`. Imported optional node extensions are available in the same metadata field, with an independent copy for each scene instance. Applications must update any extension-specific resource indices when changing the exported scene.
 
 When exporting a GLB with `exportMeshSceneGlb(root, { materials: true })`, each primitive includes `COLOR_0` only if its standard material uses vertex colours. Shared geometry streams are encoded once. Geometry-only GLB export preserves all authored colour streams.
@@ -329,11 +339,13 @@ groups, local transforms and shared, palette-colored native meshes. The
 returned instance owns its geometry and materials. Call `dispose()` to detach
 the scene and release its resources.
 
-Use `instantiateThreeMf(asset, resolveTexture?)` to draw a printable 3MF build.
+Use `instantiateThreeMf(asset, resolveTexture?)` to draw a printable 3MF build. Beam lattices add a smooth native draw shared across instances of the same object. Beam lengths, taper radii and joint balls use model-local metres.
 The result contains `scene`, individual `meshes`, and `dispose()`. Component instances
 share geometry and material groups. Base-material metallic display records supply
-metalness and roughness to the rendered surface. For textured builds supply a resolver that
-returns a native texture for each referenced embedded image.
+metalness and roughness to the rendered surface. A resolver can supply existing, caller-owned textures.
+Use `await instantiateTexturedThreeMf(asset, { decode })` to decode embedded PNG and JPEG parts
+with a platform image decoder. The build owns those textures, shares one decode per referenced part,
+and applies the authored U/V wrapping and nearest, linear or automatic mipmapped sampling.
 
 `instantiateAmf(asset)` creates a named group for each print object and a
 shaded mesh for each volume. It computes missing vertex normals and preserves
@@ -411,7 +423,9 @@ USD camera prims retain perspective or orthographic projection, both aperture
 offsets, and clipping planes. Distant and sphere lights become directional,
 point or shaped spot emitters. RectLight uses the native XY rectangular emitter. DiskLight uses an equal-area rectangle and retains the authored radius in metadata. The instance exposes its cameras and lights.
 
-Call `instantiateTds(asset, resolveTexture)` to build a scene from a decoded 3D Studio file. The root applies the file's unit scale. The optional resolver supplies externally owned diffuse and specular textures. The instance owns its meshes, geometries and materials.
+Use `instantiateTds(asset, resolveTexture?)` to draw a 3D Studio scene. Imported meshes use a native Phong node material, with authored shininess, specular color, sidedness and additive or transparent blending. The resolver receives diffuse, specular, bump and opacity map slots with independent UV transforms and retains ownership of its textures. Wire materials draw triangle edges. A named object group preserves its authored local mesh frame and its material ranges share the same pivot. Enable the node-material pipeline when constructing a low-level WebGL or WebGPU renderer. The root applies the file’s unit scale. Disposing the instance releases its meshes, geometry and materials.
+
+Use `createTdsSceneLoader({ images: { decode } })` to fetch and decode external map files automatically. Relative names resolve against the model URL or an optional `resourcePath`. Supply an `imageManager` to share URL rewriting, credentials, resource limits or pending requests with other loads. The build owns the resulting textures. It decodes each unique image once, tags diffuse color as sRGB by default and samples specular strength, bump height and opacity as linear data.
 
 `exportMeshScenePly(root, format?, options?)` writes a world-space PLY for a scene subtree. Triangle-only subtrees retain faces. Subtrees with points export as point clouds, preserving indexed point draw order. Lines are skipped.
 
@@ -463,7 +477,7 @@ connections select their diffuse, emissive and specular colors, opacity and
 shininess. Lambert surfaces suppress specular reflection. Phong exponents map
 to native roughness.
 
-`instantiateVrml(asset, textures?)` builds a native scene using shared VRML indexed geometry, independent transforms for each USE occurrence and material appearance bindings. Optional textures are keyed by authored ImageTexture URL. The material bridge maps VRML shininess to native roughness. The decoded asset preserves face sidedness and image repeat flags for callers that need those rendering policies. This loader covers static indexed geometry. Scripts and routes are outside its supported input.
+`instantiateVrml(asset, textures?, cameraAspect?)` builds a native scene using shared VRML indexed geometry, independent transforms for each USE occurrence and material appearance bindings. Optional textures are keyed by authored ImageTexture URL. The instance exposes perspective and orthographic cameras in traversal order. Its root metadata retains WorldInfo, and sky and ground meshes draw behind foreground geometry. The material bridge maps VRML shininess to native roughness. The decoded asset preserves face sidedness and image repeat flags for callers that need those rendering policies. This loader covers static indexed geometry. Scripts and routes are outside its supported input.
 
 VRML point sets draw as unlit points. Elevation grids produce regular XZ terrain meshes. Boxes, spheres, cones and cylinders reuse native primitive builders. The side, top and bottom fields independently select rendered surfaces for cones and cylinders.
 
@@ -487,7 +501,7 @@ supply caller-owned diffuse, emissive, specular, normal and occlusion textures.
 
 Play an FBX take with `new AnimationMixer(instance.animationTarget).play(instance.clips[0])`. Native tracks animate each model's local translation, rotation and scale, and update progressive blend shapes across material ranges. Each instance owns its animation bindings.
 
-Use `instantiateRhino(asset)` to build a native layer hierarchy containing shaded triangle meshes and unlit point draws in original Rhino coordinates. The returned instance owns its geometries and materials. Call `dispose()` when removing it.
+Use `instantiateRhino(asset)` to build the Rhino layer hierarchy with shaded surfaces, unlit curves, point draws and world lights. The returned `lights` array includes point, directional, spot and rectangular emitters, including lights inside block placements. Nested block placements retain their model-space affine transforms and share their geometry and materials. Supply `{ maximumBlockObjects }` as an optional second argument to cap the number of objects expanded from block definitions. The default is one million. Call `dispose()` to detach the scene and release its draw resources.
 
 Use a `FrameTimer` to drive `Application.step(timer.delta)` from a browser animation frame. Call `timer.update(timestampMs)` once per frame. Its `delta` and `elapsed` values are in seconds. Calling `timer.connect(document)` excludes hidden-tab time and `timer.dispose()` releases the listener.
 
@@ -495,15 +509,15 @@ Add `new TextureHelper(texture, width, height, depth)` to a scene to inspect a l
 
 GLB scene export intersects each mesh's draw range with its material groups. It writes one primitive per submitted group, including overlaps, and shares vertex and morph attributes between primitives. Missing material slots and incomplete trailing primitives contribute no geometry. Single-material meshes use the draw range directly.
 
-Use `await renderTargetToAscii(renderer, target)` after drawing a frame into a readable render target. It returns top-down monospace text. Set `color: true` for preformatted HTML, `alpha: true` to retain opacity, or `block: true` to color cell backgrounds. Use `sampling: "scanline"` to sample alternating rows of the scaled image. The default averages the full character area. The character ramp, sampling resolution, inversion and HTML font scale are configurable.
+Use `await renderTargetToAscii(renderer, target)` after drawing a frame into a readable render target. It returns top-down monospace text. Set `color: true` for preformatted HTML, `alpha: true` to retain opacity, or `block: true` to color cell backgrounds. Use `sampling: "scanline"` to sample alternating rows of the scaled image. The default averages the full character area. Set `format: "html"` for monochrome HTML with the same layout. The HTML clips to the target dimensions and accepts a font `scale` and a `stringResolution` spacing preset (`"low"`, `"medium"` or `"high"`). The character ramp, sampling resolution and inversion are configurable.
 
 ### Arcball focus and orbit
 
-Create `new ArcballControls(camera, () => pickables, target, viewport)` to orbit around a pivot. Double-click or double-tap a surface to ease into focus. A quick rotation continues with angular deceleration on release. Set `enableAnimations = false` for immediate focus and a stationary release. Supply triangle candidates for exact surface intersections. Drag to orbit, use the wheel to zoom, or Shift-wheel on a perspective camera to change the lens while keeping the pivot plane's apparent size. The rig retains camera roll across drags. To display the three axis rings, attach `new ArcballGizmo(controls)` beside the camera and call its `update()` before rendering. Hide it through `visible` and call its `dispose()` to release the line geometry and materials. Call `dispose()` to remove input listeners.
+Create `new ArcballControls(camera, () => pickables, target, viewport)` to orbit around a pivot. Double-click or double-tap a surface to ease into focus. A quick rotation continues with angular deceleration on release. Set `enableAnimations = false` for immediate focus and a stationary release. Supply triangle candidates for exact surface intersections. Drag to orbit, use the wheel to zoom, or Shift-wheel on a perspective camera to change the lens while keeping the pivot plane's apparent size. Use `setMouseAction(operation, button, modifier?)` and `unsetMouseAction(button, modifier?)` to change those bindings. Two fingers pan, twist and pinch together. Three fingers move the perspective lens. `saveState()` and `reset()` preserve a view in memory. `copyState()` and `pasteState()` share its JSON through the system clipboard or an injected text clipboard. The rig retains camera roll across drags. To display the three axis rings, attach `new ArcballGizmo(controls)` beside the camera and call its `update()` before rendering. Hide it through `visible` and call its `dispose()` to release the line geometry and materials. Call `dispose()` to remove input listeners.
 
 ### Map navigation
 
-Use `new MapControls(camera, target, viewport)` to navigate a Y-up map. Drag with the left mouse button to keep a ground point beneath the cursor, drag with the right button to orbit, and use the wheel or middle button to zoom. A single finger pans on the ground, and two fingers pinch and rotate. Set `screenSpacePanning` for camera-plane panning. The controller exposes its `OrbitRig` and world-space target, and `dispose()` removes its viewport listeners.
+Use `new MapControls(camera, target, viewport)` to navigate a Y-up map. Drag with the left mouse button to keep a ground point beneath the cursor, drag with the right button to orbit, and use the wheel or middle button to zoom. A single finger pans on the ground, and two fingers pinch and rotate. Set `screenSpacePanning` for camera-plane panning. Set `zoomToCursor` on map or orbit controls to dolly toward an off-center wheel pointer, the start of a middle-button drag, or the midpoint of a pinch. Orthographic cameras retain the world point under the cursor as the lens zooms within `minZoom` and `maxZoom`. The controller exposes its `OrbitRig` and world-space target, and `dispose()` removes its viewport listeners.
 
 ### Pointer-lock controls
 
@@ -519,7 +533,7 @@ Create `new ViewHelper(camera, canvas)`, set its world-space `center` to the cam
 
 ### Environment lighting
 
-`createCubeTextureLoader({ format: "rgba8", decode })` creates a reusable loader accepting an AssetManager, six image URLs in +X, −X, +Y, −Y, +Z, −Z order, and optional per-request cancellation or progress settings. The RGBA8 decoder returns top-first rows. Use `{ format: "rgbe" }` for Radiance files. The promise resolves with one caller-owned cube after all faces decode. RGBA8 defaults to sRGB with generated mips. Radiance defaults to linear half-float with one level. The loader releases every successful face request even if a sibling fails. `maximumCubeBytes` bounds the output alongside per-face decode limits.
+`createCubeTextureLoader({ format: "rgba8", decode })` creates a reusable loader accepting an AssetManager, six image URLs in +X, −X, +Y, −Y, +Z, −Z order, and optional per-request cancellation or progress settings. The RGBA8 decoder returns top-first rows. Use `{ format: "rgbe" }` for Radiance files. Setting `sampleType: "half"` decodes each source face directly into binary16 storage. The promise resolves with one caller-owned cube after all faces decode. RGBA8 defaults to sRGB with generated mips. Radiance defaults to linear half-float with one level. The loader releases every successful face request even if a sibling fails. `maximumCubeBytes` bounds the output alongside per-face decode limits.
 
 For uniform image-based lighting, create a texture with `createColorEnvironment([0.25, 1, 2])` and apply it with `setEnvironmentLight(scene, texture)`. The RGB components are linear and can exceed 1. The returned HDR cube is ready to sample at every roughness and belongs to the caller.
 
@@ -551,6 +565,8 @@ Set `spineOffset: 0` to put local X zero at the initial phase. The default is r1
 Create a `PlanarSurface` from local XY geometry. Its local +Z normal faces the viewer. Set `mode` to `"reflection"` to capture objects on the eye’s side or `"refraction"` to capture the opposite side. The `color` option is a linear RGB overlay tint. A channel value of 0.5 preserves the captured intensity. For animated water refraction, supply a repeating linear RG displacement texture as `dudvMap` and set `surface.time` in seconds before each capture. Two offset samples perturb the projected coordinate before perspective division. The caller owns the map.
 
 Register the backend’s node-material pipeline, add the surface to the scene, and call `surface.capture(renderer, scene, camera)` immediately before rendering each viewport. Pass a fourth argument containing any additional nodes to exclude. The method returns false when the capture cannot be refreshed. Supply an existing `target` to retain ownership, or set `width` and `height` for an owned HDR target. `surface.dispose()` releases the material and owned target. The source geometry stays caller-owned.
+
+Call `surface.resizeCapture(width, height, resolutionScale)` when the drawing buffer changes. Supply physical pixel dimensions. The capture rounds scaled dimensions to the nearest texel and keeps its texture identity. An owned capture accepts `depthTexture: true` for subsequent depth effects or `samples: 4` for multisampled color. To sample the mirror in another pass, use `surface.target.colorTexture` as the source and enable `sourceDepth` when reading depth.
 
 ### Animated planar water
 
@@ -649,7 +665,7 @@ The mixed-scene browser fixture loads the same r187 JSON through `THREE.ObjectLo
 | Image loading                 | Embedded typed pixels decode directly. URL and data-URL images require a synchronous host image resolver or caller-owned texture. The scene loader takes a decoded JSON document or a fetch response and delegates network policy to the application’s asset manager.                                                                       |
 | Extensions and scene metadata | The native reader has no custom geometry-constructor registration API. Three’s `Object3D.up` and `static` flags are not restored. Supply a native look-at up vector when subsequent edits depend on the authored orientation.                                                                                                               |
 
-`createCity(options, materialFor?)` returns a native `root` group, the seeded layout and a `dispose()` method. Each tower uses a detailed facade. Repeated street meshes share geometry. Street furniture shares materials by role, while pedestrian materials carry the individual outfit. Pass `materialFor(role, packedSrgb)` for custom street shaders. The default slab and curb use six-metre repeating physical paving maps with scored concrete joints, speckled granite, roughness and surface relief. Streetlights and traffic signals preserve their emissive lenses. Benches, hydrants, baskets and street trees have triangle-mapped native physical finishes. Their baked maps use the neutral local pose and are shared by repeat placements. Walking and standing pedestrians share their pose geometry. Each crowd index receives a compact physical color and roughness atlas for facial features, skin, hair, clothes, shoes and accessories. Seeded palette selection uses deterministic float32 arithmetic calibrated against the Chromium r187 renderer. Disposal releases generated geometry, tower textures and generated materials. The caller owns materials supplied through the callback. Detailed scenes accept up to 64 towers.
+`createCity(options, materialFor?)` returns a native `root` group, the seeded layout and a `dispose()` method. Each tower uses a detailed facade. Repeated street meshes share geometry. Street furniture shares materials by role, while pedestrian materials carry the individual outfit. Pass `materialFor(role, packedSrgb)` for custom street shaders. The default slab and curb use six-metre repeating physical paving maps with scored concrete joints, speckled granite, roughness and surface relief. Pavement and prop texture generation reuse the eight MaterialX gradient directions in nearby texture samples. Streetlights and traffic signals preserve their emissive lenses. Benches, hydrants, baskets and street trees have triangle-mapped native physical finishes. Their baked maps use the neutral local pose and are shared by repeat placements. Walking and standing pedestrians share their pose geometry. Each crowd index receives a compact physical color and roughness atlas for facial features, skin, hair, clothes, shoes and accessories. Seeded palette selection uses deterministic float32 arithmetic calibrated against the Chromium r187 renderer. Disposal releases generated geometry, tower textures and generated materials. The caller owns materials supplied through the callback. Detailed scenes accept up to 64 towers.
 
 The `fourJS/geometry` entry point includes `streetlightGeometry`, `trafficlightGeometry`, `trashcanGeometry`, `benchGeometry` and `hydrantGeometry` for the matching `generateCity` placement streams. Each indexed mesh carries a per-vertex `partId` region for caller-defined shading and owns its geometry buffers.
 
@@ -714,3 +730,17 @@ Use `createMeshesFromMaterialGroups(geometry, materials)` to turn material slots
 Use `createMultiMaterialObject(geometry, materials)` to layer the entire geometry once per material. Its children share the original geometry, so subsequent vertex edits affect every layer.
 
 `createSvgSolidPaintMaterial(entry, "fill" | "stroke")` builds an owned, double-sided unlit material from SVG paint. It uses inherited fill or stroke opacity and the overall opacity with r187's material semantics. Missing fill defaults to black. An absent stroke, `none`, or a paint-server URL returns `undefined`. Gradient fills use `bakeSvgFillTexture()`. Dispose the returned material after use.
+
+WebXR projection layers accept `multiview: true` to share opaque unlit geometry submissions across compatible eye layers on WebGL2. [Driver requirements and fallback behavior](../../docs/guides/three-camera-functions.md#webxr-projection-layer-multiview)
+
+### Baking voxel surface lighting
+
+Pass `shadowMaps` from `captureVoxelShadowMaps(renderer, draw)` in `@fourjs/render` to use the renderer’s last shadow draw for directional, point and spot lights. Unmapped lights use cone tracing.
+
+Set `bounces` to cache additional diffuse reflections from nearby surfaces. The default zero retains direct lighting. Each bounce traces eight cones per diffuse surface voxel and builds a radiance mip chain. Set `directionalRadiance: true` to store six signed-axis radiance blocks at each coarse level. Where multiple surfaces share a voxel, the native bake consistently uses scene traversal order.
+
+`createSceneVoxelVolume(scene, {resolution, bounds, layers, exclude, minOpacity, maxLights})` creates a CPU snapshot suitable for voxel cone tracing. It projects triangles onto their dominant axis at twice the voxel resolution and records directional surface coverage in RGB, with occupied volume fraction in alpha. The radiance chain stores premultiplied unlit color or standard-material emission, averaged at coarser levels. Base color and emissive maps sample CPU-readable RGBA8 texels at triangle centroids with the material's UV transforms and color space. The bake handles visible static unlit, lit and standard meshes. Closed outward-facing opaque meshes fill their enclosed subvoxels for occlusion. Emitted radiance comes from their surfaces. Transparent, cutout, double-sided and open meshes retain surface occupancy only. The first eight visible directional, point and spot lights inject diffuse radiance using voxel-cone visibility. Set `maxLights` to change the limit or zero for emission only. By default coarser radiance levels are isotropic.
+
+`instantiateBvh(asset, { animateBonePositions, animateBoneRotations })` selects the local translation and quaternion tracks to build. Both default to true. Passing false for both creates the rig with an empty clip of the recorded duration.
+
+COLLADA common-profile materials convert authored diffuse, emissive and specular colors to linear light. Technique extras can select double-sided surfaces, and texture extras carry per-axis repeat, offset and wrapping into the base map.

@@ -43,7 +43,7 @@ it("escapes colored glyphs, converts linear HDR values and preserves fractional 
       scale: 2,
     }),
   ).toBe(
-    '<pre style="margin:0;font:4px/1 monospace"><span style="color:rgb(188,255,0);background-color:rgb(188,255,0);opacity:0.25;">&lt;</span></pre>',
+    `<pre style="margin:0;width:1px;height:2px;overflow:hidden;font:4px/1 'courier new',monospace;letter-spacing:-2.1px"><span style="color:rgb(188,255,0);background-color:rgb(188,255,0);opacity:0.25;">&lt;</span></pre>`,
   );
   const blank = {
     readPixels: () => Promise.resolve(new Float32Array(8).buffer),
@@ -97,4 +97,27 @@ it("samples alternate top-down rows at full and reduced resolution, including th
       invert: true,
     }),
   ).toBe(" \n \n#");
+});
+
+it("escapes monochrome HTML and leaves explicit text output unstyled", async () => {
+  const target = new RenderTarget({ width: 1, height: 1 });
+  const renderer = {
+    readPixels: () => Promise.resolve(Uint8Array.of(0, 0, 0, 255).buffer),
+  };
+  const options = { characters: "<", resolution: 1 };
+  expect(
+    await renderTargetToAscii(renderer, target, {
+      ...options,
+      format: "html",
+      scale: 1.5,
+      stringResolution: "high",
+    }),
+  ).toContain('letter-spacing:0px">&lt;</pre>');
+  expect(
+    await renderTargetToAscii(renderer, target, {
+      ...options,
+      format: "text",
+      color: true,
+    }),
+  ).toBe("<");
 });

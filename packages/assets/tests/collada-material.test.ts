@@ -103,3 +103,31 @@ it("preserves direct image paths, ignores extension parameters and skips effects
   ])
     await expect(load(invalid)).rejects.toThrow();
 });
+
+it("reads texture placement and wrapping overrides from common profile extras", async () => {
+  const withPlacement = (fields: string) =>
+    xml.replace(
+      'texcoord="uv"/>',
+      'texcoord="uv"><extra><technique>' +
+        fields +
+        "</technique></extra></texture>",
+    );
+  const data = await load(
+    withPlacement(
+      "<unused/><repeatU>2</repeatU><repeatV>3</repeatV><offsetU>-1</offsetU><offsetV>.5</offsetV><wrapU>0</wrapU><wrapV>TRUE</wrapV>",
+    ).replace(
+      "</blinn>",
+      "</blinn><extra><technique><double_sided>1</double_sided></technique></extra>",
+    ),
+  );
+  const material = data.materials.get("m")!;
+  expect(material.doubleSided).toBe(true);
+  expect(material.channels.get("diffuse")).toMatchObject({
+    wrapS: "CLAMP",
+    wrapT: "REPEAT",
+    repeat: [2, 3],
+    offset: [-1, 0.5],
+  });
+  for (const invalid of ["<wrapV>bad</wrapV>", "<repeatU>1 2</repeatU>"])
+    await expect(load(withPlacement(invalid))).rejects.toThrow();
+});

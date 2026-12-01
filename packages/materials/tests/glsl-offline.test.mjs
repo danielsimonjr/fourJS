@@ -225,3 +225,136 @@ it("requires loop-local exits and preserves lexical boundaries across helper cal
     ).toThrow(/requires a loop/);
   }
 });
+
+it("retains vector hyperbolic operations in serialized graph data", () => {
+  for (const op of ["sinh", "cosh", "tanh", "asinh", "acosh", "atanh"]) {
+    const graph = transpileGlsl(
+      `vec4 shade(vec2 uv){return vec4(${op}(uv),0.,1.);}`,
+    );
+    expect(graph.nodes).toContainEqual(
+      expect.objectContaining({ kind: "unary", op }),
+    );
+    expect(() =>
+      analyzeShaderGraph(JSON.parse(JSON.stringify(graph))),
+    ).not.toThrow();
+  }
+});
+
+it("validates component writes with GLSL lane aliases, dimensions and mutability", () => {
+  const shader = (write) =>
+    transpileGlsl(
+      `vec4 shade(vec2 uv){vec3 c=vec3(uv,1.);const vec3 k=c;${write}return vec4(c,1.);}`,
+    );
+  for (const write of ["c.rg=c.gr;", "c.ts*=0.5;", "if(uv.x>.5){c.b+=c.g;}"])
+    expect(() => analyzeShaderGraph(shader(write))).not.toThrow();
+  for (const write of [
+    "c.rr=uv;",
+    "c.w=1.;",
+    "c.xr=uv;",
+    "c.x=uv;",
+    "c.xy=1.;",
+    "k.x=0.;",
+  ])
+    expect(() => shader(write)).toThrow();
+});
+
+it("lowers derivative, rounding, inverse-root and two-argument atan overloads", () => {
+  for (const [expression, kind, op] of [
+    ["dFdx(uv)", "unary", "dFdx"],
+    ["dFdy(uv)", "unary", "dFdy"],
+    ["fwidth(uv)", "unary", "fwidth"],
+    ["round(uv)", "unary", "round"],
+    ["trunc(uv)", "unary", "trunc"],
+    ["inversesqrt(uv)", "unary", "sqrt"],
+    ["atan(uv, vec2(.5))", "binary", "atan2"],
+  ]) {
+    const graph = transpileGlsl(
+      `vec4 shade(vec2 uv){return vec4(${expression},0.,1.);}`,
+    );
+    expect(graph.nodes).toContainEqual(expect.objectContaining({ kind, op }));
+    expect(() =>
+      analyzeShaderGraph(JSON.parse(JSON.stringify(graph))),
+    ).not.toThrow();
+  }
+});
+
+it("accepts scalar and vector GLSL faceforward and refraction", () => {
+  for (const [name, op] of [
+    ["refract", "refract"],
+    ["faceforward", "faceForward"],
+  ]) {
+    for (const scalar of [true, false]) {
+      const value = scalar ? "uv.x" : "uv";
+      const third = name === "refract" ? "0.75" : value;
+      const call = `${name}(${value},${value},${third})`;
+      const graph = transpileGlsl(
+        `vec4 shade(vec2 uv){return vec4(${scalar ? call : call + ",0.,1."});}`,
+      );
+      expect(graph.nodes).toContainEqual(
+        expect.objectContaining({ kind: "ternary", op }),
+      );
+      expect(() => analyzeShaderGraph(graph)).not.toThrow();
+    }
+  }
+});
+
+it("allows local assignment to copied input parameters and preserves const inputs", () => {
+  const valid = `vec2 ramp(in vec2 point, float scale){point*=scale;return point;}
+    vec4 shade(vec2 uv){return vec4(ramp(uv,.25),uv);}`;
+  expect(() => analyzeShaderGraph(transpileGlsl(valid))).not.toThrow();
+  expect(() =>
+    transpileGlsl(valid.replace("in vec2 point", "const in vec2 point")),
+  ).toThrow(/read-only/);
+});
+
+it("updates copied entry coordinates, including lazy ShaderToy coordinates in a branch", () => {
+  for (const source of [
+    "vec4 shade(in vec2 uv){uv.yx=uv.xy;return vec4(uv,0.,1.);}",
+    "void mainImage(out vec4 dst,in vec2 p){if(iTime>1.){p.xy*=0.5;}dst=vec4(p,0.,1.);}",
+  ])
+    expect(() => analyzeShaderGraph(transpileGlsl(source))).not.toThrow();
+  expect(() =>
+    transpileGlsl(
+      "vec4 shade(const in vec2 uv){uv*=2.;return vec4(uv,0.,1.);}",
+    ),
+  ).toThrow(/read-only/);
+});
+
+it("snapshots the output on a bare return and preserves later writes on live paths", () => {
+  const compile = (body) =>
+    transpileGlsl("void mainImage(out vec4 dst,vec2 p){" + body + "}");
+  const graph = compile("dst=vec4(0.25); if(p.x<1.){return;} dst+=vec4(0.5);");
+  expect(graph.nodes[graph.color]).toMatchObject({
+    kind: "ternary",
+    op: "choose",
+  });
+  const [, early, late] = graph.nodes[graph.color].inputs;
+  expect(graph.nodes[early].kind).toBe("compose");
+  expect(graph.nodes[late]).toMatchObject({
+    kind: "binary",
+    op: "add",
+    left: early,
+  });
+  expect(() => compile("if(p.x<1.) dst=vec4(1.); return;")).toThrow(
+    /initialized output/,
+  );
+  const shadowed = compile(
+    "dst=vec4(0.25);if(p.x<1.){vec4 dst=vec4(1.);return;}dst=vec4(0.);",
+  );
+  const earlyValue = shadowed.nodes[shadowed.nodes[shadowed.color].inputs[1]];
+  expect(shadowed.nodes[earlyValue.parts[0]].value).toEqual([0.25]);
+  expect(() => compile("return vec4(1.);")).toThrow();
+  expect(() => compile("if(p.x<1.) dst=vec4(0.); dst=vec4(1.);")).not.toThrow();
+});
+
+it("bounds runtime loop guards and rejects disjunctions that bypass the static limit", () => {
+  const compile = (guard) =>
+    transpileGlsl(
+      `vec4 shade(vec2 uv){float sum=0.;for(int i=0;i<4 ${guard};++i){sum+=.25;}return vec4(sum);}`,
+    );
+  expect(() =>
+    analyzeShaderGraph(compile("&& float(i) < uv.x*4. && sum < uv.y")),
+  ).not.toThrow();
+  expect(() => compile("&& sum < uv.x || uv.y > 0.")).toThrow();
+  expect(() => compile("|| uv.y > 0.")).toThrow();
+});

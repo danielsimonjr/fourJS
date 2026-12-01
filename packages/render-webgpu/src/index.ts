@@ -240,6 +240,15 @@ export {
   readbackBytesPerRow,
 } from "./wgpu-readback.js";
 export type {
+  CountedComputeKernel,
+  CountedComputeKernelOptions,
+} from "./counted-compute-kernel.js";
+export type {
+  StorageTextureFormat,
+  StorageTextureOptions,
+  WgpuStorageTexture,
+} from "./wgpu-storage-texture.js";
+export type {
   ComputeBinding,
   ComputeBindingAccess,
   ComputeBufferOptions,
@@ -267,6 +276,10 @@ export type {
   ParticleSimulationField,
   ParticleSimulationFieldParams,
 } from "./wgpu-compute.js";
+export type {
+  ComputeReadbackOptions,
+  WgpuReadbackBuffer,
+} from "./wgpu-readback-buffer.js";
 export type { WgpuParticleRecord } from "./wgpu-particles.js";
 export {
   PARTICLE_GPU_INSTANCE_BUFFER_LAYOUT,
@@ -481,3 +494,5 @@ export { WebgpuDepthCube } from "./depth-cube.js";
 export { copyWebgpuTextureRegion } from "./texture-region-copy.js";
 export { copyWebgpuFramebufferToTexture } from "./framebuffer-copy.js";
 export { clearWebgpuTarget } from "./clear-attachments.js";
+
+export { WebgpuSkinningCompute } from "./skinning-compute.js";

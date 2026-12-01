@@ -1,5 +1,5 @@
 import { Matrix4, Vector4, type DepthRange, type Plane } from "@fourjs/math";
-import { Camera } from "./camera.js";
+import { Camera, copyCameraProjection } from "./camera.js";
 import { resolveWorldTransform } from "./world-transforms.js";
 
 abstract class PlanarCaptureCamera extends Camera {
@@ -22,7 +22,7 @@ abstract class PlanarCaptureCamera extends Camera {
   update(
     source: Camera,
     plane: Plane,
-    range: DepthRange = "negative-one-to-one",
+    range: DepthRange = source.projectionDepthRange,
   ): boolean {
     if (source === this)
       throw new RangeError("A planar capture camera needs a distinct source.");
@@ -67,19 +67,18 @@ abstract class PlanarCaptureCamera extends Camera {
       // Reflect local X as well so front-face winding remains consistent for native meshes.
       for (let row = 0; row < 4; row++) e[row] *= -1;
     }
-    source.updateProjectionMatrix(range);
-    const p = this.#lens.copy(source.projectionMatrix).elements;
+    source.updateProjectionMatrix();
+    const p = copyCameraProjection(
+      source,
+      this.#lens,
+      "negative-one-to-one",
+    ).elements;
     // Conjugate by the horizontal reflection to retain asymmetric or tiled lens shifts.
     if (this.reflected)
       for (let i = 0; i < 4; i++) {
         p[i] *= -1;
         p[4 * i] *= -1;
       }
-    if (range !== "negative-one-to-one") {
-      const sign = range === "reversed-zero-to-one" ? -1 : 1;
-      for (let i = 0; i < 16; i += 4)
-        p[i + 2] = sign * (2 * p[i + 2] - p[i + 3]);
-    }
     if (this.#lens.determinant() === 0)
       throw new RangeError("Source camera projection is singular.");
     this.#inverseLens.copy(this.#lens).invert();
@@ -123,7 +122,7 @@ abstract class PlanarCaptureCamera extends Camera {
 
   /** Converts the captured oblique projection to the backend's clip-depth convention. */
   override updateProjectionMatrix(
-    range: DepthRange = "negative-one-to-one",
+    range: DepthRange = this.projectionDepthRange,
   ): void {
     this.projectionDepthRange = range;
     const p = this.projectionMatrix.copy(this.#glProjection).elements;

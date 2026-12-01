@@ -54,6 +54,12 @@ renderer.renderEffect({
 
 Register the WebGL effect pipeline with `registerEffectPipeline()` before rendering the pass. Exposure scales linear RGB. Select clamped `"linear"`, `"reinhard"`, Narkowicz `"aces"`, Three.js ACES `"aces-filmic"`, `"agx"`, `"cineon"`, or Khronos PBR `"neutral"`. ACES filmic and AgX transform linear RGB primaries while compressing highlights. Neutral also desaturates bright colors. The default uses unit exposure and applies sRGB encoding. All operators preserve alpha. Read an HDR target with `new Float32Array(await renderer.readPixels(hdr))` to inspect its stored linear values.
 
+### Render a screen shader to a texture
+
+Create a `ShaderRenderTexture` from a screen-domain graph effect and call `update(renderer, source.colorTexture)` to render it. The returned attachment keeps its identity across draws and resizes, so another pass can keep sampling it. Set `resolutionScale` to scale the output relative to the source, or pass `size: [width, height]` for fixed dimensions before scaling. With `autoUpdate: false`, call `invalidate()` to request a new draw. Call `dispose()` when finished.
+
+For a single draw, `convertToShaderTexture(effect, renderer, source.colorTexture)` returns the output attachment. The caller owns its `renderTarget`. Passing an existing texture or render target reuses the texture and preserves its ownership.
+
 ## Batching and visibility
 
 Use `BatchedMesh` for independently transformed instances of rigid shapes with a shared material. `RenderBatcher` groups compatible consecutive draws. Each camera tests item bounds against its frustum. A particle emitter can supply live bounds for its particles.
@@ -73,6 +79,8 @@ WebGL 2 and WebGPU render six 90-degree views into a 3 × 2 atlas, read it back 
 ## Cube-map lighting
 
 Call `setEnvironmentLight(scene, cubeTexture, intensity)` to light standard materials from a six-face cube map on WebGL and WebGPU. Intensity defaults to 1 and scales linear radiance. Sharp metals reflect the cube along the view-dependent reflection direction. Rough surfaces integrate a wider GGX reflection lobe, and dielectrics also receive cosine-weighted diffuse illumination. Both lobes use 32 deterministic directions per shaded pixel. Direct lights, material maps, ambient occlusion and emissive color still participate in shading.
+
+For 2D float32 images, pass `{ width, height, format: "rgba32float", data }` to `new Texture`. Supply four linear float32 samples per texel via a Float32Array or its byte view. Source edits followed by `markDirty(region)` preserve all 32 bits. The default filter is nearest. WebGL 2 linear filtering requires `OES_texture_float_linear`. Generating WebGL mipmaps also requires `EXT_color_buffer_float`. WebGPU ordinary material sampling and mip generation require `float32-filterable`. A node graph using `loadTexel` can read a base-level texture on every WebGPU device.
 
 To use a Radiance panorama, pass the decoded image to `equirectangularToCube` from `@fourjs/assets`, then pass its result to `createRadianceCube` from `@fourjs/render`. The texture stores six filterable, linear RGBA16F faces. Finite components retain values above one up to 65,504. Supply `{ mipmaps: true }` as the second argument to generate mipmaps.
 
@@ -148,6 +156,22 @@ glTF ellipse splats use radial camera distance for transparency sorting. The nat
 `createIesTexture(profile)` packs an angular intensity profile into a filterable linear RGBA16F texture. Polar coordinates clamp at the poles and azimuth wraps around the light.
 
 ### Multiple color attachments
+
+A screen-domain shader graph can write up to four offscreen targets in one draw. Register the backend's node-material pipeline, assign the primary RGBA expression to `builder.output.color`, and place extra RGBA expressions in `builder.output.attachments`. Pass the primary target as `target` and the remaining targets as an `attachments` object with matching names. The target object can use a different key order from the shader declaration. All targets must have matching dimensions and sample counts. `RenderGraph.validate()` tracks reads from each attachment.
+
+```ts
+const builder = new ShaderGraphBuilder("screen");
+const uv = builder.uv();
+builder.output.color = builder.vec4(uv, 0, 1);
+builder.output.attachments = { mask: builder.vec4(uv.swizzle("x"), 0, 0, 1) };
+renderer.renderEffect({
+  kind: "effect",
+  source: input.colorTexture,
+  effect: { kind: "graph", graph: builder.graph() },
+  target: colorTarget,
+  attachments: { mask: maskTarget },
+});
+```
 
 A `WebglColorAttachmentPass` or `WebgpuColorAttachmentPass` runs a paired
 `AttachmentShader` across one to four existing render targets with matching
@@ -344,6 +368,18 @@ Assign the returned wrapper to a material map. Writes to the original allocation
 
 A render root can supply an opaque linear RGB background with `setSceneBackgroundColor(root, rgb)`. Each viewport clears its own rectangle to that color. Passing `null` restores each viewport's clear settings. WebGL2, WebGPU, Canvas 2D and SVG honor the same root setting.
 
+Surface shaders can read the current render root’s background with `new ShaderBackgroundBindings(builder)`. Pass `bindings.update` to `setShaderDrawHooks(material, { material: bindings.update })`. The `intensity` and `blurriness` reads use the active background settings. The `rotation` read supplies the inverse cube orientation, or identity for a 2D image, solid color or clear background. Use `setSceneBackgroundDefaults(root, { intensity, blurriness })` to supply scalar levels when the active background has no corresponding texture setting. The defaults are one and zero.
+
+Use `new ShaderVelocityBindings(builder)` for screen-space motion vectors. `velocity.read()` returns the current normalized device coordinates minus the previous coordinates. Pass explicit current and previous local positions for animated vertex deformation. Attach `velocity.hooks` with `setShaderDrawHooks(material, velocity.hooks)` so the renderer records each camera and completed object draw. The first draw starts with zero rigid motion. Set `velocity.projectionMatrix` to an unjittered lens when using temporal jitter, then assign `null` to resume the active camera projection.
+
+Use `bindShaderBufferAttribute(builder, geometry, name, source, type, offset)` to read a packed `BufferAttribute` or a field of an `InterleavedStream` in a surface graph. The source declares vertex or instance stepping. The function accepts scalars, vectors and column-major 3×3 or 4×4 matrices. For padded records, supply the type and starting component offset. After editing the source array, call `source.markDirty()` to publish the changes on subsequent draws.
+
+To share a graph and its geometry across objects with independent streams, declare the fields with `builder.customAttribute(name, type, rate)`. Call `setShaderAttributeReferences(material, { paint: object => paints.get(object) })` to resolve a field from the current object. A callback can also capture an explicit source. Return a `BufferAttribute` with the declared width and input rate, or return null to omit a draw that lacks the required stream. Compose matrix inputs using `builder.matrixFromColumns` and return the matching `InterleavedStream.field(offset, width)` for each column. Pass null for the readers to restore the geometry’s attributes.
+
+A surface shader can bind a scene light with `new ShaderLightBindings(builder, light)`. Attach `bindings.update` to the material draw hook. Use `read("position")` and `read("viewPosition")` for world and camera space. Directional and spot lights also expose `targetPosition` and a normalized, camera-space `targetDirection` from the target toward the emitter. Imported targets track their scene nodes. A native directional or spot light supplies a target one unit down its emission axis, and the native sun tracks the world origin.
+
+Read `shadowMatrix` to transform world positions into the light’s texture coordinates. A point light instead supplies a translation into its local shadow cube. `projectionUV(worldPosition)` applies the matrix and divides by W. With no argument it uses the mesh vertex’s world position. To bind several lights to one material, call each binding’s `update(context)` in its material draw hook.
+
 `setSceneTextureBackground(root, texture, { matrix, intensity })` draws a 2D image across each WebGL2 or WebGPU viewport behind scene geometry. The optional affine UV matrix is copied when assigned. Intensity scales sampled RGB and preserves alpha. Passing `null` reveals the cube background or viewport clear. The caller owns the texture.
 
 For photographic adjustments, pass `createExposureEffect(exposure)`, `createBrightnessContrastEffect(brightness, contrast)`, `createHueSaturationEffect(hue, saturation)`, or `createColorCorrectionEffect(power, multiply, add)` to `renderEffect`. All four operate on linear RGB and retain source alpha. Hue and saturation range from −1 to 1. Color correction accepts a separate exponent, gain and offset for each channel.
@@ -378,3 +414,83 @@ For GPU-resident texture copies use `copyWebglTextureRegion` or `copyWebgpuTextu
 `copyWebglTextureRegion` and `copyWebgpuTextureRegion` can write a 2D source, array layer, or volume slice directly to the color attachment of a single-sample render target, including before its first draw. Set `sourceMip`, `sourceOrigin`, `destinationOrigin`, and `extent` in texels. A target has one destination mip and one color layer. The two backends interpret Y from the bottom and preserve pixels outside the transfer.
 
 Use `sampleDepthCompare(builder, reference, options)` in a screen graph with `sourceDepth: true` and a sampleable source depth attachment. The default compares reference ≤ stored depth at the current UV. Select `filter: "linear"` for a bilinear blend of four comparison results. Coordinates clamp at the attachment edges. Supply reference values and a comparison appropriate to the target’s forward or reversed depth convention.
+
+`gatherVoxelScreen(renderer, sceneTarget, camera, tracer, options)` reconstructs world positions from a rendered scene target with `depthTexture: true`. Supply an optional floating-point target of signed view-space normals, or let the gather reconstruct normals from neighboring depths. Register the backend's node-material pipeline before calling it. The returned caller-owned linear RGBA16F texture contains diffuse irradiance in RGB and ambient visibility in alpha. The gather reads the depth buffer back to the CPU and traces each visible pixel against the prepared voxel field. Set `frame` to vary the sampling direction over a 64-frame cycle.
+
+`await captureVoxelShadowMaps(renderer, draw)` captures the shadow pass submitted by a synchronous draw callback. It returns a CPU visibility lookup keyed by light and world position for scene voxel baking. The lookup retains depth and tile transforms across later frames.
+
+Set `debug: "radiance"` or `debug: "opacity"` on a screen-space voxel gather to inspect the first occupied voxel along each visible camera ray. The returned RGB holds its unpremultiplied radiance or three axis opacities. `debugLevel` selects an authored mip level and defaults to zero.
+
+`VoxelConeTracer.diffuseRadianceSampler(count, tanHalfAngle, maxDistance)` creates a cosine-weighted gather for cached indirect lighting. Supply the surface position, normal, rotation in turns, elevation offset within each stratum and destination vector. It writes mean incident radiance in linear RGB.
+
+Subscribe through `graph.events.on("beforeRenderPipeline", listener)` to update inputs before `graph.execute(renderer)` draws its first enabled pass. `afterRenderPipeline` runs after the last enabled pass completes successfully. Both notify once per execution and pass the renderer to listeners in registration order. The returned function unsubscribes the listener. Explicit graph subscriptions take effect from the first execution. The corresponding Three.js TSL callbacks become available as the pipeline compiles its output node.
+
+### Camera shader bindings
+
+Use `ShaderCameraBindings` to read the active camera in a surface vertex or fragment graph. Attach its `update` method to the per-viewport hook. The material can then move between perspective, orthographic and stereo views without rebinding its uniforms.
+
+```ts
+const builder = new NodeMaterialBuilder();
+const camera = new ShaderCameraBindings(builder);
+const worldPoint = builder
+  .modelMatrix()
+  .multiply(builder.vec4(builder.attribute("position"), 1));
+const viewPoint = camera.read("view").multiply(worldPoint);
+builder.output.color = builder.vec4(viewPoint.swizzle("xyz").abs(), 1);
+const material = builder.build();
+setShaderDrawHooks(material, { material: camera.update });
+```
+
+Camera bindings include `projection`, `inverseProjection`, `view`, `world`, `normal`, `position`, `near`, `far`, `index`, and `viewport`. Both projection matrices follow the active backend’s clip range, including reversed depth. The normal matrix reads the camera’s authored normal transform with an identity default. The index uses the viewport’s optional `cameraIndex` or its zero-based position within the render call. WebXR supplies the eye index even when it submits each eye separately. The viewport reports its bottom-left origin and extent in physical target pixels. Each eye in a multi-viewport stereo render has its own camera and clip planes. The browser comparison exercises both a two-eye viewport list and separate eye submissions on WebGL2 and WebGPU. Node-material scenes use the per-eye path on XR projection layers. Single-pass hardware multiview currently supports unlit draws.
+
+### Shader draw callbacks
+
+Attach callbacks with `setShaderDrawHooks(material, hooks)` on a node material. On its first draw, the renderer calls `beforeFrame`, `beforeMaterial`, and `beforeObject`, then `frame`, `material`, and `object`. Each registered material gets its frame callbacks once per scene render call and its material callbacks once per viewport in that call. The object callbacks can set uniforms or texture bindings for the current draw. `afterObject` runs after the backend issues the draw command.
+
+Callbacks receive the renderer, scene, viewport, source object and its ID, and current render item. The item is pooled. Read it during the callback. Pass `null` to detach the material’s callbacks.
+
+Use `createShaderPropertyUpdates` as the object callback to bind live data to a shared material. A `ShaderUniformArray` declared in the graph can read flat per-object components through an `arrays` entry. Each named reader gets the draw context and can read nested application properties, node metadata, renderer settings or material properties. Uniform readers may return a number, a numeric array, or a vector or matrix with `toArray()`. Texture readers can return a texture or `null`.
+
+```ts
+setShaderDrawHooks(material, {
+  object: createShaderPropertyUpdates({
+    uniforms: {
+      worldNormal: createShaderTransformReader("normal"),
+      gain: () => settings.lighting.gain,
+      offset: ({ object }) => object?.position.x ?? 0,
+    },
+    arrays: [{ array: weights, read: ({ object }) => object.metadata.weights }],
+    textures: { decal: ({ objectId }) => decals.get(objectId ?? "") ?? null },
+  }),
+});
+```
+
+`createShaderTransformReader(member, source?)` binds a model transform to a uniform. An omitted source uses the submitted pose, including interpolation. An explicit scene node uses its current world transform. Vector members provide world position, view position, world scale and direction. Direction follows the positive Z basis of an ordinary object and the negative Z basis of an explicit camera. Matrix members provide world, inverse world, model-view, world normal and view normal transforms. The model-view product is evaluated in CPU precision before the uniform upload. The radius uses the drawn geometry’s base and morph vertices and the largest world-axis scale of the selected transform.
+
+`ShaderMaterialProperties` reads a live `StandardMaterial` or `PointMaterial` into a surface graph. Call `read("roughness")`, `read("color")`, or another material member while authoring the graph. Install the binding's `update` callback as an object draw hook. It refreshes factors, native UV transforms and texture bindings on each draw, including map replacement or removal. Scalar reads use their material-specific channels, such as green for roughness and blue for metalness. Use `colorChannels`, `emissiveChannels` and `opacityChannels` for their full four-component texture results. A neutral texture supplies missing samples. Call `dispose()` on the bindings when the graph is retired.
+
+```ts
+const builder = new NodeMaterialBuilder();
+const properties = new ShaderMaterialProperties(builder, surface);
+const base = properties.read("color");
+const roughness = properties.read("roughness");
+builder.output.color = builder.vec4(base.multiply(roughness), 1);
+const graph = builder.build();
+setShaderDrawHooks(graph, { object: properties.update });
+```
+
+Pass a third options object for classic specular, emissive intensity, sprite rotation, line parameters, independent opacity and bump maps, or explicit shading normals. A standard material carries the sheen factor in its sheen color and the emissive intensity in its emissive color, so the optional multipliers default to one. The source selects the UV attribute, face mode and flat shading when the graph is built. Affine transforms, texture identities and scalar/color factors can change between draws. Infinite attenuation distance uses the maximum finite 32-bit shader value.
+
+Use `read("refractionRatio")`, `read("environmentIntensity")`, and `read("environmentRotation")` for environment-driven shaders. Set `refractionRatio`, `environmentMap`, `environmentIntensity`, and `environmentRotation` in the material details. A material map uses its own strength and inverse rotation. A scene lighting texture supplies its rotation when the material has none bound. An empty scene retains the material rotation and the scene strength. Call `setEnvironmentLight(scene, null, intensity)` to set that strength without a cube.
+
+For skinned meshes with node materials, the geometry's position, normal and tangent shader inputs follow each drawn skeleton. The position includes active bind-space morph targets before skinning. Normal and tangent xyz retain the magnitude of the weighted linear joint transform until the shader normalizes them. `ShaderVelocityBindings.readSkinned()` includes the last completed local vertex pose in motion vectors. Attach the binding's draw hooks as for rigid velocity.
+
+Use `new ShaderMorphBindings(builder, geometry)` to blend the geometry's four native morph poses in surface shaders. Assign `morph.position().subtract(builder.attribute("position"))` to `output.positionOffset`. Use `morph.normal()` as the local normal, and `morph.color()` as the interpolated vertex color. Pass an RGBA expression to `morph.color(base)` to blend a different base color. Install `morph.hooks` with `setShaderDrawHooks` to bind the pose texture and read the active mesh's `MorphWeights` on each draw. For per-instance animation, pass a four-component instance attribute as the third constructor argument. Rebuild the bindings when changing pose layouts and call `morph.dispose()` after their final use.
+
+`new ShaderInstanceBindings(builder, source)` accepts instance-rate column-major mat4 records in an `InterleavedStream` and optional RGB or RGBA `BufferAttribute` colors. Set `source.count` to draw an active prefix, or pass a function that selects a source for each object sharing the material. Assign `bindings.position().subtract(builder.attribute("position"))` to the vertex offset. Use `bindings.normal()`, `bindings.color()` and `bindings.previousPosition()` for transformed normals, instance tints and motion. Install `bindings.hooks` with `setShaderDrawHooks`; call `markDirty()` on edited streams and `bindings.dispose()` after their last draw.
+
+For a node-material mesh, `builder.meshIndex("vertex")` and `builder.meshIndex("instance")` expose unsigned indices in both shader stages. Fragment reads preserve the primitive’s flat index. Use `builder.interpolate()` on a float conversion for a smooth varying. `setGeometryInstanceCount()` can also drive instancing directly from the index without an additional attribute stream.
+
+### Batch shader inputs
+
+`shaderBatchInputs(builder)` supplies a batched instance’s linear RGBA multiplier, stable unsigned 32-bit index, visible draw ordinal (`drawIndex`), and tangent postmultiplied by the instance’s linear transform. The draw ordinal follows the visible order for the current camera. A `BatchedMesh` provides the inputs used by its material, including when hiding instances, culling them per camera, or sorting their draws. The normal and position vertex streams already include the batch transform. The separate color is the instance multiplier alone, including its alpha. Source vertex colors and named attributes remain available independently in camera-specific geometry.

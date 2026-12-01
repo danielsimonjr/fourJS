@@ -10,6 +10,8 @@ export interface InspectorStorage {
   removeItem(key: string): void;
 }
 
+type InspectorRendererSelection = "auto" | "webgl2";
+
 type Scope = "url" | "origin";
 const key = "fourjs-inspector-settings";
 
@@ -30,15 +32,23 @@ export class InspectorSettings {
     }
   >();
   #scope: Scope = "url";
+  #forceWebGL = false;
+  readonly #onRendererChange?: (selection: InspectorRendererSelection) => void;
   readonly #storage?: InspectorStorage;
   readonly #url: string;
   readonly #host: ParameterElement;
 
   constructor(
     host: ParameterElement,
-    options?: { storage?: InspectorStorage; url?: string },
+    options?: {
+      storage?: InspectorStorage;
+      url?: string;
+      /** Called after a user changes the saved selection. The application can reinitialize its renderer. */
+      onRendererChange?: (selection: InspectorRendererSelection) => void;
+    },
   ) {
     this.#host = host;
+    this.#onRendererChange = options?.onRendererChange;
     const browser = globalThis as {
       localStorage?: InspectorStorage;
       location?: { href: string };
@@ -56,6 +66,7 @@ export class InspectorSettings {
           Array.isArray(state.enabled)
         ) {
           this.#scope = state.scope;
+          this.#forceWebGL = state.forceWebGL === true;
           if (state.preferences && typeof state.preferences === "object") {
             for (const [name, value] of Object.entries(state.preferences)) {
               if (typeof value === "boolean")
@@ -80,6 +91,21 @@ export class InspectorSettings {
       (scope) => this.setScope(scope),
     );
     this.#controls.addAction("Clear settings", () => this.clear());
+    this.#controls.addBoolean(
+      "Force WebGL",
+      () => this.#forceWebGL,
+      (force) => {
+        if (force === this.#forceWebGL) return;
+        this.#forceWebGL = force;
+        this.#save();
+        this.#onRendererChange?.(this.rendererSelection);
+      },
+    );
+  }
+
+  /** The renderer selection to pass to Application or resolveRenderer for the next initialization. */
+  get rendererSelection(): InspectorRendererSelection {
+    return this.#forceWebGL ? "webgl2" : "auto";
   }
 
   /** Selects exact URL or origin-wide persistence. */
@@ -96,6 +122,7 @@ export class InspectorSettings {
         JSON.stringify({
           version: 1,
           scope: this.#scope,
+          forceWebGL: this.#forceWebGL,
           url: this.#url,
           enabled: [...this.#enabled],
           preferences: Object.fromEntries(this.#preferences),
@@ -162,6 +189,8 @@ export class InspectorSettings {
 
   /** Removes saved preferences and closes all editors. */
   clear(): void {
+    const resetRenderer = this.#forceWebGL;
+    this.#forceWebGL = false;
     this.#preferences.clear();
     for (const { initial, apply } of this.#defaults.values()) apply(initial);
     this.#enabled.clear();
@@ -176,6 +205,7 @@ export class InspectorSettings {
       /* storage may be disabled */
     }
     this.#controls.refresh();
+    if (resetRenderer) this.#onRendererChange?.(this.rendererSelection);
   }
 
   /** Disconnects all panels while retaining saved preferences for the next session. */

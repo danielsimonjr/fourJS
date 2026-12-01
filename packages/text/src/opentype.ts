@@ -1,4 +1,5 @@
-import { parse, type PathCommand } from "opentype.js";
+import type { PathCommand } from "opentype.js";
+import { parse } from "opentype.js/dist/opentype.mjs";
 import { validateFontBytes } from "./shaping.js";
 import { TypefaceFont } from "./typeface.js";
 

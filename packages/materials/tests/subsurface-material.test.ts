@@ -239,3 +239,21 @@ it("samples one shared toon ramp for direct lights or builds a derivative-filter
   mapped.dispose();
   fallback.dispose();
 });
+
+it("uses a view-space toon normal and a vertex-authored position for lighting, without sampling overridden maps", () => {
+  const map = {} as MaterialTexture;
+  const material = createClassicLightingMaterial(
+    { model: "toon", normalMap: map, bumpMap: map },
+    (g) => ({
+      normal: g.constant([0.3, 0.1, 0.25]),
+      position: g.attribute("position").multiply(0.5),
+    }),
+  );
+  expect(material.reflection.textures).toHaveLength(0);
+  expect(material.reflection.attributes).not.toContain("normal");
+  expect(material.graph.positionOffset).toBeDefined();
+  expect(material.graph.nodes.some((n) => n.kind === "viewProjection")).toBe(
+    true,
+  );
+  material.dispose();
+});

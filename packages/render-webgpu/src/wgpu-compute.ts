@@ -68,6 +68,14 @@
  */
 
 import { shaderStorageStride, type NodeMaterial } from "@fourjs/materials";
+import {
+  WgpuStorageTexture,
+  type StorageTextureOptions,
+} from "./wgpu-storage-texture.js";
+import {
+  WgpuReadbackBuffer,
+  type ComputeReadbackOptions,
+} from "./wgpu-readback-buffer.js";
 import { bindNodeStorage } from "./wgpu-compute-storage.js";
 import { FourError } from "@fourjs/core";
 import {
@@ -80,10 +88,14 @@ import {
 
 import {
   GPU_BUFFER_USAGE,
-  GPU_MAP_MODE,
   GPU_SHADER_STAGE,
   type GpuBindGroupLayout,
+  type GpuBindGroupLayoutEntry,
+  type GpuBindGroupEntry,
+  type GpuTextureView,
+  type GpuCommandEncoder,
   type GpuComputePipeline,
+  type GpuComputePipelineDescriptor,
   type GpuDevice,
   type GpuPipelineLayout,
   type GpuShaderModule,
@@ -107,7 +119,7 @@ export interface ComputeBufferOptions {
   readonly size?: number;
   /** Initial contents; the allocation takes the view's `byteLength`. */
   readonly data?: ArrayBufferView;
-  /** Allow a compute kernel to write native indirect draw arguments into this buffer. */
+  /** Allow a compute kernel to write native indirect draw or compute arguments into this buffer. */
   readonly indirect?: boolean;
 }
 
@@ -175,7 +187,7 @@ export class WgpuComputeBuffer implements ComputeBuffer {
   belongsTo(device: GpuDevice): boolean {
     return !this.#disposed && this.device === device;
   }
-  /** Whether this live buffer can supply indirect draw commands on this device. */
+  /** Whether this live buffer can supply indirect commands on this device. */
   supportsIndirectDraw(device: GpuDevice): boolean {
     return this.indirect && this.belongsTo(device);
   }
@@ -245,7 +257,12 @@ export function createComputeBuffer(
       (options.indirect ? GPU_BUFFER_USAGE.INDIRECT : 0),
   });
   if (data !== undefined) {
-    device.queue.writeBuffer(buffer, 0, data);
+    try {
+      device.queue.writeBuffer(buffer, 0, data);
+    } catch (error) {
+      buffer.destroy();
+      throw error;
+    }
   }
   return new WgpuComputeBuffer(buffer, size, device, options.indirect === true);
 }
@@ -263,20 +280,24 @@ export function writeComputeBuffer(
   data: ArrayBufferView,
   byteOffset = 0,
 ): void {
-  if (buffer.disposed) {
-    refuse("writeComputeBuffer was given a disposed buffer (§83).", {
-      byteLength: buffer.byteLength,
-    });
+  if (!buffer.belongsTo(device)) {
+    refuse(
+      "writeComputeBuffer requires a live buffer from this device (§83).",
+      {
+        byteLength: buffer.byteLength,
+      },
+    );
   }
   if (
     !Number.isInteger(byteOffset) ||
     byteOffset < 0 ||
     byteOffset % 4 !== 0 ||
+    data.byteLength % 4 !== 0 ||
     byteOffset + data.byteLength > buffer.byteLength
   ) {
     refuse(
       "writeComputeBuffer's range must sit inside the allocation at a " +
-        "4-byte-aligned offset (§62).",
+        "4-byte-aligned offset with a byte length divisible by four (§62).",
       {
         byteOffset,
         dataBytes: data.byteLength,
@@ -290,8 +311,7 @@ export function writeComputeBuffer(
 /**
  * Copies `buffer`'s contents into a tightly packed `ArrayBuffer` —
  * `copyBufferToBuffer` + `mapAsync`, `readTexturePixels`' shape for a buffer
- * instead of a texture, with the same discipline: the staging buffer is
- * created per call and destroyed before resolving.
+ * instead of a texture, with the same discipline: a temporary staging allocation is destroyed before resolving unless the caller supplies a reusable handle.
  *
  * Resolves `null` when the device surface lacks the entry points
  * (`copyBufferToBuffer`, the mapping trio — presence is the capability); the
@@ -302,49 +322,105 @@ export function writeComputeBuffer(
 export async function readComputeBufferBytes(
   device: GpuDevice,
   buffer: WgpuComputeBuffer,
+  options: ComputeReadbackOptions = {},
 ): Promise<ArrayBuffer | null> {
-  if (buffer.disposed) {
-    refuse("readComputeBufferBytes was given a disposed buffer (§83).", {
-      byteLength: buffer.byteLength,
-    });
-  }
-  const encoder = device.createCommandEncoder({
-    label: "fourJS:compute-readback",
-  });
-  if (encoder.copyBufferToBuffer === undefined) {
-    return null;
-  }
-  const staging = device.createBuffer({
-    label: "fourJS:compute-readback",
-    size: buffer.byteLength,
-    usage: GPU_BUFFER_USAGE.COPY_DST | GPU_BUFFER_USAGE.MAP_READ,
-  });
+  if (!buffer.belongsTo(device))
+    refuse(
+      "readComputeBufferBytes requires a live buffer from this device (§83).",
+      { byteLength: buffer.byteLength },
+    );
+  const {
+    byteOffset = 0,
+    byteLength = buffer.byteLength - byteOffset,
+    target,
+  } = options;
   if (
-    staging.mapAsync === undefined ||
-    staging.getMappedRange === undefined ||
-    staging.unmap === undefined
-  ) {
-    staging.destroy();
-    return null;
-  }
-
-  encoder.copyBufferToBuffer(buffer.buffer, 0, staging, 0, buffer.byteLength);
-  device.queue.submit([encoder.finish()]);
-
+    ![byteOffset, byteLength].every(
+      (n) => Number.isSafeInteger(n) && n >= 0 && n % 4 === 0,
+    ) ||
+    byteLength > buffer.byteLength - byteOffset
+  )
+    throw new RangeError(
+      "Compute readback range must be four-byte aligned and lie inside the source buffer.",
+    );
+  if (target instanceof WgpuReadbackBuffer)
+    return target.map(device, buffer.buffer, byteOffset, byteLength);
+  // Construct the view before allocating or recording, including for a detached CPU target.
+  const destination =
+    target === undefined ? null : new DataView(target, 0, byteLength);
+  const staging = new WgpuReadbackBuffer(device, byteLength);
   try {
-    await staging.mapAsync(GPU_MAP_MODE.READ);
-    const bytes = new Uint8Array(staging.getMappedRange()).slice();
-    staging.unmap();
-    return bytes.buffer;
+    const mapped = await staging.map(
+      device,
+      buffer.buffer,
+      byteOffset,
+      byteLength,
+    );
+    if (mapped === null) return null;
+    if (!destination) return mapped.slice(0);
+    new Uint8Array(destination.buffer, 0, byteLength).set(
+      new Uint8Array(mapped),
+    );
+    return destination.buffer;
   } finally {
-    staging.destroy();
+    try {
+      staging.release();
+    } finally {
+      staging.dispose();
+    }
   }
 }
 
-/** A binding normalized to its buffer-and-access pair. */
+/** Resolves device-local indirect storage or validates the direct grid before recording commands. */
+function resolveDispatchGrid(
+  device: GpuDevice,
+  pass: ComputePassDescriptor,
+):
+  | readonly [number, number, number]
+  | { buffer: GpuBuffer; byteOffset: number } {
+  const grid = pass.workgroups;
+  if ("buffer" in grid) {
+    const { buffer, byteOffset = 0 } = grid;
+    if (
+      !(buffer instanceof WgpuComputeBuffer) ||
+      !buffer.supportsIndirectDraw(device)
+    )
+      refuse(
+        "Indirect compute requires a live indirect buffer from this device.",
+        { label: pass.label },
+      );
+    if (
+      !Number.isSafeInteger(byteOffset) ||
+      byteOffset < 0 ||
+      byteOffset % 4 !== 0 ||
+      byteOffset + 12 > buffer.byteLength
+    )
+      refuse(
+        "Indirect compute requires three uint32 counts at a four-byte-aligned offset.",
+        { byteOffset, byteLength: buffer.byteLength },
+      );
+    return { buffer: buffer.buffer, byteOffset };
+  }
+
+  const maximum =
+    device.limits?.["maxComputeWorkgroupsPerDimension"] ?? 0xffffffff;
+  if (
+    grid.length !== 3 ||
+    grid.some(
+      (count) => !Number.isInteger(count) || count < 0 || count > maximum,
+    )
+  )
+    refuse(
+      "ComputePass.workgroups must be three non-negative integers within the device limit (§82).",
+      { workgroups: grid, maximum },
+    );
+  return grid;
+}
+
 interface ResolvedBinding {
-  readonly buffer: WgpuComputeBuffer;
-  readonly access: ComputeBindingAccess;
+  readonly key: string;
+  readonly layout: GpuBindGroupLayoutEntry;
+  readonly entry: GpuBindGroupEntry;
 }
 
 /**
@@ -370,10 +446,51 @@ export class WgpuComputeCache {
   /** Pipelines by `pattern|entryPoint|source`. */
   readonly #pipelines = new Map<string, GpuComputePipeline>();
 
+  /** In-flight precompilations shared by callers preparing the same kernel. */
+  readonly #pending = new Map<string, Promise<void>>();
+
   #disposed = false;
 
+  readonly #storageTextures = new Set<WgpuStorageTexture>();
+  readonly #readbacks = new Set<WgpuReadbackBuffer>();
   constructor(device: GpuDevice) {
     this.#device = device;
+  }
+
+  /** Creates a reusable staging handle that is invalidated along with its renderer device. */
+  createReadbackBuffer(byteLength: number): WgpuReadbackBuffer {
+    if (this.#disposed)
+      refuse("Cannot create readback storage on a disposed compute cache.", {});
+    const handle = new WgpuReadbackBuffer(this.#device, byteLength, (h) =>
+      this.#readbacks.delete(h),
+    );
+    this.#readbacks.add(handle);
+    return handle;
+  }
+
+  /** Allocates an image managed by this device cache until the application releases it. */
+  createStorageTexture(
+    options: StorageTextureOptions,
+    readable: boolean,
+  ): WgpuStorageTexture {
+    if (this.#disposed)
+      refuse(
+        "Cannot allocate a storage image on a disposed compute cache.",
+        {},
+      );
+    if (!this.#device.createComputePipeline)
+      throw new FourError(
+        "UNSUPPORTED_GPU_FEATURE",
+        "Storage textures require compute support.",
+      );
+    const image = new WgpuStorageTexture(
+      this.#device,
+      options,
+      readable,
+      (value) => this.#storageTextures.delete(value),
+    );
+    this.#storageTextures.add(image);
+    return image;
   }
 
   /** How many distinct compute pipelines have been created. Diagnostics and tests. */
@@ -402,72 +519,44 @@ export class WgpuComputeCache {
    * `bindings`, or a call on a disposed cache.
    */
   dispatch(pass: ComputePassDescriptor): boolean {
-    if (this.#disposed) {
+    return this.dispatchBatch([pass]);
+  }
+
+  /** Encodes ordered dispatches into one submission. A rejected descriptor discards the batch. */
+  dispatchBatch(passes: readonly ComputePassDescriptor[]): boolean {
+    if (this.#disposed)
       refuse(
         "compute() was called after the renderer released its device (§83).",
-        {
-          label: pass.label,
-        },
+        { label: passes[0]?.label },
       );
-    }
+    if (passes.length === 0) return true;
     const device = this.#device;
-    if (device.createComputePipeline === undefined) {
-      return false;
-    }
-    for (const count of pass.workgroups) {
-      if (!Number.isInteger(count) || count < 0) {
-        refuse(
-          "ComputePass.workgroups must be three non-negative integers (§82).",
-          { workgroups: pass.workgroups },
-        );
-      }
-    }
-    const bindings: ResolvedBinding[] = pass.bindings.map((entry) => {
-      const bare = (entry as Partial<ComputeBuffer>).isComputeBuffer === true;
-      const buffer: unknown = bare ? entry : (entry as ComputeBinding).buffer;
-      if (!(buffer instanceof WgpuComputeBuffer)) {
-        // The promoted handle type is structural (`@fourjs/render`'s
-        // `ComputeBuffer`), so a buffer minted by some other backend
-        // type-checks; only this class carries a device allocation this
-        // dispatch can bind. Loud, never a guess (§85).
-        refuse(
-          "ComputePass.bindings names a buffer this backend did not " +
-            "create (§82) — compute buffers are only meaningful to the " +
-            "renderer that allocated them.",
-          { label: pass.label },
-        );
-      }
-      return {
-        buffer,
-        access: bare
-          ? "read-write"
-          : ((entry as ComputeBinding).access ?? "read-write"),
-      };
-    });
-    for (const binding of bindings) {
-      if (binding.buffer.disposed) {
-        refuse("ComputePass.bindings names a disposed buffer (§83).", {
-          label: pass.label,
-        });
-      }
-    }
+    if (device.createComputePipeline === undefined) return false;
+    const encoder = device.createCommandEncoder({ label: "fourJS:compute" });
+    if (encoder.beginComputePass === undefined) return false;
+    const beginPass = encoder.beginComputePass.bind(encoder);
+    const createPipeline = device.createComputePipeline.bind(device);
+    for (const pass of passes) this.#encode(pass, beginPass, createPipeline);
+    device.queue.submit([encoder.finish()]);
+    return true;
+  }
 
-    const pattern = bindings
-      .map((binding) => (binding.access === "read-only" ? "r" : "w"))
-      .join("");
-    const bindGroupLayout = this.#acquireBindGroupLayout(pattern);
+  #encode(
+    pass: ComputePassDescriptor,
+    beginPass: NonNullable<GpuCommandEncoder["beginComputePass"]>,
+    createPipeline: NonNullable<GpuDevice["createComputePipeline"]>,
+  ): void {
+    const device = this.#device;
+    const { grid, bindings, pattern, bindGroupLayout } = this.#resolve(pass);
     const pipeline = this.#acquirePipeline(
-      device.createComputePipeline.bind(device),
+      createPipeline,
       pattern,
+      bindGroupLayout,
       pass.entryPoint ?? COMPUTE_ENTRY_POINT,
       pass.shader,
     );
 
-    const encoder = device.createCommandEncoder({ label: "fourJS:compute" });
-    if (encoder.beginComputePass === undefined) {
-      return false;
-    }
-    const computePass = encoder.beginComputePass({
+    const computePass = beginPass({
       label: `fourJS:compute:${pass.label ?? "pass"}`,
     });
     computePass.setPipeline(pipeline);
@@ -479,25 +568,148 @@ export class WgpuComputeCache {
         device.createBindGroup({
           label: `fourJS:compute:${pass.label ?? "pass"}`,
           layout: bindGroupLayout,
-          entries: bindings.map((binding, index) => ({
-            binding: index,
-            resource: {
-              buffer: binding.buffer.buffer,
-              offset: 0,
-              size: binding.buffer.byteLength,
-            },
-          })),
+          entries: bindings.map((binding) => binding.entry),
         }),
       );
     }
-    computePass.dispatchWorkgroups(
-      pass.workgroups[0],
-      pass.workgroups[1],
-      pass.workgroups[2],
-    );
+    if ("buffer" in grid)
+      computePass.dispatchWorkgroupsIndirect(grid.buffer, grid.byteOffset);
+    else computePass.dispatchWorkgroups(...grid);
     computePass.end();
-    device.queue.submit([encoder.finish()]);
-    return true;
+  }
+
+  #resolve(pass: ComputePassDescriptor) {
+    const device = this.#device;
+    const grid = resolveDispatchGrid(device, pass);
+    const imageAccess = new Map<GpuTextureView, string>();
+    let imageCount = 0;
+    const bindings: ResolvedBinding[] = pass.bindings.map((entry, binding) => {
+      const base = { binding, visibility: GPU_SHADER_STAGE.COMPUTE };
+      if ("texture" in entry) {
+        const { texture, access = "write-only", mipLevel = 0 } = entry;
+        if (
+          ++imageCount >
+          (device.limits?.["maxStorageTexturesPerShaderStage"] ?? 4)
+        )
+          refuse("Too many storage image bindings for this device.", {
+            count: imageCount,
+          });
+        if (!(texture instanceof WgpuStorageTexture))
+          refuse("Expected a native WebGPU storage texture.", {
+            label: pass.label,
+          });
+        const view = texture.storageView(device, access, mipLevel);
+        const previous = imageAccess.get(view);
+        if (previous && (previous !== "read-only" || access !== "read-only"))
+          refuse(
+            "A writable storage texture must be bound once per dispatch.",
+            { label: pass.label },
+          );
+        imageAccess.set(view, access);
+        return {
+          key: `[${texture.dimension}:${texture.format}:${access}]`,
+          layout: {
+            ...base,
+            storageTexture: {
+              viewDimension: texture.dimension,
+              format: texture.format,
+              access,
+            },
+          },
+          entry: { binding, resource: view },
+        };
+      }
+      const bare = (entry as Partial<ComputeBuffer>).isComputeBuffer === true;
+      const buffer: unknown = bare ? entry : (entry as ComputeBinding).buffer;
+      if (!(buffer instanceof WgpuComputeBuffer))
+        refuse(
+          "ComputePass.bindings names a buffer this backend did not create (§82).",
+          { label: pass.label },
+        );
+      if (!buffer.belongsTo(device))
+        refuse(
+          "ComputePass.bindings requires live buffers from this device (§83).",
+          { label: pass.label },
+        );
+      const access = bare
+        ? "read-write"
+        : ((entry as ComputeBinding).access ?? "read-write");
+      if (
+        "buffer" in grid &&
+        buffer.buffer === grid.buffer &&
+        access === "read-write"
+      )
+        refuse(
+          "An indirect argument buffer cannot be bound for writing in the same dispatch.",
+          { label: pass.label },
+        );
+      return {
+        key: access === "read-only" ? "r" : "w",
+        layout: {
+          ...base,
+          buffer: {
+            type: access === "read-only" ? "read-only-storage" : "storage",
+          },
+        },
+        entry: {
+          binding,
+          resource: {
+            buffer: buffer.buffer,
+            offset: 0,
+            size: buffer.byteLength,
+          },
+        },
+      };
+    });
+    const pattern = bindings.map((binding) => binding.key).join("");
+    const bindGroupLayout = this.#acquireBindGroupLayout(pattern, bindings);
+    return { grid, bindings, pattern, bindGroupLayout };
+  }
+
+  /** Compiles a descriptor without dispatching. Simultaneous requests for the same layout and kernel share the result. */
+  async prepare(pass: ComputePassDescriptor): Promise<void> {
+    if (this.#disposed)
+      refuse("Cannot prepare a compute kernel on a released device.", {
+        label: pass.label,
+      });
+    const { pattern, bindGroupLayout } = this.#resolve(pass);
+    const entry = pass.entryPoint ?? COMPUTE_ENTRY_POINT;
+    const key = this.#pipelineKey(pattern, entry, pass.shader);
+    if (this.#pipelines.has(key)) return;
+    const existing = this.#pending.get(key);
+    if (existing) return existing;
+    const device = this.#device;
+    if (device.createComputePipelineAsync === undefined) {
+      if (device.createComputePipeline === undefined)
+        throw new FourError(
+          "UNSUPPORTED_GPU_FEATURE",
+          "The device cannot compile compute pipelines.",
+        );
+      this.#acquirePipeline(
+        device.createComputePipeline.bind(device),
+        pattern,
+        bindGroupLayout,
+        entry,
+        pass.shader,
+      );
+      return;
+    }
+    const pending = device
+      .createComputePipelineAsync(
+        this.#pipelineDescriptor(pattern, bindGroupLayout, entry, pass.shader),
+      )
+      .then((pipeline) => {
+        if (this.#disposed)
+          refuse("Device was released during compute preparation.", {
+            label: pass.label,
+          });
+        if (!this.#pipelines.has(key)) this.#pipelines.set(key, pipeline);
+      })
+      .finally(() => {
+        this.#pending.delete(key);
+      });
+    this.#pending.set(key, pending);
+    return pending;
   }
 
   /**
@@ -507,24 +719,45 @@ export class WgpuComputeCache {
    */
   dispose(): void {
     this.#disposed = true;
+    for (const image of this.#storageTextures) image.dispose();
+    for (const handle of this.#readbacks) handle.dispose();
     this.#layouts.clear();
     this.#pipelineLayouts.clear();
     this.#modules.clear();
     this.#pipelines.clear();
+    this.#pending.clear();
   }
 
   /** The pipeline for (`pattern`, `entryPoint`, `source`), created on first use. */
   #acquirePipeline(
     createComputePipeline: NonNullable<GpuDevice["createComputePipeline"]>,
     pattern: string,
+    layout: GpuBindGroupLayout | null,
     entryPoint: string,
     source: string,
   ): GpuComputePipeline {
-    const key = `${pattern}|${entryPoint}|${source}`;
+    const key = this.#pipelineKey(pattern, entryPoint, source);
     const existing = this.#pipelines.get(key);
     if (existing !== undefined) {
       return existing;
     }
+    const pipeline = createComputePipeline(
+      this.#pipelineDescriptor(pattern, layout, entryPoint, source),
+    );
+    this.#pipelines.set(key, pipeline);
+    return pipeline;
+  }
+
+  #pipelineKey(pattern: string, entryPoint: string, source: string): string {
+    return `${pattern}|${entryPoint}|${source}`;
+  }
+
+  #pipelineDescriptor(
+    pattern: string,
+    layout: GpuBindGroupLayout | null,
+    entryPoint: string,
+    source: string,
+  ): GpuComputePipelineDescriptor {
     let module = this.#modules.get(source);
     if (module === undefined) {
       module = this.#device.createShaderModule({
@@ -533,13 +766,11 @@ export class WgpuComputeCache {
       });
       this.#modules.set(source, module);
     }
-    const pipeline = createComputePipeline({
+    return {
       label: `fourJS:compute:${entryPoint}`,
-      layout: this.#acquirePipelineLayout(pattern),
+      layout: this.#acquirePipelineLayout(pattern, layout),
       compute: { module, entryPoint },
-    });
-    this.#pipelines.set(key, pipeline);
-    return pipeline;
+    };
   }
 
   /**
@@ -549,7 +780,10 @@ export class WgpuComputeCache {
    * pipeline layout carries **no** bind-group layouts at all, so nothing
    * requires a group the dispatch never sets.
    */
-  #acquireBindGroupLayout(pattern: string): GpuBindGroupLayout | null {
+  #acquireBindGroupLayout(
+    pattern: string,
+    bindings: readonly ResolvedBinding[],
+  ): GpuBindGroupLayout | null {
     if (pattern.length === 0) {
       return null;
     }
@@ -559,13 +793,7 @@ export class WgpuComputeCache {
     }
     const layout = this.#device.createBindGroupLayout({
       label: `fourJS:compute:${pattern}`,
-      entries: Array.from(pattern).map((access, index) => ({
-        binding: index,
-        visibility: GPU_SHADER_STAGE.COMPUTE,
-        buffer: {
-          type: access === "r" ? "read-only-storage" : "storage",
-        },
-      })),
+      entries: bindings.map((binding) => binding.layout),
     });
     this.#layouts.set(pattern, layout);
     return layout;
@@ -575,12 +803,14 @@ export class WgpuComputeCache {
    * The pipeline layout for `pattern`, created on first use over
    * `#acquireBindGroupLayout`'s answer for it.
    */
-  #acquirePipelineLayout(pattern: string): GpuPipelineLayout {
+  #acquirePipelineLayout(
+    pattern: string,
+    layout: GpuBindGroupLayout | null,
+  ): GpuPipelineLayout {
     const existing = this.#pipelineLayouts.get(pattern);
     if (existing !== undefined) {
       return existing;
     }
-    const layout = this.#acquireBindGroupLayout(pattern);
     const pipelineLayout = this.#device.createPipelineLayout({
       label: `fourJS:compute:${pattern}`,
       bindGroupLayouts: layout === null ? [] : [layout],

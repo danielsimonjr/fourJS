@@ -4,7 +4,7 @@ import { BufferGeometry } from "@fourjs/geometry";
 import { Mesh, Texture } from "@fourjs/render";
 import { Group } from "@fourjs/scene";
 import { StandardMaterial } from "@fourjs/materials";
-import { exportMeshSceneGltf } from "fourJS";
+import { exportMeshSceneGltfAsync } from "fourJS";
 
 const pixels = new Uint8Array([12, 23, 34, 255]);
 const meshName = "VENDOR_mesh";
@@ -25,10 +25,17 @@ upstream.add(
 const exporter = new GLTFExporter();
 const referenceCalls = [];
 exporter.register((writer) => ({
-  writeTexture(source, def) {
+  async writeTexture(source, def) {
+    await Promise.resolve();
     referenceCalls.push("texture");
     def.extensions = { [textureName]: { height: source.image.height } };
     writer.extensionsUsed[textureName] = true;
+  },
+  async writeMaterialAsync(source, def) {
+    await Promise.resolve();
+    referenceCalls.push("material");
+    (def.extensions ??= {}).VENDOR_surface = { roughness: source.roughness };
+    writer.extensionsUsed.VENDOR_surface = true;
   },
   writeMesh(source, def) {
     referenceCalls.push("mesh");
@@ -58,7 +65,17 @@ const first = new Mesh(nativeGeometry, [nativeMaterial, nativeMaterial]);
 root.add(first, new Mesh(nativeGeometry, [nativeMaterial, nativeMaterial]));
 const calls = [];
 const actual = JSON.parse(
-  exportMeshSceneGltf(root, {
+  await exportMeshSceneGltfAsync(root, {
+    materialExtensionWriters: new Map([
+      [
+        "VENDOR_surface",
+        async (source) => {
+          await Promise.resolve();
+          calls.push("material");
+          return { roughness: source.roughness };
+        },
+      ],
+    ]),
     materials: true,
     meshExtensionWriters: new Map([
       [
@@ -72,7 +89,8 @@ const actual = JSON.parse(
     textureExtensionWriters: new Map([
       [
         textureName,
-        (map) => {
+        async (map) => {
+          await Promise.resolve();
           calls.push("texture");
           return { height: map.height };
         },
@@ -83,7 +101,8 @@ const actual = JSON.parse(
 );
 function records(doc, calls) {
   return {
-    calls,
+    calls: [...calls].sort((a, b) => a.localeCompare(b)),
+    materials: doc.materials.map((m) => m.extensions),
     meshes: doc.meshes.map((m) => m.extensions),
     textures: doc.textures.map((t) => t.extensions),
     used: doc.extensionsUsed.filter((n) => n.startsWith("VENDOR_")).sort(),

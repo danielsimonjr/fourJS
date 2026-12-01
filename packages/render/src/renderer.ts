@@ -683,7 +683,8 @@ export interface Renderer extends Disposable {
    * pose — the previous and current fixed-step poses blended at
    * `interpolation.alpha`, positions lerped and rotations slerped — instead of
    * at its resolved world transform. In `@fourjs/render` terms that is
-   * {@link buildInterpolatedRenderList} rather than {@link buildRenderList},
+   * {@link @fourjs/render!buildInterpolatedRenderList | buildInterpolatedRenderList} rather than
+   * {@link @fourjs/render!buildRenderList | buildRenderList},
    * and it is what makes motion smooth when the display rate and the fixed
    * simulation rate disagree (§10). Nodes the buffer does not track are drawn
    * from their live transforms at every alpha, so a mixed scene needs no
@@ -835,6 +836,9 @@ export interface Renderer extends Disposable {
    * for what deliberately did not move.
    */
   compute?(pass: ComputePassDescriptor): void;
+
+  /** Runs ordered compute dispatches in one submission. An empty batch queues no work. */
+  computeBatch?(passes: readonly ComputePassDescriptor[]): void;
 
   /** Pre-upload CPU texture bytes and wait for GPU completion. False means disposed, lost, or superseded while waiting; unavailable completion primitives reject. */
   prepareTexture?(texture: MaterialTexture): Promise<boolean>;

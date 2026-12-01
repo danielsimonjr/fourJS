@@ -219,7 +219,7 @@ for (const [extension, suffix] of [
   );
 }
 
-test("matches r187 mesh and texture extension writers on shared resources", async ({
+test("matches r187 asynchronous material and texture hooks on shared mesh resources", async ({
   page,
 }) => {
   await loadProbe(
@@ -231,9 +231,38 @@ test("matches r187 mesh and texture extension writers on shared resources", asyn
     await page.locator("body").innerText(),
   ) as { expected: unknown; actual: unknown };
   expect(expected).toMatchObject({
-    calls: ["texture", "mesh"],
+    calls: ["material", "mesh", "texture"],
     refs: [0, 0],
-    used: ["VENDOR_mesh", "VENDOR_pixels"],
+    used: ["VENDOR_mesh", "VENDOR_pixels", "VENDOR_surface"],
   });
   expect(actual).toEqual(expected);
+});
+
+test("matches r187's embedded image dimensions and colors at the glTF texture size limit", async ({
+  page,
+}) => {
+  await loadProbe(
+    page,
+    "gltf-image-size.mjs",
+    "[data-gltf-image-size='ready']",
+  );
+  const { expected, actual } = JSON.parse(
+    await page.locator("body").innerText(),
+  ) as { expected: unknown; actual: unknown };
+  expect(expected).toMatchObject({ width: 4, height: 2 });
+  expect(actual).toEqual(expected);
+});
+
+test("matches r187 USDZ texture transforms in standard and Quick Look modes", async ({
+  page,
+}) => {
+  await loadProbe(page, "usdz-quick-look.mjs", "[data-quick-look='ready']");
+  const { expected, actual } = JSON.parse(
+    await page.locator("body").innerText(),
+  ) as { expected: number[][]; actual: number[][] };
+  expect(expected).toHaveLength(4);
+  expect(expected[0]).not.toEqual(expected[1]);
+  actual.forEach((transform, i) =>
+    transform.forEach((v, j) => expect(v).toBeCloseTo(expected[i][j], 5)),
+  );
 });

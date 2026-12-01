@@ -1,6 +1,9 @@
 import { readBoundedBytes } from "./bounded-body.js";
 import type { Mesh, PointCloud, RhinoModule } from "rhino3dm";
 import { FourError } from "@fourjs/core";
+import { readRhinoLight, type RhinoLight } from "./rhino-light.js";
+export type { RhinoLight } from "./rhino-light.js";
+import { visitRhinoCurveSegments } from "./rhino-curves.js";
 import type { AssetLoader } from "./asset-manager.js";
 import {
   linearMeshChannel,
@@ -8,9 +11,9 @@ import {
   type MeshLoaderOptions,
 } from "./mesh-loader-support.js";
 
-/** Native triangle or point attributes in the file's original model coordinates. */
+/** Native triangle, line or point attributes in the file's original model coordinates. */
 export interface RhinoPrimitive {
-  readonly mode: "triangles" | "points";
+  readonly mode: "triangles" | "lines" | "points";
   readonly positions: Float32Array;
   readonly normals?: Float32Array;
   readonly uvs?: Float32Array;
@@ -25,6 +28,13 @@ export interface RhinoObject {
   readonly visible: boolean;
   readonly color: readonly [number, number, number, number];
   readonly primitives: readonly RhinoPrimitive[];
+  /** World-space OpenNURBS emitter, positioned relative to its containing block. */
+  readonly light?: RhinoLight;
+  /** Block definition and column-major affine placement for an instance reference. */
+  readonly instance?: {
+    readonly definitionId: string;
+    readonly transform: readonly number[];
+  };
 }
 /** Native objects, layer hierarchy, and identifiers of records that have no renderable representation. */
 export interface RhinoAsset {
@@ -37,6 +47,8 @@ export interface RhinoAsset {
   }[];
   readonly objects: readonly RhinoObject[];
   readonly skipped: readonly string[];
+  /** Model-space objects owned by each block definition, in authored order. */
+  readonly definitions?: ReadonlyMap<string, readonly RhinoObject[]>;
 }
 type Buffers = {
   position: Float32Array;
@@ -51,21 +63,31 @@ function invalid(message: string): never {
   });
 }
 
-/** Loads meshes, points, point clouds and stored Brep/extrusion display meshes with an initialized rhino3dm codec. */
+/** Loads OpenNURBS world lights, curves, meshes, points, block placements and stored Brep or extrusion display meshes. */
 export function createRhinoLoader(
   codec: RhinoModule,
   options: Pick<MeshLoaderOptions, "maximumBytes" | "maximumDecodedBytes"> = {},
-): AssetLoader<RhinoAsset> {
+): AssetLoader<RhinoAsset> & { parse(buffer: ArrayBuffer): RhinoAsset } {
   const limits = meshLoaderSettings(options, "Rhino");
-  return {
+  const lightComponents = {
+    point: 7,
+    directional: 10,
+    spot: 12,
+    rectangular: 16,
+  };
+  const loader = {
     name: "rhino3dm",
-    async load(response) {
-      const bytes = new Uint8Array(
+    async load(response: Response) {
+      return loader.parse(
         await readBoundedBytes(response, limits.maximumBytes, () =>
           invalid("3DM exceeds maximumBytes."),
         ),
       );
-
+    },
+    parse(buffer: ArrayBuffer): RhinoAsset {
+      if (buffer.byteLength > limits.maximumBytes)
+        invalid("3DM exceeds maximumBytes.");
+      const bytes = new Uint8Array(buffer);
       const doc = codec.File3dm.fromByteArray(bytes);
       if (!doc) invalid("Invalid 3DM archive.");
       // Embind table classes overload delete(id). Use the base handle destructor for every wrapper.
@@ -156,23 +178,66 @@ export function createRhinoLoader(
             })),
           ),
         );
+        const memberIds = withHandle(d.instanceDefinitions(), (table) => {
+          const ids = new Map<string, readonly string[]>();
+          for (let i = 0; i < table.count; i++)
+            withHandle(table.get(i), (definition) => {
+              const members = definition.getObjectIds();
+              if (
+                !Array.isArray(members) ||
+                !members.every((m) => typeof m === "string")
+              )
+                invalid("Invalid 3DM block member list.");
+              ids.set(definition.id, members);
+            });
+          return ids;
+        });
+        const memberObjects = new Map<string, RhinoObject>();
         const objects: RhinoObject[] = [],
           skipped: string[] = [];
         withHandle(d.objects(), (table) => {
           for (let i = 0; i < table.count; i++)
             withHandle(table.get(i), (o) =>
               withHandle(o.attributes(), (a) => {
+                let instance: RhinoObject["instance"];
+                let light: RhinoLight | undefined;
                 const parts: RhinoPrimitive[] = [];
                 const append = (mesh: Mesh | PointCloud) => {
                   const p = primitive(mesh);
                   if (p) parts.push(p);
                 };
-                if (
-                  !a.isInstanceDefinitionObject &&
-                  a.activeSpace !== codec.ActiveSpace.PageSpace
-                )
+                if (a.activeSpace !== codec.ActiveSpace.PageSpace)
                   withHandle(o.geometry(), (g) => {
-                    if (
+                    if (g instanceof codec.Light) {
+                      light = readRhinoLight(codec, g, a.castsShadows);
+                      if (light)
+                        reserve(
+                          lightComponents[light.type] *
+                            Float64Array.BYTES_PER_ELEMENT,
+                        );
+                    } else if (g instanceof codec.InstanceReference) {
+                      if (memberIds.has(g.parentIdefId)) {
+                        reserve(16 * 8);
+                        const transform = withHandle(g.xform, (x) =>
+                          x.toFloatArray(false),
+                        );
+                        if (
+                          transform.length !== 16 ||
+                          !transform.every(Number.isFinite)
+                        )
+                          invalid("Invalid 3DM block transform.");
+                        instance = { definitionId: g.parentIdefId, transform };
+                      }
+                    } else if (g instanceof codec.Curve) {
+                      visitRhinoCurveSegments(
+                        codec,
+                        g,
+                        (positions, indices) =>
+                          parts.push({ mode: "lines", positions, indices }),
+                        reserve,
+                        (handle) => baseHandle.delete.call(handle),
+                      );
+                    } else if (
                       g instanceof codec.Mesh ||
                       g instanceof codec.PointCloud
                     )
@@ -195,7 +260,7 @@ export function createRhinoLoader(
                           });
                       });
                   });
-                if (!parts.length) {
+                if (!parts.length && !instance && !light) {
                   skipped.push(a.id);
                   return;
                 }
@@ -209,7 +274,7 @@ export function createRhinoLoader(
                     };
                   }
                 ).drawColor(d);
-                objects.push({
+                const object = {
                   id: a.id,
                   name: a.name,
                   layerIndex: a.layerIndex,
@@ -219,14 +284,29 @@ export function createRhinoLoader(
                     linearMeshChannel(c.g / 255),
                     linearMeshChannel(c.b / 255),
                     c.a / 255,
-                  ],
+                  ] as const,
                   primitives: parts,
-                });
+                  ...(instance && { instance }),
+                  ...(light && { light }),
+                };
+                if (a.isInstanceDefinitionObject)
+                  memberObjects.set(a.id, object);
+                else objects.push(object);
               }),
             );
         });
-        return { layers, objects, skipped };
+        const definitions = new Map<string, readonly RhinoObject[]>();
+        for (const [id, members] of memberIds) {
+          const children: RhinoObject[] = [];
+          for (const member of members) {
+            const child = memberObjects.get(member);
+            if (child) children.push(child);
+          }
+          definitions.set(id, children);
+        }
+        return { layers, objects, skipped, definitions };
       });
     },
   };
+  return loader;
 }

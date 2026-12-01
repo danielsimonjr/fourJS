@@ -1,3 +1,9 @@
+export {
+  ShaderMaterialProperties,
+  type ShaderMaterialMember,
+  type ShaderPhysicalTerm,
+  type ShaderMaterialDetails,
+} from "./shader-material-properties.js";
 export { GlitchPass, type DigitalGlitchSettings } from "./glitch-pass.js";
 export {
   computeMorphedAttributes,
@@ -42,11 +48,30 @@ export {
   type LensflareOptions,
 } from "./lensflare.js";
 export {
+  ShaderCameraBindings,
+  type ShaderCameraMember,
+} from "./shader-camera.js";
+export {
   isViewMirrored,
   materialFace,
   orderedTransparentFaces,
   renderItemFace,
 } from "./material-face.js";
+export {
+  beginShaderDrawUpdates,
+  setShaderDrawHooks,
+  type ShaderDrawContext,
+  type ShaderDrawHooks,
+} from "./shader-draw-hooks.js";
+export {
+  createShaderPropertyUpdates,
+  type ShaderPropertyBindings,
+  type ShaderPropertyValue,
+} from "./shader-property-bindings.js";
+export {
+  createShaderTransformReader,
+  type ShaderTransformMember,
+} from "./shader-transform.js";
 export { GaussianSplatMesh } from "./gaussian-mesh.js";
 export type { BoundingSphere } from "./bounds.js";
 export {
@@ -144,9 +169,12 @@ export { intersectScissor, scissorsEqual } from "./scissor.js";
 export type {
   ComputeBinding,
   ComputeBindingAccess,
+  ComputeStorageTexture,
+  ComputeTextureBinding,
   ComputeBuffer,
   ComputeDispatcher,
   ComputePassDescriptor,
+  ComputeWorkgroups,
 } from "./compute.js";
 export { COMPUTE_ENTRY_POINT, supportsCompute } from "./compute.js";
 
@@ -169,6 +197,8 @@ export {
   TONE_MAPPING_OPERATORS,
   supportsScreenEffects,
   validateEffectRenderPass,
+  effectColorAttachments,
+  effectAttachmentFeedback,
   writeEffectViewport,
 } from "./effect-pass.js";
 export type {
@@ -283,6 +313,9 @@ export type {
   ShaderStorageReflection,
   ShaderTextureReflection,
   ShaderUnaryOp,
+  ShaderIntegerType,
+  ShaderPackedOp,
+  ShaderFloatType,
   ShaderUniformReflection,
   ShaderValueType,
 } from "@fourjs/materials";
@@ -296,7 +329,9 @@ export {
   SHADER_LIGHT_SLOTS,
   SHADER_VALUE_COMPONENTS,
   shaderStorageStride,
+  createShaderComponentArray,
   isShaderComparison,
+  isShaderIntegerType,
   analyzeShaderGraph,
   graphForTangentStream,
   forEachShaderNodeReference,
@@ -306,6 +341,7 @@ export {
 export type {
   AddPassOptions,
   CustomRenderPass,
+  RenderGraphEvents,
   RenderGraphIssue,
   RenderGraphIssueCode,
   RenderGraphIssueSeverity,
@@ -420,6 +456,7 @@ export type {
 export { NullRenderer } from "./renderer.js";
 export {
   liveRenderTargetCount,
+  renderTargetMemoryBytes,
   liveTextureCount,
   textureMemoryBytes,
 } from "./resource-memory.js";
@@ -504,6 +541,7 @@ export type {
   TextureMapRole,
   TextureMinFilter,
   TextureSource,
+  Float32TextureSource,
   TextureWrap,
 } from "./texture.js";
 export {
@@ -555,6 +593,7 @@ export {
   type CubeBackground,
 } from "./cube-background.js";
 export {
+  getEnvironmentIntensity,
   getEnvironmentLight,
   setEnvironmentLight,
   type EnvironmentLight,
@@ -610,6 +649,7 @@ export {
 
 export {
   BatchedMesh,
+  shaderBatchInputs,
   type BatchedMeshOptions,
   type BatchSortMode,
 } from "./batched-mesh.js";
@@ -618,6 +658,10 @@ export { createConvexHullFromObject } from "./subtree-hull.js";
 export { setBoxFromObject, expandBoxByObject } from "./subtree-bounds.js";
 
 export type { BlendMode } from "@fourjs/materials";
+export {
+  captureVoxelShadowMaps,
+  type VoxelShadowVisibility,
+} from "./voxel-shadow-maps.js";
 export { ShadowMapViewer, type ShadowMapCapture } from "./shadow-map-viewer.js";
 export { PointCloud } from "./point-cloud.js";
 export {
@@ -665,6 +709,24 @@ export {
   createGaussianKernel,
 } from "./convolution.js";
 
+export {
+  ShaderBackgroundBindings,
+  getSceneBackgroundDefaults,
+  setSceneBackgroundDefaults,
+  type SceneBackgroundDefaults,
+} from "./shader-background.js";
+export {
+  ShaderLightBindings,
+  type ShaderLightProperty,
+} from "./shader-light.js";
+export {
+  setShaderAttributeReferences,
+  resolveShaderAttributeReference,
+  type ShaderAttributeReference,
+} from "./shader-attribute-references.js";
+export { bindShaderBufferAttribute } from "./shader-buffer-attribute.js";
+export { resolveShaderVertexColor } from "./shader-vertex-color.js";
+export { ShaderVelocityBindings } from "./shader-velocity.js";
 export { filmicToneShader } from "./filmic-tone-shader.js";
 
 export { ExternalTexture } from "./external-texture.js";
@@ -708,6 +770,11 @@ export {
   MaskedEffectSequence,
   type MaskedEffectStep,
 } from "./masked-effects.js";
+export {
+  ShaderRenderTexture,
+  convertToShaderTexture,
+  type ShaderRenderTextureOptions,
+} from "./shader-render-texture.js";
 export { MultiscaleBloomPass } from "./multiscale-bloom.js";
 export {
   copyTextureSource,
@@ -748,3 +815,27 @@ export {
 export { Fog, FogExp2 } from "./fog-values.js";
 export { ShadowAtlasRefresh } from "./shadow-refresh.js";
 export { ShadowView } from "./shadow-view.js";
+
+export {
+  shaderIntegerLiteral,
+  shaderPackingExpression,
+} from "./shader-packing.js";
+export {
+  VoxelConeTracer,
+  type VoxelConeOptions,
+  type VoxelConeSample,
+  type VoxelIrradianceVolume,
+  type VoxelMipLevel,
+} from "./voxel-irradiance.js";
+export {
+  gatherVoxelScreen,
+  voxelDiffuseEffect,
+  type VoxelScreenOptions,
+} from "./voxel-screen.js";
+
+export { ShaderMorphBindings } from "./shader-morph.js";
+
+export {
+  ShaderInstanceBindings,
+  type ShaderInstanceSource,
+} from "./shader-instance.js";

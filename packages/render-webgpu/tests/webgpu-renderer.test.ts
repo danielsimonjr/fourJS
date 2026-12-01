@@ -608,6 +608,27 @@ describe("WebgpuRenderer.initialize", () => {
     renderer.dispose();
   });
 
+  it("enables optional compute and clipping features on the same live device", async () => {
+    const features = ["clip-distances", "subgroups", "texture-formats-tier2"];
+    const gpu = createRecordingGpu({ features });
+    const renderer = new WebgpuRenderer();
+    expect(renderer.hasDeviceFeature("subgroups")).toBe(false);
+    await withHostGpu(gpu.gpu, () =>
+      renderer.initialize({ canvas: gpu.canvas }),
+    );
+    expect(gpu.callsOf("adapter.requestDevice")[0]?.args[0]).toEqual({
+      requiredFeatures: expect.arrayContaining(features),
+    });
+    for (const feature of features)
+      expect(renderer.hasDeviceFeature(feature)).toBe(true);
+    expect(renderer.hasDeviceFeature("shader-f16")).toBe(false);
+    gpu.loseDevice();
+    await Promise.resolve();
+    expect(renderer.hasDeviceFeature("subgroups")).toBe(false);
+    renderer.dispose();
+    expect(renderer.hasDeviceFeature("subgroups")).toBe(false);
+  });
+
   it("does not request timestamp-query when the adapter lacks it (A-1)", async () => {
     const gpu = createRecordingGpu({ features: [] });
     const renderer = new WebgpuRenderer();

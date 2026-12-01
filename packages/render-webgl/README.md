@@ -57,3 +57,7 @@ WebGL2 uses an RGBA32F lookup texture when at least 17 fragment samplers are ava
 `bindWebglBufferAttribute(gl, geometry, name, options)` binds a caller-owned packed vertex or instance buffer to a custom node-material input in that WebGL context. Supply the buffer, WebGL scalar type, component count (`itemSize`), element count and optional normalization or instance rate. Issue your own buffer updates; the next draw sees them directly. Call the release function to restore the geometry's CPU stream. The renderer keeps ownership of its own uploads and leaves the borrowed handle with the caller.
 
 `copyWebglFramebufferToTexture(renderer, texture, { region, mipLevel, source })` copies bottom-left framebuffer texels into a linear 2D texture. Omit `source` to use the currently bound read framebuffer, pass `null` for the canvas, or pass a native render target for its resolved color attachment. The rectangle defaults to the selected mip's full dimensions. For an externally bound framebuffer the caller supplies an in-bounds rectangle and a compatible color attachment.
+
+Indexed geometry can address vertex 65535 with a native Uint16Array. The backend widens that index buffer for upload because WebGL2 reserves the largest value of each index type for primitive restart. Draw ranges use the uploaded index width.
+
+The native stereo unlit shader selects either eye projection using `gl_ViewID_OVR` on layered WebGL2 projection targets. [WebXR integration and driver limits](../../docs/guides/three-camera-functions.md#webxr-projection-layer-multiview)

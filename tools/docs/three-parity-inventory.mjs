@@ -110,6 +110,7 @@ for (const [name, file] of [...entries].sort(([a], [b]) =>
 }
 // The distribution bundles can re-export additional TSL nodes. Their runtime
 // descriptors also omit type-only names discovered in upstream JSDoc.
+const routesByExport = new Map();
 for (const [name, bundle] of Object.entries({
   three: "three.module.js",
   "three/webgpu": "three.webgpu.js",
@@ -118,6 +119,9 @@ for (const [name, bundle] of Object.entries({
   const api = await import(pathToFileURL(join(root, "build", bundle)).href);
   modules[name] = Object.fromEntries(
     Object.entries(api).map(([key, value]) => {
+      const routes = routesByExport.get(key) ?? new Map();
+      routes.set(name, value);
+      routesByExport.set(key, routes);
       const members = new Set(modules[name][key] ?? []);
       if (typeof value === "function") {
         collectDescriptors(value, members, "static ");
@@ -129,11 +133,27 @@ for (const [name, bundle] of Object.entries({
     }),
   );
 }
+const publicEntryPoints = {
+  routeEntries: [...routesByExport.values()].reduce(
+    (sum, routes) => sum + routes.size,
+    0,
+  ),
+  distinctNames: routesByExport.size,
+  differentBindings: Object.fromEntries(
+    [...routesByExport]
+      .filter(([, routes]) => new Set(routes.values()).size > 1)
+      .map(([name, routes]) => [name, [...routes.keys()]]),
+  ),
+};
 if (process.argv.includes("--json"))
-  console.log(JSON.stringify({ version, modules }, null, 2));
+  console.log(JSON.stringify({ version, publicEntryPoints, modules }, null, 2));
 else {
   for (const name of ["three", "three/webgpu", "three/tsl"])
     console.log(name, Object.keys(modules[name]).length, "named exports");
+  console.log(
+    publicEntryPoints.distinctNames,
+    "distinct names across the three package entry points",
+  );
   console.log(
     Object.keys(modules).length - 3,
     "authored add-on JavaScript modules (including the barrel)",

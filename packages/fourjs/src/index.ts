@@ -179,10 +179,14 @@ export { instantiateUsd, type UsdInstance } from "./usd.js";
 export { mergeLdrawParts } from "./merge-ldraw.js";
 export { instantiateLdraw, type LdrawInstance } from "./ldraw.js";
 export { instantiateAmf, type AmfInstance } from "./amf.js";
+export { instantiateTexturedThreeMf } from "./three-mf-images.js";
 export { instantiateThreeMf, type ThreeMfInstance } from "./three-mf.js";
 export { instantiateGltf } from "./gltf.js";
 export {
   exportMeshSceneGlb,
+  exportMeshSceneGlbAsync,
+  exportMeshSceneGltfAsync,
+  type MeshSceneGlbAsyncOptions,
   exportMeshSceneGltf,
   type MeshSceneGlbOptions,
 } from "./export-mesh-scene.js";
@@ -321,6 +325,10 @@ export {
 export { instantiateRhino } from "./rhino.js";
 
 export {
+  createTdsSceneLoader,
+  type TdsSceneLoaderOptions,
+} from "./tds-images.js";
+export {
   instantiateTds,
   type TdsInstance,
   type TdsTextureResolver,
@@ -379,7 +387,11 @@ export {
   type AudioConeGuideOptions,
 } from "./audio-cone-guide.js";
 export { TextureHelper } from "./texture-helper.js";
-export { ArcballControls, type ArcballClock } from "./arcball-controls.js";
+export {
+  ArcballControls,
+  type ArcballClock,
+  type ArcballClipboard,
+} from "./arcball-controls.js";
 export { ArcballGizmo } from "./arcball-gizmo.js";
 export { TrackballControls } from "./trackball-controls.js";
 export {
@@ -487,3 +499,12 @@ export {
 } from "./material-mesh-groups.js";
 
 export { createSvgSolidPaintMaterial } from "./svg-solid-paint.js";
+export {
+  createSceneVoxelVolume,
+  type SceneVoxelVolumeOptions,
+} from "./scene-voxel-volume.js";
+export {
+  collectVoxelSceneTriangles,
+  type VoxelSceneTriangle,
+  type VoxelSceneOptions,
+} from "./voxel-scene.js";

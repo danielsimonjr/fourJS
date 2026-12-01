@@ -58,7 +58,8 @@
     "typecheck:ts6": "node tools/docs/node_modules/typescript/bin/tsc --noEmit -p tests && node tools/docs/node_modules/typescript/bin/tsc --noEmit -p examples && node tools/docs/node_modules/typescript/bin/tsc --noEmit -p tsconfig.json"
   },
   "devDependencies": {
-    "@changesets/cli": "3.0.3",
+    "@actions/expressions": "0.3.62",
+    "@changesets/cli": "3.1.0",
     "@fourjs/animation": "workspace:*",
     "@fourjs/assets": "workspace:*",
     "@fourjs/core": "workspace:*",

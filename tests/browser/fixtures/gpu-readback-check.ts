@@ -1471,10 +1471,15 @@ export function registerGpuReadbackTest(): void {
         (b) => window.fourStereoCameraProbe!(b as "webgl" | "webgpu"),
         backend,
       ),
-    ).toEqual([
-      { count: 4, center: 20 },
-      { count: 4, center: 12 },
-    ]);
+    ).toEqual({
+      eyes: [
+        { count: 4, center: 20 },
+        { count: 4, center: 12 },
+      ],
+      separate: 1,
+      shared: 2,
+      samePixels: true,
+    });
   });
 
   test("RFC 0009 refresh then CanvasTexture upload preserves target pixels", async ({
@@ -1654,6 +1659,24 @@ export function registerGpuReadbackTest(): void {
             ]
           : []),
       ]);
+  });
+
+  test("WebXR multiview shares geometry submissions across compatible compositor layers", async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name === "webgpu", "OVR_multiview2 uses WebGL");
+    for (const order of ["forward", "reversed"] as const) {
+      const [left, right, canvas, [draws, maxViews]] = await page.evaluate(
+        (o) => window.fourXrFramebufferProbe!("texture-array", o),
+        order,
+      );
+      expect([left, right, canvas]).toEqual([
+        [255, 0, 0, 255],
+        [0, 255, 0, 255],
+        [0, 0, 0, 0],
+      ]);
+      expect(draws).toBe(order === "forward" && maxViews >= 2 ? 2 : 4);
+    }
   });
 
   test("indexed point clouds share textured pixel footprints with picking", async ({

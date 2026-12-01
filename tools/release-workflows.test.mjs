@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -13,6 +14,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { parse } from "yaml";
+import { Lexer, Parser, Evaluator, data } from "@actions/expressions";
 
 function workflow(name) {
   return parse(
@@ -24,6 +26,7 @@ function workflow(name) {
 }
 
 const ci = workflow("ci");
+const work = workflow("ci-work");
 const release = workflow("release");
 const verifyRelease = workflow("verify-release");
 const publish = release.jobs.release;
@@ -57,9 +60,8 @@ test("routes eligible main pushes through full CI once and preserves the standal
   assert.equal(release.jobs.ci.uses, "./.github/workflows/verify-release.yml");
   assert.deepEqual(release.jobs.ci.concurrency, {
     group:
-      "release-verify-${{ github.event_name == 'push' && github.ref || github.run_id }}",
+      "release-verify-${{ github.event_name == 'push' && github.run_attempt == 1 && github.ref || github.run_id }}",
     "cancel-in-progress": false,
-    queue: "max",
   });
   assert.deepEqual(verifyRelease.permissions, { contents: "read" });
   assert.equal(
@@ -72,13 +74,57 @@ test("routes eligible main pushes through full CI once and preserves the standal
   );
   assert.equal(release.concurrency, undefined);
   assert.equal(ci.jobs.ci.name, "Build, test, and checks");
-  assert.deepEqual(ci.jobs.ci.needs.toSorted(), [
-    "browser",
+  assert.equal(ci.jobs.ci.needs, "work");
+  assert.equal(ci.concurrency, undefined);
+  assert.equal(work.concurrency, undefined);
+  assert.equal(ci.jobs.work.uses, "./.github/workflows/ci-work.yml");
+  assert.deepEqual(ci.jobs.work.concurrency, {
+    group:
+      "ci-work-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}",
+    "cancel-in-progress": "${{ github.event_name == 'pull_request' }}",
+  });
+  assert.equal(
+    ci.jobs.work.with.release_verification,
+    "${{ inputs.release_verification || false }}",
+  );
+  assert.deepEqual(Object.keys(work.jobs).sort(), [
     "checks",
-    "coverage",
+    "runtime",
     "scope",
-    "unit",
   ]);
+  const outputs = work.on.workflow_call.outputs;
+  assert.equal(outputs.scope.value, "${{ jobs.scope.result }}");
+  assert.equal(outputs.prose.value, "${{ jobs.scope.outputs.prose }}");
+  assert.equal(
+    outputs.results.value,
+    "${{ format('{0},{1}', jobs.checks.result, jobs.runtime.result) }}",
+  );
+  assert.deepEqual(ci.jobs.ci.steps.at(-1).env, {
+    WORK: "${{ needs.work.result }}",
+    SCOPE: "${{ needs.work.outputs.scope }}",
+    PROSE: "${{ needs.work.outputs.prose }}",
+    RESULTS: "${{ needs.work.outputs.results }}",
+  });
+  for (const output of ["verified", "superseded"]) {
+    assert.equal(
+      ci.on.workflow_call.outputs[output].value,
+      "${{ jobs.work.outputs." + output + " }}",
+    );
+  }
+});
+
+test("keeps PR documentation gates independent and coalesces obsolete main documentation", () => {
+  const docs = workflow("doc-gates");
+  assert.deepEqual(docs.on.push.branches, ["main"]);
+  assert.deepEqual(docs.on.pull_request.branches, ["main"]);
+  assert.ok("workflow_dispatch" in docs.on);
+  assert.deepEqual(docs.permissions, { contents: "read" });
+  assert.deepEqual(docs.concurrency, {
+    group:
+      "doc-gates-${{ github.run_attempt == 1 && (github.event.pull_request.number || (github.event_name == 'push' && github.ref)) || github.run_id }}",
+    "cancel-in-progress":
+      "${{ github.run_attempt == 1 && (github.event_name == 'pull_request' || github.event_name == 'push') }}",
+  });
 });
 
 test("serializes privileged main-only work after verification and preserves the npm credential policy", () => {
@@ -152,14 +198,14 @@ test("accepts the verified SHA, skips an older SHA and fails closed when main ca
 
 test("release consumes all verification results without queuing a status runner", () => {
   const aggregate = ci.jobs.ci;
-  assert.equal(aggregate.if, "always() && !inputs.release_verification");
-  assert.equal(ci.jobs.scope.if.includes("!inputs.release_verification"), true);
-  for (const job of [
-    ci.jobs.checks,
-    ci.jobs.unit,
-    ci.jobs.coverage,
-    ci.jobs.browser,
-  ]) {
+  assert.ok(
+    aggregate.if.startsWith("always() && !inputs.release_verification &&"),
+  );
+  assert.equal(
+    work.jobs.scope.if.includes("!inputs.release_verification"),
+    true,
+  );
+  for (const job of [work.jobs.checks, work.jobs.runtime]) {
     assert.equal(job.needs, "scope");
     assert.equal(
       job.if,
@@ -167,40 +213,40 @@ test("release consumes all verification results without queuing a status runner"
     );
   }
   assert.deepEqual(ci.permissions, { contents: "read" });
-  const tip = ci.jobs.checks.steps.at(-1);
+  const tip = work.jobs.checks.steps.at(-1);
   assert.equal(tip.id, "tip");
-  assert.equal(tip.if, "inputs.release_verification");
+  assert.equal(tip.if, undefined);
   assert.equal(ci.on.workflow_call.inputs.release_verification.default, false);
   assert.equal(verifyRelease.jobs.ci.with.release_verification, true);
-  for (const job of [ci.jobs.unit, ci.jobs.coverage, ci.jobs.browser])
-    assert.deepEqual(job.steps.at(-1), tip);
-  const gates = ci.on.workflow_call.outputs.superseded.value;
-  const verified = ci.on.workflow_call.outputs.verified.value;
-  for (const job of ["checks", "unit", "coverage"]) {
-    assert.equal(
-      ci.jobs[job].outputs.superseded,
-      "${{ steps.tip.outputs.superseded }}",
-    );
-    assert.equal(
-      ci.jobs[job].outputs.verified,
-      "${{ steps.tip.outputs.verified }}",
-    );
-    assert.ok(verified.includes("jobs." + job + ".outputs.verified == 'true'"));
-    assert.ok(gates.includes("jobs." + job + ".outputs.superseded == 'true'"));
-  }
-  for (const shard of ci.jobs.browser.strategy.matrix.shard) {
+  assert.deepEqual(work.jobs.runtime.steps.at(-1), tip);
+  const gates = work.on.workflow_call.outputs.superseded.value;
+  const verified = work.on.workflow_call.outputs.verified.value;
+  assert.equal(
+    work.jobs.checks.outputs.superseded,
+    "${{ steps.tip.outputs.superseded }}",
+  );
+  assert.equal(
+    work.jobs.checks.outputs.verified,
+    "${{ steps.tip.outputs.verified }}",
+  );
+  assert.ok(verified.includes("jobs.checks.outputs.verified == 'true'"));
+  assert.ok(gates.includes("jobs.checks.outputs.superseded == 'true'"));
+  const job = "runtime";
+  for (const shard of work.jobs[job].strategy.matrix.shard) {
     const v = "verified_" + shard;
     assert.equal(
-      ci.jobs.browser.outputs[v],
+      work.jobs[job].outputs[v],
       "${{ steps.tip.outputs." + v + " }}",
     );
-    assert.ok(verified.includes("jobs.browser.outputs." + v + " == 'true'"));
+    assert.ok(
+      verified.includes("jobs." + job + ".outputs." + v + " == 'true'"),
+    );
     const key = "superseded_" + shard;
     assert.equal(
-      ci.jobs.browser.outputs[key],
+      work.jobs[job].outputs[key],
       "${{ steps.tip.outputs." + key + " }}",
     );
-    assert.ok(gates.includes("jobs.browser.outputs." + key + " == 'true'"));
+    assert.ok(gates.includes("jobs." + job + ".outputs." + key + " == 'true'"));
   }
 });
 
@@ -210,7 +256,7 @@ test("skips the privileged queue only after a successful lookup of a different v
   const output = join(dir, "output"),
     current = "a".repeat(40),
     next = "b".repeat(40);
-  const script = ci.jobs.checks.steps.at(-1).run;
+  const script = work.jobs.checks.steps.at(-1).run;
   const lookup = (
     tip,
     status,
@@ -246,13 +292,8 @@ test("skips the privileged queue only after a successful lookup of a different v
   assert.equal(preflight(next, 1), "");
   for (const invalid of ["", "null", "incomplete", next + "\n" + current])
     assert.equal(preflight(invalid, 0), "");
-  const queued = ci.jobs.checks.steps[0];
-  for (const job of [
-    ci.jobs.checks,
-    ci.jobs.unit,
-    ci.jobs.coverage,
-    ci.jobs.browser,
-  ]) {
+  const queued = work.jobs.checks.steps[0];
+  for (const job of [work.jobs.checks, work.jobs.runtime]) {
     assert.deepEqual(job.steps[0], queued);
     for (const step of job.steps.slice(1, -1)) {
       assert.ok(
@@ -276,10 +317,7 @@ test("skips the privileged queue only after a successful lookup of a different v
     lookup(current, 0, "3", "push", script, { ALREADY_SUPERSEDED: "true" }),
     "superseded_3=true",
   );
-  assert.equal(
-    ci.jobs.browser.strategy["max-parallel"],
-    "${{ inputs.release_verification && 2 || 4 }}",
-  );
+  assert.deepEqual(work.jobs.runtime.strategy.matrix.shard, [1, 2]);
   assert.equal(lookup(next, 0), "verified=true\nsuperseded=true");
   assert.equal(lookup(next, 0, "3"), "verified_3=true\nsuperseded_3=true");
   assert.equal(lookup(current, 0), "verified=true");
@@ -289,8 +327,101 @@ test("skips the privileged queue only after a successful lookup of a different v
     assert.equal(lookup(invalid, 0), "verified=true");
 });
 
+test("Arm executes both package partitions with affirmative evidence and keeps deterministic rendering on x64", () => {
+  const { checks, runtime } = work.jobs;
+  assert.equal(checks["runs-on"], "ubuntu-24.04-arm");
+  assert.equal(runtime["runs-on"], "ubuntu-latest");
+  assert.equal(runtime.strategy["fail-fast"], false);
+  assert.deepEqual(runtime.strategy.matrix.shard, [1, 2]);
+  const confirm = checks.steps.find(
+    (step) => step.name === "Confirm required package checks",
+  );
+  const states = {};
+  for (const [id, cmd] of [
+    ["coverage", "coverage"],
+    ["plain", "test"],
+  ])
+    for (const n of [1, 2]) {
+      const key = id + "_" + n,
+        step = checks.steps.find((s) => s.id === key);
+      assert.equal(step.run, `bun run ${cmd} --shard=${n}/2`);
+      assert.ok(
+        step.if.includes("!cancelled()") &&
+          step.if.includes("steps.queued.outputs.superseded != 'true'") &&
+          step.if.includes("steps.packages.outcome == 'success'"),
+      );
+      assert.equal(
+        confirm.env[key.toUpperCase()],
+        "${{ steps." + key + ".outcome }}",
+      );
+      states[key.toUpperCase()] = "success";
+    }
+  const evaluate = (overrides) =>
+    spawnSync("bash", ["-ec", confirm.run], {
+      env: { ...process.env, ...states, ...overrides },
+    }).status;
+  assert.equal(evaluate({}), 0);
+  for (const key of Object.keys(states))
+    for (const bad of ["", "skipped", "failure", "cancelled"])
+      assert.equal(evaluate({ [key]: bad }), 1);
+  const remaining = runtime.steps.find((step) => step.id === "remaining");
+  assert.ok(remaining.if.includes("matrix.shard == 2"));
+  assert.equal(
+    remaining.run,
+    "bun run test:suites --exclude 'tests/integration/**'",
+  );
+  assert.equal(
+    checks.steps.some((step) => step.id === "remaining"),
+    false,
+  );
+});
+
+test("each x64 worker requires positive receipts for both assigned Playwright invocations", () => {
+  const job = work.jobs.runtime;
+  const browser = job.steps.find((step) => step.id === "browser");
+  assert.equal(
+    browser.env.BROWSER_SHARDS,
+    "${{ matrix.shard == 1 && '1,3' || '2,4' }}",
+  );
+  assert.equal(browser.env.FOURJS_BATCH_BROWSER_PROBES, "1");
+  assert.equal(
+    browser.run,
+    'FOURJS_BROWSER_RECEIPTS="$GITHUB_OUTPUT" node tools/ci/browser-shard.mjs "$BROWSER_SHARDS"',
+  );
+  const confirm = job.steps.find(
+    (step) => step.name === "Confirm required runtime checks",
+  );
+  for (const n of [1, 2, 3, 4])
+    assert.equal(
+      confirm.env["LANE_" + n],
+      "${{ steps.browser.outputs.lane_" + n + " }}",
+    );
+  for (const shard of [1, 2]) {
+    const states = {
+      SHARD: String(shard),
+      BROWSER: "success",
+      LANE_1: "",
+      LANE_2: "",
+      LANE_3: "",
+      LANE_4: "",
+      SIZE: shard === 1 ? "success" : "skipped",
+      REMAINING: shard === 2 ? "success" : "skipped",
+    };
+    states["LANE_" + shard] = states["LANE_" + (shard + 2)] = "success";
+    const evaluate = (overrides) =>
+      spawnSync("bash", ["-ec", confirm.run], {
+        env: { ...process.env, ...states, ...overrides },
+      }).status;
+    assert.equal(evaluate({}), 0);
+    for (const key of Object.keys(states).filter((key) => key !== "SHARD")) {
+      for (const bad of ["", "skipped", "failure", "cancelled", "success"])
+        if (bad !== states[key]) assert.equal(evaluate({ [key]: bad }), 1);
+    }
+  }
+});
+
 test("browser preparation waits for the build and requires the browser install to pass", () => {
-  const prepare = ci.jobs.browser.steps.find(
+  const prepare = work.jobs.runtime.steps.find(
     (step) => step.name === "Build examples and install Playwright Chromium",
   );
   const mocks = [
@@ -332,7 +463,7 @@ test("browser routing keeps timing, golden and new suites isolated and assigns e
     paths.filter((p) => !p.endsWith("/new.spec.ts")).map((p) => [p, 25]),
   );
   const lanes = browserShards(files, means);
-  assert.equal(lanes.length, ci.jobs.browser.strategy.matrix.shard.length);
+  assert.equal(lanes.length, 4);
   assert.deepEqual(
     lanes.map((l) => l.workers),
     [1, 1, 2, 2],
@@ -378,7 +509,7 @@ test("shares measured functional files with solo runners while preserving timing
 });
 
 test("format verification scans the full tree by content and only trusted main verification saves the shared seed", () => {
-  const steps = ci.jobs.checks.steps;
+  const steps = work.jobs.checks.steps;
   const restore = steps.find((step) => step.id === "format_cache");
   const check = steps.find((step) => step.name === "Check formatting");
   const save = steps.find(
@@ -402,6 +533,234 @@ test("format verification scans the full tree by content and only trusted main v
   assert.ok(
     steps.indexOf(restore) < steps.indexOf(check) &&
       steps.indexOf(check) < steps.indexOf(save),
+  );
+});
+
+test("only branches that attempt prose classification can wait for its runner", () => {
+  const expression = new Parser(
+    new Lexer(work.jobs.scope.if).lex().tokens,
+    ["github", "inputs"],
+    [],
+  ).parse();
+  const repository = "owner/fourJS";
+  function classifies({
+    ref,
+    body = "",
+    author = "dependabot[bot]",
+    headRepository = repository,
+    event = "pull_request",
+    release = false,
+    files = 2,
+  }) {
+    const context = JSON.parse(
+      JSON.stringify({
+        github: {
+          repository,
+          head_ref: ref,
+          event_name: event,
+          event: {
+            pull_request: {
+              body,
+              user: { login: author },
+              head: { repo: { full_name: headRepository } },
+              changed_files: files,
+            },
+          },
+        },
+        inputs: { release_verification: release },
+      }),
+      data.reviver,
+    );
+    return new Evaluator(expression, context).evaluate().value;
+  }
+
+  const dependabot = parse(
+    readFileSync(new URL("../.github/dependabot.yml", import.meta.url), "utf8"),
+  );
+  const bun = dependabot.updates.find(
+    (update) =>
+      update["package-ecosystem"] === "bun" && update.directory === "/",
+  );
+  for (const group of ["dev-dependencies", "production-dependencies"]) {
+    assert.ok(Object.hasOwn(bun.groups, group));
+    const ref = "dependabot/bun/" + group + "-82cba3f859";
+    const body =
+      "Bumps the " + group + " group with 1 update in the / directory";
+    assert.equal(classifies({ ref, body }), false);
+    for (const override of [
+      { author: "dependabot" },
+      { author: "developer" },
+      { headRepository: "fork/fourJS" },
+      { body: "Bumps an individual dependency" },
+      { body: body.replace(group, group + "-extra") },
+      { body: body.replace(group, "another-configured-group") },
+      { ref: ref.replace(group, "unconfigured") },
+      { ref: ref.replace("bun/", "bun-updates/") },
+      { ref: ref.replace("-82cba3f859", "-ledger") },
+    ]) {
+      assert.equal(classifies({ ref, body, ...override }), true);
+    }
+  }
+  for (const ref of [
+    "ci/example",
+    "parity/example",
+    "perf/example",
+    "dependabot/github_actions/checkout",
+  ]) {
+    assert.equal(classifies({ ref }), false);
+    assert.equal(classifies({ ref: ref + "-ledger" }), true);
+  }
+  assert.equal(classifies({ ref: "docs/evidence" }), true);
+  assert.equal(classifies({ ref: "docs/evidence", files: 9 }), false);
+  assert.equal(classifies({ ref: "docs/evidence", release: true }), false);
+  for (const event of ["push", "workflow_dispatch", "pull_request_target"]) {
+    assert.equal(classifies({ ref: "docs/evidence", event }), false);
+  }
+});
+
+test("the optional lockfile refresh skips exclusively workflow-file changes", () => {
+  const trigger = workflow("dependabot-bun-lock").on.pull_request;
+  assert.deepEqual(trigger.branches, ["main"]);
+  assert.deepEqual(trigger["paths-ignore"], [".github/workflows/**"]);
+});
+
+test("full documentation verification catches broken ledger links from any branch", async (t) => {
+  const { checkAllLedgerLinks } = await import("./ci/parity-ledgers.mjs");
+  const root = mkdtempSync(join(tmpdir(), "four-ledger-links-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const docs = join(root, "docs");
+  mkdirSync(docs);
+  for (const ledger of [
+    "EXPORTERS",
+    "PARITY-STATUS",
+    "POSTPROCESSING",
+    "SHADER-ADDONS",
+    "TEXTURES",
+    "TSL-COMPUTE",
+    "TSL-ACCESSORS",
+    "TSL-MATH-UTILITIES",
+  ])
+    writeFileSync(join(docs, "R187-" + ledger + ".md"), "# Evidence\n");
+  const file = join(docs, "R187-TEXTURES.md");
+  writeFileSync(file, "[Reference](R187-EXPORTERS.md#evidence)");
+  assert.doesNotThrow(() => checkAllLedgerLinks(root));
+  writeFileSync(file, "[Reference](R187-EXPORTERS.md#missing)");
+  assert.throws(() => checkAllLedgerLinks(root), /missing heading/);
+});
+
+test("shader inventory prose preserves its runnable program and resolves reference-style evidence", async (t) => {
+  const { proseLedgerPaths, checkLedgerLinks } =
+    await import("./ci/parity-ledgers.mjs");
+  const path = "docs/R187-TSL-MATH-UTILITIES.md";
+  const root = mkdtempSync(join(tmpdir(), "four-inventory-links-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(join(root, "docs"));
+  const program =
+    "## Reproduce the denominator\n\nRun the script.\n\n```js\nconsole.log(1);\n```";
+  const base =
+    "See [GPU], [Gpu][] and [other text][gpu].\n\n[GPU]: fixture.md#evidence\n\n" +
+    program;
+  writeFileSync(join(root, "docs", "fixture.md"), "# Evidence\n");
+  const file = join(root, path);
+  const validate = (text) => checkLedgerLinks(file, text, root);
+  const route = (after) =>
+    proseLedgerPaths(
+      ":100644 100644 abc def M\0" + path + "\0",
+      (_path, rev) => (rev === "HEAD" ? after : base),
+    );
+  assert.deepEqual(route(base.replace("See", "Evidence for")), [path]);
+  assert.deepEqual(
+    route(base + "\nAt [`abc123`](https://example.com/commit/abc123)"),
+    [path],
+  );
+  assert.doesNotThrow(() => validate(base));
+  for (const after of [
+    base.replace("log(1)", "log(2)"),
+    base.replace(program, ""),
+    base + "\n```js\nconsole.log(1);\n```",
+    base + "\n    new code",
+    base + "\n<script>",
+    base + "\n[New]: <some path>",
+    base + "\n[a [nested] label][gpu]",
+    base + "\n\\[escaped]",
+  ])
+    assert.deepEqual(route(after), []);
+  assert.throws(
+    () => validate(base.replace("and [other text][gpu]", "and [Missing]")),
+    /Missing ledger reference/,
+  );
+  assert.throws(
+    () => validate(base + "\n[gpu]: fixture.md"),
+    /Duplicate ledger reference/,
+  );
+  assert.throws(
+    () => validate(base.replace("#evidence", "#missing")),
+    /missing heading/,
+  );
+  assert.throws(
+    () => validate(base.replace("fixture.md#evidence", "missing.md")),
+    /ENOENT/,
+  );
+  assert.throws(() => validate(base + "\n[Unused]: missing.md"), /ENOENT/);
+  assert.throws(
+    () => validate(base.replace("fixture.md#evidence", "../../outside")),
+    /Outside repository/,
+  );
+});
+
+test("accessor evidence preserves the checked-in public-export reproduction and resolves changed links", async (t) => {
+  const { checkLedgerLinks, proseLedgerPaths } =
+    await import("./ci/parity-ledgers.mjs");
+  const file = "docs/R187-TSL-ACCESSORS.md";
+  const before = readFileSync(new URL("../" + file, import.meta.url), "utf8");
+  const after =
+    before +
+    "\nAdditional comparisons cover `reflectView` and `refractView`.\n";
+  const record = ":100644 100644 abc def M\0" + file + "\0";
+  const route = (text, diff = record) =>
+    proseLedgerPaths(diff, (_file, revision) =>
+      revision === "HEAD" ? text : before,
+    );
+
+  assert.deepEqual(route(after), [file]);
+  const heading = "## Counting and verification";
+  for (const changed of [
+    after.replace(/^```js$/m, '```js\nconsole.log("a different export");'),
+    after.replace(heading, heading + "\n\nDifferent counting rules."),
+    after + "\n```js\nconsole.log(0);\n```",
+  ]) {
+    assert.notEqual(changed, after);
+    assert.deepEqual(route(changed), []);
+  }
+  assert.deepEqual(
+    route(
+      after,
+      record +
+        ":100644 100644 abc def M\0tools/docs/three-parity-inventory.mjs\0",
+    ),
+    [],
+  );
+  assert.deepEqual(
+    route(after, ":000000 100644 000 def A\0" + file + "\0"),
+    [],
+  );
+
+  const root = mkdtempSync(join(tmpdir(), "four-accessor-ledger-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(join(root, "docs"));
+  writeFileSync(join(root, "docs", "fixture.md"), "# Compared\n");
+  const evidence =
+    "- `textureLoad`. [Evidence][GPU]\n\n[GPU]: fixture.md#compared\n\n" +
+    before.slice(before.indexOf(heading));
+  const validate = (text) => checkLedgerLinks(join(root, file), text, root);
+  assert.doesNotThrow(() => validate(evidence));
+  assert.throws(
+    () => validate(evidence.replace("#compared", "#absent")),
+    /missing heading/,
+  );
+  assert.throws(
+    () => validate(evidence.replace("[Evidence][GPU]", "[Evidence][Missing]")),
+    /Missing ledger reference/,
   );
 });
 
@@ -435,31 +794,252 @@ test("only regular edits to existing prose ledgers can skip runtime checks", asy
       );
 });
 
-test("the required aggregate accepts only the expected combination of evidence", () => {
-  const shell = ci.jobs.ci.steps.at(-1).run;
-  const verdict = (scope, prose, results, event = "pull_request") =>
-    spawnSync("bash", ["-e", "-c", shell], {
-      env: {
-        ...process.env,
-        SCOPE: scope,
-        PROSE: prose,
-        RESULTS: results,
-        GITHUB_EVENT_NAME: event,
-      },
-    }).status;
-  const skipped = "skipped,skipped,skipped,skipped",
-    passed = "success,success,success,success";
-  assert.equal(verdict("success", "true", skipped), 0);
-  assert.equal(verdict("skipped", "", passed, "workflow_dispatch"), 0);
-  assert.equal(verdict("success", "", passed), 0);
+test("only affirmative verification can skip the protected rejection job", () => {
+  const gate = ci.jobs.ci;
+  const always = {
+    name: "always",
+    minArgs: 0,
+    maxArgs: 0,
+    call: () => new data.BooleanData(true),
+  };
+  const expression = new Parser(
+    new Lexer(gate.if).lex().tokens,
+    ["needs", "inputs", "github"],
+    [always],
+  ).parse();
+  const functions = new Map([["always", always]]);
+  const rejects = (
+    work,
+    scope,
+    prose,
+    results,
+    event = "pull_request",
+    release = false,
+    verified = "true",
+  ) => {
+    const context = JSON.parse(
+      JSON.stringify({
+        needs: {
+          work: { result: work, outputs: { scope, prose, results, verified } },
+        },
+        github: { event_name: event },
+        inputs: { release_verification: release },
+      }),
+      data.reviver,
+    );
+    return new Evaluator(expression, context, functions).evaluate().value;
+  };
+  const full = "success,success";
+  const skipped = "skipped,skipped";
+  assert.equal(rejects("success", "success", "true", skipped), false);
+  assert.equal(rejects("success", "success", "", full), false);
+  assert.equal(
+    rejects("success", "skipped", "", full, "workflow_dispatch"),
+    false,
+  );
+  for (const work of ["failure", "cancelled", "skipped", undefined]) {
+    assert.equal(rejects(work, "success", "", full), true);
+    assert.equal(rejects(work, "success", "true", skipped), true);
+    assert.equal(rejects(work, undefined, undefined, undefined), true);
+  }
+  for (const bad of ["failure", "cancelled", "skipped", ""]) {
+    for (let i = 0; i < 2; i++) {
+      const statuses = ["success", "success"];
+      statuses[i] = bad;
+      assert.equal(rejects("success", "success", "", statuses.join(",")), true);
+    }
+  }
   for (const args of [
-    ["failure", "true", skipped],
-    ["success", "true", skipped, "workflow_dispatch"],
-    ["skipped", "", skipped],
-    ["failure", "", passed],
-    ["success", "", "success,failure,success,success"],
+    ["success", undefined, "", full],
+    ["success", "failure", "", full],
+    ["success", "success", "true", skipped, "workflow_dispatch"],
+    ["success", "skipped", "true", skipped],
+    ["success", "success", "", skipped],
+    ["success", "success", "", undefined],
+    ["success", "success", "", full, "pull_request", false, ""],
+    ["success", "success", "", full, "pull_request", false, "false"],
   ])
-    assert.notEqual(verdict(...args), 0);
+    assert.equal(rejects(...args), true);
+  assert.equal(
+    rejects("failure", undefined, undefined, undefined, "push", true),
+    false,
+  );
+  // Release consumes the existing verification outputs. Every scheduled PR rejection fails.
+  assert.equal(
+    spawnSync("bash", ["-e", "-c", gate.steps.at(-1).run]).status,
+    1,
+  );
+});
+
+test("merge readiness rejects drafts, pending duplicates and incomplete documentation", async () => {
+  const { mergeableCiCheck } = await import("./ci/verified-pr.mjs");
+  const check = (name, workflowName) => ({
+    name,
+    workflowName,
+    status: "COMPLETED",
+    conclusion: "SUCCESS",
+  });
+  const ciCheck = check(ci.jobs.ci.name, "CI");
+  const architecture = check("Architecture docs gate", "Doc Gates");
+  const docs = check("Code docs gate", "Doc Gates");
+  const pr = {
+    baseRefName: "main",
+    state: "OPEN",
+    isDraft: false,
+    mergeStateStatus: "CLEAN",
+    statusCheckRollup: [architecture, docs, ciCheck],
+  };
+  assert.equal(mergeableCiCheck(pr), ciCheck);
+  assert.throws(() => mergeableCiCheck({ ...pr, isDraft: true }), /not ready/);
+  for (const statusCheckRollup of [
+    [architecture, docs, ciCheck, { ...ciCheck, status: "QUEUED" }],
+    [architecture, ciCheck],
+    [architecture, { ...docs, conclusion: "FAILURE" }, ciCheck],
+  ])
+    assert.throws(() => mergeableCiCheck({ ...pr, statusCheckRollup }));
+});
+
+test("the merge monitor accepts only the actual completed producer jobs behind a skipped required check", async () => {
+  const { hasWorkerEvidence } = await import("./ci/verified-pr.mjs");
+  const run = {
+    event: "pull_request",
+    path: ".github/workflows/ci.yml",
+    head_sha: "abc",
+    status: "completed",
+    conclusion: "success",
+  };
+  const gate = {
+    id: 9,
+    name: ci.jobs.ci.name,
+    conclusion: "skipped",
+    runner_id: null,
+  };
+  const scope = {
+    name: "work / " + work.jobs.scope.name,
+    conclusion: "success",
+    steps: [
+      {
+        name: "Classify the immutable merge and check ledger links",
+        conclusion: "success",
+      },
+      {
+        name: "Verify ledger formatting and documentation",
+        conclusion: "success",
+      },
+    ],
+  };
+  const group = (name, conclusion) => ({ name: "work / " + name, conclusion });
+  const full = [gate, scope, group(work.jobs.checks.name, "success")];
+  const prose = [gate, scope, group(work.jobs.checks.name, "skipped")];
+  const runtime = work.jobs.runtime;
+  prose.push(group(runtime.name, "skipped"));
+  const passed = (names) =>
+    names.map((name) => ({ name, conclusion: "success" }));
+  const packageSteps = ["Unit test coverage thresholds", "Plain package tests"];
+  const browserSteps = ["Browser test", "Confirm required runtime checks"];
+  full[2].steps = passed([
+    "Confirm required package checks",
+    ...packageSteps.flatMap((name) =>
+      [1, 2].map((n) => name + " (" + n + "/2)"),
+    ),
+  ]);
+  function worker(count, shard, steps) {
+    return {
+      ...group("Runtime tests (" + shard + "/" + count + ")", "success"),
+      steps: passed(steps),
+    };
+  }
+  for (const shard of runtime.strategy.matrix.shard) {
+    full.push(
+      worker(2, shard, [
+        ...browserSteps,
+        shard === 1
+          ? "Check bundle size"
+          : "Cross-package deterministic and remaining suites",
+      ]),
+    );
+  }
+  const proof = (jobs, context = run) =>
+    hasWorkerEvidence(context, jobs, "abc", 9);
+  const legacy = [
+    ...full.slice(0, 3),
+    ...[1, 2].map((n) =>
+      group("Package tests and coverage (" + n + "/2)", "success"),
+    ),
+    ...[1, 2, 3, 4].map((n) => group("Browser tests (" + n + "/4)", "success")),
+  ];
+  assert.equal(proof(legacy), true);
+  assert.equal(proof([...legacy, full.at(-1)]), false);
+  const previous = [
+    ...full.slice(0, 3),
+    worker(3, 1, [...browserSteps, ...packageSteps, "Check bundle size"]),
+    worker(3, 2, [
+      ...browserSteps,
+      ...packageSteps,
+      "Cross-package deterministic and remaining suites",
+    ]),
+    worker(3, 3, browserSteps),
+  ];
+  previous[2] = { ...previous[2], steps: [] };
+  assert.equal(proof(previous), true);
+  assert.equal(
+    proof([
+      ...prose.slice(0, 3),
+      group("Runtime tests (${{ matrix.shard }}/3)", "skipped"),
+    ]),
+    true,
+  );
+  for (const job of full.slice(2)) {
+    for (const step of job.steps) {
+      const missing = { ...job, steps: job.steps.filter((s) => s !== step) };
+      assert.equal(proof(full.map((j) => (j === job ? missing : j))), false);
+    }
+  }
+  assert.equal(proof(full), true);
+  assert.equal(proof(prose), true);
+  const expandedProse = [
+    ...prose.slice(0, 3),
+    ...full.slice(3).map((job) => ({ ...job, conclusion: "skipped" })),
+  ];
+  assert.equal(proof(expandedProse), true);
+  assert.equal(proof(expandedProse.slice(0, -1)), false);
+  assert.equal(
+    proof([{ ...gate, runner_name: "hosted" }, ...full.slice(1)]),
+    false,
+  );
+  assert.equal(proof(full, { ...run, event: "workflow_dispatch" }), true);
+  assert.equal(proof(prose, { ...run, event: "workflow_dispatch" }), false);
+  for (const change of [
+    { head_sha: "old" },
+    { conclusion: "failure" },
+    { status: "queued" },
+    { event: "push" },
+    { path: ".github/workflows/release.yml" },
+  ])
+    assert.equal(proof(full, { ...run, ...change }), false);
+  assert.equal(proof(full.slice(0, -1)), false);
+  assert.equal(proof([...full, full.at(-1)]), false);
+  for (const conclusion of ["cancelled", "skipped", "failure", undefined])
+    assert.equal(
+      proof([...full.slice(0, -1), { ...full.at(-1), conclusion }]),
+      false,
+    );
+  assert.equal(proof([{ ...gate, id: 10 }, ...full.slice(1)]), false);
+  assert.equal(
+    proof([gate, { ...scope, conclusion: "failure" }, ...full.slice(2)]),
+    false,
+  );
+  assert.equal(
+    proof([gate, { ...scope, steps: [] }, ...prose.slice(2)]),
+    false,
+  );
+  assert.equal(
+    proof([
+      ...prose.slice(0, -1),
+      { ...prose.at(-1), conclusion: "cancelled" },
+    ]),
+    false,
+  );
 });
 
 test("a refreshed, immutable prose merge must descend from the event base", () => {
@@ -513,6 +1093,245 @@ test("a refreshed, immutable prose merge must descend from the event base", () =
     assert.equal(classify(merge, head, head), "");
     assert.equal(classify(merge, base, newer), "");
     assert.equal(classify(head, base, head), "");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("Pages builds mixed main changes and accepts manual publication", () => {
+  const pages = workflow("docs");
+  assert.deepEqual(pages.on.push.branches, ["main"]);
+  assert.ok("workflow_dispatch" in pages.on);
+  const ignored = pages.on.push["paths-ignore"];
+  // Literal exclusions keep GitHub's 300-file path-filter limit from hiding site inputs.
+  assert.ok(ignored.length < 300);
+  assert.ok(ignored.every((path) => /^[\w./-]+$/.test(path)));
+  const runs = (paths) => paths.some((path) => !ignored.includes(path));
+  assert.equal(
+    runs([".github/workflows/ci-work.yml", "tools/release-workflows.test.mjs"]),
+    false,
+  );
+  assert.equal(
+    runs(["docs/R187-TSL-ACCESSORS.md", "docs/R187-TSL-MATH-UTILITIES.md"]),
+    false,
+  );
+  for (const path of [
+    ".github/workflows/docs.yml",
+    "docs/SPECIFICATION.md",
+    "docs/guides/custom-shaders.md",
+    "packages/materials/src/index.ts",
+    "website/index.html",
+    "examples/first-3d-scene/main.ts",
+    "tools/render-guides.mjs",
+    "tools/render-spec-pdf.mjs",
+    "package.json",
+    "bun.lock",
+  ])
+    assert.equal(runs([".github/workflows/ci.yml", path]), true, path);
+});
+
+test("builds demo assets under the configured Pages path", () => {
+  const { env, steps } = workflow("docs").jobs.build;
+  const configure = steps.find((step) => step.id === "pages");
+  const build = steps.find((step) => step.name === "Build the example sites");
+  assert.match(configure.uses, /^actions\/configure-pages@/);
+  assert.ok(steps.indexOf(configure) < steps.indexOf(build));
+  assert.equal(
+    build.env.PAGES_BASE_PATH,
+    "${{ steps.pages.outputs.base_path }}",
+  );
+  const demos = env.EXAMPLES.split(/\s+/);
+  assert.ok(demos.includes("first-3d-scene"));
+  assert.ok(demos.includes("flagship/motor-digital-twin"));
+  const cases = [
+    ["", "/examples/"],
+    ["/", "/examples/"],
+    ["/fourJS", "/fourJS/examples/"],
+    ["/fourJS/", "/fourJS/examples/"],
+  ];
+  const output = execFileSync(
+    "bash",
+    [
+      "-euc",
+      [
+        'bunx() { [[ "$#" == 4 && "$1" == vite && "$2" == build ]]; printf "%s %s\\n" "$3" "$4"; }',
+        'for PAGES_BASE_PATH in "$@"; do',
+        build.run,
+        "done",
+      ].join("\n"),
+      "pages-build",
+      ...cases.map(([path]) => path),
+    ],
+    { encoding: "utf8", env: { ...process.env, EXAMPLES: env.EXAMPLES } },
+  );
+  assert.deepEqual(
+    output.trimEnd().split("\n"),
+    cases.flatMap(([, prefix]) =>
+      demos.map((name) => `examples/${name} --base=${prefix}${name}/`),
+    ),
+  );
+});
+
+test("uses the default-branch font fallback only after publishing the site and keeps full runtime verification", () => {
+  const pages = workflow("docs").jobs.deploy.steps;
+  const identify = pages.find((step) => step.id === "font_seed");
+  const lookup = pages.find((step) => step.id === "font_cache");
+  const download = pages.find((step) => step.id === "font_download");
+  const save = pages.at(-1);
+  assert.ok(
+    pages.indexOf(identify) >
+      pages.findIndex((step) => step.id === "deployment"),
+  );
+  assert.equal(
+    identify.if,
+    "github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.deployment.outcome == 'success'",
+  );
+  assert.equal(lookup.if, "steps.font_seed.outputs.image != ''");
+  assert.equal(lookup.with["lookup-only"], true);
+  const gate = new Parser(
+    new Lexer(download.if).lex().tokens,
+    ["steps"],
+    [],
+  ).parse();
+  for (const [outcome, primary, hit, expected] of [
+    ["success", "font-key", "", true],
+    ["success", "font-key", "true", false],
+    ["success", "", "false", false],
+    ["failure", "font-key", "", false],
+    ["skipped", "", "", false],
+  ]) {
+    const outputs = { "cache-primary-key": primary, "cache-hit": hit };
+    const context = JSON.parse(
+      JSON.stringify({ steps: { font_cache: { outcome, outputs } } }),
+      data.reviver,
+    );
+    assert.equal(new Evaluator(gate, context).evaluate().value, expected);
+  }
+  assert.equal(
+    save.if,
+    "steps.font_download.outcome == 'success' && steps.font_download.outputs.complete == 'true'",
+  );
+  assert.equal(
+    save.with.key,
+    "${{ steps.font_cache.outputs.cache-primary-key }}",
+  );
+  for (const step of [identify, lookup, download, save]) {
+    assert.equal(step["continue-on-error"], true);
+    assert.ok(step["timeout-minutes"] <= 2);
+  }
+  const runtime = work.jobs.runtime.steps;
+  const restore = runtime.find((step) => step.id === "apt_cache");
+  const image = "${{ runner.arch }}-${{ steps.apt.outputs.image }}";
+  const seed = "playwright-fonts-v1-" + image + "-seed";
+  assert.equal(
+    lookup.with.key.replace("font_seed.outputs", "apt.outputs"),
+    seed,
+  );
+  assert.equal(
+    restore.with.key,
+    "playwright-apt-v1-" + image + "-${{ hashFiles('bun.lock') }}",
+  );
+  assert.deepEqual(restore.with["restore-keys"].trim().split("\n"), [
+    "playwright-apt-v1-" + image + "-",
+    seed,
+  ]);
+  assert.equal(lookup.with.path, restore.with.path);
+  assert.equal(save.with.path, restore.with.path);
+  const install = runtime.find((step) => step.id === "build");
+  assert.equal(install.if, restore.if);
+  assert.match(
+    install.run,
+    /bunx playwright install --with-deps --only-shell chromium/,
+  );
+  const fullSave = runtime.find(
+    (step) => step.name === "Save Playwright package archives",
+  );
+  assert.equal(
+    fullSave.with.key,
+    "${{ steps.apt_cache.outputs.cache-primary-key }}",
+  );
+  assert.ok(runtime.indexOf(fullSave) > runtime.indexOf(install));
+});
+
+test("saves all four downloaded fonts together and recollects exact archives after partial restores", () => {
+  const download = workflow("docs").jobs.deploy.steps.find(
+    (step) => step.id === "font_download",
+  );
+  const supply = work.jobs.runtime.steps.find(
+    (step) => step.name === "Supply Playwright package archives to Apt",
+  );
+  assert.equal(
+    supply.env.EXACT_HIT,
+    "${{ steps.apt_cache.outputs.cache-hit }}",
+  );
+  const fonts = [
+    "fonts-ipafont-gothic",
+    "fonts-freefont-ttf",
+    "fonts-unifont",
+    "fonts-wqy-zenhei",
+  ];
+  const dir = mkdtempSync(join(tmpdir(), "font-seed-"));
+  const output = join(dir, "output");
+  const cache = join(dir, "playwright-apt");
+  const run = (mocks, script, env) =>
+    spawnSync("bash", ["-ec", mocks + "\n" + script], {
+      encoding: "utf8",
+      env: { ...process.env, RUNNER_TEMP: dir, GITHUB_OUTPUT: output, ...env },
+    });
+  try {
+    for (const mode of [
+      "ok",
+      "update-failed",
+      "download-failed",
+      "missing",
+      "empty",
+    ]) {
+      rmSync(cache, { recursive: true, force: true });
+      writeFileSync(output, "");
+      const result = run(
+        [
+          'sudo() { [[ "$*" == "apt-get -o APT::Update::Error-Mode=any update" && "$MODE" != update-failed ]]; }',
+          'apt-get() { [[ "$1" == download ]] || return 2; shift; printf "%s\\n" "$@"; [[ "$MODE" != download-failed ]] || return 1;',
+          '  for p in "$@"; do if [[ "$p" == fonts-unifont && "$MODE" == missing ]]; then continue; fi; file="${p}_1_all.deb";',
+          '    if [[ "$p" == fonts-unifont && "$MODE" == empty ]]; then : > "$file"; else echo content > "$file"; fi; done; }',
+        ].join("\n"),
+        download.run,
+        { MODE: mode },
+      );
+      if (mode !== "update-failed")
+        assert.deepEqual(result.stdout.trim().split("\n"), fonts);
+      assert.equal(result.status === 0, mode === "ok");
+      assert.equal(
+        readFileSync(output, "utf8"),
+        mode === "ok" ? "complete=true\n" : "",
+      );
+    }
+    for (const [shard, hit, restored, recollect] of [
+      ["1", "true", true, false],
+      ["1", "false", true, true],
+      ["1", "", false, true],
+      ["2", "false", true, false],
+    ]) {
+      rmSync(cache, { recursive: true, force: true });
+      mkdirSync(cache);
+      if (restored) writeFileSync(join(cache, "font_1_all.deb"), "font");
+      writeFileSync(output, "");
+      const result = run(
+        'sudo() { case "$1" in cp) [[ -s "$2" ]] && echo copied;; tee) cat > "$GITHUB_OUTPUT";; *) return 2;; esac; }',
+        supply.run,
+        { SHARD: shard, EXACT_HIT: hit },
+      );
+      assert.equal(result.status, 0, result.stderr);
+      assert.equal(result.stdout.includes("copied"), restored);
+      assert.equal(
+        existsSync(join(cache, "font_1_all.deb")),
+        restored && !recollect,
+      );
+      assert.equal(
+        readFileSync(output, "utf8").includes("DPkg::Pre-Install-Pkgs"),
+        recollect,
+      );
+    }
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

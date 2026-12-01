@@ -8,6 +8,9 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  applyShaderClipping,
+  NodeMaterialBuilder,
+  ShaderGraphBuilder,
   MAX_SHADER_GRAPH_NODES,
   MAX_SHADER_GRAPH_TEXTURES,
   SHADER_ATTRIBUTE_TYPES,
@@ -105,7 +108,7 @@ describe("analyzeShaderGraph — §85 refusals", () => {
     ],
     [
       "unknown attribute",
-      colorOnly([{ kind: "attribute", name: "tangent" as never }]),
+      colorOnly([{ kind: "attribute", name: "unsupported" as never }]),
       "unknown attribute",
     ],
     [
@@ -529,6 +532,28 @@ describe("analyzeShaderGraph — types, reflection, reachability", () => {
 });
 
 describe("forEachShaderNodeReference", () => {
+  it("locates independently editable inputs with identical reference ids", () => {
+    const paths: [number, string, number | undefined][] = [];
+    const walk = (node: ShaderNode) =>
+      forEachShaderNodeReference(node, (id, field, index) =>
+        paths.push([id, field, index]),
+      );
+    walk({ kind: "texture", name: "map", uv: 0, grad: [1, 1] });
+    walk({ kind: "arrayElement", elements: [1, 1], index: 0 });
+    walk({ kind: "ternary", op: "clamp", inputs: [1, 0, 1] });
+    expect(paths).toEqual([
+      [0, "uv", undefined],
+      [1, "grad", 0],
+      [1, "grad", 1],
+      [0, "index", undefined],
+      [1, "elements", 0],
+      [1, "elements", 1],
+      [1, "inputs", 0],
+      [0, "inputs", 1],
+      [1, "inputs", 2],
+    ]);
+  });
+
   it("visits every reference of every node kind, in declaration order", () => {
     const collect = (node: ShaderNode): number[] => {
       const ids: number[] = [];
@@ -576,4 +601,114 @@ describe("freezeShaderGraph", () => {
       true,
     );
   });
+});
+
+describe("surface clipping outputs", () => {
+  it("validates signed vertex distances and freezes graph-owned bindings", () => {
+    const graph = colorOnly([FLOAT, VEC4]);
+    for (const distances of [
+      [1],
+      [2],
+      [-1],
+      [0.5],
+      ["0"],
+      [null],
+      new Array<unknown>(1),
+      Array<number>(9).fill(0),
+      null,
+    ])
+      expect(() =>
+        analyzeShaderGraph({ ...graph, clipDistances: distances as never }),
+      ).toThrow("clipDistances");
+    expect(() =>
+      analyzeShaderGraph({ ...graph, domain: "screen", clipDistances: [0] }),
+    ).toThrow("surface graph");
+    const b = new NodeMaterialBuilder();
+    b.output.color = b.vec4(1, 1, 1, 1);
+    b.output.clipDistances = [b.fragmentDepth()];
+    expect(() => b.build()).toThrow(/fragment-stage only/);
+    b.output.clipDistances = [b.constant(0.2)];
+    expect(Object.isFrozen(b.build().graph.clipDistances)).toBe(true);
+    const other = new NodeMaterialBuilder();
+    expect(() => {
+      b.output.clipDistances = [other.constant(1)];
+    }).toThrow();
+  });
+  it("preserves empty clipping, appends hardware planes, and respects existing coverage", () => {
+    const b = new NodeMaterialBuilder(),
+      position = b.attribute("position"),
+      plane = b.vec4(1, 0, 0, 0);
+    b.output.color = b.vec4(1, 1, 1, 1);
+    const before = b.graph().nodes.length;
+    applyShaderClipping(b, position, {});
+    expect(b.graph().nodes).toHaveLength(before);
+    b.output.clipDistances = [b.constant(1)];
+    applyShaderClipping(b, position, { union: [plane], mode: "hardware" });
+    expect(b.output.clipDistances).toHaveLength(2);
+    expect(b.output.coverage).toBeNull();
+    const initial = b.constant(0.5);
+    b.output.coverage = initial;
+    applyShaderClipping(b, position, { intersection: [plane], mode: "alpha" });
+    const graph = b.build().graph;
+    expect(graph.nodes[graph.coverage!]).toMatchObject({
+      kind: "binary",
+      left: initial.nodeId,
+    });
+    const screen = new ShaderGraphBuilder("screen");
+    expect(() => applyShaderClipping(screen, position, {})).toThrow(
+      "surface graph",
+    );
+    const empty = new NodeMaterialBuilder(),
+      p = empty.attribute("position");
+    expect(() =>
+      applyShaderClipping(empty, p, {
+        union: [empty.vec4(1, 0, 0, 0)],
+        mode: "alpha",
+      }),
+    ).toThrow("output.color");
+    expect(() => empty.builtin("unknown" as never)).toThrow(
+      "Unknown shader builtin",
+    );
+  });
+});
+
+it("routes mesh indices through flat varyings only for fragment consumers", () => {
+  const b = new NodeMaterialBuilder(),
+    vertex = b.meshIndex("vertex"),
+    instance = b.meshIndex("instance");
+  const id = b.packed("uintToFloat", vertex);
+  b.output.color = b.vec4(id, id, id, 1);
+  b.output.positionOffset = b.vec3(b.packed("uintToFloat", instance), 0, 0);
+  const analysis = analyzeShaderGraph(b.graph());
+  expect(analysis.nodeTypes.slice(0, 2)).toEqual(["uint", "uint"]);
+  expect(analysis.varyingSources).toEqual([vertex.nodeId]);
+  expect(analysis.offsetReachable[instance.nodeId]).toBe(true);
+  const selected = new NodeMaterialBuilder();
+  const flat = selected.packed(
+    "uintToFloat",
+    selected.interpolate(selected.meshIndex("instance")),
+  );
+  selected.output.color = selected.vec4(flat, flat, flat, 1);
+  expect(analyzeShaderGraph(selected.graph()).varyingSources).toEqual([0]);
+  expect(() => {
+    const invalid = new NodeMaterialBuilder();
+    const wrong = invalid.meshIndex("bad" as "vertex");
+    invalid.output.color = invalid.vec4(
+      invalid.packed("uintToFloat", wrong),
+      0,
+      0,
+      1,
+    );
+    invalid.graph();
+  }).toThrow(/meshIndex/);
+  expect(() => {
+    const screen = new ShaderGraphBuilder("screen");
+    screen.output.color = screen.vec4(
+      screen.packed("uintToFloat", screen.meshIndex("vertex")),
+      0,
+      0,
+      1,
+    );
+    screen.graph();
+  }).toThrow(/meshIndex/);
 });

@@ -291,3 +291,25 @@ it("caps packaged PNG dimensions and preserves texel channels in narrow images",
       /maxTextureSize/,
     );
 });
+
+it("keeps collapsed UV axes finite with Quick Look compensation enabled", () => {
+  const texture = new Texture({ width: 1, height: 1, data: new Uint8Array(4) });
+  const material = new StandardMaterial({
+    map: texture,
+    textureTransforms: { map: { repeat: [0, 2], offset: [0.25, 1] } },
+  });
+  const geometry = boxGeometry();
+  try {
+    const archive = unzip(
+      exportMeshSceneUsdz(new Mesh(geometry, material), {
+        quickLookCompatible: true,
+      }),
+    );
+    const stage = new TextDecoder().decode(archive.get("scene.usda"));
+    expect(stage).toContain("float2 inputs:translation = (0.25, 0.5)");
+  } finally {
+    geometry.dispose();
+    material.dispose();
+    texture.dispose();
+  }
+});

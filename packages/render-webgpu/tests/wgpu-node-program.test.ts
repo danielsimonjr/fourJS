@@ -18,6 +18,8 @@ import { Matrix4, type Vector3 } from "@fourjs/math";
 import {
   Renderable,
   RenderTarget,
+  setShaderAttributeReferences,
+  Texture,
   createRenderStatistics,
   MAX_LIGHT_SLOTS,
   SHADER_LIGHT_SLOTS,
@@ -452,8 +454,8 @@ interface StoreHarness {
   readonly pass: GpuRenderPassEncoder;
 }
 
-function createStore(): StoreHarness {
-  const gpu = createRecordingGpu();
+function createStore(features?: readonly string[]): StoreHarness {
+  const gpu = createRecordingGpu({ features });
   const device = gpu.device;
   if (device === null) {
     throw new Error("the recording device double is always present");
@@ -554,6 +556,64 @@ afterEach(() => {
 // ---------------------------------------------------------------------------
 
 describe("emitShaderGraphWgsl — §33-deterministic WGSL", () => {
+  it("uses the vertex-stage eye to author clip position before WebGPU depth conversion", () => {
+    const graph: ShaderGraph = {
+      domain: "surface",
+      nodes: [
+        { kind: "light", member: "cameraPosition" },
+        { kind: "constant", type: "float", value: [1] },
+        { kind: "compose", type: "vec4", parts: [0, 1] },
+      ],
+      color: 2,
+      clipPosition: 2,
+    };
+    const vertex = emitShaderGraphWgsl(graph).code.split("@fragment")[0];
+    expect(vertex).toContain(
+      "let n0 : vec3<f32> = node.lights.cameraPosition.xyz;",
+    );
+    expect(vertex).toContain("let clip = n2;");
+    expect(vertex).toContain(
+      "vec4<f32>(clip.x, clip.y, (clip.z + clip.w) * 0.5, clip.w)",
+    );
+    expect(vertex).not.toContain("let clip = node.viewProjection");
+  });
+  it("retains exact unsigned words through signed and floating vector bitcasts", () => {
+    const { code } = emitShaderGraphWgsl({
+      domain: "screen",
+      nodes: [
+        {
+          kind: "constant",
+          type: "uvec4",
+          value: [0x80000000, 0xbf800000, 0x3f800000, 0x40000000],
+        },
+        { kind: "bitcast", type: "ivec4", source: 0 },
+        { kind: "bitcast", type: "vec4", source: 1 },
+      ],
+      color: 2,
+    });
+    expect(code).toContain(
+      "vec4u(2147483648u, 3212836864u, 1065353216u, 1073741824u)",
+    );
+    expect(code).toContain("bitcast<vec4i>(n0)");
+    expect(code).toContain("bitcast<vec4<f32>>(n1)");
+  });
+
+  it("emits the adjugate inverse for each square matrix size", () => {
+    for (const type of ["mat2", "mat3", "mat4"] as const) {
+      const { code } = emitShaderGraphWgsl({
+        domain: "screen",
+        nodes: [
+          { kind: "uniform", name: "sourceMatrix", type },
+          { kind: "unary", op: "inverse", source: 0 },
+          { kind: "unary", op: "determinant", source: 1 },
+          { kind: "compose", type: "vec4", parts: [2, 2, 2, 2] },
+        ],
+        color: 3,
+      });
+      expect(code).toContain("1.0 / determinant(n0)");
+      expect(code).not.toContain("inverse(n0)");
+    }
+  });
   it("emits every operator spelling, splatting mixed min/max/step", () => {
     const emitted = emitShaderGraphWgsl(operatorGraph());
     expect(emitted.domain).toBe("surface");
@@ -690,6 +750,28 @@ describe("emitShaderGraphWgsl — §33-deterministic WGSL", () => {
 // ---------------------------------------------------------------------------
 
 describe("WgpuNodePipelineStore — programs and the frame buffer", () => {
+  it("uses each material's authored uniform name for identical WGSL slots", () => {
+    const { store, pass } = createStore();
+    const graph = (name: string): ShaderGraph => ({
+      domain: "surface",
+      nodes: [{ kind: "uniform", name, type: "vec4" }],
+      color: 0,
+    });
+    const a = graph("emissive"),
+      b = graph("specular");
+    expect(emitShaderGraphWgsl(a).code).toEqual(emitShaderGraphWgsl(b).code);
+    const left = new TestNodeMaterial(a),
+      right = new TestNodeMaterial(b);
+    const readLeft = vi.spyOn(left, "getUniform"),
+      readRight = vi.spyOn(right, "getUniform");
+    const items = [nodeItem(triangle(), left), nodeItem(triangle(), right)];
+    expect(store.beginFrame(items, 1)).toBe(true);
+    for (const item of items) store.draw(pass, item as never, frameState());
+    expect(readLeft).toHaveBeenCalledWith("emissive");
+    expect(readRight).toHaveBeenCalledWith("specular");
+    store.dispose();
+  });
+
   it("shares one module across graph identity and graph structure", () => {
     const { gpu, store } = createStore();
     const graph = colorGraph();
@@ -732,6 +814,72 @@ describe("WgpuNodePipelineStore — programs and the frame buffer", () => {
     expect(store.beginFrame(items, 1)).toBe(false);
   });
 
+  it("retains attribute snapshots across draws in a single command submission", () => {
+    const { gpu, store, pass } = createStore();
+    const graph: ShaderGraph = {
+      domain: "surface",
+      nodes: [
+        { kind: "customAttribute", name: "tint", type: "vec4", rate: "vertex" },
+      ],
+      color: 0,
+    };
+    const makeSource = () => ({
+      itemSize: 4,
+      rate: "vertex",
+      count: 3,
+      version: 0,
+      array: new Float32Array(12),
+      toFloat32() {
+        return this.array;
+      },
+    });
+    let current = makeSource();
+    const material = new TestNodeMaterial(graph),
+      geometry = Object.assign(triangle(), { getAttribute: () => current });
+    const item = nodeItem(geometry, material);
+    const draw = () => {
+      store.draw(pass, item as never, frameState());
+      return gpu.callsOf("pass.setVertexBuffer").at(-1)?.args[1];
+    };
+    store.beginFrame([item], 1);
+    const first = draw();
+    current.version++;
+    const second = draw();
+    current = makeSource();
+    const third = draw();
+    expect(new Set([first, second, third]).size).toBe(3);
+    expect(gpu.countOf("buffer.destroy")).toBe(0);
+    store.endFrame();
+
+    setShaderAttributeReferences(material.asMaterial, {
+      tint: () => current as never,
+    });
+    store.beginFrame([item], 1);
+    expect(gpu.countOf("buffer.destroy")).toBe(2);
+    const original = draw();
+    expect(draw()).toBe(original);
+    current.version++;
+    expect(draw()).not.toBe(original);
+    store.endFrame();
+    store.beginFrame([item], 1);
+    current.version++;
+    expect(draw()).toBe(original);
+    setShaderAttributeReferences(material.asMaterial, {
+      tint: () => null,
+    });
+    const calls = gpu.countOf("pass.draw");
+    draw();
+    expect(gpu.countOf("pass.draw")).toBe(calls);
+    store.endFrame();
+    setShaderAttributeReferences(material.asMaterial, null);
+    for (let i = 0; i < 2; i++) {
+      store.beginFrame([item], 1);
+      draw();
+      store.endFrame();
+    }
+    expect(gpu.countOf("buffer.destroy")).toBeGreaterThanOrEqual(4);
+    store.dispose();
+  });
   it("binds normalized vertex colors and per-instance offsets, updates and releases the named streams", () => {
     const { gpu, store, pass } = createStore();
     const graph: ShaderGraph = {
@@ -799,6 +947,55 @@ describe("WgpuNodePipelineStore — programs and the frame buffer", () => {
     expect(gpu.countOf("buffer.destroy")).toBe(3);
   });
 
+  it("retains missing vertex-color storage across frames and retires it on source replacement", () => {
+    const { gpu, store, pass } = createStore();
+    const graph: ShaderGraph = {
+      domain: "surface",
+      nodes: [
+        {
+          kind: "customAttribute",
+          name: "color1",
+          type: "vec4",
+          rate: "vertex",
+          vertexColor: true,
+        },
+      ],
+      color: 0,
+    };
+    expect(emitShaderGraphWgsl(graph).code).toContain(
+      "input.attr_color_color1",
+    );
+    const color = {
+      itemSize: 4,
+      rate: "vertex",
+      count: 3,
+      array: new Float32Array(12),
+      version: 0,
+      toFloat32: () => new Float32Array(12),
+    };
+    let supplied = false;
+    const geometry = Object.assign(triangle(), {
+      getAttribute: () => (supplied ? color : undefined),
+    });
+    const item = nodeItem(geometry, new TestNodeMaterial(graph));
+    const draw = () => {
+      store.beginFrame([item], 1);
+      store.draw(pass, item as never, frameState());
+      store.endFrame();
+    };
+    try {
+      draw();
+      draw();
+      expect(gpu.countOf("pass.draw")).toBe(2);
+      expect(gpu.countOf("buffer.destroy")).toBe(0);
+      supplied = true;
+      draw();
+      expect(gpu.countOf("pass.draw")).toBe(3);
+      expect(gpu.countOf("buffer.destroy")).toBe(1);
+    } finally {
+      store.dispose();
+    }
+  });
   it("records one draw: pipeline, dynamic offset, streams, packed block", () => {
     const { gpu, store, pass } = createStore();
     const material = new TestNodeMaterial(displacedGraph());
@@ -955,6 +1152,48 @@ describe("WgpuNodePipelineStore — programs and the frame buffer", () => {
     );
   });
 
+  it.each([false, true])(
+    "uses an unfilterable layout for float32 shader reads with device filtering=%s",
+    (filterable) => {
+      const { gpu, store, pass } = createStore(
+        filterable ? ["float32-filterable"] : [],
+      );
+      const texture = new Texture({
+        width: 1,
+        height: 1,
+        format: "rgba32float",
+        data: Float32Array.of(1.00001, 2, 3, 1),
+      });
+      const material = new TestNodeMaterial(texturedGraph());
+      material.textures.set("map", texture);
+      const item = nodeItem(texturedTriangle(), material);
+      const draw = () => {
+        store.beginFrame([item], 1);
+        gpu.reset();
+        store.draw(pass, item as never, frameState());
+        return gpu.countOf("pass.draw");
+      };
+      expect(draw()).toBe(filterable ? 1 : 0);
+      material.graph = {
+        domain: "surface",
+        nodes: [
+          { kind: "constant", type: "vec2", value: [0, 0] },
+          { kind: "constant", type: "float", value: [0] },
+          { kind: "texture", load: true, name: "map", uv: 0, level: 1 },
+        ],
+        color: 2,
+      };
+      expect(emitShaderGraphWgsl(material.graph).sampleTypes).toEqual([
+        "unfilterable-float",
+      ]);
+      expect(draw()).toBe(1);
+      texture.source = { ...texture.source, mipmaps: true };
+      expect(draw()).toBe(filterable ? 1 : 0);
+      texture.dispose();
+      expect(draw()).toBe(0);
+      store.dispose();
+    },
+  );
   it("rebuilds a material's texture group when its graph changes count", () => {
     const { gpu, store, pass } = createStore();
     const material = new TestNodeMaterial(texturedGraph());
@@ -1345,6 +1584,33 @@ describe("WgpuNodePipelineStore — §70 graph effects", () => {
     expect(Array.from(lastUpload(gpu)).slice(0, 3)).toEqual([0, 11, 7]);
   });
 
+  it("reuses packed WGSL while resolving the active screen graph's own uniform names", () => {
+    const { gpu, store, source, view } = effectHarness();
+    for (const [name, value] of [
+      ["gain", 0.25],
+      ["exposure", 0.75],
+    ] as const) {
+      const base = screenGradedGraph();
+      const graph = {
+        ...base,
+        nodes: base.nodes.map((n) =>
+          n.kind === "uniform" ? { ...n, name } : n,
+        ),
+      };
+      store.renderGraphEffect(
+        { kind: "graph", graph, uniforms: { [name]: value } },
+        source,
+        null,
+        "bgra8unorm",
+        view,
+        0,
+        null,
+      );
+      expect(lastUpload(gpu)[4]).toBe(value);
+    }
+    expect(gpu.countOf("device.createShaderModule")).toBe(1);
+  });
+
   it("draws a graph effect: pipeline, source group, sorted uniforms, time", () => {
     const { gpu, store, source, view } = effectHarness();
     const statistics = createRenderStatistics();
@@ -1660,6 +1926,51 @@ describe("WebgpuRenderer — the §60 node arm (WP-R1.9)", () => {
     renderer.render(scene, [createView()]);
     expect(gpu.countOf("queue.submit")).toBe(0);
     expect(renderer.disposed).toBe(true);
+  });
+
+  it("submits one render pass for multiple graph outputs and caches each ordered set of formats", async () => {
+    registerWebgpuNodeMaterialPipeline();
+    const { gpu, renderer } = await initialized();
+    const source = new RenderTarget({ width: 4, height: 1 }),
+      target = new RenderTarget({ width: 4, height: 1 }),
+      tag = new RenderTarget({ width: 4, height: 1 }),
+      floating = new RenderTarget({
+        width: 4,
+        height: 1,
+        format: "rgba16float",
+      });
+    const graph: ShaderGraph = {
+      domain: "screen",
+      nodes: [
+        { kind: "constant", type: "vec4", value: [1, 0, 0, 1] },
+        { kind: "constant", type: "vec4", value: [0, 1, 0, 1] },
+      ],
+      color: 0,
+      attachments: { tag: 1 },
+    };
+    const pass = {
+      kind: "effect",
+      source: source.colorTexture,
+      target,
+      attachments: { tag },
+      effect: { kind: "graph", graph },
+    } as const;
+    try {
+      gpu.reset();
+      renderer.renderEffect(pass);
+      renderer.renderEffect({ ...pass, attachments: { tag: floating } });
+      renderer.renderEffect(pass);
+      expect(gpu.countOf("pass.draw")).toBe(3);
+      expect(gpu.countOf("device.createRenderPipeline")).toBe(2);
+      renderer.renderEffect({ ...pass, attachments: { tag: source } });
+      expect(gpu.countOf("pass.draw")).toBe(3);
+    } finally {
+      source.dispose();
+      target.dispose();
+      tag.dispose();
+      floating.dispose();
+      renderer.dispose();
+    }
   });
 
   it("routes a §70 graph effect through the store, and skips unregistered", async () => {
@@ -2383,6 +2694,22 @@ it("emits hard, smooth and hashed surface coverage using object coordinates", ()
   expect(emit({ hash: true, opaque: true })).toContain("v_position");
 });
 
+it("reserves one tangent input for raw handedness and derived world axes", () => {
+  const graph: ShaderGraph = {
+    domain: "surface",
+    nodes: [
+      { kind: "attribute", name: "worldBitangent" },
+      { kind: "attribute", name: "tangent" },
+      { kind: "swizzle", source: 1, pattern: "w" },
+      { kind: "compose", type: "vec4", parts: [0, 2] },
+    ],
+    color: 3,
+  };
+  const result = emitShaderGraphWgsl(graph);
+  expect(result.vertexStreams).toEqual(["position", "normal", "worldTangent"]);
+  expect(result.code.match(/@location\(15\) tangent/g)).toHaveLength(1);
+});
+
 it("rejects a named vertex input colliding with a tangent frame at slot 15", () => {
   const nodes: ShaderGraph["nodes"][number][] = [
     { kind: "attribute", name: "worldTangent" },
@@ -2553,4 +2880,74 @@ it("gathers the selected component from a texture footprint", () => {
   expect(emitShaderGraphWgsl(graph).code).toContain(
     "textureGather(3, t_image, s_image, n0)",
   );
+});
+
+it("selects clip-distance vertex output or interpolated signed distances from device capability", () => {
+  const graph: ShaderGraph = {
+    domain: "surface",
+    nodes: [
+      { kind: "constant", type: "vec4", value: [1, 0, 0, 1] },
+      { kind: "constant", type: "float", value: [0.25] },
+    ],
+    color: 0,
+    clipDistances: [1, 1, 1, 1, 1],
+  };
+  const fallback = emitShaderGraphWgsl(graph).code;
+  expect(fallback).toContain("output.clip1 = vec4<f32>(n1, 1.0, 1.0, 1.0)");
+  expect(fallback).toContain("any(input.clip1 < vec4<f32>(0.0))");
+  const hardware = emitShaderGraphWgsl(
+    graph,
+    undefined,
+    false,
+    false,
+    true,
+  ).code;
+  expect(hardware).toContain("enable clip_distances;");
+  expect(hardware).toContain(
+    "@builtin(clip_distances) distances : array<f32, 5>",
+  );
+  expect(hardware).toContain(
+    "output.distances = array<f32, 5>(n1, n1, n1, n1, n1)",
+  );
+  expect(hardware.split("@fragment")[1]).toContain("input : FragmentInput");
+  expect(hardware).not.toContain("input.clip");
+});
+
+it("binds native mesh indices and writes flat unsigned fragment inputs", () => {
+  const graph: ShaderGraph = {
+    domain: "surface",
+    nodes: [
+      { kind: "meshIndex", scope: "vertex" },
+      { kind: "meshIndex", scope: "instance" },
+      { kind: "unary", op: "uintToFloat", source: 0 },
+      { kind: "unary", op: "uintToFloat", source: 1 },
+      { kind: "compose", type: "vec4", parts: [2, 3, 2, 3] },
+    ],
+    color: 4,
+  };
+  const { code } = emitShaderGraphWgsl(graph);
+  expect(code).toContain("@builtin(vertex_index) vertexIndex : u32");
+  expect(code).toContain("@builtin(instance_index) instanceIndex : u32");
+  expect(code).toContain("@interpolate(flat) v_value0 : u32");
+  expect(code).toContain("@interpolate(flat) v_value1 : u32");
+  expect(code).toContain("input.v_value0");
+});
+
+it("draws an explicit instance count without a named stream and skips a zero count", () => {
+  const { gpu, store, pass } = createStore();
+  const geometry = Object.assign(triangle(), {
+    drawRange: { start: 0, count: 3, instanceCount: 3 },
+  });
+  const item = nodeItem(geometry, new TestNodeMaterial(colorGraph()));
+  const draw = () => {
+    store.beginFrame([item], 1);
+    store.draw(pass, item as never, frameState());
+    store.endFrame();
+  };
+  draw();
+  expect(gpu.callsOf("pass.draw")[0].args.slice(0, 2)).toEqual([3, 3]);
+  geometry.drawRange.instanceCount = 0;
+  draw();
+  expect(gpu.countOf("pass.draw")).toBe(1);
+  store.dispose();
 });

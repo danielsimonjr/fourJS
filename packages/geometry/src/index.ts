@@ -59,6 +59,7 @@ export { encodeRgbaPng } from "./glb-png.js";
 export {
   exportGeometryGlb,
   exportMeshHierarchyGlb,
+  prepareMeshHierarchyGlb,
   type GlbPunctualLight,
   type GlbCamera,
   type GlbMeshNode,
@@ -192,7 +193,11 @@ export {
   MeshSurfaceSampler,
   type SurfaceSampleAttributes,
 } from "./surface-sampler.js";
-export { CpuSkinning, CpuMorphing } from "./cpu-skinning.js";
+export {
+  CpuSkinning,
+  CpuMorphing,
+  type SkinDirections,
+} from "./cpu-skinning.js";
 export {
   axesGeometry,
   setAxesColors,
@@ -365,3 +370,5 @@ export {
 } from "./svg-gradient.js";
 
 export { curveTubeGeometry } from "./curve-tube.js";
+
+export { setMorphColorTargets } from "./morph-colors.js";

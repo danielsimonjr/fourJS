@@ -1,6 +1,6 @@
 import { readBoundedBytes } from "./bounded-body.js";
 import { FourError } from "@fourjs/core";
-import type { AssetLoader } from "./asset-manager.js";
+import { DEFAULT_MAXIMUM_BYTES, type AssetLoader } from "./asset-manager.js";
 import {
   meshLoaderSettings,
   type MeshLoaderOptions,
@@ -49,7 +49,7 @@ function* lutLines(text: string): Generator<string> {
 function lutLoader(
   name: string,
   options: MeshLoaderOptions,
-  parse: (lines: Iterable<string>, maximumDecodedBytes: number) => CubeLut,
+  parse: (text: string, maximumDecodedBytes: number) => CubeLut,
 ): AssetLoader<CubeLut> {
   const { maximumBytes, maximumDecodedBytes, decode } = meshLoaderSettings(
     options,
@@ -67,7 +67,7 @@ function lutLoader(
           "ASSET_LOAD_FAILED",
           "LUT loading requires text decoding.",
         );
-      return parse(lutLines(decode(bytes)), maximumDecodedBytes);
+      return parse(decode(bytes), maximumDecodedBytes);
     },
   };
 }
@@ -76,104 +76,117 @@ function lutLoader(
 export function createCubeLutLoader(
   options: MeshLoaderOptions = {},
 ): AssetLoader<CubeLut> {
-  return lutLoader("cube-lut", options, (lines, maximumDecodedBytes) => {
-    let title: string | undefined,
-      domainMin: Triple = [0, 0, 0],
-      domainMax: Triple = [1, 1, 1];
-    let size = 0,
-      offset = 0,
-      rgb: Float32Array | undefined;
-    for (const line of lines) {
-      const quoted = /^TITLE\s+"([^"]*)"\s*(?:#.*)?$/.exec(line);
-      if (quoted) {
-        title = quoted[1];
-        continue;
-      }
-      const fields = line.split("#", 1)[0].trim().split(/\s+/, 5);
-      switch (fields[0]) {
-        case "LUT_3D_SIZE":
-          size = Number(fields[1]);
-          if (
-            rgb ||
-            fields.length !== 2 ||
-            !Number.isSafeInteger(size) ||
-            size < 2 ||
-            size ** 3 * 12 > maximumDecodedBytes
-          )
-            throw invalid("Invalid or oversized LUT_3D_SIZE.");
-          rgb = new Float32Array(size ** 3 * 3);
-          break;
-        case "DOMAIN_MIN":
-          domainMin = triple(fields.slice(1));
-          break;
-        case "DOMAIN_MAX":
-          domainMax = triple(fields.slice(1));
-          break;
-        default:
-          if (!rgb || offset >= rgb.length)
-            throw invalid("Unexpected LUT data row.");
-          rgb.set(triple(fields), offset);
-          offset += 3;
-      }
+  return lutLoader("cube-lut", options, parseCubeLut);
+}
+
+/** Parses decoded cube text into a bounded floating-point table in red-fastest order. */
+export function parseCubeLut(
+  text: string,
+  maximumDecodedBytes: number = DEFAULT_MAXIMUM_BYTES,
+): CubeLut {
+  if (!Number.isSafeInteger(maximumDecodedBytes) || maximumDecodedBytes < 1)
+    throw new RangeError("LUT decoded limit must be a positive safe integer.");
+  let title: string | undefined,
+    domainMin: Triple = [0, 0, 0],
+    domainMax: Triple = [1, 1, 1];
+  let size = 0,
+    offset = 0,
+    rgb: Float32Array | undefined;
+  for (const line of lutLines(text)) {
+    const quoted = /^TITLE\s+"([^"]*)"\s*(?:#.*)?$/.exec(line);
+    if (quoted) {
+      title = quoted[1];
+      continue;
     }
-    if (
-      !rgb ||
-      offset !== rgb.length ||
-      domainMin.some((v, i) => v >= domainMax[i])
-    )
-      throw invalid("Incomplete LUT or empty input domain.");
-    return { size, title, domainMin, domainMax, rgb };
-  });
+    const fields = line.split("#", 1)[0].trim().split(/\s+/, 5);
+    switch (fields[0]) {
+      case "LUT_3D_SIZE":
+        size = Number(fields[1]);
+        if (
+          rgb ||
+          fields.length !== 2 ||
+          !Number.isSafeInteger(size) ||
+          size < 2 ||
+          size ** 3 * 12 > maximumDecodedBytes
+        )
+          throw invalid("Invalid or oversized LUT_3D_SIZE.");
+        rgb = new Float32Array(size ** 3 * 3);
+        break;
+      case "DOMAIN_MIN":
+        domainMin = triple(fields.slice(1));
+        break;
+      case "DOMAIN_MAX":
+        domainMax = triple(fields.slice(1));
+        break;
+      default:
+        if (!rgb || offset >= rgb.length)
+          throw invalid("Unexpected LUT data row.");
+        rgb.set(triple(fields), offset);
+        offset += 3;
+    }
+  }
+  if (
+    !rgb ||
+    offset !== rgb.length ||
+    domainMin.some((v, i) => v >= domainMax[i])
+  )
+    throw invalid("Incomplete LUT or empty input domain.");
+  return { size, title, domainMin, domainMax, rgb };
 }
 
 /** Loads a uniformly spaced Autodesk 3DL color table into the native red-fastest LUT layout. */
 export function create3dlLutLoader(
   options: MeshLoaderOptions = {},
 ): AssetLoader<CubeLut> {
-  return lutLoader("3dl-lut", options, (lines, limit) => {
-    let rgb: Float32Array | undefined;
-    let size = 0,
-      count = 0,
-      peak = 0;
-    for (const line of lines) {
-      const content = line.split("#", 1)[0].trim();
-      if (/^(?:3DMESH|Mesh|LUT8|gamma)\b/i.test(content)) continue;
-      if (!rgb) {
-        const grid = content.split(
-          /\s+/,
-          Math.floor(Math.cbrt(limit / 12)) + 1,
-        );
-        size = grid.length;
-        if (
-          size < 2 ||
-          size ** 3 * 12 > limit ||
-          !grid.every((v) => /^\d+$/.test(v) && Number.isSafeInteger(Number(v)))
-        )
-          throw invalid("Invalid 3DL grid or decoded size.");
-        const step = Number(grid[1]) - Number(grid[0]);
-        if (
-          step <= 0 ||
-          grid.some((v, i) => i > 0 && Number(v) - Number(grid[i - 1]) !== step)
-        )
-          throw invalid("3DL grid spacing must be positive and uniform.");
-        rgb = new Float32Array(size ** 3 * 3);
-        continue;
-      }
-      if (count >= size ** 3) throw invalid("Too many 3DL samples.");
-      const entry = triple(content.split(/\s+/, 4));
-      const red = Math.floor(count / (size * size)),
-        green = Math.floor(count / size) % size,
-        blue = count % size;
-      rgb.set(entry, 3 * ((blue * size + green) * size + red));
-      peak = Math.max(peak, ...entry);
-      count++;
+  return lutLoader("3dl-lut", options, parse3dlLut);
+}
+
+/** Parses decoded 3dl text into a bounded floating-point table in red-fastest order. */
+export function parse3dlLut(
+  text: string,
+  limit: number = DEFAULT_MAXIMUM_BYTES,
+): CubeLut {
+  if (!Number.isSafeInteger(limit) || limit < 1)
+    throw new RangeError("LUT decoded limit must be a positive safe integer.");
+  let rgb: Float32Array | undefined;
+  let size = 0,
+    count = 0,
+    peak = 0;
+  for (const line of lutLines(text)) {
+    const content = line.split("#", 1)[0].trim();
+    if (/^(?:3DMESH|Mesh|LUT8|gamma)\b/i.test(content)) continue;
+    if (!rgb) {
+      const grid = content.split(/\s+/, Math.floor(Math.cbrt(limit / 12)) + 1);
+      size = grid.length;
+      if (
+        size < 2 ||
+        size ** 3 * 12 > limit ||
+        !grid.every((v) => /^\d+$/.test(v) && Number.isSafeInteger(Number(v)))
+      )
+        throw invalid("Invalid 3DL grid or decoded size.");
+      const step = Number(grid[1]) - Number(grid[0]);
+      if (
+        step <= 0 ||
+        grid.some((v, i) => i > 0 && Number(v) - Number(grid[i - 1]) !== step)
+      )
+        throw invalid("3DL grid spacing must be positive and uniform.");
+      rgb = new Float32Array(size ** 3 * 3);
+      continue;
     }
-    if (!rgb || count !== size ** 3)
-      throw invalid("Incomplete 3DL lookup table.");
-    const divisor = 2 ** Math.max(0, Math.ceil(Math.log2(peak)));
-    for (let i = 0; i < rgb.length; i++) rgb[i] /= divisor;
-    return { size, rgb, domainMin: [0, 0, 0], domainMax: [1, 1, 1] };
-  });
+    if (count >= size ** 3) throw invalid("Too many 3DL samples.");
+    const entry = triple(content.split(/\s+/, 4));
+    const red = Math.floor(count / (size * size)),
+      green = Math.floor(count / size) % size,
+      blue = count % size;
+    rgb.set(entry, 3 * ((blue * size + green) * size + red));
+    peak = Math.max(peak, ...entry);
+    count++;
+  }
+  if (!rgb || count !== size ** 3)
+    throw invalid("Incomplete 3DL lookup table.");
+  const divisor = 2 ** Math.max(0, Math.ceil(Math.log2(peak)));
+  for (let i = 0; i < rgb.length; i++) rgb[i] /= divisor;
+  return { size, rgb, domainMin: [0, 0, 0], domainMax: [1, 1, 1] };
 }
 
 /** Applies a table using trilinear interpolation. Channels outside its input domain clamp to an endpoint. */

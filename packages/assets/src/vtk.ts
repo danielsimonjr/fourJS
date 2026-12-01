@@ -282,24 +282,35 @@ function readLegacy(bytes: Uint8Array, budget: VtkBudget): VtkAsset {
 /** Loads legacy and XML PolyData or UnstructuredGrid into native geometry primitives. */
 export function createVtkLoader(
   options: VtkLoaderOptions = {},
-): AssetLoader<VtkAsset> {
+): AssetLoader<VtkAsset> & {
+  /** Parses bytes already in memory using the configured file and decoded limits. */
+  parse(data: ArrayBuffer | Uint8Array<ArrayBuffer>): Promise<VtkAsset>;
+} {
   const { maximumBytes, maximumDecodedBytes, decode } = meshLoaderSettings(
     options,
     "VTK",
   );
+  async function parse(
+    data: ArrayBuffer | Uint8Array<ArrayBuffer>,
+  ): Promise<VtkAsset> {
+    if (data.byteLength > maximumBytes)
+      invalidVtk("VTK file exceeds maximumBytes.");
+    const bytes = ArrayBuffer.isView(data) ? data : new Uint8Array(data);
+    const budget = new VtkBudget(maximumDecodedBytes);
+    if (bytes[0] === 35) return readLegacy(bytes, budget);
+    if (!decode) invalidVtk("VTP requires a text decoder.");
+    const { text, raw } = readVtkXmlInput(bytes, decode);
+    return readVtp(text, budget, raw);
+  }
   return {
     name: "vtk",
+    parse,
     async load(response) {
-      const buffer = await readBoundedBytes(response, maximumBytes, () =>
+      return parse(
+        await readBoundedBytes(response, maximumBytes, () =>
           invalidVtk("VTK file exceeds maximumBytes."),
         ),
-        bytes = new Uint8Array(buffer);
-
-      const budget = new VtkBudget(maximumDecodedBytes);
-      if (bytes[0] === 35) return readLegacy(bytes, budget);
-      if (!decode) invalidVtk("VTP requires a text decoder.");
-      const { text, raw } = readVtkXmlInput(bytes, decode);
-      return readVtp(text, budget, raw);
+      );
     },
   };
 }

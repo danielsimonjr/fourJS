@@ -1,3 +1,4 @@
+import type { EulerOrder } from "@fourjs/math";
 import type {
   ShaderExpression,
   ShaderGraphBuilder,
@@ -11,18 +12,57 @@ export function rotateShaderUv(
   radians: ShaderOperand,
   center: ShaderOperand = [0.5, 0.5],
 ): ShaderExpression {
-  const d = uv.subtract(center),
-    a = b.expression(radians);
-  const x = d.swizzle("x"),
-    y = d.swizzle("y"),
-    c = a.cos(),
-    s = a.sin();
-  return b
-    .vec2(
-      x.multiply(c).subtract(y.multiply(s)),
-      x.multiply(s).add(y.multiply(c)),
-    )
-    .add(center);
+  return rotatePlane(b, uv.subtract(center), b.expression(radians)).add(center);
+}
+
+function rotatePlane(
+  b: ShaderGraphBuilder,
+  point: ShaderExpression,
+  angle: ShaderExpression,
+): ShaderExpression {
+  const x = point.swizzle("x"),
+    y = point.swizzle("y");
+  const c = angle.cos(),
+    s = angle.sin();
+  return b.vec2(
+    x.multiply(c).subtract(y.multiply(s)),
+    x.multiply(s).add(y.multiply(c)),
+  );
+}
+
+/** Rotates a 2D position by a scalar angle or a 3D position by Euler angles in radians. */
+export function rotateShaderPosition(
+  b: ShaderGraphBuilder,
+  position: ShaderExpression,
+  rotation: ShaderOperand,
+  order: EulerOrder = "XYZ",
+): ShaderExpression {
+  const angles = b.expression(rotation);
+  const dimension = b.typeOf(position);
+  if (dimension === "vec2" && b.typeOf(angles) === "float")
+    return rotatePlane(b, position, angles);
+  if (dimension !== "vec3" || b.typeOf(angles) !== "vec3")
+    throw new RangeError(
+      "Rotation requires a vec2 and scalar angle or a vec3 and Euler angles.",
+    );
+  if (!["XYZ", "XZY", "YXZ", "YZX", "ZXY", "ZYX"].includes(order))
+    throw new RangeError("Unknown Euler rotation order.");
+  let point = position;
+  // The rightmost rotation in the Euler matrix product acts on the point first.
+  for (let index = order.length - 1; index >= 0; index--) {
+    const axis = order[index];
+    if (axis === "X") {
+      const yz = rotatePlane(b, point.swizzle("yz"), angles.swizzle("x"));
+      point = b.vec3(point.swizzle("x"), yz);
+    } else if (axis === "Y") {
+      const zx = rotatePlane(b, point.swizzle("zx"), angles.swizzle("y"));
+      point = b.vec3(zx.swizzle("y"), point.swizzle("y"), zx.swizzle("x"));
+    } else {
+      const xy = rotatePlane(b, point.swizzle("xy"), angles.swizzle("z"));
+      point = b.vec3(xy, point.swizzle("z"));
+    }
+  }
+  return point;
 }
 
 /** Applies radial spherical distortion around the supplied UV center. */
@@ -80,4 +120,74 @@ export function equirectShaderDirection(
     latitude.sin(),
     cos.multiply(theta.sin()),
   );
+}
+
+/** Computes interleaved gradient noise from two-dimensional pixel coordinates. */
+export function interleavedGradientNoise(
+  position: ShaderExpression,
+): ShaderExpression {
+  return position
+    .dot([0.06711056, 0.00583715])
+    .fract()
+    .multiply(52.9829189)
+    .fract();
+}
+
+/** Returns a rotated Vogel disk offset for a zero-based sample in a positive-size sequence. */
+export function vogelDiskSample(
+  b: ShaderGraphBuilder,
+  sampleIndex: ShaderOperand,
+  sampleCount: ShaderOperand,
+  rotation: ShaderOperand,
+): ShaderExpression {
+  const index = b.unary("trunc", b.expression(sampleIndex));
+  const count = b.unary("trunc", b.expression(sampleCount));
+  const radius = b.unary("sqrt", index.add(0.5).divide(count));
+  const angle = index.multiply(2.399963229728653).add(rotation);
+  return b.vec2(angle.cos(), angle.sin()).multiply(radius);
+}
+
+/** Inputs for rejecting refraction samples that would pull foreground geometry over a surface. */
+export interface DepthSafeShaderUvOptions {
+  /** Undistorted and proposed sampling locations, in the sampled image's coordinate convention. */
+  readonly screenUv: ShaderExpression;
+  readonly refractedUv: ShaderExpression;
+  /** Read scalar scene depth at the proposed location, from a completed depth capture. */
+  readonly sampleDepth: (uv: ShaderExpression) => ShaderExpression;
+  /** Depth of the refracting surface in the same projection. Defaults to raster depth for surface graphs. */
+  readonly surfaceDepth?: ShaderOperand;
+  /** Set when larger stored depth values are nearer the camera. */
+  readonly reversedDepth?: boolean;
+}
+
+/** Keep the original UV when the displaced sample lies in front of the refracting fragment. */
+export function depthSafeShaderUv(
+  b: ShaderGraphBuilder,
+  options: DepthSafeShaderUvOptions,
+): ShaderExpression {
+  const { screenUv, refractedUv } = options;
+  if (b.typeOf(screenUv) !== "vec2" || b.typeOf(refractedUv) !== "vec2")
+    throw new RangeError(
+      "Depth-safe refraction requires two vec2 coordinates.",
+    );
+  const sampled = options.sampleDepth(refractedUv);
+  const surface =
+    options.surfaceDepth === undefined
+      ? b.fragmentDepth()
+      : b.expression(options.surfaceDepth);
+  if (b.typeOf(sampled) !== "float" || b.typeOf(surface) !== "float")
+    throw new RangeError("Depth-safe refraction requires scalar depths.");
+  return sampled
+    .compare(options.reversedDepth ? ">" : "<", surface)
+    .choose(screenUv, refractedUv);
+}
+
+/** Deterministic scalar noise from 2D shader coordinates using the r187 rand function. */
+export function shaderCoordinateRandom(uv: ShaderExpression): ShaderExpression {
+  return uv
+    .dot([12.9898, 78.233])
+    .mod(Math.PI)
+    .sin()
+    .multiply(43758.5453)
+    .fract();
 }

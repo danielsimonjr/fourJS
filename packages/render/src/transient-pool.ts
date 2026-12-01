@@ -87,6 +87,8 @@ export interface PassUsageRecord {
   readonly reads: readonly string[];
   /** Id of the target this pass draws into, or `null` (screen / unknown). */
   readonly writes: string | null;
+  /** Additional attachment writes in multi-output graph passes. */
+  readonly additionalWrites?: readonly string[];
 }
 
 /** A usage change of one target between two consecutive uses. */

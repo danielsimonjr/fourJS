@@ -23,12 +23,11 @@ on:
 jobs:
   ci:
     uses: ./.github/workflows/verify-release.yml
-    # Admit one push at a time, before allocating any runners or checking the tip.
-    # A manual verification uses its own group and can proceed independently.
+    # The default single pending slot keeps the newest waiting push. An active
+    # verification finishes normally; dispatches and retries have independent groups.
     concurrency:
-      group: release-verify-${{ github.event_name == 'push' && github.ref || github.run_id }}
+      group: release-verify-${{ github.event_name == 'push' && github.run_attempt == 1 && github.ref || github.run_id }}
       cancel-in-progress: false
-      queue: max
 
   release:
     name: Version and publish

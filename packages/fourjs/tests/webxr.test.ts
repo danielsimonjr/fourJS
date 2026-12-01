@@ -283,6 +283,7 @@ it.each(["luminance-alpha", "unsigned-short", "float32"] as const)(
       createLayer: () => h.layer,
       onFrame: (_time, _frame, views) => {
         expect(views.map((v) => v.eye)).toEqual(["left", "right"]);
+        expect(views.map((v) => v.cameraIndex)).toEqual([0, 1]);
         if (count++) {
           expect(views.map((v) => v.depth)).toEqual([null, null]);
           return;

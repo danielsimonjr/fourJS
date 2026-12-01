@@ -489,11 +489,14 @@ export class GlTransientTargetPool extends RenderTargetPool {
     if (!DEV) {
       return;
     }
-    if (record.writes !== null && record.reads.includes(record.writes)) {
+    const feedback = record.reads.find(
+      (id) => id === record.writes || record.additionalWrites?.includes(id),
+    );
+    if (feedback !== undefined) {
       this.feedbackViolations += 1;
       devWarnOnce(
         `gl-transient-feedback:${record.pass}`,
-        `RenderGraph pass ${JSON.stringify(record.pass)} samples ${record.writes} while attached to it; WebGL 2 leaves that undefined (§63).`,
+        `RenderGraph pass ${JSON.stringify(record.pass)} samples ${feedback} while attached to it; WebGL 2 leaves that undefined (§63).`,
       );
     }
   }

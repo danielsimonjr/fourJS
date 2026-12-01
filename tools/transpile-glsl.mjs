@@ -8,9 +8,18 @@ const unary = new Set([
   "acos",
   "asin",
   "atan",
+  "sinh",
+  "cosh",
+  "tanh",
+  "asinh",
+  "acosh",
+  "atanh",
   "ceil",
   "cos",
   "degrees",
+  "dFdx",
+  "dFdy",
+  "fwidth",
   "exp",
   "exp2",
   "floor",
@@ -20,6 +29,8 @@ const unary = new Set([
   "log2",
   "normalize",
   "radians",
+  "round",
+  "trunc",
   "sign",
   "sin",
   "sqrt",
@@ -114,6 +125,13 @@ export function transpileGlsl(source) {
       fail("duplicate variable " + name);
     names.set(name, value);
   }
+  function readValue(name) {
+    const value = names.has(name) ? names.get(name) : globals.get(name);
+    if (typeof value !== "function") return value;
+    const resolved = value();
+    names.set(name, resolved);
+    return resolved;
+  }
   function invoke(name, args) {
     const signature = args.map((arg) => builder.typeOf(arg)).join(",");
     const helper = helpers.get(name).get(signature);
@@ -128,7 +146,7 @@ export function transpileGlsl(source) {
     active.add(helper);
     cursor = helper.body;
     advance();
-    const value = body();
+    const value = body(undefined, helper.params);
     if (builder.typeOf(value) !== helper.type)
       fail("return type differs for " + name);
     active.delete(helper);
@@ -154,6 +172,21 @@ export function transpileGlsl(source) {
     }
     if (unary.has(name) && args.length === 1)
       return builder.unary(name, args[0]);
+    if (name === "inversesqrt" && args.length === 1)
+      return args[0].inverseSqrt();
+    if (name === "atan" && args.length === 2) return args[0].atan2(args[1]);
+    if ((name === "faceforward" || name === "refract") && args.length === 3) {
+      // WGSL geometric builtins require vector operands; extend GLSL scalars along X.
+      const scalar = builder.typeOf(args[0]) === "float";
+      const geometric = (arg) => (scalar ? builder.vec2(arg, 0) : arg);
+      const a = geometric(args[0]),
+        b = geometric(args[1]);
+      const result =
+        name === "faceforward"
+          ? a.faceForward(b, geometric(args[2]))
+          : a.refract(b, args[2]);
+      return scalar ? result.swizzle("x") : result;
+    }
     if (binary.has(name) && args.length === 2)
       return builder.binary(name, ...args);
     if (name === "mix" && args.length === 3) return builder.mix(...args);
@@ -218,11 +251,7 @@ export function transpileGlsl(source) {
         }
         result = call(name, args);
       } else {
-        result = names.get(name) ?? globals.get(name);
-        if (typeof result === "function") {
-          result = result();
-          names.set(name, result);
-        }
+        result = readValue(name);
         if (
           typeof result === "number" ||
           (integers.has(name) && result === undefined)
@@ -231,18 +260,17 @@ export function transpileGlsl(source) {
         if (!result) fail("unknown variable " + name);
       }
     }
-    while (take(".")) {
-      const pattern = identifier();
-      if (!/^(?:[xyzw]{1,4}|[rgba]{1,4}|[stpq]{1,4})$/.test(pattern))
-        fail("invalid swizzle");
-      result = result.swizzle(
-        pattern.replace(
-          /[rgbastpq]/g,
-          (c) => "xyzw"[("rgba".includes(c) ? "rgba" : "stpq").indexOf(c)],
-        ),
-      );
-    }
+    while (take(".")) result = result.swizzle(swizzlePattern());
     return result;
+  }
+  function swizzlePattern() {
+    const pattern = identifier();
+    if (!/^(?:[xyzw]{1,4}|[rgba]{1,4}|[stpq]{1,4})$/.test(pattern))
+      fail("invalid swizzle");
+    return pattern.replace(
+      /[rgbastpq]/g,
+      (c) => "xyzw"[("rgba".includes(c) ? "rgba" : "stpq").indexOf(c)],
+    );
   }
   function arithmetic(minimum = 0) {
     let result = atom();
@@ -350,13 +378,13 @@ export function transpileGlsl(source) {
       const params = [];
       if (current !== ")")
         do {
-          take("const");
+          const mutable = !take("const");
           take("in");
           const declared = type(),
             param = identifier();
           if (params.some((p) => p.name === param))
             fail("duplicate helper parameter " + param);
-          params.push({ type: declared, name: param });
+          params.push({ type: declared, name: param, mutable });
         } while (take(","));
       const signature = params.map((p) => p.type).join(",");
       if (!helpers.has(name)) helpers.set(name, new Map());
@@ -378,7 +406,7 @@ export function transpileGlsl(source) {
   cursor = entry;
   advance();
   names = new Map(globals);
-  let output;
+  let output, coordinate, mutable;
   if (take("void")) {
     expect("mainImage");
     expect("(");
@@ -386,9 +414,10 @@ export function transpileGlsl(source) {
     expect("vec4");
     output = identifier();
     expect(",");
+    mutable = !take("const");
     take("in");
     expect("vec2");
-    const coordinate = identifier();
+    coordinate = identifier();
     let resolution;
     const screenSize = () =>
       (resolution ??= builder.uniform("iResolution", "vec2"));
@@ -416,17 +445,28 @@ export function transpileGlsl(source) {
     expect("vec4");
     expect("shade");
     expect("(");
+    mutable = !take("const");
+    take("in");
     expect("vec2");
-    bind(identifier(), builder.uv());
+    coordinate = identifier();
+    bind(coordinate, builder.uv());
   }
   expect(")");
-  builder.output.color = body(output);
+  builder.output.color = body(output, [
+    { name: coordinate, type: "vec2", mutable },
+  ]);
   return builder.graph();
 
-  function body(output) {
+  function body(output, params = []) {
     const returns = [];
-    let slots = new Map();
+    let slots = new Map(params.map((param) => [param.name, param]));
     let writes = new Map();
+    const outputValue = Symbol("function output");
+    const outputSlot = { name: output, type: "vec4", mutable: true };
+    if (output) {
+      slots.set(output, outputSlot);
+      names.set(output, undefined);
+    }
     const loops = [];
     const enabled = 1;
     let disabled;
@@ -443,6 +483,7 @@ export function transpileGlsl(source) {
     function store(slot, value) {
       names.set(slot.name, value);
       writes.set(slot, value);
+      if (slot === outputSlot) names.set(outputValue, value);
     }
     function assign(slot, value) {
       if (!slot.mutable) fail("assignment to read-only variable " + slot.name);
@@ -450,7 +491,9 @@ export function transpileGlsl(source) {
         fail("assignment type differs for " + slot.name);
       const mask = executionMask();
       if (mask !== undefined && mask === disabled) return;
-      store(slot, mask ? mask.choose(value, names.get(slot.name)) : value);
+      const before = mask && readValue(slot.name);
+      // A masked write cannot initialize an output for the inactive lanes.
+      store(slot, mask ? before && mask.choose(value, before) : value);
     }
     function scoped(test) {
       const outerNames = names,
@@ -488,14 +531,14 @@ export function transpileGlsl(source) {
       for (const slot of new Set([...yes.writes.keys(), ...no.writes.keys()])) {
         if (slots.get(slot.name) !== slot || (!yes.continues && !no.continues))
           continue;
-        const before = names.get(slot.name);
-        const a = yes.writes.get(slot) ?? before,
-          b = no.writes.get(slot) ?? before;
+        const before = readValue(slot.name);
+        const a = yes.writes.has(slot) ? yes.writes.get(slot) : before,
+          b = no.writes.has(slot) ? no.writes.get(slot) : before;
         const merged = !yes.continues
           ? b
           : !no.continues || a === b
             ? a
-            : test.choose(a, b);
+            : a && b && test.choose(a, b);
         store(slot, merged);
       }
       return yes.continues || no.continues;
@@ -514,6 +557,23 @@ export function transpileGlsl(source) {
         fail("expected fixed loop comparison");
       advance();
       const end = loopInteger(!integer);
+      // A leading static bound caps graph expansion. Re-evaluate the remaining
+      // conjunction for each iteration, including changes to locals in the body.
+      const extraCondition = take("&&") ? start : undefined;
+      function loopCondition(value) {
+        const outer = names;
+        names = new Map(outer);
+        names.set(counter, integer ? value : builder.constant(value));
+        cursor = extraCondition;
+        advance();
+        let predicate = comparison(arithmetic());
+        while (take("&&"))
+          predicate = predicate.multiply(comparison(arithmetic()));
+        names = outer;
+        return predicate;
+      }
+      const initialCondition =
+        extraCondition === undefined ? undefined : loopCondition(first);
       expect(";");
       let step;
       if (current === "++" || current === "--") {
@@ -580,6 +640,16 @@ export function transpileGlsl(source) {
         index < count && continues && names.get(loop.active.name) !== disabled;
         index++
       ) {
+        const value = first + step * index;
+        if (initialCondition !== undefined) {
+          const predicate =
+            index === 0 ? initialCondition : loopCondition(value);
+          const active = names.get(loop.active.name);
+          names.set(
+            loop.active.name,
+            active === enabled ? predicate : active.multiply(predicate),
+          );
+        }
         names.set(loop.iteration.name, names.get(loop.active.name));
         cursor = bodyStart;
         advance();
@@ -588,7 +658,6 @@ export function transpileGlsl(source) {
         names = new Map(names);
         slots = new Map(slots);
         slots.delete(counter);
-        const value = first + step * index;
         names.set(counter, integer ? value : builder.constant(value));
         const iteration = scoped(guard);
         names = outerNames;
@@ -643,12 +712,10 @@ export function transpileGlsl(source) {
         names.set(name, value);
         return true;
       }
-      if (current === (output ?? "return")) {
-        advance();
-        if (output) expect("=");
-        const value = expression();
+      if (take("return")) {
+        const value = output ? names.get(outputValue) : expression();
+        if (!value) fail("return requires an initialized output");
         expect(";");
-        if (output && take("return")) expect(";");
         const loopMask = executionMask(),
           path = guard?.();
         const mask =
@@ -660,15 +727,42 @@ export function transpileGlsl(source) {
       const name = identifier(),
         slot = slots.get(name);
       if (!slot) fail("assignment requires an initialized local: " + name);
+      const pattern = take(".") ? swizzlePattern() : undefined;
+      const before = readValue(name);
       const compound = infix.get(current.slice(0, -1));
       if (compound && current.endsWith("=")) advance();
       else expect("=");
-      const right = expression();
+      let value = expression();
       expect(";");
-      assign(
-        slot,
-        compound ? builder.binary(compound[0], names.get(name), right) : right,
-      );
+      if (pattern !== undefined) {
+        const width = Number(slot.type.slice(3));
+        const lanes = "xyzw".slice(0, width);
+        if (
+          !slot.type.startsWith("vec") ||
+          pattern.split("").some((lane) => !lanes.includes(lane)) ||
+          new Set(pattern).size !== pattern.length
+        )
+          fail("invalid swizzle assignment: " + pattern);
+        if (compound)
+          value = builder.binary(compound[0], before.swizzle(pattern), value);
+        if (
+          builder.typeOf(value) !==
+          (pattern.length === 1 ? "float" : "vec" + pattern.length)
+        )
+          fail("swizzle assignment dimensions differ");
+        // Evaluate the right side before replacing any lanes, including for xy = yx.
+        const replacement = value;
+        value = builder[slot.type](
+          ...lanes.split("").map((lane) => {
+            const index = pattern.indexOf(lane);
+            if (index < 0) return before.swizzle(lane);
+            return pattern.length === 1
+              ? replacement
+              : replacement.swizzle("xyzw"[index]);
+          }),
+        );
+      } else if (compound) value = builder.binary(compound[0], before, value);
+      assign(slot, value);
       return true;
     }
     function block(guard, declaredHere) {
@@ -681,8 +775,11 @@ export function transpileGlsl(source) {
       expect("}");
       return continues;
     }
-    if (block(undefined, new Set(names.keys())))
-      fail("all paths must produce an output");
+    if (block(undefined, new Set(names.keys()))) {
+      const value = names.get(outputValue);
+      if (!output || !value) fail("all paths must produce an output");
+      returns.push({ value });
+    }
     let value = returns.pop().value;
     for (const entry of returns.reverse())
       value = entry.mask.choose(entry.value, value);

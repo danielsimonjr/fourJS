@@ -4,7 +4,10 @@ import { ShaderVariantSet } from "../src/shader-variants.js";
 import { ShaderGraphBuilder } from "../src/node-material-builder.js";
 import { ShaderOperatorRegistry } from "../src/shader-operators.js";
 import { analyzeShaderGraph, type ShaderGraph } from "../src/shader-graph.js";
-import { createShaderSourceMap } from "../src/shader-source-map.js";
+import {
+  createShaderSourceMap,
+  inspectShaderNode,
+} from "../src/shader-source-map.js";
 
 function pulse() {
   const b = new ShaderGraphBuilder();
@@ -169,6 +172,37 @@ describe("shader provenance and untrusted IR", () => {
         "fragment",
       ),
     ).toEqual([{ line: 2, column: 8, nodeId: 2, stage: "fragment" }]);
+  });
+
+  it("inspects GLSL integer and matrix declarations and WGSL storage accumulators", () => {
+    const vertex = "  mat2 n4 = mat2(1.0);",
+      fragment = "  uint n3 = 1u;\n  ivec4 n4 = ivec4(1);";
+    const gl = {
+      vertex,
+      fragment,
+      sourceMap: {
+        vertex: createShaderSourceMap(vertex),
+        fragment: createShaderSourceMap(fragment, "fragment"),
+      },
+    };
+    expect(
+      inspectShaderNode(gl, 4).map((n) => [n.stage, n.declaration]),
+    ).toEqual([
+      ["vertex", vertex.trim()],
+      ["fragment", "ivec4 n4 = ivec4(1);"],
+    ]);
+    expect(inspectShaderNode(gl, 3)[0].column).toBe(8);
+    const code = "@fragment\n  var n4 : vec3<f32>;\n  var n6 : f32 = -1.0;";
+    const wg = { code, sourceMap: createShaderSourceMap(code) };
+    expect(inspectShaderNode(wg, 4)[0]).toMatchObject({
+      source: code,
+      line: 2,
+      nodeId: 4,
+      stage: "fragment",
+      declaration: "var n4 : vec3<f32>;",
+    });
+    expect(inspectShaderNode(wg, 6)[0].line).toBe(3);
+    expect(inspectShaderNode(wg, 0)).toEqual([]);
   });
 
   it.each(["unary", "binary"])(
@@ -373,8 +407,11 @@ describe("two-column shader matrices", () => {
       expect(b.typeOf(m.multiply(0.5))).toBe("mat2");
       expect(b.typeOf(floating.multiply(m))).toBe("mat2");
       expect(b.typeOf(m.determinant())).toBe("float");
+      expect(b.typeOf(m.inverse())).toBe("mat2");
     }
     expect(() => b.typeOf(b.mat2([1, 2, 3]))).toThrow(RangeError);
+    const scalar = new ShaderGraphBuilder();
+    expect(() => scalar.typeOf(scalar.constant(1).inverse())).toThrow(/matrix/);
     const bad = new ShaderGraphBuilder();
     expect(() => bad.typeOf(bad.mat2(bad.vec3(1, 2, 3), 1))).toThrow(
       "four scalar",
@@ -406,4 +443,112 @@ describe("two-column shader matrices", () => {
       "requires a matrix",
     );
   });
+});
+
+it("selects compatible overloads by domain, arity and argument shape", () => {
+  const builder = new ShaderGraphBuilder();
+  const identity = (type: "vec2" | "vec3" | "vec4" | "mat2") => {
+    const b = new ShaderGraphBuilder(),
+      value = b.uniform("value", type);
+    b.output.color = b.constant([0, 0, 0, 1]);
+    return new ShaderFunction({
+      name: "identity",
+      graph: b.graph(),
+      parameters: ["value"],
+      result: value.nodeId,
+    });
+  };
+  const two = identity("vec2"),
+    three = identity("vec3"),
+    four = identity("vec4"),
+    matrix = identity("mat2");
+  const zero = new ShaderFunction({
+    name: "zero",
+    graph: solid(),
+    parameters: [],
+  });
+  const call = ShaderFunction.overload(two, three, four, matrix, zero);
+  expect(builder.typeOf(call(builder))).toBe("vec4");
+  expect(builder.typeOf(call(builder, builder.mat2(1)))).toBe("mat2");
+  expect(builder.typeOf(call(builder, builder.integer("ivec2", [-1, 2])))).toBe(
+    "vec2",
+  );
+  expect(builder.typeOf(call(builder, [1, 2, 3]))).toBe("vec3");
+  expect(builder.typeOf(call(builder, 0.25))).toBe("vec2");
+  for (const [fn, arg, expected] of [
+    [three, 0.25, "vec3"],
+    [four, 0.25, "vec4"],
+    [two, [1, 2, 3], "vec2"],
+    [three, [1, 2], "vec3"],
+    [four, [1, 2], "vec4"],
+    [four, [1, 2, 3], "vec4"],
+  ] as const)
+    expect(builder.typeOf(ShaderFunction.overload(fn)(builder, arg))).toBe(
+      expected,
+    );
+  expect(() => ShaderFunction.overload()).toThrow(/empty/);
+  expect(() => call(new ShaderGraphBuilder("screen"))).toThrow(/no compatible/);
+  expect(() => ShaderFunction.overload(matrix)(builder, [1, 2, 3, 4])).toThrow(
+    /no compatible/,
+  );
+  expect(() => call(builder, 1, 2, 3)).toThrow(/no compatible/);
+});
+
+it("inlines stage indices, integer texture bindings and exact-width storage references", () => {
+  const declaration = new ShaderGraphBuilder();
+  const vertex = declaration.meshIndex("vertex"),
+    instance = declaration.meshIndex("instance");
+  const address = declaration.packed("uintToFloat", vertex);
+  const word = declaration.storage("words", "uint", 4, address);
+  const lookup = declaration.findStorage("words", "uint", 4, instance);
+  const tex = declaration.integerTexel(
+    {
+      id: "signed",
+      version: 1,
+      width: 1,
+      height: 1,
+      data: null,
+      disposed: false,
+      format: "rgba8sint",
+    },
+    declaration.vec2(address, lookup),
+  );
+  declaration.output.color = declaration.vec4(
+    declaration.packed("uintToFloat", word),
+    lookup,
+    tex.swizzle("x"),
+    1,
+  );
+  const fn = new ShaderFunction({
+    name: "indexedStorage",
+    graph: declaration.graph(),
+    parameters: [],
+  });
+  const caller = new ShaderGraphBuilder();
+  caller.constant(42);
+  caller.output.color = fn.call(caller);
+  const graph = caller.graph(),
+    { reflection } = analyzeShaderGraph(graph);
+  expect(
+    graph.nodes.filter((n) => n.kind === "meshIndex").map((n) => n.scope),
+  ).toEqual(["vertex", "instance"]);
+  expect(reflection.storage).toEqual([
+    { name: "words", type: "uint", count: 4 },
+  ]);
+  expect(reflection.textures).toEqual([{ name: "texture0", integer: "sint" }]);
+  expect(graph.color).toBe(declaration.graph().color + 1);
+});
+
+it("keeps earlier local values stable and rejects type and builder mismatches", () => {
+  const b = new ShaderGraphBuilder(),
+    local = b.variable([1, 2]);
+  const old = local.value;
+  const next = local.assign(local.value.add([2, 3]));
+  expect(local.value).toBe(next);
+  expect(old.nodeId).not.toBe(next.nodeId);
+  expect(() => local.assign(1)).toThrow(/preserve its type/);
+  expect(() => local.assign(new ShaderGraphBuilder().constant([2, 4]))).toThrow(
+    /different builder/,
+  );
+  expect(local.value).toBe(next);
 });

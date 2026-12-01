@@ -1,3 +1,26 @@
+export {
+  applyShaderClipping,
+  type ShaderClippingOptions,
+} from "./shader-clipping.js";
+export { shaderBumpNormal } from "./graph-surface-normal.js";
+export {
+  shaderMeshTangents,
+  type ShaderMeshTangentInputs,
+} from "./shader-mesh-tangents.js";
+export {
+  shaderMeshNormals,
+  shaderTransformNormal,
+  type ShaderMeshNormalInputs,
+} from "./shader-mesh-normals.js";
+export {
+  shaderMeshPositions,
+  type ShaderMeshPositionInputs,
+} from "./shader-mesh-positions.js";
+export {
+  shaderVolumeNormal,
+  shaderBlurredTexture,
+} from "./shader-texture-accessors.js";
+
 export const PACKAGE_NAME = "@fourjs/materials";
 
 // §81's materials / shader-node token (RFC 0002): declared here;
@@ -26,6 +49,8 @@ export type {
 export { Material, resolveMaterialSide } from "./material.js";
 export type { NodeMaterialOptions } from "./node-material.js";
 export { NodeMaterial } from "./node-material.js";
+export { ShaderStructType, type ShaderStructValue } from "./shader-struct.js";
+export { ShaderUniformArray } from "./shader-uniform-array.js";
 export type {
   ShaderOperand,
   ShaderFoldControl,
@@ -33,6 +58,7 @@ export type {
 export {
   NodeMaterialBuilder,
   ShaderExpression,
+  ShaderVariable,
   ShaderGraphBuilder,
   ShaderGraphOutput,
 } from "./node-material-builder.js";
@@ -55,6 +81,9 @@ export type {
   ShaderStorageReflection,
   ShaderTextureReflection,
   ShaderUnaryOp,
+  ShaderIntegerType,
+  ShaderPackedOp,
+  ShaderFloatType,
   ShaderUniformReflection,
   ShaderValueType,
 } from "./shader-graph.js";
@@ -66,11 +95,13 @@ export {
   MAX_SHADER_STORAGE_COUNT,
   shaderStorageStride,
   isShaderComparison,
+  isShaderIntegerType,
   SHADER_ATTRIBUTE_TYPES,
   SHADER_LIGHT_ARRAY_TYPES,
   SHADER_LIGHT_SCALAR_TYPES,
   SHADER_LIGHT_SLOTS,
   SHADER_VALUE_COMPONENTS,
+  shaderColorAttachmentIndex,
   analyzeShaderGraph,
   graphForTangentStream,
   forEachShaderNodeReference,
@@ -79,7 +110,10 @@ export {
   shaderDefineKey,
   specializeShaderGraph,
 } from "./shader-graph.js";
-export { ShaderStorageBuffer } from "./shader-storage.js";
+export {
+  ShaderStorageBuffer,
+  createShaderComponentArray,
+} from "./shader-storage.js";
 export type {
   SpriteMaterialOptions,
   SpriteTexture,
@@ -101,6 +135,7 @@ export type {
   MaterialTextureMinFilter,
   MaterialTextureWrap,
 } from "./texture.js";
+export { STANDARD_TEXTURE_SLOTS } from "./texture-uv-transform.js";
 export type {
   StandardTextureSlot,
   StandardTextureTransforms,
@@ -114,8 +149,12 @@ export { liveMaterialCount } from "./resource-memory.js";
 export { ShaderFunction } from "./shader-function.js";
 export type { ShaderFunctionDefinition } from "./shader-function.js";
 export { ShaderVariantSet } from "./shader-variants.js";
-export { createShaderSourceMap } from "./shader-source-map.js";
+export {
+  createShaderSourceMap,
+  inspectShaderNode,
+} from "./shader-source-map.js";
 export type {
+  ShaderNodeSnippet,
   ShaderSourceLocation,
   ShaderSourceMap,
 } from "./shader-source-map.js";
@@ -135,7 +174,12 @@ export {
   type BlendEquation,
   type BlendFactor,
 } from "./custom-blending.js";
-export { PointMaterial, type PointMaterialOptions } from "./point-material.js";
+export { shaderLineDashMask } from "./shader-line-dash.js";
+export {
+  PointMaterial,
+  ShaderPointMaterial,
+  type PointMaterialOptions,
+} from "./point-material.js";
 
 export { MaterialUniformGroup } from "./uniform-group.js";
 
@@ -176,9 +220,44 @@ export {
   type ShaderCdlOptions,
 } from "./shader-color-adjustment.js";
 export {
+  shaderTextureBicubic,
+  shaderTextureBicubicLevel,
+} from "./shader-bicubic.js";
+export {
+  shaderCotangentFrame,
+  shaderParallaxDirection,
+  shaderParallaxUv,
+  shaderAnisotropicBentNormal,
+} from "./shader-tangent-frame.js";
+export { shaderTriangleNoise3d } from "./shader-triangle-noise.js";
+export {
+  depthSafeShaderUv,
+  type DepthSafeShaderUvOptions,
   rotateShaderUv,
+  rotateShaderPosition,
   spherizeShaderUv,
+  shaderCoordinateRandom,
   spriteSheetShaderUv,
   equirectShaderUv,
   equirectShaderDirection,
+  interleavedGradientNoise,
+  vogelDiskSample,
 } from "./shader-uv.js";
+export {
+  shaderBillboard,
+  type ShaderBillboardOptions,
+} from "./shader-billboard.js";
+export {
+  shaderParabola,
+  shaderGain,
+  shaderPowerCurve,
+  shaderSinc,
+} from "./shader-curves.js";
+
+export {
+  shaderScreenPositionFromClip,
+  shaderScreenPosition,
+  shaderViewPosition,
+  shaderNormalFromDepth,
+  shaderIsBackgroundDepth,
+} from "./shader-projection.js";

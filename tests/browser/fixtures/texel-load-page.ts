@@ -1,5 +1,5 @@
 import { planeGeometry } from "@fourjs/geometry";
-import { NodeMaterialBuilder } from "@fourjs/materials";
+import { NodeMaterialBuilder, shaderBlurredTexture } from "@fourjs/materials";
 import { Mesh, RenderTarget, Texture } from "@fourjs/render";
 import {
   WebglRenderer,
@@ -17,8 +17,11 @@ import {
 } from "@fourjs/scene";
 import * as T from "three/webgpu";
 import {
+  sample,
+  replaceDefaultUV,
   textureLoad,
   textureSize,
+  maxMipLevel,
   texture,
   vec2,
   vec4,
@@ -34,8 +37,9 @@ import {
 async function probe(
   gpu: boolean,
   dimension: "2d" | "array" | "3d" = "2d",
-  query = false,
+  query: boolean | "tall" | "wide" = false,
   gather?: 0 | 2,
+  scoped: boolean | "blur" = false,
 ) {
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
@@ -62,13 +66,14 @@ async function probe(
       ][i % 4];
     },
   );
-  const height = query ? 2 : 4;
+  const width = query === "tall" ? 2 : query === "wide" ? 5 : 4;
+  const height = query === "tall" ? 5 : query ? 2 : 4;
   const map = new Texture({
     dimension,
     ...(dimension !== "2d" && { depth: 4 }),
-    width: 4,
+    width,
     height,
-    data: query ? data.subarray(0, 4 * height * 4) : data,
+    data: query ? data.subarray(0, width * height * 4) : data,
     filter: "linear",
     ...(gather !== undefined && { wrapS: "repeat" as const }),
     mipmaps: true,
@@ -95,8 +100,8 @@ async function probe(
   if (query)
     graph.output.color = graph.vec4(
       graph.textureSize("map", level).divide(4),
-      0,
-      1,
+      graph.maxMipLevel("map").divide(4),
+      graph.textureSize("map").swizzle("y").divide(5),
     );
   if (gather !== undefined)
     graph.output.color = graph.gatherTexture(
@@ -107,6 +112,27 @@ async function probe(
       ),
       gather,
     );
+  if (scoped === "blur") {
+    graph.output.color = shaderBlurredTexture(
+      graph,
+      "map",
+      graph.vec2(graph.uv().swizzle("x"), 0.125),
+      level.multiply(0.5),
+    );
+  } else if (scoped) {
+    const coordinates = (coord: ReturnType<typeof graph.uv>) =>
+      graph.vec2(coord.swizzle("x"), level.multiply(0.25).add(0.125));
+    const defaultSample = graph.sample(coordinates);
+    const customSample = graph.sample(coordinates, graph.uv().multiply(0.5));
+    const color = graph.withDefaultTextureUv(
+      () => defaultSample,
+      () => graph.sampler("map"),
+    );
+    graph.output.color = graph.vec4(
+      color.swizzle("xy"),
+      graph.sampler("map", customSample).swizzle("xz"),
+    );
+  }
   const a = graph.build({ textures: { map } });
   const scene = new Scene();
   scene.add(new Mesh(geometry, a));
@@ -130,7 +156,7 @@ async function probe(
       ? new T.Data3DTexture(data, 4, 4, 4)
       : dimension === "array"
         ? new T.DataArrayTexture(data, 4, 4, 4)
-        : new T.DataTexture(data, 4, height);
+        : new T.DataTexture(data, width, height);
   rm.format = T.RGBAFormat;
   rm.generateMipmaps = true;
   rm.magFilter = T.LinearFilter;
@@ -151,21 +177,36 @@ async function probe(
       : dimension === "array"
         ? textureLoad(rm, coord, int(mip)).depth(int(3))
         : textureLoad(rm, coord, int(mip));
-  if (query)
+  if (query) {
+    const sampled = texture(rm);
+    const dimensions =
+      query === true
+        ? textureSize(sampled, int(mip))
+        : new T.TextureSizeNode(sampled, int(mip));
+    const base = new T.TextureSizeNode(sampled);
     ra.fragmentNode = vec4(
-      vec2(
-        textureSize(texture(rm), int(mip)) as unknown as ReturnType<
-          typeof uvec2
-        >,
-      ).div(4),
-      0,
-      1,
+      vec2(dimensions as unknown as ReturnType<typeof uvec2>).div(4),
+      maxMipLevel(sampled as unknown as Parameters<typeof maxMipLevel>[0]).div(
+        4,
+      ),
+      vec2(base as unknown as ReturnType<typeof uvec2>).y.div(5),
     );
+  }
   if (gather !== undefined)
     ra.fragmentNode = texture(
       rm,
       vec2(uv().x.sub(0.125), mip.mul(0.375)),
     ).gather(gather);
+  if (scoped === "blur") {
+    ra.fragmentNode = texture(rm, vec2(uv().x, 0.125)).blur(mip.mul(0.5));
+  } else if (scoped) {
+    const coordinates = sample((coord) =>
+      vec2(coord.x, mip.mul(0.25).add(0.125)),
+    );
+    const color = replaceDefaultUV(() => coordinates, texture(rm));
+    const custom = texture(rm, coordinates.sample(uv().mul(0.5)));
+    ra.fragmentNode = vec4(color.rg, custom.rb);
+  }
   const rs = new T.Scene(),
     rc = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
   rc.position.z = 2;

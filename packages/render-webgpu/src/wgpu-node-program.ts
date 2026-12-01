@@ -1,11 +1,23 @@
 import {
   isShaderComparison,
+  isShaderIntegerType,
+  shaderIntegerLiteral,
+  shaderPackingExpression,
   resolveNodeEnvironment,
   writeEffectViewport,
 } from "@fourjs/render";
+import {
+  effectColorAttachments,
+  effectAttachmentFeedback,
+  type EffectRenderPass,
+} from "@fourjs/render";
 import type { Node as SceneRoot } from "@fourjs/scene";
 import { nodeStorage } from "./wgpu-compute-storage.js";
-import { countDraw } from "@fourjs/render";
+import {
+  countDraw,
+  resolveShaderVertexColor,
+  resolveShaderAttributeReference,
+} from "@fourjs/render";
 import { ALPHA_HASH_WGSL } from "./alpha-hash.js";
 import type { EffectDestinationRect } from "@fourjs/render";
 import { renderItemFace } from "@fourjs/render";
@@ -119,6 +131,7 @@ import { DEV, FourError, devWarnOnce, type Disposable } from "@fourjs/core";
 import {
   SHADER_VALUE_COMPONENTS,
   shaderStorageStride,
+  createShaderComponentArray,
   analyzeShaderGraph,
   createShaderSourceMap,
   resolveShaderSelect,
@@ -141,6 +154,7 @@ import {
   type ShaderNode,
   type ShaderUniformReflection,
   type ShaderValueType,
+  type ShaderFloatType,
 } from "@fourjs/render";
 
 import {
@@ -185,6 +199,7 @@ import {
 } from "./wgpu-node-registry.js";
 import type {
   WgpuCacheableRenderTarget,
+  WgpuRenderTargetRecord,
   WgpuRenderTargetCache,
 } from "./wgpu-render-target.js";
 import {
@@ -290,6 +305,14 @@ export interface EmittedWgslNodeShader {
 
 /** The WGSL spelling of each IR value type. */
 const WGSL_TYPES: Readonly<Record<ShaderValueType, string>> = {
+  int: "i32",
+  uint: "u32",
+  ivec2: "vec2i",
+  uvec2: "vec2u",
+  ivec3: "vec3i",
+  uvec3: "vec3u",
+  ivec4: "vec4i",
+  uvec4: "vec4u",
   float: "f32",
   vec2: "vec2<f32>",
   vec3: "vec3<f32>",
@@ -300,7 +323,7 @@ const WGSL_TYPES: Readonly<Record<ShaderValueType, string>> = {
 };
 
 /** `vec4` lanes each uniform type occupies — the all-`vec4` transport rule. */
-const UNIFORM_SLOT_COUNTS: Readonly<Record<ShaderValueType, number>> = {
+const UNIFORM_SLOT_COUNTS: Readonly<Record<ShaderFloatType, number>> = {
   float: 1,
   vec2: 1,
   vec3: 1,
@@ -317,9 +340,15 @@ const ATTRIBUTE_ORDER: readonly ShaderAttributeName[] = [
   "uv",
   "color",
   "uv1",
+  "tangent",
   "worldTangent",
   "worldBitangent",
 ];
+
+const TANGENT_BUFFER_LAYOUT: GpuVertexBufferLayout = {
+  arrayStride: 16,
+  attributes: [{ shaderLocation: 15, offset: 0, format: "float32x4" }],
+};
 
 /**
  * The package's shader-location *names* per attribute (`wgpu-unlit.ts` /
@@ -330,14 +359,9 @@ const ATTRIBUTE_ORDER: readonly ShaderAttributeName[] = [
 const ATTRIBUTE_LAYOUTS: Readonly<
   Record<ShaderAttributeName, GpuVertexBufferLayout>
 > = {
-  worldTangent: {
-    arrayStride: 16,
-    attributes: [{ shaderLocation: 15, offset: 0, format: "float32x4" }],
-  },
-  worldBitangent: {
-    arrayStride: 16,
-    attributes: [{ shaderLocation: 15, offset: 0, format: "float32x4" }],
-  },
+  tangent: TANGENT_BUFFER_LAYOUT,
+  worldTangent: TANGENT_BUFFER_LAYOUT,
+  worldBitangent: TANGENT_BUFFER_LAYOUT,
   position: POSITION_BUFFER_LAYOUT,
   normal: NORMAL_BUFFER_LAYOUT,
   uv: UV_BUFFER_LAYOUT,
@@ -352,6 +376,7 @@ const ATTRIBUTE_LAYOUTS: Readonly<
 const ATTRIBUTE_DECLARATIONS: Readonly<Record<ShaderAttributeName, string>> = {
   position: `@location(${String(POSITION_BUFFER_LAYOUT.attributes[0].shaderLocation)}) position : vec3<f32>`,
   normal: `@location(${String(NORMAL_BUFFER_LAYOUT.attributes[0].shaderLocation)}) normal : vec3<f32>`,
+  tangent: "",
   worldTangent: "@location(15) tangent : vec4<f32>",
   worldBitangent: "",
   uv1: "@location(4) uv1 : vec2<f32>",
@@ -364,6 +389,7 @@ const VARYING_NAMES: Readonly<Record<ShaderAttributeName, string>> = {
   position: "v_position",
   normal: "v_normal",
   uv: "v_uv",
+  tangent: "v_tangent",
   worldTangent: "v_worldTangent",
   worldBitangent: "v_worldBitangent",
   uv1: "v_uv1",
@@ -375,6 +401,7 @@ const VARYING_TYPES: Readonly<Record<ShaderAttributeName, string>> = {
   position: "vec3<f32>",
   normal: "vec3<f32>",
   uv: "vec2<f32>",
+  tangent: "vec4<f32>",
   worldTangent: "vec3<f32>",
   worldBitangent: "vec3<f32>",
   uv1: "vec2<f32>",
@@ -456,6 +483,11 @@ function uniformReadExpression(type: ShaderValueType, slot: number): string {
 
 /** WGSL infix operator per componentwise binary op; others are builtins. */
 const BINARY_OPERATORS: Readonly<Record<string, string>> = {
+  bitAnd: "&",
+  bitOr: "|",
+  bitXor: "^",
+  shiftLeft: "<<",
+  shiftRight: ">>",
   add: "+",
   subtract: "-",
   multiply: "*",
@@ -480,6 +512,8 @@ function builtinCall(
 
 /** Uploaded float data and the immutable source identity used to retire it. */
 interface NamedStreamRecord {
+  lastFrame: number;
+  vertexColor?: true;
   source: NonNullable<ReturnType<NodeRenderItem["geometry"]["getAttribute"]>>;
   gpu: GpuBuffer;
   version: number;
@@ -487,7 +521,7 @@ interface NamedStreamRecord {
 
 /** Prefix user names to keep WGSL identifiers valid and cache identity rate-specific. */
 function customInputName(input: ShaderCustomAttribute): string {
-  return `attr_${input.rate}_${input.name}`;
+  return `attr_${input.vertexColor ? "color" : input.rate}_${input.name}`;
 }
 
 const CUSTOM_WIDTH = { float: 1, vec2: 2, vec3: 3, vec4: 4 } as const;
@@ -511,14 +545,45 @@ function customLayout(
   };
 }
 
+/** WGSL provides determinant but no matrix inverse. Emit the transposed cofactor matrix divided by its determinant. */
+function inverseMatrixExpression(
+  matrix: string,
+  type: ShaderValueType,
+): string {
+  const size = type === "mat2" ? 2 : type === "mat3" ? 3 : 4;
+  const axes = Array.from({ length: size }, (_, index) => index);
+  const cofactors: string[] = [];
+  for (const column of axes) {
+    const minorRows = axes
+      .filter((row) => row !== column)
+      .map((row) => "xyzw"[row])
+      .join("");
+    for (const row of axes) {
+      const minorColumns = axes
+        .filter((index) => index !== row)
+        .map((index) => `${matrix}[${index}].${minorRows}`);
+      const minor =
+        size === 2
+          ? minorColumns[0]
+          : `determinant(mat${size - 1}x${size - 1}<f32>(${minorColumns.join(", ")}))`;
+      cofactors.push((column + row) % 2 === 0 ? minor : `(-${minor})`);
+    }
+  }
+  return `(${WGSL_TYPES[type]}(${cofactors.join(", ")}) * (1.0 / determinant(${matrix})))`;
+}
+
 /** The WGSL expression computing `node`, referencing locals `n<id>`. */
 function nodeExpression(
   node: ShaderNode,
+  index: number,
+  resultType: ShaderValueType,
   stage: "vertex" | "fragment",
   context: EmissionContext,
 ): string {
   switch (node.kind) {
     case "constant":
+      if (isShaderIntegerType(node.type))
+        return shaderIntegerLiteral(node.type, node.value, true);
       return node.value.length === 1
         ? wgslNumber(node.value[0])
         : `${WGSL_TYPES[node.type]}(${node.value.map(wgslNumber).join(", ")})`;
@@ -590,6 +655,10 @@ function nodeExpression(
       return node.kind === "modelMatrix" ? "node.model" : "node.viewProjection";
     case "modelViewProjection":
       return "(node.viewProjection * node.model)";
+    case "meshIndex":
+      return stage === "fragment"
+        ? `input.v_value${index}`
+        : `${node.scope}Index`;
     case "interpolate":
       return `input.v_value${node.source}`;
     case "screenCoordinate":
@@ -600,20 +669,35 @@ function nodeExpression(
       return "node.params.yz";
     case "fragmentDepth":
       return "input.position.z";
+    case "pointUV":
+      return "vec2<f32>(0.5)";
     case "fragmentPixel":
       return "vec2<f32>(input.position.x, node.params.z - input.position.y)";
     case "faceDirection":
       return "select(-1.0, 1.0, frontFacing)";
     case "time":
       return context.timeExpression;
+    case "arrayElement": {
+      const size = node.elements.length;
+      const args = node.elements.map((id) => `n${id}`).join(", ");
+      const at = `clamp(n${node.index}, 0.0, ${size - 1}.0)`;
+      return `array<${WGSL_TYPES[resultType]}, ${size}>(${args})[u32(${at})]`;
+    }
     case "compose":
       return `${WGSL_TYPES[node.type]}(${node.parts
         .map((part) => `n${String(part)}`)
         .join(", ")})`;
+    case "bitcast":
+      return `bitcast<${WGSL_TYPES[node.type]}>(n${node.source})`;
     case "swizzle":
       return `n${String(node.source)}.${node.pattern}`;
     case "unary": {
       const source = `n${String(node.source)}`;
+      if (node.op === "inverse")
+        return inverseMatrixExpression(source, resultType);
+      const packed = shaderPackingExpression(node.op, source, true);
+      if (packed !== undefined) return packed;
+      if (node.op === "bitNot") return `(~${source})`;
       if (node.op === "negate") {
         return `(-${source})`;
       }
@@ -631,11 +715,27 @@ function nodeExpression(
       return `${node.op}(${source})`;
     }
     case "binary": {
+      if (node.op === "dot4I8Packed" || node.op === "dot4U8Packed")
+        return shaderPackingExpression(
+          node.op,
+          `n${node.left}`,
+          true,
+          `n${node.right}`,
+        )!;
       if (isShaderComparison(node.op))
         return `select(0.0, 1.0, n${String(node.left)} ${node.op} n${String(node.right)})`;
       const operator = BINARY_OPERATORS[node.op];
       const left = `n${String(node.left)}`;
-      const right = `n${String(node.right)}`;
+      let right = `n${String(node.right)}`;
+      const leftType = context.types[node.left],
+        rightType = context.types[node.right];
+      if (
+        isShaderIntegerType(leftType) &&
+        leftType.includes("vec") &&
+        (rightType === "uint" || rightType === "int")
+      ) {
+        right = `vec${leftType.at(-1)}${rightType[0]}(${right})`;
+      }
       return operator === undefined
         ? builtinCall(
             node.op,
@@ -662,8 +762,13 @@ function nodeExpression(
       const op = node.op;
       return `${op}(${args.join(", ")})`;
     }
-    case "mix":
-      return `mix(n${String(node.a)}, n${String(node.b)}, n${String(node.t)})`;
+    case "mix": {
+      const endpoint = (id: number) =>
+        context.types[id] === resultType
+          ? `n${id}`
+          : `${WGSL_TYPES[resultType]}(n${id})`;
+      return `mix(${endpoint(node.a)}, ${endpoint(node.b)}, n${node.t})`;
+    }
     case "select":
       // The dead branch was never marked reachable, so it has no local.
       return `n${String(resolveShaderSelect(node, context.defines))}`;
@@ -716,12 +821,19 @@ function emitLocals(
       let body = `n${id} += st_${node.name}[i];`;
       if (node.find !== undefined) {
         const equal = `st_${node.name}[i] == n${String(node.find)}`;
-        const condition = node.type === "float" ? equal : `all(${equal})`;
+        const condition =
+          SHADER_VALUE_COMPONENTS[node.type] === 1 ? equal : `all(${equal})`;
         body = `if (${condition}) { n${id} = f32(i); break; }`;
       }
       out += `  for (var i = 0u; i < end${id}; i++) { ${body} }\n`;
     } else {
-      const expression = nodeExpression(node, stage, context);
+      const expression = nodeExpression(
+        node,
+        index,
+        context.types[index],
+        stage,
+        context,
+      );
       out += `  let n${String(index)} : ${WGSL_TYPES[context.types[index]]} = ${expression};\n`;
     }
     if (
@@ -813,6 +925,7 @@ export function emitShaderGraphWgsl(
   authoredTextures?: readonly string[],
   depthInput = false,
   directionalShadow = true,
+  supportsClipDistances = false,
 ): EmittedWgslNodeShader {
   const analysis: ShaderGraphAnalysis = analyzeShaderGraph(graph);
   const usesTime = graph.nodes.some(
@@ -822,7 +935,18 @@ export function emitShaderGraphWgsl(
   );
   const textures = analysis.reflection.textures.map((record) => record.name);
   const { slots, total } = assignUniformSlots(analysis.reflection.uniforms);
-
+  const sampled = new Set<string>();
+  graph.nodes.forEach((node, index) => {
+    if (
+      node.kind === "texture" &&
+      !node.load &&
+      (analysis.colorReachable[index] || analysis.offsetReachable[index])
+    )
+      sampled.add(node.name);
+  });
+  const sampleTypes = analysis.reflection.textures.map(
+    (t) => t.integer ?? (sampled.has(t.name) ? "float" : "unfilterable-float"),
+  );
   if (graph.domain === "screen") {
     return emitScreen(
       graph,
@@ -833,12 +957,9 @@ export function emitShaderGraphWgsl(
       total,
       authoredTextures,
       depthInput,
+      sampleTypes,
     );
   }
-
-  const sampleTypes = analysis.reflection.textures.map(
-    (t) => t.integer ?? "float",
-  );
   const viewDimensions = analysis.reflection.textures.map((t) =>
     t.dimension === "array" ? "2d-array" : (t.dimension ?? "2d"),
   );
@@ -861,7 +982,13 @@ export function emitShaderGraphWgsl(
   const storage = analysis.reflection.storage;
 
   // The block: prefix members plus the uniform lanes (module header).
-  let code = "";
+  const clipDistances = graph.clipDistances ?? [];
+  const hardwareClip = supportsClipDistances && clipDistances.length > 0;
+  const clipGroups = Array.from(
+    { length: hardwareClip ? 0 : Math.ceil(clipDistances.length / 4) },
+    (_, i) => clipDistances.slice(i * 4, i * 4 + 4),
+  );
+  let code = hardwareClip ? "enable clip_distances;\n" : "";
   if (usesLights) {
     // The renderer's own light-block members (`wgpu-lights.ts`), nested at the
     // block's tail — no extra bind group, one layout, one packer.
@@ -972,17 +1099,17 @@ fn matcapUv(position:vec3<f32>, normal:vec3<f32>, eye:vec3<f32>, inWorldSpace:bo
   }
   const tangentFrame =
     declared.has("worldTangent") || declared.has("worldBitangent");
-  if (tangentFrame) {
-    declared.add("worldTangent");
-    declared.add("normal");
-  }
+  const usesTangent = tangentFrame || declared.has("tangent");
+  if (usesTangent) declared.add("worldTangent");
+  if (tangentFrame) declared.add("normal");
   const vertexStreams = ATTRIBUTE_ORDER.filter(
-    (name) => name !== "worldBitangent" && declared.has(name),
+    (name) =>
+      name !== "tangent" && name !== "worldBitangent" && declared.has(name),
   );
 
   const customAttributes = analysis.reflection.customAttributes ?? [];
   if (
-    tangentFrame &&
+    usesTangent &&
     customAttributes.length + (declared.has("uv1") ? 1 : 0) > 11
   )
     throw new RangeError(
@@ -998,18 +1125,23 @@ fn matcapUv(position:vec3<f32>, normal:vec3<f32>, eye:vec3<f32>, inWorldSpace:bo
   const customVaryings = customAttributes.filter((input) =>
     fragmentNames.has(input.name),
   );
-  code += "\nstruct VertexOutput {\n";
-  code += "  @builtin(position) position : vec4<f32>,\n";
+  let fields = "  @builtin(position) position : vec4<f32>,\n";
   for (let index = 0; index < fragmentAttributes.length; index += 1) {
     const name = fragmentAttributes[index];
-    code += `  @location(${String(index)}) ${VARYING_NAMES[name]} : ${VARYING_TYPES[name]},\n`;
+    fields += `  @location(${String(index)}) ${VARYING_NAMES[name]} : ${VARYING_TYPES[name]},\n`;
   }
   for (const [index, input] of customVaryings.entries()) {
-    code += `  @location(${String(fragmentAttributes.length + index)}) ${customInputName(input)} : ${WGSL_TYPES[input.type]},\n`;
+    fields += `  @location(${String(fragmentAttributes.length + index)}) ${customInputName(input)} : ${WGSL_TYPES[input.type]},\n`;
   }
   for (const [index, id] of analysis.varyingSources.entries()) {
-    code += `  @location(${fragmentAttributes.length + customVaryings.length + index}) v_value${id} : ${WGSL_TYPES[analysis.nodeTypes[id]]},\n`;
+    fields += `  @location(${fragmentAttributes.length + customVaryings.length + index}) ${isShaderIntegerType(analysis.nodeTypes[id]) ? "@interpolate(flat) " : ""}v_value${id} : ${WGSL_TYPES[analysis.nodeTypes[id]]},\n`;
   }
+  for (const i of clipGroups.keys())
+    fields += `  @location(${fragmentAttributes.length + customVaryings.length + analysis.varyingSources.length + i}) clip${i} : vec4<f32>,\n`;
+  if (hardwareClip) code += "\nstruct FragmentInput {\n" + fields + "};\n";
+  code += "\nstruct VertexOutput {\n" + fields;
+  if (hardwareClip)
+    code += `  @builtin(clip_distances) distances : array<f32, ${clipDistances.length}>,\n`;
   code += "};\n\n@vertex\nfn ";
   code += `${VERTEX_ENTRY_POINT}(\n`;
   code += vertexStreams
@@ -1017,6 +1149,17 @@ fn matcapUv(position:vec3<f32>, normal:vec3<f32>, eye:vec3<f32>, inWorldSpace:bo
     .join("\n");
   for (const [index, input] of customAttributes.entries()) {
     code += `\n  @location(${String(index + (declared.has("uv1") ? 5 : 4))}) ${customInputName(input)} : ${WGSL_TYPES[input.type]},`;
+  }
+  for (const scope of ["vertex", "instance"]) {
+    if (
+      graph.nodes.some(
+        (node, i) =>
+          node.kind === "meshIndex" &&
+          node.scope === scope &&
+          analysis.offsetReachable[i],
+      )
+    )
+      code += `\n  @builtin(${scope}_index) ${scope}Index : u32,`;
   }
   code += "\n) -> VertexOutput {\n  var output : VertexOutput;\n";
   if (tangentFrame)
@@ -1033,14 +1176,29 @@ fn matcapUv(position:vec3<f32>, normal:vec3<f32>, eye:vec3<f32>, inWorldSpace:bo
     code += `  output.${name} = ${name};\n`;
   }
   const offset = graph.positionOffset;
-  if (offset !== undefined || analysis.varyingSources.length) {
+  if (
+    graph.clipPosition !== undefined ||
+    offset !== undefined ||
+    analysis.varyingSources.length ||
+    clipDistances.length
+  ) {
     code += emitLocals(graph, context, analysis.offsetReachable, "vertex");
     for (const id of analysis.varyingSources)
       code += `  output.v_value${id} = n${id};\n`;
   }
+  if (hardwareClip)
+    code += `  output.distances = array<f32, ${clipDistances.length}>(${clipDistances.map((id) => "n" + id).join(", ")});\n`;
+  for (const [i, group] of clipGroups.entries()) {
+    const values = group.map((id) => "n" + id);
+    while (values.length < 4) values.push("1.0");
+    code += `  output.clip${i} = vec4<f32>(${values.join(", ")});\n`;
+  }
   const displaced =
     offset === undefined ? "position" : `(position + n${String(offset)})`;
-  code += `  let clip = node.viewProjection * node.model * vec4<f32>(${displaced}, 1.0);\n`;
+  code +=
+    graph.clipPosition !== undefined
+      ? `  let clip = n${graph.clipPosition};\n`
+      : `  let clip = node.viewProjection * node.model * vec4<f32>(${displaced}, 1.0);\n`;
   code +=
     "  // WebGL clip depth [-w, w] onto WebGPU's [0, w]; see wgpu-unlit.ts.\n";
   code += `  output.position = vec4<f32>(clip.x, clip.y, ${forwardClipZ}, clip.w);\n`;
@@ -1050,8 +1208,10 @@ fn matcapUv(position:vec3<f32>, normal:vec3<f32>, eye:vec3<f32>, inWorldSpace:bo
   )
     ? ", @builtin(front_facing) frontFacing : bool"
     : "";
-  code += `${FRAGMENT_ENTRY_POINT}(input : VertexOutput${facing}) -> @location(0) vec4<f32> {\n`;
+  code += `${FRAGMENT_ENTRY_POINT}(input : ${hardwareClip ? "FragmentInput" : "VertexOutput"}${facing}) -> @location(0) vec4<f32> {\n`;
   code += emitLocals(graph, context, analysis.colorReachable, "fragment");
+  for (const i of clipGroups.keys())
+    code += `  if (any(input.clip${i} < vec4<f32>(0.0))) { discard; }\n`;
   code += `  let c = n${String(graph.color)};\n`;
   // §57's opacity multiplies the graph's alpha — the family rule, packed per
   // draw into `params.x`.
@@ -1112,6 +1272,7 @@ function emitScreen(
   total: number,
   authoredTextures?: readonly string[],
   depthInput = false,
+  sampleTypes?: readonly string[],
 ): EmittedWgslNodeShader {
   const usesScreenSize = graph.nodes.some(
     (n, i) => n.kind === "screenSize" && analysis.colorReachable[i],
@@ -1142,6 +1303,8 @@ function emitScreen(
       textures,
       NODE_SCREEN_TEXTURE_GROUP,
       depthInput,
+      undefined,
+      sampleTypes,
     );
     code += "\n";
   }
@@ -1173,15 +1336,26 @@ function emitScreen(
   if (usesUv) {
     code += "  output.v_uv = vec2<f32>((x + 1.0) * 0.5, (y + 1.0) * 0.5);\n";
   }
-  code += "  return output;\n}\n\n@fragment\nfn ";
-  code += `${FRAGMENT_ENTRY_POINT}(input : VertexOutput) -> @location(0) vec4<f32> {\n`;
+  const colors = [graph.color, ...Object.values(graph.attachments ?? {})];
+  let result = "@location(0) vec4<f32>";
+  code += "  return output;\n}\n\n";
+  if (colors.length > 1) {
+    result = "FragmentOutputs";
+    code +=
+      "struct FragmentOutputs {\n" +
+      colors.map((_, i) => `  @location(${i}) color${i}: vec4f,\n`).join("") +
+      "};\n\n";
+  }
+  code += `@fragment\nfn ${FRAGMENT_ENTRY_POINT}(input : VertexOutput) -> ${result} {\n`;
   code += emitLocals(graph, context, analysis.colorReachable, "fragment");
   if (graph.coverage !== undefined)
     code += `  if (n${graph.coverage} <= 0.0) { discard; }\n`;
-  code += `  return n${String(graph.color)};\n}\n`;
+  const values = colors.map((id) => "n" + id).join(", ");
+  code += `  return ${colors.length > 1 ? "FragmentOutputs(" + values + ")" : values};\n}\n`;
 
   return {
     domain: "screen",
+    sampleTypes,
     ...(usesViewport && { usesViewport: true }),
     code,
     sourceMap: createShaderSourceMap(code),
@@ -1225,7 +1399,7 @@ const storageScratch: GpuBuffer[] = [];
 /** One uploaded storage buffer (§82): the GPU copy and the version it holds. */
 interface StorageRecord {
   /** Cached padded CPU upload for vec3. Other element types already have native stride. */
-  readonly padded?: Float32Array;
+  readonly padded?: ShaderStorageBuffer["data"];
   readonly gpu: GpuBuffer;
   version: number;
 }
@@ -1254,6 +1428,7 @@ interface NodePipelineState {
   readonly colorWrite: boolean;
   readonly topology: "triangle-list" | "line-list" | "point-list";
   readonly colorFormat: string;
+  readonly extraFormats?: readonly string[];
   readonly depthFormat: string | null;
   readonly stencil: WgpuStencilDescriptor | null;
 }
@@ -1284,7 +1459,9 @@ function nodePipelineKey(state: NodePipelineState): string {
     state.depthWrite ? "dw" : "-",
     state.colorWrite ? "cw" : "-",
     state.topology + (state.face ? "|face" + state.face : ""),
-    state.colorFormat,
+    state.extraFormats
+      ? [state.colorFormat, ...state.extraFormats].join(",")
+      : state.colorFormat,
     state.depthFormat ?? "-",
   ].join("|");
   key += biasKey(state.polygonOffset);
@@ -1315,6 +1492,11 @@ export class WgpuNodePipelineStore
     WeakMap<ShaderGraph, NodeProgramRecord | null>
   >();
   readonly #shadowGraphs = new WeakMap<ShaderGraph, NodeProgramRecord | null>();
+  // Packed WGSL names uniform lanes by index. Byte-identical modules can bind different graph names.
+  readonly #uniformsByGraph = new WeakMap<
+    ShaderGraph,
+    readonly ShaderUniformReflection[]
+  >();
   readonly #byGraph = new WeakMap<ShaderGraph, NodeProgramRecord | null>();
 
   /** The structural cache: emitted WGSL → the one program record. */
@@ -1334,6 +1516,13 @@ export class WgpuNodePipelineStore
     NodeRenderItem["geometry"],
     Map<string, NamedStreamRecord>
   >();
+  /** Referenced source versions can serve distinct objects sharing a geometry in a single submission. */
+  readonly #referenceBuffers = new Map<
+    NamedStreamRecord["source"],
+    NamedStreamRecord[]
+  >();
+  readonly #retiredStreams = new Set<GpuBuffer>();
+  #attributeFrame = 0;
   /** GPU copies of storage buffers, keyed by the application's buffer. */
   readonly #storageBuffers = new Map<ShaderStorageBuffer, StorageRecord>();
 
@@ -1379,6 +1568,41 @@ export class WgpuNodePipelineStore
     return this.#disposed;
   }
 
+  #uploadStream(
+    input: ShaderCustomAttribute,
+    source: NamedStreamRecord["source"],
+    existing?: NamedStreamRecord,
+  ): NamedStreamRecord {
+    const entry = existing ?? {
+      source,
+      gpu: this.#host.device.createBuffer({
+        label: `fourJS:node-attribute:${input.name}`,
+        size: source.array.length * 4,
+        usage: GPU_BUFFER_USAGE.VERTEX | GPU_BUFFER_USAGE.COPY_DST,
+      }),
+      version: -1,
+      lastFrame: -1,
+      vertexColor: input.vertexColor,
+    };
+    if (entry.version !== source.version) {
+      const version = source.version,
+        ranges = source.uploadRangesSince?.(entry.version);
+      if (ranges) {
+        for (const { start, count } of ranges)
+          this.#host.device.queue.writeBuffer(
+            entry.gpu,
+            start * 4,
+            source.toFloat32(start, count),
+          );
+      } else
+        this.#host.device.queue.writeBuffer(entry.gpu, 0, source.toFloat32());
+      entry.version = version;
+      source.onUpload?.();
+    }
+    entry.lastFrame = this.#attributeFrame;
+    return entry;
+  }
+
   beginFrame(
     items: readonly RenderItem[],
     viewCount: number,
@@ -1388,9 +1612,26 @@ export class WgpuNodePipelineStore
     if (this.#disposed) {
       return false;
     }
+    this.#attributeFrame++;
+    for (const gpu of this.#retiredStreams) gpu.destroy();
+    this.#retiredStreams.clear();
+    for (const [source, entries] of this.#referenceBuffers) {
+      for (let i = entries.length - 1; i >= 0; i--) {
+        if (entries[i].lastFrame < this.#attributeFrame - 1) {
+          entries[i].gpu.destroy();
+          entries.splice(i, 1);
+        }
+      }
+      if (!entries.length) this.#referenceBuffers.delete(source);
+    }
     for (const [owner, inputs] of this.#customBuffers) {
       for (const [name, entry] of inputs) {
-        if (owner.disposed || owner.getAttribute(name) !== entry.source) {
+        if (
+          owner.disposed ||
+          (entry.vertexColor
+            ? resolveShaderVertexColor(owner, name)
+            : owner.getAttribute(name)) !== entry.source
+        ) {
           entry.gpu.destroy();
           inputs.delete(name);
         }
@@ -1425,6 +1666,7 @@ export class WgpuNodePipelineStore
     pass: GpuRenderPassEncoder,
     item: NodeRenderItem,
     frame: WgpuNodeFrameState,
+    afterDraw?: () => void,
   ): number {
     if (this.#disposed) {
       return frame.stencilReference;
@@ -1520,10 +1762,19 @@ export class WgpuNodePipelineStore
     }
 
     const customInputs = record.emitted.customAttributes ?? [];
-    let instances: number | undefined;
+    const limit = item.geometry.drawRange?.instanceCount;
+    let instances =
+      limit !== undefined && Number.isFinite(limit) ? limit : undefined;
+    if (instances === 0) return frame.stencilReference;
     const namedBuffers: GpuBuffer[] = [];
     for (const input of customInputs) {
-      const source = item.geometry.getAttribute(input.name);
+      const reference = resolveShaderAttributeReference(item, input.name);
+      if (reference === null) return frame.stencilReference;
+      const source =
+        reference ??
+        (input.vertexColor
+          ? resolveShaderVertexColor(item.geometry, input.name)
+          : item.geometry.getAttribute(input.name));
       if (
         !source ||
         source.rate !== input.rate ||
@@ -1533,41 +1784,39 @@ export class WgpuNodePipelineStore
       )
         return frame.stencilReference;
       if (source.rate === "instance")
-        instances = Math.min(
-          instances ?? source.count,
-          source.count,
-          item.geometry.drawRange?.instanceCount ?? Infinity,
-        );
-      let inputs = this.#customBuffers.get(item.geometry);
-      if (!inputs) {
-        inputs = new Map<string, NamedStreamRecord>();
-        this.#customBuffers.set(item.geometry, inputs);
-      }
-      let entry = inputs.get(input.name);
-      if (!entry || entry.source !== source) {
-        entry?.gpu.destroy();
-        const gpu = this.#host.device.createBuffer({
-          label: `fourJS:node-attribute:${input.name}`,
-          size: source.array.length * 4,
-          usage: GPU_BUFFER_USAGE.VERTEX | GPU_BUFFER_USAGE.COPY_DST,
-        });
-        entry = { source, gpu, version: -1 };
+        instances = Math.min(instances ?? source.count, source.count);
+      let entry: NamedStreamRecord;
+      if (reference) {
+        let versions = this.#referenceBuffers.get(source);
+        if (!versions) {
+          versions = [];
+          this.#referenceBuffers.set(source, versions);
+        }
+        const found =
+          versions.find((v) => v.version === source.version) ??
+          versions.find((v) => v.lastFrame !== this.#attributeFrame);
+        entry = this.#uploadStream(input, source, found);
+        if (!found) versions.push(entry);
+      } else {
+        let inputs = this.#customBuffers.get(item.geometry);
+        if (!inputs) {
+          inputs = new Map<string, NamedStreamRecord>();
+          this.#customBuffers.set(item.geometry, inputs);
+        }
+        let prior = inputs.get(input.name);
+        if (
+          prior &&
+          (prior.source !== source ||
+            (prior.lastFrame === this.#attributeFrame &&
+              prior.version !== source.version))
+        ) {
+          if (prior.lastFrame === this.#attributeFrame)
+            this.#retiredStreams.add(prior.gpu);
+          else prior.gpu.destroy();
+          prior = undefined;
+        }
+        entry = this.#uploadStream(input, source, prior);
         inputs.set(input.name, entry);
-      }
-      if (entry.version !== source.version) {
-        const version = source.version,
-          ranges = source.uploadRangesSince?.(entry.version);
-        if (ranges) {
-          for (const { start, count } of ranges)
-            this.#host.device.queue.writeBuffer(
-              entry.gpu,
-              start * 4,
-              source.toFloat32(start, count),
-            );
-        } else
-          this.#host.device.queue.writeBuffer(entry.gpu, 0, source.toFloat32());
-        entry.version = version;
-        source.onUpload?.();
       }
       namedBuffers.push(entry.gpu);
     }
@@ -1612,7 +1861,7 @@ export class WgpuNodePipelineStore
     staging[base + 34] = frame.surfaceHeight ?? 0;
     staging[base + 35] = 0;
     let lane = base + 36;
-    for (const uniform of record.emitted.uniforms) {
+    for (const uniform of this.#uniformsByGraph.get(graph)!) {
       lane = writeUniformLanes(
         staging,
         lane,
@@ -1676,8 +1925,15 @@ export class WgpuNodePipelineStore
       slot += 1;
     }
     for (const buffer of namedBuffers) pass.setVertexBuffer(slot++, buffer);
-    submitMeshDraw(pass, geometry, frame.statistics, instances, item);
+    const submitted = submitMeshDraw(
+      pass,
+      geometry,
+      frame.statistics,
+      instances,
+      item,
+    );
     this.#cursorBytes = cursor + record.strideBytes;
+    if (submitted) afterDraw?.();
     return reference;
   }
 
@@ -1707,6 +1963,7 @@ export class WgpuNodePipelineStore
     rect?: EffectDestinationRect,
     destinationHeight?: number,
     destinationWidth?: number,
+    pass?: EffectRenderPass,
   ): void {
     if (this.#disposed) {
       return;
@@ -1723,6 +1980,17 @@ export class WgpuNodePipelineStore
     // header's divergence 2.
     if (record === null || record.emitted.domain !== "screen") {
       return;
+    }
+    const extra = pass && effectColorAttachments(pass);
+    let additionalTargets: WgpuRenderTargetRecord[] | undefined;
+    if (extra && pass) {
+      if (effectAttachmentFeedback(pass, extra)) return;
+      additionalTargets = [];
+      for (const target of extra) {
+        const record = this.#host.renderTargets.acquire(target);
+        if (!record) return;
+        additionalTargets.push(record);
+      }
     }
     let textureGroup: GpuBindGroup | null = null;
     if (record.emitted.textures.length > 0) {
@@ -1744,6 +2012,9 @@ export class WgpuNodePipelineStore
       colorWrite: true,
       topology: "triangle-list",
       colorFormat,
+      ...(additionalTargets && {
+        extraFormats: additionalTargets.map((t) => t.colorFormat),
+      }),
       depthFormat: null,
       stencil: null,
     });
@@ -1779,6 +2050,9 @@ export class WgpuNodePipelineStore
             ? this.#host.renderTargets.acquire(destination)?.multisampleView
             : undefined,
         ),
+        ...(additionalTargets?.map((t) =>
+          targetColorAttachment(t.colorView, t.multisampleView),
+        ) ?? []),
       ],
     });
     if (rect) {
@@ -1824,6 +2098,8 @@ export class WgpuNodePipelineStore
     this.#textureLayouts.clear();
     this.#storageLayouts.clear();
     this.#customBuffers.clear();
+    this.#referenceBuffers.clear();
+    this.#retiredStreams.clear();
     this.#storageBuffers.clear();
     this.#buffer = null;
     this.#staging = new Float32Array(0);
@@ -1844,6 +2120,9 @@ export class WgpuNodePipelineStore
     for (const inputs of this.#customBuffers.values()) {
       for (const entry of inputs.values()) entry.gpu.destroy();
     }
+    for (const entries of this.#referenceBuffers.values())
+      for (const entry of entries) entry.gpu.destroy();
+    for (const gpu of this.#retiredStreams) gpu.destroy();
     for (const stored of this.#storageBuffers.values()) {
       stored.gpu.destroy();
     }
@@ -1889,6 +2168,7 @@ export class WgpuNodePipelineStore
         authored,
         depthInput,
         directionalShadow,
+        this.#host.device.features?.has("clip-distances") === true,
       );
       const named = emitted.customAttributes?.length ?? 0;
       const limits = this.#host.device.limits;
@@ -1914,6 +2194,7 @@ export class WgpuNodePipelineStore
       }
       return null;
     }
+    this.#uniformsByGraph.set(graph, emitted.uniforms);
     const existing = this.#bySource.get(emitted.code);
     if (existing !== undefined) {
       cache.set(graph, existing);
@@ -1978,6 +2259,9 @@ export class WgpuNodePipelineStore
           this.#textureLayout(
             emitted.textures.length,
             depthInput ? emitted.textures.indexOf("sourceDepth") : -1,
+            undefined,
+            undefined,
+            emitted.sampleTypes,
           ),
         );
       }
@@ -2099,7 +2383,9 @@ export class WgpuNodePipelineStore
       if (stored === undefined) {
         const size = bound.count * shaderStorageStride(bound.type);
         stored = {
-          ...(bound.type === "vec3" ? { padded: new Float32Array(size) } : {}),
+          ...(SHADER_VALUE_COMPONENTS[bound.type] === 3
+            ? { padded: createShaderComponentArray(bound.type, size) }
+            : {}),
           gpu: device.createBuffer({
             label: `fourJS:node-storage:${names[index].name}`,
             size: size * Float32Array.BYTES_PER_ELEMENT,
@@ -2302,6 +2588,10 @@ export class WgpuNodePipelineStore
             ...(blend === undefined ? {} : { blend }),
             writeMask: state.colorWrite ? COLOR_WRITE_ALL : 0,
           },
+          ...(state.extraFormats?.map((format) => ({
+            format,
+            writeMask: COLOR_WRITE_ALL,
+          })) ?? []),
         ],
       },
       primitive: wgpuPrimitive(state.topology, state.face),
@@ -2381,6 +2671,7 @@ export class WgpuNodePipelineStore
         return geometry.normalBuffer;
       case "uv":
         return geometry.uvBuffer;
+      case "tangent":
       case "worldTangent":
       case "worldBitangent":
         return geometry.tangentBuffer ?? null;
@@ -2410,7 +2701,14 @@ export class WgpuNodePipelineStore
       if (bound === null) {
         return null;
       }
-      if (!this.#resolveTexture(bound, activeTarget, index)) {
+      if (
+        !this.#resolveTexture(
+          bound,
+          activeTarget,
+          index,
+          record.emitted.sampleTypes?.[index],
+        )
+      ) {
         return null;
       }
     }
@@ -2429,6 +2727,7 @@ export class WgpuNodePipelineStore
     bound: NonNullable<ReturnType<WgpuNodeItemMaterial["getTexture"]>>,
     activeTarget: WgpuCacheableRenderTarget | null,
     index: number,
+    sampleType?: string,
   ): boolean {
     const renderTargets = this.#host.renderTargets;
     if (isRenderTargetTexture(bound)) {
@@ -2443,6 +2742,13 @@ export class WgpuNodePipelineStore
       pairScratch[index * 2] = view;
       pairScratch[index * 2 + 1] = renderTargets.sampleSampler(target);
       return true;
+    }
+    if (
+      bound.format === "rgba32float" &&
+      sampleType !== "unfilterable-float" &&
+      !this.#host.device.features?.has("float32-filterable")
+    ) {
+      return false;
     }
     const textureRecord = this.#host.textures.acquireResource(bound);
     if (textureRecord === null) {
@@ -2544,7 +2850,12 @@ export class WgpuNodePipelineStore
         if (
           !input ||
           (!isRenderTargetTexture(input) && input.dimension !== "2d") ||
-          !this.#resolveTexture(input, destination, index)
+          !this.#resolveTexture(
+            input,
+            destination,
+            index,
+            record.emitted.sampleTypes?.[index],
+          )
         )
           return null;
       }
@@ -2553,6 +2864,9 @@ export class WgpuNodePipelineStore
       effect,
       names.length,
       effect.sourceDepth ? names.indexOf("sourceDepth") : -1,
+      undefined,
+      undefined,
+      record.emitted.sampleTypes,
     );
   }
 
@@ -2588,9 +2902,10 @@ export class WgpuNodePipelineStore
       writeEffectViewport(staging, staging.length - 4, width, height, rect);
     const uniforms = effect.uniforms;
     if (uniforms !== undefined) {
-      const slots = assignUniformSlots(emitted.uniforms).slots;
+      const uniformLayout = this.#uniformsByGraph.get(effect.graph)!;
+      const slots = assignUniformSlots(uniformLayout).slots;
       const reflected = new Map(
-        emitted.uniforms.map((uniform) => [uniform.name, uniform]),
+        uniformLayout.map((uniform) => [uniform.name, uniform]),
       );
       // Sorted so the packed bytes are a function of the pass, not of a
       // record's key order (§33) — the GL graph-effect arm's rule.

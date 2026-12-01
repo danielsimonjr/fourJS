@@ -41,7 +41,11 @@ it("checks dimensioned graph coordinates, conflicts, screen domains and one-laye
   const cube = new Texture({ width: 1, height: 1, dimension: "cube" });
   const graph = new NodeMaterialBuilder();
   graph.output.color = graph.texture(cube);
-  expect(() => graph.graph()).toThrow(/vec3/);
+  const reflected = graph.build();
+  expect(reflected.getTexture("texture0")).toBe(cube);
+  reflected.dispose();
+  graph.output.color = graph.texture(cube, graph.vec2(0, 0));
+  expect(() => graph.graph()).toThrow(/texture uv must be vec3; got vec2/);
   const screen = new ShaderGraphBuilder("screen");
   screen.output.color = screen.sampler("cube", screen.vec3(0, 0, 1), "cube");
   expect(() => screen.graph()).toThrow(/domain/);

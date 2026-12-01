@@ -42,7 +42,7 @@ vec4 shade(vec2 uv) {
 }
 ```
 
-This authoring subset supports float and vector uniforms and initialized locals, scalar literals, vector construction, swizzles, arithmetic, and selected floating-point builtins such as `sin`, `dot`, `mix`, `clamp` and `smoothstep`. Declare inputs with `uniform sampler2D image;` and bind them using the graph effect’s texture map. The converter supports `texture`, `texture2D`, optional bias, `textureLod`, and `textureGrad`. The converter also recognizes a ShaderToy-style `void mainImage(out vec4 fragColor, in vec2 fragCoord)` with one final assignment to the output. Set the `iResolution` vec2 uniform to the screen pass dimensions in pixels when using coordinates or resolution. Fragment centers use bottom-left coordinates. `iTime` reads the native frame time and `iChannel0` through `iChannel3` are named graph textures. Scalar/vector helpers can call other helpers, reference uniforms, and overload by parameter type. Reachable helper bodies are inlined with lexical parameter and local scope. The compiler rejects recursive calls and caps inlining at 64 nested calls, 1,024 total calls, and 1,024 native graph nodes. Finite scalar comparisons support ternary expressions and `if`/`else if`/`else` branches, including early-return guards. Conditions may combine comparisons with `&&` and `||`. Branches can assign initialized local variables and then continue with shared calculations. Each branch has its own local scope. Terminal ShaderToy branches assign the output in both arms. The graph computes pure branch values and selects the result per pixel. Braced `for` loops unroll integral literal or global `const int` bounds. They support ascending and descending strict or inclusive tests, fixed strides, per-fragment `break` and `continue` on the innermost loop, and scalar/vector local updates with `+=`, `-=`, `*=` and `/=`. Use `float(i)` to read an integer counter in shader math. Limits are 64 iterations per loop, 16 nested loops and 1,024 total iterations in addition to the graph-node cap. Data-dependent loops, component assignments, helper output parameters, preprocessing, multiple ShaderToy passes and additional builtins are outside this subset. The converter runs during authoring. Applications load the resulting graph data through their usual validation and rendering paths.
+This authoring subset supports float and vector uniforms and initialized locals, scalar literals, vector construction, swizzles, arithmetic, and selected floating-point builtins including `sin`, `dot`, `mix`, `clamp`, `smoothstep`, one- and two-argument `atan`, `inversesqrt`, `round`, `trunc`, `faceforward`, `refract`, and fragment derivatives (`dFdx`, `dFdy`, `fwidth`). Declare inputs with `uniform sampler2D image;` and bind them using the graph effect’s texture map. The converter supports `texture`, `texture2D`, optional bias, `textureLod`, and `textureGrad`. The converter also recognizes a ShaderToy-style `void mainImage(out vec4 fragColor, in vec2 fragCoord)` with a writable color output. Assign it before returning. A bare `return;` preserves the current color for that invocation and skips its remaining writes. Set the `iResolution` vec2 uniform to the screen pass dimensions in pixels when using coordinates or resolution. Fragment centers use bottom-left coordinates. `iTime` reads the native frame time and `iChannel0` through `iChannel3` are named graph textures. Scalar/vector helpers can call other helpers, reference uniforms, and overload by parameter type. Reachable helper bodies are inlined with lexical parameter and local scope. The compiler rejects recursive calls and caps inlining at 64 nested calls, 1,024 total calls, and 1,024 native graph nodes. Finite scalar comparisons support ternary expressions and `if`/`else if`/`else` branches, including early-return guards. Conditions may combine comparisons with `&&` and `||`. Branches can assign initialized local variables and then continue with shared calculations. Each branch has its own local scope. Every path through a ShaderToy entry point must initialize its output. The graph computes pure branch values and selects the result per pixel. Braced `for` loops unroll integral literal or global `const int` bounds. A static counter bound may be followed by `&&` comparisons against runtime values. Each iteration re-evaluates those comparisons against the current locals. They support ascending and descending strict or inclusive tests, fixed strides, per-fragment `break` and `continue` on the innermost loop, and scalar/vector local updates with `+=`, `-=`, `*=` and `/=`. Use `float(i)` to read an integer counter in shader math. Limits are 64 iterations per loop, 16 nested loops and 1,024 total iterations in addition to the graph-node cap. Helper input parameters are local copies. Assigning to a mutable input leaves its caller’s value intact. Mutable local vectors support component and swizzle assignments, including compound assignments. A write may target each lane once. Loops without a static upper bound, helper output parameters, preprocessing, multiple ShaderToy passes and additional builtins are outside this subset. The converter runs during authoring. Applications load the resulting graph data through their usual validation and rendering paths.
 
 ## A first node material
 
@@ -87,6 +87,10 @@ Facts worth knowing before you fight them:
 - `builder.time()` reads §9 **render** time, never simulation time: a shader
   is a rendering artefact, and nothing downstream of one may become simulation
   input (§42/§43).
+
+### Cube textures
+
+Sample a bound cube with `builder.texture(cube)` or declare a named cube with `builder.sampler("sky", undefined, "cube")` and call `material.setTexture("sky", cube)`. Both use the reflected camera ray and transformed geometry normal by default. Pass a world-space direction as the second argument for an explicit lookup. For refraction, pass `builder.cubeDirection(indexRatio)` and supply the ratio of the incident and transmitted indices of refraction. The direction follows the active perspective or orthographic camera. Use `builder.cubeDirection(indexRatio, "view")` to obtain camera-space components. The optional third argument accepts a local `position` and a view-space `normalView`. Supply the final shading normal for the visible side of the surface. Pass the same displaced position used by the vertex output when sampling an environment from a deformed surface. A named binding can be replaced after the material is built. Distinct sampler names can refer to the same initial cube and be updated independently. Use `.level(lod)` for an explicit mip level or `.bias(offset)` for a fragment mip bias. [Rendered comparisons](../../tests/browser/fixtures/cube-accessors-page.mjs)
 
 ## Registering a backend's node pipeline
 
@@ -142,6 +146,8 @@ Two domains, fixed at builder construction:
 Bounds, checked at validation: at most `MAX_SHADER_GRAPH_NODES = 1024` nodes
 and `MAX_SHADER_GRAPH_TEXTURES = 8` distinct samplers per graph (§96 input
 bounds — a graph is JSON a scene document may some day carry).
+
+Call `direction.transformDirection(matrix)` to apply the linear part of a mat3 or mat4 and normalize the result. For an orthonormal view matrix this converts a world-space normal to view space. Use `normal.transformNormalByInverseViewMatrix(viewMatrix)` for the reverse conversion.
 
 ## Vertex displacement
 
@@ -225,11 +231,14 @@ collects nothing and pays nothing.
 
 ## Storage buffers (§82, WebGPU only)
 
-`builder.storage(name, "float" | "vec2" | "vec4", count, index)` reads one
-element of a read-only storage buffer; the index is a float node, truncated
-and clamped to `[0, count - 1]`, so a read never leaves the allocation. Bind
-data with `material.setStorage(name, new ShaderStorageBuffer(type, count))`,
-write `buffer.data` in place and call `markUpdated()` to re-upload. At most
+`builder.storage(name, type, count, index)` reads one element. Use `float`,
+`int`, `uint` or a two-, three- or four-component vector of one of those
+types. The float index is truncated and clamped to `[0, count - 1]`. Bind
+a `ShaderStorageBuffer(type, count)` with `material.setStorage(name, buffer)`.
+Write tightly packed components to `buffer.data` and call `markUpdated()` to
+upload them. Signed and unsigned integer buffers preserve all 32 bits. Each
+three-component vector occupies four words in a GPU compute buffer bound to
+the same graph. At most
 `MAX_SHADER_GRAPH_STORAGE = 4` buffers of at most 65,536 elements; fragment
 stage and `"surface"` domain only. WebGL 2 has no storage buffers: the GLSL
 emitter refuses such a graph (one development warning, draws skipped, never an
@@ -253,7 +262,16 @@ subgraph. Parameters name every uniform in the declaration; `result` defaults
 to the graph's colour output and can instead select a typed intermediate node.
 `fn.call(builder, ...arguments)` substitutes typed operands and remaps the
 subgraph into the caller's scope. Repeating the same call with identical argument
-expression handles reuses its result. Named samplers stay explicit resources.
+expression handles reuses its result. Named samplers and storage buffers keep their declared binding types. A function that reads a mesh index uses the vertex or instance index at the draw that called it.
+
+Use `builder.variable(initial)` to hold a scalar or vector while building expressions. `local.assign(expression)` replaces the current value with another expression of the same type. Each read of `local.value` captures the expression that was current at that point.
+
+```ts
+const brightness = builder.variable(builder.uniform("brightness", "float"));
+const before = brightness.value;
+brightness.assign(before.multiply(0.5));
+builder.output.color = builder.vec4(before, brightness.value, 0, 1);
+```
 
 The plugin registry accepts the same JSON-safe declarations through
 `SHADER_OPERATORS` → `registerDefinition()`, with `getDefinition()` for lookup.
@@ -263,6 +281,8 @@ The closed operator set remains enforced at runtime as well as in TypeScript.
 selects a frozen graph alternative. Equivalent emitted sources share a backend
 program; different alternatives retain independent reflection and resources.
 This is a finite variant family; for per-define specialisation inside one graph see the previous section.
+
+Use `inspectShaderNode(emittedProgram, expression.nodeId)` from `@fourjs/materials` to inspect a particular expression after compilation. Each result includes the generated declaration, complete source text, shader stage, and one-based line and column. Nodes shared across stages can have multiple results. An unreachable node has none.
 
 Both emitters expose `sourceMap`: one-based line/column locations, graph node IDs,
 and stages. GLSL maps are separated into `vertex` and `fragment`; WGSL has one

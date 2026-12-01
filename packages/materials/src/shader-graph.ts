@@ -46,8 +46,56 @@
 export type ShaderNodeId = number;
 
 /** The value shape flowing along an edge (§60 "reflection metadata"). */
-export type ShaderValueType =
+export type ShaderFloatType =
   "float" | "vec2" | "vec3" | "vec4" | "mat2" | "mat3" | "mat4";
+
+/** Exact 32-bit integer scalar and vector intermediates. */
+export type ShaderIntegerType = "uint" | "int" | `${"i" | "u"}vec${2 | 3 | 4}`;
+/** All types carried by a graph edge. */
+export type ShaderValueType = ShaderFloatType | ShaderIntegerType;
+
+/** Recognizes the integer graph types that require bit-preserving transport. */
+export function isShaderIntegerType(type: string): type is ShaderIntegerType {
+  return type === "int" || type === "uint" || /^[iu]vec[234]$/.test(type);
+}
+
+const packedSignatures = {
+  packHalf2x16: ["vec2", "uint"],
+  packSnorm2x16: ["vec2", "uint"],
+  packUnorm2x16: ["vec2", "uint"],
+  packUnorm4x8: ["vec4", "uint"],
+  packSnorm4x8: ["vec4", "uint"],
+  unpackHalf2x16: ["uint", "vec2"],
+  unpackSnorm2x16: ["uint", "vec2"],
+  unpackUnorm2x16: ["uint", "vec2"],
+  unpackSnorm4x8: ["uint", "vec4"],
+  unpackUnorm4x8: ["uint", "vec4"],
+  pack4xI8: ["ivec4", "uint"],
+  pack4xI8Clamp: ["ivec4", "uint"],
+  pack4xU8: ["uvec4", "uint"],
+  pack4xU8Clamp: ["uvec4", "uint"],
+  unpack4xI8: ["uint", "ivec4"],
+  unpack4xU8: ["uint", "uvec4"],
+  ivec2ToFloat: ["ivec2", "vec2"],
+  uvec2ToFloat: ["uvec2", "vec2"],
+  ivec3ToFloat: ["ivec3", "vec3"],
+  uvec3ToFloat: ["uvec3", "vec3"],
+  toInt: ["float", "int"],
+  toUint: ["float", "uint"],
+  toIvec2: ["vec2", "ivec2"],
+  toUvec2: ["vec2", "uvec2"],
+  toIvec3: ["vec3", "ivec3"],
+  toUvec3: ["vec3", "uvec3"],
+  toIvec4: ["vec4", "ivec4"],
+  toUvec4: ["vec4", "uvec4"],
+  ivec4ToFloat: ["ivec4", "vec4"],
+  uvec4ToFloat: ["uvec4", "vec4"],
+  intToFloat: ["int", "float"],
+  uintToFloat: ["uint", "float"],
+} as const;
+/** Operations on packed words, typed lanes and explicit numeric conversions. */
+export type ShaderPackedOp =
+  keyof typeof packedSignatures | "dot4I8Packed" | "dot4U8Packed";
 
 /**
  * Which stage inputs a graph may name (§60 "vertex attributes"), and therefore
@@ -78,11 +126,14 @@ export type ShaderAttributeName =
   | "uv"
   | "uv1"
   | "color"
+  | "tangent"
   | "worldTangent"
   | "worldBitangent";
 
 /** Type and input stepping for an application-defined numeric surface input. */
 export interface ShaderCustomAttribute {
+  /** A vertex color set accepts RGB or RGBA and defaults to opaque white when absent. */
+  readonly vertexColor?: true;
   readonly name: string;
   readonly type: "float" | "vec2" | "vec3" | "vec4";
   readonly rate: "vertex" | "instance";
@@ -96,13 +147,24 @@ export interface ShaderCustomAttribute {
  */
 const unaryOperators = [
   "transpose",
+  "inverse",
   "determinant",
   "sin",
   "cos",
   "tan",
   "asin",
   "acos",
+  "countLeadingZeros",
+  "countTrailingZeros",
+  "countOneBits",
+  "bitNot",
   "atan",
+  "sinh",
+  "cosh",
+  "tanh",
+  "asinh",
+  "acosh",
+  "atanh",
   "abs",
   "sign",
   "floor",
@@ -128,7 +190,8 @@ const unaryOperators = [
 ] as const;
 
 /** Scalar and vector operations supported by native shader graphs. */
-export type ShaderUnaryOp = (typeof unaryOperators)[number];
+export type ShaderUnaryOp =
+  (typeof unaryOperators)[number] | keyof typeof packedSignatures;
 
 /** Scalar comparisons produce numeric predicates for runtime selection. */
 export type ShaderComparisonOp = "<" | "<=" | ">" | ">=" | "==" | "!=";
@@ -144,6 +207,13 @@ export function isShaderComparison(op: string): op is ShaderComparisonOp {
  */
 export type ShaderBinaryOp =
   | ShaderComparisonOp
+  | "bitAnd"
+  | "bitOr"
+  | "bitXor"
+  | "shiftLeft"
+  | "shiftRight"
+  | "dot4I8Packed"
+  | "dot4U8Packed"
   | "add"
   | "subtract"
   | "multiply"
@@ -178,7 +248,7 @@ export type ShaderNode =
     }
   | {
       readonly kind: "uniform";
-      readonly type: ShaderValueType;
+      readonly type: ShaderFloatType;
       readonly name: string;
     }
   | {
@@ -225,11 +295,23 @@ export type ShaderNode =
         | "faceDirection"
         | "time"
         | "fragmentPixel"
+        | "pointUV"
         | "viewport"
         | "screenCoordinate"
         | "screenSize"
         | "fragmentDepth";
     }
+  | {
+      readonly kind: "bitcast";
+      readonly type: ShaderValueType;
+      readonly source: ShaderNodeId;
+    }
+  | {
+      readonly kind: "arrayElement";
+      readonly elements: readonly ShaderNodeId[];
+      readonly index: ShaderNodeId;
+    }
+  | { readonly kind: "meshIndex"; readonly scope: "vertex" | "instance" }
   | { readonly kind: "interpolate"; readonly source: ShaderNodeId }
   | {
       readonly kind: "compose";
@@ -303,12 +385,25 @@ export type ShaderNode =
       readonly index?: ShaderNodeId;
     };
 
-/** Floating scalar and vector elements a storage node may read. */
-export type ShaderStorageElementType = "float" | "vec2" | "vec3" | "vec4";
+/** Numeric scalar and vector elements a storage node may read. */
+export type ShaderStorageElementType =
+  "float" | "vec2" | "vec3" | "vec4" | ShaderIntegerType;
 
-/** Storage-array stride in floats, including the WGSL alignment of a vec3 element. */
+/** Recognizes scalar and vector types in serialized storage declarations. */
+export function isShaderStorageElementType(
+  type: unknown,
+): type is ShaderStorageElementType {
+  return (
+    typeof type === "string" &&
+    Object.hasOwn(SHADER_VALUE_COMPONENTS, type) &&
+    !type.startsWith("mat")
+  );
+}
+
+/** Storage-array stride in 32-bit words, including the WGSL alignment of a vec3 element. */
 export function shaderStorageStride(type: ShaderStorageElementType): number {
-  return type === "vec3" ? 4 : SHADER_VALUE_COMPONENTS[type];
+  const components = SHADER_VALUE_COMPONENTS[type];
+  return components === 3 ? 4 : components;
 }
 
 /** Scalar members of the light family and their types. */
@@ -359,6 +454,8 @@ export interface ShaderGraph {
   readonly defines?: Readonly<Record<string, boolean>>;
   /** `vec4`, required. The fragment result, in the domain's colour space (§60a). */
   readonly color: ShaderNodeId;
+  /** Extra screen-pass color outputs in declaration order. Location zero is always the primary color. */
+  readonly attachments?: Readonly<Record<string, ShaderNodeId>>;
   /** Optional fragment coverage. Fragments with a nonpositive value leave the destination unchanged. */
   readonly coverage?: ShaderNodeId;
   /**
@@ -369,12 +466,16 @@ export interface ShaderGraph {
    * no §85 warning is raised when a displacing material sits on a collider.
    */
   readonly positionOffset?: ShaderNodeId;
+  /** Optional homogeneous clip-space vertex output. Mutually exclusive with positionOffset. */
+  readonly clipPosition?: ShaderNodeId;
+  /** Signed vertex distances to up to eight user clipping planes. The visible portion of the primitive has nonnegative distances. */
+  readonly clipDistances?: readonly ShaderNodeId[];
 }
 
 /** One uniform a compiled shader exposes (§60 "reflection metadata"). */
 export interface ShaderUniformReflection {
   readonly name: string;
-  readonly type: ShaderValueType;
+  readonly type: ShaderFloatType;
 }
 
 /** One sampler a compiled shader exposes (§60 "textures and samplers"). */
@@ -486,6 +587,14 @@ export const SHADER_LIGHT_ARRAY_TYPES: Readonly<
 export const SHADER_VALUE_COMPONENTS: Readonly<
   Record<ShaderValueType, number>
 > = Object.freeze({
+  uint: 1,
+  int: 1,
+  ivec2: 2,
+  uvec2: 2,
+  ivec3: 3,
+  uvec3: 3,
+  ivec4: 4,
+  uvec4: 4,
   float: 1,
   vec2: 2,
   vec3: 3,
@@ -503,6 +612,7 @@ export const SHADER_ATTRIBUTE_TYPES: Readonly<
   normal: "vec3",
   uv: "vec2",
   uv1: "vec2",
+  tangent: "vec4",
   worldTangent: "vec3",
   worldBitangent: "vec3",
   color: "vec4",
@@ -566,74 +676,97 @@ function requireReference(id: ShaderNodeId, index: number, what: string): void {
 
 /**
  * Calls `visit` with every node id `node` references, in declaration order
- * (§33). Exported because the emitter's reachability walk and this module's
+ * (§33). The second argument names the field, and the third gives the index
+ * within an array field. Exported because the emitter's reachability walk and this module's
  * validation must agree on what "references" means, and one function cannot
  * drift from itself.
  */
 export function forEachShaderNodeReference(
   node: ShaderNode,
-  visit: (id: ShaderNodeId) => void,
+  visit: (id: ShaderNodeId, field: string, element?: number) => void,
 ): void {
   switch (node.kind) {
     case "directionalShadow":
-      visit(node.position);
-      visit(node.normal);
+      visit(node.position, "position");
+      visit(node.normal, "normal");
       return;
     case "matcapUv":
-      visit(node.position);
-      visit(node.normal);
-      visit(node.eye);
+      visit(node.position, "position");
+      visit(node.normal, "normal");
+      visit(node.eye, "eye");
       return;
     case "textureSize":
-      visit(node.level);
+      visit(node.level, "level");
       return;
     case "texture":
-      visit(node.uv);
-      if (node.level !== undefined) visit(node.level);
-      if (node.bias !== undefined) visit(node.bias);
-      if (node.grad) for (const id of node.grad) visit(id);
+      visit(node.uv, "uv");
+      if (node.level !== undefined) visit(node.level, "level");
+      if (node.bias !== undefined) visit(node.bias, "bias");
+      if (node.grad)
+        for (const [i, id] of node.grad.entries()) visit(id, "grad", i);
+      return;
+    case "arrayElement":
+      visit(node.index, "index");
+      for (const [i, id] of node.elements.entries()) visit(id, "elements", i);
       return;
     case "compose":
-      for (const part of node.parts) {
-        visit(part);
-      }
+      for (const [i, id] of node.parts.entries()) visit(id, "parts", i);
       return;
     case "interpolate":
+    case "bitcast":
     case "swizzle":
-      visit(node.source);
+      visit(node.source, "source");
       return;
     case "unary":
-      visit(node.source);
+      visit(node.source, "source");
       return;
     case "binary":
-      visit(node.left);
-      visit(node.right);
+      visit(node.left, "left");
+      visit(node.right, "right");
       return;
     case "ternary":
-      for (const input of node.inputs) visit(input);
+      for (const [i, id] of node.inputs.entries()) visit(id, "inputs", i);
       return;
     case "mix":
-      visit(node.a);
-      visit(node.b);
-      visit(node.t);
+      visit(node.a, "a");
+      visit(node.b, "b");
+      visit(node.t, "t");
       return;
     case "storage":
-      visit(node.index);
-      if (node.find !== undefined) visit(node.find);
+      visit(node.index, "index");
+      if (node.find !== undefined) visit(node.find, "find");
       return;
     case "select":
       // Structural walk: both branches. Liveness is define-aware elsewhere.
-      visit(node.then);
-      visit(node.otherwise);
+      visit(node.then, "then");
+      visit(node.otherwise, "otherwise");
       return;
     case "light":
       if (node.index !== undefined) {
-        visit(node.index);
+        visit(node.index, "index");
       }
       return;
-    default:
-      // constant, uniform, attribute, time: leaves.
+    case "constant":
+    case "uniform":
+    case "attribute":
+    case "customAttribute":
+    case "meshIndex":
+    case "faceDirection":
+    case "time":
+    case "fragmentPixel":
+    case "pointUV":
+    case "viewport":
+    case "screenCoordinate":
+    case "screenSize":
+    case "fragmentDepth":
+    case "modelViewProjection":
+    case "modelMatrix":
+    case "viewProjection":
       return;
+    default:
+      throw new RangeError(
+        "Unknown shader node: " + JSON.stringify(node satisfies never),
+      );
   }
 }
 
@@ -644,6 +777,36 @@ function binaryResultType(
   left: ShaderValueType,
   right: ShaderValueType,
 ): ShaderValueType {
+  if (
+    op === "bitAnd" ||
+    op === "bitOr" ||
+    op === "bitXor" ||
+    op === "shiftLeft" ||
+    op === "shiftRight"
+  ) {
+    if (!isShaderIntegerType(left) || !isShaderIntegerType(right))
+      refuse(index, op + " requires integer operands");
+    const shift = op === "shiftLeft" || op === "shiftRight";
+    if (shift ? !right.startsWith("u") : left[0] !== right[0])
+      refuse(index, op + " requires compatible signedness");
+    if (
+      SHADER_VALUE_COMPONENTS[right] !== 1 &&
+      SHADER_VALUE_COMPONENTS[right] !== SHADER_VALUE_COMPONENTS[left]
+    )
+      refuse(index, op + " needs a scalar or matching-width right operand");
+    return left;
+  }
+  if (
+    isShaderIntegerType(left) &&
+    left === right &&
+    (op === "add" || op === "subtract" || op === "multiply")
+  )
+    return left;
+  if (op === "dot4I8Packed" || op === "dot4U8Packed") {
+    if (left !== "uint" || right !== "uint")
+      refuse(index, op + " requires two packed uint words");
+    return op === "dot4I8Packed" ? "int" : "uint";
+  }
   if (isShaderComparison(op)) {
     if (left === "float" && right === "float") return "float";
     refuse(index, `scalar comparison ${op} requires two floats`);
@@ -739,11 +902,27 @@ function unaryResultType(
   op: ShaderUnaryOp,
   source: ShaderValueType,
 ): ShaderValueType {
-  if (!unaryOperators.includes(op)) {
+  if (
+    op === "bitNot" ||
+    op === "countLeadingZeros" ||
+    op === "countTrailingZeros" ||
+    op === "countOneBits"
+  ) {
+    if (!isShaderIntegerType(source))
+      refuse(index, op + " requires an integer");
+    return source;
+  }
+  if (Object.hasOwn(packedSignatures, op)) {
+    const [input, result] =
+      packedSignatures[op as keyof typeof packedSignatures];
+    if (source !== input) refuse(index, op + " requires " + input);
+    return result;
+  }
+  if (!(unaryOperators as readonly string[]).includes(op)) {
     refuse(index, `unknown unary operator ${JSON.stringify(op)}`);
   }
-  if (op === "determinant" || op === "transpose") {
-    if (isScalarOrVector(source)) refuse(index, op + " requires a matrix");
+  if (op === "determinant" || op === "transpose" || op === "inverse") {
+    if (!source.startsWith("mat")) refuse(index, op + " requires a matrix");
     return op === "determinant" ? "float" : source;
   }
   if (op === "normalize") {
@@ -876,6 +1055,15 @@ function analyzeGraph(
           );
         }
         for (const component of node.value) {
+          if (isShaderIntegerType(node.type)) {
+            const signed = node.type.startsWith("i");
+            if (
+              !Number.isInteger(component) ||
+              component < (signed ? -2147483648 : 0) ||
+              component > (signed ? 2147483647 : 4294967295)
+            )
+              refuse(index, "integer constant outside its 32-bit range");
+          }
           if (!Number.isFinite(component)) {
             refuse(
               index,
@@ -887,6 +1075,8 @@ function analyzeGraph(
         break;
       }
       case "uniform": {
+        if (isShaderIntegerType(node.type))
+          refuse(index, "integer uniforms require explicit word transport");
         if (typeof SHADER_VALUE_COMPONENTS[node.type] !== "number") {
           refuse(index, `unknown type ${JSON.stringify(node.type)}`);
         }
@@ -958,6 +1148,14 @@ function analyzeGraph(
           (node.rate !== "vertex" && node.rate !== "instance")
         )
           refuse(index, "Invalid custom attribute type or input rate.");
+        if (
+          node.vertexColor !== undefined &&
+          (node.vertexColor !== true ||
+            node.type !== "vec4" ||
+            node.rate !== "vertex" ||
+            !/^color(?:0|[1-9][0-9]*)$/.test(node.name))
+        )
+          refuse(index, "Invalid vertex color stream.");
         types.push(node.type);
         break;
       }
@@ -1088,9 +1286,24 @@ function analyzeGraph(
           refuse(index, node.kind + " requires a surface graph");
         types.push("mat4");
         break;
+      case "meshIndex":
+        if (
+          graph.domain !== "surface" ||
+          (node.scope !== "vertex" && node.scope !== "instance")
+        )
+          refuse(
+            index,
+            "meshIndex requires a surface graph and a vertex or instance scope",
+          );
+        types.push("uint");
+        break;
       case "interpolate":
         requireReference(node.source, index, "interpolation input");
-        if (graph.domain !== "surface" || !isScalarOrVector(types[node.source]))
+        if (
+          graph.domain !== "surface" ||
+          (!isScalarOrVector(types[node.source]) &&
+            !isShaderIntegerType(types[node.source]))
+        )
           refuse(index, "interpolation requires a surface scalar or vector");
         types.push(types[node.source]);
         break;
@@ -1110,9 +1323,10 @@ function analyzeGraph(
           refuse(index, "fragmentDepth requires a surface graph");
         types.push("float");
         break;
+      case "pointUV":
       case "fragmentPixel":
         if (graph.domain !== "surface")
-          refuse(index, "fragmentPixel requires a surface graph");
+          refuse(index, node.kind + " requires a surface graph");
         types.push("vec2");
         break;
       case "faceDirection":
@@ -1124,11 +1338,35 @@ function analyzeGraph(
         types.push("float");
         break;
       }
-      case "compose": {
-        if (!isVector(node.type) && node.type !== "mat2") {
+      case "arrayElement": {
+        requireReference(node.index, index, "array index");
+        if (
+          types[node.index] !== "float" ||
+          node.elements.length === 0 ||
+          node.elements.length > MAX_SHADER_GRAPH_NODES
+        )
           refuse(
             index,
-            `compose builds vectors; got ${JSON.stringify(node.type)}`,
+            "array access needs a scalar index and a nonempty bounded table",
+          );
+        for (const element of node.elements) {
+          requireReference(element, index, "array element");
+          if (types[element] !== types[node.elements[0]])
+            refuse(index, "array elements require matching types");
+        }
+        types.push(types[node.elements[0]]);
+        break;
+      }
+      case "compose": {
+        if (
+          !isVector(node.type) &&
+          node.type !== "mat2" &&
+          node.type !== "mat3" &&
+          node.type !== "mat4"
+        ) {
+          refuse(
+            index,
+            `compose builds vectors or square matrices; got ${JSON.stringify(node.type)}`,
           );
         }
         const components = SHADER_VALUE_COMPONENTS[node.type];
@@ -1145,6 +1383,11 @@ function analyzeGraph(
               index,
               "mat2 requires four scalar elements or two vec2 columns",
             );
+          if (
+            (node.type === "mat3" && partType !== "vec3") ||
+            (node.type === "mat4" && partType !== "vec4")
+          )
+            refuse(index, `${node.type} needs matching vector columns`);
           if (!isScalarOrVector(partType)) {
             refuse(
               index,
@@ -1165,10 +1408,32 @@ function analyzeGraph(
         types.push(node.type);
         break;
       }
+      case "bitcast": {
+        requireReference(node.source, index, "bitcast source");
+        const source = types[node.source];
+        if (
+          !Object.hasOwn(SHADER_VALUE_COMPONENTS, node.type) ||
+          source.startsWith("mat") ||
+          node.type.startsWith("mat") ||
+          SHADER_VALUE_COMPONENTS[source] !== SHADER_VALUE_COMPONENTS[node.type]
+        )
+          refuse(
+            index,
+            "bitcast requires scalar or vector types of equal width",
+          );
+        types.push(node.type);
+        break;
+      }
       case "swizzle": {
         requireReference(node.source, index, "swizzle source");
         const sourceType = types[node.source];
-        if (!isVector(sourceType)) {
+        if (
+          !isVector(sourceType) &&
+          !(
+            isShaderIntegerType(sourceType) &&
+            SHADER_VALUE_COMPONENTS[sourceType] > 1
+          )
+        ) {
           refuse(index, `swizzle needs a vector source; got ${sourceType}`);
         }
         if (!SWIZZLE_PATTERN.test(node.pattern)) {
@@ -1188,7 +1453,19 @@ function analyzeGraph(
           }
         }
         // Total over the pattern regex: 1–4 components.
-        types.push(SWIZZLE_RESULT_TYPES[node.pattern.length - 1]);
+        const width = node.pattern.length as 1 | 2 | 3 | 4;
+        if (isShaderIntegerType(sourceType)) {
+          const signed = sourceType.startsWith("i");
+          types.push(
+            width === 1
+              ? signed
+                ? "int"
+                : "uint"
+              : `${signed ? "i" : "u"}vec${width}`,
+          );
+        } else {
+          types.push(SWIZZLE_RESULT_TYPES[width - 1]);
+        }
         break;
       }
       case "unary": {
@@ -1253,18 +1530,17 @@ function analyzeGraph(
         requireReference(node.b, index, "mix b");
         requireReference(node.t, index, "mix t");
         const aType = types[node.a];
-        if (!isScalarOrVector(aType) || types[node.b] !== aType) {
+        const bType = types[node.b];
+        const tType = types[node.t];
+        const width = [aType, bType, tType].find(isVector) ?? "float";
+        if (![aType, bType].every((type) => type === "float" || type === width))
           refuse(
             index,
-            `mix blends two values of one float/vector type; got ` +
-              `${types[node.a]} and ${types[node.b]}`,
+            `mix blends floats or matching vectors; got ${aType} and ${bType}`,
           );
-        }
-        const tType = types[node.t];
-        if (tType !== "float" && tType !== aType) {
-          refuse(index, `mix t must be float or ${aType}; got ${tType}`);
-        }
-        types.push(aType);
+        if (tType !== "float" && tType !== width)
+          refuse(index, `mix t must be float or ${width}; got ${tType}`);
+        types.push(width);
         break;
       }
       case "storage": {
@@ -1281,15 +1557,10 @@ function analyzeGraph(
               "(letter first, no double underscore, at most 64 characters)",
           );
         }
-        if (
-          node.type !== "float" &&
-          node.type !== "vec2" &&
-          node.type !== "vec3" &&
-          node.type !== "vec4"
-        ) {
+        if (!isShaderStorageElementType(node.type)) {
           refuse(
             index,
-            `storage element type must be float, vec2, vec3 or vec4; got ${JSON.stringify(node.type)}`,
+            `storage element type must be a numeric scalar or vector; got ${JSON.stringify(node.type)}`,
           );
         }
         if (
@@ -1403,26 +1674,46 @@ function analyzeGraph(
   if (requireColor && types[color] !== "vec4") {
     refuse(null, `color must be vec4; got ${types[color]}`);
   }
-  const offset = graph.positionOffset;
+  const vertexSlot =
+    graph.clipPosition === undefined ? "positionOffset" : "clipPosition";
+  const offset = graph[vertexSlot];
   if (offset !== undefined) {
-    if (graph.domain === "screen") {
+    if (graph.positionOffset !== undefined && graph.clipPosition !== undefined)
+      refuse(null, "choose one of positionOffset or clipPosition");
+    if (graph.domain === "screen")
       refuse(
         null,
-        'a "screen" graph has no vertices to move; omit positionOffset',
+        `a "screen" graph has no vertices to move; omit ${vertexSlot}`,
       );
-    }
-    if (!Number.isInteger(offset) || offset < 0 || offset >= nodes.length) {
-      refuse(null, `positionOffset must name a node; got ${String(offset)}`);
-    }
-    if (types[offset] !== "vec3") {
-      refuse(null, `positionOffset must be vec3; got ${types[offset]}`);
-    }
+    if (!Number.isInteger(offset) || offset < 0 || offset >= nodes.length)
+      refuse(null, `${vertexSlot} must name a node; got ${String(offset)}`);
+    const expected = vertexSlot === "positionOffset" ? "vec3" : "vec4";
+    if (types[offset] !== expected)
+      refuse(null, `${vertexSlot} must be ${expected}; got ${types[offset]}`);
   }
 
   // Reachability, one back-to-front pass per output: every reference points at
   // an earlier node, so marking from high indices to low is complete in one
   // sweep (§33: array order, never collection enumeration).
   const colorRoots = [color];
+  if (graph.attachments) {
+    const fields = Object.entries(graph.attachments);
+    if (graph.domain !== "screen" || fields.length < 1 || fields.length > 3)
+      refuse(
+        null,
+        "A screen graph can declare one to three extra color attachments.",
+      );
+    for (const [name, id] of fields) {
+      if (
+        !/^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(name) ||
+        name === "output" ||
+        !Number.isInteger(id) ||
+        types[id] !== "vec4"
+      )
+        refuse(null, "Invalid name or vec4 value for a color attachment.");
+      colorRoots.push(id);
+    }
+  }
   const source = graph.alphaDiscard?.source;
   if (source !== undefined) {
     if (
@@ -1442,13 +1733,36 @@ function analyzeGraph(
       refuse(null, "coverage must name a float node");
     colorRoots.push(mask);
   }
+  const distances: unknown =
+    graph.clipDistances === undefined ? [] : graph.clipDistances;
+  if (
+    !Array.isArray(distances) ||
+    distances.length > 8 ||
+    (distances.length && graph.domain !== "surface")
+  )
+    refuse(
+      null,
+      "clipDistances require a surface graph and at most eight planes",
+    );
   const varyings = new Set<ShaderNodeId>();
   const colorReachable = markReachable(nodes, colorRoots, defines, varyings);
   const varyingSources = [...varyings].sort((a, b) => a - b);
-  const vertexRoots =
-    offset === undefined ? varyingSources : [...varyingSources, offset];
+  const vertexRoots = [...varyingSources];
+  for (const id of distances) {
+    if (
+      typeof id !== "number" ||
+      !Number.isInteger(id) ||
+      types[id] !== "float"
+    )
+      refuse(null, "clipDistances must name float nodes");
+    vertexRoots.push(id);
+  }
+  if (offset !== undefined) vertexRoots.push(offset);
   const offsetReachable = markReachable(nodes, vertexRoots, defines);
 
+  const vertexOutputs = distances.length
+    ? `vertex outputs including clipDistances`
+    : vertexSlot;
   // Vertex sampling requires an explicit level because derivatives are fragment-only.
   for (let index = 0; index < nodes.length; index += 1) {
     const node = nodes[index];
@@ -1459,7 +1773,7 @@ function analyzeGraph(
     ) {
       refuse(
         index,
-        `${node.op} is fragment-stage only and cannot feed positionOffset`,
+        `${node.op} is fragment-stage only and cannot feed ${vertexOutputs}`,
       );
     }
     if (
@@ -1470,7 +1784,7 @@ function analyzeGraph(
     ) {
       refuse(
         index,
-        "implicit, biased and gradient texture nodes cannot feed positionOffset (the vertex stage requires an explicit mip level)",
+        `implicit, biased and gradient texture nodes cannot feed ${vertexOutputs} (the vertex stage requires an explicit mip level)`,
       );
     }
     if (
@@ -1480,6 +1794,7 @@ function analyzeGraph(
         node.kind === "interpolate" ||
         node.kind === "fragmentDepth" ||
         node.kind === "fragmentPixel" ||
+        node.kind === "pointUV" ||
         nodes[index].kind === "faceDirection" ||
         nodes[index].kind === "matcapUv" ||
         nodes[index].kind === "directionalShadow")
@@ -1487,7 +1802,7 @@ function analyzeGraph(
       refuse(
         index,
         `${nodes[index].kind} nodes are fragment-stage only and cannot feed ` +
-          "positionOffset",
+          vertexOutputs,
       );
     }
   }
@@ -1535,7 +1850,9 @@ function analyzeGraph(
       const existing = customAttributes.get(node.name);
       if (
         existing &&
-        (existing.type !== node.type || existing.rate !== node.rate)
+        (existing.type !== node.type ||
+          existing.rate !== node.rate ||
+          existing.vertexColor !== node.vertexColor)
       )
         refuse(
           index,
@@ -1546,6 +1863,7 @@ function analyzeGraph(
           name: node.name,
           type: node.type,
           rate: node.rate,
+          ...(node.vertexColor && { vertexColor: true }),
         });
     } else if (node.kind === "attribute" && !seenAttributes.has(node.name)) {
       seenAttributes.add(node.name);
@@ -1620,6 +1938,7 @@ function markReachable(
       continue;
     }
     const node = nodes[index];
+    if (varyings && node.kind === "meshIndex") varyings.add(index);
     if (varyings && node.kind === "interpolate") {
       varyings.add(node.source);
       continue;
@@ -1741,6 +2060,8 @@ export function freezeShaderGraph(graph: ShaderGraph): ShaderGraph {
   for (const node of graph.nodes) {
     if (node.kind === "constant") {
       Object.freeze(node.value);
+    } else if (node.kind === "arrayElement") {
+      Object.freeze(node.elements);
     } else if (node.kind === "compose") {
       Object.freeze(node.parts);
     } else if (node.kind === "ternary") {
@@ -1751,7 +2072,9 @@ export function freezeShaderGraph(graph: ShaderGraph): ShaderGraph {
     Object.freeze(node);
   }
   Object.freeze(graph.nodes);
+  if (graph.attachments) Object.freeze(graph.attachments);
   if (graph.alphaDiscard) Object.freeze(graph.alphaDiscard);
+  if (graph.clipDistances) Object.freeze(graph.clipDistances);
   if (graph.defines !== undefined) {
     Object.freeze(graph.defines);
   }
@@ -1759,6 +2082,17 @@ export function freezeShaderGraph(graph: ShaderGraph): ShaderGraph {
 }
 
 const tangentGraphs = new WeakMap<ShaderGraph, ShaderGraph>();
+/** Fragment output location by name, with the primary color at zero. Unknown names return -1. */
+export function shaderColorAttachmentIndex(
+  graph: ShaderGraph,
+  name: string,
+): number {
+  if (name === "output") return 0;
+  const fields = Object.keys(graph.attachments ?? {});
+  const index = fields.indexOf(name);
+  return index < 0 ? -1 : index + 1;
+}
+
 /** Selects an authored tangent frame for surface graphs that request geometry-dependent normal mapping. */
 export function graphForTangentStream(
   graph: ShaderGraph,

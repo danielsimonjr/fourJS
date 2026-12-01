@@ -3,6 +3,8 @@ import { expect, it } from "vitest";
 import {
   Texture,
   getCubeBackgroundSettings,
+  getSceneBackgroundDefaults,
+  getEnvironmentIntensity,
   getEnvironmentLight,
   getSceneTextureBackground,
   decodeFloat16,
@@ -225,4 +227,35 @@ it("decodes referenced cube face URLs in serialized order", () => {
   expect(result.data![4]).toBe(0);
   expect(getCubeBackgroundSettings(model.root)).toBeUndefined();
   model.dispose();
+});
+
+it("retains scalar scene background settings when the imported scene has no texture", () => {
+  const asset = parseThreeObject({
+    object: {
+      uuid: "s",
+      type: "Scene",
+      backgroundIntensity: 2.3,
+      backgroundBlurriness: 0.8,
+    },
+  });
+  try {
+    expect(getSceneBackgroundDefaults(asset.root)).toEqual({
+      intensity: 2.3,
+      blurriness: 0.8,
+    });
+  } finally {
+    asset.dispose();
+  }
+});
+
+it("imports Three's independent environment strength when its texture is absent", () => {
+  const scene = new T.Scene();
+  scene.environmentIntensity = 0.74;
+  const asset = parseThreeObject(scene.toJSON());
+  try {
+    expect(getEnvironmentLight(asset.root)).toBeUndefined();
+    expect(getEnvironmentIntensity(asset.root)).toBe(0.74);
+  } finally {
+    asset.dispose();
+  }
 });

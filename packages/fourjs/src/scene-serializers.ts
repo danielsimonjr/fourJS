@@ -196,6 +196,7 @@ import {
   Sprite,
   Star,
   getCubeBackgroundSettings,
+  getEnvironmentIntensity,
   getEnvironmentLight,
   getSceneTextureBackground,
   setCubeBackground,
@@ -205,6 +206,8 @@ import {
   getSceneFog,
   setSceneFog,
   getSceneBackgroundColor,
+  getSceneBackgroundDefaults,
+  setSceneBackgroundDefaults,
   setSceneBackgroundColor,
   resolveShapePaintSupport,
   restoreMeshSkeleton,
@@ -1796,6 +1799,8 @@ export function registerRenderSerializers(
                 ? { near: fog.near, far: fog.far }
                 : { density: fog.density }),
             };
+          const defaults = getSceneBackgroundDefaults(scene);
+          if (defaults) data.backgroundDefaults = { ...defaults };
           if (bg) data.backgroundColor = bg.slice(0, 3);
           if (scene.ambientLight.some((v) => v !== 0))
             data.ambientLight = [...scene.ambientLight];
@@ -1810,6 +1815,9 @@ export function registerRenderSerializers(
           const cube = getCubeBackgroundSettings(scene),
             env = getEnvironmentLight(scene),
             flat = getSceneTextureBackground(scene);
+          const environmentIntensity = getEnvironmentIntensity(scene);
+          if (!env && environmentIntensity !== 1)
+            data.environmentIntensity = environmentIntensity;
           for (const [field, setting] of [
             ["cubeBackground", cube],
             ["environment", env],
@@ -2077,6 +2085,19 @@ export function registerRenderSerializers(
           const scene = new Scene(
             document.id === undefined ? {} : { id: document.id },
           );
+          if (data.environmentIntensity !== undefined)
+            setEnvironmentLight(
+              scene,
+              null,
+              readFinite(data.environmentIntensity),
+            );
+          if (data.backgroundDefaults !== undefined) {
+            const values = record(data.backgroundDefaults);
+            setSceneBackgroundDefaults(scene, {
+              intensity: readFinite(values.intensity),
+              blurriness: readFinite(values.blurriness),
+            });
+          }
           const bg = readColor(data.backgroundColor),
             ambient = readColor(data.ambientLight);
           if (bg) setSceneBackgroundColor(scene, bg);

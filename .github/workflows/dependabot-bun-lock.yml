@@ -1,15 +1,8 @@
 name: Dependabot bun.lock
 
-# Dependabot uses the npm ecosystem on purpose (see .github/dependabot.yml): its
-# bun parser only supports bun.lock lockfileVersion 1, and this repo writes
-# version 2, so Dependabot cannot propose updates if we switch the ecosystem
-# and cannot write bun.lock if we stay on npm.
-#
-# CI (and docs/release) run `bun install --frozen-lockfile`. A bump whose
-# resolution changes therefore fails until bun.lock is regenerated. This
-# workflow is that follow-up: Dependabot PRs only (same-repo, dependabot[bot]),
-# `bun install` (not frozen), commit bun.lock if it changed, push. A human
-# push would cost the PR its automerge; github-actions[bot] does not.
+# Dependabot's Bun ecosystem writes the workspace lockfile. This workflow refreshes
+# it on same-repository dependency PRs when dependency resolution changes further.
+# Protected CI verifies the result with `bun install --frozen-lockfile`.
 #
 # Trigger is pull_request, not pull_request_target — we never check out a PR
 # with write credentials on a fork workflow. Dependabot PRs come from this
@@ -32,6 +25,9 @@ name: Dependabot bun.lock
 on:
   pull_request:
     branches: [main]
+    # Action pin changes alone cannot change Bun's workspace resolution.
+    paths-ignore:
+      - ".github/workflows/**"
 
 # One regeneration at a time per Dependabot branch. A force-push from
 # Dependabot should cancel the in-flight run rather than race two pushes.
@@ -50,10 +46,6 @@ jobs:
         || github.event.pull_request.user.login == 'dependabot[bot]')
       && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
-    # NO measured envelope exists: every run of this workflow to date was `skipped` by the
-    # `if:` guard above in 1-4s, so nothing has ever executed its steps. A workflow that has
-    # never actually run is the worst possible place to trust a percentile, so this bound is
-    # sized to the WORK (a `bun install` and a push, not a test tier) rather than to history.
     timeout-minutes: 10
     # Repo default workflow permissions are read (2026-09-05).
     # contents:write to push bun.lock; actions:write to approve the pull_request runs that

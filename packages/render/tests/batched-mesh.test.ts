@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { BufferGeometry } from "@fourjs/geometry";
-import { UnlitMaterial } from "@fourjs/materials";
+import { BufferAttribute, BufferGeometry } from "@fourjs/geometry";
+import { NodeMaterialBuilder, UnlitMaterial } from "@fourjs/materials";
 import { Matrix4, Vector3 } from "@fourjs/math";
 import {
   OrthographicCamera,
@@ -10,6 +10,7 @@ import {
 } from "@fourjs/scene";
 import {
   BatchedMesh,
+  shaderBatchInputs,
   buildRenderList,
   buildViewRenderList,
 } from "../src/index.js";
@@ -162,4 +163,87 @@ it("preserves authored triangle fronts when mirrored instances share one draw", 
     batch.dispose();
     material.dispose();
   }
+});
+
+it("keeps uint32 handles exact, material-selected batch inputs distinct and named source streams visible to sorted cameras", () => {
+  const b = new NodeMaterialBuilder(),
+    inputs = shaderBatchInputs(b);
+  b.output.color = b.vec4(
+    b.packed("uintToFloat", inputs.index),
+    inputs.tangent.swizzle("x"),
+    inputs.color.swizzle("w"),
+    1,
+  );
+  const material = b.build(),
+    batch = new BatchedMesh(material);
+  const g = shape();
+  g.setAttribute(
+    "authored",
+    new BufferAttribute(new Float32Array(3).fill(0.2), 1),
+  );
+  const shapeId = batch.addGeometry(g),
+    id = batch.addInstance(shapeId, 0xf1238765);
+  const camera = new OrthographicCamera(),
+    packed = batch.geometry,
+    sorted = batch.visitCameraGeometry(camera, () => {});
+  expect(packed.getAttribute("fourBatchIndex")?.array.slice(0, 2)).toEqual(
+    Float32Array.of(0x8765, 0xf123),
+  );
+  expect(packed.getAttribute("fourBatchColor")?.array.slice(0, 4)).toEqual(
+    Float32Array.of(1, 1, 1, 1),
+  );
+  expect(packed.getAttribute("fourBatchTangent")?.array.slice(0, 3)).toEqual(
+    Float32Array.of(1, 0, 0),
+  );
+  for (const name of [
+    "fourBatchIndex",
+    "fourBatchColor",
+    "fourBatchTangent",
+    "authored",
+  ])
+    expect(sorted.getAttribute(name)).toBe(packed.getAttribute(name));
+  batch.setColorAt(id, [1, 0, 0, 0.25]);
+  expect(batch.geometry.getAttribute("fourBatchColor")?.getW(0)).toBe(0.25);
+  const tangent = batch.geometry.getAttribute("fourBatchTangent")!;
+  batch.setMatrixAt(id, new Matrix4().makeTranslation(0, 0, 0.2));
+  expect(tangent.version).toBe(1);
+  const b2 = new NodeMaterialBuilder();
+  b2.output.color = b2.vec4(1, 1, 1, 1);
+  const plain = b2.build();
+  batch.material = plain;
+  expect(batch.geometry.getAttribute("fourBatchIndex")).toBeUndefined();
+  expect(batch.geometry.getAttribute("authored")).toBeDefined();
+  batch.dispose();
+  g.dispose();
+  material.dispose();
+  plain.dispose();
+});
+
+it("compacts batch draw ordinals independently for visibility and each camera order", () => {
+  const b = new NodeMaterialBuilder();
+  const number = b.packed("uintToFloat", shaderBatchInputs(b).drawIndex);
+  b.output.color = b.vec4(number, 0, 0, 1);
+  const material = b.build(),
+    batch = new BatchedMesh(material, { sortMode: "none" });
+  const source = shape(),
+    id = batch.addGeometry(source);
+  const first = batch.addInstance(id),
+    middle = batch.addInstance(id),
+    last = batch.addInstance(id);
+  const ordinals = (g: BufferGeometry) =>
+    [0, 3, 6].map((i) => g.getAttribute("fourBatchDraw")!.getX(i));
+  expect(ordinals(batch.geometry)).toEqual([0, 1, 2]);
+  batch.setVisibleAt(middle, false);
+  expect(ordinals(batch.geometry)).toEqual([0, 0, 1]);
+  batch.setVisibleAt(middle, true);
+  batch.setMatrixAt(first, new Matrix4().makeTranslation(0, 0, -2));
+  batch.setMatrixAt(last, new Matrix4().makeTranslation(0, 0, 2));
+  batch.sortMode = "front-to-back";
+  const near = new OrthographicCamera();
+  const sorted = batch.visitCameraGeometry(near, () => {});
+  expect(ordinals(sorted)).toEqual([2, 1, 0]);
+  expect(ordinals(batch.geometry)).toEqual([0, 1, 2]);
+  batch.dispose();
+  material.dispose();
+  source.dispose();
 });
