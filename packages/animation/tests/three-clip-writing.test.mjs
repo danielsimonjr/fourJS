@@ -226,3 +226,31 @@ it("counts exact owned clip and track methods, separating static and instance JS
     "InterpolantFactoryMethodLinear",
   ]);
 });
+
+it("binds re-exported tracks to the complete dotted node name in r187", () => {
+  const nodeName = 'pilot."eye".transform.position';
+  const reference = new T.AnimationClip("blink", 2, [
+    new T.NumberKeyframeTrack(nodeName + ".position[y]", [0, 2], [0, 8]),
+    new T.NumberKeyframeTrack(nodeName + ".rotation[z]", [0, 2], [0, 0.8]),
+  ]);
+  const native = parseThreeAnimationClip(reference.toJSON());
+  const written = writeThreeAnimationClip(native);
+  expect(written.tracks.map((t) => t.name)).toEqual(
+    reference.tracks.map((t) => t.name),
+  );
+  const root = new T.Group(),
+    child = new T.Group();
+  child.name = nodeName;
+  root.add(child);
+  const mixer = new T.AnimationMixer(root);
+  mixer.clipAction(T.AnimationClip.parse(written)).play();
+  mixer.update(0.5);
+  expect(child.position.y).toBeCloseTo(2);
+  expect(child.rotation.z).toBeCloseTo(0.2);
+  const reserved = track(numberAdapter, [0, 1, 2], '["rig/eye"].position.x');
+  expect(() => writeThreeAnimationTrack(reserved)).toThrow();
+  expect(
+    writeThreeAnimationTrack(reserved, { mapPath: () => "eye.position[x]" })
+      .name,
+  ).toBe("eye.position[x]");
+});
