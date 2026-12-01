@@ -1715,7 +1715,10 @@ export class WgpuNodePipelineStore
       let entry: NamedStreamRecord;
       if (reference) {
         let versions = this.#referenceBuffers.get(source);
-        if (!versions) this.#referenceBuffers.set(source, (versions = []));
+        if (!versions) {
+          versions = [];
+          this.#referenceBuffers.set(source, versions);
+        }
         const found =
           versions.find((v) => v.version === source.version) ??
           versions.find((v) => v.lastFrame !== this.#attributeFrame);
@@ -1723,8 +1726,10 @@ export class WgpuNodePipelineStore
         if (!found) versions.push(entry);
       } else {
         let inputs = this.#customBuffers.get(item.geometry);
-        if (!inputs)
-          this.#customBuffers.set(item.geometry, (inputs = new Map()));
+        if (!inputs) {
+          inputs = new Map<string, NamedStreamRecord>();
+          this.#customBuffers.set(item.geometry, inputs);
+        }
         let prior = inputs.get(input.name);
         if (
           prior &&

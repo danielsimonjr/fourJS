@@ -850,7 +850,7 @@ describe("WgpuNodePipelineStore — programs and the frame buffer", () => {
     expect(gpu.countOf("buffer.destroy")).toBe(0);
     store.endFrame();
 
-    setShaderAttributeReferences(material.asMaterial as never, {
+    setShaderAttributeReferences(material.asMaterial, {
       tint: () => current as never,
     });
     store.beginFrame([item], 1);
@@ -863,14 +863,14 @@ describe("WgpuNodePipelineStore — programs and the frame buffer", () => {
     store.beginFrame([item], 1);
     current.version++;
     expect(draw()).toBe(original);
-    setShaderAttributeReferences(material.asMaterial as never, {
+    setShaderAttributeReferences(material.asMaterial, {
       tint: () => null,
     });
     const calls = gpu.countOf("pass.draw");
     draw();
     expect(gpu.countOf("pass.draw")).toBe(calls);
     store.endFrame();
-    setShaderAttributeReferences(material.asMaterial as never, null);
+    setShaderAttributeReferences(material.asMaterial, null);
     for (let i = 0; i < 2; i++) {
       store.beginFrame([item], 1);
       draw();
