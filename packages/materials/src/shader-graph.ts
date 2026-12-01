@@ -1328,18 +1328,17 @@ function analyzeGraph(
         requireReference(node.b, index, "mix b");
         requireReference(node.t, index, "mix t");
         const aType = types[node.a];
-        if (!isScalarOrVector(aType) || types[node.b] !== aType) {
+        const bType = types[node.b];
+        const tType = types[node.t];
+        const width = [aType, bType, tType].find(isVector) ?? "float";
+        if (![aType, bType].every((type) => type === "float" || type === width))
           refuse(
             index,
-            `mix blends two values of one float/vector type; got ` +
-              `${types[node.a]} and ${types[node.b]}`,
+            `mix blends floats or matching vectors; got ${aType} and ${bType}`,
           );
-        }
-        const tType = types[node.t];
-        if (tType !== "float" && tType !== aType) {
-          refuse(index, `mix t must be float or ${aType}; got ${tType}`);
-        }
-        types.push(aType);
+        if (tType !== "float" && tType !== width)
+          refuse(index, `mix t must be float or ${width}; got ${tType}`);
+        types.push(width);
         break;
       }
       case "storage": {

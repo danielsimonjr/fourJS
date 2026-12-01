@@ -522,6 +522,7 @@ function customLayout(
 /** The WGSL expression computing `node`, referencing locals `n<id>`. */
 function nodeExpression(
   node: ShaderNode,
+  resultType: ShaderValueType,
   stage: "vertex" | "fragment",
   context: EmissionContext,
 ): string {
@@ -681,8 +682,13 @@ function nodeExpression(
       const op = node.op;
       return `${op}(${args.join(", ")})`;
     }
-    case "mix":
-      return `mix(n${String(node.a)}, n${String(node.b)}, n${String(node.t)})`;
+    case "mix": {
+      const endpoint = (id: number) =>
+        context.types[id] === resultType
+          ? `n${id}`
+          : `${WGSL_TYPES[resultType]}(n${id})`;
+      return `mix(${endpoint(node.a)}, ${endpoint(node.b)}, n${node.t})`;
+    }
     case "select":
       // The dead branch was never marked reachable, so it has no local.
       return `n${String(resolveShaderSelect(node, context.defines))}`;
@@ -740,7 +746,12 @@ function emitLocals(
       }
       out += `  for (var i = 0u; i < end${id}; i++) { ${body} }\n`;
     } else {
-      const expression = nodeExpression(node, stage, context);
+      const expression = nodeExpression(
+        node,
+        context.types[index],
+        stage,
+        context,
+      );
       out += `  let n${String(index)} : ${WGSL_TYPES[context.types[index]]} = ${expression};\n`;
     }
     if (
