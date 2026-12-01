@@ -537,6 +537,7 @@ export type {
   TextureMapRole,
   TextureMinFilter,
   TextureSource,
+  Float32TextureSource,
   TextureWrap,
 } from "./texture.js";
 export {

@@ -1238,6 +1238,7 @@ export class WebgpuRenderer implements Renderer {
       "texture-compression-etc2",
       "texture-compression-astc",
       "texture-formats-tier2",
+      "float32-filterable",
     ]) {
       if (adapter.features?.has(feature)) requiredFeatures.push(feature);
     }

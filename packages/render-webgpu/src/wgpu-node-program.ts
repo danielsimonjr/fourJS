@@ -918,7 +918,18 @@ export function emitShaderGraphWgsl(
   );
   const textures = analysis.reflection.textures.map((record) => record.name);
   const { slots, total } = assignUniformSlots(analysis.reflection.uniforms);
-
+  const sampled = new Set<string>();
+  graph.nodes.forEach((node, index) => {
+    if (
+      node.kind === "texture" &&
+      !node.load &&
+      (analysis.colorReachable[index] || analysis.offsetReachable[index])
+    )
+      sampled.add(node.name);
+  });
+  const sampleTypes = analysis.reflection.textures.map(
+    (t) => t.integer ?? (sampled.has(t.name) ? "float" : "unfilterable-float"),
+  );
   if (graph.domain === "screen") {
     return emitScreen(
       graph,
@@ -929,12 +940,9 @@ export function emitShaderGraphWgsl(
       total,
       authoredTextures,
       depthInput,
+      sampleTypes,
     );
   }
-
-  const sampleTypes = analysis.reflection.textures.map(
-    (t) => t.integer ?? "float",
-  );
   const viewDimensions = analysis.reflection.textures.map((t) =>
     t.dimension === "array" ? "2d-array" : (t.dimension ?? "2d"),
   );
@@ -1215,6 +1223,7 @@ function emitScreen(
   total: number,
   authoredTextures?: readonly string[],
   depthInput = false,
+  sampleTypes?: readonly string[],
 ): EmittedWgslNodeShader {
   const usesScreenSize = graph.nodes.some(
     (n, i) => n.kind === "screenSize" && analysis.colorReachable[i],
@@ -1245,6 +1254,8 @@ function emitScreen(
       textures,
       NODE_SCREEN_TEXTURE_GROUP,
       depthInput,
+      undefined,
+      sampleTypes,
     );
     code += "\n";
   }
@@ -1285,6 +1296,7 @@ function emitScreen(
 
   return {
     domain: "screen",
+    sampleTypes,
     ...(usesViewport && { usesViewport: true }),
     code,
     sourceMap: createShaderSourceMap(code),
@@ -2167,6 +2179,9 @@ export class WgpuNodePipelineStore
           this.#textureLayout(
             emitted.textures.length,
             depthInput ? emitted.textures.indexOf("sourceDepth") : -1,
+            undefined,
+            undefined,
+            emitted.sampleTypes,
           ),
         );
       }
@@ -2600,7 +2615,14 @@ export class WgpuNodePipelineStore
       if (bound === null) {
         return null;
       }
-      if (!this.#resolveTexture(bound, activeTarget, index)) {
+      if (
+        !this.#resolveTexture(
+          bound,
+          activeTarget,
+          index,
+          record.emitted.sampleTypes?.[index],
+        )
+      ) {
         return null;
       }
     }
@@ -2619,6 +2641,7 @@ export class WgpuNodePipelineStore
     bound: NonNullable<ReturnType<WgpuNodeItemMaterial["getTexture"]>>,
     activeTarget: WgpuCacheableRenderTarget | null,
     index: number,
+    sampleType?: string,
   ): boolean {
     const renderTargets = this.#host.renderTargets;
     if (isRenderTargetTexture(bound)) {
@@ -2633,6 +2656,13 @@ export class WgpuNodePipelineStore
       pairScratch[index * 2] = view;
       pairScratch[index * 2 + 1] = renderTargets.sampleSampler(target);
       return true;
+    }
+    if (
+      bound.format === "rgba32float" &&
+      sampleType !== "unfilterable-float" &&
+      !this.#host.device.features?.has("float32-filterable")
+    ) {
+      return false;
     }
     const textureRecord = this.#host.textures.acquireResource(bound);
     if (textureRecord === null) {
@@ -2734,7 +2764,12 @@ export class WgpuNodePipelineStore
         if (
           !input ||
           (!isRenderTargetTexture(input) && input.dimension !== "2d") ||
-          !this.#resolveTexture(input, destination, index)
+          !this.#resolveTexture(
+            input,
+            destination,
+            index,
+            record.emitted.sampleTypes?.[index],
+          )
         )
           return null;
       }
@@ -2743,6 +2778,9 @@ export class WgpuNodePipelineStore
       effect,
       names.length,
       effect.sourceDepth ? names.indexOf("sourceDepth") : -1,
+      undefined,
+      undefined,
+      record.emitted.sampleTypes,
     );
   }
 
