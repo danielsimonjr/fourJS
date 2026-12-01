@@ -201,4 +201,6 @@ export {
   shaderScreenPositionFromClip,
   shaderScreenPosition,
   shaderViewPosition,
+  shaderNormalFromDepth,
+  shaderIsBackgroundDepth,
 } from "./shader-projection.js";

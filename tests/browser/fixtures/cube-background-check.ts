@@ -676,6 +676,48 @@ export function registerCubeBackgroundTest(): void {
     expect(result.maximum).toBeGreaterThan(1.5);
     expect(result.maxError).toBeLessThan(0.012);
   });
+  test("depth-derived normals and background masks match r187 at depth discontinuities", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "depth-normal-page.mjs",
+      "[data-depth-normal='ready']",
+    );
+    for (const reversed of [false, true]) {
+      const result = await page.evaluate(
+        ({ gpu, reversed }) =>
+          (
+            window as unknown as {
+              depthNormalProbe(
+                gpu: boolean,
+                reversed: boolean,
+              ): Promise<{
+                max: number;
+                edgeMax: number;
+                classificationErrors: number;
+                backgroundPixels: number;
+                foregroundPixels: number;
+                edgePixels: number;
+                colors: number;
+                reversed: boolean;
+                referenceReversed: boolean;
+              }>;
+            }
+          ).depthNormalProbe(gpu, reversed),
+        { gpu: info.project.name === "webgpu", reversed },
+      );
+      expect(result.reversed).toBe(reversed);
+      expect(result.referenceReversed).toBe(reversed);
+      expect(result.classificationErrors).toBe(0);
+      expect(result.backgroundPixels).toBeGreaterThan(100);
+      expect(result.foregroundPixels).toBeGreaterThan(200);
+      expect(result.edgePixels).toBeGreaterThan(80);
+      expect(result.colors).toBeGreaterThan(2);
+      expect(result.max).toBeLessThanOrEqual(2);
+      expect(result.edgeMax).toBeLessThanOrEqual(2);
+    }
+  });
   test("projected planar surfaces match r187 reflector and refractor samples", async ({
     page,
   }, info) => {

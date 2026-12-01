@@ -43,3 +43,73 @@ export function shaderViewPosition(
   const view = b.expression(inverseProjection).multiply(clip);
   return view.swizzle("xyz").divide(view.swizzle("w"));
 }
+
+/** Returns a numeric predicate for the far clear value of the supplied depth convention. */
+export function shaderIsBackgroundDepth(
+  b: ShaderGraphBuilder,
+  depth: ShaderOperand,
+  range: DepthRange,
+): ShaderExpression {
+  const d = b.expression(depth);
+  return range === "reversed-zero-to-one"
+    ? d.compare("<=", 0)
+    : d.compare(">=", 1);
+}
+
+/** Reconstructs a signed view-space normal from a depth binding and top-left screen UVs.
+ * On each axis choose the side whose two neighboring depth samples extrapolate closest to the center.
+ */
+export function shaderNormalFromDepth(
+  b: ShaderGraphBuilder,
+  uv: ShaderExpression,
+  depthSampler: string,
+  inverseProjection: ShaderOperand,
+  range: DepthRange,
+): ShaderExpression {
+  const size = b.textureSize(depthSampler);
+  const step = b.constant([1, 1]).divide(size);
+  const pixel = uv.multiply(size).floor();
+  // Read the center of each texel and clamp texture coordinates at the boundary.
+  // Native samplers take bottom-left UVs; the projection helpers take top-left UVs.
+  function depth(offset: readonly [number, number]) {
+    const neighbor = pixel.add(offset).max([0, 0]).min(size.subtract(1));
+    const center = neighbor.add([0.5, 0.5]).divide(size);
+    const nativeUv = b.vec2(
+      center.swizzle("x"),
+      b.constant(1).subtract(center.swizzle("y")),
+    );
+    return b.sampler(depthSampler, nativeUv).swizzle("x");
+  }
+  const z = depth([0, 0]);
+  const center = shaderViewPosition(b, uv, z, inverseProjection, range);
+  function derivative(delta: readonly [number, number]) {
+    const [x, y] = delta;
+    const forward = depth(delta),
+      back = depth([-x, -y]);
+    const errForward = forward
+      .multiply(2)
+      .subtract(depth([2 * x, 2 * y]))
+      .subtract(z)
+      .abs();
+    const errBack = back
+      .multiply(2)
+      .subtract(depth([-2 * x, -2 * y]))
+      .subtract(z)
+      .abs();
+    const d = step.multiply(delta);
+    const left = center.subtract(
+      shaderViewPosition(b, uv.subtract(d), back, inverseProjection, range),
+    );
+    const right = shaderViewPosition(
+      b,
+      uv.add(d),
+      forward,
+      inverseProjection,
+      range,
+    ).subtract(center);
+    return errBack.compare("<", errForward).choose(left, right);
+  }
+  return derivative([1, 0])
+    .cross(derivative([0, -1]))
+    .normalize();
+}

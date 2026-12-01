@@ -201,6 +201,8 @@ Use `builder.gatherTexture(name, uv, channel)` in a surface fragment shader to r
 
 Use `shaderScreenPosition` and `shaderScreenPositionFromClip` for top-left screen coordinates. Pass those coordinates, the sampled depth, the inverse projection matrix, and the camera’s depth range to `shaderViewPosition` to reconstruct a view-space point.
 
+Use `shaderNormalFromDepth(builder, topLeftUv, depthSampler, inverseProjection, range)` to reconstruct a signed view-space normal from nine depth texels. It selects the horizontal and vertical depth slopes that agree best with the center sample and clamps reads at the image boundary. For a screen graph, pass `"sourceDepth"` and enable the pass’s depth binding. `shaderIsBackgroundDepth(builder, depth, range)` yields a numeric predicate at or past the far clear value, including reversed depth.
+
 For disk sampling, pass pixel coordinates to `interleavedGradientNoise(position)`. Use the result to vary the rotation in radians for `vogelDiskSample(builder, index, count, rotation)`. Sample indices start at zero.
 
 Use `builder.textureSize(name, level, dimension)` to read a bound texture’s mip width and height as a `vec2` in a vertex or fragment expression. The defaults query level zero of a 2D texture. Use `builder.maxMipLevel(name, dimension)` for the base-two logarithm of the larger base-level dimension, including fractional values for non-power-of-two textures.
