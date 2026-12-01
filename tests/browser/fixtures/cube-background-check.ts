@@ -739,34 +739,43 @@ export function registerCubeBackgroundTest(): void {
       "light-mapper-page.mjs",
       "[data-light-mapper='ready']",
     );
-    const frames = await page.evaluate(
-      (gpu) =>
-        (
-          window as unknown as {
-            lightMapperProbe(
-              gpu: boolean,
-              mode: "screen",
-            ): Promise<
-              {
-                error: number;
-                aoError: number;
-                compositeError: number;
-                max: number;
-                minAO: number;
-              }[]
-            >;
-          }
-        ).lightMapperProbe(gpu, "screen"),
-      info.project.name === "webgpu",
-    );
-    expect(frames).toHaveLength(2);
-    expect(frames[0].max).not.toBe(frames[1].max);
-    for (const f of frames) {
-      expect(f.error).toBeLessThan(0.006);
-      expect(f.aoError).toBeLessThan(0.005);
-      expect(f.compositeError).toBeLessThanOrEqual(2);
-      expect(f.max).toBeGreaterThan(1);
-      expect(f.minAO).toBeLessThan(0.5);
+    for (const mode of ["screen", "screen-perspective"] as const) {
+      const frames = await page.evaluate(
+        ({ gpu, mode }) =>
+          (
+            window as unknown as {
+              lightMapperProbe(
+                gpu: boolean,
+                mode: "screen" | "screen-perspective",
+              ): Promise<
+                {
+                  error: number;
+                  aoError: number;
+                  compositeError: number;
+                  max: number;
+                  minAO: number;
+                }[]
+              >;
+            }
+          ).lightMapperProbe(gpu, mode),
+        { gpu: info.project.name === "webgpu", mode },
+      );
+      expect(frames).toHaveLength(4);
+      expect(frames[2].max).not.toBe(frames[3].max);
+      for (const f of frames.slice(2)) {
+        expect(f.minAO).toBe(1);
+        expect(f.max).toBeGreaterThan(0.1);
+      }
+      expect(frames[0].max).not.toBe(frames[1].max);
+      for (const f of frames) {
+        expect(f.error).toBeLessThan(0.006);
+        expect(f.aoError).toBeLessThan(0.005);
+        expect(f.compositeError).toBeLessThanOrEqual(2);
+      }
+      for (const f of frames.slice(0, 2)) {
+        expect(f.max).toBeGreaterThan(1);
+        expect(f.minAO).toBeLessThan(0.5);
+      }
     }
   });
   test("voxel cone irradiance bakes and lights a native receiver like r187 VXGI", async ({
@@ -1370,6 +1379,19 @@ export function registerCubeBackgroundTest(): void {
     for (const { actual, expected } of frames) {
       expect(actual).toEqual(expected);
       expect(new Set(actual).size).toBeGreaterThan(4);
+    }
+  });
+  test("screen projection and view reconstruction match r187 with perspective division", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "shader-mat2-page.ts", "[data-shader-mat2='ready']");
+    for (const mode of ["project", "unproject"] as const) {
+      const frames = await page.evaluate(
+        ({ gpu, mode }) => window.shaderMat2Probe(gpu, mode),
+        { gpu: info.project.name === "webgpu", mode },
+      );
+      for (const { actual, expected } of frames)
+        expect(actual).toEqual(expected);
     }
   });
   test("four shaping curves match r187 MathUtils across the gain midpoint and sinc peak", async ({

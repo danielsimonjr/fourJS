@@ -383,4 +383,6 @@ Use `sampleDepthCompare(builder, reference, options)` in a screen graph with `so
 
 `await captureVoxelShadowMaps(renderer, draw)` captures the shadow pass submitted by a synchronous draw callback. It returns a CPU visibility lookup keyed by light and world position for scene voxel baking. The lookup retains depth and tile transforms across later frames.
 
+Set `debug: "radiance"` or `debug: "opacity"` on a screen-space voxel gather to inspect the first occupied voxel along each visible camera ray. The returned RGB holds its unpremultiplied radiance or three axis opacities. `debugLevel` selects an authored mip level and defaults to zero.
+
 `VoxelConeTracer.diffuseRadianceSampler(count, tanHalfAngle, maxDistance)` creates a cosine-weighted gather for cached indirect lighting. Supply the surface position, normal, rotation in turns, elevation offset within each stratum and destination vector. It writes mean incident radiance in linear RGB.
