@@ -34,6 +34,7 @@ export type {
 export {
   NodeMaterialBuilder,
   ShaderExpression,
+  ShaderVariable,
   ShaderGraphBuilder,
   ShaderGraphOutput,
 } from "./node-material-builder.js";
@@ -189,6 +190,12 @@ export {
   shaderTextureBicubic,
   shaderTextureBicubicLevel,
 } from "./shader-bicubic.js";
+export {
+  shaderCotangentFrame,
+  shaderParallaxDirection,
+  shaderParallaxUv,
+  shaderAnisotropicBentNormal,
+} from "./shader-tangent-frame.js";
 export { shaderTriangleNoise3d } from "./shader-triangle-noise.js";
 export {
   depthSafeShaderUv,
@@ -203,6 +210,10 @@ export {
   interleavedGradientNoise,
   vogelDiskSample,
 } from "./shader-uv.js";
+export {
+  shaderBillboard,
+  type ShaderBillboardOptions,
+} from "./shader-billboard.js";
 export {
   shaderParabola,
   shaderGain,

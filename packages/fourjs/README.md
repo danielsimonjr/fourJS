@@ -335,11 +335,13 @@ groups, local transforms and shared, palette-colored native meshes. The
 returned instance owns its geometry and materials. Call `dispose()` to detach
 the scene and release its resources.
 
-Use `instantiateThreeMf(asset, resolveTexture?)` to draw a printable 3MF build.
+Use `instantiateThreeMf(asset, resolveTexture?)` to draw a printable 3MF build. Beam lattices add a smooth native draw shared across instances of the same object. Beam lengths, taper radii and joint balls use model-local metres.
 The result contains `scene`, individual `meshes`, and `dispose()`. Component instances
 share geometry and material groups. Base-material metallic display records supply
-metalness and roughness to the rendered surface. For textured builds supply a resolver that
-returns a native texture for each referenced embedded image.
+metalness and roughness to the rendered surface. A resolver can supply existing, caller-owned textures.
+Use `await instantiateTexturedThreeMf(asset, { decode })` to decode embedded PNG and JPEG parts
+with a platform image decoder. The build owns those textures, shares one decode per referenced part,
+and applies the authored U/V wrapping and nearest, linear or automatic mipmapped sampling.
 
 `instantiateAmf(asset)` creates a named group for each print object and a
 shaded mesh for each volume. It computes missing vertex normals and preserves
@@ -501,7 +503,7 @@ Add `new TextureHelper(texture, width, height, depth)` to a scene to inspect a l
 
 GLB scene export intersects each mesh's draw range with its material groups. It writes one primitive per submitted group, including overlaps, and shares vertex and morph attributes between primitives. Missing material slots and incomplete trailing primitives contribute no geometry. Single-material meshes use the draw range directly.
 
-Use `await renderTargetToAscii(renderer, target)` after drawing a frame into a readable render target. It returns top-down monospace text. Set `color: true` for preformatted HTML, `alpha: true` to retain opacity, or `block: true` to color cell backgrounds. Use `sampling: "scanline"` to sample alternating rows of the scaled image. The default averages the full character area. The character ramp, sampling resolution, inversion and HTML font scale are configurable.
+Use `await renderTargetToAscii(renderer, target)` after drawing a frame into a readable render target. It returns top-down monospace text. Set `color: true` for preformatted HTML, `alpha: true` to retain opacity, or `block: true` to color cell backgrounds. Use `sampling: "scanline"` to sample alternating rows of the scaled image. The default averages the full character area. Set `format: "html"` for monochrome HTML with the same layout. The HTML clips to the target dimensions and accepts a font `scale` and a `stringResolution` spacing preset (`"low"`, `"medium"` or `"high"`). The character ramp, sampling resolution and inversion are configurable.
 
 ### Arcball focus and orbit
 

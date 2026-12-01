@@ -537,10 +537,17 @@ export function createTextureDecoder(
  */
 export function createTextureLoader(
   options: TextureLoaderOptions,
-): AssetLoader<TextureAsset> {
+): AssetLoader<TextureAsset> & {
+  /** Decode encoded texture bytes using the same bounds, row order and sampler options as a response load. */
+  parse(encoded: ArrayBuffer, url?: string): Promise<TextureAsset>;
+} {
+  const name = options.name ?? "texture";
   const decode = createTextureDecoder(options);
   return {
-    name: options.name ?? "texture",
+    name,
+    parse(encoded, url = name) {
+      return decode(encoded, url);
+    },
     async load(response: FetchResponse, url: string): Promise<TextureAsset> {
       return decode(await response.arrayBuffer(), url);
     },

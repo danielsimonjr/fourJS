@@ -38,3 +38,19 @@ it("intersects a rotated thin sheet beyond its largest diagonal variance radius"
   ray.direction.set(0, 0, 0);
   expect(() => raycastGaussianSplats(sheet, ray)).toThrow();
 });
+
+it("visits farther splats after a nearer hit while retaining the nearest result", () => {
+  const source = {
+    positions: new Float32Array([0, 0, 0, 0, 0, -3]),
+    covariances: new Float32Array([1, 0, 0, 1, 0, 1, 1, 0, 0, 1, 0, 1]),
+    colors: new Uint8Array(8).fill(255),
+  };
+  const hits: number[] = [];
+  const nearest = raycastGaussianSplats(
+    source,
+    new Ray(new Vector3(0, 0, 5), new Vector3(0, 0, -1)),
+    { onHit: (index) => hits.push(index) },
+  );
+  expect(nearest?.index).toBe(0);
+  expect(hits).toEqual([0, 1]);
+});

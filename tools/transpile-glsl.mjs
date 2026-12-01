@@ -126,7 +126,7 @@ export function transpileGlsl(source) {
     names.set(name, value);
   }
   function readValue(name) {
-    const value = names.get(name) ?? globals.get(name);
+    const value = names.has(name) ? names.get(name) : globals.get(name);
     if (typeof value !== "function") return value;
     const resolved = value();
     names.set(name, resolved);
@@ -461,6 +461,12 @@ export function transpileGlsl(source) {
     const returns = [];
     let slots = new Map(params.map((param) => [param.name, param]));
     let writes = new Map();
+    const outputValue = Symbol("function output");
+    const outputSlot = { name: output, type: "vec4", mutable: true };
+    if (output) {
+      slots.set(output, outputSlot);
+      names.set(output, undefined);
+    }
     const loops = [];
     const enabled = 1;
     let disabled;
@@ -477,6 +483,7 @@ export function transpileGlsl(source) {
     function store(slot, value) {
       names.set(slot.name, value);
       writes.set(slot, value);
+      if (slot === outputSlot) names.set(outputValue, value);
     }
     function assign(slot, value) {
       if (!slot.mutable) fail("assignment to read-only variable " + slot.name);
@@ -484,7 +491,9 @@ export function transpileGlsl(source) {
         fail("assignment type differs for " + slot.name);
       const mask = executionMask();
       if (mask !== undefined && mask === disabled) return;
-      store(slot, mask ? mask.choose(value, readValue(slot.name)) : value);
+      const before = mask && readValue(slot.name);
+      // A masked write cannot initialize an output for the inactive lanes.
+      store(slot, mask ? before && mask.choose(value, before) : value);
     }
     function scoped(test) {
       const outerNames = names,
@@ -523,13 +532,13 @@ export function transpileGlsl(source) {
         if (slots.get(slot.name) !== slot || (!yes.continues && !no.continues))
           continue;
         const before = readValue(slot.name);
-        const a = yes.writes.get(slot) ?? before,
-          b = no.writes.get(slot) ?? before;
+        const a = yes.writes.has(slot) ? yes.writes.get(slot) : before,
+          b = no.writes.has(slot) ? no.writes.get(slot) : before;
         const merged = !yes.continues
           ? b
           : !no.continues || a === b
             ? a
-            : test.choose(a, b);
+            : a && b && test.choose(a, b);
         store(slot, merged);
       }
       return yes.continues || no.continues;
@@ -703,12 +712,10 @@ export function transpileGlsl(source) {
         names.set(name, value);
         return true;
       }
-      if (current === (output ?? "return")) {
-        advance();
-        if (output) expect("=");
-        const value = expression();
+      if (take("return")) {
+        const value = output ? names.get(outputValue) : expression();
+        if (!value) fail("return requires an initialized output");
         expect(";");
-        if (output && take("return")) expect(";");
         const loopMask = executionMask(),
           path = guard?.();
         const mask =
@@ -768,8 +775,11 @@ export function transpileGlsl(source) {
       expect("}");
       return continues;
     }
-    if (block(undefined, new Set(names.keys())))
-      fail("all paths must produce an output");
+    if (block(undefined, new Set(names.keys()))) {
+      const value = names.get(outputValue);
+      if (!output || !value) fail("all paths must produce an output");
+      returns.push({ value });
+    }
     let value = returns.pop().value;
     for (const entry of returns.reverse())
       value = entry.mask.choose(entry.value, value);
