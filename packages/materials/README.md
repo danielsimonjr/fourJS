@@ -180,7 +180,7 @@ Pass an optional fifth callback to `builder.fold(count, maximum, initial, update
 
 Use `builder.switchValue(selector, cases, otherwise)` for a multiway selection. Each case supplies an array of scalar `labels` and a `value`. The first matching case wins, and each alternative must have the same result type. Labels can be live uniforms or expressions.
 
-Use `value.compare("<=", limit).choose(whenTrue, whenFalse)` for runtime scalar conditions in surface or screen graphs. Comparisons support `<`, `<=`, `>`, `>=`, `==`, and `!=` and return numeric 1 or 0. Combine predicates with `and`, `or`, `xor` and `not`. Each accepts nonzero scalars as true and returns zero or one. Use `vector.any()` or `vector.all()` to reduce two to four numeric components to a scalar predicate.
+Use `value.compare("<=", limit).choose(whenTrue, whenFalse)` for runtime scalar conditions in surface or screen graphs. Comparisons support `<`, `<=`, `>`, `>=`, `==`, and `!=` and return numeric 1 or 0. Combine predicates with `and`, `or`, `xor` and `not`. Each accepts nonzero scalars as true and returns zero or one. Use `vector.any()` or `vector.all()` to reduce two to four numeric components to a scalar predicate. For component-wise vector comparisons, `vector.compareComponents(operator, rhs)` accepts a scalar or matching vector.
 
 Use `builder.viewport()` in a screen graph to read the active pass rectangle as physical x, y, width and height. With no destination rectangle the result is the full target extent at the origin.
 
