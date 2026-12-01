@@ -128,6 +128,8 @@ Use `builder.mix(a, b, weight)` to interpolate scalar or vector endpoints. A vec
 
 Numeric shader expressions support `square()`, `cube()`, `fourthPower()`, signed `cbrt()`, `reciprocal()`, `inverseSqrt()`, `oneMinus()` and componentwise `difference(other)`. Use `lengthSq()` for a scalar or vector’s squared magnitude.
 
+Use `shaderTriangleNoise3d(builder, position, speed, time)` for a time-varying scalar field. The graph combines four octaves at a three-dimensional position and accepts signed speed.
+
 Use `builder.unary("sqrt", source)` for componentwise square roots of floats or vectors. The same graph operation accepts `tan`, `asin`, `acos`, `atan`, `sinh`, `cosh`, `tanh`, `asinh`, `acosh`, `atanh`, `sign`, `ceil`, `trunc`, `exp`, `exp2`, `log`, `log2`, `radians`, and `degrees` on both GPU backends.
 
 Use `base.pow(exponent)`, `value.mod(divisor)`, and `y.atan2(x)` for componentwise binary shader math. Either scalar operand broadcasts to the width of the other operand. Modulo uses `value - divisor * floor(value / divisor)`, so a nonzero result has the divisor’s sign. Use a nonzero divisor. For portable powers use positive bases, or a zero base with a positive exponent. The two-argument angle returns radians in the appropriate quadrant. The origin has no defined angle.

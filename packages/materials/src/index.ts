@@ -179,6 +179,7 @@ export {
   shaderCdl,
   type ShaderCdlOptions,
 } from "./shader-color-adjustment.js";
+export { shaderTriangleNoise3d } from "./shader-triangle-noise.js";
 export {
   rotateShaderUv,
   spherizeShaderUv,
