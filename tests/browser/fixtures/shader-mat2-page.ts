@@ -1,4 +1,8 @@
-import { NodeMaterialBuilder } from "@fourjs/materials";
+import {
+  blendShaderColors,
+  type ShaderBlendMode,
+  NodeMaterialBuilder,
+} from "@fourjs/materials";
 import { planeGeometry } from "@fourjs/geometry";
 import { Mesh, RenderTarget } from "@fourjs/render";
 import {
@@ -17,6 +21,11 @@ import {
 } from "@fourjs/scene";
 import * as THREE from "three/webgpu";
 import {
+  blendBurn,
+  blendDodge,
+  blendScreen,
+  blendOverlay,
+  blendColor,
   mat2,
   vec3,
   vec2,
@@ -35,9 +44,20 @@ import {
   float,
 } from "three/tsl";
 
+function isBlendMode(value: unknown): value is ShaderBlendMode {
+  return (
+    value === "burn" ||
+    value === "dodge" ||
+    value === "screen" ||
+    value === "overlay" ||
+    value === "source-over"
+  );
+}
+
 async function probe(
   gpu: boolean,
-  runtimeSelect: boolean | "logical" | "reduction" | "relational" = false,
+  runtimeSelect:
+    boolean | "logical" | "reduction" | "relational" | ShaderBlendMode = false,
   runtimeFold = false,
   earlyExit = false,
   skipIteration = false,
@@ -120,6 +140,20 @@ async function probe(
       eq.add(ne.mul(8)).div(64),
       vec3(a.lessThan(0)).dot(weights).div(8),
     );
+  }
+  if (isBlendMode(runtimeSelect)) {
+    const base = vec3(uv().x, 0.5, gate.mul(0.25).add(0.5)),
+      top = vec3(0.25, 0.75, uv().x);
+    const rgbBlend = {
+      burn: blendBurn,
+      dodge: blendDodge,
+      screen: blendScreen,
+      overlay: blendOverlay,
+    };
+    mat.fragmentNode =
+      runtimeSelect === "source-over"
+        ? blendColor(vec4(base, 0.625), vec4(top, gate.mul(0.5).add(0.5)))
+        : vec4(rgbBlend[runtimeSelect](base, top), 1);
   }
   if (runtimeFold) {
     mat.fragmentNode = Fn(() => {
@@ -234,6 +268,21 @@ async function probe(
           bits("==").add(bits("!=").multiply(8)).divide(64),
           a.compareComponents("<", 0).dot([1, 2, 4]).divide(8),
         );
+      }
+      if (isBlendMode(runtimeSelect)) {
+        const x = b.uv().swizzle("x"),
+          g = b.uniform("gate", "float");
+        const base = b.vec3(x, 0.5, g.multiply(0.25).add(0.5)),
+          top = b.vec3(0.25, 0.75, x);
+        b.output.color =
+          runtimeSelect === "source-over"
+            ? blendShaderColors(
+                b,
+                runtimeSelect,
+                b.vec4(base, 0.625),
+                b.vec4(top, g.multiply(0.5).add(0.5)),
+              )
+            : b.vec4(blendShaderColors(b, runtimeSelect, base, top), 1);
       }
       if (runtimeFold) {
         const count = b
