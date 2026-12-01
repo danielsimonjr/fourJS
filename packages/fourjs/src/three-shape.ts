@@ -129,8 +129,7 @@ export function decodeThreeShapeGeometry(
   d: RecordData,
   shapes: ReadonlyMap<string, RecordData>,
 ) {
-  if (!Array.isArray(d.shapes) || !d.shapes.length)
-    throw new TypeError("Missing shape UUIDs.");
+  if (!Array.isArray(d.shapes)) throw new TypeError("Missing shape UUIDs.");
   const flat = d.type === "ShapeGeometry",
     options = flat ? d : object(d.options ?? {}),
     divisions = segments(options, "curveSegments", 12),
@@ -144,6 +143,14 @@ export function decodeThreeShapeGeometry(
     const rings = holes.map((h: unknown) => contour(object(h), divisions));
     const totalVertices = rings.reduce((n, r) => n + r.length, outline.length);
     reserve(out.positions.length / 3 + totalVertices);
+    if (totalVertices === 0) {
+      if (flat) out.groups.push([out.indices.length, 0, index]);
+      else {
+        const start = out.positions.length / 3;
+        out.groups.push([start, 0, 0], [start, 0, 1]);
+      }
+      continue;
+    }
     if (flat) {
       const start = out.indices.length,
         offset = out.positions.length / 3;

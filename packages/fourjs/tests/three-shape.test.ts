@@ -30,6 +30,12 @@ const path = new THREE.CubicBezierCurve3(
   new THREE.Vector3(1, 0, 5),
 );
 const cases = [
+  new THREE.ShapeGeometry([]),
+  new THREE.ExtrudeGeometry([]),
+  new THREE.ShapeGeometry([new THREE.Shape(), outline, new THREE.Shape()]),
+  new THREE.ExtrudeGeometry([new THREE.Shape(), outline, new THREE.Shape()], {
+    bevelEnabled: false,
+  }),
   new THREE.ShapeGeometry([outline, curved], 5),
   new THREE.ExtrudeGeometry(outline, {
     depth: 2.3,
