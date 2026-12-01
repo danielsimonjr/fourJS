@@ -1,3 +1,4 @@
+import { Color, SRGBColorSpace, LinearSRGBColorSpace } from "three";
 import { describe, expect, it } from "vitest";
 import {
   createPrefilteredEnvironment,
@@ -38,6 +39,41 @@ describe("GGX-prefiltered HDR cubes", () => {
       filtered.dispose();
     }
   });
+
+  it.each(["srgb", "linear"] as const)(
+    "prefilters %s RGBA8 into linear HDR radiance across every output mip",
+    (colorSpace) => {
+      const rgba = [121, 178, 76, 255];
+      const data = Uint8Array.from({ length: 24 * 4 }, (_, i) => rgba[i % 4]);
+      const input = new Texture({
+        width: 2,
+        height: 2,
+        dimension: "cube",
+        format: "rgba8unorm",
+        colorSpace,
+        data,
+      });
+      const output = createPrefilteredEnvironment(input, {
+        faceSize: 4,
+        samples: 16,
+      });
+      const c = new Color().setRGB(
+        rgba[0] / 255,
+        rgba[1] / 255,
+        rgba[2] / 255,
+        colorSpace === "srgb" ? SRGBColorSpace : LinearSRGBColorSpace,
+      );
+      const oracle = [c.r, c.g, c.b, 1];
+      for (const level of [output.data!, ...output.radianceMips!]) {
+        float16Words(level).forEach((word, i) =>
+          expect(decodeFloat16(word)).toBeCloseTo(oracle[i % 4], 3),
+        );
+      }
+      expect(input.data).toBe(data);
+      output.dispose();
+      input.dispose();
+    },
+  );
 
   it("matches directional cosine-weighted radiance for the roughest GGX lobe", () => {
     const edge = 15;
@@ -81,17 +117,6 @@ describe("GGX-prefiltered HDR cubes", () => {
     expect(() => createPrefilteredEnvironment(raw)).toThrow(
       /radiance|face data/,
     );
-    const bytes = new Texture({
-      width: 1,
-      height: 1,
-      dimension: "cube",
-      data: new Uint8Array(24),
-    });
-    try {
-      expect(() => createPrefilteredEnvironment(bytes)).toThrow(/RGBA16F/);
-    } finally {
-      bytes.dispose();
-    }
     const source = {
       width: 2,
       height: 2,
