@@ -156,12 +156,31 @@ it("preserves the distinct packed normal color convention across standalone and 
   expect(loaded.materials.get(normal.uuid).material.graph).toEqual(
     standalone.graph,
   );
-  normal.normalNode = vec3(0, 1, 0);
-  expect(() => parseThreeMaterial(normal.toJSON())).toThrow(
-    /normal node inputs/,
-  );
   loaded.dispose();
   standalone.dispose();
   geometry.dispose();
   normal.dispose();
+});
+
+it("reconstructs shared uniform normal and opacity overrides in scene and standalone node JSON", () => {
+  const normal = new MeshNormalNodeMaterial({ transparent: true }),
+    gain = uniform(0.5);
+  normal.normalNode = vec3(0.3, -0.2, 0.4).mul(gain);
+  normal.opacityNode = gain.mul(0.6);
+  const single = parseThreeMaterial(normal.toJSON());
+  const g = new BoxGeometry(),
+    source = new Scene().add(new Mesh(g, normal)),
+    asset = parseThreeObject(source.toJSON());
+  const imported = asset.materials.get(normal.uuid);
+  expect(imported.material.graph).toEqual(single.material.graph);
+  const key = imported.nodeUniforms.get(gain.uuid);
+  expect([...imported.material.getUniform(key)]).toEqual([0.5]);
+  expect(imported.material.reflection.attributes).not.toContain("normal");
+  expect(imported.nodeUniforms.size).toBe(1);
+  normal.colorNode = vec3(1, 0, 0);
+  expect(() => parseThreeMaterial(normal.toJSON())).toThrow(/colorNode/);
+  asset.dispose();
+  single.material.dispose();
+  normal.dispose();
+  g.dispose();
 });

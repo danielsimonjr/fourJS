@@ -59,3 +59,18 @@ it("selects the normal or bump sampler, its UV channel, and live strength", () =
   expect(bump.reflection.attributes).toContain("uv1");
   expect(bump.getUniform("bumpScale")[0]).toBe(-2);
 });
+
+it("accepts working shader inputs and validates normal and opacity types", () => {
+  const m = createNormalMaterial(
+    { preserveOpacity: true, opacity: 0.4 },
+    (b) => ({ normal: b.constant([0, 0, 1]) }),
+  );
+  expect(m.opacity).toBe(0.4);
+  expect(m.graph.alphaDiscard).toBeUndefined();
+  expect(() =>
+    createNormalMaterial({}, (b) => ({ normal: b.constant(1) })),
+  ).toThrow(/vec3/);
+  expect(() =>
+    createNormalMaterial({}, (b) => ({ opacity: b.constant([1, 1]) })),
+  ).toThrow(/float/);
+});

@@ -202,7 +202,7 @@ export function registerTextureUploadTest(): void {
         ).normalNodeProbe(gpu),
       info.project.name === "webgpu",
     );
-    expect(rows).toHaveLength(5);
+    expect(rows).toHaveLength(9);
     for (const [i, [native, reference]] of rows.entries())
       for (let c = 0; c < 4; c++)
         expect(

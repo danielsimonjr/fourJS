@@ -1,4 +1,5 @@
 import * as T from "three/webgpu";
+import { vec3, uniform } from "three/tsl";
 import { parseThreeObject } from "fourJS";
 import { RenderTarget } from "@fourjs/render";
 import {
@@ -44,19 +45,31 @@ window.normalNodeProbe = async (gpu) => {
     mesh = new T.Mesh(g, m);
   source.add(mesh);
   const samples = [];
+  const gain = uniform(0.25);
   try {
-    for (const [x, y, z, flat, roll, opacity] of [
+    for (const [x, y, z, flat, roll, opacity, custom] of [
       [0, 0, 1, false, 0, 1],
       [-0.98, 0, 0.199, false, 0, 1],
       [0.6, 0.8, 0, false, 0.75, 1],
       [0.6, 0.8, 0, true, 0.75, 1],
       [0.6, 0.8, 0, false, 0.75, 0.5],
+      [0, 0, 1, false, 0.55, 0.6, "both"],
+      [0, 0, 1, false, -0.3, 0.35, "normal"],
+      [0, 0, 1, true, 0.4, 0.65, "opacity"],
+      [0, 0, 1, false, 0, 0.4, "opaque"],
     ]) {
       for (let i = 0; i < g.attributes.normal.count; i++)
         g.attributes.normal.setXYZ(i, x, y, z);
       g.attributes.normal.needsUpdate = true;
+      m.normalNode =
+        custom === "both" || custom === "normal"
+          ? vec3(0.3, -0.6, 0.12).mul(gain)
+          : null;
+      m.opacityNode =
+        custom === "both" || custom === "opacity" ? gain.mul(0.8) : null;
+      gain.value = 0.25;
       m.flatShading = flat;
-      m.transparent = opacity < 1;
+      m.transparent = opacity < 1 && custom !== "opaque";
       m.opacity = opacity;
       m.needsUpdate = true;
       c.rotation.set(0, 0, Math.sin(roll / 2), Math.cos(roll / 2));
@@ -64,6 +77,14 @@ window.normalNodeProbe = async (gpu) => {
       resolveWorldTransforms(c);
       const asset = parseThreeObject(source.toJSON());
       try {
+        if (custom && custom !== "opaque") {
+          const loaded = asset.materials.get(m.uuid);
+          gain.value = 0.75;
+          loaded.material.setUniform(
+            loaded.nodeUniforms.get(gain.uuid),
+            gain.value,
+          );
+        }
         resolveWorldTransforms(asset.root);
         renderer.render(
           asset.root,

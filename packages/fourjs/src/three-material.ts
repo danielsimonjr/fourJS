@@ -25,7 +25,10 @@ import {
   type StencilOp,
 } from "@fourjs/materials";
 
-import { buildThreeNodeMaterial } from "./three-shader-node.js";
+import {
+  buildThreeNodeMaterial,
+  buildThreeNormalNodeMaterial,
+} from "./three-shader-node.js";
 import { ThreeSpriteMaterial } from "./three-sprite-material.js";
 
 type Document = Readonly<Record<string, unknown>>;
@@ -400,28 +403,46 @@ export function parseThreeMaterial(
       }),
     };
   }
+  function nodeInputs() {
+    const inputs = record(get("inputNodes", {}), "inputNodes");
+    const embeddedNodes = get("nodes");
+    if (embeddedNodes !== undefined && !Array.isArray(embeddedNodes))
+      fail("nodes");
+    const nodes = embeddedNodes ?? options.nodeDefinitions ?? [];
+    return { inputs, nodes };
+  }
+  function nodeTexture(uuid: string) {
+    const definition = definitions.get(uuid),
+      texture = cache.get(uuid) ?? options.resolveTexture?.(uuid, definition);
+    if (!texture) return undefined;
+    cache.set(uuid, texture);
+    return { texture, transform: uv(definition) };
+  }
   if (normal) {
-    if (
-      normalNode &&
-      Object.keys(record(get("inputNodes", {}), "inputNodes")).length
-    )
-      fail("normal node inputs");
+    const custom = normalNode ? nodeInputs() : undefined;
     const surfaceMaps = readSurfaceMaps();
     if (fields.size || config.map || alpha || alphaHash || vertexColors)
       fail("normal material " + [...fields].join(", "));
+    const settings = {
+      ...state,
+      ...surfaceMaps,
+      normalMapTransform: transforms.normalMap,
+      bumpMapTransform: transforms.bumpMap,
+      flatShading,
+      ...displacement,
+    };
     return {
       uuid: id,
       name,
       userData,
-      material: createNormalMaterial({
-        ...state,
-        packedColorSpace: normalNode ? "srgb" : "linear",
-        ...surfaceMaps,
-        normalMapTransform: transforms.normalMap,
-        bumpMapTransform: transforms.bumpMap,
-        flatShading,
-        ...displacement,
-      }),
+      ...(custom
+        ? buildThreeNormalNodeMaterial(
+            custom.inputs,
+            custom.nodes,
+            settings,
+            nodeTexture,
+          )
+        : { material: createNormalMaterial(settings) }),
     };
   }
   if (distance) {
@@ -688,11 +709,7 @@ export function parseThreeMaterial(
   if (sprite && (vertexColors || transforms.map?.texCoord))
     fail("Sprite vertexColors or secondary UV channel");
   if (nodeBasic) {
-    const inputs = record(get("inputNodes", {}), "inputNodes");
-    const embeddedNodes = get("nodes");
-    if (embeddedNodes !== undefined && !Array.isArray(embeddedNodes))
-      fail("nodes");
-    const nodes = embeddedNodes ?? options.nodeDefinitions ?? [];
+    const { inputs, nodes } = nodeInputs();
     if (
       config.map ||
       vertexColors ||
@@ -706,14 +723,7 @@ export function parseThreeMaterial(
       uuid: id,
       name,
       userData,
-      ...buildThreeNodeMaterial(inputs, nodes, baseColor, state, (uuid) => {
-        const definition = definitions.get(uuid),
-          texture =
-            cache.get(uuid) ?? options.resolveTexture?.(uuid, definition);
-        if (!texture) return undefined;
-        cache.set(uuid, texture);
-        return { texture, transform: uv(definition) };
-      }),
+      ...buildThreeNodeMaterial(inputs, nodes, baseColor, state, nodeTexture),
     };
   }
   const gradientMap = toon ? lookupImage("gradientMap") : undefined;
