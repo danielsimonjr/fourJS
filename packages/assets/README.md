@@ -162,8 +162,7 @@ zero. Each grid costs one decoded byte per voxel, including its interior.
 `createExrLoader()` imports a version 2, single-part scanline or tiled image with
 uncompressed, RLE (one-line run-length encoding), ZIPS (one-line zlib), ZIP (sixteen-line zlib), PIZ (32-line wavelet and Huffman), PXR24, B44, B44A, DWAA, or DWAB storage. B44 and B44A use lossy 4×4 tiles for HALF channels. PXR24 keeps HALF and UINT samples lossless and reduces FLOAT precision.
 DWAA uses 32-row scanline blocks and DWAB uses 256-row blocks. Both also support tiled input. The decoder reconstructs lossy DCT channel groups and reads lossless alpha and auxiliary channels according to each block’s channel rules. Legacy DWA blocks use the original suffix conventions.
-It produces bottom-row-first float32 RGBA and retains the signed data and
-display windows. Half and float color channels may be mixed.
+It retains signed data and display windows and defaults to bottom-row-first float32 RGBA. Pass `sampleType: "half"` for packed binary16 words and `outputFormat: "r"`, `"rg"` or `"rgba"` to select the channels per pixel. Use `parse(buffer)` to decode a file in memory. Ordinary images allocate the selected layout directly. Deep images composite in float32, and luminance/chroma reconstructs all four channels. Read `image.channels` for the resulting stride. Half and float input channels may be mixed.
 Missing RGB components default to zero, and missing alpha defaults to one.
 A Y channel supplies grayscale when the selected layer has no RGB channels. When both RY and BY are present, the loader reconstructs RGB from luminance and color differences using the header’s primary chromaticities and white point, defaulting to Rec. 709 weights. Scanline sample grids expand by nearest-sample replication.
 Pass `{ layer: "beauty" }` to select names such as `beauty.R`. Other

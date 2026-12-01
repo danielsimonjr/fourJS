@@ -35,6 +35,7 @@ The capability table below records the **2026-11-30** review through native guid
 
 ### Verification scope
 
+- **OpenEXR output.** Float and half EXR files have direct r187 comparisons for single-channel, two-channel and RGBA output at both precisions. Additional fixtures check subsampled luminance, deep composition and chroma reconstruction.
 - **Radiance precision.** The file and cube loaders support direct binary16 decoding. Two real Radiance scanlines have r187 float and half-precision comparisons across all channels.
 
 - **COLLADA input.** Chromium compares the transformed geometry and Phong colors in standalone XML and a compressed KML-selected DAE with r187. Cached XML and fetched DAE documents share the scene parser, allocation budget, material handling and image resolution.

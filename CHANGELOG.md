@@ -8,9 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
-### 2026-12-01 — Radiance texture storage
+### 2026-12-01 — HDR texture storage
 
 - Decode in-memory HDR images and six-face Radiance environments directly into float32 or packed binary16 samples.
+- Decode OpenEXR files to scalar, two-channel or RGBA textures with float32 or binary16 storage. Image parts, named layers, subsampling, chroma and deep composition share the same public loader.
 
 ### 2026-12-01 — model resource loading
 

@@ -293,6 +293,7 @@ export type {
 export { createExrLoader, exportExr } from "./exr.js";
 export type {
   ExrImage,
+  ExrLoader,
   ExrLoaderOptions,
   ExrExportOptions,
   ExrWindow,
