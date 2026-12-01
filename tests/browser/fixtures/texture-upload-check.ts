@@ -8,6 +8,29 @@ import { build } from "vite";
 import { loadProbe } from "./cube-background-check.js";
 
 export function registerTextureUploadTest(): void {
+  test("MaterialX arithmetic and omitted operands match r187 TSL", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "materialx-hsv-page.mjs",
+      "[data-materialx-hsv='ready']",
+    );
+    const rows = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            materialXHsvProbe(
+              gpu: boolean,
+              arithmetic: boolean,
+            ): Promise<{ difference: number }[]>;
+          }
+        ).materialXHsvProbe(gpu, true),
+      info.project.name === "webgpu",
+    );
+    expect(rows).toHaveLength(6);
+    expect(rows.filter((row) => row.difference !== 0)).toEqual([]);
+  });
   test("MaterialX live HSV conversions match r187 and independent hexagon interpolation", async ({
     page,
   }, info) => {
@@ -416,9 +439,16 @@ export function registerTextureUploadTest(): void {
       "extract",
       "rgbtohsv",
       "hsvtorgb",
+      "add",
+      "multiply",
+      "divide",
+      "add",
+      "multiply",
+      "divide",
     ]);
     expect(rows.map((row) => row.actual[0])).toEqual([
-      140, 128, 194, 142, 75, 189, 217, 140, 204, 166, 234, 128,
+      140, 128, 194, 142, 75, 189, 217, 140, 204, 166, 234, 128, 64, 64, 64,
+      128, 32, 128,
     ]);
     expect(rows[5].actual).toEqual([189, 117, 189, 255]);
     expect(rows.slice(6, 9).map((row) => row.actual)).toEqual([

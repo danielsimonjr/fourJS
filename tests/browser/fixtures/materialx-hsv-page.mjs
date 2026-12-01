@@ -20,7 +20,16 @@ import {
   resolveWorldTransforms,
 } from "@fourjs/scene";
 import * as T from "three/webgpu";
-import { mx_hsvtorgb, mx_rgbtohsv, uniform, vec4 } from "three/tsl";
+import {
+  mx_hsvtorgb,
+  mx_rgbtohsv,
+  mx_add,
+  mx_multiply,
+  mx_divide,
+  uniform,
+  vec3,
+  vec4,
+} from "three/tsl";
 
 // Piecewise hexagon interpolation independently evaluates the triangular graph ramps.
 function toRgb([h, s, v]) {
@@ -66,7 +75,78 @@ function toHsv(color) {
   }
   throw Error("Missing color sector");
 }
-window.materialXHsvProbe = async (gpu) => {
+const hsvCases = [
+  {
+    name: "rgbtohsv",
+    graph: shaderRgbToHsv,
+    reference: mx_rgbtohsv,
+    evaluate: toHsv,
+    inputs: [
+      [0, 0, 0],
+      [0.6, 0.6, 0.6],
+      [0.82, 0.56, 0.41],
+      [1, 0.2, 0.7],
+      [0.2, 0.7, 0.5],
+      [0.1, 0.4, 0.9],
+      [-0.4, -0.5, -0.1],
+      [-0.4, 1.5, 0.3],
+      [1, 1, 0],
+      [0, 1, 1],
+      [1, 0, 1],
+    ],
+  },
+  {
+    name: "hsvtorgb",
+    graph: shaderHsvToRgb,
+    reference: mx_hsvtorgb,
+    evaluate: toRgb,
+    inputs: [
+      [0, 0, 0.3],
+      [0.6, 0.00009, 3],
+      [0.6, 0.00011, 3],
+      [-1.25, 0.75, 2],
+      [2.125, 1.3, 1.2],
+      ...[0, 1, 2, 3, 4, 5, 6].map((i) => [i / 6, 1, 1]),
+    ],
+  },
+];
+const arithmeticInputs = [
+  [-2, 3, -0.5],
+  [1.25, -0.75, 2],
+  [0, 0, 0],
+];
+const arithmeticCases = [
+  {
+    name: "omitted operands",
+    graph: (b, v) =>
+      b.vec3(
+        v.add().swizzle("x"),
+        v.multiply().swizzle("y"),
+        v.divide().swizzle("z"),
+      ),
+    reference: (v) => vec3(mx_add(v).x, mx_multiply(v).y, mx_divide(v).z),
+    evaluate: (v) => v,
+    inputs: arithmeticInputs,
+  },
+  {
+    name: "scalar and vector operands",
+    graph: (b, v) =>
+      b.vec3(
+        v.add(0.25).swizzle("x"),
+        v.multiply([3, -2, 4]).swizzle("y"),
+        v.divide(0.5).swizzle("z"),
+      ),
+    reference: (v) =>
+      vec3(
+        mx_add(v, 0.25).x,
+        mx_multiply(v, vec3(3, -2, 4)).y,
+        mx_divide(v, 0.5).z,
+      ),
+    evaluate: ([x, y, z]) => [x + 0.25, y * -2, z / 0.5],
+    inputs: arithmeticInputs,
+  },
+];
+window.materialXHsvProbe = async (gpu, arithmetic = false) => {
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const native = gpu ? new WebgpuRenderer() : new WebglRenderer(),
@@ -97,46 +177,21 @@ window.materialXHsvProbe = async (gpu) => {
     await native.initialize({ canvas: document.createElement("canvas") });
     await reference.init();
     reference.setRenderTarget(rt);
-    for (const rgb of [true, false]) {
+    for (const test of arithmetic ? arithmeticCases : hsvCases) {
       const b = new NodeMaterialBuilder(),
         color = b.uniform("color", "vec3");
-      b.output.color = b.vec4(
-        rgb ? shaderRgbToHsv(b, color) : shaderHsvToRgb(b, color),
-        1,
-      );
+      const p = uniform(new T.Vector3());
+      b.output.color = b.vec4(test.graph(b, color), 1);
       const mat = b.build({ uniforms: { color: [0, 0, 0] } }),
-        rm = new T.MeshBasicNodeMaterial(),
-        p = uniform(new T.Vector3());
-      rm.fragmentNode = vec4(rgb ? mx_rgbtohsv(p) : mx_hsvtorgb(p), 1);
+        rm = new T.MeshBasicNodeMaterial();
+      rm.fragmentNode = vec4(test.reference(p), 1);
       const mesh = new Renderable(geom, mat),
         ref = new T.Mesh(rg, rm);
       scene.add(mesh);
       rs.add(ref);
       resolveWorldTransforms(scene);
-      const cases = rgb
-        ? [
-            [0, 0, 0],
-            [0.6, 0.6, 0.6],
-            [0.82, 0.56, 0.41],
-            [1, 0.2, 0.7],
-            [0.2, 0.7, 0.5],
-            [0.1, 0.4, 0.9],
-            [-0.4, -0.5, -0.1],
-            [-0.4, 1.5, 0.3],
-            [1, 1, 0],
-            [0, 1, 1],
-            [1, 0, 1],
-          ]
-        : [
-            [0, 0, 0.3],
-            [0.6, 0.00009, 3],
-            [0.6, 0.00011, 3],
-            [-1.25, 0.75, 2],
-            [2.125, 1.3, 1.2],
-            ...[0, 1, 2, 3, 4, 5, 6].map((i) => [i / 6, 1, 1]),
-          ];
       try {
-        for (const input of cases) {
+        for (const input of test.inputs) {
           mat.setUniform("color", input);
           p.value.set(...input);
           native.render(
@@ -154,11 +209,11 @@ window.materialXHsvProbe = async (gpu) => {
             1,
             1,
           );
-          const expected = rgb ? toHsv(input) : toRgb(input);
+          const expected = test.evaluate(input);
           const delta = (a, b) =>
             Math.max(...expected.map((_, i) => Math.abs(a[i] - b[i])));
           rows.push({
-            rgb,
+            name: test.name,
             input,
             difference: Math.max(
               delta(actual, upstream),

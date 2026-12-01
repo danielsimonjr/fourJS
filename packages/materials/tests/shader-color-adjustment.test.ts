@@ -49,3 +49,13 @@ it("retains composable three-channel HSV graph inputs and rejects invalid ranks"
   for (const convert of [shaderHsvToRgb, shaderRgbToHsv])
     expect(() => convert(b, b.constant(1))).toThrow(/vec3/);
 });
+
+it("broadcasts MaterialX arithmetic identity operands across a live RGB value", () => {
+  const b = new ShaderGraphBuilder("surface");
+  const input = b.uniform("rgb", "vec3");
+  b.output.color = b.vec4(input.add().multiply().divide(), 1);
+  const graph = b.graph();
+  expect(
+    graph.nodes.filter((node) => node.kind === "binary").map((node) => node.op),
+  ).toEqual(["add", "multiply", "divide"]);
+});

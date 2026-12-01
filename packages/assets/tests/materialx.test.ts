@@ -203,6 +203,15 @@ it("evaluates connected vector geometry and scalar or per-channel mix weights", 
       '<hsvtorgb name="result"><input name="in" value=".25,.00001,2"/></hsvtorgb>',
       [2, 2, 2],
     ],
+    [
+      '<add name="result" type="color3"><input name="in2" value=".25"/></add>',
+      [0.25, 0.25, 0.25],
+    ],
+    ['<multiply name="result" type="float"/>', [0]],
+    [
+      '<divide name="result" type="vector2"><input name="in1" value="2,-3"/></divide>',
+      [2, -3],
+    ],
     ['<normalize name="result" type="vector4"/>', [0, 0, 0, 0]],
   ];
   for (const [nodes, expected] of cases) {
