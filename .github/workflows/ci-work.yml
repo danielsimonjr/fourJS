@@ -38,13 +38,14 @@ permissions:
 jobs:
   scope:
     name: Identify prose-only parity updates
-    # Runtime and CI branches can queue all checks immediately. A ledger-named
+    # Runtime, performance and CI branches queue all checks immediately. A ledger-named
     # branch still tries the exact same immutable, content-based prose route.
     if: >-
       github.event_name == 'pull_request' && !inputs.release_verification &&
       github.event.pull_request.changed_files <= 8 &&
       (contains(github.head_ref, 'ledger') ||
-      (!startsWith(github.head_ref, 'parity/') && !startsWith(github.head_ref, 'ci/')))
+      (!startsWith(github.head_ref, 'parity/') && !startsWith(github.head_ref, 'ci/') &&
+      !startsWith(github.head_ref, 'perf/')))
     runs-on: ubuntu-slim
     timeout-minutes: 5
     outputs:

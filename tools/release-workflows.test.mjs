@@ -475,7 +475,8 @@ test("only branches that attempt prose classification can wait for its runner", 
     work.jobs.scope.if,
     "github.event_name == 'pull_request' && !inputs.release_verification && " +
       "github.event.pull_request.changed_files <= 8 && (contains(github.head_ref, 'ledger') || " +
-      "(!startsWith(github.head_ref, 'parity/') && !startsWith(github.head_ref, 'ci/')))",
+      "(!startsWith(github.head_ref, 'parity/') && !startsWith(github.head_ref, 'ci/') && " +
+      "!startsWith(github.head_ref, 'perf/')))",
   );
 });
 
