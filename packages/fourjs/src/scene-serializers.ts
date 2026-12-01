@@ -1804,7 +1804,7 @@ export function registerRenderSerializers(
             if (!setting) continue;
             const r = setting.rotation;
             data[field] = {
-              texture: resourceKeyJson(
+              texture: resourceKeyJson<MaterialTexture>(
                 node,
                 "texture",
                 setting.texture,
@@ -1821,7 +1821,7 @@ export function registerRenderSerializers(
           if (flat) {
             const m = flat.transform.elements;
             data.textureBackground = {
-              texture: resourceKeyJson(
+              texture: resourceKeyJson<MaterialTexture>(
                 node,
                 "texture",
                 flat.texture,
