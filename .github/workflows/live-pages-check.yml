@@ -1,0 +1,55 @@
+name: Verify live Pages examples
+on:
+  push:
+    branches: [ci/live-pages-check-20261201]
+permissions: {}
+jobs:
+  live:
+    runs-on: ubuntu-slim
+    timeout-minutes: 8
+    steps:
+      - name: Fetch each public demo and its emitted JavaScript module
+        env:
+          DEMOS: first-2d-scene first-3d-scene first-animated-scene first-physics-scene mixed-scene physics-playground mechanism blending particles-demo ui-demo character-controller flagship/one-scene-everything-moves flagship/motor-digital-twin
+        shell: bash
+        run: |
+          set -euo pipefail
+          origin=https://danielsimonjr.com
+          site=/fourJS
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          fetch() {
+            curl --silent --show-error --location --proto '=https' \
+              --connect-timeout 8 --max-time 25 --retry 2 --retry-max-time 30 \
+              --output "$2" --write-out '%{http_code}\n%{content_type}\n%{url_effective}\n' "$1" > "$tmp/metadata"
+            mapfile -t response < "$tmp/metadata"
+          }
+          checked=0
+          for demo in $DEMOS; do
+            page="$origin$site/examples/$demo/"
+            fetch "$page" "$tmp/page"
+            [[ ${response[0]} == 200 && ${response[1]%%;*} == text/html && ${response[2]} == "$page" ]]
+            mapfile -t sources < <(
+              tr '\r\n' '  ' < "$tmp/page" |
+                grep -Eio '<script[[:space:]][^>]*>' |
+                grep -Ei "[[:space:]]type=[\"']module[\"']" |
+                sed -nE "s/.*[[:space:]]src=[\"']([^\"']+)[\"'].*/\1/p"
+            )
+            if [[ ${#sources[@]} != 1 ]]; then
+              echo "::error::$page emitted ${#sources[@]} external module scripts"
+              exit 1
+            fi
+            path=${sources[0]}
+            if [[ $path != "$site/examples/$demo/assets/"*.js ]]; then
+              echo "::error::$page emitted unexpected module path $path"
+              exit 1
+            fi
+            fetch "$origin$path" "$tmp/module"
+            mime=${response[1]%%;*}
+            printf '%s | HTTP 200 HTML | %s | HTTP %s | %s | %s bytes\n' "$demo" "$origin$path" "${response[0]}" "$mime" "$(wc -c < "$tmp/module")"
+            [[ ${response[0]} == 200 && ${response[2]} == "$origin$path" && -s $tmp/module ]]
+            [[ $mime == text/javascript || $mime == application/javascript ]]
+            ((checked += 1))
+          done
+          [[ $checked == 13 ]]
+          echo "Verified live HTML and JavaScript entry modules for all $checked public demos."
