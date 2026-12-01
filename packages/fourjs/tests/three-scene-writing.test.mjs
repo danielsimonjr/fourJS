@@ -265,6 +265,7 @@ it("shares ordered animation attachments across nodes and plays a reloaded clip 
       expect(shared).toBe(native.nodeAnimations.get(native.root)[1]);
       const mixer = new T.AnimationMixer(refChild);
       mixer.clipAction(refChild.animations[0]).play();
+      nativeChild.transformAuthority = "animation";
       const action = new AnimationMixer(
         native.animationTarget(nativeChild),
       ).play(shared);
