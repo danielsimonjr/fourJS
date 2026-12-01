@@ -2,9 +2,9 @@
 
 Three.js r187 exposes **193 public names across 44 accessor source modules**. The published `three/tsl` entry point exposes all 193 names, comprising 61 callable functions, 107 node values and 25 node class constructors. The published `three/webgpu` entry point re-exports those same 25 constructors. Each of the 193 identifies a distinct source binding in this directory. The core `three` entry point contributes zero. [Pinned source](https://github.com/mrdoob/three.js/tree/r187/src/nodes/accessors)
 
-At fourJS main [`5ca39d71`](https://github.com/danielsimonjr/fourJS/commit/5ca39d715a735eff254f9ffbc6957e4baa7b2e3b), the linked tests exercise **11 of 193** accessor names. Open PRs exercise **23 additional names**. The remaining **159** still need a named reference comparison. These counts track documented behavior, including inputs to larger comparisons. [Math and utility inventory](R187-TSL-MATH-UTILITIES.md)
+The inventory links reference comparisons for **40 of 193** accessor names. The fixtures in the first section cover 17 names, including six cube texture and direction accessors. The separately pinned pull requests cover 23 additional names. The remaining **153** need a named reference comparison. Counts include inputs exercised within larger comparisons. [Math and utility inventory](R187-TSL-MATH-UTILITIES.md)
 
-## Compared on main
+## Compared by native fixtures
 
 The following fixtures compare an accessor operation or its sampled data directly.
 
@@ -22,7 +22,10 @@ Additional merged comparisons cover these named operations.
 
 - `textureBicubic`, `textureBicubicLevel`. Cubic sampling across 64 coordinates, seven mip settings and clamp/repeat wrapping. Both backends compare against linear controls. [bicubic-texture-page.mjs](../tests/browser/fixtures/bicubic-texture-page.mjs)
 
-## In open pull requests
+- `cubeTexture`, `cubeTextureBase`, `uniformCubeTexture`, `CubeTextureNode`. All six patterned faces, explicit levels and fragment mip bias are compared by pixel on both GPU backends. A cloned accessor follows the original texture binding after replacement. Two independent uniform bindings start with the same cube and only one changes. The default reflection and refraction mappings run with perspective and orthographic cameras on front and back faces. [Cube accessor fixture](../tests/browser/fixtures/cube-accessors-page.mjs)
+- `reflectVector`, `refractVector`. The same fixture encodes the world-space direction itself in RGB, including a rotated perspective camera and nonuniform model scale. [Cube accessor fixture](../tests/browser/fixtures/cube-accessors-page.mjs)
+
+## Additional pinned comparisons
 
 - `positionGeometry`. The clip-position control multiplies an authored position by 0.7. Native and r187 render the resulting coverage and interpolated UV colors. [PR #1231](https://github.com/danielsimonjr/fourJS/pull/1231) · [Fixture](https://github.com/danielsimonjr/fourJS/blob/4905aef99259d29a767ae8601d086b65a790b0f6/tests/browser/fixtures/billboard-shader-page.mjs)
 - `uniformArray`. Dynamic indexing and two uploads across 16 scalar, vector and matrix element types on WebGL2 and WebGPU. [PR #1236](https://github.com/danielsimonjr/fourJS/pull/1236) · [Fixture](https://github.com/danielsimonjr/fourJS/blob/16f11547aa65e11b600272078ff1da0a39d3571b/tests/browser/fixtures/uniform-array-page.mjs)
@@ -42,7 +45,6 @@ Each entry groups the outstanding public exports by the file that defines them. 
 - **BufferNode.js**. `buffer`. Class `BufferNode`.
 - **BuiltinNode.js**. `builtin`. Class `BuiltinNode`.
 - **ClippingNode.js**. `clipping`, `clippingAlpha`, `hardwareClipping`. Class `ClippingNode`.
-- **CubeTextureNode.js**. `cubeTexture`, `cubeTextureBase`, `uniformCubeTexture`. Class `CubeTextureNode`.
 - **Instance.js**. `instance`, `instanceColor`, `instancedMesh`.
 - **Lights.js**. `lightPosition`, `lightProjectionUV`, `lightShadowMatrix`, `lightTargetDirection`, `lightTargetPosition`, `lightViewPosition`.
 - **MaterialNode.js**. `materialAO`, `materialAlphaTest`, `materialAnisotropy`, `materialAnisotropyVector`, `materialAttenuationColor`, `materialAttenuationDistance`, `materialClearcoat`, `materialClearcoatNormal`, `materialClearcoatRoughness`, `materialColor`, `materialDiffuseRoughness`, `materialDispersion`, `materialEmissive`, `materialIOR`, `materialIridescence`, `materialIridescenceIOR`, `materialIridescenceThickness`, `materialLightMap`, `materialLineDashOffset`, `materialLineDashSize`, `materialLineGapSize`, `materialLineScale`, `materialLineWidth`, `materialMetalness`, `materialNormal`, `materialOpacity`, `materialPointSize`, `materialReflectivity`, `materialRetroreflectivity`, `materialRotation`, `materialRoughness`, `materialSheen`, `materialSheenRoughness`, `materialShininess`, `materialSpecular`, `materialSpecularColor`, `materialSpecularIntensity`, `materialSpecularStrength`, `materialThickness`, `materialTransmission`. Class `MaterialNode`.
@@ -59,7 +61,7 @@ Each entry groups the outstanding public exports by the file that defines them. 
 - **ReferenceBaseNode.js**. Class `ReferenceBaseNode`.
 - **ReferenceElementNode.js**. Class `ReferenceElementNode`.
 - **ReferenceNode.js**. `referenceBuffer`. Class `ReferenceNode`.
-- **ReflectVector.js**. `reflectVector`, `reflectView`, `refractVector`, `refractView`.
+- **ReflectVector.js**. `reflectView`, `refractView`.
 - **RendererReferenceNode.js**. Class `RendererReferenceNode`.
 - **SceneProperties.js**. `backgroundBlurriness`, `backgroundIntensity`, `backgroundRotation`.
 - **Skinning.js**. `computeSkinning`, `skinning`.

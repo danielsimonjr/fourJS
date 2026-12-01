@@ -1,7 +1,7 @@
-import type { NodeMaterialBuilder } from "./node-material-builder.js";
+import type { ShaderGraphBuilder } from "./node-material-builder.js";
 
 /** Derives camera right/up axes from an orthographic or asymmetric perspective projection. */
-export function graphCameraBasis(b: NodeMaterialBuilder) {
+export function graphCameraBasis(b: ShaderGraphBuilder) {
   const rows = b.viewProjection().transpose();
   const w = rows.multiply([0, 0, 0, 1]).swizzle("xyz");
   const w2 = w.dot(w);

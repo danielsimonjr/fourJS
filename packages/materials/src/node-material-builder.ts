@@ -22,6 +22,7 @@
  * `float` constants; arrays become vector constants.
  */
 
+import { graphCameraBasis } from "./graph-camera-basis.js";
 import {
   MAX_SHADER_GRAPH_NODES,
   isShaderIntegerType,
@@ -973,7 +974,7 @@ export class ShaderGraphBuilder {
     const coordinate = this.expression(
       uv ??
         (typeof fallback === "function" ? fallback(name) : fallback) ??
-        this.uv(),
+        (dimension === "cube" ? this.cubeDirection() : this.uv()),
     );
     return this.push({
       kind: "texture",
@@ -981,6 +982,38 @@ export class ShaderGraphBuilder {
       uv: coordinate.nodeId,
       ...(dimension !== "2d" && { dimension }),
     });
+  }
+
+  /** World-space cube lookup from the camera ray and geometry normal.
+   * Omit the index ratio for reflection, or pass the incident/transmitted index ratio for refraction.
+   */
+  cubeDirection(refractionRatio?: ShaderOperand): ShaderExpression {
+    const model = this.modelMatrix();
+    const position = model
+      .multiply(this.vec4(this.attribute("position"), 1))
+      .swizzle("xyz");
+    const normal = this.interpolate(
+      model
+        .inverse()
+        .transpose()
+        .multiply(this.vec4(this.attribute("normal"), 0))
+        .swizzle("xyz"),
+    ).normalize();
+    const { right, up, w2 } = graphCameraBasis(this);
+    const toEye = right
+      .cross(up)
+      .mix(
+        this.light("cameraPosition").subtract(position),
+        this.constant(1e-12).step(w2),
+      )
+      .normalize();
+    const incident = toEye.negate();
+    return refractionRatio === undefined
+      ? incident.reflect(normal)
+      : incident.refract(
+          normal.multiply(this.faceDirection()),
+          refractionRatio,
+        );
   }
 
   /** Blends three planar texture projections by the absolute local surface normal.
