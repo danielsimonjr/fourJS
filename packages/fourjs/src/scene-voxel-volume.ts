@@ -1,3 +1,5 @@
+import { voxelEmitters, injectVoxelLight } from "./voxel-direct-light.js";
+import { voxelSolidInterior } from "./voxel-solid.js";
 import { Box3, Vector3 } from "@fourjs/math";
 import type { VoxelIrradianceVolume, VoxelMipLevel } from "@fourjs/render";
 import type { Node } from "@fourjs/scene";
@@ -12,6 +14,8 @@ import {
 export interface SceneVoxelVolumeOptions extends VoxelSceneOptions {
   /** Requested longest-axis resolution, from 8 through 128. Defaults to 32. */
   readonly resolution?: number;
+  /** Maximum visible directional, point and spot lights to bake. Defaults to eight; zero bakes emission only. */
+  readonly maxLights?: number;
   /** World-space region to voxelize. By default collected surfaces determine the bounds. */
   readonly bounds?: Box3;
 }
@@ -134,7 +138,7 @@ function downsample(parent: VoxelMipLevel, opacity: boolean): VoxelMipLevel {
   return next;
 }
 
-/** Builds anisotropic opacity and isotropic premultiplied emissive radiance for a voxel cone tracer.
+/** Builds anisotropic opacity and isotropic premultiplied direct and emissive radiance for a voxel cone tracer.
  * Takes a snapshot of the visible scene. Surface intersections resolve in scene traversal order.
  */
 export function createSceneVoxelVolume(
@@ -163,28 +167,52 @@ export function createSceneVoxelVolume(
   const coverage = level(dims),
     emission = level(dims),
     occupancy = new Uint8Array(coverage.data.length / 4);
-  for (const triangle of triangles)
+  const lights = voxelEmitters(root, options.maxLights ?? 8);
+  const surfaces = lights.length
+    ? new Uint32Array(occupancy.length)
+    : undefined;
+  triangles.forEach((triangle, id) => {
     voxelize(triangle, min, voxelSize, dims, (index, bit) => {
       occupancy[index] |= bit;
       emission.data.set(triangle.emissive, 4 * index);
+      if (surfaces) surfaces[index] = id + 1;
     });
+  });
+  const interiors = voxelSolidInterior(root, options, min, voxelSize, dims);
   for (let index = 0; index < occupancy.length; index++) {
-    const bits = occupancy[index];
+    const surface = occupancy[index],
+      bits = surface | interiors[index];
     if (!bits) continue;
     const offset = 4 * index;
     for (let axis = 0; axis < 3; axis++)
       for (const m of masks[axis])
         if (bits & m) coverage.data[offset + axis] += 0.25;
-    let weight = 0;
-    for (let bit = 1; bit < 256; bit *= 2) if (bits & bit) weight += 0.125;
-    coverage.data[offset + 3] = emission.data[offset + 3] = weight;
-    for (let axis = 0; axis < 3; axis++) emission.data[offset + axis] *= weight;
+    let weight = 0,
+      surfaceWeight = 0;
+    for (let bit = 1; bit < 256; bit *= 2) {
+      if (bits & bit) weight += 0.125;
+      if (surface & bit) surfaceWeight += 0.125;
+    }
+    coverage.data[offset + 3] = weight;
+    emission.data[offset + 3] = surfaceWeight;
+    for (let axis = 0; axis < 3; axis++)
+      emission.data[offset + axis] *= surfaceWeight;
   }
   const opacity = [coverage],
     radiance = [emission];
-  for (let i = 1; i < levels; i++) {
+  const boundsMin: [number, number, number] = [min.x, min.y, min.z];
+  for (let i = 1; i < levels; i++)
     opacity.push(downsample(opacity[i - 1], true));
+  if (surfaces)
+    injectVoxelLight(
+      { boundsMin, voxelSize, opacity },
+      emission,
+      surfaces,
+      triangles,
+      lights,
+    );
+  for (let i = 1; i < levels; i++) {
     radiance.push(downsample(radiance[i - 1], false));
   }
-  return { boundsMin: [min.x, min.y, min.z], voxelSize, opacity, radiance };
+  return { boundsMin, voxelSize, opacity, radiance };
 }

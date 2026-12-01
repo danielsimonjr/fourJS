@@ -59,6 +59,34 @@ import {
   spritesheetUV,
   equirectUV,
   equirectDirection,
+  pow2,
+  pow3,
+  pow4,
+  cbrt,
+  reciprocal,
+  inverseSqrt,
+  inversesqrt,
+  oneMinus,
+  difference,
+  lengthSq,
+  sin,
+  cos,
+  tan,
+  atan,
+  asin,
+  acos,
+  radians,
+  degrees,
+  floor,
+  ceil,
+  trunc,
+  fract,
+  sqrt,
+  log,
+  log2,
+  exp2,
+  mix,
+  mixElement,
   sinh,
   cosh,
   tanh,
@@ -107,6 +135,14 @@ async function probe(
     | "range"
     | "packing"
     | "waves"
+    | "powers"
+    | "reciprocals"
+    | "magnitudes"
+    | "trigonometry"
+    | "inverse-trig"
+    | "rounding"
+    | "magnitudes-and-logs"
+    | "mix-endpoints"
     | "hyperbolic"
     | "inverse-hyperbolic"
     | "curves"
@@ -298,6 +334,85 @@ async function probe(
         ? vec3(sinh(x), cosh(x).sub(1), tanh(x))
         : vec3(asinh(x), acosh(x.add(2)), atanh(x));
     mat.fragmentNode = vec4(values.mul(0.25).add(0.5), 1);
+  }
+  if (
+    runtimeSelect === "powers" ||
+    runtimeSelect === "reciprocals" ||
+    runtimeSelect === "magnitudes"
+  ) {
+    const x = uv().x.sub(0.5).add(gate.mul(0.125));
+    const pair = vec2(x, x.add(0.25));
+    if (runtimeSelect === "powers")
+      mat.fragmentNode = vec4(
+        pow2(x),
+        pow3(x).add(0.5),
+        pow4(x),
+        cbrt(x).mul(0.5).add(0.5),
+      );
+    if (runtimeSelect === "reciprocals") {
+      const positive = pair.add(2);
+      mat.fragmentNode = vec4(
+        reciprocal(positive),
+        inverseSqrt(positive.x),
+        inversesqrt(positive.y),
+      );
+    }
+    if (runtimeSelect === "magnitudes")
+      mat.fragmentNode = vec4(
+        lengthSq(pair),
+        oneMinus(uv().x),
+        difference(pair, vec2(0.125, -0.25)),
+      );
+  }
+  if (runtimeSelect === "trigonometry") {
+    const x = uv().x.sub(0.5).add(gate.mul(0.125));
+    mat.fragmentNode = vec4(
+      sin(x).div(4).add(0.5),
+      cos(x).div(4).add(0.5),
+      tan(x).div(4).add(0.5),
+      atan(x).div(4).add(0.5),
+    );
+  }
+  if (runtimeSelect === "inverse-trig") {
+    const x = uv().x.sub(0.5).add(gate.mul(0.125));
+    mat.fragmentNode = vec4(
+      asin(x).div(4).add(0.5),
+      acos(x).div(4).add(0.5),
+      radians(x).div(0.03125).add(0.5),
+      degrees(x).div(64).add(0.5),
+    );
+  }
+  if (runtimeSelect === "rounding") {
+    const x = uv().x.sub(0.5).add(gate.mul(0.125)).mul(5.5);
+    mat.fragmentNode = vec4(
+      floor(x).div(8).add(0.5),
+      ceil(x).div(8).add(0.5),
+      trunc(x).div(8).add(0.5),
+      fract(x).div(4).add(0.5),
+    );
+  }
+  if (runtimeSelect === "magnitudes-and-logs") {
+    const x = uv().x.sub(0.5).add(gate.mul(0.125)).add(1);
+    mat.fragmentNode = vec4(
+      sqrt(x).div(4).add(0.5),
+      log(x).div(4).add(0.5),
+      log2(x).div(4).add(0.5),
+      exp2(x).div(4).add(0.5),
+    );
+  }
+  if (runtimeSelect === "mix-endpoints") {
+    const x = uv().x,
+      t = vec2(x, gate.mul(0.25).add(0.25));
+    // r187 accepts vector weights. Its mixElement declaration only lists scalar weights.
+    const vectorMixElement = mixElement as unknown as (
+      weight: typeof t,
+      a: number,
+      b: number,
+    ) => THREE.Node<"vec2">;
+    mat.fragmentNode = vec4(
+      mix(0.125, vec2(0.875, 0.625), t),
+      vectorMixElement(t, 0.75, 0.25),
+    );
   }
   if (runtimeSelect === "curves") {
     const x = uv().x.sub(0.125),
@@ -561,6 +676,98 @@ async function probe(
                 b.unary("atanh", x),
               );
         b.output.color = b.vec4(values.multiply(0.25).add(0.5), 1);
+      }
+      if (
+        runtimeSelect === "powers" ||
+        runtimeSelect === "reciprocals" ||
+        runtimeSelect === "magnitudes"
+      ) {
+        const u = b.uv().swizzle("x"),
+          x = u.subtract(0.5).add(b.uniform("gate", "float").multiply(0.125));
+        const pair = b.vec2(x, x.add(0.25));
+        if (runtimeSelect === "powers")
+          b.output.color = b.vec4(
+            x.square(),
+            x.cube().add(0.5),
+            x.fourthPower(),
+            x.cbrt().multiply(0.5).add(0.5),
+          );
+        if (runtimeSelect === "reciprocals") {
+          const positive = pair.add(2);
+          b.output.color = b.vec4(
+            positive.reciprocal(),
+            positive.swizzle("x").inverseSqrt(),
+            positive.swizzle("y").inverseSqrt(),
+          );
+        }
+        if (runtimeSelect === "magnitudes")
+          b.output.color = b.vec4(
+            pair.lengthSq(),
+            u.oneMinus(),
+            pair.difference([0.125, -0.25]),
+          );
+      }
+      if (runtimeSelect === "trigonometry") {
+        const x = b
+          .uv()
+          .swizzle("x")
+          .subtract(0.5)
+          .add(b.uniform("gate", "float").multiply(0.125));
+        b.output.color = b.vec4(
+          b.unary("sin", x).divide(4).add(0.5),
+          b.unary("cos", x).divide(4).add(0.5),
+          b.unary("tan", x).divide(4).add(0.5),
+          b.unary("atan", x).divide(4).add(0.5),
+        );
+      }
+      if (runtimeSelect === "inverse-trig") {
+        const x = b
+          .uv()
+          .swizzle("x")
+          .subtract(0.5)
+          .add(b.uniform("gate", "float").multiply(0.125));
+        b.output.color = b.vec4(
+          b.unary("asin", x).divide(4).add(0.5),
+          b.unary("acos", x).divide(4).add(0.5),
+          b.unary("radians", x).divide(0.03125).add(0.5),
+          b.unary("degrees", x).divide(64).add(0.5),
+        );
+      }
+      if (runtimeSelect === "rounding") {
+        const x = b
+          .uv()
+          .swizzle("x")
+          .subtract(0.5)
+          .add(b.uniform("gate", "float").multiply(0.125))
+          .multiply(5.5);
+        b.output.color = b.vec4(
+          b.unary("floor", x).divide(8).add(0.5),
+          b.unary("ceil", x).divide(8).add(0.5),
+          b.unary("trunc", x).divide(8).add(0.5),
+          b.unary("fract", x).divide(4).add(0.5),
+        );
+      }
+      if (runtimeSelect === "magnitudes-and-logs") {
+        const x = b
+          .uv()
+          .swizzle("x")
+          .subtract(0.5)
+          .add(b.uniform("gate", "float").multiply(0.125))
+          .add(1);
+        b.output.color = b.vec4(
+          b.unary("sqrt", x).divide(4).add(0.5),
+          b.unary("log", x).divide(4).add(0.5),
+          b.unary("log2", x).divide(4).add(0.5),
+          b.unary("exp2", x).divide(4).add(0.5),
+        );
+      }
+      if (runtimeSelect === "mix-endpoints") {
+        const x = b.uv().swizzle("x"),
+          t = b.vec2(x, b.uniform("gate", "float").multiply(0.25).add(0.25));
+        b.output.color = b.vec4(
+          b.mix(0.125, b.vec2(0.875, 0.625), t),
+          b.mix(0.75, 0.25, t),
+        );
       }
       if (runtimeSelect === "curves") {
         const x = b.uv().swizzle("x").subtract(0.125),

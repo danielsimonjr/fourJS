@@ -152,6 +152,53 @@ export class ShaderExpression {
     return this.#builder.binary("pow", this, exponent);
   }
 
+  /** Squares each component of a scalar or vector. */
+  square(): ShaderExpression {
+    return this.multiply(this);
+  }
+
+  /** Cubes each component, preserving the sign of negative values. */
+  cube(): ShaderExpression {
+    return this.square().multiply(this);
+  }
+
+  /** Raises each component to the fourth power. */
+  fourthPower(): ShaderExpression {
+    return this.square().square();
+  }
+
+  /** Computes a real cube root for each signed component. */
+  cbrt(): ShaderExpression {
+    return this.#unary("sign").multiply(this.abs().pow(1 / 3));
+  }
+
+  /** Divides one by each component. */
+  reciprocal(): ShaderExpression {
+    return this.#builder.constant(1).divide(this);
+  }
+
+  /** Computes the reciprocal square root of each component. */
+  inverseSqrt(): ShaderExpression {
+    return this.#unary("sqrt").reciprocal();
+  }
+
+  /** Subtracts each component from one. */
+  oneMinus(): ShaderExpression {
+    return this.#builder.constant(1).subtract(this);
+  }
+
+  /** Returns the componentwise absolute distance between two values. */
+  difference(other: ShaderOperand): ShaderExpression {
+    return this.subtract(other).abs();
+  }
+
+  /** Computes the squared magnitude of a scalar or vector. */
+  lengthSq(): ShaderExpression {
+    return this.#builder.typeOf(this) === "float"
+      ? this.square()
+      : this.dot(this);
+  }
+
   /** Floor-based modulo, with the sign of a nonzero divisor. */
   mod(divisor: ShaderOperand): ShaderExpression {
     return this.#builder.binary("mod", this, divisor);
@@ -789,6 +836,15 @@ export class ShaderGraphBuilder {
       level: this.expression(level).nodeId,
       ...(dimension !== "2d" && { dimension }),
     });
+  }
+
+  /** Returns log2 of the largest base-level face dimension, retaining fractional levels. */
+  maxMipLevel(
+    name: string,
+    dimension: MaterialTexture["dimension"] = "2d",
+  ): ShaderExpression {
+    const size = this.textureSize(name, 0, dimension);
+    return this.unary("log2", size.swizzle("x").max(size.swizzle("y")));
   }
 
   /** Reads one unfiltered color texel. For array and volume textures, z selects the layer or depth slice. */
