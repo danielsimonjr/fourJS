@@ -260,6 +260,14 @@ export {
   shaderParallaxUv,
   shaderAnisotropicBentNormal,
 } from "./shader-tangent-frame.js";
+export {
+  shaderSrgbToLinear,
+  shaderLinearToSrgb,
+  shaderConvertColorSpace,
+  shaderPremultiplyAlpha,
+  shaderUnpremultiplyAlpha,
+  type ShaderColorSpaceOptions,
+} from "./shader-color-space.js";
 export { shaderTriangleNoise3d } from "./shader-triangle-noise.js";
 export {
   depthSafeShaderUv,

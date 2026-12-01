@@ -46,6 +46,8 @@ This authoring subset supports float and vector uniforms and initialized locals,
 
 The helper comparison changes a file-scope integer used by a nested helper while an entry parameter shadows that name. The native graph and r187’s emitted GLSL and WGSL code sections produce the same WebGL 2 and WebGPU pixels. [Shader fixture](../../tests/browser/fixtures/transpiler-code-portion.glsl) · [Renderer comparison](../../tests/browser/fixtures/shader-code-portion-page.mjs)
 
+Transfer encodings, RGB primary conversion and alpha association are available as graph expressions. [Display color and alpha](shader-display-colors.md)
+
 ## A first node material
 
 `NodeMaterialBuilder` is the fluent authoring surface; `build()` validates the

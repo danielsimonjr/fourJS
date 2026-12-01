@@ -1914,6 +1914,44 @@ export function registerTextureUploadTest(): void {
       expect(result.error).toBeLessThanOrEqual(1);
     }
   });
+  test("RGBA shader transfers, RGB color spaces and alpha conventions agree with r187", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "shader-display-colors-page.mjs",
+      "[data-display-colors=ready]",
+    );
+    const rows = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            displayColorsProbe(gpu: boolean): Promise<
+              {
+                op: string;
+                actual: number[];
+                expected: number[];
+                reference: number[];
+              }[]
+            >;
+          }
+        ).displayColorsProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(rows).toHaveLength(78);
+    expect(new Set(rows.map((r) => r.op)).size).toBe(8);
+    for (const row of rows)
+      for (const [i, expected] of row.expected.entries()) {
+        const unit =
+          2 ** Math.max(-24, Math.floor(Math.log2(Math.abs(expected))) - 10);
+        for (const value of [row.actual[i], row.reference[i]])
+          expect(
+            Math.abs(value - expected),
+            JSON.stringify(row),
+          ).toBeLessThanOrEqual(unit * 0.55);
+        expect(row.actual[i], JSON.stringify(row)).toBe(row.reference[i]);
+      }
+  });
   test("samples and releases caller-owned 2D textures on their originating device", async ({
     page,
   }, info) => {
