@@ -683,7 +683,8 @@ export interface Renderer extends Disposable {
    * pose — the previous and current fixed-step poses blended at
    * `interpolation.alpha`, positions lerped and rotations slerped — instead of
    * at its resolved world transform. In `@fourjs/render` terms that is
-   * {@link buildInterpolatedRenderList} rather than {@link buildRenderList},
+   * {@link @fourjs/render!buildInterpolatedRenderList | buildInterpolatedRenderList} rather than
+   * {@link @fourjs/render!buildRenderList | buildRenderList},
    * and it is what makes motion smooth when the display rate and the fixed
    * simulation rate disagree (§10). Nodes the buffer does not track are drawn
    * from their live transforms at every alpha, so a mixed scene needs no

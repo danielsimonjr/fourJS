@@ -35,14 +35,12 @@ import { defineConfig } from "vitest/config";
 // separate check. The split dates from the 3.2.7 pin; it is still the one
 // this repo uses on Vitest 5.0.0.
 //
-// Weakest intentional file: `physics-rapier/src/init.ts` at 86.95% lines — the
-// transcribed Rapier wasm typings / load cache (§37). 80% sits just below that
-// with a few points of remapping headroom. No other measured file is below 95%
-// lines or functions. Stubs (`physics-box2d`, `physics-soft`, `render-canvas`,
-// `render-svg`) stay *included*: each is a one-line `PACKAGE_NAME` export with a
-// smoke test at 100%. Type-only modules are empty (0 statements → skipped by
-// the reporter, 100% in the table). There is no generated `src/`. Vitest's
-// default exclude already drops `**/*.d.ts`.
+// In the 2026-09-06 measurement, `physics-rapier/src/init.ts` (§37) had
+// 86.95% line coverage. The 80% floor leaves room for source-map variation.
+// At the time, physics-box2d, physics-soft, render-canvas and render-svg had
+// only package-name exports and smoke tests. The same per-package gate covers
+// their implementations today. Type-only modules have no executable statements,
+// and Vitest excludes declaration files by default.
 export default defineConfig({
   test: {
     passWithNoTests: true,
