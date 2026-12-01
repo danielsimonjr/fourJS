@@ -101,7 +101,7 @@ async function probe(
     graph.output.color = graph.vec4(
       graph.textureSize("map", level).divide(4),
       graph.maxMipLevel("map").divide(4),
-      1,
+      graph.textureSize("map").swizzle("y").divide(5),
     );
   if (gather !== undefined)
     graph.output.color = graph.gatherTexture(
@@ -177,18 +177,21 @@ async function probe(
       : dimension === "array"
         ? textureLoad(rm, coord, int(mip)).depth(int(3))
         : textureLoad(rm, coord, int(mip));
-  if (query)
+  if (query) {
+    const sampled = texture(rm);
+    const dimensions =
+      query === true
+        ? textureSize(sampled, int(mip))
+        : new T.TextureSizeNode(sampled, int(mip));
+    const base = new T.TextureSizeNode(sampled);
     ra.fragmentNode = vec4(
-      vec2(
-        textureSize(texture(rm), int(mip)) as unknown as ReturnType<
-          typeof uvec2
-        >,
-      ).div(4),
-      maxMipLevel(
-        texture(rm) as unknown as Parameters<typeof maxMipLevel>[0],
-      ).div(4),
-      1,
+      vec2(dimensions as unknown as ReturnType<typeof uvec2>).div(4),
+      maxMipLevel(sampled as unknown as Parameters<typeof maxMipLevel>[0]).div(
+        4,
+      ),
+      vec2(base as unknown as ReturnType<typeof uvec2>).y.div(5),
     );
+  }
   if (gather !== undefined)
     ra.fragmentNode = texture(
       rm,

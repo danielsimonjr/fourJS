@@ -16,7 +16,16 @@ import {
   resolveWorldTransforms,
 } from "@fourjs/scene";
 import * as T from "three/webgpu";
-import { vec3, vec4, uniform, uv, texture3D, texture3DLevel } from "three/tsl";
+import {
+  vec3,
+  vec4,
+  uniform,
+  uv,
+  texture3D,
+  texture3DLevel,
+  sampler,
+  wgslFn,
+} from "three/tsl";
 
 window.volumeNormalProbe = async function (gpu) {
   registerNodeMaterialPipeline();
@@ -68,7 +77,7 @@ window.volumeNormalProbe = async function (gpu) {
     span = b.uniform("span", "float");
   const p = base.add(b.vec3(b.uv().swizzle("x").multiply(span), 0, 0));
   const normal = shaderVolumeNormal(b, "field", p);
-  b.output.color = b.vec4(
+  const normalColor = b.vec4(
     normal.multiply(0.5).add(0.5),
     b
       .sampler("field", undefined, "3d")
@@ -76,17 +85,57 @@ window.volumeNormalProbe = async function (gpu) {
       .add(b.sampler("field", p, "3d").level(0).swizzle("y"))
       .multiply(0.5),
   );
-  const material = b.build({ textures: { field: map } });
   const tbase = uniform(new T.Vector3()),
     tspan = uniform(0);
   const tp = tbase.add(vec3(uv().x.mul(tspan), 0, 0));
+  const centered = new T.Texture3DNode(tm);
   const color = new T.MeshBasicNodeMaterial();
-  color.fragmentNode = vec4(
+  const referenceNormal = vec4(
     texture3D(tm).normal(tp).mul(0.5).add(0.5),
-    texture3D(tm)
-      .r.add(texture3DLevel(tm, tp, 0).g)
-      .mul(0.5),
+    centered.r.add(texture3DLevel(tm, tp, 0).g).mul(0.5),
   );
+  const nearestMap = new Texture({
+    ...map.source,
+    filter: "nearest",
+    wrap: "repeat",
+  });
+  // A WebGPU sampler binding supplies state independently of its texture's texels.
+  const nearestRef = new T.Data3DTexture(
+    gpu ? new Uint8Array(data.length) : data,
+    side,
+    side,
+    side,
+  );
+  nearestRef.format = T.RGBAFormat;
+  nearestRef.magFilter = T.NearestFilter;
+  // r187 emits a sampler binding for nearest-mip filtering. Only level zero is sampled.
+  nearestRef.minFilter = gpu ? T.NearestMipmapNearestFilter : T.NearestFilter;
+  nearestRef.wrapS = nearestRef.wrapT = nearestRef.wrapR = T.RepeatWrapping;
+  nearestRef.needsUpdate = true;
+  const linear = b.sampler("field", p, "3d");
+  const nearest = b.sampler("nearest", p, "3d");
+  const samplerColor = b.vec4(linear.swizzle("x"), nearest.swizzle("xy"), 1);
+  b.output.color = b
+    .uniform("showSamplers", "float")
+    .compare(">", 0)
+    .choose(samplerColor, normalColor);
+  const sample =
+    wgslFn(`fn sampleVolume(image: texture_3d<f32>, state: sampler, p: vec3f) -> vec4f {
+      return textureSampleLevel(image, state, p, 0.0);
+    }`);
+  const linearSample = gpu
+    ? sample({ image: centered, state: sampler(centered), p: tp })
+    : texture3D(tm, tp);
+  const nearestSample = gpu
+    ? sample({ image: centered, state: sampler(texture3D(nearestRef)), p: tp })
+    : texture3D(nearestRef, tp);
+  const showSamplers = uniform(0);
+  color.fragmentNode = showSamplers
+    .greaterThan(0)
+    .select(vec4(linearSample.r, nearestSample.rg, 1), referenceNormal);
+  const material = b.build({
+    textures: { field: map, nearest: nearestMap },
+  });
   const geo = planeGeometry({ width: 2, height: 2 }),
     tg = new T.PlaneGeometry(2, 2);
   const scene = new Scene(),
@@ -111,7 +160,7 @@ window.volumeNormalProbe = async function (gpu) {
   ref.setRenderTarget(tr);
   const frames = [];
   try {
-    for (const [coord, extent] of [
+    const samples = [
       [[0.09, 0.28, 0.48], 0.8],
       [[0.12, 0.83, 0.67], 0.74],
       [[0, 0, 0], 0],
@@ -122,7 +171,12 @@ window.volumeNormalProbe = async function (gpu) {
       [[0.5, 0.5, 1], 0],
       [[0.00005, 1, 1], 0],
       [[0.99995, 0.2, 0.7], 0],
-    ]) {
+      [[-0.25, 0.37, 1.2], 1.5, 1],
+      [[0.14, -0.2, 0.65], 0.8, 1],
+    ];
+    for (const [coord, extent, compareSamplers = 0] of samples) {
+      material.setUniform("showSamplers", compareSamplers);
+      showSamplers.value = compareSamplers;
       material.setUniform("base", coord);
       material.setUniform("span", extent);
       tbase.value.fromArray(coord);
@@ -146,6 +200,8 @@ window.volumeNormalProbe = async function (gpu) {
     color.dispose();
     tg.dispose();
     tm.dispose();
+    nearestMap.dispose();
+    nearestRef.dispose();
     tr.dispose();
     await ref.dispose();
   }

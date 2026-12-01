@@ -1244,10 +1244,11 @@ export class WebgpuRenderer implements Renderer {
     const timestampQueries = adapter.features?.has("timestamp-query") === true;
     const requiredFeatures = timestampQueries ? ["timestamp-query"] : [];
     for (const feature of [
+      "clip-distances",
+      "subgroups",
       "texture-compression-bc",
       "texture-compression-etc2",
       "texture-compression-astc",
-      "subgroups",
       "texture-formats-tier2",
     ]) {
       if (adapter.features?.has(feature)) requiredFeatures.push(feature);

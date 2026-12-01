@@ -205,3 +205,28 @@ describe("CPU skinning skip-when-unchanged", () => {
     expect(out.version).toBeGreaterThan(version);
   });
 });
+
+it("passes raw palette direction transforms to a shader-specific pose without requiring normal or tangent streams", () => {
+  const bind = source(false);
+  let vertices = 0;
+  const pose = new CpuSkinning(
+    bind,
+    (_matrix, vertex, normal, outNormal, tangent, outTangent) => {
+      expect(vertex).toBe(0);
+      expect([normal, outNormal, tangent, outTangent]).toEqual([
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+      ]);
+      vertices++;
+    },
+  );
+  try {
+    pose.update(palette());
+    expect(vertices).toBe(1);
+  } finally {
+    pose.dispose();
+    bind.dispose();
+  }
+});

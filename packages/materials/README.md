@@ -227,6 +227,8 @@ For disk sampling, pass pixel coordinates to `interleavedGradientNoise(position)
 
 Use `shaderVolumeNormal(builder, sampler, coordinate)` for scalar volumes. It reads the red channel on either side of each axis and returns the normalized direction toward decreasing values. Positions within 0.0001 of a face return its inward normal. Volume samplers default to the center of the unit cube when both explicit and scoped coordinates are absent. Use `shaderBlurredTexture(builder, sampler, uv, amount)` to add a fraction of the texture’s maximum mip level as a bias. A value of zero preserves the original filtering.
 
+To sample the same volume with two filter or wrap settings in one draw, bind two `Texture` resources to separate material slots. Both resources can use the same `TextureSource.data` array. Set `filter` and `wrap` on each source, and call `markDirty()` on both resources after an in-place texel edit. The renderer uploads each resource separately.
+
 Use `builder.textureSize(name, level, dimension)` to read a bound texture’s mip width and height as a `vec2` in a vertex or fragment expression. The defaults query level zero of a 2D texture. Use `builder.maxMipLevel(name, dimension)` for the base-two logarithm of the larger base-level dimension, including fractional values for non-power-of-two textures.
 
 Use `builder.loadTexel(name, xy, level)` to fetch one unfiltered color texel in a surface shader. Coordinates are zero-based for the selected mip and truncate to integers. Supply a valid coordinate and an allocated mip level. The level defaults to zero. Pass `"array"` or `"3d"` as the fourth argument and supply three coordinates to address an array layer or a volume slice. Array layers persist across mip levels, while a volume’s depth shrinks along with its width and height.
@@ -272,3 +274,15 @@ Use `shaderMeshNormals(builder, { viewPosition, viewMatrix, modelViewNormal, sid
 Pass the results of `shaderMeshNormals` to `shaderMeshTangents` with the view position, view matrix and model-view matrix. The returned geometry tangent carries its original handedness in W. View and world tangents account for nonuniform model scales. For meshes without tangent attributes, set `hasTangents: false` to derive view-space tangents and bitangents from surface UV gradients.
 
 To give a `ShaderFunction` an integer input, include its name in `parameters` and map that name to an integer constant's node ID in `integerParameters`. A call substitutes the caller's typed expression for that slot. Overload resolution requires matching width and signedness for integer parameters, preserving all 32 bits in every lane.
+
+### Shader clipping planes
+
+`applyShaderClipping(builder, position, { union, intersection, mode })` accepts a surface position and arrays of four-component plane equations in the same coordinate space. An equation keeps points for which `dot(normal, position) + constant >= 0`. A union clips at any rejecting plane. An intersection clips where all its planes reject the point. Assign the output color first when using `"alpha"` mode. It smooths each edge using the pixel-space distance derivative and modulates fragment alpha.
+
+`"hardware"` mode writes up to eight union planes through `builder.output.clipDistances`. WebGPU requests the optional `clip-distances` feature when the adapter advertises it. WebGL2 and WebGPU devices without that feature interpolate the signed distances and discard fragments outside the planes. Custom graphs can supply their own vertex-computable float expressions to the same output. Intersection planes and unions exceeding eight planes use fragment coverage.
+
+Surface graphs can read `builder.builtin("fragmentCoordinate")` for lower-left physical pixel centers, `builder.builtin("fragmentDepth")` for window depth, and `builder.builtin("frontFacing")` for a zero-or-one facing value.
+
+### Shading point coordinates
+
+A surface graph's `builder.pointUV()` reads the lower-left coordinates within a WebGL point primitive. WebGPU point-list primitives have a fixed size of one pixel, whose center is `(0.5, 0.5)`. For sized points on either backend, construct a `ShaderPointMaterial` with the graph, set its `size` and `sizeAttenuation`, then pass it to `PointCloud`. Use `builder.pointUV("sprite")` for the coordinates across each generated camera-facing square.
