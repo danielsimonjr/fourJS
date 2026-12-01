@@ -5,11 +5,11 @@ The r187 inspector combines seven tabs with a renderer profiler and optional col
 | r187 operation                                                                                                                    | fourJS coverage                                                                                                                                                                                                                        |
 | --------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Open a parameter group, change a number with a slider or keyboard, toggle a property, select a named value or run a button action | `ParameterInspector` binds native DOM controls to getters, setters and commands. The browser comparison edits camera zoom, visibility and layer masks against the actual r187 Parameters tab. Call `refresh()` after external updates. |
-| Inspect render and compute timings and memory graphs                                                                              | Native statistics and resource readers expose counters. The interactive performance and memory tabs and their per-pass breakdowns remain open.                                                                                         |
-| Record, clear, inspect and export frame calls by hierarchy or count                                                               | FrameTimelineInspector records named renderer submissions, frame rates and per-pass draw counters. Hierarchical internal backend calls remain open.                                                                                    |
-| Browse a shader output, split the viewer or maximize it                                                                           | TextureInspector selects named color textures and live render targets, preserving aspect and applying sRGB output. Split views, fullscreen controls and arbitrary shader-node outputs remain open.                                     |
+| Inspect render and compute timings and memory graphs                                                                              | MemoryInspector plots described resource bytes and counts. PerformanceInspector plots frame rate, CPU and GPU load and displays nested pass timings. Driver-only allocations and automatic backend pass breakdowns remain open.        |
+| Record, clear, inspect and export frame calls by hierarchy or count                                                               | FrameTimelineInspector records selected renderer and backend methods in call order. Browse their hierarchy, rank operations by frequency or export the raw calls.                                                                      |
+| Browse a shader output, split the viewer or maximize it                                                                           | TextureInspector previews live 2D textures, render targets and screen-domain shader graphs. A positioned viewport host enables fullscreen inspection and an adjustable split over the rendered scene.                                  |
 | Filter console levels and copy messages                                                                                           | `ConsoleInspector` filters a 200-row history by severity and text, groups consecutive repeats and copies selected or visible messages. [Browser comparison](../../tests/browser/inspector-parameters.spec.ts)                          |
-| Persist settings, switch profiler backend or edit a color grade or shader graph                                                   | InspectorSettings persists URL or origin preferences and mounts registered editors. ColorGradingInspector edits ordered grading operations. Backend switching and the graph editor remain open.                                        |
+| Persist settings, choose a renderer, or edit a color grade or shader graph                                                        | InspectorSettings persists preferences and exposes the selected backend. ColorGradingInspector edits ordered grading stages. ShaderGraphInspector edits individual inputs and live uniforms.                                           |
 | Edit text or color fields, drag a numeric scrubber, rename or hide individual controllers                                         | `addText` and `addColor` bind live text and sRGB hex fields. Vertical pointer drags adjust numbers. Use `panel.controls[index]` to rename or hide a row. [Chromium comparison](../../tests/browser/inspector-parameters.spec.ts)       |
 
 ```ts
@@ -74,9 +74,38 @@ textures.dispose();
 
 The renderer needs node-material sampling and screen output effects. Register `registerNodeMaterialPipeline()` and `registerEffectPipeline()` for WebGL2, or `registerWebgpuNodeMaterialPipeline()` for WebGPU. The viewer owns its preview resources. Source textures, rendering contexts and scene targets remain application-owned. Integer data, cube faces, array layers and volume slices require other visualization paths. [Renderer pixel comparisons](../../tests/browser/fixtures/inspector-texture-check.ts) · [Selection and resource lifetime tests](../../packages/fourjs/tests/inspector-textures.test.ts)
 
+To inspect a screen shader, pass its graph effect and a source color attachment. Each refresh evaluates the graph at the current source resolution with its current uniforms. The inspector owns the intermediate target and releases it when the entry is replaced or removed.
+
+```ts
+const view = new TextureInspector(container, renderer, 192, 128, viewport);
+view.addGraph("Post / Threshold", thresholdEffect, sceneTarget.colorTexture);
+await view.select("Post / Threshold");
+await view.setDisplay("split");
+```
+
+Use a positioned `viewport` element that covers the scene canvas. Split screen draws the selected output to the right of the divider and exposes the live scene on the left. The slider moves the divider without another GPU readback. Fullscreen view covers that viewport. The thumbnail preserves source aspect ratio, while split and fullscreen sample across the entire viewport. Call `refresh()` after a viewport resize or when the scene changes. [Pixel comparisons](../../tests/browser/fixtures/inspector-texture-check.ts)
+
+## Frame timing and resource memory
+
+`MemoryInspector.sample()` reads the process-wide fourJS counters for geometry buffers, textures and render target attachments. The table includes live material counts. Its byte total represents the resource descriptions held by the application. Driver allocations such as compiled programs and staging buffers remain outside those counters. The graph retains 512 samples.
+
+`PerformanceInspector` reads CPU and GPU frame times from `app.stats` when application statistics are enabled. Pass the elapsed time between frames in seconds. The table shows milliseconds and caps overlapping GPU timings at the frame interval or nearest measured parent. A dash indicates an unavailable measurement. Wrap synchronous submissions with `measure()` to record nested CPU timings, or supply pass measurements from a backend profiler in the third argument to `sample()`.
+
+```ts
+import { MemoryInspector, PerformanceInspector } from "fourJS/diagnostics";
+
+const memory = new MemoryInspector(memoryContainer);
+const timing = new PerformanceInspector(performanceContainer);
+timing.measure("Scene", () => renderer.render(scene, views));
+if (app.stats) timing.sample(app.stats, elapsedSeconds);
+memory.sample();
+```
+
+Both panels release their retained samples and remove their UI on `dispose()`. [Renderer allocation and timing comparisons](../../tests/browser/fixtures/inspector-texture-check.ts)
+
 ## Renderer frame timeline
 
-FrameTimelineInspector records named synchronous renderer submissions. Click Record, submit frames, then click Stop and use the frame slider to inspect the ordered calls. The default history holds the latest 500 frames, matching r187. Each submission snapshots changes in draw, instance and triangle counts from the renderer’s existing statistics. A backend without enabled counters reports null for those fields. The caller supplies elapsed wall-clock seconds between frames for FPS. The inspector records at the submission boundaries the application supplies. Internal GPU commands and asynchronous compute completion remain outside that measurement.
+FrameTimelineInspector records named synchronous renderer submissions. Click Record, submit frames, then click Stop and use the frame slider to inspect the ordered calls. The default history holds the latest 500 frames, matching r187. Each submission snapshots changes in draw, instance and triangle counts from the renderer’s existing statistics. A backend without enabled counters reports null for those fields. The caller supplies elapsed wall-clock seconds between frames for FPS. Use `observe()` to capture selected methods on a live renderer or backend. Nested calls retain their depth. The hierarchy groups consecutive matching operations and the count view ranks operations by frequency. The recording ends at synchronous submission.
 
 ```ts
 import { FrameTimelineInspector } from "fourJS/diagnostics";
@@ -91,6 +120,19 @@ function renderFrame(id: number, elapsedSeconds: number) {
 // Read the capture as JSON after stopping.
 const capture = timeline.exportJSON();
 ```
+
+To inspect calls made by existing rendering code, attach the timeline before submitting a frame. Select Hierarchy to see nested calls, or Count to rank methods by frequency.
+
+```ts
+const unsubscribe = timeline.observe(renderer, ["render"]);
+timeline.start();
+timeline.beginFrame(frameIndex, elapsedSeconds);
+renderer.render(scene, views);
+timeline.stop();
+unsubscribe();
+```
+
+The same timeline can observe explicit methods on a WebGL context, such as `drawElements`. Unsubscribing restores the original methods. `dispose()` releases any remaining subscriptions.
 
 ## Persistent editor settings
 
@@ -115,6 +157,39 @@ settings.register("Color grade", (panel) => {
 ```
 
 Each editor binds controls to application state. Disabling an editor disconnects its controls. Disposing the settings panel retains its preferences for the next visit.
+
+## Editing shader graphs
+
+`ShaderGraphInspector` registers each material or effect graph with a name and a callback that applies edits to the running application. Select a node to edit its constant components or reconnect any of its inputs to an earlier node. Array operands, constructor components and texture gradients each have an individual selector. The fragment color selector connects a four-component node to the graph output. The node and graph JSON fields accept the native graph operators. Invalid edits leave the last working graph active and display an error.
+
+```ts
+import { ShaderGraphInspector } from "fourJS/diagnostics";
+
+let effect = { kind: "graph" as const, graph: authoredGraph };
+const editor = new ShaderGraphInspector(container, localStorage);
+editor.add("Screen grade", effect.graph, (graph) => {
+  effect = { ...effect, graph };
+});
+// Submit the current effect each frame.
+renderer.renderEffect({
+  kind: "effect",
+  source: sceneTarget.colorTexture,
+  target: outputTarget,
+  effect,
+});
+```
+
+The connection diagram arranges nodes by dependency depth. Click a node to select its corresponding controls. Drag the diagram to pan across wider or deeper graphs. Selecting a node in the list brings it back into view. The DOM controls also work with the keyboard.
+
+The optional storage argument restores independent edits by name on the next visit. **Reset graph** restores the graph supplied at registration. `exportGraph()` and `importGraph(text)` serialize and load a selected graph. The application owns its bindings and resources. [Node editing, persistence and r187 rendering comparisons](../../tests/browser/fixtures/inspector-graph-editor-check.ts)
+
+Use `editor.listenToScene(canvas, readView, graphForHit)` to connect scene picking. Return the current scene and camera from `readView`, and map the frontmost mesh or sprite hit to a registered graph name. An unregistered object occludes editable objects behind it. Clicking empty space clears the selection, and dragging leaves it in place. The returned picker exposes `object` and `refresh()` for updating the selection bounds after a transform. Disposing the editor removes its listeners and wireframe. [r187 scene picker comparison](../../tests/browser/fixtures/inspector-graph-pick.mjs)
+
+Pass an optional fourth argument to `editor.add` to expose live uniform controls. For a material, pass `() => material` and update that variable when the graph apply callback builds a replacement. Each reachable scalar, vector or matrix has numeric fields. Matrix indices identify the column and row. Editing one component preserves the current values of its siblings and updates the next draw without rebuilding the graph. Call `editor.refresh()` after changing values elsewhere. The application owns uniform values and their persistence.
+
+### Choosing the rendering backend
+
+Construct `InspectorSettings` before initializing the application. Pass `settings.rendererSelection` to the application's `renderer` option or to `resolveRenderer`. **Force WebGL** selects `webgl2`. Clearing it restores the registry's automatic selection. The setting follows the chosen URL or origin storage scope. Supply `onRendererChange` to reinitialize the application or reload the page after a change. Reading or restoring settings leaves existing renderer instances under application control.
 
 ## Live color grading
 

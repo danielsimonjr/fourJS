@@ -529,6 +529,28 @@ describe("analyzeShaderGraph — types, reflection, reachability", () => {
 });
 
 describe("forEachShaderNodeReference", () => {
+  it("locates independently editable inputs with identical reference ids", () => {
+    const paths: [number, string, number | undefined][] = [];
+    const walk = (node: ShaderNode) =>
+      forEachShaderNodeReference(node, (id, field, index) =>
+        paths.push([id, field, index]),
+      );
+    walk({ kind: "texture", name: "map", uv: 0, grad: [1, 1] });
+    walk({ kind: "arrayElement", elements: [1, 1], index: 0 });
+    walk({ kind: "ternary", op: "clamp", inputs: [1, 0, 1] });
+    expect(paths).toEqual([
+      [0, "uv", undefined],
+      [1, "grad", 0],
+      [1, "grad", 1],
+      [0, "index", undefined],
+      [1, "elements", 0],
+      [1, "elements", 1],
+      [1, "inputs", 0],
+      [0, "inputs", 1],
+      [1, "inputs", 2],
+    ]);
+  });
+
   it("visits every reference of every node kind, in declaration order", () => {
     const collect = (node: ShaderNode): number[] => {
       const ids: number[] = [];

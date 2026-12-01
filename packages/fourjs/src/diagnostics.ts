@@ -12,9 +12,13 @@ export {
 export {
   TextureInspector,
   type TexturePreviewRenderer,
+  type TextureInspectorViewport,
+  type TextureInspectorMode,
 } from "./inspector-textures.js";
 export {
   FrameTimelineInspector,
+  groupTimelineCalls,
+  type TimelineGroup,
   type TimelineFrame,
   type TimelineCall,
 } from "./inspector-timeline.js";
@@ -23,6 +27,23 @@ export {
   type InspectorStorage,
 } from "./inspector-settings.js";
 export { createGraphicsAvailabilityMessage } from "./graphics-availability-message.js";
+
+export {
+  MemoryInspector,
+  type InspectorMemorySample,
+} from "./inspector-memory.js";
+export {
+  PerformanceInspector,
+  type InspectorTimingPass,
+} from "./inspector-performance.js";
+export {
+  ShaderGraphInspector,
+  type InspectorUniformBinding,
+} from "./inspector-shader-graph.js";
+export type {
+  ShaderGraphScenePicker,
+  GraphPickingSurface,
+} from "./inspector-graph-picker.js";
 
 export {
   ColorGradingInspector,

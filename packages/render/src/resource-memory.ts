@@ -92,6 +92,11 @@ export function textureMemoryBytes(): number {
   return liveTextureBytes + liveRenderTargetBytes;
 }
 
+/** Attachment bytes described by live render targets, included in textureMemoryBytes(). */
+export function renderTargetMemoryBytes(): number {
+  return liveRenderTargetBytes;
+}
+
 /**
  * How many textures have been constructed and not yet disposed (§83) — the
  * instance-count half of the accounting, and the "leaked textures" warning §83
