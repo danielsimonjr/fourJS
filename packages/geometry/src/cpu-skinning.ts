@@ -28,6 +28,19 @@ function syncPoseDrawState(
   output.groups.length = source.groups.length;
 }
 
+// Keep shader inputs by reference so their independent upload versions keep tracking external edits.
+function syncPoseAttributes(
+  source: BufferGeometry,
+  output: BufferGeometry,
+): void {
+  for (const [name] of output.attributes?.entries() ?? []) {
+    if (!source.getAttribute(name)) output.deleteAttribute(name);
+  }
+  for (const [name, field] of source.attributes?.entries() ?? []) {
+    if (output.getAttribute(name) !== field) output.setAttribute(name, field);
+  }
+}
+
 function poseGeometry(source: BufferGeometry): BufferGeometry {
   const output = new BufferGeometry({
     positions: source.positions.slice(),
@@ -40,6 +53,7 @@ function poseGeometry(source: BufferGeometry): BufferGeometry {
     mode: source.mode,
   });
   syncPoseDrawState(source, output);
+  syncPoseAttributes(source, output);
   return output;
 }
 
@@ -118,6 +132,16 @@ export class CpuMorphing {
   }
 }
 
+/** Override the direction policy for node shaders that consume the unnormalized linear blend. */
+export type SkinDirections = (
+  matrix: Float64Array,
+  vertex: number,
+  normals: Float32Array | undefined,
+  outNormals: Float32Array | undefined,
+  tangents: Float32Array | undefined,
+  outTangents: Float32Array | undefined,
+) => void;
+
 /**
  * Reusable CPU linear-blend skinning (§54, RFC 0003).
  *
@@ -156,7 +180,10 @@ export class CpuSkinning {
   /** `output.version` after the last re-skin; a consumer edit to the output bumps it. */
   #lastOutputVersion = -1;
 
-  constructor(source: BufferGeometry) {
+  constructor(
+    source: BufferGeometry,
+    private readonly directions?: SkinDirections,
+  ) {
     if (source.joints === undefined || source.weights === undefined) {
       throw new TypeError("CPU skinning requires joints and weights.");
     }
@@ -233,6 +260,7 @@ export class CpuSkinning {
       this.#lastSourceVersion !== source.version ||
       this.#lastOutputVersion !== output.version
     ) {
+      syncPoseAttributes(source, output);
       output.uvs = source.uvs?.slice();
       output.uvs1 = source.uvs1?.slice();
       output.colors = source.colors?.slice();
@@ -266,6 +294,17 @@ export class CpuSkinning {
       output.positions[p] = m[0] * x + m[4] * y + m[8] * z + m[12];
       output.positions[p + 1] = m[1] * x + m[5] * y + m[9] * z + m[13];
       output.positions[p + 2] = m[2] * x + m[6] * y + m[10] * z + m[14];
+      if (this.directions) {
+        this.directions(
+          m,
+          vertex,
+          inputNormals,
+          outNormals,
+          inputTangents,
+          output.tangents,
+        );
+        continue;
+      }
       if (inputNormals !== undefined && outNormals !== undefined) {
         // Cofactor matrix / determinant is the inverse transpose. A singular
         // blend has no normal transform: use zero instead of propagating NaN.
