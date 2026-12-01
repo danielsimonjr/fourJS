@@ -96,6 +96,10 @@ export async function vectorSwatches(gpu: boolean) {
           "</combine2>",
       ],
     );
+    cases.push(
+      ["rgbtohsv", "color3", input("in", "color3", "0.8,0.2,0.5")],
+      ["hsvtorgb", "color3", input("in", "color3", "-0.25,0.75,0.8")],
+    );
     for (const [kind, type, ports, prefix = ""] of cases) {
       const vector = type === "vector3",
         color = type === "color3";

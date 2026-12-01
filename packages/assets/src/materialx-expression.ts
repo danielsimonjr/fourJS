@@ -18,6 +18,8 @@ const ports = {
   max: ["in1", "in2"],
   power: ["in1", "in2"],
   normalize: ["in"],
+  rgbtohsv: ["in"],
+  hsvtorgb: ["in"],
   magnitude: ["in"],
   dotproduct: ["in1", "in2"],
   distance: ["in1", "in2"],

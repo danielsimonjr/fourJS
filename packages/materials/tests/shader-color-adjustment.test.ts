@@ -3,6 +3,8 @@ import {
   ShaderGraphBuilder,
   shaderCdl,
   shaderHue,
+  shaderHsvToRgb,
+  shaderRgbToHsv,
   shaderLuminance,
   shaderPosterize,
   shaderSaturation,
@@ -37,4 +39,13 @@ it("accepts shader-valued CDL and luminance parameters", () => {
     coefficients: p,
   });
   expect(b.typeOf(color)).toBe("vec4");
+});
+
+it("retains composable three-channel HSV graph inputs and rejects invalid ranks", () => {
+  const b = new ShaderGraphBuilder("surface"),
+    v = b.uniform("rgb", "vec3");
+  b.output.color = b.vec4(shaderHsvToRgb(b, shaderRgbToHsv(b, v)), 1);
+  expect(JSON.parse(JSON.stringify(b.graph()))).toEqual(b.graph());
+  for (const convert of [shaderHsvToRgb, shaderRgbToHsv])
+    expect(() => convert(b, b.constant(1))).toThrow(/vec3/);
 });

@@ -8,6 +8,26 @@ import { build } from "vite";
 import { loadProbe } from "./cube-background-check.js";
 
 export function registerTextureUploadTest(): void {
+  test("MaterialX live HSV conversions match r187 and independent hexagon interpolation", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "materialx-hsv-page.mjs",
+      "[data-materialx-hsv='ready']",
+    );
+    const rows = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            materialXHsvProbe(g: boolean): Promise<{ difference: number }[]>;
+          }
+        ).materialXHsvProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(rows).toHaveLength(23);
+    expect(rows.filter((row) => !(row.difference < 0.001))).toEqual([]);
+  });
   test("procedural checker at default, signed and boundary UVs matches r187 and integer parity", async ({
     page,
   }, info) => {
@@ -394,9 +414,11 @@ export function registerTextureUploadTest(): void {
       "combine3",
       "combine3",
       "extract",
+      "rgbtohsv",
+      "hsvtorgb",
     ]);
     expect(rows.map((row) => row.actual[0])).toEqual([
-      140, 128, 194, 142, 75, 189, 217, 140, 204, 166,
+      140, 128, 194, 142, 75, 189, 217, 140, 204, 166, 234, 128,
     ]);
     expect(rows[5].actual).toEqual([189, 117, 189, 255]);
     expect(rows.slice(6, 9).map((row) => row.actual)).toEqual([

@@ -178,6 +178,31 @@ it("evaluates connected vector geometry and scalar or per-channel mix weights", 
     ],
     ['<distance name="result"><input name="in2" value="3,4"/></distance>', [5]],
     ['<dotproduct name="result"/>', [0]],
+    ['<rgbtohsv name="result" type="color3"/>', [0, 0, 0]],
+    [
+      '<rgbtohsv name="result"><input name="in" value="-2,-1,-3"/></rgbtohsv>',
+      [0, 0, -1],
+    ],
+    [
+      '<rgbtohsv name="result"><input name="in" value="1,0,0.5"/></rgbtohsv>',
+      [11 / 12, 1, 1],
+    ],
+    [
+      '<rgbtohsv name="result"><input name="in" value="0,1,0.5"/></rgbtohsv>',
+      [5 / 12, 1, 1],
+    ],
+    [
+      '<rgbtohsv name="result"><input name="in" value="0,0.5,1"/></rgbtohsv>',
+      [7 / 12, 1, 1],
+    ],
+    [
+      '<hsvtorgb name="result"><input name="in" value="-0.5,1,2"/></hsvtorgb>',
+      [0, 2, 2],
+    ],
+    [
+      '<hsvtorgb name="result"><input name="in" value=".25,.00001,2"/></hsvtorgb>',
+      [2, 2, 2],
+    ],
     ['<normalize name="result" type="vector4"/>', [0, 0, 0, 0]],
   ];
   for (const [nodes, expected] of cases) {
@@ -197,6 +222,8 @@ it("validates vector ranks, mix weights and dynamic image connections", async ()
     '<mix name="result" type="vector3"><input name="mix" value="1,0"/></mix>',
     '<mix name="result" type="float"><input name="bg" value="1,2"/></mix>',
     '<mix name="result" type="matrix33"/>',
+    '<rgbtohsv name="result" type="float"/>',
+    '<hsvtorgb name="result"><input name="in" value="1,1"/></hsvtorgb>',
   ])
     await expect(load(vectorGraph(nodes))).rejects.toThrow(/component counts/);
   const image =

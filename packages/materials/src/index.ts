@@ -246,6 +246,8 @@ export {
   shaderHue,
   shaderPosterize,
   shaderCdl,
+  shaderHsvToRgb,
+  shaderRgbToHsv,
   type ShaderCdlOptions,
 } from "./shader-color-adjustment.js";
 export {

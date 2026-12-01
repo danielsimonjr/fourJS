@@ -54,7 +54,9 @@ export async function sampledSwatch(
     <multiply name="tint" type="color3"><input name="in1" type="color3" nodename="a"/><input name="in2" type="color3" value=".5,.25,.75"/></multiply>
     <add name="sum" type="color3"><input name="in1" type="color3" nodename="tint"/><input name="in2" type="color3" nodename="b"/></add>
     <mix name="blend" type="color3"><input name="bg" type="color3" nodename="a"/><input name="fg" type="color3" nodename="sum"/><input name="mix" type="float" value=".4"/></mix>
-    <output name="out" type="color3" nodename="blend"/></nodegraph>
+    <rgbtohsv name="hsv" type="color3"><input name="in" type="color3" nodename="blend"/></rgbtohsv>
+    <hsvtorgb name="rgb" type="color3"><input name="in" type="color3" nodename="hsv"/></hsvtorgb>
+    <output name="out" type="color3" nodename="rgb"/></nodegraph>
     <surface_unlit name="ink" type="surfaceshader"><input name="emission_color" type="color3" nodegraph="G" output="out"/></surface_unlit>
     <surfacematerial name="swatch" type="material"><input name="surfaceshader" type="surfaceshader" nodename="ink"/></surfacematerial></materialx>`;
   const native = await createMaterialXLoader().load(

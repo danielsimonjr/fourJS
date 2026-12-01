@@ -3,6 +3,8 @@ import { modelError } from "./model-package.js";
 type Numeric = readonly number[];
 const vectorNodes = new Set([
   "normalize",
+  "rgbtohsv",
+  "hsvtorgb",
   "magnitude",
   "dotproduct",
   "crossproduct",
@@ -25,6 +27,37 @@ export function materialXVector(
       "materialx",
       "Incompatible MaterialX component counts for " + kind + ".",
     );
+  }
+  if (kind === "rgbtohsv" || kind === "hsvtorgb") {
+    const color = input("in") ?? [0, 0, 0];
+    if ((outputType && outputType !== "color3") || color.length !== 3)
+      incompatible();
+    const [a, b, c] = color;
+    if (kind === "hsvtorgb") {
+      const hue = (a - Math.floor(a)) * 6;
+      const saturation = b < 0.0001 ? 0 : b;
+      return [0, 4, 2].map(
+        (offset) =>
+          c *
+          (1 +
+            saturation *
+              (Math.max(
+                0,
+                Math.min(1, Math.abs(((hue + offset) % 6) - 3) - 1),
+              ) -
+                1)),
+      );
+    }
+    const value = Math.max(a, b, c),
+      chroma = value - Math.min(a, b, c);
+    if (value <= 0 || chroma === 0) return [0, 0, value];
+    const sector =
+      value === a
+        ? (b - c) / chroma
+        : value === b
+          ? 2 + (c - a) / chroma
+          : 4 + (a - b) / chroma;
+    return [(sector < 0 ? sector + 6 : sector) / 6, chroma / value, value];
   }
   if (kind === "mix") {
     const bg = input("bg"),
