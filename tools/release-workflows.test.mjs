@@ -784,6 +784,38 @@ test("shader inventory prose preserves its runnable program and resolves referen
   );
 });
 
+test("core parity evidence can accompany the status ledger while preserving the reproduction", async () => {
+  const { proseLedgerPaths } = await import("./ci/parity-ledgers.mjs");
+  const core = "docs/R187-TSL-CORE.md";
+  const status = "docs/R187-PARITY-STATUS.md";
+  const before = readFileSync(new URL("../" + core, import.meta.url), "utf8");
+  const evidence = before.replace(
+    "## Reference comparisons",
+    "## Reference comparisons\n\nThe linked fixtures cover both renderers.",
+  );
+  const records = [core, status]
+    .map((path) => ":100644 100644 abc def M\0" + path + "\0")
+    .join("");
+  const route = (after) =>
+    proseLedgerPaths(records, (path, revision) => {
+      if (path === status) return "# Parity status\n";
+      return revision === "HEAD" ? after : before;
+    });
+
+  assert.notEqual(evidence, before);
+  assert.deepEqual(route(evidence), [core, status]);
+  for (const changed of [
+    evidence.replace(
+      "const owners = new Map()",
+      "const owners = new WeakMap()",
+    ),
+    evidence.replace("## Reproduce the inventory", "## Revised counting rules"),
+  ]) {
+    assert.notEqual(changed, evidence);
+    assert.deepEqual(route(changed), []);
+  }
+});
+
 test("accessor evidence preserves the checked-in public-export reproduction and resolves changed links", async (t) => {
   const { checkLedgerLinks, proseLedgerPaths } =
     await import("./ci/parity-ledgers.mjs");
