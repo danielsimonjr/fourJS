@@ -1,7 +1,7 @@
 import { Group } from "@fourjs/scene";
 import { Texture } from "@fourjs/render";
 import { NodeMaterial, NodeMaterialBuilder } from "@fourjs/materials";
-import { Scene, Mesh, BoxGeometry, DataTexture } from "three";
+import { Scene, Mesh, BoxGeometry, DataTexture, Vector3 } from "three";
 import {
   MeshBasicNodeMaterial,
   ShadowNodeMaterial,
@@ -14,6 +14,7 @@ import {
 } from "three/webgpu";
 import {
   float,
+  texture,
   uniform,
   vec2,
   vec3,
@@ -377,4 +378,37 @@ it("rejects divergent live values when independently imported graphs reuse one U
   b.dispose();
   mesh.geometry.dispose();
   m.dispose();
+});
+
+it("exports a shared embedded capture and graph sampler once with live RGB components", () => {
+  const map = new DataTexture(Uint8Array.of(220, 40, 20, 255), 1, 1);
+  const gain = uniform(new Vector3(1, 0.5, 0.25));
+  const scene = new Scene(),
+    g = new BoxGeometry();
+  for (let i = 0; i < 2; i++) {
+    const m = new MeshMatcapNodeMaterial({ matcap: map });
+    m.colorNode = vec4(texture(map).rgb.mul(gain), 0.75);
+    scene.add(new Mesh(g, m));
+  }
+  const json = scene.toJSON(),
+    asset = parseThreeObject(json);
+  const first = asset.materials.values().next().value;
+  first.material.setUniform(
+    first.nodeUniforms.get(gain.uuid),
+    [0.25, 0.75, 0.5],
+  );
+  json.images[0].url.data[0] = 11;
+  const out = writeThreeObject(asset.root);
+  expect(out.textures).toHaveLength(1);
+  expect(out.images).toHaveLength(1);
+  expect(out.images[0].url.data[0]).toBe(220);
+  expect(out.nodes.find((n) => n.uuid === gain.uuid).value).toEqual([
+    0.25, 0.75, 0.5,
+  ]);
+  out.images[0].url.data[0] = 9;
+  expect(writeThreeObject(asset.root).images[0].url.data[0]).toBe(220);
+  asset.dispose();
+  g.dispose();
+  map.dispose();
+  for (const mesh of scene.children) mesh.material.dispose();
 });
