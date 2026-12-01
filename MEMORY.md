@@ -5107,3 +5107,7 @@ magnitude-preserving direction transforms for ray picking.
 - 2026-12-01 — Rectangle lights store their world-space center, scaled X and Y half-edges, and emitted radiance in one light slot. Custom surface graphs reuse this frame for a distinct area response.
 
 - 2026-12-01 — The Three Object JSON writer exports the current pixels of CPU-readable scene textures. A shared cube has one image and one texture definition even when its background and environment rotations differ. Provide external texture and image records for GPU-only storage or authored cube mip chains. [Writer guide](docs/guides/three-loader-modules.md)
+
+- 2026-12-01 — Rhino SubD import accounts for the remaining decoded-byte budget before refinement. Contrast-adaptive sharpening derives texel offsets from its source texture after a resize. Spotlight cookies and bare rectangular footprints use the same rolled projector frame. [Rhino decoding](packages/assets/README.md) · [Render effects](packages/render/README.md) · [Spotlights](docs/guides/three-light-functions.md)
+
+- 2026-12-01 — Count each exported TSL spelling once on its own entry point. The four original inventories contain 526 of the 819 spellings. Presence in a fixture requires further verification before crediting behavior.

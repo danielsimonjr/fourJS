@@ -1002,7 +1002,13 @@ uniform vec3 punctualPosition[MAX_LIGHT_SLOTS];
 uniform vec3 punctualColor[MAX_LIGHT_SLOTS];
 uniform vec3 punctualDirection[MAX_LIGHT_SLOTS];
 uniform vec4 punctualParams[MAX_LIGHT_SLOTS];
-uniform vec4 falloff[2];
+uniform vec4 falloff[4];
+
+vec3 projectorRight(int i,vec3 axis) {
+  vec3 right=normalize(cross(axis,abs(axis.y)>0.999 ? vec3(0,0,1) : vec3(0,1,0)));
+  float roll=falloff[2+i/4][i%4];
+  return cos(roll)*right-sin(roll)*cross(right,axis);
+}
 
 const float rectNodes[4] = float[4](-0.8611363, -0.3399810, 0.3399810, 0.8611363);
 const float rectWeights[4] = float[4](0.3478548, 0.6521452, 0.6521452, 0.3478548);
@@ -1028,7 +1034,7 @@ vec3 punctualIrradiance(int i, vec3 p, out vec3 l) {
   if (params.w >= 4.0 && params.w < 16.0) {
     vec3 axis=punctualDirection[i];
     float depth=dot(axis,-l);
-    vec3 right=normalize(cross(axis,abs(axis.y)>0.999 ? vec3(0,0,1) : vec3(0,1,0)));
+    vec3 right=projectorRight(i,axis);
     vec2 uv=abs(vec2(dot(right,l)/params.y,dot(cross(right,axis),l)))*params.z/max(depth,1e-8);
     attenuation *= depth>0.0 ? clamp((1.0-max(uv.x,uv.y))/(params.w-4.0*floor(params.w/4.0)),0.0,1.0) : 0.0;
   } else if (params.w > 0.0) {
@@ -1249,7 +1255,7 @@ export class PunctualLightUniforms {
 
   /** CPU mirror of `punctualCount`, seeded at GL's initial value. */
   #count = 0;
-  readonly #falloff = new Float32Array(8);
+  readonly #optics = new Float32Array(16);
 
   private constructor(
     gl: WebglContext,
@@ -1295,8 +1301,8 @@ export class PunctualLightUniforms {
       uploadVec4Array(
         this.#gl,
         this.#locations[5],
-        this.#falloff,
-        lights.punctualFalloff,
+        this.#optics,
+        lights.punctualOptics,
       );
     }
     if (count !== this.#count) {

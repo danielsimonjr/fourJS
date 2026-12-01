@@ -347,18 +347,17 @@ function describeBackends(backends: readonly RendererBackend[]): string {
  * Selection is untouched by any of this; only the text changes.
  */
 function registrationAdvice(backend: RendererBackend): string {
-  switch (backend) {
-    case "webgpu":
-      return "Call `registerWebgpuRenderer()` from the render-webgpu package first, or pass a Renderer instance (§45).";
-    case "webgl2":
-      return "Call `registerWebglRenderer()` from the render-webgl package first, or pass a Renderer instance (§45).";
-    case "canvas2d":
-      return 'Call `registerCanvasRenderer()` from the render-canvas package first, register your own backend with registerRenderer({ backend: "canvas2d", isSupported, create }), or pass a Renderer instance (§45).';
-    case "svg":
-      return 'Call `registerSvgRenderer()` from the render-svg package first, register your own backend with registerRenderer({ backend: "svg", isSupported, create }), or pass a Renderer instance (§45).';
-    case "null":
-      return 'The headless tier has no package of its own: register your own implementation with registerRenderer({ backend: "null", isSupported, create }), or pass a Renderer instance (§45).';
-  }
+  const custom = `registerRenderer({ backend: "${backend}", isSupported, create })`;
+  if (backend === "null")
+    return `Call ${custom} for a headless implementation, or pass a Renderer instance.`;
+  const names = {
+    webgpu: "Webgpu",
+    webgl2: "Webgl",
+    canvas2d: "Canvas",
+    svg: "Svg",
+  };
+  const name = names[backend];
+  return `Call register${name}Renderer() from the render-${name.toLowerCase()} package, call ${custom}, or pass a Renderer instance.`;
 }
 
 /** The declarable-name set, for {@link validateCapabilityDeclaration}. */
@@ -629,7 +628,7 @@ export class RendererRegistry {
       SELECTION_ERROR_CODE,
       `renderer: "auto" found no usable backend (§62). Registered: ${describeBackends(this.backends)}.${
         reports.length === 0
-          ? " Call a backend's register function — for example `registerWebglRenderer()` from the render-webgl package — before selecting by name."
+          ? ` ${registrationAdvice("webgl2")}`
           : ` Tried, in §62 order: ${reports
               .map(
                 (report) =>
@@ -829,11 +828,9 @@ export async function resolveRenderer(
     // the four rungs (cycle 9A).
     throw new FourError(
       SELECTION_ERROR_CODE,
-      `Cannot select renderer ${JSON.stringify(selection)}: no backend is registered (§62). ${
-        selection === "auto"
-          ? "Call a backend's register function — for example `registerWebglRenderer()` from the render-webgl package — first, or pass a Renderer instance (§45)."
-          : registrationAdvice(selection)
-      }`,
+      `Cannot select renderer ${JSON.stringify(selection)}: no backend is registered (§62). ${registrationAdvice(
+        selection === "auto" ? "webgl2" : selection,
+      )}`,
       { context: { selection, registered: [] } },
     );
   }

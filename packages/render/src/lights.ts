@@ -335,6 +335,8 @@ export interface SpotLightSource extends PunctualLightSourceBase {
     readonly focus: number;
     readonly aspect: number;
   };
+  /** Signed roll of the projected image around the supplied world-space cone axis. */
+  getProjectorRoll?(axis: Vector3): number;
   /** Optional photometric distribution. */
   readonly iesMap?: IesAngularTexture | null;
   /** Packs the emitter frame into this light slot. */
@@ -475,6 +477,8 @@ export interface SceneLights {
   readonly punctualPositions: Float32Array;
   /** Zero selects native attenuation; positive entries encode the authored exponent plus one. */
   readonly punctualFalloff: Float32Array;
+  /** Packed uniform values: the eight falloff coefficients followed by eight projector roll angles in radians. */
+  readonly punctualOptics: Float32Array;
 
   /**
    * Each light's colour premultiplied by its intensity, `r, g, b` per light —
@@ -734,7 +738,7 @@ const SHADOW_SLOT_ENTRIES = Math.ceil(MAX_LIGHT_SLOTS / 4) * 4;
 export function createSceneLights(): SceneLights {
   // Position, color, direction and cone data; then the fixed shadow blocks.
   const uniformData = new Float32Array(
-    MAX_PUNCTUAL_LIGHTS +
+    MAX_PUNCTUAL_LIGHTS * 2 +
       MAX_LIGHT_SLOTS * 13 +
       8 +
       MAX_SHADOW_CASCADES * 16 +
@@ -747,6 +751,7 @@ export function createSceneLights(): SceneLights {
     offset += count;
     return uniformData.subarray(start, offset);
   };
+  const punctualOptics = take(MAX_PUNCTUAL_LIGHTS * 2);
   return {
     uniformData,
     ambientColor: [0, 0, 0],
@@ -754,7 +759,8 @@ export function createSceneLights(): SceneLights {
     direction: new Vector3(0, 0, -1),
     directionalColor: [0, 0, 0],
     punctualCount: 0,
-    punctualFalloff: take(MAX_PUNCTUAL_LIGHTS),
+    punctualOptics,
+    punctualFalloff: punctualOptics.subarray(0, MAX_PUNCTUAL_LIGHTS),
     punctualPositions: take(MAX_LIGHT_SLOTS * 3),
     punctualColors: take(MAX_LIGHT_SLOTS * 3),
     punctualDirections: take(MAX_LIGHT_SLOTS * 3),
@@ -986,6 +992,8 @@ function writePunctualLight(
       light.projector ||
       (light.projectorMap && !light.projectorMap.disposed)
     ) {
+      out.punctualOptics[MAX_PUNCTUAL_LIGHTS + index] =
+        light.getProjectorRoll?.(lightScratch) ?? 0;
       const image = light.projectorMap;
       const mapped = image && !image.disposed;
       const aspect =

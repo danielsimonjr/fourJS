@@ -27,7 +27,7 @@ vec3 projectorCookie(int slot,vec3 axis,vec3 ray,float mode){
   vec4 lens=t/(vec4(1)-t);
   float depth=dot(axis,ray);
   if(depth<=lens.z || depth>=lens.w)return vec3(1);
-  vec3 right=normalize(cross(axis,abs(axis.y)>0.999?vec3(0,0,1):vec3(0,1,0)));
+  vec3 right=projectorRight(slot,axis);
   vec2 uv=0.5+0.5*vec2(dot(right,ray)/lens.x,dot(cross(right,axis),ray))*lens.y/depth;
   if(any(lessThanEqual(uv,vec2(0))) || any(greaterThanEqual(uv,vec2(1))))return vec3(1);
   int base=iesHeader(slot*3);ivec2 dims=ivec2(iesHeader(slot*3+1),iesHeader(slot*3+2));

@@ -48,6 +48,62 @@ export async function loadProbe(
 
 /** Checks the actual pixels produced by each GPU backend's cube-map pass. */
 export function registerCubeBackgroundTest(): void {
+  test("world-height fog matches r187 across camera depths and world heights", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "shader-height-fog-page.mjs",
+      "[data-height-fog='ready']",
+    );
+    const frames = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            shaderFogFrames(gpu: boolean): Promise<
+              {
+                mode: string;
+                depth: number;
+                y: number;
+                actual: number[];
+                reference: number[];
+              }[]
+            >;
+          }
+        ).shaderFogFrames(gpu),
+      info.project.name.includes("webgpu"),
+    );
+    expect(frames).toHaveLength(9);
+    for (const { mode, depth, y, actual, reference } of frames) {
+      const t = Math.max(0, Math.min(1, (depth - 1) / 4));
+      for (let x = 0; x < 3; x++) {
+        const below = Math.max(0, -(y + 2 * (x - 1)));
+        const distance = 0.3 * depth * (mode === "height" ? below : 1);
+        const factor =
+          mode === "range"
+            ? t * t * (3 - 2 * t)
+            : -Math.expm1(-distance * distance);
+        const expected = [
+          0.1 + (0.9 - 0.1) * factor,
+          0.25 + (0.75 - 0.25) * factor,
+          0.7 + (0.1 - 0.7) * factor,
+          0.6,
+        ];
+        for (const [ch, value] of expected.entries()) {
+          const i = 4 * x + ch;
+          expect(
+            Math.abs(reference[i] - Math.round(value * 255)),
+            JSON.stringify({ mode, depth, x, ch, actual, reference }),
+          ).toBeLessThanOrEqual(1);
+          expect(
+            Math.abs(actual[i] - reference[i]),
+            JSON.stringify({ mode, depth, x, ch, actual, reference }),
+          ).toBeLessThanOrEqual(1);
+        }
+      }
+    }
+  });
+
   test("group and drawable render orders match r187 across nested scopes, edits and reparenting", async ({
     page,
   }, info) => {
@@ -621,6 +677,8 @@ export function registerCubeBackgroundTest(): void {
             JSON.stringify({ i, circular, ...frame }),
           ).toBeLessThanOrEqual(3);
       expect(new Set(frames[0].native).size).toBeGreaterThan(8);
+      expect(frames[3].native).not.toEqual(frames[4].native);
+      expect(frames[3].native).toEqual(frames[6].native);
     }
   });
   test("rectangular spotlight footprints match r187 ProjectorLight across lens aspects", async ({
@@ -645,6 +703,8 @@ export function registerCubeBackgroundTest(): void {
           JSON.stringify(frames),
         ).toBeLessThanOrEqual(3);
     expect(frames[1].native[2]).toBeGreaterThan(frames[2].native[2] + 30);
+    expect(frames[3].native).not.toEqual(frames[4].native);
+    expect(frames[3].native).toEqual(frames[6].native);
   });
   test("surface reflection and refraction follow perspective, orthographic and per-eye camera rays", async ({
     page,
@@ -3279,6 +3339,53 @@ export function registerCubeBackgroundTest(): void {
       frames[0].red + frames[0].green,
     );
   });
+  test("contrast-adaptive sharpening matches the r187 SharpenNode with noise attenuation and resized input", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "contrast-adaptive-sharpen-page.mjs",
+      "[data-adaptive-sharpen='ready']",
+    );
+    const rows = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            sharpenFrames(gpu: boolean): Promise<
+              {
+                w: number;
+                h: number;
+                maxError: number;
+                borderError: number;
+                changed: number;
+                difference: number;
+                first: number[];
+                last: number[];
+                edgeAlpha: number[];
+              }[]
+            >;
+          }
+        ).sharpenFrames(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(rows).toHaveLength(8);
+    for (const row of rows) {
+      expect(row.maxError, JSON.stringify(row)).toBeLessThanOrEqual(1);
+      expect(row.borderError, JSON.stringify(row)).toBeLessThanOrEqual(1);
+      expect(row.changed).toBeGreaterThan(20);
+      expect(row.first).toEqual([0, 0, 0, row.edgeAlpha[0]]);
+      expect(row.last).toEqual([255, 255, 255, row.edgeAlpha[1]]);
+    }
+    for (const w of [64, 96]) {
+      const [strong, denoised, normal, weak] = rows.filter(
+        (row) => row.w === w,
+      );
+      for (const row of [denoised, normal])
+        expect(row.difference).toBeLessThan(strong.difference);
+      expect(weak.difference).toBeLessThan(normal.difference);
+    }
+  });
+
   test("low-resolution scene pixelation matches r187 depth and normal creases", async ({
     page,
   }, info) => {

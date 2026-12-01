@@ -38,7 +38,7 @@
  *     64  counts              x = f32(punctualCount);        y, z, w = 0
  *     80  punctualPosition[8] xyz per light;                       w = 0
  *    208  punctualColor[8]    rgb premultiplied by intensity;      w = 0
- *    336  punctualDirection[8] xyz cone axis (§68);                w = 0
+ *    336  punctualDirection[8] xyz cone axis (§68);                w = projector roll
  *    464  punctualParams[8]   x range, y cos outer, z cone scale, w spot flag
  *    592  = LIGHT_UNIFORM_BYTES
  * ```
@@ -105,7 +105,11 @@
  */
 
 import { wgpuClusters, wgpuIes, wgpuProbeGrid } from "./wgpu-ies-registry.js";
-import { MAX_LIGHT_SLOTS, type SceneLights } from "@fourjs/render";
+import {
+  MAX_LIGHT_SLOTS,
+  MAX_PUNCTUAL_LIGHTS,
+  type SceneLights,
+} from "@fourjs/render";
 
 import {
   GPU_SHADER_STAGE,
@@ -162,7 +166,7 @@ export const LIGHT_PUNCTUAL_POSITION_OFFSET = 80;
 export const LIGHT_PUNCTUAL_COLOR_OFFSET =
   LIGHT_PUNCTUAL_POSITION_OFFSET + MAX_LIGHT_SLOTS * 16;
 
-/** Byte offset of the `punctualDirection` array (cone axis per light; w 0). */
+/** Byte offset of the `punctualDirection` array (cone axis per light; w projector roll in radians). */
 export const LIGHT_PUNCTUAL_DIRECTION_OFFSET =
   LIGHT_PUNCTUAL_COLOR_OFFSET + MAX_LIGHT_SLOTS * 16;
 
@@ -362,6 +366,12 @@ export const PUNCTUAL_LIGHT_WGSL = `struct PunctualLight {
 const rectNodes = array<f32, 4>(-0.8611363, -0.3399810, 0.3399810, 0.8611363);
 const rectWeights = array<f32, 4>(0.3478548, 0.6521452, 0.6521452, 0.3478548);
 
+fn projectorRight(index:i32,axis:vec3f)->vec3f {
+  let right=normalize(cross(axis,select(vec3f(0,1,0),vec3f(0,0,1),abs(axis.y)>0.999)));
+  let roll=lights.punctualDirection[index].w;
+  return cos(roll)*right-sin(roll)*cross(right,axis);
+}
+
 fn punctualLight(index : i32, p : vec3<f32>) -> PunctualLight {
   if (lights.punctualParams[index].w == 2.0) {
     var extra : PunctualLight;
@@ -386,7 +396,7 @@ fn punctualLight(index : i32, p : vec3<f32>) -> PunctualLight {
   if (params.w >= 4.0 && params.w < 16.0) {
     let axis=lights.punctualDirection[index].xyz;
     let depth=dot(axis,-l);
-    let right=normalize(cross(axis,select(vec3<f32>(0,1,0),vec3<f32>(0,0,1),abs(axis.y)>0.999)));
+    let right=projectorRight(index,axis);
     let uv=abs(vec2<f32>(dot(right,l)/params.y,dot(cross(right,axis),l)))*params.z/max(depth,1e-8);
     attenuation *= select(0.0,clamp((1.0-max(uv.x,uv.y))/(params.w-4.0*floor(params.w/4.0)),0.0,1.0),depth>0.0);
   } else if (params.w > 0.0) {
@@ -531,7 +541,8 @@ export function writeLightUniforms(
     staging[directions + slot] = lights.punctualDirections[packed];
     staging[directions + slot + 1] = lights.punctualDirections[packed + 1];
     staging[directions + slot + 2] = lights.punctualDirections[packed + 2];
-    staging[directions + slot + 3] = 0;
+    staging[directions + slot + 3] =
+      lights.punctualOptics[MAX_PUNCTUAL_LIGHTS + index] ?? 0;
   }
 
   const params = floatBase + LIGHT_PUNCTUAL_PARAMS_OFFSET / 4;

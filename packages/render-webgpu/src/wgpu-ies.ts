@@ -17,7 +17,7 @@ fn projectorCookie(slot:i32,axis:vec3f,ray:vec3f,mode:f32)->vec3f{
   let lens=t/(vec4f(1)-t);
   let depth=dot(axis,ray);
   if(depth<=lens.z || depth>=lens.w){return vec3f(1);}
-  let right=normalize(cross(axis,select(vec3f(0,1,0),vec3f(0,0,1),abs(axis.y)>0.999)));
+  let right=projectorRight(slot,axis);
   let uv=0.5+0.5*vec2f(dot(right,ray)/lens.x,dot(cross(right,axis),ray))*lens.y/depth;
   if(any(uv<=vec2f(0)) || any(uv>=vec2f(1))){return vec3f(1);}
   let base=i32(iesData[slot*3]); let dims=vec2i(i32(iesData[slot*3+1]),i32(iesData[slot*3+2]));

@@ -198,6 +198,7 @@ export {
   createRhinoLoader,
   type RhinoAsset,
   type RhinoLight,
+  type RhinoLoaderOptions,
   type RhinoObject,
   type RhinoPrimitive,
 } from "./rhino.js";

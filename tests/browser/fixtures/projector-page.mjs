@@ -1,3 +1,4 @@
+import { Vector3 } from "@fourjs/math";
 import * as T from "three/webgpu";
 import { planeGeometry } from "@fourjs/geometry";
 import { LitMaterial } from "@fourjs/materials";
@@ -84,9 +85,9 @@ async function measure(gpu, cookie = false, circular = false) {
     await r.initialize({ canvas: document.createElement("canvas") });
     await tr.init();
     tr.setRenderTarget(rt);
-    for (const [frame, aspect] of [1, 2, 0.5].entries()) {
+    for (const [frame, aspect] of [1, 2, 0.5, 2, 2, 2, 2].entries()) {
       if (cookie) {
-        const nearest = frame !== 1;
+        const nearest = frame === 0 || frame === 2;
         map = new Texture({
           width: 4,
           height: 3,
@@ -113,8 +114,14 @@ async function measure(gpu, cookie = false, circular = false) {
       rl.aspect = aspect;
       if (circular) rl.shadow.aspect = aspect;
       setSpotShadowProjection(light, 1, aspect);
-      if (cookie && frame === 2) {
-        light.shadow.near = rl.shadow.camera.near = 1.5;
+      if (frame >= 3) {
+        const up =
+          frame === 4 ? [1, 0, 0] : frame === 5 ? [0.4, 0.8, 0.1] : undefined;
+        light.shadow.cameraUp = up && new Vector3(...up);
+        rl.shadow.camera.up.set(...(up ?? [0, 1, 0]));
+      }
+      if (cookie && (frame === 2 || frame === 3)) {
+        light.shadow.near = rl.shadow.camera.near = frame === 2 ? 1.5 : 0.5;
         rl.shadow.camera.updateProjectionMatrix();
       }
       await new Promise(requestAnimationFrame);

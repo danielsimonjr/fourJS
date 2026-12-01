@@ -1,0 +1,63 @@
+# Three.js r187 public TSL inventory
+
+The published `three/tsl` entry point exposes **819 names**. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
+
+| Existing inventory                                             | All names | Names on `three/tsl` |
+| -------------------------------------------------------------- | --------: | -------------------: |
+| [Core](R187-TSL-CORE.md)                                       |       120 |                  109 |
+| [Accessors](R187-TSL-ACCESSORS.md)                             |       193 |                  193 |
+| [Named math and utility functions](R187-TSL-MATH-UTILITIES.md) |       178 |                  178 |
+| [Named compute operations](R187-TSL-COMPUTE.md)                |        46 |                   46 |
+| **Distinct names**                                             |   **537** |              **526** |
+
+The first three inventories supply the 491-name count used in the [parity status](R187-PARITY-STATUS.md). Eleven core names appear only on `three/webgpu`, including `LightingModel`, `NodeFrame` and `TempNode`. The four sets of TSL names are disjoint. A name’s membership in a set stays the same when a new behavior comparison passes.
+
+## Declaring source
+
+The paths below are relative to r187's `src` directory. The published bundle has 132 names beyond the 687 exports of the authored TSL barrel. The audit starts with runtime names, resolves original source declarations, and checks binding identities across the three public bundles. [Authored barrel](https://github.com/mrdoob/three.js/blob/r187/src/Three.TSL.js) · [Audit tool](../tools/docs/three-tsl-inventory.mjs)
+
+| Source family      | Public names | In four inventories | Outside |
+| ------------------ | -----------: | ------------------: | ------: |
+| `nodes/display`    |           77 |                   0 |      77 |
+| `nodes/materialx`  |           49 |                   0 |      49 |
+| `nodes/tsl`        |           42 |                   0 |      42 |
+| `nodes/lighting`   |           22 |                   0 |      22 |
+| `nodes/utils`      |           72 |                  51 |      21 |
+| `nodes/functions`  |           20 |                   0 |      20 |
+| `nodes/math`       |          141 |                 127 |      14 |
+| `nodes/code`       |           12 |                   0 |      12 |
+| `renderers/common` |           10 |                   0 |      10 |
+| `nodes/core`       |          115 |                 109 |       6 |
+| `nodes/gpgpu`      |           52 |                  46 |       6 |
+| `nodes/fog`        |            4 |                   0 |       4 |
+| `materials/nodes`  |            2 |                   0 |       2 |
+| `nodes/geometry`   |            2 |                   0 |       2 |
+| `nodes/pmrem`      |            2 |                   0 |       2 |
+| `entry namespace`  |            1 |                   0 |       1 |
+| `nodes/accessors`  |          194 |                 193 |       1 |
+| `nodes/procedural` |            1 |                   0 |       1 |
+| `nodes/shapes`     |            1 |                   0 |       1 |
+| **Total**          |      **819** |             **526** | **293** |
+
+The release also exports six `NodeUtils` members at top level, namely `getTextureType`, `getTypeFromLength`, `hashArray`, `hashString`, `isArrayAsParameter` and `mergeContext`. The additional accessor `reference$1` constructs a `ReferenceBaseNode`. The ordinary `reference` constructs a `ReferenceNode`. The generated `Three_TSL` namespace is the same object as `three/webgpu.TSL`. [NodeUtils](https://github.com/mrdoob/three.js/blob/r187/src/nodes/core/NodeUtils.js) · [ReferenceBaseNode](https://github.com/mrdoob/three.js/blob/r187/src/nodes/accessors/ReferenceBaseNode.js)
+
+Aliases count by exported spelling. `faceforward` and `faceForward` share one function, as do `inversesqrt` and `inverseSqrt`. TSL and WebGPU share 131 names and 130 corresponding bindings. Their `log` functions differ. TSL and `three` share two spellings, `log` and `PMREMGenerator`, with different bindings for both. [Entry-point inventory](R187-PARITY-STATUS.md#reading-and-reproducing-the-counts)
+
+## Where to look for evidence
+
+At [`3d4f60d1`](https://github.com/danielsimonjr/fourJS/commit/3d4f60d1d05b88af8f1de062ecf02db525335806), tests statically referenced 41 outside names through `three/tsl`. The scan found 17 display, 20 language and four code bindings. References include setup and shader inputs. Equivalent native APIs, computed property lookups and fluent calls can execute without a static reference.
+
+- **Display and shader code.** The blend and grading swatches invoke `blendBurn`, `blendDodge`, `blendScreen`, `blendOverlay`, `blendColor` and `cdl` in separate cases. Source compilation exercises `glsl`, `glslFn`, `wgsl` and `wgslFn` on their respective backends. These tests provide a starting point for matching each operation with its native output. [Display fixture](../tests/browser/fixtures/shader-mat2-page.ts) · [Code fixture](../tests/browser/fixtures/shader-code-portion-page.mjs)
+- **MaterialX.** Existing tests render documents with the r187 loader. A direct comparison of `mx_add`, `mx_multiply` and `mx_divide` on independent numeric inputs would distinguish the three named authoring functions within the 49-name family. [Sampled graphs](../tests/browser/fixtures/materialx-sampled-swatch.ts) · [Vector graphs](../tests/browser/fixtures/materialx-vector-swatches.ts)
+- **Language and lighting.** For common constructors or `Fn`, identify which conversion or function return changes the native output. For shading, isolate a helper such as `getDistanceAttenuation` or `BRDF_Lambert` from the material that calls it. [Code comparison](../tests/browser/fixtures/shader-code-portion-page.mjs) · [Lighting comparison](../tests/browser/fixtures/selected-light-shadow-page.mjs)
+
+## Reproduce
+
+After `bun install --frozen-lockfile`, run the audit from the repository. The default table uses the committed test tree at `HEAD`. The JSON lists every exported name, its declaring file, ledger membership, overlapping routes and identifiable test files. Supply any locally available commit, tag or branch to `--ref` to inspect that revision’s fixtures.
+
+```sh
+node tools/docs/three-tsl-inventory.mjs
+node tools/docs/three-tsl-inventory.mjs --ref 3d4f60d1 --json > tsl-audit.json
+```
+
+The fixture scan follows named imports, static namespace properties and directly awaited literal imports from `three/tsl` in `tests/` and `packages/*/tests/`. Names used through other entry points, runtime-selected keys, and fluent chain syntax need separate inspection.

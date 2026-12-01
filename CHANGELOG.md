@@ -8,6 +8,13 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-01 — Rhino subdivision, sharpening, fog and spotlight projection
+
+- Import creased Rhino subdivision surfaces at a chosen refinement level, including the authored control cage at level zero. [Rhino loader](packages/assets/README.md)
+- Sharpen a color render target with adjustable strength and optional noise reduction while retaining its alpha. [Render effects](packages/render/README.md)
+- Shader materials can mix fog color by camera depth and world height, with range and exponential density factors. [Shader fog](packages/materials/README.md#shader-fog-factors)
+- Projected spotlight images and rectangular beams now rotate with the shadow camera on WebGL2 and WebGPU. [Spotlight projection](docs/guides/three-light-functions.md)
+
 ### 2026-12-01 — Scene interchange, draw ordering and inspection
 
 - Three Object JSON retains per-node animation clips, named morph targets, fog, camera up directions and shadow camera roll. Scene backgrounds and environment lighting preserve shared cube images, separate orientations and intensities, and screen texture transforms. [Animation and morph targets](docs/guides/three-animation-clips.md) · [Scene and texture interchange](docs/guides/three-loader-modules.md)
@@ -21,6 +28,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 ### 2026-12-01 — Replaceable surface lighting
 
 - Author direct and indirect surface shading in linear light and optionally transform the combined radiance before adding emission. Custom graph models run on WebGL2 and WebGPU. [Materials guide](packages/materials/README.md)
+
+### 2026-12-01 — Published TSL inventory
+
+- Added a source-family inventory for all 819 r187 TSL exports and a revision-selectable audit of their use in fourJS tests. [Inventory](docs/R187-TSL-ENTRYPOINT.md)
 
 ### 2026-12-01 — Per-light authored shadow transmission
 

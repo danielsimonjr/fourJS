@@ -1,4 +1,5 @@
 import initRhino, { type GeometryBase, type RhinoModule } from "rhino3dm";
+export { initRhino };
 
 /** Writes an OpenNURBS model containing each reference curve family and two placements of one block. */
 export async function rhinoSceneFixture(

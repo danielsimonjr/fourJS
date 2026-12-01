@@ -98,7 +98,7 @@ import {
   parseColorRGB,
   srgbToLinearRGB,
   type ColorRGB,
-  type Vector3,
+  Vector3,
 } from "@fourjs/math";
 
 import { Node } from "./node.js";
@@ -542,6 +542,10 @@ function requireOrderedPlanes(near: number, far: number): void {
  * matrix, composed once per call and never escaping (plan D7).
  */
 const shadowViewScratch = new Matrix4();
+const projectorOrigin = /* @__PURE__ */ new Vector3();
+const projectorRight = /* @__PURE__ */ new Vector3();
+const projectorUp = /* @__PURE__ */ new Vector3();
+const cameraRight = /* @__PURE__ */ new Vector3();
 
 /** Construction arguments of {@link DirectionalLight} (§68). */
 export interface DirectionalLightOptions {
@@ -1365,6 +1369,22 @@ export class SpotLight extends PunctualLight {
 
   /** Half-angle at which the cone reaches zero, in radians (§7a). */
   outerConeAngle: number;
+
+  /** Signed rotation of the projected image around the world-space cone axis, in radians. */
+  getProjectorRoll(axis: Vector3): number {
+    const up = this.shadow.cameraUp;
+    if (!up) return 0;
+    if (Math.abs(axis.y) > 0.999) projectorUp.set(0, 0, 1);
+    else projectorUp.set(0, 1, 0);
+    projectorRight.crossVectors(axis, projectorUp).normalize();
+    projectorUp.crossVectors(projectorRight, axis);
+    shadowViewScratch.lookAt(projectorOrigin, axis, up);
+    cameraRight.setFromMatrixColumn(shadowViewScratch, 0);
+    return Math.atan2(
+      -cameraRight.dot(projectorUp),
+      cameraRight.dot(projectorRight),
+    );
+  }
 
   /** Writes the emitter roll relative to the shader's horizontal basis around its world-space axis.
    * @internal

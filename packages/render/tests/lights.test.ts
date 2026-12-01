@@ -945,3 +945,23 @@ it("resolves projector image aspect and range per light and drops disposed image
   expect(lights.iesMaps?.[0]).toBeNull();
   expect(lights.punctualParams[3]).toBe(1);
 });
+
+it("keeps projector roll independent per light and clears it when camera up is reset", () => {
+  const scene = new Scene();
+  const first = new SpotLight({ projector: true, decay: 2 });
+  const second = new SpotLight({ projector: true });
+  first.shadow.cameraUp = new Vector3(1, 0, 0);
+  second.shadow.cameraUp = new Vector3(-1, 1, 0);
+  scene.add(first, second);
+  const lights = collectSceneLights(scene, createSceneLights());
+  expect(lights.punctualOptics[MAX_PUNCTUAL_LIGHTS]).toBeCloseTo(Math.PI / 2);
+  expect(lights.punctualOptics[MAX_PUNCTUAL_LIGHTS + 1]).toBeCloseTo(
+    -Math.PI / 4,
+  );
+  first.shadow.cameraUp = undefined;
+  second.visible = false;
+  collectSceneLights(scene, lights);
+  expect(lights.punctualFalloff[0]).toBe(3);
+  expect(lights.punctualOptics[MAX_PUNCTUAL_LIGHTS]).toBe(0);
+  expect(lights.punctualOptics[MAX_PUNCTUAL_LIGHTS + 1]).toBe(0);
+});
