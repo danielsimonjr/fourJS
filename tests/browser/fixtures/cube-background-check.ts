@@ -657,9 +657,7 @@ export function registerCubeBackgroundTest(): void {
       (gpu) =>
         (
           window as unknown as {
-            shaderRenderTextureProbe(
-              gpu: boolean,
-            ): Promise<
+            shaderRenderTextureProbe(gpu: boolean): Promise<
               {
                 actual: number[];
                 expected: number[];
