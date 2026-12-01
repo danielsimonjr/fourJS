@@ -34,7 +34,18 @@ const ports = {
 /** A constant or per-fragment MaterialX value with its validated component count. */
 export type MaterialXExpression = { readonly components: number } & (
   | { readonly kind: "constant"; readonly value: readonly number[] }
-  | { readonly kind: "image"; readonly image: MaterialXImage }
+  | {
+      readonly kind: "coordinate";
+      readonly operator:
+        "ramplr" | "ramptb" | "splitlr" | "splittb" | "ramp4" | "place2d";
+      readonly inputs: readonly MaterialXExpression[];
+    }
+  | { readonly kind: "uv"; readonly index: 0 | 1 }
+  | {
+      readonly kind: "image";
+      readonly image: MaterialXImage;
+      readonly uv?: MaterialXExpression;
+    }
   | {
       readonly kind: "channel";
       readonly source: MaterialXExpression;

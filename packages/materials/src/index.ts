@@ -310,3 +310,10 @@ export {
   shaderExponentialHeightFogFactor,
   shaderFog,
 } from "./shader-fog.js";
+export {
+  materialXAntialiasedStep,
+  materialXDirectionalRamp,
+  materialXFourCornerRamp,
+  materialXPlace2d,
+  type MaterialXPlacement,
+} from "./materialx-coordinates.js";

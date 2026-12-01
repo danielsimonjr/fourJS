@@ -50,7 +50,8 @@ export async function sampledSwatch(
     : `<materialx version="1.39"><nodegraph name="G">
     <texcoord name="uvB" type="vector2"><input name="index" type="integer" value="1"/></texcoord>
     <image name="a" type="color3"><input name="file" type="filename" value="a.png"/></image>
-    <image name="b" type="color3"><input name="file" type="filename" value="b.png"/><input name="texcoord" type="vector2" nodename="uvB"/></image>
+    <place2d name="swatchUv" type="vector2"><input name="texcoord" type="vector2" nodename="uvB"/><input name="scale" type="vector2" value="-1,1"/><input name="offset" type="vector2" value="-1,0"/></place2d>
+    <image name="b" type="color3"><input name="file" type="filename" value="b.png"/><input name="texcoord" type="vector2" nodename="swatchUv"/></image>
     <multiply name="tint" type="color3"><input name="in1" type="color3" nodename="a"/><input name="in2" type="color3" value=".5,.25,.75"/></multiply>
     <add name="sum" type="color3"><input name="in1" type="color3" nodename="tint"/><input name="in2" type="color3" nodename="b"/></add>
     <mix name="blend" type="color3"><input name="bg" type="color3" nodename="a"/><input name="fg" type="color3" nodename="sum"/><input name="mix" type="float" value=".4"/></mix>

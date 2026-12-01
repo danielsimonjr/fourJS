@@ -8,6 +8,26 @@ import { build } from "vite";
 import { loadProbe } from "./cube-background-check.js";
 
 export function registerTextureUploadTest(): void {
+  test("MaterialX coordinate ramps and placement match r187 and analytic pixels", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "materialx-ramps-page.mjs",
+      "[data-materialx-ramps='ready']",
+    );
+    const rows = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            rampProbe(gpu: boolean): Promise<{ max: number }[]>;
+          }
+        ).rampProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(rows).toHaveLength(7);
+    expect(rows.filter((row) => !(row.max < 0.002))).toEqual([]);
+  });
   test("MaterialX rotations and signed arithmetic match r187 and independent values", async ({
     page,
   }, info) => {
@@ -474,7 +494,7 @@ export function registerTextureUploadTest(): void {
     }
     for (const [engine, pixels] of Object.entries(result.separate))
       expect(pixels, engine).toEqual([24, 144, 0, 255, 76, 24, 0, 255]);
-    const analytic = [8, 39, 17, 255, 113, 43, 21, 255];
+    const analytic = [13, 29, 30, 255, 98, 73, 0, 255];
     for (const [engine, values] of Object.entries(result.sampled)) {
       expect(values, engine).toHaveLength(analytic.length);
       values.forEach((v, i) =>

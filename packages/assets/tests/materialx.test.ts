@@ -458,3 +458,44 @@ it("rejects malformed routing ranks, indices and requested channels", async () =
     components: 1,
   });
 });
+
+it("retains MaterialX procedural coordinates and typed default endpoints", async () => {
+  const expr = async (kind: string, type: string, ports = "") =>
+    (
+      await load(
+        vectorGraph(`<${kind} name="result" type="${type}">${ports}</${kind}>`),
+      )
+    ).materials[0].expressions?.get("base_color");
+  for (const op of ["ramplr", "ramptb", "ramp4", "splitlr", "splittb"]) {
+    const node = await expr(op, "color3");
+    expect(node).toMatchObject({
+      kind: "coordinate",
+      operator: op,
+      components: 3,
+    });
+    if (node?.kind !== "coordinate")
+      throw new Error("Missing coordinate operation");
+    expect(node.inputs).toContainEqual({ kind: "uv", index: 0, components: 2 });
+    expect(node.inputs[0]).toMatchObject({ value: [0, 0, 0] });
+    if (op.startsWith("split"))
+      expect(node.inputs.at(-1)).toMatchObject({ value: [0.5] });
+  }
+  expect(await expr("place2d", "vector2")).toMatchObject({
+    inputs: [
+      { value: [0, 0] },
+      { value: [0, 0] },
+      { value: [1, 1] },
+      { value: [0] },
+      { value: [0, 0] },
+      { value: [0] },
+    ],
+  });
+  await expect(expr("ramplr", "matrix33")).rejects.toThrow(/output type/);
+  await expect(expr("place2d", "color3")).rejects.toThrow(/output type/);
+  await expect(
+    expr("splitlr", "float", '<input name="center" value="0,1"/>'),
+  ).rejects.toThrow(/width/);
+  await expect(
+    expr("texcoord", "vector2", '<input name="index" value="3"/>'),
+  ).rejects.toThrow(/coordinate set/);
+});

@@ -1,3 +1,4 @@
+import { materialXCoordinates } from "./materialx-coordinates.js";
 import {
   materialXSampleOperation,
   type MaterialXExpression,
@@ -171,13 +172,24 @@ export function createMaterialXLoader(
           if (!node) reject("Unknown MaterialX node.");
           if (node.kind === "constant")
             value = inherit(node.inputs.get("value"), scope);
-          else if (node.kind === "image") {
+          else if (node.kind === "texcoord") {
+            const index = Number(node.inputs.get("index")?.value ?? 0);
+            if (index !== 0 && index !== 1)
+              reject("Unsupported MaterialX texture coordinate set.");
+            value = [0, 0];
+            expression = { kind: "uv", components: 2, index };
+          } else if (node.kind === "image") {
             const filename = node.inputs.get("file")?.value;
             if (!filename) reject("Missing MaterialX image filename.");
             const coords = node.inputs.get("texcoord");
             const uv = coords && definitions.get(key(scope, coords.nodename));
-            if (coords && uv?.kind !== "texcoord")
-              reject("Unsupported MaterialX texture coordinate input.");
+            let coordinate: MaterialXExpression | undefined;
+            if (coords && uv?.kind !== "texcoord") {
+              if (uv?.kind !== "place2d")
+                reject("Unsupported MaterialX texture coordinate input.");
+              evaluate(coords, scope);
+              coordinate = sampled.get(coords);
+            }
             const index = Number(uv?.inputs.get("index")?.value ?? 0);
             if (index !== 0 && index !== 1)
               reject("Unsupported MaterialX texture coordinate set.");
@@ -195,7 +207,33 @@ export function createMaterialXLoader(
                     /^(?:color|vector)([234])$/.exec(node.attrs.type)?.[1] ?? 3,
                   );
             value = Array<number>(width).fill(1);
-            expression = { kind: "image", image, components: width };
+            expression = {
+              kind: "image",
+              image,
+              components: width,
+              ...(coordinate ? { uv: coordinate } : {}),
+            };
+            if (coordinate) image = undefined;
+          } else if (
+            (expression = materialXCoordinates(
+              node.kind,
+              node.attrs.type,
+              (name) => {
+                const source = node.inputs.get(name);
+                if (!source) return;
+                const numeric = evaluate(source, scope);
+                return (
+                  sampled.get(source) ?? {
+                    kind: "constant",
+                    components: numeric.length,
+                    value: numeric,
+                  }
+                );
+              },
+            ))
+          ) {
+            budget.take(320);
+            value = Array<number>(expression.components).fill(1);
           } else {
             const sources = new Map<
               string,
