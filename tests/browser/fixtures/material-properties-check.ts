@@ -15,9 +15,7 @@ export function registerMaterialPropertiesTest(): void {
       (gpu) =>
         (
           window as unknown as {
-            physicalFrameProbe(
-              gpu: boolean,
-            ): Promise<
+            physicalFrameProbe(gpu: boolean): Promise<
               {
                 profile: string;
                 name: string;

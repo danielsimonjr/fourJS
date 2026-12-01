@@ -240,7 +240,8 @@ export class ShaderMaterialProperties {
       flatShading: s.flatShading,
       hasNormals: this.#details.hasNormals !== false,
     });
-    return (this.#geometry = { mv, viewMatrix, viewPosition, normals });
+    this.#geometry = { mv, viewMatrix, viewPosition, normals };
+    return this.#geometry;
   }
 
   #materialRoughness(member: "roughness" | "clearcoatRoughness") {
