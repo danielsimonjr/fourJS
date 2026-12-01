@@ -1,3 +1,7 @@
+import {
+  workerCameraControls,
+  compareWorkerControls,
+} from "./offscreen-camera-controls.js";
 import * as THREE from "three";
 import { planeGeometry } from "@fourjs/geometry";
 import {
@@ -23,6 +27,8 @@ import {
 interface WorkerFrame {
   canvas?: OffscreenCanvas;
   inputPort?: MessagePort;
+  controlPort?: MessagePort;
+  mode?: "map" | "trackball";
   backend: "webgl" | "webgpu";
   size: number;
   green: boolean;
@@ -103,6 +109,10 @@ function installWorker() {
   }
   self.onmessage = async ({ data }: MessageEvent<WorkerFrame>) => {
     try {
+      if (data.controlPort && data.mode) {
+        workerCameraControls(data.controlPort, data.mode);
+        return;
+      }
       if (data.inputPort) {
         acceptInput(data.inputPort);
         return;
@@ -139,6 +149,7 @@ function installWorker() {
 if (typeof document === "undefined") installWorker();
 else
   Object.assign(window, {
+    compareWorkerControls,
     connectCanvasInput(canvas: HTMLCanvasElement, worker: Worker) {
       const channel = new MessageChannel();
       const messages: unknown[] = [];

@@ -182,6 +182,93 @@ export function registerOffscreenTest() {
       await page.mouse.wheel(3, 37);
       await expect.poll(routed).toContainEqual(["wheel", 3, 37, 0]);
       expect(await routed()).toContainEqual(["dom-wheel", 3, 37, 0]);
+      for (const mode of ["map", "trackball"] as const) {
+        await page.evaluate((mode) => {
+          const env = window as unknown as {
+            frameWorker: Worker;
+            compareWorkerControls(
+              canvas: HTMLCanvasElement,
+              worker: Worker,
+              mode: "map" | "trackball",
+            ): unknown;
+            motion: unknown;
+          };
+          env.motion = env.compareWorkerControls(
+            document.querySelector<HTMLCanvasElement>("#display")!,
+            env.frameWorker,
+            mode,
+          );
+        }, mode);
+        const sample = () =>
+          page.evaluate(() =>
+            (
+              window as unknown as {
+                motion: {
+                  sample(): Promise<{ direct: number[]; worker: number[] }>;
+                };
+              }
+            ).motion.sample(),
+          );
+        await expect
+          .poll(() =>
+            display.evaluate(
+              (canvas) => (canvas as HTMLCanvasElement).style.touchAction,
+            ),
+          )
+          .toBe("none");
+        const initial = await sample();
+        expect(initial.worker).toEqual(initial.direct);
+        let workerPose = initial.worker;
+        // Sample before moving focus to the other canvas: blur clears pending trackball motion.
+        // Both physical gestures have identical coordinates relative to their displayed canvas.
+        for (const [selector, left] of [
+          ["#display", 35],
+          ["#direct-control", 205],
+        ] as const) {
+          await page.locator(selector).focus();
+          if (mode === "trackball") await page.keyboard.down("d");
+          await page.mouse.move(left + 52, 67);
+          await page.mouse.down();
+          await page.mouse.move(left + 77, 82, { steps: 3 });
+          await page.mouse.up();
+          if (mode === "trackball") await page.keyboard.up("d");
+          await Promise.all([
+            page
+              .locator(selector)
+              .evaluate(
+                (el) =>
+                  new Promise<void>((done) =>
+                    el.addEventListener("wheel", () => done(), { once: true }),
+                  ),
+              ),
+            page.mouse.wheel(0, 42),
+          ]);
+          if (selector === "#display") workerPose = (await sample()).worker;
+        }
+        const moved = await sample();
+        expect(
+          Math.max(
+            ...workerPose.map((v, i) => Math.abs(v - initial.worker[i])),
+          ),
+        ).toBeGreaterThan(0.01);
+        for (const [i, value] of workerPose.entries())
+          expect(value, mode + " camera component " + i).toBeCloseTo(
+            moved.direct[i],
+            9,
+          );
+        await page.evaluate(() =>
+          (
+            window as unknown as { motion: { close(): Promise<void> } }
+          ).motion.close(),
+        );
+        await expect
+          .poll(() =>
+            display.evaluate(
+              (canvas) => (canvas as HTMLCanvasElement).style.touchAction,
+            ),
+          )
+          .toBe("pan-y");
+      }
     } finally {
       await page.close();
       await fixture.close();

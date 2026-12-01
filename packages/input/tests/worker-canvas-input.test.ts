@@ -50,7 +50,7 @@ describe("worker canvas input", () => {
       preventDefault: ["wheel"],
       capturePointers: true,
     });
-    expect(port.starts).toBe(1);
+    expect(port.starts).toBe(2);
     expect(worker.getBoundingClientRect()).toEqual(canvas.rect);
     const received: unknown[] = [];
     const listen = (event: Event) =>
@@ -180,4 +180,47 @@ describe("worker canvas input", () => {
     expect(keys).toEqual(["a"]);
     host.dispose();
   });
+});
+
+it("mirrors control styles to the browser and preserves application changes across teardown", () => {
+  const canvas = Object.assign(new Canvas(), {
+    style: { touchAction: "pan-y" },
+  });
+  const port = new Port();
+  const bridge = forwardCanvasInput(canvas, port);
+  const source = new WorkerCanvasInput(port);
+  bridge.syncBounds();
+  expect(source.clientWidth).toBe(canvas.rect.width);
+  expect(source.clientHeight).toBe(canvas.rect.height);
+  expect(source.ownerDocument).toBe(source);
+  expect(source.style.touchAction).toBe("");
+  source.style.touchAction = "none";
+  source.style.touchAction = "none";
+  expect(canvas.style.touchAction).toBe("none");
+  source.style.touchAction = "pinch-zoom";
+  expect(canvas.style.touchAction).toBe("pinch-zoom");
+  canvas.style.touchAction = "manipulation";
+  source.style.touchAction = "pan-x";
+  source.style.touchAction = "";
+  expect(canvas.style.touchAction).toBe("manipulation");
+  source.style.touchAction = "none";
+  canvas.style.touchAction = "pan-y";
+  source.dispose();
+  expect(canvas.style.touchAction).toBe("pan-y");
+  source.style.touchAction = "pan-x";
+  expect(canvas.style.touchAction).toBe("pan-y");
+  const next = new WorkerCanvasInput(port);
+  next.style.touchAction = "none";
+  bridge.dispose();
+  expect(canvas.style.touchAction).toBe("pan-y");
+  next.dispose();
+  const readOnlyPort = new EventTarget();
+  const local = new WorkerCanvasInput(readOnlyPort);
+  local.style.touchAction = "none";
+  expect(local.style.touchAction).toBe("none");
+  local.dispose();
+  const noStyle = forwardCanvasInput(new Canvas(), port);
+  port.postMessage({ protocol: "fourjs/canvas-style", touchAction: "none" });
+  port.postMessage({ protocol: "fourjs/canvas-style", touchAction: 123 });
+  noStyle.dispose();
 });

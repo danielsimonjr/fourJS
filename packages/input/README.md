@@ -123,3 +123,5 @@ const keyboard = new KeyboardInput(surface, { focusTarget });
 ```
 
 Pointer, wheel and keyboard events carry the CSS bounds sampled when the browser dispatched them. Scene picking therefore uses the current layout after scrolling, moving or scaling the canvas. Call `bridge.syncBounds()` to publish a layout change between input events. Keyboard events and blur default to the canvas when `keyboardTarget` is omitted. Enable pointer capture to retain a drag outside the canvas. Choose browser default suppression on the page because worker delivery is asynchronous. Dispose the input adapters, worker surface and host bridge when their scene closes. The application owns and closes both ports.
+
+Worker-side `MapControls`, `OrbitControls` and `TrackballControls` can connect to the same surface. Its CSS dimensions and document-level input reflect the connected canvas. Using a bidirectional `MessagePort` also lets controls set the canvas’s actual `touch-action` while connected. Disconnecting restores the previous setting and preserves any subsequent application override.

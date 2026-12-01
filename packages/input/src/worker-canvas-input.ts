@@ -49,6 +49,7 @@ interface Packet {
 
 /** Browser surface used to snapshot layout and optionally capture pointer drags. */
 interface InputCanvas extends EventTarget {
+  readonly style?: { touchAction: string };
   getBoundingClientRect(): SurfaceRect;
   setPointerCapture?(pointerId: number): void;
   releasePointerCapture?(pointerId: number): void;
@@ -65,12 +66,41 @@ export interface WorkerCanvasInputOptions {
 /** Forwards serializable DOM input and the matching CSS bounds to a worker or MessagePort. */
 export function forwardCanvasInput(
   canvas: InputCanvas,
-  port: { postMessage(message: unknown): void },
+  port: { postMessage(message: unknown): void; start?(): void } & Partial<
+    Pick<EventTarget, "addEventListener" | "removeEventListener">
+  >,
   options: WorkerCanvasInputOptions = {},
 ) {
   const keyboard = options.keyboardTarget ?? canvas;
   const captured = new Set<number>();
   let disposed = false;
+  let originalAction: string | undefined;
+  let appliedAction: string | undefined;
+  function setTouchAction(action: string) {
+    const style = canvas.style;
+    if (!style) return;
+    if (action === "") {
+      if (originalAction !== undefined && style.touchAction === appliedAction)
+        style.touchAction = originalAction;
+      originalAction = undefined;
+      appliedAction = undefined;
+    } else {
+      if (originalAction === undefined || style.touchAction !== appliedAction)
+        originalAction = style.touchAction;
+      style.touchAction = action;
+      appliedAction = style.touchAction;
+    }
+  }
+  function controlMessage(event: Event) {
+    const command = (
+      event as Event & { data?: { protocol?: string; touchAction?: string } }
+    ).data;
+    if (
+      command?.protocol === "fourjs/canvas-style" &&
+      typeof command.touchAction === "string"
+    )
+      setTouchAction(command.touchAction);
+  }
   function bounds() {
     const { left, top, width, height } = canvas.getBoundingClientRect();
     return { left, top, width, height };
@@ -114,6 +144,8 @@ export function forwardCanvasInput(
     } satisfies Packet);
   }
   syncBounds();
+  port.addEventListener?.("message", controlMessage);
+  port.start?.();
   for (const type of [...pointerEvents, "wheel"])
     canvas.addEventListener(type, forward, { passive: false });
   for (const type of keyEvents) keyboard.addEventListener(type, forward);
@@ -122,6 +154,8 @@ export function forwardCanvasInput(
     dispose() {
       if (disposed) return;
       disposed = true;
+      port.removeEventListener?.("message", controlMessage);
+      setTouchAction("");
       for (const type of [...pointerEvents, "wheel"])
         canvas.removeEventListener(type, forward);
       for (const type of keyEvents) keyboard.removeEventListener(type, forward);
@@ -153,6 +187,22 @@ type RemoveOptions = Parameters<EventTarget["removeEventListener"]>[2];
 /** Worker-side event target for PointerInput, KeyboardInput and wheel listeners on a transferred canvas. */
 export class WorkerCanvasInput extends EventTarget {
   readonly #port: EventTarget;
+  #disposed = false;
+  /** The worker control’s touch-action override, mirrored to the connected HTML canvas. */
+  readonly style: { touchAction: string };
+  /** Document-level listeners on native camera controls receive input from the same port. */
+  get ownerDocument(): EventTarget {
+    return this;
+  }
+  /** Width of the displayed canvas in CSS pixels. */
+  get clientWidth() {
+    return this.#bounds.width;
+  }
+  /** Height of the displayed canvas in CSS pixels. */
+  get clientHeight() {
+    return this.#bounds.height;
+  }
+
   #bounds: SurfaceRect = { left: 0, top: 0, width: 0, height: 0 };
   readonly #receive = (message: Event) => {
     const packet = (message as Event & { data?: Packet }).data;
@@ -167,9 +217,32 @@ export class WorkerCanvasInput extends EventTarget {
       );
   };
 
-  constructor(port: EventTarget & { start?(): void }) {
+  constructor(
+    port: EventTarget & {
+      start?(): void;
+      postMessage?(message: unknown): void;
+    },
+  ) {
     super();
     this.#port = port;
+    let action = "";
+    const sendAction = (value: string) => {
+      if (this.#disposed || value === action) return;
+      action = value;
+      port.postMessage?.({
+        protocol: "fourjs/canvas-style",
+        touchAction: value,
+      });
+    };
+    this.style = {
+      get touchAction() {
+        return action;
+      },
+      set touchAction(value) {
+        sendAction(value);
+      },
+    };
+
     port.addEventListener("message", this.#receive);
     port.start?.();
   }
@@ -216,6 +289,8 @@ export class WorkerCanvasInput extends EventTarget {
   }
   /** Stops receiving events and leaves ownership of the port with the caller. */
   dispose() {
+    this.style.touchAction = "";
+    this.#disposed = true;
     this.#port.removeEventListener("message", this.#receive);
   }
 }
