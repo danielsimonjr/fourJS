@@ -883,3 +883,22 @@ it("packs a transformed rectangle into one positional slot with light layers and
   group.visible = false;
   expect(collectSceneLights(scene, lights).punctualCount).toBe(0);
 });
+
+it("packs projector aspect, vertical lens scale and the rectangular penumbra into the light slot", () => {
+  const scene = new Scene(),
+    spot = new SpotLight({
+      projector: true,
+      outerConeAngle: 0.6,
+      innerConeAngle: 0.3,
+    });
+  scene.add(spot);
+  const lights = collectSceneLights(scene, createSceneLights());
+  expect(lights.punctualParams[1]).toBe(1);
+  expect(lights.punctualParams[2]).toBeCloseTo(1 / Math.tan(0.6));
+  expect(lights.punctualParams[3]).toBeCloseTo(4.3);
+  spot.outerConeAngle = 0;
+  spot.shadowProjection = { focus: 0.8, aspect: 2 };
+  collectSceneLights(scene, lights);
+  expect(lights.punctualParams[1]).toBe(2);
+  expect(Number.isFinite(lights.punctualParams[2])).toBe(true);
+});

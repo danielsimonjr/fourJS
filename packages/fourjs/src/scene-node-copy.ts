@@ -263,6 +263,7 @@ function copyTypedState(target: Node, source: Node): void {
   if (target instanceof SpotLight && source instanceof SpotLight) {
     target.innerConeAngle = source.innerConeAngle;
     target.outerConeAngle = source.outerConeAngle;
+    target.projector = source.projector;
     target.iesMap = source.iesMap;
     target.shadowProjection = source.shadowProjection && {
       ...source.shadowProjection,

@@ -78,6 +78,7 @@ import {
   computeAtlasGrid,
   fitDirectionalCascades,
   writeCubeFaceShadowMatrix,
+  spotShadowFov,
   writeSpotShadowMatrix,
   type ShadowFitCamera,
 } from "./shadow-atlas.js";
@@ -325,6 +326,7 @@ export interface PointLightSource extends PunctualLightSourceBase {
 
 /** A {@link PunctualLightSourceBase} with a cone — §68's spot light. */
 export interface SpotLightSource extends PunctualLightSourceBase {
+  readonly projector?: boolean;
   /** Authored lens for the spotlight's perspective shadow tile. */
   readonly shadowProjection?: {
     readonly focus: number;
@@ -971,6 +973,18 @@ function writePunctualLight(
         MAX_PUNCTUAL_LIGHTS,
       ).fill(null))[index] = light.iesMap;
       light.writeIesFrame(out.punctualParams, params, lightScratch);
+    } else if (light.projector) {
+      // The rectangular beam has its own projection, plus r187's SDF penumbra angle.
+      out.punctualParams[params + 1] = light.shadowProjection?.aspect ?? 1;
+      out.punctualParams[params + 2] =
+        1 /
+        Math.tan(
+          spotShadowFov(
+            light.outerConeAngle * (light.shadowProjection?.focus ?? 1),
+          ) / 2,
+        );
+      out.punctualParams[params + 3] =
+        4 + Math.acos(Math.min(cosInner, 0.99999));
     }
   }
 }
@@ -1048,7 +1062,10 @@ function collectFrom(node: Node, out: SceneLights): void {
       if (out.punctualCount < MAX_PUNCTUAL_LIGHTS) {
         writePunctualLight(node, out);
         recordShadow(node, out.punctualCount - 1);
-      } else if (node.lightType === "point" || !node.iesMap) {
+      } else if (
+        node.lightType === "point" ||
+        (!node.iesMap && !node.projector)
+      ) {
         out.clustered?.push(node as PunctualLight);
       }
     }
