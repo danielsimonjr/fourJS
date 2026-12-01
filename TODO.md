@@ -35,6 +35,11 @@ The capability table below records the **2026-11-30** review through native guid
 
 ### Verification scope
 
+- **3MF implicit functions.** Chromium compares the complete r187 operation and port records. Native tests also check namespace aliases, constants and model-part ID scoping.
+- **3DS external images.** Chromium compares decoded RGBA data for diffuse, specular, bump and opacity maps. Native tests check URL resolution, shared decodes, cancellation and cleanup.
+
+- **3D Studio.** r187 comparisons cover local mesh coordinates, transformed object placement, Phong parameters, map bindings and wire indices. Chromium checks opacity and wireframe coverage.
+- **NRRD segmentation.** All segmentation display pixels on three orthogonal planes have r187 comparisons. Independent tests check per-pixel physical placement, oblique scan directions and asynchronous load options.
 - **3MF extension hooks.** Browser differentials check namespace dispatch on two instances sharing a mesh and every tessellated lattice vertex for butt, sphere and hemisphere caps, plus RGBA pixels and sampler settings for embedded PNG and JPEG images.
 - **TIFF samples.** Checked float32 grayscale, RGB and four-bit ThunderScan against r187 and decoded predicted and planar-alpha fixtures from libtiff.
 - **VRML scene nodes.** An r187 differential fixture checks camera projection, WorldInfo, nested groups, shared background meshes and each indexed gradient vertex. A WebGL comparison checks that opaque foreground geometry covers a background declared later in the document.

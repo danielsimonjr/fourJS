@@ -8,6 +8,19 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-01 — model resource loading
+
+- Retain implicit-function definitions, ordered expressions, constants and typed graph ports per model part alongside the printable triangle mesh.
+- Fetch external 3DS material images relative to the document or resource directory and apply them to all four native Phong texture slots.
+
+### 2026-12-01 — 3D Studio scene materials and mesh frames
+
+- Draw native Phong, wireframe and textured 3DS materials, including opacity and bump slots. Named mesh groups preserve authored pivots and local geometry. 3DS scenes now expose node materials in place of physically based approximations.
+
+### 2026-12-01 — NRRD volume display
+
+- Parse in-memory scalar volumes, retain header fields and application metadata, select file-axis presentation for segmentation labels, and render intensity slices using the full volume’s display window.
+
 ### 2026-12-01 — 3MF mesh extensions and beam lattices
 
 - Register handlers for model namespaces and apply them to shared mesh geometry before build instantiation. Render tapered beam lattices with butt and rounded ends and shared joint balls. Read an in-memory archive through the same bounded parser used for response bodies. A textured build bridge decodes embedded PNG and JPEG parts and applies their sampler settings.

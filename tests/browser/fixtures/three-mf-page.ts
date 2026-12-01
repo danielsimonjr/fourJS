@@ -1,4 +1,8 @@
-import { AssetManager, createThreeMfLoader } from "@fourjs/assets";
+import {
+  AssetManager,
+  createThreeMfLoader,
+  type ThreeMfFunctionElement,
+} from "@fourjs/assets";
 import { instantiateTexturedThreeMf, instantiateThreeMf } from "fourJS";
 import { RenderTarget, Texture as NativeTexture } from "@fourjs/render";
 import { ThreeMFLoader } from "three/examples/jsm/loaders/3MFLoader.js";
@@ -413,3 +417,59 @@ declare global {
   }
 }
 window.fourThreeMfTextures = textureParameters;
+
+async function implicitGraphs(encoded: string) {
+  const data = Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0)),
+    build = await createThreeMfLoader().parse(data);
+  let reference: unknown;
+  const warn = console.warn;
+  try {
+    console.warn = (message: unknown, value: unknown) => {
+      if (typeof message === "string" && message.includes("Implicit Functions"))
+        reference = value;
+    };
+    new ThreeMFLoader().parse(data.buffer);
+  } finally {
+    console.warn = warn;
+  }
+  const ports = (group: ThreeMfFunctionElement) =>
+    Object.fromEntries(
+      group.children.map((p) => [
+        p.attributes.identifier,
+        { type: p.name, ...p.attributes },
+      ]),
+    );
+  const native = Object.fromEntries(
+    build.implicitFunctions!.map((f) => {
+      const ops = Object.fromEntries(
+        f.declaration.children.map((n) => {
+          if (n.name === "in" || n.name === "out")
+            return [n.name === "in" ? "inputs" : "outputs", ports(n)];
+          return [
+            n.attributes.identifier,
+            {
+              op: n.name,
+              identifier: n.attributes.identifier,
+              ...Object.fromEntries(n.children.map((g) => [g.name, ports(g)])),
+            },
+          ];
+        }),
+      );
+      return [
+        f.source.id,
+        {
+          id: String(f.source.id),
+          displayname: f.declaration.attributes.displayname,
+          operations: ops,
+        },
+      ];
+    }),
+  );
+  return { reference, native, meshCount: build.instances.length };
+}
+declare global {
+  interface Window {
+    fourThreeMfImplicit: typeof implicitGraphs;
+  }
+}
+window.fourThreeMfImplicit = implicitGraphs;
