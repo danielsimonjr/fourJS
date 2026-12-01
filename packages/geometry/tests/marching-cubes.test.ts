@@ -5,7 +5,7 @@ import {
 } from "three";
 import { MarchingCubes } from "three/addons/objects/MarchingCubes.js";
 import { expect, it } from "vitest";
-import { MarchingCubesField } from "../src/index.js";
+import { MarchingCubesField, BufferGeometry } from "../src/index.js";
 
 function reference(n: number, limit: number) {
   return new MarchingCubes(n, new MeshBasicMaterial(), false, false, limit);
@@ -276,4 +276,112 @@ it("keeps scalar-only storage small and rejects invalid color changes atomically
   }
   field.palette![0] = NaN;
   expect(() => field.extract()).toThrow(/palette/);
+});
+
+it("refreshes a fixed mesh across growth, removal and isolated cell edits like r187", () => {
+  const n = 12,
+    limit = 600,
+    capacity = 3 * limit;
+  const field = new MarchingCubesField(n, { colors: true });
+  const material = new MeshBasicMaterial(),
+    ref = new MarchingCubes(n, material, true, true, limit);
+  const positions = new Float32Array(capacity * 3),
+    normals = new Float32Array(capacity * 3);
+  const uvs = new Float32Array(capacity * 2),
+    colors = new Float32Array(capacity * 4);
+  const target = new BufferGeometry({ positions, normals, uvs, colors });
+  ref.isolation = 0.45;
+  try {
+    const counts = [];
+    for (const count of [1, 3, 2, 0]) {
+      field.reset();
+      ref.reset();
+      for (let i = 0; i < count; i++) {
+        const x = 3 + i * 2,
+          y = 4 + i,
+          z = 5;
+        field.setCell(x, y, z, 1 + i / 7);
+        ref.setCell(x, y, z, 1 + i / 7);
+        expect(field.getCell(x, y, z)).toBe(ref.getCell(x, y, z));
+        field.palette!.set([0.3 * i, 0.8, 0.25], 3 * (x + n * (y + n * z)));
+        ref.palette.set([0.3 * i, 0.8, 0.25], 3 * (x + n * (y + n * z)));
+      }
+      ref.update();
+      const version = target.version;
+      expect(field.extractInto(target, ref.isolation)).toBe(target);
+      expect(target.version).toBe(version + 1);
+      expect(target.drawRange.count).toBe(ref.count);
+      expect(target.positions).toBe(positions);
+      expect(target.normals).toBe(normals);
+      expect(target.colors).toBe(colors);
+      expect(target.uvs).toBe(uvs);
+      counts.push(ref.count);
+      const rgb = ref.geometry.getAttribute("color"),
+        uv = ref.geometry.getAttribute("uv");
+      for (let i = 0; i < ref.count; i++) {
+        for (let j = 0; j < 3; j++) {
+          expect(positions[3 * i + j]).toBeCloseTo(
+            ref.positionArray[3 * i + j],
+            6,
+          );
+          expect(colors[4 * i + j]).toBeCloseTo(rgb.array[3 * i + j], 6);
+        }
+        expect(uvs[2 * i]).toBeCloseTo(uv.getX(i), 6);
+        expect(uvs[2 * i + 1]).toBeCloseTo(uv.getY(i), 6);
+      }
+    }
+    expect(counts[0]).toBeGreaterThan(0);
+    expect(counts[1]).toBeGreaterThan(counts[2]);
+    expect(counts[2]).toBeGreaterThan(counts[0]);
+    expect(counts[3]).toBe(0);
+    field.setCell(4, 4, 4, 1);
+    field.extractInto(target, ref.isolation, { flatShading: true });
+    const retained = positions.slice(),
+      v = target.version,
+      drawCount = target.drawRange.count;
+    field.palette![0] = NaN;
+    expect(() => field.extractInto(target, ref.isolation)).toThrow(/palette/);
+    expect(target.positions).toEqual(retained);
+    expect(target.version).toBe(v);
+    expect(target.drawRange.count).toBe(drawCount);
+  } finally {
+    target.dispose();
+    ref.geometry.dispose();
+    material.dispose();
+  }
+});
+
+it("rejects out-of-range cell edits and preserves an undersized target", () => {
+  const f = new MarchingCubesField(7);
+  f.setCell(3, 3, 3, 1);
+  for (const index of [-1, 7, 0.5, NaN]) {
+    expect(() => f.setCell(index, 0, 0, 1)).toThrow();
+    expect(() => f.getCell(0, index, 0)).toThrow();
+    expect(() => f.getCell(0, 0, index)).toThrow();
+  }
+  expect(() => f.setCell(3, 3, 3, 1e100)).toThrow();
+  expect(f.getCell(3, 3, 3)).toBe(1);
+  const small = new BufferGeometry({
+    positions: new Float32Array(9).fill(0.25),
+    normals: new Float32Array(9),
+  });
+  const version = small.version;
+  expect(() => f.extractInto(small, 0.5)).toThrow(/triangle budget/);
+  expect(small.positions).toEqual(new Float32Array(9).fill(0.25));
+  expect(small.version).toBe(version);
+  small.dispose();
+  expect(() => f.extractInto(small)).toThrow(/live/);
+});
+
+it("normalizes finite extreme field gradients before narrowing flat normals to float32", () => {
+  const f = new MarchingCubesField(7);
+  f.sample((x) => (x < 0 ? 3e38 : -3e38));
+  const geometry = f.extract(0, 100, { flatShading: true });
+  try {
+    expect(geometry.vertexCount).toBeGreaterThan(0);
+    expect(geometry.normals!.every(Number.isFinite)).toBe(true);
+    expect(geometry.normals!.slice(0, 3)).toEqual(Float32Array.of(1, 0, 0));
+  } finally {
+    geometry.dispose();
+  }
 });

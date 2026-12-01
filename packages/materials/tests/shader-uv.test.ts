@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import {
   ShaderGraphBuilder,
+  depthSafeShaderUv,
   interleavedGradientNoise,
   vogelDiskSample,
   rotateShaderUv,
@@ -57,6 +58,41 @@ it("builds dynamic noise and disk offsets for screen-space samples", () => {
   );
   expect(b.typeOf(noise)).toBe("float");
   expect(b.typeOf(offset)).toBe("vec2");
+});
+
+it("uses raster depth by default and validates both depths and sampling coordinates", () => {
+  const b = new ShaderGraphBuilder("surface");
+  const uv = b.uv(),
+    refractedUv = uv.add([0.125, 0]);
+  const inputs = {
+    screenUv: uv,
+    refractedUv,
+    sampleDepth: (coord: typeof uv) =>
+      b.sampler("depthImage", coord).swizzle("x"),
+  };
+  b.output.color = b.vec4(depthSafeShaderUv(b, inputs), 0, 1);
+  expect(b.graph().nodes).toContainEqual({ kind: "fragmentDepth" });
+  expect(
+    b.typeOf(
+      depthSafeShaderUv(b, {
+        ...inputs,
+        reversedDepth: true,
+        surfaceDepth: 0.5,
+      }),
+    ),
+  ).toBe("vec2");
+  expect(() =>
+    depthSafeShaderUv(b, { ...inputs, screenUv: b.constant(0) }),
+  ).toThrow(/coordinates/);
+  expect(() =>
+    depthSafeShaderUv(b, { ...inputs, refractedUv: b.constant(0) }),
+  ).toThrow(/coordinates/);
+  expect(() => depthSafeShaderUv(b, { ...inputs, surfaceDepth: uv })).toThrow(
+    /scalar depths/,
+  );
+  expect(() =>
+    depthSafeShaderUv(b, { ...inputs, sampleDepth: () => uv }),
+  ).toThrow(/scalar depths/);
 });
 
 it("restores coordinate overrides after nested builders and errors", () => {

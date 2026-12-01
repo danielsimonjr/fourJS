@@ -196,3 +196,5 @@ Set `defaultScene` to the index a viewer should open, or use `null` to
 preserve a document with no declared default.
 
 Use `parseCubeLut` and `parse3dlLut` for decoded text with a configurable decoded byte limit. `parseImageLut` accepts horizontal or vertical strips of RGBA8 pixels. [r187 LUT comparisons](../../packages/assets/tests/lut-parse.test.mjs)
+
+`createDdsBlockLoader` and `createKtx1BlockLoader` retain compressed mip payloads for native texture upload. The DDS comparison covers signed and unsigned BC6H, BC1/2/3 and ETC1, including per-face and complete cubemap output. The KTX comparison covers the GL formats registered by the native BC, ETC2/EAC and ASTC families, with explicit transfer functions and rectangular block footprints. [DDS comparisons](../../packages/assets/tests/dds-blocks.test.mjs) · [KTX comparisons](../../packages/assets/tests/ktx1.test.ts)

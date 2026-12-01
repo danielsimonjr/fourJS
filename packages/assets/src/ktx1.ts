@@ -1,3 +1,13 @@
+import {
+  textureBlockLayouts,
+  type TextureBlockFormat,
+  type TextureBlockLayout,
+} from "@fourjs/core";
+import {
+  blockTextureFileLoader,
+  type BlockTextureAsset,
+  type BlockTextureFileOptions,
+} from "./legacy-block-loader.js";
 import { decodeLegacySurface } from "./legacy-texture-surface.js";
 import { createTextureLoader, type TextureLoaderOptions } from "./texture.js";
 
@@ -25,7 +35,31 @@ const blocks = new Map([
 ]);
 const aligned = (n: number) => 4 * Math.ceil(n / 4);
 
-function surface(encoded: ArrayBuffer, face: number, level: number) {
+function blockFormat(
+  internal: number,
+):
+  | { name: TextureBlockFormat; layout: TextureBlockLayout; srgb: boolean }
+  | undefined {
+  // ETC1 RGB blocks are valid ETC2 RGB blocks.
+  const gl = internal === 0x8d64 ? 0x9274 : internal;
+  for (const name of Object.keys(textureBlockLayouts) as TextureBlockFormat[]) {
+    const layout = textureBlockLayouts[name]!;
+    if (gl === layout[3] || (layout[4] && gl === layout[4]))
+      return { name, layout, srgb: gl === layout[4] };
+  }
+}
+
+function surface(
+  encoded: ArrayBuffer,
+  face: number,
+  level: number,
+  onMip?: (
+    level: number,
+    faces: number,
+    start: number,
+    imageSize: number,
+  ) => void,
+) {
   const bytes = new Uint8Array(encoded),
     dv = new DataView(encoded);
   if (bytes.length < 64 || identifier.some((v, i) => bytes[i] !== v))
@@ -53,7 +87,18 @@ function surface(encoded: ArrayBuffer, face: number, level: number) {
     levels > 1 + Math.floor(Math.log2(Math.max(w, h)))
   )
     throw new RangeError("Unsupported KTX dimensions, face or mip level.");
-  const format = type === 0 && glFormat === 0 ? blocks.get(internal) : "rgb";
+  const compressed = type === 0 && glFormat === 0;
+  const gpuFormat = onMip && compressed ? blockFormat(internal) : undefined;
+  if (
+    onMip &&
+    (!gpuFormat ||
+      w % gpuFormat.layout[2] ||
+      h % (gpuFormat.layout[7] ?? gpuFormat.layout[2]))
+  )
+    throw new RangeError(
+      "Unsupported KTX native block format or misaligned dimensions.",
+    );
+  const format = gpuFormat?.name ?? (compressed ? blocks.get(internal) : "rgb");
   const raw = format === "rgb",
     alpha = raw
       ? glFormat === 0x1908 || glFormat === 0x80e1
@@ -66,7 +111,10 @@ function surface(encoded: ArrayBuffer, face: number, level: number) {
   )
     throw new RangeError("Unsupported KTX texel format.");
   const pixelBytes = alpha ? 4 : 3,
-    blockBytes = format === "DXT1" || format === "ETC1" ? 8 : 16,
+    blockBytes =
+      gpuFormat?.layout[1] ?? (format === "DXT1" || format === "ETC1" ? 8 : 16),
+    blockWidth = gpuFormat?.layout[2] ?? 4,
+    blockHeight = gpuFormat?.layout[7] ?? blockWidth,
     metaEnd = 64 + word(60);
   if (metaEnd > bytes.length || metaEnd % 4)
     throw new RangeError("Invalid KTX metadata length.");
@@ -84,7 +132,9 @@ function surface(encoded: ArrayBuffer, face: number, level: number) {
     if (nul <= 0) throw new RangeError("Invalid KTX metadata key.");
     if (
       nul === 14 &&
-      decoder.decode(entry.subarray(0, nul)) === "KTXOrientation"
+      ["KTXorientation", "KTXOrientation"].includes(
+        decoder.decode(entry.subarray(0, nul)),
+      )
     ) {
       if (size > 80) throw new RangeError("Invalid KTX orientation.");
       const orient = decoder
@@ -106,12 +156,15 @@ function surface(encoded: ArrayBuffer, face: number, level: number) {
       throw new RangeError("Truncated KTX mip header.");
     const size = word(cursor);
     cursor += 4;
-    const pitch = raw ? aligned(w * pixelBytes) : Math.ceil(w / 4) * blockBytes;
+    const pitch = raw
+      ? aligned(w * pixelBytes)
+      : Math.ceil(w / blockWidth) * blockBytes;
     if (
-      size !== pitch * (raw ? h : Math.ceil(h / 4)) ||
+      size !== pitch * (raw ? h : Math.ceil(h / blockHeight)) ||
       cursor + aligned(size) * faces > bytes.length
     )
       throw new RangeError("Invalid KTX mip data.");
+    onMip?.(m, faces, cursor, size);
     if (m === level) {
       width = w;
       height = h;
@@ -134,6 +187,8 @@ function surface(encoded: ArrayBuffer, face: number, level: number) {
     alpha,
     flipX,
     flipY,
+    faces,
+    gpuFormat,
   };
 }
 
@@ -169,4 +224,52 @@ export function createKtx1TextureLoader(options: Ktx1TextureOptions = {}) {
       return result;
     },
   });
+}
+
+/** Native KTX1 block levels and a UV transform for sampling the original file orientation. */
+export interface Ktx1BlockAsset extends BlockTextureAsset {
+  readonly uvTransform: {
+    readonly repeat: readonly [number, number];
+    readonly offset: readonly [number, number];
+  };
+}
+
+/** Reads a KTX 1.1 native GPU format and preserves the original mip block payloads. */
+export function createKtx1BlockLoader(options: BlockTextureFileOptions = {}) {
+  return blockTextureFileLoader<Ktx1BlockAsset>(
+    "ktx1-block",
+    options,
+    (encoded, face, mipmaps) => {
+      const levels: Uint8Array[] = [];
+      const layout = surface(
+        encoded,
+        face ?? 0,
+        0,
+        (mip, faces, start, size) => {
+          if (mip === 0 || mipmaps)
+            levels.push(
+              new Uint8Array(
+                encoded,
+                start + (face ?? 0) * size,
+                size * (face === undefined ? faces : 1),
+              ),
+            );
+        },
+      );
+      const format = layout.gpuFormat!;
+      // KTX rows default to downwards; the native UV origin is at the bottom.
+      return {
+        width: layout.width,
+        height: layout.height,
+        dimension: layout.faces === 6 && face === undefined ? "cube" : "2d",
+        levels,
+        format: format.name,
+        colorSpace: format.srgb ? "srgb" : "linear",
+        uvTransform: {
+          repeat: [layout.flipX ? -1 : 1, layout.flipY ? 1 : -1],
+          offset: [layout.flipX ? 1 : 0, layout.flipY ? 0 : 1],
+        },
+      };
+    },
+  );
 }

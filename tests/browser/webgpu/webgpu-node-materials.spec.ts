@@ -544,6 +544,7 @@ test.describe("§60 node materials on a real WebGPU adapter (WP-R1.9)", () => {
     "helpers",
     "branches",
     "assignment",
+    "components",
     "halftone-loop",
     "triangle-loop",
     "ssr-exits",
@@ -634,8 +635,8 @@ ${body}`,
           }`,
         );
       }
-      const compile = (script: string) =>
-        execFileSync(process.execPath, [file(script), input], {
+      const compile = (script: string, source = input) =>
+        execFileSync(process.execPath, [file(script), source], {
           encoding: "utf8",
         });
       const graph = JSON.parse(
@@ -643,7 +644,12 @@ ${body}`,
       ) as ShaderGraph;
       const withTexture = fixture === "sampler" || fixture.endsWith("-loop");
       const native = emitShaderGraphWgsl(graph, ["image", "tDiffuse"]).code;
-      const reference = compile("../fixtures/reference-glsl-wgsl.mjs");
+      const reference = compile(
+        "../fixtures/reference-glsl-wgsl.mjs",
+        fixture === "components"
+          ? file("../fixtures/transpiler-components-reference.glsl")
+          : input,
+      );
       // Keep vertex coordinates and attachment state identical for both fragment functions.
       const oracle =
         native.slice(
