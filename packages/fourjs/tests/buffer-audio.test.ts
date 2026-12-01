@@ -217,3 +217,55 @@ it("retains the remaining buffer seconds across pitch, loop changes and pause", 
   player.play();
   expect(voices[4].start).toHaveBeenCalledWith(0, 0);
 });
+
+it("clones authored clip settings independently of a progressing or paused voice", () => {
+  const { ctx, voices, output } = fixture();
+  const player = new AudioBufferPlayer(ctx, { duration: 10 }, output, {
+    offset: 1,
+    duration: 5,
+  });
+  player.playbackRate = 2;
+  player.detune = 1200;
+  player.setLoop(true, 1, 8);
+  player.play();
+  ctx.currentTime = 0.5;
+  expect(player.position).toBe(3);
+  const alternateOutput = {};
+  const copy = player.clone(alternateOutput);
+  expect(copy.position).toBe(1);
+  expect(copy.playing).toBe(false);
+  copy.play();
+  expect(voices[1].buffer).toBe(voices[0].buffer);
+  expect(voices[1].connect).toHaveBeenCalledWith(alternateOutput);
+  expect(voices[1].start).toHaveBeenCalledWith(0, 1, 5);
+  expect(voices[1].playbackRate.value).toBe(4);
+  expect([voices[1].loop, voices[1].loopStart, voices[1].loopEnd]).toEqual([
+    true,
+    1,
+    8,
+  ]);
+  copy.playbackRate = 1;
+  copy.stop();
+  expect(copy.position).toBe(1);
+  expect(player.playing).toBe(true);
+  player.pause();
+  const pausedCopy = player.clone();
+  pausedCopy.play();
+  expect(voices[2].start).toHaveBeenCalledWith(0, 1, 5);
+  expect(voices[2].connect).toHaveBeenCalledWith(output);
+  player.play();
+  expect(voices[3].start).toHaveBeenCalledWith(0, 3, 3);
+  voices[3].ended!();
+  expect(player.position).toBe(1);
+  player.play();
+  expect(voices[4].start).toHaveBeenCalledWith(0, 1, 5);
+  for (const clip of [
+    { offset: 11 },
+    { offset: NaN },
+    { duration: -1 },
+    { duration: Infinity },
+  ])
+    expect(
+      () => new AudioBufferPlayer(ctx, { duration: 10 }, output, clip),
+    ).toThrow(RangeError);
+});
