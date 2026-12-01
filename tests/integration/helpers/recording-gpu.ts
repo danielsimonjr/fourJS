@@ -279,6 +279,9 @@ export function createRecordingGpu(
     dispatchWorkgroups: (x, y, z): void => {
       record("computePass.dispatchWorkgroups", x, y, z);
     },
+    dispatchWorkgroupsIndirect: (buffer, byteOffset): void => {
+      record("computePass.dispatchWorkgroupsIndirect", buffer, byteOffset);
+    },
     end: (): void => {
       record("computePass.end");
     },

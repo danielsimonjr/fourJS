@@ -323,7 +323,7 @@ export abstract class Node
   /**
    * Which §46 layers this node belongs to, as a bit mask (R-38, 2026-08-08).
    *
-   * Defaults to {@link DEFAULT_LAYER_MASK} — the layer named `"default"`, and
+   * Defaults to {@link @fourjs/scene!DEFAULT_LAYER_MASK | DEFAULT_LAYER_MASK} — the layer named `"default"`, and
    * nothing else — so a scene that never mentions layers is seen by every
    * camera and every viewport, whose own masks default to `ALL_LAYERS`.
    *
@@ -340,7 +340,7 @@ export abstract class Node
    *
    * A plain field, like `visible` and `tags`, rather than a validated accessor:
    * the render list reads it once per node per frame, and §85's checks are made
-   * where a mask is *built* ({@link layerMask}) and where one is *accepted* from
+   * where a mask is *built* ({@link @fourjs/scene!layerMask | layerMask}) and where one is *accepted* from
    * an author (`assertLayerMask`), not on every read of a hot field.
    *
    * Not to be confused with `Renderable.renderLayer` (§49), which is §66's sort
