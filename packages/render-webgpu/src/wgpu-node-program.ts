@@ -1,5 +1,8 @@
 import {
   isShaderComparison,
+  isShaderIntegerType,
+  shaderIntegerLiteral,
+  shaderPackingExpression,
   resolveNodeEnvironment,
   writeEffectViewport,
 } from "@fourjs/render";
@@ -290,6 +293,10 @@ export interface EmittedWgslNodeShader {
 
 /** The WGSL spelling of each IR value type. */
 const WGSL_TYPES: Readonly<Record<ShaderValueType, string>> = {
+  int: "i32",
+  uint: "u32",
+  ivec4: "vec4i",
+  uvec4: "vec4u",
   float: "f32",
   vec2: "vec2<f32>",
   vec3: "vec3<f32>",
@@ -301,6 +308,10 @@ const WGSL_TYPES: Readonly<Record<ShaderValueType, string>> = {
 
 /** `vec4` lanes each uniform type occupies — the all-`vec4` transport rule. */
 const UNIFORM_SLOT_COUNTS: Readonly<Record<ShaderValueType, number>> = {
+  int: 1,
+  uint: 1,
+  ivec4: 1,
+  uvec4: 1,
   float: 1,
   vec2: 1,
   vec3: 1,
@@ -519,6 +530,8 @@ function nodeExpression(
 ): string {
   switch (node.kind) {
     case "constant":
+      if (isShaderIntegerType(node.type))
+        return shaderIntegerLiteral(node.type, node.value, true);
       return node.value.length === 1
         ? wgslNumber(node.value[0])
         : `${WGSL_TYPES[node.type]}(${node.value.map(wgslNumber).join(", ")})`;
@@ -614,6 +627,8 @@ function nodeExpression(
       return `n${String(node.source)}.${node.pattern}`;
     case "unary": {
       const source = `n${String(node.source)}`;
+      const packed = shaderPackingExpression(node.op, source, true);
+      if (packed !== undefined) return packed;
       if (node.op === "negate") {
         return `(-${source})`;
       }
@@ -631,6 +646,13 @@ function nodeExpression(
       return `${node.op}(${source})`;
     }
     case "binary": {
+      if (node.op === "dot4I8Packed" || node.op === "dot4U8Packed")
+        return shaderPackingExpression(
+          node.op,
+          `n${node.left}`,
+          true,
+          `n${node.right}`,
+        )!;
       if (isShaderComparison(node.op))
         return `select(0.0, 1.0, n${String(node.left)} ${node.op} n${String(node.right)})`;
       const operator = BINARY_OPERATORS[node.op];

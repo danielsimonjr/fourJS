@@ -1,5 +1,8 @@
 import {
   isShaderComparison,
+  isShaderIntegerType,
+  shaderIntegerLiteral,
+  shaderPackingExpression,
   resolveNodeEnvironment,
   writeEffectViewport,
   type EffectDestinationRect,
@@ -267,6 +270,8 @@ function nodeExpression(
 ): string {
   switch (node.kind) {
     case "constant":
+      if (isShaderIntegerType(node.type))
+        return shaderIntegerLiteral(node.type, node.value, false);
       return node.value.length === 1
         ? glslNumber(node.value[0])
         : `${node.type}(${node.value.map(glslNumber).join(", ")})`;
@@ -326,6 +331,8 @@ function nodeExpression(
       return `n${String(node.source)}.${node.pattern}`;
     case "unary": {
       const source = `n${String(node.source)}`;
+      const packed = shaderPackingExpression(node.op, source, false);
+      if (packed !== undefined) return packed;
       if (node.op === "negate") {
         return `(-${source})`;
       }
@@ -339,6 +346,13 @@ function nodeExpression(
       return `${node.op}(${source})`;
     }
     case "binary": {
+      if (node.op === "dot4I8Packed" || node.op === "dot4U8Packed")
+        return shaderPackingExpression(
+          node.op,
+          `n${node.left}`,
+          false,
+          `n${node.right}`,
+        )!;
       if (isShaderComparison(node.op))
         return `(n${String(node.left)} ${node.op} n${String(node.right)} ? 1.0 : 0.0)`;
       const operator = BINARY_OPERATORS[node.op];
@@ -539,6 +553,12 @@ export function emitShaderGraphGlsl(
       (analysis.colorReachable[index] || analysis.offsetReachable[index]),
   );
   const textures = analysis.reflection.textures.map((record) => record.name);
+  const fragmentHeader =
+    "#version 300 es\nprecision highp float;\n" +
+    (analysis.nodeTypes.some(isShaderIntegerType)
+      ? "precision highp int;\n"
+      : "") +
+    "\n";
 
   if (graph.domain === "screen") {
     const usesViewport = graph.nodes.some(
@@ -554,7 +574,7 @@ export function emitShaderGraphGlsl(
         ? "in vec2 v_uv;\n"
         : "";
     const fragment =
-      "#version 300 es\nprecision highp float;\n\n" +
+      fragmentHeader +
       varyingLine +
       (usesViewport ? "uniform vec4 passViewport;\n" : "") +
       (usesScreenSize ? "uniform vec4 destinationSize;\n" : "") +
@@ -695,7 +715,7 @@ export function emitShaderGraphGlsl(
     )}, 1.0);\n}\n`;
   }
 
-  let fragment = "#version 300 es\nprecision highp float;\n\n";
+  let fragment = fragmentHeader;
   for (const id of analysis.varyingSources)
     fragment += `in ${analysis.nodeTypes[id]} v_value${id};\n`;
   for (const name of fragmentAttributes) {
