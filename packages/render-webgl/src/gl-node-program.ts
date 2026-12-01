@@ -450,8 +450,34 @@ function emitLocals(
     if (!reachable[index]) {
       continue;
     }
+    const node = graph.nodes[index];
+    if (
+      node.kind === "unary" &&
+      (node.op === "countLeadingZeros" ||
+        node.op === "countTrailingZeros" ||
+        node.op === "countOneBits")
+    ) {
+      const type = analysis.nodeTypes[index];
+      const unsigned = type === "int" ? "uint" : type.replace(/^i/, "u");
+      const v = "bits" + String(index);
+      out += `  ${unsigned} ${v} = ${unsigned}(n${node.source});\n`;
+      if (node.op === "countLeadingZeros") {
+        // Propagate the highest set bit downwards and count its complement.
+        for (const shift of [1, 2, 4, 8, 16])
+          out += `  ${v} |= ${v} >> ${shift}u;\n`;
+        out += `  ${v} = ~${v};\n`;
+      } else if (node.op === "countTrailingZeros") {
+        // The mask below the lowest set bit is all ones for a zero input.
+        out += `  ${v} = (${v} & (0u - ${v})) - 1u;\n`;
+      }
+      // Parallel population count, using only GLSL ES 3.00 integer operations.
+      out += `  ${v} -= (${v} >> 1u) & 0x55555555u;\n`;
+      out += `  ${v} = (${v} & 0x33333333u) + ((${v} >> 2u) & 0x33333333u);\n`;
+      out += `  ${type} n${index} = ${type}((((${v} + (${v} >> 4u)) & 0x0f0f0f0fu) * 0x01010101u) >> 24u);\n`;
+      continue;
+    }
     const expression = nodeExpression(
-      graph.nodes[index],
+      node,
       stage,
       graph.uniformTransport === "std140",
       analysis.nodeTypes,
