@@ -332,7 +332,11 @@ export class MapControls {
   }
   #wheel = (event: Event) => {
     if (!this.enabled || !this.enableZoom || this.#pointers.size) return;
-    const e = event as WheelEvent;
+    const e = event as Event &
+      Pick<Pointer, "clientX" | "clientY" | "ctrlKey"> & {
+        deltaMode: number;
+        deltaY: number;
+      };
     event.preventDefault();
     const units = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 100 : 1;
     this.#zoom(
