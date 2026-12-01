@@ -59,6 +59,12 @@ import {
   spritesheetUV,
   equirectUV,
   equirectDirection,
+  sinh,
+  cosh,
+  tanh,
+  asinh,
+  acosh,
+  atanh,
   parabola,
   gain,
   pcurve,
@@ -101,6 +107,8 @@ async function probe(
     | "range"
     | "packing"
     | "waves"
+    | "hyperbolic"
+    | "inverse-hyperbolic"
     | "curves"
     | "distort"
     | "atlas"
@@ -279,6 +287,17 @@ async function probe(
       const dir = equirectDirection(coord);
       mat.fragmentNode = vec4(equirectUV(dir), dir.xy.mul(0.5).add(0.5));
     }
+  }
+  if (
+    runtimeSelect === "hyperbolic" ||
+    runtimeSelect === "inverse-hyperbolic"
+  ) {
+    const x = uv().x.sub(0.5).add(gate.mul(0.125));
+    const values =
+      runtimeSelect === "hyperbolic"
+        ? vec3(sinh(x), cosh(x).sub(1), tanh(x))
+        : vec3(asinh(x), acosh(x.add(2)), atanh(x));
+    mat.fragmentNode = vec4(values.mul(0.25).add(0.5), 1);
   }
   if (runtimeSelect === "curves") {
     const x = uv().x.sub(0.125),
@@ -519,6 +538,29 @@ async function probe(
             dir.swizzle("xy").multiply(0.5).add(0.5),
           );
         }
+      }
+      if (
+        runtimeSelect === "hyperbolic" ||
+        runtimeSelect === "inverse-hyperbolic"
+      ) {
+        const x = b
+          .uv()
+          .swizzle("x")
+          .subtract(0.5)
+          .add(b.uniform("gate", "float").multiply(0.125));
+        const values =
+          runtimeSelect === "hyperbolic"
+            ? b.vec3(
+                b.unary("sinh", x),
+                b.unary("cosh", x).subtract(1),
+                b.unary("tanh", x),
+              )
+            : b.vec3(
+                b.unary("asinh", x),
+                b.unary("acosh", x.add(2)),
+                b.unary("atanh", x),
+              );
+        b.output.color = b.vec4(values.multiply(0.25).add(0.5), 1);
       }
       if (runtimeSelect === "curves") {
         const x = b.uv().swizzle("x").subtract(0.125),
