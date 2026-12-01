@@ -47,7 +47,7 @@ export class AudioBufferPlayer<B extends TimedBuffer, D> {
 
   constructor(
     private readonly context: BufferPlaybackContext<B, NoInfer<D>>,
-    private readonly buffer: B,
+    private buffer: B,
     private readonly destination: D,
     clip: { readonly offset?: number; readonly duration?: number } = {},
   ) {
@@ -65,6 +65,26 @@ export class AudioBufferPlayer<B extends TimedBuffer, D> {
     this.clipDuration = clip.duration;
     this.remaining = clip.duration ?? Infinity;
     this.end = buffer.duration;
+  }
+
+  /** Replaces the decoded buffer and resets transport to the authored clip. Pass true to start the replacement immediately. */
+  setBuffer(buffer: B, autoplay = false): this {
+    if (!Number.isFinite(buffer.duration) || buffer.duration <= 0)
+      throw new RangeError("An audio buffer needs a positive finite duration.");
+    const end = this.end === this.buffer.duration ? buffer.duration : this.end;
+    if (
+      this.clipOffset > buffer.duration ||
+      this.start >= end ||
+      end > buffer.duration
+    )
+      throw new RangeError(
+        "The replacement buffer cannot contain the authored clip offset and loop interval.",
+      );
+    this.stop();
+    this.buffer = buffer;
+    this.end = end;
+    if (autoplay) this.play();
+    return this;
   }
 
   /** Creates an idle player sharing the decoded buffer. Copies the authored clip, pitch and loop settings. Each clone owns its voice and playhead. */

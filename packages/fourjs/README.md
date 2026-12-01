@@ -302,7 +302,7 @@ buffer seconds and follows `playbackRate` changes. `setLoop(true, start, end)`
 plays the intro and repeats the specified interval. An explicit offset passed
 to `play(offset)` starts a stopped or paused player at that position. `stop()`
 disconnects the player's source and returns the playhead to the authored offset, which defaults to zero.
-Pass `{ offset, duration }` as the fourth constructor argument to define a reusable clip in buffer seconds. Call `player.clone(destination?)` for another idle voice sharing the decoded buffer, clip, pitch and loop settings. Clones may play simultaneously and stop independently.
+Pass `{ offset, duration }` as the fourth constructor argument to define a reusable clip in buffer seconds. Call `player.clone(destination?)` for another idle voice sharing the decoded buffer, clip, pitch and loop settings. Clones may play simultaneously and stop independently. Call `player.setBuffer(buffer, true)` to stop the current voice and immediately play a replacement. Omit the second argument to leave the player idle.
 Assign `player.onEnded` to run a callback after natural completion or a scheduled stop. The callback can start the next playback immediately.
 
 Route the player through an `AnalyserNode` and pass that node to
