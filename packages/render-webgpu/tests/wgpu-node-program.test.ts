@@ -554,6 +554,48 @@ afterEach(() => {
 // ---------------------------------------------------------------------------
 
 describe("emitShaderGraphWgsl — §33-deterministic WGSL", () => {
+  it("uses the vertex-stage eye to author clip position before WebGPU depth conversion", () => {
+    const graph: ShaderGraph = {
+      domain: "surface",
+      nodes: [
+        { kind: "light", member: "cameraPosition" },
+        { kind: "constant", type: "float", value: [1] },
+        { kind: "compose", type: "vec4", parts: [0, 1] },
+      ],
+      color: 2,
+      clipPosition: 2,
+    };
+    const vertex = emitShaderGraphWgsl(graph).code.split("@fragment")[0];
+    expect(vertex).toContain(
+      "let n0 : vec3<f32> = node.lights.cameraPosition.xyz;",
+    );
+    expect(vertex).toContain("let clip = n2;");
+    expect(vertex).toContain(
+      "vec4<f32>(clip.x, clip.y, (clip.z + clip.w) * 0.5, clip.w)",
+    );
+    expect(vertex).not.toContain("let clip = node.viewProjection");
+  });
+  it("retains exact unsigned words through signed and floating vector bitcasts", () => {
+    const { code } = emitShaderGraphWgsl({
+      domain: "screen",
+      nodes: [
+        {
+          kind: "constant",
+          type: "uvec4",
+          value: [0x80000000, 0xbf800000, 0x3f800000, 0x40000000],
+        },
+        { kind: "bitcast", type: "ivec4", source: 0 },
+        { kind: "bitcast", type: "vec4", source: 1 },
+      ],
+      color: 2,
+    });
+    expect(code).toContain(
+      "vec4u(2147483648u, 3212836864u, 1065353216u, 1073741824u)",
+    );
+    expect(code).toContain("bitcast<vec4i>(n0)");
+    expect(code).toContain("bitcast<vec4<f32>>(n1)");
+  });
+
   it("emits the adjugate inverse for each square matrix size", () => {
     for (const type of ["mat2", "mat3", "mat4"] as const) {
       const { code } = emitShaderGraphWgsl({
