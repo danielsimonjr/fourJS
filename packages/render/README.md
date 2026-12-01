@@ -397,8 +397,43 @@ Set `debug: "radiance"` or `debug: "opacity"` on a screen-space voxel gather to 
 
 Subscribe through `graph.events.on("beforeRenderPipeline", listener)` to update inputs before `graph.execute(renderer)` draws its first enabled pass. `afterRenderPipeline` runs after the last enabled pass completes successfully. Both notify once per execution and pass the renderer to listeners in registration order. The returned function unsubscribes the listener. Explicit graph subscriptions take effect from the first execution. The corresponding Three.js TSL callbacks become available as the pipeline compiles its output node.
 
+### Camera shader bindings
+
+Use `ShaderCameraBindings` to read the active camera in a surface vertex or fragment graph. Attach its `update` method to the per-viewport hook. The material can then move between perspective, orthographic and stereo views without rebinding its uniforms.
+
+```ts
+const builder = new NodeMaterialBuilder();
+const camera = new ShaderCameraBindings(builder);
+const worldPoint = builder
+  .modelMatrix()
+  .multiply(builder.vec4(builder.attribute("position"), 1));
+const viewPoint = camera.read("view").multiply(worldPoint);
+builder.output.color = builder.vec4(viewPoint.swizzle("xyz").abs(), 1);
+const material = builder.build();
+setShaderDrawHooks(material, { material: camera.update });
+```
+
+Camera bindings include `projection`, `inverseProjection`, `view`, `world`, `normal`, `position`, `near`, `far`, `index`, and `viewport`. Both projection matrices follow the active backend’s clip range, including reversed depth. The normal matrix reads the camera’s authored normal transform with an identity default. The index uses the viewport’s optional `cameraIndex` or its zero-based position within the render call. WebXR supplies the eye index even when it submits each eye separately. The viewport reports its bottom-left origin and extent in physical target pixels. Each eye in a multi-viewport stereo render has its own camera and clip planes. The browser comparison exercises both a two-eye viewport list and separate eye submissions on WebGL2 and WebGPU. Node-material scenes use the per-eye path on XR projection layers. Single-pass hardware multiview currently supports unlit draws.
+
 ### Shader draw callbacks
 
 Attach callbacks with `setShaderDrawHooks(material, hooks)` on a node material. On its first draw, the renderer calls `beforeFrame`, `beforeMaterial`, and `beforeObject`, then `frame`, `material`, and `object`. Each registered material gets its frame callbacks once per scene render call and its material callbacks once per viewport in that call. The object callbacks can set uniforms or texture bindings for the current draw. `afterObject` runs after the backend issues the draw command.
 
-Callbacks receive the renderer, scene, viewport, source object ID, and current render item. The item is pooled. Read it during the callback. Pass `null` to detach the material’s callbacks.
+Callbacks receive the renderer, scene, viewport, source object and its ID, and current render item. The item is pooled. Read it during the callback. Pass `null` to detach the material’s callbacks.
+
+Use `createShaderPropertyUpdates` as the object callback to bind live data to a shared material. Each named reader gets the draw context and can read nested application properties, node metadata, renderer settings or material properties. Uniform readers may return a number, a numeric array, or a vector or matrix with `toArray()`. Texture readers can return a texture or `null`.
+
+```ts
+setShaderDrawHooks(material, {
+  object: createShaderPropertyUpdates({
+    uniforms: {
+      worldNormal: createShaderTransformReader("normal"),
+      gain: () => settings.lighting.gain,
+      offset: ({ object }) => object?.position.x ?? 0,
+    },
+    textures: { decal: ({ objectId }) => decals.get(objectId ?? "") ?? null },
+  }),
+});
+```
+
+`createShaderTransformReader(member, source?)` binds a model transform to a uniform. An omitted source uses the submitted pose, including interpolation. An explicit scene node uses its current world transform. Vector members provide world position, view position, world scale and direction. Direction follows the positive Z basis of an ordinary object and the negative Z basis of an explicit camera. Matrix members provide world, inverse world, model-view, world normal and view normal transforms. The model-view product is evaluated in CPU precision before the uniform upload. The radius uses the drawn geometry’s base and morph vertices and the largest world-axis scale of the selected transform.

@@ -1,3 +1,16 @@
+export {
+  shaderMeshTangents,
+  type ShaderMeshTangentInputs,
+} from "./shader-mesh-tangents.js";
+export {
+  shaderMeshNormals,
+  shaderTransformNormal,
+  type ShaderMeshNormalInputs,
+} from "./shader-mesh-normals.js";
+export {
+  shaderMeshPositions,
+  type ShaderMeshPositionInputs,
+} from "./shader-mesh-positions.js";
 export const PACKAGE_NAME = "@fourjs/materials";
 
 // §81's materials / shader-node token (RFC 0002): declared here;

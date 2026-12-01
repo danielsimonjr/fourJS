@@ -59,6 +59,9 @@ export interface Viewport {
   /** The camera whose view of the scene fills this rectangle (§48). */
   camera: Camera;
 
+  /** Index into a camera or eye array when its views are submitted in separate render calls. */
+  cameraIndex?: number;
+
   /** Optional shared culling volume, for example a FrustumArray across stereo eyes. */
   cullingFrustum?: Pick<Frustum, "intersectsSphere">;
 

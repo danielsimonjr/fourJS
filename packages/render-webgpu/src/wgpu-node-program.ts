@@ -329,9 +329,15 @@ const ATTRIBUTE_ORDER: readonly ShaderAttributeName[] = [
   "uv",
   "color",
   "uv1",
+  "tangent",
   "worldTangent",
   "worldBitangent",
 ];
+
+const TANGENT_BUFFER_LAYOUT: GpuVertexBufferLayout = {
+  arrayStride: 16,
+  attributes: [{ shaderLocation: 15, offset: 0, format: "float32x4" }],
+};
 
 /**
  * The package's shader-location *names* per attribute (`wgpu-unlit.ts` /
@@ -342,14 +348,9 @@ const ATTRIBUTE_ORDER: readonly ShaderAttributeName[] = [
 const ATTRIBUTE_LAYOUTS: Readonly<
   Record<ShaderAttributeName, GpuVertexBufferLayout>
 > = {
-  worldTangent: {
-    arrayStride: 16,
-    attributes: [{ shaderLocation: 15, offset: 0, format: "float32x4" }],
-  },
-  worldBitangent: {
-    arrayStride: 16,
-    attributes: [{ shaderLocation: 15, offset: 0, format: "float32x4" }],
-  },
+  tangent: TANGENT_BUFFER_LAYOUT,
+  worldTangent: TANGENT_BUFFER_LAYOUT,
+  worldBitangent: TANGENT_BUFFER_LAYOUT,
   position: POSITION_BUFFER_LAYOUT,
   normal: NORMAL_BUFFER_LAYOUT,
   uv: UV_BUFFER_LAYOUT,
@@ -364,6 +365,7 @@ const ATTRIBUTE_LAYOUTS: Readonly<
 const ATTRIBUTE_DECLARATIONS: Readonly<Record<ShaderAttributeName, string>> = {
   position: `@location(${String(POSITION_BUFFER_LAYOUT.attributes[0].shaderLocation)}) position : vec3<f32>`,
   normal: `@location(${String(NORMAL_BUFFER_LAYOUT.attributes[0].shaderLocation)}) normal : vec3<f32>`,
+  tangent: "",
   worldTangent: "@location(15) tangent : vec4<f32>",
   worldBitangent: "",
   uv1: "@location(4) uv1 : vec2<f32>",
@@ -376,6 +378,7 @@ const VARYING_NAMES: Readonly<Record<ShaderAttributeName, string>> = {
   position: "v_position",
   normal: "v_normal",
   uv: "v_uv",
+  tangent: "v_tangent",
   worldTangent: "v_worldTangent",
   worldBitangent: "v_worldBitangent",
   uv1: "v_uv1",
@@ -387,6 +390,7 @@ const VARYING_TYPES: Readonly<Record<ShaderAttributeName, string>> = {
   position: "vec3<f32>",
   normal: "vec3<f32>",
   uv: "vec2<f32>",
+  tangent: "vec4<f32>",
   worldTangent: "vec3<f32>",
   worldBitangent: "vec3<f32>",
   uv1: "vec2<f32>",
@@ -1058,17 +1062,17 @@ fn matcapUv(position:vec3<f32>, normal:vec3<f32>, eye:vec3<f32>, inWorldSpace:bo
   }
   const tangentFrame =
     declared.has("worldTangent") || declared.has("worldBitangent");
-  if (tangentFrame) {
-    declared.add("worldTangent");
-    declared.add("normal");
-  }
+  const usesTangent = tangentFrame || declared.has("tangent");
+  if (usesTangent) declared.add("worldTangent");
+  if (tangentFrame) declared.add("normal");
   const vertexStreams = ATTRIBUTE_ORDER.filter(
-    (name) => name !== "worldBitangent" && declared.has(name),
+    (name) =>
+      name !== "tangent" && name !== "worldBitangent" && declared.has(name),
   );
 
   const customAttributes = analysis.reflection.customAttributes ?? [];
   if (
-    tangentFrame &&
+    usesTangent &&
     customAttributes.length + (declared.has("uv1") ? 1 : 0) > 11
   )
     throw new RangeError(
@@ -1408,6 +1412,11 @@ export class WgpuNodePipelineStore
     WeakMap<ShaderGraph, NodeProgramRecord | null>
   >();
   readonly #shadowGraphs = new WeakMap<ShaderGraph, NodeProgramRecord | null>();
+  // Packed WGSL names uniform lanes by index. Byte-identical modules can bind different graph names.
+  readonly #uniformsByGraph = new WeakMap<
+    ShaderGraph,
+    readonly ShaderUniformReflection[]
+  >();
   readonly #byGraph = new WeakMap<ShaderGraph, NodeProgramRecord | null>();
 
   /** The structural cache: emitted WGSL → the one program record. */
@@ -1706,7 +1715,7 @@ export class WgpuNodePipelineStore
     staging[base + 34] = frame.surfaceHeight ?? 0;
     staging[base + 35] = 0;
     let lane = base + 36;
-    for (const uniform of record.emitted.uniforms) {
+    for (const uniform of this.#uniformsByGraph.get(graph)!) {
       lane = writeUniformLanes(
         staging,
         lane,
@@ -2015,6 +2024,7 @@ export class WgpuNodePipelineStore
       }
       return null;
     }
+    this.#uniformsByGraph.set(graph, emitted.uniforms);
     const existing = this.#bySource.get(emitted.code);
     if (existing !== undefined) {
       cache.set(graph, existing);
@@ -2482,6 +2492,7 @@ export class WgpuNodePipelineStore
         return geometry.normalBuffer;
       case "uv":
         return geometry.uvBuffer;
+      case "tangent":
       case "worldTangent":
       case "worldBitangent":
         return geometry.tangentBuffer ?? null;
@@ -2689,9 +2700,10 @@ export class WgpuNodePipelineStore
       writeEffectViewport(staging, staging.length - 4, width, height, rect);
     const uniforms = effect.uniforms;
     if (uniforms !== undefined) {
-      const slots = assignUniformSlots(emitted.uniforms).slots;
+      const uniformLayout = this.#uniformsByGraph.get(effect.graph)!;
+      const slots = assignUniformSlots(uniformLayout).slots;
       const reflected = new Map(
-        emitted.uniforms.map((uniform) => [uniform.name, uniform]),
+        uniformLayout.map((uniform) => [uniform.name, uniform]),
       );
       // Sorted so the packed bytes are a function of the pass, not of a
       // record's key order (§33) — the GL graph-effect arm's rule.

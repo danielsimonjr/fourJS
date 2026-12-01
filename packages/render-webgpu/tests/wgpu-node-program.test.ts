@@ -1403,6 +1403,33 @@ describe("WgpuNodePipelineStore — §70 graph effects", () => {
     expect(Array.from(lastUpload(gpu)).slice(0, 3)).toEqual([0, 11, 7]);
   });
 
+  it("reuses packed WGSL while resolving the active screen graph's own uniform names", () => {
+    const { gpu, store, source, view } = effectHarness();
+    for (const [name, value] of [
+      ["gain", 0.25],
+      ["exposure", 0.75],
+    ] as const) {
+      const base = screenGradedGraph();
+      const graph = {
+        ...base,
+        nodes: base.nodes.map((n) =>
+          n.kind === "uniform" ? { ...n, name } : n,
+        ),
+      };
+      store.renderGraphEffect(
+        { kind: "graph", graph, uniforms: { [name]: value } },
+        source,
+        null,
+        "bgra8unorm",
+        view,
+        0,
+        null,
+      );
+      expect(lastUpload(gpu)[4]).toBe(value);
+    }
+    expect(gpu.countOf("device.createShaderModule")).toBe(1);
+  });
+
   it("draws a graph effect: pipeline, source group, sorted uniforms, time", () => {
     const { gpu, store, source, view } = effectHarness();
     const statistics = createRenderStatistics();
@@ -2439,6 +2466,22 @@ it("emits hard, smooth and hashed surface coverage using object coordinates", ()
   expect(emit({ cutoff: 0.4, smooth: true })).toContain("smoothstep(0.4");
   expect(emit({ hash: true, opaque: true })).toContain("hashThreshold(");
   expect(emit({ hash: true, opaque: true })).toContain("v_position");
+});
+
+it("reserves one tangent input for raw handedness and derived world axes", () => {
+  const graph: ShaderGraph = {
+    domain: "surface",
+    nodes: [
+      { kind: "attribute", name: "worldBitangent" },
+      { kind: "attribute", name: "tangent" },
+      { kind: "swizzle", source: 1, pattern: "w" },
+      { kind: "compose", type: "vec4", parts: [0, 2] },
+    ],
+    color: 3,
+  };
+  const result = emitShaderGraphWgsl(graph);
+  expect(result.vertexStreams).toEqual(["position", "normal", "worldTangent"]);
+  expect(result.code.match(/@location\(15\) tangent/g)).toHaveLength(1);
 });
 
 it("rejects a named vertex input colliding with a tangent frame at slot 15", () => {
