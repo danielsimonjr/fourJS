@@ -34,11 +34,12 @@ it("bakes visible lights up to the requested limit and traces voxel occlusion", 
   spot.position.z = bulb.position.z = 1;
   for (const light of [sun, bulb, spot]) root.add(light);
   const bounds = new Box3(new Vector3(-1, -1, -1), new Vector3(1, 1, 1));
-  function bake(maxLights) {
+  function bake(maxLights, shadowMaps) {
     const field = createSceneVoxelVolume(root, {
       bounds,
       resolution: 16,
       maxLights,
+      shadowMaps,
     }).radiance[0];
     // The center of the receiver lies in the z=9 slice including the voxel border.
     return Array.from(
@@ -55,6 +56,9 @@ it("bakes visible lights up to the requested limit and traces voxel occlusion", 
   expect(first.slice(1)).toEqual([0, 0]);
   const lit = bake();
   for (const value of lit) expect(value).toBeGreaterThan(0);
+  const mapped = bake(undefined, (light) => (light === sun ? 0 : undefined));
+  expect(mapped[0]).toBe(0);
+  expect(mapped.slice(1)).toEqual(lit.slice(1));
   surface.side = "back";
   expect(bake()).toEqual([0, 0, 0]);
   surface.side = "double";

@@ -468,6 +468,11 @@ function uniformReadExpression(type: ShaderValueType, slot: number): string {
 
 /** WGSL infix operator per componentwise binary op; others are builtins. */
 const BINARY_OPERATORS: Readonly<Record<string, string>> = {
+  bitAnd: "&",
+  bitOr: "|",
+  bitXor: "^",
+  shiftLeft: "<<",
+  shiftRight: ">>",
   add: "+",
   subtract: "-",
   multiply: "*",
@@ -521,6 +526,33 @@ function customLayout(
       },
     ],
   };
+}
+
+/** WGSL provides determinant but no matrix inverse. Emit the transposed cofactor matrix divided by its determinant. */
+function inverseMatrixExpression(
+  matrix: string,
+  type: ShaderValueType,
+): string {
+  const size = type === "mat2" ? 2 : type === "mat3" ? 3 : 4;
+  const axes = Array.from({ length: size }, (_, index) => index);
+  const cofactors: string[] = [];
+  for (const column of axes) {
+    const minorRows = axes
+      .filter((row) => row !== column)
+      .map((row) => "xyzw"[row])
+      .join("");
+    for (const row of axes) {
+      const minorColumns = axes
+        .filter((index) => index !== row)
+        .map((index) => `${matrix}[${index}].${minorRows}`);
+      const minor =
+        size === 2
+          ? minorColumns[0]
+          : `determinant(mat${size - 1}x${size - 1}<f32>(${minorColumns.join(", ")}))`;
+      cofactors.push((column + row) % 2 === 0 ? minor : `(-${minor})`);
+    }
+  }
+  return `(${WGSL_TYPES[type]}(${cofactors.join(", ")}) * (1.0 / determinant(${matrix})))`;
 }
 
 /** The WGSL expression computing `node`, referencing locals `n<id>`. */
@@ -631,8 +663,11 @@ function nodeExpression(
       return `n${String(node.source)}.${node.pattern}`;
     case "unary": {
       const source = `n${String(node.source)}`;
+      if (node.op === "inverse")
+        return inverseMatrixExpression(source, resultType);
       const packed = shaderPackingExpression(node.op, source, true);
       if (packed !== undefined) return packed;
+      if (node.op === "bitNot") return `(~${source})`;
       if (node.op === "negate") {
         return `(-${source})`;
       }
@@ -661,7 +696,16 @@ function nodeExpression(
         return `select(0.0, 1.0, n${String(node.left)} ${node.op} n${String(node.right)})`;
       const operator = BINARY_OPERATORS[node.op];
       const left = `n${String(node.left)}`;
-      const right = `n${String(node.right)}`;
+      let right = `n${String(node.right)}`;
+      const leftType = context.types[node.left],
+        rightType = context.types[node.right];
+      if (
+        isShaderIntegerType(leftType) &&
+        leftType.includes("vec") &&
+        (rightType === "uint" || rightType === "int")
+      ) {
+        right = `vec${leftType.at(-1)}${rightType[0]}(${right})`;
+      }
       return operator === undefined
         ? builtinCall(
             node.op,

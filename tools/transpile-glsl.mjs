@@ -540,6 +540,23 @@ export function transpileGlsl(source) {
         fail("expected fixed loop comparison");
       advance();
       const end = loopInteger(!integer);
+      // A leading static bound caps graph expansion. Re-evaluate the remaining
+      // conjunction for each iteration, including changes to locals in the body.
+      const extraCondition = take("&&") ? start : undefined;
+      function loopCondition(value) {
+        const outer = names;
+        names = new Map(outer);
+        names.set(counter, integer ? value : builder.constant(value));
+        cursor = extraCondition;
+        advance();
+        let predicate = comparison(arithmetic());
+        while (take("&&"))
+          predicate = predicate.multiply(comparison(arithmetic()));
+        names = outer;
+        return predicate;
+      }
+      const initialCondition =
+        extraCondition === undefined ? undefined : loopCondition(first);
       expect(";");
       let step;
       if (current === "++" || current === "--") {
@@ -606,6 +623,16 @@ export function transpileGlsl(source) {
         index < count && continues && names.get(loop.active.name) !== disabled;
         index++
       ) {
+        const value = first + step * index;
+        if (initialCondition !== undefined) {
+          const predicate =
+            index === 0 ? initialCondition : loopCondition(value);
+          const active = names.get(loop.active.name);
+          names.set(
+            loop.active.name,
+            active === enabled ? predicate : active.multiply(predicate),
+          );
+        }
         names.set(loop.iteration.name, names.get(loop.active.name));
         cursor = bodyStart;
         advance();
@@ -614,7 +641,6 @@ export function transpileGlsl(source) {
         names = new Map(names);
         slots = new Map(slots);
         slots.delete(counter);
-        const value = first + step * index;
         names.set(counter, integer ? value : builder.constant(value));
         const iteration = scoped(guard);
         names = outerNames;

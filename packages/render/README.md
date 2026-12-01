@@ -54,6 +54,12 @@ renderer.renderEffect({
 
 Register the WebGL effect pipeline with `registerEffectPipeline()` before rendering the pass. Exposure scales linear RGB. Select clamped `"linear"`, `"reinhard"`, Narkowicz `"aces"`, Three.js ACES `"aces-filmic"`, `"agx"`, `"cineon"`, or Khronos PBR `"neutral"`. ACES filmic and AgX transform linear RGB primaries while compressing highlights. Neutral also desaturates bright colors. The default uses unit exposure and applies sRGB encoding. All operators preserve alpha. Read an HDR target with `new Float32Array(await renderer.readPixels(hdr))` to inspect its stored linear values.
 
+### Render a screen shader to a texture
+
+Create a `ShaderRenderTexture` from a screen-domain graph effect and call `update(renderer, source.colorTexture)` to render it. The returned attachment keeps its identity across draws and resizes, so another pass can keep sampling it. Set `resolutionScale` to scale the output relative to the source, or pass `size: [width, height]` for fixed dimensions before scaling. With `autoUpdate: false`, call `invalidate()` to request a new draw. Call `dispose()` when finished.
+
+For a single draw, `convertToShaderTexture(effect, renderer, source.colorTexture)` returns the output attachment. The caller owns its `renderTarget`. Passing an existing texture or render target reuses the texture and preserves its ownership.
+
 ## Batching and visibility
 
 Use `BatchedMesh` for independently transformed instances of rigid shapes with a shared material. `RenderBatcher` groups compatible consecutive draws. Each camera tests item bounds against its frustum. A particle emitter can supply live bounds for its particles.
@@ -381,9 +387,13 @@ Use `sampleDepthCompare(builder, reference, options)` in a screen graph with `so
 
 `gatherVoxelScreen(renderer, sceneTarget, camera, tracer, options)` reconstructs world positions from a rendered scene target with `depthTexture: true`. Supply an optional floating-point target of signed view-space normals, or let the gather reconstruct normals from neighboring depths. Register the backend's node-material pipeline before calling it. The returned caller-owned linear RGBA16F texture contains diffuse irradiance in RGB and ambient visibility in alpha. The gather reads the depth buffer back to the CPU and traces each visible pixel against the prepared voxel field. Set `frame` to vary the sampling direction over a 64-frame cycle.
 
+`await captureVoxelShadowMaps(renderer, draw)` captures the shadow pass submitted by a synchronous draw callback. It returns a CPU visibility lookup keyed by light and world position for scene voxel baking. The lookup retains depth and tile transforms across later frames.
+
 Set `debug: "radiance"` or `debug: "opacity"` on a screen-space voxel gather to inspect the first occupied voxel along each visible camera ray. The returned RGB holds its unpremultiplied radiance or three axis opacities. `debugLevel` selects an authored mip level and defaults to zero.
 
 `VoxelConeTracer.diffuseRadianceSampler(count, tanHalfAngle, maxDistance)` creates a cosine-weighted gather for cached indirect lighting. Supply the surface position, normal, rotation in turns, elevation offset within each stratum and destination vector. It writes mean incident radiance in linear RGB.
+
+Subscribe through `graph.events.on("beforeRenderPipeline", listener)` to update inputs before `graph.execute(renderer)` draws its first enabled pass. `afterRenderPipeline` runs after the last enabled pass completes successfully. Both notify once per execution and pass the renderer to listeners in registration order. The returned function unsubscribes the listener. Explicit graph subscriptions take effect from the first execution. The corresponding Three.js TSL callbacks become available as the pipeline compiles its output node.
 
 ### Camera shader bindings
 

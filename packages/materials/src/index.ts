@@ -179,11 +179,16 @@ export {
   shaderCdl,
   type ShaderCdlOptions,
 } from "./shader-color-adjustment.js";
+export {
+  shaderTextureBicubic,
+  shaderTextureBicubicLevel,
+} from "./shader-bicubic.js";
 export { shaderTriangleNoise3d } from "./shader-triangle-noise.js";
 export {
   rotateShaderUv,
   rotateShaderPosition,
   spherizeShaderUv,
+  shaderCoordinateRandom,
   spriteSheetShaderUv,
   equirectShaderUv,
   equirectShaderDirection,
@@ -201,4 +206,6 @@ export {
   shaderScreenPositionFromClip,
   shaderScreenPosition,
   shaderViewPosition,
+  shaderNormalFromDepth,
+  shaderIsBackgroundDepth,
 } from "./shader-projection.js";
