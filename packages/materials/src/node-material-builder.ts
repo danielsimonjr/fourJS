@@ -422,6 +422,32 @@ export class ShaderExpression {
     return this.#unary("fract");
   }
 
+  /** Applies the linear part of a mat3 or mat4 and normalizes the direction. */
+  transformDirection(matrix: ShaderOperand): ShaderExpression {
+    const transform = this.#builder.expression(matrix);
+    if (this.#builder.typeOf(this) !== "vec3")
+      throw new RangeError("Direction transforms require a vec3.");
+    switch (this.#builder.typeOf(transform)) {
+      case "mat3":
+        return transform.multiply(this).normalize();
+      case "mat4":
+        return transform
+          .multiply(this.#builder.vec4(this, 0))
+          .swizzle("xyz")
+          .normalize();
+      default:
+        throw new RangeError("Direction transforms require a mat3 or mat4.");
+    }
+  }
+
+  /** Moves a view-space normal to world space using the orthonormal axes of the view matrix. */
+  transformNormalByInverseViewMatrix(
+    viewMatrix: ShaderOperand,
+  ): ShaderExpression {
+    const matrix = this.#builder.expression(viewMatrix);
+    return this.transformDirection(this.#builder.unary("transpose", matrix));
+  }
+
   /** The unit vector along `this` (vectors only). */
   normalize(): ShaderExpression {
     return this.#unary("normalize");

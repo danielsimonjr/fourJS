@@ -1122,6 +1122,19 @@ export function registerCubeBackgroundTest(): void {
       }
     }
   });
+  test("direction and inverse-view normal transforms match r187 with translated camera axes", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "shader-mat2-page.ts", "[data-shader-mat2='ready']");
+    for (const mode of ["direction3", "direction4"] as const) {
+      const frames = await page.evaluate(
+        ({ gpu, mode }) => window.shaderMat2Probe(gpu, mode),
+        { gpu: info.project.name === "webgpu", mode },
+      );
+      for (const { actual, expected } of frames)
+        expect(actual).toEqual(expected);
+    }
+  });
   test("array and volume texel loads address distinct layers and mip slices like r187", async ({
     page,
   }, info) => {

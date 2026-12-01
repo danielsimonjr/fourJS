@@ -54,6 +54,11 @@ import {
   oscSquare,
   oscTriangle,
   oscSawtooth,
+  transformDirection,
+  transformNormalByViewMatrix,
+  transformNormalByInverseViewMatrix,
+  mat3 as threeMat3,
+  mat4 as threeMat4,
   grayscale,
   saturation,
   vibrance,
@@ -125,6 +130,11 @@ function isRotationOrder(value: unknown): value is THREE.EulerOrder {
   return ["XYZ", "XZY", "YXZ", "YZX", "ZXY", "ZYX"].includes(String(value));
 }
 
+const directionMatrix4 = new THREE.Matrix4().makeRotationFromEuler(
+  new THREE.Euler(0.75, -0.5, 0.25),
+);
+directionMatrix4.setPosition(2, -3, 4);
+const directionMatrix3 = new THREE.Matrix3().setFromMatrix4(directionMatrix4);
 function isBlendMode(value: unknown): value is ShaderBlendMode {
   return (
     value === "burn" ||
@@ -143,6 +153,8 @@ async function probe(
     | "logical"
     | "reduction"
     | "relational"
+    | "direction3"
+    | "direction4"
     | "range"
     | "packing"
     | "plane-rotation"
@@ -220,6 +232,20 @@ async function probe(
       float(a.xor(b)),
       float(b.not()),
     );
+  }
+  if (runtimeSelect === "direction3" || runtimeSelect === "direction4") {
+    const dir = vec3(uv().x.sub(0.5), gate.add(0.375), -0.7);
+    const matrix =
+      runtimeSelect === "direction3"
+        ? threeMat3(directionMatrix3)
+        : threeMat4(directionMatrix4);
+    mat.fragmentNode = vec4(
+      transformDirection(dir, matrix).x,
+      transformNormalByViewMatrix(dir, matrix).y,
+      transformNormalByInverseViewMatrix(dir, matrix).xy,
+    )
+      .mul(0.5)
+      .add(0.5);
   }
   if (runtimeSelect === "reduction") {
     const a = uv().x.lessThan(0.5),
@@ -563,6 +589,25 @@ async function probe(
           a.xor(flag),
           flag.not(),
         );
+      }
+      if (runtimeSelect === "direction3" || runtimeSelect === "direction4") {
+        const dir = b.vec3(
+          b.uv().swizzle("x").subtract(0.5),
+          b.uniform("gate", "float").add(0.375),
+          -0.7,
+        );
+        const matrix = b.constant(
+          runtimeSelect === "direction3"
+            ? directionMatrix3.elements
+            : directionMatrix4.elements,
+        );
+        b.output.color = b
+          .vec4(
+            dir.transformDirection(matrix).swizzle("xy"),
+            dir.transformNormalByInverseViewMatrix(matrix).swizzle("xy"),
+          )
+          .multiply(0.5)
+          .add(0.5);
       }
       if (runtimeSelect === "reduction") {
         const a = b.uv().swizzle("x").compare("<", 0.5);
