@@ -32,6 +32,10 @@ After rendering a camera into a depth-bearing target, pass its projection × vie
 
 The hardware tests a pixel rectangle at the nearest depth of each projected box. Partial coverage and near-plane crossings remain potentially visible. Fully clipped and empty boxes return false. The query preserves color, depth, and stencil. Use a result for the scene and camera configuration that produced it.
 
+### Compute subgroup indices
+
+On an initialized renderer, `renderer.supportsSubgroupIndex` reports whether a compute shader can read the current subgroup’s workgroup-local ordinal. A supporting device and WGSL implementation expose `@builtin(subgroup_id)` and `@builtin(num_subgroups)` with `enable subgroups;`. Use these inputs directly when grouping work by subgroup. The GPU chooses the relationship between local invocation indices and subgroup membership.
+
 ### GPU-driven mesh draws
 
 `await renderer.readComputeBuffer(source)` returns an independent copy of the entire buffer. Supply `{ byteOffset, byteLength }` for a range. Both are in bytes and must be multiples of four. Omitting `byteLength` reads to the end. To fill an existing `ArrayBuffer`, pass it as `target`. The method returns that object and preserves any bytes after the copied range.

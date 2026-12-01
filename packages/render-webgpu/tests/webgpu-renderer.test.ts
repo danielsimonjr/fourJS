@@ -629,6 +629,30 @@ describe("WebgpuRenderer.initialize", () => {
     expect(renderer.hasDeviceFeature("subgroups")).toBe(false);
   });
 
+  it("reports workgroup-local subgroup indices only on a live device with both capabilities", async () => {
+    for (const subgroups of [false, true]) {
+      for (const subgroupId of [false, true]) {
+        const recording = createRecordingGpu({
+          features: subgroups ? ["subgroups"] : [],
+        });
+        const renderer = new WebgpuRenderer();
+        const gpu = subgroupId
+          ? { ...recording.gpu, wgslLanguageFeatures: new Set(["subgroup_id"]) }
+          : recording.gpu;
+        expect(renderer.supportsSubgroupIndex).toBe(false);
+        await withHostGpu(gpu, () =>
+          renderer.initialize({ canvas: recording.canvas }),
+        );
+        expect(renderer.supportsSubgroupIndex).toBe(subgroups && subgroupId);
+        recording.loseDevice();
+        await Promise.resolve();
+        expect(renderer.supportsSubgroupIndex).toBe(false);
+        renderer.dispose();
+        expect(renderer.supportsSubgroupIndex).toBe(false);
+      }
+    }
+  });
+
   it("does not request timestamp-query when the adapter lacks it (A-1)", async () => {
     const gpu = createRecordingGpu({ features: [] });
     const renderer = new WebgpuRenderer();

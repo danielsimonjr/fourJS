@@ -956,6 +956,7 @@ export class WebgpuRenderer implements Renderer {
    */
   #compute: WgpuComputeCache | null = null;
   #readableStorageTextures = false;
+  #subgroupIdLanguageFeature = false;
 
   /**
    * §36 GPU particle simulations by emitting-node id (R-31 wiring,
@@ -1169,6 +1170,13 @@ export class WebgpuRenderer implements Renderer {
     return !this.#deviceLost && (this.#device?.features?.has(name) ?? false);
   }
 
+  /** Whether compute kernels can read the workgroup-local subgroup_id and num_subgroups builtins. */
+  get supportsSubgroupIndex(): boolean {
+    return (
+      this.#subgroupIdLanguageFeature && this.hasDeviceFeature("subgroups")
+    );
+  }
+
   /** What this backend can do (§62), read off the device at initialization. */
   get capabilities(): RendererCapabilities {
     return this.#capabilities;
@@ -1283,6 +1291,8 @@ export class WebgpuRenderer implements Renderer {
     }
 
     this.#canvas = canvas;
+    this.#subgroupIdLanguageFeature =
+      gpu.wgslLanguageFeatures?.has("subgroup_id") === true;
     this.#device = device;
     this.#context = context;
     this.#canvasCapture = options?.canvasCapture === true;
