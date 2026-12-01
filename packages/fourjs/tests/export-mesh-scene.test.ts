@@ -1103,7 +1103,20 @@ it("shares compressed conversions across emitted bindings and isolates successiv
     "texture",
     "after",
   ]);
+  const bytes = await exportMeshSceneGlbAsync(root, {
+    ...options,
+    maxTextureSize: undefined,
+    decompressTexture: (_source, limit) => {
+      expect(limit).toBe(Infinity);
+      return { width: 1, height: 1, data: new Uint8Array(4) };
+    },
+  });
+  expect(bytes.byteLength).toBeGreaterThan(0);
   for (const invalid of [
+    null,
+    { width: 0.5, height: 1, data: new Uint8Array(2) },
+    { width: 1, height: NaN, data: new Uint8Array() },
+    { width: 1, height: 0, data: new Uint8Array() },
     { width: 1, height: 2, data: new Uint8Array(4) },
     { width: 0, height: 1, data: new Uint8Array() },
     { width: 1, height: 1, data: new Uint16Array(2) },
@@ -1126,5 +1139,16 @@ it("shares compressed conversions across emitted bindings and isolates successiv
         Promise.reject(new Error("application conversion failed")),
     }),
   ).rejects.toThrow("application conversion failed");
+  expect(calls).toEqual(["before"]);
+  calls.length = 0;
+  await expect(
+    exportMeshSceneGlbAsync(root, {
+      ...options,
+      decompressTexture() {
+        texture.dispose();
+        return { width: 1, height: 1, data: new Uint8Array(4) };
+      },
+    }),
+  ).rejects.toThrow(/live source/);
   expect(calls).toEqual(["before"]);
 });
