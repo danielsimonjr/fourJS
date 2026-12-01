@@ -1128,6 +1128,39 @@ export function registerCubeBackgroundTest(): void {
       ).toEqual(greater ? [255, 128, 0, 0] : [0, linear ? 128 : 255, 255, 255]);
     }
   });
+  test("volume normals, face precedence and center samples match r187", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "volume-normal-page.mjs",
+      "[data-volume-normal='ready']",
+    );
+    const frames = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            volumeNormalProbe(
+              gpu: boolean,
+            ): Promise<{ actual: number[]; expected: number[] }[]>;
+          }
+        ).volumeNormalProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(frames).toHaveLength(10);
+    for (const frame of frames) expect(frame.actual).toEqual(frame.expected);
+    const axes = [
+      [255, 128, 128],
+      [128, 255, 128],
+      [128, 128, 255],
+      [0, 128, 128],
+      [128, 0, 128],
+      [128, 128, 0],
+    ];
+    for (const [i, rgb] of axes.entries())
+      expect(frames[2 + i].actual.slice(0, 3)).toEqual(rgb);
+    expect(frames[0].actual).not.toEqual(frames[1].actual);
+  });
   test("four-texel channel gather matches r187 across clamped and repeated edges", async ({
     page,
   }, info) => {
@@ -1146,6 +1179,18 @@ export function registerCubeBackgroundTest(): void {
         channel === 0 ? [64, 72, 40, 32] : [176, 168, 200, 208],
       );
     }
+  });
+  test("texture blur spans derivative-selected mips like r187", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "texel-load-page.ts", "[data-texel-load='ready']");
+    const frames = await page.evaluate(
+      (gpu) => window.texelLoadProbe(gpu, "2d", false, undefined, "blur"),
+      info.project.name === "webgpu",
+    );
+    for (const frame of frames) expect(frame.actual).toEqual(frame.expected);
+    expect(frames[0].actual).not.toEqual(frames[1].actual);
+    expect(frames[1].actual).not.toEqual(frames[2].actual);
   });
   test("scoped texture UVs and procedural sampling match r187", async ({
     page,
