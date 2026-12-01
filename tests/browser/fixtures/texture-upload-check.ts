@@ -263,6 +263,8 @@ export function registerTextureUploadTest(): void {
           Math.abs(native[c] - reference[c]),
           JSON.stringify([i, native, reference]),
         ).toBeLessThanOrEqual(2);
+    for (const [, reference, restored] of rows)
+      expect(restored).toEqual(reference);
     expect(rows[5][0][0]).toBeGreaterThan(rows[5][0][2] * 3);
     expect(rows[11][0][0] - rows[12][0][0]).toBeGreaterThan(50);
     expect(rows[9][0]).toEqual([0, 0, 0, 255]);

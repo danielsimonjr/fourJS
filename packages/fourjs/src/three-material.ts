@@ -1,5 +1,6 @@
 import { jsonLoader, type AssetLoader } from "@fourjs/assets";
 import { Matrix3, Matrix4 } from "@fourjs/math";
+import { rememberMatcapSource } from "./three-matcap-export.js";
 import { ThreeShadowNodeMaterial } from "./three-shadow-node-material.js";
 import { parseThreeEuler } from "./three-euler.js";
 import { readThreeColor as color } from "./three-color.js";
@@ -31,6 +32,7 @@ import {
   buildThreeNodeMaterial,
   buildThreeClassicNodeMaterial,
   buildThreeMatcapNodeMaterial,
+  indexThreeShaderNodes,
   parseThreeShadowConstants,
   buildThreeNormalNodeMaterial,
 } from "./three-shader-node.js";
@@ -52,6 +54,8 @@ export interface ThreeMaterialImportOptions {
   nodeDefinitions?: readonly unknown[] | ReadonlyMap<string, Document>;
   /** Root Object JSON texture records when they are separate from the material. */
   textureDefinitions?: readonly unknown[];
+  /** Scene image records referenced by imported material texture definitions. */
+  imageDefinitions?: ReadonlyMap<string, Document>;
 }
 /** Native material plus the identifiers used by a Three Object JSON hierarchy. */
 export interface ThreeMaterialAsset {
@@ -491,7 +495,7 @@ export function parseThreeMaterial(
     const capture = lookupImage("matcap");
     const alphaMap = bind("alphaMap", get("alphaMap"));
     if (fields.size) fail([...fields].join(", "));
-    const options = {
+    const matcapOptions = {
       ...state,
       matcap: capture,
       ...surfaceMaps,
@@ -508,19 +512,40 @@ export function parseThreeMaterial(
       vertexColors,
       color: baseColor,
     };
-    return {
-      uuid: id,
-      name,
-      userData,
-      ...(custom
-        ? buildThreeMatcapNodeMaterial(
-            custom.inputs,
-            custom.nodes,
-            options,
-            nodeTexture,
-          )
-        : { material: createMatcapMaterial(options) }),
-    };
+    if (!custom)
+      return {
+        uuid: id,
+        name,
+        userData,
+        material: createMatcapMaterial(matcapOptions),
+      };
+    const nodes =
+      "get" in custom.nodes
+        ? custom.nodes
+        : indexThreeShaderNodes(custom.nodes);
+    const built = buildThreeMatcapNodeMaterial(
+      custom.inputs,
+      nodes,
+      matcapOptions,
+      nodeTexture,
+    );
+    const images =
+      options.imageDefinitions ??
+      new Map(
+        (Array.isArray(doc.images) ? doc.images : []).map((value) => {
+          const image = record(value, "image");
+          return [String(image.uuid), image];
+        }),
+      );
+    rememberMatcapSource(
+      built.material,
+      doc,
+      nodes,
+      built.nodeUniforms,
+      definitions,
+      images,
+    );
+    return { uuid: id, name, userData, ...built };
   }
   if (classic) {
     const custom = classicNode ? nodeInputs() : undefined;

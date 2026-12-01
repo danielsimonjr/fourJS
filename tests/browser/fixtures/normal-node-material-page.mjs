@@ -1,6 +1,6 @@
 import * as T from "three/webgpu";
 import { attribute, vec3, uniform } from "three/tsl";
-import { parseThreeObject } from "fourJS";
+import { parseThreeObject, writeThreeObject } from "fourJS";
 import { RenderTarget, Texture } from "@fourjs/render";
 import {
   WebglRenderer,
@@ -16,6 +16,22 @@ import {
   createFullscreenViewport,
   resolveWorldTransforms,
 } from "@fourjs/scene";
+
+/** r187 NodeLoader assigns Node.uuid, whose base prototype only supplies a getter. */
+function readableNodeTypes(records) {
+  const constructors = {};
+  for (const { type } of records ?? []) {
+    constructors[type] ??= class extends T[type] {
+      get uuid() {
+        return super.uuid;
+      }
+      set uuid(value) {
+        this._uuid = value;
+      }
+    };
+  }
+  return constructors;
+}
 
 /** Compares imported normal and capture materials with r187 node renderers under camera roll. */
 window.normalNodeProbe = async (gpu, matcap = false) => {
@@ -153,10 +169,39 @@ window.normalNodeProbe = async (gpu, matcap = false) => {
           1,
           1,
         );
+        let roundtrip;
+        if (matcap) {
+          const exported = writeThreeObject(asset.root);
+          const restored = new T.NodeObjectLoader()
+            .setNodes(readableNodeTypes(exported.nodes))
+            .setNodeMaterials(T)
+            .parse(exported);
+          const mesh = restored.children[0];
+          try {
+            if (!mesh.material.isMeshMatcapNodeMaterial)
+              throw new Error("Missing exported matcap material");
+            ref.render(restored, rc);
+            roundtrip = await ref.readRenderTargetPixelsAsync(
+              rt,
+              px,
+              gpu ? 7 : 8,
+              1,
+              1,
+            );
+          } finally {
+            mesh.geometry.dispose();
+            const textures = new Set(
+              Object.values(mesh.material).filter((value) => value?.isTexture),
+            );
+            for (const texture of textures) texture.dispose();
+            mesh.material.dispose();
+          }
+        }
         const native = new Uint8Array(await renderer.readPixels(target));
         samples.push([
           Array.from(native.slice(4 * (8 * 16 + px), 4 * (8 * 16 + px + 1))),
           Array.from(wanted.slice(0, 4)),
+          ...(roundtrip ? [Array.from(roundtrip.slice(0, 4))] : []),
         ]);
       } finally {
         asset.dispose();
