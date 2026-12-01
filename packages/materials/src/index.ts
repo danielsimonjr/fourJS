@@ -179,6 +179,7 @@ export {
   shaderCdl,
   type ShaderCdlOptions,
 } from "./shader-color-adjustment.js";
+export { shaderTriangleNoise3d } from "./shader-triangle-noise.js";
 export {
   rotateShaderUv,
   rotateShaderPosition,
@@ -195,3 +196,9 @@ export {
   shaderPowerCurve,
   shaderSinc,
 } from "./shader-curves.js";
+
+export {
+  shaderScreenPositionFromClip,
+  shaderScreenPosition,
+  shaderViewPosition,
+} from "./shader-projection.js";
