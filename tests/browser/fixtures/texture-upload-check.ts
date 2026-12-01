@@ -316,7 +316,7 @@ export function registerTextureUploadTest(): void {
         ).toonImportProbe(gpu, true),
       info.project.name === "webgpu",
     );
-    expect(rows).toHaveLength(28);
+    expect(rows).toHaveLength(40);
     for (const [i, [native, reference]] of rows.entries())
       for (let c = 0; c < 4; c++)
         expect(

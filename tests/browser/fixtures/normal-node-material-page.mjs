@@ -17,22 +17,7 @@ import {
   resolveWorldTransforms,
 } from "@fourjs/scene";
 
-/** r187 NodeLoader assigns Node.uuid, whose base prototype only supplies a getter. */
-function readableNodeTypes(records) {
-  const constructors = {};
-  for (const { type } of records ?? []) {
-    constructors[type] ??= class extends T[type] {
-      get uuid() {
-        return super.uuid;
-      }
-      set uuid(value) {
-        this._uuid = value;
-      }
-    };
-  }
-  return constructors;
-}
-
+import { readableNodeTypes } from "./three-readable-node-types.mjs";
 /** Compares imported normal and capture materials with r187 node renderers under camera roll. */
 window.normalNodeProbe = async (gpu, matcap = false) => {
   registerNodeMaterialPipeline();
@@ -173,7 +158,7 @@ window.normalNodeProbe = async (gpu, matcap = false) => {
         if (matcap) {
           const exported = writeThreeObject(asset.root);
           const restored = new T.NodeObjectLoader()
-            .setNodes(readableNodeTypes(exported.nodes))
+            .setNodes(readableNodeTypes(T, exported.nodes))
             .setNodeMaterials(T)
             .parse(exported);
           const mesh = restored.children[0];

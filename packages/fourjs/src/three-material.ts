@@ -1,6 +1,6 @@
 import { jsonLoader, type AssetLoader } from "@fourjs/assets";
 import { Matrix3, Matrix4 } from "@fourjs/math";
-import { rememberMatcapSource } from "./three-matcap-export.js";
+import { rememberNodeMaterialSource } from "./three-node-export.js";
 import { ThreeToonNodeMaterial } from "./three-toon-node-material.js";
 import { ThreeShadowNodeMaterial } from "./three-shadow-node-material.js";
 import { parseThreeEuler } from "./three-euler.js";
@@ -378,12 +378,24 @@ export function parseThreeMaterial(
     return image;
   }
   const toonInputs = nodeToon ? nodeInputs() : undefined;
-  const toonConstants =
+  const toonNodes =
     toonInputs &&
-    parseThreeSurfaceConstants(toonInputs.inputs, toonInputs.nodes, true);
+    ("get" in toonInputs.nodes
+      ? toonInputs.nodes
+      : indexThreeShaderNodes(toonInputs.nodes));
+  const dynamicToon =
+    toonInputs &&
+    toonNodes &&
+    Object.values(toonInputs.inputs).some(
+      (key) => toonNodes.get(String(key))?.type !== "ConstNode",
+    );
+  const toonConstants =
+    toonInputs && !dynamicToon
+      ? parseThreeSurfaceConstants(toonInputs.inputs, toonInputs.nodes, true)
+      : undefined;
   const mapId = get("map");
   if (toonConstants?.color) config.baseColor = toonConstants.color;
-  else bind("map", mapId);
+  else if (!toonInputs?.inputs.colorNode) bind("map", mapId);
   if (nodeToon && !state.transparent && !state.alphaToCoverage && blend === 1)
     config.alphaCutoff ??= 0;
   if (toonConstants?.opacity !== undefined) {
@@ -503,6 +515,29 @@ export function parseThreeMaterial(
       }),
     };
   }
+  function retainSource(
+    material: NodeMaterial | ToonMaterial,
+    source: Document,
+    nodes: ReadonlyMap<string, Document>,
+    uniforms: ReadonlyMap<string, string>,
+  ) {
+    const images =
+      options.imageDefinitions ??
+      new Map(
+        (Array.isArray(doc.images) ? doc.images : []).map((value) => {
+          const image = record(value, "image");
+          return [String(image.uuid), image];
+        }),
+      );
+    rememberNodeMaterialSource(
+      material,
+      source,
+      nodes,
+      uniforms,
+      definitions,
+      images,
+    );
+  }
   if (matcap) {
     const custom = nodeMatcap ? nodeInputs() : undefined;
     const surfaceMaps = readSurfaceMaps();
@@ -543,26 +578,11 @@ export function parseThreeMaterial(
       matcapOptions,
       nodeTexture,
     );
-    const images =
-      options.imageDefinitions ??
-      new Map(
-        (Array.isArray(doc.images) ? doc.images : []).map((value) => {
-          const image = record(value, "image");
-          return [String(image.uuid), image];
-        }),
-      );
-    rememberMatcapSource(
-      built.material,
-      doc,
-      nodes,
-      built.nodeUniforms,
-      definitions,
-      images,
-    );
+    retainSource(built.material, doc, nodes, built.nodeUniforms);
     return { uuid: id, name, userData, ...built };
   }
-  if (classic) {
-    const custom = classicNode ? nodeInputs() : undefined;
+  if (classic || dynamicToon) {
+    const custom = toonInputs ?? (classicNode ? nodeInputs() : undefined);
     const reflectivity = num("reflectivity", 1),
       envId = get("envMap");
     const combine =
@@ -593,13 +613,17 @@ export function parseThreeMaterial(
         mapping === 302 || mapping === 304 ? "refraction" : "reflection";
       cache.set(envId, resolved);
     }
-    const alphaMap = bind("alphaMap", get("alphaMap"));
+    const alphaId = get("alphaMap");
+    const alphaMap = toonInputs?.inputs.opacityNode
+      ? undefined
+      : bind("alphaMap", alphaId);
     const emissive = color(
       get("emissive", 0),
       "emissive",
       num("emissiveIntensity", 1),
     );
-    bind("emissiveMap", get("emissiveMap"));
+    const emissionId = get("emissiveMap");
+    if (!toonInputs?.inputs.emissiveNode) bind("emissiveMap", emissionId);
     const phong =
       type === "MeshPhongMaterial" || type === "MeshPhongNodeMaterial";
     const specular = phong
@@ -613,10 +637,12 @@ export function parseThreeMaterial(
     bind("occlusionMap", get("aoMap"));
     const lightMapIntensity = num("lightMapIntensity", 1),
       aoMapIntensity = num("aoMapIntensity", 1);
+    const gradientMap = dynamicToon ? lookupImage("gradientMap") : undefined;
     if (fields.size) fail([...fields].join(", "));
     const settings: ClassicLightingOptions = {
       ...state,
-      model: phong ? "phong" : "lambert",
+      model: dynamicToon ? "toon" : phong ? "phong" : "lambert",
+      gradientMap,
       flatShading,
       color: [baseColor[0], baseColor[1], baseColor[2]],
       specular,
@@ -651,18 +677,22 @@ export function parseThreeMaterial(
       specularMap: config.specularIntensityMap ?? undefined,
       emissiveMap: config.emissiveMap ?? undefined,
     };
+    if (custom) {
+      const built = buildThreeClassicNodeMaterial(
+        custom.inputs,
+        custom.nodes,
+        settings,
+        nodeTexture,
+      );
+      if (dynamicToon && toonNodes)
+        retainSource(built.material, doc, toonNodes, built.nodeUniforms);
+      return { uuid: id, name, userData, ...built };
+    }
     return {
       uuid: id,
       name,
       userData,
-      ...(custom
-        ? buildThreeClassicNodeMaterial(
-            custom.inputs,
-            custom.nodes,
-            settings,
-            nodeTexture,
-          )
-        : { material: createClassicLightingMaterial(settings) }),
+      material: createClassicLightingMaterial(settings),
     };
   }
   if (basic) {
@@ -840,6 +870,14 @@ export function parseThreeMaterial(
               gradientMap,
             })
           : new StandardMaterial(config);
+  if (material instanceof ThreeToonNodeMaterial && toonNodes) {
+    const baked: Record<string, unknown> = { ...doc, inputNodes: {} };
+    if (toonConstants?.color) delete baked.map;
+    if (toonConstants?.emissive) delete baked.emissiveMap;
+    if (toonConstants && toonConstants.opacity !== undefined)
+      delete baked.alphaMap;
+    retainSource(material, baked, toonNodes, new Map());
+  }
   return { uuid: id, name, userData, material, ...(lineDash && { lineDash }) };
 }
 

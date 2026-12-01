@@ -348,9 +348,9 @@ it("requires external matcap resource records and respects caller image replacem
   });
   const { textures, images, ...external } = input;
   const asset = parseThreeObject(external, { resolveTexture: () => borrowed });
-  expect(() => writeThreeObject(asset.root)).toThrow(/external matcap/);
+  expect(() => writeThreeObject(asset.root)).toThrow(/external material/);
   expect(() => writeThreeObject(asset.root, { textures })).toThrow(
-    /external matcap/,
+    /external material/,
   );
   const result = writeThreeObject(asset.root, { textures, images });
   expect(result.images).toEqual(images);
@@ -437,6 +437,43 @@ it("imports toon node inputs with Three component conversion and ignores overrid
     a.material.dispose();
   }
   m.emissiveNode = uniform(0.25);
-  expect(() => parseThreeMaterial(m.toJSON())).toThrow(/requires a constant/);
+  const live = parseThreeMaterial(m.toJSON());
+  expect(live.nodeUniforms.has(m.emissiveNode.uuid)).toBe(true);
+  live.material.dispose();
   m.dispose();
+});
+
+it("exports shared toon uniforms and source textures after live vector edits", () => {
+  const m = new MeshToonNodeMaterial({ transparent: true });
+  const gain = uniform(new Vector3(0.2, 0.5, 0.7));
+  const ramp = new DataTexture(Uint8Array.of(90, 80, 50, 255), 1, 1);
+  m.gradientMap = ramp;
+  m.emissiveNode = vec2(gain.x, gain.z);
+  m.opacityNode = gain;
+  m.colorNode = vec2(gain.y, gain.x);
+  const scene = new Scene(),
+    geom = new BoxGeometry();
+  scene.add(new Mesh(geom, m));
+  const asset = parseThreeObject(scene.toJSON());
+  const source = asset.materials.get(m.uuid);
+  source.material.setUniform(
+    source.nodeUniforms.get(gain.uuid),
+    [0.25, 0.5, 0.75],
+  );
+  const output = writeThreeObject(asset.root);
+  expect(output.materials[0].gradientMap).toBe(ramp.uuid);
+  expect(output.nodes.find((n) => n.uuid === gain.uuid).value).toEqual([
+    0.25, 0.5, 0.75,
+  ]);
+  const restored = parseThreeObject(output);
+  const round = restored.materials.values().next().value;
+  expect([
+    ...round.material.getUniform(round.nodeUniforms.get(gain.uuid)),
+  ]).toEqual([0.25, 0.5, 0.75]);
+  expect(output.images).toHaveLength(1);
+  restored.dispose();
+  asset.dispose();
+  geom.dispose();
+  m.dispose();
+  ramp.dispose();
 });
