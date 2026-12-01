@@ -9,6 +9,9 @@ export async function compareSceneCones(renderer, generated, upstream) {
   const tracer = new VoxelConeTracer(generated),
     reference = createConeTracer(upstream, {
       radianceNode: upstream.radianceNode,
+      directionalNode: generated.directionalRadiance
+        ? upstream.directionalNode
+        : null,
     });
   const camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 3),
     geometry = new T.PlaneGeometry(2, 2),
