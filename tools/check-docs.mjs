@@ -23,6 +23,7 @@ import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { checkAllLedgerLinks } from "./ci/parity-ledgers.mjs";
+import { testCatalog } from "./test-catalog.mjs";
 import { strippedOfComments } from "./strip-comments.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -501,54 +502,14 @@ for (const rel of prosePaths()) {
 }
 
 // ---------------------------------------------------------------------------
-// 4. Counts claimed in prose must match the filesystem.
-//
-//    Each pin extracts a bold number (`**N**`) from a known sentence or table
-//    row and compares it to a directory listing. Adding a package, a suite, or
-//    a browser spec without updating the sentence fails here, which is the
-//    defect `tests/README.md` carried (8 determinism suites, 6+1 integration,
-//    9 browser specs, `bun run test:suites`) until 2026-09-06.
+// 4. Verify the workspace package count and the live cross-package test catalog.
 // ---------------------------------------------------------------------------
-
-/** Immediate child files of `rel` whose names end with `suffix`. */
-function countDirect(rel, suffix) {
-  const dir = join(root, rel);
-  if (!existsSync(dir)) return 0;
-  return readdirSync(dir).filter(
-    (name) => name.endsWith(suffix) && statSync(join(dir, name)).isFile(),
-  ).length;
-}
-
-/**
- * TRACKED files under `rel` (any depth) whose names end with `suffix`, from git.
- *
- * Deliberately git rather than the filesystem: the visual tier writes
- * per-platform snapshots next to the committed ones, and `.gitignore` keeps
- * every non-Linux variant out of the repo. A disk walk counts those ignored
- * artifacts, so a Windows or macOS host that had run `test:browser` failed this
- * gate with a count nobody else could reproduce — CI checks out a fresh tree and
- * never sees them. The table says "committed", so the count must mean committed.
- */
-function countTracked(rel, suffix) {
-  const out = execFileSync("git", ["ls-files", "--", `${rel}/`], {
-    cwd: root,
-    encoding: "utf8",
-  });
-  return out.split("\n").filter((path) => path.endsWith(suffix)).length;
-}
 
 const packageCount = existsSync(join(root, "packages"))
   ? readdirSync(join(root, "packages")).filter((name) =>
       existsSync(join(root, "packages", name, "package.json")),
     ).length
   : 0;
-
-const determinismSuites = countDirect("tests/determinism", ".test.ts");
-const determinismGoldens = countDirect("tests/determinism/golden", ".json");
-const integrationSuites = countDirect("tests/integration", ".test.ts");
-const browserSpecs = countDirect("tests/browser", ".spec.ts");
-const visualSpecs = countDirect("tests/visual", ".spec.ts");
-const visualGoldens = countTracked("tests/visual", ".png");
 
 const readme = read("README.md");
 if (readme === null) {
@@ -568,108 +529,38 @@ if (readme === null) {
   }
 }
 
-const testsReadmeRel = "tests/README.md";
-const testsReadme = read(testsReadmeRel);
-if (testsReadme === null) {
-  errors.push(`${testsReadmeRel} is missing`);
-} else {
-  /**
-   * The summary table's row for `dir` must state each count as `**N**` so this
-   * check can read it without judging the surrounding prose.
-   */
-  function tableRow(dir) {
-    const row = testsReadme
-      .split("\n")
-      .find((l) => l.includes(`[\`${dir}/\`]`));
-    if (row === undefined) {
-      errors.push(`${testsReadmeRel}: no summary-table row for ${dir}/`);
-      return null;
-    }
-    return row;
-  }
-
-  function boldNumbers(row) {
-    return [...row.matchAll(/\*\*(\d+)\*\*/g)].map((m) => Number(m[1]));
-  }
-
-  const detRow = tableRow("determinism");
-  if (detRow !== null) {
-    const nums = boldNumbers(detRow);
-    if (nums.length < 2) {
-      errors.push(
-        `${testsReadmeRel}: the determinism row must state its suite and ` +
-          `golden counts as "**N** suites + **M** committed goldens"`,
-      );
-    } else {
-      if (nums[0] !== determinismSuites) {
-        errors.push(
-          `${testsReadmeRel}: determinism row claims ${String(nums[0])} suites, ` +
-            `but tests/determinism/*.test.ts counts ${String(determinismSuites)}`,
-        );
-      }
-      if (nums[1] !== determinismGoldens) {
-        errors.push(
-          `${testsReadmeRel}: determinism row claims ${String(nums[1])} goldens, ` +
-            `but tests/determinism/golden/*.json counts ${String(determinismGoldens)}`,
-        );
-      }
-    }
-  }
-
-  const intRow = tableRow("integration");
-  if (intRow !== null) {
-    const nums = boldNumbers(intRow);
-    if (nums.length < 1) {
-      errors.push(
-        `${testsReadmeRel}: the integration row must state its count as "**N** suites"`,
-      );
-    } else if (nums[0] !== integrationSuites) {
-      errors.push(
-        `${testsReadmeRel}: integration row claims ${String(nums[0])} suites, ` +
-          `but tests/integration/*.test.ts counts ${String(integrationSuites)}`,
-      );
-    }
-  }
-
-  const broRow = tableRow("browser");
-  if (broRow !== null) {
-    const nums = boldNumbers(broRow);
-    if (nums.length < 1) {
-      errors.push(
-        `${testsReadmeRel}: the browser row must state its count as "**N** Playwright specs"`,
-      );
-    } else if (nums[0] !== browserSpecs) {
-      errors.push(
-        `${testsReadmeRel}: browser row claims ${String(nums[0])} specs, ` +
-          `but tests/browser/*.spec.ts counts ${String(browserSpecs)}`,
-      );
-    }
-  }
-
-  const visRow = tableRow("visual");
-  if (visRow !== null) {
-    const nums = boldNumbers(visRow);
-    if (nums.length < 2) {
-      errors.push(
-        `${testsReadmeRel}: the visual row must state its spec and golden ` +
-          `counts as "**N** specs, **M** committed PNG goldens"`,
-      );
-    } else {
-      if (nums[0] !== visualSpecs) {
-        errors.push(
-          `${testsReadmeRel}: visual row claims ${String(nums[0])} specs, ` +
-            `but tests/visual/*.spec.ts counts ${String(visualSpecs)}`,
-        );
-      }
-      if (nums[1] !== visualGoldens) {
-        errors.push(
-          `${testsReadmeRel}: visual row claims ${String(nums[1])} goldens, ` +
-            `but git tracks ${String(visualGoldens)} .png files under tests/visual/`,
-        );
-      }
-    }
-  }
+let suiteSummary = "";
+try {
+  const catalog = testCatalog(root);
+  suiteSummary = Object.entries(catalog)
+    .map(([name, paths]) => paths.length + " " + name)
+    .join(", ");
+} catch (error) {
+  errors.push(error.message);
 }
+const testsReadme = read("tests/README.md") ?? "";
+const scripts = JSON.parse(read("package.json")).scripts;
+for (const [directory, script, project] of [
+  ["determinism", "test:suites"],
+  ["integration", "test:suites"],
+  ["browser", "test:browser", "chromium"],
+  ["browser/webgpu", "test:browser", "webgpu"],
+  ["visual", "test:browser", "visual"],
+]) {
+  const row = testsReadme
+    .split("\n")
+    .find((line) => line.includes("](" + directory + "/)"));
+  if (
+    !scripts[script] ||
+    !row?.includes("bun run " + script) ||
+    (project && !row.includes("`" + project + "`"))
+  )
+    errors.push(
+      "tests/README.md: missing directory or runner for " + directory + "/",
+    );
+}
+if (!testsReadme.includes("`node tools/test-catalog.mjs`"))
+  errors.push("tests/README.md: missing command for the live test catalog");
 
 // ---------------------------------------------------------------------------
 // 5. docs/AUDIT-120.md's verdict table is internally consistent.
@@ -742,5 +633,5 @@ if (errors.length) {
 console.log(
   `check-docs: OK (${realExamples.length} runnable examples, ` +
     `${placeholderExamples.length} placeholders, ${RETIRED.length} retired claims pinned, ` +
-    `${String(packageCount)} packages, ${String(determinismSuites)}/${String(integrationSuites)}/${String(browserSpecs)} suites)`,
+    `${String(packageCount)} packages, ${suiteSummary})`,
 );
