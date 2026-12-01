@@ -43,6 +43,7 @@ import {
   type ShaderUnaryOp,
   type ShaderValueType,
 } from "./shader-graph.js";
+import { ShaderVariable } from "./shader-variable.js";
 import { NodeMaterial, type NodeMaterialOptions } from "./node-material.js";
 import { integerSampleType, type MaterialTexture } from "./texture.js";
 
@@ -1295,6 +1296,11 @@ export class ShaderGraphBuilder {
       type,
       source: this.expression(source).nodeId,
     });
+  }
+
+  /** Create a graph local with prefix and postfix updates and persistent snapshots. */
+  variable(initial: ShaderOperand): ShaderVariable {
+    return new ShaderVariable(this, this.expression(initial));
   }
 
   /** Packs, unpacks or combines exact integer words and explicitly converts shader lanes. */
