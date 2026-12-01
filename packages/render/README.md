@@ -54,6 +54,12 @@ renderer.renderEffect({
 
 Register the WebGL effect pipeline with `registerEffectPipeline()` before rendering the pass. Exposure scales linear RGB. Select clamped `"linear"`, `"reinhard"`, Narkowicz `"aces"`, Three.js ACES `"aces-filmic"`, `"agx"`, `"cineon"`, or Khronos PBR `"neutral"`. ACES filmic and AgX transform linear RGB primaries while compressing highlights. Neutral also desaturates bright colors. The default uses unit exposure and applies sRGB encoding. All operators preserve alpha. Read an HDR target with `new Float32Array(await renderer.readPixels(hdr))` to inspect its stored linear values.
 
+### Render a screen shader to a texture
+
+Create a `ShaderRenderTexture` from a screen-domain graph effect and call `update(renderer, source.colorTexture)` to render it. The returned attachment keeps its identity across draws and resizes, so another pass can keep sampling it. Set `resolutionScale` to scale the output relative to the source, or pass `size: [width, height]` for fixed dimensions before scaling. With `autoUpdate: false`, call `invalidate()` to request a new draw. Call `dispose()` when finished.
+
+For a single draw, `convertToShaderTexture(effect, renderer, source.colorTexture)` returns the output attachment. The caller owns its `renderTarget`. Passing an existing texture or render target reuses the texture and preserves its ownership.
+
 ## Batching and visibility
 
 Use `BatchedMesh` for independently transformed instances of rigid shapes with a shared material. `RenderBatcher` groups compatible consecutive draws. Each camera tests item bounds against its frustum. A particle emitter can supply live bounds for its particles.
