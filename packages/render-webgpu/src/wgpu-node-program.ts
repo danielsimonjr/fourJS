@@ -1518,6 +1518,7 @@ export class WgpuNodePipelineStore
     pass: GpuRenderPassEncoder,
     item: NodeRenderItem,
     frame: WgpuNodeFrameState,
+    afterDraw?: () => void,
   ): number {
     if (this.#disposed) {
       return frame.stencilReference;
@@ -1769,8 +1770,15 @@ export class WgpuNodePipelineStore
       slot += 1;
     }
     for (const buffer of namedBuffers) pass.setVertexBuffer(slot++, buffer);
-    submitMeshDraw(pass, geometry, frame.statistics, instances, item);
+    const submitted = submitMeshDraw(
+      pass,
+      geometry,
+      frame.statistics,
+      instances,
+      item,
+    );
     this.#cursorBytes = cursor + record.strideBytes;
+    if (submitted) afterDraw?.();
     return reference;
   }
 

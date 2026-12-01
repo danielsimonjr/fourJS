@@ -2,15 +2,15 @@
 
 The r187 inspector combines seven tabs with a renderer profiler and optional color-grading and shader-graph editors. FourJS exposes live parameter editing from `fourJS/diagnostics`. Its existing diagnostics APIs provide measurements for other tools.
 
-| r187 operation                                                                                                                    | fourJS coverage                                                                                                                                                                                                                                                                                                                                |
-| --------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Open a parameter group, change a number with a slider or keyboard, toggle a property, select a named value or run a button action | `ParameterInspector` binds native DOM controls to getters, setters and commands. The browser comparison edits camera zoom, visibility and layer masks against the actual r187 Parameters tab. Call `refresh()` after external updates.                                                                                                         |
-| Inspect render and compute timings and memory graphs                                                                              | MemoryInspector plots described resource bytes and counts. PerformanceInspector plots frame rate, CPU and GPU load and displays nested pass timings. Driver-only allocations and automatic backend pass breakdowns remain open.                                                                                                                |
-| Record, clear, inspect and export frame calls by hierarchy or count                                                               | FrameTimelineInspector records selected renderer and backend methods in call order. Browse their hierarchy, rank operations by frequency or export the raw calls.                                                                                                                                                                              |
-| Browse a shader output, split the viewer or maximize it                                                                           | TextureInspector previews live 2D textures, render targets and screen-domain shader graphs. A positioned viewport host enables fullscreen inspection and an adjustable split over the rendered scene.                                                                                                                                          |
-| Filter console levels and copy messages                                                                                           | `ConsoleInspector` filters a 200-row history by severity and text, groups consecutive repeats and copies selected or visible messages. [Browser comparison](../../tests/browser/inspector-parameters.spec.ts)                                                                                                                                  |
-| Persist settings, switch profiler backend or edit a color grade or shader graph                                                   | InspectorSettings persists URL or origin preferences and mounts registered editors. ShaderGraphInspector edits and reapplies native material and effect graphs. Force WebGL selects the native WebGL2 backend for the next initialization. Interactive color grading is tracked in [#1262](https://github.com/danielsimonjr/fourJS/pull/1262). |
-| Edit text or color fields, drag a numeric scrubber, rename or hide individual controllers                                         | `addText` and `addColor` bind live text and sRGB hex fields. Vertical pointer drags adjust numbers. Use `panel.controls[index]` to rename or hide a row. [Chromium comparison](../../tests/browser/inspector-parameters.spec.ts)                                                                                                               |
+| r187 operation                                                                                                                    | fourJS coverage                                                                                                                                                                                                                        |
+| --------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Open a parameter group, change a number with a slider or keyboard, toggle a property, select a named value or run a button action | `ParameterInspector` binds native DOM controls to getters, setters and commands. The browser comparison edits camera zoom, visibility and layer masks against the actual r187 Parameters tab. Call `refresh()` after external updates. |
+| Inspect render and compute timings and memory graphs                                                                              | MemoryInspector plots described resource bytes and counts. PerformanceInspector plots frame rate, CPU and GPU load and displays nested pass timings. Driver-only allocations and automatic backend pass breakdowns remain open.        |
+| Record, clear, inspect and export frame calls by hierarchy or count                                                               | FrameTimelineInspector records selected renderer and backend methods in call order. Browse their hierarchy, rank operations by frequency or export the raw calls.                                                                      |
+| Browse a shader output, split the viewer or maximize it                                                                           | TextureInspector previews live 2D textures, render targets and screen-domain shader graphs. A positioned viewport host enables fullscreen inspection and an adjustable split over the rendered scene.                                  |
+| Filter console levels and copy messages                                                                                           | `ConsoleInspector` filters a 200-row history by severity and text, groups consecutive repeats and copies selected or visible messages. [Browser comparison](../../tests/browser/inspector-parameters.spec.ts)                          |
+| Persist settings, choose a renderer, or edit a color grade or shader graph                                                        | InspectorSettings persists preferences and exposes the selected backend. ColorGradingInspector edits ordered grading stages. ShaderGraphInspector edits individual inputs and live uniforms.                                           |
+| Edit text or color fields, drag a numeric scrubber, rename or hide individual controllers                                         | `addText` and `addColor` bind live text and sRGB hex fields. Vertical pointer drags adjust numbers. Use `panel.controls[index]` to rename or hide a row. [Chromium comparison](../../tests/browser/inspector-parameters.spec.ts)       |
 
 ```ts
 import { ParameterInspector } from "fourJS/diagnostics";
@@ -190,3 +190,24 @@ Pass an optional fourth argument to `editor.add` to expose live uniform controls
 ### Choosing the rendering backend
 
 Construct `InspectorSettings` before initializing the application. Pass `settings.rendererSelection` to the application's `renderer` option or to `resolveRenderer`. **Force WebGL** selects `webgl2`. Clearing it restores the registry's automatic selection. The setting follows the chosen URL or origin storage scope. Supply `onRendererChange` to reinitialize the application or reload the page after a change. Reading or restoring settings leaves existing renderer instances under application control.
+
+## Live color grading
+
+ColorGradingInspector applies an ordered list of stages to a 3D lookup table. You can change exposure, white balance, brightness, hue, contrast, saturation and vibrance. Lift, gamma, gain and offset each have red, green, blue and master controls. Add, reorder, bypass or reset stages while a renderer uses the effect.
+
+```ts
+import { ColorGradingInspector } from "fourJS/diagnostics";
+
+const grade = new ColorGradingInspector(container, [
+  { kind: "exposure", params: { exposure: 0.5 } },
+  { kind: "contrast", params: { contrast: 1.2, pivot: 0.4 } },
+]);
+renderer.renderEffect({
+  kind: "effect",
+  source: sceneTarget.colorTexture,
+  target: outputTarget,
+  effect: grade.effect,
+});
+```
+
+The default table has 32 samples per axis. Pass a third constructor argument from 2 to 64 to choose a different resolution. `grade.exportLut()` returns a copy of the floating-point RGB samples in red-fastest order and the input domain. Dispose the editor when the application finishes using the effect. Curves, imported LUT stages and graphical wheel controls remain open. [WebGL2 and WebGPU comparisons](../../tests/browser/fixtures/inspector-grading-check.ts)

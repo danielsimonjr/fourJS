@@ -223,6 +223,8 @@ Use `shaderNormalFromDepth(builder, topLeftUv, depthSampler, inverseProjection, 
 
 For disk sampling, pass pixel coordinates to `interleavedGradientNoise(position)`. Use the result to vary the rotation in radians for `vogelDiskSample(builder, index, count, rotation)`. Sample indices start at zero.
 
+Use `shaderVolumeNormal(builder, sampler, coordinate)` for scalar volumes. It reads the red channel on either side of each axis and returns the normalized direction toward decreasing values. Positions within 0.0001 of a face return its inward normal. Volume samplers default to the center of the unit cube when both explicit and scoped coordinates are absent. Use `shaderBlurredTexture(builder, sampler, uv, amount)` to add a fraction of the texture’s maximum mip level as a bias. A value of zero preserves the original filtering.
+
 Use `builder.textureSize(name, level, dimension)` to read a bound texture’s mip width and height as a `vec2` in a vertex or fragment expression. The defaults query level zero of a 2D texture. Use `builder.maxMipLevel(name, dimension)` for the base-two logarithm of the larger base-level dimension, including fractional values for non-power-of-two textures.
 
 Use `builder.loadTexel(name, xy, level)` to fetch one unfiltered color texel in a surface shader. Coordinates are zero-based for the selected mip and truncate to integers. Supply a valid coordinate and an allocated mip level. The level defaults to zero. Pass `"array"` or `"3d"` as the fourth argument and supply three coordinates to address an array layer or a volume slice. Array layers persist across mip levels, while a volume’s depth shrinks along with its width and height.
@@ -260,3 +262,5 @@ Use `rotateShaderPosition(builder, point, rotation, order)` for rotations about 
 Use `builder.bitcast(value, type)` to reinterpret the bits of a 32-bit scalar or each lane of an equally wide vector. For example, `builder.bitcast(-1, "uint")` produces the unsigned word `0xbf800000`.
 
 Use `ShaderFunction.overload(...functions)` to dispatch a reusable call by caller domain, argument count and type. Pass the builder first and then the arguments. Exact parameter matches win, with declaration order resolving ties. Scalar and vector conversions follow TSL lane selection, splatting and padding. Pass an explicit matrix expression for a matrix parameter.
+
+To give a `ShaderFunction` an integer input, include its name in `parameters` and map that name to an integer constant's node ID in `integerParameters`. A call substitutes the caller's typed expression for that slot. Overload resolution requires matching width and signedness for integer parameters, preserving all 32 bits in every lane.
