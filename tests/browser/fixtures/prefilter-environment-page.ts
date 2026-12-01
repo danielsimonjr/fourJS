@@ -125,3 +125,11 @@ window.fourPmremProbe = async (backend) => {
   }
 };
 document.body.dataset["pmrem"] = "ready";
+
+import { compareLdrPrefilter } from "./ldr-prefilter-reference.mjs";
+declare global {
+  interface Window {
+    compareLdrPrefilter(): { actual: number[]; ref: number[] }[];
+  }
+}
+window.compareLdrPrefilter = compareLdrPrefilter;

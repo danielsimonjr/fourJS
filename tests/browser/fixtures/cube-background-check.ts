@@ -2104,6 +2104,11 @@ export function registerCubeBackgroundTest(): void {
       "prefilter-environment-page.ts",
       "[data-pmrem='ready']",
     );
+    if (info.project.name === "chromium") {
+      const pairs = await page.evaluate(() => window.compareLdrPrefilter());
+      for (const { actual, ref } of pairs)
+        actual.forEach((v, i) => expect(v).toBeCloseTo(ref[i], 2));
+    }
     const result = await page.evaluate(
       (b) => window.fourPmremProbe!(b as "webgl" | "webgpu"),
       info.project.name === "webgpu" ? "webgpu" : "webgl",

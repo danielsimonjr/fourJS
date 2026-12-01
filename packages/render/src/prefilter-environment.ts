@@ -1,5 +1,5 @@
 import { cubeFaceRay } from "./cube-face-ray.js";
-import { Vector3 } from "@fourjs/math";
+import { srgbToLinear, Vector3 } from "@fourjs/math";
 import { decodeFloat16, encodeFloat16, float16Words } from "./float16.js";
 import { SHADOW_CUBE_FACES } from "./shadow-atlas.js";
 import { Texture } from "./texture.js";
@@ -41,11 +41,17 @@ export function createPrefilteredEnvironment(
   }
   let source: Float32Array;
   if (data instanceof Float32Array) source = data;
-  else if ("format" in cube && cube.format === "rgba16float")
+  else if ("format" in cube && cube.format === "rgba8unorm") {
+    const srgb = cube.colorSpace === "srgb";
+    source = Float32Array.from(data, (byte, index) => {
+      const normalized = byte / 255;
+      return srgb && index % 4 !== 3 ? srgbToLinear(normalized) : normalized;
+    });
+  } else if ("format" in cube && cube.format === "rgba16float")
     source = Float32Array.from(float16Words(data), decodeFloat16);
   else
     throw new RangeError(
-      "Expected a linear float32 cube or RGBA16F cube texture.",
+      "Expected a float32 cube or a readable RGBA8 or RGBA16F cube texture.",
     );
   if (source.length !== width * width * 24 || !source.every(Number.isFinite))
     throw new RangeError("Invalid HDR cube face data.");
