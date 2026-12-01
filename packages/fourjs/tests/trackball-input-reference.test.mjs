@@ -5,7 +5,7 @@ import { OrthographicCamera, PerspectiveCamera } from "@fourjs/scene";
 import { TrackballControls } from "../src/trackball-controls.js";
 afterEach(() => vi.unstubAllGlobals());
 it.each([true, false])(
-  "matches trackball mouse, keyboard, damping and wheel (orthographic=%s)",
+  "matches trackball mouse, keyboard, wheel, touch and damped frames (orthographic=%s)",
   (ortho) => {
     const win = Object.assign(new EventTarget(), {
       pageXOffset: 0,
@@ -49,12 +49,20 @@ it.each([true, false])(
         expect(n.target[k]).toBeCloseTo(ref.target[k], 8);
       }
       expect(c.zoom).toBeCloseTo(r.zoom, 8);
+      expect(
+        Math.abs(
+          c.rotation.x * r.quaternion.x +
+            c.rotation.y * r.quaternion.y +
+            c.rotation.z * r.quaternion.z +
+            c.rotation.w * r.quaternion.w,
+        ),
+      ).toBeCloseTo(1, 8);
     }
-    function pointer(type, x, y, button) {
+    function pointer(type, x, y, button, id = 1, touch = false) {
       const e = () =>
         Object.assign(new Event(type), {
-          pointerId: 1,
-          pointerType: "mouse",
+          pointerId: id,
+          pointerType: touch ? "touch" : "mouse",
           button,
           clientX: x,
           clientY: y,
@@ -98,6 +106,30 @@ it.each([true, false])(
         frame();
         frame();
       }
+    }
+    for (const roll of [false, true]) {
+      n.multiTouchRoll = ref.multiTouchRoll = roll;
+      n.rollSpeed = ref.rollSpeed = 1.7;
+      pointer("pointerdown", 230, 100, 0, 11, true);
+      pointer("pointermove", 234, 99, 0, 11, true);
+      frame();
+      pointer("pointerdown", 120, 101, 0, 23, true);
+      frame();
+      for (const [id, x, y] of [
+        [23, 113, 96],
+        [11, 235, 104],
+        [23, 125, 111],
+      ]) {
+        pointer("pointermove", x, y, 0, id, true);
+        frame();
+      }
+      pointer("pointerup", 125, 111, 0, 23, true);
+      frame();
+      pointer("pointermove", 240, 113, 0, 11, true);
+      frame();
+      pointer("pointerup", 240, 113, 0, 11, true);
+      frame();
+      frame();
     }
     n.dispose();
     ref.dispose();
