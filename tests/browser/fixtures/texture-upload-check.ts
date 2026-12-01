@@ -8,6 +8,54 @@ import { build } from "vite";
 import { loadProbe } from "./cube-background-check.js";
 
 export function registerTextureUploadTest(): void {
+  test("MaterialX frame, time, height and transfer match r187 and analytic values", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "materialx-time-conversion-page.mjs",
+      "[data-materialx-time-conversion='ready']",
+    );
+    const rows = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            materialXTimeConversionProbe(
+              gpu: boolean,
+            ): Promise<{ name: string; max: number }[]>;
+          }
+        ).materialXTimeConversionProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(rows).toHaveLength(28);
+    expect(rows.filter((row) => !(row.max < 0.002))).toEqual([]);
+  });
+
+  test("MaterialX numeric and selection nodes match r187 and independent numeric results", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "materialx-hsv-page.mjs",
+      "[data-materialx-hsv='ready']",
+    );
+    const rows = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            materialXHsvProbe(
+              g: boolean,
+              mode: string,
+            ): Promise<{ name: string; difference: number }[]>;
+          }
+        ).materialXHsvProbe(gpu, "numeric"),
+      info.project.name === "webgpu",
+    );
+    expect(rows).toHaveLength(51);
+    for (const row of rows)
+      expect(row.difference, JSON.stringify(row)).toBeLessThan(0.006);
+  });
+
   test("MaterialX coordinate ramps and placement match r187 and analytic pixels", async ({
     page,
   }, info) => {
@@ -25,7 +73,7 @@ export function registerTextureUploadTest(): void {
         ).rampProbe(gpu),
       info.project.name === "webgpu",
     );
-    expect(rows).toHaveLength(7);
+    expect(rows).toHaveLength(9);
     expect(rows.filter((row) => !(row.max < 0.002))).toEqual([]);
   });
   test("MaterialX rotations and signed arithmetic match r187 and independent values", async ({

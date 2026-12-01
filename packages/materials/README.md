@@ -400,3 +400,5 @@ For reflections inside a box-shaped room, pass a world-space ray, the full box s
 ### Shader fog factors
 
 Use `shaderMeshPositions` with the current model-view transform to supply `points.view.swizzle("z").negate()` as forward camera depth and `points.world.swizzle("y")` as world height. The range, exponential-density and exponential-height factors can feed any graph expression. The height factor vanishes at and above the threshold, and rises as either camera depth or distance below the threshold grows. `shaderFog(builder, outputRGBA, fogRGB, factor)` mixes linear color and preserves the output alpha.
+
+For MaterialX shader graphs, `materialXAtan2(builder, y, x)` takes Y first. `materialXSafePower` and `materialXContrast` use the first component of their primary input as r187 does. `materialXSmoothstep` steps at the high edge when bounds coincide or are reversed. `materialXConditional` accepts the `ifgreater`, `ifgreatereq` and `ifequal` operators. `materialXSeparate` reads a numbered component or an output name such as `outg`. Imported float, vector and color graphs use the same operations with typed MaterialX ports.

@@ -5,6 +5,7 @@ import {
   type MaterialXImage,
 } from "./materialx-expression.js";
 import { materialXChannel, materialXRouting } from "./materialx-routing.js";
+import { materialXNumeric } from "./materialx-numeric.js";
 import { materialXVector } from "./materialx-vector.js";
 import { readMaterialXArchive } from "./materialx-archive.js";
 import { readBoundedBytes } from "./bounded-body.js";
@@ -80,6 +81,7 @@ export function createMaterialXLoader(
       }
       const definitions = new Map<string, Definition>();
       const prefixes: string[] = [];
+      let documentColorSpace = "lin_rec709";
       const stack: (Definition | undefined)[] = [];
       function key(scope: string, name: string) {
         return scope + "/" + name;
@@ -95,6 +97,8 @@ export function createMaterialXLoader(
           let node: Definition | undefined;
           if (!stack.length && tag.name !== "materialx")
             reject("Expected a MaterialX document.");
+          if (!stack.length)
+            documentColorSpace = tag.attrs.colorspace ?? "lin_rec709";
           if (parent && (tag.name === "input" || tag.name === "output")) {
             const ports = tag.name === "input" ? parent.inputs : parent.outputs;
             if (!name || ports.has(name))
@@ -172,7 +176,12 @@ export function createMaterialXLoader(
           if (!node) reject("Unknown MaterialX node.");
           if (node.kind === "constant")
             value = inherit(node.inputs.get("value"), scope);
-          else if (node.kind === "texcoord") {
+          else if (node.kind === "time" || node.kind === "frame") {
+            if (node.attrs.type !== "float")
+              reject("MaterialX time and frame require a float output.");
+            value = [0];
+            expression = { kind: node.kind, components: 1 };
+          } else if (node.kind === "texcoord") {
             const index = Number(node.inputs.get("index")?.value ?? 0);
             if (index !== 0 && index !== 1)
               reject("Unsupported MaterialX texture coordinate set.");
@@ -196,7 +205,8 @@ export function createMaterialXLoader(
             const uri = node.prefix + filename;
             image = imageNodes.get(node) ?? {
               ...(archive?.image(uri) ?? { url: resolveAssetUri(url, uri) }),
-              colorSpace: node.attrs.colorspace,
+              colorSpace:
+                node.inputs.get("file")?.colorspace ?? node.attrs.colorspace,
               texCoord: index,
             };
             imageNodes.set(node, image);
@@ -212,6 +222,10 @@ export function createMaterialXLoader(
               image,
               components: width,
               ...(coordinate ? { uv: coordinate } : {}),
+              ...(node.inputs.get("file")?.colorspace === "srgb_texture" &&
+              documentColorSpace === "lin_rec709"
+                ? { decodeSrgb: true }
+                : {}),
             };
             if (coordinate) image = undefined;
           } else if (
@@ -250,6 +264,12 @@ export function createMaterialXLoader(
               return components;
             };
             const vector =
+              materialXNumeric(node, (key, fallback) => {
+                const authored = read(key);
+                if (authored) return authored;
+                sources.set(key, { value: fallback });
+                return fallback;
+              }) ??
               materialXVector(node.kind, node.attrs.type, read) ??
               materialXRouting(
                 node.kind,

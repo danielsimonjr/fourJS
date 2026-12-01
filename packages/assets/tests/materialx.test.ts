@@ -490,6 +490,21 @@ it("retains MaterialX procedural coordinates and typed default endpoints", async
       { value: [0] },
     ],
   });
+  for (const clock of ["time", "frame"]) {
+    expect(await expr(clock, "float")).toMatchObject({
+      kind: clock,
+      components: 1,
+    });
+    await expect(expr(clock, "color3")).rejects.toThrow(/float output/);
+  }
+  expect(await expr("heighttonormal", "vector3")).toMatchObject({
+    operator: "heighttonormal",
+    inputs: [{ value: [0] }, { value: [1] }, { kind: "uv", index: 0 }],
+  });
+  await expect(expr("heighttonormal", "color3")).rejects.toThrow(/output type/);
+  await expect(
+    expr("heighttonormal", "vector3", '<input name="scale" value="1,2"/>'),
+  ).rejects.toThrow(/width/);
   await expect(expr("ramplr", "matrix33")).rejects.toThrow(/output type/);
   await expect(expr("place2d", "color3")).rejects.toThrow(/output type/);
   await expect(

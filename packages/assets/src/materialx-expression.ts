@@ -1,3 +1,7 @@
+import {
+  materialXNumericPorts,
+  type MaterialXNumericOperator,
+} from "./materialx-numeric.js";
 import { modelError } from "./model-package.js";
 
 /** A MaterialX image resolved against the containing document, with its authored color space and UV set. */
@@ -37,14 +41,23 @@ export type MaterialXExpression = { readonly components: number } & (
   | {
       readonly kind: "coordinate";
       readonly operator:
-        "ramplr" | "ramptb" | "splitlr" | "splittb" | "ramp4" | "place2d";
+        | "ramplr"
+        | "ramptb"
+        | "splitlr"
+        | "splittb"
+        | "ramp4"
+        | "place2d"
+        | "heighttonormal";
       readonly inputs: readonly MaterialXExpression[];
     }
+  | { readonly kind: "time" | "frame" }
   | { readonly kind: "uv"; readonly index: 0 | 1 }
   | {
       readonly kind: "image";
       readonly image: MaterialXImage;
       readonly uv?: MaterialXExpression;
+      /** Decode encoded file texels when the document uses linear Rec. 709. */
+      readonly decodeSrgb?: true;
     }
   | {
       readonly kind: "channel";
@@ -57,7 +70,7 @@ export type MaterialXExpression = { readonly components: number } & (
     }
   | {
       readonly kind: "math";
-      readonly operator: keyof typeof ports;
+      readonly operator: keyof typeof ports | MaterialXNumericOperator;
       readonly inputs: readonly MaterialXExpression[];
     }
 );
@@ -105,6 +118,14 @@ export function materialXSampleOperation(
     });
     return { kind: "compose", components, inputs };
   }
+  const numeric = materialXNumericPorts(kind);
+  if (numeric)
+    return {
+      kind: "math",
+      operator: kind as MaterialXNumericOperator,
+      components,
+      inputs: numeric.map(([name]) => operand(name)),
+    };
   if (!Object.hasOwn(ports, kind))
     return modelError(
       "materialx",

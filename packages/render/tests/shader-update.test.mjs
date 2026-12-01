@@ -5,6 +5,7 @@ import {
   scheduleShaderUpdate,
   setShaderDrawHooks,
   withShaderFrame,
+  shaderFrameNumber,
 } from "../src/index.js";
 
 const view = { camera: { projectionDepthRange: "zero-to-one" } };
@@ -168,4 +169,36 @@ it("retries declined and throwing callbacks inside the same render and animation
       expect(attempts).toBe(3);
     });
   }
+});
+
+it("retains the renderer-local frame ordinal across passes, skipped draws and nested renders", () => {
+  const a = {},
+    b = {},
+    m = {},
+    observed = [];
+  expect(shaderFrameNumber(a)).toBe(0);
+  const submit = (renderer, id) =>
+    draw(beginShaderDrawUpdates(renderer, {}), m, id);
+  setShaderDrawHooks(m, {
+    object(context) {
+      if (context.objectId === "outer") submit(a, "nested");
+      observed.push([context.objectId, context.frameNumber]);
+    },
+  });
+  withShaderFrame(a, () => {});
+  withShaderFrame(a, () => {
+    submit(a, "pass 1");
+    withShaderFrame(a, () => submit(a, "pass 2"));
+    submit(b, "other");
+  });
+  submit(a, "outer");
+  expect(observed).toEqual([
+    ["pass 1", 2],
+    ["pass 2", 2],
+    ["other", 1],
+    ["nested", 4],
+    ["outer", 3],
+  ]);
+  expect(shaderFrameNumber(a)).toBe(4);
+  expect(shaderFrameNumber(b)).toBe(1);
 });

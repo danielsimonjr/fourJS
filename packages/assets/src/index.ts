@@ -512,3 +512,4 @@ export type {
 export type { FbxSkin } from "./fbx-skin.js";
 export type { LwoSurface, LwoImageMap } from "./lwo-surface.js";
 export type { MaterialXExpression } from "./materialx-expression.js";
+export type { MaterialXNumericOperator } from "./materialx-numeric.js";

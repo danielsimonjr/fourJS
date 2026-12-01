@@ -29,10 +29,12 @@ export function instantiateMaterialXSurface(
     surface.category === "surface_unlit"
       ? undefined
       : sampledMaterialXFactors(surface);
-  const graph = Array.from(surface.expressions?.keys() ?? []).some(
-    (name) =>
+  const graph = Array.from(surface.expressions ?? []).some(
+    ([name, expression]) =>
       (!surface.images?.has(name) && !sampled?.factors.has(name)) ||
-      (surface.category === "surface_unlit" && name !== "emission_color"),
+      (surface.category === "surface_unlit" &&
+        (name !== "emission_color" ||
+          (expression.kind === "image" && expression.decodeSrgb))),
   );
   if (graph) {
     if (surface.category !== "surface_unlit")
