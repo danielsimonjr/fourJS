@@ -94,7 +94,7 @@ export function registerGradingInspectorTest() {
         ).inspectGradeProbe(gpu),
       info.project.name === "webgpu",
     );
-    expect(rows).toHaveLength(13);
+    expect(rows).toHaveLength(20);
     for (const r of rows) {
       expect(r.max, JSON.stringify(rows)).toBeLessThan(0.000001);
       expect(r.stable).toBe(true);

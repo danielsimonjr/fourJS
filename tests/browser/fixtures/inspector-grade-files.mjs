@@ -54,4 +54,5 @@ window.compareGradeFiles = async () => {
     bitmap.close();
   }
 };
+window.savedGradeProject = () => panel.exportProject();
 document.body.dataset.gradeFiles = "ready";

@@ -141,8 +141,8 @@ export class ColorLutEffect implements GraphEffect {
     };
     this.graph = graph ??= gradeGraph();
   }
-  /** Updates a floating-point table of the same dimensions while keeping its graph and GPU texture bindings. */
-  setSamples(rgb: Float32Array): void {
+  /** Updates or resizes a floating-point table while keeping its graph and texture binding. */
+  setSamples(rgb: Float32Array, nextSize = this.uniforms.layoutInfo[0]): void {
     const texture = this.textures.lut;
     const [size, columns] = this.uniforms.layoutInfo;
     const bytes = texture.source.data;
@@ -155,6 +155,36 @@ export class ColorLutEffect implements GraphEffect {
       texture.height !== size * Math.ceil(size / columns)
     )
       throw new Error("Updating samples requires a live floating-point LUT.");
+    if (nextSize !== size) {
+      if (
+        !Number.isSafeInteger(nextSize) ||
+        nextSize < 2 ||
+        rgb.length !== 3 * nextSize ** 3
+      )
+        throw new RangeError(
+          "Color LUT samples must match the requested size.",
+        );
+      const columns = Math.ceil(Math.sqrt(nextSize));
+      const width = columns * nextSize,
+        height = Math.ceil(nextSize / columns) * nextSize;
+      const pixels = new Uint16Array(4 * width * height);
+      packFloatSamples(rgb, nextSize, columns, width, pixels);
+      texture.source = {
+        ...texture.source,
+        width,
+        height,
+        data: new Uint8Array(pixels.buffer),
+      };
+      this.uniforms.layoutInfo.splice(
+        0,
+        4,
+        nextSize,
+        columns,
+        1 / width,
+        1 / height,
+      );
+      return;
+    }
     // A replaced byte view can start at an odd offset. Pack aligned words before copying it back.
     const packed =
       bytes.byteOffset % 2 === 0 ? bytes : new Uint8Array(bytes.byteLength);

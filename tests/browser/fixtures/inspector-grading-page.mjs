@@ -15,10 +15,13 @@ import {
   registerWebgpuNodeMaterialPipeline,
 } from "@fourjs/render-webgpu";
 import { Inspector } from "three/addons/inspector/Inspector.js";
-import { LUT_PRESETS } from "three/addons/inspector/extensions/color-grading/LUTMath.js";
+import {
+  LUT_PRESETS,
+  sample3DLUT,
+} from "three/addons/inspector/extensions/color-grading/LUTMath.js";
 import { ColorGrading } from "three/addons/inspector/extensions/color-grading/ColorGrading.js";
 import * as T from "three/webgpu";
-import { vec4, texture3D } from "three/tsl";
+import { vec4, texture3D, renderOutput } from "three/tsl";
 import { lut3D } from "three/addons/tsl/display/Lut3DNode.js";
 import { WhiteBalanceModule } from "three/addons/inspector/extensions/color-grading/modules/WhiteBalanceModule.js";
 import { ExposureModule } from "three/addons/inspector/extensions/color-grading/modules/ExposureModule.js";
@@ -199,7 +202,11 @@ window.inspectGradeProbe = async (gpu) => {
   );
   const quad = new T.QuadMesh(mat),
     out = new T.RenderTarget(1, 1);
-  const snap = async (entries, expected = reference(entries, 8)) => {
+  const snap = async (
+    entries,
+    expected = reference(entries, 8),
+    source = src,
+  ) => {
     const actual = panel.exportLut().rgb;
     let max = 0;
     for (let i = 0; i < actual.length; i += 3) {
@@ -209,7 +216,7 @@ window.inspectGradeProbe = async (gpu) => {
     }
     renderer.renderEffect({
       kind: "effect",
-      source: src.colorTexture,
+      source: source.colorTexture,
       target: dest,
       effect,
     });
@@ -316,6 +323,118 @@ window.inspectGradeProbe = async (gpu) => {
       );
       panel.setStages(wheelEditors.panel.stages);
       await snap([], expected);
+    }
+    const saved = new ColorGrading(),
+      sceneInspector = new Inspector();
+    const converted = new RenderTarget({
+      width: 1,
+      height: 1,
+      depth: false,
+      format: "rgba16float",
+    });
+    sceneInspector.addTab(saved);
+    try {
+      const oneCorner = Array.from({ length: 8 }, (_, i) =>
+        i === 3 ? [1, 1, 1] : [0, 0, 0],
+      );
+      const centerPanel = new ColorGradingInspector(
+        document.createElement("div"),
+        [],
+        3,
+      );
+      try {
+        centerPanel.importCube(
+          ["LUT_3D_SIZE 2", ...oneCorner.map((v) => v.join(" "))].join("\n"),
+        );
+        const native = centerPanel.exportLut().rgb[3 * (1 + 3 * (1 + 3))];
+        const upstream = sample3DLUT(0.5, 0.5, 0.5, 2, oneCorner)[0];
+        if (native !== 0.125 || upstream !== 0)
+          throw Error(
+            "Unexpected imported CUBE corner weights: " + [native, upstream],
+          );
+      } finally {
+        centerPanel.dispose();
+      }
+      panel.applyPreset("Vintage Warm Film");
+      // r187 reads the low-green corner twice at high red on the lower blue plane.
+      // Equal high-red corners isolate project serialization from that interpolation bug.
+      panel.importCube(
+        [
+          'TITLE "Mixer"',
+          "LUT_3D_SIZE 2",
+          "0 0.5 0",
+          "0.5 0 1",
+          "0.2 0.6 0",
+          "0.5 0 1",
+          "0.1 1 0.3",
+          "0 0.1 0.9",
+          "0.6 0.5 1",
+          "0 0.1 0.9",
+        ].join("\n"),
+        0.42,
+      );
+      panel.setStages([
+        ...panel.stages,
+        { kind: "exposure", enabled: false, params: { exposure: 1.1 } },
+      ]);
+      const portable = panel.exportProject();
+      saved.deserialize(JSON.parse(portable));
+      // An upstream edit after opening the native project must survive saving it again.
+      const imported = saved.pipelineOrder.find((id) =>
+        id.startsWith("importedCube_"),
+      );
+      saved.modulesMap.get(imported).fromJSON({ params: { weight: 0.63 } });
+      const pivot = saved.modulesMap.get("contrast");
+      pivot.fromJSON({ params: { contrast: 1.18, contrastPivot: 0.46 } });
+      const expected = saved.generate3DLUTData(8);
+      // Force a resize of a texture already used by both renderers.
+      panel.importProject(
+        JSON.stringify({ ...JSON.parse(portable), lutSize: 3 }),
+      );
+      panel.setStages([{ kind: "brightness", params: { brightness: 1 } }]);
+      renderer.renderEffect({
+        kind: "effect",
+        source: src.colorTexture,
+        target: dest,
+        effect,
+      });
+      const resized = new Uint8Array(await renderer.readPixels(dest));
+      if (!resized.slice(0, 3).every((v) => v === 255))
+        throw Error("Stale resized grading LUT: " + resized);
+      const color = vec4(...input.map((v) => v / 255));
+      for (const mode of [
+        T.NoToneMapping,
+        T.LinearToneMapping,
+        T.ReinhardToneMapping,
+        T.CineonToneMapping,
+        T.ACESFilmicToneMapping,
+        T.AgXToneMapping,
+        T.NeutralToneMapping,
+      ]) {
+        saved.selectedToneMapping = mode;
+        saved.modulesMap
+          .get("renderer")
+          .fromJSON({ params: { toneMapping: mode, exposure: 0.75 } });
+        panel.importProject(JSON.stringify(saved.serialize()));
+        renderer.renderEffect({
+          kind: "effect",
+          source: src.colorTexture,
+          target: converted,
+          effect: panel.outputEffect,
+        });
+        three.toneMappingExposure = 0.75;
+        const display = renderOutput(color, mode, T.SRGBColorSpace);
+        // Native scene targets carry straight RGB; r187 supports this input convention on RenderOutputNode.
+        display.premultipliedAlpha = false;
+        mat.fragmentNode = lut3D(display, texture3D(cube), 8, 1);
+        mat.needsUpdate = true;
+        await snap([], expected, converted);
+        rows.at(-1).mode = mode;
+      }
+    } finally {
+      converted.dispose();
+      sceneInspector.removeTab(saved);
+      sceneInspector.dispose();
     }
     return rows;
   } finally {

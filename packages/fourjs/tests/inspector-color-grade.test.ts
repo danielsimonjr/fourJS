@@ -628,3 +628,179 @@ it("updates live wheel values, keeps master separate, and disconnects the old wh
   expect(texture.version).toBe(removedVersion);
   grade.dispose();
 });
+
+it("restores ordered editable projects, imported domains, resolution and bound output settings atomically", async () => {
+  const host = new Element(),
+    grade = new ColorGradingInspector(host, [], 5);
+  grade.applyPreset("Cyberpunk Neon");
+  grade.importCube(
+    [
+      'TITLE "Grade"',
+      "LUT_3D_SIZE 2",
+      "DOMAIN_MIN -1 0 0",
+      "DOMAIN_MAX 1 1 2",
+      "0 0 0",
+      "1 0 0",
+      "0 1 0",
+      "1 1 0",
+      "0 0 1",
+      "1 0 1",
+      "0 1 1",
+      "1 1 1",
+    ].join("\n"),
+    0.67,
+  );
+  grade.setStages([
+    ...grade.stages,
+    {
+      kind: "contrast",
+      enabled: false,
+      params: { contrast: 1.6, pivot: 0.42 },
+    },
+    { kind: "hue", params: { hue: -17 } },
+  ]);
+  const mode = host.find("option", "AgX").parent!;
+  mode.value = mode.find("option", "AgX").value;
+  mode.dispatchEvent(new Event("change"));
+  const exposure = host.find("label", "Renderer exposure").find("input");
+  exposure.value = "1.55";
+  exposure.dispatchEvent(new Event("change"));
+  const project = grade.exportProject();
+  const lattice = grade.exportLut().rgb;
+  const secondHost = new Element(),
+    restored = new ColorGradingInspector(secondHost, [], 3);
+  const effect = restored.effect,
+    texture = effect.textures.lut,
+    output = restored.outputEffect;
+  restored.importProject(project);
+  expect(restored.outputEffect).toBe(output);
+  expect(output).toEqual({
+    kind: "output-transform",
+    toneMapping: "agx",
+    exposure: 1.55,
+  });
+  expect(restored.size).toBe(5);
+  expect(restored.effect).toBe(effect);
+  expect(restored.effect.textures.lut).toBe(texture);
+  expect(restored.exportLut().rgb).toEqual(lattice);
+  expect(restored.exportProject()).toBe(project);
+  const json = JSON.parse(project);
+  const badCube = JSON.parse(project);
+  const cubeId = badCube.pipelineOrder.find((id: string) =>
+    id.startsWith("importedCube_"),
+  );
+  badCube.modules[cubeId].params.dataLines[0] = [1, 2];
+  const invalids = [
+    null,
+    { ...json, version: 1 },
+    { ...json, lutSize: 1 },
+    { ...json, lutSize: 65 },
+    { ...json, pipelineOrder: ["missing"] },
+    { ...json, pipelineOrder: ["renderer", "renderer"] },
+    badCube,
+  ];
+  const badCard = (card: object) => ({
+    ...json,
+    pipelineOrder: ["example"],
+    modules: { example: card },
+  });
+  invalids.push(
+    badCard({ type: "colorWheel", mode: "tint", params: {} }),
+    badCard({ type: "fake", params: {} }),
+    badCard({ type: "curves", params: { curves: { rgb: 23 } } }),
+    badCard({
+      type: "curves",
+      params: { curves: { rgb: [{ x: 0.5, y: 2 }] } },
+    }),
+    badCard({ type: "importedCube", params: { size: 2, dataLines: [] } }),
+    badCard({
+      type: "importedCube",
+      params: { ...json.modules[cubeId].params, title: 'bad"' },
+    }),
+    badCard({ type: "exposure", params: { exposure: "1" } }),
+    badCard({ type: "gain", enabled: 12, params: {} }),
+    {
+      ...json,
+      modules: {
+        ...json.modules,
+        renderer: { params: { toneMapping: 5, exposure: 1 } },
+      },
+    },
+    {
+      ...json,
+      modules: {
+        ...json.modules,
+        renderer: { params: { toneMapping: 2, exposure: 6 } },
+      },
+    },
+  );
+  invalids.push(
+    { ...json, modules: [] },
+    { ...json, pipelineOrder: null },
+    { ...json, pipelineOrder: [1] },
+    { ...json, pipelineOrder: ["output"], modules: { output: null } },
+    {
+      ...json,
+      pipelineOrder: ["renderer"],
+      modules: { renderer: { params: null } },
+    },
+    badCard({ type: "brightness", params: null }),
+    badCard({ type: "cube", params: {} }),
+    badCard({
+      type: "importedCube",
+      params: {
+        size: 2,
+        dataLines: Array(8).fill([0, 0, 0]),
+        domainMax: [1, null, 1],
+      },
+    }),
+  );
+  const version = texture.version;
+  for (const bad of invalids)
+    expect(() => restored.importProject(JSON.stringify(bad))).toThrow();
+  expect(texture.version).toBe(version);
+  expect(restored.exportProject()).toBe(project);
+  const change = secondHost.find("label", "LUT resolution").find("input");
+  change.value = "6";
+  change.dispatchEvent(new Event("change"));
+  expect(restored.size).toBe(6);
+  expect(texture.width).toBe(18);
+  const none = secondHost.find("option", "None").parent!;
+  none.value = none.find("option", "None").value;
+  none.dispatchEvent(new Event("change"));
+  expect(output.exposure).toBe(1);
+  expect(
+    JSON.parse(restored.exportProject()).modules.renderer.params.exposure,
+  ).toBe(1.55);
+  const open = secondHost.find("label", "Open grade project").find("input");
+  Object.assign(open, { files: [new Blob([project])] });
+  open.dispatchEvent(new Event("change"));
+  await vi.waitFor(() => expect(restored.exportProject()).toBe(project));
+  const minimal = {
+    version: 2,
+    lutSize: 2,
+    pipelineOrder: ["renderer", "importedCube_1", "gammaBal"],
+    modules: {
+      renderer: { params: {} },
+      importedCube_1: {
+        type: "importedCube",
+        params: { size: 2, dataLines: Array(8).fill([0, 0, 0]) },
+      },
+      gammaBal: { type: "colorWheel", mode: "gammaBal", params: { r: 0.1 } },
+    },
+  };
+  restored.importProject(JSON.stringify(minimal));
+  expect(restored.outputEffect).toEqual({
+    kind: "output-transform",
+    toneMapping: "none",
+    exposure: 1,
+  });
+  expect(restored.stages[0].params?.weight).toBe(1);
+  expect(restored.stages[1].params?.red).toBe(0.1);
+  expect(
+    JSON.parse(restored.exportProject()).modules.importedCube_0.params.title,
+  ).toBe("Imported LUT");
+  restored.dispose();
+  expect(() => restored.importProject(project)).toThrow(/disposed/);
+  grade.dispose();
+});
