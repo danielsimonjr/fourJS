@@ -1,3 +1,4 @@
+import { volumeSliceFrames } from "./inspector-volume-slices.mjs";
 import { Texture } from "@fourjs/render";
 import * as T from "three/webgpu";
 import { texture } from "three/tsl";
@@ -106,7 +107,14 @@ export async function inspectorDataFrames(view, renderer, readPreview, useGpu) {
       viewer,
       target,
     );
-    return { integers: frames, layers, expressions };
+    const volumes = await volumeSliceFrames(
+      view,
+      readPreview,
+      three,
+      viewer,
+      target,
+    );
+    return { integers: frames, layers, expressions, volumes };
   } finally {
     target.dispose();
     viewer.dispose();

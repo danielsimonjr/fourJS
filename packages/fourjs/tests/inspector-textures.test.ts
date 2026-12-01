@@ -139,9 +139,8 @@ it("rejects unsupported sources and invalid preview sizes", async () => {
     new Texture({
       width: 1,
       height: 1,
-      dimension: "3d",
-      depth: 2,
-      data: new Uint8Array(8),
+      dimension: "cube",
+      data: new Uint8Array(24),
     }),
     disposed,
   ];
@@ -354,7 +353,7 @@ it("selects array layers, remembers each entry and clamps its layer after a resi
   });
   const color = tex();
   const label = host.children[0].children.at(-1)!;
-  const input = label.children[0];
+  const input = label.children.at(-1)!;
   const active = () =>
     (renderer.render.mock.lastCall![0].children[0] as Mesh<NodeMaterial>)
       .material;
@@ -404,7 +403,21 @@ it("selects array layers, remembers each entry and clamps its layer after a resi
     dimension: "3d",
     data: new Uint8Array(4),
   };
-  await expect(view.refresh()).rejects.toThrow(/Unsupported texture preview/);
+  await view.refresh();
+  expect(input.attrs.get("aria-label")).toBe("Volume slice");
+  expect(active().getUniform("layer")[0]).toBe(0.5);
+  expect(active().getTexture("preview")).toBe(atlas);
+  expect(material.getTexture("preview")).toBeNull();
+  atlas.source = {
+    width: 1,
+    height: 1,
+    depth: 4,
+    dimension: "3d",
+    data: new Uint8Array(16),
+  };
+  await view.setLayer(3);
+  expect(active().getUniform("layer")[0]).toBe(0.875);
+  await expect(view.setLayer(4)).rejects.toThrow(/in-range/);
   view.remove("Atlas");
   await view.refresh();
   expect(label.hidden).toBe(true);

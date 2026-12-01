@@ -76,7 +76,7 @@ The renderer needs node-material sampling and screen output effects. Register `r
 
 To inspect integer data, register a 2D `rgba8sint` or `rgba8uint` texture with `add(name, texture)` and select its name. Use nearest filtering. After editing the texture bytes, call `texture.markDirty()` and `await textures.refresh()`. RGB channels use their integer values directly, so zero and negative components display black and values of one or greater reach full intensity.
 
-WebGPU also accepts a single-channel `r32uint` storage texture from `renderer.createStorageTexture()`. Register it with `add()` and call `refresh()` after a compute pass writes to it. Its red channel displays in grayscale. The preview shows display colors. Cube faces and volume slices require other visualization paths. [Renderer pixel comparisons](../../tests/browser/fixtures/inspector-texture-check.ts) · [Selection and resource lifetime tests](../../packages/fourjs/tests/inspector-textures.test.ts)
+WebGPU also accepts a single-channel `r32uint` storage texture from `renderer.createStorageTexture()`. Register it with `add()` and call `refresh()` after a compute pass writes to it. Its red channel displays in grayscale. The preview shows display colors. Cube faces require a separate visualization path. [Renderer pixel comparisons](../../tests/browser/fixtures/inspector-texture-check.ts) · [Selection and resource lifetime tests](../../packages/fourjs/tests/inspector-textures.test.ts)
 
 Register a non-integer 2D array texture with `add(name, texture)`. Select the entry, then choose its zero-based **Array layer** or call `await textures.setLayer(index)`. Each entry remembers its layer. If a replacement source has fewer layers, the next refresh clamps the selection to the last available layer. Normalized single-channel `r8unorm` sources display in grayscale in either dimension.
 
@@ -90,7 +90,7 @@ atlas.addLayerUpdate(2);
 await textures.refresh();
 ```
 
-The renderer samples the original array. Removing an entry or disposing the inspector releases its preview resources and leaves the application-owned atlas usable. The same selected layer appears in the thumbnail, split and fullscreen views. Integer uploads require a 2D texture. [Layer comparisons against the r187 Viewer](../../tests/browser/fixtures/inspector-array-layers.mjs)
+The renderer samples the original array. Removing an entry or disposing the inspector releases its preview resources and leaves the application-owned atlas usable. The same selected layer appears in the thumbnail, split and fullscreen views. For a 3D texture, select **Volume slice** or call `setLayer(z)`. The viewer samples the center of that depth slice so linear filtering preserves its color. The same control updates on a live upload or a change in volume depth. Integer uploads require a 2D texture. [Layer comparisons against the r187 Viewer](../../tests/browser/fixtures/inspector-array-layers.mjs)
 
 To inspect an intermediate in a surface material, pass its original graph node ID to `addExpression`. The inspector draws the expression on its preview quad. Uniforms, textures and storage buffers come from the source material on each refresh. A presentation callback can select channels or scale the displayed value. The source material keeps its original color output.
 
