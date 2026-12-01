@@ -31,7 +31,11 @@ import {
   exportTransformClips,
   type MeshSceneClip,
 } from "./export-transform-clips.js";
-import { materialTextureWriter } from "./glb-material-textures.js";
+import {
+  materialTextureWriter,
+  type DeferTexturePixels,
+  type GltfTexturePixels,
+} from "./glb-material-textures.js";
 
 type ExtensionWriters<T> = ReadonlyMap<
   string,
@@ -107,6 +111,11 @@ export interface MeshSceneGlbAsyncOptions extends Omit<
   | "beforeExport"
   | "afterExport"
 > {
+  /** Converts a live 2D block-compressed texture to bottom-up RGBA8 in the source color space. Called once per texture in this export. */
+  readonly decompressTexture?: (
+    source: MaterialTexture,
+    maxTextureSize: number,
+  ) => GltfTexturePixels | PromiseLike<GltfTexturePixels>;
   readonly materialExtensionWriters?: AsyncWriters<
     StandardMaterial | UnlitMaterial
   >;
@@ -280,7 +289,8 @@ export function exportMeshSceneGlb(
   const sources = root instanceof Node ? [root] : root;
   if (!sources.length) throw new RangeError("Provide at least one glTF scene.");
   for (const source of sources) options.beforeExport?.(source);
-  const bytes = prepareScene(root, sources, options)();
+  const encode = prepareScene(root, sources, options)();
+  const bytes = encode();
   for (const source of sources) options.afterExport?.(source);
   return bytes;
 }
@@ -295,19 +305,53 @@ export async function exportMeshSceneGlbAsync(
   const {
     materialExtensionWriters,
     textureExtensionWriters,
+    decompressTexture,
     beforeExport,
     afterExport,
     ...sync
   } = options;
   for (const source of sources) await beforeExport?.(source);
   const tasks: (() => Promise<void>)[] = [];
-  const encode = prepareScene(
+  const conversions = new Map<
+    MaterialTexture,
+    ((image: GltfTexturePixels) => void)[]
+  >();
+  const prepare = prepareScene(
     root,
     sources,
     sync,
     deferredWriters(materialExtensionWriters, tasks),
     deferredWriters(textureExtensionWriters, tasks),
+    decompressTexture &&
+      ((texture, apply) => {
+        const uses = conversions.get(texture);
+        if (uses) uses.push(apply);
+        else conversions.set(texture, [apply]);
+      }),
   );
+  if (decompressTexture) {
+    for (const [texture, uses] of conversions) {
+      const image = await decompressTexture(
+        texture,
+        options.maxTextureSize ?? Infinity,
+      );
+      if (
+        texture.disposed ||
+        !image ||
+        !Number.isSafeInteger(image.width) ||
+        image.width < 1 ||
+        !Number.isSafeInteger(image.height) ||
+        image.height < 1 ||
+        !(image.data instanceof Uint8Array) ||
+        image.data.byteLength !== image.width * image.height * 4
+      )
+        throw new RangeError(
+          "glTF decompression requires a live source and tightly packed RGBA8 pixels with positive integer dimensions.",
+        );
+      for (const apply of uses) apply(image);
+    }
+  }
+  const encode = prepare();
   for (const task of tasks) await task();
   const bytes = encode();
   for (const source of sources) await afterExport?.(source);
@@ -320,12 +364,14 @@ function prepareScene(
   options: MeshSceneGlbOptions,
   deferMaterial?: DeferredWriter<StandardMaterial | UnlitMaterial>,
   deferTexture?: DeferredWriter<MaterialTexture>,
+  deferPixels?: DeferTexturePixels,
 ) {
   const writeTextures = materialTextureWriter(
     options.textureExtensionWriters &&
       ((texture) => writeExtensions(texture, options.textureExtensionWriters)),
     deferTexture,
     options.maxTextureSize,
+    deferPixels,
   );
   const surfaces = new Map<StandardMaterial | UnlitMaterial, GlbSurface>();
   function surfaceFor(material: unknown): GlbSurface | undefined {
@@ -553,24 +599,25 @@ function prepareScene(
       };
     }
   }
-  return prepareMeshHierarchyGlb(
-    nodes,
-    scenes,
-    animations.map((clip) => ({
-      ...clip,
-      channels: clip.channels.map((channel) => {
-        const index =
-          channel.path === "weights"
-            ? pivotContents.get(channel.node)
-            : channel.path === "translation"
-              ? undefined
-              : rotatingPivots.get(channel.node);
-        return index === undefined ? channel : { ...channel, node: index };
-      }),
-    })),
-    options.copyright,
-    options.defaultScene,
-  );
+  return () =>
+    prepareMeshHierarchyGlb(
+      nodes,
+      scenes,
+      animations.map((clip) => ({
+        ...clip,
+        channels: clip.channels.map((channel) => {
+          const index =
+            channel.path === "weights"
+              ? pivotContents.get(channel.node)
+              : channel.path === "translation"
+                ? undefined
+                : rotatingPivots.get(channel.node);
+          return index === undefined ? channel : { ...channel, node: index };
+        }),
+      })),
+      options.copyright,
+      options.defaultScene,
+    );
 }
 
 /** Writes a self-contained glTF 2.0 JSON file with binary data embedded in a base64 buffer URI. */

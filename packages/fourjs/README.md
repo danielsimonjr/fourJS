@@ -322,6 +322,8 @@ The glTF exporters accept `maxTextureSize` to cap embedded PNG width and height 
 
 Use `exportMeshSceneGltfAsync` or `exportMeshSceneGlbAsync` when texture or material extension writers need to await resource conversion. The async exporters also await lifecycle callbacks and propagate rejected conversions.
 
+To export a live 2D block-compressed texture, pass `decompressTexture(source, maxTextureSize)` to an async exporter with `materials: true`. Return `{ width, height, data }` or a promise for it. The bytes must be tightly packed RGBA8 in the source texture’s color space, with row zero at the bottom. The callback may resize the image. The writer applies its configured size limit, retains the source sampler and material transform, and converts the source once across all emitted bindings in that export.
+
 Use `exportMeshSceneGltf(root, options)` for a standalone JSON file. Its embedded buffer URI carries mesh, animation and image bytes. Both exporters accept `includeCustomExtensions: true` to write application-defined node extensions from `node.metadata.gltfExtensions`. For example, `{ VENDOR_sensor: { unit: "Pa" } }` adds a sensor extension and declares it in `extensionsUsed`. Imported optional node extensions are available in the same metadata field, with an independent copy for each scene instance. Applications must update any extension-specific resource indices when changing the exported scene.
 
 When exporting a GLB with `exportMeshSceneGlb(root, { materials: true })`, each primitive includes `COLOR_0` only if its standard material uses vertex colours. Shared geometry streams are encoded once. Geometry-only GLB export preserves all authored colour streams.
