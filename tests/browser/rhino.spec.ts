@@ -2,7 +2,7 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { test, expect } from "@playwright/test";
 import { resolveWorldTransforms } from "@fourjs/scene";
-import type { Line, Object3D } from "three";
+import type { Line } from "three";
 import { createRhinoLoader } from "../../packages/assets/src/rhino.js";
 import { rhinoSceneFixture } from "../../packages/assets/tests/rhino-scene-fixture.js";
 import { instantiateRhino } from "../../packages/fourjs/src/rhino.js";
@@ -43,6 +43,11 @@ test("matches r187 world-space curve segments and both Rhino block placements", 
         contentType: "text/html",
         body: '<script type="importmap">{"imports":{"three":"/three.module.js"}}</script>',
       });
+    if (path === "/model.3dm")
+      return route.fulfill({
+        contentType: "application/octet-stream",
+        body: Buffer.from(bytes),
+      });
     const file = files.get(path);
     return file
       ? route.fulfill({
@@ -54,51 +59,46 @@ test("matches r187 world-space curve segments and both Rhino block placements", 
       : route.fulfill({ status: 404 });
   });
   await page.goto("http://rhino.test/");
-  const reference = await page.evaluate(
-    async (data) => {
-      const modulePath = "/3DMLoader.js";
-      const { Rhino3dmLoader } = (await import(
-        modulePath
-      )) as typeof import("three/examples/jsm/loaders/3DMLoader.js");
-      const loader = new Rhino3dmLoader()
-        .setLibraryPath("/codec/")
-        .setWorkerLimit(1);
-      try {
-        const scene = await new Promise<Object3D>((ok, fail) =>
-          loader.parse(Uint8Array.from(data).buffer, ok, fail),
-        );
-        scene.updateMatrixWorld(true);
-        const result: Record<string, number[]> = {};
-        scene.traverse((obj) => {
-          const line = obj as Line;
-          if (!line.isLine) return;
-          const pos = line.geometry.getAttribute("position"),
-            mat = line.matrixWorld.elements;
-          const points = (result[line.name] ??= []);
-          let last: number[] | undefined;
-          for (let i = 0; i < pos.count; i++) {
-            const x = pos.getX(i),
-              y = pos.getY(i),
-              z = pos.getZ(i);
-            const v = [0, 1, 2].map(
-              (axis) =>
-                mat[axis] * x +
-                mat[4 + axis] * y +
-                mat[8 + axis] * z +
-                mat[12 + axis],
-            );
-            if (last && last.some((value, j) => value !== v[j]))
-              points.push(...last, ...v);
-            last = v;
-          }
-        });
-        return result;
-      } finally {
-        loader.dispose();
-      }
-    },
-    Array.from(new Uint8Array(bytes)),
-  );
+  const reference = await page.evaluate(async () => {
+    const modulePath = "/3DMLoader.js";
+    const { Rhino3dmLoader } = (await import(
+      modulePath
+    )) as typeof import("three/examples/jsm/loaders/3DMLoader.js");
+    const loader = new Rhino3dmLoader()
+      .setLibraryPath("/codec/")
+      .setWorkerLimit(1);
+    try {
+      const scene = await loader.loadAsync("/model.3dm");
+      scene.updateMatrixWorld(true);
+      const result: Record<string, number[]> = {};
+      scene.traverse((obj) => {
+        const line = obj as Line;
+        if (!line.isLine) return;
+        const pos = line.geometry.getAttribute("position"),
+          mat = line.matrixWorld.elements;
+        const points = (result[line.name] ??= []);
+        let last: number[] | undefined;
+        for (let i = 0; i < pos.count; i++) {
+          const x = pos.getX(i),
+            y = pos.getY(i),
+            z = pos.getZ(i);
+          const v = [0, 1, 2].map(
+            (axis) =>
+              mat[axis] * x +
+              mat[4 + axis] * y +
+              mat[8 + axis] * z +
+              mat[12 + axis],
+          );
+          if (last && last.some((value, j) => value !== v[j]))
+            points.push(...last, ...v);
+          last = v;
+        }
+      });
+      return result;
+    } finally {
+      loader.dispose();
+    }
+  });
   const instance = instantiateRhino(createRhinoLoader(codec).parse(bytes));
   try {
     resolveWorldTransforms(instance.scene);
