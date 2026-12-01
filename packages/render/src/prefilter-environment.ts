@@ -2,7 +2,7 @@ import { cubeFaceRay } from "./cube-face-ray.js";
 import { srgbToLinear, Vector3 } from "@fourjs/math";
 import { decodeFloat16, encodeFloat16, float16Words } from "./float16.js";
 import { SHADOW_CUBE_FACES } from "./shadow-atlas.js";
-import { Texture } from "./texture.js";
+import { Texture, type TextureSource } from "./texture.js";
 
 type RadianceFaces = {
   readonly width: number;
@@ -17,9 +17,16 @@ export function createPrefilteredEnvironment(
     readonly faceSize?: number;
     readonly samples?: number;
     readonly sigma?: number;
+    readonly target?: Texture;
   } = {},
 ): Texture {
-  const size = options.faceSize ?? Math.max(16, Math.min(128, cube.width));
+  const target = options.target;
+  if (target && (target.disposed || target.dimension !== "cube"))
+    throw new RangeError("Prefilter target must be a live cube texture.");
+  const size =
+    options.faceSize ??
+    target?.width ??
+    Math.max(16, Math.min(128, cube.width));
   const samples = options.samples ?? 128;
   if (
     !Number.isSafeInteger(size) ||
@@ -88,7 +95,7 @@ export function createPrefilteredEnvironment(
       ),
     );
   }
-  return new Texture({
+  const filtered: TextureSource = {
     width: size,
     height: size,
     dimension: "cube",
@@ -99,7 +106,10 @@ export function createPrefilteredEnvironment(
     filter: "linear",
     mipmaps: true,
     minFilter: "linear-mipmap-linear",
-  });
+  };
+  if (!target) return new Texture(filtered);
+  target.source = filtered;
+  return target;
 }
 
 function faceOf(x: number, y: number, z: number): number {
