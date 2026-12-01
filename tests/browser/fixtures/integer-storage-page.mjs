@@ -1,5 +1,9 @@
 import { planeGeometry } from "@fourjs/geometry";
-import { NodeMaterialBuilder, ShaderStorageBuffer } from "@fourjs/materials";
+import {
+  NodeMaterialBuilder,
+  ShaderFunction,
+  ShaderStorageBuffer,
+} from "@fourjs/materials";
 import { Mesh, RenderTarget } from "@fourjs/render";
 import {
   WebgpuRenderer,
@@ -38,7 +42,7 @@ const first = [0x81234567, 0xf1000001, 0x10203055, 0x76abcdef];
 const second = [0x81234569, 0x2345ab93, 0x89abcdef, 0xfe00007d];
 const components = "xyzw";
 
-function nativeMaterial(type, lanes, width, target) {
+function nativeMaterial(type, lanes, width, target, reusable) {
   const b = new NodeMaterialBuilder();
   const cell = b.uv().swizzle("x").multiply(width).floor();
   const row = cell.divide(lanes).floor().clamp(0, 1);
@@ -68,7 +72,15 @@ function nativeMaterial(type, lanes, width, target) {
           b.vec4(found.add(1).divide(255), 0, 0, 1),
         ),
     );
-  return b.build();
+  if (!reusable) return b.build();
+  const caller = new NodeMaterialBuilder();
+  const fn = new ShaderFunction({
+    name: "integerWords",
+    graph: b.graph(),
+    parameters: [],
+  });
+  caller.output.color = fn.call(caller);
+  return caller.build();
 }
 
 function referenceMaterial(type, lanes, width, attribute, target) {
@@ -109,7 +121,7 @@ function referenceMaterial(type, lanes, width, attribute, target) {
   return material;
 }
 
-async function compareType(native, reference, type, lanes) {
+async function compareType(native, reference, type, lanes, reusable = false) {
   const signed = type.startsWith("i"),
     ArrayType = signed ? Int32Array : Uint32Array;
   const a = Array.from(new ArrayType(first.slice(0, lanes)));
@@ -122,7 +134,7 @@ async function compareType(native, reference, type, lanes) {
   const width = 2 * lanes + 2,
     cpu = new ShaderStorageBuffer(type, 2);
   cpu.data.set(initial);
-  const material = nativeMaterial(type, lanes, width, b);
+  const material = nativeMaterial(type, lanes, width, b, reusable);
   material.setStorage("words", cpu);
   const attribute = new Three.StorageBufferAttribute(
     new ArrayType(initial),
@@ -190,6 +202,7 @@ async function compareType(native, reference, type, lanes) {
     expected.push(index + 1, 0, 0, 255);
     rows.push({
       type,
+      reusable,
       phase,
       actual: Array.from(actual),
       reference: Array.from(oracle).slice(0, width * 4),
@@ -259,6 +272,9 @@ window.probeIntegerStorage = async () => {
     for (const type of Object.keys(values)) {
       const lanes = Number(type.at(-1)) || 1;
       rows.push(...(await compareType(native, reference, type, lanes)));
+      if (type === "int" || type === "uvec3") {
+        rows.push(...(await compareType(native, reference, type, lanes, true)));
+      }
     }
     return rows;
   } finally {

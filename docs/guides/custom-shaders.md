@@ -262,7 +262,16 @@ subgraph. Parameters name every uniform in the declaration; `result` defaults
 to the graph's colour output and can instead select a typed intermediate node.
 `fn.call(builder, ...arguments)` substitutes typed operands and remaps the
 subgraph into the caller's scope. Repeating the same call with identical argument
-expression handles reuses its result. Named samplers stay explicit resources.
+expression handles reuses its result. Named samplers and storage buffers keep their declared binding types. A function that reads a mesh index uses the vertex or instance index at the draw that called it.
+
+Use `builder.variable(initial)` to hold a scalar or vector while building expressions. `local.assign(expression)` replaces the current value with another expression of the same type. Each read of `local.value` captures the expression that was current at that point.
+
+```ts
+const brightness = builder.variable(builder.uniform("brightness", "float"));
+const before = brightness.value;
+brightness.assign(before.multiply(0.5));
+builder.output.color = builder.vec4(before, brightness.value, 0, 1);
+```
 
 The plugin registry accepts the same JSON-safe declarations through
 `SHADER_OPERATORS` → `registerDefinition()`, with `getDefinition()` for lookup.

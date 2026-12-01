@@ -28,6 +28,7 @@ import {
   SHADER_VALUE_COMPONENTS,
   analyzeShaderGraph,
   analyzeShaderNodeType,
+  forEachShaderNodeReference,
   type ShaderAttributeName,
   type ShaderCustomAttribute,
   type ShaderBinaryOp,
@@ -570,6 +571,17 @@ export class ShaderVariable {
   /** Read the value produced by all preceding updates. */
   get value(): ShaderExpression {
     return this.#value;
+  }
+
+  /** Replace the local value while preserving previously captured reads. */
+  assign(value: ShaderOperand): ShaderExpression {
+    const expression = this.#builder.expression(value);
+    if (this.#builder.typeOf(expression) !== this.#builder.typeOf(this.#value))
+      throw new RangeError(
+        "Shader variable assignment must preserve its type.",
+      );
+    this.#value = expression;
+    return expression;
   }
 
   /** Add one to every lane and return the updated value. */
@@ -1657,6 +1669,23 @@ export class ShaderGraphBuilder {
       );
     }
     return expression;
+  }
+
+  /**
+   * Copy a validated function node, substituting each dependency with its caller expression.
+   * @internal
+   */
+  inlineFunctionNode(
+    node: ShaderNode,
+    values: readonly ShaderExpression[],
+  ): ShaderExpression {
+    const copy = structuredClone(node);
+    forEachShaderNodeReference(node, (id, field, element) => {
+      const mapped = this.own(values[id]).nodeId;
+      if (element === undefined) Reflect.set(copy, field, mapped);
+      else (Reflect.get(copy, field) as ShaderNodeId[])[element] = mapped;
+    });
+    return this.push(copy);
   }
 
   /**
