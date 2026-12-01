@@ -28,6 +28,14 @@ export interface RhinoObject {
   readonly visible: boolean;
   readonly color: readonly [number, number, number, number];
   readonly primitives: readonly RhinoPrimitive[];
+  /** Camera-facing annotation in model coordinates with its original display color bytes. */
+  readonly textDot?: {
+    readonly text: string;
+    readonly fontFace: string;
+    readonly fontHeight: number;
+    readonly point: readonly number[];
+    readonly background: readonly [number, number, number, number];
+  };
   /** World-space OpenNURBS emitter, positioned relative to its containing block. */
   readonly light?: RhinoLight;
   /** Block definition and column-major affine placement for an instance reference. */
@@ -47,6 +55,8 @@ export interface RhinoAsset {
   }[];
   readonly objects: readonly RhinoObject[];
   readonly skipped: readonly string[];
+  /** Remaining decoded-byte budget for deferred rasterization of text dots. */
+  readonly textDotRasterBytes?: number;
   /** Model-space objects owned by each block definition, in authored order. */
   readonly definitions?: ReadonlyMap<string, readonly RhinoObject[]>;
 }
@@ -262,6 +272,9 @@ export function createRhinoLoader(
             withHandle(table.get(i), (o) =>
               withHandle(o.attributes(), (a) => {
                 let instance: RhinoObject["instance"];
+                let dot:
+                  | Omit<NonNullable<RhinoObject["textDot"]>, "background">
+                  | undefined;
                 let light: RhinoLight | undefined;
                 const parts: RhinoPrimitive[] = [];
                 const append = (mesh: Mesh | PointCloud) => {
@@ -270,7 +283,18 @@ export function createRhinoLoader(
                 };
                 if (a.activeSpace !== codec.ActiveSpace.PageSpace)
                   withHandle(o.geometry(), (g) => {
-                    if (g instanceof codec.Light) {
+                    if (g instanceof codec.TextDot) {
+                      const { text, fontFace, fontHeight, point } = g;
+                      if (
+                        point.length !== 3 ||
+                        !point.every(Number.isFinite) ||
+                        !Number.isFinite(fontHeight) ||
+                        fontHeight <= 0
+                      )
+                        invalid("Invalid 3DM text dot.");
+                      reserve(4 * 8 + 4 + 2 * (text.length + fontFace.length));
+                      dot = { text, fontFace, fontHeight, point };
+                    } else if (g instanceof codec.Light) {
                       light = readRhinoLight(codec, g, a.castsShadows);
                       if (light)
                         reserve(
@@ -325,7 +349,7 @@ export function createRhinoLoader(
                           });
                       });
                   });
-                if (!parts.length && !instance && !light) {
+                if (!parts.length && !instance && !light && !dot) {
                   skipped.push(a.id);
                   return;
                 }
@@ -352,6 +376,12 @@ export function createRhinoLoader(
                   ] as const,
                   primitives: parts,
                   ...(instance && { instance }),
+                  ...(dot && {
+                    textDot: {
+                      ...dot,
+                      background: [c.r, c.g, c.b, c.a] as const,
+                    },
+                  }),
                   ...(light && { light }),
                 };
                 if (a.isInstanceDefinitionObject)
@@ -369,7 +399,13 @@ export function createRhinoLoader(
           }
           definitions.set(id, children);
         }
-        return { layers, objects, skipped, definitions };
+        return {
+          layers,
+          objects,
+          skipped,
+          definitions,
+          textDotRasterBytes: remaining,
+        };
       });
     },
   };
