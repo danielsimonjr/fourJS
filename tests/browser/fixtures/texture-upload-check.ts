@@ -316,13 +316,15 @@ export function registerTextureUploadTest(): void {
         ).toonImportProbe(gpu, true),
       info.project.name === "webgpu",
     );
-    expect(rows).toHaveLength(40);
+    expect(rows).toHaveLength(52);
     for (const [i, [native, reference]] of rows.entries())
       for (let c = 0; c < 4; c++)
         expect(
           Math.abs(native[c] - reference[c]),
           JSON.stringify([i, native, reference]),
         ).toBeLessThanOrEqual(2);
+    expect(rows[40][0]).toEqual([0, 0, 0, 255]);
+    expect(rows[44][0][0]).toBeGreaterThan(0);
     expect(rows[16][0]).not.toEqual(rows[20][0]);
   });
   test("imported and exported Three shadow catchers preserve authored shadow tint", async ({

@@ -386,8 +386,11 @@ export function parseThreeMaterial(
   const dynamicToon =
     toonInputs &&
     toonNodes &&
-    Object.values(toonInputs.inputs).some(
-      (key) => toonNodes.get(String(key))?.type !== "ConstNode",
+    Object.entries(toonInputs.inputs).some(
+      ([slot, key]) =>
+        slot === "normalNode" ||
+        slot === "positionNode" ||
+        toonNodes.get(String(key))?.type !== "ConstNode",
     );
   const toonConstants =
     toonInputs && !dynamicToon
@@ -402,6 +405,11 @@ export function parseThreeMaterial(
     config.opacity = toonConstants.opacity;
     get("alphaMap");
   }
+  if (toonInputs?.inputs.positionNode) {
+    get("displacementMap");
+    get("displacementScale");
+    get("displacementBias");
+  }
   const displacement =
     depth || distance || matcap || normal
       ? {
@@ -412,8 +420,14 @@ export function parseThreeMaterial(
         }
       : {};
   function readSurfaceMaps() {
-    const normalMap = bind("normalMap", get("normalMap")),
-      bumpMap = bind("bumpMap", get("bumpMap"));
+    const normalId = get("normalMap"),
+      bumpId = get("bumpMap");
+    const normalMap = toonInputs?.inputs.normalNode
+        ? undefined
+        : bind("normalMap", normalId),
+      bumpMap = toonInputs?.inputs.normalNode
+        ? undefined
+        : bind("bumpMap", bumpId);
     const normalMapType = num("normalMapType", 0),
       normalScale = pair(get("normalScale", [1, 1]), "normalScale"),
       bumpScale = num("bumpScale", 1);

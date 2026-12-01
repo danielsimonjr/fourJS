@@ -15,6 +15,7 @@ import {
 } from "three/webgpu";
 import {
   float,
+  attribute,
   texture,
   uniform,
   vec2,
@@ -476,4 +477,28 @@ it("exports shared toon uniforms and source textures after live vector edits", (
   geom.dispose();
   m.dispose();
   ramp.dispose();
+});
+
+it("retains constant and geometry-based toon normal and position inputs even without surface expressions", () => {
+  const m = new MeshToonNodeMaterial();
+  m.normalNode = vec3(0.25, -0.5, 0.75);
+  const normalOnly = parseThreeMaterial(m.toJSON());
+  expect(normalOnly.material).toBeInstanceOf(NodeMaterial);
+  normalOnly.material.dispose();
+  m.positionNode = attribute("position", "vec3").add(
+    attribute("normal", "vec3").mul(0.1),
+  );
+  const mesh = new Mesh(new BoxGeometry(), m),
+    asset = parseThreeObject(mesh.toJSON());
+  const output = writeThreeObject(asset.root);
+  expect(output.materials[0].inputNodes).toEqual({
+    normalNode: m.normalNode.uuid,
+    positionNode: m.positionNode.uuid,
+  });
+  const resource = asset.materials.get(m.uuid);
+  expect(resource.material.reflection.attributes).toContain("normal");
+  expect(resource.material.graph.positionOffset).toBeDefined();
+  asset.dispose();
+  mesh.geometry.dispose();
+  m.dispose();
 });

@@ -278,7 +278,8 @@ function readGraph(
         if (
           node._attributeName !== "uv" &&
           node._attributeName !== "uv1" &&
-          node._attributeName !== "position"
+          node._attributeName !== "position" &&
+          node._attributeName !== "normal"
         )
           invalid(node._attributeName);
         result = builder.attribute(node._attributeName);
@@ -499,6 +500,7 @@ export function buildThreeClassicNodeMaterial(
         "colorNode",
         "opacityNode",
         "emissiveNode",
+        ...(options.model === "toon" ? ["normalNode", "positionNode"] : []),
         ...(options.model === "phong" ? ["specularNode", "shininessNode"] : []),
       ].includes(key)
     )
@@ -526,12 +528,16 @@ export function buildThreeClassicNodeMaterial(
     }
     const color = read("colorNode", "vec4"),
       opacity = usesOpacity(options) ? read("opacityNode", "float") : undefined,
+      normal = read("normalNode", "vec3"),
+      position = read("positionNode", "vec3"),
       emissive = read("emissiveNode", "vec3"),
       specular = read("specularNode", "vec3"),
       shininess = read("shininessNode", "float");
     nodeUniforms = graph.uniformNames;
     return {
       color,
+      normal,
+      position,
       opacity,
       emissive,
       specular,

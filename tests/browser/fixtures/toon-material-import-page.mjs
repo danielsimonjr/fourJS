@@ -1,7 +1,7 @@
 import * as Classic from "three";
 import { readableNodeTypes } from "./three-readable-node-types.mjs";
 import * as Nodes from "three/webgpu";
-import { vec3, vec4, float, uniform, texture } from "three/tsl";
+import { attribute, vec3, vec4, float, uniform, texture } from "three/tsl";
 import { parseThreeObject, writeThreeObject } from "fourJS";
 import { RenderTarget, Texture } from "@fourjs/render";
 import {
@@ -15,6 +15,7 @@ import {
 } from "@fourjs/render-webgpu";
 import {
   OrthographicCamera,
+  PerspectiveCamera,
   createFullscreenViewport,
   resolveWorldTransforms,
 } from "@fourjs/scene";
@@ -36,7 +37,7 @@ window.toonImportProbe = async (gpu, node = false) => {
     rt = node
       ? new Nodes.RenderTarget(16, 16)
       : new Classic.WebGLRenderTarget(16, 16);
-  const c = new OrthographicCamera({
+  const ortho = new OrthographicCamera({
       left: -1,
       right: 1,
       top: 1,
@@ -44,9 +45,19 @@ window.toonImportProbe = async (gpu, node = false) => {
       near: 0.1,
       far: 10,
     }),
-    rc = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
-  c.position.z = rc.position.z = 2;
-  resolveWorldTransforms(c);
+    refOrtho = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
+  const perspective = new PerspectiveCamera({
+      fieldOfView: Math.PI / 3,
+      aspect: 1,
+      near: 0.1,
+      far: 10,
+    }),
+    refPerspective = new T.PerspectiveCamera(60, 1, 0.1, 10);
+  ortho.position.z =
+    refOrtho.position.z =
+    perspective.position.z =
+    refPerspective.position.z =
+      2;
   const source = new T.Scene(),
     material = node
       ? new Nodes.MeshToonNodeMaterial({ color: 0xd8b490 })
@@ -131,16 +142,49 @@ window.toonImportProbe = async (gpu, node = false) => {
       "paint",
       "emissive",
       ...(node
-        ? ["constant", "transparent", "live", "live-ramp", "live-base"]
+        ? [
+            "constant",
+            "transparent",
+            "live",
+            "live-ramp",
+            "live-base",
+            "live-normal",
+            "live-missed",
+            "live-visible",
+          ]
         : []),
       "minified",
     ]) {
       material.gradientMap =
         variant === "ramp" || variant === "paint" ? textures[0].source : null;
       const live = variant.startsWith("live");
-      if (variant === "live-ramp") source.add(point, spot, spot.target);
+      const customNormal = variant === "live-normal",
+        customPosition =
+          variant === "live-visible" || variant === "live-missed";
+      const c = customNormal ? perspective : ortho,
+        rc = customNormal ? refPerspective : refOrtho;
+      const roll = customNormal ? 0.7 : 0;
+      c.rotation.set(0, 0, Math.sin(roll / 2), Math.cos(roll / 2));
+      rc.rotation.z = roll;
+      resolveWorldTransforms(c);
+      if (node) {
+        material.normalNode = customNormal
+          ? vec3(0.75, -0.5, 0.5).mul(gain)
+          : null;
+        material.normalMap = customNormal ? textures[1].source : null;
+        material.positionNode = customPosition
+          ? attribute("position", "vec3")
+              .mul(0.5)
+              .add(vec3(gain, 0, 0.3))
+          : null;
+        material.displacementMap = customPosition ? textures[1].source : null;
+        material.displacementScale = customPosition ? 30 : 1;
+      }
+      if (variant === "live-ramp" || customPosition)
+        source.add(point, spot, spot.target);
       else source.remove(point, spot, spot.target);
-      if (variant === "live-ramp") material.gradientMap = textures[0].source;
+      if (variant === "live-ramp" || customNormal)
+        material.gradientMap = textures[0].source;
       if (variant === "minified") {
         material.gradientMap = stripeSource;
         mesh.geometry = folded;
@@ -183,7 +227,7 @@ window.toonImportProbe = async (gpu, node = false) => {
         try {
           if (live) {
             const imported = asset.materials.get(material.uuid);
-            gain.value = 0.8;
+            gain.value = variant === "live-visible" ? 0.25 : 0.8;
             imported.material.setUniform(
               imported.nodeUniforms.get(gain.uuid),
               gain.value,
@@ -211,6 +255,16 @@ window.toonImportProbe = async (gpu, node = false) => {
           ]);
           if (node || variant === "default") {
             const exported = writeThreeObject(asset.nodes.get(mesh.uuid));
+            if (
+              node &&
+              ((customPosition &&
+                exported.materials[0].inputNodes.positionNode !==
+                  material.positionNode.uuid) ||
+                (customNormal &&
+                  exported.materials[0].inputNodes.normalNode !==
+                    material.normalNode.uuid))
+            )
+              throw new Error("Lost toon input identity");
             const loader = node
               ? new Nodes.NodeObjectLoader()
                   .setNodes(readableNodeTypes(Nodes, exported.nodes))
