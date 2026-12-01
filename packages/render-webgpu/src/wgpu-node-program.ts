@@ -1412,6 +1412,11 @@ export class WgpuNodePipelineStore
     WeakMap<ShaderGraph, NodeProgramRecord | null>
   >();
   readonly #shadowGraphs = new WeakMap<ShaderGraph, NodeProgramRecord | null>();
+  // Packed WGSL names uniform lanes by index. Byte-identical modules can bind different graph names.
+  readonly #uniformsByGraph = new WeakMap<
+    ShaderGraph,
+    readonly ShaderUniformReflection[]
+  >();
   readonly #byGraph = new WeakMap<ShaderGraph, NodeProgramRecord | null>();
 
   /** The structural cache: emitted WGSL → the one program record. */
@@ -1710,7 +1715,7 @@ export class WgpuNodePipelineStore
     staging[base + 34] = frame.surfaceHeight ?? 0;
     staging[base + 35] = 0;
     let lane = base + 36;
-    for (const uniform of record.emitted.uniforms) {
+    for (const uniform of this.#uniformsByGraph.get(graph)!) {
       lane = writeUniformLanes(
         staging,
         lane,
@@ -2019,6 +2024,7 @@ export class WgpuNodePipelineStore
       }
       return null;
     }
+    this.#uniformsByGraph.set(graph, emitted.uniforms);
     const existing = this.#bySource.get(emitted.code);
     if (existing !== undefined) {
       cache.set(graph, existing);
@@ -2694,9 +2700,10 @@ export class WgpuNodePipelineStore
       writeEffectViewport(staging, staging.length - 4, width, height, rect);
     const uniforms = effect.uniforms;
     if (uniforms !== undefined) {
-      const slots = assignUniformSlots(emitted.uniforms).slots;
+      const uniformLayout = this.#uniformsByGraph.get(effect.graph)!;
+      const slots = assignUniformSlots(uniformLayout).slots;
       const reflected = new Map(
-        emitted.uniforms.map((uniform) => [uniform.name, uniform]),
+        uniformLayout.map((uniform) => [uniform.name, uniform]),
       );
       // Sorted so the packed bytes are a function of the pass, not of a
       // record's key order (§33) — the GL graph-effect arm's rule.

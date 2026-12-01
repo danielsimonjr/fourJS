@@ -2,6 +2,7 @@ import type { NodeMaterial } from "@fourjs/materials";
 import type { Node, Viewport } from "@fourjs/scene";
 import type { NodeRenderItem } from "./render-list.js";
 import type { Renderer } from "./renderer.js";
+import type { ScissorRect } from "./scissor.js";
 import {
   enableShaderDrawSources,
   shaderDrawSource,
@@ -12,6 +13,12 @@ export interface ShaderDrawContext {
   readonly renderer: Renderer;
   readonly scene: Node;
   readonly view: Viewport;
+  /** Zero-based position in this render call's viewport list. */
+  readonly viewIndex: number;
+  /** Active viewport in physical target pixels, measured from the bottom-left. */
+  readonly viewport: Readonly<ScissorRect>;
+  /** Depth convention of clip coordinates consumed by the backend. */
+  readonly depthRange: Viewport["camera"]["projectionDepthRange"];
   readonly item: Readonly<NodeRenderItem>;
   /** Source node identifier. Absent on synthetic render items created without a scene node. */
   readonly objectId: string | undefined;
@@ -81,6 +88,8 @@ class ShaderDrawUpdates {
     item: NodeRenderItem,
     view: Viewport,
     viewIndex: number,
+    viewport: Readonly<ScissorRect> = view,
+    depthRange = view.camera.projectionDepthRange,
   ): (() => void) | undefined {
     const hooks = hooksByMaterial.get(item.material);
     if (!hooks) return undefined;
@@ -91,6 +100,9 @@ class ShaderDrawUpdates {
       renderer: this.renderer,
       scene: this.scene,
       view,
+      viewIndex,
+      viewport,
+      depthRange,
       item,
       objectId: item.id,
       get object() {

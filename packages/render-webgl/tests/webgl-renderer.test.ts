@@ -58,6 +58,7 @@ import {
   createSceneLights,
   particleQuadGeometry,
   resetRenderStatistics,
+  setShaderDrawHooks,
   type EffectRenderPass,
   type GraphEffect,
   type RenderBatch,
@@ -12967,6 +12968,46 @@ describe("WebglRenderer — §60 node materials (RFC 0001)", () => {
       );
     } finally {
       warn.mockRestore();
+    }
+  });
+
+  it("passes physical viewport rectangles and the forward clip range to shader draw hooks", async () => {
+    registerNodeMaterialPipeline();
+    const { renderer, camera } = await initialized();
+    const material = new TestNodeMaterial(flatNodeGraph());
+    const root = createRoot();
+    root.add(nodeRenderable(material));
+    const seen: unknown[] = [];
+    setShaderDrawHooks(material.asMaterial, {
+      material: ({ viewport, viewIndex, depthRange }) =>
+        seen.push([viewIndex, { ...viewport }, depthRange]),
+    });
+    try {
+      renderer.render(root, [
+        createView(camera, {
+          id: "left",
+          normalized: false,
+          x: 0,
+          y: 1,
+          width: 5,
+          height: 3,
+        }),
+        createView(camera, {
+          id: "right",
+          normalized: false,
+          x: 5,
+          y: 2,
+          width: 5,
+          height: 4,
+        }),
+      ]);
+      expect(seen).toEqual([
+        [0, { x: 0, y: 1, width: 5, height: 3 }, "negative-one-to-one"],
+        [1, { x: 5, y: 2, width: 5, height: 4 }, "negative-one-to-one"],
+      ]);
+    } finally {
+      setShaderDrawHooks(material.asMaterial, null);
+      renderer.dispose();
     }
   });
 

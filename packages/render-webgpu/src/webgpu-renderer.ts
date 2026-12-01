@@ -1821,7 +1821,7 @@ export class WebgpuRenderer implements Renderer {
     let stencilReference = 0;
 
     const shaderUpdates = beginShaderDrawUpdates(this, root);
-    let shaderViewIndex = 0;
+    let shaderViewIndex = -1;
     for (const view of views) {
       shaderViewIndex++;
       alphaToCoverage = false;
@@ -2184,6 +2184,8 @@ export class WebgpuRenderer implements Renderer {
             item,
             view,
             shaderViewIndex,
+            viewScissor,
+            this.#reversedDepth ? "reversed-zero-to-one" : "zero-to-one",
           );
           stencilReference = nodeFrame.draw(pass, item, state, afterDraw);
           continue;

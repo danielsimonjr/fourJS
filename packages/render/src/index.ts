@@ -42,6 +42,10 @@ export {
   type LensflareOptions,
 } from "./lensflare.js";
 export {
+  ShaderCameraBindings,
+  type ShaderCameraMember,
+} from "./shader-camera.js";
+export {
   isViewMirrored,
   materialFace,
   orderedTransparentFaces,

@@ -486,6 +486,63 @@ export function registerCubeBackgroundTest(): void {
         ).toBeLessThanOrEqual(3);
     expect(frames[1].native[2]).toBeGreaterThan(frames[2].native[2] + 30);
   });
+  test("camera shader accessors follow live projections, world transforms, and array camera views", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "camera-shader-page.mjs",
+      "[data-camera-shader='ready']",
+    );
+    type Row = {
+      mode: string;
+      member: string;
+      col: number;
+      results: { actual: number[]; expected: number[] }[];
+    };
+    for (const reversed of [false, true]) {
+      const result = await page.evaluate(
+        ([gpu, reverse]) =>
+          (
+            window as unknown as {
+              cameraShaderProbe(
+                gpu: boolean,
+                reverse: boolean,
+              ): Promise<{
+                rows: Row[];
+                reversed: boolean;
+                referenceReversed: boolean;
+              }>;
+            }
+          ).cameraShaderProbe(gpu, reverse),
+        [info.project.name === "webgpu", reversed] as const,
+      );
+      expect(result.reversed).toBe(result.referenceReversed);
+      expect(result.rows).toHaveLength(110);
+      for (const row of result.rows)
+        for (const { actual, expected } of row.results) {
+          expect(expected[0]).toBeGreaterThan(0);
+          expect(
+            Math.max(...actual.map((v, i) => Math.abs(v - expected[i]))),
+            JSON.stringify(row),
+          ).toBeLessThanOrEqual(1);
+        }
+      for (const member of ["planes", "viewport", "position"]) {
+        const eyes = result.rows.find(
+          (row) => row.mode === "array" && row.member === member,
+        )!.results;
+        expect(eyes[0].actual).not.toEqual(eyes[1].actual);
+      }
+      const projections = ["perspective", "moved", "orthographic", "array"].map(
+        (mode) =>
+          result.rows
+            .filter((row) => row.mode === mode && row.member === "projection")
+            .flatMap((row) => row.results[0].actual)
+            .join(","),
+      );
+      expect(new Set(projections).size).toBeGreaterThan(2);
+    }
+  });
   test("secondary directional shadows track occluders and preserve the primary light", async ({
     page,
   }, info) => {

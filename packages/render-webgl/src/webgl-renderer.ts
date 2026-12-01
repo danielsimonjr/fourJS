@@ -2385,7 +2385,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
       setClipControl(this.#clipControl, true);
       state.reversed = reversed;
       const shaderUpdates = beginShaderDrawUpdates(this, root);
-      let shaderViewIndex = 0;
+      let shaderViewIndex = -1;
       for (const view of views) {
         shaderViewIndex++;
         setAlphaCoverage(gl, state, false);
@@ -2778,6 +2778,8 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               item,
               view,
               shaderViewIndex,
+              viewScissor,
+              reversed ? "reversed-zero-to-one" : "negative-one-to-one",
             );
             const samplers = nodeProgram.textures;
             // A first texture upload binds on the current unit. Preserve the frame shadow map on unit 1.
