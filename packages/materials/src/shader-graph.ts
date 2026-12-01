@@ -290,6 +290,11 @@ export type ShaderNode =
         | "screenSize"
         | "fragmentDepth";
     }
+  | {
+      readonly kind: "bitcast";
+      readonly type: ShaderValueType;
+      readonly source: ShaderNodeId;
+    }
   | { readonly kind: "interpolate"; readonly source: ShaderNodeId }
   | {
       readonly kind: "compose";
@@ -667,6 +672,7 @@ export function forEachShaderNodeReference(
       }
       return;
     case "interpolate":
+    case "bitcast":
     case "swizzle":
       visit(node.source);
       return;
@@ -1261,6 +1267,22 @@ function analyzeGraph(
               `got ${String(total)}`,
           );
         }
+        types.push(node.type);
+        break;
+      }
+      case "bitcast": {
+        requireReference(node.source, index, "bitcast source");
+        const source = types[node.source];
+        if (
+          !Object.hasOwn(SHADER_VALUE_COMPONENTS, node.type) ||
+          source.startsWith("mat") ||
+          node.type.startsWith("mat") ||
+          SHADER_VALUE_COMPONENTS[source] !== SHADER_VALUE_COMPONENTS[node.type]
+        )
+          refuse(
+            index,
+            "bitcast requires scalar or vector types of equal width",
+          );
         types.push(node.type);
         break;
       }
