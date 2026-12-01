@@ -34,3 +34,33 @@ it("rejects invalid dimensions, aliased canvases and missing contexts", () => {
   expect(() => drawLinearImage(canvas, canvas)).toThrow(RangeError);
   expect(() => drawLinearImage({ width: 2, height: 2 }, canvas)).toThrow(/2D/);
 });
+
+it("writes rounded per-channel ImageData back to the supplied canvas at the source dimensions", () => {
+  const source = { width: 2, height: 1 };
+  const pixels = {
+    ...source,
+    data: Uint8ClampedArray.of(128, 7, 200, 130, 12, 14, 255, 65),
+  };
+  const calls = [];
+  const ctx = {
+    drawImage(...args) {
+      calls.push(args);
+    },
+    getImageData(...args) {
+      calls.push(args);
+      return pixels;
+    },
+    putImageData(...args) {
+      calls.push(args);
+    },
+  };
+  const canvas = { width: 7, height: 7, getContext: () => ctx };
+  expect(drawLinearImage(source, canvas)).toBe(canvas);
+  expect([canvas.width, canvas.height]).toEqual([2, 1]);
+  expect(calls).toEqual([
+    [source, 0, 0, 2, 1],
+    [0, 0, 2, 1],
+    [pixels, 0, 0],
+  ]);
+  expect(Array.from(pixels.data)).toEqual([55, 1, 147, 57, 1, 1, 255, 13]);
+});
