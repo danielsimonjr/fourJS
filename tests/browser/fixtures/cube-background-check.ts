@@ -2612,6 +2612,47 @@ export function registerCubeBackgroundTest(): void {
       error: 0,
     });
   });
+  test("uniform groups match r187 across object draws, render calls, frames and manual refreshes", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "scheduled-uniform-groups-page.mjs",
+      "[data-scheduled-uniforms='ready']",
+    );
+    const rows = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            scheduledUniformGroupsProbe(gpu: boolean): Promise<
+              {
+                manual: boolean;
+                frame: number;
+                pass: number;
+                actual: number[];
+                expected: number[];
+              }[]
+            >;
+          }
+        ).scheduledUniformGroupsProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(rows).toHaveLength(8);
+    for (const row of rows) {
+      expect(row.actual, JSON.stringify(row)).toEqual(row.expected);
+      const frameStart = row.frame * 4 + 1;
+      const renderStart = frameStart + row.pass * 2;
+      const channels = [0, 1].flatMap((object) =>
+        row.manual
+          ? [frameStart + object, frameStart, renderStart + object]
+          : [renderStart + object, renderStart, frameStart],
+      );
+      const rgb = row.actual.filter((_, index) => index % 4 !== 3);
+      expect(rgb, JSON.stringify(row)).toEqual(
+        channels.map((value) => Math.round((value * 255) / 16)),
+      );
+    }
+  });
   test("shared uniform groups update two materials and detach their values independently", async ({
     page,
   }, info) => {

@@ -209,7 +209,11 @@ import type {
 // would make `four` import all five backends and cost every program a renderer
 // it never uses (§91; MEMORY 2026-08-01). `textureMemoryBytes` reads
 // `resource-memory.ts`'s module-level §83 total and pulls in nothing else.
-import { resolveRenderer, textureMemoryBytes } from "@fourjs/render";
+import {
+  resolveRenderer,
+  textureMemoryBytes,
+  withShaderFrame,
+} from "@fourjs/render";
 
 /**
  * The §10 main-loop events, as §6b types them.
@@ -1796,7 +1800,7 @@ export class Application extends EventEmitter<ApplicationEventMap> {
     const mathAllocBefore = DEV && stats !== null ? constructionCount() : 0;
     this.#stepping = true;
     try {
-      this.scheduler.step(elapsedSeconds);
+      withShaderFrame(this.renderer, () => this.scheduler.step(elapsedSeconds));
     } finally {
       this.#stepping = false;
     }

@@ -57,6 +57,11 @@ export {
   orderedTransparentFaces,
   renderItemFace,
 } from "./material-face.js";
+export { withShaderFrame } from "./shader-frame.js";
+export {
+  ShaderUniformGroup,
+  type ShaderUniformFrequency,
+} from "./shader-uniform-group.js";
 export {
   beginShaderDrawUpdates,
   setShaderDrawHooks,

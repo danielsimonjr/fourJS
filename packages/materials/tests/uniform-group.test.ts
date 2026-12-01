@@ -87,3 +87,25 @@ it("refuses incompatible additions and attachments before changing existing mate
   }
   expect(() => g.clone()).toThrow();
 });
+
+it("copies compatible values without borrowing storage and validates before writing", () => {
+  const target = material();
+  const values = new MaterialUniformGroup().add("gain", "float", 0.25);
+  try {
+    values.copyTo(target);
+    values.set("gain", 0.5);
+    expect(target.getUniform("gain")[0]).toBe(0.25);
+    values.add("missing", "float", 1);
+    expect(() => values.copyTo(target)).toThrow();
+    expect(target.getUniform("gain")[0]).toBe(0.25);
+    values.remove("missing");
+    values.copyTo(target);
+    expect(target.getUniform("gain")[0]).toBe(0.5);
+    target.dispose();
+    expect(() => values.copyTo(target)).toThrow();
+  } finally {
+    values.dispose();
+    target.dispose();
+  }
+  expect(() => values.copyTo(target)).toThrow();
+});
