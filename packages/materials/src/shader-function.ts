@@ -245,6 +245,9 @@ export class ShaderFunction {
                   : builder.vec4(...parts);
           break;
         }
+        case "bitcast":
+          values[index] = builder.bitcast(values[node.source], node.type);
+          break;
         case "swizzle":
           values[index] = builder.swizzle(values[node.source], node.pattern);
           break;

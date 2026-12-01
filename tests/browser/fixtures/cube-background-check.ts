@@ -1221,6 +1221,27 @@ export function registerCubeBackgroundTest(): void {
     expect(frames[0].actual.slice(0, 4)).toEqual([32, 128, 169, 80]);
     expect(frames[1].actual.slice(0, 4)).toEqual([32, 255, 0, 80]);
   });
+  test("plane and ordered Euler position rotations match r187", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "shader-mat2-page.ts", "[data-shader-mat2='ready']");
+    for (const order of [
+      "plane-rotation",
+      "XYZ",
+      "YXZ",
+      "XZY",
+      "YZX",
+      "ZXY",
+      "ZYX",
+    ] as const) {
+      const frames = await page.evaluate(
+        ({ gpu, order }) => window.shaderMat2Probe(gpu, order),
+        { gpu: info.project.name === "webgpu", order },
+      );
+      for (const { actual, expected } of frames)
+        expect(actual).toEqual(expected);
+    }
+  });
   test("rotated Vogel disk samples and interleaved gradient noise match r187", async ({
     page,
   }, info) => {
@@ -1379,6 +1400,26 @@ export function registerCubeBackgroundTest(): void {
     for (const peak of result.peak) expect(peak).toBeGreaterThan(0.01);
     for (const error of result.errors) expect(error).toBeLessThan(0.005);
     expect(result.cones.error).toBeLessThan(0.015);
+  });
+  test("one and two cached diffuse voxel bounces match r187 and increase indirect receiver radiance", async ({
+    page,
+  }, info) => {
+    test.skip(
+      info.project.name !== "webgpu",
+      "The r187 voxelizer requires WebGPU.",
+    );
+    await loadProbe(page, "vxgi-scene-page.ts", "[data-vxgi-scene='ready']");
+    let previous = 0;
+    for (const bounces of [1, 2]) {
+      const result = await page.evaluate(
+        (n) => window.vxgiSceneProbe(false, false, n),
+        bounces,
+      );
+      expect(result.receiver).toBeGreaterThan(previous + 0.01);
+      previous = result.receiver;
+      for (const error of result.errors) expect(error).toBeLessThan(0.004);
+      expect(result.cones.error).toBeLessThan(0.01);
+    }
   });
   test("closed emissive mesh matches r187 solid occupancy and unlit interior radiance", async ({
     page,

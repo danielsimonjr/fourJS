@@ -49,16 +49,14 @@ export type ShaderNodeId = number;
 export type ShaderFloatType =
   "float" | "vec2" | "vec3" | "vec4" | "mat2" | "mat3" | "mat4";
 
-/** Exact 32-bit integer scalar and byte-vector intermediates. */
-export type ShaderIntegerType = "uint" | "int" | "ivec4" | "uvec4";
+/** Exact 32-bit integer scalar and vector intermediates. */
+export type ShaderIntegerType = "uint" | "int" | `${"i" | "u"}vec${2 | 3 | 4}`;
 /** All types carried by a graph edge. */
 export type ShaderValueType = ShaderFloatType | ShaderIntegerType;
 
 /** Recognizes the integer graph types that require bit-preserving transport. */
 export function isShaderIntegerType(type: string): type is ShaderIntegerType {
-  return (
-    type === "int" || type === "uint" || type === "ivec4" || type === "uvec4"
-  );
+  return type === "int" || type === "uint" || /^[iu]vec[234]$/.test(type);
 }
 
 const packedSignatures = {
@@ -78,6 +76,16 @@ const packedSignatures = {
   pack4xU8Clamp: ["uvec4", "uint"],
   unpack4xI8: ["uint", "ivec4"],
   unpack4xU8: ["uint", "uvec4"],
+  ivec2ToFloat: ["ivec2", "vec2"],
+  uvec2ToFloat: ["uvec2", "vec2"],
+  ivec3ToFloat: ["ivec3", "vec3"],
+  uvec3ToFloat: ["uvec3", "vec3"],
+  toInt: ["float", "int"],
+  toUint: ["float", "uint"],
+  toIvec2: ["vec2", "ivec2"],
+  toUvec2: ["vec2", "uvec2"],
+  toIvec3: ["vec3", "ivec3"],
+  toUvec3: ["vec3", "uvec3"],
   toIvec4: ["vec4", "ivec4"],
   toUvec4: ["vec4", "uvec4"],
   ivec4ToFloat: ["ivec4", "vec4"],
@@ -142,6 +150,9 @@ const unaryOperators = [
   "tan",
   "asin",
   "acos",
+  "countLeadingZeros",
+  "countTrailingZeros",
+  "countOneBits",
   "atan",
   "sinh",
   "cosh",
@@ -278,6 +289,11 @@ export type ShaderNode =
         | "screenCoordinate"
         | "screenSize"
         | "fragmentDepth";
+    }
+  | {
+      readonly kind: "bitcast";
+      readonly type: ShaderValueType;
+      readonly source: ShaderNodeId;
     }
   | { readonly kind: "interpolate"; readonly source: ShaderNodeId }
   | {
@@ -537,6 +553,10 @@ export const SHADER_VALUE_COMPONENTS: Readonly<
 > = Object.freeze({
   uint: 1,
   int: 1,
+  ivec2: 2,
+  uvec2: 2,
+  ivec3: 3,
+  uvec3: 3,
   ivec4: 4,
   uvec4: 4,
   float: 1,
@@ -652,6 +672,7 @@ export function forEachShaderNodeReference(
       }
       return;
     case "interpolate":
+    case "bitcast":
     case "swizzle":
       visit(node.source);
       return;
@@ -797,6 +818,15 @@ function unaryResultType(
   op: ShaderUnaryOp,
   source: ShaderValueType,
 ): ShaderValueType {
+  if (
+    op === "countLeadingZeros" ||
+    op === "countTrailingZeros" ||
+    op === "countOneBits"
+  ) {
+    if (!isShaderIntegerType(source))
+      refuse(index, op + " requires an integer");
+    return source;
+  }
   if (Object.hasOwn(packedSignatures, op)) {
     const [input, result] =
       packedSignatures[op as keyof typeof packedSignatures];
@@ -941,7 +971,7 @@ function analyzeGraph(
         }
         for (const component of node.value) {
           if (isShaderIntegerType(node.type)) {
-            const signed = node.type === "int" || node.type === "ivec4";
+            const signed = node.type.startsWith("i");
             if (
               !Number.isInteger(component) ||
               component < (signed ? -2147483648 : 0) ||
@@ -1237,6 +1267,22 @@ function analyzeGraph(
               `got ${String(total)}`,
           );
         }
+        types.push(node.type);
+        break;
+      }
+      case "bitcast": {
+        requireReference(node.source, index, "bitcast source");
+        const source = types[node.source];
+        if (
+          !Object.hasOwn(SHADER_VALUE_COMPONENTS, node.type) ||
+          source.startsWith("mat") ||
+          node.type.startsWith("mat") ||
+          SHADER_VALUE_COMPONENTS[source] !== SHADER_VALUE_COMPONENTS[node.type]
+        )
+          refuse(
+            index,
+            "bitcast requires scalar or vector types of equal width",
+          );
         types.push(node.type);
         break;
       }

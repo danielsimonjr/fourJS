@@ -134,6 +134,19 @@ export class ShaderExpression {
     return this.#builder.binary("divide", this, other);
   }
 
+  /** Count set bits in each 32-bit integer lane. */
+  countOneBits(): ShaderExpression {
+    return this.#builder.unary("countOneBits", this);
+  }
+  /** Count zero bits before the highest set bit (32 for zero). */
+  countLeadingZeros(): ShaderExpression {
+    return this.#builder.unary("countLeadingZeros", this);
+  }
+  /** Count zero bits after the lowest set bit (32 for zero). */
+  countTrailingZeros(): ShaderExpression {
+    return this.#builder.unary("countTrailingZeros", this);
+  }
+
   /** Componentwise power, with this expression as the base. */
   pow(exponent: ShaderOperand): ShaderExpression {
     return this.#builder.binary("pow", this, exponent);
@@ -797,6 +810,50 @@ export class ShaderGraphBuilder {
     });
   }
 
+  /** Blends three planar texture projections by the absolute local surface normal.
+   * Each omitted sampler uses the X-axis texture. Position, normal, and scale may be shader expressions.
+   */
+  triplanarTexture(
+    xSampler: string,
+    options: {
+      ySampler?: string;
+      zSampler?: string;
+      position?: ShaderOperand;
+      normal?: ShaderOperand;
+      scale?: ShaderOperand;
+    } = {},
+  ): ShaderExpression {
+    const position = this.expression(
+      options.position ?? this.attribute("position"),
+    );
+    const normal = this.expression(options.normal ?? this.attribute("normal"));
+    const scale = this.expression(options.scale ?? 1);
+    if (
+      this.typeOf(position) !== "vec3" ||
+      this.typeOf(normal) !== "vec3" ||
+      this.typeOf(scale) !== "float"
+    )
+      throw new RangeError(
+        "Triplanar sampling requires a vec3 position, vec3 normal, and scalar scale.",
+      );
+    const axis = normal.abs().normalize();
+    const weights = axis.divide(axis.dot([1, 1, 1]));
+    const projected = position.multiply(scale);
+    const x = this.sampler(xSampler, projected.swizzle("yz"));
+    const y = this.sampler(
+      options.ySampler ?? xSampler,
+      projected.swizzle("zx"),
+    );
+    const z = this.sampler(
+      options.zSampler ?? xSampler,
+      projected.swizzle("xy"),
+    );
+    return x
+      .multiply(weights.swizzle("x"))
+      .add(y.multiply(weights.swizzle("y")))
+      .add(z.multiply(weights.swizzle("z")));
+  }
+
   /** Gathers one channel from the four neighboring base-level texels of a 2D surface texture. */
   gatherTexture(
     name: string,
@@ -1173,7 +1230,7 @@ export class ShaderGraphBuilder {
     return this.push({ kind: "unary", op, source: this.own(source).nodeId });
   }
 
-  /** Creates an exact signed or unsigned 32-bit scalar or four-lane constant. */
+  /** Creates an exact signed or unsigned 32-bit scalar or vector constant. */
   integer(
     type: ShaderIntegerType,
     value: number | readonly number[],
@@ -1182,6 +1239,15 @@ export class ShaderGraphBuilder {
       kind: "constant",
       type,
       value: typeof value === "number" ? [value] : [...value],
+    });
+  }
+
+  /** Reinterprets the bits of each 32-bit scalar or vector lane without numeric conversion. */
+  bitcast(source: ShaderOperand, type: ShaderValueType): ShaderExpression {
+    return this.push({
+      kind: "bitcast",
+      type,
+      source: this.expression(source).nodeId,
     });
   }
 

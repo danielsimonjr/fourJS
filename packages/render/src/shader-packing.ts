@@ -23,7 +23,7 @@ export function shaderIntegerLiteral(
   values: readonly number[],
   wgsl: boolean,
 ): string {
-  const signed = type === "int" || type === "ivec4";
+  const signed = type.startsWith("i");
   const lanes = values.map((v) =>
     signed
       ? v === -2147483648
@@ -35,10 +35,7 @@ export function shaderIntegerLiteral(
   );
   return lanes.length === 1
     ? lanes[0]
-    : (wgsl ? (signed ? "vec4i" : "vec4u") : type) +
-        "(" +
-        lanes.join(", ") +
-        ")";
+    : (wgsl ? type.slice(1) + type[0] : type) + "(" + lanes.join(", ") + ")";
 }
 
 /** Emits portable integer packing, including WebGL2 and WGSL devices without packed-dot acceleration. */
@@ -71,10 +68,26 @@ export function shaderPackingExpression(
   if (wgsl && Object.hasOwn(wgslMethods, op))
     return wgslMethods[op as keyof typeof wgslMethods] + "(" + a + ")";
   switch (op) {
+    case "toInt":
+      return signed + "(" + a + ")";
+    case "toUint":
+      return unsigned + "(" + a + ")";
+    case "toIvec2":
+    case "toUvec2":
+    case "toIvec3":
+    case "toUvec3": {
+      const type = op.slice(2).toLowerCase();
+      return (wgsl ? type.slice(1) + type[0] : type) + "(" + a + ")";
+    }
     case "toIvec4":
       return ints + "(" + a + ")";
     case "toUvec4":
       return uints + "(" + a + ")";
+    case "ivec2ToFloat":
+    case "uvec2ToFloat":
+    case "ivec3ToFloat":
+    case "uvec3ToFloat":
+      return op.slice(1, 5) + (wgsl ? "f(" : "(") + a + ")";
     case "ivec4ToFloat":
     case "uvec4ToFloat":
       return floats + "(" + a + ")";

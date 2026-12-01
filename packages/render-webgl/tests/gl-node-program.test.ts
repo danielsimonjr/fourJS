@@ -1294,3 +1294,54 @@ it("uploads the rasterized viewport rectangle of a graph draw", () => {
   ).toEqual([1, 3, 4, 2]);
   program.dispose();
 });
+
+it("emits WebGL2 bit counts from a runtime input without ES 3.10 builtins", () => {
+  for (const op of [
+    "countOneBits",
+    "countLeadingZeros",
+    "countTrailingZeros",
+  ] as const) {
+    const graph: ShaderGraph = {
+      domain: "screen",
+      nodes: [
+        { kind: "uniform", name: "words", type: "vec4" },
+        { kind: "unary", op: "toIvec4", source: 0 },
+        { kind: "unary", op, source: 1 },
+        { kind: "unary", op: "ivec4ToFloat", source: 2 },
+      ],
+      color: 3,
+    };
+    const { fragment } = emitShaderGraphGlsl(graph);
+    expect(fragment).toContain("uvec4 bits2 = uvec4(n1)");
+    expect(fragment).toContain("0x01010101u");
+    expect(fragment).not.toContain(op + "(");
+  }
+});
+
+it("selects GLSL bit reinterpretation builtins by integer signedness", () => {
+  const graph: ShaderGraph = {
+    domain: "screen",
+    nodes: [
+      { kind: "uniform", name: "values", type: "vec4" },
+      { kind: "bitcast", source: 0, type: "ivec4" },
+      { kind: "bitcast", source: 1, type: "uvec4" },
+      { kind: "bitcast", source: 2, type: "vec4" },
+      { kind: "bitcast", source: 3, type: "uvec4" },
+      { kind: "bitcast", source: 4, type: "ivec4" },
+      { kind: "bitcast", source: 5, type: "vec4" },
+      { kind: "bitcast", source: 6, type: "vec4" },
+    ],
+    color: 7,
+  };
+  const { fragment } = emitShaderGraphGlsl(graph);
+  for (const expression of [
+    "floatBitsToInt(n0)",
+    "uvec4(n1)",
+    "uintBitsToFloat(n2)",
+    "floatBitsToUint(n3)",
+    "ivec4(n4)",
+    "intBitsToFloat(n5)",
+    "n7 = n6;",
+  ])
+    expect(fragment).toContain(expression);
+});

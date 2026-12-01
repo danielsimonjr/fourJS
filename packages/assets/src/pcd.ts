@@ -224,172 +224,179 @@ const decimal = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i;
 /** Loads ASCII, interleaved binary and LZF-compressed field-major PCD point clouds. */
 export function createPcdLoader(
   options: PcdLoaderOptions = {},
-): AssetLoader<PcdAsset> {
+): AssetLoader<PcdAsset> & {
+  /** Parses bytes already in memory using the configured file and decoded limits. */
+  parse(data: ArrayBuffer | Uint8Array<ArrayBuffer>): PcdAsset;
+} {
   const { maximumBytes, maximumDecodedBytes } = meshLoaderSettings(
     options,
     "PCD",
   );
   const littleEndian = options.littleEndian ?? true;
+  function parse(data: ArrayBuffer | Uint8Array<ArrayBuffer>): PcdAsset {
+    if (data.byteLength > maximumBytes) invalid("PCD exceeds maximumBytes.");
+    const bytes = ArrayBuffer.isView(data) ? data : new Uint8Array(data);
+    const h = header(bytes);
+    const compressed = h.encoding === "binary_compressed",
+      ascii = h.encoding === "ascii";
+    const rawSize = h.points * h.stride;
+    const outputBytes =
+      h.points *
+      4 *
+      (3 +
+        (h.normal ? 3 : 0) +
+        (h.packed ? 4 : 0) +
+        (h.intensity ? 1 : 0) +
+        (h.label ? 1 : 0));
+    if (
+      !Number.isSafeInteger(rawSize) ||
+      outputBytes + (compressed ? rawSize : 0) > maximumDecodedBytes
+    )
+      invalid("PCD buffers exceed maximumDecodedBytes.");
+    let body = bytes.subarray(h.cursor);
+    if (!ascii) {
+      let end = rawSize;
+      if (compressed) {
+        if (body.length < 8) invalid("Truncated compressed PCD header.");
+        const sizes = new DataView(body.buffer, body.byteOffset, 8);
+        end = 8 + sizes.getUint32(0, true);
+        if (sizes.getUint32(4, true) !== rawSize)
+          invalid("PCD uncompressed size does not match its fields.");
+      }
+      // PCL's memory-mapped writer may leave zero-filled page padding after the last record.
+      if (end > body.length || body.subarray(end).some((b) => b !== 0))
+        invalid("Invalid PCD binary payload length or padding.");
+      if (compressed) body = lzf(body.subarray(8, end), rawSize);
+    }
+    const view = new DataView(body.buffer, body.byteOffset, body.byteLength);
+    const positions = new Float32Array(h.points * 3),
+      normals = h.normal ? new Float32Array(h.points * 3) : undefined,
+      colors = h.packed ? new Float32Array(h.points * 4) : undefined;
+    const intensity = h.intensity ? new Float32Array(h.points) : undefined;
+    const labels = h.label
+      ? h.label.type === "U"
+        ? new Uint32Array(h.points)
+        : new Int32Array(h.points)
+      : undefined;
+    const rgbBits = new DataView(new ArrayBuffer(4));
+    let cursor = 0;
+    const space = (b: number) => b === 32 || (b >= 9 && b <= 13);
+    let rowEnd = body.length;
+    function skipBlank(): void {
+      while (cursor < body.length) {
+        if (space(body[cursor])) {
+          cursor++;
+          continue;
+        }
+        if (body[cursor] !== 35) break;
+        const newline = body.indexOf(10, cursor);
+        cursor = newline < 0 ? body.length : newline + 1;
+      }
+    }
+    function token(field: Field): number {
+      while (cursor < rowEnd && space(body[cursor])) cursor++;
+      const start = cursor;
+      while (cursor < rowEnd && !space(body[cursor])) cursor++;
+      if (cursor === start || cursor - start > 128)
+        invalid("Missing or oversized PCD ASCII field.");
+      const text = String.fromCharCode(...body.subarray(start, cursor));
+      if (!(field.type === "F" ? decimal : /^[+-]?\d+$/).test(text))
+        invalid("Invalid PCD ASCII scalar.");
+      const value = Number(text);
+      if (field.type !== "F") {
+        const range = 2 ** (8 * field.size - (field.type === "I" ? 1 : 0));
+        if (
+          !Number.isSafeInteger(value) ||
+          value < (field.type === "I" ? -range : 0) ||
+          value >= range
+        )
+          invalid("PCD integer exceeds its declared width.");
+      }
+      if (field === h.packed && field.type === "F") {
+        rgbBits.setFloat32(0, value, true);
+        return rgbBits.getUint32(0, true);
+      }
+      return value;
+    }
+    for (let i = 0; i < h.points; i++) {
+      if (ascii) {
+        skipBlank();
+        const newline = body.indexOf(10, cursor);
+        rowEnd = newline < 0 ? body.length : newline;
+      }
+      for (const f of h.fields) {
+        const packed = f === h.packed;
+        const offset = compressed
+          ? f.offset * h.points + i * f.size * f.count
+          : i * h.stride + f.offset;
+        const value = ascii
+          ? token(f)
+          : readBinary(view, offset, f, packed, littleEndian);
+        if (ascii) for (let extra = 1; extra < f.count; extra++) token(f);
+        if (packed && colors) {
+          for (let c = 0; c < 3; c++)
+            colors[4 * i + c] = linearMeshChannel(
+              ((value >>> (16 - 8 * c)) & 255) / 255,
+            );
+          colors[4 * i + 3] = f.name === "rgba" ? (value >>> 24) / 255 : 1;
+        } else if (f.name === "label" && labels) {
+          if (
+            !Number.isInteger(value) ||
+            value < (h.label?.type === "U" ? 0 : -2147483648) ||
+            value > (h.label?.type === "U" ? 4294967295 : 2147483647)
+          )
+            invalid("PCD label exceeds its native integer range.");
+          labels[i] = value;
+        } else {
+          const stream =
+            f.name === "intensity"
+              ? intensity
+              : f.name === "x" || f.name === "y" || f.name === "z"
+                ? positions
+                : f.name === "normal_x" ||
+                    f.name === "normal_y" ||
+                    f.name === "normal_z"
+                  ? normals
+                  : undefined;
+          if (!stream) continue;
+          if (!Number.isFinite(Math.fround(value)))
+            invalid("PCD attributes must fit finite float32 values.");
+          if (f.name === "intensity") stream[i] = value;
+          else stream[3 * i + "xyz".indexOf(f.name.at(-1)!)] = value;
+        }
+      }
+      if (ascii) {
+        while (cursor < rowEnd && space(body[cursor])) cursor++;
+        if (cursor < rowEnd && body[cursor] !== 35)
+          invalid("Unexpected PCD ASCII field.");
+        cursor = rowEnd;
+      }
+    }
+    if (ascii) {
+      skipBlank();
+      if (cursor !== body.length)
+        invalid("Unexpected data after the declared PCD points.");
+    }
+    return {
+      mode: "points",
+      width: h.width,
+      height: h.height,
+      positions,
+      normals,
+      colors,
+      intensity,
+      labels,
+    };
+  }
   return {
     name: "pcd",
+    parse,
     async load(response) {
-      const bytes = new Uint8Array(
+      return parse(
         await readBoundedBytes(response, maximumBytes, () =>
           invalid("PCD exceeds maximumBytes."),
         ),
       );
-
-      const h = header(bytes);
-      const compressed = h.encoding === "binary_compressed",
-        ascii = h.encoding === "ascii";
-      const rawSize = h.points * h.stride;
-      const outputBytes =
-        h.points *
-        4 *
-        (3 +
-          (h.normal ? 3 : 0) +
-          (h.packed ? 4 : 0) +
-          (h.intensity ? 1 : 0) +
-          (h.label ? 1 : 0));
-      if (
-        !Number.isSafeInteger(rawSize) ||
-        outputBytes + (compressed ? rawSize : 0) > maximumDecodedBytes
-      )
-        invalid("PCD buffers exceed maximumDecodedBytes.");
-      let body = bytes.subarray(h.cursor);
-      if (!ascii) {
-        let end = rawSize;
-        if (compressed) {
-          if (body.length < 8) invalid("Truncated compressed PCD header.");
-          const sizes = new DataView(body.buffer, body.byteOffset, 8);
-          end = 8 + sizes.getUint32(0, true);
-          if (sizes.getUint32(4, true) !== rawSize)
-            invalid("PCD uncompressed size does not match its fields.");
-        }
-        // PCL's memory-mapped writer may leave zero-filled page padding after the last record.
-        if (end > body.length || body.subarray(end).some((b) => b !== 0))
-          invalid("Invalid PCD binary payload length or padding.");
-        if (compressed) body = lzf(body.subarray(8, end), rawSize);
-      }
-      const view = new DataView(body.buffer, body.byteOffset, body.byteLength);
-      const positions = new Float32Array(h.points * 3),
-        normals = h.normal ? new Float32Array(h.points * 3) : undefined,
-        colors = h.packed ? new Float32Array(h.points * 4) : undefined;
-      const intensity = h.intensity ? new Float32Array(h.points) : undefined;
-      const labels = h.label
-        ? h.label.type === "U"
-          ? new Uint32Array(h.points)
-          : new Int32Array(h.points)
-        : undefined;
-      const rgbBits = new DataView(new ArrayBuffer(4));
-      let cursor = 0;
-      const space = (b: number) => b === 32 || (b >= 9 && b <= 13);
-      let rowEnd = body.length;
-      function skipBlank(): void {
-        while (cursor < body.length) {
-          if (space(body[cursor])) {
-            cursor++;
-            continue;
-          }
-          if (body[cursor] !== 35) break;
-          const newline = body.indexOf(10, cursor);
-          cursor = newline < 0 ? body.length : newline + 1;
-        }
-      }
-      function token(field: Field): number {
-        while (cursor < rowEnd && space(body[cursor])) cursor++;
-        const start = cursor;
-        while (cursor < rowEnd && !space(body[cursor])) cursor++;
-        if (cursor === start || cursor - start > 128)
-          invalid("Missing or oversized PCD ASCII field.");
-        const text = String.fromCharCode(...body.subarray(start, cursor));
-        if (!(field.type === "F" ? decimal : /^[+-]?\d+$/).test(text))
-          invalid("Invalid PCD ASCII scalar.");
-        const value = Number(text);
-        if (field.type !== "F") {
-          const range = 2 ** (8 * field.size - (field.type === "I" ? 1 : 0));
-          if (
-            !Number.isSafeInteger(value) ||
-            value < (field.type === "I" ? -range : 0) ||
-            value >= range
-          )
-            invalid("PCD integer exceeds its declared width.");
-        }
-        if (field === h.packed && field.type === "F") {
-          rgbBits.setFloat32(0, value, true);
-          return rgbBits.getUint32(0, true);
-        }
-        return value;
-      }
-      for (let i = 0; i < h.points; i++) {
-        if (ascii) {
-          skipBlank();
-          const newline = body.indexOf(10, cursor);
-          rowEnd = newline < 0 ? body.length : newline;
-        }
-        for (const f of h.fields) {
-          const packed = f === h.packed;
-          const offset = compressed
-            ? f.offset * h.points + i * f.size * f.count
-            : i * h.stride + f.offset;
-          const value = ascii
-            ? token(f)
-            : readBinary(view, offset, f, packed, littleEndian);
-          if (ascii) for (let extra = 1; extra < f.count; extra++) token(f);
-          if (packed && colors) {
-            for (let c = 0; c < 3; c++)
-              colors[4 * i + c] = linearMeshChannel(
-                ((value >>> (16 - 8 * c)) & 255) / 255,
-              );
-            colors[4 * i + 3] = f.name === "rgba" ? (value >>> 24) / 255 : 1;
-          } else if (f.name === "label" && labels) {
-            if (
-              !Number.isInteger(value) ||
-              value < (h.label?.type === "U" ? 0 : -2147483648) ||
-              value > (h.label?.type === "U" ? 4294967295 : 2147483647)
-            )
-              invalid("PCD label exceeds its native integer range.");
-            labels[i] = value;
-          } else {
-            const stream =
-              f.name === "intensity"
-                ? intensity
-                : f.name === "x" || f.name === "y" || f.name === "z"
-                  ? positions
-                  : f.name === "normal_x" ||
-                      f.name === "normal_y" ||
-                      f.name === "normal_z"
-                    ? normals
-                    : undefined;
-            if (!stream) continue;
-            if (!Number.isFinite(Math.fround(value)))
-              invalid("PCD attributes must fit finite float32 values.");
-            if (f.name === "intensity") stream[i] = value;
-            else stream[3 * i + "xyz".indexOf(f.name.at(-1)!)] = value;
-          }
-        }
-        if (ascii) {
-          while (cursor < rowEnd && space(body[cursor])) cursor++;
-          if (cursor < rowEnd && body[cursor] !== 35)
-            invalid("Unexpected PCD ASCII field.");
-          cursor = rowEnd;
-        }
-      }
-      if (ascii) {
-        skipBlank();
-        if (cursor !== body.length)
-          invalid("Unexpected data after the declared PCD points.");
-      }
-      return {
-        mode: "points",
-        width: h.width,
-        height: h.height,
-        positions,
-        normals,
-        colors,
-        intensity,
-        labels,
-      };
     },
   };
 }

@@ -51,3 +51,34 @@ it("rejects integer widths, wrong signedness, implicit float inputs and conflict
     ),
   ).toThrow(/different builder/);
 });
+
+it("preserves signedness and lane width in bit counts of runtime inputs", () => {
+  const b = new ShaderGraphBuilder("screen");
+  const input = b.uniform("lanes", "vec3");
+  const unsigned = b.packed("toUvec3", input);
+  expect(b.typeOf(unsigned.countLeadingZeros())).toBe("uvec3");
+  expect(b.typeOf(b.packed("toIvec3", input).countTrailingZeros())).toBe(
+    "ivec3",
+  );
+  expect(b.typeOf(b.integer("uint", 0xffffffff).countOneBits())).toBe("uint");
+  expect(() => b.typeOf(input.countOneBits())).toThrow(/integer/);
+});
+
+it("preserves bitcast result types in reusable functions and refuses width changes and matrices", () => {
+  const b = new ShaderGraphBuilder("screen");
+  const result = b.bitcast([-1, 0.25], "ivec2");
+  b.output.color = b.vec4(b.bitcast(result, "vec2"), 0, 1);
+  const fn = new ShaderFunction({
+    name: "bits",
+    graph: JSON.parse(JSON.stringify(b.graph())),
+    parameters: [],
+    result: result.nodeId,
+  });
+  const other = new ShaderGraphBuilder("screen");
+  expect(other.typeOf(fn.call(other))).toBe("ivec2");
+  for (const [source, type] of [
+    [b.constant(0), "ivec2"],
+    [b.constant([1, 2, 3, 4]), "mat2"],
+  ] as const)
+    expect(() => b.typeOf(b.bitcast(source, type))).toThrow(/equal width/);
+});
