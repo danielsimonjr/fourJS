@@ -111,3 +111,41 @@ it("borrows the displacement map and rejects a nonfinite animation time", () => 
   g.dispose();
   renderer.dispose();
 });
+
+it("scales physical capture size and preserves attachment identity across updates", () => {
+  const g = planeGeometry();
+  const surface = new PlanarSurface(g, {
+    mode: "reflection",
+    depthTexture: true,
+  });
+  const msaa = new PlanarSurface(g, { mode: "refraction", samples: 4 });
+  try {
+    expect(surface.target.depthTexture).toBe(true);
+    expect(msaa.target.samples).toBe(4);
+    const color = surface.target.colorTexture;
+    surface.resizeCapture(9, 7, 0.5);
+    expect([color.width, color.height]).toEqual([5, 4]);
+    const version = color.version;
+    surface.resizeCapture(5, 4);
+    expect(color.version).toBe(version);
+    surface.resizeCapture(1, 2, 0.1);
+    expect([color.width, color.height]).toEqual([1, 1]);
+    expect(surface.target.colorTexture).toBe(color);
+    for (const [w, h, scale] of [
+      [0, 1, 1],
+      [2.5, 1, 1],
+      [1, 0, 1],
+      [1, 2.5, 1],
+      [1, 1, 0],
+      [1, 1, Infinity],
+    ]) {
+      expect(() => surface.resizeCapture(w, h, scale)).toThrow(RangeError);
+    }
+    surface.dispose();
+    expect(() => surface.resizeCapture(1, 1)).toThrow(/disposal/);
+  } finally {
+    surface.dispose();
+    msaa.dispose();
+    g.dispose();
+  }
+});

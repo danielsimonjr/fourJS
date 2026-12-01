@@ -73,6 +73,42 @@ export function registerCubeBackgroundTest(): void {
     expect(new Set(results.cubes.map((r) => r.sky.join(","))).size).toBe(3);
     expect(new Set(results.cubes.map((r) => r.metal.join(","))).size).toBe(3);
   });
+  test("reflector shader color and depth coverage match r187 across capture resizes", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "shader-planar-capture-page.mjs",
+      "[data-shader-planar='ready']",
+    );
+    const frames = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            shaderPlanarCaptureProbe(gpu: boolean): Promise<
+              {
+                width: number;
+                height: number;
+                actual: number[];
+                expected: number[];
+              }[]
+            >;
+          }
+        ).shaderPlanarCaptureProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(frames.map((f) => [f.width, f.height])).toEqual([
+      [12, 12],
+      [16, 16],
+    ]);
+    for (const frame of frames) {
+      expect(frame.actual).toEqual(frame.expected);
+      const colors = new Set<string>();
+      for (let i = 0; i < frame.actual.length; i += 4)
+        colors.add(frame.actual.slice(i, i + 3).join(","));
+      expect([...colors].sort()).toEqual(["0,0,0", "0,255,255", "255,0,255"]);
+    }
+  });
   test("a moving directional caster shades native sunlit water on both backends", async ({
     page,
   }, info) => {
