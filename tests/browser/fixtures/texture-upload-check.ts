@@ -980,6 +980,57 @@ export function registerTextureUploadTest(): void {
     );
     expect(frames[2].reference).not.toEqual(frames[0].reference);
   });
+  test("light positions, targets, shadow matrices and projections match r187 across live poses", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "light-properties-page.mjs",
+      "[data-light-properties='ready']",
+    );
+    type Sample = {
+      kind: string;
+      label: string;
+      phase: number;
+      x: number;
+      y: number;
+      actual: number[];
+      expected: number[];
+    };
+    const samples = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            lightPropertyProbe(gpu: boolean): Promise<Sample[]>;
+          }
+        ).lightPropertyProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(samples).toHaveLength(112);
+    for (const { kind, label, phase, x, y, actual, expected } of samples)
+      expect(actual, [kind, label, phase, x, y].join(" ")).toEqual(expected);
+    for (const kind of ["PointLight", "SpotLight", "DirectionalLight"]) {
+      const value = (label: string, phase: number, x: number) =>
+        samples.find(
+          (p) =>
+            p.kind === kind &&
+            p.label === label &&
+            p.phase === phase &&
+            p.x === x,
+        )!.actual;
+      expect(value("position", 0, 17)).not.toEqual(value("position", 1, 17));
+      expect(value("viewPosition", 0, 17)).not.toEqual(
+        value("position", 0, 17),
+      );
+      expect(value("projectMesh", 1, 17)).not.toEqual(
+        value("projectMesh", 1, 37),
+      );
+      if (kind !== "PointLight")
+        expect(value("targetPosition", 0, 17)).not.toEqual(
+          value("targetPosition", 1, 17),
+        );
+    }
+  });
   test("matches Three light radiometry in imported mesh scenes", async ({
     page,
   }, info) => {

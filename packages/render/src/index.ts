@@ -699,6 +699,10 @@ export {
   setSceneBackgroundDefaults,
   type SceneBackgroundDefaults,
 } from "./shader-background.js";
+export {
+  ShaderLightBindings,
+  type ShaderLightProperty,
+} from "./shader-light.js";
 export { filmicToneShader } from "./filmic-tone-shader.js";
 
 export { ExternalTexture } from "./external-texture.js";
