@@ -1,7 +1,8 @@
-import { Vector3 } from "@fourjs/math";
+import { Matrix4, Vector3 } from "@fourjs/math";
 import { describe, expect, it } from "vitest";
 import {
   Group,
+  copyCameraProjection,
   PerspectiveCamera,
   StereoCamera,
   type Camera,
@@ -63,9 +64,11 @@ describe("StereoCamera", () => {
     for (const range of ["zero-to-one", "negative-one-to-one"] as const) {
       rig.update(source, range);
       for (const eye of [rig.left, rig.right]) {
-        expect(eye.projectionMatrix.equalsApprox(source.projectionMatrix)).toBe(
-          true,
-        );
+        expect(
+          eye.projectionMatrix.equalsApprox(
+            copyCameraProjection(source, new Matrix4(), range),
+          ),
+        ).toBe(true);
         expect(eye.layers).toBe(source.layers);
         expect(
           eye.projectionMatrix.clone().multiply(eye.inverseProjectionMatrix)

@@ -172,7 +172,7 @@ export function buildViewRenderList(
     view,
     out,
     options.pixels,
-    options.frustum,
+    view.cullingFrustum ?? options.frustum,
     isOutsideFrustum,
   );
 }
@@ -192,7 +192,7 @@ function selectViewItems(
   view: Viewport,
   out: RenderItem[],
   pixels?: ViewRenderListOptions["pixels"],
-  frustum?: Frustum | null,
+  frustum?: Pick<Frustum, "intersectsSphere"> | null,
   outside?: typeof isOutsideFrustum,
 ): RenderItem[] {
   const mask = viewLayerMask(view);
@@ -246,7 +246,10 @@ function selectViewItems(
  * (today: a particle system with live AABB). Otherwise derives the sphere
  * from the item's geometry, which is the ordinary mesh / sprite path.
  */
-function isOutsideFrustum(item: RenderItem, frustum: Frustum): boolean {
+function isOutsideFrustum(
+  item: RenderItem,
+  frustum: Pick<Frustum, "intersectsSphere">,
+): boolean {
   const published = item.worldBounds;
   if (published !== undefined && published !== null) {
     return !frustum.intersectsSphere(published.center, published.radius);

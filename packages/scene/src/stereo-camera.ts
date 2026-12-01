@@ -27,7 +27,7 @@ class StereoEye extends Camera {
   bottom = -1;
 
   override updateProjectionMatrix(
-    depthRange: DepthRange = "negative-one-to-one",
+    depthRange: DepthRange = this.projectionDepthRange,
   ): void {
     this.projectionDepthRange = depthRange;
     this.projectionMatrix.makePerspective(
@@ -85,7 +85,7 @@ export class StereoCamera {
   /** Refreshes both eye poses, masks, and frusta from the source, including any active image tile. */
   update(
     source: PerspectiveCamera,
-    depthRange: DepthRange = "negative-one-to-one",
+    depthRange: DepthRange = source.projectionDepthRange,
   ): void {
     if (
       !((this.convergence ?? source.focus) > 0) ||
@@ -96,7 +96,7 @@ export class StereoCamera {
         "Stereo cameras require positive convergence and aspect, and finite nonnegative eye separation.",
       );
     }
-    source.updateProjectionMatrix(depthRange);
+    source.updateProjectionMatrix();
     source.getViewWorldMatrix(this.#world);
     this.#updateEye(this.#left, source, -this.eyeSeparation / 2, depthRange);
     this.#updateEye(this.#right, source, this.eyeSeparation / 2, depthRange);

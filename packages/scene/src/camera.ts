@@ -209,13 +209,9 @@ export abstract class Camera extends Node {
    * implicitly (see the module documentation). Constructors call it once, so a
    * freshly built camera already projects.
    *
-   * `depthRange` is the target backend's clip-space depth convention (D8) and
-   * defaults to `"negative-one-to-one"`. It is an argument rather than camera
-   * state because it belongs to the *renderer*, not to the camera: the same
-   * camera feeding a WebGL 2 and a WebGPU view differs only in this, and a
-   * renderer that owns the value cannot get it wrong. A camera rendered by a
-   * `"zero-to-one"` backend must therefore have its projection updated with
-   * that argument — the backend does it as part of preparing the view.
+   * Pass a depth range to select this camera’s authored clip convention. Later
+   * lens rebuilds retain that range. New cameras start in negative-one-to-one.
+   * Render passes can use copyCameraProjection to convert the stored matrix.
    *
    * Implementations write in place and allocate nothing.
    */
@@ -471,7 +467,7 @@ export class PerspectiveCamera extends TiledCamera {
   }
 
   override updateProjectionMatrix(
-    depthRange: DepthRange = DEFAULT_DEPTH_RANGE,
+    depthRange: DepthRange = this.projectionDepthRange,
   ): void {
     this.projectionDepthRange = depthRange;
     this.#writeProjection(depthRange);
@@ -567,7 +563,7 @@ export class OrthographicCamera extends TiledCamera {
   }
 
   override updateProjectionMatrix(
-    depthRange: DepthRange = DEFAULT_DEPTH_RANGE,
+    depthRange: DepthRange = this.projectionDepthRange,
   ): void {
     this.projectionDepthRange = depthRange;
     this.#writeProjection(depthRange);
