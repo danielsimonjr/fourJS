@@ -575,16 +575,21 @@ async function openDemo(page: Page): Promise<ErrorLog> {
   return errors;
 }
 
-/** Opens the demo and returns one settled frame, plus its statistics. */
+// The three independent image assertions read the same real framebuffer.
+let settled: { image: DecodedImage; stats: FrameStats } | undefined;
+
+/** Captures a settled frame on the first request in each Playwright worker. */
 async function settledFrame(
   page: Page,
 ): Promise<{ image: DecodedImage; stats: FrameStats }> {
+  if (settled) return settled;
   await openDemo(page);
   // A second and a half in, the capsule has left its starting pose and the
   // torus has turned far enough to present its ring rather than its rim.
   await waitForSimulationTime(page, 1.5);
   const image = await grab(page.locator("#scene"));
-  return { image, stats: measure(image) };
+  settled = { image, stats: measure(image) };
+  return settled;
 }
 
 // ---------------------------------------------------------------------------
