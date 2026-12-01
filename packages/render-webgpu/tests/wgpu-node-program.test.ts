@@ -2932,3 +2932,22 @@ it("binds native mesh indices and writes flat unsigned fragment inputs", () => {
   expect(code).toContain("@interpolate(flat) v_value1 : u32");
   expect(code).toContain("input.v_value0");
 });
+
+it("draws an explicit instance count without a named stream and skips a zero count", () => {
+  const { gpu, store, pass } = createStore();
+  const geometry = Object.assign(triangle(), {
+    drawRange: { start: 0, count: 3, instanceCount: 3 },
+  });
+  const item = nodeItem(geometry, new TestNodeMaterial(colorGraph()));
+  const draw = () => {
+    store.beginFrame([item], 1);
+    store.draw(pass, item as never, frameState());
+    store.endFrame();
+  };
+  draw();
+  expect(gpu.callsOf("pass.draw")[0].args.slice(0, 2)).toEqual([3, 3]);
+  geometry.drawRange.instanceCount = 0;
+  draw();
+  expect(gpu.countOf("pass.draw")).toBe(1);
+  store.dispose();
+});
