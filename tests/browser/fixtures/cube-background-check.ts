@@ -1101,6 +1101,17 @@ export function registerCubeBackgroundTest(): void {
       );
     }
   });
+  test("scoped texture UVs and procedural sampling match r187", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "texel-load-page.ts", "[data-texel-load='ready']");
+    const frames = await page.evaluate(
+      (gpu) => window.texelLoadProbe(gpu, "2d", false, undefined, true),
+      info.project.name === "webgpu",
+    );
+    for (const { actual, expected } of frames) expect(actual).toEqual(expected);
+    expect(frames[0].actual).not.toEqual(frames[1].actual);
+  });
   test("shader texture dimensions match r187 across nonsquare mip levels", async ({
     page,
   }, info) => {
@@ -1326,6 +1337,20 @@ export function registerCubeBackgroundTest(): void {
   }, info) => {
     await loadProbe(page, "shader-mat2-page.ts", "[data-shader-mat2='ready']");
     for (const mode of ["powers", "reciprocals", "magnitudes"] as const) {
+      const frames = await page.evaluate(
+        ({ gpu, mode }) => window.shaderMat2Probe(gpu, mode),
+        { gpu: info.project.name === "webgpu", mode },
+      );
+      for (const { actual, expected } of frames)
+        expect(actual).toEqual(expected);
+      expect(new Set(frames[0].actual).size).toBeGreaterThan(4);
+    }
+  });
+  test("matrix inverses match every r187 column for nonsymmetric mat2, mat3 and mat4 uniforms", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "shader-mat2-page.ts", "[data-shader-mat2='ready']");
+    for (const mode of ["inverse-2", "inverse-3", "inverse-4"] as const) {
       const frames = await page.evaluate(
         ({ gpu, mode }) => window.shaderMat2Probe(gpu, mode),
         { gpu: info.project.name === "webgpu", mode },

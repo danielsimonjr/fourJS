@@ -144,6 +144,7 @@ export interface ShaderCustomAttribute {
  */
 const unaryOperators = [
   "transpose",
+  "inverse",
   "determinant",
   "sin",
   "cos",
@@ -868,7 +869,7 @@ function unaryResultType(
   if (!(unaryOperators as readonly string[]).includes(op)) {
     refuse(index, `unknown unary operator ${JSON.stringify(op)}`);
   }
-  if (op === "determinant" || op === "transpose") {
+  if (op === "determinant" || op === "transpose" || op === "inverse") {
     if (!source.startsWith("mat")) refuse(index, op + " requires a matrix");
     return op === "determinant" ? "float" : source;
   }

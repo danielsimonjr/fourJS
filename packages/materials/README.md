@@ -133,6 +133,8 @@ Use `builder.mix(a, b, weight)` to interpolate scalar or vector endpoints. A vec
 
 Numeric shader expressions support `square()`, `cube()`, `fourthPower()`, signed `cbrt()`, `reciprocal()`, `inverseSqrt()`, `oneMinus()` and componentwise `difference(other)`. Use `lengthSq()` for a scalar or vector’s squared magnitude.
 
+Call `matrix.inverse()` on a nonsingular mat2, mat3, or mat4 shader expression to obtain its inverse with the same dimensions.
+
 Use `shaderTriangleNoise3d(builder, position, speed, time)` for a time-varying scalar field. The graph combines four octaves at a three-dimensional position and accepts signed speed.
 
 Use `builder.triplanarTexture("albedo", { ySampler: "top", scale: 2 })` to project textures along the three axes. Bind the named textures on the material. Omitted Y and Z samplers share the X texture. The local vertex position and normal supply the coordinates and blend weights by default. Supply `position`, `normal`, or a shader-valued `scale` to control the projections.
@@ -198,6 +200,8 @@ Use `value.compare("<=", limit).choose(whenTrue, whenFalse)` for runtime scalar 
 Use `builder.viewport()` in a screen graph to read the active pass rectangle as physical x, y, width and height. With no destination rectangle the result is the full target extent at the origin.
 
 In screen graphs, `builder.screenCoordinate()` gives the destination fragment center in physical pixels from the top left. `builder.screenSize()` gives the full destination extent, including when a pass writes a smaller rectangle or samples a differently sized source. Divide the coordinate by the size for normalized screen UVs.
+
+Use `builder.withDefaultTextureUv(uv, build)` to override omitted coordinates for texture samples created inside `build`. The override can be a function of the sampler name. Explicit coordinates take precedence, and nested callbacks restore their enclosing default on exit. Use `builder.sample(callback, uv)` to evaluate a procedural sample at a coordinate or omit the coordinate for the geometry UV.
 
 Use `builder.gatherTexture(name, uv, channel)` in a surface fragment shader to read one channel from the four texels surrounding a normalized coordinate. The result follows GPU gather order: upper left, upper right, lower right, lower left in native Y-up texture space. The channel defaults to red; valid channels are 0 through 3. Sampler wrapping applies at the edges.
 

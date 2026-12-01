@@ -109,6 +109,10 @@ export class ShaderExpression {
   transpose(): ShaderExpression {
     return this.#unary("transpose");
   }
+  /** Inverts a nonsingular square matrix. */
+  inverse(): ShaderExpression {
+    return this.#unary("inverse");
+  }
   /** Computes the determinant of a square matrix. */
   determinant(): ShaderExpression {
     return this.#unary("determinant");
@@ -602,6 +606,7 @@ export class ShaderGraphBuilder {
 
   /** The cached default-uv attribute node, created on first need. */
   #uvNode: ShaderExpression | null = null;
+  #defaultTextureUv?: ShaderOperand | ((name: string) => ShaderOperand);
 
   constructor(domain: ShaderDomain = "surface") {
     this.domain = domain;
@@ -800,6 +805,28 @@ export class ShaderGraphBuilder {
     return this.#uvNode;
   }
 
+  /** Builds a subgraph with a coordinate override for texture samples that omit their UVs. */
+  withDefaultTextureUv<T>(
+    uv: ShaderOperand | ((samplerName: string) => ShaderOperand),
+    build: () => T,
+  ): T {
+    const previous = this.#defaultTextureUv;
+    this.#defaultTextureUv = uv;
+    try {
+      return build();
+    } finally {
+      this.#defaultTextureUv = previous;
+    }
+  }
+
+  /** Evaluates a reusable coordinate-dependent expression at explicit UVs or the geometry UV. */
+  sample(
+    evaluate: (uv: ShaderExpression) => ShaderExpression,
+    uv: ShaderOperand = this.uv(),
+  ): ShaderExpression {
+    return this.own(evaluate(this.expression(uv)));
+  }
+
   /**
    * Samples `texture` (§60's example spelling): registers the value under an
    * auto-generated sampler name (`texture0`, `texture1`, …) that
@@ -847,7 +874,12 @@ export class ShaderGraphBuilder {
     uv?: ShaderOperand,
     dimension: MaterialTexture["dimension"] = "2d",
   ): ShaderExpression {
-    const coordinate = uv === undefined ? this.uv() : this.expression(uv);
+    const fallback = this.#defaultTextureUv;
+    const coordinate = this.expression(
+      uv ??
+        (typeof fallback === "function" ? fallback(name) : fallback) ??
+        this.uv(),
+    );
     return this.push({
       kind: "texture",
       name,
