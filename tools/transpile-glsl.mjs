@@ -257,18 +257,17 @@ export function transpileGlsl(source) {
         if (!result) fail("unknown variable " + name);
       }
     }
-    while (take(".")) {
-      const pattern = identifier();
-      if (!/^(?:[xyzw]{1,4}|[rgba]{1,4}|[stpq]{1,4})$/.test(pattern))
-        fail("invalid swizzle");
-      result = result.swizzle(
-        pattern.replace(
-          /[rgbastpq]/g,
-          (c) => "xyzw"[("rgba".includes(c) ? "rgba" : "stpq").indexOf(c)],
-        ),
-      );
-    }
+    while (take(".")) result = result.swizzle(swizzlePattern());
     return result;
+  }
+  function swizzlePattern() {
+    const pattern = identifier();
+    if (!/^(?:[xyzw]{1,4}|[rgba]{1,4}|[stpq]{1,4})$/.test(pattern))
+      fail("invalid swizzle");
+    return pattern.replace(
+      /[rgbastpq]/g,
+      (c) => "xyzw"[("rgba".includes(c) ? "rgba" : "stpq").indexOf(c)],
+    );
   }
   function arithmetic(minimum = 0) {
     let result = atom();
@@ -453,6 +452,12 @@ export function transpileGlsl(source) {
     const returns = [];
     let slots = new Map();
     let writes = new Map();
+    const outputValue = Symbol("function output");
+    const outputSlot = { name: output, type: "vec4", mutable: true };
+    if (output) {
+      slots.set(output, outputSlot);
+      names.set(output, undefined);
+    }
     const loops = [];
     const enabled = 1;
     let disabled;
@@ -469,6 +474,7 @@ export function transpileGlsl(source) {
     function store(slot, value) {
       names.set(slot.name, value);
       writes.set(slot, value);
+      if (slot === outputSlot) names.set(outputValue, value);
     }
     function assign(slot, value) {
       if (!slot.mutable) fail("assignment to read-only variable " + slot.name);
@@ -476,7 +482,9 @@ export function transpileGlsl(source) {
         fail("assignment type differs for " + slot.name);
       const mask = executionMask();
       if (mask !== undefined && mask === disabled) return;
-      store(slot, mask ? mask.choose(value, names.get(slot.name)) : value);
+      const before = names.get(slot.name);
+      // A masked write cannot initialize an output for the inactive lanes.
+      store(slot, mask ? before && mask.choose(value, before) : value);
     }
     function scoped(test) {
       const outerNames = names,
@@ -515,13 +523,13 @@ export function transpileGlsl(source) {
         if (slots.get(slot.name) !== slot || (!yes.continues && !no.continues))
           continue;
         const before = names.get(slot.name);
-        const a = yes.writes.get(slot) ?? before,
-          b = no.writes.get(slot) ?? before;
+        const a = yes.writes.has(slot) ? yes.writes.get(slot) : before,
+          b = no.writes.has(slot) ? no.writes.get(slot) : before;
         const merged = !yes.continues
           ? b
           : !no.continues || a === b
             ? a
-            : test.choose(a, b);
+            : a && b && test.choose(a, b);
         store(slot, merged);
       }
       return yes.continues || no.continues;
@@ -695,12 +703,10 @@ export function transpileGlsl(source) {
         names.set(name, value);
         return true;
       }
-      if (current === (output ?? "return")) {
-        advance();
-        if (output) expect("=");
-        const value = expression();
+      if (take("return")) {
+        const value = output ? names.get(outputValue) : expression();
+        if (!value) fail("return requires an initialized output");
         expect(";");
-        if (output && take("return")) expect(";");
         const loopMask = executionMask(),
           path = guard?.();
         const mask =
@@ -712,15 +718,42 @@ export function transpileGlsl(source) {
       const name = identifier(),
         slot = slots.get(name);
       if (!slot) fail("assignment requires an initialized local: " + name);
+      const pattern = take(".") ? swizzlePattern() : undefined;
+      const before = names.get(name);
       const compound = infix.get(current.slice(0, -1));
       if (compound && current.endsWith("=")) advance();
       else expect("=");
-      const right = expression();
+      let value = expression();
       expect(";");
-      assign(
-        slot,
-        compound ? builder.binary(compound[0], names.get(name), right) : right,
-      );
+      if (pattern !== undefined) {
+        const width = Number(slot.type.slice(3));
+        const lanes = "xyzw".slice(0, width);
+        if (
+          !slot.type.startsWith("vec") ||
+          [...pattern].some((lane) => !lanes.includes(lane)) ||
+          new Set(pattern).size !== pattern.length
+        )
+          fail("invalid swizzle assignment: " + pattern);
+        if (compound)
+          value = builder.binary(compound[0], before.swizzle(pattern), value);
+        if (
+          builder.typeOf(value) !==
+          (pattern.length === 1 ? "float" : "vec" + pattern.length)
+        )
+          fail("swizzle assignment dimensions differ");
+        // Evaluate the right side before replacing any lanes, including for xy = yx.
+        const replacement = value;
+        value = builder[slot.type](
+          ...[...lanes].map((lane) => {
+            const index = pattern.indexOf(lane);
+            if (index < 0) return before.swizzle(lane);
+            return pattern.length === 1
+              ? replacement
+              : replacement.swizzle("xyzw"[index]);
+          }),
+        );
+      } else if (compound) value = builder.binary(compound[0], before, value);
+      assign(slot, value);
       return true;
     }
     function block(guard, declaredHere) {
@@ -733,8 +766,11 @@ export function transpileGlsl(source) {
       expect("}");
       return continues;
     }
-    if (block(undefined, new Set(names.keys())))
-      fail("all paths must produce an output");
+    if (block(undefined, new Set(names.keys()))) {
+      const value = names.get(outputValue);
+      if (!output || !value) fail("all paths must produce an output");
+      returns.push({ value });
+    }
     let value = returns.pop().value;
     for (const entry of returns.reverse())
       value = entry.mask.choose(entry.value, value);

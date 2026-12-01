@@ -240,6 +240,24 @@ it("retains vector hyperbolic operations in serialized graph data", () => {
   }
 });
 
+it("validates component writes with GLSL lane aliases, dimensions and mutability", () => {
+  const shader = (write) =>
+    transpileGlsl(
+      `vec4 shade(vec2 uv){vec3 c=vec3(uv,1.);const vec3 k=c;${write}return vec4(c,1.);}`,
+    );
+  for (const write of ["c.rg=c.gr;", "c.ts*=0.5;", "if(uv.x>.5){c.b+=c.g;}"])
+    expect(() => analyzeShaderGraph(shader(write))).not.toThrow();
+  for (const write of [
+    "c.rr=uv;",
+    "c.w=1.;",
+    "c.xr=uv;",
+    "c.x=uv;",
+    "c.xy=1.;",
+    "k.x=0.;",
+  ])
+    expect(() => shader(write)).toThrow();
+});
+
 it("lowers derivative, rounding, inverse-root and two-argument atan overloads", () => {
   for (const [expression, kind, op] of [
     ["dFdx(uv)", "unary", "dFdx"],
@@ -278,6 +296,33 @@ it("accepts scalar and vector GLSL faceforward and refraction", () => {
       expect(() => analyzeShaderGraph(graph)).not.toThrow();
     }
   }
+});
+
+it("snapshots the output on a bare return and preserves later writes on live paths", () => {
+  const compile = (body) =>
+    transpileGlsl("void mainImage(out vec4 dst,vec2 p){" + body + "}");
+  const graph = compile("dst=vec4(0.25); if(p.x<1.){return;} dst+=vec4(0.5);");
+  expect(graph.nodes[graph.color]).toMatchObject({
+    kind: "ternary",
+    op: "choose",
+  });
+  const [, early, late] = graph.nodes[graph.color].inputs;
+  expect(graph.nodes[early].kind).toBe("compose");
+  expect(graph.nodes[late]).toMatchObject({
+    kind: "binary",
+    op: "add",
+    left: early,
+  });
+  expect(() => compile("if(p.x<1.) dst=vec4(1.); return;")).toThrow(
+    /initialized output/,
+  );
+  const shadowed = compile(
+    "dst=vec4(0.25);if(p.x<1.){vec4 dst=vec4(1.);return;}dst=vec4(0.);",
+  );
+  const earlyValue = shadowed.nodes[shadowed.nodes[shadowed.color].inputs[1]];
+  expect(shadowed.nodes[earlyValue.parts[0]].value).toEqual([0.25]);
+  expect(() => compile("return vec4(1.);")).toThrow();
+  expect(() => compile("if(p.x<1.) dst=vec4(0.); dst=vec4(1.);")).not.toThrow();
 });
 
 it("bounds runtime loop guards and rejects disjunctions that bypass the static limit", () => {

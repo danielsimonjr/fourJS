@@ -4,6 +4,9 @@ export interface ParameterElement {
   textContent: string | null;
   value?: string;
   checked?: boolean;
+  hidden?: boolean;
+  setPointerCapture?(id: number): void;
+  blur?(): void;
   setAttribute(name: string, value: string): void;
   append(...children: unknown[]): void;
   remove(): void;
@@ -18,9 +21,18 @@ export interface InspectorRange {
   step?: number;
 }
 
+/** A single parameter row or action, in registration order. */
+export interface InspectorControl {
+  /** Changes the label and accessible name without replacing the input. */
+  rename(label: string): void;
+  /** Controls the visibility of the entire row, including its auxiliary slider. */
+  setVisible(visible: boolean): void;
+}
+
 /** A collapsible DOM inspector for reading and editing live application parameters. */
 export class ParameterInspector {
   readonly #root: ParameterElement;
+  readonly #controls: InspectorControl[] = [];
   readonly #refresh: (() => void)[] = [];
   readonly #detach: (() => void)[] = [];
   #disposed = false;
@@ -42,17 +54,87 @@ export class ParameterInspector {
     el.addEventListener(event, callback);
     this.#detach.push(() => el.removeEventListener(event, callback));
   }
-  #row(label: string, control: ParameterElement) {
+  /** The individual controls, including actions, in their registration order. */
+  get controls(): readonly InspectorControl[] {
+    return this.#controls;
+  }
+  #register(
+    row: ParameterElement,
+    caption: ParameterElement,
+    slider?: ParameterElement,
+  ) {
+    this.#controls.push({
+      rename(label) {
+        caption.textContent = label;
+        slider?.setAttribute("aria-label", label + " slider");
+      },
+      setVisible(visible) {
+        row.hidden = !visible;
+      },
+    });
+  }
+  #row(label: string, control: ParameterElement, slider?: ParameterElement) {
     const row = this.#create("div"),
-      wrapper = this.#create("label", label);
-    wrapper.append(control);
+      wrapper = this.#create("label"),
+      caption = this.#create("span", label);
+    wrapper.append(caption, control);
     row.append(wrapper);
     this.#root.append(row);
+    this.#register(row, caption, slider);
     return row;
   }
   #watch(refresh: () => void) {
     refresh();
     this.#refresh.push(refresh);
+  }
+  #scrub(input: ParameterElement, commit: () => void, range?: InspectorRange) {
+    if (!input.setPointerCapture) return;
+    input.setAttribute("style", "touch-action: none");
+    type Pointer = {
+      pointerId: number;
+      clientX: number;
+      clientY: number;
+      button: number;
+    };
+    let pointer: number | undefined;
+    let x = 0,
+      y = 0,
+      initial = 0,
+      dragging = false;
+    const end = (event?: unknown) => {
+      if ((event as Pointer).pointerId === pointer) pointer = undefined;
+    };
+    this.#wire(input, "pointerdown", (event?: unknown) => {
+      const e = event as Pointer;
+      if (e.button !== 0 || pointer !== undefined) return;
+      pointer = e.pointerId;
+      x = e.clientX;
+      y = e.clientY;
+      initial = Number(input.value);
+      dragging = false;
+      input.setPointerCapture?.(pointer);
+    });
+    this.#wire(input, "pointermove", (event?: unknown) => {
+      const e = event as Pointer;
+      if (e.pointerId !== pointer) return;
+      if (!dragging) {
+        if (Math.abs(e.clientY - y) > 2) {
+          dragging = true;
+          y = e.clientY;
+          input.blur?.();
+        } else {
+          if (Math.abs(e.clientX - x) > 2) pointer = undefined;
+          return;
+        }
+      }
+      const step = range ? (range.max - range.min) / 100 : 0.1;
+      const value = initial + (y - e.clientY) * step;
+      input.value = range ? String(value) : value.toFixed(1);
+      commit();
+    });
+    this.#wire(input, "pointerup", end);
+    this.#wire(input, "pointercancel", end);
+    this.#wire(input, "lostpointercapture", end);
   }
   /** Adds a numeric input. A range synchronizes its value with a slider. */
   addNumber(
@@ -73,8 +155,8 @@ export class ParameterInspector {
     const input = this.#create("input");
     input.setAttribute("type", "number");
     input.setAttribute("step", "any");
-    const row = this.#row(label, input);
     const slider = range && this.#create("input");
+    const row = this.#row(label, input, slider);
     if (slider && range) {
       slider.setAttribute("type", "range");
       slider.setAttribute("aria-label", label + " slider");
@@ -102,6 +184,7 @@ export class ParameterInspector {
       refresh();
     };
     this.#wire(input, "change", () => commit(input));
+    this.#scrub(input, () => commit(input), range);
     if (slider) this.#wire(slider, "input", () => commit(slider));
     this.#watch(refresh);
     return this;
@@ -149,11 +232,47 @@ export class ParameterInspector {
     });
     return this;
   }
+  /** Adds a text field and writes each edit to the application. */
+  addText(
+    label: string,
+    read: () => string,
+    write: (value: string) => void,
+  ): this {
+    return this.#stringInput("text", label, read, write);
+  }
+  /** Adds an sRGB color picker. Values are six-digit HTML colors such as `#cc8833`. */
+  addColor(
+    label: string,
+    read: () => string,
+    write: (value: string) => void,
+  ): this {
+    return this.#stringInput("color", label, read, write);
+  }
+  #stringInput(
+    type: "color" | "text",
+    label: string,
+    read: () => string,
+    write: (value: string) => void,
+  ): this {
+    const input = this.#create("input");
+    input.setAttribute("type", type);
+    this.#row(label, input);
+    this.#wire(input, "input", () => {
+      write(input.value ?? "");
+      this.refresh();
+    });
+    this.#watch(() => {
+      const value = read();
+      if (input.value !== value) input.value = value;
+    });
+    return this;
+  }
   /** Runs an application command and refreshes all displayed values. */
   addAction(label: string, action: () => void): this {
     const button = this.#create("button", label);
     button.setAttribute("type", "button");
     this.#root.append(button);
+    this.#register(button, button);
     this.#wire(button, "click", () => {
       action();
       this.refresh();
@@ -169,6 +288,7 @@ export class ParameterInspector {
     for (const detach of this.#detach) detach();
     this.#detach.length = 0;
     this.#refresh.length = 0;
+    this.#controls.length = 0;
     this.#disposed = true;
     this.#root.remove();
   }

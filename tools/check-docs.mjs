@@ -22,6 +22,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { checkAllLedgerLinks } from "./ci/parity-ledgers.mjs";
 import { strippedOfComments } from "./strip-comments.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -714,6 +715,13 @@ if (audit !== null) {
       );
     }
   }
+}
+
+// Full verification also covers ledger-only changes on ordinary feature branches.
+try {
+  checkAllLedgerLinks(root);
+} catch (error) {
+  errors.push(error.message);
 }
 
 if (errors.length) {

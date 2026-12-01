@@ -96,7 +96,18 @@ export function parseVrmlNodes(text: string, budget: ModelBudget) {
     return result;
   }
   const roots: VrmlNode[] = [];
-  while (at < tokens.length) roots.push(node(0));
+  while (at < tokens.length) {
+    if (tokens[at] === "ROUTE") {
+      // Static scene imports retain the initial state and skip event connections.
+      at++;
+      const source = word();
+      expect("TO");
+      const target = word();
+      const endpoint = /^[_A-Za-z][^.]*\.[_A-Za-z][^.]*$/;
+      if (!endpoint.test(source) || !endpoint.test(target))
+        invalidVrml("Invalid VRML ROUTE endpoint.");
+    } else roots.push(node(0));
+  }
   return roots;
 }
 /** Numeric field, with an optional fixed arity and default. */

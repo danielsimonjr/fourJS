@@ -1,8 +1,16 @@
 import { AssetManager, createThreeMfLoader } from "@fourjs/assets";
-import { instantiateThreeMf } from "fourJS";
-import { RenderTarget } from "@fourjs/render";
+import { instantiateTexturedThreeMf, instantiateThreeMf } from "fourJS";
+import { RenderTarget, Texture as NativeTexture } from "@fourjs/render";
 import { ThreeMFLoader } from "three/examples/jsm/loaders/3MFLoader.js";
-import type { Mesh as ReferenceMesh } from "three";
+import {
+  ClampToEdgeWrapping,
+  MirroredRepeatWrapping,
+  NearestFilter,
+  LinearFilter,
+  LoadingManager,
+  type Mesh as ReferenceMesh,
+  type MeshPhongMaterial,
+} from "three";
 import { WebglRenderer, registerStandardPipeline } from "@fourjs/render-webgl";
 import { WebgpuRenderer } from "@fourjs/render-webgpu";
 import {
@@ -203,3 +211,205 @@ declare global {
   }
 }
 window.fourThreeMfParts = productionBuild;
+
+/** Compare namespace-bound r187 and native mesh hooks, including shared build instances and their order. */
+async function extensionMeshes(encoded: string) {
+  const data = Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0));
+  const ns = "urn:sample:mesh-height";
+  const reference = new ThreeMFLoader();
+  const referenceCalls: string[] = [];
+  reference.addExtension({
+    ns,
+    apply: (xml: Element, prefix: string, mesh: { vertices: Float32Array }) => {
+      referenceCalls.push(prefix);
+      const step = Number(
+        xml.getElementsByTagNameNS(ns, "lift")[0].getAttribute("value"),
+      );
+      for (let i = 2; i < mesh.vertices.length; i += 3)
+        mesh.vertices[i] += step;
+    },
+  });
+  const original = reference.parse(data.buffer);
+  const upstream: number[][] = [];
+  original.traverse((node) => {
+    const mesh = node as ReferenceMesh;
+    if (mesh.isMesh)
+      upstream.push(Array.from(mesh.geometry.getAttribute("position").array));
+  });
+  const loader = createThreeMfLoader(),
+    nativeCalls: string[] = [];
+  loader.addExtension({
+    namespace: ns,
+    apply({ modelXml, prefix, geometry }) {
+      nativeCalls.push(prefix);
+      const xml = new DOMParser().parseFromString(modelXml, "application/xml");
+      const step = Number(
+        xml.getElementsByTagNameNS(ns, "lift")[0].getAttribute("value"),
+      );
+      for (let i = 2; i < geometry.positions.length; i += 3)
+        geometry.positions[i] += step;
+    },
+  });
+  const instance = instantiateThreeMf(await loader.parse(data));
+  const native = instance.meshes.map((m) => Array.from(m.geometry.positions));
+  instance.dispose();
+  return { upstream, native, referenceCalls, nativeCalls };
+}
+declare global {
+  interface Window {
+    fourThreeMfExtensions: typeof extensionMeshes;
+  }
+}
+window.fourThreeMfExtensions = extensionMeshes;
+
+/** Compare the complete indexed 3MF lattice surface against r187 independent of vertex and draw ordering. */
+async function latticeMeshes(encoded: string) {
+  const bytes = Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0));
+  function snapshot(
+    pieces: {
+      positions: ArrayLike<number>;
+      indices: ArrayLike<number> | undefined;
+    }[],
+  ) {
+    const points = new Set<string>();
+    let triangles = 0;
+    for (const { positions, indices } of pieces) {
+      const count = indices?.length ?? positions.length / 3;
+      triangles += count / 3;
+      for (let i = 0; i < count; i++) {
+        const p = 3 * (indices?.[i] ?? i);
+        points.add(
+          [0, 1, 2].map((k) => Math.round(positions[p + k] * 1e5)).join(","),
+        );
+      }
+    }
+    return { triangles, points: [...points].sort() };
+  }
+  const upstream = new ThreeMFLoader().parse(bytes.buffer);
+  const pieces: {
+    positions: ArrayLike<number>;
+    indices: ArrayLike<number> | undefined;
+  }[] = [];
+  upstream.traverse((node) => {
+    const m = node as ReferenceMesh;
+    if (m.isMesh)
+      pieces.push({
+        positions: m.geometry.getAttribute("position").array,
+        indices: m.geometry.index?.array,
+      });
+  });
+  const instance = instantiateThreeMf(await createThreeMfLoader().parse(bytes));
+  const native = snapshot(instance.meshes.map((m) => m.geometry));
+  instance.dispose();
+  return { reference: snapshot(pieces), native };
+}
+declare global {
+  interface Window {
+    fourThreeMfLattice: typeof latticeMeshes;
+  }
+}
+window.fourThreeMfLattice = latticeMeshes;
+
+async function textureParameters(encoded: string) {
+  const bytes = Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0));
+  const asset = await createThreeMfLoader().parse(bytes);
+  const build = await instantiateTexturedThreeMf(asset, {
+    decode: async (buffer) => {
+      const bitmap = await createImageBitmap(new Blob([buffer]));
+      try {
+        const ctx = new OffscreenCanvas(bitmap.width, bitmap.height).getContext(
+          "2d",
+        )!;
+        ctx.drawImage(bitmap, 0, 0);
+        const pixels = ctx.getImageData(0, 0, bitmap.width, bitmap.height);
+        return {
+          width: pixels.width,
+          height: pixels.height,
+          data: new Uint8Array(pixels.data.buffer),
+        };
+      } finally {
+        bitmap.close();
+      }
+    },
+  });
+  try {
+    const manager = new LoadingManager();
+    const ready = new Promise<void>((ok, fail) => {
+      manager.onLoad = ok;
+      manager.onError = fail;
+    });
+    const ref = new ThreeMFLoader(manager).parse(bytes.buffer);
+    await ready;
+    const native = [];
+    function wrapping(v: number) {
+      return v === ClampToEdgeWrapping
+        ? "clamp-to-edge"
+        : v === MirroredRepeatWrapping
+          ? "mirrored-repeat"
+          : "repeat";
+    }
+    function filtering(v: number) {
+      return v === LinearFilter
+        ? "linear"
+        : v === NearestFilter
+          ? "nearest"
+          : "linear-mipmap-linear";
+    }
+    for (const mesh of build.meshes)
+      for (const material of mesh.material) {
+        const source = (material.map as NativeTexture).source;
+        native.push({
+          wrapS: source.wrapS,
+          wrapT: source.wrapT,
+          filter: source.filter,
+          minFilter: source.minFilter,
+          mipmaps: source.mipmaps,
+          colorSpace: source.colorSpace,
+          pixels: Array.from(source.data as Uint8Array),
+        });
+      }
+    const reference: {
+      wrapS: string;
+      wrapT: string;
+      filter: string;
+      minFilter: string;
+      mipmaps: boolean;
+      colorSpace: string;
+      pixels: number[];
+    }[] = [];
+    ref.traverse((object) => {
+      const mesh = object as ReferenceMesh;
+      if (!mesh.isMesh) return;
+      const material = mesh.material as MeshPhongMaterial;
+      const map = material.map!;
+      const img = map.image as HTMLImageElement;
+      const ctx = new OffscreenCanvas(img.width, img.height).getContext("2d")!;
+      if (map.flipY) {
+        ctx.translate(0, img.height);
+        ctx.scale(1, -1);
+      }
+      ctx.drawImage(img, 0, 0);
+      reference.push({
+        wrapS: wrapping(map.wrapS),
+        wrapT: wrapping(map.wrapT),
+        filter: filtering(map.magFilter),
+        minFilter: filtering(map.minFilter),
+        mipmaps: map.generateMipmaps,
+        colorSpace: map.colorSpace,
+        pixels: Array.from(ctx.getImageData(0, 0, img.width, img.height).data),
+      });
+      map.dispose();
+      material.dispose();
+      mesh.geometry.dispose();
+    });
+    return { native, reference };
+  } finally {
+    build.dispose();
+  }
+}
+declare global {
+  interface Window {
+    fourThreeMfTextures: typeof textureParameters;
+  }
+}
+window.fourThreeMfTextures = textureParameters;

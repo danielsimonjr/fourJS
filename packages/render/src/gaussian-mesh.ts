@@ -1,7 +1,7 @@
 import { gaussianColor } from "./gaussian-color.js";
-import { BufferGeometry } from "@fourjs/geometry";
+import { BufferGeometry, raycastGaussianSplats } from "@fourjs/geometry";
 import { UnlitMaterial } from "@fourjs/materials";
-import { Matrix4, Vector3, type DepthRange } from "@fourjs/math";
+import { Matrix4, Vector3, type Ray, type DepthRange } from "@fourjs/math";
 import { resolveWorldTransform, type Camera } from "@fourjs/scene";
 import { Mesh } from "./mesh.js";
 import { Texture } from "./texture.js";
@@ -121,6 +121,38 @@ export class GaussianSplatMesh extends Mesh<UnlitMaterial> {
       indices: indices.subarray(0, 6 * count),
     });
     prev.dispose();
+  }
+  /** Appends world-space hits on the source covariance ellipsoids, independently of a prepared camera footprint. */
+  raycast(
+    query: { readonly ray: Ray; readonly near: number; readonly far: number },
+    hits: {
+      push(hit: {
+        object: GaussianSplatMesh;
+        index: number;
+        point: Vector3;
+        distance: number;
+      }): unknown;
+    },
+  ): void {
+    const world = resolveWorldTransform(this);
+    if (world.determinant() === 0) return;
+    const ray = query.ray.clone();
+    ray.direction.normalize();
+    if (!ray.direction.lengthSq()) return;
+    const localRay = ray.clone().applyMatrix4(world.clone().invert());
+    // The affine transform preserves the original normalized ray's world-distance parameter.
+    raycastGaussianSplats(this.splats, localRay, {
+      far: query.far,
+      onHit: (index, distance) => {
+        if (distance >= query.near)
+          hits.push({
+            object: this,
+            index,
+            point: ray.at(distance, new Vector3()),
+            distance,
+          });
+      },
+    });
   }
   override dispose(): void {
     this.geometry.dispose();

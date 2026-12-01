@@ -76,9 +76,11 @@ Workspace name `@fourjs/assets`; publishes as `@danielsimonjr/fourjs-assets`.
 
 ## 3MF build packages
 
-`createThreeMfLoader()` resolves the package’s internal start relationship and reads indexed meshes, build items, nested component transforms, named base materials, per-corner color groups, and embedded PNG/JPEG texture files with their UV groups and sampler declarations. Geometry coordinates and transform translations are in metres. The loader preserves model axes, the declared unit, mesh sharing, and contiguous material ranges. The texture records retain encoded bytes for a caller’s chosen texture decoder.
+`createThreeMfLoader()` resolves the package’s internal start relationship and reads indexed meshes, build items, nested component transforms, named base materials, per-corner color groups, and embedded PNG/JPEG texture files with their UV groups, U/V tile styles and filter declarations. Geometry coordinates and transform translations are in metres. The loader preserves model axes, the declared unit, mesh sharing, and contiguous material ranges. The texture records retain encoded bytes for a caller’s chosen texture decoder.
 
-Stored and deflated ZIP and ZIP64 parts use per-entry length and CRC checks. Encoded files default to 64 MiB and the cumulative model and geometry working budget defaults to 256 MiB. Required beam-lattice, implicit/volumetric, and production cross-model extensions are refused. Optional extension namespaces are listed in `ignoredExtensions`. A referenced material property group must be supported to render the surface.
+Supply a `ThreeMfExtension` through the loader's `extensions` option or register one with `addExtension`. For each mesh in a declaring model part, handlers receive the namespace prefix, source XML, local object ID, part path and decoded geometry in metres. They can edit typed streams or return a replacement geometry. Registration order determines the order of application, and repeated build instances share the transformed geometry. `parse(bytes)` accepts an in-memory archive under the same limits as `load`.
+
+Stored and deflated ZIP and ZIP64 parts use per-entry length and CRC checks. Encoded files default to 64 MiB and the cumulative model and geometry working budget defaults to 256 MiB. Beam lattices retain tapered struts, butt or spherical joint caps, minimum-length thresholds, explicit joint balls, and the largest sphere at each shared endpoint. The optional clipping mode is reported and the lattice renders unclipped. Cross-model production components use declared package relationships. Required implicit and volumetric extensions are refused. Optional extension namespaces are listed in `ignoredExtensions`. A referenced material property group must be supported to render the surface.
 
 ## Bounded PNG decoding (§96)
 
@@ -310,6 +312,8 @@ zlib block compression. Encoded and decoded byte limits apply.
 
 PointSet retains per-point colors. ElevationGrid lays out row-major heights along authored X and Z dimensions, with generated or explicit UVs and per-cell or per-vertex colors and normals. Box, Sphere, Cone and Cylinder retain their dimensions and component flags for shared native tessellation.
 
+The loader accepts decoded scenes through `createVrmlLoader().parse(text)`. It imports Anchor and Collision hierarchies, inline perspective and orthographic cameras, document WorldInfo, and solid or graduated sky and ground backgrounds. Pass the output aspect ratio as the third argument to `instantiateVrml` when importing an authored camera. Its default is 1. The native loader preserves all three authored position coordinates, including the camera’s Z coordinate.
+
 On a rectangular ElevationGrid the native loader places sample `x + z * xDimension` at `(x * xSpacing, height, z * zSpacing)`, following VRML97. The r187 loader transposes the X/Z sample indices. Native cone and cylinder component flags also allow cap-only geometry.
 
 ### LightWave object meshes
@@ -338,6 +342,10 @@ edges are unsupported. AMF names may combine escaped XML text and literal CDATA 
 ## TIFF images
 
 `createTiffTextureLoader()` reads the first image of classic TIFF files. It supports tiled and stripped storage, separate planes, grayscale, RGB, palette and CMYK pixels, associated alpha, and 1–16-bit unsigned integer samples. Raw, PackBits, LZW and Deflate blocks are supported, including horizontal prediction and image orientation.
+
+`createTiffTextureLoader().parse(encoded)` accepts an in-memory ArrayBuffer and applies the same resource limits and texture options as a response load. Four-bit ThunderScan grayscale files support run, absolute and delta codes, including odd-width rows. The supplied JPEG decoder also accepts baseline TIFF 6.0 JPEG images with a complete interchange stream, self-contained JPEG strips, shared frame headers or separately stored component tables. YCbCr images honor TIFF luminance coefficients and per-channel black and white references.
+
+IEEE float32 grayscale, RGB and alpha samples may be stored in strips or tiles, in either file byte order, with optional floating-point prediction. Normalized values are clipped and converted to RGBA8. RGB output uses the caller's requested `colorSpace` (linear by default). Alpha stays linear, and associated samples are unpremultiplied at float precision.
 
 Bilevel TIFFs can also use CCITT RLE, Group 3 (1D or mixed 2D), or Group 4 compression. The decoder supports either TIFF bit fill order.
 
@@ -444,3 +452,7 @@ MaterialX loaders also accept stored or DEFLATE-compressed `.mtlx.zip` packages 
 The configured STL and G-code loaders also expose synchronous parsing. Pass decoded STL text or an ASCII or binary `ArrayBuffer` to `createStlLoader().parse(buffer)`, or decoded toolpath text to `createGcodeLoader().parse(text)`. Both apply the configured geometry allocation limit.
 
 Use `createPcdLoader(options).parse(bytes)` and `await createVtkLoader(options).parse(bytes)` with an ArrayBuffer or a Uint8Array view. The in-memory and managed loaders share their encoded and decoded byte limits.
+
+`createDdsBlockLoader()` preserves DDS mip chains for GPU upload, including signed and unsigned BC6H from DX10 headers, BC1/2/3 and ETC1 RGB. Call `new Texture(asset)` on the result. Complete cubemaps retain all six faces at each mip. Pass `face` for a 2D face or `mipmaps: false` for the base level. Block data stays in file orientation. Standalone surfaces can share the supplied buffer when using `.parse(buffer)`. Use `supportedFormats` to check the renderer’s enabled formats and `colorSpace` to specify the authored transfer function. BC6H is linear. The direct GPU path requires a 4×4-aligned base level.
+
+Use `createKtx1BlockLoader()` to keep KTX 1.1 mip chains and complete cubes in the renderer’s registered BC, ETC2, EAC and ASTC block formats. Pass the returned `uvTransform` to the corresponding 2D material slot to account for KTX orientation. Both KTX and DDS block loaders accept renderer capability lists, single-face selection and base-level-only output.

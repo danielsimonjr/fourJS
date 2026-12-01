@@ -442,8 +442,8 @@ concrete backend; `four` aggregates everything.
 
 ## 8. Rules and guardrails for agents
 
-1. **Don't fabricate tooling.** There is no build/lint/test today. If asked to "run the
-   tests", explain the repo state instead of inventing commands.
+1. **Use the repository tooling.** The root `package.json` lists the current Bun commands
+   for builds, linting and tests. Run the applicable checks and report their results.
 2. **`SPECIFICATION.md` is the working reference; the PDF is the unmodified original.** The
    Markdown was corrected and then revised by owner decision (see the amendments table) —
    don't edit the PDF, and don't reintroduce its dual numbering. Substantive spec changes

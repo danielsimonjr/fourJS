@@ -127,11 +127,15 @@ For coplanar decals, set `polygonOffset: { factor: 0, units: -4 }` on the overla
 
 Integer expressions support `bitAnd`, `bitOr`, `bitXor`, `bitNot`, `shiftLeft`, and `shiftRight`. Use the same signedness for bit masks. Shift counts are unsigned values from 0 through 31, passed as a scalar for all lanes or one value per lane. Right shifts preserve the sign of signed values. Call `hash()` on a scalar uint to generate a deterministic PCG value in the unit interval.
 
+Create a local value with `const cursor = builder.variable(initial)`. Read `cursor.value` to capture the current expression. `incrementBefore()` and `decrementBefore()` return the updated scalar or vector. `increment()` and `decrement()` capture the previous first lane as a signed 32-bit integer before updating all lanes, matching r187’s postfix conversion. Previously captured expressions retain their values.
+
 Use `countOneBits()`, `countLeadingZeros()`, and `countTrailingZeros()` on signed or unsigned integer expressions. Each lane returns a 32-bit integer with the original signedness. Both zero-count functions return 32 for a zero lane. Use `builder.integer("ivec3", [-1, 0, 4])` for exact constants or `builder.packed("toIvec3", value)` to convert a runtime vector.
 
 Use `builder.mix(a, b, weight)` to interpolate scalar or vector endpoints. A vector endpoint or weight sets the output width, and scalar endpoints broadcast to every lane.
 
 Numeric shader expressions support `square()`, `cube()`, `fourthPower()`, signed `cbrt()`, `reciprocal()`, `inverseSqrt()`, `oneMinus()` and componentwise `difference(other)`. Use `lengthSq()` for a scalar or vector’s squared magnitude.
+
+Use `shaderCotangentFrame(builder, position, normal, uv)` to derive the tangent, bitangent and normal matrix from fragment derivatives. Supply positions, unit normals and the surface-to-eye direction in the same space. For an authored basis, assemble its axes with `builder.matrixFromColumns(tangent, bitangent, normal)`. Pass either matrix to `shaderParallaxDirection`, then use `shaderParallaxUv` to displace texture coordinates. `shaderAnisotropicBentNormal` computes a reflection normal from the view direction, anisotropy bitangent, material anisotropy and roughness.
 
 Call `matrix.inverse()` on a nonsingular mat2, mat3, or mat4 shader expression to obtain its inverse with the same dimensions.
 
@@ -140,6 +144,8 @@ Use `shaderTriangleNoise3d(builder, position, speed, time)` for a time-varying s
 Use `shaderTextureBicubicLevel(builder, "albedo", level, uv)` for cubic B-spline filtering at integer or fractional mip levels. `shaderTextureBicubic` accepts a normalized filtering strength, with zero selecting the base level. Bind a linearly filtered 2D texture with a full mip chain for positive levels. Both functions use the mesh UVs by default and respect the sampler’s wrap settings.
 
 Use `builder.triplanarTexture("albedo", { ySampler: "top", scale: 2 })` to project textures along the three axes. Bind the named textures on the material. Omitted Y and Z samplers share the X texture. The local vertex position and normal supply the coordinates and blend weights by default. Supply `position`, `normal`, or a shader-valued `scale` to control the projections.
+
+Use `new ShaderUniformArray("bones", "mat4", 8)` to declare eight runtime-indexed uniform matrices. Call `bones.element(builder, index)` for a shader value, then `bones.set(material, flatComponents)` to bind or update the values. The index truncates and clamps to the table bounds. Matrices use column-major order. For screen passes, pass `bones.bindings(flatComponents)` in the uniform map. Each element uses an ordinary named uniform slot; reserve the generated names (for example `bones_0`) for the array. Signed and unsigned integer scalar/vector arrays use a second slot per entry to preserve all 32 bits. Array size is limited by the graph and the backend's available uniforms.
 
 Use `builder.unary("sqrt", source)` for componentwise square roots of floats or vectors. The same graph operation accepts `tan`, `asin`, `acos`, `atan`, `sinh`, `cosh`, `tanh`, `asinh`, `acosh`, `atanh`, `sign`, `ceil`, `trunc`, `exp`, `exp2`, `log`, `log2`, `radians`, and `degrees` on both GPU backends.
 
@@ -187,6 +193,8 @@ Classic Lambert and Phong tangent-space normal maps use the geometry’s authore
 
 Set `builder.output.coverage` to a scalar expression to discard a surface fragment when its value is nonpositive. Construct the predicate before later color work to place the conditional discard first in the generated shader. A discarded fragment leaves color and depth untouched. This applies to the surface color pass.
 
+For a constant-pixel-width dashed stroke, enable `pathUvs` on `wideLineGeometry` and assign `shaderLineDashMask(builder, { length, gap, scale, offset })` to `builder.output.coverage`. Scale multiplies local path distance before adding the signed offset. Dash length and gap use those scaled units and must sum to a positive period. Each input accepts a scalar graph expression, so editing dash uniforms takes effect without rebuilding geometry.
+
 Set `builder.alphaDiscard` on a surface graph to clip at a positive cutoff, apply object-space hashed alpha, or combine both. The cutoff is applied to the output alpha times material opacity. The optional smooth cutoff uses fragment derivatives for alpha-to-coverage, and the opaque option writes unit alpha for surviving samples.
 
 `MaterialUniformGroup` shares live typed uniform storage between compatible node materials. Add named values using their shader types, bind one or more materials, and call `set` to publish a change. The release function from `bind` detaches a material at its current values. Cloning copies the group's values; disposal detaches all borrowers. Graph-selected std140 layout and backend buffer allocation remain per material.
@@ -206,6 +214,8 @@ In screen graphs, `builder.screenCoordinate()` gives the destination fragment ce
 Use `builder.withDefaultTextureUv(uv, build)` to override omitted coordinates for texture samples created inside `build`. The override can be a function of the sampler name. Explicit coordinates take precedence, and nested callbacks restore their enclosing default on exit. Use `builder.sample(callback, uv)` to evaluate a procedural sample at a coordinate or omit the coordinate for the geometry UV.
 
 Use `builder.gatherTexture(name, uv, channel)` in a surface fragment shader to read one channel from the four texels surrounding a normalized coordinate. The result follows GPU gather order: upper left, upper right, lower right, lower left in native Y-up texture space. The channel defaults to red; valid channels are 0 through 3. Sampler wrapping applies at the edges.
+
+Assign `builder.output.clipPosition = shaderBillboard(builder, options)` to orient geometry towards the active camera. By default the horizontal axis faces the camera and the vertical axis follows the mesh. Set `vertical: true` to face both axes towards the view, or `horizontalRotation: true` to rotate around world Y towards the eye. Supply `position` to override the billboard’s center in world space. The helper uses each mesh’s current model matrix, including nonuniform scale.
 
 Use `shaderScreenPosition` and `shaderScreenPositionFromClip` for top-left screen coordinates. Pass those coordinates, the sampled depth, the inverse projection matrix, and the camera’s depth range to `shaderViewPosition` to reconstruct a view-space point.
 
@@ -238,6 +248,8 @@ Use `normal.packNormalToRGB()` to encode a signed vec3 direction as linear RGB a
 Use `builder.oscillator(wave, phase)` for a unit-period sine, square, triangle or sawtooth wave in the zero-to-one range. Omit the phase to use render time in seconds, or supply a scalar expression to set the frequency and phase.
 
 Shader color adjustments include luminance (grayscale), saturation, vibrance, hue rotation in radians, posterization and ASC CDL slope/offset/power/saturation. Luminance defaults to linear Rec. 709 weights and accepts custom RGB coefficients. CDL uses the original input luminance and preserves alpha.
+
+Use `depthSafeShaderUv` when a displaced screen texture sample could show an object in front of a refracting surface. Supply the undistorted UV, the proposed UV and a callback that reads scene depth at the proposed location. Surface graphs use raster depth by default. In a screen pass, provide the surface depth in the same projection as the source, and set `reversedDepth` when the source uses reversed depth.
 
 Use `rotateShaderUv` and `spherizeShaderUv` to transform two-dimensional shader coordinates around a pivot. Both default to the center of the unit square. `spriteSheetShaderUv` wraps signed frame indices over a grid in top-row-first order. `equirectShaderUv` and `equirectShaderDirection` convert between unit directions and panorama coordinates with +X at the center.
 

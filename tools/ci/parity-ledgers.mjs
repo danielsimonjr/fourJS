@@ -1,9 +1,17 @@
 // Classify the checked-out PR merge, never the mutable PR files API or a truncated path list.
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { resolve, dirname, relative } from "node:path";
 import { pathToFileURL } from "node:url";
 
+const inventory = "docs/R187-TSL-MATH-UTILITIES.md";
+// This ledger includes a runnable reference program. Only its surrounding prose may use the fast route.
+const reproduction =
+  /^## Reproduce the denominator\n\n[^\n]+\n\n```js\n[\s\S]*?^```$/m;
+const referenceDefinition =
+  /^\[([A-Za-z][\w-]*)\]: ([A-Za-z0-9_./-]+(?:#[A-Za-z0-9_.-]+)?|#[A-Za-z0-9_.-]+)$/gm;
+const unfamiliarMarkdown =
+  /`{3}|~{3}|^ {4}|\t|<\/?[a-z!]|^---$|^\s*\[[^\]]+\]:/im;
 const ledgers = new Set(
   [
     "EXPORTERS",
@@ -12,6 +20,7 @@ const ledgers = new Set(
     "SHADER-ADDONS",
     "TEXTURES",
     "TSL-COMPUTE",
+    "TSL-MATH-UTILITIES",
   ].map((name) => `docs/R187-${name}.md`),
 );
 /** Returns all modified prose ledgers, or an empty list for full verification. */
@@ -29,24 +38,89 @@ export function proseLedgerPaths(raw, read) {
       return [];
     // Restrict both revisions to prose. Guide examples, fenced/indented code,
     // raw HTML, and unfamiliar markup stay on the full suite.
-    if (
-      [read(path, "HEAD^1"), read(path, "HEAD")].some((s) =>
-        /`{3}|~{3}|^ {4}|\t|<\/?[a-z!]|^---$|^\s*\[[^\]]+\]:/im.test(s),
+    const revisions = [read(path, "HEAD^1"), read(path, "HEAD")];
+    if (path === inventory) {
+      const [before, after] = revisions.map(inventoryMarkdown);
+      if (
+        !before.eligible ||
+        !after.eligible ||
+        before.program !== after.program
       )
-    )
+        return [];
+    } else if (revisions.some((text) => unfamiliarMarkdown.test(text)))
       return [];
     paths.push(path);
   }
   return paths;
 }
 
+/** Recognizes the inventory's prose, immutable program and simple local reference syntax. */
+function inventoryMarkdown(text) {
+  const program = text.match(reproduction)?.[0];
+  const definitions = [];
+  const prose = text
+    .replace(reproduction, "")
+    .replace(referenceDefinition, (_match, label, href) => {
+      definitions.push([label.toLowerCase(), href]);
+      return "";
+    });
+  const labels = [];
+  const plain = prose
+    .replace(/`[^`\n]*`/g, " ")
+    .replace(
+      /\[([^[\]\n]+)\](?:\(([^()\n]+)\)|\[([a-zA-Z][\w-]*|)\])?/g,
+      (match, label, inline, reference) => {
+        if (inline) return "";
+        const name = reference || label;
+        if (!/^[a-z][\w-]*$/i.test(name)) return match;
+        labels.push(name.toLowerCase());
+        return "";
+      },
+    );
+  // Partial, escaped or nested tokens, and unsupported Markdown, retain full CI.
+  const eligible =
+    Boolean(program) &&
+    !unfamiliarMarkdown.test(prose) &&
+    !prose.includes("``") &&
+    !plain.includes("`") &&
+    !plain.includes("[") &&
+    !plain.includes("]") &&
+    !prose.includes("\\[") &&
+    !prose.includes("\\]");
+  return { eligible, program, definitions, labels };
+}
+
+/** Resolves fixture uses and checks every declared local destination, including unused evidence. */
+function inventoryDestinations(text) {
+  const { eligible, definitions, labels } = inventoryMarkdown(text);
+  if (eligible) {
+    const lookup = new Map(definitions);
+    if (lookup.size !== definitions.length)
+      throw Error("Duplicate ledger reference definition");
+    for (const label of labels)
+      if (!lookup.has(label)) throw Error(`Missing ledger reference: ${label}`);
+  }
+  return definitions.map(([, href]) => href);
+}
+
 /** Verifies repository-relative file and heading links in a parity ledger. */
-export function checkLedgerLinks(file, text) {
-  for (const [, href] of text.matchAll(/\]\(([^)]+)\)/g)) {
+export function checkLedgerLinks(file, text, root = process.cwd()) {
+  const inline = Array.from(
+    text.matchAll(/\]\(([^)]+)\)/g),
+    (match) => match[1],
+  );
+  const references =
+    resolve(file) === resolve(root, inventory)
+      ? inventoryDestinations(text)
+      : [];
+  for (const href of [...inline, ...references]) {
     if (/^https?:\/\//.test(href)) continue;
     const [path, fragment] = decodeURIComponent(href).split("#");
     const target = path ? resolve(dirname(file), path) : resolve(file);
-    if (relative(process.cwd(), target).startsWith(".."))
+    if (
+      relative(root, target).startsWith("..") ||
+      relative(realpathSync(root), realpathSync(target)).startsWith("..")
+    )
       throw Error(`Outside repository: ${href}`);
     // Check every local file, including referenced fixtures, and Markdown heading IDs.
     const body = readFileSync(target, "utf8");
@@ -62,6 +136,14 @@ export function checkLedgerLinks(file, text) {
       if (!headings.includes(fragment))
         throw Error(`${file}: missing heading ${href}`);
     }
+  }
+}
+
+/** Checks local references in every ledger covered by the CI prose route. */
+export function checkAllLedgerLinks(root) {
+  for (const path of ledgers) {
+    const file = resolve(root, path);
+    checkLedgerLinks(file, readFileSync(file, "utf8"), root);
   }
 }
 
