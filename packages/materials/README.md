@@ -131,6 +131,8 @@ Use `builder.mix(a, b, weight)` to interpolate scalar or vector endpoints. A vec
 
 Numeric shader expressions support `square()`, `cube()`, `fourthPower()`, signed `cbrt()`, `reciprocal()`, `inverseSqrt()`, `oneMinus()` and componentwise `difference(other)`. Use `lengthSq()` for a scalar or vector’s squared magnitude.
 
+Use `builder.triplanarTexture("albedo", { ySampler: "top", scale: 2 })` to project textures along the three axes. Bind the named textures on the material. Omitted Y and Z samplers share the X texture. The local vertex position and normal supply the coordinates and blend weights by default. Supply `position`, `normal`, or a shader-valued `scale` to control the projections.
+
 Use `builder.unary("sqrt", source)` for componentwise square roots of floats or vectors. The same graph operation accepts `tan`, `asin`, `acos`, `atan`, `sinh`, `cosh`, `tanh`, `asinh`, `acosh`, `atanh`, `sign`, `ceil`, `trunc`, `exp`, `exp2`, `log`, `log2`, `radians`, and `degrees` on both GPU backends.
 
 Use `base.pow(exponent)`, `value.mod(divisor)`, and `y.atan2(x)` for componentwise binary shader math. Either scalar operand broadcasts to the width of the other operand. Modulo uses `value - divisor * floor(value / divisor)`, so a nonzero result has the divisor’s sign. Use a nonzero divisor. For portable powers use positive bases, or a zero base with a positive exponent. The two-argument angle returns radians in the appropriate quadrant. The origin has no defined angle.
@@ -194,6 +196,8 @@ Use `builder.viewport()` in a screen graph to read the active pass rectangle as 
 In screen graphs, `builder.screenCoordinate()` gives the destination fragment center in physical pixels from the top left. `builder.screenSize()` gives the full destination extent, including when a pass writes a smaller rectangle or samples a differently sized source. Divide the coordinate by the size for normalized screen UVs.
 
 Use `builder.gatherTexture(name, uv, channel)` in a surface fragment shader to read one channel from the four texels surrounding a normalized coordinate. The result follows GPU gather order: upper left, upper right, lower right, lower left in native Y-up texture space. The channel defaults to red; valid channels are 0 through 3. Sampler wrapping applies at the edges.
+
+For disk sampling, pass pixel coordinates to `interleavedGradientNoise(position)`. Use the result to vary the rotation in radians for `vogelDiskSample(builder, index, count, rotation)`. Sample indices start at zero.
 
 Use `builder.textureSize(name, level, dimension)` to read a bound texture’s mip width and height as a `vec2` in a vertex or fragment expression. The defaults query level zero of a 2D texture. Use `builder.maxMipLevel(name, dimension)` for the base-two logarithm of the larger base-level dimension, including fractional values for non-power-of-two textures.
 
