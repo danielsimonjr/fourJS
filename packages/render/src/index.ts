@@ -822,3 +822,5 @@ export {
   voxelDiffuseEffect,
   type VoxelScreenOptions,
 } from "./voxel-screen.js";
+
+export { ShaderMorphBindings } from "./shader-morph.js";

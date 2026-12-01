@@ -370,3 +370,5 @@ export {
 } from "./svg-gradient.js";
 
 export { curveTubeGeometry } from "./curve-tube.js";
+
+export { setMorphColorTargets } from "./morph-colors.js";
