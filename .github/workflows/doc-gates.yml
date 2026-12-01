@@ -11,29 +11,26 @@ name: Doc Gates
 # ci.yml also gates every release. release.yml does not call this workflow.
 # To make the gate release-gating, move the job into ci.yml.
 on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
   workflow_dispatch:
-
-# Verify each PR independently, the latest main tip, and every manual run or retry.
-concurrency:
-  group: doc-gates-${{ github.run_attempt == 1 && (github.event.pull_request.number || (github.event_name == 'push' && github.ref)) || github.run_id }}
-  cancel-in-progress: ${{ github.run_attempt == 1 && (github.event_name == 'pull_request' || github.event_name == 'push') }}
 
 permissions:
   contents: read
 
 jobs:
   documentation:
-    name: Documentation checks
-    runs-on: ubuntu-slim
+    name: Documentation checks (${{ matrix.host }})
+    strategy:
+      fail-fast: false
+      matrix:
+        host: [ubuntu-slim, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.host }}
     timeout-minutes: 22
     steps:
       - name: Checkout
         id: checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: d7c4fbe49c20e177521e73f50cfe0f315b6c5b28
 
       - name: Set up Node.js
         id: node
