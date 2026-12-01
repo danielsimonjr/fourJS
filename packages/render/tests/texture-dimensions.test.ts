@@ -1,3 +1,4 @@
+import { runInNewContext } from "node:vm";
 import { Rectangle2 } from "@fourjs/math";
 import { describe, expect, it } from "vitest";
 
@@ -188,4 +189,28 @@ it("retains the exact native float32 pixels, byte offset and storage size", () =
   expect(() => new Texture({ ...source, dimension: "cube" })).toThrow(/2D/);
   texture.dispose();
   expect(textureMemoryBytes()).toBe(baseline);
+});
+
+it("shares float32 pixel buffers supplied by another JavaScript realm", () => {
+  const pixels = runInNewContext(
+    "Float32Array.of(1.00001, 8, 12, 1)",
+  ) as Float32Array;
+  expect(pixels).not.toBeInstanceOf(Float32Array);
+  const texture = new Texture({
+    width: 1,
+    height: 1,
+    format: "rgba32float",
+    data: pixels,
+  });
+  expect(texture.data!.buffer).toBe(pixels.buffer);
+  expect(
+    () =>
+      new Texture({
+        width: 1,
+        height: 1,
+        format: "rgba8unorm",
+        data: pixels,
+      } as unknown as ConstructorParameters<typeof Texture>[0]),
+  ).toThrow(/Float32Array/);
+  texture.dispose();
 });
