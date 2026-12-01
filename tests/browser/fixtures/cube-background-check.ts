@@ -48,7 +48,7 @@ export async function loadProbe(
 
 /** Checks the actual pixels produced by each GPU backend's cube-map pass. */
 export function registerCubeBackgroundTest(): void {
-  test("reuses shared texture samples once per shader stage like r187 Node and TempNode", async ({
+  test("compiles shared texture samples through r187 defaultBuildStages for Node and TempNode", async ({
     page,
   }, info) => {
     await loadProbe(
@@ -72,6 +72,13 @@ export function registerCubeBackgroundTest(): void {
                 base: string;
                 mode: string;
                 stages: { vertex: Usage; fragment: Usage };
+                defaultBuildStages: string[];
+                build: {
+                  phases: string[];
+                  generatedUses: number[];
+                  referenceInput: boolean;
+                  nativeInput: boolean;
+                }[];
                 actual: number[];
                 expected: number[];
               }[]
@@ -122,8 +129,25 @@ export function registerCubeBackgroundTest(): void {
         cases.map(({ mode }) => [base, mode]),
       ),
     );
-    for (const { base, mode, stages, actual, expected } of frames) {
+    for (const frame of frames) {
+      const { base, mode, stages, actual, expected } = frame;
       const oracle = cases.find((c) => c.mode === mode)!;
+      expect(frame.defaultBuildStages).toEqual([
+        "setup",
+        "analyze",
+        "generate",
+      ]);
+      expect(frame.build).toHaveLength(2);
+      for (const [i, record] of frame.build.entries()) {
+        const used = oracle.vertex[i] + oracle.fragment[i] > 0;
+        expect(record.phases).toEqual(used ? frame.defaultBuildStages : []);
+        expect(record.referenceInput).toBe(used);
+        expect(record.generatedUses).toEqual([
+          oracle.vertex[i],
+          oracle.fragment[i],
+        ]);
+        if (used) expect(record.nativeInput).toBe(true);
+      }
       for (const stage of ["vertex", "fragment"] as const) {
         const uses = oracle[stage],
           samples = uses.filter((n) => n > 0).length;
