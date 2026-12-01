@@ -9,6 +9,7 @@ import {
   float16Words,
   setCubeBackground,
   setSceneBackgroundColor,
+  setSceneBackgroundDefaults,
   setSceneTextureBackground,
   setEnvironmentLight,
 } from "@fourjs/render";
@@ -62,6 +63,14 @@ export function bindThreeEnvironment(
   resources: ThreeTextureResources,
   panoramas: Map<Texture, Texture>,
 ): void {
+  if (
+    scene.backgroundIntensity !== undefined ||
+    scene.backgroundBlurriness !== undefined
+  )
+    setSceneBackgroundDefaults(node, {
+      intensity: coefficient(scene.backgroundIntensity, 1),
+      blurriness: coefficient(scene.backgroundBlurriness, 0),
+    });
   for (const field of ["background", "environment"] as const) {
     const id = scene[field];
     if (id == null) continue;

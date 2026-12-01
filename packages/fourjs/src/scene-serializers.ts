@@ -205,6 +205,8 @@ import {
   getSceneFog,
   setSceneFog,
   getSceneBackgroundColor,
+  getSceneBackgroundDefaults,
+  setSceneBackgroundDefaults,
   setSceneBackgroundColor,
   resolveShapePaintSupport,
   restoreMeshSkeleton,
@@ -1796,6 +1798,8 @@ export function registerRenderSerializers(
                 ? { near: fog.near, far: fog.far }
                 : { density: fog.density }),
             };
+          const defaults = getSceneBackgroundDefaults(scene);
+          if (defaults) data.backgroundDefaults = { ...defaults };
           if (bg) data.backgroundColor = bg.slice(0, 3);
           if (scene.ambientLight.some((v) => v !== 0))
             data.ambientLight = [...scene.ambientLight];
@@ -2077,6 +2081,13 @@ export function registerRenderSerializers(
           const scene = new Scene(
             document.id === undefined ? {} : { id: document.id },
           );
+          if (data.backgroundDefaults !== undefined) {
+            const values = record(data.backgroundDefaults);
+            setSceneBackgroundDefaults(scene, {
+              intensity: readFinite(values.intensity),
+              blurriness: readFinite(values.blurriness),
+            });
+          }
           const bg = readColor(data.backgroundColor),
             ambient = readColor(data.ambientLight);
           if (bg) setSceneBackgroundColor(scene, bg);

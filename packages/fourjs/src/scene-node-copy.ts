@@ -26,6 +26,8 @@ import {
   getCubeBackgroundSettings,
   getEnvironmentLight,
   getSceneBackgroundColor,
+  getSceneBackgroundDefaults,
+  setSceneBackgroundDefaults,
   getSceneFog,
   getSceneTextureBackground,
   setCubeBackground,
@@ -91,6 +93,10 @@ function copyRootSettings(target: Node, source: Node): void {
     cube = getCubeBackgroundSettings(source),
     env = getEnvironmentLight(source),
     flat = getSceneTextureBackground(source);
+  setSceneBackgroundDefaults(
+    target,
+    getSceneBackgroundDefaults(source) ?? null,
+  );
   setSceneBackgroundColor(
     target,
     color ? [color[0], color[1], color[2]] : null,
