@@ -1,3 +1,4 @@
+import { solidBc1Blocks as blocks, decodeSolidBc1 } from "./solid-bc1.mjs";
 import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
 import * as T from "three";
 import { Mesh, Texture, registerExtendedTextureFormats } from "@fourjs/render";
@@ -69,28 +70,7 @@ async function readImage(doc) {
     bitmap.close();
   }
 }
-// Two BC1 blocks with all selectors zero: every texel is the first RGB565 endpoint.
 registerExtendedTextureFormats();
-const blocks = new Uint8Array([
-  0, 248, 0, 0, 0, 0, 0, 0, 31, 0, 0, 0, 0, 0, 0, 0,
-]);
-function expandFixtureBlocks(bytes) {
-  const pixels = new Uint8Array(8 * 4 * 4);
-  for (let i = 0; i < 32; i++) {
-    const offset = i % 8 < 4 ? 0 : 8;
-    const rgb = bytes[offset] | (bytes[offset + 1] << 8);
-    pixels.set(
-      [
-        Math.round(((rgb >> 11) * 255) / 31),
-        Math.round((((rgb >> 5) & 63) * 255) / 63),
-        Math.round(((rgb & 31) * 255) / 31),
-        255,
-      ],
-      i * 4,
-    );
-  }
-  return { width: 8, height: 4, data: pixels };
-}
 const compressed = new Texture({
   width: 8,
   height: 4,
@@ -111,7 +91,7 @@ const converted = JSON.parse(
     maxTextureSize: 4,
     async decompressTexture(source, limit) {
       compressedCalls.push([source === compressed, limit]);
-      return expandFixtureBlocks(source.levels[0]);
+      return decodeSolidBc1(source.levels[0], 8, 4);
     },
   }),
 );
@@ -131,7 +111,11 @@ const exporter = new GLTFExporter();
 exporter.setTextureUtils({
   async decompress(source, limit) {
     threeCalls.push([source === packed, limit]);
-    const { width, height, data } = expandFixtureBlocks(source.mipmaps[0].data);
+    const { width, height, data } = decodeSolidBc1(
+      source.mipmaps[0].data,
+      8,
+      4,
+    );
     const c = document.createElement("canvas");
     c.width = width;
     c.height = height;

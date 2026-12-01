@@ -182,7 +182,11 @@ export { instantiateAmf, type AmfInstance } from "./amf.js";
 export { instantiateTexturedThreeMf } from "./three-mf-images.js";
 export { instantiateThreeMf, type ThreeMfInstance } from "./three-mf.js";
 export { instantiateGltf } from "./gltf.js";
-export type { GltfTexturePixels } from "./glb-material-textures.js";
+export type {
+  DecompressTexture,
+  ExportTexturePixels,
+  ExportTexturePixels as GltfTexturePixels,
+} from "./export-texture-pixels.js";
 export {
   exportMeshSceneGlb,
   exportMeshSceneGlbAsync,
@@ -269,7 +273,12 @@ export type {
 export { startWebXRPresentation } from "./webxr.js";
 
 export { exportMeshScenePly } from "./ply-scene.js";
-export { exportMeshSceneUsdz, type UsdzExportOptions } from "./usdz.js";
+export {
+  exportMeshSceneUsdz,
+  exportMeshSceneUsdzAsync,
+  type UsdzExportOptions,
+  type UsdzExportAsyncOptions,
+} from "./usdz.js";
 export { exportMeshSceneStl } from "./stl-scene.js";
 export { exportMeshSceneObj } from "./obj-scene.js";
 export {

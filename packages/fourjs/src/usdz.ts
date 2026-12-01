@@ -1,3 +1,8 @@
+import {
+  textureConversions,
+  type DecompressTexture,
+  type DeferTexturePixels,
+} from "./export-texture-pixels.js";
 import { usdExportShapes } from "./usdz-blend-shapes.js";
 import { writeUsdRig, usdSkinBindings } from "./usdz-skeleton.js";
 import {
@@ -82,11 +87,40 @@ export interface UsdzExportOptions {
   readonly anchoring?: { readonly type: string; readonly alignment?: string };
 }
 
+/** Options for asynchronously converting compressed textures during export. */
+export interface UsdzExportAsyncOptions extends UsdzExportOptions {
+  /** Converts each emitted live 2D block-compressed texture to bottom-up RGBA8 once per export. */
+  readonly decompressTexture?: DecompressTexture;
+}
+
 /** Exports a Y-up USDZ mesh subtree with local transforms, preview materials and optional AR anchoring. */
 export function exportMeshSceneUsdz(
   root: Node,
   options: UsdzExportOptions = {},
 ): Uint8Array<ArrayBuffer> {
+  return packageUsdz(prepareUsdz(root, options));
+}
+
+/** Resolves application-provided compressed image pixels before packaging the USDZ archive. */
+export async function exportMeshSceneUsdzAsync(
+  root: Node,
+  options: UsdzExportAsyncOptions = {},
+): Promise<Uint8Array<ArrayBuffer>> {
+  const conversions = textureConversions(
+    options.decompressTexture,
+    options.maxTextureSize ?? Infinity,
+    "USDZ",
+  );
+  const entries = prepareUsdz(root, options, conversions?.defer);
+  if (conversions) await conversions.resolve();
+  return packageUsdz(entries);
+}
+
+function prepareUsdz(
+  root: Node,
+  options: UsdzExportOptions,
+  deferPixels?: DeferTexturePixels,
+): UsdzEntry[] {
   const animated =
     options.animation &&
     usdAnimation(root, options.animation, options.animationSampleRate);
@@ -185,6 +219,7 @@ export function exportMeshSceneUsdz(
     images,
     options.maxTextureSize,
     options.quickLookCompatible,
+    deferPixels,
   );
   const materials = new Map<
     LitMaterial | StandardMaterial | UnlitMaterial,
@@ -393,8 +428,9 @@ export function exportMeshSceneUsdz(
   for (const line of definitions) lines.push(line);
   visit(root, "/Scene");
   lines.push("}", "");
-  return packageUsdz([
-    { name: "scene.usda", data: new TextEncoder().encode(lines.join("\n")) },
-    ...images,
-  ]);
+  images.unshift({
+    name: "scene.usda",
+    data: new TextEncoder().encode(lines.join("\n")),
+  });
+  return images;
 }

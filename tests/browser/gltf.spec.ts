@@ -268,13 +268,50 @@ test("matches r187's embedded image dimensions and colors at the glTF texture si
   expect(converted).toEqual(convertedReference);
 });
 
-test("matches r187 USDZ texture transforms in standard and Quick Look modes", async ({
+test("matches r187 USDZ texture transforms and compressed archive pixels", async ({
   page,
 }) => {
   await loadProbe(page, "usdz-quick-look.mjs", "[data-quick-look='ready']");
-  const { expected, actual } = JSON.parse(
-    await page.locator("body").innerText(),
-  ) as { expected: number[][]; actual: number[][] };
+  const {
+    expected,
+    actual,
+    compressed,
+    referenceCompressed,
+    calls,
+    referenceCalls,
+    disposed,
+  } = JSON.parse(await page.locator("body").innerText()) as {
+    expected: number[][];
+    actual: number[][];
+    compressed: unknown;
+    referenceCompressed: unknown;
+    calls: unknown;
+    referenceCalls: unknown;
+    disposed: boolean[];
+  };
+  const blue = [0, 0, 255, 255],
+    red = [255, 0, 0, 255];
+  expect(referenceCompressed).toEqual({
+    imageCount: 1,
+    width: 2,
+    height: 4,
+    pixels: [
+      ...blue,
+      ...blue,
+      ...blue,
+      ...blue,
+      ...red,
+      ...red,
+      ...red,
+      ...red,
+    ],
+    transform: [2, 1, 0, 0.25, -0.25],
+    sampling: ["sRGB", "repeat", "mirror"],
+  });
+  expect(compressed).toEqual(referenceCompressed);
+  expect(referenceCalls).toEqual([true]);
+  expect(calls).toEqual([[true, 4]]);
+  expect(disposed).toEqual([false, false, false]);
   expect(expected).toHaveLength(4);
   expect(expected[0]).not.toEqual(expected[1]);
   actual.forEach((transform, i) =>

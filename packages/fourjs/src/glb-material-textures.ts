@@ -1,3 +1,7 @@
+import type {
+  DeferTexturePixels,
+  ExportTexturePixels,
+} from "./export-texture-pixels.js";
 import { textureBlockLayouts } from "@fourjs/core";
 import { resizeRgba8 } from "./resize-rgba8.js";
 import { decomposeTextureAxes } from "./texture-transform-export.js";
@@ -12,14 +16,6 @@ import { linearToSrgb, srgbToLinear } from "@fourjs/math";
 
 type Slots = NonNullable<GlbSurface["textures"]>;
 type TextureBinding = NonNullable<Slots["normalTexture"]>;
-/** Bottom-up base-level RGBA8 texels returned by an application texture converter. */
-export type GltfTexturePixels = TextureBinding["image"];
-
-/** Records a conversion needed by an emitted material binding. */
-export type DeferTexturePixels = (
-  source: MaterialTexture,
-  apply: (image: GltfTexturePixels) => void,
-) => void;
 const filters = {
   nearest: 9728,
   linear: 9729,
@@ -94,9 +90,9 @@ export function materialTextureWriter(
     throw new RangeError(
       "glTF maxTextureSize must be a positive integer or Infinity.",
     );
-  const colorImages = new Map<MaterialTexture, GltfTexturePixels>();
-  const directionImages = new Map<MaterialTexture, GltfTexturePixels>();
-  const dataImages = new Map<MaterialTexture, GltfTexturePixels>();
+  const colorImages = new Map<MaterialTexture, ExportTexturePixels>();
+  const directionImages = new Map<MaterialTexture, ExportTexturePixels>();
+  const dataImages = new Map<MaterialTexture, ExportTexturePixels>();
   return (material: StandardMaterial | UnlitMaterial): Slots => {
     const standard = material.kind === "standard" ? material : undefined;
     const rows = standard?.textureTransformRows ?? null;
@@ -169,7 +165,7 @@ export function materialTextureWriter(
           native === "occlusionMap" ? standard?.occlusionStrength : undefined,
       };
       const assign = (
-        { width, height, data }: GltfTexturePixels,
+        { width, height, data }: ExportTexturePixels,
         format?: string,
       ) => {
         let image = cache.get(texture);
