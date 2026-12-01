@@ -46,6 +46,59 @@ export async function loadProbe(
 
 /** Checks the actual pixels produced by each GPU backend's cube-map pass. */
 export function registerCubeBackgroundTest(): void {
+  test("mesh normal accessors match r187 for smooth, flat, back-facing and authored surfaces", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "shader-transform-page.mjs",
+      "[data-shader-transforms='ready']",
+    );
+    const frames = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            transformProbe(
+              gpu: boolean,
+              normals: true,
+            ): Promise<
+              {
+                name: string;
+                profile: string;
+                actual: number[];
+                expected: number[];
+              }[]
+            >;
+          }
+        ).transformProbe(gpu, true),
+      info.project.name === "webgpu",
+    );
+    expect(frames).toHaveLength(65);
+    for (const frame of frames) {
+      expect(frame.actual, frame.profile + " " + frame.name).toEqual(
+        frame.expected,
+      );
+      expect(frame.expected[3]).toBe(255);
+    }
+    const pixels = (name: string, profile: string) =>
+      frames.find((f) => f.name === name && f.profile === profile)!.actual;
+    expect(pixels("normalFlat", "smooth")).not.toEqual(
+      pixels("normalViewGeometry", "smooth"),
+    );
+    expect(pixels("normalFlat", "flat")).toEqual(
+      pixels("normalViewGeometry", "flat"),
+    );
+    expect(pixels("normalView", "back")).not.toEqual(
+      pixels("normalViewGeometry", "back"),
+    );
+    expect(pixels("normalView", "authored")).not.toEqual(
+      pixels("clearcoatNormalView", "authored"),
+    );
+    expect(pixels("normalLocal", "missing")).not.toEqual(
+      pixels("normalLocal", "smooth"),
+    );
+  });
+
   test("object and model shader transforms match r187 for live poses and cameras", async ({
     page,
   }, info) => {

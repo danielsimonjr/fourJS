@@ -1,4 +1,9 @@
 export {
+  shaderMeshNormals,
+  shaderTransformNormal,
+  type ShaderMeshNormalInputs,
+} from "./shader-mesh-normals.js";
+export {
   shaderMeshPositions,
   type ShaderMeshPositionInputs,
 } from "./shader-mesh-positions.js";

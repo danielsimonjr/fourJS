@@ -1,3 +1,4 @@
+import { meshNormalFrames } from "./shader-mesh-normal-frames.mjs";
 import { planeGeometry } from "@fourjs/geometry";
 import { Matrix4 } from "@fourjs/math";
 import { NodeMaterialBuilder, shaderMeshPositions } from "@fourjs/materials";
@@ -205,7 +206,7 @@ async function meshPositionFrames(
   return results;
 }
 
-export async function transformProbe(gpu) {
+export async function transformProbe(gpu, normals = false) {
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const native = gpu ? new WebgpuRenderer() : new WebglRenderer();
@@ -236,6 +237,7 @@ export async function transformProbe(gpu) {
   rs.add(rr, tc);
   const frames = [];
   try {
+    if (normals) return await meshNormalFrames(native, ref, out, target);
     for (const [name, member, type, refNode, explicit, shaderView] of [
       ["objectPosition", "position", "vec3", objectPosition(ts), true],
       ["objectDirection", "direction", "vec3", objectDirection(ts), true],
