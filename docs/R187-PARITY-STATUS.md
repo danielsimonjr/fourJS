@@ -117,18 +117,22 @@ The 73 loader-family paths include 53 top-level loader modules and 20 nested sup
 
 ### Core helper modules
 
-The r187 `src/helpers` directory has 13 modules. The table maps their visible functionality to native entry points.
+All 13 modules in the pinned r187 `src/helpers` directory have a native visual counterpart. The comparisons below cover the listed draw behavior. Mutable native scene guides refresh through an explicit update call.
 
-| r187 helper                                                     | Native entry point and verified scope                                                                                                                           |
-| --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ArrowHelper                                                     | `ArrowGuide` has a movable shaft, cone, direction and length.                                                                                                   |
-| AxesHelper, GridHelper, PolarGridHelper                         | `axesGeometry`, `gridGeometry` and `polarGridGeometry` provide colored line streams.                                                                            |
-| Box3Helper, BoxHelper                                           | `boxLineGeometry` and `setBoxFromObject` provide box edges and subtree bounds. A live bound-to-target guide remains unverified.                                 |
-| CameraHelper                                                    | `CameraHelper` draws the camera frustum and updates its colors and pose.                                                                                        |
-| DirectionalLightHelper, HemisphereLightHelper, PointLightHelper | `collectLightGuide` draws directional, hemispherical and point light shapes. Exact r187 geometry and update behavior remain unverified.                         |
-| PlaneHelper                                                     | `PlaneGuide` updates an outline and translucent face from a mutable plane. [Transformed r187 vertex comparisons](../packages/fourjs/tests/plane-guide.test.mjs) |
-| SkeletonHelper                                                  | `SkeletonGuide.updatePose` refreshes bone links.                                                                                                                |
-| SpotLightHelper                                                 | `SpotLightHelper` displays and updates the light cone.                                                                                                          |
+| r187 helper            | Native behavior and reference evidence                                                                                                                                                                                                                       |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| ArrowHelper            | `ArrowGuide` tracks direction and length and supplies the default +Z orientation and five-sided cone. [Shaft, head and tip](../packages/fourjs/tests/arrow-guide-reference.test.mjs)                                                                         |
+| AxesHelper             | `axesGeometry` and `setAxesColors` provide axis gradients and recoloring. [Reference gradients](../packages/geometry/tests/core-guide-colors.test.mjs)                                                                                                       |
+| GridHelper             | `gridGeometry` draws an XZ lattice with a distinct center on even subdivisions. [Even and odd grid coordinates and colors](../packages/geometry/tests/core-guide-colors.test.mjs)                                                                            |
+| PolarGridHelper        | `polarGridGeometry` displays configurable rings and spokes with alternating colors. The native angular origin is +X. [Spoke layout](../packages/geometry/tests/polar-spokes.test.mjs) · [Ring colors](../packages/geometry/tests/core-guide-colors.test.mjs) |
+| Box3Helper, BoxHelper  | `BoxGuide` follows a mutable world box or a scene subtree and hides empty bounds. [Twelve edges after target edits](../packages/fourjs/tests/box-guide.test.mjs)                                                                                             |
+| CameraHelper           | `CameraHelper` displays the frustum and refreshes its colors and pose. [Reference geometry and colors](../packages/fourjs/tests/camera-helper.test.mjs)                                                                                                      |
+| DirectionalLightHelper | `DirectionalLightHelper` draws the emitter outline and a line to a moving target. [Transformed corners, target endpoint and color](../packages/fourjs/tests/directional-light-helper.test.mjs)                                                               |
+| HemisphereLightHelper  | `HemisphereLightHelper` follows the emitter and displays separate sky and ground colors. [Posed wireframe faces and vertex colors](../packages/fourjs/tests/hemisphere-light-helper.test.mjs)                                                                |
+| PointLightHelper       | `PointLightHelper` follows the emitter with a fixed-radius wireframe and optional color override. [Twelve transformed edges and live color](../packages/fourjs/tests/point-light-helper.test.mjs)                                                            |
+| PlaneHelper            | `PlaneGuide` updates an outline and translucent face from a mutable plane. [Transformed vertices](../packages/fourjs/tests/plane-guide.test.mjs)                                                                                                             |
+| SkeletonHelper         | `SkeletonGuide.updatePose` refreshes bone links and `setColors` assigns independent child and parent colors. [Posed endpoints and colors on shared joints](../packages/fourjs/tests/skeleton-guide-colors.test.mjs)                                          |
+| SpotLightHelper        | `SpotLightHelper` displays and updates the light cone. [Cone, cardinal rays, axis and colors](../packages/fourjs/tests/spot-light-helper.test.mjs)                                                                                                           |
 
 ### Core curve modules and ShapeUtils
 
