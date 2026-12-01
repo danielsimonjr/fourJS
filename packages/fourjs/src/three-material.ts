@@ -1,6 +1,7 @@
 import { jsonLoader, type AssetLoader } from "@fourjs/assets";
 import { Matrix3, Matrix4 } from "@fourjs/math";
 import { rememberMatcapSource } from "./three-matcap-export.js";
+import { ThreeToonNodeMaterial } from "./three-toon-node-material.js";
 import { ThreeShadowNodeMaterial } from "./three-shadow-node-material.js";
 import { parseThreeEuler } from "./three-euler.js";
 import { readThreeColor as color } from "./three-color.js";
@@ -33,7 +34,7 @@ import {
   buildThreeClassicNodeMaterial,
   buildThreeMatcapNodeMaterial,
   indexThreeShaderNodes,
-  parseThreeShadowConstants,
+  parseThreeSurfaceConstants,
   buildThreeNormalNodeMaterial,
 } from "./three-shader-node.js";
 import { ThreeSpriteMaterial } from "./three-sprite-material.js";
@@ -194,7 +195,8 @@ export function parseThreeMaterial(
     shadowOnly = nodeShadow || type === "ShadowMaterial",
     depth = type === "MeshDepthMaterial",
     distance = type === "MeshDistanceMaterial",
-    toon = type === "MeshToonMaterial",
+    nodeToon = type === "MeshToonNodeMaterial",
+    toon = nodeToon || type === "MeshToonMaterial",
     normalNode = type === "MeshNormalNodeMaterial",
     normal = normalNode || type === "MeshNormalMaterial",
     nodeMatcap = type === "MeshMatcapNodeMaterial",
@@ -310,7 +312,7 @@ export function parseThreeMaterial(
         ? new ThreeShadowNodeMaterial({
             ...state,
             color: baseColor,
-            ...parseThreeShadowConstants(custom.inputs, custom.nodes),
+            ...parseThreeSurfaceConstants(custom.inputs, custom.nodes),
           })
         : new ShadowMaterial({ ...state, color: baseColor }),
     };
@@ -375,7 +377,19 @@ export function parseThreeMaterial(
     cache.set(id, image);
     return image;
   }
-  bind("map", get("map"));
+  const toonInputs = nodeToon ? nodeInputs() : undefined;
+  const toonConstants =
+    toonInputs &&
+    parseThreeSurfaceConstants(toonInputs.inputs, toonInputs.nodes, true);
+  const mapId = get("map");
+  if (toonConstants?.color) config.baseColor = toonConstants.color;
+  else bind("map", mapId);
+  if (nodeToon && !state.transparent && !state.alphaToCoverage && blend === 1)
+    config.alphaCutoff ??= 0;
+  if (toonConstants?.opacity !== undefined) {
+    config.opacity = toonConstants.opacity;
+    get("alphaMap");
+  }
   const displacement =
     depth || distance || matcap || normal
       ? {
@@ -671,7 +685,9 @@ export function parseThreeMaterial(
       fail("independent roughnessMap/metalnessMap");
     bind("metalRoughnessMap", rough ?? metal);
     bind("normalMap", get("normalMap"));
-    bind("emissiveMap", get("emissiveMap"));
+    const emissiveMap = get("emissiveMap");
+    if (toonConstants?.emissive) config.emissive = toonConstants.emissive;
+    else bind("emissiveMap", emissiveMap);
     bind("occlusionMap", get("aoMap"));
     bind("lightMap", get("lightMap"));
     config.lightMapIntensity = num("lightMapIntensity", 1);
@@ -819,7 +835,10 @@ export function parseThreeMaterial(
             map: config.map,
           })
         : toon
-          ? new ToonMaterial({ ...config, gradientMap })
+          ? new (nodeToon ? ThreeToonNodeMaterial : ToonMaterial)({
+              ...config,
+              gradientMap,
+            })
           : new StandardMaterial(config);
   return { uuid: id, name, userData, material, ...(lineDash && { lineDash }) };
 }

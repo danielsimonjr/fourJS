@@ -7,6 +7,7 @@ import {
   ShadowNodeMaterial,
   MeshNormalNodeMaterial,
   MeshMatcapNodeMaterial,
+  MeshToonNodeMaterial,
   NodeObjectLoader,
   UniformNode,
   MeshLambertNodeMaterial,
@@ -411,4 +412,31 @@ it("exports a shared embedded capture and graph sampler once with live RGB compo
   g.dispose();
   map.dispose();
   for (const mesh of scene.children) mesh.material.dispose();
+});
+
+it("imports toon node inputs with Three component conversion and ignores overridden surface maps", () => {
+  const m = new MeshToonNodeMaterial({ opacity: 0.75 });
+  for (const [node, expected] of [
+    [float(0.5), [0.5, 0.5, 0.5]],
+    [vec2(0.25, 0.5), [0.25, 0.5, 0]],
+    [vec4(0.25, 0.5, 0.75, 1), [0.25, 0.5, 0.75]],
+  ]) {
+    m.emissiveNode = node;
+    m.colorNode = vec4(0.25, 0.5, 0.75, 0.375);
+    m.opacityNode = float(0.25);
+    const a = parseThreeMaterial({
+      ...m.toJSON(),
+      map: "overridden",
+      emissiveMap: "overridden",
+      alphaMap: "overridden",
+    });
+    expect([...a.material.baseColor]).toEqual([0.25, 0.5, 0.75, 0.375]);
+    expect([...a.material.emissive]).toEqual(expected);
+    expect(a.material.opacity).toBe(0.25);
+    expect(a.material.alphaCutoff).toBe(0);
+    a.material.dispose();
+  }
+  m.emissiveNode = uniform(0.25);
+  expect(() => parseThreeMaterial(m.toJSON())).toThrow(/requires a constant/);
+  m.dispose();
 });

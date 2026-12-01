@@ -1,4 +1,5 @@
 import { readMatcapSource } from "./three-matcap-export.js";
+import { ThreeToonNodeMaterial } from "./three-toon-node-material.js";
 import { ThreeShadowNodeMaterial } from "./three-shadow-node-material.js";
 import type { BufferGeometry } from "@fourjs/geometry";
 import {
@@ -165,7 +166,12 @@ function materialRecord(m: Material, mode: string, imported?: Fields): Fields {
       );
     record = {
       type:
-        m instanceof ToonMaterial ? "MeshToonMaterial" : "MeshStandardMaterial",
+        m instanceof ThreeToonNodeMaterial
+          ? "MeshToonNodeMaterial"
+          : m instanceof ToonMaterial
+            ? "MeshToonMaterial"
+            : "MeshStandardMaterial",
+      ...(m instanceof ThreeToonNodeMaterial && { inputNodes: {} }),
       color: color(m.baseColor),
       opacity: m.opacity * m.baseColor[3],
       emissive: color(m.emissive),
