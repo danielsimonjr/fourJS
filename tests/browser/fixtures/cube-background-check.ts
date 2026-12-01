@@ -1101,6 +1101,17 @@ export function registerCubeBackgroundTest(): void {
       );
     }
   });
+  test("scoped texture UVs and procedural sampling match r187", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "texel-load-page.ts", "[data-texel-load='ready']");
+    const frames = await page.evaluate(
+      (gpu) => window.texelLoadProbe(gpu, "2d", false, undefined, true),
+      info.project.name === "webgpu",
+    );
+    for (const { actual, expected } of frames) expect(actual).toEqual(expected);
+    expect(frames[0].actual).not.toEqual(frames[1].actual);
+  });
   test("shader texture dimensions match r187 across nonsquare mip levels", async ({
     page,
   }, info) => {
