@@ -1,4 +1,6 @@
 import {
+  interleavedGradientNoise as nativeGradientNoise,
+  vogelDiskSample as nativeDiskSample,
   shaderLuminance,
   shaderSaturation,
   shaderVibrance,
@@ -44,6 +46,8 @@ import {
   packNormalToRGB,
   unpackRGBToNormal,
   unpackNormal,
+  interleavedGradientNoise,
+  vogelDiskSample,
   oscSine,
   oscSquare,
   oscTriangle,
@@ -101,6 +105,7 @@ async function probe(
   gpu: boolean,
   runtimeSelect:
     | boolean
+    | "disk-sampling"
     | "logical"
     | "reduction"
     | "relational"
@@ -225,6 +230,17 @@ async function probe(
       hemisphere.z,
       signed.x.mul(0.25).add(0.5),
     );
+  }
+  if (runtimeSelect === "disk-sampling") {
+    const coord = vec2(uv().x.mul(24).sub(12), gate.mul(5));
+    const noise = interleavedGradientNoise(coord);
+    const index = uv().x.mul(7).add(0.75);
+    const offset = vogelDiskSample(
+      int(index),
+      int(gate.add(9)),
+      noise.mul(6.28),
+    );
+    mat.fragmentNode = vec4(offset.mul(0.5).add(0.5), noise, 1);
   }
   if (runtimeSelect === "waves") {
     const t = uv().x.sub(0.125).add(gate.mul(0.875));
@@ -464,6 +480,21 @@ async function probe(
           hemisphere.swizzle("z"),
           signed.swizzle("x").multiply(0.25).add(0.5),
         );
+      }
+      if (runtimeSelect === "disk-sampling") {
+        const coord = b.vec2(
+          b.uv().swizzle("x").multiply(24).subtract(12),
+          b.uniform("gate", "float").multiply(5),
+        );
+        const noise = nativeGradientNoise(coord);
+        const index = b.uv().swizzle("x").multiply(7).add(0.75);
+        const offset = nativeDiskSample(
+          b,
+          index,
+          b.uniform("gate", "float").add(9),
+          noise.multiply(6.28),
+        );
+        b.output.color = b.vec4(offset.multiply(0.5).add(0.5), noise, 1);
       }
       if (runtimeSelect === "waves") {
         const t = b
