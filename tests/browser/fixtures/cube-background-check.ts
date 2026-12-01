@@ -747,7 +747,13 @@ export function registerCubeBackgroundTest(): void {
               gpu: boolean,
               mode: "screen",
             ): Promise<
-              { error: number; aoError: number; max: number; minAO: number }[]
+              {
+                error: number;
+                aoError: number;
+                compositeError: number;
+                max: number;
+                minAO: number;
+              }[]
             >;
           }
         ).lightMapperProbe(gpu, "screen"),
@@ -758,6 +764,7 @@ export function registerCubeBackgroundTest(): void {
     for (const f of frames) {
       expect(f.error).toBeLessThan(0.006);
       expect(f.aoError).toBeLessThan(0.005);
+      expect(f.compositeError).toBeLessThanOrEqual(2);
       expect(f.max).toBeGreaterThan(1);
       expect(f.minAO).toBeLessThan(0.5);
     }

@@ -2,7 +2,8 @@ import { encodeFloat16 } from "@fourjs/core";
 import { ShaderGraphBuilder } from "@fourjs/materials";
 import { Matrix4, Vector3 } from "@fourjs/math";
 import { copyCameraProjection, type Camera } from "@fourjs/scene";
-import { RenderTarget } from "./render-target.js";
+import type { GraphEffect } from "./effect-pass.js";
+import { RenderTarget, type RenderTargetTexture } from "./render-target.js";
 import type { Renderer } from "./renderer.js";
 import { Texture } from "./texture.js";
 import type { VoxelConeTracer } from "./voxel-irradiance.js";
@@ -42,11 +43,11 @@ function captureDepth() {
     .divide(255);
   return b.graph();
 }
-const depthCapture = captureDepth();
+let depthCapture: ReturnType<typeof captureDepth>;
 
 /** Reads scene depth, gathers voxel irradiance on the CPU and returns caller-owned linear RGB irradiance with ambient visibility in alpha. */
 export async function gatherVoxelScreen(
-  renderer: Renderer,
+  renderer: Pick<Renderer, "renderEffect" | "readPixels">,
   source: RenderTarget,
   camera: Camera,
   tracer: VoxelConeTracer,
@@ -107,7 +108,7 @@ export async function gatherVoxelScreen(
       target: staging,
       effect: {
         kind: "graph",
-        graph: depthCapture,
+        graph: (depthCapture ??= captureDepth()),
         sourceDepth: true,
       },
     });
@@ -200,4 +201,34 @@ export async function gatherVoxelScreen(
     format: "rgba16float",
     data: new Uint8Array(words.buffer),
   });
+}
+
+/** Builds the linear diffuse composition shared by all voxel lighting buffers. */
+function diffuseGraph() {
+  const b = new ShaderGraphBuilder("screen");
+  const source = b.sampler("source"),
+    indirect = b.sampler("lighting");
+  const diffuse = indirect
+    .swizzle("xyz")
+    .multiply(indirect.swizzle("w"))
+    .multiply(b.sampler("albedo").swizzle("xyz"))
+    .divide(Math.PI);
+  b.output.color = b.vec4(
+    source.swizzle("xyz").add(diffuse),
+    source.swizzle("w"),
+  );
+  return b.graph();
+}
+let diffuseComposite: ReturnType<typeof diffuseGraph>;
+
+/** Adds the Lambertian response to voxel irradiance to a direct-lit linear scene, preserving its alpha. */
+export function voxelDiffuseEffect(
+  lighting: Texture,
+  albedo: Texture | RenderTargetTexture,
+): GraphEffect {
+  return {
+    kind: "graph",
+    graph: (diffuseComposite ??= diffuseGraph()),
+    textures: { lighting, albedo },
+  };
 }

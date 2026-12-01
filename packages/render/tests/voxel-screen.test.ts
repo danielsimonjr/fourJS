@@ -2,6 +2,7 @@ import { expect, it, vi } from "vitest";
 import { OrthographicCamera } from "@fourjs/scene";
 import { Vector3 } from "@fourjs/math";
 import {
+  voxelDiffuseEffect,
   gatherVoxelScreen,
   RenderTarget,
   VoxelConeTracer,
@@ -26,17 +27,18 @@ const tracer = new VoxelConeTracer({
 });
 function renderer(data: number[]) {
   return {
-    renderEffect: vi.fn(),
-    readPixels: vi.fn(async (target: RenderTarget) => {
-      if (target.format !== "rgba8") return Float32Array.from(data).buffer;
+    renderEffect: vi.fn<NonNullable<Renderer["renderEffect"]>>(),
+    readPixels: vi.fn((target: RenderTarget) => {
+      if (target.format !== "rgba8")
+        return Promise.resolve(Float32Array.from(data).buffer);
       const bytes = new Uint8Array(data.length);
       for (let i = 0; i < bytes.length; i += 4) {
         const z = Math.round(data[i + 3] * 16777215);
         bytes.set([z >>> 16, z >>> 8, z, 255], i);
       }
-      return bytes.buffer;
+      return Promise.resolve(bytes.buffer);
     }),
-  } as unknown as Renderer;
+  };
 }
 
 it("reconstructs bottom-up positions and normals, preserving the background and rotating samples", async () => {
@@ -60,6 +62,12 @@ it("reconstructs bottom-up positions and normals, preserving the background and 
       frame: 67,
     });
     const values = Array.from(new Uint16Array(tex.data!.buffer), decodeFloat16);
+    const composite = voxelDiffuseEffect(tex, source.colorTexture);
+    expect(composite.textures).toEqual({
+      lighting: tex,
+      albedo: source.colorTexture,
+    });
+    expect(voxelDiffuseEffect(tex, tex).graph).toBe(composite.graph);
     expect(values.slice(16, 20)).toEqual([0, 0, 1, 0.75]);
     expect(values[0]).toBeCloseTo(-2 / 3, 3);
     expect(values[1]).toBeCloseTo(-2 / 3, 3);
@@ -139,13 +147,11 @@ it("validates inputs and disposes the staging target if readback rejects", async
       await expect(
         gatherVoxelScreen(draw, source, camera, tracer, options),
       ).rejects.toThrow(RangeError);
-    vi.mocked(draw.readPixels!).mockRejectedValue(new Error("lost"));
+    draw.readPixels.mockRejectedValue(new Error("lost"));
     await expect(
       gatherVoxelScreen(draw, source, camera, tracer),
     ).rejects.toThrow("lost");
-    expect(
-      vi.mocked(draw.renderEffect!).mock.calls[0][0].target?.disposed,
-    ).toBe(true);
+    expect(draw.renderEffect.mock.calls[0][0].target?.disposed).toBe(true);
   } finally {
     source.dispose();
     other.dispose();

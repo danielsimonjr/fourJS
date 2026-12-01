@@ -1,7 +1,13 @@
 import * as T from "three/webgpu";
 import { texture } from "three/tsl";
 import { vxgi } from "three/addons/lighting/vxgi/VXGINode.js";
-import { decodeFloat16, gatherVoxelScreen, RenderTarget } from "@fourjs/render";
+import {
+  decodeFloat16,
+  gatherVoxelScreen,
+  RenderTarget,
+  voxelDiffuseEffect,
+  Texture,
+} from "@fourjs/render";
 import {
   createFullscreenViewport,
   resolveWorldTransforms,
@@ -45,6 +51,15 @@ export async function compareVoxelScreen(
   oracle._setupMaterial();
   // RGBA makes the visibility attachment readable on GL as well as GPU.
   if (!gpu) oracle._renderTarget.textures[0].format = T.RGBAFormat;
+  const final = new RenderTarget({ width: size, height: size });
+  const albedo = new Texture({
+    width: 1,
+    height: 1,
+    format: "rgba8unorm",
+    colorSpace: "linear",
+    data: new Uint8Array([168, 64, 93, 255]),
+  });
+  const direct = new Uint8Array(await renderer.readPixels(source));
   const quad = new T.QuadMesh(oracle._material);
   try {
     const frames = [];
@@ -88,6 +103,14 @@ export async function compareVoxelScreen(
         { ...controls, frame, coneCount: 4, maxDistance: 5 },
       );
       try {
+        renderer.renderEffect({
+          kind: "effect",
+          source: source.colorTexture,
+          target: final,
+          effect: voxelDiffuseEffect(tex, albedo),
+        });
+        const rendered = new Uint8Array(await renderer.readPixels(final));
+        let compositeError = 0;
         const words = new Uint16Array(tex.data.buffer);
         let error = 0,
           aoError = 0,
@@ -97,6 +120,22 @@ export async function compareVoxelScreen(
           for (let x = 4; x < size - 4; x++) {
             const a = 4 * (x + size * y),
               b = 4 * (x + size * (gpu ? size - y - 1 : y));
+            for (let k = 0; k < 3; k++) {
+              const expected = Math.min(
+                255,
+                Math.round(
+                  direct[a + k] +
+                    (decodeFloat16(gi[b + k]) *
+                      (ao[gpu ? b / 4 : b] / 255) *
+                      albedo.data[k]) /
+                      Math.PI,
+                ),
+              );
+              compositeError = Math.max(
+                compositeError,
+                Math.abs(expected - rendered[a + k]),
+              );
+            }
             for (let k = 0; k < 3; k++)
               error = Math.max(
                 error,
@@ -111,7 +150,7 @@ export async function compareVoxelScreen(
             max = Math.max(max, decodeFloat16(words[a]));
             minAO = Math.min(minAO, decodeFloat16(words[a + 3]));
           }
-        frames.push({ error, aoError, max, minAO });
+        frames.push({ error, aoError, max, minAO, compositeError });
       } finally {
         tex.dispose();
       }
@@ -120,6 +159,8 @@ export async function compareVoxelScreen(
   } finally {
     oracle.volume = original;
     oracle.dispose();
+    final.dispose();
+    albedo.dispose();
     source.dispose();
     rt.dispose();
     ref.setRenderTarget(null);
