@@ -20,6 +20,7 @@ describe("GGX-prefiltered HDR cubes", () => {
     const filtered = createPrefilteredEnvironment(input, {
       faceSize: 8,
       samples: 32,
+      sigma: 0.5,
     });
     try {
       expect(filtered.radianceMips?.map((bytes) => bytes.byteLength)).toEqual([
@@ -40,6 +41,27 @@ describe("GGX-prefiltered HDR cubes", () => {
     }
   });
 
+  it("limits blur to the antipode and preserves the zero-radius source", () => {
+    const data = Float32Array.from({ length: 96 }, (_, i) => (i < 16 ? 1 : 0));
+    const src = { width: 2, height: 2, data };
+    const bake = (sigma: number) =>
+      createPrefilteredEnvironment(src, { faceSize: 2, samples: 16, sigma });
+    for (const sigma of [-1, NaN, Infinity])
+      expect(() => bake(sigma)).toThrow(/sigma/);
+    const sharp = bake(0),
+      full = bake(Math.PI),
+      clamped = bake(12);
+    try {
+      expect(decodeFloat16(float16Words(sharp.data!)[0])).toBe(1);
+      expect(decodeFloat16(float16Words(full.data!)[0])).toBeLessThan(0.5);
+      expect(full.data).toEqual(clamped.data);
+      expect(full.radianceMips).toEqual(clamped.radianceMips);
+    } finally {
+      sharp.dispose();
+      full.dispose();
+      clamped.dispose();
+    }
+  });
   it.each(["srgb", "linear"] as const)(
     "prefilters %s RGBA8 into linear HDR radiance across every output mip",
     (colorSpace) => {

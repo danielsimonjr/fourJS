@@ -1,4 +1,7 @@
-import { compareLdrPrefilter } from "./ldr-prefilter-reference.mjs";
+import {
+  compareLdrPrefilter,
+  compareScenePreblur,
+} from "./ldr-prefilter-reference.mjs";
 import { planeGeometry } from "@fourjs/geometry";
 import { StandardMaterial } from "@fourjs/materials";
 import {
@@ -129,7 +132,9 @@ document.body.dataset["pmrem"] = "ready";
 
 declare global {
   interface Window {
+    compareScenePreblur: typeof compareScenePreblur;
     compareLdrPrefilter: typeof compareLdrPrefilter;
   }
 }
 window.compareLdrPrefilter = compareLdrPrefilter;
+window.compareScenePreblur = compareScenePreblur;

@@ -5,6 +5,7 @@ import {
   LinearMipmapLinearFilter,
   LinearSRGBColorSpace,
   PMREMGenerator,
+  Scene,
   SRGBColorSpace,
   WebGLCubeRenderTarget,
   WebGLRenderer,
@@ -78,5 +79,68 @@ export function compareLdrPrefilter() {
   } finally {
     generator.dispose();
     renderer.dispose();
+  }
+}
+
+/** Compare face centers after blurring a captured scene with one bright sky face. */
+export function compareScenePreblur() {
+  const edge = 16;
+  const sky = new CubeTexture(
+    Array.from({ length: 6 }, (_, f) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 2;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = f === 2 ? "white" : "black";
+      ctx.fillRect(0, 0, 2, 2);
+      return canvas;
+    }),
+  );
+  sky.needsUpdate = true;
+  const scene = new Scene();
+  scene.background = sky;
+  const renderer = new WebGLRenderer();
+  const generator = new PMREMGenerator(renderer);
+  const sigma = 0.7;
+  const capture = Float32Array.from({ length: 24 * edge * edge }, (_, i) =>
+    i % 4 === 3 || Math.floor(i / (4 * edge * edge)) === 2 ? 1 : 0,
+  );
+  const native = createPrefilteredEnvironment(
+    { width: edge, height: edge, data: capture },
+    { faceSize: edge, samples: 16, sigma },
+  );
+  try {
+    const target = generator.fromScene(scene, sigma);
+    try {
+      const pixels = new Uint16Array(4);
+      const actual = [],
+        ref = [];
+      for (let f = 0; f < 6; f++) {
+        renderer.readRenderTargetPixels(
+          target,
+          target.width / 2,
+          target.height / 2,
+          1,
+          1,
+          pixels,
+          f,
+        );
+        ref.push(DataUtils.fromHalfFloat(pixels[0]));
+        actual.push(
+          decodeFloat16(
+            float16Words(native.data)[
+              4 * ((f * edge + edge / 2) * edge + edge / 2)
+            ],
+          ),
+        );
+      }
+      return { actual, ref };
+    } finally {
+      target.dispose();
+    }
+  } finally {
+    native.dispose();
+    generator.dispose();
+    renderer.dispose();
+    sky.dispose();
   }
 }

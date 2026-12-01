@@ -2160,6 +2160,12 @@ export function registerCubeBackgroundTest(): void {
       "[data-pmrem='ready']",
     );
     if (info.project.name === "chromium") {
+      const scene = await page.evaluate(() => window.compareScenePreblur());
+      scene.actual.forEach((v, i) =>
+        expect(Math.abs(v - scene.ref[i])).toBeLessThan(0.035),
+      );
+      expect(scene.ref[2]).toBeLessThan(0.9);
+      expect(scene.ref[0]).toBeGreaterThan(0.02);
       const pairs = await page.evaluate(() => window.compareLdrPrefilter());
       for (const { actual, ref } of pairs)
         actual.forEach((v, i) => expect(v).toBeCloseTo(ref[i], 2));
