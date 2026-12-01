@@ -139,7 +139,7 @@ import { Renderable, Texture } from "fourJS/render";
 import { WebglRenderer } from "fourJS/render-webgl";
 import { OrthographicCamera, createFullscreenViewport } from "fourJS/scene";
 import { buildGlyphAtlas } from "fourJS/text";
-import { Text } from "fourJS";
+import { Text } from "fourJS/text/node";
 
 declare global {
   interface Window {

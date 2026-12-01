@@ -53,16 +53,15 @@ function builtExamples(): string[] {
   const agg = pkg.scripts["examples:build"];
   expect(agg, "package.json must define an examples:build script").toBeTruthy();
 
-  // examples:build chains the individual `<x>:build` scripts; resolve each to the
-  // directory its `vite build` targets, rather than trusting the script names.
-  return [...agg.matchAll(/(?:bun run|pnpm(?: run)?) ([a-z0-9:-]+)/g)]
-    .map((m) => pkg.scripts[m[1]])
-    .filter((cmd): cmd is string => Boolean(cmd))
-    .flatMap((cmd) =>
-      [
-        ...cmd.matchAll(/vite build examples\/([a-z0-9-]+(?:\/[a-z0-9-]+)*)/g),
-      ].map((m) => m[1]),
-    )
+  const [command, script, ...roots] = agg.split(" ");
+  expect([command, script]).toEqual(["node", "tools/ci/build-examples.mjs"]);
+  expect(new Set(roots).size).toBe(roots.length);
+  return roots
+    .map((root) => {
+      const match = /^examples\/([a-z0-9-]+(?:\/[a-z0-9-]+)*)$/.exec(root);
+      if (!match) throw new Error(`Invalid example build root: ${root}`);
+      return match[1];
+    })
     .sort();
 }
 

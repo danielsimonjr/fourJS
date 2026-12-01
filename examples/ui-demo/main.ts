@@ -102,7 +102,7 @@ import {
   type UIWidget,
   type WidgetSkin,
 } from "fourJS/ui";
-import { Text } from "fourJS";
+import { Text } from "fourJS/text/node";
 
 // --- surface ---------------------------------------------------------------
 

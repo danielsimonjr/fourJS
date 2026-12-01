@@ -7,7 +7,7 @@ import type { TextLayoutOptions } from "@fourjs/text";
  * import { buildGlyphAtlas } from "@fourjs/text";
  * import { Texture } from "@fourjs/render";
  * import { UnlitMaterial } from "@fourjs/materials";
- * import { Text } from "fourJS";
+ * import { Text } from "fourJS/text/node";
  *
  * const atlas = buildGlyphAtlas();
  * const font = new Texture({ ...atlas, filter: "nearest" });     // §77, R-30

@@ -2,6 +2,7 @@
   "$schema": "https://typedoc.org/schema.json",
   "entryPointStrategy": "packages",
   "entryPoints": ["packages/*"],
+  "plugin": ["./tools/docs/source-type-links.mjs"],
   "out": "docs/api",
   "externalSymbolLinkMappings": {
     "typescript": {
