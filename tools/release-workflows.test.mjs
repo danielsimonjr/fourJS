@@ -476,8 +476,14 @@ test("only branches that attempt prose classification can wait for its runner", 
     "github.event_name == 'pull_request' && !inputs.release_verification && " +
       "github.event.pull_request.changed_files <= 8 && (contains(github.head_ref, 'ledger') || " +
       "(!startsWith(github.head_ref, 'parity/') && !startsWith(github.head_ref, 'ci/') && " +
-      "!startsWith(github.head_ref, 'perf/')))",
+      "!startsWith(github.head_ref, 'perf/') && !startsWith(github.head_ref, 'dependabot/github_actions/')))",
   );
+});
+
+test("the optional lockfile refresh skips exclusively workflow-file changes", () => {
+  const trigger = workflow("dependabot-bun-lock").on.pull_request;
+  assert.deepEqual(trigger.branches, ["main"]);
+  assert.deepEqual(trigger["paths-ignore"], [".github/workflows/**"]);
 });
 
 test("full documentation verification catches broken ledger links from any branch", async (t) => {
