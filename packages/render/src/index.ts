@@ -746,3 +746,4 @@ export {
 } from "./clear-attachments.js";
 
 export { Fog, FogExp2 } from "./fog-values.js";
+export { ShadowView } from "./shadow-view.js";
