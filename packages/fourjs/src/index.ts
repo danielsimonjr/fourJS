@@ -183,6 +183,9 @@ export { instantiateThreeMf, type ThreeMfInstance } from "./three-mf.js";
 export { instantiateGltf } from "./gltf.js";
 export {
   exportMeshSceneGlb,
+  exportMeshSceneGlbAsync,
+  exportMeshSceneGltfAsync,
+  type MeshSceneGlbAsyncOptions,
   exportMeshSceneGltf,
   type MeshSceneGlbOptions,
 } from "./export-mesh-scene.js";

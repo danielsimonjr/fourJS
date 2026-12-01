@@ -1,6 +1,6 @@
 import { encodeBase64 } from "@fourjs/diagnostics";
 import {
-  exportMeshHierarchyGlb,
+  prepareMeshHierarchyGlb,
   geometryPrimitiveRange,
   type GlbPunctualLight,
   type GlbCamera,
@@ -89,6 +89,47 @@ export interface MeshSceneGlbOptions {
   readonly cameras?: boolean;
   /** Include native directional, point and spot lights using KHR_lights_punctual. */
   readonly lights?: boolean;
+}
+
+type ResourcePayload = Readonly<Record<string, unknown>> | undefined;
+type AsyncWriters<T> = ReadonlyMap<
+  string,
+  (source: T) => ResourcePayload | PromiseLike<ResourcePayload>
+>;
+
+/** Resource conversion and lifecycle callbacks may await application-owned data. */
+export interface MeshSceneGlbAsyncOptions extends Omit<
+  MeshSceneGlbOptions,
+  | "materialExtensionWriters"
+  | "textureExtensionWriters"
+  | "beforeExport"
+  | "afterExport"
+> {
+  readonly materialExtensionWriters?: AsyncWriters<
+    StandardMaterial | UnlitMaterial
+  >;
+  readonly textureExtensionWriters?: AsyncWriters<MaterialTexture>;
+  readonly beforeExport?: (root: Node) => void | PromiseLike<void>;
+  readonly afterExport?: (root: Node) => void | PromiseLike<void>;
+}
+
+type ApplyExtensions = Parameters<
+  NonNullable<GlbSurface["deferExtensions"]>
+>[0];
+type DeferredWriter<T> = (source: T, apply: ApplyExtensions) => void;
+
+function deferredWriters<T>(
+  writers: AsyncWriters<T> | undefined,
+  tasks: (() => Promise<void>)[],
+): DeferredWriter<T> | undefined {
+  if (!writers?.size) return undefined;
+  return (source, apply) =>
+    tasks.push(async () => {
+      for (const [name, write] of writers) {
+        const payload = await write(source);
+        if (payload !== undefined) apply({ [name]: payload });
+      }
+    });
 }
 
 /** Reads the native local-light axis, intensity and range conventions used by the glTF importer. */
@@ -237,9 +278,51 @@ export function exportMeshSceneGlb(
   const sources = root instanceof Node ? [root] : root;
   if (!sources.length) throw new RangeError("Provide at least one glTF scene.");
   for (const source of sources) options.beforeExport?.(source);
+  const bytes = prepareScene(root, sources, options)();
+  for (const source of sources) options.afterExport?.(source);
+  return bytes;
+}
+
+/** Waits for resource writers and lifecycle callbacks before returning a complete binary GLB. */
+export async function exportMeshSceneGlbAsync(
+  root: Node | readonly Node[],
+  options: MeshSceneGlbAsyncOptions = {},
+): Promise<ArrayBuffer> {
+  const sources = root instanceof Node ? [root] : root;
+  if (!sources.length) throw new RangeError("Provide at least one glTF scene.");
+  const {
+    materialExtensionWriters,
+    textureExtensionWriters,
+    beforeExport,
+    afterExport,
+    ...sync
+  } = options;
+  for (const source of sources) await beforeExport?.(source);
+  const tasks: (() => Promise<void>)[] = [];
+  const encode = prepareScene(
+    root,
+    sources,
+    sync,
+    deferredWriters(materialExtensionWriters, tasks),
+    deferredWriters(textureExtensionWriters, tasks),
+  );
+  for (const task of tasks) await task();
+  const bytes = encode();
+  for (const source of sources) await afterExport?.(source);
+  return bytes;
+}
+
+function prepareScene(
+  root: Node | readonly Node[],
+  sources: readonly Node[],
+  options: MeshSceneGlbOptions,
+  deferMaterial?: DeferredWriter<StandardMaterial | UnlitMaterial>,
+  deferTexture?: DeferredWriter<MaterialTexture>,
+) {
   const writeTextures = materialTextureWriter(
     options.textureExtensionWriters &&
       ((texture) => writeExtensions(texture, options.textureExtensionWriters)),
+    deferTexture,
   );
   const surfaces = new Map<StandardMaterial | UnlitMaterial, GlbSurface>();
   function surfaceFor(material: unknown): GlbSurface | undefined {
@@ -254,6 +337,8 @@ export function exportMeshSceneGlb(
     if (!surface) {
       surface = {
         ...readSurface(material, writeTextures(material)),
+        deferExtensions:
+          deferMaterial && ((apply) => deferMaterial(material, apply)),
         customExtensions: writeExtensions(
           material,
           options.materialExtensionWriters,
@@ -465,7 +550,7 @@ export function exportMeshSceneGlb(
       };
     }
   }
-  const bytes = exportMeshHierarchyGlb(
+  return prepareMeshHierarchyGlb(
     nodes,
     scenes,
     animations.map((clip) => ({
@@ -483,8 +568,6 @@ export function exportMeshSceneGlb(
     options.copyright,
     options.defaultScene,
   );
-  for (const source of sources) options.afterExport?.(source);
-  return bytes;
 }
 
 /** Writes a self-contained glTF 2.0 JSON file with binary data embedded in a base64 buffer URI. */
@@ -492,7 +575,18 @@ export function exportMeshSceneGltf(
   root: Node | readonly Node[],
   options: MeshSceneGlbOptions = {},
 ): string {
-  const glb = exportMeshSceneGlb(root, options);
+  return embeddedGltf(exportMeshSceneGlb(root, options));
+}
+
+/** Asynchronously writes a standalone JSON glTF with an embedded binary buffer. */
+export async function exportMeshSceneGltfAsync(
+  root: Node | readonly Node[],
+  options: MeshSceneGlbAsyncOptions = {},
+): Promise<string> {
+  return embeddedGltf(await exportMeshSceneGlbAsync(root, options));
+}
+
+function embeddedGltf(glb: ArrayBuffer): string {
   const jsonLength = new DataView(glb).getUint32(12, true);
   const json = new TextDecoder()
     .decode(new Uint8Array(glb, 20, jsonLength))
