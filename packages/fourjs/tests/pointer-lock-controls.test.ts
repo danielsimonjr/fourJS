@@ -122,8 +122,8 @@ it("matches scaled strafing and forward travel on authored ground planes", () =>
       [1, 0, 0],
       [0, 1, 0],
     ] as const) {
-      n.movementUp.set(...up);
-      r.up.set(...up);
+      n.movementUp.set(up[0], up[1], up[2]);
+      r.up.set(up[0], up[1], up[2]);
       n.moveRight(-0.75);
       ref.moveRight(-0.75);
       n.moveForward(1.3);
