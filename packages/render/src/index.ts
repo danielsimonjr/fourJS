@@ -680,6 +680,12 @@ export {
   createGaussianKernel,
 } from "./convolution.js";
 
+export {
+  ShaderBackgroundBindings,
+  getSceneBackgroundDefaults,
+  setSceneBackgroundDefaults,
+  type SceneBackgroundDefaults,
+} from "./shader-background.js";
 export { filmicToneShader } from "./filmic-tone-shader.js";
 
 export { ExternalTexture } from "./external-texture.js";

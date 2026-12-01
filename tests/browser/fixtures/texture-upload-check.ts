@@ -766,6 +766,43 @@ export function registerTextureUploadTest(): void {
       expect(rows.length).toBe(6);
     }
   });
+  test("reads scene background settings across changes of texture and mapping against r187", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "background-properties-page.mjs",
+      "[data-background-properties='ready']",
+    );
+    type Row = {
+      name: string;
+      column: number;
+      actual: number[];
+      expected: number[];
+    };
+    const rows = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            backgroundPropertyProbe(gpu: boolean): Promise<Row[]>;
+          }
+        ).backgroundPropertyProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(rows).toHaveLength(40);
+    for (const { name, column: index, actual, expected } of rows)
+      expect(actual, name + " column " + index).toEqual(expected);
+    const column = (name: string, index: number) =>
+      rows.find((row) => row.name === name && row.column === index)!.actual;
+    for (const name of ["empty", "color", "uv", "cleared"])
+      for (let index = 0; index < 4; index++)
+        expect(column(name, index)).toEqual(column("default", index));
+    expect(column("mapped", 0)).not.toEqual(column("default", 0));
+    expect(column("changed", 0)).not.toEqual(column("mapped", 0));
+    for (let index = -1; index < 4; index++)
+      expect(column("revealed", index)).toEqual(column("changed", index));
+    expect(column("uv", -1)).not.toEqual(column("changed", -1));
+  });
   test("lights furnished glazing with a rotated scene environment against r187", async ({
     page,
   }, info) => {

@@ -12,6 +12,7 @@ import {
   Fog,
   FogExp2,
   getSceneFog,
+  getSceneBackgroundDefaults,
   setSceneFog,
   setCubeBackground,
   getCubeBackgroundSettings,
@@ -178,6 +179,16 @@ it("supports legacy empty scenes and validates serialized resource and transform
   expect(() =>
     read({ cubeBackground: { texture: "sky", rotation: [0, 0, 0, 42] } }),
   ).toThrow(/Euler/);
+  const defaults = { intensity: 2.7, blurriness: 0.45 };
+  const authored = read({ backgroundDefaults: defaults });
+  expect(getSceneBackgroundDefaults(cloneSceneNode(authored))).toEqual(
+    defaults,
+  );
+  expect(
+    serializeScene(authored, io.components, io.write).nodes[0].data
+      .backgroundDefaults,
+  ).toEqual(defaults);
+  expect(getSceneBackgroundDefaults(read({}))).toBeUndefined();
   const scene = read({ environment: { texture: "sky" } });
   expect(getEnvironmentLight(scene).intensity).toBe(1);
   const json = serializeScene(scene, io.components, io.write);

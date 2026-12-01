@@ -350,6 +350,8 @@ Assign the returned wrapper to a material map. Writes to the original allocation
 
 A render root can supply an opaque linear RGB background with `setSceneBackgroundColor(root, rgb)`. Each viewport clears its own rectangle to that color. Passing `null` restores each viewport's clear settings. WebGL2, WebGPU, Canvas 2D and SVG honor the same root setting.
 
+Surface shaders can read the current render root’s background with `new ShaderBackgroundBindings(builder)`. Pass `bindings.update` to `setShaderDrawHooks(material, { material: bindings.update })`. The `intensity` and `blurriness` reads use the active background settings. The `rotation` read supplies the inverse cube orientation, or identity for a 2D image, solid color or clear background. Use `setSceneBackgroundDefaults(root, { intensity, blurriness })` to supply scalar levels when the active background has no corresponding texture setting. The defaults are one and zero.
+
 `setSceneTextureBackground(root, texture, { matrix, intensity })` draws a 2D image across each WebGL2 or WebGPU viewport behind scene geometry. The optional affine UV matrix is copied when assigned. Intensity scales sampled RGB and preserves alpha. Passing `null` reveals the cube background or viewport clear. The caller owns the texture.
 
 For photographic adjustments, pass `createExposureEffect(exposure)`, `createBrightnessContrastEffect(brightness, contrast)`, `createHueSaturationEffect(hue, saturation)`, or `createColorCorrectionEffect(power, multiply, add)` to `renderEffect`. All four operate on linear RGB and retain source alpha. Hue and saturation range from −1 to 1. Color correction accepts a separate exponent, gain and offset for each channel.

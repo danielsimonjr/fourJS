@@ -46,6 +46,8 @@ to draw order. Meshes sharing a source within a tile share one replacement. The 
 owner disposes the replacement geometries on unload and retains ownership of the
 original assets. Call `plugin.dispose()` to stop the worker and reject unfinished jobs.
 
+Scene import, cloning and serialization retain authored background intensity and blurriness for shader graphs, including scenes with a solid or empty background.
+
 ## Scene raycasting
 
 `new SceneRaycaster().setFromCamera(ndc, camera).intersectObject(root)` returns all surface hits nearest first, including both sides of a closed mesh when its material is double-sided. Set `layers`, `near`, `far`, `pointThreshold`, or `lineThreshold` on the query. For a world-space ray use `set(origin, direction)`. Set `camera` when querying camera-facing sprites with a world ray.
