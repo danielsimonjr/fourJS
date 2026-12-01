@@ -11,15 +11,27 @@ tool produces without re-parsing.
 
 Scans the codebase and generates comprehensive dependency documentation.
 
-**Usage:**
+### Run from the fourJS workspace
 
-```bash
-# Run via npm script (recommended)
-npm run docs:deps
-
-# Or run directly with tsx
-npx tsx tools/create-dependency-graph.ts
+```sh
+bun run graph
+bun tools/create-dependency-graph/create-dependency-graph.ts --root=/path/to/project --include-tests
 ```
+
+### Build the standalone CLI
+
+From `tools/create-dependency-graph`, install the locked dependencies and build the CommonJS executable for Node.js 18 or later. The bundle includes the shared source scanner and YAML writer, so it can run from a project without fourJS or Bun installed.
+
+```sh
+npm ci
+npm run build:ts
+node dist/create-dependency-graph.js --root=/path/to/project
+npm test
+```
+
+`npm run typecheck` checks the TypeScript program against the shared scanner’s JavaScript types. `npm test` rebuilds the CLI and runs it against a temporary workspace.
+
+`npm run build` also packages the bundle as `create-dependency-graph.exe` with an embedded Node.js 22 Windows x64 runtime. After a JavaScript build, `npm run build:exe` regenerates just the executable. The first packaging run downloads the base runtime.
 
 **Output:**
 

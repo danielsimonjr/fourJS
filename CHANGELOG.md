@@ -8,6 +8,11 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-01 — Standalone dependency graph generator
+
+- Updated the documentation glob matcher and the standalone tool’s archive dependency. The TypeDoc patch retains package discovery with minimatch 11. [Documentation tool compatibility](docs/COMPATIBILITY.md)
+- Restored the Node.js 18+ command and Windows x64 packaging. The CommonJS bundle includes the shared comment scanner and YAML writer. [Standalone builds](tools/create-dependency-graph/README.md#build-the-standalone-cli)
+
 ### 2026-12-01 — UV checker, authored light decay and spotlight profiles
 
 - Shader graphs can produce a two-by-two checker from the first UV channel or supplied coordinates. [Custom shaders](docs/guides/custom-shaders.md)

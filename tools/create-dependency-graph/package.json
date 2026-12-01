@@ -4,9 +4,11 @@
   "description": "Generate dependency graph documentation for TypeScript projects",
   "scripts": {
     "build": "npm run build:ts && npm run build:exe",
-    "build:ts": "tsc",
-    "build:exe": "npx @yao-pkg/pkg . --target node22-win-x64 --output create-dependency-graph.exe",
-    "start": "node dist/create-dependency-graph.js"
+    "typecheck": "tsc",
+    "build:ts": "npm run typecheck && node build.mjs",
+    "build:exe": "pkg . --target node22-win-x64 --no-bytecode --public --output create-dependency-graph.exe",
+    "start": "node dist/create-dependency-graph.js",
+    "test": "npm run build:ts && node --test standalone.test.mjs"
   },
   "bin": {
     "create-dependency-graph": "./dist/create-dependency-graph.js"
@@ -26,6 +28,7 @@
     "@types/js-yaml": "^4.0.9",
     "@types/node": "^25.0.2",
     "@yao-pkg/pkg": "^6.11.0",
+    "esbuild": "0.28.2",
     "typescript": "^5.3.0"
   },
   "engines": {
