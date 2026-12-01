@@ -4,7 +4,10 @@ import { ShaderVariantSet } from "../src/shader-variants.js";
 import { ShaderGraphBuilder } from "../src/node-material-builder.js";
 import { ShaderOperatorRegistry } from "../src/shader-operators.js";
 import { analyzeShaderGraph, type ShaderGraph } from "../src/shader-graph.js";
-import { createShaderSourceMap } from "../src/shader-source-map.js";
+import {
+  createShaderSourceMap,
+  inspectShaderNode,
+} from "../src/shader-source-map.js";
 
 function pulse() {
   const b = new ShaderGraphBuilder();
@@ -169,6 +172,37 @@ describe("shader provenance and untrusted IR", () => {
         "fragment",
       ),
     ).toEqual([{ line: 2, column: 8, nodeId: 2, stage: "fragment" }]);
+  });
+
+  it("inspects GLSL integer and matrix declarations and WGSL storage accumulators", () => {
+    const vertex = "  mat2 n4 = mat2(1.0);",
+      fragment = "  uint n3 = 1u;\n  ivec4 n4 = ivec4(1);";
+    const gl = {
+      vertex,
+      fragment,
+      sourceMap: {
+        vertex: createShaderSourceMap(vertex),
+        fragment: createShaderSourceMap(fragment, "fragment"),
+      },
+    };
+    expect(
+      inspectShaderNode(gl, 4).map((n) => [n.stage, n.declaration]),
+    ).toEqual([
+      ["vertex", vertex.trim()],
+      ["fragment", "ivec4 n4 = ivec4(1);"],
+    ]);
+    expect(inspectShaderNode(gl, 3)[0].column).toBe(8);
+    const code = "@fragment\n  var n4 : vec3<f32>;\n  var n6 : f32 = -1.0;";
+    const wg = { code, sourceMap: createShaderSourceMap(code) };
+    expect(inspectShaderNode(wg, 4)[0]).toMatchObject({
+      source: code,
+      line: 2,
+      nodeId: 4,
+      stage: "fragment",
+      declaration: "var n4 : vec3<f32>;",
+    });
+    expect(inspectShaderNode(wg, 6)[0].line).toBe(3);
+    expect(inspectShaderNode(wg, 0)).toEqual([]);
   });
 
   it.each(["unary", "binary"])(

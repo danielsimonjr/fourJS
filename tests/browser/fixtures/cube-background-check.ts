@@ -1218,6 +1218,16 @@ export function registerCubeBackgroundTest(): void {
       );
     }
   });
+  test("shader debugging identifies the fragment expression and preserves r187 output", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "shader-mat2-page.ts", "[data-shader-mat2='ready']");
+    const frames = await page.evaluate(
+      (gpu) => window.shaderMat2Probe(gpu, "debug-expression"),
+      info.project.name === "webgpu",
+    );
+    for (const { actual, expected } of frames) expect(actual).toEqual(expected);
+  });
   test("scoped texture UVs and procedural sampling match r187", async ({
     page,
   }, info) => {

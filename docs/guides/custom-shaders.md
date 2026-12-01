@@ -264,6 +264,8 @@ selects a frozen graph alternative. Equivalent emitted sources share a backend
 program; different alternatives retain independent reflection and resources.
 This is a finite variant family; for per-define specialisation inside one graph see the previous section.
 
+Use `inspectShaderNode(emittedProgram, expression.nodeId)` from `@fourjs/materials` to inspect a particular expression after compilation. Each result includes the generated declaration, complete source text, shader stage, and one-based line and column. Nodes shared across stages can have multiple results. An unreachable node has none.
+
 Both emitters expose `sourceMap`: one-based line/column locations, graph node IDs,
 and stages. GLSL maps are separated into `vertex` and `fragment`; WGSL has one
 module map. WebGL compilation errors include these maps in their context.
