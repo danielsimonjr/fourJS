@@ -125,6 +125,13 @@ export function transpileGlsl(source) {
       fail("duplicate variable " + name);
     names.set(name, value);
   }
+  function readValue(name) {
+    const value = names.get(name) ?? globals.get(name);
+    if (typeof value !== "function") return value;
+    const resolved = value();
+    names.set(name, resolved);
+    return resolved;
+  }
   function invoke(name, args) {
     const signature = args.map((arg) => builder.typeOf(arg)).join(",");
     const helper = helpers.get(name).get(signature);
@@ -244,11 +251,7 @@ export function transpileGlsl(source) {
         }
         result = call(name, args);
       } else {
-        result = names.get(name) ?? globals.get(name);
-        if (typeof result === "function") {
-          result = result();
-          names.set(name, result);
-        }
+        result = readValue(name);
         if (
           typeof result === "number" ||
           (integers.has(name) && result === undefined)
@@ -403,7 +406,7 @@ export function transpileGlsl(source) {
   cursor = entry;
   advance();
   names = new Map(globals);
-  let output;
+  let output, coordinate, mutable;
   if (take("void")) {
     expect("mainImage");
     expect("(");
@@ -411,9 +414,10 @@ export function transpileGlsl(source) {
     expect("vec4");
     output = identifier();
     expect(",");
+    mutable = !take("const");
     take("in");
     expect("vec2");
-    const coordinate = identifier();
+    coordinate = identifier();
     let resolution;
     const screenSize = () =>
       (resolution ??= builder.uniform("iResolution", "vec2"));
@@ -441,11 +445,16 @@ export function transpileGlsl(source) {
     expect("vec4");
     expect("shade");
     expect("(");
+    mutable = !take("const");
+    take("in");
     expect("vec2");
-    bind(identifier(), builder.uv());
+    coordinate = identifier();
+    bind(coordinate, builder.uv());
   }
   expect(")");
-  builder.output.color = body(output);
+  builder.output.color = body(output, [
+    { name: coordinate, type: "vec2", mutable },
+  ]);
   return builder.graph();
 
   function body(output, params = []) {
@@ -475,7 +484,7 @@ export function transpileGlsl(source) {
         fail("assignment type differs for " + slot.name);
       const mask = executionMask();
       if (mask !== undefined && mask === disabled) return;
-      store(slot, mask ? mask.choose(value, names.get(slot.name)) : value);
+      store(slot, mask ? mask.choose(value, readValue(slot.name)) : value);
     }
     function scoped(test) {
       const outerNames = names,
@@ -513,7 +522,7 @@ export function transpileGlsl(source) {
       for (const slot of new Set([...yes.writes.keys(), ...no.writes.keys()])) {
         if (slots.get(slot.name) !== slot || (!yes.continues && !no.continues))
           continue;
-        const before = names.get(slot.name);
+        const before = readValue(slot.name);
         const a = yes.writes.get(slot) ?? before,
           b = no.writes.get(slot) ?? before;
         const merged = !yes.continues
@@ -686,7 +695,7 @@ export function transpileGlsl(source) {
         slot = slots.get(name);
       if (!slot) fail("assignment requires an initialized local: " + name);
       const pattern = take(".") ? swizzlePattern() : undefined;
-      const before = names.get(name);
+      const before = readValue(name);
       const compound = infix.get(current.slice(0, -1));
       if (compound && current.endsWith("=")) advance();
       else expect("=");
