@@ -379,7 +379,7 @@ Use `new PlaneGuide(plane, size, color)` to visualize a mutable plane with an ou
 
 Use `new BoxGuide(target)` to draw the twelve edges of a world-space `Box3` or a scene subtree’s world bounds. Place it outside the target subtree. Call `update()` after edits and `dispose()` when removing the guide.
 
-Add a `SkeletonGuide` for a native skeleton to the scene, then call `guide.updatePose()` after sampling animation. Lines connect each joint to its nearest ancestor in the same rig, including across intermediate transform nodes. The guide can have its own transformed parent. Call `guide.dispose()` when removing it permanently.
+Add a `SkeletonGuide` for a native skeleton to the scene, then call `guide.updatePose()` after sampling animation. Lines connect each joint to its nearest ancestor in the same rig, including across intermediate transform nodes. The guide can have its own transformed parent. Call `guide.dispose()` when removing it permanently. Call `guide.setColors(child, parent)` to color the ends of each link independently. The defaults are blue at the child and green at the parent.
 
 Use `new PointLightHelper(light, radius, color?)` to mark a point emitter with twelve wireframe edges. Set a fixed linear RGB color or use the emitter color. Call `update()` after pose and color changes.
 
