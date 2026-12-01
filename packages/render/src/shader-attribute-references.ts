@@ -16,6 +16,21 @@ let references:
   | WeakMap<NodeMaterial, ReadonlyMap<string, ShaderAttributeReference>>
   | undefined;
 
+let derived:
+  WeakMap<NodeMaterial, Map<string, ShaderAttributeReference>> | undefined;
+
+/** @internal Add a derived input alongside user-authored attribute references. */
+export function setDerivedShaderAttribute(
+  material: NodeMaterial,
+  name: string,
+  read: ShaderAttributeReference,
+): void {
+  const materials = (derived ??= new WeakMap());
+  let inputs = materials.get(material);
+  if (!inputs) materials.set(material, (inputs = new Map<string, ShaderAttributeReference>()));
+  inputs.set(name, read);
+}
+
 /** Set the material's per-object vertex and instance streams. Pass null to restore its geometry attributes. */
 export function setShaderAttributeReferences(
   material: NodeMaterial,
@@ -37,6 +52,8 @@ export function resolveShaderAttributeReference(
   item: NodeRenderItem,
   name: string,
 ): BufferAttribute | null | undefined {
-  const read = references?.get(item.material)?.get(name);
+  const read =
+    references?.get(item.material)?.get(name) ??
+    derived?.get(item.material)?.get(name);
   return read ? (read(shaderDrawSource(item.worldMatrix)) ?? null) : undefined;
 }

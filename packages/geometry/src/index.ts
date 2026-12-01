@@ -193,7 +193,11 @@ export {
   MeshSurfaceSampler,
   type SurfaceSampleAttributes,
 } from "./surface-sampler.js";
-export { CpuSkinning, CpuMorphing } from "./cpu-skinning.js";
+export {
+  CpuSkinning,
+  CpuMorphing,
+  type SkinDirections,
+} from "./cpu-skinning.js";
 export {
   axesGeometry,
   setAxesColors,

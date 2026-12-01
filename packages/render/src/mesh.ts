@@ -62,6 +62,7 @@ import type { Material } from "@fourjs/materials";
 import type { Matrix4 } from "@fourjs/math";
 import { Bone, MorphWeights, Skeleton, type Node } from "@fourjs/scene";
 
+import { transformShaderSkinDirections } from "./shader-skin-directions.js";
 import { MAX_TEXTURE_SKINNING_JOINTS } from "./skin-palette.js";
 import {
   Renderable,
@@ -143,6 +144,7 @@ export class Mesh<
 
   #cpuMorphing: CpuMorphing | null = null;
   #cpuSkinning: CpuSkinning | null = null;
+  #shaderSkinning: CpuSkinning | null = null;
 
   /**
    * The effective skinning mode of the current geometry and material.
@@ -170,9 +172,9 @@ export class Mesh<
   skinningModeForMaterial(
     material: Material | undefined,
   ): "gpu" | "cpu" | "texture" {
-    // A StandardMaterial draw consumes a final geometry pose on both backends.
+    // Standard and node draws consume final skinned streams on both backends.
     if (
-      material?.kind === "standard" &&
+      (material?.kind === "standard" || material?.kind === "node") &&
       super.geometry.joints &&
       super.geometry.weights
     )
@@ -257,12 +259,20 @@ export class Mesh<
     if (!includeGpuPose && this.skinningModeForMaterial(material) !== "cpu") {
       return source;
     }
-    const deformation = (this.#cpuSkinning ??= new CpuSkinning(source));
+    const deformation =
+      material?.kind === "node" && !includeGpuPose
+        ? (this.#shaderSkinning ??= new CpuSkinning(
+            source,
+            transformShaderSkinDirections,
+          ))
+        : (this.#cpuSkinning ??= new CpuSkinning(source));
     skeleton.update(this, worldOf);
     return deformation.update(skeleton.jointMatrices, this.morphTargetWeights);
   }
 
   override set geometry(value: BufferGeometry) {
+    this.#shaderSkinning?.dispose();
+    this.#shaderSkinning = null;
     this.#cpuMorphing?.dispose();
     this.#cpuMorphing = null;
     this.#cpuSkinning?.dispose();
@@ -272,6 +282,8 @@ export class Mesh<
 
   /** Releases only generated CPU geometry; shared authored resources remain alive. */
   dispose(): void {
+    this.#shaderSkinning?.dispose();
+    this.#shaderSkinning = null;
     this.#cpuMorphing?.dispose();
     this.#cpuMorphing = null;
     this.#cpuSkinning?.dispose();
