@@ -83,6 +83,7 @@ import {
   GPU_MAP_MODE,
   GPU_SHADER_STAGE,
   type GpuBindGroupLayout,
+  type GpuCommandEncoder,
   type GpuComputePipeline,
   type GpuDevice,
   type GpuPipelineLayout,
@@ -459,18 +460,34 @@ export class WgpuComputeCache {
    * `bindings`, or a call on a disposed cache.
    */
   dispatch(pass: ComputePassDescriptor): boolean {
-    if (this.#disposed) {
+    return this.dispatchBatch([pass]);
+  }
+
+  /** Encodes ordered dispatches into one submission. A rejected descriptor discards the batch. */
+  dispatchBatch(passes: readonly ComputePassDescriptor[]): boolean {
+    if (this.#disposed)
       refuse(
         "compute() was called after the renderer released its device (§83).",
-        {
-          label: pass.label,
-        },
+        { label: passes[0]?.label },
       );
-    }
+    if (passes.length === 0) return true;
     const device = this.#device;
-    if (device.createComputePipeline === undefined) {
-      return false;
-    }
+    if (device.createComputePipeline === undefined) return false;
+    const encoder = device.createCommandEncoder({ label: "fourJS:compute" });
+    if (encoder.beginComputePass === undefined) return false;
+    const beginPass = encoder.beginComputePass.bind(encoder);
+    const createPipeline = device.createComputePipeline.bind(device);
+    for (const pass of passes) this.#encode(pass, beginPass, createPipeline);
+    device.queue.submit([encoder.finish()]);
+    return true;
+  }
+
+  #encode(
+    pass: ComputePassDescriptor,
+    beginPass: NonNullable<GpuCommandEncoder["beginComputePass"]>,
+    createPipeline: NonNullable<GpuDevice["createComputePipeline"]>,
+  ): void {
+    const device = this.#device;
     const grid = resolveDispatchGrid(device, pass);
     const bindings: ResolvedBinding[] = pass.bindings.map((entry) => {
       const bare = (entry as Partial<ComputeBuffer>).isComputeBuffer === true;
@@ -517,17 +534,13 @@ export class WgpuComputeCache {
       .join("");
     const bindGroupLayout = this.#acquireBindGroupLayout(pattern);
     const pipeline = this.#acquirePipeline(
-      device.createComputePipeline.bind(device),
+      createPipeline,
       pattern,
       pass.entryPoint ?? COMPUTE_ENTRY_POINT,
       pass.shader,
     );
 
-    const encoder = device.createCommandEncoder({ label: "fourJS:compute" });
-    if (encoder.beginComputePass === undefined) {
-      return false;
-    }
-    const computePass = encoder.beginComputePass({
+    const computePass = beginPass({
       label: `fourJS:compute:${pass.label ?? "pass"}`,
     });
     computePass.setPipeline(pipeline);
@@ -554,8 +567,6 @@ export class WgpuComputeCache {
       computePass.dispatchWorkgroupsIndirect(grid.buffer, grid.byteOffset);
     else computePass.dispatchWorkgroups(...grid);
     computePass.end();
-    device.queue.submit([encoder.finish()]);
-    return true;
   }
 
   /**
