@@ -143,6 +143,11 @@ async function probe(
         result.dispose();
       }
     }
+    const fine = volume.opacity[0];
+    const [cx, cy, cz] = volume.boundsMin.map((min) =>
+      Math.floor(-min / volume.voxelSize),
+    );
+    const center = 4 * (cx + fine.width * (cy + fine.height * cz));
     return {
       directionalWidths: volume.directionalRadiance?.map(
         (level) => level.width,
@@ -153,13 +158,10 @@ async function probe(
           0,
         ),
       ),
-      receiver: volume.radiance![0].data[4 * (9 + 18 * (9 + 18 * 9)) + 2],
+      receiver: volume.radiance![0].data[center + 2],
       cones: await compareSceneCones(renderer, volume, upstream),
-      inside: volume.opacity[0].data.slice(
-        4 * (9 + 18 * (9 + 18 * 9)),
-        4 * (9 + 18 * (9 + 18 * 9)) + 4,
-      ),
-      innerEmission: volume.radiance![0].data[4 * (9 + 18 * (9 + 18 * 9)) + 3],
+      inside: volume.opacity[0].data.slice(center, center + 4),
+      innerEmission: volume.radiance![0].data[center + 3],
       errors,
       occupied: volume.opacity[0].data.filter((v) => v > 0).length,
       bounds: upstream.worldBounds.min.toArray(),
