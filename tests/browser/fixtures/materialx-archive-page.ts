@@ -1,3 +1,4 @@
+import { sampledSwatch } from "./materialx-sampled-swatch.js";
 import { vectorSwatches } from "./materialx-vector-swatches.js";
 import { createMaterialXLoader } from "@fourjs/assets";
 import { instantiateMaterialXSurface } from "fourJS";
@@ -10,8 +11,15 @@ import {
   createFullscreenViewport,
   resolveWorldTransforms,
 } from "@fourjs/scene";
-import { WebglRenderer, registerStandardPipeline } from "@fourjs/render-webgl";
-import { WebgpuRenderer } from "@fourjs/render-webgpu";
+import {
+  WebglRenderer,
+  registerStandardPipeline,
+  registerNodeMaterialPipeline,
+} from "@fourjs/render-webgl";
+import {
+  WebgpuRenderer,
+  registerWebgpuNodeMaterialPipeline,
+} from "@fourjs/render-webgpu";
 
 async function probe(gpu: boolean, bytes: number[]) {
   const buffer = Uint8Array.from(bytes),
@@ -58,6 +66,8 @@ async function probe(gpu: boolean, bytes: number[]) {
   });
   camera.position.z = 2;
   registerStandardPipeline();
+  registerNodeMaterialPipeline();
+  registerWebgpuNodeMaterialPipeline();
   const renderer = gpu ? new WebgpuRenderer() : new WebglRenderer();
   await renderer.initialize({ canvas: document.createElement("canvas") });
   const target = new RenderTarget({ width: 2, height: 1 });
@@ -68,10 +78,30 @@ async function probe(gpu: boolean, bytes: number[]) {
       undefined,
       target,
     );
-    return {
-      materials: Object.keys(expected.materials),
-      pixels: Array.from(new Uint8Array(await renderer.readPixels(target))),
-    };
+    const pixels = Array.from(
+      new Uint8Array(await renderer.readPixels(target)),
+    );
+    const sampled = await sampledSwatch(gpu, async (graph) => {
+      const quad = planeGeometry({ width: 2, height: 2 });
+      quad.uvs1 = quad.uvs!.map((v, i) => (i % 2 === 0 ? 1 - v : v));
+      const m = new Mesh(quad, graph),
+        graphScene = new Scene();
+      try {
+        graphScene.add(m);
+        resolveWorldTransforms(graphScene);
+        renderer.render(
+          graphScene,
+          [createFullscreenViewport(camera)],
+          undefined,
+          target,
+        );
+        return Array.from(new Uint8Array(await renderer.readPixels(target)));
+      } finally {
+        m.dispose();
+        quad.dispose();
+      }
+    });
+    return { materials: Object.keys(expected.materials), pixels, sampled };
   } finally {
     renderer.dispose();
     target.dispose();

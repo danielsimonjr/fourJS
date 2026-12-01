@@ -1,0 +1,97 @@
+import type { MaterialXImage } from "./materialx.js";
+import { modelError } from "./model-package.js";
+
+const ports = {
+  add: ["in1", "in2"],
+  subtract: ["in1", "in2"],
+  multiply: ["in1", "in2"],
+  divide: ["in1", "in2"],
+  min: ["in1", "in2"],
+  max: ["in1", "in2"],
+  power: ["in1", "in2"],
+  normalize: ["in"],
+  magnitude: ["in"],
+  dotproduct: ["in1", "in2"],
+  distance: ["in1", "in2"],
+  crossproduct: ["in1", "in2"],
+  mix: ["bg", "fg", "mix"],
+} as const;
+
+/** A constant or per-fragment MaterialX value with its validated component count. */
+export type MaterialXExpression = { readonly components: number } & (
+  | { readonly kind: "constant"; readonly value: readonly number[] }
+  | { readonly kind: "image"; readonly image: MaterialXImage }
+  | {
+      readonly kind: "channel";
+      readonly source: MaterialXExpression;
+      readonly index: number;
+    }
+  | {
+      readonly kind: "compose";
+      readonly inputs: readonly MaterialXExpression[];
+    }
+  | {
+      readonly kind: "math";
+      readonly operator: keyof typeof ports;
+      readonly inputs: readonly MaterialXExpression[];
+    }
+);
+
+interface Source {
+  value: readonly number[];
+  expression?: MaterialXExpression;
+}
+
+/** Retains the operands of an image-driven operation after the loader validates its numeric signature. */
+export function materialXSampleOperation(
+  kind: string,
+  components: number,
+  sources: ReadonlyMap<string, Source>,
+): MaterialXExpression {
+  function operand(name: string, defaultWidth = 1): MaterialXExpression {
+    const source = sources.get(name);
+    if (source?.expression) return source.expression;
+    const value = source?.value ?? Array<number>(defaultWidth).fill(0);
+    return { kind: "constant", components: value.length, value };
+  }
+  if (/^separate[234]$/.test(kind)) return operand("in");
+  if (kind === "extract") {
+    if (sources.get("index")?.expression)
+      return modelError(
+        "materialx",
+        "Sampled MaterialX extract requires a constant index.",
+      );
+    return {
+      kind: "channel",
+      components: 1,
+      source: operand("in"),
+      index: sources.get("index")?.value[0] ?? 0,
+    };
+  }
+  const combine = /^combine([234])$/.exec(kind);
+  if (combine) {
+    const count = Number(combine[1]);
+    const inputs = Array.from({ length: count }, (_, i) => {
+      const other = sources.get(i === 0 ? "in2" : "in1");
+      return operand(
+        "in" + (i + 1),
+        count === 2 && other ? components - other.value.length : 1,
+      );
+    });
+    return { kind: "compose", components, inputs };
+  }
+  if (!Object.hasOwn(ports, kind))
+    return modelError(
+      "materialx",
+      "Unsupported sampled MaterialX operator " + kind + ".",
+    );
+  const operator = kind as keyof typeof ports;
+  const width =
+    sources.get("in1")?.value.length ??
+    sources.get("in2")?.value.length ??
+    components;
+  const inputs = ports[operator].map((name) =>
+    operand(name, name === "mix" ? 1 : width),
+  );
+  return { kind: "math", operator, components, inputs };
+}

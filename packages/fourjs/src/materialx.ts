@@ -1,19 +1,45 @@
-import type { MaterialXSurface, MaterialXImage } from "@fourjs/assets";
+import type { MaterialXSurface } from "@fourjs/assets";
+import {
+  sampledMaterialXSurface,
+  type MaterialXImageResolver,
+} from "./materialx-sampled.js";
 import {
   StandardMaterial,
-  type MaterialTexture,
+  type NodeMaterial,
   type StandardMaterialOptions,
   type TextureUvTransform,
 } from "@fourjs/materials";
 
-/** Builds a native physical material from constant-valued MaterialX standard_surface inputs. */
+/** Builds a native standard material for constant-valued MaterialX inputs. */
 export function instantiateMaterialXSurface(
   surface: MaterialXSurface,
-  resolveImage?: (
-    image: MaterialXImage,
-    slot: string,
-  ) => MaterialTexture | null,
-): StandardMaterial {
+  resolveImage?: undefined,
+): StandardMaterial;
+/** Resolves authored images and builds a node material for per-fragment unlit arithmetic. */
+export function instantiateMaterialXSurface(
+  surface: MaterialXSurface,
+  resolveImage?: MaterialXImageResolver,
+): StandardMaterial | NodeMaterial;
+export function instantiateMaterialXSurface(
+  surface: MaterialXSurface,
+  resolveImage?: MaterialXImageResolver,
+): StandardMaterial | NodeMaterial {
+  const graph = Array.from(surface.expressions?.keys() ?? []).some(
+    (name) =>
+      !surface.images?.has(name) ||
+      (surface.category === "surface_unlit" && name !== "emission_color"),
+  );
+  if (graph) {
+    if (surface.category !== "surface_unlit")
+      throw new RangeError(
+        "Sampled MaterialX arithmetic requires an unlit surface.",
+      );
+    if (!resolveImage)
+      throw new RangeError(
+        "Sampled MaterialX arithmetic requires an image resolver.",
+      );
+    return sampledMaterialXSurface(surface, resolveImage);
+  }
   const imageSlots = {
     base_color: "map",
     emission_color: "emissiveMap",

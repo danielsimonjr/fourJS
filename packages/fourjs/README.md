@@ -19,6 +19,12 @@ For `open_pbr_surface`, the importer converts thin-film micrometers to nanometer
 normalizes coat reflectance and preserves thin-walled transmission. For
 `gltf_pbr`, it applies glTF metallic defaults and opaque, masked or blended alpha.
 
+Pass an image resolver to `instantiateMaterialXSurface(surface, resolveImage)`
+to sample multiple 2D images within a `surface_unlit` graph. The importer returns
+a `NodeMaterial` for sampled arithmetic, vector operations and channel routing.
+Register `registerNodeMaterialPipeline()` for WebGL or
+`registerWebgpuNodeMaterialPipeline()` for WebGPU before drawing these graphs.
+
 Use `createGroundedSkybox(panorama, height, radius)` to surround a scene with a ground-projected photograph. Set the returned mesh's Y position to the photograph's capture height to place its ground at Y=0. The camera can move inside the mesh. Dispose its geometry and material when removing it. The supplied 2D panorama stays caller-owned.
 
 ## Interactive sculpting
