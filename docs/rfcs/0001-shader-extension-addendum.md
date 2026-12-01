@@ -133,3 +133,5 @@ member, index? }` with members `ambient`, `directionalDirection`,
    collected only when a rendered node material reads a member; the eye is the
    view camera's world translation. Packing reuses scratch buffers (no per-frame
    allocation).
+
+Surface graphs may set `clipPosition` to a homogeneous `vec4` instead of supplying `positionOffset`. Both GPU renderers evaluate it in the vertex stage and use the result for rasterization. A custom clip transform can move the entire mesh beyond its source bounds, so the render list disables source-mesh frustum culling and skips undeformed depth-only shadow casting for this output.

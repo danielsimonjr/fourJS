@@ -1,3 +1,8 @@
+import {
+  variableCases,
+  threeVariableSample,
+  nativeVariableSample,
+} from "./shader-variable-cases.mjs";
 import { integerOperatorCases } from "./integer-operator-cases.mjs";
 import {
   bitAnd,
@@ -291,6 +296,7 @@ function bitcastCases(a) {
 
 window.packedWords = async (gpu, mode = "packed") => {
   const makeCases = {
+    variables: (a) => variableCases(a.variableSample),
     packed: cases,
     count: bitcountCases,
     bitcast: bitcastCases,
@@ -324,6 +330,7 @@ window.packedWords = async (gpu, mode = "packed") => {
     native.resize(2, 2);
     const runtimeWord = uniform(0);
     const refCases = makeCases({
+      variableSample: (op, type) => threeVariableSample(runtimeWord, op, type),
       // Keep high-bit shifts out of WGSL constant-expression evaluation.
       word: (n) => uniform(n, "uint"),
       // Three's WGSL generator requires an explicit four-lane shift count.
@@ -346,6 +353,8 @@ window.packedWords = async (gpu, mode = "packed") => {
     });
     const b = new NodeMaterialBuilder();
     const nativeCases = makeCases({
+      variableSample: (op, type) =>
+        nativeVariableSample(b, b.uniform("runtimeWord", "float"), op, type),
       word: (n) => b.integer("uint", n),
       broadcastCount: (n) => b.integer("uint", n),
       integerOp: (name, x, ...args) => x[name](...args),

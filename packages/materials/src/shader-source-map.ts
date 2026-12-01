@@ -27,7 +27,7 @@ export function createShaderSourceMap(
     const line = lines[index];
     if (line.trim() === "@fragment") stage = "fragment";
     const match =
-      /^\s*(?:let |(?:float|vec[234]|mat[34]) )n(\d+)\s*(?::[^=]+)?=/.exec(
+      /^\s*(?:let|var|float|u?int|[iu]?vec[234]|mat[234])\s+n(\d+)\s*(?::[^=;]+)?[=;]/.exec(
         line,
       );
     if (match !== null) {
@@ -42,4 +42,42 @@ export function createShaderSourceMap(
     }
   }
   return Object.freeze(result);
+}
+
+/** The generated shader declaration for a node and the module containing it. */
+export interface ShaderNodeSnippet extends ShaderSourceLocation {
+  readonly declaration: string;
+  readonly source: string;
+}
+
+/** Inspect every emitted occurrence of a graph node, including nodes shared between stages. */
+export function inspectShaderNode(
+  program:
+    | { readonly code: string; readonly sourceMap: ShaderSourceMap }
+    | {
+        readonly vertex: string;
+        readonly fragment: string;
+        readonly sourceMap: {
+          readonly vertex: ShaderSourceMap;
+          readonly fragment: ShaderSourceMap;
+        };
+      },
+  nodeId: number,
+): ShaderNodeSnippet[] {
+  function snippets(source: string, map: ShaderSourceMap) {
+    const lines = source.split("\n");
+    return map
+      .filter((location) => location.nodeId === nodeId)
+      .map((location) => ({
+        ...location,
+        declaration: lines[location.line - 1].trim(),
+        source,
+      }));
+  }
+  return "code" in program
+    ? snippets(program.code, program.sourceMap)
+    : [
+        ...snippets(program.vertex, program.sourceMap.vertex),
+        ...snippets(program.fragment, program.sourceMap.fragment),
+      ];
 }

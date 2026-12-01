@@ -191,6 +191,24 @@ beforeEach(() => {
 // ---------------------------------------------------------------------------
 
 describe("emitShaderGraphGlsl — §33-deterministic GLSL ES 3.00", () => {
+  it("emits a vertex-stage eye and directly writes a supplied clip position", () => {
+    const graph: ShaderGraph = {
+      domain: "surface",
+      nodes: [
+        { kind: "light", member: "cameraPosition" },
+        { kind: "constant", type: "float", value: [1] },
+        { kind: "compose", type: "vec4", parts: [0, 1] },
+      ],
+      color: 2,
+      clipPosition: 2,
+    };
+    const program = emitShaderGraphGlsl(graph);
+    expect(program.vertex).toContain("uniform vec3 l_camera;");
+    expect(program.vertex).toContain("gl_Position = n2;");
+    expect(program.vertex).not.toContain(
+      "gl_Position = viewProjection * model",
+    );
+  });
   it("emits the screen copy exactly, byte for byte", () => {
     const emitted = emitShaderGraphGlsl(screenCopyGraph());
     expect(emitted.domain).toBe("screen");

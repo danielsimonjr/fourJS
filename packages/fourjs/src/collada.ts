@@ -16,7 +16,7 @@ import type {
 } from "@fourjs/assets";
 import { BufferGeometry } from "@fourjs/geometry";
 import { StandardMaterial, type MaterialTexture } from "@fourjs/materials";
-import { Matrix4, Vector3 } from "@fourjs/math";
+import { Matrix4, Vector3, srgbToLinear } from "@fourjs/math";
 import { Mesh } from "@fourjs/render";
 import {
   Group,
@@ -64,6 +64,9 @@ function color(
   const v = material?.channels.get(key);
   return Array.isArray(v) ? v : fallback;
 }
+function linear(rgb: readonly number[]): [number, number, number] {
+  return [srgbToLinear(rgb[0]), srgbToLinear(rgb[1]), srgbToLinear(rgb[2])];
+}
 /** Supplies a native texture by image URI or by its complete sampler binding. */
 export type ColladaTextures =
   | ReadonlyMap<string, MaterialTexture>
@@ -95,7 +98,13 @@ function materialFor(
     shininess = m?.channels.get("shininess");
   const map = binding(m, m?.shading === "constant" ? "emission" : "diffuse");
   return new StandardMaterial({
-    baseColor: [diffuse[0], diffuse[1], diffuse[2], alpha],
+    baseColor: [...linear(diffuse), alpha],
+    side: m?.doubleSided ? "double" : "front",
+    specularColor: linear(color(m, "specular", [1, 1, 1])),
+    textureTransforms:
+      map?.offset || map?.repeat
+        ? { map: { offset: map.offset, repeat: map.repeat } }
+        : undefined,
     unlit: m?.shading === "constant",
     vertexColors: true,
     metalness: 0,
@@ -103,10 +112,7 @@ function materialFor(
       typeof shininess === "number"
         ? Math.min(1, Math.sqrt(2 / (2 + Math.max(0, shininess))))
         : 1,
-    emissive:
-      m?.shading === "constant"
-        ? [0, 0, 0]
-        : [emission[0], emission[1], emission[2]],
+    emissive: m?.shading === "constant" ? [0, 0, 0] : linear(emission),
     transparent: alpha < 1,
     map: map
       ? typeof textures === "function"
