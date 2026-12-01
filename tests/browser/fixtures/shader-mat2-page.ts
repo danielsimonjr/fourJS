@@ -5,6 +5,7 @@ import {
   shaderSaturation,
   shaderVibrance,
   shaderHue,
+  shaderCoordinateRandom,
   shaderTriangleNoise3d,
   shaderPosterize,
   shaderCdl,
@@ -73,6 +74,7 @@ import {
   dFdx,
   dFdy,
   fwidth,
+  rand,
   blendBurn,
   blendDodge,
   blendScreen,
@@ -335,7 +337,12 @@ async function probe(
     const v = uv()
       .x.mul(uv().y)
       .add(uv().x.mul(gate.mul(0.25)));
-    mat.fragmentNode = vec4(dFdx(v).add(0.5), dFdy(v).add(0.5), fwidth(v), 1);
+    mat.fragmentNode = vec4(
+      dFdx(v).add(0.5),
+      dFdy(v).add(0.5),
+      fwidth(v),
+      rand(vec2(uv().x.sub(0.5), gate)),
+    );
   }
   if (runtimeSelect === "direction-aliases") {
     const v = vec3(uv().x, gate.mul(0.25).add(0.5), 0.25);
@@ -786,7 +793,9 @@ async function probe(
           v.dFdx().add(0.5),
           v.dFdy().add(0.5),
           v.fwidth(),
-          1,
+          shaderCoordinateRandom(
+            b.vec2(x.subtract(0.5), b.uniform("gate", "float")),
+          ),
         );
       }
       if (runtimeSelect === "direction-aliases") {
