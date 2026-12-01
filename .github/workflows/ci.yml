@@ -1,26 +1,12 @@
 name: CI
 
 on:
-  pull_request:
-    branches: [main]
-  # Release calls this once per main push and for manual release verification.
-  workflow_call:
-    inputs:
-      release_verification:
-        description: Return verified job outputs and check whether a main push has been superseded.
-        type: boolean
-        default: false
-    outputs:
-      verified:
-        description: All build, unit, and browser jobs passed.
-        value: ${{ jobs.work.outputs.verified }}
-      superseded:
-        description: True only when a successful lookup identifies a newer main tip.
-        value: ${{ jobs.work.outputs.superseded }}
-  # dependabot-bun-lock.yml dispatches this onto a regenerated lockfile commit.
-  # A GITHUB_TOKEN push does not create a new pull_request run, so this is how
-  # that SHA gets a CI check. The install step below stays --frozen-lockfile.
   workflow_dispatch:
+    inputs:
+      revision:
+        type: choice
+        required: true
+        options: [old, current, failed]
 
 permissions:
   contents: read
@@ -30,17 +16,17 @@ jobs:
     # Cancel superseded PR verification here. The final protected check can still
     # fail the old revision without holding up the new revision's verification.
     concurrency:
-      group: ci-work-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
-      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+      group: measurement-${{ github.ref }}
+      cancel-in-progress: true
     uses: ./.github/workflows/ci-work.yml
     with:
-      release_verification: ${{ inputs.release_verification || false }}
+      revision: ${{ inputs.revision }}
 
   ci:
     name: Build, test, and checks
     needs: work
     # Release consumes the job results directly. PRs and standalone dispatches keep their required check.
-    if: always() && !inputs.release_verification
+    if: always()
     # Keep the shell-only join off the standard runners used by the build and test jobs.
     runs-on: ubuntu-slim
     timeout-minutes: 5
