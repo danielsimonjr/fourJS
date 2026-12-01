@@ -114,6 +114,7 @@ export {
   SpriteProgram,
   UV_ATTRIBUTE_LOCATION,
   UnlitProgram,
+  createStereoUnlitProgram,
 } from "./gl-program.js";
 export type {
   PickingRendererHost,
