@@ -8,6 +8,20 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-01 — Scene interchange, draw ordering and inspection
+
+- Three Object JSON retains per-node animation clips, named morph targets, fog, camera up directions and shadow camera roll. Scene backgrounds and environment lighting preserve shared cube images, separate orientations and intensities, and screen texture transforms. [Animation and morph targets](docs/guides/three-animation-clips.md) · [Scene and texture interchange](docs/guides/three-loader-modules.md)
+- Groups can set a draw priority for their descendants. A nested group can reset that priority. Draw ordering survives scene copies, batching and serialization. [Group ordering](docs/guides/materials-and-render-graph.md)
+- The texture inspector can preview a volume slice or any of the six oriented cube faces. The memory inspector reports retained geometry, texture and target counts, plus nominal offscreen color attachment bytes including multisample resolves. [Inspector guide](docs/guides/three-inspector.md)
+
+### 2026-12-01 — Custom rectangle-light shading
+
+- Surface lighting models can shade each rectangular emitter using its center, oriented half-edges and radiance on WebGL2 and WebGPU. [Materials guide](packages/materials/README.md)
+
+### 2026-12-01 — Replaceable surface lighting
+
+- Author direct and indirect surface shading in linear light and optionally transform the combined radiance before adding emission. Custom graph models run on WebGL2 and WebGPU. [Materials guide](packages/materials/README.md)
+
 ### 2026-12-01 — Per-light authored shadow transmission
 
 - Apply scalar or RGB shadow transmission to a directional, spot or point light in a classic material graph. The override stays attached to the same light as render order, camera layers and atlas tiles change.

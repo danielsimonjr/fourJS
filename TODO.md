@@ -15,7 +15,7 @@ of a transformed direction, so retain the fourJS transform contract.
 
 Both geometry features are on main. ShapeGeometry landed in #903. ExtrudeGeometry spans the hole and bevel builders (#262 and #282), custom UVs and curve sweeps (#904 and #905), multiple profiles (#930) and the joint shape/extrusion audit (#1153). The §120 audit records all 43 MVP requirements shipped, including six at their defined tier. The r187 progress ledger tracks the separate function and feature comparisons. [Merged evidence and open cases](docs/R187-PARITY-STATUS.md#progress-on-2026-12-01) · [§120 audit](docs/AUDIT-120.md#verdict)
 
-- Compare the remaining core shader-node exports and their application-visible behavior. Extend existing fixtures to new material and backend combinations. The accessor, math and six-module compute inventories record their verified scopes. [Core-node inventory](docs/R187-TSL-CORE.md) · [Accessors](docs/R187-TSL-ACCESSORS.md) · [Math and utilities](docs/R187-TSL-MATH-UTILITIES.md) · [Storage and compute](docs/R187-TSL-COMPUTE.md)
+- Extend shader comparisons to add-on effects, further material combinations and backend-specific behavior. The core-node inventory records the precise operations covered for each public name. The accessor, math and six-module compute inventories record their verified scopes. [Core-node inventory](docs/R187-TSL-CORE.md) · [Accessors](docs/R187-TSL-ACCESSORS.md) · [Math and utilities](docs/R187-TSL-MATH-UTILITIES.md) · [Storage and compute](docs/R187-TSL-COMPUTE.md)
 - Extend file-format and JSON fixtures to additional material, animation, external-resource and round-trip cases. [Loader modules](docs/guides/three-loader-modules.md) · [Exporter scope](docs/R187-EXPORTERS.md)
 - Verify further lighting and interactive-tool configurations and collect physical GPU and headset results for the documented device-dependent behaviors. [Lighting](docs/guides/three-light-functions.md) · [Inspector](docs/guides/three-inspector.md) · [Hardware scope](#verification-scope)
 
@@ -2846,6 +2846,9 @@ gets read as history and never actioned. None is urgent; none blocks anything.
 
 ## Done
 
+- 2026-12-01 — Verified per-node animation clips, color morphs and fog across Three Object JSON round trips. The writer also preserves shared background and environment textures. r187 reloads exercise a reflective mesh and sky under independent rotations. [Animation and morphs](docs/guides/three-animation-clips.md) · [Environment fixture](tests/browser/fixtures/three-scene-environment-page.ts)
+
+
 - 2026-12-01 — Added stable per-light shadow transmission and compared three light types against r187 across reordering, movement and viewport filtering. [Renderer fixture](tests/browser/fixtures/selected-light-shadow-page.mjs)
 
 - 2026-12-01 — Added independent scheduling for shader draw phases and tested all four update frequencies against the r187 NodeFrame. [Unit tests](packages/render/tests/shader-update.test.mjs) · [Renderer comparison](tests/browser/fixtures/shader-update-frame-page.mjs)
@@ -3189,3 +3192,7 @@ gets read as history and never actioned. None is urgent; none blocks anything.
       as a correction log with a PDF→Markdown numbering map
 - [x] 2026-07-28 — Add `AGENTS.md` (detailed agent orientation)
 - [x] 2026-07-28 — Add `CLAUDE.md` (Claude Code guidance)
+
+- 2026-12-01 — Compared custom direct, indirect and finish hooks against a Three.js r187 LightingModel subclass for seven scene configurations on both renderers. [Pixel comparison](tests/browser/fixtures/surface-lighting-model-page.mjs)
+
+- 2026-12-01 — Compared moving, resized, disabled and rotated rectangle-light frames and separate point and spot inputs to an r187 lighting model with an unchanged inset surface. [Pixel fixture](tests/browser/fixtures/surface-area-lighting-page.mjs)

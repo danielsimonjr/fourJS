@@ -42,11 +42,11 @@
  *
  * §66's full order is: render layer, opaque versus transparent, pipeline and
  * material compatibility, depth, explicit render order. {@link buildRenderList}
- * sorts by **render layer, then opaque before transparent, then explicit render
- * order, then scene-graph order** — keys 1, 2, and 5.
+ * sorts by render layer, opaque before transparent, group order and drawable
+ * render order. Equal keys retain scene-graph order.
  *
- * {@link compareRenderItems} is the one §66 comparator: layer, opaque before
- * transparent, pipeline and material, depth, explicit render order. Key 3
+ * {@link compareRenderItems} preserves these authored priorities and then compares
+ * pipeline, material and depth. Key 3
  * (pipeline/material) outranks key 4 (depth), so transparent items sort
  * back-to-front only *within* the same pipeline and material. The builders
  * still default to keys 1, 2 and 5 — a scene that never asks for depth sort
@@ -115,6 +115,8 @@ import type {
 } from "@fourjs/materials";
 import {
   ALL_LAYERS,
+  type Group,
+  getGroupRenderOrder,
   DEFAULT_LAYER_MASK,
   isLODGroup,
   assertLayerMask,
@@ -317,6 +319,8 @@ interface RenderItemBase {
   sourceWorldMatrix?: Matrix4;
   /** Vertex data to draw (§53). */
   geometry: BufferGeometry;
+  /** Nearest enclosing group order. A custom draw item can omit it to use the default of zero. */
+  groupRenderOrder?: number;
   /** §66 sort key 5, copied from the drawable node. */
   renderOrder: number;
   /** §66 sort key 1, copied from the drawable node. */
@@ -947,6 +951,8 @@ export function viewLayerMask(view: Viewport): LayerMask {
 
 /** Pooled backing store for one `out` array. */
 interface ListPool {
+  /** An adjacent inversion requires a stable sort after traversal. */
+  permute: boolean;
   /** Item objects, indexed by generation order (not by final sorted order). */
   readonly items: MutableRenderItem[];
   /**
@@ -980,6 +986,7 @@ function poolFor(out: RenderItem[]): ListPool {
   let pool = pools.get(out);
   if (pool === undefined) {
     pool = {
+      permute: false,
       items: [],
       matrices: [],
       lod: new WeakMap(),
@@ -1047,34 +1054,6 @@ function matrixAt(pool: ListPool, index: number): Matrix4 {
     pool.matrices[index] = matrix;
   }
   return matrix;
-}
-
-/**
- * Tracks whether §66's default comparator would permute generation order.
- *
- * When every item shares the same mask, render layer, transparency, and render
- * order, a stable sort is a no-op — and for the §86 sprite row that is the
- * common case (one atlas, one layer, default keys). Skipping it removes an
- * O(n log n) pass that dominated list construction at 100 000 nodes.
- */
-interface SortTracker {
-  permute: boolean;
-  previous: RenderItem | null;
-}
-
-/** Detects the first adjacent inversion using the same comparator as the stable sort. */
-function noteSortKeys(tracker: SortTracker, item: MutableRenderItem): void {
-  if (tracker.permute) return;
-  const previous = tracker.previous;
-  const current = item as RenderItem;
-  if (previous && compareDefaultRenderItems(previous, current) > 0)
-    tracker.permute = true;
-  tracker.previous = current;
-}
-
-/** §46 layer test inlined for the default {@link ALL_LAYERS} build-time mask. */
-function nodeOnLayer(nodeLayers: LayerMask, mask: LayerMask): boolean {
-  return mask === ALL_LAYERS ? nodeLayers !== 0 : layersMatch(nodeLayers, mask);
 }
 
 /**
@@ -1381,7 +1360,6 @@ function collectSpriteItem(
   clip: RenderItemClip | null,
   poses: PoseBuffer | null,
   alpha: number,
-  sortTracker: SortTracker,
 ): number {
   const geometry = node.geometry;
   const item = itemAt(pool, index, geometry, node.transform.worldMatrix);
@@ -1393,7 +1371,6 @@ function collectSpriteItem(
   writeWorldMatrix(item, node, pool, index, poses, alpha);
   item.morphWeights = null;
   out[index] = item as RenderItem;
-  noteSortKeys(sortTracker, item);
   return index + 1;
 }
 
@@ -1498,9 +1475,9 @@ function collect(
   mask: LayerMask,
   clipBits: number,
   clip: RenderItemClip | null,
-  sortTracker: SortTracker,
   inheritedLod: LodRange | null,
   override: Material | null,
+  parentGroupOrder: number,
 ): number {
   if (!node.visible || !node.enabled) {
     return count;
@@ -1519,7 +1496,7 @@ function collect(
   const nodeLayers = node.layers ?? DEFAULT_LAYER_MASK;
   // `false` skips this node only — the children below are visited either way,
   // because §46 layers do not inherit.
-  const onLayer = nodeOnLayer(nodeLayers, mask);
+  const onLayer = layersMatch(nodeLayers, mask);
   if (onLayer && isRenderable(node)) {
     const source = (node as SkinnedDrawable).bindGeometry ?? node.geometry;
     const grouped = Array.isArray(node.material);
@@ -1540,7 +1517,6 @@ function collect(
           clip,
           poses,
           alpha,
-          sortTracker,
         );
       } else {
         let geometry: BufferGeometry;
@@ -1680,7 +1656,6 @@ function collect(
             gi,
           ) as RenderItem | undefined;
           out[next] = item as RenderItem;
-          noteSortKeys(sortTracker, item);
           next += 1;
         }
       }
@@ -1752,7 +1727,6 @@ function collect(
     writeWorldMatrix(item, node, pool, next, poses, alpha);
     writeParticleWorldBounds(item, node);
     out[next] = item as RenderItem;
-    noteSortKeys(sortTracker, item);
     next += 1;
   }
 
@@ -1806,7 +1780,6 @@ function collect(
           item.frustumCulled = false;
           writeWorldMatrix(item, node, pool, next, poses, alpha);
           out[next] = item as RenderItem;
-          noteSortKeys(sortTracker, item);
           next += 1;
         }
         childBits = scope.bits;
@@ -1828,9 +1801,17 @@ function collect(
   }
 
   const lod = levelRange(node, inheritedLod, pool, poses, alpha);
+  const groupOrder = (node as Group).groupRenderOrder ?? parentGroupOrder;
   for (let i = count; i < next; i++) {
     const item = out[i];
     item.lod = lod;
+    item.groupRenderOrder = groupOrder;
+    if (
+      !pool.permute &&
+      i > 0 &&
+      compareDefaultRenderItems(out[i - 1], item) > 0
+    )
+      pool.permute = true;
     // Shadow atlases are shared by every view. Cast only the closest
     // representation of each LOD so alternative surfaces do not stack.
     for (let range = lod; range !== null; range = range.parent) {
@@ -1850,17 +1831,17 @@ function collect(
       mask,
       childBits,
       childClip,
-      sortTracker,
       lod,
       override,
+      groupOrder,
     );
   }
   return next;
 }
 
 /**
- * §66's comparator, reduced to the three keys this tier has — layer (key 1),
- * opaque before transparent (key 2), explicit render order (key 5). Returns 0
+ * The default comparator sorts by layer, transparency pass, group order, then
+ * drawable render order. It returns zero
  * for equal keys, which a **stable** sort resolves in favour of generation —
  * i.e. scene-graph — order; `Array.prototype.sort` has been required to be
  * stable since ES2019.
@@ -1891,19 +1872,16 @@ function compareDefaultRenderItems(a: RenderItem, b: RenderItem): number {
   if (aMask !== bMask) {
     return aMask ? -1 : 1;
   }
-  if (a.renderLayer !== b.renderLayer) {
-    return a.renderLayer - b.renderLayer;
-  }
-  if (a.transparent !== b.transparent) {
-    return a.transparent ? 1 : -1;
-  }
-  return a.renderOrder - b.renderOrder;
+  return (
+    a.renderLayer - b.renderLayer ||
+    Number(a.transparent) - Number(b.transparent) ||
+    (a.groupRenderOrder ?? 0) - (b.groupRenderOrder ?? 0) ||
+    a.renderOrder - b.renderOrder
+  );
 }
 
 /**
- * §66's comparator with **every key in place**: layer, opaque before
- * transparent, pipeline and material, depth, explicit render order (R-8
- * follow-up a).
+ * Extends the default ordering with pipeline, material and per-view depth.
  *
  * Key 3 outranks key 4, so a depth sort is *within* a pipeline/material
  * group: transparent items still go back-to-front, but only against siblings
@@ -1935,7 +1913,7 @@ export function compareRenderItems(a: RenderItem, b: RenderItem): number {
 
 /**
  * Re-sorts an already-built render list with §66's **sort key 3** — pipeline and
- * material compatibility — inserted between key 2 and key 5, in place, and
+ * material compatibility — applied after the default ordering, in place, and
  * returns it (R-10, 2026-08-09).
  *
  * ```ts
@@ -2114,7 +2092,7 @@ function collectRenderList(
 ): RenderItem[] {
   const pool = poolFor(out);
   pool.clips.begin();
-  const sortTracker: SortTracker = { permute: false, previous: null };
+  pool.permute = false;
   const count = collect(
     root,
     out,
@@ -2125,11 +2103,11 @@ function collectRenderList(
     layerMask,
     0,
     null,
-    sortTracker,
     enclosingLevels(root, pool, poses, alpha),
     (root as Scene).overrideMaterial ?? null,
+    getGroupRenderOrder(root.parent),
   );
   out.length = count;
-  if (sortTracker.permute) out.sort(compareDefaultRenderItems);
+  if (pool.permute) out.sort(compareDefaultRenderItems);
   return out;
 }

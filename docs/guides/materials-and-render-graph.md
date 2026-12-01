@@ -157,10 +157,14 @@ calls `update(skinRoot)` with no provider. See
 and `tests/integration/interpolated-skin-palettes.test.ts` for the
 two-bone consumer check.
 
-Items sort by §66's keys 1, 2 and 5 — **`renderLayer`, then opaque before
-transparent (the material's `transparent` flag, since 2026-08-06), then
-`renderOrder`** — and because `Array.prototype.sort` is stable, equal keys
-fall back to generation (scene-graph) order: later siblings draw on top.
+Inside a `renderLayer`, opaque items draw first. Each transparency pass sorts
+by the nearest `Group.groupRenderOrder` and then the drawable’s `renderOrder`.
+Equal keys keep scene traversal order. A new group starts at zero. Set
+`group.groupRenderOrder = undefined` to inherit the enclosing group’s order.
+A group order edit moves its descendants together on the next render, including
+geometry sections sharing a material. Camera layer masks filter individual draws.
+Group priorities apply across the shared render list for all views. Native scene files and Three ObjectLoader
+JSON preserve the distinction between inherited and explicit ordering.
 §66's other two keys ship as separate, opt-in verbs, for the recorded reason
 that both permute co-planar draws a 2D scene depends on
 (`render-list.ts`): key 3 (pipeline/material grouping) is

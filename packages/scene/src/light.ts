@@ -997,6 +997,8 @@ export interface PunctualLightOptions {
 
 /** Construction arguments of {@link PunctualLightShadow} (§69; W6.3). */
 export interface PunctualLightShadowOptions {
+  /** Optional world-space roll reference for the spot shadow camera. */
+  cameraUp?: Vector3;
   /** Initial {@link PunctualLightShadow.mapSize}. Defaults to `1024`. */
   mapSize?: number;
   /** Initial {@link PunctualLightShadow.bias}. Defaults to `0.001`. */
@@ -1037,6 +1039,8 @@ export interface PunctualLightShadowOptions {
  * Every property is a validated accessor, the F14 policy.
  */
 export class PunctualLightShadow {
+  /** World-space spot camera roll reference. Point shadows always face the six cube directions. */
+  declare cameraUp?: Vector3;
   #mapSize: number;
 
   #bias: number;
@@ -1060,6 +1064,7 @@ export class PunctualLightShadow {
   #far: number;
 
   constructor(options: PunctualLightShadowOptions = {}) {
+    if (options.cameraUp) this.cameraUp = options.cameraUp.clone();
     this.#mapSize = requireMapSize(options.mapSize ?? DEFAULT_SHADOW_MAP_SIZE);
     this.#bias = requireFinite(
       "shadow bias",

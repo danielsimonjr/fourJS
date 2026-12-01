@@ -109,6 +109,15 @@ import {
  */
 export type RendererBackend = "webgpu" | "webgl2" | "canvas2d" | "svg" | "null";
 
+/** Per-renderer resources retained in its geometry, sampled texture and offscreen target caches. */
+export interface RendererResourceAllocations {
+  readonly geometries: number;
+  readonly textures: number;
+  readonly renderTargets: number;
+  /** Color attachment bytes from successful target allocations, including multisample storage and its resolve image. */
+  readonly targetColorBytes: number;
+}
+
 /**
  * What a backend can do (§62).
  *
@@ -552,6 +561,9 @@ export interface RenderInterpolation {
  * ```
  */
 export interface Renderer extends Disposable {
+  /** Samples this GPU renderer’s caches on demand. */
+  getResourceAllocations?(): RendererResourceAllocations;
+
   /**
    * What this backend can do (§62). Valid before {@link Renderer.initialize}
    * only as far as the backend can know statically; a backend that queries

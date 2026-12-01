@@ -8,6 +8,7 @@ import { UnlitMaterial } from "@fourjs/materials";
 import { Group, LOD, Scene } from "@fourjs/scene";
 import {
   BatchedMesh,
+  buildRenderList,
   ClippingGroup,
   Mesh,
   SceneOptimizer,
@@ -167,4 +168,33 @@ it("bakes compatible tints and per-vertex colors, preserving reflected winding a
   opt.dispose();
   expect(derived.disposed).toBe(true);
   expect(red.disposed || green.disposed || g.disposed).toBe(false);
+});
+
+it("preserves separately editable group scopes when static draws share materials and current priorities", () => {
+  const scene = new Scene(),
+    left = new Group(),
+    right = new Group();
+  const g = geom(),
+    m = new UnlitMaterial();
+  const a = new Mesh(g, m),
+    b = new Mesh(g, m),
+    c = new Mesh(g, m),
+    d = new Mesh(g, m);
+  scene.add(left.add(a, b), right.add(c, d));
+  const optimizer = new SceneOptimizer(scene);
+  optimizer.toBatchedMesh();
+  try {
+    expect(
+      optimizer.batches.map((batch) => [batch.parent, batch.instanceCount]),
+    ).toEqual([
+      [a, 2],
+      [c, 2],
+    ]);
+    right.groupRenderOrder = -3;
+    expect(
+      buildRenderList(scene, []).map((item) => item.groupRenderOrder),
+    ).toEqual([-3, 0]);
+  } finally {
+    optimizer.dispose();
+  }
 });

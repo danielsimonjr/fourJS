@@ -207,7 +207,7 @@ export async function instantiateTexturedUsd(
   async function apply(
     material: StandardMaterial,
     shader: UsdPrim,
-    slot: StandardTextureSlot,
+    slot: StandardTextureSlot | "roughnessMap",
     plan: readonly Mapping[],
     primvars: readonly string[],
   ) {
@@ -260,6 +260,22 @@ export async function instantiateTexturedUsd(
       });
     }
     if (!channels.length) return;
+    if (
+      slot === "metalRoughnessMap" &&
+      channels.length === 2 &&
+      JSON.stringify(channels[0].transform) !==
+        JSON.stringify(channels[1].transform)
+    ) {
+      for (const mapping of plan)
+        await apply(
+          material,
+          shader,
+          mapping[0] === "roughness" ? "roughnessMap" : "metalnessMap",
+          [mapping],
+          primvars,
+        );
+      return;
+    }
     const first = channels[0],
       width = Math.max(...channels.map((c) => c.decoded.width)),
       height = Math.max(...channels.map((c) => c.decoded.height)),
@@ -312,7 +328,10 @@ export async function instantiateTexturedUsd(
       textures.set(key, texture);
     }
     material[slot] = texture;
-    material.setTextureTransform(slot, first.transform);
+    material.setTextureTransform(
+      slot === "roughnessMap" ? "metalRoughnessMap" : slot,
+      first.transform,
+    );
     for (const c of channels) {
       if (c.name === "diffuseColor")
         material.setBaseColor(1, 1, 1, material.baseColor[3]);

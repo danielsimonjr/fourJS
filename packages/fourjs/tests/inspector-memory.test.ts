@@ -1,6 +1,6 @@
 import { BufferGeometry } from "@fourjs/geometry";
 import { UnlitMaterial } from "@fourjs/materials";
-import { Texture, RenderTarget } from "@fourjs/render";
+import { Texture, RenderTarget, NullRenderer } from "@fourjs/render";
 import { expect, it } from "vitest";
 import { MemoryInspector, PerformanceInspector } from "../src/diagnostics.js";
 
@@ -52,6 +52,34 @@ it("samples allocation, resize and disposal without counting target attachments 
   expect(inspector.history).toEqual([]);
   expect(() => inspector.sample()).toThrow(/disposed/);
 });
+it("keeps optional renderer cache counts separate from described bytes and history", () => {
+  const host = new Element();
+  const backend = new NullRenderer();
+  const fallback = new MemoryInspector(host, backend);
+  const baseline = fallback.sample();
+  expect(baseline.renderer).toBeUndefined();
+  expect(host.children[0].children[2].children).toHaveLength(5);
+  fallback.dispose();
+
+  const allocations = {
+    geometries: 3,
+    textures: 2,
+    renderTargets: 1,
+    targetColorBytes: 128,
+  };
+  const panel = new MemoryInspector(
+    host,
+    Object.assign(backend, { getResourceAllocations: () => allocations }),
+  );
+  try {
+    expect(panel.sample()).toEqual({ ...baseline, renderer: allocations });
+    expect(panel.history).toEqual([baseline.totalBytes]);
+  } finally {
+    panel.dispose();
+    backend.dispose();
+  }
+});
+
 it("plots the latest 512 chronological frames, including a zero-memory baseline", () => {
   let moves = 0,
     lastX = 0,

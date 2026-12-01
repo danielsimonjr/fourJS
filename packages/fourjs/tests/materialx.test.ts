@@ -309,8 +309,24 @@ it("binds scaled green roughness and blue metalness to the authored physical tex
         material.dispose();
       }
     }
+    const separate = await read("gltf_pbr", "second");
+    const slots: string[] = [];
+    const split = instantiateMaterialXSurface(separate, (_, slot) => {
+      slots.push(slot);
+      return texture;
+    });
+    try {
+      expect(slots).toEqual(["roughnessMap", "metalnessMap"]);
+      if (split.kind !== "standard")
+        throw new Error("Expected physical shading");
+      expect(split.roughnessMap).toBe(texture);
+      expect(split.metalnessMap).toBe(texture);
+      expect(split.textureTransformRows?.[11]).toBe(1);
+      expect(split.textureTransformRows?.[163]).toBe(0);
+    } finally {
+      split.dispose();
+    }
     for (const surface of [
-      await read("gltf_pbr", "second"),
       await read("gltf_pbr", "split", "outx"),
       await read("gltf_pbr", "split", "outz", "add"),
     ])

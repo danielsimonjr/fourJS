@@ -574,6 +574,9 @@ export const MAX_SHADER_STORAGE_COUNT = 65536;
 /** The most named defines a graph may carry. */
 export const MAX_SHADER_GRAPH_DEFINES = 32;
 
+/** Positional slots for point, spot and rectangle lights. Pinned to the renderer’s MAX_PUNCTUAL_LIGHTS by its light packing test. */
+export const SHADER_POSITIONAL_LIGHT_SLOTS = 8;
+
 /**
  * Slots in the light block's punctual arrays — equal to the renderer's
  * `MAX_LIGHT_SLOTS` (`@fourjs/render`; pinned by a render-webgpu test, since

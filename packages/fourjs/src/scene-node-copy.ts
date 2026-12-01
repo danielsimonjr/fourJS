@@ -140,6 +140,8 @@ function copyLocalState(target: Node, source: Node): void {
   target.layers = source.layers;
   if (source.hasCustomUp) target.up.copy(source.up);
   else if (target.hasCustomUp) target.up.set(0, 1, 0);
+  if (target instanceof Group && source instanceof Group)
+    target.groupRenderOrder = source.groupRenderOrder;
   target.clip = source.clip;
   target.hitTestMode = source.hitTestMode;
   target.tags = new Set(source.tags);
@@ -266,6 +268,7 @@ function copyTypedState(target: Node, source: Node): void {
     a.cascadeBreaks = b.cascadeBreaks;
   }
   if (target instanceof PunctualLight && source instanceof PunctualLight) {
+    target.shadow.cameraUp = source.shadow.cameraUp?.clone();
     target.range = source.range;
     target.decay = source.decay;
   }

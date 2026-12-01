@@ -5,13 +5,16 @@ import {
 import type { Matrix3 } from "@fourjs/math";
 import type { MaterialOptions } from "./material.js";
 import type { MaterialTexture } from "./texture.js";
-import type { NodeMaterial } from "./node-material.js";
+import type { NodeMaterial, NodeMaterialOptions } from "./node-material.js";
 import {
   graphCameraBasis,
   NodeMaterialBuilder,
   type ShaderExpression,
 } from "./node-material-builder.js";
-import { SHADER_LIGHT_SLOTS } from "./shader-graph.js";
+import {
+  SHADER_LIGHT_SLOTS,
+  SHADER_POSITIONAL_LIGHT_SLOTS,
+} from "./shader-graph.js";
 
 type ClassicMap =
   | "map"
@@ -86,8 +89,59 @@ export interface ClassicLightingOptions
   >;
 }
 
+/** Graph expressions shared by a surface lighting model. Directions and positions are world-space. */
+export interface LightingSurface {
+  /** Linear RGB albedo after the material map and vertex colors. */
+  color: ShaderExpression;
+  /** Shading normal after normal and bump mapping. */
+  normal: ShaderExpression;
+  /** Unit vector toward the camera. */
+  viewDirection: ShaderExpression;
+  /** Shaded fragment's world position. */
+  position: ShaderExpression;
+}
+
+/** Geometry and emission of a rectangular area light in world space. */
+export interface RectAreaLightingFrame {
+  /** Center of the emitting rectangle. */
+  position: ShaderExpression;
+  /** Oriented vector from the center to the positive local X edge. */
+  halfWidth: ShaderExpression;
+  /** Oriented vector from the center to the positive local Y edge. */
+  halfHeight: ShaderExpression;
+  /** Emitted linear RGB radiance, before geometric falloff or integration. */
+  radiance: ShaderExpression;
+}
+
+/** Replaces a classic material's light response. Each hook returns linear RGB outgoing radiance. */
+export interface SurfaceLightingModel {
+  /** Evaluate one directional, point or spot light. Incident RGB includes attenuation and visibility. */
+  direct(
+    surface: LightingSurface,
+    direction: ShaderExpression,
+    incident: ShaderExpression,
+  ): ShaderExpression;
+  /** Evaluate a rectangle separately from punctual lights. An omitted hook contributes zero. */
+  directRectArea?(
+    surface: LightingSurface,
+    light: RectAreaLightingFrame,
+  ): ShaderExpression;
+  /** Evaluate accumulated ambient and light-map irradiance, including material occlusion. */
+  indirect(
+    surface: LightingSurface,
+    irradiance: ShaderExpression,
+  ): ShaderExpression;
+  /** Transform the combined direct and indirect light before material emission and environment blending. */
+  finish?(
+    surface: LightingSurface,
+    outgoing: ShaderExpression,
+  ): ShaderExpression;
+}
+
 /** Optional graph inputs for classic lighting, plus their authored resources. */
 export interface ClassicLightingInputs {
+  /** Author the direct and indirect response and optionally transform their sum. */
+  lightingModel?: SurfaceLightingModel;
   /** Multiply the selected light's shadow by a scalar visibility or linear RGB transmission. */
   shadow?: { slot: ShaderExpression; visibility: ShaderExpression };
   position?: ShaderExpression;
@@ -258,9 +312,23 @@ function buildLighting(
   const texel = map && !inputs?.color ? sample("map") : undefined;
   const vertex = classic?.vertexColors ? g.attribute("color") : undefined;
   const base = vertex ? albedo.multiply(vertex.swizzle("xyz")) : albedo;
-  const diffuse = (texel ? base.multiply(texel.swizzle("xyz")) : base).multiply(
-    1 / Math.PI,
-  );
+  const surfaceColor = texel ? base.multiply(texel.swizzle("xyz")) : base;
+  const diffuse = surfaceColor.multiply(1 / Math.PI);
+  const lightingModel = inputs?.lightingModel;
+  const zeroResponse = lightingModel ? g.constant([0, 0, 0]) : zero;
+  const shadingSurface: LightingSurface = {
+    color: surfaceColor,
+    normal,
+    viewDirection: view,
+    position,
+  };
+  function rgb(value: ShaderExpression) {
+    if (g.typeOf(value) !== "vec3")
+      throw new RangeError(
+        "A surface lighting model must return linear RGB (vec3).",
+      );
+    return value;
+  }
   const tint = g.uniform("thicknessColor", "vec3");
   const thickness = (
     thicknessMap ? tint.multiply(g.sampler("thicknessMap").swizzle("x")) : tint
@@ -282,6 +350,15 @@ function buildLighting(
     ? sample("specularMap").swizzle("x")
     : undefined;
   function direct(l: ShaderExpression, radiance: ShaderExpression) {
+    if (lightingModel) {
+      const outgoing = rgb(
+        lightingModel.direct(shadingSurface, l, radiance.multiply(Math.PI)),
+      );
+      return radiance
+        .lengthSq()
+        .compare(">", zero)
+        .choose(outgoing, zeroResponse);
+    }
     if (classic?.model === "toon") {
       const u = normal.dot(l).multiply(0.5).add(0.5);
       const width = u.fwidth().multiply(0.5).max(1e-6);
@@ -365,23 +442,42 @@ function buildLighting(
       .add(1);
     return original.multiply(filter);
   }
-  let result = diffuse
-    .multiply(indirect)
-    .add(
-      direct(
-        g.light("directionalDirection").negate(),
-        g
-          .light("directionalColor")
-          .multiply(visibility(0, g.directionalShadow(position, normal))),
-      ),
-    );
+  const ambientResponse = lightingModel
+    ? zeroResponse
+    : diffuse.multiply(indirect);
+  let result = ambientResponse.add(
+    direct(
+      g.light("directionalDirection").negate(),
+      g
+        .light("directionalColor")
+        .multiply(visibility(0, g.directionalShadow(position, normal))),
+    ),
+  );
+  function packedShadow(i: number, radiance: ShaderExpression) {
+    return shadow || lightingModel
+      ? radiance.multiply(
+          visibility(i + 1, g.lightShadow(i + 1, position, normal)),
+        )
+      : radiance;
+  }
   for (let i = 0; i < SHADER_LIGHT_SLOTS; i++) {
-    const idx = g.constant(i),
-      params = g.light("punctualParams", idx),
+    const idx = g.constant(i);
+    if (lightingModel?.directRectArea && i >= SHADER_POSITIONAL_LIGHT_SLOTS) {
+      // These tail slots can contain only extra directionals. Leave the node budget for the authored area response.
+      result = result.add(
+        direct(
+          g.light("punctualDirection", idx).negate(),
+          packedShadow(i, g.light("punctualColor", idx)),
+        ),
+      );
+      continue;
+    }
+    const params = g.light("punctualParams", idx),
       kind = params.swizzle("w"),
       range = params.swizzle("x");
     const axis = g.light("punctualDirection", idx),
-      delta = g.light("punctualPosition", idx).subtract(position);
+      center = g.light("punctualPosition", idx),
+      delta = center.subtract(position);
     const distance = delta.length().max(epsilon),
       local = delta.divide(distance);
     const directional = two.step(kind),
@@ -404,23 +500,36 @@ function buildLighting(
       .multiply(one.mix(softCone, one.step(kind)))
       .mix(one, directional);
     // Rectangle lights use a separate area-light model and have negative kind.
-    const radiance = g
-      .light("punctualColor", idx)
-      .multiply(falloff.multiply(zero.step(kind)));
-    result = result.add(
-      direct(
-        l,
-        shadow
-          ? radiance.multiply(
-              visibility(i + 1, g.lightShadow(i + 1, position, normal)),
-            )
-          : radiance,
-      ),
-    );
+    const emitted = g.light("punctualColor", idx);
+    const radiance = emitted.multiply(falloff.multiply(zero.step(kind)));
+    result = result.add(direct(l, packedShadow(i, radiance)));
+    if (lightingModel?.directRectArea) {
+      const area = rgb(
+        lightingModel.directRectArea(shadingSurface, {
+          position: center,
+          halfWidth: axis,
+          halfHeight: params.swizzle("xyz"),
+          radiance: emitted,
+        }),
+      );
+      result = result.add(
+        kind
+          .compare("<", zero)
+          .multiply(emitted.lengthSq().compare(">", zero))
+          .choose(area, zeroResponse),
+      );
+    }
   }
   if (classic) {
     // Scene lights are packed in native diffuse units (Three intensity / π).
-    result = result.multiply(Math.PI);
+    if (!lightingModel) result = result.multiply(Math.PI);
+    else {
+      result = result.add(
+        rgb(lightingModel.indirect(shadingSurface, indirect.multiply(Math.PI))),
+      );
+      if (lightingModel.finish)
+        result = rgb(lightingModel.finish(shadingSurface, result));
+    }
     const emission = inputs?.emissive ?? g.uniform("emissive", "vec3");
     result = result.add(
       classic.emissiveMap && !inputs?.emissive
@@ -473,7 +582,7 @@ function buildLighting(
   if (vertex) alpha = alpha.multiply(vertex.swizzle("w"));
   if (alphaMap) alpha = alpha.multiply(sample("alphaMap").swizzle("y"));
   g.output.color = g.vec4(result, alpha);
-  return g.build({
+  const materialOptions: NodeMaterialOptions = {
     ...state,
     opacity: inputs?.opacity ? 1 : state.opacity,
     uniforms: classic
@@ -534,5 +643,23 @@ function buildLighting(
       ...(classic?.emissiveMap &&
         !inputs?.emissive && { emissiveMap: classic.emissiveMap }),
     },
+  };
+  if (!lightingModel) return g.build(materialOptions);
+
+  // A custom response can ignore colors, maps or Phong inputs. Keep checking explicitly
+  // authored resources, then seed only the classic inputs the resulting graph reaches.
+  const material = g.build({
+    ...materialOptions,
+    uniforms: inputs?.uniforms,
+    textures: inputs?.textures,
   });
+  for (const { name } of material.reflection.uniforms) {
+    const value = materialOptions.uniforms?.[name];
+    if (value !== undefined) material.setUniform(name, value);
+  }
+  for (const { name } of material.reflection.textures) {
+    const value = materialOptions.textures?.[name];
+    if (value !== undefined) material.setTexture(name, value);
+  }
+  return material;
 }

@@ -484,6 +484,48 @@ describe("hostGpu", () => {
   });
 });
 
+it("reports retained geometry, texture and color allocation lifetimes across render, resize and disposal", async () => {
+  const cold = new WebgpuRenderer();
+  const empty = {
+    geometries: 0,
+    textures: 0,
+    renderTargets: 0,
+    targetColorBytes: 0,
+  };
+  expect(cold.getResourceAllocations()).toEqual(empty);
+  cold.dispose();
+
+  const { renderer } = await initialized();
+  const scene = createRoot(),
+    view = createView(),
+    geometry = texturedTriangle();
+  const texture = new TestTexture(),
+    material = new TestMaterial();
+  material.map = texture;
+  scene.add(renderable(geometry, material), renderable(geometry, material));
+  const target = new RenderTarget({ width: 4, height: 3, samples: 4 });
+  for (let i = 0; i < 2; i++) {
+    renderer.render(scene, [view], undefined, target);
+    expect(renderer.getResourceAllocations()).toEqual({
+      geometries: 1,
+      textures: 1,
+      renderTargets: 1,
+      targetColorBytes: 4 * 3 * 4 * 5,
+    });
+  }
+  target.resize(2, 3);
+  expect(renderer.getResourceAllocations().targetColorBytes).toBe(
+    4 * 3 * 4 * 5,
+  );
+  renderer.render(scene, [view], undefined, target);
+  expect(renderer.getResourceAllocations().targetColorBytes).toBe(
+    2 * 3 * 4 * 5,
+  );
+  target.dispose();
+  renderer.dispose();
+  expect(renderer.getResourceAllocations()).toEqual(empty);
+});
+
 it("uploads background intensity, blur and authored mip count for each camera", async () => {
   const { gpu, renderer } = await initialized(),
     root = createRoot(),
@@ -5189,6 +5231,31 @@ describe("WebgpuRenderer standard surface maps (WP-W4.2)", () => {
     draw(material, geometry);
     expect(surfaceGroups()).toHaveLength(groupsBeforeUnlit);
   });
+  it("packs separate metalness UV rows without overwriting normal scales and clears them for legacy materials", () => {
+    const material = Object.assign(new TestStandardMaterial(), {
+      normalScaleY: -2,
+      clearcoatNormalScaleY: 0.5,
+      retroreflectivity: 0.75,
+    });
+    material.map = new TestTexture();
+    const rows = new Float32Array(168);
+    const values = [0.5, -0.75, 0.125, 1, 0.375, 0.25, -0.125, 3];
+    rows.set(values, 160);
+    for (const size of [168, 160]) {
+      material.textureTransformRows = rows.subarray(0, size);
+      harness.gpu.reset();
+      draw(material);
+      const upload = drawUniformUpload(harness.gpu);
+      const base = (2 * UNIFORM_STRIDE_BYTES) / 4;
+      expect([7, 15, 23].map((offset) => upload[base + offset])).toEqual([
+        0.75, -2, 0.5,
+      ]);
+      expect(values.map((_, i) => upload[base + 31 + 8 * i])).toEqual(
+        size === 168 ? values : Array(8).fill(0),
+      );
+    }
+  });
+
   it("selects and uploads the extended physical draw block for retroreflection alone", () => {
     const material = Object.assign(new TestStandardMaterial(), {
       retroreflectivity: 0.6875,

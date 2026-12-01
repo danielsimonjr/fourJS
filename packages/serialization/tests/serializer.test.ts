@@ -1031,3 +1031,27 @@ it("distinguishes a camera explicitly restricted to layer one from legacy docume
     )[0].layers,
   ).toBe(new PerspectiveCamera().layers);
 });
+
+it("keeps absent group priorities at zero, restores inherited priorities and rejects non-finite authored orders", () => {
+  const scene = new Scene(),
+    outer = new Group(),
+    inherited = new Group();
+  outer.groupRenderOrder = 4.5;
+  inherited.groupRenderOrder = undefined;
+  outer.add(inherited, new Group());
+  scene.add(outer);
+  const serializers = new ComponentSerializerRegistry();
+  const data = serializeScene(scene, serializers);
+  const restored = instantiateScene(
+    decodeSceneDocument(encodeSceneDocument(data)),
+    serializers,
+  );
+  expect((restored.children[0] as Group).groupRenderOrder).toBe(4.5);
+  expect(
+    (restored.children[0].children as readonly Group[]).map(
+      (g) => g.groupRenderOrder,
+    ),
+  ).toEqual([undefined, 0]);
+  outer.groupRenderOrder = Infinity;
+  expect(() => serializeScene(scene, serializers)).toThrow(/groupRenderOrder/);
+});

@@ -264,16 +264,32 @@ export function usdMaterialWriter(
       [color[0], color[1], color[2], opacity],
     );
     if (physical) {
-      sample(
-        "MetalRoughness",
-        1,
-        physical.metalRoughnessMap,
-        [
-          ["float inputs:roughness", "g"],
-          ["float inputs:metallic", "b"],
-        ],
-        [1, physical.roughness, physical.metalness, 1],
-      );
+      if (physical.roughnessMap || physical.metalnessMap) {
+        sample(
+          "Roughness",
+          1,
+          physical.roughnessMap,
+          [["float inputs:roughness", "g"]],
+          [1, physical.roughness, 1, 1],
+        );
+        sample(
+          "Metalness",
+          20,
+          physical.metalnessMap,
+          [["float inputs:metallic", "b"]],
+          [1, 1, physical.metalness, 1],
+        );
+      } else
+        sample(
+          "MetalRoughness",
+          1,
+          physical.metalRoughnessMap,
+          [
+            ["float inputs:roughness", "g"],
+            ["float inputs:metallic", "b"],
+          ],
+          [1, physical.roughness, physical.metalness, 1],
+        );
       sample(
         "Emission",
         2,

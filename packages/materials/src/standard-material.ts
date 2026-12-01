@@ -127,6 +127,7 @@
 
 import type { ColorRGB, ColorRGBA } from "@fourjs/math";
 
+import { FactorMap } from "./factor-map.js";
 import { Material, type MaterialOptions } from "./material.js";
 import {
   STANDARD_TEXTURE_SLOTS,
@@ -174,6 +175,9 @@ export interface StandardMaterialOptions extends MaterialOptions {
    * `null`.
    */
   metalRoughnessMap?: MaterialTexture | null;
+  /** Independent green-channel roughness and blue-channel metalness data textures. */
+  roughnessMap?: MaterialTexture | null;
+  metalnessMap?: MaterialTexture | null;
 
   /**
    * Initial {@link StandardMaterial.emissiveMap} — glTF's emissive texture
@@ -508,6 +512,10 @@ export class StandardMaterial extends Material {
   #map: MaterialTexture | null;
 
   #metalRoughnessMap: MaterialTexture | null;
+  #roughnessMap: MaterialTexture | null = null;
+  #metalnessMap: MaterialTexture | null = null;
+  #factorMap: FactorMap | null = null;
+  #factorRevision = 0;
 
   #emissiveMap: MaterialTexture | null;
 
@@ -590,13 +598,21 @@ export class StandardMaterial extends Material {
       requireFiniteColor("emissive blue", emissive[2]),
     ];
     if (options.textureTransforms !== undefined) {
-      for (const slot of STANDARD_TEXTURE_SLOTS) {
+      for (const slot of [...STANDARD_TEXTURE_SLOTS, "roughnessMap"] as const) {
         const transform = options.textureTransforms[slot];
         if (transform !== undefined) this.setTextureTransform(slot, transform);
       }
     }
     this.#map = options.map ?? null;
     this.#metalRoughnessMap = options.metalRoughnessMap ?? null;
+    if (options.roughnessMap || options.metalnessMap) {
+      if (this.#metalRoughnessMap)
+        throw new RangeError("Choose packed or separate physical factor maps.");
+      this.setMetalRoughnessMaps(
+        options.roughnessMap ?? null,
+        options.metalnessMap ?? null,
+      );
+    }
     this.#emissiveMap = options.emissiveMap ?? null;
     this.#vertexColors = options.vertexColors ?? false;
     this.#unlit = options.unlit ?? false;
@@ -709,13 +725,17 @@ export class StandardMaterial extends Material {
 
   /** Changes sampling on one material slot without modifying the shared texture. Pass null to reset it. */
   setTextureTransform(
-    slot: StandardTextureSlot,
+    slot: StandardTextureSlot | "roughnessMap",
     transform: TextureUvTransform | null,
   ): void {
     const rows =
       this.#textureTransformRows ??
       new Float32Array(STANDARD_TEXTURE_SLOTS.length * 8);
-    writeTextureUvTransform(rows, slot, transform);
+    writeTextureUvTransform(
+      rows,
+      slot === "roughnessMap" ? "metalRoughnessMap" : slot,
+      transform,
+    );
     this.#textureTransformRows = rows.some((value) => value !== 0)
       ? rows
       : null;
@@ -763,8 +783,65 @@ export class StandardMaterial extends Material {
   }
 
   set metalRoughnessMap(value: MaterialTexture | null) {
+    if (this.#roughnessMap || this.#metalnessMap)
+      this.setMetalRoughnessMaps(null, null);
+    else this.markDirty();
     this.#metalRoughnessMap = value;
+  }
+
+  /** Original source for an independently authored roughness or metalness texture. */
+  get roughnessMap(): MaterialTexture | null {
+    return this.#roughnessMap;
+  }
+  set roughnessMap(value: MaterialTexture | null) {
+    this.setMetalRoughnessMaps(value, this.#metalnessMap);
+  }
+  get metalnessMap(): MaterialTexture | null {
+    return this.#metalnessMap;
+  }
+  set metalnessMap(value: MaterialTexture | null) {
+    this.setMetalRoughnessMaps(this.#roughnessMap, value);
+  }
+
+  /** Updates the two source bindings together. A missing map leaves its scalar factor intact. */
+  setMetalRoughnessMaps(
+    roughness: MaterialTexture | null,
+    metalness: MaterialTexture | null,
+  ): void {
+    if (
+      (roughness || metalness) &&
+      roughness === this.#roughnessMap &&
+      metalness === this.#metalnessMap
+    )
+      return;
+    const packed =
+      roughness && metalness && roughness !== metalness
+        ? new FactorMap(
+            roughness,
+            metalness,
+            this.id + "-factors-" + this.#factorRevision++,
+          )
+        : null;
+    this.#factorMap?.dispose();
+    this.#factorMap = packed;
+    this.#roughnessMap = roughness;
+    this.#metalnessMap = metalness;
+    this.#metalRoughnessMap = packed ?? roughness ?? metalness;
+    const mask = Number(!!roughness) + 2 * Number(!!metalness);
+    if (mask || this.#textureTransformRows) {
+      const rows =
+        this.#textureTransformRows ??
+        new Float32Array(STANDARD_TEXTURE_SLOTS.length * 8);
+      // The final W lane belongs to the second row of the metalness transform.
+      rows[STANDARD_TEXTURE_SLOTS.indexOf("metalnessMap") * 8 + 7] = mask;
+      this.#textureTransformRows = rows.some(Boolean) ? rows : null;
+    }
     this.markDirty();
+  }
+
+  override dispose(): void {
+    this.#factorMap?.dispose();
+    super.dispose();
   }
 
   /**

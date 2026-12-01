@@ -8,6 +8,7 @@ import {
   NodeMaterialBuilder,
   ShaderFunction,
   ShaderGraphBuilder,
+  SHADER_POSITIONAL_LIGHT_SLOTS,
   type MaterialTexture,
 } from "../src/index.js";
 
@@ -358,4 +359,119 @@ it("validates typed light-shadow inputs and keeps the classic default graph unch
   expect(() => invalid.build()).toThrow(/slot must be a float/);
   normal.dispose();
   scoped.dispose();
+});
+
+it("replaces the direct, indirect and finishing responses without retaining unused classic inputs", () => {
+  const stages: string[] = [];
+  const material = createClassicLightingMaterial(
+    { model: "phong", specularMap: {} as MaterialTexture },
+    (g) => ({
+      lightingModel: {
+        direct(_surface, _direction, incident) {
+          stages.push("direct");
+          return incident;
+        },
+        indirect(_surface, irradiance) {
+          stages.push("indirect");
+          return irradiance;
+        },
+        finish(_surface, outgoing) {
+          stages.push("finish");
+          return outgoing.multiply(g.uniform("exposure", "float"));
+        },
+      },
+      uniforms: { exposure: 0.5 },
+    }),
+  );
+  expect(stages).toEqual([
+    ...Array<string>(12).fill("direct"),
+    "indirect",
+    "finish",
+  ]);
+  expect(material.getUniform("exposure")[0]).toBe(0.5);
+  expect(material.reflection.textures).toEqual([]);
+  expect(material.reflection.uniforms.map((value) => value.name)).not.toContain(
+    "color",
+  );
+  material.dispose();
+  const noFinish = createClassicLightingMaterial({ model: "toon" }, () => ({
+    lightingModel: {
+      direct: (s) => s.color,
+      indirect: (_s, irradiance) => irradiance,
+    },
+  }));
+  expect(noFinish.getUniform("color")).toEqual(new Float32Array([1, 1, 1]));
+  noFinish.dispose();
+  const texel = {} as MaterialTexture;
+  const mapped = createClassicLightingMaterial(
+    { model: "lambert", map: texel },
+    (g) => ({
+      lightingModel: {
+        direct: (s, _direction, incident) => s.color.multiply(incident),
+        indirect: (_s, irradiance) =>
+          irradiance
+            .multiply(g.uniform("unseeded", "float"))
+            .multiply(g.sampler("optionalMap").swizzle("xyz")),
+      },
+    }),
+  );
+  expect(mapped.getTexture("map")).toBe(texel);
+  expect(mapped.getTexture("optionalMap")).toBeNull();
+  expect(mapped.getUniform("unseeded")[0]).toBe(0);
+  mapped.dispose();
+  for (const fail of ["direct", "indirect", "finish", "foreign", "resource"]) {
+    expect(() =>
+      createClassicLightingMaterial({ model: "lambert" }, (g) => ({
+        lightingModel: {
+          direct(s) {
+            return fail === "direct" ? g.constant(1) : s.color;
+          },
+          indirect(s) {
+            return fail === "indirect" ? g.uv() : s.color;
+          },
+          finish(_s, c) {
+            if (fail === "foreign")
+              return new NodeMaterialBuilder().vec3(0, 0, 0);
+            return fail === "finish" ? g.constant(1) : c;
+          },
+        },
+        uniforms: fail === "resource" ? { undeclared: 1 } : undefined,
+      })),
+    ).toThrow(/linear RGB|different builder|no uniform/);
+  }
+});
+
+it("exposes a rectangular emitter's world frame and validates its authored response", () => {
+  let areaFrames = 0;
+  const model = (fail = false) =>
+    createClassicLightingMaterial({ model: "lambert" }, (g) => ({
+      lightingModel: {
+        direct: (s, _direction, incident) => s.color.multiply(incident),
+        indirect: (_s, irradiance) => irradiance,
+        directRectArea(s, light) {
+          areaFrames++;
+          if (fail) return g.constant(1);
+          const geometry = light.halfWidth
+            .cross(light.halfHeight)
+            .dot(light.position.subtract(s.position));
+          return light.radiance
+            .multiply(geometry)
+            .multiply(g.uniform("areaGain", "float"));
+        },
+      },
+      uniforms: { areaGain: 2 },
+    }));
+  const material = model();
+  expect(areaFrames).toBe(SHADER_POSITIONAL_LIGHT_SLOTS);
+  expect(material.getUniform("areaGain")[0]).toBe(2);
+  expect(material.reflection.lights).toEqual(
+    expect.arrayContaining([
+      "punctualColor",
+      "punctualPosition",
+      "punctualDirection",
+      "punctualParams",
+    ]),
+  );
+  expect(() => model(true)).toThrow(/linear RGB/);
+  material.dispose();
 });

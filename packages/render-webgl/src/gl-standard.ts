@@ -170,7 +170,7 @@ void main() {
 `;
 
 const woodEyeScratch = new Float32Array(3);
-const IDENTITY_UV_ROWS = new Float32Array(160);
+const IDENTITY_UV_ROWS = new Float32Array(168);
 
 /**
  * The fragment stage: §59's metallic-roughness BRDF under §68's one directional
@@ -237,7 +237,7 @@ uniform sampler2D normalMap;
 uniform bool useNormalMap;
 uniform sampler2D occlusionMap;
 uniform bool useOcclusionMap;
-uniform vec4 textureUvRows[40];
+uniform vec4 textureUvRows[42];
 uniform mat4 viewProjection;
 uniform mat4 model;
 uniform vec4 transmissionParams;
@@ -550,8 +550,10 @@ void main() {
     float rough = roughness;
     if (useMetalRoughnessMap && surfaceMode() == 0) {
       vec4 mr = texture(metalRoughnessMap, slotUv(vUv, 1));
-      metal *= mr.b;
-      rough *= mr.g;
+      int split = int(textureUvRows[41].w);
+      if (split != 2) rough *= mr.g;
+      if (split == 0) metal *= mr.b;
+      else if ((split & 2) != 0) metal *= texture(metalRoughnessMap,slotUv(vUv,20)).b;
     }
 
     vec3 emit = emissive;
@@ -812,6 +814,7 @@ export class StandardProgram implements Disposable {
   readonly woodReady = Boolean(woodShaders);
   #uvLocation: GlUniformLocation | null = null;
   #uvRows: Float32Array | null = null;
+  #legacyUvRows?: Float32Array;
   #uvVersion = -1;
 
   readonly #gl: WebglContext;
@@ -1843,7 +1846,13 @@ export class StandardProgram implements Disposable {
       "textureUvRows[0]",
       "standard",
     );
-    this.#gl.uniform4fv(this.#uvLocation, rows ?? IDENTITY_UV_ROWS);
+    let upload = rows ?? IDENTITY_UV_ROWS;
+    if (rows && rows.length < IDENTITY_UV_ROWS.length) {
+      upload = this.#legacyUvRows ??= new Float32Array(IDENTITY_UV_ROWS.length);
+      upload.fill(0);
+      upload.set(rows);
+    }
+    this.#gl.uniform4fv(this.#uvLocation, upload);
     this.#uvRows = rows;
     this.#uvVersion = version;
   }

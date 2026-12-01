@@ -1,3 +1,4 @@
+import { filters, wraps } from "./three-texture-sampling.js";
 import { type AssetLoader, jsonLoader } from "@fourjs/assets";
 import type { MaterialTexture } from "@fourjs/materials";
 import { packThreeCubeFaces } from "./three-cube-faces.js";
@@ -157,15 +158,6 @@ function readImage(
     type: half ? 1016 : 1009,
   };
 }
-const wraps = ["repeat", "clamp-to-edge", "mirrored-repeat"] as const;
-const filters = [
-  "nearest",
-  "nearest-mipmap-nearest",
-  "nearest-mipmap-linear",
-  "linear",
-  "linear-mipmap-nearest",
-  "linear-mipmap-linear",
-] as const;
 function storage(image: ImagePixels, doc: RecordData) {
   const format = doc.format ?? 1023;
   const channels =

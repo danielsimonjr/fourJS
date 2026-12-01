@@ -283,6 +283,42 @@ export function registerTextureUploadTest(): void {
     );
     expect(result).toEqual({ range: "75", texel: true });
   });
+  test("independent Three roughness and metalness maps preserve live channels, factors and per-map UVs", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "independent-factor-maps-page.mjs",
+      "[data-independent-factors='ready']",
+    );
+    const frames = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            independentFactorMaps(gpu: boolean): Promise<
+              {
+                mode: string;
+                revision: number;
+                native: number[];
+                lit: number[];
+                controlLit: number[];
+                original: number[];
+                expected: number[];
+              }[]
+            >;
+          }
+        ).independentFactorMaps(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(frames).toHaveLength(6);
+    for (const f of frames) {
+      expect(f.native, f.mode + " native " + f.revision).toEqual(f.expected);
+      expect(f.original, f.mode + " r187 " + f.revision).toEqual(f.expected);
+      expect(f.lit, f.mode + " physical " + f.revision).toEqual(f.controlLit);
+      expect(f.lit[0]).toBeGreaterThan(0);
+    }
+    expect(frames[0].lit).not.toEqual(frames[1].lit);
+  });
   test("renders a packaged MaterialX image and compares vector graphs with r187", async ({
     page,
   }, info) => {
@@ -307,6 +343,8 @@ export function registerTextureUploadTest(): void {
     for (const [source, values] of Object.entries(result.packed)) {
       expect(values, source).toEqual([32, 144, 0, 255, 96, 24, 0, 255]);
     }
+    for (const [engine, pixels] of Object.entries(result.separate))
+      expect(pixels, engine).toEqual([24, 144, 0, 255, 76, 24, 0, 255]);
     const analytic = [214, 61, 169, 255, 66, 184, 220, 255];
     for (const [engine, values] of Object.entries(result.sampled)) {
       expect(values, engine).toHaveLength(analytic.length);

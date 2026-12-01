@@ -118,6 +118,37 @@ describe("standardShaderSource surface variants", () => {
     ).toContain("surfaceSampler");
   });
 
+  it.each([
+    {
+      secondaryUv: false,
+      normal: false,
+      sampler: "mrSampler",
+      coord: "input.uv",
+    },
+    {
+      secondaryUv: true,
+      normal: true,
+      sampler: "surfaceSampler",
+      coord: "select(input.uv,input.uv1,draw.uvRows[13].w==1.0)",
+    },
+  ])(
+    "generates the independent metalness read for $sampler using its own UV selection",
+    ({ secondaryUv, normal, sampler, coord }) => {
+      const source = standardShaderSource(true, false, false, true, {
+        ...NO_SURFACE_MAPS,
+        uvTransform: true,
+        secondaryUv,
+        normal,
+      });
+      expect(source).toContain("let coord = " + coord + ";");
+      expect(source).toContain(
+        "textureSample(mrTexture, " + sampler + ", adjusted).b",
+      );
+      expect(source).toContain("if (split != 2u) { roughness *= mr.g; }");
+      expect(source).toContain("if (split == 0u) { metalness *= mr.b; }");
+    },
+  );
+
   it("applies GL's normal map math", () => {
     const src = standardShaderSource(true, false, false, false, {
       ...NO_SURFACE_MAPS,

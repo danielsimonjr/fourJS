@@ -207,6 +207,8 @@ export interface DirectionalShadowSource {
  * the structural half of `@fourjs/scene`'s `PunctualLightShadow`.
  */
 export interface PunctualShadowSource {
+  /** World-space up direction of an authored spot shadow camera. */
+  readonly cameraUp?: Vector3;
   /** Edge of each square map (per cube face) in texels. */
   readonly mapSize: number;
   /** Depth bias as a fraction of the linear `far − near` range. */
@@ -1551,7 +1553,7 @@ export function writeSpotLightProjection(
     | "projectorMap"
     | "outerConeAngle"
   >,
-  shadow: Pick<PunctualShadowSource, "near" | "far">,
+  shadow: Pick<PunctualShadowSource, "near" | "far" | "cameraUp">,
   px: number,
   py: number,
   pz: number,
@@ -1581,6 +1583,7 @@ export function writeSpotLightProjection(
     shadow.near,
     far,
     aspect,
+    shadow.cameraUp,
   );
   return far;
 }

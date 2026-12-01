@@ -1,3 +1,4 @@
+import { SHADER_POSITIONAL_LIGHT_SLOTS } from "@fourjs/materials";
 import { resetDevWarnings } from "@fourjs/core";
 import { Matrix4, Vector3 } from "@fourjs/math";
 import {
@@ -119,6 +120,7 @@ describe("createSceneLights", () => {
       lights.hemisphereUp.z,
     ]).toEqual([0, 1, 0]);
     expect(lights.punctualCount).toBe(0);
+    expect(SHADER_POSITIONAL_LIGHT_SLOTS).toBe(MAX_PUNCTUAL_LIGHTS);
     expect(lights.punctualPositions).toHaveLength(MAX_LIGHT_SLOTS * 3);
     expect(lights.punctualColors).toHaveLength(MAX_LIGHT_SLOTS * 3);
     expect(lights.punctualDirections).toHaveLength(MAX_LIGHT_SLOTS * 3);

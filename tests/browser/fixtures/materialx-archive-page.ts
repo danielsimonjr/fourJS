@@ -107,6 +107,7 @@ async function probe(gpu: boolean, bytes: number[]) {
       materials: Object.keys(expected.materials),
       pixels,
       sampled,
+      separate: await sampledSwatch(gpu, renderSwatch, "separate"),
       packed,
     };
   } finally {

@@ -1,3 +1,4 @@
+import type { Vector3 } from "@fourjs/math";
 import {
   Group,
   OrthographicCamera,
@@ -35,8 +36,13 @@ export interface ThreeCameraRecord {
 
 /** Encodes Object3D's explicit up so loading is independent of Three's current DEFAULT_UP. */
 export function threeNodeUp(node: Node): [number, number, number] {
-  if (!node.hasCustomUp) return [0, 1, 0];
-  const { x, y, z } = node.up;
+  return threeUpDirection(node.hasCustomUp ? node.up : undefined);
+}
+
+/** Writes the finite world-space up of a scene node or a light's private shadow camera. */
+export function threeUpDirection(up?: Vector3): [number, number, number] {
+  if (!up) return [0, 1, 0];
+  const { x, y, z } = up;
   const values: [number, number, number] = [x, y, z];
   if (!values.every(Number.isFinite))
     throw new RangeError(

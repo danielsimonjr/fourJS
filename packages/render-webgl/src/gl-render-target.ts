@@ -95,6 +95,7 @@ import {
 import type { RenderTarget } from "@fourjs/render";
 import {
   RenderTargetPool,
+  renderTargetByteLength,
   warnDisposedInUse,
   type PassUsageRecord,
 } from "@fourjs/render";
@@ -146,6 +147,8 @@ export type CacheableRenderTarget = RenderTarget;
 
 /** Everything one cached render target needs at bind time. */
 export interface RenderTargetRecord {
+  /** Byte size of the allocated single-sample color image and any multisample color backing. */
+  readonly colorBytes: number;
   /** Multisample draw surface; framebuffer below always holds the resolved image. */
   readonly multisample?: GlMultisampleSurface;
   /** The framebuffer object to bind for drawing. */
@@ -231,6 +234,13 @@ export class RenderTargetCache {
   /** Number of framebuffers currently allocated. Diagnostics and tests (§83, §84). */
   get size(): number {
     return this.#records.size;
+  }
+
+  /** Sum over live records at inspection time; resizing replaces a record on the next acquisition. */
+  get colorBytes(): number {
+    let bytes = 0;
+    for (const record of this.#records.values()) bytes += record.colorBytes;
+    return bytes;
   }
 
   /** Whether {@link RenderTargetCache.dispose} has run. */
@@ -446,6 +456,16 @@ export class RenderTargetCache {
     }
 
     return {
+      colorBytes: renderTargetByteLength(
+        width,
+        height,
+        target.format,
+        false,
+        false,
+        false,
+        false,
+        target.samples,
+      ),
       ...(multisample && { multisample }),
       framebuffer,
       texture,

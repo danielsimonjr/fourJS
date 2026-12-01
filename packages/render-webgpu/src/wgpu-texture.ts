@@ -688,7 +688,7 @@ export class WgpuTextureCache {
       return texture.externalRecord(this.#device) as WgpuTextureRecord | null;
     const existing = this.#records.get(texture.id);
     if (existing !== undefined) {
-      if (existing.version === texture.version) {
+      if (!texture.disposed && existing.version === texture.version) {
         return existing;
       }
       if (
@@ -804,7 +804,12 @@ export class WgpuTextureCache {
   async acquireAsync(
     texture: WgpuCacheableTexture,
   ): Promise<WgpuTextureRecord | null> {
-    if (this.#disposed || texture.disposed) return null;
+    if (this.#disposed) return null;
+    if (texture.disposed) {
+      // Let the same eviction path used by synchronous draws release stale uploads.
+      if (!texture.externalRecord) this.#acquire(texture, true);
+      return null;
+    }
     if (texture.externalRecord) return this.acquire(texture);
     const queue = this.#device.queue;
     if (queue.onSubmittedWorkDone === undefined)

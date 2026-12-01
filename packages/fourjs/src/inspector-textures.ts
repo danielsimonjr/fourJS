@@ -9,6 +9,7 @@ import {
 import {
   Mesh,
   OUTPUT_TRANSFORM_EFFECT,
+  SHADOW_CUBE_FACES,
   RenderTarget,
   ShaderRenderTexture,
   type GraphEffect,
@@ -53,6 +54,7 @@ function supportsPreview(texture: MaterialTexture): boolean {
   const dimension = texture.dimension ?? "2d";
   return (
     dimension === "2d" ||
+    (dimension === "cube" && !integerSampleType(texture.format)) ||
     ((dimension === "array" || dimension === "3d") &&
       !integerSampleType(texture.format) &&
       Number.isSafeInteger(texture.depth) &&
@@ -69,6 +71,13 @@ function createPreviewMaterial(
   if (texture && integerSampleType(texture.format)) {
     const pixel = graph.uv().multiply(graph.uniform("sourceSize", "vec2"));
     sample = graph.integerTexel(texture, pixel);
+  } else if (texture?.dimension === "cube") {
+    const xy = graph.uv().multiply(2).subtract(1);
+    const direction = graph
+      .uniform("forward", "vec3")
+      .add(graph.uniform("right", "vec3").multiply(xy.swizzle("x")))
+      .add(graph.uniform("up", "vec3").multiply(xy.swizzle("y")));
+    sample = graph.sampler("preview", direction, "cube");
   } else if (texture?.dimension === "array" || texture?.dimension === "3d") {
     const coordinate = graph.vec3(graph.uv(), graph.uniform("layer", "float"));
     sample = graph.sampler("preview", coordinate, texture.dimension);
@@ -95,6 +104,8 @@ export class TextureInspector {
   readonly #layerLabel: ParameterElement;
   readonly #layerCaption: ParameterElement;
   readonly #layer: ParameterElement;
+  readonly #face: ParameterElement;
+  readonly #faceLabel: ParameterElement;
   readonly #scene = new Scene();
   readonly #camera = new OrthographicCamera({
     left: -1,
@@ -150,9 +161,29 @@ export class TextureInspector {
     this.#layer.setAttribute("aria-label", "Array layer");
     this.#layer.setAttribute("min", "0");
     this.#layer.setAttribute("step", "1");
+    this.#faceLabel = doc.createElement("label");
+    this.#faceLabel.textContent = "Cube face";
+    this.#faceLabel.hidden = true;
+    this.#face = doc.createElement("select");
+    this.#face.setAttribute("aria-label", "Cube face");
+    for (const [index, name] of [
+      "+X",
+      "−X",
+      "+Y",
+      "−Y",
+      "+Z",
+      "−Z",
+    ].entries()) {
+      const option = doc.createElement("option");
+      option.value = String(index);
+      option.textContent = name;
+      this.#face.append(option);
+    }
     this.#layerLabel.append(this.#layerCaption, this.#layer);
-    this.#root.append(this.#layerLabel);
+    this.#faceLabel.append(this.#face);
+    this.#root.append(this.#faceLabel, this.#layerLabel);
     this.#layer.addEventListener("change", this.#chooseLayer);
+    this.#face.addEventListener("change", this.#chooseLayer);
     host.append(this.#root);
     this.#select.addEventListener("change", this.#choose);
     this.#linear = new RenderTarget({
@@ -192,7 +223,12 @@ export class TextureInspector {
     }
     if (integer)
       material.setUniform("sourceSize", [texture.width, texture.height]);
-    if (dimension === "array" || dimension === "3d") {
+    if (dimension === "cube") {
+      const basis = SHADOW_CUBE_FACES[layer];
+      material.setUniform("forward", basis.forward);
+      material.setUniform("right", basis.right);
+      material.setUniform("up", basis.up);
+    } else if (dimension === "array" || dimension === "3d") {
       const coordinate =
         dimension === "array" ? layer : (layer + 0.5) / texture.depth!;
       material.setUniform("layer", coordinate);
@@ -203,9 +239,16 @@ export class TextureInspector {
 
   #syncLayer(entry?: PreviewEntry) {
     const dimension = entry?.texture.dimension;
-    const layered = dimension === "array" || dimension === "3d";
-    this.#layerLabel.hidden = !layered;
+    const cube = dimension === "cube";
+    const layered = cube || dimension === "array" || dimension === "3d";
+    this.#layerLabel.hidden = !layered || cube;
+    this.#faceLabel.hidden = !cube;
     if (entry && layered) {
+      if (cube) {
+        entry.layer = Math.min(entry.layer, 5);
+        this.#face.value = String(entry.layer);
+        return;
+      }
       const caption = dimension === "array" ? "Array layer" : "Volume slice";
       this.#layer.setAttribute("aria-label", caption);
       this.#layerCaption.textContent = caption;
@@ -216,28 +259,30 @@ export class TextureInspector {
     }
   }
   #chooseLayer = () => {
-    const value = this.#layer.value;
+    const value = this.#faceLabel.hidden ? this.#layer.value : this.#face.value;
     void this.setLayer(value ? Number(value) : NaN).catch(() =>
       this.#syncLayer(
         this.#selected === null ? undefined : this.#entries.get(this.#selected),
       ),
     );
   };
-  /** Selects a zero-based array layer or volume depth slice and refreshes its preview. */
+  /** Selects a zero-based array layer, volume depth slice or cube face and refreshes its preview. */
   setLayer(layer: number): Promise<void> {
     const entry =
       this.#selected === null ? undefined : this.#entries.get(this.#selected);
     if (
       !entry ||
       (entry.texture.dimension !== "array" &&
-        entry.texture.dimension !== "3d") ||
+        entry.texture.dimension !== "3d" &&
+        entry.texture.dimension !== "cube") ||
       !Number.isSafeInteger(layer) ||
       layer < 0 ||
-      layer >= (entry.texture.depth ?? 0)
+      layer >=
+        (entry.texture.dimension === "cube" ? 6 : (entry.texture.depth ?? 0))
     )
       return Promise.reject(
         new RangeError(
-          "Expected a selected array or volume texture and an in-range layer index.",
+          "Expected a selected array, volume or cube texture and an in-range layer index.",
         ),
       );
     entry.layer = layer;
@@ -268,7 +313,7 @@ export class TextureInspector {
       !supportsPreview(texture)
     )
       throw new RangeError(
-        "Texture inspector requires a named live 2D texture, non-integer array or non-integer volume.",
+        "Texture inspector requires a named live 2D texture or a non-integer array, volume or cube texture.",
       );
     this.#register(name, texture);
   }
@@ -475,6 +520,7 @@ export class TextureInspector {
     this.#entries.clear();
     this.#select.removeEventListener("change", this.#choose);
     this.#layer.removeEventListener("change", this.#chooseLayer);
+    this.#face.removeEventListener("change", this.#chooseLayer);
     this.#display?.dispose();
     this.#root.remove();
     const release = () => {

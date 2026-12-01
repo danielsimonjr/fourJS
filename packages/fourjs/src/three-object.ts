@@ -546,6 +546,10 @@ export function parseThreeObject(
         default:
           node = threeObjectOptics(d, nodes, textureResources.resolveTexture);
       }
+      // Synthetic containers and Object3D inherit the enclosing order. Three Group starts a new scope even at zero.
+      if (node instanceof Group)
+        node.groupRenderOrder =
+          d.type === "Group" ? finite(d.renderOrder ?? 0) : undefined;
       restoreNodeId(node, key);
       nodes.set(key, node);
       if (parent) parent.add(node);

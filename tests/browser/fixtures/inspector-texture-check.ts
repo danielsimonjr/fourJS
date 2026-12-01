@@ -1,7 +1,111 @@
 import { fileURLToPath } from "node:url";
 import { build } from "vite";
 import { test, expect } from "@playwright/test";
+import { loadProbe } from "./cube-background-check.js";
 export function registerTextureInspectorTest() {
+  test("renderer memory inspector follows allocated, reused and released GPU resources like r187", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "inspector-backend-memory-page.mjs",
+      "[data-backend-memory='ready']",
+    );
+    type Snapshot = {
+      geometries: number;
+      textures: number;
+      renderTargets: number;
+      targetColorBytes: number;
+    };
+    type Result = {
+      beforeInit: Snapshot;
+      disposed: Snapshot;
+      floatTargets: boolean;
+      rows: {
+        label: string;
+        native: Snapshot;
+        dom: string[][];
+        ref: {
+          geometries: number;
+          textures: number;
+          targets: number;
+          textureBytes: number;
+        };
+      }[];
+      nativePixel: number[];
+      threePixel: number[];
+      nativeMsPixel: number[];
+      threeMsPixel: number[];
+      preparedAfterDisposal: boolean;
+    };
+    const result = await page.evaluate(
+      async (gpu) =>
+        (
+          window as unknown as { backendMemory(gpu: boolean): Promise<Result> }
+        ).backendMemory(gpu),
+      info.project.name === "webgpu",
+    );
+    const zero = {
+      geometries: 0,
+      textures: 0,
+      renderTargets: 0,
+      targetColorBytes: 0,
+    };
+    expect(result.beforeInit).toEqual(zero);
+    expect(result.disposed).toEqual(zero);
+    expect(result.preparedAfterDisposal).toBe(false);
+    for (const pixel of [
+      result.nativePixel,
+      result.threePixel,
+      result.nativeMsPixel,
+      result.threeMsPixel,
+    ])
+      expect(pixel).toEqual([255, 0, 0, 255]);
+    // Native geometry, sampled texture, target, and color-byte counts; r187 texture count and bytes.
+    const expected = [
+      ["described", 0, 0, 0, 0, 0, 0],
+      ["upload", 0, 1, 0, 0, 1, 32],
+      ["reuse texture", 0, 1, 0, 0, 1, 32],
+      ["dispose description", 0, 1, 0, 0, 0, 0],
+      ["release texture", 0, 0, 0, 0, 0, 0],
+      ["allocate target", 0, 0, 1, 32, 1, 32],
+      ["allocate geometry", 1, 0, 1, 32, 1, 32],
+      ["shared geometry", 1, 0, 1, 32, 1, 32],
+      ["resize target", 1, 0, 1, 128, 1, 128],
+      ["release target", 1, 0, 0, 0, 0, 0],
+      ["multisample target", 1, 0, 1, 160, 1, 32],
+      ...(result.floatTargets
+        ? [["additional half-float target", 1, 0, 2, 224, 2, 96] as const]
+        : []),
+    ] as const;
+    expect(result.rows).toEqual(
+      expected.map(
+        ([
+          label,
+          geometries,
+          textures,
+          renderTargets,
+          targetColorBytes,
+          refTextures,
+          textureBytes,
+        ]) => ({
+          label,
+          native: { geometries, textures, renderTargets, targetColorBytes },
+          dom: [
+            [String(geometries), "—"],
+            [String(textures), "—"],
+            [String(renderTargets), targetColorBytes + " Bytes"],
+          ],
+          ref: {
+            geometries,
+            textures: refTextures,
+            targets: renderTargets,
+            textureBytes,
+          },
+        }),
+      ),
+    );
+  });
   test("texture inspector previews match the r187 Viewer quad and update from live render targets", async ({
     page,
   }, testInfo) => {
@@ -125,27 +229,29 @@ export function registerTextureInspectorTest() {
       ).toBeLessThanOrEqual(2);
     }
     type Frame = { format: string; actual: number[]; expected: number[] };
-    const { integers, layers, expressions, volumes } = await page.evaluate(() =>
-      (
-        window as unknown as {
-          textureInspection: {
-            inspectorDataFrames(): Promise<{
-              integers: Frame[];
-              expressions: {
-                name: string;
-                actual: number[];
-                expected: number[];
-                owner: number[];
-                ownerExpected: number[];
-                unchanged: boolean;
-              }[];
-              layers: (Frame & { step: string })[];
-              volumes: (Frame & { step: string })[];
-            }>;
-          };
-        }
-      ).textureInspection.inspectorDataFrames(),
-    );
+    const { integers, layers, expressions, volumes, faces } =
+      await page.evaluate(() =>
+        (
+          window as unknown as {
+            textureInspection: {
+              inspectorDataFrames(): Promise<{
+                integers: Frame[];
+                expressions: {
+                  name: string;
+                  actual: number[];
+                  expected: number[];
+                  owner: number[];
+                  ownerExpected: number[];
+                  unchanged: boolean;
+                }[];
+                layers: (Frame & { step: string })[];
+                volumes: (Frame & { step: string })[];
+                faces: { face: number; actual: number[]; expected: number[] }[];
+              }>;
+            };
+          }
+        ).textureInspection.inspectorDataFrames(),
+      );
     const colors = [
       [0, 255, 0, 255],
       [255, 0, 255, 255],
@@ -232,6 +338,26 @@ export function registerTextureInspectorTest() {
           2,
         );
     }
+    expect(faces.map((row) => row.face)).toEqual([0, 1, 2, 3, 4, 5]);
+    const faceColors = new Set<string>();
+    for (const { actual, expected } of faces) {
+      expect(actual).toHaveLength(16 * 16 * 4);
+      expect(expected).toHaveLength(actual.length);
+      expect(
+        Math.max(...actual.map((v, i) => Math.abs(v - expected[i]))),
+      ).toBeLessThanOrEqual(2);
+      const quadrants = [
+        [4, 4],
+        [12, 4],
+        [4, 12],
+        [12, 12],
+      ].map(([x, y]) =>
+        actual.slice((16 * y + x) * 4, (16 * y + x) * 4 + 4).join(","),
+      );
+      expect(new Set(quadrants).size).toBe(4);
+      faceColors.add(quadrants[0]);
+    }
+    expect(faceColors.size).toBe(6);
     expect(expressions.map(({ name }) => name)).toEqual([
       "Signal / Raw",
       "Signal / Raw",

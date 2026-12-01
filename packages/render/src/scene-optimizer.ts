@@ -1,7 +1,7 @@
 import { BufferGeometry, geometryPrimitiveRange } from "@fourjs/geometry";
 import { UnlitMaterial, type Material } from "@fourjs/materials";
 import { Matrix4 } from "@fourjs/math";
-import { LOD, resolveWorldTransform, type Node } from "@fourjs/scene";
+import { Group, LOD, resolveWorldTransform, type Node } from "@fourjs/scene";
 import { BatchedMesh } from "./batched-mesh.js";
 import { ClippingGroup } from "./clipping-group.js";
 import { Mesh } from "./mesh.js";
@@ -211,7 +211,9 @@ export class SceneOptimizer {
     if (this.#batches.length) return this.scene;
     const runs: Span[][] = [];
     let last: Span[] | undefined;
-    const visit = (node: Node) => {
+    let lastGroup: Group | null = null;
+    const visit = (node: Node, group: Group | null) => {
+      if (node instanceof Group) group = node;
       if (!node.visible || !node.enabled) return;
       if (node.clip || node instanceof LOD || node instanceof ClippingGroup) {
         last = undefined;
@@ -222,13 +224,16 @@ export class SceneOptimizer {
         if (!draws) last = undefined;
         else
           for (const span of draws) {
-            if (!last || !compatible(last[0], span)) runs.push((last = []));
+            // An order edit on either group must still move its own draws after batching.
+            if (!last || lastGroup !== group || !compatible(last[0], span))
+              runs.push((last = []));
+            lastGroup = group;
             last.push(span);
           }
       }
-      for (const child of node.children) visit(child);
+      for (const child of node.children) visit(child, group);
     };
-    visit(this.scene);
+    visit(this.scene, null);
     const merged = new Set<Source>();
     for (const run of runs)
       if (run.length > 1) for (const s of run) merged.add(s.mesh);

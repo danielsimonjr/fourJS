@@ -135,19 +135,20 @@ it("rejects unsupported sources and invalid preview sizes", async () => {
     t = tex();
   const disposed = tex();
   disposed.dispose();
-  const unsupported = [
-    new Texture({
+  expect(() => inspect.add("bad", disposed)).toThrow();
+  expect(() =>
+    inspect.add("Integer volume", {
+      id: "unsigned-volume",
+      version: 1,
       width: 1,
       height: 1,
-      dimension: "cube",
-      data: new Uint8Array(24),
+      depth: 2,
+      disposed: false,
+      dimension: "3d",
+      format: "r32uint",
+      data: null,
     }),
-    disposed,
-  ];
-  for (const input of unsupported) {
-    expect(() => inspect.add("bad", input)).toThrow();
-    input.dispose();
-  }
+  ).toThrow();
   expect(() => inspect.add("", t)).toThrow();
   inspect.dispose();
   expect(() => inspect.add("late", t)).toThrow();
@@ -353,7 +354,7 @@ it("selects array layers, remembers each entry and clamps its layer after a resi
   });
   const color = tex();
   const label = host.children[0].children.at(-1)!;
-  const input = label.children.at(-1)!;
+  const input = label.children[1];
   const active = () =>
     (renderer.render.mock.lastCall![0].children[0] as Mesh<NodeMaterial>)
       .material;
@@ -476,5 +477,54 @@ it("releases replaced expression previews after readback and preserves their own
   } finally {
     inspect.dispose();
     source.dispose();
+  }
+});
+
+it("selects a world-axis cube face and restores it when returning to the texture", async () => {
+  const host = new Element(),
+    renderer = gpu(),
+    view = new TextureInspector(host, renderer, 1, 2);
+  const cube = new Texture({
+      dimension: "cube",
+      width: 1,
+      height: 1,
+      data: new Uint8Array(24),
+    }),
+    plain = tex();
+  const label = host.children[0].children.find(
+    (element) => element.textContent === "Cube face",
+  )!;
+  const select = label.children[0];
+  try {
+    view.add("Faces", cube);
+    view.add("Plain", plain);
+    await view.refresh();
+    expect(label.hidden).toBe(false);
+    expect(select.children.map((option) => option.textContent)).toEqual([
+      "+X",
+      "−X",
+      "+Y",
+      "−Y",
+      "+Z",
+      "−Z",
+    ]);
+    select.value = "4";
+    select.dispatchEvent(new Event("change"));
+    await view.refresh();
+    const mat = (
+      renderer.render.mock.lastCall![0].children[0] as Mesh<NodeMaterial>
+    ).material;
+    expect([...mat.getUniform("forward")]).toEqual([0, 0, 1]);
+    const right = mat.getUniform("right");
+    expect(right[0]).toBe(-1);
+    await expect(view.setLayer(6)).rejects.toThrow(/in-range/);
+    await view.select("Plain");
+    expect(label.hidden).toBe(true);
+    await view.select("Faces");
+    expect(select.value).toBe("4");
+  } finally {
+    view.dispose();
+    cube.dispose();
+    plain.dispose();
   }
 });

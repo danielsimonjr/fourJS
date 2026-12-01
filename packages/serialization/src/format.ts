@@ -201,6 +201,8 @@ export interface SceneNodeDocument {
   readonly layers?: number;
   /** World-space up direction used for aiming. Absent means (0, 1, 0). */
   readonly up?: Vector3Document;
+  /** Group ordering scope. Null inherits the parent, and a missing value keeps the group default. */
+  readonly groupRenderOrder?: number | null;
   /** Whether this node clips descendants, default false. */
   readonly clip?: boolean;
   /** Picking override, default null. */
@@ -580,6 +582,11 @@ function validateNode(
     const up = validateVector3Document(record.up, `${path}.up`);
     if (up.x !== 0 || up.y !== 1 || up.z !== 0) canonical.up = up;
   }
+  if (record.groupRenderOrder !== undefined)
+    canonical.groupRenderOrder =
+      record.groupRenderOrder === null
+        ? null
+        : asFiniteNumber(record.groupRenderOrder, `${path}.groupRenderOrder`);
   if (record.layers !== undefined) {
     const mask = asFiniteNumber(record.layers, `${path}.layers`);
     if (!Number.isInteger(mask) || mask < -0x80000000 || mask > 0xffffffff)

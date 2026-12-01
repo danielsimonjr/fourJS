@@ -26,6 +26,8 @@ it("keeps caller storage alive through wrapper and cache disposal", async () => 
   expect(wrapper.version).toBe(1);
   const fresh = new TextureCache(gl);
   expect(fresh.acquire(wrapper)).toBeNull();
+  expect(await fresh.acquireAsync(wrapper)).toBeNull();
+  expect(fresh.size).toBe(0);
   expect(fresh.residency(wrapper)).toBe("absent");
   expect(gl.deleteTexture).not.toHaveBeenCalled();
 });

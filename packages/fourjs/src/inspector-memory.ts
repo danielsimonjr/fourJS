@@ -1,6 +1,8 @@
 import { geometryMemoryBytes, liveGeometryCount } from "@fourjs/geometry";
 import { liveMaterialCount } from "@fourjs/materials";
 import {
+  type Renderer,
+  type RendererResourceAllocations,
   liveTextureCount,
   liveRenderTargetCount,
   renderTargetMemoryBytes,
@@ -19,6 +21,7 @@ export interface InspectorMemorySample {
   targetBytes: number;
   materials: number;
   totalBytes: number;
+  renderer?: RendererResourceAllocations;
 }
 
 /** An inspector for resource counts, byte totals and the most recent 512 samples of memory usage. */
@@ -28,7 +31,10 @@ export class MemoryInspector {
   readonly #total: ParameterElement;
   readonly #rows: { count: ParameterElement; size: ParameterElement }[];
   #disposed = false;
-  constructor(host: ParameterElement) {
+  constructor(
+    host: ParameterElement,
+    private readonly renderer?: Renderer,
+  ) {
     const doc = host.ownerDocument;
     this.#root = doc.createElement("section");
     this.#root.setAttribute("aria-label", "Resource memory");
@@ -45,19 +51,24 @@ export class MemoryInspector {
       header.append(th);
     }
     table.append(header);
-    this.#rows = ["Geometries", "Textures", "Render targets", "Materials"].map(
-      (title) => {
-        const row = doc.createElement("tr"),
-          label = doc.createElement("th"),
-          count = doc.createElement("td"),
-          size = doc.createElement("td");
-        label.textContent = title;
-        label.setAttribute("scope", "row");
-        row.append(label, count, size);
-        table.append(row);
-        return { count, size };
-      },
-    );
+    const names = ["Geometries", "Textures", "Render targets", "Materials"];
+    if (renderer?.getResourceAllocations)
+      names.push(
+        "Renderer geometries",
+        "Renderer sampled textures",
+        "Renderer targets (color attachments)",
+      );
+    this.#rows = names.map((title) => {
+      const row = doc.createElement("tr"),
+        label = doc.createElement("th"),
+        count = doc.createElement("td"),
+        size = doc.createElement("td");
+      label.textContent = title;
+      label.setAttribute("scope", "row");
+      row.append(label, count, size);
+      table.append(row);
+      return { count, size };
+    });
     this.#root.append(this.#graph.canvas, this.#total, table);
     host.append(this.#root);
   }
@@ -73,6 +84,7 @@ export class MemoryInspector {
     const geometryBytes = geometryMemoryBytes(),
       textureAndTargetBytes = textureMemoryBytes(),
       targetBytes = renderTargetMemoryBytes();
+    const allocations = this.renderer?.getResourceAllocations?.();
     const sample = {
       geometries: liveGeometryCount(),
       geometryBytes,
@@ -82,6 +94,7 @@ export class MemoryInspector {
       targetBytes,
       materials: liveMaterialCount(),
       totalBytes: geometryBytes + textureAndTargetBytes,
+      ...(allocations && { renderer: allocations }),
     };
     const counts = [
       sample.geometries,
@@ -90,6 +103,14 @@ export class MemoryInspector {
       sample.materials,
     ];
     const sizes = [geometryBytes, sample.textureBytes, targetBytes, null];
+    if (allocations) {
+      counts.push(
+        allocations.geometries,
+        allocations.textures,
+        allocations.renderTargets,
+      );
+      sizes.push(null, null, allocations.targetColorBytes);
+    }
     this.#rows.forEach(({ count, size }, i) => {
       count.textContent = String(counts[i]);
       size.textContent = sizes[i] === null ? "—" : formatBytes(sizes[i]);
