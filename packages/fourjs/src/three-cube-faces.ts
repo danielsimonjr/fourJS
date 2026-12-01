@@ -4,8 +4,12 @@ import { encodeFloat16, type TextureSource } from "@fourjs/render";
 export interface ThreeCubeFace {
   width: number;
   height: number;
-  data?: Uint8Array | Float32Array;
+  data?: Uint8Array | Uint16Array | Float32Array;
   format?: TextureSource["format"];
+}
+
+function isRadiance(data: ThreeCubeFace["data"]) {
+  return data instanceof Float32Array || data instanceof Uint16Array;
 }
 
 /** Packs Three's left-handed cube into native face order. Decoded Radiance rows arrive bottom-first. */
@@ -15,7 +19,7 @@ export function packThreeCubeFaces(
 ): Uint8Array {
   const first = faces[0],
     size = first?.width,
-    hdr = first?.data instanceof Float32Array;
+    hdr = isRadiance(first?.data);
   if (
     faces.length !== 6 ||
     !first?.data ||
@@ -34,7 +38,7 @@ export function packThreeCubeFaces(
         face.height !== size ||
         face.format !== first.format ||
         !face.data ||
-        face.data instanceof Float32Array !== hdr ||
+        isRadiance(face.data) !== hdr ||
         face.data.length !== first.data!.length,
     )
   )
@@ -50,9 +54,10 @@ export function packThreeCubeFaces(
         const from = ((hdr ? size - 1 - y : y) * size + size - 1 - x) * stride,
           to = ((face * size + y) * size + x) * stride;
         for (let c = 0; c < stride; c++)
-          data[to + c] = hdr
-            ? encodeFloat16(Math.min(src[from + c], 65504))
-            : src[from + c];
+          data[to + c] =
+            src instanceof Float32Array
+              ? encodeFloat16(Math.min(src[from + c], 65504))
+              : src[from + c];
       }
   }
   return new Uint8Array(data.buffer);
