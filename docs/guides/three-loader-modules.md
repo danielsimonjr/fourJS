@@ -187,3 +187,8 @@ Pass an array of scene containers to `exportMeshSceneGlb` or
 `exportMeshSceneGltf` to write each container's children as a distinct glTF
 scene. Scene order and empty scenes are preserved, and all scenes share a
 resource table. Passing one subtree keeps its root as a glTF node.
+
+Scene-array export retains `metadata.gltfExtras` and includes
+`metadata.gltfExtensions` when `includeCustomExtensions` is enabled.
+Set `defaultScene` to the index a viewer should open, or use `null` to
+preserve a document with no declared default.

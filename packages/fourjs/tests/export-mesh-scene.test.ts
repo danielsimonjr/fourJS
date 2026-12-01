@@ -901,3 +901,40 @@ it("matches r187 multi-scene roots and names, with visibility filtering and shar
     vi.unstubAllGlobals();
   }
 });
+
+it("round-trips scene extras, optional extensions and authored default selection in r187", async () => {
+  const { Scene: ThreeScene } = await import("three");
+  const a = new Group(),
+    b = new Group(),
+    ra = new ThreeScene(),
+    rb = new ThreeScene();
+  b.name = rb.name = "night";
+  b.metadata.gltfExtras = { weather: { fog: "dense" } };
+  b.metadata.gltfExtensions = { VENDOR_weather: { intensity: 0.8 } };
+  rb.userData = {
+    weather: { fog: "dense" },
+    gltfExtensions: b.metadata.gltfExtensions,
+  };
+  const reference = (await new GLTFExporter().parseAsync([ra, rb], {
+    includeCustomExtensions: true,
+  })) as { scenes: unknown[]; extensionsUsed: string[] };
+  const options = { defaultScene: 1, includeCustomExtensions: true };
+  const native = JSON.parse(exportMeshSceneGltf([a, b], options));
+  expect(native.scenes).toEqual(reference.scenes);
+  expect(native.extensionsUsed).toEqual(reference.extensionsUsed);
+  const imported = await new GLTFLoader().parseAsync(
+    exportMeshSceneGlb([a, b], options),
+    "",
+  );
+  expect(imported.scene.name).toBe("night");
+  expect(imported.scene.userData).toEqual(rb.userData);
+  const omitted = JSON.parse(
+    exportMeshSceneGltf([a, b], { defaultScene: null }),
+  );
+  expect(omitted.scene).toBeUndefined();
+  expect(omitted.scenes[1].extensions).toBeUndefined();
+  for (const index of [-1, 2, 0.5])
+    expect(() => exportMeshSceneGltf([a, b], { defaultScene: index })).toThrow(
+      /scene index/,
+    );
+});

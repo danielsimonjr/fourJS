@@ -55,6 +55,8 @@ function writeExtensions<T>(
 
 /** Controls whether the geometry export also writes native standard surfaces. */
 export interface MeshSceneGlbOptions {
+  /** Index of the opening scene. Pass null to leave the default scene unspecified. */
+  readonly defaultScene?: number | null;
   /** Include optional extension objects from each node’s gltfExtensions metadata. */
   readonly includeCustomExtensions?: boolean;
   /** Named optional extension writers. Return undefined to omit an extension on a node. */
@@ -275,6 +277,11 @@ export function exportMeshSceneGlb(
   }
   const scenes = sources.map((source) => ({
     name: root instanceof Node ? undefined : source.name,
+    extras: root instanceof Node ? undefined : source.metadata["gltfExtras"],
+    extensions:
+      !(root instanceof Node) && options.includeCustomExtensions
+        ? source.metadata["gltfExtensions"]
+        : undefined,
     nodes: (root instanceof Node ? [root] : source.children)
       .filter((n) => !options.onlyVisible || n.visible)
       .map((n) => append(n, source)),
@@ -474,6 +481,7 @@ export function exportMeshSceneGlb(
       }),
     })),
     options.copyright,
+    options.defaultScene,
   );
   for (const source of sources) options.afterExport?.(source);
   return bytes;
