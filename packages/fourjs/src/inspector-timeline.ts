@@ -204,9 +204,7 @@ export class FrameTimelineInspector {
   observe<T extends object>(
     target: T,
     methods: readonly Extract<keyof T, string>[],
-    renderer: { statistics?: RenderStatistics | null } = target as {
-      statistics?: RenderStatistics | null;
-    },
+    renderer: { statistics?: RenderStatistics | null } = target,
   ): () => void {
     const attach = () =>
       observeInspectorMethods(target, methods, (name, run) =>
