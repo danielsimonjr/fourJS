@@ -82,3 +82,36 @@ it("preserves bitcast result types in reusable functions and refuses width chang
   ] as const)
     expect(() => b.typeOf(b.bitcast(source, type))).toThrow(/equal width/);
 });
+
+it("validates the width and signedness of bitwise operations", () => {
+  const b = new ShaderGraphBuilder("screen");
+  const signed = b.integer("ivec2", [-1, 7]),
+    unsigned = b.integer("uint", 15);
+  const amount = b.integer("uint", 5),
+    mask = b.integer("int", 3);
+  expect(b.typeOf(signed.bitOr(mask).bitNot().bitAnd(mask).bitXor(mask))).toBe(
+    "ivec2",
+  );
+  expect(b.typeOf(signed.shiftLeft(amount).shiftRight(amount))).toBe("ivec2");
+  expect(b.typeOf(unsigned.hash())).toBe("float");
+  expect(() => signed.hash()).toThrow(/uint seed/);
+  const invalid =
+    (make: (graph: ShaderGraphBuilder) => typeof signed) => () => {
+      const graph = new ShaderGraphBuilder("screen");
+      graph.typeOf(make(graph));
+    };
+  expect(
+    invalid((g) => g.integer("int", -1).bitAnd(g.integer("uint", 1))),
+  ).toThrow(/signedness/);
+  expect(
+    invalid((g) => g.integer("int", 1).shiftLeft(g.integer("int", 1))),
+  ).toThrow(/signedness/);
+  expect(
+    invalid((g) =>
+      g.integer("ivec2", [1, 2]).shiftRight(g.integer("uvec3", [3, 2, 1])),
+    ),
+  ).toThrow(/width/);
+  expect(invalid((g) => g.constant(1).bitXor(g.integer("uint", 5)))).toThrow(
+    /integer/,
+  );
+});

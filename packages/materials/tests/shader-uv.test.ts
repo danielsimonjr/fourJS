@@ -4,6 +4,7 @@ import {
   interleavedGradientNoise,
   vogelDiskSample,
   rotateShaderUv,
+  shaderCoordinateRandom,
   rotateShaderPosition,
   spherizeShaderUv,
   spriteSheetShaderUv,
@@ -13,6 +14,7 @@ import {
 
 it("builds default UV and frame inputs and serializes atlas and panorama coordinates", () => {
   const b = new ShaderGraphBuilder("surface");
+  expect(b.typeOf(shaderCoordinateRandom(b.uv()))).toBe("float");
   const atlas = spriteSheetShaderUv(b, [4, 3]);
   const dir = equirectShaderDirection(b);
   b.output.color = b.vec4(atlas, equirectShaderUv(b, dir));
@@ -69,4 +71,46 @@ it("transforms directions with three- and four-dimensional matrices", () => {
   }
   expect(() => normal.transformDirection(1)).toThrow(/mat3 or mat4/);
   expect(() => b.vec2(1, 0).transformDirection(1)).toThrow(/vec3/);
+});
+
+it("restores coordinate overrides after nested builders and errors", () => {
+  const b = new ShaderGraphBuilder("surface");
+  const previous = b.vec2(0.1, 0.2),
+    nested = b.vec2(0.3, 0.4);
+  const sources: number[] = [];
+  b.withDefaultTextureUv(
+    (name) => (name === "first" ? previous : nested),
+    () => {
+      sources.push(b.sampler("first").nodeId);
+      expect(() =>
+        b.withDefaultTextureUv(nested, () => {
+          sources.push(b.sampler("first").nodeId);
+          throw new Error("stop");
+        }),
+      ).toThrow("stop");
+      sources.push(
+        b.sampler("first").nodeId,
+        b.sampler("second").nodeId,
+        b.sampler("first", nested).nodeId,
+      );
+    },
+  );
+  sources.push(b.sampler("first").nodeId);
+  b.output.color = b.sampler("first");
+  const { nodes } = b.graph();
+  expect(
+    sources.map((id) => {
+      const node = nodes[id];
+      return node.kind === "texture" ? node.uv : -1;
+    }),
+  ).toEqual([
+    previous.nodeId,
+    nested.nodeId,
+    previous.nodeId,
+    nested.nodeId,
+    nested.nodeId,
+    b.uv().nodeId,
+  ]);
+  expect(b.sample((uv) => uv).nodeId).toBe(b.uv().nodeId);
+  expect(b.sample((uv) => uv, nested).nodeId).toBe(nested.nodeId);
 });
