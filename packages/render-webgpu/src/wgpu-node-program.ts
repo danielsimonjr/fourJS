@@ -626,6 +626,12 @@ function nodeExpression(
       return "select(-1.0, 1.0, frontFacing)";
     case "time":
       return context.timeExpression;
+    case "arrayElement": {
+      const size = node.elements.length;
+      const args = node.elements.map((id) => `n${id}`).join(", ");
+      const at = `clamp(n${node.index}, 0.0, ${size - 1}.0)`;
+      return `array<${WGSL_TYPES[resultType]}, ${size}>(${args})[u32(${at})]`;
+    }
     case "compose":
       return `${WGSL_TYPES[node.type]}(${node.parts
         .map((part) => `n${String(part)}`)
