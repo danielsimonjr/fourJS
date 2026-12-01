@@ -76,7 +76,8 @@ it("embeds reusable images and material networks with native rows, channels, wra
     roughness: 0.3,
     metalness: 0.6,
     occlusionStrength: 0.2,
-    normalScale: 2,
+    normalScale: 0.5,
+    normalScaleY: 2,
     normalMapFlipY: true,
     alphaCutoff: 0.45,
     clearcoat: 0.8,
@@ -111,7 +112,7 @@ it("embeds reusable images and material networks with native rows, channels, wra
     0, 0, 0, 255, 128, 0, 255, 0, 0, 64,
   ]);
   expect(scanlines(files.get("textures/image2.png")!)).toEqual([
-    0, 255, 255, 128, 255,
+    0, 159, 255, 128, 255,
   ]);
   const text = new TextDecoder().decode(files.get("scene.usda"));
   expect(text.match(/def Material "Material"/g)).toHaveLength(2);

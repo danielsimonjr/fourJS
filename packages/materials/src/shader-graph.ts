@@ -974,6 +974,19 @@ export function analyzeShaderGraph(graph: ShaderGraph): ShaderGraphAnalysis {
   return analyzeGraph(graph, true);
 }
 
+/** Direct uses of each graph node in the emitted vertex and fragment stages, indexed by node ID. */
+export function shaderNodeUseCounts(graph: ShaderGraph): {
+  readonly vertex: readonly number[];
+  readonly fragment: readonly number[];
+} {
+  const counts: { vertex: number[]; fragment: number[] } = {
+    vertex: [],
+    fragment: [],
+  };
+  analyzeGraph(graph, true, counts);
+  return counts;
+}
+
 /**
  * Returns the value type of node `nodeId` in `nodes`. The check uses the normal
  * graph rules but needs no `vec4` output, so an authoring tool can type a part
@@ -993,6 +1006,7 @@ export function analyzeShaderNodeType(
 function analyzeGraph(
   graph: ShaderGraph,
   requireColor: boolean,
+  counts?: { vertex: number[]; fragment: number[] },
 ): ShaderGraphAnalysis {
   const nodes = graph.nodes;
   if (
@@ -1494,7 +1508,11 @@ function analyzeGraph(
         const [a, b, c] = node.inputs.map((input) => types[input]);
         switch (node.op) {
           case "choose":
-            if (a !== "float" || b !== c || !isScalarOrVector(b))
+            if (
+              a !== "float" ||
+              b !== c ||
+              (!isScalarOrVector(b) && !isShaderIntegerType(b))
+            )
               refuse(
                 index,
                 "choose requires a scalar condition and matching scalar or vector alternatives",
@@ -1750,7 +1768,13 @@ function analyzeGraph(
       "clipDistances require a surface graph and at most eight planes",
     );
   const varyings = new Set<ShaderNodeId>();
-  const colorReachable = markReachable(nodes, colorRoots, defines, varyings);
+  const colorReachable = markReachable(
+    nodes,
+    colorRoots,
+    defines,
+    varyings,
+    counts?.fragment,
+  );
   const varyingSources = [...varyings].sort((a, b) => a - b);
   const vertexRoots = [...varyingSources];
   for (const id of distances) {
@@ -1763,7 +1787,13 @@ function analyzeGraph(
     vertexRoots.push(id);
   }
   if (offset !== undefined) vertexRoots.push(offset);
-  const offsetReachable = markReachable(nodes, vertexRoots, defines);
+  const offsetReachable = markReachable(
+    nodes,
+    vertexRoots,
+    defines,
+    undefined,
+    counts?.vertex,
+  );
 
   const vertexOutputs = distances.length
     ? `vertex outputs including clipDistances`
@@ -1935,9 +1965,18 @@ function markReachable(
   roots: readonly ShaderNodeId[],
   defines: Readonly<Record<string, boolean>> | undefined,
   varyings?: Set<ShaderNodeId>,
+  counts?: number[],
 ): boolean[] {
   const reachable = nodes.map(() => false);
-  for (const id of roots) reachable[id] = true;
+  if (counts) {
+    counts.length = nodes.length;
+    counts.fill(0);
+  }
+  function mark(id: ShaderNodeId): void {
+    reachable[id] = true;
+    if (counts) counts[id]++;
+  }
+  for (const id of roots) mark(id);
   for (let index = Math.max(-1, ...roots); index >= 0; index -= 1) {
     if (!reachable[index]) {
       continue;
@@ -1949,12 +1988,10 @@ function markReachable(
       continue;
     }
     if (node.kind === "select") {
-      reachable[resolveShaderSelect(node, defines)] = true;
+      mark(resolveShaderSelect(node, defines));
       continue;
     }
-    forEachShaderNodeReference(node, (id) => {
-      reachable[id] = true;
-    });
+    forEachShaderNodeReference(node, mark);
   }
   return reachable;
 }

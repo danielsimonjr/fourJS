@@ -260,7 +260,7 @@ uniform sampler2D specularColorMap;
 uniform sampler2D clearcoatMap;
 uniform sampler2D clearcoatRoughnessMap;
 uniform sampler2D clearcoatNormalMap;
-uniform float normalScaleOffset;
+uniform vec3 normalScaleOffset;
 uniform float occlusionStrengthOffset;
 uniform float alphaCutoff;
 uniform bool alphaMaskEnabled;
@@ -274,7 +274,7 @@ uniform bool useVertexColors;
 in vec4 vColor;
 uniform float metalness;
 uniform float roughness;
-uniform vec3 clearcoatFactors;
+uniform vec4 clearcoatFactors;
 uniform float dielectricReflectanceOffset;
 uniform vec3 emissive;
 uniform vec3 ambientLight;
@@ -475,11 +475,11 @@ vec2 slotUv(vec4 coordinates, int slot) {
   return uv + vec2(dot(textureUvRows[slot * 2].xyz, inputUv), dot(textureUvRows[slot * 2 + 1].xyz, inputUv));
 }
 
-vec3 mappedNormal(vec3 n,vec3 dx,vec3 dy,vec2 ux,vec2 uy,vec2 normalUv,sampler2D source,float scale,bool flipY){
+vec3 mappedNormal(vec3 n,vec3 dx,vec3 dy,vec2 ux,vec2 uy,vec2 normalUv,sampler2D source,vec2 scale,bool flipY){
   vec4 frame=surfaceTangent(n,(specularMaps & 8192)!=0?vTangent:vec4(0.0),dx,dy,ux,uy);
   if(frame.w==0.0)return n;
   vec3 sampled=textureGrad(source,normalUv,ux,uy).xyz*2.0-1.0;
-  vec3 result=scale*(frame.xyz*sampled.x+cross(n,frame.xyz)*frame.w*(flipY?-1.0:1.0)*sampled.y)+n*sampled.z;
+  vec3 result=frame.xyz*(sampled.x*scale.x)+cross(n,frame.xyz)*frame.w*(flipY?-1.0:1.0)*(sampled.y*scale.y)+n*sampled.z;
   return dot(result,result)>1e-20?normalize(result):n;
 }
 
@@ -616,7 +616,7 @@ void main() {
     vec2 coatUv=slotUv(vUv,9);
     vec2 coatDx=dFdx(coatUv), coatDy=dFdy(coatUv);
     if ((specularMaps & 16) != 0 && normalLength > 0.0) {
-      coatNormal = mappedNormal(coatNormal, dpdx, dpdy, coatDx, coatDy, coatUv, clearcoatNormalMap, 1.0 + clearcoatFactors.z,(specularMaps&4096)!=0);
+      coatNormal = mappedNormal(coatNormal, dpdx, dpdy, coatDx, coatDy, coatUv, clearcoatNormalMap, vec2(1.0) + clearcoatFactors.zw,(specularMaps&4096)!=0);
     }
     if (useNormalMap && normalLength > 0.0) {
       if ((specularMaps & 65536) != 0) {
@@ -625,8 +625,8 @@ void main() {
         float hy = textureGrad(normalMap, normalUv + duvdy, duvdx, duvdy).r - h;
         vec3 r1 = cross(dpdy, n), r2 = cross(n, dpdx);
         float det = dot(dpdx, r1);
-        if (abs(det) > 0.0) n = normalize(abs(det)*n - sign(det)*(1.0+normalScaleOffset)*(hx*r1 + hy*r2));
-      } else n = mappedNormal(n, dpdx, dpdy, duvdx, duvdy, normalUv, normalMap, 1.0 + normalScaleOffset,(specularMaps&2048)!=0);
+        if (abs(det) > 0.0) n = normalize(abs(det)*n - sign(det)*(1.0+normalScaleOffset.x)*(hx*r1 + hy*r2));
+      } else n = mappedNormal(n, dpdx, dpdy, duvdx, duvdy, normalUv, normalMap, vec2(1.0) + normalScaleOffset.xy,(specularMaps&2048)!=0);
     }
     if(scatter.a>0.0 && dot(n,cameraPosition.xyz-vWorldPosition*cameraPosition.w)<0.0) n=-n;
     float occlusion=mix(1.0,auxiliary.r,1.0+occlusionStrengthOffset);
@@ -840,6 +840,7 @@ export class StandardProgram implements Disposable {
   readonly #coatLocation: GlUniformLocation;
   #coat = 0;
   #coatNormalScale = 1;
+  #coatNormalScaleY = 1;
   #coatRoughness = 0;
   readonly #emissiveLocation: GlUniformLocation;
 
@@ -880,6 +881,7 @@ export class StandardProgram implements Disposable {
   readonly #dielectricReflectanceLocation: GlUniformLocation;
   readonly #occlusionStrengthLocation: GlUniformLocation;
   #normalScale = 1;
+  #normalScaleY = 1;
   #occlusionStrength = 1;
   #useNormalMap = false;
   #normalSamplerUploaded = false;
@@ -1219,16 +1221,20 @@ export class StandardProgram implements Disposable {
     clearcoat = 0,
     clearcoatRoughness = 0,
     clearcoatNormalScale = 1,
+    clearcoatNormalScaleY = clearcoatNormalScale,
   ): void {
     if (
       clearcoat !== this.#coat ||
       clearcoatNormalScale !== this.#coatNormalScale ||
+      clearcoatNormalScaleY !== this.#coatNormalScaleY ||
       clearcoatRoughness !== this.#coatRoughness
     ) {
-      vec3Scratch[0] = clearcoat;
-      vec3Scratch[1] = clearcoatRoughness;
-      vec3Scratch[2] = clearcoatNormalScale - 1;
-      this.#gl.uniform3fv(this.#coatLocation, vec3Scratch);
+      colorScratch[0] = clearcoat;
+      colorScratch[1] = clearcoatRoughness;
+      colorScratch[2] = clearcoatNormalScale - 1;
+      colorScratch[3] = clearcoatNormalScaleY - 1;
+      this.#gl.uniform4fv(this.#coatLocation, colorScratch);
+      this.#coatNormalScaleY = clearcoatNormalScaleY;
       this.#coatNormalScale = clearcoatNormalScale;
       this.#coat = clearcoat;
       this.#coatRoughness = clearcoatRoughness;
@@ -1684,7 +1690,11 @@ export class StandardProgram implements Disposable {
       !!(maps & (1 << NORMAL_TEXTURE_UNIT)),
       !!(maps & (1 << OCCLUSION_TEXTURE_UNIT)),
     );
-    program.setMapFactors(material.normalScale, material.occlusionStrength);
+    program.setMapFactors(
+      material.normalScale,
+      material.occlusionStrength,
+      material.normalScaleY,
+    );
     program.setReceivesShadow(receivesShadow);
     program.setModel(model);
     const mode = diffusePass
@@ -1722,6 +1732,7 @@ export class StandardProgram implements Disposable {
       material.clearcoat,
       material.clearcoatRoughness,
       material.clearcoatNormalScale,
+      material.clearcoatNormalScaleY,
     );
   }
 
@@ -1906,9 +1917,20 @@ export class StandardProgram implements Disposable {
   }
 
   /** Offset encoding makes GL's zero-initialized uniforms the glTF defaults. */
-  setMapFactors(normalScale = 1, occlusionStrength = 1): void {
-    if (normalScale !== this.#normalScale) {
-      this.#gl.uniform1f(this.#normalScaleLocation, normalScale - 1);
+  setMapFactors(
+    normalScale = 1,
+    occlusionStrength = 1,
+    normalScaleY = normalScale,
+  ): void {
+    if (
+      normalScale !== this.#normalScale ||
+      normalScaleY !== this.#normalScaleY
+    ) {
+      vec3Scratch[0] = normalScale - 1;
+      vec3Scratch[1] = normalScaleY - 1;
+      vec3Scratch[2] = 0;
+      this.#gl.uniform3fv(this.#normalScaleLocation, vec3Scratch);
+      this.#normalScaleY = normalScaleY;
       this.#normalScale = normalScale;
     }
     if (occlusionStrength !== this.#occlusionStrength) {

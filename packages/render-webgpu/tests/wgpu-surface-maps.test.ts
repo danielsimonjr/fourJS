@@ -125,9 +125,17 @@ describe("standardShaderSource surface variants", () => {
     });
     expect(src).toContain("fn mappedNormal");
     expect(src).toContain("textureSampleGrad(normalTexture");
+    expect(src).toContain("frame.xyz*(sampledNormal.x*scale.x)");
     expect(src).toContain(
-      "scale*(frame.xyz*sampledNormal.x+cross(n,frame.xyz)*frame.w*",
+      "cross(n,frame.xyz)*frame.w*select(1.0,-1.0,flipY)*(sampledNormal.y*scale.y)",
     );
+    expect(src).toContain("vec2f(1.0+draw.surface.z,1.0+draw.surface.z)");
+    const independent = standardShaderSource(true, false, false, false, {
+      ...NO_SURFACE_MAPS,
+      normal: true,
+      uvTransform: true,
+    });
+    expect(independent).toContain("vec2f(1.0+draw.surface.z,draw.uvRows[3].w)");
     expect(src).toContain("1e-20");
     expect(src).toContain("dpdx(input.worldPosition)");
     expect(src).toContain("let n = nHemi;");

@@ -3,6 +3,9 @@ import { loadProbe } from "./cube-background-check.js";
 
 declare global {
   interface Window {
+    uniformFlowProbe(
+      gpu: boolean,
+    ): Promise<{ actual: number[]; original: number[] }[]>;
     packedWords(
       gpu: boolean,
       mode?: "packed" | "count" | "bitcast" | "operators" | "variables",
@@ -18,6 +21,27 @@ declare global {
 }
 
 export function registerPackedShaderTest() {
+  test("uniformFlow preserves implicit mip gradients and integer choices on alternating fragments", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "uniform-flow-page.mjs",
+      "[data-uniform-flow='ready']",
+    );
+    const frames = await page.evaluate(
+      (gpu) => window.uniformFlowProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(frames).toHaveLength(2);
+    for (const [offset, frame] of frames.entries()) {
+      const expected = Array.from({ length: 16 }, (_, pixel) =>
+        (pixel + offset) % 2 ? [96, 32, 17, 255] : [192, 160, 68, 255],
+      ).flat();
+      expect(frame.original, "r187 offset " + offset).toEqual(expected);
+      expect(frame.actual, "fourJS offset " + offset).toEqual(expected);
+    }
+  });
   test("scoped texture coordinates and shader input overrides match five r187 context bindings", async ({
     page,
   }, info) => {

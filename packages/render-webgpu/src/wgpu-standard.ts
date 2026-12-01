@@ -278,11 +278,11 @@ export const STANDARD_SURFACE_TANGENT_WGSL = `fn surfaceTangent(n:vec3<f32>,auth
 `;
 
 /** `gl-standard.ts`'s `mappedNormal`, ported (derivatives passed in, uniform flow). */
-export const MAPPED_NORMAL_WGSL = `fn mappedNormal(n:vec3<f32>,authored:vec4<f32>,dx:vec3<f32>,dy:vec3<f32>,ux:vec2<f32>,uy:vec2<f32>,sampled:vec3<f32>,scale:f32,flipY:bool)->vec3<f32>{
+export const MAPPED_NORMAL_WGSL = `fn mappedNormal(n:vec3<f32>,authored:vec4<f32>,dx:vec3<f32>,dy:vec3<f32>,ux:vec2<f32>,uy:vec2<f32>,sampled:vec3<f32>,scale:vec2<f32>,flipY:bool)->vec3<f32>{
   let frame=surfaceTangent(n,authored,dx,dy,ux,uy);
   if(frame.w==0.0){return n;}
   let sampledNormal=sampled*2.0-vec3<f32>(1.0);
-  let result=scale*(frame.xyz*sampledNormal.x+cross(n,frame.xyz)*frame.w*select(1.0,-1.0,flipY)*sampledNormal.y)+n*sampledNormal.z;
+  let result=frame.xyz*(sampledNormal.x*scale.x)+cross(n,frame.xyz)*frame.w*select(1.0,-1.0,flipY)*(sampledNormal.y*scale.y)+n*sampledNormal.z;
   return select(n,normalize(result),dot(result,result)>1e-20);
 }`;
 
@@ -817,7 +817,7 @@ ${
   let coatDx=dpdx(coatUv); let coatDy=dpdy(coatUv);
   let coatSample=textureSampleGrad(clearcoatNormalTexture,clearcoatNormalSampler,coatUv,coatDx,coatDy).xyz;
   if ((u32(draw.coat.w)&1u)!=0u && normalLength > 0.0) {
-    coatNormal = mappedNormal(coatNormal, ${surface.anisotropyFrame === "tangent" ? "input.tangent" : "vec4<f32>(0.0)"}, wpdx, wpdy, coatDx, coatDy, coatSample, draw.coat.z,(u32(draw.coat.w)&4u)!=0u);
+    coatNormal = mappedNormal(coatNormal, ${surface.anisotropyFrame === "tangent" ? "input.tangent" : "vec4<f32>(0.0)"}, wpdx, wpdy, coatDx, coatDy, coatSample, vec2f(draw.coat.z,${surface.uvTransform ? "draw.uvRows[5].w" : "draw.coat.z"}),(u32(draw.coat.w)&4u)!=0u);
   }`
       : ""
   }${
@@ -833,7 +833,7 @@ ${
       let det = dot(wpdx,r1);
       if (abs(det)>0.0) { nHemi=normalize(abs(det)*nHemi-sign(det)*(1.0+draw.surface.z)*(hx*r1+hy*r2)); }
     } else {
-    nHemi = mappedNormal(nHemi, ${surface.anisotropyFrame === "tangent" ? "input.tangent" : "vec4<f32>(0.0)"}, wpdx, wpdy, uvdx, uvdy, textureSampleGrad(normalTexture,surfaceSampler,${uv(3)},uvdx,uvdy).xyz,1.0+draw.surface.z,(u32(draw.coat.w)&2u)!=0u);
+    nHemi = mappedNormal(nHemi, ${surface.anisotropyFrame === "tangent" ? "input.tangent" : "vec4<f32>(0.0)"}, wpdx, wpdy, uvdx, uvdy, textureSampleGrad(normalTexture,surfaceSampler,${uv(3)},uvdx,uvdy).xyz,vec2f(1.0+draw.surface.z,${surface.uvTransform ? "draw.uvRows[3].w" : "1.0+draw.surface.z"}),(u32(draw.coat.w)&2u)!=0u);
     }
   }`
       : ""

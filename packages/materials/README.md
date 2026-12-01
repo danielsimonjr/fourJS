@@ -111,6 +111,8 @@ Register the backend’s node-material pipeline before initialization. Direction
 
 ### Height maps
 
+On `StandardMaterial`, setting `normalScale` or `clearcoatNormalScale` sets both tangent-space axes of that layer. Set `normalScaleY` or `clearcoatNormalScaleY` afterward to give the green channel its own signed strength. Each Y scale also accepts zero. The layer’s `normalMapFlipY` or `clearcoatNormalMapFlipY` convention applies after scaling.
+
 Set `heightMapped` on a standard material to interpret the red channel of its normal texture as height. The signed `normalScale` controls the slope. Both GPU backends evaluate the height gradient in world space.
 
 ### Rough diffuse reflection
@@ -212,6 +214,8 @@ Pass an optional fifth callback to `builder.fold(count, maximum, initial, update
 Use `builder.switchValue(selector, cases, otherwise)` for a multiway selection. Each case supplies an array of scalar `labels` and a `value`. The first matching case wins, and each alternative must have the same result type. Labels can be live uniforms or expressions.
 
 Use `value.compare("<=", limit).choose(whenTrue, whenFalse)` for runtime scalar conditions in surface or screen graphs. Comparisons support `<`, `<=`, `>`, `>=`, `==`, and `!=` and return numeric 1 or 0. Combine predicates with `and`, `or`, `xor` and `not`. Each accepts nonzero scalars as true and returns zero or one. Use `vector.any()` or `vector.all()` to reduce two to four numeric components to a scalar predicate. For component-wise vector comparisons, `vector.compareComponents(operator, rhs)` accepts a scalar or matching vector.
+
+Both alternatives of `choose` are evaluated before the selection. Adjacent fragments can choose different implicit-LOD texture samples while each sample retains its texture-coordinate gradients. The alternatives can also be matching 32-bit integer scalars or vectors, preserving their bits through selection. This corresponds to r187’s `uniformFlow(select(...))`, which its MaterialX noise helpers use for scalar selection and conditional negation.
 
 Use `builder.viewport()` in a screen graph to read the active pass rectangle as physical x, y, width and height. With no destination rectangle the result is the full target extent at the origin.
 

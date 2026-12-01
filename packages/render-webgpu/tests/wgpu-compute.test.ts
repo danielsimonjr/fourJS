@@ -413,6 +413,32 @@ describe("WgpuComputeCache.dispatch (§82)", () => {
     ).toBe("storage");
   });
 
+  it("rejects unknown buffer access before creating a writable binding or submitting work", async () => {
+    const gpu = createRecordingGpu();
+    const device = gpu.device as GpuDevice;
+    const cache = new WgpuComputeCache(device);
+    const buffer = createComputeBuffer(device, { size: 16 });
+    const pass: ComputePassDescriptor = {
+      shader: DOUBLING_SHADER,
+      workgroups: [1, 1, 1],
+      bindings: [{ buffer, access: "write-only" as "read-write" }],
+    };
+    gpu.reset();
+    try {
+      expect(() => cache.dispatch(pass)).toThrow(
+        "Unknown compute buffer access",
+      );
+      await expect(cache.prepare(pass)).rejects.toThrow(
+        "Unknown compute buffer access",
+      );
+      expect(gpu.countOf("device.createBindGroupLayout")).toBe(0);
+      expect(gpu.countOf("queue.submit")).toBe(0);
+    } finally {
+      buffer.dispose();
+      cache.dispose();
+    }
+  });
+
   it("caches the pipeline on (pattern, entry point, source)", () => {
     const gpu = createRecordingGpu();
     const device = gpu.device as GpuDevice;

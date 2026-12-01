@@ -13,6 +13,7 @@ import {
   resolveWorldTransforms,
 } from "@fourjs/scene";
 import * as T from "three/webgpu";
+import { NodeAccess } from "three/src/nodes/core/constants.js";
 import {
   Fn,
   globalId,
@@ -68,7 +69,11 @@ window.storageImageProbe = async function () {
       const output = native.createComputeBuffer({ size: count * 16 });
       const writer = new ComputePass({
         workgroups: [width, height, depth],
-        bindings: [{ texture: image, mipLevel }],
+        bindings: [
+          mipLevel
+            ? { texture: image, mipLevel, access: "write-only" }
+            : { texture: image, mipLevel },
+        ],
         shader: `
         @group(0) @binding(0) var image: ${textureType}<rgba8unorm,write>;
         @compute @workgroup_size(1) fn computeMain(@builtin(global_invocation_id) id:vec3u) {
@@ -100,24 +105,20 @@ window.storageImageProbe = async function () {
         const target = volume
           ? storageTexture3D(referenceImage)
           : storageTexture(referenceImage);
-        textureStore(target.setMipLevel(mipLevel), texel, color);
+        target.setMipLevel(mipLevel);
+        if (mipLevel) target.setAccess(NodeAccess.WRITE_ONLY);
+        textureStore(target, texel, color);
       })().compute([width, height, depth], [1, 1, 1]);
       const referenceReader = Fn(() => {
         const source = volume
           ? new T.StorageTexture3DNode(referenceImage)
           : new T.StorageTextureNode(referenceImage);
+        source.setMipLevel(mipLevel);
+        if (mipLevel) source.setAccess(NodeAccess.READ_ONLY);
+        else source.toReadOnly();
         expected
           .element(index)
-          .assign(
-            uvec4(
-              source
-                .setMipLevel(mipLevel)
-                .toReadOnly()
-                .load(texel)
-                .mul(255)
-                .round(),
-            ),
-          );
+          .assign(uvec4(source.load(texel).mul(255).round()));
       })().compute([width, height, depth], [1, 1, 1]);
       const graph = new NodeMaterialBuilder();
       graph.output.color = graph.loadTexel(
@@ -213,15 +214,20 @@ window.storageIntegerProbe = async function () {
   const expected = storage(expectedBuffer, "uint", 6);
   const index = globalId.x.add(globalId.y.mul(uint(3)));
   const coords = ivec2(globalId.xy);
-  const advance = Fn(() => {
-    const state = storageTexture(refImage).toReadWrite();
-    const previous = state.load(coords).x.toVar();
-    const next = previous.mul(uint(3)).add(uint(0x81000001)).add(index);
-    textureStore(state, coords, uvec4(next, 0, 0, 0));
-    textureBarrier();
-    const neighbor = ivec2(globalId.x.add(uint(1)).mod(uint(3)), globalId.y);
-    expected.element(index).assign(state.load(neighbor).x);
-  })().compute([1, 2, 1], [3, 1, 1]);
+  const advance = (explicit) =>
+    Fn(() => {
+      const state = storageTexture(refImage);
+      if (explicit) state.setAccess(NodeAccess.READ_WRITE);
+      else state.toReadWrite();
+      const previous = state.load(coords).x.toVar();
+      const next = previous.mul(uint(3)).add(uint(0x81000001)).add(index);
+      textureStore(state, coords, uvec4(next, 0, 0, 0));
+      textureBarrier();
+      const neighbor = ivec2(globalId.x.add(uint(1)).mod(uint(3)), globalId.y);
+      expected.element(index).assign(state.load(neighbor).x);
+    })().compute([1, 2, 1], [3, 1, 1]);
+  const convenience = advance(false);
+  const named = advance(true);
   const pass = new ComputePass({
     bindings: [{ texture: image, access: "read-write" }, observed],
     workgroups: [1, 2, 1],
@@ -263,7 +269,7 @@ window.storageIntegerProbe = async function () {
     }
     for (let i = 0; i < 3; i++) {
       native.compute(pass);
-      await reference.computeAsync(advance);
+      await reference.computeAsync(i === 1 ? named : convenience);
       results.push({
         actual: Array.from(
           new Uint32Array(await native.readStorageTexture(image)),
@@ -281,7 +287,8 @@ window.storageIntegerProbe = async function () {
     image.dispose();
     observed.dispose();
     refImage.dispose();
-    advance.dispose();
+    convenience.dispose();
+    named.dispose();
     native.dispose();
     reference.dispose();
   }

@@ -13,7 +13,10 @@ import {
   expandDrawIndices,
   type ThreeGeometryAsset,
 } from "@fourjs/geometry";
-import { parseObjectGeometry } from "./three-primitive.js";
+import {
+  parseObjectGeometry,
+  type ThreeGeometryReader,
+} from "./three-primitive.js";
 import { Matrix4 } from "@fourjs/math";
 import { PointMaterial, NodeMaterial } from "@fourjs/materials";
 import {
@@ -67,7 +70,10 @@ import {
 
 /** Image, texture and material resolution options used while importing a Three Object hierarchy. */
 export type ThreeObjectImportOptions = ThreeMaterialImportOptions &
-  ThreeTextureImportOptions;
+  ThreeTextureImportOptions & {
+    /** Application readers for custom geometry types. Built-in types keep their standard readers. */
+    readonly geometryReaders?: ReadonlyMap<string, ThreeGeometryReader>;
+  };
 
 /** Resource ownership and UUID lookups for an imported Three Object JSON hierarchy. */
 export interface ThreeObjectAsset {
@@ -281,11 +287,12 @@ export function parseThreeObject(
       geometries.set(
         key,
         parseObjectGeometry(
-          doc(value),
+          geometryRecord,
           shapeDefinitions,
           primitiveSources.has(key) && !triangleSources.has(key)
             ? "points"
             : "triangles",
+          options.geometryReaders,
         ),
       );
     }

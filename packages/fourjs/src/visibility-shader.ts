@@ -122,8 +122,8 @@ fn weights(pixel:vec2f,a:vec4f,b:vec4f,c:vec4f)->vec3f{
     let tangent=vec4f(linear*tx.xyz,tx.w*sign(determinant(linear)));
     let wx=linear*(a.position.xyz*dx.x+b.position.xyz*dx.y+c.position.xyz*dx.z);
     let wy=linear*(a.position.xyz*dy.x+b.position.xyz*dy.y+c.position.xyz*dy.z);
-    ${maps & 4 ? `if(length(n)>0.0){normal=mappedNormal(normal,tangent,wx,wy,sampleUv(ux,3u,0.0),sampleUv(uy,3u,0.0),${sample(2)}.xyz,p.detail.x,p.detail.y!=0.0);}` : ""}
-    ${maps & 256 ? `if(length(n)>0.0){coatNormal=mappedNormal(coatNormal,tangent,wx,wy,sampleUv(ux,9u,0.0),sampleUv(uy,9u,0.0),${sample(8)}.xyz,p.coat.z,p.coat.w!=0.0);}` : ""}`
+    ${maps & 4 ? `if(length(n)>0.0){normal=mappedNormal(normal,tangent,wx,wy,sampleUv(ux,3u,0.0),sampleUv(uy,3u,0.0),${sample(2)}.xyz,vec2f(p.detail.x,p.uvRows[3].w),p.detail.y!=0.0);}` : ""}
+    ${maps & 256 ? `if(length(n)>0.0){coatNormal=mappedNormal(coatNormal,tangent,wx,wy,sampleUv(ux,9u,0.0),sampleUv(uy,9u,0.0),${sample(8)}.xyz,vec2f(p.coat.z,p.uvRows[5].w),p.coat.w!=0.0);}` : ""}`
       : ""
   }
   return shade(Surface((p.world*local).xyz,normal,geometricNormal,uv.xy,color,w,id.x,id.y,mr,emission,ao,diffuseRough,spec,coat,coatNormal,sheen));

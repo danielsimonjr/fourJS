@@ -712,3 +712,31 @@ it("routes mesh indices through flat varyings only for fragment consumers", () =
     screen.graph();
   }).toThrow(/meshIndex/);
 });
+
+it("preserves all eight integer result types through scalar choices", () => {
+  const b = new NodeMaterialBuilder();
+  const condition = b.uniform("condition", "float");
+  for (const type of [
+    "int",
+    "uint",
+    "ivec2",
+    "uvec2",
+    "ivec3",
+    "uvec3",
+    "ivec4",
+    "uvec4",
+  ] as const) {
+    const width = SHADER_VALUE_COMPONENTS[type];
+    const integer = (value: number) =>
+      b.integer(type, Array<number>(width).fill(value));
+    expect(b.typeOf(condition.choose(integer(2), integer(7)))).toBe(type);
+  }
+  const invalid = new NodeMaterialBuilder();
+  expect(() =>
+    invalid.typeOf(
+      invalid
+        .constant(1)
+        .choose(invalid.integer("int", 2), invalid.integer("uint", 7)),
+    ),
+  ).toThrow(/matching/);
+});

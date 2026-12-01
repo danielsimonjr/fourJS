@@ -67,4 +67,7 @@ export function writeVisibilityStandard(
   if (m.textureTransformRows)
     p.set(m.textureTransformRows.subarray(0, 160), 72);
   p[79] = m.retroreflectivity;
+  // Use the same spare UV-row W words as the forward WebGPU shader.
+  p[87] = m.normalScaleY;
+  p[95] = m.clearcoatNormalScaleY;
 }

@@ -2775,6 +2775,13 @@ export class WebgpuRenderer implements Renderer {
               // A UV transform's second row uses xyz only.
               this.#uniformStaging[start + 7] =
                 item.material.retroreflectivity ?? 0;
+              // The unused W words in UV rows 3 and 5 carry tangent-space Y scales.
+              this.#uniformStaging[start + 15] =
+                item.material.normalScaleY ?? item.material.normalScale ?? 1;
+              this.#uniformStaging[start + 23] =
+                item.material.clearcoatNormalScaleY ??
+                item.material.clearcoatNormalScale ??
+                1;
               const color = item.material.specularColor;
               const factors = start + 160;
               this.#uniformStaging[factors + 25] = diffuseField
@@ -5739,6 +5746,12 @@ export class WebgpuRenderer implements Renderer {
 function hasSpecularFactors(material: StandardMaterialLike): boolean {
   const c = material.specularColor;
   return (
+    (material.normalMap &&
+      material.normalScaleY !== undefined &&
+      material.normalScaleY !== material.normalScale) ||
+    (material.clearcoatNormalMap &&
+      material.clearcoatNormalScaleY !== undefined &&
+      material.clearcoatNormalScaleY !== material.clearcoatNormalScale) ||
     (material.retroreflectivity ?? 0) > 0 ||
     (material.diffuseRoughness ?? 0) > 0 ||
     (material.diffuseTransmission ?? 0) > 0 ||

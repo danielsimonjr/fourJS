@@ -423,22 +423,39 @@ const primitives = new Map<string, (source: RecordData) => BufferGeometry>([
   ["SphereGeometry", sphere],
   ["RingGeometry", annulus],
 ]);
+/** Builds an owned native geometry from an application-defined Three.js geometry record. */
+export type ThreeGeometryReader = (
+  record: Readonly<Record<string, unknown>>,
+  shapes: ReadonlyMap<string, Readonly<Record<string, unknown>>>,
+) => BufferGeometry;
+
 /** Resolves native parametric primitives or explicit buffer streams from an Object JSON geometry record. */
 export function parseObjectGeometry(
   d: RecordData,
   shapes: ReadonlyMap<string, RecordData> = new Map(),
   mode: "points" | "triangles" = "triangles",
+  readers?: ReadonlyMap<string, ThreeGeometryReader>,
 ): ThreeGeometryAsset {
   const make =
     d.type === "ShapeGeometry" || d.type === "ExtrudeGeometry"
-      ? (source: RecordData) => decodeThreeShapeGeometry(source, shapes)
-      : primitives.get(String(d.type));
+      ? decodeThreeShapeGeometry
+      : (primitives.get(String(d.type)) ??
+        (typeof d.type === "string" &&
+        d.type !== "BufferGeometry" &&
+        d.type !== "InstancedBufferGeometry"
+          ? readers?.get(d.type)
+          : undefined));
   if (!make) return parseThreeBufferGeometry(d, { mode });
   const metadata = d.userData ?? {};
   if (!metadata || typeof metadata !== "object" || Array.isArray(metadata))
     throw new TypeError("Invalid primitive userData.");
+  const geometry = make(d, shapes);
+  if (!(geometry instanceof BufferGeometry) || geometry.disposed)
+    throw new TypeError(
+      "Expected a live native geometry for " + String(d.type),
+    );
   return {
-    geometry: make(d),
+    geometry,
     uuid: typeof d.uuid === "string" ? d.uuid : undefined,
     name: typeof d.name === "string" ? d.name : "",
     userData: metadata as RecordData,

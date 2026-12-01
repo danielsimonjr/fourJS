@@ -67,6 +67,7 @@ export interface StandardPipeline {
     clearcoat?: number,
     clearcoatRoughness?: number,
     clearcoatNormalScale?: number,
+    clearcoatNormalScaleY?: number,
   ): void;
   /** Selects dielectric strength, tint and authored texture flags. */
   setDiffuseTransmission?(
@@ -150,7 +151,11 @@ export interface StandardPipeline {
    * Offset-encoded by the implementation so GL's zero-initialised uniforms are
    * the glTF defaults; callers pass the material values directly.
    */
-  setMapFactors(normalScale?: number, occlusionStrength?: number): void;
+  setMapFactors(
+    normalScale?: number,
+    occlusionStrength?: number,
+    normalScaleY?: number,
+  ): void;
   /** Updates the texture-coordinate transforms used by the five texture slots. */
   setTextureTransforms?(rows: Float32Array | null, version: number): void;
   /** Deletes the program. Live context only; idempotent. */
