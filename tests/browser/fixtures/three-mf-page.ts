@@ -203,3 +203,101 @@ declare global {
   }
 }
 window.fourThreeMfParts = productionBuild;
+
+/** Compare namespace-bound r187 and native mesh hooks, including shared build instances and their order. */
+async function extensionMeshes(encoded: string) {
+  const data = Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0));
+  const ns = "urn:sample:mesh-height";
+  const reference = new ThreeMFLoader();
+  const referenceCalls: string[] = [];
+  reference.addExtension({
+    ns,
+    apply: (xml: Element, prefix: string, mesh: { vertices: Float32Array }) => {
+      referenceCalls.push(prefix);
+      const step = Number(
+        xml.getElementsByTagNameNS(ns, "lift")[0].getAttribute("value"),
+      );
+      for (let i = 2; i < mesh.vertices.length; i += 3)
+        mesh.vertices[i] += step;
+    },
+  });
+  const original = reference.parse(data.buffer);
+  const upstream: number[][] = [];
+  original.traverse((node) => {
+    const mesh = node as ReferenceMesh;
+    if (mesh.isMesh)
+      upstream.push(Array.from(mesh.geometry.getAttribute("position").array));
+  });
+  const loader = createThreeMfLoader(),
+    nativeCalls: string[] = [];
+  loader.addExtension({
+    namespace: ns,
+    apply({ modelXml, prefix, geometry }) {
+      nativeCalls.push(prefix);
+      const xml = new DOMParser().parseFromString(modelXml, "application/xml");
+      const step = Number(
+        xml.getElementsByTagNameNS(ns, "lift")[0].getAttribute("value"),
+      );
+      for (let i = 2; i < geometry.positions.length; i += 3)
+        geometry.positions[i] += step;
+    },
+  });
+  const instance = instantiateThreeMf(await loader.parse(data));
+  const native = instance.meshes.map((m) => Array.from(m.geometry.positions));
+  instance.dispose();
+  return { upstream, native, referenceCalls, nativeCalls };
+}
+declare global {
+  interface Window {
+    fourThreeMfExtensions: typeof extensionMeshes;
+  }
+}
+window.fourThreeMfExtensions = extensionMeshes;
+
+/** Compare the complete indexed 3MF lattice surface against r187 independent of vertex and draw ordering. */
+async function latticeMeshes(encoded: string) {
+  const bytes = Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0));
+  function snapshot(
+    pieces: {
+      positions: ArrayLike<number>;
+      indices: ArrayLike<number> | undefined;
+    }[],
+  ) {
+    const points = new Set<string>();
+    let triangles = 0;
+    for (const { positions, indices } of pieces) {
+      const count = indices?.length ?? positions.length / 3;
+      triangles += count / 3;
+      for (let i = 0; i < count; i++) {
+        const p = 3 * (indices?.[i] ?? i);
+        points.add(
+          [0, 1, 2].map((k) => Math.round(positions[p + k] * 1e5)).join(","),
+        );
+      }
+    }
+    return { triangles, points: [...points].sort() };
+  }
+  const upstream = new ThreeMFLoader().parse(bytes.buffer);
+  const pieces: {
+    positions: ArrayLike<number>;
+    indices: ArrayLike<number> | undefined;
+  }[] = [];
+  upstream.traverse((node) => {
+    const m = node as ReferenceMesh;
+    if (m.isMesh)
+      pieces.push({
+        positions: m.geometry.getAttribute("position").array,
+        indices: m.geometry.index?.array,
+      });
+  });
+  const instance = instantiateThreeMf(await createThreeMfLoader().parse(bytes));
+  const native = snapshot(instance.meshes.map((m) => m.geometry));
+  instance.dispose();
+  return { reference: snapshot(pieces), native };
+}
+declare global {
+  interface Window {
+    fourThreeMfLattice: typeof latticeMeshes;
+  }
+}
+window.fourThreeMfLattice = latticeMeshes;

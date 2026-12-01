@@ -462,3 +462,245 @@ it("resolves child texture bytes relative to their own model part", async () => 
     );
   }
 });
+
+it("registers namespace-specific mesh extensions in order and shares the transformed build resource", async () => {
+  const xml = model(
+    object.replace("</mesh>", '<ink:paint value="0.25"/></mesh>'),
+    '<item objectid="1"/><item objectid="1"/>',
+    'unit="meter" xmlns:ink="urn:ink" requiredextensions="ink"',
+  );
+  const bytes = Uint8Array.from(zip(entries(xml)));
+  const calls: string[] = [];
+  const loader = createThreeMfLoader({
+    extensions: [
+      {
+        namespace: "urn:ink",
+        apply(c) {
+          expect([c.prefix, c.part, c.objectId]).toEqual([
+            "ink",
+            "3D/a.model",
+            1,
+          ]);
+          expect(c.modelXml).toBe(xml);
+          calls.push("color");
+          return { ...c.geometry, colors: new Float32Array(12).fill(0.25) };
+        },
+      },
+    ],
+  });
+  loader.addExtension({
+    namespace: "urn:absent",
+    apply() {
+      throw new Error("unrelated handler");
+    },
+  });
+  loader.addExtension({
+    namespace: "urn:ink",
+    apply(c) {
+      calls.push("position");
+      expect(c.geometry.colors?.[0]).toBe(0.25);
+      c.geometry.positions[0] = 2;
+    },
+  });
+  // Non-zero-offset views must refer to ZIP-local offsets.
+  const padded = new Uint8Array(bytes.length + 4);
+  padded.set(bytes, 2);
+  const asset = await loader.parse(padded.subarray(2, -2));
+  expect(calls).toEqual(["color", "position"]);
+  expect(asset.ignoredExtensions).toEqual([]);
+  expect(asset.objects[0].geometry!.positions[0]).toBe(2);
+  expect(asset.objects[0].geometry!.vertexColors).toBe(true);
+  expect(asset.instances.map((i) => i.objectId)).toEqual([1, 1]);
+  expect(
+    (await loader.load(new Response(bytes), "source.3mf")).objects,
+  ).toEqual(asset.objects);
+  expect(calls).toEqual(["color", "position", "color", "position"]);
+  await expect(
+    createThreeMfLoader({ maximumBytes: 8 }).parse(bytes.buffer),
+  ).rejects.toThrow(/maximumBytes/);
+});
+
+it("snapshots registrations while fetching and validates extension meshes and the final retained buffers", async () => {
+  const xml = model(object, '<item objectid="1"/>', 'xmlns:ext="urn:custom"');
+  const bytes = Uint8Array.from(zip(entries(xml)));
+  const loader = createThreeMfLoader();
+  let entered = 0;
+  const loading = loader.load(new Response(bytes), "first.3mf");
+  loader.addExtension({
+    namespace: "urn:custom",
+    apply() {
+      entered++;
+    },
+  });
+  await loading;
+  expect(entered).toBe(0);
+  await loader.parse(bytes);
+  expect(entered).toBe(1);
+  expect(() => loader.addExtension({ namespace: "", apply() {} })).toThrow(
+    /namespace/,
+  );
+  for (const update of [
+    { positions: new Float32Array(2) },
+    { indices: Uint32Array.of(0, 0, 99) },
+    { colors: new Float32Array(4) },
+    { uvs: new Float32Array(6).fill(NaN) },
+    { ranges: [{ firstIndex: 2, indexCount: 1 }] },
+    { ranges: [] },
+    { ranges: [{ firstIndex: 0, indexCount: 3, propertyId: 97 }] },
+    { ranges: [{ firstIndex: 0, indexCount: 3, materialIndex: 5 }] },
+  ]) {
+    const custom = createThreeMfLoader({
+      extensions: [
+        {
+          namespace: "urn:custom",
+          apply: ({ geometry }) => ({ ...geometry, ...update }),
+        },
+      ],
+    });
+    await expect(custom.parse(bytes)).rejects.toThrow(/3MF extension/);
+  }
+  const big = new Float32Array(6000);
+  const bounded = createThreeMfLoader({
+    maximumDecodedBytes: 20000,
+    extensions: [
+      {
+        namespace: "urn:custom",
+        apply: ({ geometry }) => ({ ...geometry, positions: big }),
+      },
+    ],
+  });
+  await expect(bounded.parse(bytes)).rejects.toThrow(/maximumDecodedBytes/);
+});
+
+it("uses the declaring production part's model, authored object ID and local prefix", async () => {
+  const ns = "urn:example:mesh";
+  const root = model(
+    object +
+      '<object id="2"><components><component objectid="1" ' +
+      childTarget +
+      "/></components></object>",
+    '<item objectid="1"/><item objectid="2"/>',
+    productionAttrs + ' xmlns:rootStyle="' + ns + '"',
+  );
+  const child = model(
+    object,
+    '<item objectid="1"/>',
+    'unit="meter" xmlns:partStyle="' + ns + '" requiredextensions="partStyle"',
+  );
+  const calls: string[][] = [];
+  const loader = createThreeMfLoader({
+    extensions: [
+      {
+        namespace: ns,
+        apply(c) {
+          calls.push([
+            c.part,
+            c.prefix,
+            String(c.objectId),
+            c.modelXml === child ? "child" : "root",
+          ]);
+          return {
+            ...c.geometry,
+            indices: c.geometry.indices.slice(),
+            ranges: c.geometry.ranges.map((r) => ({ ...r })),
+          };
+        },
+      },
+    ],
+  });
+  const result = await loader.parse(Uint8Array.from(assembly(root, child)));
+  expect(result.instances).toHaveLength(2);
+  expect(calls).toEqual([
+    ["3D/a.model", "rootStyle", "1", "root"],
+    ["3D/parts/body.model", "partStyle", "1", "child"],
+  ]);
+});
+
+const beamNs =
+  "http://schemas.microsoft.com/3dmanufacturing/beamlattice/2017/02";
+const ballsNs =
+  "http://schemas.microsoft.com/3dmanufacturing/beamlattice/balls/2020/07";
+const struts =
+  '<b:beamlattice radius="2" minlength="5" ball:ballmode="all" ball:ballradius="4"><b:beams><b:beam v1="0" v2="1" r1="3" r2="6"/><b:beam v1="0" v2="2"/><b:beam v1="0" v2="3"/></b:beams><ball:balls><ball:ball vindex="1" r="7"/></ball:balls></b:beamlattice>';
+const strutMesh =
+  '<object id="1"><mesh><vertices><vertex x="0" y="0" z="0"/><vertex x="20" y="0" z="0"/><vertex x="0" y="24" z="0"/><vertex x="1" y="0" z="0"/></vertices><triangles/>' +
+  struts +
+  "</mesh></object>";
+const latticeModel = (source: string) =>
+  model(
+    source,
+    '<item objectid="1"/>',
+    'unit="millimeter" xmlns:b="' +
+      beamNs +
+      '" xmlns:ball="' +
+      ballsNs +
+      '" requiredextensions="b ball"',
+  );
+it("converts tapered struts and joint balls to metres, skips short beams and deduplicates endpoints by widest radius", async () => {
+  const asset = await parse(latticeModel(strutMesh)),
+    lattice = asset.objects[0].lattice!;
+  expect(asset.ignoredExtensions).toEqual([]);
+  expect(lattice.beams.map((b) => [b.startRadius, b.endRadius])).toEqual([
+    [0.003, 0.006],
+    [0.002, 0.002],
+  ]);
+  expect(lattice.beams[0].end[0]).toBeCloseTo(0.02, 8);
+  expect(lattice.balls.map((b) => b.radius)).toEqual([0.004, 0.007, 0.004]);
+  const butt = await parse(
+    latticeModel(
+      strutMesh
+        .replace('radius="2"', 'cap="butt" radius="2" clippingmode="inside"')
+        .replace('ball:ballmode="all"', 'ball:ballmode="mixed"')
+        .replace('r="7"', ""),
+    ),
+  );
+  expect(butt.objects[0].lattice!.capped).toBe(true);
+  expect(butt.objects[0].lattice!.balls.map((b) => b.radius)).toEqual([0.004]);
+  expect(butt.ignoredExtensions).toContain(beamNs + "#clipping");
+});
+it("validates sphere and beam references and charges tessellation to the working budget", async () => {
+  for (const [a, b] of [
+    ['radius="2"', 'radius="-1"'],
+    ['radius="2"', 'radius="0x4"'],
+    ['radius="2"', 'radius="2" cap="invalid"'],
+    ['ballmode="all"', 'ballmode="any"'],
+    ['ball:ballradius="4"', ""],
+    ['v1="0"', 'v1="-1"'],
+    ['v2="1"', 'v2="99"'],
+    ['vindex="1"', 'vindex="12"'],
+    ['r="7"', 'r="-1"'],
+    ["</b:beamlattice>", '</b:beamlattice><b:beamlattice radius="1"/>'],
+  ])
+    await expect(parse(latticeModel(strutMesh.replace(a, b)))).rejects.toThrow(
+      /3MF/,
+    );
+  const doc = latticeModel(strutMesh)
+    .replace('ball:ballmode="all" ball:ballradius="4"', "")
+    .replace('r="7"', "");
+  await expect(parse(doc)).rejects.toThrow(/ball radius/);
+  await expect(
+    load(zip(entries(latticeModel(strutMesh))), { maximumDecodedBytes: 18000 }),
+  ).rejects.toThrow(/maximumDecodedBytes/);
+});
+
+it("uses an extension's transformed vertices for a lattice-only object", async () => {
+  const xml = latticeModel(strutMesh).replace(
+    "xmlns:b=",
+    'xmlns:lift="urn:lift" xmlns:b=',
+  );
+  const asset = await load(zip(entries(xml)), {
+    extensions: [
+      {
+        namespace: "urn:lift",
+        apply({ geometry }) {
+          for (let i = 2; i < geometry.positions.length; i += 3)
+            geometry.positions[i] += 0.5;
+        },
+      },
+    ],
+  });
+  const lattice = asset.objects[0].lattice!;
+  expect(lattice.beams[0].start[2]).toBe(0.5);
+  expect(lattice.beams[0].end[2]).toBe(0.5);
+  expect(lattice.balls[1].center[2]).toBe(0.5);
+});

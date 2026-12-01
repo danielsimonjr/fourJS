@@ -7,6 +7,13 @@ export function modelError(format: string, message: string): never {
   });
 }
 
+/** Read a model XML decimal or exponent without accepting JavaScript-only numeric spellings. */
+export function modelDecimal(value: string | undefined): number {
+  return value && /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(value)
+    ? Number(value)
+    : NaN;
+}
+
 /** Cumulative allowance for retained geometry, package contents, and working records. */
 export class ModelBudget {
   constructor(
@@ -227,7 +234,8 @@ export function packageReader(
   return { read, names: [...entries.keys()] };
 }
 
-interface Tag {
+/** Namespace-aware model XML element passed to streaming visitors. */
+export interface ModelXmlTag {
   name: string;
   ns: string;
   attrs: Record<string, string>;
@@ -270,11 +278,11 @@ function unescapeXml(
 export function visitModelXml(
   text: string,
   reject: (message: string) => never,
-  open: (tag: Tag) => void,
-  close?: (tag: Tag) => void,
-  content?: (tag: Tag, value: string) => void,
+  open: (tag: ModelXmlTag) => void,
+  close?: (tag: ModelXmlTag) => void,
+  content?: (tag: ModelXmlTag, value: string) => void,
 ): void {
-  const stack: { raw: string; tag: Tag }[] = [];
+  const stack: { raw: string; tag: ModelXmlTag }[] = [];
   let at = 0,
     root = false;
   while (at < text.length) {
