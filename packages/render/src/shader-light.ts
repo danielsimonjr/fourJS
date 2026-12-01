@@ -7,7 +7,7 @@ import {
   type SpotLight,
 } from "@fourjs/scene";
 import type { ShaderDrawContext } from "./shader-draw-hooks.js";
-import { writeSpotShadowMatrix } from "./shadow-atlas.js";
+import { writeSpotLightProjection } from "./shadow-atlas.js";
 
 type ShaderLight = (DirectionalLight | PointLight | SpotLight) & {
   getWorldTargetPosition?(out: Vector3): Vector3;
@@ -105,29 +105,17 @@ export class ShaderLightBindings {
     else if (light.lightType === "point")
       return m.makeTranslation(-p.x, -p.y, -p.z);
     else {
-      const { shadow, shadowProjection: lens } = light;
       const direction = light.getWorldDirection(this.#vector);
-      const far =
-        (lens || light.projectorMap) && light.range > shadow.near
-          ? light.range
-          : shadow.far;
-      const aspect =
-        lens?.aspect ??
-        (light.projector && light.projectorMap && !light.projectorMap.disposed
-          ? light.projectorMap.width / light.projectorMap.height
-          : 1);
-      writeSpotShadowMatrix(
+      writeSpotLightProjection(
         m,
+        light,
+        light.shadow,
         p.x,
         p.y,
         p.z,
         direction.x,
         direction.y,
         direction.z,
-        light.outerConeAngle * (lens?.focus ?? 1),
-        shadow.near,
-        far,
-        aspect,
       );
     }
     return m.premultiply(this.#bias);

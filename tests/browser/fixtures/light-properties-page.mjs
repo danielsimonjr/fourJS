@@ -187,6 +187,19 @@ window.lightPropertyProbe = async (gpu) => {
           referenceCamera.rotation.z = rotation;
           camera.rotation.setFromAxisAngle({ x: 0, y: 0, z: 1 }, rotation);
           resolveWorldTransforms(asset.root);
+          const activeCamera = referenceCamera.clone();
+          if (light.isPointLight) {
+            // r187 computes a point shadow's local-space matrix during its six shadow draws. A new view gives the moved light a fresh shadow pass before sampling its matrix.
+            reference.setRenderTarget(referenceTarget);
+            reference.render(scene, activeCamera);
+            await reference.readRenderTargetPixelsAsync(
+              referenceTarget,
+              0,
+              0,
+              1,
+              1,
+            );
+          }
           for (const [i, [label]] of modes.entries()) {
             material.setUniform("lightMode", i);
             referenceMode.value = i;
@@ -197,7 +210,7 @@ window.lightPropertyProbe = async (gpu) => {
               target,
             );
             reference.setRenderTarget(referenceTarget);
-            reference.render(scene, referenceCamera);
+            reference.render(scene, activeCamera);
             const pixels = new Uint8Array(await renderer.readPixels(target)),
               other = await reference.readRenderTargetPixelsAsync(
                 referenceTarget,
