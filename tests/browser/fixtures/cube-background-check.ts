@@ -1811,6 +1811,33 @@ export function registerCubeBackgroundTest(): void {
       [blue, blue, blue, blue].flat(),
     ]);
   });
+  test("ordered shader locals retain snapshots and run side effects before their output", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "surface-coverage-page.ts",
+      "[data-surface-coverage='ready']",
+    );
+    for (const flow of ["functions", "constructors"] as const) {
+      const frames = await page.evaluate(
+        ([gpu, mode]) => window.surfaceCoverageProbe(gpu, mode),
+        [info.project.name === "webgpu", flow] as const,
+      );
+      expect(frames).toHaveLength(3);
+      for (const [i, frame] of frames.entries()) {
+        expect(frame.actual).toEqual(frame.expected);
+        const expected = Array.from({ length: 4 }, (_, p) => {
+          const x = (p + 0.5) / 4,
+            initial = x * 0.5 + i * 0.125;
+          return [initial * 0.5, initial, 0.25 + x * 0.5, 1].map((c) =>
+            Math.round(c * 255),
+          );
+        }).flat();
+        expect(frame.actual).toEqual(expected);
+      }
+    }
+  });
   for (const mode of [
     "burn",
     "dodge",

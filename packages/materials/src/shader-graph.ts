@@ -746,9 +746,27 @@ export function forEachShaderNodeReference(
         visit(node.index, "index");
       }
       return;
-    default:
-      // constant, uniform, attribute, time: leaves.
+    case "constant":
+    case "uniform":
+    case "attribute":
+    case "customAttribute":
+    case "meshIndex":
+    case "faceDirection":
+    case "time":
+    case "fragmentPixel":
+    case "pointUV":
+    case "viewport":
+    case "screenCoordinate":
+    case "screenSize":
+    case "fragmentDepth":
+    case "modelViewProjection":
+    case "modelMatrix":
+    case "viewProjection":
       return;
+    default:
+      throw new RangeError(
+        "Unknown shader node: " + JSON.stringify(node satisfies never),
+      );
   }
 }
 

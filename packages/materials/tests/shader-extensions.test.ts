@@ -493,3 +493,62 @@ it("selects compatible overloads by domain, arity and argument shape", () => {
   );
   expect(() => call(builder, 1, 2, 3)).toThrow(/no compatible/);
 });
+
+it("inlines stage indices, integer texture bindings and exact-width storage references", () => {
+  const declaration = new ShaderGraphBuilder();
+  const vertex = declaration.meshIndex("vertex"),
+    instance = declaration.meshIndex("instance");
+  const address = declaration.packed("uintToFloat", vertex);
+  const word = declaration.storage("words", "uint", 4, address);
+  const lookup = declaration.findStorage("words", "uint", 4, instance);
+  const tex = declaration.integerTexel(
+    {
+      id: "signed",
+      version: 1,
+      width: 1,
+      height: 1,
+      data: null,
+      disposed: false,
+      format: "rgba8sint",
+    },
+    declaration.vec2(address, lookup),
+  );
+  declaration.output.color = declaration.vec4(
+    declaration.packed("uintToFloat", word),
+    lookup,
+    tex.swizzle("x"),
+    1,
+  );
+  const fn = new ShaderFunction({
+    name: "indexedStorage",
+    graph: declaration.graph(),
+    parameters: [],
+  });
+  const caller = new ShaderGraphBuilder();
+  caller.constant(42);
+  caller.output.color = fn.call(caller);
+  const graph = caller.graph(),
+    { reflection } = analyzeShaderGraph(graph);
+  expect(
+    graph.nodes.filter((n) => n.kind === "meshIndex").map((n) => n.scope),
+  ).toEqual(["vertex", "instance"]);
+  expect(reflection.storage).toEqual([
+    { name: "words", type: "uint", count: 4 },
+  ]);
+  expect(reflection.textures).toEqual([{ name: "texture0", integer: "sint" }]);
+  expect(graph.color).toBe(declaration.graph().color + 1);
+});
+
+it("keeps earlier local values stable and rejects type and builder mismatches", () => {
+  const b = new ShaderGraphBuilder(),
+    local = b.variable([1, 2]);
+  const old = local.value;
+  const next = local.assign(local.value.add([2, 3]));
+  expect(local.value).toBe(next);
+  expect(old.nodeId).not.toBe(next.nodeId);
+  expect(() => local.assign(1)).toThrow(/preserve its type/);
+  expect(() => local.assign(new ShaderGraphBuilder().constant([2, 4]))).toThrow(
+    /different builder/,
+  );
+  expect(local.value).toBe(next);
+});
