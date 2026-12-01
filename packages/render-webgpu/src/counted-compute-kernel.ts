@@ -1,5 +1,4 @@
 import { FourError } from "@fourjs/core";
-import type { WebgpuRenderer } from "./webgpu-renderer.js";
 import type { ComputePassDescriptor } from "@fourjs/render";
 import type { GpuDevice } from "./webgpu-device.js";
 import { createComputeBuffer, writeComputeBuffer } from "./wgpu-compute.js";
@@ -31,7 +30,10 @@ export interface CountedComputeKernel {
 /** Builds a bounded entry point and reuses the same GPU pipeline as the count changes. */
 export function createCountedComputeKernel(
   currentDevice: () => GpuDevice,
-  renderer: Pick<WebgpuRenderer, "compute" | "prepareCompute">,
+  renderer: {
+    compute(pass: ComputePassDescriptor): void;
+    prepareCompute(passes: readonly ComputePassDescriptor[]): Promise<void>;
+  },
   options: CountedComputeKernelOptions,
 ): CountedComputeKernel {
   const device = currentDevice();
