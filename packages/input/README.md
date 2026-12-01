@@ -97,3 +97,31 @@ To rotate a draggable node with the secondary mouse button, provide
 `onDrag`. Each incremental rotation uses the camera's up and right axes
 at the start of the gesture. Set `rotateSpeed` to adjust sensitivity or
 `rotateWhen(event)` to select a different button or pointing device.
+
+## Input on a transferred canvas
+
+Use `forwardCanvasInput` on the page and `WorkerCanvasInput` in the rendering worker. A dedicated `MessageChannel` keeps input for each canvas separate from frame commands.
+
+```ts
+// Page
+const channel = new MessageChannel();
+const drawingSurface = canvas.transferControlToOffscreen();
+worker.postMessage({ drawingSurface, inputPort: channel.port2 }, [
+  drawingSurface,
+  channel.port2,
+]);
+const bridge = forwardCanvasInput(canvas, channel.port1, {
+  keyboardTarget: window,
+  capturePointers: true,
+  preventDefault: ["wheel"],
+});
+
+// Worker, after receiving inputPort
+const surface = new WorkerCanvasInput(inputPort);
+const pointer = new PointerInput(surface, { camera, pickables });
+const keyboard = new KeyboardInput(surface, { focusTarget });
+```
+
+Pointer, wheel and keyboard events carry the CSS bounds sampled when the browser dispatched them. Scene picking therefore uses the current layout after scrolling, moving or scaling the canvas. Call `bridge.syncBounds()` to publish a layout change between input events. Keyboard events and blur default to the canvas when `keyboardTarget` is omitted. Enable pointer capture to retain a drag outside the canvas. Choose browser default suppression on the page because worker delivery is asynchronous. Dispose the input adapters, worker surface and host bridge when their scene closes. The application owns and closes both ports.
+
+Worker-side `MapControls`, `OrbitControls` and `TrackballControls` can connect to the same surface. Its CSS dimensions and document-level input reflect the connected canvas. Using a bidirectional `MessagePort` also lets controls set the canvas’s actual `touch-action` while connected. Disconnecting restores the previous setting and preserves any subsequent application override.

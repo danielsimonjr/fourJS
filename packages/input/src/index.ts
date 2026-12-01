@@ -113,3 +113,9 @@ export {
   type SelectionElement,
   type SelectionSurface,
 } from "./selection-helper.js";
+
+export {
+  forwardCanvasInput,
+  WorkerCanvasInput,
+  type WorkerCanvasInputOptions,
+} from "./worker-canvas-input.js";
