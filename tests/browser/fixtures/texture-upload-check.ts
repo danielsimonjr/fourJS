@@ -8,6 +8,124 @@ import { build } from "vite";
 import { loadProbe } from "./cube-background-check.js";
 
 export function registerTextureUploadTest(): void {
+  test("batched positions, frames, colors and indirect IDs match r187", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "shader-batch-page.mjs",
+      "[data-shader-batch='ready']",
+    );
+    const gpu = info.project.name === "webgpu";
+    for (const fallback of gpu ? [false] : [false, true]) {
+      const rows = await page.evaluate(
+        ([gpu, omit]) =>
+          (
+            window as unknown as {
+              shaderBatchProbe(
+                gpu: boolean,
+                omit: boolean,
+              ): Promise<
+                { channel: number; maxError: number; marked: number }[]
+              >;
+            }
+          ).shaderBatchProbe(gpu, omit),
+        [gpu, fallback] as const,
+      );
+      expect(rows).toHaveLength(35);
+      expect(rows.filter((r) => r.maxError > 0)).toEqual([]);
+      expect(rows.every((r) => r.marked > 0 && r.marked < 768)).toBe(true);
+    }
+  });
+  test("point primitive and sized sprite UVs match r187 WebGL point nodes", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "shader-point-uv-page.mjs",
+      "[data-point-uv='ready']",
+    );
+    const rows = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            pointUVProbe(gpu: boolean): Promise<
+              {
+                size: number;
+                primitive: boolean;
+                marked: number;
+                maxError: number;
+                worst: unknown;
+              }[]
+            >;
+          }
+        ).pointUVProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(rows).toHaveLength(10);
+    // Quad interpolation and the GL point rasterizer can round half-byte colors in opposite directions.
+    expect(
+      rows.filter((row) => row.maxError > (row.primitive ? 0 : 1)),
+    ).toEqual([]);
+    for (const row of rows) expect(row.marked).toBe(3 * row.size * row.size);
+  });
+  test("shader clipping, clip distances and fragment builtins match r187", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "shader-clip-distances-page.mjs",
+      "[data-shader-clip='ready']",
+    );
+    const gpu = info.project.name === "webgpu";
+    for (const omit of gpu ? [false, true] : [false]) {
+      const result = await page.evaluate(
+        async ([isGPU, fallback]) =>
+          (
+            window as unknown as {
+              shaderClipProbe(
+                gpu: boolean,
+                omit: boolean,
+              ): Promise<{
+                features: {
+                  available: boolean;
+                  enabled: boolean;
+                  hardware: boolean;
+                  fallback: boolean;
+                };
+                rows: {
+                  mode: string;
+                  name: string;
+                  phase: number;
+                  visible: number;
+                  edges: number;
+                  maxError: number;
+                  mismatch: unknown;
+                }[];
+              }>;
+            }
+          ).shaderClipProbe(isGPU, fallback),
+        [gpu, omit] as const,
+      );
+      expect(result.rows).toHaveLength(40);
+      expect(result.rows.filter((row) => row.maxError > 0)).toEqual([]);
+      expect(
+        result.rows
+          .filter((row) => row.name !== "empty")
+          .every((row) => row.visible > 0 && row.visible < 288),
+      ).toBe(true);
+      expect(
+        result.rows.some((row) => row.mode === "alpha" && row.edges > 0),
+      ).toBe(true);
+      if (gpu) {
+        expect(result.features.enabled).toBe(
+          result.features.available && !omit,
+        );
+        expect(result.features.hardware).toBe(result.features.enabled);
+        expect(result.features.fallback).toBe(!result.features.enabled);
+      }
+    }
+  });
   test("indexed uniform arrays match r187 across two uploads and all scalar, vector, color and square matrix shapes", async ({
     page,
   }, info) => {
