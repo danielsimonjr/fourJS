@@ -1,6 +1,7 @@
 export {
   ShaderMaterialProperties,
   type ShaderMaterialMember,
+  type ShaderPhysicalTerm,
   type ShaderMaterialDetails,
 } from "./shader-material-properties.js";
 export { GlitchPass, type DigitalGlitchSettings } from "./glitch-pass.js";
