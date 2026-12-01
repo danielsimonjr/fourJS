@@ -713,6 +713,7 @@ test("full documentation verification catches broken ledger links from any branc
     "SHADER-ADDONS",
     "TEXTURES",
     "TSL-COMPUTE",
+    "TSL-CORE",
     "TSL-ACCESSORS",
     "TSL-MATH-UTILITIES",
   ])

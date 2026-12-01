@@ -7,11 +7,13 @@ export interface ExportTexturePixels {
   data: Uint8Array;
 }
 
+/** Decode a live compressed texture to RGBA8 for export using the requested size limit. */
 export type DecompressTexture = (
   source: MaterialTexture,
   maxTextureSize: number,
 ) => ExportTexturePixels | PromiseLike<ExportTexturePixels>;
 
+/** Register an exported texture binding to receive the decoded source pixels. */
 export type DeferTexturePixels = (
   source: MaterialTexture,
   apply: (image: ExportTexturePixels) => void,
