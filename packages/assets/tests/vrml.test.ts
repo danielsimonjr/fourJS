@@ -156,3 +156,53 @@ it("rejects malformed syntax, invalid tuples, mismatched independent indices and
     load(header + dag.join("\n"), { maximumDecodedBytes: 20000 }),
   ).rejects.toThrow();
 });
+
+it("validates inline optics, WorldInfo strings and ordered sky and ground stops", () => {
+  const loader = createVrmlLoader();
+  for (const body of [
+    "WorldInfo { info [1] }",
+    'WorldInfo {title ["one", "two"]}',
+    "PerspectiveCamera {heightAngle 3.2}",
+    "OrthographicCamera {height 0}",
+    "PerspectiveCamera {orientation 0 0 0 1}",
+    "PerspectiveCamera {focalDistance [2 3]}",
+    "Background {skyAngle [0.4]}",
+    "Background {skyColor [1 -1 0]}",
+    "Background {skyAngle [.5,.3] skyColor [1 0 0, 1 1 0, 0 0 0]}",
+    "Background {groundAngle [1.7] groundColor [0 1 0, 0 0 1]}",
+  ])
+    expect(() => loader.parse(header + body)).toThrow();
+  expect(
+    loader.parse(
+      header +
+        'WorldInfo {} Group { children [WorldInfo {title "Inner"}] } Background {}',
+    ).worldInfo,
+  ).toEqual({});
+  expect(() =>
+    createVrmlLoader({ maximumDecodedBytes: 4000 }).parse(
+      header + "Background {skyColor [1 1 1]}",
+    ),
+  ).toThrow(/maximumDecodedBytes/);
+});
+
+it("keeps static geometry when an authored scene also declares sensors, lights, event routes or Text", () => {
+  const loader = createVrmlLoader();
+  const source =
+    header +
+    `
+    DEF Clock TimeSensor { cycleInterval 2 }
+    DEF Spin OrientationInterpolator { key [0,1] keyValue [0 1 0 0, 0 1 0 3] }
+    ROUTE Clock.fraction_changed TO Spin.set_fraction
+    Group { children [Fog {} PointLight {} Shape {geometry Text {string ["caption"]}} Shape {geometry Box {}}] }`;
+  const asset = loader.parse(source);
+  expect(asset.nodes).toHaveLength(1);
+  expect(asset.nodes[0].children.map((n) => n.primitive?.kind)).toEqual([
+    "Box",
+  ]);
+  for (const route of [
+    "ROUTE Clock TO Spin.fraction",
+    "ROUTE Clock.value Spin.fraction",
+    "ROUTE Clock.value TO .fraction",
+  ])
+    expect(() => loader.parse(header + route)).toThrow();
+});

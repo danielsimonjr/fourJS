@@ -1,5 +1,9 @@
 import { expect, it } from "vitest";
+import { textureBlockLayouts } from "@fourjs/core";
+import { Texture } from "@fourjs/render";
+import { KTXLoader } from "three/addons/loaders/KTXLoader.js";
 import {
+  createKtx1BlockLoader,
   createKtx1TextureLoader,
   type Ktx1TextureOptions,
 } from "../src/ktx1.js";
@@ -127,4 +131,73 @@ it("skips unknown metadata keys and rejects malformed metadata or a missing mip 
   await expect(load(file(0x83f1, [8]).bytes.slice(0, 64))).rejects.toThrow(
     /mip header/,
   );
+});
+
+it("retains native r187 KTX format identifiers, block payloads and mip dimensions", () => {
+  const native = createKtx1BlockLoader();
+  for (const [name, layout] of Object.entries(textureBlockLayouts)) {
+    const [, blockBytes, bw, gl, glSrgb, , , bh = bw] = layout;
+    for (const internal of [gl, glSrgb].filter(Boolean)) {
+      const { bytes, put, starts } = file(
+        internal,
+        [4 * blockBytes, blockBytes, blockBytes],
+        1,
+        true,
+        "S=l,T=u",
+      );
+      put(36, 2 * bw);
+      put(40, 2 * bh);
+      bytes[68 + 3] = "o".charCodeAt(0);
+      starts.forEach((start, m) =>
+        bytes.fill(m + 170, start, start + (m ? 1 : 4) * blockBytes),
+      );
+      const ref = new KTXLoader().parse(bytes.buffer, true);
+      const result = native.parse(bytes.buffer);
+      expect(ref.format).toBe(internal);
+      expect([
+        result.width,
+        result.height,
+        result.format,
+        result.colorSpace,
+      ]).toEqual([
+        ref.width,
+        ref.height,
+        name,
+        internal === glSrgb ? "srgb" : "linear",
+      ]);
+      expect(result.levels).toEqual(ref.mipmaps.map((m) => m.data));
+      expect(result.uvTransform).toEqual({ repeat: [-1, 1], offset: [1, 0] });
+      const texture = new Texture(result);
+      expect(texture.format).toBe(name);
+      texture.dispose();
+    }
+  }
+});
+it("preserves KTX cube face order, can select one face and validates excluded mips", async () => {
+  const { bytes, put, starts } = file(0x8d64, [8, 8], 6);
+  put(36, 4);
+  put(40, 4);
+  for (const [mip, start] of starts.entries())
+    for (let f = 0; f < 6; f++)
+      bytes.fill(16 * mip + f, start + f * 8, start + (f + 1) * 8);
+  const full = await createKtx1BlockLoader().load(
+    new Response(bytes),
+    "example.ktx",
+  );
+  expect(full.dimension).toBe("cube");
+  expect(full.format).toBe("etc2-rgb8unorm");
+  expect(full.levels).toEqual(
+    starts.map((start) => bytes.subarray(start, start + 48)),
+  );
+  const single = createKtx1BlockLoader({ face: 4, mipmaps: false });
+  expect(single.parse(bytes.buffer).levels).toEqual([
+    new Uint8Array(8).fill(4),
+  ]);
+  expect(() => single.parse(bytes.slice(0, -1).buffer)).toThrow();
+  expect(() =>
+    createKtx1BlockLoader({ supportedFormats: [] }).parse(bytes.buffer),
+  ).toThrow();
+  put(36, 2);
+  put(40, 2);
+  expect(() => single.parse(bytes.buffer)).toThrow();
 });
