@@ -266,6 +266,8 @@ to the graph's colour output and can instead select a typed intermediate node.
 subgraph into the caller's scope. Repeating the same call with identical argument
 expression handles reuses its result. Named samplers and storage buffers keep their declared binding types. A function that reads a mesh index uses the vertex or instance index at the draw that called it.
 
+Use `vector.withComponents(pattern, value)` to copy a floating-point vector with selected lanes replaced. Supply a distinct `xyzw` lane for each component of the replacement. For example, `uv.withComponents("yx", uv.swizzle("xy"))` swaps the original coordinates. The returned expression has the source vector’s type.
+
 Use `builder.variable(initial)` to hold a scalar or vector while building expressions. `local.assign(expression)` replaces the current value with another expression of the same type. Each read of `local.value` captures the expression that was current at that point.
 
 ```ts

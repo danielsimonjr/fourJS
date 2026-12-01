@@ -446,6 +446,42 @@ export class ShaderExpression {
     return this.#builder.mix(this, b, t);
   }
 
+  /**
+   * Returns a new floating-point vector whose selected components come from
+   * the replacement in written order. Reads always see the original value.
+   */
+  withComponents(
+    pattern: string,
+    replacement: ShaderOperand,
+  ): ShaderExpression {
+    const type = this.#builder.typeOf(this);
+    if (type !== "vec2" && type !== "vec3" && type !== "vec4")
+      throw new RangeError(
+        "Component replacement requires a floating-point vector.",
+      );
+    const components = "xyzw".slice(0, SHADER_VALUE_COMPONENTS[type]);
+    if (
+      typeof pattern !== "string" ||
+      !pattern.length ||
+      new Set(pattern).size !== pattern.length ||
+      Array.from(pattern).some((lane) => !components.includes(lane))
+    )
+      throw new RangeError("invalid swizzle assignment: " + pattern);
+    const value = this.#builder.expression(replacement);
+    if (
+      this.#builder.typeOf(value) !==
+      (pattern.length === 1 ? "float" : "vec" + String(pattern.length))
+    )
+      throw new RangeError("swizzle assignment dimensions differ");
+    return this.#builder[type](
+      ...Array.from(components, (lane) => {
+        const index = pattern.indexOf(lane);
+        if (index < 0) return this.swizzle(lane);
+        return pattern.length === 1 ? value : value.swizzle(components[index]);
+      }),
+    );
+  }
+
   /** Component selection — `"x"`, `"xy"`, `"zyx"`, … over `xyzw`. */
   swizzle(pattern: string): ShaderExpression {
     return this.#builder.swizzle(this, pattern);

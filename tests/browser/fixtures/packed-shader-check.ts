@@ -8,7 +8,13 @@ declare global {
     ): Promise<{ actual: number[]; original: number[] }[]>;
     packedWords(
       gpu: boolean,
-      mode?: "packed" | "count" | "bitcast" | "operators" | "variables",
+      mode?:
+        | "packed"
+        | "count"
+        | "bitcast"
+        | "operators"
+        | "variables"
+        | "components",
     ): Promise<
       {
         name: string;
@@ -104,6 +110,11 @@ export function registerPackedShaderTest() {
       "bitcast",
       13,
       "integer and floating bitcasts match r187 and exact 32-bit words",
+    ],
+    [
+      "components",
+      6,
+      "vector component updates match r187 setters for all four lanes and self-swaps",
     ],
     [
       "variables",

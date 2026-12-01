@@ -294,10 +294,33 @@ function bitcastCases(a) {
   return rows;
 }
 
+function componentCases(a) {
+  const source = a.value("vec4", [11, 29, 67, 151]);
+  const rows = [];
+  for (const [i, component] of Three.vectorComponents.entries()) {
+    const bytes = [11, 29, 67, 151];
+    bytes[i] = 201;
+    rows.push([
+      component,
+      a.replace(source, component, a.value("float", 201)),
+      bytes.reduce((word, b, k) => word | (b << (k * 8)), 0),
+    ]);
+  }
+  rows.push([
+    "yz",
+    a.replace(source, "yz", a.value("vec2", [43, 89])),
+    0x97592b0b,
+  ]);
+  // Swap two separated lanes while reading both original values.
+  rows.push(["wx", a.swapEnds(source), 0x0b431d97]);
+  return rows;
+}
+
 window.packedWords = async (gpu, mode = "packed") => {
   const makeCases = {
     variables: (a) => variableCases(a.variableSample),
     packed: cases,
+    components: componentCases,
     count: bitcountCases,
     bitcast: bitcastCases,
     operators: integerOperatorCases,
@@ -331,6 +354,9 @@ window.packedWords = async (gpu, mode = "packed") => {
     const runtimeWord = uniform(0);
     const refCases = makeCases({
       variableSample: (op, type) => threeVariableSample(runtimeWord, op, type),
+      replace: (source, pattern, value) =>
+        source["set" + pattern.toUpperCase()](value),
+      swapEnds: (source) => source.setW(source.x).setX(source.w),
       // Keep high-bit shifts out of WGSL constant-expression evaluation.
       word: (n) => uniform(n, "uint"),
       // Three's WGSL generator requires an explicit four-lane shift count.
@@ -355,6 +381,9 @@ window.packedWords = async (gpu, mode = "packed") => {
     const nativeCases = makeCases({
       variableSample: (op, type) =>
         nativeVariableSample(b, b.uniform("runtimeWord", "float"), op, type),
+      replace: (source, pattern, value) =>
+        source.withComponents(pattern, value),
+      swapEnds: (source) => source.withComponents("wx", source.swizzle("xw")),
       word: (n) => b.integer("uint", n),
       broadcastCount: (n) => b.integer("uint", n),
       integerOp: (name, x, ...args) => x[name](...args),
