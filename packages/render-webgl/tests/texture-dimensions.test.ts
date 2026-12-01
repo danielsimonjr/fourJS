@@ -228,3 +228,43 @@ it.each(["rgba8unorm", "rgba16float"] as const)(
     cache.dispose();
   },
 );
+
+it("uploads unaligned RGBA32F bytes and regional float patches without quantization", () => {
+  const { gl, image2d } = withTexImage3D();
+  const sub = vi.fn<NonNullable<WebglContext["texSubImage2D"]>>();
+  gl.texSubImage2D = sub;
+  const cache = new TextureCache(gl);
+  const pixels = Float32Array.of(1, 4, 8, 1, 1 + 2 ** -18, 0, 42, 1);
+  const bytes = new Uint8Array(33).subarray(1);
+  bytes.set(new Uint8Array(pixels.buffer));
+  const texture = new Texture({
+    width: 2,
+    height: 1,
+    format: "rgba32float",
+    data: bytes,
+  });
+  expect(cache.acquire(texture)).toBeTruthy();
+  const uploaded = image2d.mock.calls[0];
+  expect(uploaded[2]).toBe(GL.RGBA32F);
+  expect(uploaded[7]).toBe(GL.FLOAT);
+  expect(uploaded[8]).toEqual(pixels);
+  texture.markDirty(new Rectangle2(1, 0, 1, 1));
+  cache.acquire(texture);
+  expect(sub.mock.calls[0][7]).toBe(GL.FLOAT);
+  expect(sub.mock.calls[0][8]).toEqual(pixels.subarray(4));
+  const extension = vi.fn(() => null as object | null);
+  gl.getExtension = extension;
+  texture.source = { ...texture.source, filter: "linear" };
+  expect(cache.acquire(texture)).toBeNull();
+  expect(extension).toHaveBeenCalledWith("OES_texture_float_linear");
+  extension.mockReturnValue({});
+  cache.forget();
+  expect(cache.acquire(texture)).toBeTruthy();
+  texture.source = { ...texture.source, mipmaps: true };
+  extension.mockReturnValue(null);
+  expect(cache.acquire(texture)).toBeNull();
+  expect(extension).toHaveBeenCalledWith("EXT_color_buffer_float");
+  expect(cache.size).toBe(0);
+  texture.dispose();
+  cache.dispose();
+});

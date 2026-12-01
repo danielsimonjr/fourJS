@@ -683,6 +683,18 @@ export class WgpuTextureCache {
     ) {
       return null;
     }
+    if (
+      !texture.disposed &&
+      texture.format === "rgba32float" &&
+      !this.#device.features?.has("float32-filterable") &&
+      (!any || texture.mipmaps)
+    ) {
+      devWarnOnce(
+        "webgpu-float32-filtering",
+        "RGBA32F material filtering and mipmap generation require float32-filterable. Use a base-level shader texel load on this device.",
+      );
+      return null;
+    }
     if (texture.externalRecord)
       return texture.externalRecord(this.#device) as WgpuTextureRecord | null;
     const existing = this.#records.get(texture.id);
@@ -1140,6 +1152,11 @@ export class WgpuTextureCache {
         ? handle.createView()
         : handle.createView({ dimension: viewDimension });
     const sampler = this.#acquireSampler(texture, levels > 1);
+    const sampleType =
+      texture.format === "rgba32float" &&
+      !device.features?.has("float32-filterable")
+        ? "unfilterable-float"
+        : integerSampleType(texture.format);
     return {
       texture: handle,
       view,
@@ -1147,9 +1164,9 @@ export class WgpuTextureCache {
       bindGroup: device.createBindGroup({
         label: `fourJS:map:${texture.id}`,
         layout:
-          dimension === "2d" && !integerSampleType(texture.format)
+          dimension === "2d" && !sampleType
             ? this.bindGroupLayout
-            : this.#layoutFor(viewDimension, integerSampleType(texture.format)),
+            : this.#layoutFor(viewDimension, sampleType),
         entries: [
           { binding: MAP_TEXTURE_BINDING, resource: view },
           { binding: MAP_SAMPLER_BINDING, resource: sampler },
@@ -1405,7 +1422,12 @@ function textureState(texture: WgpuCacheableTexture): string {
 
 function uncompressedFormat(format: string | undefined, srgb: boolean): string {
   if (format && integerSampleType(format)) return format;
-  if (format === "r8unorm" || format === "rg8unorm" || format === "rgba16float")
+  if (
+    format === "r8unorm" ||
+    format === "rg8unorm" ||
+    format === "rgba16float" ||
+    format === "rgba32float"
+  )
     return format;
   return srgb ? "rgba8unorm-srgb" : "rgba8unorm";
 }

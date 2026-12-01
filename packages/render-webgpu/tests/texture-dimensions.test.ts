@@ -253,3 +253,46 @@ it("uploads sRGB volume mips filtered in linear light with linear alpha", () => 
     188, 188, 188, 128,
   ]);
 });
+
+it.each([false, true])(
+  "preserves native float writes and selects the device's supported binding (filterable=%s)",
+  (filterable) => {
+    const gpu = createRecordingGpu({
+      features: filterable ? ["float32-filterable"] : [],
+    });
+    const cache = new WgpuTextureCache(gpu.device!);
+    const data = Float32Array.of(1, 2, 3, 1, 1 + 2 ** -17, 4, 8, 1);
+    const texture = new Texture({
+      width: 2,
+      height: 1,
+      format: "rgba32float",
+      data,
+    });
+    expect(cache.acquireResource(texture)!.byteLength).toBe(32);
+    expect(gpu.callsOf("device.createTexture")[0].args[0]).toMatchObject({
+      format: "rgba32float",
+    });
+    expect(
+      gpu.callsOf("device.createBindGroupLayout").at(-1)!.args[0],
+    ).toMatchObject({
+      entries: [
+        {
+          texture: { sampleType: filterable ? "float" : "unfilterable-float" },
+        },
+        {},
+      ],
+    });
+    texture.markDirty(new Rectangle2(1, 0, 1, 1));
+    cache.acquireResource(texture);
+    const write = gpu.callsOf("queue.writeTexture").at(-1)!.args;
+    expect(write[0]).toMatchObject({ origin: [1, 0, 0] });
+    expect(write[2]).toMatchObject({ offset: 16, bytesPerRow: 32 });
+    expect(write[3]).toEqual([1, 1]);
+    expect(Array.from(write[1] as Uint8Array)).toEqual(
+      Array.from(new Uint8Array(data.buffer)),
+    );
+    expect(Boolean(cache.acquire(texture))).toBe(filterable);
+    texture.dispose();
+    cache.dispose();
+  },
+);

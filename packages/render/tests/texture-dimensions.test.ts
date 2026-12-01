@@ -168,3 +168,24 @@ it.each(["rgba8sint", "rgba8uint"] as const)(
     texture.dispose();
   },
 );
+
+it("retains the exact native float32 pixels, byte offset and storage size", () => {
+  const baseline = textureMemoryBytes();
+  const data = Float32Array.of(-1, 1 + 2 ** -17, 4, 0.5, 1, 8).subarray(1, 5);
+  const source = { width: 1, height: 1, format: "rgba32float" as const, data };
+  const texture = new Texture(source);
+  expect(texture.byteLength).toBe(16);
+  expect(texture.filter).toBe("nearest");
+  expect(texture.data!.buffer).toBe(data.buffer);
+  expect(texture.data!.byteOffset).toBe(4);
+  const replacement = Float32Array.of(4, 5, 6, 1);
+  texture.source = { ...source, data: replacement };
+  expect(texture.data!.buffer).toBe(replacement.buffer);
+  expect(() => new Texture({ ...source, width: 2 })).toThrow(/bytes/);
+  expect(() => new Texture({ ...source, colorSpace: "srgb" })).toThrow(
+    /linear/,
+  );
+  expect(() => new Texture({ ...source, dimension: "cube" })).toThrow(/2D/);
+  texture.dispose();
+  expect(textureMemoryBytes()).toBe(baseline);
+});

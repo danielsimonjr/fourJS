@@ -1206,6 +1206,85 @@ export function registerTextureUploadTest(): void {
       expect(a).toBe(255);
     }
   });
+  test("preserves RGBA32F sampling precision and dirty uploads across both sampling paths", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "float32-texture-page.ts",
+      "[data-float32-texture='ready']",
+    );
+    const backend = info.project.name === "webgpu" ? "webgpu" : "webgl";
+    const hardware = await page.evaluate(async (b) => {
+      if (b === "webgl") {
+        const gl = document.createElement("canvas").getContext("webgl2");
+        const linear = !!gl?.getExtension("OES_texture_float_linear");
+        return {
+          linear,
+          mips: linear && !!gl?.getExtension("EXT_color_buffer_float"),
+        };
+      }
+      const gpu = (
+        navigator as Navigator & {
+          gpu?: {
+            requestAdapter(): Promise<{
+              features: { has(value: string): boolean };
+            } | null>;
+          };
+        }
+      ).gpu;
+      const linear =
+        (await gpu?.requestAdapter())?.features.has("float32-filterable") ??
+        false;
+      return { linear, mips: linear };
+    }, backend);
+    const modes: ("load" | "linear" | "mipmap")[] = ["load"];
+    if (hardware.linear) modes.push("linear");
+    if (hardware.mips) modes.push("mipmap");
+    for (const mode of modes) {
+      const colors = await page.evaluate(
+        ({ backend, mode }) =>
+          window.sampleFloat32(backend as "webgl" | "webgpu", mode),
+        { backend, mode },
+      );
+      expect(colors, mode).toEqual([
+        [255, 128, 64, 255],
+        [64, 255, 128, 255],
+      ]);
+    }
+    if (backend === "webgpu" && hardware.linear) {
+      const colors = await page.evaluate(async () => {
+        const gpu = (
+          navigator as Navigator & {
+            gpu: { requestAdapter(): Promise<object> };
+          }
+        ).gpu;
+        const adapter = await gpu.requestAdapter();
+        const proto = Object.getPrototypeOf(adapter) as object;
+        const original = Object.getOwnPropertyDescriptor(proto, "features")!;
+        Object.defineProperty(proto, "features", {
+          ...original,
+          get() {
+            const features = original.get!.call(this) as ReadonlySet<string>;
+            return {
+              has(name: string) {
+                return name !== "float32-filterable" && features.has(name);
+              },
+            };
+          },
+        });
+        try {
+          return await window.sampleFloat32("webgpu", "load");
+        } finally {
+          Object.defineProperty(proto, "features", original);
+        }
+      });
+      expect(colors).toEqual([
+        [255, 128, 64, 255],
+        [64, 255, 128, 255],
+      ]);
+    }
+  });
   test("normalized R8 and RG8 preserve tight rows, partial uploads and slice channels", async ({
     page,
   }, info) => {

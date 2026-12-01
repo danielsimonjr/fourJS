@@ -177,7 +177,8 @@ export type TextureMapRole = "color" | "data";
  * Texel formats a {@link TextureSource} can hold (§77, R-30c compressed
  * containers). `"rgba8unorm"` is the default tightly packed RGBA8 data.
  * `"r8unorm"` and `"rg8unorm"` store one or two linear normalized unsigned bytes per texel.
- * `"rgba16float"` stores linear RGBA binary16 values at eight bytes per texel. The
+ * `"rgba16float"` stores linear RGBA binary16 values at eight bytes per texel.
+ * `"rgba32float"` stores four linear float32 samples per 2D texel (sixteen bytes). The
  * rest are block-compressed (WebGPU names), using their format’s native block extent and byte count,
  * carried as per-level byte arrays in {@link TextureSource.levels}. A closed
  * set: a backend reports which it can upload through
@@ -190,6 +191,7 @@ export type TextureFormat =
   | "rg8unorm"
   | "rgba8unorm"
   | "rgba16float"
+  | "rgba32float"
   | TextureBlockFormat;
 
 /** The built-in block formats, available without registering the extended format set. */
@@ -207,6 +209,7 @@ const TEXTURE_FORMATS: readonly TextureFormat[] = [
   "rg8unorm",
   "rgba8unorm",
   "rgba16float",
+  "rgba32float",
 ];
 
 /** Byte length of a BC7, ETC2 RGBA or ASTC block (the original compressed formats). */
@@ -318,7 +321,7 @@ export interface TextureSource {
   readonly depth?: number;
 
   /**
-   * Texel format. Defaults to `"rgba8unorm"`. R8 and RG8 use tightly packed linear bytes. For `"rgba16float"`, pass the byte view of four packed binary16 components per texel. A compressed 2D or array format
+   * Texel format. Defaults to `"rgba8unorm"`. R8 and RG8 use tightly packed linear bytes. For `"rgba16float"`, pass the byte view of four packed binary16 components per texel. RGBA32F accepts the byte view of four float32 samples. A compressed 2D or array format
    * (R-30c) needs `levels` (and no `data`), `width`/`height`
    * multiples of the format's block extent, and no `mipmaps` flag: the chain is
    * whatever `levels` holds. `colorSpace: "srgb"` selects the sRGB variant.
@@ -631,6 +634,8 @@ export function textureTexelBytes(format?: string): number {
       return 2;
     case "rgba16float":
       return 8;
+    case "rgba32float":
+      return 16;
     default:
       return 4;
   }
@@ -746,8 +751,35 @@ function validateCompressed(
   });
 }
 
+/** A linear RGBA32F image with four native float32 samples per pixel. */
+export type Float32TextureSource = Omit<TextureSource, "format" | "data"> & {
+  readonly format: "rgba32float";
+  readonly data: Float32Array;
+};
+function isFloat32Source(
+  source: TextureSource | Float32TextureSource,
+): source is Float32TextureSource {
+  return source.data instanceof Float32Array;
+}
+function byteSource(
+  source: TextureSource | Float32TextureSource,
+): TextureSource {
+  if (!isFloat32Source(source)) return source;
+  if (source.format !== "rgba32float")
+    throw new RangeError("Float32Array pixels require RGBA32F storage.");
+  const { data } = source;
+  return {
+    ...source,
+    data: new Uint8Array(data.buffer, data.byteOffset, data.byteLength),
+  };
+}
 /** Runs the §85 checks for one source. Throws on the first violation. */
-export function validateTextureSource(source: TextureSource): void {
+export function validateTextureSource(
+  input: TextureSource | Float32TextureSource,
+): void {
+  validateTextureBytes(byteSource(input));
+}
+function validateTextureBytes(source: TextureSource): void {
   validateEnum(source.dimension, DIMENSIONS, "dimension");
   const compressed =
     source.format && textureBlockLayouts[source.format as TextureBlockFormat];
@@ -808,9 +840,13 @@ export function validateTextureSource(source: TextureSource): void {
       "Integer texture loads require a nearest-filtered 2D base level.",
     );
   const half = source.format === "rgba16float";
+  const full = source.format === "rgba32float";
+  if (full && (source.dimension ?? "2d") !== "2d")
+    throw new RangeError("RGBA32F sources require a 2D texture.");
   if (
     (integer ||
       half ||
+      full ||
       source.format === "r8unorm" ||
       source.format === "rg8unorm" ||
       compressed?.[4] === 0) &&
@@ -934,8 +970,9 @@ export class Texture implements Disposable, SpriteTexture {
 
   #disposed = false;
 
-  constructor(source: TextureSource) {
-    validateTextureSource(source);
+  constructor(input: TextureSource | Float32TextureSource) {
+    const source = byteSource(input);
+    validateTextureBytes(source);
     this.#source = source;
     noteTexture(1, this.byteLength);
     trackRenderDisposable(this, this.id);
@@ -954,8 +991,9 @@ export class Texture implements Disposable, SpriteTexture {
     return this.#source;
   }
 
-  set source(value: TextureSource) {
-    validateTextureSource(value);
+  set source(input: TextureSource | Float32TextureSource) {
+    const value = byteSource(input);
+    validateTextureBytes(value);
     const before = this.byteLength;
     this.#source = value;
     noteTexture(0, this.byteLength - before);
@@ -1026,8 +1064,8 @@ export class Texture implements Disposable, SpriteTexture {
   }
 
   /**
-   * How this texture is sampled between texel centres (§77; R-30), `"linear"`
-   * when the source names none — see {@link TextureSource.filter}.
+   * Sampling between texel centres (§77; R-30) defaults to nearest for integer
+   * or RGBA32F storage and linear for other formats — see {@link TextureSource.filter}.
    *
    * Resolved here rather than left optional for `colorSpace`'s reason: the
    * backend reads one value and never repeats the `??`, while
@@ -1042,7 +1080,9 @@ export class Texture implements Disposable, SpriteTexture {
   get filter(): TextureFilter {
     return (
       this.#source.filter ??
-      (integerSampleType(this.format) ? "nearest" : "linear")
+      (integerSampleType(this.format) || this.format === "rgba32float"
+        ? "nearest"
+        : "linear")
     );
   }
 
