@@ -1,6 +1,8 @@
 name: CI
 
 on:
+  pull_request:
+    branches: [ci/measure-server-gate]
   workflow_dispatch:
     inputs:
       revision:
@@ -20,7 +22,7 @@ jobs:
       cancel-in-progress: true
     uses: ./.github/workflows/ci-work.yml
     with:
-      revision: ${{ inputs.revision }}
+      revision: ${{ github.event_name == 'pull_request' && (github.event.action == 'opened' && 'old' || 'prose') || inputs.revision }}
 
   ci:
     name: Build, test, and checks

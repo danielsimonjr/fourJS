@@ -9,7 +9,7 @@ on:
       scope:
         value: ${{ jobs.verify.result }}
       prose:
-        value: "false"
+        value: ${{ inputs.revision == 'prose' && 'true' || 'false' }}
       results:
         value: ${{ jobs.verify.outputs.results }}
 permissions:
@@ -19,7 +19,7 @@ jobs:
     if: inputs.revision != 'skipped'
     outputs:
       results: ${{ steps.receipt.outputs.results }}
-    runs-on: ubuntu-slim
+    runs-on: ubuntu-24.04-arm
     steps:
       - name: Verify
         id: receipt
@@ -28,6 +28,8 @@ jobs:
         run: |
           if [[ "$REVISION" == old ]]; then sleep 60; fi
           [[ "$REVISION" != failed ]]
-          if [[ "$REVISION" != incomplete ]]; then
+          if [[ "$REVISION" == prose ]]; then
+            echo "results=skipped,skipped,skipped" >> "$GITHUB_OUTPUT"
+          elif [[ "$REVISION" != incomplete ]]; then
             echo "results=success,success,success" >> "$GITHUB_OUTPUT"
           fi
