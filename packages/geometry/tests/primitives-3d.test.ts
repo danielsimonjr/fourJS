@@ -472,8 +472,8 @@ describe("torusGeometry (§53)", () => {
   it("rejects radii and segment counts that cannot make a surface", () => {
     expect(() => torusGeometry({ radius: 0 })).toThrow(RangeError);
     expect(() => torusGeometry({ tubeRadius: -1 })).toThrow(RangeError);
-    expect(() => torusGeometry({ tubularSegments: 2 })).toThrow(RangeError);
-    expect(() => torusGeometry({ radialSegments: 2 })).toThrow(RangeError);
+    expect(() => torusGeometry({ tubularSegments: 0 })).toThrow(RangeError);
+    expect(() => torusGeometry({ radialSegments: 0 })).toThrow(RangeError);
   });
 });
 

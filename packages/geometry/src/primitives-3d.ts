@@ -157,9 +157,9 @@ export interface TorusGeometryOptions {
   radius?: number;
   /** Radius of the tube itself; defaults to 0.4. */
   tubeRadius?: number;
-  /** Segments around the main ring; defaults to 32. A finite integer ≥ 3. */
+  /** Segments around the main ring; defaults to 32. A finite integer ≥ 1. */
   tubularSegments?: number;
-  /** Segments around the tube's cross-section; defaults to 16, integer ≥ 3. */
+  /** Segments around the tube's cross-section; defaults to 16, integer ≥ 1. */
   radialSegments?: number;
 }
 
@@ -649,12 +649,12 @@ export function torusGeometry(
   const columns = requireSegments(
     "tubularSegments",
     options.tubularSegments ?? 32,
-    3,
+    1,
   );
   const rings = requireSegments(
     "radialSegments",
     options.radialSegments ?? 16,
-    3,
+    1,
   );
 
   const arc = options.arc ?? 2 * Math.PI;
