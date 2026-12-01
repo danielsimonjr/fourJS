@@ -175,7 +175,7 @@ export class NodeMaterial extends Material {
    * Does not bump {@link Material.version} — uniform values are per-draw
    * state a backend re-reads, exactly like the §57 render-state fields.
    */
-  setUniform(name: string, value: number | readonly number[]): this {
+  setUniform(name: string, value: number | ArrayLike<number>): this {
     const record = this.#uniforms.get(name);
     if (record === undefined) {
       throw new RangeError(
@@ -209,7 +209,8 @@ export class NodeMaterial extends Material {
           `${String(components)} components; got ${String(value.length)} (§85).`,
       );
     }
-    for (const component of value) {
+    for (let i = 0; i < components; i++) {
+      const component = value[i];
       if (!Number.isFinite(component)) {
         throw new RangeError(
           `NodeMaterial uniform ${JSON.stringify(name)} components must be ` +

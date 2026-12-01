@@ -1,3 +1,4 @@
+import type { Matrix4 } from "@fourjs/math";
 import type { NodeMaterial } from "@fourjs/materials";
 import type { Node, Viewport } from "@fourjs/scene";
 import type { NodeRenderItem } from "./render-list.js";
@@ -11,6 +12,8 @@ export interface ShaderDrawContext {
   readonly item: Readonly<NodeRenderItem>;
   /** Source node identifier. Absent on synthetic render items created without a scene node. */
   readonly objectId: string | undefined;
+  /** Source scene node, looked up on first use. Synthetic items can have no source node. */
+  readonly object: Node | undefined;
 }
 
 type DrawHook = (context: ShaderDrawContext) => void;
@@ -32,6 +35,12 @@ export interface ShaderDrawHooks {
   readonly afterObject?: DrawHook;
 }
 
+let sources: WeakMap<Matrix4, WeakRef<Node>> | undefined;
+
+/** Remember the source of a captured pose, including an interpolated pose owned by the renderer. */
+export let recordShaderDrawSource:
+  ((matrix: Matrix4, node: Node) => void) | undefined;
+
 const hooksByMaterial = new WeakMap<NodeMaterial, ShaderDrawHooks>();
 let createUpdates:
   ((renderer: Renderer, scene: Node) => ShaderDrawUpdates) | undefined;
@@ -43,6 +52,14 @@ export function setShaderDrawHooks(
 ): void {
   if (hooks) {
     hooksByMaterial.set(material, hooks);
+    if (!sources) {
+      const poses = new WeakMap<Matrix4, WeakRef<Node>>();
+      sources = poses;
+      recordShaderDrawSource = (matrix, node) => {
+        if (poses.get(matrix)?.deref() !== node)
+          poses.set(matrix, new WeakRef(node));
+      };
+    }
     createUpdates ??= (renderer, scene) =>
       new ShaderDrawUpdates(renderer, scene);
   } else hooksByMaterial.delete(material);
@@ -65,7 +82,6 @@ export function beginShaderDrawUpdates(
  */
 class ShaderDrawUpdates {
   readonly #lastView = new Map<NodeMaterial, number>();
-
   constructor(
     private readonly renderer: Renderer,
     private readonly scene: Node,
@@ -80,12 +96,16 @@ class ShaderDrawUpdates {
     if (!hooks) return undefined;
     const previous = this.#lastView.get(item.material);
     this.#lastView.set(item.material, viewIndex);
+    const pose = item.worldMatrix;
     const context: ShaderDrawContext = {
       renderer: this.renderer,
       scene: this.scene,
       view,
       item,
       objectId: item.id,
+      get object() {
+        return sources?.get(pose)?.deref();
+      },
     };
     if (previous === undefined) hooks.beforeFrame?.(context);
     if (previous !== viewIndex) hooks.beforeMaterial?.(context);

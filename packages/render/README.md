@@ -389,4 +389,18 @@ Set `debug: "radiance"` or `debug: "opacity"` on a screen-space voxel gather to 
 
 Attach callbacks with `setShaderDrawHooks(material, hooks)` on a node material. On its first draw, the renderer calls `beforeFrame`, `beforeMaterial`, and `beforeObject`, then `frame`, `material`, and `object`. Each registered material gets its frame callbacks once per scene render call and its material callbacks once per viewport in that call. The object callbacks can set uniforms or texture bindings for the current draw. `afterObject` runs after the backend issues the draw command.
 
-Callbacks receive the renderer, scene, viewport, source object ID, and current render item. The item is pooled. Read it during the callback. Pass `null` to detach the material’s callbacks.
+Callbacks receive the renderer, scene, viewport, source object and its ID, and current render item. The item is pooled. Read it during the callback. Pass `null` to detach the material’s callbacks.
+
+Use `createShaderPropertyUpdates` as the object callback to bind live data to a shared material. Each named reader gets the draw context and can read nested application properties, node metadata, renderer settings or material properties. Uniform readers may return a number, a numeric array, or a vector or matrix with `toArray()`. Texture readers can return a texture or `null`.
+
+```ts
+setShaderDrawHooks(material, {
+  object: createShaderPropertyUpdates({
+    uniforms: {
+      gain: () => settings.lighting.gain,
+      offset: ({ object }) => object?.position.x ?? 0,
+    },
+    textures: { decal: ({ objectId }) => decals.get(objectId ?? "") ?? null },
+  }),
+});
+```

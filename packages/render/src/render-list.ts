@@ -101,6 +101,7 @@
  * the next build into the same array.
  */
 
+import { recordShaderDrawSource } from "./shader-draw-hooks.js";
 import { DEV, devWarnOnce } from "@fourjs/core";
 import type { BufferGeometry } from "@fourjs/geometry";
 import { Matrix4, Quaternion, Vector3 } from "@fourjs/math";
@@ -1236,11 +1237,12 @@ function writeWorldMatrix(
   item.id = node.id;
   if (poses === null) {
     item.worldMatrix = node.transform.worldMatrix;
-    return;
+  } else {
+    const matrix = matrixAt(pool, index);
+    composeRenderPoseMatrix(node, poses, alpha, matrix);
+    item.worldMatrix = matrix;
   }
-  const matrix = matrixAt(pool, index);
-  composeRenderPoseMatrix(node, poses, alpha, matrix);
-  item.worldMatrix = matrix;
+  if (item.kind === "node") recordShaderDrawSource?.(item.worldMatrix, node);
 }
 
 /**
@@ -1374,11 +1376,7 @@ function collectSpriteItem(
   item.material = material;
   item.frame = (node as FramedDrawable).frame ?? null;
   writeSurfaceState(item, node, material, nodeLayers, clip);
-  if (poses === null) {
-    item.worldMatrix = node.transform.worldMatrix;
-  } else {
-    writeWorldMatrix(item, node, pool, index, poses, alpha);
-  }
+  writeWorldMatrix(item, node, pool, index, poses, alpha);
   item.morphWeights = null;
   out[index] = item as RenderItem;
   noteSortKeys(sortTracker, item);

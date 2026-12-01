@@ -53,6 +53,11 @@ export {
   type ShaderDrawContext,
   type ShaderDrawHooks,
 } from "./shader-draw-hooks.js";
+export {
+  createShaderPropertyUpdates,
+  type ShaderPropertyBindings,
+  type ShaderPropertyValue,
+} from "./shader-property-bindings.js";
 export { GaussianSplatMesh } from "./gaussian-mesh.js";
 export type { BoundingSphere } from "./bounds.js";
 export {
