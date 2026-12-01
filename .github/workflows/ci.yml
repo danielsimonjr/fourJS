@@ -2,14 +2,14 @@ name: CI
 
 on:
   push:
-    branches: [experiment/arm-portable-partition-dec1]
+    branches: [experiment/arm-browser-four-dec1]
 
 permissions:
   contents: read
 
 jobs:
   portable:
-    name: Portable package partition on Arm
+    name: Browser lane 4 on Arm
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 30
     steps:
@@ -25,11 +25,16 @@ jobs:
           node-version: "22.22"
       - name: Install dependencies
         run: bun install --frozen-lockfile
-      - name: Build
-        id: build
-        run: bun run build
-      - name: Unit test coverage thresholds
-        run: bun run coverage --shard=1/2
-      - name: Plain package tests
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: bun run test --shard=2/2
+      - name: Build examples and install Playwright Chromium
+        run: |
+          (bun run build && bun run examples:build) &
+          build_pid=$!
+          install_status=0
+          bunx playwright install --with-deps --only-shell chromium || install_status=$?
+          wait "$build_pid" || exit $?
+          exit "$install_status"
+      - name: Browser test
+        timeout-minutes: 20
+        env:
+          FOURJS_BATCH_BROWSER_PROBES: "1"
+        run: node tools/ci/browser-shard.mjs 4
