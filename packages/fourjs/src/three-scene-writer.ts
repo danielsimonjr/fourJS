@@ -2,7 +2,8 @@ import { writeThreeAnimationClip, type AnimationClip } from "@fourjs/animation";
 import { readNodeMaterialSource } from "./three-node-export.js";
 import { ThreeToonNodeMaterial } from "./three-toon-node-material.js";
 import { ThreeShadowNodeMaterial } from "./three-shadow-node-material.js";
-import type { BufferGeometry } from "@fourjs/geometry";
+import type { BufferAttribute, BufferGeometry } from "@fourjs/geometry";
+import { writeThreeMorphIndices } from "./three-morph-weights.js";
 import {
   Material,
   ShadowMaterial,
@@ -27,6 +28,7 @@ import {
   Bone,
   Group,
   isLODGroup,
+  MorphWeights,
   Scene,
   PerspectiveCamera,
   OrthographicCamera,
@@ -53,6 +55,22 @@ export interface ThreeSceneWriteOptions {
   images?: readonly Fields[];
 }
 
+function attributeRecord(attribute: BufferAttribute) {
+  if (attribute.rate !== "vertex")
+    throw new TypeError(
+      "Three static scene export requires vertex attributes.",
+    );
+  const array = attribute.isFloat16BufferAttribute
+    ? attribute.toFloat32()
+    : attribute.array;
+  return {
+    itemSize: attribute.itemSize,
+    type: array.constructor.name,
+    array: Array.from(array),
+    normalized: !attribute.isFloat16BufferAttribute && attribute.normalized,
+  };
+}
+
 function geometryRecord(g: BufferGeometry): Fields {
   const attributes: Fields = {};
   const put = (
@@ -77,19 +95,11 @@ function geometryRecord(g: BufferGeometry): Fields {
   put("skinIndex", 4, g.joints);
   put("skinWeight", 4, g.weights);
   for (const [name, attribute] of g.attributes?.entries() ?? []) {
-    if (attribute.rate !== "vertex" || attribute.isFloat16BufferAttribute)
-      throw new TypeError(
-        "Three static scene export requires ordinary vertex attributes.",
-      );
+    if (g.morphColors?.names.includes(name)) continue;
     const key = attribute.semantic ?? name;
     if (Object.hasOwn(attributes, key))
       throw new Error("Duplicate geometry attribute: " + key);
-    attributes[key] = {
-      itemSize: attribute.itemSize,
-      type: attribute.array.constructor.name,
-      array: Array.from(attribute.array),
-      normalized: attribute.normalized,
-    };
+    attributes[key] = attributeRecord(attribute);
   }
   const data: Fields = { attributes };
   if (g.indices)
@@ -98,12 +108,21 @@ function geometryRecord(g: BufferGeometry): Fields {
       array: Array.from(g.indices),
     };
   if (g.groups.length) data.groups = g.groups.map((group) => ({ ...group }));
+  const morphs: Fields = {};
+  const relative = g.morphColors?.relative ?? false;
+  if (g.morphColors) {
+    morphs.color = g.morphColors.names.map((name) => {
+      const attribute = g.getAttribute(name);
+      if (!attribute)
+        throw new TypeError("Missing color morph target: " + name);
+      return attributeRecord(attribute);
+    });
+  }
   if (g.positions1) {
     const poses = [
       { positions: g.positions1, normals: g.normals1, tangents: g.tangents1 },
       ...(g.extraMorphTargets ?? []),
     ];
-    const morphs: Fields = {};
     for (const [stream, semantic] of [
       ["positions", "position"],
       ["normals", "normal"],
@@ -119,6 +138,17 @@ function geometryRecord(g: BufferGeometry): Fields {
           stream === "tangents" && !pose.tangents
             ? Array.from(array).filter((_, i) => i % 4 !== 3)
             : Array.from(array);
+        if (relative) {
+          if (!base)
+            throw new TypeError(
+              "Missing base stream for relative morph target.",
+            );
+          for (let i = 0; i < values.length; i++) {
+            const j =
+              stream === "tangents" ? Math.floor(i / 3) * 4 + (i % 3) : i;
+            values[i] -= base[j];
+          }
+        }
         return {
           type: "Float32Array",
           itemSize: 3,
@@ -127,8 +157,10 @@ function geometryRecord(g: BufferGeometry): Fields {
         };
       });
     }
+  }
+  if (Object.keys(morphs).length) {
     data.morphAttributes = morphs;
-    data.morphTargetsRelative = false;
+    data.morphTargetsRelative = relative;
   }
   return { uuid: g.id, type: "BufferGeometry", data };
 }
@@ -414,8 +446,12 @@ export function writeThreeObject(
           bindMatrix: Array.from((binding?.matrix ?? new Matrix4()).elements),
         });
       }
-      if (mesh instanceof Mesh && mesh.morphTargetWeights)
-        result.morphTargetInfluences = Array.from(mesh.morphTargetWeights);
+      const weights = mesh.getComponent(MorphWeights);
+      if (weights) {
+        result.morphTargetInfluences = Array.from(weights.weights);
+        const names = writeThreeMorphIndices(weights);
+        if (names) result.morphTargetDictionary = { ...names };
+      }
       assets(result, g, slots);
       result.frustumCulled = mesh.frustumCulled;
       result.castShadow = mesh.castShadow;

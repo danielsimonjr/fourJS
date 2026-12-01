@@ -26,6 +26,10 @@ import {
   setSceneFog,
   type Texture,
 } from "@fourjs/render";
+import {
+  readThreeMorphWeights,
+  importedMorphIndices,
+} from "./three-morph-weights.js";
 import { parseThreeEuler } from "./three-euler.js";
 import { bindThreeEnvironment } from "./three-environment.js";
 import { readThreeColor } from "./three-color.js";
@@ -131,8 +135,7 @@ export function parseThreeObject(
     materials = new Map<string, ThreeMaterialAsset>(),
     animations = new Map<string, ThreeAnimationClip>(),
     nodeAnimations = new Map<Node, readonly ThreeAnimationClip[]>(),
-    lodLevels = new Map<LOD, unknown[]>(),
-    morphNames = new Map<Node, Doc>();
+    lodLevels = new Map<LOD, unknown[]>();
   const meshes: { dispose(): void }[] = [];
   function meshMaterial(key: unknown) {
     return surfaceMaterial(byId(materials, key));
@@ -519,17 +522,20 @@ export function parseThreeObject(
             rigs.pending.set(mesh, d);
           meshes.push(mesh);
           node = mesh;
-          const count = geometry.positions1
-            ? 1 + (geometry.extraMorphTargets?.length ?? 0)
-            : 0;
+          const count = Math.max(
+            geometry.positions1
+              ? 1 + (geometry.extraMorphTargets?.length ?? 0)
+              : 0,
+            geometry.morphColors?.names.length ?? 0,
+          );
           if (count) {
             const weights =
               d.morphTargetInfluences === undefined
                 ? new Float32Array(count)
                 : Float32Array.from(vector(d.morphTargetInfluences, count));
-            mesh.addComponent(new MorphWeights(weights));
-            if (d.morphTargetDictionary !== undefined)
-              morphNames.set(mesh, doc(d.morphTargetDictionary));
+            mesh.addComponent(
+              readThreeMorphWeights(weights, d.morphTargetDictionary),
+            );
           }
           break;
         }
@@ -587,10 +593,9 @@ export function parseThreeObject(
       nodeAnimations,
       animationTarget(subtree = sceneRoot) {
         return new SceneAnimationTarget(subtree, (node, name) => {
-          const names = morphNames.get(node),
-            index =
-              names && Object.hasOwn(names, name) ? names[name] : undefined;
-          return typeof index === "number" ? index : undefined;
+          const component = node.getComponent(MorphWeights);
+          const names = component && importedMorphIndices.get(component);
+          return names && Object.hasOwn(names, name) ? names[name] : undefined;
         });
       },
       dispose,

@@ -1,5 +1,6 @@
 import {
   Node,
+  MorphWeights,
   beginOwnedTransformWrite,
   endOwnedTransformWrite,
   warnAuthorityConflict,
@@ -121,7 +122,9 @@ export class SceneAnimationTarget {
       segments[0] = "morphTargetWeights";
       const key = segments[1];
       if (key !== undefined && !/^\d+$/.test(key)) {
-        const slot = this.morphIndex?.(node, key);
+        const slot =
+          this.morphIndex?.(node, key) ??
+          node.getComponent(MorphWeights)?.targetNames?.lastIndexOf(key);
         if (slot === undefined || !Number.isSafeInteger(slot) || slot < 0)
           throw new Error("Unknown animation morph weight: " + key);
         segments[1] = String(slot);
