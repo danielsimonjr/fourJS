@@ -484,13 +484,85 @@ test("format verification scans the full tree by content and only trusted main v
 });
 
 test("only branches that attempt prose classification can wait for its runner", () => {
-  assert.equal(
-    work.jobs.scope.if,
-    "github.event_name == 'pull_request' && !inputs.release_verification && " +
-      "github.event.pull_request.changed_files <= 8 && (contains(github.head_ref, 'ledger') || " +
-      "(!startsWith(github.head_ref, 'parity/') && !startsWith(github.head_ref, 'ci/') && " +
-      "!startsWith(github.head_ref, 'perf/') && !startsWith(github.head_ref, 'dependabot/github_actions/')))",
+  const expression = new Parser(
+    new Lexer(work.jobs.scope.if).lex().tokens,
+    ["github", "inputs"],
+    [],
+  ).parse();
+  const repository = "owner/fourJS";
+  function classifies({
+    ref,
+    body = "",
+    author = "dependabot[bot]",
+    headRepository = repository,
+    event = "pull_request",
+    release = false,
+    files = 2,
+  }) {
+    const context = JSON.parse(
+      JSON.stringify({
+        github: {
+          repository,
+          head_ref: ref,
+          event_name: event,
+          event: {
+            pull_request: {
+              body,
+              user: { login: author },
+              head: { repo: { full_name: headRepository } },
+              changed_files: files,
+            },
+          },
+        },
+        inputs: { release_verification: release },
+      }),
+      data.reviver,
+    );
+    return new Evaluator(expression, context).evaluate().value;
+  }
+
+  const dependabot = parse(
+    readFileSync(new URL("../.github/dependabot.yml", import.meta.url), "utf8"),
   );
+  const bun = dependabot.updates.find(
+    (update) =>
+      update["package-ecosystem"] === "bun" && update.directory === "/",
+  );
+  for (const group of ["dev-dependencies", "production-dependencies"]) {
+    assert.ok(Object.hasOwn(bun.groups, group));
+    const ref = "dependabot/bun/" + group + "-82cba3f859";
+    const body =
+      "Bumps the " + group + " group with 1 update in the / directory";
+    assert.equal(classifies({ ref, body }), false);
+    for (const override of [
+      { author: "dependabot" },
+      { author: "developer" },
+      { headRepository: "fork/fourJS" },
+      { body: "Bumps an individual dependency" },
+      { body: body.replace(group, group + "-extra") },
+      { body: body.replace(group, "another-configured-group") },
+      { ref: ref.replace(group, "unconfigured") },
+      { ref: ref.replace("bun/", "bun-updates/") },
+      { ref: ref.replace("-82cba3f859", "-ledger") },
+    ]) {
+      assert.equal(classifies({ ref, body, ...override }), true);
+    }
+  }
+  for (const ref of [
+    "ci/example",
+    "parity/example",
+    "perf/example",
+    "dependabot/github_actions/checkout",
+  ]) {
+    assert.equal(classifies({ ref }), false);
+    assert.equal(classifies({ ref: ref + "-ledger" }), true);
+  }
+  assert.equal(classifies({ ref: "docs/evidence" }), true);
+  assert.equal(classifies({ ref: "docs/evidence", files: 9 }), false);
+  assert.equal(classifies({ ref: "docs/evidence", release: true }), false);
+  for (const event of ["push", "workflow_dispatch", "pull_request_target"]) {
+    assert.equal(classifies({ ref: "docs/evidence", event }), false);
+  }
 });
 
 test("the optional lockfile refresh skips exclusively workflow-file changes", () => {
