@@ -33,6 +33,18 @@ const crcTable = Uint32Array.from({ length: 256 }, (_, i) => {
   return n >>> 0;
 });
 
+/** Reserves UTF-16 storage before decoding XML and charges any expansion from a custom decoder. */
+export function decodeModelXml(
+  buffer: ArrayBuffer,
+  decode: (bytes: ArrayBuffer) => string,
+  budget: ModelBudget,
+): string {
+  budget.take(buffer.byteLength * 2);
+  const text = decode(buffer);
+  budget.take(Math.max(0, text.length - buffer.byteLength) * 2);
+  return text;
+}
+
 /** Resolves an OPC part URI inside the package without consulting the network or filesystem. */
 export function partPath(
   path: string,
