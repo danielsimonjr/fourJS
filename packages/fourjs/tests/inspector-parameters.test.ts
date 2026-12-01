@@ -372,7 +372,12 @@ it("restores registered editors, respects storage scope and owns only mounted co
   d.register("edit", mount);
   expect(mount).toHaveBeenCalledTimes(4);
   const [settings] = host.children.slice(-1);
-  const [, , clear, edit] = settings.children;
+  const clear = settings.children.find(
+    (row) => row.textContent === "Clear settings",
+  )!;
+  const edit = settings.children.find(
+    (row) => row.children[0]?.children[0]?.textContent === "edit",
+  )!;
   const input = edit.children[0].children[1];
   input.checked = true;
   input.dispatchEvent(new Event("change"));
@@ -417,7 +422,7 @@ it("restores boolean preferences before editing and reapplies defaults on clear"
   const a = new InspectorSettings(host, { storage, url: "site" });
   a.addBoolean("Overdraw", false, apply);
   expect(() => a.addBoolean("Overdraw", false, apply)).toThrow();
-  const input = host.children[0].children[3].children[0].children[1];
+  const input = host.children[0].children.at(-1)!.children[0].children[1];
   input.checked = true;
   input.dispatchEvent(new Event("change"));
   expect(apply).toHaveBeenLastCalledWith(true);
@@ -882,4 +887,44 @@ it("edits uniforms on the current material while preserving graph identity and s
   editor.dispose();
   current.dispose();
   original.dispose();
+});
+
+it("persists a renderer choice before notifying the app and restores automatic selection on clear", () => {
+  const host = new Element();
+  let saved: string | null = null;
+  const storage = {
+    getItem: () => saved,
+    setItem: (_key: string, value: string) => {
+      saved = value;
+    },
+    removeItem: () => {
+      saved = null;
+    },
+  };
+  const changes: string[] = [];
+  const settings = new InspectorSettings(host, {
+    url: "app",
+    storage,
+    onRendererChange(value) {
+      const restored = new InspectorSettings(new Element(), {
+        url: "app",
+        storage,
+      });
+      expect(restored.rendererSelection).toBe(value);
+      restored.dispose();
+      changes.push(value);
+    },
+  });
+  expect(settings.rendererSelection).toBe("auto");
+  const input = host.children[0].children.at(-1)!.children[0].children[1];
+  input.checked = true;
+  input.dispatchEvent(new Event("change"));
+  input.dispatchEvent(new Event("change"));
+  expect(settings.rendererSelection).toBe("webgl2");
+  expect(changes).toEqual(["webgl2"]);
+  settings.clear();
+  settings.clear();
+  expect(settings.rendererSelection).toBe("auto");
+  expect(changes).toEqual(["webgl2", "auto"]);
+  settings.dispose();
 });

@@ -259,4 +259,29 @@ test("settings restore editor registration and URL or origin scope like r187", a
     await expect(
       root.getByRole("spinbutton", { name: "Exposure value" }),
     ).toHaveCount(0);
+  // The upstream control reloads the page after persisting the backend selection.
+  const captureBackend = () =>
+    page.evaluate(() =>
+      (
+        window as unknown as {
+          inspectBackendPreference(): Promise<string[]>;
+        }
+      ).inspectBackendPreference(),
+    );
+  const first = await captureBackend();
+  expect(first[0]).toBe("auto");
+  expect(first[1]).toBe(first[2]);
+  for (const force of [true, false]) {
+    await native.getByLabel("Force WebGL", { exact: true }).setChecked(force);
+    await Promise.all([
+      page.waitForEvent(
+        "framenavigated",
+        (frame) => frame === page.mainFrame(),
+      ),
+      reference.locator('input[type="checkbox"]').first().setChecked(force),
+    ]);
+    await open("third");
+    const actual = await captureBackend();
+    expect(actual).toEqual(force ? ["webgl2", "webgl2", "webgl2"] : first);
+  }
 });
