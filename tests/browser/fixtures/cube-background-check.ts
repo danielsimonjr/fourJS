@@ -1140,9 +1140,7 @@ export function registerCubeBackgroundTest(): void {
       (gpu) =>
         (
           window as unknown as {
-            marchingCubesUpdateProbe(
-              gpu: boolean,
-            ): Promise<
+            marchingCubesUpdateProbe(gpu: boolean): Promise<
               {
                 covered: number;
                 differences: number;
