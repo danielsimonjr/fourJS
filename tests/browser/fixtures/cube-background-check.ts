@@ -1092,6 +1092,16 @@ export function registerCubeBackgroundTest(): void {
       );
     }
   });
+  test("shader debugging identifies the fragment expression and preserves r187 output", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "shader-mat2-page.ts", "[data-shader-mat2='ready']");
+    const frames = await page.evaluate(
+      (gpu) => window.shaderMat2Probe(gpu, "debug-expression"),
+      info.project.name === "webgpu",
+    );
+    for (const { actual, expected } of frames) expect(actual).toEqual(expected);
+  });
   test("shader texture dimensions match r187 across nonsquare mip levels", async ({
     page,
   }, info) => {
