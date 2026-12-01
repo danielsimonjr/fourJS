@@ -3572,9 +3572,14 @@ export class WebgpuRenderer implements Renderer {
    * does nothing, the pipeline cache's recorded reading of the error model.
    */
   compute(pass: ComputePassDescriptor): void {
+    this.computeBatch([pass]);
+  }
+
+  /** Submits the kernels in order. Later dispatches see earlier storage writes. */
+  computeBatch(passes: readonly ComputePassDescriptor[]): void {
     const device = this.#computeDevice("compute");
     this.#compute ??= new WgpuComputeCache(device);
-    if (!this.#compute.dispatch(pass)) {
+    if (!this.#compute.dispatchBatch(passes)) {
       throw new FourError(
         "UNSUPPORTED_GPU_FEATURE",
         "This device surface does not implement the §82 compute entry " +

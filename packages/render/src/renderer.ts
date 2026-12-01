@@ -837,6 +837,9 @@ export interface Renderer extends Disposable {
    */
   compute?(pass: ComputePassDescriptor): void;
 
+  /** Runs ordered compute dispatches in one submission. An empty batch queues no work. */
+  computeBatch?(passes: readonly ComputePassDescriptor[]): void;
+
   /** Pre-upload CPU texture bytes and wait for GPU completion. False means disposed, lost, or superseded while waiting; unavailable completion primitives reject. */
   prepareTexture?(texture: MaterialTexture): Promise<boolean>;
 

@@ -8,7 +8,7 @@ import {
 } from "three/webgpu";
 import { Fn, globalId, storage, uniform, uint } from "three/tsl";
 
-window.indirectComputeProbe = async () => {
+window.indirectComputeProbe = async (batch = false) => {
   const native = new WebgpuRenderer();
   const reference = new WebGPURenderer({
     canvas: document.createElement("canvas"),
@@ -67,11 +67,16 @@ window.indirectComputeProbe = async () => {
       [4, 1, 1],
     ]) {
       native.writeComputeBuffer(shape, new Uint32Array(grid));
-      native.compute(writer);
-      native.compute(consumer);
       dims.value.set(...grid);
-      reference.compute(produce);
-      reference.compute(consume);
+      if (batch) {
+        native.computeBatch([writer, consumer]);
+        reference.compute([produce, consume]);
+      } else {
+        native.compute(writer);
+        native.compute(consumer);
+        reference.compute(produce);
+        reference.compute(consume);
+      }
       results.push({
         grid,
         native: Array.from(
