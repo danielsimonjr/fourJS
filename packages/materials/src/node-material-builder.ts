@@ -627,6 +627,15 @@ export class ShaderGraphOutput {
     this.#coverage = value === null ? null : this.#builder.own(value);
   }
 
+  #clipDistances: readonly ShaderExpression[] = [];
+  /** Signed vertex clip distances. Inputs on the positive side of every plane remain visible. */
+  get clipDistances(): readonly ShaderExpression[] {
+    return this.#clipDistances;
+  }
+  set clipDistances(values: readonly ShaderExpression[]) {
+    this.#clipDistances = values.map((value) => this.#builder.own(value));
+  }
+
   #clipPosition: ShaderExpression | null = null;
   /** Optional final homogeneous clip-space vertex position for surface graphs. */
   get clipPosition(): ShaderExpression | null {
@@ -748,6 +757,9 @@ export class ShaderGraphBuilder {
       color: color.nodeId,
       ...(this.output.coverage && { coverage: this.output.coverage.nodeId }),
       ...(offset === null ? {} : { positionOffset: offset.nodeId }),
+      ...(this.output.clipDistances.length && {
+        clipDistances: this.output.clipDistances.map((value) => value.nodeId),
+      }),
       ...(this.output.clipPosition && {
         clipPosition: this.output.clipPosition.nodeId,
       }),
@@ -837,10 +849,16 @@ export class ShaderGraphBuilder {
     elements: readonly ShaderExpression[],
     index: ShaderOperand,
   ): ShaderExpression {
+    const at = this.expression(index);
+    const type = this.typeOf(at);
+    const scalar =
+      type === "int" || type === "uint"
+        ? this.packed(type === "int" ? "intToFloat" : "uintToFloat", at)
+        : at;
     return this.push({
       kind: "arrayElement",
       elements: elements.map((value) => this.own(value).nodeId),
-      index: this.expression(index).nodeId,
+      index: scalar.nodeId,
     });
   }
 
@@ -888,6 +906,22 @@ export class ShaderGraphBuilder {
   viewport(): ShaderExpression {
     return this.push({ kind: "viewport" });
   }
+  /** Read a surface builtin. Coordinates use lower-left physical pixels and frontFacing is zero or one. */
+  builtin(
+    name: "fragmentCoordinate" | "fragmentDepth" | "frontFacing",
+  ): ShaderExpression {
+    switch (name) {
+      case "fragmentCoordinate":
+        return this.fragmentPixel();
+      case "fragmentDepth":
+        return this.fragmentDepth();
+      case "frontFacing":
+        return this.faceDirection().compare(">", 0);
+      default:
+        throw new RangeError("Unknown shader builtin: " + String(name));
+    }
+  }
+
   /** Physical destination pixel center measured from the top-left corner, including viewport offsets. */
   screenCoordinate(): ShaderExpression {
     return this.push({ kind: "screenCoordinate" });
@@ -895,6 +929,12 @@ export class ShaderGraphBuilder {
   /** Full screen pass destination size in physical pixels, independent of its source and viewport. */
   screenSize(): ShaderExpression {
     return this.push({ kind: "screenSize" });
+  }
+  /** Lower-left coordinates within a rasterized point. Use the sprite variant for PointCloud camera-facing quads. */
+  pointUV(source: "primitive" | "sprite" = "primitive"): ShaderExpression {
+    return source === "sprite"
+      ? this.attribute("uv")
+      : this.push({ kind: "pointUV" });
   }
   /** Rasterized window depth in [0,1], including the active projection and reversed depth convention. */
   fragmentDepth(): ShaderExpression {
@@ -977,8 +1017,8 @@ export class ShaderGraphBuilder {
     return this.sampler(name, uv, texture.dimension);
   }
 
-  /** Loads one exact RGBA8 signed or unsigned texel using 2D pixel coordinates.
-   * Coordinates truncate toward zero and clamp to the texture. Values enter the graph unnormalized.
+  /** Loads a signed or unsigned integer texel using 2D pixel coordinates.
+   * Coordinates truncate toward zero and clamp to the texture. Values enter the float graph unnormalized.
    */
   integerTexel(
     texture: MaterialTexture,
@@ -987,7 +1027,7 @@ export class ShaderGraphBuilder {
     const integer = integerSampleType(texture.format);
     if (!integer)
       throw new RangeError(
-        "integerTexel requires rgba8sint or rgba8uint storage.",
+        "integerTexel requires a supported signed or unsigned integer texture format.",
       );
     const name = "texture" + String(this.#textureCount++);
     this.collectedTextures[name] = texture;

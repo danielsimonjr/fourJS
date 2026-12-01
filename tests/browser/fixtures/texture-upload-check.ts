@@ -8,6 +8,124 @@ import { build } from "vite";
 import { loadProbe } from "./cube-background-check.js";
 
 export function registerTextureUploadTest(): void {
+  test("batched positions, frames, colors and indirect IDs match r187", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "shader-batch-page.mjs",
+      "[data-shader-batch='ready']",
+    );
+    const gpu = info.project.name === "webgpu";
+    for (const fallback of gpu ? [false] : [false, true]) {
+      const rows = await page.evaluate(
+        ([gpu, omit]) =>
+          (
+            window as unknown as {
+              shaderBatchProbe(
+                gpu: boolean,
+                omit: boolean,
+              ): Promise<
+                { channel: number; maxError: number; marked: number }[]
+              >;
+            }
+          ).shaderBatchProbe(gpu, omit),
+        [gpu, fallback] as const,
+      );
+      expect(rows).toHaveLength(35);
+      expect(rows.filter((r) => r.maxError > 0)).toEqual([]);
+      expect(rows.every((r) => r.marked > 0 && r.marked < 768)).toBe(true);
+    }
+  });
+  test("point primitive and sized sprite UVs match r187 WebGL point nodes", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "shader-point-uv-page.mjs",
+      "[data-point-uv='ready']",
+    );
+    const rows = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            pointUVProbe(gpu: boolean): Promise<
+              {
+                size: number;
+                primitive: boolean;
+                marked: number;
+                maxError: number;
+                worst: unknown;
+              }[]
+            >;
+          }
+        ).pointUVProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(rows).toHaveLength(10);
+    // Quad interpolation and the GL point rasterizer can round half-byte colors in opposite directions.
+    expect(
+      rows.filter((row) => row.maxError > (row.primitive ? 0 : 1)),
+    ).toEqual([]);
+    for (const row of rows) expect(row.marked).toBe(3 * row.size * row.size);
+  });
+  test("shader clipping, clip distances and fragment builtins match r187", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "shader-clip-distances-page.mjs",
+      "[data-shader-clip='ready']",
+    );
+    const gpu = info.project.name === "webgpu";
+    for (const omit of gpu ? [false, true] : [false]) {
+      const result = await page.evaluate(
+        async ([isGPU, fallback]) =>
+          (
+            window as unknown as {
+              shaderClipProbe(
+                gpu: boolean,
+                omit: boolean,
+              ): Promise<{
+                features: {
+                  available: boolean;
+                  enabled: boolean;
+                  hardware: boolean;
+                  fallback: boolean;
+                };
+                rows: {
+                  mode: string;
+                  name: string;
+                  phase: number;
+                  visible: number;
+                  edges: number;
+                  maxError: number;
+                  mismatch: unknown;
+                }[];
+              }>;
+            }
+          ).shaderClipProbe(isGPU, fallback),
+        [gpu, omit] as const,
+      );
+      expect(result.rows).toHaveLength(40);
+      expect(result.rows.filter((row) => row.maxError > 0)).toEqual([]);
+      expect(
+        result.rows
+          .filter((row) => row.name !== "empty")
+          .every((row) => row.visible > 0 && row.visible < 288),
+      ).toBe(true);
+      expect(
+        result.rows.some((row) => row.mode === "alpha" && row.edges > 0),
+      ).toBe(true);
+      if (gpu) {
+        expect(result.features.enabled).toBe(
+          result.features.available && !omit,
+        );
+        expect(result.features.hardware).toBe(result.features.enabled);
+        expect(result.features.fallback).toBe(!result.features.enabled);
+      }
+    }
+  });
   test("indexed uniform arrays match r187 across two uploads and all scalar, vector, color and square matrix shapes", async ({
     page,
   }, info) => {
@@ -39,6 +157,55 @@ export function registerTextureUploadTest(): void {
     expect(first?.actual).toEqual([
       255, 255, 255, 255, 19, 208, 186, 127, 1, 0, 0, 1, 1, 0, 0, 128,
     ]);
+  });
+  test("typed shader records and indexed record arrays match r187", async ({
+    page,
+  }, info) => {
+    const gpu = info.project.name === "webgpu";
+    await loadProbe(
+      page,
+      "uniform-array-page.mjs",
+      "[data-uniform-array='ready']",
+    );
+    const result = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            uniformArrayProbe(
+              gpu: boolean,
+              structs: true,
+            ): Promise<{
+              frames: {
+                explicit: boolean;
+                shift: number;
+                actual: number[];
+                expected: number[];
+              }[];
+              packed: {
+                actual: number[];
+                expected: number[];
+                stride: number;
+                referenceStride: number;
+              } | null;
+            }>;
+          }
+        ).uniformArrayProbe(gpu, true),
+      gpu,
+    );
+    expect(result.frames).toHaveLength(6);
+    for (const frame of result.frames) {
+      expect(new Set(frame.actual).size).toBeGreaterThan(5);
+      expect(
+        frame.actual,
+        JSON.stringify([frame.explicit, frame.shift]),
+      ).toEqual(frame.expected);
+    }
+    if (gpu) {
+      expect(result.packed?.stride).toBe(96);
+      expect(result.packed?.referenceStride).toBe(96);
+      expect(result.packed?.actual).toHaveLength(72);
+      expect(result.packed?.actual).toEqual(result.packed?.expected);
+    }
   });
   test("HTML mesh texture and interactive controls match r187", async ({
     page,
@@ -1498,6 +1665,85 @@ export function registerTextureUploadTest(): void {
       expect(green ? r : g).toBeLessThan(5);
       expect(b).toBeLessThan(5);
       expect(a).toBe(255);
+    }
+  });
+  test("preserves RGBA32F sampling precision and dirty uploads across both sampling paths", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "float32-texture-page.ts",
+      "[data-float32-texture='ready']",
+    );
+    const backend = info.project.name === "webgpu" ? "webgpu" : "webgl";
+    const hardware = await page.evaluate(async (b) => {
+      if (b === "webgl") {
+        const gl = document.createElement("canvas").getContext("webgl2");
+        const linear = !!gl?.getExtension("OES_texture_float_linear");
+        return {
+          linear,
+          mips: linear && !!gl?.getExtension("EXT_color_buffer_float"),
+        };
+      }
+      const gpu = (
+        navigator as Navigator & {
+          gpu?: {
+            requestAdapter(): Promise<{
+              features: { has(value: string): boolean };
+            } | null>;
+          };
+        }
+      ).gpu;
+      const linear =
+        (await gpu?.requestAdapter())?.features.has("float32-filterable") ??
+        false;
+      return { linear, mips: linear };
+    }, backend);
+    const modes: ("load" | "linear" | "mipmap")[] = ["load"];
+    if (hardware.linear) modes.push("linear");
+    if (hardware.mips) modes.push("mipmap");
+    for (const mode of modes) {
+      const colors = await page.evaluate(
+        ({ backend, mode }) =>
+          window.sampleFloat32(backend as "webgl" | "webgpu", mode),
+        { backend, mode },
+      );
+      expect(colors, mode).toEqual([
+        [255, 128, 64, 255],
+        [64, 255, 128, 255],
+      ]);
+    }
+    if (backend === "webgpu" && hardware.linear) {
+      const colors = await page.evaluate(async () => {
+        const gpu = (
+          navigator as Navigator & {
+            gpu: { requestAdapter(): Promise<object> };
+          }
+        ).gpu;
+        const adapter = await gpu.requestAdapter();
+        const proto = Object.getPrototypeOf(adapter) as object;
+        const original = Object.getOwnPropertyDescriptor(proto, "features")!;
+        Object.defineProperty(proto, "features", {
+          ...original,
+          get() {
+            const features = original.get!.call(this) as ReadonlySet<string>;
+            return {
+              has(name: string) {
+                return name !== "float32-filterable" && features.has(name);
+              },
+            };
+          },
+        });
+        try {
+          return await window.sampleFloat32("webgpu", "load");
+        } finally {
+          Object.defineProperty(proto, "features", original);
+        }
+      });
+      expect(colors).toEqual([
+        [255, 128, 64, 255],
+        [64, 255, 128, 255],
+      ]);
     }
   });
   test("normalized R8 and RG8 preserve tight rows, partial uploads and slice channels", async ({

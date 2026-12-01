@@ -657,6 +657,8 @@ function nodeExpression(
       return "node.params.yz";
     case "fragmentDepth":
       return "input.position.z";
+    case "pointUV":
+      return "vec2<f32>(0.5)";
     case "fragmentPixel":
       return "vec2<f32>(input.position.x, node.params.z - input.position.y)";
     case "faceDirection":
@@ -909,6 +911,7 @@ export function emitShaderGraphWgsl(
   authoredTextures?: readonly string[],
   depthInput = false,
   directionalShadow = true,
+  supportsClipDistances = false,
 ): EmittedWgslNodeShader {
   const analysis: ShaderGraphAnalysis = analyzeShaderGraph(graph);
   const usesTime = graph.nodes.some(
@@ -918,7 +921,18 @@ export function emitShaderGraphWgsl(
   );
   const textures = analysis.reflection.textures.map((record) => record.name);
   const { slots, total } = assignUniformSlots(analysis.reflection.uniforms);
-
+  const sampled = new Set<string>();
+  graph.nodes.forEach((node, index) => {
+    if (
+      node.kind === "texture" &&
+      !node.load &&
+      (analysis.colorReachable[index] || analysis.offsetReachable[index])
+    )
+      sampled.add(node.name);
+  });
+  const sampleTypes = analysis.reflection.textures.map(
+    (t) => t.integer ?? (sampled.has(t.name) ? "float" : "unfilterable-float"),
+  );
   if (graph.domain === "screen") {
     return emitScreen(
       graph,
@@ -929,12 +943,9 @@ export function emitShaderGraphWgsl(
       total,
       authoredTextures,
       depthInput,
+      sampleTypes,
     );
   }
-
-  const sampleTypes = analysis.reflection.textures.map(
-    (t) => t.integer ?? "float",
-  );
   const viewDimensions = analysis.reflection.textures.map((t) =>
     t.dimension === "array" ? "2d-array" : (t.dimension ?? "2d"),
   );
@@ -957,7 +968,13 @@ export function emitShaderGraphWgsl(
   const storage = analysis.reflection.storage;
 
   // The block: prefix members plus the uniform lanes (module header).
-  let code = "";
+  const clipDistances = graph.clipDistances ?? [];
+  const hardwareClip = supportsClipDistances && clipDistances.length > 0;
+  const clipGroups = Array.from(
+    { length: hardwareClip ? 0 : Math.ceil(clipDistances.length / 4) },
+    (_, i) => clipDistances.slice(i * 4, i * 4 + 4),
+  );
+  let code = hardwareClip ? "enable clip_distances;\n" : "";
   if (usesLights) {
     // The renderer's own light-block members (`wgpu-lights.ts`), nested at the
     // block's tail — no extra bind group, one layout, one packer.
@@ -1094,18 +1111,23 @@ fn matcapUv(position:vec3<f32>, normal:vec3<f32>, eye:vec3<f32>, inWorldSpace:bo
   const customVaryings = customAttributes.filter((input) =>
     fragmentNames.has(input.name),
   );
-  code += "\nstruct VertexOutput {\n";
-  code += "  @builtin(position) position : vec4<f32>,\n";
+  let fields = "  @builtin(position) position : vec4<f32>,\n";
   for (let index = 0; index < fragmentAttributes.length; index += 1) {
     const name = fragmentAttributes[index];
-    code += `  @location(${String(index)}) ${VARYING_NAMES[name]} : ${VARYING_TYPES[name]},\n`;
+    fields += `  @location(${String(index)}) ${VARYING_NAMES[name]} : ${VARYING_TYPES[name]},\n`;
   }
   for (const [index, input] of customVaryings.entries()) {
-    code += `  @location(${String(fragmentAttributes.length + index)}) ${customInputName(input)} : ${WGSL_TYPES[input.type]},\n`;
+    fields += `  @location(${String(fragmentAttributes.length + index)}) ${customInputName(input)} : ${WGSL_TYPES[input.type]},\n`;
   }
   for (const [index, id] of analysis.varyingSources.entries()) {
-    code += `  @location(${fragmentAttributes.length + customVaryings.length + index}) v_value${id} : ${WGSL_TYPES[analysis.nodeTypes[id]]},\n`;
+    fields += `  @location(${fragmentAttributes.length + customVaryings.length + index}) v_value${id} : ${WGSL_TYPES[analysis.nodeTypes[id]]},\n`;
   }
+  for (const i of clipGroups.keys())
+    fields += `  @location(${fragmentAttributes.length + customVaryings.length + analysis.varyingSources.length + i}) clip${i} : vec4<f32>,\n`;
+  if (hardwareClip) code += "\nstruct FragmentInput {\n" + fields + "};\n";
+  code += "\nstruct VertexOutput {\n" + fields;
+  if (hardwareClip)
+    code += `  @builtin(clip_distances) distances : array<f32, ${clipDistances.length}>,\n`;
   code += "};\n\n@vertex\nfn ";
   code += `${VERTEX_ENTRY_POINT}(\n`;
   code += vertexStreams
@@ -1132,11 +1154,19 @@ fn matcapUv(position:vec3<f32>, normal:vec3<f32>, eye:vec3<f32>, inWorldSpace:bo
   if (
     graph.clipPosition !== undefined ||
     offset !== undefined ||
-    analysis.varyingSources.length
+    analysis.varyingSources.length ||
+    clipDistances.length
   ) {
     code += emitLocals(graph, context, analysis.offsetReachable, "vertex");
     for (const id of analysis.varyingSources)
       code += `  output.v_value${id} = n${id};\n`;
+  }
+  if (hardwareClip)
+    code += `  output.distances = array<f32, ${clipDistances.length}>(${clipDistances.map((id) => "n" + id).join(", ")});\n`;
+  for (const [i, group] of clipGroups.entries()) {
+    const values = group.map((id) => "n" + id);
+    while (values.length < 4) values.push("1.0");
+    code += `  output.clip${i} = vec4<f32>(${values.join(", ")});\n`;
   }
   const displaced =
     offset === undefined ? "position" : `(position + n${String(offset)})`;
@@ -1153,8 +1183,10 @@ fn matcapUv(position:vec3<f32>, normal:vec3<f32>, eye:vec3<f32>, inWorldSpace:bo
   )
     ? ", @builtin(front_facing) frontFacing : bool"
     : "";
-  code += `${FRAGMENT_ENTRY_POINT}(input : VertexOutput${facing}) -> @location(0) vec4<f32> {\n`;
+  code += `${FRAGMENT_ENTRY_POINT}(input : ${hardwareClip ? "FragmentInput" : "VertexOutput"}${facing}) -> @location(0) vec4<f32> {\n`;
   code += emitLocals(graph, context, analysis.colorReachable, "fragment");
+  for (const i of clipGroups.keys())
+    code += `  if (any(input.clip${i} < vec4<f32>(0.0))) { discard; }\n`;
   code += `  let c = n${String(graph.color)};\n`;
   // §57's opacity multiplies the graph's alpha — the family rule, packed per
   // draw into `params.x`.
@@ -1215,6 +1247,7 @@ function emitScreen(
   total: number,
   authoredTextures?: readonly string[],
   depthInput = false,
+  sampleTypes?: readonly string[],
 ): EmittedWgslNodeShader {
   const usesScreenSize = graph.nodes.some(
     (n, i) => n.kind === "screenSize" && analysis.colorReachable[i],
@@ -1245,6 +1278,8 @@ function emitScreen(
       textures,
       NODE_SCREEN_TEXTURE_GROUP,
       depthInput,
+      undefined,
+      sampleTypes,
     );
     code += "\n";
   }
@@ -1285,6 +1320,7 @@ function emitScreen(
 
   return {
     domain: "screen",
+    sampleTypes,
     ...(usesViewport && { usesViewport: true }),
     code,
     sourceMap: createShaderSourceMap(code),
@@ -2077,6 +2113,7 @@ export class WgpuNodePipelineStore
         authored,
         depthInput,
         directionalShadow,
+        this.#host.device.features?.has("clip-distances") === true,
       );
       const named = emitted.customAttributes?.length ?? 0;
       const limits = this.#host.device.limits;
@@ -2167,6 +2204,9 @@ export class WgpuNodePipelineStore
           this.#textureLayout(
             emitted.textures.length,
             depthInput ? emitted.textures.indexOf("sourceDepth") : -1,
+            undefined,
+            undefined,
+            emitted.sampleTypes,
           ),
         );
       }
@@ -2600,7 +2640,14 @@ export class WgpuNodePipelineStore
       if (bound === null) {
         return null;
       }
-      if (!this.#resolveTexture(bound, activeTarget, index)) {
+      if (
+        !this.#resolveTexture(
+          bound,
+          activeTarget,
+          index,
+          record.emitted.sampleTypes?.[index],
+        )
+      ) {
         return null;
       }
     }
@@ -2619,6 +2666,7 @@ export class WgpuNodePipelineStore
     bound: NonNullable<ReturnType<WgpuNodeItemMaterial["getTexture"]>>,
     activeTarget: WgpuCacheableRenderTarget | null,
     index: number,
+    sampleType?: string,
   ): boolean {
     const renderTargets = this.#host.renderTargets;
     if (isRenderTargetTexture(bound)) {
@@ -2633,6 +2681,13 @@ export class WgpuNodePipelineStore
       pairScratch[index * 2] = view;
       pairScratch[index * 2 + 1] = renderTargets.sampleSampler(target);
       return true;
+    }
+    if (
+      bound.format === "rgba32float" &&
+      sampleType !== "unfilterable-float" &&
+      !this.#host.device.features?.has("float32-filterable")
+    ) {
+      return false;
     }
     const textureRecord = this.#host.textures.acquireResource(bound);
     if (textureRecord === null) {
@@ -2734,7 +2789,12 @@ export class WgpuNodePipelineStore
         if (
           !input ||
           (!isRenderTargetTexture(input) && input.dimension !== "2d") ||
-          !this.#resolveTexture(input, destination, index)
+          !this.#resolveTexture(
+            input,
+            destination,
+            index,
+            record.emitted.sampleTypes?.[index],
+          )
         )
           return null;
       }
@@ -2743,6 +2803,9 @@ export class WgpuNodePipelineStore
       effect,
       names.length,
       effect.sourceDepth ? names.indexOf("sourceDepth") : -1,
+      undefined,
+      undefined,
+      record.emitted.sampleTypes,
     );
   }
 

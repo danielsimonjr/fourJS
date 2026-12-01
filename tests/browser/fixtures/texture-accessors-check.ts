@@ -21,8 +21,15 @@ export function registerTextureAccessorTests() {
         ).volumeNormalProbe(gpu),
       info.project.name === "webgpu",
     );
-    expect(frames).toHaveLength(10);
-    for (const frame of frames) expect(frame.actual).toEqual(frame.expected);
+    expect(frames).toHaveLength(12);
+    for (const { actual, expected } of frames) expect(actual).toEqual(expected);
+    for (const { actual } of frames.slice(10)) {
+      expect(
+        actual.some(
+          (value, i) => i % 4 === 0 && Math.abs(value - actual[i + 1]) > 8,
+        ),
+      ).toBe(true);
+    }
     const axes = [
       [255, 128, 128],
       [128, 255, 128],

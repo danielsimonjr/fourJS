@@ -212,6 +212,8 @@ export const TEXTURE0 = 0x84c0;
 /** `GL_RGBA8` — the sized internal format of an MVP-tier texture. */
 export const RGBA8 = 0x8058;
 export const RGBA16F = 0x881a;
+/** Sized linear RGBA binary32 internal format. */
+export const RGBA32F = 0x8814;
 export const HALF_FLOAT = 0x140b;
 /**
  * `GL_SRGB8_ALPHA8` — the sized internal format of a texture whose texels are

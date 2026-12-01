@@ -168,6 +168,8 @@ export { intersectScissor, scissorsEqual } from "./scissor.js";
 export type {
   ComputeBinding,
   ComputeBindingAccess,
+  ComputeStorageTexture,
+  ComputeTextureBinding,
   ComputeBuffer,
   ComputeDispatcher,
   ComputePassDescriptor,
@@ -535,6 +537,7 @@ export type {
   TextureMapRole,
   TextureMinFilter,
   TextureSource,
+  Float32TextureSource,
   TextureWrap,
 } from "./texture.js";
 export {
@@ -642,6 +645,7 @@ export {
 
 export {
   BatchedMesh,
+  shaderBatchInputs,
   type BatchedMeshOptions,
   type BatchSortMode,
 } from "./batched-mesh.js";
@@ -824,3 +828,10 @@ export {
   voxelDiffuseEffect,
   type VoxelScreenOptions,
 } from "./voxel-screen.js";
+
+export { ShaderMorphBindings } from "./shader-morph.js";
+
+export {
+  ShaderInstanceBindings,
+  type ShaderInstanceSource,
+} from "./shader-instance.js";

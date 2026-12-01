@@ -250,6 +250,7 @@ export class ShaderFunction {
         case "screenSize":
         case "viewport":
         case "fragmentDepth":
+        case "pointUV":
         case "fragmentPixel":
         case "faceDirection":
         case "modelViewProjection":

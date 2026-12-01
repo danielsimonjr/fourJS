@@ -197,6 +197,7 @@ export type { ImageDimensions } from "./image-probe.js";
 export {
   createRhinoLoader,
   type RhinoAsset,
+  type RhinoLight,
   type RhinoObject,
   type RhinoPrimitive,
 } from "./rhino.js";
@@ -463,6 +464,8 @@ export type {
 export {
   createUltraHdrLoader,
   type UltraHdrImage,
+  type UltraHdrFloatImage,
+  type UltraHdrLoader,
   type UltraHdrLoaderOptions,
 } from "./ultra-hdr.js";
 

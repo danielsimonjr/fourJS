@@ -212,3 +212,221 @@ for (const batch of [false, true]) {
     }
   });
 }
+
+test("writes, loads and samples storage images and volumes like r187", async ({
+  page,
+}) => {
+  await loadProbe(
+    page,
+    "storage-image-page.mjs",
+    "[data-storage-image='ready']",
+  );
+  const rows = await page.evaluate(() =>
+    (
+      window as unknown as {
+        storageImageProbe(): Promise<
+          {
+            depth: number;
+            mipLevel: number;
+            untouchedBase: boolean;
+            actual: number[];
+            expected: number[];
+            direct: number[];
+            pixel: number[];
+          }[]
+        >;
+      }
+    ).storageImageProbe(),
+  );
+  expect(rows.map((r) => [r.depth, r.mipLevel])).toEqual([
+    [1, 0],
+    [1, 1],
+    [2, 0],
+    [2, 1],
+  ]);
+  for (const {
+    depth,
+    actual,
+    expected,
+    direct,
+    pixel,
+    untouchedBase,
+  } of rows) {
+    expect(untouchedBase).toBe(true);
+    const pattern = Array.from({ length: 15 * depth }, (_, i) => [
+      i + 1,
+      (Math.floor(i / 5) % 3) * 31,
+      Math.floor(i / 15) * 103,
+      255,
+    ]).flat();
+    expect(expected).toEqual(pattern);
+    expect(actual).toEqual(expected);
+    expect(direct).toEqual(expected);
+    expect(pixel).toEqual(expected.slice(-4));
+  }
+});
+
+test("shares updated unsigned storage texels across lanes with a texture barrier like r187", async ({
+  page,
+}) => {
+  await loadProbe(
+    page,
+    "storage-image-page.mjs",
+    "[data-storage-image='ready']",
+  );
+  const { results: rows, byteFormats } = await page.evaluate(() =>
+    (
+      window as unknown as {
+        storageIntegerProbe(): Promise<{
+          results: {
+            actual: number[];
+            expected: number[];
+            neighbors: number[];
+          }[];
+          byteFormats: number[][];
+        }>;
+      }
+    ).storageIntegerProbe(),
+  );
+  expect(byteFormats).toEqual([
+    [255, 128, 1, 0],
+    [128, 255, 0, 127],
+  ]);
+  expect(rows).toHaveLength(3);
+  let previous = Array<number>(6).fill(0);
+  for (const { actual, expected, neighbors } of rows) {
+    previous = previous.map((n, i) => (Math.imul(n, 3) + 0x81000001 + i) >>> 0);
+    expect(actual).toEqual(previous);
+    expect(expected).toEqual(
+      previous.map((_, i) => previous[Math.floor(i / 3) * 3 + ((i + 1) % 3)]),
+    );
+    expect(neighbors).toEqual(expected);
+  }
+});
+
+test("bounds counted invocations and flattens their global IDs like r187", async ({
+  page,
+}) => {
+  await loadProbe(
+    page,
+    "counted-compute-page.mjs",
+    "[data-counted-compute='ready']",
+  );
+  const results = await page.evaluate(() =>
+    (
+      window as unknown as {
+        countedComputeProbe(): Promise<
+          {
+            count: number;
+            capacity: number;
+            beforeFirstDispatch: number[];
+            initializations: number[];
+            nativeMismatch: number;
+            referenceMismatch: number;
+          }[]
+        >;
+      }
+    ).countedComputeProbe(),
+  );
+  expect(results.map((row) => row.count)).toEqual([
+    0, 1, 19, 3, 32, 9, 65538, 65535, 0,
+  ]);
+  for (const row of results.slice(0, 6))
+    expect(row.beforeFirstDispatch).toEqual([1, 1]);
+  for (const row of results.slice(6))
+    expect(row.beforeFirstDispatch).toEqual([0, 0]);
+  for (const row of results) {
+    expect(row.initializations).toEqual([1, 1]);
+    expect(row.referenceMismatch, JSON.stringify(row)).toBe(-1);
+    expect(row.nativeMismatch, JSON.stringify(row)).toBe(-1);
+  }
+});
+
+test("compares optional subgroup arithmetic, votes, shuffles and quad operations with r187", async ({
+  page,
+}) => {
+  await loadProbe(
+    page,
+    "compute-subgroups-page.mjs",
+    "[data-compute-subgroups='ready']",
+  );
+  const result = await page.evaluate(() =>
+    (
+      window as unknown as {
+        computeSubgroupProbe(): Promise<{
+          has: boolean;
+          refHas: boolean;
+          words?: number;
+          failures?: unknown[];
+        }>;
+      }
+    ).computeSubgroupProbe(),
+  );
+  expect(result.has).toBe(result.refHas);
+  test.skip(!result.has, "WebGPU adapter does not provide subgroups.");
+  expect(result.words).toBe(256 * 30);
+  expect(result.failures).toEqual([]);
+});
+
+test("synchronizes workgroup data and signed and unsigned storage atomics like r187", async ({
+  page,
+}) => {
+  await loadProbe(
+    page,
+    "compute-atomics-page.mjs",
+    "[data-compute-atomics='ready']",
+  );
+  const reports = await page.evaluate(() =>
+    (
+      window as unknown as { computeAtomicsProbe(): Promise<unknown[]> }
+    ).computeAtomicsProbe(),
+  );
+  expect(reports).toEqual(
+    [false, true].map((signed) => ({
+      signed,
+      words: 480,
+      mismatch: -1,
+      values: [],
+    })),
+  );
+});
+
+test("precompiles compute pipelines with progress before dispatch like r187", async ({
+  page,
+}) => {
+  await loadProbe(
+    page,
+    "prepare-compute-page.mjs",
+    "[data-prepare-compute='ready']",
+  );
+  const value = await page.evaluate(() =>
+    (
+      window as unknown as {
+        prepareComputeProbe(): Promise<{
+          frames: { native: number[]; ref: number[] }[];
+          events: number[][];
+          refEvents: number[][];
+          rejected: boolean;
+        }>;
+      }
+    ).prepareComputeProbe(),
+  );
+  const initial = [7, 11, 23, 31],
+    after = initial.map((n) => (n + 3) * 2 + 3);
+  expect(value.frames).toEqual(
+    [initial, after, after, after.map((n) => n * 2)].map((row) => ({
+      native: row,
+      ref: row,
+    })),
+  );
+  expect(value.events).toEqual([
+    [1, 3],
+    [2, 3],
+    [3, 3],
+    [1, 3],
+    [2, 3],
+    [3, 3],
+  ]);
+  expect(value.refEvents).toEqual(value.events);
+  expect(value.rejected).toBe(true);
+});

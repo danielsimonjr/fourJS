@@ -1,7 +1,13 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { createServer } from "node:http";
 
 /** Serves one compiled browser fixture at a loopback secure origin. */
-export async function serveFixture(code: string, isolated = false) {
+export async function serveFixture(
+  code: string,
+  isolated = false,
+  assetsDir?: string,
+) {
   const bundle = Buffer.from(code);
   const server = createServer((request, response) => {
     if (isolated) {
@@ -12,6 +18,18 @@ export async function serveFixture(code: string, isolated = false) {
       response
         .writeHead(200, { "content-type": "text/javascript" })
         .end(bundle);
+    } else if (
+      assetsDir &&
+      request.url &&
+      /^\/[\w.-]+\.js$/.test(request.url)
+    ) {
+      void readFile(join(assetsDir, request.url.slice(1))).then(
+        (body) =>
+          response
+            .writeHead(200, { "content-type": "text/javascript" })
+            .end(body),
+        () => response.writeHead(404).end(),
+      );
     } else if (request.url === "/") {
       response
         .writeHead(200, { "content-type": "text/html" })

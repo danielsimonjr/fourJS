@@ -13,8 +13,19 @@ export interface UltraHdrImage {
   readonly colorSpace: "linear";
 }
 
+/** Linear HDR radiance as four float32 samples per bottom-row-first pixel. */
+export interface UltraHdrFloatImage {
+  readonly width: number;
+  readonly height: number;
+  readonly data: Float32Array<ArrayBuffer>;
+  readonly format: "rgba32float";
+  readonly colorSpace: "linear";
+}
+
 /** JPEG decoder and budgets for reconstructing an SDR base plus its HDR gain map. */
-export interface UltraHdrLoaderOptions {
+export interface UltraHdrLoaderOptions<S extends "half" | "float" = "half"> {
+  /** Return uploadable binary16 bytes (default) or four float32 samples per pixel. */
+  readonly sampleType?: S;
   /** Decode raw, unrotated JPEG components to top-row-first RGBA8 without ICC conversion. */
   readonly decodeJpeg: TexelDecodeLike;
   /** Linear peak luminance relative to diffuse white. Defaults to full authored headroom. */
@@ -356,10 +367,31 @@ function transferTable(transfer: number): number[] {
   });
 }
 
-/** Reconstructs Ultra HDR JPEGs using ISO 21496-1 or Adobe gain map metadata. */
+/** Reads gain-map JPEG containers from bounded responses or memory. */
+export interface UltraHdrLoader<
+  T extends UltraHdrImage | UltraHdrFloatImage,
+> extends AssetLoader<T> {
+  /** Reconstructs linear radiance with the same decoder and limits used for response loading. */
+  parse(buffer: ArrayBuffer): Promise<T>;
+}
+/** Reconstructs Ultra HDR JPEGs to binary16 bytes using ISO 21496-1 or Adobe gain metadata. */
 export function createUltraHdrLoader(
   options: UltraHdrLoaderOptions,
-): AssetLoader<UltraHdrImage> {
+): UltraHdrLoader<UltraHdrImage>;
+/** Reconstructs Ultra HDR JPEGs directly into float32 samples. */
+export function createUltraHdrLoader(
+  options: UltraHdrLoaderOptions<"float"> & { sampleType: "float" },
+): UltraHdrLoader<UltraHdrFloatImage>;
+/** Reconstructs Ultra HDR JPEGs with a runtime-selected output sample type. */
+export function createUltraHdrLoader(
+  options: UltraHdrLoaderOptions<"half" | "float">,
+): UltraHdrLoader<UltraHdrImage | UltraHdrFloatImage>;
+export function createUltraHdrLoader(
+  options: UltraHdrLoaderOptions<"half" | "float">,
+): UltraHdrLoader<UltraHdrImage | UltraHdrFloatImage> {
+  const sampleType = options.sampleType ?? "half";
+  if (sampleType !== "half" && sampleType !== "float")
+    throw new RangeError("Unknown Ultra HDR sample type.");
   const maximum = options.maximumBytes ?? DEFAULT_MAXIMUM_BYTES,
     budget = options.maximumDecodedBytes ?? DEFAULT_MAXIMUM_BYTES;
   const boost = options.displayBoost ?? Infinity;
@@ -368,15 +400,12 @@ export function createUltraHdrLoader(
     !(boost >= 1)
   )
     throw new RangeError("Invalid Ultra HDR limits or display boost.");
-  return {
+  const loader: UltraHdrLoader<UltraHdrImage | UltraHdrFloatImage> = {
     name: "ultra-hdr",
-    async load(response) {
-      const bytes = new Uint8Array(
-        await readBoundedBytes(response, maximum, () =>
-          reject("Ultra HDR file exceeds maximumBytes."),
-        ),
-      );
-
+    async parse(buffer) {
+      if (buffer.byteLength > maximum)
+        reject("Ultra HDR file exceeds maximumBytes.");
+      const bytes = new Uint8Array(buffer);
       const base = jpeg(bytes, 0);
       let offset = base.end;
       while (bytes[offset] === 0) offset++;
@@ -422,7 +451,9 @@ export function createUltraHdrLoader(
         !a.height ||
         !b.width ||
         !b.height ||
-        a.width * a.height * 12 + b.width * b.height * 4 > budget
+        a.width * a.height * (sampleType === "float" ? 20 : 12) +
+          b.width * b.height * 4 >
+          budget
       )
         reject("Invalid JPEG dimensions or decoded-byte budget exceeded.");
       const { width, height } = a;
@@ -457,7 +488,10 @@ export function createUltraHdrLoader(
           ? 0
           : Math.sign(span) *
             Math.min(1, Math.max(0, (Math.log2(boost) - baseHeadroom) / span));
-      const words = new Uint16Array(width * height * 4),
+      const pixels =
+          sampleType === "float"
+            ? new Float32Array(width * height * 4)
+            : new Uint16Array(width * height * 4),
         rgb = [0, 0, 0],
         tmp = [0, 0, 0];
       for (let y = 0; y < height; y++) {
@@ -499,20 +533,37 @@ export function createUltraHdrLoader(
                 ch.alternateOffset;
           }
           apply(outputMatrix, tmp, rgb);
-          for (let c = 0; c < 3; c++)
-            words[dest + c] = encodeFloat16(
-              Math.min(65504, Math.max(0, rgb[c])),
-            );
-          words[dest + 3] = 0x3c00;
+          for (let c = 0; c < 3; c++) {
+            const value = Math.min(65504, Math.max(0, rgb[c]));
+            pixels[dest + c] =
+              sampleType === "float" ? value : encodeFloat16(value);
+          }
+          pixels[dest + 3] = sampleType === "float" ? 1 : 0x3c00;
         }
       }
-      return {
-        width,
-        height,
-        format: "rgba16float",
-        colorSpace: "linear",
-        data: new Uint8Array(words.buffer),
-      };
+      return pixels instanceof Float32Array
+        ? {
+            width,
+            height,
+            format: "rgba32float",
+            colorSpace: "linear",
+            data: pixels,
+          }
+        : {
+            width,
+            height,
+            format: "rgba16float",
+            colorSpace: "linear",
+            data: new Uint8Array(pixels.buffer),
+          };
+    },
+    async load(response) {
+      return loader.parse(
+        await readBoundedBytes(response, maximum, () =>
+          reject("Ultra HDR file exceeds maximumBytes."),
+        ),
+      );
     },
   };
+  return loader;
 }

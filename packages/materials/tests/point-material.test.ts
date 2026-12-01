@@ -1,5 +1,10 @@
 import { expect, it } from "vitest";
-import { PointMaterial } from "../src/index.js";
+import {
+  NodeMaterialBuilder,
+  PointMaterial,
+  ShaderPointMaterial,
+  ShaderGraphBuilder,
+} from "../src/index.js";
 
 it("starts with one perspective-attenuated pixel and accepts finite nonnegative sizes", () => {
   const material = new PointMaterial();
@@ -34,4 +39,31 @@ it("preserves authored color, opacity cutout and fixed size", () => {
     material.vertexColors,
   ]).toEqual([8, false, 0.5, true]);
   material.dispose();
+});
+
+it("reads lower-left sprite or primitive coordinates and validates live size changes", () => {
+  const b = new NodeMaterialBuilder();
+  b.output.color = b.vec4(b.pointUV("sprite"), 1, 1);
+  const mat = new ShaderPointMaterial(b.graph(), {
+    size: 7,
+    sizeAttenuation: false,
+  });
+  expect(mat.reflection.attributes).toEqual(["uv"]);
+  expect([mat.size, mat.sizeAttenuation, mat.side]).toEqual([
+    7,
+    false,
+    "double",
+  ]);
+  expect(() => {
+    mat.size = NaN;
+  }).toThrow(RangeError);
+  mat.size = 4;
+  expect(mat.size).toBe(4);
+  b.output.color = b.vec4(b.pointUV(), 1, 1);
+  b.output.positionOffset = b.vec3(b.pointUV(), 0);
+  expect(() => b.build()).toThrow("fragment-stage only");
+  const s = new ShaderGraphBuilder("screen");
+  s.output.color = s.vec4(s.pointUV(), 1, 1);
+  expect(() => s.graph()).toThrow("pointUV requires a surface graph");
+  mat.dispose();
 });

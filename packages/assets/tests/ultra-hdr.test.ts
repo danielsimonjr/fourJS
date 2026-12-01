@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
-import { decodeFloat16 } from "@fourjs/core";
+import { decodeFloat16, encodeFloat16 } from "@fourjs/core";
 import {
   createUltraHdrLoader,
   type UltraHdrLoaderOptions,
@@ -326,4 +326,45 @@ describe("Ultra HDR", () => {
       createUltraHdrLoader({ decodeJpeg: simple, displayBoost: 0.5 }),
     ).toThrow(RangeError);
   });
+});
+
+it("returns unrounded float32 radiance and charges its full storage before decoding the JPEGs", async () => {
+  const bytes = image.buffer;
+  const floatBudget = 32 * 16 * 20 + fixture("gain.rgba").byteLength;
+  const decode = vi.fn(jpegDecode);
+  const options = {
+    decodeJpeg: decode,
+    sampleType: "float" as const,
+    maximumDecodedBytes: floatBudget,
+  };
+  await expect(
+    createUltraHdrLoader({
+      ...options,
+      maximumDecodedBytes: floatBudget - 1,
+    }).parse(bytes),
+  ).rejects.toThrow(/byte budget/);
+  await expect(
+    createUltraHdrLoader({ ...options, maximumBytes: 1 }).parse(bytes),
+  ).rejects.toThrow(/maximumBytes/);
+  expect(decode).not.toHaveBeenCalled();
+  const loader = createUltraHdrLoader(options);
+  const float = await loader.parse(bytes);
+  const half = await createUltraHdrLoader({ decodeJpeg: jpegDecode }).parse(
+    bytes,
+  );
+  expect(float.format).toBe("rgba32float");
+  expect(float.data).toBeInstanceOf(Float32Array);
+  expect(float.data.byteLength).toBe(32 * 16 * 16);
+  expect(Uint16Array.from(float.data, encodeFloat16)).toEqual(
+    new Uint16Array(half.data.buffer),
+  );
+  expect(float.data.some((v) => v !== decodeFloat16(encodeFloat16(v)))).toBe(
+    true,
+  );
+  expect(
+    (await loader.load(new Response(bytes), "from-network.jpg")).data,
+  ).toEqual(float.data);
+  expect(() =>
+    createUltraHdrLoader({ ...options, sampleType: "bad" as "float" }),
+  ).toThrow(/sample type/);
 });

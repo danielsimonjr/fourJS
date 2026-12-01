@@ -1706,6 +1706,7 @@ export function registerCubeBackgroundTest(): void {
       for (const { actual, expected } of frames) {
         expect(actual).toEqual(expected);
         expect(actual[2]).toBe(Math.round((Math.log2(5) * 255) / 4));
+        expect(actual[3]).toBe(shape === "tall" ? 255 : 102);
       }
     }
   });

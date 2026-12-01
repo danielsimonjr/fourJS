@@ -1,3 +1,7 @@
+export {
+  applyShaderClipping,
+  type ShaderClippingOptions,
+} from "./shader-clipping.js";
 export { shaderBumpNormal } from "./graph-surface-normal.js";
 export {
   shaderMeshTangents,
@@ -45,6 +49,7 @@ export type {
 export { Material, resolveMaterialSide } from "./material.js";
 export type { NodeMaterialOptions } from "./node-material.js";
 export { NodeMaterial } from "./node-material.js";
+export { ShaderStructType, type ShaderStructValue } from "./shader-struct.js";
 export { ShaderUniformArray } from "./shader-uniform-array.js";
 export type {
   ShaderOperand,
@@ -166,7 +171,11 @@ export {
   type BlendFactor,
 } from "./custom-blending.js";
 export { shaderLineDashMask } from "./shader-line-dash.js";
-export { PointMaterial, type PointMaterialOptions } from "./point-material.js";
+export {
+  PointMaterial,
+  ShaderPointMaterial,
+  type PointMaterialOptions,
+} from "./point-material.js";
 
 export { MaterialUniformGroup } from "./uniform-group.js";
 

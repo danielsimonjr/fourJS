@@ -89,6 +89,8 @@ export const GPU_TEXTURE_USAGE = Object.freeze({
   COPY_DST: 0x02,
   /** Texture may be sampled by a shader. */
   TEXTURE_BINDING: 0x04,
+  /** Texture may be read or written as a storage image. */
+  STORAGE_BINDING: 0x08,
   /** Texture may be a colour or depth attachment of a render pass. */
   RENDER_ATTACHMENT: 0x10,
 });
@@ -691,6 +693,12 @@ export interface GpuBindGroupLayoutEntry {
     readonly sampleType: string;
     readonly viewDimension: string;
   };
+  /** Typed storage-image binding for a compute kernel. */
+  readonly storageTexture?: {
+    readonly format: string;
+    readonly viewDimension: "2d" | "3d";
+    readonly access: "read-only" | "write-only" | "read-write";
+  };
   /** Sampler binding shape — group 1's `mapSampler` (§77). */
   readonly sampler?: {
     readonly type: string;
@@ -781,6 +789,10 @@ export interface GpuDevice {
   createComputePipeline?(
     descriptor: GpuComputePipelineDescriptor,
   ): GpuComputePipeline;
+  /** Compiles and validates a compute pipeline without blocking the JavaScript caller. */
+  createComputePipelineAsync?(
+    descriptor: GpuComputePipelineDescriptor,
+  ): Promise<GpuComputePipeline>;
   /** Opens a command encoder. */
   createCommandEncoder(descriptor?: {
     readonly label?: string;
@@ -814,6 +826,8 @@ export interface GpuAdapter {
 
 /** `navigator.gpu`, reduced to what this backend calls. */
 export interface Gpu {
+  /** WGSL extensions supported by this implementation. */
+  readonly wgslLanguageFeatures?: { has(name: string): boolean };
   /** Requests an adapter; resolves `null` where WebGPU is present but unusable. */
   requestAdapter(options?: {
     readonly powerPreference?: string;

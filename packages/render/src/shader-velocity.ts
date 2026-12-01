@@ -5,6 +5,7 @@ import type {
   ShaderGraphBuilder,
 } from "@fourjs/materials";
 import { copyCameraProjection, type Camera, type Node } from "@fourjs/scene";
+import { ShaderSkinHistory } from "./shader-skin-history.js";
 import type { Renderer } from "./renderer.js";
 import type {
   ShaderDrawContext,
@@ -26,6 +27,7 @@ const nextSlot = new WeakMap<ShaderGraphBuilder, number>();
 export class ShaderVelocityBindings {
   /** Optional unjittered camera projection for velocity. Null uses the active camera lens. */
   projectionMatrix: Matrix4 | null = null;
+  #skin?: ShaderSkinHistory;
   readonly #builder: ShaderGraphBuilder;
   readonly #current: string;
   readonly #previous: string;
@@ -66,6 +68,17 @@ export class ShaderVelocityBindings {
       .subtract(previous.swizzle("xy").divide(previous.swizzle("w")));
   }
 
+  /** Track the locally deformed vertices of a skinned mesh as well as rigid camera and object motion. */
+  readSkinned(): ShaderExpression {
+    const skin = (this.#skin ??= new ShaderSkinHistory(
+      this.#previous + "Skin",
+    ));
+    return this.read(
+      this.#builder.attribute("position"),
+      this.#builder.customAttribute(skin.name, "vec3"),
+    );
+  }
+
   #used(material: NodeMaterial): boolean {
     let used = this.#usesVelocity.get(material);
     if (used === undefined) {
@@ -78,15 +91,10 @@ export class ShaderVelocityBindings {
   }
   /** Install these callbacks on the material to read camera history and commit each finished draw pose. */
   readonly hooks: ShaderDrawHooks = {
-    object: ({
-      renderer,
-      view,
-      frameId,
-      object,
-      item,
-      depthRange,
-    }: ShaderDrawContext) => {
+    object: (context: ShaderDrawContext) => {
+      const { renderer, view, frameId, object, item, depthRange } = context;
       if (!this.#used(item.material)) return;
+      this.#skin?.prepare(context);
       let history = this.#history.get(renderer);
       if (!history) {
         history = { cameras: new WeakMap(), objects: new WeakMap() };
@@ -129,9 +137,11 @@ export class ShaderVelocityBindings {
         ).elements,
       );
     },
-    afterObject: ({ object, renderer, item, frameId }) => {
+    afterObject: (context) => {
+      const { object, renderer, item, frameId } = context;
       const history = this.#history.get(renderer);
       if (!history || !object || !this.#used(item.material)) return;
+      this.#skin?.commit(context);
       const saved = history.objects.get(object),
         model = item.worldMatrix;
       if (saved) saved.current.copy(model);
