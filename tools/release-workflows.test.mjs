@@ -35,7 +35,7 @@ const changesets = publish.steps.find((step) =>
   step.uses?.startsWith("changesets/action@"),
 );
 
-test("routes eligible main pushes through full CI once and preserves the standalone PR and dispatch gate", () => {
+test("checks main pushes for full PR evidence and preserves the standalone PR and dispatch gate", () => {
   assert.deepEqual(release.on.push.branches, ["main"]);
   assert.deepEqual(Object.keys(ci.on).sort(), [
     "pull_request",
@@ -48,11 +48,51 @@ test("routes eligible main pushes through full CI once and preserves the standal
   assert.equal(verifyRelease.jobs.ci.needs, "candidate");
   assert.equal(
     verifyRelease.jobs.ci.if,
-    "needs.candidate.outputs.superseded != 'true'",
+    "needs.candidate.outputs.superseded != 'true' && needs.candidate.outputs.reused != 'true'",
   );
-  assert.deepEqual(verifyRelease.jobs.candidate.permissions, {
+  const readAccess = {
     contents: "read",
-  });
+    actions: "read",
+    "pull-requests": "read",
+  };
+  assert.deepEqual(verifyRelease.jobs.candidate.permissions, readAccess);
+  assert.deepEqual(release.jobs.ci.permissions, readAccess);
+  const candidate = verifyRelease.jobs.candidate;
+  const byId = Object.fromEntries(
+    candidate.steps.map((step) => [step.id, step]),
+  );
+  assert.equal(byId.controls.with.ref, "${{ github.event.before }}");
+  assert.match(
+    byId.controls.if,
+    /github.event_name == 'push' && github.run_attempt == 1/,
+  );
+  assert.equal(byId.source.with.ref, "${{ github.sha }}");
+  const audits = candidate.steps.filter((step) =>
+    step.name.startsWith("Audit dependencies"),
+  );
+  const originals = work.jobs.checks.steps.filter((step) =>
+    step.name.startsWith("Audit dependencies"),
+  );
+  assert.deepEqual(
+    audits.map((s) => s.run),
+    originals.map((s) => s.run),
+  );
+  assert.equal(byId.audit["working-directory"], "candidate");
+  assert.equal(byId.latest.if, "steps.audit.outcome == 'success'");
+  assert.equal(
+    byId.source.if,
+    "steps.matched.outcome == 'success' && steps.matched.outputs.matched == 'true'",
+  );
+  assert.equal(byId.audit.if, "steps.bun.outcome == 'success'");
+  assert.equal(
+    candidate.outputs.reused,
+    "${{ steps.latest.outputs.current == 'true' }}",
+  );
+  assert.ok(
+    candidate.steps
+      .slice(1)
+      .every((step) => step["continue-on-error"] === true),
+  );
   assert.equal(
     verifyRelease.jobs.candidate.steps[0].if,
     "github.event_name == 'push'",
@@ -66,7 +106,7 @@ test("routes eligible main pushes through full CI once and preserves the standal
   assert.deepEqual(verifyRelease.permissions, { contents: "read" });
   assert.equal(
     verifyRelease.on.workflow_call.outputs.verified.value,
-    "${{ jobs.ci.outputs.verified }}",
+    "${{ jobs.candidate.outputs.reused == 'true' || jobs.ci.outputs.verified == 'true' }}",
   );
   assert.equal(
     verifyRelease.on.workflow_call.outputs.superseded.value,
@@ -1665,4 +1705,178 @@ test("saves all four downloaded fonts together and recollects exact archives aft
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("links full PR verification to the exact immutable squash tree and protected base", async () => {
+  const { reusableVerification } = await import("./ci/release-pr-tree.mjs");
+  const before = "1".repeat(40),
+    after = "2".repeat(40),
+    head = "3".repeat(40),
+    simulated = "4".repeat(40),
+    tree = "5".repeat(40);
+  const repository = { id: 19, full_name: "example/four" };
+  const push = {
+    before,
+    after,
+    ref: "refs/heads/main",
+    forced: false,
+    deleted: false,
+    repository,
+  };
+  const pr = {
+    number: 23,
+    state: "closed",
+    merged_at: "2026-11-01T11:01:00Z",
+    merge_commit_sha: after,
+    author_association: "MEMBER",
+    base: { repo: repository, ref: "main" },
+    head: { repo: repository, ref: "feature", sha: head },
+  };
+  const changed = {
+    status: "ahead",
+    total_commits: 1,
+    base_commit: { sha: before },
+    merge_base_commit: { sha: before },
+    commits: [{ sha: after }],
+    files: [{ filename: "packages/render/src/view.ts" }],
+  };
+  const run = {
+    id: 7,
+    run_attempt: 1,
+    updated_at: "2026-11-01T11:00:00Z",
+    head_sha: head,
+    event: "pull_request",
+    path: ".github/workflows/ci.yml",
+    status: "completed",
+    conclusion: "success",
+    head_repository: repository,
+    repository,
+    referenced_workflows: [
+      {
+        path: "example/four/.github/workflows/ci-work.yml@" + simulated,
+        ref: "refs/pull/23/merge",
+        sha: simulated,
+      },
+    ],
+  };
+  const worker = (name, steps) => ({
+    name: "work / " + name,
+    conclusion: "success",
+    steps: steps.map((name) => ({ name, conclusion: "success" })),
+  });
+  const jobs = [
+    { id: 9, name: "Build, test, and checks", conclusion: "skipped" },
+    {
+      name: "work / Identify prose-only parity updates",
+      conclusion: "skipped",
+    },
+    worker("Build and static checks", [
+      "Unit test coverage thresholds (1/2)",
+      "Unit test coverage thresholds (2/2)",
+      "Plain package tests (1/2)",
+      "Plain package tests (2/2)",
+      "Confirm required package checks",
+    ]),
+    worker("Runtime tests (1/2)", [
+      "Browser test",
+      "Confirm required runtime checks",
+      "Check bundle size",
+    ]),
+    worker("Runtime tests (2/2)", [
+      "Browser test",
+      "Confirm required runtime checks",
+      "Cross-package deterministic and remaining suites",
+    ]),
+  ].map((j) => ({ ...j, run_id: 7, status: "completed" }));
+  const testedCommit = {
+    sha: simulated,
+    tree: { sha: tree },
+    parents: [{ sha: before }, { sha: head }],
+  };
+  const records = {
+    ["git/commits/" + after]: {
+      sha: after,
+      tree: { sha: tree },
+      parents: [{ sha: before }],
+    },
+    ["git/commits/" + simulated]: testedCommit,
+    ["commits/" + after + "/pulls"]: [pr],
+    ["compare/" + before + "..." + after]: changed,
+    ["actions/workflows/ci.yml/runs?event=pull_request&head_sha=" +
+    head +
+    "&per_page=2"]: { total_count: 1, workflow_runs: [{ id: 7 }] },
+    "git/ref/heads/main": { object: { sha: after } },
+    "actions/runs/7": run,
+    "actions/runs/7/attempts/1/jobs?per_page=100": { total_count: 5, jobs },
+  };
+  const get = (overrides) => (path) =>
+    structuredClone(overrides[path] ?? records[path]);
+  assert.equal(await reusableVerification(push, get({})), 7);
+  assert.equal(
+    await reusableVerification({ ...push, forced: true }, get({})),
+    undefined,
+  );
+  const cases = [
+    ["git/ref/heads/main", { object: { sha: before } }],
+    ["git/commits/" + simulated, { ...testedCommit, tree: { sha: after } }],
+    [
+      "git/commits/" + simulated,
+      {
+        ...testedCommit,
+        parents: [{ sha: after }, { sha: head }],
+      },
+    ],
+    ["commits/" + after + "/pulls", [pr, pr]],
+    [
+      "commits/" + after + "/pulls",
+      [{ ...pr, head: { ...pr.head, repo: { id: 27 } } }],
+    ],
+    [
+      "compare/" + before + "..." + after,
+      {
+        ...changed,
+        files: [
+          { filename: "old-control", previous_filename: "tools/ci/check.mjs" },
+        ],
+      },
+    ],
+    [
+      "compare/" + before + "..." + after,
+      { ...changed, files: Array(300).fill(changed.files[0]) },
+    ],
+    ...[".npmrc", "packages/example/bunfig.toml", ".gitmodules"].map(
+      (filename) => [
+        "compare/" + before + "..." + after,
+        { ...changed, files: [{ filename }] },
+      ],
+    ),
+    ["actions/runs/7", { ...run, run_attempt: 2 }],
+    ["actions/runs/7", { ...run, referenced_workflows: [] }],
+    [
+      "actions/runs/7",
+      {
+        ...run,
+        referenced_workflows: [
+          { ...run.referenced_workflows[0], ref: "refs/heads/main" },
+        ],
+      },
+    ],
+    [
+      "actions/runs/7/attempts/1/jobs?per_page=100",
+      {
+        total_count: 5,
+        jobs: jobs.map((j) =>
+          j.name.includes("Build and static")
+            ? { ...j, conclusion: "skipped" }
+            : j,
+        ),
+      },
+    ],
+  ];
+  for (const [path, value] of cases)
+    assert.equal(
+      await reusableVerification(push, get({ [path]: value })),
+      undefined,
+      path,
+    );
 });

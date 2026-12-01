@@ -59,6 +59,14 @@ before allocating verification runners. The candidate checks the current main ti
 again when each runner starts. A confirmed superseded candidate yields its runners to PRs. An
 unavailable or malformed lookup runs the full suite. Pull requests and manual CI dispatches run CI
 directly. A manual Release dispatch also verifies its exact SHA independently of the push queue.
+For the first attempt of a normal squash push, the candidate can reuse the completed checks from
+a trusted same-repository PR. GitHub must identify exactly one full CI run and the immutable
+pull-request merge commit that ran the shared CI workflow. Its tree must equal the pushed tree,
+and its parents must be the preceding main commit and the checked PR head. The candidate also
+checks the reviewed CI workflow versions, runs the dependency audits again and confirms the tip
+after the critical audit. Changed verification tools, prose-only PRs, manual runs, retries and
+incomplete or ambiguous evidence use full CI.
+
 The release graph requires every static, unit, coverage and browser check to verify that SHA.
 Only a successful verification on `refs/heads/main` can start the version-and-publish job. Its checkout
 uses that exact SHA. Release writes are serialized, and the job checks the main tip immediately before
