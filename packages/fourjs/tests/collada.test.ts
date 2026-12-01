@@ -140,6 +140,13 @@ it("loads textured KMZ and standalone DAE scenes with matching image ownership",
     "model.kmz",
   );
   expect(calls).toBe(1);
+  const packed = await createKmzSceneLoader({ images }).parse(
+    await body().arrayBuffer(),
+  );
+  expect(packed.meshes[0].material.map?.data).toEqual(
+    archive.meshes[0].material.map?.data,
+  );
+  packed.dispose();
   const map = archive.meshes[0].material.map!;
   expect(map.data).toEqual(Uint8Array.of(1, 2, 3, 4));
   expect(map.colorSpace).toBe("srgb");
@@ -148,7 +155,7 @@ it("loads textured KMZ and standalone DAE scenes with matching image ownership",
   archive.dispose();
   expect(map.data?.length ?? 0).toBeLessThanOrEqual(4);
   const requests: string[][] = [];
-  const raw = await createNativeColladaLoader({
+  const documentLoader = createNativeColladaLoader({
     images: {
       ...images,
       readImage: (uri, url) => {
@@ -156,12 +163,20 @@ it("loads textured KMZ and standalone DAE scenes with matching image ownership",
         return Promise.resolve(Uint8Array.of(5, 6, 7, 8));
       },
     },
-  }).load(new Response(xml), "dir/model.dae");
+  });
+  const raw = await documentLoader.load(new Response(xml), "dir/model.dae");
   expect(raw.meshes[0].material.map?.data).toEqual(Uint8Array.of(5, 6, 7, 8));
   expect(requests).toEqual([["x.png", "dir/model.dae"]]);
+  const parsed = await documentLoader.parse(xml, "memory/model.dae");
+  expect(parsed.meshes[0].material.map?.data).toEqual(
+    raw.meshes[0].material.map?.data,
+  );
+  expect(requests.at(-1)).toEqual(["x.png", "memory/model.dae"]);
+  parsed.dispose();
   raw.dispose();
   for (const scene of [
     await createNativeColladaLoader().load(new Response(xml), "dir/model.dae"),
+    await createNativeColladaLoader().parse(xml),
     await createKmzSceneLoader().load(body(), "model.kmz"),
   ]) {
     expect(scene.meshes[0].material.map).toBeNull();

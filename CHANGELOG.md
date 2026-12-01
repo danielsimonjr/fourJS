@@ -8,7 +8,18 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-01 — Oblique NRRD intensity views
+
+- Extract sagittal, coronal and axial planes from rotated and sheared voxel grids, retaining physical RAS placement, original scalar precision and a configurable allocation limit.
+
+### 2026-12-01 — HDR texture storage
+
+- Decode in-memory HDR images and six-face Radiance environments directly into float32 or packed binary16 samples.
+- Decode OpenEXR files to scalar, two-channel or RGBA textures with float32 or binary16 storage. Image parts, named layers, subsampling, chroma and deep composition share the same public loader.
+
 ### 2026-12-01 — model resource loading
+
+- Parse decoded COLLADA XML into mesh draws, scene data or textured native scene instances. KMZ loaders also accept in-memory archives and retain their images for later reads.
 
 - Retain implicit-function definitions, ordered expressions, constants and typed graph ports per model part alongside the printable triangle mesh.
 - Fetch external 3DS material images relative to the document or resource directory and apply them to all four native Phong texture slots.

@@ -11,17 +11,24 @@ import { DEFAULT_MAXIMUM_BYTES, type AssetLoader } from "./asset-manager.js";
 export type ExrWindow = readonly [number, number, number, number];
 /** Supported export compression modes. PIZ uses up to 32 scanlines, ZIP 16, and RLE and ZIPS one. */
 export type ExrCompression = "none" | "rle" | "zips" | "zip" | "piz";
-/** Linear channel values in bottom-row-first RGBA order. Alpha is preserved as stored. */
-export interface ExrImage {
+/** Linear channel values in bottom-row-first pixel order. RGBA output retains stored alpha. */
+export interface ExrImage<T extends Float32Array | Uint16Array = Float32Array> {
   readonly width: number;
   readonly height: number;
-  readonly data: Float32Array;
+  readonly data: T;
+  /** Number of linear samples per output pixel. Luminance/chroma always reconstructs RGBA. */
+  readonly channels: 1 | 2 | 4;
   readonly colorSpace: "linear";
   readonly dataWindow: ExrWindow;
   readonly displayWindow: ExrWindow;
 }
-/** File byte limit, decoded working storage limit and optional layer name (e.g. "beauty"). */
-export interface ExrLoaderOptions {
+/** Source part and layer, linear output storage, and independent file and working byte limits. */
+export interface ExrLoaderOptions<S extends "float" | "half" = "float"> {
+  /** Output float32 samples (default) or packed binary16 words. */
+  readonly sampleType?: S;
+  /** Output channel layout; defaults to RGBA. Chroma reconstruction uses all four channels. */
+  readonly outputFormat?: "r" | "rg" | "rgba";
+
   /** Zero-based part index, defaulting to the first image. */
   readonly part?: number;
   readonly maximumBytes?: number;
@@ -400,24 +407,47 @@ function decodeB44(
   return result;
 }
 
-/** Reads the full-resolution image of one scanline or tiled part as bottom-row-first linear RGBA. */
+/** Decodes bounded OpenEXR responses and in-memory files. */
+export interface ExrLoader<
+  T extends Float32Array | Uint16Array,
+> extends AssetLoader<ExrImage<T>> {
+  /** Decodes the configured part, channel layout and sample type from memory. */
+  parse(buffer: ArrayBuffer): Promise<ExrImage<T>>;
+}
+/** Reads the full-resolution image of one scanline or tiled part as bottom-row-first float32 samples. */
 export function createExrLoader(
-  options: ExrLoaderOptions = {},
-): AssetLoader<ExrImage> {
+  options?: ExrLoaderOptions,
+): ExrLoader<Float32Array>;
+/** Reads bottom-row-first binary16 samples. */
+export function createExrLoader(
+  options: ExrLoaderOptions<"half"> & { sampleType: "half" },
+): ExrLoader<Uint16Array>;
+/** Reads OpenEXR with a runtime-selected output sample type. */
+export function createExrLoader(
+  options: ExrLoaderOptions<"half" | "float">,
+): ExrLoader<Uint16Array | Float32Array>;
+export function createExrLoader(
+  options: ExrLoaderOptions<"half" | "float"> = {},
+): ExrLoader<Uint16Array | Float32Array> {
+  const sampleType = options.sampleType ?? "float";
+  if (sampleType !== "float" && sampleType !== "half")
+    throw new RangeError("Unknown OpenEXR sample type.");
+  const format = options.outputFormat ?? "rgba";
+  if (format !== "rgba" && format !== "rg" && format !== "r")
+    throw new RangeError("Unknown OpenEXR output format.");
+  const outputChannels = format === "rgba" ? 4 : format === "rg" ? 2 : 1;
   const max = limit(options.maximumBytes),
     working = limit(options.maximumDecodedBytes),
     layer = options.layer ?? "",
     part = options.part ?? 0;
   if (!Number.isSafeInteger(part) || part < 0)
     throw new RangeError("Invalid OpenEXR part index.");
-  return {
+  const loader: ExrLoader<Uint16Array | Float32Array> = {
     name: "exr",
-    async load(response) {
-      const bytes = new Uint8Array(
-        await readBoundedBytes(response, max, () =>
-          rejectExr("OpenEXR storage exceeds its byte limit."),
-        ),
-      );
+    async parse(buffer) {
+      if (buffer.byteLength > max)
+        rejectExr("OpenEXR storage exceeds its byte limit.");
+      const bytes = new Uint8Array(buffer);
       const {
         channels,
         dataWindow,
@@ -480,8 +510,18 @@ export function createExrLoader(
         ),
         payload = table + 8 * tableCount;
       if (payload > bytes.length) rejectExr("Truncated OpenEXR offset table.");
+      const components = chroma ? 4 : outputChannels;
+      // Chroma reconstruction and deep alpha compositing operate on linear arithmetic values.
+      const composite = !!chroma || deep;
+      const stride = composite ? 4 : components;
+      const directHalf = !composite && sampleType === "half";
+      const packResult =
+        composite && (sampleType === "half" || components !== 4);
+      const outputBytes =
+        width * height * components * (sampleType === "half" ? 2 : 4);
       bounded(
-        width * height * 16 +
+        width * height * stride * (directHalf ? 2 : 4) +
+          (packResult ? outputBytes : 0) +
           tableCount * 8 +
           count +
           (channels.some((c) => c.ySampling > 1)
@@ -508,8 +548,13 @@ export function createExrLoader(
         offsets[i] = offset;
       }
       offsets.sort();
-      const data = new Float32Array(width * height * 4);
-      if (!deep) for (let i = 3; i < data.length; i += 4) data[i] = 1;
+      const linear = directHalf
+        ? undefined
+        : new Float32Array(width * height * stride);
+      const data = linear ?? new Uint16Array(width * height * stride);
+      if (!deep && stride === 4)
+        for (let i = 3; i < data.length; i += 4)
+          data[i] = directHalf ? 0x3c00 : 1;
       for (let i = 0; i < tableCount; i++) {
         const chunk = offsets[i],
           next = offsets[i + 1] ?? bytes.length;
@@ -555,7 +600,7 @@ export function createExrLoader(
             channels,
             compression,
             chroma,
-            levelIndex === 0 ? data : undefined,
+            levelIndex === 0 ? linear : undefined,
             ((height - 1 - y) * width + x0Block) * 4,
             width * 4,
             working - data.byteLength - offsets.byteLength - seen.byteLength,
@@ -627,22 +672,30 @@ export function createExrLoader(
         const source = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
         let at = 0;
         for (let row = 0; row < rows; row++) {
-          const base = ((height - 1 - y - row) * width + x0Block) * 4;
+          const base = ((height - 1 - y - row) * width + x0Block) * stride;
           for (const c of channels) {
             if (c.ySampling > 1 && (y + row) % c.ySampling) continue;
-            if (c.component < 0) {
+            if (
+              c.component < 0 ||
+              (c.component !== 4 && c.component >= stride)
+            ) {
               at += (columns / c.xSampling) * c.size;
               continue;
             }
             for (let x = 0; x < columns; x += c.xSampling) {
-              const value =
-                c.type === 1
-                  ? decodeFloat16(source.getUint16(at, true))
-                  : source.getFloat32(at, true);
+              let value: number;
+              if (c.type === 1) {
+                const word = source.getUint16(at, true);
+                value = directHalf ? word : decodeFloat16(word);
+              } else {
+                const number = source.getFloat32(at, true);
+                value = directHalf ? encodeFloat16(number) : number;
+              }
               at += c.size;
-              const dst = base + 4 * x;
+              const dst = base + stride * x;
               if (c.component === 4) {
-                data[dst] = data[dst + 1] = data[dst + 2] = value;
+                for (let i = 0; i < Math.min(3, stride); i++)
+                  data[dst + i] = value;
               } else data[dst + c.component] = value;
             }
           }
@@ -651,18 +704,24 @@ export function createExrLoader(
       // Expand only sampled channels. Ordinary full-resolution RGB images keep
       // their original one-write-per-sample decode path, including tiled images.
       for (const c of channels) {
-        if (c.component < 0 || (c.xSampling === 1 && c.ySampling === 1))
+        if (
+          c.component < 0 ||
+          (c.component !== 4 && c.component >= stride) ||
+          (c.xSampling === 1 && c.ySampling === 1)
+        )
           continue;
         const component = c.component === 4 ? 0 : c.component;
         for (let y = 0; y < height; y++) {
           const dstRow = (height - 1 - y) * width;
           const srcRow = dstRow + (y % c.ySampling) * width;
           for (let x = 0; x < width; x++) {
-            const dst = 4 * (dstRow + x) + component;
+            const dst = stride * (dstRow + x) + component;
             const value =
-              data[4 * (srcRow + x - (x % c.xSampling)) + component];
+              data[stride * (srcRow + x - (x % c.xSampling)) + component];
             data[dst] = value;
-            if (c.component === 4) data[dst + 1] = data[dst + 2] = value;
+            if (c.component === 4)
+              for (let i = 1; i < Math.min(3, stride); i++)
+                data[dst + i] = value;
           }
         }
       }
@@ -675,16 +734,37 @@ export function createExrLoader(
           data[i + 1] = (Y - chroma[0] * R - chroma[2] * B) / chroma[1];
           data[i + 2] = B;
         }
+      let output = data;
+      if (packResult) {
+        output =
+          sampleType === "half"
+            ? new Uint16Array(width * height * components)
+            : new Float32Array(width * height * components);
+        for (let pixel = 0; pixel < width * height; pixel++)
+          for (let c = 0; c < components; c++) {
+            const value = data[4 * pixel + c];
+            output[components * pixel + c] =
+              sampleType === "half" ? encodeFloat16(value) : value;
+          }
+      }
       return {
         width,
         height,
-        data,
+        data: output,
+        channels: components,
         dataWindow,
         displayWindow,
         colorSpace: "linear",
       };
     },
+    async load(response) {
+      const bytes = await readBoundedBytes(response, max, () =>
+        rejectExr("OpenEXR storage exceeds its byte limit."),
+      );
+      return loader.parse(bytes);
+    },
   };
+  return loader;
 }
 
 function makeHeader(
