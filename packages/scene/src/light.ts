@@ -547,6 +547,18 @@ const projectorRight = /* @__PURE__ */ new Vector3();
 const projectorUp = /* @__PURE__ */ new Vector3();
 const cameraRight = /* @__PURE__ */ new Vector3();
 
+function setProjectorFrame(light: SpotLight, axis: Vector3): void {
+  const up = light.shadow.cameraUp;
+  const transform = up
+    ? shadowViewScratch.lookAt(projectorOrigin, axis, up)
+    : resolveWorldTransform(light);
+  cameraRight.setFromMatrixColumn(transform, 0);
+  if (Math.abs(axis.y) > 0.999) projectorUp.set(0, 0, 1);
+  else projectorUp.set(0, 1, 0);
+  projectorRight.crossVectors(axis, projectorUp).normalize();
+  projectorUp.crossVectors(projectorRight, axis);
+}
+
 /** Construction arguments of {@link DirectionalLight} (§68). */
 export interface DirectionalLightOptions {
   /**
@@ -1372,14 +1384,8 @@ export class SpotLight extends PunctualLight {
 
   /** Signed rotation of the projected image around the world-space cone axis, in radians. */
   getProjectorRoll(axis: Vector3): number {
-    const up = this.shadow.cameraUp;
-    if (!up) return 0;
-    if (Math.abs(axis.y) > 0.999) projectorUp.set(0, 0, 1);
-    else projectorUp.set(0, 1, 0);
-    projectorRight.crossVectors(axis, projectorUp).normalize();
-    projectorUp.crossVectors(projectorRight, axis);
-    shadowViewScratch.lookAt(projectorOrigin, axis, up);
-    cameraRight.setFromMatrixColumn(shadowViewScratch, 0);
+    if (!this.shadow.cameraUp) return 0;
+    setProjectorFrame(this, axis);
     return Math.atan2(
       -cameraRight.dot(projectorUp),
       cameraRight.dot(projectorRight),
@@ -1390,20 +1396,14 @@ export class SpotLight extends PunctualLight {
    * @internal
    */
   writeIesFrame(parameters: Float32Array, offset: number, axis: Vector3): void {
-    const e = resolveWorldTransform(this).elements;
-    const { x, y, z } = axis,
-      polar = Math.abs(y) > 0.999;
-    const ux = polar ? y : -z,
-      uy = polar ? -x : 0,
-      uz = polar ? 0 : x;
-    const a = e[0] * ux + e[1] * uy + e[2] * uz;
-    const b =
-      e[0] * (uy * z - uz * y) +
-      e[1] * (uz * x - ux * z) +
-      e[2] * (ux * y - uy * x);
-    const length = Math.hypot(a, b) || 1;
-    parameters[offset + 1] = a / length;
-    parameters[offset + 2] = b / length;
+    setProjectorFrame(this, axis);
+    const a = cameraRight.dot(projectorRight),
+      b = cameraRight.dot(projectorUp);
+    // The pair angle carries roll and its magnitude carries the projection aspect.
+    const scale =
+      (this.shadowProjection?.aspect ?? 1) / (Math.hypot(a, b) || 1);
+    parameters[offset + 1] = a * scale;
+    parameters[offset + 2] = b * scale;
     parameters[offset + 3] = 3;
   }
 

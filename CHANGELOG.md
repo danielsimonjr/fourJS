@@ -8,6 +8,12 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-01 — UV checker, authored light decay and spotlight profiles
+
+- Shader graphs can produce a two-by-two checker from the first UV channel or supplied coordinates. [Custom shaders](docs/guides/custom-shaders.md)
+- Authored lighting graphs use spotlight cone masks, rotated projector slides and IES profiles on WebGL2 and WebGPU. [Lighting responses](packages/materials/README.md)
+- Classic materials and shader light responses honor the authored decay exponent on point and spot lights, including zero, inside the light’s distance cutoff. [Lighting responses](packages/materials/README.md)
+
 ### 2026-12-01 — Rhino subdivision, sharpening, fog and spotlight projection
 
 - Import creased Rhino subdivision surfaces at a chosen refinement level, including the authored control cage at level zero. [Rhino loader](packages/assets/README.md)

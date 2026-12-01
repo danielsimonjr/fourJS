@@ -293,6 +293,11 @@ export type ShaderNode =
       readonly eye: ShaderNodeId;
     }
   | {
+      readonly kind: "lightProfile";
+      readonly slot: ShaderNodeId;
+      readonly position: ShaderNodeId;
+    }
+  | {
       readonly kind: "lightShadow";
       readonly slot: ShaderNodeId;
       readonly position: ShaderNodeId;
@@ -432,7 +437,11 @@ export type ShaderLightScalarMember =
 
 /** Array members of the light family (indexed by a float node). */
 export type ShaderLightArrayMember =
-  "punctualPosition" | "punctualColor" | "punctualDirection" | "punctualParams";
+  | "punctualPosition"
+  | "punctualColor"
+  | "punctualDirection"
+  | "punctualParams"
+  | "punctualDecay";
 
 /** Every member the `"lights"` input family exposes. */
 export type ShaderLightMember =
@@ -521,6 +530,8 @@ export interface ShaderReflection {
   readonly lights: readonly ShaderLightMember[];
   /** Whether the fragment output samples the active directional shadow. */
   readonly directionalShadow?: true;
+  /** The fragment stage samples the angular distribution of a positional light. */
+  readonly lightProfile?: true;
 }
 
 /** One storage buffer a compiled shader reads (§82). */
@@ -599,6 +610,7 @@ export const SHADER_LIGHT_SCALAR_TYPES: Readonly<
 export const SHADER_LIGHT_ARRAY_TYPES: Readonly<
   Record<ShaderLightArrayMember, ShaderValueType>
 > = Object.freeze({
+  punctualDecay: "float",
   punctualPosition: "vec3",
   punctualColor: "vec3",
   punctualDirection: "vec3",
@@ -711,6 +723,10 @@ export function forEachShaderNodeReference(
   visit: (id: ShaderNodeId, field: string, element?: number) => void,
 ): void {
   switch (node.kind) {
+    case "lightProfile":
+      visit(node.slot, "slot");
+      visit(node.position, "position");
+      return;
     case "lightShadow":
       visit(node.slot, "slot");
       visit(node.position, "position");
@@ -1167,6 +1183,20 @@ function analyzeGraph(
         types.push(node.type);
         break;
       }
+      case "lightProfile":
+        requireReference(node.slot, index, "lightProfile slot");
+        requireReference(node.position, index, "lightProfile position");
+        if (
+          graph.domain !== "surface" ||
+          types[node.slot] !== "float" ||
+          types[node.position] !== "vec3"
+        )
+          refuse(
+            index,
+            "lightProfile needs a surface graph, scalar light slot and world-space vec3 position",
+          );
+        types.push("vec3");
+        break;
       case "lightShadow":
       case "directionalShadow": {
         if (node.kind === "lightShadow") {
@@ -1883,6 +1913,7 @@ function analyzeGraph(
         node.kind === "pointUV" ||
         nodes[index].kind === "faceDirection" ||
         nodes[index].kind === "matcapUv" ||
+        node.kind === "lightProfile" ||
         node.kind === "lightShadow" ||
         node.kind === "directionalShadow")
     ) {
@@ -1905,6 +1936,7 @@ function analyzeGraph(
   const storage = new Map<string, ShaderStorageReflection>();
   const lights: ShaderLightMember[] = [];
   let directionalShadow = false;
+  let lightProfile = false;
   const seenLights = new Set<ShaderLightMember>();
   for (let index = 0; index < nodes.length; index += 1) {
     if (!colorReachable[index] && !offsetReachable[index]) {
@@ -1975,11 +2007,22 @@ function analyzeGraph(
         });
     } else if (
       node.kind === "directionalShadow" ||
-      node.kind === "lightShadow"
+      node.kind === "lightShadow" ||
+      node.kind === "lightProfile"
     ) {
-      directionalShadow = true;
-      if (node.kind === "lightShadow") {
-        for (const member of ["punctualPosition", "punctualParams"] as const) {
+      if (node.kind === "lightProfile") lightProfile = true;
+      else directionalShadow = true;
+      if (node.kind !== "directionalShadow") {
+        const inputs =
+          node.kind === "lightProfile"
+            ? ([
+                "punctualPosition",
+                "punctualDirection",
+                "punctualParams",
+                "punctualDecay",
+              ] as const)
+            : (["punctualPosition", "punctualParams"] as const);
+        for (const member of inputs) {
           if (!seenLights.has(member)) {
             seenLights.add(member);
             lights.push(member);
@@ -2013,6 +2056,7 @@ function analyzeGraph(
       attributes,
       storage: [...storage.values()],
       lights,
+      ...(lightProfile && { lightProfile: true as const }),
       ...(directionalShadow && { directionalShadow: true as const }),
       ...(customAttributes.size
         ? { customAttributes: [...customAttributes.values()] }

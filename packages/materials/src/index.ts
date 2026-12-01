@@ -266,6 +266,7 @@ export {
   spherizeShaderUv,
   shaderCoordinateRandom,
   spriteSheetShaderUv,
+  shaderChecker,
   equirectShaderUv,
   equirectShaderDirection,
   interleavedGradientNoise,

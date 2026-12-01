@@ -11,7 +11,9 @@ import type { RenderTargetRecord } from "./gl-render-target.js";
 import { setGlIes, type GlIesAtlas } from "./gl-ies-registry.js";
 import { setGlIesShader } from "./gl-ies-shader.js";
 
-const sampling = `uniform sampler2D shadowMap;
+const declaration = "uniform sampler2D shadowMap;";
+const signature = "vec3 punctualProfile(";
+const sampling = `
 float iesValue(int i) {
   int width=textureSize(shadowMap,1).x;
   return texelFetch(shadowMap,ivec2(i%width,i/width),1).r;
@@ -41,7 +43,7 @@ float iesWeight(int slot,vec3 axis,vec3 ray,vec2 roll) {
   int base=iesHeader(slot*3), width=iesHeader(slot*3+1),height=iesHeader(slot*3+2);
   vec3 u=normalize(cross(axis,abs(axis.y)>0.999?vec3(0,0,1):vec3(0,1,0)));
   vec2 plane=vec2(dot(ray,u),dot(ray,cross(u,axis)));
-  vec2 xy=vec2(dot(plane,roll),dot(plane,vec2(-roll.y,roll.x)));
+  vec2 xy=vec2(dot(plane,roll),dot(plane,vec2(-roll.y,roll.x))*length(roll));
   float x=acos(clamp(dot(axis,ray),-1.0,1.0))/3.14159265359*float(width-1);
   float y=(dot(xy,xy)>1e-12 ? atan(xy.y,xy.x)/6.28318530718+0.5 : 0.0)*float(height);
   int x0=int(floor(x)),x1=min(x0+1,width-1);
@@ -50,20 +52,23 @@ float iesWeight(int slot,vec3 axis,vec3 ray,vec2 roll) {
     mix(iesValue(row1+x0),iesValue(row1+x1),fract(x)),fract(y));
 }`;
 function shader(source: string): string {
-  if (!source.includes("vec3 punctualIrradiance(")) return source;
-  return source
+  const profile = source.indexOf(signature);
+  if (profile < 0) return source;
+  const location = source.indexOf(declaration);
+  const declaredBefore = location >= 0 && location < profile;
+  const prepared = declaredBefore ? source : source.replace(declaration, "");
+  return prepared
     .replace(
-      "return punctualColor[i] * attenuation;",
-      "return punctualColor[i] * attenuation * (params.w>=8.0 ? projectorCookie(i,punctualDirection[i],-offset,params.w) : vec3(1));",
+      "return vec3(attenuation);",
+      "return attenuation * (params.w>=8.0 ? projectorCookie(i,axis,-offset,params.w) : vec3(1));",
     )
-    .replace("uniform sampler2D shadowMap;", "")
     .replace(
-      "vec3 punctualIrradiance(",
-      sampling + "\nvec3 punctualIrradiance(",
+      signature,
+      (declaredBefore ? "" : declaration) + sampling + "\n" + signature,
     )
     .replace(
-      "if (params.w > 0.0) {",
-      "if(params.w == 3.0) { attenuation *= iesWeight(i,punctualDirection[i],-l,params.yz); } else if (params.w > 0.0) {",
+      "if (params.w > 0.0 && params.w != 2.0) {",
+      "if(params.w == 3.0) { attenuation *= iesWeight(i,axis,-l,params.yz); } else if (params.w > 0.0 && params.w != 2.0) {",
     );
 }
 type BlitContext = WebglContext & {

@@ -3,14 +3,9 @@
 Runnable examples planned by the documentation plan (§93) and the flagship demonstrations
 (§118–119). Every major feature should have a runnable example (§93).
 
-**Thirteen examples are implemented** (six until 2026-08-07, when `first-3d-scene` and then
-the §118 flagship were written; nine on 2026-08-08, when §119's motor digital twin was
-written; ten on 2026-08-29, when the §12 character-controller example was written; thirteen
-on 2026-09-06, when the three remaining §93 names gained a thin `main.ts` that re-exports
-an existing scene). Until 2026-08-05 the missing rows were described only as "scaffold
-only" in this paragraph while reading like a catalogue of demos in the list. **S-8** in
-`docs/AUDIT-120.md` is now closed: the directories are real sites, not independently
-authored ones.
+**Sixteen example sites are implemented.** Thirteen have a dedicated build script. The other
+three are §93 entry points that import an existing scene. Each of the sixteen has its own
+`index.html` and `main.ts`.
 
 ## Running one
 
@@ -19,14 +14,13 @@ bunx vite examples/first-2d-scene     # dev server; open the URL it prints
 bun run example:build                 # production build into examples/first-2d-scene/dist
 ```
 
-Every entry below names its own `bun run …:build` script. Those **build** an example —
-they write a `dist/` and open nothing. To _look_ at one, use the `bunx vite` form above
-with that example's directory; nested examples take their full path, as in
-`bunx vite examples/flagship/motor-digital-twin`.
+From the repository root, `bun run examples:build` builds the thirteen sites with dedicated
+scripts. Each production build creates a local `dist/` directory. To build one of the three
+additional entry points, run its direct Vite command listed below. Use the full directory path
+for nested sites, for example `bunx vite examples/flagship/motor-digital-twin`.
 
-A built `dist/` cannot be opened as a `file://` page: Vite emits absolute asset paths,
-so it has to be served (`bunx vite preview examples/<name>`, which is what the browser
-gates in `playwright.config.ts` do).
+Serve a production build with `bunx vite preview examples/<name>`. The JavaScript gzip budgets
+enforced by CI are in the [size-limit configuration](../.size-limit.json).
 
 - [`first-2d-scene/`](first-2d-scene/) — **Implemented.** First 2D scene (§93) grown into
   the interactive demo: shapes, motion, picking, dragging, text, animation
@@ -38,7 +32,7 @@ gates in `playwright.config.ts` do).
 - [`particles-demo/`](particles-demo/) — **Implemented.** The §112 Phase 9 demonstration: a
   seeded CPU particle fountain under §27 force fields (gravity, drag, vortex), bouncing off a
   §36 collision plane, plus a click burst — each system drawn as one instanced draw call
-  (`bun run particles-demo:build`). Non-wasm and ~19 kB gzip; the 100 000-particle half of
+  (`bun run particles-demo:build`). The example runs without Wasm. The 100 000-particle half of
   §112 is measured headlessly by `benchmarks/particles-100k.mjs`.
 - [`mechanism/`](mechanism/) — **Implemented.** The §109 Phase 6 demonstration: a
   motor-driven slider–crank — rotating shaft, hinges, limited slider, spring buffer,
@@ -57,6 +51,12 @@ gates in `playwright.config.ts` do).
   buttons and labels laid out by the package and skinned by the application, driven by real
   pointer and keyboard input, with a drawn focus ring (`bun run ui-demo:build`). Listed
   here from 2026-08-05; it shipped earlier and this file had never mentioned it.
+- [`canvas-backend/`](canvas-backend/) uses the Canvas 2D renderer to draw an orthographic
+  scene containing a disc and a box. The browser comparison reads the canvas with and without
+  the meshes. Build it with `bun run canvas-backend:build`.
+- [`soft-body/`](soft-body/) uses WebGL to draw a cloth pinned at two corners and a rope pinned
+  at one end. The page reports how far they fall under gravity, and the browser comparison
+  checks a repeatable simulation digest. Build it with `bun run soft-body:build`.
 - [`gltf-model/`](gltf-model/) — **Implemented.** §78's loader, end to end: `createGltfLoader`
   handed to `AssetManager.load`, then `instantiateGltf` into live nodes
   (`bun run gltf-model:build`). It exists because §78 shipped tested but undemonstrated, and it
@@ -69,7 +69,7 @@ gates in `playwright.config.ts` do).
   spheres at different depths (the projection measured in pixels, not asserted by class
   name), a tumbling torus, a bobbing capsule and a ground plane, all `LitMaterial` under one
   `DirectionalLight` plus scene ambient (§47, §53, §57, §68).
-  Build it with `bun run first-3d-scene:build`; it is non-wasm and ~23 kB gzip.
+  Build it with `bun run first-3d-scene:build`. It runs without Wasm.
   This entry read "**not yet written; directory is a placeholder** … the one placeholder
   with no stand-in" until that date.
 - [`character-controller/`](character-controller/) — **Implemented (2026-08-29).** The
@@ -80,18 +80,18 @@ gates in `playwright.config.ts` do).
   arrow-key look) and a plane-tier `CharacterController` patrolling a circle with no
   physics body at all, all under the §39 input → kinematics → solve ordering. Build it
   with `bun run character:build`; it carries **one** Rapier wasm image (a
-  directly-constructed `Rapier3dAdapter`) and is ~0.90 MB gzip.
+  directly-constructed `Rapier3dAdapter`).
 - [`first-animated-scene/`](first-animated-scene/) — **Implemented (2026-09-06) as a thin
   entry.** §93's first animated scene: `main.ts` imports `first-2d-scene/`, which already
   runs the tweens, clip and timeline. No dedicated Playwright project — it shares
-  `first-2d-scene`'s browser gate. Built on Pages by `docs.yml`.
+  `first-2d-scene`'s browser gate. Build locally with `bunx vite build examples/first-animated-scene`. The Pages workflow also builds this entry.
 - [`first-physics-scene/`](first-physics-scene/) — **Implemented (2026-09-06) as a thin
   entry.** §93's first physics scene: `main.ts` imports `physics-playground/`. Shares that
-  page's browser gate. Built on Pages by `docs.yml`.
+  page's browser gate. Build locally with `bunx vite build examples/first-physics-scene`. The Pages workflow also builds this entry.
 - [`mixed-scene/`](mixed-scene/) — **Implemented (2026-09-06) as a thin entry.** §93's
   mixed 2D/3D/physics example: `main.ts` imports `physics-playground/`, which steps a 2D
-  and a 3D world side by side. Shares that page's browser gate. Built on Pages by
-  `docs.yml`.
+  and a 3D world side by side. Shares that page's browser gate. Build locally with
+  `bunx vite build examples/mixed-scene`. The Pages workflow also builds this entry.
 - [`flagship/one-scene-everything-moves/`](flagship/one-scene-everything-moves/) —
   **Implemented (2026-08-07).** §118's flagship, "One Scene, Everything Moves": every item
   on §118's list in one scene, one fixed-step loop and one frame — a textured lit cube spun
@@ -104,7 +104,7 @@ gates in `playwright.config.ts` do).
   through the §62/§37 registries (`renderer: "auto"`, `solver: "auto"`), and the first to
   assemble the §113 debug overlay from `@fourjs/diagnostics` streams.
   Build it with `bun run flagship:build`; it carries **both** Rapier wasm images (the cost
-  of `registerRapierSolver()`, measured) and is ~1.54 MB gzip. This entry read "**not yet
+  of `registerRapierSolver()`, measured). This entry read "**not yet
   written; directory is a placeholder**" until that date.
 - [`flagship/motor-digital-twin/`](flagship/motor-digital-twin/) —
   **Implemented (2026-08-08).** §119's engineering flagship, "Electric Motor Digital
@@ -119,5 +119,5 @@ gates in `playwright.config.ts` do).
   helpers (RPM, degrees, millimetres, milliseconds at the display edge only), and the only
   one built in **development** mode, because §84's statistics path is gated on
   `__FOUR_DEV__` (A-4). Build it with `bun run twin:build`; it carries **one** Rapier wasm
-  image (a directly-constructed `Rapier3dAdapter`) and is ~0.93 MB gzip. This entry read
+  image (a directly-constructed `Rapier3dAdapter`). This entry read
   "**not yet written; directory is a placeholder**" until that date.

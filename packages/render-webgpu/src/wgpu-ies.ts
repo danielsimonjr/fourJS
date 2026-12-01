@@ -31,7 +31,7 @@ fn iesWeight(slot:i32,axis:vec3f,ray:vec3f,roll:vec2f)->f32 {
   let base=i32(iesData[slot*3]); let width=i32(iesData[slot*3+1]); let height=i32(iesData[slot*3+2]);
   let u=normalize(cross(axis,select(vec3f(0,1,0),vec3f(0,0,1),abs(axis.y)>0.999)));
   let plane=vec2f(dot(ray,u),dot(ray,cross(u,axis)));
-  let xy=vec2f(dot(plane,roll),dot(plane,vec2f(-roll.y,roll.x)));
+  let xy=vec2f(dot(plane,roll),dot(plane,vec2f(-roll.y,roll.x))*length(roll));
   let x=acos(clamp(dot(axis,ray),-1.0,1.0))/3.14159265359*f32(width-1);
   var y=0.0;
   if(dot(xy,xy)>1e-12){y=(atan2(xy.y,xy.x)/6.28318530718+0.5)*f32(height);}
@@ -86,6 +86,7 @@ function update(device: GpuDevice, lights: SceneLights): boolean {
 /** Enables full-resolution photometric spotlights before WebGPU renderer initialization. */
 export function registerWebgpuIesLights(): void {
   setWgpuIes({
+    nodeBuffer: (device) => record(device).buffer,
     layout: [
       {
         binding: 5,
@@ -106,12 +107,12 @@ export function registerWebgpuIesLights(): void {
       "\n" +
       source
         .replace(
-          "result.irradiance = lights.punctualColor[index].xyz * attenuation;",
-          "result.irradiance = lights.punctualColor[index].xyz * attenuation; if(params.w>=8.0){ result.irradiance *= projectorCookie(index,lights.punctualDirection[index].xyz,-offset,params.w); }",
+          "return vec3f(attenuation);",
+          "if(params.w>=8.0){return attenuation*projectorCookie(index,axis,-offset,params.w);} return vec3f(attenuation);",
         )
         .replace(
-          "if (params.w > 0.0) {",
-          "if(params.w==3.0){ attenuation *= iesWeight(index,lights.punctualDirection[index].xyz,-l,params.yz); } else if (params.w > 0.0) {",
+          "if (params.w > 0.0 && params.w != 2.0) {",
+          "if(params.w==3.0){ attenuation *= iesWeight(index,axis,-l,params.yz); } else if (params.w > 0.0 && params.w != 2.0) {",
         ),
   });
 }

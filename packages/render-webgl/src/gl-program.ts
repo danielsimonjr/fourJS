@@ -948,6 +948,26 @@ void main() {
 }
 `;
 
+/** RGB angular response shared by stock punctual lights and authored surface graphs. */
+export const PUNCTUAL_PROFILE_GLSL = `vec3 projectorRight(int i,vec3 axis) {
+  vec3 right=normalize(cross(axis,abs(axis.y)>0.999 ? vec3(0,0,1) : vec3(0,1,0)));
+  float roll=falloff[2+i/4][i%4];
+  return cos(roll)*right-sin(roll)*cross(right,axis);
+}
+vec3 punctualProfile(int i, vec4 params, vec3 axis, vec3 offset, vec3 l, float profile) {
+  float attenuation=1.0;
+  if (params.w >= 4.0 && params.w < 16.0) {
+    float depth=dot(axis,-l);
+    vec3 right=projectorRight(i,axis);
+    vec2 uv=abs(vec2(dot(right,l)/params.y,dot(cross(right,axis),l)))*params.z/max(depth,1e-8);
+    attenuation = depth>0.0 ? clamp((1.0-max(uv.x,uv.y))/mod(params.w,4.0),0.0,1.0) : 0.0;
+  } else if (params.w > 0.0 && params.w != 2.0) {
+    float t = clamp((dot(axis,-l) - params.y) * params.z, 0.0, 1.0);
+    attenuation = profile > 0.0 ? t*t*(3.0-2.0*t) : t;
+  }
+  return vec3(attenuation);
+}`;
+
 /**
  * The **light set** every shaded fragment stage shares (§68, R-17 2026-08-09):
  * the uniform array declarations and the one function that turns a light index
@@ -1004,14 +1024,12 @@ uniform vec3 punctualDirection[MAX_LIGHT_SLOTS];
 uniform vec4 punctualParams[MAX_LIGHT_SLOTS];
 uniform vec4 falloff[4];
 
-vec3 projectorRight(int i,vec3 axis) {
-  vec3 right=normalize(cross(axis,abs(axis.y)>0.999 ? vec3(0,0,1) : vec3(0,1,0)));
-  float roll=falloff[2+i/4][i%4];
-  return cos(roll)*right-sin(roll)*cross(right,axis);
-}
+
 
 const float rectNodes[4] = float[4](-0.8611363, -0.3399810, 0.3399810, 0.8611363);
 const float rectWeights[4] = float[4](0.3478548, 0.6521452, 0.6521452, 0.3478548);
+
+${PUNCTUAL_PROFILE_GLSL}
 
 vec3 punctualIrradiance(int i, vec3 p, out vec3 l) {
   if (punctualParams[i].w == 2.0) {
@@ -1026,23 +1044,10 @@ vec3 punctualIrradiance(int i, vec3 p, out vec3 l) {
   float profile = falloff[i/4][i%4];
   float attenuation = profile > 0.0 ? 1.0/max(pow(d,profile-1.0),0.01) : 1.0 / distanceSquared;
   if (params.x > 0.0) {
-    float ratio = d / params.x;
-    float squared = ratio * ratio;
-    float window = clamp(1.0 - squared * squared, 0.0, 1.0);
+    float window = clamp(1.0 - pow(d / params.x, 4.0), 0.0, 1.0);
     attenuation *= profile > 0.0 ? window*window : window;
   }
-  if (params.w >= 4.0 && params.w < 16.0) {
-    vec3 axis=punctualDirection[i];
-    float depth=dot(axis,-l);
-    vec3 right=projectorRight(i,axis);
-    vec2 uv=abs(vec2(dot(right,l)/params.y,dot(cross(right,axis),l)))*params.z/max(depth,1e-8);
-    attenuation *= depth>0.0 ? clamp((1.0-max(uv.x,uv.y))/(params.w-4.0*floor(params.w/4.0)),0.0,1.0) : 0.0;
-  } else if (params.w > 0.0) {
-    float cosTheta = dot(punctualDirection[i], -l);
-    float t = clamp((cosTheta - params.y) * params.z, 0.0, 1.0);
-    attenuation *= profile > 0.0 ? t*t*(3.0-2.0*t) : t;
-  }
-  return punctualColor[i] * attenuation;
+  return punctualColor[i] * attenuation * punctualProfile(i, params, punctualDirection[i], offset, l, profile);
 }
 
 vec3 samplePunctualIrradiance(int i, vec3 p, int sampleIndex, out vec3 l) {

@@ -1061,11 +1061,15 @@ describe("emitShaderGraphGlsl — addendum nodes", () => {
         { kind: "binary", op: "add", left: 14, right: 8 },
         { kind: "compose", type: "vec4", parts: [15, 4] },
         { kind: "binary", op: "add", left: 16, right: 9 },
+        { kind: "light", member: "punctualDecay", index: 5 },
+        { kind: "binary", op: "add", left: 17, right: 18 },
       ],
-      color: 17,
+      color: 19,
     };
     const emitted = emitShaderGraphGlsl(graph);
-    expect(emitted.lights).toHaveLength(9);
+    expect(emitted.lights).toHaveLength(10);
+    expect(emitted.fragment).toContain("uniform vec4 l_falloff[2]");
+    expect(emitted.fragment).toContain("float n18 = nodeDecay(clamp(int(n5)");
     expect(emitted.fragment).toContain("uniform vec3 l_ambient;");
     expect(emitted.fragment).toContain("uniform float l_count;");
     expect(emitted.fragment).toContain(
@@ -1565,4 +1569,39 @@ it("draws an explicit number of procedural instances without a named stream", ()
   expect(program.drawSurface(record as never, item as never)).toBe(0);
   expect(submit).toHaveBeenCalledTimes(1);
   cache.dispose();
+});
+
+it("assigns the positional profile sampler once and supports optimized-out samplers", () => {
+  const graph: ShaderGraph = {
+    domain: "surface",
+    nodes: [
+      { kind: "attribute", name: "position" },
+      { kind: "constant", type: "float", value: [0] },
+      { kind: "lightProfile", slot: 1, position: 0 },
+      { kind: "compose", type: "vec4", parts: [2, 1] },
+    ],
+    color: 3,
+  };
+
+  const emitted = emitShaderGraphGlsl(graph);
+  expect(emitted.fragment).toContain("nodeLightProfile(int(n1), n0)");
+  for (const optimized of [false, true]) {
+    const gl = createFakeGl(),
+      lookup = gl.getUniformLocation.bind(gl);
+    gl.getUniformLocation = (program, name) =>
+      optimized && name === "shadowMap" ? null : lookup(program, name);
+    const program = GlNodeProgram.create(gl, emitted);
+    const lights = createSceneLights();
+    program.use();
+    program.setLights(lights, 0, 0, 0);
+    program.setLights(lights, 0, 0, 0);
+    const sampler = gl.uniformLocations.get("shadowMap");
+    expect(
+      gl
+        .callsOf("uniform1i")
+        .filter((call) => call.args[0] === sampler)
+        .map((call) => call.args[1]),
+    ).toEqual(optimized ? [] : [1]);
+    program.dispose();
+  }
 });

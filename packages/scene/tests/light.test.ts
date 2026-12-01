@@ -292,6 +292,9 @@ describe("SpotLight (§68, R-17)", () => {
       light.writeIesFrame(frame, 0, axis);
       expect([...frame]).toEqual([0, 1, 0, 3]);
     }
+    light.shadowProjection = { focus: 1, aspect: 2 };
+    light.writeIesFrame(frame, 0, new Vector3(0, 0, -1));
+    expect([...frame]).toEqual([0, 2, 0, 3]);
     light.writeIesFrame(frame, 0, AXIS_X);
     expect([...frame]).toEqual([0, 0, 0, 3]);
   });

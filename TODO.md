@@ -2846,6 +2846,8 @@ gets read as history and never actioned. None is urgent; none blocks anything.
 
 ## Done
 
+- 2026-12-01 — Compared signed and boundary checker coordinates with r187. Point and spot light comparisons now vary the decay exponent and distance cutoff independently on both renderers. Authored spotlight responses also match r187 projector masks, rolled RGB slides and photometric profiles. [Checker comparison](tests/browser/fixtures/shader-checker-page.mjs) · [Light attenuation comparison](tests/browser/fixtures/point-decay-page.mjs)
+
 - 2026-12-01 — Compared creased Rhino SubD display meshes with r187 at three levels. Added contrast-adaptive sharpening and verified rolled spotlight images and rectangular beams on both renderers. [Rhino comparison](tests/browser/rhino.spec.ts) · [Renderer comparisons](tests/browser/fixtures/cube-background-check.ts)
 
 - 2026-12-01 — Verified per-node animation clips, color morphs and fog across Three Object JSON round trips. The writer also preserves shared background and environment textures. r187 reloads exercise a reflective mesh and sky under independent rotations. [Animation and morphs](docs/guides/three-animation-clips.md) · [Environment fixture](tests/browser/fixtures/three-scene-environment-page.ts)

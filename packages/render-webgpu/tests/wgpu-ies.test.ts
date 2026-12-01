@@ -17,8 +17,13 @@ it("updates one fragment storage bank by texture version and grows bindings only
     });
   lights.iesMaps = [map];
   const initial = wgpuIes!.entries(d);
-  expect(initial[0].binding).toBe(5);
+  const original = wgpuIes!.nodeBuffer(d);
+  expect(initial[0]).toEqual({ binding: 5, resource: { buffer: original } });
   expect(wgpuIes!.update(d, lights)).toBe(true);
+  expect(wgpuIes!.nodeBuffer(d)).not.toBe(original);
+  expect(wgpuIes!.entries(d)[0].resource).toEqual({
+    buffer: wgpuIes!.nodeBuffer(d),
+  });
   expect(wgpuIes!.update(d, lights)).toBe(false);
   map.markDirty();
   expect(wgpuIes!.update(d, lights)).toBe(false);

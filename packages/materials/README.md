@@ -289,6 +289,10 @@ const material = createClassicLightingMaterial(
 );
 ```
 
+Point and spot light responses use the scene light's authored distance-decay exponent, including zero for constant intensity inside the distance window. `builder.light("punctualDecay", index)` reads that exponent as a float. Omitting decay retains an inverse-square response. The classic shader floors the attenuation denominator at 0.01 and fades to zero at a positive range using the squared quartic cutoff.
+
+Classic lighting passes angularly filtered RGB radiance to `direct`. The filter supports circular and rectangular beams, RGB slides, and IES profiles. Use `builder.lightProfile(slot, worldPosition)` to read this filter on its own in a surface fragment. Register photometric lighting on the renderer before using an image or an IES map. [Rendered r187 comparisons](../../tests/browser/fixtures/projector-page.mjs)
+
 Use `lightingModel.directRectArea(surface, light)` to shade rectangular emitters. The frame supplies the world-space center, oriented half-width and half-height vectors, and the emitted linear RGB radiance. The emitting side points opposite `halfWidth.cross(halfHeight)`. The vectors include the emitter’s dimensions and world transform. Return the outgoing radiance for that rectangle, including any geometric falloff or integration. Omitting this callback gives a rectangle zero contribution on classic graph materials. Directional, point and spot emitters still use `direct`. [Area-light graph and matching r187 subclass](../../tests/browser/fixtures/surface-area-lighting-page.mjs)
 
 Return `shadow: { slot, visibility }` from the graph-input callback of `createClassicLightingMaterial` to modify one light’s contribution. Supply a bound shadow slot and a float visibility or linear RGB transmission. The graph multiplies that light’s depth-map visibility by the authored value. Ambient illumination, emissive color and other lights retain their own responses. `graph.lightShadow(slot, worldPosition, worldNormal)` exposes the same depth-map sample to custom surface graphs. [Binding a light object](../render/README.md)

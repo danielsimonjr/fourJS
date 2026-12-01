@@ -1094,6 +1094,15 @@ export class ShaderGraphBuilder {
     return this.push({ kind: "fragmentPixel" });
   }
 
+  /** RGB spot cone, projector cookie or photometric profile at a world-space position. Point and directional lights return white. */
+  lightProfile(slot: ShaderOperand, position: ShaderOperand): ShaderExpression {
+    return this.push({
+      kind: "lightProfile",
+      slot: this.expression(slot).nodeId,
+      position: this.expression(position).nodeId,
+    });
+  }
+
   /** Samples the actual shadow map for a bound light at a world-space surface. */
   lightShadow(
     slot: ShaderOperand,

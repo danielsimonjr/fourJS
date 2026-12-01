@@ -5111,3 +5111,5 @@ magnitude-preserving direction transforms for ray picking.
 - 2026-12-01 — Rhino SubD import accounts for the remaining decoded-byte budget before refinement. Contrast-adaptive sharpening derives texel offsets from its source texture after a resize. Spotlight cookies and bare rectangular footprints use the same rolled projector frame. [Rhino decoding](packages/assets/README.md) · [Render effects](packages/render/README.md) · [Spotlights](docs/guides/three-light-functions.md)
 
 - 2026-12-01 — Count each exported TSL spelling once on its own entry point. The four original inventories contain 526 of the 819 spellings. Presence in a fixture requires further verification before crediting behavior.
+
+- 2026-12-01 — A point or spot light can use a zero decay exponent while retaining a distance cutoff. The native punctual light block supplies the authored exponent to graph-based materials on both renderers. [Lighting responses](packages/materials/README.md)

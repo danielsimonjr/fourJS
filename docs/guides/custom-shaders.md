@@ -308,6 +308,14 @@ bytes; this is not a GPU timing result. See the
 [RFC 0001 addendum](../rfcs/0001-shader-extension-addendum.md) for the design,
 measurement command, limits, and screen-effect upload behavior.
 
+## Procedural checker
+
+`shaderChecker(builder)` returns a scalar mask from the first UV channel.
+Each unit square contains four cells. The lower-left cell has value zero and
+its horizontal and vertical neighbors have value one. Pass a coordinate expression
+such as `shaderChecker(builder, builder.uv().multiply(4))` to change the repeat
+frequency. Negative coordinates repeat with the same half-unit boundaries.
+
 ## What stays deferred
 
 - Texture-backed storage fallbacks on WebGL, additional vertex-stage light reads and writable storage bindings in material graphs.

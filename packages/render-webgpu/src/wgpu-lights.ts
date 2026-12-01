@@ -340,6 +340,26 @@ fn hemisphereAmbient(normalLength : f32, n : vec3<f32>, worldPosition:vec3f) -> 
   return indirect + max(vec3<f32>(0.0), probe);
 }`;
 
+/** RGB angular response shared by stock punctual lights and authored surface graphs. */
+export const PUNCTUAL_PROFILE_WGSL = `fn projectorRight(index:i32,axis:vec3f)->vec3f {
+  let right=normalize(cross(axis,select(vec3f(0,1,0),vec3f(0,0,1),abs(axis.y)>0.999)));
+  let roll=lights.punctualDirection[index].w;
+  return cos(roll)*right-sin(roll)*cross(right,axis);
+}
+fn punctualProfile(index:i32,params:vec4f,axis:vec3f,offset:vec3f,l:vec3f,profile:f32)->vec3f{
+  var attenuation=1.0;
+  if (params.w >= 4.0 && params.w < 16.0) {
+    let depth=dot(axis,-l);
+    let right=projectorRight(index,axis);
+    let uv=abs(vec2<f32>(dot(right,l)/params.y,dot(cross(right,axis),l)))*params.z/max(depth,1e-8);
+    attenuation = select(0.0,clamp((1.0-max(uv.x,uv.y))/(params.w-4.0*floor(params.w/4.0)),0.0,1.0),depth>0.0);
+  } else if (params.w > 0.0 && params.w != 2.0) {
+    let t = clamp((dot(axis,-l) - params.y) * params.z, 0.0, 1.0);
+    attenuation = select(t,t*t*(3.0-2.0*t),profile>0.0);
+  }
+  return vec3f(attenuation);
+}`;
+
 /**
  * The **light model** both shaded fragment stages share — the WGSL port of
  * `gl-program.ts`'s `PUNCTUAL_LIGHT_GLSL`, one string spliced into both
@@ -366,11 +386,7 @@ export const PUNCTUAL_LIGHT_WGSL = `struct PunctualLight {
 const rectNodes = array<f32, 4>(-0.8611363, -0.3399810, 0.3399810, 0.8611363);
 const rectWeights = array<f32, 4>(0.3478548, 0.6521452, 0.6521452, 0.3478548);
 
-fn projectorRight(index:i32,axis:vec3f)->vec3f {
-  let right=normalize(cross(axis,select(vec3f(0,1,0),vec3f(0,0,1),abs(axis.y)>0.999)));
-  let roll=lights.punctualDirection[index].w;
-  return cos(roll)*right-sin(roll)*cross(right,axis);
-}
+${PUNCTUAL_PROFILE_WGSL}
 
 fn punctualLight(index : i32, p : vec3<f32>) -> PunctualLight {
   if (lights.punctualParams[index].w == 2.0) {
@@ -388,24 +404,11 @@ fn punctualLight(index : i32, p : vec3<f32>) -> PunctualLight {
   var attenuation = 1.0 / distanceSquared;
   if (profile > 0.0) { attenuation = 1.0/max(pow(d,profile-1.0),0.01); }
   if (params.x > 0.0) {
-    let ratio = d / params.x;
-    let squared = ratio * ratio;
-    let window = clamp(1.0 - squared * squared, 0.0, 1.0);
+    let window = clamp(1.0 - pow(d / params.x, 4.0), 0.0, 1.0);
     attenuation *= select(window,window*window,profile>0.0);
   }
-  if (params.w >= 4.0 && params.w < 16.0) {
-    let axis=lights.punctualDirection[index].xyz;
-    let depth=dot(axis,-l);
-    let right=projectorRight(index,axis);
-    let uv=abs(vec2<f32>(dot(right,l)/params.y,dot(cross(right,axis),l)))*params.z/max(depth,1e-8);
-    attenuation *= select(0.0,clamp((1.0-max(uv.x,uv.y))/(params.w-4.0*floor(params.w/4.0)),0.0,1.0),depth>0.0);
-  } else if (params.w > 0.0) {
-    let cosTheta = dot(lights.punctualDirection[index].xyz, -l);
-    let t = clamp((cosTheta - params.y) * params.z, 0.0, 1.0);
-    attenuation *= select(t,t*t*(3.0-2.0*t),profile>0.0);
-  }
   var result : PunctualLight;
-  result.irradiance = lights.punctualColor[index].xyz * attenuation;
+  result.irradiance = lights.punctualColor[index].xyz * attenuation * punctualProfile(index,params,lights.punctualDirection[index].xyz,offset,l,profile);
   result.direction = l;
   return result;
 }
