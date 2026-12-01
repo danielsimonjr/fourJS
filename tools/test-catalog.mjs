@@ -2,6 +2,7 @@
 import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 
+/** Groups tracked cross-package test entries and goldens by runner and checks snapshot ownership. */
 export function testCatalog(root) {
   const paths = execFileSync(
     "git",
