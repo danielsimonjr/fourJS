@@ -2170,7 +2170,8 @@ export class UnlitProgram extends MeshSurfaceProgram {
   readonly #useVertexColorsLocation: GlUniformLocation;
   #useVertexColors = false;
 
-  private constructor(
+  /** @internal Initializes uniform locations for a linked native surface variant. */
+  constructor(
     gl: WebglContext,
     program: GlProgramHandle,
     uniform: UniformLookup,
@@ -2600,5 +2601,38 @@ void main(){
   fragColor.rgb = mix(fragColor.rgb,fogColor,f);
 }
 `
+  );
+}
+
+/** Creates the native two-layer OVR variant of the ordinary unlit mesh shader. */
+export function createStereoUnlitProgram(gl: WebglContext) {
+  const vertex = VERTEX_SHADER_SOURCE.replace(
+    "#version 300 es",
+    "#version 300 es\n#extension GL_OVR_multiview2 : require\nlayout(num_views=2) in;",
+  )
+    .replace(
+      "uniform mat4 viewProjection;",
+      "uniform mat4 viewProjection, rightViewProjection;",
+    )
+    .replace(
+      "gl_Position = viewProjection",
+      "gl_Position = (gl_ViewID_OVR == 0u ? viewProjection : rightViewProjection)",
+    );
+  return createSurfaceProgram(
+    gl,
+    "stereo-unlit",
+    vertex,
+    FRAGMENT_SHADER_SOURCE,
+    (handle, uniform) => {
+      const program = new UnlitProgram(gl, handle, uniform);
+      const location = uniform("rightViewProjection");
+      return {
+        program,
+        setRight(matrix: Matrix4) {
+          program.use();
+          uploadMatrix4(gl, location, matrix);
+        },
+      };
+    },
   );
 }

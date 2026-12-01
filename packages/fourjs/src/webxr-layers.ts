@@ -1,3 +1,6 @@
+import { createXRMultiview } from "./webxr-multiview.js";
+import type { WebglRenderer } from "@fourjs/render-webgl";
+import type { Node, Viewport } from "@fourjs/scene";
 import type { WebXRShapeBinding } from "./webxr-composition.js";
 export type { WebXRProjectionSubImage } from "./webxr-types.js";
 import type {
@@ -31,6 +34,8 @@ export interface WebXRProjectionBinding extends WebXRShapeBinding {
 export interface WebXRProjectionOptions {
   binding?: WebXRProjectionBinding;
   textureType?: "texture" | "texture-array";
+  /** Request a single native draw for compatible views on a multiview texture-array projection layer. */
+  multiview?: boolean;
   scaleFactor?: number;
   /** Optional caller-owned composition layers in back-to-front stacking order. */
   underlays?: readonly object[];
@@ -92,7 +97,12 @@ export function createProjectionTarget(
   options: WebXRProjectionOptions,
 ) {
   const gl = context as ProjectionGL;
-  const textureType = options.textureType ?? "texture";
+  const stereo =
+    options.multiview && options.textureType !== "texture"
+      ? createXRMultiview(context)
+      : undefined;
+  const textureType =
+    options.textureType ?? (stereo ? "texture-array" : "texture");
   const Binding = (
     globalThis as {
       XRWebGLBinding?: new (
@@ -105,7 +115,9 @@ export function createProjectionTarget(
   if (!binding?.createProjectionLayer)
     throw Object.assign(
       new Error("XRWebGLBinding is unavailable for projection layers."),
-      { name: "NotSupportedError" },
+      {
+        name: "NotSupportedError",
+      },
     );
   const layer = binding.createProjectionLayer({
     textureType,
@@ -124,6 +136,22 @@ export function createProjectionTarget(
   return {
     layer,
     binding,
+    renderStereo(
+      renderer: WebglRenderer,
+      scene: Node,
+      views: readonly Viewport[],
+      images: readonly WebXRProjectionSubImage[],
+    ) {
+      return stereo?.render(
+        renderer,
+        scene,
+        views,
+        images,
+        framebuffer,
+        images[0]?.colorTextureWidth ?? layer.textureWidth,
+        images[0]?.colorTextureHeight ?? layer.textureHeight,
+      );
+    },
     image(view: WebXRView) {
       return binding.getViewSubImage(layer, view);
     },
@@ -193,6 +221,7 @@ export function createProjectionTarget(
       return { framebuffer, width, height, stencil: false };
     },
     dispose() {
+      stereo?.dispose();
       gl.deleteRenderbuffer(depthBuffer);
       gl.deleteFramebuffer(framebuffer);
       layer.destroy();
