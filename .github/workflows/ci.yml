@@ -56,7 +56,7 @@ jobs:
         run: |
           [[ "$WORK" == success ]] || exit 1
           if [[ "$PROSE" == true ]]; then
-            [[ "$GITHUB_EVENT_NAME" == pull_request && "$SCOPE" == success && "$RESULTS" == skipped,skipped,skipped,skipped ]]
+            [[ "$GITHUB_EVENT_NAME" == pull_request && "$SCOPE" == success && "$RESULTS" == skipped,skipped,skipped ]]
           else
-            [[ "$SCOPE" =~ ^(success|skipped)$ && "$RESULTS" == success,success,success,success ]]
+            [[ "$SCOPE" =~ ^(success|skipped)$ && "$RESULTS" == success,success,success ]]
           fi
