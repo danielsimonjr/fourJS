@@ -1,3 +1,8 @@
+import {
+  createCountedComputeKernel,
+  type CountedComputeKernel,
+  type CountedComputeKernelOptions,
+} from "./counted-compute-kernel.js";
 import { getSceneBackgroundColor, countDraw } from "@fourjs/render";
 import type { ShadowMapCapture } from "@fourjs/render";
 import { materialBlend } from "./wgpu-pipeline-cache.js";
@@ -3495,6 +3500,17 @@ export class WebgpuRenderer implements Renderer {
       );
     }
     return pixels;
+  }
+
+  /** Creates a reusable compute kernel with automatic bounds checks and flattened global invocation indices. */
+  createCountedComputeKernel(
+    options: CountedComputeKernelOptions,
+  ): CountedComputeKernel {
+    return createCountedComputeKernel(
+      this.#computeDevice("createCountedComputeKernel"),
+      (pass) => this.compute(pass),
+      options,
+    );
   }
 
   /**

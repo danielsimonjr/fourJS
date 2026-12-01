@@ -205,3 +205,34 @@ test("reads a GPU-produced three-dimensional dispatch grid in command order like
     expect(native).toEqual(reference);
   }
 });
+
+test("bounds counted invocations and flattens their global IDs like r187", async ({
+  page,
+}) => {
+  await loadProbe(
+    page,
+    "counted-compute-page.mjs",
+    "[data-counted-compute='ready']",
+  );
+  const results = await page.evaluate(() =>
+    (
+      window as unknown as {
+        countedComputeProbe(): Promise<
+          {
+            count: number;
+            capacity: number;
+            nativeMismatch: number;
+            referenceMismatch: number;
+          }[]
+        >;
+      }
+    ).countedComputeProbe(),
+  );
+  expect(results.map((row) => row.count)).toEqual([
+    0, 1, 19, 3, 32, 9, 65538, 65535, 0,
+  ]);
+  for (const row of results) {
+    expect(row.referenceMismatch, JSON.stringify(row)).toBe(-1);
+    expect(row.nativeMismatch, JSON.stringify(row)).toBe(-1);
+  }
+});

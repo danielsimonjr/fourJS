@@ -240,6 +240,10 @@ export {
   readbackBytesPerRow,
 } from "./wgpu-readback.js";
 export type {
+  CountedComputeKernel,
+  CountedComputeKernelOptions,
+} from "./counted-compute-kernel.js";
+export type {
   ComputeBinding,
   ComputeBindingAccess,
   ComputeBufferOptions,
