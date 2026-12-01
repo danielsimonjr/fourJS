@@ -356,3 +356,5 @@ Use `computeMorphBoundingBox(mesh, box)` or `computeMorphBoundingSphere(mesh, sp
 SVG rectangles preserve authored `rx` and `ry` as cubic corners. Either radius supplies the missing one. Shape coordinates and dimensions accept `px`, `in`, `cm`, `mm`, `pt` and `pc` using SVGLoader’s default 90 DPI. Set `defaultDPI` and `defaultUnit` on `parseSvgDocument()` to import physical lengths into another unit system. Unitless primitive and polygon coordinates count as pixels, while authored path commands retain their document coordinates, matching r187.
 
 SVG transform lists support `skewX(angle)` and `skewY(angle)` in degrees on elements, groups, and gradients. They compose in authored order with translation, rotation, scale and matrix transforms.
+
+`capsuleGeometry({ uvLayout: "arc-length" })` maps V by distance along both hemispheres and the cylinder, with r187’s half-segment U offset at each pole. The default `"rings"` layout spaces V uniformly by row. A zero or negative body height produces adjoining hemispheres.
