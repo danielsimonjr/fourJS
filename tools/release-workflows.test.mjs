@@ -24,6 +24,7 @@ function workflow(name) {
 }
 
 const ci = workflow("ci");
+const work = workflow("ci-work");
 const release = workflow("release");
 const verifyRelease = workflow("verify-release");
 const publish = release.jobs.release;
@@ -72,13 +73,27 @@ test("routes eligible main pushes through full CI once and preserves the standal
   );
   assert.equal(release.concurrency, undefined);
   assert.equal(ci.jobs.ci.name, "Build, test, and checks");
-  assert.deepEqual(ci.jobs.ci.needs.toSorted(), [
-    "browser",
-    "checks",
-    "coverage",
-    "scope",
-    "unit",
-  ]);
+  assert.equal(ci.jobs.ci.needs, "work");
+  assert.equal(ci.concurrency, undefined);
+  assert.equal(work.concurrency, undefined);
+  assert.equal(ci.jobs.work.uses, "./.github/workflows/ci-work.yml");
+  assert.deepEqual(ci.jobs.work.concurrency, {
+    group:
+      "ci-work-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}",
+    "cancel-in-progress": "${{ github.event_name == 'pull_request' }}",
+  });
+  assert.deepEqual(ci.jobs.ci.steps.at(-1).env, {
+    WORK: "${{ needs.work.result }}",
+    SCOPE: "${{ needs.work.outputs.scope }}",
+    PROSE: "${{ needs.work.outputs.prose }}",
+    RESULTS: "${{ needs.work.outputs.results }}",
+  });
+  for (const output of ["verified", "superseded"]) {
+    assert.equal(
+      ci.on.workflow_call.outputs[output].value,
+      "${{ jobs.work.outputs." + output + " }}",
+    );
+  }
 });
 
 test("serializes privileged main-only work after verification and preserves the npm credential policy", () => {
@@ -153,12 +168,15 @@ test("accepts the verified SHA, skips an older SHA and fails closed when main ca
 test("release consumes all verification results without queuing a status runner", () => {
   const aggregate = ci.jobs.ci;
   assert.equal(aggregate.if, "always() && !inputs.release_verification");
-  assert.equal(ci.jobs.scope.if.includes("!inputs.release_verification"), true);
+  assert.equal(
+    work.jobs.scope.if.includes("!inputs.release_verification"),
+    true,
+  );
   for (const job of [
-    ci.jobs.checks,
-    ci.jobs.unit,
-    ci.jobs.coverage,
-    ci.jobs.browser,
+    work.jobs.checks,
+    work.jobs.unit,
+    work.jobs.coverage,
+    work.jobs.browser,
   ]) {
     assert.equal(job.needs, "scope");
     assert.equal(
@@ -167,32 +185,32 @@ test("release consumes all verification results without queuing a status runner"
     );
   }
   assert.deepEqual(ci.permissions, { contents: "read" });
-  const tip = ci.jobs.checks.steps.at(-1);
+  const tip = work.jobs.checks.steps.at(-1);
   assert.equal(tip.id, "tip");
   assert.equal(tip.if, "inputs.release_verification");
   assert.equal(ci.on.workflow_call.inputs.release_verification.default, false);
   assert.equal(verifyRelease.jobs.ci.with.release_verification, true);
-  for (const job of [ci.jobs.unit, ci.jobs.coverage, ci.jobs.browser])
+  for (const job of [work.jobs.unit, work.jobs.coverage, work.jobs.browser])
     assert.deepEqual(job.steps.at(-1), tip);
-  const gates = ci.on.workflow_call.outputs.superseded.value;
-  const verified = ci.on.workflow_call.outputs.verified.value;
+  const gates = work.on.workflow_call.outputs.superseded.value;
+  const verified = work.on.workflow_call.outputs.verified.value;
   for (const job of ["checks", "unit"]) {
     assert.equal(
-      ci.jobs[job].outputs.superseded,
+      work.jobs[job].outputs.superseded,
       "${{ steps.tip.outputs.superseded }}",
     );
     assert.equal(
-      ci.jobs[job].outputs.verified,
+      work.jobs[job].outputs.verified,
       "${{ steps.tip.outputs.verified }}",
     );
     assert.ok(verified.includes("jobs." + job + ".outputs.verified == 'true'"));
     assert.ok(gates.includes("jobs." + job + ".outputs.superseded == 'true'"));
   }
   for (const job of ["browser", "coverage"])
-    for (const shard of ci.jobs[job].strategy.matrix.shard) {
+    for (const shard of work.jobs[job].strategy.matrix.shard) {
       const v = "verified_" + shard;
       assert.equal(
-        ci.jobs[job].outputs[v],
+        work.jobs[job].outputs[v],
         "${{ steps.tip.outputs." + v + " }}",
       );
       assert.ok(
@@ -200,7 +218,7 @@ test("release consumes all verification results without queuing a status runner"
       );
       const key = "superseded_" + shard;
       assert.equal(
-        ci.jobs[job].outputs[key],
+        work.jobs[job].outputs[key],
         "${{ steps.tip.outputs." + key + " }}",
       );
       assert.ok(
@@ -215,7 +233,7 @@ test("skips the privileged queue only after a successful lookup of a different v
   const output = join(dir, "output"),
     current = "a".repeat(40),
     next = "b".repeat(40);
-  const script = ci.jobs.checks.steps.at(-1).run;
+  const script = work.jobs.checks.steps.at(-1).run;
   const lookup = (
     tip,
     status,
@@ -251,12 +269,12 @@ test("skips the privileged queue only after a successful lookup of a different v
   assert.equal(preflight(next, 1), "");
   for (const invalid of ["", "null", "incomplete", next + "\n" + current])
     assert.equal(preflight(invalid, 0), "");
-  const queued = ci.jobs.checks.steps[0];
+  const queued = work.jobs.checks.steps[0];
   for (const job of [
-    ci.jobs.checks,
-    ci.jobs.unit,
-    ci.jobs.coverage,
-    ci.jobs.browser,
+    work.jobs.checks,
+    work.jobs.unit,
+    work.jobs.coverage,
+    work.jobs.browser,
   ]) {
     assert.deepEqual(job.steps[0], queued);
     for (const step of job.steps.slice(1, -1)) {
@@ -282,7 +300,7 @@ test("skips the privileged queue only after a successful lookup of a different v
     "superseded_3=true",
   );
   assert.equal(
-    ci.jobs.browser.strategy["max-parallel"],
+    work.jobs.browser.strategy["max-parallel"],
     "${{ inputs.release_verification && 2 || 4 }}",
   );
   assert.equal(lookup(next, 0), "verified=true\nsuperseded=true");
@@ -295,7 +313,7 @@ test("skips the privileged queue only after a successful lookup of a different v
 });
 
 test("browser preparation waits for the build and requires the browser install to pass", () => {
-  const prepare = ci.jobs.browser.steps.find(
+  const prepare = work.jobs.browser.steps.find(
     (step) => step.name === "Build examples and install Playwright Chromium",
   );
   const mocks = [
@@ -337,7 +355,7 @@ test("browser routing keeps timing, golden and new suites isolated and assigns e
     paths.filter((p) => !p.endsWith("/new.spec.ts")).map((p) => [p, 25]),
   );
   const lanes = browserShards(files, means);
-  assert.equal(lanes.length, ci.jobs.browser.strategy.matrix.shard.length);
+  assert.equal(lanes.length, work.jobs.browser.strategy.matrix.shard.length);
   assert.deepEqual(
     lanes.map((l) => l.workers),
     [1, 1, 2, 2],
@@ -383,7 +401,7 @@ test("shares measured functional files with solo runners while preserving timing
 });
 
 test("format verification scans the full tree by content and only trusted main verification saves the shared seed", () => {
-  const steps = ci.jobs.checks.steps;
+  const steps = work.jobs.checks.steps;
   const restore = steps.find((step) => step.id === "format_cache");
   const check = steps.find((step) => step.name === "Check formatting");
   const save = steps.find(
@@ -442,10 +460,17 @@ test("only regular edits to existing prose ledgers can skip runtime checks", asy
 
 test("the required aggregate accepts only the expected combination of evidence", () => {
   const shell = ci.jobs.ci.steps.at(-1).run;
-  const verdict = (scope, prose, results, event = "pull_request") =>
+  const verdict = (
+    scope,
+    prose,
+    results,
+    event = "pull_request",
+    workResult = "success",
+  ) =>
     spawnSync("bash", ["-e", "-c", shell], {
       env: {
         ...process.env,
+        WORK: workResult,
         SCOPE: scope,
         PROSE: prose,
         RESULTS: results,
@@ -458,6 +483,8 @@ test("the required aggregate accepts only the expected combination of evidence",
   assert.equal(verdict("skipped", "", passed, "workflow_dispatch"), 0);
   assert.equal(verdict("success", "", passed), 0);
   for (const args of [
+    ["success", "", passed, "pull_request", "cancelled"],
+    ["", "", "", "pull_request", "cancelled"],
     ["failure", "true", skipped],
     ["success", "true", skipped, "workflow_dispatch"],
     ["skipped", "", skipped],
