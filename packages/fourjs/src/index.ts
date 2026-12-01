@@ -381,6 +381,7 @@ export {
 export { TextureHelper } from "./texture-helper.js";
 export { ArcballControls, type ArcballClock } from "./arcball-controls.js";
 export { ArcballGizmo } from "./arcball-gizmo.js";
+export { TrackballControls } from "./trackball-controls.js";
 export {
   MapControls,
   OrbitControls,
