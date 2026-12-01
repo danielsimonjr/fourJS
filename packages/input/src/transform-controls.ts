@@ -1,4 +1,4 @@
-import type { Unsubscribe } from "@fourjs/core";
+import { EventEmitter, type Unsubscribe } from "@fourjs/core";
 import { Matrix4, Quaternion, Vector3, type Box3 } from "@fourjs/math";
 import { resolveWorldTransform, type Camera, type Node } from "@fourjs/scene";
 import { createPickRay } from "./pick.js";
@@ -20,6 +20,8 @@ export interface TransformControlOptions {
   translationBounds?: Box3;
   rotationSnap?: number;
   scaleSnap?: number;
+  /** Axis components and handles to hide from rendering, picking and pointer editing. */
+  hiddenAxes?: ReadonlySet<TransformAxis>;
 }
 
 const axes = ["x", "y", "z"] as const;
@@ -202,20 +204,58 @@ class Gesture {
 }
 
 /** Edits a manually controlled node using camera rays and application-selected handles. */
-export class TransformControls {
+export class TransformControls extends EventEmitter<{
+  "axis-changed": TransformAxis | null;
+  "dragging-changed": boolean;
+  mouseDown: TransformMode;
+  mouseUp: TransformMode;
+  objectChange: Node;
+  change: void;
+}> {
   readonly camera: Camera;
   readonly options: TransformControlOptions;
   #object: Node | null = null;
   #gesture: Gesture | null = null;
+  #axis: TransformAxis | null = null;
+  #ending = false;
   #capture: { input: PointerInput; id: number; handle: Node } | null = null;
   readonly #bindings = new Map<Node, Unsubscribe>();
   constructor(camera: Camera, options: TransformControlOptions = {}) {
+    super();
     this.camera = camera;
     this.options = options;
   }
   /** The attached scene node, or null when detached. */
   get object(): Node | null {
     return this.#object;
+  }
+  /** The handle under the pointer, retained while editing. */
+  get axis(): TransformAxis | null {
+    return this.#axis;
+  }
+  /** Returns whether the configured axis filters permit rendering and picking this handle. */
+  isAxisVisible(axis: TransformAxis): boolean {
+    const hidden = this.options.hiddenAxes;
+    if (hidden)
+      for (const part of hidden) {
+        if (
+          (part === "E" ? axis === "E" : axis.includes(part)) ||
+          (axis === "E" && single(part))
+        )
+          return false;
+      }
+    return true;
+  }
+  /** Selects a hovered handle between edits, including a miss when the pointer leaves the gizmo. */
+  hover(axis: TransformAxis | null): void {
+    if (this.dragging || !this.#object) return;
+    this.#setAxis(axis && this.isAxisVisible(axis) ? axis : null);
+  }
+  #setAxis(axis: TransformAxis | null): void {
+    if (axis === this.#axis) return;
+    this.#axis = axis;
+    this.emit("axis-changed", axis);
+    this.emit("change", undefined);
   }
   /** Whether an edit is in progress. */
   get dragging(): boolean {
@@ -240,6 +280,7 @@ export class TransformControls {
     if (
       !o ||
       this.#gesture ||
+      !this.isAxisVisible(axis) ||
       o.transformAuthority !== "manual" ||
       !o.transform.matrixAutoUpdate
     )
@@ -269,20 +310,42 @@ export class TransformControls {
       this.options.translationBounds?.clone(),
     );
     if (g.distance === 0 || !g.point(x, y, g.start)) return false;
+    this.#setAxis(axis);
     this.#gesture = g;
+    this.emit("dragging-changed", true);
+    this.emit("change", undefined);
+    this.emit("mouseDown", mode);
     return true;
   }
   /** Updates the edit using normalized device coordinates. */
   move(x: number, y: number): boolean {
-    return this.#gesture?.move(x, y) ?? false;
+    const gesture = this.#gesture;
+    if (!gesture?.move(x, y)) return false;
+    this.emit("change", undefined);
+    this.emit("objectChange", gesture.object);
+    return true;
   }
   /** Commits the edit and releases its pointer capture. */
   end(): void {
-    this.#gesture = null;
-    const c = this.#capture;
-    this.#capture = null;
-    if (c && c.input.getPointerCapture(c.id) === c.handle)
-      c.input.releasePointerCapture(c.id);
+    if (this.#ending) return;
+    this.#ending = true;
+    try {
+      if (this.#gesture) {
+        this.emit("mouseUp", this.#gesture.mode);
+        this.#gesture = null;
+        this.emit("dragging-changed", false);
+        this.emit("change", undefined);
+      }
+      this.#setAxis(null);
+    } finally {
+      this.#gesture = null;
+      this.#axis = null;
+      const c = this.#capture;
+      this.#capture = null;
+      if (c && c.input.getPointerCapture(c.id) === c.handle)
+        c.input.releasePointerCapture(c.id);
+      this.#ending = false;
+    }
   }
   /** Restores the position, rotation and scale captured at press. */
   cancel(): void {
@@ -304,8 +367,20 @@ export class TransformControls {
     const owns = (id: number) =>
       this.#capture?.handle === handle && this.#capture.id === id;
     const listeners = [
+      handle.on("pointerenter", (e) => {
+        if (e.pointerType !== "touch") this.hover(axis);
+      }),
+      handle.on("pointerleave", (e) => {
+        const next = input.getHovered(e.pointerId);
+        if (this.axis === axis && (!next || !this.#bindings.has(next)))
+          this.hover(null);
+      }),
       handle.on("pointerdown", (e) => {
-        if (this.begin(axis, e.ndcX, e.ndcY)) {
+        if (
+          (e.button === undefined || e.button === 0) &&
+          this.begin(axis, e.ndcX, e.ndcY) &&
+          this.dragging
+        ) {
           this.#capture = { input, id: e.pointerId, handle };
           input.setPointerCapture(handle, e.pointerId);
           e.stopPropagation();
@@ -313,6 +388,7 @@ export class TransformControls {
       }),
       handle.on("pointermove", (e) => {
         if (owns(e.pointerId)) this.move(e.ndcX, e.ndcY);
+        else if (e.pointerType !== "touch") this.hover(axis);
       }),
       handle.on("pointerup", (e) => {
         if (owns(e.pointerId)) this.end();
@@ -334,5 +410,6 @@ export class TransformControls {
   dispose(): void {
     this.detach();
     for (const off of this.#bindings.values()) off();
+    this.removeAllListeners();
   }
 }
