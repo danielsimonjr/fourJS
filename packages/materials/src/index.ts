@@ -1,3 +1,7 @@
+export {
+  applyShaderClipping,
+  type ShaderClippingOptions,
+} from "./shader-clipping.js";
 export { shaderBumpNormal } from "./graph-surface-normal.js";
 export {
   shaderMeshTangents,

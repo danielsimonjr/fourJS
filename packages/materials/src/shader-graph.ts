@@ -451,6 +451,8 @@ export interface ShaderGraph {
   readonly positionOffset?: ShaderNodeId;
   /** Optional homogeneous clip-space vertex output. Mutually exclusive with positionOffset. */
   readonly clipPosition?: ShaderNodeId;
+  /** Signed vertex distances to up to eight user clipping planes. A negative value clips the primitive. */
+  readonly clipDistances?: readonly ShaderNodeId[];
 }
 
 /** One uniform a compiled shader exposes (§60 "reflection metadata"). */
@@ -1667,12 +1669,29 @@ function analyzeGraph(
       refuse(null, "coverage must name a float node");
     colorRoots.push(mask);
   }
+  const distances = graph.clipDistances ?? [];
+  if (
+    !Array.isArray(distances) ||
+    distances.length > 8 ||
+    (distances.length && graph.domain !== "surface")
+  )
+    refuse(
+      null,
+      "clipDistances require a surface graph and at most eight planes",
+    );
+  for (const id of distances)
+    if (!Number.isInteger(id) || types[id] !== "float")
+      refuse(null, "clipDistances must name float nodes");
   const varyings = new Set<ShaderNodeId>();
   const colorReachable = markReachable(nodes, colorRoots, defines, varyings);
   const varyingSources = [...varyings].sort((a, b) => a - b);
   const vertexRoots =
     offset === undefined ? varyingSources : [...varyingSources, offset];
-  const offsetReachable = markReachable(nodes, vertexRoots, defines);
+  const offsetReachable = markReachable(
+    nodes,
+    [...vertexRoots, ...distances],
+    defines,
+  );
 
   // Vertex sampling requires an explicit level because derivatives are fragment-only.
   for (let index = 0; index < nodes.length; index += 1) {

@@ -681,6 +681,11 @@ export function emitShaderGraphGlsl(
   // Surface domain. The vertex stage evaluates the (optional) displacement
   // subgraph and forwards a varying for every attribute the colour subgraph
   // reads; the fragment stage evaluates the colour subgraph.
+  const clipDistances = graph.clipDistances ?? [];
+  const clipGroups = Array.from(
+    { length: Math.ceil(clipDistances.length / 4) },
+    (_, i) => clipDistances.slice(i * 4, i * 4 + 4),
+  );
   const fragmentAttributes = attributesUsed(graph, analysis.colorReachable);
   const rule = graph.alphaDiscard;
   if (rule?.hash && !fragmentAttributes.includes("position"))
@@ -758,6 +763,7 @@ export function emitShaderGraphGlsl(
     .filter((t) => vertexTextures.has(t.name))
     .map(samplerDeclaration)
     .join("");
+  for (const index of clipGroups.keys()) vertex += `out vec4 v_clip${index};\n`;
   vertex += "\nvoid main() {\n";
   if (tangentFrame)
     vertex +=
@@ -773,11 +779,17 @@ export function emitShaderGraphGlsl(
   if (
     graph.clipPosition !== undefined ||
     offset !== undefined ||
-    analysis.varyingSources.length
+    analysis.varyingSources.length ||
+    clipDistances.length
   ) {
     vertex += emitLocals(graph, analysis, analysis.offsetReachable, "vertex");
     for (const id of analysis.varyingSources)
       vertex += `  v_value${id} = n${id};\n`;
+  }
+  for (const [i, group] of clipGroups.entries()) {
+    const values = group.map((id) => "n" + id);
+    while (values.length < 4) values.push("1.0");
+    vertex += `  v_clip${i} = vec4(${values.join(", ")});\n`;
   }
   if (graph.clipPosition !== undefined) {
     vertex += `  gl_Position = n${graph.clipPosition};\n}\n`;
@@ -791,6 +803,7 @@ export function emitShaderGraphGlsl(
   }
 
   let fragment = fragmentHeader;
+  for (const i of clipGroups.keys()) fragment += `in vec4 v_clip${i};\n`;
   for (const id of analysis.varyingSources)
     fragment += `in ${analysis.nodeTypes[id]} v_value${id};\n`;
   for (const name of fragmentAttributes) {
@@ -900,6 +913,10 @@ vec4 gatherChannel(sampler2D image, vec2 uv, int channel) {
     "fragment",
     selectedSun,
   );
+  for (const i of clipGroups.keys())
+    fragment += `  if (any(lessThan(v_clip${i}, vec4(0.0)))) discard;\n`;
+  if (graph.coverage !== undefined)
+    fragment += `  if (n${graph.coverage} <= 0.0) discard;\n`;
   fragment += `  vec4 c = n${String(graph.color)};\n`;
   if (rule) {
     const source = rule.source === undefined ? "c.a" : `n${rule.source}`;
