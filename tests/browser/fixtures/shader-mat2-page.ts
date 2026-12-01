@@ -26,6 +26,9 @@ import {
   blendScreen,
   blendOverlay,
   blendColor,
+  packNormalToRGB,
+  unpackRGBToNormal,
+  unpackNormal,
   mat2,
   vec3,
   vec2,
@@ -62,6 +65,7 @@ async function probe(
     | "reduction"
     | "relational"
     | "range"
+    | "packing"
     | ShaderBlendMode = false,
   runtimeFold = false,
   earlyExit = false,
@@ -159,6 +163,17 @@ async function probe(
       mapped.y,
       x.remapClamp(0.75, 0.25),
       x.remapClamp(0.25, 0.75, 0.75, 0.25),
+    );
+  }
+  if (runtimeSelect === "packing") {
+    const xy = vec2(uv().x.mul(2).sub(1), gate);
+    const hemisphere = unpackNormal(xy);
+    const packed = packNormalToRGB(hemisphere);
+    const signed = unpackRGBToNormal(vec3(uv().x, 0.25, 0.75));
+    mat.fragmentNode = vec4(
+      packed.xy,
+      hemisphere.z,
+      signed.x.mul(0.25).add(0.5),
     );
   }
   if (isBlendMode(runtimeSelect)) {
@@ -301,6 +316,20 @@ async function probe(
           mapped,
           x.remap(0.75, 0.25, 0, 1, true),
           x.remap(0.25, 0.75, 0.75, 0.25, true),
+        );
+      }
+      if (runtimeSelect === "packing") {
+        const x = b.uv().swizzle("x");
+        const xy = b.vec2(
+          x.multiply(2).subtract(1),
+          b.uniform("gate", "float"),
+        );
+        const hemisphere = xy.unpackNormal();
+        const signed = b.vec3(x, 0.25, 0.75).unpackRGBToNormal();
+        b.output.color = b.vec4(
+          hemisphere.packNormalToRGB().swizzle("xy"),
+          hemisphere.swizzle("z"),
+          signed.swizzle("x").multiply(0.25).add(0.5),
         );
       }
       if (isBlendMode(runtimeSelect)) {

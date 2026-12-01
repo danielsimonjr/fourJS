@@ -298,6 +298,32 @@ export class ShaderExpression {
     return (clamp ? t.saturate() : t).multiply(outSpan).add(outLow);
   }
 
+  /** Encodes a signed three-component normal as linear RGB without renormalization. */
+  packNormalToRGB(): ShaderExpression {
+    if (this.#builder.typeOf(this) !== "vec3")
+      throw new RangeError("Packing a normal requires vec3.");
+    return this.multiply(0.5).add(0.5);
+  }
+
+  /** Decodes linear RGB into a signed three-component direction. */
+  unpackRGBToNormal(): ShaderExpression {
+    if (this.#builder.typeOf(this) !== "vec3")
+      throw new RangeError("Unpacking RGB requires vec3.");
+    return this.multiply(2).subtract(1);
+  }
+
+  /** Reconstructs the nonnegative tangent-space Z component from signed XY coordinates. */
+  unpackNormal(): ShaderExpression {
+    if (this.#builder.typeOf(this) !== "vec2")
+      throw new RangeError("Reconstructing a normal requires vec2.");
+    const z = this.#builder
+      .constant(1)
+      .subtract(this.dot(this))
+      .saturate()
+      .pow(0.5);
+    return this.#builder.vec3(this, z);
+  }
+
   /** Linear blend to `b` by `t` — GLSL `mix(this, b, t)`. */
   mix(b: ShaderOperand, t: ShaderOperand): ShaderExpression {
     return this.#builder.mix(this, b, t);

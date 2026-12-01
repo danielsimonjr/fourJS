@@ -1056,6 +1056,18 @@ export function registerCubeBackgroundTest(): void {
     expect(frames[0].actual.slice(0, 4)).toEqual([32, 32, 255, 191]);
     expect(frames[0].actual.slice(12)).toEqual([223, 223, 0, 64]);
   });
+  test("normal packing and hemisphere reconstruction match r187", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "shader-mat2-page.ts", "[data-shader-mat2='ready']");
+    const frames = await page.evaluate(
+      (gpu) => window.shaderMat2Probe(gpu, "packing"),
+      info.project.name === "webgpu",
+    );
+    for (const { actual, expected } of frames) expect(actual).toEqual(expected);
+    expect(frames[0].actual.slice(0, 4)).toEqual([32, 128, 169, 80]);
+    expect(frames[1].actual.slice(0, 4)).toEqual([32, 255, 0, 80]);
+  });
   test("vector comparisons match all six relational operations in r187", async ({
     page,
   }, info) => {

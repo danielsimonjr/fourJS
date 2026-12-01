@@ -116,7 +116,7 @@ export function createNormalMaterial(
       state.blendMode === "source-over")
   )
     b.alphaDiscard = { opaque: true };
-  let packed = viewNormal.multiply(0.5).add(0.5);
+  let packed = viewNormal.packNormalToRGB();
   if (packedColorSpace === "srgb") {
     const low = packed.multiply(0.0773993808),
       high = packed.multiply(0.9478672986).add(0.0521327014).pow(2.4);

@@ -262,3 +262,13 @@ it("broadcasts scalar range endpoints across vector lanes and preserves the resu
   expect(b.typeOf(v.remap(-1, 1, [1, 2, 3], 0, true))).toBe("vec3");
   expect(() => b.typeOf(v.remap([0, 1], 1))).toThrow();
 });
+
+it("requires signed XY for hemisphere reconstruction and RGB for normal encoding", () => {
+  const b = new ShaderGraphBuilder("screen");
+  const xy = b.vec2(-0.75, 0);
+  const n = xy.unpackNormal();
+  expect(b.typeOf(n.packNormalToRGB().unpackRGBToNormal())).toBe("vec3");
+  expect(() => xy.packNormalToRGB()).toThrow(/vec3/);
+  expect(() => xy.unpackRGBToNormal()).toThrow(/vec3/);
+  expect(() => n.unpackNormal()).toThrow(/vec2/);
+});

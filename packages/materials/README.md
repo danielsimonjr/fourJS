@@ -207,3 +207,5 @@ Set `flatShading: true` in `createClassicLightingMaterial` to shade each Lambert
 Use `blendShaderColors(builder, mode, base, blend)` inside a surface or screen graph. The `burn`, `dodge`, `screen` and `overlay` modes combine two RGB vectors component by component. The `source-over` mode takes two straight-alpha RGBA vectors and returns straight-alpha RGBA. As in r187, its RGB result is undefined when both input alphas are zero.
 
 Use `value.remap(inLow, inHigh)` to map a scalar or vector from its source range to zero through one. Supply output endpoints to map into a different interval. The default extrapolates beyond the source range. Set the final `clamp` argument to true to clamp the normalized value before applying the output endpoints. Each source interval needs a nonzero width.
+
+Use `normal.packNormalToRGB()` to encode a signed vec3 direction as linear RGB and `rgb.unpackRGBToNormal()` to decode it. For two-channel tangent-space normals, `xy.unpackNormal()` expects signed XY and reconstructs nonnegative Z. XY outside the unit disc produces zero Z and preserves both input coordinates.
