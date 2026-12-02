@@ -38,7 +38,15 @@ import {
   resolveWorldTransforms,
 } from "@fourjs/scene";
 import * as T from "three/webgpu";
-import { deltaTime, frameId, uniform, uv, vec2, vec4 } from "three/tsl";
+import {
+  RTTNode,
+  deltaTime,
+  frameId,
+  uniform,
+  uv,
+  vec2,
+  vec4,
+} from "three/tsl";
 import {
   expectedClockRow,
   expectedRTTAutoUpdateKept,
@@ -390,7 +398,7 @@ async function runRTTRows(native, ref) {
     );
     await runRow(
       constantRTT,
-      new T.RTTNode(vec4(0.25, 0.5, 0.75, 1), 1, 1),
+      new RTTNode(vec4(0.25, 0.5, 0.75, 1), 1, 1),
       "constant",
       expectedRTTConstant,
     );
@@ -412,11 +420,7 @@ async function runRTTRows(native, ref) {
       const sizeRTT = shaderRTT(sizeContent, sizeNode, width, height, {
         sampleUV: [0.75, 0.25],
       });
-      const refRTT = new T.RTTNode(
-        vec4(uv().x, uv().y, 0.25, 1),
-        width,
-        height,
-      );
+      const refRTT = new RTTNode(vec4(uv().x, uv().y, 0.25, 1), width, height);
       refRTT.uvNode = vec2(0.75, 0.25);
       await runRow(sizeRTT, refRTT, "size " + width + "x" + height, () =>
         expectedRTTSizeSample(width, height),
@@ -462,9 +466,9 @@ async function runRTTRows(native, ref) {
       },
     );
     const keptMaterial = refMaterialFor(
-      new T.RTTNode(refSourceNode, 1, 1, { autoUpdate: false }),
+      new RTTNode(refSourceNode, 1, 1, { autoUpdate: false }),
     );
-    const liveMaterial = refMaterialFor(new T.RTTNode(refSourceNode, 1, 1));
+    const liveMaterial = refMaterialFor(new RTTNode(refSourceNode, 1, 1));
     internals.push(kept, live);
     materials.push(keptMaterial, liveMaterial);
     const keptTexture = kept.update(native, source);

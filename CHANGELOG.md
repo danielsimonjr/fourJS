@@ -14,8 +14,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
   and `shaderRTT` (`shader-time-rtt.ts`): r187 `deltaTime` / `frameId` render
   uniforms with `NodeFrame.update` semantics and the r187 `RTTNode` argument
   order as a graph pair for `ShaderRenderTexture`. `ShaderRenderTexture` now
-  matches r187's constructor for explicit sizes (`resolutionScale` applies only
-  in resize / auto-size paths, not at construction).
+  matches r187's constructor for explicit sizes (`resolutionScale` applies
+  on auto-size resize and on the `resolutionScale` setter, matching
+  `RTTNode.setResolutionScale`; `update` does not undo a setter-scaled
+  explicit size).
 - Both GPU backends compare two scripted clock frames (delta 0.25 s per update,
   frame ids 1 then 2, exact in float16) and four RTT readbacks against pinned
   `three@0.187.0`; each engine reads its own scripted clock and r187's

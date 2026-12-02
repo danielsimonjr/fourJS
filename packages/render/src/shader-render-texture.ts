@@ -104,12 +104,17 @@ export class ShaderRenderTexture {
         throw new Error(
           "Shader texture feedback requires a separate source target.",
         );
-      const [w, h] = this.#size ?? [source.width, source.height];
-      const width = this.#size ? w : this.#extent(w);
-      const height = this.#size ? h : this.#extent(h);
       this.#dirty = true;
-      if (this.target.width !== width || this.target.height !== height)
-        this.target.resize(width, height);
+      // r187 `RTTNode.updateBefore` resizes only when `autoResize` is true
+      // (`width === null`). An explicit size stays at the constructed pixels
+      // until `setResolutionScale` / the `resolutionScale` setter. Do not
+      // restore `size` here — that would undo a scaled setter result.
+      if (!this.#size) {
+        const width = this.#extent(source.width);
+        const height = this.#extent(source.height);
+        if (this.target.width !== width || this.target.height !== height)
+          this.target.resize(width, height);
+      }
       renderer.renderEffect(pass);
       this.#dirty = false;
     }

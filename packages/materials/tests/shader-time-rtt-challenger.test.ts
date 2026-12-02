@@ -81,9 +81,9 @@ it("constructs the internal target at the size the caller renders into", () => {
 });
 
 it("matches r187's constructed target size for every size and scale pair", () => {
-  // The helper documents that `ShaderRenderTexture` applies `floor(size *
-  // scale)`. Compare against r187's own constructor so a divergence is a
-  // fourJS/r187 mismatch rather than a comment.
+  // r187's constructor ignores `resolutionScale`; `ShaderRenderTexture` with
+  // an explicit `size` must do the same. Compare against r187's constructor
+  // so a divergence is a fourJS/r187 mismatch rather than a comment.
   const cases: ReadonlyArray<readonly [number | null, number | null, number]> =
     [
       [1, 1, 1],

@@ -42,7 +42,7 @@ export function expectedVaryingDeltaRow(update) {
   return [expectedVaryingDeltaTime(update), 0.5, 0.25, 1];
 }
 
-/** One-based update ordinal: update k reports frame id k. */
+/** Zero-based measured update k reports one-based frame id k + 1. */
 export function expectedFrameId(update) {
   return update + 1;
 }
