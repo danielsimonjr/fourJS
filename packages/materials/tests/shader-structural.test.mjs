@@ -28,7 +28,7 @@ import {
   shaderVec3,
   shaderVec4,
 } from "../src/index.js";
-function screenBuilder(): ShaderGraphBuilder {
+function screenBuilder() {
   return new ShaderGraphBuilder("screen");
 }
 
@@ -106,7 +106,7 @@ it("types and validates the structural graph helpers", () => {
   });
   expect(surface.typeOf(shaderMemberNode(record, "extent"))).toBe("vec2");
   expect(surface.typeOf(shaderMemberNode(record, "weight"))).toBe("float");
-  expect(() => shaderMemberNode(record, "depth" as "weight")).toThrow(
+  expect(() => shaderMemberNode(record, "depth")).toThrow(
     /Unknown shader struct field/,
   );
 
