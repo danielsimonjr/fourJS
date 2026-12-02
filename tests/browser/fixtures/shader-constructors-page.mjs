@@ -250,23 +250,21 @@ const caseRows = [
   {
     name: "element",
     native: (b) => {
-      const gate = b.uniform("gate", "float");
       const table = [
         shaderVec4(b, 0.1, 0.2, 0.3, 1),
         shaderVec4(b, 0.45, 0.55, 0.65, 1),
         shaderVec4(b, 0.8, 0.7, 0.6, 1),
       ];
-      return shaderElement(b, table, gate);
+      return shaderElement(b, table, shaderFloat(b, 1));
     },
-    reference: (gateUniform) => {
+    reference: () => {
       const table = [
         vec4(0.1, 0.2, 0.3, 1),
         vec4(0.45, 0.55, 0.65, 1),
         vec4(0.8, 0.7, 0.6, 1),
       ];
-      return element(table, gateUniform);
+      return element(table, float(1));
     },
-    gate: [1],
   },
 ];
 
@@ -312,15 +310,12 @@ window.shaderConstructorsProbe = async (gpu) => {
         const b = new NodeMaterialBuilder();
         const color = row.native(b);
         b.output.color = color;
-        const material = b.build(row.gate ? { uniforms: { gate } } : undefined);
-        if (row.gate) material.setUniform("gate", gate);
+        const material = b.build();
         const mesh = new Mesh(geometry, material);
         scene.add(mesh);
         resolveWorldTransforms(scene);
         const refMat = new T.MeshBasicNodeMaterial();
-        refMat.fragmentNode = row.gate
-          ? row.reference(uniform(gate))
-          : row.reference();
+        refMat.fragmentNode = row.reference();
         const refMesh = new T.Mesh(rg, refMat);
         rs.add(refMesh);
         reference.setRenderTarget(rt);
