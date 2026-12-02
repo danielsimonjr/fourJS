@@ -10,7 +10,21 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ### 2026-12-02 — ScreenNode and RenderOutputNode parity (#1379)
 
-- Added native screen metrics (`screenDPR`, `viewportCoordinate`, `viewportSize`, `viewportUV`, `screenUV`) and `shaderRenderOutput`, with dual-backend comparisons for six r187 display exports in `screen-coordinate-page.ts`. The documented `three/tsl` behavioral lower bound rises to **677 of 819**. [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1379)
+- Added native screen metrics (`screenDPR`, `viewportCoordinate`, `viewportSize`, `viewportUV`, `screenUV`) and `shaderRenderOutput`, with dual-backend comparisons for six r187 display exports in `screen-coordinate-page.ts`. The documented `three/tsl` behavioral lower bound is **693 of 819** after merging concurrent #1375–#1377 landings from main. [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1379)
+
+### 2026-12-02 — Bump, normal and front-facing TSL parity (#1377)
+
+- Added bump, normal, and front-facing graph helpers and dual-backend comparisons for
+  eight display `three/tsl` exports. Rows vary and stay off the clear color. The
+  documented lower bound rises to **687 of 819**.
+  [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1377)
+
+### 2026-12-02 — Viewport texture TSL parity (#1375)
+
+- Added `@fourjs/materials` viewport texture sampling helpers and an 8×8 dual-backend
+  fixture comparing all eight r187 viewport texture exports, including
+  `viewportOpaqueMipTexture` itself. Depth rows sample two quads at different
+  view depths. [Guide](docs/guides/shader-display-colors.md#viewport-texture-sampling) · [Fixture](tests/browser/fixtures/shader-viewport-textures-page.mjs)
 
 ### 2026-12-02 — TSL constructor parity (#1390)
 
