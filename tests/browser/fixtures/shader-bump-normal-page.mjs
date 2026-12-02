@@ -38,11 +38,9 @@ import {
   directionToFaceDirection,
   faceDirection,
   float,
-  frontFacing,
   negateOnBackSide,
   normalMap,
   texture,
-  uniform,
   uv,
   vec2,
   vec3,
@@ -64,10 +62,39 @@ function makeBumpBytes() {
   const data = new Uint8Array(16 * 16 * 4);
   for (let y = 0; y < 16; y++)
     for (let x = 0; x < 16; x++) {
-      const h = Math.round(110 + 10 * x + 6 * y);
+      const wave = Math.sin((x / 15) * Math.PI) * Math.cos((y / 15) * Math.PI);
+      const h = Math.round(128 + 100 * wave);
       data.set([h, 0, 0, 255], 4 * (16 * y + x));
     }
   return data;
+}
+
+function quadArrays(mode) {
+  const positions = [];
+  const normals = [];
+  const uvs = [];
+  const indices = [];
+  const push = (x0, x1, back) => {
+    const base = positions.length / 3;
+    positions.push(x0, -3, 0, x1, -3, 0, x0, 3, 0, x1, 3, 0);
+    for (let i = 0; i < 4; i++) normals.push(0, 0, 1);
+    const u0 = (x0 + 3) / 6;
+    const u1 = (x1 + 3) / 6;
+    uvs.push(u0, 0, u1, 0, u0, 1, u1, 1);
+    if (back)
+      indices.push(base, base + 2, base + 1, base + 2, base + 3, base + 1);
+    else indices.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
+  };
+  if (mode === "split") {
+    push(-3, 0, false);
+    push(0, 3, true);
+  } else push(-3, 3, mode === "back");
+  return {
+    positions: new Float32Array(positions),
+    normals: new Float32Array(normals),
+    uvs: new Float32Array(uvs),
+    indices: new Uint16Array(indices),
+  };
 }
 
 function nativeMapMaterial(op, textures, uniforms, side, mapName, scale) {
@@ -145,26 +172,36 @@ function referenceMapMaterial(op, tex, scale, side) {
   });
   const sample = texture(tex);
   let normalNode;
-  if (op === "bumpMap") normalNode = bumpMap(sample, uniform(scale));
+  if (op === "bumpMap") normalNode = bumpMap(sample, float(scale));
   else if (op === "BumpMapNode")
-    normalNode = new BumpMapNode(sample, uniform(scale));
+    normalNode = new BumpMapNode(sample, float(scale));
   else if (op === "normalMap")
-    normalNode = normalMap(sample, vec2(scale, scale));
-  else normalNode = new NormalMapNode(sample, vec2(scale, scale));
+    normalNode = normalMap(sample, vec2(float(scale), float(scale)));
+  else normalNode = new NormalMapNode(sample, vec2(float(scale), float(scale)));
   material.fragmentNode = vec4(normalNode.mul(0.5).add(0.5), 1);
   return material;
 }
 
 function nativeFacingMaterial(op, side) {
   const b = new NodeMaterialBuilder();
-  const direction = b.constant([0, 0.7, 0.3]);
+  const texUv = b.uv();
+  const ramp = texUv
+    .swizzle("x")
+    .multiply(b.constant(0.6))
+    .add(b.constant(0.25));
+  const direction = b.vec3(
+    texUv.swizzle("x"),
+    texUv.swizzle("y").multiply(b.constant(0.55)).add(b.constant(0.3)),
+    b.constant(0.2),
+  );
   let scalar;
-  if (op === "faceDirection") scalar = b.faceDirection();
+  if (op === "faceDirection") scalar = b.faceDirection().multiply(ramp);
   else if (op === "FrontFacingNode")
     scalar = b
       .builtin("frontFacing")
       .multiply(b.constant(2))
-      .subtract(b.constant(1));
+      .subtract(b.constant(1))
+      .multiply(ramp);
   else if (op === "negateOnBackSide")
     scalar = shaderNegateOnBackSide(b, direction, side).swizzle("y");
   else scalar = shaderDirectionToFaceDirection(b, direction, side).swizzle("y");
@@ -183,11 +220,13 @@ function referenceFacingMaterial(op, side) {
           ? T.DoubleSide
           : T.FrontSide,
   });
-  const direction = vec3(0, 0.7, 0.3);
+  const texUv = uv();
+  const ramp = texUv.x.mul(0.6).add(0.25);
+  const direction = vec3(texUv.x, texUv.y.mul(0.55).add(0.3), 0.2);
   let scalar;
-  if (op === "faceDirection") scalar = faceDirection;
+  if (op === "faceDirection") scalar = faceDirection.mul(ramp);
   else if (op === "FrontFacingNode")
-    scalar = float(new FrontFacingNode()).mul(2).sub(1);
+    scalar = float(new FrontFacingNode()).mul(2).sub(1).mul(ramp);
   else if (op === "negateOnBackSide") scalar = negateOnBackSide(direction).y;
   else scalar = directionToFaceDirection(direction).y;
   material.fragmentNode = vec4(scalar, 0, 0, 1);
@@ -234,27 +273,54 @@ async function compareDraw(
       width,
       height,
     );
-    let max = 0;
-    let centerActual = 0;
-    let centerRef = 0;
-    const cx = (width * 3) / 8;
-    const cy = (height * 3) / 8;
+    let max = 0,
+      covered = 0,
+      nearClear = 0,
+      centerActual = 0,
+      centerRef = 0;
+    let lowX = Infinity,
+      highX = -Infinity,
+      lowY = Infinity,
+      highY = -Infinity;
     for (let y = 0; y < height; y++)
       for (let x = 0; x < width; x++) {
         const offset = 4 * (y * width + x);
         const refOffset = 4 * ((gpu ? height - 1 - y : y) * width + x);
-        const channels = [0, 1, 2];
-        for (const c of channels) {
-          const a = actual[offset + c];
-          const r = T.DataUtils.fromHalfFloat(bytes[refOffset + c]);
-          max = Math.max(max, Math.abs(a - r));
+        if (
+          actual[offset + 3] > 0.5 &&
+          T.DataUtils.fromHalfFloat(bytes[refOffset + 3]) > 0.5
+        ) {
+          covered += 1;
+          let peak = 0;
+          for (const c of [0, 1, 2]) {
+            const a = actual[offset + c];
+            const r = T.DataUtils.fromHalfFloat(bytes[refOffset + c]);
+            max = Math.max(max, Math.abs(a - r));
+            peak = Math.max(peak, Math.abs(a), Math.abs(r));
+            if (c === 0) {
+              lowX = Math.min(lowX, a, r);
+              highX = Math.max(highX, a, r);
+            }
+            if (c === 1) {
+              lowY = Math.min(lowY, a, r);
+              highY = Math.max(highY, a, r);
+            }
+          }
+          if (peak < 0.04) nearClear += 1;
         }
-        if (x === cx && y === cy) {
+        if (x === width >> 1 && y === height >> 1) {
           centerActual = actual[offset];
           centerRef = T.DataUtils.fromHalfFloat(bytes[refOffset]);
         }
       }
-    return { max, centerActual, centerRef };
+    return {
+      max,
+      centerActual,
+      centerRef,
+      covered,
+      nearClear,
+      spread: Math.max(highX - lowX, highY - lowY),
+    };
   } finally {
     oracle.material = original;
     target.dispose();
@@ -274,48 +340,45 @@ window.shaderBumpNormalProbe = async (gpu) => {
   await ref.init();
   const mapBytes = makeMapBytes();
   const bumpBytes = makeBumpBytes();
-  const normalTex = new Texture({
-      width: 16,
-      height: 16,
-      data: mapBytes,
-      filter: "linear",
-    }),
-    bumpTex = new Texture({
-      width: 16,
-      height: 16,
-      data: bumpBytes,
-      filter: "linear",
-    });
-  const rNormal = new T.DataTexture(mapBytes, 16, 16);
-  rNormal.magFilter = rNormal.minFilter = T.LinearFilter;
-  rNormal.needsUpdate = true;
-  const rBump = new T.DataTexture(bumpBytes, 16, 16);
-  rBump.magFilter = rBump.minFilter = T.LinearFilter;
-  rBump.needsUpdate = true;
-  const positions = new Float32Array([-2, -2, 0, 2, -2, 0, -2, 2, 0, 2, 2, 0]);
-  const normals = new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]);
-  const uvs = new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]);
-  const indices = new Uint16Array([0, 1, 2, 1, 3, 2]);
-  const geometry = new BufferGeometry({ positions, normals, uvs, indices });
-  const oracle = new T.BufferGeometry()
-    .setAttribute("position", new T.BufferAttribute(positions, 3))
-    .setAttribute("normal", new T.BufferAttribute(normals, 3))
-    .setAttribute("uv", new T.BufferAttribute(uvs, 2))
-    .setIndex(new T.BufferAttribute(indices, 1));
+  const referenceTexture = (bytes) => {
+    const tex = new T.DataTexture(bytes.slice(), 16, 16);
+    tex.magFilter = tex.minFilter = T.LinearFilter;
+    tex.needsUpdate = true;
+    return tex;
+  };
+  const geometries = {};
+  const oracles = {};
+  for (const mode of ["front", "back", "split"]) {
+    const arrays = quadArrays(mode);
+    geometries[mode] = new BufferGeometry(arrays);
+    oracles[mode] = new T.BufferGeometry()
+      .setAttribute("position", new T.BufferAttribute(arrays.positions, 3))
+      .setAttribute("normal", new T.BufferAttribute(arrays.normals, 3))
+      .setAttribute("uv", new T.BufferAttribute(arrays.uvs, 2))
+      .setIndex(new T.BufferAttribute(arrays.indices, 1));
+  }
   const rows = [];
+  const trash = [];
   try {
     for (const side of ["front", "double"]) {
-      for (const [op, tex, mapName, scale] of [
-        ["bumpMap", rBump, "bumpMap", 0.035],
-        ["BumpMapNode", rBump, "bumpMap", 0.035],
-        ["normalMap", rNormal, "normalMap", 0.55],
-        ["NormalMapNode", rNormal, "normalMap", 0.55],
+      for (const [op, bytes, mapName, scale] of [
+        ["bumpMap", bumpBytes, "bumpMap", 8],
+        ["BumpMapNode", bumpBytes, "bumpMap", 8],
+        ["normalMap", mapBytes, "normalMap", 1],
+        ["NormalMapNode", mapBytes, "normalMap", 1],
       ]) {
-        const textures = { __map: op.startsWith("bump") ? bumpTex : normalTex };
+        const tex = referenceTexture(bytes);
         const uniforms = {};
+        const ownMap = new Texture({
+          width: 16,
+          height: 16,
+          data: bytes.slice(),
+          filter: "linear",
+        });
+        trash.push(ownMap);
         const nativeMat = nativeMapMaterial(
           op,
-          textures,
+          { __map: ownMap },
           uniforms,
           side,
           mapName,
@@ -323,26 +386,18 @@ window.shaderBumpNormalProbe = async (gpu) => {
         );
         const refMat = referenceMapMaterial(op, tex, scale, side);
         try {
-          const { max, centerActual, centerRef } = await compareDraw(
+          const stats = await compareDraw(
             native,
             ref,
             gpu,
             nativeMat,
             refMat,
-            geometry,
-            oracle,
+            geometries[side === "back" ? "back" : "front"],
+            oracles[side === "back" ? "back" : "front"],
           );
-          rows.push({
-            kind: "map",
-            op,
-            side,
-            max,
-            centerActual,
-            centerRef,
-          });
+          rows.push({ kind: "map", op, side, ...stats });
         } finally {
-          nativeMat.dispose();
-          refMat.dispose();
+          trash.push(nativeMat, refMat, tex);
         }
       }
     }
@@ -356,35 +411,29 @@ window.shaderBumpNormalProbe = async (gpu) => {
         const nativeMat = nativeFacingMaterial(op, side);
         const refMat = referenceFacingMaterial(op, side);
         try {
-          const { max, centerActual, centerRef } = await compareDraw(
+          const mode = side === "double" ? "split" : side;
+          const stats = await compareDraw(
             native,
             ref,
             gpu,
             nativeMat,
             refMat,
-            geometry,
-            oracle,
+            geometries[mode],
+            oracles[mode],
           );
-          rows.push({
-            kind: "facing",
-            op,
-            side,
-            max,
-            centerActual,
-            centerRef,
-          });
+          rows.push({ kind: "facing", op, side, ...stats });
         } finally {
-          nativeMat.dispose();
-          refMat.dispose();
+          trash.push(nativeMat, refMat);
         }
       }
     }
     return rows;
   } finally {
-    geometry.dispose();
-    oracle.dispose();
-    normalTex.dispose();
-    bumpTex.dispose();
+    for (const item of trash) item.dispose();
+    for (const mode of ["front", "back", "split"]) {
+      geometries[mode].dispose();
+      oracles[mode].dispose();
+    }
     native.dispose();
     await ref.dispose();
   }

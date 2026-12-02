@@ -10,11 +10,17 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ### 2026-12-02 — Bump, normal and front-facing TSL parity (#1377)
 
-- Added `@fourjs/materials` `shaderBumpMap`, `shaderNormalMap`, `shaderNegateOnBackSide`,
-  and `shaderDirectionToFaceDirection`, plus a dual-backend fixture that compares eight
-  display `three/tsl` exports with pinned `three@0.187.0`. The documented behavioral
-  lower bound rises to **679 of 819**.
+- Added bump, normal, and front-facing graph helpers and dual-backend comparisons for
+  eight display `three/tsl` exports. Rows vary and stay off the clear color. The
+  documented lower bound rises to **687 of 819**.
   [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1377)
+
+### 2026-12-02 — Viewport texture TSL parity (#1375)
+
+- Added `@fourjs/materials` viewport texture sampling helpers and an 8×8 dual-backend
+  fixture comparing all eight r187 viewport texture exports, including
+  `viewportOpaqueMipTexture` itself. Depth rows sample two quads at different
+  view depths. [Guide](docs/guides/shader-display-colors.md#viewport-texture-sampling) · [Fixture](tests/browser/fixtures/shader-viewport-textures-page.mjs)
 
 ### 2026-12-02 — TSL constructor parity (#1390)
 

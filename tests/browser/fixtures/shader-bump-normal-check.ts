@@ -37,6 +37,9 @@ export function registerShaderBumpNormalTest(): void {
                 max: number;
                 centerActual: number;
                 centerRef: number;
+                covered: number;
+                nearClear: number;
+                spread: number;
               }[]
             >;
           }
@@ -44,17 +47,21 @@ export function registerShaderBumpNormalTest(): void {
       testInfo.project.name === "webgpu",
     );
     expect(rows.length).toBeGreaterThan(0);
+    for (const row of rows) {
+      const tol = row.kind === "map" ? 0.03 : 0.008;
+      const label = JSON.stringify(row);
+      expect(row.max, label).toBeLessThanOrEqual(tol);
+      expect(row.covered, label).toBe(24 * 24);
+      expect(row.nearClear, label).toBe(0);
+      expect(row.spread, label).toBeGreaterThan(
+        row.kind === "map" ? 0.02 : 0.2,
+      );
+      expect(Math.abs(row.centerActual), label).toBeGreaterThan(0.05);
+      expect(Math.abs(row.centerRef), label).toBeGreaterThan(0.05);
+    }
     const ops = new Set(rows.map((row) => row.op));
     for (const name of [...MAP_OPS, ...FACING_OPS]) {
       expect(ops.has(name), name).toBe(true);
-    }
-    for (const row of rows) {
-      const mapTol = row.kind === "map" ? 0.08 : 0.02;
-      expect(row.max, JSON.stringify(row)).toBeLessThanOrEqual(mapTol);
-      expect(
-        Math.abs(row.centerActual - row.centerRef),
-        JSON.stringify(row),
-      ).toBeLessThanOrEqual(mapTol);
     }
   });
 }

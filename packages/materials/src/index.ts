@@ -31,6 +31,17 @@ export {
   shaderParallaxCorrectNormal,
   shaderBlurredTexture,
 } from "./shader-texture-accessors.js";
+export {
+  SHADER_VIEWPORT_COLOR_SAMPLER,
+  SHADER_VIEWPORT_DEPTH_SAMPLER,
+  SHADER_VIEWPORT_SHARED_SAMPLER,
+  shaderScreenUv,
+  shaderViewportTexture,
+  shaderViewportSharedTexture,
+  shaderViewportDepthTexture,
+  shaderViewportMipTexture,
+  shaderViewportOpaqueMipTexture,
+} from "./shader-viewport-texture.js";
 
 export const PACKAGE_NAME = "@fourjs/materials";
 
