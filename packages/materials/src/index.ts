@@ -511,3 +511,9 @@ export {
   shaderUnpackFloatNode,
   type TslShaderConstantName,
 } from "./shader-math-nodes.js";
+
+export {
+  shaderLtcEvaluate,
+  shaderLtcEvaluateVolume,
+  shaderLtcUv,
+} from "./shader-ltc.js";
