@@ -343,8 +343,10 @@ function expectEpsilonGate(graph: ShaderGraph): void {
   expect(gates, "one zero-roughness gate").toHaveLength(1);
   const gate = gates[0] ?? -1;
   const gateNode = nodeAt(graph, gate);
-  expect(gateNode.kind === "binary" ? gateNode : null, "gate is a binary op")
-    .not.toBeNull();
+  expect(
+    gateNode.kind === "binary" ? gateNode : null,
+    "gate is a binary op",
+  ).not.toBeNull();
   if (gateNode.kind === "binary")
     expect(floatConstant(graph, gateNode.right)).toBe(EON_EPSILON);
   const selects = graph.nodes.filter(
