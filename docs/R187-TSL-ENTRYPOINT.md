@@ -1,6 +1,6 @@
 # Three.js r187 public TSL inventory
 
-The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **718 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
+The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **725 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
 
 | Existing inventory                                             | All names | Names on `three/tsl` |
 | -------------------------------------------------------------- | --------: | -------------------: |
@@ -154,6 +154,14 @@ The seventeen `nodes/tsl` control-flow and node-authoring names below were uncre
 | Group                                     | Newly counted bindings                                                                                                                                                                                                                                                                | Evidence                                                                                                                                                               |
 | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | #1391 TSL control flow and authoring (17) | `If`, `Switch`, `Stack`, `ShaderNode`, `getCurrentStack`, `setCurrentStack`, `getConstNodeType`, `nodeArray`, `nodeImmutable`, `nodeObject`, `nodeObjectAssignable`, `nodeObjects`, `nodeProxy`, `nodeProxyAssignable`, `nodeProxyConstructor`, `addMethodChaining`, `addNodeElement` | [Control-flow fixture](../tests/browser/fixtures/shader-control-flow-page.mjs) · [Authoring package checks](../packages/materials/tests/shader-tsl-authoring.test.mjs) |
+
+## Named comparisons through #1392a
+
+The seven CPU-comparable `nodes/utils` structural class bindings below were uncredited. They do not overlap the 192 outside names through #1393, so they raise outside-inventory credit to **199** and the documented lower bound to **725 of 819** (526 inventory + 199 outside). Each has an individual fragment readback on WebGL2 and WebGPU against the pinned three.js 0.187.0 class constructor and an independent CPU color; each row is nonzero and off the clear color on both sides. The remaining family member, `StorageArrayElementNode`, is a WebGPU storage readback and lands with #1392b, which closes #1392.
+
+| Group                                  | Newly counted bindings                                                                          | Evidence                                                                                                                                                         |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| #1392a TSL structural node classes (7) | `ArrayElementNode`, `ConvertNode`, `FlipNode`, `JoinNode`, `MemberNode`, `SetNode`, `SplitNode` | [Structural fixture](../tests/browser/fixtures/shader-structural-page.mjs) · [Structural package checks](../packages/materials/tests/shader-structural.test.mjs) |
 
 ## Named comparisons through #1393
 

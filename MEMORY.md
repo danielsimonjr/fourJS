@@ -10,6 +10,27 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-02 — r187 `FlipNode.generate` walks xyzw and advances through the
+  requested `components` string only when the next letter matches that lane.
+  `FlipNode(vec3(0.2, 0.4, 0.6), "zx")` is `(0.2, 0.4, 0.4)`, not a swizzle and
+  not `1-x` on both x and z. `shaderFlipNode` matches that walk. The plan's
+  `"zyx"` CPU example was a swizzle and is not r187's formula.
+
+- 2026-12-02 — After merging #1435 (`80596acbc`, **718 of 819**) into #1392a, the
+  documented `three/tsl` behavioral lower bound is **725 of 819**: **526**
+  inventory names plus **199** outside names (192 through #1393 plus seven
+  structural classes). The seven names do not overlap the eight loop and
+  utility names. `StorageArrayElementNode` still lands with #1392b. Supersedes
+  the 717-of-819 and 710-of-819 entries below.
+
+- 2026-12-02 — The documented `three/tsl` behavioral lower bound is **717 of 819** after
+  #1392a (seven structural utility node classes): **526** inventory names plus **191**
+  outside names. The seven structural classes do not overlap the 184 outside names through
+  #1391. The eighth family member, `StorageArrayElementNode`, lands with #1392b as a WebGPU
+  storage readback; on WebGL2 the fourJS backend skips the storage graph (§61) and r187's
+  WebGL fallback interpolates the attribute instead of indexing it. Supersedes the
+  710-of-819 and 693-of-819 entries below.
+
 - 2026-12-02 — The documented `three/tsl` behavioral lower bound is **710 of 819** after #1379
   and #1391: **526** inventory names plus **184** outside names. The seventeen
   control-flow and authoring names do not overlap the 167 outside names through
