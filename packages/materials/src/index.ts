@@ -549,6 +549,19 @@ export {
 } from "./shader-time-rtt.js";
 
 export {
+  shaderBrdfEon,
+  shaderEnvironmentBrdf,
+  shaderEonDirectionalAlbedo,
+  shaderGetShIrradianceAt,
+} from "./shader-eon-sh.js";
+export type {
+  ShaderBrdfEonInputs,
+  ShaderEnvironmentBrdfInputs,
+  ShaderEonDirectionalAlbedoInputs,
+  ShaderGetShIrradianceAtInputs,
+} from "./shader-eon-sh.js";
+
+export {
   shaderBasicPointShadowFilter,
   shaderBasicShadowFilter,
   shaderVSMShadowFilter,
