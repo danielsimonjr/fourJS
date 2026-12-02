@@ -33,6 +33,7 @@ import {
   resolveWorldTransforms,
 } from "@fourjs/scene";
 import * as T from "three/webgpu";
+import { expectedViewportDepth } from "./shader-viewport-depth-expected.mjs";
 import {
   PassNode as TPassNode,
   ToonOutlinePassNode as TToonOutlinePassNode,
@@ -361,11 +362,38 @@ async function compareRow(native, ref, row, gpu) {
       clear: countAnchor(ordered, [0, 0, 0], ANCHOR_TOL),
     };
   } else if (row.kind === "depth") {
-    // Closed form: linear depth of each subject's view Z, plus the cleared
-    // background at 1. Every texel must be one of the three values.
+    // Closed form through the shared r187 depth conversions: view Z to
+    // perspective depth in the pass target, back to view Z, then to linear
+    // orthographic depth — exactly the arithmetic r187 depthPass runs. Every
+    // texel must be one of the three values.
     const nearPlane = row.nearPlane;
     const farPlane = row.farPlane;
-    const linear = (viewZ) => (viewZ + nearPlane) / (nearPlane - farPlane);
+    const linear = (viewZ) =>
+      expectedViewportDepth(
+        "viewZToOrthographicDepth",
+        nearPlane,
+        farPlane,
+        expectedViewportDepth(
+          "perspectiveDepthToViewZ",
+          nearPlane,
+          farPlane,
+          0,
+          expectedViewportDepth(
+            "viewZToPerspectiveDepth",
+            nearPlane,
+            farPlane,
+            viewZ,
+            0,
+            false,
+            false,
+          ),
+          false,
+          false,
+        ),
+        0,
+        false,
+        false,
+      );
     const values = [linear(-1.6), linear(-4), 1].map((v) => v * 255);
     let unmatched = 0;
     for (let i = 0; i < ordered.length; i += 4) {
