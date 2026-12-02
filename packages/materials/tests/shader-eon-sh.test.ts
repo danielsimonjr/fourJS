@@ -105,7 +105,9 @@ function expectedIrradiance(
   normal: readonly number[],
   coefficients: readonly (readonly number[])[],
 ) {
-  const [x, y, z] = normal as unknown as [number, number, number];
+  const x = normal[0] ?? 0,
+    y = normal[1] ?? 0,
+    z = normal[2] ?? 0;
   const c = (index: number) => coefficients[index] ?? [0, 0, 0];
   const scale = (index: number, k: number) => c(index).map((v) => v * k);
   const add = (a: readonly number[], b: readonly number[]) =>

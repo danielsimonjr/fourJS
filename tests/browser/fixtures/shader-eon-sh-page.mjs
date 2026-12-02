@@ -169,8 +169,8 @@ function shVectors(o) {
  * `reference` builds the r187 node, `cpu` is the independent expected value.
  *
  * The EON rows keep `normalView` and `viewDirection` explicit and different: a
- * swap of the two (a real argument-order mistake) moves the pixel, because the
- * cosines then no longer read 0.866 and 0.5.
+ * swap of the two moves the pixel, because `dot(N, V)` stays 0.526 while
+ * `dot(N, L)` sweeps.
  */
 const ROWS = [
   {

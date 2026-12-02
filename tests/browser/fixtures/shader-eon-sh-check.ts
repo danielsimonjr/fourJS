@@ -332,10 +332,10 @@ export function registerEonShTest(): void {
 
     // Every row's CPU value is produced by the exported oracle, so a drift in
     // `expectedRow` cannot leave the spec checking a number nothing computed.
+    expect(albedoDotNV(0.5), "albedo cosine sweep").toBeCloseTo(0.5, 12);
     for (const op of EON_SH_OPS) {
       const sample = expectedRow(op, 0.5, 0.5, probe.halves);
       expect(sample, op).toHaveLength(4);
-      expect(albedoDotNV(0.5), `${op} cosine sweep`).toBeCloseTo(0.5, 12);
     }
   });
 }

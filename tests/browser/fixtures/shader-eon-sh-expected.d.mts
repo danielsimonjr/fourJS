@@ -15,10 +15,10 @@ export const SH_NORMALS: {
   /** The only SH normal whose `z` is nonzero. */
   readonly diagonal: readonly number[];
 };
+/** Affine `[perU, perV, constant]` of the unnormalized light sweep. */
+export const LIGHT_SWEEP: readonly (readonly number[])[];
 /** The row names, in the order the fixture draws them. */
 export const OPS: readonly string[];
-/** The four credited r187 export names the rows cover. */
-export const EON_SH_NAMES: readonly string[];
 
 /** The per-fragment light direction, normalized. */
 export function lightDirection(u: number, v: number): number[];
