@@ -50,6 +50,18 @@ export function fragmentRotation(column) {
   return interleavedGradientNoise(column + 0.5, 0.5) * 2 * Math.PI;
 }
 
+/**
+ * The disk rotation r187 derives at pixel centre `column + 0.5`, `y` pixel
+ * centres from the top. r187's `screenCoordinate` measures `y` downward on
+ * both of its builds, so a two-row target rotates its top row with `y = 0.5`
+ * and its bottom row with `y = 1.5`; fourJS's `fragmentPixel` measures `y`
+ * upward, so the matching fourJS rotation passes
+ * `interleavedGradientNoise(x, height - y) * 2π` explicitly.
+ */
+export function fragmentRotationAt(column, y) {
+  return interleavedGradientNoise(column + 0.5, y) * 2 * Math.PI;
+}
+
 /** The planar map's size in texels. */
 export const PCF_MAP_SIZE = 4;
 /** The shadow coordinate both filters read; `z` is the row's reference. */
@@ -68,9 +80,9 @@ export function planarDepth(column) {
 export function expectedPcf(
   column,
   reference,
-  { radius = 1.25, mapSize = PCF_MAP_SIZE, uv = PCF_SHADOW_UV } = {},
+  { radius = 1.25, mapSize = PCF_MAP_SIZE, uv = PCF_SHADOW_UV, y = 0.5 } = {},
 ) {
-  const phi = fragmentRotation(column);
+  const phi = fragmentRotationAt(column, y);
   const texel = radius / mapSize;
   const taps = [];
   for (let index = 0; index < 5; index += 1) {
@@ -78,6 +90,46 @@ export function expectedPcf(
     const u = uv[0] + sample[0] * texel;
     const tx = Math.min(mapSize - 1, Math.max(0, Math.floor(u * mapSize)));
     taps.push(planarDepth(tx) >= reference ? 1 : 0);
+  }
+  return {
+    taps,
+    result: taps.reduce((sum, tap) => sum + tap, 0) / taps.length,
+  };
+}
+
+/**
+ * One planar PCF cell on a **non-square** map whose stored depth depends on
+ * the row: r187 scales the disk per axis — `texelSize = 1 / mapSize` as a
+ * `vec2` — so the `x` offsets step by `radius / mapSize.x` texels and the `y`
+ * offsets by `radius / mapSize.y`. A helper that scales both axes with one
+ * scalar lands on different rows here.
+ */
+export function expectedPcfRows(
+  column,
+  reference,
+  {
+    radius = 1.25,
+    mapSize = [4, 8],
+    uv = PCF_SHADOW_UV,
+    y = 0.5,
+    rowDepth,
+  } = {},
+) {
+  const phi = fragmentRotationAt(column, y);
+  const taps = [];
+  for (let index = 0; index < 5; index += 1) {
+    const sample = vogelDiskSample(index, 5, phi);
+    const u = uv[0] + sample[0] * (radius / mapSize[0]);
+    const v = uv[1] + sample[1] * (radius / mapSize[1]);
+    const tx = Math.min(
+      mapSize[0] - 1,
+      Math.max(0, Math.floor(u * mapSize[0])),
+    );
+    const ty = Math.min(
+      mapSize[1] - 1,
+      Math.max(0, Math.floor(v * mapSize[1])),
+    );
+    taps.push(rowDepth(tx, ty) >= reference ? 1 : 0);
   }
   return {
     taps,

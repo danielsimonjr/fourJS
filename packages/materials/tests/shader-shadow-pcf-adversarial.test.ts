@@ -5,6 +5,7 @@ import {
   shaderPointShadowFilter,
   type ShaderExpression,
   type ShaderGraph,
+  type ShaderOperand,
 } from "../src/index.js";
 
 type Node = ShaderGraph["nodes"][number];
@@ -132,6 +133,56 @@ it("divides the radius by the map size", () => {
   const divisor =
     divide?.kind === "binary" ? graph.nodes[divide.right] : undefined;
   expect(divisor?.kind === "constant" ? [...divisor.value] : []).toContain(4);
+});
+
+it("scales the disk per axis when the map size is a vector", () => {
+  // r187's planar texel size is `vec2(1) / mapSize` — a vec2 — so a
+  // non-square `LightShadow.mapSize` steps the x offsets by `radius /
+  // mapSize.x` texels and the y offsets by `radius / mapSize.y`. The helper
+  // must scale the same way when the map size operand is a vec2; a scalar
+  // map size cannot express that kernel.
+  const graphFor = (
+    mapSize: (b: ShaderGraphBuilder) => ShaderOperand | number,
+  ) => {
+    const b = new ShaderGraphBuilder("screen");
+    build(
+      b,
+      shaderPcfShadowFilter(b, {
+        depthTexture: "shadowMap",
+        shadowCoord: b.uniform("shadowCoord", "vec3"),
+        radius: 2,
+        mapSize: mapSize(b),
+      }),
+    );
+    return b.graph();
+  };
+  const tall = graphFor((b) => b.vec2(4, 8));
+  expect(tall).not.toEqual(graphFor(() => 4));
+  expect(tall).not.toEqual(graphFor(() => 8));
+  // The map size enters as one vec2 divisor — the builder spells `b.vec2(4, 8)`
+  // as a compose of two float constants — which is r187's
+  // `vec2(1).div(mapSize)` per-axis texel size.
+  const divides = reachable(tall, tall.color).filter(
+    (node) => node.kind === "binary" && node.op === "divide",
+  );
+  const dividesByThePair = divides.filter((node) => {
+    if (node.kind !== "binary") return false;
+    const right: Node | undefined = tall.nodes[node.right];
+    if (right?.kind !== "compose" || right.type !== "vec2") return false;
+    const parts = right.parts.map((part) => tall.nodes[part]);
+    return (
+      parts.length === 2 &&
+      parts.every(
+        (part, index) =>
+          part.kind === "constant" &&
+          part.type === "float" &&
+          part.value[0] === [4, 8][index],
+      )
+    );
+  });
+  expect(dividesByThePair.length, "the vec2 map size divides").toBeGreaterThan(
+    0,
+  );
 });
 
 it("rotates the disk through interleaved gradient noise of the screen position", () => {

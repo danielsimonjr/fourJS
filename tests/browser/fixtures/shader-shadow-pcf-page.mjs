@@ -16,6 +16,7 @@
 import { planeGeometry } from "@fourjs/geometry";
 import {
   NodeMaterialBuilder,
+  interleavedGradientNoise,
   shaderPcfShadowFilter,
   shaderPointShadowFilter,
 } from "@fourjs/materials";
@@ -41,12 +42,16 @@ import {
   PCF_SHADOW_UV,
   POINT_DIRECTION,
   expectedPcf,
+  expectedPcfRows,
   expectedPointShadow,
 } from "./shader-shadow-pcf-expected.mjs";
 
 const CLEAR = [0.05, 0.1, 0.15, 1];
 const WIDTH = 4;
 const HEIGHT = 1;
+const TALL_HEIGHT = 2;
+const TALL_MAP_SIZE = [4, 8];
+const X_DIRECTION = [0.8, 0.6, 0];
 const PLANAR_RADIUS = 1.25;
 const POINT_RADIUS = 3;
 const POINT_DISTANCE = 1.5;
@@ -97,6 +102,10 @@ const nativeDepthTexture = (data, extra = {}) =>
 /** The planar row's native graph, drawn through a surface material. */
 function nativePlanar(reference, row) {
   const b = new NodeMaterialBuilder();
+  const mapSize =
+    typeof row.mapSize === "number" || row.mapSize === undefined
+      ? (row.mapSize ?? PCF_MAP_SIZE)
+      : b.vec2(row.mapSize[0], row.mapSize[1]);
   const filter = shaderPcfShadowFilter(b, {
     depthTexture: "shadowMap",
     shadowCoord: b.vec3(
@@ -105,7 +114,10 @@ function nativePlanar(reference, row) {
       b.uniform("z", "float"),
     ),
     radius: row.radius,
-    mapSize: PCF_MAP_SIZE,
+    // A `vec2` map size scales the disk per axis, as r187's `vec2(1) / mapSize`
+    // texel size does; the default is the square map's scalar width.
+    mapSize,
+    ...(row.rotation === undefined ? {} : { rotation: row.rotation }),
   });
   b.output.color = b.vec4(filter, 0.5, 0.25, 1);
   const material = b.build({ textures: { shadowMap: row.texture } });
@@ -124,7 +136,7 @@ function nativePoint(row) {
   const b = new NodeMaterialBuilder();
   const filter = shaderPointShadowFilter(b, {
     depthTexture: "shadowCube",
-    bd3D: b.vec3(...POINT_DIRECTION),
+    bd3D: b.vec3(...(row.direction ?? POINT_DIRECTION)),
     distance: row.distance,
     radius: row.radius,
     mapSize: PCF_MAP_SIZE,
@@ -135,11 +147,11 @@ function nativePoint(row) {
   return b.build({ textures: { shadowCube: row.texture } });
 }
 
-/** Draws one native material into a four-wide float target and reads it back. */
-async function drawNative(native, material) {
+/** Draws one native material into a float target and reads it back row-major. */
+async function drawNative(native, material, width = WIDTH, height = HEIGHT) {
   const target = new RenderTarget({
-    width: WIDTH,
-    height: HEIGHT,
+    width,
+    height,
     format: "rgba16float",
   });
   const scene = new Scene();
@@ -163,8 +175,8 @@ async function drawNative(native, material) {
     );
     const pixels = new Float32Array(await native.readPixels(target));
     const rows = [];
-    for (let column = 0; column < WIDTH; column += 1) {
-      const at = column * 4;
+    for (let cell = 0; cell < width * height; cell += 1) {
+      const at = cell * 4;
       rows.push([pixels[at], pixels[at + 1], pixels[at + 2], pixels[at + 3]]);
     }
     return rows;
@@ -175,9 +187,9 @@ async function drawNative(native, material) {
   }
 }
 
-/** Draws one r187 node chain into a four-wide half-float target and reads it. */
-async function drawReference(ref, buildNode) {
-  const rt = new T.RenderTarget(WIDTH, HEIGHT, { type: T.HalfFloatType });
+/** Draws one r187 node chain into a half-float target and reads it row-major. */
+async function drawReference(ref, buildNode, width = WIDTH, height = HEIGHT) {
+  const rt = new T.RenderTarget(width, height, { type: T.HalfFloatType });
   rt.texture.colorSpace = T.NoColorSpace;
   const scene = new T.Scene();
   const camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 5);
@@ -197,12 +209,12 @@ async function drawReference(ref, buildNode) {
       rt,
       0,
       0,
-      WIDTH,
-      HEIGHT,
+      width,
+      height,
     );
     const rows = [];
-    for (let column = 0; column < WIDTH; column += 1) {
-      const at = column * 4;
+    for (let cell = 0; cell < width * height; cell += 1) {
+      const at = cell * 4;
       rows.push([
         T.DataUtils.fromHalfFloat(bytes[at]),
         T.DataUtils.fromHalfFloat(bytes[at + 1]),
@@ -222,11 +234,11 @@ async function drawReference(ref, buildNode) {
  * The r187 planar row: a `LightShadow` whose `mapSize` and `radius` are the
  * values the fourJS call passes, so `getShadowUniforms` resolves them.
  */
-function referenceShadow(radius) {
+function referenceShadow(radius, mapSize = [PCF_MAP_SIZE, PCF_MAP_SIZE]) {
   const shadow = new T.LightShadow(
     new T.OrthographicCamera(-1, 1, 1, -1, POINT_NEAR, POINT_FAR),
   );
-  shadow.mapSize.set(PCF_MAP_SIZE, PCF_MAP_SIZE);
+  shadow.mapSize.set(mapSize[0], mapSize[1]);
   shadow.radius = radius;
   return shadow;
 }
@@ -474,6 +486,219 @@ window.shadowPcfProbe = async (gpu) => {
             radius: POINT_RADIUS,
           }).result,
         });
+      }
+    }
+
+    // A direction whose x dominates crosses with +Y, not +X: the other branch
+    // of the tangent-frame axis selection. The existing point rows only ever
+    // take the +X branch, because `POINT_DIRECTION`'s z dominates.
+    {
+      const material = nativePoint({
+        direction: X_DIRECTION,
+        distance: POINT_DISTANCE,
+        radius: POINT_RADIUS,
+        texture: cubeSource,
+      });
+      const nativeRows = await drawNative(native, material);
+      const referenceRows = await drawReference(ref, () =>
+        PointShadowFilter({
+          depthTexture: cubeRT.depthTexture,
+          bd3D: vec3(...X_DIRECTION),
+          distance: POINT_DISTANCE,
+          shadow: pointShadow,
+        }),
+      );
+      for (let column = 0; column < WIDTH; column += 1) {
+        rows.push({
+          kind: "point-x",
+          op: "PointShadowFilter",
+          column,
+          radius: POINT_RADIUS,
+          distance: POINT_DISTANCE,
+          actual: nativeRows[column],
+          referencePixels: referenceRows[column],
+          expected: expectedPointShadow(column, POINT_DISTANCE, {
+            radius: POINT_RADIUS,
+            direction: X_DIRECTION,
+          }).result,
+        });
+      }
+    }
+
+    // Two rows tall: on r187's WebGL build `screenCoordinate` measures y
+    // downward from the top of the target, while fourJS's surface
+    // `fragmentPixel` measures it upward — so the default rotations only
+    // agree on a one-row target. The fourJS side therefore passes the flipped
+    // rotation the helper's docs prescribe, and every row must still land on
+    // r187's texel.
+    //
+    // This block runs on the WebGL project only. On the WebGPU backend
+    // r187's own multi-row rotation was observed flipping between page loads
+    // — one load agreed with the fourJS flip, the next read the rows
+    // swapped — so a taller-target gate there would be flaky through no
+    // fault of the fourJS helper. The one-row rows above stay on both
+    // backends, where every side is stable.
+    if (!gpu) {
+      const b = new NodeMaterialBuilder();
+      const pixel = b.fragmentPixel();
+      const flipped = b.vec2(
+        pixel.swizzle("x"),
+        b.constant(TALL_HEIGHT).subtract(pixel.swizzle("y")),
+      );
+      const filter = shaderPcfShadowFilter(b, {
+        depthTexture: "shadowMap",
+        shadowCoord: b.vec3(
+          PCF_SHADOW_UV[0],
+          PCF_SHADOW_UV[1],
+          b.uniform("z", "float"),
+        ),
+        radius: PLANAR_RADIUS,
+        mapSize: PCF_MAP_SIZE,
+        rotation: interleavedGradientNoise(flipped).multiply(2 * Math.PI),
+      });
+      b.output.color = b.vec4(filter, 0.5, 0.25, 1);
+      const material = b.build({ textures: { shadowMap: planarSource } });
+      material.setUniform("z", 0.5);
+      const nativeRows = await drawNative(native, material, WIDTH, TALL_HEIGHT);
+      const referenceRows = await drawReference(
+        ref,
+        () =>
+          PCFShadowFilter({
+            depthTexture: planarRT.depthTexture,
+            shadowCoord: vec3(PCF_SHADOW_UV[0], PCF_SHADOW_UV[1], 0.5),
+            shadow: referenceShadow(PLANAR_RADIUS),
+          }),
+        WIDTH,
+        TALL_HEIGHT,
+      );
+      for (let row = 0; row < TALL_HEIGHT; row += 1) {
+        for (let column = 0; column < WIDTH; column += 1) {
+          // Readbacks are bottom-row first; r187's rotation y counts down
+          // from the top, so the bottom readback row rotates with y = 1.5.
+          const cell = row * WIDTH + column;
+          rows.push({
+            kind: "planar-tall",
+            op: "PCFShadowFilter",
+            column,
+            row,
+            radius: PLANAR_RADIUS,
+            reference: 0.5,
+            actual: nativeRows[cell],
+            referencePixels: referenceRows[cell],
+            expected: expectedPcf(column, 0.5, {
+              y: TALL_HEIGHT - 0.5 - row,
+            }).result,
+          });
+        }
+      }
+    }
+
+    // A non-square shadow map (4 wide, 8 tall) whose depth depends on the row:
+    // r187 scales the disk per axis, `radius · vec2(1) / mapSize`, so the y
+    // offsets step by `radius / 8` texels. The fourJS side passes the map size
+    // as a `vec2` for the same per-axis scaling; a scalar map size would step
+    // the y offsets by `radius / 4` texels and land on different rows.
+    {
+      const tallData = new Float32Array(
+        TALL_MAP_SIZE[0] * TALL_MAP_SIZE[1] * 4,
+      );
+      for (let texel = 0; texel < tallData.length; texel += 4) {
+        const ty = Math.floor(texel / 4 / TALL_MAP_SIZE[0]);
+        tallData[texel] = ty % 2 === 0 ? 0.25 : 0.75;
+        tallData[texel + 3] = 1;
+      }
+      const tallSource = nativeDepthTexture(tallData, {
+        height: TALL_MAP_SIZE[1],
+      });
+      const tallRT = new T.RenderTarget(TALL_MAP_SIZE[0], TALL_MAP_SIZE[1]);
+      const tallDepth = new T.DepthTexture(TALL_MAP_SIZE[0], TALL_MAP_SIZE[1]);
+      tallDepth.compareFunction = T.LessEqualCompare;
+      tallDepth.magFilter = tallDepth.minFilter = T.NearestFilter;
+      tallRT.depthTexture = tallDepth;
+      try {
+        const tallScene = new T.Scene();
+        for (let ty = 0; ty < TALL_MAP_SIZE[1]; ty += 1) {
+          const stored = ty % 2 === 0 ? 0.25 : 0.75;
+          const viewZ = stored * (POINT_NEAR - POINT_FAR) - POINT_NEAR;
+          const caster = new T.Mesh(
+            new T.PlaneGeometry(8, 2 / TALL_MAP_SIZE[1]),
+            new T.MeshBasicNodeMaterial({
+              colorWrite: false,
+              depthWrite: true,
+              side: T.DoubleSide,
+            }),
+          );
+          // r187 rasterizes its depth attachments top-down: texture v = 0 is
+          // the clip-space top, while the CPU-authored data texture the fourJS
+          // side samples stores row 0 at v = 0. Placing each logical row's
+          // caster in inverted clip order makes the two maps hold the same
+          // logical depths, which the square map's column-only depths never
+          // had to distinguish.
+          const renderRow = TALL_MAP_SIZE[1] - 1 - ty;
+          caster.position.set(
+            0,
+            -1 + (renderRow + 0.5) * (2 / TALL_MAP_SIZE[1]),
+            2 + viewZ,
+          );
+          tallScene.add(caster);
+          trash.push(caster.geometry, caster.material);
+        }
+        const tallCamera = new T.OrthographicCamera(
+          -1,
+          1,
+          1,
+          -1,
+          POINT_NEAR,
+          POINT_FAR,
+        );
+        tallCamera.position.z = 2;
+        ref.setRenderTarget(tallRT);
+        ref.render(tallScene, tallCamera);
+
+        const tallShadow = referenceShadow(PLANAR_RADIUS, TALL_MAP_SIZE);
+        for (const reference of [0.3, 0.6]) {
+          const material = nativePlanar(reference, {
+            radius: PLANAR_RADIUS,
+            mapSize: TALL_MAP_SIZE,
+            texture: tallSource,
+          });
+          const nativeRows = await drawNative(native, material);
+          const referenceRows = await drawReference(ref, () =>
+            PCFShadowFilter({
+              depthTexture: tallRT.depthTexture,
+              shadowCoord: vec3(PCF_SHADOW_UV[0], PCF_SHADOW_UV[1], reference),
+              shadow: tallShadow,
+            }),
+          );
+          for (let column = 0; column < WIDTH; column += 1) {
+            const expected = expectedPcfRows(column, reference, {
+              radius: PLANAR_RADIUS,
+              mapSize: TALL_MAP_SIZE,
+              rowDepth: (tx, ty) => (ty % 2 === 0 ? 0.25 : 0.75),
+            }).result;
+            // The scalar texel a one-number map size would produce: a
+            // different row kernel, so the per-axis row is load-bearing.
+            const scalarExpected = expectedPcfRows(column, reference, {
+              radius: PLANAR_RADIUS,
+              mapSize: [TALL_MAP_SIZE[0], TALL_MAP_SIZE[0]],
+              rowDepth: (tx, ty) => (ty % 2 === 0 ? 0.25 : 0.75),
+            }).result;
+            rows.push({
+              kind: "planar-nonsquare",
+              op: "PCFShadowFilter",
+              column,
+              radius: PLANAR_RADIUS,
+              reference,
+              actual: nativeRows[column],
+              referencePixels: referenceRows[column],
+              expected,
+              scalarExpected,
+            });
+          }
+        }
+      } finally {
+        tallSource.dispose();
+        tallRT.dispose();
       }
     }
   } finally {

@@ -5,12 +5,16 @@ interface ShadowDiskRow {
   kind: string;
   op: string;
   column: number;
+  /** Readback row (0 = bottom) for the two-row-tall planar block. */
+  row?: number;
   radius: number;
   reference?: number;
   distance?: number;
   actual: number[];
   referencePixels: number[];
   expected: number;
+  /** The kernel a scalar map size would produce on the non-square map. */
+  scalarExpected?: number;
 }
 
 /** r187 `three/tsl` names this fixture compares, one filter each. */
@@ -74,7 +78,9 @@ export function registerShadowPcfTest(): void {
     expect(rows.length).toBeGreaterThan(0);
 
     for (const row of rows) {
-      const label = `${row.op} ${row.kind} column ${String(row.column)}`;
+      const label =
+        `${row.op} ${row.kind} column ${String(row.column)}` +
+        (row.row === undefined ? "" : ` row ${String(row.row)}`);
       // The padding channels are constants the filter never writes, so a row
       // that skipped its draw — and kept the clear colour — is caught here
       // even when the filtered value happens to be 0 or 1.
@@ -151,5 +157,54 @@ export function registerShadowPcfTest(): void {
       pointCenters,
       "the radius-zero point rows cover both compare outcomes",
     ).toEqual(new Set([0, 1]));
+
+    // The two-row-tall block: on r187's WebGL build the rotation y counts
+    // down from the top while fourJS's surface fragment counts up, so the
+    // flipped explicit rotation must reproduce r187's per-row kernels — and
+    // the two rows of a column must rotate differently, or the flip did
+    // nothing. The block runs on the WebGL project only: on the WebGPU
+    // backend r187's own multi-row rotation was observed flipping between
+    // page loads, so a taller-target gate there would be flaky regardless of
+    // the helper.
+    const tall = rows.filter((row) => row.kind === "planar-tall");
+    if (testInfo.project.name === "webgpu") {
+      expect(tall, "the tall block stays off the WebGPU project").toHaveLength(
+        0,
+      );
+    } else {
+      expect(tall.length, "eight tall-row cells (two rows, four columns)").toBe(
+        8,
+      );
+      for (const row of tall) {
+        const other = tall.find(
+          (candidate) =>
+            candidate.column === row.column &&
+            candidate.row !== row.row &&
+            candidate.row !== undefined,
+        );
+        expect(
+          other === undefined ? NaN : other.expected,
+          `tall rows of column ${row.column} rotate differently`,
+        ).not.toBe(row.expected);
+      }
+    }
+
+    // The non-square block pins r187's per-axis texel size: for each reference
+    // the per-axis kernel must differ from the scalar kernel a one-number map
+    // size would produce somewhere, and fourJS (passing the map size as a
+    // vec2) must land on the per-axis value with r187.
+    const nonsquare = rows.filter((row) => row.kind === "planar-nonsquare");
+    expect(nonsquare.length, "eight non-square cells").toBe(8);
+    for (const reference of new Set(nonsquare.map((row) => row.reference))) {
+      const cells = nonsquare.filter((row) => row.reference === reference);
+      expect(
+        cells.some(
+          (row) =>
+            typeof row.scalarExpected === "number" &&
+            row.scalarExpected !== row.expected,
+        ),
+        `non-square reference ${String(reference)} separates the per-axis kernel from the scalar one`,
+      ).toBe(true);
+    }
   });
 }
