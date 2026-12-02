@@ -29,9 +29,11 @@ specification; until then, entries are grouped by date under **Unreleased**.
   `ToonOutlinePassNode`, which outline toon-shaded meshes with the
   inverse-hull ink through `MeshOutline` and `createToonShaderMaterial`.
   WebGL2 and WebGPU compare the colour, depth, texture-selection and outline
-  outputs with r187 in `shader-pass-node-page.mjs`; the documented
-  `three/tsl` behavioral lower bound is **724 of 819** (526 inventory + 198
-  outside). [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1376)
+  outputs with r187 in `shader-pass-node-page.mjs`. Toon rows require region
+  counts that agree between engines within 12%, a nonempty ink region, leftover
+  anti-alias texels under a quarter of the frame, and more ink at thickness 0.1
+  than at 0.05. The documented `three/tsl` behavioral lower bound is **724 of
+  819** (526 inventory + 198 outside). [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1376)
 
 ### 2026-12-02 — TSL control flow and node authoring parity (#1391)
 

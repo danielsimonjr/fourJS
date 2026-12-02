@@ -433,16 +433,15 @@ async function compareRow(native, ref, row, gpu) {
     result.unmatched = unmatched;
   } else {
     const baseBytes = row.base.map((c) => Math.round(c * 255));
-    const inkBytes = row.ink.map((c) => Math.round(c * 255));
     const at = (x, y) => (y * size + x) * 4;
+    const cx = size >> 1;
+    const cy = size >> 1;
+    const center = at(cx, cy);
     let centerDelta = 0;
     for (let k = 0; k < 3; k++)
       centerDelta = Math.max(
         centerDelta,
-        Math.abs(
-          ordered[at(size >> 1, size >> 1) + k] -
-            expected[at(size >> 1, size >> 1) + k],
-        ),
+        Math.abs(ordered[center + k] - expected[center + k]),
       );
     result.baseNative = countAnchor(ordered, row.base, ANCHOR_TOL);
     result.baseRef = countAnchor(expected, row.base, ANCHOR_TOL);
@@ -450,14 +449,20 @@ async function compareRow(native, ref, row, gpu) {
     result.rimRef = countAnchor(expected, row.ink, ANCHOR_TOL);
     result.clearNative = countAnchor(ordered, [0, 0, 0], ANCHOR_TOL);
     result.clearRef = countAnchor(expected, [0, 0, 0], ANCHOR_TOL);
+    const texels = size * size;
+    result.leftoverNative =
+      texels - result.baseNative - result.rimNative - result.clearNative;
+    result.leftoverRef =
+      texels - result.baseRef - result.rimRef - result.clearRef;
     result.centerDelta = centerDelta;
-    const cx = size >> 1;
-    const cy = size >> 1;
-    const center = at(cx, cy);
     result.centerMatchesBase =
       Math.abs(ordered[center] - baseBytes[0]) <= ANCHOR_TOL &&
       Math.abs(ordered[center + 1] - baseBytes[1]) <= ANCHOR_TOL &&
       Math.abs(ordered[center + 2] - baseBytes[2]) <= ANCHOR_TOL;
+    result.centerRefMatchesBase =
+      Math.abs(expected[center] - baseBytes[0]) <= ANCHOR_TOL &&
+      Math.abs(expected[center + 1] - baseBytes[1]) <= ANCHOR_TOL &&
+      Math.abs(expected[center + 2] - baseBytes[2]) <= ANCHOR_TOL;
   }
 
   output.dispose();
