@@ -8,6 +8,14 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-02 — TSL control flow and node authoring parity (#1391)
+
+- Added `@fourjs/materials` `shader-tsl-authoring` helpers and dual-backend browser
+  comparisons for `If`, `Switch` and `Stack`, with package tests for the r187
+  `nodeProxy` family, stack accessors, `ShaderNode` and related factories. The
+  documented `three/tsl` behavioral lower bound rises to **688 of 819**.
+  [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1391)
+
 ### 2026-12-02 — TSL constructor parity (#1390)
 
 - Added `@fourjs/materials` `shader-constructors` helpers and a dual-backend browser

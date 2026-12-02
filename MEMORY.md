@@ -16,6 +16,11 @@ readable; never delete the pointer itself.
   the constructor fixture are affinely mapped into (0, 1) before the unorm write, and each
   GPU row also checks an independent CPU color. Supersedes the 647-of-819 figure below.
 
+- 2026-12-02 — The documented `three/tsl` behavioral lower bound is **688 of 819** after #1391:
+  **526** inventory names plus **162** outside names. #1391 added seventeen `nodes/tsl`
+  control-flow and node-authoring exports (`If`, `Switch`, `Stack`, and the `nodeProxy`
+  family). Supersedes the 671-of-819 figure after #1390. Reproduce with
+  `node tools/docs/three-tsl-inventory.mjs --json`.
 - 2026-12-02 — The documented `three/tsl` behavioral lower bound is **647 of 819** after #1374,
   #1378 and #1396: **526** inventory names plus **121** outside names. Main's 108 outside names
   and this branch's 13 viewport-depth names do not overlap. Supersedes the 634-of-819 figure
