@@ -10,17 +10,29 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-02 — r187 `viewportOpaqueMipTexture(uv, level)` ignores `level`. It returns
+  the module mipmap singleton's `TextureNode.sample(uv)`, and `sample` only
+  accepts uv. The #1375 readback calls that export directly and compares the
+  default LOD. Explicit level-one coverage is `viewportMipTexture` only.
+
+- 2026-12-02 — The documented `three/tsl` behavioral lower bound is **696 of 819** after #1375,
+  #1390 and #1391: **526** inventory names plus **170** outside names. #1391 adds seventeen
+  control-flow and authoring exports on top of #1375's eight viewport texture names. Supersedes
+  the 679-of-819 and 688-of-819 entries below.
+
+- 2026-12-02 — The documented `three/tsl` behavioral lower bound is **679 of 819** after #1375
+  and #1390: **526** inventory names plus **153** outside names. Supersedes the 671-of-819 entry
+  below.
+
 - 2026-12-02 — The documented `three/tsl` behavioral lower bound is **671 of 819** after #1390
   (constructors and conversions): **526** inventory names plus **145** outside names. The 24
   new names do not overlap the 121 credited through #1374, #1378 and #1396. Integer lanes in
   the constructor fixture are affinely mapped into (0, 1) before the unorm write, and each
   GPU row also checks an independent CPU color. Supersedes the 647-of-819 figure below.
 
-- 2026-12-02 — The documented `three/tsl` behavioral lower bound is **688 of 819** after #1391:
-  **526** inventory names plus **162** outside names. #1391 added seventeen `nodes/tsl`
-  control-flow and node-authoring exports (`If`, `Switch`, `Stack`, and the `nodeProxy`
-  family). Supersedes the 671-of-819 figure after #1390. Reproduce with
-  `node tools/docs/three-tsl-inventory.mjs --json`.
+- 2026-12-02 — The documented `three/tsl` behavioral lower bound is **688 of 819** after #1391
+  on a branch without #1375 merged: **526** inventory names plus **162** outside names.
+  Superseded by the 696-of-819 entry above once #1375 is merged.
 - 2026-12-02 — The documented `three/tsl` behavioral lower bound is **647 of 819** after #1374,
   #1378 and #1396: **526** inventory names plus **121** outside names. Main's 108 outside names
   and this branch's 13 viewport-depth names do not overlap. Supersedes the 634-of-819 figure

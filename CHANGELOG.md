@@ -13,8 +13,15 @@ specification; until then, entries are grouped by date under **Unreleased**.
 - Added `@fourjs/materials` `shader-tsl-authoring` helpers and dual-backend browser
   comparisons for `If`, `Switch` and `Stack`, with package tests for the r187
   `nodeProxy` family, stack accessors, `ShaderNode` and related factories. The
-  documented `three/tsl` behavioral lower bound rises to **688 of 819**.
-  [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1391)
+  documented `three/tsl` behavioral lower bound rises to **696 of 819** together
+  with #1375. [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1391)
+
+### 2026-12-02 — Viewport texture TSL parity (#1375)
+
+- Added `@fourjs/materials` viewport texture sampling helpers and an 8×8 dual-backend
+  fixture comparing all eight r187 viewport texture exports, including
+  `viewportOpaqueMipTexture` itself. Depth rows sample two quads at different
+  view depths. [Guide](docs/guides/shader-display-colors.md#viewport-texture-sampling) · [Fixture](tests/browser/fixtures/shader-viewport-textures-page.mjs)
 
 ### 2026-12-02 — TSL constructor parity (#1390)
 
