@@ -58,12 +58,20 @@ export function referenceBlendColor(
   return [...rgb, outAlpha];
 }
 
-/** Linear luminance or grayscale for RGB using optional weights. */
+/** Linear luminance for RGB using optional weights. */
 export function referenceShaderLuminance(
   rgb: readonly [number, number, number],
   weights: readonly [number, number, number] = SHADER_DISPLAY_REFERENCE_LUMA,
 ): number {
   return weights.reduce((sum, weight, index) => sum + weight * rgb[index], 0);
+}
+
+/** Scalar grayscale matching r187 `grayscale` (the luminance of RGB). */
+export function referenceShaderGrayscale(
+  rgb: readonly [number, number, number],
+  weights: readonly [number, number, number] = SHADER_DISPLAY_REFERENCE_LUMA,
+): number {
+  return referenceShaderLuminance(rgb, weights);
 }
 
 /** Saturation mix around input luminance. */

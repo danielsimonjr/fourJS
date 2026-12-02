@@ -263,6 +263,7 @@ export {
   referenceBlendOverlay,
   referenceBlendScreen,
   referenceShaderCdl,
+  referenceShaderGrayscale,
   referenceShaderHue,
   referenceShaderLuminance,
   referenceShaderPosterize,

@@ -45,7 +45,7 @@ Eighteen procedural MaterialX noise bindings and two working-space luminance bin
 Eleven display blend and color-adjustment bindings account for the 11-name increase after #1371.
 [Named comparisons through #1378](R187-TSL-ENTRYPOINT.md#named-comparisons-through-1378)
 
-- **Blend modes and color adjustment.** Each of the five blend helpers and six grading helpers has an isolated RGBA readback on WebGL2 and WebGPU against r187 TSL. Package tests check the same operations with independent formulas. [Display guide](guides/shader-display-colors.md#blend-modes-and-color-adjustment) · [RGBA fixture](../tests/browser/fixtures/shader-mat2-page.ts) · [Formula checks](../packages/materials/tests/shader-display-reference.test.ts)
+- **Blend modes and color adjustment.** Each of the five blend helpers and six grading helpers has an isolated RGBA readback on WebGL2 and WebGPU against r187 TSL and a closed-form formula. Package tests check the same formulas at explicit channel values. [Display guide](guides/shader-display-colors.md#blend-modes-and-color-adjustment) · [RGBA fixture](../tests/browser/fixtures/shader-mat2-page.ts) · [Formula checks](../packages/materials/tests/shader-display-reference.test.ts)
 
 ### Merged since #1301
 
