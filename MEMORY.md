@@ -5131,3 +5131,5 @@ magnitude-preserving direction transforms for ray picking.
 - 2026-12-01 — Both offline GLSL output formats use the same validated native graph. The TSL emitter stores conditional results in typed temporaries so nested expressions compile on r187 WebGL2 and WebGPU. [Authoring guide](docs/guides/custom-shaders.md#emit-a-threejs-r187-tsl-module)
 
 - 2026-12-01 — SDF Text accepts a caller-prepared signed-distance field in atlas texels, encoded into RGBA8 alpha. The node graph uses derivatives for edge width and source-over for coverage on translucent targets. Bitmap Text has no dependency on a font rasterizer.
+
+- 2026-12-02 — The r187 parity sprint queue lives in `docs/plans/THREEJS-PARITY-PLAN.md`. Shared ledgers merge `main` (no rebase). `shader-mat2-page.ts` is exclusive to #1378; `shader-display-colors-page.mjs` and `texture-upload-check.ts` stay frozen. #1400 then #1401 are serial. #1414 and #1415 are out of sprint.

@@ -8,6 +8,11 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-02 — Remaining r187 parity sprint queue
+
+- Recorded the in-scope three.js r187 packets, exclusive fixtures, and four-builder
+  waves for the remaining TSL bindings and documentation gaps. [Sprint plan](docs/plans/THREEJS-PARITY-PLAN.md)
+
 ### 2026-12-01 — Procedural MaterialX noise in shader graphs
 
 - Added scalar and vector Perlin, cell, fractal and Worley fields, plus a selectable unified field for vertex and fragment shaders on WebGL2 and WebGPU.
