@@ -208,10 +208,10 @@ const caseRows = [
     native: (b) => {
       const m = shaderMat4(
         b,
-        [1, 0, 0, 0],
-        [0, 1, 0, 0],
-        [0, 0, 1, 0],
-        [0.05, -0.1, 0.2, 1],
+        shaderVec4(b, 1, 0, 0, 0),
+        shaderVec4(b, 0, 1, 0, 0),
+        shaderVec4(b, 0, 0, 1, 0),
+        shaderVec4(b, 0.05, -0.1, 0.2, 1),
       );
       return shaderVec4(b, m.multiply(shaderVec4(b, 0.25, 0.5, 0.75, 1)));
     },
@@ -307,6 +307,7 @@ window.shaderConstructorsProbe = async (gpu) => {
     for (const row of caseRows) {
       const gates = row.gate ?? [0];
       for (const gate of gates) {
+        try {
         const b = new NodeMaterialBuilder();
         const color = row.native(b);
         b.output.color = color;
@@ -345,6 +346,11 @@ window.shaderConstructorsProbe = async (gpu) => {
         scene.remove(mesh);
         rs.remove(refMesh);
         refMat.dispose();
+        } catch (error) {
+          const message =
+            error instanceof Error ? error.message : String(error);
+          throw new Error(`constructor row "${row.name}": ${message}`);
+        }
       }
     }
     const authoring = new NodeMaterialBuilder();
