@@ -173,6 +173,36 @@ function storageReferenceMaterial() {
 
 const STORAGE_ELEMENT_COUNT = 3;
 
+/** WebGL2 pre-fill so a skipped storage draw leaves non-zero sentinel pixels. */
+const STORAGE_SENTINEL = [0.37, 0.41, 0.43, 1];
+
+function storageSentinelMatches(actual, width) {
+  for (let cell = 0; cell < width; cell++) {
+    for (let lane = 0; lane < 4; lane++) {
+      const a = actual[cell * 4 + lane] / 255;
+      if (Math.abs(a - STORAGE_SENTINEL[lane]) > 2 / 255) return false;
+    }
+  }
+  return true;
+}
+
+function renderStorageSentinel(native, scene, camera, geometry, target) {
+  const builder = new NodeMaterialBuilder();
+  builder.output.color = builder.vec4(
+    STORAGE_SENTINEL[0],
+    STORAGE_SENTINEL[1],
+    STORAGE_SENTINEL[2],
+    STORAGE_SENTINEL[3],
+  );
+  const material = builder.build();
+  const mesh = new Mesh(geometry, material);
+  scene.add(mesh);
+  resolveWorldTransforms(scene);
+  native.render(scene, [createFullscreenViewport(camera)], undefined, target);
+  scene.remove(mesh);
+  material.dispose();
+}
+
 window.shaderStructuralProbe = async (gpu) => {
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
@@ -271,7 +301,20 @@ window.shaderStructuralProbe = async (gpu) => {
     const rt = new T.RenderTarget(width, 1);
     rt.texture.colorSpace = T.NoColorSpace;
     let storage;
+    let sentinelPrimed = true;
     try {
+      if (!gpu) {
+        renderStorageSentinel(native, scene, camera, geometry, target);
+        const primed = Array.from(
+          new Uint8Array(await native.readPixels(target)),
+        );
+        sentinelPrimed = storageSentinelMatches(primed, width);
+        if (!sentinelPrimed) {
+          throw new Error(
+            "WebGL2 storage sentinel pre-fill did not reach the target.",
+          );
+        }
+      }
       const material = storageNativeMaterial();
       material.setStorage("words", words);
       const mesh = new Mesh(geometry, material);
@@ -297,7 +340,6 @@ window.shaderStructuralProbe = async (gpu) => {
         ).slice(0, width * 4);
         let max = 0;
         let cpu = 0;
-        let nativeSkipped = true;
         let referenceMatchesWords = true;
         const lanes = [0.2, 0.5, 0.9];
         for (let cell = 0; cell < width; cell++) {
@@ -305,7 +347,6 @@ window.shaderStructuralProbe = async (gpu) => {
             const expected = lane === 0 ? lanes[cell] : lane === 3 ? 1 : 0;
             const a = actual[cell * 4 + lane] / 255;
             const r = referenceBytes[cell * 4 + lane] / 255;
-            if (actual[cell * 4 + lane] !== 0) nativeSkipped = false;
             if (Math.abs(r - expected) > 2 / 255) referenceMatchesWords = false;
             max = Math.max(
               max,
@@ -316,11 +357,13 @@ window.shaderStructuralProbe = async (gpu) => {
             cpu = Math.max(cpu, Math.abs(a - expected), Math.abs(r - expected));
           }
         }
+        const nativeRefused = !gpu && storageSentinelMatches(actual, width);
         storage = gpu
           ? { rejected: false, max, cpu, actual, reference: referenceBytes }
           : {
               rejected: true,
-              nativeSkipped,
+              nativeRefused,
+              sentinelPrimed,
               referenceMatchesWords,
               actual,
               reference: referenceBytes,
@@ -335,7 +378,8 @@ window.shaderStructuralProbe = async (gpu) => {
     } catch (error) {
       storage = {
         rejected: true,
-        nativeSkipped: false,
+        nativeRefused: false,
+        sentinelPrimed: false,
         referenceMatchesWords: false,
         message: error instanceof Error ? error.message : String(error),
       };

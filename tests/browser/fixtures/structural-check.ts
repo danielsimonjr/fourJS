@@ -39,7 +39,8 @@ export function registerStructuralTest(): void {
                   }
                 | {
                     rejected: true;
-                    nativeSkipped: boolean;
+                    nativeRefused: boolean;
+                    sentinelPrimed: boolean;
                     referenceMatchesWords: boolean;
                     actual: number[];
                     reference: number[];
@@ -71,7 +72,8 @@ export function registerStructuralTest(): void {
             ("message" in storage ? storage.message : ""),
         );
       // §61: the WebGL2 backend refuses the storage graph and skips the draw.
-      expect(storage.nativeSkipped, JSON.stringify(storage)).toBe(true);
+      expect(storage.sentinelPrimed, JSON.stringify(storage)).toBe(true);
+      expect(storage.nativeRefused, JSON.stringify(storage)).toBe(true);
       // r187's WebGL fallback interpolates the attribute, not element access.
       expect(storage.referenceMatchesWords, JSON.stringify(storage)).toBe(
         false,
