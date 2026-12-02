@@ -125,6 +125,7 @@ Each of the 256 fragments per row must vary across the view, reach well away fro
 `getParallaxCorrectNormal` is the thirteenth `nodes/functions` export and was already credited through the environment-sampling comparison; it is not counted again here.
 
 The DFG table itself ships with `@fourjs/render`: `GGX_DFG_LUT_HALVES` is r187's 512-word binary16 data and `ggxDfgLutBytes()` lays it out for an `rgba16float` fourJS texture. [`ggx-energy.test.mjs`](../../packages/render/tests/ggx-energy.test.mjs) compares every word against r187's `DFGLUTData`, so the LUT row's CPU oracle is the same table rather than a second analytic fit.
+
 ## Frame clocks and render-to-texture
 
 The r187 time and RTT nodes are runtime uniforms and render-to-texture passes rather than

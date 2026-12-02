@@ -241,8 +241,8 @@ rendered texture back: a constant fill, two sizes sampled at the fixed texel
 `autoUpdate: false` keeping its first color after the source value changes,
 with a default-autoUpdate twin showing the changed color.
 
-| Group                         | Newly counted bindings            | Evidence                                                                                                                                                                                  |
-| ----------------------------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Group                         | Newly counted bindings            | Evidence                                                                                                                                           |
+| ----------------------------- | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | #1394a TSL clocks and RTT (3) | `deltaTime`, `frameId`, `RTTNode` | [Time and RTT fixture](../tests/browser/fixtures/shader-time-rtt-page.mjs) · [Package checks](../packages/materials/tests/shader-time-rtt.test.ts) |
 
 ## Reproduce
