@@ -191,3 +191,35 @@ it("lowers If, Switch, and Stack through shaderFn", () => {
   expect(Stack).toBeTypeOf("function");
   expect(If).toBeTypeOf("function");
 });
+
+it("covers proxy arity padding, if/else helpers, and validation branches", () => {
+  const b = screen();
+  expect(shaderGetConstNodeType(shaderNodeObject(b, true), b)).toBe("float");
+  expect(() => shaderGetConstNodeType(shaderNodeObject(b, 1))).toThrow(/builder/);
+  const padded = shaderNodeProxy(
+    b,
+    (_builder, value) => _builder.expression(value).abs(),
+    { minParams: 2, maxParams: 2 },
+  ).setParameterLength(2)(1);
+  expect(b.typeOf(padded)).toBe("float");
+  const clipped = shaderNodeProxy(b, (_builder, value) =>
+    _builder.expression(value).negate(),
+  )
+    .setParameterLength(1, 1)(1, 2, 3);
+  expect(b.typeOf(clipped)).toBe("float");
+  expect(() =>
+    shaderAddMethodChaining("badArity", null as unknown as () => ShaderExpression),
+  ).toThrow(/function/);
+  shaderAddMethodChaining("dupChain", (node) => node.add(1));
+  shaderAddMethodChaining("dupChain", (node) => node.add(2));
+  const merged = shaderFn(b, (stack) => {
+    const branch = stack.ifBranch(b.uniform("flag", "float"), () => {});
+    branch.elseBranch(() => {});
+    return branch.mergeChoose([1, 0, 0], [0, 0, 1]);
+  });
+  b.output.color = b.vec4(merged, 1);
+  const stack = new ShaderTslStack(b);
+  shaderSetCurrentStack(stack);
+  shaderSetCurrentStack(stack);
+  shaderSetCurrentStack(null);
+});
