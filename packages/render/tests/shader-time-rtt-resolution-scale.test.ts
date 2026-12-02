@@ -1,5 +1,5 @@
 import { ShaderGraphBuilder } from "@fourjs/materials";
-import { RTTNode } from "three/tsl";
+import RTTNode from "three/src/nodes/utils/RTTNode.js";
 import { expect, it, vi } from "vitest";
 import { ShaderRenderTexture, RenderTarget } from "../src/index.js";
 

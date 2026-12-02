@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
-import { RTTNode, vec4 } from "three/tsl";
+import RTTNode from "three/src/nodes/utils/RTTNode.js";
+import { vec4 } from "three/tsl";
 import {
   SHADER_DELTA_TIME_UNIFORM,
   SHADER_FRAME_ID_UNIFORM,
