@@ -21,7 +21,9 @@ specification; until then, entries are grouped by date under **Unreleased**.
   an `rgba16float` fourJS texture.
 - Dual-backend browser comparisons for the twelve BSDF `three/tsl` exports plus
   `BRDF_GGX`'s anisotropic branch, each checked against an independent CPU
-  oracle. The documented lower bound rises to **730 of 819** (526 + 204).
+  oracle (four half-units of the channel; eight of the row peak on the `dFdx`
+  roughness rows). The documented lower bound rises to **730 of 819** (526 +
+  204).
   [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1381)
 
 ### 2026-12-02 — TSL loop, event, debug, sampling and rotation parity (#1393)

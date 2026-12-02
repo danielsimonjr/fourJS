@@ -67,8 +67,8 @@ function peak(pixels: readonly (readonly number[])[]): number {
  * 2. it reaches away from the transparent-black clear on **each** side, so
  *    neither framebuffer was empty;
  * 3. fourJS and r187 land on exactly the same binary16 texel, and both agree
- *    with the independent CPU computation to within a few units of the row's
- *    own peak magnitude.
+ *    with the independent CPU computation to within four half-units of that
+ *    channel (eight half-units of the row peak on the `dFdx` roughness rows).
  *
  * The CPU oracle is a separate `.mjs` file with no renderer import: replacing it
  * with a readback would make check 3 pass by construction.
@@ -112,13 +112,23 @@ export function registerBsdfGgxTest(): void {
         1e-4,
       );
 
-      const tolerance = halfUnit(peak(row.expected)) * 8;
+      // Screen derivatives (`dFdx`/`dFdy`) are not bit-stable across backends,
+      // so geometry-roughness rows keep eight half-units of the row peak. Every
+      // other row uses four half-units of that channel's own magnitude — eight
+      // units of the *peak* would let a dark fragment hide a swapped argument.
+      const derivativeRow =
+        row.op === "getGeometryRoughness" || row.op === "getRoughness";
+      const peakTolerance = halfUnit(peak(row.expected)) * 8;
       for (let index = 0; index < count; index++) {
         const actual = row.pixels[index] ?? [],
           reference = row.reference[index] ?? [],
           expected = row.expected[index] ?? [];
         const label = `${row.op} pixel ${String(index)}`;
         for (let c = 0; c < 4; c++) {
+          const magnitude = Math.abs(expected[c] ?? 0);
+          const tolerance = derivativeRow
+            ? peakTolerance
+            : halfUnit(magnitude || 1) * 4;
           expect(
             Math.abs((actual[c] ?? 0) - (expected[c] ?? 0)),
             `${label} channel ${String(c)} vs CPU`,

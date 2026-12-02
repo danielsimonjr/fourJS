@@ -182,6 +182,17 @@ it("switches to the anisotropic branch only when anisotropy is supplied", () => 
   expect(ops(build(true)).filter((op) => op === "unary:length")).toHaveLength(
     2,
   );
+  // r187 still floors perceptual roughness at 0.045 before squaring, then
+  // clamps `alphaT` up to that `alpha` — the floor is not an isotropic-only
+  // term.
+  expect(
+    build(true).nodes.some(
+      (node) =>
+        node.kind === "constant" &&
+        node.type === "float" &&
+        node.value[0] === 0.045,
+    ),
+  ).toBe(true);
 });
 
 it("keeps getGeometryRoughness at zero without a normal stream", () => {
