@@ -8,6 +8,12 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-02 — TSL parity ledger refresh
+
+- Recomputed the public `three/tsl` behavioral lower bound to **609 of 819** after
+  crediting 18 MaterialX procedural noise exports (#1367) and working-space
+  `luminance` / `workingLuminanceCoefficients` (#1371). [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1371) · [Parity status](docs/R187-PARITY-STATUS.md#public-shader-entry-point)
+
 ### 2026-12-02 — Remaining r187 parity sprint queue
 
 - Recorded the in-scope three.js r187 packets, exclusive fixtures, and four-builder
