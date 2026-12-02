@@ -32,6 +32,21 @@ export {
   shaderBlurredTexture,
 } from "./shader-texture-accessors.js";
 export {
+  shaderBrdfGgx,
+  shaderBrdfLambert,
+  shaderBrdfSheen,
+  shaderDFGLUT,
+  shaderDGGX,
+  shaderDGGXAnisotropic,
+  shaderFSchlick,
+  shaderGetGeometryRoughness,
+  shaderGetRoughness,
+  shaderSchlickToF0,
+  shaderVGGXSmithCorrelated,
+  shaderVGGXSmithCorrelatedAnisotropic,
+  type ShaderBrdfGgxInputs,
+} from "./shader-bsdf.js";
+export {
   SHADER_VIEWPORT_COLOR_SAMPLER,
   SHADER_VIEWPORT_DEPTH_SAMPLER,
   SHADER_VIEWPORT_SHARED_SAMPLER,
