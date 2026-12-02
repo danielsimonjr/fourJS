@@ -25,6 +25,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
   #1395b. The documented `three/tsl` behavioral lower bound is **751 of 819**
   (526 inventory + 225 outside).
   [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1395a)
+- Review (#1442): `float(vecN)` takes the first component (GLSL), `f32(vecN)`
+  is refused; duplicate names across includes and type-spelling declaration
+  names are compile errors; include cycles are a named refusal; the browser
+  probe adds an `expression` row for the seventh credited export.
 
 ### 2026-12-02 — Structural storage element node parity (#1392b)
 

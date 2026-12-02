@@ -395,6 +395,11 @@ class SnippetParser {
     if (this.#isName("fn")) {
       this.#index += 1;
       name = this.#expectName();
+      if (this.#types[name] !== undefined)
+        refuse(
+          at,
+          `declaration name ${JSON.stringify(name)} is a type spelling`,
+        );
       this.#expectOperator("(");
       while (!this.#isOperator(")")) {
         const inputName = this.#expectName();
@@ -410,6 +415,11 @@ class SnippetParser {
       this.#skipPrecision();
       returnType = this.#parseType();
       name = this.#expectName();
+      if (this.#types[name] !== undefined)
+        refuse(
+          at,
+          `declaration name ${JSON.stringify(name)} is a type spelling`,
+        );
       this.#expectOperator("(");
       while (!this.#isOperator(")")) {
         if (this.#isName("in")) this.#index += 1;
@@ -625,6 +635,13 @@ class SnippetParser {
     if (constructor !== undefined) {
       if (constructor === "float" && args.length !== 1)
         refuse(at, "float() takes one argument");
+      if (
+        constructor === "float" &&
+        args.length === 1 &&
+        name === "f32" &&
+        types[0] !== "float"
+      )
+        refuse(at, "f32() does not convert from a vector");
       return {
         type: constructor,
         ast: { kind: "constructor", type: constructor, args },
@@ -657,7 +674,12 @@ function buildConstructor(
 ): ShaderExpression {
   const width = SHADER_VALUE_COMPONENTS[type];
   const only = args[0];
-  if (width === 1) return only;
+  if (width === 1) {
+    const sourceWidth = SHADER_VALUE_COMPONENTS[builder.typeOf(only)];
+    if (sourceWidth === 1) return only;
+    // GLSL float(vecN) is the first component (same as .x / .r).
+    return only.swizzle("x");
+  }
   if (args.length === 1) {
     const sourceWidth = SHADER_VALUE_COMPONENTS[builder.typeOf(only)];
     if (sourceWidth === width) return only;
@@ -871,20 +893,43 @@ export class ShaderCodeNode {
    * override, and an empty include set means a call into it cannot resolve.
    */
   declarations(): ReadonlyMap<string, ShaderSnippetFunction> {
+    return this.#resolveDeclarations(new Set());
+  }
+
+  /** Resolves declarations while detecting include cycles and duplicate names. */
+  #resolveDeclarations(
+    visiting: Set<ShaderCodeNode>,
+  ): ReadonlyMap<string, ShaderSnippetFunction> {
     if (this.#declarations !== null) return this.#declarations;
-    const inherited = new Map<string, ShaderSnippetFunction>();
-    for (const include of this.includes)
-      for (const [name, declaration] of include.declarations())
-        inherited.set(name, declaration);
-    const own = new SnippetParser(
-      tokenize(this.source),
-      this.language === "wgsl" ? WGSL_TYPES : GLSL_TYPES,
-      inherited,
-    ).parseModule();
-    const merged = new Map(inherited);
-    for (const [name, declaration] of own) merged.set(name, declaration);
-    this.#declarations = merged;
-    return merged;
+    if (visiting.has(this))
+      throw new RangeError(
+        "shaderCodeNode: include cycle is outside this subset (§60).",
+      );
+    visiting.add(this);
+    try {
+      const inherited = new Map<string, ShaderSnippetFunction>();
+      for (const include of this.includes)
+        for (const [name, declaration] of include.#resolveDeclarations(
+          visiting,
+        )) {
+          if (inherited.has(name))
+            throw new RangeError(
+              `shaderCodeNode: duplicate declaration ${JSON.stringify(name)} from includes (§60).`,
+            );
+          inherited.set(name, declaration);
+        }
+      const own = new SnippetParser(
+        tokenize(this.source),
+        this.language === "wgsl" ? WGSL_TYPES : GLSL_TYPES,
+        inherited,
+      ).parseModule();
+      const merged = new Map(inherited);
+      for (const [name, declaration] of own) merged.set(name, declaration);
+      this.#declarations = merged;
+      return merged;
+    } finally {
+      visiting.delete(this);
+    }
   }
 }
 

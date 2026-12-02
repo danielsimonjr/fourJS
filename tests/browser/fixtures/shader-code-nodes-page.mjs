@@ -110,6 +110,22 @@ const caseRows = [
     },
   },
   {
+    name: "expression",
+    variesByColumn: true,
+    expected: (_input, column) =>
+      expectedExpression(EXPRESSION_TRIPLES[column]),
+    native: (b, language, column) =>
+      shaderExpressionNode(
+        b,
+        expressionSnippet(language, EXPRESSION_TRIPLES[column]),
+        "vec4",
+      ),
+    reference: (language, column) => {
+      const [r, g, blue] = EXPRESSION_TRIPLES[column];
+      return expression(expressionSnippet(language, [r, g, blue]), "vec4");
+    },
+  },
+  {
     name: "FunctionNode",
     expected: (input) => expectedFade(input.value),
     native: (b, language, _column, input) => {

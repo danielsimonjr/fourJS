@@ -929,6 +929,14 @@ describe("challenger: numeric semantics of the compiled subset", () => {
   it("refuses a declaration named after a type spelling", () => {
     expect(() =>
       shaderCodeNode("float float(float x) { return x + 1.0; }", [], "glsl"),
-    ).toThrow();
+    ).toThrow(/type spelling/);
+  });
+
+  it("refuses a cyclic include graph with a named error", () => {
+    const a = shaderCodeNode("float f(float x) { return x; }", [], "glsl");
+    const b = shaderCodeNode("float g(float x) { return x; }", [], "glsl");
+    a.setIncludes([b]);
+    b.setIncludes([a]);
+    expect(() => a.declarations()).toThrow(/include cycle/);
   });
 });

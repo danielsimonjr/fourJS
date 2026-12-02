@@ -18,6 +18,7 @@ export interface CodeNodeRow {
 /** The r187 names this probe credits, one per row. */
 const NAMES = [
   "ExpressionNode",
+  "expression",
   "FunctionNode",
   "call",
   "FunctionCallNode",
