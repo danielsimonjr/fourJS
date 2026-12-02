@@ -1048,6 +1048,26 @@ test("class-method evidence permits prose within the audited command and syntax 
     assert.deepEqual(route(edited), []);
   }
 });
+test("documentation truth and prose routes guard the machine-readable TSL parity score", () => {
+  const prose = work.jobs.scope.steps.find((step) =>
+    step.name?.startsWith("Verify ledger formatting"),
+  );
+  const truth = work.jobs.checks.steps.find(
+    (step) => step.name === "Check documentation truth",
+  );
+  assert.ok(prose?.run?.includes("node tools/check-parity-score.mjs"));
+  assert.ok(truth?.run?.includes("node tools/check-parity-score.mjs"));
+  assert.ok(truth?.run?.includes("tools/check-parity-score.test.mjs"));
+  assert.deepEqual(
+    truth?.env?.BASE_SHA,
+    "${{ github.event.pull_request.base.sha }}",
+  );
+  assert.equal(
+    prose?.env?.PARITY_SCORE_BASE_SHA,
+    "${{ github.event.pull_request.base.sha }}",
+  );
+});
+
 test("only regular edits to existing prose ledgers can skip runtime checks", async () => {
   const { proseLedgerPaths } = await import("./ci/parity-ledgers.mjs");
   const path = "docs/R187-PARITY-STATUS.md";

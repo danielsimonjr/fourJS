@@ -1,4 +1,5 @@
 // Inventory the four documented r187 scopes and locate named TSL imports in a Git revision.
+// Behavioral credit totals: node tools/check-parity-score.mjs --write (from docs/parity-score.json).
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";

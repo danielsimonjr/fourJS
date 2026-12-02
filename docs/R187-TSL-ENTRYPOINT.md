@@ -96,6 +96,7 @@ After `bun install --frozen-lockfile`, run the audit from the repository. The de
 ```sh
 node tools/docs/three-tsl-inventory.mjs
 node tools/docs/three-tsl-inventory.mjs --ref 3d4f60d1 --json > tsl-audit.json
+node tools/check-parity-score.mjs
 ```
 
-The fixture scan follows named imports, static namespace properties and directly awaited literal imports from `three/tsl` in `tests/` and `packages/*/tests/`. Names used through other entry points, runtime-selected keys, and fluent chain syntax need separate inspection.
+The fixture scan follows named imports, static namespace properties and directly awaited literal imports from `three/tsl` in `tests/` and `packages/*/tests/`. Names used through other entry points, runtime-selected keys, and fluent chain syntax need separate inspection. The committed [parity score ledger](parity-score.json) lists every credited export with its evidence path.

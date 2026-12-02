@@ -1,0 +1,186 @@
+// Regression tests for the three/tsl parity score guard.
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+
+import { loadBaselineCommit } from "./check-parity-score.mjs";
+import {
+  buildParityScoreDocument,
+  checkCurrentProseBound,
+  compareParityScoreBaseline,
+  validateParityScoreDocument,
+} from "./docs/parity-score-ledger.mjs";
+
+const root = new URL("..", import.meta.url).pathname;
+
+test("the committed parity score matches ledger regeneration", () => {
+  const result = spawnSync(
+    "node",
+    ["tools/check-parity-score.mjs", "--verify"],
+    { cwd: root, encoding: "utf8" },
+  );
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+});
+
+test("validate rejects a missing evidence file", () => {
+  const doc = buildParityScoreDocument();
+  const [first] = Object.keys(doc.credited);
+  doc.credited[first] = {
+    ...doc.credited[first],
+    evidence: "missing/fixture.ts",
+  };
+  const { errors } = validateParityScoreDocument(doc);
+  assert.ok(errors.some((e) => e.includes("Missing evidence file")));
+});
+
+test("baseline comparison rejects credit removal", () => {
+  const doc = buildParityScoreDocument();
+  const baseline = structuredClone(doc);
+  const [victim] = Object.keys(doc.credited);
+  const source = baseline.credited[victim].source;
+  delete doc.credited[victim];
+  doc.creditedLowerBound -= 1;
+  if (source === "outside") doc.outsideBehavioralCredit -= 1;
+  else doc.inventoryCredit -= 1;
+  const errors = compareParityScoreBaseline(doc, baseline);
+  assert.ok(errors.some((e) => e.includes("Removed credited name")));
+  assert.ok(errors.some((e) => e.includes("regressed")));
+});
+
+test("baseline comparison allows strictly increased credit", () => {
+  const doc = buildParityScoreDocument();
+  const baseline = structuredClone(doc);
+  doc.credited["__synthetic_future__"] = {
+    evidence: "docs/R187-TSL-ENTRYPOINT.md",
+    source: "outside",
+  };
+  doc.creditedLowerBound += 1;
+  doc.outsideBehavioralCredit += 1;
+  const errors = compareParityScoreBaseline(doc, baseline);
+  assert.deepEqual(errors, []);
+});
+
+test("committed ledger matches the #1400 figure and stays above that floor", () => {
+  const doc = JSON.parse(
+    readFileSync(join(root, "docs/parity-score.json"), "utf8"),
+  );
+  assert.equal(doc.totalPublicBindings, 819);
+  assert.equal(doc.inventoryCredit, 526);
+  assert.equal(doc.outsideBehavioralCredit, 83);
+  assert.equal(doc.creditedLowerBound, 609);
+  assert.equal(Object.keys(doc.credited).length, 609);
+  for (const [name, row] of Object.entries(doc.credited)) {
+    assert.equal(typeof row.evidence, "string", name);
+    assert.ok(
+      existsSync(join(root, row.evidence)),
+      `${name} evidence missing: ${row.evidence}`,
+    );
+  }
+});
+
+test("prose accepts a raised lower bound and rejects a lowered one", () => {
+  const dir = mkdtempSync(join(tmpdir(), "parity-score-"));
+  try {
+    const docs = join(dir, "docs");
+    mkdirSync(docs, { recursive: true });
+    writeFileSync(join(docs, "evidence.md"), "evidence\n", "utf8");
+    const writeProse = (bound) => {
+      writeFileSync(
+        join(docs, "R187-PARITY-STATUS.md"),
+        `**${bound} of 819 public TSL bindings**\n`,
+        "utf8",
+      );
+      writeFileSync(
+        join(docs, "R187-TSL-ENTRYPOINT.md"),
+        `documented lower bound is **${bound} of 819**\n`,
+        "utf8",
+      );
+    };
+    writeProse(610);
+    assert.deepEqual(checkCurrentProseBound(610, dir), []);
+    writeProse(608);
+    const lowered = checkCurrentProseBound(610, dir);
+    assert.equal(lowered.length, 2);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("CLI exits non-zero when a baseline name is missing and zero when credit rises", () => {
+  const committed = JSON.parse(
+    readFileSync(join(root, "docs/parity-score.json"), "utf8"),
+  );
+  const higher = structuredClone(committed);
+  higher.credited.__synthetic_future__ = {
+    evidence: "docs/R187-TSL-ENTRYPOINT.md",
+    source: "outside",
+  };
+  higher.creditedLowerBound += 1;
+  higher.outsideBehavioralCredit += 1;
+  const dir = mkdtempSync(join(tmpdir(), "parity-score-cli-"));
+  const dropped = join(dir, "dropped.json");
+  const subset = join(dir, "subset.json");
+  writeFileSync(dropped, JSON.stringify(higher));
+  const reduced = structuredClone(committed);
+  const [victim] = Object.keys(reduced.credited);
+  const source = reduced.credited[victim].source;
+  delete reduced.credited[victim];
+  reduced.creditedLowerBound -= 1;
+  if (source === "outside") reduced.outsideBehavioralCredit -= 1;
+  else reduced.inventoryCredit -= 1;
+  writeFileSync(subset, JSON.stringify(reduced));
+  try {
+    const removed = spawnSync(
+      "node",
+      ["tools/check-parity-score.mjs", "--baseline-file", dropped],
+      { cwd: root, encoding: "utf8" },
+    );
+    assert.equal(removed.status, 1, removed.stderr || removed.stdout);
+    assert.match(removed.stderr, /Removed credited name: __synthetic_future__/);
+    assert.match(removed.stderr, /regressed/);
+
+    const raised = spawnSync(
+      "node",
+      ["tools/check-parity-score.mjs", "--baseline-file", subset],
+      { cwd: root, encoding: "utf8" },
+    );
+    assert.equal(raised.status, 0, raised.stderr || raised.stdout);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a baseline SHA that is not a commit fails closed", () => {
+  const missing = "0123456789abcdef0123456789abcdef01234567";
+  const loaded = loadBaselineCommit(missing);
+  assert.equal(loaded.doc, null);
+  assert.ok(loaded.errors.some((e) => e.includes("not available")));
+});
+
+test("CI workflows invoke the parity score check", () => {
+  const work = readFileSync(
+    join(root, ".github/workflows/ci-work.yml"),
+    "utf8",
+  );
+  assert.match(work, /node tools\/check-parity-score\.mjs/);
+  const proseBlock = work.slice(
+    work.indexOf("Verify ledger formatting"),
+    work.indexOf("checks:"),
+  );
+  assert.match(proseBlock, /check-parity-score/);
+  const fullBlock = work.slice(
+    work.indexOf("Check documentation truth"),
+    work.indexOf("Check compatibility tables"),
+  );
+  assert.match(fullBlock, /check-parity-score/);
+});
