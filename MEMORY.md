@@ -10,6 +10,14 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-02 — After merging `origin/main` `faf907db` (#1436 / #1381, **737 of 819**) into #1392b, the documented `three/tsl` behavioral lower bound is **738 of 819**: **526** inventory names plus **212** outside names (211 through #1381 plus `StorageArrayElementNode`). The storage class does not overlap the twelve BSDF names. WebGL2 still asserts graph refusal rather than pixels. Supersedes the 737-of-819, 726-of-819 and 725-of-819 entries below.
+
+- 2026-12-02 — After merging #1430 (`09e553bbe`, **738 of 819**) into #1376
+  part 1, the documented `three/tsl` behavioral lower bound is **742 of 819**:
+  **526** inventory names plus **216** outside names. Four pass constructors
+  do not overlap `StorageArrayElementNode`. Supersedes the 738-of-819 standing
+  fact above.
+
 - 2026-12-02 — After merging `origin/main` `c5751e9c` (#1429 / #1392a, **725 of 819**) into #1436, the documented `three/tsl` behavioral lower bound is **737 of 819**: **526** inventory names plus **211** outside names (199 on main plus twelve BSDF helpers). The twelve BSDF names do not overlap the seven structural classes. `getParallaxCorrectNormal` is not counted again. Supersedes the 730-of-819 and 725-of-819 entries below.
 
 - 2026-12-02 — After merging #1436 (`faf907db1`, **737 of 819**) into #1376
@@ -18,16 +26,25 @@ readable; never delete the pointer itself.
   do not overlap the twelve BSDF helpers. Supersedes the 737-of-819 standing
   fact above.
 
-- 2026-12-02 — After merging that pass branch into #1376 part 2, the documented
-  `three/tsl` behavioral lower bound is **743 of 819**: **526** inventory names
-  plus **217** outside names (six pass and toon-outline names on top of 211
-  through #1381). Supersedes the 741-of-819 standing fact above.
+- 2026-12-02 — After merging #1376 part 1 (**742 of 819**) into #1376 part 2,
+  the documented `three/tsl` behavioral lower bound is **744 of 819**: **526**
+  inventory names plus **218** outside names (six pass and toon-outline names
+  on top of 212 through #1392b). Supersedes the 742-of-819 standing fact
+  above.
 
 - 2026-12-02 — r187 `FlipNode.generate` walks xyzw and advances through the
   requested `components` string only when the next letter matches that lane.
   `FlipNode(vec3(0.2, 0.4, 0.6), "zx")` is `(0.2, 0.4, 0.4)`, not a swizzle and
   not `1-x` on both x and z. `shaderFlipNode` matches that walk. The plan's
   `"zyx"` CPU example was a swizzle and is not r187's formula.
+
+- 2026-12-02 — After merging #1429 (725 of 819) into #1392b, the documented
+  `three/tsl` behavioral lower bound is **726 of 819**: **526** inventory names
+  plus **200** outside names (199 through #1392a plus `StorageArrayElementNode`).
+  `StorageArrayElementNode` is compared on WebGPU only; WebGL2 refuses the
+  storage graph (§61 skips the draw) and r187's WebGL fallback interpolates the
+  attribute instead of indexing it, so the WebGL2 project asserts that refusal.
+  Supersedes the 725-of-819, 718-of-819, 717-of-819 and 710-of-819 entries below.
 
 - 2026-12-02 — After merging #1435 (`80596acbc`, **718 of 819**) into #1392a, the
   documented `three/tsl` behavioral lower bound is **725 of 819**: **526**
@@ -5266,4 +5283,5 @@ magnitude-preserving direction transforms for ray picking.
 - 2026-12-02 — #1381 credited twelve `nodes/functions` BSDF bindings via `shader-bsdf-ggx-page.mjs`. `getParallaxCorrectNormal` stays credited on the environment-sampling comparison and is not counted again. `BRDF_GGX` runs twice (isotropic and `USE_ANISOTROPY`) because that branch is the only call into the two anisotropic helpers. r187's `getGeometryRoughness`/`getRoughness` read `normalViewGeometry` and the property nodes; the fourJS ports take those as operands, so a graph can bind them. r187's DFG table now lives in `@fourjs/render` as `GGX_DFG_LUT_HALVES` with `ggxDfgLutBytes()`, proven word-for-word against `DFGLUTData`.
 - 2026-12-02 — #1381 CPU vs GPU tolerance is four half-units of each channel's own magnitude, not eight units of the row peak. `getGeometryRoughness` / `getRoughness` keep eight units of the row peak because they read `dFdx`/`dFdy`. fourJS vs r187 stays an exact binary16 match. r187 `BRDF_GGX.js` applies `roughness.max(0.045).pow2()` before both the isotropic and `USE_ANISOTROPY` branches.
 
-- 2026-12-02 — The documented `three/tsl` behavioral lower bound is **743 of 819** after merging #1436 (`faf907db1`, 737 of 819) into #1376: **526** inventory names plus **217** outside names. Supersedes the 741-of-819, 737-of-819, 731-of-819, 729-of-819, 725-of-819, 722-of-819 and 718-of-819 entries.
+- 2026-12-02 — The documented `three/tsl` behavioral lower bound is **742 of 819** after merging #1430 (`09e553bbe`, 738 of 819) into #1376 part 1: **526** inventory names plus **216** outside names. Supersedes the 741-of-819, 738-of-819, 737-of-819, 729-of-819, 725-of-819, 722-of-819 and 718-of-819 entries.
+- 2026-12-02 — The documented `three/tsl` behavioral lower bound is **744 of 819** after merging #1376 part 1 (`e6d905d80`, 742 of 819) into part 2: **526** inventory names plus **218** outside names. Supersedes the 743-of-819, 742-of-819, 738-of-819, 737-of-819, 725-of-819, 722-of-819 and 718-of-819 entries.

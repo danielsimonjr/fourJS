@@ -13,7 +13,7 @@ of a transformed direction, so retain the fourJS transform contract.
 
 The remaining in-scope work is queued in [docs/plans/THREEJS-PARITY-PLAN.md](docs/plans/THREEJS-PARITY-PLAN.md)
 and tracked on [#1373](https://github.com/danielsimonjr/fourJS/issues/1373).
-TSL parity packets should keep `docs/parity-score.json` in sync via `node tools/check-parity-score.mjs --write` after crediting new bindings (ledger at **743 of 819** after #1381 and #1376; CI guard #1401). [#1414](https://github.com/danielsimonjr/fourJS/issues/1414)
+TSL parity packets should keep `docs/parity-score.json` in sync via `node tools/check-parity-score.mjs --write` after crediting new bindings (ledger at **744 of 819** after #1392b and #1376; CI guard #1401). [#1414](https://github.com/danielsimonjr/fourJS/issues/1414)
 and [#1415](https://github.com/danielsimonjr/fourJS/issues/1415) stay out of the sprint.
 
 ### 2026-12-01 progress and remaining work
@@ -26,7 +26,7 @@ The six public NodeUtils helpers have direct comparisons for input types, hashin
 - [x] Compare viewport depth and linear-depth conversions with r187 (#1374). [Viewport depth fixture](tests/browser/fixtures/shader-viewport-depth-page.mjs) · [Guide](docs/guides/shader-display-colors.md#viewport-depth-conversions)
 - [x] Compare viewport color, depth and shared texture nodes with r187 (#1375). [Viewport texture fixture](tests/browser/fixtures/shader-viewport-textures-page.mjs) · [Guide](docs/guides/shader-display-colors.md#viewport-texture-sampling)
 - [x] Compare bump, normal and front-facing display helpers with r187 (#1377). [Bump and normal fixture](tests/browser/fixtures/shader-bump-normal-page.mjs) · [Guide](docs/guides/shader-display-colors.md)
-- [ ] Compare the structural utility node classes with r187 (#1392); #1392a credits the seven CPU-comparable classes, #1392b adds the WebGPU `StorageArrayElementNode` readback and closes the issue. [Structural fixture](tests/browser/fixtures/shader-structural-page.mjs) · [Package checks](packages/materials/tests/shader-structural.test.mjs)
+- [x] Compare the structural utility node classes with r187 (#1392). [Structural fixture](tests/browser/fixtures/shader-structural-page.mjs) · [Package checks](packages/materials/tests/shader-structural.test.mjs)
 - [x] Compare loop, overloading, event, debug, sampling, rotation, mip-level and matcap utility nodes with r187 (#1393). [Loop and utility fixture](tests/browser/fixtures/shader-loop-utils-page.mjs) · [Package checks](packages/materials/tests/shader-loop-utils.test.mjs)
 - [x] Compare the TSL pass and toon outline constructors with r187 (#1376). [Pass-node fixture](tests/browser/fixtures/shader-pass-node-page.mjs) · [Guide](docs/guides/shader-display-colors.md#scene-render-passes)
 - [x] Compare the twelve BSDF GGX helpers for physical materials with r187 (#1381). [BSDF fixture](tests/browser/fixtures/shader-bsdf-ggx-page.mjs) · [CPU oracle](tests/browser/fixtures/shader-bsdf-ggx-expected.mjs) · [Guide](docs/guides/shader-display-colors.md#bsdf-helpers-for-physical-materials)

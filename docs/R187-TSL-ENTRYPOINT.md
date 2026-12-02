@@ -1,6 +1,6 @@
 # Three.js r187 public TSL inventory
 
-The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **743 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
+The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **744 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
 
 | Existing inventory                                             | All names | Names on `three/tsl` |
 | -------------------------------------------------------------- | --------: | -------------------: |
@@ -173,6 +173,14 @@ The seven CPU-comparable `nodes/utils` structural class bindings below were uncr
 | -------------------------------------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | #1392a TSL structural node classes (7) | `ArrayElementNode`, `ConvertNode`, `FlipNode`, `JoinNode`, `MemberNode`, `SetNode`, `SplitNode` | [Structural fixture](../tests/browser/fixtures/shader-structural-page.mjs) · [Structural package checks](../packages/materials/tests/shader-structural.test.mjs) |
 
+## Named comparisons through #1392b
+
+`StorageArrayElementNode` was uncredited after #1392a. It does not overlap the 211 outside names through #1381, so it raises outside-inventory credit to **212** and the documented lower bound to **738 of 819** (526 inventory + 212 outside). The three-way readback runs on WebGPU over a read-only `StorageBufferAttribute`. WebGL2 refuses that name — the fourJS backend skips the storage graph (§61) and r187's WebGL fallback interpolates the attribute instead of indexing it, so the WebGL2 project asserts that refusal rather than comparing pixels.
+
+| Group                                     | Newly counted bindings    | Evidence                                                                                                                                                         |
+| ----------------------------------------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| #1392b TSL storage element node class (1) | `StorageArrayElementNode` | [Structural fixture](../tests/browser/fixtures/shader-structural-page.mjs) · [Structural package checks](../packages/materials/tests/shader-structural.test.mjs) |
+
 ## Named comparisons through #1393
 
 The eight `nodes/utils` loop, overloading, event, debug, sampling, rotation and
@@ -198,7 +206,7 @@ phases `none`. r187 `EventNode.setup` pipeline-callback registration
 
 ## Named comparisons through #1376
 
-The six `nodes/display` pass names below were uncredited. They do not overlap the 211 outside names through #1381, so they raise outside-inventory credit to **217** and the documented lower bound to **743 of 819** (526 inventory + 217 outside). The color rows render a two-quad scene into each pass and compare all four channels per texel against r187 at an 8×8 target on WebGL2 and WebGPU, with an independent palette check on the native readback; the depth row compares the r187 `depthPass` linear-depth output texel by texel and requires every texel to equal the closed-form view-Z composition for one of the two subject depths or the cleared background; the two toon rows require nonempty interior, silhouette-ink and clear regions whose texel counts agree between fourJS and r187 within 12% (floor 48), a leftover (anti-aliased) band under a quarter of the frame, a center texel that matches the authored base colour on both engines, and a thicker factory thickness that paints more ink than the thinner constructor row.
+The six `nodes/display` pass names below were uncredited. They do not overlap the 212 outside names through #1392b, so they raise outside-inventory credit to **218** and the documented lower bound to **744 of 819** (526 inventory + 218 outside). The color rows render a two-quad scene into each pass and compare all four channels per texel against r187 at an 8×8 target on WebGL2 and WebGPU, with an independent palette check on the native readback; the depth row compares the r187 `depthPass` linear-depth output texel by texel and requires every texel to equal the closed-form view-Z composition for one of the two subject depths or the cleared background; the two toon rows require nonempty interior, silhouette-ink and clear regions whose texel counts agree between fourJS and r187 within 12% (floor 48), a leftover (anti-aliased) band under a quarter of the frame, a center texel that matches the authored base colour on both engines, and a thicker factory thickness that paints more ink than the thinner constructor row.
 
 | Group                            | Newly counted bindings                                                                   | Evidence                                                                                                                                             |
 | -------------------------------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |

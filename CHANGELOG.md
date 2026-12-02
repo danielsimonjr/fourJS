@@ -8,6 +8,17 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-02 — Structural storage element node parity (#1392b)
+
+- Added `@fourjs/materials` `shaderStorageElementNode` and a WebGPU three-way
+  readback for r187 `StorageArrayElementNode` over a read-only storage buffer.
+  WebGL2 refuses the storage graph (§61 skips the draw); the fixture primes a
+  sentinel and asserts that refusal plus r187's non-storage WebGL fallback.
+  After merging `faf907db` (#1381 / #1436), the documented `three/tsl`
+  behavioral lower bound is **738 of 819** (526 inventory + 212 outside).
+  Closes #1392.
+  [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1392b)
+
 ### 2026-12-02 — BSDF GGX family TSL parity (#1381)
 
 - Added `shaderBrdfGgx`, `shaderBrdfLambert`, `shaderBrdfSheen`, `shaderDGGX`,
@@ -63,8 +74,8 @@ specification; until then, entries are grouped by date under **Unreleased**.
   outputs with r187 in `shader-pass-node-page.mjs`. Toon rows require region
   counts that agree between engines within 12%, a nonempty ink region, leftover
   anti-alias texels under a quarter of the frame, and more ink at thickness 0.1
-  than at 0.05. The documented `three/tsl` behavioral lower bound is **743 of
-  819** (526 inventory + 217 outside). [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1376)
+  than at 0.05. The documented `three/tsl` behavioral lower bound is **744 of
+  819** (526 inventory + 218 outside). [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1376)
 
 ### 2026-12-02 — TSL control flow and node authoring parity (#1391)
 
