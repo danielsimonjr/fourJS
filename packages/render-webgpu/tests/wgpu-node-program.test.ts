@@ -3088,3 +3088,52 @@ it("reuses the positional profile bind group until its photometric storage grows
   plugin.release(gpu.device!);
   map.dispose();
 });
+
+it("emits reachable procedural noise in displacement and screen passes", () => {
+  const displaced = {
+    domain: "surface",
+    nodes: [
+      { kind: "constant", type: "vec3", value: [1, 2, 3] },
+      {
+        kind: "materialXNoise",
+        field: "perlin",
+        channels: 3,
+        position: 0,
+        parameters: [],
+      },
+      { kind: "constant", type: "vec4", value: [1, 1, 1, 1] },
+    ],
+    positionOffset: 1,
+    color: 2,
+  } as const;
+  const screen = {
+    domain: "screen",
+    nodes: [
+      { kind: "attribute", name: "uv" },
+      {
+        kind: "materialXNoise",
+        field: "cell",
+        channels: 3,
+        position: 0,
+        parameters: [],
+      },
+      { kind: "constant", type: "float", value: [1] },
+      { kind: "compose", type: "vec4", parts: [1, 2] },
+      {
+        kind: "materialXNoise",
+        field: "perlin",
+        channels: 3,
+        position: 0,
+        parameters: [],
+      },
+    ],
+    color: 3,
+  } as const;
+  expect(emitShaderGraphWgsl(displaced).code).toContain(
+    "mxPerlin(n0, false, 3).xyz",
+  );
+  expect(emitShaderGraphWgsl(screen).code).toContain(
+    "mxCell3(vec3f(n0,0.0), true)",
+  );
+  expect(emitShaderGraphWgsl(screen).code).not.toContain("mxPerlin(");
+});

@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-01 — Procedural MaterialX noise in shader graphs
+
+- Added scalar and vector Perlin, cell, fractal and Worley fields, plus a selectable unified field for vertex and fragment shaders on WebGL2 and WebGPU.
+
 ### 2026-12-01 — MaterialX numeric operators, time and file color conversion
 
 - Compare and select scalar or vector values, extract named channels, adjust contrast and evaluate signed powers, angles and smooth thresholds. The loader preserves declared color widths and the defaults of boolean equality definitions. [MaterialX shader functions](docs/guides/materialx-shader-functions.md)

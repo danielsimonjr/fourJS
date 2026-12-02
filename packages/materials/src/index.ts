@@ -333,3 +333,11 @@ export {
   materialXConditional,
   materialXSeparate,
 } from "./materialx-numeric.js";
+
+export {
+  materialXPerlin,
+  materialXCell,
+  materialXFractal,
+  materialXWorley,
+  materialXUnifiedNoise,
+} from "./materialx-noise.js";

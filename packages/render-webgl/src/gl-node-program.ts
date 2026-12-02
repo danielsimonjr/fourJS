@@ -1,3 +1,4 @@
+import { materialXNoiseSource, materialXNoiseCall } from "@fourjs/render";
 import {
   isShaderComparison,
   isShaderIntegerType,
@@ -308,6 +309,8 @@ function nodeExpression(
       if (uniformBlock && node.type === "float") return `u_${node.name}.x`;
       if (uniformBlock && node.type === "vec3") return `u_${node.name}.xyz`;
       return uniformReadExpression(node.name, node.type);
+    case "materialXNoise":
+      return materialXNoiseCall(node, types, false);
     case "lightProfile":
       return `nodeLightProfile(int(n${node.slot}), n${node.position})`;
     case "lightShadow":
@@ -664,11 +667,17 @@ export function emitShaderGraphGlsl(
       (analysis.colorReachable[index] || analysis.offsetReachable[index]),
   );
   const textures = analysis.reflection.textures.map((record) => record.name);
+  const fragmentNoise = materialXNoiseSource(
+    graph,
+    false,
+    analysis.colorReachable,
+  );
   const fragmentHeader =
     "#version 300 es\nprecision highp float;\n" +
-    (analysis.nodeTypes.some(isShaderIntegerType)
+    (analysis.nodeTypes.some(isShaderIntegerType) || fragmentNoise !== ""
       ? "precision highp int;\n"
       : "") +
+    fragmentNoise +
     "\n";
 
   if (graph.domain === "screen") {
@@ -754,7 +763,9 @@ export function emitShaderGraphGlsl(
   const usesTangent = tangentFrame || declared.has("tangent");
   if (usesTangent) declared.add("worldTangent");
   if (tangentFrame) declared.add("normal");
-  let vertex = "#version 300 es\n";
+  let vertex =
+    "#version 300 es\n" +
+    materialXNoiseSource(graph, false, analysis.offsetReachable);
   for (const name of ATTRIBUTE_ORDER) {
     if (declared.has(name) && !(name === "uv" && declared.has("uv1"))) {
       vertex += `${ATTRIBUTE_DECLARATIONS[name]}\n`;

@@ -10,6 +10,8 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-01 — MaterialX fields share a fixed lookup3 lattice hash with the wood shader. The wide fractal regression uses the r187 WebGPU reference for both native renderers because the original RGBA WebGL shader can exhaust SwiftShader during compilation.
+
 - The repository is **fully implemented** (implementation plan complete 2026-08-02; this
   bullet said "scaffold only" until 2026-08-05 — it predated Phase 0): 24 packages build,
   test (~3,000 unit + suites + browser/visual), and lint, with ≥95% coverage gates. One
