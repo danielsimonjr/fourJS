@@ -8,6 +8,25 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-02 — Host-only `js` TSL parity, closing #1395 (#1395b)
+
+- Added `@fourjs/materials` `shaderJs` / `ShaderJsNode`, the host-only member of
+  the r187 `nodes/code` family: r187's `js(src, includes)` is
+  `code(src, includes, "js")`, and a `js` code node never compiles as a WebGL or
+  WebGPU fragment. The helper parses one closed arithmetic subset of the
+  JavaScript source — decimal literals, parameters, unary `+`/`-`, `+ - * /`,
+  parentheses, and calls to the named declarations its includes carry — and
+  evaluates it on the CPU. Control flow, assignment, member access and every
+  other JavaScript construct are refused rather than approximated; no source
+  text is ever handed to `eval`, `Function` or a backend (§60, §96).
+- The host-only package comparison builds the r187 node through the named
+  `three/tsl` import and the fourJS helper with the same source
+  `(x) => x + 0.25` and equivalent include lists, asserts the r187 node is a
+  `CodeNode` whose language is `js`, and evaluates the source at `0.5` against
+  the independent CPU value `0.75`, exactly. The documented `three/tsl`
+  behavioral lower bound is **752 of 819** (526 inventory + 226 outside).
+  [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1395b)
+
 ### 2026-12-02 — Code-node TSL parity, part 1 (#1395a)
 
 - Added `@fourjs/materials` `shaderCodeNode` / `ShaderCodeNode` (`code`),
