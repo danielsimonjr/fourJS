@@ -8,6 +8,22 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-02 — BSDF GGX family TSL parity (#1381)
+
+- Added `shaderBrdfGgx`, `shaderBrdfLambert`, `shaderBrdfSheen`, `shaderDGGX`,
+  `shaderDGGXAnisotropic`, `shaderFSchlick`, `shaderSchlickToF0`,
+  `shaderVGGXSmithCorrelated`, `shaderVGGXSmithCorrelatedAnisotropic`,
+  `shaderDFGLUT`, `shaderGetGeometryRoughness` and `shaderGetRoughness` to
+  `@fourjs/materials`, with both `BRDF_GGX` branches (selected by the optional
+  `anisotropy` input) and the punctual-light roughness floor.
+- `@fourjs/render` now exports `GGX_DFG_LUT_HALVES`, `GGX_DFG_LUT_SIZE` and
+  `ggxDfgLutBytes()`: r187's 16×16 RG16F DFG table, byte-for-byte, laid out for
+  an `rgba16float` fourJS texture.
+- Dual-backend browser comparisons for the twelve BSDF `three/tsl` exports plus
+  `BRDF_GGX`'s anisotropic branch, each checked against an independent CPU
+  oracle. The documented lower bound rises to **699 of 819**.
+  [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1381)
+
 ### 2026-12-02 — Parity score opening sentence
 
 - The TSL entry-point overview now states **687 of 819**. The parity-score

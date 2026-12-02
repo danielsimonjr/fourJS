@@ -820,7 +820,12 @@ export {
   registerLiveWood,
   type LiveWoodOptions,
 } from "./live-wood-material.js";
-export { GGX_ENERGY_WORDS } from "./ggx-energy.js";
+export {
+  GGX_ENERGY_WORDS,
+  GGX_DFG_LUT_HALVES,
+  GGX_DFG_LUT_SIZE,
+  ggxDfgLutBytes,
+} from "./ggx-energy.js";
 export { woodShaders } from "./wood-shader-registration.js";
 export {
   resolveFramebufferCopy,

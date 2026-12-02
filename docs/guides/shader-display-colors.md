@@ -93,3 +93,29 @@ The r187 `three/tsl` entry point exposes **77 names from 18 display files**. At 
 ## Blend modes and color adjustment
 
 Each r187 blend and grading helper in the table is exercised through `shader-mat2-page.ts` with one operation per draw. The probe renders four RGBA texels per pass. Both GPU backends compare those texels with the matching r187 TSL node and with the closed-form values in `shader-display-reference.ts`. Package tests lock the same formulas to explicit channel values. Native graph helpers live in `shader-blend.ts` and `shader-color-adjustment.ts`. Working-space luminance remains on the dedicated display-color fixture (#1371).
+
+## BSDF helpers for physical materials
+
+The twelve `nodes/functions` BSDF helpers below are what r187's physical lighting model evaluates per light. Rather than render a lit material and compare the result, the comparison isolates each helper in its own full-viewport graph: the same expressions drive a fourJS `NodeMaterialBuilder` graph and an r187 `MeshBasicNodeMaterial` `fragmentNode`, and an independent `.mjs` file computes the same arithmetic on the CPU with no renderer import.
+
+Each of the 256 fragments per row must vary across the view, reach well away from the transparent-black clear on both engines, and land on the same binary16 texel on fourJS and r187. The CPU value is checked to within a few units of the row's own peak magnitude. [BSDF fixture](../../tests/browser/fixtures/shader-bsdf-ggx-page.mjs) · [CPU oracle](../../tests/browser/fixtures/shader-bsdf-ggx-expected.mjs) · [Graph checks](../../packages/materials/tests/shader-bsdf.test.ts)
+
+| r187 export                         | Native helper                          | What the row pins                                                                                                  |
+| ----------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `BRDF_Lambert`                      | `shaderBrdfLambert`                    | `diffuseColor / π` from the r187 input object, not a bare vector argument.                                         |
+| `D_GGX`                             | `shaderDGGX`                           | Trowbridge-Reitz with `alpha² / (1 - N·H²(1 - alpha²))² / π`.                                                      |
+| `F_Schlick`                         | `shaderFSchlick`                       | Epic's `exp2` fit, which differs from `pow(1 - N·V, 5)` by more than a thousandth near `0.5`.                      |
+| `V_GGX_SmithCorrelated`             | `shaderVGGXSmithCorrelated`            | `0.5 / max(gv + gl, EPSILON)` with the height-correlated `gv` and `gl`.                                            |
+| `Schlick_to_F0`                     | `shaderSchlickToF0`                    | The inverse Fresnel with r187's `0.9999` clamp on `x⁵`, including negative channels from the division.             |
+| `D_GGX_Anisotropic`                 | `shaderDGGXAnisotropic`                | Filament's anisotropic distribution over the tangential and bitangential roughnesses.                              |
+| `V_GGX_SmithCorrelated_Anisotropic` | `shaderVGGXSmithCorrelatedAnisotropic` | The two tangential vector lengths, in r187's `dotNL`-then-`dotNV` order.                                           |
+| `BRDF_GGX`                          | `shaderBrdfGgx`                        | `F · V · D` with the `max(roughness, 0.045)²` punctual-light floor.                                                |
+| `BRDF_GGX` with `USE_ANISOTROPY`    | `shaderBrdfGgx`                        | The anisotropic branch, `alphaT = max(alphaT, alpha)` and `alphaB = alpha`.                                        |
+| `BRDF_Sheen`                        | `shaderBrdfSheen`                      | Charlie distribution times Neubelt visibility; r187 reads `sheen`/`sheenRoughness`, fourJS takes them as operands. |
+| `DFGLUT`                            | `shaderDFGLUT`                         | A lookup in r187's 16×16 RG16F table, sampled at texel centres so both sides take one tap.                         |
+| `getGeometryRoughness`              | `shaderGetGeometryRoughness`           | `max(                                                                                                              | dFdx n | ,   | dFdy n | )` on an authored bent quad; zero when the geometry has no normal stream. |
+| `getRoughness`                      | `shaderGetRoughness`                   | `min(max(roughness, 0.045) + getGeometryRoughness(), 1)`.                                                          |
+
+`getParallaxCorrectNormal` is the thirteenth `nodes/functions` export and was already credited through the environment-sampling comparison; it is not counted again here.
+
+The DFG table itself ships with `@fourjs/render`: `GGX_DFG_LUT_HALVES` is r187's 512-word binary16 data and `ggxDfgLutBytes()` lays it out for an `rgba16float` fourJS texture. [`ggx-energy.test.mjs`](../../packages/render/tests/ggx-energy.test.mjs) compares every word against r187's `DFGLUTData`, so the LUT row's CPU oracle is the same table rather than a second analytic fit.

@@ -1,6 +1,6 @@
 # Three.js r187 public TSL inventory
 
-The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **687 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
+The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **699 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
 
 | Existing inventory                                             | All names | Names on `three/tsl` |
 | -------------------------------------------------------------- | --------: | -------------------: |
@@ -128,6 +128,16 @@ Eight display bindings for bump, normal and front-facing helpers had material-re
 | #1377 bump, normal, facing | `BumpMapNode`, `bumpMap`, `NormalMapNode`, `normalMap`, `FrontFacingNode`, `directionToFaceDirection`, `faceDirection`, `negateOnBackSide` | [Display guide](guides/shader-display-colors.md) · [Bump and normal fixture](../tests/browser/fixtures/shader-bump-normal-page.mjs) · [Package graph checks](../packages/materials/tests/shader-bump-normal.test.ts) |
 
 `frontFacing` stays credited in the clipping fixture. These eight names do not overlap the 153 outside names through #1375, so outside-inventory credit is **161** and the documented lower bound is **687 of 819** (526 + 161). Every browser row fills the viewport, varies, and stays off the clear color on both fourJS and r187.
+
+## Named comparisons through #1381
+
+The twelve uncredited `nodes/functions` BSDF names below are the helpers r187's physical lighting model calls per light. Each one is a fragment readback of a fourJS graph beside the same r187 `three/tsl` export on WebGL2 and WebGPU, checked pixel by pixel against a CPU implementation of the same arithmetic. `getParallaxCorrectNormal` was already credited through the environment-sampling comparison and is not counted again.
+
+| Group                      | Newly counted bindings                                                                                                                                                                                               | Evidence                                                                                                                                  |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| #1381 BSDF GGX family (12) | `BRDF_GGX`, `BRDF_Lambert`, `BRDF_Sheen`, `D_GGX`, `D_GGX_Anisotropic`, `F_Schlick`, `Schlick_to_F0`, `V_GGX_SmithCorrelated`, `V_GGX_SmithCorrelated_Anisotropic`, `DFGLUT`, `getGeometryRoughness`, `getRoughness` | [BSDF fixture](../tests/browser/fixtures/shader-bsdf-ggx-page.mjs) · [CPU oracle](../tests/browser/fixtures/shader-bsdf-ggx-expected.mjs) |
+
+`BRDF_GGX` runs twice: once on the isotropic branch and once with `USE_ANISOTROPY`, whose `V_GGX_SmithCorrelated_Anisotropic` and `D_GGX_Anisotropic` calls are the only path that reaches the two anisotropic helpers outside their own rows. `BRDF_Sheen` sets r187's `sheen` and `sheenRoughness` property nodes, and the fourJS helper takes the same pair as operands. `DFGLUT` samples a 16×16 RG16F table at texel centres, so both sides take one tap from the same binary16 words; [`ggx-energy.test.mjs`](../packages/render/tests/ggx-energy.test.mjs) proves those words are r187's `DFGLUTData`. `getGeometryRoughness` and `getRoughness` shade an authored bent quad so `dFdx` is non-zero, and the CPU value is the rasterisers' own 2×2 forward difference of the interpolated normal.
 
 ## Named comparisons through #1390
 

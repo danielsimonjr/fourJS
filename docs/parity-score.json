@@ -4,8 +4,8 @@
   "threeRevision": "0.187.0",
   "totalPublicBindings": 819,
   "inventoryCredit": 526,
-  "outsideBehavioralCredit": 161,
-  "creditedLowerBound": 687,
+  "outsideBehavioralCredit": 173,
+  "creditedLowerBound": 699,
   "ledgerSources": [
     "docs/R187-PARITY-STATUS.md",
     "docs/R187-TSL-ENTRYPOINT.md"
@@ -261,6 +261,18 @@
     },
     "bool": {
       "evidence": "tests/browser/fixtures/shader-constructors-page.mjs",
+      "source": "outside"
+    },
+    "BRDF_GGX": {
+      "evidence": "tests/browser/fixtures/shader-bsdf-ggx-page.mjs",
+      "source": "outside"
+    },
+    "BRDF_Lambert": {
+      "evidence": "tests/browser/fixtures/shader-bsdf-ggx-page.mjs",
+      "source": "outside"
+    },
+    "BRDF_Sheen": {
+      "evidence": "tests/browser/fixtures/shader-bsdf-ggx-page.mjs",
       "source": "outside"
     },
     "Break": {
@@ -527,6 +539,14 @@
       "evidence": "docs/R187-TSL-ACCESSORS.md",
       "source": "inventory"
     },
+    "D_GGX": {
+      "evidence": "tests/browser/fixtures/shader-bsdf-ggx-page.mjs",
+      "source": "outside"
+    },
+    "D_GGX_Anisotropic": {
+      "evidence": "tests/browser/fixtures/shader-bsdf-ggx-page.mjs",
+      "source": "outside"
+    },
     "dashSize": {
       "evidence": "docs/R187-TSL-CORE.md",
       "source": "inventory"
@@ -578,6 +598,10 @@
     "dFdy": {
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
       "source": "inventory"
+    },
+    "DFGLUT": {
+      "evidence": "tests/browser/fixtures/shader-bsdf-ggx-page.mjs",
+      "source": "outside"
     },
     "difference": {
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
@@ -679,6 +703,10 @@
       "evidence": "tests/browser/fixtures/shader-height-fog-page.mjs",
       "source": "outside"
     },
+    "F_Schlick": {
+      "evidence": "tests/browser/fixtures/shader-bsdf-ggx-page.mjs",
+      "source": "outside"
+    },
     "faceDirection": {
       "evidence": "docs/guides/shader-display-colors.md",
       "source": "outside"
@@ -739,12 +767,20 @@
       "evidence": "tests/browser/fixtures/point-decay-page.mjs",
       "source": "outside"
     },
+    "getGeometryRoughness": {
+      "evidence": "tests/browser/fixtures/shader-bsdf-ggx-page.mjs",
+      "source": "outside"
+    },
     "getNormalFromDepth": {
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
       "source": "inventory"
     },
     "getParallaxCorrectNormal": {
       "evidence": "docs/R187-TSL-ENTRYPOINT.md",
+      "source": "outside"
+    },
+    "getRoughness": {
+      "evidence": "tests/browser/fixtures/shader-bsdf-ggx-page.mjs",
       "source": "outside"
     },
     "getScreenPosition": {
@@ -2067,6 +2103,10 @@
       "evidence": "docs/guides/shader-display-colors.md",
       "source": "outside"
     },
+    "Schlick_to_F0": {
+      "evidence": "tests/browser/fixtures/shader-bsdf-ggx-page.mjs",
+      "source": "outside"
+    },
     "select": {
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
       "source": "inventory"
@@ -2601,6 +2641,14 @@
     },
     "uvec4": {
       "evidence": "tests/browser/fixtures/shader-constructors-page.mjs",
+      "source": "outside"
+    },
+    "V_GGX_SmithCorrelated": {
+      "evidence": "tests/browser/fixtures/shader-bsdf-ggx-page.mjs",
+      "source": "outside"
+    },
+    "V_GGX_SmithCorrelated_Anisotropic": {
+      "evidence": "tests/browser/fixtures/shader-bsdf-ggx-page.mjs",
       "source": "outside"
     },
     "Var": {

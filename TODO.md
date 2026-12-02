@@ -13,7 +13,7 @@ of a transformed direction, so retain the fourJS transform contract.
 
 The remaining in-scope work is queued in [docs/plans/THREEJS-PARITY-PLAN.md](docs/plans/THREEJS-PARITY-PLAN.md)
 and tracked on [#1373](https://github.com/danielsimonjr/fourJS/issues/1373).
-TSL parity packets should keep `docs/parity-score.json` in sync via `node tools/check-parity-score.mjs --write` after crediting new bindings (ledger at **687 of 819** after #1377 bump, normal and facing helpers on top of #1374, #1375, #1378, #1390 and #1396; CI guard #1401). [#1414](https://github.com/danielsimonjr/fourJS/issues/1414)
+TSL parity packets should keep `docs/parity-score.json` in sync via `node tools/check-parity-score.mjs --write` after crediting new bindings (ledger at **699 of 819** after #1381 BSDF helpers on top of #1374, #1375, #1377, #1378, #1390 and #1396; CI guard #1401). [#1414](https://github.com/danielsimonjr/fourJS/issues/1414)
 and [#1415](https://github.com/danielsimonjr/fourJS/issues/1415) stay out of the sprint.
 
 ### 2026-12-01 progress and remaining work
@@ -26,6 +26,7 @@ The six public NodeUtils helpers have direct comparisons for input types, hashin
 - [x] Compare viewport depth and linear-depth conversions with r187 (#1374). [Viewport depth fixture](tests/browser/fixtures/shader-viewport-depth-page.mjs) · [Guide](docs/guides/shader-display-colors.md#viewport-depth-conversions)
 - [x] Compare viewport color, depth and shared texture nodes with r187 (#1375). [Viewport texture fixture](tests/browser/fixtures/shader-viewport-textures-page.mjs) · [Guide](docs/guides/shader-display-colors.md#viewport-texture-sampling)
 - [x] Compare bump, normal and front-facing display helpers with r187 (#1377). [Bump and normal fixture](tests/browser/fixtures/shader-bump-normal-page.mjs) · [Guide](docs/guides/shader-display-colors.md)
+- [x] Compare the twelve BSDF GGX helpers for physical materials with r187 (#1381). [BSDF fixture](tests/browser/fixtures/shader-bsdf-ggx-page.mjs) · [CPU oracle](tests/browser/fixtures/shader-bsdf-ggx-expected.mjs) · [Guide](docs/guides/shader-display-colors.md#bsdf-helpers-for-physical-materials)
 - Extend shader comparisons to add-on effects, further material combinations and backend-specific behavior. The core-node inventory records the precise operations covered for each public name. The accessor, math and six-module compute inventories record their verified scopes. [Core-node inventory](docs/R187-TSL-CORE.md) · [Accessors](docs/R187-TSL-ACCESSORS.md) · [Math and utilities](docs/R187-TSL-MATH-UTILITIES.md) · [Storage and compute](docs/R187-TSL-COMPUTE.md)
 - Extend file-format and JSON fixtures to additional material, animation, external-resource and round-trip cases. [Loader modules](docs/guides/three-loader-modules.md) · [Exporter scope](docs/R187-EXPORTERS.md)
 - Verify further lighting and interactive-tool configurations and collect physical GPU and headset results for the documented device-dependent behaviors. [Lighting](docs/guides/three-light-functions.md) · [Inspector](docs/guides/three-inspector.md) · [Hardware scope](#verification-scope)
