@@ -24,6 +24,7 @@ it("builds bump and normal map graph nodes", () => {
     positionView: position,
     normalView: normal,
     uv,
+    side: "double",
   });
   expect(b.typeOf(tangent)).toBe("vec3");
   const object = shaderNormalMap(b, sample, {

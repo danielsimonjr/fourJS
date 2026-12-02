@@ -1,7 +1,7 @@
 import type { MaterialSide } from "./material.js";
 import {
   derivativeTangentAxes,
-  shaderCotangentFrame,
+  shaderTbnViewMatrix,
 } from "./shader-tangent-frame.js";
 import { shaderTransformNormal } from "./shader-mesh-normals.js";
 import { graphTextureUv } from "./graph-texture-uv.js";
@@ -25,6 +25,8 @@ export interface ShaderNormalMapOptions {
   positionView?: ShaderExpression;
   /** View-space base normal; defaults to a `normalView` uniform. */
   normalView?: ShaderExpression;
+  /** Matches mesh side for r187 `TBNViewMatrix` orientation. */
+  side?: MaterialSide;
   /** Surface coordinates for the map sample. */
   uv?: ShaderExpression;
   /** Model-view normal matrix for object-space maps. */
@@ -169,7 +171,7 @@ export function shaderNormalMap(
   const position = options.positionView ?? b.uniform("positionView", "vec3");
   const normal = options.normalView ?? b.uniform("normalView", "vec3");
   const uv = options.uv ?? b.uv();
-  const tbn = shaderCotangentFrame(b, position, normal, uv);
+  const tbn = shaderTbnViewMatrix(b, position, normal, uv, options.side);
   return tbn.multiply(map).normalize();
 }
 

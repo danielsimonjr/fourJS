@@ -3,10 +3,18 @@ import {
   NodeMaterialBuilder,
   shaderBumpMap,
   shaderDirectionToFaceDirection,
+  shaderMeshNormals,
   shaderNegateOnBackSide,
   shaderNormalMap,
 } from "@fourjs/materials";
-import { Mesh, RenderTarget, Texture } from "@fourjs/render";
+import {
+  Mesh,
+  RenderTarget,
+  Texture,
+  createShaderPropertyUpdates,
+  createShaderTransformReader,
+  setShaderDrawHooks,
+} from "@fourjs/render";
 import {
   registerNodeMaterialPipeline,
   WebglRenderer,
@@ -62,41 +70,22 @@ function makeBumpBytes() {
   return data;
 }
 
-function viewFrame(b) {
-  const rows = b.viewProjection().transpose();
-  const right = rows.multiply([1, 0, 0, 0]).swizzle("xyz");
-  const up = rows.multiply([0, 1, 0, 0]).swizzle("xyz");
-  const forward = right.cross(up);
-  return { right, up, forward };
-}
-
 function nativeMapMaterial(op, textures, uniforms, side, mapName, scale) {
   const b = new NodeMaterialBuilder();
-  const model = b.modelMatrix();
-  const world = model
-    .multiply(b.vec4(b.attribute("position"), 1))
-    .swizzle("xyz");
-  const { right, up, forward } = viewFrame(b);
-  const camera = b.light("cameraPosition");
-  const delta = world.subtract(camera);
-  const viewPosition = b.vec3(
-    right.dot(delta),
-    up.dot(delta),
-    forward.dot(delta),
+  const materialSide =
+    side === "back" ? "back" : side === "double" ? "double" : "front";
+  const viewPosition = b.interpolate(
+    b
+      .uniform("modelView", "mat4")
+      .multiply(b.vec4(b.attribute("position"), 1))
+      .swizzle("xyz"),
   );
-  let worldNormal = model
-    .inverse()
-    .transpose()
-    .multiply(b.vec4(b.attribute("normal"), 0))
-    .swizzle("xyz")
-    .normalize();
-  if (side === "back") worldNormal = worldNormal.negate();
-  if (side === "double") worldNormal = worldNormal.multiply(b.faceDirection());
-  const viewNormal = b.vec3(
-    right.dot(worldNormal),
-    up.dot(worldNormal),
-    forward.dot(worldNormal),
-  );
+  const normals = shaderMeshNormals(b, {
+    viewPosition,
+    viewMatrix: b.uniform("cameraView", "mat4"),
+    modelViewNormal: b.uniform("normalView", "mat3"),
+    side: materialSide,
+  });
   const texUv = b.uv();
   let packedNormal;
   if (op === "bumpMap" || op === "BumpMapNode") {
@@ -106,9 +95,9 @@ function nativeMapMaterial(op, textures, uniforms, side, mapName, scale) {
       {
         scale: b.uniform("bumpScale", "float"),
         positionView: viewPosition,
-        normalView: viewNormal,
+        normalView: normals.view,
         uv: texUv,
-        side,
+        side: materialSide,
       },
     );
     uniforms.bumpScale = [scale];
@@ -116,20 +105,33 @@ function nativeMapMaterial(op, textures, uniforms, side, mapName, scale) {
     packedNormal = shaderNormalMap(b, b.sampler(mapName, texUv), {
       scale: b.uniform("normalScale", "vec2"),
       positionView: viewPosition,
-      normalView: viewNormal,
+      normalView: normals.view,
       uv: texUv,
+      side: materialSide,
     });
     uniforms.normalScale = [scale, scale];
   }
   const half = b.constant(0.5);
   b.output.color = b.vec4(packedNormal.multiply(half).add(half), 1);
-  const materialSide =
-    side === "back" ? "back" : side === "double" ? "double" : "front";
-  return b.build({
+  const material = b.build({
     textures: { [mapName]: textures.__map },
     uniforms,
     side: materialSide,
   });
+  const readers = {
+    modelView: createShaderTransformReader("modelView"),
+    normalView: createShaderTransformReader("normalView"),
+    cameraView: ({ view }) => view.camera.viewMatrix,
+  };
+  const transformUniforms = Object.fromEntries(
+    material.reflection.uniforms
+      .filter(({ name }) => name in readers)
+      .map(({ name }) => [name, readers[name]]),
+  );
+  setShaderDrawHooks(material, {
+    object: createShaderPropertyUpdates({ uniforms: transformUniforms }),
+  });
+  return material;
 }
 
 function referenceMapMaterial(op, tex, scale, side) {
