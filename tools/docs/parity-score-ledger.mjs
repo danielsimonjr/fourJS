@@ -53,7 +53,11 @@ export function primaryEvidencePath(markdownCell, sourceFile) {
 
 const evidenceText = new Map();
 
-/** @param {string} rel repository-relative path */
+/**
+ * Read a repository file once and test whether it contains an export name.
+ * @param {string} rel repository-relative path
+ * @param {string} name
+ */
 function fileMentions(rel, name) {
   let text = evidenceText.get(rel);
   if (text === undefined) {
@@ -214,8 +218,8 @@ export function buildParityScoreDocument() {
 }
 
 /**
+ * Prose patterns that must publish the current lower bound.
  * @param {number} expected credited lower bound the prose must publish
- * @param {string} rootDir repository root
  */
 function proseBoundPatterns(expected) {
   return [

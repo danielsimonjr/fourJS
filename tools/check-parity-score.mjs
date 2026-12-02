@@ -16,6 +16,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const ledgerPath = "docs/parity-score.json";
 
 /**
+ * Run a git command in the repository.
  * @param {string[]} args
  * @param {import("node:child_process").ExecFileSyncOptions} [options]
  */
@@ -28,7 +29,10 @@ function git(args, options = {}) {
   });
 }
 
-/** @param {string} sha */
+/**
+ * Report whether a commit object is already present locally.
+ * @param {string} sha
+ */
 function commitExists(sha) {
   try {
     git(["cat-file", "-e", `${sha}^{commit}`], { stdio: "ignore" });
