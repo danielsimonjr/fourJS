@@ -10,6 +10,21 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-02 — #1382b adds r187's EON and SH helpers
+  (`BRDF_EON`, `EON_DirectionalAlbedo`, `EnvironmentBRDF`, `getShIrradianceAt`)
+  as `shaderBrdfEon`, `shaderEonDirectionalAlbedo`, `shaderEnvironmentBrdf`,
+  `shaderGetShIrradianceAt` in `@fourjs/materials`. After merging `origin/main`
+  with #1380a (**760 of 819**), the documented `three/tsl` behavioral lower
+  bound is **765 of 819** (**526** inventory + **239** outside). Supersedes the
+  758-of-819 and 764-of-819 sentences in this bullet. Two r187 facts are easy to get wrong:
+  `getShIrradianceAt` must be called with the normal and coefficients as two
+  positional arguments (the `LightProbeNode` form) — a single `[normal, list]`
+  array binds the coefficients as the parameter list and leaves the normal
+  unbound, rendering black; and the EON zero-roughness gate is numerically
+  continuous with the general polynomial at `roughness = 0`, so a fixture that
+  only varies roughness cannot prove the gate exists. The gate is observable at
+  negative roughness (`-0.1` gives 0.1639 against a Lambert 0.1592).
+
 - 2026-12-02 — After merging `origin/main` `c0978301` (#1442 / #1395a, **751 of 819**) into #1382a, the documented `three/tsl` behavioral lower bound is **754 of 819**: **526** inventory names plus **228** outside names (225 through #1395a plus `LTC_Uv`, `LTC_Evaluate`, `LTC_Evaluate_Volume`). The three LTC helpers do not overlap the seven code-node names. Supersedes the 747-of-819 standing fact below.
 
 - 2026-12-02 — #1382a adds the three `nodes/functions/BSDF/LTC.js` helpers
@@ -5309,3 +5324,4 @@ magnitude-preserving direction transforms for ray picking.
 - 2026-12-02 — The documented `three/tsl` behavioral lower bound is **760 of 819** after merging main into #1380a: **526** inventory names plus **234** outside names. Supersedes the 757-of-819 and earlier entries.
 - 2026-12-02 — The documented `three/tsl` behavioral lower bound is **762 of 819** after merging `origin/main` `62862c03d` (#1395b and #1444, 761 of 819) into #1394b: **526** inventory names plus **236** outside names (`ReflectorNode` adds one name on top of main's 761). Supersedes the 761-of-819 entries from the #1395b and pre-merge #1394b branches.
 - 2026-12-02 — #1394b closer: r187 `ReflectorBaseNode` assigns `resolutionScale` then overwrites from `parameters.resolution` when that key is not `undefined`, so the deprecated alias wins. `ShaderReflector` uses `options.resolution ?? options.resolutionScale ?? 1`. The CPU oracle's scene objects are frozen; oracle tests pass copies through `reflectorExpectedRows(overrides)` so they cannot mutate the production fixture's scene.
+- 2026-12-02 — After merging `origin/main` `a75fddc9a` (#1445 / #1382b, **765 of 819**) into #1394b, the documented `three/tsl` behavioral lower bound is **766 of 819**: **526** inventory names plus **240** outside names. `ReflectorNode` does not overlap the four EON, environment-BRDF and SH helpers. Supersedes the 762-of-819 standing fact above.

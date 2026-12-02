@@ -42,9 +42,9 @@ specification; until then, entries are grouped by date under **Unreleased**.
   one directly visible ground texel match r187 and the geometry-derived CPU
   colors within three half-float ulps; the oracle derives both texels from the
   frozen scene objects (tests pass copies, they do not mutate the fixture).
-  After merging `origin/main` at **761 of 819** (#1395b), the
-  documented `three/tsl` behavioral lower bound is **762 of 819** (526
-  inventory + 236 outside); `ReflectorNode` completes #1394.
+  After merging `origin/main` at **765 of 819** (#1382b / #1445), the
+  documented `three/tsl` behavioral lower bound is **766 of 819** (526
+  inventory + 240 outside); `ReflectorNode` completes #1394.
   [Reflector fixture](tests/browser/fixtures/shader-reflector-page.mjs)
 
 ### 2026-12-02 — Basic and VSM shadow filter parity (#1380a)
@@ -61,6 +61,23 @@ specification; until then, entries are grouped by date under **Unreleased**.
   [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1380a)
 - TypeDoc source links now accept credential-bearing `https://user:token@github.com/…`
   remotes and still emit only `owner/name` in the generated URL.
+
+### 2026-12-02 — EON, environment-BRDF and SH helpers (#1382b)
+
+- Added `@fourjs/materials` `shaderBrdfEon`, `shaderEonDirectionalAlbedo`,
+  `shaderEnvironmentBrdf` and `shaderGetShIrradianceAt`: native ports of r187's
+  `BRDF_EON`, `EON_DirectionalAlbedo`, `EnvironmentBRDF` and
+  `getShIrradianceAt`. Each has a 16×16 `rgba16float` readback on WebGL2 and
+  WebGPU against the named `three/tsl` export and an independent CPU port of the
+  r187 source. The EON rows run at roughness 0 (the `diffuse / π` and raw-albedo
+  gates) and 0.4 on a frame whose light cosine sweeps across a fixed view cosine
+  and whose `s = L·V − dotNL·dotNV` changes sign, so the `s > 0` branch and its
+  `max` divisor are observable. The `EnvironmentBRDF` row keeps both the DFG
+  scale and bias terms; the two SH rows run at two axis normals so the `y` and
+  `x` bands cannot be exchanged. After #1380a (**760 of 819**), the documented
+  `three/tsl` behavioral lower bound is **765 of 819** (526 inventory + 239
+  outside). Closes #1382.
+  [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1382b)
 
 ### 2026-12-02 — TSL clock and RTT parity (#1394a)
 
