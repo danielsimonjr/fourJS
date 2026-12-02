@@ -511,3 +511,11 @@ export {
   shaderUnpackFloatNode,
   type TslShaderConstantName,
 } from "./shader-math-nodes.js";
+
+export {
+  shaderBasicPointShadowFilter,
+  shaderBasicShadowFilter,
+  shaderVSMShadowFilter,
+  type ShaderPlanarShadowFilterOptions,
+  type ShaderPointShadowFilterOptions,
+} from "./shader-shadow-basic.js";

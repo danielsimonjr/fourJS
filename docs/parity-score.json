@@ -4,8 +4,8 @@
   "threeRevision": "0.187.0",
   "totalPublicBindings": 819,
   "inventoryCredit": 526,
-  "outsideBehavioralCredit": 218,
-  "creditedLowerBound": 744,
+  "outsideBehavioralCredit": 221,
+  "creditedLowerBound": 747,
   "ledgerSources": [
     "docs/R187-PARITY-STATUS.md",
     "docs/R187-TSL-ENTRYPOINT.md"
@@ -182,6 +182,14 @@
     "backgroundRotation": {
       "evidence": "docs/R187-TSL-ACCESSORS.md",
       "source": "inventory"
+    },
+    "BasicPointShadowFilter": {
+      "evidence": "tests/browser/fixtures/shader-shadow-basic-page.mjs",
+      "source": "outside"
+    },
+    "BasicShadowFilter": {
+      "evidence": "tests/browser/fixtures/shader-shadow-basic-page.mjs",
+      "source": "outside"
     },
     "batch": {
       "evidence": "docs/R187-TSL-ACCESSORS.md",
@@ -2962,6 +2970,10 @@
     "vogelDiskSample": {
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
       "source": "inventory"
+    },
+    "VSMShadowFilter": {
+      "evidence": "tests/browser/fixtures/shader-shadow-basic-page.mjs",
+      "source": "outside"
     },
     "workgroupArray": {
       "evidence": "docs/R187-TSL-COMPUTE.md",

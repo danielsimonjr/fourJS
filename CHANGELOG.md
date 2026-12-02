@@ -8,6 +8,17 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-02 — Basic and VSM shadow filter parity (#1380a)
+
+- Added `@fourjs/materials` `shaderBasicShadowFilter`, `shaderBasicPointShadowFilter`
+  and `shaderVSMShadowFilter`, mirroring r187's `BasicShadowFilter`,
+  `BasicPointShadowFilter` and `VSMShadowFilter` as graph helpers. The browser
+  fixture rasterizes a constant stored depth into an r187 `DepthTexture` and a
+  six-face `CubeDepthTexture`, compares the binary depth predicates and the VSM
+  Chebyshev remap per texel on WebGL2 and WebGPU, and package checks mirror the
+  graph compositions. The documented `three/tsl` behavioral lower bound is
+  **747 of 819** (526 inventory + 221 outside).
+
 ### 2026-12-02 — Structural storage element node parity (#1392b)
 
 - Added `@fourjs/materials` `shaderStorageElementNode` and a WebGPU three-way
