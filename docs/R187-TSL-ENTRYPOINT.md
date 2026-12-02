@@ -171,7 +171,7 @@ through the native `ShaderFunction.overload` set. `EventNode` is host-only (it
 has no GPU output). Credit covers the constructor's update-phase mapping
 (`updateType` / `updateBeforeType` / `updateAfterType`) for every event type,
 including that `beforeRenderPipeline` and `afterRenderPipeline` leave those
-phases `none`. r187 `EventNode.setup()` pipeline-callback registration
+phases `none`. r187 `EventNode.setup` pipeline-callback registration
 (`onBeforePipelineCallbacks` / `onAfterPipelineCallbacks`) is not compared.
 
 | Group                                             | Newly counted bindings                                                                                                     | Evidence                                                                                                                                                    |
