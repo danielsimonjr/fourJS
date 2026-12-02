@@ -327,6 +327,40 @@ A shader function accepts positional operands or one record keyed by its declare
 
 For reproducible diagnostics, `hashText` from `@fourjs/diagnostics` hashes ordered UTF-16 code units using the same checksum as `hashFloats`. Incremental checksums accept mixed text and numbers with `addText` and `addFloats`. FourJS uses 32-bit FNV-1a over its numeric quantization grid. The r187 shader helpers use 53-bit hashes over integer words, so cached keys are specific to their generating engine. [Checksum comparisons](../../packages/diagnostics/tests/shader-checksum-reference.test.mjs)
 
+### Native code snippets as graph declarations
+
+The r187 `nodes/code` helpers take native source text. fourJS keeps its promise
+that no material is a source string (§60, revision 1.11), so the same authoring
+call compiles a **small closed arithmetic subset** into graph nodes and the
+source never reaches a backend:
+
+```ts
+import { shaderCall, shaderFunctionNode } from "fourJS/materials";
+
+const addQuarter = shaderFunctionNode(
+  "float addQuarter(float x) { return x + 0.25; }",
+  [],
+  "glsl",
+);
+const value = shaderCall(builder, addQuarter, builder.uniform("x", "float"));
+```
+
+`shaderCodeNode(source, includes?, language?)` carries declarations other nodes
+may call (`code`), and `shaderFunctionNode(source, includes?, language?)` is one
+callable declaration (`FunctionNode`). `shaderFunctionCallNode(builder, fn, { x })`
+takes a parameter record and `shaderCall(builder, fn, x)` puts the function
+first, as r187 does. `shaderExpressionNode(builder, snippet, nodeType?)` evaluates
+one snippet (`ExpressionNode`); the node type is the second argument.
+The language is explicit because r187 defers it to the active backend, while a
+graph must be spelled once. The subset is decimal literals, parameters, locals,
+`+ - * /`, unary minus, `xyzw` swizzles, scalar and vector construction and calls
+into declarations or includes; `out`/`inout` parameters, control flow, samplers
+and matrices are refused. A snippet outside the subset is an authoring error, not
+a value a backend silently drops.
+
+Both backends compare the seven GPU names with r187 at three inputs each; the
+GLSL row uses `vec4(...)` and the WGSL row `vec4<f32>(...)`. [Code-node fixture](../../tests/browser/fixtures/shader-code-nodes-page.mjs) · [CPU oracle](../../tests/browser/fixtures/shader-code-nodes-expected.mjs) · [Package checks](../../packages/materials/tests/shader-code-nodes.test.mjs)
+
 ## Uniform blocks
 
 Call `builder.useUniformBlock()` before `graph()` or `build()` to select padded

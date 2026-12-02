@@ -1,6 +1,6 @@
 # Three.js r187 public TSL inventory
 
-The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **747 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
+The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **757 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
 
 | Existing inventory                                             | All names | Names on `three/tsl` |
 | -------------------------------------------------------------- | --------: | -------------------: |
@@ -204,6 +204,33 @@ phases `none`. r187 `EventNode.setup` pipeline-callback registration
 | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | #1393 TSL loop and utility nodes (7 GPU + 1 host) | `LoopNode`, `FunctionOverloadingNode`, `DebugNode`, `SampleNode`, `RotateNode`, `MaxMipLevelNode`, `matcapUV`, `EventNode` | [Loop and utility fixture](../tests/browser/fixtures/shader-loop-utils-page.mjs) · [Package checks](../packages/materials/tests/shader-loop-utils.test.mjs) |
 
+## Named comparisons through #1395a
+
+The seven `nodes/code` names below were uncredited. `js` is host-only and lands
+with #1395b, which closes #1395. These seven do not overlap the 218 outside
+names through #1376, so outside-inventory credit is **225** and the documented
+lower bound is **751 of 819** (526 inventory + 225 outside).
+
+| Group                     | Newly counted bindings                                                                         | Evidence                                                                                                                                                                                                                      |
+| ------------------------- | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| #1395a code nodes (7 GPU) | `CodeNode`, `ExpressionNode`, `FunctionNode`, `FunctionCallNode`, `call`, `code`, `expression` | [Code-node fixture](../tests/browser/fixtures/shader-code-nodes-page.mjs) · [CPU oracle](../tests/browser/fixtures/shader-code-nodes-expected.mjs) · [Package checks](../packages/materials/tests/shader-code-nodes.test.mjs) |
+
+Each of the seven rows is a full RGBA readback on WebGL2 and WebGPU against pinned
+three.js `0.187.0` and a closed-form CPU value. The GLSL row spells its vector
+constructor in GLSL and the WGSL row in WGSL, with the `vec4` and `f32` type
+names of each language, so the two backends do not share one source string. Every column is a distinct input, every row stays off the page's clear
+colour on both sides, and fourJS matches r187 exactly after the CPU check.
+`CodeNode` and `code` are exercised through an include the row's helper calls:
+an empty include is a compile error, so the row cannot pass without it.
+
+§60 (revision 1.11, RFC 0001 Q1) forbids a source-string material at every tier,
+so these helpers compile the snippet into graph nodes while the application is
+written; nothing downstream sees the text. The package checks prove that — the
+serialized graph contains no fragment of the source. `expression` reports
+`nodeType` as its second argument, `call` takes the function first, and
+`FunctionCallNode` takes an object of parameters, all matching r187's own order.
+`out`/`inout` parameters belong to #1385 and are refused here.
+
 ## Named comparisons through #1376
 
 The four `nodes/display` pass scope and factory names below were credited in #1376 part 1. The two toon-outline names do not overlap those four or the 212 outside names through #1392b, so they raise outside-inventory credit from **216** to **218** and the documented lower bound to **744 of 819** (526 inventory + 218 outside). The color rows render a two-quad scene into each pass and compare all four channels per texel against r187 at an 8×8 target on WebGL2 and WebGPU, with an independent palette check on the native readback; the depth row compares the r187 `depthPass` linear-depth output texel by texel and requires every texel to equal the closed-form view-Z composition for one of the two subject depths or the cleared background; the two toon rows require nonempty interior, silhouette-ink and clear regions whose texel counts agree between fourJS and r187 within 12% (floor 48), a leftover (anti-aliased) band under a quarter of the frame, a center texel that matches the authored base colour on both engines, and a thicker factory thickness that paints more ink than the thinner constructor row.
@@ -214,11 +241,19 @@ The four `nodes/display` pass scope and factory names below were credited in #13
 
 ## Named comparisons through #1380a
 
-The three r187 shadow-filter names below are credited in #1380a. They raise outside-inventory credit from **218** to **221** and the documented lower bound to **747 of 819** (526 inventory + 221 outside). Both renderers run with `reversedDepthBuffer` false. The planar `BasicShadowFilter` rows sample a rasterized `DepthTexture` whose every texel stores 0.75 under the `LessEqualCompare` compare function: the 0.25 reference returns exactly 1 and the 0.9 reference returns exactly 0, the hardware `sampler2DShadow` predicate, which for nearest filtering equals the step fallback r187's `TextureNode` emits without compare support. `BasicPointShadowFilter` rasterizes the same stored depth into every face of a `CubeDepthTexture` shadow cube and compares the +Z direction against the same two `dp` references. `VSMShadowFilter` reads a color moments texture holding mean 0.5 and second moment 0.5 in red and green: the rows at or below the mean return exactly 1 with the Chebyshev branch skipped, and the 0.9 row runs the Chebyshev bound of the second moment over its sum with the squared depth distance, remapped by the light-bleed clamp onto zero-to-one. Every row writes the result in red over the 0.5 and 0.25 padding with alpha 1, against the clear color 0.05, 0.1, 0.15, 1, so an exact 0 is still not the clear color, and the native helpers match the r187 readback exactly on WebGL2 and WebGPU. The array-texture layer branch is not exercised in the browser fixture because the depth maps are 2D; the package checks cover the layer path structurally.
+The three r187 shadow-filter names below are credited in #1380a. They do not overlap the 228 outside names through #1382a, so they raise outside-inventory credit from **228** to **231** and the documented lower bound to **757 of 819** (526 inventory + 231 outside). Both renderers run with `reversedDepthBuffer` false before initialization. The planar `BasicShadowFilter` rows sample a rasterized `DepthTexture` whose every texel stores 0.75 under `LessEqualCompare`: the 0.25 reference returns exactly 1, the 0.75 reference returns 1 on the inclusive bound, and the 0.9 reference returns exactly 0 — the hardware `sampler2DShadow` predicate, which for nearest filtering equals the `step` fallback r187's `TextureNode` emits without compare support. `BasicPointShadowFilter` rasterizes distinct depths into the ±Y and ±Z cube faces (the ±X pair stays equal because r187's own WebGL and WebGPU builds disagree about which ±X face a +X direction reads). `VSMShadowFilter` reads colour moments textures whose mean and second moment differ so variance is `max(1e-7, m2²)` rather than `E[x²] − mean²`; rows at or below the mean return exactly 1 with the Chebyshev branch skipped, spread rows exercise the remap clamps, and the off-mean rows return the remapped Chebyshev bound. Every row writes the result in red over 0.5 and 0.25 padding with alpha 1 against the clear colour 0.05, 0.1, 0.15, 1. Native helpers match the r187 readback exactly on WebGL2 and WebGPU. The array-texture `depthLayer` branch is package-test-only because the browser maps are 2D.
 
 | Group                                   | Newly counted bindings                                           | Evidence                                                                                                                                                                  |
 | --------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | #1380a basic and VSM shadow filters (3) | `BasicShadowFilter`, `BasicPointShadowFilter`, `VSMShadowFilter` | [Shadow filter fixture](../tests/browser/fixtures/shader-shadow-basic-page.mjs) · [Native filter package checks](../packages/materials/tests/shader-shadow-basic.test.ts) |
+
+## Named comparisons through #1382a
+
+The three `nodes/functions` rectangular-area-light helpers below were credited in #1382a. They do not overlap the 225 outside names through #1395a, so they raise outside-inventory credit to **228** and the documented lower bound to **754 of 819** (526 inventory + 228 outside). Each row is a 16×16 `rgba16float` fragment readback on WebGL2 and WebGPU against the same r187 `three/tsl` export and an independent CPU implementation of `LTC_EdgeVectorFormFactor` and `LTC_ClippedSphereFormFactor`. `LTC_Uv` runs twice — once sweeping roughness against a fixed cosine of 0.36, once sweeping that cosine from 0.36 upward — so a missing `sqrt` moves the texel. `LTC_Evaluate` and `LTC_Evaluate_Volume` each shade the same tilted rectangle twice, counter-clockwise and clockwise; the counter-clockwise half writes the form factor and the clockwise half writes a non-black escape colour, so dropping the back-face gate puts the form factor where the escape should be. The `mInv` row passes a non-identity matrix whose columns differ from the basis, so an argument-order slip between `P` and `mInv` is a mismatch rather than a coincidence.
+
+| Group                  | Newly counted bindings                          | Evidence                                                                                                                                                                                                |
+| ---------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| #1382a LTC helpers (3) | `LTC_Uv`, `LTC_Evaluate`, `LTC_Evaluate_Volume` | [LTC fixture](../tests/browser/fixtures/shader-ltc-page.mjs) · [CPU oracle](../tests/browser/fixtures/shader-ltc-expected.mjs) · [Package graph checks](../packages/materials/tests/shader-ltc.test.ts) |
 
 ## Reproduce
 

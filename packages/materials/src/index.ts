@@ -513,6 +513,28 @@ export {
 } from "./shader-math-nodes.js";
 
 export {
+  ShaderCodeNode,
+  ShaderFunctionNode,
+  shaderCall,
+  shaderCodeNode,
+  shaderExpressionNode,
+  shaderFunctionCallNode,
+  shaderFunctionNode,
+} from "./shader-code-nodes.js";
+export type {
+  ShaderCodeLanguage,
+  ShaderSnippetFunction,
+  ShaderSnippetInput,
+  ShaderSnippetType,
+} from "./shader-code-nodes.js";
+
+export {
+  shaderLtcEvaluate,
+  shaderLtcEvaluateVolume,
+  shaderLtcUv,
+} from "./shader-ltc.js";
+
+export {
   shaderBasicPointShadowFilter,
   shaderBasicShadowFilter,
   shaderVSMShadowFilter,
