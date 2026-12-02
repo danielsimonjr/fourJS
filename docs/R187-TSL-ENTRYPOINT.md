@@ -1,6 +1,6 @@
 # Three.js r187 public TSL inventory
 
-The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **758 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
+The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **761 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
 
 | Existing inventory                                             | All names | Names on `three/tsl` |
 | -------------------------------------------------------------- | --------: | -------------------: |
@@ -247,9 +247,44 @@ The three `nodes/functions` rectangular-area-light helpers below were credited i
 | ---------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | #1382a LTC helpers (3) | `LTC_Uv`, `LTC_Evaluate`, `LTC_Evaluate_Volume` | [LTC fixture](../tests/browser/fixtures/shader-ltc-page.mjs) · [CPU oracle](../tests/browser/fixtures/shader-ltc-expected.mjs) · [Package graph checks](../packages/materials/tests/shader-ltc.test.ts) |
 
+## Named comparisons through #1394a
+
+The three `nodes/utils` time and render-to-texture names below were uncredited.
+They do not overlap the 228 outside names through #1382a, so outside-inventory
+credit is **231** and the documented lower bound is **757 of 819** (526
+inventory + 231 outside). `time` and the `rtt` / `reflector` /
+`convertToTexture` factories already have inventory or earlier credit and are
+not counted again; `ReflectorNode` stays with #1394b. Each clock row renders a
+vec4(value, 0.5, 0.25, 1) color once per measured frame into an `rgba16float`
+target on WebGL2 and WebGPU, compared with the pinned three.js `0.187.0` node
+and with an independent CPU value from
+`tests/browser/fixtures/shader-time-rtt-expected.mjs`. The scripted clock
+advances 250 ms per `performance.now` read and each engine reads its own
+script, so a live clock cannot satisfy the rows; with initialization only, no
+`compile`, and two render calls, the CPU frame ids are 1 then 2 and the CPU
+deltas are 0.25 and 0.25 seconds. r187's node frame advances inside its
+animation loop, so the probe owns the loop's scheduling the way the MaterialX
+clock fixture does: the loop's `requestAnimationFrame` context is replaced by a
+manual step, the first reference render starts the loop, and each later
+measured frame ticks it once before the reference render. The fourJS side
+couples the r187 clock semantics to the render loop through the new
+`ShaderFrameClock` (the `shaderDeltaTime` / `shaderFrameId` uniforms refreshed
+in the material's draw hook), and the RTT rows render a node into an internal
+half-float target through the native `ShaderRenderTexture` and read the
+rendered texture back: a constant fill, two sizes sampled at the fixed texel
+(0.75, 0.25) so swapped width and height cannot match both, and an
+autoUpdate:false row keeping its first color after the source value changes,
+with a default-autoUpdate twin showing the changed color. The clock rows render
+a vec4(value, 0.5, 0.25, 1) color — the clock value in the red channel with
+fixed padding — so every row is off the clear color on both engines.
+
+| Group                         | Newly counted bindings            | Evidence                                                                                                                                           |
+| ----------------------------- | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| #1394a TSL clocks and RTT (3) | `deltaTime`, `frameId`, `RTTNode` | [Time and RTT fixture](../tests/browser/fixtures/shader-time-rtt-page.mjs) · [Package checks](../packages/materials/tests/shader-time-rtt.test.ts) |
+
 ## Named comparisons through #1382b
 
-The four `nodes/functions` EON, environment-BRDF and SH names below were credited in #1382b. They do not overlap the three LTC names of #1382a or the 225 outside names through #1395a, so they raise outside-inventory credit from **228** to **232** and the documented lower bound to **758 of 819** (526 inventory + 232 outside). Every row is a 16×16 `rgba16float` fragment readback on WebGL2 and WebGPU against the same r187 `three/tsl` export and an independent CPU port of the r187 source. `BRDF_EON` and `EON_DirectionalAlbedo` each run twice: at roughness 0, where r187 returns the diffuse colour over pi and the raw albedo, and at 0.4 on the general multi-scatter path. The rough rows shade a frame whose view cosine is 0.526 while the light cosine sweeps from 0.35 to 1.0 and whose grazing term changes sign across the viewport, so the positive branch, its `max` divisor and a swapped cosine pair all move the texel. `EnvironmentBRDF` combines the RG16F DFG scale and bias with `specularF90` of 1 and a dim `specularColor`, so dropping the second term is a visible mismatch; the DFG table is the same one #1436 proves word-for-word. `getShIrradianceAt` runs at two axis normals with a coefficient table that sweeps the view, so exchanging the `y` band, element 1, and the `x` band, element 3, moves both rows.
+The four `nodes/functions` EON, environment-BRDF and SH names below were credited in #1382b. They do not overlap the three time and RTT names of #1394a, the three LTC names of #1382a or the 225 outside names through #1395a, so they raise outside-inventory credit from **231** to **235** and the documented lower bound to **761 of 819** (526 inventory + 235 outside). Every row is a 16×16 `rgba16float` fragment readback on WebGL2 and WebGPU against the same r187 `three/tsl` export and an independent CPU port of the r187 source. `BRDF_EON` and `EON_DirectionalAlbedo` each run twice: at roughness 0, where r187 returns the diffuse colour over pi and the raw albedo, and at 0.4 on the general multi-scatter path. The rough rows shade a frame whose view cosine is 0.526 while the light cosine sweeps from 0.35 to 1.0 and whose grazing term changes sign across the viewport, so the positive branch, its `max` divisor and a swapped cosine pair all move the texel. `EnvironmentBRDF` combines the RG16F DFG scale and bias with `specularF90` of 1 and a dim `specularColor`, so dropping the second term is a visible mismatch; the DFG table is the same one #1436 proves word-for-word. `getShIrradianceAt` runs at two axis normals with a coefficient table that sweeps the view, so exchanging the `y` band, element 1, and the `x` band, element 3, moves both rows.
 
 | Group                       | Newly counted bindings                                                      | Evidence                                                                                                                                                                                                                |
 | --------------------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

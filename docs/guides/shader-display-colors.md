@@ -138,6 +138,26 @@ The three `nodes/functions/BSDF/LTC.js` exports are what r187's physical lightin
 
 `LTC_Evaluate` and `LTC_Evaluate_Volume` shade the same tilted rectangle, so the two rows differ everywhere the rectangle is lit. Each also shades the reversed winding: every fragment there is behind the light plane, and the fixture writes a non-black escape colour instead of the helper's zero, so a helper that drops the back-face gate puts its form factor where the escape belongs. [LTC fixture](../../tests/browser/fixtures/shader-ltc-page.mjs) · [CPU oracle](../../tests/browser/fixtures/shader-ltc-expected.mjs) · [Graph checks](../../packages/materials/tests/shader-ltc.test.ts)
 
+## Frame clocks and render-to-texture
+
+The r187 time and RTT nodes are runtime uniforms and render-to-texture passes rather than
+arithmetic, so the comparison drives both engines through two scripted frames instead of a
+fragment formula. `shaderDeltaTime` / `shaderFrameId` declare the r187 `deltaTime` and
+`frameId` uniforms, and `ShaderFrameClock` supplies their values with `NodeFrame.update`
+semantics: one update per render call, the frame ordinal counting from 1, and times in
+seconds read from `performance.now` (inject a scripted clock to make the values exact).
+Attach the clock to a material with a `"frame"` draw hook from `@fourjs/render`.
+
+The `shaderRTT` helper mirrors r187's `RTTNode` argument order — node, width, height,
+options — as a graph pair: a content graph that fills an internal `rgba16float` target and
+an output graph that samples it back at a fixed texel. `ShaderRenderTexture` owns the
+internal target and its `autoUpdate` / `resolutionScale` behavior. At construction r187
+builds an explicit `width × height` target and applies `resolutionScale` only in
+`setSize`; pass `rtt.width` and `rtt.height` as the `size` option so the first draw
+matches. The probe renders a constant fill, 2×1 and 1×2 targets sampled at (0.75, 0.25),
+and an `autoUpdate: false` target that keeps its first color after the source changes,
+against the same r187 rows on WebGL2 and WebGPU. [Time and RTT fixture](../../tests/browser/fixtures/shader-time-rtt-page.mjs) · [CPU schedule](../../tests/browser/fixtures/shader-time-rtt-expected.mjs) · [Package checks](../../packages/materials/tests/shader-time-rtt.test.ts)
+
 ## EON, environment-BRDF and SH helpers
 
 Four further `nodes/functions` exports shade energy-preserving diffuse and image-based specular terms. `BRDF_EON` and `EON_DirectionalAlbedo` carry Portsmouth et al. 2025's multi-scatter compensation; `EnvironmentBRDF` combines the split-sum DFG table with a Fresnel pair; `getShIrradianceAt` evaluates nine real spherical-harmonic coefficients at a unit normal.

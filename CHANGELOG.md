@@ -19,11 +19,30 @@ specification; until then, entries are grouped by date under **Unreleased**.
   gates) and 0.4 on a frame whose light cosine sweeps across a fixed view cosine
   and whose `s = L·V − dotNL·dotNV` changes sign, so the `s > 0` branch and its
   `max` divisor are observable. The `EnvironmentBRDF` row keeps both the DFG
-  scale and bias terms; the two SH rows run at `(0, 1, 0)` and `(1, 0, 0)` so
-  the `y` and `x` bands cannot be exchanged. After #1382a (**754 of 819**), the
-  documented `three/tsl` behavioral lower bound is **758 of 819** (526
-  inventory + 232 outside). Closes #1382.
+  scale and bias terms; the two SH rows run at two axis normals so the `y` and
+  `x` bands cannot be exchanged. After #1394a (**757 of 819**), the documented
+  `three/tsl` behavioral lower bound is **761 of 819** (526 inventory + 235
+  outside). Closes #1382.
   [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1382b)
+
+### 2026-12-02 — TSL clock and RTT parity (#1394a)
+
+- Added `@fourjs/materials` `shaderDeltaTime`, `shaderFrameId`, `ShaderFrameClock`
+  and `shaderRTT` (`shader-time-rtt.ts`): r187 `deltaTime` / `frameId` render
+  uniforms with `NodeFrame.update` semantics and the r187 `RTTNode` argument
+  order as a graph pair for `ShaderRenderTexture`. `ShaderRenderTexture` now
+  matches r187's constructor for explicit sizes (`resolutionScale` applies
+  on auto-size resize and on the `resolutionScale` setter, matching
+  `RTTNode.setResolutionScale`; `update` does not undo a setter-scaled
+  explicit size).
+- Both GPU backends compare two scripted clock frames (delta 0.25 s per update,
+  frame ids 1 then 2, exact in float16) and four RTT readbacks against pinned
+  `three@0.187.0`; each engine reads its own scripted clock and r187's
+  animation loop is owned by the probe. After merging `c6a7108d` (#1382a and
+  #1395a on main), the documented `three/tsl` behavioral lower bound is
+  **757 of 819** (526 inventory + 231 outside). Part of #1394; #1394b covers
+  `ReflectorNode`.
+  [Time and RTT fixture](tests/browser/fixtures/shader-time-rtt-page.mjs)
 
 ### 2026-12-02 — Rectangular-area-light LTC helpers (#1382a)
 
