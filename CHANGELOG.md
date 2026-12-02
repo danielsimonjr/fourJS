@@ -19,7 +19,17 @@ specification; until then, entries are grouped by date under **Unreleased**.
   backends, independent reference formulas and a native `shaderGrayscale` helper.
   [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1378) · [Display guide](docs/guides/shader-display-colors.md#blend-modes-and-color-adjustment)
 
-- Combined with #1374, the documented behavioral lower bound is **633 of 819**.
+- With #1378 and #1396, the documented behavioral lower bound is **647 of 819**
+  (526 inventory + 121 outside). The thirteen viewport-depth names do not overlap
+  the 108 outside names already credited on main.
+
+### 2026-12-02 — TSL math node classes and constants (#1396)
+
+- Added `shader-math-nodes` helpers and dual-backend comparisons for the eight
+  uncredited `nodes/math` classes and six numeric `three/tsl` constants.
+  `MathNode` `step` keeps r187's edge-then-value order. Constant rows compare
+  the float32 bit pattern of each scalar.
+  [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1396)
 
 ### 2026-12-02 — TSL parity score CI guard
 
