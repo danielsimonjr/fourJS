@@ -104,6 +104,7 @@ export function shaderNodeImmutable(
   return create(builder, ...shaderNodeArray(builder, [...params]));
 }
 
+/** Optional arity and assignable flags for {@link shaderNodeProxy}. */
 export interface ShaderNodeProxySettings {
   readonly assignable?: boolean;
   readonly minParams?: number;
@@ -127,6 +128,7 @@ function clipProxyParams(
   return params;
 }
 
+/** Callable factory returned by {@link shaderNodeProxy} and {@link shaderNodeProxyAssignable}. */
 export type ShaderNodeProxyFactory = {
   (...params: ShaderOperand[]): ShaderExpression;
   setParameterLength: (min: number, max?: number) => ShaderNodeProxyFactory;
