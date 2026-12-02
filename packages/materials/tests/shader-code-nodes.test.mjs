@@ -684,3 +684,251 @@ describe("remaining reachable branches", () => {
     expect(b.typeOf(shaderExpressionNode(b, "vec4(1.0)"))).toBe("vec4");
   });
 });
+
+/**
+ * Challenger additions (C-Team relay, #1395a). A tiny CPU evaluator over the
+ * serialized graph — constants only, no renderer — so the arithmetic subset's
+ * numeric semantics are checked directly instead of only through node kinds.
+ */
+function evaluateGraph(graph) {
+  const values = new Map();
+  const valueOf = (id) => {
+    const cached = values.get(id);
+    if (cached !== undefined) return cached;
+    const node = graph.nodes[id];
+    let result;
+    if (node.kind === "constant") {
+      result = [...node.value];
+    } else if (node.kind === "compose") {
+      result = node.parts.flatMap((part) => valueOf(part));
+    } else if (node.kind === "swizzle") {
+      const source = valueOf(node.source);
+      result = [...node.pattern].map(
+        (letter) => source["xyzw".indexOf(letter)],
+      );
+    } else if (node.kind === "unary") {
+      result = valueOf(node.source).map((lane) => -lane);
+    } else if (node.kind === "binary") {
+      const left = valueOf(node.left);
+      const right = valueOf(node.right);
+      const width = Math.max(left.length, right.length);
+      const apply =
+        node.op === "add"
+          ? (a, b) => a + b
+          : node.op === "subtract"
+            ? (a, b) => a - b
+            : node.op === "multiply"
+              ? (a, b) => a * b
+              : (a, b) => a / b;
+      result = Array.from({ length: width }, (_, lane) =>
+        apply(left[lane % left.length], right[lane % right.length]),
+      );
+    } else {
+      throw new Error(
+        `challenger evaluator: unsupported node kind ${node.kind}`,
+      );
+    }
+    values.set(id, result);
+    return result;
+  };
+  return valueOf(graph.color);
+}
+
+describe("challenger: numeric semantics of the compiled subset", () => {
+  it("keeps multiplication ahead of subtraction and addition", () => {
+    const b = screen();
+    b.output.color = b.vec4(
+      shaderExpressionNode(b, "2.0 - 3.0 * 4.0"),
+      0,
+      0,
+      1,
+    );
+    expect(evaluateGraph(b.build().graph)).toEqual([-10, 0, 0, 1]);
+  });
+
+  it("keeps parentheses ahead of multiplication", () => {
+    const b = screen();
+    b.output.color = b.vec4(
+      shaderExpressionNode(b, "(2.0 - 3.0) * 4.0"),
+      0,
+      0,
+      1,
+    );
+    expect(evaluateGraph(b.build().graph)).toEqual([-4, 0, 0, 1]);
+  });
+
+  it("divides left to right", () => {
+    const b = screen();
+    b.output.color = b.vec4(
+      shaderExpressionNode(b, "8.0 / 4.0 / 2.0"),
+      0,
+      0,
+      1,
+    );
+    expect(evaluateGraph(b.build().graph)).toEqual([1, 0, 0, 1]);
+  });
+
+  it("keeps division ahead of addition", () => {
+    const b = screen();
+    b.output.color = b.vec4(
+      shaderExpressionNode(b, "1.0 + 6.0 / 3.0"),
+      0,
+      0,
+      1,
+    );
+    expect(evaluateGraph(b.build().graph)).toEqual([3, 0, 0, 1]);
+  });
+
+  it("negates a vector lane by lane and cancels a doubled minus", () => {
+    const b = screen();
+    b.output.color = shaderExpressionNode(b, "-vec4(1.0, 2.0, 3.0, 4.0)");
+    expect(evaluateGraph(b.build().graph)).toEqual([-1, -2, -3, -4]);
+    const doubled = screen();
+    doubled.output.color = doubled.vec4(
+      shaderExpressionNode(doubled, "- -0.5"),
+      0,
+      0,
+      1,
+    );
+    expect(evaluateGraph(doubled.build().graph)).toEqual([0.5, 0, 0, 1]);
+  });
+
+  it("reads swizzled lanes in the written order", () => {
+    const b = screen();
+    b.output.color = shaderExpressionNode(b, "vec4(0.1, 0.2, 0.3, 0.4).wzyx");
+    expect(evaluateGraph(b.build().graph)).toEqual([0.4, 0.3, 0.2, 0.1]);
+    const pair = screen();
+    pair.output.color = shaderExpressionNode(
+      pair,
+      "vec4(vec4(0.1, 0.2, 0.3, 0.4).zx, 0.0, 1.0)",
+    );
+    expect(evaluateGraph(pair.build().graph)).toEqual([0.3, 0.1, 0, 1]);
+    const lane = screen();
+    lane.output.color = lane.vec4(
+      shaderExpressionNode(lane, "vec4(0.1, 0.2, 0.3, 0.4).w"),
+      0,
+      0,
+      1,
+    );
+    expect(evaluateGraph(lane.build().graph)).toEqual([0.4, 0, 0, 1]);
+  });
+
+  it("splats a scalar constructor and broadcasts a scalar operand", () => {
+    const b = screen();
+    b.output.color = shaderExpressionNode(b, "vec4(0.5)");
+    expect(evaluateGraph(b.build().graph)).toEqual([0.5, 0.5, 0.5, 0.5]);
+    const times = screen();
+    times.output.color = shaderExpressionNode(
+      times,
+      "2.0 * vec4(0.5, 1.0, 2.0, 4.0)",
+    );
+    expect(evaluateGraph(times.build().graph)).toEqual([1, 2, 4, 8]);
+    const over = screen();
+    over.output.color = shaderExpressionNode(
+      over,
+      "vec4(1.0, 2.0, 3.0, 4.0) / 2.0",
+    );
+    expect(evaluateGraph(over.build().graph)).toEqual([0.5, 1, 1.5, 2]);
+    const minus = screen();
+    minus.output.color = shaderExpressionNode(
+      minus,
+      "vec4(1.0, 2.0, 3.0, 4.0) - 1.0",
+    );
+    expect(evaluateGraph(minus.build().graph)).toEqual([0, 1, 2, 3]);
+  });
+
+  it("refuses a swizzle lane beyond the source width", () => {
+    const b = screen();
+    expect(() =>
+      b.typeOf(shaderExpressionNode(b, "vec2(1.0, 2.0).zw")),
+    ).toThrow(/outside a vec2/);
+  });
+
+  it("refuses reassigning a local, which the subset does not carry", () => {
+    expect(() =>
+      shaderFunctionNode(
+        "float f(float x) { float a = x; a = a + 1.0; return a; }",
+        [],
+        "glsl",
+      ),
+    ).toThrow(/unsupported type "a"/);
+  });
+
+  it("keeps comments and local names out of the serialized graph", () => {
+    const fn = shaderFunctionNode(
+      "float f(float x) { /* addQuarter leak probe */ float hiddenLocal = x * 2.0; return hiddenLocal; }",
+      [],
+      "glsl",
+    );
+    const b = screen();
+    b.output.color = b.vec4(shaderCall(b, fn, 0.5), 0, 0, 1);
+    const serialized = JSON.stringify(b.build().graph);
+    expect(serialized).not.toContain("addQuarter");
+    expect(serialized).not.toContain("hiddenLocal");
+  });
+
+  // Defect: a scalar constructor from a vector must take the first component
+  // (GLSL float(vecN) is v.x). The compiler passes the whole vector through
+  // typed as float, and a declared nodeType of "float" does not catch it.
+  it("takes the first component of float(vecN), as GLSL does", () => {
+    const b = screen();
+    const value = shaderExpressionNode(
+      b,
+      "float(vec4(0.1, 0.2, 0.3, 0.4))",
+      "float",
+    );
+    expect(b.typeOf(value)).toBe("float");
+    b.output.color = b.vec4(value, 0, 0, 1);
+    expect(evaluateGraph(b.build().graph)).toEqual([0.1, 0, 0, 1]);
+  });
+
+  // Defect: splatting the misread scalar constructor would then differ from
+  // GLSL's vec4(float(vec4(...))) = (v.x, v.x, v.x, v.x).
+  it("splats float(vecN) across a wider constructor", () => {
+    const b = screen();
+    b.output.color = shaderExpressionNode(
+      b,
+      "vec4(float(vec4(0.1, 0.2, 0.3, 0.4)))",
+    );
+    expect(evaluateGraph(b.build().graph)).toEqual([0.1, 0.1, 0.1, 0.1]);
+  });
+
+  // Defect: WGSL has no vector-to-scalar conversion, so f32(vecN<f32>) is
+  // refused by r187's WebGPU backend; the compiler must refuse it too.
+  it("refuses the WGSL f32 conversion from a vector", () => {
+    expect(() =>
+      shaderExpressionNode(screen(), "f32(vec2f(0.5, 0.5))"),
+    ).toThrow();
+  });
+
+  // Defect: two includes declaring the same name silently override; r187
+  // concatenates include sources, so GLSL fails the redefinition at compile.
+  it("refuses a name two includes both declare", () => {
+    const quarterA = shaderCodeNode(
+      "float quarter(float x) { return x * 0.25; }",
+      [],
+      "glsl",
+    );
+    const quarterC = shaderCodeNode(
+      "float quarter(float x) { return x * 0.75; }",
+      [],
+      "glsl",
+    );
+    expect(() =>
+      shaderFunctionNode(
+        "float scaled(float x) { return quarter(x); }",
+        [quarterA, quarterC],
+        "glsl",
+      ),
+    ).toThrow(/duplicate declaration/);
+  });
+
+  // Defect: a declaration may not be named after a type spelling; r187's
+  // backend would reject the source, and here every call resolves to the
+  // constructor, silently dropping the declared function.
+  it("refuses a declaration named after a type spelling", () => {
+    expect(() =>
+      shaderCodeNode("float float(float x) { return x + 1.0; }", [], "glsl"),
+    ).toThrow();
+  });
+});
