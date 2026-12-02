@@ -10,13 +10,13 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
-- 2026-12-02 — The documented `three/tsl` behavioral lower bound is **609 of 819** on main
-  after #1400: **526** inventory names plus **83** outside names with direct comparisons
-  (includes 49 MaterialX `mx_*` exports and display `luminance` /
-  `workingLuminanceCoefficients`). Reproduce the static scan with
+- 2026-12-02 — The documented `three/tsl` behavioral lower bound is **620 of 819** after #1378:
+  **526** inventory names plus **94** outside names with direct comparisons (includes 49
+  MaterialX `mx_*` exports, display luminance (#1371), and eleven blend/grading display
+  exports (#1378)). Supersedes the 609-of-819 figure recorded after #1400. Reproduce with
   `node tools/docs/three-tsl-inventory.mjs --json`; behavioral credit is in
-  `docs/R187-TSL-ENTRYPOINT.md`. CI enforces the same figure through
-  `docs/parity-score.json` and `node tools/check-parity-score.mjs` (#1401).
+  `docs/R187-TSL-ENTRYPOINT.md`. CI enforces the ledger via `docs/parity-score.json` and
+  `node tools/check-parity-score.mjs` (#1401).
 
 - 2026-12-01 — MaterialX fields share a fixed lookup3 lattice hash with the wood shader. The wide fractal regression uses the r187 WebGPU reference for both native renderers because the original RGBA WebGL shader can exhaust SwiftShader during compilation.
 

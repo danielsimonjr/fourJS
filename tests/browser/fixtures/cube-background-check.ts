@@ -2674,7 +2674,14 @@ export function registerCubeBackgroundTest(): void {
     "overlay",
     "source-over",
   ] as const) {
-    test(`shader blend ${mode} matches r187 BlendModes`, async ({
+    const r187Name = {
+      burn: "blendBurn",
+      dodge: "blendDodge",
+      screen: "blendScreen",
+      overlay: "blendOverlay",
+      "source-over": "blendColor",
+    }[mode];
+    test(`TSL ${r187Name} matches r187 on both backends`, async ({
       page,
     }, info) => {
       await loadProbe(
@@ -2760,8 +2767,17 @@ export function registerCubeBackgroundTest(): void {
     expect(frames[0].actual.slice(0, 4)).toEqual([0, 0, 0, 0]);
     expect(frames[0].actual.slice(12)).toEqual([128, 255, 128, 191]);
   });
-  for (const mode of ["luma", "vibrance", "grading"] as const) {
-    test(`color adjustment ${mode} matches r187`, async ({ page }, info) => {
+  for (const mode of [
+    "grayscale",
+    "saturation",
+    "vibrance",
+    "hue",
+    "posterize",
+    "cdl",
+  ] as const) {
+    test(`TSL color adjustment ${mode} matches r187 and native output`, async ({
+      page,
+    }, info) => {
       await loadProbe(
         page,
         "shader-mat2-page.ts",
