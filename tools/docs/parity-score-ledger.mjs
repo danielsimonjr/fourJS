@@ -217,7 +217,10 @@ export function checkCurrentProseBound(expected, rootDir = root) {
   return errors;
 }
 
-/** @param {object} doc parity-score.json body */
+/**
+ * Validates a parity-score.json document against the repository layout.
+ * @param {object} doc parity-score.json body
+ */
 export function validateParityScoreDocument(doc, options = {}) {
   const errors = [];
   const rootDir = options.root ?? root;

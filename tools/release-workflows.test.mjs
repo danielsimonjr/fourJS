@@ -1058,7 +1058,10 @@ test("documentation truth and prose routes guard the machine-readable TSL parity
   assert.ok(prose?.run?.includes("node tools/check-parity-score.mjs"));
   assert.ok(truth?.run?.includes("node tools/check-parity-score.mjs"));
   assert.ok(truth?.run?.includes("tools/check-parity-score.test.mjs"));
-  assert.deepEqual(truth?.env?.BASE_SHA, "${{ github.event.pull_request.base.sha }}");
+  assert.deepEqual(
+    truth?.env?.BASE_SHA,
+    "${{ github.event.pull_request.base.sha }}",
+  );
   assert.equal(
     prose?.env?.PARITY_SCORE_BASE_SHA,
     "${{ github.event.pull_request.base.sha }}",
