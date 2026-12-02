@@ -22,9 +22,22 @@ specification; until then, entries are grouped by date under **Unreleased**.
 - Dual-backend browser comparisons for the twelve BSDF `three/tsl` exports plus
   `BRDF_GGX`'s anisotropic branch, each checked against an independent CPU
   oracle (four half-units of the channel; eight of the row peak on the `dFdx`
-  roughness rows). The documented lower bound rises to **730 of 819** (526 +
-  204).
+  roughness rows). After merging #1429, the documented lower bound rises to
+  **737 of 819** (526 + 211).
   [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1381)
+
+### 2026-12-02 — Structural utility node class parity (#1392a)
+
+- Added `@fourjs/materials` `shader-structural` helpers — `shaderArrayElementNode`,
+  `shaderConvertNode`, `shaderFlipNode`, `shaderJoinNode`, `shaderMemberNode`,
+  `shaderSetNode` and `shaderSplitNode` — and dual-backend browser comparisons
+  for the seven CPU-comparable r187 `nodes/utils` structural classes. Each has
+  an individual fragment readback against the pinned r187 constructor and an
+  independent CPU color. `shaderFlipNode` walks xyzw in r187 `FlipNode.generate`
+  order, so `"zx"` flips only z. The WebGPU `StorageArrayElementNode` readback
+  and the issue close follow with #1392b. After merging #1435, the documented
+  `three/tsl` behavioral lower bound is **725 of 819** (526 inventory + 199
+  outside). [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1392a)
 
 ### 2026-12-02 — TSL loop, event, debug, sampling and rotation parity (#1393)
 

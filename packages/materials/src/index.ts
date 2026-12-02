@@ -261,6 +261,15 @@ export type {
   ShaderNodeProxySettings,
   ShaderTslAuthoringNode,
 } from "./shader-tsl-authoring.js";
+export {
+  shaderArrayElementNode,
+  shaderConvertNode,
+  shaderFlipNode,
+  shaderJoinNode,
+  shaderMemberNode,
+  shaderSetNode,
+  shaderSplitNode,
+} from "./shader-structural.js";
 export type {
   ShaderFunctionDefinition,
   ShaderFunctionInput,
