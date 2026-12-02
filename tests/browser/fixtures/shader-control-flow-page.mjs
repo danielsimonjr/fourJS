@@ -3,7 +3,6 @@ import {
   NodeMaterialBuilder,
   shaderFn,
   shaderIf,
-  shaderIfElseColor,
   shaderStack,
   shaderSwitch,
 } from "@fourjs/materials";
@@ -50,11 +49,8 @@ function expectedSwitch(key) {
 function nativeIfElse(builder, gate) {
   return shaderFn(builder, () => {
     const cond = builder.uv().swizzle("x").compare(">", gate);
-    shaderIf(cond, () => {});
-    return builder.vec4(
-      shaderIfElseColor(builder, cond, [1, 0, 0], [0, 0, 1]),
-      1,
-    );
+    const color = shaderIf(cond, () => [1, 0, 0]).elseValue(() => [0, 0, 1]);
+    return builder.vec4(color, 1);
   });
 }
 
@@ -77,9 +73,10 @@ function nativeStack(builder, gate) {
   return shaderFn(builder, () => {
     const x = builder.uv().swizzle("x");
     const value = builder.variable(0);
-    value.assign(x.multiply(0.5).add(gate.multiply(0.25)));
-    shaderStack(value.value);
-    const previous = value.value;
+    const written = shaderStack(
+      value.assign(x.multiply(0.5).add(gate.multiply(0.25))),
+    );
+    const previous = shaderStack(written);
     value.assign(value.value.multiply(0.5).add(0.125));
     return builder.vec4(value.value, previous, x.subtract(0.25).abs(), 1);
   });
@@ -193,16 +190,8 @@ window.shaderControlFlowProbe = async (gpu) => {
       const material = b.build();
       const mesh = new Mesh(geometry, material);
       scene.add(mesh);
-      try {
-        material.setUniform("gate", gate);
-      } catch {
-        /* If branch may compile gate as a constant operand */
-      }
-      try {
-        material.setUniform("live", gate);
-      } catch {
-        /* only Switch declares live */
-      }
+      for (const uniform of material.reflection.uniforms)
+        material.setUniform(uniform.name, gate);
       resolveWorldTransforms(scene);
       const refMat = new T.MeshBasicNodeMaterial();
       refMat.fragmentNode = row.reference();
