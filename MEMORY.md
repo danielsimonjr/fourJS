@@ -10,6 +10,13 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-02 — Open r187 parity packets are implemented from
+  `docs/plans/PARITY-BUILDER-GUIDE.md`. Each open packet in
+  `docs/plans/THREEJS-PARITY-PLAN.md` has a Steps list. `three/tsl` credit still
+  requires a three-way comparison. The checker reads
+  `documented lower bound is **N of 819**` and `**N of 819 public TSL bindings**`,
+  not the first sentence of the entry-point doc (that sentence can lag).
+
 - 2026-12-02 — The documented `three/tsl` behavioral lower bound is **687 of 819** after #1377:
   **526** inventory names plus **161** outside names. The eight bump, normal, and
   front-facing names do not overlap the 153 outside names through #1375. Supersedes the
