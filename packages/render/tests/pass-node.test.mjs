@@ -71,13 +71,8 @@ it("selects a pass texture with the r187 (pass, texture) argument order", () => 
   expect(selected.texture).toBe(scenePass.renderTarget.colorTexture);
   // The reversed runtime call — (texture, pass) — must throw, not sample.
   expect(() =>
-    passTexture(
-      scenePass.getTexture() as unknown as PassNode,
-      scenePass.getTexture(),
-    ),
+    passTexture(scenePass.getTexture(), scenePass.getTexture()),
   ).toThrow(TypeError);
-  expect(() =>
-    passTexture(scenePass, {} as RenderTarget["colorTexture"]),
-  ).toThrow(TypeError);
+  expect(() => passTexture(scenePass, {})).toThrow(TypeError);
   scenePass.dispose();
 });
