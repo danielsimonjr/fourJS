@@ -23,7 +23,6 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ### 2026-12-02 — TSL loop, event, debug, sampling and rotation parity (#1393)
 
-
 - Added `@fourjs/materials` `shader-loop-utils` helpers for `LoopNode`,
   `FunctionOverloadingNode`, `EventNode`, `DebugNode`, `SampleNode`,
   `RotateNode` and `MaxMipLevelNode`, plus `shaderMatcapUv` beside
