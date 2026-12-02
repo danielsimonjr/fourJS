@@ -17,6 +17,12 @@ function effect() {
   return { kind: "graph" as const, graph: b.graph() };
 }
 
+/** The r187 source node the reference `RTTNode` renders; never draws here. */
+function sourceNode() {
+  const b = new ShaderGraphBuilder("screen");
+  return b.vec4(0.25, 0.5, 0.75, 1);
+}
+
 it("renders the same internal target size r187's RTTNode constructor builds", () => {
   const cases: ReadonlyArray<readonly [number | null, number | null, number]> =
     [
@@ -32,9 +38,9 @@ it("renders the same internal target size r187's RTTNode constructor builds", ()
   const renderer = { renderEffect: vi.fn() };
   try {
     for (const [width, height, scale] of cases) {
-      // A null node is enough: the constructor only records it and builds the
-      // internal target, and this row compares target dimensions, never pixels.
-      const reference = new RTTNode(null, width, height, {
+      // The node argument is only recorded by the constructor; this row
+      // compares the internal target dimensions it builds, never pixels.
+      const reference = new RTTNode(sourceNode() as never, width, height, {
         resolutionScale: scale,
       });
       const target = new ShaderRenderTexture(effect(), {
@@ -44,13 +50,13 @@ it("renders the same internal target size r187's RTTNode constructor builds", ()
       });
       try {
         const texture = target.update(renderer, source.colorTexture);
+        const referenceTarget = reference.renderTarget;
+        if (referenceTarget === null)
+          throw new Error("r187 RTTNode built no target");
         expect(
           [texture.width, texture.height],
           `scale ${String(scale)} on ${String(width)}x${String(height)}`,
-        ).toEqual([
-          reference.renderTarget.width,
-          reference.renderTarget.height,
-        ]);
+        ).toEqual([referenceTarget.width, referenceTarget.height]);
       } finally {
         target.dispose();
       }

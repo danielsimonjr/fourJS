@@ -104,11 +104,10 @@ it("matches r187's constructed target size for every size and scale pair", () =>
     });
     // r187's constructor argument order is (node, width, height, options) and
     // the null fallback is 1, so the effective size is the helper's width and
-    // height after the same `?? 1`.
-    expect([rtt.width, rtt.height]).toEqual([
-      reference.renderTarget.width,
-      reference.renderTarget.height,
-    ]);
+    // height after the same `?? 1`. The constructed target is never null here.
+    const target = reference.renderTarget;
+    if (target === null) throw new Error("r187 RTTNode built no target");
+    expect([rtt.width, rtt.height]).toEqual([target.width, target.height]);
     expect(rtt.resolutionScale).toBe(reference.getResolutionScale());
   }
 });
