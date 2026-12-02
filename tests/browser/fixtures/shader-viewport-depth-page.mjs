@@ -116,12 +116,13 @@ async function compareValue(
   return { ...row, actual, reference };
 }
 
+const reversedDepthOps = new Set([
+  "orthographicDepthToViewZ",
+  "perspectiveDepthToViewZ",
+]);
+
 async function runConversions(native, ref, gpu, reversed, logarithmic) {
-  ref.reversedDepthBuffer = reversed;
   ref.logarithmicDepthBuffer = logarithmic;
-  if (gpu) {
-    native.reversedDepthBuffer = reversed;
-  }
   const inputTarget = new RenderTarget({ width: 1, height: 1 });
   native.render(
     new Scene(),
@@ -204,6 +205,9 @@ async function runConversions(native, ref, gpu, reversed, logarithmic) {
   const rows = [];
   try {
     for (const spec of specs) {
+      const useReversed = reversedDepthOps.has(spec.op) && reversed;
+      ref.reversedDepthBuffer = useReversed;
+      if (gpu) native.reversedDepthBuffer = useReversed;
       const graph = nativeValueGraph(spec.native);
       for (const input of conversionInputs) {
         const mat = referenceMaterial(spec.ref, input);

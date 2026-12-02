@@ -57,25 +57,11 @@ it("compiles orthographic, reversed and logarithmic viewport depth conversions",
     far = b.uniform("far", "float"),
     viewZ = b.uniform("viewZ", "float"),
     depth = b.uniform("depth", "float");
-  const ortho = shaderViewZToOrthographicDepth(b, viewZ, near, far);
-  const revOrtho = shaderViewZToReversedOrthographicDepth(b, viewZ, near, far);
-  const orthoBack = shaderOrthographicDepthToViewZ(b, depth, near, far, false);
-  const revOrthoBack = shaderOrthographicDepthToViewZ(
-    b,
-    depth,
-    near,
-    far,
-    true,
-  );
-  const revPersp = shaderViewZToReversedPerspectiveDepth(b, viewZ, near, far);
-  const revPerspBack = shaderPerspectiveDepthToViewZ(b, depth, near, far, true);
-  const log = shaderViewZToLogarithmicDepth(b, viewZ, near, far);
-  const logBack = shaderLogarithmicDepthToViewZ(b, depth, near, far);
   b.output.color = b.vec4(
-    ortho,
-    revOrtho,
+    shaderViewZToOrthographicDepth(b, viewZ, near, far),
+    shaderViewZToReversedOrthographicDepth(b, viewZ, near, far),
     shaderViewZToLogarithmicDepth(b, viewZ, near, far),
-    revPerspBack,
+    shaderPerspectiveDepthToViewZ(b, depth, near, far, true),
   );
   const graph = b.graph();
   expect(graph.nodes.some((node) => node.kind === "unary")).toBe(true);
