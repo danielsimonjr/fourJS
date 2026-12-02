@@ -240,9 +240,8 @@ const caseRows = [
         b,
         shaderSplit(b, shaderVec4(b, 0.05, 0.15, 0.35, 0.95), "yzw"),
         0.625,
-        1,
       ),
-    reference: () => vec4(split(vec4(0.05, 0.15, 0.35, 0.95), "yzw"), 0.625, 1),
+    reference: () => vec4(split(vec4(0.05, 0.15, 0.35, 0.95), "yzw"), 0.625),
   },
   {
     name: "element",
