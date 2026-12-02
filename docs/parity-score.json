@@ -4,8 +4,8 @@
   "threeRevision": "0.187.0",
   "totalPublicBindings": 819,
   "inventoryCredit": 526,
-  "outsideBehavioralCredit": 107,
-  "creditedLowerBound": 633,
+  "outsideBehavioralCredit": 118,
+  "creditedLowerBound": 644,
   "ledgerSources": [
     "docs/R187-PARITY-STATUS.md",
     "docs/R187-TSL-ENTRYPOINT.md"
@@ -231,6 +231,26 @@
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
       "source": "inventory"
     },
+    "blendBurn": {
+      "evidence": "docs/guides/shader-display-colors.md",
+      "source": "outside"
+    },
+    "blendColor": {
+      "evidence": "docs/guides/shader-display-colors.md",
+      "source": "outside"
+    },
+    "blendDodge": {
+      "evidence": "docs/guides/shader-display-colors.md",
+      "source": "outside"
+    },
+    "blendOverlay": {
+      "evidence": "docs/guides/shader-display-colors.md",
+      "source": "outside"
+    },
+    "blendScreen": {
+      "evidence": "docs/guides/shader-display-colors.md",
+      "source": "outside"
+    },
     "bool": {
       "evidence": "tests/browser/fixtures/shader-constructors-page.mjs",
       "source": "outside"
@@ -342,6 +362,10 @@
     "cbrt": {
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
       "source": "inventory"
+    },
+    "cdl": {
+      "evidence": "docs/guides/shader-display-colors.md",
+      "source": "outside"
     },
     "ceil": {
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
@@ -711,6 +735,10 @@
       "evidence": "docs/R187-TSL-COMPUTE.md",
       "source": "inventory"
     },
+    "grayscale": {
+      "evidence": "docs/guides/shader-display-colors.md",
+      "source": "outside"
+    },
     "greaterThan": {
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
       "source": "inventory"
@@ -742,6 +770,10 @@
     "highpModelViewMatrix": {
       "evidence": "docs/R187-TSL-ACCESSORS.md",
       "source": "inventory"
+    },
+    "hue": {
+      "evidence": "docs/guides/shader-display-colors.md",
+      "source": "outside"
     },
     "increment": {
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
@@ -1735,6 +1767,10 @@
       "evidence": "docs/R187-TSL-ACCESSORS.md",
       "source": "inventory"
     },
+    "posterize": {
+      "evidence": "docs/guides/shader-display-colors.md",
+      "source": "outside"
+    },
     "pow": {
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
       "source": "inventory"
@@ -1922,6 +1958,10 @@
     "saturate": {
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
       "source": "inventory"
+    },
+    "saturation": {
+      "evidence": "docs/guides/shader-display-colors.md",
+      "source": "outside"
     },
     "select": {
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
@@ -2510,6 +2550,10 @@
     "vertexStage": {
       "evidence": "docs/R187-TSL-CORE.md",
       "source": "inventory"
+    },
+    "vibrance": {
+      "evidence": "docs/guides/shader-display-colors.md",
+      "source": "outside"
     },
     "viewportSafeUV": {
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",

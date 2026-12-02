@@ -1,4 +1,17 @@
 import { checkOfflineTslModule } from "./offline-tsl-check.js";
+import {
+  referenceBlendBurn,
+  referenceBlendColor,
+  referenceBlendDodge,
+  referenceBlendOverlay,
+  referenceBlendScreen,
+  referenceShaderCdl,
+  referenceShaderGrayscale,
+  referenceShaderHue,
+  referenceShaderPosterize,
+  referenceShaderSaturation,
+  referenceShaderVibrance,
+} from "@fourjs/materials";
 import { execFileSync } from "node:child_process";
 import type { ShaderGraph } from "@fourjs/materials";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -2667,6 +2680,103 @@ export function registerCubeBackgroundTest(): void {
       }
     }
   });
+  const displayProbeXs = [0.125, 0.375, 0.625, 0.875];
+  const displayProbeGates = [0, 1, -1, -1];
+  const displayProbeWeights = [0.2, 0.3, 0.5] as const;
+
+  /**
+   * Closed-form channels must quantize to the stored UNORM code.
+   * A one-code gap is accepted only when the formula sits on a rounding
+   * boundary (`blendDodge` division). Equality with r187 stays exact.
+   */
+  function expectDisplayFormula(
+    actual: number[],
+    ideal: readonly number[],
+  ): void {
+    expect(actual).toHaveLength(ideal.length);
+    ideal.forEach((value, index) => {
+      const scaled = Math.min(1, Math.max(0, value)) * 255;
+      const nearest = Math.round(scaled);
+      const gap = Math.abs(actual[index] - nearest);
+      expect(
+        gap === 0 || (gap === 1 && Math.abs(scaled - nearest) >= 0.45),
+      ).toBe(true);
+    });
+  }
+
+  /** Four RGBA texels for one blend or grading draw, independent of r187. */
+  function displayProbeFormula(
+    mode:
+      | "burn"
+      | "dodge"
+      | "screen"
+      | "overlay"
+      | "source-over"
+      | "grayscale"
+      | "saturation"
+      | "vibrance"
+      | "hue"
+      | "posterize"
+      | "cdl",
+    gate: number,
+  ): number[] {
+    return displayProbeXs.flatMap((x) => {
+      const base: [number, number, number] = [x, 0.5, gate * 0.25 + 0.5];
+      const top: [number, number, number] = [0.25, 0.75, x];
+      if (mode === "burn") return [...referenceBlendBurn(base, top), 1];
+      if (mode === "dodge") return [...referenceBlendDodge(base, top), 1];
+      if (mode === "screen") return [...referenceBlendScreen(base, top), 1];
+      if (mode === "overlay") return [...referenceBlendOverlay(base, top), 1];
+      if (mode === "source-over")
+        return referenceBlendColor(
+          [...base, 0.625],
+          [...top, gate * 0.5 + 0.5],
+        );
+      const samples: [number, number, number][] = [
+        [x, 0.25, 0.75],
+        [0.75, x, 0.25],
+        [0.25, 0.75, x],
+        [gate, x, 0.5],
+      ];
+      if (mode === "grayscale")
+        return samples.map((sample) =>
+          referenceShaderGrayscale(sample, displayProbeWeights),
+        );
+      if (mode === "saturation") {
+        const graded = samples.map((sample) =>
+          referenceShaderSaturation(sample, gate + 1, displayProbeWeights),
+        );
+        return [graded[0][0], graded[1][1], graded[2][2], graded[3][0]];
+      }
+      if (mode === "vibrance") {
+        const graded = samples.map((sample) =>
+          referenceShaderVibrance(sample, gate),
+        );
+        return [graded[0][0], graded[1][1], graded[2][2], graded[3][0]];
+      }
+      if (mode === "hue") {
+        const graded = samples.map((sample) =>
+          referenceShaderHue(sample, gate),
+        );
+        return [graded[0][0], graded[1][1], graded[2][2], graded[3][0]];
+      }
+      if (mode === "posterize")
+        return [
+          referenceShaderPosterize(x, 3),
+          referenceShaderPosterize(gate + 0.25, 5),
+          referenceShaderPosterize(x * 0.75 + 0.125, 4),
+          referenceShaderPosterize(gate, 6),
+        ];
+      return referenceShaderCdl([x, 0.25, 0.75, x], {
+        slope: [1.5, 0.75, 1],
+        offset: [-0.25, 0.125, 0],
+        power: [1.5, 2, 0.5],
+        saturation: gate + 1,
+        coefficients: displayProbeWeights,
+      });
+    });
+  }
+
   for (const mode of [
     "burn",
     "dodge",
@@ -2674,7 +2784,14 @@ export function registerCubeBackgroundTest(): void {
     "overlay",
     "source-over",
   ] as const) {
-    test(`shader blend ${mode} matches r187 BlendModes`, async ({
+    const r187Name = {
+      burn: "blendBurn",
+      dodge: "blendDodge",
+      screen: "blendScreen",
+      overlay: "blendOverlay",
+      "source-over": "blendColor",
+    }[mode];
+    test(`TSL ${r187Name} matches r187 on both backends`, async ({
       page,
     }, info) => {
       await loadProbe(
@@ -2686,8 +2803,14 @@ export function registerCubeBackgroundTest(): void {
         ({ gpu, mode }) => window.shaderMat2Probe(gpu, mode),
         { gpu: info.project.name === "webgpu", mode },
       );
-      for (const { actual, expected } of frames)
-        expect(actual).toEqual(expected);
+      expect(frames).toHaveLength(displayProbeGates.length);
+      frames.forEach((frame, index) => {
+        expect(frame.actual).toEqual(frame.expected);
+        expectDisplayFormula(
+          frame.actual,
+          displayProbeFormula(mode, displayProbeGates[index]),
+        );
+      });
     });
   }
   test("range remapping matches extrapolated and clamped r187 outputs", async ({
@@ -2760,8 +2883,17 @@ export function registerCubeBackgroundTest(): void {
     expect(frames[0].actual.slice(0, 4)).toEqual([0, 0, 0, 0]);
     expect(frames[0].actual.slice(12)).toEqual([128, 255, 128, 191]);
   });
-  for (const mode of ["luma", "vibrance", "grading"] as const) {
-    test(`color adjustment ${mode} matches r187`, async ({ page }, info) => {
+  for (const mode of [
+    "grayscale",
+    "saturation",
+    "vibrance",
+    "hue",
+    "posterize",
+    "cdl",
+  ] as const) {
+    test(`TSL color adjustment ${mode} matches r187 and native output`, async ({
+      page,
+    }, info) => {
       await loadProbe(
         page,
         "shader-mat2-page.ts",
@@ -2771,8 +2903,14 @@ export function registerCubeBackgroundTest(): void {
         ({ gpu, mode }) => window.shaderMat2Probe(gpu, mode),
         { gpu: info.project.name === "webgpu", mode },
       );
-      for (const { actual, expected } of frames)
-        expect(actual).toEqual(expected);
+      expect(frames).toHaveLength(displayProbeGates.length);
+      frames.forEach((frame, index) => {
+        expect(frame.actual).toEqual(frame.expected);
+        expectDisplayFormula(
+          frame.actual,
+          displayProbeFormula(mode, displayProbeGates[index]),
+        );
+      });
     });
   }
   for (const mode of ["distort", "atlas", "equirect"] as const) {

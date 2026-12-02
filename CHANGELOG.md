@@ -13,7 +13,13 @@ specification; until then, entries are grouped by date under **Unreleased**.
 - Added `@fourjs/materials` `shader-constructors` helpers and a dual-backend browser
   fixture that compares all 24 `nodes/tsl` constructor and conversion exports with
   pinned `three@0.187.0`. The documented `three/tsl` behavioral lower bound rises to
-  **633 of 819**. [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1390)
+  **644 of 819**. [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1390)
+
+### 2026-12-02 — TSL blend and color-adjustment parity (#1378)
+
+- Credited eleven display `three/tsl` exports with per-operation RGBA readbacks on both GPU
+  backends, independent reference formulas and a native `shaderGrayscale` helper. The
+  documented behavioral lower bound is **620 of 819**. [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1378) · [Display guide](docs/guides/shader-display-colors.md#blend-modes-and-color-adjustment)
 
 ### 2026-12-02 — TSL parity score CI guard
 
