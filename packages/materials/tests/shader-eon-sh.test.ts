@@ -342,7 +342,11 @@ function expectEpsilonGate(graph: ShaderGraph): void {
   );
   expect(gates, "one zero-roughness gate").toHaveLength(1);
   const gate = gates[0] ?? -1;
-  expect(floatConstant(graph, nodeAt(graph, gate).right)).toBe(EON_EPSILON);
+  const gateNode = nodeAt(graph, gate);
+  expect(gateNode.kind === "binary" ? gateNode : null, "gate is a binary op")
+    .not.toBeNull();
+  if (gateNode.kind === "binary")
+    expect(floatConstant(graph, gateNode.right)).toBe(EON_EPSILON);
   const selects = graph.nodes.filter(
     (node) =>
       node.kind === "ternary" &&
@@ -405,11 +409,17 @@ it("clamps the albedo and the albedo polynomial's mu as r187 does", () => {
   // `diffuseColor.clamp()` and the polynomial's `mu: dotNV.clamp()` must
   // both be present, each fed by its own raw input node.
   expect(
-    clamps.filter((id) => nodeAt(graph, id).inputs[0] === diffuse.nodeId),
+    clamps.filter((id) => {
+      const node = nodeAt(graph, id);
+      return node.kind === "ternary" && node.inputs[0] === diffuse.nodeId;
+    }),
     "the albedo clamps diffuseColor",
   ).toHaveLength(1);
   expect(
-    clamps.filter((id) => nodeAt(graph, id).inputs[0] === mu.nodeId),
+    clamps.filter((id) => {
+      const node = nodeAt(graph, id);
+      return node.kind === "ternary" && node.inputs[0] === mu.nodeId;
+    }),
     "the polynomial's mu is the clamped dotNV",
   ).toHaveLength(1);
 });
