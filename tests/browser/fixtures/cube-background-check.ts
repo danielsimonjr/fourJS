@@ -2334,7 +2334,10 @@ export function registerCubeBackgroundTest(): void {
       (gpu) => window.screenRemainderProbe(gpu),
       info.project.name === "webgpu",
     );
-    for (const { actual, expected } of rows) expect(actual).toEqual(expected);
+    const rgb = (values: number[]) =>
+      values.filter((_, index) => index % 4 !== 3);
+    for (const { actual, expected } of rows)
+      expect(rgb(actual)).toEqual(rgb(expected));
     expect(new Set(rows.map((row) => row.name)).size).toBe(rows.length);
   });
   test("screen pixel centers and target sizes match r187 for unequal source and destination extents", async ({

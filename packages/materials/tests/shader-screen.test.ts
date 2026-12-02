@@ -18,13 +18,18 @@ describe("shaderScreenNode", () => {
       const row = new ShaderGraphBuilder("screen");
       const value = shaderScreenNode(row, scope);
       row.output.color =
-        scope === SHADER_SCREEN_VIEWPORT ? value : row.vec4(value, 0, 0, 1);
+        scope === SHADER_SCREEN_VIEWPORT
+          ? value
+          : row.vec4(value.swizzle("x"), value.swizzle("y"), 0, 1);
       expect(row.graph().domain).toBe("screen");
     }
     const chained = new ShaderGraphBuilder("screen");
+    const uv = chained.viewportUV();
     chained.output.color = chained.vec4(
-      chained.viewportUV(),
+      uv.swizzle("x"),
+      uv.swizzle("y"),
       chained.screenDPR(),
+      1,
     );
     expect(chained.graph().nodes.map((node) => node.kind)).toContain(
       "screenDPR",

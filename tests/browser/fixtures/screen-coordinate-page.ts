@@ -264,9 +264,9 @@ async function remainderProbe(gpu: boolean) {
       },
     },
   ] as const;
-  const w = 2,
-    h = 2;
-  const rect = { x: 0, y: 0, width: 2, height: 2 };
+  const w = 4,
+    h = 4;
+  const rect = { x: 1, y: 1, width: 2, height: 2 };
   const scene = new T.Scene();
   const cam = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
   cam.position.z = 2;
@@ -306,8 +306,17 @@ async function remainderProbe(gpu: boolean) {
           rect,
           effect: { kind: "graph", graph },
         });
-        const actual = [...new Uint8Array(await native.readPixels(target))];
-        rows.push({ name: row.name, actual, expected });
+        const full = [...new Uint8Array(await native.readPixels(target))];
+        const pick = (buffer: number[]) => {
+          const crop: number[] = [];
+          for (let y = rect.y; y < rect.y + rect.height; y++)
+            for (let x = rect.x; x < rect.x + rect.width; x++) {
+              const i = 4 * (y * w + x);
+              crop.push(...buffer.slice(i, i + 4));
+            }
+          return crop;
+        };
+        rows.push({ name: row.name, actual: pick(full), expected: pick(expected) });
       } finally {
         target.dispose();
         rt.dispose();
