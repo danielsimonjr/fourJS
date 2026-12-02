@@ -1,6 +1,6 @@
 # Three.js r187 public TSL inventory
 
-The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **762 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
+The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **763 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
 
 | Existing inventory                                             | All names | Names on `three/tsl` |
 | -------------------------------------------------------------- | --------: | -------------------: |
@@ -206,8 +206,8 @@ phases `none`. r187 `EventNode.setup` pipeline-callback registration
 
 ## Named comparisons through #1395a
 
-The seven `nodes/code` names below were uncredited. `js` is host-only and lands
-with #1395b, which closes #1395. These seven do not overlap the 218 outside
+The seven `nodes/code` names below were uncredited. `js` is host-only and is
+credited below with #1395b, which closes #1395. These seven do not overlap the 218 outside
 names through #1376, so outside-inventory credit is **225** and the documented
 lower bound is **751 of 819** (526 inventory + 225 outside).
 
@@ -231,6 +231,34 @@ serialized graph contains no fragment of the source. `expression` reports
 `FunctionCallNode` takes an object of parameters, all matching r187's own order.
 `out`/`inout` parameters belong to #1385 and are refused here.
 
+## Named comparisons through #1395b
+
+The last `nodes/code` name, `js`, is host-only. In r187 the `js` factory calls
+`code` with `js` as the language argument, and a `js` code node never compiles
+as a WebGL or WebGPU fragment, so there is no GPU readback for it. The
+comparison is the package test named below, which builds the r187 node through
+the named `three/tsl` import and the fourJS helper `shaderJs` with the same
+source and equivalent include lists, asserts the r187 node is a `CodeNode`
+whose language is `js` and whose code and include sources match, and evaluates
+the source on the CPU at `0.5` against the independent value `0.75`, exactly.
+A second row evaluates a call into a named js include the same way. `js` does
+not overlap the seven names through #1395a. After merged main at **760 of 819**
+(234 outside through #1380a), this packet raises outside-inventory credit from
+**234** to **235** and the documented lower bound to **761 of 819** (526
+inventory + 235 outside).
+
+| Group                     | Newly counted bindings | Evidence                                                                        |
+| ------------------------- | ---------------------- | ------------------------------------------------------------------------------- |
+| #1395b `js` (1 host-only) | `js`                   | [Host-only package checks](../packages/materials/tests/shader-js-host.test.mjs) |
+
+The fourJS helper is the authoring-time evaluator r187 defers to the host: it
+parses one closed arithmetic subset — decimal literals, parameters, unary plus
+and minus, add, subtract, multiply and divide, parentheses, and calls to the
+named declarations its includes carry — and evaluates the tree on the CPU
+without a renderer. Control flow, assignment, member access and every other
+JavaScript construct are refused rather than approximated, so no source text
+is ever handed to `eval`, `Function` or a backend (§60, §96).
+
 ## Named comparisons through #1376
 
 The four `nodes/display` pass scope and factory names below were credited in #1376 part 1. The two toon-outline names do not overlap those four or the 212 outside names through #1392b, so they raise outside-inventory credit from **216** to **218** and the documented lower bound to **744 of 819** (526 inventory + 218 outside). The color rows render a two-quad scene into each pass and compare all four channels per texel against r187 at an 8×8 target on WebGL2 and WebGPU, with an independent palette check on the native readback; the depth row compares the r187 `depthPass` linear-depth output texel by texel and requires every texel to equal the closed-form view-Z composition for one of the two subject depths or the cleared background; the two toon rows require nonempty interior, silhouette-ink and clear regions whose texel counts agree between fourJS and r187 within 12% (floor 48), a leftover (anti-aliased) band under a quarter of the frame, a center texel that matches the authored base colour on both engines, and a thicker factory thickness that paints more ink than the thinner constructor row.
@@ -249,7 +277,7 @@ The three r187 shadow-filter names below are credited in #1380a. They do not ove
 
 ## Named comparisons through #1380c
 
-The two r187 disk-filter names below are credited in #1380c. They do not overlap the 234 outside names through #1380a, so they raise outside-inventory credit from **234** to **236** and the documented lower bound to **762 of 819** (526 inventory + 236 outside). `PCFShadowFilter` sums five Vogel-disk taps around the shadow coordinate's xy pair, each a binary depth compare against its z, and divides the sum by five. The disk is rotated per fragment by `interleavedGradientNoise` of the screen coordinate times one full turn — r187's own primitive, already credited — and scaled by the radius over the map size. The rows draw four one-pixel-wide fragments on a 4×4 depth texture whose column depth is 0.25 on even and 0.75 on odd columns, so each fragment's own rotation lands on different texels and the four means differ. A zero-radius row collapses every tap onto the centre texel and must reproduce the single `BasicShadowFilter` compare in both directions, which a filter that still added neighbour taps would fail. `PointShadowFilter` displaces the same five taps in the tangent frame around r187's base direction, re-entering the cube map and recomputing each tap's reference depth with the maximum-absolute-component divide — the perspective divide a cube face applies. Dropping that divide makes every tap compare against the centre reference, which the fixture's three- and four-unit centre rows would then read as one instead of zero. Both cube maps store one depth on every face so the rows are portable between r187's WebGL and WebGPU builds, which disagree about which face a near-diagonal direction reads; the point rows still exercise the divide through the tap spread. Every row writes its result in red over 0.5 and 0.25 padding with alpha 1 against the clear colour 0.05, 0.1, 0.15, 1, and native helpers match the r187 readback exactly on WebGL2 and WebGPU. The array-texture depth-layer branch and the point bias are package-test-only.
+The two r187 disk-filter names below are credited in #1380c. They do not overlap the 235 outside names through #1395b, so they raise outside-inventory credit from **235** to **237** and the documented lower bound to **763 of 819** (526 inventory + 237 outside). `PCFShadowFilter` sums five Vogel-disk taps around the shadow coordinate's xy pair, each a binary depth compare against its z, and divides the sum by five. The disk is rotated per fragment by `interleavedGradientNoise` of the screen coordinate times one full turn — r187's own primitive, already credited — and scaled by the radius over the map size. The rows draw four one-pixel-wide fragments on a 4×4 depth texture whose column depth is 0.25 on even and 0.75 on odd columns, so each fragment's own rotation lands on different texels and the four means differ. A zero-radius row collapses every tap onto the centre texel and must reproduce the single `BasicShadowFilter` compare in both directions, which a filter that still added neighbour taps would fail. `PointShadowFilter` displaces the same five taps in the tangent frame around r187's base direction, re-entering the cube map and recomputing each tap's reference depth with the maximum-absolute-component divide — the perspective divide a cube face applies. Dropping that divide makes every tap compare against the centre reference, which the fixture's three- and four-unit centre rows would then read as one instead of zero. Both cube maps store one depth on every face so the rows are portable between r187's WebGL and WebGPU builds, which disagree about which face a near-diagonal direction reads; the point rows still exercise the divide through the tap spread. Every row writes its result in red over 0.5 and 0.25 padding with alpha 1 against the clear colour 0.05, 0.1, 0.15, 1, and native helpers match the r187 readback exactly on WebGL2 and WebGPU. The array-texture depth-layer branch and the point bias are package-test-only.
 
 | Group                          | Newly counted bindings                 | Evidence                                                                                                                                                            |
 | ------------------------------ | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
