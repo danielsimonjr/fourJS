@@ -39,7 +39,9 @@ export function shaderRenderOutput(
     rgba = shaderUnpremultiplyAlpha(b, rgba);
   }
   if (toneMapping !== "none") {
-    rgba = shaderToneMapping(b, rgba, toneMapping, options.exposure);
+    // Screen effects have no draw-hook exposure binding; default matches
+    // renderer `toneMappingExposure === 1` (r187 `RenderOutputNode`).
+    rgba = shaderToneMapping(b, rgba, toneMapping, options.exposure ?? 1);
   }
   if (outputColorSpace === "srgb") {
     rgba = shaderConvertColorSpace(b, rgba, { target: "srgb" });

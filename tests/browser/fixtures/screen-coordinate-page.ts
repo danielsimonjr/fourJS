@@ -20,9 +20,8 @@ import {
 import * as T from "three/webgpu";
 import {
   Fn,
-  RenderOutputNode,
-  ScreenNode,
   float,
+  renderOutput,
   Switch,
   uniform,
   uv,
@@ -37,6 +36,7 @@ import {
   viewportUV,
   vec4,
 } from "three/tsl";
+import ScreenNode from "three/src/nodes/display/ScreenNode.js";
 
 async function probe(gpu: boolean, readViewport = false, switchCases = false) {
   registerNodeMaterialPipeline();
@@ -211,7 +211,10 @@ async function remainderProbe(gpu: boolean) {
         const metric = b.viewportSize().divide(8);
         return b.vec4(metric.swizzle("x"), metric.swizzle("y"), 0, 1);
       },
-      ref: () => vec4(viewportSize.div(8), 0, 0, 1),
+      ref: () => {
+        const m = viewportSize.div(8);
+        return vec4(m.x, m.y, 0, 1);
+      },
     },
     {
       name: "viewportCoordinate",
@@ -219,7 +222,10 @@ async function remainderProbe(gpu: boolean) {
         const metric = b.viewportCoordinate().divide(8);
         return b.vec4(metric.swizzle("x"), metric.swizzle("y"), 0, 1);
       },
-      ref: () => vec4(viewportCoordinate.div(8), 0, 0, 1),
+      ref: () => {
+        const m = viewportCoordinate.div(8);
+        return vec4(m.x, m.y, 0, 1);
+      },
     },
     {
       name: "viewportUV",
@@ -227,7 +233,7 @@ async function remainderProbe(gpu: boolean) {
         const metric = b.viewportUV();
         return b.vec4(metric.swizzle("x"), metric.swizzle("y"), 0, 1);
       },
-      ref: () => vec4(viewportUV, 0, 0, 1),
+      ref: () => vec4(viewportUV.x, viewportUV.y, 0, 1),
     },
     {
       name: "screenUV",
@@ -235,7 +241,7 @@ async function remainderProbe(gpu: boolean) {
         const metric = b.screenUV();
         return b.vec4(metric.swizzle("x"), metric.swizzle("y"), 0, 1);
       },
-      ref: () => vec4(screenUV, 0, 0, 1),
+      ref: () => vec4(screenUV.x, screenUV.y, 0, 1),
     },
     {
       name: "ScreenNode",
@@ -243,7 +249,10 @@ async function remainderProbe(gpu: boolean) {
         const metric = shaderScreenNode(b, SHADER_SCREEN_UV);
         return b.vec4(metric.swizzle("x"), metric.swizzle("y"), 0, 1);
       },
-      ref: () => vec4(new ScreenNode(ScreenNode.UV), 0, 0, 1),
+      ref: () => {
+        const m = new ScreenNode(ScreenNode.UV);
+        return vec4(m.x, m.y, 0, 1);
+      },
     },
     {
       name: "RenderOutputNode",
@@ -254,7 +263,7 @@ async function remainderProbe(gpu: boolean) {
           premultipliedAlpha: false,
         }),
       ref: () => {
-        const output = new RenderOutputNode(
+        const output = renderOutput(
           vec4(0.75, 0.2, 0.1, 1),
           T.ReinhardToneMapping,
           T.SRGBColorSpace,
