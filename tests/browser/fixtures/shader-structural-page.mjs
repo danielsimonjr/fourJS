@@ -1,6 +1,7 @@
 import { planeGeometry } from "@fourjs/geometry";
 import {
   NodeMaterialBuilder,
+  ShaderStorageBuffer,
   ShaderStructType,
   shaderArrayElementNode,
   shaderConvertNode,
@@ -9,6 +10,7 @@ import {
   shaderMemberNode,
   shaderSetNode,
   shaderSplitNode,
+  shaderStorageElementNode,
 } from "@fourjs/materials";
 import { Mesh, RenderTarget } from "@fourjs/render";
 import {
@@ -29,14 +31,18 @@ import * as T from "three/webgpu";
 import {
   ArrayElementNode,
   ConvertNode,
+  Fn,
   FlipNode,
   JoinNode,
   MemberNode,
   SetNode,
   SplitNode,
+  StorageArrayElementNode,
+  StorageBufferNode,
   float,
   struct,
   uniformArray,
+  uv,
   vec2,
   vec3,
   vec4,
@@ -139,6 +145,34 @@ const caseRows = [
   },
 ];
 
+function storageNativeMaterial() {
+  const b = new NodeMaterialBuilder();
+  const index = b.uv().swizzle("x").multiply(3).floor();
+  b.output.color = b.vec4(
+    shaderStorageElementNode(b, "words", "float", 3, index),
+    0,
+    0,
+    1,
+  );
+  return b.build();
+}
+
+function storageReferenceMaterial() {
+  const attribute = new T.StorageBufferAttribute(
+    new Float32Array([0.2, 0.5, 0.9]),
+    1,
+  );
+  const words = new StorageBufferNode(attribute, "float", 3).toReadOnly();
+  const material = new T.MeshBasicNodeMaterial();
+  material.fragmentNode = Fn(() => {
+    const word = new StorageArrayElementNode(words, uv().x.mul(3).floor());
+    return vec4(word, 0, 0, 1);
+  })();
+  return { material, attribute };
+}
+
+const STORAGE_ELEMENT_COUNT = 3;
+
 window.shaderStructuralProbe = async (gpu) => {
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
@@ -226,7 +260,91 @@ window.shaderStructuralProbe = async (gpu) => {
       }
     }
 
-    return { rows };
+    const words = new ShaderStorageBuffer("float", STORAGE_ELEMENT_COUNT);
+    words.data.set([0.2, 0.5, 0.9]);
+    const width = STORAGE_ELEMENT_COUNT;
+    const target = new RenderTarget({
+      width,
+      height: 1,
+      format: "rgba8",
+    });
+    const rt = new T.RenderTarget(width, 1);
+    rt.texture.colorSpace = T.NoColorSpace;
+    let storage;
+    try {
+      const material = storageNativeMaterial();
+      material.setStorage("words", words);
+      const mesh = new Mesh(geometry, material);
+      scene.add(mesh);
+      resolveWorldTransforms(scene);
+      const { material: refMat, attribute } = storageReferenceMaterial();
+      const refMesh = new T.Mesh(rg, refMat);
+      rs.add(refMesh);
+      try {
+        reference.setRenderTarget(rt);
+        reference.render(rs, rc);
+        native.render(
+          scene,
+          [createFullscreenViewport(camera)],
+          undefined,
+          target,
+        );
+        const actual = Array.from(
+          new Uint8Array(await native.readPixels(target)),
+        );
+        const referenceBytes = Array.from(
+          await reference.readRenderTargetPixelsAsync(rt, 0, 0, width, 1),
+        ).slice(0, width * 4);
+        let max = 0;
+        let cpu = 0;
+        let nativeSkipped = true;
+        let referenceMatchesWords = true;
+        const lanes = [0.2, 0.5, 0.9];
+        for (let cell = 0; cell < width; cell++) {
+          for (let lane = 0; lane < 4; lane++) {
+            const expected = lane === 0 ? lanes[cell] : lane === 3 ? 1 : 0;
+            const a = actual[cell * 4 + lane] / 255;
+            const r = referenceBytes[cell * 4 + lane] / 255;
+            if (actual[cell * 4 + lane] !== 0) nativeSkipped = false;
+            if (Math.abs(r - expected) > 2 / 255) referenceMatchesWords = false;
+            max = Math.max(
+              max,
+              Math.abs(
+                actual[cell * 4 + lane] - referenceBytes[cell * 4 + lane],
+              ) / 255,
+            );
+            cpu = Math.max(cpu, Math.abs(a - expected), Math.abs(r - expected));
+          }
+        }
+        storage = gpu
+          ? { rejected: false, max, cpu, actual, reference: referenceBytes }
+          : {
+              rejected: true,
+              nativeSkipped,
+              referenceMatchesWords,
+              actual,
+              reference: referenceBytes,
+            };
+      } finally {
+        material.dispose();
+        scene.remove(mesh);
+        rs.remove(refMesh);
+        refMat.dispose();
+        attribute.dispose();
+      }
+    } catch (error) {
+      storage = {
+        rejected: true,
+        nativeSkipped: false,
+        referenceMatchesWords: false,
+        message: error instanceof Error ? error.message : String(error),
+      };
+    } finally {
+      target.dispose();
+      rt.dispose();
+      words.dispose();
+    }
+    return { rows, storage };
   } finally {
     geometry.dispose();
     rg.dispose();

@@ -10,13 +10,13 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
-- 2026-12-02 — The documented `three/tsl` behavioral lower bound is **717 of 819** after
-  #1392a (seven structural utility node classes): **526** inventory names plus **191**
-  outside names. The seven structural classes do not overlap the 184 outside names through
-  #1391. The eighth family member, `StorageArrayElementNode`, lands with #1392b as a WebGPU
-  storage readback; on WebGL2 the fourJS backend skips the storage graph (§61) and r187's
-  WebGL fallback interpolates the attribute instead of indexing it. Supersedes the
-  710-of-819 and 693-of-819 entries below.
+- 2026-12-02 — The documented `three/tsl` behavioral lower bound is **718 of 819** after #1392
+  (structural utility node classes): **526** inventory names plus **192** outside names. The
+  eight structural classes do not overlap the 184 outside names through #1391.
+  `StorageArrayElementNode` is compared on WebGPU only; WebGL2 refuses the storage graph
+  (§61 skips the draw) and r187's WebGL fallback interpolates the attribute instead of
+  indexing it, so the WebGL2 project asserts that refusal. Supersedes the 710-of-819 and
+  693-of-819 entries below.
 
 - 2026-12-02 — The documented `three/tsl` behavioral lower bound is **710 of 819** after #1379
   and #1391: **526** inventory names plus **184** outside names. The seventeen

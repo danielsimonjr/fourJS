@@ -11,7 +11,9 @@ import {
 } from "./node-material-builder.js";
 import { shaderConvert } from "./shader-constructors.js";
 import {
+  isShaderStorageElementType,
   SHADER_VALUE_COMPONENTS,
+  type ShaderStorageElementType,
   type ShaderValueType,
 } from "./shader-graph.js";
 import { ShaderStructValue } from "./shader-struct.js";
@@ -176,4 +178,23 @@ export function shaderSetNode(
     default:
       return builder.vec4(...parts);
   }
+}
+
+/**
+ * TSL `StorageArrayElementNode` — reads element `index` of a read-only
+ * storage buffer bound by name with `NodeMaterial.setStorage` (§82).
+ * WebGL 2 has no storage buffers, so a graph using this node is refused there.
+ */
+export function shaderStorageElementNode(
+  builder: ShaderGraphBuilder,
+  name: string,
+  type: ShaderStorageElementType,
+  count: number,
+  index: ShaderOperand,
+): ShaderExpression {
+  if (!isShaderStorageElementType(type))
+    throw new RangeError(
+      `shaderStorageElementNode element type must be a numeric scalar or vector; got ${JSON.stringify(type)}.`,
+    );
+  return builder.storage(name, type, count, index);
 }

@@ -254,6 +254,7 @@ export {
   shaderMemberNode,
   shaderSetNode,
   shaderSplitNode,
+  shaderStorageElementNode,
 } from "./shader-structural.js";
 export type {
   ShaderFunctionDefinition,
