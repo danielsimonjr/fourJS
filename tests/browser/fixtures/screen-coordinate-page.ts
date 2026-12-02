@@ -1,7 +1,4 @@
-import {
-  ShaderGraphBuilder,
-  shaderScreenNode,
-} from "@fourjs/materials";
+import { ShaderGraphBuilder, shaderScreenNode } from "@fourjs/materials";
 import { RenderTarget, shaderRenderOutput } from "@fourjs/render";
 import {
   WebglRenderer,
