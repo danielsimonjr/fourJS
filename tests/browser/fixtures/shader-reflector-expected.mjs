@@ -14,32 +14,40 @@
  * elsewhere; the ground quad is directly visible beyond the mirror.
  */
 
-export const CLEAR_COLOR = [0.05, 0.1, 0.15, 1];
-export const GROUND_COLOR = [0, 0.5, 0.25, 1];
-export const SPHERE_COLOR = [1, 0, 0, 1];
+export const CLEAR_COLOR = Object.freeze([0.05, 0.1, 0.15, 1]);
+export const GROUND_COLOR = Object.freeze([0, 0.5, 0.25, 1]);
+export const SPHERE_COLOR = Object.freeze([1, 0, 0, 1]);
 
 /** Output render size in texels; both engines render and read this target. */
-export const OUTPUT = { width: 32, height: 24 };
+export const OUTPUT = Object.freeze({ width: 32, height: 24 });
 
 /**
  * The shared centered perspective camera: vertical field of view in radians,
  * aspect width/height, eye on the view ray through `lookAt`.
  */
-export const CAMERA = {
-  eye: [0, 1.789, 3.578],
-  lookAt: [0, 0, 0],
-  up: [0, 1, 0],
+export const CAMERA = Object.freeze({
+  eye: Object.freeze([0, 1.789, 3.578]),
+  lookAt: Object.freeze([0, 0, 0]),
+  up: Object.freeze([0, 1, 0]),
   fieldOfViewRadians: 2 * Math.atan(0.6),
   aspect: OUTPUT.width / OUTPUT.height,
   near: 0.1,
   far: 50,
-};
+});
 
 /** Mirror quad: 3 wide along world X, 6 deep along world Z, centered z = 1.5. */
-export const MIRROR = { width: 3, depth: 6, center: [0, 0, 1.5] };
+export const MIRROR = Object.freeze({
+  width: 3,
+  depth: 6,
+  center: Object.freeze([0, 0, 1.5]),
+});
 
 /** Ground quad: 16 wide along world X, 4.5 deep along world Z, centered z = -3.75. */
-export const GROUND = { width: 16, depth: 4.5, center: [0, -0.001, -3.75] };
+export const GROUND = Object.freeze({
+  width: 16,
+  depth: 4.5,
+  center: Object.freeze([0, -0.001, -3.75]),
+});
 
 /**
  * The reflected object: unlit red, floating clear of the mirror plane. It sits
@@ -49,7 +57,10 @@ export const GROUND = { width: 16, depth: 4.5, center: [0, -0.001, -3.75] };
  * image lands in a different output column than a direct (unmirrored) view of
  * it would.
  */
-export const SPHERE = { center: [-0.5, 1, 0], radius: 0.9 };
+export const SPHERE = Object.freeze({
+  center: Object.freeze([-0.5, 1, 0]),
+  radius: 0.9,
+});
 
 /** Minimum clearances a compared texel must keep, in texels. */
 const MARGINS = {
@@ -161,17 +172,17 @@ function edgeMargins(hit, quad) {
  * `point` and the sphere's silhouette as seen from that point. Positive means
  * the reflected ray crosses the sphere; the value scales how deeply.
  */
-function silhouetteMargin(point, direction) {
+function silhouetteMargin(point, direction, sphere) {
   const toSphere = [
-    SPHERE.center[0] - point[0],
-    SPHERE.center[1] - point[1],
-    SPHERE.center[2] - point[2],
+    sphere.center[0] - point[0],
+    sphere.center[1] - point[1],
+    sphere.center[2] - point[2],
   ];
   const reach = Math.hypot(...toSphere);
   const toward = normalize(toSphere);
   const reflected = [direction[0], -direction[1], direction[2]];
   const offAxis = Math.acos(Math.max(-1, Math.min(1, dot(toward, reflected))));
-  const angular = Math.asin(Math.min(1, SPHERE.radius / reach)) - offAxis;
+  const angular = Math.asin(Math.min(1, sphere.radius / reach)) - offAxis;
   const texelAngle =
     (2 * Math.tan(CAMERA.fieldOfViewRadians / 2)) / OUTPUT.height;
   return angular / texelAngle;
@@ -182,16 +193,16 @@ function silhouetteMargin(point, direction) {
  * sphere's direct image — the sightline must pass the silhouette by this much
  * or the direct sphere, not the mirror, colors the texel.
  */
-function occlusionMargin(direction) {
+function occlusionMargin(direction, sphere) {
   const toSphere = [
-    SPHERE.center[0] - CAMERA.eye[0],
-    SPHERE.center[1] - CAMERA.eye[1],
-    SPHERE.center[2] - CAMERA.eye[2],
+    sphere.center[0] - CAMERA.eye[0],
+    sphere.center[1] - CAMERA.eye[1],
+    sphere.center[2] - CAMERA.eye[2],
   ];
   const reach = Math.hypot(...toSphere);
   const angular =
     Math.acos(Math.max(-1, Math.min(1, dot(normalize(toSphere), direction)))) -
-    Math.asin(Math.min(1, SPHERE.radius / reach));
+    Math.asin(Math.min(1, sphere.radius / reach));
   return (
     angular / ((2 * Math.tan(CAMERA.fieldOfViewRadians / 2)) / OUTPUT.height)
   );
@@ -203,27 +214,51 @@ function occlusionMargin(direction) {
  * farthest from every boundary it must avoid. Throws when the scene leaves no
  * candidate, so a scene edit that breaks the geometry fails here first.
  */
-export function reflectorExpectedRows() {
+/**
+ * Optional scene edits for oracle tests. Production fixtures pass nothing; the
+ * frozen exports stay the scene both engines draw. Tests must not mutate those
+ * objects — they pass a copy here so a failed restore cannot leak into the
+ * browser probe.
+ */
+export function reflectorExpectedRows(overrides = {}) {
+  const sphere = {
+    center: overrides.sphere?.center ?? SPHERE.center,
+    radius: overrides.sphere?.radius ?? SPHERE.radius,
+  };
+  const ground = {
+    center: overrides.ground?.center ?? GROUND.center,
+    width: overrides.ground?.width ?? GROUND.width,
+    depth: overrides.ground?.depth ?? GROUND.depth,
+  };
+  const mirror = {
+    center: overrides.mirror?.center ?? MIRROR.center,
+    width: overrides.mirror?.width ?? MIRROR.width,
+    depth: overrides.mirror?.depth ?? MIRROR.depth,
+  };
   let reflection = null;
-  let ground = null;
+  let groundRow = null;
   for (let row = 0; row < OUTPUT.height; row += 1) {
     for (let column = 0; column < OUTPUT.width; column += 1) {
       const direction = texelDirection(column, row);
-      if (occlusionMargin(direction) < MARGINS.occlusion) continue;
+      if (occlusionMargin(direction, sphere) < MARGINS.occlusion) continue;
       const mirrorHit = planeHit(direction, 0);
-      const groundHit = planeHit(direction, GROUND.center[1]);
+      const groundHit = planeHit(direction, ground.center[1]);
       // A ray that ascends meets the planes behind the camera; its "hit" is
       // spurious and its pitch turns negative, so require real depth.
       if (mirrorHit.depth <= 0 || groundHit.depth <= 0) continue;
-      const mirrorInside = edgeMargins(mirrorHit, MIRROR).every(
+      const mirrorInside = edgeMargins(mirrorHit, mirror).every(
         (m) => m >= MARGINS.quadEdge,
       );
       const groundInside =
-        edgeMargins(groundHit, GROUND).every((m) => m >= MARGINS.quadEdge) &&
+        edgeMargins(groundHit, ground).every((m) => m >= MARGINS.quadEdge) &&
         // A texel whose sightline crosses the mirror quad shows the mirror,
         // not the ground behind it.
-        !quadCovers(mirrorHit, MIRROR, 1);
-      const reflectionScore = silhouetteMargin(mirrorHit.point, direction);
+        !quadCovers(mirrorHit, mirror, 1);
+      const reflectionScore = silhouetteMargin(
+        mirrorHit.point,
+        direction,
+        sphere,
+      );
       if (
         mirrorInside &&
         // `MARGINS.silhouette` exists for exactly this: a "reflection" texel
@@ -234,20 +269,26 @@ export function reflectorExpectedRows() {
         (reflection === null || reflectionScore > reflection.score)
       )
         reflection = { column, row, score: reflectionScore };
-      const groundScore = Math.min(...edgeMargins(groundHit, GROUND));
-      if (groundInside && (ground === null || groundScore > ground.score))
-        ground = { column, row, score: groundScore };
+      const groundScore = Math.min(...edgeMargins(groundHit, ground));
+      if (groundInside && (groundRow === null || groundScore > groundRow.score))
+        groundRow = { column, row, score: groundScore };
     }
   }
-  if (!reflection || !ground)
+  if (!reflection || !groundRow)
     throw new Error("No texel satisfies the reflector scene's clearances.");
-  if (reflection.column === ground.column && reflection.row === ground.row)
+  if (
+    reflection.column === groundRow.column &&
+    reflection.row === groundRow.row
+  )
     throw new Error("The reflection and ground texels must differ.");
   return {
     reflection: {
       texel: [reflection.column, reflection.row],
       expected: SPHERE_COLOR,
     },
-    ground: { texel: [ground.column, ground.row], expected: GROUND_COLOR },
+    ground: {
+      texel: [groundRow.column, groundRow.row],
+      expected: GROUND_COLOR,
+    },
   };
 }

@@ -41,7 +41,28 @@ export const SPHERE: {
  * alone. `reflection` shows the sphere's mirrored image, `ground` the ground
  * quad behind the mirror.
  */
-export function reflectorExpectedRows(): {
+/**
+ * Optional geometry edits for package oracle tests. The browser fixture
+ * omits this; the frozen exports are the scene both engines draw.
+ */
+export interface ReflectorOracleOverrides {
+  readonly sphere?: {
+    readonly center?: readonly number[];
+    readonly radius?: number;
+  };
+  readonly ground?: {
+    readonly center?: readonly number[];
+    readonly width?: number;
+    readonly depth?: number;
+  };
+  readonly mirror?: {
+    readonly center?: readonly number[];
+    readonly width?: number;
+    readonly depth?: number;
+  };
+}
+
+export function reflectorExpectedRows(overrides?: ReflectorOracleOverrides): {
   reflection: { texel: [number, number]; expected: readonly number[] };
   ground: { texel: [number, number]; expected: readonly number[] };
 };

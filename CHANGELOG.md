@@ -41,7 +41,8 @@ specification; until then, entries are grouped by date under **Unreleased**.
   `three@0.187.0`: the texel whose reflected ray crosses the red sphere and
   one directly visible ground texel match r187 and the geometry-derived CPU
   colors within three half-float ulps; the oracle derives both texels from the
-  scene alone. After merging `origin/main` at **761 of 819** (#1395b), the
+  frozen scene objects (tests pass copies, they do not mutate the fixture).
+  After merging `origin/main` at **761 of 819** (#1395b), the
   documented `three/tsl` behavioral lower bound is **762 of 819** (526
   inventory + 236 outside); `ReflectorNode` completes #1394.
   [Reflector fixture](tests/browser/fixtures/shader-reflector-page.mjs)
