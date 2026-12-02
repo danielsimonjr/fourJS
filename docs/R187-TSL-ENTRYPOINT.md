@@ -233,9 +233,10 @@ serialized graph contains no fragment of the source. `expression` reports
 
 ## Named comparisons through #1395b
 
-The last `nodes/code` name, `js`, is host-only. r187's `js(src, includes)` is
-`code(src, includes, "js")`, and a `js` code node never compiles as a WebGL or
-WebGPU fragment, so there is no GPU readback for it. The comparison is the
+The last `nodes/code` name, `js`, is host-only. In r187 the `js` factory calls
+`code` with `js` as the language argument, and a `js` code node never compiles
+as a WebGL or WebGPU fragment, so there is no GPU readback for it. The
+comparison is the
 package test named below, which builds the r187 node through the named
 `three/tsl` import and the fourJS helper `shaderJs` with the same source and
 equivalent include lists, asserts the r187 node is a `CodeNode` whose language
@@ -250,12 +251,12 @@ and the documented lower bound is **752 of 819** (526 inventory + 226 outside).
 | #1395b `js` (1 host-only) | `js`                   | [Host-only package checks](../packages/materials/tests/shader-js-host.test.ts) |
 
 The fourJS helper is the authoring-time evaluator r187 defers to the host: it
-parses one closed arithmetic subset — decimal literals, parameters, unary
-`+`/`-`, `+ - * /`, parentheses, and calls to the named declarations its
-includes carry — and evaluates the tree on the CPU without a renderer. Control
-flow, assignment, member access and every other JavaScript construct are
-refused rather than approximated, so no source text is ever handed to `eval`,
-`Function` or a backend (§60, §96).
+parses one closed arithmetic subset — decimal literals, parameters, unary plus
+and minus, add, subtract, multiply and divide, parentheses, and calls to the
+named declarations its includes carry — and evaluates the tree on the CPU
+without a renderer. Control flow, assignment, member access and every other
+JavaScript construct are refused rather than approximated, so no source text
+is ever handed to `eval`, `Function` or a backend (§60, §96).
 
 ## Named comparisons through #1376
 
