@@ -293,7 +293,7 @@ engines render the same mirror-on-ground scene on WebGL2 and WebGPU: fourJS
 through the new `ShaderReflector` (`packages/render/src/shader-reflector.ts`)
 capturing the scene from the mirrored virtual camera into an `rgba16float`
 target and sampling it with the mirror's projected local position, r187
-through `new ReflectorNode({ target, bounces: false })` on a
+through new ReflectorNode({ target, bounces: false }) on a
 `MeshBasicNodeMaterial`, with the target `Object3D` added as a child of the
 mirror mesh so the reflector plane faces world +Y. Two named texels — the one
 whose reflected ray crosses the red sphere, and one ground texel behind the
