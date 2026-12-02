@@ -601,6 +601,13 @@ export interface SolverJointAccess {
     anchorB: Vector3,
   ): void;
 
+  /** Reads the live body-local attachment points, when the adapter exposes them. */
+  getJointAnchors?(
+    handle: PhysicsJointHandle,
+    outA: Vector3,
+    outB: Vector3,
+  ): void;
+
   /** The monotonic id this joint is registered and iterated under (§33). */
   getJointId(handle: PhysicsJointHandle): number;
 

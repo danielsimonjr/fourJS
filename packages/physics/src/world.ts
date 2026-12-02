@@ -132,6 +132,7 @@
  * one owner.
  */
 
+import { AppliedForceFrame } from "./applied-force-frame.js";
 import {
   DEFAULT_SPACE_MODE,
   DEV_WARNING_PREFIX,
@@ -969,6 +970,7 @@ export class PhysicsWorld {
    * Remembered, never measured: nothing here reads a clock (§33).
    */
   #lastStepDelta: number | undefined;
+  #appliedForces?: AppliedForceFrame;
 
   /** Registration-time scratch for the world→local anchor conversion (§28). */
   readonly #bindingPosition = new Vector3();
@@ -2015,6 +2017,54 @@ export class PhysicsWorld {
     return supportsSolverJointAccess(this.#adapter);
   }
 
+  /** Enables capture of the centre and point force commands submitted in each fixed step. Defaults to false.
+   * Disabling capture discards its samples and releases the reusable storage. */
+  get captureAppliedForces(): boolean {
+    return this.#appliedForces !== undefined;
+  }
+  set captureAppliedForces(enabled: boolean) {
+    if (enabled) {
+      if (this.#disposed) this.#requireReady();
+      this.#appliedForces ??= new AppliedForceFrame();
+    } else this.#appliedForces = undefined;
+  }
+
+  /** Visits the last completed step's applied linear inputs in newtons at their world-space points.
+   * Enable captureAppliedForces before stepping. Vectors are borrowed during each callback. */
+  forEachAppliedForce(
+    visit: (point: Readonly<Vector3>, force: Readonly<Vector3>) => void,
+  ): void {
+    this.#appliedForces?.visit(this.#bodiesById, visit);
+  }
+
+  /** Visits both body origins and their constraint attachment points in solver world space.
+   * Third-party adapters can provide SolverJointAccess.getJointAnchors. Vectors are borrowed during each callback. */
+  forEachJointAnchor(
+    visit: (
+      bodyA: Readonly<Vector3>,
+      anchorA: Readonly<Vector3>,
+      bodyB: Readonly<Vector3>,
+      anchorB: Readonly<Vector3>,
+    ) => void,
+  ): void {
+    if (this.#jointsByJoint.size === 0) return;
+    const access = this.#requireJointAccess();
+    if (!access.getJointAnchors) return;
+    const a = this.#jointAnchorA,
+      b = this.#jointAnchorB,
+      originA = this.#bindingPosition,
+      originB = this.#mapPosition,
+      rotation = this.#bindingRotation;
+    for (const { handle, bodyA, bodyB } of this.#jointsByJoint.values()) {
+      access.getJointAnchors(handle, a, b);
+      this.#adapter.getBodyTransform(bodyA.handle, originA, rotation);
+      a.applyQuaternion(rotation).add(originA);
+      this.#adapter.getBodyTransform(bodyB.handle, originB, rotation);
+      b.applyQuaternion(rotation).add(originB);
+      visit(originA, a, originB, b);
+    }
+  }
+
   /** How many joints are registered (§28). */
   get jointCount(): number {
     return this.#jointsByJoint.size;
@@ -2286,6 +2336,7 @@ export class PhysicsWorld {
     this.#requireReady();
     this.#warnInertialessBodies();
     this.#lastStepDelta = deltaSeconds;
+    this.#appliedForces?.clear();
     for (const registration of this.#bodiesByNode.values()) {
       this.#drainSolverWrites(registration);
       this.#applyCommands(registration);
@@ -2301,6 +2352,7 @@ export class PhysicsWorld {
     }
     this.#collectEvents();
     this.#monitorJointBreakage(deltaSeconds);
+    this.#appliedForces?.publish();
   }
 
   /**
@@ -2647,6 +2699,7 @@ export class PhysicsWorld {
       this.#refuseConfigurationMismatch(snapshot.configuration);
     }
     this.#adapter.restoreSnapshot(snapshot.data);
+    this.#appliedForces?.clear();
     for (const registration of this.#bodiesByNode.values()) {
       registration.publishPending = true;
     }
@@ -2729,6 +2782,7 @@ export class PhysicsWorld {
       return;
     }
     this.#disposed = true;
+    this.#appliedForces = undefined;
     const joints = [...this.#jointsByJoint.values()].reverse();
     for (const registration of joints) {
       this.#retireJoint(registration, true);
@@ -3750,6 +3804,12 @@ export class PhysicsWorld {
     adapter.resetForces(handle);
     if (!isZero(commands.force)) {
       adapter.applyForce(handle, commands.force);
+      this.#appliedForces?.recordCenter(
+        registration.id,
+        handle,
+        commands.force,
+        adapter,
+      );
     }
     if (!isZero(commands.torque)) {
       adapter.applyTorque(handle, commands.torque);
@@ -3757,6 +3817,12 @@ export class PhysicsWorld {
     for (let i = 0; i < commands.pointForceCount; i += 1) {
       const load = commands.pointForces[i];
       adapter.applyForceAtPoint(handle, load.value, load.point);
+      if (this.#appliedForces && !isZero(load.value))
+        this.#appliedForces.recordPoint(
+          registration.id,
+          load.point,
+          load.value,
+        );
     }
     if (!isZero(commands.impulse)) {
       adapter.applyImpulse(handle, commands.impulse);

@@ -2623,6 +2623,19 @@ export class Rapier2dAdapter
     record.joint.setAnchor2(this.#jointAnchor("anchorB", anchorB));
   }
 
+  /** Reads each local attachment point directly from the live Rapier constraint. */
+  getJointAnchors(
+    handle: PhysicsJointHandle,
+    outA: Vector3,
+    outB: Vector3,
+  ): void {
+    const joint = this.#requireJoint(handle).joint;
+    joint.anchor1(outA);
+    joint.anchor2(outB);
+    outA.z = 0;
+    outB.z = 0;
+  }
+
   /** Returns the monotonic id of a joint (§28, §33). */
   getJointId(handle: PhysicsJointHandle): number {
     return this.#requireJoint(handle).id;

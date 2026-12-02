@@ -65,7 +65,8 @@ import type {
   b2Body,
   b2Contact,
   b2Fixture,
-  b2Joint,
+  b2DistanceJoint,
+  b2WeldJoint,
   b2PrismaticJoint,
   b2RevoluteJoint,
   b2Shape,
@@ -232,13 +233,16 @@ interface JointConfig {
   damping: number;
 }
 
+type BoundJoint =
+  b2DistanceJoint | b2PrismaticJoint | b2RevoluteJoint | b2WeldJoint;
+
 interface JointRecord {
   readonly id: number;
   readonly type: ShippedJointType;
   readonly bodyA: BodyRecord;
   readonly bodyB: BodyRecord;
   readonly config: JointConfig;
-  joint: b2Joint;
+  joint: BoundJoint;
   alive: boolean;
 }
 
@@ -780,7 +784,7 @@ export class Box2dAdapter
       bodyA,
       bodyB,
       config,
-      joint: undefined as unknown as b2Joint,
+      joint: undefined as unknown as BoundJoint,
       alive: true,
     };
     record.joint = this.#buildJoint(record);
@@ -1489,7 +1493,7 @@ export class Box2dAdapter
               bodyA,
               bodyB,
               config: d.config,
-              joint: undefined as unknown as b2Joint,
+              joint: undefined as unknown as BoundJoint,
               alive: true,
             };
       record.alive = true;
@@ -1899,9 +1903,24 @@ export class Box2dAdapter
     anchorB: Vector3,
   ): void {
     const record = this.#requireJoint(handle);
-    record.config.anchorA = this.#anchorOf("anchorA", anchorA);
-    record.config.anchorB = this.#anchorOf("anchorB", anchorB);
+    const nextA = this.#anchorOf("anchorA", anchorA);
+    const nextB = this.#anchorOf("anchorB", anchorB);
+    record.config.anchorA = nextA;
+    record.config.anchorB = nextB;
     this.#rebuildJoint(record);
+  }
+
+  /** Reads the local anchors used to build the live Box2D joint. */
+  getJointAnchors(
+    handle: PhysicsJointHandle,
+    outA: Vector3,
+    outB: Vector3,
+  ): void {
+    const joint = this.#requireJoint(handle).joint;
+    const a = joint.GetLocalAnchorA(),
+      b = joint.GetLocalAnchorB();
+    outA.set(a.x, a.y, 0);
+    outB.set(b.x, b.y, 0);
   }
 
   getJointId(handle: PhysicsJointHandle): number {
@@ -2280,10 +2299,10 @@ export class Box2dAdapter
   }
 
   /** Creates the Box2D joint for `record.config` and applies limits and motor. */
-  #buildJoint(record: JointRecord): b2Joint {
+  #buildJoint(record: JointRecord): BoundJoint {
     const world = this.#requireWorld();
     const { config, bodyA, bodyB } = record;
-    let joint: b2Joint;
+    let joint: BoundJoint;
     switch (record.type) {
       case "fixed": {
         const def = new b2WeldJointDef();

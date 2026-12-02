@@ -17,6 +17,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 - Compare and select scalar or vector values, extract named channels, adjust contrast and evaluate signed powers, angles and smooth thresholds. The loader preserves declared color widths and the defaults of boolean equality definitions. [MaterialX shader functions](docs/guides/materialx-shader-functions.md)
 - Unlit MaterialX files can read time and frame number, derive normals from height inputs and decode sRGB texture data into linear Rec. 709. [MaterialX shader functions](docs/guides/materialx-shader-functions.md)
 
+### 2026-12-01 — Physics debug overlays
+
+- Added constraint attachment lines and opt-in linear force input vectors for 2D and 3D worlds.
+
 ### 2026-12-01 — Standalone dependency graph generator
 
 - Updated the documentation glob matcher and the standalone tool’s archive dependency. The TypeDoc patch retains package discovery with minimatch 11. [Documentation tool compatibility](docs/COMPATIBILITY.md)

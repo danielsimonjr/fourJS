@@ -48,6 +48,8 @@ import {
   type SolverStatistics,
   applyDebugDrawStreams,
   collectBodyOrigins,
+  collectAppliedForces,
+  collectJointAnchors,
   collectBodyVelocities,
   collectCentersOfMass,
   collectContactImpulses,
@@ -1482,39 +1484,36 @@ describe("allocation (§7b, plan D7)", () => {
 // --- staged visualizations --------------------------------------------------
 
 describe("DEBUG_DRAW_STAGED", () => {
-  it("lists the two items still staged, dated (centre-of-mass unstaged 2026-08-04, per-segment colour 2026-08-07)", () => {
-    // Both survivors are blocked on a *seam* that does not exist — a joint
-    // anchor and a readable applied force. The two entries that have left the
-    // list left because the thing they named arrived: `getBodyCenterOfMass`
-    // (2026-08-04) and R-19's vertex-colour attribute plus `debugDrawStreams`
-    // (2026-08-07, R-35).
-    expect(DEBUG_DRAW_STAGED.map((entry) => entry.id)).toEqual([
-      "joint-anchors",
-      "applied-force-vectors",
-    ]);
-    expect(DEBUG_DRAW_STAGED.map((entry) => entry.id)).not.toContain(
-      "per-segment-colored-draw",
-    );
-    for (const entry of DEBUG_DRAW_STAGED) {
-      expect(entry.staged).toBe("2026-08-02");
-      expect(entry.reason.length).toBeGreaterThan(0);
-      expect(entry.unblockedBy.length).toBeGreaterThan(0);
-      expect(entry.specItem.length).toBeGreaterThan(0);
-    }
-  });
-
-  it("is frozen, so an overlay cannot rewrite the record", () => {
+  it("keeps the public list frozen after the four line-stream capabilities have shipped", () => {
+    expect(DEBUG_DRAW_STAGED).toEqual([]);
     expect(Object.isFrozen(DEBUG_DRAW_STAGED)).toBe(true);
-    expect(Object.isFrozen(DEBUG_DRAW_STAGED[0])).toBe(true);
   });
+});
 
-  it("names the honest substitute for the two physics items", () => {
-    const byId = new Map(DEBUG_DRAW_STAGED.map((entry) => [entry.id, entry]));
-    expect(byId.get("joint-anchors")?.shippedInstead).toContain(
-      "solverJointStatistics",
-    );
-    expect(byId.get("applied-force-vectors")?.shippedInstead).toContain(
-      "collectContactImpulses",
-    );
-  });
+it("marks coincident joint anchors once and preserves the applied load scale and colour", () => {
+  const p = new Vector3(1, 2, 3);
+  const buffer = new DebugDrawBuffer();
+  const anchors = {
+    forEachJointAnchor(
+      visit: (a: Vector3, p: Vector3, b: Vector3, q: Vector3) => void,
+    ) {
+      visit(p, p, p, p);
+    },
+  };
+  const forces = {
+    forEachAppliedForce(visit: (p: Vector3, f: Vector3) => void) {
+      visit(p, new Vector3(2, 1, -2));
+    },
+  };
+  expect(collectJointAnchors(anchors, buffer)).toBe(3);
+  expect(() => collectJointAnchors(anchors, buffer, { size: -1 })).toThrow();
+  expect(() => collectAppliedForces(forces, buffer, { scale: NaN })).toThrow();
+  buffer.clear();
+  expect(
+    collectAppliedForces(forces, buffer, { scale: 0.5, color: [1, 0, 0, 1] }),
+  ).toBe(1);
+  expect([...debugDrawStreams(buffer).positions]).toEqual([1, 2, 3, 2, 2.5, 2]);
+  expect([...debugDrawStreams(buffer).colors]).toEqual([
+    1, 0, 0, 1, 1, 0, 0, 1,
+  ]);
 });

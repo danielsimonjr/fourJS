@@ -813,6 +813,17 @@ abstract class PhysJSAdapterBase
     stored.localAnchorB = [anchorB.x, anchorB.y, anchorB.z];
   }
 
+  /** Reads the local attachment points used by the live PhysJS constraint. */
+  getJointAnchors(
+    handle: PhysicsJointHandle,
+    outA: Vector3,
+    outB: Vector3,
+  ): void {
+    const stored = this.#storedJoint(handle);
+    outA.set(...stored.localAnchorA);
+    outB.set(...stored.localAnchorB);
+  }
+
   getJointId(handle: PhysicsJointHandle): number {
     return this.#requireJoint(handle).id;
   }

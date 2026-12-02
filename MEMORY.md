@@ -32,6 +32,8 @@ readable; never delete the pointer itself.
   Layering: stable `@fourjs/physics` API above solver adapters; backend-independent `@fourjs/render`
   above `render-*` backends; the logical scene never depends on a concrete backend.
 
+- 2026-12-01 — Debug joint overlays read live adapter-local anchors. Captured force arrows use submitted linear force commands and the application points for the last completed step.
+
 ## Decisions
 
 - **2026-09-20 — Dogfood cycle 10: `math`, `scene`, `core` — the last three

@@ -103,12 +103,7 @@ scene, or quads in the scene itself. Honest state: no chart widget ships;
 visuals supplied by your `WidgetSkin` (see `examples/ui-demo`), so a chart is
 application code either way.
 
-For deeper instrumentation, `four/diagnostics` ships `solverStatistics` /
-`solverJointStatistics` (body/joint counts, sleep states, over duck-typed
-debug access) and `DebugDrawBuffer` for contact/shape overlays — with the
-honest caveat that several §84 visualizations (center-of-mass display, joint
-anchors, force vectors) are **staged**, enumerated in the exported
-`DEBUG_DRAW_STAGED` record with dated reasons.
+For physics instrumentation, `fourJS/diagnostics` provides `solverStatistics` and `solverJointStatistics` for body and joint counts and sleep states. Use `collectCentersOfMass(world.adapter, buffer)` and `collectJointAnchors(world, buffer)` for current solver geometry. Set `world.captureAppliedForces = true` before stepping and use `collectAppliedForces(world, buffer)` to draw that step’s submitted linear loads in newtons. [Physics overlay guide](../../packages/diagnostics/README.md#joint-anchors-and-applied-forces)
 
 ## Honest state
 
