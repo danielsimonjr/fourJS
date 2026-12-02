@@ -1,6 +1,6 @@
 # Three.js r187 public TSL inventory
 
-The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **757 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
+The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **760 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
 
 | Existing inventory                                             | All names | Names on `three/tsl` |
 | -------------------------------------------------------------- | --------: | -------------------: |
@@ -238,6 +238,14 @@ The four `nodes/display` pass scope and factory names below were credited in #13
 | Group                            | Newly counted bindings                                                                   | Evidence                                                                                                                                             |
 | -------------------------------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | #1376 TSL passes and outline (6) | `PassNode`, `depthPass`, `pass`, `passTexture`, `ToonOutlinePassNode`, `toonOutlinePass` | [Pass-node fixture](../tests/browser/fixtures/shader-pass-node-page.mjs) · [Native pass package checks](../packages/render/tests/pass-node.test.mjs) |
+
+## Named comparisons through #1380a
+
+The three r187 shadow-filter names below are credited in #1380a. They do not overlap the 231 outside names through #1394a, so they raise outside-inventory credit from **231** to **234** and the documented lower bound to **760 of 819** (526 inventory + 234 outside). Both renderers run with `reversedDepthBuffer` false before initialization. The planar `BasicShadowFilter` rows sample a rasterized `DepthTexture` whose every texel stores 0.75 under `LessEqualCompare`: the 0.25 reference returns exactly 1, the 0.75 reference returns 1 on the inclusive bound, and the 0.9 reference returns exactly 0 — the hardware `sampler2DShadow` predicate, which for nearest filtering equals the `step` fallback r187's `TextureNode` emits without compare support. `BasicPointShadowFilter` rasterizes distinct depths into the ±Y and ±Z cube faces (the ±X pair stays equal because r187's own WebGL and WebGPU builds disagree about which ±X face a +X direction reads). `VSMShadowFilter` reads colour moments textures whose mean and second moment differ so variance uses r187's second-moment-squared rule with a 1e-7 floor, not the textbook mean-squared-deviation formula; rows at or below the mean return exactly 1 with the Chebyshev branch skipped, spread rows exercise the remap clamps, and the off-mean rows return the remapped Chebyshev bound. Every row writes the result in red over 0.5 and 0.25 padding with alpha 1 against the clear colour 0.05, 0.1, 0.15, 1. Native helpers match the r187 readback exactly on WebGL2 and WebGPU. The array-texture `depthLayer` branch is package-test-only because the browser maps are 2D.
+
+| Group                                   | Newly counted bindings                                           | Evidence                                                                                                                                                                  |
+| --------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| #1380a basic and VSM shadow filters (3) | `BasicShadowFilter`, `BasicPointShadowFilter`, `VSMShadowFilter` | [Shadow filter fixture](../tests/browser/fixtures/shader-shadow-basic-page.mjs) · [Native filter package checks](../packages/materials/tests/shader-shadow-basic.test.ts) |
 
 ## Named comparisons through #1382a
 
