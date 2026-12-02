@@ -161,9 +161,9 @@ function cornerArguments(inputs, list) {
 /**
  * One row per credited export. The two `LTC_Uv` rows sweep roughness and the
  * cosine separately; each evaluate helper runs on the counter-clockwise
- * rectangle and again on the reversed winding, where every fragment is behind
- * the light plane and the row must show the escape colour rather than a form
- * factor.
+ * rectangle and again on the reversed winding, which flips which half of the
+ * viewport is behind the light plane so the escape colour and the form factor
+ * swap sides.
  */
 const ROWS = [
   {

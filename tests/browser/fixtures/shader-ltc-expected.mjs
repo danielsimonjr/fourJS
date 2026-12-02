@@ -84,18 +84,6 @@ function transform(matrix, v) {
   ];
 }
 
-/** Column-major 3×3 product `a · b`. */
-function multiply(matrix, other) {
-  const out = new Array(9);
-  for (let column = 0; column < 3; column++)
-    for (let row = 0; row < 3; row++)
-      out[column * 3 + row] =
-        matrix[row] * other[column * 3] +
-        matrix[3 + row] * other[column * 3 + 1] +
-        matrix[6 + row] * other[column * 3 + 2];
-  return out;
-}
-
 /** The shading point for fragment `(u, v)`, in front of the tilted rectangle. */
 export function shadingPoint(u, v) {
   return [-0.95 + 1.9 * u, -0.65 + 1.3 * v, 0.4];

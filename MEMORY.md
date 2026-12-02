@@ -21,7 +21,7 @@ readable; never delete the pointer itself.
   volume helper applies `abs()` to the accumulated edge vector before the
   horizon clip; `LTC_Evaluate` does not. `LTC_Uv`'s second lane is
   `sqrt(1 - saturate(N·V))`, and `N·V = 1` hides a missing `sqrt`, so the
-  credited rows use `0.36`. Supersedes the 742-of-819 standing fact above.
+  credited rows use `0.36`. Supersedes the 744-of-819 standing fact below.
 
 - 2026-12-02 — After merging `origin/main` `faf907db` (#1436 / #1381, **737 of 819**) into #1392b, the documented `three/tsl` behavioral lower bound is **738 of 819**: **526** inventory names plus **212** outside names (211 through #1381 plus `StorageArrayElementNode`). The storage class does not overlap the twelve BSDF names. WebGL2 still asserts graph refusal rather than pixels. Supersedes the 737-of-819, 726-of-819 and 725-of-819 entries below.
 
