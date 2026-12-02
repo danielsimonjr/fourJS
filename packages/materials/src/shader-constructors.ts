@@ -36,14 +36,16 @@ type FloatToIntegerPack =
 
 function floatToIntegerPack(
   from: ShaderValueType,
+  target: ShaderValueType,
 ): FloatToIntegerPack | undefined {
+  const unsigned = target.startsWith("u");
   switch (from) {
     case "vec2":
-      return "toIvec2";
+      return unsigned ? "toUvec2" : "toIvec2";
     case "vec3":
-      return "toIvec3";
+      return unsigned ? "toUvec3" : "toIvec3";
     case "vec4":
-      return "toIvec4";
+      return unsigned ? "toUvec4" : "toIvec4";
     default:
       return undefined;
   }
@@ -175,7 +177,7 @@ export function shaderBvec2(
   ...parts: readonly ShaderOperand[]
 ): ShaderExpression {
   if (!parts.length) return shaderVec2(builder, 0, 0);
-  if (parts.length === 1 && typeof parts[0] !== "boolean")
+  if (parts.length === 1)
     return shaderVec2(
       builder,
       lanes(parts[0], builder),
@@ -220,7 +222,7 @@ export function shaderBvec3(
   ...parts: readonly ShaderOperand[]
 ): ShaderExpression {
   if (!parts.length) return shaderVec3(builder, 0, 0, 0);
-  if (parts.length === 1 && typeof parts[0] !== "boolean")
+  if (parts.length === 1)
     return shaderVec3(
       builder,
       lanes(parts[0], builder),
@@ -266,7 +268,7 @@ export function shaderBvec4(
   ...parts: readonly ShaderOperand[]
 ): ShaderExpression {
   if (!parts.length) return shaderVec4(builder, 0, 0, 0, 0);
-  if (parts.length === 1 && typeof parts[0] !== "boolean")
+  if (parts.length === 1)
     return shaderVec4(
       builder,
       lanes(parts[0], builder),
@@ -386,7 +388,7 @@ export function shaderConvert(
   if (from === "float" && (target === "int" || target === "uint"))
     return builder.packed(target === "int" ? "toInt" : "toUint", node);
   if (from.startsWith("vec") && isShaderIntegerType(target)) {
-    const op = floatToIntegerPack(from);
+    const op = floatToIntegerPack(from, target);
     if (op) return builder.packed(op, node);
   }
   if (from === "vec4" && target === "vec3") return node.swizzle("xyz");

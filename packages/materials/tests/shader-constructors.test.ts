@@ -86,6 +86,27 @@ it("covers TSL scalar and vector constructors", () => {
   ];
   for (const [type, expected] of checks) expect(type).toBe(expected);
   expect(() => shaderFloat(b, 1, 2)).toThrow(/at most one/);
+  expect(b.typeOf(shaderFloat(b, shaderFloat(b, 1)))).toBe("float");
+  expect(b.typeOf(shaderFloat(b, shaderUint(b, 4)))).toBe("float");
+  expect(b.typeOf(shaderFloat(b, shaderVec2(b, 1, 2)))).toBe("vec2");
+  expect(b.typeOf(shaderBool(b, shaderVec2(b, 1, 0)))).toBe("vec2");
+  expect(b.typeOf(shaderColor(b, shaderVec3(b, 0.2, 0.3, 0.4)))).toBe("vec3");
+  expect(b.typeOf(shaderIvec2(b, 4, 5))).toBe("ivec2");
+  expect(b.typeOf(shaderUvec2(b))).toBe("uvec2");
+  expect(b.typeOf(shaderUvec2(b, 9))).toBe("uvec2");
+  expect(b.typeOf(shaderBvec2(b))).toBe("vec2");
+  expect(b.typeOf(shaderBvec2(b, true))).toBe("vec2");
+  expect(b.typeOf(shaderIvec3(b))).toBe("ivec3");
+  expect(b.typeOf(shaderIvec3(b, 2))).toBe("ivec3");
+  expect(b.typeOf(shaderUvec3(b))).toBe("uvec3");
+  expect(b.typeOf(shaderUvec3(b, 4))).toBe("uvec3");
+  expect(b.typeOf(shaderBvec3(b, true))).toBe("vec3");
+  expect(b.typeOf(shaderBvec3(b, 1))).toBe("vec3");
+  expect(b.typeOf(shaderIvec4(b))).toBe("ivec4");
+  expect(b.typeOf(shaderIvec4(b, 2))).toBe("ivec4");
+  expect(b.typeOf(shaderUvec4(b))).toBe("uvec4");
+  expect(b.typeOf(shaderBvec4(b))).toBe("vec4");
+  expect(b.typeOf(shaderBvec4(b, true))).toBe("vec4");
 });
 
 it("covers matrix constructors, convert, split, and element", () => {
@@ -153,6 +174,24 @@ it("covers matrix constructors, convert, split, and element", () => {
   expect(() => shaderConvert(b, shaderVec4(b, 1, 2, 3, 4), "float")).toThrow(
     /cannot map/,
   );
+  expect(b.typeOf(shaderConvert(b, shaderFloat(b, 1), "float"))).toBe("float");
+  expect(b.typeOf(shaderConvert(b, shaderFloat(b, 1.5), "uint"))).toBe("uint");
+  expect(b.typeOf(shaderConvert(b, shaderVec2(b, 1, 2), "uvec2"))).toBe(
+    "uvec2",
+  );
+  expect(
+    b.typeOf(shaderConvert(b, shaderVec3(b, 1, 2, 3), "ivec3|uvec3")),
+  ).toBe("ivec3");
+  expect(b.typeOf(shaderConvert(b, shaderVec3(b, 1, 2, 3), "uvec3"))).toBe(
+    "uvec3",
+  );
+  expect(b.typeOf(shaderConvert(b, shaderVec4(b, 1, 2, 3, 4), "uvec4"))).toBe(
+    "uvec4",
+  );
+  expect(b.typeOf(shaderMat4(b, 2))).toBe("mat4");
+  expect(b.typeOf(shaderMat4(b, new Matrix4()))).toBe("mat4");
+  expect(shaderDefined(shaderFloat(b, 0.25).add(0.25), b)).toBe(true);
+  expect(shaderDefined(null)).toBe(false);
 
   const split = shaderSplit(b, source, "zx");
   expect(b.typeOf(split)).toBe("vec2");
