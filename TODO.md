@@ -11,6 +11,11 @@ use it through the native API. Existing behavior can differ where fourJS
 provides the same functionality. For example, ray picking needs the magnitude
 of a transformed direction, so retain the fourJS transform contract.
 
+The remaining in-scope work is queued in [docs/plans/THREEJS-PARITY-PLAN.md](docs/plans/THREEJS-PARITY-PLAN.md)
+and tracked on [#1373](https://github.com/danielsimonjr/fourJS/issues/1373).
+Do #1400 then #1401 before other TSL packets. [#1414](https://github.com/danielsimonjr/fourJS/issues/1414)
+and [#1415](https://github.com/danielsimonjr/fourJS/issues/1415) stay out of the sprint.
+
 ### 2026-12-01 progress and remaining work
 
 Both geometry features are on main. ShapeGeometry landed in #903. ExtrudeGeometry spans the hole and bevel builders (#262 and #282), custom UVs and curve sweeps (#904 and #905), multiple profiles (#930) and the joint shape/extrusion audit (#1153). The §120 audit records all 43 MVP requirements shipped, including six at their defined tier. The r187 progress ledger tracks the separate function and feature comparisons. [Merged evidence and open cases](docs/R187-PARITY-STATUS.md#progress-on-2026-12-01) · [§120 audit](docs/AUDIT-120.md#verdict)
