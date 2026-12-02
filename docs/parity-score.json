@@ -4,8 +4,8 @@
   "threeRevision": "0.187.0",
   "totalPublicBindings": 819,
   "inventoryCredit": 526,
-  "outsideBehavioralCredit": 167,
-  "creditedLowerBound": 693,
+  "outsideBehavioralCredit": 184,
+  "creditedLowerBound": 710,
   "ledgerSources": [
     "docs/R187-PARITY-STATUS.md",
     "docs/R187-TSL-ENTRYPOINT.md"
@@ -30,6 +30,14 @@
     "add": {
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
       "source": "inventory"
+    },
+    "addMethodChaining": {
+      "evidence": "packages/materials/tests/shader-tsl-authoring.test.mjs",
+      "source": "outside"
+    },
+    "addNodeElement": {
+      "evidence": "packages/materials/tests/shader-tsl-authoring.test.mjs",
+      "source": "outside"
     },
     "agxToneMapping": {
       "evidence": "tests/browser/fixtures/shader-tone-mapping-page.mjs",
@@ -735,6 +743,14 @@
       "evidence": "docs/R187-TSL-CORE.md",
       "source": "inventory"
     },
+    "getConstNodeType": {
+      "evidence": "packages/materials/tests/shader-tsl-authoring.test.mjs",
+      "source": "outside"
+    },
+    "getCurrentStack": {
+      "evidence": "packages/materials/tests/shader-tsl-authoring.test.mjs",
+      "source": "outside"
+    },
     "getDistanceAttenuation": {
       "evidence": "tests/browser/fixtures/point-decay-page.mjs",
       "source": "outside"
@@ -817,6 +833,10 @@
     },
     "hue": {
       "evidence": "docs/guides/shader-display-colors.md",
+      "source": "outside"
+    },
+    "If": {
+      "evidence": "tests/browser/fixtures/shader-control-flow-page.mjs",
       "source": "outside"
     },
     "increment": {
@@ -1543,9 +1563,41 @@
       "evidence": "docs/R187-TSL-CORE.md",
       "source": "inventory"
     },
+    "nodeArray": {
+      "evidence": "packages/materials/tests/shader-tsl-authoring.test.mjs",
+      "source": "outside"
+    },
     "NodeError": {
       "evidence": "docs/R187-TSL-CORE.md",
       "source": "inventory"
+    },
+    "nodeImmutable": {
+      "evidence": "packages/materials/tests/shader-tsl-authoring.test.mjs",
+      "source": "outside"
+    },
+    "nodeObject": {
+      "evidence": "packages/materials/tests/shader-tsl-authoring.test.mjs",
+      "source": "outside"
+    },
+    "nodeObjectAssignable": {
+      "evidence": "packages/materials/tests/shader-tsl-authoring.test.mjs",
+      "source": "outside"
+    },
+    "nodeObjects": {
+      "evidence": "packages/materials/tests/shader-tsl-authoring.test.mjs",
+      "source": "outside"
+    },
+    "nodeProxy": {
+      "evidence": "packages/materials/tests/shader-tsl-authoring.test.mjs",
+      "source": "outside"
+    },
+    "nodeProxyAssignable": {
+      "evidence": "packages/materials/tests/shader-tsl-authoring.test.mjs",
+      "source": "outside"
+    },
+    "nodeProxyConstructor": {
+      "evidence": "packages/materials/tests/shader-tsl-authoring.test.mjs",
+      "source": "outside"
     },
     "NodeShaderStage": {
       "evidence": "docs/R187-TSL-CORE.md",
@@ -2083,9 +2135,17 @@
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
       "source": "inventory"
     },
+    "setCurrentStack": {
+      "evidence": "packages/materials/tests/shader-tsl-authoring.test.mjs",
+      "source": "outside"
+    },
     "setName": {
       "evidence": "docs/R187-TSL-CORE.md",
       "source": "inventory"
+    },
+    "ShaderNode": {
+      "evidence": "packages/materials/tests/shader-tsl-authoring.test.mjs",
+      "source": "outside"
     },
     "shaderStages": {
       "evidence": "docs/R187-TSL-CORE.md",
@@ -2186,6 +2246,10 @@
     "stack": {
       "evidence": "docs/R187-TSL-CORE.md",
       "source": "inventory"
+    },
+    "Stack": {
+      "evidence": "tests/browser/fixtures/shader-control-flow-page.mjs",
+      "source": "outside"
     },
     "StackNode": {
       "evidence": "docs/R187-TSL-CORE.md",
@@ -2350,6 +2414,10 @@
     "subgroupXor": {
       "evidence": "docs/R187-TSL-COMPUTE.md",
       "source": "inventory"
+    },
+    "Switch": {
+      "evidence": "tests/browser/fixtures/shader-control-flow-page.mjs",
+      "source": "outside"
     },
     "tan": {
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",

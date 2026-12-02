@@ -8,13 +8,22 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-02 — TSL control flow and node authoring parity (#1391)
+
+- Added `@fourjs/materials` `shader-tsl-authoring` helpers and dual-backend browser
+  comparisons for `If`, `Switch` and `Stack`, with package tests that call the
+  r187 `nodeProxy` family, stack accessors, `ShaderNode` and related factories
+  on the same inputs. The documented `three/tsl` behavioral lower bound is
+  **710 of 819** (526 inventory + 184 outside) after #1379.
+  [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1391)
+
 ### 2026-12-02 — ScreenNode and RenderOutputNode parity (#1379)
 
 - Added native screen metrics (`screenDPR`, `viewportCoordinate`, `viewportSize`, `viewportUV`, `screenUV`) and `shaderRenderOutput`, with dual-backend RGBA comparisons for six r187 display exports in `screen-coordinate-page.ts`. `ScreenNode` is constructed at the size scope and `RenderOutputNode` is constructed directly. Each row varies and stays off the clear color. The documented `three/tsl` behavioral lower bound is **693 of 819** (526 inventory + 167 outside). [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1379)
 
 ### 2026-12-02 — Parity score opening sentence
 
-- The TSL entry-point overview now states **687 of 819**. The parity-score
+- The TSL entry-point overview now states **704 of 819**. The parity-score
   check compares the JSON to the first lower-bound sentence in that file and
   in the parity status, so a later revision note cannot hide a stale opening
   line.
