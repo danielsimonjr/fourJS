@@ -103,7 +103,7 @@ it("covers matrix constructors, convert, split, and element", () => {
     b,
     ...Array.from({ length: 9 }, (_, i) => (i % 4 === 0 ? 1 : 0)),
   );
-  const m3matrix = shaderMat3(b, new Matrix3());
+  const m3matrix = shaderMat3(b, [...new Matrix3().elements]);
   const m4 = shaderMat4(b);
   const m4literal = shaderMat4(b, 1);
   const m4cols = shaderMat4(

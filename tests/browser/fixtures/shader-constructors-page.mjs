@@ -255,7 +255,7 @@ const caseRows = [
         shaderVec4(b, 0.45, 0.55, 0.65, 1),
         shaderVec4(b, 0.8, 0.7, 0.6, 1),
       ];
-      return shaderElement(b, table, shaderFloat(b, 1));
+      return shaderElement(b, table, 1);
     },
     reference: () => {
       const table = [
