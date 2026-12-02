@@ -161,7 +161,7 @@ The four `nodes/display` pass scope and factory names below were uncredited. The
 
 | Group                           | Newly counted bindings                         | Evidence                                                                                                                                            |
 | ------------------------------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| #1376 TSL pass constructors (4) | `PassNode`, `depthPass`, `pass`, `passTexture` | [Pass-node fixture](../tests/browser/fixtures/shader-pass-node-page.mjs) · [Native pass package checks](../packages/render/tests/pass-node.test.ts) |
+| #1376 TSL pass constructors (4) | `PassNode`, `depthPass`, `pass`, `passTexture` | [Pass-node fixture](../tests/browser/fixtures/shader-pass-node-page.mjs) · [Native pass package checks](../packages/render/tests/pass-node.test.mjs) |
 
 ## Reproduce
 
