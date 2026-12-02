@@ -12,6 +12,8 @@ export const VIEW_DIRECTION: readonly number[];
 export const SH_NORMALS: {
   readonly up: readonly number[];
   readonly right: readonly number[];
+  /** The only SH normal whose `z` is nonzero. */
+  readonly diagonal: readonly number[];
 };
 /** The row names, in the order the fixture draws them. */
 export const OPS: readonly string[];
@@ -65,11 +67,18 @@ export function expectedEnvironmentBrdfScaleOnly(
   roughness: number,
   dotNV: number,
 ): number[];
-/** The same SH row with coefficients 1 and 3 (the `y` and `x` bands) exchanged. */
+/**
+ * The same SH row with two band coefficients exchanged: `up` and `right`
+ * separate the `y` band (1) from the `x` band (3); `diagonal`, whose linear
+ * bands share one basis factor, separates the `y` band (1) from the `z²`
+ * band (6).
+ */
 export function expectedRowWithSwappedShBands(
   op: string,
   u: number,
   v: number,
+  first?: number,
+  second?: number,
 ): number[];
 /** One row's RGBA value at `(u, v)`. */
 export function expectedRow(

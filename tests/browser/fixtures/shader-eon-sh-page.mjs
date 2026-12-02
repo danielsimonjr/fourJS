@@ -132,6 +132,7 @@ function buildInputs(o) {
     shCoefficients: () => shVectors(o),
     normalUp: o.vec3(...SH_NORMALS.up),
     normalRight: o.vec3(...SH_NORMALS.right),
+    normalDiagonal: o.vec3(...SH_NORMALS.diagonal),
   };
 }
 
@@ -283,6 +284,20 @@ const ROWS = [
       }),
     reference: (i) =>
       getShIrradianceAt(i.normalRight, i.coefficientArray(i.shCoefficients())),
+    width: 3,
+  },
+  {
+    op: "getShIrradianceAt_diagonal",
+    native: (b, i) =>
+      shaderGetShIrradianceAt(b, {
+        normal: i.normalDiagonal,
+        shCoefficients: i.shCoefficients(),
+      }),
+    reference: (i) =>
+      getShIrradianceAt(
+        i.normalDiagonal,
+        i.coefficientArray(i.shCoefficients()),
+      ),
     width: 3,
   },
 ];

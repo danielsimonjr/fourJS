@@ -311,6 +311,152 @@ it("refuses a coefficient list that is not nine SH bands", () => {
   ).toThrow(/nine spherical-harmonic/);
 });
 
+/** The graph node at `id`: node ids are indices into `nodes`. */
+function nodeAt(graph: ShaderGraph, id: number): ShaderGraph["nodes"][number] {
+  const node = graph.nodes[id];
+  if (!node) throw new Error(`no node ${String(id)}`);
+  return node;
+}
+
+/** The lone float a node holds when it is a one-component float constant. */
+function floatConstant(graph: ShaderGraph, id: number): number | undefined {
+  const node = nodeAt(graph, id);
+  return node.kind === "constant" &&
+    node.type === "float" &&
+    node.value.length === 1
+    ? node.value[0]
+    : undefined;
+}
+
+/**
+ * The zero-roughness gate, pinned structurally: the graph's `<=` comparison
+ * must compare against r187's `EON_EPSILON` itself and select at runtime.
+ * No rendered row can police this — the two branches are numerically
+ * continuous at the boundary (they differ by ~8e-9 at roughness 0, far
+ * under one half-float ulp) — so a gate on `0`, `1e-6` or any other
+ * constant would render identically and only this check sees it.
+ */
+function expectEpsilonGate(graph: ShaderGraph): void {
+  const gates = graph.nodes.flatMap((node, id) =>
+    node.kind === "binary" && node.op === "<=" ? [id] : [],
+  );
+  expect(gates, "one zero-roughness gate").toHaveLength(1);
+  const gate = gates[0] ?? -1;
+  expect(floatConstant(graph, nodeAt(graph, gate).right)).toBe(EON_EPSILON);
+  const selects = graph.nodes.filter(
+    (node) =>
+      node.kind === "ternary" &&
+      node.op === "choose" &&
+      node.inputs[0] === gate,
+  );
+  expect(selects, "the gate selects at runtime").toHaveLength(1);
+}
+
+it("gates the zero-roughness branch on r187's EON epsilon itself", () => {
+  const brdf = new ShaderGraphBuilder("screen");
+  brdf.output.color = brdf.vec4(
+    shaderBrdfEon(brdf, {
+      lightDirection: [0.3, 0.4, 0.8660254],
+      diffuseColor: [...DIFFUSE],
+      roughness: brdf.uv().swizzle("x"),
+      normalView: [0, 0, 1],
+      viewDirection: [0, 0, 1],
+    }),
+    1,
+  );
+  expectEpsilonGate(brdf.graph());
+
+  const albedo = new ShaderGraphBuilder("screen");
+  albedo.output.color = albedo.vec4(
+    shaderEonDirectionalAlbedo(albedo, {
+      diffuseColor: [...DIFFUSE],
+      roughness: albedo.uv().swizzle("x"),
+      dotNV: 0.5,
+    }),
+    1,
+  );
+  expectEpsilonGate(albedo.graph());
+});
+
+/**
+ * r187 clamps every EON input it divides or exponentiates: `diffuseColor`
+ * into both helpers, and — inside `EON_DirectionalAlbedo` — the `dotNV` it
+ * feeds the directional-albedo polynomial (`mu: dotNV.clamp()`). The browser
+ * rows cannot see any of these clamps: their sweeps stay inside [0, 1], and
+ * a missing clamp only changes out-of-range fragments, so the structural
+ * presence of each clamp is the only coverage the ports get.
+ */
+it("clamps the albedo and the albedo polynomial's mu as r187 does", () => {
+  const albedo = new ShaderGraphBuilder("screen");
+  const diffuse = albedo.vec3(...DIFFUSE);
+  const mu = albedo.constant(0.5);
+  albedo.output.color = albedo.vec4(
+    shaderEonDirectionalAlbedo(albedo, {
+      diffuseColor: diffuse,
+      roughness: 0.4,
+      dotNV: mu,
+    }),
+    1,
+  );
+  const graph = albedo.graph();
+  const clamps = graph.nodes.flatMap((node, id) =>
+    node.kind === "ternary" && node.op === "clamp" ? [id] : [],
+  );
+  // `diffuseColor.clamp()` and the polynomial's `mu: dotNV.clamp()` must
+  // both be present, each fed by its own raw input node.
+  expect(
+    clamps.filter((id) => nodeAt(graph, id).inputs[0] === diffuse.nodeId),
+    "the albedo clamps diffuseColor",
+  ).toHaveLength(1);
+  expect(
+    clamps.filter((id) => nodeAt(graph, id).inputs[0] === mu.nodeId),
+    "the polynomial's mu is the clamped dotNV",
+  ).toHaveLength(1);
+});
+
+it("clamps both EON cosines and the diffuse colour as r187 does", () => {
+  const b = new ShaderGraphBuilder("screen");
+  const light = b.vec3(0.5, 0.5, 0.7071068);
+  const view = b.vec3(0.1, 0.8, 0.591608);
+  b.output.color = b.vec4(
+    shaderBrdfEon(b, {
+      lightDirection: light,
+      diffuseColor: b.vec3(...DIFFUSE),
+      roughness: 0.4,
+      normalView: b.vec3(0.2, 0.3, 0.9327379),
+      viewDirection: view,
+    }),
+    1,
+  );
+  const graph = b.graph();
+  const dots = graph.nodes.flatMap((node, id) =>
+    node.kind === "binary" && node.op === "dot" ? [id] : [],
+  );
+  // Three dots enter: normal·light, normal·view and light·view. The two
+  // cosine dots must feed a clamp (`dotNL`/`dotNV` are the clamped nodes
+  // everywhere in r187's arithmetic); only the raw `s`-term dot — the one
+  // whose operands are the light and view composes themselves — is
+  // legitimately unclamped.
+  expect(dots, "three cosine dots").toHaveLength(3);
+  const clampInputs = new Set(
+    graph.nodes.flatMap((node) =>
+      node.kind === "ternary" && node.op === "clamp" ? [node.inputs[0]] : [],
+    ),
+  );
+  for (const dot of dots) {
+    const node = nodeAt(graph, dot);
+    const isRawSDot =
+      node.kind === "binary" &&
+      ((node.left === light.nodeId && node.right === view.nodeId) ||
+        (node.left === view.nodeId && node.right === light.nodeId));
+    if (isRawSDot) continue;
+    expect(
+      clampInputs.has(dot),
+      `dot ${String(dot)} is clamped before use`,
+    ).toBe(true);
+  }
+});
+
 /**
  * The plan's #1382b challenger targets, locked without a browser.
  *

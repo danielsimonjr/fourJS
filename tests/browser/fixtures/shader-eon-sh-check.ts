@@ -20,6 +20,7 @@ export const EON_SH_OPS = [
   "EnvironmentBRDF",
   "getShIrradianceAt_up",
   "getShIrradianceAt_right",
+  "getShIrradianceAt_diagonal",
 ] as const;
 
 /** The four credited `three/tsl` exports the rows cover. */
@@ -188,9 +189,16 @@ export function registerEonShTest(): void {
       }
     }
 
-    // The zero-roughness rows must hit their gate — `diffuse / π` for the BRDF
-    // and the raw clamped colour for the albedo — recomputed here in closed
-    // form. A builder that always runs the polynomial misses both.
+    // The zero-roughness rows must hit their gate — `diffuse / π` for the
+    // BRDF and the raw clamped colour for the albedo. The BRDF's oracle row
+    // is compared at float64 scale, not the half-float tolerance: the
+    // polynomial branch is numerically continuous with the gate at
+    // roughness 0 (they differ by ~8e-9, far under one half ulp), so only a
+    // float64-tight bound can detect the oracle itself dropping the gate.
+    // The albedo gate is exactly continuous — its polynomial collapses to
+    // the raw colour at roughness 0 — so no comparison of that row can pin
+    // the gate; the rendered rows are still held to the closed form on both
+    // sides, and the package test pins the gate's shape structurally.
     for (const op of ["BRDF_EON_zero", "EON_DirectionalAlbedo_zero"] as const) {
       const row = byOp.get(op);
       expect(row, `${op} row present`).toBeDefined();
@@ -203,12 +211,24 @@ export function registerEonShTest(): void {
           const expected = diffuseSweep(u, v).map((c) =>
             brdf ? c / Math.PI : c,
           );
-          const pixel = row.expected[j * SIZE + i] ?? [];
-          for (let c = 0; c < 3; c++)
-            expect(
-              Math.abs((pixel[c] ?? 0) - (expected[c] ?? 0)),
-              `${op} gate channel ${String(c)} at ${String(i)},${String(j)}`,
-            ).toBeLessThanOrEqual(halfUnit(expected[c] || 1) * 3);
+          const oracle = row.expected[j * SIZE + i] ?? [];
+          const actual = row.pixels[j * SIZE + i] ?? [];
+          const reference = row.reference[j * SIZE + i] ?? [];
+          for (let c = 0; c < 3; c++) {
+            if (brdf)
+              expect(
+                Math.abs((oracle[c] ?? 0) - (expected[c] ?? 0)),
+                `${op} oracle gate channel ${String(c)} at ${String(i)},${String(j)}`,
+              ).toBeLessThanOrEqual(1e-12);
+            for (const [side, pixels] of [
+              ["fourJS", actual],
+              ["r187", reference],
+            ] as const)
+              expect(
+                Math.abs((pixels[c] ?? 0) - (expected[c] ?? 0)),
+                `${op} ${side} gate channel ${String(c)} at ${String(i)},${String(j)}`,
+              ).toBeLessThanOrEqual(halfUnit(expected[c] || 1) * 3);
+          }
         }
     }
 
@@ -274,13 +294,24 @@ export function registerEonShTest(): void {
       ).toBeGreaterThan(0.1);
     }
 
-    // The two SH rows read the `y` and `x` bands. Exchanging coefficients 1 and
-    // 3 must move each row, or the fixture could not tell the band order from a
-    // swapped pair.
-    for (const op of ["getShIrradianceAt_up", "getShIrradianceAt_right"]) {
+    // The SH rows must separate the bands their normal can see. `up` and
+    // `right` have `z = 0`, so a swap of the `y` band (1) and the `x` band
+    // (3) is what moves them. `diagonal` has `x == y == z`: every linear
+    // band shares one basis factor there, so any linear-vs-linear swap
+    // cancels, and the separable pair is a linear band against the `z²`
+    // band (6), whose factor is ~0 at `z² = 1/3`. Exchanging the named
+    // coefficients must move each row, or the fixture could not tell the
+    // band order from a swapped pair.
+    for (const op of [
+      "getShIrradianceAt_up",
+      "getShIrradianceAt_right",
+      "getShIrradianceAt_diagonal",
+    ]) {
       const row = byOp.get(op);
       expect(row, `${op} row present`).toBeDefined();
       if (!row) continue;
+      const [first, second] =
+        op === "getShIrradianceAt_diagonal" ? [1, 6] : [1, 3];
       const swapped = [];
       for (let j = 0; j < SIZE; j++)
         for (let i = 0; i < SIZE; i++)
@@ -289,11 +320,13 @@ export function registerEonShTest(): void {
               op,
               (i + 0.5) / SIZE,
               (j + 0.5) / SIZE,
+              first,
+              second,
             ),
           );
       expect(
         largestDelta(row.expected, swapped),
-        `${op} sees a y/x band swap`,
+        `${op} sees a band ${String(first)}/${String(second)} swap`,
       ).toBeGreaterThan(0.1);
     }
 

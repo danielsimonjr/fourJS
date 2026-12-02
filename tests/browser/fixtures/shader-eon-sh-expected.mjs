@@ -132,6 +132,12 @@ export function shCoefficients(u, v = 0.5) {
 export const SH_NORMALS = {
   up: [0, 1, 0],
   right: [1, 0, 0],
+  /**
+   * The only normal whose `z` is nonzero: bands 2 (`z`), 5 (`yz`) and 7
+   * (`xz`) vanish on `up` and `right`, so their weights are invisible to
+   * those rows and a wrong weight on any of them would pass unnoticed.
+   */
+  diagonal: [0.5773502691896258, 0.5773502691896258, 0.5773502691896258],
 };
 
 /** r187's `FON_DirectionalAlbedo({ mu, roughness, A })`. */
@@ -248,6 +254,7 @@ export const OPS = [
   "EnvironmentBRDF",
   "getShIrradianceAt_up",
   "getShIrradianceAt_right",
+  "getShIrradianceAt_diagonal",
 ];
 
 /**
@@ -278,6 +285,9 @@ export function expectedRow(op, u, v, halves) {
     case "getShIrradianceAt_right":
       value = expectedIrradiance(SH_NORMALS.right, shCoefficients(u, v));
       break;
+    case "getShIrradianceAt_diagonal":
+      value = expectedIrradiance(SH_NORMALS.diagonal, shCoefficients(u, v));
+      break;
     default:
       throw new Error("Unknown row: " + op);
   }
@@ -285,16 +295,28 @@ export function expectedRow(op, u, v, halves) {
 }
 
 /**
- * The same row evaluated with the two SH band coefficients swapped, for the
- * check file's "a `y`/`x` swap must fail the `(0, 1, 0)` row" assertion.
+ * The same row evaluated with two SH band coefficients exchanged, for the
+ * check file's "a swap of these bands must fail the row" assertions. `up`
+ * and `right` separate the `y` band (1) from the `x` band (3); `diagonal`
+ * has `x == y == z`, which makes any linear-vs-linear swap cancel there, so
+ * it separates the `y` band (1) from the `z²` band (6) instead — the `z²`
+ * basis factor is ~0 at the diagonal, so the swap survives.
  */
-export function expectedRowWithSwappedShBands(op, u, v) {
+export function expectedRowWithSwappedShBands(op, u, v, first = 1, second = 3) {
   const coefficients = shCoefficients(u, v);
   const swapped = coefficients.map((value, index) =>
-    index === 1 ? coefficients[3] : index === 3 ? coefficients[1] : value,
+    index === first
+      ? coefficients[second]
+      : index === second
+        ? coefficients[first]
+        : value,
   );
   const normal =
-    op === "getShIrradianceAt_up" ? SH_NORMALS.up : SH_NORMALS.right;
+    op === "getShIrradianceAt_up"
+      ? SH_NORMALS.up
+      : op === "getShIrradianceAt_diagonal"
+        ? SH_NORMALS.diagonal
+        : SH_NORMALS.right;
   return [...expectedIrradiance(normal, swapped), 1];
 }
 
