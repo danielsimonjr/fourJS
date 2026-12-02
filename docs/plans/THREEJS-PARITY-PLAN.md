@@ -5,8 +5,9 @@
 > Do not write product code from this planning PR.
 
 **Goal:** Close the in-scope r187 gaps: named behavioral credit for the remaining
-`three/tsl` bindings (819 tracked names; documented lower bound still **589/819** on
-the ledger, about **609** after #1367 and #1371 pending #1400) plus the
+`three/tsl` bindings (819 tracked names; documented lower bound **609/819** on
+main after #1400, crediting #1367 MaterialX procedural noise and #1371 luminance)
+plus the
 documentation and capability gaps in `TODO.md`, `docs/R187-*.md`, and
 `docs/COMPATIBILITY.md`.
 
