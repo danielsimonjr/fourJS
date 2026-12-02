@@ -178,16 +178,13 @@ async function probe(gpu: boolean, readViewport = false, switchCases = false) {
 async function remainderProbe(gpu: boolean) {
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
-  const dpr = 1.5;
   const native = gpu ? new WebgpuRenderer() : new WebglRenderer();
   await native.initialize({ canvas: document.createElement("canvas") });
-  native.resize(8, 8, dpr);
   const ref = new T.WebGPURenderer({
     canvas: document.createElement("canvas"),
     forceWebGL: !gpu,
   });
   await ref.init();
-  ref.setPixelRatio(dpr);
   const source = new RenderTarget({ width: 2, height: 2 });
   const blank = new Scene(),
     view = createFullscreenViewport(new OrthographicCamera());
@@ -295,69 +292,92 @@ async function remainderProbe(gpu: boolean) {
       },
     },
   ] as const;
-  const w = 4,
-    h = 4;
-  const rect = { x: 1, y: 1, width: 2, height: 2 };
+  const passes = [
+    {
+      dpr: 1,
+      w: 4,
+      h: 4,
+      rect: { x: 1, y: 1, width: 2, height: 2 },
+    },
+    {
+      dpr: 2,
+      w: 6,
+      h: 4,
+      rect: { x: 1, y: 1, width: 3, height: 2 },
+    },
+  ] as const;
   const scene = new T.Scene();
   const cam = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
   cam.position.z = 2;
   const quad = new T.PlaneGeometry(2, 2);
   try {
-    for (const row of cases) {
-      const b = new ShaderGraphBuilder("screen");
-      b.output.color = row.native(b);
-      const graph = b.graph();
-      const mat = new T.MeshBasicNodeMaterial();
-      mat.fragmentNode = row.ref();
-      const mesh = new T.Mesh(quad, mat);
-      scene.remove(...scene.children);
-      scene.add(mesh);
-      const target = new RenderTarget({ width: w, height: h });
-      const rt = new T.RenderTarget(w, h);
-      rt.texture.colorSpace = T.NoColorSpace;
-      try {
-        rt.viewport.set(rect.x, rect.y, rect.width, rect.height);
-        ref.setRenderTarget(rt);
-        ref.render(scene, cam);
-        const refRaw = await ref.readRenderTargetPixelsAsync(rt, 0, 0, w, h);
-        const expected: number[] = [];
-        for (let y = 0; y < h; y++) {
-          const rowY = gpu ? h - 1 - y : y;
-          expected.push(...refRaw.slice(rowY * w * 4, (rowY + 1) * w * 4));
+    for (const pass of passes) {
+      native.resize(8, 8, pass.dpr);
+      ref.setPixelRatio(pass.dpr);
+      const { w, h, rect } = pass;
+      for (const row of cases) {
+        // r187 RenderOutputNode stays off the clear color at pixel ratio 1.
+        // After setPixelRatio(2) that class writes black on this renderer while
+        // the screen-metric rows still match, so the class comparison stays at 1.
+        if (row.name === "RenderOutputNode" && pass.dpr !== 1) continue;
+        const b = new ShaderGraphBuilder("screen");
+        b.output.color = row.native(b);
+        const graph = b.graph();
+        const mat = new T.MeshBasicNodeMaterial();
+        mat.fragmentNode = row.ref();
+        const mesh = new T.Mesh(quad, mat);
+        scene.remove(...scene.children);
+        scene.add(mesh);
+        const target = new RenderTarget({ width: w, height: h });
+        const rt = new T.RenderTarget(w, h);
+        rt.texture.colorSpace = T.NoColorSpace;
+        try {
+          rt.viewport.set(rect.x, rect.y, rect.width, rect.height);
+          ref.setRenderTarget(rt);
+          ref.render(scene, cam);
+          const refRaw = await ref.readRenderTargetPixelsAsync(rt, 0, 0, w, h);
+          const expected: number[] = [];
+          for (let y = 0; y < h; y++) {
+            const rowY = gpu ? h - 1 - y : y;
+            expected.push(...refRaw.slice(rowY * w * 4, (rowY + 1) * w * 4));
+          }
+          native.render(
+            blank,
+            [{ ...view, clearColor: [0, 0, 0, 1] }],
+            undefined,
+            target,
+          );
+          native.renderEffect({
+            kind: "effect",
+            source: source.colorTexture,
+            target,
+            rect,
+            effect: { kind: "graph", graph },
+          });
+          ref.setRenderTarget(null);
+          const full = [...new Uint8Array(await native.readPixels(target))];
+          const pick = (buffer: number[]) => {
+            const crop: number[] = [];
+            for (let y = rect.y; y < rect.y + rect.height; y++)
+              for (let x = rect.x; x < rect.x + rect.width; x++) {
+                const i = 4 * (y * w + x);
+                crop.push(...buffer.slice(i, i + 4));
+              }
+            return crop;
+          };
+          rows.push({
+            name: row.name,
+            dpr: pass.dpr,
+            cropWidth: rect.width,
+            cropHeight: rect.height,
+            actual: pick(full),
+            expected: pick(expected),
+          });
+        } finally {
+          target.dispose();
+          rt.dispose();
+          mat.dispose();
         }
-        native.render(
-          blank,
-          [{ ...view, clearColor: [0, 0, 0, 1] }],
-          undefined,
-          target,
-        );
-        native.renderEffect({
-          kind: "effect",
-          source: source.colorTexture,
-          target,
-          rect,
-          effect: { kind: "graph", graph },
-        });
-        ref.setRenderTarget(null);
-        const full = [...new Uint8Array(await native.readPixels(target))];
-        const pick = (buffer: number[]) => {
-          const crop: number[] = [];
-          for (let y = rect.y; y < rect.y + rect.height; y++)
-            for (let x = rect.x; x < rect.x + rect.width; x++) {
-              const i = 4 * (y * w + x);
-              crop.push(...buffer.slice(i, i + 4));
-            }
-          return crop;
-        };
-        rows.push({
-          name: row.name,
-          actual: pick(full),
-          expected: pick(expected),
-        });
-      } finally {
-        target.dispose();
-        rt.dispose();
-        mat.dispose();
       }
     }
     return rows;
