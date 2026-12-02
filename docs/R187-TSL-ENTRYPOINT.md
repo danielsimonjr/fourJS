@@ -1,6 +1,6 @@
 # Three.js r187 public TSL inventory
 
-The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **738 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
+The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **742 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
 
 | Existing inventory                                             | All names | Names on `three/tsl` |
 | -------------------------------------------------------------- | --------: | -------------------: |
@@ -203,6 +203,14 @@ phases `none`. r187 `EventNode.setup` pipeline-callback registration
 | Group                                             | Newly counted bindings                                                                                                     | Evidence                                                                                                                                                    |
 | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | #1393 TSL loop and utility nodes (7 GPU + 1 host) | `LoopNode`, `FunctionOverloadingNode`, `DebugNode`, `SampleNode`, `RotateNode`, `MaxMipLevelNode`, `matcapUV`, `EventNode` | [Loop and utility fixture](../tests/browser/fixtures/shader-loop-utils-page.mjs) · [Package checks](../packages/materials/tests/shader-loop-utils.test.mjs) |
+
+## Named comparisons through #1376
+
+The four `nodes/display` pass scope and factory names below were uncredited. They do not overlap the 212 outside names through #1392b, so they raise outside-inventory credit to **216** and the documented lower bound to **742 of 819** (526 inventory + 216 outside). The color rows render a two-quad scene into each pass and compare all four channels per texel against r187 at an 8×8 target on WebGL2 and WebGPU; the depth row compares the r187 `depthPass` linear-depth output texel by texel and requires every texel to equal the closed-form view-Z composition for one of the two subject depths or the cleared background. The `ToonOutlinePassNode` and `toonOutlinePass` constructors follow in the outline PR that closes #1376.
+
+| Group                           | Newly counted bindings                         | Evidence                                                                                                                                             |
+| ------------------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| #1376 TSL pass constructors (4) | `PassNode`, `depthPass`, `pass`, `passTexture` | [Pass-node fixture](../tests/browser/fixtures/shader-pass-node-page.mjs) · [Native pass package checks](../packages/render/tests/pass-node.test.mjs) |
 
 ## Reproduce
 

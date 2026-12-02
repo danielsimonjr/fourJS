@@ -872,3 +872,13 @@ export {
   materialXNoiseSource,
   materialXNoiseCall,
 } from "./materialx-noise-source.js";
+
+export {
+  PassNode,
+  PassTexture,
+  depthPass,
+  pass,
+  passTexture,
+  type PassNodeOptions,
+  type PassNodeScope,
+} from "./pass-node.js";
