@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-01 — Procedural MaterialX noise in shader graphs
+
+- Added scalar and vector Perlin, cell, fractal and Worley fields, plus a selectable unified field for vertex and fragment shaders on WebGL2 and WebGPU.
+
 ### 2026-12-01 — MaterialX numeric operators, time and file color conversion
 
 - Compare and select scalar or vector values, extract named channels, adjust contrast and evaluate signed powers, angles and smooth thresholds. The loader preserves declared color widths and the defaults of boolean equality definitions. [MaterialX shader functions](docs/guides/materialx-shader-functions.md)
@@ -20,7 +24,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ### 2026-12-01 — Shader color conversion and MaterialX coordinates
 
-- Convert live shader colors between sRGB and linear working spaces, including Display P3, and convert between straight and premultiplied alpha. [Display color conversions](docs/guides/shader-display-colors.md)
+- Convert live shader colors between sRGB and linear working spaces, including Display P3, measure luminance using the working RGB primaries, and convert between straight and premultiplied alpha. [Display color conversions](docs/guides/shader-display-colors.md)
 - Rotate MaterialX vectors in degrees. MaterialX shaders and unlit files also support coordinate ramps, antialiased splits and UV placement, including the order of scale, rotation and translation. [MaterialX shader functions](docs/guides/materialx-shader-functions.md)
 
 ### 2026-12-01 — Readable API parameter types

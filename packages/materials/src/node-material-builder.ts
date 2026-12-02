@@ -1094,6 +1094,22 @@ export class ShaderGraphBuilder {
     return this.push({ kind: "fragmentPixel" });
   }
 
+  /** Evaluates a fixed MaterialX noise field. Use the materialX noise helpers for named parameters. */
+  materialXNoiseKernel(
+    field: Extract<ShaderNode, { kind: "materialXNoise" }>["field"],
+    channels: 1 | 2 | 3 | 4,
+    position: ShaderExpression,
+    parameters: readonly ShaderOperand[],
+  ): ShaderExpression {
+    return this.push({
+      kind: "materialXNoise",
+      field,
+      channels,
+      position: this.own(position).nodeId,
+      parameters: parameters.map((p) => this.expression(p).nodeId),
+    });
+  }
+
   /** RGB spot cone, projector cookie or photometric profile at a world-space position. Point and directional lights return white. */
   lightProfile(slot: ShaderOperand, position: ShaderOperand): ShaderExpression {
     return this.push({

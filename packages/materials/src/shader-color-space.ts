@@ -6,6 +6,14 @@ import type {
 
 const defaultManagement = /* @__PURE__ */ new ColorManagement();
 
+/** Capture the working RGB space's luminance coefficients as a constant shader vector. */
+export function shaderWorkingLuminanceCoefficients(
+  builder: ShaderGraphBuilder,
+  management: ColorManagement = defaultManagement,
+): ShaderExpression {
+  return builder.constant(management.getLuminanceCoefficients());
+}
+
 /** Decode shader RGB from sRGB to linear light using the piecewise display transfer. */
 export function shaderSrgbToLinear(rgb: ShaderExpression): ShaderExpression {
   const curved = rgb.multiply(0.9478672986).add(0.0521327014).max(0).pow(2.4);

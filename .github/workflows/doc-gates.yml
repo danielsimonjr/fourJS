@@ -28,7 +28,7 @@ permissions:
 jobs:
   documentation:
     name: Documentation checks
-    runs-on: ubuntu-slim
+    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-24.04-arm' || 'ubuntu-slim' }}
     timeout-minutes: 22
     steps:
       - name: Checkout
