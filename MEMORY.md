@@ -10,8 +10,10 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
-- 2026-12-02 — The documented `three/tsl` behavioral lower bound is **609 of 819** on main
-  after #1400: **526** inventory names plus **83** outside names with direct comparisons
+- 2026-12-02 — The documented `three/tsl` behavioral lower bound is **623 of 819** after #1396:
+  **526** inventory names plus **97** outside names with direct comparisons (includes 14
+  `nodes/math` class/constant exports). Supersedes the **609 of 819** figure from #1400.
+  Remaining outside credit before #1396: **83** names with direct comparisons
   (includes 49 MaterialX `mx_*` exports and display `luminance` /
   `workingLuminanceCoefficients`). Reproduce the static scan with
   `node tools/docs/three-tsl-inventory.mjs --json`; behavioral credit is in

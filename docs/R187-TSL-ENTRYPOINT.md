@@ -89,6 +89,16 @@ The merge order was #1367, then #1371. The test tree at [`c88396b5a`](https://gi
 
 The eighteen procedural bindings were not in the #1361 ledger. The two luminance bindings were outside the four inventories and had no behavioral credit in the 589 count. Together they raise the lower bound from 589 to 609 and bring the MaterialX family to **49 of 49** credited names. [#1367 hosted runtime](https://github.com/danielsimonjr/fourJS/actions/runs/46772140607/job/143088128295) · [#1367 second runtime shard](https://github.com/danielsimonjr/fourJS/actions/runs/46772140607/job/143088128179) · [#1371 hosted runtime](https://github.com/danielsimonjr/fourJS/actions/runs/46804320122/job/143198374798) · [#1371 second runtime shard](https://github.com/danielsimonjr/fourJS/actions/runs/46804320122/job/143198374504)
 
+## Named comparisons through #1396
+
+At [`HEAD`](https://github.com/danielsimonjr/fourJS) on the #1396 branch, **97** of the 293 names outside the four inventories have direct behavioral comparisons in this count, so the documented lower bound is **623 of 819** (526 inventory + 97 outside). The eight `nodes/math` class bindings and six numeric constants below were the last uncredited exports in that family; the other 127 math callables remain in [R187-TSL-MATH-UTILITIES.md](R187-TSL-MATH-UTILITIES.md).
+
+| Group                 | Newly counted bindings                                                                                                                                                                            | Evidence                                                                                                                                                    |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| #1396 math nodes (14) | `BitcastNode`, `BitcountNode`, `ConditionalNode`, `MathNode`, `OperatorNode`, `PackFloatNode`, `Packed4x8IntegerNode`, `UnpackFloatNode`, `EPSILON`, `HALF_PI`, `INFINITY`, `PI`, `PI2`, `TWO_PI` | [Math node class fixture](../tests/browser/fixtures/shader-math-nodes-page.mjs) · [Constant values](../packages/materials/tests/shader-math-nodes.test.mjs) |
+
+Both GPU backends compare class-constructor graphs against the native `shader-math-nodes` helpers and independent CPU bytes for each row. Constants also match r187 scalar values in a package test.
+
 ## Reproduce
 
 After `bun install --frozen-lockfile`, run the audit from the repository. The default table uses the committed test tree at `HEAD`. The JSON lists every exported name, its declaring file, ledger membership, overlapping routes and identifiable test files. Supply any locally available commit, tag or branch to `--ref` to inspect that revision’s fixtures.

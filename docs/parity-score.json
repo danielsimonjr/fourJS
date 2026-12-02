@@ -4,8 +4,8 @@
   "threeRevision": "0.187.0",
   "totalPublicBindings": 819,
   "inventoryCredit": 526,
-  "outsideBehavioralCredit": 83,
-  "creditedLowerBound": 609,
+  "outsideBehavioralCredit": 97,
+  "creditedLowerBound": 623,
   "ledgerSources": [
     "docs/R187-PARITY-STATUS.md",
     "docs/R187-TSL-ENTRYPOINT.md"
@@ -219,6 +219,14 @@
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
       "source": "inventory"
     },
+    "BitcastNode": {
+      "evidence": "tests/browser/fixtures/shader-math-nodes-page.mjs",
+      "source": "outside"
+    },
+    "BitcountNode": {
+      "evidence": "tests/browser/fixtures/shader-math-nodes-page.mjs",
+      "source": "outside"
+    },
     "bitNot": {
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
       "source": "inventory"
@@ -395,6 +403,10 @@
       "evidence": "docs/R187-TSL-ACCESSORS.md",
       "source": "inventory"
     },
+    "ConditionalNode": {
+      "evidence": "tests/browser/fixtures/shader-math-nodes-page.mjs",
+      "source": "outside"
+    },
     "Const": {
       "evidence": "docs/R187-TSL-CORE.md",
       "source": "inventory"
@@ -567,6 +579,10 @@
       "evidence": "docs/R187-TSL-CORE.md",
       "source": "inventory"
     },
+    "EPSILON": {
+      "evidence": "tests/browser/fixtures/shader-math-nodes-page.mjs",
+      "source": "outside"
+    },
     "equal": {
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
       "source": "inventory"
@@ -683,6 +699,10 @@
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
       "source": "inventory"
     },
+    "HALF_PI": {
+      "evidence": "tests/browser/fixtures/shader-math-nodes-page.mjs",
+      "source": "outside"
+    },
     "hardwareClipping": {
       "evidence": "docs/R187-TSL-ACCESSORS.md",
       "source": "inventory"
@@ -718,6 +738,10 @@
     "IndexNode": {
       "evidence": "docs/R187-TSL-CORE.md",
       "source": "inventory"
+    },
+    "INFINITY": {
+      "evidence": "tests/browser/fixtures/shader-math-nodes-page.mjs",
+      "source": "outside"
     },
     "InputNode": {
       "evidence": "docs/R187-TSL-CORE.md",
@@ -1070,6 +1094,10 @@
     "materialTransmission": {
       "evidence": "docs/R187-TSL-ACCESSORS.md",
       "source": "inventory"
+    },
+    "MathNode": {
+      "evidence": "tests/browser/fixtures/shader-math-nodes-page.mjs",
+      "source": "outside"
     },
     "max": {
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
@@ -1519,6 +1547,10 @@
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
       "source": "inventory"
     },
+    "OperatorNode": {
+      "evidence": "tests/browser/fixtures/shader-math-nodes-page.mjs",
+      "source": "outside"
+    },
     "or": {
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
       "source": "inventory"
@@ -1583,6 +1615,14 @@
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
       "source": "inventory"
     },
+    "Packed4x8IntegerNode": {
+      "evidence": "tests/browser/fixtures/shader-math-nodes-page.mjs",
+      "source": "outside"
+    },
+    "PackFloatNode": {
+      "evidence": "tests/browser/fixtures/shader-math-nodes-page.mjs",
+      "source": "outside"
+    },
     "packHalf2x16": {
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
       "source": "inventory"
@@ -1630,6 +1670,14 @@
     "pcurve": {
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
       "source": "inventory"
+    },
+    "PI": {
+      "evidence": "tests/browser/fixtures/shader-math-nodes-page.mjs",
+      "source": "outside"
+    },
+    "PI2": {
+      "evidence": "tests/browser/fixtures/shader-math-nodes-page.mjs",
+      "source": "outside"
     },
     "pointUV": {
       "evidence": "docs/R187-TSL-ACCESSORS.md",
@@ -2275,6 +2323,10 @@
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
       "source": "inventory"
     },
+    "TWO_PI": {
+      "evidence": "tests/browser/fixtures/shader-math-nodes-page.mjs",
+      "source": "outside"
+    },
     "uintBitsToFloat": {
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
       "source": "inventory"
@@ -2322,6 +2374,10 @@
     "unpack4xU8": {
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
       "source": "inventory"
+    },
+    "UnpackFloatNode": {
+      "evidence": "tests/browser/fixtures/shader-math-nodes-page.mjs",
+      "source": "outside"
     },
     "unpackHalf2x16": {
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",

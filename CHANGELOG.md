@@ -8,6 +8,12 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-02 — TSL math node classes and constants (#1396)
+
+- Added `shader-math-nodes` helpers and dual-backend comparisons for the eight
+  uncredited `nodes/math` classes and six numeric `three/tsl` constants, raising
+  the documented `three/tsl` lower bound to **623 of 819**. [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1396)
+
 ### 2026-12-02 — TSL parity score CI guard
 
 - Added [`docs/parity-score.json`](docs/parity-score.json) and
