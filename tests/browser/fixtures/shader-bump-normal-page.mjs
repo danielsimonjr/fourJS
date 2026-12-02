@@ -3,8 +3,6 @@ import {
   NodeMaterialBuilder,
   shaderBumpMap,
   shaderDirectionToFaceDirection,
-  shaderMeshNormals,
-  shaderMeshPositions,
   shaderNegateOnBackSide,
   shaderNormalMap,
 } from "@fourjs/materials";
@@ -64,47 +62,73 @@ function makeBumpBytes() {
   return data;
 }
 
+function viewFrame(b) {
+  const rows = b.viewProjection().transpose();
+  const right = rows.multiply([1, 0, 0, 0]).swizzle("xyz");
+  const up = rows.multiply([0, 1, 0, 0]).swizzle("xyz");
+  const forward = right.cross(up);
+  return { right, up, forward };
+}
+
 function nativeMapMaterial(op, textures, uniforms, side, mapName, scale) {
   const b = new NodeMaterialBuilder();
-  const modelView = b.uniform("modelView", "mat4");
-  const viewMatrix = b.uniform("viewMatrix", "mat4");
-  const projection = b.uniform("projection", "mat4");
-  const positions = shaderMeshPositions(b, {
-    modelView,
-    projection,
-    orthographic: 0,
-  });
-  const normals = shaderMeshNormals(b, {
-    modelViewNormal: b.uniform("modelViewNormal", "mat3"),
-    viewMatrix,
-    viewPosition: positions.view,
-    side,
-  });
+  const model = b.modelMatrix();
+  const world = model
+    .multiply(b.vec4(b.attribute("position"), 1))
+    .swizzle("xyz");
+  const { right, up, forward } = viewFrame(b);
+  const camera = b.light("cameraPosition");
+  const delta = world.subtract(camera);
+  const viewPosition = b.vec3(
+    right.dot(delta),
+    up.dot(delta),
+    forward.dot(delta),
+  );
+  let worldNormal = model
+    .inverse()
+    .transpose()
+    .multiply(b.vec4(b.attribute("normal"), 0))
+    .swizzle("xyz")
+    .normalize();
+  if (side === "back") worldNormal = worldNormal.negate();
+  if (side === "double") worldNormal = worldNormal.multiply(b.faceDirection());
+  const viewNormal = b.vec3(
+    right.dot(worldNormal),
+    up.dot(worldNormal),
+    forward.dot(worldNormal),
+  );
   const texUv = b.uv();
-  let viewNormal;
+  let packedNormal;
   if (op === "bumpMap" || op === "BumpMapNode") {
-    viewNormal = shaderBumpMap(b, (at) => b.sampler(mapName, at).swizzle("x"), {
-      scale: b.uniform("bumpScale", "float"),
-      positionView: positions.view,
-      normalView: normals.view,
-      uv: texUv,
-      side,
-    });
+    packedNormal = shaderBumpMap(
+      b,
+      (at) => b.sampler(mapName, at).swizzle("x"),
+      {
+        scale: b.uniform("bumpScale", "float"),
+        positionView: viewPosition,
+        normalView: viewNormal,
+        uv: texUv,
+        side,
+      },
+    );
     uniforms.bumpScale = [scale];
   } else {
-    viewNormal = shaderNormalMap(b, b.sampler(mapName, texUv), {
+    packedNormal = shaderNormalMap(b, b.sampler(mapName, texUv), {
       scale: b.uniform("normalScale", "vec2"),
-      positionView: positions.view,
-      normalView: normals.view,
+      positionView: viewPosition,
+      normalView: viewNormal,
       uv: texUv,
     });
     uniforms.normalScale = [scale, scale];
   }
   const half = b.constant(0.5);
-  b.output.color = b.vec4(viewNormal.multiply(half).add(half), 1);
+  b.output.color = b.vec4(packedNormal.multiply(half).add(half), 1);
+  const materialSide =
+    side === "back" ? "back" : side === "double" ? "double" : "front";
   return b.build({
     textures: { [mapName]: textures.__map },
     uniforms,
+    side: materialSide,
   });
 }
 
@@ -131,20 +155,6 @@ function referenceMapMaterial(op, tex, scale, side) {
 
 function nativeFacingMaterial(op, side) {
   const b = new NodeMaterialBuilder();
-  const modelView = b.uniform("modelView", "mat4");
-  const viewMatrix = b.uniform("viewMatrix", "mat4");
-  const projection = b.uniform("projection", "mat4");
-  const positions = shaderMeshPositions(b, {
-    modelView,
-    projection,
-    orthographic: 0,
-  });
-  shaderMeshNormals(b, {
-    modelViewNormal: b.uniform("modelViewNormal", "mat3"),
-    viewMatrix,
-    viewPosition: positions.view,
-    side: "double",
-  });
   const direction = b.constant([0, 0.7, 0.3]);
   let scalar;
   if (op === "faceDirection") scalar = b.faceDirection();
@@ -157,7 +167,9 @@ function nativeFacingMaterial(op, side) {
     scalar = shaderNegateOnBackSide(b, direction, side).swizzle("y");
   else scalar = shaderDirectionToFaceDirection(b, direction, side).swizzle("y");
   b.output.color = b.vec4(scalar, 0, 0, 1);
-  return b.build();
+  const materialSide =
+    side === "back" ? "back" : side === "double" ? "double" : "front";
+  return b.build({ side: materialSide });
 }
 
 function referenceFacingMaterial(op, side) {
