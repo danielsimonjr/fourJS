@@ -1,83 +1,33 @@
 # §120 MVP audit
 
-**Audited 2026-08-02** against the tree on `claude/specification-improvements-iug6pi`
-(Phase 11 in progress; WP-11.1 serialization and WP-11.2 assets committed, WP-11.3 UI and
-WP-11.4 benchmarks landing with this document).
-
-**Amended 2026-08-04:** the lighting packet landed (owner-directed; see S-5 for the tier),
-so the one **staged** row moved to **shipped (MVP tier)**. The verdict table and the
-rendering table below reflect the amendment; S-5 keeps the original staging record and
-carries the shipped note.
-
-**Corrected 2026-08-05** (doc-truth sweep; no code changed, three claims in this file were
-false when written and are corrected in place with the original wording quoted):
-
-- the tooling **examples** row claimed "10 example applications … incl. the five §93 guide
-  scenes and the flagship"; six exist and the rest are `.gitkeep`-only directories. The row
-  said six until 2026-08-07 and says eight since (`first-3d-scene`, then §118's
-  `flagship/one-scene-everything-moves`, were written); the remaining shortfall is staged as
-  **S-8**;
-- the same table said `tests/visual/` "is an empty placeholder"; a golden-image suite
-  landed there 2026-08-04;
-- the Rendering table's **sprites** note, and S-4's first sentence, said sprites are
-  "batched"; the WebGL backend draws one sprite per draw call.
-
-These are corrections to the audit's prose, not status changes: no row's verdict moved,
-and the 43-of-43 census below is unaffected. `tools/check-docs.mjs` now greps for all
-three so they cannot return.
-
-This is the exit artefact of **plan §6j, P11-5**: _"audit §120 against reality; anything
-unshipped gets a dated staged note — the exit's 'complete' reads as
-'shipped-or-staged-with-note', consistent with every prior phase."_ §113a closes Phase 11
-on, among other things, _"the §120 tooling list is complete"_, and this file is the
-evidence for that clause and for the rest of §120 with it.
-
-It is an audit, not a plan. It records what exists, points at the file or command that
-proves it, and says plainly where something does not exist. Nothing here is a commitment
-to build anything; the staged lines below are dated statements of absence, which is what
-§6j asked for.
+All **43 requirements** in the specification’s MVP list have shipped. At the December 1 review, **40** had implemented and tested coverage for the audited requirement and **three** shipped at a narrower tier. The three are named layers, 2D primitives and text. Physics debug drawing moved to the first group when #1368 added joint anchors and applied-force vectors. The table counts each §120 bullet once. [§120 requirements](SPECIFICATION.md#120-mvp-requirements) · [Reviewed revision](https://github.com/danielsimonjr/fourJS/tree/c329fdf01814a8af2989c7f7d0a4103276919a40)
 
 ## Verdict
 
-|                                                                                     |  items |       |
-| ----------------------------------------------------------------------------------- | -----: | ----- |
-| **Shipped** — implemented, exported, and covered by tests                           | **37** | of 43 |
-| **Shipped at a pinned MVP tier** — usable, with a §-level widening staged and dated |  **6** | of 43 |
-| **Staged** — not shipped; dated line below                                          |  **0** | of 43 |
+| Category                                                                               |  Items |       |
+| -------------------------------------------------------------------------------------- | -----: | ----- |
+| **Shipped** — implemented, exported and exercised by tests                             | **40** | of 43 |
+| **Shipped at a pinned MVP tier** — usable with a specific wider capability outstanding |  **3** | of 43 |
+| **Staged** — awaiting an initial implementation                                        |  **0** | of 43 |
 
-**43 of §120's 43 items ship** (since the 2026-08-04 lighting packet; 42 of 43 at the
-original 2026-08-02 audit). Lighting was the one never-scheduled item — Phase 3's pinned
-MVP tier was _"unlit colored geometry, WebGL 2 only"_ (plan §6a) and no later phase widened
-it until the owner directed the lighting packet; it now ships at the pinned tier S-5
-records (one directional light, Lambert + scene ambient).
+The original August 2 audit recorded 42 shipped or scoped items. Lighting brought the total to 43 on August 4. The current recount promotes lighting and examples from scoped to shipped and revises the evidence for the other four. The original staging notes are retained below as implementation history. [Earlier audit](https://github.com/danielsimonjr/fourJS/blob/d7c4fbe49c20e177521e73f50cfe0f315b6c5b28/docs/AUDIT-120.md)
 
-The 2026-12-01 recount corrected the basic-colliders row to shipped. S-2 records the completed §24 shapes and explains how to compose colliders. The row counts now agree with the verdict above. [2D converter](../packages/physics-rapier/src/conversions2d.ts) · [3D converter](../packages/physics-rapier/src/conversions3d.ts)
+### Reading the item tables
 
-Counting note: the 43 items are §120's own bullets, one row each, in §120's order. Rows
-are not weighted — "Node" and "one solver adapter" count the same — so the totals are a
-coverage census, not a measure of effort or of risk.
-
-### How to read the status column
-
-- **shipped** — the named thing exists in a package's public exports and is exercised by
-  the test suites; nothing about it is deferred.
-- **shipped (MVP tier)** — the named thing exists and works at the tier the plan pinned
-  for it. The specification asks for more in a numbered section, and that widening is
-  staged with a date in the notes below. An application can use these today.
-- **staged** — not shipped. A dated line says so and says where the decision was made.
+“Shipped” means the named capability can be used and has test evidence. “Shipped (MVP tier)” identifies a usable implementation and links to the wider requirement still outstanding. The specification-wide performance targets and the separate Three.js comparison have their own evidence. [Benchmark results](../benchmarks/README.md) · [Three.js r187 functional parity](R187-PARITY-STATUS.md)
 
 ---
 
 ## Scene
 
-| §120 item | status             | evidence                                                                                  | note                                                                         |
-| --------- | ------------------ | ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| Node      | shipped            | `packages/scene/src/node.ts`; `packages/scene/tests/node.test.ts`                         | §6, D1: extends `EventEmitter`, single inheritance                           |
-| Group     | shipped            | `packages/scene/src/group.ts`                                                             |                                                                              |
-| Scene     | shipped            | `packages/scene/src/scene.ts`                                                             |                                                                              |
-| Transform | shipped            | `packages/scene/src/transform.ts`, `world-transforms.ts`                                  | §7; world matrices resolved per fixed step and before render-item generation |
-| Cameras   | shipped            | `packages/scene/src/camera.ts` (`PerspectiveCamera`, `OrthographicCamera`), `viewport.ts` | §47–48; cameras and viewports live in `@fourjs/scene` per spec rev 1.3       |
-| Layers    | shipped (MVP tier) | `packages/render/src/renderable.ts` (`renderLayer`), `render-list.ts` (primary sort key)  | numeric layers only — see **S-1**                                            |
+| §120 item | status             | evidence                                                                                                       | note                                                                              |
+| --------- | ------------------ | -------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| Node      | shipped            | `packages/scene/src/node.ts`; `packages/scene/tests/node.test.ts`                                              | §6, D1: extends `EventEmitter`, single inheritance                                |
+| Group     | shipped            | `packages/scene/src/group.ts`                                                                                  |                                                                                   |
+| Scene     | shipped            | `packages/scene/src/scene.ts`                                                                                  |                                                                                   |
+| Transform | shipped            | `packages/scene/src/transform.ts`, `world-transforms.ts`                                                       | §7; world matrices resolved per fixed step and before render-item generation      |
+| Cameras   | shipped            | `packages/scene/src/camera.ts` (`PerspectiveCamera`, `OrthographicCamera`), `viewport.ts`                      | §47–48; cameras and viewports live in `@fourjs/scene` per spec rev 1.3            |
+| Layers    | shipped (MVP tier) | [Layer registry](../packages/scene/src/layers.ts), [view filtering](../tests/integration/scene-layers.test.ts) | Named masks work for scene visibility and ray picking. [§46 scope](#named-layers) |
 
 ## Time and Motion
 
@@ -102,30 +52,30 @@ coverage census, not a measure of effort or of risk.
 
 ## Physics
 
-| §120 item                             | status             | evidence                                                                                | note                                                                                                                    |
-| ------------------------------------- | ------------------ | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| PhysicsWorld                          | shipped            | `packages/physics/src/world.ts`                                                         | §20                                                                                                                     |
-| 2D and 3D world descriptors           | shipped            | `packages/physics/src/descriptors.ts`                                                   | §21; Y-up in both, 2D gravity is negative Y                                                                             |
-| static, dynamic, and kinematic bodies | shipped            | `packages/physics/src/rigid-body.ts`                                                    | §22–23 incl. both kinematic modes                                                                                       |
-| basic colliders                       | shipped            | `packages/physics/src/shapes.ts`, `collider.ts`                                         | §24's remaining shapes SHIPPED 2026-08-02 (PH-22a) — **S-2 resolved**; re-verified 2026-09-07                           |
-| gravity                               | shipped            | `packages/physics/src/descriptors.ts` (`resolveGravity`)                                | Appendix A default `(0, −9.81, 0)`                                                                                      |
-| forces                                | shipped            | `packages/physics/src/rigid-body.ts` (`applyForce`, `applyForceAtPoint`, `applyTorque`) | §26; commands buffered and drained at the top of the step                                                               |
-| impulses                              | shipped            | `packages/physics/src/rigid-body.ts` (`applyImpulse`, `applyImpulseAtPoint`)            | §26                                                                                                                     |
-| collision events                      | shipped            | `packages/physics/src/events.ts`, `world.ts` (`dispatchEvents`)                         | §29; dispatched after each fixed step (§39 step 9)                                                                      |
-| ray casting                           | shipped            | `packages/physics/src/queries.ts`, `world.raycast`                                      | §30; plus shape casts, overlaps and point queries                                                                       |
-| one solver adapter                    | shipped            | `packages/physics-rapier/src/rapier2d-adapter.ts`, `rapier3d-adapter.ts`                | §37; two adapters, one per §21 dimension. `physics-box2d` and `physics-soft` are scaffolds, which is what §120 asks for |
-| debug drawing                         | shipped (MVP tier) | `packages/diagnostics/src/debug-draw.ts`                                                | data providers ship; the render wiring is staged — see **S-3**                                                          |
+| §120 item                             | status  | evidence                                                                                                                                    | note                                                                                                                                                          |
+| ------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PhysicsWorld                          | shipped | `packages/physics/src/world.ts`                                                                                                             | §20                                                                                                                                                           |
+| 2D and 3D world descriptors           | shipped | `packages/physics/src/descriptors.ts`                                                                                                       | §21; Y-up in both, 2D gravity is negative Y                                                                                                                   |
+| static, dynamic, and kinematic bodies | shipped | `packages/physics/src/rigid-body.ts`                                                                                                        | §22–23 incl. both kinematic modes                                                                                                                             |
+| basic colliders                       | shipped | `packages/physics/src/shapes.ts`, `collider.ts`                                                                                             | §24's remaining shapes SHIPPED 2026-08-02 (PH-22a) — **S-2 resolved**; re-verified 2026-09-07                                                                 |
+| gravity                               | shipped | `packages/physics/src/descriptors.ts` (`resolveGravity`)                                                                                    | Appendix A default `(0, −9.81, 0)`                                                                                                                            |
+| forces                                | shipped | `packages/physics/src/rigid-body.ts` (`applyForce`, `applyForceAtPoint`, `applyTorque`)                                                     | §26; commands buffered and drained at the top of the step                                                                                                     |
+| impulses                              | shipped | `packages/physics/src/rigid-body.ts` (`applyImpulse`, `applyImpulseAtPoint`)                                                                | §26                                                                                                                                                           |
+| collision events                      | shipped | `packages/physics/src/events.ts`, `world.ts` (`dispatchEvents`)                                                                             | §29; dispatched after each fixed step (§39 step 9)                                                                                                            |
+| ray casting                           | shipped | `packages/physics/src/queries.ts`, `world.raycast`                                                                                          | §30; plus shape casts, overlaps and point queries                                                                                                             |
+| one solver adapter                    | shipped | [Rapier](../packages/physics-rapier/src), [Box2D](../packages/physics-box2d/src/box2d-adapter.ts), [PhysJS](../packages/physics-physjs/src) | Rapier supplies both 2D and 3D adapters.                                                                                                                      |
+| debug drawing                         | shipped | [Diagnostic streams](../packages/diagnostics/src/debug-draw.ts), [render integration](../tests/integration/debug-overlay-render.test.ts)    | The flagships draw the streams. Joint anchors and submitted linear force inputs are drawn from live solver data (#1368). [§113 scope](#physics-debug-drawing) |
 
 ## Rendering
 
 | §120 item       | status             | evidence                                                                                                                                                                                                                           | note                                                                                                                                                                                                                                                                                                             |
 | --------------- | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | WebGL 2         | shipped            | `packages/render-webgl/src/webgl-renderer.ts`; `tests/browser/*.spec.ts` under Chromium/SwiftShader                                                                                                                                | §62; the other four backends are scaffolds, per §120's "WebGL 2 only"                                                                                                                                                                                                                                            |
-| 2D primitives   | shipped (MVP tier) | `packages/geometry/src/primitives.ts` (`circleGeometry2D`, `planeGeometry`), `packages/render/src/sprite.ts`                                                                                                                       | §50's shape catalogue and §51's `Path` are staged — see **S-4**                                                                                                                                                                                                                                                  |
+| 2D primitives   | shipped (MVP tier) | [Shape constructors](../packages/render/src/shape.ts), [shape tests](../packages/render/tests/shape.test.ts)                                                                                                                       | The §50 catalogue ships. [Path and stroke scope](#2d-shapes-paths-and-strokes)                                                                                                                                                                                                                                   |
 | basic 3D meshes | shipped            | `packages/geometry/src/primitives.ts` (`boxGeometry`), `primitives-3d.ts` (`sphere`, `cylinder`, `cone`, `capsule`, `torus`, `lathe`, `extrude`, `tube`, `heightField`), `buffer-geometry.ts`, `packages/render/src/renderable.ts` | §53–54. Qualified 2026-09-07: this row read as box-only because the evidence column named only `boxGeometry`. Nine further 3D primitives ship in `primitives-3d.ts`; what remains staged is skinning/morph (RFC 0003) and §52 tessellation, which lifts the concave-extrude restriction — not the primitive set. |
-| lighting        | shipped (MVP tier) | `packages/scene/src/light.ts`, `packages/materials/src/lit-material.ts`, `packages/render/src/lights.ts`, `packages/render-webgl/src/gl-program.ts` (`LitProgram`)                                                                 | §68's MVP tier (2026-08-04): one directional light + scene ambient, Lambert. Widening staged — see **S-5**                                                                                                                                                                                                       |
+| lighting        | shipped            | [Scene lights](../packages/scene/src/light.ts), [clustered lighting](../packages/render/src/standard-light-clusters.ts)                                                                                                            | The §68 light families, environment lighting, exposure, tone mapping and many-light extension ship. [Lighting scope](#lighting-and-shadows)                                                                                                                                                                      |
 | sprites         | shipped            | `packages/render/src/sprite.ts`, `packages/materials/src/sprite-material.ts`                                                                                                                                                       | §55. Atlas cells are authored `geometry.uvs` from `Sprite.frame` (2026-09-09); there is no `quad` uniform. Default path is still one draw per sprite (`setModel`/`setTint` + `drawElements`); §65 sprite batching is **opt-in** (`renderer.batching = createGlBatching()`).                                      |
-| text            | shipped (MVP tier) | `packages/text/src/{bitmap-font,glyph-atlas,text-layout}.ts`                                                                                                                                                                       | §56's MVP tier: a built-in 6 × 12 bitmap ASCII face, atlas and layout. Shaping and SDF staged — see **S-6**                                                                                                                                                                                                      |
+| text            | shipped (MVP tier) | [Bitmap atlas](../packages/text/src/glyph-atlas.ts), [HarfBuzz shaping](../packages/text/tests/harfbuzz.test.ts)                                                                                                                   | Bitmap rendering and optional font shaping ship. [Typography scope](#text-and-typography)                                                                                                                                                                                                                        |
 
 ## Interaction
 
@@ -138,20 +88,45 @@ coverage census, not a measure of effort or of risk.
 
 ## Tooling — §113a's named exit clause
 
-| §120 item                      | status             | evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | note                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| ------------------------------ | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| tests                          | shipped            | 113 package unit suites, root suites in `tests/` (`tests/integration` 6 scenario suites + 1 example-build coverage suite, `tests/determinism` 8), 9 Playwright specs (`tests/browser`), 1 visual spec with 2 committed goldens (`tests/visual`)                                                                                                                                                                                                                                                                                                                      | §92; `pnpm test`, `pnpm test:suites`, `pnpm test:browser`. This row said `tests/visual/` "is an empty placeholder" until 2026-08-05; a SwiftShader-to-SwiftShader golden suite landed there 2026-08-04 (`tests/visual/ui-demo.spec.ts`, Playwright project `visual`). Per-backend perceptual baselines still wait on a second backend                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| examples                       | shipped (MVP tier) | **16** runnable example applications under `examples/`: `canvas-backend`, `soft-body`, `first-2d-scene`, `first-3d-scene`, `first-animated-scene`, `first-physics-scene`, `mixed-scene`, `physics-playground`, `mechanism`, `blending`, `particles-demo`, `ui-demo`, `flagship/one-scene-everything-moves`, `flagship/motor-digital-twin`, `character-controller`, and `gltf-model` — each with a `main.ts` and a Vite config. The eleven authored sites have a browser spec; the three §93 names added 2026-09-06 are thin re-exports and share the stand-in's gate | This row said "10 example applications … incl. the five §93 guide scenes and the flagship" until 2026-08-05. It was never true: `examples/{first-3d-scene,first-animated-scene,first-physics-scene,mixed-scene}` and both `examples/flagship/*` directories contained only a `.gitkeep` (verify with `git ls-files examples/`). The count read **6** until 2026-08-07, when `first-3d-scene` was written, **7** until later the same day, when §118's flagship `flagship/one-scene-everything-moves` was written, **8** until 2026-08-08 (`flagship/motor-digital-twin`), **10** until 2026-08-29 (`character-controller`), and **13** since 2026-09-06, when the three remaining §93 names gained a thin `main.ts` (see **S-8**). §120 asks for "examples" without a count |
-| API documentation              | shipped            | `typedoc.json` → `docs/api/`; `pnpm run docs` (CI job from Phase 0)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | §93's reference half. The guides/website half is in-repo documentation per §6j                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| benchmark harness              | shipped            | `benchmarks/harness.mjs` + `math-ops`, `scene-propagation`, `physics-step`, `animation-sampling`, `particles-100k`; records in `benchmarks/results/`                                                                                                                                                                                                                                                                                                                                                                                                                 | §92's performance tests, §86's targets where honestly measurable. **Recorded, never gated** — see `benchmarks/README.md`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| deterministic simulation tests | shipped            | `tests/determinism/*.test.ts` with 8 committed goldens (`golden/phase{1,2,4,5,6,7,9,10}.json`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | §33–34 at the `same-runtime` tier; fresh-process double runs vs committed hashes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| §120 item                      | status  | evidence                                                                                                                                                                                              | note                                                                                                                                |
+| ------------------------------ | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| tests                          | shipped | [Package tests](../packages), [integration](../tests/integration), [browser](../tests/browser), [visual](../tests/visual)                                                                             | CI checks package tests and coverage, integration behavior and rendered results.                                                    |
+| examples                       | shipped | **16** runnable example applications under `examples/`, with 13 directly built browser sites and three §93 guide entries that reuse a backing application. [Example catalogue](../examples/README.md) | The five §93 guide entries and both flagships exist. [Browser build coverage](../tests/integration/examples-build-coverage.test.ts) |
+| API documentation              | shipped | [TypeDoc configuration](../typedoc.json) and `bun run docs`                                                                                                                                           | Builds the reference in `docs/api/`. [Guides](guides/README.md)                                                                     |
+| benchmark harness              | shipped | `benchmarks/harness.mjs` + `math-ops`, `scene-propagation`, `physics-step`, `animation-sampling`, `particles-100k`; records in `benchmarks/results/`                                                  | §92's performance tests, §86's targets where honestly measurable. **Recorded, never gated** — see `benchmarks/README.md`            |
+| deterministic simulation tests | shipped | `tests/determinism/*.test.ts` with 8 committed goldens (`golden/phase{1,2,4,5,6,7,9,10}.json`)                                                                                                        | §33–34 at the `same-runtime` tier; fresh-process double runs vs committed hashes                                                    |
 
 ---
 
-## Staged lines (dated)
+## Current scope of the widened items
 
-Each line states what is absent, on what date, and where the decision that left it absent
-was made. None of them is a promise.
+### Named layers
+
+Scene nodes, cameras and viewports share a 32-bit layer registry. The renderer filters disjoint views and the scene raycaster applies a mask before testing intersections. Draw order has its own numeric key. Native scene documents preserve registered layer names when a receiving process assigns different bit positions. Older numeric masks and unnamed bits retain their positions. All-layer cameras continue to include newly registered layers. A collider can use the numeric mask returned by the registry for its membership or filter. Rapier packs 16 membership and 16 filter bits, so a shared 32-layer convention has a backend limit. The basic pointer source accepts a caller-supplied candidate list. Automatic propagation into collision filtering and post-processing remains open. [Registry](../packages/scene/src/layers.ts) · [View tests](../tests/integration/scene-layers.test.ts) · [Raycaster tests](../packages/fourjs/tests/scene-raycaster.test.ts) · [Scene document](../packages/serialization/src/serializer.ts) · [Layer serialization checks](https://github.com/danielsimonjr/fourJS/pull/1365) · [Collider groups](../packages/physics/src/collider.ts) · [Rapier packing](../packages/physics-rapier/src/conversions2d.ts) · [Pointer candidates](../packages/input/src/pointer-input.ts)
+
+### Physics debug drawing
+
+Contact and impulse markers, centers of mass and velocity vectors can be rendered as colored line geometry. The WebGL integration checks draws and buffer updates. Chromium checks that switching the overlay on changes pixels in the expected region. Joint anchors are read from the Rapier, Box2D and PhysJS constraints and drawn with their body links. Applied-force vectors show the linear force commands submitted in the last fixed step when `world.captureAppliedForces` is enabled (#1368). Gravity, torques and joint reactions are separate quantities. The motor demo identifies the forces it derives from its own model. [Diagnostic providers](../packages/diagnostics/src/debug-draw.ts) · [Line rendering](../tests/integration/debug-overlay-render.test.ts) · [Flagship pixels](../tests/browser/one-scene-everything-moves.spec.ts) · [Motor example](../examples/flagship/motor-digital-twin/main.ts)
+
+### 2D shapes, paths and strokes
+
+All 14 §50 shape names are available, including rounded rectangles and Bézier paths. Paths support line, quadratic, cubic and arc segments, sampling and polygonized Boolean operations. Native fills support holes and stroke generation handles joins, caps, dash patterns and alignment. Wider §51–52 work includes offsets that return a path, general crossing or touching contours, antialias fringe geometry and segment-local mesh rebuilds. [Shape API](../packages/render/src/shape.ts) · [Path operations](../packages/geometry/src/path.ts) · [Boolean operations](../packages/geometry/src/path-boolean.ts) · [Tessellation tests](../packages/geometry/tests/tessellation.test.ts) · [Stroke tests](../packages/geometry/tests/stroke.test.ts) · [Browser paint tests](../tests/browser/shape-paint.spec.ts)
+
+### Lighting and shadows
+
+The §68 light families include scene ambient, hemisphere, directional, point, spot and rectangular emitters. The engine supports environmental and image-based lighting, exposure, tone mapping and an opt-in clustered path for additional point and spot lights on WebGL2 and WebGPU. The regular forward light slots use the union of view masks. Clustered overflow uses each view’s mask and supplies unshadowed direct light. Directional cascades fit the first view. §69 has separate shadow requirements, including an outstanding contact-shadow extension. [Lights and masks](../packages/render/src/lights.ts) · [Clustered renderer comparison](../tests/browser/fixtures/clustered-lights-page.ts) · [Environment lighting](../tests/browser/fixtures/prefilter-environment-page.ts) · [Exposure and HDR](../tests/browser/fixtures/hdr-output-page.ts) · [Shadow scope](guides/three-light-functions.md)
+
+### Text and typography
+
+The default bitmap atlas draws world-space labels. The optional HarfBuzz engine shapes real fonts, including ligatures, Arabic glyph order with explicit direction, and TrueType and CFF outlines. The layout supports letter spacing, horizontal alignment and line wrapping. Remaining requirements include automatic mixed-direction paragraphs, multiple-font fallback, rich spans, text along a path, multi-channel distance fields and font rasterization. §106a calls for both bitmap and SDF rendering. The default bitmap renderer covers the bitmap part, and a prepared single-channel signed-distance atlas draws through `SdfTextMaterial` on WebGL 2 and WebGPU (#1372). The application supplies the distance field. [§106a](SPECIFICATION.md#106a-phase-3a---interaction-sprites-and-text-mvp-tier) · [Text layout](../packages/text/src/text-layout.ts) · [Font and shaping tests](../packages/text/tests/harfbuzz.test.ts) · [Glyph atlas](../packages/text/src/glyph-atlas.ts)
+
+### Examples and asset loading
+
+The 16 example entries include all five §93 guides and the §118 and §119 flagships. Three guides reuse another example’s entry point and tests. The procedural motor remains an example design choice. The current asset pipeline supports importing glTF, creating native scene resources and running a dedicated browser example. [Example catalogue](../examples/README.md) · [glTF loader](../packages/assets/src/gltf.ts) · [Native scene creation](../packages/fourjs/src/gltf.ts) · [Browser example tests](../tests/browser/gltf-model.spec.ts)
+
+## Historical staging notes
+
+The following dated records describe the implementation available when each packet was written. The item tables and the current scope above give the December 1 review.
 
 **S-1 — Named layers (§46). Staged 2026-08-02.**
 `Renderable.renderLayer` is a plain `number` and is the render list's primary sort key.
@@ -331,19 +306,6 @@ without a count — so no verdict above depends on it.
 
 ---
 
-## What this audit does not cover
+## Wider specification evidence
 
-- **Anything outside §120.** The specification is much larger than its MVP list; §113a's
-  exit is about §120, and widening the audit would turn a coverage census into a spec
-  review. The whole-plan completion audit is **WP-11.6**, not this file.
-- **Quality.** Every row above is a presence-and-tests statement. "Shipped" does not mean
-  "fast", "beautiful", or "complete against its own § section" — where a § section asks
-  for more, the MVP-tier rows say so and the staged lines name the gap.
-- **Performance targets.** §86 is measured, not gated, by `benchmarks/`. Two of its rows
-  now have recorded numbers on this host (100 000 CPU particles; 5 000 active rigid
-  bodies) and both are over the 60 Hz fixed-step budget _on a shared CI container that is
-  not §86's "suitable modern desktop hardware"_. That is a recorded measurement and is not
-  a §120 verdict; see `benchmarks/README.md` before quoting either number.
-- **Uncommitted work.** WP-11.3's `@fourjs/ui` sources were present in the working tree when
-  this audit was written and are expected to land with it; `@fourjs/ui` is not a §120 row, so
-  no row above depends on that commit.
+§120 lists MVP capabilities. §86 sets performance targets with specific hardware assumptions. The benchmark harness reports the measured host, workload and results, and CI enforces the example bundle budgets. Physical headset, input device and GPU measurements have separate verification records. [Benchmarks](../benchmarks/README.md) · [Hardware verification scope](../TODO.md#verification-scope) · [Specification](SPECIFICATION.md)

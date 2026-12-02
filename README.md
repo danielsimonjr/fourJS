@@ -8,14 +8,7 @@ physics in a single shared scene model. 2D shapes, 3D meshes, sprites, text, UI 
 rigid bodies, joints, and particle emitters are all nodes and components in one scene
 graph, over one fixed-step simulation loop with interpolated rendering.
 
-The full implementation plan (§103–§113a) is complete: 25 workspace packages build,
-test (coverage ≥95% per package, browser-verified rendering and
-input), and lint. The §120 MVP audit stands at **43/43 shipped-or-MVP** — this line read
-"42/43 … lighting is the single staged absence" until 2026-08-05, which stopped being
-true when the lighting packet landed 2026-08-04 (`docs/AUDIT-120.md`, S-5). Six of the 43
-ship at a pinned MVP tier with a dated widening staged; see that audit's staged lines
-before quoting the count. The first public release shipped 24 packages on 2026-09-13.
-[Release notes](https://github.com/danielsimonjr/fourJS/releases/tag/v0.1.0)
+The 25 workspace packages build and run their tests in CI. All **43/43** items in the specification’s MVP checklist have shipped. The December 1 audit records 39 as shipped and four at a narrower tier, covering named layers, physics debug drawing, 2D paths and strokes, and typography. The first public release shipped 24 packages on 2026-09-13. [§120 audit and evidence](docs/AUDIT-120.md) · [Release notes](https://github.com/danielsimonjr/fourJS/releases/tag/v0.1.0)
 
 ## Quick start (§93)
 

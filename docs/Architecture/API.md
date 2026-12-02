@@ -9,9 +9,9 @@ per-member-exhaustive — TypeDoc (`bun run docs`) generates that — it names
 the entry points for each task, gives their contracts and main signatures,
 and links into the prose guides in [`docs/guides/`](../guides/README.md).
 
-Every symbol named here exists in the machine-verified export inventory
-[`package-export-surfaces.json`](package-export-surfaces.json) (written by
-`bun run graph`). Section references like "§45" mean
+The workspace package manifests and their exported declarations define the current
+API. The [export inventory](package-export-surfaces.json) records the names found
+by `bun run graph` on its recorded generation date. Section references like "§45" mean
 [`docs/SPECIFICATION.md`](../SPECIFICATION.md) numbering.
 
 ---
@@ -32,25 +32,25 @@ Every symbol named here exists in the machine-verified export inventory
 12. [Serialization and assets](#serialization-and-assets)
 13. [Diagnostics: checksums, replay, debug draw](#diagnostics-checksums-replay-debug-draw)
 14. [Foundation: core and math](#foundation-core-and-math)
-15. [Reserved surfaces](#reserved-surfaces)
+15. [Renderer and physics packages](#renderer-and-physics-packages)
 
 ---
 
 ## Import spellings
 
-Three equivalent ways to reach every symbol. The examples and guides use the
-umbrella subpaths; library code inside the workspace uses the `@fourjs/*`
-package names directly.
+Use `fourJS/<subpath>` in this workspace or `@danielsimonjr/fourjs/<subpath>`
+with the published umbrella. Workspace packages also export their APIs under
+`@fourjs/*`. The root entry includes namespaces for common packages. Import
+PhysJS from its explicit subpath so other applications do not load its worker.
 
 ```typescript
-// 1. Umbrella subpaths — the form every example and guide uses.
-//    Tree-shaken: importing "four/scene" pulls in no renderer, no physics.
+// 1. Umbrella subpaths — workspace imports.
+//    Tree-shaken: importing "fourJS/scene" pulls in no renderer, no physics.
 import { Application } from "fourJS/application";
 import { Group, OrthographicCamera } from "fourJS/scene";
 import { Vector3 } from "fourJS/math";
 
-// 2. The umbrella root — one namespace per package (§98).
-//    `Application` is the only symbol `four` owns rather than re-exports.
+// 2. The umbrella root also exports package namespaces (§98).
 import * as Four from "fourJS";
 const pid = new Four.motion.PIDController({ kp: 8, ki: 2, kd: 0.4 });
 
@@ -58,21 +58,20 @@ const pid = new Four.motion.PIDController({ kp: 8, ki: 2, kd: 0.4 });
 import { PhysicsWorld } from "@fourjs/physics";
 ```
 
-`four/application` is the **headless composition subpath**: its emitted
+`fourJS/application` is the **headless composition subpath**: its emitted
 JavaScript imports no renderer package, so a program that never names a
-backend never carries one (§86). Backend packages (`four/render-webgl`,
-`four/physics-rapier`) are always imported explicitly, by the application
+backend never carries one (§86). Backend packages (`fourJS/render-webgl`,
+`fourJS/physics-rapier`) are always imported explicitly, by the application
 author.
 
-**Publish naming (§98):** at first npm publish the umbrella becomes
-`@danielsimonjr/fourjs` and sub-packages `@danielsimonjr/fourjs-<name>`;
-workspace names stay `four` / `@fourjs/*`. Subpath spellings are unchanged.
+The [workspace umbrella manifest](../../packages/fourjs/package.json) lists its
+public subpaths. Individual packages publish as `@danielsimonjr/fourjs-<name>`.
 
 ---
 
 ## Bootstrapping an Application
 
-**Package:** `four/application` · **Guide:**
+**Package:** `fourJS/application` · **Guide:**
 [fixed-step-simulation](../guides/fixed-step-simulation.md) · **Spec:** §45,
 §10, §39
 
@@ -111,7 +110,7 @@ class Application extends EventEmitter<ApplicationEventMap> {
 interface ApplicationOptions {
   fixedTimeStep?: number; // seconds; default 1/60 (Appendix A)
   maximumSubSteps?: number; // default 5 (Appendix A)
-  renderer?: Renderer | false; // an INSTANCE, not a string (decision WP-3.6)
+  renderer?: Renderer | RendererSelection | false; // instance, registered name or "auto"
   canvas?: unknown; // handed to renderer.initialize({ canvas })
   views?: readonly Viewport[]; // copied into app.views; empty = draws nothing
   poseInterpolation?: boolean; // default true iff a renderer is configured
@@ -122,7 +121,7 @@ interface ApplicationOptions {
 per `step` after registered systems ran; `update` and `render` fire exactly
 once, in that order, with world transforms already resolved (§7). Every
 event carries the scheduler's **live** `ReadonlyTimeState` — copy with
-`copyTimeState` (from `four/motion`) to retain a frame's values.
+`copyTimeState` (from `fourJS/motion`) to retain a frame's values.
 
 **Headless by construction:** there is no `requestAnimationFrame` driver
 inside the class; the host calls `app.step(elapsedSeconds)`. That is what
@@ -134,7 +133,7 @@ browser driver; `examples/first-2d-scene/main.ts` is the compiling version.
 
 ## Building a scene
 
-**Package:** `four/scene` · **Guides:**
+**Package:** `fourJS/scene` · **Guides:**
 [scene-graph-and-transforms](../guides/scene-graph-and-transforms.md),
 [cameras-and-coordinate-conversion](../guides/cameras-and-coordinate-conversion.md),
 [transform-authority](../guides/transform-authority.md) · **Spec:** §6–§7b,
@@ -153,7 +152,7 @@ browser driver; `examples/first-2d-scene/main.ts` is the compiling version.
 | `resolveWorldTransforms(scene)`                 | The §7 world-matrix resolver `Application` calls for you.                                                                                                        |
 | `PoseBuffer` / `PoseTarget`                     | §43/§37 previous+current pose store; interpolation is opt-in per node via `poses.track(node)`.                                                                   |
 | `Bone` / `Skeleton`                             | §54 joints. `Skeleton.update(skinRoot, worldOf?)` writes the palette; omit `worldOf` for resolved worlds. The interpolated list supplies a composer.             |
-| `NodeEventMap`                                  | The typed event map; `four/input` and physics augment it (`click`, collision events, …).                                                                         |
+| `NodeEventMap`                                  | The typed event map; `fourJS/input` and physics augment it (`click`, collision events, …).                                                                       |
 
 The one-graph principle (§6): 2D shapes, 3D meshes, sprites, text glyphs, UI
 widgets, and the nodes carrying rigid bodies or particle emitters are all
@@ -192,24 +191,24 @@ not node subclasses.
 
 ## Rendering, materials, and lighting
 
-**Packages:** `four/render`, `four/render-webgl`, `four/materials`,
-`four/geometry` · **Guides:**
+**Packages:** `fourJS/render`, `fourJS/render-webgl`, `fourJS/materials`,
+`fourJS/geometry` · **Guides:**
 [materials-and-render-graph](../guides/materials-and-render-graph.md),
 [custom-shaders](../guides/custom-shaders.md) · **Spec:** §57–§68
 
-| Symbol                                                                 | Contract                                                                                                                                      |
-| ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Renderer` (`four/render`)                                             | The §61 backend-independent interface: `initialize`, `render(scene, views, interpolation?)`, `resize`, `dispose`.                             |
-| `WebglRenderer` (`four/render-webgl`)                                  | The shipped WebGL 2 backend (§120 MVP tier).                                                                                                  |
-| `NullRenderer` (`four/render`)                                         | Headless no-op backend for tests and servers.                                                                                                 |
-| `Renderable`                                                           | A node with a `BufferGeometry` and a material — the mesh/shape type.                                                                          |
-| `Sprite` / `Texture`                                                   | §55/§77 textured quad tier; a `Texture` wraps an RGBA8 buffer you own.                                                                        |
-| `UnlitMaterial` / `LitMaterial` (`four/materials`)                     | Flat color vs. Lambert-diffuse + scene-ambient color (§68 MVP); both carry a `readonly kind` discriminant that selects the pipeline.          |
-| `SpriteMaterial`                                                       | Texture + tint for sprites; sprites and particles are the only blended passes (§66).                                                          |
-| `boxGeometry` / `planeGeometry` / `circleGeometry2D` (`four/geometry`) | Procedural primitives returning `BufferGeometry` (box/plane carry per-face normals for the lit path).                                         |
-| `buildRenderList` / `buildInterpolatedRenderList`                      | The scene→draw-list step (§64–§66); interpolated path also refreshes skin palettes from composed §43 poses (never a lerp of `jointMatrices`). |
-| `Mesh`                                                                 | §54 renderable that can carry a `Skeleton`; skinned when geometry has `joints`/`weights`.                                                     |
-| `collectSceneLights`                                                   | §68 light discovery: first `DirectionalLight` in DFS order + `Scene.ambientLight`.                                                            |
+| Symbol                                                                   | Contract                                                                                                                                      |
+| ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Renderer` (`fourJS/render`)                                             | The §61 backend-independent interface: `initialize`, `render(scene, views, interpolation?)`, `resize`, `dispose`.                             |
+| `WebglRenderer` (`fourJS/render-webgl`)                                  | The shipped WebGL 2 backend (§120 MVP tier).                                                                                                  |
+| `NullRenderer` (`fourJS/render`)                                         | Headless no-op backend for tests and servers.                                                                                                 |
+| `Renderable`                                                             | A node with a `BufferGeometry` and a material — the mesh/shape type.                                                                          |
+| `Sprite` / `Texture`                                                     | §55/§77 textured quad tier; a `Texture` wraps an RGBA8 buffer you own.                                                                        |
+| `UnlitMaterial` / `LitMaterial` (`fourJS/materials`)                     | Flat color vs. Lambert-diffuse + scene-ambient color (§68 MVP); both carry a `readonly kind` discriminant that selects the pipeline.          |
+| `SpriteMaterial`                                                         | Texture and tint for sprites (§55).                                                                                                           |
+| `boxGeometry` / `planeGeometry` / `circleGeometry2D` (`fourJS/geometry`) | Procedural primitives returning `BufferGeometry` (box/plane carry per-face normals for the lit path).                                         |
+| `buildRenderList` / `buildInterpolatedRenderList`                        | The scene→draw-list step (§64–§66); interpolated path also refreshes skin palettes from composed §43 poses (never a lerp of `jointMatrices`). |
+| `Mesh`                                                                   | §54 renderable that can carry a `Skeleton`; skinned when geometry has `joints`/`weights`.                                                     |
+| `collectSceneLights`                                                     | §68 light discovery: ambient, hemisphere, directional, point, spot and rectangular lights in scene order.                                     |
 
 ```typescript
 import { planeGeometry } from "fourJS/geometry";
@@ -230,17 +229,16 @@ app.scene.ambientLight[1] = 0.1;
 app.scene.ambientLight[2] = 0.12; // scene-wide term, not a node
 ```
 
-Honest tier boundaries the guide states: one directional light (multi-light,
-point/spot, shadows §69, and `StandardMaterial`/PBR §59 are staged); unlit
-alpha never reaches a blend equation; sprites map the whole texture (§55
-frame regions staged). WebGPU/Canvas 2D/SVG backends are
-[reserved surfaces](#reserved-surfaces).
+`StandardMaterial` supports physically based shading. The GPU backends render
+multiple lights and shadows. The [materials guide](../guides/materials-and-render-graph.md)
+covers light types, blending, shadow settings and material maps. The
+[backend capability tables](../COMPATIBILITY.md) describe each renderer's limits.
 
 ---
 
 ## Authoring animation
 
-**Package:** `four/animation` · **Spec:** §14–§18 · Worked examples:
+**Package:** `fourJS/animation` · **Spec:** §14–§18 · Worked examples:
 `examples/first-2d-scene` (tweens, clips, timelines), `examples/blending`
 
 | Symbol                                                                                     | Contract                                                                                                                                                                               |
@@ -307,7 +305,7 @@ under [Physics](#physics-worlds-bodies-joints-queries).
 
 ## Driving motion
 
-**Package:** `four/motion` · **Guides:**
+**Package:** `fourJS/motion` · **Guides:**
 [fixed-step-simulation](../guides/fixed-step-simulation.md),
 [engineering-dashboard](../guides/engineering-dashboard.md) · **Spec:** §9–§13,
 §38–§39, §111
@@ -343,15 +341,14 @@ app.on("fixedUpdate", (time) => {
 });
 ```
 
-Camera rigs (§44) belong to this package per the spec but have not shipped —
-place cameras manually or drive them with tweens/trajectories (honest-state
-note in the [cameras guide](../guides/cameras-and-coordinate-conversion.md)).
+`FollowRig`, `OrbitRig` and `CameraShake` drive a camera from the motion
+package. See the [cameras guide](../guides/cameras-and-coordinate-conversion.md).
 
 ---
 
 ## Physics: worlds, bodies, joints, queries
 
-**Package:** `four/physics` · **Guides:**
+**Package:** `fourJS/physics` · **Guides:**
 [collision-filtering](../guides/collision-filtering.md),
 [transform-authority](../guides/transform-authority.md) (§19 blending),
 [units-and-numerical-stability](../guides/units-and-numerical-stability.md) ·
@@ -433,18 +430,17 @@ Worked mechanisms: `examples/mechanism` (motorized slider-crank with limits),
 
 ## Solver adapters
 
-**Packages:** `four/physics-rapier` (shipped), `four/physics-box2d`,
-`four/physics-soft` (reserved) · **Guide:**
-[custom-solver-adapters](../guides/custom-solver-adapters.md) · **Spec:** §37,
-§90, §102
+**Packages** · `fourJS/physics-rapier`, `fourJS/physics-box2d`,
+`fourJS/physics-physjs`. See the [adapter guide](../guides/custom-solver-adapters.md)
+and the [solver capability tables](../COMPATIBILITY.md) for §§37, 90 and 102.
 
-| Symbol                                                                 | Contract                                                                                                                                               |
-| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `Rapier2dAdapter` / `Rapier3dAdapter`                                  | The shipped §37 adapters over Rapier 0.20.0 (`-compat` wasm, decoded inside `initialize()`). Swapping the adapter is the only line that changes (§20). |
-| `PhysicsSolverAdapter` / `PhysicsWorldAdapter` (`four/physics`)        | The contract a new solver implements: lifecycle, body/collider/joint registration, step, queries, `drainEvents`, snapshots.                            |
-| `PhysicsCapabilities`                                                  | What the adapter honestly declares (e.g. `reportsJointReactions: false` on Rapier — breakable joints are refused there).                               |
-| `SolverBodyAccess` / `SolverJointAccess` (`four/physics`)              | Required engine seams beyond §37's sketch: per-handle transform/velocity/force/kinematic accessors and live joint limit/motor commands.                |
-| `initializeRapier2d` / `initializeRapier3d`, `RAPIER_2D` / `RAPIER_3D` | Direct wasm-module access for advanced hosts.                                                                                                          |
+| Symbol                                                                 | Contract                                                                                                                                         |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Rapier2dAdapter` / `Rapier3dAdapter`                                  | 2D and 3D adapters over Rapier 0.21.0 (`-compat` wasm, decoded inside `initialize()`). Swapping the adapter is the only line that changes (§20). |
+| `PhysicsSolverAdapter` / `PhysicsWorldAdapter` (`fourJS/physics`)      | The contract a new solver implements: lifecycle, body/collider/joint registration, step, queries, `drainEvents`, snapshots.                      |
+| `PhysicsCapabilities`                                                  | What the adapter honestly declares (e.g. `reportsJointReactions: false` on Rapier — breakable joints are refused there).                         |
+| `SolverBodyAccess` / `SolverJointAccess` (`fourJS/physics`)            | Required engine seams beyond §37's sketch: per-handle transform/velocity/force/kinematic accessors and live joint limit/motor commands.          |
+| `initializeRapier2d` / `initializeRapier3d`, `RAPIER_2D` / `RAPIER_3D` | Direct wasm-module access for advanced hosts.                                                                                                    |
 
 Adapter capability deviations that leak into application behavior (measured,
 recorded): Rapier motor `maxTorque` is a force-based **gain**, not §28's hard
@@ -456,7 +452,7 @@ descriptor.
 
 ## Particles
 
-**Package:** `four/particles` · **Spec:** §27, §36, §112 · Worked example:
+**Package:** `fourJS/particles` · **Spec:** §27, §36, §112 · Worked example:
 `examples/particles-demo`
 
 | Symbol               | Contract                                                                                                                                                                                                                                              |
@@ -504,7 +500,7 @@ Recorded scale (a measurement, not a 60 fps claim — see
 
 ## Input and picking
 
-**Package:** `four/input` · **Guide:**
+**Package:** `fourJS/input` · **Guide:**
 [cameras-and-coordinate-conversion](../guides/cameras-and-coordinate-conversion.md) ·
 **Spec:** §71–§72
 
@@ -552,30 +548,35 @@ drags.makeDraggable(cube);
 
 ## Text, sprites, and UI
 
-**Packages:** `four/text`, `four/render` (Sprite), `four/ui` · **Spec:** §55–§56,
+**Packages:** `fourJS/text`, `fourJS/render` (Sprite), `fourJS/ui` · **Spec:** §55–§56,
 §73–§75 · Worked examples: `examples/first-2d-scene` (text),
 `examples/ui-demo` (widgets)
 
-**Text (§56, bitmap MVP tier):**
+**Text (§56)**
 
-| Symbol                                             | Contract                                                                                                                                  |
-| -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `BUILTIN_FONT` / `createBitmapFont` / `BitmapFont` | The built-in 6×12 face (ASCII U+0020–U+007E); custom bitmap fonts via `createBitmapFont`. SDF text is staged behind a shaping-engine RFC. |
-| `buildGlyphAtlas`                                  | Packs the font into one RGBA8 buffer with a uv rectangle per glyph.                                                                       |
-| `layoutText(text, atlas, options)`                 | Pure layout: baseline-origin quads (`TextQuad`), +Y up; `size` is world units per line.                                                   |
+| Symbol                                             | Contract                                                                                                                  |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `BUILTIN_FONT` / `createBitmapFont` / `BitmapFont` | The built-in 6×12 face (ASCII U+0020–U+007E); custom bitmap fonts via `createBitmapFont`. The atlas uses bitmap coverage. |
+| `buildGlyphAtlas`                                  | Packs the font into one RGBA8 buffer with a uv rectangle per glyph.                                                       |
+| `layoutText(text, atlas, options)`                 | Pure layout: baseline-origin quads (`TextQuad`), +Y up; `size` is world units per line.                                   |
+
+The optional `fourJS/text/harfbuzz` entry shapes caller-supplied fonts,
+including ligatures and explicitly directed RTL runs. Single-channel SDF text
+renders from a prepared distance field through `fourJS/text/sdf`; MSDF and
+font rasterization remain open. See the [text package guide](../../packages/text/README.md).
 
 **UI (§73–§75):** layout and state are engine-owned; **visuals are
 app-supplied** through the `WidgetSkin` seam (the dependency matrix keeps
 `@fourjs/ui` renderer-free).
 
-| Symbol                                                                   | Contract                                                                                                                                                                                        |
-| ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `UIWidget`                                                               | Base widget node: measured box, state, focus, §72 pointer + keyboard activation.                                                                                                                |
-| `Panel` / `Button` / `Label`                                             | The shipped widgets; `PanelLayout` gives flex/stack/absolute layout.                                                                                                                            |
-| `WidgetSkin`                                                             | The seam: reads the widget's measured box and state, returns/updates its visual nodes.                                                                                                          |
-| `focusedWidget` / `UIFocusEvent` / `WidgetActivateEvent`                 | Focus ring + activation (pointer or Enter).                                                                                                                                                     |
-| `collectFocusOrder` / `keyboardFocusTarget` / `installKeyboardTraversal` | §75 keyboard traversal (2026-08-07): Tab/Shift-Tab over `accessibility.tabIndex`, resolver seam for `KeyboardInput`.                                                                            |
-| `UI_STAGED`                                                              | Named staging record — the a11y DOM mirror, screen-reader/high-contrast/scalable-text, and reduced motion remain staged with dated notes (the keyboard-navigation entry was closed 2026-08-07). |
+| Symbol                                                                   | Contract                                                                                                             |
+| ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| `UIWidget`                                                               | Base widget node: measured box, state, focus, §72 pointer + keyboard activation.                                     |
+| `Panel` / `Button` / `Label`                                             | Layout containers and widgets; `PanelLayout` gives flex/stack/absolute layout.                                       |
+| `WidgetSkin`                                                             | The seam: reads the widget's measured box and state, returns/updates its visual nodes.                               |
+| `focusedWidget` / `UIFocusEvent` / `WidgetActivateEvent`                 | Focus ring + activation (pointer or Enter).                                                                          |
+| `collectFocusOrder` / `keyboardFocusTarget` / `installKeyboardTraversal` | §75 keyboard traversal (2026-08-07): Tab/Shift-Tab over `accessibility.tabIndex`, resolver seam for `KeyboardInput`. |
+| `installAccessibilityMirror` / `prefersReducedMotion`                    | Mirror accessible widget state to the DOM and query the host motion preference.                                      |
 
 ---
 
@@ -631,7 +632,7 @@ mid-contact exactly requires pairing the document with a §34 snapshot.
 | Symbol                                                             | Contract                                                                                                      |
 | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
 | `AssetManager`                                                     | Coalescing, ref-counted cache: `load<T>(url, loader): Promise<T>`, `release`, `refCount`, `clear`, `dispose`. |
-| `jsonLoader` / `textLoader` / `binaryLoader` / `createImageLoader` | The shipped `AssetLoader<T>` implementations; `ImageAsset` is the disposal wrapper.                           |
+| `jsonLoader` / `textLoader` / `binaryLoader` / `createImageLoader` | Text, data and image loaders. `ImageAsset` wraps image disposal.                                              |
 
 glTF loading ships (`createGltfLoader` + `instantiateGltf`;
 `examples/gltf-model`). Procedural geometry (`fourJS/geometry`) is the other path.
@@ -643,16 +644,16 @@ glTF loading ships (`createGltfLoader` + `instantiateGltf`;
 **Package:** `fourJS/diagnostics` · **Guide:**
 [digital-twin](../guides/digital-twin.md) · **Spec:** §33–§34, §113
 
-| Symbol                                                                                                                                          | Contract                                                                                                                                                                                                                              |
-| ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `createChecksum` / `Checksum` / `hashFloats`                                                                                                    | The §33 FNV-1a checksum utility behind `world.checksum()` — pinned against golden vectors.                                                                                                                                            |
-| `ReplayRecorder`                                                                                                                                | `begin(world, options)` → `recordFrame(steps, droppedTime)` / `recordInput(...)` → `end(): ReplayRecording`. Recording is non-perturbing (snapshotting is a pure read — tested).                                                      |
-| `ReplayPlayer`                                                                                                                                  | Bookkeeping only; the host supplies `stepFn`. `load()`, `stepOnce()`, `seekToStep(n)` (nearest snapshot + ≤ interval−1 re-steps), `verifyChecksum()`.                                                                                 |
-| `encodeReplayRecording` / `decodeReplayRecording` / `validateReplayRecording`                                                                   | The canonical, versioned envelope (`LATEST_REPLAY_FORMAT_VERSION` 2 / `MINIMUM_REPLAY_FORMAT_VERSION` 1, per the lowest-version-that-expresses rule; strict base64; structural validation on decode) — archivable as plain JSON text. |
-| `isReplayCompatible` / `assertReplayCompatible`                                                                                                 | Adapter-identity gate before replaying a recording into a target.                                                                                                                                                                     |
-| `DebugDrawBuffer` + `collectBodyOrigins` / `collectBodyVelocities` / `collectContactPoints` / `collectContactImpulses` / `collectCentersOfMass` | §113 debug-draw providers writing 7-float line-list vertices; duck-typed over solver access seams, proven against live Rapier.                                                                                                        |
-| `solverStatistics` / `solverJointStatistics`                                                                                                    | Per-step solver counters for dashboards.                                                                                                                                                                                              |
-| `DEBUG_DRAW_STAGED`                                                                                                                             | Named staging record: joint-anchor viz, force vectors, per-segment color — staged with dated reasons.                                                                                                                                 |
+| Symbol                                                                                                                                                                                           | Contract                                                                                                                                                                                                                              |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `createChecksum` / `Checksum` / `hashFloats`                                                                                                                                                     | The §33 FNV-1a checksum utility behind `world.checksum()` — pinned against golden vectors.                                                                                                                                            |
+| `ReplayRecorder`                                                                                                                                                                                 | `begin(world, options)` → `recordFrame(steps, droppedTime)` / `recordInput(...)` → `end(): ReplayRecording`. Recording is non-perturbing (snapshotting is a pure read — tested).                                                      |
+| `ReplayPlayer`                                                                                                                                                                                   | Bookkeeping only; the host supplies `stepFn`. `load()`, `stepOnce()`, `seekToStep(n)` (nearest snapshot + ≤ interval−1 re-steps), `verifyChecksum()`.                                                                                 |
+| `encodeReplayRecording` / `decodeReplayRecording` / `validateReplayRecording`                                                                                                                    | The canonical, versioned envelope (`LATEST_REPLAY_FORMAT_VERSION` 2 / `MINIMUM_REPLAY_FORMAT_VERSION` 1, per the lowest-version-that-expresses rule; strict base64; structural validation on decode) — archivable as plain JSON text. |
+| `isReplayCompatible` / `assertReplayCompatible`                                                                                                                                                  | Adapter-identity gate before replaying a recording into a target.                                                                                                                                                                     |
+| `DebugDrawBuffer` + `collectBodyOrigins` / `collectBodyVelocities` / `collectContactPoints` / `collectContactImpulses` / `collectCentersOfMass` / `collectJointAnchors` / `collectAppliedForces` | §113 debug-draw providers writing 7-float line-list vertices; duck-typed over solver access seams, proven against live Rapier.                                                                                                        |
+| `solverStatistics` / `solverJointStatistics`                                                                                                                                                     | Per-step solver counters for dashboards.                                                                                                                                                                                              |
+| `DEBUG_DRAW_STAGED`                                                                                                                                                                              | Named staging record, now empty: joint-anchor viz, force vectors and per-segment color all shipped.                                                                                                                                   |
 
 ```typescript
 import {
@@ -689,34 +690,30 @@ console.log(player.verifyChecksum()); // true ⇔ the run reproduced the recordi
 
 ## Foundation: core and math
 
-**Packages:** `four/core`, `four/math` · **Spec:** §7b, §6a–§6b, §89
+**Packages:** `fourJS/core`, `fourJS/math` · **Spec:** §7b, §6a–§6b, §89
 
-| Symbol                                                 | Contract                                                                                                                               |
-| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `EventEmitter<TMap>` (`four/core`)                     | The one typed emitter (§6b) under nodes, worlds, and the application; re-entrant emits queue-and-defer.                                |
-| `Component` / `ComponentRegistry` / `ComponentHost`    | The §6a model: `typeName`-keyed, one per type per host.                                                                                |
-| `FourError` / `FourErrorCode` / `isFourError`          | §89 closed error-code union (`INVALID_APPLICATION_STATE`, `INVALID_RENDER_GRAPH`, `NOT_IMPLEMENTED`, …) with structured `context`.     |
-| `Disposable` / `disposeAll`                            | §83 disposal contract — whoever created a resource disposes it.                                                                        |
-| `SeededRandom`                                         | xorshift128 + splitmix32 seeding (§33) — canonical home; re-exported by `four/motion` and `four/particles` with bit-identical streams. |
-| `JsonValue` / `cloneJsonValue`                         | Structured-clone-safe JSON with `__proto__` refusal (TypeError, not silent re-parenting).                                              |
-| `Vector2/3/4`, `Quaternion`, `Matrix3/4` (`four/math`) | Mutable types with `out`-parameter hot paths (§7b, D7: the loop allocates nothing per frame); shortest-arc `slerp`.                    |
-| `ColorRGBA`, `DepthRange`                              | Color tuple type (canonical home `@fourjs/math`); depth-range parameterization for projections (D8).                                   |
+| Symbol                                                   | Contract                                                                                                                                   |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `EventEmitter<TMap>` (`fourJS/core`)                     | The one typed emitter (§6b) under nodes, worlds, and the application; re-entrant emits queue-and-defer.                                    |
+| `Component` / `ComponentRegistry` / `ComponentHost`      | The §6a model: `typeName`-keyed, one per type per host.                                                                                    |
+| `FourError` / `FourErrorCode` / `isFourError`            | §89 closed error-code union (`INVALID_APPLICATION_STATE`, `INVALID_RENDER_GRAPH`, `NOT_IMPLEMENTED`, …) with structured `context`.         |
+| `Disposable` / `disposeAll`                              | §83 disposal contract — whoever created a resource disposes it.                                                                            |
+| `SeededRandom`                                           | xorshift128 + splitmix32 seeding (§33) — canonical home; re-exported by `fourJS/motion` and `fourJS/particles` with bit-identical streams. |
+| `JsonValue` / `cloneJsonValue`                           | Structured-clone-safe JSON with `__proto__` refusal (TypeError, not silent re-parenting).                                                  |
+| `Vector2/3/4`, `Quaternion`, `Matrix3/4` (`fourJS/math`) | Mutable types with `out`-parameter hot paths (§7b, D7: the loop allocates nothing per frame); shortest-arc `slerp`.                        |
+| `ColorRGBA`, `DepthRange`                                | Color tuple type (canonical home `@fourjs/math`); depth-range parameterization for projections (D8).                                       |
 
 ---
 
-## Reserved surfaces
+## Renderer and physics packages
 
-Five packages are **deliberate placeholders** — their `index.ts` exports only
-`PACKAGE_NAME`, their READMEs say "interface reserved; not yet implemented",
-and nothing here should be documented as usable:
-
-| Package                 | Reserved for                       |
-| ----------------------- | ---------------------------------- |
-| `@fourjs/render-webgpu` | §62 WebGPU backend tier            |
-| `@fourjs/render-canvas` | §62 Canvas 2D backend tier         |
-| `@fourjs/render-svg`    | §62 SVG backend tier               |
-| `@fourjs/physics-box2d` | §102 second solver adapter (Box2D) |
-| `@fourjs/physics-soft`  | Soft-body tier                     |
+| Workspace subpath                                                | Public entry points and use                                                                                                                                         |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`fourJS/render-webgpu`](../../packages/render-webgpu/README.md) | `WebgpuRenderer` renders GPU materials and compute work. `registerWebgpuRenderer()` enables selection through the renderer registry.                                |
+| [`fourJS/render-canvas`](../../packages/render-canvas/README.md) | `Canvas2dRenderer` draws supported scene items to a 2D canvas context. `registerCanvasRenderer()` enables the `canvas2d` selection.                                 |
+| [`fourJS/render-svg`](../../packages/render-svg/README.md)       | `SvgRenderer` renders supported geometry into a retained SVG tree. `registerSvgRenderer()` enables the `svg` selection.                                             |
+| [`fourJS/physics-box2d`](../../packages/physics-box2d/README.md) | `Box2dAdapter` supports 2D rigid bodies, joints, scene queries and snapshots. `registerBox2dSolver()` adds it to a solver registry.                                 |
+| [`fourJS/physics-soft`](../../packages/physics-soft/README.md)   | Attach a `SoftBody` to a node and register `SoftBodySystem` to simulate rope, cloth or pressure meshes in fixed steps. Its geometry can be drawn by a `Renderable`. |
 
 `physics-matter` / `physics-cannon` do not exist and must not be added
 without a spec amendment (ERRATA E-3).

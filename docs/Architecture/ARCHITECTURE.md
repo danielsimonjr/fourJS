@@ -1,7 +1,8 @@
 # fourJS - System Architecture
 
-**Version**: Unreleased (workspace 0.0.0 — implementation plan Phases 0–11 complete; §120 MVP audit 43/43 shipped-or-MVP; first publish as `@danielsimonjr/fourjs` pending per §94 release 0.1)
-**Last Updated**: 2026-08-05
+**Package and backend review** · 2026-12-01. The [§120 audit](../AUDIT-120.md)
+records current MVP scope. The original Phase 0–11 measurements below are
+historical snapshots.
 
 Section references like "§42" mean [`../SPECIFICATION.md`](../SPECIFICATION.md)
 numbering. For the newcomer-facing what-and-why, read
@@ -36,28 +37,30 @@ transform-authority model.
 
 ### Key Statistics
 
-Numbers below come from `dependency-graph.json`. The repository generator
-(`tools/create-dependency-graph`) writes that file, and `bun run graph`
-regenerates everything under `docs/Architecture/`. The generator reads the
-`src/` directory of each package and keeps the files that a package entry
-point reaches.
+This table preserves the Phase 0–11 graph snapshot from August 2026. The
+[committed graph](dependency-graph.json) records its own generation date,
+module count, reachable source files and exports. Run `bun run graph` to
+regenerate the index for the checked-out revision.
 
-| Metric                          | Value                              |
-| ------------------------------- | ---------------------------------- |
-| Packages                        | 24 (`@fourjs/*` + umbrella `four`) |
-| Source files                    | 354 TypeScript files               |
-| Lines of code                   | 164,674                            |
-| Total exports                   | 3,469                              |
-| Re-exports (barrel)             | 2,190                              |
-| Classes                         | 213                                |
-| Interfaces                      | 642                                |
-| Functions                       | 580                                |
-| Type guards                     | 29                                 |
-| Type-only imports               | 442                                |
-| Runtime circular dependencies   | 0                                  |
-| Type-only circular dependencies | 8                                  |
+| Metric                          | Value                                |
+| ------------------------------- | ------------------------------------ |
+| Packages                        | 24 (`@fourjs/*` + umbrella `fourJS`) |
+| Source files                    | 354 TypeScript files                 |
+| Lines of code                   | 164,674                              |
+| Total exports                   | 3,469                                |
+| Re-exports (barrel)             | 2,190                                |
+| Classes                         | 213                                  |
+| Interfaces                      | 642                                  |
+| Functions                       | 580                                  |
+| Type guards                     | 29                                   |
+| Type-only imports               | 442                                  |
+| Runtime circular dependencies   | 0                                    |
+| Type-only circular dependencies | 8                                    |
 
 ### Package Distribution
+
+The file counts below describe the August 2026 package inventory. Current
+backend and solver entry points are listed in the [API map](API.md#renderer-and-physics-packages).
 
 | Package                                                        | Files  | Key Exports                                                                                                                                                                                                      |
 | -------------------------------------------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -79,8 +82,8 @@ point reaches.
 | `physics-rapier`                                               | 8      | `Rapier2dAdapter`, `Rapier3dAdapter`, conversion helpers                                                                                                                                                         |
 | `render-webgl`                                                 | 25     | `WebglRenderer`, `UnlitProgram`/`SpriteProgram`/`LitProgram`/`ParticleProgram`, `GeometryCache`, `TextureCache`, the structural `GL` seam                                                                        |
 | `ui`                                                           | 16     | `UIWidget`, `Panel`, `Button`, `Label`, `WidgetSkin`, layout types                                                                                                                                               |
-| `four`                                                         | 35     | `Application` + one re-export module per workspace package                                                                                                                                                       |
-| `physics-box2d`, `physics-soft`, `render-canvas`, `render-svg` | 1 each | `PACKAGE_NAME` only — reserved stubs                                                                                                                                                                             |
+| `fourJS`                                                       | 35     | `Application` + one re-export module per workspace package                                                                                                                                                       |
+| `physics-box2d`, `physics-soft`, `render-canvas`, `render-svg` | 1 each | Early inventory recorded only `PACKAGE_NAME`                                                                                                                                                                     |
 | `render-webgpu`                                                | 30     | `WebgpuRenderer`, `registerWebgpuRenderer`, pipeline/bind-group/WGSL testing seams (§62 backend 1; R-1 complete 2026-08-29)                                                                                      |
 
 Package-by-package detail lives in [COMPONENTS.md](./COMPONENTS.md); the full
@@ -138,7 +141,7 @@ per-file import/export listing is autogenerated into
 ┌──────────────────────────────────────────────────────────────┐
 │        Application code / examples / flagship demos          │
 └──────────────────────────────┬───────────────────────────────┘
-                               │ `four` umbrella (§45 Application
+                               │ `fourJS` umbrella (§45 Application
                                │  composition root + subpath per package)
 ┌──────────────────────────────┴───────────────────────────────┐
 │                        fourJS engine                        │
@@ -154,9 +157,9 @@ per-file import/export listing is autogenerated into
 │                  │ + SolverJointAccess   │                   │
 │  ┌───────────────┴────────────┐  ┌───────┴────────────────┐  │
 │  │ physics-rapier (2D + 3D)   │  │ render-webgl (WebGL 2) │  │
-│  │ physics-box2d  (stub)      │  │ render-webgpu (shipped)│  │
-│  │ physics-soft   (stub)      │  │ render-canvas  (stub)  │  │
-│  │                            │  │ render-svg     (stub)  │  │
+│  │ physics-box2d  (2D)        │  │ render-webgpu (shipped)│  │
+│  │ physics-physjs (2D + 3D)   │  │ render-canvas (2D)     │  │
+│  │                            │  │ render-svg (retained)  │  │
 │  └───────────────┬────────────┘  └───────┬────────────────┘  │
 │                  │                       │                   │
 │  ┌───────────────┴───────────────────────┴────────────────┐  │
@@ -174,12 +177,12 @@ per-file import/export listing is autogenerated into
 
 ### External Actors
 
-1. **Application code**: TypeScript/JavaScript apps importing `four/*`
+1. **Application code**: TypeScript/JavaScript apps importing `fourJS/*`
    subpaths (or individual `@fourjs/*` packages).
 2. **Rapier wasm** (`@dimforge/rapier2d-compat` / `rapier3d-compat`, pinned
-   0.20.0): loaded asynchronously inside adapter `initialize()`; outside the
+   0.21.0): loaded asynchronously inside adapter `initialize()`; outside the
    §86 payload budget.
-3. **The browser**: WebGL 2 context, pointer events, `requestAnimationFrame`.
+3. **The browser** supplies WebGPU, WebGL 2, Canvas 2D or SVG, pointer events and `requestAnimationFrame`.
    Headless composition (no renderer) is a supported mode — the scene graph
    deterministically steps without one.
 
@@ -189,9 +192,8 @@ per-file import/export listing is autogenerated into
 
 The package graph is not emergent — it was **pinned before the first line of
 implementation** in the implementation plan
-([`../plans/IMPLEMENTATION_PLAN.md`](../plans/IMPLEMENTATION_PLAN.md) §3.1)
-and every package manifest copies it verbatim. "Wave" is the parallel
-build/dispatch group: a package may depend only on packages in earlier waves.
+([`../plans/IMPLEMENTATION_PLAN.md`](../plans/IMPLEMENTATION_PLAN.md) §3.1). The table records the original build waves. The [dependency graph](dependency-graph.json)
+and each package manifest show the edges for the revision they describe.
 
 | Wave | Package                                                           | Direct deps                            |
 | ---- | ----------------------------------------------------------------- | -------------------------------------- |
@@ -213,9 +215,9 @@ build/dispatch group: a package may depend only on packages in earlier waves.
 | 4    | `render-webgpu` / `render-webgl` / `render-canvas` / `render-svg` | core, math, render                     |
 | 4    | `ui`                                                              | core, math, scene, input, text         |
 | 5    | `physics-rapier` / `physics-box2d` / `physics-soft`               | physics                                |
-| 6    | `four`                                                            | all 23 above                           |
+| 6    | `fourJS`                                                          | all 23 above                           |
 
-One dated amendment exists (2026-08-01): `physics-rapier` additionally
+The 2026-08-01 amendment records that `physics-rapier` additionally
 declares `@fourjs/core` + `@fourjs/math` directly, because the adapter genuinely
 imports both and "transitives implied" should not hide a real import — no new
 edge, both were already transitively present via `physics`.
@@ -287,8 +289,8 @@ adapters must implement both):
 - **`SolverJointAccess`** — live joint commands (`setJointLimits`,
   `setJointMotor`) and joint statistics.
 
-Shipped adapters: `Rapier2dAdapter` and `Rapier3dAdapter` over
-`@dimforge/rapier{2d,3d}-compat@0.20.0`. Capability honesty, measured rather
+The Rapier adapters, `Rapier2dAdapter` and `Rapier3dAdapter`, use
+`@dimforge/rapier{2d,3d}-compat@0.21.0`. Capability honesty, measured rather
 than assumed:
 
 - Rapier exposes **no joint-reaction getters**, so `reportsJointReactions`
@@ -302,13 +304,11 @@ than assumed:
 - Adapters own **monotonic, never-reused body ids** (Rapier handles are
   unordered doubles), which is what gives §33 checksums a stable visit order.
 
-`physics-box2d` and `physics-soft` are reserved stubs. The §90/§102
-compatibility tables are published in `docs/COMPATIBILITY.md` (since
-2026-08-07; this paragraph read "are expected to name `SolverBodyAccess` /
-`SolverJointAccess` when a second adapter lands" until then). They do name
-both seams, per adapter — and the solver-adapter block is generated from the
-adapters' own capability declarations by `tools/generate-compatibility.mjs`,
-so it cannot drift from them.
+[Box2D](../../packages/physics-box2d/README.md) provides a 2D rigid-body
+adapter. [PhysJS](../../packages/physics-physjs/README.md) provides 2D and 3D
+adapters. The [compatibility tables](../COMPATIBILITY.md) list the capabilities
+declared by each solver. [Soft bodies](../guides/soft-bodies.md) use a dedicated
+fixed-step system for rope, cloth and pressure meshes.
 
 ### Seam 2: The Renderer Interface
 
@@ -320,18 +320,15 @@ so it cannot drift from them.
   produces §43 interpolation-aware items. Item kinds — unlit, lit, sprite,
   particles — are discriminated by `material.kind` (with an `"unlit"`
   fallback), never `instanceof`.
-- Backend-independent light collection (`collectSceneLights`): one
-  directional light + scene ambient, first light in scene-graph DFS order
-  wins (§33-deterministic).
+- Backend-independent `collectSceneLights` collects the scene ambient term,
+  visible lights, their layer masks and shadow parameters into a shared record.
 
-`@fourjs/render-webgl` is the shipped backend: a **34-method structural GL
-seam** (an interface, so unit tests run against a fake GL), four programs
-(`UnlitProgram`, `SpriteProgram`, `ParticleProgram`, `LitProgram`), and
-geometry/texture caches. `Application` takes a `Renderer` **instance** — a
-recorded departure from §45's string union, deferred to a §62 registry packet
-so the umbrella never imports backends at runtime (the payload evidence made
-the case). Canvas/SVG backends remain reserved stubs; WebGPU shipped with the
-R-1 plan (2026-08-21…29).
+WebGL 2 and WebGPU render GPU materials. Canvas 2D draws supported items
+through a 2D context. SVG projects geometry into retained DOM elements. An
+application can pass a renderer instance, request a registered backend by
+name, or use `renderer: "auto"` to select among the backends it registered.
+See the [backend guide](../guides/custom-renderer-backends.md) and
+[capability tables](../COMPATIBILITY.md).
 
 ### Seam 3: Duck-Typed Cross-Package Contracts
 
@@ -603,8 +600,7 @@ in CI.
 
 - **Toolchain** (§91, exact pins in plan §3.2): strict TypeScript, ESM
   only, Bun workspace (`>= 1.4.2`), Vitest, Playwright, **Oxlint** (type-aware),
-  Prettier, Vite 8, TypeDoc, Changesets (release workflow deferred to first
-  publish). ESLint and typescript-eslint were removed 2026-09-08. Task orchestration is
+  Prettier, Vite 8, TypeDoc and Changesets. The [release workflow](../../.github/workflows/release.yml) manages version PRs and publishing. ESLint and typescript-eslint were removed 2026-09-08. Task orchestration is
   `bun run --filter './packages/*'` (Turborepo was replaced 2026-08-03).
 - **The ROOT is TypeScript 7.0.2 only** (2026-09-08). TS 7 is the Go port: its
   package exports `.` as `lib/version.cjs` plus `unstable/*` modules, so the
@@ -636,18 +632,17 @@ undefined (reading 'PropertyDeclaration')`. Measured both ways.
   `tsconfig.build.json` (declaration-emitting, `references` per dependency).
   Relative imports use `.js` suffixes (NodeNext resolution).
 - **Exports**: every package is `"sideEffects": false` with a types-first
-  exports map; the umbrella `four` additionally exposes one subpath per
-  workspace package (`four/scene`, `four/math`, …) carrying the §91
-  tree-shaking requirement. Publish mapping: `four` → `@danielsimonjr/fourjs`,
-  `@fourjs/<name>` → `@danielsimonjr/fourjs-<name>` at first publish.
+  exports map; the umbrella `fourJS` additionally exposes one subpath per
+  workspace package (`fourJS/scene`, `fourJS/math`, …) carrying the §91
+  tree-shaking requirement. Publish mapping: `fourJS` → `@danielsimonjr/fourjs`,
+  `@fourjs/<name>` → `@danielsimonjr/fourjs-<name>` when packaging for npm.
 - **CI gates** beyond build/test/lint/docs:
-  - **§86 payload budget**: size-limit pins the minimal 2D app
-    (core + math + scene + render-webgl) at **33.28 kB gzip of a 150 kB
-    budget**; example sites carry their own budgets. Solver wasm is outside
-    the budget by §86's wording.
-  - **Graph gates**: `bun run graph:check` (e.g. no `node:` builtin may reach a
-    browser-facing `.` entry, 24/24 pass) and `bun run graph:duplicates`
-    (fails on unallowlisted duplicate symbols).
+  - **§86 payload budget**: [size-limit](../../.size-limit.json) sets a 150 kB
+    gzip ceiling for the minimal 2D app and separate ceilings for the other
+    measured examples. The original 33.28 kB result was a Phase 0–11 measurement.
+    Solver wasm is outside this budget.
+  - **Graph gates**: `bun run graph:check` checks browser entry points and
+    `bun run graph:duplicates` rejects unallowlisted duplicate symbols.
   - **Spec checker**: `node tools/check-spec.mjs` after any spec edit
     (section sequence, fence balance, TOC anchors, banned terms).
   - Coverage thresholds ≥ 95% are tooling-enforced at package level.
@@ -662,7 +657,7 @@ undefined (reading 'PropertyDeclaration')`. Measured both ways.
             /\
            /  \
           / Browser / visual \        Playwright tests (pixel goldens,
-         /______________________\     interaction, six example webServers)
+         /______________________\     interactions and example apps)
         /                        \
        /  Cross-package suites    \   Tests in tests/{integration,
       /____________________________\  visual,determinism}/
@@ -670,7 +665,7 @@ undefined (reading 'PropertyDeclaration')`. Measured both ways.
     /      Unit tests (colocated)    \  Tests, per package,
    /__________________________________\ coverage ≥ 95% everywhere
   /                                    \
- /   Benchmarks (committed records)     \  benchmarks/ harness, five suites
+ /   Benchmarks (committed records)     \  benchmarks/ harness
 /________________________________________\
 ```
 
@@ -734,7 +729,7 @@ Regenerate: `bun run graph` · Check: `repo-tools check . --docs=docs/Architectu
 | typeOnlyCircularDeps | 21    | dependency-graph.json |
 
 The gate checks only the two cycle counts. The file, export and line counts in Key Statistics
-come from `dependency-graph.json`. The gate does not check them. The gate reads more files than
+preserve an older graph snapshot. The gate does not check them. The gate reads more files than
 the generator reads, so the totals of the two tools differ.
 
 The workflow `.github/workflows/doc-gates.yml` runs the check on every push and pull request to
