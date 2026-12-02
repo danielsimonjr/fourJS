@@ -219,6 +219,7 @@ export function reflectorExpectedRows() {
       const reflectionScore = silhouetteMargin(mirrorHit.point, direction);
       if (
         mirrorInside &&
+        reflectionScore >= MARGINS.silhouette &&
         (reflection === null || reflectionScore > reflection.score)
       )
         reflection = { column, row, score: reflectionScore };

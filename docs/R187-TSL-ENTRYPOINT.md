@@ -1,6 +1,6 @@
 # Three.js r187 public TSL inventory
 
-The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **761 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
+The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **762 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
 
 | Existing inventory                                             | All names | Names on `three/tsl` |
 | -------------------------------------------------------------- | --------: | -------------------: |
@@ -206,8 +206,8 @@ phases `none`. r187 `EventNode.setup` pipeline-callback registration
 
 ## Named comparisons through #1395a
 
-The seven `nodes/code` names below were uncredited. `js` is host-only and lands
-with #1395b, which closes #1395. These seven do not overlap the 218 outside
+The seven `nodes/code` names below were uncredited. `js` is host-only and is
+credited below with #1395b, which closes #1395. These seven do not overlap the 218 outside
 names through #1376, so outside-inventory credit is **225** and the documented
 lower bound is **751 of 819** (526 inventory + 225 outside).
 
@@ -230,6 +230,34 @@ serialized graph contains no fragment of the source. `expression` reports
 `nodeType` as its second argument, `call` takes the function first, and
 `FunctionCallNode` takes an object of parameters, all matching r187's own order.
 `out`/`inout` parameters belong to #1385 and are refused here.
+
+## Named comparisons through #1395b
+
+The last `nodes/code` name, `js`, is host-only. In r187 the `js` factory calls
+`code` with `js` as the language argument, and a `js` code node never compiles
+as a WebGL or WebGPU fragment, so there is no GPU readback for it. The
+comparison is the package test named below, which builds the r187 node through
+the named `three/tsl` import and the fourJS helper `shaderJs` with the same
+source and equivalent include lists, asserts the r187 node is a `CodeNode`
+whose language is `js` and whose code and include sources match, and evaluates
+the source on the CPU at `0.5` against the independent value `0.75`, exactly.
+A second row evaluates a call into a named js include the same way. `js` does
+not overlap the seven names through #1395a. After merged main at **760 of 819**
+(234 outside through #1380a), this packet raises outside-inventory credit from
+**234** to **235** and the documented lower bound to **761 of 819** (526
+inventory + 235 outside).
+
+| Group                     | Newly counted bindings | Evidence                                                                        |
+| ------------------------- | ---------------------- | ------------------------------------------------------------------------------- |
+| #1395b `js` (1 host-only) | `js`                   | [Host-only package checks](../packages/materials/tests/shader-js-host.test.mjs) |
+
+The fourJS helper is the authoring-time evaluator r187 defers to the host: it
+parses one closed arithmetic subset — decimal literals, parameters, unary plus
+and minus, add, subtract, multiply and divide, parentheses, and calls to the
+named declarations its includes carry — and evaluates the tree on the CPU
+without a renderer. Control flow, assignment, member access and every other
+JavaScript construct are refused rather than approximated, so no source text
+is ever handed to `eval`, `Function` or a backend (§60, §96).
 
 ## Named comparisons through #1376
 
@@ -293,9 +321,9 @@ fixed padding — so every row is off the clear color on both engines.
 ## Named comparisons through #1394b
 
 The one `nodes/utils` name left from #1394, the `ReflectorNode` class, was
-uncredited. It does not overlap the 234 outside names through #1380a, so
-outside-inventory credit is **235** and the documented lower bound is **761 of
-819** (526 inventory + 235 outside). The `reflector` factory and
+uncredited. It does not overlap the 235 outside names through #1395b, so
+outside-inventory credit is **236** and the documented lower bound is **762 of
+819** (526 inventory + 236 outside). The `reflector` factory and
 `convertToTexture` keep their inventory credit and are not counted again. Both
 engines render the same mirror-on-ground scene on WebGL2 and WebGPU: fourJS
 through the new `ShaderReflector` (`packages/render/src/shader-reflector.ts`)
