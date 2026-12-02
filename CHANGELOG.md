@@ -8,6 +8,19 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-02 — TSL loop, event, debug, sampling and rotation parity (#1393)
+
+- Added `@fourjs/materials` `shader-loop-utils` helpers for `LoopNode`,
+  `FunctionOverloadingNode`, `EventNode`, `DebugNode`, `SampleNode`,
+  `RotateNode` and `MaxMipLevelNode`, plus `shaderMatcapUv` beside
+  `createMatcapMaterial`. Seven GPU names are compared on WebGL2 and WebGPU
+  against pinned three.js `0.187.0` with independent CPU values; `EventNode` is
+  a host-only update-phase comparison (r187 `setup()` pipeline registration is
+  not compared) because it has no fragment output. `LoopNode` is
+  bounded — unbounded loops stay out of the offline transpiler. The documented
+  `three/tsl` behavioral lower bound is **718 of 819** (526 inventory + 192
+  outside). [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1393)
+
 ### 2026-12-02 — TSL pass node parity (#1376, part 1)
 
 - Added `@fourjs/render` pass helpers mirroring the r187 `nodes/display` pass
@@ -15,7 +28,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
   `depthPass` and `passTexture` factories. WebGL2 and WebGPU compare the
   colour, depth and texture-selection outputs with r187 in
   `shader-pass-node-page.mjs`; the documented `three/tsl` behavioral lower
-  bound is **714 of 819** (526 inventory + 188 outside). The
+  bound is **722 of 819** (526 inventory + 196 outside). The
   `ToonOutlinePassNode` and `toonOutlinePass` constructors follow in the
   second part, which closes #1376.
   [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1376)

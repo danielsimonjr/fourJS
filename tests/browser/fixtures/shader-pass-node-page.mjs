@@ -264,6 +264,24 @@ async function compareRow(native, ref, row, gpu) {
   };
 
   if (row.kind === "color") {
+    const palette = [
+      [row.near[0], row.near[1], row.near[2]],
+      [row.far[0], row.far[1], row.far[2]],
+      [0, 0, 0],
+    ];
+    const matchesPalette = (r, g, b) =>
+      palette.some(
+        ([pr, pg, pb]) =>
+          Math.abs(r - Math.round(pr * 255)) <= ANCHOR_TOL &&
+          Math.abs(g - Math.round(pg * 255)) <= ANCHOR_TOL &&
+          Math.abs(b - Math.round(pb * 255)) <= ANCHOR_TOL,
+      );
+    let offPalette = 0;
+    for (let i = 0; i < ordered.length; i += 4) {
+      if (!matchesPalette(ordered[i], ordered[i + 1], ordered[i + 2]))
+        offPalette++;
+    }
+    result.offPalette = offPalette;
     result.anchors = {
       near: countAnchor(ordered, row.near, ANCHOR_TOL),
       far: countAnchor(ordered, row.far, ANCHOR_TOL),

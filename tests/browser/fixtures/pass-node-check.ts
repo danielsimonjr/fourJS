@@ -6,6 +6,7 @@ interface ColorRow {
   kind: "color";
   mismatches: number;
   span: number;
+  offPalette: number;
   anchors: { near: number; far: number; clear: number };
 }
 
@@ -47,6 +48,7 @@ export function registerPassNodeTest(): void {
       expect(row.mismatches, JSON.stringify(row)).toBe(0);
       expect(row.span, JSON.stringify(row)).toBeGreaterThan(0);
       if (row.kind === "color") {
+        expect(row.offPalette, JSON.stringify(row)).toBe(0);
         expect(row.anchors.near, JSON.stringify(row)).toBeGreaterThan(0);
         expect(row.anchors.far, JSON.stringify(row)).toBeGreaterThan(0);
         expect(row.anchors.clear, JSON.stringify(row)).toBeGreaterThan(0);
