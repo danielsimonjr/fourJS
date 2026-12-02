@@ -262,6 +262,7 @@ export function shaderProjectionDepth(
   );
 }
 
+/** Options for {@link shaderViewportDepth} and {@link shaderViewportLinearDepth}. */
 export interface ShaderViewportDepthOptions {
   readonly viewZ?: ShaderExpression;
   readonly near: ShaderOperand;
