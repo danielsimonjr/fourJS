@@ -8,6 +8,12 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-02 — TSL blend and color-adjustment parity (#1378)
+
+- Credited eleven display `three/tsl` exports with per-operation RGBA readbacks on both GPU
+  backends, independent reference formulas and a native `shaderGrayscale` helper. The
+  documented behavioral lower bound is **620 of 819**. [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1378) · [Display guide](docs/guides/shader-display-colors.md#blend-modes-and-color-adjustment)
+
 ### 2026-12-02 — TSL parity score CI guard
 
 - Added [`docs/parity-score.json`](docs/parity-score.json) and
