@@ -63,6 +63,18 @@ specification; until then, entries are grouped by date under **Unreleased**.
   `three/tsl` behavioral lower bound is **718 of 819** (526 inventory + 192
   outside). [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1393)
 
+### 2026-12-02 — TSL toon outline pass parity (#1376, part 2)
+
+- Added `@fourjs/render` `ToonOutlinePassNode` and `toonOutlinePass`, which
+  outline toon-shaded meshes with inverse-hull ink through `MeshOutline` and
+  `createToonShaderMaterial`. WebGL2 and WebGPU compare the silhouette,
+  interior and clear regions with r187 in `shader-pass-node-page.mjs`. Toon
+  rows require region counts that agree between engines within 12%, a nonempty
+  ink region, leftover anti-alias texels under a quarter of the frame, a
+  center texel on the authored base colour, and more ink at thickness 0.1 than
+  at 0.05. The documented `three/tsl` behavioral lower bound is **744 of 819**
+  (526 inventory + 218 outside). [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1376)
+
 ### 2026-12-02 — TSL pass node parity (#1376, part 1)
 
 - Added `@fourjs/render` pass helpers mirroring the r187 `nodes/display` pass

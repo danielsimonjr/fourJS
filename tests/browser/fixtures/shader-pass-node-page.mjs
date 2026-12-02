@@ -1,8 +1,9 @@
-import { planeGeometry } from "@fourjs/geometry";
+import { planeGeometry, sphereGeometry } from "@fourjs/geometry";
 import {
   SHADER_VIEWPORT_DEPTH_SAMPLER,
   ShaderGraphBuilder,
   UnlitMaterial,
+  createToonShaderMaterial,
   shaderScreenUv,
   shaderViewportLinearDepth,
 } from "@fourjs/materials";
@@ -10,9 +11,11 @@ import {
   Mesh,
   PassNode,
   RenderTarget,
+  ToonOutlinePassNode,
   depthPass,
   pass,
   passTexture,
+  toonOutlinePass,
 } from "@fourjs/render";
 import {
   WebglRenderer,
@@ -23,6 +26,7 @@ import {
   registerWebgpuNodeMaterialPipeline,
 } from "@fourjs/render-webgpu";
 import {
+  OrthographicCamera,
   PerspectiveCamera,
   Scene,
   createFullscreenViewport,
@@ -32,12 +36,18 @@ import * as T from "three/webgpu";
 import { expectedViewportDepth } from "./shader-viewport-depth-expected.mjs";
 import {
   PassNode as TPassNode,
+  ToonOutlinePassNode as TToonOutlinePassNode,
+  color as tColor,
   depthPass as tDepthPass,
+  float as tFloat,
   pass as tPass,
   passTexture as tPassTexture,
+  toonOutlinePass as tToonOutlinePass,
 } from "three/tsl";
 
 const SMALL = 8;
+const TOON = 128;
+const CLEAR = [0, 0, 0, 1];
 const ANCHOR_TOL = 3;
 
 function addNativeSubjects(scene, near, far, spread) {
@@ -68,6 +78,41 @@ function addRefSubjects(scene, near, far, spread) {
   farMesh.position.set(spread, 0, -4);
   scene.add(nearMesh, farMesh);
   return { geo, nearMat, farMat };
+}
+
+function nativeToonSubject(scene, base) {
+  const geo = sphereGeometry({
+    radius: 0.5,
+    widthSegments: 48,
+    heightSegments: 32,
+  });
+  // White band inks keep the lit interior at the flat base colour, so the
+  // silhouette rim is the only dark region the comparison reads.
+  const material = createToonShaderMaterial({
+    style: "bands",
+    baseColor: base,
+    lightDirection: [0, 0, 1],
+    lightColor: [2, 2, 2],
+    ambientColor: [0, 0, 0],
+    lineColors: [
+      [1, 1, 1],
+      [1, 1, 1],
+    ],
+  });
+  const mesh = new Mesh(geo, material);
+  scene.add(mesh);
+  return { geo, material };
+}
+
+function refToonSubject(scene, base) {
+  const geo = new T.SphereGeometry(0.5, 48, 32);
+  const material = new T.MeshToonNodeMaterial({
+    color: new T.Color(base[0], base[1], base[2]),
+  });
+  material.lights = false;
+  const mesh = new T.Mesh(geo, material);
+  scene.add(mesh);
+  return { geo, material };
 }
 
 function sampleGraph() {
@@ -138,6 +183,42 @@ const rows = [
     native: (scene, camera) =>
       pass(scene, camera, { width: SMALL, height: SMALL }),
   },
+  {
+    op: "ToonOutlinePassNode",
+    kind: "toon",
+    size: TOON,
+    base: [1, 0.4, 0.1],
+    ink: [0.02, 0.02, 0.02],
+    thickness: 0.05,
+    r187: (scene, camera) =>
+      new TToonOutlinePassNode(
+        scene,
+        camera,
+        tColor(0.02, 0.02, 0.02),
+        tFloat(0.05),
+        tFloat(1),
+      ),
+    native: (scene, camera) =>
+      new ToonOutlinePassNode(scene, camera, [0.02, 0.02, 0.02], 0.05, 1, {
+        width: TOON,
+        height: TOON,
+      }),
+  },
+  {
+    op: "toonOutlinePass",
+    kind: "toon",
+    size: TOON,
+    base: [0.2, 0.75, 0.45],
+    ink: [0.02, 0.02, 0.02],
+    thickness: 0.1,
+    r187: (scene, camera) =>
+      tToonOutlinePass(scene, camera, new T.Color(0.02, 0.02, 0.02), 0.1, 1),
+    native: (scene, camera) =>
+      toonOutlinePass(scene, camera, [0.02, 0.02, 0.02], 0.1, 1, {
+        width: TOON,
+        height: TOON,
+      }),
+  },
 ];
 
 function countAnchor(pixels, color, tol) {
@@ -154,17 +235,30 @@ function countAnchor(pixels, color, tol) {
 }
 
 async function compareRow(native, ref, row, gpu) {
-  const size = SMALL;
+  const size = row.size ?? SMALL;
+  const perspective = row.kind !== "toon";
   native.resize(size, size);
 
   const nativeScene = new Scene();
-  const nativeCamera = new PerspectiveCamera({
-    fieldOfView: Math.PI / 2,
-    aspect: 1,
-    near: row.nearPlane ?? 0.5,
-    far: row.farPlane ?? 8,
-  });
-  const cleanup = addNativeSubjects(nativeScene, row.near, row.far, row.spread);
+  const nativeCamera = perspective
+    ? new PerspectiveCamera({
+        fieldOfView: Math.PI / 2,
+        aspect: 1,
+        near: row.nearPlane ?? 0.5,
+        far: row.farPlane ?? 8,
+      })
+    : new OrthographicCamera({
+        left: -1,
+        right: 1,
+        top: 1,
+        bottom: -1,
+        near: 0.1,
+        far: 10,
+      });
+  if (!perspective) nativeCamera.position.set(0, 0, 2.5);
+  const cleanup = perspective
+    ? addNativeSubjects(nativeScene, row.near, row.far, row.spread)
+    : nativeToonSubject(nativeScene, row.base);
   nativeScene.add(nativeCamera);
   resolveWorldTransforms(nativeScene);
 
@@ -216,13 +310,13 @@ async function compareRow(native, ref, row, gpu) {
   ref.setSize(size, size);
   ref.setClearColor(0x000000, 1);
   const refScene = new T.Scene();
-  const refCamera = new T.PerspectiveCamera(
-    90,
-    1,
-    row.nearPlane ?? 0.5,
-    row.farPlane ?? 8,
-  );
-  const refCleanup = addRefSubjects(refScene, row.near, row.far, row.spread);
+  const refCamera = perspective
+    ? new T.PerspectiveCamera(90, 1, row.nearPlane ?? 0.5, row.farPlane ?? 8)
+    : new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
+  if (!perspective) refCamera.position.z = 2.5;
+  const refCleanup = perspective
+    ? addRefSubjects(refScene, row.near, row.far, row.spread)
+    : refToonSubject(refScene, row.base);
 
   const node = row.r187(refScene, refCamera);
   const sampleScene = new T.Scene();
@@ -248,11 +342,21 @@ async function compareRow(native, ref, row, gpu) {
   let mismatches = 0;
   let min = 255;
   let max = 0;
-  for (let i = 0; i < ordered.length; i++) {
-    if (Math.abs(ordered[i] - expected[i]) > 6) mismatches++;
-    if (i % 4 === 0) {
-      if (ordered[i] < min) min = ordered[i];
-      if (ordered[i] > max) max = ordered[i];
+  if (row.kind === "toon") {
+    for (let i = 0; i < ordered.length; i += 4) {
+      for (let k = 0; k < 3; k++) {
+        const v = ordered[i + k];
+        if (v < min) min = v;
+        if (v > max) max = v;
+      }
+    }
+  } else {
+    for (let i = 0; i < ordered.length; i++) {
+      if (Math.abs(ordered[i] - expected[i]) > 6) mismatches++;
+      if (i % 4 === 0) {
+        if (ordered[i] < min) min = ordered[i];
+        if (ordered[i] > max) max = ordered[i];
+      }
     }
   }
 
@@ -287,7 +391,7 @@ async function compareRow(native, ref, row, gpu) {
       far: countAnchor(ordered, row.far, ANCHOR_TOL),
       clear: countAnchor(ordered, [0, 0, 0], ANCHOR_TOL),
     };
-  } else {
+  } else if (row.kind === "depth") {
     // Closed form through the shared r187 depth conversions: view Z to
     // perspective depth in the pass target, back to view Z, then to linear
     // orthographic depth — exactly the arithmetic r187 depthPass runs. Every
@@ -327,6 +431,38 @@ async function compareRow(native, ref, row, gpu) {
       if (!values.some((e) => Math.abs(v - e) <= ANCHOR_TOL + 1)) unmatched++;
     }
     result.unmatched = unmatched;
+  } else {
+    const baseBytes = row.base.map((c) => Math.round(c * 255));
+    const at = (x, y) => (y * size + x) * 4;
+    const cx = size >> 1;
+    const cy = size >> 1;
+    const center = at(cx, cy);
+    let centerDelta = 0;
+    for (let k = 0; k < 3; k++)
+      centerDelta = Math.max(
+        centerDelta,
+        Math.abs(ordered[center + k] - expected[center + k]),
+      );
+    result.baseNative = countAnchor(ordered, row.base, ANCHOR_TOL);
+    result.baseRef = countAnchor(expected, row.base, ANCHOR_TOL);
+    result.rimNative = countAnchor(ordered, row.ink, ANCHOR_TOL);
+    result.rimRef = countAnchor(expected, row.ink, ANCHOR_TOL);
+    result.clearNative = countAnchor(ordered, [0, 0, 0], ANCHOR_TOL);
+    result.clearRef = countAnchor(expected, [0, 0, 0], ANCHOR_TOL);
+    const texels = size * size;
+    result.leftoverNative =
+      texels - result.baseNative - result.rimNative - result.clearNative;
+    result.leftoverRef =
+      texels - result.baseRef - result.rimRef - result.clearRef;
+    result.centerDelta = centerDelta;
+    result.centerMatchesBase =
+      Math.abs(ordered[center] - baseBytes[0]) <= ANCHOR_TOL &&
+      Math.abs(ordered[center + 1] - baseBytes[1]) <= ANCHOR_TOL &&
+      Math.abs(ordered[center + 2] - baseBytes[2]) <= ANCHOR_TOL;
+    result.centerRefMatchesBase =
+      Math.abs(expected[center] - baseBytes[0]) <= ANCHOR_TOL &&
+      Math.abs(expected[center + 1] - baseBytes[1]) <= ANCHOR_TOL &&
+      Math.abs(expected[center + 2] - baseBytes[2]) <= ANCHOR_TOL;
   }
 
   output.dispose();
@@ -335,12 +471,19 @@ async function compareRow(native, ref, row, gpu) {
   refOutput.dispose();
   quad.dispose();
   shader.dispose();
-  cleanup.geo.dispose();
-  cleanup.nearMat.dispose();
-  cleanup.farMat.dispose();
-  refCleanup.geo.dispose();
-  refCleanup.nearMat.dispose();
-  refCleanup.farMat.dispose();
+  if (perspective) {
+    cleanup.geo.dispose();
+    cleanup.nearMat.dispose();
+    cleanup.farMat.dispose();
+    refCleanup.geo.dispose();
+    refCleanup.nearMat.dispose();
+    refCleanup.farMat.dispose();
+  } else {
+    cleanup.geo.dispose();
+    cleanup.material.dispose();
+    refCleanup.geo.dispose();
+    refCleanup.material.dispose();
+  }
   return result;
 }
 
@@ -357,11 +500,11 @@ window.passNodeProbe = async (gpu) => {
     forceWebGL: !gpu,
   });
   await ref.init();
-  const results = [];
+  const rows_out = [];
   try {
     for (const row of rows)
-      results.push(await compareRow(native, ref, row, gpu));
-    return results;
+      rows_out.push(await compareRow(native, ref, row, gpu));
+    return rows_out;
   } finally {
     native.dispose();
     await ref.dispose();

@@ -876,9 +876,13 @@ export {
 export {
   PassNode,
   PassTexture,
+  ToonOutlinePassNode,
   depthPass,
   pass,
   passTexture,
+  toonOutlineMeshes,
+  toonOutlinePass,
   type PassNodeOptions,
   type PassNodeScope,
+  type ToonOutlinePassOptions,
 } from "./pass-node.js";
