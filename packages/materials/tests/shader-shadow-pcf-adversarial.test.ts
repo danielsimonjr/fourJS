@@ -58,14 +58,26 @@ function only<N extends Node["kind"]>(
   return matches[0];
 }
 
-/** True when `graph` has a `constant` node carrying `value`. */
-function hasConstant(graph: ShaderGraph, value: number): boolean {
-  return reachable(graph, graph.color).some(
-    (node) =>
-      node.kind === "constant" &&
-      (node as { type: string }).type === "float" &&
-      (node as { value: readonly number[] }).value[0] === value,
+/** The float constants a graph reaches, by value. */
+function floatConstants(graph: ShaderGraph): number[] {
+  return reachable(graph, graph.color).flatMap((node) =>
+    node.kind === "constant" && node.type === "float" ? [node.value[0]] : [],
   );
+}
+
+/** True when `graph` reaches a float constant carrying `value`. */
+function hasConstant(graph: ShaderGraph, value: number): boolean {
+  return floatConstants(graph).includes(value);
+}
+
+/** The `constant` node a binary node multiplies by, when it has one. */
+function constantRight(
+  graph: ShaderGraph,
+  node: Node,
+): Extract<Node, { kind: "constant" }> | undefined {
+  if (node.kind !== "binary") return undefined;
+  const right: Node | undefined = graph.nodes[node.right];
+  return right?.kind === "constant" ? right : undefined;
 }
 
 it("sums five taps and scales the mean by exactly one fifth", () => {
@@ -88,15 +100,11 @@ it("sums five taps and scales the mean by exactly one fifth", () => {
   // The mean is `sum * 0.2`, r187's `mul(1 / 5)`, and not a division.
   const scaling = reachableIds(graph, graph.color)
     .map((id) => graph.nodes[id])
-    .filter(
-      (node) =>
-        node.kind === "binary" &&
-        (node as { op: string }).op === "multiply" &&
-        (node as { right: number }).right !== undefined &&
-        graph.nodes[(node as { right: number }).right]?.kind === "constant" &&
-        (graph.nodes[(node as { right: number }).right] as { value: number[] })
-          .value[0] === 0.2,
-    );
+    .filter((node) => {
+      if (node.kind !== "binary" || node.op !== "multiply") return false;
+      const right = constantRight(graph, node);
+      return right?.type === "float" && right.value[0] === 0.2;
+    });
   expect(scaling).toHaveLength(1);
 });
 
@@ -119,14 +127,11 @@ it("divides the radius by the map size", () => {
   expect(graphFor(2, 4)).not.toEqual(graphFor(2, 8));
   const graph = graphFor(2, 4);
   const divide = reachable(graph, graph.color).find(
-    (node) =>
-      node.kind === "binary" && (node as { op: string }).op === "divide",
+    (node) => node.kind === "binary" && node.op === "divide",
   );
-  expect(divide).toBeDefined();
-  expect(graph.nodes[(divide as { right: number }).right]).toMatchObject({
-    kind: "constant",
-    value: expect.arrayContaining([4]),
-  });
+  const divisor =
+    divide?.kind === "binary" ? graph.nodes[divide.right] : undefined;
+  expect(divisor?.kind === "constant" ? [...divisor.value] : []).toContain(4);
 });
 
 it("rotates the disk through interleaved gradient noise of the screen position", () => {
@@ -146,10 +151,11 @@ it("rotates the disk through interleaved gradient noise of the screen position",
   expect(hasConstant(graph, 52.9829189)).toBe(true);
   expect(hasConstant(graph, 2 * Math.PI)).toBe(true);
   const pair = reachable(graph, graph.color).find(
-    (node) =>
-      node.kind === "constant" && (node as { type: string }).type === "vec2",
-  ) as { value: readonly number[] } | undefined;
-  expect(pair?.value).toEqual([0.06711056, 0.00583715]);
+    (node) => node.kind === "constant" && node.type === "vec2",
+  );
+  expect(pair?.kind === "constant" ? [...pair.value] : []).toEqual([
+    0.06711056, 0.00583715,
+  ]);
 });
 
 it("compares the tap against the coordinator's z, not the texel against itself", () => {
@@ -163,8 +169,8 @@ it("compares the tap against the coordinator's z, not the texel against itself",
       mapSize: 4,
     }),
   );
-  const compares = reachable(graph, graph.color).filter(
-    (node) => node.kind === "binary" && (node as { op: string }).op === ">=",
+  const compares = reachable(graph, graph.color).flatMap((node) =>
+    node.kind === "binary" && node.op === ">=" ? [node] : [],
   );
   expect(compares).toHaveLength(5);
   const coord = only(graph, graph.color, "uniform");
@@ -172,9 +178,9 @@ it("compares the tap against the coordinator's z, not the texel against itself",
   for (const compare of compares) {
     // The right operand is the `z` swizzle of the coordinator — a dropped
     // depth would compare a texel with itself and always read 1.
-    const right = graph.nodes[(compare as { right: number }).right];
+    const right: Node | undefined = graph.nodes[compare.right];
     expect(right).toMatchObject({ kind: "swizzle", pattern: "z" });
-    expect((right as { source: number }).source).toBe(0);
+    expect(right?.kind === "swizzle" ? right.source : -1).toBe(0);
   }
 });
 
@@ -193,23 +199,21 @@ it("keeps the five point taps distinct and re-derives each reference depth", () 
     }),
   );
   const cubes = reachable(graph, graph.color).filter(
-    (node) =>
-      node.kind === "texture" &&
-      (node as { dimension?: string }).dimension === "cube",
+    (node) => node.kind === "texture" && node.dimension === "cube",
   );
   expect(cubes).toHaveLength(5);
   // Five `maxAbs` divides — one per tap — is what recomputes the reference;
   // a dropped divide compares every tap against the center reference and is
   // caught here even when the browser fixture's row happens to agree.
   const divides = reachable(graph, graph.color).filter(
-    (node) =>
-      node.kind === "binary" && (node as { op: string }).op === "divide",
+    (node) => node.kind === "binary" && node.op === "divide",
   );
   // Four: radius/mapSize, near*far/(range*dist), and two per depth offset are
   // not distinct nodes — count only those whose denominator is a `max` chain.
   const maxDivides = divides.filter((node) => {
-    const right = graph.nodes[(node as { right: number }).right];
-    return right?.kind === "binary" && (right as { op: string }).op === "max";
+    if (node.kind !== "binary") return false;
+    const right: Node | undefined = graph.nodes[node.right];
+    return right?.kind === "binary" && right.op === "max";
   });
   expect(maxDivides).toHaveLength(5);
 });
