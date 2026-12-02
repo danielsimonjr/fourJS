@@ -13,7 +13,7 @@ of a transformed direction, so retain the fourJS transform contract.
 
 The remaining in-scope work is queued in [docs/plans/THREEJS-PARITY-PLAN.md](docs/plans/THREEJS-PARITY-PLAN.md)
 and tracked on [#1373](https://github.com/danielsimonjr/fourJS/issues/1373).
-TSL parity packets should keep `docs/parity-score.json` in sync via `node tools/check-parity-score.mjs --write` after crediting new bindings (ledger at **634 of 819** after #1378 and #1396; CI guard #1401). [#1414](https://github.com/danielsimonjr/fourJS/issues/1414)
+TSL parity packets should keep `docs/parity-score.json` in sync via `node tools/check-parity-score.mjs --write` after crediting new bindings (ledger at **647 of 819** after #1374, #1378 and #1396; CI guard #1401). [#1414](https://github.com/danielsimonjr/fourJS/issues/1414)
 and [#1415](https://github.com/danielsimonjr/fourJS/issues/1415) stay out of the sprint.
 
 ### 2026-12-01 progress and remaining work
@@ -23,6 +23,7 @@ Both geometry features are on main. ShapeGeometry landed in #903. ExtrudeGeometr
 The six public NodeUtils helpers have direct comparisons for input types, hashing, argument routing and graph scopes. Both renderers compare named arguments and nested overrides. [Public TSL evidence](docs/R187-TSL-ENTRYPOINT.md#where-to-look-for-evidence)
 
 - The offline GLSL compiler emits graph JSON and r187 TSL modules. Unbounded loops and helper output parameters remain outside its supported language. [Authoring guide](docs/guides/custom-shaders.md#compile-a-glsl-screen-effect-offline)
+- [x] Compare viewport depth and linear-depth conversions with r187 (#1374). [Viewport depth fixture](tests/browser/fixtures/shader-viewport-depth-page.mjs) · [Guide](docs/guides/shader-display-colors.md#viewport-depth-conversions)
 - Extend shader comparisons to add-on effects, further material combinations and backend-specific behavior. The core-node inventory records the precise operations covered for each public name. The accessor, math and six-module compute inventories record their verified scopes. [Core-node inventory](docs/R187-TSL-CORE.md) · [Accessors](docs/R187-TSL-ACCESSORS.md) · [Math and utilities](docs/R187-TSL-MATH-UTILITIES.md) · [Storage and compute](docs/R187-TSL-COMPUTE.md)
 - Extend file-format and JSON fixtures to additional material, animation, external-resource and round-trip cases. [Loader modules](docs/guides/three-loader-modules.md) · [Exporter scope](docs/R187-EXPORTERS.md)
 - Verify further lighting and interactive-tool configurations and collect physical GPU and headset results for the documented device-dependent behaviors. [Lighting](docs/guides/three-light-functions.md) · [Inspector](docs/guides/three-inspector.md) · [Hardware scope](#verification-scope)

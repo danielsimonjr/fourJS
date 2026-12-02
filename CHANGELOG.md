@@ -8,11 +8,20 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-02 — Viewport depth TSL parity (#1374)
+
+- Added viewport depth conversion helpers in `@fourjs/materials` and dual-backend r187
+  comparisons for thirteen `ViewportDepthNode` exports. [Guide](docs/guides/shader-display-colors.md#viewport-depth-conversions) · [Fixture](tests/browser/fixtures/shader-viewport-depth-page.mjs)
+
 ### 2026-12-02 — TSL blend and color-adjustment parity (#1378)
 
 - Credited eleven display `three/tsl` exports with per-operation RGBA readbacks on both GPU
   backends, independent reference formulas and a native `shaderGrayscale` helper.
   [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1378) · [Display guide](docs/guides/shader-display-colors.md#blend-modes-and-color-adjustment)
+
+- With #1378 and #1396, the documented behavioral lower bound is **647 of 819**
+  (526 inventory + 121 outside). The thirteen viewport-depth names do not overlap
+  the 108 outside names already credited on main.
 
 ### 2026-12-02 — TSL math node classes and constants (#1396)
 

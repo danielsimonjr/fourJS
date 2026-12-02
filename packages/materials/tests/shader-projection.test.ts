@@ -6,6 +6,17 @@ import {
   shaderViewPosition,
   shaderNormalFromDepth,
   shaderIsBackgroundDepth,
+  shaderLogarithmicDepthToViewZ,
+  shaderOrthographicDepthToViewZ,
+  shaderViewZToLogarithmicDepth,
+  shaderViewZToOrthographicDepth,
+  shaderViewZToPerspectiveDepth,
+  shaderViewZToReversedOrthographicDepth,
+  shaderViewZToReversedPerspectiveDepth,
+  shaderPerspectiveDepthToViewZ,
+  shaderProjectionDepth,
+  shaderViewportDepth,
+  shaderViewportLinearDepth,
 } from "../src/index.js";
 import type { DepthRange } from "@fourjs/math";
 
@@ -38,6 +49,77 @@ it("reconstructs reversed depth using the supplied reversed projection and zero-
   }
   expect(graph("reversed-zero-to-one")).toEqual(graph("zero-to-one"));
   expect(graph("negative-one-to-one")).not.toEqual(graph("zero-to-one"));
+});
+
+it("compiles orthographic, reversed and logarithmic viewport depth conversions", () => {
+  const b = new ShaderGraphBuilder("screen");
+  const near = b.uniform("near", "float"),
+    far = b.uniform("far", "float"),
+    viewZ = b.uniform("viewZ", "float"),
+    depth = b.uniform("depth", "float");
+  b.output.color = b.vec4(
+    shaderViewZToOrthographicDepth(b, viewZ, near, far),
+    shaderViewZToReversedOrthographicDepth(b, viewZ, near, far),
+    shaderViewZToLogarithmicDepth(b, viewZ, near, far),
+    shaderPerspectiveDepthToViewZ(b, depth, near, far, true),
+  );
+  const graph = b.graph();
+  expect(graph.nodes.some((node) => node.kind === "unary")).toBe(true);
+  expect(graph.nodes.length).toBeGreaterThan(12);
+  const more = new ShaderGraphBuilder("screen");
+  const n2 = more.uniform("near", "float"),
+    f2 = more.uniform("far", "float"),
+    v2 = more.uniform("viewZ", "float"),
+    d2 = more.uniform("depth", "float");
+  more.output.color = more.vec4(
+    shaderOrthographicDepthToViewZ(more, d2, n2, f2, true),
+    shaderViewZToReversedPerspectiveDepth(more, v2, n2, f2),
+    shaderLogarithmicDepthToViewZ(more, d2, n2, f2),
+    shaderPerspectiveDepthToViewZ(more, d2, n2, f2, true),
+  );
+  expect(more.graph().nodes.length).toBeGreaterThan(8);
+});
+
+it("compiles viewport linear depth from a sampled depth input", () => {
+  const b = new ShaderGraphBuilder("screen");
+  const near = b.uniform("near", "float"),
+    far = b.uniform("far", "float");
+  const sampled = b.sampler("sourceDepth", b.uv()).swizzle("x");
+  b.output.color = b.vec4(
+    shaderViewportLinearDepth(b, sampled, near, far, {
+      perspective: true,
+      reversedDepth: true,
+    }),
+    shaderViewportDepth(b, "linearDepth", {
+      near,
+      far,
+      inputDepth: sampled,
+      perspective: false,
+    }),
+    0,
+    1,
+  );
+  expect(b.graph().nodes.some((node) => node.kind === "texture")).toBe(true);
+});
+
+it("encodes perspective round trip and r187 viewport depth scopes", () => {
+  const b = new ShaderGraphBuilder("screen");
+  const near = b.uniform("near", "float"),
+    far = b.uniform("far", "float"),
+    viewZ = b.uniform("viewZ", "float"),
+    depth = b.uniform("depth", "float");
+  const encoded = shaderViewZToPerspectiveDepth(b, viewZ, near, far);
+  const decoded = shaderPerspectiveDepthToViewZ(b, encoded, near, far, false);
+  const log = shaderProjectionDepth(b, depth, near, far, true);
+  b.output.color = b.vec4(
+    shaderViewportDepth(b, "depth", { viewZ, near, far }),
+    shaderViewportDepth(b, "linearDepth", { viewZ, near, far }),
+    decoded,
+    log,
+  );
+  const graph = b.graph();
+  expect(graph.nodes.some((node) => node.kind === "binary")).toBe(true);
+  expect(graph.nodes.length).toBeGreaterThan(4);
 });
 
 it("uses a nine-tap depth reconstruction and depth-range-specific background predicate", () => {
