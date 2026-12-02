@@ -159,9 +159,9 @@ The seventeen `nodes/tsl` control-flow and node-authoring names below were uncre
 
 The seven CPU-comparable `nodes/utils` structural class bindings below were uncredited. They do not overlap the 184 outside names through #1391, so they raise outside-inventory credit to **191** and the documented lower bound to **717 of 819** (526 inventory + 191 outside). Each has an individual fragment readback on WebGL2 and WebGPU against the pinned three.js 0.187.0 class constructor and an independent CPU color; each row is nonzero and off the clear color on both sides. The remaining family member, `StorageArrayElementNode`, is a WebGPU storage readback and lands with #1392b, which closes #1392.
 
-| Group                                  | Newly counted bindings                                                                          | Evidence                                                                                                                                                        |
-| -------------------------------------- | ----------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| #1392a TSL structural node classes (7) | `ArrayElementNode`, `ConvertNode`, `FlipNode`, `JoinNode`, `MemberNode`, `SetNode`, `SplitNode` | [Structural fixture](../tests/browser/fixtures/shader-structural-page.mjs) · [Structural package checks](../packages/materials/tests/shader-structural.test.ts) |
+| Group                                  | Newly counted bindings                                                                          | Evidence                                                                                                                                                         |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| #1392a TSL structural node classes (7) | `ArrayElementNode`, `ConvertNode`, `FlipNode`, `JoinNode`, `MemberNode`, `SetNode`, `SplitNode` | [Structural fixture](../tests/browser/fixtures/shader-structural-page.mjs) · [Structural package checks](../packages/materials/tests/shader-structural.test.mjs) |
 
 ## Reproduce
 

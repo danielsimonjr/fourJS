@@ -56,7 +56,7 @@ Twenty-four TSL constructor and conversion bindings from `nodes/tsl` account for
 
 - **TSL constructors and conversions.** Each of the 23 GPU names has an individual fragment readback on WebGL2 and WebGPU against r187 and an independent CPU color. Integer lanes are affinely mapped into (0, 1) so a negative or zero component is not collapsed by unorm clipping. `defined` matches explicit host booleans and r187 `defined` on literals and constant nodes. [Constructor fixture](../tests/browser/fixtures/shader-constructors-page.mjs) · [Package checks](../packages/materials/tests/shader-constructors.test.ts)
 
-- **Structural node classes.** `ArrayElementNode`, `ConvertNode`, `FlipNode`, `JoinNode`, `MemberNode`, `SetNode` and `SplitNode` each have a dedicated fragment readback on WebGL2 and WebGPU against the pinned r187 class constructor, the native `shader-structural` helpers and an independent CPU color. `StorageArrayElementNode` follows with #1392b as a WebGPU storage readback. [Structural fixture](../tests/browser/fixtures/shader-structural-page.mjs) · [Package checks](../packages/materials/tests/shader-structural.test.ts)
+- **Structural node classes.** `ArrayElementNode`, `ConvertNode`, `FlipNode`, `JoinNode`, `MemberNode`, `SetNode` and `SplitNode` each have a dedicated fragment readback on WebGL2 and WebGPU against the pinned r187 class constructor, the native `shader-structural` helpers and an independent CPU color. `StorageArrayElementNode` follows with #1392b as a WebGPU storage readback. [Structural fixture](../tests/browser/fixtures/shader-structural-page.mjs) · [Package checks](../packages/materials/tests/shader-structural.test.mjs)
 
 ### Merged since #1301
 
