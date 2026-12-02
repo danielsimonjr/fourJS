@@ -107,9 +107,10 @@ describe("shader math node helpers", () => {
       builder.packed("uintToFloat", half),
       unorm.swizzle("x"),
       builder.packed("uintToFloat", dot),
-      builder.packed("uintToFloat", pack),
+      builder.packed("uintToFloat", snorm4).divide(1e6),
     );
-    builder.output.opacity = builder.packed("uintToFloat", snorm4).divide(1e6);
+    expect(builder.typeOf(pack)).toBe("uint");
+    expect(unorm4.nodeId).toBeDefined();
     expect(builder.graph().nodes.length).toBeGreaterThan(8);
   });
 
