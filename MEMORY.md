@@ -5127,3 +5127,5 @@ magnitude-preserving direction transforms for ray picking.
 - 2026-12-01 — For small structural argument types used in public signatures, TypeDoc can expand the existing declaration with its inline modifier. Verify the emitted HTML shows the accepted values or fields.
 
 - 2026-12-01 — Both offline GLSL output formats use the same validated native graph. The TSL emitter stores conditional results in typed temporaries so nested expressions compile on r187 WebGL2 and WebGPU. [Authoring guide](docs/guides/custom-shaders.md#emit-a-threejs-r187-tsl-module)
+
+- 2026-12-01 — SDF Text accepts a caller-prepared signed-distance field in atlas texels, encoded into RGBA8 alpha. The node graph uses derivatives for edge width and source-over for coverage on translucent targets. Bitmap Text has no dependency on a font rasterizer.

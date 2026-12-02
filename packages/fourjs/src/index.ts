@@ -146,6 +146,10 @@ export {
 // leaves the umbrella as its only legal home.
 export type { TextOptions } from "./text-node.js";
 export { Text } from "./text-node.js";
+export {
+  SdfTextMaterial,
+  type SdfTextMaterialOptions,
+} from "./sdf-text-material.js";
 
 // §82's `Four.ComputePass` (the Q3 promotion, 2026-08-29) — the named-map
 // sugar over `@fourjs/render`'s ordered `ComputePassDescriptor`, in the

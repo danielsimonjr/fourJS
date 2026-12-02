@@ -73,11 +73,9 @@
  *
  * ## Deferred from §56 (named, not dropped)
  *
- * SDF and MSDF fields (this is the bitmap half of §56's "bitmap, signed-distance
- * field, and multi-channel SDF"), dynamic atlases that rasterize on demand and
- * evict, multi-page atlases for fonts too large for one texture, and kerning
- * pairs. None changes the shape of {@link GlyphAtlas}: an SDF atlas is the same
- * table over a distance field, and kerning is a second table beside it.
+ * The optional createSdfGlyphAtlas helper accepts a single-channel distance
+ * field for this layout. MSDF fields, on-demand rasterization with eviction and
+ * multi-page atlases remain separate features.
  */
 
 import type { BitmapFont, BitmapGlyph } from "./bitmap-font.js";

@@ -3214,3 +3214,5 @@ gets read as history and never actioned. None is urgent; none blocks anything.
 - 2026-12-01 — Mapped the 293 public r187 TSL names outside the four named inventories to their declaring source families and added a reproducible test-reference audit. [Inventory](docs/R187-TSL-ENTRYPOINT.md)
 
 - 2026-12-01 — Restored the standalone dependency graph build and verified its Node CLI, Windows x64 packaging and shared-scanner behavior. [Build instructions](tools/create-dependency-graph/README.md#build-the-standalone-cli)
+
+- 2026-12-01 — Implemented the §106a single-channel SDF text path for caller-supplied glyph distances on WebGL 2 and WebGPU. MSDF rendering, font fallback chains, rich spans and baseline path layout remain open.
