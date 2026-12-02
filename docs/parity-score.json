@@ -4,8 +4,8 @@
   "threeRevision": "0.187.0",
   "totalPublicBindings": 819,
   "inventoryCredit": 526,
-  "outsideBehavioralCredit": 226,
-  "creditedLowerBound": 752,
+  "outsideBehavioralCredit": 229,
+  "creditedLowerBound": 755,
   "ledgerSources": [
     "docs/R187-PARITY-STATUS.md",
     "docs/R187-TSL-ENTRYPOINT.md"
@@ -1145,6 +1145,18 @@
     },
     "LoopNode": {
       "evidence": "tests/browser/fixtures/shader-loop-utils-page.mjs",
+      "source": "outside"
+    },
+    "LTC_Evaluate": {
+      "evidence": "tests/browser/fixtures/shader-ltc-page.mjs",
+      "source": "outside"
+    },
+    "LTC_Evaluate_Volume": {
+      "evidence": "tests/browser/fixtures/shader-ltc-page.mjs",
+      "source": "outside"
+    },
+    "LTC_Uv": {
+      "evidence": "tests/browser/fixtures/shader-ltc-page.mjs",
       "source": "outside"
     },
     "luminance": {

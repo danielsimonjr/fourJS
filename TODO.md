@@ -13,7 +13,7 @@ of a transformed direction, so retain the fourJS transform contract.
 
 The remaining in-scope work is queued in [docs/plans/THREEJS-PARITY-PLAN.md](docs/plans/THREEJS-PARITY-PLAN.md)
 and tracked on [#1373](https://github.com/danielsimonjr/fourJS/issues/1373).
-TSL parity packets should keep `docs/parity-score.json` in sync via `node tools/check-parity-score.mjs --write` after crediting new bindings (ledger at **752 of 819** after #1395b; CI guard #1401). [#1414](https://github.com/danielsimonjr/fourJS/issues/1414)
+TSL parity packets should keep `docs/parity-score.json` in sync via `node tools/check-parity-score.mjs --write` after crediting new bindings (ledger at **755 of 819** after #1395b and #1382a; CI guard #1401). [#1414](https://github.com/danielsimonjr/fourJS/issues/1414)
 and [#1415](https://github.com/danielsimonjr/fourJS/issues/1415) stay out of the sprint.
 
 ### 2026-12-01 progress and remaining work
@@ -33,6 +33,7 @@ The six public NodeUtils helpers have direct comparisons for input types, hashin
 - [x] Compare the TSL code-node exports with r187 (#1395a). [Code-node fixture](tests/browser/fixtures/shader-code-nodes-page.mjs) · [CPU oracle](tests/browser/fixtures/shader-code-nodes-expected.mjs) · [Package checks](packages/materials/tests/shader-code-nodes.test.mjs)
 - [x] Compare the host-only TSL `js` export with r187 (#1395b). [Host-only package checks](packages/materials/tests/shader-js-host.test.ts)
 - [x] Compare the twelve BSDF GGX helpers for physical materials with r187 (#1381). [BSDF fixture](tests/browser/fixtures/shader-bsdf-ggx-page.mjs) · [CPU oracle](tests/browser/fixtures/shader-bsdf-ggx-expected.mjs) · [Guide](docs/guides/shader-display-colors.md#bsdf-helpers-for-physical-materials)
+- [x] Compare the three rectangular-area-light LTC helpers with r187 (#1382a). [LTC fixture](tests/browser/fixtures/shader-ltc-page.mjs) · [CPU oracle](tests/browser/fixtures/shader-ltc-expected.mjs) · [Guide](docs/guides/shader-display-colors.md#rectangular-area-light-ltc-helpers)
 - Extend shader comparisons to add-on effects, further material combinations and backend-specific behavior. The core-node inventory records the precise operations covered for each public name. The accessor, math and six-module compute inventories record their verified scopes. [Core-node inventory](docs/R187-TSL-CORE.md) · [Accessors](docs/R187-TSL-ACCESSORS.md) · [Math and utilities](docs/R187-TSL-MATH-UTILITIES.md) · [Storage and compute](docs/R187-TSL-COMPUTE.md)
 - Extend file-format and JSON fixtures to additional material, animation, external-resource and round-trip cases. [Loader modules](docs/guides/three-loader-modules.md) · [Exporter scope](docs/R187-EXPORTERS.md)
 - Verify further lighting and interactive-tool configurations and collect physical GPU and headset results for the documented device-dependent behaviors. [Lighting](docs/guides/three-light-functions.md) · [Inspector](docs/guides/three-inspector.md) · [Hardware scope](#verification-scope)
