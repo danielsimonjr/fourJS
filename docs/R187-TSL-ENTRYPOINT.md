@@ -1,6 +1,6 @@
 # Three.js r187 public TSL inventory
 
-The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **716 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
+The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **724 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
 
 | Existing inventory                                             | All names | Names on `three/tsl` |
 | -------------------------------------------------------------- | --------: | -------------------: |
@@ -155,9 +155,32 @@ The seventeen `nodes/tsl` control-flow and node-authoring names below were uncre
 | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | #1391 TSL control flow and authoring (17) | `If`, `Switch`, `Stack`, `ShaderNode`, `getCurrentStack`, `setCurrentStack`, `getConstNodeType`, `nodeArray`, `nodeImmutable`, `nodeObject`, `nodeObjectAssignable`, `nodeObjects`, `nodeProxy`, `nodeProxyAssignable`, `nodeProxyConstructor`, `addMethodChaining`, `addNodeElement` | [Control-flow fixture](../tests/browser/fixtures/shader-control-flow-page.mjs) · [Authoring package checks](../packages/materials/tests/shader-tsl-authoring.test.mjs) |
 
+## Named comparisons through #1393
+
+The eight `nodes/utils` loop, overloading, event, debug, sampling, rotation and
+matcap names below were uncredited. They do not overlap the 184 outside names
+through #1391, so outside-inventory credit is **192** and the documented lower
+bound is **718 of 819** (526 inventory + 192 outside). Each of the seven GPU rows
+is a full RGBA readback on WebGL2 and WebGPU against pinned three.js `0.187.0`
+plus an independent CPU value from
+`tests/browser/fixtures/shader-loop-utils-expected.mjs`. Every row varies across
+the viewport and stays off the clear color on both fourJS and r187. `LoopNode` is
+bounded: the fixture uses the native `shaderLoopNode` fold, and unbounded `while`
+loops remain out of the offline transpiler. `FunctionOverloadingNode` is compared
+through the native `ShaderFunction.overload` set. `EventNode` is host-only (it
+has no GPU output). Credit covers the constructor's update-phase mapping
+(`updateType` / `updateBeforeType` / `updateAfterType`) for every event type,
+including that `beforeRenderPipeline` and `afterRenderPipeline` leave those
+phases `none`. r187 `EventNode.setup` pipeline-callback registration
+(`onBeforePipelineCallbacks` / `onAfterPipelineCallbacks`) is not compared.
+
+| Group                                             | Newly counted bindings                                                                                                     | Evidence                                                                                                                                                    |
+| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| #1393 TSL loop and utility nodes (7 GPU + 1 host) | `LoopNode`, `FunctionOverloadingNode`, `DebugNode`, `SampleNode`, `RotateNode`, `MaxMipLevelNode`, `matcapUV`, `EventNode` | [Loop and utility fixture](../tests/browser/fixtures/shader-loop-utils-page.mjs) · [Package checks](../packages/materials/tests/shader-loop-utils.test.mjs) |
+
 ## Named comparisons through #1376
 
-The six `nodes/display` pass names below were uncredited. They do not overlap the 184 outside names through #1391, so they raise outside-inventory credit to **190** and the documented lower bound to **716 of 819** (526 inventory + 190 outside). The color rows render a two-quad scene into each pass and compare all four channels per texel against r187 at an 8×8 target on WebGL2 and WebGPU; the depth row compares the r187 `depthPass` linear-depth output texel by texel and requires every texel to equal the closed-form view-Z composition for one of the two subject depths or the cleared background; the two toon rows compare interior, silhouette-ink and clear regions with an agreeing center texel at 128×128.
+The six `nodes/display` pass names below were uncredited. They do not overlap the 192 outside names through #1393, so they raise outside-inventory credit to **198** and the documented lower bound to **724 of 819** (526 inventory + 198 outside). The color rows render a two-quad scene into each pass and compare all four channels per texel against r187 at an 8×8 target on WebGL2 and WebGPU, with an independent palette check on the native readback; the depth row compares the r187 `depthPass` linear-depth output texel by texel and requires every texel to equal the closed-form view-Z composition for one of the two subject depths or the cleared background; the two toon rows require interior base colour, silhouette ink and clear regions on both fourJS and r187 independently, with a center-texel agreement between engines and no full-frame mismatch count (rim tessellation differs).
 
 | Group                            | Newly counted bindings                                                                   | Evidence                                                                                                                                             |
 | -------------------------------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |

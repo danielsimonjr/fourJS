@@ -6,6 +6,7 @@ interface ColorRow {
   kind: "color";
   mismatches: number;
   span: number;
+  offPalette: number;
   anchors: { near: number; far: number; clear: number };
 }
 
@@ -29,6 +30,7 @@ interface ToonRow {
   clearNative: number;
   clearRef: number;
   centerDelta: number;
+  centerMatchesBase: boolean;
 }
 
 type PassRow = ColorRow | DepthRow | ToonRow;
@@ -68,6 +70,7 @@ export function registerPassNodeTest(): void {
       expect(row.mismatches, JSON.stringify(row)).toBe(0);
       expect(row.span, JSON.stringify(row)).toBeGreaterThan(0);
       if (row.kind === "color") {
+        expect(row.offPalette, JSON.stringify(row)).toBe(0);
         expect(row.anchors.near, JSON.stringify(row)).toBeGreaterThan(0);
         expect(row.anchors.far, JSON.stringify(row)).toBeGreaterThan(0);
         expect(row.anchors.clear, JSON.stringify(row)).toBeGreaterThan(0);
@@ -81,6 +84,7 @@ export function registerPassNodeTest(): void {
         expect(row.clearNative, JSON.stringify(row)).toBeGreaterThan(0);
         expect(row.clearRef, JSON.stringify(row)).toBeGreaterThan(0);
         expect(row.centerDelta, JSON.stringify(row)).toBeLessThanOrEqual(6);
+        expect(row.centerMatchesBase, JSON.stringify(row)).toBe(true);
       }
     }
   });

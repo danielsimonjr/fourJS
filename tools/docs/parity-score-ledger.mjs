@@ -129,6 +129,7 @@ export function parseOutsideCreditsFromDocs() {
     "## Named comparisons through #1390",
     "## Named comparisons through #1379",
     "## Named comparisons through #1391",
+    "## Named comparisons through #1393",
     "## Named comparisons through #1376",
   ];
   for (const heading of comparisonSections) {

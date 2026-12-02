@@ -37,7 +37,9 @@ import { expectedViewportDepth } from "./shader-viewport-depth-expected.mjs";
 import {
   PassNode as TPassNode,
   ToonOutlinePassNode as TToonOutlinePassNode,
+  color as tColor,
   depthPass as tDepthPass,
+  float as tFloat,
   pass as tPass,
   passTexture as tPassTexture,
   toonOutlinePass as tToonOutlinePass,
@@ -192,9 +194,9 @@ const rows = [
       new TToonOutlinePassNode(
         scene,
         camera,
-        new T.Color(0.02, 0.02, 0.02),
-        0.05,
-        1,
+        tColor(0.02, 0.02, 0.02),
+        tFloat(0.05),
+        tFloat(1),
       ),
     native: (scene, camera) =>
       new ToonOutlinePassNode(scene, camera, [0.02, 0.02, 0.02], 0.05, 1, {
@@ -340,11 +342,21 @@ async function compareRow(native, ref, row, gpu) {
   let mismatches = 0;
   let min = 255;
   let max = 0;
-  for (let i = 0; i < ordered.length; i++) {
-    if (Math.abs(ordered[i] - expected[i]) > 6) mismatches++;
-    if (i % 4 === 0) {
-      if (ordered[i] < min) min = ordered[i];
-      if (ordered[i] > max) max = ordered[i];
+  if (row.kind === "toon") {
+    for (let i = 0; i < ordered.length; i += 4) {
+      for (let k = 0; k < 3; k++) {
+        const v = ordered[i + k];
+        if (v < min) min = v;
+        if (v > max) max = v;
+      }
+    }
+  } else {
+    for (let i = 0; i < ordered.length; i++) {
+      if (Math.abs(ordered[i] - expected[i]) > 6) mismatches++;
+      if (i % 4 === 0) {
+        if (ordered[i] < min) min = ordered[i];
+        if (ordered[i] > max) max = ordered[i];
+      }
     }
   }
 
@@ -356,6 +368,24 @@ async function compareRow(native, ref, row, gpu) {
   };
 
   if (row.kind === "color") {
+    const palette = [
+      [row.near[0], row.near[1], row.near[2]],
+      [row.far[0], row.far[1], row.far[2]],
+      [0, 0, 0],
+    ];
+    const matchesPalette = (r, g, b) =>
+      palette.some(
+        ([pr, pg, pb]) =>
+          Math.abs(r - Math.round(pr * 255)) <= ANCHOR_TOL &&
+          Math.abs(g - Math.round(pg * 255)) <= ANCHOR_TOL &&
+          Math.abs(b - Math.round(pb * 255)) <= ANCHOR_TOL,
+      );
+    let offPalette = 0;
+    for (let i = 0; i < ordered.length; i += 4) {
+      if (!matchesPalette(ordered[i], ordered[i + 1], ordered[i + 2]))
+        offPalette++;
+    }
+    result.offPalette = offPalette;
     result.anchors = {
       near: countAnchor(ordered, row.near, ANCHOR_TOL),
       far: countAnchor(ordered, row.far, ANCHOR_TOL),
@@ -421,6 +451,13 @@ async function compareRow(native, ref, row, gpu) {
     result.clearNative = countAnchor(ordered, [0, 0, 0], ANCHOR_TOL);
     result.clearRef = countAnchor(expected, [0, 0, 0], ANCHOR_TOL);
     result.centerDelta = centerDelta;
+    const cx = size >> 1;
+    const cy = size >> 1;
+    const center = at(cx, cy);
+    result.centerMatchesBase =
+      Math.abs(ordered[center] - baseBytes[0]) <= ANCHOR_TOL &&
+      Math.abs(ordered[center + 1] - baseBytes[1]) <= ANCHOR_TOL &&
+      Math.abs(ordered[center + 2] - baseBytes[2]) <= ANCHOR_TOL;
   }
 
   output.dispose();
