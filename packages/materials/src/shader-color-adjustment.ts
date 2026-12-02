@@ -14,6 +14,14 @@ export function shaderLuminance(
   return rgb.dot(coefficients);
 }
 
+/** Grayscale luminance for RGB matching r187 `grayscale` (scalar output). */
+export function shaderGrayscale(
+  rgb: ShaderExpression,
+  coefficients: ShaderOperand = rec709,
+): ShaderExpression {
+  return shaderLuminance(rgb, coefficients);
+}
+
 /** Adjusts RGB saturation around the input luminance. */
 export function shaderSaturation(
   rgb: ShaderExpression,
@@ -95,8 +103,20 @@ export function shaderCdl(
     .add(options.offset ?? 0)
     .max(0);
   const powered = base.pow(options.power ?? 1);
+  const channels = ["x", "y", "z"] as const;
+  const gradedChannels = channels.map((axis) =>
+    base
+      .swizzle(axis)
+      .compare(">", 0)
+      .choose(powered.swizzle(axis), base.swizzle(axis)),
+  );
   const graded = luma
-    .add(powered.subtract(luma).multiply(options.saturation ?? 1))
+    .add(
+      builder
+        .vec3(gradedChannels[0], gradedChannels[1], gradedChannels[2])
+        .subtract(luma)
+        .multiply(options.saturation ?? 1),
+    )
     .max(0);
   return builder.vec4(graded, rgba.swizzle("w"));
 }
