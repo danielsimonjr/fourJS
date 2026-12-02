@@ -1,5 +1,5 @@
 import { planeGeometry } from "@fourjs/geometry";
-import { NodeMaterialBuilder } from "@fourjs/materials";
+import { NodeMaterial, NodeMaterialBuilder } from "@fourjs/materials";
 import { Matrix4, Vector3, Vector4 } from "@fourjs/math";
 import { Camera, Group, PerspectiveCamera, type Viewport } from "@fourjs/scene";
 import { describe, expect, it, vi } from "vitest";
@@ -49,7 +49,7 @@ function fakeRenderer(
 }
 
 /** A mirror mesh lying on world XZ with its local +Z facing world +Y. */
-function mirrorMesh(): Mesh {
+function mirrorMesh(): Mesh<NodeMaterial> {
   const builder = new NodeMaterialBuilder();
   builder.output.color = builder.vec4(1, 0, 0, 1);
   const mirror = new Mesh(
