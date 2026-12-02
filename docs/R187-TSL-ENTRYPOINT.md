@@ -1,6 +1,6 @@
 # Three.js r187 public TSL inventory
 
-The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **737 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
+The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **738 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
 
 | Existing inventory                                             | All names | Names on `three/tsl` |
 | -------------------------------------------------------------- | --------: | -------------------: |
@@ -172,6 +172,14 @@ The seven CPU-comparable `nodes/utils` structural class bindings below were uncr
 | Group                                  | Newly counted bindings                                                                          | Evidence                                                                                                                                                         |
 | -------------------------------------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | #1392a TSL structural node classes (7) | `ArrayElementNode`, `ConvertNode`, `FlipNode`, `JoinNode`, `MemberNode`, `SetNode`, `SplitNode` | [Structural fixture](../tests/browser/fixtures/shader-structural-page.mjs) · [Structural package checks](../packages/materials/tests/shader-structural.test.mjs) |
+
+## Named comparisons through #1392b
+
+`StorageArrayElementNode` was uncredited after #1392a. It does not overlap the 211 outside names through #1381, so it raises outside-inventory credit to **212** and the documented lower bound to **738 of 819** (526 inventory + 212 outside). The three-way readback runs on WebGPU over a read-only `StorageBufferAttribute`. WebGL2 refuses that name — the fourJS backend skips the storage graph (§61) and r187's WebGL fallback interpolates the attribute instead of indexing it, so the WebGL2 project asserts that refusal rather than comparing pixels.
+
+| Group                                     | Newly counted bindings    | Evidence                                                                                                                                                         |
+| ----------------------------------------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| #1392b TSL storage element node class (1) | `StorageArrayElementNode` | [Structural fixture](../tests/browser/fixtures/shader-structural-page.mjs) · [Structural package checks](../packages/materials/tests/shader-structural.test.mjs) |
 
 ## Named comparisons through #1393
 

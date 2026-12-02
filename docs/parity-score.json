@@ -4,8 +4,8 @@
   "threeRevision": "0.187.0",
   "totalPublicBindings": 819,
   "inventoryCredit": 526,
-  "outsideBehavioralCredit": 211,
-  "creditedLowerBound": 737,
+  "outsideBehavioralCredit": 212,
+  "creditedLowerBound": 738,
   "ledgerSources": [
     "docs/R187-PARITY-STATUS.md",
     "docs/R187-TSL-ENTRYPOINT.md"
@@ -2370,6 +2370,10 @@
     "storage": {
       "evidence": "docs/R187-TSL-ACCESSORS.md",
       "source": "inventory"
+    },
+    "StorageArrayElementNode": {
+      "evidence": "tests/browser/fixtures/shader-structural-page.mjs",
+      "source": "outside"
     },
     "storageBarrier": {
       "evidence": "docs/R187-TSL-COMPUTE.md",

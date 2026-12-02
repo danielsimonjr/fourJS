@@ -10,6 +10,8 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-02 — After merging `origin/main` `faf907db` (#1436 / #1381, **737 of 819**) into #1392b, the documented `three/tsl` behavioral lower bound is **738 of 819**: **526** inventory names plus **212** outside names (211 through #1381 plus `StorageArrayElementNode`). The storage class does not overlap the twelve BSDF names. WebGL2 still asserts graph refusal rather than pixels. Supersedes the 737-of-819, 726-of-819 and 725-of-819 entries below.
+
 - 2026-12-02 — After merging `origin/main` `c5751e9c` (#1429 / #1392a, **725 of 819**) into #1436, the documented `three/tsl` behavioral lower bound is **737 of 819**: **526** inventory names plus **211** outside names (199 on main plus twelve BSDF helpers). The twelve BSDF names do not overlap the seven structural classes. `getParallaxCorrectNormal` is not counted again. Supersedes the 730-of-819 and 725-of-819 entries below.
 
 - 2026-12-02 — r187 `FlipNode.generate` walks xyzw and advances through the
@@ -17,6 +19,14 @@ readable; never delete the pointer itself.
   `FlipNode(vec3(0.2, 0.4, 0.6), "zx")` is `(0.2, 0.4, 0.4)`, not a swizzle and
   not `1-x` on both x and z. `shaderFlipNode` matches that walk. The plan's
   `"zyx"` CPU example was a swizzle and is not r187's formula.
+
+- 2026-12-02 — After merging #1429 (725 of 819) into #1392b, the documented
+  `three/tsl` behavioral lower bound is **726 of 819**: **526** inventory names
+  plus **200** outside names (199 through #1392a plus `StorageArrayElementNode`).
+  `StorageArrayElementNode` is compared on WebGPU only; WebGL2 refuses the
+  storage graph (§61 skips the draw) and r187's WebGL fallback interpolates the
+  attribute instead of indexing it, so the WebGL2 project asserts that refusal.
+  Supersedes the 725-of-819, 718-of-819, 717-of-819 and 710-of-819 entries below.
 
 - 2026-12-02 — After merging #1435 (`80596acbc`, **718 of 819**) into #1392a, the
   documented `three/tsl` behavioral lower bound is **725 of 819**: **526**
