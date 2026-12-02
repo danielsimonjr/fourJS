@@ -41,19 +41,29 @@ export interface ShaderReflectorOptions {
    * mirror plane: the plane passes through the node's world origin and its
    * local +Z is the reflecting normal (the same convention r187's target
    * `Object3D` follows, which is why r187's mirror meshes add the target as a
-   * child). Defaults to `undefined`, which pins the plane to identity — world
-   * XZ with the normal +Y after the caller's own scene rotation, exactly what
-   * r187's default `new Object3D()` produces.
+   * child). Defaults to `undefined`, which pins the plane to identity — an
+   * identity node's local +Z is the normal, exactly what r187's default
+   * `new Object3D()` produces.
    */
   target?: Node;
   /** r187 `parameters.resolutionScale` — factor the capture size scales by. Default `1`. */
   readonly resolutionScale?: number;
   /**
+   * r187 `parameters.resolution` — the deprecated spelling of
+   * {@link ShaderReflectorOptions.resolutionScale} (renamed in r180). r187 warns
+   * once and lets it override `resolutionScale`; this helper accepts it so a
+   * scene ported from older three.js does not silently lose its scale.
+   */
+  readonly resolution?: number;
+  /**
    * r187 `parameters.bounces` — whether this reflector may capture while
    * another reflector's capture is already in progress. Default `true`.
    */
   readonly bounces?: boolean;
-  /** Raster samples of the capture target. Default `1`. */
+  /**
+   * Raster samples per pixel of the capture target; a positive power of two.
+   * Default `1`.
+   */
   readonly samples?: number;
 }
 
@@ -143,7 +153,9 @@ export class ShaderReflector {
 
   constructor(options: ShaderReflectorOptions = {}) {
     this.target = options.target;
-    this.resolutionScale = options.resolutionScale ?? 1;
+    // r187's `resolution` wins when both are given (it is assigned after
+    // `resolutionScale` in `ReflectorBaseNode`), so match that order.
+    this.resolutionScale = options.resolution ?? options.resolutionScale ?? 1;
     if (!(this.resolutionScale > 0 && Number.isFinite(this.resolutionScale)))
       throw new RangeError(
         "Reflector resolution scale must be finite and positive.",

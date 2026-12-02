@@ -41,8 +41,15 @@ export const MIRROR = { width: 3, depth: 6, center: [0, 0, 1.5] };
 /** Ground quad: 16 wide along world X, 4.5 deep along world Z, centered z = -3.75. */
 export const GROUND = { width: 16, depth: 4.5, center: [0, -0.001, -3.75] };
 
-/** The reflected object: unlit red, floating clear of the mirror plane. */
-export const SPHERE = { center: [0, 1, 0], radius: 0.9 };
+/**
+ * The reflected object: unlit red, floating clear of the mirror plane. It sits
+ * off-centre in X on purpose — a sphere on the mirror's own axis makes the
+ * whole probe symmetric, so a sampler that flipped the capture horizontally
+ * would draw the same picture. With the sphere at `x = -0.5` the mirrored
+ * image lands in a different output column than a direct (unmirrored) view of
+ * it would.
+ */
+export const SPHERE = { center: [-0.5, 1, 0], radius: 0.9 };
 
 /** Minimum clearances a compared texel must keep, in texels. */
 const MARGINS = {
@@ -219,6 +226,10 @@ export function reflectorExpectedRows() {
       const reflectionScore = silhouetteMargin(mirrorHit.point, direction);
       if (
         mirrorInside &&
+        // `MARGINS.silhouette` exists for exactly this: a "reflection" texel
+        // whose reflected ray only grazes (or misses) the sphere is ground or
+        // clear colour, so it cannot stand for the mirrored image. Without the
+        // bound a sphere dragged beside the mirror still produced a row.
         reflectionScore >= MARGINS.silhouette &&
         (reflection === null || reflectionScore > reflection.score)
       )
