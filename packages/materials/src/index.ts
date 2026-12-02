@@ -265,6 +265,23 @@ export type {
   ShaderFunctionDefinition,
   ShaderFunctionInput,
 } from "./shader-function.js";
+export {
+  ShaderEventNode,
+  shaderDebugNode,
+  shaderEventNode,
+  shaderFunctionOverloadingNode,
+  shaderLoopNode,
+  shaderMaxMipLevelNode,
+  shaderRotateNode,
+  shaderSampleNode,
+} from "./shader-loop-utils.js";
+export type {
+  ShaderDebugReport,
+  ShaderDebugStage,
+  ShaderEventType,
+  ShaderEventUpdateType,
+  ShaderLoopNodeOptions,
+} from "./shader-loop-utils.js";
 export { ShaderVariantSet } from "./shader-variants.js";
 export {
   createShaderSourceMap,
@@ -281,6 +298,7 @@ export {
 } from "./hull-outline-material.js";
 export {
   createMatcapMaterial,
+  shaderMatcapUv,
   type MatcapMaterialOptions,
 } from "./matcap-material.js";
 

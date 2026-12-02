@@ -215,9 +215,9 @@ it("adds the floored roughness to the geometric term", () => {
     1,
   );
   const graph = b.graph();
-  const constants = graph.nodes
-    .filter((node) => node.kind === "constant" && node.type === "float")
-    .map((node) => node.value[0]);
+  const constants = graph.nodes.flatMap((node) =>
+    node.kind === "constant" && node.type === "float" ? [node.value[0]] : [],
+  );
   expect(constants).toContain(0.045);
   expect(constants).toContain(1);
   expect(ops(graph)).toContain("binary:min");

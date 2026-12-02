@@ -21,8 +21,21 @@ specification; until then, entries are grouped by date under **Unreleased**.
   an `rgba16float` fourJS texture.
 - Dual-backend browser comparisons for the twelve BSDF `three/tsl` exports plus
   `BRDF_GGX`'s anisotropic branch, each checked against an independent CPU
-  oracle. The documented lower bound rises to **722 of 819**.
+  oracle. The documented lower bound rises to **730 of 819** (526 + 204).
   [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1381)
+
+### 2026-12-02 — TSL loop, event, debug, sampling and rotation parity (#1393)
+
+- Added `@fourjs/materials` `shader-loop-utils` helpers for `LoopNode`,
+  `FunctionOverloadingNode`, `EventNode`, `DebugNode`, `SampleNode`,
+  `RotateNode` and `MaxMipLevelNode`, plus `shaderMatcapUv` beside
+  `createMatcapMaterial`. Seven GPU names are compared on WebGL2 and WebGPU
+  against pinned three.js `0.187.0` with independent CPU values; `EventNode` is
+  a host-only update-phase comparison (r187 `setup()` pipeline registration is
+  not compared) because it has no fragment output. `LoopNode` is
+  bounded — unbounded loops stay out of the offline transpiler. The documented
+  `three/tsl` behavioral lower bound is **718 of 819** (526 inventory + 192
+  outside). [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1393)
 
 ### 2026-12-02 — TSL control flow and node authoring parity (#1391)
 
