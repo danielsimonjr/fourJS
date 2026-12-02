@@ -160,3 +160,7 @@ Listeners return an unsubscribe function. Physics events (`collisionenter`,
   [fixed-step simulation](fixed-step-simulation.md).
 
 For Three.js integrations, the [Object3D and Layers comparison](three-object3d-functions.md) maps individual operations, including signed world transforms, child event order and layer filtering.
+
+### Saving named layers
+
+Native scene JSON stores registered memberships in each node's `layerNames`. Loading resolves the names in the receiving process and adds missing ones within the shared 32-layer limit. Existing scenes retain their assignments. Unregistered bits have positional identity only and are combined with the named mask, even if the receiving registry uses those positions. Legacy numeric-only `layers` values keep their original masks. The all-bits mask selects future layers, including on a default camera. A camera restricted to `default` retains just that layer.

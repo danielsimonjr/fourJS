@@ -71,7 +71,14 @@
 import { FourError, type Component, type ComponentType } from "@fourjs/core";
 import type { Quaternion, Vector3 } from "@fourjs/math";
 import {
+  ALL_LAYERS,
   Camera,
+  DEFAULT_LAYER_MASK,
+  LAYER_COUNT,
+  defineLayer,
+  layerMask,
+  layerMaskNames,
+  layerNames,
   Group,
   LOD,
   Node,
@@ -571,8 +578,6 @@ function serializeNode(
       node instanceof Group && node.groupRenderOrder !== 0
         ? (node.groupRenderOrder ?? null)
         : undefined,
-    layers:
-      node.layers !== 1 || node instanceof Camera ? node.layers : undefined,
     clip: node.clip,
     hitTestMode: node.hitTestMode,
     enabled: node.enabled,
@@ -582,6 +587,27 @@ function serializeNode(
     // `validateSceneDocument` below, which names the offending path.
     metadata: node.metadata,
   };
+  // A wildcard also selects future layers. Unregistered bits have only their
+  // numeric position as identity and are carried alongside any named bits.
+  const mask = node.layers;
+  if (mask !== DEFAULT_LAYER_MASK || node instanceof Camera) {
+    if (
+      !Number.isInteger(mask) ||
+      mask < -0x80000000 ||
+      mask > ALL_LAYERS ||
+      mask >>> 0 === ALL_LAYERS
+    ) {
+      document.layers = mask;
+    } else {
+      const names = layerMaskNames(mask);
+      if (!names.length) document.layers = mask;
+      else {
+        document.layerNames = names.sort();
+        const raw = (mask & ~layerMask(...names)) >>> 0;
+        if (raw) document.layers = raw;
+      }
+    }
+  }
   const data = options.nodeDataOf?.(node);
   if (data !== undefined) {
     document.data = data;
@@ -749,11 +775,42 @@ function restoreLevels(node: LOD, data: JsonValue | undefined): void {
   node.autoUpdate = data.autoUpdate ?? true;
 }
 
+/** Plan assignments locally so component readers see their host's layer mask
+ * before a later factory or component has had a chance to fail the load. */
+function stageLayerMask(
+  doc: SceneNodeDocument,
+  indices: Map<string, number>,
+): number {
+  let mask = doc.layers ?? 0;
+  for (const name of doc.layerNames!) {
+    let index = indices.get(name);
+    if (index === undefined) {
+      if (
+        typeof name !== "string" ||
+        !name.length ||
+        indices.size >= LAYER_COUNT
+      )
+        throw new FourError(
+          "INVALID_APPLICATION_STATE",
+          `Cannot resolve scene layer in the ${LAYER_COUNT}-layer registry.`,
+        );
+      index = indices.size;
+      indices.set(name, index);
+    }
+    mask |= 1 << index;
+  }
+  return mask >>> 0;
+}
+
 function instantiateNode(
   document: SceneNodeDocument,
   registry: ComponentSerializerRegistry,
   options: InstantiateSceneOptions,
   seenIds: Set<string>,
+  staged: {
+    nodes: Map<Node, SceneNodeDocument>;
+    indices?: Map<string, number>;
+  },
 ): Node {
   const node = createNode(document, options);
 
@@ -777,6 +834,13 @@ function instantiateNode(
   if (document.up) node.up.set(document.up.x, document.up.y, document.up.z);
   else if (node.hasCustomUp) node.up.set(0, 1, 0);
   if (document.layers !== undefined) node.layers = document.layers;
+  if (document.layerNames !== undefined) {
+    staged.indices ??= new Map(
+      layerNames().map((name, index) => [name, index]),
+    );
+    node.layers = stageLayerMask(document, staged.indices);
+    staged.nodes.set(node, document);
+  }
   if (node instanceof Group && document.groupRenderOrder !== undefined)
     node.groupRenderOrder = document.groupRenderOrder ?? undefined;
   if (document.clip !== undefined) node.clip = document.clip;
@@ -803,7 +867,9 @@ function instantiateNode(
   }
 
   for (const childDocument of document.children ?? []) {
-    node.add(instantiateNode(childDocument, registry, options, seenIds));
+    node.add(
+      instantiateNode(childDocument, registry, options, seenIds, staged),
+    );
   }
   if (document.type === LOD_NODE_TYPE && node instanceof LOD)
     restoreLevels(node, document.data);
@@ -830,8 +896,26 @@ export function instantiateSceneNodes(
   // One id set across every root: a document's ids are unique document-wide,
   // not per root (§79).
   const seenIds = new Set<string>();
+  const staged = { nodes: new Map<Node, SceneNodeDocument>() };
   for (const nodeDocument of document.nodes) {
-    roots.push(instantiateNode(nodeDocument, registry, options, seenIds));
+    roots.push(
+      instantiateNode(nodeDocument, registry, options, seenIds, staged),
+    );
+  }
+  if (staged.nodes.size) {
+    // User factories and components have all succeeded; preflight the union
+    // before defining any name so a capacity error cannot consume live bits.
+    const names = new Set(layerNames());
+    for (const doc of staged.nodes.values())
+      for (const name of doc.layerNames!) names.add(name);
+    if (names.size > LAYER_COUNT)
+      throw new FourError(
+        "INVALID_APPLICATION_STATE",
+        `Scene layer names exceed the ${LAYER_COUNT}-layer registry.`,
+      );
+    for (const name of names) defineLayer(name);
+    for (const [node, doc] of staged.nodes)
+      node.layers = ((doc.layers ?? 0) | layerMask(...doc.layerNames!)) >>> 0;
   }
   return roots;
 }
@@ -867,5 +951,5 @@ export function instantiateScene(
       { context: { roots: document.nodes.length } },
     );
   }
-  return instantiateNode(document.nodes[0], registry, options, new Set());
+  return instantiateSceneNodes(document, registry, options)[0];
 }
