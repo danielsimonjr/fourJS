@@ -207,30 +207,42 @@ async function remainderProbe(gpu: boolean) {
     },
     {
       name: "viewportSize",
-      native: (b: ShaderGraphBuilder) =>
-        b.vec4(b.viewportSize().divide(8), 0, 0, 1),
+      native: (b: ShaderGraphBuilder) => {
+        const metric = b.viewportSize().divide(8);
+        return b.vec4(metric.swizzle("x"), metric.swizzle("y"), 0, 1);
+      },
       ref: () => vec4(viewportSize.div(8), 0, 0, 1),
     },
     {
       name: "viewportCoordinate",
-      native: (b: ShaderGraphBuilder) =>
-        b.vec4(b.viewportCoordinate().divide(8), 0, 0, 1),
+      native: (b: ShaderGraphBuilder) => {
+        const metric = b.viewportCoordinate().divide(8);
+        return b.vec4(metric.swizzle("x"), metric.swizzle("y"), 0, 1);
+      },
       ref: () => vec4(viewportCoordinate.div(8), 0, 0, 1),
     },
     {
       name: "viewportUV",
-      native: (b: ShaderGraphBuilder) => b.vec4(b.viewportUV(), 0, 0, 1),
+      native: (b: ShaderGraphBuilder) => {
+        const metric = b.viewportUV();
+        return b.vec4(metric.swizzle("x"), metric.swizzle("y"), 0, 1);
+      },
       ref: () => vec4(viewportUV, 0, 0, 1),
     },
     {
       name: "screenUV",
-      native: (b: ShaderGraphBuilder) => b.vec4(b.screenUV(), 0, 0, 1),
+      native: (b: ShaderGraphBuilder) => {
+        const metric = b.screenUV();
+        return b.vec4(metric.swizzle("x"), metric.swizzle("y"), 0, 1);
+      },
       ref: () => vec4(screenUV, 0, 0, 1),
     },
     {
       name: "ScreenNode",
-      native: (b: ShaderGraphBuilder) =>
-        b.vec4(shaderScreenNode(b, SHADER_SCREEN_UV), 0, 0, 1),
+      native: (b: ShaderGraphBuilder) => {
+        const metric = shaderScreenNode(b, SHADER_SCREEN_UV);
+        return b.vec4(metric.swizzle("x"), metric.swizzle("y"), 0, 1);
+      },
       ref: () => vec4(new ScreenNode(ScreenNode.UV), 0, 0, 1),
     },
     {
