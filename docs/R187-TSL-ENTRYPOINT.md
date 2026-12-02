@@ -167,9 +167,9 @@ The seven CPU-comparable `nodes/utils` structural class bindings below were uncr
 
 `StorageArrayElementNode` was uncredited after #1392a. It does not overlap the 199 outside names through #1392a, so it raises outside-inventory credit to **200** and the documented lower bound to **726 of 819** (526 inventory + 200 outside). The three-way readback runs on WebGPU over a read-only `StorageBufferAttribute`. WebGL2 refuses that name — the fourJS backend skips the storage graph (§61) and r187's WebGL fallback interpolates the attribute instead of indexing it, so the WebGL2 project asserts that refusal rather than comparing pixels.
 
-| Group                                    | Newly counted bindings       | Evidence                                                                                                                                                         |
-| ---------------------------------------- | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| #1392b TSL storage element node class (1) | `StorageArrayElementNode`    | [Structural fixture](../tests/browser/fixtures/shader-structural-page.mjs) · [Structural package checks](../packages/materials/tests/shader-structural.test.mjs) |
+| Group                                     | Newly counted bindings    | Evidence                                                                                                                                                         |
+| ----------------------------------------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| #1392b TSL storage element node class (1) | `StorageArrayElementNode` | [Structural fixture](../tests/browser/fixtures/shader-structural-page.mjs) · [Structural package checks](../packages/materials/tests/shader-structural.test.mjs) |
 
 ## Named comparisons through #1393
 

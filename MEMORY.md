@@ -24,7 +24,6 @@ readable; never delete the pointer itself.
   attribute instead of indexing it, so the WebGL2 project asserts that refusal.
   Supersedes the 725-of-819, 718-of-819, 717-of-819 and 710-of-819 entries below.
 
-
 - 2026-12-02 — After merging #1435 (`80596acbc`, **718 of 819**) into #1392a, the
   documented `three/tsl` behavioral lower bound is **725 of 819**: **526**
   inventory names plus **199** outside names (192 through #1393 plus seven

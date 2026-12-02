@@ -180,7 +180,6 @@ it("types and validates the structural graph helpers", () => {
     shaderStorageElementNode(surface, "words", "mat3", 2, 1),
   ).toThrow(/numeric scalar or vector/);
 
-
   const composed = screenBuilder();
   composed.output.color = composed.vec4(
     shaderArrayElementNode(
