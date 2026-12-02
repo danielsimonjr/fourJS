@@ -39,12 +39,15 @@ export class ShaderRenderTexture {
         "The fixed shader texture size must contain positive integers.",
       );
     this.#size = options.size && [...options.size];
-    this.resolutionScale = options.resolutionScale ?? 1;
+    this.#resolutionScale = options.resolutionScale ?? 1;
     this.autoUpdate = options.autoUpdate ?? true;
     const [width, height] = this.#size ?? [1, 1];
+    // r187 `RTTNode` constructs `new RenderTarget(width ?? 1, height ?? 1)` and
+    // applies `resolutionScale` only in `setSize` (auto-resize or explicit
+    // `setResolutionScale`), not at construction time for a fixed size.
     this.target = new RenderTarget({
-      width: this.#extent(width),
-      height: this.#extent(height),
+      width: this.#size ? width : this.#extent(width),
+      height: this.#size ? height : this.#extent(height),
       depth: false,
       format: options.format ?? "rgba16float",
     });
@@ -60,6 +63,10 @@ export class ShaderRenderTexture {
       );
     if (scale !== this.#resolutionScale) {
       this.#resolutionScale = scale;
+      if (this.#size) {
+        const [width, height] = this.#size;
+        this.target.resize(this.#extent(width), this.#extent(height));
+      }
       this.invalidate();
     }
   }
@@ -97,12 +104,17 @@ export class ShaderRenderTexture {
         throw new Error(
           "Shader texture feedback requires a separate source target.",
         );
-      const [w, h] = this.#size ?? [source.width, source.height];
-      const width = this.#extent(w),
-        height = this.#extent(h);
       this.#dirty = true;
-      if (this.target.width !== width || this.target.height !== height)
-        this.target.resize(width, height);
+      // r187 `RTTNode.updateBefore` resizes only when `autoResize` is true
+      // (`width === null`). An explicit size stays at the constructed pixels
+      // until `setResolutionScale` / the `resolutionScale` setter. Do not
+      // restore `size` here — that would undo a scaled setter result.
+      if (!this.#size) {
+        const width = this.#extent(source.width);
+        const height = this.#extent(source.height);
+        if (this.target.width !== width || this.target.height !== height)
+          this.target.resize(width, height);
+      }
       renderer.renderEffect(pass);
       this.#dirty = false;
     }

@@ -13,7 +13,7 @@ of a transformed direction, so retain the fourJS transform contract.
 
 The remaining in-scope work is queued in [docs/plans/THREEJS-PARITY-PLAN.md](docs/plans/THREEJS-PARITY-PLAN.md)
 and tracked on [#1373](https://github.com/danielsimonjr/fourJS/issues/1373).
-TSL parity packets should keep `docs/parity-score.json` in sync via `node tools/check-parity-score.mjs --write` after crediting new bindings (ledger at **757 of 819** after #1380a, #1382a and #1395a; CI guard #1401). [#1414](https://github.com/danielsimonjr/fourJS/issues/1414)
+TSL parity packets should keep `docs/parity-score.json` in sync via `node tools/check-parity-score.mjs --write` after crediting new bindings (ledger at **760 of 819** after #1380a and #1394a; CI guard #1401). [#1414](https://github.com/danielsimonjr/fourJS/issues/1414)
 and [#1415](https://github.com/danielsimonjr/fourJS/issues/1415) stay out of the sprint.
 
 ### 2026-12-01 progress and remaining work
@@ -31,6 +31,7 @@ The six public NodeUtils helpers have direct comparisons for input types, hashin
 - [x] Compare the TSL pass scope and factory constructors with r187 (#1376, part 1). [Pass-node fixture](tests/browser/fixtures/shader-pass-node-page.mjs) · [Guide](docs/guides/shader-display-colors.md#scene-render-passes)
 - [x] Compare the TSL toon outline constructors with r187 (#1376, part 2). [Pass-node fixture](tests/browser/fixtures/shader-pass-node-page.mjs) · [Guide](docs/guides/shader-display-colors.md#scene-render-passes)
 - [x] Compare the TSL code-node exports with r187 (#1395a). [Code-node fixture](tests/browser/fixtures/shader-code-nodes-page.mjs) · [CPU oracle](tests/browser/fixtures/shader-code-nodes-expected.mjs) · [Package checks](packages/materials/tests/shader-code-nodes.test.mjs)
+- [x] Compare the TSL clock and RTT nodes with r187 (#1394a). [Time and RTT fixture](tests/browser/fixtures/shader-time-rtt-page.mjs) · [Package checks](packages/materials/tests/shader-time-rtt.test.ts)
 - [x] Compare the twelve BSDF GGX helpers for physical materials with r187 (#1381). [BSDF fixture](tests/browser/fixtures/shader-bsdf-ggx-page.mjs) · [CPU oracle](tests/browser/fixtures/shader-bsdf-ggx-expected.mjs) · [Guide](docs/guides/shader-display-colors.md#bsdf-helpers-for-physical-materials)
 - [x] Compare the r187 basic and VSM shadow filters with r187 (#1380a). [Shadow filter fixture](tests/browser/fixtures/shader-shadow-basic-page.mjs) · [Package checks](packages/materials/tests/shader-shadow-basic.test.ts) · [Guide](docs/guides/three-light-functions.md)
 - [x] Compare the three rectangular-area-light LTC helpers with r187 (#1382a). [LTC fixture](tests/browser/fixtures/shader-ltc-page.mjs) · [CPU oracle](tests/browser/fixtures/shader-ltc-expected.mjs) · [Guide](docs/guides/shader-display-colors.md#rectangular-area-light-ltc-helpers)

@@ -1,6 +1,6 @@
 # Three.js r187 public TSL inventory
 
-The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **757 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
+The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **760 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
 
 | Existing inventory                                             | All names | Names on `three/tsl` |
 | -------------------------------------------------------------- | --------: | -------------------: |
@@ -241,7 +241,7 @@ The four `nodes/display` pass scope and factory names below were credited in #13
 
 ## Named comparisons through #1380a
 
-The three r187 shadow-filter names below are credited in #1380a. They do not overlap the 228 outside names through #1382a, so they raise outside-inventory credit from **228** to **231** and the documented lower bound to **757 of 819** (526 inventory + 231 outside). Both renderers run with `reversedDepthBuffer` false before initialization. The planar `BasicShadowFilter` rows sample a rasterized `DepthTexture` whose every texel stores 0.75 under `LessEqualCompare`: the 0.25 reference returns exactly 1, the 0.75 reference returns 1 on the inclusive bound, and the 0.9 reference returns exactly 0 — the hardware `sampler2DShadow` predicate, which for nearest filtering equals the `step` fallback r187's `TextureNode` emits without compare support. `BasicPointShadowFilter` rasterizes distinct depths into the ±Y and ±Z cube faces (the ±X pair stays equal because r187's own WebGL and WebGPU builds disagree about which ±X face a +X direction reads). `VSMShadowFilter` reads colour moments textures whose mean and second moment differ so variance uses r187's second-moment-squared rule with a 1e-7 floor, not the textbook mean-squared-deviation formula; rows at or below the mean return exactly 1 with the Chebyshev branch skipped, spread rows exercise the remap clamps, and the off-mean rows return the remapped Chebyshev bound. Every row writes the result in red over 0.5 and 0.25 padding with alpha 1 against the clear colour 0.05, 0.1, 0.15, 1. Native helpers match the r187 readback exactly on WebGL2 and WebGPU. The array-texture `depthLayer` branch is package-test-only because the browser maps are 2D.
+The three r187 shadow-filter names below are credited in #1380a. They do not overlap the 231 outside names through #1394a, so they raise outside-inventory credit from **231** to **234** and the documented lower bound to **760 of 819** (526 inventory + 234 outside). Both renderers run with `reversedDepthBuffer` false before initialization. The planar `BasicShadowFilter` rows sample a rasterized `DepthTexture` whose every texel stores 0.75 under `LessEqualCompare`: the 0.25 reference returns exactly 1, the 0.75 reference returns 1 on the inclusive bound, and the 0.9 reference returns exactly 0 — the hardware `sampler2DShadow` predicate, which for nearest filtering equals the `step` fallback r187's `TextureNode` emits without compare support. `BasicPointShadowFilter` rasterizes distinct depths into the ±Y and ±Z cube faces (the ±X pair stays equal because r187's own WebGL and WebGPU builds disagree about which ±X face a +X direction reads). `VSMShadowFilter` reads colour moments textures whose mean and second moment differ so variance uses r187's second-moment-squared rule with a 1e-7 floor, not the textbook mean-squared-deviation formula; rows at or below the mean return exactly 1 with the Chebyshev branch skipped, spread rows exercise the remap clamps, and the off-mean rows return the remapped Chebyshev bound. Every row writes the result in red over 0.5 and 0.25 padding with alpha 1 against the clear colour 0.05, 0.1, 0.15, 1. Native helpers match the r187 readback exactly on WebGL2 and WebGPU. The array-texture `depthLayer` branch is package-test-only because the browser maps are 2D.
 
 | Group                                   | Newly counted bindings                                           | Evidence                                                                                                                                                                  |
 | --------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -254,6 +254,41 @@ The three `nodes/functions` rectangular-area-light helpers below were credited i
 | Group                  | Newly counted bindings                          | Evidence                                                                                                                                                                                                |
 | ---------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | #1382a LTC helpers (3) | `LTC_Uv`, `LTC_Evaluate`, `LTC_Evaluate_Volume` | [LTC fixture](../tests/browser/fixtures/shader-ltc-page.mjs) · [CPU oracle](../tests/browser/fixtures/shader-ltc-expected.mjs) · [Package graph checks](../packages/materials/tests/shader-ltc.test.ts) |
+
+## Named comparisons through #1394a
+
+The three `nodes/utils` time and render-to-texture names below were uncredited.
+They do not overlap the 228 outside names through #1382a, so outside-inventory
+credit is **231** and the documented lower bound is **757 of 819** (526
+inventory + 231 outside). `time` and the `rtt` / `reflector` /
+`convertToTexture` factories already have inventory or earlier credit and are
+not counted again; `ReflectorNode` stays with #1394b. Each clock row renders a
+vec4(value, 0.5, 0.25, 1) color once per measured frame into an `rgba16float`
+target on WebGL2 and WebGPU, compared with the pinned three.js `0.187.0` node
+and with an independent CPU value from
+`tests/browser/fixtures/shader-time-rtt-expected.mjs`. The scripted clock
+advances 250 ms per `performance.now` read and each engine reads its own
+script, so a live clock cannot satisfy the rows; with initialization only, no
+`compile`, and two render calls, the CPU frame ids are 1 then 2 and the CPU
+deltas are 0.25 and 0.25 seconds. r187's node frame advances inside its
+animation loop, so the probe owns the loop's scheduling the way the MaterialX
+clock fixture does: the loop's `requestAnimationFrame` context is replaced by a
+manual step, the first reference render starts the loop, and each later
+measured frame ticks it once before the reference render. The fourJS side
+couples the r187 clock semantics to the render loop through the new
+`ShaderFrameClock` (the `shaderDeltaTime` / `shaderFrameId` uniforms refreshed
+in the material's draw hook), and the RTT rows render a node into an internal
+half-float target through the native `ShaderRenderTexture` and read the
+rendered texture back: a constant fill, two sizes sampled at the fixed texel
+(0.75, 0.25) so swapped width and height cannot match both, and an
+autoUpdate:false row keeping its first color after the source value changes,
+with a default-autoUpdate twin showing the changed color. The clock rows render
+a vec4(value, 0.5, 0.25, 1) color — the clock value in the red channel with
+fixed padding — so every row is off the clear color on both engines.
+
+| Group                         | Newly counted bindings            | Evidence                                                                                                                                           |
+| ----------------------------- | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| #1394a TSL clocks and RTT (3) | `deltaTime`, `frameId`, `RTTNode` | [Time and RTT fixture](../tests/browser/fixtures/shader-time-rtt-page.mjs) · [Package checks](../packages/materials/tests/shader-time-rtt.test.ts) |
 
 ## Reproduce
 
