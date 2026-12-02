@@ -389,8 +389,7 @@ export function shaderConvert(
     const op = floatToIntegerPack(from);
     if (op) return builder.packed(op, node);
   }
-  if (from === "vec4" && (target === "vec3" || target === "color"))
-    return node.swizzle("xyz");
+  if (from === "vec4" && target === "vec3") return node.swizzle("xyz");
   const width = SHADER_VALUE_COMPONENTS[from];
   if (width === SHADER_VALUE_COMPONENTS[target])
     return builder.bitcast(node, target);
