@@ -10,6 +10,16 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-02 — The documented `three/tsl` behavioral lower bound is **710 of 819** after #1379
+  and #1391: **526** inventory names plus **184** outside names. The seventeen
+  control-flow and authoring names do not overlap the 167 outside names through
+  #1379 (693 + 17 = 710). Supersedes the 693-of-819 and 704-of-819 entries below.
+
+- 2026-12-02 — The documented `three/tsl` behavioral lower bound is **693 of 819** after #1379:
+  **526** inventory names plus **167** outside names. The six screen and render-output
+  names do not overlap the 161 outside names through #1377. Supersedes the 687-of-819
+  entry below.
+
 - 2026-12-02 — `checkCurrentProseBound` compares `docs/parity-score.json` to
   the first `documented lower bound is **N of 819**` in
   `docs/R187-TSL-ENTRYPOINT.md` and the first `**N of 819 public TSL bindings**`
@@ -32,9 +42,13 @@ readable; never delete the pointer itself.
   accepts uv. The #1375 readback calls that export directly and compares the
   default LOD. Explicit level-one coverage is `viewportMipTexture` only.
 
+- 2026-12-02 — The documented `three/tsl` behavioral lower bound is **704 of 819** after #1375,
+  #1377, #1390 and #1391: **526** inventory names plus **178** outside names. #1391 adds
+  seventeen control-flow and authoring exports on top of #1377. Supersedes the 687-of-819 and
+  696-of-819 entries below.
+
 - 2026-12-02 — The documented `three/tsl` behavioral lower bound is **679 of 819** after #1375
-  and #1390: **526** inventory names plus **153** outside names. #1375 adds eight viewport
-  texture bindings without overlapping #1374 depth conversions. Supersedes the 671-of-819 entry
+  and #1390: **526** inventory names plus **153** outside names. Supersedes the 671-of-819 entry
   below.
 
 - 2026-12-02 — The documented `three/tsl` behavioral lower bound is **671 of 819** after #1390
@@ -43,6 +57,17 @@ readable; never delete the pointer itself.
   the constructor fixture are affinely mapped into (0, 1) before the unorm write, and each
   GPU row also checks an independent CPU color. Supersedes the 647-of-819 figure below.
 
+- 2026-12-02 — The documented `three/tsl` behavioral lower bound is **710 of 819** after #1379
+  and #1391: **526** inventory names plus **184** outside names. #1391 adds seventeen
+  control-flow and authoring exports on top of the 167 outside names through #1379
+  (693 + 17 = 710). Supersedes the 704-of-819 and 693-of-819 entries below.
+- 2026-12-02 — The documented `three/tsl` behavioral lower bound is **688 of 819** after #1391
+  on a branch without #1375 merged: **526** inventory names plus **162** outside names.
+  Superseded by the 710-of-819 entry above.
+- 2026-12-02 — The documented `three/tsl` behavioral lower bound is **677 of 819** after #1379:
+  **526** inventory names plus **151** outside names. #1379 added six `ScreenNode` /
+  `RenderOutputNode` display exports with dual-backend readbacks in
+  `screen-coordinate-page.ts`. Supersedes the 671-of-819 figure from #1390.
 - 2026-12-02 — The documented `three/tsl` behavioral lower bound is **647 of 819** after #1374,
   #1378 and #1396: **526** inventory names plus **121** outside names. Main's 108 outside names
   and this branch's 13 viewport-depth names do not overlap. Supersedes the 634-of-819 figure

@@ -288,3 +288,7 @@ export const SIZE_BUDGETS_DOC = "tools/size-budgets.mjs";
 // 58.85/59.20/67.65/57.21. Four limits retain 0.15–0.30 kB of headroom.
 // After scene animation bindings (#379), first 3D measures 59.04 kB with
 // the same emitter; its 59.2 kB ceiling retains 0.16 kB of headroom.
+
+// #1379 screen remainder parity (#1424): `screenDPR` and viewport helpers in
+// `@fourjs/materials` plus the WebGL screen-block DPR uniform add 12 B gzip to
+// ui-demo (69.09 → 69.11 kB measured). Limit 69.1 → 69.12 kB keeps 10 B margin.

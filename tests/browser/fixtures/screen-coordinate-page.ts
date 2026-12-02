@@ -1,5 +1,5 @@
-import { ShaderGraphBuilder } from "@fourjs/materials";
-import { RenderTarget } from "@fourjs/render";
+import { ShaderGraphBuilder, shaderScreenNode } from "@fourjs/materials";
+import { RenderTarget, shaderRenderOutput } from "@fourjs/render";
 import {
   WebglRenderer,
   registerNodeMaterialPipeline,
@@ -23,9 +23,16 @@ import {
   vec3,
   screenCoordinate,
   screenSize,
+  screenDPR,
+  screenUV,
   viewport,
+  viewportCoordinate,
+  viewportSize,
+  viewportUV,
   vec4,
 } from "three/tsl";
+import RenderOutputNode from "three/src/nodes/display/RenderOutputNode.js";
+import ScreenNode from "three/src/nodes/display/ScreenNode.js";
 
 async function probe(gpu: boolean, readViewport = false, switchCases = false) {
   registerNodeMaterialPipeline();
@@ -167,10 +174,227 @@ async function probe(gpu: boolean, readViewport = false, switchCases = false) {
     await ref.dispose();
   }
 }
+
+async function remainderProbe(gpu: boolean) {
+  registerNodeMaterialPipeline();
+  registerWebgpuNodeMaterialPipeline();
+  const native = gpu ? new WebgpuRenderer() : new WebglRenderer();
+  await native.initialize({ canvas: document.createElement("canvas") });
+  const ref = new T.WebGPURenderer({
+    canvas: document.createElement("canvas"),
+    forceWebGL: !gpu,
+  });
+  await ref.init();
+  const source = new RenderTarget({ width: 2, height: 2 });
+  const blank = new Scene(),
+    view = createFullscreenViewport(new OrthographicCamera());
+  native.render(blank, [view], undefined, source);
+  ref.outputColorSpace = T.LinearSRGBColorSpace;
+  const rows = [];
+  const cases = [
+    {
+      name: "screenDPR",
+      native: (b: ShaderGraphBuilder) => {
+        const scale = b.screenDPR().divide(3);
+        const uv = b.viewportUV();
+        return b.vec4(scale, uv.swizzle("x"), uv.swizzle("y"), 1);
+      },
+      ref: () => vec4(screenDPR.div(3), viewportUV.x, viewportUV.y, 1),
+    },
+    {
+      name: "viewportSize",
+      native: (b: ShaderGraphBuilder) => {
+        const metric = b.viewportSize().divide(8);
+        return b.vec4(
+          metric.swizzle("x"),
+          metric.swizzle("y"),
+          b.viewportUV().swizzle("x"),
+          1,
+        );
+      },
+      ref: () => {
+        const m = viewportSize.div(8);
+        return vec4(m.x, m.y, viewportUV.x, 1);
+      },
+    },
+    {
+      name: "viewportCoordinate",
+      native: (b: ShaderGraphBuilder) => {
+        const metric = b.viewportCoordinate().divide(8);
+        return b.vec4(metric.swizzle("x"), metric.swizzle("y"), 0, 1);
+      },
+      ref: () => {
+        const m = viewportCoordinate.div(8);
+        return vec4(m.x, m.y, 0, 1);
+      },
+    },
+    {
+      name: "viewportUV",
+      native: (b: ShaderGraphBuilder) => {
+        const metric = b.viewportUV();
+        return b.vec4(metric.swizzle("x"), metric.swizzle("y"), 0, 1);
+      },
+      ref: () => vec4(viewportUV.x, viewportUV.y, 0, 1),
+    },
+    {
+      name: "screenUV",
+      native: (b: ShaderGraphBuilder) => {
+        const metric = b.screenUV();
+        return b.vec4(metric.swizzle("x"), metric.swizzle("y"), 0, 1);
+      },
+      ref: () => vec4(screenUV.x, screenUV.y, 0, 1),
+    },
+    {
+      name: "ScreenNode",
+      native: (b: ShaderGraphBuilder) => {
+        const metric = shaderScreenNode(b, "size").divide(8);
+        return b.vec4(
+          metric.swizzle("x"),
+          metric.swizzle("y"),
+          b.viewportUV().swizzle("y"),
+          1,
+        );
+      },
+      ref: () => {
+        const m = new ScreenNode(ScreenNode.SIZE).div(8);
+        return vec4(m.x, m.y, viewportUV.y, 1);
+      },
+    },
+    {
+      name: "RenderOutputNode",
+      native: (b: ShaderGraphBuilder) => {
+        const mapped = shaderRenderOutput(b, b.vec4(0.75, 0.2, 0.1, 1), {
+          toneMapping: "reinhard",
+          outputColorSpace: "srgb",
+          premultipliedAlpha: false,
+        });
+        const uv = b.viewportUV();
+        return b.vec4(
+          mapped.swizzle("x").multiply(uv.swizzle("x")),
+          mapped.swizzle("y").multiply(uv.swizzle("y")),
+          mapped.swizzle("z"),
+          mapped.swizzle("w"),
+        );
+      },
+      ref: () => {
+        const output = new RenderOutputNode(
+          vec4(0.75, 0.2, 0.1, 1),
+          T.ReinhardToneMapping,
+          T.SRGBColorSpace,
+        );
+        output.premultipliedAlpha = false;
+        return vec4(
+          output.x.mul(viewportUV.x),
+          output.y.mul(viewportUV.y),
+          output.z,
+          output.w,
+        );
+      },
+    },
+  ] as const;
+  const passes = [
+    {
+      dpr: 1,
+      w: 4,
+      h: 4,
+      rect: { x: 1, y: 1, width: 2, height: 2 },
+    },
+    {
+      dpr: 2,
+      w: 6,
+      h: 4,
+      rect: { x: 1, y: 1, width: 3, height: 2 },
+    },
+  ] as const;
+  const scene = new T.Scene();
+  const cam = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
+  cam.position.z = 2;
+  const quad = new T.PlaneGeometry(2, 2);
+  try {
+    for (const pass of passes) {
+      native.resize(8, 8, pass.dpr);
+      ref.setPixelRatio(pass.dpr);
+      const { w, h, rect } = pass;
+      for (const row of cases) {
+        // r187 RenderOutputNode stays off the clear color at pixel ratio 1.
+        // After setPixelRatio(2) that class writes black on this renderer while
+        // the screen-metric rows still match, so the class comparison stays at 1.
+        if (row.name === "RenderOutputNode" && pass.dpr !== 1) continue;
+        const b = new ShaderGraphBuilder("screen");
+        b.output.color = row.native(b);
+        const graph = b.graph();
+        const mat = new T.MeshBasicNodeMaterial();
+        mat.fragmentNode = row.ref();
+        const mesh = new T.Mesh(quad, mat);
+        scene.remove(...scene.children);
+        scene.add(mesh);
+        const target = new RenderTarget({ width: w, height: h });
+        const rt = new T.RenderTarget(w, h);
+        rt.texture.colorSpace = T.NoColorSpace;
+        try {
+          rt.viewport.set(rect.x, rect.y, rect.width, rect.height);
+          ref.setRenderTarget(rt);
+          ref.render(scene, cam);
+          const refRaw = await ref.readRenderTargetPixelsAsync(rt, 0, 0, w, h);
+          const expected: number[] = [];
+          for (let y = 0; y < h; y++) {
+            const rowY = gpu ? h - 1 - y : y;
+            expected.push(...refRaw.slice(rowY * w * 4, (rowY + 1) * w * 4));
+          }
+          native.render(
+            blank,
+            [{ ...view, clearColor: [0, 0, 0, 1] }],
+            undefined,
+            target,
+          );
+          native.renderEffect({
+            kind: "effect",
+            source: source.colorTexture,
+            target,
+            rect,
+            effect: { kind: "graph", graph },
+          });
+          ref.setRenderTarget(null);
+          const full = [...new Uint8Array(await native.readPixels(target))];
+          const pick = (buffer: number[]) => {
+            const crop: number[] = [];
+            for (let y = rect.y; y < rect.y + rect.height; y++)
+              for (let x = rect.x; x < rect.x + rect.width; x++) {
+                const i = 4 * (y * w + x);
+                crop.push(...buffer.slice(i, i + 4));
+              }
+            return crop;
+          };
+          rows.push({
+            name: row.name,
+            dpr: pass.dpr,
+            cropWidth: rect.width,
+            cropHeight: rect.height,
+            actual: pick(full),
+            expected: pick(expected),
+          });
+        } finally {
+          target.dispose();
+          rt.dispose();
+          mat.dispose();
+        }
+      }
+    }
+    return rows;
+  } finally {
+    source.dispose();
+    native.dispose();
+    quad.dispose();
+    await ref.dispose();
+  }
+}
+
 declare global {
   interface Window {
     screenCoordinateProbe: typeof probe;
+    screenRemainderProbe: typeof remainderProbe;
   }
 }
 window.screenCoordinateProbe = probe;
+window.screenRemainderProbe = remainderProbe;
 document.body.dataset.screenCoordinate = "ready";

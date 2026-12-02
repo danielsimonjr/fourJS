@@ -191,6 +191,7 @@ export interface WgpuNodeMaterialPipelines {
     destinationHeight?: number,
     destinationWidth?: number,
     pass?: EffectRenderPass,
+    pixelRatio?: number,
   ): void;
 
   /** Distinct WGSL node modules compiled so far — the lazy-compile observable. */

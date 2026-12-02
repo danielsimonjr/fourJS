@@ -2322,6 +2322,47 @@ export function registerCubeBackgroundTest(): void {
         ).toBe(3);
       }
   });
+  test("screen remainder metrics and render output match r187 TSL", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "screen-coordinate-page.ts",
+      "[data-screen-coordinate='ready']",
+    );
+    const rows = await page.evaluate(
+      (gpu) => window.screenRemainderProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    const signatures = new Set<string>();
+    for (const { name, dpr, cropWidth, cropHeight, actual, expected } of rows) {
+      const label = `${name} dpr ${dpr}`;
+      expect(actual, label).toEqual(expected);
+      expect(actual.length, label).toBe(cropWidth * cropHeight * 4);
+      const colors = new Set<string>();
+      for (let i = 0; i < actual.length; i += 4) {
+        const pixel = actual.slice(i, i + 3);
+        const reference = expected.slice(i, i + 3);
+        expect(pixel, label).not.toEqual([0, 0, 0]);
+        expect(reference, label).not.toEqual([0, 0, 0]);
+        colors.add(pixel.join(","));
+      }
+      expect(colors.size, label).toBeGreaterThan(1);
+      signatures.add(`${label}:${actual.join(",")}`);
+    }
+    expect(signatures.size).toBe(rows.length);
+    const byName = (name: string) => rows.filter((row) => row.name === name);
+    const dprRows = byName("screenDPR");
+    expect(dprRows.map((row) => row.actual[0])).toEqual([85, 170]);
+    const sizeRows = byName("viewportSize");
+    expect(sizeRows[0].actual.slice(0, 2)).toEqual([64, 64]);
+    expect(sizeRows[1].actual.slice(0, 2)).toEqual([96, 64]);
+    expect(sizeRows[0].actual).not.toEqual(sizeRows[1].actual);
+    const frameRows = byName("ScreenNode");
+    expect(frameRows[0].actual.slice(0, 2)).toEqual([128, 128]);
+    expect(frameRows[1].actual.slice(0, 2)).toEqual([191, 128]);
+    expect(frameRows[0].actual).not.toEqual(frameRows[1].actual);
+  });
   test("screen pixel centers and target sizes match r187 for unequal source and destination extents", async ({
     page,
   }, info) => {

@@ -746,6 +746,10 @@ export {
   updateShaderToneMappingExposure,
   type ShaderToneMappingOperator,
 } from "./shader-tone-mapping.js";
+export {
+  shaderRenderOutput,
+  type ShaderRenderOutputOptions,
+} from "./shader-render-output.js";
 export { filmicToneShader } from "./filmic-tone-shader.js";
 
 export { ExternalTexture } from "./external-texture.js";

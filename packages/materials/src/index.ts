@@ -231,6 +231,36 @@ export {
   shaderVec3,
   shaderVec4,
 } from "./shader-constructors.js";
+export {
+  ShaderIfBuilder,
+  ShaderTslStack,
+  ShaderTslSwitchBuilder,
+  shaderAddMethodChaining,
+  shaderAddNodeElement,
+  shaderAddNodeElementLog,
+  shaderFn,
+  shaderGetConstNodeType,
+  shaderGetCurrentStack,
+  shaderIf,
+  shaderIfElseColor,
+  shaderNodeArray,
+  shaderNodeImmutable,
+  shaderNodeObject,
+  shaderNodeObjectAssignable,
+  shaderNodeObjects,
+  shaderNodeProxy,
+  shaderNodeProxyAssignable,
+  shaderNodeProxyConstructor,
+  shaderSetCurrentStack,
+  shaderShaderNode,
+  shaderStack,
+  shaderSwitch,
+} from "./shader-tsl-authoring.js";
+export type {
+  ShaderNodeProxyFactory,
+  ShaderNodeProxySettings,
+  ShaderTslAuthoringNode,
+} from "./shader-tsl-authoring.js";
 export type {
   ShaderFunctionDefinition,
   ShaderFunctionInput,
@@ -380,6 +410,7 @@ export {
   shaderSinc,
 } from "./shader-curves.js";
 
+export { shaderScreenNode, type ShaderScreenScope } from "./shader-screen.js";
 export {
   shaderScreenPositionFromClip,
   shaderScreenPosition,
