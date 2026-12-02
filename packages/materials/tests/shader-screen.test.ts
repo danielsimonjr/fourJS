@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ShaderGraphBuilder } from "../src/node-material-builder.js";
 import {
   SHADER_SCREEN_COORDINATE,
+  SHADER_SCREEN_SIZE,
   SHADER_SCREEN_UV,
   SHADER_SCREEN_VIEWPORT,
   shaderScreenNode,
@@ -12,6 +13,7 @@ describe("shaderScreenNode", () => {
   it("maps r187 ScreenNode scopes to native screen builtins", () => {
     for (const scope of [
       SHADER_SCREEN_COORDINATE,
+      SHADER_SCREEN_SIZE,
       SHADER_SCREEN_VIEWPORT,
       SHADER_SCREEN_UV,
     ] as const) {

@@ -10,6 +10,11 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-02 — The documented `three/tsl` behavioral lower bound is **693 of 819** after #1379:
+  **526** inventory names plus **167** outside names. The six screen and render-output
+  names do not overlap the 161 outside names through #1377. Supersedes the 687-of-819
+  entry below.
+
 - 2026-12-02 — The documented `three/tsl` behavioral lower bound is **687 of 819** after #1377:
   **526** inventory names plus **161** outside names. The eight bump, normal, and
   front-facing names do not overlap the 153 outside names through #1375. Supersedes the

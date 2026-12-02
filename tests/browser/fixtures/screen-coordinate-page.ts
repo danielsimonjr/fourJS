@@ -17,7 +17,6 @@ import * as T from "three/webgpu";
 import {
   Fn,
   float,
-  renderOutput,
   Switch,
   uniform,
   uv,
@@ -32,6 +31,7 @@ import {
   viewportUV,
   vec4,
 } from "three/tsl";
+import RenderOutputNode from "three/src/nodes/display/RenderOutputNode.js";
 import ScreenNode from "three/src/nodes/display/ScreenNode.js";
 
 async function probe(gpu: boolean, readViewport = false, switchCases = false) {
@@ -197,19 +197,27 @@ async function remainderProbe(gpu: boolean) {
   const cases = [
     {
       name: "screenDPR",
-      native: (b: ShaderGraphBuilder) =>
-        b.vec4(b.screenDPR().divide(3), 0, 0, 1),
-      ref: () => vec4(screenDPR.div(3), 0, 0, 1),
+      native: (b: ShaderGraphBuilder) => {
+        const scale = b.screenDPR().divide(3);
+        const uv = b.viewportUV();
+        return b.vec4(scale, uv.swizzle("x"), uv.swizzle("y"), 1);
+      },
+      ref: () => vec4(screenDPR.div(3), viewportUV.x, viewportUV.y, 1),
     },
     {
       name: "viewportSize",
       native: (b: ShaderGraphBuilder) => {
         const metric = b.viewportSize().divide(8);
-        return b.vec4(metric.swizzle("x"), metric.swizzle("y"), 0, 1);
+        return b.vec4(
+          metric.swizzle("x"),
+          metric.swizzle("y"),
+          b.viewportUV().swizzle("x"),
+          1,
+        );
       },
       ref: () => {
         const m = viewportSize.div(8);
-        return vec4(m.x, m.y, 0, 1);
+        return vec4(m.x, m.y, viewportUV.x, 1);
       },
     },
     {
@@ -242,30 +250,48 @@ async function remainderProbe(gpu: boolean) {
     {
       name: "ScreenNode",
       native: (b: ShaderGraphBuilder) => {
-        const metric = shaderScreenNode(b, "uv");
-        return b.vec4(metric.swizzle("x"), metric.swizzle("y"), 0, 1);
+        const metric = shaderScreenNode(b, "size").divide(8);
+        return b.vec4(
+          metric.swizzle("x"),
+          metric.swizzle("y"),
+          b.viewportUV().swizzle("y"),
+          1,
+        );
       },
       ref: () => {
-        const m = new ScreenNode(ScreenNode.UV);
-        return vec4(m.x, m.y, 0, 1);
+        const m = new ScreenNode(ScreenNode.SIZE).div(8);
+        return vec4(m.x, m.y, viewportUV.y, 1);
       },
     },
     {
       name: "RenderOutputNode",
-      native: (b: ShaderGraphBuilder) =>
-        shaderRenderOutput(b, b.vec4(0.75, 0.2, 0.1, 1), {
+      native: (b: ShaderGraphBuilder) => {
+        const mapped = shaderRenderOutput(b, b.vec4(0.75, 0.2, 0.1, 1), {
           toneMapping: "reinhard",
           outputColorSpace: "srgb",
           premultipliedAlpha: false,
-        }),
+        });
+        const uv = b.viewportUV();
+        return b.vec4(
+          mapped.swizzle("x").multiply(uv.swizzle("x")),
+          mapped.swizzle("y").multiply(uv.swizzle("y")),
+          mapped.swizzle("z"),
+          mapped.swizzle("w"),
+        );
+      },
       ref: () => {
-        const output = renderOutput(
+        const output = new RenderOutputNode(
           vec4(0.75, 0.2, 0.1, 1),
           T.ReinhardToneMapping,
           T.SRGBColorSpace,
         );
         output.premultipliedAlpha = false;
-        return output;
+        return vec4(
+          output.x.mul(viewportUV.x),
+          output.y.mul(viewportUV.y),
+          output.z,
+          output.w,
+        );
       },
     },
   ] as const;

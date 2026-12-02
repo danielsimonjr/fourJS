@@ -2334,11 +2334,22 @@ export function registerCubeBackgroundTest(): void {
       (gpu) => window.screenRemainderProbe(gpu),
       info.project.name === "webgpu",
     );
-    const rgb = (values: number[]) =>
-      values.filter((_, index) => index % 4 !== 3);
-    for (const { actual, expected } of rows)
-      expect(rgb(actual)).toEqual(rgb(expected));
-    expect(new Set(rows.map((row) => row.name)).size).toBe(rows.length);
+    const signatures = new Set<string>();
+    for (const { name, actual, expected } of rows) {
+      expect(actual, name).toEqual(expected);
+      expect(actual.length, name).toBe(16);
+      const colors = new Set<string>();
+      for (let i = 0; i < actual.length; i += 4) {
+        const pixel = actual.slice(i, i + 3);
+        const reference = expected.slice(i, i + 3);
+        expect(pixel, name).not.toEqual([0, 0, 0]);
+        expect(reference, name).not.toEqual([0, 0, 0]);
+        colors.add(pixel.join(","));
+      }
+      expect(colors.size, name).toBeGreaterThan(1);
+      signatures.add(actual.join(","));
+    }
+    expect(signatures.size).toBe(rows.length);
   });
   test("screen pixel centers and target sizes match r187 for unequal source and destination extents", async ({
     page,

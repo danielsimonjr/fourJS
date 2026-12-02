@@ -139,13 +139,13 @@ The 24 `nodes/tsl` constructor and conversion names below were uncredited. They 
 
 ## Named comparisons through #1379
 
-The six remaining `ScreenNode` / `RenderOutputNode` exports below were referenced in fixtures but lacked per-binding behavioral credit until #1379. They do not overlap outside names credited through #1390 or earlier packets.
+The six remaining `ScreenNode` / `RenderOutputNode` exports below were referenced in fixtures but lacked per-binding behavioral credit until #1379. They do not overlap the 161 outside names through #1377, so outside-inventory credit is **167** and the documented lower bound is **693 of 819** (526 + 167).
 
 | Group                           | Newly counted bindings                                                                            | Evidence                                                                                                                                                                                                                       |
 | ------------------------------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | #1379 display screen/output (6) | `ScreenNode`, `screenDPR`, `viewportCoordinate`, `viewportSize`, `viewportUV`, `RenderOutputNode` | [Screen remainder fixture](../tests/browser/fixtures/screen-coordinate-page.ts) · [Screen helpers](../packages/materials/tests/shader-screen.test.ts) · [Render output](../packages/render/tests/shader-render-output.test.ts) |
 
-The documented lower bound is **677 of 819** (526 inventory + 151 outside; six names above).
+Each of the six rows is a full RGBA readback on WebGL2 and WebGPU against pinned three.js `0.187.0`. The crop varies across the viewport and stays off the clear color on both fourJS and r187. `ScreenNode` is constructed at the size scope. `RenderOutputNode` is constructed directly (the `renderOutput` factory stays on its earlier grading credit).
 
 ## Reproduce
 
