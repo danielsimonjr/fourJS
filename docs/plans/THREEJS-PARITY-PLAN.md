@@ -12,7 +12,9 @@
 `three/tsl` bindings (819 tracked names; `docs/parity-score.json` on `main` at
 `60f69970c` is **742/819** = 526 inventory + 216 outside) plus the
 documentation and capability gaps in `TODO.md`, `docs/R187-*.md`, and
-`docs/COMPATIBILITY.md`. #1433 (#1376) is not in that 742.
+`docs/COMPATIBILITY.md`. #1433 still holds `ToonOutlinePassNode` and
+`toonOutlinePass`; those two names are not in the 742. `PassNode`, `pass`,
+`passTexture`, and `depthPass` already are.
 
 **Architecture:** Native fourJS APIs stay the application surface. r187 TSL names
 are compared through dual-backend Chromium readbacks (WebGL2 and WebGPU,
@@ -71,16 +73,16 @@ the inventory JSON counts in the PR).
 
 **Exclusive fixtures (one concurrent PR may edit):**
 
-| File                                                           | Owner in this sprint                      |
-| -------------------------------------------------------------- | ----------------------------------------- |
-| `tests/browser/fixtures/shader-display-colors-page.mjs`        | Frozen after #1371. No concurrent edits.  |
-| `tests/browser/fixtures/shader-mat2-page.ts`                   | **#1378 only.**                           |
+| File                                                           | Owner in this sprint                                         |
+| -------------------------------------------------------------- | ------------------------------------------------------------ |
+| `tests/browser/fixtures/shader-display-colors-page.mjs`        | Frozen after #1371. No concurrent edits.                     |
+| `tests/browser/fixtures/shader-mat2-page.ts`                   | **#1378 only.**                                              |
 | `tests/browser/fixtures/shader-code-portion-page.mjs`          | Frozen. Unorm `glsl` / `wgsl` probe. #1395 does not edit it. |
-| `tests/browser/fixtures/texture-upload-check.ts`               | Frozen. Do not append new TSL cases.      |
-| `tests/browser/fixtures/cube-background-check.ts`              | Frozen.                                   |
-| `packages/materials/src/node-material-builder.ts`              | **#1391 only** among concurrent builders. |
-| `.github/workflows/ci-work.yml`, `tools/ci/parity-ledgers.mjs` | **#1401 only.**                           |
-| `tools/transpile-glsl.mjs`                                     | **#1385 only.**                           |
+| `tests/browser/fixtures/texture-upload-check.ts`               | Frozen. Do not append new TSL cases.                         |
+| `tests/browser/fixtures/cube-background-check.ts`              | Frozen.                                                      |
+| `packages/materials/src/node-material-builder.ts`              | **#1391 only** among concurrent builders.                    |
+| `.github/workflows/ci-work.yml`, `tools/ci/parity-ledgers.mjs` | **#1401 only.**                                              |
+| `tools/transpile-glsl.mjs`                                     | **#1385 only.**                                              |
 
 Every other TSL issue **creates a new fixture**
 `tests/browser/fixtures/shader-<topic>-page.mjs` and a **new** Playwright spec
@@ -133,7 +135,8 @@ At most four concurrent builders after the serial ledger gate. A flight does
 not start until the previous flight’s PRs are on `main`. Adjustments versus
 the suggested grouping: **#1390 does not edit `shader-mat2-page.ts`** (that
 file is #1378’s); **#1380, #1398, #1403, #1407, #1408, #1409, #1410, #1411,
-#1413** are split; **#1380a then #1380b** (shared `lights.ts`); **#1398a then
+#1413** are split; **#1380a and #1380c from `main`, then #1380b** (shared
+`lights.ts`; wait until both filter PRs are on `main`); **#1398a then
 #1399** (shared PMREM helpers); **#1403a then #1403b**; **#1383 then #1402**
 and **#1408** (shared Three JSON writer and loader guide); **#1387 then
 #1388** on shadow passes; **#1410 then #1411** on `packages/text`.
@@ -186,30 +189,30 @@ the filter packets. #1399 does not run beside #1398a.
 
 **Flight 3a** (first four; all from `main`)
 
-| Slot | Issue  | Size | Depends on | Exclusive / primary files |
-| ---- | ------ | ---- | ---------- | ------------------------- |
-| A    | #1394a | S    | Wave 2     | `shader-time-rtt-page.mjs`. Clocks and `RTTNode`. Not the reflector. |
-| B    | #1395a | M    | Wave 2     | new `shader-code-nodes-page.mjs`. Do not edit `shader-code-portion-page.mjs`. |
-| C    | #1380a | M    | Wave 2     | `shader-shadow-basic-page.mjs`. Basic and VSM filters. Not `variance-shadows.ts`. |
-| D    | #1382a | M    | Wave 2     | `shader-ltc-page.mjs`. LTC only. |
+| Slot | Issue  | Size | Depends on | Exclusive / primary files                                                                                                      |
+| ---- | ------ | ---- | ---------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| A    | #1394a | S    | Wave 2     | `shader-time-rtt-page.mjs`. Clocks and `RTTNode`. Not the reflector.                                                           |
+| B    | #1395a | M    | Wave 2     | new `shader-code-nodes.ts` + `shader-code-nodes-page.mjs`. Do not edit `shader-function.ts` or `shader-code-portion-page.mjs`. |
+| C    | #1380a | M    | Wave 2     | `shader-shadow-basic-page.mjs`. Basic and VSM filters. Not `variance-shadows.ts`.                                              |
+| D    | #1382a | M    | Wave 2     | `shader-ltc-page.mjs`. LTC only.                                                                                               |
 
 **Flight 3a-2** (also from `main`; no file overlap with 3a)
 
-| Slot | Issue  | Size | Depends on | Exclusive / primary files |
-| ---- | ------ | ---- | ---------- | ------------------------- |
-| A    | #1394b | M    | Wave 2     | `shader-reflector-page.mjs`. `ReflectorNode` only. |
-| B    | #1395b | S    | Wave 2     | host-only `js` package test. No GPU fixture. |
-| C    | #1380c | M    | Wave 2     | `shader-shadow-pcf-page.mjs`. PCF and point disk filters. |
-| D    | #1382b | M    | Wave 2     | `shader-eon-sh-page.mjs`. EON, `EnvironmentBRDF`, `getShIrradianceAt`. |
+| Slot | Issue  | Size | Depends on | Exclusive / primary files                                                           |
+| ---- | ------ | ---- | ---------- | ----------------------------------------------------------------------------------- |
+| A    | #1394b | M    | Wave 2     | `shader-reflector-page.mjs`. `ReflectorNode` only.                                  |
+| B    | #1395b | S    | Wave 2     | host-only `js` in `shader-js.ts`. No GPU fixture. Do not edit `shader-function.ts`. |
+| C    | #1380c | M    | Wave 2     | `shader-shadow-pcf-page.mjs`. PCF and point disk filters.                           |
+| D    | #1382b | M    | Wave 2     | `shader-eon-sh-page.mjs`. EON, `EnvironmentBRDF`, `getShIrradianceAt`.              |
 
 **Flight 3b**
 
-| Slot | Issue  | Size | Depends on        | Exclusive / primary files                                                           |
-| ---- | ------ | ---- | ----------------- | ----------------------------------------------------------------------------------- |
-| A    | #1380b | M    | **#1380a and #1380c merged** | lighting node constructors; `packages/render/src/lights.ts`. Branch from `main`. |
-| B    | #1397  | M    | 3a                | `packages/render-webgpu` compute; `docs/R187-TSL-COMPUTE.md`                        |
-| C    | #1398a | M    | 3a                | `QuadMesh`, `CubeRenderTarget`, `three/tsl` `PMREMGenerator`                        |
-| D    | #1398c | S    | 3a                | `BlendMode`, `ChainMap`, `Color4`, `InspectorBase`, `RendererUtils` (package tests) |
+| Slot | Issue  | Size | Depends on                   | Exclusive / primary files                                                           |
+| ---- | ------ | ---- | ---------------------------- | ----------------------------------------------------------------------------------- |
+| A    | #1380b | M    | **#1380a and #1380c merged** | lighting node constructors; `packages/render/src/lights.ts`. Branch from `main`.    |
+| B    | #1397  | M    | 3a                           | `packages/render-webgpu` compute; `docs/R187-TSL-COMPUTE.md`                        |
+| C    | #1398a | M    | 3a                           | `QuadMesh`, `CubeRenderTarget`, `three/tsl` `PMREMGenerator`                        |
+| D    | #1398c | S    | 3a                           | `BlendMode`, `ChainMap`, `Color4`, `InspectorBase`, `RendererUtils` (package tests) |
 
 **Flight 3c**
 
@@ -489,7 +492,7 @@ Template: #1420. Create `packages/materials/src/shader-shadow-pcf.ts`, append ex
 Signatures:
 
 - `PCFShadowFilter({ depthTexture, shadowCoord, shadow, depthLayer })`. Five Vogel taps, `radius` and `mapSize` from the shadow, `phi = interleavedGradientNoise(screenCoordinate.xy) * 2π`, mean of the five compares. `vogelDiskSample` and `interleavedGradientNoise` live in `src/nodes/utils/PostProcessingUtils.js`.
-- `PointShadowFilter({ depthTexture, bd3D, distance, shadow }, builder)`. Radius, map size, near, far, and bias come from `shadow`. Depth is `getPointShadowDepthFn` in `PointShadowNode.js` (the function that starts with `logarithmicDepthBuffer`). Keep `logarithmicDepthBuffer` false so the linear branch runs. Reversed depth false uses `depthA = far / (far - near) + bias` and `depthB = -near * far / ((far - near) * distance)`. Five taps in the tangent frame. Not uv.
+- `PointShadowFilter({ depthTexture, bd3D, distance, shadow }, builder)`. Radius, map size, near, far, and bias come from `shadow`. Depth is `getPointShadowDepthFn` in `PointShadowNode.js` (the function that starts with `logarithmicDepthBuffer`). Keep `logarithmicDepthBuffer` false so the linear branch runs. Reversed depth false uses `depthA = far / (far - near) + bias` and `depthB = -(near * far) / ((far - near) * distance)`. Each tap compares against `depthA + depthB / maxAbs`, where `maxAbs` is the largest absolute component of that tap's direction. Do not drop the `maxAbs` divide. Five taps in the tangent frame. Not uv.
 
 CPU: one row per filter with `radius = 0`, so every tap shares the center texel and the result equals the single LessEqual compare. A second row uses a nonzero radius on a 4×4 depth map whose center texel and neighbor texel differ (0.25 vs 0.75). Copy `vogelDiskSample` and `interleavedGradientNoise` into the expected file and evaluate them at the fragment coordinate of the target. Do not describe PCF as a 3×3 box blur. Tolerance for the 0/1 radius-zero row is exact. The mixed row is per channel, at most 3 half-float ulps, and fourJS must match r187 inside that same bound.
 
@@ -506,7 +509,7 @@ This PR does not say `Closes #1380`.
 
 **#1380b — node constructors. Not flight 3a.**
 
-Starts only after #1380a and #1380c are on `main`, because this PR is the one that says `Closes #1380`. Branch from `main` at that time. Do not stack on either filter branch. Do not edit the filter fixtures. Files: `packages/render/src/lights.ts` and a new lighting-node fixture. Names and only these names: `AONode`, `AnalyticLightNode`, `IrradianceNode`, `LightingContextNode`, `LightingNode`, `LightsNode`, `PointLightNode`, `PointShadowNode`, `ShadowBaseNode`, `ShadowNode`, `lightingContext`, `lights`, `pointShadow`, `shadow`, `shadowPositionWorld`. Re-read each constructor in `node_modules/three` before coding; this refresh confirmed the exports exist and did not re-copy every parameter list. `lights([...])` takes an array. `shadow(light, shadow)` is light first. Update `docs/guides/three-light-functions.md`.
+Starts only after #1380a and #1380c are on `main`, because this PR is the one that says `Closes #1380`. Branch from `main` at that time. Do not stack on either filter branch. Do not edit the filter fixtures. Files: `packages/render/src/lights.ts` and a new lighting-node fixture. Names and only these names: `AONode`, `AnalyticLightNode`, `IrradianceNode`, `LightingContextNode`, `LightingNode`, `LightsNode`, `PointLightNode`, `PointShadowNode`, `ShadowBaseNode`, `ShadowNode`, `lightingContext`, `lights`, `pointShadow`, `shadow`, `shadowPositionWorld`. Copy each constructor from `node_modules/three/src/nodes/lighting/` (`AONode.js`, `AnalyticLightNode.js`, `IrradianceNode.js`, `LightingContextNode.js`, `LightingNode.js`, `LightsNode.js`, `PointLightNode.js`, `PointShadowNode.js`, `ShadowBaseNode.js`, `ShadowNode.js`). `lights(lights = [])` takes an array. `shadow(light, shadow)` and `pointShadow(light, shadow)` are light first. `lightingContext` is `nodeProxy(LightingContextNode)` with `constructor(lightsNode, lightingModel = null, materialLightings = [], backdropNode = null, backdropAlphaNode = null)`. Update `docs/guides/three-light-functions.md`.
 
 ### #1381 — BSDF GGX family (M)
 
@@ -590,7 +593,7 @@ Signatures:
 - `BRDF_EON({ lightDirection, diffuseColor, roughness, normalView = NormalView, viewDirection = positionViewDirection })` in `BSDF/BRDF_EON.js`. Roughness `<= 1e-7` returns `diffuseColor / π`. Otherwise the Portsmouth single-scatter plus multi-scatter in that file. Pass explicit `normalView` and `viewDirection`. Do not rely on the defaults.
 - `EON_DirectionalAlbedo({ diffuseColor, roughness, dotNV })`. Roughness `<= 1e-7` returns `diffuseColor`.
 - `EnvironmentBRDF(inputs)` reads `dotNV`, `specularColor`, `specularF90`, `roughness` and returns `specularColor * fab.x + specularF90 * fab.y` where `fab` is `DFGLUT({ dotNV, roughness })`.
-- `getShIrradianceAt([normal, shCoefficients])` in `material/getShIrradianceAt.js`. The argument is a two-element array, not an object. Nine coefficients, bands 0–2, constants `0.886227`, `2 * 0.511664`, `2 * 0.429043`, `0.743125`, `0.247708`.
+- `getShIrradianceAt([normal, shCoefficients])` in `material/getShIrradianceAt.js`. The argument is a two-element array, not an object. Copy that file into the expected module. Nine coefficients: element 0 uses `0.886227`; 1–3 use `2 * 0.511664` on `y`, `z`, `x` in that order; 4, 5, 7 use `2 * 0.429043`; element 6 uses `z*z*0.743125 - 0.247708`; element 8 uses `0.429043 * (x*x - y*y)` with no extra 2.
 
 CPU: roughness `0` and `0.4` for both EON functions, with `diffuseColor = (0.5, 0.25, 0.125)`, `dotNV = 0.5`, and a light direction that is not the normal. `EnvironmentBRDF` uses the same half-float table words as #1436 (`packages/render/tests/ggx-energy.test.mjs` proves those words). `getShIrradianceAt` uses a unit normal `(0, 1, 0)` and a second normal `(1, 0, 0)` so the `y` band and the `x` band cannot be swapped. Same clear color and 3-ulp rule as #1382a.
 
@@ -742,9 +745,9 @@ Signatures in r187:
 - `frameId` is `uniform(0, "uint").onRenderUpdate((frame) => frame.frameId)`.
 - `class RTTNode` `constructor(node, width = null, height = null, options = {})` in `RTTNode.js`. Options used by the constructor are `autoUpdate` (default true) and `resolutionScale` (default 1). The internal target is `new RenderTarget(width ?? 1, height ?? 1, { type: HalfFloatType, ...options })`, so `options.type` overrides `HalfFloatType`.
 
-`NodeFrame.update` (`src/nodes/core/NodeFrame.js`) increments `frameId` from 0 and sets `deltaTime` from `performance.now()` in seconds. `Renderer` calls `nodeFrame.update()` on every render (`Renderer.js` around the `nodeFrame.update()` call). Stub `performance.now` so the two renders see 0 ms then 250 ms then 500 ms. CPU deltas are `0.25` and `0.25` (exact in float16). CPU frame ids are the number of `update()` calls, starting at 1 for the first render if `init()` does not render. Read `Renderer.init` before assuming that. If init renders, the formula is `initUpdates + renderIndex`, written in a comment next to the expected file. Do not paste a GPU readback into the CPU file. `frameId` is a uint uniform stored through rgba16float; values 1 and 2 are exact. Do not use `1/60`.
+`NodeFrame.update` (`src/nodes/core/NodeFrame.js`) increments `frameId` from 0 and sets `deltaTime` from `performance.now()` in seconds. `Renderer.render` calls `nodeFrame.update()`. `Renderer.init` does not render and does not call `update()`. `compile` / `compileAsync` do call `nodeFrame.update()` (search `nodeFrame.update()` in `Renderer.js`). Do not `compile` before the measured renders, or count those updates in the CPU ids. Stub `performance.now` so the two renders see 0 ms then 250 ms then 500 ms. CPU deltas are `0.25` and `0.25` (exact in float16). With init only, then two `render` calls and no compile, CPU frame ids are 1 then 2. Write that count next to the expected file. Do not paste a GPU readback into the CPU file. `frameId` is a uint uniform stored through rgba16float; values 1 and 2 are exact. Do not use `1/60`.
 
-`RTTNode` row: `new RTTNode(vec4(0.25, 0.5, 0.75, 1), 1, 1)` and a second call with width 2 and height 1 so a swapped width/height is visible if you also sample a texel that a 1×1 target cannot show. Read the rendered texture back, not the node pointer. `autoUpdate: false` on a third row must keep the first color after the source node changes; that is the options object, the fourth argument.
+`RTTNode` rows: constant fill `new RTTNode(vec4(0.25, 0.5, 0.75, 1), 1, 1)` for the first row. Size rows must not use a constant node. Use source `vec4(uv().x, uv().y, 0.25, 1)` with `new RTTNode(source, 2, 1)` and `new RTTNode(source, 1, 2)`, and sample the texel at UV `(0.75, 0.25)` so a swapped width/height cannot match both. Read the rendered texture back, not the node pointer. `autoUpdate: false` on a fourth row (constant source is fine here) must keep the first color after the source node changes; that is the options object, the fourth argument.
 
 Clear color `(0.05, 0.1, 0.15, 1)`. Channels that are the clock value go in `.r` with padding `(value, 0.5, 0.25, 1)`.
 
@@ -757,7 +760,7 @@ This PR does not say `Closes #1394`.
 3. `RTTNode` argument order `(width, height, node)` instead of `(node, width, height, options)`.
 4. `options` passed as the second argument (a number slot). `resolutionScale` must not be read from a width.
 5. Both backends. Half-float decode with `DataUtils.fromHalfFloat`. An unorm target makes `0.25` and a clipped clock look alike.
-6. `autoUpdate: false` still changes after the source changes. That fails the third RTT row.
+6. `autoUpdate: false` still changes after the source changes. That fails the fourth RTT row.
 
 **#1394b — reflector. Expected ledger delta: +1 outside.**
 
@@ -767,9 +770,9 @@ Template: #1420 for the float readback. The scene is new.
 
 Create `packages/render/src/shader-reflector.ts` (planar reflection helper), `packages/render/tests/shader-reflector.test.ts`, `tests/browser/fixtures/shader-reflector-page.mjs`, `shader-reflector-expected.mjs`, `shader-reflector-check.ts`, `tests/browser/shader-reflector.spec.ts`, `tests/browser/webgpu/shader-reflector.spec.ts`.
 
-Signature: `class ReflectorNode` `constructor(parameters = {})` in `ReflectorNode.js`. One object, not positional arguments. Fields: `target` (default `new Object3D()`), `resolutionScale = 1`, `generateMipmaps = false`, `bounces = true`, `depth = false`, `samples`, `defaultTexture`, `reflector`. The factory `reflector(parameters)` is already inventory-credited. Construct `new ReflectorNode({ target, bounces: false })`.
+Signature: `class ReflectorNode` `constructor(parameters = {})` in `ReflectorNode.js`. One object, not positional arguments. Fields: `target` (default `new Object3D()`), `resolutionScale = 1`, `generateMipmaps = false`, `bounces = true`, `depth = false`, `samples`, `defaultTexture`, `reflector`. The factory `reflector(parameters)` is already inventory-credited. Construct `new ReflectorNode({ target, bounces: false })`. Add `target` as a child of the mirror mesh (`mesh.add(target)`), the same pattern as the comment at the top of `ReflectorNode.js`. A default `Object3D` left at identity does not share the ground quad's rotation, so the reflector plane would face +Z instead of +Y.
 
-Scene: a mirror quad on the ground, a red sphere at `(0, 1, 0)` with color `(1, 0, 0, 1)`, camera looking at the mirror so one texel is the reflection and a second texel is the ground `(0, 0.5, 0.25, 1)`. Clear color `(0.05, 0.1, 0.15, 1)`, which is neither red nor the ground. Compare those two texels per channel within 3 half-float ulps, fourJS against r187 inside the same bound. Do not average the framebuffer. Dispose the internal target only after the sampling material has finished.
+Scene: a mirror quad on the XZ ground (rotated so its +Z local axis is world +Y), a red sphere at `(0, 1, 0)` with color `(1, 0, 0, 1)`, camera looking at the mirror so one texel is the reflection and a second texel is the ground `(0, 0.5, 0.25, 1)`. Clear color `(0.05, 0.1, 0.15, 1)`, which is neither red nor the ground. Compare those two texels per channel within 3 half-float ulps, fourJS against r187 inside the same bound. Do not average the framebuffer. Dispose the internal target only after the sampling material has finished.
 
 The PR that merges last of #1394a and #1394b says `Closes #1394`, and only if the other is already on `main`.
 
@@ -794,7 +797,7 @@ Template: #1420 (rgba16float), not the unorm path in `shader-code-portion-page.m
 
 Create:
 
-- helpers appended in `packages/materials/src/shader-function.ts` (do not rewrite the file)
+- `packages/materials/src/shader-code-nodes.ts` (new file; do not edit `shader-function.ts`)
 - append exports in `packages/materials/src/index.ts`
 - `packages/materials/tests/shader-code-nodes.test.ts`
 - `tests/browser/fixtures/shader-code-nodes-page.mjs`
@@ -813,7 +816,29 @@ Signatures in `src/nodes/code/`:
 - `class FunctionCallNode` `constructor(functionNode = null, parameters = {})`. The parameters argument is an object, not rest args.
 - `call(func, ...params)` in `FunctionCallNode.js`: if there are multiple params or the first param is a node, wrap with `nodeArray`; otherwise `nodeObjects(params[0])`. Function first.
 
-Snippets are native. WebGL and WebGPU do not share one source string. WebGL expression: `expression("vec4(0.25, 0.5, 0.75, 1.0)", "vec4")`. WebGPU expression: `expression("vec4<f32>(0.25, 0.5, 0.75, 1.0)", "vec4")`. CPU value is that vec4 on both. `FunctionNode` plus `call(fn, float(0.5))` implements `x => x + 0.25` and returns `0.75`. A second `call` passes the named object form `call(fn, { x: float(0.5) })` when the native parameter name is `x`, and the CPU value is the same `0.75`. `FunctionCallNode` is constructed as `new FunctionCallNode(fn, { x: float(0.5) })`, not as rest arguments. `CodeNode` / `code` are an include of that function: the pixel still moves to `0.75`, and the test fails if the include string is empty. A void `expression("discard")` does not change a pixel and is not credit.
+Snippets are native. WebGL and WebGPU do not share one source string. WebGL expression: `expression("vec4(0.25, 0.5, 0.75, 1.0)", "vec4")`. WebGPU expression: `expression("vec4<f32>(0.25, 0.5, 0.75, 1.0)", "vec4")`. CPU value is that vec4 on both.
+
+`FunctionNode` language is the third constructor argument. WebGL:
+
+```
+new FunctionNode(
+  "float addQuarter(float x) { return x + 0.25; }",
+  [],
+  "glsl",
+)
+```
+
+WebGPU:
+
+```
+new FunctionNode(
+  "fn addQuarter(x: f32) -> f32 { return x + 0.25; }",
+  [],
+  "wgsl",
+)
+```
+
+Then `call(fn, float(0.5))` returns `0.75`. A second `call` passes the named object form `call(fn, { x: float(0.5) })` (the native parameter name is `x`), same CPU `0.75`. `FunctionCallNode` is constructed as `new FunctionCallNode(fn, { x: float(0.5) })`, not as rest arguments. `CodeNode` / `code` are an include of that function: pass the `FunctionNode` in the includes array, the pixel still moves to `0.75`, and the test fails if the include string is empty. A void `expression("discard")` does not change a pixel and is not credit. Do not call `glslFn` / `wgslFn` in this packet.
 
 Clear color `(0.05, 0.1, 0.15, 1)`. Exact match on these dyadic channels after half-float decode.
 
@@ -836,7 +861,7 @@ Credit only `js`. Branch `cursor/parity-1395b-js` from `main`. No browser fixtur
 
 Template for the host assertion style: #1419 (`packages/materials/tests/shader-constructors.test.ts`).
 
-Create the fourJS helper in `packages/materials/src/shader-function.ts` (append) and `packages/materials/tests/shader-js-host.test.ts`. The test imports `js` from `three/tsl` and the fourJS helper, calls both with the same source `(x) => x + 0.25` and the same includes array, and asserts the r187 node is a `CodeNode` whose language is `"js"`. Evaluate the function on the CPU at `0.5` and expect `0.75`. That evaluation is the independent number. Asserting `expect.any(Object)` is not credit.
+Create the fourJS helper in `packages/materials/src/shader-js.ts` (new file; do not edit `shader-function.ts` or #1395a's `shader-code-nodes.ts`) and `packages/materials/tests/shader-js-host.test.ts`. Append the export in `packages/materials/src/index.ts`. The test imports `js` from `three/tsl` and the fourJS helper, calls both with the same source `(x) => x + 0.25` and the same includes array, and asserts the r187 node is a `CodeNode` whose language is `"js"`. Evaluate the function on the CPU at `0.5` and expect `0.75`. That evaluation is the independent number. Asserting `expect.any(Object)` is not credit.
 
 Ledger: the row in `docs/R187-TSL-ENTRYPOINT.md` and the bullet in `docs/R187-PARITY-STATUS.md` must say host-only, name `packages/materials/tests/shader-js-host.test.ts`, and say there is no GPU readback. Register the heading in `tools/docs/parity-score-ledger.mjs`.
 

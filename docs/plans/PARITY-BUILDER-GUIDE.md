@@ -8,7 +8,10 @@ merged pull request the packet names. Read the r187 file the packet cites under
 On `main` at `60f69970c` the machine-readable score is **742 of 819**
 (`docs/parity-score.json`: 526 inventory + 216 outside). Read the JSON on the
 commit you branched from. Do not copy 687 or 742 if `main` has moved.
-Open PR #1433 (#1376) is not on this commit; do not assume its two names.
+Open PR #1433 still holds `ToonOutlinePassNode` and `toonOutlinePass`. Do not
+assume those two names. `PassNode`, `pass`, `passTexture`, and `depthPass`
+are already in this 742.
+
 `node tools/check-parity-score.mjs` compares that JSON to the first lower-bound
 sentence in `docs/R187-TSL-ENTRYPOINT.md` and in `docs/R187-PARITY-STATUS.md`.
 A later sentence that names an older total is a revision note. It does not
