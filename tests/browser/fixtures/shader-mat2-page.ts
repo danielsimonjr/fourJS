@@ -564,14 +564,13 @@ async function probe(
   }
   if (isColorAdjustMode(runtimeSelect)) {
     const x = uv().x,
-      rgb = (r: number, g: number, b: number) => vec3(r, g, b),
       weights = vec3(...colorAdjustWeights),
       amount = gate.add(1);
     const samples = [
-      rgb(x, 0.25, 0.75),
-      rgb(0.75, x, 0.25),
-      rgb(0.25, 0.75, x),
-      rgb(gate, x, 0.5),
+      vec3(x, 0.25, 0.75),
+      vec3(0.75, x, 0.25),
+      vec3(0.25, 0.75, x),
+      vec3(gate, x, 0.5),
     ];
     if (runtimeSelect === "grayscale")
       mat.fragmentNode = vec4(
