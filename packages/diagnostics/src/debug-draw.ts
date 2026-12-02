@@ -1336,19 +1336,20 @@ export interface CollectContactImpulsesOptions {
  * `pointOnA` along the contact normal, scaled by that contact's **normal
  * impulse** (newton-seconds, §29 `ContactPoint.impulse`).
  *
- * ## Why impulses and not forces (staged, 2026-08-02)
+ * ## Why impulses, and where applied forces live
  *
- * Applied forces are not readable. `SolverBodyAccess` has `applyForce`,
- * `applyForceAtPoint`, `applyTorque`, `applyImpulse`, `applyImpulseAtPoint`,
- * `applyAngularImpulse`, and `resetForces` — seven **writes** and no getter; the
- * seam is write-only for the force channel, and §26's command buffers live in
- * `@fourjs/physics`, which this package cannot import. What *is* readable is the
- * impulse the solver actually applied at each contact, which is the force
- * quantity a collision overlay wants anyway. Divide by the fixed delta for
- * newtons — the same conversion `PhysicsWorld` does for §28 break thresholds —
- * or leave `scale` in impulse units and read it as relative.
+ * The solver seam (`SolverBodyAccess`) is write-only for the force channel:
+ * `applyForce`, `applyForceAtPoint`, `applyTorque`, `applyImpulse`,
+ * `applyImpulseAtPoint`, `applyAngularImpulse` and `resetForces` have no
+ * getter. What the solver *measures* is the impulse it actually applied at each
+ * contact, which is the force quantity a collision overlay wants anyway. Divide
+ * by the fixed delta for newtons — the same conversion `PhysicsWorld` does for
+ * §28 break thresholds — or leave `scale` in impulse units and read it as
+ * relative.
  *
- * See {@link DEBUG_DRAW_STAGED} for applied-force vectors.
+ * Forces an application *submitted* are a different quantity: enable
+ * `PhysicsWorld.captureAppliedForces` and draw them with
+ * {@link collectAppliedForces}.
  *
  * Returns the number of segments appended.
  */
@@ -1451,13 +1452,10 @@ export interface SolverJointStatistics {
 /**
  * Counts live joints and reports the reaction capability.
  *
- * This is **all** the joint seam gives a visualizer: `SolverJointAccess` is
- * `reportsJointReactions`, `getJointReaction`, `setJointLimits`,
- * `setJointMotor`, `setJointCollisionEnabled` (PH-22f, 2026-08-08),
- * `setJointAnchors` (PH-22f, 2026-09-06), `getJointId`, `forEachJoint` —
- * writers for anchors, but no *read* of them, and no connected bodies or
- * joint type. Constraint *geometry* is therefore staged; see
- * {@link DEBUG_DRAW_STAGED}.
+ * This reports counts and the reaction capability only. Constraint geometry
+ * (the live local anchors and the connected bodies) is read through
+ * `PhysicsWorld.forEachJointAnchor` and drawn with {@link collectJointAnchors};
+ * an adapter without `SolverJointAccess.getJointAnchors` contributes none.
  *
  * `out` follows the same convention as
  * {@link @fourjs/diagnostics!solverStatistics | solverStatistics}.

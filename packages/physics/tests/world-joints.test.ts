@@ -127,6 +127,49 @@ describe("the joint seam detection (WP-6.1)", () => {
   });
 });
 
+describe("PhysicsWorld.forEachJointAnchor (overlay anchor read)", () => {
+  it("contributes no geometry when the adapter has no getJointAnchors read", async () => {
+    const { adapter, world, bodyA, bodyB } = await jointWorld();
+    expect(
+      (adapter as { getJointAnchors?: unknown }).getJointAnchors,
+    ).toBeUndefined();
+    world.addJoint(new FixedJoint({ bodyA, bodyB }));
+    expect(world.jointCount).toBe(1);
+    const visit = vi.fn();
+    world.forEachJointAnchor(visit);
+    expect(visit).not.toHaveBeenCalled();
+  });
+
+  it("visits body origins and rotated local anchors when the adapter supplies the read", async () => {
+    const { adapter, world, bodyA, bodyB } = await jointWorld();
+    const local = new Vector3(1, 0, 0);
+    (adapter as unknown as { getJointAnchors: unknown }).getJointAnchors = (
+      _handle: PhysicsJointHandle,
+      outA: Vector3,
+      outB: Vector3,
+    ) => {
+      outA.copy(local);
+      outB.copy(local);
+    };
+    world.addJoint(new FixedJoint({ bodyA, bodyB }));
+    const rows: number[][] = [];
+    world.forEachJointAnchor((originA, anchorA, originB, anchorB) =>
+      rows.push([
+        originA.x,
+        originA.y,
+        anchorA.x - originA.x,
+        anchorA.y - originA.y,
+        anchorB.x - originB.x,
+        anchorB.y - originB.y,
+      ]),
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0][2]).toBeCloseTo(1);
+    expect(rows[0][3]).toBeCloseTo(0);
+    expect(rows[0][4]).toBeCloseTo(1);
+  });
+});
+
 describe("PhysicsWorld.addJoint (§28, plan P6-3)", () => {
   it("creates the solver joint and binds its monotonic id", async () => {
     const { adapter, world, bodyA, bodyB } = await jointWorld();
