@@ -236,15 +236,15 @@ serialized graph contains no fragment of the source. `expression` reports
 The last `nodes/code` name, `js`, is host-only. In r187 the `js` factory calls
 `code` with `js` as the language argument, and a `js` code node never compiles
 as a WebGL or WebGPU fragment, so there is no GPU readback for it. The
-comparison is the
-package test named below, which builds the r187 node through the named
-`three/tsl` import and the fourJS helper `shaderJs` with the same source and
-equivalent include lists, asserts the r187 node is a `CodeNode` whose language
-is `js` and whose code and include sources match, and evaluates the source on
-the CPU at `0.5` against the independent value `0.75`, exactly. A second row
-evaluates a call into a named js include the same way. `js` does not overlap
-the 225 outside names through #1395a, so outside-inventory credit is **226**
-and the documented lower bound is **752 of 819** (526 inventory + 226 outside).
+comparison is the package test named below, which builds the r187 node through
+the named `three/tsl` import and the fourJS helper `shaderJs` with the same
+source and equivalent include lists, asserts the r187 node is a `CodeNode`
+whose language is `js` and whose code and include sources match, and evaluates
+the source on the CPU at `0.5` against the independent value `0.75`, exactly.
+A second row evaluates a call into a named js include the same way. `js` does
+not overlap the 225 outside names through #1395a, so outside-inventory credit
+is **226** and the documented lower bound is **752 of 819** (526 inventory +
+226 outside).
 
 | Group                     | Newly counted bindings | Evidence                                                                        |
 | ------------------------- | ---------------------- | ------------------------------------------------------------------------------- |
