@@ -4,8 +4,8 @@
   "threeRevision": "0.187.0",
   "totalPublicBindings": 819,
   "inventoryCredit": 526,
-  "outsideBehavioralCredit": 198,
-  "creditedLowerBound": 724,
+  "outsideBehavioralCredit": 205,
+  "creditedLowerBound": 731,
   "ledgerSources": [
     "docs/R187-PARITY-STATUS.md",
     "docs/R187-TSL-ENTRYPOINT.md"
@@ -78,6 +78,10 @@
     "array": {
       "evidence": "docs/R187-TSL-CORE.md",
       "source": "inventory"
+    },
+    "ArrayElementNode": {
+      "evidence": "tests/browser/fixtures/shader-structural-page.mjs",
+      "source": "outside"
     },
     "ArrayNode": {
       "evidence": "docs/R187-TSL-CORE.md",
@@ -495,6 +499,10 @@
       "evidence": "docs/guides/shader-display-colors.md",
       "source": "outside"
     },
+    "ConvertNode": {
+      "evidence": "tests/browser/fixtures/shader-structural-page.mjs",
+      "source": "outside"
+    },
     "convertToTexture": {
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
       "source": "inventory"
@@ -710,6 +718,10 @@
     "faceForward": {
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
       "source": "inventory"
+    },
+    "FlipNode": {
+      "evidence": "tests/browser/fixtures/shader-structural-page.mjs",
+      "source": "outside"
     },
     "float": {
       "evidence": "tests/browser/fixtures/shader-constructors-page.mjs",
@@ -985,6 +997,10 @@
     },
     "ivec4": {
       "evidence": "tests/browser/fixtures/shader-constructors-page.mjs",
+      "source": "outside"
+    },
+    "JoinNode": {
+      "evidence": "tests/browser/fixtures/shader-structural-page.mjs",
       "source": "outside"
     },
     "label": {
@@ -1286,6 +1302,10 @@
     "mediumpModelViewMatrix": {
       "evidence": "docs/R187-TSL-ACCESSORS.md",
       "source": "inventory"
+    },
+    "MemberNode": {
+      "evidence": "tests/browser/fixtures/shader-structural-page.mjs",
+      "source": "outside"
     },
     "mergeContext": {
       "evidence": "packages/materials/tests/shader-node-utilities.test.mjs",
@@ -2191,6 +2211,10 @@
       "evidence": "docs/R187-TSL-CORE.md",
       "source": "inventory"
     },
+    "SetNode": {
+      "evidence": "tests/browser/fixtures/shader-structural-page.mjs",
+      "source": "outside"
+    },
     "ShaderNode": {
       "evidence": "packages/materials/tests/shader-tsl-authoring.test.mjs",
       "source": "outside"
@@ -2273,6 +2297,10 @@
     },
     "split": {
       "evidence": "tests/browser/fixtures/shader-constructors-page.mjs",
+      "source": "outside"
+    },
+    "SplitNode": {
+      "evidence": "tests/browser/fixtures/shader-structural-page.mjs",
       "source": "outside"
     },
     "spritesheetUV": {

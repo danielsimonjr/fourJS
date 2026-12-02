@@ -10,6 +10,38 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-02 — r187 `FlipNode.generate` walks xyzw and advances through the
+  requested `components` string only when the next letter matches that lane.
+  `FlipNode(vec3(0.2, 0.4, 0.6), "zx")` is `(0.2, 0.4, 0.4)`, not a swizzle and
+  not `1-x` on both x and z. `shaderFlipNode` matches that walk. The plan's
+  `"zyx"` CPU example was a swizzle and is not r187's formula.
+
+- 2026-12-02 — After merging #1435 (`80596acbc`, **718 of 819**) into #1392a, the
+  documented `three/tsl` behavioral lower bound is **725 of 819**: **526**
+  inventory names plus **199** outside names (192 through #1393 plus seven
+  structural classes). The seven names do not overlap the eight loop and
+  utility names. `StorageArrayElementNode` still lands with #1392b. Supersedes
+  the 717-of-819 and 710-of-819 entries below.
+
+- 2026-12-02 — After merging #1392a (`c5751e9c0`, **725 of 819**) into #1376
+  part 1, the documented `three/tsl` behavioral lower bound is **729 of 819**:
+  **526** inventory names plus **203** outside names. Four pass constructors
+  do not overlap the seven structural classes. Supersedes the 725-of-819
+  standing fact above.
+
+- 2026-12-02 — After merging that pass branch into #1376 part 2, the documented
+  `three/tsl` behavioral lower bound is **731 of 819**: **526** inventory names
+  plus **205** outside names (six pass and toon-outline names on top of 199
+  through #1392a). Supersedes the 729-of-819 standing fact above.
+
+- 2026-12-02 — The documented `three/tsl` behavioral lower bound is **717 of 819** after
+  #1392a (seven structural utility node classes): **526** inventory names plus **191**
+  outside names. The seven structural classes do not overlap the 184 outside names through
+  #1391. The eighth family member, `StorageArrayElementNode`, lands with #1392b as a WebGPU
+  storage readback; on WebGL2 the fourJS backend skips the storage graph (§61) and r187's
+  WebGL fallback interpolates the attribute instead of indexing it. Supersedes the
+  710-of-819 and 693-of-819 entries below.
+
 - 2026-12-02 — The documented `three/tsl` behavioral lower bound is **710 of 819** after #1379
   and #1391: **526** inventory names plus **184** outside names. The seventeen
   control-flow and authoring names do not overlap the 167 outside names through
@@ -5219,4 +5251,4 @@ magnitude-preserving direction transforms for ray picking.
 
 - 2026-12-02 — #1376 credited the six `nodes/display` pass names through `shader-pass-node-page.mjs` and `packages/render/src/pass-node.ts`. r187's `getTexture()` (no argument) returns an undefined-named clone that never receives pass output when sampled; compare through `passTexture(pass, pass.renderTarget.texture)`. A fourJS pass reads its depth attachment through a `sourceDepth` effect input, not a texture handle. r187 scalar `fragmentNode` (depthPass linear depth) replicates into all four output channels — the native comparison graph must emit `vec4(lin, lin, lin, lin)`. Toon outline rows do not use a vacuous full-frame mismatch count (rim tessellation differs). Credit requires nonempty interior/ink/clear regions whose counts agree between engines within 12% (floor 48), leftover anti-alias texels under a quarter of the 128×128 frame, a center texel on the authored base colour on both engines, and more ink at thickness 0.1 than at 0.05.
 
-- 2026-12-02 — The documented `three/tsl` behavioral lower bound is **724 of 819** after #1393 and #1376: **526** inventory names plus **198** outside names. Supersedes the 722-of-819 and 718-of-819 entries below.
+- 2026-12-02 — The documented `three/tsl` behavioral lower bound is **731 of 819** after merging #1392a (`c5751e9c0`, 725 of 819) into #1376: **526** inventory names plus **205** outside names. Supersedes the 729-of-819, 725-of-819, 724-of-819, 722-of-819 and 718-of-819 entries.
