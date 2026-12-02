@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { loadProbe } from "./cube-background-check.js";
-import { CLEAR, ESCAPE } from "./shader-ltc-expected.mjs";
+import { CLEAR, ESCAPE, SIZE } from "./shader-ltc-expected.mjs";
 
 /** The r187 `three/tsl` names this fixture compares, one row each. */
 export const LTC_OPS = [
@@ -157,6 +157,45 @@ export function registerLtcTest(): void {
         }
         expect(actual, label).toEqual(reference);
       }
+    }
+
+    // The two evaluate helpers must produce different rows on the same
+    // rectangle: the volume variant applies `abs()` to the accumulated edge
+    // vector before the horizon clip and the plain one does not. If a harness
+    // edit ever mapped both rows to one helper — or a geometry change made the
+    // two values coincide — the per-row checks above would still pass while
+    // comparing the same texel against itself twice, so this pair check turns
+    // that collapse into a failure. The threshold is the same three
+    // half-units the row comparison uses, taken at the larger magnitude.
+    for (const suffix of ["", "_clockwise"]) {
+      const evaluate = probe.rows.find(
+        (row) => row.op === `LTC_Evaluate${suffix}`,
+      );
+      const volume = probe.rows.find(
+        (row) => row.op === `LTC_Evaluate_Volume${suffix}`,
+      );
+      expect(evaluate, `LTC_Evaluate${suffix} row present`).toBeDefined();
+      expect(volume, `LTC_Evaluate_Volume${suffix} row present`).toBeDefined();
+      if (!evaluate || !volume) continue;
+      let best = 0;
+      for (let j = 0; j < SIZE; j++)
+        for (let i = 0; i < SIZE; i++) {
+          const a = evaluate.expected[j * SIZE + i] ?? [],
+            c = volume.expected[j * SIZE + i] ?? [];
+          // Skip the escape pixels: both helpers return zero there, so the
+          // gate's offset, not the arithmetic, decides them.
+          if ((a[1] ?? 0) === ESCAPE[1] && (c[1] ?? 0) === ESCAPE[1]) continue;
+          for (let channel = 0; channel < 3; channel++) {
+            const delta = Math.abs((a[channel] ?? 0) - (c[channel] ?? 0));
+            const tolerance =
+              halfUnit(Math.max(Math.abs(a[channel] ?? 0), Math.abs(c[channel] ?? 0)) || 1) * 3;
+            if (delta > tolerance) best = Math.max(best, delta);
+          }
+        }
+      expect(
+        best,
+        `LTC_Evaluate${suffix} and LTC_Evaluate_Volume${suffix} differ beyond three half-units`,
+      ).toBeGreaterThan(0);
     }
   });
 }

@@ -7,6 +7,7 @@ import {
   shaderLtcEvaluateVolume,
   shaderLtcUv,
 } from "../src/index.js";
+import { ShaderGraphError } from "../src/shader-diagnostics.js";
 import type { ShaderGraph } from "../src/shader-graph.js";
 
 /** The node kinds and unary/binary ops a graph contains, for structural checks. */
@@ -189,6 +190,49 @@ it("accepts a Matrix3 and a mat3 expression for mInv", () => {
     1,
   );
   expect(constants(fromExpression.graph(), "mat3")).toHaveLength(1);
+});
+
+it("rejects r187's P and mInv slots crossed", () => {
+  // r187's argument order is `N, V, P, mInv, p0…p3`, and `mInv` is the one
+  // slot a swap could hide behind: the fixture's matrix is non-identity and
+  // nothing like the basis the helper builds, so a helper that read the
+  // matrix where the shading point belongs diverges from r187 instead of
+  // coinciding with it (the browser row proves that divergence). Crossing the
+  // slots must stay a loud type error — never a silently coerced misread —
+  // so both directions are built out and validated here.
+  const b = new ShaderGraphBuilder("screen");
+  const point = b.vec3(b.uv(), 0.4);
+  const matrix = b.constant([...M_INV], { type: "mat3" });
+  // The shading point in the `mInv` slot: `mat3` cannot consume a vec3.
+  expect(() =>
+    shaderLtcEvaluate(b, {
+      N: [0.25, 0.1, 0.96],
+      V: point.negate(),
+      P: matrix,
+      mInv: point,
+      p0: CORNERS[0],
+      p1: CORNERS[1],
+      p2: CORNERS[2],
+      p3: CORNERS[3],
+    }),
+  ).toThrow(RangeError);
+  // The matrix in the `P` slot: a corner cannot subtract a mat3. The builder
+  // accepts nodes without checking them, so the refusal surfaces when the
+  // graph validates, not when the expression is built.
+  expect(() => {
+    const value = shaderLtcEvaluate(b, {
+      N: [0.25, 0.1, 0.96],
+      V: point.negate(),
+      P: matrix,
+      mInv: [...M_INV],
+      p0: CORNERS[0],
+      p1: CORNERS[1],
+      p2: CORNERS[2],
+      p3: CORNERS[3],
+    });
+    b.output.color = b.vec4(value, 1);
+    return b.graph();
+  }).toThrow(ShaderGraphError);
 });
 
 it("accepts r187's argument objects unchanged", () => {
