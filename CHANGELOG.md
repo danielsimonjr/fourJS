@@ -18,6 +18,8 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 - Added `shader-math-nodes` helpers and dual-backend comparisons for the eight
   uncredited `nodes/math` classes and six numeric `three/tsl` constants.
+  `MathNode` `step` keeps r187's edge-then-value order. Constant rows compare
+  the float32 bit pattern of each scalar.
   [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1396)
 
 ### 2026-12-02 — TSL parity score CI guard

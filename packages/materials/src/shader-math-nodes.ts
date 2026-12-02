@@ -105,7 +105,8 @@ export function shaderMathNode(
     if (method === "pow") return left.pow(right);
     if (method === "min") return left.min(right);
     if (method === "max") return left.max(right);
-    if (method === "step") return right.step(left);
+    // r187 `MathNode.STEP` emits GLSL `step(edge, x)` with `aNode` as the edge.
+    if (method === "step") return left.step(right);
     if (method === "reflect") return left.reflect(right);
     if (method === "mod") return left.mod(right);
     return builder.binary(method as ShaderBinaryOp, left, right);

@@ -17,6 +17,10 @@ readable; never delete the pointer itself.
   `node tools/docs/three-tsl-inventory.mjs --json`; behavioral credit is in
   `docs/R187-TSL-ENTRYPOINT.md`. CI enforces the ledger via `docs/parity-score.json` and
   `node tools/check-parity-score.mjs` (#1401).
+- 2026-12-02 — #1396 GPU rows for `EPSILON`, `HALF_PI`, `INFINITY`, `PI`, `PI2` and
+  `TWO_PI` compare the four bytes of each constant's float32 bit pattern (exact).
+  `shaderMathNode(..., "step", edge, x)` follows r187 `MathNode.STEP`: GLSL
+  `step(edge, x)`.
 
 - 2026-12-01 — MaterialX fields share a fixed lookup3 lattice hash with the wood shader. The wide fractal regression uses the r187 WebGPU reference for both native renderers because the original RGBA WebGL shader can exhaust SwiftShader during compilation.
 

@@ -105,7 +105,7 @@ The eight `nodes/math` class bindings and six numeric constants below were the l
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | #1396 math nodes (14) | `BitcastNode`, `BitcountNode`, `ConditionalNode`, `MathNode`, `OperatorNode`, `PackFloatNode`, `Packed4x8IntegerNode`, `UnpackFloatNode`, `EPSILON`, `HALF_PI`, `INFINITY`, `PI`, `PI2`, `TWO_PI` | [Math node class fixture](../tests/browser/fixtures/shader-math-nodes-page.mjs) · [Constant values](../packages/materials/tests/shader-math-nodes.test.mjs) |
 
-Both GPU backends compare class-constructor graphs against the native `shader-math-nodes` helpers and independent CPU bytes for each row. Constants also match r187 scalar values in a package test. Together with #1378, the documented lower bound is **634 of 819** (526 inventory + 108 outside behavioral credit).
+Both GPU backends compare class-constructor graphs against the native `shader-math-nodes` helpers and independent CPU bytes for each row. Numeric constants are read back as the four bytes of their float32 bit pattern (exact match) and also match r187 scalar values in a package test. Together with #1378, the documented lower bound is **634 of 819** (526 inventory + 108 outside behavioral credit).
 
 ## Reproduce
 

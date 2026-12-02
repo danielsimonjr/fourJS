@@ -31,25 +31,14 @@ export function registerShaderMathNodesTest(): void {
     expect(new Set(rows.map((row) => row.binding)).size).toBe(14);
     for (const row of rows) {
       for (let i = 0; i < 4; i++) {
-        const unit = [
-          "MathNode",
-          "UnpackFloatNode",
-          "PackFloatNode",
-          "Packed4x8IntegerNode",
-          "EPSILON",
-          "HALF_PI",
-          "INFINITY",
-          "PI",
-          "PI2",
-          "TWO_PI",
-        ].includes(row.binding)
-          ? row.binding === "MathNode" ||
-            row.binding === "UnpackFloatNode" ||
-            row.binding === "PackFloatNode" ||
-            row.binding === "Packed4x8IntegerNode"
+        // sin/cos versus host libm, and the one rounded dot channel. Integer
+        // packs, bitcasts and constant bit patterns are exact bytes.
+        const unit =
+          row.binding === "MathNode" && i < 2
             ? 2
-            : 24
-          : 1;
+            : row.binding === "MathNode" || row.binding === "OperatorNode"
+              ? 1
+              : 0;
         for (const label of ["actual", "reference"] as const) {
           expect(
             Math.abs(row[label][i] - row.expected[i]),

@@ -37,6 +37,9 @@ describe("shader math node helpers", () => {
     );
     expect(shaderMathNode(builder, "tan", angle).nodeId).toBeDefined();
     expect(shaderMathNode(builder, "reflect", va, vb).nodeId).toBeDefined();
+    const edge = builder.constant(0.25);
+    const sample = builder.constant(0.8);
+    const stepped = shaderMathNode(builder, "step", edge, sample);
     const cast = shaderBitcastNode(
       builder,
       builder.integer("uint", 0x3f800000),
@@ -53,6 +56,13 @@ describe("shader math node helpers", () => {
       sum,
       cast.add(shaderMathNode(builder, "length", branch)),
     );
+    const stepNode = builder.graph().nodes[stepped.nodeId];
+    expect(stepNode).toMatchObject({
+      kind: "binary",
+      op: "step",
+      left: edge.nodeId,
+      right: sample.nodeId,
+    });
     expect(blended.nodeId).toBeDefined();
     const material = builder.build();
     expect(material.graph.nodes.length).toBeGreaterThan(10);

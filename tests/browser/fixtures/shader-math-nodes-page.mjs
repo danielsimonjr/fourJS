@@ -46,7 +46,6 @@ import {
   float,
   uint,
   vec2,
-  uniform,
   vec3,
   vec4,
   unpack4xU8,
@@ -69,6 +68,28 @@ function bytesFromUint(word) {
     (word >>> 24) & 255,
   ];
 }
+
+function float32Bits(value) {
+  const view = new DataView(new ArrayBuffer(4));
+  view.setFloat32(0, value, true);
+  return view.getUint32(0, true);
+}
+
+function packHalf2x16Word(x, y) {
+  const view = new DataView(new ArrayBuffer(4));
+  view.setFloat16(0, x, true);
+  view.setFloat16(2, y, true);
+  return view.getUint32(0, true);
+}
+
+const CONSTANT_VALUES = {
+  EPSILON: 1e-6,
+  HALF_PI: Math.PI * 0.5,
+  INFINITY: 1e6,
+  PI: Math.PI,
+  PI2: Math.PI * 2,
+  TWO_PI: Math.PI * 2,
+};
 
 function laneDot4U8(x, y) {
   const lane = (byte) => byte;
@@ -112,7 +133,7 @@ function expectedWords(binding, inputs) {
       return [channel, channel, channel, 255];
     }
     case "PackFloatNode":
-      return bytesFromUint(inputs[0]);
+      return bytesFromUint(packHalf2x16Word(inputs[1][0], inputs[1][1]));
     case "UnpackFloatNode": {
       const view = new DataView(new ArrayBuffer(4));
       view.setUint32(0, inputs[0], true);
@@ -122,53 +143,16 @@ function expectedWords(binding, inputs) {
     }
     case "Packed4x8IntegerNode":
       return bytesFromUint(laneDot4U8(inputs[0], inputs[1]));
-    case "EPSILON": {
-      const channel = Math.round(1e-6 * 1e6);
-      return [channel, channel, channel, 255];
-    }
-    case "HALF_PI": {
-      const channel = Math.round(Math.cos(Math.PI * 0.5) * 1e3) % 256;
-      return [channel, channel, channel, 255];
-    }
-    case "INFINITY": {
-      const channel = Math.round(Math.min(3, 1e6)) % 256;
-      return [channel, channel, channel, 255];
-    }
-    case "PI": {
-      const channel = Math.round(Math.abs(Math.sin(Math.PI)) * 1e8) % 256;
-      return [channel, channel, channel, 255];
-    }
-    case "PI2": {
-      const channel = Math.round(Math.abs(Math.cos(Math.PI * 2)) * 1e8) % 256;
-      return [channel, channel, channel, 255];
-    }
-    case "TWO_PI": {
-      const channel = Math.round(Math.abs(Math.sin(Math.PI * 2)) * 1e8) % 256;
-      return [channel, channel, channel, 255];
-    }
+    case "EPSILON":
+    case "HALF_PI":
+    case "INFINITY":
+    case "PI":
+    case "PI2":
+    case "TWO_PI":
+      return bytesFromUint(float32Bits(CONSTANT_VALUES[binding]));
     default:
       return [0, 0, 0, 255];
   }
-}
-
-function nativeByteColor(builder, word) {
-  let w = builder.expression(word);
-  const kind = builder.typeOf(w);
-  if (kind === "float") w = builder.bitcast(w.floor(), "uint");
-  else if (kind.startsWith("i")) w = builder.bitcast(w, "uint");
-  const mask = builder.integer("uint", 255);
-  const lane = (shift) => {
-    const bits = shift ? w.shiftRight(builder.integer("uint", shift)) : w;
-    return builder.packed("uintToFloat", bits.bitAnd(mask)).divide(255);
-  };
-  return builder.vec4(lane(0), lane(8), lane(16), lane(24));
-}
-
-function refByteColor(word) {
-  const mask = uint(255);
-  const lane = (shift) =>
-    (shift ? word.shiftRight(uint(shift)) : word).bitAnd(mask).div(255);
-  return vec4(lane(0), lane(8), lane(16), lane(24));
 }
 
 const cases = [
@@ -380,24 +364,12 @@ function buildGraphs(binding, inputs) {
     case "PI2":
     case "TWO_PI": {
       const nativeConst = shaderTslConstant(builder, binding);
-      let scaled = nativeConst;
-      let refConst = { EPSILON, HALF_PI, INFINITY, PI, PI2, TWO_PI }[binding];
-      if (binding === "EPSILON") scaled = nativeConst.multiply(1e6);
-      else if (binding === "HALF_PI") scaled = nativeConst.cos().multiply(1e3);
-      else if (binding === "INFINITY") scaled = nativeConst.min(3);
-      else if (binding === "PI") scaled = nativeConst.sin().multiply(1e8);
-      else if (binding === "PI2") scaled = nativeConst.cos().multiply(1e8);
-      else scaled = nativeConst.sin().multiply(1e8);
-      const gray = scaled.abs().floor().mod(256).divide(255);
-      builder.output.color = builder.vec4(gray, gray, gray, 1);
-      if (binding === "EPSILON") refConst = EPSILON.mul(1e6);
-      else if (binding === "HALF_PI") refConst = HALF_PI.cos().mul(1e3);
-      else if (binding === "INFINITY") refConst = INFINITY.min(3);
-      else if (binding === "PI") refConst = PI.sin().mul(1e8);
-      else if (binding === "PI2") refConst = PI2.cos().mul(1e8);
-      else refConst = TWO_PI.sin().mul(1e8);
-      const refGray = refConst.abs().floor().mod(256).div(255);
-      reference = vec4(refGray, refGray, refGray, 1);
+      builder.output.color = nativePackedRgba(
+        builder,
+        builder.bitcast(nativeConst, "uint"),
+      );
+      const refConst = { EPSILON, HALF_PI, INFINITY, PI, PI2, TWO_PI }[binding];
+      reference = refPackedRgba(bitcast(refConst, "uint"));
       break;
     }
     default:

@@ -50,7 +50,7 @@ Eleven display blend and color-adjustment bindings are credited through #1378.
 Fourteen `nodes/math` class exports and numeric constants are credited through #1396.
 [Named comparisons through #1396](R187-TSL-ENTRYPOINT.md#named-comparisons-through-1396)
 
-- **Math node classes and constants.** Each of the eight node classes and six numeric constants has a dedicated row on WebGL2 and WebGPU against r187 constructor graphs, native `shader-math-nodes` helpers and CPU bytes. Constants also match scalar values in a package test. [Math node fixture](../tests/browser/fixtures/shader-math-nodes-page.mjs) · [Constant test](../packages/materials/tests/shader-math-nodes.test.mjs)
+- **Math node classes and constants.** Each of the eight node classes and six numeric constants has a dedicated row on WebGL2 and WebGPU against r187 constructor graphs, native `shader-math-nodes` helpers and CPU bytes. Constant rows compare float32 bit patterns. Constants also match scalar values in a package test. [Math node fixture](../tests/browser/fixtures/shader-math-nodes-page.mjs) · [Constant test](../packages/materials/tests/shader-math-nodes.test.mjs)
 
 ### Merged since #1301
 
