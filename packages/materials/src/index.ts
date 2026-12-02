@@ -246,6 +246,7 @@ export {
 export { blendShaderColors, type ShaderBlendMode } from "./shader-blend.js";
 export {
   shaderLuminance,
+  shaderGrayscale,
   shaderSaturation,
   shaderVibrance,
   shaderHue,
@@ -255,6 +256,21 @@ export {
   shaderRgbToHsv,
   type ShaderCdlOptions,
 } from "./shader-color-adjustment.js";
+export {
+  referenceBlendBurn,
+  referenceBlendColor,
+  referenceBlendDodge,
+  referenceBlendOverlay,
+  referenceBlendScreen,
+  referenceShaderCdl,
+  referenceShaderGrayscale,
+  referenceShaderHue,
+  referenceShaderLuminance,
+  referenceShaderPosterize,
+  referenceShaderSaturation,
+  referenceShaderVibrance,
+  SHADER_DISPLAY_REFERENCE_LUMA,
+} from "./shader-display-reference.js";
 export {
   shaderTextureBicubic,
   shaderTextureBicubicLevel,

@@ -8,7 +8,7 @@ import {
   interleavedGradientNoise as nativeGradientNoise,
   vogelDiskSample as nativeDiskSample,
   inspectShaderNode,
-  shaderLuminance,
+  shaderGrayscale,
   shaderSaturation,
   shaderVibrance,
   shaderHue,
@@ -32,6 +32,7 @@ import {
   blendShaderColors,
   type ShaderBlendMode,
   NodeMaterialBuilder,
+  type ShaderCdlOptions,
 } from "@fourjs/materials";
 import { planeGeometry } from "@fourjs/geometry";
 import { Mesh, RenderTarget } from "@fourjs/render";
@@ -211,6 +212,16 @@ const directionMatrix4 = new THREE.Matrix4().makeRotationFromEuler(
 );
 directionMatrix4.setPosition(2, -3, 4);
 const directionMatrix3 = new THREE.Matrix3().setFromMatrix4(directionMatrix4);
+type ColorAdjustMode =
+  "grayscale" | "saturation" | "vibrance" | "hue" | "posterize" | "cdl";
+
+const colorAdjustWeights = [0.2, 0.3, 0.5] as const;
+const colorAdjustCdl: ShaderCdlOptions = {
+  slope: [1.5, 0.75, 1],
+  offset: [-0.25, 0.125, 0],
+  power: [1.5, 2, 0.5],
+};
+
 function isBlendMode(value: unknown): value is ShaderBlendMode {
   return (
     value === "burn" ||
@@ -218,6 +229,17 @@ function isBlendMode(value: unknown): value is ShaderBlendMode {
     value === "screen" ||
     value === "overlay" ||
     value === "source-over"
+  );
+}
+
+function isColorAdjustMode(value: unknown): value is ColorAdjustMode {
+  return (
+    value === "grayscale" ||
+    value === "saturation" ||
+    value === "vibrance" ||
+    value === "hue" ||
+    value === "posterize" ||
+    value === "cdl"
   );
 }
 
@@ -269,9 +291,7 @@ async function probe(
     | "debug-expression"
     | "atlas"
     | "equirect"
-    | "luma"
-    | "vibrance"
-    | "grading"
+    | ColorAdjustMode
     | ShaderBlendMode = false,
   runtimeFold = false,
   earlyExit = false,
@@ -542,25 +562,54 @@ async function probe(
       oscSawtooth(t),
     );
   }
-  if (
-    runtimeSelect === "luma" ||
-    runtimeSelect === "vibrance" ||
-    runtimeSelect === "grading"
-  ) {
-    const rgb = vec3(uv().x, 0.25, 0.75),
-      weights = vec3(0.2, 0.3, 0.5);
-    const amount = gate.add(1);
-    if (runtimeSelect === "luma")
-      mat.fragmentNode = vec4(saturation(rgb, amount, weights), grayscale(rgb));
+  if (isColorAdjustMode(runtimeSelect)) {
+    const x = uv().x,
+      weights = vec3(...colorAdjustWeights),
+      amount = gate.add(1);
+    const samples = [
+      vec3(x, 0.25, 0.75),
+      vec3(0.75, x, 0.25),
+      vec3(0.25, 0.75, x),
+      vec3(gate, x, 0.5),
+    ];
+    if (runtimeSelect === "grayscale")
+      mat.fragmentNode = vec4(
+        grayscale(samples[0], weights),
+        grayscale(samples[1], weights),
+        grayscale(samples[2], weights),
+        grayscale(samples[3], weights),
+      );
+    if (runtimeSelect === "saturation")
+      mat.fragmentNode = vec4(
+        saturation(samples[0], amount, weights).x,
+        saturation(samples[1], amount, weights).y,
+        saturation(samples[2], amount, weights).z,
+        saturation(samples[3], amount, weights).x,
+      );
     if (runtimeSelect === "vibrance")
       mat.fragmentNode = vec4(
-        vibrance(rgb, gate).xy,
-        hue(rgb, gate).z,
-        posterize(uv().x, 3),
+        vibrance(samples[0], gate).x,
+        vibrance(samples[1], gate).y,
+        vibrance(samples[2], gate).z,
+        vibrance(samples[3], gate).x,
       );
-    if (runtimeSelect === "grading")
+    if (runtimeSelect === "hue")
+      mat.fragmentNode = vec4(
+        hue(samples[0], gate).x,
+        hue(samples[1], gate).y,
+        hue(samples[2], gate).z,
+        hue(samples[3], gate).x,
+      );
+    if (runtimeSelect === "posterize")
+      mat.fragmentNode = vec4(
+        posterize(x, 3),
+        posterize(gate.add(0.25), 5),
+        posterize(x.mul(0.75).add(0.125), 4),
+        posterize(gate, 6),
+      );
+    if (runtimeSelect === "cdl")
       mat.fragmentNode = cdl(
-        vec4(rgb, uv().x),
+        vec4(samples[0], x),
         vec3(1.5, 0.75, 1),
         vec3(-0.25, 0.125, 0),
         vec3(1.5, 2, 0.5),
@@ -1121,32 +1170,55 @@ async function probe(
           b.oscillator("sawtooth", t),
         );
       }
-      if (
-        runtimeSelect === "luma" ||
-        runtimeSelect === "vibrance" ||
-        runtimeSelect === "grading"
-      ) {
+      if (isColorAdjustMode(runtimeSelect)) {
         const x = b.uv().swizzle("x"),
-          rgb = b.vec3(x, 0.25, 0.75),
           g = b.uniform("gate", "float"),
-          amount = g.add(1);
-        const weights = [0.2, 0.3, 0.5];
-        if (runtimeSelect === "luma")
+          amount = g.add(1),
+          weights = colorAdjustWeights;
+        const samples = [
+          b.vec3(x, 0.25, 0.75),
+          b.vec3(0.75, x, 0.25),
+          b.vec3(0.25, 0.75, x),
+          b.vec3(g, x, 0.5),
+        ];
+        if (runtimeSelect === "grayscale")
           b.output.color = b.vec4(
-            shaderSaturation(rgb, amount, weights),
-            shaderLuminance(rgb),
+            shaderGrayscale(samples[0], weights),
+            shaderGrayscale(samples[1], weights),
+            shaderGrayscale(samples[2], weights),
+            shaderGrayscale(samples[3], weights),
+          );
+        if (runtimeSelect === "saturation")
+          b.output.color = b.vec4(
+            shaderSaturation(samples[0], amount, weights).swizzle("x"),
+            shaderSaturation(samples[1], amount, weights).swizzle("y"),
+            shaderSaturation(samples[2], amount, weights).swizzle("z"),
+            shaderSaturation(samples[3], amount, weights).swizzle("x"),
           );
         if (runtimeSelect === "vibrance")
           b.output.color = b.vec4(
-            shaderVibrance(rgb, g).swizzle("xy"),
-            shaderHue(b, rgb, g).swizzle("z"),
-            shaderPosterize(x, 3),
+            shaderVibrance(samples[0], g).swizzle("x"),
+            shaderVibrance(samples[1], g).swizzle("y"),
+            shaderVibrance(samples[2], g).swizzle("z"),
+            shaderVibrance(samples[3], g).swizzle("x"),
           );
-        if (runtimeSelect === "grading")
-          b.output.color = shaderCdl(b, b.vec4(rgb, x), {
-            slope: [1.5, 0.75, 1],
-            offset: [-0.25, 0.125, 0],
-            power: [1.5, 2, 0.5],
+        if (runtimeSelect === "hue")
+          b.output.color = b.vec4(
+            shaderHue(b, samples[0], g).swizzle("x"),
+            shaderHue(b, samples[1], g).swizzle("y"),
+            shaderHue(b, samples[2], g).swizzle("z"),
+            shaderHue(b, samples[3], g).swizzle("x"),
+          );
+        if (runtimeSelect === "posterize")
+          b.output.color = b.vec4(
+            shaderPosterize(x, 3),
+            shaderPosterize(g.add(0.25), 5),
+            shaderPosterize(x.multiply(0.75).add(0.125), 4),
+            shaderPosterize(g, 6),
+          );
+        if (runtimeSelect === "cdl")
+          b.output.color = shaderCdl(b, b.vec4(samples[0], x), {
+            ...colorAdjustCdl,
             saturation: amount,
             coefficients: weights,
           });

@@ -8,11 +8,17 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-02 — TSL blend and color-adjustment parity (#1378)
+
+- Credited eleven display `three/tsl` exports with per-operation RGBA readbacks on both GPU
+  backends, independent reference formulas and a native `shaderGrayscale` helper.
+  [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1378) · [Display guide](docs/guides/shader-display-colors.md#blend-modes-and-color-adjustment)
+
 ### 2026-12-02 — TSL math node classes and constants (#1396)
 
 - Added `shader-math-nodes` helpers and dual-backend comparisons for the eight
-  uncredited `nodes/math` classes and six numeric `three/tsl` constants, raising
-  the documented `three/tsl` lower bound to **623 of 819**. [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1396)
+  uncredited `nodes/math` classes and six numeric `three/tsl` constants.
+  [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1396)
 
 ### 2026-12-02 — TSL parity score CI guard
 
