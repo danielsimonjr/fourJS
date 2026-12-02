@@ -5,9 +5,10 @@ This guide is for implementing one open packet in
 merged pull request the packet names. Read the r187 file the packet cites under
 `node_modules/three` after `bun install`. The pinned package is `three@0.187.0`.
 
-On `main` at `c83ef1e5e` the machine-readable score is **687 of 819**
-(`docs/parity-score.json`: 526 inventory + 161 outside). Read the JSON on the
-commit you branched from. Do not copy 687 if `main` has moved.
+On `main` at `60f69970c` the machine-readable score is **742 of 819**
+(`docs/parity-score.json`: 526 inventory + 216 outside). Read the JSON on the
+commit you branched from. Do not copy 687 or 742 if `main` has moved.
+Open PR #1433 (#1376) is not on this commit; do not assume its two names.
 `node tools/check-parity-score.mjs` compares that JSON to the first lower-bound
 sentence in `docs/R187-TSL-ENTRYPOINT.md` and in `docs/R187-PARITY-STATUS.md`.
 A later sentence that names an older total is a revision note. It does not
@@ -328,6 +329,19 @@ Check all of these before you push.
 - **Ledger merge.** When `main` moves, merge `origin/main` into your branch.
   Recompute N from the regenerated JSON. Do not rebase. Do not force-push.
   Keep both sides' names when the conflict is a list.
+- **No stacked PRs.** A split packet is two branches that each start from
+  `main`. Do not set one packet's base to the other packet's branch. The PR
+  that lands second writes `Closes #<issue>` after the first is already on
+  `main`.
+- **Region bounds.** A reflector or multi-texel row compares named texels
+  (center and a neighbor), per channel. Do not average a rectangle and do not
+  widen the window until fourJS and r187 both fall inside it.
+- **Half-float tolerance.** CPU error is per channel and only a few half-float
+  units (about 3 ulps of the CPU value). It is not a multiple of the row's
+  peak, and it is not `toBeCloseTo(expected, 1)`.
+- **Host-only scope.** If a name has no pixel (`js` is the wave 3a case), the
+  ledger row must say host-only and name the package test that calls the r187
+  export. Do not leave the scope implied.
 - **Coverage.** Package branch coverage is gated at 95%. A new helper needs a
   unit test that hits its branches. #1420 and #1419 added tests after CI
   reported the drop.
@@ -360,8 +374,8 @@ A packet is done when all of the following are true:
 ## PR checklist
 
 - Branch `cursor/parity-<issue>-<slug>`.
-- One issue per PR. Under about 800 changed lines. Split on the plan's child
-  PRs if larger.
+- One issue per PR, or one planned sub-packet (`1394a`, `1380c`, …). Under
+  about 800 changed lines. Each sub-packet branches from `main`. Do not stack.
 - New fixture file. Do not edit another packet's exclusive file (see the plan's
   conflict table).
 - `packages/materials/src/index.ts` only appends exports.
