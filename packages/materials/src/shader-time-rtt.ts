@@ -142,9 +142,10 @@ export interface ShaderRTTPass {
  * color texture bound as `"shaderRTT"`.
  *
  * Sizes follow r187's constructor: `width ?? 1` and `height ?? 1` are the
- * constructed target's dimensions at `resolutionScale` 1; a caller forwarding
- * `resolutionScale` lets `ShaderRenderTexture` apply the same
- * `floor(size * scale)` mapping r187's `setSize` does.
+ * constructed internal target's pixel dimensions; `resolutionScale` is carried
+ * on {@link ShaderRTT.resolutionScale} and applied by r187 only in `setSize`
+ * (auto-resize or `setResolutionScale`). Pass `rtt.width` and `rtt.height` as
+ * `ShaderRenderTexture` `size` so the first draw matches the constructed target.
  */
 export interface ShaderRTT {
   /** Renders `node`'s color into the internal target. */

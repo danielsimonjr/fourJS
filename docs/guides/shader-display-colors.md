@@ -126,6 +126,18 @@ Each of the 256 fragments per row must vary across the view, reach well away fro
 
 The DFG table itself ships with `@fourjs/render`: `GGX_DFG_LUT_HALVES` is r187's 512-word binary16 data and `ggxDfgLutBytes()` lays it out for an `rgba16float` fourJS texture. [`ggx-energy.test.mjs`](../../packages/render/tests/ggx-energy.test.mjs) compares every word against r187's `DFGLUTData`, so the LUT row's CPU oracle is the same table rather than a second analytic fit.
 
+## Rectangular-area-light LTC helpers
+
+The three `nodes/functions/BSDF/LTC.js` exports are what r187's physical lighting model uses to shade a `RectAreaLight`. Each has its own 16×16 fragment readback on both GPU backends against the named `three/tsl` export and an independent CPU implementation of the edge and clipped-sphere form factors.
+
+| r187 export           | Native helper             | What the row pins                                                                                                                                                                   |
+| --------------------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `LTC_Uv`              | `shaderLtcUv`             | Both lanes scale by `(64 - 1) / 64` and bias by `0.5 / 64`; the second lane is `sqrt(1 - saturate(N·V))`, not the raw cosine, so `N·V = 0.36` lands on `0.795` rather than `0.638`. |
+| `LTC_Evaluate`        | `shaderLtcEvaluate`       | `mInv · [T1 T2 N]ᵀ` around the shading normal, the four edge form factors, then the horizon clip of the still-signed vector. A back-facing point returns the zero vector.           |
+| `LTC_Evaluate_Volume` | `shaderLtcEvaluateVolume` | No `N`, `V` or `mInv`; the corners project straight onto the unit sphere and the accumulated edge vector is absolute-valued before the clip.                                        |
+
+`LTC_Evaluate` and `LTC_Evaluate_Volume` shade the same tilted rectangle, so the two rows differ everywhere the rectangle is lit. Each also shades the reversed winding: every fragment there is behind the light plane, and the fixture writes a non-black escape colour instead of the helper's zero, so a helper that drops the back-face gate puts its form factor where the escape belongs. [LTC fixture](../../tests/browser/fixtures/shader-ltc-page.mjs) · [CPU oracle](../../tests/browser/fixtures/shader-ltc-expected.mjs) · [Graph checks](../../packages/materials/tests/shader-ltc.test.ts)
+
 ## Frame clocks and render-to-texture
 
 The r187 time and RTT nodes are runtime uniforms and render-to-texture passes rather than
@@ -139,7 +151,9 @@ Attach the clock to a material with a `"frame"` draw hook from `@fourjs/render`.
 The `shaderRTT` helper mirrors r187's `RTTNode` argument order — node, width, height,
 options — as a graph pair: a content graph that fills an internal `rgba16float` target and
 an output graph that samples it back at a fixed texel. `ShaderRenderTexture` owns the
-internal target and its `autoUpdate` / `resolutionScale` behavior. The probe renders a
-constant fill, 2×1 and 1×2 targets sampled at (0.75, 0.25), and an `autoUpdate: false`
-target that keeps its first color after the source changes, against the same r187 rows on
-WebGL2 and WebGPU. [Time and RTT fixture](../../tests/browser/fixtures/shader-time-rtt-page.mjs) · [CPU schedule](../../tests/browser/fixtures/shader-time-rtt-expected.mjs) · [Package checks](../../packages/materials/tests/shader-time-rtt.test.ts)
+internal target and its `autoUpdate` / `resolutionScale` behavior. At construction r187
+builds an explicit `width × height` target and applies `resolutionScale` only in
+`setSize`; pass `rtt.width` and `rtt.height` as the `size` option so the first draw
+matches. The probe renders a constant fill, 2×1 and 1×2 targets sampled at (0.75, 0.25),
+and an `autoUpdate: false` target that keeps its first color after the source changes,
+against the same r187 rows on WebGL2 and WebGPU. [Time and RTT fixture](../../tests/browser/fixtures/shader-time-rtt-page.mjs) · [CPU schedule](../../tests/browser/fixtures/shader-time-rtt-expected.mjs) · [Package checks](../../packages/materials/tests/shader-time-rtt.test.ts)
