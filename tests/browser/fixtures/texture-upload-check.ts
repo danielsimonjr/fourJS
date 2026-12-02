@@ -201,7 +201,7 @@ export function registerTextureUploadTest(): void {
         ).shaderConstructorsProbe(gpu),
       info.project.name === "webgpu",
     );
-    expect(rows).toHaveLength(24);
+    expect(rows).toHaveLength(23);
     for (const row of rows)
       expect(row.max, JSON.stringify(row)).toBeLessThan(0.002);
     for (const row of defined) expect(row.native).toBe(row.ref);

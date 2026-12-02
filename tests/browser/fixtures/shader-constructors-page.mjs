@@ -65,6 +65,7 @@ import {
   uvec2,
   uvec3,
   uvec4,
+  uniformArray,
   vec2,
   vec3,
   vec4,
@@ -255,14 +256,17 @@ const caseRows = [
         shaderVec4(b, 0.45, 0.55, 0.65, 1),
         shaderVec4(b, 0.8, 0.7, 0.6, 1),
       ];
-      return shaderElement(b, table, 1);
+      return shaderElement(b, table, shaderFloat(b, 1));
     },
     reference: () => {
-      const table = [
-        vec4(0.1, 0.2, 0.3, 1),
-        vec4(0.45, 0.55, 0.65, 1),
-        vec4(0.8, 0.7, 0.6, 1),
-      ];
+      const table = uniformArray(
+        [
+          new T.Vector4(0.1, 0.2, 0.3, 1),
+          new T.Vector4(0.45, 0.55, 0.65, 1),
+          new T.Vector4(0.8, 0.7, 0.6, 1),
+        ],
+        "vec4",
+      );
       return element(table, float(1));
     },
   },
@@ -308,44 +312,44 @@ window.shaderConstructorsProbe = async (gpu) => {
       const gates = row.gate ?? [0];
       for (const gate of gates) {
         try {
-        const b = new NodeMaterialBuilder();
-        const color = row.native(b);
-        b.output.color = color;
-        const material = b.build();
-        const mesh = new Mesh(geometry, material);
-        scene.add(mesh);
-        resolveWorldTransforms(scene);
-        const refMat = new T.MeshBasicNodeMaterial();
-        refMat.fragmentNode = row.reference();
-        const refMesh = new T.Mesh(rg, refMat);
-        rs.add(refMesh);
-        reference.setRenderTarget(rt);
-        reference.render(rs, rc);
-        const oracle = await reference.readRenderTargetPixelsAsync(
-          rt,
-          0,
-          gpu ? rt.height - 1 : 0,
-          4,
-          1,
-        );
-        native.render(
-          scene,
-          [createFullscreenViewport(camera)],
-          undefined,
-          target,
-        );
-        const actual = Array.from(
-          new Uint8Array(await native.readPixels(target)),
-        ).slice(0, 16);
-        const expected = Array.from(oracle).slice(0, 16);
-        let max = 0;
-        for (let i = 0; i < actual.length; i++)
-          max = Math.max(max, Math.abs(actual[i] - expected[i]) / 255);
-        rows.push({ name: row.name, gate, max, actual, expected });
-        material.dispose();
-        scene.remove(mesh);
-        rs.remove(refMesh);
-        refMat.dispose();
+          const b = new NodeMaterialBuilder();
+          const color = row.native(b);
+          b.output.color = color;
+          const material = b.build();
+          const mesh = new Mesh(geometry, material);
+          scene.add(mesh);
+          resolveWorldTransforms(scene);
+          const refMat = new T.MeshBasicNodeMaterial();
+          refMat.fragmentNode = row.reference();
+          const refMesh = new T.Mesh(rg, refMat);
+          rs.add(refMesh);
+          reference.setRenderTarget(rt);
+          reference.render(rs, rc);
+          const oracle = await reference.readRenderTargetPixelsAsync(
+            rt,
+            0,
+            gpu ? rt.height - 1 : 0,
+            4,
+            1,
+          );
+          native.render(
+            scene,
+            [createFullscreenViewport(camera)],
+            undefined,
+            target,
+          );
+          const actual = Array.from(
+            new Uint8Array(await native.readPixels(target)),
+          ).slice(0, 16);
+          const expected = Array.from(oracle).slice(0, 16);
+          let max = 0;
+          for (let i = 0; i < actual.length; i++)
+            max = Math.max(max, Math.abs(actual[i] - expected[i]) / 255);
+          rows.push({ name: row.name, gate, max, actual, expected });
+          material.dispose();
+          scene.remove(mesh);
+          rs.remove(refMesh);
+          refMat.dispose();
         } catch (error) {
           const message =
             error instanceof Error ? error.message : String(error);
