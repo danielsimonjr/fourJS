@@ -511,3 +511,19 @@ export {
   shaderUnpackFloatNode,
   type TslShaderConstantName,
 } from "./shader-math-nodes.js";
+
+export {
+  ShaderCodeNode,
+  ShaderFunctionNode,
+  shaderCall,
+  shaderCodeNode,
+  shaderExpressionNode,
+  shaderFunctionCallNode,
+  shaderFunctionNode,
+} from "./shader-code-nodes.js";
+export type {
+  ShaderCodeLanguage,
+  ShaderSnippetFunction,
+  ShaderSnippetInput,
+  ShaderSnippetType,
+} from "./shader-code-nodes.js";

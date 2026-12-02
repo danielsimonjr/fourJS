@@ -1,6 +1,6 @@
 # Three.js r187 public TSL inventory
 
-The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **744 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
+The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **751 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
 
 | Existing inventory                                             | All names | Names on `three/tsl` |
 | -------------------------------------------------------------- | --------: | -------------------: |
@@ -203,6 +203,33 @@ phases `none`. r187 `EventNode.setup` pipeline-callback registration
 | Group                                             | Newly counted bindings                                                                                                     | Evidence                                                                                                                                                    |
 | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | #1393 TSL loop and utility nodes (7 GPU + 1 host) | `LoopNode`, `FunctionOverloadingNode`, `DebugNode`, `SampleNode`, `RotateNode`, `MaxMipLevelNode`, `matcapUV`, `EventNode` | [Loop and utility fixture](../tests/browser/fixtures/shader-loop-utils-page.mjs) · [Package checks](../packages/materials/tests/shader-loop-utils.test.mjs) |
+
+## Named comparisons through #1395a
+
+The seven `nodes/code` names below were uncredited. `js` is host-only and lands
+with #1395b, which closes #1395. These seven do not overlap the 218 outside
+names through #1376, so outside-inventory credit is **225** and the documented
+lower bound is **751 of 819** (526 inventory + 225 outside).
+
+| Group                     | Newly counted bindings                                                                         | Evidence                                                                                                                                                                                                                      |
+| ------------------------- | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| #1395a code nodes (7 GPU) | `CodeNode`, `ExpressionNode`, `FunctionNode`, `FunctionCallNode`, `call`, `code`, `expression` | [Code-node fixture](../tests/browser/fixtures/shader-code-nodes-page.mjs) · [CPU oracle](../tests/browser/fixtures/shader-code-nodes-expected.mjs) · [Package checks](../packages/materials/tests/shader-code-nodes.test.mjs) |
+
+Each of the six rows is a full RGBA readback on WebGL2 and WebGPU against pinned
+three.js `0.187.0` and a closed-form CPU value. The GLSL row uses `vec4(...)` and
+the WGSL row `vec4<f32>(...)`, so the two backends do not share one source
+string. Every column is a distinct input, every row stays off the page's clear
+colour on both sides, and fourJS matches r187 exactly after the CPU check.
+`CodeNode` and `code` are exercised through an include the row's helper calls:
+an empty include is a compile error, so the row cannot pass without it.
+
+§60 (revision 1.11, RFC 0001 Q1) forbids a source-string material at every tier,
+so these helpers compile the snippet into graph nodes while the application is
+written; nothing downstream sees the text. The package checks prove that — the
+serialized graph contains no fragment of the source. `expression` reports
+`nodeType` as its second argument, `call` takes the function first, and
+`FunctionCallNode` takes an object of parameters, all matching r187's own order.
+`out`/`inout` parameters belong to #1385 and are refused here.
 
 ## Named comparisons through #1376
 
