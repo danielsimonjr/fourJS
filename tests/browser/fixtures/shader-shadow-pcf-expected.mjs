@@ -142,8 +142,9 @@ export function expectedPcfRows(
  * edge therefore read the same value, which is what makes the rows portable
  * between r187's WebGL and WebGPU builds: those two disagree about which face
  * a +Z-ish direction reads, and a per-face map would make the expected value
- * build-dependent. The orientation still matters through `maxAbs`, which is
- * what the `noDiv` mutation below shows.
+ * build-dependent. The `maxAbs` divide is load-bearing on the nonzero-radius
+ * point row at distance 1.5: dropping it makes that row fully lit while the
+ * radius-zero rows at three and four units stay dark.
  */
 export const CUBE_FACE_DEPTH = 0.2791;
 

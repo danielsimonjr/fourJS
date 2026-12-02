@@ -67,11 +67,12 @@ export interface ShaderPointDiskShadowFilterOptions {
  * The `"screen"` domain's `screenCoordinate` is r187's own coordinate, so the
  * noise value is identical. A `"surface"` graph — which the point filter needs,
  * because a cube sampler is surface-only — has no screen coordinate, so the
- * rotation uses `fragmentPixel`: the same pixel centre measured from the
- * bottom-left instead of r187's top-left. The two agree exactly on a target one
- * pixel tall (both report `y = 0.5`), and every row of the comparison fixture
- * renders on a single-row target; at other heights pass `rotation` explicitly
- * with the y flip you want.
+ * rotation uses `fragmentPixel`. On r187's **WebGL** build, `screenCoordinate`
+ * measures y downward from the top while `fragmentPixel` measures y upward from
+ * the bottom; the two agree exactly on a one-pixel-tall target (both report
+ * `y = 0.5`). On taller WebGL targets pass `rotation` explicitly with that y
+ * flip (`height − y`). Multi-row rotation parity against r187 WebGPU is not
+ * reliable — r187's own WebGPU readback was observed flipping between loads.
  */
 function diskRotation(b: ShaderGraphBuilder): ShaderExpression {
   const position =
@@ -119,10 +120,9 @@ function planarTexel(
  *
  * A `"screen"` graph's rotation is r187's own, because `screenCoordinate` is
  * the same coordinate r187 reads. A `"surface"` graph has no screen
- * coordinate, so it rotates by `fragmentPixel` — the same pixel centre
- * measured from the bottom-left instead of r187's top-left. The two agree
- * exactly on a one-pixel-tall target (both report `y = 0.5`); elsewhere pass
- * `rotation` with the flip you want.
+ * coordinate, so it rotates by `fragmentPixel`; on r187's WebGL build that
+ * matches `screenCoordinate` on a one-pixel-tall target, and on taller WebGL
+ * targets pass `rotation` with the WebGL y flip (`height − y`) described above.
  *
  * ```ts
  * const shadow = shaderPcfShadowFilter(builder, {

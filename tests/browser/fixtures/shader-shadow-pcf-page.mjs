@@ -8,10 +8,12 @@
  * references resolve to the values this fixture expects, and the fourJS side
  * passes the same numbers as shader operands.
  *
- * The rows are one-pixel-tall readbacks, which is what makes the rotation
- * comparable: r187 reads `screenCoordinate` (top-left pixels) and fourJS's
- * surface graph reads `fragmentPixel` (bottom-left pixels), and on a
- * one-row target both report `y = 0.5`.
+ * The main rows are one-pixel-tall readbacks. On r187's WebGL build,
+ * `screenCoordinate` counts y downward from the top while fourJS's surface
+ * `fragmentPixel` counts y upward from the bottom, and on a one-row target
+ * both report `y = 0.5`. A two-row WebGL-only block passes an explicit
+ * y-flipped rotation; r187 WebGPU's own multi-row rotation was flaky, so
+ * that block stays off the WebGPU project.
  */
 import { planeGeometry } from "@fourjs/geometry";
 import {
