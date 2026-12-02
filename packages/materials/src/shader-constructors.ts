@@ -51,6 +51,12 @@ function floatToIntegerPack(
   }
 }
 
+function shaderOperand(part: ShaderOperand | Matrix3 | Matrix4): ShaderOperand {
+  if (part instanceof Matrix3 || part instanceof Matrix4)
+    throw new TypeError("A matrix constructor column must be a vector.");
+  return part;
+}
+
 function lanes(
   value: ShaderOperand,
   builder: ShaderGraphBuilder,
@@ -290,7 +296,7 @@ export function shaderMat2(
 /** TSL `mat3(...)` — identity, packed literals, columns or expressions. */
 export function shaderMat3(
   builder: ShaderGraphBuilder,
-  ...parts: readonly ShaderOperand[]
+  ...parts: readonly (ShaderOperand | Matrix3)[]
 ): ShaderExpression {
   if (!parts.length)
     return builder.constant(Array.from(IDENTITY_MAT3.elements), {
@@ -313,7 +319,7 @@ export function shaderMat3(
   }
   if (parts.length === 3)
     return builder.matrixFromColumns(
-      ...parts.map((part) => builder.expression(part)),
+      ...parts.map((part) => builder.expression(shaderOperand(part))),
     );
   if (parts.length === 9)
     return builder.constant(parts as readonly number[], { type: "mat3" });
@@ -325,7 +331,7 @@ export function shaderMat3(
 /** TSL `mat4(...)` — identity, packed literals, columns or expressions. */
 export function shaderMat4(
   builder: ShaderGraphBuilder,
-  ...parts: readonly ShaderOperand[]
+  ...parts: readonly (ShaderOperand | Matrix4)[]
 ): ShaderExpression {
   if (!parts.length)
     return builder.constant(Array.from(IDENTITY_MAT4.elements), {
@@ -348,7 +354,7 @@ export function shaderMat4(
   }
   if (parts.length === 4)
     return builder.matrixFromColumns(
-      ...parts.map((part) => builder.expression(part)),
+      ...parts.map((part) => builder.expression(shaderOperand(part))),
     );
   if (parts.length === 16)
     return builder.constant(parts as readonly number[], { type: "mat4" });
