@@ -195,7 +195,9 @@ it("lowers If, Switch, and Stack through shaderFn", () => {
 it("covers proxy arity padding, if/else helpers, and validation branches", () => {
   const b = screen();
   expect(shaderGetConstNodeType(shaderNodeObject(b, true), b)).toBe("float");
-  expect(() => shaderGetConstNodeType(shaderNodeObject(b, 1))).toThrow(/builder/);
+  expect(() => shaderGetConstNodeType(shaderNodeObject(b, 1))).toThrow(
+    /builder/,
+  );
   const padded = shaderNodeProxy(
     b,
     (_builder, value) => _builder.expression(value).abs(),
@@ -204,11 +206,13 @@ it("covers proxy arity padding, if/else helpers, and validation branches", () =>
   expect(b.typeOf(padded)).toBe("float");
   const clipped = shaderNodeProxy(b, (_builder, value) =>
     _builder.expression(value).negate(),
-  )
-    .setParameterLength(1, 1)(1, 2, 3);
+  ).setParameterLength(1, 1)(1, 2, 3);
   expect(b.typeOf(clipped)).toBe("float");
   expect(() =>
-    shaderAddMethodChaining("badArity", null as unknown as () => ShaderExpression),
+    shaderAddMethodChaining(
+      "badArity",
+      null as unknown as () => ShaderExpression,
+    ),
   ).toThrow(/function/);
   shaderAddMethodChaining("dupChain", (node) => node.add(1));
   shaderAddMethodChaining("dupChain", (node) => node.add(2));
