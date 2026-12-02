@@ -4,6 +4,7 @@ import {
   shaderBasicPointShadowFilter,
   shaderBasicShadowFilter,
   shaderVSMShadowFilter,
+  type ShaderExpression,
   type ShaderGraph,
 } from "../src/index.js";
 
@@ -63,9 +64,9 @@ it("binds the array layer operand by node identity, not a constant", () => {
   // The shipped layer test only compares whole graphs for inequality, so a
   // builder that replaced the layer with any constant would still pass it.
   for (const buildLayer of [
-    (b: ShaderGraphBuilder, coord: number, layer: number) =>
+    (b: ShaderGraphBuilder, coord: ShaderExpression, layer: ShaderExpression) =>
       shaderBasicShadowFilter(b, "shadowMap", coord, { depthLayer: layer }),
-    (b: ShaderGraphBuilder, coord: number, layer: number) =>
+    (b: ShaderGraphBuilder, coord: ShaderExpression, layer: ShaderExpression) =>
       shaderVSMShadowFilter(b, "vsmMoments", coord, { depthLayer: layer }),
   ]) {
     const b = new ShaderGraphBuilder("surface");
@@ -270,9 +271,9 @@ it("samples a 2D shadow map at the shadow coordinate's xy, in that order", () =>
   // a transposed or swapped uv reads the same texel there. Pin the operand
   // identity and component order here instead.
   for (const buildFilter of [
-    (b: ShaderGraphBuilder, coord: number) =>
+    (b: ShaderGraphBuilder, coord: ShaderExpression) =>
       shaderBasicShadowFilter(b, "shadowMap", coord),
-    (b: ShaderGraphBuilder, coord: number) =>
+    (b: ShaderGraphBuilder, coord: ShaderExpression) =>
       shaderVSMShadowFilter(b, "vsmMoments", coord),
   ]) {
     const b = new ShaderGraphBuilder("surface");
@@ -303,9 +304,9 @@ it("samples a 2D shadow map at the shadow coordinate's xy, in that order", () =>
 
 it("omits the array branch when no layer is supplied", () => {
   for (const buildFilter of [
-    (b: ShaderGraphBuilder, coord: number) =>
+    (b: ShaderGraphBuilder, coord: ShaderExpression) =>
       shaderBasicShadowFilter(b, "shadowMap", coord),
-    (b: ShaderGraphBuilder, coord: number) =>
+    (b: ShaderGraphBuilder, coord: ShaderExpression) =>
       shaderVSMShadowFilter(b, "vsmMoments", coord),
   ]) {
     const b = new ShaderGraphBuilder("surface");
