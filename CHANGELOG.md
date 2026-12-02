@@ -8,6 +8,18 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-02 — Structural utility node class parity (#1392a)
+
+- Added `@fourjs/materials` `shader-structural` helpers — `shaderArrayElementNode`,
+  `shaderConvertNode`, `shaderFlipNode`, `shaderJoinNode`, `shaderMemberNode`,
+  `shaderSetNode` and `shaderSplitNode` — and dual-backend browser comparisons
+  for the seven CPU-comparable r187 `nodes/utils` structural classes. Each has
+  an individual fragment readback against the pinned r187 constructor and an
+  independent CPU color. The WebGPU `StorageArrayElementNode` readback and the
+  issue close follow with #1392b. The documented `three/tsl` behavioral lower
+  bound is **717 of 819** (526 inventory + 191 outside) after #1391.
+  [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1392a)
+
 ### 2026-12-02 — TSL control flow and node authoring parity (#1391)
 
 - Added `@fourjs/materials` `shader-tsl-authoring` helpers and dual-backend browser

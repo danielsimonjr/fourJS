@@ -1,0 +1,179 @@
+/**
+ * TSL `nodes/utils` structural node classes (r187; three@0.187.0).
+ * Mirrors {@link https://github.com/mrdoob/three.js/blob/r187/src/nodes/utils/}
+ * `ArrayElementNode`, `ConvertNode`, `FlipNode`, `JoinNode`, `MemberNode`,
+ * `SetNode`, and `SplitNode`. The storage element class ships with #1392b.
+ */
+import {
+  ShaderExpression,
+  type ShaderGraphBuilder,
+  type ShaderOperand,
+} from "./node-material-builder.js";
+import { shaderConvert } from "./shader-constructors.js";
+import {
+  SHADER_VALUE_COMPONENTS,
+  type ShaderValueType,
+} from "./shader-graph.js";
+import { ShaderStructValue } from "./shader-struct.js";
+
+/** Lane letters r187 `vectorComponents` orders by type width. */
+const VECTOR_LANES = "xyzw";
+
+function scalarOrVector(type: ShaderValueType, what: string): number {
+  if (type === "mat2" || type === "mat3" || type === "mat4")
+    throw new RangeError(`${what} needs a scalar or vector; got ${type}.`);
+  return SHADER_VALUE_COMPONENTS[type];
+}
+
+/** TSL `ArrayElementNode` — reads a fixed table of like-typed values at a runtime index. */
+export function shaderArrayElementNode(
+  builder: ShaderGraphBuilder,
+  elements: readonly ShaderExpression[],
+  index: ShaderOperand,
+): ShaderExpression {
+  return builder.arrayElement(elements, index);
+}
+
+/** TSL `ConvertNode` — casts a node to a target type string such as `"vec3|color"`. */
+export function shaderConvertNode(
+  builder: ShaderGraphBuilder,
+  source: ShaderOperand,
+  convertTo: string,
+): ShaderExpression {
+  return shaderConvert(builder, source, convertTo);
+}
+
+/**
+ * TSL `SplitNode` — component access (`"yzw"`); the default pattern is `"x"`.
+ * A scalar source ignores the pattern, as r187 does for float and integer nodes.
+ */
+export function shaderSplitNode(
+  builder: ShaderGraphBuilder,
+  source: ShaderOperand,
+  components = "x",
+): ShaderExpression {
+  const node = builder.expression(source);
+  if (SHADER_VALUE_COMPONENTS[builder.typeOf(node)] === 1) return node;
+  return node.swizzle(components);
+}
+
+/** TSL `FlipNode` — computes `1 - lane` for every component named in `components`. */
+export function shaderFlipNode(
+  builder: ShaderGraphBuilder,
+  source: ShaderOperand,
+  components: string,
+): ShaderExpression {
+  const node = builder.expression(source);
+  const width = scalarOrVector(builder.typeOf(node), "shaderFlipNode source");
+  if (
+    !components.length ||
+    Array.from(components).some((lane) => !VECTOR_LANES.includes(lane))
+  )
+    throw new RangeError("shaderFlipNode components must name xyzw lanes.");
+  const lanes = Array.from({ length: width }, (_, i) => {
+    const lane = width === 1 ? node : node.swizzle(VECTOR_LANES[i]);
+    return components.includes(VECTOR_LANES[i]) ? lane.oneMinus() : lane;
+  });
+  switch (width) {
+    case 1:
+      return lanes[0];
+    case 2:
+      return builder.vec2(...lanes);
+    case 3:
+      return builder.vec3(...lanes);
+    default:
+      return builder.vec4(...lanes);
+  }
+}
+
+/**
+ * TSL `JoinNode` — concatenates the lanes of `parts` in order. Without
+ * `nodeType` the result is the vector (or scalar) of the total lane count;
+ * r187 refuses a total that exceeds the requested type.
+ */
+export function shaderJoinNode(
+  builder: ShaderGraphBuilder,
+  parts: readonly ShaderOperand[],
+  nodeType?: Extract<ShaderValueType, "float" | "vec2" | "vec3" | "vec4">,
+): ShaderExpression {
+  if (!parts.length)
+    throw new RangeError("shaderJoinNode needs at least one part.");
+  let width = 0;
+  for (const part of parts) {
+    const type = builder.typeOf(builder.expression(part));
+    if (type === "mat2" || type === "mat3" || type === "mat4")
+      throw new RangeError("shaderJoinNode parts must be scalars or vectors.");
+    width += SHADER_VALUE_COMPONENTS[type];
+  }
+  if (nodeType !== undefined && SHADER_VALUE_COMPONENTS[nodeType] !== width)
+    throw new RangeError(
+      `shaderJoinNode parts total ${width} lanes; ${nodeType} holds ${String(SHADER_VALUE_COMPONENTS[nodeType])}.`,
+    );
+  const target = nodeType ?? (width === 1 ? "float" : `vec${width}`);
+  switch (target) {
+    case "float":
+      return builder.expression(parts[0]);
+    case "vec2":
+      return builder.vec2(...parts);
+    case "vec3":
+      return builder.vec3(...parts);
+    default:
+      return builder.vec4(...parts);
+  }
+}
+
+/** TSL `MemberNode` — reads a named field of a typed shader record. */
+export function shaderMemberNode<F extends string>(
+  value: ShaderStructValue<F>,
+  name: F,
+): ShaderExpression {
+  return value.get(name);
+}
+
+/**
+ * TSL `SetNode` — writes `target` into the contiguous source lanes named by
+ * `components` and keeps the remaining source lanes. The target must supply
+ * exactly one lane per named component, as r187 builds it at that width.
+ */
+export function shaderSetNode(
+  builder: ShaderGraphBuilder,
+  source: ShaderOperand,
+  components: string,
+  target: ShaderOperand,
+): ShaderExpression {
+  const node = builder.expression(source);
+  const width = scalarOrVector(builder.typeOf(node), "shaderSetNode source");
+  const start = components.length ? VECTOR_LANES.indexOf(components[0]) : -1;
+  if (start < 0)
+    throw new RangeError(
+      "shaderSetNode components must name xyzw source lanes.",
+    );
+  if (
+    start + components.length > width ||
+    Array.from(components).some((lane, i) => VECTOR_LANES[start + i] !== lane)
+  )
+    throw new RangeError(
+      "shaderSetNode components must be contiguous xyzw lanes within the source width.",
+    );
+  const value = builder.expression(target);
+  if (SHADER_VALUE_COMPONENTS[builder.typeOf(value)] !== components.length)
+    throw new RangeError(
+      "shaderSetNode target must supply one lane per named component.",
+    );
+  if (width === 1) return value;
+  const parts: ShaderOperand[] = [];
+  if (start > 0) parts.push(node.swizzle(VECTOR_LANES.slice(0, start)));
+  parts.push(value);
+  if (start + components.length < width)
+    parts.push(
+      node.swizzle(VECTOR_LANES.slice(start + components.length, width)),
+    );
+  switch (width) {
+    case 2:
+      return builder.vec2(...parts);
+    case 3:
+      return builder.vec3(...parts);
+    default:
+      return builder.vec4(...parts);
+  }
+}
