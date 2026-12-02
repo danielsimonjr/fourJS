@@ -115,7 +115,9 @@ it("matches the r187 toon outline factory defaults and validates its arguments",
   const direct = new ToonOutlinePassNode(scene, camera, [1, 1, 1], 0.02, 0.75);
   expect(direct.thicknessNode).toBe(0.02);
   expect(direct.alphaNode).toBe(0.75);
-  expect(() => toonOutlinePass(scene, camera, [0, 0, 0], -1)).toThrow(RangeError);
+  expect(() => toonOutlinePass(scene, camera, [0, 0, 0], -1)).toThrow(
+    RangeError,
+  );
   expect(() => toonOutlinePass(scene, camera, [0, 0, 0], Number.NaN)).toThrow(
     RangeError,
   );
@@ -187,7 +189,10 @@ it("outlines toon meshes for the duration of the render and restores the scene",
     planeGeometry(),
     createToonShaderMaterial({ style: "bands" }),
   );
-  const mixed = new Mesh(planeGeometry(), [new ToonMaterial(), new UnlitMaterial()]);
+  const mixed = new Mesh(planeGeometry(), [
+    new ToonMaterial(),
+    new UnlitMaterial(),
+  ]);
   const flat = new Mesh(planeGeometry(), new UnlitMaterial());
   scene.add(toon, mixed, flat, camera);
 
