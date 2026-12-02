@@ -1,3 +1,4 @@
+/** Direct r187 comparisons for #1391 TSL authoring and control-flow exports. */
 import { expect, it } from "vitest";
 import {
   If,
