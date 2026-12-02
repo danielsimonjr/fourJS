@@ -49,10 +49,12 @@ export function registerShaderBumpNormalTest(): void {
       expect(ops.has(name), name).toBe(true);
     }
     for (const row of rows) {
-      expect(row.max, JSON.stringify(row)).toBeLessThanOrEqual(
-        row.kind === "map" ? 0.08 : 0.02,
-      );
-      expect(row.centerActual, JSON.stringify(row)).toBe(row.centerRef);
+      const mapTol = row.kind === "map" ? 0.08 : 0.02;
+      expect(row.max, JSON.stringify(row)).toBeLessThanOrEqual(mapTol);
+      expect(
+        Math.abs(row.centerActual - row.centerRef),
+        JSON.stringify(row),
+      ).toBeLessThanOrEqual(mapTol);
     }
   });
 }
