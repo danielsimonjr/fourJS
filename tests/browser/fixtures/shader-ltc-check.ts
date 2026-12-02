@@ -188,7 +188,12 @@ export function registerLtcTest(): void {
           for (let channel = 0; channel < 3; channel++) {
             const delta = Math.abs((a[channel] ?? 0) - (c[channel] ?? 0));
             const tolerance =
-              halfUnit(Math.max(Math.abs(a[channel] ?? 0), Math.abs(c[channel] ?? 0)) || 1) * 3;
+              halfUnit(
+                Math.max(
+                  Math.abs(a[channel] ?? 0),
+                  Math.abs(c[channel] ?? 0),
+                ) || 1,
+              ) * 3;
             if (delta > tolerance) best = Math.max(best, delta);
           }
         }
