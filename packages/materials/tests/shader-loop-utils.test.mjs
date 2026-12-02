@@ -77,6 +77,16 @@ it("matches r187 EventNode update phases for every event type", () => {
     expect(native.updateBeforeType, type).toBe(reference.updateBeforeType);
     expect(native.updateAfterType, type).toBe(reference.updateAfterType);
     expect(native.eventType).toBe(reference.eventType);
+    // Pipeline events stay on r187 `setup()`, which fourJS does not implement.
+    if (type === "beforeRenderPipeline" || type === "afterRenderPipeline") {
+      expect([
+        native.updateType,
+        native.updateBeforeType,
+        native.updateAfterType,
+      ]).toEqual(["none", "none", "none"]);
+      expect(typeof native.setup).toBe("undefined");
+      expect(typeof reference.setup).toBe("function");
+    }
     for (const hook of ["update", "updateBefore", "updateAfter"]) {
       native[hook](1);
       reference[hook](1);

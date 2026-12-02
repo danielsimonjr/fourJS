@@ -168,8 +168,11 @@ the viewport and stays off the clear color on both fourJS and r187. `LoopNode` i
 bounded: the fixture uses the native `shaderLoopNode` fold, and unbounded `while`
 loops remain out of the offline transpiler. `FunctionOverloadingNode` is compared
 through the native `ShaderFunction.overload` set. `EventNode` is host-only (it
-has no GPU output), so its update phases are compared in the package test by
-constructing the r187 export and `shaderEventNode` for every event type.
+has no GPU output). Credit covers the constructor's update-phase mapping
+(`updateType` / `updateBeforeType` / `updateAfterType`) for every event type,
+including that `beforeRenderPipeline` and `afterRenderPipeline` leave those
+phases `none`. r187 `EventNode.setup()` pipeline-callback registration
+(`onBeforePipelineCallbacks` / `onAfterPipelineCallbacks`) is not compared.
 
 | Group                                             | Newly counted bindings                                                                                                     | Evidence                                                                                                                                                    |
 | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |

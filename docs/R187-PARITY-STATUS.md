@@ -52,9 +52,10 @@ Fourteen `nodes/math` class exports and numeric constants are credited through #
 - **Math node classes and constants.** Each of the eight node classes and six numeric constants has a dedicated row on WebGL2 and WebGPU against r187 constructor graphs, native `shader-math-nodes` helpers and CPU bytes. Constant rows compare float32 bit patterns. Constants also match scalar values in a package test. [Math node fixture](../tests/browser/fixtures/shader-math-nodes-page.mjs) · [Constant test](../packages/materials/tests/shader-math-nodes.test.mjs)
 
 Twenty-four TSL constructor and conversion bindings from `nodes/tsl` account for the increase from 647 to 671. Eight viewport texture bindings raise the bound to 679, eight bump and normal bindings raise it to 687, six screen and render-output bindings raise it to 693, seventeen control-flow and node-authoring bindings raise it to 710, and eight loop and utility bindings raise it to **718 of 819**.
-[Named comparisons through #1390](R187-TSL-ENTRYPOINT.md#named-comparisons-through-1390)
+[Named comparisons through #1390](R187-TSL-ENTRYPOINT.md#named-comparisons-through-1390) · [Named comparisons through #1393](R187-TSL-ENTRYPOINT.md#named-comparisons-through-1393)
 
 - **TSL constructors and conversions.** Each of the 23 GPU names has an individual fragment readback on WebGL2 and WebGPU against r187 and an independent CPU color. Integer lanes are affinely mapped into (0, 1) so a negative or zero component is not collapsed by unorm clipping. `defined` matches explicit host booleans and r187 `defined` on literals and constant nodes. [Constructor fixture](../tests/browser/fixtures/shader-constructors-page.mjs) · [Package checks](../packages/materials/tests/shader-constructors.test.ts)
+- **Loop and utility nodes.** Seven GPU names (`LoopNode`, `FunctionOverloadingNode`, `DebugNode`, `SampleNode`, `RotateNode`, `MaxMipLevelNode`, `matcapUV`) have RGBA readbacks on WebGL2 and WebGPU against r187 and an independent CPU value. `EventNode` is host-only: the package test compares update-phase mapping for every event type. It does not compare r187 `EventNode.setup()` pipeline-callback registration. `LoopNode` is bounded. [Loop and utility fixture](../tests/browser/fixtures/shader-loop-utils-page.mjs) · [Package checks](../packages/materials/tests/shader-loop-utils.test.mjs)
 
 ### Merged since #1301
 

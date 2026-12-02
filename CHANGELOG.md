@@ -15,7 +15,8 @@ specification; until then, entries are grouped by date under **Unreleased**.
   `RotateNode` and `MaxMipLevelNode`, plus `shaderMatcapUv` beside
   `createMatcapMaterial`. Seven GPU names are compared on WebGL2 and WebGPU
   against pinned three.js `0.187.0` with independent CPU values; `EventNode` is
-  a host-only comparison because it has no fragment output. `LoopNode` is
+  a host-only update-phase comparison (r187 `setup()` pipeline registration is
+  not compared) because it has no fragment output. `LoopNode` is
   bounded — unbounded loops stay out of the offline transpiler. The documented
   `three/tsl` behavioral lower bound is **718 of 819** (526 inventory + 192
   outside). [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1393)

@@ -135,7 +135,9 @@ const NO_PHASE = ["none", "none", "none"] as const;
  * r187 `EventNode`: records the update phase an event fires in and invokes the
  * callback from the matching `update`/`updateBefore`/`updateAfter` hook. Pair
  * {@link ShaderEventNode.updateType} with `@fourjs/render`'s
- * `scheduleShaderUpdate` to run the callback at that boundary.
+ * `scheduleShaderUpdate` to run the callback at that boundary. Pipeline types
+ * (`beforeRenderPipeline`, `afterRenderPipeline`) leave those phases `none`;
+ * r187 registers them in `setup()`, which this class does not implement.
  */
 export class ShaderEventNode {
   readonly eventType: string;
