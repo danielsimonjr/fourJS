@@ -8,6 +8,21 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-02 — Basic and VSM shadow filter parity (#1380a)
+
+- Added `@fourjs/materials` `shaderBasicShadowFilter`, `shaderBasicPointShadowFilter`
+  and `shaderVSMShadowFilter`, mirroring r187's `BasicShadowFilter`,
+  `BasicPointShadowFilter` and `VSMShadowFilter` as graph helpers. The browser
+  fixture rasterizes stored depths into an r187 `DepthTexture` and a
+  per-face `CubeDepthTexture`, compares the binary depth predicates and the VSM
+  Chebyshev remap per texel on WebGL2 and WebGPU, and package checks mirror the
+  graph compositions. After merging `origin/main` at **757 of 819** (#1394a),
+  the documented `three/tsl` behavioral lower bound is **760 of 819**
+  (526 inventory + 234 outside). Part of #1380.
+  [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1380a)
+- TypeDoc source links now accept credential-bearing `https://user:token@github.com/…`
+  remotes and still emit only `owner/name` in the generated URL.
+
 ### 2026-12-02 — EON, environment-BRDF and SH helpers (#1382b)
 
 - Added `@fourjs/materials` `shaderBrdfEon`, `shaderEonDirectionalAlbedo`,
@@ -20,8 +35,8 @@ specification; until then, entries are grouped by date under **Unreleased**.
   and whose `s = L·V − dotNL·dotNV` changes sign, so the `s > 0` branch and its
   `max` divisor are observable. The `EnvironmentBRDF` row keeps both the DFG
   scale and bias terms; the two SH rows run at two axis normals so the `y` and
-  `x` bands cannot be exchanged. After #1394a (**757 of 819**), the documented
-  `three/tsl` behavioral lower bound is **761 of 819** (526 inventory + 235
+  `x` bands cannot be exchanged. After #1380a (**760 of 819**), the documented
+  `three/tsl` behavioral lower bound is **764 of 819** (526 inventory + 238
   outside). Closes #1382.
   [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1382b)
 

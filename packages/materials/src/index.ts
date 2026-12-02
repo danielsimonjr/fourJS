@@ -559,3 +559,11 @@ export type {
   ShaderEonDirectionalAlbedoInputs,
   ShaderGetShIrradianceAtInputs,
 } from "./shader-eon-sh.js";
+
+export {
+  shaderBasicPointShadowFilter,
+  shaderBasicShadowFilter,
+  shaderVSMShadowFilter,
+  type ShaderPlanarShadowFilterOptions,
+  type ShaderPointShadowFilterOptions,
+} from "./shader-shadow-basic.js";

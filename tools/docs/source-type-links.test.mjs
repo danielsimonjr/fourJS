@@ -6,8 +6,77 @@ import { join } from "node:path";
 import { test } from "node:test";
 import {
   committedSourceLinks,
+  githubRepository,
   sourceTypeResolver,
 } from "./source-type-links.mjs";
+
+test("githubRepository keeps only owner/name from credential-bearing remotes", () => {
+  const token = "ghs_THIS_IS_A_FAKE_TOKEN";
+  const authed = `https://x-access-token:${token}@github.com/danielsimonjr/fourJS.git`;
+  assert.equal(githubRepository(authed), "danielsimonjr/fourJS");
+  assert.equal(
+    githubRepository("https://github.com/danielsimonjr/fourJS.git"),
+    "danielsimonjr/fourJS",
+  );
+  assert.equal(
+    githubRepository("git@github.com:danielsimonjr/fourJS.git"),
+    "danielsimonjr/fourJS",
+  );
+  assert.equal(
+    githubRepository("ssh://git@github.com/danielsimonjr/fourJS.git"),
+    "danielsimonjr/fourJS",
+  );
+  const parsed = githubRepository(authed);
+  assert.ok(parsed);
+  assert.equal(parsed.includes(token), false);
+  assert.equal(parsed.includes("x-access-token"), false);
+  assert.equal(parsed.includes("@"), false);
+});
+
+test("committed source links never embed remote credentials", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "fourjs-source-links-auth-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const git = (...args) =>
+    execFileSync("git", ["-C", root, ...args], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    }).trim();
+  git("init", "--quiet");
+  const token = "ghs_THIS_IS_A_FAKE_TOKEN";
+  git(
+    "remote",
+    "add",
+    "origin",
+    `https://x-access-token:${token}@github.com/example/fixture.git`,
+  );
+  const dir = join(root, "packages", "sample", "src"),
+    file = join(dir, "api.ts");
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(file, "export const n = 1;\n");
+  git("add", "packages");
+  git(
+    "-c",
+    "user.name=Test",
+    "-c",
+    "user.email=test@example.com",
+    "-c",
+    "commit.gpgsign=false",
+    "commit",
+    "-qm",
+    "fixture",
+  );
+  const source = committedSourceLinks(root);
+  const url = source(file, 1);
+  assert.match(
+    url,
+    new RegExp(
+      `^https://github.com/example/fixture/blob/${git("rev-parse", "HEAD")}/packages/sample/src/api.ts#L1$`,
+    ),
+  );
+  assert.equal(url.includes(token), false);
+  assert.equal(url.includes("x-access-token"), false);
+  assert.equal(url.includes("@github.com"), false);
+});
 
 test("local private signature types link to their declaration in the committed source", (t) => {
   const root = mkdtempSync(join(tmpdir(), "fourjs-source-links-"));
