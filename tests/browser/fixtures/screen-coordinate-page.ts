@@ -285,6 +285,7 @@ async function remainderProbe(gpu: boolean) {
       const rt = new T.RenderTarget(w, h);
       rt.texture.colorSpace = T.NoColorSpace;
       try {
+        rt.viewport.set(rect.x, rect.y, rect.width, rect.height);
         ref.setRenderTarget(rt);
         ref.render(scene, cam);
         const refRaw = await ref.readRenderTargetPixelsAsync(rt, 0, 0, w, h);
@@ -306,6 +307,7 @@ async function remainderProbe(gpu: boolean) {
           rect,
           effect: { kind: "graph", graph },
         });
+        ref.setRenderTarget(null);
         const full = [...new Uint8Array(await native.readPixels(target))];
         const pick = (buffer: number[]) => {
           const crop: number[] = [];
@@ -316,7 +318,11 @@ async function remainderProbe(gpu: boolean) {
             }
           return crop;
         };
-        rows.push({ name: row.name, actual: pick(full), expected: pick(expected) });
+        rows.push({
+          name: row.name,
+          actual: pick(full),
+          expected: pick(expected),
+        });
       } finally {
         target.dispose();
         rt.dispose();
