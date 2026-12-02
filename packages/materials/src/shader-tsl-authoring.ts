@@ -131,6 +131,8 @@ function clipProxyParams(
 /** Callable factory returned by {@link shaderNodeProxy} and {@link shaderNodeProxyAssignable}. */
 export type ShaderNodeProxyFactory = {
   (...params: ShaderOperand[]): ShaderExpression;
+  /** Mirrors r187 `nodeProxyAssignable`, which sets `assignable: true` on the node. */
+  assignable: boolean;
   setParameterLength: (min: number, max?: number) => ShaderNodeProxyFactory;
   setName: (name: string) => ShaderNodeProxyFactory;
 };
@@ -154,6 +156,7 @@ export function shaderNodeProxy(
     });
     return create(builder, ...shaderNodeArray(builder, clipped));
   }) as ShaderNodeProxyFactory;
+  factory.assignable = settings?.assignable === true;
   factory.setParameterLength = (min: number, max?: number) => {
     minParams = min;
     maxParams = max ?? min;
@@ -261,7 +264,7 @@ export function shaderFn(
 /** r187 `If(...)` — requires an active stack from {@link shaderFn}. */
 export function shaderIf(
   condition: ShaderOperand,
-  callback: () => void,
+  callback: () => void | ShaderOperand,
 ): ShaderIfBuilder {
   const stack = shaderGetCurrentStack();
   if (!stack)
@@ -295,9 +298,15 @@ export function shaderStack(operand: ShaderOperand): ShaderExpression {
 /** Fluent if/else authoring (r187 `If().Else()`). */
 export class ShaderIfBuilder {
   readonly #condition: ShaderExpression;
+  readonly #then: () => void | ShaderOperand;
 
-  constructor(stack: ShaderTslStack, condition: ShaderOperand) {
+  constructor(
+    stack: ShaderTslStack,
+    condition: ShaderOperand,
+    thenCallback: () => void | ShaderOperand,
+  ) {
     this.#condition = stack.builder.expression(condition);
+    this.#then = thenCallback;
   }
 
   recordThen(callback: () => void): void {
@@ -307,6 +316,17 @@ export class ShaderIfBuilder {
   /** Records the taken branch as a choose between prior callbacks. */
   elseBranch(callback: () => void): void {
     callback();
+  }
+
+  /**
+   * Lowers `If(condition, then).Else(otherwise)` to a choose. The fragment
+   * color is this expression, matching r187's assignment inside `If`/`Else`.
+   */
+  elseValue(callback: () => ShaderOperand): ShaderExpression {
+    const whenTrue = this.#then();
+    if (whenTrue === undefined)
+      throw new TypeError("shaderIf elseValue requires a then-branch value.");
+    return this.#condition.compare("!=", 0).choose(whenTrue, callback());
   }
 
   /** Returns a merged expression for a simple if/else pair on one variable. */
@@ -362,9 +382,14 @@ export class ShaderTslStack {
     return this.builder.expression(operand);
   }
 
-  ifBranch(condition: ShaderOperand, callback: () => void): ShaderIfBuilder {
-    const branch = new ShaderIfBuilder(this, condition);
-    branch.recordThen(callback);
+  ifBranch(
+    condition: ShaderOperand,
+    callback: () => void | ShaderOperand,
+  ): ShaderIfBuilder {
+    const branch = new ShaderIfBuilder(this, condition, callback);
+    branch.recordThen(() => {
+      callback();
+    });
     return branch;
   }
 

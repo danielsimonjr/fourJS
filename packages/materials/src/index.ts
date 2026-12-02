@@ -395,6 +395,7 @@ export {
   shaderSinc,
 } from "./shader-curves.js";
 
+export { shaderScreenNode, type ShaderScreenScope } from "./shader-screen.js";
 export {
   shaderScreenPositionFromClip,
   shaderScreenPosition,

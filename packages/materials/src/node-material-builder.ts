@@ -1079,6 +1079,26 @@ export class ShaderGraphBuilder {
   screenSize(): ShaderExpression {
     return this.push({ kind: "screenSize" });
   }
+  /** Renderer pixel ratio for the active screen pass (r187 `screenDPR`). */
+  screenDPR(): ShaderExpression {
+    return this.push({ kind: "screenDPR" });
+  }
+  /** Normalized screen coordinates in `[0, 1]`, top-left origin (r187 `screenUV`). */
+  screenUV(): ShaderExpression {
+    return this.screenCoordinate().divide(this.screenSize());
+  }
+  /** Active viewport width and height in physical pixels (r187 `viewportSize`). */
+  viewportSize(): ShaderExpression {
+    return this.viewport().swizzle("zw");
+  }
+  /** Fragment position inside the active viewport, top-left origin (r187 `viewportCoordinate`). */
+  viewportCoordinate(): ShaderExpression {
+    return this.screenCoordinate().subtract(this.viewport().swizzle("xy"));
+  }
+  /** Normalized position inside the active viewport (r187 `viewportUV`). */
+  viewportUV(): ShaderExpression {
+    return this.viewportCoordinate().divide(this.viewportSize());
+  }
   /** Lower-left coordinates within a rasterized point. Use the sprite variant for PointCloud camera-facing quads. */
   pointUV(source: "primitive" | "sprite" = "primitive"): ShaderExpression {
     return source === "sprite"
