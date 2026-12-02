@@ -21,7 +21,7 @@ The six public NodeUtils helpers have direct comparisons for input types, hashin
 - Extend shader comparisons to add-on effects, further material combinations and backend-specific behavior. The core-node inventory records the precise operations covered for each public name. The accessor, math and six-module compute inventories record their verified scopes. [Core-node inventory](docs/R187-TSL-CORE.md) · [Accessors](docs/R187-TSL-ACCESSORS.md) · [Math and utilities](docs/R187-TSL-MATH-UTILITIES.md) · [Storage and compute](docs/R187-TSL-COMPUTE.md)
 - Extend file-format and JSON fixtures to additional material, animation, external-resource and round-trip cases. [Loader modules](docs/guides/three-loader-modules.md) · [Exporter scope](docs/R187-EXPORTERS.md)
 - Verify further lighting and interactive-tool configurations and collect physical GPU and headset results for the documented device-dependent behaviors. [Lighting](docs/guides/three-light-functions.md) · [Inspector](docs/guides/three-inspector.md) · [Hardware scope](#verification-scope)
-- Verify the 18 procedural noise helpers in the 49-name public MaterialX family. [Scoped comparisons](docs/guides/materialx-shader-functions.md)
+- [x] Compare all 49 public MaterialX shader functions with r187, including 18 procedural fields. [Scoped comparisons](docs/guides/materialx-shader-functions.md)
 
 The capability table below records the **2026-11-30** review through native guided denoising and VRML extrusion. [Reviewed revision](https://github.com/danielsimonjr/fourJS/tree/535f08e1fc7f2dc29692afc26a05df1daa173c14)
 
@@ -2850,6 +2850,8 @@ gets read as history and never actioned. None is urgent; none blocks anything.
 
 ## Done
 
+- 2026-12-01 — Added native MaterialX noise graph fields with signed lattice, octave, cell identity and pixel comparisons.
+
 - [x] 2026-12-01 — Show the public math, animation and luminous-power input shapes directly in the generated API.
 
 - 2026-12-01 — Compared signed and boundary checker coordinates with r187. Point and spot light comparisons now vary the decay exponent and distance cutoff independently on both renderers. Authored spotlight responses also match r187 projector masks, rolled RGB slides and photometric profiles. [Checker comparison](tests/browser/fixtures/shader-checker-page.mjs) · [Light attenuation comparison](tests/browser/fixtures/point-decay-page.mjs)
@@ -3212,3 +3214,5 @@ gets read as history and never actioned. None is urgent; none blocks anything.
 - 2026-12-01 — Mapped the 293 public r187 TSL names outside the four named inventories to their declaring source families and added a reproducible test-reference audit. [Inventory](docs/R187-TSL-ENTRYPOINT.md)
 
 - 2026-12-01 — Restored the standalone dependency graph build and verified its Node CLI, Windows x64 packaging and shared-scanner behavior. [Build instructions](tools/create-dependency-graph/README.md#build-the-standalone-cli)
+
+- 2026-12-01 — Implemented the §106a single-channel SDF text path for caller-supplied glyph distances on WebGL 2 and WebGPU. MSDF rendering, font fallback chains, rich spans and baseline path layout remain open.

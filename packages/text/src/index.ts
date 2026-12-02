@@ -96,3 +96,4 @@ export {
   type TypefaceLayoutOptions,
   type TypefaceGeometryOptions,
 } from "./typeface.js";
+export { createSdfGlyphAtlas, type SdfGlyphAtlas } from "./sdf-atlas.js";

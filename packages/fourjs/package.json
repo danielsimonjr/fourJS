@@ -109,6 +109,10 @@
       "types": "./dist/application.d.ts",
       "import": "./dist/application.js"
     },
+    "./text/sdf": {
+      "types": "./dist/sdf-text-material.d.ts",
+      "import": "./dist/sdf-text-material.js"
+    },
     "./text/node": {
       "types": "./dist/text-node.d.ts",
       "import": "./dist/text-node.js"

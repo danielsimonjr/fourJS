@@ -172,7 +172,22 @@ test("both documentation tools run independently with the original pins and posi
   assert.deepEqual(Object.keys(jobs), ["documentation"]);
   const job = jobs.documentation;
   assert.equal(job.name, "Documentation checks");
-  assert.equal(job["runs-on"], "ubuntu-slim");
+  const host = new Parser(
+    new Lexer(job["runs-on"].slice(3, -2)).lex().tokens,
+    ["github"],
+    [],
+  ).parse();
+  for (const [event, runner] of [
+    ["pull_request", "ubuntu-24.04-arm"],
+    ["push", "ubuntu-slim"],
+    ["workflow_dispatch", "ubuntu-slim"],
+  ]) {
+    const context = JSON.parse(
+      JSON.stringify({ github: { event_name: event } }),
+      data.reviver,
+    );
+    assert.equal(new Evaluator(host, context).evaluate().value, runner);
+  }
   const [checkout, node, architecture, code, confirm] = job.steps;
   const dir = mkdtempSync(join(tmpdir(), "four-doc-binaries-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));

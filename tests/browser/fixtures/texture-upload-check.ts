@@ -2006,8 +2006,8 @@ export function registerTextureUploadTest(): void {
         ).displayColorsProbe(gpu),
       info.project.name === "webgpu",
     );
-    expect(rows).toHaveLength(78);
-    expect(new Set(rows.map((r) => r.op)).size).toBe(8);
+    expect(rows).toHaveLength(96);
+    expect(new Set(rows.map((r) => r.op)).size).toBe(9);
     for (const row of rows)
       for (const [i, expected] of row.expected.entries()) {
         const unit =

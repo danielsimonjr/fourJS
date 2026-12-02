@@ -1,3 +1,4 @@
+import { materialXNoiseSource, materialXNoiseCall } from "@fourjs/render";
 import {
   isShaderComparison,
   isShaderIntegerType,
@@ -594,6 +595,8 @@ function nodeExpression(
         : `${WGSL_TYPES[resultType]}(${node.value.map(wgslNumber).join(", ")})`;
     case "uniform":
       return uniformReadExpression(node.type, context.uniformSlots[node.name]);
+    case "materialXNoise":
+      return materialXNoiseCall(node, context.types, true);
     case "lightProfile":
       return `nodeLightProfile(i32(n${node.slot}), n${node.position})`;
     case "lightShadow":
@@ -1002,6 +1005,12 @@ export function emitShaderGraphWgsl(
     (_, i) => clipDistances.slice(i * 4, i * 4 + 4),
   );
   let code = hardwareClip ? "enable clip_distances;\n" : "";
+  code += materialXNoiseSource(
+    graph,
+    true,
+    analysis.colorReachable,
+    analysis.offsetReachable,
+  );
   if (usesLights) {
     // The renderer's own light-block members (`wgpu-lights.ts`), nested at the
     // block's tail — no extra bind group, one layout, one packer.
@@ -1337,7 +1346,7 @@ function emitScreen(
   };
   const usesUv = attributesUsed(graph, analysis.colorReachable).length > 0;
 
-  let code = "";
+  let code = materialXNoiseSource(graph, true, analysis.colorReachable);
   if (textures.length > 0) {
     code += emitTextureDeclarations(
       textures,

@@ -142,6 +142,7 @@
  * `dispose()` to (§83). Refusing is the smaller lie.
  */
 
+import type { SdfTextMaterial } from "./sdf-text-material.js";
 import { Matrix3, Vector3, type EulerOrder } from "@fourjs/math";
 import { FourError, type JsonValue } from "@fourjs/core";
 import { Path, type BufferGeometry, type Point2D } from "@fourjs/geometry";
@@ -3624,27 +3625,31 @@ export function registerShapeSerializers(
  *
  * Checked on §57's `kind` discriminant rather than with `instanceof`, exactly as
  * {@link requireSpriteMaterial} is and for the same reason: the pipeline is
- * chosen by the material's kind, never by the node's class. A label draws
- * through the **unlit** pipeline with the atlas as §57's `map` and the ink
- * colour as §57's `color` (see `text-node.ts`), so a key resolving to a
- * `"sprite"` or `"standard"` material is a run-time type error that would draw
- * nothing.
+ * chosen by the material's kind. A bitmap Text samples its unlit material map.
+ * Signed-distance Text uses the branded node material carrying its atlas sampler.
  *
  * @throws FourError `INVALID_APPLICATION_STATE`
  */
-function requireUnlitMaterial(
+function requireTextMaterial(
   document: SceneNodeDocument,
   material: Material,
-): UnlitMaterial {
+): UnlitMaterial | SdfTextMaterial {
   if (material.kind === "unlit") {
     // Sound behind the discriminant, which is §57's own contract for what a
     // material *is* — the same read `buildRenderList` makes.
     return material as UnlitMaterial;
   }
+  if (
+    material.kind === "node" &&
+    "isSdfTextMaterial" in material &&
+    material.isSdfTextMaterial === true
+  ) {
+    return material as SdfTextMaterial;
+  }
   const node = document.id ?? null;
   throw new FourError(
     "INVALID_APPLICATION_STATE",
-    `Scene document node ${JSON.stringify(node)} of type ${JSON.stringify(document.type)} resolves to a ${JSON.stringify(material.kind)} material, but a text node draws an "unlit" material — it samples that material's glyph atlas as \`map\` (§56, §57).`,
+    `Scene document node ${JSON.stringify(node)} of type ${JSON.stringify(document.type)} resolves to a ${JSON.stringify(material.kind)} material, but a text node draws an "unlit" material or SdfTextMaterial with its glyph atlas as \`map\` (§56, §57).`,
     { context: { node, type: document.type, kind: material.kind } },
   );
 }
@@ -3741,7 +3746,7 @@ export function registerTextSerializers(
           );
         }
         const data = record(document.data);
-        const material = requireUnlitMaterial(
+        const material = requireTextMaterial(
           document,
           resolveResource<Material>(document, "material", materials),
         );
