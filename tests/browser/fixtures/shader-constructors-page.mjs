@@ -258,14 +258,13 @@ const caseRows = [
       ];
       return shaderElement(b, table, gate);
     },
-    reference: () => {
-      const gate = uniform(1);
+    reference: (gateUniform) => {
       const table = [
         vec4(0.1, 0.2, 0.3, 1),
         vec4(0.45, 0.55, 0.65, 1),
         vec4(0.8, 0.7, 0.6, 1),
       ];
-      return element(table, gate);
+      return element(table, gateUniform);
     },
     gate: [1],
   },
@@ -298,8 +297,6 @@ window.shaderConstructorsProbe = async (gpu) => {
     rc = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
   rc.position.z = 2;
   const rg = new T.PlaneGeometry(2, 2);
-  const rm = new T.MeshBasicNodeMaterial();
-  rs.add(new T.Mesh(rg, rm));
   const rows = [];
   const definedRows = [
     { value: 0, ref: defined(0), native: shaderDefined(0) },
@@ -320,11 +317,12 @@ window.shaderConstructorsProbe = async (gpu) => {
         const mesh = new Mesh(geometry, material);
         scene.add(mesh);
         resolveWorldTransforms(scene);
-        if (row.gate) {
-          const gateUniform = uniform(gate);
-          rm.fragmentNode = row.reference();
-          gateUniform.value = gate;
-        } else rm.fragmentNode = row.reference();
+        const refMat = new T.MeshBasicNodeMaterial();
+        refMat.fragmentNode = row.gate
+          ? row.reference(uniform(gate))
+          : row.reference();
+        const refMesh = new T.Mesh(rg, refMat);
+        rs.add(refMesh);
         reference.setRenderTarget(rt);
         reference.render(rs, rc);
         const oracle = await reference.readRenderTargetPixelsAsync(
@@ -350,6 +348,8 @@ window.shaderConstructorsProbe = async (gpu) => {
         rows.push({ name: row.name, gate, max, actual, expected });
         material.dispose();
         scene.remove(mesh);
+        rs.remove(refMesh);
+        refMat.dispose();
       }
     }
     const authoring = new NodeMaterialBuilder();
@@ -363,7 +363,6 @@ window.shaderConstructorsProbe = async (gpu) => {
     target.dispose();
     rt.dispose();
     rg.dispose();
-    rm.dispose();
     native.dispose();
     await reference.dispose();
   }
