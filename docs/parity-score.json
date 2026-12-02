@@ -4,8 +4,8 @@
   "threeRevision": "0.187.0",
   "totalPublicBindings": 819,
   "inventoryCredit": 526,
-  "outsideBehavioralCredit": 228,
-  "creditedLowerBound": 754,
+  "outsideBehavioralCredit": 232,
+  "creditedLowerBound": 758,
   "ledgerSources": [
     "docs/R187-PARITY-STATUS.md",
     "docs/R187-TSL-ENTRYPOINT.md"
@@ -273,6 +273,10 @@
     },
     "bool": {
       "evidence": "tests/browser/fixtures/shader-constructors-page.mjs",
+      "source": "outside"
+    },
+    "BRDF_EON": {
+      "evidence": "tests/browser/fixtures/shader-eon-sh-page.mjs",
       "source": "outside"
     },
     "BRDF_GGX": {
@@ -711,6 +715,14 @@
       "evidence": "docs/R187-TSL-CORE.md",
       "source": "inventory"
     },
+    "EnvironmentBRDF": {
+      "evidence": "tests/browser/fixtures/shader-eon-sh-page.mjs",
+      "source": "outside"
+    },
+    "EON_DirectionalAlbedo": {
+      "evidence": "tests/browser/fixtures/shader-eon-sh-page.mjs",
+      "source": "outside"
+    },
     "EPSILON": {
       "evidence": "tests/browser/fixtures/shader-math-nodes-page.mjs",
       "source": "outside"
@@ -862,6 +874,10 @@
     "getScreenPositionFromClip": {
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
       "source": "inventory"
+    },
+    "getShIrradianceAt": {
+      "evidence": "tests/browser/fixtures/shader-eon-sh-page.mjs",
+      "source": "outside"
     },
     "getTextureIndex": {
       "evidence": "docs/R187-TSL-CORE.md",

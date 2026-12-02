@@ -533,3 +533,16 @@ export {
   shaderLtcEvaluateVolume,
   shaderLtcUv,
 } from "./shader-ltc.js";
+
+export {
+  shaderBrdfEon,
+  shaderEnvironmentBrdf,
+  shaderEonDirectionalAlbedo,
+  shaderGetShIrradianceAt,
+} from "./shader-eon-sh.js";
+export type {
+  ShaderBrdfEonInputs,
+  ShaderEnvironmentBrdfInputs,
+  ShaderEonDirectionalAlbedoInputs,
+  ShaderGetShIrradianceAtInputs,
+} from "./shader-eon-sh.js";

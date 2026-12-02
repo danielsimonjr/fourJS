@@ -8,6 +8,23 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-02 — EON, environment-BRDF and SH helpers (#1382b)
+
+- Added `@fourjs/materials` `shaderBrdfEon`, `shaderEonDirectionalAlbedo`,
+  `shaderEnvironmentBrdf` and `shaderGetShIrradianceAt`: native ports of r187's
+  `BRDF_EON`, `EON_DirectionalAlbedo`, `EnvironmentBRDF` and
+  `getShIrradianceAt`. Each has a 16×16 `rgba16float` readback on WebGL2 and
+  WebGPU against the named `three/tsl` export and an independent CPU port of the
+  r187 source. The EON rows run at roughness 0 (the `diffuse / π` and raw-albedo
+  gates) and 0.4 on a frame whose light cosine sweeps across a fixed view cosine
+  and whose `s = L·V − dotNL·dotNV` changes sign, so the `s > 0` branch and its
+  `max` divisor are observable. The `EnvironmentBRDF` row keeps both the DFG
+  scale and bias terms; the two SH rows run at `(0, 1, 0)` and `(1, 0, 0)` so
+  the `y` and `x` bands cannot be exchanged. After #1382a (**754 of 819**), the
+  documented `three/tsl` behavioral lower bound is **758 of 819** (526
+  inventory + 232 outside). Closes #1382.
+  [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1382b)
+
 ### 2026-12-02 — Rectangular-area-light LTC helpers (#1382a)
 
 - Added `@fourjs/materials` `shaderLtcUv`, `shaderLtcEvaluate` and

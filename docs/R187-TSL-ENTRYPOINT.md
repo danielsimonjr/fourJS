@@ -1,6 +1,6 @@
 # Three.js r187 public TSL inventory
 
-The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **754 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
+The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **758 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
 
 | Existing inventory                                             | All names | Names on `three/tsl` |
 | -------------------------------------------------------------- | --------: | -------------------: |
@@ -246,6 +246,14 @@ The three `nodes/functions` rectangular-area-light helpers below were credited i
 | Group                  | Newly counted bindings                          | Evidence                                                                                                                                                                                                |
 | ---------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | #1382a LTC helpers (3) | `LTC_Uv`, `LTC_Evaluate`, `LTC_Evaluate_Volume` | [LTC fixture](../tests/browser/fixtures/shader-ltc-page.mjs) · [CPU oracle](../tests/browser/fixtures/shader-ltc-expected.mjs) · [Package graph checks](../packages/materials/tests/shader-ltc.test.ts) |
+
+## Named comparisons through #1382b
+
+The four `nodes/functions` EON, environment-BRDF and SH names below were credited in #1382b. They do not overlap the three LTC names of #1382a or the 225 outside names through #1395a, so they raise outside-inventory credit from **228** to **232** and the documented lower bound to **758 of 819** (526 inventory + 232 outside). Every row is a 16×16 `rgba16float` fragment readback on WebGL2 and WebGPU against the same r187 `three/tsl` export and an independent CPU port of the r187 source. `BRDF_EON` and `EON_DirectionalAlbedo` each run twice: at roughness 0, where r187 returns `diffuse / π` and the raw albedo, and at 0.4 on the general multi-scatter path. The rough rows shade a frame whose `dot(N, V)` is 0.526 while `dot(N, L)` sweeps 0.35 to 1.0 and whose `s = L·V − dotNL·dotNV` changes sign across the viewport, so the `s > 0` branch, its `max(dotNL, dotNV)` divisor and a swapped cosine pair all move the texel. `EnvironmentBRDF` combines the RG16F DFG scale and bias with a `specularF90` of 1 and a dim `specularColor`, so dropping the `specularF90 · fab.y` term is a visible mismatch; the DFG table is the same one #1436 proves word-for-word. `getShIrradianceAt` runs at `(0, 1, 0)` and `(1, 0, 0)` with a coefficient table that sweeps the view, so exchanging the `y` band (element 1) and the `x` band (element 3) moves both rows.
+
+| Group                       | Newly counted bindings                                                      | Evidence                                                                                                                                                                                                                |
+| --------------------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| #1382b EON, BRDF and SH (4) | `BRDF_EON`, `EON_DirectionalAlbedo`, `EnvironmentBRDF`, `getShIrradianceAt` | [EON and SH fixture](../tests/browser/fixtures/shader-eon-sh-page.mjs) · [CPU oracle](../tests/browser/fixtures/shader-eon-sh-expected.mjs) · [Package graph checks](../packages/materials/tests/shader-eon-sh.test.ts) |
 
 ## Reproduce
 

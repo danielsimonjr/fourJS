@@ -10,6 +10,20 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-02 — #1382b adds r187's EON and SH helpers
+  (`BRDF_EON`, `EON_DirectionalAlbedo`, `EnvironmentBRDF`, `getShIrradianceAt`)
+  as `shaderBrdfEon`, `shaderEonDirectionalAlbedo`, `shaderEnvironmentBrdf`,
+  `shaderGetShIrradianceAt` in `@fourjs/materials`. With #1382a already merged,
+  the documented `three/tsl` behavioral lower bound is **758 of 819**
+  (**526** inventory + **232** outside). Two r187 facts are easy to get wrong:
+  `getShIrradianceAt` must be called with the normal and coefficients as two
+  positional arguments (the `LightProbeNode` form) — a single `[normal, list]`
+  array binds the coefficients as the parameter list and leaves the normal
+  unbound, rendering black; and the EON zero-roughness gate is numerically
+  continuous with the general polynomial at `roughness = 0`, so a fixture that
+  only varies roughness cannot prove the gate exists. The gate is observable at
+  negative roughness (`-0.1` gives 0.1639 against a Lambert 0.1592).
+
 - 2026-12-02 — After merging `origin/main` `c0978301` (#1442 / #1395a, **751 of 819**) into #1382a, the documented `three/tsl` behavioral lower bound is **754 of 819**: **526** inventory names plus **228** outside names (225 through #1395a plus `LTC_Uv`, `LTC_Evaluate`, `LTC_Evaluate_Volume`). The three LTC helpers do not overlap the seven code-node names. Supersedes the 747-of-819 standing fact below.
 
 - 2026-12-02 — #1382a adds the three `nodes/functions/BSDF/LTC.js` helpers
