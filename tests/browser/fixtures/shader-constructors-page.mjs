@@ -183,7 +183,7 @@ const caseRows = [
     native: (b) => {
       const m = shaderMat2(b, [0.6, 0.1], [0.2, 0.7]);
       const v = m.multiply(shaderVec2(b, 0.4, 0.7));
-      return shaderVec4(b, v, m.determinant());
+      return shaderVec4(b, v, m.determinant(), 1);
     },
     reference: () => {
       const m = mat2(vec2(0.6, 0.1), vec2(0.2, 0.7));

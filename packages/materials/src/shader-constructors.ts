@@ -149,6 +149,7 @@ export function shaderVec2(
   return builder.vec2(...parts.map((part) => lanes(part, builder)));
 }
 
+/** TSL `ivec2` constructor. */
 export function shaderIvec2(
   builder: ShaderGraphBuilder,
   ...parts: readonly number[]
@@ -158,6 +159,7 @@ export function shaderIvec2(
   return builder.integer("ivec2", parts);
 }
 
+/** TSL `uvec2` constructor. */
 export function shaderUvec2(
   builder: ShaderGraphBuilder,
   ...parts: readonly number[]
@@ -167,6 +169,7 @@ export function shaderUvec2(
   return builder.integer("uvec2", parts);
 }
 
+/** TSL `bvec2` constructor. */
 export function shaderBvec2(
   builder: ShaderGraphBuilder,
   ...parts: readonly ShaderOperand[]
@@ -189,6 +192,7 @@ export function shaderVec3(
   return builder.vec3(...parts.map((part) => lanes(part, builder)));
 }
 
+/** TSL `ivec3` constructor. */
 export function shaderIvec3(
   builder: ShaderGraphBuilder,
   ...parts: readonly number[]
@@ -199,6 +203,7 @@ export function shaderIvec3(
   return builder.integer("ivec3", parts);
 }
 
+/** TSL `uvec3` constructor. */
 export function shaderUvec3(
   builder: ShaderGraphBuilder,
   ...parts: readonly number[]
@@ -209,6 +214,7 @@ export function shaderUvec3(
   return builder.integer("uvec3", parts);
 }
 
+/** TSL `bvec3` constructor. */
 export function shaderBvec3(
   builder: ShaderGraphBuilder,
   ...parts: readonly ShaderOperand[]
@@ -232,6 +238,7 @@ export function shaderVec4(
   return builder.vec4(...parts.map((part) => lanes(part, builder)));
 }
 
+/** TSL `ivec4` constructor. */
 export function shaderIvec4(
   builder: ShaderGraphBuilder,
   ...parts: readonly number[]
@@ -242,6 +249,7 @@ export function shaderIvec4(
   return builder.integer("ivec4", parts);
 }
 
+/** TSL `uvec4` constructor. */
 export function shaderUvec4(
   builder: ShaderGraphBuilder,
   ...parts: readonly number[]
@@ -252,6 +260,7 @@ export function shaderUvec4(
   return builder.integer("uvec4", parts);
 }
 
+/** TSL `bvec4` constructor. */
 export function shaderBvec4(
   builder: ShaderGraphBuilder,
   ...parts: readonly ShaderOperand[]

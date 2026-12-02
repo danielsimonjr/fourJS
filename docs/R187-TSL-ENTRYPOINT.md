@@ -93,8 +93,8 @@ The eighteen procedural bindings were not in the #1361 ledger. The two luminance
 
 At this revision, **107 of 293** outside-inventory names have direct behavioral comparisons. The documented lower bound is **633 of 819** public TSL bindings (526 from the four inventories plus 107 outside). The lower bound grows by **24** with the `nodes/tsl` constructor family below. `defined` is credited through a package comparison that matches r187 on literals and constant shader nodes; the other **23** names are compared on native WebGL2 and WebGPU fragment pixels against pinned `three@0.187.0`.
 
-| Group | Newly counted bindings | Evidence |
-| ----- | ---------------------- | -------- |
+| Group                       | Newly counted bindings                                                                                                                                                                                             | Evidence                                                                                                                                                                         |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | #1390 TSL constructors (24) | `bool`, `bvec2`, `bvec3`, `bvec4`, `color`, `float`, `int`, `ivec2`, `ivec3`, `ivec4`, `mat2`, `mat3`, `mat4`, `uint`, `uvec2`, `uvec3`, `uvec4`, `vec2`, `vec3`, `vec4`, `convert`, `element`, `split`, `defined` | [Constructor fixture](../tests/browser/fixtures/shader-constructors-page.mjs) · [Defined and conversion package checks](../packages/materials/tests/shader-constructors.test.ts) |
 
 ## Reproduce
