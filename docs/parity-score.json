@@ -4,8 +4,8 @@
   "threeRevision": "0.187.0",
   "totalPublicBindings": 819,
   "inventoryCredit": 526,
-  "outsideBehavioralCredit": 145,
-  "creditedLowerBound": 671,
+  "outsideBehavioralCredit": 153,
+  "creditedLowerBound": 679,
   "ledgerSources": [
     "docs/R187-PARITY-STATUS.md",
     "docs/R187-TSL-ENTRYPOINT.md"
@@ -2639,13 +2639,45 @@
       "evidence": "docs/guides/shader-display-colors.md",
       "source": "outside"
     },
+    "viewportDepthTexture": {
+      "evidence": "docs/guides/shader-display-colors.md",
+      "source": "outside"
+    },
+    "ViewportDepthTextureNode": {
+      "evidence": "docs/guides/shader-display-colors.md",
+      "source": "outside"
+    },
     "viewportLinearDepth": {
+      "evidence": "docs/guides/shader-display-colors.md",
+      "source": "outside"
+    },
+    "viewportMipTexture": {
+      "evidence": "docs/guides/shader-display-colors.md",
+      "source": "outside"
+    },
+    "viewportOpaqueMipTexture": {
       "evidence": "docs/guides/shader-display-colors.md",
       "source": "outside"
     },
     "viewportSafeUV": {
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
       "source": "inventory"
+    },
+    "viewportSharedTexture": {
+      "evidence": "docs/guides/shader-display-colors.md",
+      "source": "outside"
+    },
+    "ViewportSharedTextureNode": {
+      "evidence": "docs/guides/shader-display-colors.md",
+      "source": "outside"
+    },
+    "viewportTexture": {
+      "evidence": "docs/guides/shader-display-colors.md",
+      "source": "outside"
+    },
+    "ViewportTextureNode": {
+      "evidence": "docs/guides/shader-display-colors.md",
+      "source": "outside"
     },
     "viewZToLogarithmicDepth": {
       "evidence": "docs/guides/shader-display-colors.md",
