@@ -17,9 +17,32 @@ specification; until then, entries are grouped by date under **Unreleased**.
   export and an independent CPU implementation of the edge and clipped-sphere
   form factors. `LTC_Evaluate` and `LTC_Evaluate_Volume` shade the same tilted
   rectangle in both windings, so a dropped back-face gate or a missing
-  `abs()` moves the pixels. The documented `three/tsl` behavioral lower bound
-  is **747 of 819** (526 inventory + 221 outside). Part of #1382.
+  `abs()` moves the pixels. After merging #1442 (`c0978301`, **751 of 819**),
+  the documented `three/tsl` behavioral lower bound is **754 of 819**
+  (526 inventory + 228 outside). Part of #1382.
   [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1382a)
+
+### 2026-12-02 — Code-node TSL parity, part 1 (#1395a)
+
+- Added `@fourjs/materials` `shaderCodeNode` / `ShaderCodeNode` (`code`),
+  `shaderExpressionNode` (`expression`), `shaderFunctionNode` /
+  `ShaderFunctionNode` (`FunctionNode`), `shaderFunctionCallNode`
+  (`FunctionCallNode`) and `shaderCall` (`call`): an authoring-time compiler for
+  a small closed arithmetic subset of the r187 `nodes/code` snippets. Spec §60
+  (revision 1.11) forbids a source-string material at every tier, so the helper
+  reads the snippet into graph nodes while the application is written and a
+  backend still compiles only the `ShaderGraph`; `out`/`inout` parameters,
+  control flow, samplers and matrices are refused, not approximated.
+- Dual-backend comparisons for the seven GPU `three/tsl` exports, each checked
+  against an independent CPU oracle at three inputs; the GLSL row uses
+  `vec4(...)`, the WGSL row `vec4<f32>(...)`. `js` is host-only and follows in
+  #1395b. The documented `three/tsl` behavioral lower bound is **751 of 819**
+  (526 inventory + 225 outside).
+  [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1395a)
+- Review (#1442): `float(vecN)` takes the first component (GLSL), `f32(vecN)`
+  is refused; duplicate names across includes and type-spelling declaration
+  names are compile errors; include cycles are a named refusal; the browser
+  probe adds an `expression` row for the seventh credited export.
 
 ### 2026-12-02 — Structural storage element node parity (#1392b)
 

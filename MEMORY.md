@@ -10,6 +10,8 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-02 — After merging `origin/main` `c0978301` (#1442 / #1395a, **751 of 819**) into #1382a, the documented `three/tsl` behavioral lower bound is **754 of 819**: **526** inventory names plus **228** outside names (225 through #1395a plus `LTC_Uv`, `LTC_Evaluate`, `LTC_Evaluate_Volume`). The three LTC helpers do not overlap the seven code-node names. Supersedes the 747-of-819 standing fact below.
+
 - 2026-12-02 — #1382a adds the three `nodes/functions/BSDF/LTC.js` helpers
   (`LTC_Uv`, `LTC_Evaluate`, `LTC_Evaluate_Volume`) as
   `shaderLtcUv`, `shaderLtcEvaluate`, `shaderLtcEvaluateVolume` in
@@ -5299,3 +5301,5 @@ magnitude-preserving direction transforms for ray picking.
 
 - 2026-12-02 — The documented `three/tsl` behavioral lower bound is **742 of 819** after merging #1430 (`09e553bbe`, 738 of 819) into #1376 part 1: **526** inventory names plus **216** outside names. Supersedes the 741-of-819, 738-of-819, 737-of-819, 729-of-819, 725-of-819, 722-of-819 and 718-of-819 entries.
 - 2026-12-02 — The documented `three/tsl` behavioral lower bound is **744 of 819** after merging `origin/main` `60f69970c` (#1432, 742 of 819) into #1376 part 2: **526** inventory names plus **218** outside names. Supersedes the 742-of-819, 738-of-819, 737-of-819, 725-of-819, 722-of-819 and 718-of-819 entries.
+
+- 2026-12-02 — #1395a credited seven `nodes/code` names (`CodeNode`, `ExpressionNode`, `FunctionNode`, `FunctionCallNode`, `call`, `code`, `expression`) via `shader-code-nodes-page.mjs` and `packages/materials/src/shader-code-nodes.ts`; `js` stays for #1395b, which closes #1395. §60 (revision 1.11, RFC 0001 Q1) forbids a source-string material at every tier, so these helpers are an **authoring-time compiler for a closed arithmetic subset**, not source injection: literals, parameters, locals, `+ - * /`, swizzles, scalar/vector construction, calls and a final `return`, lowered to graph nodes while the app is written. `out`/`inout`, control flow, samplers and matrices are refused, never approximated; #1385 owns `out` parameters. Do not "fix" this module by letting a backend receive the text — that would reopen §96. r187 sets `ExpressionNode.snippet`; `@types/three` misspells it `snipped`. `call` is function-first; `FunctionCallNode` takes a parameters **object**; `code`/`FunctionNode` take the language as the third argument because r187 defers it to the active backend and a graph cannot. The documented `three/tsl` behavioral lower bound is **751 of 819** (526 inventory + 225 outside).

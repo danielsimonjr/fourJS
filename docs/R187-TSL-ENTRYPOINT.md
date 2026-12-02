@@ -1,6 +1,6 @@
 # Three.js r187 public TSL inventory
 
-The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **747 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
+The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **754 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
 
 | Existing inventory                                             | All names | Names on `three/tsl` |
 | -------------------------------------------------------------- | --------: | -------------------: |
@@ -204,6 +204,33 @@ phases `none`. r187 `EventNode.setup` pipeline-callback registration
 | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | #1393 TSL loop and utility nodes (7 GPU + 1 host) | `LoopNode`, `FunctionOverloadingNode`, `DebugNode`, `SampleNode`, `RotateNode`, `MaxMipLevelNode`, `matcapUV`, `EventNode` | [Loop and utility fixture](../tests/browser/fixtures/shader-loop-utils-page.mjs) · [Package checks](../packages/materials/tests/shader-loop-utils.test.mjs) |
 
+## Named comparisons through #1395a
+
+The seven `nodes/code` names below were uncredited. `js` is host-only and lands
+with #1395b, which closes #1395. These seven do not overlap the 218 outside
+names through #1376, so outside-inventory credit is **225** and the documented
+lower bound is **751 of 819** (526 inventory + 225 outside).
+
+| Group                     | Newly counted bindings                                                                         | Evidence                                                                                                                                                                                                                      |
+| ------------------------- | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| #1395a code nodes (7 GPU) | `CodeNode`, `ExpressionNode`, `FunctionNode`, `FunctionCallNode`, `call`, `code`, `expression` | [Code-node fixture](../tests/browser/fixtures/shader-code-nodes-page.mjs) · [CPU oracle](../tests/browser/fixtures/shader-code-nodes-expected.mjs) · [Package checks](../packages/materials/tests/shader-code-nodes.test.mjs) |
+
+Each of the seven rows is a full RGBA readback on WebGL2 and WebGPU against pinned
+three.js `0.187.0` and a closed-form CPU value. The GLSL row spells its vector
+constructor in GLSL and the WGSL row in WGSL, with the `vec4` and `f32` type
+names of each language, so the two backends do not share one source string. Every column is a distinct input, every row stays off the page's clear
+colour on both sides, and fourJS matches r187 exactly after the CPU check.
+`CodeNode` and `code` are exercised through an include the row's helper calls:
+an empty include is a compile error, so the row cannot pass without it.
+
+§60 (revision 1.11, RFC 0001 Q1) forbids a source-string material at every tier,
+so these helpers compile the snippet into graph nodes while the application is
+written; nothing downstream sees the text. The package checks prove that — the
+serialized graph contains no fragment of the source. `expression` reports
+`nodeType` as its second argument, `call` takes the function first, and
+`FunctionCallNode` takes an object of parameters, all matching r187's own order.
+`out`/`inout` parameters belong to #1385 and are refused here.
+
 ## Named comparisons through #1376
 
 The four `nodes/display` pass scope and factory names below were credited in #1376 part 1. The two toon-outline names do not overlap those four or the 212 outside names through #1392b, so they raise outside-inventory credit from **216** to **218** and the documented lower bound to **744 of 819** (526 inventory + 218 outside). The color rows render a two-quad scene into each pass and compare all four channels per texel against r187 at an 8×8 target on WebGL2 and WebGPU, with an independent palette check on the native readback; the depth row compares the r187 `depthPass` linear-depth output texel by texel and requires every texel to equal the closed-form view-Z composition for one of the two subject depths or the cleared background; the two toon rows require nonempty interior, silhouette-ink and clear regions whose texel counts agree between fourJS and r187 within 12% (floor 48), a leftover (anti-aliased) band under a quarter of the frame, a center texel that matches the authored base colour on both engines, and a thicker factory thickness that paints more ink than the thinner constructor row.
@@ -214,7 +241,7 @@ The four `nodes/display` pass scope and factory names below were credited in #13
 
 ## Named comparisons through #1382a
 
-The three `nodes/functions` rectangular-area-light helpers below were credited in #1382a. They do not overlap the 218 outside names through #1376, so they raise outside-inventory credit to **221** and the documented lower bound to **747 of 819** (526 inventory + 221 outside). Each row is a 16×16 `rgba16float` fragment readback on WebGL2 and WebGPU against the same r187 `three/tsl` export and an independent CPU implementation of `LTC_EdgeVectorFormFactor` and `LTC_ClippedSphereFormFactor`. `LTC_Uv` runs twice — once sweeping roughness against a fixed cosine of 0.36, once sweeping that cosine from 0.36 upward — so a missing `sqrt` moves the texel. `LTC_Evaluate` and `LTC_Evaluate_Volume` each shade the same tilted rectangle twice, counter-clockwise and clockwise; the counter-clockwise half writes the form factor and the clockwise half writes a non-black escape colour, so dropping the back-face gate puts the form factor where the escape should be. The `mInv` row passes a non-identity matrix whose columns differ from the basis, so an argument-order slip between `P` and `mInv` is a mismatch rather than a coincidence.
+The three `nodes/functions` rectangular-area-light helpers below were credited in #1382a. They do not overlap the 225 outside names through #1395a, so they raise outside-inventory credit to **228** and the documented lower bound to **754 of 819** (526 inventory + 228 outside). Each row is a 16×16 `rgba16float` fragment readback on WebGL2 and WebGPU against the same r187 `three/tsl` export and an independent CPU implementation of `LTC_EdgeVectorFormFactor` and `LTC_ClippedSphereFormFactor`. `LTC_Uv` runs twice — once sweeping roughness against a fixed cosine of 0.36, once sweeping that cosine from 0.36 upward — so a missing `sqrt` moves the texel. `LTC_Evaluate` and `LTC_Evaluate_Volume` each shade the same tilted rectangle twice, counter-clockwise and clockwise; the counter-clockwise half writes the form factor and the clockwise half writes a non-black escape colour, so dropping the back-face gate puts the form factor where the escape should be. The `mInv` row passes a non-identity matrix whose columns differ from the basis, so an argument-order slip between `P` and `mInv` is a mismatch rather than a coincidence.
 
 | Group                  | Newly counted bindings                          | Evidence                                                                                                                                                                                                |
 | ---------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
