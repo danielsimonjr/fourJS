@@ -8,6 +8,13 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-02 — Viewport depth TSL parity (#1374)
+
+- Added viewport depth conversion helpers in `@fourjs/materials` and dual-backend r187
+  comparisons for thirteen `ViewportDepthNode` exports. The documented `three/tsl` lower bound
+  is **622 of 819**. [Guide](docs/guides/shader-display-colors.md#viewport-depth-conversions) ·
+  [Fixture](tests/browser/fixtures/shader-viewport-depth-page.mjs)
+
 ### 2026-12-02 — TSL parity score CI guard
 
 - Added [`docs/parity-score.json`](docs/parity-score.json) and

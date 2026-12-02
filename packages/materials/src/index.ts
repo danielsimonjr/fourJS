@@ -308,6 +308,19 @@ export {
   shaderViewPosition,
   shaderNormalFromDepth,
   shaderIsBackgroundDepth,
+  shaderViewZToOrthographicDepth,
+  shaderViewZToReversedOrthographicDepth,
+  shaderOrthographicDepthToViewZ,
+  shaderViewZToPerspectiveDepth,
+  shaderViewZToReversedPerspectiveDepth,
+  shaderPerspectiveDepthToViewZ,
+  shaderViewZToLogarithmicDepth,
+  shaderLogarithmicDepthToViewZ,
+  shaderProjectionDepth,
+  shaderViewportDepth,
+  shaderViewportLinearDepth,
+  type ShaderViewportDepthScope,
+  type ShaderViewportDepthOptions,
 } from "./shader-projection.js";
 
 export {

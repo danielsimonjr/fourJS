@@ -5,6 +5,12 @@ import type {
   ShaderOperand,
 } from "./node-material-builder.js";
 
+/** Matches r187 `EPSILON` when clamping the near plane for logarithmic depth. */
+const SHADER_DEPTH_EPSILON = 1e-6;
+
+/** Scope values for {@link shaderViewportDepth}, aligned with r187 `ViewportDepthNode`. */
+export type ShaderViewportDepthScope = "depth" | "linearDepth";
+
 /** Converts homogeneous clip coordinates to screen UVs measured from the top left. */
 export function shaderScreenPositionFromClip(
   b: ShaderGraphBuilder,
@@ -121,4 +127,201 @@ export function shaderNormalFromDepth(
   return derivative([1, 0])
     .cross(derivative([0, -1]))
     .normalize();
+}
+
+/** Converts a view-space Z to normalized orthographic depth. */
+export function shaderViewZToOrthographicDepth(
+  b: ShaderGraphBuilder,
+  viewZ: ShaderOperand,
+  near: ShaderOperand,
+  far: ShaderOperand,
+): ShaderExpression {
+  const z = b.expression(viewZ),
+    n = b.expression(near),
+    f = b.expression(far);
+  return z.add(n).divide(n.subtract(f));
+}
+
+/** Converts a view-space Z to reversed orthographic depth. */
+export function shaderViewZToReversedOrthographicDepth(
+  b: ShaderGraphBuilder,
+  viewZ: ShaderOperand,
+  near: ShaderOperand,
+  far: ShaderOperand,
+): ShaderExpression {
+  const z = b.expression(viewZ),
+    n = b.expression(near),
+    f = b.expression(far);
+  return z.add(f).divide(f.subtract(n));
+}
+
+/** Reconstructs view Z from orthographic depth using the active clip convention. */
+export function shaderOrthographicDepthToViewZ(
+  b: ShaderGraphBuilder,
+  depth: ShaderOperand,
+  near: ShaderOperand,
+  far: ShaderOperand,
+  reversedDepth: boolean,
+): ShaderExpression {
+  const d = b.expression(depth),
+    n = b.expression(near),
+    f = b.expression(far);
+  return reversedDepth
+    ? f.subtract(n).multiply(d).subtract(f)
+    : n.subtract(f).multiply(d).subtract(n);
+}
+
+/** Converts a view-space Z to perspective depth. */
+export function shaderViewZToPerspectiveDepth(
+  b: ShaderGraphBuilder,
+  viewZ: ShaderOperand,
+  near: ShaderOperand,
+  far: ShaderOperand,
+): ShaderExpression {
+  const z = b.expression(viewZ),
+    n = b.expression(near),
+    f = b.expression(far);
+  return n.add(z).multiply(f).divide(f.subtract(n).multiply(z));
+}
+
+/** Converts a view-space Z to reversed perspective depth. */
+export function shaderViewZToReversedPerspectiveDepth(
+  b: ShaderGraphBuilder,
+  viewZ: ShaderOperand,
+  near: ShaderOperand,
+  far: ShaderOperand,
+): ShaderExpression {
+  const z = b.expression(viewZ),
+    n = b.expression(near),
+    f = b.expression(far);
+  return n.multiply(z.add(f)).divide(z.multiply(n.subtract(f)));
+}
+
+/** Reconstructs view Z from perspective depth using the active clip convention. */
+export function shaderPerspectiveDepthToViewZ(
+  b: ShaderGraphBuilder,
+  depth: ShaderOperand,
+  near: ShaderOperand,
+  far: ShaderOperand,
+  reversedDepth: boolean,
+): ShaderExpression {
+  const d = b.expression(depth),
+    n = b.expression(near),
+    f = b.expression(far);
+  return reversedDepth
+    ? n.multiply(f).divide(n.subtract(f).multiply(d).subtract(n))
+    : n.multiply(f).divide(f.subtract(n).multiply(d).subtract(f));
+}
+
+/** Converts view Z to logarithmic depth in the Ulrich near-plane formulation. */
+export function shaderViewZToLogarithmicDepth(
+  b: ShaderGraphBuilder,
+  viewZ: ShaderOperand,
+  near: ShaderOperand,
+  far: ShaderOperand,
+): ShaderExpression {
+  const z = b.expression(viewZ);
+  const n = b.expression(near).max(b.constant(SHADER_DEPTH_EPSILON));
+  const f = b.expression(far);
+  const numerator = b.unary("log2", z.negate().divide(n));
+  const denominator = b.unary("log2", f.divide(n));
+  return numerator.divide(denominator);
+}
+
+/** Reconstructs view Z from a logarithmic depth value. */
+export function shaderLogarithmicDepthToViewZ(
+  b: ShaderGraphBuilder,
+  depth: ShaderOperand,
+  near: ShaderOperand,
+  far: ShaderOperand,
+): ShaderExpression {
+  const d = b.expression(depth),
+    n = b.expression(near),
+    f = b.expression(far);
+  const exponent = d.multiply(b.unary("log", f.divide(n)));
+  return b.constant(Math.E).pow(exponent).multiply(n).negate();
+}
+
+/** Maps stored logarithmic depth back through perspective projection when enabled. */
+export function shaderProjectionDepth(
+  b: ShaderGraphBuilder,
+  depth: ShaderOperand,
+  near: ShaderOperand,
+  far: ShaderOperand,
+  logarithmicDepth: boolean,
+): ShaderExpression {
+  const d = b.expression(depth),
+    n = b.expression(near),
+    f = b.expression(far);
+  if (!logarithmicDepth) return d;
+  return shaderViewZToPerspectiveDepth(
+    b,
+    shaderLogarithmicDepthToViewZ(b, d, n, f),
+    n,
+    f,
+  );
+}
+
+export interface ShaderViewportDepthOptions {
+  readonly viewZ?: ShaderExpression;
+  readonly near: ShaderOperand;
+  readonly far: ShaderOperand;
+  readonly perspective?: boolean;
+  readonly inputDepth?: ShaderExpression;
+  readonly reversedDepth?: boolean;
+}
+
+/**
+ * Builds r187 `ViewportDepthNode` depth or linear-depth output for the active view-space Z
+ * or for a sampled perspective depth value.
+ */
+export function shaderViewportDepth(
+  b: ShaderGraphBuilder,
+  scope: ShaderViewportDepthScope,
+  options: ShaderViewportDepthOptions,
+): ShaderExpression {
+  const {
+    near,
+    far,
+    perspective = true,
+    reversedDepth = false,
+    inputDepth,
+    viewZ = b.uniform("viewZ", "float"),
+  } = options;
+  if (scope === "depth") {
+    return perspective
+      ? shaderViewZToPerspectiveDepth(b, viewZ, near, far)
+      : shaderViewZToOrthographicDepth(b, viewZ, near, far);
+  }
+  if (inputDepth !== undefined) {
+    if (perspective) {
+      const vz = shaderPerspectiveDepthToViewZ(
+        b,
+        inputDepth,
+        near,
+        far,
+        reversedDepth,
+      );
+      return shaderViewZToOrthographicDepth(b, vz, near, far);
+    }
+    return inputDepth;
+  }
+  return shaderViewZToOrthographicDepth(b, viewZ, near, far);
+}
+
+/** Converts a sampled viewport perspective depth to linear orthographic depth. */
+export function shaderViewportLinearDepth(
+  b: ShaderGraphBuilder,
+  sampledDepth: ShaderExpression,
+  near: ShaderOperand,
+  far: ShaderOperand,
+  options?: Omit<ShaderViewportDepthOptions, "near" | "far" | "inputDepth">,
+): ShaderExpression {
+  return shaderViewportDepth(b, "linearDepth", {
+    near,
+    far,
+    inputDepth: sampledDepth,
+    perspective: options?.perspective ?? true,
+    reversedDepth: options?.reversedDepth ?? false,
+  });
 }

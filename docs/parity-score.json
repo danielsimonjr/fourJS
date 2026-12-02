@@ -4,8 +4,8 @@
   "threeRevision": "0.187.0",
   "totalPublicBindings": 819,
   "inventoryCredit": 526,
-  "outsideBehavioralCredit": 83,
-  "creditedLowerBound": 609,
+  "outsideBehavioralCredit": 96,
+  "creditedLowerBound": 622,
   "ledgerSources": [
     "docs/R187-PARITY-STATUS.md",
     "docs/R187-TSL-ENTRYPOINT.md"
@@ -491,6 +491,10 @@
       "evidence": "tests/browser/fixtures/shader-height-fog-page.mjs",
       "source": "outside"
     },
+    "depth": {
+      "evidence": "docs/guides/shader-display-colors.md",
+      "source": "outside"
+    },
     "determinant": {
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
       "source": "inventory"
@@ -863,6 +867,10 @@
       "evidence": "docs/R187-TSL-ACCESSORS.md",
       "source": "inventory"
     },
+    "linearDepth": {
+      "evidence": "docs/guides/shader-display-colors.md",
+      "source": "outside"
+    },
     "linearToneMapping": {
       "evidence": "tests/browser/fixtures/shader-tone-mapping-page.mjs",
       "source": "outside"
@@ -878,6 +886,10 @@
     "log2": {
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
       "source": "inventory"
+    },
+    "logarithmicDepthToViewZ": {
+      "evidence": "docs/guides/shader-display-colors.md",
+      "source": "outside"
     },
     "Loop": {
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
@@ -1523,6 +1535,10 @@
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
       "source": "inventory"
     },
+    "orthographicDepthToViewZ": {
+      "evidence": "docs/guides/shader-display-colors.md",
+      "source": "outside"
+    },
     "oscSawtooth": {
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
       "source": "inventory"
@@ -1631,6 +1647,10 @@
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
       "source": "inventory"
     },
+    "perspectiveDepthToViewZ": {
+      "evidence": "docs/guides/shader-display-colors.md",
+      "source": "outside"
+    },
     "pointUV": {
       "evidence": "docs/R187-TSL-ACCESSORS.md",
       "source": "inventory"
@@ -1688,6 +1708,10 @@
       "source": "inventory"
     },
     "premultiplyAlpha": {
+      "evidence": "docs/guides/shader-display-colors.md",
+      "source": "outside"
+    },
+    "projectionDepth": {
       "evidence": "docs/guides/shader-display-colors.md",
       "source": "outside"
     },
@@ -2415,9 +2439,37 @@
       "evidence": "docs/R187-TSL-CORE.md",
       "source": "inventory"
     },
+    "ViewportDepthNode": {
+      "evidence": "docs/guides/shader-display-colors.md",
+      "source": "outside"
+    },
+    "viewportLinearDepth": {
+      "evidence": "docs/guides/shader-display-colors.md",
+      "source": "outside"
+    },
     "viewportSafeUV": {
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
       "source": "inventory"
+    },
+    "viewZToLogarithmicDepth": {
+      "evidence": "docs/guides/shader-display-colors.md",
+      "source": "outside"
+    },
+    "viewZToOrthographicDepth": {
+      "evidence": "docs/guides/shader-display-colors.md",
+      "source": "outside"
+    },
+    "viewZToPerspectiveDepth": {
+      "evidence": "docs/guides/shader-display-colors.md",
+      "source": "outside"
+    },
+    "viewZToReversedOrthographicDepth": {
+      "evidence": "docs/guides/shader-display-colors.md",
+      "source": "outside"
+    },
+    "viewZToReversedPerspectiveDepth": {
+      "evidence": "docs/guides/shader-display-colors.md",
+      "source": "outside"
     },
     "vogelDiskSample": {
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",

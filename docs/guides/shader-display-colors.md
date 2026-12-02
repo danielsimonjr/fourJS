@@ -19,6 +19,23 @@ Each row renders six RGBA inputs to a floating-point target on WebGL2 and WebGPU
 | `premultiplyAlpha`    | `shaderPremultiplyAlpha`                           | Fractional alpha scales RGB while preserving alpha.                                                                                                                                                                                                    |
 | `unpremultiplyAlpha`  | `shaderUnpremultiplyAlpha`                         | Division by fractional alpha preserves HDR. Nonblack RGB at zero alpha becomes transparent black.                                                                                                                                                      |
 
+## Viewport depth conversions
+
+Use the helpers in `@fourjs/materials` to convert between view Z, perspective and orthographic depth, logarithmic depth and linearized viewport depth. `shaderViewportDepth` and `shaderViewportLinearDepth` mirror r187 `ViewportDepthNode` scopes for surface graphs. Pair them with `shaderViewZToPerspectiveDepth`, `shaderPerspectiveDepthToViewZ`, `shaderViewZToOrthographicDepth`, `shaderOrthographicDepthToViewZ`, reversed variants, logarithmic depth helpers and `shaderProjectionDepth` when building screen effects over stored depth attachments.
+
+The comparison writes one scalar per case to RGBA16F targets. Four near or far pairs cover perspective, orthographic, logarithmic and reversed depth conventions on both renderers. Each readback is checked against r187 and an independent CPU evaluation of the same formulas. [Viewport depth fixture](../../tests/browser/fixtures/shader-viewport-depth-page.mjs)
+
+| r187 export | fourJS operation | Comparison |
+| --- | --- | --- |
+| `viewZToOrthographicDepth`, `viewZToReversedOrthographicDepth` | `shaderViewZToOrthographicDepth`, `shaderViewZToReversedOrthographicDepth` | Signed view Z across four clip planes. |
+| `orthographicDepthToViewZ` | `shaderOrthographicDepthToViewZ` | Forward and reversed orthographic depth on both backends. |
+| `viewZToPerspectiveDepth`, `viewZToReversedPerspectiveDepth` | `shaderViewZToPerspectiveDepth`, `shaderViewZToReversedPerspectiveDepth` | Gonnavis-style perspective depth encoding. |
+| `perspectiveDepthToViewZ` | `shaderPerspectiveDepthToViewZ` | Forward and reversed perspective depth decoding. |
+| `viewZToLogarithmicDepth`, `logarithmicDepthToViewZ` | `shaderViewZToLogarithmicDepth`, `shaderLogarithmicDepthToViewZ` | Ulrich near-plane logarithmic curve. |
+| `projectionDepth` | `shaderProjectionDepth` | With logarithmic depth enabled and bypassed. |
+| `ViewportDepthNode`, `depth`, `linearDepth` | `shaderViewportDepth` | Perspective and orthographic scenes at a known view Z. |
+| `viewportLinearDepth` | `shaderViewportLinearDepth` | Sampled viewport depth converted to linear orthographic depth. |
+
 ## Working-space luminance
 
 Use `shaderWorkingLuminanceCoefficients(builder, management)` to capture the current linear RGB space's three luminance weights. Pass the resulting vector to `shaderLuminance(rgb, weights)` to calculate relative luminance. Both helpers default to linear sRGB when called without a context or weights. Building a new graph after changing the context picks up the new weights.
@@ -43,7 +60,7 @@ The Chromium fixture renders seven signed, dark, neutral and HDR swatches per pa
 
 ## Scope within the display family
 
-The r187 `three/tsl` entry point exposes **77 names from 18 display files**. At commit `441c3125`, the named-import scan found 17 of them in tests. The rows below distinguish the values those tests actually compare. The sections above cover eight color and alpha names, two luminance names and nine tone-mapping names. The inventory's JSON output lists every export by file. [Entry-point inventory and reproduction](../R187-TSL-ENTRYPOINT.md)
+The r187 `three/tsl` entry point exposes **77 names from 18 display files**. At commit `441c3125`, the named-import scan found 30 of them in tests. The rows below distinguish the values those tests actually compare. The sections above cover eight color and alpha names, two luminance names, nine tone-mapping names and thirteen viewport depth conversions. The inventory's JSON output lists every export by file. [Entry-point inventory and reproduction](../R187-TSL-ENTRYPOINT.md)
 
 | Upstream display files                                                                      | Export count | Observed scope                                                                                                                                                                                                                                 |
 | ------------------------------------------------------------------------------------------- | -----------: | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -56,4 +73,4 @@ The r187 `three/tsl` entry point exposes **77 names from 18 display files**. At 
 | BumpMapNode, NormalMapNode                                                                  |            4 | Material map rendering has separate fixtures. This audit found no direct comparison of these display exports.                                                                                                                                  |
 | PassNode, ToonOutlinePassNode                                                               |            6 | No direct comparison of these pass constructors or factories was identified.                                                                                                                                                                   |
 | ToneMappingFunctions, ToneMappingNode                                                       |            9 | All nine have the individual graph comparisons above. The stock renderer output pass has a separate [HDR comparison](../../tests/browser/fixtures/hdr-output-page.ts).                                                                         |
-| ViewportDepthNode, ViewportDepthTextureNode, ViewportSharedTextureNode, ViewportTextureNode |           21 | Depth and framebuffer operations have separate renderer coverage. This audit found no individual comparison of these exported display operations.                                                                                              |
+| ViewportDepthTextureNode, ViewportSharedTextureNode, ViewportTextureNode |           18 | Remaining viewport texture constructors have separate fixtures. This audit found no individual comparison of these exported display operations.                                                                                                       |
