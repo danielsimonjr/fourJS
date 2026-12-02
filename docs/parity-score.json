@@ -4,8 +4,8 @@
   "threeRevision": "0.187.0",
   "totalPublicBindings": 819,
   "inventoryCredit": 526,
-  "outsideBehavioralCredit": 234,
-  "creditedLowerBound": 760,
+  "outsideBehavioralCredit": 235,
+  "creditedLowerBound": 761,
   "ledgerSources": [
     "docs/R187-PARITY-STATUS.md",
     "docs/R187-TSL-ENTRYPOINT.md"
@@ -1081,6 +1081,10 @@
     },
     "JoinNode": {
       "evidence": "tests/browser/fixtures/shader-structural-page.mjs",
+      "source": "outside"
+    },
+    "js": {
+      "evidence": "packages/materials/tests/shader-js-host.test.mjs",
       "source": "outside"
     },
     "label": {
