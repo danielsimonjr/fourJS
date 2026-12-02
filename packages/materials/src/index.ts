@@ -344,14 +344,7 @@ export {
   shaderSinc,
 } from "./shader-curves.js";
 
-export {
-  shaderScreenNode,
-  SHADER_SCREEN_COORDINATE,
-  SHADER_SCREEN_VIEWPORT,
-  SHADER_SCREEN_SIZE,
-  SHADER_SCREEN_UV,
-  type ShaderScreenScope,
-} from "./shader-screen.js";
+export { shaderScreenNode, type ShaderScreenScope } from "./shader-screen.js";
 export {
   shaderScreenPositionFromClip,
   shaderScreenPosition,

@@ -1,6 +1,5 @@
 import {
   ShaderGraphBuilder,
-  SHADER_SCREEN_UV,
   shaderScreenNode,
 } from "@fourjs/materials";
 import { RenderTarget, shaderRenderOutput } from "@fourjs/render";
@@ -246,7 +245,7 @@ async function remainderProbe(gpu: boolean) {
     {
       name: "ScreenNode",
       native: (b: ShaderGraphBuilder) => {
-        const metric = shaderScreenNode(b, SHADER_SCREEN_UV);
+        const metric = shaderScreenNode(b, "uv");
         return b.vec4(metric.swizzle("x"), metric.swizzle("y"), 0, 1);
       },
       ref: () => {

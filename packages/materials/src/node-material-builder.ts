@@ -1079,23 +1079,18 @@ export class ShaderGraphBuilder {
   screenSize(): ShaderExpression {
     return this.push({ kind: "screenSize" });
   }
-  /** Device pixel ratio for the active renderer, matching r187 `screenDPR`. */
   screenDPR(): ShaderExpression {
     return this.push({ kind: "screenDPR" });
   }
-  /** Normalized destination coordinates in `[0, 1]`, matching r187 `screenUV`. */
   screenUV(): ShaderExpression {
     return this.screenCoordinate().divide(this.screenSize());
   }
-  /** Viewport width and height in physical pixels, matching r187 `viewportSize`. */
   viewportSize(): ShaderExpression {
     return this.viewport().swizzle("zw");
   }
-  /** Pixel position relative to the viewport origin, matching r187 `viewportCoordinate`. */
   viewportCoordinate(): ShaderExpression {
     return this.screenCoordinate().subtract(this.viewport().swizzle("xy"));
   }
-  /** Normalized coordinates within the active viewport, matching r187 `viewportUV`. */
   viewportUV(): ShaderExpression {
     return this.viewportCoordinate().divide(this.viewportSize());
   }

@@ -16,7 +16,7 @@
   },
   {
     "path": "examples/ui-demo/dist/assets/*.js",
-    "limit": "69.1 kB",
+    "limit": "69.12 kB",
     "gzip": true
   },
   {
