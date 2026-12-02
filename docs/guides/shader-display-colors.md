@@ -157,3 +157,18 @@ builds an explicit `width × height` target and applies `resolutionScale` only i
 matches. The probe renders a constant fill, 2×1 and 1×2 targets sampled at (0.75, 0.25),
 and an `autoUpdate: false` target that keeps its first color after the source changes,
 against the same r187 rows on WebGL2 and WebGPU. [Time and RTT fixture](../../tests/browser/fixtures/shader-time-rtt-page.mjs) · [CPU schedule](../../tests/browser/fixtures/shader-time-rtt-expected.mjs) · [Package checks](../../packages/materials/tests/shader-time-rtt.test.ts)
+
+## EON, environment-BRDF and SH helpers
+
+Four further `nodes/functions` exports shade energy-preserving diffuse and image-based specular terms. `BRDF_EON` and `EON_DirectionalAlbedo` carry Portsmouth et al. 2025's multi-scatter compensation; `EnvironmentBRDF` combines the split-sum DFG table with a Fresnel pair; `getShIrradianceAt` evaluates nine real spherical-harmonic coefficients at a unit normal.
+
+| r187 export             | Native helper                | What the rows pin                                                                                                                                                                            |
+| ----------------------- | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BRDF_EON`              | `shaderBrdfEon`              | The `A = 1/(1 + roughness(0.5 - 2/3π))` amplitude, the `sOverT` branch on `s > 0` with its `max(dotNL, dotNV)` divisor, and the multi-scatter term. At roughness 0 it is `diffuseColor / π`. |
+| `EON_DirectionalAlbedo` | `shaderEonDirectionalAlbedo` | The same amplitudes with `FON_DirectionalAlbedo` at `dotNV`. At roughness 0 it returns the clamped colour, not `diffuse / π`.                                                                |
+| `EnvironmentBRDF`       | `shaderEnvironmentBrdf`      | `specularColor · fab.x + specularF90 · fab.y`, both terms, from the 16×16 RG16F table at `uv = (roughness, dotNV)`.                                                                          |
+| `getShIrradianceAt`     | `shaderGetShIrradianceAt`    | Nine bands: band 1 is `y`, band 2 `z`, band 3 `x`; bands 4, 5, 7 carry `2 · 0.429043`; band 6 is `z² · 0.743125 - 0.247708`; band 8 carries no extra factor of two.                          |
+
+Each helper runs twice — at roughness 0 and 0.4 — except `EnvironmentBRDF`, which sweeps roughness and the view cosine across the viewport, and `getShIrradianceAt`, which runs at `(0, 1, 0)` and `(1, 0, 0)` with a coefficient table that sweeps with the fragment so exchanging the `y` and `x` bands moves both rows.
+
+The rough EON rows shade a frame whose `dot(N, V)` is 0.526 while `dot(N, L)` sweeps 0.35 to 1.0, and whose `s = L·V − dotNL·dotNV` changes sign across roughly half the viewport. That exercises the `s > 0` branch and makes the divisor's `max` observable: a `min`, or a swap of the two cosines, moves the texel instead of coinciding with the reference. r187's `getShIrradianceAt` is called with the normal and the coefficient array as two positional arguments — the form `LightProbeNode` uses — because passing a single two-element array binds the coefficients as the parameter list and leaves the normal unbound. [EON and SH fixture](../../tests/browser/fixtures/shader-eon-sh-page.mjs) · [CPU oracle](../../tests/browser/fixtures/shader-eon-sh-expected.mjs) · [Graph checks](../../packages/materials/tests/shader-eon-sh.test.ts)
