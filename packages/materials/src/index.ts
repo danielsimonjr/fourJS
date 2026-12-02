@@ -169,6 +169,32 @@ export {
 } from "./shader-fragment-scope.js";
 export { ShaderSubBuilds } from "./shader-sub-builds.js";
 export { ShaderFunction } from "./shader-function.js";
+export {
+  shaderBool,
+  shaderBvec2,
+  shaderBvec3,
+  shaderBvec4,
+  shaderColor,
+  shaderConvert,
+  shaderDefined,
+  shaderElement,
+  shaderFloat,
+  shaderInt,
+  shaderIvec2,
+  shaderIvec3,
+  shaderIvec4,
+  shaderMat2,
+  shaderMat3,
+  shaderMat4,
+  shaderSplit,
+  shaderUint,
+  shaderUvec2,
+  shaderUvec3,
+  shaderUvec4,
+  shaderVec2,
+  shaderVec3,
+  shaderVec4,
+} from "./shader-constructors.js";
 export type {
   ShaderFunctionDefinition,
   ShaderFunctionInput,

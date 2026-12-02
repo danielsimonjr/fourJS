@@ -1,0 +1,369 @@
+import { planeGeometry } from "@fourjs/geometry";
+import {
+  NodeMaterialBuilder,
+  shaderBool,
+  shaderBvec2,
+  shaderBvec3,
+  shaderBvec4,
+  shaderColor,
+  shaderConvert,
+  shaderDefined,
+  shaderElement,
+  shaderFloat,
+  shaderInt,
+  shaderIvec2,
+  shaderIvec3,
+  shaderIvec4,
+  shaderMat2,
+  shaderMat3,
+  shaderMat4,
+  shaderSplit,
+  shaderUint,
+  shaderUvec2,
+  shaderUvec3,
+  shaderUvec4,
+  shaderVec2,
+  shaderVec3,
+  shaderVec4,
+} from "@fourjs/materials";
+import { Mesh, RenderTarget } from "@fourjs/render";
+import {
+  registerNodeMaterialPipeline,
+  WebglRenderer,
+} from "@fourjs/render-webgl";
+import {
+  registerWebgpuNodeMaterialPipeline,
+  WebgpuRenderer,
+} from "@fourjs/render-webgpu";
+import {
+  Scene,
+  OrthographicCamera,
+  createFullscreenViewport,
+  resolveWorldTransforms,
+} from "@fourjs/scene";
+import * as T from "three/webgpu";
+import {
+  bool,
+  bvec2,
+  bvec3,
+  bvec4,
+  color,
+  convert,
+  defined,
+  element,
+  float,
+  int,
+  ivec2,
+  ivec3,
+  ivec4,
+  mat2,
+  mat3,
+  mat4,
+  split,
+  uint,
+  uniform,
+  uvec2,
+  uvec3,
+  uvec4,
+  vec2,
+  vec3,
+  vec4,
+} from "three/tsl";
+
+/** Individual r187 binding exercised by each named comparison row. */
+const caseRows = [
+  {
+    name: "float",
+    native: (b) => shaderVec4(b, shaderFloat(b, 0.375), 0.625, 0.25, 1),
+    reference: () => vec4(float(0.375), 0.625, 0.25, 1),
+  },
+  {
+    name: "int",
+    native: (b) =>
+      shaderVec4(b, b.packed("intToFloat", shaderInt(b, -2)), 0.5, 0.25, 1),
+    reference: () => vec4(convert(int(-2), "float"), 0.5, 0.25, 1),
+  },
+  {
+    name: "uint",
+    native: (b) =>
+      shaderVec4(b, b.packed("uintToFloat", shaderUint(b, 3)), 0.5, 0.25, 1),
+    reference: () => vec4(convert(uint(3), "float"), 0.5, 0.25, 1),
+  },
+  {
+    name: "bool",
+    native: (b) => shaderVec4(b, shaderBool(b, true), 0.125, 0.5, 1),
+    reference: () => vec4(bool(true), 0.125, 0.5, 1),
+  },
+  {
+    name: "color",
+    native: (b) => shaderVec4(b, shaderColor(b, 0.2, 0.4, 0.6), 1),
+    reference: () => vec4(color(0.2, 0.4, 0.6), 1),
+  },
+  {
+    name: "vec2",
+    native: (b) =>
+      shaderVec4(b, shaderVec2(b, 0.15, -0.35).swizzle("xy"), 0.75, 1),
+    reference: () => vec4(vec2(0.15, -0.35), 0.75, 1),
+  },
+  {
+    name: "vec3",
+    native: (b) => shaderVec4(b, shaderVec3(b, 0.2, 0.45, -0.1), 1),
+    reference: () => vec4(vec3(0.2, 0.45, -0.1), 1),
+  },
+  {
+    name: "vec4",
+    native: (b) => shaderVec4(b, shaderVec4(b, 0.05, 0.15, 0.35, 0.95)),
+    reference: () => vec4(vec4(0.05, 0.15, 0.35, 0.95)),
+  },
+  {
+    name: "ivec2",
+    native: (b) =>
+      shaderVec4(
+        b,
+        b.packed("ivec2ToFloat", shaderIvec2(b, -2, 5)).swizzle("xy"),
+        0.25,
+        1,
+      ),
+    reference: () => vec4(convert(ivec2(-2, 5), "vec2"), 0.25, 1),
+  },
+  {
+    name: "uvec2",
+    native: (b) =>
+      shaderVec4(
+        b,
+        b.packed("uvec2ToFloat", shaderUvec2(b, 1, 3)).swizzle("xy"),
+        0.25,
+        1,
+      ),
+    reference: () => vec4(convert(uvec2(1, 3), "vec2"), 0.25, 1),
+  },
+  {
+    name: "bvec2",
+    native: (b) =>
+      shaderVec4(b, shaderBvec2(b, true, false).swizzle("xy"), 0.375, 1),
+    reference: () => vec4(bvec2(true, false), 0.375, 1),
+  },
+  {
+    name: "ivec3",
+    native: (b) =>
+      shaderVec4(b, b.packed("ivec3ToFloat", shaderIvec3(b, -1, 2, 4)), 1),
+    reference: () => vec4(convert(ivec3(-1, 2, 4), "vec3"), 1),
+  },
+  {
+    name: "uvec3",
+    native: (b) =>
+      shaderVec4(b, b.packed("uvec3ToFloat", shaderUvec3(b, 0, 2, 5)), 1),
+    reference: () => vec4(convert(uvec3(0, 2, 5), "vec3"), 1),
+  },
+  {
+    name: "bvec3",
+    native: (b) =>
+      shaderVec4(b, shaderBvec3(b, true, false, true).swizzle("xyz"), 0.5, 1),
+    reference: () => vec4(bvec3(true, false, true), 0.5, 1),
+  },
+  {
+    name: "ivec4",
+    native: (b) =>
+      shaderVec4(b, b.packed("ivec4ToFloat", shaderIvec4(b, -3, 1, 2, 0))),
+    reference: () => vec4(convert(ivec4(-3, 1, 2, 0), "vec4")),
+  },
+  {
+    name: "uvec4",
+    native: (b) =>
+      shaderVec4(b, b.packed("uvec4ToFloat", shaderUvec4(b, 1, 0, 4, 2))),
+    reference: () => vec4(convert(uvec4(1, 0, 4, 2), "vec4")),
+  },
+  {
+    name: "bvec4",
+    native: (b) => shaderVec4(b, shaderBvec4(b, false, true, false, true)),
+    reference: () => vec4(bvec4(false, true, false, true)),
+  },
+  {
+    name: "mat2",
+    native: (b) => {
+      const m = shaderMat2(b, [0.6, 0.1], [0.2, 0.7]);
+      const v = m.multiply(shaderVec2(b, 0.4, 0.7));
+      return shaderVec4(b, v, m.determinant());
+    },
+    reference: () => {
+      const m = mat2(vec2(0.6, 0.1), vec2(0.2, 0.7));
+      const v = m.mul(vec2(0.4, 0.7));
+      return vec4(v, m.determinant(), 1);
+    },
+  },
+  {
+    name: "mat3",
+    native: (b) => {
+      const m = shaderMat3(b, [1, 0, 0], [0, 1, 0], [0, 0, 1.25]);
+      const v = m.multiply(shaderVec3(b, 0.2, 0.4, 0.8));
+      return shaderVec4(b, v, 1);
+    },
+    reference: () => {
+      const m = mat3(vec3(1, 0, 0), vec3(0, 1, 0), vec3(0, 0, 1.25));
+      return vec4(m.mul(vec3(0.2, 0.4, 0.8)), 1);
+    },
+  },
+  {
+    name: "mat4",
+    native: (b) => {
+      const m = shaderMat4(
+        b,
+        [1, 0, 0, 0],
+        [0, 1, 0, 0],
+        [0, 0, 1, 0],
+        [0.05, -0.1, 0.2, 1],
+      );
+      return shaderVec4(b, m.multiply(shaderVec4(b, 0.25, 0.5, 0.75, 1)));
+    },
+    reference: () => {
+      const m = mat4(
+        vec4(1, 0, 0, 0),
+        vec4(0, 1, 0, 0),
+        vec4(0, 0, 1, 0),
+        vec4(0.05, -0.1, 0.2, 1),
+      );
+      return m.mul(vec4(0.25, 0.5, 0.75, 1));
+    },
+  },
+  {
+    name: "convert",
+    native: (b) => {
+      const source = shaderVec4(b, 0.2, 0.45, 0.7, 0.15);
+      return shaderConvert(b, source, "vec3|color");
+    },
+    reference: () => convert(vec4(0.2, 0.45, 0.7, 0.15), "vec3|color"),
+  },
+  {
+    name: "split",
+    native: (b) =>
+      shaderVec4(
+        b,
+        shaderSplit(b, shaderVec4(b, 0.05, 0.15, 0.35, 0.95), "yzw"),
+        0.625,
+        1,
+      ),
+    reference: () => vec4(split(vec4(0.05, 0.15, 0.35, 0.95), "yzw"), 0.625, 1),
+  },
+  {
+    name: "element",
+    native: (b) => {
+      const gate = b.uniform("gate", "float");
+      const table = [
+        shaderVec4(b, 0.1, 0.2, 0.3, 1),
+        shaderVec4(b, 0.45, 0.55, 0.65, 1),
+        shaderVec4(b, 0.8, 0.7, 0.6, 1),
+      ];
+      return shaderElement(b, table, gate);
+    },
+    reference: () => {
+      const gate = uniform(1);
+      const table = [
+        vec4(0.1, 0.2, 0.3, 1),
+        vec4(0.45, 0.55, 0.65, 1),
+        vec4(0.8, 0.7, 0.6, 1),
+      ];
+      return element(table, gate);
+    },
+    gate: [1],
+  },
+];
+
+window.shaderConstructorsProbe = async (gpu) => {
+  registerNodeMaterialPipeline();
+  registerWebgpuNodeMaterialPipeline();
+  const native = gpu ? new WebgpuRenderer() : new WebglRenderer();
+  const reference = new T.WebGPURenderer({
+    canvas: document.createElement("canvas"),
+    forceWebGL: !gpu,
+  });
+  const target = new RenderTarget({ width: 4, height: 1 }),
+    rt = new T.RenderTarget(4, 1);
+  rt.texture.colorSpace = T.NoColorSpace;
+  const geometry = planeGeometry({ width: 2, height: 2 });
+  const scene = new Scene();
+  const camera = new OrthographicCamera({
+    left: -1,
+    right: 1,
+    bottom: -1,
+    top: 1,
+    near: 0.1,
+    far: 10,
+  });
+  camera.position.z = 2;
+  scene.add(camera);
+  const rs = new T.Scene(),
+    rc = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
+  rc.position.z = 2;
+  const rg = new T.PlaneGeometry(2, 2);
+  const rm = new T.MeshBasicNodeMaterial();
+  rs.add(new T.Mesh(rg, rm));
+  const rows = [];
+  const definedRows = [
+    { value: 0, ref: defined(0), native: shaderDefined(0) },
+    { value: 0.25, ref: defined(float(0.25)), native: null },
+    { value: false, ref: defined(false), native: shaderDefined(false) },
+  ];
+  try {
+    await native.initialize({ canvas: document.createElement("canvas") });
+    await reference.init();
+    for (const row of caseRows) {
+      const gates = row.gate ?? [0];
+      for (const gate of gates) {
+        const b = new NodeMaterialBuilder();
+        const color = row.native(b);
+        b.output.color = color;
+        const material = b.build(row.gate ? { uniforms: { gate } } : undefined);
+        if (row.gate) material.setUniform("gate", gate);
+        const mesh = new Mesh(geometry, material);
+        scene.add(mesh);
+        resolveWorldTransforms(scene);
+        if (row.gate) {
+          const gateUniform = uniform(gate);
+          rm.fragmentNode = row.reference();
+          gateUniform.value = gate;
+        } else rm.fragmentNode = row.reference();
+        reference.setRenderTarget(rt);
+        reference.render(rs, rc);
+        const oracle = await reference.readRenderTargetPixelsAsync(
+          rt,
+          0,
+          gpu ? rt.height - 1 : 0,
+          4,
+          1,
+        );
+        native.render(
+          scene,
+          [createFullscreenViewport(camera)],
+          undefined,
+          target,
+        );
+        const actual = Array.from(
+          new Uint8Array(await native.readPixels(target)),
+        ).slice(0, 16);
+        const expected = Array.from(oracle).slice(0, 16);
+        let max = 0;
+        for (let i = 0; i < actual.length; i++)
+          max = Math.max(max, Math.abs(actual[i] - expected[i]) / 255);
+        rows.push({ name: row.name, gate, max, actual, expected });
+        material.dispose();
+        scene.remove(mesh);
+      }
+    }
+    const authoring = new NodeMaterialBuilder();
+    definedRows[1].native = shaderDefined(
+      shaderFloat(authoring, 0.25),
+      authoring,
+    );
+    return { rows, defined: definedRows };
+  } finally {
+    geometry.dispose();
+    target.dispose();
+    rt.dispose();
+    rg.dispose();
+    rm.dispose();
+    native.dispose();
+    await reference.dispose();
+  }
+};
+
+document.body.dataset.shaderConstructors = "ready";

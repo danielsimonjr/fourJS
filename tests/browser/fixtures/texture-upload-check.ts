@@ -181,6 +181,32 @@ export function registerTextureUploadTest(): void {
       else expect(row.partial).toBe(0);
     }
   });
+  test("TSL scalar, vector, matrix constructors and conversion helpers match r187 pixels", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "shader-constructors-page.mjs",
+      "[data-shader-constructors='ready']",
+    );
+    const { rows, defined } = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            shaderConstructorsProbe(gpu: boolean): Promise<{
+              rows: { name: string; max: number }[];
+              defined: { ref: boolean; native: boolean }[];
+            }>;
+          }
+        ).shaderConstructorsProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(rows).toHaveLength(24);
+    for (const row of rows)
+      expect(row.max, JSON.stringify(row)).toBeLessThan(0.002);
+    for (const row of defined) expect(row.native).toBe(row.ref);
+  });
+
   test("procedural checker at default, signed and boundary UVs matches r187 and integer parity", async ({
     page,
   }, info) => {

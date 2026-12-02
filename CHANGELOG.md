@@ -8,6 +8,13 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-02 — TSL constructor parity (#1390)
+
+- Added `@fourjs/materials` `shader-constructors` helpers and a dual-backend browser
+  fixture that compares all 24 `nodes/tsl` constructor and conversion exports with
+  pinned `three@0.187.0`. The documented `three/tsl` behavioral lower bound rises to
+  **633 of 819**. [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1390)
+
 ### 2026-12-02 — TSL parity score CI guard
 
 - Added [`docs/parity-score.json`](docs/parity-score.json) and
