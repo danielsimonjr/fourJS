@@ -40,14 +40,15 @@ The comparison writes one scalar per case to an RGBA16F target on WebGL2 and Web
 
 Use `shaderScreenUv` for normalized destination coordinates and the `shaderViewportTexture` family to sample copied viewport color and depth attachments in screen graphs. Pair color names with `viewportColor` or `viewportShared` pass bindings and enable `sourceDepth: true` when calling `shaderViewportDepthTexture`. Mip variants select an explicit level on a linear mipmapped attachment.
 
-The fixture warms r187 nodes with a known gradient framebuffer, then compares full RGBA8 readbacks from an 8×8 effect pass on WebGL2 and WebGPU. [Viewport texture fixture](../../tests/browser/fixtures/shader-viewport-textures-page.mjs) · [WebGL2 and WebGPU specs](../../tests/browser/fixtures/viewport-textures-check.ts)
+The fixture warms r187 nodes with a known gradient framebuffer, then compares full RGBA8 readbacks from an 8×8 effect pass on WebGL2 and WebGPU. Depth rows draw two double-sided quads at different view depths, so the attachment is not a uniform clear. Each readback must vary across the target. `viewportOpaqueMipTexture` is the r187 mipmap singleton's `sample(screenUV)`; r187 ignores that helper's level argument. [Viewport texture fixture](../../tests/browser/fixtures/shader-viewport-textures-page.mjs) · [WebGL2 and WebGPU specs](../../tests/browser/fixtures/viewport-textures-check.ts)
 
-| r187 export                                          | fourJS operation                                             | Comparison                                                         |
-| ---------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------ |
-| `viewportTexture`, `ViewportTextureNode`             | `shaderViewportTexture`                                      | Default and explicit `screenUV` sampling of a viewport color copy. |
-| `viewportSharedTexture`, `ViewportSharedTextureNode` | `shaderViewportSharedTexture`                                | Shared color sampler binding with default and explicit UVs.        |
-| `viewportMipTexture`, `viewportOpaqueMipTexture`     | `shaderViewportMipTexture`, `shaderViewportOpaqueMipTexture` | Level-one samples from a mipmapped viewport color copy.            |
-| `viewportDepthTexture`, `ViewportDepthTextureNode`   | `shaderViewportDepthTexture`                                 | Depth attachment sampling with `sourceDepth` enabled on the pass.  |
+| r187 export                                          | fourJS operation                 | Comparison                                                         |
+| ---------------------------------------------------- | -------------------------------- | ------------------------------------------------------------------ |
+| `viewportTexture`, `ViewportTextureNode`             | `shaderViewportTexture`          | Default and explicit `screenUV` sampling of a viewport color copy. |
+| `viewportSharedTexture`, `ViewportSharedTextureNode` | `shaderViewportSharedTexture`    | Shared color sampler binding with default and explicit UVs.        |
+| `viewportMipTexture`                                 | `shaderViewportMipTexture`       | Level-one sample of a mipmapped viewport color copy.               |
+| `viewportOpaqueMipTexture`                           | `shaderViewportOpaqueMipTexture` | Default-LOD sample of the r187 opaque mipmap singleton.            |
+| `viewportDepthTexture`, `ViewportDepthTextureNode`   | `shaderViewportDepthTexture`     | Depth attachment sampling with `sourceDepth` enabled on the pass.  |
 
 ## Working-space luminance
 

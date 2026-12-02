@@ -79,8 +79,11 @@ export function shaderViewportMipTexture(
 }
 
 /**
- * Samples the opaque-pass viewport mip attachment. Mirrors r187
- * `viewportOpaqueMipTexture`, which forwards to the mip singleton's `sample`.
+ * Samples the opaque-pass viewport color attachment. Mirrors r187
+ * `viewportOpaqueMipTexture`, which returns the mipmap singleton's
+ * `sample(uv)`. That r187 helper ignores its level argument because
+ * `TextureNode.sample` only accepts uv. Pass `level` here when the caller
+ * needs an explicit mip of the same attachment.
  */
 export function shaderViewportOpaqueMipTexture(
   b: ShaderGraphBuilder,

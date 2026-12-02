@@ -10,6 +10,11 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-02 — r187 `viewportOpaqueMipTexture(uv, level)` ignores `level`. It returns
+  the module mipmap singleton's `TextureNode.sample(uv)`, and `sample` only
+  accepts uv. The #1375 readback calls that export directly and compares the
+  default LOD. Explicit level-one coverage is `viewportMipTexture` only.
+
 - 2026-12-02 — The documented `three/tsl` behavioral lower bound is **679 of 819** after #1375
   and #1390: **526** inventory names plus **153** outside names. #1375 adds eight viewport
   texture bindings without overlapping #1374 depth conversions. Supersedes the 671-of-819 entry

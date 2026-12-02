@@ -15,7 +15,7 @@ export function registerViewportTexturesTest(): void {
           window as unknown as {
             viewportTexturesProbe(
               g: boolean,
-            ): Promise<{ op: string; mismatches: number }[]>;
+            ): Promise<{ op: string; mismatches: number; span: number }[]>;
           }
         ).viewportTexturesProbe(gpu),
       testInfo.project.name === "webgpu",
@@ -38,6 +38,7 @@ export function registerViewportTexturesTest(): void {
     }
     for (const row of rows) {
       expect(row.mismatches, JSON.stringify(row)).toBe(0);
+      expect(row.span, JSON.stringify(row)).toBeGreaterThan(0);
     }
   });
 }
