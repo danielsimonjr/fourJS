@@ -32,11 +32,11 @@
       "source": "inventory"
     },
     "addMethodChaining": {
-      "evidence": "packages/materials/tests/shader-tsl-authoring.test.ts",
+      "evidence": "packages/materials/tests/shader-tsl-authoring.test.mjs",
       "source": "outside"
     },
     "addNodeElement": {
-      "evidence": "packages/materials/tests/shader-tsl-authoring.test.ts",
+      "evidence": "packages/materials/tests/shader-tsl-authoring.test.mjs",
       "source": "outside"
     },
     "agxToneMapping": {
@@ -724,11 +724,11 @@
       "source": "inventory"
     },
     "getConstNodeType": {
-      "evidence": "packages/materials/tests/shader-tsl-authoring.test.ts",
+      "evidence": "packages/materials/tests/shader-tsl-authoring.test.mjs",
       "source": "outside"
     },
     "getCurrentStack": {
-      "evidence": "packages/materials/tests/shader-tsl-authoring.test.ts",
+      "evidence": "packages/materials/tests/shader-tsl-authoring.test.mjs",
       "source": "outside"
     },
     "getDistanceAttenuation": {
@@ -1540,7 +1540,7 @@
       "source": "inventory"
     },
     "nodeArray": {
-      "evidence": "packages/materials/tests/shader-tsl-authoring.test.ts",
+      "evidence": "packages/materials/tests/shader-tsl-authoring.test.mjs",
       "source": "outside"
     },
     "NodeError": {
@@ -1548,31 +1548,31 @@
       "source": "inventory"
     },
     "nodeImmutable": {
-      "evidence": "packages/materials/tests/shader-tsl-authoring.test.ts",
+      "evidence": "packages/materials/tests/shader-tsl-authoring.test.mjs",
       "source": "outside"
     },
     "nodeObject": {
-      "evidence": "packages/materials/tests/shader-tsl-authoring.test.ts",
+      "evidence": "packages/materials/tests/shader-tsl-authoring.test.mjs",
       "source": "outside"
     },
     "nodeObjectAssignable": {
-      "evidence": "packages/materials/tests/shader-tsl-authoring.test.ts",
+      "evidence": "packages/materials/tests/shader-tsl-authoring.test.mjs",
       "source": "outside"
     },
     "nodeObjects": {
-      "evidence": "packages/materials/tests/shader-tsl-authoring.test.ts",
+      "evidence": "packages/materials/tests/shader-tsl-authoring.test.mjs",
       "source": "outside"
     },
     "nodeProxy": {
-      "evidence": "packages/materials/tests/shader-tsl-authoring.test.ts",
+      "evidence": "packages/materials/tests/shader-tsl-authoring.test.mjs",
       "source": "outside"
     },
     "nodeProxyAssignable": {
-      "evidence": "packages/materials/tests/shader-tsl-authoring.test.ts",
+      "evidence": "packages/materials/tests/shader-tsl-authoring.test.mjs",
       "source": "outside"
     },
     "nodeProxyConstructor": {
-      "evidence": "packages/materials/tests/shader-tsl-authoring.test.ts",
+      "evidence": "packages/materials/tests/shader-tsl-authoring.test.mjs",
       "source": "outside"
     },
     "NodeShaderStage": {
@@ -2092,7 +2092,7 @@
       "source": "inventory"
     },
     "setCurrentStack": {
-      "evidence": "packages/materials/tests/shader-tsl-authoring.test.ts",
+      "evidence": "packages/materials/tests/shader-tsl-authoring.test.mjs",
       "source": "outside"
     },
     "setName": {
@@ -2100,7 +2100,7 @@
       "source": "inventory"
     },
     "ShaderNode": {
-      "evidence": "packages/materials/tests/shader-tsl-authoring.test.ts",
+      "evidence": "packages/materials/tests/shader-tsl-authoring.test.mjs",
       "source": "outside"
     },
     "shaderStages": {

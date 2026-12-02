@@ -45,13 +45,13 @@ import {
   shaderSwitch,
 } from "../src/shader-tsl-authoring.js";
 
-function screen(): ShaderGraphBuilder {
+function screen() {
   return new ShaderGraphBuilder("screen");
 }
 
 it("matches getConstNodeType on literals and host values", () => {
-  expect(getConstNodeType(null)).toBeNull();
-  expect(shaderGetConstNodeType(null)).toBeNull();
+  expect(getConstNodeType(undefined)).toBeNull();
+  expect(shaderGetConstNodeType(undefined)).toBeNull();
   expect(getConstNodeType("vec3")).toBe("vec3");
   expect(shaderGetConstNodeType("vec3")).toBe("vec3");
   const b = screen();
@@ -65,12 +65,12 @@ it("matches nodeObject, nodeObjectAssignable, nodeArray, and nodeObjects", () =>
   expect(b.typeOf(shaderNodeObject(b, 0.5))).toBe(b.typeOf(b.constant(0.5)));
   const refNode = nodeObject(0.5);
   expect(refNode.isConstNode).toBe(true);
-  expect((refNode as { value: number }).value).toBe(0.5);
+  expect(refNode.value).toBe(0.5);
   const assignable = shaderNodeObjectAssignable(b, 1);
   const refAssignable = nodeObjectAssignable(1);
   expect(b.typeOf(assignable)).toBe(b.typeOf(shaderNodeObject(b, 1)));
   expect(refAssignable.isConstNode).toBe(true);
-  const params: ShaderOperandish[] = [0.25, b.constant(0.5)];
+  const params = [0.25, b.constant(0.5)];
   const refParams = [0.25, float(0.5)];
   shaderNodeArray(b, params);
   nodeArray(refParams);
@@ -81,8 +81,6 @@ it("matches nodeObject, nodeObjectAssignable, nodeArray, and nodeObjects", () =>
   nodeObjects(refBag);
   expect(bag.scale).toBeInstanceOf(ShaderExpression);
 });
-
-type ShaderOperandish = number | ShaderExpression;
 
 it("matches nodeImmutable and nodeProxy factories", () => {
   const b = screen();
@@ -99,16 +97,7 @@ it("matches nodeImmutable and nodeProxy factories", () => {
   const proxy = shaderNodeProxy(b, (builder, value) =>
     builder.expression(value).cos(),
   ).setParameterLength(1);
-  const refProxy = (
-    nodeProxy(MathNode, MathNode.COS) as {
-      setParameterLength: (
-        min: number,
-        max?: number,
-      ) => {
-        (value: ReturnType<typeof float>): { method: number };
-      };
-    }
-  ).setParameterLength(1);
+  const refProxy = nodeProxy(MathNode, MathNode.COS).setParameterLength(1);
   expect(b.typeOf(proxy(angle))).toBe("float");
   expect(refProxy(float(0)).method).toBe(MathNode.COS);
   const assignProxy = shaderNodeProxyAssignable(b, (builder, value) =>
@@ -123,12 +112,7 @@ it("matches nodeProxyConstructor forwarding", () => {
   const nativeHost = { count: 1, label: "probe" };
   const refHost = { count: 1, label: "probe" };
   const proxy = shaderNodeProxyConstructor({ count: 1 }, nativeHost);
-  const reference = (
-    nodeProxyConstructor as (
-      host: { count: number },
-      target: { count: number; label: string },
-    ) => { count: number; label: string }
-  )({ count: 1 }, refHost);
+  const reference = nodeProxyConstructor({ count: 1 }, refHost);
   expect(proxy.count).toBe(reference.count);
   proxy.label = "native";
   expect(nativeHost.label).toBe("native");
@@ -144,19 +128,11 @@ it("records addNodeElement and installs method chaining", () => {
   shaderAddMethodChaining("parityScale", (node, amount = 1) =>
     node.multiply(amount),
   );
-  addMethodChaining(
-    "parityScale",
-    (
-      node: { mul: (value: ReturnType<typeof float>) => unknown },
-      amount = float(1),
-    ) => node.mul(amount),
+  addMethodChaining("parityScale", (node, amount = float(1)) =>
+    node.mul(amount),
   );
   const b = screen();
-  const scaled = (
-    b.constant(2) as ShaderExpression & {
-      parityScale(n: number): ShaderExpression;
-    }
-  ).parityScale(3);
+  const scaled = b.constant(2).parityScale(3);
   expect(b.typeOf(scaled)).toBe("float");
   Reflect.deleteProperty(ShaderExpression.prototype, "parityScale");
 });
@@ -167,7 +143,7 @@ it("tracks the authoring stack like getCurrentStack and setCurrentStack", () => 
   expect(shaderGetCurrentStack()).toBeNull();
   expect(getCurrentStack()).toBeNull();
   shaderSetCurrentStack(stack);
-  setCurrentStack({ isStackNode: true } as ReturnType<typeof getCurrentStack>);
+  setCurrentStack({ isStackNode: true });
   expect(shaderGetCurrentStack()).toBe(stack);
   shaderSetCurrentStack(null);
   setCurrentStack(null);
@@ -177,12 +153,7 @@ it("tracks the authoring stack like getCurrentStack and setCurrentStack", () => 
 it("matches ShaderNode authoring descriptions", () => {
   const b = screen();
   const native = shaderShaderNode((builder) => builder.constant(0.5), "float");
-  const reference = (
-    ShaderNode as unknown as (
-      fn: () => ReturnType<typeof float>,
-      type: string,
-    ) => { nodeType: string }
-  )(() => float(0.5), "float");
+  const reference = ShaderNode(() => float(0.5), "float");
   expect(native.nodeType).toBe("float");
   expect(reference.nodeType).toBe("float");
   expect(b.typeOf(b.expression(native.jsFunc(b)))).toBe("float");
@@ -232,12 +203,7 @@ it("covers proxy arity padding, if/else helpers, and validation branches", () =>
     _builder.expression(value).negate(),
   ).setParameterLength(1, 1)(1, 2, 3);
   expect(b.typeOf(clipped)).toBe("float");
-  expect(() =>
-    shaderAddMethodChaining(
-      "badArity",
-      null as unknown as (node: ShaderExpression) => ShaderExpression,
-    ),
-  ).toThrow(/function/);
+  expect(() => shaderAddMethodChaining("badArity", null)).toThrow(/function/);
   shaderAddMethodChaining("dupChain", (node) => node.add(1));
   shaderAddMethodChaining("dupChain", (node) => node.add(2));
   const merged = shaderFn(b, (stack) => {
