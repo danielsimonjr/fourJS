@@ -1,5 +1,9 @@
-import { ShaderGraphBuilder } from "@fourjs/materials";
-import { RenderTarget } from "@fourjs/render";
+import {
+  ShaderGraphBuilder,
+  SHADER_SCREEN_UV,
+  shaderScreenNode,
+} from "@fourjs/materials";
+import { RenderTarget, shaderRenderOutput } from "@fourjs/render";
 import {
   WebglRenderer,
   registerNodeMaterialPipeline,
@@ -16,6 +20,8 @@ import {
 import * as T from "three/webgpu";
 import {
   Fn,
+  RenderOutputNode,
+  ScreenNode,
   float,
   Switch,
   uniform,
@@ -23,7 +29,12 @@ import {
   vec3,
   screenCoordinate,
   screenSize,
+  screenDPR,
+  screenUV,
   viewport,
+  viewportCoordinate,
+  viewportSize,
+  viewportUV,
   vec4,
 } from "three/tsl";
 
@@ -167,10 +178,145 @@ async function probe(gpu: boolean, readViewport = false, switchCases = false) {
     await ref.dispose();
   }
 }
+
+async function remainderProbe(gpu: boolean) {
+  registerNodeMaterialPipeline();
+  registerWebgpuNodeMaterialPipeline();
+  const dpr = 1.5;
+  const native = gpu ? new WebgpuRenderer() : new WebglRenderer();
+  await native.initialize({ canvas: document.createElement("canvas") });
+  native.resize(8, 8, dpr);
+  const ref = new T.WebGPURenderer({
+    canvas: document.createElement("canvas"),
+    forceWebGL: !gpu,
+  });
+  await ref.init();
+  ref.setPixelRatio(dpr);
+  const source = new RenderTarget({ width: 2, height: 2 });
+  const blank = new Scene(),
+    view = createFullscreenViewport(new OrthographicCamera());
+  native.render(blank, [view], undefined, source);
+  ref.outputColorSpace = T.LinearSRGBColorSpace;
+  const rows = [];
+  const cases = [
+    {
+      name: "screenDPR",
+      native: (b: ShaderGraphBuilder) =>
+        b.vec4(b.screenDPR().divide(3), 0, 0, 1),
+      ref: () => vec4(screenDPR.div(3), 0, 0, 1),
+    },
+    {
+      name: "viewportSize",
+      native: (b: ShaderGraphBuilder) =>
+        b.vec4(b.viewportSize().divide(8), 0, 0, 1),
+      ref: () => vec4(viewportSize.div(8), 0, 0, 1),
+    },
+    {
+      name: "viewportCoordinate",
+      native: (b: ShaderGraphBuilder) =>
+        b.vec4(b.viewportCoordinate().divide(8), 0, 0, 1),
+      ref: () => vec4(viewportCoordinate.div(8), 0, 0, 1),
+    },
+    {
+      name: "viewportUV",
+      native: (b: ShaderGraphBuilder) => b.vec4(b.viewportUV(), 0, 0, 1),
+      ref: () => vec4(viewportUV, 0, 0, 1),
+    },
+    {
+      name: "screenUV",
+      native: (b: ShaderGraphBuilder) => b.vec4(b.screenUV(), 0, 0, 1),
+      ref: () => vec4(screenUV, 0, 0, 1),
+    },
+    {
+      name: "ScreenNode",
+      native: (b: ShaderGraphBuilder) =>
+        b.vec4(shaderScreenNode(b, SHADER_SCREEN_UV), 0, 0, 1),
+      ref: () => vec4(new ScreenNode(ScreenNode.UV), 0, 0, 1),
+    },
+    {
+      name: "RenderOutputNode",
+      native: (b: ShaderGraphBuilder) =>
+        shaderRenderOutput(b, b.vec4(0.75, 0.2, 0.1, 1), {
+          toneMapping: "reinhard",
+          outputColorSpace: "srgb",
+          premultipliedAlpha: false,
+        }),
+      ref: () => {
+        const output = new RenderOutputNode(
+          vec4(0.75, 0.2, 0.1, 1),
+          T.ReinhardToneMapping,
+          T.SRGBColorSpace,
+        );
+        output.premultipliedAlpha = false;
+        return output;
+      },
+    },
+  ] as const;
+  const w = 2,
+    h = 2;
+  const rect = { x: 0, y: 0, width: 2, height: 2 };
+  const scene = new T.Scene();
+  const cam = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
+  cam.position.z = 2;
+  const quad = new T.PlaneGeometry(2, 2);
+  try {
+    for (const row of cases) {
+      const b = new ShaderGraphBuilder("screen");
+      b.output.color = row.native(b);
+      const graph = b.graph();
+      const mat = new T.MeshBasicNodeMaterial();
+      mat.fragmentNode = row.ref();
+      const mesh = new T.Mesh(quad, mat);
+      scene.remove(...scene.children);
+      scene.add(mesh);
+      const target = new RenderTarget({ width: w, height: h });
+      const rt = new T.RenderTarget(w, h);
+      rt.texture.colorSpace = T.NoColorSpace;
+      try {
+        ref.setRenderTarget(rt);
+        ref.render(scene, cam);
+        const refRaw = await ref.readRenderTargetPixelsAsync(rt, 0, 0, w, h);
+        const expected: number[] = [];
+        for (let y = 0; y < h; y++) {
+          const rowY = gpu ? h - 1 - y : y;
+          expected.push(...refRaw.slice(rowY * w * 4, (rowY + 1) * w * 4));
+        }
+        native.render(
+          blank,
+          [{ ...view, clearColor: [0, 0, 0, 1] }],
+          undefined,
+          target,
+        );
+        native.renderEffect({
+          kind: "effect",
+          source: source.colorTexture,
+          target,
+          rect,
+          effect: { kind: "graph", graph },
+        });
+        const actual = [...new Uint8Array(await native.readPixels(target))];
+        rows.push({ name: row.name, actual, expected });
+      } finally {
+        target.dispose();
+        rt.dispose();
+        mat.dispose();
+      }
+    }
+    return rows;
+  } finally {
+    source.dispose();
+    native.dispose();
+    quad.dispose();
+    await ref.dispose();
+  }
+}
+
 declare global {
   interface Window {
     screenCoordinateProbe: typeof probe;
+    screenRemainderProbe: typeof remainderProbe;
   }
 }
 window.screenCoordinateProbe = probe;
+window.screenRemainderProbe = remainderProbe;
 document.body.dataset.screenCoordinate = "ready";

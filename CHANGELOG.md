@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-02 — ScreenNode and RenderOutputNode parity (#1379)
+
+- Added native screen metrics (`screenDPR`, `viewportCoordinate`, `viewportSize`, `viewportUV`, `screenUV`) and `shaderRenderOutput`, with dual-backend comparisons for six r187 display exports in `screen-coordinate-page.ts`. The documented `three/tsl` behavioral lower bound rises to **677 of 819**. [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1379)
+
 ### 2026-12-02 — TSL constructor parity (#1390)
 
 - Added `@fourjs/materials` `shader-constructors` helpers and a dual-backend browser

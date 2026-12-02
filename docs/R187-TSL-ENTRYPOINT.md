@@ -121,6 +121,16 @@ The 24 `nodes/tsl` constructor and conversion names below were uncredited. They 
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | #1390 TSL constructors (24) | `bool`, `bvec2`, `bvec3`, `bvec4`, `color`, `float`, `int`, `ivec2`, `ivec3`, `ivec4`, `mat2`, `mat3`, `mat4`, `uint`, `uvec2`, `uvec3`, `uvec4`, `vec2`, `vec3`, `vec4`, `convert`, `element`, `split`, `defined` | [Constructor fixture](../tests/browser/fixtures/shader-constructors-page.mjs) · [Defined and conversion package checks](../packages/materials/tests/shader-constructors.test.ts) |
 
+## Named comparisons through #1379
+
+The six remaining `ScreenNode` / `RenderOutputNode` exports below were referenced in fixtures but lacked per-binding behavioral credit until #1379. They do not overlap outside names credited through #1390 or earlier packets.
+
+| Group                           | Newly counted bindings                                                                             | Evidence                                                                                                                                                                                                                    |
+| ------------------------------- | -------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| #1379 display screen/output (6) | `ScreenNode`, `screenDPR`, `viewportCoordinate`, `viewportSize`, `viewportUV`, `RenderOutputNode` | [Screen remainder fixture](../tests/browser/fixtures/screen-coordinate-page.ts) · [Screen helpers](../packages/materials/tests/shader-screen.test.ts) · [Render output](../packages/render/tests/shader-render-output.test.ts) |
+
+The documented lower bound is **677 of 819** (526 inventory + 151 outside; six names above).
+
 ## Reproduce
 
 After `bun install --frozen-lockfile`, run the audit from the repository. The default table uses the committed test tree at `HEAD`. The JSON lists every exported name, its declaring file, ledger membership, overlapping routes and identifiable test files. Supply any locally available commit, tag or branch to `--ref` to inspect that revision’s fixtures.

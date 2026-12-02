@@ -4,8 +4,8 @@
   "threeRevision": "0.187.0",
   "totalPublicBindings": 819,
   "inventoryCredit": 526,
-  "outsideBehavioralCredit": 145,
-  "creditedLowerBound": 671,
+  "outsideBehavioralCredit": 151,
+  "creditedLowerBound": 677,
   "ledgerSources": [
     "docs/R187-PARITY-STATUS.md",
     "docs/R187-TSL-ENTRYPOINT.md"
@@ -1983,6 +1983,10 @@
       "evidence": "docs/R187-TSL-CORE.md",
       "source": "inventory"
     },
+    "RenderOutputNode": {
+      "evidence": "tests/browser/fixtures/screen-coordinate-page.ts",
+      "source": "outside"
+    },
     "replaceDefaultUV": {
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
       "source": "inventory"
@@ -2033,6 +2037,14 @@
     },
     "saturation": {
       "evidence": "docs/guides/shader-display-colors.md",
+      "source": "outside"
+    },
+    "screenDPR": {
+      "evidence": "tests/browser/fixtures/screen-coordinate-page.ts",
+      "source": "outside"
+    },
+    "ScreenNode": {
+      "evidence": "tests/browser/fixtures/screen-coordinate-page.ts",
       "source": "outside"
     },
     "select": {
@@ -2635,6 +2647,10 @@
       "evidence": "docs/guides/shader-display-colors.md",
       "source": "outside"
     },
+    "viewportCoordinate": {
+      "evidence": "tests/browser/fixtures/screen-coordinate-page.ts",
+      "source": "outside"
+    },
     "ViewportDepthNode": {
       "evidence": "docs/guides/shader-display-colors.md",
       "source": "outside"
@@ -2646,6 +2662,14 @@
     "viewportSafeUV": {
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
       "source": "inventory"
+    },
+    "viewportSize": {
+      "evidence": "tests/browser/fixtures/screen-coordinate-page.ts",
+      "source": "outside"
+    },
+    "viewportUV": {
+      "evidence": "tests/browser/fixtures/screen-coordinate-page.ts",
+      "source": "outside"
     },
     "viewZToLogarithmicDepth": {
       "evidence": "docs/guides/shader-display-colors.md",

@@ -266,6 +266,7 @@ export interface EmittedWgslNodeShader {
   readonly usesTime: boolean;
   /** Screen block ends with a live viewport rectangle. */
   readonly usesViewport?: boolean;
+  readonly usesScreenDPR?: boolean;
   /** Reachable uniforms, reflection order (§33). */
   readonly uniforms: readonly ShaderUniformReflection[];
   /** Reachable sampler names, reflection order (§33). */
@@ -681,6 +682,8 @@ function nodeExpression(
       return "node.viewport";
     case "screenSize":
       return "node.params.yz";
+    case "screenDPR":
+      return "node.params.w";
     case "fragmentDepth":
       return "input.position.z";
     case "pointUV":
@@ -1324,12 +1327,18 @@ function emitScreen(
   sampleTypes?: readonly string[],
 ): EmittedWgslNodeShader {
   const usesScreenSize = graph.nodes.some(
-    (n, i) => n.kind === "screenSize" && analysis.colorReachable[i],
+    (n, i) =>
+      analysis.colorReachable[i] &&
+      (n.kind === "screenSize" || n.kind === "screenCoordinate"),
   );
   const usesViewport = graph.nodes.some(
     (node, i) => node.kind === "viewport" && analysis.colorReachable[i],
   );
-  const hasBlock = usesTime || total > 0 || usesScreenSize || usesViewport;
+  const usesScreenDPR = graph.nodes.some(
+    (node, i) => analysis.colorReachable[i] && node.kind === "screenDPR",
+  );
+  const hasBlock =
+    usesTime || total > 0 || usesScreenSize || usesViewport || usesScreenDPR;
   const blockBytes = hasBlock
     ? NODE_SCREEN_BLOCK_BASE_BYTES + (total + Number(usesViewport)) * 16
     : 0;
@@ -1406,6 +1415,7 @@ function emitScreen(
     domain: "screen",
     sampleTypes,
     ...(usesViewport && { usesViewport: true }),
+    ...(usesScreenDPR && { usesScreenDPR: true }),
     code,
     sourceMap: createShaderSourceMap(code),
     usesTime,
@@ -2026,6 +2036,7 @@ export class WgpuNodePipelineStore
     destinationHeight?: number,
     destinationWidth?: number,
     pass?: EffectRenderPass,
+    pixelRatio = 1,
   ): void {
     if (this.#disposed) {
       return;
@@ -2097,6 +2108,7 @@ export class WgpuNodePipelineStore
               destination?.width ?? destinationWidth ?? 0,
               destination?.height ?? destinationHeight ?? 0,
               rect,
+              pixelRatio,
             ),
           };
 
@@ -3012,6 +3024,7 @@ export class WgpuNodePipelineStore
     width: number,
     height: number,
     rect?: EffectDestinationRect,
+    pixelRatio = 1,
   ): GpuBindGroup {
     const device = this.#host.device;
     const emitted = record.emitted;
@@ -3026,6 +3039,9 @@ export class WgpuNodePipelineStore
     staging[0] = renderTime;
     staging[1] = width;
     staging[2] = height;
+    if (emitted.usesScreenDPR) {
+      staging[3] = pixelRatio;
+    }
     if (emitted.usesViewport)
       writeEffectViewport(staging, staging.length - 4, width, height, rect);
     const uniforms = effect.uniforms;

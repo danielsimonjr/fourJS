@@ -3282,6 +3282,7 @@ export class WebgpuRenderer implements Renderer {
         destination?.height ?? Math.round(this.#height * this.#resolution),
         destination?.width ?? Math.round(this.#width * this.#resolution),
         pass,
+        this.#resolution,
       );
       return;
     }

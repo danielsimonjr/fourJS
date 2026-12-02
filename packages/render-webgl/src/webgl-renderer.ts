@@ -1711,6 +1711,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
 
   /** Drawing-buffer size in device pixels; see {@link WebglRenderer.resize}. */
   #bufferWidth = 0;
+  #resolution = 1;
 
   #bufferHeight = 0;
 
@@ -3831,6 +3832,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
   resize(width: number, height: number, resolution = 1): void {
     this.#assertUsable("resize");
     this.#sizeRequested = true;
+    this.#resolution = resolution;
     this.#bufferWidth = Math.max(0, Math.round(width * resolution));
     this.#bufferHeight = Math.max(0, Math.round(height * resolution));
     if (!this.#contextLost) {
@@ -4569,7 +4571,13 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
       applyDepthColorState(gl, state, false, true, true);
 
       program.use();
-      program.setScreenUniforms(effect.uniforms, width, height, pass.rect);
+      program.setScreenUniforms(
+        effect.uniforms,
+        width,
+        height,
+        pass.rect,
+        this.#resolution,
+      );
       program.setTime(this.renderTime);
       for (let unit = 0; unit < samplers.length; unit += 1) {
         // A "screen" program's units start at 0 (`unitBase`); the fixed

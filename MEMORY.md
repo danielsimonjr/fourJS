@@ -16,6 +16,10 @@ readable; never delete the pointer itself.
   the constructor fixture are affinely mapped into (0, 1) before the unorm write, and each
   GPU row also checks an independent CPU color. Supersedes the 647-of-819 figure below.
 
+- 2026-12-02 — The documented `three/tsl` behavioral lower bound is **677 of 819** after #1379:
+  **526** inventory names plus **151** outside names. #1379 added six `ScreenNode` /
+  `RenderOutputNode` display exports with dual-backend readbacks in
+  `screen-coordinate-page.ts`. Supersedes the 671-of-819 figure from #1390.
 - 2026-12-02 — The documented `three/tsl` behavioral lower bound is **647 of 819** after #1374,
   #1378 and #1396: **526** inventory names plus **121** outside names. Main's 108 outside names
   and this branch's 13 viewport-depth names do not overlap. Supersedes the 634-of-819 figure
