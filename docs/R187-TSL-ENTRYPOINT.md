@@ -113,6 +113,16 @@ The eight `nodes/math` class bindings and six numeric constants below were the l
 
 Both GPU backends compare class-constructor graphs against the native `shader-math-nodes` helpers and independent CPU bytes for each row. Numeric constants are read back as the four bytes of their float32 bit pattern (exact match) and also match r187 scalar values in a package test. #1396's 14 names and #1374's 13 viewport-depth names are disjoint, so the outside-inventory count through #1396 is 108 + 13 = **121** (lower bound 647 of 819 before #1390).
 
+## Named comparisons through #1377
+
+Eight display bindings for bump, normal and front-facing helpers had material-render coverage without per-export three-way credit. Each name below is a fragment readback on WebGL2 and WebGPU against pinned three.js `0.187.0` with the same mesh, map and material side.
+
+| Group                       | Newly counted bindings                                                                                                                                          | Evidence                                                                                                                                                                                                                         |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| #1377 bump, normal, facing | `BumpMapNode`, `bumpMap`, `NormalMapNode`, `normalMap`, `FrontFacingNode`, `directionToFaceDirection`, `faceDirection`, `negateOnBackSide` | [Display guide](guides/shader-display-colors.md) · [Bump and normal fixture](../tests/browser/fixtures/shader-bump-normal-page.mjs) · [Package graph checks](../packages/materials/tests/shader-bump-normal.test.ts) |
+
+`frontFacing` remains credited in the clipping fixture; the five facing exports above add four beyond that builtin row. Together with the four map factories, outside-inventory credit rises by eight and the documented lower bound is **679 of 819** (526 inventory + 153 outside).
+
 ## Named comparisons through #1390
 
 The 24 `nodes/tsl` constructor and conversion names below were uncredited. They do not overlap the 121 outside names through #1396, so outside-inventory credit is **145** and the documented lower bound is **671 of 819** (526 inventory + 145 outside). Each of the 23 GPU names is a fragment readback on WebGL2 and WebGPU against pinned three.js 0.187.0 and an independent CPU color. Integer lanes are affinely mapped into (0, 1) before the write. `defined` matches explicit host booleans and r187 `defined` on literals and constant shader nodes.

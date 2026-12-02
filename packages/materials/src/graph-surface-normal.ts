@@ -1,4 +1,9 @@
-import { derivativeTangentAxes } from "./shader-tangent-frame.js";
+import type { MaterialSide } from "./material.js";
+import {
+  derivativeTangentAxes,
+  shaderCotangentFrame,
+} from "./shader-tangent-frame.js";
+import { shaderTransformNormal } from "./shader-mesh-normals.js";
 import { graphTextureUv } from "./graph-texture-uv.js";
 import type { TextureUvTransform } from "./texture-uv-transform.js";
 import type { MaterialOptions } from "./material.js";
@@ -7,7 +12,33 @@ import type {
   NodeMaterialBuilder,
   ShaderGraphBuilder,
   ShaderExpression,
+  ShaderOperand,
 } from "./node-material-builder.js";
+
+/** Options for {@link shaderNormalMap} matching r187 `NormalMapNode`. */
+export interface ShaderNormalMapOptions {
+  /** XY strength of the tangent perturbation. */
+  scale?: ShaderOperand;
+  /** Tangent-space (default) or object-space encoded normals. */
+  normalMapType?: "tangent" | "object";
+  /** View-space position for derivative TBN; defaults to a `positionView` uniform. */
+  positionView?: ShaderExpression;
+  /** View-space base normal; defaults to a `normalView` uniform. */
+  normalView?: ShaderExpression;
+  /** Surface coordinates for the map sample. */
+  uv?: ShaderExpression;
+  /** Model-view normal matrix for object-space maps. */
+  modelViewNormal?: ShaderExpression;
+}
+
+/** Options for {@link shaderBumpMap} matching r187 `BumpMapNode`. */
+export interface ShaderBumpMapOptions {
+  scale?: ShaderOperand;
+  normalView?: ShaderExpression;
+  positionView?: ShaderExpression;
+  uv?: ShaderExpression;
+  side?: MaterialSide;
+}
 
 /** Authored RGB tangent/object-space normals or red-channel bump heights. */
 export interface SurfaceNormalMaps {
@@ -88,6 +119,58 @@ export function graphSurfaceNormal(
     );
   }
   return normal;
+}
+
+/**
+ * r187 `bumpMap()` / `BumpMapNode` view-space perturbation from red-channel height samples.
+ * The height callback receives UV including offset directions used for forward differences.
+ */
+export function shaderBumpMap(
+  b: ShaderGraphBuilder,
+  heightAtUv: (uv: ShaderExpression) => ShaderExpression,
+  options: ShaderBumpMapOptions = {},
+): ShaderExpression {
+  const position = options.positionView ?? b.uniform("positionView", "vec3");
+  const normal = options.normalView ?? b.uniform("normalView", "vec3");
+  const uv = options.uv ?? b.uv();
+  return shaderBumpNormal(
+    b,
+    position,
+    normal,
+    uv,
+    heightAtUv,
+    b.expression(options.scale ?? 1),
+    options.side,
+  );
+}
+
+/**
+ * r187 `normalMap()` / `NormalMapNode` decoded map in view space (tangent or object).
+ */
+export function shaderNormalMap(
+  b: ShaderGraphBuilder,
+  sample: ShaderOperand,
+  options: ShaderNormalMapOptions = {},
+): ShaderExpression {
+  const two = b.constant(2);
+  const one = b.constant(1);
+  let map = b.expression(sample);
+  if (b.typeOf(map) === "vec4") map = map.swizzle("xyz");
+  map = map.multiply(two).subtract(one);
+  if (options.scale !== undefined) {
+    const scale = b.expression(options.scale);
+    map = b.vec3(map.swizzle("xy").multiply(scale), map.swizzle("z"));
+  }
+  if (options.normalMapType === "object") {
+    const matrix =
+      options.modelViewNormal ?? b.uniform("modelViewNormal", "mat3");
+    return shaderTransformNormal(b, map, matrix);
+  }
+  const position = options.positionView ?? b.uniform("positionView", "vec3");
+  const normal = options.normalView ?? b.uniform("normalView", "vec3");
+  const uv = options.uv ?? b.uv();
+  const tbn = shaderCotangentFrame(b, position, normal, uv);
+  return tbn.multiply(map).normalize();
 }
 
 /** Perturb a surface normal using forward height differences along its screen-space UV derivatives. */

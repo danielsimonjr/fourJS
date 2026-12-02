@@ -5160,3 +5160,5 @@ magnitude-preserving direction transforms for ray picking.
 - 2026-12-02 — Parity sprint flights cap at four concurrent PRs. #1380b waits for #1380a (`lights.ts`). #1399 waits for #1398a (PMREM). #1385 waits for #1395. #1403b waits for #1403a. #1402 and #1408 wait for #1383. #1411 waits for #1410 (`packages/text`).
 
 - 2026-12-02 — #1390 owns `shader-constructors.ts` and `shader-constructors-page.mjs`; do not fold those 24 `nodes/tsl` constructor credits into `shader-mat2-page.ts` (#1378).
+
+- 2026-12-02 — #1377 credited eight display bindings via `shader-bump-normal-page.mjs`. TSL helpers: `shaderBumpMap`, `shaderNormalMap`, `shaderNegateOnBackSide`, `shaderDirectionToFaceDirection`. `frontFacing` stays on the clipping fixture only; `FrontFacingNode` is compared through `float(new FrontFacingNode())`. Extend `tools/docs/parity-score-ledger.mjs` comparison sections when adding a new named-comparison heading in `R187-TSL-ENTRYPOINT.md`.

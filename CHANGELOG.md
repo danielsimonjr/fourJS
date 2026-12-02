@@ -8,6 +8,14 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-02 — Bump, normal and front-facing TSL parity (#1377)
+
+- Added `@fourjs/materials` `shaderBumpMap`, `shaderNormalMap`, `shaderNegateOnBackSide`,
+  and `shaderDirectionToFaceDirection`, plus a dual-backend fixture that compares eight
+  display `three/tsl` exports with pinned `three@0.187.0`. The documented behavioral
+  lower bound rises to **679 of 819**.
+  [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1377)
+
 ### 2026-12-02 — TSL constructor parity (#1390)
 
 - Added `@fourjs/materials` `shader-constructors` helpers and a dual-backend browser
