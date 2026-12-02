@@ -229,9 +229,13 @@ const caseRows = [
     name: "convert",
     native: (b) => {
       const source = shaderVec4(b, 0.2, 0.45, 0.7, 0.15);
-      return shaderConvert(b, source, "vec3|color");
+      const rgb = shaderConvert(b, source, "vec3|color");
+      return shaderVec4(b, rgb, source.swizzle("w"));
     },
-    reference: () => convert(vec4(0.2, 0.45, 0.7, 0.15), "vec3|color"),
+    reference: () => {
+      const source = vec4(0.2, 0.45, 0.7, 0.15);
+      return vec4(convert(source, "vec3|color"), source.w);
+    },
   },
   {
     name: "split",
