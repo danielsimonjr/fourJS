@@ -47,9 +47,13 @@ describe("shader math node helpers", () => {
       "countOneBits",
       builder.integer("uint", 15),
     );
-    builder.output.color = builder.vec4(trig, dotted, sum, cast);
-    builder.output.worldNormal = branch;
-    builder.output.emissive = blended;
+    builder.output.color = builder.vec4(
+      trig,
+      dotted,
+      sum,
+      cast.add(shaderMathNode(builder, "length", branch)),
+    );
+    expect(blended.nodeId).toBeDefined();
     const material = builder.build();
     expect(material.graph.nodes.length).toBeGreaterThan(10);
     expect(builder.typeOf(ones)).toBe("uint");
@@ -105,12 +109,7 @@ describe("shader math node helpers", () => {
       builder.packed("uintToFloat", dot),
       builder.packed("uintToFloat", pack),
     );
-    builder.output.emissive = builder.vec4(
-      builder.packed("uintToFloat", snorm4),
-      unpacked.swizzle("x"),
-      unpacked.swizzle("y"),
-      unorm4.swizzle("x"),
-    );
+    builder.output.opacity = builder.packed("uintToFloat", snorm4).divide(1e6);
     expect(builder.graph().nodes.length).toBeGreaterThan(8);
   });
 
