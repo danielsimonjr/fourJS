@@ -158,8 +158,8 @@ const caseRows = [
   {
     name: "bvec3",
     native: (b) =>
-      shaderVec4(b, shaderBvec3(b, true, false, true).swizzle("xyz"), 0.5, 1),
-    reference: () => vec4(bvec3(true, false, true), 0.5, 1),
+      shaderVec4(b, shaderBvec3(b, true, false, true).swizzle("xyz"), 0.5),
+    reference: () => vec4(bvec3(true, false, true), 0.5),
   },
   {
     name: "ivec4",

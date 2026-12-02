@@ -113,7 +113,7 @@ it("covers matrix constructors, convert, split, and element", () => {
     shaderVec4(b, 0, 0, 1, 0),
     shaderVec4(b, 0, 0, 0, 1),
   );
-  const m4matrix = shaderMat4(b, new Matrix4());
+  expect(b.typeOf(shaderMat4(b, new Matrix4()))).toBe("mat4");
   const m3array = shaderMat3(b, [1, 0, 0, 0, 1, 0, 0, 0, 1]);
   const m3diag = shaderMat3(b, 0.5);
   const m3expr = shaderMat3(b, m3);
