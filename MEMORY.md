@@ -10,6 +10,14 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-02 — After merging `origin/main` `c5751e9c` (#1429 / #1392a, **725 of 819**) into #1436, the documented `three/tsl` behavioral lower bound is **737 of 819**: **526** inventory names plus **211** outside names (199 on main plus twelve BSDF helpers). The twelve BSDF names do not overlap the seven structural classes. `getParallaxCorrectNormal` is not counted again. Supersedes the 730-of-819 and 725-of-819 entries below.
+
+- 2026-12-02 — After merging #1436 (`faf907db1`, **737 of 819**) into #1376
+  part 1, the documented `three/tsl` behavioral lower bound is **741 of 819**:
+  **526** inventory names plus **215** outside names. Four pass constructors
+  do not overlap the twelve BSDF helpers. Supersedes the 737-of-819 standing
+  fact above.
+
 - 2026-12-02 — r187 `FlipNode.generate` walks xyzw and advances through the
   requested `components` string only when the next letter matches that lane.
   `FlipNode(vec3(0.2, 0.4, 0.6), "zx")` is `(0.2, 0.4, 0.4)`, not a swizzle and
@@ -5243,7 +5251,9 @@ magnitude-preserving direction transforms for ray picking.
 - 2026-12-02 — #1377 credited eight display bindings via `shader-bump-normal-page.mjs`. TSL helpers: `shaderBumpMap`, `shaderNormalMap`, `shaderNegateOnBackSide`, `shaderDirectionToFaceDirection`. `frontFacing` stays on the clipping fixture only; `FrontFacingNode` is compared through `float(new FrontFacingNode())`. Extend `tools/docs/parity-score-ledger.mjs` comparison sections when adding a new named-comparison heading in `R187-TSL-ENTRYPOINT.md`.
 
 - 2026-12-02 — #1393 credited eight `nodes/utils` names: seven GPU rows in `shader-loop-utils-page.mjs` (`LoopNode`, `FunctionOverloadingNode`, `DebugNode`, `SampleNode`, `RotateNode`, `MaxMipLevelNode`, `matcapUV`) and a host-only package comparison for `EventNode`. `EventNode` credit is the constructor update-phase mapping only; r187 `EventNode.setup()` pipeline-callback registration is not compared. `LoopNode` is a bounded `shaderLoopNode` fold — unbounded `while` loops stay out of the offline transpiler. `matcapUV` lives beside `createMatcapMaterial` in `matcap-material.ts` (`shaderMatcapUv`); r187 uses `vec3(0, 0, 1)` as an orthographic camera's view direction.
-
 - 2026-12-02 — #1376 (part 1) credited the four `nodes/display` pass scope and factory names through `shader-pass-node-page.mjs` and `packages/render/src/pass-node.ts`; the toon outline constructors follow in part 2. r187's `getTexture()` (no argument) returns an undefined-named clone that never receives pass output when sampled; compare through `passTexture(pass, pass.renderTarget.texture)`. A fourJS pass reads its depth attachment through a `sourceDepth` effect input, not a texture handle. r187 scalar `fragmentNode` (depthPass linear depth) replicates into all four output channels — the native comparison graph must emit `vec4(lin, lin, lin, lin)`.
 
-- 2026-12-02 — The documented `three/tsl` behavioral lower bound is **729 of 819** after merging #1392a (`c5751e9c0`, 725 of 819) into #1376 part 1: **526** inventory names plus **203** outside names. Supersedes the 725-of-819, 722-of-819 and 718-of-819 entries.
+- 2026-12-02 — #1381 credited twelve `nodes/functions` BSDF bindings via `shader-bsdf-ggx-page.mjs`. `getParallaxCorrectNormal` stays credited on the environment-sampling comparison and is not counted again. `BRDF_GGX` runs twice (isotropic and `USE_ANISOTROPY`) because that branch is the only call into the two anisotropic helpers. r187's `getGeometryRoughness`/`getRoughness` read `normalViewGeometry` and the property nodes; the fourJS ports take those as operands, so a graph can bind them. r187's DFG table now lives in `@fourjs/render` as `GGX_DFG_LUT_HALVES` with `ggxDfgLutBytes()`, proven word-for-word against `DFGLUTData`.
+- 2026-12-02 — #1381 CPU vs GPU tolerance is four half-units of each channel's own magnitude, not eight units of the row peak. `getGeometryRoughness` / `getRoughness` keep eight units of the row peak because they read `dFdx`/`dFdy`. fourJS vs r187 stays an exact binary16 match. r187 `BRDF_GGX.js` applies `roughness.max(0.045).pow2()` before both the isotropic and `USE_ANISOTROPY` branches.
+
+- 2026-12-02 — The documented `three/tsl` behavioral lower bound is **741 of 819** after merging #1436 (`faf907db1`, 737 of 819) into #1376 part 1: **526** inventory names plus **215** outside names. Supersedes the 737-of-819, 729-of-819, 725-of-819, 722-of-819 and 718-of-819 entries.

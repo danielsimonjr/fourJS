@@ -8,6 +8,24 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-02 — BSDF GGX family TSL parity (#1381)
+
+- Added `shaderBrdfGgx`, `shaderBrdfLambert`, `shaderBrdfSheen`, `shaderDGGX`,
+  `shaderDGGXAnisotropic`, `shaderFSchlick`, `shaderSchlickToF0`,
+  `shaderVGGXSmithCorrelated`, `shaderVGGXSmithCorrelatedAnisotropic`,
+  `shaderDFGLUT`, `shaderGetGeometryRoughness` and `shaderGetRoughness` to
+  `@fourjs/materials`, with both `BRDF_GGX` branches (selected by the optional
+  `anisotropy` input) and the punctual-light roughness floor.
+- `@fourjs/render` now exports `GGX_DFG_LUT_HALVES`, `GGX_DFG_LUT_SIZE` and
+  `ggxDfgLutBytes()`: r187's 16×16 RG16F DFG table, byte-for-byte, laid out for
+  an `rgba16float` fourJS texture.
+- Dual-backend browser comparisons for the twelve BSDF `three/tsl` exports plus
+  `BRDF_GGX`'s anisotropic branch, each checked against an independent CPU
+  oracle (four half-units of the channel; eight of the row peak on the `dFdx`
+  roughness rows). After merging #1429, the documented lower bound rises to
+  **737 of 819** (526 + 211).
+  [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1381)
+
 ### 2026-12-02 — Structural utility node class parity (#1392a)
 
 - Added `@fourjs/materials` `shader-structural` helpers — `shaderArrayElementNode`,
@@ -41,7 +59,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
   `depthPass` and `passTexture` factories. WebGL2 and WebGPU compare the
   colour, depth and texture-selection outputs with r187 in
   `shader-pass-node-page.mjs`; the documented `three/tsl` behavioral lower
-  bound is **729 of 819** (526 inventory + 203 outside). The
+  bound is **741 of 819** (526 inventory + 215 outside). The
   `ToonOutlinePassNode` and `toonOutlinePass` constructors follow in the
   second part, which closes #1376.
   [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1376)
