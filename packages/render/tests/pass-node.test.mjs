@@ -7,7 +7,7 @@ import {
   UnlitMaterial,
   createToonShaderMaterial,
 } from "@fourjs/materials";
-import { Group, PerspectiveCamera, Scene, type Viewport } from "@fourjs/scene";
+import { Group, PerspectiveCamera, Scene } from "@fourjs/scene";
 import {
   Mesh,
   MeshOutline,
@@ -21,7 +21,6 @@ import {
   passTexture,
   toonOutlineMeshes,
   toonOutlinePass,
-  type RenderInterpolation,
 } from "../src/index.js";
 
 it("mirrors the r187 pass scopes, target defaults and factory scopes", () => {
@@ -83,14 +82,9 @@ it("selects a pass texture with the r187 (pass, texture) argument order", () => 
   expect(selected.texture).toBe(scenePass.renderTarget.colorTexture);
   // The reversed runtime call — (texture, pass) — must throw, not sample.
   expect(() =>
-    passTexture(
-      scenePass.getTexture() as unknown as PassNode,
-      scenePass.getTexture(),
-    ),
+    passTexture(scenePass.getTexture(), scenePass.getTexture()),
   ).toThrow(TypeError);
-  expect(() =>
-    passTexture(scenePass, {} as RenderTarget["colorTexture"]),
-  ).toThrow(TypeError);
+  expect(() => passTexture(scenePass, {})).toThrow(TypeError);
   scenePass.dispose();
 });
 
@@ -98,11 +92,7 @@ it("matches the r187 toon outline factory defaults and validates its arguments",
   const reference = TSL.toonOutlinePass(new THREE.Scene(), new THREE.Camera());
   // The r187 build converts the default colour to component form or keeps the
   // Color instance depending on the resolved module; read both shapes.
-  const value = (
-    reference.colorNode as {
-      value?: number[] | { r?: number; g?: number; b?: number };
-    }
-  ).value;
+  const value = reference.colorNode.value;
   const channels = Array.isArray(value)
     ? value
     : [value?.r ?? 0, value?.g ?? 0, value?.b ?? 0];
@@ -125,9 +115,7 @@ it("matches the r187 toon outline factory defaults and validates its arguments",
   const direct = new ToonOutlinePassNode(scene, camera, [1, 1, 1], 0.02, 0.75);
   expect(direct.thicknessNode).toBe(0.02);
   expect(direct.alphaNode).toBe(0.75);
-  expect(() => toonOutlinePass(scene, camera, [0, 0, 0], -1)).toThrow(
-    RangeError,
-  );
+  expect(() => toonOutlinePass(scene, camera, [0, 0, 0], -1)).toThrow(RangeError);
   expect(() => toonOutlinePass(scene, camera, [0, 0, 0], Number.NaN)).toThrow(
     RangeError,
   );
@@ -163,29 +151,14 @@ it("collects exactly the triangle meshes a toon outline pass recognises", () => 
   expect(collected.some((mesh) => mesh.parent === nested)).toBe(true);
 });
 
-interface RenderObservation {
-  outlinesWhileRendering: number;
-  inksWhileRendering: readonly number[];
-  outlinesAfterRender: number;
-}
-
-function observeOutlineRender(
-  pass: ToonOutlinePassNode,
-  scene: Scene,
-  subject: Mesh,
-): RenderObservation {
-  const observation: RenderObservation = {
+function observeOutlineRender(toonPass, scene, subject) {
+  const observation = {
     outlinesWhileRendering: 0,
     inksWhileRendering: [],
     outlinesAfterRender: 0,
   };
   const renderer = {
-    render(
-      root: Node,
-      _views: readonly Viewport[],
-      _interpolation?: RenderInterpolation,
-      _target?: RenderTarget | null,
-    ): void {
+    render(root) {
       const outlines = subject.children.filter(
         (child) => child instanceof MeshOutline,
       );
@@ -199,7 +172,7 @@ function observeOutlineRender(
       expect(root).toBe(scene);
     },
   };
-  pass.render(renderer);
+  toonPass.render(renderer);
   observation.outlinesAfterRender = subject.children.filter(
     (child) => child instanceof MeshOutline,
   ).length;
@@ -209,46 +182,45 @@ function observeOutlineRender(
 it("outlines toon meshes for the duration of the render and restores the scene", () => {
   const scene = new Scene();
   const camera = new PerspectiveCamera();
-  const ink = [0.02, 0.02, 0.02] as const;
+  const ink = [0.02, 0.02, 0.02];
   const toon = new Mesh(
     planeGeometry(),
     createToonShaderMaterial({ style: "bands" }),
   );
-  const mixed = new Mesh(planeGeometry(), [
-    new ToonMaterial(),
-    new UnlitMaterial(),
-  ] as const);
+  const mixed = new Mesh(planeGeometry(), [new ToonMaterial(), new UnlitMaterial()]);
   const flat = new Mesh(planeGeometry(), new UnlitMaterial());
   scene.add(toon, mixed, flat, camera);
 
-  const pass = new ToonOutlinePassNode(scene, camera, ink, 0.05, 1, {
+  const outlinePass = new ToonOutlinePassNode(scene, camera, ink, 0.05, 1, {
     width: 4,
     height: 4,
   });
-  const toonObservation = observeOutlineRender(pass, scene, toon);
+  const toonObservation = observeOutlineRender(outlinePass, scene, toon);
   expect(toonObservation.outlinesWhileRendering).toBe(1);
   expect(toonObservation.outlinesAfterRender).toBe(0);
-  const mixedObservation = observeOutlineRender(pass, scene, mixed);
+  const mixedObservation = observeOutlineRender(outlinePass, scene, mixed);
   expect(mixedObservation.inksWhileRendering).toEqual(["1+0"]);
-  const flatObservation = observeOutlineRender(pass, scene, flat);
+  const flatObservation = observeOutlineRender(outlinePass, scene, flat);
   expect(flatObservation.outlinesWhileRendering).toBe(0);
 
   // A renderer failure inside the pass still detaches the outline children.
   const failing = {
-    render(): void {
+    render() {
       throw Error("boom");
     },
   };
-  expect(() => pass.render(failing)).toThrow("boom");
+  expect(() => outlinePass.render(failing)).toThrow("boom");
   expect(
     toon.children.filter((child) => child instanceof MeshOutline).length,
   ).toBe(0);
 
-  pass.dispose();
-  expect(pass.renderTarget.disposed).toBe(true);
-  expect(() => observeOutlineRender(pass, scene, toon)).toThrow(/disposed/);
+  outlinePass.dispose();
+  expect(outlinePass.renderTarget.disposed).toBe(true);
+  expect(() => observeOutlineRender(outlinePass, scene, toon)).toThrow(
+    /disposed/,
+  );
   flat.material.dispose();
   toon.material.dispose();
-  mixed.material.forEach((material) => material.dispose());
-  pass.dispose();
+  for (const material of mixed.material) material.dispose();
+  outlinePass.dispose();
 });
