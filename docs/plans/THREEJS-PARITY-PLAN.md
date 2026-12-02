@@ -861,9 +861,9 @@ Credit only `js`. Branch `cursor/parity-1395b-js` from `main`. No browser fixtur
 
 Template for the host assertion style: #1419 (`packages/materials/tests/shader-constructors.test.ts`).
 
-Create the fourJS helper in `packages/materials/src/shader-js.ts` (new file; do not edit `shader-function.ts` or #1395a's `shader-code-nodes.ts`) and `packages/materials/tests/shader-js-host.test.ts`. Append the export in `packages/materials/src/index.ts`. The test imports `js` from `three/tsl` and the fourJS helper, calls both with the same source `(x) => x + 0.25` and the same includes array, and asserts the r187 node is a `CodeNode` whose language is `"js"`. Evaluate the function on the CPU at `0.5` and expect `0.75`. That evaluation is the independent number. Asserting `expect.any(Object)` is not credit.
+Create the fourJS helper in `packages/materials/src/shader-js.ts` (new file; do not edit `shader-function.ts` or #1395a's `shader-code-nodes.ts`) and `packages/materials/tests/shader-js-host.test.mjs`. Append the export in `packages/materials/src/index.ts`. The test imports `js` from `three/tsl` and the fourJS helper, calls both with the same source `(x) => x + 0.25` and the same includes array, and asserts the r187 node is a `CodeNode` whose language is `"js"`. Evaluate the function on the CPU at `0.5` and expect `0.75`. That evaluation is the independent number. Asserting `expect.any(Object)` is not credit.
 
-Ledger: the row in `docs/R187-TSL-ENTRYPOINT.md` and the bullet in `docs/R187-PARITY-STATUS.md` must say host-only, name `packages/materials/tests/shader-js-host.test.ts`, and say there is no GPU readback. Register the heading in `tools/docs/parity-score-ledger.mjs`.
+Ledger: the row in `docs/R187-TSL-ENTRYPOINT.md` and the bullet in `docs/R187-PARITY-STATUS.md` must say host-only, name `packages/materials/tests/shader-js-host.test.mjs`, and say there is no GPU readback. Register the heading in `tools/docs/parity-score-ledger.mjs`.
 
 The PR that merges last of #1395a and #1395b says `Closes #1395`, and only if the other is already on `main`.
 

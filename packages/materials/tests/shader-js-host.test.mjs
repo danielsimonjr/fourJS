@@ -52,11 +52,11 @@ describe("ShaderJsNode mirrors the r187 node on the host", () => {
     // The plan's challenger: includes mutated by one side. The caller's array
     // is copied at construction, so changing it afterwards cannot change the
     // node, and the passed array is left untouched.
-    const includes: ShaderJsNode[] = [shaderJs(QUARTER)];
+    const includes = [shaderJs(QUARTER)];
     const native = shaderJs(ADD_QUARTER, includes);
     includes.length = 0;
     expect(native.getIncludes()).toHaveLength(1);
-    const held: ShaderJsNode[] = [shaderJs(QUARTER)];
+    const held = [shaderJs(QUARTER)];
     const other = new ShaderJsNode(ADD_QUARTER);
     other.setIncludes(held);
     held.length = 0;
@@ -64,24 +64,22 @@ describe("ShaderJsNode mirrors the r187 node on the host", () => {
   });
 
   it("refuses a non-array include list and a foreign include node", () => {
-    expect(() =>
-      shaderJs(ADD_QUARTER, "quarter" as unknown as readonly ShaderJsNode[]),
-    ).toThrow(/includes must be an array/);
+    expect(() => shaderJs(ADD_QUARTER, "quarter")).toThrow(
+      /includes must be an array/,
+    );
     // An r187 CodeNode is a Node, not a fourJS js node; the host evaluation
     // could never resolve declarations inside it.
-    expect(() =>
-      shaderJs(ADD_QUARTER, [r187Js(QUARTER) as unknown as ShaderJsNode]),
-    ).toThrow(/must be a js code node/);
+    expect(() => shaderJs(ADD_QUARTER, [r187Js(QUARTER)])).toThrow(
+      /must be a js code node/,
+    );
     const node = shaderJs(ADD_QUARTER);
-    expect(() =>
-      node.setIncludes("quarter" as unknown as readonly ShaderJsNode[]),
-    ).toThrow(/includes must be an array/);
+    expect(() => node.setIncludes("quarter")).toThrow(
+      /includes must be an array/,
+    );
   });
 
   it("refuses a non-string source", () => {
-    expect(() => shaderJs(1 as unknown as string)).toThrow(
-      /source must be a string/,
-    );
+    expect(() => shaderJs(1)).toThrow(/source must be a string/);
   });
 });
 
@@ -180,9 +178,7 @@ describe("host evaluation against the independent CPU value", () => {
     expect(() => native.evaluate([Number.POSITIVE_INFINITY])).toThrow(
       /finite number/,
     );
-    expect(() => native.evaluate(["x" as unknown as number])).toThrow(
-      /finite number/,
-    );
+    expect(() => native.evaluate(["x"])).toThrow(/finite number/);
   });
 });
 

@@ -246,9 +246,9 @@ evaluates a call into a named js include the same way. `js` does not overlap
 the 225 outside names through #1395a, so outside-inventory credit is **226**
 and the documented lower bound is **752 of 819** (526 inventory + 226 outside).
 
-| Group                     | Newly counted bindings | Evidence                                                                       |
-| ------------------------- | ---------------------- | ------------------------------------------------------------------------------ |
-| #1395b `js` (1 host-only) | `js`                   | [Host-only package checks](../packages/materials/tests/shader-js-host.test.ts) |
+| Group                     | Newly counted bindings | Evidence                                                                        |
+| ------------------------- | ---------------------- | ------------------------------------------------------------------------------- |
+| #1395b `js` (1 host-only) | `js`                   | [Host-only package checks](../packages/materials/tests/shader-js-host.test.mjs) |
 
 The fourJS helper is the authoring-time evaluator r187 defers to the host: it
 parses one closed arithmetic subset — decimal literals, parameters, unary plus

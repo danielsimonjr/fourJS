@@ -1068,7 +1068,7 @@
       "source": "outside"
     },
     "js": {
-      "evidence": "packages/materials/tests/shader-js-host.test.ts",
+      "evidence": "packages/materials/tests/shader-js-host.test.mjs",
       "source": "outside"
     },
     "label": {
