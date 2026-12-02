@@ -1,6 +1,6 @@
 # Three.js r187 public TSL inventory
 
-The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **764 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
+The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **765 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
 
 | Existing inventory                                             | All names | Names on `three/tsl` |
 | -------------------------------------------------------------- | --------: | -------------------: |
@@ -206,8 +206,8 @@ phases `none`. r187 `EventNode.setup` pipeline-callback registration
 
 ## Named comparisons through #1395a
 
-The seven `nodes/code` names below were uncredited. `js` is host-only and lands
-with #1395b, which closes #1395. These seven do not overlap the 218 outside
+The seven `nodes/code` names below were uncredited. `js` is host-only and is
+credited below with #1395b, which closes #1395. These seven do not overlap the 218 outside
 names through #1376, so outside-inventory credit is **225** and the documented
 lower bound is **751 of 819** (526 inventory + 225 outside).
 
@@ -230,6 +230,34 @@ serialized graph contains no fragment of the source. `expression` reports
 `nodeType` as its second argument, `call` takes the function first, and
 `FunctionCallNode` takes an object of parameters, all matching r187's own order.
 `out`/`inout` parameters belong to #1385 and are refused here.
+
+## Named comparisons through #1395b
+
+The last `nodes/code` name, `js`, is host-only. In r187 the `js` factory calls
+`code` with `js` as the language argument, and a `js` code node never compiles
+as a WebGL or WebGPU fragment, so there is no GPU readback for it. The
+comparison is the package test named below, which builds the r187 node through
+the named `three/tsl` import and the fourJS helper `shaderJs` with the same
+source and equivalent include lists, asserts the r187 node is a `CodeNode`
+whose language is `js` and whose code and include sources match, and evaluates
+the source on the CPU at `0.5` against the independent value `0.75`, exactly.
+A second row evaluates a call into a named js include the same way. `js` does
+not overlap the seven names through #1395a. After merged main at **760 of 819**
+(234 outside through #1380a), this packet raises outside-inventory credit from
+**234** to **235** and the documented lower bound to **761 of 819** (526
+inventory + 235 outside).
+
+| Group                     | Newly counted bindings | Evidence                                                                        |
+| ------------------------- | ---------------------- | ------------------------------------------------------------------------------- |
+| #1395b `js` (1 host-only) | `js`                   | [Host-only package checks](../packages/materials/tests/shader-js-host.test.mjs) |
+
+The fourJS helper is the authoring-time evaluator r187 defers to the host: it
+parses one closed arithmetic subset — decimal literals, parameters, unary plus
+and minus, add, subtract, multiply and divide, parentheses, and calls to the
+named declarations its includes carry — and evaluates the tree on the CPU
+without a renderer. Control flow, assignment, member access and every other
+JavaScript construct are refused rather than approximated, so no source text
+is ever handed to `eval`, `Function` or a backend (§60, §96).
 
 ## Named comparisons through #1376
 
@@ -292,7 +320,7 @@ fixed padding — so every row is off the clear color on both engines.
 
 ## Named comparisons through #1382b
 
-The four `nodes/functions` EON, environment-BRDF and SH names below were credited in #1382b. They do not overlap the three shadow filters of #1380a, the three time and RTT names of #1394a, the three LTC names of #1382a or the outside names through #1395a already on this branch, so they raise outside-inventory credit from **234** to **238** and the documented lower bound to **764 of 819** (526 inventory + 238 outside). Every row is a 16×16 `rgba16float` fragment readback on WebGL2 and WebGPU against the same r187 `three/tsl` export and an independent CPU port of the r187 source. `BRDF_EON` and `EON_DirectionalAlbedo` each run twice: at roughness 0, where r187 returns the diffuse colour over pi and the raw albedo, and at 0.4 on the general multi-scatter path. The rough rows shade a frame whose view cosine is 0.526 while the light cosine sweeps from 0.35 to 1.0 and whose grazing term changes sign across the viewport, so the positive branch, its `max` divisor and a swapped cosine pair all move the texel. `EnvironmentBRDF` combines the RG16F DFG scale and bias with `specularF90` of 1 and a dim `specularColor`, so dropping the second term is a visible mismatch; the DFG table is the same one #1436 proves word-for-word. `getShIrradianceAt` runs at two axis normals with a coefficient table that sweeps the view, so exchanging the `y` band, element 1, and the `x` band, element 3, moves both rows.
+The four `nodes/functions` EON, environment-BRDF and SH names below were credited in #1382b. They do not overlap the three shadow filters of #1380a, the three time and RTT names of #1394a, the three LTC names of #1382a or the outside names through #1395a already on this branch, so they raise outside-inventory credit from **235** to **239** and the documented lower bound to **765 of 819** (526 inventory + 239 outside). Every row is a 16×16 `rgba16float` fragment readback on WebGL2 and WebGPU against the same r187 `three/tsl` export and an independent CPU port of the r187 source. `BRDF_EON` and `EON_DirectionalAlbedo` each run twice: at roughness 0, where r187 returns the diffuse colour over pi and the raw albedo, and at 0.4 on the general multi-scatter path. The rough rows shade a frame whose view cosine is 0.526 while the light cosine sweeps from 0.35 to 1.0 and whose grazing term changes sign across the viewport, so the positive branch, its `max` divisor and a swapped cosine pair all move the texel. `EnvironmentBRDF` combines the RG16F DFG scale and bias with `specularF90` of 1 and a dim `specularColor`, so dropping the second term is a visible mismatch; the DFG table is the same one #1436 proves word-for-word. `getShIrradianceAt` runs at two axis normals with a coefficient table that sweeps the view, so exchanging the `y` band, element 1, and the `x` band, element 3, moves both rows.
 
 | Group                       | Newly counted bindings                                                      | Evidence                                                                                                                                                                                                                |
 | --------------------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
