@@ -8,6 +8,13 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-02 — Bump, normal and front-facing TSL parity (#1377)
+
+- Added bump, normal, and front-facing graph helpers and dual-backend comparisons for
+  eight display `three/tsl` exports. Rows vary and stay off the clear color. The
+  documented lower bound rises to **687 of 819**.
+  [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1377)
+
 ### 2026-12-02 — Viewport texture TSL parity (#1375)
 
 - Added `@fourjs/materials` viewport texture sampling helpers and an 8×8 dual-backend

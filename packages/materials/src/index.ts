@@ -2,7 +2,17 @@ export {
   applyShaderClipping,
   type ShaderClippingOptions,
 } from "./shader-clipping.js";
-export { shaderBumpNormal } from "./graph-surface-normal.js";
+export {
+  shaderBumpMap,
+  shaderBumpNormal,
+  shaderNormalMap,
+  type ShaderBumpMapOptions,
+  type ShaderNormalMapOptions,
+} from "./graph-surface-normal.js";
+export {
+  shaderDirectionToFaceDirection,
+  shaderNegateOnBackSide,
+} from "./shader-front-facing.js";
 export {
   shaderMeshTangents,
   type ShaderMeshTangentInputs,
