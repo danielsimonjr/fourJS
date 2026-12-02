@@ -23,7 +23,7 @@ Each row renders six RGBA inputs to a floating-point target on WebGL2 and WebGPU
 
 Use the helpers in `@fourjs/materials` to convert between view Z, perspective and orthographic depth, logarithmic depth and linearized viewport depth. `shaderViewportDepth` and `shaderViewportLinearDepth` mirror r187 `ViewportDepthNode` scopes for surface graphs. Pair them with `shaderViewZToPerspectiveDepth`, `shaderPerspectiveDepthToViewZ`, `shaderViewZToOrthographicDepth`, `shaderOrthographicDepthToViewZ`, reversed variants, logarithmic depth helpers and `shaderProjectionDepth` when building screen effects over stored depth attachments.
 
-The comparison writes one scalar per case to RGBA16F targets. Four near or far pairs cover perspective, orthographic, logarithmic and reversed depth conventions on both renderers. Each readback is checked against r187 and an independent CPU evaluation of the same formulas. [Viewport depth fixture](../../tests/browser/fixtures/shader-viewport-depth-page.mjs)
+The comparison writes one scalar per case to an RGBA16F target on WebGL2 and WebGPU. Three view-Z and depth samples across two near/far pairs cover perspective, orthographic, logarithmic and reversed conversions. Viewport depth scopes also run for a perspective view Z and an orthographic camera, on forward and reversed depth. Each readback is checked against the r187 node and an independent CPU evaluation. [Viewport depth fixture](../../tests/browser/fixtures/shader-viewport-depth-page.mjs) · [WebGL2 and WebGPU specs](../../tests/browser/fixtures/viewport-depth-check.ts)
 
 | r187 export                                                    | fourJS operation                                                           | Comparison                                                     |
 | -------------------------------------------------------------- | -------------------------------------------------------------------------- | -------------------------------------------------------------- |
@@ -33,8 +33,8 @@ The comparison writes one scalar per case to RGBA16F targets. Four near or far p
 | `perspectiveDepthToViewZ`                                      | `shaderPerspectiveDepthToViewZ`                                            | Forward and reversed perspective depth decoding.               |
 | `viewZToLogarithmicDepth`, `logarithmicDepthToViewZ`           | `shaderViewZToLogarithmicDepth`, `shaderLogarithmicDepthToViewZ`           | Ulrich near-plane logarithmic curve.                           |
 | `projectionDepth`                                              | `shaderProjectionDepth`                                                    | With logarithmic depth enabled and bypassed.                   |
-| `ViewportDepthNode`, `depth`, `linearDepth`                    | `shaderViewportDepth`                                                      | Perspective and orthographic scenes at a known view Z.         |
-| `viewportLinearDepth`                                          | `shaderViewportLinearDepth`                                                | Sampled viewport depth converted to linear orthographic depth. |
+| `ViewportDepthNode`, `depth`, `linearDepth`                    | `shaderViewportDepth`                                                      | Perspective view Z, plus orthographic `depth`, on forward and reversed depth. |
+| `viewportLinearDepth`                                          | `shaderViewportLinearDepth`                                                | A known perspective depth converted to linear orthographic depth, forward and reversed. |
 
 ## Working-space luminance
 

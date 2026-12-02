@@ -112,7 +112,7 @@ const reversedDepthOps = new Set([
   "perspectiveDepthToViewZ",
 ]);
 
-async function runConversions(native, ref, gpu, reversed, logarithmic) {
+async function runConversions(native, ref, reversed, logarithmic) {
   ref.logarithmicDepthBuffer = logarithmic;
   const inputTarget = new RenderTarget({ width: 1, height: 1 });
   native.render(
@@ -198,7 +198,6 @@ async function runConversions(native, ref, gpu, reversed, logarithmic) {
     for (const spec of specs) {
       const useReversed = reversedDepthOps.has(spec.op) && reversed;
       ref.reversedDepthBuffer = useReversed;
-      if (gpu) native.reversedDepthBuffer = useReversed;
       const graph = nativeValueGraph(spec.native);
       for (const input of conversionInputs) {
         const mat = referenceMaterial(spec.ref, input);
@@ -243,9 +242,8 @@ async function runConversions(native, ref, gpu, reversed, logarithmic) {
   return rows;
 }
 
-async function runViewportNodes(native, ref, gpu, reversed) {
+async function runViewportNodes(native, ref, reversed) {
   ref.reversedDepthBuffer = reversed;
-  if (gpu) native.reversedDepthBuffer = reversed;
   const inputTarget = new RenderTarget({ width: 1, height: 1 });
   native.render(
     new Scene(),
@@ -304,10 +302,25 @@ async function runViewportNodes(native, ref, gpu, reversed) {
         }),
       ref: () => new ViewportDepthNode(ViewportDepthNode.LINEAR_DEPTH),
     },
+    {
+      op: "depth",
+      perspective: false,
+      z: -6,
+      native: (b, viewZ) =>
+        shaderViewportDepth(b, "depth", {
+          viewZ,
+          near,
+          far,
+          perspective: false,
+        }),
+      ref: () => depth,
+    },
   ];
   for (const sample of cases) {
     const rs = new T.Scene();
-    const rc = new T.PerspectiveCamera(90, 1, near, far);
+    const rc = sample.perspective
+      ? new T.PerspectiveCamera(90, 1, near, far)
+      : new T.OrthographicCamera(-2, 2, 2, -2, near, far);
     rc.position.z = 8;
     const rg = new T.PlaneGeometry(4, 4);
     const graph = nativeValueGraph((b, u) => sample.native(b, u.viewZ));
@@ -343,7 +356,7 @@ async function runViewportNodes(native, ref, gpu, reversed) {
       const bytes = await ref.readRenderTargetPixelsAsync(rt, 0, 0, 1, 1);
       const reference = T.DataUtils.fromHalfFloat(bytes[0]);
       const expected = expectedViewportDepth(
-        sample.op === "depth"
+        sample.perspective && sample.op === "depth"
           ? "viewZToPerspectiveDepth"
           : "viewZToOrthographicDepth",
         near,
@@ -379,7 +392,6 @@ async function runViewportNodes(native, ref, gpu, reversed) {
     false,
   );
   ref.reversedDepthBuffer = reversed;
-  if (gpu) native.reversedDepthBuffer = reversed;
   const graph = nativeValueGraph((b, u) =>
     shaderViewportLinearDepth(b, u.depth, u.near, u.far, {
       perspective: true,
@@ -453,10 +465,12 @@ window.viewportDepthProbe = async (gpu) => {
   ref.outputColorSpace = T.LinearSRGBColorSpace;
   const rows = [];
   for (const reversed of [false, true]) {
-    rows.push(...(await runConversions(native, ref, gpu, reversed, false)));
-    rows.push(...(await runConversions(native, ref, gpu, reversed, true)));
+    rows.push(...(await runConversions(native, ref, reversed, false)));
+    rows.push(...(await runConversions(native, ref, reversed, true)));
   }
-  rows.push(...(await runViewportNodes(native, ref, gpu, false)));
+  for (const reversed of [false, true]) {
+    rows.push(...(await runViewportNodes(native, ref, reversed)));
+  }
   return rows;
 };
 document.body.dataset.viewportDepth = "ready";
