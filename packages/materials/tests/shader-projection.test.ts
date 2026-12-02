@@ -68,13 +68,7 @@ it("compiles orthographic, reversed and logarithmic viewport depth conversions",
     true,
   );
   const revPersp = shaderViewZToReversedPerspectiveDepth(b, viewZ, near, far);
-  const revPerspBack = shaderPerspectiveDepthToViewZ(
-    b,
-    depth,
-    near,
-    far,
-    true,
-  );
+  const revPerspBack = shaderPerspectiveDepthToViewZ(b, depth, near, far, true);
   const log = shaderViewZToLogarithmicDepth(b, viewZ, near, far);
   const logBack = shaderLogarithmicDepthToViewZ(b, depth, near, far);
   b.output.color = b.vec4(

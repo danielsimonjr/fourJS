@@ -21,8 +21,8 @@ export function expectedViewportDepth(
     return reversed ? (far - near) * depth - far : (near - far) * depth - near;
   if (op === "perspectiveDepthToViewZ")
     return reversed
-      ? ((near * far) / (near - far)) * depth - near
-      : ((near * far) / (far - near)) * depth - far;
+      ? (near * far) / ((near - far) * depth - near)
+      : (near * far) / ((far - near) * depth - far);
   if (op === "viewZToLogarithmicDepth") {
     const clamped = Math.max(near, EPSILON);
     return Math.log2(-viewZ / clamped) / Math.log2(far / clamped);
@@ -36,8 +36,8 @@ export function expectedViewportDepth(
   }
   if (op === "viewportLinearFromDepth") {
     const vz = reversed
-      ? ((near * far) / (near - far)) * depth - near
-      : ((near * far) / (far - near)) * depth - far;
+      ? (near * far) / ((near - far) * depth - near)
+      : (near * far) / ((far - near) * depth - far);
     return (vz + near) / (near - far);
   }
   return 0;
