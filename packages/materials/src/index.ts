@@ -546,3 +546,11 @@ export {
   type ShaderRTTPass,
   type ShaderRTT,
 } from "./shader-time-rtt.js";
+
+export {
+  shaderBasicPointShadowFilter,
+  shaderBasicShadowFilter,
+  shaderVSMShadowFilter,
+  type ShaderPlanarShadowFilterOptions,
+  type ShaderPointShadowFilterOptions,
+} from "./shader-shadow-basic.js";

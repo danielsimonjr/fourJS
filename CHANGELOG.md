@@ -21,10 +21,25 @@ specification; until then, entries are grouped by date under **Unreleased**.
   `three@0.187.0`: the texel whose reflected ray crosses the red sphere and
   one directly visible ground texel match r187 and the geometry-derived CPU
   colors within three half-float ulps; the oracle derives both texels from the
-  scene alone. The documented `three/tsl` behavioral lower bound is
-  **758 of 819** (526 inventory + 232 outside); `ReflectorNode` completes
-  #1394.
+  scene alone. After merging `origin/main` at 760 of 819 (#1380a), the
+  documented `three/tsl` behavioral lower bound is **761 of 819** (526
+  inventory + 235 outside); `ReflectorNode` completes #1394.
   [Reflector fixture](tests/browser/fixtures/shader-reflector-page.mjs)
+
+### 2026-12-02 — Basic and VSM shadow filter parity (#1380a)
+
+- Added `@fourjs/materials` `shaderBasicShadowFilter`, `shaderBasicPointShadowFilter`
+  and `shaderVSMShadowFilter`, mirroring r187's `BasicShadowFilter`,
+  `BasicPointShadowFilter` and `VSMShadowFilter` as graph helpers. The browser
+  fixture rasterizes stored depths into an r187 `DepthTexture` and a
+  per-face `CubeDepthTexture`, compares the binary depth predicates and the VSM
+  Chebyshev remap per texel on WebGL2 and WebGPU, and package checks mirror the
+  graph compositions. After merging `origin/main` at **757 of 819** (#1394a),
+  the documented `three/tsl` behavioral lower bound is **760 of 819**
+  (526 inventory + 234 outside). Part of #1380.
+  [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1380a)
+- TypeDoc source links now accept credential-bearing `https://user:token@github.com/…`
+  remotes and still emit only `owner/name` in the generated URL.
 
 ### 2026-12-02 — TSL clock and RTT parity (#1394a)
 

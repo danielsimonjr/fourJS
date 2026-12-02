@@ -57,6 +57,7 @@ export function sourceTypeResolver(root, sourceURL) {
   // Packages mode revives a merged project from JSON. ReflectionSymbolId then
   // retains its package/path/name but loses its checkout filename and position.
   const resolved = new Map();
+  const link = typeof sourceURL === "function" ? sourceURL : undefined;
   return (_reference, owner, commentPart, id) => {
     if (commentPart || !id?.qualifiedName) return;
     if (
@@ -86,10 +87,23 @@ export function sourceTypeResolver(root, sourceURL) {
     const match =
       matches.length === 1 ? matches[0] : matches.find((m) => m.at === id.pos);
     if (!match) return;
-    const url = sourceURL(absolute, match.line);
+    const url = link?.(absolute, match.line);
     if (url) resolved.set(key, url);
     return url;
   };
+}
+
+/** Map a Git remote URL to `owner/name`, accepting credential-bearing HTTPS remotes. */
+export function githubRepository(remote) {
+  const url = remote.trim();
+  const direct = url.match(
+    /^(?:https:\/\/github\.com\/|git@github\.com:|ssh:\/\/git@github\.com\/)([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/,
+  )?.[1];
+  if (direct) return direct;
+  const authed = url.match(
+    /^https:\/\/[^/]+@github\.com\/([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/,
+  )?.[1];
+  return authed;
 }
 
 /** Build immutable GitHub links for files that match this checkout's commit, including linked worktrees. */
@@ -100,10 +114,7 @@ export function committedSourceLinks(root) {
       stdio: ["ignore", "pipe", "ignore"],
     });
   try {
-    const remote = git("remote", "get-url", "origin").trim();
-    const repository = remote.match(
-      /^(?:https:\/\/github\.com\/|git@github\.com:|ssh:\/\/git@github\.com\/)([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/,
-    )?.[1];
+    const repository = githubRepository(git("remote", "get-url", "origin"));
     if (!repository) return;
     const rev = git("rev-parse", "HEAD").trim();
     const files = new Set(
