@@ -103,14 +103,11 @@ import type { TextLayoutOptions } from "@fourjs/text";
  * Bitmap text, basic Latin layout, explicit `\n` line breaks, UAX #14-lite
  * wrapping via {@link Text.wrapWidth}, baseline metrics
  * ({@link Text.layout}), letter spacing, and horizontal alignment. §56's MVP
- * clause allows precisely this ("initial releases may ship bitmap/SDF text with
- * basic Latin-script layout only"). Deferred with their reasons, none of them
- * silently: SDF/MSDF fields (an atlas producer, `glyph-atlas.ts`), vertical
- * alignment and rich spans, text on paths (§51's arc-length parametrization), `space:
- * "billboard" | "screen"` (§55's `billboardMode`, which needs the camera inside
- * the model transform), selection and carets (§73's text input), and the
- * accessible semantic mirror (§75's DOM tier). Shaping, bidi and ligatures are
- * staged by §56 itself behind a shaping-engine amendment.
+ * clause permits basic Latin-script layout. SdfTextMaterial reconstructs edges
+ * from an application-supplied single-channel glyph distance field. Optional
+ * HarfBuzz shaping supports ligatures and explicitly directed horizontal runs.
+ * MSDF rendering, rich spans, vertical alignment and text laid along a path
+ * remain outside the Text node's current surface.
  *
  * §56's own example writes `fontFamily`, `fontSize`, `fontWeight` and `color`.
  * None of them is here, and that is the "absent beats accepted-and-ignored"
@@ -122,7 +119,8 @@ import type { TextLayoutOptions } from "@fourjs/text";
  */
 
 import { BufferGeometry } from "@fourjs/geometry";
-import { UnlitMaterial } from "@fourjs/materials";
+import type { UnlitMaterial } from "@fourjs/materials";
+import type { SdfTextMaterial } from "./sdf-text-material.js";
 import { Renderable, type RenderableOptions } from "@fourjs/render";
 import {
   layoutText,
@@ -245,7 +243,7 @@ function requireAlign(value: TextAlign): TextAlign {
  */
 function requireAtlasMaterial(
   atlas: GlyphAtlas,
-  material: UnlitMaterial,
+  material: UnlitMaterial | SdfTextMaterial,
 ): void {
   const map = material.map;
   if (map === null) {
@@ -291,7 +289,10 @@ function requireAtlasMaterial(
  * passes through an **empty index buffer**, the one configuration legal at every
  * vertex count (R-23's pivot, recorded in `@fourjs/render`'s `shape.ts`).
  */
-export class Text extends Renderable<UnlitMaterial> implements Disposable {
+export class Text<M extends UnlitMaterial | SdfTextMaterial = UnlitMaterial>
+  extends Renderable<M>
+  implements Disposable
+{
   #shaping: Pick<
     TextLayoutOptions,
     | "shaper"
@@ -338,11 +339,7 @@ export class Text extends Renderable<UnlitMaterial> implements Disposable {
    * @throws RangeError if `material` does not sample a texture the size of
    * `atlas`, or if any option fails its §85 check
    */
-  constructor(
-    atlas: GlyphAtlas,
-    material: UnlitMaterial,
-    options: TextOptions = {},
-  ) {
+  constructor(atlas: GlyphAtlas, material: M, options: TextOptions = {}) {
     requireAtlasMaterial(atlas, material);
     const quads = new BufferGeometry({
       positions: EMPTY_POSITIONS,

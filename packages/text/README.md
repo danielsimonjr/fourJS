@@ -10,11 +10,43 @@ Implements the MVP text tier of §56 in [`docs/SPECIFICATION.md`](../../docs/SPE
 - **`buildGlyphAtlas`** — the face packed into one RGBA8 buffer plus a uv table (`GlyphAtlas`, `GlyphAtlasEntry`).
 - **`layoutText`** — a string laid out against an atlas as world-space quads (`TextLayout`, `TextQuad`; baseline-left origin, +Y up).
 
-## Staged / not yet implemented
+## Single-channel signed-distance text
 
-- SDF/MSDF rendering tiers (staged 2026-08-01, Phase 3a).
-- Shaping, bidi, rich spans, and text on paths — full shaping is staged behind a shaping-engine RFC (HarfBuzz-wasm the likely route).
-- The one-texture-per-glyph-cell workaround this section used to record was retired on 2026-08-21: every example now draws labels through the `Text` node in `four` (one geometry over one atlas material, one draw per label).
+A `Text` node can use an application-prepared signed-distance field or a bitmap
+atlas. For distances measured in atlas texels, use a positive value inside each
+glyph, zero on the contour and a negative value outside. Supply one finite
+value per texel, row zero at the bottom. Match the field to your layout's glyph
+IDs, advances and UV rectangles, with space around its ink for interpolation.
+
+```ts
+import { Text } from "fourJS/text/node";
+import { SdfTextMaterial } from "fourJS/text/sdf";
+import { Texture } from "fourJS/render";
+import { registerNodeMaterialPipeline } from "fourJS/render-webgl";
+import { registerWebgpuNodeMaterialPipeline } from "fourJS/render-webgpu";
+import { createSdfGlyphAtlas, type GlyphAtlas } from "fourJS/text";
+
+function createDistanceLabel(layout: GlyphAtlas, signedTexels: Float32Array) {
+  const atlas = createSdfGlyphAtlas(layout, signedTexels, 4);
+  const texture = new Texture({ ...atlas, filter: "linear" });
+  const ink = new SdfTextMaterial(texture, { color: [1, 1, 1, 0.8] });
+  return new Text(atlas, ink, { text: "Elevation", size: 0.25 });
+}
+
+// Register the graph pipeline for each renderer used by the application.
+registerNodeMaterialPipeline();
+registerWebgpuNodeMaterialPipeline();
+```
+
+A range of 4 encodes −4 through +4 atlas texels across 8-bit alpha. Values
+outside that range saturate. The fragment shader reconstructs edge coverage
+from the change in distance across a screen pixel. Ink uses source-over
+compositing, including destination alpha. Share the texture and material among
+labels, and dispose them when their owner finishes. The default bitmap path
+continues to use `buildGlyphAtlas()` and an `UnlitMaterial`.
+
+MSDF rendering, automatic mixed-direction paragraph resolution, rich spans
+and layout along a baseline path remain open.
 
 Unit tests are colocated in `tests/` per §92.
 
@@ -60,9 +92,7 @@ object cannot silently alter a cached layout. Change text/size through existing 
 to invalidate layout; construct another node to change its shaping configuration.
 
 Runs are logical-order records, placed from their right edge for RTL. Direction defaults
-to LTR; callers must supply RTL explicitly. This is not UAX #9 bidi resolution. Explicit
-newlines break lines; wrapping, vertical text, rich spans and font rasterization remain
-separate features. Vertical requests throw `NOT_IMPLEMENTED`. Clusters are UTF-16 indices
+to LTR; callers must supply RTL explicitly. This is not UAX #9 bidi resolution. Explicit newlines break lines. Set `wrapWidth` to wrap shaped runs. Vertical text, rich spans and font rasterization remain separate features. Vertical requests throw `NOT_IMPLEMENTED`. Clusters are UTF-16 indices
 in the original source, including the offset of preceding explicit lines.
 
 The fixtures and wasm hash pin deterministic tests. `benchmarks/text-shaping-init.mjs`

@@ -3,6 +3,8 @@ import {
   ShaderGraphBuilder,
   shaderConvertColorSpace,
   shaderLinearToSrgb,
+  shaderLuminance,
+  shaderWorkingLuminanceCoefficients,
   shaderPremultiplyAlpha,
   shaderSrgbToLinear,
   shaderUnpremultiplyAlpha,
@@ -26,6 +28,8 @@ import {
   ColorSpaceNode,
   colorSpaceToWorking,
   convertColorSpace,
+  luminance,
+  workingLuminanceCoefficients,
   premultiplyAlpha,
   sRGBTransferEOTF,
   sRGBTransferOETF,
@@ -37,6 +41,7 @@ import {
 import {
   DisplayP3ColorSpaceImpl,
   LinearDisplayP3ColorSpaceImpl,
+  LinearRec2020ColorSpaceImpl,
 } from "three/addons/math/ColorSpaces.js";
 
 const inputs = [
@@ -48,6 +53,9 @@ const inputs = [
   [0.61, 0.28, 0.03, 0.2],
 ];
 const cases = [
+  { op: "luminance", working: "linear" },
+  { op: "luminance", working: "display-p3-linear" },
+  { op: "luminance", working: "rec2020-linear" },
   { op: "sRGBTransferEOTF" },
   { op: "sRGBTransferOETF" },
   { op: "premultiplyAlpha" },
@@ -91,6 +99,17 @@ const toSrgb = [
 function expected(op, input, source, target, enabled) {
   const alpha = input[3];
   let rgb = input.slice(0, 3);
+  if (op === "luminance") {
+    const weights = {
+      linear: [0.2126, 0.7152, 0.0722],
+      "display-p3-linear": [0.2289, 0.6917, 0.0793],
+      "rec2020-linear": [0.2627, 0.678, 0.0593],
+    }[source];
+    return [
+      ...weights,
+      weights.reduce((y, weight, i) => y + weight * rgb[i], 0),
+    ];
+  }
   if (op === "premultiplyAlpha") rgb = rgb.map((v) => v * alpha);
   else if (op === "unpremultiplyAlpha")
     rgb = rgb.map((v) => (alpha === 0 ? 0 : v / alpha));
@@ -130,6 +149,7 @@ window.displayColorsProbe = async (gpu) => {
     rows = [];
   rc.define({
     "display-p3": DisplayP3ColorSpaceImpl,
+    "rec2020-linear": LinearRec2020ColorSpaceImpl,
     "display-p3-linear": LinearDisplayP3ColorSpaceImpl,
   });
   try {
@@ -170,6 +190,16 @@ window.displayColorsProbe = async (gpu) => {
         mat.fragmentNode = vec4(
           (eotf ? sRGBTransferEOTF : sRGBTransferOETF)(color.rgb),
           color.a,
+        );
+      } else if (op === "luminance") {
+        const weights = shaderWorkingLuminanceCoefficients(b, management);
+        b.output.color = b.vec4(
+          weights,
+          shaderLuminance(rgba.swizzle("xyz"), weights),
+        );
+        mat.fragmentNode = vec4(
+          workingLuminanceCoefficients,
+          luminance(color.rgb),
         );
       } else if (op === "premultiplyAlpha" || op === "unpremultiplyAlpha") {
         const premultiply = op === "premultiplyAlpha";
