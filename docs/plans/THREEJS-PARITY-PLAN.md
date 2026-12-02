@@ -66,16 +66,16 @@ the inventory JSON counts in the PR).
 
 **Exclusive fixtures (one concurrent PR may edit):**
 
-| File | Owner in this sprint |
-| --- | --- |
-| `tests/browser/fixtures/shader-display-colors-page.mjs` | Frozen after #1371. No concurrent edits. |
-| `tests/browser/fixtures/shader-mat2-page.ts` | **#1378 only.** |
-| `tests/browser/fixtures/shader-code-portion-page.mjs` | **#1395 only.** |
-| `tests/browser/fixtures/texture-upload-check.ts` | Frozen. Do not append new TSL cases. |
-| `tests/browser/fixtures/cube-background-check.ts` | Frozen. |
-| `packages/materials/src/node-material-builder.ts` | **#1391 only** among concurrent builders. |
-| `.github/workflows/ci-work.yml`, `tools/ci/parity-ledgers.mjs` | **#1401 only.** |
-| `tools/transpile-glsl.mjs` | **#1385 only.** |
+| File                                                           | Owner in this sprint                      |
+| -------------------------------------------------------------- | ----------------------------------------- |
+| `tests/browser/fixtures/shader-display-colors-page.mjs`        | Frozen after #1371. No concurrent edits.  |
+| `tests/browser/fixtures/shader-mat2-page.ts`                   | **#1378 only.**                           |
+| `tests/browser/fixtures/shader-code-portion-page.mjs`          | **#1395 only.**                           |
+| `tests/browser/fixtures/texture-upload-check.ts`               | Frozen. Do not append new TSL cases.      |
+| `tests/browser/fixtures/cube-background-check.ts`              | Frozen.                                   |
+| `packages/materials/src/node-material-builder.ts`              | **#1391 only** among concurrent builders. |
+| `.github/workflows/ci-work.yml`, `tools/ci/parity-ledgers.mjs` | **#1401 only.**                           |
+| `tools/transpile-glsl.mjs`                                     | **#1385 only.**                           |
 
 Every other TSL issue **creates a new fixture**
 `tests/browser/fixtures/shader-<topic>-page.mjs` and a **new** Playwright spec
@@ -135,10 +135,10 @@ and **#1408** (shared Three JSON writer and loader guide); **#1387 then
 
 ### Wave 0 — serial ledger (do first)
 
-| Slot | Issue | Size | Depends on | Exclusive / primary files |
-| --- | --- | --- | --- | --- |
-| 0a | #1400 | S | none | `docs/R187-TSL-ENTRYPOINT.md`, `docs/R187-PARITY-STATUS.md`, `TODO.md` |
-| 0b | #1401 | M | **#1400 merged** | `docs/parity-score.json`, `tools/check-parity-score.mjs`, `.github/workflows/ci-work.yml`, `tools/ci/parity-ledgers.mjs` |
+| Slot | Issue | Size | Depends on       | Exclusive / primary files                                                                                                |
+| ---- | ----- | ---- | ---------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| 0a   | #1400 | S    | none             | `docs/R187-TSL-ENTRYPOINT.md`, `docs/R187-PARITY-STATUS.md`, `TODO.md`                                                   |
+| 0b   | #1401 | M    | **#1400 merged** | `docs/parity-score.json`, `tools/check-parity-score.mjs`, `.github/workflows/ci-work.yml`, `tools/ci/parity-ledgers.mjs` |
 
 Do not start #1401 until #1400’s figure is on `main`. Wave 1 implementation PRs
 may branch from `main` after #1400 if they only append a named-comparison group;
@@ -146,32 +146,32 @@ they must merge `main` again after #1401.
 
 ### Wave 1 — four builders (after #1400)
 
-| Slot | Issue | Size | Depends on | Exclusive / primary files |
-| --- | --- | --- | --- | --- |
-| A | #1374 | M | #1400 | new `shader-viewport-depth-page.mjs`; `packages/materials/src/shader-projection.ts` |
-| B | #1378 | M | #1400 | **`shader-mat2-page.ts`**; `shader-blend.ts`; `shader-color-adjustment.ts` |
-| C | #1390 | L | #1400 | new `shader-constructors.ts` + `shader-constructors-page.mjs` (not mat2) |
-| D | #1396 | M | #1400 | new `shader-math-nodes.ts` + `shader-math-nodes-page.mjs` |
+| Slot | Issue | Size | Depends on | Exclusive / primary files                                                           |
+| ---- | ----- | ---- | ---------- | ----------------------------------------------------------------------------------- |
+| A    | #1374 | M    | #1400      | new `shader-viewport-depth-page.mjs`; `packages/materials/src/shader-projection.ts` |
+| B    | #1378 | M    | #1400      | **`shader-mat2-page.ts`**; `shader-blend.ts`; `shader-color-adjustment.ts`          |
+| C    | #1390 | L    | #1400      | new `shader-constructors.ts` + `shader-constructors-page.mjs` (not mat2)            |
+| D    | #1396 | M    | #1400      | new `shader-math-nodes.ts` + `shader-math-nodes-page.mjs`                           |
 
 ### Wave 2 — two flights of four
 
 **Flight 2a**
 
-| Slot | Issue | Size | Depends on | Exclusive / primary files |
-| --- | --- | --- | --- | --- |
-| A | #1375 | M | Wave 1 merged | new `shader-viewport-textures-page.mjs` |
-| B | #1377 | M | Wave 1 merged | `graph-surface-normal.ts`; new `shader-bump-normal-page.mjs` (do not edit `normal-material-page.mjs`) |
-| C | #1379 | M | Wave 1 merged | `tests/browser/fixtures/screen-coordinate-page.ts` **or** a new remainder page; do not share with #1375 |
-| D | #1391 | L | Wave 1 merged | **`node-material-builder.ts`** and `shader-graph.ts` if the IR gains branches; new control-flow fixture |
+| Slot | Issue | Size | Depends on    | Exclusive / primary files                                                                               |
+| ---- | ----- | ---- | ------------- | ------------------------------------------------------------------------------------------------------- |
+| A    | #1375 | M    | Wave 1 merged | new `shader-viewport-textures-page.mjs`                                                                 |
+| B    | #1377 | M    | Wave 1 merged | `graph-surface-normal.ts`; new `shader-bump-normal-page.mjs` (do not edit `normal-material-page.mjs`)   |
+| C    | #1379 | M    | Wave 1 merged | `tests/browser/fixtures/screen-coordinate-page.ts` **or** a new remainder page; do not share with #1375 |
+| D    | #1391 | L    | Wave 1 merged | **`node-material-builder.ts`** and `shader-graph.ts` if the IR gains branches; new control-flow fixture |
 
 **Flight 2b** (after 2a, so #1391’s IR is on `main`)
 
-| Slot | Issue | Size | Depends on | Exclusive / primary files |
-| --- | --- | --- | --- | --- |
-| A | #1392 | M | #1391 merged | new `shader-structural.ts` + fixture; do not edit `node-material-builder.ts` |
-| B | #1393 | M | #1391 merged | new `shader-loop-utils-page.mjs`; `matcap-material.ts` only for `matcapUV` |
-| C | #1376 | M | Flight 2a | `packages/render/src/mesh-outline.ts`; new pass fixture |
-| D | #1381 | M | Flight 2a | `packages/render/src/ggx-energy.ts`; new `shader-bsdf-ggx-page.mjs` |
+| Slot | Issue | Size | Depends on   | Exclusive / primary files                                                    |
+| ---- | ----- | ---- | ------------ | ---------------------------------------------------------------------------- |
+| A    | #1392 | M    | #1391 merged | new `shader-structural.ts` + fixture; do not edit `node-material-builder.ts` |
+| B    | #1393 | M    | #1391 merged | new `shader-loop-utils-page.mjs`; `matcap-material.ts` only for `matcapUV`   |
+| C    | #1376 | M    | Flight 2a    | `packages/render/src/mesh-outline.ts`; new pass fixture                      |
+| D    | #1381 | M    | Flight 2a    | `packages/render/src/ggx-energy.ts`; new `shader-bsdf-ggx-page.mjs`          |
 
 ### Wave 3 — lighting / remaining TSL families
 
@@ -180,75 +180,75 @@ beside #1398a.
 
 **Flight 3a**
 
-| Slot | Issue | Size | Depends on | Exclusive / primary files |
-| --- | --- | --- | --- | --- |
-| A | #1394 | M | Wave 2 | new time/RTT/reflector fixture; `packages/render` planar reflection helpers |
-| B | #1395 | M | Wave 2 | **`shader-code-portion-page.mjs`**; `shader-function.ts` |
-| C | #1380a | M | Wave 2 | shadow filter names; `packages/render/src/variance-shadows.ts`; `shader-shadow-slots.ts` |
-| D | #1382 | M | Wave 2 | LTC/EON; copy rect-area / probe pages into a **new** fixture |
+| Slot | Issue  | Size | Depends on | Exclusive / primary files                                                                |
+| ---- | ------ | ---- | ---------- | ---------------------------------------------------------------------------------------- |
+| A    | #1394  | M    | Wave 2     | new time/RTT/reflector fixture; `packages/render` planar reflection helpers              |
+| B    | #1395  | M    | Wave 2     | **`shader-code-portion-page.mjs`**; `shader-function.ts`                                 |
+| C    | #1380a | M    | Wave 2     | shadow filter names; `packages/render/src/variance-shadows.ts`; `shader-shadow-slots.ts` |
+| D    | #1382  | M    | Wave 2     | LTC/EON; copy rect-area / probe pages into a **new** fixture                             |
 
 **Flight 3b**
 
-| Slot | Issue | Size | Depends on | Exclusive / primary files |
-| --- | --- | --- | --- | --- |
-| A | #1380b | M | **#1380a merged** | lighting node constructors; `packages/render/src/lights.ts` |
-| B | #1397 | M | 3a | `packages/render-webgpu` compute; `docs/R187-TSL-COMPUTE.md` |
-| C | #1398a | M | 3a | `QuadMesh`, `CubeRenderTarget`, `three/tsl` `PMREMGenerator` |
-| D | #1398c | S | 3a | `BlendMode`, `ChainMap`, `Color4`, `InspectorBase`, `RendererUtils` (package tests) |
+| Slot | Issue  | Size | Depends on        | Exclusive / primary files                                                           |
+| ---- | ------ | ---- | ----------------- | ----------------------------------------------------------------------------------- |
+| A    | #1380b | M    | **#1380a merged** | lighting node constructors; `packages/render/src/lights.ts`                         |
+| B    | #1397  | M    | 3a                | `packages/render-webgpu` compute; `docs/R187-TSL-COMPUTE.md`                        |
+| C    | #1398a | M    | 3a                | `QuadMesh`, `CubeRenderTarget`, `three/tsl` `PMREMGenerator`                        |
+| D    | #1398c | S    | 3a                | `BlendMode`, `ChainMap`, `Color4`, `InspectorBase`, `RendererUtils` (package tests) |
 
 **Flight 3c**
 
-| Slot | Issue | Size | Depends on | Exclusive / primary files |
-| --- | --- | --- | --- | --- |
-| A | #1398b | M | 3b | `StorageBufferAttribute`, `StorageInstancedBufferAttribute` |
-| B | #1399 | M | **#1398a merged** | `NodeMaterial` observer, `pmremTexture`, `range`, `reference$1`, `Three_TSL` |
-| C | #1385 | M | **#1395 merged** | `tools/transpile-glsl.mjs`; new `offline-glsl-outparam-check.ts` |
-| D | #1389 | M | none | `packages/diagnostics`; `inspector-backend-memory-page.mjs` |
+| Slot | Issue  | Size | Depends on        | Exclusive / primary files                                                    |
+| ---- | ------ | ---- | ----------------- | ---------------------------------------------------------------------------- |
+| A    | #1398b | M    | 3b                | `StorageBufferAttribute`, `StorageInstancedBufferAttribute`                  |
+| B    | #1399  | M    | **#1398a merged** | `NodeMaterial` observer, `pmremTexture`, `range`, `reference$1`, `Three_TSL` |
+| C    | #1385  | M    | **#1395 merged**  | `tools/transpile-glsl.mjs`; new `offline-glsl-outparam-check.ts`             |
+| D    | #1389  | M    | none              | `packages/diagnostics`; `inspector-backend-memory-page.mjs`                  |
 
 ### Wave 4 — assets, shadows, inspector, doc gaps
 
 **Flight 4a** (disjoint packages; #1385 and #1389 already ran in flight 3c)
 
-| Slot | Issue | Size | Depends on | Exclusive / primary files |
-| --- | --- | --- | --- | --- |
-| A | #1383 | M | Wave 3 | `packages/fourjs/src/three-object.ts`, `three-scene-writer.ts` |
-| B | #1384 | M | Wave 3 | new physical MaterialX fixture; do not rewrite credited `mx_*` names |
-| C | #1405 | M | none | new decision record under `docs/` or `docs/rfcs/`; `docs/R187-MATERIALS.md`; `docs/COMPATIBILITY.md` |
-| D | #1406 | M | none | constants audit; `tools/docs/three-parity-inventory.mjs` |
+| Slot | Issue | Size | Depends on | Exclusive / primary files                                                                            |
+| ---- | ----- | ---- | ---------- | ---------------------------------------------------------------------------------------------------- |
+| A    | #1383 | M    | Wave 3     | `packages/fourjs/src/three-object.ts`, `three-scene-writer.ts`                                       |
+| B    | #1384 | M    | Wave 3     | new physical MaterialX fixture; do not rewrite credited `mx_*` names                                 |
+| C    | #1405 | M    | none       | new decision record under `docs/` or `docs/rfcs/`; `docs/R187-MATERIALS.md`; `docs/COMPATIBILITY.md` |
+| D    | #1406 | M    | none       | constants audit; `tools/docs/three-parity-inventory.mjs`                                             |
 
 **Flight 4b**
 
-| Slot | Issue | Size | Depends on | Exclusive / primary files |
-| --- | --- | --- | --- | --- |
-| A | #1386 | M | 4a | `packages/fourjs/src/usdz-blend-shapes.ts`; USD import path |
-| B | #1387 | L | 4a | `packages/render/src/render-list.ts`, shadow map encoding in `render-webgl` / `render-webgpu` |
-| C | #1402 | M | **#1383 merged** | `packages/fourjs/src/three-texture.ts`, `three-scene-writer.ts` |
-| D | #1409 | L | none | shader add-on pixel comparisons; one family per PR; do not edit `dot-film-page.ts` while another add-on PR is open |
+| Slot | Issue | Size | Depends on       | Exclusive / primary files                                                                                          |
+| ---- | ----- | ---- | ---------------- | ------------------------------------------------------------------------------------------------------------------ |
+| A    | #1386 | M    | 4a               | `packages/fourjs/src/usdz-blend-shapes.ts`; USD import path                                                        |
+| B    | #1387 | L    | 4a               | `packages/render/src/render-list.ts`, shadow map encoding in `render-webgl` / `render-webgpu`                      |
+| C    | #1402 | M    | **#1383 merged** | `packages/fourjs/src/three-texture.ts`, `three-scene-writer.ts`                                                    |
+| D    | #1409 | L    | none             | shader add-on pixel comparisons; one family per PR; do not edit `dot-film-page.ts` while another add-on PR is open |
 
 **Flight 4c**
 
-| Slot | Issue | Size | Depends on | Exclusive / primary files |
-| --- | --- | --- | --- | --- |
-| A | #1388 | L | **#1387 merged** | new contact-shadow pass beside SSAO in `packages/render` |
-| B | #1403a | M | 4b | points/sprites node overrides |
-| C | #1404 | M | 4b | volume node sampling graphs; **new** page |
-| D | #1408 | L | **#1383 merged** | one loader/exporter family per PR; `docs/guides/three-loader-modules.md` |
+| Slot | Issue  | Size | Depends on       | Exclusive / primary files                                                |
+| ---- | ------ | ---- | ---------------- | ------------------------------------------------------------------------ |
+| A    | #1388  | L    | **#1387 merged** | new contact-shadow pass beside SSAO in `packages/render`                 |
+| B    | #1403a | M    | 4b               | points/sprites node overrides                                            |
+| C    | #1404  | M    | 4b               | volume node sampling graphs; **new** page                                |
+| D    | #1408  | L    | **#1383 merged** | one loader/exporter family per PR; `docs/guides/three-loader-modules.md` |
 
 **Flight 4d**
 
-| Slot | Issue | Size | Depends on | Exclusive / primary files |
-| --- | --- | --- | --- | --- |
-| A | #1403b | M | **#1403a merged** | wide-line node overrides; do not edit the #1403a fixture |
-| B | #1407 | L | #1405 helpful | `.four` binary; `scene-serializers.ts`, `manifest-catalog.ts`, `packages/serialization` |
-| C | #1410 | L | none | `packages/text/src/sdf-atlas.ts`, `packages/fourjs/src/sdf-text-material.ts`; #1410a then #1410b on this slot |
+| Slot | Issue  | Size | Depends on        | Exclusive / primary files                                                                                     |
+| ---- | ------ | ---- | ----------------- | ------------------------------------------------------------------------------------------------------------- |
+| A    | #1403b | M    | **#1403a merged** | wide-line node overrides; do not edit the #1403a fixture                                                      |
+| B    | #1407  | L    | #1405 helpful     | `.four` binary; `scene-serializers.ts`, `manifest-catalog.ts`, `packages/serialization`                       |
+| C    | #1410  | L    | none              | `packages/text/src/sdf-atlas.ts`, `packages/fourjs/src/sdf-text-material.ts`; #1410a then #1410b on this slot |
 
 **Flight 4e** (after #1410)
 
-| Slot | Issue | Size | Depends on | Exclusive / primary files |
-| --- | --- | --- | --- | --- |
-| A | #1411 | L | **#1410 merged** | `packages/text/src/text-layout.ts`, `shaping.ts`, `harfbuzz/`; four child PRs |
-| B | #1412 | M | none | `packages/scene/src/layers.ts`, `packages/physics/src/collider.ts`, post-process passes |
-| C | #1413 | L | none | `packages/geometry/src/path.ts`, `tessellation.ts`; four child PRs |
+| Slot | Issue | Size | Depends on       | Exclusive / primary files                                                               |
+| ---- | ----- | ---- | ---------------- | --------------------------------------------------------------------------------------- |
+| A    | #1411 | L    | **#1410 merged** | `packages/text/src/text-layout.ts`, `shaping.ts`, `harfbuzz/`; four child PRs           |
+| B    | #1412 | M    | none             | `packages/scene/src/layers.ts`, `packages/physics/src/collider.ts`, post-process passes |
+| C    | #1413 | L    | none             | `packages/geometry/src/path.ts`, `tessellation.ts`; four child PRs                      |
 
 ---
 
