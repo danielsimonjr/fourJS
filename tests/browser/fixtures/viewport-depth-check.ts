@@ -6,9 +6,7 @@ import { loadProbe } from "./cube-background-check.js";
  * loads the probe. The `webgpu` project passes `true` so the page uses WebGPU.
  */
 export function registerViewportDepthTest(): void {
-  test("viewport depth conversions match r187", async ({
-    page,
-  }, testInfo) => {
+  test("viewport depth conversions match r187", async ({ page }, testInfo) => {
     await loadProbe(
       page,
       "shader-viewport-depth-page.mjs",
