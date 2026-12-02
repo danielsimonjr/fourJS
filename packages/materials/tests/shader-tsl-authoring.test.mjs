@@ -322,9 +322,12 @@ it("covers proxy arity clipping and if/else helpers", () => {
   shaderSetCurrentStack(stack);
   shaderSetCurrentStack(stack);
   shaderSetCurrentStack(null);
-  const direct = shaderIfElseColor(builder, builder.constant(1), [1, 0, 0], [
-    0, 0, 1,
-  ]);
+  const direct = shaderIfElseColor(
+    builder,
+    builder.constant(1),
+    [1, 0, 0],
+    [0, 0, 1],
+  );
   expect(builder.typeOf(direct)).toBe("vec3");
   const fresh = screen();
   expect(() =>
