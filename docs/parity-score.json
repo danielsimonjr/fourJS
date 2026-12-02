@@ -4,8 +4,8 @@
   "threeRevision": "0.187.0",
   "totalPublicBindings": 819,
   "inventoryCredit": 526,
-  "outsideBehavioralCredit": 234,
-  "creditedLowerBound": 760,
+  "outsideBehavioralCredit": 236,
+  "creditedLowerBound": 762,
   "ledgerSources": [
     "docs/R187-PARITY-STATUS.md",
     "docs/R187-TSL-ENTRYPOINT.md"
@@ -2015,6 +2015,10 @@
       "evidence": "tests/browser/fixtures/shader-pass-node-page.mjs",
       "source": "outside"
     },
+    "PCFShadowFilter": {
+      "evidence": "tests/browser/fixtures/shader-shadow-pcf-page.mjs",
+      "source": "outside"
+    },
     "pcurve": {
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
       "source": "inventory"
@@ -2029,6 +2033,10 @@
     },
     "PI2": {
       "evidence": "tests/browser/fixtures/shader-math-nodes-page.mjs",
+      "source": "outside"
+    },
+    "PointShadowFilter": {
+      "evidence": "tests/browser/fixtures/shader-shadow-pcf-page.mjs",
       "source": "outside"
     },
     "pointUV": {

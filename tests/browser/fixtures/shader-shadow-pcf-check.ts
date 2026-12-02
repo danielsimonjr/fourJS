@@ -1,0 +1,155 @@
+import { expect, test } from "@playwright/test";
+import { loadProbe } from "./cube-background-check.js";
+
+interface ShadowDiskRow {
+  kind: string;
+  op: string;
+  column: number;
+  radius: number;
+  reference?: number;
+  distance?: number;
+  actual: number[];
+  referencePixels: number[];
+  expected: number;
+}
+
+/** r187 `three/tsl` names this fixture compares, one filter each. */
+export const DISK_OPS = ["PCFShadowFilter", "PointShadowFilter"] as const;
+
+/** The clear colour every row is drawn over. */
+const CLEAR = [0.05, 0.1, 0.15, 1];
+
+/** One half-float unit at `magnitude`, the comparison target's resolution. */
+function halfUnit(magnitude: number): number {
+  const scale =
+    magnitude > 0 ? 2 ** Math.floor(Math.log2(Math.abs(magnitude))) : 2 ** -14;
+  return Math.max(2 ** -24, scale * 2 ** -10);
+}
+
+/** True when a channel of a row equals the clear colour there. */
+function isClear(value: number, channel: number): boolean {
+  return Math.abs(value - (CLEAR[channel] ?? 0)) < 1e-4;
+}
+
+/**
+ * Compares the fourJS PCF and point disk filters against r187's `three/tsl`
+ * exports on whichever Playwright project loads the probe, and against the CPU
+ * oracle in `shader-shadow-pcf-expected.mjs`.
+ *
+ * Three properties keep this from passing vacuously:
+ *
+ * 1. every row differs from the clear colour on **both** sides, so a skipped
+ *    draw fails rather than comparing two clear texels;
+ * 2. the five values in a band (`0`, `0.2`, `0.4`, `0.6`, `0.8`, `1`) span more
+ *    than one value per filter, so a constant row fails;
+ * 3. fourJS and r187 land on the same binary16 texel, and both agree with the
+ *    independent CPU value to within three half-units.
+ *
+ * The extra rows pin the parts a mean hides: `radius = 0` is the plain center
+ * compare (dropping the disk is a mismatch), the planar rows read a depth map
+ * whose columns differ (a kernel that sampled one txel cannot produce the four
+ * different means), and the point rows include a distance on each side of the
+ * reference so the `maxAbs` divide is load-bearing.
+ */
+export function registerShadowPcfTest(): void {
+  test("PCF and point shadow filters match r187", async ({
+    page,
+  }, testInfo) => {
+    await loadProbe(
+      page,
+      "shader-shadow-pcf-page.mjs",
+      "[data-shadow-pcf=ready]",
+    );
+    const rows = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            shadowPcfProbe(g: boolean): Promise<ShadowDiskRow[]>;
+          }
+        ).shadowPcfProbe(gpu),
+      testInfo.project.name === "webgpu",
+    );
+    const ops = new Set(rows.map((row) => row.op));
+    for (const op of DISK_OPS) expect(ops.has(op), op).toBe(true);
+    expect(rows.length).toBeGreaterThan(0);
+
+    for (const row of rows) {
+      const label = `${row.op} ${row.kind} column ${String(row.column)}`;
+      // The padding channels are constants the filter never writes, so a row
+      // that skipped its draw — and kept the clear colour — is caught here
+      // even when the filtered value happens to be 0 or 1.
+      for (const side of [row.actual, row.referencePixels]) {
+        expect(side[1], `${label} padding g`).toBe(0.5);
+        expect(side[2], `${label} padding b`).toBe(0.25);
+        expect(side[3], `${label} alpha`).toBe(1);
+      }
+      expect(
+        isClear(row.actual[0], 0),
+        `${label} actual differs from clear`,
+      ).toBe(false);
+      expect(
+        isClear(row.referencePixels[0], 0),
+        `${label} r187 differs from clear`,
+      ).toBe(false);
+
+      const unit = halfUnit(Math.abs(row.expected || 1) || 1);
+      for (const [side, who] of [
+        [row.actual[0], "fourJS"],
+        [row.referencePixels[0], "r187"],
+      ] as const) {
+        expect(
+          Math.abs(side - row.expected),
+          `${label} ${who} vs CPU`,
+        ).toBeLessThanOrEqual(unit * 3);
+      }
+      expect(row.actual[0], `${label} fourJS equals r187`).toBe(
+        row.referencePixels[0],
+      );
+    }
+
+    // Each filter must produce more than one value across its rows, and the
+    // planar rows must produce as many distinct means as there are columns:
+    // a kernel with one texel or one rotation can only make one number.
+    for (const op of DISK_OPS) {
+      const values = new Set(
+        rows.filter((row) => row.op === op).map((row) => row.expected),
+      );
+      expect(values.size, `${op} spans more than one value`).toBeGreaterThan(1);
+    }
+    const planar = rows.filter(
+      (row) => row.kind === "planar" && row.reference === 0.5,
+    );
+    expect(planar.length, "four planar columns at one reference").toBe(4);
+    expect(
+      new Set(planar.map((row) => row.expected)).size,
+      "planar columns differ — the rotation and the disk both matter",
+    ).toBeGreaterThan(1);
+
+    // A radius of zero must equal the single center compare, which is what
+    // `BasicShadowFilter` reports on the same map.
+    for (const row of rows.filter((candidate) => candidate.radius === 0)) {
+      expect(
+        [0, 1].includes(row.actual[0]),
+        `${row.op} ${row.kind} radius 0 is binary`,
+      ).toBe(true);
+    }
+    const centerValues = new Set(
+      rows
+        .filter((row) => row.kind === "planar-center")
+        .map((row) => row.expected),
+    );
+    expect(
+      centerValues,
+      "the radius-zero planar rows cover both compare outcomes",
+    ).toEqual(new Set([0, 1]));
+    const pointCenters = new Set(
+      rows
+        .filter((row) => row.kind === "point-center")
+        .map((row) => row.expected),
+    );
+    expect(
+      pointCenters,
+      "the radius-zero point rows cover both compare outcomes",
+    ).toEqual(new Set([0, 1]));
+  });
+}

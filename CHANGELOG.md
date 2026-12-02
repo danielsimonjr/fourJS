@@ -8,6 +8,22 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-02 — PCF and point disk shadow filter parity (#1380c)
+
+- Added `@fourjs/materials` `shaderPcfShadowFilter` and `shaderPointShadowFilter`,
+  mirroring r187's `PCFShadowFilter` and `PointShadowFilter` as graph helpers: five
+  Vogel-disk taps rotated per fragment by interleaved gradient noise, the planar
+  filter's mean of five binary depth compares, and the point filter's tangent-frame
+  taps with a per-tap reference depth divided by the tap's largest absolute
+  component. The browser fixture draws four one-pixel-wide fragments over a
+  column-graded depth texture and a six-face cube map, compares every texel with
+  r187 and an independent CPU oracle on WebGL2 and WebGPU, and includes radius-zero
+  centre rows where the disk collapses to the single compare. Package checks mirror
+  the graph compositions and pin the five-tap structure, the rotation constants and
+  the per-tap divide. The documented `three/tsl` behavioral lower bound is
+  **762 of 819** (526 inventory + 236 outside). Part of #1380.
+  [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1380c)
+
 ### 2026-12-02 — Basic and VSM shadow filter parity (#1380a)
 
 - Added `@fourjs/materials` `shaderBasicShadowFilter`, `shaderBasicPointShadowFilter`

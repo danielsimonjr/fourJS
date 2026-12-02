@@ -554,3 +554,10 @@ export {
   type ShaderPlanarShadowFilterOptions,
   type ShaderPointShadowFilterOptions,
 } from "./shader-shadow-basic.js";
+
+export {
+  shaderPcfShadowFilter,
+  shaderPointShadowFilter,
+  type ShaderPcfShadowFilterOptions,
+  type ShaderPointDiskShadowFilterOptions,
+} from "./shader-shadow-pcf.js";
