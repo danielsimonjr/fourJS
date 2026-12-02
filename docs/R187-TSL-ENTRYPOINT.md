@@ -219,8 +219,8 @@ They do not overlap the 218 outside names through #1376, so outside-inventory
 credit is **221** and the documented lower bound is **747 of 819** (526
 inventory + 221 outside). `time` and the `rtt` / `reflector` /
 `convertToTexture` factories already have inventory or earlier credit and are
-not counted again; `ReflectorNode` stays with #1394b. Each clock row renders
-`vec4(value, 0.5, 0.25, 1)` once per measured frame into an `rgba16float`
+not counted again; `ReflectorNode` stays with #1394b. Each clock row renders a
+vec4(value, 0.5, 0.25, 1) color once per measured frame into an `rgba16float`
 target on WebGL2 and WebGPU, compared with the pinned three.js `0.187.0` node
 and with an independent CPU value from
 `tests/browser/fixtures/shader-time-rtt-expected.mjs`. The scripted clock
@@ -233,13 +233,15 @@ clock fixture does: the loop's `requestAnimationFrame` context is replaced by a
 manual step, the first reference render starts the loop, and each later
 measured frame ticks it once before the reference render. The fourJS side
 couples the r187 clock semantics to the render loop through the new
-`ShaderFrameClock` (`shaderDeltaTime` / `shaderFrameId` uniforms refreshed in
-the material's draw hook), and the RTT rows render a node into an internal
+`ShaderFrameClock` (the `shaderDeltaTime` / `shaderFrameId` uniforms refreshed
+in the material's draw hook), and the RTT rows render a node into an internal
 half-float target through the native `ShaderRenderTexture` and read the
 rendered texture back: a constant fill, two sizes sampled at the fixed texel
-(0.75, 0.25) so swapped width and height cannot match both, and
-`autoUpdate: false` keeping its first color after the source value changes,
-with a default-autoUpdate twin showing the changed color.
+(0.75, 0.25) so swapped width and height cannot match both, and an
+autoUpdate:false row keeping its first color after the source value changes,
+with a default-autoUpdate twin showing the changed color. The clock rows render
+a vec4(value, 0.5, 0.25, 1) color — the clock value in the red channel with
+fixed padding — so every row is off the clear color on both engines.
 
 | Group                         | Newly counted bindings            | Evidence                                                                                                                                           |
 | ----------------------------- | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
