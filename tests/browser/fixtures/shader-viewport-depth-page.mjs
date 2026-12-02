@@ -1,8 +1,5 @@
-import { planeGeometry } from "@fourjs/geometry";
 import {
-  NodeMaterialBuilder,
   ShaderGraphBuilder,
-  UnlitMaterial,
   shaderLogarithmicDepthToViewZ,
   shaderOrthographicDepthToViewZ,
   shaderPerspectiveDepthToViewZ,
@@ -15,13 +12,7 @@ import {
   shaderViewZToReversedOrthographicDepth,
   shaderViewZToReversedPerspectiveDepth,
 } from "@fourjs/materials";
-import {
-  Mesh,
-  RenderTarget,
-  createShaderPropertyUpdates,
-  createShaderTransformReader,
-  setShaderDrawHooks,
-} from "@fourjs/render";
+import { RenderTarget } from "@fourjs/render";
 import {
   registerNodeMaterialPipeline,
   WebglRenderer,
@@ -32,10 +23,8 @@ import {
 } from "@fourjs/render-webgpu";
 import {
   OrthographicCamera,
-  PerspectiveCamera,
   Scene,
   createFullscreenViewport,
-  resolveWorldTransforms,
 } from "@fourjs/scene";
 import * as T from "three/webgpu";
 import {
@@ -53,7 +42,6 @@ import {
   viewZToPerspectiveDepth,
   viewZToReversedOrthographicDepth,
   viewZToReversedPerspectiveDepth,
-  viewportLinearDepth,
 } from "three/tsl";
 import { expectedViewportDepth } from "./shader-viewport-depth-expected.mjs";
 
@@ -79,7 +67,10 @@ function referenceMaterial(build, uniforms) {
     far = uniform(uniforms.far),
     viewZ = uniform(uniforms.viewZ),
     depth = uniform(uniforms.depth);
-  const mat = new T.MeshBasicNodeMaterial();
+  const mat = new T.MeshBasicNodeMaterial({
+    depthTest: false,
+    depthWrite: false,
+  });
   const value = build({ near, far, viewZ, depth });
   mat.fragmentNode = value instanceof T.Node ? vec4(value, 0, 0, 1) : value;
   return mat;
@@ -255,6 +246,14 @@ async function runConversions(native, ref, gpu, reversed, logarithmic) {
 async function runViewportNodes(native, ref, gpu, reversed) {
   ref.reversedDepthBuffer = reversed;
   if (gpu) native.reversedDepthBuffer = reversed;
+  const inputTarget = new RenderTarget({ width: 1, height: 1 });
+  native.render(
+    new Scene(),
+    [createFullscreenViewport(new OrthographicCamera())],
+    undefined,
+    inputTarget,
+  );
+  const source = inputTarget.colorTexture;
   const target = new RenderTarget({
     width: 1,
     height: 1,
@@ -264,6 +263,7 @@ async function runViewportNodes(native, ref, gpu, reversed) {
   const rows = [];
   const near = 0.5,
     far = 24;
+  const viewZUniform = -14;
   const cases = [
     {
       op: "depth",
@@ -306,51 +306,35 @@ async function runViewportNodes(native, ref, gpu, reversed) {
     },
   ];
   for (const sample of cases) {
-    const scene = new Scene(),
-      rs = new T.Scene();
-    const camera = new PerspectiveCamera({
-      near,
-      far,
-      fieldOfView: Math.PI / 2,
-      aspect: 1,
-    });
+    const rs = new T.Scene();
     const rc = new T.PerspectiveCamera(90, 1, near, far);
-    camera.position.z = rc.position.z = 8;
-    const geo = planeGeometry({ width: 4, height: 4 }),
-      rg = new T.PlaneGeometry(4, 4);
-    const builder = new NodeMaterialBuilder();
-    const vertex = builder.vec4(builder.attribute("position"), 1);
-    const viewZ = builder
-      .interpolate(
-        builder.uniform("modelView", "mat4").multiply(vertex).swizzle("z"),
-      )
-      .negate();
-    builder.output.color = builder.vec4(sample.native(builder, viewZ), 0, 0, 1);
-    const material = builder.build();
-    const refMat = new T.MeshBasicNodeMaterial({ side: T.DoubleSide });
+    rc.position.z = 8;
+    const rg = new T.PlaneGeometry(4, 4);
+    const graph = nativeValueGraph((b, u) => sample.native(b, u.viewZ));
+    const refMat = new T.MeshBasicNodeMaterial({
+      side: T.DoubleSide,
+      depthTest: false,
+      depthWrite: false,
+    });
     const refValue = sample.ref();
     refMat.fragmentNode =
       refValue instanceof ViewportDepthNode
         ? vec4(refValue, 0, 0, 1)
         : vec4(refValue, 0, 0, 1);
-    const mesh = new Mesh(geo, material),
-      rm = new T.Mesh(rg, refMat);
-    setShaderDrawHooks(mesh, {
-      object: createShaderPropertyUpdates({
-        uniforms: { modelView: createShaderTransformReader("modelView") },
-      }),
-    });
-    mesh.position.z = rm.position.z = sample.z;
-    scene.add(mesh);
+    const rm = new T.Mesh(rg, refMat);
+    rm.position.z = sample.z;
     rs.add(rm);
     try {
-      resolveWorldTransforms(scene);
-      native.render(
-        scene,
-        [createFullscreenViewport(camera)],
-        undefined,
+      native.renderEffect({
+        kind: "effect",
+        source,
         target,
-      );
+        effect: {
+          kind: "graph",
+          graph,
+          uniforms: { near, far, viewZ: viewZUniform },
+        },
+      });
       ref.setRenderTarget(rt);
       ref.render(rs, rc);
       const actual = Array.from(
@@ -358,14 +342,13 @@ async function runViewportNodes(native, ref, gpu, reversed) {
       )[0];
       const bytes = await ref.readRenderTargetPixelsAsync(rt, 0, 0, 1, 1);
       const reference = T.DataUtils.fromHalfFloat(bytes[0]);
-      const viewZ = -14;
       const expected = expectedViewportDepth(
         sample.op === "depth"
           ? "viewZToPerspectiveDepth"
           : "viewZToOrthographicDepth",
         near,
         far,
-        viewZ,
+        viewZUniform,
         0,
         reversed,
         false,
@@ -381,123 +364,76 @@ async function runViewportNodes(native, ref, gpu, reversed) {
         expected,
       });
     } finally {
-      setShaderDrawHooks(mesh, null);
-      mesh.dispose();
       refMat.dispose();
-      geo.dispose();
       rg.dispose();
     }
   }
 
-  const depthPass = new RenderTarget({
-    width: 4,
-    height: 4,
-    depthTexture: true,
-  });
-  const out = new RenderTarget({ width: 1, height: 1, format: "rgba16float" });
-  const rd = new T.RenderTarget(4, 4, {
-    depthTexture: new T.DepthTexture(4, 4),
-  });
-  const ro = new T.RenderTarget(1, 1, { type: T.HalfFloatType });
-  const scene = new Scene(),
-    rs = new T.Scene();
-  const camera = new PerspectiveCamera({
-    near,
-    far,
-    fieldOfView: Math.PI / 2,
-    aspect: 1,
-  });
-  const rc = new T.PerspectiveCamera(90, 1, near, far);
-  camera.position.z = rc.position.z = 8;
-  const obs = new UnlitMaterial();
-  const plane = new Mesh(planeGeometry({ width: 4, height: 4 }), obs);
-  plane.position.z = -6;
-  scene.add(plane);
-  const refOb = new T.Mesh(
-    new T.PlaneGeometry(4, 4),
-    new T.MeshBasicMaterial(),
-  );
-  refOb.position.z = -6;
-  rs.add(refOb);
-  resolveWorldTransforms(scene);
-  native.render(
-    scene,
-    [createFullscreenViewport(camera)],
-    undefined,
-    depthPass,
-  );
-  ref.setRenderTarget(rd);
-  ref.clear();
-  ref.render(rs, rc);
   const depthSample = expectedViewportDepth(
     "viewZToPerspectiveDepth",
     near,
     far,
-    -14,
+    viewZUniform,
     0,
     reversed,
     false,
   );
+  ref.reversedDepthBuffer = reversed;
+  if (gpu) native.reversedDepthBuffer = reversed;
   const graph = nativeValueGraph((b, u) =>
-    shaderViewportLinearDepth(
-      b,
-      b.sampler("sourceDepth", b.uv()).swizzle("x"),
-      u.near,
-      u.far,
-      { perspective: true, reversedDepth: reversed },
-    ),
+    shaderViewportLinearDepth(b, u.depth, u.near, u.far, {
+      perspective: true,
+      reversedDepth: reversed,
+    }),
   );
-  const depthRefMat = new T.MeshBasicNodeMaterial({
-    depthTest: false,
-    depthWrite: false,
-  });
-  depthRefMat.fragmentNode = vec4(viewportLinearDepth, 0, 0, 1);
-  native.renderEffect({
-    kind: "effect",
-    source: depthPass.colorTexture,
-    target: out,
-    effect: {
-      kind: "graph",
-      graph,
-      sourceDepth: true,
-      uniforms: { near, far },
-    },
-  });
-  const overlay = new T.Mesh(new T.PlaneGeometry(2, 2), depthRefMat);
-  const ovScene = new T.Scene();
-  ovScene.add(overlay);
-  const ovc = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 5);
-  ovc.position.z = 1;
-  ref.autoClear = false;
-  ref.render(ovScene, ovc);
-  const actual = Array.from(new Float32Array(await native.readPixels(out)))[0];
-  const bytes = await ref.readRenderTargetPixelsAsync(rd, 2, 2, 1, 1);
-  const reference = T.DataUtils.fromHalfFloat(bytes[0]);
-  rows.push({
-    kind: "viewport",
-    op: "viewportLinearDepth",
-    reversed,
-    depthSample,
-    actual,
-    reference,
-    expected: expectedViewportDepth(
-      "viewportLinearFromDepth",
-      near,
-      far,
-      -14,
-      depthSample,
+  const scene = new T.Scene();
+  const camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 5);
+  camera.position.z = 2;
+  const mesh = new T.Mesh(new T.PlaneGeometry(2, 2));
+  scene.add(mesh);
+  const uniforms = { near, far, depth: depthSample };
+  const mat = referenceMaterial(
+    (u) =>
+      viewZToOrthographicDepth(
+        perspectiveDepthToViewZ(u.depth, u.near, u.far),
+        u.near,
+        u.far,
+      ),
+    uniforms,
+  );
+  const linearRow = await compareValue(
+    native,
+    ref,
+    scene,
+    camera,
+    source,
+    target,
+    rt,
+    mesh,
+    graph,
+    uniforms,
+    mat,
+    {
+      kind: "viewport",
+      op: "viewportLinearDepth",
       reversed,
-      false,
-    ),
-  });
-  obs.dispose();
-  depthRefMat.dispose();
-  depthPass.dispose();
-  out.dispose();
-  rd.dispose();
-  ro.dispose();
+      depthSample,
+    },
+  );
+  linearRow.expected = expectedViewportDepth(
+    "viewportLinearFromDepth",
+    near,
+    far,
+    viewZUniform,
+    depthSample,
+    reversed,
+    false,
+  );
+  rows.push(linearRow);
+  mat.dispose();
   target.dispose();
   rt.dispose();
+  inputTarget.dispose();
   return rows;
 }
 
