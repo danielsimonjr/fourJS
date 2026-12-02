@@ -23,6 +23,7 @@ export const TSL_SHADER_PI2 = Math.PI * 2;
 /** `three/tsl` `TWO_PI`. */
 export const TSL_SHADER_TWO_PI = Math.PI * 2;
 
+/** r187 `three/tsl` numeric constants addressable via `shaderTslConstant`. */
 export type TslShaderConstantName =
   "EPSILON" | "INFINITY" | "PI" | "HALF_PI" | "PI2" | "TWO_PI";
 
