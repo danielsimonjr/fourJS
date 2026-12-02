@@ -78,9 +78,13 @@ test("committed ledger matches the merged #1378/#1396 figure and stays above the
   assert.equal(doc.inventoryCredit, 526);
   assert.equal(
     doc.outsideBehavioralCredit,
-    Object.values(doc.credited).filter((row) => row.source === "outside").length,
+    Object.values(doc.credited).filter((row) => row.source === "outside")
+      .length,
   );
-  assert.equal(doc.creditedLowerBound, doc.inventoryCredit + doc.outsideBehavioralCredit);
+  assert.equal(
+    doc.creditedLowerBound,
+    doc.inventoryCredit + doc.outsideBehavioralCredit,
+  );
   assert.equal(Object.keys(doc.credited).length, doc.creditedLowerBound);
   assert.ok(doc.outsideBehavioralCredit >= 94);
   assert.ok(doc.creditedLowerBound >= 620);
