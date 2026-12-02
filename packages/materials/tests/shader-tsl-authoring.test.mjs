@@ -59,6 +59,16 @@ it("matches getConstNodeType on literals and host values", () => {
   const live = shaderNodeObject(b, 0.25);
   expect(getConstNodeType(float(0.25))).toBe("float");
   expect(shaderGetConstNodeType(live, b)).toBe("float");
+  expect(shaderGetConstNodeType({ convertTo: "ivec2" }, b)).toBe("ivec2");
+  expect(shaderGetConstNodeType({ nodeType: "uint" }, b)).toBe("uint");
+});
+
+it("coerces booleans and vectors like nodeObject", () => {
+  const b = screen();
+  expect(b.typeOf(shaderNodeObject(b, true))).toBe("float");
+  expect(b.typeOf(shaderNodeObject(b, [0.5, 1, 0.25]))).toBe("vec3");
+  const reused = b.constant(2);
+  expect(shaderNodeObject(b, reused)).toBe(reused);
 });
 
 it("matches nodeObject, nodeObjectAssignable, nodeArray, and nodeObjects", () => {
