@@ -4,8 +4,8 @@
   "threeRevision": "0.187.0",
   "totalPublicBindings": 819,
   "inventoryCredit": 526,
-  "outsideBehavioralCredit": 121,
-  "creditedLowerBound": 647,
+  "outsideBehavioralCredit": 145,
+  "creditedLowerBound": 671,
   "ledgerSources": [
     "docs/R187-PARITY-STATUS.md",
     "docs/R187-TSL-ENTRYPOINT.md"
@@ -259,6 +259,10 @@
       "evidence": "docs/guides/shader-display-colors.md",
       "source": "outside"
     },
+    "bool": {
+      "evidence": "tests/browser/fixtures/shader-constructors-page.mjs",
+      "source": "outside"
+    },
     "Break": {
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
       "source": "inventory"
@@ -298,6 +302,18 @@
     "builtinShadowContext": {
       "evidence": "docs/R187-TSL-CORE.md",
       "source": "inventory"
+    },
+    "bvec2": {
+      "evidence": "tests/browser/fixtures/shader-constructors-page.mjs",
+      "source": "outside"
+    },
+    "bvec3": {
+      "evidence": "tests/browser/fixtures/shader-constructors-page.mjs",
+      "source": "outside"
+    },
+    "bvec4": {
+      "evidence": "tests/browser/fixtures/shader-constructors-page.mjs",
+      "source": "outside"
     },
     "bypass": {
       "evidence": "docs/R187-TSL-CORE.md",
@@ -403,6 +419,10 @@
       "evidence": "docs/R187-TSL-ACCESSORS.md",
       "source": "inventory"
     },
+    "color": {
+      "evidence": "tests/browser/fixtures/shader-constructors-page.mjs",
+      "source": "outside"
+    },
     "ColorSpaceNode": {
       "evidence": "docs/guides/shader-display-colors.md",
       "source": "outside"
@@ -450,6 +470,10 @@
     "Continue": {
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
       "source": "inventory"
+    },
+    "convert": {
+      "evidence": "tests/browser/fixtures/shader-constructors-page.mjs",
+      "source": "outside"
     },
     "convertColorSpace": {
       "evidence": "docs/guides/shader-display-colors.md",
@@ -518,6 +542,10 @@
     "defaultShaderStages": {
       "evidence": "docs/R187-TSL-CORE.md",
       "source": "inventory"
+    },
+    "defined": {
+      "evidence": "tests/browser/fixtures/shader-constructors-page.mjs",
+      "source": "outside"
     },
     "degrees": {
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
@@ -603,6 +631,10 @@
       "evidence": "docs/R187-TSL-ACCESSORS.md",
       "source": "inventory"
     },
+    "element": {
+      "evidence": "tests/browser/fixtures/shader-constructors-page.mjs",
+      "source": "outside"
+    },
     "emissive": {
       "evidence": "docs/R187-TSL-CORE.md",
       "source": "inventory"
@@ -642,6 +674,10 @@
     "faceForward": {
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
       "source": "inventory"
+    },
+    "float": {
+      "evidence": "tests/browser/fixtures/shader-constructors-page.mjs",
+      "source": "outside"
     },
     "floatBitsToInt": {
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
@@ -819,6 +855,10 @@
       "evidence": "docs/R187-TSL-CORE.md",
       "source": "inventory"
     },
+    "int": {
+      "evidence": "tests/browser/fixtures/shader-constructors-page.mjs",
+      "source": "outside"
+    },
     "intBitsToFloat": {
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
       "source": "inventory"
@@ -878,6 +918,18 @@
     "IsolateNode": {
       "evidence": "docs/R187-TSL-CORE.md",
       "source": "inventory"
+    },
+    "ivec2": {
+      "evidence": "tests/browser/fixtures/shader-constructors-page.mjs",
+      "source": "outside"
+    },
+    "ivec3": {
+      "evidence": "tests/browser/fixtures/shader-constructors-page.mjs",
+      "source": "outside"
+    },
+    "ivec4": {
+      "evidence": "tests/browser/fixtures/shader-constructors-page.mjs",
+      "source": "outside"
     },
     "label": {
       "evidence": "docs/R187-TSL-CORE.md",
@@ -953,6 +1005,18 @@
     },
     "luminance": {
       "evidence": "docs/guides/shader-display-colors.md",
+      "source": "outside"
+    },
+    "mat2": {
+      "evidence": "tests/browser/fixtures/shader-constructors-page.mjs",
+      "source": "outside"
+    },
+    "mat3": {
+      "evidence": "tests/browser/fixtures/shader-constructors-page.mjs",
+      "source": "outside"
+    },
+    "mat4": {
+      "evidence": "tests/browser/fixtures/shader-constructors-page.mjs",
       "source": "outside"
     },
     "materialAlphaTest": {
@@ -2055,6 +2119,10 @@
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
       "source": "inventory"
     },
+    "split": {
+      "evidence": "tests/browser/fixtures/shader-constructors-page.mjs",
+      "source": "outside"
+    },
     "spritesheetUV": {
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
       "source": "inventory"
@@ -2391,6 +2459,10 @@
       "evidence": "tests/browser/fixtures/shader-math-nodes-page.mjs",
       "source": "outside"
     },
+    "uint": {
+      "evidence": "tests/browser/fixtures/shader-constructors-page.mjs",
+      "source": "outside"
+    },
     "uintBitsToFloat": {
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
       "source": "inventory"
@@ -2487,6 +2559,18 @@
       "evidence": "docs/R187-TSL-ACCESSORS.md",
       "source": "inventory"
     },
+    "uvec2": {
+      "evidence": "tests/browser/fixtures/shader-constructors-page.mjs",
+      "source": "outside"
+    },
+    "uvec3": {
+      "evidence": "tests/browser/fixtures/shader-constructors-page.mjs",
+      "source": "outside"
+    },
+    "uvec4": {
+      "evidence": "tests/browser/fixtures/shader-constructors-page.mjs",
+      "source": "outside"
+    },
     "Var": {
       "evidence": "docs/R187-TSL-CORE.md",
       "source": "inventory"
@@ -2506,6 +2590,18 @@
     "varyingProperty": {
       "evidence": "docs/R187-TSL-CORE.md",
       "source": "inventory"
+    },
+    "vec2": {
+      "evidence": "tests/browser/fixtures/shader-constructors-page.mjs",
+      "source": "outside"
+    },
+    "vec3": {
+      "evidence": "tests/browser/fixtures/shader-constructors-page.mjs",
+      "source": "outside"
+    },
+    "vec4": {
+      "evidence": "tests/browser/fixtures/shader-constructors-page.mjs",
+      "source": "outside"
     },
     "vectorComponents": {
       "evidence": "docs/R187-TSL-CORE.md",

@@ -8,6 +8,14 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-02 — TSL constructor parity (#1390)
+
+- Added `@fourjs/materials` `shader-constructors` helpers and a dual-backend browser
+  fixture that compares all 24 `nodes/tsl` constructor and conversion exports with
+  pinned `three@0.187.0` and an independent CPU color. Integer lanes are affinely
+  mapped into (0, 1) before the framebuffer write. The documented `three/tsl`
+  behavioral lower bound rises to **671 of 819**. [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1390)
+
 ### 2026-12-02 — Viewport depth TSL parity (#1374)
 
 - Added viewport depth conversion helpers in `@fourjs/materials` and dual-backend r187

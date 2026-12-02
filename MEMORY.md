@@ -10,6 +10,12 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-02 — The documented `three/tsl` behavioral lower bound is **671 of 819** after #1390
+  (constructors and conversions): **526** inventory names plus **145** outside names. The 24
+  new names do not overlap the 121 credited through #1374, #1378 and #1396. Integer lanes in
+  the constructor fixture are affinely mapped into (0, 1) before the unorm write, and each
+  GPU row also checks an independent CPU color. Supersedes the 647-of-819 figure below.
+
 - 2026-12-02 — The documented `three/tsl` behavioral lower bound is **647 of 819** after #1374,
   #1378 and #1396: **526** inventory names plus **121** outside names. Main's 108 outside names
   and this branch's 13 viewport-depth names do not overlap. Supersedes the 634-of-819 figure
@@ -5152,3 +5158,5 @@ magnitude-preserving direction transforms for ray picking.
 - 2026-12-02 — The r187 parity sprint queue lives in `docs/plans/THREEJS-PARITY-PLAN.md`. Shared ledgers merge `main` (no rebase). `shader-mat2-page.ts` is exclusive to #1378; `shader-display-colors-page.mjs` and `texture-upload-check.ts` stay frozen. #1400 then #1401 are serial. #1414 and #1415 are out of sprint.
 
 - 2026-12-02 — Parity sprint flights cap at four concurrent PRs. #1380b waits for #1380a (`lights.ts`). #1399 waits for #1398a (PMREM). #1385 waits for #1395. #1403b waits for #1403a. #1402 and #1408 wait for #1383. #1411 waits for #1410 (`packages/text`).
+
+- 2026-12-02 — #1390 owns `shader-constructors.ts` and `shader-constructors-page.mjs`; do not fold those 24 `nodes/tsl` constructor credits into `shader-mat2-page.ts` (#1378).
