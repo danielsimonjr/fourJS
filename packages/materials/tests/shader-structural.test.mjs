@@ -173,7 +173,7 @@ it("types and validates the structural graph helpers", () => {
   surface.output.color = surface.vec4(storage, 0, 0, 1);
   expect(() => surface.graph()).not.toThrow();
   expect(() =>
-    shaderStorageElementNode(surface, "words", "mat3" as "float", 2, 1),
+    shaderStorageElementNode(surface, "words", "mat3", 2, 1),
   ).toThrow(/numeric scalar or vector/);
 
   const composed = screenBuilder();
