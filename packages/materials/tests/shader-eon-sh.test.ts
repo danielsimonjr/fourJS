@@ -211,7 +211,7 @@ it("combines EnvironmentBRDF from the DFG scale and bias", () => {
     1,
   );
   const graph = b.graph();
-  // The table sample is a `sampler` node named `dfgLut`, and the two lanes are
+  // The table sample is a `texture` node named `dfgLut`, and the two lanes are
   // mixed with `specularColor` and `specularF90` rather than dropped.
   expect(
     graph.nodes.some(
@@ -220,6 +220,32 @@ it("combines EnvironmentBRDF from the DFG scale and bias", () => {
   ).toBe(true);
   expect(ops(graph)).toContain("binary:multiply");
   expect(ops(graph)).toContain("binary:add");
+
+  // A caller may bind a table under another sampler name; the custom-sampler
+  // branch must reach the same two-lane combination.
+  const named = new ShaderGraphBuilder("screen");
+  named.output.color = named.vec4(
+    shaderEnvironmentBrdf(named, {
+      dotNV: 0.5,
+      specularColor: [0.04, 0.2, 0.6],
+      specularF90: 1,
+      roughness: 0.4,
+      sampler: "table",
+    }),
+    1,
+  );
+  const namedGraph = named.graph();
+  expect(
+    namedGraph.nodes.some(
+      (node) => node.kind === "texture" && node.name === "table",
+    ),
+  ).toBe(true);
+  expect(
+    namedGraph.nodes.some(
+      (node) => node.kind === "texture" && node.name === "dfgLut",
+    ),
+  ).toBe(false);
+  expect(ops(namedGraph)).toContain("binary:add");
 });
 
 it("evaluates getShIrradianceAt with the r187 band order", () => {
