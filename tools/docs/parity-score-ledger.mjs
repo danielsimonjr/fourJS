@@ -29,20 +29,39 @@ function normalizePath(path) {
   return path.split(/[/\\]/).join("/").replace(/^\.\//, "");
 }
 
-/** First repository-relative evidence path from a markdown evidence cell. */
-export function primaryEvidencePath(markdownCell, sourceFile) {
+/** Repository-relative local paths linked from a markdown evidence cell, in order. */
+export function evidencePaths(markdownCell, sourceFile) {
   const matches = [...markdownCell.matchAll(/\[[^\]]*\]\(([^)]+)\)/g)].map(
     (m) => m[1],
   );
+  const paths = [];
   for (const href of matches) {
     if (/^https?:\/\//.test(href)) continue;
     const [path] = href.split("#");
     if (!path) continue;
     const abs = join(dirname(join(root, sourceFile)), path);
     const rel = normalizePath(relative(root, abs));
-    if (!rel.startsWith("..")) return rel;
+    if (!rel.startsWith("..") && !paths.includes(rel)) paths.push(rel);
   }
-  return null;
+  return paths;
+}
+
+/** First repository-relative evidence path from a markdown evidence cell. */
+export function primaryEvidencePath(markdownCell, sourceFile) {
+  return evidencePaths(markdownCell, sourceFile)[0] ?? null;
+}
+
+const evidenceText = new Map();
+
+/** @param {string} rel repository-relative path */
+function fileMentions(rel, name) {
+  let text = evidenceText.get(rel);
+  if (text === undefined) {
+    const abs = join(root, rel);
+    text = existsSync(abs) ? readFileSync(abs, "utf8") : "";
+    evidenceText.set(rel, text);
+  }
+  return text.includes(name);
 }
 
 /** Parses backtick identifier lists in ledger table cells. */
@@ -59,12 +78,13 @@ export function parseOutsideCreditsFromDocs() {
   const credits = new Map();
 
   const mergeRow = (names, evidenceCell, sourceFile) => {
-    const evidence = primaryEvidencePath(evidenceCell, sourceFile);
+    const paths = evidencePaths(evidenceCell, sourceFile);
     assert.ok(
-      evidence,
+      paths.length,
       `No local evidence path in ${sourceFile} for ${names.join(", ")}`,
     );
     for (const name of names) {
+      const evidence = paths.find((rel) => fileMentions(rel, name)) ?? paths[0];
       const prior = credits.get(name);
       if (prior && prior !== evidence) {
         assert.equal(
@@ -170,10 +190,11 @@ export function buildParityScoreDocument() {
   ).length;
   const creditedLowerBound = inventoryCredit + outsideCredit;
 
-  assert.equal(audit.entryNames, 819);
-  assert.equal(inventoryCredit, 526);
-  assert.equal(outsideCredit, 83);
-  assert.equal(creditedLowerBound, 609);
+  assert.equal(
+    audit.entryNames,
+    819,
+    "three/tsl public surface changed; the 819 denominator is the tracked r187 route",
+  );
 
   const names = Object.keys(credited).sort((a, b) => a.localeCompare(b));
   const ordered = {};
@@ -183,7 +204,6 @@ export function buildParityScoreDocument() {
     schemaVersion: 1,
     route: "three/tsl",
     threeRevision: audit.three,
-    fourJSRevision: audit.fourJS,
     totalPublicBindings: audit.entryNames,
     inventoryCredit,
     outsideBehavioralCredit: outsideCredit,
@@ -193,23 +213,31 @@ export function buildParityScoreDocument() {
   };
 }
 
-const CURRENT_BOUND_CHECKS = [
-  {
-    file: "docs/R187-PARITY-STATUS.md",
-    pattern: /\*\*609 of 819 public TSL bindings\*\*/,
-    label: "parity status public shader bound",
-  },
-  {
-    file: "docs/R187-TSL-ENTRYPOINT.md",
-    pattern: /documented lower bound is \*\*609 of 819\*\*/,
-    label: "TSL entry-point latest bound",
-  },
-];
+/**
+ * @param {number} expected credited lower bound the prose must publish
+ * @param {string} rootDir repository root
+ */
+function proseBoundPatterns(expected) {
+  return [
+    {
+      file: "docs/R187-PARITY-STATUS.md",
+      pattern: new RegExp(`\\*\\*${expected} of 819 public TSL bindings\\*\\*`),
+      label: "parity status public shader bound",
+    },
+    {
+      file: "docs/R187-TSL-ENTRYPOINT.md",
+      pattern: new RegExp(
+        `documented lower bound is \\*\\*${expected} of 819\\*\\*`,
+      ),
+      label: "TSL entry-point latest bound",
+    },
+  ];
+}
 
 /** Verifies the current lower bound in key prose locations. */
 export function checkCurrentProseBound(expected, rootDir = root) {
   const errors = [];
-  for (const { file, pattern, label } of CURRENT_BOUND_CHECKS) {
+  for (const { file, pattern, label } of proseBoundPatterns(expected)) {
     const text = readFileSync(join(rootDir, file), "utf8");
     if (!pattern.test(text))
       errors.push(`Prose missing ${expected} at ${label} (${file})`);

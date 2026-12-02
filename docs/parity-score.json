@@ -2,7 +2,6 @@
   "schemaVersion": 1,
   "route": "three/tsl",
   "threeRevision": "0.187.0",
-  "fourJSRevision": "9aed4e3ce8cc11b1929b8025cd7c8d3c0da07326",
   "totalPublicBindings": 819,
   "inventoryCredit": 526,
   "outsideBehavioralCredit": 83,
@@ -693,11 +692,11 @@
       "source": "inventory"
     },
     "hashArray": {
-      "evidence": "packages/materials/tests/shader-node-utilities.test.mjs",
+      "evidence": "packages/diagnostics/tests/shader-checksum-reference.test.mjs",
       "source": "outside"
     },
     "hashString": {
-      "evidence": "packages/materials/tests/shader-node-utilities.test.mjs",
+      "evidence": "packages/diagnostics/tests/shader-checksum-reference.test.mjs",
       "source": "outside"
     },
     "highpModelNormalViewMatrix": {
