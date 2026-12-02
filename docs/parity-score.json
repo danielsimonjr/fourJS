@@ -4,8 +4,8 @@
   "threeRevision": "0.187.0",
   "totalPublicBindings": 819,
   "inventoryCredit": 526,
-  "outsideBehavioralCredit": 170,
-  "creditedLowerBound": 696,
+  "outsideBehavioralCredit": 178,
+  "creditedLowerBound": 704,
   "ledgerSources": [
     "docs/R187-PARITY-STATUS.md",
     "docs/R187-TSL-ENTRYPOINT.md"
@@ -311,6 +311,14 @@
       "evidence": "docs/R187-TSL-CORE.md",
       "source": "inventory"
     },
+    "bumpMap": {
+      "evidence": "docs/guides/shader-display-colors.md",
+      "source": "outside"
+    },
+    "BumpMapNode": {
+      "evidence": "docs/guides/shader-display-colors.md",
+      "source": "outside"
+    },
     "bvec2": {
       "evidence": "tests/browser/fixtures/shader-constructors-page.mjs",
       "source": "outside"
@@ -599,6 +607,10 @@
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
       "source": "inventory"
     },
+    "directionToFaceDirection": {
+      "evidence": "docs/guides/shader-display-colors.md",
+      "source": "outside"
+    },
     "directPointLight": {
       "evidence": "tests/browser/fixtures/point-decay-page.mjs",
       "source": "outside"
@@ -675,6 +687,10 @@
       "evidence": "tests/browser/fixtures/shader-height-fog-page.mjs",
       "source": "outside"
     },
+    "faceDirection": {
+      "evidence": "docs/guides/shader-display-colors.md",
+      "source": "outside"
+    },
     "faceforward": {
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
       "source": "inventory"
@@ -710,6 +726,10 @@
     "frameGroup": {
       "evidence": "docs/R187-TSL-CORE.md",
       "source": "inventory"
+    },
+    "FrontFacingNode": {
+      "evidence": "docs/guides/shader-display-colors.md",
+      "source": "outside"
     },
     "fwidth": {
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
@@ -1527,6 +1547,10 @@
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
       "source": "inventory"
     },
+    "negateOnBackSide": {
+      "evidence": "docs/guides/shader-display-colors.md",
+      "source": "outside"
+    },
     "neutralToneMapping": {
       "evidence": "tests/browser/fixtures/shader-tone-mapping-page.mjs",
       "source": "outside"
@@ -1606,6 +1630,14 @@
     "normalLocal": {
       "evidence": "docs/R187-TSL-ACCESSORS.md",
       "source": "inventory"
+    },
+    "normalMap": {
+      "evidence": "docs/guides/shader-display-colors.md",
+      "source": "outside"
+    },
+    "NormalMapNode": {
+      "evidence": "docs/guides/shader-display-colors.md",
+      "source": "outside"
     },
     "normalView": {
       "evidence": "docs/R187-TSL-ACCESSORS.md",

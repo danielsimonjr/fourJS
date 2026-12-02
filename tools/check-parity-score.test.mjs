@@ -70,7 +70,7 @@ test("baseline comparison allows strictly increased credit", () => {
   assert.deepEqual(errors, []);
 });
 
-test("committed ledger matches the merged #1374/#1375/#1378/#1390/#1396 figure", () => {
+test("committed ledger matches the merged #1374/#1375/#1377/#1378/#1390/#1396 figure", () => {
   const doc = JSON.parse(
     readFileSync(join(root, "docs/parity-score.json"), "utf8"),
   );
@@ -85,8 +85,8 @@ test("committed ledger matches the merged #1374/#1375/#1378/#1390/#1396 figure",
     doc.creditedLowerBound,
     doc.inventoryCredit + doc.outsideBehavioralCredit,
   );
-  assert.equal(doc.outsideBehavioralCredit, 170);
-  assert.equal(doc.creditedLowerBound, 696);
+  assert.equal(doc.outsideBehavioralCredit, 178);
+  assert.equal(doc.creditedLowerBound, 704);
   assert.equal(Object.keys(doc.credited).length, doc.creditedLowerBound);
   for (const [name, row] of Object.entries(doc.credited)) {
     assert.equal(typeof row.evidence, "string", name);
@@ -120,6 +120,33 @@ test("prose accepts a raised lower bound and rejects a lowered one", () => {
     writeProse(608);
     const lowered = checkCurrentProseBound(610, dir);
     assert.equal(lowered.length, 2);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a later correct sentence does not hide a stale opening bound", () => {
+  const dir = mkdtempSync(join(tmpdir(), "parity-score-stale-"));
+  try {
+    const docs = join(dir, "docs");
+    mkdirSync(docs, { recursive: true });
+    writeFileSync(
+      join(docs, "R187-PARITY-STATUS.md"),
+      "**687 of 819 public TSL bindings**\n",
+      "utf8",
+    );
+    writeFileSync(
+      join(docs, "R187-TSL-ENTRYPOINT.md"),
+      [
+        "The documented lower bound is **679 of 819** public bindings.",
+        "Later, the documented lower bound is **687 of 819**.",
+      ].join("\n"),
+      "utf8",
+    );
+    const errors = checkCurrentProseBound(687, dir);
+    assert.equal(errors.length, 1);
+    assert.match(errors[0], /679 != 687/);
+    assert.match(errors[0], /R187-TSL-ENTRYPOINT.md/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

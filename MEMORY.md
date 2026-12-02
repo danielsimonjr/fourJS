@@ -10,15 +10,32 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-02 — `checkCurrentProseBound` compares `docs/parity-score.json` to
+  the first `documented lower bound is **N of 819**` in
+  `docs/R187-TSL-ENTRYPOINT.md` and the first `**N of 819 public TSL bindings**`
+  in `docs/R187-PARITY-STATUS.md`. A later sentence with the current N does not
+  cover a stale opening line. Supersedes the same-day note that said the
+  opening sentence could lag.
+
+- 2026-12-02 — Open r187 parity packets are implemented from
+  `docs/plans/PARITY-BUILDER-GUIDE.md`. Each open packet in
+  `docs/plans/THREEJS-PARITY-PLAN.md` has a Steps list. `three/tsl` credit still
+  requires a three-way comparison.
+
+- 2026-12-02 — The documented `three/tsl` behavioral lower bound is **687 of 819** after #1377:
+  **526** inventory names plus **161** outside names. The eight bump, normal, and
+  front-facing names do not overlap the 153 outside names through #1375. Supersedes the
+  679-of-819 entry below.
+
 - 2026-12-02 — r187 `viewportOpaqueMipTexture(uv, level)` ignores `level`. It returns
   the module mipmap singleton's `TextureNode.sample(uv)`, and `sample` only
   accepts uv. The #1375 readback calls that export directly and compares the
   default LOD. Explicit level-one coverage is `viewportMipTexture` only.
 
-- 2026-12-02 — The documented `three/tsl` behavioral lower bound is **696 of 819** after #1375,
-  #1390 and #1391: **526** inventory names plus **170** outside names. #1391 adds seventeen
-  control-flow and authoring exports on top of #1375's eight viewport texture names. Supersedes
-  the 679-of-819 and 688-of-819 entries below.
+- 2026-12-02 — The documented `three/tsl` behavioral lower bound is **704 of 819** after #1375,
+  #1377, #1390 and #1391: **526** inventory names plus **178** outside names. #1391 adds
+  seventeen control-flow and authoring exports on top of #1377. Supersedes the 687-of-819 and
+  696-of-819 entries below.
 
 - 2026-12-02 — The documented `three/tsl` behavioral lower bound is **679 of 819** after #1375
   and #1390: **526** inventory names plus **153** outside names. Supersedes the 671-of-819 entry
@@ -5177,3 +5194,5 @@ magnitude-preserving direction transforms for ray picking.
 - 2026-12-02 — Parity sprint flights cap at four concurrent PRs. #1380b waits for #1380a (`lights.ts`). #1399 waits for #1398a (PMREM). #1385 waits for #1395. #1403b waits for #1403a. #1402 and #1408 wait for #1383. #1411 waits for #1410 (`packages/text`).
 
 - 2026-12-02 — #1390 owns `shader-constructors.ts` and `shader-constructors-page.mjs`; do not fold those 24 `nodes/tsl` constructor credits into `shader-mat2-page.ts` (#1378).
+
+- 2026-12-02 — #1377 credited eight display bindings via `shader-bump-normal-page.mjs`. TSL helpers: `shaderBumpMap`, `shaderNormalMap`, `shaderNegateOnBackSide`, `shaderDirectionToFaceDirection`. `frontFacing` stays on the clipping fixture only; `FrontFacingNode` is compared through `float(new FrontFacingNode())`. Extend `tools/docs/parity-score-ledger.mjs` comparison sections when adding a new named-comparison heading in `R187-TSL-ENTRYPOINT.md`.
