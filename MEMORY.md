@@ -16,14 +16,14 @@ readable; never delete the pointer itself.
   not `1-x` on both x and z. `shaderFlipNode` matches that walk. The plan's
   `"zyx"` CPU example was a swizzle and is not r187's formula.
 
-- 2026-12-02 — After merging #1429 (725 of 819, which already includes #1435) into
-  #1392b, the documented `three/tsl` behavioral lower bound is **726 of 819**:
-  **526** inventory names plus **200** outside names (192 through #1393 plus
-  eight structural classes). `StorageArrayElementNode` is compared on WebGPU
-  only; WebGL2 refuses the storage graph (§61 skips the draw) and r187's WebGL
-  fallback interpolates the attribute instead of indexing it, so the WebGL2
-  project asserts that refusal. Supersedes the 725-of-819, 718-of-819,
-  717-of-819 and 710-of-819 entries below.
+- 2026-12-02 — After merging #1429 (725 of 819) into #1392b, the documented
+  `three/tsl` behavioral lower bound is **726 of 819**: **526** inventory names
+  plus **200** outside names (199 through #1392a plus `StorageArrayElementNode`).
+  `StorageArrayElementNode` is compared on WebGPU only; WebGL2 refuses the
+  storage graph (§61 skips the draw) and r187's WebGL fallback interpolates the
+  attribute instead of indexing it, so the WebGL2 project asserts that refusal.
+  Supersedes the 725-of-819, 718-of-819, 717-of-819 and 710-of-819 entries below.
+
 
 - 2026-12-02 — After merging #1435 (`80596acbc`, **718 of 819**) into #1392a, the
   documented `three/tsl` behavioral lower bound is **725 of 819**: **526**

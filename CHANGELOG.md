@@ -8,20 +8,28 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
-### 2026-12-02 — Structural utility node class parity (#1392)
+### 2026-12-02 — Structural storage element node parity (#1392b)
+
+- Added `@fourjs/materials` `shaderStorageElementNode` and a WebGPU three-way
+  readback for r187 `StorageArrayElementNode` over a read-only storage buffer.
+  WebGL2 refuses the storage graph (§61 skips the draw); the fixture primes a
+  sentinel and asserts that refusal plus r187's non-storage WebGL fallback.
+  After merging #1429, the documented `three/tsl` behavioral lower bound is
+  **726 of 819** (526 inventory + 200 outside). Closes #1392.
+  [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1392b)
+
+### 2026-12-02 — Structural utility node class parity (#1392a)
 
 - Added `@fourjs/materials` `shader-structural` helpers — `shaderArrayElementNode`,
   `shaderConvertNode`, `shaderFlipNode`, `shaderJoinNode`, `shaderMemberNode`,
-  `shaderSetNode`, `shaderSplitNode` and `shaderStorageElementNode` — and
-  dual-backend browser comparisons for the eight r187 `nodes/utils` structural
-  classes. The seven CPU-side classes each have an individual fragment readback
-  against the pinned r187 constructor and an independent CPU color.
-  `shaderFlipNode` walks xyzw in r187 `FlipNode.generate` order, so `"zx"`
-  flips only z. `StorageArrayElementNode` compares pixels on WebGPU, and the
-  WebGL2 project asserts the graph refusal (§61) plus r187's non-storage
-  fallback. After merging #1435 through #1429, the documented `three/tsl`
-  behavioral lower bound is **726 of 819** (526 inventory + 200 outside).
-  [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1392)
+  `shaderSetNode` and `shaderSplitNode` — and dual-backend browser comparisons
+  for the seven CPU-comparable r187 `nodes/utils` structural classes. Each has
+  an individual fragment readback against the pinned r187 constructor and an
+  independent CPU color. `shaderFlipNode` walks xyzw in r187 `FlipNode.generate`
+  order, so `"zx"` flips only z. The WebGPU `StorageArrayElementNode` readback
+  and the issue close follow with #1392b. After merging #1435, the documented
+  `three/tsl` behavioral lower bound is **725 of 819** (526 inventory + 199
+  outside). [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1392a)
 
 ### 2026-12-02 — TSL loop, event, debug, sampling and rotation parity (#1393)
 

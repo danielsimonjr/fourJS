@@ -2,7 +2,7 @@
  * TSL `nodes/utils` structural node classes (r187; three@0.187.0).
  * Mirrors {@link https://github.com/mrdoob/three.js/blob/r187/src/nodes/utils/}
  * `ArrayElementNode`, `ConvertNode`, `FlipNode`, `JoinNode`, `MemberNode`,
- * `SetNode`, and `SplitNode`. The storage element class ships with #1392b.
+ * `SetNode`, `SplitNode`, and `StorageArrayElementNode`.
  */
 import {
   ShaderExpression,
