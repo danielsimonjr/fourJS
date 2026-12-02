@@ -8,6 +8,19 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-02 — Parity score opening sentence
+
+- The TSL entry-point overview now states **687 of 819**. The parity-score
+  check compares the JSON to the first lower-bound sentence in that file and
+  in the parity status, so a later revision note cannot hide a stale opening
+  line.
+
+### 2026-12-02 — Parity builder's guide
+
+- Added `docs/plans/PARITY-BUILDER-GUIDE.md` and a Steps list on each open
+  packet in `docs/plans/THREEJS-PARITY-PLAN.md` so later parity PRs can copy
+  the merged r187 comparison shape. No runtime code changes.
+
 ### 2026-12-02 — Bump, normal and front-facing TSL parity (#1377)
 
 - Added bump, normal, and front-facing graph helpers and dual-backend comparisons for

@@ -125,6 +125,33 @@ test("prose accepts a raised lower bound and rejects a lowered one", () => {
   }
 });
 
+test("a later correct sentence does not hide a stale opening bound", () => {
+  const dir = mkdtempSync(join(tmpdir(), "parity-score-stale-"));
+  try {
+    const docs = join(dir, "docs");
+    mkdirSync(docs, { recursive: true });
+    writeFileSync(
+      join(docs, "R187-PARITY-STATUS.md"),
+      "**687 of 819 public TSL bindings**\n",
+      "utf8",
+    );
+    writeFileSync(
+      join(docs, "R187-TSL-ENTRYPOINT.md"),
+      [
+        "The documented lower bound is **679 of 819** public bindings.",
+        "Later, the documented lower bound is **687 of 819**.",
+      ].join("\n"),
+      "utf8",
+    );
+    const errors = checkCurrentProseBound(687, dir);
+    assert.equal(errors.length, 1);
+    assert.match(errors[0], /679 != 687/);
+    assert.match(errors[0], /R187-TSL-ENTRYPOINT.md/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("CLI exits non-zero when a baseline name is missing and zero when credit rises", () => {
   const committed = JSON.parse(
     readFileSync(join(root, "docs/parity-score.json"), "utf8"),
