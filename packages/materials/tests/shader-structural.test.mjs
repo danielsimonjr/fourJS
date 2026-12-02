@@ -13,6 +13,7 @@ import {
 import {
   NodeMaterialBuilder,
   ShaderGraphBuilder,
+  ShaderStorageBuffer,
   ShaderStructType,
   shaderArrayElementNode,
   shaderConvertNode,
@@ -22,6 +23,7 @@ import {
   shaderMemberNode,
   shaderSetNode,
   shaderSplitNode,
+  shaderStorageElementNode,
   shaderVec2,
   shaderVec3,
   shaderVec4,
@@ -167,6 +169,16 @@ it("types and validates the structural graph helpers", () => {
   expect(() => shaderSetNode(b, b.mat2(1), "x", shaderFloat(b, 1))).toThrow(
     /scalar or vector/,
   );
+
+  const words = new ShaderStorageBuffer("float", 2);
+  words.data.set([0.2, 0.5]);
+  const storage = shaderStorageElementNode(surface, "words", "float", 2, 1);
+  expect(surface.typeOf(storage)).toBe("float");
+  surface.output.color = surface.vec4(storage, 0, 0, 1);
+  expect(() => surface.graph()).not.toThrow();
+  expect(() =>
+    shaderStorageElementNode(surface, "words", "mat3", 2, 1),
+  ).toThrow(/numeric scalar or vector/);
 
   const composed = screenBuilder();
   composed.output.color = composed.vec4(
