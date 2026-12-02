@@ -15,10 +15,11 @@ specification; until then, entries are grouped by date under **Unreleased**.
   `shaderSetNode`, `shaderSplitNode` and `shaderStorageElementNode` — and
   dual-backend browser comparisons for the eight r187 `nodes/utils` structural
   classes. The seven CPU-side classes each have an individual fragment readback
-  against the pinned r187 constructor and an independent CPU color;
-  `StorageArrayElementNode` compares pixels on WebGPU, and the WebGL2 project
-  asserts the graph refusal (§61) plus r187's non-storage fallback. The
-  documented `three/tsl` behavioral lower bound is **718 of 819**
+  against the pinned r187 constructor and an independent CPU color.
+  `shaderFlipNode` walks xyzw in r187 `FlipNode.generate` order, so `"zx"`
+  flips only z. `StorageArrayElementNode` compares pixels on WebGPU, and the
+  WebGL2 project asserts the graph refusal (§61) plus r187's non-storage
+  fallback. The documented `three/tsl` behavioral lower bound is **718 of 819**
   (526 inventory + 192 outside) after #1391.
   [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1392)
 

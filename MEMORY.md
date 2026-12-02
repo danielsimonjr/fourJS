@@ -10,13 +10,19 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-02 — r187 `FlipNode.generate` walks xyzw and advances through the
+  requested `components` string only when the next letter matches that lane.
+  `FlipNode(vec3(0.2, 0.4, 0.6), "zx")` is `(0.2, 0.4, 0.4)`, not a swizzle and
+  not `1-x` on both x and z. `shaderFlipNode` matches that walk. The plan's
+  `"zyx"` CPU example was a swizzle and is not r187's formula.
+
 - 2026-12-02 — The documented `three/tsl` behavioral lower bound is **718 of 819** after #1392
   (structural utility node classes): **526** inventory names plus **192** outside names. The
   eight structural classes do not overlap the 184 outside names through #1391.
   `StorageArrayElementNode` is compared on WebGPU only; WebGL2 refuses the storage graph
   (§61 skips the draw) and r187's WebGL fallback interpolates the attribute instead of
-  indexing it, so the WebGL2 project asserts that refusal. Supersedes the 710-of-819 and
-  693-of-819 entries below.
+  indexing it, so the WebGL2 project asserts that refusal. Supersedes the 717-of-819,
+  710-of-819 and 693-of-819 entries below.
 
 - 2026-12-02 — The documented `three/tsl` behavioral lower bound is **710 of 819** after #1379
   and #1391: **526** inventory names plus **184** outside names. The seventeen
