@@ -8,6 +8,24 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-02 — TSL planar reflector parity (#1394b)
+
+- Added `@fourjs/render` `ShaderReflector` and `shaderReflectorSample`
+  (`shader-reflector.ts`): r187 `ReflectorNode`'s planar reflection as a
+  host-driven capture — the scene rendered from the camera mirrored through
+  the target node's plane (local +Z normal, oblique near clipping) into a
+  half-float target sized like r187's internal target, with `resolutionScale`,
+  `bounces` reentrancy semantics and the projected sampling matrix the mirror
+  material reads through `shaderReflectorSample`.
+- Both GPU backends compare a mirror-on-ground scene against pinned
+  `three@0.187.0`: the texel whose reflected ray crosses the red sphere and
+  one directly visible ground texel match r187 and the geometry-derived CPU
+  colors within three half-float ulps; the oracle derives both texels from the
+  scene alone. The documented `three/tsl` behavioral lower bound is
+  **758 of 819** (526 inventory + 232 outside); `ReflectorNode` completes
+  #1394.
+  [Reflector fixture](tests/browser/fixtures/shader-reflector-page.mjs)
+
 ### 2026-12-02 — TSL clock and RTT parity (#1394a)
 
 - Added `@fourjs/materials` `shaderDeltaTime`, `shaderFrameId`, `ShaderFrameClock`

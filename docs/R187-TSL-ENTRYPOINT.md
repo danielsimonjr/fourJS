@@ -1,6 +1,6 @@
 # Three.js r187 public TSL inventory
 
-The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **757 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
+The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **758 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
 
 | Existing inventory                                             | All names | Names on `three/tsl` |
 | -------------------------------------------------------------- | --------: | -------------------: |
@@ -281,6 +281,38 @@ fixed padding — so every row is off the clear color on both engines.
 | Group                         | Newly counted bindings            | Evidence                                                                                                                                           |
 | ----------------------------- | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | #1394a TSL clocks and RTT (3) | `deltaTime`, `frameId`, `RTTNode` | [Time and RTT fixture](../tests/browser/fixtures/shader-time-rtt-page.mjs) · [Package checks](../packages/materials/tests/shader-time-rtt.test.ts) |
+
+## Named comparisons through #1394b
+
+The one `nodes/utils` name left from #1394, the `ReflectorNode` class, was
+uncredited. It does not overlap the 231 outside names through #1394a, so
+outside-inventory credit is **232** and the documented lower bound is **758 of
+819** (526 inventory + 232 outside). The `reflector` factory and
+`convertToTexture` keep their inventory credit and are not counted again. Both
+engines render the same mirror-on-ground scene on WebGL2 and WebGPU: fourJS
+through the new `ShaderReflector` (`packages/render/src/shader-reflector.ts`)
+capturing the scene from the mirrored virtual camera into an `rgba16float`
+target and sampling it with the mirror's projected local position, r187
+through `new ReflectorNode({ target, bounces: false })` on a
+`MeshBasicNodeMaterial`, with the target `Object3D` added as a child of the
+mirror mesh so the reflector plane faces world +Y. Two named texels — the one
+whose reflected ray crosses the red sphere, and one ground texel behind the
+mirror — are read from both engines' half-float targets and compared per
+channel within three half-float ulps against each other and against the
+geometry-derived colors from `tests/browser/fixtures/shader-reflector-expected.mjs`.
+That oracle derives the texels from the scene alone and refuses to name a
+texel that is not at least two output texels from every quad edge, one and a
+half capture texels from the sphere's silhouette, or two output texels of
+sightline clearance from the direct sphere image — so an empty scene or a
+sphere beside the mirror cannot satisfy the rows. r187's
+`readRenderTargetPixelsAsync` returns rows top-down on its WebGPU backend and
+bottom-up (GL order) on its WebGL backend, while fourJS `readPixels` is
+bottom-up on both (§61), so the probe indexes each engine's rows with its own
+order and compares the same image row.
+
+| Group                    | Newly counted bindings | Evidence                                                                                                                                                                                                               |
+| ------------------------ | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| #1394b TSL reflector (1) | `ReflectorNode`        | [Reflector fixture](../tests/browser/fixtures/shader-reflector-page.mjs) · [CPU oracle](../tests/browser/fixtures/shader-reflector-expected.mjs) · [Package checks](../packages/render/tests/shader-reflector.test.ts) |
 
 ## Reproduce
 

@@ -886,3 +886,13 @@ export {
   type PassNodeScope,
   type ToonOutlinePassOptions,
 } from "./pass-node.js";
+
+export {
+  SHADER_REFLECTOR_FLIP,
+  SHADER_REFLECTOR_PROJECTION,
+  ShaderReflector,
+  shaderReflectorSample,
+  type ShaderReflectorOptions,
+  type ShaderReflectorOutput,
+  type ShaderReflectorRenderer,
+} from "./shader-reflector.js";
