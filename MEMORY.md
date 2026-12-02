@@ -16,6 +16,13 @@ readable; never delete the pointer itself.
   not `1-x` on both x and z. `shaderFlipNode` matches that walk. The plan's
   `"zyx"` CPU example was a swizzle and is not r187's formula.
 
+- 2026-12-02 — After merging #1435 (`80596acbc`, **718 of 819**) into #1392a, the
+  documented `three/tsl` behavioral lower bound is **725 of 819**: **526**
+  inventory names plus **199** outside names (192 through #1393 plus seven
+  structural classes). The seven names do not overlap the eight loop and
+  utility names. `StorageArrayElementNode` still lands with #1392b. Supersedes
+  the 717-of-819 and 710-of-819 entries below.
+
 - 2026-12-02 — The documented `three/tsl` behavioral lower bound is **717 of 819** after
   #1392a (seven structural utility node classes): **526** inventory names plus **191**
   outside names. The seven structural classes do not overlap the 184 outside names through
@@ -5228,3 +5235,5 @@ magnitude-preserving direction transforms for ray picking.
 - 2026-12-02 — #1390 owns `shader-constructors.ts` and `shader-constructors-page.mjs`; do not fold those 24 `nodes/tsl` constructor credits into `shader-mat2-page.ts` (#1378).
 
 - 2026-12-02 — #1377 credited eight display bindings via `shader-bump-normal-page.mjs`. TSL helpers: `shaderBumpMap`, `shaderNormalMap`, `shaderNegateOnBackSide`, `shaderDirectionToFaceDirection`. `frontFacing` stays on the clipping fixture only; `FrontFacingNode` is compared through `float(new FrontFacingNode())`. Extend `tools/docs/parity-score-ledger.mjs` comparison sections when adding a new named-comparison heading in `R187-TSL-ENTRYPOINT.md`.
+
+- 2026-12-02 — #1393 credited eight `nodes/utils` names: seven GPU rows in `shader-loop-utils-page.mjs` (`LoopNode`, `FunctionOverloadingNode`, `DebugNode`, `SampleNode`, `RotateNode`, `MaxMipLevelNode`, `matcapUV`) and a host-only package comparison for `EventNode`. `EventNode` credit is the constructor update-phase mapping only; r187 `EventNode.setup()` pipeline-callback registration is not compared. `LoopNode` is a bounded `shaderLoopNode` fold — unbounded `while` loops stay out of the offline transpiler. `matcapUV` lives beside `createMatcapMaterial` in `matcap-material.ts` (`shaderMatcapUv`); r187 uses `vec3(0, 0, 1)` as an orthographic camera's view direction.

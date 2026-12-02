@@ -1,6 +1,6 @@
 # Three.js r187 public TSL inventory
 
-The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **717 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
+The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **725 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
 
 | Existing inventory                                             | All names | Names on `three/tsl` |
 | -------------------------------------------------------------- | --------: | -------------------: |
@@ -157,11 +157,34 @@ The seventeen `nodes/tsl` control-flow and node-authoring names below were uncre
 
 ## Named comparisons through #1392a
 
-The seven CPU-comparable `nodes/utils` structural class bindings below were uncredited. They do not overlap the 184 outside names through #1391, so they raise outside-inventory credit to **191** and the documented lower bound to **717 of 819** (526 inventory + 191 outside). Each has an individual fragment readback on WebGL2 and WebGPU against the pinned three.js 0.187.0 class constructor and an independent CPU color; each row is nonzero and off the clear color on both sides. The remaining family member, `StorageArrayElementNode`, is a WebGPU storage readback and lands with #1392b, which closes #1392.
+The seven CPU-comparable `nodes/utils` structural class bindings below were uncredited. They do not overlap the 192 outside names through #1393, so they raise outside-inventory credit to **199** and the documented lower bound to **725 of 819** (526 inventory + 199 outside). Each has an individual fragment readback on WebGL2 and WebGPU against the pinned three.js 0.187.0 class constructor and an independent CPU color; each row is nonzero and off the clear color on both sides. The remaining family member, `StorageArrayElementNode`, is a WebGPU storage readback and lands with #1392b, which closes #1392.
 
 | Group                                  | Newly counted bindings                                                                          | Evidence                                                                                                                                                         |
 | -------------------------------------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | #1392a TSL structural node classes (7) | `ArrayElementNode`, `ConvertNode`, `FlipNode`, `JoinNode`, `MemberNode`, `SetNode`, `SplitNode` | [Structural fixture](../tests/browser/fixtures/shader-structural-page.mjs) · [Structural package checks](../packages/materials/tests/shader-structural.test.mjs) |
+
+## Named comparisons through #1393
+
+The eight `nodes/utils` loop, overloading, event, debug, sampling, rotation and
+matcap names below were uncredited. They do not overlap the 184 outside names
+through #1391, so outside-inventory credit is **192** and the documented lower
+bound is **718 of 819** (526 inventory + 192 outside). Each of the seven GPU rows
+is a full RGBA readback on WebGL2 and WebGPU against pinned three.js `0.187.0`
+plus an independent CPU value from
+`tests/browser/fixtures/shader-loop-utils-expected.mjs`. Every row varies across
+the viewport and stays off the clear color on both fourJS and r187. `LoopNode` is
+bounded: the fixture uses the native `shaderLoopNode` fold, and unbounded `while`
+loops remain out of the offline transpiler. `FunctionOverloadingNode` is compared
+through the native `ShaderFunction.overload` set. `EventNode` is host-only (it
+has no GPU output). Credit covers the constructor's update-phase mapping
+(`updateType` / `updateBeforeType` / `updateAfterType`) for every event type,
+including that `beforeRenderPipeline` and `afterRenderPipeline` leave those
+phases `none`. r187 `EventNode.setup` pipeline-callback registration
+(`onBeforePipelineCallbacks` / `onAfterPipelineCallbacks`) is not compared.
+
+| Group                                             | Newly counted bindings                                                                                                     | Evidence                                                                                                                                                    |
+| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| #1393 TSL loop and utility nodes (7 GPU + 1 host) | `LoopNode`, `FunctionOverloadingNode`, `DebugNode`, `SampleNode`, `RotateNode`, `MaxMipLevelNode`, `matcapUV`, `EventNode` | [Loop and utility fixture](../tests/browser/fixtures/shader-loop-utils-page.mjs) · [Package checks](../packages/materials/tests/shader-loop-utils.test.mjs) |
 
 ## Reproduce
 

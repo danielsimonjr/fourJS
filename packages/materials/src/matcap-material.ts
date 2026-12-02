@@ -40,6 +40,23 @@ export interface MatcapMaterialOptions
   map?: MaterialTexture;
 }
 
+/**
+ * r187 `matcapUV`: projects a view-space normal onto the captured sphere.
+ * `direction` is the unit view direction and `normal` the view-space surface
+ * normal, exactly as in `nodes/utils/MatcapUV.js`.
+ */
+export function shaderMatcapUv(
+  b: NodeMaterialBuilder,
+  direction: ShaderExpression,
+  normal: ShaderExpression,
+): ShaderExpression {
+  const x = b
+    .vec3(direction.swizzle("z"), 0, direction.swizzle("x").negate())
+    .normalize();
+  const y = direction.cross(x);
+  return b.vec2(x.dot(normal), y.dot(normal)).multiply(0.495).add(0.5);
+}
+
 /** Projects an authored camera-space normal using r187's orthographic or perspective view ray. */
 function viewNormalMatcapUv(
   b: NodeMaterialBuilder,
@@ -56,11 +73,7 @@ function viewNormalMatcapUv(
       b.constant(1e-12).step(w2),
     )
     .normalize();
-  const x = b
-    .vec3(direction.swizzle("z"), 0, direction.swizzle("x").negate())
-    .normalize();
-  const y = direction.cross(x);
-  return b.vec2(x.dot(normal), y.dot(normal)).multiply(0.495).add(0.5);
+  return shaderMatcapUv(b, direction, normal);
 }
 
 /**
