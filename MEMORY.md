@@ -10,6 +10,12 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-02 — r187 `FlipNode.generate` walks xyzw and advances through the
+  requested `components` string only when the next letter matches that lane.
+  `FlipNode(vec3(0.2, 0.4, 0.6), "zx")` is `(0.2, 0.4, 0.4)`, not a swizzle and
+  not `1-x` on both x and z. `shaderFlipNode` matches that walk. The plan's
+  `"zyx"` CPU example was a swizzle and is not r187's formula.
+
 - 2026-12-02 — The documented `three/tsl` behavioral lower bound is **717 of 819** after
   #1392a (seven structural utility node classes): **526** inventory names plus **191**
   outside names. The seven structural classes do not overlap the 184 outside names through

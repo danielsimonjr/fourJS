@@ -86,9 +86,9 @@ const caseRows = [
   },
   {
     name: "FlipNode",
-    expected: [0.8, 0.4, 0.4, 1],
-    native: (b) => b.vec4(shaderFlipNode(b, b.vec3(0.2, 0.4, 0.6), "xz"), 1),
-    reference: () => vec4(new FlipNode(vec3(0.2, 0.4, 0.6), "xz"), 1),
+    expected: [0.2, 0.4, 0.4, 1],
+    native: (b) => b.vec4(shaderFlipNode(b, b.vec3(0.2, 0.4, 0.6), "zx"), 1),
+    reference: () => vec4(new FlipNode(vec3(0.2, 0.4, 0.6), "zx"), 1),
   },
   {
     name: "JoinNode",

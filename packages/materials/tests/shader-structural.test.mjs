@@ -67,6 +67,10 @@ it("types and validates the structural graph helpers", () => {
   expect(b.typeOf(shaderFlipNode(b, shaderVec3(b, 0.2, 0.4, 0.6), "xz"))).toBe(
     "vec3",
   );
+  // `"zx"` is not a set: r187 only flips z, the next matching xyzw letter.
+  expect(b.typeOf(shaderFlipNode(b, shaderVec3(b, 0.2, 0.4, 0.6), "zx"))).toBe(
+    "vec3",
+  );
   expect(b.typeOf(shaderFlipNode(b, shaderFloat(b, 0.25), "x"))).toBe("float");
   expect(b.typeOf(shaderFlipNode(b, shaderVec2(b, 0.25, 0.75), "y"))).toBe(
     "vec2",

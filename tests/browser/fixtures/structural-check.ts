@@ -43,6 +43,11 @@ export function registerStructuralTest(): void {
     ];
     expect(rows.map((row) => row.name)).toEqual(names);
     for (const row of rows) {
+      const nativeRgb = row.actual[0] + row.actual[1] + row.actual[2];
+      const referenceRgb =
+        row.reference[0] + row.reference[1] + row.reference[2];
+      expect(nativeRgb, JSON.stringify(row)).toBeGreaterThan(0);
+      expect(referenceRgb, JSON.stringify(row)).toBeGreaterThan(0);
       expect(row.max, JSON.stringify(row)).toBeLessThan(0.002);
       expect(row.cpu, JSON.stringify(row)).toBeLessThan(0.002);
     }

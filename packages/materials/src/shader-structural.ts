@@ -70,9 +70,16 @@ export function shaderFlipNode(
     Array.from(components).some((lane) => !VECTOR_LANES.includes(lane))
   )
     throw new RangeError("shaderFlipNode components must name xyzw lanes.");
+  // r187 FlipNode.generate walks xyzw and advances through `components` only
+  // when the next requested letter matches that lane, so `"zx"` flips z only.
+  let componentIndex = 0;
   const lanes = Array.from({ length: width }, (_, i) => {
     const lane = width === 1 ? node : node.swizzle(VECTOR_LANES[i]);
-    return components.includes(VECTOR_LANES[i]) ? lane.oneMinus() : lane;
+    if (VECTOR_LANES[i] === components[componentIndex]) {
+      componentIndex += 1;
+      return lane.oneMinus();
+    }
+    return lane;
   });
   switch (width) {
     case 1:
