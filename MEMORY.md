@@ -10,6 +10,11 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-02 — The documented `three/tsl` behavioral lower bound is **679 of 819** after #1375
+  and #1390: **526** inventory names plus **153** outside names. #1375 adds eight viewport
+  texture bindings without overlapping #1374 depth conversions. Supersedes the 671-of-819 entry
+  below.
+
 - 2026-12-02 — The documented `three/tsl` behavioral lower bound is **671 of 819** after #1390
   (constructors and conversions): **526** inventory names plus **145** outside names. The 24
   new names do not overlap the 121 credited through #1374, #1378 and #1396. Integer lanes in

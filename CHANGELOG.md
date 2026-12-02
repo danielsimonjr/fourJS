@@ -8,6 +8,11 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-02 — Viewport texture TSL parity (#1375)
+
+- Added `@fourjs/materials` viewport texture sampling helpers and an 8×8 dual-backend
+  fixture comparing all eight r187 viewport texture constructors. [Guide](docs/guides/shader-display-colors.md#viewport-texture-sampling) · [Fixture](tests/browser/fixtures/shader-viewport-textures-page.mjs)
+
 ### 2026-12-02 — TSL constructor parity (#1390)
 
 - Added `@fourjs/materials` `shader-constructors` helpers and a dual-backend browser

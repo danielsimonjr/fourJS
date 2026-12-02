@@ -36,6 +36,19 @@ The comparison writes one scalar per case to an RGBA16F target on WebGL2 and Web
 | `ViewportDepthNode`, `depth`, `linearDepth`                    | `shaderViewportDepth`                                                      | Perspective view Z, plus orthographic `depth`, on forward and reversed depth.           |
 | `viewportLinearDepth`                                          | `shaderViewportLinearDepth`                                                | A known perspective depth converted to linear orthographic depth, forward and reversed. |
 
+## Viewport texture sampling
+
+Use `shaderScreenUv` for normalized destination coordinates and the `shaderViewportTexture` family to sample copied viewport color and depth attachments in screen graphs. Pair color names with `viewportColor` or `viewportShared` pass bindings and enable `sourceDepth: true` when calling `shaderViewportDepthTexture`. Mip variants select an explicit level on a linear mipmapped attachment.
+
+The fixture warms r187 nodes with a known gradient framebuffer, then compares full RGBA8 readbacks from an 8×8 effect pass on WebGL2 and WebGPU. [Viewport texture fixture](../../tests/browser/fixtures/shader-viewport-textures-page.mjs) · [WebGL2 and WebGPU specs](../../tests/browser/fixtures/viewport-textures-check.ts)
+
+| r187 export | fourJS operation | Comparison |
+| ----------- | ---------------- | ---------- |
+| `viewportTexture`, `ViewportTextureNode` | `shaderViewportTexture` | Default and explicit `screenUV` sampling of a viewport color copy. |
+| `viewportSharedTexture`, `ViewportSharedTextureNode` | `shaderViewportSharedTexture` | Shared color sampler binding with default and explicit UVs. |
+| `viewportMipTexture`, `viewportOpaqueMipTexture` | `shaderViewportMipTexture`, `shaderViewportOpaqueMipTexture` | Level-one samples from a mipmapped viewport color copy. |
+| `viewportDepthTexture`, `ViewportDepthTextureNode` | `shaderViewportDepthTexture` | Depth attachment sampling with `sourceDepth` enabled on the pass. |
+
 ## Working-space luminance
 
 Use `shaderWorkingLuminanceCoefficients(builder, management)` to capture the current linear RGB space's three luminance weights. Pass the resulting vector to `shaderLuminance(rgb, weights)` to calculate relative luminance. Both helpers default to linear sRGB when called without a context or weights. Building a new graph after changing the context picks up the new weights.
@@ -60,7 +73,7 @@ The Chromium fixture renders seven signed, dark, neutral and HDR swatches per pa
 
 ## Scope within the display family
 
-The r187 `three/tsl` entry point exposes **77 names from 18 display files**. At commit `441c3125`, the named-import scan found 30 of them in tests. The rows below distinguish the values those tests actually compare. The sections above cover eight color and alpha names, two luminance names, eleven blend and grading names, nine tone-mapping names and thirteen viewport depth conversions. The inventory's JSON output lists every export by file. [Entry-point inventory and reproduction](../R187-TSL-ENTRYPOINT.md)
+The r187 `three/tsl` entry point exposes **77 names from 18 display files**. At commit `441c3125`, the named-import scan found 30 of them in tests. The rows below distinguish the values those tests actually compare. The sections above cover eight color and alpha names, two luminance names, eleven blend and grading names, nine tone-mapping names, thirteen viewport depth conversions and eight viewport texture samples. The inventory's JSON output lists every export by file. [Entry-point inventory and reproduction](../R187-TSL-ENTRYPOINT.md)
 
 | Upstream display files                                                   | Export count | Observed scope                                                                                                                                                                                                                                                                                                                             |
 | ------------------------------------------------------------------------ | -----------: | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -74,7 +87,7 @@ The r187 `three/tsl` entry point exposes **77 names from 18 display files**. At 
 | PassNode, ToonOutlinePassNode                                            |            6 | No direct comparison of these pass constructors or factories was identified.                                                                                                                                                                                                                                                               |
 | ToneMappingFunctions, ToneMappingNode                                    |            9 | All nine have the individual graph comparisons above. The stock renderer output pass has a separate [HDR comparison](../../tests/browser/fixtures/hdr-output-page.ts).                                                                                                                                                                     |
 | ViewportDepthNode                                                        |           13 | Thirteen depth conversions and scopes have scalar readbacks on both backends (#1374). [Viewport depth fixture](../../tests/browser/fixtures/shader-viewport-depth-page.mjs)                                                                                                                                                                |
-| ViewportDepthTextureNode, ViewportSharedTextureNode, ViewportTextureNode |            8 | Remaining viewport texture constructors have separate fixtures. This audit found no individual comparison of these exported display operations.                                                                                                                                                                                            |
+| ViewportDepthTextureNode, ViewportSharedTextureNode, ViewportTextureNode |            8 | All eight viewport texture constructors and factories have dual-backend readbacks (#1375). [Viewport texture sampling](#viewport-texture-sampling) · [Viewport texture fixture](../../tests/browser/fixtures/shader-viewport-textures-page.mjs)                                                                                            |
 
 ## Blend modes and color adjustment
 
