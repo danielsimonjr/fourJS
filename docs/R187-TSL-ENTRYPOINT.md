@@ -242,9 +242,10 @@ source and equivalent include lists, asserts the r187 node is a `CodeNode`
 whose language is `js` and whose code and include sources match, and evaluates
 the source on the CPU at `0.5` against the independent value `0.75`, exactly.
 A second row evaluates a call into a named js include the same way. `js` does
-not overlap the 225 outside names through #1395a, so outside-inventory credit
-is **226** and the documented lower bound is **752 of 819** (526 inventory +
-226 outside).
+not overlap the seven names through #1395a. After merged main at **760 of 819**
+(234 outside through #1380a), this packet raises outside-inventory credit from
+**234** to **235** and the documented lower bound to **761 of 819** (526
+inventory + 235 outside).
 
 | Group                     | Newly counted bindings | Evidence                                                                        |
 | ------------------------- | ---------------------- | ------------------------------------------------------------------------------- |
