@@ -19,9 +19,22 @@ specification; until then, entries are grouped by date under **Unreleased**.
   `shaderFlipNode` walks xyzw in r187 `FlipNode.generate` order, so `"zx"`
   flips only z. `StorageArrayElementNode` compares pixels on WebGPU, and the
   WebGL2 project asserts the graph refusal (§61) plus r187's non-storage
-  fallback. The documented `three/tsl` behavioral lower bound is **718 of 819**
-  (526 inventory + 192 outside) after #1391.
+  fallback. After merging #1435 through #1429, the documented `three/tsl`
+  behavioral lower bound is **726 of 819** (526 inventory + 200 outside).
   [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1392)
+
+### 2026-12-02 — TSL loop, event, debug, sampling and rotation parity (#1393)
+
+- Added `@fourjs/materials` `shader-loop-utils` helpers for `LoopNode`,
+  `FunctionOverloadingNode`, `EventNode`, `DebugNode`, `SampleNode`,
+  `RotateNode` and `MaxMipLevelNode`, plus `shaderMatcapUv` beside
+  `createMatcapMaterial`. Seven GPU names are compared on WebGL2 and WebGPU
+  against pinned three.js `0.187.0` with independent CPU values; `EventNode` is
+  a host-only update-phase comparison (r187 `setup()` pipeline registration is
+  not compared) because it has no fragment output. `LoopNode` is
+  bounded — unbounded loops stay out of the offline transpiler. The documented
+  `three/tsl` behavioral lower bound is **718 of 819** (526 inventory + 192
+  outside). [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1393)
 
 ### 2026-12-02 — TSL control flow and node authoring parity (#1391)
 

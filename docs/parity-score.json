@@ -4,8 +4,8 @@
   "threeRevision": "0.187.0",
   "totalPublicBindings": 819,
   "inventoryCredit": 526,
-  "outsideBehavioralCredit": 192,
-  "creditedLowerBound": 718,
+  "outsideBehavioralCredit": 200,
+  "creditedLowerBound": 726,
   "ledgerSources": [
     "docs/R187-PARITY-STATUS.md",
     "docs/R187-TSL-ENTRYPOINT.md"
@@ -551,6 +551,10 @@
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
       "source": "inventory"
     },
+    "DebugNode": {
+      "evidence": "tests/browser/fixtures/shader-loop-utils-page.mjs",
+      "source": "outside"
+    },
     "decrement": {
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
       "source": "inventory"
@@ -683,6 +687,10 @@
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
       "source": "inventory"
     },
+    "EventNode": {
+      "evidence": "packages/materials/tests/shader-loop-utils.test.mjs",
+      "source": "outside"
+    },
     "exp": {
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
       "source": "inventory"
@@ -741,6 +749,10 @@
     },
     "FrontFacingNode": {
       "evidence": "docs/guides/shader-display-colors.md",
+      "source": "outside"
+    },
+    "FunctionOverloadingNode": {
+      "evidence": "tests/browser/fixtures/shader-loop-utils-page.mjs",
       "source": "outside"
     },
     "fwidth": {
@@ -1059,6 +1071,10 @@
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
       "source": "inventory"
     },
+    "LoopNode": {
+      "evidence": "tests/browser/fixtures/shader-loop-utils-page.mjs",
+      "source": "outside"
+    },
     "luminance": {
       "evidence": "docs/guides/shader-display-colors.md",
       "source": "outside"
@@ -1073,6 +1089,10 @@
     },
     "mat4": {
       "evidence": "tests/browser/fixtures/shader-constructors-page.mjs",
+      "source": "outside"
+    },
+    "matcapUV": {
+      "evidence": "tests/browser/fixtures/shader-loop-utils-page.mjs",
       "source": "outside"
     },
     "materialAlphaTest": {
@@ -1270,6 +1290,10 @@
     "maxMipLevel": {
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
       "source": "inventory"
+    },
+    "MaxMipLevelNode": {
+      "evidence": "tests/browser/fixtures/shader-loop-utils-page.mjs",
+      "source": "outside"
     },
     "mediumpModelViewMatrix": {
       "evidence": "docs/R187-TSL-ACCESSORS.md",
@@ -2107,6 +2131,10 @@
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
       "source": "inventory"
     },
+    "RotateNode": {
+      "evidence": "tests/browser/fixtures/shader-loop-utils-page.mjs",
+      "source": "outside"
+    },
     "rotateUV": {
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
       "source": "inventory"
@@ -2126,6 +2154,10 @@
     "sample": {
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
       "source": "inventory"
+    },
+    "SampleNode": {
+      "evidence": "tests/browser/fixtures/shader-loop-utils-page.mjs",
+      "source": "outside"
     },
     "sampler": {
       "evidence": "docs/R187-TSL-ACCESSORS.md",
