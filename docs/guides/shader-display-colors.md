@@ -42,12 +42,12 @@ Use `shaderScreenUv` for normalized destination coordinates and the `shaderViewp
 
 The fixture warms r187 nodes with a known gradient framebuffer, then compares full RGBA8 readbacks from an 8×8 effect pass on WebGL2 and WebGPU. [Viewport texture fixture](../../tests/browser/fixtures/shader-viewport-textures-page.mjs) · [WebGL2 and WebGPU specs](../../tests/browser/fixtures/viewport-textures-check.ts)
 
-| r187 export | fourJS operation | Comparison |
-| ----------- | ---------------- | ---------- |
-| `viewportTexture`, `ViewportTextureNode` | `shaderViewportTexture` | Default and explicit `screenUV` sampling of a viewport color copy. |
-| `viewportSharedTexture`, `ViewportSharedTextureNode` | `shaderViewportSharedTexture` | Shared color sampler binding with default and explicit UVs. |
-| `viewportMipTexture`, `viewportOpaqueMipTexture` | `shaderViewportMipTexture`, `shaderViewportOpaqueMipTexture` | Level-one samples from a mipmapped viewport color copy. |
-| `viewportDepthTexture`, `ViewportDepthTextureNode` | `shaderViewportDepthTexture` | Depth attachment sampling with `sourceDepth` enabled on the pass. |
+| r187 export                                          | fourJS operation                                             | Comparison                                                         |
+| ---------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------ |
+| `viewportTexture`, `ViewportTextureNode`             | `shaderViewportTexture`                                      | Default and explicit `screenUV` sampling of a viewport color copy. |
+| `viewportSharedTexture`, `ViewportSharedTextureNode` | `shaderViewportSharedTexture`                                | Shared color sampler binding with default and explicit UVs.        |
+| `viewportMipTexture`, `viewportOpaqueMipTexture`     | `shaderViewportMipTexture`, `shaderViewportOpaqueMipTexture` | Level-one samples from a mipmapped viewport color copy.            |
+| `viewportDepthTexture`, `ViewportDepthTextureNode`   | `shaderViewportDepthTexture`                                 | Depth attachment sampling with `sourceDepth` enabled on the pass.  |
 
 ## Working-space luminance
 
