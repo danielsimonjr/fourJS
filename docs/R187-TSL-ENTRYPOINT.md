@@ -1,6 +1,6 @@
 # Three.js r187 public TSL inventory
 
-The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **751 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
+The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **754 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
 
 | Existing inventory                                             | All names | Names on `three/tsl` |
 | -------------------------------------------------------------- | --------: | -------------------: |
@@ -238,6 +238,14 @@ The four `nodes/display` pass scope and factory names below were credited in #13
 | Group                            | Newly counted bindings                                                                   | Evidence                                                                                                                                             |
 | -------------------------------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | #1376 TSL passes and outline (6) | `PassNode`, `depthPass`, `pass`, `passTexture`, `ToonOutlinePassNode`, `toonOutlinePass` | [Pass-node fixture](../tests/browser/fixtures/shader-pass-node-page.mjs) · [Native pass package checks](../packages/render/tests/pass-node.test.mjs) |
+
+## Named comparisons through #1382a
+
+The three `nodes/functions` rectangular-area-light helpers below were credited in #1382a. They do not overlap the 225 outside names through #1395a, so they raise outside-inventory credit to **228** and the documented lower bound to **754 of 819** (526 inventory + 228 outside). Each row is a 16×16 `rgba16float` fragment readback on WebGL2 and WebGPU against the same r187 `three/tsl` export and an independent CPU implementation of `LTC_EdgeVectorFormFactor` and `LTC_ClippedSphereFormFactor`. `LTC_Uv` runs twice — once sweeping roughness against a fixed cosine of 0.36, once sweeping that cosine from 0.36 upward — so a missing `sqrt` moves the texel. `LTC_Evaluate` and `LTC_Evaluate_Volume` each shade the same tilted rectangle twice, counter-clockwise and clockwise; the counter-clockwise half writes the form factor and the clockwise half writes a non-black escape colour, so dropping the back-face gate puts the form factor where the escape should be. The `mInv` row passes a non-identity matrix whose columns differ from the basis, so an argument-order slip between `P` and `mInv` is a mismatch rather than a coincidence.
+
+| Group                  | Newly counted bindings                          | Evidence                                                                                                                                                                                                |
+| ---------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| #1382a LTC helpers (3) | `LTC_Uv`, `LTC_Evaluate`, `LTC_Evaluate_Volume` | [LTC fixture](../tests/browser/fixtures/shader-ltc-page.mjs) · [CPU oracle](../tests/browser/fixtures/shader-ltc-expected.mjs) · [Package graph checks](../packages/materials/tests/shader-ltc.test.ts) |
 
 ## Reproduce
 

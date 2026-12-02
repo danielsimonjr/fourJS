@@ -8,6 +8,20 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-02 — Rectangular-area-light LTC helpers (#1382a)
+
+- Added `@fourjs/materials` `shaderLtcUv`, `shaderLtcEvaluate` and
+  `shaderLtcEvaluateVolume`, the three `nodes/functions/BSDF/LTC.js` helpers
+  r187's physical lighting model uses for a `RectAreaLight`. Each has a 16×16
+  `rgba16float` readback on WebGL2 and WebGPU against the named `three/tsl`
+  export and an independent CPU implementation of the edge and clipped-sphere
+  form factors. `LTC_Evaluate` and `LTC_Evaluate_Volume` shade the same tilted
+  rectangle in both windings, so a dropped back-face gate or a missing
+  `abs()` moves the pixels. After merging #1442 (`c0978301`, **751 of 819**),
+  the documented `three/tsl` behavioral lower bound is **754 of 819**
+  (526 inventory + 228 outside). Part of #1382.
+  [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1382a)
+
 ### 2026-12-02 — Code-node TSL parity, part 1 (#1395a)
 
 - Added `@fourjs/materials` `shaderCodeNode` / `ShaderCodeNode` (`code`),

@@ -527,3 +527,9 @@ export type {
   ShaderSnippetInput,
   ShaderSnippetType,
 } from "./shader-code-nodes.js";
+
+export {
+  shaderLtcEvaluate,
+  shaderLtcEvaluateVolume,
+  shaderLtcUv,
+} from "./shader-ltc.js";

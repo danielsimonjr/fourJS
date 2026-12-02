@@ -10,6 +10,21 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-02 — After merging `origin/main` `c0978301` (#1442 / #1395a, **751 of 819**) into #1382a, the documented `three/tsl` behavioral lower bound is **754 of 819**: **526** inventory names plus **228** outside names (225 through #1395a plus `LTC_Uv`, `LTC_Evaluate`, `LTC_Evaluate_Volume`). The three LTC helpers do not overlap the seven code-node names. Supersedes the 747-of-819 standing fact below.
+
+- 2026-12-02 — #1382a adds the three `nodes/functions/BSDF/LTC.js` helpers
+  (`LTC_Uv`, `LTC_Evaluate`, `LTC_Evaluate_Volume`) as
+  `shaderLtcUv`, `shaderLtcEvaluate`, `shaderLtcEvaluateVolume` in
+  `@fourjs/materials`. They do not overlap the 218 outside names through
+  #1376, so the documented `three/tsl` lower bound becomes **747 of 819**
+  (**526** inventory + **221** outside). r187 multiplies `mInv` by the
+  _transposed_ basis `[T1 T2 N]ᵀ`; a CPU oracle that multiplies by the
+  untransposed basis disagrees by up to 0.15 on the same rectangle. The
+  volume helper applies `abs()` to the accumulated edge vector before the
+  horizon clip; `LTC_Evaluate` does not. `LTC_Uv`'s second lane is
+  `sqrt(1 - saturate(N·V))`, and `N·V = 1` hides a missing `sqrt`, so the
+  credited rows use `0.36`. Supersedes the 744-of-819 standing fact below.
+
 - 2026-12-02 — After merging `origin/main` `faf907db` (#1436 / #1381, **737 of 819**) into #1392b, the documented `three/tsl` behavioral lower bound is **738 of 819**: **526** inventory names plus **212** outside names (211 through #1381 plus `StorageArrayElementNode`). The storage class does not overlap the twelve BSDF names. WebGL2 still asserts graph refusal rather than pixels. Supersedes the 737-of-819, 726-of-819 and 725-of-819 entries below.
 
 - 2026-12-02 — After merging #1430 (`09e553bbe`, **738 of 819**) into #1376
