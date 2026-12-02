@@ -10,14 +10,27 @@
 import { afterEach, describe, expect, it } from "vitest";
 import {
   CLEAR_COLOR,
-  GROUND,
+  GROUND as GROUND_EXPORT,
   GROUND_COLOR,
-  MIRROR,
+  MIRROR as MIRROR_EXPORT,
   OUTPUT,
-  SPHERE,
+  SPHERE as SPHERE_EXPORT,
   SPHERE_COLOR,
   reflectorExpectedRows,
 } from "../../../tests/browser/fixtures/shader-reflector-expected.mjs";
+
+/** Same module objects as the browser probe; widened only for test mutation. */
+const SPHERE = SPHERE_EXPORT as { center: number[]; radius: number };
+const GROUND = GROUND_EXPORT as {
+  center: number[];
+  width: number;
+  depth: number;
+};
+const MIRROR = MIRROR_EXPORT as {
+  center: number[];
+  width: number;
+  depth: number;
+};
 
 const baseline = {
   sphere: { ...SPHERE, center: [...SPHERE.center] },

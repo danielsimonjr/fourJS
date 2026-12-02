@@ -1,5 +1,9 @@
 import { planeGeometry } from "@fourjs/geometry";
-import { NodeMaterialBuilder, analyzeShaderGraph } from "@fourjs/materials";
+import {
+  NodeMaterial,
+  NodeMaterialBuilder,
+  analyzeShaderGraph,
+} from "@fourjs/materials";
 import { Matrix4, Vector3, Vector4 } from "@fourjs/math";
 import { Group, PerspectiveCamera, type Viewport } from "@fourjs/scene";
 import { describe, expect, it, vi } from "vitest";
@@ -55,7 +59,7 @@ function mirrorMaterial(): NodeMaterialBuilder {
 }
 
 /** A mirror mesh lying on world XZ with its local +Z facing world +Y. */
-function mirrorMesh(y = 0, x = 0, z = 1.5): Mesh {
+function mirrorMesh(y = 0, x = 0, z = 1.5): Mesh<NodeMaterial> {
   const mirror = new Mesh(
     planeGeometry({ width: 3, height: 6 }),
     mirrorMaterial().build(),
@@ -99,7 +103,10 @@ function clipOf(
  * negated. A plane pinned to the origin would pass with the eye translation
  * dropped; a translated plane does not.
  */
-function expectOnPlaneFlip(camera: PerspectiveCamera, mirror: Mesh): void {
+function expectOnPlaneFlip(
+  camera: PerspectiveCamera,
+  mirror: Mesh<NodeMaterial>,
+): void {
   const root = new Group();
   root.add(mirror);
   const reflector = new ShaderReflector({ bounces: false });
