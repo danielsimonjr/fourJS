@@ -25,12 +25,12 @@ import {
 import * as T from "three/webgpu";
 import {
   CodeNode,
+  ExpressionNode,
   FunctionCallNode,
   FunctionNode,
   call,
   code,
   expression,
-  float,
   uniform,
   vec4,
 } from "three/tsl";
@@ -106,7 +106,11 @@ const caseRows = [
       ),
     reference: (language, column) => {
       const [r, g, blue] = EXPRESSION_TRIPLES[column];
-      return expression(expressionSnippet(language, [r, g, blue]), "vec4");
+      // Class constructor, distinct from the `expression` factory row.
+      return new ExpressionNode(
+        expressionSnippet(language, [r, g, blue]),
+        "vec4",
+      );
     },
   },
   {
