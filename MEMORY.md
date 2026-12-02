@@ -10,12 +10,17 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-02 — `checkCurrentProseBound` compares `docs/parity-score.json` to
+  the first `documented lower bound is **N of 819**` in
+  `docs/R187-TSL-ENTRYPOINT.md` and the first `**N of 819 public TSL bindings**`
+  in `docs/R187-PARITY-STATUS.md`. A later sentence with the current N does not
+  cover a stale opening line. Supersedes the same-day note that said the
+  opening sentence could lag.
+
 - 2026-12-02 — Open r187 parity packets are implemented from
   `docs/plans/PARITY-BUILDER-GUIDE.md`. Each open packet in
   `docs/plans/THREEJS-PARITY-PLAN.md` has a Steps list. `three/tsl` credit still
-  requires a three-way comparison. The checker reads
-  `documented lower bound is **N of 819**` and `**N of 819 public TSL bindings**`,
-  not the first sentence of the entry-point doc (that sentence can lag).
+  requires a three-way comparison.
 
 - 2026-12-02 — The documented `three/tsl` behavioral lower bound is **687 of 819** after #1377:
   **526** inventory names plus **161** outside names. The eight bump, normal, and

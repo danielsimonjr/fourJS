@@ -224,33 +224,46 @@ export function buildParityScoreDocument() {
 }
 
 /**
- * Prose patterns that must publish the current lower bound.
- * @param {number} expected credited lower bound the prose must publish
+ * Prose patterns whose first match is the current lower bound.
+ * Later matches in the same file are historical revision notes.
+ * @returns {{ file: string, pattern: RegExp, label: string }[]}
  */
-function proseBoundPatterns(expected) {
+function proseBoundPatterns() {
   return [
     {
       file: "docs/R187-PARITY-STATUS.md",
-      pattern: new RegExp(`\\*\\*${expected} of 819 public TSL bindings\\*\\*`),
+      pattern: /\*\*(\d+) of 819 public TSL bindings\*\*/g,
       label: "parity status public shader bound",
     },
     {
       file: "docs/R187-TSL-ENTRYPOINT.md",
-      pattern: new RegExp(
-        `documented lower bound is \\*\\*${expected} of 819\\*\\*`,
-      ),
-      label: "TSL entry-point latest bound",
+      pattern: /documented lower bound is \*\*(\d+) of 819\*\*/g,
+      label: "TSL entry-point opening bound",
     },
   ];
 }
 
-/** Verifies the current lower bound in key prose locations. */
+/**
+ * Verifies the first published lower bound in each ledger file.
+ * A later sentence with the right number does not cover a stale opening line.
+ * @param {number} expected credited lower bound the prose must publish
+ */
 export function checkCurrentProseBound(expected, rootDir = root) {
   const errors = [];
-  for (const { file, pattern, label } of proseBoundPatterns(expected)) {
+  for (const { file, pattern, label } of proseBoundPatterns()) {
     const text = readFileSync(join(rootDir, file), "utf8");
-    if (!pattern.test(text))
-      errors.push(`Prose missing ${expected} at ${label} (${file})`);
+    pattern.lastIndex = 0;
+    const match = pattern.exec(text);
+    if (!match) {
+      errors.push(`Prose missing a lower bound at ${label} (${file})`);
+      continue;
+    }
+    const published = Number(match[1]);
+    if (published !== expected) {
+      errors.push(
+        `Prose bound ${published} != ${expected} at first ${label} (${file})`,
+      );
+    }
   }
   return errors;
 }

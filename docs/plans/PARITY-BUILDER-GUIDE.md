@@ -7,10 +7,11 @@ merged pull request the packet names. Read the r187 file the packet cites under
 
 On `main` at `c83ef1e5e` the machine-readable score is **687 of 819**
 (`docs/parity-score.json`: 526 inventory + 161 outside). Read the JSON on the
-commit you branched from. Do not copy 687 if `main` has moved. The first
-sentence of `docs/R187-TSL-ENTRYPOINT.md` still says 679. The checker does not
-read that sentence. It searches the whole file for the phrases in
-[Update the score](#update-the-score).
+commit you branched from. Do not copy 687 if `main` has moved.
+`node tools/check-parity-score.mjs` compares that JSON to the first lower-bound
+sentence in `docs/R187-TSL-ENTRYPOINT.md` and in `docs/R187-PARITY-STATUS.md`.
+A later sentence that names an older total is a revision note. It does not
+satisfy the check. See [Update the score](#update-the-score).
 
 ## How a comparison works
 
@@ -266,11 +267,11 @@ After the new names are in a ledger table:
 1. Add the heading to the `comparisonSections` array in
    `tools/docs/parity-score-ledger.mjs`. A table under a heading that is not
    in that array is invisible.
-2. In `docs/R187-TSL-ENTRYPOINT.md`, include the exact sentence
-   `documented lower bound is **N of 819**` with the new N. Older sentences
-   can stay.
-3. In `docs/R187-PARITY-STATUS.md`, include the exact phrase
-   `**N of 819 public TSL bindings**`.
+2. In `docs/R187-TSL-ENTRYPOINT.md`, the first sentence
+   `documented lower bound is **N of 819**` must use the new N. Older sentences
+   later in the file can stay.
+3. In `docs/R187-PARITY-STATUS.md`, the first phrase
+   `**N of 819 public TSL bindings**` must use the new N.
 4. Set `outsideBehavioralCredit` and `creditedLowerBound` in
    `tools/check-parity-score.test.mjs` to the new totals (today those asserts
    are 161 and 687).
