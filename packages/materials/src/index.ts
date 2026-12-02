@@ -350,6 +350,19 @@ export {
   shaderViewPosition,
   shaderNormalFromDepth,
   shaderIsBackgroundDepth,
+  shaderViewZToOrthographicDepth,
+  shaderViewZToReversedOrthographicDepth,
+  shaderOrthographicDepthToViewZ,
+  shaderViewZToPerspectiveDepth,
+  shaderViewZToReversedPerspectiveDepth,
+  shaderPerspectiveDepthToViewZ,
+  shaderViewZToLogarithmicDepth,
+  shaderLogarithmicDepthToViewZ,
+  shaderProjectionDepth,
+  shaderViewportDepth,
+  shaderViewportLinearDepth,
+  type ShaderViewportDepthScope,
+  type ShaderViewportDepthOptions,
 } from "./shader-projection.js";
 
 export {
@@ -383,3 +396,22 @@ export {
   materialXWorley,
   materialXUnifiedNoise,
 } from "./materialx-noise.js";
+
+export {
+  TSL_SHADER_EPSILON,
+  TSL_SHADER_HALF_PI,
+  TSL_SHADER_INFINITY,
+  TSL_SHADER_PI,
+  TSL_SHADER_PI2,
+  TSL_SHADER_TWO_PI,
+  shaderBitcastNode,
+  shaderBitcountNode,
+  shaderConditionalNode,
+  shaderMathNode,
+  shaderOperatorNode,
+  shaderPackFloatNode,
+  shaderPacked4x8IntegerNode,
+  shaderTslConstant,
+  shaderUnpackFloatNode,
+  type TslShaderConstantName,
+} from "./shader-math-nodes.js";

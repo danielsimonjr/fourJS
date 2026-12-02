@@ -194,17 +194,25 @@ export function registerTextureUploadTest(): void {
         (
           window as unknown as {
             shaderConstructorsProbe(gpu: boolean): Promise<{
-              rows: { name: string; max: number }[];
-              defined: { ref: boolean; native: boolean }[];
+              rows: { name: string; max: number; cpu: number }[];
+              defined: { ref: boolean; native: boolean; expected: boolean }[];
             }>;
           }
         ).shaderConstructorsProbe(gpu),
       info.project.name === "webgpu",
     );
     expect(rows).toHaveLength(23);
-    for (const row of rows)
+    const names = rows.map((row) => row.name);
+    expect(new Set(names).size).toBe(23);
+    for (const row of rows) {
       expect(row.max, JSON.stringify(row)).toBeLessThan(0.002);
-    for (const row of defined) expect(row.native).toBe(row.ref);
+      expect(row.cpu, JSON.stringify(row)).toBeLessThan(0.002);
+    }
+    expect(defined).toHaveLength(4);
+    for (const row of defined) {
+      expect(row.native, JSON.stringify(row)).toBe(row.expected);
+      expect(row.ref, JSON.stringify(row)).toBe(row.expected);
+    }
   });
 
   test("procedural checker at default, signed and boundary UVs matches r187 and integer parity", async ({
