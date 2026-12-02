@@ -91,11 +91,21 @@ The eighteen procedural bindings were not in the #1361 ledger. The two luminance
 
 ## Named comparisons through #1378
 
-At [`HEAD`](https://github.com/danielsimonjr/fourJS), the blend and color-adjustment exports have direct framebuffer comparisons on both GPU backends. This ledger credits **94** of the 293 names outside the initial inventories, so the documented lower bound is **620 of 819** (526 inventory + 94 outside). The eleven newly counted bindings were referenced in test sources before #1378 but lacked per-operation behavioral credit.
+The blend and color-adjustment exports have direct framebuffer comparisons on both GPU backends. The eleven bindings below were referenced in test sources before #1378 but lacked per-operation behavioral credit.
 
 | Group                                             | Newly counted bindings                                                                                                                   | Evidence                                                                                                                                                                                                                                     |
 | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | #1378 display BlendModes and ColorAdjustment (11) | `blendBurn`, `blendColor`, `blendDodge`, `blendOverlay`, `blendScreen`, `cdl`, `grayscale`, `hue`, `posterize`, `saturation`, `vibrance` | [Blend and grading guide](guides/shader-display-colors.md#blend-modes-and-color-adjustment) · [RGBA fixture](../tests/browser/fixtures/shader-mat2-page.ts) · [Formula checks](../packages/materials/tests/shader-display-reference.test.ts) |
+
+## Named comparisons through #1396
+
+The eight `nodes/math` class bindings and six numeric constants below were the last uncredited exports in that family; the other 127 math callables remain in [R187-TSL-MATH-UTILITIES.md](R187-TSL-MATH-UTILITIES.md).
+
+| Group                 | Newly counted bindings                                                                                                                                                                            | Evidence                                                                                                                                                    |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| #1396 math nodes (14) | `BitcastNode`, `BitcountNode`, `ConditionalNode`, `MathNode`, `OperatorNode`, `PackFloatNode`, `Packed4x8IntegerNode`, `UnpackFloatNode`, `EPSILON`, `HALF_PI`, `INFINITY`, `PI`, `PI2`, `TWO_PI` | [Math node class fixture](../tests/browser/fixtures/shader-math-nodes-page.mjs) · [Constant values](../packages/materials/tests/shader-math-nodes.test.mjs) |
+
+Both GPU backends compare class-constructor graphs against the native `shader-math-nodes` helpers and independent CPU bytes for each row. Numeric constants are read back as the four bytes of their float32 bit pattern (exact match) and also match r187 scalar values in a package test. Together with #1378, the documented lower bound is **634 of 819** (526 inventory + 108 outside behavioral credit).
 
 ## Reproduce
 

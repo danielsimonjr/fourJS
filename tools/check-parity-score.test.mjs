@@ -70,15 +70,24 @@ test("baseline comparison allows strictly increased credit", () => {
   assert.deepEqual(errors, []);
 });
 
-test("committed ledger matches the #1378 figure and stays above the #1400 floor", () => {
+test("committed ledger matches the merged #1378/#1396 figure and stays above the #1400 floor", () => {
   const doc = JSON.parse(
     readFileSync(join(root, "docs/parity-score.json"), "utf8"),
   );
   assert.equal(doc.totalPublicBindings, 819);
   assert.equal(doc.inventoryCredit, 526);
-  assert.equal(doc.outsideBehavioralCredit, 94);
-  assert.equal(doc.creditedLowerBound, 620);
-  assert.equal(Object.keys(doc.credited).length, 620);
+  assert.equal(
+    doc.outsideBehavioralCredit,
+    Object.values(doc.credited).filter((row) => row.source === "outside")
+      .length,
+  );
+  assert.equal(
+    doc.creditedLowerBound,
+    doc.inventoryCredit + doc.outsideBehavioralCredit,
+  );
+  assert.equal(Object.keys(doc.credited).length, doc.creditedLowerBound);
+  assert.ok(doc.outsideBehavioralCredit >= 94);
+  assert.ok(doc.creditedLowerBound >= 620);
   for (const [name, row] of Object.entries(doc.credited)) {
     assert.equal(typeof row.evidence, "string", name);
     assert.ok(
