@@ -4,8 +4,8 @@
   "threeRevision": "0.187.0",
   "totalPublicBindings": 819,
   "inventoryCredit": 526,
-  "outsideBehavioralCredit": 218,
-  "creditedLowerBound": 744,
+  "outsideBehavioralCredit": 225,
+  "creditedLowerBound": 751,
   "ledgerSources": [
     "docs/R187-PARITY-STATUS.md",
     "docs/R187-TSL-ENTRYPOINT.md"
@@ -359,6 +359,10 @@
       "evidence": "docs/R187-TSL-CORE.md",
       "source": "inventory"
     },
+    "call": {
+      "evidence": "tests/browser/fixtures/shader-code-nodes-page.mjs",
+      "source": "outside"
+    },
     "cameraFar": {
       "evidence": "docs/R187-TSL-ACCESSORS.md",
       "source": "inventory"
@@ -450,6 +454,14 @@
     "clipSpace": {
       "evidence": "docs/R187-TSL-ACCESSORS.md",
       "source": "inventory"
+    },
+    "code": {
+      "evidence": "tests/browser/fixtures/shader-code-nodes-page.mjs",
+      "source": "outside"
+    },
+    "CodeNode": {
+      "evidence": "tests/browser/fixtures/shader-code-nodes-page.mjs",
+      "source": "outside"
     },
     "color": {
       "evidence": "tests/browser/fixtures/shader-constructors-page.mjs",
@@ -731,6 +743,14 @@
       "evidence": "tests/browser/fixtures/shader-height-fog-page.mjs",
       "source": "outside"
     },
+    "expression": {
+      "evidence": "tests/browser/fixtures/shader-code-nodes-page.mjs",
+      "source": "outside"
+    },
+    "ExpressionNode": {
+      "evidence": "tests/browser/fixtures/shader-code-nodes-page.mjs",
+      "source": "outside"
+    },
     "F_Schlick": {
       "evidence": "tests/browser/fixtures/shader-bsdf-ggx-page.mjs",
       "source": "outside"
@@ -781,6 +801,14 @@
     },
     "FrontFacingNode": {
       "evidence": "docs/guides/shader-display-colors.md",
+      "source": "outside"
+    },
+    "FunctionCallNode": {
+      "evidence": "tests/browser/fixtures/shader-code-nodes-page.mjs",
+      "source": "outside"
+    },
+    "FunctionNode": {
+      "evidence": "tests/browser/fixtures/shader-code-nodes-page.mjs",
       "source": "outside"
     },
     "FunctionOverloadingNode": {
