@@ -1,6 +1,6 @@
 # Three.js r187 public TSL inventory
 
-The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **744 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
+The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **747 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
 
 | Existing inventory                                             | All names | Names on `three/tsl` |
 | -------------------------------------------------------------- | --------: | -------------------: |
@@ -211,6 +211,39 @@ The four `nodes/display` pass scope and factory names below were credited in #13
 | Group                            | Newly counted bindings                                                                   | Evidence                                                                                                                                             |
 | -------------------------------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | #1376 TSL passes and outline (6) | `PassNode`, `depthPass`, `pass`, `passTexture`, `ToonOutlinePassNode`, `toonOutlinePass` | [Pass-node fixture](../tests/browser/fixtures/shader-pass-node-page.mjs) · [Native pass package checks](../packages/render/tests/pass-node.test.mjs) |
+
+## Named comparisons through #1394a
+
+The three `nodes/utils` time and render-to-texture names below were uncredited.
+They do not overlap the 218 outside names through #1376, so outside-inventory
+credit is **221** and the documented lower bound is **747 of 819** (526
+inventory + 221 outside). `time` and the `rtt` / `reflector` /
+`convertToTexture` factories already have inventory or earlier credit and are
+not counted again; `ReflectorNode` stays with #1394b. Each clock row renders
+`vec4(value, 0.5, 0.25, 1)` once per measured frame into an `rgba16float`
+target on WebGL2 and WebGPU, compared with the pinned three.js `0.187.0` node
+and with an independent CPU value from
+`tests/browser/fixtures/shader-time-rtt-expected.mjs`. The scripted clock
+advances 250 ms per `performance.now` read and each engine reads its own
+script, so a live clock cannot satisfy the rows; with initialization only, no
+`compile`, and two render calls, the CPU frame ids are 1 then 2 and the CPU
+deltas are 0.25 and 0.25 seconds. r187's node frame advances inside its
+animation loop, so the probe owns the loop's scheduling the way the MaterialX
+clock fixture does: the loop's `requestAnimationFrame` context is replaced by a
+manual step, the first reference render starts the loop, and each later
+measured frame ticks it once before the reference render. The fourJS side
+couples the r187 clock semantics to the render loop through the new
+`ShaderFrameClock` (`shaderDeltaTime` / `shaderFrameId` uniforms refreshed in
+the material's draw hook), and the RTT rows render a node into an internal
+half-float target through the native `ShaderRenderTexture` and read the
+rendered texture back: a constant fill, two sizes sampled at the fixed texel
+(0.75, 0.25) so swapped width and height cannot match both, and
+`autoUpdate: false` keeping its first color after the source value changes,
+with a default-autoUpdate twin showing the changed color.
+
+| Group                         | Newly counted bindings            | Evidence                                                                                                                                                                                  |
+| ----------------------------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| #1394a TSL clocks and RTT (3) | `deltaTime`, `frameId`, `RTTNode` | [Time and RTT fixture](../tests/browser/fixtures/shader-time-rtt-page.mjs) · [Package checks](../packages/materials/tests/shader-time-rtt.test.ts) |
 
 ## Reproduce
 

@@ -4,8 +4,8 @@
   "threeRevision": "0.187.0",
   "totalPublicBindings": 819,
   "inventoryCredit": 526,
-  "outsideBehavioralCredit": 218,
-  "creditedLowerBound": 744,
+  "outsideBehavioralCredit": 221,
+  "creditedLowerBound": 747,
   "ledgerSources": [
     "docs/R187-PARITY-STATUS.md",
     "docs/R187-TSL-ENTRYPOINT.md"
@@ -599,6 +599,10 @@
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
       "source": "inventory"
     },
+    "deltaTime": {
+      "evidence": "tests/browser/fixtures/shader-time-rtt-page.mjs",
+      "source": "outside"
+    },
     "densityFogFactor": {
       "evidence": "tests/browser/fixtures/shader-height-fog-page.mjs",
       "source": "outside"
@@ -778,6 +782,10 @@
     "frameGroup": {
       "evidence": "docs/R187-TSL-CORE.md",
       "source": "inventory"
+    },
+    "frameId": {
+      "evidence": "tests/browser/fixtures/shader-time-rtt-page.mjs",
+      "source": "outside"
     },
     "FrontFacingNode": {
       "evidence": "docs/guides/shader-display-colors.md",
@@ -2202,6 +2210,10 @@
     "rtt": {
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
       "source": "inventory"
+    },
+    "RTTNode": {
+      "evidence": "tests/browser/fixtures/shader-time-rtt-page.mjs",
+      "source": "outside"
     },
     "sample": {
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",

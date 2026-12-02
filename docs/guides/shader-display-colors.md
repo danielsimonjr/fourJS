@@ -125,3 +125,20 @@ Each of the 256 fragments per row must vary across the view, reach well away fro
 `getParallaxCorrectNormal` is the thirteenth `nodes/functions` export and was already credited through the environment-sampling comparison; it is not counted again here.
 
 The DFG table itself ships with `@fourjs/render`: `GGX_DFG_LUT_HALVES` is r187's 512-word binary16 data and `ggxDfgLutBytes()` lays it out for an `rgba16float` fourJS texture. [`ggx-energy.test.mjs`](../../packages/render/tests/ggx-energy.test.mjs) compares every word against r187's `DFGLUTData`, so the LUT row's CPU oracle is the same table rather than a second analytic fit.
+## Frame clocks and render-to-texture
+
+The r187 time and RTT nodes are runtime uniforms and render-to-texture passes rather than
+arithmetic, so the comparison drives both engines through two scripted frames instead of a
+fragment formula. `shaderDeltaTime` / `shaderFrameId` declare the r187 `deltaTime` and
+`frameId` uniforms, and `ShaderFrameClock` supplies their values with `NodeFrame.update`
+semantics: one update per render call, the frame ordinal counting from 1, and times in
+seconds read from `performance.now` (inject a scripted clock to make the values exact).
+Attach the clock to a material with a `"frame"` draw hook from `@fourjs/render`.
+
+The `shaderRTT` helper mirrors r187's `RTTNode` argument order — node, width, height,
+options — as a graph pair: a content graph that fills an internal `rgba16float` target and
+an output graph that samples it back at a fixed texel. `ShaderRenderTexture` owns the
+internal target and its `autoUpdate` / `resolutionScale` behavior. The probe renders a
+constant fill, 2×1 and 1×2 targets sampled at (0.75, 0.25), and an `autoUpdate: false`
+target that keeps its first color after the source changes, against the same r187 rows on
+WebGL2 and WebGPU. [Time and RTT fixture](../../tests/browser/fixtures/shader-time-rtt-page.mjs) · [CPU schedule](../../tests/browser/fixtures/shader-time-rtt-expected.mjs) · [Package checks](../../packages/materials/tests/shader-time-rtt.test.ts)

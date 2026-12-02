@@ -8,6 +8,20 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-02 — TSL clock and RTT parity (#1394a)
+
+- Added `@fourjs/materials` `shaderDeltaTime`, `shaderFrameId`, `ShaderFrameClock`
+  and `shaderRTT` (`shader-time-rtt.ts`): r187 `deltaTime` / `frameId` render
+  uniforms with `NodeFrame.update` semantics and the r187 `RTTNode` argument
+  order as a graph pair for `ShaderRenderTexture`.
+- Both GPU backends compare two scripted clock frames (delta 0.25 s per update,
+  frame ids 1 then 2, exact in float16) and four RTT readbacks against pinned
+  `three@0.187.0`; each engine reads its own scripted clock and r187's
+  animation loop is owned by the probe. After merging `002916c4` (#1437), the
+  documented `three/tsl` behavioral lower bound is **747 of 819** (526
+  inventory + 221 outside). Part of #1394; #1394b covers `ReflectorNode`.
+  [Time and RTT fixture](tests/browser/fixtures/shader-time-rtt-page.mjs)
+
 ### 2026-12-02 — Structural storage element node parity (#1392b)
 
 - Added `@fourjs/materials` `shaderStorageElementNode` and a WebGPU three-way

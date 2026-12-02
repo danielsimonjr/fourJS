@@ -511,3 +511,16 @@ export {
   shaderUnpackFloatNode,
   type TslShaderConstantName,
 } from "./shader-math-nodes.js";
+
+export {
+  SHADER_DELTA_TIME_UNIFORM,
+  SHADER_FRAME_ID_UNIFORM,
+  SHADER_RTT_TEXTURE,
+  ShaderFrameClock,
+  shaderDeltaTime,
+  shaderFrameId,
+  shaderRTT,
+  type ShaderRTTOptions,
+  type ShaderRTTPass,
+  type ShaderRTT,
+} from "./shader-time-rtt.js";
