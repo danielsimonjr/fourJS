@@ -23,10 +23,9 @@ specification; until then, entries are grouped by date under **Unreleased**.
   `three/tsl` import and the fourJS helper with the same source
   `(x) => x + 0.25` and equivalent include lists, asserts the r187 node is a
   `CodeNode` whose language is `js`, and evaluates the source at `0.5` against
-  the independent CPU value `0.75`, exactly. The documented `three/tsl`
-  behavioral lower bound is **752 of 819** (526 inventory + 226 outside)
-  before #1382a; with that PR's rectangular-area-light helpers also merged the
-  documented lower bound is **755 of 819** (526 inventory + 229 outside).
+  the independent CPU value `0.75`, exactly. After merging `origin/main` at
+  **760 of 819** (#1440 / #1439), the documented `three/tsl` behavioral lower
+  bound is **761 of 819** (526 inventory + 235 outside).
   [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1395b)
 
 ### 2026-12-02 — Basic and VSM shadow filter parity (#1380a)
