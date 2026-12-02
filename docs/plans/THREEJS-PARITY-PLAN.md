@@ -124,12 +124,14 @@ Host-only names (`js`, `Three_TSL`, constants) may use package tests against
 
 ## Wave schedule
 
-Four concurrent builders after the serial ledger gate. Adjustments versus the
-suggested grouping: **#1390 does not edit `shader-mat2-page.ts`** (that file is
-#1378’s); **#1380, #1398, #1403, #1407, #1408, #1409, #1410, #1411, #1413** are
-split; **#1383 then #1402** are sequential on the Three JSON writer;
-**#1387 then #1388** are sequential on shadow passes; **#1410 then #1411** are
-sequential on `packages/text`.
+At most four concurrent builders after the serial ledger gate. A flight does
+not start until the previous flight’s PRs are on `main`. Adjustments versus
+the suggested grouping: **#1390 does not edit `shader-mat2-page.ts`** (that
+file is #1378’s); **#1380, #1398, #1403, #1407, #1408, #1409, #1410, #1411,
+#1413** are split; **#1380a then #1380b** (shared `lights.ts`); **#1398a then
+#1399** (shared PMREM helpers); **#1403a then #1403b**; **#1383 then #1402**
+and **#1408** (shared Three JSON writer and loader guide); **#1387 then
+#1388** on shadow passes; **#1410 then #1411** on `packages/text`.
 
 ### Wave 0 — serial ledger (do first)
 
@@ -151,62 +153,68 @@ they must merge `main` again after #1401.
 | C | #1390 | L | #1400 | new `shader-constructors.ts` + `shader-constructors-page.mjs` (not mat2) |
 | D | #1396 | M | #1400 | new `shader-math-nodes.ts` + `shader-math-nodes-page.mjs` |
 
-### Wave 2 — four builders, then two follow-ups
+### Wave 2 — two flights of four
+
+**Flight 2a**
 
 | Slot | Issue | Size | Depends on | Exclusive / primary files |
 | --- | --- | --- | --- | --- |
 | A | #1375 | M | Wave 1 merged | new `shader-viewport-textures-page.mjs` |
-| B | #1377 | M | Wave 1 merged | `graph-surface-normal.ts`; new `shader-bump-normal-page.mjs` (not `normal-material-page.mjs` unless you are the only editor) |
+| B | #1377 | M | Wave 1 merged | `graph-surface-normal.ts`; new `shader-bump-normal-page.mjs` (do not edit `normal-material-page.mjs`) |
 | C | #1379 | M | Wave 1 merged | `tests/browser/fixtures/screen-coordinate-page.ts` **or** a new remainder page; do not share with #1375 |
-| D | #1391 | L | Wave 1 merged | **`node-material-builder.ts`**; new control-flow fixture |
-| E | #1392 | M | can overlap D if it does **not** edit `node-material-builder.ts` | new `shader-structural.ts` + fixture |
-| F | #1393 | M | can overlap D/E | new `shader-loop-utils-page.mjs`; `matcap-material.ts` only for `matcapUV` |
+| D | #1391 | L | Wave 1 merged | **`node-material-builder.ts`** and `shader-graph.ts` if the IR gains branches; new control-flow fixture |
 
-Start E and F in the same wave as A–D only if D does not need structural node
-IR changes in `shader-graph.ts`. If `shader-graph.ts` must change for #1391,
-finish D before E/F.
+**Flight 2b** (after 2a, so #1391’s IR is on `main`)
+
+| Slot | Issue | Size | Depends on | Exclusive / primary files |
+| --- | --- | --- | --- | --- |
+| A | #1392 | M | #1391 merged | new `shader-structural.ts` + fixture; do not edit `node-material-builder.ts` |
+| B | #1393 | M | #1391 merged | new `shader-loop-utils-page.mjs`; `matcap-material.ts` only for `matcapUV` |
+| C | #1376 | M | Flight 2a | `packages/render/src/mesh-outline.ts`; new pass fixture |
+| D | #1381 | M | Flight 2a | `packages/render/src/ggx-energy.ts`; new `shader-bsdf-ggx-page.mjs` |
 
 ### Wave 3 — lighting / remaining TSL families
 
-Run as two flights of four.
+Three flights of four. #1380b does not run beside #1380a. #1399 does not run
+beside #1398a.
 
 **Flight 3a**
 
 | Slot | Issue | Size | Depends on | Exclusive / primary files |
 | --- | --- | --- | --- | --- |
-| A | #1376 | M | Wave 2 | `packages/render/src/mesh-outline.ts`; new pass fixture |
-| B | #1381 | M | Wave 2 | `packages/render/src/ggx-energy.ts`; new `shader-bsdf-ggx-page.mjs` |
-| C | #1394 | M | Wave 2 | new time/RTT/reflector fixture; `packages/render` planar reflection helpers |
-| D | #1395 | M | Wave 2 | **`shader-code-portion-page.mjs`**; `shader-function.ts` |
+| A | #1394 | M | Wave 2 | new time/RTT/reflector fixture; `packages/render` planar reflection helpers |
+| B | #1395 | M | Wave 2 | **`shader-code-portion-page.mjs`**; `shader-function.ts` |
+| C | #1380a | M | Wave 2 | shadow filter names; `packages/render/src/variance-shadows.ts`; `shader-shadow-slots.ts` |
+| D | #1382 | M | Wave 2 | LTC/EON; copy rect-area / probe pages into a **new** fixture |
 
 **Flight 3b**
 
 | Slot | Issue | Size | Depends on | Exclusive / primary files |
 | --- | --- | --- | --- | --- |
-| A | #1380a | M | 3a | shadow filter names; `packages/render/src/variance-shadows.ts` |
-| B | #1380b | M | 3a, after 1380a if both touch `lights.ts` | lighting node constructors |
-| C | #1382 | M | 3a | LTC/EON; `tests/browser/fixtures` rect-area / probe pages **copied into a new fixture** |
-| D | #1397 | M | 3a | `packages/render-webgpu` compute; `docs/R187-TSL-COMPUTE.md` |
+| A | #1380b | M | **#1380a merged** | lighting node constructors; `packages/render/src/lights.ts` |
+| B | #1397 | M | 3a | `packages/render-webgpu` compute; `docs/R187-TSL-COMPUTE.md` |
+| C | #1398a | M | 3a | `QuadMesh`, `CubeRenderTarget`, `three/tsl` `PMREMGenerator` |
+| D | #1398c | S | 3a | `BlendMode`, `ChainMap`, `Color4`, `InspectorBase`, `RendererUtils` (package tests) |
 
 **Flight 3c**
 
 | Slot | Issue | Size | Depends on | Exclusive / primary files |
 | --- | --- | --- | --- | --- |
-| A | #1398a | M | 3b | `QuadMesh`, `CubeRenderTarget`, `PMREMGenerator` (tsl binding) |
-| B | #1398b | M | 3b | `StorageBufferAttribute`, `StorageInstancedBufferAttribute` |
-| C | #1398c | S | 3b | `BlendMode`, `ChainMap`, `Color4`, `InspectorBase`, `RendererUtils` (package tests) |
-| D | #1399 | M | 3b | `NodeMaterial` observer, `pmremTexture`, `range`, `reference$1`, `Three_TSL` |
+| A | #1398b | M | 3b | `StorageBufferAttribute`, `StorageInstancedBufferAttribute` |
+| B | #1399 | M | **#1398a merged** | `NodeMaterial` observer, `pmremTexture`, `range`, `reference$1`, `Three_TSL` |
+| C | #1385 | M | **#1395 merged** | `tools/transpile-glsl.mjs`; new `offline-glsl-outparam-check.ts` |
+| D | #1389 | M | none | `packages/diagnostics`; `inspector-backend-memory-page.mjs` |
 
 ### Wave 4 — assets, shadows, inspector, doc gaps
 
-**Flight 4a** (disjoint packages)
+**Flight 4a** (disjoint packages; #1385 and #1389 already ran in flight 3c)
 
 | Slot | Issue | Size | Depends on | Exclusive / primary files |
 | --- | --- | --- | --- | --- |
-| A | #1383 | M | Wave 3 optional | `packages/fourjs/src/three-object.ts`, `three-scene-writer.ts` |
-| B | #1384 | M | Wave 3 optional | new physical MaterialX fixture; do not rewrite credited `mx_*` names |
-| C | #1385 | M | none | `tools/transpile-glsl.mjs`; `docs/guides/custom-shaders.md` |
-| D | #1389 | M | none | `packages/diagnostics`; `inspector-backend-memory-page.mjs` |
+| A | #1383 | M | Wave 3 | `packages/fourjs/src/three-object.ts`, `three-scene-writer.ts` |
+| B | #1384 | M | Wave 3 | new physical MaterialX fixture; do not rewrite credited `mx_*` names |
+| C | #1405 | M | none | new decision record under `docs/` or `docs/rfcs/`; `docs/R187-MATERIALS.md`; `docs/COMPATIBILITY.md` |
+| D | #1406 | M | none | constants audit; `tools/docs/three-parity-inventory.mjs` |
 
 **Flight 4b**
 
@@ -214,35 +222,33 @@ Run as two flights of four.
 | --- | --- | --- | --- | --- |
 | A | #1386 | M | 4a | `packages/fourjs/src/usdz-blend-shapes.ts`; USD import path |
 | B | #1387 | L | 4a | `packages/render/src/render-list.ts`, shadow map encoding in `render-webgl` / `render-webgpu` |
-| C | #1402 | M | **#1383** | `packages/fourjs/src/three-texture.ts`, texture JSON writer |
-| D | #1405 | M | none | new decision record under `docs/` or `docs/rfcs/`; `docs/R187-MATERIALS.md`; `docs/COMPATIBILITY.md` |
+| C | #1402 | M | **#1383 merged** | `packages/fourjs/src/three-texture.ts`, `three-scene-writer.ts` |
+| D | #1409 | L | none | shader add-on pixel comparisons; one family per PR; do not edit `dot-film-page.ts` while another add-on PR is open |
 
 **Flight 4c**
 
 | Slot | Issue | Size | Depends on | Exclusive / primary files |
 | --- | --- | --- | --- | --- |
-| A | #1388 | L | **#1387** | new contact-shadow pass beside SSAO in `packages/render` |
+| A | #1388 | L | **#1387 merged** | new contact-shadow pass beside SSAO in `packages/render` |
 | B | #1403a | M | 4b | points/sprites node overrides |
-| C | #1403b | M | 4b | wide-line node overrides |
-| D | #1404 | M | 4b | volume node sampling graphs |
+| C | #1404 | M | 4b | volume node sampling graphs; **new** page |
+| D | #1408 | L | **#1383 merged** | one loader/exporter family per PR; `docs/guides/three-loader-modules.md` |
 
-**Flight 4d** (doc/audit families; split internally)
-
-| Slot | Issue | Size | Depends on | Notes |
-| --- | --- | --- | --- | --- |
-| A | #1406 | M | none | constants audit |
-| B | #1407 | L | #1405 helpful | `.four` binary; multiple PRs |
-| C | #1408 | L | #1383 | additional loader/exporter fixtures; one family per PR |
-| D | #1409 | L | none | shader add-on pixel comparisons; one family per PR |
-
-**Flight 4e** (text, layers, paths)
+**Flight 4d**
 
 | Slot | Issue | Size | Depends on | Exclusive / primary files |
 | --- | --- | --- | --- | --- |
-| A | #1410a then #1410b | L | none | `packages/text/src/sdf-atlas.ts`, `packages/fourjs/src/sdf-text-material.ts` |
-| B | #1411 | L | **#1410** if sharing layout types | `packages/text/src/text-layout.ts`, `shaping.ts`; four child PRs |
-| C | #1412 | M | none | `packages/scene/src/layers.ts`, `packages/physics/src/collider.ts`, post-process passes |
-| D | #1413 | L | none | `packages/geometry/src/path.ts`, `tessellation.ts`; four child PRs |
+| A | #1403b | M | **#1403a merged** | wide-line node overrides; do not edit the #1403a fixture |
+| B | #1407 | L | #1405 helpful | `.four` binary; `scene-serializers.ts`, `manifest-catalog.ts`, `packages/serialization` |
+| C | #1410 | L | none | `packages/text/src/sdf-atlas.ts`, `packages/fourjs/src/sdf-text-material.ts`; #1410a then #1410b on this slot |
+
+**Flight 4e** (after #1410)
+
+| Slot | Issue | Size | Depends on | Exclusive / primary files |
+| --- | --- | --- | --- | --- |
+| A | #1411 | L | **#1410 merged** | `packages/text/src/text-layout.ts`, `shaping.ts`, `harfbuzz/`; four child PRs |
+| B | #1412 | M | none | `packages/scene/src/layers.ts`, `packages/physics/src/collider.ts`, post-process passes |
+| C | #1413 | L | none | `packages/geometry/src/path.ts`, `tessellation.ts`; four child PRs |
 
 ---
 
@@ -346,7 +352,7 @@ if needed.
 `shader-pass-node-page.mjs`. Existing `hull-outline` / selective-outline fixtures
 are evidence for native passes; this issue needs **named TSL constructors**.
 
-**Depends on:** Wave 2. Update `docs/R187-POSTPROCESSING.md` only if wiring
+**Depends on:** Flight 2a. Update `docs/R187-POSTPROCESSING.md` only if wiring
 changes. **Split:** `pass*` vs `toonOutlinePass` if >800.
 
 ### #1377 — Bump, normalMap, remaining frontFacing (M)
@@ -407,8 +413,10 @@ Files: `packages/render/src/variance-shadows.ts`, `shader-shadow-slots.ts`.
 **PR 1380b (nodes):** remaining constructors. Files: `packages/materials`
 lighting graph, `packages/render/src/lights.ts` only if 1380a has merged.
 
-**Docs:** `docs/guides/three-light-functions.md`. **Depends on:** Wave 2 / 3a.
-Last PR says `Closes #1380`.
+**Docs:** `docs/guides/three-light-functions.md`. **Depends on:** Wave 2.
+#1380a is flight 3a. #1380b is flight 3b and starts only after #1380a is on
+`main` (both may touch `packages/render/src/lights.ts`). Last PR says
+`Closes #1380`.
 
 ### #1381 — BSDF GGX family (M)
 
@@ -419,7 +427,7 @@ Last PR says `Closes #1380`.
 
 **Files:** `packages/render/src/ggx-energy.ts`, `packages/materials` BRDF helpers,
 new `shader-bsdf-ggx-page.mjs`. Isolate each helper in a graph (fog/attenuation
-pattern). **Depends on:** Wave 2. **Split:** anisotropic + DFGLUT as 1381b if
+pattern). **Depends on:** Flight 2a. **Split:** anisotropic + DFGLUT as 1381b if
 needed.
 
 ### #1382 — LTC, EON, environment BRDF (M)
@@ -428,7 +436,7 @@ needed.
 `LTC_Evaluate_Volume`, `LTC_Uv`, `getShIrradianceAt`.
 
 **Files:** new fixture (do not edit rect-area / probe-grid pages concurrently);
-`packages/render` area-light / SH sampling. **Depends on:** 3a. **Split:** LTC vs
+`packages/render` area-light / SH sampling. **Depends on:** Wave 2 (flight 3a). **Split:** LTC vs
 EON/SH.
 
 ### #1390 — Constructors and conversion helpers (L — split)
@@ -474,7 +482,7 @@ changes pixels).
 
 **Files:** new `packages/materials/src/shader-structural.ts`; new fixture. Zero
 static references today. **Do not edit `node-material-builder.ts` if #1391 is
-open.** **Depends on:** Wave 1; wait for #1391 if IR changes. **Split:** storage
+open.** **Depends on:** #1391 merged (flight 2b). **Split:** storage
 element as 1392b if WebGPU-only work balloons.
 
 ### #1393 — Loop, overload, event, debug, sampling, rotation (M)
@@ -486,7 +494,7 @@ element as 1392b if WebGPU-only work balloons.
 only for `matcapUV`. Bounded `LoopNode` only (unbounded loops stay out of the
 offline transpiler). Overload: compare with
 `tests/browser/fixtures/shader-overload-reference.mjs` **without editing it** if
-another PR might touch it — copy the pattern. **Depends on:** Wave 1. **Split:**
+another PR might touch it — copy the pattern. **Depends on:** #1391 merged (flight 2b). **Split:**
 `LoopNode` vs the rest.
 
 ### #1394 — Time, frame, RTT, reflector (M)
@@ -538,11 +546,13 @@ inventory fixtures concurrently. **Depends on:** 3a.
 `StorageInstancedBufferAttribute`.
 
 **1398a:** `QuadMesh`, `CubeRenderTarget`, **`three/tsl` `PMREMGenerator`**
-(different binding from `three`’s — compare the TSL one explicitly).
-**1398b:** storage attributes (`packages/geometry` + WebGPU).
-**1398c:** remaining host utilities as package tests.
+(different binding from `three`’s — compare the TSL one explicitly). Flight 3b.
+**1398b:** storage attributes (`packages/geometry` + WebGPU). Flight 3c, after
+1398a.
+**1398c:** remaining host utilities as package tests. Flight 3b; no PMREM edits.
 
-**Depends on:** 3b. Last PR `Closes #1398`.
+**Depends on:** Wave 2. Last PR `Closes #1398`. Do not run #1399’s PMREM work
+in the same flight as #1398a.
 
 ### #1399 — Material, PMREM, range, reference leftovers (M)
 
@@ -552,7 +562,8 @@ inventory fixtures concurrently. **Depends on:** 3a.
 **Files:** `packages/materials/src/node-material.ts`; PMREM under
 `packages/render`; package test that `Three_TSL` is the same object as
 `three/webgpu.TSL`; `reference$1` vs already-inventoried `reference`. **Depends
-on:** 3b. **Split:** observer + range vs PMREM.
+on:** #1398a merged (flight 3c). **Split:** observer + range vs PMREM if the
+PMREM helpers still conflict with #1398a’s diff.
 
 ### #1383 — Three Object JSON type matrix (M)
 
@@ -573,9 +584,10 @@ names. **Depends on:** none. **Split:** no.
 ### #1385 — Offline GLSL helper output parameters (M)
 
 **Files:** `tools/transpile-glsl.mjs`, related materials IR, `docs/guides/custom-shaders.md`,
-`tests/browser/fixtures/offline-tsl-check.ts` **only if #1395 is not editing
-code fixtures** — prefer a new `offline-glsl-outparam-check.ts`. Unbounded loops
-stay out of scope. **Do not touch `.github/workflows`.** **Depends on:** none.
+prefer a new `offline-glsl-outparam-check.ts` (do not edit
+`offline-tsl-check.ts` or `shader-code-portion-page.mjs`). Unbounded loops
+stay out of scope. **Do not touch `.github/workflows`.** Scheduled in flight
+3c, after #1395. **Depends on:** #1395 merged.
 
 ### #1386 — Tangent morph streams (USD/USDZ) (M)
 
@@ -628,12 +640,13 @@ issue. Document intentional gaps. **Split:** image/source refs vs sampler fields
 
 ### #1403 — Node-material customization (L — two PRs)
 
-**1403a:** `PointsNodeMaterial` / `SpriteNodeMaterial` `positionNode`,
+**1403a (flight 4c):** `PointsNodeMaterial` / `SpriteNodeMaterial` `positionNode`,
 `scaleNode`, `colorNode`, `opacityNode`.
-**1403b:** `Line2NodeMaterial` overrides.
+**1403b (flight 4d, after 1403a is on `main`):** `Line2NodeMaterial` overrides.
 
-**Files:** `packages/materials` point/sprite/line materials; new fixtures (do not
-edit existing line2 pages concurrently). **Depends on:** 4b. Last PR closes.
+**Files:** `packages/materials` point/sprite materials in 1403a and line
+materials in 1403b; new fixtures (do not edit existing line2 pages, and do not
+edit the other child’s fixture). **Depends on:** flight 4b. Last PR closes.
 
 ### #1404 — Volume node materials, arbitrary sampling graphs (M)
 
@@ -675,7 +688,8 @@ on:** #1405 helpful, not required. Last PR closes.
 Distinct from #1383 and #1386. Each PR moves **one** least-covered family in
 `docs/guides/three-loader-modules.md` / `docs/R187-EXPORTERS.md` from scoped to
 compared (material extension, animation clip, external resource, or
-write-then-read). **Depends on:** #1383 preferred. Last remaining family PR
+write-then-read). **Depends on:** #1383 merged (shared `docs/guides/three-loader-modules.md` and
+`three-scene-writer.ts`). Last remaining family PR
 closes the issue, or leave the issue open until the TODO bullet is honestly
 done — do not close after a single family if the bullet still lists work.
 
@@ -700,11 +714,11 @@ extend `sdf-text-check.ts` / new MSDF spec; sharp corners.
 
 ### #1411 — Text layout: bidi, fallback, spans, path (L — four PRs)
 
-**Depends on:** #1410 if sharing `TextLayout` records; otherwise can start 1411a
-after 1410a.
+**Depends on:** #1410 merged (flight 4e). Do not run beside #1410.
 
-Files: `packages/text/src/text-layout.ts`, `shaping.ts`, HarfBuzz subpath,
-`packages/text/tests/`. One PR each: mixed-direction paragraphs; ordered font
+Files: `packages/text/src/text-layout.ts`, `shaping.ts`,
+`packages/text/src/harfbuzz/`, `packages/text/tests/`. One PR each:
+mixed-direction paragraphs; ordered font
 fallback; rich spans; text on a path. Arabic/Latin fixtures. Update
 `docs/AUDIT-120.md` only when all four land; last PR closes.
 
