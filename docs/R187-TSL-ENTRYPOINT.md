@@ -216,9 +216,9 @@ lower bound is **751 of 819** (526 inventory + 225 outside).
 | #1395a code nodes (7 GPU) | `CodeNode`, `ExpressionNode`, `FunctionNode`, `FunctionCallNode`, `call`, `code`, `expression` | [Code-node fixture](../tests/browser/fixtures/shader-code-nodes-page.mjs) · [CPU oracle](../tests/browser/fixtures/shader-code-nodes-expected.mjs) · [Package checks](../packages/materials/tests/shader-code-nodes.test.mjs) |
 
 Each of the six rows is a full RGBA readback on WebGL2 and WebGPU against pinned
-three.js `0.187.0` and a closed-form CPU value. The GLSL row uses `vec4(...)` and
-the WGSL row `vec4<f32>(...)`, so the two backends do not share one source
-string. Every column is a distinct input, every row stays off the page's clear
+three.js `0.187.0` and a closed-form CPU value. The GLSL row spells its vector
+constructor in GLSL and the WGSL row in WGSL, with the `vec4` and `f32` type
+names of each language, so the two backends do not share one source string. Every column is a distinct input, every row stays off the page's clear
 colour on both sides, and fourJS matches r187 exactly after the CPU check.
 `CodeNode` and `code` are exercised through an include the row's helper calls:
 an empty include is a compile error, so the row cannot pass without it.
