@@ -159,8 +159,8 @@ The seventeen `nodes/tsl` control-flow and node-authoring names below were uncre
 
 The four `nodes/display` pass scope and factory names below were uncredited. They do not overlap the 184 outside names through #1391, so they raise outside-inventory credit to **188** and the documented lower bound to **714 of 819** (526 inventory + 188 outside). The color rows render a two-quad scene into each pass and compare all four channels per texel against r187 at an 8×8 target on WebGL2 and WebGPU; the depth row compares the r187 `depthPass` linear-depth output texel by texel and requires every texel to equal the closed-form view-Z composition for one of the two subject depths or the cleared background. The `ToonOutlinePassNode` and `toonOutlinePass` constructors follow in the outline PR that closes #1376.
 
-| Group                           | Newly counted bindings                         | Evidence                                                                                                                                            |
-| ------------------------------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Group                           | Newly counted bindings                         | Evidence                                                                                                                                             |
+| ------------------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | #1376 TSL pass constructors (4) | `PassNode`, `depthPass`, `pass`, `passTexture` | [Pass-node fixture](../tests/browser/fixtures/shader-pass-node-page.mjs) · [Native pass package checks](../packages/render/tests/pass-node.test.mjs) |
 
 ## Reproduce
