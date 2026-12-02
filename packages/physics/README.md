@@ -30,3 +30,9 @@ Implements §20–§34 and §37 (§101, Part IV) of [`docs/SPECIFICATION.md`](..
 Unit tests are colocated in `tests/` per §92.
 
 Workspace name `@fourjs/physics`; publishes as `@danielsimonjr/fourjs-physics`.
+
+## Constraint and load diagnostics
+
+`PhysicsWorld.forEachJointAnchor` visits the solver-world origins and attachment points of both connected bodies, including sleep and independent rotation. Rapier, Box2D and PhysJS read their current constraints. Pending anchor edits appear after the world sends them to the solver.
+
+Set `world.captureAppliedForces = true` to retain the most recent fixed step’s submitted linear force commands and application points. `world.forEachAppliedForce` visits the samples in body registration and submission order. The capture is off by default. [Drawing the lines](../diagnostics/README.md#joint-anchors-and-applied-forces)

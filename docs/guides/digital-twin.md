@@ -160,12 +160,10 @@ umbrella (`examples/gltf-model` is the worked page). Procedural geometry
 
 - Same-runtime determinism only; `"cross-platform"` is a declared §33 tier,
   not yet a claim.
-- §34 world-_configuration_ mismatch is not refused on restore (adapter
-  name/version are checked; gravity etc. are your responsibility).
+- Snapshot restore checks adapter identity and version. Snapshots carrying world configuration also check the simulation settings.
 - Restored node ids can collide with the live id counter — instantiate into
   a fresh application, as the round-trip suites do.
-- Debug overlays for force vectors and joint anchors are staged
-  (`DEBUG_DRAW_STAGED`).
+- Joint overlays read live constraint anchors. Force overlays show the submitted linear loads when `world.captureAppliedForces` is enabled. Joint reaction measurements depend on the adapter. [Physics overlay guide](../../packages/diagnostics/README.md#joint-anchors-and-applied-forces)
 
 ## Cross-references
 

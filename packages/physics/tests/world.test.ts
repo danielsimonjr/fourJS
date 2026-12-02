@@ -1800,3 +1800,47 @@ describe("event interest (2026-09-11): the adapter is told when nobody listens f
     world.dispose();
   });
 });
+
+it("retains submitted nonzero linear loads until the next fixed step without waking a body to inspect it", async () => {
+  const { world, adapter } = makeWorld();
+  world.captureAppliedForces = true;
+  await world.initialize();
+  try {
+    const node = dynamicNode();
+    world.addBody(node);
+    const body = node.getComponent(RigidBody)!;
+    const center = vi.spyOn(adapter, "getBodyCenterOfMass");
+    const rows: number[][] = [];
+    const read = () => {
+      rows.length = 0;
+      world.forEachAppliedForce((p, f) =>
+        rows.push([p.x, p.y, p.z, f.x, f.y, f.z]),
+      );
+      return rows;
+    };
+    expect(read()).toEqual([]);
+    world.step(1 / 60);
+    expect(center).not.toHaveBeenCalled();
+    const force = new Vector3(-1, 4, 0),
+      point = new Vector3(3, 1, 0);
+    for (let i = 0; i < 2; i++) {
+      body.applyForce(force);
+      body.applyForceAtPoint(force, point);
+      body.applyForceAtPoint(new Vector3(), point);
+      world.step(1 / 60);
+      expect(read()).toHaveLength(2);
+      expect(rows[1]).toEqual([3, 1, 0, -1, 4, 0]);
+    }
+    expect(center).toHaveBeenCalledTimes(2);
+    body.applyForce(new Vector3(1e-200, 0, 0));
+    world.step(1 / 60);
+    expect(read()[0][3]).toBe(1e-200);
+
+    world.removeBody(node);
+    expect(read()).toEqual([]);
+    world.captureAppliedForces = false;
+    expect(read()).toEqual([]);
+  } finally {
+    world.dispose();
+  }
+});
