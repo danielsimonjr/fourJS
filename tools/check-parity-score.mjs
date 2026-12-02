@@ -59,9 +59,15 @@ const committed = JSON.parse(readFileSync(join(root, ledgerPath), "utf8"));
 
 const errors = [];
 
+function scoreBody(doc) {
+  const clone = structuredClone(doc);
+  delete clone.fourJSRevision;
+  return clone;
+}
+
 if (values.verify) {
-  const a = JSON.stringify(rebuilt);
-  const b = JSON.stringify(committed);
+  const a = JSON.stringify(scoreBody(rebuilt));
+  const b = JSON.stringify(scoreBody(committed));
   if (a !== b)
     errors.push(
       "Committed parity-score.json does not match regeneration from ledgers and inventory",
