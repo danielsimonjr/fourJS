@@ -81,11 +81,14 @@ jobs:
         if: steps.scope.outputs.prose == 'true'
         env:
           FILES: ${{ steps.scope.outputs.files }}
+          PARITY_SCORE_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           bun install --frozen-lockfile
           read -ra ledgers <<< "$FILES"
           bunx --no-install prettier --check "${ledgers[@]}"
           bun run check-docs
+          node tools/check-parity-score.mjs
+          node --test tools/check-parity-score.test.mjs
           bun run check-spec
 
   checks:
@@ -217,9 +220,13 @@ jobs:
 
       - name: Check documentation truth
         if: *eligible
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           bun run check-docs
+          node tools/check-parity-score.mjs
           node --test tools/docs/three-method-sites.test.mjs
+          node --test tools/check-parity-score.test.mjs
 
       - name: Check compatibility tables
         if: *eligible

@@ -8,6 +8,13 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-02 — TSL parity score CI guard
+
+- Added [`docs/parity-score.json`](docs/parity-score.json) and
+  `tools/check-parity-score.mjs` so credited `three/tsl` bindings cannot drop without
+  failing **Build and static checks** or the prose documentation route. Regenerate with
+  `node tools/check-parity-score.mjs --write` after ledger edits.
+
 ### 2026-12-02 — TSL parity ledger refresh
 
 - Recomputed the public `three/tsl` behavioral lower bound to **609 of 819** after

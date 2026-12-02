@@ -15,7 +15,8 @@ readable; never delete the pointer itself.
   (includes 49 MaterialX `mx_*` exports and display `luminance` /
   `workingLuminanceCoefficients`). Reproduce the static scan with
   `node tools/docs/three-tsl-inventory.mjs --json`; behavioral credit is in
-  `docs/R187-TSL-ENTRYPOINT.md`.
+  `docs/R187-TSL-ENTRYPOINT.md`. CI enforces the same figure through
+  `docs/parity-score.json` and `node tools/check-parity-score.mjs` (#1401).
 
 - 2026-12-01 — MaterialX fields share a fixed lookup3 lattice hash with the wood shader. The wide fractal regression uses the r187 WebGPU reference for both native renderers because the original RGBA WebGL shader can exhaust SwiftShader during compilation.
 

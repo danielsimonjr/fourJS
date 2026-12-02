@@ -19,6 +19,7 @@
     "character:build": "bunx vite build examples/character-controller",
     "check-compat": "bun tools/generate-compatibility.mjs --check",
     "check-docs": "bun tools/check-docs.mjs",
+    "check-parity-score": "node tools/check-parity-score.mjs",
     "check-spec": "bun tools/check-spec.mjs",
     "coverage": "bun tools/run-in-packages.mjs --concurrency=4 vitest run --coverage --config ../../vitest.coverage.config.ts",
     "docs": "bun run --filter @fourjs-tools/docs build",

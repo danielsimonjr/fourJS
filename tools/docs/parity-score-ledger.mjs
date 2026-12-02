@@ -1,0 +1,273 @@
+// Build and validate the machine-readable three/tsl parity score ledger.
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
+
+const INVENTORY_EVIDENCE = {
+  core: "docs/R187-TSL-CORE.md",
+  accessors: "docs/R187-TSL-ACCESSORS.md",
+  mathUtils: "docs/R187-TSL-MATH-UTILITIES.md",
+  compute: "docs/R187-TSL-COMPUTE.md",
+};
+
+const LEDGER_SOURCES = [
+  "docs/R187-PARITY-STATUS.md",
+  "docs/R187-TSL-ENTRYPOINT.md",
+];
+
+const PROSE_FILES = [
+  "docs/R187-PARITY-STATUS.md",
+  "docs/R187-TSL-ENTRYPOINT.md",
+];
+
+/** Repository-relative path with forward slashes. */
+function normalizePath(path) {
+  return path.split(/[/\\]/).join("/").replace(/^\.\//, "");
+}
+
+/** First repository-relative evidence path from a markdown evidence cell. */
+export function primaryEvidencePath(markdownCell, sourceFile) {
+  const matches = [...markdownCell.matchAll(/\[[^\]]*\]\(([^)]+)\)/g)].map(
+    (m) => m[1],
+  );
+  for (const href of matches) {
+    if (/^https?:\/\//.test(href)) continue;
+    const [path] = href.split("#");
+    if (!path) continue;
+    const abs = join(dirname(join(root, sourceFile)), path);
+    const rel = normalizePath(relative(root, abs));
+    if (!rel.startsWith("..")) return rel;
+  }
+  return null;
+}
+
+/** Parses backtick identifier lists in ledger table cells. */
+function parseBacktickNames(cell) {
+  return [...cell.matchAll(/`([^`]+)`/g)].map((m) => m[1].trim());
+}
+
+/**
+ * Outside-inventory behavioral credits recorded in parity prose ledgers.
+ * @returns {Map<string, string>} r187 export name → evidence path
+ */
+export function parseOutsideCreditsFromDocs() {
+  /** @type {Map<string, string>} */
+  const credits = new Map();
+
+  const mergeRow = (names, evidenceCell, sourceFile) => {
+    const evidence = primaryEvidencePath(evidenceCell, sourceFile);
+    assert.ok(
+      evidence,
+      `No local evidence path in ${sourceFile} for ${names.join(", ")}`,
+    );
+    for (const name of names) {
+      const prior = credits.get(name);
+      if (prior && prior !== evidence) {
+        assert.equal(
+          prior,
+          evidence,
+          `Conflicting evidence for ${name}: ${prior} vs ${evidence}`,
+        );
+      }
+      credits.set(name, evidence);
+    }
+  };
+
+  const status = readFileSync(join(root, "docs/R187-PARITY-STATUS.md"), "utf8");
+  const statusSlice = status.match(
+    /### Public shader entry point\n\n([\s\S]*?)\n\nThe following groups/,
+  )?.[1];
+  assert.ok(statusSlice, "Missing public shader entry point table");
+  for (const row of statusSlice.matchAll(
+    /^\| ([^|]+) \| ([^|]+) \| ([^|]+) \|$/gm,
+  )) {
+    const behavior = row[1].trim();
+    if (behavior === "Behavior" || behavior.startsWith("---")) continue;
+    const names = parseBacktickNames(row[2]);
+    if (!names.length) continue;
+    mergeRow(names, row[3], "docs/R187-PARITY-STATUS.md");
+  }
+
+  const entry = readFileSync(join(root, "docs/R187-TSL-ENTRYPOINT.md"), "utf8");
+  const comparisonSections = [
+    "## Named comparisons through #1359",
+    "## Named comparisons through #1361",
+    "## Named comparisons through #1371",
+  ];
+  for (const heading of comparisonSections) {
+    const start = entry.indexOf(heading);
+    assert.ok(start >= 0, `Missing ${heading}`);
+    const next = entry.indexOf("\n## ", start + heading.length);
+    const slice = entry.slice(start, next < 0 ? undefined : next);
+    for (const row of slice.matchAll(
+      /^\| ([^|]+) \| ([^|]+) \| ([^|]+) \|$/gm,
+    )) {
+      const lead = row[1].trim();
+      if (
+        lead === "Merged group" ||
+        lead === "Group" ||
+        lead.startsWith("---") ||
+        lead.startsWith("Group ")
+      )
+        continue;
+      if (!lead.startsWith("#")) continue;
+      const names = parseBacktickNames(row[2]);
+      if (!names.length) continue;
+      mergeRow(names, row[3], "docs/R187-TSL-ENTRYPOINT.md");
+    }
+  }
+
+  return credits;
+}
+
+/** Loads the three/tsl inventory audit JSON at the current revision. */
+export function loadTslInventoryAudit() {
+  const raw = execFileSync(
+    "node",
+    ["tools/docs/three-tsl-inventory.mjs", "--json"],
+    { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
+  );
+  return JSON.parse(raw);
+}
+
+/**
+ * Builds the parity score document from the inventory audit and prose ledgers.
+ * @returns {object}
+ */
+export function buildParityScoreDocument() {
+  const audit = loadTslInventoryAudit();
+  const outsideFromDocs = parseOutsideCreditsFromDocs();
+  /** @type {Record<string, { evidence: string, source: string }>} */
+  const credited = {};
+
+  for (const [name, record] of Object.entries(audit.bindings)) {
+    if (record.inventory) {
+      const evidence = INVENTORY_EVIDENCE[record.inventory];
+      assert.ok(evidence, `Unknown inventory ${record.inventory} for ${name}`);
+      credited[name] = { evidence, source: "inventory" };
+    }
+  }
+
+  for (const [name, evidence] of outsideFromDocs) {
+    const binding = audit.bindings[name];
+    assert.ok(binding, `Credited unknown export: ${name}`);
+    assert.ok(
+      !binding.inventory,
+      `Outside credit listed under inventory: ${name}`,
+    );
+    credited[name] = { evidence, source: "outside" };
+  }
+
+  const inventoryCredit = Object.values(credited).filter(
+    (r) => r.source === "inventory",
+  ).length;
+  const outsideCredit = Object.values(credited).filter(
+    (r) => r.source === "outside",
+  ).length;
+  const creditedLowerBound = inventoryCredit + outsideCredit;
+
+  assert.equal(audit.entryNames, 819);
+  assert.equal(inventoryCredit, 526);
+  assert.equal(outsideCredit, 83);
+  assert.equal(creditedLowerBound, 609);
+
+  const names = Object.keys(credited).sort((a, b) => a.localeCompare(b));
+  const ordered = {};
+  for (const name of names) ordered[name] = credited[name];
+
+  return {
+    schemaVersion: 1,
+    route: "three/tsl",
+    threeRevision: audit.three,
+    fourJSRevision: audit.fourJS,
+    totalPublicBindings: audit.entryNames,
+    inventoryCredit,
+    outsideBehavioralCredit: outsideCredit,
+    creditedLowerBound,
+    ledgerSources: LEDGER_SOURCES,
+    credited: ordered,
+  };
+}
+
+const CURRENT_BOUND_CHECKS = [
+  {
+    file: "docs/R187-PARITY-STATUS.md",
+    pattern: /\*\*609 of 819 public TSL bindings\*\*/,
+    label: "parity status public shader bound",
+  },
+  {
+    file: "docs/R187-TSL-ENTRYPOINT.md",
+    pattern: /documented lower bound is \*\*609 of 819\*\*/,
+    label: "TSL entry-point latest bound",
+  },
+];
+
+/** Verifies the current lower bound in key prose locations. */
+export function checkCurrentProseBound(expected, rootDir = root) {
+  const errors = [];
+  for (const { file, pattern, label } of CURRENT_BOUND_CHECKS) {
+    const text = readFileSync(join(rootDir, file), "utf8");
+    if (!pattern.test(text))
+      errors.push(`Prose missing ${expected} at ${label} (${file})`);
+  }
+  return errors;
+}
+
+/** @param {object} doc parity-score.json body */
+export function validateParityScoreDocument(doc, options = {}) {
+  const errors = [];
+  const rootDir = options.root ?? root;
+
+  if (doc.schemaVersion !== 1) errors.push("schemaVersion must be 1");
+  if (doc.route !== "three/tsl") errors.push('route must be "three/tsl"');
+  if (doc.totalPublicBindings !== 819)
+    errors.push("totalPublicBindings must be 819");
+
+  const credited = doc.credited ?? {};
+  const names = Object.keys(credited);
+  const inventoryCredit = names.filter(
+    (n) => credited[n].source === "inventory",
+  ).length;
+  const outsideCredit = names.filter(
+    (n) => credited[n].source === "outside",
+  ).length;
+
+  if (inventoryCredit !== doc.inventoryCredit)
+    errors.push("inventoryCredit disagrees with credited map");
+  if (outsideCredit !== doc.outsideBehavioralCredit)
+    errors.push("outsideBehavioralCredit disagrees with credited map");
+  if (inventoryCredit + outsideCredit !== doc.creditedLowerBound)
+    errors.push("creditedLowerBound must equal inventory + outside credits");
+
+  for (const name of names) {
+    const row = credited[name];
+    if (!row?.evidence || typeof row.evidence !== "string")
+      errors.push(`Missing evidence for ${name}`);
+    else if (!existsSync(join(rootDir, row.evidence)))
+      errors.push(`Missing evidence file for ${name}: ${row.evidence}`);
+  }
+
+  errors.push(...checkCurrentProseBound(doc.creditedLowerBound, rootDir));
+
+  return { errors, inventoryCredit, outsideCredit, nameCount: names.length };
+}
+
+/** Compare current score against a baseline document (non-regression). */
+export function compareParityScoreBaseline(current, baseline) {
+  const errors = [];
+  if (!baseline) return errors;
+  if (current.creditedLowerBound < baseline.creditedLowerBound) {
+    errors.push(
+      `Credited lower bound regressed: ${current.creditedLowerBound} < ${baseline.creditedLowerBound}`,
+    );
+  }
+  for (const name of Object.keys(baseline.credited ?? {})) {
+    if (!current.credited?.[name])
+      errors.push(`Removed credited name: ${name}`);
+  }
+  return errors;
+}

@@ -1,0 +1,2452 @@
+{
+  "schemaVersion": 1,
+  "route": "three/tsl",
+  "threeRevision": "0.187.0",
+  "fourJSRevision": "7cf211c14e110fafb3eaefdeb2c5052b03e2ee7d",
+  "totalPublicBindings": 819,
+  "inventoryCredit": 526,
+  "outsideBehavioralCredit": 83,
+  "creditedLowerBound": 609,
+  "ledgerSources": [
+    "docs/R187-PARITY-STATUS.md",
+    "docs/R187-TSL-ENTRYPOINT.md"
+  ],
+  "credited": {
+    "abs": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "acesFilmicToneMapping": {
+      "evidence": "tests/browser/fixtures/shader-tone-mapping-page.mjs",
+      "source": "outside"
+    },
+    "acos": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "acosh": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "add": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "agxToneMapping": {
+      "evidence": "tests/browser/fixtures/shader-tone-mapping-page.mjs",
+      "source": "outside"
+    },
+    "all": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "alphaT": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "ambientOcclusion": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "and": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "anisotropy": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "anisotropyB": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "anisotropyT": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "any": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "array": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "ArrayNode": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "asin": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "asinh": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "assign": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "AssignNode": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "atan": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "atanh": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "atomicAdd": {
+      "evidence": "docs/R187-TSL-COMPUTE.md",
+      "source": "inventory"
+    },
+    "atomicAnd": {
+      "evidence": "docs/R187-TSL-COMPUTE.md",
+      "source": "inventory"
+    },
+    "atomicFunc": {
+      "evidence": "docs/R187-TSL-COMPUTE.md",
+      "source": "inventory"
+    },
+    "atomicLoad": {
+      "evidence": "docs/R187-TSL-COMPUTE.md",
+      "source": "inventory"
+    },
+    "atomicMax": {
+      "evidence": "docs/R187-TSL-COMPUTE.md",
+      "source": "inventory"
+    },
+    "atomicMin": {
+      "evidence": "docs/R187-TSL-COMPUTE.md",
+      "source": "inventory"
+    },
+    "atomicOr": {
+      "evidence": "docs/R187-TSL-COMPUTE.md",
+      "source": "inventory"
+    },
+    "atomicStore": {
+      "evidence": "docs/R187-TSL-COMPUTE.md",
+      "source": "inventory"
+    },
+    "atomicSub": {
+      "evidence": "docs/R187-TSL-COMPUTE.md",
+      "source": "inventory"
+    },
+    "atomicXor": {
+      "evidence": "docs/R187-TSL-COMPUTE.md",
+      "source": "inventory"
+    },
+    "attenuationColor": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "attenuationDistance": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "attribute": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "attributeArray": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "AttributeNode": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "backgroundBlurriness": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "backgroundIntensity": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "backgroundRotation": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "batch": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "batchColor": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "batchIndirectIndex": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "bentNormalView": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "billboarding": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "bitAnd": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "bitangentGeometry": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "bitangentLocal": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "bitangentView": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "bitangentViewFrame": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "bitangentWorld": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "bitcast": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "bitNot": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "bitOr": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "bitXor": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "Break": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "buffer": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "bufferAttribute": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "BufferAttributeNode": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "BufferNode": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "builtin": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "builtinAOContext": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "builtinGIContext": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "BuiltinNode": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "builtinShadowContext": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "bypass": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "BypassNode": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "cache": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "cameraFar": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "cameraIndex": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "cameraNear": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "cameraNormalMatrix": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "cameraPosition": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "cameraProjectionMatrix": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "cameraProjectionMatrixInverse": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "cameraViewMatrix": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "cameraViewport": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "cameraWorldMatrix": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "cbrt": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "ceil": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "checker": {
+      "evidence": "tests/browser/fixtures/shader-checker-page.mjs",
+      "source": "outside"
+    },
+    "cineonToneMapping": {
+      "evidence": "tests/browser/fixtures/shader-tone-mapping-page.mjs",
+      "source": "outside"
+    },
+    "clamp": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "clearcoat": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "clearcoatNormalView": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "clearcoatRoughness": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "clipping": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "clippingAlpha": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "ClippingNode": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "clipSpace": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "ColorSpaceNode": {
+      "evidence": "docs/guides/shader-display-colors.md",
+      "source": "outside"
+    },
+    "colorSpaceToWorking": {
+      "evidence": "docs/guides/shader-display-colors.md",
+      "source": "outside"
+    },
+    "colorToDirection": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "compute": {
+      "evidence": "docs/R187-TSL-COMPUTE.md",
+      "source": "inventory"
+    },
+    "computeKernel": {
+      "evidence": "docs/R187-TSL-COMPUTE.md",
+      "source": "inventory"
+    },
+    "computeSkinning": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "Const": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "ConstNode": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "context": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "ContextNode": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "Continue": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "convertColorSpace": {
+      "evidence": "docs/guides/shader-display-colors.md",
+      "source": "outside"
+    },
+    "convertToTexture": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "cos": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "cosh": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "countLeadingZeros": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "countOneBits": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "countTrailingZeros": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "cross": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "cubeTexture": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "cubeTextureBase": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "CubeTextureNode": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "dashSize": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "debug": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "decrement": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "decrementBefore": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "defaultBuildStages": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "defaultShaderStages": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "degrees": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "densityFogFactor": {
+      "evidence": "tests/browser/fixtures/shader-height-fog-page.mjs",
+      "source": "outside"
+    },
+    "determinant": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "dFdx": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "dFdy": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "difference": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "diffuseColor": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "diffuseContribution": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "diffuseRoughness": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "directionToColor": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "directPointLight": {
+      "evidence": "tests/browser/fixtures/point-decay-page.mjs",
+      "source": "outside"
+    },
+    "Discard": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "dispersion": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "distance": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "div": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "dot": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "dot4I8Packed": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "dot4U8Packed": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "drawIndex": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "dynamicBufferAttribute": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "emissive": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "equal": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "equirectDirection": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "equirectUV": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "exp": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "exp2": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "exponentialHeightFogFactor": {
+      "evidence": "tests/browser/fixtures/shader-height-fog-page.mjs",
+      "source": "outside"
+    },
+    "faceforward": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "faceForward": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "floatBitsToInt": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "floatBitsToUint": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "floor": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "fog": {
+      "evidence": "tests/browser/fixtures/shader-height-fog-page.mjs",
+      "source": "outside"
+    },
+    "fract": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "frameGroup": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "fwidth": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "gain": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "gapSize": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "getDistanceAttenuation": {
+      "evidence": "tests/browser/fixtures/point-decay-page.mjs",
+      "source": "outside"
+    },
+    "getNormalFromDepth": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "getParallaxCorrectNormal": {
+      "evidence": "docs/R187-TSL-ENTRYPOINT.md",
+      "source": "outside"
+    },
+    "getScreenPosition": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "getScreenPositionFromClip": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "getTextureIndex": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "getTextureType": {
+      "evidence": "packages/materials/tests/shader-node-utilities.test.mjs",
+      "source": "outside"
+    },
+    "getTypeFromLength": {
+      "evidence": "packages/materials/tests/shader-node-utilities.test.mjs",
+      "source": "outside"
+    },
+    "getViewPosition": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "globalId": {
+      "evidence": "docs/R187-TSL-COMPUTE.md",
+      "source": "inventory"
+    },
+    "greaterThan": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "greaterThanEqual": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "hardwareClipping": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "hash": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "hashArray": {
+      "evidence": "packages/materials/tests/shader-node-utilities.test.mjs",
+      "source": "outside"
+    },
+    "hashString": {
+      "evidence": "packages/materials/tests/shader-node-utilities.test.mjs",
+      "source": "outside"
+    },
+    "highpModelNormalViewMatrix": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "highpModelViewMatrix": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "increment": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "incrementBefore": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "IndexNode": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "InputNode": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "inspect": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "InspectorNode": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "instance": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "instanceColor": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "instancedArray": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "instancedBufferAttribute": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "instancedDynamicBufferAttribute": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "instancedMesh": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "instanceIndex": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "intBitsToFloat": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "interleavedGradientNoise": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "inverse": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "inversesqrt": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "inverseSqrt": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "invocationLocalIndex": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "invocationSubgroupIndex": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "ior": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "iridescence": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "iridescenceIOR": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "iridescenceThickness": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "isArrayAsParameter": {
+      "evidence": "packages/materials/tests/shader-node-utilities.test.mjs",
+      "source": "outside"
+    },
+    "isBackgroundDepth": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "isolate": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "IsolateNode": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "label": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "length": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "lengthSq": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "lessThan": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "lessThanEqual": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "lightPosition": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "lightProjectionUV": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "lightShadowMatrix": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "lightTargetDirection": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "lightTargetPosition": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "lightViewPosition": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "linearToneMapping": {
+      "evidence": "tests/browser/fixtures/shader-tone-mapping-page.mjs",
+      "source": "outside"
+    },
+    "localId": {
+      "evidence": "docs/R187-TSL-COMPUTE.md",
+      "source": "inventory"
+    },
+    "log": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "log2": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "Loop": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "luminance": {
+      "evidence": "docs/guides/shader-display-colors.md",
+      "source": "outside"
+    },
+    "materialAlphaTest": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "materialAnisotropy": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "materialAnisotropyVector": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "materialAO": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "materialAttenuationColor": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "materialAttenuationDistance": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "materialClearcoat": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "materialClearcoatNormal": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "materialClearcoatRoughness": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "materialColor": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "materialDiffuseRoughness": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "materialDispersion": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "materialEmissive": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "materialEnvIntensity": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "materialEnvRotation": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "materialIOR": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "materialIridescence": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "materialIridescenceIOR": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "materialIridescenceThickness": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "materialLightMap": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "materialLineDashOffset": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "materialLineDashSize": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "materialLineGapSize": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "materialLineScale": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "materialLineWidth": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "materialMetalness": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "MaterialNode": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "materialNormal": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "materialOpacity": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "materialPointSize": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "materialReference": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "MaterialReferenceNode": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "materialReflectivity": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "materialRefractionRatio": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "materialRetroreflectivity": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "materialRotation": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "materialRoughness": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "materialSheen": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "materialSheenRoughness": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "materialShininess": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "materialSpecular": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "materialSpecularColor": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "materialSpecularIntensity": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "materialSpecularStrength": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "materialThickness": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "materialTransmission": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "max": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "maxMipLevel": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "mediumpModelViewMatrix": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "mergeContext": {
+      "evidence": "packages/materials/tests/shader-node-utilities.test.mjs",
+      "source": "outside"
+    },
+    "metalness": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "min": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "mix": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "mixElement": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "mod": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "modelDirection": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "ModelNode": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "modelNormalMatrix": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "modelPosition": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "modelRadius": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "modelScale": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "modelViewMatrix": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "modelViewPosition": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "modelViewProjection": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "modelWorldMatrix": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "modelWorldMatrixInverse": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "morphColor": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "morphReference": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "mrt": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "MRTNode": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "mul": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "mx_aastep": {
+      "evidence": "docs/guides/materialx-shader-functions.md",
+      "source": "outside"
+    },
+    "mx_add": {
+      "evidence": "docs/R187-TSL-ENTRYPOINT.md",
+      "source": "outside"
+    },
+    "mx_atan2": {
+      "evidence": "tests/browser/fixtures/materialx-numeric-cases.mjs",
+      "source": "outside"
+    },
+    "mx_cell_noise_float": {
+      "evidence": "docs/guides/materialx-shader-functions.md",
+      "source": "outside"
+    },
+    "mx_cell_noise_vec3": {
+      "evidence": "docs/guides/materialx-shader-functions.md",
+      "source": "outside"
+    },
+    "mx_contrast": {
+      "evidence": "tests/browser/fixtures/materialx-numeric-cases.mjs",
+      "source": "outside"
+    },
+    "mx_divide": {
+      "evidence": "docs/R187-TSL-ENTRYPOINT.md",
+      "source": "outside"
+    },
+    "mx_fractal_noise_float": {
+      "evidence": "docs/guides/materialx-shader-functions.md",
+      "source": "outside"
+    },
+    "mx_fractal_noise_float_2d": {
+      "evidence": "docs/guides/materialx-shader-functions.md",
+      "source": "outside"
+    },
+    "mx_fractal_noise_vec2": {
+      "evidence": "docs/guides/materialx-shader-functions.md",
+      "source": "outside"
+    },
+    "mx_fractal_noise_vec3": {
+      "evidence": "docs/guides/materialx-shader-functions.md",
+      "source": "outside"
+    },
+    "mx_fractal_noise_vec4": {
+      "evidence": "docs/guides/materialx-shader-functions.md",
+      "source": "outside"
+    },
+    "mx_frame": {
+      "evidence": "tests/browser/fixtures/materialx-time-conversion-page.mjs",
+      "source": "outside"
+    },
+    "mx_heighttonormal": {
+      "evidence": "tests/browser/fixtures/materialx-time-conversion-page.mjs",
+      "source": "outside"
+    },
+    "mx_hsvtorgb": {
+      "evidence": "docs/R187-TSL-ENTRYPOINT.md",
+      "source": "outside"
+    },
+    "mx_ifequal": {
+      "evidence": "tests/browser/fixtures/materialx-numeric-cases.mjs",
+      "source": "outside"
+    },
+    "mx_ifgreater": {
+      "evidence": "tests/browser/fixtures/materialx-numeric-cases.mjs",
+      "source": "outside"
+    },
+    "mx_ifgreatereq": {
+      "evidence": "tests/browser/fixtures/materialx-numeric-cases.mjs",
+      "source": "outside"
+    },
+    "mx_invert": {
+      "evidence": "docs/guides/materialx-shader-functions.md",
+      "source": "outside"
+    },
+    "mx_modulo": {
+      "evidence": "docs/guides/materialx-shader-functions.md",
+      "source": "outside"
+    },
+    "mx_multiply": {
+      "evidence": "docs/R187-TSL-ENTRYPOINT.md",
+      "source": "outside"
+    },
+    "mx_noise_float": {
+      "evidence": "docs/guides/materialx-shader-functions.md",
+      "source": "outside"
+    },
+    "mx_noise_vec3": {
+      "evidence": "docs/guides/materialx-shader-functions.md",
+      "source": "outside"
+    },
+    "mx_noise_vec4": {
+      "evidence": "docs/guides/materialx-shader-functions.md",
+      "source": "outside"
+    },
+    "mx_place2d": {
+      "evidence": "docs/guides/materialx-shader-functions.md",
+      "source": "outside"
+    },
+    "mx_power": {
+      "evidence": "docs/guides/materialx-shader-functions.md",
+      "source": "outside"
+    },
+    "mx_ramp4": {
+      "evidence": "docs/guides/materialx-shader-functions.md",
+      "source": "outside"
+    },
+    "mx_ramplr": {
+      "evidence": "docs/guides/materialx-shader-functions.md",
+      "source": "outside"
+    },
+    "mx_ramptb": {
+      "evidence": "docs/guides/materialx-shader-functions.md",
+      "source": "outside"
+    },
+    "mx_rgbtohsv": {
+      "evidence": "docs/R187-TSL-ENTRYPOINT.md",
+      "source": "outside"
+    },
+    "mx_rotate2d": {
+      "evidence": "docs/guides/materialx-shader-functions.md",
+      "source": "outside"
+    },
+    "mx_rotate3d": {
+      "evidence": "docs/guides/materialx-shader-functions.md",
+      "source": "outside"
+    },
+    "mx_safepower": {
+      "evidence": "tests/browser/fixtures/materialx-numeric-cases.mjs",
+      "source": "outside"
+    },
+    "mx_separate": {
+      "evidence": "tests/browser/fixtures/materialx-numeric-cases.mjs",
+      "source": "outside"
+    },
+    "mx_smoothstep": {
+      "evidence": "tests/browser/fixtures/materialx-numeric-cases.mjs",
+      "source": "outside"
+    },
+    "mx_splitlr": {
+      "evidence": "docs/guides/materialx-shader-functions.md",
+      "source": "outside"
+    },
+    "mx_splittb": {
+      "evidence": "docs/guides/materialx-shader-functions.md",
+      "source": "outside"
+    },
+    "mx_srgb_texture_to_lin_rec709": {
+      "evidence": "tests/browser/fixtures/materialx-time-conversion-page.mjs",
+      "source": "outside"
+    },
+    "mx_subtract": {
+      "evidence": "docs/guides/materialx-shader-functions.md",
+      "source": "outside"
+    },
+    "mx_timer": {
+      "evidence": "tests/browser/fixtures/materialx-time-conversion-page.mjs",
+      "source": "outside"
+    },
+    "mx_transform_uv": {
+      "evidence": "docs/guides/materialx-shader-functions.md",
+      "source": "outside"
+    },
+    "mx_unifiednoise2d": {
+      "evidence": "docs/guides/materialx-shader-functions.md",
+      "source": "outside"
+    },
+    "mx_unifiednoise3d": {
+      "evidence": "docs/guides/materialx-shader-functions.md",
+      "source": "outside"
+    },
+    "mx_worley_noise_float": {
+      "evidence": "docs/guides/materialx-shader-functions.md",
+      "source": "outside"
+    },
+    "mx_worley_noise_float_2d": {
+      "evidence": "docs/guides/materialx-shader-functions.md",
+      "source": "outside"
+    },
+    "mx_worley_noise_float_3d": {
+      "evidence": "docs/guides/materialx-shader-functions.md",
+      "source": "outside"
+    },
+    "mx_worley_noise_vec2": {
+      "evidence": "docs/guides/materialx-shader-functions.md",
+      "source": "outside"
+    },
+    "mx_worley_noise_vec3": {
+      "evidence": "docs/guides/materialx-shader-functions.md",
+      "source": "outside"
+    },
+    "mx_worley_noise_vec3_style": {
+      "evidence": "docs/guides/materialx-shader-functions.md",
+      "source": "outside"
+    },
+    "negate": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "neutralToneMapping": {
+      "evidence": "tests/browser/fixtures/shader-tone-mapping-page.mjs",
+      "source": "outside"
+    },
+    "Node": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "NodeAccess": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "NodeError": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "NodeShaderStage": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "NodeType": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "NodeUpdateType": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "NodeUtils": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "normalFlat": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "normalGeometry": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "normalize": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "normalLocal": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "normalView": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "normalViewGeometry": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "normalWorld": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "normalWorldGeometry": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "not": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "notEqual": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "numWorkgroups": {
+      "evidence": "docs/R187-TSL-COMPUTE.md",
+      "source": "inventory"
+    },
+    "Object3DNode": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "objectDirection": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "objectGroup": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "objectPosition": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "objectRadius": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "objectScale": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "objectViewPosition": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "objectWorldMatrix": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "OnAfterObjectUpdate": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "OnAfterRenderPipeline": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "OnBeforeFrameUpdate": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "OnBeforeMaterialUpdate": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "OnBeforeObjectUpdate": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "OnBeforeRenderPipeline": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "oneMinus": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "OnFrameUpdate": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "OnMaterialUpdate": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "OnObjectUpdate": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "or": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "oscSawtooth": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "oscSine": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "oscSquare": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "oscTriangle": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "output": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "outputStruct": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "OutputStructNode": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "overloadingFn": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "OverrideContextNode": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "overrideNode": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "overrideNodes": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "pack4xI8": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "pack4xI8Clamp": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "pack4xU8": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "pack4xU8Clamp": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "packHalf2x16": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "packNormalToRGB": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "packSnorm2x16": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "packSnorm4x8": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "packUnorm2x16": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "packUnorm4x8": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "parabola": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "parallaxDirection": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "parallaxUV": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "parameter": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "ParameterNode": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "pcurve": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "pointUV": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "PointUVNode": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "pointWidth": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "positionGeometry": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "positionLocal": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "positionPrevious": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "positionView": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "positionViewDirection": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "positionWorld": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "positionWorldDirection": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "pow": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "pow2": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "pow3": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "pow4": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "premultiplyAlpha": {
+      "evidence": "docs/guides/shader-display-colors.md",
+      "source": "outside"
+    },
+    "property": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "PropertyNode": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "quadBroadcast": {
+      "evidence": "docs/R187-TSL-COMPUTE.md",
+      "source": "inventory"
+    },
+    "quadSwapDiagonal": {
+      "evidence": "docs/R187-TSL-COMPUTE.md",
+      "source": "inventory"
+    },
+    "quadSwapX": {
+      "evidence": "docs/R187-TSL-COMPUTE.md",
+      "source": "inventory"
+    },
+    "quadSwapY": {
+      "evidence": "docs/R187-TSL-COMPUTE.md",
+      "source": "inventory"
+    },
+    "radians": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "rand": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "rangeFogFactor": {
+      "evidence": "tests/browser/fixtures/shader-height-fog-page.mjs",
+      "source": "outside"
+    },
+    "reciprocal": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "reference": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "referenceAttribute": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "ReferenceAttributeNode": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "ReferenceBaseNode": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "referenceBuffer": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "ReferenceElementNode": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "ReferenceNode": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "reflect": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "reflector": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "reflectVector": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "reflectView": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "refract": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "refractVector": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "refractView": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "reinhardToneMapping": {
+      "evidence": "tests/browser/fixtures/shader-tone-mapping-page.mjs",
+      "source": "outside"
+    },
+    "remap": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "remapClamp": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "rendererReference": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "RendererReferenceNode": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "renderGroup": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "replaceDefaultUV": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "retroreflectivity": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "Return": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "rotate": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "rotateUV": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "roughness": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "round": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "rtt": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "sample": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "sampler": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "samplerComparison": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "saturate": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "select": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "setName": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "shaderStages": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "shapeCircle": {
+      "evidence": "docs/R187-TSL-ENTRYPOINT.md",
+      "source": "outside"
+    },
+    "sharedUniformGroup": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "sheen": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "sheenRoughness": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "shiftLeft": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "shiftRight": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "shininess": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "sign": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "sin": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "sinc": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "sinh": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "skinning": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "smoothstep": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "smoothstepElement": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "specularColor": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "specularColorBlended": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "specularF90": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "spherizeUV": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "spritesheetUV": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "sqrt": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "sRGBTransferEOTF": {
+      "evidence": "docs/guides/shader-display-colors.md",
+      "source": "outside"
+    },
+    "sRGBTransferOETF": {
+      "evidence": "docs/guides/shader-display-colors.md",
+      "source": "outside"
+    },
+    "stack": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "StackNode": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "StackTrace": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "step": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "stepElement": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "storage": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "storageBarrier": {
+      "evidence": "docs/R187-TSL-COMPUTE.md",
+      "source": "inventory"
+    },
+    "StorageBufferNode": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "storageElement": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "storageTexture": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "storageTexture3D": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "StorageTexture3DNode": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "StorageTextureNode": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "struct": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "StructNode": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "StructTypeNode": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "sub": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "subBuild": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "SubBuildNode": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "subgroupAdd": {
+      "evidence": "docs/R187-TSL-COMPUTE.md",
+      "source": "inventory"
+    },
+    "subgroupAll": {
+      "evidence": "docs/R187-TSL-COMPUTE.md",
+      "source": "inventory"
+    },
+    "subgroupAnd": {
+      "evidence": "docs/R187-TSL-COMPUTE.md",
+      "source": "inventory"
+    },
+    "subgroupAny": {
+      "evidence": "docs/R187-TSL-COMPUTE.md",
+      "source": "inventory"
+    },
+    "subgroupBallot": {
+      "evidence": "docs/R187-TSL-COMPUTE.md",
+      "source": "inventory"
+    },
+    "subgroupBroadcast": {
+      "evidence": "docs/R187-TSL-COMPUTE.md",
+      "source": "inventory"
+    },
+    "subgroupBroadcastFirst": {
+      "evidence": "docs/R187-TSL-COMPUTE.md",
+      "source": "inventory"
+    },
+    "subgroupElect": {
+      "evidence": "docs/R187-TSL-COMPUTE.md",
+      "source": "inventory"
+    },
+    "subgroupExclusiveAdd": {
+      "evidence": "docs/R187-TSL-COMPUTE.md",
+      "source": "inventory"
+    },
+    "subgroupExclusiveMul": {
+      "evidence": "docs/R187-TSL-COMPUTE.md",
+      "source": "inventory"
+    },
+    "subgroupInclusiveAdd": {
+      "evidence": "docs/R187-TSL-COMPUTE.md",
+      "source": "inventory"
+    },
+    "subgroupInclusiveMul": {
+      "evidence": "docs/R187-TSL-COMPUTE.md",
+      "source": "inventory"
+    },
+    "subgroupIndex": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "subgroupMax": {
+      "evidence": "docs/R187-TSL-COMPUTE.md",
+      "source": "inventory"
+    },
+    "subgroupMin": {
+      "evidence": "docs/R187-TSL-COMPUTE.md",
+      "source": "inventory"
+    },
+    "subgroupMul": {
+      "evidence": "docs/R187-TSL-COMPUTE.md",
+      "source": "inventory"
+    },
+    "subgroupOr": {
+      "evidence": "docs/R187-TSL-COMPUTE.md",
+      "source": "inventory"
+    },
+    "subgroupShuffle": {
+      "evidence": "docs/R187-TSL-COMPUTE.md",
+      "source": "inventory"
+    },
+    "subgroupShuffleDown": {
+      "evidence": "docs/R187-TSL-COMPUTE.md",
+      "source": "inventory"
+    },
+    "subgroupShuffleUp": {
+      "evidence": "docs/R187-TSL-COMPUTE.md",
+      "source": "inventory"
+    },
+    "subgroupShuffleXor": {
+      "evidence": "docs/R187-TSL-COMPUTE.md",
+      "source": "inventory"
+    },
+    "subgroupSize": {
+      "evidence": "docs/R187-TSL-COMPUTE.md",
+      "source": "inventory"
+    },
+    "subgroupXor": {
+      "evidence": "docs/R187-TSL-COMPUTE.md",
+      "source": "inventory"
+    },
+    "tan": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "tangentGeometry": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "tangentLocal": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "tangentView": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "tangentViewFrame": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "tangentWorld": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "tanh": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "TBNViewMatrix": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "texture": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "texture3D": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "texture3DLevel": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "texture3DLoad": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "Texture3DNode": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "textureBarrier": {
+      "evidence": "docs/R187-TSL-COMPUTE.md",
+      "source": "inventory"
+    },
+    "textureBicubic": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "textureBicubicLevel": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "textureLevel": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "textureLoad": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "TextureNode": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "textureSize": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "TextureSizeNode": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "textureStore": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "thickness": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "toneMapping": {
+      "evidence": "tests/browser/fixtures/shader-tone-mapping-page.mjs",
+      "source": "outside"
+    },
+    "toneMappingExposure": {
+      "evidence": "tests/browser/fixtures/shader-tone-mapping-page.mjs",
+      "source": "outside"
+    },
+    "ToneMappingNode": {
+      "evidence": "tests/browser/fixtures/shader-tone-mapping-page.mjs",
+      "source": "outside"
+    },
+    "transformDirection": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "transformNormal": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "transformNormalByInverseViewMatrix": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "transformNormalByViewMatrix": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "transformNormalToView": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "transmission": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "transpose": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "triNoise3D": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "triplanarTexture": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "triplanarTextures": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "trunc": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "uintBitsToFloat": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "uniform": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "uniformArray": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "UniformArrayNode": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "uniformCubeTexture": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "uniformFlow": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "uniformGroup": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "UniformGroupNode": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "UniformNode": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "uniformTexture": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "unpack4xI8": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "unpack4xU8": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "unpackHalf2x16": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "unpackNormal": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "unpackRGBToNormal": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "unpackSnorm2x16": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "unpackSnorm4x8": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "unpackUnorm2x16": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "unpackUnorm4x8": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "unpremultiplyAlpha": {
+      "evidence": "docs/guides/shader-display-colors.md",
+      "source": "outside"
+    },
+    "userData": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "UserDataNode": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "uv": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "Var": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "VarNode": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "varying": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "VaryingNode": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "varyingProperty": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "vectorComponents": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "velocity": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "VelocityNode": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "vertexColor": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "VertexColorNode": {
+      "evidence": "docs/R187-TSL-ACCESSORS.md",
+      "source": "inventory"
+    },
+    "vertexIndex": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "vertexStage": {
+      "evidence": "docs/R187-TSL-CORE.md",
+      "source": "inventory"
+    },
+    "viewportSafeUV": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "vogelDiskSample": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    },
+    "workgroupArray": {
+      "evidence": "docs/R187-TSL-COMPUTE.md",
+      "source": "inventory"
+    },
+    "workgroupBarrier": {
+      "evidence": "docs/R187-TSL-COMPUTE.md",
+      "source": "inventory"
+    },
+    "workgroupId": {
+      "evidence": "docs/R187-TSL-COMPUTE.md",
+      "source": "inventory"
+    },
+    "workingLuminanceCoefficients": {
+      "evidence": "docs/guides/shader-display-colors.md",
+      "source": "outside"
+    },
+    "workingToColorSpace": {
+      "evidence": "docs/guides/shader-display-colors.md",
+      "source": "outside"
+    },
+    "xor": {
+      "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
+      "source": "inventory"
+    }
+  }
+}
