@@ -31,6 +31,7 @@ import {
   WebgpuRenderer,
 } from "@fourjs/render-webgpu";
 import {
+  OrthographicCamera,
   PerspectiveCamera,
   Scene,
   createFullscreenViewport,
@@ -89,6 +90,7 @@ async function compareValue(
   ref,
   scene,
   camera,
+  source,
   target,
   rt,
   mesh,
@@ -99,6 +101,7 @@ async function compareValue(
 ) {
   native.renderEffect({
     kind: "effect",
+    source,
     target,
     effect: { kind: "graph", graph, uniforms },
   });
@@ -119,6 +122,14 @@ async function runConversions(native, ref, gpu, reversed, logarithmic) {
   if (gpu) {
     native.reversedDepthBuffer = reversed;
   }
+  const inputTarget = new RenderTarget({ width: 1, height: 1 });
+  native.render(
+    new Scene(),
+    [createFullscreenViewport(new OrthographicCamera())],
+    undefined,
+    inputTarget,
+  );
+  const source = inputTarget.colorTexture;
   const target = new RenderTarget({
     width: 1,
     height: 1,
@@ -201,6 +212,7 @@ async function runConversions(native, ref, gpu, reversed, logarithmic) {
           ref,
           scene,
           camera,
+          source,
           target,
           rt,
           mesh,
@@ -229,6 +241,7 @@ async function runConversions(native, ref, gpu, reversed, logarithmic) {
       }
     }
   } finally {
+    inputTarget.dispose();
     target.dispose();
     rt.dispose();
   }
