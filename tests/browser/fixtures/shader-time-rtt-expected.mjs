@@ -15,9 +15,31 @@
 /** Seconds the scripted clock advances per `performance.now` read. */
 export const SCRIPTED_CLOCK_STEP_SECONDS = 0.25;
 
+/**
+ * A second, deliberately uneven schedule. The steady rows above cannot tell a
+ * measured clock from a `deltaTime` uniform pinned to `0.25`: both frames read
+ * the same value, so a constant satisfies them. These steps differ per frame
+ * (`0.5` then `0.125`, both exact in float16), so a pinned or frozen clock
+ * cannot match both rows.
+ */
+export const SCRIPTED_VARYING_STEPS = [0.5, 0.125];
+
+/** Measured frames the steady phase contributes before the uneven phase. */
+export const STEADY_CLOCK_FRAMES = 2;
+
 /** Seconds between the previous and current update: one step, every frame. */
 export function expectedDeltaTime() {
   return SCRIPTED_CLOCK_STEP_SECONDS;
+}
+
+/** The uneven schedule's delta for one measured update ordinal. */
+export function expectedVaryingDeltaTime(update) {
+  return SCRIPTED_VARYING_STEPS[update - STEADY_CLOCK_FRAMES];
+}
+
+/** Padded row for the uneven schedule: the delta in `.r`. */
+export function expectedVaryingDeltaRow(update) {
+  return [expectedVaryingDeltaTime(update), 0.5, 0.25, 1];
 }
 
 /** One-based update ordinal: update k reports frame id k. */

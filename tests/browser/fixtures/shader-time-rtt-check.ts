@@ -20,6 +20,7 @@ const RTT_OPS = [
   "size 2x1",
   "size 1x2",
   "autoUpdate kept",
+  "autoUpdate live before change",
   "autoUpdate kept after change",
   "autoUpdate live",
 ];
@@ -50,11 +51,13 @@ export function registerShaderTimeRttTest(): void {
     expect(rows.length).toBeGreaterThan(0);
     const clockRows = rows.filter((row) => row.kind === "clock");
     const rttRows = rows.filter((row) => row.kind === "rtt");
+    // Steady phase: two measured frames. Uneven phase: two more, whose deltas
+    // differ so a pinned `deltaTime` cannot satisfy them.
     for (const channel of CLOCK_CHANNELS) {
       const updates = clockRows
         .filter((row) => row.channel === channel)
         .map((row) => row.update);
-      expect(updates, channel).toEqual([0, 1]);
+      expect(updates, channel).toEqual([0, 1, 2, 3]);
     }
     const ops = new Set(rttRows.map((row) => row.op));
     for (const op of RTT_OPS) {

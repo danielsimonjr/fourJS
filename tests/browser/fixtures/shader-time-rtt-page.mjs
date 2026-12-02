@@ -45,7 +45,9 @@ import {
   expectedRTTAutoUpdateLive,
   expectedRTTConstant,
   expectedRTTSizeSample,
+  expectedVaryingDeltaRow,
   SCRIPTED_CLOCK_STEP_SECONDS,
+  SCRIPTED_VARYING_STEPS,
 } from "./shader-time-rtt-expected.mjs";
 
 const CLEAR_COLOR = [0.05, 0.1, 0.15, 1];
@@ -59,15 +61,16 @@ function fullscreenView(camera) {
 
 /**
  * Stubs `performance.now` with a base-anchored script: the reads inside one
- * r187 `NodeFrame.update` are `base`, `base + 250 ms`, `base + 500 ms`, where
- * `base` is the frame's own previous `lastTime`. Every update therefore
- * reports exactly one 250 ms step whatever else ran since the last one, and
- * the CPU deltas in `shader-time-rtt-expected.mjs` stay exact.
+ * r187 `NodeFrame.update` are `base`, `base + step`, `base + 2 * step`, where
+ * `base` is the frame's own previous `lastTime`. Every update therefore reports
+ * exactly one `step` whatever else ran since the last one, and the CPU deltas in
+ * `shader-time-rtt-expected.mjs` stay exact. `step` is a parameter so the
+ * uneven phase can move the clock by different amounts per frame.
  */
-function armScriptedClock(base) {
+function armScriptedClock(base, step) {
   const real = performance.now.bind(performance);
-  let step = 0;
-  performance.now = () => base + step++ * SCRIPTED_CLOCK_STEP_SECONDS * 1000;
+  let read = 0;
+  performance.now = () => base + read++ * step * 1000;
   return () => {
     performance.now = real;
   };
@@ -98,8 +101,9 @@ async function runClockRows(native, ref) {
   })();
 
   let scriptedMs = 0;
+  let currentStepSeconds = SCRIPTED_CLOCK_STEP_SECONDS;
   const clock = new ShaderFrameClock(() => {
-    scriptedMs += SCRIPTED_CLOCK_STEP_SECONDS * 1000;
+    scriptedMs += currentStepSeconds * 1000;
     return scriptedMs;
   });
   let tickedScope = null;
@@ -180,6 +184,7 @@ async function runClockRows(native, ref) {
         typeof nodeFrame.lastTime === "number"
           ? nodeFrame.lastTime + SCRIPTED_CLOCK_STEP_SECONDS * 1000
           : 0,
+        SCRIPTED_CLOCK_STEP_SECONDS,
       );
       try {
         native.render(scene, [view], undefined, target);
@@ -203,6 +208,49 @@ async function runClockRows(native, ref) {
           expected: expectedClockRow(kind, update),
         });
       }
+    }
+
+    // Uneven phase: two more measured frames whose clock steps differ (0.5 s
+    // then 0.125 s). The steady phase above cannot distinguish a measured
+    // `deltaTime` from a uniform pinned to 0.25 — both its rows read 0.25 — so
+    // this phase is what makes a frozen clock fail. `.g` carries the frame id
+    // so one row proves both the uneven delta and the running ordinal.
+    for (let phase = 0; phase < SCRIPTED_VARYING_STEPS.length; phase += 1) {
+      const step = SCRIPTED_VARYING_STEPS[phase];
+      currentStepSeconds = step;
+      const restoreClock = armScriptedClock(
+        typeof nodeFrame.lastTime === "number"
+          ? nodeFrame.lastTime + step * 1000
+          : 0,
+        step,
+      );
+      try {
+        native.render(scene, [view], undefined, target);
+        if (refTick !== null) refTick(0);
+        ref.setRenderTarget(rt);
+        ref.render(refScene, refCamera);
+      } finally {
+        restoreClock();
+      }
+      const bytes = await ref.readRenderTargetPixelsAsync(rt, 0, 0, 2, 1);
+      const rgba = new Float32Array(await native.readPixels(target));
+      const update = 2 + phase;
+      rows.push({
+        kind: "clock",
+        channel: "deltaTime",
+        update,
+        actual: Array.from(rgba.slice(0, 4)),
+        reference: [0, 1, 2, 3].map((c) => T.DataUtils.fromHalfFloat(bytes[c])),
+        expected: expectedVaryingDeltaRow(update),
+      });
+      rows.push({
+        kind: "clock",
+        channel: "frameId",
+        update,
+        actual: Array.from(rgba.slice(4, 8)),
+        reference: [4, 5, 6, 7].map((c) => T.DataUtils.fromHalfFloat(bytes[c])),
+        expected: [update + 1, 0.5, 0.25, 1],
+      });
     }
   } finally {
     setShaderDrawHooks(nativeDeltaMaterial, null);
@@ -260,7 +308,12 @@ function refMaterialFor(node) {
   return mat;
 }
 
-function renderRef(ref, rt, refScene, refCamera) {
+function renderRef(ref, rt, refScene, refCamera, tickFrame) {
+  // r187's `RTTNode.updateBeforeType` is FRAME, so its internal target only
+  // refreshes when the node frame advances. Without this the `autoUpdate: true`
+  // twin would hold its first texel too and an ignored `autoUpdate: false` could
+  // not be told apart from a correct one.
+  tickFrame?.();
   ref.setRenderTarget(rt);
   ref.render(refScene, refCamera);
 }
@@ -295,6 +348,14 @@ async function runRTTRows(native, ref) {
   // disposed only after the sampling passes have finished (§83).
   const materials = [];
   const internals = [];
+  // Every reference render advances r187's node frame one step, so each RTT
+  // pass's FRAME-typed `updateBefore` runs exactly once per draw — the same
+  // one-update-per-render contract the fourJS `ShaderRenderTexture` follows.
+  let rttFrame = 0;
+  const tickRefFrame = () => {
+    rttFrame += 1;
+    ref._nodes.nodeFrame.update();
+  };
   try {
     const runRow = async (rtt, refNode, op, expected, contentUniforms) => {
       const internal = new ShaderRenderTexture(
@@ -313,7 +374,7 @@ async function runRTTRows(native, ref) {
       materials.push(material);
       quad.material = material;
       const texture = internal.update(native, source);
-      renderRef(ref, rt, refScene, refCamera);
+      renderRef(ref, rt, refScene, refCamera, tickRefFrame);
       drawOutput(native, source, outTarget, rtt, texture);
       rows.push(await readRow(native, ref, rt, outTarget, op, expected()));
       return { internal, texture };
@@ -378,8 +439,14 @@ async function runRTTRows(native, ref) {
     );
     const refUniform = uniform(0.25);
     const refSourceNode = vec4(refUniform, 0.5, 0.75, 1);
+    // One shared uniform object per engine, mutated between frames. The kept
+    // pass must NOT see the new value, the live twin must, and r187's
+    // `autoUpdate: false` node must hold its first texel the same way. Binding
+    // the kept pass its own frozen copy of the content graph (as an earlier
+    // version did) made the row pass even when `autoUpdate` was ignored.
+    const nativeUniform = { u: 0.25 };
     const kept = new ShaderRenderTexture(
-      { ...updateRTT.content, uniforms: { u: 0.25 } },
+      { ...updateRTT.content, uniforms: nativeUniform },
       {
         size: [updateRTT.width, updateRTT.height],
         autoUpdate: false,
@@ -387,9 +454,10 @@ async function runRTTRows(native, ref) {
       },
     );
     const live = new ShaderRenderTexture(
-      { ...updateRTT.content, uniforms: { u: 0.9 } },
+      { ...updateRTT.content, uniforms: nativeUniform },
       {
         size: [updateRTT.width, updateRTT.height],
+        autoUpdate: true,
         format: "rgba16float",
       },
     );
@@ -401,7 +469,7 @@ async function runRTTRows(native, ref) {
     materials.push(keptMaterial, liveMaterial);
     const keptTexture = kept.update(native, source);
     quad.material = keptMaterial;
-    renderRef(ref, rt, refScene, refCamera);
+    renderRef(ref, rt, refScene, refCamera, tickRefFrame);
     drawOutput(native, source, outTarget, updateRTT, keptTexture);
     rows.push(
       await readRow(
@@ -414,13 +482,32 @@ async function runRTTRows(native, ref) {
       ),
     );
 
+    // One live update at the first value, so the `autoUpdate live` row below is
+    // not the target's very first draw: it must re-render on the *changed*
+    // value, which is what a default-autoUpdate target does.
+    const liveFirstTexture = live.update(native, source);
+    quad.material = liveMaterial;
+    renderRef(ref, rt, refScene, refCamera, tickRefFrame);
+    drawOutput(native, source, outTarget, updateRTT, liveFirstTexture);
+    rows.push(
+      await readRow(
+        native,
+        ref,
+        rt,
+        outTarget,
+        "autoUpdate live before change",
+        expectedRTTAutoUpdateKept(),
+      ),
+    );
+
+    // Move both engines' source. The kept pass skips the update; the live twin
+    // renders the new value through.
+    nativeUniform.u = 0.9;
     refUniform.value = 0.9;
-    // Second update with the changed source: the kept target must skip it and
-    // keep the first color; the live twin renders the changed color through.
-    kept.update(native, source);
+    const keptAfter = kept.update(native, source);
     quad.material = keptMaterial;
-    renderRef(ref, rt, refScene, refCamera);
-    drawOutput(native, source, outTarget, updateRTT, keptTexture);
+    renderRef(ref, rt, refScene, refCamera, tickRefFrame);
+    drawOutput(native, source, outTarget, updateRTT, keptAfter);
     rows.push(
       await readRow(
         native,
@@ -434,7 +521,7 @@ async function runRTTRows(native, ref) {
 
     const liveTexture = live.update(native, source);
     quad.material = liveMaterial;
-    renderRef(ref, rt, refScene, refCamera);
+    renderRef(ref, rt, refScene, refCamera, tickRefFrame);
     drawOutput(native, source, outTarget, updateRTT, liveTexture);
     rows.push(
       await readRow(
