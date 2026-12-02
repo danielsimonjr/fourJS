@@ -20,6 +20,8 @@ specification; until then, entries are grouped by date under **Unreleased**.
   the documented `three/tsl` behavioral lower bound is **760 of 819**
   (526 inventory + 234 outside). Part of #1380.
   [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1380a)
+- TypeDoc source links now accept credential-bearing `https://user:token@github.com/…`
+  remotes and still emit only `owner/name` in the generated URL.
 
 ### 2026-12-02 — TSL clock and RTT parity (#1394a)
 

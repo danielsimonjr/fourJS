@@ -94,7 +94,7 @@ export function sourceTypeResolver(root, sourceURL) {
 }
 
 /** Map a Git remote URL to `owner/name`, accepting credential-bearing HTTPS remotes. */
-function githubRepository(remote) {
+export function githubRepository(remote) {
   const url = remote.trim();
   const direct = url.match(
     /^(?:https:\/\/github\.com\/|git@github\.com:|ssh:\/\/git@github\.com\/)([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/,
