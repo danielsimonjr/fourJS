@@ -17,9 +17,23 @@ interface DepthRow {
   unmatched: number;
 }
 
-type PassRow = ColorRow | DepthRow;
+interface ToonRow {
+  op: string;
+  kind: "toon";
+  mismatches: number;
+  span: number;
+  baseNative: number;
+  baseRef: number;
+  rimNative: number;
+  rimRef: number;
+  clearNative: number;
+  clearRef: number;
+  centerDelta: number;
+}
 
-/** Compares r187 PassNode colour and depth passes with the native passes on WebGL2 and WebGPU. */
+type PassRow = ColorRow | DepthRow | ToonRow;
+
+/** Compares r187 PassNode and toon outline passes with the native passes on WebGL2 and WebGPU. */
 export function registerPassNodeTest(): void {
   test("pass nodes match r187", async ({ page }, testInfo) => {
     await loadProbe(
@@ -36,8 +50,15 @@ export function registerPassNodeTest(): void {
         ).passNodeProbe(gpu),
       testInfo.project.name === "webgpu",
     );
-    expect(rows.length).toBe(4);
-    for (const name of ["PassNode", "depthPass", "pass", "passTexture"]) {
+    expect(rows.length).toBe(6);
+    for (const name of [
+      "PassNode",
+      "depthPass",
+      "pass",
+      "passTexture",
+      "ToonOutlinePassNode",
+      "toonOutlinePass",
+    ]) {
       expect(
         rows.some((row) => row.op === name),
         name,
@@ -50,8 +71,16 @@ export function registerPassNodeTest(): void {
         expect(row.anchors.near, JSON.stringify(row)).toBeGreaterThan(0);
         expect(row.anchors.far, JSON.stringify(row)).toBeGreaterThan(0);
         expect(row.anchors.clear, JSON.stringify(row)).toBeGreaterThan(0);
-      } else {
+      } else if (row.kind === "depth") {
         expect(row.unmatched, JSON.stringify(row)).toBe(0);
+      } else {
+        expect(row.baseNative, JSON.stringify(row)).toBeGreaterThan(0);
+        expect(row.baseRef, JSON.stringify(row)).toBeGreaterThan(0);
+        expect(row.rimNative, JSON.stringify(row)).toBeGreaterThan(0);
+        expect(row.rimRef, JSON.stringify(row)).toBeGreaterThan(0);
+        expect(row.clearNative, JSON.stringify(row)).toBeGreaterThan(0);
+        expect(row.clearRef, JSON.stringify(row)).toBeGreaterThan(0);
+        expect(row.centerDelta, JSON.stringify(row)).toBeLessThanOrEqual(6);
       }
     }
   });

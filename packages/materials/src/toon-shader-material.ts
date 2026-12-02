@@ -3,9 +3,17 @@ import {
   NodeMaterialBuilder,
   type ShaderExpression,
 } from "./node-material-builder.js";
-import type { NodeMaterial } from "./node-material.js";
+import { NodeMaterial } from "./node-material.js";
 
 type RGB = readonly [number, number, number];
+/** Materials created by {@link createToonShaderMaterial}, recognised by name. */
+const toonShaderMaterials = new WeakSet<NodeMaterial>();
+
+/** Whether a material was created by {@link createToonShaderMaterial}. */
+export function isToonShaderMaterial(material: unknown): boolean {
+  return material instanceof NodeMaterial && toonShaderMaterials.has(material);
+}
+
 /** Four authored-light toon shaders: refractive rim, two light bands, hatching or dots. */
 export interface ToonShaderMaterialOptions extends MaterialOptions {
   readonly style: "rim" | "bands" | "hatching" | "dotted";
@@ -159,5 +167,7 @@ export function createToonShaderMaterial(
     } else throw new RangeError("Unknown toon shader style.");
   }
   g.output.color = g.vec4(rgb, 1);
-  return g.build({ ...state, uniforms });
+  const material = g.build({ ...state, uniforms });
+  toonShaderMaterials.add(material);
+  return material;
 }

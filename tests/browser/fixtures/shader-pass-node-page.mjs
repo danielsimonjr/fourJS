@@ -1,8 +1,9 @@
-import { planeGeometry } from "@fourjs/geometry";
+import { planeGeometry, sphereGeometry } from "@fourjs/geometry";
 import {
   SHADER_VIEWPORT_DEPTH_SAMPLER,
   ShaderGraphBuilder,
   UnlitMaterial,
+  createToonShaderMaterial,
   shaderScreenUv,
   shaderViewportLinearDepth,
 } from "@fourjs/materials";
@@ -10,9 +11,11 @@ import {
   Mesh,
   PassNode,
   RenderTarget,
+  ToonOutlinePassNode,
   depthPass,
   pass,
   passTexture,
+  toonOutlinePass,
 } from "@fourjs/render";
 import {
   WebglRenderer,
@@ -23,6 +26,7 @@ import {
   registerWebgpuNodeMaterialPipeline,
 } from "@fourjs/render-webgpu";
 import {
+  OrthographicCamera,
   PerspectiveCamera,
   Scene,
   createFullscreenViewport,
@@ -31,12 +35,16 @@ import {
 import * as T from "three/webgpu";
 import {
   PassNode as TPassNode,
+  ToonOutlinePassNode as TToonOutlinePassNode,
   depthPass as tDepthPass,
   pass as tPass,
   passTexture as tPassTexture,
+  toonOutlinePass as tToonOutlinePass,
 } from "three/tsl";
 
 const SMALL = 8;
+const TOON = 128;
+const CLEAR = [0, 0, 0, 1];
 const ANCHOR_TOL = 3;
 
 function addNativeSubjects(scene, near, far, spread) {
@@ -67,6 +75,41 @@ function addRefSubjects(scene, near, far, spread) {
   farMesh.position.set(spread, 0, -4);
   scene.add(nearMesh, farMesh);
   return { geo, nearMat, farMat };
+}
+
+function nativeToonSubject(scene, base) {
+  const geo = sphereGeometry({
+    radius: 0.5,
+    widthSegments: 48,
+    heightSegments: 32,
+  });
+  // White band inks keep the lit interior at the flat base colour, so the
+  // silhouette rim is the only dark region the comparison reads.
+  const material = createToonShaderMaterial({
+    style: "bands",
+    baseColor: base,
+    lightDirection: [0, 0, 1],
+    lightColor: [2, 2, 2],
+    ambientColor: [0, 0, 0],
+    lineColors: [
+      [1, 1, 1],
+      [1, 1, 1],
+    ],
+  });
+  const mesh = new Mesh(geo, material);
+  scene.add(mesh);
+  return { geo, material };
+}
+
+function refToonSubject(scene, base) {
+  const geo = new T.SphereGeometry(0.5, 48, 32);
+  const material = new T.MeshToonNodeMaterial({
+    color: new T.Color(base[0], base[1], base[2]),
+  });
+  material.lights = false;
+  const mesh = new T.Mesh(geo, material);
+  scene.add(mesh);
+  return { geo, material };
 }
 
 function sampleGraph() {
@@ -137,6 +180,42 @@ const rows = [
     native: (scene, camera) =>
       pass(scene, camera, { width: SMALL, height: SMALL }),
   },
+  {
+    op: "ToonOutlinePassNode",
+    kind: "toon",
+    size: TOON,
+    base: [1, 0.4, 0.1],
+    ink: [0.02, 0.02, 0.02],
+    thickness: 0.05,
+    r187: (scene, camera) =>
+      new TToonOutlinePassNode(
+        scene,
+        camera,
+        new T.Color(0.02, 0.02, 0.02),
+        0.05,
+        1,
+      ),
+    native: (scene, camera) =>
+      new ToonOutlinePassNode(scene, camera, [0.02, 0.02, 0.02], 0.05, 1, {
+        width: TOON,
+        height: TOON,
+      }),
+  },
+  {
+    op: "toonOutlinePass",
+    kind: "toon",
+    size: TOON,
+    base: [0.2, 0.75, 0.45],
+    ink: [0.02, 0.02, 0.02],
+    thickness: 0.1,
+    r187: (scene, camera) =>
+      tToonOutlinePass(scene, camera, new T.Color(0.02, 0.02, 0.02), 0.1, 1),
+    native: (scene, camera) =>
+      toonOutlinePass(scene, camera, [0.02, 0.02, 0.02], 0.1, 1, {
+        width: TOON,
+        height: TOON,
+      }),
+  },
 ];
 
 function countAnchor(pixels, color, tol) {
@@ -153,17 +232,30 @@ function countAnchor(pixels, color, tol) {
 }
 
 async function compareRow(native, ref, row, gpu) {
-  const size = SMALL;
+  const size = row.size ?? SMALL;
+  const perspective = row.kind !== "toon";
   native.resize(size, size);
 
   const nativeScene = new Scene();
-  const nativeCamera = new PerspectiveCamera({
-    fieldOfView: Math.PI / 2,
-    aspect: 1,
-    near: row.nearPlane ?? 0.5,
-    far: row.farPlane ?? 8,
-  });
-  const cleanup = addNativeSubjects(nativeScene, row.near, row.far, row.spread);
+  const nativeCamera = perspective
+    ? new PerspectiveCamera({
+        fieldOfView: Math.PI / 2,
+        aspect: 1,
+        near: row.nearPlane ?? 0.5,
+        far: row.farPlane ?? 8,
+      })
+    : new OrthographicCamera({
+        left: -1,
+        right: 1,
+        top: 1,
+        bottom: -1,
+        near: 0.1,
+        far: 10,
+      });
+  if (!perspective) nativeCamera.position.set(0, 0, 2.5);
+  const cleanup = perspective
+    ? addNativeSubjects(nativeScene, row.near, row.far, row.spread)
+    : nativeToonSubject(nativeScene, row.base);
   nativeScene.add(nativeCamera);
   resolveWorldTransforms(nativeScene);
 
@@ -215,13 +307,13 @@ async function compareRow(native, ref, row, gpu) {
   ref.setSize(size, size);
   ref.setClearColor(0x000000, 1);
   const refScene = new T.Scene();
-  const refCamera = new T.PerspectiveCamera(
-    90,
-    1,
-    row.nearPlane ?? 0.5,
-    row.farPlane ?? 8,
-  );
-  const refCleanup = addRefSubjects(refScene, row.near, row.far, row.spread);
+  const refCamera = perspective
+    ? new T.PerspectiveCamera(90, 1, row.nearPlane ?? 0.5, row.farPlane ?? 8)
+    : new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
+  if (!perspective) refCamera.position.z = 2.5;
+  const refCleanup = perspective
+    ? addRefSubjects(refScene, row.near, row.far, row.spread)
+    : refToonSubject(refScene, row.base);
 
   const node = row.r187(refScene, refCamera);
   const sampleScene = new T.Scene();
@@ -268,7 +360,7 @@ async function compareRow(native, ref, row, gpu) {
       far: countAnchor(ordered, row.far, ANCHOR_TOL),
       clear: countAnchor(ordered, [0, 0, 0], ANCHOR_TOL),
     };
-  } else {
+  } else if (row.kind === "depth") {
     // Closed form: linear depth of each subject's view Z, plus the cleared
     // background at 1. Every texel must be one of the three values.
     const nearPlane = row.nearPlane;
@@ -281,6 +373,26 @@ async function compareRow(native, ref, row, gpu) {
       if (!values.some((e) => Math.abs(v - e) <= ANCHOR_TOL + 1)) unmatched++;
     }
     result.unmatched = unmatched;
+  } else {
+    const baseBytes = row.base.map((c) => Math.round(c * 255));
+    const inkBytes = row.ink.map((c) => Math.round(c * 255));
+    const at = (x, y) => (y * size + x) * 4;
+    let centerDelta = 0;
+    for (let k = 0; k < 3; k++)
+      centerDelta = Math.max(
+        centerDelta,
+        Math.abs(
+          ordered[at(size >> 1, size >> 1) + k] -
+            expected[at(size >> 1, size >> 1) + k],
+        ),
+      );
+    result.baseNative = countAnchor(ordered, row.base, ANCHOR_TOL);
+    result.baseRef = countAnchor(expected, row.base, ANCHOR_TOL);
+    result.rimNative = countAnchor(ordered, row.ink, ANCHOR_TOL);
+    result.rimRef = countAnchor(expected, row.ink, ANCHOR_TOL);
+    result.clearNative = countAnchor(ordered, [0, 0, 0], ANCHOR_TOL);
+    result.clearRef = countAnchor(expected, [0, 0, 0], ANCHOR_TOL);
+    result.centerDelta = centerDelta;
   }
 
   output.dispose();
@@ -289,12 +401,19 @@ async function compareRow(native, ref, row, gpu) {
   refOutput.dispose();
   quad.dispose();
   shader.dispose();
-  cleanup.geo.dispose();
-  cleanup.nearMat.dispose();
-  cleanup.farMat.dispose();
-  refCleanup.geo.dispose();
-  refCleanup.nearMat.dispose();
-  refCleanup.farMat.dispose();
+  if (perspective) {
+    cleanup.geo.dispose();
+    cleanup.nearMat.dispose();
+    cleanup.farMat.dispose();
+    refCleanup.geo.dispose();
+    refCleanup.nearMat.dispose();
+    refCleanup.farMat.dispose();
+  } else {
+    cleanup.geo.dispose();
+    cleanup.material.dispose();
+    refCleanup.geo.dispose();
+    refCleanup.material.dispose();
+  }
   return result;
 }
 
@@ -311,11 +430,11 @@ window.passNodeProbe = async (gpu) => {
     forceWebGL: !gpu,
   });
   await ref.init();
-  const results = [];
+  const rows_out = [];
   try {
     for (const row of rows)
-      results.push(await compareRow(native, ref, row, gpu));
-    return results;
+      rows_out.push(await compareRow(native, ref, row, gpu));
+    return rows_out;
   } finally {
     native.dispose();
     await ref.dispose();

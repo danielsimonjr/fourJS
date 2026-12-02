@@ -1,6 +1,6 @@
 # Three.js r187 public TSL inventory
 
-The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **714 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
+The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **716 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
 
 | Existing inventory                                             | All names | Names on `three/tsl` |
 | -------------------------------------------------------------- | --------: | -------------------: |
@@ -157,11 +157,11 @@ The seventeen `nodes/tsl` control-flow and node-authoring names below were uncre
 
 ## Named comparisons through #1376
 
-The four `nodes/display` pass scope and factory names below were uncredited. They do not overlap the 184 outside names through #1391, so they raise outside-inventory credit to **188** and the documented lower bound to **714 of 819** (526 inventory + 188 outside). The color rows render a two-quad scene into each pass and compare all four channels per texel against r187 at an 8×8 target on WebGL2 and WebGPU; the depth row compares the r187 `depthPass` linear-depth output texel by texel and requires every texel to equal the closed-form view-Z composition for one of the two subject depths or the cleared background. The `ToonOutlinePassNode` and `toonOutlinePass` constructors follow in the outline PR that closes #1376.
+The six `nodes/display` pass names below were uncredited. They do not overlap the 184 outside names through #1391, so they raise outside-inventory credit to **190** and the documented lower bound to **716 of 819** (526 inventory + 190 outside). The color rows render a two-quad scene into each pass and compare all four channels per texel against r187 at an 8×8 target on WebGL2 and WebGPU; the depth row compares the r187 `depthPass` linear-depth output texel by texel and requires every texel to equal the closed-form view-Z composition for one of the two subject depths or the cleared background; the two toon rows compare interior, silhouette-ink and clear regions with an agreeing center texel at 128×128.
 
-| Group                           | Newly counted bindings                         | Evidence                                                                                                                                            |
-| ------------------------------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| #1376 TSL pass constructors (4) | `PassNode`, `depthPass`, `pass`, `passTexture` | [Pass-node fixture](../tests/browser/fixtures/shader-pass-node-page.mjs) · [Native pass package checks](../packages/render/tests/pass-node.test.ts) |
+| Group                            | Newly counted bindings                                                                   | Evidence                                                                                                                                            |
+| -------------------------------- | ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| #1376 TSL passes and outline (6) | `PassNode`, `depthPass`, `pass`, `passTexture`, `ToonOutlinePassNode`, `toonOutlinePass` | [Pass-node fixture](../tests/browser/fixtures/shader-pass-node-page.mjs) · [Native pass package checks](../packages/render/tests/pass-node.test.ts) |
 
 ## Reproduce
 

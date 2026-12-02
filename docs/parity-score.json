@@ -4,8 +4,8 @@
   "threeRevision": "0.187.0",
   "totalPublicBindings": 819,
   "inventoryCredit": 526,
-  "outsideBehavioralCredit": 188,
-  "creditedLowerBound": 714,
+  "outsideBehavioralCredit": 190,
+  "creditedLowerBound": 716,
   "ledgerSources": [
     "docs/R187-PARITY-STATUS.md",
     "docs/R187-TSL-ENTRYPOINT.md"
@@ -2537,6 +2537,14 @@
     },
     "ToneMappingNode": {
       "evidence": "tests/browser/fixtures/shader-tone-mapping-page.mjs",
+      "source": "outside"
+    },
+    "toonOutlinePass": {
+      "evidence": "tests/browser/fixtures/shader-pass-node-page.mjs",
+      "source": "outside"
+    },
+    "ToonOutlinePassNode": {
+      "evidence": "tests/browser/fixtures/shader-pass-node-page.mjs",
       "source": "outside"
     },
     "transformDirection": {

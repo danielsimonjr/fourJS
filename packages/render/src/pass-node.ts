@@ -14,14 +14,31 @@
  * samplable depth attachment, and the caller composes view-Z and linear depth
  * in the sampling graph — the same arithmetic r187 runs inside
  * `PassNode.getLinearDepthNode`.
+ *
+ * `ToonOutlinePassNode` (r187 `nodes/display/ToonOutlinePassNode.js`) renders
+ * the pass scene and additionally draws an inverse-hull silhouette behind every
+ * mesh shaded by a toon material — r187's back-face outline material is the
+ * same technique fourJS ships as {@link MeshOutline} with a
+ * `HullOutlineMaterial` ink. Thickness uses the r187 clip-space scale: an
+ * offset of `thickness × clipW` along the view-mapped normal, so the r187
+ * default `0.003` and a `HullOutlineMaterial` thickness of `0.003` expand the
+ * same fraction of the viewport.
  */
 
+import {
+  HullOutlineMaterial,
+  ToonMaterial,
+  isToonShaderMaterial,
+  type Material,
+} from "@fourjs/materials";
 import {
   createFullscreenViewport,
   type Camera,
   type Node,
 } from "@fourjs/scene";
 
+import { Mesh } from "./mesh.js";
+import { MeshOutline } from "./mesh-outline.js";
 import {
   RenderTarget,
   isRenderTargetTexture,
@@ -213,4 +230,156 @@ export function depthPass(
   options: PassNodeOptions = {},
 ): PassNode {
   return new PassNode(PassNode.DEPTH, scene, camera, options);
+}
+
+/** Outline settings of a {@link ToonOutlinePassNode}, mirroring the r187 factory arguments. */
+export interface ToonOutlinePassOptions extends PassNodeOptions {
+  /** Outline colour as linear-light RGB (§60a). Defaults to black, as r187 does. */
+  color?: readonly [number, number, number];
+  /** Clip-space silhouette thickness. Defaults to 0.003, as r187 does. */
+  thickness?: number;
+  /** Outline opacity in 0…1. Defaults to 1, as r187 does. */
+  alpha?: number;
+}
+
+function isToonMaterial(material: Material | undefined): boolean {
+  return material instanceof ToonMaterial || isToonShaderMaterial(material);
+}
+
+/** Whether any material of a mesh draw is toon-shaded. */
+function hasToonMaterial(
+  material: Material | readonly Material[] | undefined,
+): boolean {
+  if (material === undefined) return false;
+  // `"length" in` splits the array from the single material without the
+  // `Array.isArray` narrowing that leaves readonly arrays typed as any.
+  if ("length" in material) {
+    for (const entry of material) if (isToonMaterial(entry)) return true;
+    return false;
+  }
+  return isToonMaterial(material);
+}
+
+/** Meshes of a subtree that a {@link ToonOutlinePassNode} outlines. */
+export function toonOutlineMeshes(
+  root: Node,
+): readonly Mesh<Material | readonly Material[]>[] {
+  const meshes: Mesh<Material | readonly Material[]>[] = [];
+  const visit = (node: Node): void => {
+    const mesh =
+      node instanceof Mesh
+        ? (node as Mesh<Material | readonly Material[]>)
+        : null;
+    if (
+      mesh &&
+      mesh.bindGeometry.mode === "triangles" &&
+      mesh.bindGeometry.normals &&
+      hasToonMaterial(mesh.material)
+    )
+      meshes.push(mesh);
+    for (const child of node.children) visit(child);
+  };
+  visit(root);
+  return meshes;
+}
+
+/**
+ * Renders a scene and paints an inverse-hull silhouette behind every toon-shaded
+ * mesh (r187 `nodes/display/ToonOutlinePassNode.js`, three@0.187.0). The outline
+ * colour, clip-space thickness and opacity mirror the r187 factory arguments;
+ * meshes shaded by a `ToonMaterial` or a `createToonShaderMaterial` material
+ * receive the outline, as r187's toon materials do. A mixed material array
+ * outlines only its toon groups; the other groups draw their expanded back
+ * faces at zero opacity.
+ */
+export class ToonOutlinePassNode extends PassNode {
+  /** Outline colour as linear-light RGB. */
+  readonly colorNode: readonly [number, number, number];
+  /** Clip-space silhouette thickness. */
+  readonly thicknessNode: number;
+  /** Outline opacity in 0…1. */
+  readonly alphaNode: number;
+
+  readonly #ink: HullOutlineMaterial;
+  readonly #mutedInk: HullOutlineMaterial;
+  readonly #outlines: MeshOutline[] = [];
+  #outlineMaterialsDisposed = false;
+
+  constructor(
+    scene: Node,
+    camera: Camera,
+    colorNode: readonly [number, number, number] = [0, 0, 0],
+    thicknessNode = 0.003,
+    alphaNode = 1,
+    options: ToonOutlinePassOptions = {},
+  ) {
+    super(PassNode.COLOR, scene, camera, options);
+    if (!Number.isFinite(thicknessNode) || thicknessNode < 0)
+      throw new RangeError("Outline thickness must be finite and nonnegative.");
+    if (!Number.isFinite(alphaNode) || alphaNode < 0 || alphaNode > 1)
+      throw new RangeError("Outline alpha must be a number in 0…1.");
+    this.colorNode = colorNode;
+    this.thicknessNode = thicknessNode;
+    this.alphaNode = alphaNode;
+    this.#ink = new HullOutlineMaterial({
+      thickness: thicknessNode,
+      color: colorNode,
+      opacity: alphaNode,
+    });
+    this.#mutedInk = new HullOutlineMaterial({
+      thickness: thicknessNode,
+      color: colorNode,
+      opacity: 0,
+    });
+  }
+
+  override render(renderer: Pick<Renderer, "render">): void {
+    if (this.#outlineMaterialsDisposed)
+      throw Error("A disposed toon outline pass cannot render.");
+    try {
+      for (const mesh of toonOutlineMeshes(this.scene))
+        this.#outlines.push(new MeshOutline(mesh, this.#outlineInks(mesh)));
+      super.render(renderer);
+    } finally {
+      for (const outline of this.#outlines.splice(0))
+        outline.parent?.remove(outline);
+    }
+  }
+
+  override dispose(): void {
+    super.dispose();
+    if (this.#outlineMaterialsDisposed) return;
+    this.#outlineMaterialsDisposed = true;
+    this.#ink.dispose();
+    this.#mutedInk.dispose();
+  }
+
+  #outlineInks(
+    mesh: Mesh<Material | readonly Material[]>,
+  ): HullOutlineMaterial | readonly HullOutlineMaterial[] {
+    const materials = mesh.material;
+    if (!("length" in materials)) return this.#ink;
+    return materials.map((material) =>
+      isToonMaterial(material) ? this.#ink : this.#mutedInk,
+    );
+  }
+}
+
+/** Creates a toon outline pass (r187 `toonOutlinePass`). */
+export function toonOutlinePass(
+  scene: Node,
+  camera: Camera,
+  color: readonly [number, number, number] = [0, 0, 0],
+  thickness = 0.003,
+  alpha = 1,
+  options: ToonOutlinePassOptions = {},
+): ToonOutlinePassNode {
+  return new ToonOutlinePassNode(
+    scene,
+    camera,
+    color,
+    thickness,
+    alpha,
+    options,
+  );
 }

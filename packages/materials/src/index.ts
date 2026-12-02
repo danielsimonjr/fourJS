@@ -296,6 +296,7 @@ export { MaterialUniformGroup } from "./uniform-group.js";
 
 export {
   createToonShaderMaterial,
+  isToonShaderMaterial,
   type ToonShaderMaterialOptions,
 } from "./toon-shader-material.js";
 export { createWoodSampler } from "./wood-field.js";

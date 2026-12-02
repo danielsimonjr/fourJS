@@ -8,17 +8,17 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
-### 2026-12-02 — TSL pass node parity (#1376, part 1)
+### 2026-12-02 — TSL pass node and toon outline parity (#1376)
 
 - Added `@fourjs/render` pass helpers mirroring the r187 `nodes/display` pass
-  constructors — `PassNode` with `COLOR`/`DEPTH` scopes and the `pass`,
-  `depthPass` and `passTexture` factories. WebGL2 and WebGPU compare the
-  colour, depth and texture-selection outputs with r187 in
-  `shader-pass-node-page.mjs`; the documented `three/tsl` behavioral lower
-  bound is **714 of 819** (526 inventory + 188 outside). The
-  `ToonOutlinePassNode` and `toonOutlinePass` constructors follow in the
-  second part, which closes #1376.
-  [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1376)
+  constructors — `PassNode` with `COLOR`/`DEPTH` scopes, the `pass`,
+  `depthPass` and `passTexture` factories and `toonOutlinePass` /
+  `ToonOutlinePassNode`, which outline toon-shaded meshes with the
+  inverse-hull ink through `MeshOutline` and `createToonShaderMaterial`.
+  WebGL2 and WebGPU compare the colour, depth, texture-selection and outline
+  outputs with r187 in `shader-pass-node-page.mjs`; the documented
+  `three/tsl` behavioral lower bound is **716 of 819** (526 inventory + 190
+  outside). [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1376)
 
 ### 2026-12-02 — TSL control flow and node authoring parity (#1391)
 
