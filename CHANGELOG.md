@@ -8,6 +8,19 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-02 — Structural utility node class parity (#1392a)
+
+- Added `@fourjs/materials` `shader-structural` helpers — `shaderArrayElementNode`,
+  `shaderConvertNode`, `shaderFlipNode`, `shaderJoinNode`, `shaderMemberNode`,
+  `shaderSetNode` and `shaderSplitNode` — and dual-backend browser comparisons
+  for the seven CPU-comparable r187 `nodes/utils` structural classes. Each has
+  an individual fragment readback against the pinned r187 constructor and an
+  independent CPU color. `shaderFlipNode` walks xyzw in r187 `FlipNode.generate`
+  order, so `"zx"` flips only z. The WebGPU `StorageArrayElementNode` readback
+  and the issue close follow with #1392b. After merging #1435, the documented
+  `three/tsl` behavioral lower bound is **725 of 819** (526 inventory + 199
+  outside). [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1392a)
+
 ### 2026-12-02 — TSL loop, event, debug, sampling and rotation parity (#1393)
 
 - Added `@fourjs/materials` `shader-loop-utils` helpers for `LoopNode`,
@@ -28,7 +41,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
   `depthPass` and `passTexture` factories. WebGL2 and WebGPU compare the
   colour, depth and texture-selection outputs with r187 in
   `shader-pass-node-page.mjs`; the documented `three/tsl` behavioral lower
-  bound is **722 of 819** (526 inventory + 196 outside). The
+  bound is **729 of 819** (526 inventory + 203 outside). The
   `ToonOutlinePassNode` and `toonOutlinePass` constructors follow in the
   second part, which closes #1376.
   [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1376)

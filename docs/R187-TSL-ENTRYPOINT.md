@@ -1,6 +1,6 @@
 # Three.js r187 public TSL inventory
 
-The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **722 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
+The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **729 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
 
 | Existing inventory                                             | All names | Names on `three/tsl` |
 | -------------------------------------------------------------- | --------: | -------------------: |
@@ -155,6 +155,14 @@ The seventeen `nodes/tsl` control-flow and node-authoring names below were uncre
 | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | #1391 TSL control flow and authoring (17) | `If`, `Switch`, `Stack`, `ShaderNode`, `getCurrentStack`, `setCurrentStack`, `getConstNodeType`, `nodeArray`, `nodeImmutable`, `nodeObject`, `nodeObjectAssignable`, `nodeObjects`, `nodeProxy`, `nodeProxyAssignable`, `nodeProxyConstructor`, `addMethodChaining`, `addNodeElement` | [Control-flow fixture](../tests/browser/fixtures/shader-control-flow-page.mjs) · [Authoring package checks](../packages/materials/tests/shader-tsl-authoring.test.mjs) |
 
+## Named comparisons through #1392a
+
+The seven CPU-comparable `nodes/utils` structural class bindings below were uncredited. They do not overlap the 192 outside names through #1393, so they raise outside-inventory credit to **199** and the documented lower bound to **725 of 819** (526 inventory + 199 outside). Each has an individual fragment readback on WebGL2 and WebGPU against the pinned three.js 0.187.0 class constructor and an independent CPU color; each row is nonzero and off the clear color on both sides. The remaining family member, `StorageArrayElementNode`, is a WebGPU storage readback and lands with #1392b, which closes #1392.
+
+| Group                                  | Newly counted bindings                                                                          | Evidence                                                                                                                                                         |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| #1392a TSL structural node classes (7) | `ArrayElementNode`, `ConvertNode`, `FlipNode`, `JoinNode`, `MemberNode`, `SetNode`, `SplitNode` | [Structural fixture](../tests/browser/fixtures/shader-structural-page.mjs) · [Structural package checks](../packages/materials/tests/shader-structural.test.mjs) |
+
 ## Named comparisons through #1393
 
 The eight `nodes/utils` loop, overloading, event, debug, sampling, rotation and
@@ -180,7 +188,7 @@ phases `none`. r187 `EventNode.setup` pipeline-callback registration
 
 ## Named comparisons through #1376
 
-The four `nodes/display` pass scope and factory names below were uncredited. They do not overlap the 192 outside names through #1393, so they raise outside-inventory credit to **196** and the documented lower bound to **722 of 819** (526 inventory + 196 outside). The color rows render a two-quad scene into each pass and compare all four channels per texel against r187 at an 8×8 target on WebGL2 and WebGPU; the depth row compares the r187 `depthPass` linear-depth output texel by texel and requires every texel to equal the closed-form view-Z composition for one of the two subject depths or the cleared background. The `ToonOutlinePassNode` and `toonOutlinePass` constructors follow in the outline PR that closes #1376.
+The four `nodes/display` pass scope and factory names below were uncredited. They do not overlap the 199 outside names through #1392a, so they raise outside-inventory credit to **203** and the documented lower bound to **729 of 819** (526 inventory + 203 outside). The color rows render a two-quad scene into each pass and compare all four channels per texel against r187 at an 8×8 target on WebGL2 and WebGPU; the depth row compares the r187 `depthPass` linear-depth output texel by texel and requires every texel to equal the closed-form view-Z composition for one of the two subject depths or the cleared background. The `ToonOutlinePassNode` and `toonOutlinePass` constructors follow in the outline PR that closes #1376.
 
 | Group                           | Newly counted bindings                         | Evidence                                                                                                                                             |
 | ------------------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
