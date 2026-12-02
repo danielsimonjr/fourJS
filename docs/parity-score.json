@@ -4,8 +4,8 @@
   "threeRevision": "0.187.0",
   "totalPublicBindings": 819,
   "inventoryCredit": 526,
-  "outsideBehavioralCredit": 184,
-  "creditedLowerBound": 710,
+  "outsideBehavioralCredit": 188,
+  "creditedLowerBound": 714,
   "ledgerSources": [
     "docs/R187-PARITY-STATUS.md",
     "docs/R187-TSL-ENTRYPOINT.md"
@@ -573,6 +573,10 @@
     },
     "depth": {
       "evidence": "docs/guides/shader-display-colors.md",
+      "source": "outside"
+    },
+    "depthPass": {
+      "evidence": "tests/browser/fixtures/shader-pass-node-page.mjs",
       "source": "outside"
     },
     "determinant": {
@@ -1862,6 +1866,18 @@
     "ParameterNode": {
       "evidence": "docs/R187-TSL-CORE.md",
       "source": "inventory"
+    },
+    "pass": {
+      "evidence": "tests/browser/fixtures/shader-pass-node-page.mjs",
+      "source": "outside"
+    },
+    "PassNode": {
+      "evidence": "tests/browser/fixtures/shader-pass-node-page.mjs",
+      "source": "outside"
+    },
+    "passTexture": {
+      "evidence": "tests/browser/fixtures/shader-pass-node-page.mjs",
+      "source": "outside"
     },
     "pcurve": {
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
