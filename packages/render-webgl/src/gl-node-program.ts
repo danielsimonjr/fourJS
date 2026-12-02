@@ -154,6 +154,7 @@ export interface EmittedNodeShader {
   readonly usesTime: boolean;
   /** The screen program reads the destination extent. */
   readonly usesScreenSize?: boolean;
+  readonly usesScreenDPR?: boolean;
   /** The shader reads the active viewport rectangle. */
   readonly usesViewport?: boolean;
   /** Opaque output with no discard test can compile out opacity entirely. */
@@ -354,6 +355,8 @@ function nodeExpression(
       return "passViewport";
     case "screenSize":
       return "destinationSize.xy";
+    case "screenDPR":
+      return "screenPixelRatio";
     case "screenCoordinate":
       return "vec2(gl_FragCoord.x, destinationSize.y - gl_FragCoord.y)";
     case "fragmentDepth":
@@ -689,6 +692,9 @@ export function emitShaderGraphGlsl(
         analysis.colorReachable[i] &&
         (node.kind === "screenSize" || node.kind === "screenCoordinate"),
     );
+    const usesScreenDPR = graph.nodes.some(
+      (node, i) => analysis.colorReachable[i] && node.kind === "screenDPR",
+    );
     const varyingLine =
       attributesUsed(graph, analysis.colorReachable).length > 0
         ? "in vec2 v_uv;\n"
@@ -707,6 +713,7 @@ export function emitShaderGraphGlsl(
       varyingLine +
       (usesViewport ? "uniform vec4 passViewport;\n" : "") +
       (usesScreenSize ? "uniform vec4 destinationSize;\n" : "") +
+      (usesScreenDPR ? "uniform float screenPixelRatio;\n" : "") +
       emitTimeDeclaration(graph, analysis.colorReachable) +
       emitUniformDeclarations(graph, analysis.colorReachable) +
       textures.map((name) => `uniform sampler2D s_${name};\n`).join("") +
@@ -722,6 +729,7 @@ export function emitShaderGraphGlsl(
     return {
       domain: "screen",
       ...(usesScreenSize && { usesScreenSize: true }),
+      ...(usesScreenDPR && { usesScreenDPR: true }),
       ...(usesViewport && { usesViewport: true }),
       ...(graph.uniformTransport === "std140" &&
       analysis.reflection.uniforms.length > 0
@@ -1108,6 +1116,7 @@ export class GlNodeProgram implements NodeMaterialProgram, Disposable {
 
   readonly #viewportLocation: GlUniformLocation | null;
   readonly #screenSizeLocation: GlUniformLocation | null;
+  readonly #screenDprLocation: GlUniformLocation | null;
   readonly #timeLocation: GlUniformLocation | null;
 
   readonly #uniforms: readonly UniformBinding[];
@@ -1200,6 +1209,9 @@ export class GlNodeProgram implements NodeMaterialProgram, Disposable {
         : null;
       this.#screenSizeLocation = emitted.usesScreenSize
         ? gl.getUniformLocation(program, "destinationSize")
+        : null;
+      this.#screenDprLocation = emitted.usesScreenDPR
+        ? gl.getUniformLocation(program, "screenPixelRatio")
         : null;
       this.#timeLocation = emitted.usesTime
         ? requireUniform(gl, program, "time", "node-material")
@@ -1449,6 +1461,7 @@ export class GlNodeProgram implements NodeMaterialProgram, Disposable {
     width = 0,
     height = 0,
     rect?: EffectDestinationRect,
+    pixelRatio = 1,
   ): void {
     if (this.#viewportLocation !== null) {
       writeEffectViewport(vec4Scratch, 0, width, height, rect);
@@ -1458,6 +1471,9 @@ export class GlNodeProgram implements NodeMaterialProgram, Disposable {
       vec4Scratch[0] = width;
       vec4Scratch[1] = height;
       this.#gl.uniform4fv(this.#screenSizeLocation, vec4Scratch);
+    }
+    if (this.#screenDprLocation !== null) {
+      this.#gl.uniform1f(this.#screenDprLocation, pixelRatio);
     }
     if (uniforms !== undefined) {
       // Sorted so the upload order is a function of the pass, not of a

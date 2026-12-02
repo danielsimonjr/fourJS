@@ -327,6 +327,7 @@ export type ShaderNode =
         | "viewport"
         | "screenCoordinate"
         | "screenSize"
+        | "screenDPR"
         | "fragmentDepth";
     }
   | {
@@ -816,6 +817,7 @@ export function forEachShaderNodeReference(
     case "viewport":
     case "screenCoordinate":
     case "screenSize":
+    case "screenDPR":
     case "fragmentDepth":
     case "modelViewProjection":
     case "modelMatrix":
@@ -1464,6 +1466,11 @@ function analyzeGraph(
         if (graph.domain !== "screen")
           refuse(index, node.kind + " requires a screen graph");
         types.push("vec2");
+        break;
+      case "screenDPR":
+        if (graph.domain !== "screen")
+          refuse(index, "screenDPR requires a screen graph");
+        types.push("float");
         break;
       case "fragmentDepth":
         if (graph.domain !== "surface")

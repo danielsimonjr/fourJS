@@ -4,8 +4,8 @@
   "threeRevision": "0.187.0",
   "totalPublicBindings": 819,
   "inventoryCredit": 526,
-  "outsideBehavioralCredit": 161,
-  "creditedLowerBound": 687,
+  "outsideBehavioralCredit": 167,
+  "creditedLowerBound": 693,
   "ledgerSources": [
     "docs/R187-PARITY-STATUS.md",
     "docs/R187-TSL-ENTRYPOINT.md"
@@ -2015,6 +2015,10 @@
       "evidence": "docs/R187-TSL-CORE.md",
       "source": "inventory"
     },
+    "RenderOutputNode": {
+      "evidence": "tests/browser/fixtures/screen-coordinate-page.ts",
+      "source": "outside"
+    },
     "replaceDefaultUV": {
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
       "source": "inventory"
@@ -2065,6 +2069,14 @@
     },
     "saturation": {
       "evidence": "docs/guides/shader-display-colors.md",
+      "source": "outside"
+    },
+    "screenDPR": {
+      "evidence": "tests/browser/fixtures/screen-coordinate-page.ts",
+      "source": "outside"
+    },
+    "ScreenNode": {
+      "evidence": "tests/browser/fixtures/screen-coordinate-page.ts",
       "source": "outside"
     },
     "select": {
@@ -2667,6 +2679,10 @@
       "evidence": "docs/guides/shader-display-colors.md",
       "source": "outside"
     },
+    "viewportCoordinate": {
+      "evidence": "tests/browser/fixtures/screen-coordinate-page.ts",
+      "source": "outside"
+    },
     "ViewportDepthNode": {
       "evidence": "docs/guides/shader-display-colors.md",
       "source": "outside"
@@ -2703,12 +2719,20 @@
       "evidence": "docs/guides/shader-display-colors.md",
       "source": "outside"
     },
+    "viewportSize": {
+      "evidence": "tests/browser/fixtures/screen-coordinate-page.ts",
+      "source": "outside"
+    },
     "viewportTexture": {
       "evidence": "docs/guides/shader-display-colors.md",
       "source": "outside"
     },
     "ViewportTextureNode": {
       "evidence": "docs/guides/shader-display-colors.md",
+      "source": "outside"
+    },
+    "viewportUV": {
+      "evidence": "tests/browser/fixtures/screen-coordinate-page.ts",
       "source": "outside"
     },
     "viewZToLogarithmicDepth": {

@@ -106,6 +106,7 @@ export interface NodeMaterialProgram {
     width?: number,
     height?: number,
     rect?: EffectDestinationRect,
+    pixelRatio?: number,
   ): void;
   /**
    * The per-view upload stamp: the renderer compares it against its own view
