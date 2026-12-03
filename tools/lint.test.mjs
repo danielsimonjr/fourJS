@@ -216,6 +216,8 @@ test("only index.d.ts present counts as built for the lint gate", () => {
 });
 
 test("resolveRunner prefers the current Bun binary", () => {
-  const name = basename(resolveRunner()).replace(/\.exe$/i, "").toLowerCase();
+  const name = basename(resolveRunner())
+    .replace(/\.exe$/i, "")
+    .toLowerCase();
   assert.equal(name, "bun");
 });

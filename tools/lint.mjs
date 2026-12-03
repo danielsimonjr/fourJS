@@ -39,7 +39,9 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
  * harness).
  */
 export function resolveRunner() {
-  const name = basename(process.execPath).replace(/\.exe$/i, "").toLowerCase();
+  const name = basename(process.execPath)
+    .replace(/\.exe$/i, "")
+    .toLowerCase();
   if (name === "bun") return process.execPath;
   return "bun";
 }

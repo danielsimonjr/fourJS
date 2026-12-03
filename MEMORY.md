@@ -16,7 +16,7 @@ readable; never delete the pointer itself.
   and then runs `bunx oxlint --type-aware` (#1457). Two facts worth keeping:
   the `tsconfig` `paths` route to `packages/*/src` was tried and rejected
   because TypeDoc reads each package's `tsconfig.json` (`include: ["src",
-  "tests"]`), so source resolution makes the Documentation check type-check
+"tests"]`), so source resolution makes the Documentation check type-check
   test files against package sources and fail on five pre-existing mismatches
   (`packages/text/src/opentype.ts` and four `packages/fourjs/tests/*` DOM
   typings); those are not fixed in #1457 because lint keeps using `dist`;
