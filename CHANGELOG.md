@@ -8,6 +8,19 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-03 — three/tsl PMREMGenerator (#1398d)
+
+- Added `@fourjs/render` `PmremGenerator` and `createPmremCube`
+  (`shader-pmrem-tsl.ts`), the native counterpart of the `PMREMGenerator`
+  class `three/tsl` exports from `src/renderers/common/extras/`. It captures a
+  scene through the cube render target and prefilters the six faces with
+  r187's own arithmetic — VNDF GGX importance sampling for the sharp levels and
+  a full GGX integration of a small source mip for the three roughest, r187's
+  roughness mapping, 256-texel minimum face size and last-level index — then
+  publishes the result as a cube `Texture` whose level 0 is the unfiltered
+  capture. Compared against `three@0.187.0` on WebGL2 and WebGPU; the ledger
+  rises to **779 of 819** (526 inventory + 253 outside).
+
 ### 2026-12-03 — Shadow-node constructor parity, closing #1380 (#1380b, part 2)
 
 - Added `@fourjs/render` `shaderShadowNode`, the native mirror of r187's
@@ -57,8 +70,9 @@ specification; until then, entries are grouped by date under **Unreleased**.
   counts 8 and 16 over a (8, 1, 1) workgroup, count-bounded rows at 9 and 10,
   and, on the subgroup-capable SwiftShader stack, two-lane subgroup reductions
   with the dispatch validation scope recorded empty. WebGL 2's rejection is
-  asserted per class. After merging `origin/main` at **793 of 819**, the ledger
-  is **796 of 819** (526 inventory + 270 outside). Closes #1397.
+  asserted per class. After merging `origin/main` at **794 of 819**
+  (`4bf9118b`, #1456 / #1398d), the ledger is **797 of 819** (526 inventory +
+  271 outside). Closes #1397.
 
 ### 2026-12-03 — Host-only renderer utilities (#1398c)
 

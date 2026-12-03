@@ -4,8 +4,8 @@
   "threeRevision": "0.187.0",
   "totalPublicBindings": 819,
   "inventoryCredit": 526,
-  "outsideBehavioralCredit": 270,
-  "creditedLowerBound": 796,
+  "outsideBehavioralCredit": 271,
+  "creditedLowerBound": 797,
   "ledgerSources": [
     "docs/R187-PARITY-STATUS.md",
     "docs/R187-TSL-ENTRYPOINT.md"
@@ -2121,6 +2121,10 @@
     },
     "PI2": {
       "evidence": "tests/browser/fixtures/shader-math-nodes-page.mjs",
+      "source": "outside"
+    },
+    "PMREMGenerator": {
+      "evidence": "tests/browser/fixtures/shader-pmrem-tsl-page.mjs",
       "source": "outside"
     },
     "PointLightNode": {
