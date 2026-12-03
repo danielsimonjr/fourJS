@@ -1,6 +1,6 @@
 # Three.js r187 public TSL inventory
 
-The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **788 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
+The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **794 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
 
 | Existing inventory                                             | All names | Names on `three/tsl` |
 | -------------------------------------------------------------- | --------: | -------------------: |
@@ -516,6 +516,49 @@ recorded rejection, not a pixel comparison.
 | Group                          | Newly counted bindings                                   | Evidence                                                                                                                                                                                                                                      |
 | ------------------------------ | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | #1397a TSL compute classes (3) | `AtomicFunctionNode`, `BarrierNode`, `WorkgroupInfoNode` | [Compute-class fixture](../tests/browser/fixtures/shader-compute-class-page.mjs) · [CPU oracle](../tests/browser/fixtures/shader-compute-class-expected.mjs) · [Package checks](../packages/render-webgpu/tests/shader-compute-class.test.ts) |
+
+## Named comparisons through #1380b shadow nodes
+
+The six `nodes/lighting` shadow-node names below were uncredited. They do not
+overlap the outside names already credited through #1380b lighting contexts,
+so they raise outside-inventory credit from **261** to **267** and the
+documented lower bound to **793 of 819** (526 inventory + 267 outside). Each
+row evaluates a shadow
+node as the receiver's fragment output on both engines: the r187 side builds the
+receiver's `MeshBasicNodeMaterial` `fragmentNode` from the named `shadow` and
+`pointShadow` factories — the light is the first argument and the shadow record
+the second, with the light's own record by default — while r187's own shadow pass
+rasterizes the casters into the map, and the fourJS side is the
+`shaderShadowNode` mirror — the bound light's shadow-visibility node with the
+fragment world position as the default lookup, mirroring r187's
+`shadowPositionWorld` assignment in `ShadowBaseNode.setupShadowPosition`. Every
+row is a one-row binary mask on WebGL2 and WebGPU held to an independent CPU
+oracle: the planar rows evaluate r187's per-fragment compare against the stored
+texel, and the point rows evaluate r187's `getPointShadowDepthFn` reference
+depth against the stored cube texel's rasterized perspective depth (the hit
+view Z from the texel-center ray's largest absolute component, not euclidean
+length). An off-axis point light row catches an oracle that multiplies those
+together. These rows set shadow bias to zero; they do not credit bias-dependent
+behavior. fourJS atlas shaders scale punctual and directional bias by the clip range
+(`shadowReceiverDepth` in `gl-shadow-atlas.ts`) while r187's
+`getPointShadowDepthFn` adds the shadow record's bias as a raw depth addend —
+a behavioral gap that needs a tracking issue before non-zero bias can be
+compared. The fourJS engine's punctual and directional visibility applies its
+own tile tap filter, whose transition band around a shadow edge is
+partial-valued and slightly displaced, so the fourJS equality asserts skip
+samples within `EDGE_MARGIN` of a CPU mask edge and the band itself is an
+explicit non-goal. The host package checks construct `shadow` and `pointShadow`
+with both arguments through the named imports and pin the light-first argument
+order, the stored shadow record, the `ShadowNode` / `ShadowBaseNode` /
+`PointShadowNode` class relationships and the exported `shadowPositionWorld`
+property node. r187's `shadow` factory with a custom record renders its map
+with the custom record's camera while its lookup matrix still reads the light's
+own shadow record, so a same-geometry custom record cannot move a planar mask;
+the constructor's argument storage is host-asserted instead of pixel-claimed.
+
+| Group                               | Newly counted bindings                                                                            | Evidence                                                                                                                                                                                                                  |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| #1380b shadow-node constructors (6) | `PointShadowNode`, `ShadowBaseNode`, `ShadowNode`, `pointShadow`, `shadow`, `shadowPositionWorld` | [Shadow-node fixture](../tests/browser/fixtures/shader-shadow-nodes-page.mjs) · [CPU oracle](../tests/browser/fixtures/shader-shadow-nodes-expected.mjs) · [Package checks](../packages/render/tests/shadow-node.test.ts) |
 
 ## Reproduce
 
