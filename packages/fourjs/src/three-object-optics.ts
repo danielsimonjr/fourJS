@@ -210,6 +210,12 @@ function shadow(
   settings.bias = -value(s, "bias", 0);
   settings.intensity = value(s, "intensity", 1);
   settings.normalBias = value(s, "normalBias", 0);
+  if (s.radius !== undefined)
+    settings.radius = value(s, "radius", settings.radius);
+  if (s.blurSamples !== undefined)
+    settings.blurSamples = value(s, "blurSamples", settings.blurSamples);
+  if (s.mapType !== undefined)
+    settings.mapType = value(s, "mapType", settings.mapType);
   const size = s.mapSize;
   if (Array.isArray(size) && size.length === 2)
     settings.mapSize = Math.max(
@@ -272,6 +278,14 @@ export function threeObjectOptics(
 ): Node {
   if (data.type === "PerspectiveCamera" || data.type === "OrthographicCamera")
     return camera(data);
+  return threeObjectLight(data, nodes, resolveTexture);
+}
+
+function threeObjectLight(
+  data: RecordData,
+  nodes: ReadonlyMap<string, Node>,
+  resolveTexture?: (key: string) => IesAngularTexture | undefined,
+): Node {
   const color = readThreeColor(data.color ?? 0xffffff, "light.color"),
     sourceIntensity = value(data, "intensity", 1),
     // Native punctual and ambient terms carry Lambert’s 1/π in the light packet.
@@ -296,8 +310,8 @@ export function threeObjectOptics(
       sourceIntensity,
     );
   }
-  if (data.type === "HemisphereLight")
-    return new PositionHemisphere({
+  if (data.type === "HemisphereLight") {
+    const hemisphere = new PositionHemisphere({
       color,
       groundColor: readThreeColor(
         data.groundColor ?? 0xffffff,
@@ -305,6 +319,9 @@ export function threeObjectOptics(
       ),
       intensity,
     });
+    if (data.position === undefined) hemisphere.transform.position.set(0, 1, 0);
+    return hemisphere;
+  }
   if (data.type === "RectAreaLight")
     return new RectAreaLight({
       color,
@@ -342,6 +359,15 @@ export function threeObjectOptics(
       return new Group();
     throw new RangeError("Unsupported Three Object node: " + String(data.type));
   }
+  if (
+    (light instanceof TargetDirectional || light instanceof TargetSpot) &&
+    data.position === undefined
+  )
+    // r187's `DirectionalLight` and `SpotLight` constructors start at
+    // `Object3D.DEFAULT_UP` — (0, 1, 0) — so an unpositioned record lights
+    // downward, not along −Z. Assign only when the record is silent; an
+    // authored position (or matrix) overrides it in the shared transform pass.
+    light.transform.position.set(0, 1, 0);
   if (light instanceof TargetDirectional || light instanceof TargetSpot)
     light.target = new Target(() =>
       typeof data.target === "string" ? nodes.get(data.target) : undefined,

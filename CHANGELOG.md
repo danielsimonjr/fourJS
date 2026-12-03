@@ -42,6 +42,33 @@ specification; until then, entries are grouped by date under **Unreleased**.
 - `packages/core/package.json` gains the test-only `@fourjs/math`,
   `three` and `@types/three` dev dependencies the audit imports.
 
+### 2026-12-03 — Light Object JSON round trips (#1383b)
+
+- `packages/fourjs/tests/three-object-light-json.test.mjs` compares all seven
+  light types of r187 `ObjectLoader`'s switch (`AmbientLight`,
+  `DirectionalLight`, `PointLight`, `SpotLight`, `HemisphereLight`,
+  `RectAreaLight`, `LightProbe`) against r187 in both directions: r187
+  `toJSON` reloads in fourJS and in r187, and `writeThreeObject` output reloads
+  in r187. Colour, intensity, distance and decay, spot angle and penumbra, rect
+  width and height, the hemisphere ground colour, directional and spot target
+  binding (shared and moved on both engines), an absent target at the scene
+  origin, all 27 probe coefficients, the 16 local matrix elements and r187's
+  constructor defaults for records that omit a field are compared. Malformed
+  light records throw instead of becoming groups; shadow radius, blurSamples and
+  mapType round-trip. No `three/tsl` name changes: the documented lower bound
+  stays at 814 of 819.
+- The Object JSON light reader now starts an unpositioned `DirectionalLight`,
+  `SpotLight` or `HemisphereLight` at `Object3D.DEFAULT_UP` `(0, 1, 0)`, which
+  is where r187's constructors put it. The previous reader left such a record
+  at the origin, so a light with no serialized transform lit along −Z instead of
+  downward. An authored `position` or `matrix` still overrides it.
+- `writeThreeLight` refuses a non-finite intensity, distance, decay, cone
+  angle, rect extent, probe coefficient or colour channel instead of letting
+  `JSON.stringify` store `null`, including after the r187 ×π intensity scale
+  and spot penumbra derivation; `writeThreeObject` rejects a `Scene` whose
+  authored ambient term is non-finite for the same reason. `DirectionalLightShadow`
+  and `PunctualLightShadow` store r187 shadow filter fields for Object JSON.
+
 ### 2026-12-03 — r187 constants audit (#1406a)
 
 - `docs/R187-CONSTANTS.md` enumerates every one of the **211** `export const`
