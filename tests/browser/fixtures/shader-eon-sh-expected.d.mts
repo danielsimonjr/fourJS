@@ -49,13 +49,13 @@ export function expectedIrradiance(
 ): number[];
 /** The `(scale, bias)` pair `EnvironmentBRDF` reads. */
 export function dfgPair(
-  halves: readonly number[],
+  halves: ArrayLike<number>,
   roughness: number,
   dotNV: number,
 ): number[];
 /** `EnvironmentBRDF` — `specularColor * fab.x + specularF90 * fab.y`. */
 export function expectedEnvironmentBrdf(
-  halves: readonly number[],
+  halves: ArrayLike<number>,
   roughness: number,
   dotNV: number,
   specularColor?: readonly number[],
@@ -63,7 +63,7 @@ export function expectedEnvironmentBrdf(
 ): number[];
 /** The value a helper that drops the `specularF90 * fab.y` term would write. */
 export function expectedEnvironmentBrdfScaleOnly(
-  halves: readonly number[],
+  halves: ArrayLike<number>,
   roughness: number,
   dotNV: number,
 ): number[];
@@ -85,5 +85,5 @@ export function expectedRow(
   op: string,
   u: number,
   v: number,
-  halves: readonly number[],
+  halves: ArrayLike<number>,
 ): number[];

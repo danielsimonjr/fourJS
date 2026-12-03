@@ -1,13 +1,19 @@
 import { GGX_DFG_LUT_HALVES } from "@fourjs/render";
+import { EnvironmentBRDF, float, vec3 } from "three/tsl";
 import { expect, it } from "vitest";
+import {
+  dfgPair,
+  expectedEnvironmentBrdf,
+} from "../../../tests/browser/fixtures/shader-eon-sh-expected.mjs";
 import {
   ShaderGraphBuilder,
   shaderBrdfEon,
+  shaderDFGLUT,
   shaderEnvironmentBrdf,
   shaderEonDirectionalAlbedo,
   shaderGetShIrradianceAt,
 } from "../src/index.js";
-import type { ShaderGraph } from "../src/shader-graph.js";
+import type { ShaderGraph, ShaderNodeId } from "../src/shader-graph.js";
 
 /** The node kinds and unary/binary ops a graph contains, for structural checks. */
 function ops(graph: ShaderGraph) {
@@ -535,6 +541,165 @@ it("keeps the specularF90 * fab.y term", () => {
   expect(expected[0]).not.toBeCloseTo(scaleOnly[0], 4);
   expect(Math.abs((expected[0] ?? 0) - (scaleOnly[0] ?? 0))).toBeGreaterThan(
     1e-3,
+  );
+});
+
+/**
+ * Follow a swizzle chain to a texture sample and return the last single-lane
+ * pattern (`x` or `y`). `shaderDFGLUT` wraps the sample in `.xy` first; that
+ * wrapper is skipped so the production helper's scale/bias lane remains.
+ */
+function dfgSampleLane(
+  graph: ShaderGraph,
+  id: ShaderNodeId,
+): string | undefined {
+  const seen = new Set<number>();
+  let current = id;
+  let lane: string | undefined;
+  while (!seen.has(current)) {
+    seen.add(current);
+    const node = graph.nodes[current];
+    if (node === undefined) return undefined;
+    if (node.kind === "swizzle") {
+      if (node.pattern !== "xy" && node.pattern !== "rg") lane = node.pattern;
+      current = node.source;
+      continue;
+    }
+    if (node.kind === "texture") return lane;
+    return undefined;
+  }
+  return undefined;
+}
+
+/** Constant vector written at `id`, if that node is a literal. */
+function constantAt(
+  graph: ShaderGraph,
+  id: ShaderNodeId,
+): readonly number[] | undefined {
+  const node = graph.nodes[id];
+  return node?.kind === "constant" ? node.value : undefined;
+}
+
+/** Whether two authored constants match within a tight host epsilon. */
+function sameConstant(
+  actual: readonly number[] | undefined,
+  expected: readonly number[],
+): boolean {
+  return (
+    actual !== undefined &&
+    actual.length === expected.length &&
+    actual.every(
+      (value, index) => Math.abs(value - (expected[index] ?? NaN)) < 1e-8,
+    )
+  );
+}
+
+/**
+ * The DFG table lane multiplied with `factor` in `specularColor * fab.x +
+ * specularF90 * fab.y`. A production graph that swaps `x` and `y` still
+ * contains both swizzles; this walk is what turns that swap red.
+ */
+function dfgLaneMultipliedWith(
+  graph: ShaderGraph,
+  factor: readonly number[],
+): string {
+  const lanes: string[] = [];
+  for (const node of graph.nodes) {
+    if (node.kind !== "binary" || node.op !== "multiply") continue;
+    const leftLane = dfgSampleLane(graph, node.left);
+    const rightLane = dfgSampleLane(graph, node.right);
+    const lane = leftLane ?? rightLane;
+    if (lane === undefined) continue;
+    const other = constantAt(
+      graph,
+      leftLane !== undefined ? node.right : node.left,
+    );
+    if (sameConstant(other, factor)) lanes.push(lane);
+  }
+  expect(
+    lanes,
+    `exactly one DFG-lane multiply with [${factor.join(", ")}]`,
+  ).toHaveLength(1);
+  const lane = lanes[0];
+  if (lane === undefined)
+    throw new Error(`missing DFG-lane multiply with [${factor.join(", ")}]`);
+  return lane;
+}
+
+/**
+ * The physical MaterialX direct-light path only sums the DFG lanes for energy,
+ * so a scale/bias swap can hide there. `EnvironmentBRDF` is where fourJS
+ * consumes `fab.x` and `fab.y` separately; r187's export matches the oracle.
+ */
+it("orders DFGLUT.x as scale and fab.y as bias like r187 EnvironmentBRDF", () => {
+  const roughness = (128 / 255) * 0.5;
+  const dotNV = 1;
+  const specularColor = [0.04, 0.04, 0.04] as const;
+  const specularF90 = 1;
+  const halves = GGX_DFG_LUT_HALVES;
+  const oracle = expectedEnvironmentBrdf(
+    halves,
+    roughness,
+    dotNV,
+    [...specularColor],
+    specularF90,
+  );
+  const [scale, bias] = dfgPair(halves, roughness, dotNV);
+  const laneSwap = specularColor.map((c) => c * bias + specularF90 * scale);
+  expect(oracle[0]).not.toBeCloseTo(laneSwap[0], 3);
+  expect(Math.abs((oracle[0] ?? 0) - (laneSwap[0] ?? 0))).toBeGreaterThan(1e-3);
+  expect(scale).not.toBeCloseTo(bias, 3);
+
+  expect(
+    EnvironmentBRDF({
+      roughness: float(roughness),
+      dotNV: float(dotNV),
+      specularColor: vec3(...specularColor),
+      specularF90: float(specularF90),
+    }),
+  ).toBeDefined();
+
+  const inputs = {
+    dotNV,
+    roughness,
+    specularColor: [...specularColor],
+    specularF90,
+  };
+  const b = new ShaderGraphBuilder("screen");
+  b.output.color = b.vec4(shaderEnvironmentBrdf(b, inputs), 1);
+  const graph = b.graph();
+  expect(
+    dfgLaneMultipliedWith(graph, specularColor),
+    "production EnvironmentBRDF multiplies specularColor by fab.x",
+  ).toBe("x");
+  expect(
+    dfgLaneMultipliedWith(graph, [specularF90]),
+    "production EnvironmentBRDF multiplies specularF90 by fab.y",
+  ).toBe("y");
+
+  const swapped = new ShaderGraphBuilder("screen");
+  const fab = shaderDFGLUT(swapped, {
+    roughness: inputs.roughness,
+    dotNV: inputs.dotNV,
+  });
+  swapped.output.color = swapped.vec4(
+    swapped
+      .expression(inputs.specularColor)
+      .multiply(fab.swizzle("y"))
+      .add(swapped.expression(inputs.specularF90).multiply(fab.swizzle("x"))),
+    1,
+  );
+  const swappedGraph = swapped.graph();
+  expect(
+    dfgLaneMultipliedWith(swappedGraph, specularColor),
+    "a swapped production graph multiplies specularColor by fab.y",
+  ).toBe("y");
+  expect(
+    dfgLaneMultipliedWith(swappedGraph, [specularF90]),
+    "a swapped production graph multiplies specularF90 by fab.x",
+  ).toBe("x");
+  expect(dfgLaneMultipliedWith(swappedGraph, specularColor)).not.toBe(
+    dfgLaneMultipliedWith(graph, specularColor),
   );
 });
 

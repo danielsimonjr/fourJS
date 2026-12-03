@@ -1,6 +1,6 @@
 # Three.js r187 public TSL inventory
 
-The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **812 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
+The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **814 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
 
 | Existing inventory                                             | All names | Names on `three/tsl` |
 | -------------------------------------------------------------- | --------: | -------------------: |
@@ -884,3 +884,49 @@ swapping the quad winding flips both facing rows.
 | Group                                  | Newly counted bindings                                                  | Evidence                                                                                                                                                                                                                                          |
 | -------------------------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | #1464 remainder-a screen factories (5) | `frontFacing`, `screenCoordinate`, `screenSize`, `screenUV`, `viewport` | [Screen-bindings fixture](../tests/browser/fixtures/shader-screen-bindings-page.mjs) · [CPU oracle](../tests/browser/fixtures/shader-screen-bindings-expected.mjs) · [Package checks](../packages/materials/tests/shader-screen-bindings.test.ts) |
+
+## Named comparisons through #1464 remainder-b
+
+Two `three/tsl` names were uncredited after remainder-a at **812 of 819**: the
+`Fn` factory in `nodes/tsl/TSLCore.js` and the `time` uniform in
+`nodes/utils/Timer.js`. They raise outside-inventory credit from **286** to
+**288** and the documented lower bound to **814 of 819** (526 inventory + 288
+outside). A static import is not credit; neither name duplicates an existing
+row.
+
+`Fn` is a factory, not a value: r187 defers the body until a backend compiles a
+call site, and `FnNode.generate` reports a declaration that nobody called. The
+fourJS graph is data (§60), so `shaderTslFn` records a call and runs the body
+when that value is first materialized into the graph. A declared function that
+is never called adds no node, and its `generate` refuses with a named error,
+which is the same contract r187 reports through the renderer's logger. Ten rows
+cover the factory: the default layout, array-destructured parameters, the
+abbreviated and full layout objects, the string layout, a body default that only
+applies when the call omits the argument, named-argument record, a declared
+layout whose input is omitted, a float into a vec2 layout parameter (splat),
+and an extra record key the call ignores.
+
+`time` is a uniform refreshed from the node frame's own accumulated value, so
+it reports elapsed seconds, not a wall-clock reading. Both engines are
+driven from an explicit schedule of `0.25`, `0.25`, `0.5` and `0.125` seconds —
+every step is exact in float16 — plus a frozen frame, and a frame rendered
+twice inside one animation tick (r187's node frame advances once per tick).
+Lane 0 changes on every measured frame; the fixture asserts both engines
+reproduce the CPU schedule exactly.
+
+The four language wrappers — `glsl`, `glslFn`, `wgsl` and `wgslFn` — are
+**documented-unverifiable**, not credited. They inject raw GLSL or WGSL source at
+runtime, and §96 together with RFC 0001 forbids a source-string material at
+every tier. Issue #1405 owns the decision record and the guard that refuses raw
+source; the materials package exports none of the four spellings, which the
+package test asserts. They stay out of `parity-score.json` and do not count
+toward 819.
+
+| Group                 | Newly counted bindings | Evidence                                                                                                                                                                                                                                                                                                           |
+| --------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| #1464 remainder-b (2) | `Fn`, `time`           | [Code-wrapper fixture](../tests/browser/fixtures/shader-code-wrappers-page.mjs) · [CPU oracle](../tests/browser/fixtures/shader-code-wrappers-expected.mjs) · [Package checks](../packages/materials/tests/shader-code-wrappers.test.ts) · [WebGL2 and WebGPU spec](../tests/browser/shader-code-wrappers.spec.ts) |
+
+`glsl`, `glslFn`, `wgsl` and `wgslFn` remain uncredited and out of the score.
+The decision record is
+[RFC 0012 — shader source compatibility](rfcs/0012-shader-source-compatibility.md)
+(#1405).

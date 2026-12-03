@@ -55,6 +55,52 @@ specification; until then, entries are grouped by date under **Unreleased**.
   Default r187 focus (`10`) and far (`2000`) remain writable; Infinity far is
   refused because JSON would store `null`.
 
+### 2026-12-03 — Physical MaterialX sampled arithmetic (#1384)
+
+- A physical (lit) MaterialX surface now draws its image-driven roughness and
+  metalness on WebGL 2 and WebGPU, and both match r187's own `MaterialXLoader`,
+  which builds the same documents into a `MeshPhysicalNodeMaterial`. The
+  comparison covers `gltf_pbr`, `standard_surface` and `open_pbr_surface`, whose
+  native roughness/metalness input names all differ, over three documents: one
+  pair of scales, the same pair exchanged, and a zero-metalness dielectric. Each
+  family and document contributes a sampled-factor row and a lit row at both
+  source texels, checked against r187 and against an independent closed-form
+  direct-light calculation. No new `three/tsl` name is credited (the 49 `mx_*`
+  exports are already in the score), so the documented lower bound stays
+  **814 of 819** after remainder-b.
+  [Fixture](tests/browser/fixtures/materialx-physical-sampled-page.mjs) ·
+  [CPU oracle](tests/browser/fixtures/materialx-physical-sampled-expected.mjs)
+- PR #1470 review: tighten metal-bearing lit CPU tolerance to two binary16 units,
+  pin DFG `fab.x`/`fab.y` lane order via r187 `EnvironmentBRDF`, and correct
+  dielectric-oracle prose (`litColor(roughness, 0, halves)`).
+- PR #1470 closer: the EnvironmentBRDF host check walks the production graph so
+  a scale/bias lane swap fails (`specularColor` must multiply `fab.x`);
+  `GGX_DFG_LUT_HALVES` is typed as `ArrayLike<number>` instead of `as unknown`;
+  a one-texel DFG shift is ~2.75 binary16 units on the metal `base` row and
+  ~0.006 on dielectric, so the four-unit dielectric window cannot hide a
+  comparable DFG defect.
+
+### 2026-12-03 — TSL `Fn` and `time` (#1464)
+
+- Added `@fourjs/materials` `shaderTslFn` and `shaderTime`
+  (`shader-code-wrappers.ts`). `Fn` defers the body until the call is
+  materialized into the graph, matching r187's compile-time evaluation; a
+  declaration nobody calls adds no node and its `generate` refuses. `time` is a
+  `shaderTime` float uniform the host writes from `ShaderFrameClock.time` once
+  per animation frame (`context.frameNumber`), not once per render call.
+- Both names are compared on WebGL2 and WebGPU against the r187 `three/tsl`
+  exports and an independent CPU schedule: ten `Fn` rows (layout defaults,
+  splat coercion, extra record keys) and six `time` rows including a frame
+  rendered twice inside `withShaderFrame`. Ledger rises to **814 of 819**
+  (526 inventory + 288 outside) after remainder-a at 812.
+- `glsl`, `glslFn`, `wgsl` and `wgslFn` stay uncredited and out of
+  `parity-score.json`: §96 and RFC 0012 forbid a source-string material, and
+  this packet adds no runtime GLSL or WGSL path. The package test locks the
+  absence of those four exports.
+- Review (#1467): `shader-tsl-fn-call.ts` no longer type-imports the builder, so
+  `typeOnlyCircularDeps` stays at 21. Package tests lock extra layout keys and
+  float-to-vec2 splat against the same r187 call rules as the GPU rows.
+
 ### 2026-12-03 — Shader source compatibility decision (RFC 0012, #1405)
 
 - Proposed RFC 0012 (`docs/rfcs/0012-shader-source-compatibility.md`; owner

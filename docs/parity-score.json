@@ -4,8 +4,8 @@
   "threeRevision": "0.187.0",
   "totalPublicBindings": 819,
   "inventoryCredit": 526,
-  "outsideBehavioralCredit": 286,
-  "creditedLowerBound": 812,
+  "outsideBehavioralCredit": 288,
+  "creditedLowerBound": 814,
   "ledgerSources": [
     "docs/R187-PARITY-STATUS.md",
     "docs/R187-TSL-ENTRYPOINT.md"
@@ -850,6 +850,10 @@
     "floor": {
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
       "source": "inventory"
+    },
+    "Fn": {
+      "evidence": "tests/browser/fixtures/shader-code-wrappers-page.mjs",
+      "source": "outside"
     },
     "fog": {
       "evidence": "tests/browser/fixtures/shader-height-fog-page.mjs",
@@ -2889,6 +2893,10 @@
     },
     "Three_TSL": {
       "evidence": "packages/materials/tests/node-material-observer.test.ts",
+      "source": "outside"
+    },
+    "time": {
+      "evidence": "tests/browser/fixtures/shader-code-wrappers-page.mjs",
       "source": "outside"
     },
     "toneMapping": {

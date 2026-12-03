@@ -3,6 +3,7 @@ import {
   type ShaderGraphBuilder,
   type ShaderOperand,
 } from "./node-material-builder.js";
+import { isShaderTslFnCallResult } from "./shader-tsl-fn-call.js";
 import {
   isShaderIntegerType,
   SHADER_VALUE_COMPONENTS,
@@ -130,11 +131,13 @@ function fieldExpression(
   const expr =
     value instanceof ShaderExpression
       ? value
-      : isShaderIntegerType(type)
-        ? builder.constant(value, { type })
-        : type === "mat2"
-          ? builder.mat2(value)
-          : builder.expression(value);
+      : isShaderTslFnCallResult(value)
+        ? builder.expression(value)
+        : isShaderIntegerType(type)
+          ? builder.constant(value, { type })
+          : type === "mat2"
+            ? builder.mat2(value)
+            : builder.expression(value);
   if (builder.typeOf(expr) !== type)
     throw new RangeError("Shader struct field requires " + type);
   return expr;
