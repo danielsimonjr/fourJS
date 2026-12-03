@@ -38,7 +38,12 @@ it("matches r187 mouse look and keyboard-style movement, including clamped pitch
     camera = new PerspectiveCamera(),
     reference = new ReferenceCamera();
   const native = new PointerLockControls(camera, host);
-  const other = new ReferenceControls(reference, host);
+  const other = new ReferenceControls(
+    reference,
+    // Typed as HTMLElement | SVGElement when lib.dom is in the program.
+    // oxlint-disable-next-line typescript/no-unnecessary-type-assertion
+    host as never,
+  );
   native.pointerSpeed = other.pointerSpeed = 1.3;
   native.minPolarAngle = other.minPolarAngle = 0.15;
   native.maxPolarAngle = other.maxPolarAngle = 2.9;
