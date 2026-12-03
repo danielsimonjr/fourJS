@@ -9,13 +9,13 @@ import {
   type CssElement,
 } from "../src/css-renderer.js";
 
-class Element implements CssElement {
+class HostElement implements CssElement {
   style = {} as CssElement["style"];
-  parentNode: Element | null = null;
-  children = new Set<Element>();
-  ownerDocument = { createElement: () => new Element() };
+  parentNode: HostElement | null = null;
+  children = new Set<HostElement>();
+  ownerDocument = { createElement: () => new HostElement() };
   attributes = new Map<string, string>();
-  append(...nodes: Element[]) {
+  append(...nodes: HostElement[]) {
     for (const node of nodes) {
       node.remove();
       this.children.add(node);
@@ -31,14 +31,14 @@ class Element implements CssElement {
   }
 }
 it("sorts by render order and distance, prunes depth and inherited visibility, and respects child layers", () => {
-  const host = new Element(),
+  const host = new HostElement(),
     renderer = new CSS2DRenderer({ element: host }),
     scene = new Group(),
     group = new Group(),
     camera = new PerspectiveCamera({ near: 1, far: 10 });
-  const a = new CSS2DObject(new Element()),
-    b = new CSS2DObject(new Element()),
-    c = new CSS2DObject(new Element());
+  const a = new CSS2DObject(new HostElement()),
+    b = new CSS2DObject(new HostElement()),
+    c = new CSS2DObject(new HostElement());
   a.position.set(0, 0, -5);
   b.position.set(0, 0, -3);
   c.position.set(0, 0, -8);
@@ -82,8 +82,8 @@ it("sorts by render order and distance, prunes depth and inherited visibility, a
   renderer.render(scene, camera);
   renderer.render(new Group(), camera);
   expect(host.children.size).toBe(0);
-  const other = new Element(),
-    outside = new Element();
+  const other = new HostElement(),
+    outside = new HostElement();
   host.append(other);
   renderer.render(scene, camera);
   outside.append(a.element);
@@ -93,13 +93,13 @@ it("sorts by render order and distance, prunes depth and inherited visibility, a
 });
 
 it("sizes and releases 3D wrappers and keeps foreign container contents", () => {
-  const host = new Element(),
-    other = new Element();
+  const host = new HostElement(),
+    other = new HostElement();
   host.append(other);
   const renderer = new CSS3DRenderer({ element: host }),
     world = new Group(),
-    panel = new CSS3DObject(new Element()),
-    sprite = new CSS3DSprite(new Element());
+    panel = new CSS3DObject(new HostElement()),
+    sprite = new CSS3DSprite(new HostElement());
   world.add(panel, sprite);
   renderer.setSize(210, 100);
   const camera = new OrthographicCamera();
@@ -125,11 +125,11 @@ it("sizes and releases 3D wrappers and keeps foreign container contents", () => 
 });
 it("creates elements lazily from the browser document", () => {
   expect(() => new CSS2DObject()).toThrow(/requires a DOM/);
-  vi.stubGlobal("document", { createElement: () => new Element() });
+  vi.stubGlobal("document", { createElement: () => new HostElement() });
   try {
-    const a = new CSS2DObject(),
-      b = new CSS3DObject();
-    expect((a.element as Element).attributes.get("draggable")).toBe("false");
+    const a = new CSS2DObject<HostElement>(),
+      b = new CSS3DObject<HostElement>();
+    expect(a.element.attributes.get("draggable")).toBe("false");
     expect(b.element.style.pointerEvents).toBe("auto");
     expect(new CSS2DRenderer().domElement.style.overflow).toBe("hidden");
   } finally {
@@ -138,11 +138,11 @@ it("creates elements lazily from the browser document", () => {
 });
 
 it("allows a visible label to set its anchor before placement and inspect its parent afterward", () => {
-  const host = new Element(),
+  const host = new HostElement(),
     renderer = new CSS2DRenderer({ element: host }),
     scene = new Group(),
     camera = new PerspectiveCamera(),
-    label = new CSS2DObject(new Element());
+    label = new CSS2DObject(new HostElement());
   label.position.set(0, 0, -4);
   scene.add(label);
   renderer.setSize(200, 100);
@@ -165,11 +165,11 @@ it("allows a visible label to set its anchor before placement and inspect its pa
 });
 
 it("disposes only the most recent renderer's labels in a shared CSS2D host", () => {
-  const element = new Element(),
+  const element = new HostElement(),
     a = new CSS2DRenderer({ element }),
     b = new CSS2DRenderer({ element });
-  const shared = new CSS2DObject(new Element()),
-    exclusive = new CSS2DObject(new Element());
+  const shared = new CSS2DObject(new HostElement()),
+    exclusive = new CSS2DObject(new HostElement());
   const scene = new Group(),
     camera = new PerspectiveCamera();
   scene.add(shared, exclusive);
