@@ -8,6 +8,32 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-03 — Draw and container Object JSON round trips (#1383d)
+
+- `packages/fourjs/tests/three-object-draw-json.test.mjs` compares `Sprite`,
+  `Line`, `LineLoop`, `LineSegments`, `Points`, the legacy `PointCloud` record,
+  `Group`, `Scene`, `Mesh` and `SkinnedMesh` through r187 `toJSON` → both
+  loaders, and writes the same object from fourJS and reloads it in r187. With
+  this packet every type in `ObjectLoader.parseObject`'s switch has a two-way
+  field comparison, so the JSON type matrix is closed.
+- Fields held per row: a sprite's `center`, `rotation`, `sizeAttenuation`, tint,
+  opacity, layers, render order and all 16 local matrix elements; the authored
+  index stream shared by all three line types plus one shared `BufferGeometry`
+  after reload; point size, attenuation and colour; group render order next to
+  an `Object3D` scope reset; scene background colour, named linear and
+  exponential fog, and background/environment strengths; one shared geometry,
+  per-draw morph weights and a fixed matrix with its authored pivot for `Mesh`;
+  bind mode, bind matrix, one shared rig and the authored skeleton UUID for
+  `SkinnedMesh`.
+- `writeThreeObject` now emits `Sprite`, `Points` and line records instead of
+  throwing `Unsupported Three scene export node`. `SpriteMaterial` carries
+  camera rotation and size attenuation; `PointMaterial` carries size and
+  attenuation. Multi-group strip sections export as `LineSegments`, because
+  their view already holds expanded pairs and `Line` would expand them again.
+- The reader attaches morph weights to point and line draws, so an authored
+  `morphTargetInfluences` survives reload on those types. An imported skeleton
+  keeps its authored Three UUID through re-export.
+
 ### 2026-12-03 — r187 blur-family shader add-ons, per uniform (#1409b)
 
 - `tests/browser/fixtures/addon-blur-page.mjs` draws `HorizontalBlurShader`,

@@ -9,7 +9,9 @@ import {
 } from "./three-morph-weights.js";
 import {
   Material,
+  PointMaterial,
   ShadowMaterial,
+  SpriteMaterial,
   StandardMaterial,
   ToonMaterial,
   UnlitMaterial,
@@ -24,10 +26,16 @@ import {
   FogExp2,
   BatchedMesh,
   Mesh,
+  PointCloud,
   Renderable,
+  Sprite,
   type Texture,
   getSceneFog,
 } from "@fourjs/render";
+import {
+  threePrimitiveSources,
+  threeAuthoredGeometry,
+} from "./three-instance-sources.js";
 import { importedNodeAnimations } from "./three-object-data.js";
 import {
   Bone,
@@ -42,7 +50,12 @@ import {
   type LightImageTexture,
 } from "@fourjs/scene";
 
-import { threeInstanceExport, threeSkinBinding } from "./three-object-rigs.js";
+import {
+  threeInstanceExport,
+  threeSkinBinding,
+  threeSkeletonId,
+} from "./three-object-rigs.js";
+import { ThreeSpriteMaterial } from "./three-sprite-material.js";
 import { threeBatchExport } from "./three-batch.js";
 import { threeCameraLens, threeNodeUp } from "./three-camera-writer.js";
 
@@ -176,7 +189,34 @@ function geometryRecord(g: BufferGeometry): Fields {
 function materialRecord(m: Material, mode: string, imported?: Fields): Fields {
   let record: Fields;
   if (imported) record = imported;
-  else if (m instanceof UnlitMaterial) {
+  else if (m instanceof SpriteMaterial) {
+    // An imported record without a map mints a white texel; exporting it again
+    // must not invent a texture that r187's SpriteMaterial never had.
+    if (!(m instanceof ThreeSpriteMaterial) || !m.generatedTexture)
+      throw new TypeError(
+        "Supply a material record and texture definitions for sprite textures.",
+      );
+    record = {
+      type: "SpriteMaterial",
+      color: color(m.tint),
+      opacity: m.opacity * m.tint[3],
+      rotation: m.rotation,
+      sizeAttenuation: m.sizeAttenuation,
+    };
+  } else if (m instanceof PointMaterial && mode === "points") {
+    if (m.map)
+      throw new TypeError(
+        "Supply a material record and texture definitions for mapped point materials.",
+      );
+    record = {
+      type: "PointsMaterial",
+      color: color(m.baseColor),
+      opacity: m.opacity * m.baseColor[3],
+      vertexColors: m.vertexColors,
+      size: m.size,
+      sizeAttenuation: m.sizeAttenuation,
+    };
+  } else if (m instanceof UnlitMaterial) {
     if (m.map)
       throw new TypeError(
         "Supply a material record and texture definitions for mapped materials.",
@@ -301,57 +341,64 @@ export function writeThreeObject(
     return record.uuid;
   }
   const emitted = new Set<Node>();
+  function materialRecordFor(m: Material, mode: string) {
+    if (!materials.has(m)) {
+      const source = !options.material ? readNodeMaterialSource(m) : undefined;
+      if (source) {
+        for (const record of source.nodes) {
+          const prior = nodes.get(record.uuid);
+          if (prior && JSON.stringify(prior) !== JSON.stringify(record))
+            throw new RangeError(
+              "Conflicting Three graph node UUID: " + String(record.uuid),
+            );
+          nodes.set(record.uuid, record);
+        }
+        for (const [target, records] of [
+          [textures, source.textures],
+          [images, source.images],
+        ] as const)
+          for (const record of records)
+            if (!target.has(record.uuid))
+              target.set(record.uuid, structuredClone(record));
+        for (const uuid of source.textureIds) {
+          const texture = textures.get(uuid);
+          if (
+            !texture ||
+            (typeof texture.image === "string" && !images.has(texture.image))
+          )
+            throw new TypeError(
+              "Supply Three texture and image records for external material resources: " +
+                uuid,
+            );
+        }
+      }
+      materials.set(m, {
+        ...(options.material
+          ? options.material(m)
+          : materialRecord(m, mode, source?.material)),
+        uuid: m.id,
+      });
+    }
+    return m.id;
+  }
   function assets(
     result: Fields,
     g: BufferGeometry,
     slots: Material | readonly Material[],
   ) {
     if (!geometries.has(g)) geometries.set(g, geometryRecord(g));
-    const material = (m: Material) => {
-      if (!materials.has(m)) {
-        const source = !options.material
-          ? readNodeMaterialSource(m)
-          : undefined;
-        if (source) {
-          for (const record of source.nodes) {
-            const prior = nodes.get(record.uuid);
-            if (prior && JSON.stringify(prior) !== JSON.stringify(record))
-              throw new RangeError(
-                "Conflicting Three graph node UUID: " + String(record.uuid),
-              );
-            nodes.set(record.uuid, record);
-          }
-          for (const [target, records] of [
-            [textures, source.textures],
-            [images, source.images],
-          ] as const)
-            for (const record of records)
-              if (!target.has(record.uuid))
-                target.set(record.uuid, structuredClone(record));
-          for (const uuid of source.textureIds) {
-            const texture = textures.get(uuid);
-            if (
-              !texture ||
-              (typeof texture.image === "string" && !images.has(texture.image))
-            )
-              throw new TypeError(
-                "Supply Three texture and image records for external material resources: " +
-                  uuid,
-              );
-          }
-        }
-        materials.set(m, {
-          ...(options.material
-            ? options.material(m)
-            : materialRecord(m, g.mode, source?.material)),
-          uuid: m.id,
-        });
-      }
-      return m.id;
-    };
+    const material = (m: Material) => materialRecordFor(m, g.mode);
     result.geometry = g.id;
     result.material =
       slots instanceof Material ? material(slots) : slots.map(material);
+  }
+  /** Writes the per-draw morph pose; shared by surfaces, lines and point clouds. */
+  function writeMorphWeights(result: Fields, node: Node) {
+    const weights = node.getComponent(MorphWeights);
+    if (!weights) return;
+    result.morphTargetInfluences = Array.from(weights.weights);
+    const names = writeThreeMorphIndices(weights);
+    if (names) result.morphTargetDictionary = { ...names };
   }
   function encode(node: Node): Fields {
     emitted.add(node);
@@ -438,17 +485,53 @@ export function writeThreeObject(
             intensity: finiteScaled("scene ambient intensity", peak, Math.PI),
           },
         ];
+    } else if (node instanceof Sprite) {
+      result.type = "Sprite";
+      result.center = [node.anchor.x, node.anchor.y];
+      result.material = materialRecordFor(node.material, "sprite");
+      result.frustumCulled = node.frustumCulled;
+      result.castShadow = node.castShadow;
+      result.receiveShadow = node.receiveShadow;
+      result.renderOrder = node.renderOrder;
+    } else if (node instanceof PointCloud) {
+      // PointCloud keeps the authored point stream, so a shared geometry stays
+      // one object whether the record says Points or the legacy PointCloud.
+      result.type = "Points";
+      const cloud = node as PointCloud,
+        authored = threePrimitiveSources.get(cloud.source);
+      assets(
+        result,
+        authored ? authored.geometry : cloud.source,
+        cloud.material,
+      );
+      writeMorphWeights(result, node);
+      result.frustumCulled = node.frustumCulled;
+      result.castShadow = node.castShadow;
+      result.receiveShadow = node.receiveShadow;
+      result.renderOrder = node.renderOrder;
     } else if (node.constructor === Mesh || node.constructor === Renderable) {
       const mesh = node as Renderable<Material | readonly Material[]>;
       const g = mesh instanceof Mesh ? mesh.bindGeometry : mesh.geometry;
       const slots = mesh.material;
 
+      const authored = threePrimitiveSources.get(g);
+      // A strip or loop view carries an expanded index stream; exporting the
+      // geometry it was built from reproduces r187's authored record and keeps
+      // two draws of one geometry sharing a single object after reload. When the
+      // view is a partial interval or a dash subdivision there is no authored
+      // record to point at, and the expanded index stream is already segments —
+      // so the exported type must say LineSegments or a reload expands it twice.
+      const source = authored ? threeAuthoredGeometry(g) : undefined;
       result.type =
-        g.mode === "lines"
-          ? "LineSegments"
-          : g.mode === "points"
-            ? "Points"
-            : "Mesh";
+        authored?.kind === "line-strip" && source
+          ? "Line"
+          : authored?.kind === "line-loop" && source
+            ? "LineLoop"
+            : g.mode === "points"
+              ? "Points"
+              : g.mode === "lines"
+                ? "LineSegments"
+                : "Mesh";
       if (mesh instanceof Mesh && mesh.skeleton) {
         const rig = mesh.skeleton;
         if (!g.joints || !g.weights || g.mode !== "triangles")
@@ -459,7 +542,7 @@ export function writeThreeObject(
         if (!record) {
           const bones = rig.bones.map((bone) => bone.id);
           record = {
-            uuid: "skeleton-" + mesh.id,
+            uuid: threeSkeletonId(rig) ?? "skeleton-" + mesh.id,
             bones,
             boneInverses: bones.map((_, i) =>
               Array.from(rig.inverseBindMatrices.subarray(16 * i, 16 * i + 16)),
@@ -475,13 +558,8 @@ export function writeThreeObject(
           bindMatrix: Array.from((binding?.matrix ?? new Matrix4()).elements),
         });
       }
-      const weights = mesh.getComponent(MorphWeights);
-      if (weights) {
-        result.morphTargetInfluences = Array.from(weights.weights);
-        const names = writeThreeMorphIndices(weights);
-        if (names) result.morphTargetDictionary = { ...names };
-      }
-      assets(result, g, slots);
+      writeMorphWeights(result, node);
+      assets(result, source ?? g, slots);
       result.frustumCulled = mesh.frustumCulled;
       result.castShadow = mesh.castShadow;
       result.receiveShadow = mesh.receiveShadow;
