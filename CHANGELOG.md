@@ -8,6 +8,20 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-03 — r187 screen factory bindings (#1464, remainder-a)
+
+- Credited the five `three/tsl` screen factories against r187 on WebGL2 and
+  WebGPU: `frontFacing`, `screenCoordinate`, `screenSize`, `screenUV` and
+  `viewport`. Each row is compared per texel on half-float targets across four
+  passes that vary destination size, viewport rectangle and pixel ratio, plus
+  a double-sided quad drawn front-wound and reverse-wound for facing, against
+  named r187 imports and a geometry-only CPU oracle. The documented lower
+  bound is **812 of 819** (526 inventory + 286 outside). `Fn`, `time`, and the
+  language wrappers stay with the remainder-b packet and #1428.
+- Added `@fourjs/materials` `shaderFrontFacing`, `shaderScreenCoordinate`,
+  `shaderScreenSize` and `shaderViewport` (`shader-screen-bindings.ts`),
+  wrapping the existing screen-graph builtins.
+
 ### 2026-12-03 — Wave 4 plan review (PR #1463)
 
 - Remainder packets no longer credit `renderOutput` while #1428's DPR-2 defect

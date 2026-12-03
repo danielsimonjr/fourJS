@@ -1,6 +1,6 @@
 # Three.js r187 public TSL inventory
 
-The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **807 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
+The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **812 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
 
 | Existing inventory                                             | All names | Names on `three/tsl` |
 | -------------------------------------------------------------- | --------: | -------------------: |
@@ -843,3 +843,44 @@ spec asserts that rather than substituting the WebGPU-class renderer.
 | Group                   | Newly counted bindings      | Evidence                                                                                                                                                                                                                                  |
 | ----------------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | #1399 PMREM texture (2) | `PMREMNode`, `pmremTexture` | [PMREM texture fixture](../tests/browser/fixtures/shader-pmrem-texture-page.mjs) · [CPU oracle](../tests/browser/fixtures/shader-pmrem-texture-expected.mjs) · [Package checks](../packages/materials/tests/shader-pmrem-texture.test.ts) |
+
+## Named comparisons through #1464 remainder-a
+
+Five `three/tsl` factories that earlier merged packets shipped without a ledger
+row are compared here: `frontFacing`, `screenCoordinate`, `screenSize`,
+`screenUV` and `viewport`. None overlaps the 281 outside names credited through
+#1398b (on `main` at **807 of 819**), so outside-inventory credit rises from
+**281** to **286** and the documented lower bound to **812 of 819**
+(526 inventory + 286 outside). `renderOutput` is deliberately absent: #1428
+owns that factory until its pixel-ratio-2 comparison is non-black, and the four
+language wrappers stay documented-unverifiable rather than credited.
+
+The four screen metrics render on WebGL2 and WebGPU through four passes that
+vary the destination size, the viewport rectangle and the pixel ratio, each
+compared per texel on half-float targets against r187's named imports and a
+geometry-only CPU oracle. Screen y counts from the top of the destination on
+both engines: r187's GLSL builder rewrites the fragment coordinate onto a
+top-left origin and its WGSL builder reads WebGPU's top-left position as is,
+and fourJS emits the same top-left form on WebGL and reads WebGPU's position
+directly. Readback rows are bottom-up on every path the fixture reads. The
+viewport rectangles satisfy two times y plus height equals target height, so
+one set of numbers places each rectangle on the same rows even though fourJS
+effect rects count y from the bottom edge and r187 render-target viewports
+count it from the top; the reported rectangle values are the fed numbers on
+both engines. Pixel ratio is asserted not to enter a target-bound screen
+metric on either engine — the duplicate ratio-2 pass of the ratio-1 geometry
+must match it exactly — while a second size and two moved origins make every
+screen row change across passes. `screenUV` is coordinate over destination
+size, and its row also carries the viewport-relative quotient in a spare
+channel so the two quotients are provably different wherever the rectangle
+sits off-center. Facing rows draw a double-sided quad wound toward and away
+from the camera: the front face reads 1 and the back face reads 0, with a
+half constant in the green channel keeping the back row off the clear color.
+
+The catching rows were proved by mutation during development: an oracle that
+reads screen y from the bottom fails every screen row on both projects, and
+swapping the quad winding flips both facing rows.
+
+| Group                                  | Newly counted bindings                                                  | Evidence                                                                                                                                                                                                                                          |
+| -------------------------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| #1464 remainder-a screen factories (5) | `frontFacing`, `screenCoordinate`, `screenSize`, `screenUV`, `viewport` | [Screen-bindings fixture](../tests/browser/fixtures/shader-screen-bindings-page.mjs) · [CPU oracle](../tests/browser/fixtures/shader-screen-bindings-expected.mjs) · [Package checks](../packages/materials/tests/shader-screen-bindings.test.ts) |
