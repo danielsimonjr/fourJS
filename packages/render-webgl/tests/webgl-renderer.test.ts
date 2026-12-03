@@ -1022,7 +1022,9 @@ class TestStandardMaterial {
   unlit?: boolean;
   vertexColors?: boolean;
   alphaCutoff?: number | null;
+  alphaToCoverage?: boolean;
   opacity?: number;
+  textureTransformRows?: Float32Array | null;
   readonly kind = "standard" as const;
 
   readonly baseColor: [number, number, number, number];
@@ -14304,6 +14306,46 @@ describe("WebglRenderer.render — the §69 shadow seam (2026-09-11)", () => {
     }
   });
 
+  it("cuts an alphaToCoverage caster at r187's fixed 0.5 depth test (#1387a)", async () => {
+    const { renderer, gl, camera } = await initialized();
+    renderer.resize(16, 16);
+    registerShadowPipeline();
+    try {
+      const { root } = shadowScene();
+      const material = new TestStandardMaterial([1, 1, 1, 1]);
+      material.alphaToCoverage = true;
+      material.map = new TestTexture().asTexture;
+      const geometry = triangleGeometry();
+      geometry.uvs = new Float32Array([0, 0, 1, 0, 0, 1]);
+      root.add(new Renderable(geometry.asGeometry, material.asMaterial));
+      const view = createView(camera);
+      camera.projectionMatrix.identity();
+      camera.viewMatrix.identity();
+      const masks = () =>
+        uploadsAt(gl, shadowUniforms(gl).get("maskParameters")).map((values) =>
+          Array.from(values as ArrayLike<number>),
+        );
+      renderer.render(root, [view]);
+      // The depth-pass test is the fixed 0.5 `alphaToCoverage` approximation —
+      // r187's `WebGLShadowMap` writes it onto the depth material in place of
+      // `material.alphaTest` — and the map-only enable flag is 1.
+      expect(masks()).toContainEqual([1, 0.5, 1]);
+      // An explicit `alphaCutoff` is overridden by the approximation, exactly
+      // as r187 overrides `material.alphaTest` when `alphaToCoverage` is set.
+      material.alphaCutoff = 0.3;
+      renderer.render(root, [view]);
+      expect(masks()).toContainEqual([1, 0.5, 1]);
+      // Without the approximation the caster writes depth unconditionally:
+      // no test, no map binding, no discard.
+      material.alphaToCoverage = false;
+      material.alphaCutoff = null;
+      renderer.render(root, [view]);
+      expect(masks().at(-1)).toEqual([1, 0, 0]);
+    } finally {
+      clearRegisteredShadowPipeline();
+    }
+  });
+
   it("skips the shadow pass with one warning when nothing is registered, and still lights", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     try {
@@ -16522,4 +16564,97 @@ it("recompiles existing standard draws when the first live wood material is crea
   ).toBe(true);
   renderer.dispose();
   material.dispose();
+});
+
+// ---------------------------------------------------------------------------
+// Challenger (#1387a, r187 TSL parity relay). The builder's case pins the
+// `alphaToCoverage` → 0.5 uniform. These pin the other half of r187's rule —
+// the plain `alphaTest` copy — and that the caster pass uploads factor 1
+// (MeshDepthMaterial opacity) even when the caster's own surface alpha is
+// below the test.
+// ---------------------------------------------------------------------------
+
+describe("§69 shadow mask — challenger (#1387a)", () => {
+  beforeEach(() => {
+    resetDevWarnings();
+    clearRegisteredShadowPipeline();
+  });
+
+  /** Two lit casters plus a shadow light — the seam suite's own scene. */
+  function casterScene(): { root: AmbientRoot } {
+    const root = new AmbientRoot([0.1, 0.1, 0.1]);
+    root.add(new TestShadowLight(8));
+    return { root };
+  }
+
+  /** The three mask-uniform values the caster program last uploaded. */
+  function maskUploads(gl: FakeGl): number[][] {
+    return uploadsAt(gl, shadowUniforms(gl).get("maskParameters")).map((v) =>
+      Array.from(v as ArrayLike<number>),
+    );
+  }
+
+  it("uploads factor 1 on the mask uniform even when surface alpha is below the test", async () => {
+    // r187's depth material keeps opacity 1; map alpha supplies the test input.
+    // A renderer that multiplied the caster's own base alpha × opacity into
+    // `factor` would cut away this draw before the map is sampled.
+    const { renderer, gl, camera } = await initialized();
+    renderer.resize(16, 16);
+    registerShadowPipeline();
+    try {
+      const { root } = casterScene();
+      const material = new TestStandardMaterial([1, 1, 1, 0.4]);
+      material.alphaCutoff = 0.5;
+      material.opacity = 0.5;
+      material.map = new TestTexture().asTexture;
+      const geometry = triangleGeometry();
+      geometry.uvs = new Float32Array([0, 0, 1, 0, 0, 1]);
+      root.add(new Renderable(geometry.asGeometry, material.asMaterial));
+      camera.projectionMatrix.identity();
+      camera.viewMatrix.identity();
+      renderer.render(root, [createView(camera)]);
+      const [factor, cutoff, flags] = maskUploads(gl).at(-1)!;
+      expect(factor).toBe(1);
+      expect(cutoff).toBe(0.5);
+      expect(flags).toBe(1);
+    } finally {
+      clearRegisteredShadowPipeline();
+    }
+  });
+
+  it("carries the caster's UV transform rows to the mask uniform", async () => {
+    // A masked caster samples its mask map through the material's UV
+    // transform. Dropping the rows makes an offset or repeat mask sample the
+    // wrong texels while every uniform still looks plausible.
+    const { renderer, gl, camera } = await initialized();
+    renderer.resize(16, 16);
+    registerShadowPipeline();
+    try {
+      const { root } = casterScene();
+      const material = new TestStandardMaterial([1, 1, 1, 1]);
+      material.alphaCutoff = 0.5;
+      material.map = new TestTexture().asTexture;
+      const rows = new Float32Array(40);
+      rows[2] = 0.5;
+      rows[3] = 1;
+      material.textureTransformRows = rows;
+      const geometry = triangleGeometry();
+      geometry.uvs = new Float32Array([0, 0, 1, 0, 0, 1]);
+      root.add(new Renderable(geometry.asGeometry, material.asMaterial));
+      camera.projectionMatrix.identity();
+      camera.viewMatrix.identity();
+      renderer.render(root, [createView(camera)]);
+      const uploaded = gl
+        .callsOf("uniform4fv")
+        .filter(
+          (call) => call.args[0] === shadowUniforms(gl).get("maskUvRows[0]"),
+        )
+        .at(-1);
+      expect(Array.from(uploaded?.args[1] as Float32Array).slice(0, 4)).toEqual(
+        [0, 0, 0.5, 1],
+      );
+    } finally {
+      clearRegisteredShadowPipeline();
+    }
+  });
 });

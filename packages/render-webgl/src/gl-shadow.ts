@@ -94,6 +94,18 @@ void main() {
  * unused, so one opaque white is written instead — defined behaviour for one
  * instruction, and a debug view of the map that shows a silhouette rather than
  * whatever the driver left there.
+ *
+ * `applyCutout()` is §69's transparent shadow mask (#1387a): r187's
+ * `WebGLShadowMap` copies the caster material's `alphaTest` onto the depth
+ * material — or a **fixed 0.5** under `alphaToCoverage`
+ * (`WebGLShadowMap.js` lines 447–495) — and the depth fragment discards below
+ * the test, so a failed fragment writes no depth and the receiver texel under
+ * it stays lit. The test and the effective alpha it applies to travel on the
+ * render item's `shadowCutout` snapshot (`@fourjs/render`'s `render-list.ts`),
+ * which the caster pass uploads through `GlCutoutUniforms` — the same
+ * mask-uniform shape the picking pass carries. Skinned casters draw the
+ * sibling program (`gl-skinning.ts`), whose fragment stage still writes the
+ * full silhouette; that residue is staged, not silently absent.
  */
 const SHADOW_FRAGMENT_SHADER_SOURCE = `#version 300 es
 precision highp float;
