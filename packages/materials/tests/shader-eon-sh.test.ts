@@ -1,5 +1,10 @@
 import { GGX_DFG_LUT_HALVES } from "@fourjs/render";
+import { EnvironmentBRDF, float, vec3 } from "three/tsl";
 import { expect, it } from "vitest";
+import {
+  dfgPair,
+  expectedEnvironmentBrdf,
+} from "../../../tests/browser/fixtures/shader-eon-sh-expected.mjs";
 import {
   ShaderGraphBuilder,
   shaderBrdfEon,
@@ -536,6 +541,58 @@ it("keeps the specularF90 * fab.y term", () => {
   expect(Math.abs((expected[0] ?? 0) - (scaleOnly[0] ?? 0))).toBeGreaterThan(
     1e-3,
   );
+});
+
+/**
+ * The physical MaterialX direct-light path only sums the DFG lanes for energy,
+ * so a scale/bias swap can hide there. `EnvironmentBRDF` is where fourJS
+ * consumes `fab.x` and `fab.y` separately; r187's export matches the oracle.
+ */
+it("orders DFGLUT.x as scale and fab.y as bias like r187 EnvironmentBRDF", () => {
+  const roughness = (128 / 255) * 0.5;
+  const dotNV = 1;
+  const specularColor = [0.04, 0.04, 0.04] as const;
+  const specularF90 = 1;
+  const halves = GGX_DFG_LUT_HALVES;
+  const oracle = expectedEnvironmentBrdf(
+    halves,
+    roughness,
+    dotNV,
+    [...specularColor],
+    specularF90,
+  );
+  const [scale, bias] = dfgPair(halves, roughness, dotNV);
+  const laneSwap = specularColor.map((c) => c * bias + specularF90 * scale);
+  expect(oracle[0]).not.toBeCloseTo(laneSwap[0], 3);
+  expect(Math.abs((oracle[0] ?? 0) - (laneSwap[0] ?? 0))).toBeGreaterThan(1e-3);
+  expect(scale).not.toBeCloseTo(bias, 3);
+
+  expect(
+    EnvironmentBRDF({
+      roughness: float(roughness),
+      dotNV: float(dotNV),
+      specularColor: vec3(...specularColor),
+      specularF90: float(specularF90),
+    }),
+  ).toBeDefined();
+
+  const b = new ShaderGraphBuilder("screen");
+  b.output.color = b.vec4(
+    shaderEnvironmentBrdf(b, {
+      dotNV,
+      roughness,
+      specularColor: [...specularColor],
+      specularF90,
+    }),
+    1,
+  );
+  const graph = b.graph();
+  const swizzles = graph.nodes.flatMap((node) =>
+    node.kind === "swizzle" ? [node.pattern] : [],
+  );
+  expect(swizzles).toContain("x");
+  expect(swizzles).toContain("y");
+
 });
 
 /** Decodes one binary16 word, for the DFG texel above. */

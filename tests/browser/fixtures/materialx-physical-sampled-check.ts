@@ -21,9 +21,10 @@ import { GGX_DFG_LUT_HALVES } from "@fourjs/render";
  *    really samples a two-texel image rather than a flat colour.
  * 2. **Drawn on both sides.** Both fourJS and r187 reach away from the
  *    transparent-black clear at every texel.
- * 3. **CPU agreement.** Each channel is within four binary16 units of the CPU
- *    value, a unit derived from that channel's own magnitude so a dark fragment
- *    cannot hide a swapped argument.
+ * 3. **CPU agreement.** Each channel is within a few binary16 units of the CPU
+ *    value (four by default; two on lit texels that carry metalness, because a
+ *    one-texel DFG shift can hide inside a four-unit window while measured
+ *    fourJS–r187–CPU agreement stays within two).
  * 4. **Engine agreement.** fourJS and r187 are within two binary16 units of each
  *    other. They are independent implementations of one formula and are measured
  *    to drift by at most two units, so they are not required to be bit-equal.
@@ -122,7 +123,13 @@ export function registerMaterialxPhysicalSampledTest(): void {
       }
 
       for (let index = 0; index < expected.length; index++) {
-        const tolerance = halfUnit(expected[index] || 1) * 4;
+        const texel = Math.floor(index / 4);
+        const metal =
+          row.kind === "lit"
+            ? expectedSample(row.document, texel)[1]
+            : 0;
+        const cpuUnits = row.kind === "lit" && metal > 0 ? 2 : 4;
+        const tolerance = halfUnit(expected[index] || 1) * cpuUnits;
         expect(
           Math.abs(row.actual[index] - expected[index]),
           `${label} channel ${String(index)} fourJS vs CPU (${String(row.actual[index])} vs ${String(expected[index])})`,
@@ -194,10 +201,10 @@ export function registerMaterialxPhysicalSampledTest(): void {
 
       // **A metalness of zero stays dielectric.** The `dielectric` document
       // scales metalness by zero, so the surface keeps the dielectric Fresnel
-      // and the whole diffuse lobe. Its lit colour must equal the closed form
-      // for a metalness of zero with the same sampled roughness (derived
-      // separately in the oracle), and must differ from the `base` row, which
-      // does have metal.
+      // and the whole diffuse lobe. Its lit colour must equal
+      // `litColor(roughness, 0, halves)` at each sampled roughness (the same
+      // closed form `expectedLit` uses on that document), and must differ from
+      // the `base` row, which does have metal.
       const dielectric = row(family, "dielectric", "lit");
       for (let texel = 0; texel < WIDTH; texel++) {
         const expected = expectedDielectricLit(

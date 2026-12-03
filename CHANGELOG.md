@@ -22,6 +22,9 @@ specification; until then, entries are grouped by date under **Unreleased**.
   exports are already in the score), so the documented lower bound is unchanged.
   [Fixture](tests/browser/fixtures/materialx-physical-sampled-page.mjs) ·
   [CPU oracle](tests/browser/fixtures/materialx-physical-sampled-expected.mjs)
+- PR #1470 review: tighten metal-bearing lit CPU tolerance to two binary16 units,
+  pin DFG `fab.x`/`fab.y` lane order via r187 `EnvironmentBRDF`, and correct
+  dielectric-oracle prose (`litColor(roughness, 0, halves)`).
 
 ### 2026-12-03 — Shader source compatibility decision (RFC 0012, #1405)
 

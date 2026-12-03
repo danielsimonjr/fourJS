@@ -188,9 +188,8 @@ export function expectedLit(document, texel, halves) {
 }
 
 /**
- * The lit RGBA at zero metalness. `expectedLit` is this at a document's own
- * sampled factors, so the zero-metalness challenge row is checked against a
- * separate derivation rather than the same evaluation twice.
+ * The lit RGBA at zero metalness — `litColor(roughness, 0, halves)`, the same
+ * closed form `expectedLit("dielectric", texel, halves)` evaluates.
  */
 export function expectedDielectricLit(roughness, halves) {
   return litColor(roughness, 0, halves);

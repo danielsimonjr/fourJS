@@ -9,8 +9,9 @@ import {
 
 /**
  * Sensitivity pins for the physical sampled-arithmetic fixture's tolerance
- * windows. The browser check allows four binary16 units between each engine
- * and the CPU oracle and two between the engines. These tests prove that, at
+ * windows. The browser check allows two binary16 units between each engine
+ * and the CPU oracle on metal-bearing lit texels (four elsewhere) and two
+ * between the engines. These tests prove that, at
  * the fixture's own operating points, the shapes of defect the packet claims
  * to catch move a lit channel further than that window — so nothing of those
  * shapes can hide inside the tolerance.
@@ -82,13 +83,13 @@ it("keeps the metal-bearing documents outside the two-unit engine window under a
   }
 });
 
-it("keeps the metal-bearing documents outside the four-unit CPU window under a transposed DFG lookup", () => {
+it("keeps the metal-bearing documents outside the two-unit CPU window under a transposed DFG lookup", () => {
   for (const document of DFG_SENSITIVE_DOCUMENTS) {
     const units = worstUnits(document, transposed);
     expect(
       units,
-      `${document}: a transposed DFG lookup must move some channel past the four-unit CPU window (moved ${units.toFixed(2)} units)`,
-    ).toBeGreaterThan(4);
+      `${document}: a transposed DFG lookup must move some channel past the two-unit CPU window (moved ${units.toFixed(2)} units)`,
+    ).toBeGreaterThan(2);
   }
 });
 
