@@ -948,3 +948,20 @@ export {
   type RenderStateHost,
   type SceneState,
 } from "./renderer-common-host.js";
+
+export {
+  PMREM_BLUR_SAMPLES,
+  PMREM_GGX_SAMPLES,
+  PMREM_INTEGRATION_LEVELS,
+  PMREM_INTEGRATION_SIZE,
+  PMREM_LOD_MIN,
+  PMREM_MIN_SIZE,
+  PmremGenerator,
+  createPmremCube,
+  pmremCaptureSize,
+  pmremCubeDirection,
+  pmremLodToRoughness,
+  type PmremCube,
+  type PmremFromSceneOptions,
+  type PmremResult,
+} from "./shader-pmrem-tsl.js";
