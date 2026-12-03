@@ -1,6 +1,6 @@
 # Three.js r187 public TSL inventory
 
-The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **787 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
+The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **788 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
 
 | Existing inventory                                             | All names | Names on `three/tsl` |
 | -------------------------------------------------------------- | --------: | -------------------: |
@@ -528,3 +528,47 @@ node tools/check-parity-score.mjs
 ```
 
 The fixture scan follows named imports, static namespace properties and directly awaited literal imports from `three/tsl` in `tests/` and `packages/*/tests/`. Names used through other entry points, runtime-selected keys, and fluent chain syntax need separate inspection. The committed [parity score ledger](parity-score.json) lists every credited export with its evidence path.
+
+## Named comparisons through #1398d
+
+The `PMREMGenerator` binding below was uncredited on the `three/tsl` route. It
+does not overlap the 252 outside names credited on `main` through #1397a, so
+outside-inventory credit is **253** and the documented lower bound is **779 of
+819** (526 inventory + 253 outside). The ledger credits this spelling only:
+`three` exports a different class from a different file, and the fixture asserts
+the two functions are not the same object before it compares anything.
+
+fourJS's native counterpart is `PmremGenerator` in
+`packages/render/src/shader-pmrem-tsl.ts`, with `createPmremCube` as its
+filtering step. The fixture builds a closed box six planes deep with a distinct
+colour on each GL cube face and captures it through fourJS's cube render target,
+then filters the six faces with r187's own arithmetic: VNDF GGX importance
+sampling on a Hammersley set for the sharp levels and a full GGX integration of a
+small source mip for the three roughest, with r187's roughness mapping, its
+minimum face size and its last-level index. The comparison samples two
+reflections of one off-centre texel of the +X face at every level from 0 to the
+last r187 level, on WebGL2 and WebGPU, drawing through fourJS's cube sampler and
+through the `three/tsl` cube node into half-float targets.
+
+Level 0 has an independent CPU value because roughness 0 samples the unfiltered
+capture, so the red wall reads 1, 0, 0, 1 on both engines and against the
+expected file. Every higher level does not: r187's convolution samples the source
+cubemap, so a CPU formula copied from it would be the implementation checking
+itself. Those rows are fourJS against r187 at the same texel, held to a stated
+absolute band of 0.0002 per channel — about four times the largest observed
+residual of 0.000046, and three orders of magnitude below the 0.46 an unfiltered
+mip differs by, so the band cannot hide a filter that did nothing. Each row also
+fails if level 0 and the last level agree, so a constant table is rejected on
+both engines, and the two reflected texels must differ so a sampler that ignores
+the sign of v cannot pass.
+
+r187's own classic `WebGLRenderer` is recorded as a rejection rather than
+skipped: the class guards on `renderer.hasInitialized()`, which that renderer
+has no method for, so `three/tsl`'s generator throws before drawing. The
+chromium spec asserts that rather than substituting the WebGPU-class renderer.
+fourJS continues its chain past r187's last level at roughness 1 down to the 1×1
+faces, because a fourJS cube texture's chain must reach them.
+
+| Group                               | Newly counted binding | Evidence                                                                                                                                                                                                           |
+| ----------------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| #1398d three/tsl PMREMGenerator (1) | `PMREMGenerator`      | [PMREM fixture](../tests/browser/fixtures/shader-pmrem-tsl-page.mjs) · [CPU oracle](../tests/browser/fixtures/shader-pmrem-tsl-expected.mjs) · [Package checks](../packages/render/tests/shader-pmrem-tsl.test.ts) |
