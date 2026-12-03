@@ -8,6 +8,26 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-03 — TSL `Fn` and `time` (#1464)
+
+- Added `@fourjs/materials` `shaderTslFn` and `shaderTime`
+  (`shader-code-wrappers.ts`). `Fn` runs the body once per call while the graph
+  is authored and inlines the result, mirroring r187's deferred body without a
+  source string; a declaration nobody calls adds no node and its `generate`
+  refuses. `time` is a `shaderTime` float uniform the host writes from
+  `ShaderFrameClock.time`, so it reports accumulated seconds rather than a
+  wall-clock reading.
+- Both names are compared on WebGL2 and WebGPU against the r187 `three/tsl`
+  exports and an independent CPU schedule: seven `Fn` rows (default layout,
+  array parameters, both layout objects, the string layout, a body default
+  omitted and supplied, and named arguments) and five `time` frames whose steps
+  are exact in float16, the last one frozen. Ledger rises to 809 of 819
+  (526 inventory + 283 outside).
+- `glsl`, `glslFn`, `wgsl` and `wgslFn` stay uncredited and out of
+  `parity-score.json`: §96 and RFC 0001 forbid a source-string material, and this
+  packet adds no runtime GLSL or WGSL path. The package test locks the absence of
+  those four exports.
+
 ### 2026-12-03 — Wave 4 plan review (PR #1463)
 
 - Remainder packets no longer credit `renderOutput` while #1428's DPR-2 defect

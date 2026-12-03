@@ -573,6 +573,15 @@ export {
 } from "./shader-time-rtt.js";
 
 export {
+  SHADER_TIME_UNIFORM,
+  shaderTslFn,
+  shaderTime,
+  type ShaderTslFn,
+  type ShaderTslFnInput,
+  type ShaderTslFnLayout,
+} from "./shader-code-wrappers.js";
+
+export {
   shaderBrdfEon,
   shaderEnvironmentBrdf,
   shaderEonDirectionalAlbedo,

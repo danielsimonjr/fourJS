@@ -1,0 +1,355 @@
+import { expect, it } from "vitest";
+import { Fn, time } from "three/tsl";
+import * as materials from "../src/index.js";
+import {
+  NodeMaterialBuilder,
+  SHADER_TIME_UNIFORM,
+  ShaderFrameClock,
+  ShaderGraphBuilder,
+  shaderTslFn,
+  shaderTime,
+  type ShaderTslFnLayout,
+  type ShaderValueType,
+} from "../src/index.js";
+
+/**
+ * r187 `FnNode` refuses to generate a bare declaration: a `Fn` is a function,
+ * and only a call produces a value. Its `generate` reports that through the
+ * renderer's own logger rather than a throw, so a builder that answers the few
+ * lookups the node makes is enough to observe it.
+ */
+function referenceGenerate(fn) {
+  const messages = [];
+  const properties = {};
+  const builder = {
+    getDataFromNode: () => ({}),
+    getNodeProperties: () => properties,
+    getSubBuildOutput: () => "default",
+    generateConst: (type) => `${type} constant`,
+  };
+  const original = console.error;
+  console.error = (...args) => messages.push(args.join(" "));
+  try {
+    fn.generate(builder);
+  } finally {
+    console.error = original;
+  }
+  return messages.join("\n");
+}
+
+it("mirrors the r187 Fn factory's flags and its refusal of an uninvoked declaration", () => {
+  const builder = new NodeMaterialBuilder();
+  const native = shaderTslFn(builder, ({ x }) => x.add(0.25));
+  const reference = Fn(({ x }) => x.add(0.25));
+  expect(native.isFn).toBe(reference.isFn);
+  // r187 reports the uninvoked declaration; the fourJS factory cannot produce a
+  // value at all, so it refuses with a named error instead of a silent default.
+  expect(referenceGenerate(reference)).toMatch(/declared but not invoked/);
+  expect(() => native.generate()).toThrow(/never invoked/);
+  expect(native.layout).toBeNull();
+  expect(reference.shaderNode.layout).toBeNull();
+});
+
+it("calls the body once per call and inlines the result, as r187 does", () => {
+  const builder = new NodeMaterialBuilder();
+  const calls = [];
+  const fn = shaderTslFn(builder, ({ x }) => {
+    calls.push(x.nodeId);
+    return x.add(0.25);
+  });
+  const value = fn(0.5);
+  expect(builder.typeOf(value)).toBe("float");
+  expect(calls).toHaveLength(1);
+  // Two constants (the argument and 0.25) and one binary for the add.
+  expect(builder.nodeCount).toBe(3);
+  // A declaration nobody calls contributes no node, which is why the factory
+  // exists rather than a bare body.
+  const unused = shaderTslFn(builder, ({ x }) => x.add(1));
+  expect(builder.nodeCount).toBe(3);
+  expect(typeof unused).toBe("function");
+  expect(() => unused.generate()).toThrow(/never invoked/);
+});
+
+it("reads parameters by name and by access order, as r187's proxy does", () => {
+  const builder = new NodeMaterialBuilder();
+  const named = shaderTslFn(builder, ({ x, y }) => x.add(y));
+  expect(builder.typeOf(named({ x: 0.25, y: 0.5 }))).toBe("float");
+  const ordered = shaderTslFn(builder, ([a, b]) => a.multiply(b));
+  expect(builder.typeOf(ordered(0.25, 0.5))).toBe("float");
+  // The same call with the arguments swapped is a different graph value, which
+  // is what makes the fixture's named-argument row meaningful.
+  const first = shaderTslFn(builder, ({ x, y }) => x.subtract(y))({
+    x: 0.75,
+    y: 0.25,
+  });
+  const second = shaderTslFn(builder, ({ x, y }) => x.subtract(y))({
+    x: 0.25,
+    y: 0.75,
+  });
+  expect(first.nodeId).not.toBe(second.nodeId);
+});
+
+it("applies a body's destructuring default only when the call omits the argument", () => {
+  const builder = new NodeMaterialBuilder();
+  const live = builder.uniform("live", "float");
+  const fn = shaderTslFn(builder, ({ x = live }) => x.add(0.25));
+  const omitted = fn();
+  const supplied = fn(builder.uniform("input", "float"));
+  expect(omitted.nodeId).not.toBe(supplied.nodeId);
+  builder.output.color = builder.vec4(omitted, supplied, 0, 1);
+  const graph = builder.graph();
+  // The omitted call added no uniform of its own; the supplied one references
+  // `input`, so the two rows cannot agree by construction.
+  expect(
+    graph.nodes
+      .filter((node) => node.kind === "uniform")
+      .map((node) => node.name),
+  ).toEqual(["live", "input"]);
+});
+
+it("mirrors both r187 layout spellings and resolves the declared return type", () => {
+  const builder = new NodeMaterialBuilder();
+  const abbreviated = shaderTslFn(builder, ({ x }) => x.multiply(3), {
+    x: "float",
+    return: "float",
+  });
+  expect(abbreviated.layout).toEqual({
+    inputs: [{ name: "x", type: "float" }],
+    returnType: "float",
+  });
+  expect(abbreviated.generateNodeType()).toBe("float");
+  const full = shaderTslFn(builder, ({ a, b }) => a.add(b), {
+    inputs: [
+      { name: "a", type: "float" },
+      { name: "b", type: "float" },
+    ],
+    return: "float",
+  });
+  expect(full.layout?.inputs.map((input) => input.name)).toEqual(["a", "b"]);
+  // A string layout declares the return type only, which is r187's shortest form.
+  const short = shaderTslFn(builder, ({ x }) => x.add(1), "float");
+  expect(short.layout).toEqual({ inputs: [], returnType: "float" });
+  expect(short.generateNodeType()).toBe("float");
+  expect(() => short(builder.uniform("input", "float"))).not.toThrow();
+});
+
+it("refuses a layout and a call the graph cannot satisfy", () => {
+  const builder = new NodeMaterialBuilder();
+  // Swapping the body and the layout is the plan's challenger; r187 cannot use
+  // the second argument as a body either.
+  expect(() => shaderTslFn(builder, { x: "float" }, { x: () => 1 })).toThrow(
+    /first argument is the body/,
+  );
+  expect(() => shaderTslFn(builder, null)).toThrow(
+    /first argument is the body/,
+  );
+  expect(() =>
+    shaderTslFn(builder, ({ x }) => x, [{ name: "x", type: "float" }]),
+  ).toThrow(/type string or an object/);
+  expect(() => shaderTslFn(builder, ({ x }) => x, {})).toThrow(
+    /must declare a return type or at least one input/,
+  );
+  expect(() => shaderTslFn(builder, ({ x }) => x, { x: "sampler2D" })).toThrow(
+    /not a graph type/,
+  );
+  expect(() =>
+    shaderTslFn(builder, ({ x }) => x, {
+      inputs: [{ name: "x", type: "float" }],
+      return: 7,
+    }),
+  ).toThrow(/layout.return must be a type string/);
+  expect(() =>
+    shaderTslFn(builder, ({ x }) => x, { inputs: [{ name: "x" }] }),
+  ).toThrow(/needs a string name and type/);
+  expect(() => shaderTslFn(builder, ({ x }) => x, { inputs: {} })).toThrow(
+    /layout.inputs must be an array/,
+  );
+  expect(() => shaderTslFn(builder, ({ x }) => x, { inputs: [7] })).toThrow(
+    /must be a \{ name, type \} record/,
+  );
+  expect(() =>
+    shaderTslFn(builder, ({ x }) => x, {
+      inputs: [{ name: "x", type: "nope" }],
+    }),
+  ).toThrow(/not a graph type/);
+  expect(() =>
+    shaderTslFn(builder, ({ x }) => x, { x: 7 as unknown as ShaderValueType }),
+  ).toThrow(/must be a type string/);
+  expect(() =>
+    shaderTslFn(builder, ({ x }) => x, {
+      x: "float",
+      return: "sampler2D" as ShaderValueType,
+    }),
+  ).toThrow(/not a graph type/);
+  const typed = shaderTslFn(builder, ({ x }) => x, {
+    x: "float",
+    return: "float",
+  });
+  expect(() => typed({ x: 0.25, y: 0.5 })).toThrow(/unknown argument "y"/);
+  expect(() => typed({})).toThrow(/missing argument "x"/);
+  expect(() => typed(1, 2)).toThrow(/declares 1 input/);
+  expect(() => typed([1, 2, 3, 4])).toThrow(/argument 0 is vec4/);
+  // The record form checks the declared type of each bound name too.
+  expect(() => typed({ x: [1, 2, 3, 4] })).toThrow(/"x" is vec4/);
+  const vectorReturn = shaderTslFn(builder, ({ x }) => x, "vec2");
+  expect(() => vectorReturn(builder.uniform("input", "float"))).toThrow(
+    /declares a vec2 return, but the body builds float/,
+  );
+});
+
+it("keeps the setLayout form r187 exposes", () => {
+  const builder = new NodeMaterialBuilder();
+  const fn = shaderTslFn(builder, ({ x }) => x.multiply(2));
+  expect(fn.layout).toBeNull();
+  fn.setLayout({ x: "float", return: "float" });
+  expect(fn.layout).toEqual({
+    inputs: [{ name: "x", type: "float" }],
+    returnType: "float",
+  });
+  expect(builder.typeOf(fn(0.5))).toBe("float");
+  expect(typeof fn.generateNodeType).toBe("function");
+  // A layout can be replaced, and a null layout infers again.
+  fn.setLayout(null);
+  expect(fn.layout).toBeNull();
+  expect(fn.generateNodeType()).toBeNull();
+  expect(typeof fn.setLayout("float")).toBe("function");
+  expect(fn.generateNodeType()).toBe("float");
+});
+
+it("iterates a body's parameters and answers membership the way r187's proxy does", () => {
+  const builder = new NodeMaterialBuilder();
+  const seen = [];
+  const list = shaderTslFn(builder, (parameters) => {
+    for (const value of parameters) seen.push(value.nodeId);
+    return builder.constant(1);
+  });
+  expect(builder.typeOf(list(0.25, 0.5, 0.75))).toBe("float");
+  expect(seen).toHaveLength(3);
+  // A body may ask whether a name is bound before reading it, and the record
+  // form answers that for a named argument without consuming a lane.
+  const hits = [];
+  const probe = shaderTslFn(builder, (parameters) => {
+    hits.push("x" in parameters, "missing" in parameters);
+    return parameters["x"];
+  });
+  probe({ x: 0.25 });
+  expect(hits).toEqual([true, false]);
+  const positional = [];
+  const lanes = shaderTslFn(builder, (parameters) => {
+    positional.push("0" in parameters, "7" in parameters);
+    return parameters["0"];
+  });
+  expect(builder.typeOf(lanes(0.5))).toBe("float");
+  expect(positional).toEqual([true, false]);
+  // Spreading the parameters sees them in call order, which is what a body that
+  // writes `(...values) => vec3(...values)` needs, and `Object.keys` enumerates
+  // the same lanes.
+  const spread = shaderTslFn(builder, (parameters) =>
+    builder.vec3(...[...parameters]),
+  );
+  expect(builder.typeOf(spread(0.25, 0.5, 0.75))).toBe("vec3");
+  let keys = [];
+  const keyed = shaderTslFn(builder, (parameters) => {
+    keys = Object.keys(parameters);
+    return parameters[0];
+  });
+  expect(builder.typeOf(keyed(0.5, 0.75))).toBe("float");
+  expect(keys).toEqual(["0", "1"]);
+  // A symbol other than the iterator is never a parameter name.
+  let symbolValue;
+  const symbols = shaderTslFn(builder, (parameters) => {
+    symbolValue = parameters[Symbol.toPrimitive];
+    return parameters[0];
+  });
+  expect(builder.typeOf(symbols(0.25))).toBe("float");
+  expect(symbolValue).toBeUndefined();
+});
+
+it("reads a null-prototype record as named arguments, as r187 does", () => {
+  const builder = new NodeMaterialBuilder();
+  const record = Object.create(null) as Record<string, number>;
+  record["x"] = 0.75;
+  const fn = shaderTslFn(builder, ({ x }) => x.multiply(2));
+  expect(builder.typeOf(fn(record))).toBe("float");
+  const declared = shaderTslFn(builder, ({ x }) => x.multiply(2), {
+    x: "float",
+    return: "float",
+  });
+  expect(builder.typeOf(declared(record))).toBe("float");
+});
+
+it("declares inputs without a return type, and refuses a function layout", () => {
+  const builder = new NodeMaterialBuilder();
+  const inferred = shaderTslFn(builder, ({ x }) => x.add(1), {
+    inputs: [{ name: "x", type: "float" }],
+  });
+  expect(inferred.layout).toEqual({
+    inputs: [{ name: "x", type: "float" }],
+    returnType: null,
+  });
+  expect(inferred.generateNodeType()).toBeNull();
+  expect(builder.typeOf(inferred(0.5))).toBe("float");
+  // A function in the layout position is the swapped-argument mistake r187
+  // cannot use either; it is named where it is written.
+  expect(() =>
+    shaderTslFn(
+      builder,
+      ({ x }) => x,
+      (() => 1) as unknown as ShaderTslFnLayout,
+    ),
+  ).toThrow(/first argument is the body/);
+});
+
+it("declares the r187 time uniform with the documented name and float type", () => {
+  const builder = new ShaderGraphBuilder("surface");
+  const value = shaderTime(builder);
+  builder.output.color = builder.vec4(value, 0.5, 0.25, 1);
+  const graph = builder.graph();
+  const uniforms = graph.nodes.filter((node) => node.kind === "uniform");
+  expect(uniforms.map((node) => node.name)).toEqual([SHADER_TIME_UNIFORM]);
+  expect(SHADER_TIME_UNIFORM).toBe("shaderTime");
+  // r187 leaves `time`'s node type to the first consumer and starts the value
+  // at zero; the fourJS helper declares the float type up front because a graph
+  // uniform always carries one (§60), and it is the same default r187 has.
+  expect(time.value).toBe(0);
+  expect(uniforms[0].type).toBe("float");
+});
+
+it("reports r187's accumulated seconds, not a wall-clock reading", () => {
+  // The r187 uniform is `frame.time`, which starts at zero and sums the frame
+  // deltas; a scripted clock makes the fourJS value exact and comparable.
+  expect(time.value).toBe(0);
+  const steps = [0.25, 0.25, 0.5, 0.125];
+  let ms = 0;
+  let step = steps[0];
+  const clock = new ShaderFrameClock(() => {
+    ms += step * 1000;
+    return ms;
+  });
+  const values = [];
+  for (const frameStep of steps) {
+    step = frameStep;
+    clock.update();
+    values.push(clock.time);
+  }
+  expect(values).toEqual([0.25, 0.5, 1, 1.125]);
+  // A frame that advances neither clock repeats the last value rather than
+  // reading the wall clock.
+  step = 0;
+  clock.update();
+  expect(clock.time).toBe(1.125);
+});
+
+it("documents that the four r187 language wrappers have no runtime path here", () => {
+  // §96 and RFC 0001 forbid a source-string material, and #1405 owns the RFC and
+  // the guarded rejection, so neither a wrapper nor an alias is exported. This
+  // is the ledger's documented-unverifiable sentence, locked as a test.
+  const exported = new Set(Object.keys(materials));
+  for (const name of ["glsl", "glslFn", "wgsl", "wgslFn"]) {
+    expect(exported.has(name), name).toBe(false);
+  }
+  // `code` stays the credited closed-subset compiler; it is not a source
+  // injector and must not gain a language-wrapper alias here.
+  expect(typeof materials.shaderCodeNode).toBe("function");
+  expect(typeof materials.shaderFunctionNode).toBe("function");
+});

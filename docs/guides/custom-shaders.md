@@ -363,6 +363,59 @@ a value a backend silently drops.
 Both backends compare the seven GPU names with r187 at three inputs each; the
 GLSL row uses `vec4(...)` and the WGSL row `vec4<f32>(...)`. [Code-node fixture](../../tests/browser/fixtures/shader-code-nodes-page.mjs) · [CPU oracle](../../tests/browser/fixtures/shader-code-nodes-expected.mjs) · [Package checks](../../packages/materials/tests/shader-code-nodes.test.mjs)
 
+### Reusable graph functions with `shaderTslFn`
+
+`shaderTslFn(builder, body, layout?)` is the r187 `Fn` factory. r187 defers the
+body until a backend compiles a call site; a fourJS graph is data, so the body
+runs once per call while the graph is authored and its result is inlined at the
+call site. A declared function that is never called contributes no node, and
+calling `generate()` on it throws where r187 reports the same mistake through
+the renderer's logger.
+
+```ts
+import { shaderTslFn } from "fourJS/materials";
+
+const addQuarter = shaderTslFn(builder, ({ x }) => x.add(0.25));
+const value = addQuarter(builder.uniform("x", "float"));
+```
+
+The body receives its parameters the way r187's proxy hands them over: a single
+record argument answers by name, and any other name yields the call's arguments
+in access order, so `([a, b]) => a.multiply(b)` and `(...values) => vec3(...values)`
+both work. Reading past the last argument yields `undefined`, which is what makes
+a destructuring default (`({ x = fallback }) => …`) apply only when the call omits
+the argument. The optional layout is `null` by default, a type string when only
+the return type is declared, or an object of declared inputs — abbreviated as
+`{ x: "float", return: "float" }` or full as `{ inputs: [{ name, type }], return }`.
+A declared input type is checked against the argument, and a declared return type
+against what the body builds.
+
+### Frame time
+
+`shaderTime(builder)` is the r187 `time` uniform: accumulated seconds since the
+first rendered frame, in a `shaderTime` float uniform. Keep a `ShaderFrameClock`
+and write its `time` from a `"frame"` draw hook beside the `shaderDeltaTime` and
+`shaderFrameId` writes; a wall-clock reading is not the same value.
+
+```ts
+const clock = new ShaderFrameClock();
+setShaderDrawHooks(material, {
+  frame: () => {
+    clock.update();
+    material.setUniform(SHADER_TIME_UNIFORM, clock.time);
+  },
+});
+```
+
+Both backends compare the `Fn` rows and five `time` frames at explicit steps
+against r187 and an independent CPU schedule, including a frame that advances
+neither clock. [Code-wrapper fixture](../../tests/browser/fixtures/shader-code-wrappers-page.mjs) · [CPU oracle](../../tests/browser/fixtures/shader-code-wrappers-expected.mjs) · [Package checks](../../packages/materials/tests/shader-code-wrappers.test.ts)
+
+The r187 `glsl`, `glslFn`, `wgsl` and `wgslFn` source injectors have **no**
+fourJS counterpart: §96 and RFC 0001 forbid a source-string material at every
+tier, so the supported surface is the typed graph plus the closed-subset compiler
+above. That decision is recorded in #1405.
+
 ## Uniform blocks
 
 Call `builder.useUniformBlock()` before `graph()` or `build()` to select padded

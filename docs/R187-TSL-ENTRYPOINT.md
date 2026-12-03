@@ -1,6 +1,6 @@
 # Three.js r187 public TSL inventory
 
-The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **807 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
+The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **809 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
 
 | Existing inventory                                             | All names | Names on `three/tsl` |
 | -------------------------------------------------------------- | --------: | -------------------: |
@@ -843,3 +843,58 @@ spec asserts that rather than substituting the WebGPU-class renderer.
 | Group                   | Newly counted bindings      | Evidence                                                                                                                                                                                                                                  |
 | ----------------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | #1399 PMREM texture (2) | `PMREMNode`, `pmremTexture` | [PMREM texture fixture](../tests/browser/fixtures/shader-pmrem-texture-page.mjs) · [CPU oracle](../tests/browser/fixtures/shader-pmrem-texture-expected.mjs) · [Package checks](../packages/materials/tests/shader-pmrem-texture.test.ts) |
+
+## Named comparisons through #1464
+
+Two `three/tsl` names were uncredited on `main` at **807 of 819**: the `Fn`
+factory in `nodes/tsl/TSLCore.js` and the `time` uniform in
+`nodes/utils/Timer.js`. `FrontFacingNode`, `ScreenNode`, `RenderOutputNode`,
+`deltaTime` and `frameId` were already credited, and a static import is not
+credit, so neither was a duplicate — both simply had no behavioral row. They
+raise outside-inventory credit from **281** to **283** and the documented lower
+bound to **809 of 819** (526 inventory + 283 outside).
+
+`Fn` is a factory, not a value: r187 defers the body until a backend compiles a
+call site, and `FnNode.generate` reports a declaration that nobody called. The
+fourJS graph is data (§60), so `shaderTslFn` runs the body once per call during
+authoring and inlines the result; a declared function that is never called adds
+no node, and its `generate` refuses with a named error, which is the same
+contract r187 reports through the renderer's logger. Seven rows cover the
+factory: the default layout, array-destructured parameters, the abbreviated and
+full layout objects, the string layout, a body default that only applies when
+the call omits the argument, and the named-argument record. The default-omitted
+and default-supplied rows are the pair that catches a default that is applied
+unconditionally, and the named-argument row moves when the record keys are read
+in the wrong order.
+
+`time` is `uniform(0).setGroup(renderGroup).onRenderUpdate(frame => frame.time)`,
+so it reports accumulated seconds, not a wall-clock reading. Both engines are
+driven from an explicit schedule of `0.25`, `0.25`, `0.5` and `0.125` seconds —
+every step is exact in float16 — and a fifth row renders with neither clock
+advanced, so a value taken from `performance.now` instead of the schedule fails
+that row. Lane 0 changes on every measured frame; the fixture asserts both
+engines reproduce the CPU schedule exactly and that each frame differs from the
+frame before it.
+
+The four remaining names in that group — `glsl`, `glslFn`, `wgsl` and
+`wgslFn` — are **documented-unverifiable**, not credited. They inject raw GLSL
+or WGSL source at runtime, and §96 together with RFC 0001 forbids a
+source-string material at every tier: the supported surface is the typed graph
+plus the `shader-code-nodes` compiler for one closed arithmetic subset, and the
+offline transpiler is a developer tool. fourJS has no runtime GLSL or WGSL
+string path, and this packet adds none. Issue #1405 owns the decision record
+(`docs/rfcs/0012-shader-source-compatibility.md`) and the guard that makes the
+material parser throw `UNTRUSTED_INPUT_REJECTED` for raw source; until that
+lands, the materials package exports none of the four spellings, which the
+package test asserts. They stay out of `parity-score.json` and do not count
+toward 819.
+
+| Group                     | Newly counted bindings | Evidence                                                                                                                                                                                                                                                                                                           |
+| ------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| #1464 `Fn` and `time` (2) | `Fn`, `time`           | [Code-wrapper fixture](../tests/browser/fixtures/shader-code-wrappers-page.mjs) · [CPU oracle](../tests/browser/fixtures/shader-code-wrappers-expected.mjs) · [Package checks](../packages/materials/tests/shader-code-wrappers.test.ts) · [WebGL2 and WebGPU spec](../tests/browser/shader-code-wrappers.spec.ts) |
+
+`glsl`, `glslFn`, `wgsl` and `wgslFn` remain uncredited and out of the score.
+The source-compatibility decision record is #1405's packet at
+docs/rfcs/0012-shader-source-compatibility.md; it is not linked above because
+that file does not exist on `main` yet, and a dangling link would fail the docs
+check.

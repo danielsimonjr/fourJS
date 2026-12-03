@@ -1,0 +1,400 @@
+/**
+ * r187 `nodes/tsl` `Fn` and `nodes/utils/Timer.js` `time` (three@0.187.0).
+ * Mirrors {@link https://github.com/mrdoob/three.js/blob/r187/src/nodes/tsl/TSLCore.js | Fn}
+ * and {@link https://github.com/mrdoob/three.js/blob/r187/src/nodes/utils/Timer.js | time}.
+ *
+ * ## Why this is not the `nodes/code` wrapper family
+ *
+ * r187's `glsl`, `glslFn`, `wgsl` and `wgslFn` carry raw shader source into a
+ * backend. §96 and RFC 0001 forbid a source-string material at every tier, so
+ * fourJS has no runtime equivalent of those four names; they are recorded as
+ * documented-unverifiable in `docs/R187-TSL-ENTRYPOINT.md` and stay out of the
+ * parity score. `Fn` and `time` are different: `Fn` builds an ordinary
+ * `ShaderGraph` from typed graph operations, and `time` is one scalar uniform,
+ * so both are in credited scope.
+ *
+ * ## `Fn` is eager
+ *
+ * r187 defers a `Fn` body until a backend compiles the call site. A fourJS graph
+ * is data (§60), so {@link shaderTslFn} runs the body once per call while the
+ * application is being written and inlines the result — the same inlining
+ * `shaderFunctionNode` performs from source text. A declared function that is
+ * never called therefore contributes no node, which is why
+ * {@link ShaderTslFn.generate} refuses to produce a value, exactly as r187's
+ * `FnNode.generate` does.
+ */
+import {
+  ShaderExpression,
+  type ShaderGraphBuilder,
+  type ShaderOperand,
+} from "./node-material-builder.js";
+import type { ShaderValueType } from "./shader-graph.js";
+
+/**
+ * Uniform name a {@link shaderTime} graph reads: seconds accumulated by the
+ * host, written once per render call. Distinct from
+ * `SHADER_DELTA_TIME_UNIFORM`, so one material may read both.
+ */
+export const SHADER_TIME_UNIFORM = "shaderTime";
+
+/**
+ * r187 {@link https://github.com/mrdoob/three.js/blob/r187/src/nodes/utils/Timer.js | time}:
+ * a uniform the render loop refreshes each frame with `frame.time`, the
+ * accumulated seconds since the first frame. The graph half is the uniform;
+ * `ShaderFrameClock.time` in `shader-time-rtt.ts` already accumulates that value
+ * with r187 `NodeFrame.update` semantics, so a host writes
+ * `material.setUniform(SHADER_TIME_UNIFORM, clock.time)` from a `"frame"` draw
+ * hook beside the delta-time and frame-id writes.
+ */
+export function shaderTime(b: ShaderGraphBuilder): ShaderExpression {
+  return b.uniform(SHADER_TIME_UNIFORM, "float");
+}
+
+/** Type spellings a {@link ShaderTslFnLayout} may declare, mapped to graph types. */
+const LAYOUT_TYPES: Readonly<Record<string, ShaderValueType>> = {
+  float: "float",
+  vec2: "vec2",
+  vec3: "vec3",
+  vec4: "vec4",
+  int: "int",
+  ivec2: "ivec2",
+  ivec3: "ivec3",
+  ivec4: "ivec4",
+  uint: "uint",
+  uvec2: "uvec2",
+  uvec3: "uvec3",
+  uvec4: "uvec4",
+  mat2: "mat2",
+  mat3: "mat3",
+  mat4: "mat4",
+};
+
+/** One declared input of a full or abbreviated r187 `Fn` layout. */
+export interface ShaderTslFnInput {
+  readonly name: string;
+  readonly type: ShaderValueType;
+}
+
+/**
+ * The r187 `Fn` second argument. `null` (the default) declares nothing, a
+ * string declares only the return type, and an object declares the inputs —
+ * either the full `{ inputs: [...], return }` form or r187's abbreviated
+ * `{ x: "float", return: "float" }` one.
+ */
+export type ShaderTslFnLayout =
+  | null
+  | ShaderValueType
+  | {
+      readonly inputs: readonly {
+        readonly name: string;
+        readonly type: ShaderValueType;
+      }[];
+      readonly return?: ShaderValueType;
+    }
+  | Readonly<Record<string, ShaderValueType>>;
+
+/** Resolves one layout type spelling, refusing a name outside the graph types. */
+function layoutType(spelling: string, field: string): ShaderValueType {
+  const type = LAYOUT_TYPES[spelling];
+  if (type === undefined)
+    throw new RangeError(
+      `shaderTslFn: ${field} declares ${JSON.stringify(spelling)}, which is not a graph type.`,
+    );
+  return type;
+}
+
+/** One normalized layout: declared inputs in order and the declared return type. */
+interface NormalizedLayout {
+  readonly inputs: readonly ShaderTslFnInput[];
+  readonly returnType: ShaderValueType | null;
+}
+
+/** True for a plain record — the only object r187 reads as named arguments. */
+function isPlainRecord(
+  value: unknown,
+): value is Readonly<Record<string, unknown>> {
+  if (typeof value !== "object" || value === null || Array.isArray(value))
+    return false;
+  if (value instanceof ShaderExpression) return false;
+  const prototype = Object.getPrototypeOf(value) as object | null;
+  return prototype === Object.prototype || prototype === null;
+}
+
+/**
+ * Reads the r187 layout argument. A function in the second position is the
+ * swapped-argument mistake r187 also cannot use, so it is named here instead of
+ * failing later inside a body.
+ */
+function normalizeLayout(layout: ShaderTslFnLayout): NormalizedLayout | null {
+  if (typeof layout === "function")
+    throw new TypeError(
+      "shaderTslFn: the first argument is the body and the second is the layout; " +
+        "r187 calls this as Fn(jsFunc, layout).",
+    );
+  if (layout === null) return null;
+  if (typeof layout === "string")
+    return { inputs: [], returnType: layoutType(layout, "the layout") };
+  if (Array.isArray(layout))
+    throw new TypeError(
+      "shaderTslFn: a layout is a type string or an object of declared inputs.",
+    );
+  const record = layout as Readonly<Record<string, unknown>>;
+  const declared = record["inputs"];
+  if (declared !== undefined) {
+    if (!Array.isArray(declared))
+      throw new TypeError("shaderTslFn: layout.inputs must be an array.");
+    const inputs = declared.map((row, index): ShaderTslFnInput => {
+      if (!isPlainRecord(row))
+        throw new TypeError(
+          `shaderTslFn: layout input ${String(index)} must be a { name, type } record.`,
+        );
+      const { name, type } = row as { name?: unknown; type?: unknown };
+      if (typeof name !== "string" || typeof type !== "string")
+        throw new TypeError(
+          `shaderTslFn: layout input ${String(index)} needs a string name and type.`,
+        );
+      return { name, type: layoutType(type, name) };
+    });
+    const returnType = record["return"];
+    if (returnType !== undefined && typeof returnType !== "string")
+      throw new TypeError("shaderTslFn: layout.return must be a type string.");
+    return {
+      inputs,
+      returnType:
+        returnType === undefined
+          ? null
+          : layoutType(returnType, "the layout return type"),
+    };
+  }
+  const inputs: ShaderTslFnInput[] = [];
+  let returnType: ShaderValueType | null = null;
+  for (const [name, spelling] of Object.entries(record)) {
+    if (typeof spelling !== "string")
+      throw new TypeError(
+        `shaderTslFn: layout ${JSON.stringify(name)} must be a type string.`,
+      );
+    if (name === "return") {
+      returnType = layoutType(spelling, "the layout return type");
+      continue;
+    }
+    inputs.push({ name, type: layoutType(spelling, name) });
+  }
+  if (inputs.length === 0 && returnType === null)
+    throw new RangeError(
+      "shaderTslFn: a layout object must declare a return type or at least one input.",
+    );
+  return { inputs, returnType };
+}
+
+/**
+ * The argument binding one call sees, mirroring r187's `getProxyParameters`:
+ * a single plain-record argument answers by key, and a name the record does not
+ * hold (or with no record at all) yields the arguments in access order. Reading
+ * past the last argument yields `undefined`, as r187 does, which is what makes a
+ * destructuring default in the body (`{ x = float(0.25) }`) take effect; a body
+ * that builds from the missing value then fails the way r187's does.
+ */
+class FnArguments {
+  readonly #named: ReadonlyMap<string, ShaderExpression>;
+  readonly #ordered: readonly ShaderExpression[];
+  #cursor = 0;
+
+  constructor(
+    params: readonly ShaderOperand[],
+    layout: NormalizedLayout | null,
+    builder: ShaderGraphBuilder,
+  ) {
+    if (layout !== null && layout.inputs.length > 0) {
+      this.#named = bindDeclared(params, layout, builder);
+      this.#ordered = layout.inputs.map((input) =>
+        this.#named.get(input.name)!,
+      );
+      return;
+    }
+    const [first] = params;
+    if (params.length === 1 && isPlainRecord(first)) {
+      const record: ReadonlyMap<string, ShaderExpression> = new Map(
+        Object.entries(first).map(([key, value]) => [
+          key,
+          builder.expression(value as ShaderOperand),
+        ]),
+      );
+      this.#named = record;
+      this.#ordered = Object.values(first).map((value) =>
+        builder.expression(value as ShaderOperand),
+      );
+      return;
+    }
+    const ordered = params.map((param) => builder.expression(param));
+    this.#named = new Map();
+    this.#ordered = ordered;
+  }
+
+  /** Resolves one name the body destructured, or the next lane of the call. */
+  read(property: string): ShaderExpression | undefined {
+    const named = this.#named.get(property);
+    if (named !== undefined) return named;
+    const value = this.#ordered[this.#cursor];
+    this.#cursor += 1;
+    return value;
+  }
+
+  /** True when the name is bound by a record argument or is an in-range lane. */
+  has(property: string): boolean {
+    if (this.#named.has(property)) return true;
+    const lane = Number(property);
+    return Number.isInteger(lane) && lane >= 0 && lane < this.#ordered.length;
+  }
+
+  /** Every argument in call order, for a body that iterates or spreads. */
+  values(): readonly ShaderExpression[] {
+    return this.#ordered;
+  }
+}
+
+/** Binds a call's arguments to a declared layout, checking names and types. */
+function bindDeclared(
+  params: readonly ShaderOperand[],
+  layout: NormalizedLayout,
+  builder: ShaderGraphBuilder,
+): ReadonlyMap<string, ShaderExpression> {
+  const values = new Map<string, ShaderExpression>();
+  const [first] = params;
+  if (params.length === 1 && isPlainRecord(first)) {
+    const extra = Object.keys(first).filter(
+      (key) => !layout.inputs.some((input) => input.name === key),
+    );
+    if (extra.length > 0)
+      throw new RangeError(
+        `shaderTslFn: unknown argument ${JSON.stringify(extra[0])}.`,
+      );
+    for (const input of layout.inputs) {
+      if (!Object.hasOwn(first, input.name))
+        throw new RangeError(
+          `shaderTslFn: missing argument ${JSON.stringify(input.name)}.`,
+        );
+      const value = builder.expression(first[input.name] as ShaderOperand);
+      const actual = builder.typeOf(value);
+      if (actual !== input.type)
+        throw new RangeError(
+          `shaderTslFn: argument ${JSON.stringify(input.name)} is ${actual}, but the layout declares ${input.type}.`,
+        );
+      values.set(input.name, value);
+    }
+    return values;
+  }
+  if (params.length !== layout.inputs.length)
+    throw new RangeError(
+      `shaderTslFn: the layout declares ${String(layout.inputs.length)} input(s), got ${String(params.length)}.`,
+    );
+  for (const [index, input] of layout.inputs.entries()) {
+    const value = builder.expression(params[index]);
+    const actual = builder.typeOf(value);
+    if (actual !== input.type)
+      throw new RangeError(
+        `shaderTslFn: argument ${String(index)} is ${actual}, but the layout declares ${input.type}.`,
+      );
+    values.set(input.name, value);
+  }
+  return values;
+}
+
+/** The parameter object r187 hands an `Fn` body: names first, then access order. */
+function parameterRecord(
+  arguments_: FnArguments,
+): Readonly<Record<string, ShaderExpression>> {
+  return new Proxy<Record<string, ShaderExpression>>(
+    {},
+    {
+      get(_target, property) {
+        // r187's proxy answers `Symbol.iterator` with a generator over the call's
+        // parameters, which is what lets a body destructure them as an array.
+        if (property === Symbol.iterator)
+          return function* iterate(): Generator<ShaderExpression> {
+            yield* arguments_.values();
+          };
+        if (typeof property !== "string") return undefined;
+        return arguments_.read(property);
+      },
+      has(_target, property) {
+        return typeof property === "string" && arguments_.has(property);
+      },
+      ownKeys() {
+        return [...arguments_.values().keys()].map(String);
+      },
+      getOwnPropertyDescriptor() {
+        return { configurable: true, enumerable: true };
+      },
+    },
+  );
+}
+
+/**
+ * r187 `Fn(jsFunc, layout = null)` as a callable factory. The body receives the
+ * parameters it destructures and returns any graph expression; the call inlines
+ * that expression at the call site, so the result moves only when the call is
+ * actually written.
+ */
+export type ShaderTslFn = ((
+  ...params: readonly ShaderOperand[]
+) => ShaderExpression) & {
+  /** Mirrors the r187 `isFn` flag on the factory. */
+  readonly isFn: true;
+  /** Declared inputs and return type, or `null` when no layout was given. */
+  readonly layout: NormalizedLayout | null;
+  /** r187 `FnNode.setLayout`. */
+  setLayout(layout: ShaderTslFnLayout): ShaderTslFn;
+  /** r187 `FnNode.generateNodeType` — the declared return type, if any. */
+  generateNodeType(): ShaderValueType | null;
+  /**
+   * r187 `FnNode.generate` refuses an uninvoked declaration, and an eager graph
+   * has already inlined every real call, so this never returns a value.
+   */
+  generate(): never;
+};
+
+/** r187 `Fn(jsFunc, layout = null)`. */
+export function shaderTslFn(
+  builder: ShaderGraphBuilder,
+  jsFunc: (
+    parameters: Readonly<Record<string, ShaderExpression>>,
+  ) => ShaderOperand,
+  layout: ShaderTslFnLayout = null,
+): ShaderTslFn {
+  if (typeof jsFunc !== "function")
+    throw new TypeError(
+      "shaderTslFn: the first argument is the body function (r187 calls this as Fn(jsFunc, layout)).",
+    );
+  let current = normalizeLayout(layout);
+  const factory = ((...params: readonly ShaderOperand[]) => {
+    const arguments_ = new FnArguments(params, current, builder);
+    const result = builder.expression(jsFunc(parameterRecord(arguments_)));
+    if (current !== null && current.returnType !== null) {
+      const actual = builder.typeOf(result);
+      if (actual !== current.returnType)
+        throw new RangeError(
+          `shaderTslFn: the layout declares a ${current.returnType} return, but the body builds ${actual}.`,
+        );
+    }
+    return result;
+  }) as ShaderTslFn;
+  Object.defineProperties(factory, {
+    isFn: { value: true as const, enumerable: true },
+    layout: { get: () => current, enumerable: true },
+    setLayout: {
+      value: (next: ShaderTslFnLayout) => {
+        current = normalizeLayout(next);
+        return factory;
+      },
+    },
+    generateNodeType: { value: () => current?.returnType ?? null },
+    generate: {
+      value: (): never => {
+        throw new RangeError(
+          'shaderTslFn: a declared function was never invoked; call it as fn(...params) (r187: "Fn()" was declared but not invoked).',
+        );
+      },
+    },
+  });
+  return factory;
+}
