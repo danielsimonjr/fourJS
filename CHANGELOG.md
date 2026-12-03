@@ -22,6 +22,17 @@ specification; until then, entries are grouped by date under **Unreleased**.
   `three@0.187.0` by a host-only package test; the ledger rises to **773 of
   819** (526 inventory + 247 outside).
 
+### 2026-12-03 — TSL QuadMesh and CubeRenderTarget parity (#1398a)
+
+- Added `@fourjs/render` `QuadMesh` and `CubeRenderTarget`
+  (`packages/render/src/shader-quad-cube.ts`), sharing `GL_CUBE_FACE_AIMS` with
+  `CubeCamera`. `CubeRenderTarget` rejects `rgba32float` because cube textures
+  do not support that format. Both classes have direct WebGL2 and WebGPU
+  comparisons against the named `three/tsl` imports, including within-face
+  orientation via a world-space ramp and an asserted throw from r187's classic
+  `WebGLRenderer` on `QuadMesh`. The documented lower bound rises to **775 of
+  819** (526 inventory + 249 outside).
+
 ### 2026-12-03 — Wave 3b plan review (#1448)
 
 - Corrected builder packets #1397a/b, #1398a/c/d and #1428 against `three@0.187.0`:
