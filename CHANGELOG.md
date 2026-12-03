@@ -8,6 +8,27 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-03 — Transparent shadow masks, WebGL2 tier (#1387a)
+
+- The render list snapshots a `StandardMaterial` caster's §69 shadow-mask pair
+  onto the item (`ShadowCutout`: the effective surface alpha
+  `baseColor[3] × opacity` and the depth-pass test) so both caster passes read
+  one shared source. The depth-pass test is the material's `alphaCutoff`, or
+  r187's fixed 0.5 approximation of `alphaToCoverage`, which overrides an
+  explicit cutoff exactly as r187's `WebGLShadowMap` overrides
+  `material.alphaTest` when copying it onto the shadow depth material. The
+  WebGL2 caster pass consumes the snapshot, so a caster whose alpha sits below
+  the test writes no depth and the receiver texel under it stays lit.
+- `tests/browser/shadow-cutout-page.mjs` compares the same caster/receiver
+  scene — `ShadowMaterial` receiver, invisible half-width caster, one
+  directional sun, bias 0 — between fourJS WebGL2 and r187's `WebGLRenderer`
+  with `BasicShadowMap`, and `shadow-cutout-expected.mjs` holds the CPU rule:
+  alpha 0.1 under the 0.5 test leaves the receiver lit, alpha 0.9 darkens it,
+  an opaque control darkens the full silhouette, and a caster with no test
+  still writes the whole silhouette. No `three/tsl` name changes: the
+  documented lower bound stays at 814 of 819. WebGPU cutout coverage is
+  #1387b; sprite and skinned casters still cast their full silhouette.
+
 ### 2026-12-03 — Camera Object JSON round trips (#1383a)
 
 - `packages/fourjs/tests/three-object-camera-json.test.mjs` compares

@@ -208,6 +208,29 @@ function scissorOf(node: object): ScissorRect | null {
 }
 
 /**
+ * §69's transparent shadow-mask pair (2026-12-03, #1387a), snapshotted from a
+ * caster's `StandardMaterial` at generation time and shared by every
+ * backend's depth-only caster pass.
+ *
+ * r187's `WebGLShadowMap` copies the caster material's `alphaTest` onto the
+ * shadow depth material — or a **fixed 0.5** when the material asks for
+ * `alphaToCoverage` (`WebGLShadowMap.js` lines 447–495: "approximate
+ * alphaToCoverage by using a fixed alphaTest value") — and the depth
+ * fragment discards below that test, so a failed fragment writes no depth
+ * and the receiver texel under it stays lit. `cutoff` is that test: the
+ * material's own `alphaCutoff`, overridden by the 0.5 approximation exactly
+ * as r187 overrides `material.alphaTest`, and `factor` is the effective
+ * surface alpha the test is applied to (`baseColor[3] × opacity`, §57's
+ * "the alpha a backend uploads").
+ */
+export interface ShadowCutout {
+  /** Effective surface alpha at generation time. */
+  factor: number;
+  /** Depth-pass alpha test, or `0.5` under `alphaToCoverage`. */
+  cutoff: number;
+}
+
+/**
  * Which pipeline a render item needs (§64 stage 7, §66 sort key 3).
  *
  * A backend cannot draw a textured quad with the flat-colour pipeline, so an
@@ -405,6 +428,34 @@ interface RenderItemBase {
    * item, for the reason above.
    */
   receiveShadow: boolean;
+
+  /**
+   * §69's transparent shadow-mask pair (see {@link ShadowCutout}), snapshotted
+   * from the item's material at generation time, or `null` for a caster that
+   * writes depth unconditionally — the overwhelmingly common draw, and every
+   * draw this feature predates.
+   *
+   * Snapshotted on the item — the same compact-item rule as `transparent` and
+   * `materialId` — rather than re-derived per draw, so the WebGL and WebGPU
+   * caster passes read one shared source instead of each re-deriving r187's
+   * depth-material test from its own material walk.
+   *
+   * Written only where a caster pass can consume it: the WebGL caster pass
+   * binds a mask map and vertex-colour alpha for the metallic-roughness
+   * family alone, so a `lit`, `unlit`, `sprite` or `node` item snapshots
+   * `null` and casts its full silhouette (the §69 staged tier; sprites are
+   * skipped by the caster pass entirely, and a skinned caster draws its own
+   * depth-only program without a mask). A particle item and a §67 mask draw
+   * carry `null` too — a pooled slot must not keep a caster's pair from
+   * whatever lands in it next.
+   *
+   * **Optional, and `undefined` means exactly what `null` means** — the R-23
+   * move, fourth application: the builders always write it, the field is
+   * optional so a hand-built item literal or structural double predating
+   * #1387a still typechecks, and every reader treats absence as "writes
+   * depth unconditionally", which is the pre-feature behaviour.
+   */
+  shadowCutout?: ShadowCutout | null;
 
   /**
    * §49's `frustumCulled`, snapshotted from the drawable node (§87; R-8,
@@ -808,6 +859,12 @@ interface MutableRenderItem extends RenderItemBase {
    * stale rectangle to whatever lands in it next.
    */
   scissor: ScissorRect | null;
+  /**
+   * Required here though optional on the base, for `clip`'s reason: the
+   * builders write it on every drawable item, so a pooled slot cannot hand a
+   * stale shadow-mask pair to whatever lands in it next.
+   */
+  shadowCutout: ShadowCutout | null;
   /** §36 trail ribbon; meaningful only on particle items. */
   trailVertices?: Float32Array;
   trailVertexCount: number;
@@ -1029,6 +1086,7 @@ function itemAt(
       viewDepth: 0,
       clip: null,
       scissor: null,
+      shadowCutout: null,
       id: "",
       count: 0,
       instances: EMPTY_INSTANCES,
@@ -1325,6 +1383,31 @@ function writeNodeState(
   item.scissor = scissorOf(node);
 }
 
+/**
+ * The §69 shadow-mask pair a `StandardMaterial` caster snapshots (see
+ * {@link ShadowCutout}).
+ *
+ * `material.alphaToCoverage` overrides `alphaCutoff` with the fixed 0.5 —
+ * r187's `result.alphaTest = material.alphaToCoverage ? 0.5 :
+ * material.alphaTest` (`WebGLShadowMap.js` line 495), not a blend of the two.
+ * No test at all returns `null`: the caster writes depth unconditionally,
+ * which is also what a caster the feature predates did.
+ */
+function shadowCutoutOf(material: StandardMaterial): ShadowCutout | null {
+  const cutoff = material.alphaToCoverage
+    ? 0.5
+    : (material.alphaCutoff ?? null);
+  if (cutoff === null) {
+    return null;
+  }
+  // §57's "the alpha a backend uploads" — `baseColor[3] × opacity`. The
+  // caster loop's own `opacityOf` reads a missing or non-finite opacity as 1
+  // (a structurally-typed material double reports `undefined`), and the
+  // snapshot must not disagree with it.
+  const opacity = Number.isFinite(material.opacity) ? material.opacity : 1;
+  return { factor: material.baseColor[3] * opacity, cutoff };
+}
+
 function writeSurfaceState(
   item: MutableRenderItem,
   node: Renderable<Material>,
@@ -1335,6 +1418,14 @@ function writeSurfaceState(
   writeNodeState(item, node, nodeLayers, clip);
   item.transparent = material.transparent === true;
   item.materialId = material.id ?? "";
+  // §69's shadow-mask snapshot (see `shadowCutoutOf`): only the
+  // metallic-roughness family is consumed by the caster pass, so only it
+  // carries a pair. A `lit`/`unlit`/`sprite`/`node` material casts its full
+  // silhouette and the field reads `null` — same value, one write.
+  item.shadowCutout =
+    material.kind === "standard"
+      ? shadowCutoutOf(material as StandardMaterial)
+      : null;
   // A clip-space vertex override invalidates both geometry bounds and depth-only casters.
   const usesSourceBounds =
     material.kind !== "node" ||
@@ -1683,6 +1774,10 @@ function collect(
     // morph weights, for the same reason.
     item.frame = null;
     item.morphWeights = null;
+    // §69's shadow-mask pair (see `shadowCutoutOf`) resets with them: a
+    // particle item casts nothing, and a pooled slot must not keep the pair
+    // of the caster it replaced.
+    item.shadowCutout = null;
     item.count = node.particleCount;
     item.instances = node.particleInstances;
     item.instanceFloats =
@@ -1777,6 +1872,10 @@ function collect(
           item.materialId = material.id ?? "";
           item.castShadow = false;
           item.receiveShadow = false;
+          // A mask is not content (R-23), so it casts no §69 shadow-mask
+          // pair either — the caster pass never reaches a mask draw, and the
+          // pooled slot must not keep the pair of the caster it replaced.
+          item.shadowCutout = null;
           item.frustumCulled = false;
           writeWorldMatrix(item, node, pool, next, poses, alpha);
           out[next] = item as RenderItem;

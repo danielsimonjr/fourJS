@@ -1022,6 +1022,7 @@ class TestStandardMaterial {
   unlit?: boolean;
   vertexColors?: boolean;
   alphaCutoff?: number | null;
+  alphaToCoverage?: boolean;
   opacity?: number;
   readonly kind = "standard" as const;
 
@@ -14301,6 +14302,46 @@ describe("WebglRenderer.render — the §69 shadow seam (2026-09-11)", () => {
     } finally {
       service.dispose();
       clearRegisteredPickingPipeline();
+    }
+  });
+
+  it("cuts an alphaToCoverage caster at r187's fixed 0.5 depth test (#1387a)", async () => {
+    const { renderer, gl, camera } = await initialized();
+    renderer.resize(16, 16);
+    registerShadowPipeline();
+    try {
+      const { root } = shadowScene();
+      const material = new TestStandardMaterial([1, 1, 1, 1]);
+      material.alphaToCoverage = true;
+      material.map = new TestTexture().asTexture;
+      const geometry = triangleGeometry();
+      geometry.uvs = new Float32Array([0, 0, 1, 0, 0, 1]);
+      root.add(new Renderable(geometry.asGeometry, material.asMaterial));
+      const view = createView(camera);
+      camera.projectionMatrix.identity();
+      camera.viewMatrix.identity();
+      const masks = () =>
+        uploadsAt(gl, shadowUniforms(gl).get("maskParameters")).map((values) =>
+          Array.from(values as ArrayLike<number>),
+        );
+      renderer.render(root, [view]);
+      // The depth-pass test is the fixed 0.5 `alphaToCoverage` approximation —
+      // r187's `WebGLShadowMap` writes it onto the depth material in place of
+      // `material.alphaTest` — and the map-only enable flag is 1.
+      expect(masks()).toContainEqual([1, 0.5, 1]);
+      // An explicit `alphaCutoff` is overridden by the approximation, exactly
+      // as r187 overrides `material.alphaTest` when `alphaToCoverage` is set.
+      material.alphaCutoff = 0.3;
+      renderer.render(root, [view]);
+      expect(masks()).toContainEqual([1, 0.5, 1]);
+      // Without the approximation the caster writes depth unconditionally:
+      // no test, no map binding, no discard.
+      material.alphaToCoverage = false;
+      material.alphaCutoff = null;
+      renderer.render(root, [view]);
+      expect(masks().at(-1)).toEqual([1, 0, 0]);
+    } finally {
+      clearRegisteredShadowPipeline();
     }
   });
 

@@ -1503,3 +1503,62 @@ it("refreshes inherited group keys on pooled mesh sections within each layer and
     [sections.id, 0],
   ]);
 });
+
+describe("§69 shadow-mask snapshot (#1387a)", () => {
+  it("snapshots a StandardMaterial caster's alphaCutoff pair with its effective alpha", () => {
+    const scene = new Scene();
+    const material = new StandardMaterial({
+      baseColor: [1, 1, 1, 0.8],
+      alphaCutoff: 0.5,
+    });
+    material.opacity = 0.5;
+    scene.add(new Renderable(boxGeometry(), material));
+
+    const [item] = buildRenderList(scene, []);
+    expect(isStandardItem(item)).toBe(true);
+    if (isStandardItem(item)) {
+      expect(item.shadowCutout).toEqual({ factor: 0.4, cutoff: 0.5 });
+    }
+  });
+
+  it("approximates alphaToCoverage with r187's fixed 0.5 test, overriding alphaCutoff", () => {
+    const scene = new Scene();
+    scene.add(
+      new Renderable(
+        boxGeometry(),
+        new StandardMaterial({ alphaCutoff: 0.3, alphaToCoverage: true }),
+      ),
+    );
+    scene.add(
+      new Renderable(
+        boxGeometry(),
+        new StandardMaterial({ alphaToCoverage: true }),
+      ),
+    );
+
+    const items = buildRenderList(scene, []);
+    expect(items.map((item) => item.shadowCutout)).toEqual([
+      { factor: 1, cutoff: 0.5 },
+      { factor: 1, cutoff: 0.5 },
+    ]);
+  });
+
+  it("writes null when the caster names no test, for other families, and resets a pooled slot", () => {
+    const scene = new Scene();
+    scene.add(new Renderable(boxGeometry(), new StandardMaterial()));
+    scene.add(new Renderable(boxGeometry(), new LitMaterial()));
+
+    const items = buildRenderList(scene, []);
+    expect(items.map((item) => item.shadowCutout)).toEqual([null, null]);
+
+    // A pooled slot that carried a caster last build must not keep its pair
+    // when the same array is rebuilt with a family the caster pass cannot
+    // mask — the same hazard the `material`/`frame` resets exist for.
+    const out = buildRenderList(scene, []);
+    scene.remove(scene.children[0]);
+    scene.remove(scene.children[0]);
+    scene.add(new Renderable(boxGeometry(), new LitMaterial()));
+    const [reused] = buildRenderList(scene, out);
+    expect(reused.shadowCutout).toBeNull();
+  });
+});
