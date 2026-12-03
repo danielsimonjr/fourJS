@@ -2284,9 +2284,20 @@ export function registerCubeBackgroundTest(): void {
       (gpu) => window.screenCoordinateProbe(gpu, true),
       info.project.name === "webgpu",
     );
+    const cropRect = { x: 1, y: 1, width: 2, height: 1 };
+    expect(
+      frames.some(({ h }) => 2 * cropRect.y + cropRect.height !== h),
+      "at least one cropped target must be vertically asymmetric",
+    ).toBe(true);
     for (const { w, h, actual, expected, crop, referenceCrop } of frames) {
       expect(actual).toEqual(expected);
-      expect(referenceCrop).toEqual([32, 32, 64, 32]);
+      const topY = h - cropRect.y - cropRect.height;
+      expect(referenceCrop).toEqual([
+        (cropRect.x / 8) * 256,
+        (topY / 8) * 256,
+        (cropRect.width / 8) * 256,
+        (cropRect.height / 8) * 256,
+      ]);
       for (let y = 0; y < h; y++)
         for (let x = 0; x < w; x++) {
           const i = 4 * (y * w + x);
