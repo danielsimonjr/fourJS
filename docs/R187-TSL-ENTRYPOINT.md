@@ -401,13 +401,13 @@ through the workgroup buffer and lands on the same 5, 5, 6 and 9, 9, 10, which
 it cannot do without reading lane 0's write.
 
 For `BarrierNode`, the two-lane storage-barrier rows still assert the emitted
-`storageBarrier()` text because a kernel without that statement can still read
-the right value on two lanes when dispatch order happens to serialize them. A
-separate 64-lane workgroup-barrier row discriminates ordering: every lane reads a
-neighbour's write only after the emitted `workgroupBarrier()`, so a barrier-less
-kernel reads zeros on the lanes that get ahead of their writers. The
+storageBarrier statement text because a kernel without that statement can still
+read the right value on two lanes when dispatch order happens to serialize them.
+A separate 64-lane workgroup-barrier row discriminates ordering: every lane reads
+a neighbour's write only after the emitted workgroupBarrier call, so a
+barrier-less kernel reads zeros on the lanes that get ahead of their writers. The
 `WorkgroupInfoNode` rows still depend on the workgroup declaration and
-`workgroupBarrier()` emission text for the same two-lane reason. Two mutations
+workgroupBarrier emission text for the same two-lane reason. Two mutations
 were run against the spec to show it is not vacuous — dropping the atomic
 operand fails the word rows, and emptying the barrier statement or moving the
 buffer out of the workgroup address space fails the emission rows.
