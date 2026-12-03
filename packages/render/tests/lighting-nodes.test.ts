@@ -579,7 +579,7 @@ describe("challenger: r187 lighting-node defaults and identity", () => {
       expect(typeof classes[name], name).toBe("function");
     // The factories really construct the class they are named for, so a fixture
     // that only calls a factory still compares the class.
-    const context = tsl.lightingContext(tsl.lights([])) as unknown;
+    const context = tsl.lightingContext(tsl.lights([]));
     expect(context).toBeInstanceOf(
       (tsl as unknown as { LightingContextNode: new () => object })
         .LightingContextNode,
