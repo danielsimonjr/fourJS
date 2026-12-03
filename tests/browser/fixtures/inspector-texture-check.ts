@@ -138,6 +138,7 @@ export function registerTextureInspectorTest() {
         };
       }[];
       geometryBytes: number;
+      indexedGeometryBytes: number;
       targetBytes: number;
     };
     const result = await page.evaluate(
@@ -152,6 +153,9 @@ export function registerTextureInspectorTest() {
     // The triangle's position stream: three vertices, three floats each, four
     // bytes per float. Both sides must bill exactly these 36 bytes.
     expect(result.geometryBytes).toBe(36);
+    // The indexed twin: the same 36-byte position stream plus a 6-byte
+    // UnsignedShort index stream — 42 bytes in one geometry byteLength.
+    expect(result.indexedGeometryBytes).toBe(42);
     // A 4x4 RGBA8 target at four samples: colour per sample, plus the
     // single-sampled resolve image the descriptor's own byteLength reports.
     expect(result.targetBytes).toBe(320);
@@ -167,71 +171,229 @@ export function registerTextureInspectorTest() {
       totalBytes: 0,
     });
     // Independent expectations, written as literals rather than read back from
-    // either engine: distinct compiled variants, the one shared 36-byte
-    // geometry, sampled texture bytes at four bytes per texel, and the one
-    // 4x4 four-sample target (320 bytes) while it is retained.
+    // either engine. `refTextureDelta` is what r187's texture total must grow
+    // by from the drawn-empty baseline: sampled bytes, each retained target's
+    // colour texture at one sample, and — only where the target carries one —
+    // its depth texture, also at one sample. `refAttributeDelta` and
+    // `refIndexDelta` are cumulative stream bytes; r187 keeps an index stream
+    // in its own row where the description bills it inside the geometry.
     const expected = [
-      ["one program, one buffer", 1, 0, 0, 0],
-      ["shared material", 1, 0, 0, 0],
-      ["4x4 texture", 2, 1, 64, 0],
-      ["8x8 texture", 2, 1, 256, 0],
-      ["4x4 multisample target", 2, 1, 256, 320],
-      ["released target", 2, 1, 256, 0],
-    ] as const;
+      {
+        label: "one program, one buffer",
+        programs: 1,
+        buffers: 1,
+        bufferBytes: 36,
+        textures: 0,
+        textureBytes: 0,
+        targetColorBytes: 0,
+        targets: 0,
+        refAttributeDelta: 36,
+        refIndexDelta: 0,
+        refTextureDelta: 0,
+        refTargetsDelta: 0,
+      },
+      {
+        // Two distinct material instances that differ only in a uniform:
+        // neither engine may count a second compiled variant for them.
+        label: "distinct materials, one variant",
+        programs: 1,
+        buffers: 1,
+        bufferBytes: 36,
+        textures: 0,
+        textureBytes: 0,
+        targetColorBytes: 0,
+        targets: 0,
+        refAttributeDelta: 36,
+        refIndexDelta: 0,
+        refTextureDelta: 0,
+        refTargetsDelta: 0,
+      },
+      {
+        label: "indexed geometry",
+        programs: 1,
+        buffers: 2,
+        bufferBytes: 36 + 42,
+        textures: 0,
+        textureBytes: 0,
+        targetColorBytes: 0,
+        targets: 0,
+        refAttributeDelta: 72,
+        refIndexDelta: 6,
+        refTextureDelta: 0,
+        refTargetsDelta: 0,
+      },
+      {
+        label: "shared material",
+        programs: 1,
+        buffers: 2,
+        bufferBytes: 36 + 42,
+        textures: 0,
+        textureBytes: 0,
+        targetColorBytes: 0,
+        targets: 0,
+        refAttributeDelta: 72,
+        refIndexDelta: 6,
+        refTextureDelta: 0,
+        refTargetsDelta: 0,
+      },
+      {
+        label: "4x4 texture",
+        programs: 2,
+        buffers: 2,
+        bufferBytes: 36 + 42,
+        textures: 1,
+        textureBytes: 64,
+        targetColorBytes: 0,
+        targets: 0,
+        refAttributeDelta: 72,
+        refIndexDelta: 6,
+        refTextureDelta: 64,
+        refTargetsDelta: 0,
+      },
+      {
+        label: "8x8 texture",
+        programs: 2,
+        buffers: 2,
+        bufferBytes: 36 + 42,
+        textures: 1,
+        textureBytes: 256,
+        targetColorBytes: 0,
+        targets: 0,
+        refAttributeDelta: 72,
+        refIndexDelta: 6,
+        refTextureDelta: 256,
+        refTargetsDelta: 0,
+      },
+      {
+        label: "4x4 multisample target",
+        programs: 2,
+        buffers: 2,
+        bufferBytes: 36 + 42,
+        textures: 1,
+        textureBytes: 256,
+        targetColorBytes: 320,
+        targets: 1,
+        refAttributeDelta: 72,
+        refIndexDelta: 6,
+        // r187 bills the colour texture at one sample: no resolve image.
+        refTextureDelta: 256 + 64,
+        refTargetsDelta: 1,
+      },
+      {
+        label: "released target",
+        programs: 2,
+        buffers: 2,
+        bufferBytes: 36 + 42,
+        textures: 1,
+        textureBytes: 256,
+        targetColorBytes: 0,
+        targets: 0,
+        refAttributeDelta: 72,
+        refIndexDelta: 6,
+        refTextureDelta: 256,
+        refTargetsDelta: 0,
+      },
+      {
+        label: "depth-textured target",
+        programs: 2,
+        buffers: 2,
+        bufferBytes: 36 + 42,
+        textures: 1,
+        textureBytes: 256,
+        // Colour 64 plus a samplable depth attachment at four bytes a texel.
+        targetColorBytes: 128,
+        targets: 1,
+        refAttributeDelta: 72,
+        refIndexDelta: 6,
+        // r187 bills the colour texture and the depth texture, each at one
+        // sample — the same 128 bytes the description reaches by another road.
+        refTextureDelta: 256 + 128,
+        refTargetsDelta: 1,
+      },
+      {
+        label: "released depth target",
+        programs: 2,
+        buffers: 2,
+        bufferBytes: 36 + 42,
+        textures: 1,
+        textureBytes: 256,
+        targetColorBytes: 0,
+        targets: 0,
+        refAttributeDelta: 72,
+        refIndexDelta: 6,
+        refTextureDelta: 256,
+        refTargetsDelta: 0,
+      },
+    ];
     expect(rows.map((row) => row.label)).toEqual(
-      expected.map(([label]) => label),
+      expected.map(({ label }) => label),
     );
-    for (const [
-      i,
-      [label, programs, textures, textureBytes, targetBytes],
-    ] of expected.entries()) {
+    for (const [i, want] of expected.entries()) {
       const row = rows[i];
-      expect(row.label).toBe(label);
-      expect(row.native.programs).toBe(programs);
-      expect(row.native.textures).toBe(textures);
-      expect(row.native.textureBytes).toBe(textureBytes + targetBytes);
-      expect(row.native.targets).toBe(targetBytes === 0 ? 0 : 1);
-      expect(row.native.targetColorBytes).toBe(targetBytes);
-      // The buffer row is always the one shared geometry, and the panel's
-      // three backend rows are the same integers the sample returned.
-      expect(row.native.buffers).toBe(1);
-      expect(row.native.bufferBytes).toBe(36);
-      expect(row.native.totalBytes).toBe(36 + textureBytes + targetBytes);
+      expect(row.label).toBe(want.label);
+      expect(row.native.programs).toBe(want.programs);
+      expect(row.native.buffers).toBe(want.buffers);
+      expect(row.native.bufferBytes).toBe(want.bufferBytes);
+      expect(row.native.textures).toBe(want.textures);
+      expect(row.native.textureBytes).toBe(
+        want.textureBytes + want.targetColorBytes,
+      );
+      expect(row.native.targets).toBe(want.targets);
+      expect(row.native.targetColorBytes).toBe(want.targetColorBytes);
+      expect(row.native.totalBytes).toBe(
+        want.bufferBytes + want.textureBytes + want.targetColorBytes,
+      );
+      // The panel's three backend rows are the same integers the sample
+      // returned, with the program row's size left empty.
       expect(row.dom).toEqual([
-        [String(programs), "\u2014"],
-        ["1", "36 Bytes"],
-        [String(textures), String(textureBytes + targetBytes) + " Bytes"],
+        [String(want.programs), "\u2014"],
+        [String(want.buffers), `${want.bufferBytes} Bytes`],
+        [
+          String(want.textures),
+          `${want.textureBytes + want.targetColorBytes} Bytes`,
+        ],
       ]);
       // r187 bills a vertex stage and a fragment stage per surface variant, so
       // its record grows by twice the variants this scene added — derived from
       // the description, not copied from the reading.
-      expect(row.ref.programs - baseline.ref.programs).toBe(2 * programs);
-      // It bills each uploaded attribute stream: one 36-byte position stream,
-      // shared by every draw, so the delta from the baseline draw is 36.
-      expect(row.ref.attributeBytes - baseline.ref.attributeBytes).toBe(36);
-      expect(row.ref.indexAttributeBytes).toBe(0);
-      // Its texture total bills each sampled texture and each target colour
-      // texture at one sample, with no resolve image, so the delta is the
-      // sampled bytes plus a 4x4 RGBA8 colour texture whenever a target lives.
+      expect(row.ref.programs - baseline.ref.programs).toBe(2 * want.programs);
+      // It bills each uploaded attribute stream, so the delta from the
+      // baseline draw is the cumulative position-stream bytes.
+      expect(row.ref.attributeBytes - baseline.ref.attributeBytes).toBe(
+        want.refAttributeDelta,
+      );
+      expect(
+        row.ref.indexAttributeBytes - baseline.ref.indexAttributeBytes,
+      ).toBe(want.refIndexDelta);
       expect(row.ref.textureBytes - baseline.ref.textureBytes).toBe(
-        textureBytes + (targetBytes === 0 ? 0 : 64),
+        want.refTextureDelta,
       );
       expect(row.ref.renderTargets - baseline.ref.renderTargets).toBe(
-        row.native.targets,
+        want.refTargetsDelta,
       );
     }
+    const byLabel = (label: string) =>
+      rows.find((row) => row.label === label) as (typeof rows)[number];
     // A 4x4 RGBA8 texture is 64 bytes, not 256: four bytes per texel.
-    expect(rows[2].native.textureBytes).toBe(4 * 4 * 4);
+    expect(byLabel("4x4 texture").native.textureBytes).toBe(4 * 4 * 4);
     // Resizing 4x4 to 8x8 changes the total by exactly that difference.
-    expect(rows[3].native.textureBytes - rows[2].native.textureBytes).toBe(
-      8 * 8 * 4 - 4 * 4 * 4,
-    );
+    expect(
+      byLabel("8x8 texture").native.textureBytes -
+        byLabel("4x4 texture").native.textureBytes,
+    ).toBe(8 * 8 * 4 - 4 * 4 * 4);
     // The multisample target costs four colour samples plus one resolve.
     expect(
-      rows[4].native.targetColorBytes - rows[3].native.targetColorBytes,
+      byLabel("4x4 multisample target").native.targetColorBytes -
+        byLabel("8x8 texture").native.targetColorBytes,
     ).toBe(320);
     // Releasing it removes both the bytes and the count.
-    expect(rows[5].native.totalBytes).toBe(rows[3].native.totalBytes);
+    expect(byLabel("released target").native.totalBytes).toBe(
+      byLabel("8x8 texture").native.totalBytes,
+    );
+    // Releasing the depth target removes its colour and depth bytes too.
+    expect(byLabel("released depth target").native.totalBytes).toBe(
+      byLabel("8x8 texture").native.totalBytes,
+    );
   });
   test("texture inspector previews match the r187 Viewer quad and update from live render targets", async ({
     page,

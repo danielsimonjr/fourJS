@@ -233,11 +233,11 @@ window.backendMemoryCounts = async (gpu) => {
       programs,
       buffers,
       textures,
-      targets: targets.map((target) => ({
+      targets: targets.map(({ target, depthBytesPerTexel }) => ({
         width: target.width,
         height: target.height,
         samples: target.samples,
-        depthBytesPerTexel: 0,
+        depthBytesPerTexel,
       })),
     };
   };
@@ -286,7 +286,23 @@ window.backendMemoryCounts = async (gpu) => {
       },
     });
   };
-  let unlit, mapped, basic, basicMapped, tex4, rtex4, tex8, rtex8, msaa, rmsaa;
+  let unlit,
+    unlit2,
+    mapped,
+    basic,
+    basic2,
+    basicMapped,
+    tex4,
+    rtex4,
+    tex8,
+    rtex8,
+    msaa,
+    rmsaa,
+    indexedPositions,
+    geoIndexed,
+    rgIndexed,
+    depthTarget,
+    rDepth;
   try {
     draw();
     capture("baseline");
@@ -296,6 +312,33 @@ window.backendMemoryCounts = async (gpu) => {
     rs.add(new T.Mesh(rg, basic));
     draw();
     capture("one program, one buffer");
+    // Two *distinct* material instances whose only difference is a uniform:
+    // the description must still count one variant, and r187's stage cache
+    // must still hold one vertex/fragment pair for both.
+    unlit2 = new UnlitMaterial({ color: [0, 0, 1, 1] });
+    basic2 = new T.MeshBasicMaterial({ color: 0x0000ff });
+    scene.add(new Mesh(geo, unlit2));
+    rs.add(new T.Mesh(rg, basic2));
+    draw();
+    capture("distinct materials, one variant");
+    // A second geometry that carries an index: its byteLength includes the
+    // 6-byte UnsignedShort index stream beside the 36-byte positions, while
+    // r187 bills the two streams in separate attribute and index rows.
+    indexedPositions = new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]);
+    geoIndexed = new BufferGeometry({
+      positions: indexedPositions,
+      indices: new Uint16Array([0, 1, 2]),
+    });
+    rgIndexed = new T.BufferGeometry();
+    rgIndexed.setAttribute(
+      "position",
+      new T.BufferAttribute(indexedPositions, 3),
+    );
+    rgIndexed.setIndex(new T.BufferAttribute(new Uint16Array([0, 1, 2]), 1));
+    scene.add(new Mesh(geoIndexed, unlit));
+    rs.add(new T.Mesh(rgIndexed, basic));
+    draw();
+    capture("indexed geometry");
     scene.add(new Mesh(geo, unlit));
     rs.add(new T.Mesh(rg, basic));
     draw();
@@ -325,7 +368,7 @@ window.backendMemoryCounts = async (gpu) => {
       stencilBuffer: false,
       samples: 4,
     });
-    targets.push(msaa);
+    targets.push({ target: msaa, depthBytesPerTexel: 0 });
     draw(msaa);
     ref.setRenderTarget(rmsaa);
     ref.render(rs, rc);
@@ -336,16 +379,42 @@ window.backendMemoryCounts = async (gpu) => {
     targets.length = 0;
     draw();
     capture("released target");
-    return { rows, geometryBytes: geo.byteLength, targetBytes: 320 };
+    // A target with a samplable depth attachment: the description bills the
+    // depth texels beside the colour ones, and r187's record bills the depth
+    // texture it allocates for the same target at its own four bytes a texel.
+    depthTarget = new RenderTarget({ width: 4, height: 4, depthTexture: true });
+    rDepth = new T.RenderTarget(4, 4, { stencilBuffer: false });
+    rDepth.depthTexture = new T.DepthTexture(4, 4);
+    targets.push({ target: depthTarget, depthBytesPerTexel: 4 });
+    draw(depthTarget);
+    ref.setRenderTarget(rDepth);
+    ref.render(rs, rc);
+    ref.setRenderTarget(null);
+    capture("depth-textured target");
+    depthTarget.dispose();
+    rDepth.dispose();
+    targets.length = 0;
+    draw();
+    capture("released depth target");
+    return {
+      rows,
+      geometryBytes: geo.byteLength,
+      indexedGeometryBytes: geoIndexed.byteLength,
+      targetBytes: 320,
+    };
   } finally {
     native.dispose();
     ref.dispose();
     panel.dispose();
     geo.dispose();
     rg.dispose();
+    geoIndexed?.dispose();
+    rgIndexed?.dispose();
     unlit?.dispose();
+    unlit2?.dispose();
     mapped?.dispose();
     basic?.dispose();
+    basic2?.dispose();
     basicMapped?.dispose();
     tex4?.dispose();
     rtex4?.dispose();
@@ -353,6 +422,8 @@ window.backendMemoryCounts = async (gpu) => {
     rtex8?.dispose();
     msaa?.dispose();
     rmsaa?.dispose();
+    depthTarget?.dispose();
+    rDepth?.dispose();
   }
 };
 document.body.dataset.backendMemoryCounts = "ready";
