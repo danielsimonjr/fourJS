@@ -495,15 +495,15 @@ is **255** and the documented lower bound is **781 of 819** (526 inventory +
 
 fourJS's compute tier takes trusted WGSL and a storage-buffer binding list, so
 the native counterpart of these three classes is a dispatch emitter in
-`shader-compute-dispatch.ts`: `ShaderComputeBuiltinNode` (the
-`@builtin(...)` parameter declaration, the WGSL attribute spellings and the
-component accesses the r187 WGSL builder declares for each builtin),
-`ShaderComputeNode` (the verbatim `workgroupSize` storage, the
-`@compute @workgroup_size(...)` header, and the dispatch grid the r187 WebGPU
-backend derives from a numeric count), and `ShaderSubgroupFunctionNode` (the
-subgroup call and its `enable subgroups;` directive). Each fourJS kernel is
-composed out of the emitted text itself and dispatched, so a wrong spelling is
-a module that fails to compile and a readback of zeros.
+`shader-compute-dispatch.ts`: `ShaderComputeBuiltinNode` (the builtin parameter
+declaration with the WGSL attribute spellings and the component accesses the
+r187 WGSL builder declares for each builtin), `ShaderComputeNode` (the
+verbatim `workgroupSize` storage, the workgroup-size entry-point header, and
+the dispatch grid the r187 WebGPU backend derives from a numeric count), and
+`ShaderSubgroupFunctionNode` (the subgroup call and the subgroups directive
+its module must carry). Each fourJS kernel is composed out of the emitted text
+itself and dispatched, so a wrong spelling is a module that fails to compile
+and a readback of zeros.
 
 `ComputeBuiltinNode` is credited through its `localId` builtin at two
 workgroup shapes: (2, 2, 2) over eight lanes, where the three components of
