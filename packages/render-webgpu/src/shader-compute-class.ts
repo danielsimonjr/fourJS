@@ -94,17 +94,198 @@ export class ShaderComputeElement {
 
 /**
  * A WGSL identifier: a name a declaration and an address can both use
- * verbatim. `shared` is excluded because it is a reserved WGSL keyword — a
- * buffer called `shared` compiles to a declaration the compiler ignores and an
- * address into the wrong address space, which reads back as zeros rather than
- * as an error. (§1397a's first probe hit exactly that.)
+ * verbatim. WGSL §16.1 keywords and §16.2 reserved words are excluded — some
+ * reserved names (notably `shared`) compile without error and read back zeros.
  */
 const WGSL_IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
-const RESERVED_WGSL = new Set(["shared"]);
+
+/** WGSL §16.1 keywords (https://www.w3.org/TR/WGSL/#keyword-summary). */
+const WGSL_KEYWORDS = new Set([
+  "alias",
+  "break",
+  "case",
+  "const",
+  "const_assert",
+  "continue",
+  "continuing",
+  "default",
+  "diagnostic",
+  "discard",
+  "else",
+  "enable",
+  "false",
+  "fn",
+  "for",
+  "if",
+  "let",
+  "loop",
+  "override",
+  "requires",
+  "return",
+  "struct",
+  "switch",
+  "true",
+  "var",
+  "while",
+]);
+
+/** WGSL §16.2 reserved words (https://www.w3.org/TR/WGSL/#reserved-words). */
+const WGSL_RESERVED = new Set([
+  "NULL",
+  "Self",
+  "abstract",
+  "active",
+  "alignas",
+  "alignof",
+  "as",
+  "asm",
+  "asm_fragment",
+  "async",
+  "attribute",
+  "auto",
+  "await",
+  "become",
+  "cast",
+  "catch",
+  "class",
+  "co_await",
+  "co_return",
+  "co_yield",
+  "coherent",
+  "column_major",
+  "common",
+  "compile",
+  "compile_fragment",
+  "concept",
+  "const_cast",
+  "consteval",
+  "constexpr",
+  "constinit",
+  "crate",
+  "debugger",
+  "decltype",
+  "delete",
+  "demote",
+  "demote_to_helper",
+  "do",
+  "dynamic_cast",
+  "enum",
+  "explicit",
+  "export",
+  "extends",
+  "extern",
+  "external",
+  "fallthrough",
+  "filter",
+  "final",
+  "finally",
+  "friend",
+  "from",
+  "fxgroup",
+  "get",
+  "goto",
+  "groupshared",
+  "highp",
+  "impl",
+  "implements",
+  "import",
+  "inline",
+  "instanceof",
+  "interface",
+  "layout",
+  "lowp",
+  "macro",
+  "macro_rules",
+  "match",
+  "mediump",
+  "meta",
+  "mod",
+  "module",
+  "move",
+  "mut",
+  "mutable",
+  "namespace",
+  "new",
+  "nil",
+  "noexcept",
+  "noinline",
+  "nointerpolation",
+  "non_coherent",
+  "noncoherent",
+  "noperspective",
+  "null",
+  "nullptr",
+  "of",
+  "operator",
+  "package",
+  "packoffset",
+  "partition",
+  "pass",
+  "patch",
+  "pixelfragment",
+  "precise",
+  "precision",
+  "premerge",
+  "priv",
+  "protected",
+  "pub",
+  "public",
+  "readonly",
+  "ref",
+  "regardless",
+  "register",
+  "reinterpret_cast",
+  "require",
+  "resource",
+  "restrict",
+  "self",
+  "set",
+  "shared",
+  "sizeof",
+  "smooth",
+  "snorm",
+  "static",
+  "static_assert",
+  "static_cast",
+  "std",
+  "subroutine",
+  "super",
+  "target",
+  "template",
+  "this",
+  "thread_local",
+  "throw",
+  "trait",
+  "try",
+  "type",
+  "typedef",
+  "typeid",
+  "typename",
+  "typeof",
+  "union",
+  "unless",
+  "unorm",
+  "unsafe",
+  "unsized",
+  "use",
+  "using",
+  "varying",
+  "virtual",
+  "volatile",
+  "wgsl",
+  "where",
+  "with",
+  "writeonly",
+  "yield",
+]);
 
 /** Whether `name` is a WGSL identifier this module will emit. */
 function isWgslIdentifier(name: string): boolean {
-  return WGSL_IDENTIFIER.test(name) && !RESERVED_WGSL.has(name);
+  return (
+    WGSL_IDENTIFIER.test(name) &&
+    !WGSL_KEYWORDS.has(name) &&
+    !WGSL_RESERVED.has(name)
+  );
 }
 
 /** Formats a number as a WGSL literal of `type`. */
@@ -117,16 +298,16 @@ export function shaderComputeLiteral(
       `A compute operand must be a finite number; got ${String(value)}.`,
     );
   if (type === "u32") {
-    if (!Number.isInteger(value) || value < 0)
+    if (!Number.isInteger(value) || value < 0 || value > 0xffff_ffff)
       throw new RangeError(
-        `A u32 compute operand must be a non-negative integer; got ${String(value)}.`,
+        `A u32 compute operand must be an integer in 0..4294967295; got ${String(value)}.`,
       );
     return `${String(value)}u`;
   }
   if (type === "i32") {
-    if (!Number.isInteger(value))
+    if (!Number.isInteger(value) || value < -0x8000_0000 || value > 0x7fff_ffff)
       throw new RangeError(
-        `An i32 compute operand must be an integer; got ${String(value)}.`,
+        `An i32 compute operand must be an integer in -2147483648..2147483647; got ${String(value)}.`,
       );
     return String(value);
   }
@@ -194,6 +375,10 @@ export class ShaderAtomicFunctionNode {
     if ((method === "atomicLoad") !== (valueNode === null))
       throw new RangeError(
         `${method} ${method === "atomicLoad" ? "takes no operand" : "needs an operand"} (§82).`,
+      );
+    if (pointerNode.type === "f32")
+      throw new RangeError(
+        "WGSL atomics are i32/u32 only; f32 storage or workgroup elements cannot be atomic operands.",
       );
     this.method = method;
     this.pointerNode = pointerNode;

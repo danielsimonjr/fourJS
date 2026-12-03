@@ -37,8 +37,9 @@ interface WebglReport {
  * - `AtomicFunctionNode` emits `atomicAdd( &words[i], v )` into GLSL, which does
  *   not compile; three reports it through `console.error` and leaves the buffer
  *   untouched.
- * - `BarrierNode` emits the barrier as a comment (r187's own `generate` branch),
- *   which the package test pins against the r187 class.
+ * - `BarrierNode` emits the barrier as a comment (r187's own `generate` branch);
+ *   `packages/render-webgpu/tests/shader-compute-class.test.ts` pins that GLSL
+ *   comment against the r187 class directly.
  *
  * None of the three produces a compute result on WebGL 2, which is why none is
  * credited from this project — the WebGPU project carries the comparison.
@@ -77,8 +78,8 @@ test("r187 compute classes have no WebGL 2 compute path, and neither does fourJS
   expect(report.errors.join("\n")).toMatch(/Shade(?:r|Program) Error/);
   expect(report.errors.join("\n")).toContain("atomicAdd( &");
 
-  // r187 `BarrierNode`: no throw; the barrier is emitted as a comment, so there
-  // is no ordering guarantee to compare. The package test pins that emission.
+  // r187 `BarrierNode`: no throw; the chromium probe only checks the buffer was
+  // left alone. GLSL comment emission is pinned in the package test.
   expect(report.barrier.threw).toBe(false);
   expect(report.barrier.words).toHaveLength(3);
 });

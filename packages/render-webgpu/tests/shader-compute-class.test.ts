@@ -69,8 +69,6 @@ it("narrows each atomic operand to the pointer type and rejects the rest", () =>
   const cases = [
     ["atomicMax", "words", 2, "u32", 7, "atomicMax(&words[2u], 7u);"],
     ["atomicSub", "words", 0, "i32", -9, "atomicSub(&words[0u], -9);"],
-    ["atomicAdd", "weights", 3, "f32", 0.5, "atomicAdd(&weights[3u], 0.5);"],
-    ["atomicStore", "weights", 0, "f32", 2, "atomicStore(&weights[0u], 2.0);"],
   ] as const;
   for (const [method, name, index, type, operand, expected] of cases)
     expect(
@@ -95,9 +93,9 @@ it("narrows each atomic operand to the pointer type and rejects the rest", () =>
   expect(
     () => new ShaderAtomicFunctionNode("atomicExchange", load.pointerNode, 1),
   ).toThrow(/Unknown atomic method "atomicExchange"/);
-  expect(() => shaderComputeLiteral(-1, "u32")).toThrow(/non-negative/);
-  expect(() => shaderComputeLiteral(1.5, "u32")).toThrow(/non-negative/);
-  expect(() => shaderComputeLiteral(1.5, "i32")).toThrow(/integer/);
+  expect(() => shaderComputeLiteral(-1, "u32")).toThrow(/0\.\.4294967295/);
+  expect(() => shaderComputeLiteral(1.5, "u32")).toThrow(/0\.\.4294967295/);
+  expect(() => shaderComputeLiteral(1.5, "i32")).toThrow(/-2147483648/);
   expect(() => shaderComputeLiteral(Number.NaN, "f32")).toThrow(/finite/);
   expect(shaderComputeLiteral(3, "f32")).toBe("3.0");
 });
@@ -280,6 +278,32 @@ it("refuses integer literals outside the element type's range", () => {
   expect(() => shaderComputeLiteral(-2147483649, "i32")).toThrow(RangeError);
   expect(shaderComputeLiteral(4294967295, "u32")).toBe("4294967295u");
   expect(shaderComputeLiteral(-2147483648, "i32")).toBe("-2147483648");
+});
+
+it("pins r187 BarrierNode GLSL emission as a comment on the WebGL backend", () => {
+  const flow: string[] = [];
+  const node = new BarrierNode("workgroup");
+  const builder = {
+    shaderStage: "compute",
+    renderer: { backend: { isWebGLBackend: true as const } },
+    allowEarlyReturns: false,
+    allowGlobalVariables: false,
+    addFlowCode(code: string) {
+      flow.push(code);
+    },
+    addLineFlowCode() {},
+  };
+  node.generate(builder as never);
+  expect(flow.join("")).toContain("// workgroupBarrier()");
+
+  const storageFlow: string[] = [];
+  new BarrierNode("storage").generate({
+    ...builder,
+    addFlowCode(code: string) {
+      storageFlow.push(code);
+    },
+  } as never);
+  expect(storageFlow.join("")).toContain("// storageBarrier()");
 });
 
 it("refuses atomic calls on f32 pointers — WGSL atomics are i32/u32 only", () => {

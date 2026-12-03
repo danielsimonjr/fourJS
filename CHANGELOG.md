@@ -24,6 +24,9 @@ specification; until then, entries are grouped by date under **Unreleased**.
   because r187's fallback throws for one class, emits non-compiling GLSL for
   another and comments out the third; fourJS declares no `compute` member at
   all. Ledger: 771 of 819 (526 inventory + 245 outside).
+- PR #1453 review: the emitters now refuse every WGSL §16.1/§16.2 keyword and
+  reserved word, `u32`/`i32` literals outside range, and atomic calls on `f32`
+  pointers; the package test pins r187 `BarrierNode` GLSL comment emission.
 
 ### 2026-12-03 — Wave 3b plan review (#1448)
 
