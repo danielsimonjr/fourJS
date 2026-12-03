@@ -1426,9 +1426,10 @@ it("uploads the rasterized viewport rectangle of a graph draw", () => {
     width: 4.2,
     height: 2,
   });
+  // Authored y rounds to 3; top-origin y' = 7 - 3 - 2 = 2. 2*3+2 != 7.
   expect(
     Array.from(gl.callsOf("uniform4fv")[0].args[1] as ArrayLike<number>),
-  ).toEqual([1, 3, 4, 2]);
+  ).toEqual([1, 2, 4, 2]);
   program.dispose();
 });
 

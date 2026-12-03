@@ -4,8 +4,8 @@
   "threeRevision": "0.187.0",
   "totalPublicBindings": 819,
   "inventoryCredit": 526,
-  "outsideBehavioralCredit": 281,
-  "creditedLowerBound": 807,
+  "outsideBehavioralCredit": 286,
+  "creditedLowerBound": 812,
   "ledgerSources": [
     "docs/R187-PARITY-STATUS.md",
     "docs/R187-TSL-ENTRYPOINT.md"
@@ -865,6 +865,10 @@
     },
     "frameId": {
       "evidence": "tests/browser/fixtures/shader-time-rtt-page.mjs",
+      "source": "outside"
+    },
+    "frontFacing": {
+      "evidence": "tests/browser/fixtures/shader-screen-bindings-page.mjs",
       "source": "outside"
     },
     "FrontFacingNode": {
@@ -2443,12 +2447,24 @@
       "evidence": "tests/browser/fixtures/shader-bsdf-ggx-page.mjs",
       "source": "outside"
     },
+    "screenCoordinate": {
+      "evidence": "tests/browser/fixtures/shader-screen-bindings-page.mjs",
+      "source": "outside"
+    },
     "screenDPR": {
       "evidence": "tests/browser/fixtures/screen-coordinate-page.ts",
       "source": "outside"
     },
     "ScreenNode": {
       "evidence": "tests/browser/fixtures/screen-coordinate-page.ts",
+      "source": "outside"
+    },
+    "screenSize": {
+      "evidence": "tests/browser/fixtures/shader-screen-bindings-page.mjs",
+      "source": "outside"
+    },
+    "screenUV": {
+      "evidence": "tests/browser/fixtures/shader-screen-bindings-page.mjs",
       "source": "outside"
     },
     "select": {
@@ -3125,6 +3141,10 @@
     },
     "vibrance": {
       "evidence": "docs/guides/shader-display-colors.md",
+      "source": "outside"
+    },
+    "viewport": {
+      "evidence": "tests/browser/fixtures/shader-screen-bindings-page.mjs",
       "source": "outside"
     },
     "viewportCoordinate": {

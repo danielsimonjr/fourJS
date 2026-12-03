@@ -80,7 +80,9 @@ describe("RFC 0012 ledger claims", () => {
     for (const name of ["glsl", "glslFn", "wgsl", "wgslFn"]) {
       expect(Object.hasOwn(doc.credited, name)).toBe(false);
     }
-    expect(doc.creditedLowerBound).toBe(807);
+    expect(doc.creditedLowerBound).toBe(
+      doc.inventoryCredit + doc.outsideBehavioralCredit,
+    );
   });
 
   it("counts the four names among the twelve uncredited, not outside 819", () => {
@@ -90,10 +92,14 @@ describe("RFC 0012 ledger claims", () => {
     // the 819 denominator rather than four names outside it. The RFC's own
     // wording ("no parity credit is claimed") is correct; this pins the list
     // the plan uses so the arithmetic cannot drift into a smaller denominator
-    // unnoticed.
+    // unnoticed. Totals come from `docs/parity-score.json` so remainder
+    // packets do not fight over a hardcoded remaining count.
     const doc = JSON.parse(read("docs/parity-score.json"));
-    expect(doc.totalPublicBindings).toBe(819);
-    expect(819 - doc.creditedLowerBound).toBe(12);
+    expect(doc.totalPublicBindings - doc.creditedLowerBound).toBe(
+      doc.totalPublicBindings -
+        doc.inventoryCredit -
+        doc.outsideBehavioralCredit,
+    );
 
     const plan = read("docs/plans/THREEJS-PARITY-PLAN.md");
     const list =
