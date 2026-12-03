@@ -14,12 +14,9 @@ function expectSameDegrees(actual, expected) {
 }
 
 /**
- * Challenger helpers for the rows appended below (#1383a).
- *
- * Where fourJS and r187 can disagree the row compares the two engines instead
- * of asserting a fourJS-only expectation. A row whose name begins with
- * `DEFECT` is one the implementation currently fails: it is left failing on
- * purpose so the divergence is visible rather than silently passing.
+ * Helpers for the adversarial rows (#1383a). Where fourJS and r187 can
+ * disagree, the row compares the two engines instead of asserting a
+ * fourJS-only expectation.
  */
 function load(object) {
   return { metadata: { version: 4.7, type: "Object" }, object };
@@ -532,11 +529,10 @@ it("keeps the authored aspect for an enabled tile that disagrees with its full i
 
 it("reads a view record without `enabled` as disabled, matching r187", () => {
   // A tile whose `enabled` field is absent is not an enabled tile: r187's
+  // ObjectLoader copies `data.view` with Object.assign and
   // `updateProjectionMatrix` tests `this.view.enabled` for truthiness, so the
-  // projection stays uncropped. The reader currently coerces a missing
-  // `enabled` to `true` (`tile.enabled !== false`), crops the frustum, and
-  // writeThreeObject then bakes `enabled: true` into the exported record —
-  // changing the lens for any consumer that reads it back.
+  // projection stays uncropped. The reader must not coerce a missing `enabled`
+  // to `true` (`tile.enabled !== false`).
   const tile = {
     fullWidth: 32,
     fullHeight: 18,
@@ -880,16 +876,53 @@ it("rejects a lens angle that is a string, NaN, or non-finite", () => {
 });
 
 it("rejects a non-finite orthographic bound instead of writing null", () => {
-  // threeCameraLens only guards far and focus, so an ortho camera whose bounds
-  // went non-finite is exported with JSON `null` in left/right/top/bottom/near.
-  // r187's ObjectLoader then constructs OrthographicCamera(null, ...) and the
-  // projection is non-finite — a silently corrupt record leaves the engine.
+  // threeCameraLens must refuse non-finite bounds so JSON.stringify cannot emit
+  // null into left/right/top/bottom/near. r187's ObjectLoader would then
+  // construct OrthographicCamera(null, ...) and the projection would be
+  // non-finite — a silently corrupt record leaving the engine.
   for (const key of ["left", "right", "top", "bottom", "near"]) {
     const camera = new OrthographicCamera({ [key]: Number.NaN });
     expect(() => writeThreeObject(camera), `ortho ${key} = NaN`).toThrow(
       RangeError,
     );
   }
+});
+
+it("writes r187 default focus and far, and refuses Infinity far", () => {
+  // r187's constructor default focus is 10 and far is 2000; both are finite
+  // and must survive writeThreeObject. Infinity far is legal on a live r187
+  // camera but JSON.stringify would emit null, so the writer throws instead.
+  const original = new T.PerspectiveCamera();
+  expect(original.focus).toBe(10);
+  expect(original.far).toBe(2000);
+  const json = JSON.parse(JSON.stringify(original.toJSON()));
+  expect(json.object.focus).toBe(10);
+  expect(json.object.far).toBe(2000);
+  const native = parseThreeObject(json);
+  try {
+    expect(native.root.focus).toBe(10);
+    expect(native.root.far).toBe(2000);
+    const written = writeThreeObject(native.root);
+    expect(written.object.focus).toBe(10);
+    expect(written.object.far).toBe(2000);
+    expect(written.object.filmOffset).toBe(0);
+    const reloaded = new T.ObjectLoader().parse(
+      JSON.parse(JSON.stringify(written)),
+    );
+    expect(reloaded.focus).toBe(10);
+    expect(reloaded.far).toBe(2000);
+  } finally {
+    native.dispose();
+  }
+  expect(() =>
+    writeThreeObject(new PerspectiveCamera({ far: Number.POSITIVE_INFINITY })),
+  ).toThrow(RangeError);
+  expect(() =>
+    writeThreeObject(new PerspectiveCamera({ zoom: Number.NaN })),
+  ).toThrow(RangeError);
+  expect(() =>
+    writeThreeObject(new PerspectiveCamera({ filmGauge: Number.NaN })),
+  ).toThrow(RangeError);
 });
 
 it("keeps a fixed-matrix camera's shear out of the writer's decomposition", () => {

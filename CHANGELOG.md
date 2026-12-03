@@ -26,8 +26,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
   tile's full image and lost an aspect authored after tiling or a tile that
   r187 had cleared. Review (#1469): a missing `enabled` flag is not coerced
   to true; enabled tiles with non-positive or incomplete dimensions throw like
-  `setViewOffset`; `threeCameraLens` rejects non-finite orthographic bounds and
-  other lens scalars instead of emitting JSON null.
+  `setViewOffset`; `threeCameraLens` rejects non-finite orthographic bounds,
+  zoom, film gauge/offset and other lens scalars instead of emitting JSON null.
+  Default r187 focus (`10`) and far (`2000`) remain writable; Infinity far is
+  refused because JSON would store `null`.
 
 ### 2026-12-03 — Shader source compatibility decision (RFC 0012, #1405)
 

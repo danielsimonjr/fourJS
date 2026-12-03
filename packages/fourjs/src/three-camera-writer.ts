@@ -110,18 +110,28 @@ export function writeThreeCamera(
 /** Encodes authored perspective or orthographic lens parameters for Three ObjectLoader. */
 export function threeCameraLens(node: PerspectiveCamera | OrthographicCamera) {
   const data: Partial<ThreeCameraRecord> = {};
-  if (!Number.isFinite(node.near) || !Number.isFinite(node.far))
+  // JSON cannot represent Infinity/NaN (stringify emits null). r187's in-memory
+  // cameras accept those values, but Object JSON must stay finite. Default
+  // focus (10) and default far (2000 on r187, 1000 on fourJS) are finite and
+  // pass; Infinity far is refused rather than written as null.
+  if (
+    !Number.isFinite(node.near) ||
+    !Number.isFinite(node.far) ||
+    !Number.isFinite(node.zoom)
+  )
     throw new RangeError(
-      "Three camera JSON requires finite near and far distances.",
+      "Three camera JSON requires finite near, far, and zoom.",
     );
   if (node instanceof PerspectiveCamera) {
     if (
       !Number.isFinite(node.focus) ||
       !Number.isFinite(node.aspect) ||
-      !Number.isFinite(node.fieldOfView)
+      !Number.isFinite(node.fieldOfView) ||
+      !Number.isFinite(node.filmGauge) ||
+      !Number.isFinite(node.filmOffset)
     )
       throw new RangeError(
-        "Three camera JSON requires finite focus, aspect, and field of view.",
+        "Three camera JSON requires finite focus, aspect, field of view, film gauge, and film offset.",
       );
   } else if (!(
     Number.isFinite(node.left) &&

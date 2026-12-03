@@ -10,6 +10,16 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-03 — Closer review of #1383a (PR #1469): r187 `ObjectLoader` assigns
+  `object.view = Object.assign({}, data.view)` and does not call
+  `setViewOffset`. Cropping is `this.view !== null && this.view.enabled`
+  (truthiness). An empty `view: {}` therefore stays uncropped after
+  `updateProjectionMatrix` — treating it as a positive match is r187 behavior,
+  not a weakened test. Enabled incomplete tiles are NaN in r187; fourJS throws
+  instead. Writer `Number.isFinite` guards refuse JSON-illegal Infinity/NaN
+  (including Infinity far); default focus `10` and default far `2000` are
+  finite and are written. Ledger stays **812 of 819** (delta 0).
+
 - 2026-12-03 — Closer review of #1464 remainder-a (PR #1466): converting
   `writeEffectViewport` y with `y' = targetHeight - y - height` is the
   correct r187 top-origin match. GL still scissors/viewports the authored
