@@ -356,6 +356,26 @@ Check all of these before you push.
   name is `Build, test, and checks`. Do not merge or report the PR done while
   any of those are pending or failed. A docs-only PR still waits until
   Documentation checks is green.
+- **Asymmetric probes.** Place the test object off-axis. A symmetric scene hides
+  a mirrored sampler: the center texel still matches when U or V is flipped.
+- **Apply the declared bounds.** A fixture margin, crop, or texel rectangle
+  written in the check file is the rectangle the spec samples. A constant that
+  nothing reads does not constrain the comparison.
+- **Prove the catching row.** When the writeup says a particular row fails if a
+  formula is wrong, mutate that input and run the check. Do not assert the
+  claim without the mutation.
+- **Backend readback conventions.** r187 WebGL and r187 WebGPU differ in Y
+  origin and in readback row order. Name which convention the fixture uses.
+  Do not treat one backend's row 0 as the other's row 0 without saying so.
+- **WebGPU PCF rotation.** r187 WebGPU multi-row PCF rotation is unstable. Do
+  not gate a taller WebGPU fixture on that rotation.
+- **Conflict means no pull_request CI.** A PR that GitHub marks `CONFLICTING`
+  does not run pull_request CI here. Merge `origin/main` as soon as `main`
+  moves. Do not rebase. Do not force-push.
+- **Ledger prose and backticks.** The TSL evidence classifier treats a
+  backticked identifier as a name. In `docs/R187-TSL-ENTRYPOINT.md` and
+  `docs/R187-PARITY-STATUS.md`, keep formula text out of backticks. Backtick
+  only the export name being credited.
 
 ## Definition of done
 
