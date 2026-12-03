@@ -371,47 +371,53 @@ order and compares the same image row.
 The three `nodes/gpgpu` class exports below were uncredited: the 46 function
 exports in the same six modules already have inventory credit in
 `R187-TSL-COMPUTE.md`, and those six modules' default class declarations are
-excluded from that inventory. They do not overlap the 242 outside names
-credited on `main` through #1395b, so outside-inventory credit is **245** and
-the documented lower bound is **771 of 819** (526 inventory + 245 outside). `atomicAdd`,
-`workgroupBarrier`, `workgroupArray`, `compute` and every other function in
-those modules keep their inventory credit and are not counted again.
+excluded from that inventory. They do not overlap the 242 outside names credited
+on `main` through #1395b, so outside-inventory credit is **245** and the
+documented lower bound is **771 of 819** (526 inventory + 245 outside). The
+functions `atomicAdd`, `workgroupBarrier`, `workgroupArray` and `compute` keep
+their inventory credit and are not counted again.
 
 fourJS's compute tier takes trusted WGSL and a storage-buffer binding list
-(`@fourjs/render`'s `ComputePassDescriptor`), so the native counterpart of these
-three classes is a statement emitter in
-`packages/render-webgpu/src/shader-compute-class.ts`
-(`ShaderAtomicFunctionNode`, `ShaderBarrierNode`, `ShaderWorkgroupInfoNode`).
-Each row builds the fourJS kernel _out of the emitted text itself_ — the
-`atomicAdd(&words[1u], 5u)` statement, the `var<workgroup> lanes: array<u32, 1>`
-declaration and its element addresses, and `${scope}Barrier()` — and dispatches
-it through `WebgpuRenderer.compute`, so a wrong spelling is a module that fails
-to compile and a readback of zeros. The r187 side constructs the class directly
-and runs it through `new ComputeNode(...)` with `.count` set, on WebGPU.
+(`ComputePassDescriptor` from the render package), so the native counterpart of
+these three classes is a statement emitter in `shader-compute-class.ts`:
+`ShaderAtomicFunctionNode`, `ShaderBarrierNode` and `ShaderWorkgroupInfoNode`.
+Each row builds the fourJS kernel out of the emitted text itself — the atomic
+call statement, the workgroup buffer declaration with its element addresses, and
+the barrier statement — and dispatches it through `WebgpuRenderer.compute`, so a
+wrong spelling is a module that fails to compile and a readback of zeros. The
+r187 side constructs the class directly and runs it through `ComputeNode` with
+its count set, on WebGPU.
 
 Every row is an unsigned-integer storage readback, never a normalized colour
 target: the operands are 5 and 9 and the successors 6 and 10, which would clip
-through a unorm channel. Each class runs at both operands, so no row can match
-by being constant, and every buffer starts at zeros so a dispatch that silently
-did nothing fails instead of agreeing. `AtomicFunctionNode` adds 5 (then 9) to
-lane 1 of `[1, 2, 3]` and expects `[1, 7, 3]` / `[1, 11, 3]`. `BarrierNode` has
-lane 0 store the operand, crosses one `storageBarrier()`, and has lane 1 copy it
-and write its successor — `[5, 5, 6]` / `[9, 9, 10]`; there is deliberately no
-barrier-less row, because that race is undefined on the GPU. `WorkgroupInfoNode`
-hands the value between lanes through the workgroup buffer and lands on the same
-`[5, 5, 6]` / `[9, 9, 10]`, which it cannot do without reading lane 0's write.
+through a unorm channel. Each class runs at both operands, so no row can match by
+being constant, and every buffer starts at zeros so a dispatch that silently did
+nothing fails instead of agreeing. `AtomicFunctionNode` adds 5, then 9, to the
+middle word of a buffer holding 1, 2 and 3, and expects a middle word of 7, then 11. `BarrierNode` has lane 0 store the operand, crosses one storage barrier, and
+has lane 1 copy the value and write its successor, so the three words become 5,
+5, 6 and then 9, 9, 10; there is deliberately no barrier-less row, because that
+race is undefined on the GPU. `WorkgroupInfoNode` hands the value between lanes
+through the workgroup buffer and lands on the same 5, 5, 6 and 9, 9, 10, which
+it cannot do without reading lane 0's write.
 
-WebGL 2 has no compute stage. fourJS states that structurally — `capabilities.
-computeShaders` is `false` and `compute` is not declared at all (§82's
-presence-is-the-capability rule), which the chromium spec asserts by calling it
-and matching the absent-member `TypeError`. r187's fallback is _not_ one
-mechanism, so the spec records each class: `WorkgroupInfoNode` throws because the
-GLSL builder has no `getScopedArray`; `AtomicFunctionNode` does not throw, emits
-`atomicAdd( &words[i], 5u )` into GLSL, and leaves the buffer untouched while
-three reports the shader error; `BarrierNode` does not throw and emits the
-barrier as a comment. None of the three produces a WebGL 2 compute result, so
-the credit is the WebGPU comparison and the chromium spec is the recorded
-rejection, not a pixel comparison.
+The spec also asserts the emitted statement text, because a barrier's effect is
+ordering: a kernel without the barrier still read the same value in this probe,
+so the word row alone would not discriminate it. Two mutations were run against
+the spec to show it is not vacuous — dropping the atomic operand fails the word
+rows, and emptying the barrier statement or moving the buffer out of the
+workgroup address space fails the emission rows.
+
+WebGL 2 has no compute stage. fourJS states that structurally: the compute
+capability is false and the renderer never declares the compute member at all
+(§82's presence-is-the-capability rule), which the chromium spec asserts by
+calling it and matching the absent-member error. r187's fallback is not one
+mechanism, so the spec records each class. `WorkgroupInfoNode` throws because the
+GLSL builder has no scoped-array method. `AtomicFunctionNode` does not throw: it
+emits an address-of call into GLSL that does not compile, three reports the
+shader error, and the buffer stays untouched. `BarrierNode` does not throw and
+emits the barrier as a comment. None of the three produces a WebGL 2 compute
+result, so the credit is the WebGPU comparison and the chromium spec is the
+recorded rejection, not a pixel comparison.
 
 | Group                          | Newly counted bindings                                   | Evidence                                                                                                                                                                                                                                      |
 | ------------------------------ | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
