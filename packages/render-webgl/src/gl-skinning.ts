@@ -718,6 +718,10 @@ export class SkinnedLitProgram implements SkinnedLitPipeline, Disposable {
  * The fragment stage is the shadow program's constant, copied rather than
  * imported — `gl-shadow.ts` must not name this module (pipeline-cost law),
  * and this module must not name `gl-shadow.ts` (no cycle).
+ *
+ * Deliberately without the §69 shadow mask the unskinned caster carries
+ * (#1387a): a skinned caster still writes its full deformed silhouette, and
+ * per-fragment alpha coverage on this program is staged, not silently absent.
  */
 const SKINNED_SHADOW_VERTEX_SHADER_SOURCE = `#version 300 es
 layout(location = 0) in vec3 position;
