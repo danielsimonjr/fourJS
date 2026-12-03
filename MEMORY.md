@@ -10,6 +10,10 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-03 — #1409a closer (PR #1475): compared `afterimage-textures-swapped`
+  to `afterimage-tnew-latest` (same damp 0.75, frames exchanged) instead of
+  `afterimage-damp-half` (damp 0.5). The old pair could differ from damp alone.
+  Merged `origin/main` after #1472. Ledger stays **814 of 819** (delta 0).
 - 2026-12-03 — #1409a film-family add-on comparisons. Four facts worth
   keeping: (1) `FilmShader` and `DigitalGlitch` cannot be predicted from `uv`
   on the CPU — r187's `rand()` is chaotic in the argument's low bits and a GPU
