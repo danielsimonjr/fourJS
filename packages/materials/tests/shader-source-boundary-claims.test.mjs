@@ -80,20 +80,22 @@ describe("RFC 0012 ledger claims", () => {
     for (const name of ["glsl", "glslFn", "wgsl", "wgslFn"]) {
       expect(Object.hasOwn(doc.credited, name)).toBe(false);
     }
-    expect(doc.creditedLowerBound).toBe(807);
+    expect(doc.creditedLowerBound).toBe(812);
   });
 
   it("counts the four names among the twelve uncredited, not outside 819", () => {
     // The plan's prose says these names "do not count toward 819"; the
     // inventory lists them like any other `three/tsl` binding under
-    // `nodes/code`, so they are four of the twelve *uncredited* names inside
-    // the 819 denominator rather than four names outside it. The RFC's own
+    // `nodes/code`, so they are four of the remainder-tracking names inside
+    // the 819 denominator rather than four names outside it. Remainder-a
+    // credited five of the original twelve, so 7 names stay uncredited
+    // (`Fn`, `time`, `renderOutput`, and the four wrappers). The RFC's own
     // wording ("no parity credit is claimed") is correct; this pins the list
     // the plan uses so the arithmetic cannot drift into a smaller denominator
     // unnoticed.
     const doc = JSON.parse(read("docs/parity-score.json"));
     expect(doc.totalPublicBindings).toBe(819);
-    expect(819 - doc.creditedLowerBound).toBe(12);
+    expect(819 - doc.creditedLowerBound).toBe(7);
 
     const plan = read("docs/plans/THREEJS-PARITY-PLAN.md");
     const list =
