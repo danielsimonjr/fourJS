@@ -40,9 +40,29 @@ specification; until then, entries are grouped by date under **Unreleased**.
   r187 and an independent CPU oracle on WebGL2 and WebGPU, and includes radius-zero
   centre rows where the disk collapses to the single compare. Package checks mirror
   the graph compositions and pin the five-tap structure, the rotation constants and
-  the per-tap divide. The documented `three/tsl` behavioral lower bound is
-  **763 of 819** (526 inventory + 237 outside). Part of #1380.
+  the per-tap divide. After merging `origin/main` at **766 of 819** (#1394b), the
+  documented `three/tsl` behavioral lower bound is **768 of 819** (526 inventory +
+  242 outside). Part of #1380.
   [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1380c)
+
+### 2026-12-02 — TSL planar reflector parity (#1394b)
+
+- Added `@fourjs/render` `ShaderReflector` and `shaderReflectorSample`
+  (`shader-reflector.ts`): r187 `ReflectorNode`'s planar reflection as a
+  host-driven capture — the scene rendered from the camera mirrored through
+  the target node's plane (local +Z normal, oblique near clipping) into a
+  half-float target sized like r187's internal target, with `resolutionScale`,
+  `bounces` reentrancy semantics and the projected sampling matrix the mirror
+  material reads through `shaderReflectorSample`.
+- Both GPU backends compare a mirror-on-ground scene against pinned
+  `three@0.187.0`: the texel whose reflected ray crosses the red sphere and
+  one directly visible ground texel match r187 and the geometry-derived CPU
+  colors within three half-float ulps; the oracle derives both texels from the
+  frozen scene objects (tests pass copies, they do not mutate the fixture).
+  After merging `origin/main` at **765 of 819** (#1382b / #1445), the
+  documented `three/tsl` behavioral lower bound is **766 of 819** (526
+  inventory + 240 outside); `ReflectorNode` completes #1394.
+  [Reflector fixture](tests/browser/fixtures/shader-reflector-page.mjs)
 
 ### 2026-12-02 — Basic and VSM shadow filter parity (#1380a)
 
