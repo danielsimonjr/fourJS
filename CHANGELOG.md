@@ -8,6 +8,32 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-03 — TSL material, range and reference leftovers (#1399 part one)
+
+- Added `@fourjs/materials` `NodeMaterialObserver` and
+  `NODE_MATERIAL_REFRESH_UNIFORMS` (`node-material-observer.ts`), the host
+  counterpart of r187's per-material dirty report. It diffs r187's own member
+  list in r187's order, reports which members moved since the previous pass,
+  and compares colour arrays and vector records by component so an in-place
+  mutation is seen. `NodeMaterial` gains nothing new: its constructor, defaults
+  and role as the base class of the concrete node materials are compared
+  against the r187 base class in the same package test.
+- Added `@fourjs/materials` `shaderRange` / `ShaderRangeNode`
+  (`shader-range.ts`), the per-instance value r187's `range` produces: r187's
+  four-lane PCG hash of the instance index, mixed between two constant bounds,
+  at the wider bound's width. The combined object-hash and salt word is an
+  argument, because object ids are per-process counters and two engines never
+  share one.
+- Added `@fourjs/materials` `shaderReference` / `ShaderReferenceNode`
+  (`shader-reference.ts`), the host contract of r187's `reference$1`: a dotted
+  property path, its uniform type, an optional array count, and a live reader
+  the backend binds per draw.
+- Credited six more `three/tsl` bindings (`NodeMaterial`,
+  `NodeMaterialObserver`, `RangeNode`, `range`, `reference$1`, `Three_TSL`)
+  against r187 on the host, raising the documented lower bound from 797 to 803
+  of 819 (526 inventory + 277 outside). `PMREMNode` and `pmremTexture` are the
+  second half of the split.
+
 ### 2026-12-03 — three/tsl PMREMGenerator (#1398d)
 
 - Added `@fourjs/render` `PmremGenerator` and `createPmremCube`
