@@ -8,6 +8,44 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-03 — r187 blur-family shader add-ons, per uniform (#1409b)
+
+- `tests/browser/fixtures/addon-blur-page.mjs` draws `HorizontalBlurShader`,
+  `VerticalBlurShader`, `HorizontalTiltShiftShader`, `VerticalTiltShiftShader`
+  and `ConvolutionShader` through fourJS and through r187 on both WebGL2 and
+  WebGPU, at **two values of every non-texture uniform** (`h`, `v`, `r`,
+  `cKernel`, `uImageIncrement`), over the film family's known 8x4
+  `rgba16float` input. Every uniform value is dyadic, so every tap coordinate
+  `uv ± k·h` is exact in float32 and the CPU oracle predicts each pixel from
+  the shader's own arithmetic with no free sample.
+- `tests/browser/fixtures/addon-blur-expected.mjs` is the independent CPU
+  oracle; it imports no renderer and re-uses the film family's source image,
+  texel addresses and clear colour. Two structural rows draw the horizontal
+  blur over a row-flat image and the vertical blur over a column-flat image:
+  each must return its input unchanged at both step values on both engines,
+  which rules out leakage onto the other axis directly rather than only
+  through the oracle. The convolution rows prove the 25-tap kernel contents —
+  a descending ramp against a single-tap delta whose output is exactly one
+  shifted texel — and the `uImageIncrement` direction (right, left and up
+  over the asymmetric ramp kernel).
+- No package behaviour changed. All **25** rows agree between fourJS and r187
+  on both backends within the half-float tolerance of the row's own value
+  (the tilt-shift pair sum is accumulated in a different association order
+  than r187's sequential tap sum, so those rows are held to that tolerance
+  rather than to bit equality). `docs/R187-SHADER-ADDONS.md` now points those
+  five modules at the new comparison and leaves the other 43 rows alone. No
+  `three/tsl` name is credited; the documented lower bound stays at
+  **814 of 819** (526 + 288, delta 0).
+- Challenger coverage added on top of the packet's 20 rows: `h`/`v` = 0.2 is
+  the one non-dyadic step, so every tap lands between texel centres and the
+  row is sensitive to the sampler filtering rather than only to the tap
+  weights (the dyadic 1/8 and 1/4 steps are whole texels on the 8-wide axis,
+  where linear and nearest sampling agree); an exact-focus tilt pair sets `r`
+  to a sampled row's own `uv.y`, where the falloff is exactly zero and the row
+  must reproduce its source; and a delta-kernel convolution at a 1/16 step
+  lands three of four samples on interior columns, pinning the shift where a
+  clamped row could not. Each module's row count is pinned so a dropped row
+  cannot hide behind the total.
 ### 2026-12-03 — Transparent shadow masks, WebGPU tier (#1387b)
 
 - The WebGPU caster pass now consumes the render item's shared `shadowCutout`
