@@ -29,8 +29,9 @@ specification; until then, entries are grouped by date under **Unreleased**.
   two-lane subgroup reductions with the dispatch validation scope recorded
   empty. WebGL 2's rejection is asserted per class; r187's fallback emits
   GLSL that does not compile for the builtin and dispatch rows and reports no
-  subgroups feature. The ledger rises to **781 of 819** (526 inventory +
-  255 outside).
+  subgroups feature. After merging `origin/main` #1449 (the #1380b lighting
+  contexts, 787 of 819), the ledger is **790 of 819** (526 inventory + 264
+  outside).
 
 ### 2026-12-03 — Host-only renderer utilities (#1398c)
 
@@ -77,6 +78,34 @@ specification; until then, entries are grouped by date under **Unreleased**.
   orientation via a world-space ramp and an asserted throw from r187's classic
   `WebGLRenderer` on `QuadMesh`. The documented lower bound rises to **775 of
   819** (526 inventory + 249 outside).
+
+### 2026-12-03 — Lighting-node constructor parity (#1380b, part 1)
+
+- Added `@fourjs/render` `lights()` / `LightsNode`, `shaderLightingContext()`,
+  and the `ShaderLightingNode` / `ShaderAONode` / `ShaderIrradianceNode`
+  material-lighting mirror: an explicit light array evaluated the way r187's
+  `LightingContextNode` and `LightsNode.setup` evaluate one — per-light
+  `PointLightNode` radiance and `getDistanceAttenuation` falloff over
+  `ShaderLightBindings`-bound lights, a `LightingModel`-shaped direct and
+  indirect pair, and the `LightsNode.setup` backdrop blend with and without an
+  alpha. `ShaderLightBindings` gains the `color`, `range` and `decay` live
+  members.
+- The browser fixture renders the same explicit context through r187's named
+  `three/tsl` constructors and through the mirror on WebGL2 and WebGPU, holding
+  every sampled texel to an independent CPU oracle: light-array membership, the
+  AO and irradiance material lightings, the backdrop blend, the bare
+  `LightingNode` no-op, and an intensity and range sweep that re-authors the
+  context. Host package checks construct each r187 class through the named
+  import and assert its constructor contract against the mirror. After merging
+  `origin/main` at **778 of 819** (#1397a), the documented `three/tsl` behavioral
+  lower bound is **787 of 819** (526 inventory + 261 outside). Part of #1380.
+  PR #1449 review: missing AO/irradiance operands throw, evaluation follows
+  r187 `sortLights` on the concatenated material-lighting and light list
+  (numeric id, stable ties keep materials first, a later-created light sorts
+  after earlier ones even when prepended), ledger evidence lists the package
+  test first, and the fixture comments no longer masquerade as class
+  comparisons.
+  [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1380b-lighting-contexts)
 
 ### 2026-12-03 — Wave 3b plan review (#1448)
 

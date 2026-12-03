@@ -1,6 +1,6 @@
 # Three.js r187 public TSL inventory
 
-The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **781 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
+The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **790 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
 
 | Existing inventory                                             | All names | Names on `three/tsl` |
 | -------------------------------------------------------------- | --------: | -------------------: |
@@ -366,6 +366,39 @@ order and compares the same image row.
 | ------------------------ | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | #1394b TSL reflector (1) | `ReflectorNode`        | [Reflector fixture](../tests/browser/fixtures/shader-reflector-page.mjs) · [CPU oracle](../tests/browser/fixtures/shader-reflector-expected.mjs) · [Package checks](../packages/render/tests/shader-reflector.test.ts) |
 
+## Named comparisons through #1380b lighting contexts
+
+The nine `nodes/lighting` constructor names below were uncredited. They do not
+overlap the 252 outside names on `main` through #1397a, so they raise
+outside-inventory credit from **252** to **261** and the documented lower bound
+to **787 of 819** (526 inventory + 261 outside). Each row renders a quad through an explicit
+lighting context on both engines: the r187 side builds the context with the
+named `three/tsl` constructors on a `MeshBasicNodeMaterial` `fragmentNode`, and
+the fourJS side builds the mirror the new @fourjs/render authoring layer
+assembles — a `LightsNode` light array, material-lighting contributions and a
+lighting model over `ShaderLightBindings`-bound lights. Every row is a sampled
+`rgba16float` (fourJS) and half-float (r187) one-row readback on WebGL2 and
+WebGPU against an independent CPU port of the same semantics in
+`shader-lighting-nodes-expected.mjs`; fourJS and r187 agree within the same
+per-value half-float unit the CPU check uses, because the mirror derives the
+light vector from world-space positions while r187 derives it from view-space
+accessors. The empty-lights row is purely indirect; the pair row differs from
+the single row at every sample; the backdrop row blends through an alpha; the
+base-contribution row adds r187's bare `LightingNode`, which contributes
+nothing; and the sweep row re-authors the context after the light's intensity
+and range move, with the host checks pinning r187's `AnalyticLightNode` and
+`PointLightNode` per-frame uniform refresh against the mirror's per-draw light
+bindings. The host package checks construct each r187
+class through the named import and assert its constructor contract —
+`AnalyticLightNode`'s frame-update color, `PointLightNode`'s distance and decay
+uniforms, `LightsNode`'s chainable array, `LightingContextNode`'s five-argument
+defaults, and the `LightingNode` base flags — against the mirror's binding and
+class behavior on the same values.
+
+| Group                                         | Newly counted bindings                                                                                                                              | Evidence                                                                                                                                                                                                                           |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| #1380b lighting-context node constructors (9) | `AONode`, `AnalyticLightNode`, `IrradianceNode`, `LightingContextNode`, `LightingNode`, `LightsNode`, `PointLightNode`, `lightingContext`, `lights` | [Package checks](../packages/render/tests/lighting-nodes.test.ts) · [Lighting-node fixture](../tests/browser/fixtures/shader-lighting-nodes-page.mjs) · [CPU oracle](../tests/browser/fixtures/shader-lighting-nodes-expected.mjs) |
+
 ## Named comparisons through #1398c
 
 The five `renderers/common` host utilities below were uncredited. They do not
@@ -488,10 +521,10 @@ recorded rejection, not a pixel comparison.
 
 The three remaining `nodes/gpgpu` class exports below complete the family of
 six: the 46 function exports keep their inventory credit in
-`R187-TSL-COMPUTE.md` and are not recounted. They do not overlap the 252
-outside names credited on `main` through #1397a, so outside-inventory credit
-is **255** and the documented lower bound is **781 of 819** (526 inventory +
-255 outside).
+`R187-TSL-COMPUTE.md` and are not recounted. They do not overlap the 261
+outside names credited on `main` through #1449, so outside-inventory credit
+is **264** and the documented lower bound is **790 of 819** (526 inventory +
+264 outside).
 
 fourJS's compute tier takes trusted WGSL and a storage-buffer binding list, so
 the native counterpart of these three classes is a dispatch emitter in

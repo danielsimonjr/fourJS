@@ -32,12 +32,14 @@ const BUILTINS = [
 it("constructs the builtin class with r187's (name, type) contract", () => {
   const reference = new ComputeBuiltinNode("localId", "uvec3");
   const native = new ShaderComputeBuiltinNode("localId", "uvec3");
-  expect(native.builtinName).toBe(reference.getBuiltinName());
+  // @types/three types getBuiltinName with the builder parameter the runtime
+  // ignores; the builder argument is passed to satisfy that signature.
+  expect(native.builtinName).toBe(reference.getBuiltinName(null as never));
   expect(native.nodeType).toBe(reference.nodeType);
 
   // r187 renames through setBuiltinName and returns the node itself.
   expect(reference.setBuiltinName("workgroupId")).toBe(reference);
-  expect(reference.getBuiltinName()).toBe("workgroupId");
+  expect(reference.getBuiltinName(null as never)).toBe("workgroupId");
   expect(native.setBuiltinName("workgroupId")).toBe(native);
   expect(native.builtinName).toBe("workgroupId");
 });
@@ -67,7 +69,10 @@ it("refuses names and types r187's constructor would store verbatim", () => {
   // as given and only fails when the module compiles. fourJS refuses both at
   // the boundary instead of handing out a kernel that cannot compile.
   expect(
-    new ComputeBuiltinNode("gl_WorkgroupSize", "uvec3").getBuiltinName(),
+    new ComputeBuiltinNode(
+      "gl_WorkgroupSize",
+      "uvec3",
+    ).getBuiltinName(null as never),
   ).toBe("gl_WorkgroupSize");
   expect(new ComputeBuiltinNode("localId", "float").nodeType).toBe("float");
   expect(
@@ -197,11 +202,19 @@ it("matches r187's subgroup method constants and constructor identity", () => {
     aNode,
   );
   const native = new ShaderSubgroupFunctionNode("subgroupAdd", "v");
+  // @types/three declares only the constructors and constants; the instance
+  // fields exist at runtime and the browser fixture asserts them there.
+  const fields = (node: SubgroupFunctionNode) =>
+    node as unknown as {
+      readonly method: string;
+      readonly aNode: unknown;
+      readonly bNode: unknown;
+    };
   expect(native.method).toBe("subgroupAdd");
-  expect(native.method).toBe(reference.method);
+  expect(native.method).toBe(fields(reference).method);
   expect(native.aNode).toBe("v");
-  expect(reference.aNode).toBe(aNode);
-  expect(reference.bNode).toBe(null);
+  expect(fields(reference).aNode).toBe(aNode);
+  expect(fields(reference).bNode).toBe(null);
   expect(native.bNode).toBe(null);
 
   // The 25 method constants are r187's, verbatim and in source order.
@@ -261,7 +274,9 @@ it("emits the subgroup call, its directive, and refuses the rest", () => {
     aNode: unknown,
   ) => InstanceType<typeof SubgroupFunctionNode>;
   const swapped = new WrongSubgroup(aNode, "subgroupAdd");
-  expect(swapped.method).toBe(aNode);
+  expect(
+    (swapped as unknown as { readonly method: unknown }).method,
+  ).toBe(aNode);
   expect(() => new ShaderSubgroupFunctionNode(aNode as never)).toThrow(
     /Unknown subgroup method/,
   );

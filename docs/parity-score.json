@@ -4,8 +4,8 @@
   "threeRevision": "0.187.0",
   "totalPublicBindings": 819,
   "inventoryCredit": 526,
-  "outsideBehavioralCredit": 255,
-  "creditedLowerBound": 781,
+  "outsideBehavioralCredit": 264,
+  "creditedLowerBound": 790,
   "ledgerSources": [
     "docs/R187-PARITY-STATUS.md",
     "docs/R187-TSL-ENTRYPOINT.md"
@@ -55,6 +55,10 @@
       "evidence": "docs/R187-TSL-CORE.md",
       "source": "inventory"
     },
+    "AnalyticLightNode": {
+      "evidence": "packages/render/tests/lighting-nodes.test.ts",
+      "source": "outside"
+    },
     "and": {
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
       "source": "inventory"
@@ -74,6 +78,10 @@
     "any": {
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
       "source": "inventory"
+    },
+    "AONode": {
+      "evidence": "packages/render/tests/lighting-nodes.test.ts",
+      "source": "outside"
     },
     "array": {
       "evidence": "docs/R187-TSL-CORE.md",
@@ -1103,6 +1111,10 @@
       "evidence": "docs/R187-TSL-CORE.md",
       "source": "inventory"
     },
+    "IrradianceNode": {
+      "evidence": "packages/render/tests/lighting-nodes.test.ts",
+      "source": "outside"
+    },
     "isArrayAsParameter": {
       "evidence": "packages/materials/tests/shader-node-utilities.test.mjs",
       "source": "outside"
@@ -1159,6 +1171,18 @@
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
       "source": "inventory"
     },
+    "lightingContext": {
+      "evidence": "packages/render/tests/lighting-nodes.test.ts",
+      "source": "outside"
+    },
+    "LightingContextNode": {
+      "evidence": "packages/render/tests/lighting-nodes.test.ts",
+      "source": "outside"
+    },
+    "LightingNode": {
+      "evidence": "packages/render/tests/lighting-nodes.test.ts",
+      "source": "outside"
+    },
     "lightPosition": {
       "evidence": "docs/R187-TSL-ACCESSORS.md",
       "source": "inventory"
@@ -1167,9 +1191,17 @@
       "evidence": "docs/R187-TSL-ACCESSORS.md",
       "source": "inventory"
     },
+    "lights": {
+      "evidence": "packages/render/tests/lighting-nodes.test.ts",
+      "source": "outside"
+    },
     "lightShadowMatrix": {
       "evidence": "docs/R187-TSL-ACCESSORS.md",
       "source": "inventory"
+    },
+    "LightsNode": {
+      "evidence": "packages/render/tests/lighting-nodes.test.ts",
+      "source": "outside"
     },
     "lightTargetDirection": {
       "evidence": "docs/R187-TSL-ACCESSORS.md",
@@ -2089,6 +2121,10 @@
     },
     "PI2": {
       "evidence": "tests/browser/fixtures/shader-math-nodes-page.mjs",
+      "source": "outside"
+    },
+    "PointLightNode": {
+      "evidence": "packages/render/tests/lighting-nodes.test.ts",
       "source": "outside"
     },
     "PointShadowFilter": {
