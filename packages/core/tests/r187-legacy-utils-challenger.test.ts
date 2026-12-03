@@ -416,13 +416,10 @@ describe("r187 legacy utility audit — challenger", () => {
   });
 
   /**
-   * r187's `ColorManagement` also exposes a mutable `spaces` registry, and the
-   * row claims "all eight members carry over" while listing only the eight
-   * functions. fourJS keeps the registry private behind `define`/`getSpace`,
-   * which is a legitimate divergence — but the row's "three representational
-   * divergences" list does not record it, so a reader comparing the two
-   * surfaces cannot tell the registry is gone. This is the one assertion in
-   * this file that fails against the current doc.
+   * r187's `ColorManagement` also exposes a mutable `spaces` registry. fourJS
+   * keeps the registry private behind `define`/`getSpace`, so any r187 member
+   * that is not on the instance must appear in the row prose or in the
+   * documented divergence list — not silently dropped.
    */
   it("records every r187 ColorManagement member it does not carry", () => {
     const colorRow = rows().get("ColorManagement");
