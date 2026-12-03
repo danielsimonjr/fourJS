@@ -42,6 +42,63 @@ specification; until then, entries are grouped by date under **Unreleased**.
 - `packages/core/package.json` gains the test-only `@fourjs/math`,
   `three` and `@types/three` dev dependencies the audit imports.
 
+### 2026-12-03 — r187 film-family shader add-ons, per uniform (#1409a)
+
+- `tests/browser/fixtures/addon-film-page.mjs` draws `FilmShader`,
+  `DotScreenShader`, `DigitalGlitch` and `AfterimageShader` through fourJS and
+  through r187 on both WebGL2 and WebGPU, at **two values of every non-texture
+  uniform**, over one known 8x4 `rgba16float` input. Two extra rows isolate
+  `DotScreenShader.tSize`, which r187's pass writes from the read buffer's own
+  size, by swapping the source surface (4x2 against 8x4 over one uniform
+  colour), and `AfterimageShader.tNew` by swapping which image is the newest
+  frame.
+- `tests/browser/fixtures/addon-film-expected.mjs` is the independent CPU
+  oracle; it imports no renderer. It evaluates `DotScreenShader` and
+  `AfterimageShader` exactly, and for `FilmShader` and `DigitalGlitch` — whose
+  `rand()` is chaotic in the low bits of its argument and whose GPU `sin` is not
+  the CPU's — treats the hash as one sample per texel supplied by the r187
+  render, then predicts every other uniform exactly: the grain factor must be
+  one value shared by three channels, the glitch snow one value shared by four,
+  `intensity = 0` and `amount = 0` carry no sample at all and are exact.
+- The row tolerance is structural rather than a fraction of the row's peak: the
+  half-float write unit of the row's own value plus `4 * SINE_DEVIATION` times
+  the two sines, where `SINE_DEVIATION` (2^-12) is the GPU `sin` error measured
+  on the same project.
+- No package behaviour changed. All **41** rows and **592** sampled channel
+  values agree exactly between fourJS and r187 on both backends, so the work
+  here is the comparison that proves the four modules were already right.
+  `docs/R187-SHADER-ADDONS.md` now points those four modules at the new
+  comparison and leaves the other 48 rows alone. No `three/tsl` name is
+  credited; the documented lower bound stays at **814 of 819** (526 + 288,
+  delta 0).
+
+### 2026-12-03 — Light Object JSON round trips (#1383b)
+
+- `packages/fourjs/tests/three-object-light-json.test.mjs` compares all seven
+  light types of r187 `ObjectLoader`'s switch (`AmbientLight`,
+  `DirectionalLight`, `PointLight`, `SpotLight`, `HemisphereLight`,
+  `RectAreaLight`, `LightProbe`) against r187 in both directions: r187
+  `toJSON` reloads in fourJS and in r187, and `writeThreeObject` output reloads
+  in r187. Colour, intensity, distance and decay, spot angle and penumbra, rect
+  width and height, the hemisphere ground colour, directional and spot target
+  binding (shared and moved on both engines), an absent target at the scene
+  origin, all 27 probe coefficients, the 16 local matrix elements and r187's
+  constructor defaults for records that omit a field are compared. Malformed
+  light records throw instead of becoming groups; shadow radius, blurSamples and
+  mapType round-trip. No `three/tsl` name changes: the documented lower bound
+  stays at 814 of 819.
+- The Object JSON light reader now starts an unpositioned `DirectionalLight`,
+  `SpotLight` or `HemisphereLight` at `Object3D.DEFAULT_UP` `(0, 1, 0)`, which
+  is where r187's constructors put it. The previous reader left such a record
+  at the origin, so a light with no serialized transform lit along −Z instead of
+  downward. An authored `position` or `matrix` still overrides it.
+- `writeThreeLight` refuses a non-finite intensity, distance, decay, cone
+  angle, rect extent, probe coefficient or colour channel instead of letting
+  `JSON.stringify` store `null`, including after the r187 ×π intensity scale
+  and spot penumbra derivation; `writeThreeObject` rejects a `Scene` whose
+  authored ambient term is non-finite for the same reason. `DirectionalLightShadow`
+  and `PunctualLightShadow` store r187 shadow filter fields for Object JSON.
+
 ### 2026-12-03 — r187 constants audit (#1406a)
 
 - `docs/R187-CONSTANTS.md` enumerates every one of the **211** `export const`

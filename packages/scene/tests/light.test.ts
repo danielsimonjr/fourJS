@@ -406,6 +406,9 @@ describe("DirectionalLightShadow (§69, R-18)", () => {
       1024, 0.0015, 0,
     ]);
     expect([shadow.extent, shadow.near, shadow.far]).toEqual([10, 0.1, 100]);
+    expect([shadow.radius, shadow.blurSamples, shadow.mapType]).toEqual([
+      1, 8, 1009,
+    ]);
   });
 
   it("takes every option and re-validates on every write (F14)", () => {
@@ -506,6 +509,27 @@ describe("DirectionalLightShadow (§69, R-18)", () => {
       shadow.far = 0.05;
     }).toThrow(/must be less than far/);
     expect(shadow.far).toBe(100);
+  });
+
+  it("carries r187 Object JSON filter fields and re-validates them", () => {
+    const shadow = new DirectionalLightShadow({
+      radius: 4,
+      blurSamples: 16,
+      mapType: 1009,
+    });
+    expect([shadow.radius, shadow.blurSamples, shadow.mapType]).toEqual([
+      4, 16, 1009,
+    ]);
+    shadow.radius = 2.5;
+    shadow.blurSamples = 4;
+    shadow.mapType = 1010;
+    expect([shadow.radius, shadow.blurSamples, shadow.mapType]).toEqual([
+      2.5, 4, 1010,
+    ]);
+    expect(() => new DirectionalLightShadow({ radius: -1 })).toThrow(
+      RangeError,
+    );
+    expect(() => (shadow.blurSamples = 0)).toThrow(RangeError);
   });
 });
 
@@ -788,6 +812,15 @@ describe("PunctualLightShadow (§69, W6.3)", () => {
     expect(() => (shadow.near = 2)).toThrow(/less than far/);
     expect(() => (shadow.far = 1)).toThrow(/less than far/);
     expect(() => new PunctualLightShadow({ near: 5, far: 1 })).toThrow(
+      RangeError,
+    );
+    shadow.radius = 3;
+    shadow.blurSamples = 12;
+    shadow.mapType = 1009;
+    expect([shadow.radius, shadow.blurSamples, shadow.mapType]).toEqual([
+      3, 12, 1009,
+    ]);
+    expect(() => (shadow.radius = Number.POSITIVE_INFINITY)).toThrow(
       RangeError,
     );
   });

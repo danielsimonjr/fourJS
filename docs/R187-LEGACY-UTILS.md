@@ -33,7 +33,7 @@ audit, not this table. No `three/tsl` name is credited here and
 | ----------------------- | ------------------------------------------------------------ | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `Cache`                 | `object · src/loaders/Cache.js`                              | no equivalent                                           | r187's opt-in static cache behind `Cache.enabled`, keyed by loader and URL with add/get/remove/clear. fourJS keeps caching in `@fourjs/assets`' `AssetManager` (§76: per-loader dedup with reference counting, always on); no fourJS export carries this name.                                                                                                                        |
 | `Clock`                 | `class · src/core/Clock.js · deprecated r183`                | `packages/motion/src/clock.ts#Clock`                    | Deprecated upstream in favor of `Timer` — the constructor warns. fourJS accepts the name only as the `Clock` **type alias** of `TimeState` (PH-22l: there is no stateful clock class; the application owns the clock), so there is no runtime surface to accept and no deprecation shim.                                                                                              |
-| `ColorManagement`       | `object · src/math/ColorManagement.js`                       | `packages/math/src/color-management.ts#ColorManagement` | r187's module singleton becomes a fourJS **class** whose instances scope conversions; all eight members carry over (`convert`, `colorSpaceToWorking`, `workingToColorSpace`, `define`, `getPrimaries`, `getTransfer`, `getToneMappingMode`, `getLuminanceCoefficients` — fourJS takes and returns plain RGB arrays instead of `Color`-like objects). Spot-checked against r187 below. |
+| `ColorManagement`       | `object · src/math/ColorManagement.js`                       | `packages/math/src/color-management.ts#ColorManagement` | r187's module singleton becomes a fourJS **class** whose instances scope conversions. Eight conversion/registry **functions** carry over (`convert`, `colorSpaceToWorking`, `workingToColorSpace`, `define`, `getPrimaries`, `getTransfer`, `getToneMappingMode`, `getLuminanceCoefficients` — fourJS takes and returns plain RGB arrays instead of `Color`-like objects). r187's public mutable `spaces` object is not exposed: fourJS keeps definitions in a private map behind `define` and `getSpace` (fourth divergence below). Spot-checked against r187 below. |
 | `DefaultLoadingManager` | `instance of LoadingManager · src/loaders/LoadingManager.js` | no equivalent                                           | fourJS has no global loader manager. `@fourjs/assets` constructs an `AssetLoadingLifecycle` per manager (`onStart`/`onProgress`/`onError`/`onLoad`) and injects it; nothing is shared implicitly.                                                                                                                                                                                     |
 | `MathUtils`             | `object · src/math/MathUtils.js`                             | `packages/math/src/math-utils.ts#MathUtils`             | Member-by-member below. Divergence: r187's random members keep module-global state (`seededRandom` mutates a private `_seed`); fourJS randomness is explicit seeded streams (§33), so no fourJS member shares that hidden state.                                                                                                                                                      |
 | `ShaderChunk`           | `object · src/renderers/shaders/ShaderChunk.js`              | no equivalent                                           | RFC 0012: fourJS does not accept shader-chunk includes or raw GLSL — the material and scene parsers reject them with `FourError` `UNTRUSTED_INPUT_REJECTED`.                                                                                                                                                                                                                          |
@@ -94,7 +94,7 @@ default (`"srgb"`, and the working space) agree exactly, as do
 `colorSpaceToWorking` / `workingToColorSpace` over a fixed input grid — the
 r187 module spells the sRGB decode and encode with the same constants fourJS
 uses (`0.0773993808`, `0.9478672986`, `0.41666`, thresholds `< 0.04045` and
-`< 0.0031308`), so the comparison is exact. Three representational divergences
+`< 0.0031308`), so the comparison is exact. Four representational divergences
 are recorded, not fixed:
 
 - r187's working space is the module string `"srgb-linear"`
@@ -105,6 +105,9 @@ are recorded, not fixed:
 - fourJS registers `"display-p3"` (and more) out of the box, a superset of the
   two spaces r187's core module defines; the test asserts the superset exists
   without an r187 comparison.
+- r187 exposes a mutable `spaces` registry object on the module singleton;
+  fourJS registers spaces only through `define` and reads them through `getSpace`,
+  with no public `spaces` handle.
 
 ## What the declined helpers do (r187-side probes)
 
