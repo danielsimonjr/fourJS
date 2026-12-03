@@ -8,6 +8,20 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-03 — Host-only renderer utilities (#1398c)
+
+- Added `@fourjs/render` `Color4`, `ChainMap`, `RendererBlendMode`,
+  `InspectorBase` and the frozen `rendererUtils` namespace with its nine save /
+  reset / restore helpers — the host half of r187's `src/renderers/common/`
+  (`BlendMode`, `ChainMap`, `Color4`, `InspectorBase`, `RendererUtils`). The
+  state helpers take a structural `RenderStateHost` instead of a full renderer,
+  so any fourJS `Renderer` is assignable and a backend reports only the members
+  it can. `Color4` holds linear-light components with no hex or CSS parsing
+  (§60a), and `saveSceneState` records the colour background and the override
+  material rather than r187's single `background` union slot. Compared against
+  `three@0.187.0` by a host-only package test; the ledger rises to **773 of
+  819** (526 inventory + 247 outside).
+
 ### 2026-12-03 — TSL compute classes (#1397a)
 
 - Added `@fourjs/render-webgpu` `ShaderAtomicFunctionNode`, `ShaderBarrierNode`
@@ -23,7 +37,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
   storage words at two operands. WebGL 2's rejection is asserted per class,
   because r187's fallback throws for one class, emits non-compiling GLSL for
   another and comments out the third; fourJS declares no `compute` member at
-  all. Ledger: 771 of 819 (526 inventory + 245 outside).
+  all. Ledger: **776 of 819** (526 inventory + 250 outside).
 - PR #1453 review: the emitters now refuse every WGSL §16.1/§16.2 keyword and
   reserved word, `u32`/`i32` literals outside range, and atomic calls on `f32`
   pointers; the package test pins r187 `BarrierNode` GLSL comment emission.
