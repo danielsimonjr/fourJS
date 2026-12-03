@@ -28,6 +28,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
   still writes the whole silhouette. No `three/tsl` name changes: the
   documented lower bound stays at 814 of 819. WebGPU cutout coverage is
   #1387b; sprite and skinned casters still cast their full silhouette.
+
 ### 2026-12-03 — r187 constants audit (#1406a)
 
 - `docs/R187-CONSTANTS.md` enumerates every one of the **211** `export const`
