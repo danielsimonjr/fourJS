@@ -4,8 +4,9 @@
  * The page captures a closed box whose six GL cube faces carry distinct colours
  * with fourJS's native `PmremGenerator` (#1398d, already on `main`; this packet
  * owns no file of that one) and builds the **same** capture through r187's
- * `three/tsl` `PMREMGenerator`. It then samples one off-centre texel of the +X
- * face down one direction, at a ladder of roughnesses, with
+ * `three/tsl` `PMREMGenerator`. It then samples two off-centre texels of the
+ * +X face — one, and its reflection in `t` — each down its own direction, at a
+ * ladder of roughnesses, with
  *
  * - fourJS's `shaderPmremTexture` graph helper, drawn through the node-material
  *   pipeline and read back as float32, and
@@ -13,7 +14,7 @@
  *   read back from a half-float target.
  *
  * The two engines therefore meet on one texel, one direction, one roughness —
- * which is what makes the row a comparison of r187's level mapping and cube
+ * which is what makes each row a comparison of r187's level mapping and cube
  * lookup rather than of two different captures.
  */
 
@@ -54,6 +55,7 @@ import {
   FACE_COLORS,
   MAX_LOD,
   ROUGHNESS_LADDER,
+  SAMPLE_TEXELS,
   sampledDirection,
 } from "./shader-pmrem-texture-expected.mjs";
 
@@ -243,27 +245,32 @@ window.pmremTextureProbe = async (gpu) => {
   try {
     const result = await generator.fromScene(nativeBox(), 0);
     const target = referenceGenerator.fromScene(referenceBox(), 0);
-    const direction = Array.from(sampledDirection(), (component) =>
-      Number(component.toFixed(6)),
-    );
+    // Every declared texel is sampled at every rung, each through its own
+    // unit direction, so no row can stand in for its `t`-reflection.
     const rows = [];
-    for (const roughness of ROUGHNESS_LADDER)
-      rows.push({
-        roughness,
-        direction,
-        actual: await drawNativeLookup(
-          native,
-          result.texture,
-          direction,
+    for (const texel of SAMPLE_TEXELS) {
+      const direction = Array.from(sampledDirection(texel), (component) =>
+        Number(component.toFixed(6)),
+      );
+      for (const roughness of ROUGHNESS_LADDER)
+        rows.push({
           roughness,
-        ),
-        reference: await drawReferenceLookup(
-          ref,
-          target.texture,
+          texel,
           direction,
-          roughness,
-        ),
-      });
+          actual: await drawNativeLookup(
+            native,
+            result.texture,
+            direction,
+            roughness,
+          ),
+          reference: await drawReferenceLookup(
+            ref,
+            target.texture,
+            direction,
+            roughness,
+          ),
+        });
+    }
     return {
       gpu,
       size: result.texture.width,

@@ -49,11 +49,25 @@ export const SAMPLE_FACE = 0;
 export const SAMPLE_TEXEL = [173, 71];
 
 /**
+ * The texel reflected in `t` — the same column, the opposite row offset. The
+ * two sample the same red wall at level 0, so their rough levels are what
+ * separates them: a sampler or fixture that ignores the sign of `v` returns
+ * the pair equal.
+ */
+export const SAMPLE_TEXEL_T = [173, 184];
+
+/** Both declared texels; every roughness rung is sampled through each. */
+export const SAMPLE_TEXELS = [SAMPLE_TEXEL, SAMPLE_TEXEL_T];
+
+/**
  * The roughness ladder. 0 is the mirror row with an independent CPU value; the
  * rest exercise r187's `maxLod × r × (2 − r)` mapping at the interior, one just
- * below the last level, and the fully rough end.
+ * below the last level, and the fully rough end. The near-mirror end is pinned
+ * host-side in `shader-pmrem-texture.test.ts` instead: the filter's output at
+ * roughness 0.05 sits under the movement band the rough-level test asserts, so
+ * a browser rung there would fail the band rather than a defect.
  */
-export const ROUGHNESS_LADDER = [0, 0.25, 0.5, 0.8, 1];
+export const ROUGHNESS_LADDER = [0, 0.25, 0.5, 0.8, 0.95, 1];
 
 /** The unfiltered red wall, what a roughness-0 lookup reads. */
 export const MIP0_COLOR = [1, 0, 0];

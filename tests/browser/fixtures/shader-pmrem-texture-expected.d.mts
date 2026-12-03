@@ -12,7 +12,11 @@ export const FACE_COLORS: readonly (readonly number[])[];
 export const SAMPLE_FACE: number;
 /** The sampled texel of level 0, `[column, row from the bottom]`. */
 export const SAMPLE_TEXEL: readonly number[];
-/** The roughness ladder: mirror, three interior rungs and fully rough. */
+/** The texel reflected in `t` — the same column, the opposite row offset. */
+export const SAMPLE_TEXEL_T: readonly number[];
+/** Both declared texels; every roughness rung is sampled through each. */
+export const SAMPLE_TEXELS: readonly (readonly [number, number])[];
+/** The roughness ladder: mirror, interior rungs, just under the last level and fully rough. */
 export const ROUGHNESS_LADDER: readonly number[];
 /** The unfiltered red wall a roughness-0 lookup reads. */
 export const MIP0_COLOR: readonly number[];
