@@ -65,7 +65,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
   `shaderScreenSize` and `shaderViewport` (`shader-screen-bindings.ts`),
   wrapping the existing screen-graph builtins.
 - `writeEffectViewport` now reports r187's top-origin `viewport.y` while effect-rect
-  authoring stays bottom-origin (§7a).
+  authoring stays bottom-origin (§7a). Asymmetric-rect fixtures also compare
+  `viewportCoordinate` and `viewportUV` off-center on WebGL2 and WebGPU.
+- Merged `origin/main` at `80b392e1` (#1465, ledger delta 0); the remainder-a
+  bound stays **812 of 819**.
 
 ### 2026-12-03 — Wave 4 plan review (PR #1463)
 

@@ -31,6 +31,10 @@ export function expectedAsymmetricRow(op, pass, bx, by) {
   if (op === "screenCoordinate") return [cx, cy, cy * 2, 1];
   if (op === "screenSize") return [w, h, 0, 1];
   if (op === "screenUV") return [cx / w, cy / h, 0, 1];
+  if (op === "viewportCoordinate") {
+    const [vx, vy] = expectedViewport(pass);
+    return [cx - vx, cy - vy, 0, 1];
+  }
   return null;
 }
 

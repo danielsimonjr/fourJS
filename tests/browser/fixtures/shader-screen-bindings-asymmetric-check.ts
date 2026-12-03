@@ -117,12 +117,13 @@ export function registerShaderScreenBindingsAsymmetricTest(): void {
   }, testInfo) => {
     testInfo.setTimeout(120_000);
     const { screen } = await probe(page, testInfo.project.name === "webgpu");
-    expect(screen.length, "rows").toBe(20);
+    expect(screen.length, "rows").toBe(24);
     for (const op of [
       "screenCoordinate",
       "screenSize",
       "screenUV",
       "viewportUV",
+      "viewportCoordinate",
     ]) {
       expect(screen.filter((row) => row.op === op).length, op).toBe(4);
     }
@@ -226,6 +227,35 @@ export function registerShaderScreenBindingsAsymmetricTest(): void {
    * the quotient in a spare channel of the `screenUV` row and asserts only that
    * the two differ, which any wrong divisor satisfies.
    */
+  test("viewportCoordinate matches screenCoordinate minus viewport.xy off-center", async ({
+    page,
+  }, testInfo) => {
+    testInfo.setTimeout(120_000);
+    const { screen } = await probe(page, testInfo.project.name === "webgpu");
+    for (const row of screen.filter(
+      (each) => each.op === "viewportCoordinate",
+    )) {
+      for (let by = row.rect.y; by < row.rect.y + row.rect.height; by++) {
+        for (let bx = row.rect.x; bx < row.rect.x + row.rect.width; bx++) {
+          const offset = 4 * (by * row.w + bx);
+          const expected = expectedAsymmetricRow(row.op, row, bx, by);
+          expect(expected, `${label(row)} coord at ${bx},${by}`).not.toBe(null);
+          if (expected === null) continue;
+          for (let c = 0; c < 2; c++) {
+            expect(
+              Math.abs(row.actual[offset + c] - expected[c]),
+              `${label(row)} fourJS coord${c} at ${bx},${by}`,
+            ).toBeLessThanOrEqual(channelUnit(expected[c]) * 0.75);
+            expect(
+              Math.abs(row.reference[offset + c] - expected[c]),
+              `${label(row)} r187 coord${c} at ${bx},${by}`,
+            ).toBeLessThanOrEqual(channelUnit(expected[c]) * 0.75);
+          }
+        }
+      }
+    }
+  });
+
   test("viewportUV matches the r187 composition off-center", async ({
     page,
   }, testInfo) => {

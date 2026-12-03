@@ -8,13 +8,11 @@
  * so the two conventions no longer coincide, and it also reads
  * `viewportUV`/`viewportCoordinate` off-center.
  *
- * Both engines get the rectangle in their own convention:
- *   fourJS effect rect      — y counted from the bottom (§48, bottom-left, +Y up),
- *   r187 render-target view — y counted from the top (r187's common `Renderer`
- *                             stores a top-left viewport and `WebGLBackend`
- *                             flips it back for GL).
- * A correct pair therefore draws the same physical rows even though the two
- * `viewport` values differ, and the CPU oracle in
+ * fourJS authors the effect rect from the bottom (§48); r187 stores a
+ * top-left render-target viewport. `writeEffectViewport` converts y before
+ * binding, and this page feeds r187 `rt.viewport.set` the matching top-origin
+ * y, so both engines draw the same physical rows and report the same
+ * `viewport` vec4. The CPU oracle in
  * `shader-screen-bindings-asymmetric-expected.mjs` says which rows those are.
  */
 import { BufferGeometry } from "@fourjs/geometry";
@@ -51,6 +49,7 @@ import {
   screenSize,
   screenUV,
   viewport,
+  viewportCoordinate,
   viewportUV,
   vec4,
 } from "three/tsl";
@@ -106,6 +105,14 @@ const asymmetricRows = [
       return b.vec4(uv.swizzle("x"), uv.swizzle("y"), 0, 1);
     },
     ref: () => vec4(viewportUV.x, viewportUV.y, 0, 1),
+  },
+  {
+    op: "viewportCoordinate",
+    native: (b) => {
+      const coord = b.viewportCoordinate();
+      return b.vec4(coord.swizzle("x"), coord.swizzle("y"), 0, 1);
+    },
+    ref: () => vec4(viewportCoordinate.x, viewportCoordinate.y, 0, 1),
   },
 ];
 

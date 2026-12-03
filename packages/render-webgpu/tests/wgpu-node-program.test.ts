@@ -1556,6 +1556,8 @@ describe("WgpuNodePipelineStore — §70 graph effects", () => {
       7,
       11,
     );
+    // renderGraphEffect takes destinationHeight then destinationWidth (7, 11).
+    // Authored y rounds to 3; top-origin y' = 7 - 3 - 2 = 2. 2*3+2 != 7.
     expect(Array.from(lastUpload(gpu)).slice(8, 12)).toEqual([1, 2, 4, 2]);
   });
   it("packs the actual output size and uses builtin position directly for screen coordinates", () => {

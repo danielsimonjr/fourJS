@@ -10,6 +10,19 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-03 — Closer review of #1464 remainder-a (PR #1466): converting
+  `writeEffectViewport` y with `y' = targetHeight - y - height` is the
+  correct r187 top-origin match. GL still scissors/viewports the authored
+  bottom-origin rect; WebGPU `setViewport` already flipped y with
+  `destinationHeight`. Callers pass physical destination height in the same
+  units as rect.y (drawing-buffer or target texels, including DPR). The
+  pre-fix "viewport differs by rectangle height" challenger test was the
+  defect assertion and is replaced by cross-engine equality; the other
+  asymmetric checks remain. Cube-background and screen-coordinate
+  `rt.viewport.set` updates follow the same conversion; remainderProbe
+  rects are vertically symmetric so that path is a no-op. Ledger stays
+  **812 of 819** after merging #1465 (`80b392e1`).
+
 - 2026-12-03 — Closer review of #1405 (PR #1465): CHANGELOG must say RFC 0012 is
   **proposed**, not accepted. Unterminated `/*` keeps the tail for marker
   detection (tokenizer still RangeErrors the missing `*/`, so a directive

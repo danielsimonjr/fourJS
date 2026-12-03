@@ -33,6 +33,14 @@ describe("writeEffectViewport", () => {
     ]);
   });
 
+  it("uses destination height in the same pixel units as the authored y", () => {
+    // Drawing-buffer / target pixels, not CSS pixels: a DPR-2 5 CSS-tall
+    // canvas is 10 physical rows. Authored y = 2, height = 4 → top-origin y = 4.
+    expect(write(12, 10, { x: 1, y: 2, width: 3, height: 4 })).toEqual([
+      1, 4, 3, 4,
+    ]);
+  });
+
   it("keeps reporting the full destination when no rect is given", () => {
     const out = new Float32Array(4);
     writeEffectViewport(out, 0, 7, 5);
