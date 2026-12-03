@@ -49,6 +49,7 @@ export interface RefRangeNodeShape {
   readonly _salt: number;
   isCacheable(builder: unknown): boolean;
   getVectorLength(builder: unknown): number;
+  getConstNode(node: unknown): { readonly value: unknown };
   setup?(builder: unknown): unknown;
 }
 

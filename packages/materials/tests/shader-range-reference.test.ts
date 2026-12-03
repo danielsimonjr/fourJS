@@ -28,6 +28,7 @@ import {
   referenceBuffer,
   uniform,
   uint,
+  vec2,
 } from "three/tsl";
 import * as TSL from "three/tsl";
 import type { Tsl1399 } from "./three-tsl-1399.js";
@@ -158,6 +159,32 @@ describe("range mirrors r187's per-instance value", () => {
       shaderRange(builder, builder.integer("uint", 1) as never, 1),
     ).toThrow(/float/);
     expect(() => refRange(uniform(0), float(1)).setup?.({})).toThrow();
+  });
+
+  it("accepts a swizzle of a constant and refuses a uniform nested in an op", () => {
+    // r187's getConstNode walks the bound with Node.traverse and keeps the last
+    // ConstNode. A swizzle of a constant still contains that ConstNode, so both
+    // engines accept it. A uniform nested in an arithmetic node is not a
+    // constant after peeling swizzles, so fourJS refuses it the same way a
+    // bare uniform is refused.
+    const builder = new NodeMaterialBuilder();
+    const swizzled = builder.constant([0.25, 0.75]).swizzle("x");
+    expect(builder.typeOf(shaderRange(builder, swizzled, 1))).toBe("float");
+    const nested = builder
+      .uniform("u_gain", "float")
+      .add(builder.constant(0.1));
+    expect(() => shaderRange(builder, nested, 1)).toThrow(/constant/i);
+    expect(() => shaderRange(builder, 0, nested)).toThrow(/constant/i);
+    const r187 = new RefRangeNode();
+    expect(r187.getConstNode(float(0.25)).value).toBe(0.25);
+    expect(r187.getConstNode(vec2(0.25, 0.75).x).value).toEqual(
+      expect.objectContaining({ x: 0.25, y: 0.75 }),
+    );
+    expect(() => r187.getConstNode(uniform(0))).toThrow(/ConstNode/);
+    // r187's traverse still finds the `float(1)` ConstNode inside this add, so
+    // it does not throw. fourJS peels only swizzles, so the same shape is the
+    // refused nested-uniform case above.
+    expect(r187.getConstNode(uniform(0).add(float(1))).value).toBe(1);
   });
 
   it("returns the four-wide mix unchanged for a vec4 range", () => {
