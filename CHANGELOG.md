@@ -8,6 +8,30 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-03 — TSL compute dispatch classes (#1397b)
+
+- Added `@fourjs/render-webgpu` `ShaderComputeBuiltinNode`,
+  `ShaderComputeNode` and `ShaderSubgroupFunctionNode`
+  (`shader-compute-dispatch.ts`), the dispatch emitters that complete the
+  r187 `nodes/gpgpu` class family on a compute tier that takes trusted WGSL
+  rather than a node graph. The builtin emitter spells the `@builtin(...)`
+  parameters and component accesses the r187 WGSL builder declares; the
+  dispatch emitter stores `workgroupSize` verbatim (no padding — that belongs
+  to `computeKernel`), emits the `@compute @workgroup_size(...)` header and
+  derives the grid the r187 WebGPU backend derives from a numeric count; the
+  subgroup emitter carries r187's 25 method constants and the
+  `enable subgroups;` directive.
+- Credited `ComputeBuiltinNode`, `ComputeNode` and `SubgroupFunctionNode`
+  from a three-way WebGPU comparison — fourJS emitter, r187 class, and an
+  independent CPU oracle — over unsigned storage words: `localId` components
+  at two workgroup shapes, counted dispatches at counts 8 and 16 over a
+  (8, 1, 1) workgroup, and, on the subgroup-capable SwiftShader stack,
+  two-lane subgroup reductions with the dispatch validation scope recorded
+  empty. WebGL 2's rejection is asserted per class; r187's fallback emits
+  GLSL that does not compile for the builtin and dispatch rows and reports no
+  subgroups feature. The ledger rises to **781 of 819** (526 inventory +
+  255 outside).
+
 ### 2026-12-03 — Host-only renderer utilities (#1398c)
 
 - Added `@fourjs/render` `Color4`, `ChainMap`, `RendererBlendMode`,

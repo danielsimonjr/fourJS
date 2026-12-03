@@ -1,6 +1,6 @@
 # Three.js r187 public TSL inventory
 
-The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **778 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
+The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **781 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
 
 | Existing inventory                                             | All names | Names on `three/tsl` |
 | -------------------------------------------------------------- | --------: | -------------------: |
@@ -483,6 +483,62 @@ recorded rejection, not a pixel comparison.
 | Group                          | Newly counted bindings                                   | Evidence                                                                                                                                                                                                                                      |
 | ------------------------------ | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | #1397a TSL compute classes (3) | `AtomicFunctionNode`, `BarrierNode`, `WorkgroupInfoNode` | [Compute-class fixture](../tests/browser/fixtures/shader-compute-class-page.mjs) · [CPU oracle](../tests/browser/fixtures/shader-compute-class-expected.mjs) · [Package checks](../packages/render-webgpu/tests/shader-compute-class.test.ts) |
+
+## Named comparisons through #1397b
+
+The three remaining `nodes/gpgpu` class exports below complete the family of
+six: the 46 function exports keep their inventory credit in
+`R187-TSL-COMPUTE.md` and are not recounted. They do not overlap the 252
+outside names credited on `main` through #1397a, so outside-inventory credit
+is **255** and the documented lower bound is **781 of 819** (526 inventory +
+255 outside).
+
+fourJS's compute tier takes trusted WGSL and a storage-buffer binding list, so
+the native counterpart of these three classes is a dispatch emitter in
+`shader-compute-dispatch.ts`: `ShaderComputeBuiltinNode` (the
+`@builtin(...)` parameter declaration, the WGSL attribute spellings and the
+component accesses the r187 WGSL builder declares for each builtin),
+`ShaderComputeNode` (the verbatim `workgroupSize` storage, the
+`@compute @workgroup_size(...)` header, and the dispatch grid the r187 WebGPU
+backend derives from a numeric count), and `ShaderSubgroupFunctionNode` (the
+subgroup call and its `enable subgroups;` directive). Each fourJS kernel is
+composed out of the emitted text itself and dispatched, so a wrong spelling is
+a module that fails to compile and a readback of zeros.
+
+`ComputeBuiltinNode` is credited through its `localId` builtin at two
+workgroup shapes: (2, 2, 2) over eight lanes, where the three components of
+lane i are (i mod 2, floor(i/2) mod 2, floor(i/4)) — deliberately not the
+scalar linearized series — and (2, 2, 1) over four lanes, where the third
+component stays zero. Both engines write all three components per lane into
+unsigned storage words and agree with the CPU oracle per word; a kernel that
+read the linearized invocation index instead would fail the first shape at
+lanes 2 through 7. `ComputeNode` is credited at count 8 and count 16 over a
+workgroup size of (8, 1, 1): both instances store the size verbatim, the
+native grid is the documented ceil(count / lanes) rule computed independently
+in the check, and the count-16 row dispatches two workgroups whose words are
+twice the local component plus one, so unwritten lanes (zero) cannot pass. The
+`SubgroupFunctionNode` host half constructs the class directly on both sides
+and asserts the method string and operand identity; the GPU half runs when
+both devices report the subgroups feature, which the SwiftShader stack does:
+two lanes holding 3 and 4 reduce to 7, and 5 and 9 to 14, with the dispatch
+validation error scope recorded as empty. The rows dispatch through an
+explicit dispatch size because a numeric count inserts a bounds-check early
+return and WGSL refuses a subgroup reduction under possibly non-uniform
+control flow — recorded here because it is the reason the r187 row cannot use
+the counted form.
+
+WebGL 2 has no compute stage in fourJS (capability false, member absent, the
+absent-member error asserted). r187's WebGL fallback dispatches compute
+through transform feedback, but its GLSL builder declares no invocation-id
+builtin and no subgroup functions, so both the builtin row and the dispatch
+row emit GLSL that does not compile: three reports the shader error naming the
+builtin identifier and both buffers stay untouched, which the chromium spec
+asserts per class rather than as one blanket rejection. The subgroup feature
+is not reported on that fallback, so no subgroup word runs there.
+
+| Group                           | Newly counted bindings                                      | Evidence                                                                                                                                                                                                                                                  |
+| ------------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| #1397b TSL compute dispatch (3) | `ComputeBuiltinNode`, `ComputeNode`, `SubgroupFunctionNode` | [Compute-dispatch fixture](../tests/browser/fixtures/shader-compute-dispatch-page.mjs) · [CPU oracle](../tests/browser/fixtures/shader-compute-dispatch-expected.mjs) · [Package checks](../packages/render-webgpu/tests/shader-compute-dispatch.test.ts) |
 
 ## Reproduce
 
