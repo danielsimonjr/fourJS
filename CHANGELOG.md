@@ -29,6 +29,36 @@ specification; until then, entries are grouped by date under **Unreleased**.
   documented lower bound stays at 814 of 819. WebGPU cutout coverage is
   #1387b; sprite and skinned casters still cast their full silhouette.
 
+### 2026-12-03 — r187 film-family shader add-ons, per uniform (#1409a)
+
+- `tests/browser/fixtures/addon-film-page.mjs` draws `FilmShader`,
+  `DotScreenShader`, `DigitalGlitch` and `AfterimageShader` through fourJS and
+  through r187 on both WebGL2 and WebGPU, at **two values of every non-texture
+  uniform**, over one known 8x4 `rgba16float` input. Two extra rows isolate
+  `DotScreenShader.tSize`, which r187's pass writes from the read buffer's own
+  size, by swapping the source surface (4x2 against 8x4 over one uniform
+  colour), and `AfterimageShader.tNew` by swapping which image is the newest
+  frame.
+- `tests/browser/fixtures/addon-film-expected.mjs` is the independent CPU
+  oracle; it imports no renderer. It evaluates `DotScreenShader` and
+  `AfterimageShader` exactly, and for `FilmShader` and `DigitalGlitch` — whose
+  `rand()` is chaotic in the low bits of its argument and whose GPU `sin` is not
+  the CPU's — treats the hash as one sample per texel supplied by the r187
+  render, then predicts every other uniform exactly: the grain factor must be
+  one value shared by three channels, the glitch snow one value shared by four,
+  `intensity = 0` and `amount = 0` carry no sample at all and are exact.
+- The row tolerance is structural rather than a fraction of the row's peak: the
+  half-float write unit of the row's own value plus `4 * SINE_DEVIATION` times
+  the two sines, where `SINE_DEVIATION` (2^-12) is the GPU `sin` error measured
+  on the same project.
+- No package behaviour changed. All **41** rows and **592** sampled channel
+  values agree exactly between fourJS and r187 on both backends, so the work
+  here is the comparison that proves the four modules were already right.
+  `docs/R187-SHADER-ADDONS.md` now points those four modules at the new
+  comparison and leaves the other 48 rows alone. No `three/tsl` name is
+  credited; the documented lower bound stays at **814 of 819** (526 + 288,
+  delta 0).
+
 ### 2026-12-03 — Light Object JSON round trips (#1383b)
 
 - `packages/fourjs/tests/three-object-light-json.test.mjs` compares all seven
