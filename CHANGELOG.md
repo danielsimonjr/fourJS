@@ -8,6 +8,32 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-03 — Transparent shadow masks, WebGPU tier (#1387b)
+
+- The WebGPU caster pass now consumes the render item's shared `shadowCutout`
+  snapshot exactly as the WebGL2 pass has since #1387a: the depth-pass test is
+  the material's `alphaCutoff`, or r187's fixed 0.5 approximation of
+  `alphaToCoverage` — which overrides an explicit cutoff, as r187's
+  `WebGLShadowMap` overrides `material.alphaTest` when copying it onto the
+  shadow depth material — and the base factor before map alpha is the
+  constant 1, because r187's cloned `MeshDepthMaterial` keeps opacity 1 and
+  never copies the caster's opacity. A fragment whose map alpha sits below
+  the test writes no shadow depth, so the receiver texel under the hole stays
+  lit; a caster with no map still writes its whole silhouette even when
+  `alphaToCoverage` is set. The old WebGPU loop's wholesale drop of a caster
+  whose surface alpha sat under its cutoff (`baseColor[3] × opacity <
+alphaCutoff`) is gone: the caster draws and discards per fragment.
+- `tests/browser/webgpu/shadow-cutout.spec.ts` runs the shared
+  `shadow-cutout-page.mjs` probe with the WebGPU backend — the same twelve
+  rows, the same CPU oracle and the same r187 `WebGLRenderer` reference the
+  WebGL2 spec uses, because the rule under test is
+  `WebGLShadowMap.getDepthMaterial`'s: r187's node renderer shadows through a
+  different path that copies only `alphaTest` and `alphaMap` onto its
+  override material, never `map`, and applies no `alphaToCoverage`
+  approximation. No `three/tsl` name changes: the documented lower bound
+  stays at 814 of 819. Sprite and skinned casters still cast their full
+  silhouette.
+
 ### 2026-12-03 — Transparent shadow masks, WebGL2 tier (#1387a)
 
 - The render list snapshots a `StandardMaterial` caster's §69 shadow-mask

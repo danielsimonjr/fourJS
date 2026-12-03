@@ -201,9 +201,9 @@ are accepted; spec revision 1.16 records the §56 shaping decision. This pass do
   parity (wave 4), multi-directional lights (wave 5), cascades and point/spot shadows (wave 6)
   DONE 2026-11-04; area/clustered lights, contact shadows, IBL and the
   tone-map operator remain open (post-1.0 tier). Transparent shadow masks
-  shipped their first tier 2026-12-03 (#1387a: WebGL2 metallic-roughness
-  cutout casters, r187's fixed-0.5 `alphaToCoverage` approximation; sprite
-  and skinned casters and WebGPU remain).
+  shipped 2026-12-03 on both depth-only caster passes (#1387a WebGL2,
+  #1387b WebGPU: metallic-roughness cutout casters, r187's fixed-0.5
+  `alphaToCoverage` approximation; sprite and skinned casters remain).
 - R-1 deferred graph pooling/barriers/staging rings/GPU-field/depth-collision work and
   shaded instancing/atlas packing DONE 2026-11-04 (waves 5, 6, 11); first npm publication
   (owner step) and standing dogfooding remain open. No hardware result or release is fabricated.
@@ -331,7 +331,7 @@ The RFC residues and the R-/PH-/A- series. Several are parked by their own RFC's
 - RFC 0003 residue (staged in source, 2026-08-28): WebGPU colour pair DONE 2026-09-09; WebGL shadow caster DONE 2026-09-09; WebGPU skinned id DONE 2026-09-10 (lives in `wgpu-picking.ts`); CPU skinning DONE 2026-09-11; WebGPU skinned shadow DONE 2026-09-10. ~~GPU morph~~ **DONE 2026-10-05** (one-target WebGL at 6/7; WebGPU skip). Still bone-texture.
 - RFC 0003 prototype measurements — DONE 2026-09-09 (`benchmarks/skinning-resolve.mjs`):
 - Tokens for the five absent §81 extension points — DONE 2026-09-06 (`ASSET_LOADERS`, `SHADER_OPERATORS`, `UI_CONTROLS`, `EDITOR_TOOLS`, `COMPUTE_WORKLOADS`)
-- Lighting follow-ups (MVP tier shipped 2026-08-04 — see Done): ~~point/spot multi-light~~ **DONE 2026-08-09** (R-17, 8 punctual); ~~hemisphere~~ **DONE 2026-09-10** (`HemisphereLight`, first-match, +Y sky); still area + clustered path (multi-directional DONE 2026-11-04), shadows (§69 — directional tier shipped; cascades, point/spot maps and the atlas DONE 2026-11-04; transparent masks partially DONE 2026-12-03 (#1387a: WebGL2 metallic-roughness cutout casters via the item's `shadowCutout` snapshot + r187's fixed-0.5 `alphaToCoverage` approximation; sprite/skinned casters, the lit family and WebGPU [#1387b] remain) and contact shadows remain), §59 PBR rest, §60a tone-mapping operator + IBL (sRGB encode + color grade shipped), light layers. CSS light colors + WebGL/WebGPU normal-matrix hoist DONE 2026-09-09. WebGPU `metalRoughnessMap` sampling DONE 2026-09-09. WebGL `emissiveMap` (unit 3) DONE 2026-09-09 (still open: area / clustered, cascades, PBR rest, tone-map operator, light layers, WebGPU `normalMap` / `occlusionMap` and emissive; WebGL normal/AO DONE 2026-09-11).
+- Lighting follow-ups (MVP tier shipped 2026-08-04 — see Done): ~~point/spot multi-light~~ **DONE 2026-08-09** (R-17, 8 punctual); ~~hemisphere~~ **DONE 2026-09-10** (`HemisphereLight`, first-match, +Y sky); still area + clustered path (multi-directional DONE 2026-11-04), shadows (§69 — directional tier shipped; cascades, point/spot maps and the atlas DONE 2026-11-04; transparent masks partially DONE 2026-12-03 (#1387a: WebGL2 metallic-roughness cutout casters via the item's `shadowCutout` snapshot + r187's fixed-0.5 `alphaToCoverage` approximation; #1387b brought the same mask to the WebGPU caster pass the same day; sprite/skinned casters and the lit family remain) and contact shadows remain), §59 PBR rest, §60a tone-mapping operator + IBL (sRGB encode + color grade shipped), light layers. CSS light colors + WebGL/WebGPU normal-matrix hoist DONE 2026-09-09. WebGPU `metalRoughnessMap` sampling DONE 2026-09-09. WebGL `emissiveMap` (unit 3) DONE 2026-09-09 (still open: area / clustered, cascades, PBR rest, tone-map operator, light layers, WebGPU `normalMap` / `occlusionMap` and emissive; WebGL normal/AO DONE 2026-09-11).
 - First publish (§94 0.1): Changesets release workflow + the @danielsimonjr/fourjs publish-name mapping — owner step
 - Follow-ups the R-1 plan explicitly defers
 - PH-11c — character/dynamics push interaction — DONE 2026-09-06 (`pushMass` / reduced-mass impulse / wake).
@@ -1770,8 +1770,9 @@ Daniel delegated all four. Ordered by value-over-risk, not by how annoying each 
       ~~transparent masks~~ **partially DONE 2026-12-03 (#1387a: WebGL2
       metallic-roughness cutout casters write coverage through the render
       item's `shadowCutout` snapshot, with r187's fixed-0.5
-      `alphaToCoverage` approximation; sprite casters, skinned casters, the
-      lit family and WebGPU [#1387b] remain)** and contact shadows remain),
+      `alphaToCoverage` approximation; #1387b brought the same snapshot to
+      the WebGPU caster pass the same day; sprite casters, skinned casters
+      and the lit family remain)** and contact shadows remain),
       §59 StandardMaterial/PBR rest (`normalMap` / `occlusionMap` WebGL DONE 2026-09-11, WebGPU DONE 2026-11-04;
       IBL / PhysicalMaterial extensions absent), §60a tone-mapping operator
       (sRGB encode + `ColorGradeEffect` shipped; operator waits on float

@@ -3,6 +3,7 @@ import { planeGeometry } from "@fourjs/geometry";
 import { ShadowMaterial, StandardMaterial } from "@fourjs/materials";
 import { Mesh, RenderTarget, Texture } from "@fourjs/render";
 import { WebglRenderer, registerShadowPipeline } from "@fourjs/render-webgl";
+import { WebgpuRenderer } from "@fourjs/render-webgpu";
 import {
   DirectionalLight,
   OrthographicCamera,
@@ -24,6 +25,17 @@ import {
 // half-width plane off-axis to the left, and the readback samples row 8
 // (the vertical middle, so either readback row convention agrees) at column
 // 3 inside the silhouette and column 12 outside it. Bias stays 0 on both.
+//
+// `gpu` selects fourJS's backend: the WebGPU project passes true and draws
+// the native side through `WebgpuRenderer`. The r187 side stays the
+// `WebGLRenderer` on both projects on purpose: the rule under test is
+// `WebGLShadowMap.getDepthMaterial`'s — `alphaTest` copied (fixed 0.5 under
+// `alphaToCoverage`), `map` shared, opacity never copied. r187's node
+// renderer shadows through a different path (`Renderer.renderObject`'s
+// overrideMaterial block copies only `_alphaTest` and `alphaMap`, never
+// `map`, and applies no `alphaToCoverage` approximation), so pointing the
+// WebGPU project's reference at `WebGPURenderer` would compare fourJS against
+// a different r187 rule, not the one the packet cites.
 const SAMPLE_XS = [3, 12];
 const SAMPLE_ROW = 8;
 const SIZE = 16;
@@ -47,11 +59,11 @@ const read = (bytes) =>
     ),
   );
 
-window.shadowCutoutProbe = async () => {
-  registerShadowPipeline();
-  const renderer = new WebglRenderer();
-  await renderer.initialize({ canvas: document.createElement("canvas") });
-  renderer.resize(SIZE, SIZE);
+window.shadowCutoutProbe = async (gpu = false) => {
+  if (!gpu) registerShadowPipeline();
+  const native = gpu ? new WebgpuRenderer() : new WebglRenderer();
+  await native.initialize({ canvas: document.createElement("canvas") });
+  native.resize(SIZE, SIZE);
   const ref = new T.WebGLRenderer({ antialias: false });
   ref.shadowMap.enabled = true;
   ref.shadowMap.type = T.BasicShadowMap;
@@ -162,7 +174,7 @@ window.shadowCutoutProbe = async () => {
       rcaster.material.needsUpdate = true;
 
       resolveWorldTransforms(scene);
-      renderer.render(
+      native.render(
         scene,
         [
           {
@@ -173,7 +185,7 @@ window.shadowCutoutProbe = async () => {
         undefined,
         target,
       );
-      const native = read(new Uint8Array(await renderer.readPixels(target)));
+      const actual = read(new Uint8Array(await native.readPixels(target)));
       ref.setRenderTarget(rt);
       ref.setClearColor(new T.Color(0.25, 0.5, 1), 1);
       ref.render(refScene, rc);
@@ -182,7 +194,7 @@ window.shadowCutoutProbe = async () => {
       const reference = read(pixels);
       rows.push({
         ...row,
-        actual: native,
+        actual,
         reference,
         expected: expectedShadowCutout(row),
       });
@@ -201,7 +213,7 @@ window.shadowCutoutProbe = async () => {
     geometry.dispose();
     target.dispose();
     ref.dispose();
-    renderer.dispose();
+    native.dispose();
   }
   return rows;
 };

@@ -2541,6 +2541,7 @@ class TestStandardMaterial {
   unlit?: boolean;
   vertexColors?: boolean;
   alphaCutoff?: number | null;
+  alphaToCoverage?: boolean;
   readonly kind: string = "standard";
 
   readonly baseColor: [number, number, number, number];
@@ -3487,6 +3488,9 @@ describe("WebgpuRenderer shadows (§69, WP-R1.7)", () => {
         return harness.gpu.countOf("pass.draw");
       };
       expect(drawn()).toBe(1);
+      // The caster pass no longer drops the draw wholesale (#1387b), but the
+      // picking pass keeps its own surface-alpha rejection: a draw whose
+      // surface alpha sits under its cutoff picks nothing.
       material.alphaCutoff = 0.7;
       expect(drawn()).toBe(0);
       harness.renderer.render(root, [view]);
@@ -3521,6 +3525,63 @@ describe("WebgpuRenderer shadows (§69, WP-R1.7)", () => {
       service.dispose();
       clearRegisteredPickingPipeline();
     }
+  });
+
+  it("cuts an alphaToCoverage caster at r187's fixed 0.5 depth test (#1387b)", () => {
+    const { root, receiver } = shadowedScene();
+    // Isolate the block math: nothing but the caster under test may occupy a
+    // shadow-pass uniform block.
+    root.castShadow = false;
+    receiver.castShadow = false;
+    const material = new TestStandardMaterial([1, 1, 1, 1]);
+    material.alphaToCoverage = true;
+    material.map = new TestTexture();
+    root.add(
+      new Renderable(texturedTriangle().asGeometry, material.asMaterial),
+    );
+    const view = createView();
+    harness.renderer.resize(16, 16);
+    // The caster is the frame's first uniform block (the shadow pass records
+    // first), so its mask rides DRAW_NORMAL_OFFSET of block 0: the base
+    // factor, then the depth test.
+    const mask = () => {
+      harness.renderer.render(root, [view]);
+      const data = drawUniformUpload(harness.gpu);
+      return [
+        data[DRAW_NORMAL_OFFSET / 4],
+        data[DRAW_NORMAL_OFFSET / 4 + 1],
+      ] as const;
+    };
+    // The depth-pass test is the fixed 0.5 `alphaToCoverage` approximation —
+    // r187's `WebGLShadowMap` writes it onto the depth material in place of
+    // `material.alphaTest` — and the base factor stays 1, the cloned
+    // `MeshDepthMaterial`'s own opacity.
+    expect(mask()).toEqual([1, 0.5]);
+    expect(moduleLabels(harness.gpu)).toContain("fourJS:shadow|map");
+    // The approximation overrides an explicit cutoff, exactly as r187
+    // replaces `material.alphaTest` when the approximation applies.
+    material.alphaCutoff = 0.3;
+    expect(mask()).toEqual([1, 0.5]);
+    // Without the approximation the plain `alphaTest` copy is the test.
+    material.alphaToCoverage = false;
+    const [base, test] = mask();
+    expect(base).toBe(1);
+    expect(test).toBeCloseTo(0.3, 6);
+    // No test at all: the caster draws through the plain depth module and the
+    // mask uniform is not rewritten that frame.
+    material.alphaCutoff = null;
+    harness.renderer.render(root, [view]);
+    expect(moduleLabels(harness.gpu)).toContain("fourJS:shadow");
+    // A test above 1 discards every fragment's alpha, so the caster is
+    // dropped whole — the same visible map as r187's all-discard depth pass.
+    material.alphaCutoff = 1.5;
+    harness.gpu.reset();
+    harness.renderer.render(root, [view]);
+    const skipped = harness.gpu.countOf("pass.draw");
+    material.alphaCutoff = 0.3;
+    harness.gpu.reset();
+    harness.renderer.render(root, [view]);
+    expect(skipped).toBe(harness.gpu.countOf("pass.draw") - 1);
   });
 
   it("keeps a shadowless lit frame free of every shadow spelling", () => {
