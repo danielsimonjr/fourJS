@@ -5,12 +5,14 @@ This guide is for implementing one open packet in
 merged pull request the packet names. Read the r187 file the packet cites under
 `node_modules/three` after `bun install`. The pinned package is `three@0.187.0`.
 
-On `main` at `60f69970c` the machine-readable score is **742 of 819**
-(`docs/parity-score.json`: 526 inventory + 216 outside). Read the JSON on the
-commit you branched from. Do not copy 687 or 742 if `main` has moved.
-Open PR #1433 still holds `ToonOutlinePassNode` and `toonOutlinePass`. Do not
-assume those two names. `PassNode`, `pass`, `passTexture`, and `depthPass`
-are already in this 742.
+On `main` at `caf56447f` the machine-readable score is **807 of 819**
+(`docs/parity-score.json`: 526 inventory + 281 outside). Read the JSON on the
+commit you branched from. Do not copy 687, 742, 768, or 807 if `main` has
+moved. `ToonOutlinePassNode`, `toonOutlinePass`, `PassNode`, `pass`,
+`passTexture`, and `depthPass` are already in that 807. The twelve names still
+absent are `Fn`, `frontFacing`, `glsl`, `glslFn`, `renderOutput`,
+`screenCoordinate`, `screenSize`, `screenUV`, `time`, `viewport`, `wgsl`, and
+`wgslFn`. Credit them only from the remainder packet in the plan.
 
 `node tools/check-parity-score.mjs` compares that JSON to the first lower-bound
 sentence in `docs/R187-TSL-ENTRYPOINT.md` and in `docs/R187-PARITY-STATUS.md`.
@@ -376,6 +378,38 @@ Check all of these before you push.
   backticked identifier as a name. In `docs/R187-TSL-ENTRYPOINT.md` and
   `docs/R187-PARITY-STATUS.md`, keep formula text out of backticks. Backtick
   only the export name being credited.
+- **Storage and buffer layouts.** A `vec3` storage element uses a 16-byte
+  stride, and 8-bit and 16-bit integer attributes widen to 32-bit, matching
+  r187 `WebGPUAttributeUtils`. `clone()` must return the same subclass, not a
+  plain attribute.
+- **Compute count guard.** A compute shader returns before writing when
+  `instanceIndex >= count`, the same guard r187 uses, so padding lanes do not
+  write.
+- **Memory and byte accounting.** Match r187's rounding. Mip estimates use
+  `Math.round(size * 1.333)`. Split colour bytes from depth bytes. Refuse a
+  product that is past `Number.MAX_SAFE_INTEGER` instead of reporting a
+  rounded unsafe integer.
+- **Cube faces.** r187 WebGL and r187 WebGPU use different face orientations.
+  Use the mapping for the backend under test. Assert orientation inside the
+  face, not only which face was selected.
+- **Observers and caches.** A texture observer or cache key includes the
+  texture version and the texture transform. Object identity is not enough.
+- **Constant bounds.** A TSL helper that requires a constant bound, `range`
+  included, throws when an argument is a uniform or any other non-constant.
+  Do not bake the uniform's current value and call that a constant.
+- **Out-parameter write-back.** A write to an `out` or `inout` parameter
+  follows `?:`, `&&`, and `||` selection masks. A store on the untaken side
+  must not land.
+- **Upstream defects.** Confirm an r187 defect against the pinned
+  `three@0.187.0` sources and record it as a divergence. Do not copy the
+  defect into fourJS to make a pixel match.
+- **"Part of" and auto-close.** GitHub closes an issue when the merged PR body
+  contains `Closes`, `Fixes`, or `Resolves` next to the issue number. A
+  sub-packet that is not the last one writes `Part of #N` on its own line and
+  does not write those three words anywhere in the body, including in a
+  sentence that says the PR does not close the issue. The plan's last
+  sub-packet is the only one that writes `Closes #N`, and only after the other
+  parts are already on `main`.
 
 ## Definition of done
 
@@ -393,6 +427,20 @@ A packet is done when all of the following are true:
   split and a later PR will close the issue.
 - The PR says the new N of 819 and the addition (`526 + outside = N`).
 - CI has finished. You polled it. You did not stop on a yellow pending state.
+
+## Sprint definition of done
+
+The r187 TSL parity sprint is done when all three are true:
+
+- `docs/parity-score.json` reports **819 of 819**, or every name still absent
+  is named in both ledgers as honestly unverifiable and has an open tracking
+  issue. Do not credit a name to reach 819.
+- Every wave 4 issue in [THREEJS-PARITY-PLAN.md](THREEJS-PARITY-PLAN.md) is
+  closed: #1383, #1384, #1386, #1387, #1388, #1402, #1403, #1404, #1405, #1406,
+  #1407, #1408, #1409, #1410, #1411, #1412, #1413, #1428, #1454, and #1457.
+- The checklist on
+  [#1373](https://github.com/danielsimonjr/fourJS/issues/1373) is complete.
+  #1414 and #1415 stay open; they are outside this sprint.
 
 ## PR checklist
 
