@@ -575,11 +575,20 @@ The fixture scan follows named imports, static namespace properties and directly
 ## Named comparisons through #1398d
 
 The `PMREMGenerator` binding below was uncredited on the `three/tsl` route. It
-does not overlap the 252 outside names credited on `main` through #1397a, so
-outside-inventory credit is **253** and the documented lower bound is **779 of
-819** (526 inventory + 253 outside). The ledger credits this spelling only:
+does not overlap the 267 outside names credited on `main` through #1380b shadow
+nodes, so it raises outside-inventory credit from **267** to **268** and the
+documented lower bound to **794 of 819** (526 inventory + 268 outside). The
+ledger credits this spelling only:
 `three` exports a different class from a different file, and the fixture asserts
 the two functions are not the same object before it compares anything.
+
+Three deliberate input guards on fourJS's counterpart are stated rather than
+credited as r187 parity. After dispose, fromScene throws on a reused generator
+where r187 does not guard reuse. Clipping pairs must satisfy 0 < near < far and
+non-finite near or far reject before capture, where r187 may draw with invalid
+pairs. Non-finite or negative sigma rejects before filtering, where r187 does not
+validate sigma. The package test asserts these rejections; they are not counted
+as matched behavior.
 
 fourJS's native counterpart is `PmremGenerator` in
 `packages/render/src/shader-pmrem-tsl.ts`, with `createPmremCube` as its
