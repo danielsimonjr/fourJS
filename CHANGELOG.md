@@ -22,6 +22,27 @@ specification; until then, entries are grouped by date under **Unreleased**.
   `three@0.187.0` by a host-only package test; the ledger rises to **773 of
   819** (526 inventory + 247 outside).
 
+### 2026-12-03 — TSL compute classes (#1397a)
+
+- Added `@fourjs/render-webgpu` `ShaderAtomicFunctionNode`, `ShaderBarrierNode`
+  and `ShaderWorkgroupInfoNode` (`shader-compute-class.ts`), the WGSL statement
+  emitters that stand in for r187's `nodes/gpgpu` class declarations on a
+  compute tier that takes trusted WGSL rather than a node graph. `atomicAdd`,
+  the barrier statements and the `var<workgroup>` declaration come out of the
+  emitters' own text, so a wrong spelling fails to compile instead of silently
+  reading zeros.
+- Credited `AtomicFunctionNode`, `BarrierNode` and `WorkgroupInfoNode` from a
+  three-way WebGPU comparison — fourJS emitter, r187 class through
+  `new ComputeNode(...)`, and an independent CPU word list — over unsigned
+  storage words at two operands. WebGL 2's rejection is asserted per class,
+  because r187's fallback throws for one class, emits non-compiling GLSL for
+  another and comments out the third; fourJS declares no `compute` member at
+  all. After merging `origin/main` `#1451` (#1398a, 775 of 819), the ledger is
+  **778 of 819** (526 inventory + 252 outside).
+- PR #1453 review: the emitters now refuse every WGSL §16.1/§16.2 keyword and
+  reserved word, `u32`/`i32` literals outside range, and atomic calls on `f32`
+  pointers; the package test pins r187 `BarrierNode` GLSL comment emission.
+
 ### 2026-12-03 — TSL QuadMesh and CubeRenderTarget parity (#1398a)
 
 - Added `@fourjs/render` `QuadMesh` and `CubeRenderTarget`

@@ -4,8 +4,8 @@
   "threeRevision": "0.187.0",
   "totalPublicBindings": 819,
   "inventoryCredit": 526,
-  "outsideBehavioralCredit": 249,
-  "creditedLowerBound": 775,
+  "outsideBehavioralCredit": 252,
+  "creditedLowerBound": 778,
   "ledgerSources": [
     "docs/R187-PARITY-STATUS.md",
     "docs/R187-TSL-ENTRYPOINT.md"
@@ -123,6 +123,10 @@
       "evidence": "docs/R187-TSL-COMPUTE.md",
       "source": "inventory"
     },
+    "AtomicFunctionNode": {
+      "evidence": "tests/browser/fixtures/shader-compute-class-page.mjs",
+      "source": "outside"
+    },
     "atomicLoad": {
       "evidence": "docs/R187-TSL-COMPUTE.md",
       "source": "inventory"
@@ -182,6 +186,10 @@
     "backgroundRotation": {
       "evidence": "docs/R187-TSL-ACCESSORS.md",
       "source": "inventory"
+    },
+    "BarrierNode": {
+      "evidence": "tests/browser/fixtures/shader-compute-class-page.mjs",
+      "source": "outside"
     },
     "BasicPointShadowFilter": {
       "evidence": "tests/browser/fixtures/shader-shadow-basic-page.mjs",
@@ -3098,6 +3106,10 @@
     "workgroupId": {
       "evidence": "docs/R187-TSL-COMPUTE.md",
       "source": "inventory"
+    },
+    "WorkgroupInfoNode": {
+      "evidence": "tests/browser/fixtures/shader-compute-class-page.mjs",
+      "source": "outside"
     },
     "workingLuminanceCoefficients": {
       "evidence": "docs/guides/shader-display-colors.md",
