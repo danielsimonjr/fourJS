@@ -8,6 +8,23 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-03 — Shader source compatibility decision (RFC 0012, #1405)
+
+- Accepted RFC 0012 (`docs/rfcs/0012-shader-source-compatibility.md`): arbitrary
+  Three GLSL program compatibility, shader-chunk compatibility and dynamic node
+  expressions are recorded non-goals; the r187 `glsl`, `glslFn`, `wgsl` and
+  `wgslFn` wrappers are documented-unverifiable and carry no parity credit
+  (ledger delta 0).
+- `@fourjs/materials` now refuses raw r187 shader source at the §96 boundary
+  with `FourError` code `UNTRUSTED_INPUT_REJECTED` and a stable `reason` in
+  `error.context` (`shader-chunk-include`, `glsl-program-source`,
+  `wgsl-program-source`, `dynamic-node-expression`) before the closed subset
+  compiler parses anything; malformed in-subset snippets stay authoring
+  `RangeError`s. Boundary checks live in
+  `packages/materials/tests/shader-source-boundary.test.mjs`.
+- `docs/R187-MATERIALS.md` and `docs/COMPATIBILITY.md` moved the three open
+  rows to the recorded decision.
+
 ### 2026-12-03 — Wave 4 plan review (PR #1463)
 
 - Remainder packets no longer credit `renderOutput` while #1428's DPR-2 defect

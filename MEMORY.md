@@ -10,6 +10,17 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-03 — RFC 0012 accepted (#1405): arbitrary Three GLSL program
+  compatibility, shader-chunk compatibility and dynamic node expressions are
+  recorded non-goals; `glsl`/`glslFn`/`wgsl`/`wgslFn` are
+  documented-unverifiable with no parity credit. `packages/materials/src/shader-code-nodes.ts`
+  refuses raw source strings with `FourError` `UNTRUSTED_INPUT_REJECTED` and a
+  stable `context.reason` (`shader-chunk-include`, `glsl-program-source`,
+  `wgsl-program-source`, `dynamic-node-expression`) before the subset compiler
+  runs; comment text is stripped before marker detection and in-subset syntax
+  errors stay `RangeError`s. Boundary checks:
+  `packages/materials/tests/shader-source-boundary.test.mjs`.
+
 - 2026-12-03 — Wave 4 plan review of PR #1463: the twelve `three/tsl` names
   missing from `docs/parity-score.json` at `caf56447f` (807/819) are `Fn`,
   `frontFacing`, `glsl`, `glslFn`, `renderOutput`, `screenCoordinate`,
