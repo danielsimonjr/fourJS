@@ -484,7 +484,6 @@ recorded rejection, not a pixel comparison.
 | ------------------------------ | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | #1397a TSL compute classes (3) | `AtomicFunctionNode`, `BarrierNode`, `WorkgroupInfoNode` | [Compute-class fixture](../tests/browser/fixtures/shader-compute-class-page.mjs) · [CPU oracle](../tests/browser/fixtures/shader-compute-class-expected.mjs) · [Package checks](../packages/render-webgpu/tests/shader-compute-class.test.ts) |
 
-
 ## Reproduce
 
 After `bun install --frozen-lockfile`, run the audit from the repository. The default table uses the committed test tree at `HEAD`. The JSON lists every exported name, its declaring file, ledger membership, overlapping routes and identifiable test files. Supply any locally available commit, tag or branch to `--ref` to inspect that revision’s fixtures.
