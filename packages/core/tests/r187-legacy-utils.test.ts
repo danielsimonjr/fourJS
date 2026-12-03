@@ -570,6 +570,15 @@ describe("r187 legacy utility audit", () => {
   });
 
   it("carries all eight ColorManagement members over and agrees on the colour spaces", () => {
+    /**
+     * `@types/three@0.187.0` predates r187's `getToneMappingMode`; the member
+     * exists at runtime, so it is read through a structural widening rather
+     * than an `any` escape.
+     */
+    const threeWithToneMapping =
+      ThreeColorManagement as typeof ThreeColorManagement & {
+        getToneMappingMode(colorSpace: string): "standard" | "extended";
+      };
     const four = new ColorManagement();
     for (const member of [
       "convert",
@@ -604,7 +613,7 @@ describe("r187 legacy utility audit", () => {
         `getLuminanceCoefficients(${threeSpace})`,
       ).toEqual([...four.getLuminanceCoefficients(fourSpace)]);
       expect(
-        ThreeColorManagement.getToneMappingMode(threeSpace),
+        threeWithToneMapping.getToneMappingMode(threeSpace),
         `getToneMappingMode(${threeSpace})`,
       ).toBe(four.getToneMappingMode(fourSpace));
     }
