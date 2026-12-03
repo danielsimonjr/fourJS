@@ -125,9 +125,7 @@ export function registerMaterialxPhysicalSampledTest(): void {
       for (let index = 0; index < expected.length; index++) {
         const texel = Math.floor(index / 4);
         const metal =
-          row.kind === "lit"
-            ? expectedSample(row.document, texel)[1]
-            : 0;
+          row.kind === "lit" ? expectedSample(row.document, texel)[1] : 0;
         const cpuUnits = row.kind === "lit" && metal > 0 ? 2 : 4;
         const tolerance = halfUnit(expected[index] || 1) * cpuUnits;
         expect(

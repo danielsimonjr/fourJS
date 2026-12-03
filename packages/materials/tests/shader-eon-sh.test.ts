@@ -592,7 +592,6 @@ it("orders DFGLUT.x as scale and fab.y as bias like r187 EnvironmentBRDF", () =>
   );
   expect(swizzles).toContain("x");
   expect(swizzles).toContain("y");
-
 });
 
 /** Decodes one binary16 word, for the DFG texel above. */
