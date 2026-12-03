@@ -48,6 +48,12 @@ specification; until then, entries are grouped by date under **Unreleased**.
 - PR #1470 review: tighten metal-bearing lit CPU tolerance to two binary16 units,
   pin DFG `fab.x`/`fab.y` lane order via r187 `EnvironmentBRDF`, and correct
   dielectric-oracle prose (`litColor(roughness, 0, halves)`).
+- PR #1470 closer: the EnvironmentBRDF host check walks the production graph so
+  a scale/bias lane swap fails (`specularColor` must multiply `fab.x`);
+  `GGX_DFG_LUT_HALVES` is typed as `ArrayLike<number>` instead of `as unknown`;
+  a one-texel DFG shift is ~2.75 binary16 units on the metal `base` row and
+  ~0.006 on dielectric, so the four-unit dielectric window cannot hide a
+  comparable DFG defect.
 
 ### 2026-12-03 — Shader source compatibility decision (RFC 0012, #1405)
 

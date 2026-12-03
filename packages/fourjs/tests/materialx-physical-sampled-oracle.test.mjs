@@ -68,8 +68,11 @@ function worstUnits(document, halves) {
 /**
  * The dielectric row cannot carry DFG coverage: with metalness 0 the blended
  * Fresnel is the 0.04 dielectric reflectance, so the energy-compensation term
- * `1 + blended (1/Ess − 1)` barely moves the shaded colour. The metal-bearing
- * documents below are where a wrong DFG lookup is caught.
+ * `1 + blended (1/Ess − 1)` barely moves the shaded colour. A one-texel DFG
+ * shift is ~0.006 binary16 units there versus ~2.75 on `base` (and ~6.7 on
+ * `factorSwap`), so the four-unit dielectric CPU window cannot hide a
+ * metal-comparable DFG defect. The metal-bearing documents below are where a
+ * wrong DFG lookup is caught.
  */
 const DFG_SENSITIVE_DOCUMENTS = ["base", "factorSwap"];
 
@@ -148,9 +151,22 @@ it("locks the fixture's sampled operating points", () => {
 it("records that the dielectric lit row alone is inside the CPU window under a wrong DFG lookup", () => {
   const shifted = worstUnits("dielectric", shiftedU);
   const transposedDelta = worstUnits("dielectric", transposed);
+  const metalShift = Math.min(
+    ...DFG_SENSITIVE_DOCUMENTS.map((document) =>
+      worstUnits(document, shiftedU),
+    ),
+  );
   expect(
     shifted,
-    "the dielectric row's DFG insensitivity is a documented coverage limit, not a passing state to build on",
-  ).toBeLessThan(4);
-  expect(transposedDelta).toBeLessThan(4);
+    "a one-texel DFG shift on the dielectric row is a fraction of one binary16 unit (metal rows move past two)",
+  ).toBeLessThan(0.05);
+  expect(
+    transposedDelta,
+    "even a transposed DFG table stays under one binary16 unit on the dielectric row",
+  ).toBeLessThan(1);
+  expect(
+    metalShift,
+    "a one-texel DFG shift on a metal-bearing document is a comparable (>2 unit) move the dielectric row never makes",
+  ).toBeGreaterThan(2);
+  expect(shifted).toBeLessThan(metalShift);
 });
