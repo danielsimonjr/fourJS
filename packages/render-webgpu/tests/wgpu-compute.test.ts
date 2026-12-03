@@ -327,6 +327,69 @@ describe("storage attribute GPU packing (r187 parity)", () => {
     buffer.dispose();
   });
 
+  it("does not re-encode when packed and GPU byte lengths coincide", () => {
+    const gpu = createRecordingGpu();
+    const device = gpu.device as GpuDevice;
+    const attribute = new StorageBufferAttribute(2, 2);
+    attribute.array.set([1, 2, 3, 4]);
+    const buffer = createComputeBuffer(device, { attribute });
+    expect(buffer.byteLength).toBe(attribute.array.byteLength);
+    expect(
+      storageAttributeGpuByteLength({
+        array: attribute.array,
+        itemSize: 2,
+        count: 2,
+      }),
+    ).toBe(attribute.array.byteLength);
+    gpu.reset();
+    writeComputeBuffer(device, buffer, attribute.array);
+    // The recording double stores typed-array contents as a plain array; the
+    // packed vec2 write is already the GPU layout, so it must stay four words
+    // with no padding lane inserted.
+    expect(gpu.callsOf("queue.writeBuffer")[0]?.args[2]).toEqual([1, 2, 3, 4]);
+    buffer.dispose();
+  });
+
+  it("writes an already-padded vec3 upload without packing it as packed CPU words", () => {
+    const gpu = createRecordingGpu();
+    const device = gpu.device as GpuDevice;
+    const attribute = new StorageBufferAttribute(2, 3);
+    const buffer = createComputeBuffer(device, { attribute });
+    const padded = new Float32Array([1, 2, 3, 0, 4, 5, 6, 0]);
+    expect(padded.byteLength).toBe(buffer.byteLength);
+    expect(padded.byteLength).not.toBe(attribute.array.byteLength);
+    gpu.reset();
+    writeComputeBuffer(device, buffer, padded);
+    expect(gpu.callsOf("queue.writeBuffer")[0]?.args[2]).toEqual([
+      1, 2, 3, 0, 4, 5, 6, 0,
+    ]);
+    buffer.dispose();
+  });
+
+  it("still widens packed uint8 and uint16 edits when GPU words are longer", () => {
+    const gpu = createRecordingGpu();
+    const device = gpu.device as GpuDevice;
+    const u8 = new StorageBufferAttribute(4, 1, Uint8Array);
+    u8.array.set([7, 9, 11, 13]);
+    const u8Buffer = createComputeBuffer(device, { attribute: u8 });
+    expect(u8Buffer.byteLength).toBe(16);
+    expect(u8.array.byteLength).toBe(4);
+    gpu.reset();
+    writeComputeBuffer(device, u8Buffer, u8.array);
+    expect(gpu.callsOf("queue.writeBuffer")[0]?.args[2]).toEqual([7, 9, 11, 13]);
+    u8Buffer.dispose();
+
+    const u16 = new StorageBufferAttribute(2, 1, Uint16Array);
+    u16.array.set([0xffff, 4]);
+    const u16Buffer = createComputeBuffer(device, { attribute: u16 });
+    expect(u16Buffer.byteLength).toBe(8);
+    expect(u16.array.byteLength).toBe(4);
+    gpu.reset();
+    writeComputeBuffer(device, u16Buffer, u16.array);
+    expect(gpu.callsOf("queue.writeBuffer")[0]?.args[2]).toEqual([0xffff, 4]);
+    u16Buffer.dispose();
+  });
+
   it("unpads vec3 storage readback when the buffer came from an attribute", async () => {
     const gpu = createRecordingGpu();
     const device = gpu.device as GpuDevice;

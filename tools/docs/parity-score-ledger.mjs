@@ -150,6 +150,7 @@ export function parseOutsideCreditsFromDocs() {
     "## Named comparisons through #1380b shadow nodes",
     "## Named comparisons through #1398d",
     "## Named comparisons through #1399",
+    "## Named comparisons through #1399 pmrem texture",
     "## Named comparisons through #1398b",
   ];
   for (const heading of comparisonSections) {

@@ -8,6 +8,23 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-03 — TSL PMREM texture node (#1399 part two)
+
+- Added `@fourjs/materials` `shaderPmremTexture` and `shaderPmremLevel`
+  (`shader-pmrem.ts`), the lookup half of r187's `pmremTexture`: it samples a
+  filtered cube in a stated direction at the level r187's `maxLod × r × (2 − r)`
+  mapping gives a roughness. Generation stays #1398d's `PmremGenerator`, because
+  a fourJS graph draws from an already-published cube rather than regenerating
+  one per frame.
+- Credited `PMREMNode` and `pmremTexture` against r187 on the host and, through a
+  six-rung roughness ladder on WebGL2 and WebGPU, in pixels. After merging
+  #1399 part one the documented lower bound is **805 of 819** (526 inventory +
+  279 outside).
+- Review (#1462): the rough-level gate is documented as
+  max(2×10⁻⁴, three half-float ulps), the CLEAR sentinel matches the default black
+  render-target clear, and equirectangular PMREM generation is listed as unclaimed
+  beside the cube-only lookup helper.
+
 ### 2026-12-03 — TSL material, range and reference leftovers (#1399 part one)
 
 - Added `@fourjs/materials` `NodeMaterialObserver` and
@@ -45,8 +62,8 @@ specification; until then, entries are grouped by date under **Unreleased**.
   element per instance. `WebgpuRenderer.createComputeBuffer` also accepts a
   `storage attribute`: its packed array sizes the allocation and fills it,
   mirroring r187's renderer-side upload. Both classes round-trip a float
-  buffer and an int buffer on WebGPU against r187 exactly; the ledger rises to
-  **805 of 819** (526 inventory + 279 outside).
+  buffer and an int buffer on WebGPU against r187 exactly; after merging
+  #1462 the ledger rises to **807 of 819** (526 inventory + 281 outside).
 
 ### 2026-12-03 — Inspector program counts and buffer/texture bytes (#1389)
 

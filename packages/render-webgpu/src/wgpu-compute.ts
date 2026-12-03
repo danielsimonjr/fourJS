@@ -440,8 +440,23 @@ export function writeComputeBuffer(
     );
   }
   const layout = buffer.storageLayout;
+  // Re-encode only when the packed CPU bytes are a different length from the
+  // GPU allocation (vec3 padding or 8/16-bit widening). When those lengths
+  // coincide — 32-bit scalars and vec2/vec4 — packed data already is the GPU
+  // layout, so a length-only match would also fire on an already-encoded
+  // write of the same size.
+  const gpuByteLength =
+    layout === undefined
+      ? undefined
+      : storageAttributeGpuByteLength({
+          array: data,
+          itemSize: layout.itemSize,
+          count: layout.count,
+        });
   const upload =
-    layout !== undefined && data.byteLength === layout.packedByteLength
+    layout !== undefined &&
+    gpuByteLength !== layout.packedByteLength &&
+    data.byteLength === layout.packedByteLength
       ? encodeStorageAttributeUpload(data, layout.itemSize, layout.count)
       : data;
   if (
