@@ -28,7 +28,8 @@
  * precision (`createHueSaturationEffect`) and the shader only multiplies and
  * adds, while r187's fragment source calls `sin`/`cos` **on the GPU** and also
  * bakes the literal `3.14159265` for pi where fourJS uses `Math.PI`. The GPU
- * trig error is the larger of the two — measured at up to 3.75e-4 over these
+ * trig error is the larger of the two — measured at up to 1.16e-4 over u in
+ * `(0, pi)` on the Chromium project
  * rows' arguments — so this file predicts each side with its own arithmetic
  * ({@link R187_HUE_PI} and a {@link TRIG_DEVIATION} term for r187, `Math.PI`
  * and no trig term for fourJS) and {@link hueSaturationTolerance} carries that
@@ -123,18 +124,19 @@ export const R187_HUE_PI = 3.14159265;
 
 /**
  * The largest deviation this VM's software GPUs showed from the correctly
- * rounded `sin`/`cos` over the arguments the hue rows use (`0 .. pi/2`),
- * measured rather than assumed: a 16 x 1 full-screen pass evaluating both
- * against a `rgba16float` target differed from `Math.sin`/`Math.cos` by at most
- * 1.79e-4 and 3.75e-4 on the chromium project. This is the next power of two
- * above the larger, so both engines' trig sits inside one term.
+ * rounded `sin`/`cos` over `u in (0, pi)` (which covers every hue row angle),
+ * measured rather than assumed: a 4096 x 1 full-screen GLSL pass writing
+ * `sin(u)` and `cos(u)` into a float render target differed from
+ * `Math.sin`/`Math.cos` by at most **1.16e-4** on the Chromium project
+ * (SwiftShader). {@link TRIG_DEVIATION} is `2^-13`, the next power of two
+ * above that measurement.
  *
  * fourJS does not need it: `createHueSaturationEffect` bakes its rotation
  * weights on the CPU in double precision and the shader only multiplies and
  * adds, so fourJS's own rows are exact. It is r187's fragment source that calls
  * `sin`/`cos` on the GPU, and this is that call's error.
  */
-export const TRIG_DEVIATION = 2 ** -11;
+export const TRIG_DEVIATION = 2 ** -13;
 
 /**
  * `HueSaturationShader`'s output: one RGB rotation whose weights come from

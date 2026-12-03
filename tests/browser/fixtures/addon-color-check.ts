@@ -227,8 +227,8 @@ export function registerAddonColorTest(): void {
     // one module whose two engines do not compute the same thing: fourJS bakes
     // the rotation weights on the CPU in double precision, r187 calls
     // `sin`/`cos` on the GPU and bakes the literal `3.14159265` for pi. That
-    // GPU trig error is measured ({@link TRIG_DEVIATION}, 2^-11, above the
-    // 3.75e-4 worst case seen over these rows' arguments) and
+    // GPU trig error is measured ({@link TRIG_DEVIATION}, 2^-13, above the
+    // 1.16e-4 worst case over u in (0, pi) on Chromium) and
     // {@link hueSaturationTolerance} amplifies it exactly as the shader does;
     // everything else is compared bit-for-bit.
     const hueRows = rows.filter((row) => row.module === "HueSaturationShader");

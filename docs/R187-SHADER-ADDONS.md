@@ -31,7 +31,7 @@ uv, and every channel of those four compares bit-for-bit between fourJS and r187
 `HueSaturationShader` is the exception: fourJS bakes the rotation weights on the
 CPU in double precision while r187's fragment source calls `sin`/`cos` on the GPU
 and bakes the literal `3.14159265` for pi. The GPU trig error dominates — measured
-at up to 3.75e-4 over these rows' arguments, recorded as `TRIG_DEVIATION` (2^-11)
+at up to 1.16e-4 over u in `(0, pi)` on Chromium, recorded as `TRIG_DEVIATION` (2^-13)
 — so the oracle predicts each engine with its own arithmetic and the hue row
 tolerance carries that one measured term, amplified exactly as the shader
 amplifies it.

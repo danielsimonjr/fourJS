@@ -59,8 +59,8 @@ readable; never delete the pointer itself.
   do not evaluate the same arithmetic — fourJS's `createHueSaturationEffect`
   bakes the rotation weights on the CPU in double precision, r187's fragment
   source calls `sin`/`cos` on the GPU and bakes `3.14159265` for pi. Do not
-  compare those rows bit-for-bit; measure the GPU trig error (up to 3.75e-4 over
-  `0..pi/2` here, `TRIG_DEVIATION` = 2^-11) and amplify it as the shader does
+  compare those rows bit-for-bit; measure the GPU trig error (up to 1.16e-4 over
+  u in `(0, pi)` on Chromium, `TRIG_DEVIATION` = 2^-13) and amplify it as the shader does
   (`|1-mix| + |mix|` times the input channel sum times `2/3`). The pi constant is
   the smaller effect and is not what makes the rows differ. (2) Put the row
   schedule in the oracle file and import it from the fixture page, so the
@@ -70,6 +70,8 @@ readable; never delete the pointer itself.
   rows-differ check if both branches are wrong — mutate each branch, the
   per-channel exponent order, the luminance weights and the exposure scale one
   at a time and watch the named row fail. Ledger stays **814 of 819** (delta 0).
+- 2026-12-03 — #1409c PR #1478 review: prior `TRIG_DEVIATION` = 2^-11 cited 3.75e-4,
+  which did not reproduce; tightened to 2^-13 above the measured 1.16e-4 max.
 - 2026-12-03 — #1409a film-family add-on comparisons. Four facts worth
   keeping: (1) `FilmShader` and `DigitalGlitch` cannot be predicted from `uv`
   on the CPU — r187's `rand()` is chaotic in the argument's low bits and a GPU

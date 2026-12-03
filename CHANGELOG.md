@@ -117,7 +117,7 @@ node`. `rememberThreeBatch` keeps an imported record's capacity and texture
   fragment source calls `sin`/`cos` on the GPU and bakes the literal
   `3.14159265` for pi. The oracle predicts each engine with its own arithmetic,
   and the hue row tolerance carries the measured GPU trig error
-  (`TRIG_DEVIATION`, 2^-11, above the 3.75e-4 worst case over these rows)
+  (`TRIG_DEVIATION`, 2^-13, above the 1.16e-4 worst case over u in `(0, pi)` on Chromium)
   amplified exactly as the shader amplifies it — the only tolerance above the
   half-float write unit anywhere in the packet.
 - No package behaviour changed: all **22** rows and **352** sampled channel
