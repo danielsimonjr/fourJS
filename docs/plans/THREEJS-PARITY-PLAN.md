@@ -250,51 +250,51 @@ merged. Do not stack.
 
 **Flight 4a**
 
-| Slot | Issue | Size | Depends on | Exclusive / primary files |
-| ---- | ----- | ---- | ---------- | ------------------------- |
-| A | #1383a then #1383b, #1383c, #1383d | M each | none (Wave 3 is merged) | `three-object.ts`, `three-object-optics.ts`, `three-camera-writer.ts`, `three-light-writer.ts`, `three-scene-writer.ts`. One new test file per sub-packet. |
-| B | #1384 | M | none | `tests/browser/fixtures/materialx-physical-sampled-page.mjs`. Do not edit `materialx-sampled-swatch.ts`. Ledger delta **0**. |
-| C | #1405 | S | none | `docs/rfcs/0012-shader-source-compatibility.md`. Ledger delta **0**. |
-| D | #1406a then #1406b | M each | none | `docs/R187-CONSTANTS.md`. Ledger delta **0**. |
-| E1 | remainder-a | M | none | `shader-screen-bindings-page.mjs`. Names below. Expected ledger **+6**. |
-| E2 | remainder-b | M | none | `shader-code-wrappers-page.mjs` and a host test. Expected ledger **+2 to +6**. |
-| F | #1457 | S | none | root `package.json` `lint` script and `tsconfig.base.json` paths. Ledger delta **0**. |
+| Slot | Issue                              | Size   | Depends on              | Exclusive / primary files                                                                                                                                  |
+| ---- | ---------------------------------- | ------ | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A    | #1383a then #1383b, #1383c, #1383d | M each | none (Wave 3 is merged) | `three-object.ts`, `three-object-optics.ts`, `three-camera-writer.ts`, `three-light-writer.ts`, `three-scene-writer.ts`. One new test file per sub-packet. |
+| B    | #1384                              | M      | none                    | `tests/browser/fixtures/materialx-physical-sampled-page.mjs`. Do not edit `materialx-sampled-swatch.ts`. Ledger delta **0**.                               |
+| C    | #1405                              | S      | none                    | `docs/rfcs/0012-shader-source-compatibility.md`. Ledger delta **0**.                                                                                       |
+| D    | #1406a then #1406b                 | M each | none                    | `docs/R187-CONSTANTS.md`. Ledger delta **0**.                                                                                                              |
+| E1   | remainder-a                        | M      | none                    | `shader-screen-bindings-page.mjs`. Names below. Expected ledger **+6**.                                                                                    |
+| E2   | remainder-b                        | M      | none                    | `shader-code-wrappers-page.mjs` and a host test. Expected ledger **+2 to +6**.                                                                             |
+| F    | #1457                              | S      | none                    | root `package.json` `lint` script and `tsconfig.base.json` paths. Ledger delta **0**.                                                                      |
 
 **Flight 4b** (4a need not finish except where a row says so)
 
-| Slot | Issue | Size | Depends on | Exclusive / primary files |
-| ---- | ----- | ---- | ---------- | ------------------------- |
-| A | #1386 | S | none | `packages/fourjs/src/usdz-blend-shapes.ts`. Ledger delta **0**. |
-| B | #1387a then #1387b | M each | none | shadow-map cutout. #1387b starts after #1387a is on `main`. |
-| C | #1402a then #1402b | M each | **#1383d merged** | `three-texture.ts`, `three-scene-writer.ts`. Ledger delta **0**. |
-| D | #1409a–d | M each | none | one new add-on fixture per family. Do not edit `dot-film-page.ts`. Ledger delta **0**. |
+| Slot | Issue              | Size   | Depends on        | Exclusive / primary files                                                              |
+| ---- | ------------------ | ------ | ----------------- | -------------------------------------------------------------------------------------- |
+| A    | #1386              | S      | none              | `packages/fourjs/src/usdz-blend-shapes.ts`. Ledger delta **0**.                        |
+| B    | #1387a then #1387b | M each | none              | shadow-map cutout. #1387b starts after #1387a is on `main`.                            |
+| C    | #1402a then #1402b | M each | **#1383d merged** | `three-texture.ts`, `three-scene-writer.ts`. Ledger delta **0**.                       |
+| D    | #1409a–d           | M each | none              | one new add-on fixture per family. Do not edit `dot-film-page.ts`. Ledger delta **0**. |
 
 **Flight 4c**
 
-| Slot | Issue | Size | Depends on | Exclusive / primary files |
-| ---- | ----- | ---- | ---------- | ------------------------- |
-| A | #1388 | S | none | `docs/R187-POSTPROCESSING.md` only, plus one inventory test. r187 0.187.0 has no contact-shadow module. Ledger delta **0**. |
-| B | #1403a | M | none | points and sprites. New fixture. |
-| C | #1404 | M | none | `volume-sampling-graph-page.mjs`. Do not edit `scalar-volume-page.ts`. Ledger delta **0**. |
-| D | #1408a–d | M each | **#1383d merged** | one loader or exporter family per PR. Ledger delta **0**. |
-| E | #1454 | M | **#1387b merged** | `packages/render-webgl/src/gl-shadow-atlas.ts` and the WebGPU shadow depth path. Do not run beside #1387. Ledger delta **0**. |
+| Slot | Issue    | Size   | Depends on        | Exclusive / primary files                                                                                                     |
+| ---- | -------- | ------ | ----------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| A    | #1388    | S      | none              | `docs/R187-POSTPROCESSING.md` only, plus one inventory test. r187 0.187.0 has no contact-shadow module. Ledger delta **0**.   |
+| B    | #1403a   | M      | none              | points and sprites. New fixture.                                                                                              |
+| C    | #1404    | M      | none              | `volume-sampling-graph-page.mjs`. Do not edit `scalar-volume-page.ts`. Ledger delta **0**.                                    |
+| D    | #1408a–d | M each | **#1383d merged** | one loader or exporter family per PR. Ledger delta **0**.                                                                     |
+| E    | #1454    | M      | **#1387b merged** | `packages/render-webgl/src/gl-shadow-atlas.ts` and the WebGPU shadow depth path. Do not run beside #1387. Ledger delta **0**. |
 
 **Flight 4d**
 
-| Slot | Issue | Size | Depends on | Exclusive / primary files |
-| ---- | ----- | ---- | ---------- | ------------------------- |
-| A | #1403b | M | **#1403a merged** | wide lines. Do not edit the #1403a fixture. |
-| B | #1407a, then #1407b, then #1407c | M each | none (#1405 is not required) | `.four` binary. Each branches from `main` after the previous merge. Ledger delta **0**. |
-| C | #1410a then #1410b | M each | none | `sdf-atlas.ts`, `sdf-text-material.ts`, then `opentype.ts`. Ledger delta **0**. |
-| D | #1428 | S | none | new page. Do not edit `screen-coordinate-page.ts`. Do not credit `renderOutput` (remainder-a owns it). Ledger delta **0**. |
+| Slot | Issue                            | Size   | Depends on                   | Exclusive / primary files                                                                                                  |
+| ---- | -------------------------------- | ------ | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| A    | #1403b                           | M      | **#1403a merged**            | wide lines. Do not edit the #1403a fixture.                                                                                |
+| B    | #1407a, then #1407b, then #1407c | M each | none (#1405 is not required) | `.four` binary. Each branches from `main` after the previous merge. Ledger delta **0**.                                    |
+| C    | #1410a then #1410b               | M each | none                         | `sdf-atlas.ts`, `sdf-text-material.ts`, then `opentype.ts`. Ledger delta **0**.                                            |
+| D    | #1428                            | S      | none                         | new page. Do not edit `screen-coordinate-page.ts`. Do not credit `renderOutput` (remainder-a owns it). Ledger delta **0**. |
 
 **Flight 4e** (after #1410b is on `main` for #1411 only)
 
-| Slot | Issue | Size | Depends on | Exclusive / primary files |
-| ---- | ----- | ---- | ---------- | ------------------------- |
-| A | #1411a–d | M each | **#1410b merged** | `text-layout.ts`, `shaping.ts`, `harfbuzz/`. Land in order. Not stacked. Ledger delta **0**. |
-| B | #1412a then #1412b | M each | none | physics packing, then post-process. Ledger delta **0**. |
-| C | #1413a–d | M each | none | `path.ts` and `tessellation.ts`. Land in order because they share those files. Not stacked. Ledger delta **0**. |
+| Slot | Issue              | Size   | Depends on        | Exclusive / primary files                                                                                       |
+| ---- | ------------------ | ------ | ----------------- | --------------------------------------------------------------------------------------------------------------- |
+| A    | #1411a–d           | M each | **#1410b merged** | `text-layout.ts`, `shaping.ts`, `harfbuzz/`. Land in order. Not stacked. Ledger delta **0**.                    |
+| B    | #1412a then #1412b | M each | none              | physics packing, then post-process. Ledger delta **0**.                                                         |
+| C    | #1413a–d           | M each | none              | `path.ts` and `tessellation.ts`. Land in order because they share those files. Not stacked. Ledger delta **0**. |
 
 ---
 
