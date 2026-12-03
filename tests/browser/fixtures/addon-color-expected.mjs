@@ -93,11 +93,6 @@ export function channelUnit(value) {
   return 2 ** Math.max(-24, Math.floor(Math.log2(Math.abs(value || 1))) - 10);
 }
 
-/** Texel centre of `(bx, by)` as normalized uv, bottom row first. */
-export function texelUv(bx, by, width = WIDTH, height = HEIGHT) {
-  return [(bx + 0.5) / width, (by + 0.5) / height];
-}
-
 /** Rec. 709 linear-light luminance, the weights r187's `luminance` prints. */
 export function luminance(rgb) {
   return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
@@ -207,9 +202,11 @@ export function hueSaturationTolerance({
 
 /**
  * `ColorCorrectionShader`'s output: `multiply * (rgb + add) ** power`, per
- * channel. Every row keeps `rgb + add` strictly positive and every exponent an
- * integer, so the power is not defined on a negative base and stays exact at
- * the sampled values.
+ * channel. Every exponent is a small positive integer, so the pinned GLSL
+ * compilers strength-reduce the power to exact multiplies on both engines —
+ * including for the two rows that deliberately drive a base to zero
+ * (`cc-pow-zero-base`) and negative (`cc-pow-negative-base`), where the oracle's
+ * `**` predicts the same exact integer power rather than an undefined value.
  */
 export function colorCorrectionExpected({ base, power, multiply, add }) {
   return [0, 1, 2]
@@ -268,6 +265,13 @@ export const COLOR_ROWS = [
     values: [-0.5, 0.75],
     settings: { brightness: 0.125, contrast: 0.75 },
   },
+  {
+    id: "bc-contrast-zero",
+    module: "BrightnessContrastShader",
+    uniform: "contrast",
+    values: [-0.5, 0, 0.75],
+    settings: { brightness: 0.125, contrast: 0 },
+  },
   // --- HueSaturationShader: hue, saturation ------------------------------
   {
     id: "hs-hue-zero",
@@ -291,6 +295,13 @@ export const COLOR_ROWS = [
     settings: { hue: 0.5, saturation: 0.25 },
   },
   {
+    id: "hs-hue-negative",
+    module: "HueSaturationShader",
+    uniform: "hue",
+    values: [-1, 0.25, 0.5],
+    settings: { hue: -1, saturation: 0.25 },
+  },
+  {
     id: "hs-saturation-lower",
     module: "HueSaturationShader",
     uniform: "saturation",
@@ -310,6 +321,13 @@ export const COLOR_ROWS = [
     uniform: "saturation",
     values: [-0.5, 0, 0.5],
     settings: { hue: 0.25, saturation: 0.5 },
+  },
+  {
+    id: "hs-saturation-extreme",
+    module: "HueSaturationShader",
+    uniform: "saturation",
+    values: [-0.5, 0, 1],
+    settings: { hue: 0.25, saturation: 1 },
   },
   // --- ColorCorrectionShader: powRGB, mulRGB, addRGB ---------------------
   {
@@ -413,6 +431,34 @@ export const COLOR_ROWS = [
       add: [0, 0.25, 0.125],
     },
   },
+  {
+    id: "cc-pow-zero-base",
+    module: "ColorCorrectionShader",
+    uniform: "powRGB",
+    values: [
+      [2, 2, 2],
+      [1, 2, 4],
+    ],
+    settings: {
+      power: [2, 2, 2],
+      multiply: [1, 0.5, 1],
+      add: [-0.375, 0.25, 0],
+    },
+  },
+  {
+    id: "cc-pow-negative-base",
+    module: "ColorCorrectionShader",
+    uniform: "powRGB",
+    values: [
+      [2, 2, 2],
+      [1, 2, 4],
+    ],
+    settings: {
+      power: [2, 2, 2],
+      multiply: [1, 0.5, 1],
+      add: [-0.5, 0.25, 0],
+    },
+  },
   // --- ColorifyShader: color --------------------------------------------
   {
     id: "colorify-white",
@@ -461,5 +507,19 @@ export const COLOR_ROWS = [
     uniform: "exposure",
     values: [0.5, 2],
     settings: { exposure: 2 },
+  },
+  {
+    id: "exposure-zero",
+    module: "ExposureShader",
+    uniform: "exposure",
+    values: [0, 64],
+    settings: { exposure: 0 },
+  },
+  {
+    id: "exposure-large",
+    module: "ExposureShader",
+    uniform: "exposure",
+    values: [0, 64],
+    settings: { exposure: 64 },
   },
 ];

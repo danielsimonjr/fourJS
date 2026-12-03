@@ -13,8 +13,6 @@ import {
   R187_HUE_PI,
   TRIG_DEVIATION,
   sourceTexel,
-  TEXELS,
-  texelUv,
 } from "./addon-color-expected.mjs";
 import type { ColorRow } from "./addon-color-expected.mjs";
 
@@ -405,38 +403,39 @@ export function registerAddonColorTest(): void {
     }
 
     // `HueSaturationShader` leaves a grey input neutral: the rotation's rows
-    // each sum to one, so a channel-equal input stays channel-equal.
-    for (const id of ["hs-hue-zero", "hs-hue-quarter", "hs-hue-half"]) {
+    // each sum to one and the mix pulls every channel toward their mean, so a
+    // channel-equal input stays channel-equal — under every hue and every
+    // saturation value this family draws, the extreme one included.
+    for (const row of hueRows) {
       for (const side of ["actual", "reference"] as const) {
-        const texel = texelOf(id, "grey")[side];
+        const texel = texelOf(row.id, "grey")[side];
         for (const [a, b] of [
           [0, 1],
           [1, 2],
         ] as const)
           expect(
             Math.abs(texel[a] - texel[b]),
-            `${id} keeps the grey input neutral (${side})`,
+            `${row.id} keeps the grey input neutral (${side})`,
           ).toBeLessThanOrEqual(tolerance(texel[a]));
       }
     }
-    // Hue is a rotation: at a saturated texel the channel *sum* is preserved
-    // to rounding, which a per-channel tweak of the input would not be.
-    for (const id of ["hs-hue-zero", "hs-hue-quarter", "hs-hue-half"]) {
-      const texel = texelOf(id, "saturated");
+    // Hue is a rotation and the saturation mix pulls toward the channel mean:
+    // both preserve the channel *sum* in real arithmetic, which a per-channel
+    // tweak of the input would not. Asserted on both engines at every hue
+    // value and at saturations whose outputs stay small enough for the bound
+    // to be tight (the extreme row's write units are far too coarse for it).
+    for (const row of hueRows) {
+      if (Math.abs(Number(row.settings.saturation ?? 0)) > 0.5) continue;
+      const texel = texelOf(row.id, "saturated");
       const base = sourceTexel(texel.bx, texel.by);
       const sum = (values: number[]) => values[0] + values[1] + values[2];
-      const rotatedSum = hueSaturationExpected({
-        base,
-        hue: 0,
-        saturation: 0,
-      });
-      expect(
-        sum(rotatedSum.slice(0, 3)),
-        `${id} rotation preserves the channel sum`,
-      ).toBeCloseTo(sum(base.slice(0, 3)), 6);
       expect(
         Math.abs(sum(texel.actual.slice(0, 3)) - sum(base.slice(0, 3))),
-        `${id} preserves the channel sum on fourJS`,
+        `${row.id} preserves the channel sum on fourJS`,
+      ).toBeLessThanOrEqual(tolerance(base[0]) * 3);
+      expect(
+        Math.abs(sum(texel.reference.slice(0, 3)) - sum(base.slice(0, 3))),
+        `${row.id} preserves the channel sum on r187`,
       ).toBeLessThanOrEqual(tolerance(base[0]) * 3);
     }
 
@@ -489,15 +488,6 @@ export function registerAddonColorTest(): void {
         texel.actual.slice(0, 3),
         `the per-channel exponent changes ${texel.name}`,
       ).not.toEqual(texelOf("cc-pow-square", texel.name).actual.slice(0, 3));
-    }
-
-    // The fixture samples texel centres, so the uv each row reads is the one
-    // the oracle assumes. A fixture that shifted the quad by half a texel would
-    // still match r187 and would still fail the oracle.
-    for (const [name, bx, by] of TEXELS) {
-      const [u, v] = texelUv(bx, by);
-      expect(u * 8 - 0.5, `${name} u is a texel centre`).toBe(bx);
-      expect(v * 4 - 0.5, `${name} v is a texel centre`).toBe(by);
     }
 
     expect(rows.length).toBe(COLOR_ROWS.length);

@@ -21,14 +21,6 @@ export const TEXELS: readonly (readonly [string, number, number])[];
 /** The half-float unit near `value`: 1/1024 of its leading bit. */
 export function channelUnit(value: number): number;
 
-/** Texel centre of `(bx, by)` as normalized uv, bottom row first. */
-export function texelUv(
-  bx: number,
-  by: number,
-  width?: number,
-  height?: number,
-): [number, number];
-
 /** Rec. 709 linear-light luminance, the weights r187's `luminance` prints. */
 export function luminance(rgb: readonly number[]): number;
 
