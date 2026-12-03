@@ -404,9 +404,12 @@ function evalRangeGraphNode(
       };
     case "compose":
       return {
-        value: node.parts.map(
-          (part) => evalRangeGraphNode(nodes, part, instance).value,
-        ),
+        value: node.parts.map((part) => {
+          const component = evalRangeGraphNode(nodes, part, instance).value;
+          if (typeof component !== "number")
+            throw new Error("a compose part must be scalar here");
+          return component;
+        }),
         uint: false,
       };
     case "mix": {
