@@ -237,6 +237,25 @@ export {
   isHemisphereLightSource,
   isPunctualLightSource,
 } from "./lights.js";
+export {
+  LightsNode,
+  ShaderAONode,
+  ShaderIrradianceNode,
+  ShaderLightingNode,
+  lights,
+  shaderLightingContext,
+  shaderShadowNode,
+} from "./shader-lighting.js";
+export type {
+  ShaderDirectLightInput,
+  ShaderLightingContext,
+  ShaderLightingContextValues,
+  ShaderLightingModel,
+  ShaderLightTerm,
+  ShaderMaterialLighting,
+  ShaderReflectedLight,
+  ShaderShadowNodeOptions,
+} from "./shader-lighting.js";
 export { MeshOutline } from "./mesh-outline.js";
 export type { ShadowCubeFace, ShadowFitCamera } from "./shadow-atlas.js";
 export { PlanarShadow } from "./planar-shadow.js";
@@ -733,12 +752,9 @@ export {
 } from "./shader-background.js";
 export {
   ShaderLightBindings,
+  type ShaderBoundLight,
   type ShaderLightProperty,
 } from "./shader-light.js";
-export {
-  shaderShadowNode,
-  type ShaderShadowNodeOptions,
-} from "./shader-lighting.js";
 export {
   setShaderAttributeReferences,
   resolveShaderAttributeReference,

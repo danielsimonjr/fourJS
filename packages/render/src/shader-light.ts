@@ -13,6 +13,8 @@ import { writeSpotLightProjection } from "./lights.js";
 type ShaderLight = (DirectionalLight | PointLight | SpotLight) & {
   getWorldTargetPosition?(out: Vector3): Vector3;
 };
+/** A scene light a surface graph can bind: the {@link ShaderLightBindings} constructor's light argument. */
+export type ShaderBoundLight = ShaderLight;
 const nextSlot = new WeakMap<ShaderGraphBuilder, number>();
 
 /** Live light properties available to a surface shader. Targeted lights expose their aim in world and camera space. */
@@ -21,6 +23,9 @@ export type ShaderLightProperty =
   | "viewPosition"
   | "targetPosition"
   | "targetDirection"
+  | "color"
+  | "range"
+  | "decay"
   | "shadowSlot"
   | "shadowMatrix";
 
@@ -64,7 +69,7 @@ export class ShaderLightBindings {
     nextSlot.set(builder, slot + 1);
     this.#prefix = "fourLight" + slot + "_";
   }
-  /** Read the light position, its target, its direction toward the light in camera space, or its shadow transform. */
+  /** Read the light position, its target, its direction toward the light in camera space, its emitted color, its range or decay, or its shadow transform. */
   read(member: ShaderLightProperty): ShaderExpression {
     if (
       "lightType" in this.#light &&
@@ -72,12 +77,17 @@ export class ShaderLightBindings {
       (member === "targetPosition" || member === "targetDirection")
     )
       throw new RangeError("Point lights have no target.");
+    if (
+      !("lightType" in this.#light) &&
+      (member === "range" || member === "decay")
+    )
+      throw new RangeError("Directional lights have no range or decay.");
     if (member === "shadowSlot") watchShaderShadow(this.#light);
     const name = this.#prefix + member;
     this.#names.set(name, member);
     return this.#builder.uniform(
       name,
-      member === "shadowSlot"
+      member === "shadowSlot" || member === "range" || member === "decay"
         ? "float"
         : member === "shadowMatrix"
           ? "mat4"
@@ -145,6 +155,31 @@ export class ShaderLightBindings {
             name,
             active ? (shadowSlots?.get(this.#light) ?? -1) : -1,
           );
+          continue;
+        }
+        case "color":
+          // Packed native diffuse units: the light's own color times its
+          // intensity, exactly what the light collector writes into
+          // `punctualColors` (three.js intensity over π).
+          value = this.#vector.set(
+            this.#light.color[0] * this.#light.intensity,
+            this.#light.color[1] * this.#light.intensity,
+            this.#light.color[2] * this.#light.intensity,
+          );
+          break;
+        case "range": {
+          if (!("lightType" in this.#light))
+            throw new RangeError("Directional lights have no range.");
+          item.material.setUniform(name, this.#light.range);
+          continue;
+        }
+        case "decay": {
+          // r187's `PointLightNode` decays with exponent 2 when the light
+          // leaves the exponent unset; the engine's own packing keeps the
+          // native inverse-square window instead.
+          if (!("lightType" in this.#light))
+            throw new RangeError("Directional lights have no decay.");
+          item.material.setUniform(name, this.#light.decay ?? 2);
           continue;
         }
         case "position":

@@ -13,7 +13,7 @@ of a transformed direction, so retain the fourJS transform contract.
 
 The remaining in-scope work is queued in [docs/plans/THREEJS-PARITY-PLAN.md](docs/plans/THREEJS-PARITY-PLAN.md)
 and tracked on [#1373](https://github.com/danielsimonjr/fourJS/issues/1373).
-TSL parity packets should keep `docs/parity-score.json` in sync via `node tools/check-parity-score.mjs --write` after crediting new bindings (ledger at **784 of 819** after #1380a, #1380b shadow nodes, #1380c, #1382a, #1382b, #1394a, #1394b, #1395a, #1395b, #1397a, #1398a, #1398c; CI guard #1401). [#1414](https://github.com/danielsimonjr/fourJS/issues/1414)
+TSL parity packets should keep `docs/parity-score.json` in sync via `node tools/check-parity-score.mjs --write` after crediting new bindings (ledger at **793 of 819** after #1380a, #1380b lighting contexts, #1380b shadow nodes, #1380c, #1382a, #1382b, #1394a, #1394b, #1395a, #1395b, #1397a, #1398a, #1398c; CI guard #1401). [#1414](https://github.com/danielsimonjr/fourJS/issues/1414)
 and [#1415](https://github.com/danielsimonjr/fourJS/issues/1415) stay out of the sprint.
 
 ### 2026-12-01 progress and remaining work
