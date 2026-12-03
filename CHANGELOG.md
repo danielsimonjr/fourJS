@@ -23,8 +23,11 @@ specification; until then, entries are grouped by date under **Unreleased**.
   snippet, pinning its documented upstream divergence: r187's TSL encoder lowers
   out and inout parameters to by-value Fn parameters whose writes do not reach
   the caller, and its WGSL encoder emits pointer signatures without pointer call
-  sites. No new `three/tsl` binding is credited, so the parity lower bound stays
-  **797 of 819**.
+  sites. Out-parameter write-back now carries the same ternary and short-circuit
+  masks as other side effects, and a bare `return;` in a value-returning helper
+  or `shade` entry fails with a located `SyntaxError` instead of a builder
+  `TypeError`. No new `three/tsl` binding is credited, so the parity lower bound
+  stays **797 of 819**.
 
 ### 2026-12-03 — three/tsl PMREMGenerator (#1398d)
 

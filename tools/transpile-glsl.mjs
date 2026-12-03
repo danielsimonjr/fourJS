@@ -80,6 +80,8 @@ export function transpileGlsl(source) {
   let calls = 0,
     selections = 0,
     selectionDepth = 0;
+  /** Lanes that may commit side effects while parsing the current subexpression. */
+  let effectMask;
   const samplers = new Set();
   let cursor = 0,
     start = 0,
@@ -397,17 +399,34 @@ export function transpileGlsl(source) {
   function condition(left) {
     function conjunction(first) {
       let value = comparison(first);
-      while (take("&&")) value = value.multiply(comparison(arithmetic()));
+      while (take("&&")) {
+        const saved = effectMask;
+        effectMask = saved ? saved.multiply(value) : value;
+        value = value.multiply(comparison(arithmetic()));
+        effectMask = saved;
+      }
       return value;
     }
     let value = conjunction(left);
-    while (take("||")) value = value.max(conjunction(arithmetic()));
+    while (take("||")) {
+      const saved = effectMask;
+      const inactive = value.choose(0, 1);
+      effectMask = saved ? saved.multiply(inactive) : inactive;
+      value = value.max(conjunction(arithmetic()));
+      effectMask = saved;
+    }
     return value;
   }
-  function selection(test, arms) {
+  function selection(test) {
     if (++selections > MAX_SHADER_GRAPH_NODES || ++selectionDepth > 64)
       fail("conditional expansion limit exceeded");
-    const [yes, no] = arms();
+    const saved = effectMask;
+    effectMask = saved ? saved.multiply(test) : test;
+    const yes = expression();
+    effectMask = saved ? saved.multiply(test.choose(0, 1)) : test.choose(0, 1);
+    expect(":");
+    const no = expression();
+    effectMask = saved;
     selectionDepth--;
     return test.choose(yes, no);
   }
@@ -416,11 +435,7 @@ export function transpileGlsl(source) {
     if (!comparisons.has(current)) return left;
     const test = condition(left);
     expect("?");
-    return selection(test, () => {
-      const yes = expression();
-      expect(":");
-      return [yes, expression()];
-    });
+    return selection(test);
   }
   advance();
   function staticLoopInteger(spelling, allowFloat) {
@@ -625,10 +640,24 @@ export function transpileGlsl(source) {
       assign: (name, pattern, value) => {
         const slot = slots.get(name);
         if (!slot) fail("assignment requires an initialized local: " + name);
-        if (pattern !== undefined) {
-          const before = readValue(name);
+        const before = readValue(name);
+        if (pattern !== undefined || effectMask) {
           if (before === undefined)
             fail("variable used before assignment: " + name);
+        }
+        if (effectMask) {
+          if (pattern !== undefined) {
+            try {
+              value = before.withComponents(
+                pattern,
+                effectMask.choose(value, before.swizzle(pattern)),
+              );
+            } catch (error) {
+              if (!(error instanceof RangeError)) throw error;
+              fail(error.message);
+            }
+          } else value = effectMask.choose(value, before);
+        } else if (pattern !== undefined) {
           try {
             value = before.withComponents(pattern, value);
           } catch (error) {
@@ -898,6 +927,7 @@ export function transpileGlsl(source) {
       if (take("return")) {
         const bare = take(";");
         if (!bare && voidReturn) fail("void helper cannot return a value");
+        if (bare && !voidReturn && !output) fail("return requires a value");
         const value = output
           ? names.get(outputValue)
           : bare
