@@ -375,9 +375,10 @@ to **774 of 819** (526 inventory + 248 outside); after the lighting-context
 half of #1380b lands they recount to **783 of 819** (526 + 257). Each row
 evaluates a shadow node as the receiver's fragment output on both engines: the
 r187 side builds the receiver's `MeshBasicNodeMaterial` `fragmentNode` from the
-named `shadow(light)` / `shadow(light, shadow)` / `pointShadow(light, shadow)`
-constructors, light first, with r187's own shadow pass rasterizing the casters
-into the map, and the fourJS side is the new `shaderShadowNode` mirror — the
+named `shadow` and `pointShadow` factories — the light is the first argument
+and the shadow record the second, with the light's own record by default —
+while r187's own shadow pass rasterizes the casters into the map, and the
+fourJS side is the new `shaderShadowNode` mirror — the
 bound light's shadow-visibility node with the fragment world position as the
 default lookup, mirroring r187's `shadowPositionWorld` assignment in
 `ShadowBaseNode.setupShadowPosition`. Every row is a one-row binary mask on
@@ -385,7 +386,8 @@ WebGL2 and WebGPU held to an independent CPU oracle: the planar rows evaluate
 r187's per-fragment compare against the stored texel (the blocker's
 orthographic depth under the shadow camera, the depth clear of one elsewhere),
 and the point rows evaluate r187's `getPointShadowDepthFn` reference depth —
-`far/(far-near) + bias` minus `(near*far)/((far-near)*viewZ)` — against the
+the far-over-range term plus the bias, minus the near-times-far product over
+the range times the view depth — against the
 stored cube texel the fragment's direction lands on, whose value comes from the
 texel-center ray's nearest box hit under the same depth function with the
 largest-absolute-component divide. The oracle matched r187 pixel for pixel on
@@ -394,11 +396,11 @@ directional visibility applies its own tile tap filter, whose transition band
 around a shadow edge is partial-valued and slightly displaced, so the fourJS
 equality asserts skip samples within `EDGE_MARGIN` of a CPU mask edge and the
 band itself is an explicit non-goal of these rows. The host package checks
-construct `shadow(light, shadow)` and `pointShadow(light, shadow)` through the
+construct `shadow` and `pointShadow` with both arguments through the
 named imports and pin the light-first argument order, the stored shadow record,
 the `ShadowNode` / `ShadowBaseNode` / `PointShadowNode` class relationships and
-the exported `shadowPositionWorld` property node. r187's `shadow(light,
-customShadow)` renders its map with the custom record's camera while its lookup
+the exported `shadowPositionWorld` property node. r187's `shadow` factory with
+a custom record renders its map with the custom record's camera while its lookup
 matrix still reads the light's own shadow record, so a same-geometry custom
 record cannot move a planar mask; the constructor's argument storage is
 host-asserted instead of pixel-claimed.
