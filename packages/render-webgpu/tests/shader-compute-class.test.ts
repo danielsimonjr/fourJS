@@ -216,11 +216,12 @@ it("refuses an argument order that swaps the method and the pointer", () => {
   // r187 does not validate the constructor: swapped, the node carries a node
   // object as its `method` and a plain string as its pointer. fourJS refuses
   // the swap at the boundary instead of emitting a module that cannot compile.
-  const swapped = new AtomicFunctionNode(
-    elementNode as unknown as string,
-    "atomicAdd" as unknown as typeof elementNode,
-    uint(5),
-  );
+  const WrongAtomic = AtomicFunctionNode as unknown as new (
+    method: unknown,
+    pointer: unknown,
+    value: unknown,
+  ) => InstanceType<typeof AtomicFunctionNode>;
+  const swapped = new WrongAtomic(elementNode, "atomicAdd", uint(5));
   expect(swapped.method).toBe(elementNode);
   expect(
     () =>
@@ -237,7 +238,11 @@ it("refuses the workgroupArray argument order (type, count) without the scope", 
   // takes (scope, bufferType, bufferCount). Calling the class with the
   // function's argument order must not quietly name the buffer "uint" —
   // r187 stores whatever it is handed verbatim.
-  expect(new WorkgroupInfoNode("uint", 4).scope).toBe("uint");
+  const WrongWorkgroup = WorkgroupInfoNode as unknown as new (
+    scope: string,
+    bufferCount: number,
+  ) => InstanceType<typeof WorkgroupInfoNode>;
+  expect(new WrongWorkgroup("uint", 4).scope).toBe("uint");
   expect(
     () => new ShaderWorkgroupInfoNode("uint", 4 as unknown as string),
   ).toThrow(/scope 'Workgroup'/);
