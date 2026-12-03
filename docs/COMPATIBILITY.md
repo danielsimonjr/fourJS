@@ -285,7 +285,7 @@ in `error.context` names the category:
 | ------------------------- | ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
 | `shader-chunk-include`    | A `#include` / `#version` directive — the r187 `ShaderChunk` splice route          | Author a graph; the offline transpiler inlines the constructs it supports   |
 | `glsl-program-source`     | Raw GLSL program text: a `void main` entry point or a `gl_` built-in               | The offline GLSL transpiler (`tools/transpile-glsl.mjs`) or authored graphs |
-| `wgsl-program-source`     | Raw WGSL program text: entry-point or resource attributes                          | Authored graphs; backends emit WGSL from the compiled graph at render time   |
+| `wgsl-program-source`     | Raw WGSL program text: entry-point or resource attributes                          | Authored graphs; backends emit WGSL from the compiled graph at render time  |
 | `dynamic-node-expression` | An expression snippet referencing a name r187's node grammar would have to resolve | Bind a uniform or author the operation with graph operators                 |
 
 The boundary is pinned by

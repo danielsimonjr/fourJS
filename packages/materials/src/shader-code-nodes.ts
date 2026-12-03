@@ -1018,7 +1018,11 @@ export class ShaderCodeNode {
     // carries raw program markers, so check both families until the language is
     // known to be glsl or wgsl (RFC 0012).
     const boundaryLanguage: RawSourceLanguageScope =
-      language === "wgsl" ? "wgsl" : language === "glsl" ? "glsl" : "expression";
+      language === "wgsl"
+        ? "wgsl"
+        : language === "glsl"
+          ? "glsl"
+          : "expression";
     rejectRawShaderSource(source, entry, boundaryLanguage);
     for (const include of includeList(includes))
       if (!(include instanceof ShaderCodeNode))
