@@ -715,6 +715,45 @@ it("round-trips every LOD level, its hysteresis and autoUpdate through both load
   }
 });
 
+it("matches r187 LOD.toJSON for autoUpdate true and false without rewriting child visibility", () => {
+  const levels = [
+    [new T.Mesh(triangle(), new T.MeshBasicMaterial()), 0, 0.5],
+    [new T.Mesh(quad(), new T.MeshBasicMaterial()), 12.5, 0.125],
+  ];
+  for (const autoUpdate of [true, false]) {
+    const root = new T.LOD();
+    levels.forEach(([object, distance, hysteresis]) =>
+      root.addLevel(object, distance, hysteresis),
+    );
+    root.autoUpdate = autoUpdate;
+    root.updateMatrix();
+    const json = through(root.toJSON());
+    expect(json.object.autoUpdate).toBe(autoUpdate);
+    expect(json.object.children.map((child) => child.visible)).toEqual([
+      true,
+      true,
+    ]);
+    const asset = parseThreeObject(json);
+    try {
+      expect(asset.root.autoUpdate).toBe(autoUpdate);
+      const written = writeThreeObject(asset.root);
+      expect(written.object.autoUpdate).toBe(autoUpdate);
+      expect(written.object.children.map((child) => child.visible)).toEqual([
+        true,
+        true,
+      ]);
+      const reloaded = new T.ObjectLoader().parse(through(written));
+      expect(reloaded.autoUpdate).toBe(autoUpdate);
+      expect(reloaded.children.map((child) => child.visible)).toEqual([
+        true,
+        true,
+      ]);
+    } finally {
+      asset.dispose();
+    }
+  }
+});
+
 it("keeps autoUpdate true and hysteresis zero when the r187 record is minimal", () => {
   const root = new T.LOD(),
     only = new T.Group();
@@ -964,9 +1003,6 @@ it("keeps r187's reserved spans when a geometry reserves more than it uses", () 
   const asset = parseThreeObject(json);
   try {
     const written = writeThreeObject(asset.root);
-    // Defect: the writer re-derives every span from the packed snapshot, so
-    // the reservation (16/24) collapses to the used counts (3/3) and a
-    // reloaded r187 batch can no longer grow this geometry.
     expect(written.object.geometryInfo[0]).toMatchObject({
       vertexCount: 3,
       reservedVertexCount: 16,
@@ -977,6 +1013,46 @@ it("keeps r187's reserved spans when a geometry reserves more than it uses", () 
     expect(written.object.nextIndexStart).toBe(24);
   } finally {
     asset.dispose();
+  }
+});
+
+it("rebuilds packed spans after addGeometry or deleteGeometry on an imported batch", () => {
+  // rememberThreeBatch stores the r187 layout for an untouched round trip.
+  // Editing the live fourJS batch (there is no setGeometryAt; add/delete are
+  // the native mutations) must not re-emit that snapshot.
+  const source = new T.BatchedMesh(4, 64, 96, new T.MeshBasicMaterial());
+  source.addGeometry(triangle(), 16, 24);
+  source.addInstance(0);
+  const json = through(source.toJSON());
+  const added = parseThreeObject(json);
+  try {
+    const extra = new BufferGeometry({
+      positions: new Float32Array([0, 0, 0, 2, 0, 0, 0, 2, 0]),
+      indices: new Uint16Array([0, 1, 2]),
+    });
+    added.root.addGeometry(extra);
+    extra.dispose();
+    const written = writeThreeObject(added.root);
+    expect(written.object.geometryInfo).toHaveLength(2);
+    expect(written.object.geometryInfo[0].reservedVertexCount).toBe(3);
+    expect(written.object.geometryInfo[1].vertexStart).toBe(3);
+    expect(written.object.nextVertexStart).toBe(6);
+    expect(written.object.nextIndexStart).toBe(6);
+    expect(written.object.availableGeometryIds).toEqual([]);
+  } finally {
+    added.dispose();
+  }
+  const deleted = parseThreeObject(json);
+  try {
+    deleted.root.deleteInstance(0);
+    deleted.root.deleteGeometry(0);
+    const written = writeThreeObject(deleted.root);
+    expect(written.object.geometryInfo).toEqual([]);
+    expect(written.object.nextVertexStart).toBe(0);
+    expect(written.object.nextIndexStart).toBe(0);
+    expect(written.object.availableGeometryIds).toEqual([]);
+  } finally {
+    deleted.dispose();
   }
 });
 
@@ -1004,9 +1080,6 @@ it("keeps the authored spans of the surviving geometries after a delete", () => 
   const asset = parseThreeObject(json);
   try {
     const written = writeThreeObject(asset.root);
-    // Defect: the survivor is renumbered to vertexStart 0 / indexStart 0 and
-    // nextVertexStart/nextIndexStart shrink to 4/6, so the re-exported record
-    // no longer matches the r187 record it came from.
     expect(written.object.geometryInfo[1]).toMatchObject({
       vertexStart: 3,
       indexStart: 3,
@@ -1042,9 +1115,6 @@ it("keeps r187's absent-index sentinels on an unindexed batch record", () => {
   const asset = parseThreeObject(json);
   try {
     const written = writeThreeObject(asset.root);
-    // Defect: the writer emits 0 where r187 writes the -1 sentinel, so
-    // getGeometryRangeAt on the reloaded r187 mesh reports indexCount 0
-    // instead of the authored "no index buffer" marker.
     expect(written.object.geometryInfo[0]).toMatchObject({
       indexStart: -1,
       indexCount: -1,
@@ -1075,9 +1145,6 @@ it("writes a colours texture for a native batch whose colours were authored all-
     const inst = batch.addInstance(id);
     batch.setColorAt(inst, [1, 1, 1, 1]);
     const written = writeThreeObject(batch);
-    // Defect: the exporter infers colour allocation from "some channel != 1",
-    // so an all-white authored table is dropped and the reloaded r187 mesh
-    // has no colour table at all.
     expect(written.object.colorsTexture).toBeDefined();
     const image = written.images.find(
       (i) => i.uuid === written.object.colorsTexture.image,
@@ -1117,7 +1184,6 @@ it("leaves a frozen LOD's authored level visibility untouched on round trip", ()
   const asset = parseThreeObject(json);
   try {
     const written = writeThreeObject(asset.root);
-    // Defect: the re-export forces the non-selected levels invisible.
     expect(written.object.children.map((child) => child.visible)).toEqual([
       true,
       true,

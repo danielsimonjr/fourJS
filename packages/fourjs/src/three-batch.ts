@@ -180,17 +180,39 @@ function storedGeometryInfo(d: RecordData): StoredGeometryInfo[] | undefined {
   return list(d.geometryInfo).map((entry) => {
     const info = record(entry);
     return {
-      vertexStart: integer(info.vertexStart),
-      vertexCount: integer(info.vertexCount),
-      reservedVertexCount: integer(info.reservedVertexCount),
+      vertexStart: batchSpan(info.vertexStart),
+      vertexCount: batchSpan(info.vertexCount),
+      reservedVertexCount: batchSpan(info.reservedVertexCount),
       indexStart: batchSpan(info.indexStart),
       indexCount: batchSpan(info.indexCount),
       reservedIndexCount: batchSpan(info.reservedIndexCount),
-      start: integer(info.start),
-      count: integer(info.count),
+      start: batchSpan(info.start),
+      count: batchSpan(info.count),
       active: info.active === true,
     };
   });
+}
+
+/** True when the live geometry set still matches the imported r187 layout. */
+function importedLayoutCurrent(
+  batch: BatchedMesh<Material>,
+  authored: readonly StoredGeometryInfo[],
+): boolean {
+  const live = new Set(batch.geometryIds());
+  if (authored.filter((info) => info.active).length !== live.size) return false;
+  for (const [id, info] of authored.entries()) {
+    if (info.active !== live.has(id)) return false;
+    if (!info.active) continue;
+    const shape = batch.getGeometryAt(id);
+    if (
+      !shape ||
+      shape.vertexCount !== info.vertexCount ||
+      (shape.indices?.length ?? (info.indexCount < 0 ? info.indexCount : 0)) !==
+        info.indexCount
+    )
+      return false;
+  }
+  return true;
 }
 
 /** Records the r187 capacity and data-texture UUIDs an imported batch keeps for re-export. */
@@ -354,7 +376,10 @@ export function threeBatchExport(batch: BatchedMesh<Material>): BatchExport {
     vertexStart += shape.vertexCount;
     if (indexed) indexStart += shape.indices?.length ?? 0;
   }
-  const authored = source?.geometryInfo;
+  const authored =
+    source?.geometryInfo && importedLayoutCurrent(batch, source.geometryInfo)
+      ? source.geometryInfo
+      : undefined;
   const geometryInfo = authored
       ? authored.map((info) => ({ ...info }))
       : Array.from({ length: geometryCount }, (_, id) =>
@@ -465,10 +490,19 @@ export function threeBatchExport(batch: BatchedMesh<Material>): BatchExport {
         info.active ? [] : [id],
       ),
       availableGeometryIds:
-        source?.availableGeometryIds ??
-        geometryInfo.flatMap((info, id) => (info.active ? [] : [id])),
-      nextIndexStart: source?.nextIndexStart ?? (indexed ? indexStart : -2),
-      nextVertexStart: source?.nextVertexStart ?? vertexStart,
+        authored && source?.availableGeometryIds
+          ? source.availableGeometryIds
+          : geometryInfo.flatMap((info, id) => (info.active ? [] : [id])),
+      nextIndexStart:
+        authored && source?.nextIndexStart !== undefined
+          ? source.nextIndexStart
+          : indexed
+            ? indexStart
+            : -2,
+      nextVertexStart:
+        authored && source?.nextVertexStart !== undefined
+          ? source.nextVertexStart
+          : vertexStart,
       geometryCount: geometryInfo.length,
       maxInstanceCount,
       maxVertexCount: Math.max(source?.maxVertexCount ?? 0, vertexStart),

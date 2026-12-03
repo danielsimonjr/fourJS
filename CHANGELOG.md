@@ -32,8 +32,10 @@ node`. `rememberThreeBatch` keeps an imported record's capacity and texture
 - `@fourjs/render`'s `BatchedMesh` gained `geometryIds()`, `getGeometryAt(id)`,
   and `instanceColorsAllocated` (set on the first `setColorAt`, including all-white).
 - Review fixes on the packet branch: batch re-export preserves r187 reserved spans and
-  index sentinels (`-1`/`-2`); LOD JSON keeps authored level visibility and matches
-  r187 `getObjectForDistance` when selection is forced.
+  index sentinels (`-1`/`-2`) until the live geometry set changes; LOD JSON keeps
+  authored level visibility and matches r187 `getObjectForDistance` when selection is
+  forced. `autoUpdate` true and false both copy r187 `toJSON` without rewriting
+  default-visible children.
 - Documented gaps with asserting tests: r187 never serializes
   `InstancedMesh.morphTexture` (per-instance morph weights) or
   `BufferGeometry.drawRange`, and the writer mints its own geometry UUIDs while

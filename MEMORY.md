@@ -10,6 +10,12 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-03 — #1383c closer (PR #1477): imported `geometryInfo` /
+  `next*Start` / `availableGeometryIds` are kept only while the live geometry
+  set still matches that snapshot (same active ids and used vertex/index
+  counts). `addGeometry` or `deleteGeometry` after `rememberThreeBatch` rebuilds
+  packed spans; fourJS has no `setGeometryAt`. Inactive span fields accept the
+  r187 `-1` sentinel. Ledger still **814 of 819**.
 - 2026-12-03 — #1383c review (PR #1477): `threeBatchExport` re-exports an
   imported r187 record's full `geometryInfo`, `nextVertexStart`/`nextIndexStart`
   (`-2` when unindexed), and `availableGeometryIds` from `rememberThreeBatch`;
