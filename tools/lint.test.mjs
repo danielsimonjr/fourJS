@@ -1,0 +1,185 @@
+/**
+ * Tests for `tools/lint.mjs` (issue #1457).
+ *
+ * The lint wrapper exists because type-aware oxlint resolves workspace imports
+ * through built declarations: an unbuilt checkout lints green-looking code as
+ * thousands of `no-unsafe-*` errors. These tests pin the decision logic with a
+ * throwaway package tree, so they run without building or linting anything.
+ */
+
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+
+import { declarationsBuilt, lint, unbuiltPackages } from "./lint.mjs";
+
+/** Creates a fake repository with the named packages in the named state. */
+function fakeRepo(packages) {
+  const repositoryRoot = mkdtempSync(join(tmpdir(), "fourjs-lint-"));
+  for (const [name, state] of Object.entries(packages)) {
+    const dir = join(repositoryRoot, "packages", name);
+    mkdirSync(join(dir, "src"), { recursive: true });
+    if (state !== "no-build-config") {
+      writeFileSync(join(dir, "tsconfig.build.json"), "{}");
+    }
+    if (state === "built") {
+      mkdirSync(join(dir, "dist"), { recursive: true });
+      writeFileSync(join(dir, "dist", "index.d.ts"), "export {};\n");
+    }
+  }
+  return repositoryRoot;
+}
+
+/** A `runBun` double that records calls and replays scripted results. */
+function recorder(results = []) {
+  const calls = [];
+  const run = (args) => {
+    calls.push(args);
+    const next = results.shift();
+    return next ?? { status: 0 };
+  };
+  run.calls = calls;
+  return run;
+}
+
+test("a fully built tree goes straight to oxlint", () => {
+  const root = fakeRepo({ core: "built", scene: "built" });
+  try {
+    const run = recorder();
+    assert.equal(lint({ repositoryRoot: root, runBun: run, log() {} }), 0);
+    assert.deepEqual(run.calls, [["x", "oxlint", "--type-aware"]]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("an unbuilt tree builds first, then lints", () => {
+  const root = fakeRepo({ core: "built", scene: "unbuilt" });
+  try {
+    const run = recorder();
+    const logs = [];
+    const status = lint({
+      repositoryRoot: root,
+      runBun: (args) => {
+        // The build is what emits `dist/`; simulate it for the second check.
+        if (args[0] === "run" && args[1] === "build") {
+          mkdirSync(join(root, "packages", "scene", "dist"), {
+            recursive: true,
+          });
+          writeFileSync(
+            join(root, "packages", "scene", "dist", "index.d.ts"),
+            "export {};\n",
+          );
+        }
+        return run(args);
+      },
+      log: (message) => logs.push(message),
+    });
+    assert.equal(status, 0);
+    assert.deepEqual(run.calls, [
+      ["run", "build"],
+      ["x", "oxlint", "--type-aware"],
+    ]);
+    assert.match(
+      logs[0],
+      /1 package declaration set\(s\) are missing \(scene\)/,
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("a failing build fails the lint and never reaches oxlint", () => {
+  const root = fakeRepo({ core: "unbuilt" });
+  try {
+    const run = recorder([{ status: 3 }]);
+    assert.equal(lint({ repositoryRoot: root, runBun: run, log() {} }), 3);
+    assert.deepEqual(run.calls, [["run", "build"]]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("a build that leaves a declaration missing is an error", () => {
+  const root = fakeRepo({ core: "unbuilt" });
+  try {
+    const run = recorder([{ status: 0 }]);
+    const errors = [];
+    assert.equal(
+      lint({
+        repositoryRoot: root,
+        runBun: run,
+        log() {},
+        logError: (message) => errors.push(message),
+      }),
+      1,
+    );
+    assert.match(errors[0], /core still have no declaration entry point/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("oxlint's exit status is the lint result", () => {
+  const root = fakeRepo({ core: "built" });
+  try {
+    const run = recorder([{ status: 2 }]);
+    assert.equal(lint({ repositoryRoot: root, runBun: run, log() {} }), 2);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("extra arguments reach oxlint unchanged", () => {
+  const root = fakeRepo({ core: "built" });
+  try {
+    const run = recorder();
+    lint({
+      repositoryRoot: root,
+      runBun: run,
+      log() {},
+      extraArgs: ["packages/core/src/index.ts"],
+    });
+    assert.deepEqual(run.calls, [
+      ["x", "oxlint", "--type-aware", "packages/core/src/index.ts"],
+    ]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("a directory without a build config is not counted as unbuilt", () => {
+  const root = fakeRepo({ core: "built", notes: "no-build-config" });
+  try {
+    assert.deepEqual(unbuiltPackages(join(root, "packages")), []);
+    assert.equal(declarationsBuilt(join(root, "packages"), "core"), true);
+    assert.equal(declarationsBuilt(join(root, "packages"), "notes"), false);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("the stale build stamp is dropped only for unbuilt packages", () => {
+  const root = fakeRepo({ core: "built", scene: "unbuilt" });
+  try {
+    const stamp = join(root, "packages", "scene", "tsconfig.build.tsbuildinfo");
+    writeFileSync(stamp, "{}");
+    const kept = join(root, "packages", "core", "tsconfig.build.tsbuildinfo");
+    writeFileSync(kept, "{}");
+    lint({ repositoryRoot: root, runBun: recorder([{ status: 3 }]), log() {} });
+    assert.equal(declarationsBuilt(join(root, "packages"), "scene"), false);
+    assert.equal(
+      unbuiltPackages(join(root, "packages")).includes("scene"),
+      true,
+    );
+    // `core` was built, so its stamp must survive.
+    assert.equal(
+      unbuiltPackages(join(root, "packages")).includes("core"),
+      false,
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

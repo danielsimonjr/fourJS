@@ -10,6 +10,17 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-03 — Type-aware lint needs the built declarations, and that is now
+  automated rather than documented. `bun run lint` runs `tools/lint.mjs`,
+  which checks each package's `dist/index.d.ts`, builds only what is missing,
+  and then runs `bunx oxlint --type-aware` (#1457). Two facts worth keeping:
+  the `tsconfig` `paths` route to `packages/*/src` was tried and rejected
+  because TypeDoc reads each package's `tsconfig.json` (`include: ["src",
+"tests"]`), so source resolution makes the Documentation check type-check
+  test files against package sources and fail on four pre-existing mismatches;
+  and `tsc -b` trusts a `.tsbuildinfo` after `dist/` is deleted, so deleting a
+  package's `dist` alone needs its stamp dropped too — `tools/lint.mjs` does
+  this only for the packages it found unbuilt.
 - 2026-12-03 — Wave 4 plan review of PR #1463: the twelve `three/tsl` names
   missing from `docs/parity-score.json` at `caf56447f` (807/819) are `Fn`,
   `frontFacing`, `glsl`, `glslFn`, `renderOutput`, `screenCoordinate`,

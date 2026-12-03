@@ -8,6 +8,27 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-03 — Lint on a clean checkout (#1457)
+
+- `bun run lint` no longer fails before a build. Type-aware oxlint resolves
+  every workspace import through the package `exports` map, which points at the
+  built declaration files, so an unbuilt checkout typed every workspace import
+  as `error` and produced thousands of `no-unsafe-*` and
+  `no-redundant-type-constituents` errors on correct code. CI was green only
+  because it builds first. New `tools/lint.mjs` checks the declarations,
+  builds the missing ones, and then runs `oxlint --type-aware`; a failing build
+  fails lint, and arguments still pass through.
+- The `tsconfig` `paths` alternative was measured and rejected: TypeDoc reads
+  each package's `tsconfig.json` (which includes `tests/`), so source
+  resolution makes the Documentation check type-check test files against
+  package sources and fail on four pre-existing mismatches in files this
+  packet does not own. Lint must not dictate how the docs build resolves types.
+- `tsc -b` trusts a `.tsbuildinfo` even after `dist/` is deleted, so the
+  script drops the stamp for exactly the packages it found unbuilt. Without
+  that, `rm -rf packages/<name>/dist && bun run lint` left the package without
+  output and the old lint errors returned.
+- No `three/tsl` name changes: the documented lower bound stays at 807 of 819.
+
 ### 2026-12-03 — Wave 4 plan review (PR #1463)
 
 - Remainder packets no longer credit `renderOutput` while #1428's DPR-2 defect
