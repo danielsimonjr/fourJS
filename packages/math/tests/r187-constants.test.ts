@@ -98,9 +98,9 @@ function parseJsonCell(cell: string): ConstantValue {
 
 /** Members of `export type Name = "a" | "b" | ...`. */
 function typeUnionMembers(source: string, name: string): Set<string> | null {
-  const match = new RegExp(
-    `export type ${name}\\s*=([\\s\\S]*?);`,
-  ).exec(source);
+  const match = new RegExp(`export type ${name}\\s*=([\\s\\S]*?);`).exec(
+    source,
+  );
   if (!match) return null;
   return new Set([...match[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]));
 }
@@ -140,9 +140,9 @@ function exportConstValue(
   source: string,
   name: string,
 ): string | number | null {
-  const match = new RegExp(
-    `export const ${name}\\s*=\\s*([^;\\n]+)`,
-  ).exec(source);
+  const match = new RegExp(`export const ${name}\\s*=\\s*([^;\\n]+)`).exec(
+    source,
+  );
   if (!match) return null;
   const literal = match[1].trim();
   if (/^"[^"]*"$/.test(literal)) return literal.slice(1, -1);
@@ -152,9 +152,7 @@ function exportConstValue(
 }
 
 function propertyUnion(source: string, property: string): Set<string> | null {
-  const prop = new RegExp(
-    `${property}\\??:\\s*([^;\\n]+)`,
-  ).exec(source);
+  const prop = new RegExp(`${property}\\??:\\s*([^;\\n]+)`).exec(source);
   if (!prop) return null;
   return new Set([...prop[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]));
 }
@@ -169,9 +167,7 @@ function interfacePropertyUnion(
   ).exec(source);
   if (!match) return null;
   const body = match[1];
-  const prop = new RegExp(
-    `${property}\\??:\\s*([^;\\n]+)`,
-  ).exec(body);
+  const prop = new RegExp(`${property}\\??:\\s*([^;\\n]+)`).exec(body);
   if (!prop) return null;
   return new Set([...prop[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]));
 }
@@ -206,7 +202,10 @@ function packageExportConsts(): Map<string, number | string> {
   return out;
 }
 
-function walkTs(dir: string, visit: (file: string, text: string) => void): void {
+function walkTs(
+  dir: string,
+  visit: (file: string, text: string) => void,
+): void {
   for (const name of readdirSync(dir)) {
     const path = join(dir, name);
     const st = statSync(path);
@@ -399,16 +398,18 @@ describe("r187 constants.js audit", () => {
     for (const { name } of sourceExports) {
       const row = rows.get(name)!;
       if (!row.fourJSName.includes("BlendEquation")) continue;
-      const member = quotedMembers(row.fourJSValue)[0];
-      expect(member, name).toBeDefined();
-      expect(blendEquations.has(member!), `equation ${member}`).toBe(true);
+      const members = quotedMembers(row.fourJSValue);
+      expect(members, name).toHaveLength(1);
+      expect(blendEquations.has(members[0]), `equation ${members[0]}`).toBe(
+        true,
+      );
     }
     for (const { name } of sourceExports) {
       const row = rows.get(name)!;
       if (!row.fourJSName.includes("BlendFactor")) continue;
-      const member = quotedMembers(row.fourJSValue)[0];
-      expect(member, name).toBeDefined();
-      expect(blendFactors.has(member!), `factor ${member}`).toBe(true);
+      const members = quotedMembers(row.fourJSValue);
+      expect(members, name).toHaveLength(1);
+      expect(blendFactors.has(members[0]), `factor ${members[0]}`).toBe(true);
     }
   });
 
@@ -420,22 +421,22 @@ describe("r187 constants.js audit", () => {
       if (row.fourJSName === "no equivalent") continue;
       if (!row.fourJSName.includes("MaterialTexture")) continue;
       const ref = row.fourJSName.slice(1, -1);
-      const member = quotedMembers(row.fourJSValue)[0];
-      expect(member, name).toBeDefined();
+      const members = quotedMembers(row.fourJSValue);
+      expect(members, name).toHaveLength(1);
+      const member = members[0];
       let bucket = byTarget.get(ref);
       if (!bucket) {
         bucket = new Map();
         byTarget.set(ref, bucket);
       }
-      const prior = bucket.get(member!);
+      const prior = bucket.get(member);
       if (prior && prior !== name) {
         expect(
-          LEGACY_MIPMAP_ALIASES.has(name) &&
-            LEGACY_MIPMAP_ALIASES.has(prior),
+          LEGACY_MIPMAP_ALIASES.has(name) && LEGACY_MIPMAP_ALIASES.has(prior),
           `injective wrap/filter map: ${prior} and ${name} both map to ${member}`,
         ).toBe(true);
       }
-      bucket.set(member!, name);
+      bucket.set(member, name);
     }
     const wrapRef = "packages/materials/src/texture.ts#MaterialTextureWrap";
     const wrap = byTarget.get(wrapRef);
