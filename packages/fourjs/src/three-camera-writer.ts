@@ -123,14 +123,12 @@ export function threeCameraLens(node: PerspectiveCamera | OrthographicCamera) {
       throw new RangeError(
         "Three camera JSON requires finite focus, aspect, and field of view.",
       );
-  } else if (
-    !(
-      Number.isFinite(node.left) &&
-      Number.isFinite(node.right) &&
-      Number.isFinite(node.top) &&
-      Number.isFinite(node.bottom)
-    )
-  )
+  } else if (!(
+    Number.isFinite(node.left) &&
+    Number.isFinite(node.right) &&
+    Number.isFinite(node.top) &&
+    Number.isFinite(node.bottom)
+  ))
     throw new RangeError(
       "Three camera JSON requires finite orthographic bounds.",
     );
