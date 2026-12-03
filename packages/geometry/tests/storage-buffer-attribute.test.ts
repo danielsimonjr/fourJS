@@ -152,10 +152,13 @@ it("keeps a vec3 element packed in the array while the GPU needs four words per 
 
 it("keeps the storage class through a clone, as r187's this.constructor does", () => {
   // r187's BufferAttribute.clone is `new this.constructor(this.array, this.itemSize)`,
-  // so a storage attribute clones to the same class and keeps both storage flags.
+  // so a storage attribute clones to the same class and keeps both storage
+  // flags. fourJS types `clone()` as BufferAttribute, which is exactly the
+  // loss being checked: the cast below is the declared return type, and the
+  // assertions are what the value must actually be.
   const reference = new R187StorageBufferAttribute(2, 3);
   reference.array.set([1, 2, 3, 4, 5, 6]);
-  const referenceClone = reference.clone();
+  const referenceClone = reference.clone() as R187StorageBufferAttribute;
   expect(referenceClone.constructor).toBe(R187StorageBufferAttribute);
   expect(referenceClone.isStorageBufferAttribute).toBe(true);
   expect(referenceClone.count).toBe(2);
@@ -164,7 +167,7 @@ it("keeps the storage class through a clone, as r187's this.constructor does", (
 
   const native = new StorageBufferAttribute(2, 3);
   native.array.set([1, 2, 3, 4, 5, 6]);
-  const clone = native.clone();
+  const clone = native.clone() as StorageBufferAttribute;
   expect(clone.constructor).toBe(StorageBufferAttribute);
   expect(clone.isStorageBufferAttribute).toBe(true);
   expect(clone.count).toBe(2);
@@ -175,7 +178,8 @@ it("keeps the storage class through a clone, as r187's this.constructor does", (
   const referenceInstanced = new R187StorageInstancedBufferAttribute(2, 2);
   referenceInstanced.array.set([1, 2, 3, 4]);
   referenceInstanced.meshPerAttribute = 2;
-  const referenceInstancedClone = referenceInstanced.clone();
+  const referenceInstancedClone =
+    referenceInstanced.clone() as R187StorageInstancedBufferAttribute;
   expect(referenceInstancedClone.constructor).toBe(
     R187StorageInstancedBufferAttribute,
   );
@@ -183,7 +187,7 @@ it("keeps the storage class through a clone, as r187's this.constructor does", (
 
   const instanced = new StorageInstancedBufferAttribute(2, 2);
   instanced.array.set([1, 2, 3, 4]);
-  const instancedClone = instanced.clone();
+  const instancedClone = instanced.clone() as StorageInstancedBufferAttribute;
   expect(instancedClone.constructor).toBe(StorageInstancedBufferAttribute);
   expect(instancedClone.isStorageInstancedBufferAttribute).toBe(true);
   expect(instancedClone.rate).toBe("instance");
