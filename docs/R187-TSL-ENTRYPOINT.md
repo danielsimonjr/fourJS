@@ -867,8 +867,8 @@ and default-supplied rows are the pair that catches a default that is applied
 unconditionally, and the named-argument row moves when the record keys are read
 in the wrong order.
 
-`time` is `uniform(0).setGroup(renderGroup).onRenderUpdate(frame => frame.time)`,
-so it reports accumulated seconds, not a wall-clock reading. Both engines are
+`time` is a uniform refreshed from the node frame's own accumulated value, so
+it reports elapsed seconds, not a wall-clock reading. Both engines are
 driven from an explicit schedule of `0.25`, `0.25`, `0.5` and `0.125` seconds —
 every step is exact in float16 — and a fifth row renders with neither clock
 advanced, so a value taken from `performance.now` instead of the schedule fails
