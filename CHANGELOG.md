@@ -68,8 +68,8 @@ specification; until then, entries are grouped by date under **Unreleased**.
   authoring stays bottom-origin (§7a). Asymmetric-rect fixtures also compare
   `viewportCoordinate` and `viewportUV` off-center on WebGL2 and WebGPU.
 - Merged `origin/main` at `80b392e1` (#1465, ledger delta 0); the remainder-a
-  bound stays **812 of 819**. RFC 0012's ledger-claim tests now expect that
-  bound (7 names still uncredited, including the four wrappers).
+  bound stays **812 of 819**. RFC 0012 ledger-claim tests read those totals
+  from `docs/parity-score.json` instead of a frozen remaining count.
 
 ### 2026-12-03 — Wave 4 plan review (PR #1463)
 
