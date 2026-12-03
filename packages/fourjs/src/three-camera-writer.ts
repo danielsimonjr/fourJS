@@ -110,12 +110,37 @@ export function writeThreeCamera(
 /** Encodes authored perspective or orthographic lens parameters for Three ObjectLoader. */
 export function threeCameraLens(node: PerspectiveCamera | OrthographicCamera) {
   const data: Partial<ThreeCameraRecord> = {};
+  // JSON cannot represent Infinity/NaN (stringify emits null). r187's in-memory
+  // cameras accept those values, but Object JSON must stay finite. Default
+  // focus (10) and default far (2000 on r187, 1000 on fourJS) are finite and
+  // pass; Infinity far is refused rather than written as null.
   if (
+    !Number.isFinite(node.near) ||
     !Number.isFinite(node.far) ||
-    (node instanceof PerspectiveCamera && !Number.isFinite(node.focus))
+    !Number.isFinite(node.zoom)
   )
     throw new RangeError(
-      "Three camera JSON requires finite far and focus distances.",
+      "Three camera JSON requires finite near, far, and zoom.",
+    );
+  if (node instanceof PerspectiveCamera) {
+    if (
+      !Number.isFinite(node.focus) ||
+      !Number.isFinite(node.aspect) ||
+      !Number.isFinite(node.fieldOfView) ||
+      !Number.isFinite(node.filmGauge) ||
+      !Number.isFinite(node.filmOffset)
+    )
+      throw new RangeError(
+        "Three camera JSON requires finite focus, aspect, field of view, film gauge, and film offset.",
+      );
+  } else if (!(
+    Number.isFinite(node.left) &&
+    Number.isFinite(node.right) &&
+    Number.isFinite(node.top) &&
+    Number.isFinite(node.bottom)
+  ))
+    throw new RangeError(
+      "Three camera JSON requires finite orthographic bounds.",
     );
   Object.assign(data, { near: node.near, far: node.far, zoom: node.zoom });
   if (node.view) data.view = { ...node.view };

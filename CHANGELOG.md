@@ -8,25 +8,46 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-03 — Camera Object JSON round trips (#1383a)
+
+- `packages/fourjs/tests/three-object-camera-json.test.mjs` compares
+  `PerspectiveCamera` and `OrthographicCamera` Object JSON against r187 in both
+  directions: r187 `toJSON` reloads in fourJS and in r187 `ObjectLoader`, and
+  `writeThreeObject` output reloads in r187. fov, aspect, near, far, zoom,
+  focus, film gauge and offset, tiled views, layers, up and all 16 local
+  matrix elements are held to authored constants on both engines, including a
+  matrix-owned camera and a hierarchy whose fixed-matrix child survives two
+  parent rotation edits. Malformed camera records throw instead of degrading
+  into groups. No `three/tsl` name changes: the documented lower bound stays
+  at 812 of 819.
+- The Object JSON camera reader now assigns a serialized view tile verbatim
+  the way r187's `ObjectLoader` does and only recomputes the projection. The
+  previous path called `setViewOffset`, which re-derived `aspect` from the
+  tile's full image and lost an aspect authored after tiling or a tile that
+  r187 had cleared. Review (#1469): a missing `enabled` flag is not coerced
+  to true; enabled tiles with non-positive or incomplete dimensions throw like
+  `setViewOffset`; `threeCameraLens` rejects non-finite orthographic bounds,
+  zoom, film gauge/offset and other lens scalars instead of emitting JSON null.
+  Default r187 focus (`10`) and far (`2000`) remain writable; Infinity far is
+  refused because JSON would store `null`.
+
 ### 2026-12-03 — TSL `Fn` and `time` (#1464)
 
 - Added `@fourjs/materials` `shaderTslFn` and `shaderTime`
-  (`shader-code-wrappers.ts`). `Fn` runs the body once per call while the graph
-  is authored and inlines the result, mirroring r187's deferred body without a
-  source string; a declaration nobody calls adds no node and its `generate`
-  refuses. `time` is a `shaderTime` float uniform the host writes from
-  `ShaderFrameClock.time`, so it reports accumulated seconds rather than a
-  wall-clock reading.
+  (`shader-code-wrappers.ts`). `Fn` defers the body until the call is
+  materialized into the graph, matching r187's compile-time evaluation; a
+  declaration nobody calls adds no node and its `generate` refuses. `time` is a
+  `shaderTime` float uniform the host writes from `ShaderFrameClock.time` once
+  per animation frame (`context.frameNumber`), not once per render call.
 - Both names are compared on WebGL2 and WebGPU against the r187 `three/tsl`
-  exports and an independent CPU schedule: seven `Fn` rows (default layout,
-  array parameters, both layout objects, the string layout, a body default
-  omitted and supplied, and named arguments) and five `time` frames whose steps
-  are exact in float16, the last one frozen. Ledger rises to 809 of 819
-  (526 inventory + 283 outside).
+  exports and an independent CPU schedule: ten `Fn` rows (layout defaults,
+  splat coercion, extra record keys) and six `time` rows including a frame
+  rendered twice inside `withShaderFrame`. Ledger rises to **814 of 819**
+  (526 inventory + 288 outside) after remainder-a at 812.
 - `glsl`, `glslFn`, `wgsl` and `wgslFn` stay uncredited and out of
-  `parity-score.json`: §96 and RFC 0001 forbid a source-string material, and this
-  packet adds no runtime GLSL or WGSL path. The package test locks the absence of
-  those four exports.
+  `parity-score.json`: §96 and RFC 0012 forbid a source-string material, and
+  this packet adds no runtime GLSL or WGSL path. The package test locks the
+  absence of those four exports.
 
 ### 2026-12-03 — Shader source compatibility decision (RFC 0012, #1405)
 
