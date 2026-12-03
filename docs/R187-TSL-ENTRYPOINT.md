@@ -1,6 +1,6 @@
 # Three.js r187 public TSL inventory
 
-The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **770 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
+The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **775 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
 
 | Existing inventory                                             | All names | Names on `three/tsl` |
 | -------------------------------------------------------------- | --------: | -------------------: |
@@ -366,9 +366,57 @@ order and compares the same image row.
 | ------------------------ | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | #1394b TSL reflector (1) | `ReflectorNode`        | [Reflector fixture](../tests/browser/fixtures/shader-reflector-page.mjs) · [CPU oracle](../tests/browser/fixtures/shader-reflector-expected.mjs) · [Package checks](../packages/render/tests/shader-reflector.test.ts) |
 
+## Named comparisons through #1398c
+
+The five `renderers/common` host utilities below were uncredited. They do not
+overlap the 242 outside names on this branch through the disk filters of
+#1380c (768 of 819), so outside-inventory credit is **247** and the documented
+lower bound is **773 of 819** (526 inventory + 247 outside). **All five are host-only**: none has a pixel, so each row is a package
+test against the pinned r187 export rather than a browser readback, and there is
+no WebGL2 or WebGPU fixture in this PR. The test builds the r187 value through
+the named `three/tsl` import and the fourJS value from
+`packages/render/src/renderer-common-host.ts`, calls both with the same input,
+and asserts the same observable result with an independent expected value
+written out in the test.
+
+The host test's Color4 row stores four authored components (0.2, 0.4, 0.6, 0.8),
+and an omitted fourth argument is alpha 1, not 0; copy takes the source's alpha
+only when the source has one, so a three-component copy keeps the receiver's.
+ChainMap returns 7 for a two-object path set then get and misses the reversed
+path on both sides, keeps one-key and two-key paths apart, and throws
+TypeError for a string key or an empty path while get and delete merely miss —
+the split r187 relies on. BlendMode with AdditiveBlending (three's numeric value 2) changes blending alone and leaves blendSrc at SrcAlphaFactor (204),
+blendDst at OneMinusSrcAlphaFactor (205) and blendEquation at AddEquation (100),
+because the constructor has no factor switch. InspectorBase starts idle and
+enabled, begin and finish toggle isRunning on both sides, setRenderer returns
+this, and dispose finishes a running frame before its dispose listener sees it.
+RendererUtils is a **frozen namespace** on both sides (Object.isFrozen is true),
+so this is one credit and not nine; its nine functions are compared one by one
+on a stub renderer and a stub scene: the saved record carries r187's eighteen
+renderer keys, resetRendererState returns the saved state and sets an opaque
+black clear with every auto-clear and both draw filters on (leaving exposure,
+pixel ratio, scissor and the bound target alone), and the scene save/reset/
+restore round-trips the background and override material.
+
+| Group                                      | Newly counted bindings                                              | Evidence                                                                          |
+| ------------------------------------------ | ------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| #1398c renderers/common host utilities (5) | `BlendMode`, `ChainMap`, `Color4`, `InspectorBase`, `RendererUtils` | [Host-only package checks](../packages/render/tests/renderer-common-host.test.ts) |
+
+Two deliberate differences from r187 are stated rather than papered over.
+fourJS's Color4 holds four **linear-light** components and does not parse hex
+or CSS strings — §60a keeps authoring space (parseColor, sRGB) and working space
+apart, and r187's Color4 subclasses Color and conflates them. And fourJS models
+no scene backgroundNode: a background is one of three typed authored settings
+(colour, screen texture, cube environment), so saveSceneState records the colour
+slot plus the override material, and the test asserts that r187's record has the
+extra backgroundNode key while fourJS's does not. RendererUtils itself takes a
+structural RenderStateHost instead of a full Renderer, so any fourJS Renderer is
+assignable and a backend adopts the state members it can actually report; the
+test covers a host carrying only toneMappingExposure.
+
 ## Named comparisons through #1398a
 
-The two `renderers/common` class names below were credited in #1398a. They do not overlap the 242 outside names credited through #1394b, #1395a and #1395b, so outside-inventory credit is **244** and the documented lower bound is **770 of 819** (526 inventory + 244 outside). Both comparisons run on WebGL2 and WebGPU against the same r187 `three/tsl` import and an independent CPU value. `QuadMesh` draws r187's fullscreen triangle — the shared flipY-false `QuadGeometry` attribute data, verbatim — with a node material whose colour is (uv.x, uv.y, 0.25, 1), into a 4×4 `rgba16float` target; two off-center texels, (1, 1) and (1, 2), match r187 exactly per channel and sit within three half-float ulps of the CPU interpolation (u, v, 0.25, 1) whose v is the texel's distance from the image top, so a vertically mirrored fullscreen triangle fails the green channel where a centred texel would still match. r187's `QuadMesh.render` temporarily replaces the material vertex stage with a clip-space triangle and draws with its module `OrthographicCamera` at (-1, 1, 1, -1, 0, 1); fourJS's `QuadMesh` (`packages/render/src/shader-quad-cube.ts`) owns the same triangle geometry and camera per instance because fourJS renderers take their destination explicitly. `CubeRenderTarget` at size 4 captures a box interior whose GL cube faces carry six distinct colours — face 0 is the +X hemisphere at (0.8, 0.2, 0.1, 1), face 1 the −X hemisphere at (0.1, 0.2, 0.8, 1) — and texel (1, 2) of every face matches r187 and the authored colour within three half-float ulps, differs from the clear colour (0.05, 0.1, 0.15, 1), and the +X and −X texels differ from each other. r187's own cube layout is backend-dependent — its `CubeCamera.updateCoordinateSystem` WebGL branch stores the +X hemisphere in face 0 (GL order) while its WebGPU branch stores −X in face 0 and swaps the two X faces — so the WebGPU rows compare fourJS face f against r187 face 1 − f for the two X faces and face f elsewhere, and fourJS keeps GL face order on both backends because its cube samplers read a native GL-convention `texture_cube`. Within-face orientation is exercised separately: a world-space ramp on every face is held to the CPU GL cube-map lookup on fourJS, and the solid-colour rows map r187 with flipU plus flipV on WebGL and rot180 with the X-face swap on WebGPU. r187's classic `WebGLRenderer` throws when asked to render `QuadMesh`; the chromium spec records and asserts that throw rather than treating the WebGPU-class `forceWebGL` path as classic WebGL. Readback row order also differs by engine and backend — fourJS `readPixels` is bottom-up everywhere, r187 `readRenderTargetPixelsAsync` is bottom-up on its WebGL backend and top-down on its WebGPU backend — so each side of a row is indexed with its own order and both are the same image texel.
+The two `renderers/common` class names below were credited in #1398a. They do not overlap the 247 outside names credited through #1398c and earlier packets, so outside-inventory credit is **249** and the documented lower bound is **775 of 819** (526 inventory + 249 outside). Both comparisons run on WebGL2 and WebGPU against the same r187 `three/tsl` import and an independent CPU value. `QuadMesh` draws r187's fullscreen triangle — the shared flipY-false `QuadGeometry` attribute data, verbatim — with a node material whose colour is (uv.x, uv.y, 0.25, 1), into a 4×4 `rgba16float` target; two off-center texels, (1, 1) and (1, 2), match r187 exactly per channel and sit within three half-float ulps of the CPU interpolation (u, v, 0.25, 1) whose v is the texel's distance from the image top, so a vertically mirrored fullscreen triangle fails the green channel where a centred texel would still match. r187's `QuadMesh.render` temporarily replaces the material vertex stage with a clip-space triangle and draws with its module `OrthographicCamera` at (-1, 1, 1, -1, 0, 1); fourJS's `QuadMesh` (`packages/render/src/shader-quad-cube.ts`) owns the same triangle geometry and camera per instance because fourJS renderers take their destination explicitly. `CubeRenderTarget` at size 4 captures a box interior whose GL cube faces carry six distinct colours — face 0 is the +X hemisphere at (0.8, 0.2, 0.1, 1), face 1 the −X hemisphere at (0.1, 0.2, 0.8, 1) — and texel (1, 2) of every face matches r187 and the authored colour within three half-float ulps, differs from the clear colour (0.05, 0.1, 0.15, 1), and the +X and −X texels differ from each other. r187's own cube layout is backend-dependent — its `CubeCamera.updateCoordinateSystem` WebGL branch stores the +X hemisphere in face 0 (GL order) while its WebGPU branch stores −X in face 0 and swaps the two X faces — so the WebGPU rows compare fourJS face f against r187 face 1 − f for the two X faces and face f elsewhere, and fourJS keeps GL face order on both backends because its cube samplers read a native GL-convention `texture_cube`. Within-face orientation is exercised separately: a world-space ramp on every face is held to the CPU GL cube-map lookup on fourJS, and the solid-colour rows map r187 with flipU plus flipV on WebGL and rot180 with the X-face swap on WebGPU. r187's classic `WebGLRenderer` throws when asked to render `QuadMesh`; the chromium spec records and asserts that throw rather than treating the WebGPU-class `forceWebGL` path as classic WebGL. Readback row order also differs by engine and backend — fourJS `readPixels` is bottom-up everywhere, r187 `readRenderTargetPixelsAsync` is bottom-up on its WebGL backend and top-down on its WebGPU backend — so each side of a row is indexed with its own order and both are the same image texel.
 
 | Group                                    | Newly counted bindings         | Evidence                                                                                                                                                                                                                   |
 | ---------------------------------------- | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

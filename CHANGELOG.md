@@ -8,26 +8,30 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-03 — Host-only renderer utilities (#1398c)
+
+- Added `@fourjs/render` `Color4`, `ChainMap`, `RendererBlendMode`,
+  `InspectorBase` and the frozen `rendererUtils` namespace with its nine save /
+  reset / restore helpers — the host half of r187's `src/renderers/common/`
+  (`BlendMode`, `ChainMap`, `Color4`, `InspectorBase`, `RendererUtils`). The
+  state helpers take a structural `RenderStateHost` instead of a full renderer,
+  so any fourJS `Renderer` is assignable and a backend reports only the members
+  it can. `Color4` holds linear-light components with no hex or CSS parsing
+  (§60a), and `saveSceneState` records the colour background and the override
+  material rather than r187's single `background` union slot. Compared against
+  `three@0.187.0` by a host-only package test; the ledger rises to **773 of
+  819** (526 inventory + 247 outside).
+
 ### 2026-12-03 — TSL QuadMesh and CubeRenderTarget parity (#1398a)
 
 - Added `@fourjs/render` `QuadMesh` and `CubeRenderTarget`
-  (`packages/render/src/shader-quad-cube.ts`), the two fullscreen-and-cube
-  capture primitives of the r187 `renderers/common` family. `QuadMesh` owns
-  r187's `QuadGeometry(flipY = false)` fullscreen-triangle attribute data and
-  the module `OrthographicCamera(-1, 1, 1, -1, 0, 1)` per instance, and draws
-  it into an explicit fourJS render target. `CubeRenderTarget(size)` reports
-  `size` as both width and height, captures a scene from the origin into all
-  six faces through one six-viewport render, and publishes a GL-face-order cube
-  texture; it refuses non-positive or non-integer sizes and incomplete
-  readbacks.
-- Both classes have direct WebGL2 and WebGPU comparisons against the named
-  `three/tsl` imports: two off-center quad texels match r187 exactly per channel
-  and the CPU uv interpolation within three half-float ulps; texel `(1, 2)` of
-  every cube face matches r187 and the authored face color. The comparisons
-  record that r187's WebGPU cube layout swaps the two X face indices and that
-  r187's readback row order differs per backend.
-- The documented lower bound rises from 768 to **770 of 819** public `three/tsl`
-  bindings (526 inventory + 244 outside).
+  (`packages/render/src/shader-quad-cube.ts`), sharing `GL_CUBE_FACE_AIMS` with
+  `CubeCamera`. `CubeRenderTarget` rejects `rgba32float` because cube textures
+  do not support that format. Both classes have direct WebGL2 and WebGPU
+  comparisons against the named `three/tsl` imports, including within-face
+  orientation via a world-space ramp and an asserted throw from r187's classic
+  `WebGLRenderer` on `QuadMesh`. The documented lower bound rises to **775 of
+  819** (526 inventory + 249 outside).
 
 ### 2026-12-03 — Wave 3b plan review (#1448)
 

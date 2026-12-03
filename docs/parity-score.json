@@ -4,8 +4,8 @@
   "threeRevision": "0.187.0",
   "totalPublicBindings": 819,
   "inventoryCredit": 526,
-  "outsideBehavioralCredit": 244,
-  "creditedLowerBound": 770,
+  "outsideBehavioralCredit": 249,
+  "creditedLowerBound": 775,
   "ledgerSources": [
     "docs/R187-PARITY-STATUS.md",
     "docs/R187-TSL-ENTRYPOINT.md"
@@ -271,6 +271,10 @@
       "evidence": "docs/guides/shader-display-colors.md",
       "source": "outside"
     },
+    "BlendMode": {
+      "evidence": "packages/render/tests/renderer-common-host.test.ts",
+      "source": "outside"
+    },
     "blendOverlay": {
       "evidence": "docs/guides/shader-display-colors.md",
       "source": "outside"
@@ -427,6 +431,10 @@
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
       "source": "inventory"
     },
+    "ChainMap": {
+      "evidence": "packages/render/tests/renderer-common-host.test.ts",
+      "source": "outside"
+    },
     "checker": {
       "evidence": "tests/browser/fixtures/shader-checker-page.mjs",
       "source": "outside"
@@ -477,6 +485,10 @@
     },
     "color": {
       "evidence": "tests/browser/fixtures/shader-constructors-page.mjs",
+      "source": "outside"
+    },
+    "Color4": {
+      "evidence": "packages/render/tests/renderer-common-host.test.ts",
       "source": "outside"
     },
     "ColorSpaceNode": {
@@ -990,6 +1002,10 @@
     "inspect": {
       "evidence": "docs/R187-TSL-CORE.md",
       "source": "inventory"
+    },
+    "InspectorBase": {
+      "evidence": "packages/render/tests/renderer-common-host.test.ts",
+      "source": "outside"
     },
     "InspectorNode": {
       "evidence": "docs/R187-TSL-CORE.md",
@@ -2254,6 +2270,10 @@
     "RendererReferenceNode": {
       "evidence": "docs/R187-TSL-ACCESSORS.md",
       "source": "inventory"
+    },
+    "RendererUtils": {
+      "evidence": "packages/render/tests/renderer-common-host.test.ts",
+      "source": "outside"
     },
     "renderGroup": {
       "evidence": "docs/R187-TSL-CORE.md",
