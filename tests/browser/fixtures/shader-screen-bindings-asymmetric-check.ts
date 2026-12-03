@@ -275,11 +275,6 @@ export function registerShaderScreenBindingsAsymmetricTest(): void {
   });
 
   /**
-   * `viewportUV`, read off-center. The shipped fixture carries the quotient in
-   * a spare channel of the `screenUV` row and only asserts it *differs* from
-   * screenUV; that passes for any divisor, so this checks the number.
-   */
-  /**
    * `viewportUV` read off-center, per engine, with the number checked rather
    * than only its inequality against `screenUV`. The shipped fixture carries
    * the quotient in a spare channel of the `screenUV` row and asserts only that
