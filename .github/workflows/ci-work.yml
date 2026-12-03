@@ -214,6 +214,10 @@ jobs:
         if: *eligible
         run: node --test tools/release-workflows.test.mjs tools/ci/preview-merges.test.mjs tools/ci/browser-shard.test.mjs
 
+      - name: Test the lint wrapper's build decision
+        if: *eligible
+        run: node --test tools/lint.test.mjs
+
       - name: Check specification
         if: *eligible
         run: bun run check-spec

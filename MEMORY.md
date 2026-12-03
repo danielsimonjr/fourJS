@@ -10,6 +10,19 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-03 — Type-aware lint needs the built declarations, and that is now
+  automated rather than documented. `bun run lint` runs `tools/lint.mjs`,
+  which checks each package's `dist/index.d.ts`, builds only what is missing,
+  and then runs `bunx oxlint --type-aware` (#1457). Two facts worth keeping:
+  the `tsconfig` `paths` route to `packages/*/src` was tried and rejected
+  because TypeDoc reads each package's `tsconfig.json` (`include: ["src",
+"tests"]`), so source resolution makes the Documentation check type-check
+  test files against package sources and fail on five pre-existing mismatches
+  (`packages/text/src/opentype.ts` and four `packages/fourjs/tests/*` DOM
+  typings); those are not fixed in #1457 because lint keeps using `dist`;
+  and `tsc -b` trusts a `.tsbuildinfo` after `dist/` is deleted, so deleting a
+  package's `dist` alone needs its stamp dropped too — `tools/lint.mjs` does
+  this only for the packages it found unbuilt.
 - 2026-12-03 — Wave 4 plan review of PR #1463: the twelve `three/tsl` names
   missing from `docs/parity-score.json` at `caf56447f` (807/819) are `Fn`,
   `frontFacing`, `glsl`, `glslFn`, `renderOutput`, `screenCoordinate`,
@@ -19,6 +32,35 @@ readable; never delete the pointer itself.
   are documented-unverifiable; materials code does not throw
   `UNTRUSTED_INPUT_REJECTED` for TSL source strings (#1405 adds that guard).
   #1373 is closed.
+- 2026-12-03 — #1457 closer: the five source-vs-test mismatches named when
+  rejecting `tsconfig` `paths` were independently reproduced with
+  TypeDoc's TypeScript 6, `tsc -p packages/fourjs --lib ES2022,DOM` (DOM
+  pulled in the same way `@types/opentype.js`'s `/// <reference lib="dom" />`
+  does). Four were real and small, so they are fixed in this PR rather than
+  parked on a tracking issue. A fifth fourjs file did not fail under that
+  command. Exact diagnostics before the fix:
+  - `packages/text/src/opentype.ts:2` — `import { parse } from
+"opentype.js/dist/opentype.mjs"` re-exported `parse` from `"opentype.js"`
+    in `opentype-vendor.d.ts`, loading `@types/opentype.js`. With
+    `skipLibCheck: false` that yields `TS6200`: `types/wasm/index.d.ts(32,1)`
+    `Definitions of the following identifiers conflict with those in another
+file: BufferSource, Module, Memory, Instance, Imports, Exports,
+RuntimeError, CompileError, LinkError` against `lib.dom.d.ts`.
+  - `packages/fourjs/tests/css-renderer.test.ts:132` — `TS2352`: `Conversion
+of type 'HTMLElement' to type 'Element' may be a mistake because neither
+type sufficiently overlaps with the other.`
+  - `packages/fourjs/tests/lwo-materials.test.ts:41` — `TS2345`: mock
+    `(path: string) => Texture<unknown, TextureEventMap>` is not assignable
+    to `TextureLoader.load` once DOM makes `Texture<HTMLImageElement, …>`.
+  - `packages/fourjs/tests/pointer-lock-controls.test.ts:41` — `TS2345`:
+    the stub surface is not assignable to r187 `PointerLockControls`'s
+    `HTMLElement | SVGElement | null | undefined`.
+    The OpenType shim now types `parse` locally (no `opentype.js` types). The
+    CSS test stub is `HostElement`. The LWO mock returns
+    `ReturnType<TextureLoader["load"]>`. The pointer-lock r187 constructor
+    takes the stub as `never`.
+    Supersedes the 2026-12-03 sentence that those mismatches stay unfixed
+    because lint keeps using `dist`.
 
 - 2026-12-03 — After merging `origin/main` `0657029e` (#1462 / #1399 part two,
   **805 of 819**) into #1398b, the documented `three/tsl` lower bound is
