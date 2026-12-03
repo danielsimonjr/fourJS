@@ -175,15 +175,14 @@ export class BufferAttribute {
   }
   /** Copies the stream declaration together with its external semantic. */
   protected withArray(array: AttributeArray): this {
-    const Ctor = this.constructor as new (
-      array: AttributeArray,
-      itemSize: AttributeSize,
-      normalized?: boolean,
-      rate?: AttributeRate,
-    ) => this;
-    const copy = new Ctor(array, this.itemSize, this.normalized, this.rate);
+    const copy = new BufferAttribute(
+      array,
+      this.itemSize,
+      this.normalized,
+      this.rate,
+    );
     copy.semantic = this.semantic;
-    return copy;
+    return copy as this;
   }
 }
 

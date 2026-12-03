@@ -365,6 +365,16 @@ export function createComputeBuffer(
       },
     );
   }
+  if (
+    attribute !== undefined &&
+  attribute.array.byteLength % 4 !== 0
+  ) {
+    refuse(
+      "A storage attribute's packed array byte length must be a multiple of " +
+        "4 bytes (§62).",
+      { byteLength: attribute.array.byteLength },
+    );
+  }
   if (!Number.isInteger(size) || size <= 0 || size % 4 !== 0) {
     refuse(
       "A compute buffer's size must be a positive multiple of 4 bytes (§62).",

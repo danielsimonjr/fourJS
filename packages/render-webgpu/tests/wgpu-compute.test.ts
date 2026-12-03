@@ -171,7 +171,7 @@ describe("createComputeBuffer (§82, §83)", () => {
     expect(
       thrown(() =>
         createComputeBuffer(device, {
-          attribute: { array: new Int8Array(3) },
+          attribute: { array: new Int8Array(3), itemSize: 1, count: 3 },
         }),
       ).code,
     ).toBe("INVALID_APPLICATION_STATE");
