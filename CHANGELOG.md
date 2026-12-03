@@ -29,6 +29,27 @@ specification; until then, entries are grouped by date under **Unreleased**.
   byte products against `Number.MAX_SAFE_INTEGER`. Generated mipmaps use r187's
   `size * 1.333` factor (a 16×8 RGBA8 chain is 682, not 4/3's 683).
 
+### 2026-12-03 — Offline GLSL helper output parameters (#1385)
+
+- Extended `tools/transpile-glsl.mjs` so helper functions can declare `out` and
+  `inout` parameters. After a call, the helper body's final value for each
+  output parameter is written back into the caller's variable or swizzled
+  component; an `inout` parameter starts at the caller's current value, an
+  unwritten `out` parameter reads as zero of its declared type, a `void` helper
+  must carry its results through at least one output parameter, and early
+  returns keep the values written before them per lane. Declarations without an
+  initializer now read as zero until written. The browser fixture compares the
+  native graph, the fourJS-emitted TSL module and an independent formula on
+  WebGL 2 and WebGPU, and draws the r187 GLSL transpiler output for the same
+  snippet, pinning its documented upstream divergence: r187's TSL encoder lowers
+  out and inout parameters to by-value Fn parameters whose writes do not reach
+  the caller, and its WGSL encoder emits pointer signatures without pointer call
+  sites. Out-parameter write-back now carries the same ternary and short-circuit
+  masks as other side effects, and a bare `return;` in a value-returning helper
+  or `shade` entry fails with a located `SyntaxError` instead of a builder
+  `TypeError`. No new `three/tsl` binding is credited, so the parity lower bound
+  stays **797 of 819**.
+
 ### 2026-12-03 — three/tsl PMREMGenerator (#1398d)
 
 - Added `@fourjs/render` `PmremGenerator` and `createPmremCube`
