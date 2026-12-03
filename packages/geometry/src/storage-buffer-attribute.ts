@@ -39,6 +39,13 @@ export class StorageBufferAttribute extends BufferAttribute {
       "vertex",
     );
   }
+
+  /** Preserves the storage class through {@link BufferAttribute.clone}. */
+  protected override withArray(array: AttributeArray): this {
+    const copy = new StorageBufferAttribute(array, this.itemSize);
+    copy.semantic = this.semantic;
+    return copy as this;
+  }
 }
 
 /**
@@ -63,5 +70,12 @@ export class StorageInstancedBufferAttribute extends BufferAttribute {
       false,
       "instance",
     );
+  }
+
+  /** Preserves the instanced storage class through {@link BufferAttribute.clone}. */
+  protected override withArray(array: AttributeArray): this {
+    const copy = new StorageInstancedBufferAttribute(array, this.itemSize);
+    copy.semantic = this.semantic;
+    return copy as this;
   }
 }

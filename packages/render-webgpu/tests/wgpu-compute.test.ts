@@ -137,9 +137,9 @@ describe("createComputeBuffer (§82, §83)", () => {
     attribute.array.set([7, -1, 0x41424344, 5, 6, 7]);
     const buffer = createComputeBuffer(gpu.device as GpuDevice, { attribute });
 
-    expect(buffer.byteLength).toBe(24);
+    expect(buffer.byteLength).toBe(32);
     expect(gpu.callsOf("queue.writeBuffer")[0]?.args[2]).toEqual([
-      7, -1, 1094861636, 5, 6, 7,
+      7, -1, 1094861636, 0, 5, 6, 7, 0,
     ]);
     const instanced = new StorageInstancedBufferAttribute(3, 1);
     instanced.array.set([0.5, -0.25, 1.5]);

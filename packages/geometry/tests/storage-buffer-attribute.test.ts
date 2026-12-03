@@ -167,7 +167,7 @@ it("keeps the storage class through a clone, as r187's this.constructor does", (
 
   const native = new StorageBufferAttribute(2, 3);
   native.array.set([1, 2, 3, 4, 5, 6]);
-  const clone = native.clone() as StorageBufferAttribute;
+  const clone = native.clone();
   expect(clone.constructor).toBe(StorageBufferAttribute);
   expect(clone.isStorageBufferAttribute).toBe(true);
   expect(clone.count).toBe(2);
@@ -187,7 +187,7 @@ it("keeps the storage class through a clone, as r187's this.constructor does", (
 
   const instanced = new StorageInstancedBufferAttribute(2, 2);
   instanced.array.set([1, 2, 3, 4]);
-  const instancedClone = instanced.clone() as StorageInstancedBufferAttribute;
+  const instancedClone = instanced.clone();
   expect(instancedClone.constructor).toBe(StorageInstancedBufferAttribute);
   expect(instancedClone.isStorageInstancedBufferAttribute).toBe(true);
   expect(instancedClone.rate).toBe("instance");

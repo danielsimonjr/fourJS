@@ -126,9 +126,81 @@ export interface ComputeBufferOptions {
    * sizes the allocation and fills it, mirroring r187's renderer-side upload
    * of a storage attribute. Exactly one of `size`, `data` and `attribute`.
    */
-  readonly attribute?: { readonly array: ArrayBufferView };
+  readonly attribute?: StorageAttributeDescriptor;
   /** Allow a compute kernel to write native indirect draw or compute arguments into this buffer. */
   readonly indirect?: boolean;
+}
+
+/** A storage attribute's packed array together with its layout (§82, r187 upload). */
+export interface StorageAttributeDescriptor {
+  readonly array: ArrayBufferView;
+  readonly itemSize: 1 | 2 | 3 | 4;
+  readonly count: number;
+}
+
+/** WGSL storage layout for one attribute element (`vec3` pads to four words). */
+function storageGpuStride(itemSize: 1 | 2 | 3 | 4): 1 | 2 | 3 | 4 {
+  return itemSize === 3 ? 4 : itemSize;
+}
+
+/** Bytes an r187-style storage attribute upload occupies on the GPU. */
+export function storageAttributeGpuByteLength(
+  attribute: StorageAttributeDescriptor,
+): number {
+  return (
+    attribute.count * storageGpuStride(attribute.itemSize) * 4
+  );
+}
+
+function storageGpuArray(
+  array: ArrayBufferView,
+): typeof Float32Array | typeof Int32Array | typeof Uint32Array {
+  if (array instanceof Float32Array) return Float32Array;
+  if (
+    array instanceof Uint8Array ||
+    array instanceof Uint16Array ||
+    array instanceof Uint32Array
+  )
+    return Uint32Array;
+  return Int32Array;
+}
+
+function isNarrowStorageArray(array: ArrayBufferView): boolean {
+  return (
+    array instanceof Int8Array ||
+    array instanceof Int16Array ||
+    array instanceof Uint8Array ||
+    array instanceof Uint16Array
+  );
+}
+
+/**
+ * Packs a storage attribute for `writeBuffer`: widens 8/16-bit scalars to
+ * 32-bit words and pads each `itemSize` 3 element to a four-word stride, as
+ * r187's `WebGPUAttributeUtils.createAttribute` does.
+ */
+export function encodeStorageAttributeUpload(
+  array: ArrayBufferView,
+  itemSize: 1 | 2 | 3 | 4,
+  count: number,
+): Float32Array | Int32Array | Uint32Array {
+  const stride = storageGpuStride(itemSize);
+  const GpuArray = storageGpuArray(array);
+  const out = new GpuArray(count * stride);
+  const narrow = isNarrowStorageArray(array);
+  for (let i = 0; i < count; i++)
+    for (let c = 0; c < itemSize; c++) {
+      const value = (array as Int8Array)[i * itemSize + c];
+      out[i * stride + c] = narrow ? Number(value) : value;
+    }
+  return out;
+}
+
+/** Layout retained so {@link writeComputeBuffer} can re-encode packed edits. */
+export interface StorageAttributeUploadLayout {
+  readonly itemSize: 1 | 2 | 3 | 4;
+  readonly count: number;
+  readonly packedByteLength: number;
 }
 
 /**
@@ -162,15 +234,20 @@ export class WgpuComputeBuffer implements ComputeBuffer {
 
   #disposed = false;
 
+  /** When set, {@link writeComputeBuffer} widens and pads packed attribute data. */
+  readonly storageLayout?: StorageAttributeUploadLayout;
+
   /** Internal — obtain instances through `WebgpuRenderer.createComputeBuffer`. */
   constructor(
     buffer: GpuBuffer,
     byteLength: number,
     private readonly device?: GpuDevice,
     private readonly indirect = true,
+    storageLayout?: StorageAttributeUploadLayout,
   ) {
     this.buffer = buffer;
     this.byteLength = byteLength;
+    this.storageLayout = storageLayout;
   }
 
   /** Bind this device allocation directly as read-only vertex or fragment storage. The returned function restores the material's CPU binding. */
@@ -240,8 +317,14 @@ export function createComputeBuffer(
   device: GpuDevice,
   options: ComputeBufferOptions,
 ): WgpuComputeBuffer {
-  const data = options.attribute?.array ?? options.data;
-  const size = data === undefined ? options.size : data.byteLength;
+  const attribute = options.attribute;
+  const packed = attribute?.array ?? options.data;
+  const size =
+    attribute !== undefined
+      ? storageAttributeGpuByteLength(attribute)
+      : packed === undefined
+        ? options.size
+        : packed.byteLength;
   const sources = [
     options.size !== undefined,
     options.data !== undefined,
@@ -274,15 +357,35 @@ export function createComputeBuffer(
       GPU_BUFFER_USAGE.COPY_SRC |
       (options.indirect ? GPU_BUFFER_USAGE.INDIRECT : 0),
   });
-  if (data !== undefined) {
+  const upload =
+    attribute === undefined
+      ? packed
+      : encodeStorageAttributeUpload(
+          attribute.array,
+          attribute.itemSize,
+          attribute.count,
+        );
+  if (upload !== undefined) {
     try {
-      device.queue.writeBuffer(buffer, 0, data);
+      device.queue.writeBuffer(buffer, 0, upload);
     } catch (error) {
       buffer.destroy();
       throw error;
     }
   }
-  return new WgpuComputeBuffer(buffer, size, device, options.indirect === true);
+  return new WgpuComputeBuffer(
+    buffer,
+    size,
+    device,
+    options.indirect === true,
+    attribute === undefined
+      ? undefined
+      : {
+          itemSize: attribute.itemSize,
+          count: attribute.count,
+          packedByteLength: attribute.array.byteLength,
+        },
+  );
 }
 
 /**
@@ -306,24 +409,33 @@ export function writeComputeBuffer(
       },
     );
   }
+  const layout = buffer.storageLayout;
+  const upload =
+    layout !== undefined && data.byteLength === layout.packedByteLength
+      ? encodeStorageAttributeUpload(
+          data,
+          layout.itemSize,
+          layout.count,
+        )
+      : data;
   if (
     !Number.isInteger(byteOffset) ||
     byteOffset < 0 ||
     byteOffset % 4 !== 0 ||
-    data.byteLength % 4 !== 0 ||
-    byteOffset + data.byteLength > buffer.byteLength
+    upload.byteLength % 4 !== 0 ||
+    byteOffset + upload.byteLength > buffer.byteLength
   ) {
     refuse(
       "writeComputeBuffer's range must sit inside the allocation at a " +
         "4-byte-aligned offset with a byte length divisible by four (§62).",
       {
         byteOffset,
-        dataBytes: data.byteLength,
+        dataBytes: upload.byteLength,
         bufferBytes: buffer.byteLength,
       },
     );
   }
-  device.queue.writeBuffer(buffer.buffer, byteOffset, data);
+  device.queue.writeBuffer(buffer.buffer, byteOffset, upload);
 }
 
 /**
