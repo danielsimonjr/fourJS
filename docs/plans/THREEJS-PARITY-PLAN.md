@@ -209,19 +209,19 @@ four-slot cap still holds. Every sub-packet branches from `main`. Do not stack.
 
 **Flight 3b**
 
-| Slot | Issue  | Size | Depends on                   | Exclusive / primary files                                                                                          |
-| ---- | ------ | ---- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Slot | Issue  | Size | Depends on                   | Exclusive / primary files                                                                                                                 |
+| ---- | ------ | ---- | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | A    | #1380b | M    | **#1380a and #1380c merged** | lighting node constructors; `packages/render/src/lights.ts`. Branch from `main`. Another agent is building this. Do not edit this packet. |
-| B    | #1397a | M    | 3a                           | new `shader-compute-class-page.mjs`. `AtomicFunctionNode`, `BarrierNode`, `WorkgroupInfoNode`. Not the 46-name compute fixtures. |
-| C    | #1398a | M    | 3a                           | `QuadMesh`, `CubeRenderTarget`. Not `PMREMGenerator`. Do not edit `cube-background-check.ts`.                      |
-| D    | #1398c | S    | 3a                           | host tests: `BlendMode`, `ChainMap`, `Color4`, `InspectorBase`, `RendererUtils`. No GPU fixture.                   |
+| B    | #1397a | M    | 3a                           | new `shader-compute-class-page.mjs`. `AtomicFunctionNode`, `BarrierNode`, `WorkgroupInfoNode`. Not the 46-name compute fixtures.          |
+| C    | #1398a | M    | 3a                           | `QuadMesh`, `CubeRenderTarget`. Not `PMREMGenerator`. Do not edit `cube-background-check.ts`.                                             |
+| D    | #1398c | S    | 3a                           | host tests: `BlendMode`, `ChainMap`, `Color4`, `InspectorBase`, `RendererUtils`. No GPU fixture.                                          |
 
 **Flight 3b-2** (from `main`; no file overlap with 3b)
 
-| Slot | Issue  | Size | Depends on | Exclusive / primary files                                                                                          |
-| ---- | ------ | ---- | ---------- | ------------------------------------------------------------------------------------------------------------------ |
-| A    | #1397b | M    | none       | new `shader-compute-dispatch-page.mjs`. `ComputeBuiltinNode`, `ComputeNode`, `SubgroupFunctionNode`.               |
-| B    | #1398d | M    | none       | `three/tsl` `PMREMGenerator` only. Split out of #1398a so the quad/cube PR stays under 800 lines.                  |
+| Slot | Issue  | Size | Depends on | Exclusive / primary files                                                                            |
+| ---- | ------ | ---- | ---------- | ---------------------------------------------------------------------------------------------------- |
+| A    | #1397b | M    | none       | new `shader-compute-dispatch-page.mjs`. `ComputeBuiltinNode`, `ComputeNode`, `SubgroupFunctionNode`. |
+| B    | #1398d | M    | none       | `three/tsl` `PMREMGenerator` only. Split out of #1398a so the quad/cube PR stays under 800 lines.    |
 
 **Flight 3c**
 
@@ -268,7 +268,7 @@ four-slot cap still holds. Every sub-packet branches from `main`. Do not stack.
 | A    | #1403b | M    | **#1403a merged** | wide-line node overrides; do not edit the #1403a fixture                                                      |
 | B    | #1407  | L    | #1405 helpful     | `.four` binary; `scene-serializers.ts`, `manifest-catalog.ts`, `packages/serialization`                       |
 | C    | #1410  | L    | none              | `packages/text/src/sdf-atlas.ts`, `packages/fourjs/src/sdf-text-material.ts`; #1410a then #1410b on this slot |
-| D    | #1428  | S    | none              | `RenderOutputNode` at pixel ratio 2. New page. Do not edit `screen-coordinate-page.ts`. Ledger delta 0.           |
+| D    | #1428  | S    | none              | `RenderOutputNode` at pixel ratio 2. New page. Do not edit `screen-coordinate-page.ts`. Ledger delta 0.       |
 
 **Flight 4e** (after #1410)
 
