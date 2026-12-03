@@ -44,7 +44,6 @@ specification; until then, entries are grouped by date under **Unreleased**.
 - `docs/R187-MATERIALS.md` and `docs/COMPATIBILITY.md` moved the three open
   rows to the recorded decision.
 
-
 ### 2026-12-03 — Lint on a clean checkout (#1457)
 
 - `bun run lint` no longer fails before a build. Type-aware oxlint resolves
