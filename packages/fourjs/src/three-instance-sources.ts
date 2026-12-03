@@ -17,24 +17,32 @@ export const threePrimitiveSources = new WeakMap<
     kind: PickPrimitiveKind;
     start: number;
     count: number;
-    /** Present when the view is a dash subdivision, whose index stream is derived rather than authored. */
-    dash?: readonly [number, number, number];
   }
 >();
 
 /**
  * The authored geometry a primitive view was expanded from, when the view
- * covers the whole primitive. A dash subdivision is excluded: its index stream
- * is a baked dash pattern, not the authored strip, and r187 recomputes dashes
- * from a LineDashedMaterial record the native asset does not carry back.
- * Exporting the source otherwise reproduces r187's own record: the object type
- * carries the strip/loop/segment topology, so two draws of one geometry stay one.
+ * covers the whole primitive. A dash subdivision still points at the authored
+ * stream: r187 recomputes the dashes from a `LineDashedMaterial` record, so the
+ * authored geometry plus that record is exactly r187's own saved form.
+ * Exporting the source keeps two draws of one geometry one object after reload.
  */
 export function threeAuthoredGeometry(
   view: BufferGeometry,
 ): BufferGeometry | undefined {
   const source = threePrimitiveSources.get(view);
-  if (!source || source.dash || source.start !== 0) return undefined;
+  if (!source || source.start !== 0) return undefined;
   const total = source.geometry.indices?.length ?? source.geometry.vertexCount;
   return source.count === total ? source.geometry : undefined;
 }
+
+/**
+ * The `LineDashedMaterial` values (dash, gap, scale) a native line material was
+ * imported with. r187 stores them on the material record, and fourJS expands
+ * the dashes into geometry, so a re-export needs them back to write the record
+ * r187 would have written itself.
+ */
+export const threeLineDashPatterns = new WeakMap<
+  object,
+  readonly [number, number, number]
+>();

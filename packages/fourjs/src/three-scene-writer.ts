@@ -35,6 +35,7 @@ import {
 import {
   threePrimitiveSources,
   threeAuthoredGeometry,
+  threeLineDashPatterns,
 } from "./three-instance-sources.js";
 import { importedNodeAnimations } from "./three-object-data.js";
 import {
@@ -221,16 +222,24 @@ function materialRecord(m: Material, mode: string, imported?: Fields): Fields {
       throw new TypeError(
         "Supply a material record and texture definitions for mapped materials.",
       );
+    const dash = threeLineDashPatterns.get(m);
     record = {
       type:
         mode === "points"
           ? "PointsMaterial"
-          : mode === "lines"
-            ? "LineBasicMaterial"
-            : "MeshBasicMaterial",
+          : dash
+            ? "LineDashedMaterial"
+            : mode === "lines"
+              ? "LineBasicMaterial"
+              : "MeshBasicMaterial",
       color: color(m.color),
       opacity: m.opacity * m.color[3],
       vertexColors: m.vertexColors,
+      ...(dash && {
+        dashSize: dash[0],
+        gapSize: dash[1],
+        scale: dash[2],
+      }),
     };
   } else if (m instanceof ShadowMaterial && mode === "triangles") {
     if (m.map)
@@ -385,9 +394,10 @@ export function writeThreeObject(
     result: Fields,
     g: BufferGeometry,
     slots: Material | readonly Material[],
+    mode: string = g.mode,
   ) {
     if (!geometries.has(g)) geometries.set(g, geometryRecord(g));
-    const material = (m: Material) => materialRecordFor(m, g.mode);
+    const material = (m: Material) => materialRecordFor(m, mode);
     result.geometry = g.id;
     result.material =
       slots instanceof Material ? material(slots) : slots.map(material);
@@ -503,6 +513,7 @@ export function writeThreeObject(
         result,
         authored ? authored.geometry : cloud.source,
         cloud.material,
+        "points",
       );
       writeMorphWeights(result, node);
       result.frustumCulled = node.frustumCulled;
@@ -518,18 +529,25 @@ export function writeThreeObject(
       // A strip or loop view carries an expanded index stream; exporting the
       // geometry it was built from reproduces r187's authored record and keeps
       // two draws of one geometry sharing a single object after reload. When the
-      // view is a partial interval or a dash subdivision there is no authored
-      // record to point at, and the expanded index stream is already segments —
-      // so the exported type must say LineSegments or a reload expands it twice.
-      const source = authored ? threeAuthoredGeometry(g) : undefined;
+      // view is a partial interval there is no authored record to point at, and
+      // the expanded index stream is already segments — so the exported type
+      // must say LineSegments or a reload expands it twice.
+      const source = authored ? threeAuthoredGeometry(g) : undefined,
+        // The authored primitive record is a point stream, so the material's
+        // record mode must come from the draw, not from that stream's mode.
+        mode = authored
+          ? authored.kind === "points"
+            ? "points"
+            : "lines"
+          : g.mode;
       result.type =
         authored?.kind === "line-strip" && source
           ? "Line"
           : authored?.kind === "line-loop" && source
             ? "LineLoop"
-            : g.mode === "points"
+            : mode === "points"
               ? "Points"
-              : g.mode === "lines"
+              : mode === "lines"
                 ? "LineSegments"
                 : "Mesh";
       if (mesh instanceof Mesh && mesh.skeleton) {
@@ -559,7 +577,7 @@ export function writeThreeObject(
         });
       }
       writeMorphWeights(result, node);
-      assets(result, source ?? g, slots);
+      assets(result, source ?? g, slots, mode);
       result.frustumCulled = mesh.frustumCulled;
       result.castShadow = mesh.castShadow;
       result.receiveShadow = mesh.receiveShadow;

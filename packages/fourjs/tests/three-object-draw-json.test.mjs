@@ -330,6 +330,59 @@ it("keeps a partial strip segment from being expanded twice on reload", () => {
   }
 });
 
+it("keeps a dashed line's authored dash values and re-expands them in r187", () => {
+  // fourJS bakes the dash pattern into the geometry at import, so the record a
+  // re-export writes must carry the authored LineDashedMaterial values back, and
+  // the object must still say Line — the authored stream, not the baked pairs.
+  const geometry = new T.BufferGeometry();
+  geometry.setAttribute(
+    "position",
+    new T.Float32BufferAttribute([0, 0, 0, 4, 0, 0], 3),
+  );
+  geometry.setAttribute(
+    "lineDistance",
+    new T.Float32BufferAttribute([0, 4], 1),
+  );
+  const source = new T.Line(
+    geometry,
+    new T.LineDashedMaterial({ dashSize: 1, gapSize: 1, scale: 2 }),
+  );
+  const json = through(source.toJSON());
+  expect(json.object.type).toBe("Line");
+  expect(json.materials[0].type).toBe("LineDashedMaterial");
+
+  const asset = parseThreeObject(json);
+  try {
+    // The imported view is a baked dash subdivision: it keeps the authored
+    // vertex stream, so the record can point back at it.
+    const baked = asset.root.bindGeometry;
+    expect(baked.mode).toBe("lines");
+
+    const written = writeThreeObject(asset.root);
+    expect(written.object.type).toBe("Line");
+    expect(written.materials[0].type).toBe("LineDashedMaterial");
+    expect(written.materials[0].dashSize).toBe(1);
+    expect(written.materials[0].gapSize).toBe(1);
+    expect(written.materials[0].scale).toBe(2);
+    // The authored two-vertex stream, not the baked pairs.
+    expect(written.geometries[0].data.attributes.position.array).toEqual([
+      0, 0, 0, 4, 0, 0,
+    ]);
+
+    const reloaded = new T.ObjectLoader().parse(through(written));
+    expect(reloaded.type).toBe("Line");
+    expect(reloaded.material.type).toBe("LineDashedMaterial");
+    expect(reloaded.material.dashSize).toBe(1);
+    expect(reloaded.material.gapSize).toBe(1);
+    expect(reloaded.material.scale).toBe(2);
+    expect([...reloaded.geometry.attributes.position.array]).toEqual([
+      0, 0, 0, 4, 0, 0,
+    ]);
+  } finally {
+    asset.dispose();
+  }
+});
+
 it("round-trips points with the point material's size, attenuation and colour", () => {
   const geometry = triangle();
   const source = new T.Points(

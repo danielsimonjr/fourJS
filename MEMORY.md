@@ -39,7 +39,12 @@ readable; never delete the pointer itself.
   object; `attachMorphWeights` in `three-object.ts` gives point and line draws
   the same `MorphWeights` a surface gets, and the writer writes that pose for
   every draw; `skeletonIds` (a `WeakMap` in `three-object-rigs.ts`) keeps the
-  authored Three skeleton UUID across a re-export.
+  authored Three skeleton UUID across a re-export; `threeLineDashPatterns`
+  (same file) records a `LineDashedMaterial`'s dash/gap/scale so a re-export
+  writes that record back rather than a `LineBasicMaterial`. One trap found by
+  probing: the authored primitive geometry a line view points at kept
+  `mode: "points"`, so the material record must take its mode from the draw's
+  `threePrimitiveSources` kind, not from the authored stream's `mode`.
 
 - 2026-12-03 — #1409b blur-family add-on comparisons (5 modules, 25 rows,
   ledger delta 0). Facts worth keeping: (1) choosing **dyadic** uniform values

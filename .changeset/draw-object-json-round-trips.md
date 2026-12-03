@@ -22,7 +22,9 @@ previously threw on:
   `Line`/`LineLoop`/`LineSegments` sharing one geometry stay one
   `BufferGeometry` object after reload in r187. A partial strip section, whose
   view already holds expanded pairs, exports as `LineSegments` so a reload does
-  not expand it twice.
+  not expand it twice. A dashed line keeps the authored `LineDashedMaterial`
+  record (dash, gap, scale) on its `Line` object, so r187 rebuilds the dashes
+  itself instead of drawing baked pairs.
 - Per-draw morph pose (`morphTargetInfluences`/`morphTargetDictionary`) is
   written for lines and point clouds, not only surfaces, and the reader now
   attaches the `MorphWeights` component to those draws.

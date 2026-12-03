@@ -30,6 +30,9 @@ specification; until then, entries are grouped by date under **Unreleased**.
   camera rotation and size attenuation; `PointMaterial` carries size and
   attenuation. Multi-group strip sections export as `LineSegments`, because
   their view already holds expanded pairs and `Line` would expand them again.
+  A dashed line keeps `Line` plus a `LineDashedMaterial` record with the
+  authored dash, gap and scale, so r187 rebuilds the dashes itself rather than
+  drawing the baked pair list fourJS imports.
 - The reader attaches morph weights to point and line draws, so an authored
   `morphTargetInfluences` survives reload on those types. An imported skeleton
   keeps its authored Three UUID through re-export.

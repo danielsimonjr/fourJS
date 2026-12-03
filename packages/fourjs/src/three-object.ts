@@ -1,5 +1,8 @@
 import { indexThreeShaderNodes } from "./three-shader-node.js";
-import { threePrimitiveSources } from "./three-instance-sources.js";
+import {
+  threePrimitiveSources,
+  threeLineDashPatterns,
+} from "./three-instance-sources.js";
 import { threeObjectOptics } from "./three-object-optics.js";
 import {
   parseThreeAnimationClip,
@@ -453,6 +456,10 @@ export function parseThreeObject(
             const material = meshMaterial(key),
               { lineDash } = byId(materials, key),
               view = primitiveView(geometry, type, start, count, lineDash);
+            // A dash subdivision bakes the pattern into the view, so the record
+            // needs the authored values back to write the LineDashedMaterial
+            // r187 saved. The view's own material is the parsed line material.
+            if (lineDash) threeLineDashPatterns.set(material, lineDash);
             let draw: PointCloud | Mesh<ReturnType<typeof meshMaterial>>;
             if (type === "Points") {
               if (!(material instanceof PointMaterial))
