@@ -69,10 +69,9 @@ it("refuses names and types r187's constructor would store verbatim", () => {
   // as given and only fails when the module compiles. fourJS refuses both at
   // the boundary instead of handing out a kernel that cannot compile.
   expect(
-    new ComputeBuiltinNode(
-      "gl_WorkgroupSize",
-      "uvec3",
-    ).getBuiltinName(null as never),
+    new ComputeBuiltinNode("gl_WorkgroupSize", "uvec3").getBuiltinName(
+      null as never,
+    ),
   ).toBe("gl_WorkgroupSize");
   expect(new ComputeBuiltinNode("localId", "float").nodeType).toBe("float");
   expect(
@@ -274,9 +273,9 @@ it("emits the subgroup call, its directive, and refuses the rest", () => {
     aNode: unknown,
   ) => InstanceType<typeof SubgroupFunctionNode>;
   const swapped = new WrongSubgroup(aNode, "subgroupAdd");
-  expect(
-    (swapped as unknown as { readonly method: unknown }).method,
-  ).toBe(aNode);
+  expect((swapped as unknown as { readonly method: unknown }).method).toBe(
+    aNode,
+  );
   expect(() => new ShaderSubgroupFunctionNode(aNode as never)).toThrow(
     /Unknown subgroup method/,
   );
