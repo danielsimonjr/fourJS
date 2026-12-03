@@ -385,8 +385,7 @@ only when the source has one, so a three-component copy keeps the receiver's.
 ChainMap returns 7 for a two-object path set then get and misses the reversed
 path on both sides, keeps one-key and two-key paths apart, and throws
 TypeError for a string key or an empty path while get and delete merely miss —
-the split r187 relies on. BlendMode with AdditiveBlending (three's numeric value
-2) changes blending alone and leaves blendSrc at SrcAlphaFactor (204),
+the split r187 relies on. BlendMode with AdditiveBlending (three's numeric value 2) changes blending alone and leaves blendSrc at SrcAlphaFactor (204),
 blendDst at OneMinusSrcAlphaFactor (205) and blendEquation at AddEquation (100),
 because the constructor has no factor switch. InspectorBase starts idle and
 enabled, begin and finish toggle isRunning on both sides, setRenderer returns
