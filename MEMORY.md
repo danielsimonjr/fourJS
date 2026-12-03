@@ -10,6 +10,18 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-03 — #1383b (light Object JSON, ledger delta 0): r187's
+  `DirectionalLight`, `SpotLight` and `HemisphereLight` constructors copy
+  `Object3D.DEFAULT_UP` into `position`, so a record with no `position` and no
+  `matrix` is at `(0, 1, 0)` and a point/rect/ambient light is at the origin.
+  The fourJS reader now mirrors that instead of leaving every light at `(0, 0,
+0)`; an authored position or matrix still wins. `LightProbe` requires exactly
+  27 finite coefficients in both engines (r187 throws on a missing `sh`), so a
+  26- or 28-value record is a malformed record, not a truncation. The writer
+  refuses non-finite light scalars/colours/probe coefficients _before_
+  `JSON.stringify`, because `null` would reload in r187 as the default rather
+  than as the authored value.
+
 - 2026-12-03 — Closer review of #1383a (PR #1469): r187 `ObjectLoader` assigns
   `object.view = Object.assign({}, data.view)` and does not call
   `setViewOffset`. Cropping is `this.view !== null && this.view.enabled`
