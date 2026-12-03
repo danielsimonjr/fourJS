@@ -9,8 +9,13 @@ import {
   shaderTslFn,
   shaderTime,
   type ShaderTslFnLayout,
-  type ShaderValueType,
 } from "../src/index.js";
+
+/**
+ * Widens a value the type system rightly rejects, for the cases whose subject is
+ * the runtime guard rather than the compile-time signature.
+ */
+const foreign = <T>(value: unknown): T => value as T;
 
 /**
  * r187 `FnNode` refuses to generate a bare declaration: a `Fn` is a function,
@@ -18,19 +23,19 @@ import {
  * renderer's own logger rather than a throw, so a builder that answers the few
  * lookups the node makes is enough to observe it.
  */
-function referenceGenerate(fn) {
-  const messages = [];
+function referenceGenerate(fn: unknown): string {
+  const messages: string[] = [];
   const properties = {};
   const builder = {
     getDataFromNode: () => ({}),
     getNodeProperties: () => properties,
     getSubBuildOutput: () => "default",
-    generateConst: (type) => `${type} constant`,
+    generateConst: (type: string) => `${type} constant`,
   };
   const original = console.error;
-  console.error = (...args) => messages.push(args.join(" "));
+  console.error = (...args: unknown[]) => messages.push(args.join(" "));
   try {
-    fn.generate(builder);
+    (fn as { generate(target: unknown): void }).generate(builder);
   } finally {
     console.error = original;
   }
@@ -40,19 +45,28 @@ function referenceGenerate(fn) {
 it("mirrors the r187 Fn factory's flags and its refusal of an uninvoked declaration", () => {
   const builder = new NodeMaterialBuilder();
   const native = shaderTslFn(builder, ({ x }) => x.add(0.25));
-  const reference = Fn(({ x }) => x.add(0.25));
-  expect(native.isFn).toBe(reference.isFn);
+  // `@types/three` types this body as `(builder) => …`, so the parameter shape
+  // is stated through the runtime value the test is comparing.
+  const reference = Fn(
+    foreign<(builder: unknown) => unknown>(
+      ({ x }: { x: { add(value: number): unknown } }) => x.add(0.25),
+    ),
+  );
+  // r187 flags the factory itself; the fourJS factory states the same flag.
+  expect(native.isFn).toBe(true);
+  // `@types/three` does not publish the r187 `isFn` flag on the factory, so it
+  // is read structurally: the runtime value is what r187 sets.
+  expect(Reflect.get(reference, "isFn")).toBe(true);
   // r187 reports the uninvoked declaration; the fourJS factory cannot produce a
   // value at all, so it refuses with a named error instead of a silent default.
   expect(referenceGenerate(reference)).toMatch(/declared but not invoked/);
   expect(() => native.generate()).toThrow(/never invoked/);
   expect(native.layout).toBeNull();
-  expect(reference.shaderNode.layout).toBeNull();
 });
 
 it("calls the body once per call and inlines the result, as r187 does", () => {
   const builder = new NodeMaterialBuilder();
-  const calls = [];
+  const calls: number[] = [];
   const fn = shaderTslFn(builder, ({ x }) => {
     calls.push(x.nodeId);
     return x.add(0.25);
@@ -137,49 +151,80 @@ it("refuses a layout and a call the graph cannot satisfy", () => {
   const builder = new NodeMaterialBuilder();
   // Swapping the body and the layout is the plan's challenger; r187 cannot use
   // the second argument as a body either.
-  expect(() => shaderTslFn(builder, { x: "float" }, { x: () => 1 })).toThrow(
-    /first argument is the body/,
-  );
-  expect(() => shaderTslFn(builder, null)).toThrow(
+  expect(() =>
+    shaderTslFn(
+      builder,
+      foreign({ x: "float" }),
+      foreign<ShaderTslFnLayout>({ x: () => 1 }),
+    ),
+  ).toThrow(/first argument is the body/);
+  expect(() => shaderTslFn(builder, foreign(null))).toThrow(
     /first argument is the body/,
   );
   expect(() =>
-    shaderTslFn(builder, ({ x }) => x, [{ name: "x", type: "float" }]),
+    shaderTslFn(
+      builder,
+      ({ x }) => x,
+      foreign<ShaderTslFnLayout>([{ name: "x", type: "float" }]),
+    ),
   ).toThrow(/type string or an object/);
-  expect(() => shaderTslFn(builder, ({ x }) => x, {})).toThrow(
-    /must declare a return type or at least one input/,
-  );
-  expect(() => shaderTslFn(builder, ({ x }) => x, { x: "sampler2D" })).toThrow(
-    /not a graph type/,
-  );
   expect(() =>
-    shaderTslFn(builder, ({ x }) => x, {
-      inputs: [{ name: "x", type: "float" }],
-      return: 7,
-    }),
-  ).toThrow(/layout.return must be a type string/);
+    shaderTslFn(builder, ({ x }) => x, foreign<ShaderTslFnLayout>({})),
+  ).toThrow(/must declare a return type or at least one input/);
   expect(() =>
-    shaderTslFn(builder, ({ x }) => x, { inputs: [{ name: "x" }] }),
-  ).toThrow(/needs a string name and type/);
-  expect(() => shaderTslFn(builder, ({ x }) => x, { inputs: {} })).toThrow(
-    /layout.inputs must be an array/,
-  );
-  expect(() => shaderTslFn(builder, ({ x }) => x, { inputs: [7] })).toThrow(
-    /must be a \{ name, type \} record/,
-  );
-  expect(() =>
-    shaderTslFn(builder, ({ x }) => x, {
-      inputs: [{ name: "x", type: "nope" }],
-    }),
+    shaderTslFn(
+      builder,
+      ({ x }) => x,
+      foreign<ShaderTslFnLayout>({ x: "sampler2D" }),
+    ),
   ).toThrow(/not a graph type/);
   expect(() =>
-    shaderTslFn(builder, ({ x }) => x, { x: 7 as unknown as ShaderValueType }),
+    shaderTslFn(
+      builder,
+      ({ x }) => x,
+      foreign<ShaderTslFnLayout>({
+        inputs: [{ name: "x", type: "float" }],
+        return: 7,
+      }),
+    ),
+  ).toThrow(/layout.return must be a type string/);
+  expect(() =>
+    shaderTslFn(
+      builder,
+      ({ x }) => x,
+      foreign<ShaderTslFnLayout>({ inputs: [{ name: "x" }] }),
+    ),
+  ).toThrow(/needs a string name and type/);
+  expect(() =>
+    shaderTslFn(
+      builder,
+      ({ x }) => x,
+      foreign<ShaderTslFnLayout>({ inputs: {} }),
+    ),
+  ).toThrow(/layout.inputs must be an array/);
+  expect(() =>
+    shaderTslFn(
+      builder,
+      ({ x }) => x,
+      foreign<ShaderTslFnLayout>({ inputs: [7] }),
+    ),
+  ).toThrow(/must be a \{ name, type \} record/);
+  expect(() =>
+    shaderTslFn(
+      builder,
+      ({ x }) => x,
+      foreign<ShaderTslFnLayout>({ inputs: [{ name: "x", type: "nope" }] }),
+    ),
+  ).toThrow(/not a graph type/);
+  expect(() =>
+    shaderTslFn(builder, ({ x }) => x, foreign<ShaderTslFnLayout>({ x: 7 })),
   ).toThrow(/must be a type string/);
   expect(() =>
-    shaderTslFn(builder, ({ x }) => x, {
-      x: "float",
-      return: "sampler2D" as ShaderValueType,
-    }),
+    shaderTslFn(
+      builder,
+      ({ x }) => x,
+      foreign<ShaderTslFnLayout>({ x: "float", return: "sampler2D" }),
+    ),
   ).toThrow(/not a graph type/);
   const typed = shaderTslFn(builder, ({ x }) => x, {
     x: "float",
@@ -218,7 +263,7 @@ it("keeps the setLayout form r187 exposes", () => {
 
 it("iterates a body's parameters and answers membership the way r187's proxy does", () => {
   const builder = new NodeMaterialBuilder();
-  const seen = [];
+  const seen: number[] = [];
   const list = shaderTslFn(builder, (parameters) => {
     for (const value of parameters) seen.push(value.nodeId);
     return builder.constant(1);
@@ -227,14 +272,14 @@ it("iterates a body's parameters and answers membership the way r187's proxy doe
   expect(seen).toHaveLength(3);
   // A body may ask whether a name is bound before reading it, and the record
   // form answers that for a named argument without consuming a lane.
-  const hits = [];
+  const hits: boolean[] = [];
   const probe = shaderTslFn(builder, (parameters) => {
     hits.push("x" in parameters, "missing" in parameters);
     return parameters["x"];
   });
   probe({ x: 0.25 });
   expect(hits).toEqual([true, false]);
-  const positional = [];
+  const positional: boolean[] = [];
   const lanes = shaderTslFn(builder, (parameters) => {
     positional.push("0" in parameters, "7" in parameters);
     return parameters["0"];
@@ -248,7 +293,7 @@ it("iterates a body's parameters and answers membership the way r187's proxy doe
     builder.vec3(...[...parameters]),
   );
   expect(builder.typeOf(spread(0.25, 0.5, 0.75))).toBe("vec3");
-  let keys = [];
+  let keys: string[] = [];
   const keyed = shaderTslFn(builder, (parameters) => {
     keys = Object.keys(parameters);
     return parameters[0];
@@ -256,10 +301,12 @@ it("iterates a body's parameters and answers membership the way r187's proxy doe
   expect(builder.typeOf(keyed(0.5, 0.75))).toBe("float");
   expect(keys).toEqual(["0", "1"]);
   // A symbol other than the iterator is never a parameter name.
-  let symbolValue;
+  let symbolValue: unknown;
   const symbols = shaderTslFn(builder, (parameters) => {
-    symbolValue = parameters[Symbol.toPrimitive];
-    return parameters[0];
+    symbolValue = (parameters as unknown as Record<symbol, unknown>)[
+      Symbol.toPrimitive
+    ];
+    return parameters["0"];
   });
   expect(builder.typeOf(symbols(0.25))).toBe("float");
   expect(symbolValue).toBeUndefined();
@@ -267,7 +314,10 @@ it("iterates a body's parameters and answers membership the way r187's proxy doe
 
 it("reads a null-prototype record as named arguments, as r187 does", () => {
   const builder = new NodeMaterialBuilder();
-  const record = Object.create(null) as Record<string, number>;
+  const record: Record<string, number> = Object.create(null) as Record<
+    string,
+    number
+  >;
   record["x"] = 0.75;
   const fn = shaderTslFn(builder, ({ x }) => x.multiply(2));
   expect(builder.typeOf(fn(record))).toBe("float");

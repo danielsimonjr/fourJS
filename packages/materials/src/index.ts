@@ -577,7 +577,9 @@ export {
   shaderTslFn,
   shaderTime,
   type ShaderTslFn,
+  type ShaderTslFnArgument,
   type ShaderTslFnInput,
+  type ShaderTslFnParameters,
   type ShaderTslFnLayout,
 } from "./shader-code-wrappers.js";
 

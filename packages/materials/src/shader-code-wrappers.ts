@@ -69,6 +69,24 @@ const LAYOUT_TYPES: Readonly<Record<string, ShaderValueType>> = {
   mat4: "mat4",
 };
 
+/**
+ * One argument to an `Fn` call: a graph operand, or — as r187's proxy accepts —
+ * a single plain record mapping parameter names to operands.
+ */
+export type ShaderTslFnArgument =
+  ShaderOperand | Readonly<Record<string, ShaderOperand>>;
+
+/**
+ * The parameter object an `Fn` body receives. r187 hands the body a proxy that
+ * answers a name from the call's record argument, else its arguments in access
+ * order, and iterates them in call order; this type states that surface so a
+ * body can destructure, index or spread without an unsafe cast.
+ */
+export type ShaderTslFnParameters = Readonly<Record<string, ShaderExpression>> &
+  Iterable<ShaderExpression> & {
+    readonly length: number;
+  };
+
 /** One declared input of a full or abbreviated r187 `Fn` layout. */
 export interface ShaderTslFnInput {
   readonly name: string;
@@ -200,7 +218,7 @@ class FnArguments {
   #cursor = 0;
 
   constructor(
-    params: readonly ShaderOperand[],
+    params: readonly ShaderTslFnArgument[],
     layout: NormalizedLayout | null,
     builder: ShaderGraphBuilder,
   ) {
@@ -216,16 +234,18 @@ class FnArguments {
       const record: ReadonlyMap<string, ShaderExpression> = new Map(
         Object.entries(first).map(([key, value]) => [
           key,
-          builder.expression(value as ShaderOperand),
+          builder.expression(value),
         ]),
       );
       this.#named = record;
       this.#ordered = Object.values(first).map((value) =>
-        builder.expression(value as ShaderOperand),
+        builder.expression(value),
       );
       return;
     }
-    const ordered = params.map((param) => builder.expression(param));
+    const ordered = params.map((param) =>
+      builder.expression(param as ShaderOperand),
+    );
     this.#named = new Map();
     this.#ordered = ordered;
   }
@@ -254,7 +274,7 @@ class FnArguments {
 
 /** Binds a call's arguments to a declared layout, checking names and types. */
 function bindDeclared(
-  params: readonly ShaderOperand[],
+  params: readonly ShaderTslFnArgument[],
   layout: NormalizedLayout,
   builder: ShaderGraphBuilder,
 ): ReadonlyMap<string, ShaderExpression> {
@@ -273,7 +293,7 @@ function bindDeclared(
         throw new RangeError(
           `shaderTslFn: missing argument ${JSON.stringify(input.name)}.`,
         );
-      const value = builder.expression(first[input.name] as ShaderOperand);
+      const value = builder.expression(first[input.name]);
       const actual = builder.typeOf(value);
       if (actual !== input.type)
         throw new RangeError(
@@ -288,7 +308,7 @@ function bindDeclared(
       `shaderTslFn: the layout declares ${String(layout.inputs.length)} input(s), got ${String(params.length)}.`,
     );
   for (const [index, input] of layout.inputs.entries()) {
-    const value = builder.expression(params[index]);
+    const value = builder.expression(params[index] as ShaderOperand);
     const actual = builder.typeOf(value);
     if (actual !== input.type)
       throw new RangeError(
@@ -300,13 +320,12 @@ function bindDeclared(
 }
 
 /** The parameter object r187 hands an `Fn` body: names first, then access order. */
-function parameterRecord(
-  arguments_: FnArguments,
-): Readonly<Record<string, ShaderExpression>> {
-  return new Proxy<Record<string, ShaderExpression>>(
+function parameterRecord(arguments_: FnArguments): ShaderTslFnParameters {
+  return new Proxy(
     {},
     {
       get(_target, property) {
+        if (property === "length") return arguments_.values().length;
         // r187's proxy answers `Symbol.iterator` with a generator over the call's
         // parameters, which is what lets a body destructure them as an array.
         if (property === Symbol.iterator)
@@ -326,7 +345,7 @@ function parameterRecord(
         return { configurable: true, enumerable: true };
       },
     },
-  );
+  ) as ShaderTslFnParameters;
 }
 
 /**
@@ -336,7 +355,7 @@ function parameterRecord(
  * actually written.
  */
 export type ShaderTslFn = ((
-  ...params: readonly ShaderOperand[]
+  ...params: readonly ShaderTslFnArgument[]
 ) => ShaderExpression) & {
   /** Mirrors the r187 `isFn` flag on the factory. */
   readonly isFn: true;
@@ -356,9 +375,7 @@ export type ShaderTslFn = ((
 /** r187 `Fn(jsFunc, layout = null)`. */
 export function shaderTslFn(
   builder: ShaderGraphBuilder,
-  jsFunc: (
-    parameters: Readonly<Record<string, ShaderExpression>>,
-  ) => ShaderOperand,
+  jsFunc: (parameters: ShaderTslFnParameters) => ShaderOperand,
   layout: ShaderTslFnLayout = null,
 ): ShaderTslFn {
   if (typeof jsFunc !== "function")
@@ -366,7 +383,7 @@ export function shaderTslFn(
       "shaderTslFn: the first argument is the body function (r187 calls this as Fn(jsFunc, layout)).",
     );
   let current = normalizeLayout(layout);
-  const factory = ((...params: readonly ShaderOperand[]) => {
+  const factory = ((...params: readonly ShaderTslFnArgument[]) => {
     const arguments_ = new FnArguments(params, current, builder);
     const result = builder.expression(jsFunc(parameterRecord(arguments_)));
     if (current !== null && current.returnType !== null) {
