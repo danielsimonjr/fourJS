@@ -671,7 +671,8 @@ it("writes out parameters back from a loop body and an early return in the helpe
 it("gates an out-parameter write in a ternary arm and a short-circuit condition", () => {
   // GLSL evaluates one arm of ?:, and stops an && / || chain at the first
   // decisive operand, so a helper called there must not write back on the
-  // lanes that skip it. The write-back today ignores both selection masks.
+  // lanes that skip it. Write-back is multiplied by the same effectMask as
+  // the surrounding selection or conjunction.
   const ternarySource = `
     float side(out float x) { x = 1.0; return 0.0; }
     vec4 shade(vec2 uv) {
@@ -697,6 +698,49 @@ it("gates an out-parameter write in a ternary arm and a short-circuit condition"
   expect(evaluateColor(conjunction, [0.1, 0.5])).toEqual([1, 1, 0, 1]);
   // uv.x = 0.9 fails the left operand, so the && chain never calls `side`.
   expect(evaluateColor(conjunction, [0.9, 0.5])).toEqual([0, 0.5, 0, 1]);
+});
+
+it("gates nested ternary arms, helpers in both arms, and an || right-side write", () => {
+  const nested = transpileGlsl(`
+    float a(out float x) { x = 1.0; return 0.1; }
+    float b(out float x) { x = 0.75; return 0.2; }
+    vec4 shade(vec2 uv) {
+      float v = 0.5;
+      float r = uv.x > 0.5 ? (uv.y > 0.5 ? a(v) : b(v)) : 0.25;
+      return vec4(r, v, 0.0, 1.0);
+    }
+  `);
+  // Outer else: neither helper runs.
+  expect(evaluateColor(nested, [0.1, 0.1])).toEqual([0.25, 0.5, 0, 1]);
+  expect(evaluateColor(nested, [0.1, 0.9])).toEqual([0.25, 0.5, 0, 1]);
+  // Outer then, inner else: only b writes.
+  expect(evaluateColor(nested, [0.9, 0.1])).toEqual([0.2, 0.75, 0, 1]);
+  // Outer then, inner then: only a writes.
+  expect(evaluateColor(nested, [0.9, 0.9])).toEqual([0.1, 1, 0, 1]);
+  const both = transpileGlsl(`
+    float a(out float x) { x = 1.0; return 0.1; }
+    float b(out float x) { x = 0.25; return 0.2; }
+    vec4 shade(vec2 uv) {
+      float v = 0.5;
+      float r = uv.x > 0.5 ? a(v) : b(v);
+      return vec4(r, v, 0.0, 1.0);
+    }
+  `);
+  expect(evaluateColor(both, [0.1, 0.5])).toEqual([0.2, 0.25, 0, 1]);
+  expect(evaluateColor(both, [0.9, 0.5])).toEqual([0.1, 1, 0, 1]);
+  const disjunction = transpileGlsl(`
+    float side(out float x) { x = 1.0; return 1.0; }
+    vec4 shade(vec2 uv) {
+      float v = 0.5;
+      float r = 0.0;
+      if (uv.x > 0.5 || side(v) > 0.5) { r = 1.0; }
+      return vec4(r, v, 0.0, 1.0);
+    }
+  `);
+  // Left operand is true, so the || never evaluates side and v stays 0.5.
+  expect(evaluateColor(disjunction, [0.9, 0.5])).toEqual([1, 0.5, 0, 1]);
+  // Left operand is false, so the right side writes.
+  expect(evaluateColor(disjunction, [0.1, 0.5])).toEqual([1, 1, 0, 1]);
 });
 
 it("writes out parameters back from a braceless if body and rejects a value-context void call", () => {
@@ -728,8 +772,12 @@ it("rejects a non-void helper with a bare return instead of throwing a TypeError
     "vec4 shade(vec2 uv){ return; }",
     "vec4 shade(vec2 uv){ if (uv.x > 0.5) { return; } return vec4(1.); }",
     "float f(){ return; } vec4 shade(vec2 uv){ return vec4(f()); }",
-  ])
+  ]) {
     expect(() => transpileGlsl(source)).toThrow(SyntaxError);
+    expect(() => transpileGlsl(source)).toThrow(
+      /GLSL \d+:\d+: return requires a value/,
+    );
+  }
 });
 
 it("computes the browser out-parameter fixture's lanes from the shipped GLSL", () => {
