@@ -187,7 +187,7 @@ export function registerAddonColorTest(): void {
       const key = settingKey[row.uniform];
       expect(key, `${row.id} names a known settings key`).toBeDefined();
       const drawn = row.settings[key as keyof typeof row.settings];
-      const listed = row.values as readonly unknown[];
+      const listed = row.values;
       const same = (a: unknown, b: unknown) =>
         Array.isArray(a) && Array.isArray(b)
           ? a.length === b.length &&
