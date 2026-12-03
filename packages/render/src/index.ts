@@ -896,3 +896,10 @@ export {
   type ShaderReflectorOutput,
   type ShaderReflectorRenderer,
 } from "./shader-reflector.js";
+
+export {
+  CubeRenderTarget,
+  QuadMesh,
+  type CubeCaptureOptions,
+  type CubeRenderTargetOptions,
+} from "./shader-quad-cube.js";
