@@ -98,9 +98,14 @@ it("agrees with r187 on cube faces described through the depth field", () => {
 });
 
 it("pins r187's mip-chain billing beside the description's base-level-only total", () => {
-  // r187 approximates a generated chain at 1.333x the base level and bills an
-  // explicit chain mip by mip: 64 + 16 + 4 = 84.
+  // r187 approximates a generated chain at `size * 1.333` (not 4/3) and bills
+  // an explicit chain mip by mip: 64 + 16 + 4 = 84.
   expect(r187TextureBytes(probeTexture({ generateMipmaps: true }))).toBe(85);
+  expect(
+    r187TextureBytes(
+      probeTexture({ width: 16, height: 8, generateMipmaps: true }),
+    ),
+  ).toBe(682);
   expect(
     r187TextureBytes(
       probeTexture({
@@ -122,6 +127,11 @@ it("pins r187's mip-chain billing beside the description's base-level-only total
       textures: [{ width: 4, height: 4, generateMipmaps: true }],
     }).textureBytes,
   ).toBe(85);
+  expect(
+    summarizeBackendMemory({
+      textures: [{ width: 16, height: 8, generateMipmaps: true }],
+    }).textureBytes,
+  ).toBe(682);
   expect(
     summarizeBackendMemory({
       textures: [

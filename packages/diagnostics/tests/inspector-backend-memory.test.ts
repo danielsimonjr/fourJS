@@ -122,6 +122,13 @@ describe("summarizeBackendMemory", () => {
         textures: [{ width: 4, height: 4, generateMipmaps: true }],
       }).textureBytes,
     ).toBe(85);
+    // 16×8 RGBA8 is 512 bytes; r187's 1.333 factor rounds to 682, while
+    // Math.round((512 * 4) / 3) is 683. Pin the r187 number.
+    expect(
+      summarizeBackendMemory({
+        textures: [{ width: 16, height: 8, generateMipmaps: true }],
+      }).textureBytes,
+    ).toBe(682);
     expect(
       summarizeBackendMemory({
         textures: [

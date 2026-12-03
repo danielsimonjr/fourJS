@@ -26,7 +26,8 @@ specification; until then, entries are grouped by date under **Unreleased**.
 - Review (#1460): split `targetColorBytes` from `targetDepthBytes` so the field
   matches the renderer cache row; added texture `generateMipmaps`, `mipmaps` and
   `byteLength` descriptors, documented the pinned r187 divergences, and guarded
-  byte products against `Number.MAX_SAFE_INTEGER`.
+  byte products against `Number.MAX_SAFE_INTEGER`. Generated mipmaps use r187's
+  `size * 1.333` factor (a 16×8 RGBA8 chain is 682, not 4/3's 683).
 
 ### 2026-12-03 — three/tsl PMREMGenerator (#1398d)
 

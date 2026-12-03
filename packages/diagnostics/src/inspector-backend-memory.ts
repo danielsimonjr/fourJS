@@ -79,7 +79,8 @@ export interface InspectorTextureMipmapDescription {
  * one byte is **not** copied automatically — set `byteLength` to match what you
  * want to report.
  *
- * Mip storage: set {@link generateMipmaps} to approximate r187's ×4/3 chain, or
+ * Mip storage: set {@link generateMipmaps} to approximate r187's chain
+ * (`Math.round(size * 1.333)` in `Info._getTextureMemorySize`, not 4/3), or
  * list explicit levels in {@link mipmaps}. Omitted mip fields bill the base
  * level only (a deliberate divergence from r187 until the caller describes the
  * chain).
@@ -98,7 +99,7 @@ export interface InspectorTextureDescription {
    * width×height product for the base level (mip extras still apply).
    */
   readonly byteLength?: number;
-  /** Approximate a generated mip chain the way r187's Info module does (×4/3). */
+  /** Approximate a generated mip chain the way r187's Info module does (`size * 1.333`). */
   readonly generateMipmaps?: boolean;
   /** Explicit mip levels billed in addition to the base level. */
   readonly mipmaps?: readonly InspectorTextureMipmapDescription[];
@@ -266,12 +267,15 @@ function describedTextureBytes(texture: InspectorTextureDescription): number {
       }
     }
   } else if (texture.generateMipmaps) {
-    size = Math.round((size * 4) / 3);
-    if (!Number.isSafeInteger(size)) {
+    // r187 Info.js: `size = size * 1.333` then `return Math.round(size)`.
+    // `1.333` is not 4/3; a 16×8 RGBA8 base (512 bytes) is 682 vs 683.
+    const withMips = Math.round(size * 1.333);
+    if (!Number.isSafeInteger(withMips)) {
       throw new RangeError(
         "Inspector backend memory: generated mip chain exceeds Number.MAX_SAFE_INTEGER.",
       );
     }
+    size = withMips;
   }
 
   return safeProduct([size, samples], "texture storage with samples");

@@ -155,7 +155,7 @@ The counts describe what the application uploaded, not what the driver resident.
 - **Programs** — r187 bills a vertex and a fragment stage per surface variant, so its program count is twice the variant count fourJS reports.
 - **Multisample targets** — r187 bills a retained target's colour texture at one sample with no resolve image; fourJS includes every colour sample plus one resolve.
 - **Texture samples** — r187's texture formula ignores `samples`; fourJS multiplies them when the application describes multisampled sampled storage.
-- **Mip chains** — r187 approximates generated mipmaps at ×4/3 base or sums explicit mip levels; set `generateMipmaps` or `mipmaps` on the description to match, otherwise only the base level is billed.
+- **Mip chains** — r187 approximates generated mipmaps as `Math.round(size * 1.333)` (the `1.333` literal in `Info._getTextureMemorySize`, not 4/3) or sums explicit mip levels onto the base; set `generateMipmaps` or `mipmaps` on the description to match, otherwise only the base level is billed. A 16×8 RGBA8 generated chain is 682 bytes on both sides, not 683.
 - **Compressed textures** — r187 records a one-byte placeholder; set `byteLength` to the real block storage. That placeholder is not copied.
 - **Depth renderbuffers** — r187 does not bill a plain depth renderbuffer in `texturesSize` (only samplable depth textures); fourJS includes `targetDepthBytes` when the application describes a depth attachment.
 - **Interleaved attributes** — r187 bills each attribute view at the full interleaved buffer size; fourJS expects one buffer `byteLength` per upload.
