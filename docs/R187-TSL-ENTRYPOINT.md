@@ -705,10 +705,10 @@ the already-filtered cube #1398d's `PmremGenerator` published and emits the same
 lookup: the sampler's cube direction, and the level the same roughness mapping
 gives a roughness. The level mapping is `shaderPmremLevel`: the last level times
 the clamped roughness times two minus that roughness. The host rows check it
-against r187's own inverse by composing the two — four levels round trip.
+against r187's own inverse by composing the two — six levels round trip.
 
-The pixel rows sample one off-centre texel of one box face at a five-rung
-roughness ladder on WebGL2 and WebGPU: mirror, three interior rungs and fully
+The pixel rows sample one off-centre texel of one box face at a six-rung
+roughness ladder on WebGL2 and WebGPU: mirror, four interior rungs and fully
 rough. The box is a closed six-plane interior with a distinct colour per GL face,
 so no clear colour leaks into any direction and the sampled direction is the
 wall's own. The roughness-0 row has an independent CPU value — roughness 0

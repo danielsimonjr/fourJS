@@ -17,7 +17,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
   a fourJS graph draws from an already-published cube rather than regenerating
   one per frame.
 - Credited `PMREMNode` and `pmremTexture` against r187 on the host and, through a
-  five-rung roughness ladder on WebGL2 and WebGPU, in pixels. On this branch the
+  six-rung roughness ladder on WebGL2 and WebGPU, in pixels. On this branch the
   documented lower bound is 799 of 819 (526 inventory + 273 outside); once
   #1399 part one merges the two halves sum to 805 (526 + 279).
 - Review (#1462): the rough-level gate is documented as

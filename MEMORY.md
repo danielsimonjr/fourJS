@@ -10,6 +10,12 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-03 — Closer review of #1399 part two (PR #1462): the pixel ladder is
+  six rungs (`0, 0.25, 0.5, 0.8, 0.95, 1`), not five. `PMREMNode` and
+  `pmremTexture` are distinct from #1398d's `PMREMGenerator`. r187
+  `roughnessToMip` is `maxLod × r × (2 − r)` with `r` clamped to `[0, 1]`;
+  `pmremTexture(value, uv, level)` takes the level as the third argument.
+
 - 2026-12-03 — #1399 part two (`shaderPmremTexture`): r187's `pmremTexture` can
   generate from equirectangular sources; fourJS's helper only samples a caller-bound
   prefiltered **cube**. Equirect generation is unclaimed, not silently omitted.

@@ -143,10 +143,13 @@ export function registerShaderPmremTextureTest(): void {
         ).toBeLessThanOrEqual(bound);
       }
       // A row that matched the clear colour would be an empty capture.
-      expect(
-        Math.max(...[0, 1, 2].map((c) => Math.abs(row.actual[c] - CLEAR[c]))),
-        `roughness 0 must differ from the clear colour`,
-      ).toBeGreaterThan(0.5);
+      for (const engine of ["actual", "reference"] as const)
+        expect(
+          Math.max(
+            ...[0, 1, 2].map((c) => Math.abs(row[engine][c] - CLEAR[c])),
+          ),
+          `roughness 0 ${engine} must differ from the clear colour`,
+        ).toBeGreaterThan(0.5);
     }
   });
 
@@ -177,15 +180,16 @@ export function registerShaderPmremTextureTest(): void {
               `vs r187 ${JSON.stringify(row.reference)} at level ${level.toFixed(4)}`,
           ).toBeLessThanOrEqual(tolerance);
         }
-        // Every row differs from the clear colour on fourJS.
-        expect(
-          Math.max(
-            ...[0, 1, 2].map((channel) =>
-              Math.abs(row.actual[channel] - CLEAR[channel]),
+        // Every row differs from the clear colour on both engines.
+        for (const engine of ["actual", "reference"] as const)
+          expect(
+            Math.max(
+              ...[0, 1, 2].map((channel) =>
+                Math.abs(row[engine][channel] - CLEAR[channel]),
+              ),
             ),
-          ),
-          `roughness ${roughness} must differ from the clear colour`,
-        ).toBeGreaterThan(0.05);
+            `roughness ${roughness} ${engine} must differ from the clear colour`,
+          ).toBeGreaterThan(0.05);
         // Every row moves relative to the mirror row (except the mirror
         // itself), so no row is a copy of roughness 0.
         if (roughness > 0)
@@ -198,17 +202,18 @@ export function registerShaderPmremTextureTest(): void {
               ),
               `roughness ${roughness} must move away from the mirror row on ${engine}`,
             ).toBeGreaterThan(0.01);
-        // Adjacent ladder rungs must differ on fourJS: a lookup stuck at one
-        // level returns the previous rung's texel here.
+        // Adjacent ladder rungs must differ on both engines: a lookup stuck at
+        // one level returns the previous rung's texel here.
         if (roughness > 0)
-          expect(
-            Math.max(
-              ...[0, 1, 2].map((channel) =>
-                Math.abs(row.actual[channel] - previous.actual[channel]),
+          for (const engine of ["actual", "reference"] as const)
+            expect(
+              Math.max(
+                ...[0, 1, 2].map((channel) =>
+                  Math.abs(row[engine][channel] - previous[engine][channel]),
+                ),
               ),
-            ),
-            `roughness ${roughness} must not repeat roughness ${previous.roughness}`,
-          ).toBeGreaterThan(0);
+              `roughness ${roughness} ${engine} must not repeat roughness ${previous.roughness}`,
+            ).toBeGreaterThan(0);
         previous = row;
       }
     }
