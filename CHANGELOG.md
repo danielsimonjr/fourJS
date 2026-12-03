@@ -8,6 +8,20 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-03 — Host-only renderer utilities (#1398c)
+
+- Added `@fourjs/render` `Color4`, `ChainMap`, `RendererBlendMode`,
+  `InspectorBase` and the frozen `rendererUtils` namespace with its nine save /
+  reset / restore helpers — the host half of r187's `src/renderers/common/`
+  (`BlendMode`, `ChainMap`, `Color4`, `InspectorBase`, `RendererUtils`). The
+  state helpers take a structural `RenderStateHost` instead of a full renderer,
+  so any fourJS `Renderer` is assignable and a backend reports only the members
+  it can. `Color4` holds linear-light components with no hex or CSS parsing
+  (§60a), and `saveSceneState` records the colour background and the override
+  material rather than r187's single `background` union slot. Compared against
+  `three@0.187.0` by a host-only package test; the ledger rises to **773 of
+  819** (526 inventory + 247 outside).
+
 ### 2026-12-03 — Lighting-node constructor parity (#1380b, part 1)
 
 - Added `@fourjs/render` `lights()` / `LightsNode`, `shaderLightingContext()`,
@@ -26,9 +40,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
   `LightingNode` no-op, and an intensity and range sweep that re-authors the
   context. Host package checks construct each r187 class through the named
   import and assert its constructor contract against the mirror. After merging
-  `origin/main` at **768 of 819** (#1447), the documented `three/tsl` behavioral
-  lower bound is **777 of 819** (526 inventory + 251 outside). Part of #1380.
+  `origin/main` at **773 of 819** (#1398c), the documented `three/tsl` behavioral
+  lower bound is **782 of 819** (526 inventory + 256 outside). Part of #1380.
   [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1380b-lighting-contexts)
+
 
 ### 2026-12-03 — Wave 3b plan review (#1448)
 

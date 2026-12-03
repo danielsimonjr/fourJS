@@ -4,8 +4,8 @@
   "threeRevision": "0.187.0",
   "totalPublicBindings": 819,
   "inventoryCredit": 526,
-  "outsideBehavioralCredit": 251,
-  "creditedLowerBound": 777,
+  "outsideBehavioralCredit": 256,
+  "creditedLowerBound": 782,
   "ledgerSources": [
     "docs/R187-PARITY-STATUS.md",
     "docs/R187-TSL-ENTRYPOINT.md"
@@ -279,6 +279,10 @@
       "evidence": "docs/guides/shader-display-colors.md",
       "source": "outside"
     },
+    "BlendMode": {
+      "evidence": "packages/render/tests/renderer-common-host.test.ts",
+      "source": "outside"
+    },
     "blendOverlay": {
       "evidence": "docs/guides/shader-display-colors.md",
       "source": "outside"
@@ -435,6 +439,10 @@
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
       "source": "inventory"
     },
+    "ChainMap": {
+      "evidence": "packages/render/tests/renderer-common-host.test.ts",
+      "source": "outside"
+    },
     "checker": {
       "evidence": "tests/browser/fixtures/shader-checker-page.mjs",
       "source": "outside"
@@ -485,6 +493,10 @@
     },
     "color": {
       "evidence": "tests/browser/fixtures/shader-constructors-page.mjs",
+      "source": "outside"
+    },
+    "Color4": {
+      "evidence": "packages/render/tests/renderer-common-host.test.ts",
       "source": "outside"
     },
     "ColorSpaceNode": {
@@ -995,6 +1007,10 @@
       "evidence": "docs/R187-TSL-CORE.md",
       "source": "inventory"
     },
+    "InspectorBase": {
+      "evidence": "packages/render/tests/renderer-common-host.test.ts",
+      "source": "outside"
+    },
     "InspectorNode": {
       "evidence": "docs/R187-TSL-CORE.md",
       "source": "inventory"
@@ -1164,7 +1180,7 @@
       "source": "inventory"
     },
     "LightsNode": {
-      "evidence": "tests/browser/fixtures/shader-lighting-nodes-expected.mjs",
+      "evidence": "tests/browser/fixtures/shader-lighting-nodes-page.mjs",
       "source": "outside"
     },
     "lightTargetDirection": {
@@ -2282,6 +2298,10 @@
     "RendererReferenceNode": {
       "evidence": "docs/R187-TSL-ACCESSORS.md",
       "source": "inventory"
+    },
+    "RendererUtils": {
+      "evidence": "packages/render/tests/renderer-common-host.test.ts",
+      "source": "outside"
     },
     "renderGroup": {
       "evidence": "docs/R187-TSL-CORE.md",
