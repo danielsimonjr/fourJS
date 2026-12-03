@@ -1918,12 +1918,12 @@ export class ShaderGraphBuilder {
     return sorted;
   }
 
-  /** @internal Guards nested `shaderTslFn` materialization depth. */
+  /** Returns nested `shaderTslFn` materialization depth. @internal */
   tslFnMaterializeDepth(): number {
     return this.#tslFnMaterializeDepth;
   }
 
-  /** @internal */
+  /** Enters a nested `shaderTslFn` materialization scope. @internal */
   enterTslFnMaterialize(): void {
     this.#tslFnMaterializeDepth += 1;
     if (this.#tslFnMaterializeDepth > 64) {
@@ -1933,7 +1933,7 @@ export class ShaderGraphBuilder {
     }
   }
 
-  /** @internal */
+  /** Leaves a nested `shaderTslFn` materialization scope. @internal */
   leaveTslFnMaterialize(): void {
     this.#tslFnMaterializeDepth -= 1;
   }

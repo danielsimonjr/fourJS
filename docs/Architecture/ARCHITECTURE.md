@@ -726,7 +726,7 @@ Regenerate: `bun run graph` · Check: `repo-tools check . --docs=docs/Architectu
 | Claim                | Value | Source                |
 | -------------------- | ----- | --------------------- |
 | runtimeCircularDeps  | 0     | dependency-graph.json |
-| typeOnlyCircularDeps | 21    | dependency-graph.json |
+| typeOnlyCircularDeps | 22    | dependency-graph.json |
 
 The gate checks only the two cycle counts. The file, export and line counts in Key Statistics
 preserve an older graph snapshot. The gate does not check them. The gate reads more files than
