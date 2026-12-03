@@ -8,6 +8,31 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-03 — r187 constants audit (#1406a)
+
+- `docs/R187-CONSTANTS.md` enumerates every one of the **211** `export const`
+  bindings of r187 `src/constants.js` (beginning with `REVISION = "187"`) and
+  maps each to a fourJS constant, a fourJS string-union member, or a
+  documented no-equivalent reason: **133** rows map to fourJS (`MaterialSide`,
+  `BlendMode`, the custom-blending equations and factors, `StencilFunc`/
+  `StencilOp`, the texture wrap/filter/min-filter unions, `DepthPacking`,
+  `ActionLoop`, the interpolation and smooth-track-ending unions, the clip
+  blend modes, `ShaderToneMappingOperator`, `TextureFormat`,
+  `TextureBlockFormat`, and the color-space/transfer strings); **78** rows
+  record why fourJS has no equivalent. The numeric divergence is deliberate:
+  three renumbers WebGL enums into its own ids while fourJS spells the
+  vocabulary as WebGPU/GLSL-name strings and carries the real GL codes in
+  `customBlending`. No `three/tsl` name is credited; the documented lower
+  bound stays at **812 of 819**.
+- `packages/math/tests/r187-constants.test.ts` reads
+  `node_modules/three/src/constants.js` at test time — export list from the
+  source text, values from the imported module — and fails when a table row
+  is missing, when a recorded r187 value differs, when a doc row names an
+  export that no longer exists, or when a new r187 constant appears without a
+  row. Mapped fourJS cells must resolve to the identifier and member strings
+  of the cited `packages/<pkg>/src/<file>.ts`. `REVISION` is asserted as the
+  string `"187"`. The legacy utility audit remains open (#1406b).
+
 ### 2026-12-03 — Shader source compatibility decision (RFC 0012, #1405)
 
 - Proposed RFC 0012 (`docs/rfcs/0012-shader-source-compatibility.md`; owner
