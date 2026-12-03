@@ -254,7 +254,16 @@ describe("r187 legacy utility audit — challenger", () => {
    * or the signed arrays at all, so the scale table is untested per type.
    */
   it("agrees with r187 normalize/denormalize on every supported array type", () => {
-    const factories: Array<() => ArrayBufferView> = [
+    type ComponentArray =
+      | Float32Array
+      | Uint32Array
+      | Uint16Array
+      | Uint8Array
+      | Uint8ClampedArray
+      | Int32Array
+      | Int16Array
+      | Int8Array;
+    const factories: Array<() => ComponentArray> = [
       () => new Float32Array(1),
       () => new Uint8Array(1),
       () => new Uint8ClampedArray(1),
