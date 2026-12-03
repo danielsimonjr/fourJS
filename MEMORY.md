@@ -5343,3 +5343,5 @@ backdrop)` is `mixElement` — the alpha is the receiver — so a builder that
   packs a light's color times its intensity in native diffuse units (three.js
   intensity over π); the mirror multiplies by π to hand the model r187's
   radiance units. Supersedes the 768-of-819 standing facts above.
+
+- 2026-12-03 — Wave 3b plan review (#1448) against `three@0.187.0`: `NormalBlending` / `AdditiveBlending` / blend factors are **not** `three/tsl` exports (import from `three`). `ChainMap` keys must be objects (`WeakMap`). `InspectorBase.begin`/`finish` toggle `isRunning`. `ComputeNode([8,1,1])` writes `localId.x` as 0..7, not 0 or 1, and does not pad `[8]`. Omitting a workgroup barrier is not a CPU-stable `0`. `ToonOutlinePassNode` / `toonOutlinePass` are already in the 768. #1380b was not edited.

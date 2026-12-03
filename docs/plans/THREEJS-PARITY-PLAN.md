@@ -10,11 +10,11 @@
 
 **Goal:** Close the in-scope r187 gaps: named behavioral credit for the remaining
 `three/tsl` bindings (819 tracked names; `docs/parity-score.json` on `main` at
-`60f69970c` is **742/819** = 526 inventory + 216 outside) plus the
+`fcabc01c` is **768/819** = 526 inventory + 242 outside) plus the
 documentation and capability gaps in `TODO.md`, `docs/R187-*.md`, and
-`docs/COMPATIBILITY.md`. #1433 still holds `ToonOutlinePassNode` and
-`toonOutlinePass`; those two names are not in the 742. `PassNode`, `pass`,
-`passTexture`, and `depthPass` already are.
+`docs/COMPATIBILITY.md`. `ToonOutlinePassNode` and `toonOutlinePass` are already
+in that 768, with `PassNode`, `pass`, `passTexture`, and `depthPass`. Fifty-one
+tracked names remain uncredited.
 
 **Architecture:** Native fourJS APIs stay the application surface. r187 TSL names
 are compared through dual-backend Chromium readbacks (WebGL2 and WebGPU,
@@ -25,10 +25,13 @@ test asserts that three-way agreement. Static imports in fixtures are not credit
 `webgpu`, pinned `three@0.187.0` from `packages/math`, inventory CLIs in
 `tools/docs/`.
 
-**Baseline:** fourJS `main` at `60f69970c` (2026-12-02), score 742/819. Wave 3a
-below was re-checked against `three@0.187.0` (`node_modules/three/build/three.tsl.js`,
-the `three/tsl` entry) and that score. Constraints in older issue bodies that
-say “do not edit files of #1368–#1372” no longer apply; those PRs are on main.
+**Baseline:** fourJS `main` at `fcabc01c` (2026-12-03), score 768/819. Wave 3a
+is merged (#1394a/b, #1395a/b, #1382a/b, #1380a, #1380c). Wave 3b packets below
+were re-checked against
+`three@0.187.0` (`node_modules/three/build/three.tsl.js`, the `three/tsl` entry)
+and that score. #1380b is in progress on another branch; this plan does not
+edit its packet. Constraints in older issue bodies that say “do not edit files
+of #1368–#1372” no longer apply; those PRs are on main.
 
 **Out of scope:** [#1414](https://github.com/danielsimonjr/fourJS/issues/1414)
 (owner-run hardware) and [#1415](https://github.com/danielsimonjr/fourJS/issues/1415)
@@ -136,7 +139,7 @@ not start until the previous flight’s PRs are on `main`. Adjustments versus
 the suggested grouping: **#1390 does not edit `shader-mat2-page.ts`** (that
 file is #1378’s); **#1380, #1398, #1403, #1407, #1408, #1409, #1410, #1411,
 #1413** are split; **#1380a and #1380c from `main`, then #1380b** (shared
-`lights.ts`; wait until both filter PRs are on `main`); **#1398a then
+`lights.ts`; wait until both filter PRs are on `main`); **#1398d then
 #1399** (shared PMREM helpers); **#1403a then #1403b**; **#1383 then #1402**
 and **#1408** (shared Three JSON writer and loader guide); **#1387 then
 #1388** on shadow passes; **#1410 then #1411** on `packages/text`.
@@ -183,9 +186,9 @@ they must merge `main` again after #1401.
 
 ### Wave 3 — lighting / remaining TSL families
 
-Three flights of four, plus a second 3a flight so the four-slot cap still holds.
-Every sub-packet branches from `main`. Do not stack. #1380b does not run beside
-the filter packets. #1399 does not run beside #1398a.
+Three flights of four, plus a second 3a flight and a second 3b flight so the
+four-slot cap still holds. Every sub-packet branches from `main`. Do not stack.
+#1380b does not run beside the filter packets. #1399 does not run beside #1398d.
 
 **Flight 3a** (first four; all from `main`)
 
@@ -207,19 +210,26 @@ the filter packets. #1399 does not run beside #1398a.
 
 **Flight 3b**
 
-| Slot | Issue  | Size | Depends on                   | Exclusive / primary files                                                           |
-| ---- | ------ | ---- | ---------------------------- | ----------------------------------------------------------------------------------- |
-| A    | #1380b | M    | **#1380a and #1380c merged** | lighting node constructors; `packages/render/src/lights.ts`. Branch from `main`.    |
-| B    | #1397  | M    | 3a                           | `packages/render-webgpu` compute; `docs/R187-TSL-COMPUTE.md`                        |
-| C    | #1398a | M    | 3a                           | `QuadMesh`, `CubeRenderTarget`, `three/tsl` `PMREMGenerator`                        |
-| D    | #1398c | S    | 3a                           | `BlendMode`, `ChainMap`, `Color4`, `InspectorBase`, `RendererUtils` (package tests) |
+| Slot | Issue  | Size | Depends on                   | Exclusive / primary files                                                                                                                 |
+| ---- | ------ | ---- | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| A    | #1380b | M    | **#1380a and #1380c merged** | lighting node constructors; `packages/render/src/lights.ts`. Branch from `main`. Another agent is building this. Do not edit this packet. |
+| B    | #1397a | M    | 3a                           | new `shader-compute-class-page.mjs`. `AtomicFunctionNode`, `BarrierNode`, `WorkgroupInfoNode`. Not the 46-name compute fixtures.          |
+| C    | #1398a | M    | 3a                           | `QuadMesh`, `CubeRenderTarget`. Not `PMREMGenerator`. Do not edit `cube-background-check.ts`.                                             |
+| D    | #1398c | S    | 3a                           | host tests: `BlendMode`, `ChainMap`, `Color4`, `InspectorBase`, `RendererUtils`. No GPU fixture.                                          |
+
+**Flight 3b-2** (from `main`; no file overlap with 3b)
+
+| Slot | Issue  | Size | Depends on | Exclusive / primary files                                                                            |
+| ---- | ------ | ---- | ---------- | ---------------------------------------------------------------------------------------------------- |
+| A    | #1397b | M    | none       | new `shader-compute-dispatch-page.mjs`. `ComputeBuiltinNode`, `ComputeNode`, `SubgroupFunctionNode`. |
+| B    | #1398d | M    | none       | `three/tsl` `PMREMGenerator` only. Split out of #1398a so the quad/cube PR stays under 800 lines.    |
 
 **Flight 3c**
 
 | Slot | Issue  | Size | Depends on        | Exclusive / primary files                                                    |
 | ---- | ------ | ---- | ----------------- | ---------------------------------------------------------------------------- |
-| A    | #1398b | M    | 3b                | `StorageBufferAttribute`, `StorageInstancedBufferAttribute`                  |
-| B    | #1399  | M    | **#1398a merged** | `NodeMaterial` observer, `pmremTexture`, `range`, `reference$1`, `Three_TSL` |
+| A    | #1398b | M    | 3b and 3b-2       | `StorageBufferAttribute`, `StorageInstancedBufferAttribute`                  |
+| B    | #1399  | M    | **#1398d merged** | `NodeMaterial` observer, `pmremTexture`, `range`, `reference$1`, `Three_TSL` |
 | C    | #1385  | M    | **#1395 merged**  | `tools/transpile-glsl.mjs`; new `offline-glsl-outparam-check.ts`             |
 | D    | #1389  | M    | none              | `packages/diagnostics`; `inspector-backend-memory-page.mjs`                  |
 
@@ -259,6 +269,7 @@ the filter packets. #1399 does not run beside #1398a.
 | A    | #1403b | M    | **#1403a merged** | wide-line node overrides; do not edit the #1403a fixture                                                      |
 | B    | #1407  | L    | #1405 helpful     | `.four` binary; `scene-serializers.ts`, `manifest-catalog.ts`, `packages/serialization`                       |
 | C    | #1410  | L    | none              | `packages/text/src/sdf-atlas.ts`, `packages/fourjs/src/sdf-text-material.ts`; #1410a then #1410b on this slot |
+| D    | #1428  | S    | none              | `RenderOutputNode` at pixel ratio 2. New page. Do not edit `screen-coordinate-page.ts`. Ledger delta 0.       |
 
 **Flight 4e** (after #1410)
 
@@ -442,6 +453,28 @@ second PR.
 3. CPU: `screenDPR` equals the pixel ratio you set on both renderers (use 1 and 2). `viewportCoordinate` is window coordinate minus viewport origin. `viewportSize` is viewport width and height. `viewportUV` is that coordinate divided by that size. For `RenderOutputNode`, pick one tone operator already credited in `shader-tone-mapping-page.mjs` and apply the same closed-form curve, then the output transfer, in the CPU value.
 4. Do not credit `screenCoordinate`, `screenSize`, `screenUV`, `viewport`, or `renderOutput`. They are already credited. Draw at least two different viewports so no row is a constant equal to the clear color.
 5. Traps: `RenderOutputNode` argument order is color, then tone mapping, then output color space. A 1×1 target hides a wrong viewport origin. Update the ledger heading list in `tools/docs/parity-score-ledger.mjs` or the new names never enter `parity-score.json`.
+
+### #1428 — RenderOutputNode black at pixel ratio 2 (S, flight 4d slot D)
+
+Follow-up from #1424 / #1379. `RenderOutputNode` is already credited at pixel ratio 1 in `tests/browser/fixtures/screen-coordinate-page.ts`. Expected ledger delta: **0**. Do not add the name again.
+
+Branch `cursor/parity-1428-render-output-dpr` from `main`. Template: merged PR #1420 for the float readback. Create `tests/browser/fixtures/shader-render-output-dpr-page.mjs`, `shader-render-output-dpr-expected.mjs`, `shader-render-output-dpr-check.ts`, `tests/browser/shader-render-output-dpr.spec.ts`, and `tests/browser/webgpu/shader-render-output-dpr.spec.ts`. Do not edit `screen-coordinate-page.ts`.
+
+`setPixelRatio(2)` on both renderers. The screen-metric rows already match at DPR 2. This packet only asks why `RenderOutputNode` writes black on the r187 class after that call.
+
+- If the black output is a harness gap, fix the page and compare DPR 2 on WebGL2 and WebGPU. The texel is off-center, not the clear color, and matches the same closed-form tone curve plus output transfer used at DPR 1.
+- If the black output is r187 behavior on this path, document that in `docs/R187-PARITY-STATUS.md` with the smallest reproduction and leave the DPR 1 credit unchanged.
+
+PR body says `Closes #1428`. Parent issue #1373 is not closed by this PR.
+
+**Challenger targets (#1428):**
+
+1. Editing `screen-coordinate-page.ts`. This packet owns a new page.
+2. Adding `RenderOutputNode` to `parity-score.json` again. Delta is 0.
+3. A 1×1 target or a center-only sample. The texel is off-center.
+4. Treating a black r187 texel as a pass because the clear color is also black.
+5. Running only one Playwright project.
+6. Leaving r187 black undocumented. If the class stays black at DPR 2, the ledger says so and the DPR 1 credit is unchanged.
 
 ### #1380 — Lighting nodes and shadow filters (L — three PRs from `main`)
 
@@ -887,60 +920,168 @@ package value-equality vs `three/tsl`. 127 other math names already live in
 `docs/R187-TSL-MATH-UTILITIES.md`. **Depends on:** #1400. **Split:** integer pack
 nodes vs constants.
 
-### #1397 — Compute builtins, atomics, barriers, subgroups (M)
+### #1397 — Compute class exports (two PRs from `main`)
 
-**Names:** `AtomicFunctionNode`, `BarrierNode`, `ComputeBuiltinNode`,
-`ComputeNode`, `SubgroupFunctionNode`, `WorkgroupInfoNode`.
+The six class names are runtime exports of `three/tsl` in `three@0.187.0` and are absent from `docs/parity-score.json` on `fcabc01c`. The 46 function exports in the same six files are already inventory credit via `docs/R187-TSL-COMPUTE.md` (`atomicAdd`, `workgroupBarrier`, `workgroupArray`, `localId`, `compute`, `computeKernel`, `subgroupAdd`, `invocationLocalIndex`, and the rest of that inventory). Do not credit those functions again. `invocationLocalIndex` is an `IndexNode`, not a `ComputeBuiltinNode`.
 
-**Files:** `packages/render-webgpu` compute path; `docs/R187-TSL-COMPUTE.md`.
-State WebGL2 behavior per name (supported, emulated, or rejected) in the ledger.
-Reuse compute fixtures by **adding a new page**, not editing the 46-name
-inventory fixtures concurrently. **Depends on:** 3a.
+`docs/R187-TSL-COMPUTE.md` says the six-module inventory excludes the default class declarations. This packet credits the classes. Appending a class section to that file is allowed. Do not edit `compute-atomics-page.mjs`, `compute-subgroups-page.mjs`, `integer-storage-page.mjs`, `counted-compute-page.mjs`, or `compute-readback-page.mjs`.
 
-**Steps**
+WebGL2: these classes are compute. A name search of `packages/render-webgl` found no compute dispatch. Do not invent an error code. Constructing `new AtomicFunctionNode(...)` on the CPU does not throw. Wrap the class in a `ComputeNode`, then call fourJS compute and r187 `WebGLRenderer.compute` with that node. Assert both throw, and quote both messages in the test. If either side does not throw, stop and do not write "rejected" in the ledger. The WebGPU project does the storage readback.
 
-1. Copy a WebGPU compute readback from `tests/browser/fixtures/integer-storage-page.mjs` into a new page `shader-compute-builtins-page.mjs`. Add `tests/browser/webgpu/compute-builtins.spec.ts`. State WebGL2 per name in the ledger: supported, emulated, or rejected. Do not edit the fixtures that already credit the 46 compute inventory names. Update `docs/R187-TSL-COMPUTE.md`.
-2. Constructors, all WebGPU-only in the r187 file comments:
-   - `AtomicFunctionNode(method, pointerNode, valueNode)` (`AtomicFunctionNode.js`)
-   - `BarrierNode(scope)` (`BarrierNode.js`)
-   - `ComputeBuiltinNode(builtinName, nodeType)` (`ComputeBuiltinNode.js`)
-   - `ComputeNode(computeNode, workgroupSize)` (`ComputeNode.js`)
-   - `SubgroupFunctionNode(method, aNode = null, bNode = null)`
-   - `WorkgroupInfoNode(scope, bufferType, bufferCount = 0)`
-3. CPU: a storage buffer `[1, 2, 3]` after an atomic add of 5 at index 1 is `[1, 7, 3]`. `ComputeBuiltinNode` for the local invocation index matches `gl_LocalInvocationIndex` / `local_invocation_index` for a workgroup of 8 (values 0..7). `BarrierNode` is checked by a write-then-read across invocations that fails without the barrier and passes with it, compared to the same r187 node. If the SwiftShader adapter has no subgroups, record that and still compare the CPU result of the subgroup method where the API returns a defined fallback. Do not skip the name.
-4. Traps: argument order for atomics is method, pointer, value. `WorkgroupInfoNode` is scope, type, then count. WebGL2 rejection must be an asserted error, not a missing spec file.
+**#1397a — atomic, barrier, workgroup classes. Expected ledger delta: +3 outside.**
 
-### #1398 — renderers/common exports (L — three PRs)
+Credit only `AtomicFunctionNode`, `BarrierNode`, `WorkgroupInfoNode`. Flight 3b slot B.
 
-**Names:** `BlendMode`, `ChainMap`, `Color4`, `CubeRenderTarget`, `InspectorBase`,
-`PMREMGenerator`, `QuadMesh`, `RendererUtils`, `StorageBufferAttribute`,
-`StorageInstancedBufferAttribute`.
+Template: merged PR #1322 (`tests/browser/fixtures/integer-storage-page.mjs`, `tests/browser/webgpu/integer-storage.spec.ts`). Copy the dispatch and storage-readback skeleton only. That page is 285 lines; do not copy the integer-type matrix. Branch `cursor/parity-1397a-compute-class` from `main`.
 
-**1398a:** `QuadMesh`, `CubeRenderTarget`, **`three/tsl` `PMREMGenerator`**
-(different binding from `three`’s — compare the TSL one explicitly). Flight 3b.
-**1398b:** storage attributes (`packages/geometry` + WebGPU). Flight 3c, after
-1398a.
-**1398c:** remaining host utilities as package tests. Flight 3b; no PMREM edits.
+Create:
 
-**Depends on:** Wave 2. Last PR `Closes #1398`. Do not run #1399’s PMREM work
-in the same flight as #1398a.
+- `packages/render-webgpu/src/shader-compute-class.ts`
+- `packages/render-webgpu/tests/shader-compute-class.test.ts`
+- `tests/browser/fixtures/shader-compute-class-page.mjs`
+- `tests/browser/fixtures/shader-compute-class-expected.mjs` (no renderer import)
+- `tests/browser/fixtures/shader-compute-class-check.ts`
+- `tests/browser/webgpu/shader-compute-class.spec.ts`
+- `tests/browser/shader-compute-class-webgl.spec.ts` (rejection only; project `chromium`)
 
-**Steps**
+Signatures in r187 `src/nodes/gpgpu/`:
 
-1. Three PRs. 1398a then 1398b. 1398c can run beside 1398a but must not edit PMREM files. Last PR says `Closes #1398`. Do not run #1399's PMREM work in the same flight as 1398a.
-2. 1398a. Copy a cube render from `cube-background-check.ts` into a new fixture. Signatures:
-   - `class QuadMesh` `constructor(material)` in `src/renderers/common/QuadMesh.js`
-   - `class CubeRenderTarget` `constructor(size = 1, options = {})` in `CubeRenderTarget.js`
-   - `three/tsl` `PMREMGenerator` is `src/renderers/common/extras/PMREMGenerator.js` `constructor(renderer)`. The `three` entry's `PMREMGenerator` is `src/extras/PMREMGenerator.js`. Import the TSL one from `three/tsl` and compare that binding.
-3. 1398b. `class StorageBufferAttribute` and `class StorageInstancedBufferAttribute`, both `constructor(count, itemSize, typeClass = Float32Array)` in `src/renderers/common/`. Round-trip a float and an int buffer on WebGPU against r187. Files: `packages/geometry` and the WebGPU renderer.
-4. 1398c package tests, no GPU required unless a value is only visible on the GPU:
-   - `BlendMode(blending = NormalBlending)` in `src/renderers/common/BlendMode.js` (this class, not the `blendBurn` functions)
-   - `ChainMap()`
-   - `Color4(r, g, b, a = 1)`
-   - `InspectorBase()`
-   - `RendererUtils` is a module namespace, not a class. Compare each function to r187: `saveRendererState(renderer, state = {})`, `resetRendererState(renderer, state)`, `restoreRendererState(renderer, state)`, and the matching `Scene` and combined helpers in `RendererUtils.js`.
-5. CPU: `Color4(0.2, 0.4, 0.6, 0.8)` stores those four components. `CubeRenderTarget(4)` has size 4. `PMREMGenerator` from-scene of a constant red room produces the same mip 0 face color as r187 within half-float tolerance, and a second roughness mip that is not the same texel as mip 0.
-6. Traps: crediting `three`'s `PMREMGenerator` does not credit the TSL binding. `Color4` alpha defaults to 1. `StorageBufferAttribute` argument order is count, itemSize, typeClass.
+- `class AtomicFunctionNode` `constructor(method, pointerNode, valueNode)`. `AtomicFunctionNode.ATOMIC_ADD` is the string `atomicAdd`. One lane. Storage words `[1, 2, 3]`, add `5` at index 1, CPU result `[1, 7, 3]`.
+- `class BarrierNode` `constructor(scope)`. The credited function is `workgroupBarrier = () => barrier('workgroup').toStack()`. Construct `new BarrierNode('workgroup')` and call `.toStack()` the same way. Do not credit `workgroupBarrier`.
+- `class WorkgroupInfoNode` `constructor(scope, bufferType, bufferCount = 0)`. The credited function is `workgroupArray(type, count) => new WorkgroupInfoNode('Workgroup', type, count)`. Construct `new WorkgroupInfoNode('Workgroup', 'uint', 4)`. Scope is the string `Workgroup`, then type, then count.
+
+CPU barrier and workgroup: one workgroup of two lanes. Lane 0 writes `5` into workgroup element 0. With `new BarrierNode('workgroup')` then `.toStack()`, lane 1 reads `5`. Compare fourJS, r187, and the integer `5`. Unsigned words stay in an integer storage buffer. Do not write them to an unorm target. Do not add a fixture row that omits the barrier and expects `0`: that race is undefined on the GPU and can still read `5`.
+
+PR body says `Part of #1397` on its own line. It does not contain `Closes`.
+
+**Challenger targets (#1397a):**
+
+1. Construct `atomicAdd(...)` and claim `AtomicFunctionNode`. The function is already credited. The test must call `new AtomicFunctionNode`.
+2. Swap method and pointer (`new AtomicFunctionNode(pointer, 'atomicAdd', 5)`). The method string on the node is `atomicAdd`.
+3. `WorkgroupInfoNode` argument order `(type, count)` with no scope, matching `workgroupArray` instead of the class.
+4. A barrier test with one lane. The read must come from the other lane.
+5. WebGL2 covered by deleting the spec file. The chromium spec has to assert the throw.
+6. Crediting `workgroupArray` or `workgroupBarrier` in the new ledger rows.
+
+**#1397b — builtin, compute node, subgroup class. Expected ledger delta: +3 outside.**
+
+Credit only `ComputeBuiltinNode`, `ComputeNode`, `SubgroupFunctionNode`. Flight 3b-2 slot A. Branch `cursor/parity-1397b-compute-dispatch` from `main`. Do not edit #1397a files.
+
+Template: #1322, same skeleton rule. Create `packages/render-webgpu/src/shader-compute-dispatch.ts`, `packages/render-webgpu/tests/shader-compute-dispatch.test.ts`, `tests/browser/fixtures/shader-compute-dispatch-page.mjs`, `shader-compute-dispatch-expected.mjs`, `shader-compute-dispatch-check.ts`, `tests/browser/webgpu/shader-compute-dispatch.spec.ts`, and `tests/browser/shader-compute-dispatch-webgl.spec.ts`.
+
+Signatures:
+
+- `class ComputeBuiltinNode` `constructor(builtinName, nodeType)` in `ComputeBuiltinNode.js`. The class exports used by the five credited builtins are `numWorkgroups`, `workgroupId`, `globalId`, `localId` (`uvec3`), and `subgroupSize` (`uint`). There is no scalar local-invocation-index builtin on this class. Construct `new ComputeBuiltinNode('localId', 'uvec3')`. Workgroup size `[2, 2, 2]`. For linear lane `i` in `0..7`, CPU `localId` is `(i % 2, Math.floor(i / 2) % 2, Math.floor(i / 4))`. Write the three components. Do not expect the scalar series `0..7`.
+- `class ComputeNode` `constructor(computeNode, workgroupSize)`. It does not take a count, and it does not pad `workgroupSize` to three elements. `new ComputeNode(node, [8])` leaves `.workgroupSize` as `[8]`, not `[8, 1, 1]`. `computeKernel` does that padding, and `compute(node, count, workgroupSize)` sets `.count` or `.dispatchSize`. Both functions are already credited. Pass `[8, 1, 1]` into the constructor and assert `.workgroupSize` deep-equals `[8, 1, 1]` on the r187 instance and on the fourJS helper. Then set `.count = 8` the way `compute()` does when count is a number, and dispatch. CPU: eight lanes in one workgroup of size `[8, 1, 1]` write `localId.x` as `0,1,2,3,4,5,6,7`. That is not `0` or `1`.
+- `class SubgroupFunctionNode` `constructor(method, aNode = null, bNode = null)`. `SubgroupFunctionNode.SUBGROUP_ADD` is the string `subgroupAdd`. Always assert `node.method === 'subgroupAdd'` and that `aNode` is the node you passed, on both the r187 instance and the fourJS helper. That host check is the credit if the adapter has no subgroups. If both the fourJS device and the r187 device report subgroups, also write one storage word: two active lanes holding `3` and `4` reduce to `7`. If either device lacks subgroups, do not invent that word and say so in the ledger. Do not credit `subgroupAdd`.
+
+The PR that merges last of #1397a and #1397b says `Closes #1397`, and only if the other is already on `main`. Until then the body says `Part of #1397` and does not contain `Closes`.
+
+**Challenger targets (#1397b):**
+
+1. Treating `localId` as `gl_LocalInvocationIndex` and expecting `0,1,2,3,4,5,6,7`.
+2. `new ComputeNode(node, 8)` with a number, or `new ComputeNode(node, [8])` asserted as `[8, 1, 1]`. The class does not pad.
+3. Calling `compute()` and crediting `ComputeNode`. `compute` is already credited.
+4. Skipping `SubgroupFunctionNode` when SwiftShader has no subgroups. The method string check still runs.
+5. `SubgroupFunctionNode` argument order `(aNode, method)`.
+6. A WebGL2 spec that only skips. It must assert the throw.
+
+### #1398 — renderers/common exports (L — four PRs from `main`)
+
+None of these ten names are keys in `docs/parity-score.json` on `fcabc01c`. `blendBurn` and the other display blend functions are different exports and are already credited. Do not credit them here.
+
+Four PRs, each from `main`. #1398a, #1398c, and #1398d write `Part of #1398` and do not contain `Closes`. #1398b (flight 3c, unchanged scope) writes `Closes #1398` only when #1398a, #1398c, and #1398d are already on `main`. If #1398b merges earlier, it also says `Part of #1398` and the last remaining child writes `Closes #1398`.
+
+**#1398a — QuadMesh and CubeRenderTarget. Expected ledger delta: +2 outside.**
+
+Credit only `QuadMesh` and `CubeRenderTarget`. Flight 3b slot C. PMREM is #1398d.
+
+Template: merged PR #1420 (`tests/browser/fixtures/shader-viewport-depth-page.mjs`, `viewport-depth-check.ts`, both Playwright specs). Branch `cursor/parity-1398a-quad-cube` from `main`.
+
+`tests/browser/fixtures/cube-background-check.ts` is 4390 lines and is frozen. Do not copy that file. Copy the float-target readback from #1420.
+
+Create:
+
+- `packages/render/src/shader-quad-cube.ts`
+- `packages/render/tests/shader-quad-cube.test.ts`
+- `tests/browser/fixtures/shader-quad-cube-page.mjs`
+- `tests/browser/fixtures/shader-quad-cube-expected.mjs` (no renderer import)
+- `tests/browser/fixtures/shader-quad-cube-check.ts`
+- `tests/browser/shader-quad-cube.spec.ts`
+- `tests/browser/webgpu/shader-quad-cube.spec.ts`
+
+Signatures, verified in r187:
+
+- `class QuadMesh` `constructor(material)` in `src/renderers/common/QuadMesh.js`. One argument. `render(renderer)` assigns a clip-space `vertexNode` fullscreen triangle, then calls `renderer.render(this, camera)` with the module camera `OrthographicCamera(-1, 1, 1, -1, 0, 1)`. The shared geometry is also a fullscreen triangle. `flipY` is an argument of the unexported `QuadGeometry`, not of `QuadMesh`. The r187 file comment says the module is for `WebGPURenderer`. Run both Playwright projects. If r187 `WebGLRenderer` throws or stays at the clear color, assert that in the chromium spec and still compare WebGPU pixels. Do not skip the chromium spec.
+- `class CubeRenderTarget` `constructor(size = 1, options = {})` in `src/renderers/common/CubeRenderTarget.js`. It calls `super(size, size, options)` and sets `isCubeRenderTarget` true.
+
+CPU and readback. Clear color `(0.05, 0.1, 0.15, 1)`.
+
+- `QuadMesh`: material color from UV, `(uv.x, uv.y, 0.25, 1)`. Read the texel at UV `(0.25, 0.75)`, not the center. A mirrored UV (the `flipY` triangle) fails that texel and can still pass a center sample. Compare fourJS, r187, and the CPU UV value within 3 half-float ulps per channel.
+- `CubeRenderTarget(4)`: `width` and `height` are 4. Render a box whose +X face is `(0.8, 0.2, 0.1, 1)` and whose -X face is `(0.1, 0.2, 0.8, 1)`. Read one texel on each of those faces, off-center on the face. Both texels differ from the clear color and from each other. `new CubeRenderTarget()` is size 1. Do not pass size as the second argument.
+
+Both Playwright projects. Declare the readback rectangle in the check file and use that same rectangle when sampling. An unused margin constant is a bug.
+
+**Challenger targets (#1398a):**
+
+1. A centered texel only. The mirrored fullscreen triangle still matches the center.
+2. `CubeRenderTarget` constructed as `(options, size)` or as `(width, height)`.
+3. Both faces the same color, so a swapped cube face still passes.
+4. The declared crop is larger than the samples the spec reads.
+5. Copying `cube-background-check.ts` into the PR (4390 lines, over the 800 line cap, and that file is frozen).
+6. Crediting `PMREMGenerator` in this PR. That name is #1398d.
+
+**#1398d — three/tsl PMREMGenerator. Expected ledger delta: +1 outside.**
+
+Credit only the `PMREMGenerator` binding on `three/tsl`. Flight 3b-2 slot B. Branch `cursor/parity-1398d-pmrem` from `main`. Do not edit #1398a files. #1399 waits for this PR, not for #1398a.
+
+Template: #1420 for the float readback. Read `tests/browser/fixtures/ldr-prefilter-reference.mjs` (154 lines) for the cube-face sample shape. Do not edit it.
+
+Create `packages/render/src/shader-pmrem-tsl.ts`, `packages/render/tests/shader-pmrem-tsl.test.ts`, `tests/browser/fixtures/shader-pmrem-tsl-page.mjs`, `shader-pmrem-tsl-expected.mjs`, `shader-pmrem-tsl-check.ts`, `tests/browser/shader-pmrem-tsl.spec.ts`, and `tests/browser/webgpu/shader-pmrem-tsl.spec.ts`.
+
+Signatures. `import { PMREMGenerator } from "three/tsl"` is `src/renderers/common/extras/PMREMGenerator.js`, `constructor(renderer)`. `fromScene(scene, sigma = 0, near = 0.1, far = 100, options = {})`. Call `await renderer.init()` before `fromScene`. The `three` entry is a different class, `src/extras/PMREMGenerator.js`. Importing that class does not credit this name. Assert `PMREMGenerator` from `three/tsl` is not the same function as `PMREMGenerator` from `three`.
+
+Scene: a closed box, emissive red `(1, 0, 0)`, camera inside, sigma 0. Sample mip 0 at an off-center texel of one face, and one higher lod at that same texel. The two mip texels are different. CPU file: mip 0 at roughness 0 is the unfiltered capture, so that texel is `(1, 0, 0, 1)` within 3 half-float ulps per channel against fourJS and r187. The higher lod is fourJS versus r187 at the same texel, not an independent one-direction GGX. `_getGGXMaterial` calls `ggxConvolution`, which samples the cubemap; copying that function is not a CPU oracle. Do not replace mip 0 with "approximately red". If the TSL class throws on `WebGLRenderer`, assert that error in the WebGL2 spec, do not substitute the `three` class, and state the rejection in the ledger. WebGPU still does the texel comparison. This WebGL path was not executed while planning.
+
+**Challenger targets (#1398d):**
+
+1. Importing `PMREMGenerator` from `three` and listing the `three/tsl` spelling in the ledger.
+2. A constant red quad with no roughness mip. Mip 0 and the next mip must differ.
+3. `fromScene` called before `renderer.init()`. r187 throws.
+4. `fromScene` argument order `(sigma, scene)`.
+5. Averaging a whole face. Sample the declared texel.
+6. Treating `ggxConvolution` as a CPU formula of one direction times red. The higher lod is a cubemap filter.
+
+**#1398c — host renderer utilities. Expected ledger delta: +5 outside.**
+
+Credit only `BlendMode`, `ChainMap`, `Color4`, `InspectorBase`, `RendererUtils`. Flight 3b slot D. No GPU fixture. These values are visible on the CPU.
+
+Template: merged PR #1419 (`packages/materials/tests/shader-constructors.test.ts`) for the host assertion style. The code lives in render, not materials. Branch `cursor/parity-1398c-renderer-host` from `main`.
+
+Create `packages/render/src/renderer-common-host.ts`, append exports from `packages/render/src/index.ts`, and `packages/render/tests/renderer-common-host.test.ts`. The test imports `BlendMode`, `ChainMap`, `Color4`, `InspectorBase`, and `RendererUtils` from `three/tsl`. `NormalBlending`, `AdditiveBlending`, `SrcAlphaFactor`, `OneMinusSrcAlphaFactor`, and `AddEquation` are not on `three/tsl`. Import those constants from `three`.
+
+Signatures in `src/renderers/common/`:
+
+- `class BlendMode` `constructor(blending = NormalBlending)`. The constructor assigns `.blending` and then always sets `.blendSrc` to `SrcAlphaFactor`, `.blendDst` to `OneMinusSrcAlphaFactor`, and `.blendEquation` to `AddEquation` (those numeric constants come from `three`, not `three/tsl`). Passing `AdditiveBlending` from `three` changes `.blending` only. There is no factor switch in the constructor. This is the class, not `blendBurn`.
+- `class ChainMap` `constructor()`. Methods `get(keys)`, `set(keys, value)`, `delete(keys)`. Keys are objects. The maps are `WeakMap`s. String or number keys throw `TypeError`.
+- `class Color4` `constructor(r, g, b, a = 1)` extends `Color`. Alpha default is 1.
+- `class InspectorBase` `constructor()`. `getRenderer()` is null until `setRenderer`. `begin()` sets `isRunning` true. `finish()` sets `isRunning` false. They are not no-ops. The file comment says the inspector is for `WebGPURenderer`. The constructor itself does not touch a device. Host test only.
+- `RendererUtils` is the frozen module namespace on `three/tsl` (`Object.isFrozen(RendererUtils)` is true), not nine extra credits. Compare these functions, each one, against the r187 function on a stub renderer and a stub scene (no browser): `saveRendererState(renderer, state = {})`, `resetRendererState(renderer, state)`, `restoreRendererState(renderer, state)`, `saveSceneState(scene, state = {})`, `resetSceneState(scene, state)`, `restoreSceneState(scene, state)`, `saveRendererAndSceneState(renderer, scene, state = {})`, `resetRendererAndSceneState(renderer, scene, state)`, `restoreRendererAndSceneState(renderer, scene, state)`. `resetRendererState` also nulls MRT and the render-object function, sets the clear color to `0x000000`, clear alpha to 1, `autoClear` / `autoClearColor` / `autoClearDepth` / `autoClearStencil` to true, and `opaque` / `transparent` to true, and returns the saved state. `saveSceneState` stores `background`, `backgroundNode`, and `overrideMaterial`.
+
+CPU: `new Color4(0.2, 0.4, 0.6, 0.8)` stores those four components. `new Color4(0.2, 0.4, 0.6)` stores alpha 1. `const keyA = {}; const keyB = {};` then `new ChainMap().set([keyA, keyB], 7)` returns 7 from `get([keyA, keyB])` and undefined from `get([keyB, keyA])`. `new BlendMode(NormalBlending).blending` equals `NormalBlending` from `three`, and `.blendSrc` equals `SrcAlphaFactor` from `three`. `new InspectorBase().getRenderer()` is null and `isRunning` is false; after `begin()` `isRunning` is true; after `setRenderer(marker)` `getRenderer()` is `marker`.
+
+Ledger rows name `packages/render/tests/renderer-common-host.test.ts` and say host-only. The evidence file contains each export name as text.
+
+**Challenger targets (#1398c):**
+
+1. Importing `AdditiveBlending` from `three/tsl` (it is undefined) or asserting that `AdditiveBlending` changes `blendSrc`. The constructor does not.
+2. `ChainMap` keys that are strings, or `get` with the keys reversed. String keys throw. Reversed object keys must miss.
+3. `Color4` alpha left at 0 when the fourth argument is omitted.
+4. A GPU readback of `RendererUtils`. This packet must not add one.
+5. Crediting `saveRendererState` as its own `three/tsl` name. The binding is `RendererUtils`.
+6. Crediting `blendBurn` again.
+
+**#1398b — storage attributes. Expected ledger delta: +2 outside.** Flight 3c slot A. Not refreshed in this planning pass. Credit only `StorageBufferAttribute` and `StorageInstancedBufferAttribute`, both `constructor(count, itemSize, typeClass = Float32Array)` in `src/renderers/common/`. The first argument may be a typed array, in which case `itemSize` still follows it and the array is the buffer. Round-trip a float buffer and an int buffer on WebGPU against r187. Files: `packages/geometry` and the WebGPU renderer. Do not edit the #1397 or #1398a fixtures. Argument order is count, itemSize, typeClass.
 
 ### #1399 — Material, PMREM, range, reference leftovers (M)
 
@@ -950,12 +1091,12 @@ in the same flight as #1398a.
 **Files:** `packages/materials/src/node-material.ts`; PMREM under
 `packages/render`; package test that `Three_TSL` is the same object as
 `three/webgpu.TSL`; `reference$1` vs already-inventoried `reference`. **Depends
-on:** #1398a merged (flight 3c). **Split:** observer + range vs PMREM if the
-PMREM helpers still conflict with #1398a’s diff.
+on:** #1398d merged (flight 3c). **Split:** observer + range vs PMREM if the
+PMREM helpers still conflict with #1398d’s diff.
 
 **Steps**
 
-1. Start only after #1398a is on `main`. Copy the PMREM sample row from 1398a into a new fixture rather than editing 1398a's files if both diffs would conflict. Package test for `Three_TSL`.
+1. Start only after #1398d is on `main`. Copy the PMREM sample row from 1398d into a new fixture rather than editing 1398d's files. Package test for `Three_TSL`.
 2. Signatures:
    - `class NodeMaterial` `constructor()` in `src/materials/nodes/NodeMaterial.js`
    - `class NodeMaterialObserver` `constructor(builder)` in `manager/NodeMaterialObserver.js`
@@ -966,7 +1107,7 @@ PMREM helpers still conflict with #1398a’s diff.
    - In `node_modules/three/build/three.tsl.js`, `reference$1 = (name, type, object) => new ReferenceBaseNode(name, type, object)`. The ordinary `reference` constructs `ReferenceNode`. Compare both. Do not treat them as one credit.
    - `Three_TSL` is the frozen namespace object. `import * as Three_TSL from "three/tsl"` is not the test. The test is `three/tsl`'s exported `Three_TSL` equals `three/webgpu`'s `TSL` object (`===`).
 3. CPU: `range(0.25, 0.75)` on an instanced mesh stays inside [0.25, 0.75] for every instance and is not a single repeated value. `reference$1("roughness", "float", material)` reads back the material's roughness (0.3) and updates when you set 0.6. `NodeMaterialObserver` reports the same changed uniform names as r187 after one uniform write.
-4. Traps: `reference$1` argument order is name, type, object. `range` is min then max. `pmremTexture` level is the third argument. This packet must not run beside #1398a.
+4. Traps: `reference$1` argument order is name, type, object. `range` is min then max. `pmremTexture` level is the third argument. This packet must not run beside #1398d.
 
 ### #1383 — Three Object JSON type matrix (M)
 
