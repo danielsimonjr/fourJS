@@ -13,6 +13,11 @@
   "files": [
     "dist"
   ],
+  "devDependencies": {
+    "@fourjs/math": "workspace:*",
+    "@types/three": "0.187.0",
+    "three": "0.187.0"
+  },
   "scripts": {
     "build": "node ../../node_modules/typescript/bin/tsc -b tsconfig.build.json",
     "test": "vitest run --passWithNoTests"
