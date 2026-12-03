@@ -153,6 +153,7 @@ export function parseOutsideCreditsFromDocs() {
     "## Named comparisons through #1399 pmrem texture",
     "## Named comparisons through #1398b",
     "## Named comparisons through #1464 remainder-a",
+    "## Named comparisons through #1464 remainder-b",
   ];
   for (const heading of comparisonSections) {
     const start = entry.indexOf(heading);
