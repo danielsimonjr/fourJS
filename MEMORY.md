@@ -22,7 +22,7 @@ readable; never delete the pointer itself.
   `Object3D.DEFAULT_UP` into `position`, so a record with no `position` and no
   `matrix` is at `(0, 1, 0)` and a point/rect/ambient light is at the origin.
   The fourJS reader now mirrors that instead of leaving every light at `(0, 0,
-  0)`; an authored position or matrix still wins. `LightProbe` requires exactly
+0)`; an authored position or matrix still wins. `LightProbe` requires exactly
   27 finite coefficients in both engines (r187 throws on a missing `sh`), so a
   26- or 28-value record is a malformed record, not a truncation. The writer
   refuses non-finite light scalars/colours/probe coefficients _before_
