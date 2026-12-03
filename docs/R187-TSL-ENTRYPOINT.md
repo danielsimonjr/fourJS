@@ -1,6 +1,6 @@
 # Three.js r187 public TSL inventory
 
-The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **797 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
+The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **799 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
 
 | Existing inventory                                             | All names | Names on `three/tsl` |
 | -------------------------------------------------------------- | --------: | -------------------: |
@@ -684,3 +684,52 @@ faces, because a fourJS cube texture's chain must reach them.
 | Group                               | Newly counted binding | Evidence                                                                                                                                                                                                           |
 | ----------------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | #1398d three/tsl PMREMGenerator (1) | `PMREMGenerator`      | [PMREM fixture](../tests/browser/fixtures/shader-pmrem-tsl-page.mjs) · [CPU oracle](../tests/browser/fixtures/shader-pmrem-tsl-expected.mjs) · [Package checks](../packages/render/tests/shader-pmrem-tsl.test.ts) |
+
+## Named comparisons through #1399 pmrem texture
+
+The last two `three/tsl` names #1399 lists are compared here: `PMREMNode` and its
+`pmremTexture` factory. They do not overlap the six names the first half of the
+split credits, so on this branch — which starts from the `main` the first half
+has not reached yet — outside-inventory credit rises from **271** to **273** and
+the documented lower bound to **799 of 819** (526 inventory + 273 outside). Once
+the first half is on `main` the two sections sum to **805 of 819** (526 + 279),
+which is the figure this PR reports after merging `main`.
+
+`pmremTexture(value, uvNode, levelNode)` wraps a source texture, generates a
+PMREM for it the first time it is drawn, and samples the result at
+`roughnessToMip(level, maxLod)`. A fourJS graph never generates anything at draw
+time, so the fourJS helper takes the already-filtered cube #1398d's
+`PmremGenerator` published and emits the same lookup: the sampler's cube
+direction, and the level r187's `maxLod × r × (2 − r)` mapping gives a roughness.
+The level mapping is `shaderPmremLevel`, and the host rows check it against
+r187's `PMREMGenerator.lodToRoughness` by composing the two — four levels round
+trip.
+
+The pixel rows sample one off-centre texel of one box face at a five-rung
+roughness ladder on WebGL2 and WebGPU: mirror, three interior rungs and fully
+rough. The box is a closed six-plane interior with a distinct colour per GL face,
+so no clear colour leaks into any direction and the sampled direction is the
+wall's own. The roughness-0 row has an independent CPU value — roughness 0
+samples the unfiltered capture, so the red wall reads 1, 0, 0 on both engines and
+against the expected file. Every rougher rung is fourJS against r187 at the same
+texel and the same stated roughness, held to the same 0.0002 absolute band
+#1398d uses, for the same reason: r187's convolution samples the source cubemap,
+so a CPU formula copied from it would be the implementation checking itself. The
+ladder must move away from the mirror row and consecutive rungs must differ, so a
+lookup stuck at one level fails; mutating the level mapping makes the rough-level
+row red.
+
+Two argument-order traps are pinned rather than implied. The level is the third
+argument, so a two-argument call leaves `levelNode` null and sets `uvNode`; a
+call read as (value, level, uv) fails that row. And `three/webgpu` re-exports the
+TSL generator, so the classic `three` generator is the distinct class and the
+host rows assert that.
+
+r187's own classic `WebGLRenderer` is recorded as a rejection rather than
+skipped: the TSL generator guards on the renderer's own `hasInitialized`, which
+the classic renderer has no method for, so it throws before drawing. The chromium
+spec asserts that rather than substituting the WebGPU-class renderer.
+
+| Group                   | Newly counted bindings      | Evidence                                                                                                                                                                                                                                  |
+| ----------------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| #1399 PMREM texture (2) | `PMREMNode`, `pmremTexture` | [PMREM texture fixture](../tests/browser/fixtures/shader-pmrem-texture-page.mjs) · [CPU oracle](../tests/browser/fixtures/shader-pmrem-texture-expected.mjs) · [Package checks](../packages/materials/tests/shader-pmrem-texture.test.ts) |

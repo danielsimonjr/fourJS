@@ -8,6 +8,19 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-03 — TSL PMREM texture node (#1399 part two)
+
+- Added `@fourjs/materials` `shaderPmremTexture` and `shaderPmremLevel`
+  (`shader-pmrem.ts`), the lookup half of r187's `pmremTexture`: it samples a
+  filtered cube in a stated direction at the level r187's `maxLod × r × (2 − r)`
+  mapping gives a roughness. Generation stays #1398d's `PmremGenerator`, because
+  a fourJS graph draws from an already-published cube rather than regenerating
+  one per frame.
+- Credited `PMREMNode` and `pmremTexture` against r187 on the host and, through a
+  five-rung roughness ladder on WebGL2 and WebGPU, in pixels. On this branch the
+  documented lower bound is 799 of 819 (526 inventory + 273 outside); once
+  #1399 part one merges the two halves sum to 805 (526 + 279).
+
 ### 2026-12-03 — three/tsl PMREMGenerator (#1398d)
 
 - Added `@fourjs/render` `PmremGenerator` and `createPmremCube`

@@ -98,6 +98,11 @@ export {
   type ShaderAuthorFrame,
 } from "./shader-diagnostics.js";
 export { ShaderUniformArray } from "./shader-uniform-array.js";
+export {
+  shaderPmremLevel,
+  shaderPmremTexture,
+  type ShaderPmremTextureOptions,
+} from "./shader-pmrem.js";
 export type {
   ShaderOperand,
   ShaderInputValue,
