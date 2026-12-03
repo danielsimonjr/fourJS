@@ -8,6 +8,15 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-03 — Wave 4 plan review (PR #1463)
+
+- Remainder packets no longer credit `renderOutput` while #1428's DPR-2 defect
+  is open. `glsl` / `glslFn` / `wgsl` / `wgslFn` are documented-unverifiable
+  (#1405 / RFC 0012), not silent score rows. Closed #1373 is not a `Closes`
+  target; the plan now includes a remainder tracking-issue template.
+- Flight 4a starts with four concurrent slots (remainder-a, remainder-b,
+  #1405, #1457).
+
 ### 2026-12-03 — TSL PMREM texture node (#1399 part two)
 
 - Added `@fourjs/materials` `shaderPmremTexture` and `shaderPmremLevel`

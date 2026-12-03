@@ -1,7 +1,9 @@
 # three.js r187 parity sprint plan
 
 > **For agentic workers:** implement one GitHub issue per PR. Use this file as the
-> queue of record for [#1373](https://github.com/danielsimonjr/fourJS/issues/1373).
+> queue of record for wave 4. [#1373](https://github.com/danielsimonjr/fourJS/issues/1373)
+> is **closed** and must not appear in a `Closes` line. File the remainder
+> tracking issue from the template in this plan, then use that number.
 > Do not write product code from this planning PR.
 >
 > Open packets below have a **Steps** list. Follow
@@ -14,8 +16,11 @@
 documentation and capability gaps in `TODO.md`, `docs/R187-*.md`, and
 `docs/COMPATIBILITY.md`. `ToonOutlinePassNode` and `toonOutlinePass` are already
 in that 807, with `PassNode`, `pass`, `passTexture`, and `depthPass`. Twelve
-tracked names remain uncredited. No open issue owns them. They are packet
-**remainder** in flight 4a.
+tracked names remain uncredited. Why they are still out of
+`docs/parity-score.json` is below. **remainder-a** and **remainder-b** share
+one tracking issue (template in this plan; file it, then substitute the
+number). **`renderOutput` is owned by existing [#1428](https://github.com/danielsimonjr/fourJS/issues/1428)**
+and is credited only after that DPR-2 comparison is non-black.
 
 **Architecture:** Native fourJS APIs stay the application surface. r187 TSL names
 are compared through dual-backend Chromium readbacks (WebGL2 and WebGPU,
@@ -36,6 +41,18 @@ uncredited `three/tsl` names, checked by diffing `Object.keys` of
 `Fn`, `frontFacing`, `glsl`, `glslFn`, `renderOutput`, `screenCoordinate`,
 `screenSize`, `screenUV`, `time`, `viewport`, `wgsl`, and `wgslFn`.
 
+Why each is still uncredited (implementation is not the same as a ledger
+row):
+
+| Name                                                     | Already on main                                                                                                                                                                                | Why the JSON row is missing                                                                                                                                                                                                                                                                              | Packet                                                  |
+| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `frontFacing`                                            | `FrontFacingNode` credited (#1377). Fixtures import `frontFacing`. Native `builder.builtin("frontFacing")`.                                                                                    | Factory never entered `parity-score.json`. Import is not credit.                                                                                                                                                                                                                                         | remainder-a                                             |
+| `screenCoordinate`, `screenSize`, `screenUV`, `viewport` | `ScreenNode`, `screenDPR`, `viewportCoordinate`, `viewportSize`, `viewportUV` credited (#1379 / PR #1424). Native `builder.screenCoordinate()` / `screenSize()` / `screenUV()` / `viewport()`. | Those four factory/scope names were never added to the score. Changelog text that listed `screenUV` as shipped named the helper, not the JSON key.                                                                                                                                                       | remainder-a                                             |
+| `renderOutput`                                           | `RenderOutputNode` credited at DPR 1. Native `shaderRenderOutput`.                                                                                                                             | Factory is absent from the JSON. [#1428](https://github.com/danielsimonjr/fourJS/issues/1428) records the class going black at pixel ratio 2. Do not credit the factory while that defect is open.                                                                                                       | **#1428** (not remainder-a)                             |
+| `time`                                                   | `deltaTime`, `frameId`, `RTTNode` credited (#1394a / PR #1440). `ShaderFrameClock.time` exists.                                                                                                | No `shaderTime` graph helper and no score row. `deltaTime` / `frameId` must not be added again.                                                                                                                                                                                                          | remainder-b                                             |
+| `Fn`                                                     | `shaderFn` stack helper exists. `If` / `Switch` / `Stack` are credited.                                                                                                                        | The r187 `Fn` factory was never compared as a named `three/tsl` export.                                                                                                                                                                                                                                  | remainder-b                                             |
+| `glsl`, `glslFn`, `wgsl`, `wgslFn`                       | `code` / `CodeNode` / `FunctionNode` compile a **closed arithmetic subset** at authoring time (`shader-code-nodes.ts`). Offline `tools/transpile-glsl.mjs` is a developer tool.                | Not GPU injection of raw source. fourJS does **not** currently throw `UNTRUSTED_INPUT_REJECTED` from a TSL `glsl()` helper (that code is used for JSON, fonts, physics buffers, §89). §96 and RFC 0001 forbid source-string materials. **Documented-unverifiable.** Decision record is #1405 / RFC 0012. | remainder-b documents; #1405 owns the RFC and the throw |
+
 **Out of scope:** [#1414](https://github.com/danielsimonjr/fourJS/issues/1414)
 (owner-run hardware) and [#1415](https://github.com/danielsimonjr/fourJS/issues/1415)
 (Phase 2: 1,332-name surface). Do not implement them in this sprint.
@@ -47,8 +64,10 @@ uncredited `three/tsl` names, checked by diffing `Object.keys` of
   Every earlier sub-packet contains `Part of #<issue>` as its own line and
   does not contain `Closes`, `Fixes`, or `Resolves` anywhere in the body.
   GitHub auto-closes an issue when it sees those words next to the number.
-  The remainder packet has no issue number. Do not invent one, and do not
-  write `Closes #1373`.
+  remainder-a and remainder-b each write `Part of #<remainder-issue>` until
+  the other is on `main`; the PR that lands second writes
+  `Closes #<remainder-issue>`. Do not write `Closes #1373`. #1428 writes
+  `Closes #1428`.
 - Target **under about 800 changed lines** per PR. If an issue is larger, land the
   splits listed below as **separate branches from `main`**. Do not stack one
   packet on another packet's branch. Only the PR that merges last says
@@ -84,16 +103,21 @@ the inventory JSON counts in the PR).
 
 **Exclusive fixtures (one concurrent PR may edit):**
 
-| File                                                           | Owner in this sprint                                         |
-| -------------------------------------------------------------- | ------------------------------------------------------------ |
-| `tests/browser/fixtures/shader-display-colors-page.mjs`        | Frozen after #1371. No concurrent edits.                     |
-| `tests/browser/fixtures/shader-mat2-page.ts`                   | **#1378 only.**                                              |
-| `tests/browser/fixtures/shader-code-portion-page.mjs`          | Frozen. Unorm `glsl` / `wgsl` probe. #1395 does not edit it. |
-| `tests/browser/fixtures/texture-upload-check.ts`               | Frozen. Do not append new TSL cases.                         |
-| `tests/browser/fixtures/cube-background-check.ts`              | Frozen.                                                      |
-| `packages/materials/src/node-material-builder.ts`              | **#1391 only** among concurrent builders.                    |
-| `.github/workflows/ci-work.yml`, `tools/ci/parity-ledgers.mjs` | **#1401 only.**                                              |
-| `tools/transpile-glsl.mjs`                                     | **#1385 only.**                                              |
+| File                                                           | Owner in this sprint                                                |
+| -------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `tests/browser/fixtures/shader-display-colors-page.mjs`        | Frozen after #1371. No concurrent edits.                            |
+| `tests/browser/fixtures/shader-mat2-page.ts`                   | **#1378 only.**                                                     |
+| `tests/browser/fixtures/shader-code-portion-page.mjs`          | Frozen. Unorm `glsl` / `wgsl` probe. #1395 does not edit it.        |
+| `tests/browser/fixtures/texture-upload-check.ts`               | Frozen. Do not append new TSL cases.                                |
+| `tests/browser/fixtures/cube-background-check.ts`              | Frozen.                                                             |
+| `packages/materials/src/node-material-builder.ts`              | **#1391 only** among concurrent builders.                           |
+| `.github/workflows/ci-work.yml`, `tools/ci/parity-ledgers.mjs` | **#1401 only.**                                                     |
+| `tools/transpile-glsl.mjs`                                     | Frozen after #1385.                                                 |
+| `docs/rfcs/0012-shader-source-compatibility.md`                | **#1405 only.**                                                     |
+| `tests/browser/fixtures/shader-screen-bindings-page.mjs`       | **remainder-a only.**                                               |
+| `tests/browser/fixtures/shader-code-wrappers-page.mjs`         | **remainder-b only.**                                               |
+| `tests/browser/fixtures/shader-render-output-dpr-page.mjs`     | **#1428 only.**                                                     |
+| `packages/fourjs/src/three-scene-writer.ts`                    | **one of #1383a–d, then #1402a/b after #1383d.** Never two at once. |
 
 Every other TSL issue **creates a new fixture**
 `tests/browser/fixtures/shader-<topic>-page.mjs` and a **new** Playwright spec
@@ -248,17 +272,27 @@ Re-checked 2026-12-03 against `main` `caf56447f` (807/819) and `three@0.187.0`.
 a flight. A later sub-packet branches from `main` after the earlier one has
 merged. Do not stack.
 
-**Flight 4a**
+**Flight 4a — first four (start now).** All from `main`. No exclusive-file
+overlap. At most these four run together. Do not start a fifth 4a builder
+until one of these has merged.
 
-| Slot | Issue                              | Size   | Depends on              | Exclusive / primary files                                                                                                                                  |
-| ---- | ---------------------------------- | ------ | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A    | #1383a then #1383b, #1383c, #1383d | M each | none (Wave 3 is merged) | `three-object.ts`, `three-object-optics.ts`, `three-camera-writer.ts`, `three-light-writer.ts`, `three-scene-writer.ts`. One new test file per sub-packet. |
-| B    | #1384                              | M      | none                    | `tests/browser/fixtures/materialx-physical-sampled-page.mjs`. Do not edit `materialx-sampled-swatch.ts`. Ledger delta **0**.                               |
-| C    | #1405                              | S      | none                    | `docs/rfcs/0012-shader-source-compatibility.md`. Ledger delta **0**.                                                                                       |
-| D    | #1406a then #1406b                 | M each | none                    | `docs/R187-CONSTANTS.md`. Ledger delta **0**.                                                                                                              |
-| E1   | remainder-a                        | M      | none                    | `shader-screen-bindings-page.mjs`. Names below. Expected ledger **+6**.                                                                                    |
-| E2   | remainder-b                        | M      | none                    | `shader-code-wrappers-page.mjs` and a host test. Expected ledger **+2 to +6**.                                                                             |
-| F    | #1457                              | S      | none                    | root `package.json` `lint` script and `tsconfig.base.json` paths. Ledger delta **0**.                                                                      |
+| Slot | Issue / packet | Size | Depends on | Exclusive / primary files                                                                                                                                                                                                                                                                              | Ledger                                                                                                                               | Closes vs Part of                                                                                      |
+| ---- | -------------- | ---- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| A    | remainder-a    | M    | none       | `packages/materials/src/shader-screen-bindings.ts`; `tests/browser/fixtures/shader-screen-bindings-page.mjs` (and expected/check/specs). Do not edit `screen-coordinate-page.ts` or `shader-clip-distances-page.mjs`.                                                                                  | **+5**: `frontFacing`, `screenCoordinate`, `screenSize`, `screenUV`, `viewport`. Not `renderOutput`.                                 | `Part of #<remainder-issue>` unless remainder-b is already on `main`, then `Closes #<remainder-issue>` |
+| B    | remainder-b    | M    | none       | `packages/materials/src/shader-code-wrappers.ts`; `tests/browser/fixtures/shader-code-wrappers-page.mjs` (and expected/check/specs); host test for `Fn`. Do not edit `shader-code-nodes.ts`, `shader-code-portion-page.mjs`, `shader-time-rtt.ts`, or `docs/rfcs/0012-shader-source-compatibility.md`. | **+2 credited** (`Fn`, `time`). `glsl`, `glslFn`, `wgsl`, `wgslFn` are **documented-unverifiable** (score unchanged for those four). | same last-merge `Closes` rule                                                                          |
+| C    | #1405          | S    | none       | `docs/rfcs/0012-shader-source-compatibility.md`; `packages/materials/tests/shader-source-rejection.test.ts`. Ledger **0**.                                                                                                                                                                             | **0** (names stay out of `parity-score.json`)                                                                                        | `Closes #1405`                                                                                         |
+| D    | #1457          | S    | none       | root `package.json` `lint` script and `tsconfig.base.json` paths.                                                                                                                                                                                                                                      | **0**                                                                                                                                | `Closes #1457`                                                                                         |
+
+**Flight 4a rest (start from `main` when a first-four slot is free).** Do not
+wait for every first-four PR. Do not run two packets that both edit
+`three-scene-writer.ts`. #1383a–d are serial with each other. #1406b waits
+for #1406a. #1402 stays in 4b until **#1383d** is on `main`.
+
+| Slot | Issue                              | Size   | Depends on | Exclusive / primary files                                                                                                                                                             | Ledger |
+| ---- | ---------------------------------- | ------ | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| E    | #1383a then #1383b, #1383c, #1383d | M each | none       | `three-object.ts`, `three-object-optics.ts`, `three-camera-writer.ts`, `three-light-writer.ts`, `three-scene-writer.ts`. One new test file per sub-packet. Only one of a–d at a time. | **0**  |
+| F    | #1384                              | M      | none       | `tests/browser/fixtures/materialx-physical-sampled-page.mjs`. Do not edit `materialx-sampled-swatch.ts`.                                                                              | **0**  |
+| G    | #1406a then #1406b                 | M each | none       | `docs/R187-CONSTANTS.md`. #1406b after #1406a on `main`.                                                                                                                              | **0**  |
 
 **Flight 4b** (4a need not finish except where a row says so)
 
@@ -281,12 +315,12 @@ merged. Do not stack.
 
 **Flight 4d**
 
-| Slot | Issue                            | Size   | Depends on                   | Exclusive / primary files                                                                                                  |
-| ---- | -------------------------------- | ------ | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| A    | #1403b                           | M      | **#1403a merged**            | wide lines. Do not edit the #1403a fixture.                                                                                |
-| B    | #1407a, then #1407b, then #1407c | M each | none (#1405 is not required) | `.four` binary. Each branches from `main` after the previous merge. Ledger delta **0**.                                    |
-| C    | #1410a then #1410b               | M each | none                         | `sdf-atlas.ts`, `sdf-text-material.ts`, then `opentype.ts`. Ledger delta **0**.                                            |
-| D    | #1428                            | S      | none                         | new page. Do not edit `screen-coordinate-page.ts`. Do not credit `renderOutput` (remainder-a owns it). Ledger delta **0**. |
+| Slot | Issue                            | Size   | Depends on                   | Exclusive / primary files                                                                                                                                                               |
+| ---- | -------------------------------- | ------ | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A    | #1403b                           | M      | **#1403a merged**            | wide lines. Do not edit the #1403a fixture.                                                                                                                                             |
+| B    | #1407a, then #1407b, then #1407c | M each | none (#1405 is not required) | `.four` binary. Each branches from `main` after the previous merge. Ledger delta **0**.                                                                                                 |
+| C    | #1410a then #1410b               | M each | none                         | `sdf-atlas.ts`, `sdf-text-material.ts`, then `opentype.ts`. Ledger delta **0**.                                                                                                         |
+| D    | #1428                            | S      | none                         | `shader-render-output-dpr-page.mjs`. Do not edit `screen-coordinate-page.ts` or remainder-a files. Credits **`renderOutput` (+1)** only if the DPR-2 row is non-black on both backends. |
 
 **Flight 4e** (after #1410b is on `main` for #1411 only)
 
@@ -445,9 +479,10 @@ PR may.
 
 ### #1379 — ScreenNode remainder and RenderOutputNode (M)
 
-**Names:** `ScreenNode`, `screenDPR`, `viewportCoordinate`, `viewportSize`,
-`viewportUV`, `RenderOutputNode`. Already credited:
-`screenCoordinate`, `screenSize`, `screenUV`, `viewport`, `renderOutput`.
+**Names credited by the merged packet:** `ScreenNode`, `screenDPR`,
+`viewportCoordinate`, `viewportSize`, `viewportUV`, `RenderOutputNode`.
+**Not in `parity-score.json`:** `screenCoordinate`, `screenSize`, `screenUV`,
+`viewport` (remainder-a) and `renderOutput` (#1428).
 
 **Files:** `tests/browser/fixtures/screen-coordinate-page.ts` (this issue owns it
 in Wave 2) **or** new `shader-screen-remainder-page.mjs`;
@@ -467,12 +502,12 @@ second PR.
    - `viewportUV = viewportCoordinate.div(viewportSize)`
    - `class RenderOutputNode` `constructor(colorNode, toneMapping, outputColorSpace)`
 3. CPU: `screenDPR` equals the pixel ratio you set on both renderers (use 1 and 2). `viewportCoordinate` is window coordinate minus viewport origin. `viewportSize` is viewport width and height. `viewportUV` is that coordinate divided by that size. For `RenderOutputNode`, pick one tone operator already credited in `shader-tone-mapping-page.mjs` and apply the same closed-form curve, then the output transfer, in the CPU value.
-4. On `caf56447f` those five names are still absent from `docs/parity-score.json`. This merged packet must not be reopened to credit them. Remainder-a owns `screenCoordinate`, `screenSize`, `screenUV`, `viewport`, and `renderOutput`. Draw at least two different viewports so no row is a constant equal to the clear color.
+4. On `caf56447f` `screenCoordinate`, `screenSize`, `screenUV`, `viewport`, and `renderOutput` are still absent from `docs/parity-score.json`. This merged packet must not be reopened. Remainder-a owns the first four. #1428 owns `renderOutput`. Draw at least two different viewports so no row is a constant equal to the clear color.
 5. Traps: `RenderOutputNode` argument order is color, then tone mapping, then output color space. A 1×1 target hides a wrong viewport origin. Update the ledger heading list in `tools/docs/parity-score-ledger.mjs` or the new names never enter `parity-score.json`.
 
-### #1428 — RenderOutputNode black at pixel ratio 2 (S, flight 4d slot D)
+### #1428 — RenderOutputNode black at pixel ratio 2, then credit `renderOutput` (S, flight 4d slot D)
 
-Follow-up from #1424 / #1379. `RenderOutputNode` is already credited at pixel ratio 1 in `tests/browser/fixtures/screen-coordinate-page.ts`. Expected ledger delta: **0**. Do not add the name again.
+Follow-up from #1424 / #1379. `RenderOutputNode` the class is already credited at pixel ratio 1 in `tests/browser/fixtures/screen-coordinate-page.ts`. The factory `renderOutput` is **not** in `docs/parity-score.json`. Expected ledger delta: **+1** (`renderOutput`) after the DPR-2 row is non-black on WebGL2 and WebGPU. Do not add `RenderOutputNode` again. Do not credit `renderOutput` if the DPR-2 result is still the clear color.
 
 Branch `cursor/parity-1428-render-output-dpr` from `main`. Template: merged PR #1420 for the float readback. Create `tests/browser/fixtures/shader-render-output-dpr-page.mjs`, `shader-render-output-dpr-expected.mjs`, `shader-render-output-dpr-check.ts`, `tests/browser/shader-render-output-dpr.spec.ts`, and `tests/browser/webgpu/shader-render-output-dpr.spec.ts`. Do not edit `screen-coordinate-page.ts`.
 
@@ -1226,24 +1261,57 @@ Steps:
 - Half-float readback is decoded with `DataUtils.fromHalfFloat`.
 - Disposing the roughness texture before the metalness sample goes black. Keep both alive.
 
-### Remainder — the 12 uncredited `three/tsl` names (two PRs from `main`)
+### Remainder tracking issue (file this; do not use closed #1373)
 
-No open issue owns these names. Closed #1377, #1379, #1394, and #1395 left
-them out because fixtures already imported some of them. Import is not credit.
-`docs/parity-score.json` on `caf56447f` does not list them. Do not write
-`Closes` or `Part of` with a guessed issue number. Do not write `Closes #1373`.
+Builders need a real `Closes` target. **Do not file this from an agent run.**
+Maintainer: open one issue, then replace `#<remainder-issue>` in this plan.
+
+**Title**
+
+```
+parity: remainder three/tsl names (screen factories, frontFacing, Fn, time; document glsl/wgsl wrappers)
+```
+
+**Body**
+
+```
+Parent: closed #1373 (do not Closes #1373).
+
+twelve uncredited three/tsl names on main caf56447f (807/819):
+frontFacing, screenCoordinate, screenSize, screenUV, viewport, renderOutput,
+Fn, time, glsl, glslFn, wgsl, wgslFn.
+
+Ownership:
+- remainder-a (this issue): frontFacing, screenCoordinate, screenSize, screenUV, viewport. Ledger +5.
+- remainder-b (this issue): credit Fn and time (+2). Document glsl, glslFn, wgsl, wgslFn as documented-unverifiable (not in parity-score.json; they do not count toward 819).
+- #1428 owns renderOutput. Credit it only after the DPR-2 RenderOutputNode comparison is non-black. Do not credit it from remainder-a.
+
+Why the names were left out: #1377 credited FrontFacingNode; #1379 credited ScreenNode / sibling aliases / RenderOutputNode; #1394a credited deltaTime and frameId; #1395a credited code/FunctionNode. Factory names and time/Fn were never added to docs/parity-score.json. Import is not credit.
+
+glsl / glslFn / wgsl / wgslFn: fourJS does not inject raw shader source at runtime (§96, RFC 0001). UNTRUSTED_INPUT_REJECTED exists on FourError but is not currently thrown by a TSL glsl() helper. #1405 writes RFC 0012 and the guarded throw. remainder-b must not add a GPU bypass and must not credit those four.
+
+Splits from main, not stacked. Each PR writes Part of this issue until the
+other is on main; the second merge writes Closes this issue.
+
+Plan: docs/plans/THREEJS-PARITY-PLAN.md remainder packets.
+```
+
+### Remainder — screen factories, `Fn`, `time` (two PRs from `main`)
+
+Closed #1377, #1379, #1394, and #1395 left factory names out of the score.
+Import is not credit. Use `#<remainder-issue>` after it is filed. Do not write
+`Closes #1373`. `renderOutput` is **#1428**.
 
 Template: merged PR #1420
 (`tests/browser/fixtures/shader-viewport-depth-page.mjs`,
-`viewport-depth-check.ts`, both Playwright projects). For `Fn` and the
-language wrappers, also copy the host-or-float pattern in
+`viewport-depth-check.ts`, both Playwright projects). For `Fn`, also copy the
+host-or-float pattern in
 `tests/browser/fixtures/shader-code-nodes-page.mjs`. Do not edit that file,
 `shader-code-portion-page.mjs`, `shader-clip-distances-page.mjs`, or
 `screen-coordinate-page.ts`.
 
-**remainder-a** names, and only these: `frontFacing`, `renderOutput`,
-`screenCoordinate`, `screenSize`, `screenUV`, `viewport`. Expected ledger
-delta **+6** (526 + new outside = new N). Branch
+**remainder-a** names, and only these: `frontFacing`, `screenCoordinate`,
+`screenSize`, `screenUV`, `viewport`. Expected ledger delta **+5**. Branch
 `cursor/parity-remainder-screen-bindings`.
 
 Files to create:
@@ -1276,10 +1344,10 @@ Signatures, from `three@0.187.0`:
   `renderTarget.viewport`. Otherwise it copies `renderer.getViewport` and
   multiplies by `getPixelRatio()`.
 - `screenUV` is scope `uv`, and `setup` returns `screenCoordinate.div(screenSize)`.
-- `renderOutput(color, toneMapping = null, outputColorSpace = null)` constructs
-  `RenderOutputNode`. Argument order is color, then tone mapping, then output
-  color space. `RenderOutputNode` the class is already credited. Do not add
-  that class name again. Credit the function.
+- Wrap existing `ShaderGraphBuilder` methods (`screenCoordinate`, `screenSize`,
+  `screenUV`, `viewport`, `builtin("frontFacing")`). Do not re-open `node-material-builder.ts`
+  unless a compile break forces a one-line export. Do not construct
+  `RenderOutputNode` here.
 
 CPU: set pixel ratio 1 and 2, and two viewports whose origins differ. The
 center fragment's `screenCoordinate` changes with the viewport origin.
@@ -1287,13 +1355,22 @@ center fragment's `screenCoordinate` changes with the viewport origin.
 in pixels after the pixel-ratio multiply when drawing to the canvas.
 `screenUV` is coordinate divided by size, using the flipped y when the
 backend flips. `frontFacing` is 1 on the front face and 0 on the back face
-after you write it as a float. `renderOutput` uses one tone operator already
-credited in `shader-tone-mapping-page.mjs` and the same closed-form curve.
+after you write it as a float.
 
-**remainder-b** names, and only these: `Fn`, `glsl`, `glslFn`, `time`, `wgsl`,
-`wgslFn`. Branch `cursor/parity-remainder-code-wrappers` from `main`, not
-from remainder-a. Expected ledger delta is **+6** when every name has a
-three-way or host comparison, and less when a name is honestly unverifiable.
+**Challenger targets (remainder-a)**
+
+- Pixel ratio 2 changes `viewport` and does not change a target-sized `screenSize` when the render target is 1×1 in texels.
+- Flipping only the CPU y makes the WebGL row fail and the WebGPU row fail the other way. The oracle takes the backend flag.
+- Two viewport origins change the center `screenCoordinate`; a 1×1 target with origin 0 hides that.
+- Front face reads 1 and back face reads 0 after `float(frontFacing)`.
+- `screenUV` is `screenCoordinate / screenSize`, not `viewportCoordinate / viewportSize`.
+- Do not add `ScreenNode`, `screenDPR`, `viewportCoordinate`, `viewportSize`, `viewportUV`, or `RenderOutputNode` to the score again.
+
+**remainder-b** names: credit **only** `Fn` and `time`. Document `glsl`,
+`glslFn`, `wgsl`, `wgslFn` as documented-unverifiable. Branch
+`cursor/parity-remainder-code-wrappers` from `main`, not from remainder-a.
+Expected ledger delta **+2**. Those four language wrappers stay out of
+`parity-score.json` and **do not count toward 819**.
 
 Files to create:
 
@@ -1314,43 +1391,67 @@ Signatures:
 - `Fn(jsFunc, layout = null)` in `src/nodes/tsl/TSLCore.js`. Call it.
   `Fn(({ x }) => x.add(0.25))(float(0.5))` is 0.75. A declared `Fn` that is
   never called is not credit. Layout `null` is the default.
-- `glsl(src, includes)` is `code(src, includes, "glsl")`.
+- `glsl(src, includes)` is r187 `code(src, includes, "glsl")`.
   `wgsl(src, includes)` is `code(src, includes, "wgsl")`.
   `glslFn(code, includes)` and `wgslFn(code, includes)` call `nativeFn` with
   that language (`src/nodes/code/CodeNode.js`, `FunctionNode.js`). Second
-  argument is includes, not the language. Language is fixed by the helper.
+  argument is includes, not the language.
 - `code` is already credited. Do not add it again.
+- Add `shaderTime` next to `shaderDeltaTime` in a **new** file (do not edit
+  `shader-time-rtt.ts`). Drive `ShaderFrameClock.time` (already accumulated)
+  into that uniform. Argument: builder only, like `shaderDeltaTime`.
 
-Honest limit: §96 refuses to execute untrusted shader source. A fixture may
-compile one literal the same way #1395 compiled `code`. If fourJS throws
-`FourError` `UNTRUSTED_INPUT_REJECTED` for `glsl`, `wgsl`, `glslFn`, or
-`wgslFn`, do not add a bypass and do not credit that name. Write the refusal
-in both ledgers, name the error code, and leave the name out of
-`parity-score.json`. `Fn` and `time` are not foreign shader source. They stay
-in scope. If you leave a name uncredited, the PR says which names moved the
-score and which stayed out.
+**Documented-unverifiable (must not be hidden):** `glsl`, `glslFn`, `wgsl`,
+`wgslFn` are r187 runtime source injectors. fourJS compiles a closed
+arithmetic subset through already-credited `code` / `FunctionNode` and keeps
+the offline transpiler as a developer tool. Grep of the repo: materials
+shader helpers do **not** throw `UNTRUSTED_INPUT_REJECTED`; that `FourError`
+code is specified in §89 and used for JSON, fonts, and physics buffers.
+remainder-b:
 
-**Challenger targets**
+1. Writes one paragraph in `docs/R187-TSL-ENTRYPOINT.md` and
+   `docs/R187-PARITY-STATUS.md` naming all four spellings, the RFC path
+   `docs/rfcs/0012-shader-source-compatibility.md`, and issue #1405.
+2. Adds `packages/materials/tests/shader-code-wrappers.test.ts` asserts that
+   `@fourjs/materials` does not export `glslFn` / `wgslFn` / `glsl` / `wgsl`
+   as GPU source injectors (the existing `glsl-tsl-module.test.mjs` already
+   forbids those spellings in the offline TSL module).
+3. Does **not** add a runtime GLSL/WGSL string path. Does **not** credit the
+   four names. Does **not** edit #1405's RFC file.
 
-- Pixel ratio 2 changes `viewport` and does not change a target-sized `screenSize` when the render target is 1×1 in texels.
-- Flipping only the CPU y makes the WebGL row fail and the WebGPU row fail the other way. The oracle takes the backend flag.
-- `renderOutput` with the arguments reversed (tone mapping first) must not match.
+#1405 is the packet that makes the material parser throw
+`FourError` `UNTRUSTED_INPUT_REJECTED` for raw source, chunk includes, and
+dynamic expression strings. remainder-b may land first and point at the
+planned RFC path.
+
+`Fn` and `time` are not foreign shader source. They stay in credited scope.
+
+**Challenger targets (remainder-b)**
+
 - `Fn` called with the default omitted is not the same pixels as `Fn` called with the value.
+- A declared `Fn` that is never invoked is not credit; the fixture must call it.
 - `time` still reads 0.5 when wall-clock time has moved and the test clock has not.
-- `glsl(src, "glsl")` is the wrong argument order (includes slot). The row must not pass.
+- `deltaTime` and `frameId` are not added to `parity-score.json` again.
+- `parity-score.json` after `--write` does not contain `glsl`, `glslFn`, `wgsl`, or `wgslFn`.
+- Layout `null` is the default second argument of `Fn`; swapping jsFunc and layout must fail.
 
 ### #1405 — Decide GLSL / shader-chunk / dynamic-node-expression (S)
 
-Ledger delta **0**. This is a decision, not a credit.
+Ledger delta **0**. This is a decision, not a credit. It owns the four
+`three/tsl` names `glsl`, `glslFn`, `wgsl`, and `wgslFn` as
+**documented-unverifiable**: they stay out of `parity-score.json` and do not
+count toward 819. remainder-b must not credit them.
 
 Acceptance:
 
 - Document: `docs/rfcs/0012-shader-source-compatibility.md`, copied from
   `docs/rfcs/0000-template.md`. Header status **proposed**. Decision text:
   fourJS does not accept raw GLSL, `ShaderChunk` includes, or dynamic node
-  expression strings as scene or material input. The supported surface is the
-  typed graph. This matches §96. The owner accepts or rejects later. Do not
-  mark the RFC accepted yourself.
+  expression strings as scene or material input. r187 `glsl` / `wgsl` /
+  `glslFn` / `wgslFn` are therefore non-goals for the 819 ledger. The
+  supported surface is the typed graph plus the offline transpiler. This
+  matches §96. The owner accepts or rejects later. Do not mark the RFC
+  accepted yourself.
 - Also add one row to `docs/COMPATIBILITY.md` and a pointer in
   `docs/R187-MATERIALS.md`.
 - Guard: `packages/materials/tests/shader-source-rejection.test.ts` feeds a
@@ -1800,27 +1901,34 @@ in this PR.
 - #1411 is not started in this PR.
 - WebGL2 and WebGPU both read the median texel.
 
-### #1428 — RenderOutputNode black at pixel ratio 2 (S)
+### #1428 — RenderOutputNode black at pixel ratio 2, then credit `renderOutput` (S)
 
-Ledger delta **0**. `Closes #1428`. `renderOutput` the function is
-remainder-a's name. This packet fixes the class comparison that goes black
-at pixel ratio 2. Do not add a score row.
+Ledger delta **+1** (`renderOutput`) after a non-black DPR-2 row.
+`Closes #1428`. `RenderOutputNode` the class is already in the score. Do not
+add it again. Do not credit `renderOutput` while the DPR-2 result is the
+clear color.
 
 Template: the existing `RenderOutputNode` rows. New page
-`tests/browser/fixtures/render-output-dpr-page.mjs` and both specs. Do not
-edit `screen-coordinate-page.ts`.
+`tests/browser/fixtures/shader-render-output-dpr-page.mjs`,
+`shader-render-output-dpr-expected.mjs`, `shader-render-output-dpr-check.ts`,
+and both Playwright specs. Do not edit `screen-coordinate-page.ts` or
+remainder-a files.
 
 The page sets pixel ratio 2 on both renderers before the first render, draws
-a known color through `RenderOutputNode`, and matches fourJS, r187, and the
+a known color through `renderOutput(color, toneMapping, outputColorSpace)`
+and through `new RenderOutputNode(...)`, and matches fourJS, r187, and the
 CPU tone curve. Pixel ratio 1 is a second row and must also match.
+`renderOutput` argument order is color, then tone mapping, then output color
+space (r187 `RenderOutputNode.js`).
 
 **Challenger targets**
 
 - Pixel ratio 2 is not skipped.
-- A black clear with a black result fails.
-- Argument order stays color, tone mapping, output color space.
+- A black clear with a black result fails; the tone-mapped color must differ from the clear on both engines.
+- Argument order stays color, tone mapping, output color space. Reversed arguments must not match.
 - The DPR is set before the first r187 WebGPU render.
 - remainder-a's files are not edited.
+- `RenderOutputNode` is not duplicated in `parity-score.json`.
 
 ### #1411 — Text layout (four PRs from `main`)
 

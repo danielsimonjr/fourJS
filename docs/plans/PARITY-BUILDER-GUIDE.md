@@ -12,7 +12,10 @@ moved. `ToonOutlinePassNode`, `toonOutlinePass`, `PassNode`, `pass`,
 `passTexture`, and `depthPass` are already in that 807. The twelve names still
 absent are `Fn`, `frontFacing`, `glsl`, `glslFn`, `renderOutput`,
 `screenCoordinate`, `screenSize`, `screenUV`, `time`, `viewport`, `wgsl`, and
-`wgslFn`. Credit them only from the remainder packet in the plan.
+`wgslFn`. remainder-a credits the five screen/facing factories.
+remainder-b credits `Fn` and `time` and documents the four language wrappers.
+#1428 credits `renderOutput` only after the DPR-2 row is non-black. Do not
+write `Closes #1373`.
 
 `node tools/check-parity-score.mjs` compares that JSON to the first lower-bound
 sentence in `docs/R187-TSL-ENTRYPOINT.md` and in `docs/R187-PARITY-STATUS.md`.
@@ -413,10 +416,23 @@ Check all of these before you push.
 
 ## Definition of done
 
+How a `three/tsl` name counts toward 819:
+
+- **Credited.** The spelling is a key in `docs/parity-score.json` because a
+  three-way GPU comparison or a host test that calls the r187 export exists.
+  Only credited names increment `creditedLowerBound`.
+- **Documented-unverifiable.** The spelling is named in
+  `docs/R187-TSL-ENTRYPOINT.md` and `docs/R187-PARITY-STATUS.md` as a non-goal
+  or unverifiable export, with the RFC or issue that records the decision.
+  It is **not** in `parity-score.json`. It **does not** increment N.
+  `glsl`, `glslFn`, `wgsl`, and `wgslFn` are this class once remainder-b's
+  ledger sentences and #1405's RFC exist. Do not hide them, and do not credit
+  them to reach 819.
+
 A packet is done when all of the following are true:
 
-- The packet's names each have a three-way comparison, or a host test that
-  calls the r187 export, or an explicit non-goal sentence in both ledgers.
+- Each of the packet's names is either **credited** or
+  **documented-unverifiable**. There is no third silent state.
 - WebGL2 and WebGPU both ran for GPU names, unless the ledger states that
   WebGL2 rejects that name and the test asserts the rejection.
 - `docs/parity-score.json`, the two prose phrases, and
@@ -424,8 +440,10 @@ A packet is done when all of the following are true:
 - `node tools/check-parity-score.mjs --verify` exits 0.
 - `bun run check-docs` exits 0.
 - The PR body contains `Closes #<issue>` on its own line, unless this PR is a
-  split and a later PR will close the issue.
-- The PR says the new N of 819 and the addition (`526 + outside = N`).
+  split and a later PR will close the issue. Remainder PRs use the remainder
+  tracking issue, never #1373.
+- The PR says the new N of 819 and the addition (`526 + outside = N`), and
+  lists any documented-unverifiable names that stayed out of the score.
 - CI has finished. You polled it. You did not stop on a yellow pending state.
 
 ## Sprint definition of done
@@ -433,14 +451,17 @@ A packet is done when all of the following are true:
 The r187 TSL parity sprint is done when all three are true:
 
 - `docs/parity-score.json` reports **819 of 819**, or every name still absent
-  is named in both ledgers as honestly unverifiable and has an open tracking
-  issue. Do not credit a name to reach 819.
+  is **documented-unverifiable** in both ledgers (today that set is expected
+  to be `glsl`, `glslFn`, `wgsl`, `wgslFn` if #1405 stands). Do not credit a
+  name to reach 819. Expected credited total after remainder-a (+5),
+  remainder-b (+2), and #1428 (+1) is **815 of 819** if those four wrappers
+  stay unverifiable.
 - Every wave 4 issue in [THREEJS-PARITY-PLAN.md](THREEJS-PARITY-PLAN.md) is
   closed: #1383, #1384, #1386, #1387, #1388, #1402, #1403, #1404, #1405, #1406,
-  #1407, #1408, #1409, #1410, #1411, #1412, #1413, #1428, #1454, and #1457.
-- The checklist on
-  [#1373](https://github.com/danielsimonjr/fourJS/issues/1373) is complete.
-  #1414 and #1415 stay open; they are outside this sprint.
+  #1407, #1408, #1409, #1410, #1411, #1412, #1413, #1428, #1454, #1457, and the
+  remainder tracking issue filed from that plan. [#1373](https://github.com/danielsimonjr/fourJS/issues/1373)
+  stays closed.
+- #1414 and #1415 stay open; they are outside this sprint.
 
 ## PR checklist
 
