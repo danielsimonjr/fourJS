@@ -20,6 +20,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
   five-rung roughness ladder on WebGL2 and WebGPU, in pixels. On this branch the
   documented lower bound is 799 of 819 (526 inventory + 273 outside); once
   #1399 part one merges the two halves sum to 805 (526 + 279).
+- Review (#1462): the rough-level gate is documented as
+  max(2×10⁻⁴, three half-float ulps), the CLEAR sentinel matches the default black
+  render-target clear, and equirectangular PMREM generation is listed as unclaimed
+  beside the cube-only lookup helper.
 
 ### 2026-12-03 — three/tsl PMREMGenerator (#1398d)
 

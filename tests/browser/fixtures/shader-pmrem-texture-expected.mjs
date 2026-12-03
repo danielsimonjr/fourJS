@@ -15,8 +15,12 @@
  * a CPU copy of it would be the implementation checking itself.
  */
 
-/** The view clear colour neither side may be mistaken for. */
-export const CLEAR = [0.05, 0.1, 0.15, 1];
+/**
+ * The default framebuffer / render-target clear neither lookup pass sets
+ * explicitly — both engines clear to black — so rows must not be mistaken for
+ * an uncleared framebuffer.
+ */
+export const CLEAR = [0, 0, 0, 1];
 
 /** The capture's face edge in texels: r187's `MIN_SIZE`. */
 export const CAPTURE_SIZE = 256;

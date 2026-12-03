@@ -10,6 +10,12 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-03 — #1399 part two (`shaderPmremTexture`): r187's `pmremTexture` can
+  generate from equirectangular sources; fourJS's helper only samples a caller-bound
+  prefiltered **cube**. Equirect generation is unclaimed, not silently omitted.
+  Rough-level parity rows use per-channel max(2×10⁻⁴, 3 half-float ulps), not a
+  flat "0.0002" band.
+
 - 2026-12-03 — #1398c adds r187's five host `src/renderers/common/` utilities
   (`BlendMode`, `ChainMap`, `Color4`, `InspectorBase`, `RendererUtils`) to
   `@fourjs/render` as `RendererBlendMode`, `ChainMap`, `Color4`,

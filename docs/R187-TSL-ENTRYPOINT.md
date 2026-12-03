@@ -666,10 +666,11 @@ Level 0 has an independent CPU value because roughness 0 samples the unfiltered
 capture, so the red wall reads 1, 0, 0, 1 on both engines and against the
 expected file. Every higher level does not: r187's convolution samples the source
 cubemap, so a CPU formula copied from it would be the implementation checking
-itself. Those rows are fourJS against r187 at the same texel, held to a stated
-absolute band of 0.0002 per channel — about four times the largest observed
-residual of 0.000046, and three orders of magnitude below the 0.46 an unfiltered
-mip differs by, so the band cannot hide a filter that did nothing. Each row also
+itself. Those rows are fourJS against r187 at the same texel, held to the per-channel
+gate max(2×10⁻⁴, three half-float ulps of the brighter of fourJS and r187) — the
+2×10⁻⁴ floor is about four times the largest observed residual of 0.000046, and
+three orders of magnitude below the 0.46 an unfiltered mip differs by, so the
+gate cannot hide a filter that did nothing. Each row also
 fails if level 0 and the last level agree, so a constant table is rejected on
 both engines, and the two reflected texels must differ so a sampler that ignores
 the sign of v cannot pass.
@@ -712,12 +713,16 @@ so no clear colour leaks into any direction and the sampled direction is the
 wall's own. The roughness-0 row has an independent CPU value — roughness 0
 samples the unfiltered capture, so the red wall reads 1, 0, 0 on both engines and
 against the expected file. Every rougher rung is fourJS against r187 at the same
-texel and the same stated roughness, held to the same 0.0002 absolute band
-#1398d uses, for the same reason: r187's convolution samples the source cubemap,
-so a CPU formula copied from it would be the implementation checking itself. The
-ladder must move away from the mirror row and consecutive rungs must differ, so a
-lookup stuck at one level fails; mutating the level mapping makes the rough-level
-row red.
+texel and the same stated roughness, held to the same per-channel gate as #1398d
+(max(2×10⁻⁴, three half-float ulps of the brighter of fourJS and r187)), for the
+same reason: r187's convolution samples the source cubemap, so a CPU formula
+copied from it would be the implementation checking itself. The ladder must move
+away from the mirror row and consecutive rungs must differ, so a lookup stuck at
+one level fails; mutating the level mapping makes the rough-level row red.
+Equirectangular generation through r187's `fromEquirectangular` is not claimed:
+the fourJS helper samples a prefiltered cube the caller binds, which matches the
+fixture and the host row that r187's factory accepts a flat `Texture` while the
+helper emits only a cube lookup.
 
 Two argument-order traps are pinned rather than implied. The level is the third
 argument, so a two-argument call leaves `levelNode` null and sets `uvNode`; a

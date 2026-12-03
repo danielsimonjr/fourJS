@@ -29,8 +29,12 @@
  * The lookup's cube direction rotation by `materialEnvRotation` and r187's
  * fallback to the builder context's `getTextureLevel` are both unclaimed: a
  * fourJS graph states its rotation and level explicitly, so a comparison passes
- * them rather than relying on r187's implicit context. `value` accepts only the
- * texture the graph samples, because a fourJS graph cannot hold a generator.
+ * them rather than relying on r187's implicit context. r187's `PMREMNode` can
+ * **generate** a PMREM from an equirectangular `value` through
+ * `fromEquirectangular` on first draw; this helper never generates — it samples
+ * a **cube** the caller already bound through {@link ShaderPmremTextureOptions.sampler},
+ * which is the fourJS analogue of a prefiltered cubemap only. Equirectangular
+ * sources are out of scope for the graph helper and are named in the ledgers.
  */
 
 import type {
