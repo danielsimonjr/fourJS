@@ -29,8 +29,8 @@ specification; until then, entries are grouped by date under **Unreleased**.
   r187 adds raw bias in `getPointShadowDepthFn`; these rows keep `bias = 0`. Host
   package checks pin the constructors' argument order, stored records and class
   relationships through the named `three/tsl` imports. After merging
-  `origin/main` at **773 of 819** (#1398c), the documented `three/tsl` behavioral
-  lower bound is **779 of 819** (526 inventory + 253 outside). Closes #1380.
+  `origin/main` at **775 of 819** (#1398a), the documented `three/tsl` behavioral
+  lower bound is **781 of 819** (526 inventory + 255 outside). Closes #1380.
   [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1380b-shadow-nodes)
 
 ### 2026-12-03 — Host-only renderer utilities (#1398c)
@@ -46,6 +46,17 @@ specification; until then, entries are grouped by date under **Unreleased**.
   material rather than r187's single `background` union slot. Compared against
   `three@0.187.0` by a host-only package test; the ledger rises to **773 of
   819** (526 inventory + 247 outside).
+
+### 2026-12-03 — TSL QuadMesh and CubeRenderTarget parity (#1398a)
+
+- Added `@fourjs/render` `QuadMesh` and `CubeRenderTarget`
+  (`packages/render/src/shader-quad-cube.ts`), sharing `GL_CUBE_FACE_AIMS` with
+  `CubeCamera`. `CubeRenderTarget` rejects `rgba32float` because cube textures
+  do not support that format. Both classes have direct WebGL2 and WebGPU
+  comparisons against the named `three/tsl` imports, including within-face
+  orientation via a world-space ramp and an asserted throw from r187's classic
+  `WebGLRenderer` on `QuadMesh`. The documented lower bound rises to **775 of
+  819** (526 inventory + 249 outside).
 
 ### 2026-12-03 — Wave 3b plan review (#1448)
 

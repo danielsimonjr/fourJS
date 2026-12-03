@@ -1,6 +1,6 @@
 # Three.js r187 public TSL inventory
 
-The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **779 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
+The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **781 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
 
 | Existing inventory                                             | All names | Names on `three/tsl` |
 | -------------------------------------------------------------- | --------: | -------------------: |
@@ -414,12 +414,20 @@ structural RenderStateHost instead of a full Renderer, so any fourJS Renderer is
 assignable and a backend adopts the state members it can actually report; the
 test covers a host carrying only toneMappingExposure.
 
+## Named comparisons through #1398a
+
+The two `renderers/common` class names below were credited in #1398a. They do not overlap the 247 outside names credited through #1398c and earlier packets, so outside-inventory credit is **249** and the documented lower bound is **775 of 819** (526 inventory + 249 outside). Both comparisons run on WebGL2 and WebGPU against the same r187 `three/tsl` import and an independent CPU value. `QuadMesh` draws r187's fullscreen triangle — the shared flipY-false `QuadGeometry` attribute data, verbatim — with a node material whose colour is (uv.x, uv.y, 0.25, 1), into a 4×4 `rgba16float` target; two off-center texels, (1, 1) and (1, 2), match r187 exactly per channel and sit within three half-float ulps of the CPU interpolation (u, v, 0.25, 1) whose v is the texel's distance from the image top, so a vertically mirrored fullscreen triangle fails the green channel where a centred texel would still match. r187's `QuadMesh.render` temporarily replaces the material vertex stage with a clip-space triangle and draws with its module `OrthographicCamera` at (-1, 1, 1, -1, 0, 1); fourJS's `QuadMesh` (`packages/render/src/shader-quad-cube.ts`) owns the same triangle geometry and camera per instance because fourJS renderers take their destination explicitly. `CubeRenderTarget` at size 4 captures a box interior whose GL cube faces carry six distinct colours — face 0 is the +X hemisphere at (0.8, 0.2, 0.1, 1), face 1 the −X hemisphere at (0.1, 0.2, 0.8, 1) — and texel (1, 2) of every face matches r187 and the authored colour within three half-float ulps, differs from the clear colour (0.05, 0.1, 0.15, 1), and the +X and −X texels differ from each other. r187's own cube layout is backend-dependent — its `CubeCamera.updateCoordinateSystem` WebGL branch stores the +X hemisphere in face 0 (GL order) while its WebGPU branch stores −X in face 0 and swaps the two X faces — so the WebGPU rows compare fourJS face f against r187 face 1 − f for the two X faces and face f elsewhere, and fourJS keeps GL face order on both backends because its cube samplers read a native GL-convention `texture_cube`. Within-face orientation is exercised separately: a world-space ramp on every face is held to the CPU GL cube-map lookup on fourJS, and r187 maps onto that oracle as same after Y-normalization on WebGL and as rot180 with the X-face swap on WebGPU. r187's classic `WebGLRenderer` throws when asked to render `QuadMesh`; the chromium spec records and asserts that throw rather than treating the WebGPU-class `forceWebGL` path as classic WebGL. Readback row order also differs by engine and backend — fourJS `readPixels` is bottom-up everywhere, r187 `readRenderTargetPixelsAsync` is bottom-up on its WebGL backend and top-down on its WebGPU backend — so each side of a row is indexed with its own order and both are the same image texel.
+
+| Group                                    | Newly counted bindings         | Evidence                                                                                                                                                                                                                   |
+| ---------------------------------------- | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| #1398a QuadMesh and CubeRenderTarget (2) | `CubeRenderTarget`, `QuadMesh` | [Quad and cube fixture](../tests/browser/fixtures/shader-quad-cube-page.mjs) · [CPU oracle](../tests/browser/fixtures/shader-quad-cube-expected.mjs) · [Package checks](../packages/render/tests/shader-quad-cube.test.ts) |
+
 ## Named comparisons through #1380b shadow nodes
 
 The six `nodes/lighting` shadow-node names below were uncredited. They do not
-overlap the outside names already credited through #1398c, so they raise
-outside-inventory credit from **247** to **253** and the documented lower bound
-to **779 of 819** (526 inventory + 253 outside). Each row evaluates a shadow
+overlap the outside names already credited through #1398a, so they raise
+outside-inventory credit from **249** to **255** and the documented lower bound
+to **781 of 819** (526 inventory + 255 outside). Each row evaluates a shadow
 node as the receiver's fragment output on both engines: the r187 side builds the
 receiver's `MeshBasicNodeMaterial` `fragmentNode` from the named `shadow` and
 `pointShadow` factories — the light is the first argument and the shadow record

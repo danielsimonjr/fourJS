@@ -13,7 +13,7 @@ of a transformed direction, so retain the fourJS transform contract.
 
 The remaining in-scope work is queued in [docs/plans/THREEJS-PARITY-PLAN.md](docs/plans/THREEJS-PARITY-PLAN.md)
 and tracked on [#1373](https://github.com/danielsimonjr/fourJS/issues/1373).
-TSL parity packets should keep `docs/parity-score.json` in sync via `node tools/check-parity-score.mjs --write` after crediting new bindings (ledger at **779 of 819** after #1380a, #1380b shadow nodes, #1380c, #1382a, #1382b, #1394a, #1394b, #1395a, #1395b and #1398c; CI guard #1401). [#1414](https://github.com/danielsimonjr/fourJS/issues/1414)
+TSL parity packets should keep `docs/parity-score.json` in sync via `node tools/check-parity-score.mjs --write` after crediting new bindings (ledger at **781 of 819** after #1380a, #1380b shadow nodes, #1380c, #1382a, #1382b, #1394a, #1394b, #1395a, #1395b, #1398a, #1398c; CI guard #1401). [#1414](https://github.com/danielsimonjr/fourJS/issues/1414)
 and [#1415](https://github.com/danielsimonjr/fourJS/issues/1415) stay out of the sprint.
 
 ### 2026-12-01 progress and remaining work
@@ -35,6 +35,7 @@ The six public NodeUtils helpers have direct comparisons for input types, hashin
 - [x] Compare the host-only TSL `js` export with r187 (#1395b). [Host-only package checks](packages/materials/tests/shader-js-host.test.mjs)
 - [x] Compare the TSL clock and RTT nodes with r187 (#1394a). [Time and RTT fixture](tests/browser/fixtures/shader-time-rtt-page.mjs) · [Package checks](packages/materials/tests/shader-time-rtt.test.ts)
 - [x] Compare the TSL `ReflectorNode` class with r187 (#1394b). [Reflector fixture](tests/browser/fixtures/shader-reflector-page.mjs) · [CPU oracle](tests/browser/fixtures/shader-reflector-expected.mjs) · [Package checks](packages/render/tests/shader-reflector.test.ts)
+- [x] Compare the r187 `QuadMesh` and `CubeRenderTarget` classes with r187 (#1398a). [Quad and cube fixture](tests/browser/fixtures/shader-quad-cube-page.mjs) · [CPU oracle](tests/browser/fixtures/shader-quad-cube-expected.mjs) · [Package checks](packages/render/tests/shader-quad-cube.test.ts)
 - [x] Compare the twelve BSDF GGX helpers for physical materials with r187 (#1381). [BSDF fixture](tests/browser/fixtures/shader-bsdf-ggx-page.mjs) · [CPU oracle](tests/browser/fixtures/shader-bsdf-ggx-expected.mjs) · [Guide](docs/guides/shader-display-colors.md#bsdf-helpers-for-physical-materials)
 - [x] Compare the r187 PCF and point disk shadow filters with r187 (#1380c). [Disk filter fixture](tests/browser/fixtures/shader-shadow-pcf-page.mjs) · [Package checks](packages/materials/tests/shader-shadow-pcf.test.ts) · [Guide](docs/guides/three-light-functions.md)
 - [x] Compare the r187 basic and VSM shadow filters with r187 (#1380a). [Shadow filter fixture](tests/browser/fixtures/shader-shadow-basic-page.mjs) · [Package checks](packages/materials/tests/shader-shadow-basic.test.ts) · [Guide](docs/guides/three-light-functions.md)
