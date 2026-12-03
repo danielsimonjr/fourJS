@@ -573,10 +573,12 @@ it("restores a live directional or spot target that is present in the hierarchy"
     const outSpot = rewritten.getObjectByProperty("uuid", spot.uuid);
     expect(outSun.target).toBe(outSpot.target);
     expect(outSun.target.name).toBe("aim");
-    expectClose(
-      referenceDirection(outSun),
-      referenceDirection(rewritten.getObjectByProperty("uuid", sun.uuid)),
-    );
+    // Both lights point at one object restored at the moved position the loop
+    // above left the target at, not at the position it was authored with.
+    expect(outSun.target.position.x).toBe(-3);
+    expectClose(outSun.target.position.toArray(), [target.position.x, -1, 3]);
+    expectClose(referenceDirection(outSun), referenceDirection(sun));
+    expectClose(referenceDirection(outSpot), referenceDirection(spot));
   } finally {
     asset.dispose();
   }
@@ -615,12 +617,21 @@ it("keeps an absent target at the scene origin and matches r187's direction", ()
           referenceDirection(reference),
         );
         const written = writeThreeObject(asset.root);
+        // An unresolved target is still the scene origin, so the writer emits
+        // no target reference and r187's loader substitutes a fresh Object3D
+        // there — the direction survives without a synthetic child.
+        expect(written.object.target).toBeUndefined();
+        expect(written.object.children).toBeUndefined();
+
         const rewritten = new T.ObjectLoader().parse(
           JSON.parse(JSON.stringify(written)),
         );
         rewritten.updateMatrixWorld(true);
         const out = rewritten.getObjectByProperty("uuid", json.object.uuid);
-        expect(out.target.uuid).toBe(json.object.target ?? out.target.uuid);
+        expectClose(
+          out.target.getWorldPosition(new T.Vector3()).toArray(),
+          [0, 0, 0],
+        );
         expectClose(referenceDirection(out), referenceDirection(reference));
       } finally {
         asset.dispose();
