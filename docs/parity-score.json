@@ -4,8 +4,8 @@
   "threeRevision": "0.187.0",
   "totalPublicBindings": 819,
   "inventoryCredit": 526,
-  "outsideBehavioralCredit": 239,
-  "creditedLowerBound": 765,
+  "outsideBehavioralCredit": 240,
+  "creditedLowerBound": 766,
   "ledgerSources": [
     "docs/R187-PARITY-STATUS.md",
     "docs/R187-TSL-ENTRYPOINT.md"
@@ -2194,6 +2194,10 @@
     "reflector": {
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
       "source": "inventory"
+    },
+    "ReflectorNode": {
+      "evidence": "tests/browser/fixtures/shader-reflector-page.mjs",
+      "source": "outside"
     },
     "reflectVector": {
       "evidence": "docs/R187-TSL-ACCESSORS.md",
