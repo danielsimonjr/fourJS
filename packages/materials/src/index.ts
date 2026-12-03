@@ -91,6 +91,25 @@ export type {
 export { Material, resolveMaterialSide } from "./material.js";
 export type { NodeMaterialOptions } from "./node-material.js";
 export { NodeMaterial } from "./node-material.js";
+export {
+  NODE_MATERIAL_REFRESH_UNIFORMS,
+  NodeMaterialObserver,
+  type NodeMaterialObservation,
+} from "./node-material-observer.js";
+export {
+  ShaderRangeNode,
+  shaderRange,
+  shaderRangeType,
+  type ShaderRangeOptions,
+  type ShaderRangeWidth,
+} from "./shader-range.js";
+export {
+  ShaderReferenceNode,
+  shaderReference,
+  type ShaderReference,
+  type ShaderReferenceTarget,
+  type ShaderReferenceType,
+} from "./shader-reference.js";
 export { ShaderStructType, type ShaderStructValue } from "./shader-struct.js";
 export {
   ShaderGraphError,
