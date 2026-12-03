@@ -939,3 +939,279 @@ it("documents that the writer emits its own geometry UUIDs while keeping one sha
     asset.dispose();
   }
 });
+
+// ---------------------------------------------------------------------------
+// Challenger additions. Tests marked as exposing a defect are expected to fail
+// until the implementation catches up; they pin r187 behaviour, not fourJS's.
+// ---------------------------------------------------------------------------
+
+it("keeps r187's reserved spans when a geometry reserves more than it uses", () => {
+  // r187's record separates a geometry's reserved span from its packed span so
+  // a later setGeometryAt can grow into the reservation; nextVertexStart and
+  // nextIndexStart advance by the reserved counts, not the used ones.
+  const batch = new T.BatchedMesh(4, 64, 96, new T.MeshBasicMaterial());
+  batch.addGeometry(triangle(), 16, 24);
+  batch.addInstance(0);
+  const json = through(batch.toJSON());
+  expect(json.object.geometryInfo[0]).toMatchObject({
+    vertexCount: 3,
+    reservedVertexCount: 16,
+    indexCount: 3,
+    reservedIndexCount: 24,
+  });
+  expect(json.object.nextVertexStart).toBe(16);
+  expect(json.object.nextIndexStart).toBe(24);
+  const asset = parseThreeObject(json);
+  try {
+    const written = writeThreeObject(asset.root);
+    // Defect: the writer re-derives every span from the packed snapshot, so
+    // the reservation (16/24) collapses to the used counts (3/3) and a
+    // reloaded r187 batch can no longer grow this geometry.
+    expect(written.object.geometryInfo[0]).toMatchObject({
+      vertexCount: 3,
+      reservedVertexCount: 16,
+      indexCount: 3,
+      reservedIndexCount: 24,
+    });
+    expect(written.object.nextVertexStart).toBe(16);
+    expect(written.object.nextIndexStart).toBe(24);
+  } finally {
+    asset.dispose();
+  }
+});
+
+it("keeps the authored spans of the surviving geometries after a delete", () => {
+  // r187 keeps a deleted geometry's spans in its record and leaves the
+  // surviving geometries at their authored offsets; fourJS re-packs the live
+  // shapes from zero and renumbers them instead.
+  const batch = new T.BatchedMesh(4, 64, 96, new T.MeshBasicMaterial());
+  const first = batch.addGeometry(triangle());
+  const second = batch.addGeometry(quad());
+  const a = batch.addInstance(first);
+  batch.addInstance(second);
+  batch.deleteInstance(a);
+  batch.deleteGeometry(first);
+  const json = through(batch.toJSON());
+  expect(json.object.geometryInfo[1]).toMatchObject({
+    vertexStart: 3,
+    indexStart: 3,
+    reservedVertexCount: 4,
+    reservedIndexCount: 6,
+  });
+  expect(json.object.nextVertexStart).toBe(7);
+  expect(json.object.nextIndexStart).toBe(9);
+  expect(json.object.availableGeometryIds).toEqual([first]);
+  const asset = parseThreeObject(json);
+  try {
+    const written = writeThreeObject(asset.root);
+    // Defect: the survivor is renumbered to vertexStart 0 / indexStart 0 and
+    // nextVertexStart/nextIndexStart shrink to 4/6, so the re-exported record
+    // no longer matches the r187 record it came from.
+    expect(written.object.geometryInfo[1]).toMatchObject({
+      vertexStart: 3,
+      indexStart: 3,
+      reservedVertexCount: 4,
+      reservedIndexCount: 6,
+    });
+    expect(written.object.nextVertexStart).toBe(7);
+    expect(written.object.nextIndexStart).toBe(9);
+    expect(written.object.availableGeometryIds).toEqual([first]);
+  } finally {
+    asset.dispose();
+  }
+});
+
+it("keeps r187's absent-index sentinels on an unindexed batch record", () => {
+  // r187 initialises the index fields to -1 and only assigns them for indexed
+  // geometry, so an unindexed record carries indexStart/indexCount/
+  // reservedIndexCount = -1 through its own round trip.
+  const loose = new T.BufferGeometry();
+  loose.setAttribute(
+    "position",
+    new T.BufferAttribute(new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]), 3),
+  );
+  const batch = new T.BatchedMesh(2, 8, 16, new T.MeshBasicMaterial());
+  batch.addGeometry(loose);
+  batch.addInstance(0);
+  const json = through(batch.toJSON());
+  expect(json.object.geometryInfo[0]).toMatchObject({
+    indexStart: -1,
+    indexCount: -1,
+    reservedIndexCount: -1,
+  });
+  const asset = parseThreeObject(json);
+  try {
+    const written = writeThreeObject(asset.root);
+    // Defect: the writer emits 0 where r187 writes the -1 sentinel, so
+    // getGeometryRangeAt on the reloaded r187 mesh reports indexCount 0
+    // instead of the authored "no index buffer" marker.
+    expect(written.object.geometryInfo[0]).toMatchObject({
+      indexStart: -1,
+      indexCount: -1,
+      reservedIndexCount: -1,
+    });
+  } finally {
+    asset.dispose();
+  }
+});
+
+it("writes a colours texture for a native batch whose colours were authored all-white", () => {
+  // r187 allocates the colour table on the first setColorAt even when every
+  // authored colour is white — the same rule the InstancedMesh tests pin —
+  // so an equivalent native fourJS batch must export one too.
+  const reference = new T.BatchedMesh(2, 8, 4, new T.MeshBasicMaterial());
+  reference.addGeometry(triangle());
+  reference.addInstance(0);
+  reference.setColorAt(0, new T.Color(1, 1, 1));
+  expect(through(reference.toJSON()).object.colorsTexture).toBeDefined();
+
+  const geometry = new BufferGeometry({
+    positions: new Float32Array([0, 0, 0, 4, 0, 0, 0, 4, 0]),
+    indices: new Uint16Array([0, 1, 2]),
+  });
+  const batch = new BatchedMesh(new UnlitMaterial());
+  try {
+    const id = batch.addGeometry(geometry);
+    const inst = batch.addInstance(id);
+    batch.setColorAt(inst, [1, 1, 1, 1]);
+    const written = writeThreeObject(batch);
+    // Defect: the exporter infers colour allocation from "some channel != 1",
+    // so an all-white authored table is dropped and the reloaded r187 mesh
+    // has no colour table at all.
+    expect(written.object.colorsTexture).toBeDefined();
+    const image = written.images.find(
+      (i) => i.uuid === written.object.colorsTexture.image,
+    );
+    expect(image).toBeDefined();
+    expect(image.url.data.every((channel) => channel === 1)).toBe(true);
+  } finally {
+    batch.dispose();
+    geometry.dispose();
+  }
+});
+
+it("leaves a frozen LOD's authored level visibility untouched on round trip", () => {
+  // r187's own writer→reader→writer loop keeps every level child visible as
+  // authored, and its getObjectForDistance keys the level's hysteresis on that
+  // visibility. fourJS's writer marks all but its selection history's level
+  // invisible, which kills the hysteresis on the reloaded r187 side.
+  const root = new T.LOD();
+  const levels = [
+    [new T.Mesh(triangle(), new T.MeshBasicMaterial()), 0, 0.5],
+    [new T.Mesh(quad(), new T.MeshBasicMaterial()), 12.5, 0.125],
+    [new T.Group(), 40, 0],
+  ];
+  levels.forEach(([object, distance, hysteresis]) =>
+    root.addLevel(object, distance, hysteresis),
+  );
+  root.autoUpdate = false;
+  root.updateMatrix();
+  const json = through(root.toJSON());
+  expect(json.object.children.map((child) => child.visible)).toEqual([
+    true,
+    true,
+    true,
+  ]);
+  const before = new T.ObjectLoader().parse(json).getObjectForDistance(12.4);
+  expect(before.uuid).toBe(levels[1][0].uuid);
+  const asset = parseThreeObject(json);
+  try {
+    const written = writeThreeObject(asset.root);
+    // Defect: the re-export forces the non-selected levels invisible.
+    expect(written.object.children.map((child) => child.visible)).toEqual([
+      true,
+      true,
+      true,
+    ]);
+    const after = new T.ObjectLoader()
+      .parse(through(written))
+      .getObjectForDistance(12.4);
+    expect(after.uuid).toBe(before.uuid);
+  } finally {
+    asset.dispose();
+  }
+});
+
+it("selects the same level as r187 when the record freezes a middle level", () => {
+  // A record written after r187's own update(camera) carries the active level
+  // in the level objects' visibility, and r187's getObjectForDistance applies
+  // that level's hysteresis when it is visible. fourJS forces every imported
+  // level visible and selects from scratch with no history, so at 12.4 —
+  // inside the authored hysteresis band (12.5 − 12.5·0.125 = 10.9375) — the
+  // two engines pick different levels from the same record.
+  const root = new T.LOD();
+  const levels = [
+    [new T.Mesh(triangle(), new T.MeshBasicMaterial()), 0, 0.5],
+    [new T.Mesh(quad(), new T.MeshBasicMaterial()), 12.5, 0.125],
+    [new T.Group(), 40, 0],
+  ];
+  levels.forEach(([object, distance, hysteresis]) =>
+    root.addLevel(object, distance, hysteresis),
+  );
+  root.updateMatrix();
+  // The state r187's update() leaves behind for a camera at distance 20.
+  root.levels[0].object.visible = false;
+  root.levels[1].object.visible = true;
+  root.levels[2].object.visible = false;
+  root.updateMatrixWorld(true);
+  const json = through(root.toJSON());
+  const reference = new T.ObjectLoader().parse(json);
+  const asset = parseThreeObject(json);
+  try {
+    const camera = new PerspectiveCamera();
+    for (const distance of [12.4, 12.6, 39, 41])
+      expect(asset.root.selectForView(camera, distance, true).id).toBe(
+        reference.getObjectForDistance(distance).uuid,
+      );
+  } finally {
+    asset.dispose();
+  }
+});
+
+it("rejects a batch instance that names a geometry outside the record", () => {
+  const batch = new T.BatchedMesh(2, 8, 4, new T.MeshBasicMaterial());
+  batch.addGeometry(triangle());
+  batch.addInstance(0);
+  const json = through(batch.toJSON());
+  json.object.instanceInfo[0].geometryIndex = 9;
+  expect(() => parseThreeObject(through(json))).toThrow(RangeError);
+});
+
+it("keeps the authored pivot and fixed matrix after two rotation edits", () => {
+  // The pivot survives reimport (see the fixed-matrix test above); it must
+  // also survive edits made while the matrix is frozen, which leave both the
+  // pivot and the authored 16 matrix elements untouched on re-export.
+  const scene = new T.Scene(),
+    frozen = new T.Bone();
+  frozen.matrixAutoUpdate = false;
+  frozen.matrix.makeTranslation(5, -6, 7);
+  frozen.pivot = new T.Vector3(1, 0, -1);
+  scene.add(frozen);
+  const json = through(scene.toJSON());
+  const asset = parseThreeObject(json);
+  try {
+    const node = asset.root.children[0];
+    node.transform.rotation.set(
+      node.transform.rotation.x + 0.3,
+      node.transform.rotation.y,
+      node.transform.rotation.z,
+      node.transform.rotation.w,
+    );
+    node.transform.rotation.set(
+      node.transform.rotation.x,
+      node.transform.rotation.y + 0.2,
+      node.transform.rotation.z,
+      node.transform.rotation.w,
+    );
+    const written = writeThreeObject(asset.root);
+    expect(written.object.children[0].pivot).toEqual([1, 0, -1]);
+    expect(written.object.children[0].matrixAutoUpdate).toBe(false);
+    for (let i = 0; i < 16; i++)
+      expect(written.object.children[0].matrix[i]).toBeCloseTo(
+        frozen.matrix.elements[i],
+        12,
+      );
+  } finally {
+    asset.dispose();
+  }
+});
