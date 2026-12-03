@@ -10,6 +10,42 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-03 — #1383d (draw and container Object JSON, ledger delta 0) closes
+  #1383 and the r187 `ObjectLoader` type matrix.
+  `packages/fourjs/tests/three-object-draw-json.test.mjs` round-trips `Sprite`,
+  `Line`, `LineLoop`, `LineSegments`, `Points`, the pre-rename `PointCloud`
+  record, `Group`, `Scene`, `Mesh` and `SkinnedMesh` through r187 `toJSON` and
+  both loaders in both directions. Facts pinned there: (1) r187 writes
+  `object.matrix`, which only `updateMatrix`/`updateMatrixWorld` refreshes — a
+  fixture that sets `position` and calls `toJSON` sees the identity, so every
+  row updates the matrix first and compares the 16 elements; (2) r187's
+  `Sprite` record has no geometry table at all, and its `center` is the sprite's
+  anchor, which fourJS stores as `Sprite.anchor`; (3) a `Line`/`LineLoop` view in
+  fourJS holds an _expanded_ pair list, so the writer must export the authored
+  geometry it was built from, and type a partial or dashed view as
+  `LineSegments` — declaring an expanded pair list `Line` makes r187 expand it a
+  second time; (4) `PointMaterial` extends `StandardMaterial`, so it keeps
+  `kind === "standard"` and carries `size`/`sizeAttenuation` on the material; (5) `three`'s `Color(hex)` linearisation and fourJS's
+  `srgbToLinear` agree to ~1e-11, so colour rows compare channels with a 1e-10
+  window rather than an identical array; (6) `BufferGeometry.drawRange` is
+  still absent from r187's geometry JSON, as #1383c recorded, so it is not
+  asserted here.
+- 2026-12-03 — #1383d writer/reader fixes at the root: `writeThreeObject` emits
+  `Sprite` (`center`, `SpriteMaterial` rotation/sizeAttenuation/tint/opacity) and
+  `Points` (`PointsMaterial` size/sizeAttenuation/colour) instead of throwing
+  `Unsupported Three scene export node`; `threePrimitiveSources` keeps the
+  authored geometry and dash flag so a re-export points at the authored record;
+  a `PointCloud` exports its authored point stream so a shared geometry stays one
+  object; `attachMorphWeights` in `three-object.ts` gives point and line draws
+  the same `MorphWeights` a surface gets, and the writer writes that pose for
+  every draw; `skeletonIds` (a `WeakMap` in `three-object-rigs.ts`) keeps the
+  authored Three skeleton UUID across a re-export; `threeLineDashPatterns`
+  (same file) records a `LineDashedMaterial`'s dash/gap/scale so a re-export
+  writes that record back rather than a `LineBasicMaterial`. One trap found by
+  probing: the authored primitive geometry a line view points at kept
+  `mode: "points"`, so the material record must take its mode from the draw's
+  `threePrimitiveSources` kind, not from the authored stream's `mode`.
+
 - 2026-12-03 — #1409b blur-family add-on comparisons (5 modules, 25 rows,
   ledger delta 0). Facts worth keeping: (1) choosing **dyadic** uniform values
   (h/v = 1/8 and 1/4, r = 0.25/0.75, increments ±1/8 on an 8-wide source) makes

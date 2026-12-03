@@ -67,6 +67,14 @@ export function threeSkinBinding(skeleton: Skeleton, mesh: Node) {
     : undefined;
 }
 
+/** Authored Three skeleton UUIDs, so a reloaded rig keeps the identifier it was saved with. */
+const skeletonIds = new WeakMap<Skeleton, string>();
+
+/** Returns the Three UUID an imported skeleton was authored with. */
+export function threeSkeletonId(skeleton: Skeleton): string | undefined {
+  return skeletonIds.get(skeleton);
+}
+
 /** Collects deferred mesh links until all joint UUIDs exist in the imported hierarchy. */
 export class ThreeObjectRigs {
   readonly pending = new Map<ImportedMesh, Doc>();
@@ -92,7 +100,9 @@ export class ThreeObjectRigs {
         );
       const packed = new Float32Array(16 * bones.length);
       inverses.forEach((m, i) => packed.set(vector(m, 16), 16 * i));
-      rigs.set(key, new BoundSkeleton(bones, packed));
+      const skeleton = new BoundSkeleton(bones, packed);
+      skeletonIds.set(skeleton, key);
+      rigs.set(key, skeleton);
     }
     const uses = new Map<string, number>();
     for (const d of this.pending.values()) {

@@ -1,5 +1,8 @@
 import { indexThreeShaderNodes } from "./three-shader-node.js";
-import { threePrimitiveSources } from "./three-instance-sources.js";
+import {
+  threePrimitiveSources,
+  threeLineDashPatterns,
+} from "./three-instance-sources.js";
 import { threeObjectOptics } from "./three-object-optics.js";
 import {
   parseThreeAnimationClip,
@@ -218,6 +221,25 @@ export function parseThreeObject(
   const triangleSources = new Set<unknown>(),
     primitiveSources = new Set<unknown>(),
     pending = [source.object];
+  // Point and line draws carry the same morph pose a surface mesh does, so an
+  // authored `morphTargetInfluences`/`morphTargetDictionary` survives reload.
+  function morphCount(geometry: BufferGeometry) {
+    return Math.max(
+      geometry.positions1 ? 1 + (geometry.extraMorphTargets?.length ?? 0) : 0,
+      geometry.morphColors?.names.length ?? 0,
+    );
+  }
+  function attachMorphWeights(draw: Node, data: Doc, geometry: BufferGeometry) {
+    const count = morphCount(geometry);
+    if (!count) return;
+    const weights =
+      data.morphTargetInfluences === undefined
+        ? new Float32Array(count)
+        : Float32Array.from(vector(data.morphTargetInfluences, count));
+    draw.addComponent(
+      readThreeMorphWeights(weights, data.morphTargetDictionary, geometry),
+    );
+  }
   while (pending.length) {
     const node = doc(pending.pop());
     if (node.type === "BatchedMesh") {
@@ -434,12 +456,19 @@ export function parseThreeObject(
             const material = meshMaterial(key),
               { lineDash } = byId(materials, key),
               view = primitiveView(geometry, type, start, count, lineDash);
+            // A dash subdivision bakes the pattern into the view, so the record
+            // needs the authored values back to write the LineDashedMaterial
+            // r187 saved. The view's own material is the parsed line material.
+            if (lineDash) threeLineDashPatterns.set(material, lineDash);
             let draw: PointCloud | Mesh<ReturnType<typeof meshMaterial>>;
             if (type === "Points") {
               if (!(material instanceof PointMaterial))
                 throw new RangeError("Expected Three PointsMaterial.");
               draw = new PointCloud(view, material, options);
             } else draw = new Mesh(view, material, options);
+            // The view is a derived stream without morph data; the authored
+            // geometry is what carries the pose count and dictionary.
+            attachMorphWeights(draw, d, geometry);
             draw.layers = finite(d.layers ?? 1) >>> 0;
             meshes.push(draw);
             return draw;
