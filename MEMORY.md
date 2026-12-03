@@ -10,6 +10,13 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-03 — Closer review of #1383b (PR #1472): `finiteScaled` validates
+  after the r187 ×π intensity convention so `1e308` cannot become JSON `null`;
+  `assertWrittenFinite` walks the emitted record; spot penumbra is checked
+  after `1 − inner/outer`. `DirectionalLightShadow` and `PunctualLightShadow`
+  carry r187 `radius`, `blurSamples` and `mapType` (1009) for Object JSON;
+  renderers still use native PCF/VSM until map type is honoured. Ledger delta
+  0; bound stays **814 of 819**.
 - 2026-12-03 — #1383b (light Object JSON, ledger delta 0): r187's
   `DirectionalLight`, `SpotLight` and `HemisphereLight` constructors copy
   `Object3D.DEFAULT_UP` into `position`, so a record with no `position` and no

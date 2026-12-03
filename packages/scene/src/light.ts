@@ -230,6 +230,12 @@ export class DirectionalLightShadow {
 
   #cascadeDistance: number;
 
+  #radius: number;
+
+  #blurSamples: number;
+
+  #mapType: number;
+
   constructor(options: DirectionalLightShadowOptions = {}) {
     this.#mapSize = requireMapSize(options.mapSize ?? DEFAULT_SHADOW_MAP_SIZE);
     this.#bias = requireFinite("shadow bias", options.bias ?? DEFAULT_BIAS);
@@ -257,6 +263,36 @@ export class DirectionalLightShadow {
       "shadow cascadeDistance",
       options.cascadeDistance ?? DEFAULT_CASCADE_DISTANCE,
     );
+    this.#radius = requireNonNegative("shadow radius", options.radius ?? 1);
+    this.#blurSamples = requireMapSize(options.blurSamples ?? 8);
+    this.#mapType = requireMapSize(options.mapType ?? THREE_UNSIGNED_BYTE_TYPE);
+  }
+
+  /** r187 `LightShadow.radius` — PCF/VSM filter radius in shadow-map texels. */
+  get radius(): number {
+    return this.#radius;
+  }
+
+  set radius(value: number) {
+    this.#radius = requireNonNegative("shadow radius", value);
+  }
+
+  /** r187 `LightShadow.blurSamples` — VSM blur sample count. */
+  get blurSamples(): number {
+    return this.#blurSamples;
+  }
+
+  set blurSamples(value: number) {
+    this.#blurSamples = requireMapSize(value);
+  }
+
+  /** r187 `LightShadow.mapType` — depth texture type (`UnsignedByteType` = 1009). */
+  get mapType(): number {
+    return this.#mapType;
+  }
+
+  set mapType(value: number) {
+    this.#mapType = requireMapSize(value);
   }
 
   /**
@@ -446,6 +482,12 @@ export interface DirectionalLightShadowOptions {
   cascadeBreaks?: DirectionalLightShadow["cascadeBreaks"];
   /** Initial {@link DirectionalLightShadow.cascadeDistance}. Defaults to `100`. */
   cascadeDistance?: number;
+  /** Initial {@link DirectionalLightShadow.radius}. Defaults to `1`. */
+  radius?: number;
+  /** Initial {@link DirectionalLightShadow.blurSamples}. Defaults to `8`. */
+  blurSamples?: number;
+  /** Initial {@link DirectionalLightShadow.mapType}. Defaults to `1009`. */
+  mapType?: number;
 }
 
 /** The most cascades one directional light may use (W6.3). */
@@ -456,6 +498,9 @@ const DEFAULT_CASCADE_LAMBDA = 0.5;
 
 /** Default {@link DirectionalLightShadow.cascadeDistance}, in metres. */
 const DEFAULT_CASCADE_DISTANCE = 100;
+
+/** r187 `UnsignedByteType` — default `LightShadow.mapType`. */
+const THREE_UNSIGNED_BYTE_TYPE = 1009;
 
 /** Rejects a cascade count outside the integers `1…4` (§85). */
 function requireCascades(value: number): number {
@@ -1029,6 +1074,12 @@ export interface PunctualLightShadowOptions {
   near?: number;
   /** Initial {@link PunctualLightShadow.far}. Defaults to `50`. */
   far?: number;
+  /** Initial {@link PunctualLightShadow.radius}. Defaults to `1`. */
+  radius?: number;
+  /** Initial {@link PunctualLightShadow.blurSamples}. Defaults to `8`. */
+  blurSamples?: number;
+  /** Initial {@link PunctualLightShadow.mapType}. Defaults to `1009`. */
+  mapType?: number;
 }
 
 /**
@@ -1079,6 +1130,12 @@ export class PunctualLightShadow {
 
   #far: number;
 
+  #radius: number;
+
+  #blurSamples: number;
+
+  #mapType: number;
+
   constructor(options: PunctualLightShadowOptions = {}) {
     if (options.cameraUp) this.cameraUp = options.cameraUp.clone();
     this.#mapSize = requireMapSize(options.mapSize ?? DEFAULT_SHADOW_MAP_SIZE);
@@ -1098,6 +1155,9 @@ export class PunctualLightShadow {
       options.far ?? DEFAULT_PUNCTUAL_FAR,
     );
     requireOrderedPlanes(this.#near, this.#far);
+    this.#radius = requireNonNegative("shadow radius", options.radius ?? 1);
+    this.#blurSamples = requireMapSize(options.blurSamples ?? 8);
+    this.#mapType = requireMapSize(options.mapType ?? THREE_UNSIGNED_BYTE_TYPE);
   }
 
   /** Edge of each square map (per cube face) in texels; a positive integer. */
@@ -1125,6 +1185,33 @@ export class PunctualLightShadow {
 
   set normalBias(value: number) {
     this.#normalBias = requireNonNegative("shadow normalBias", value);
+  }
+
+  /** r187 `LightShadow.radius` — PCF/VSM filter radius in shadow-map texels. */
+  get radius(): number {
+    return this.#radius;
+  }
+
+  set radius(value: number) {
+    this.#radius = requireNonNegative("shadow radius", value);
+  }
+
+  /** r187 `LightShadow.blurSamples` — VSM blur sample count. */
+  get blurSamples(): number {
+    return this.#blurSamples;
+  }
+
+  set blurSamples(value: number) {
+    this.#blurSamples = requireMapSize(value);
+  }
+
+  /** r187 `LightShadow.mapType` — depth texture type (`UnsignedByteType` = 1009). */
+  get mapType(): number {
+    return this.#mapType;
+  }
+
+  set mapType(value: number) {
+    this.#mapType = requireMapSize(value);
   }
 
   /** Near plane of the perspective map(s), metres; positive and below `far`. */

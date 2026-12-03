@@ -210,6 +210,12 @@ function shadow(
   settings.bias = -value(s, "bias", 0);
   settings.intensity = value(s, "intensity", 1);
   settings.normalBias = value(s, "normalBias", 0);
+  if (s.radius !== undefined)
+    settings.radius = value(s, "radius", settings.radius);
+  if (s.blurSamples !== undefined)
+    settings.blurSamples = value(s, "blurSamples", settings.blurSamples);
+  if (s.mapType !== undefined)
+    settings.mapType = value(s, "mapType", settings.mapType);
   const size = s.mapSize;
   if (Array.isArray(size) && size.length === 2)
     settings.mapSize = Math.max(

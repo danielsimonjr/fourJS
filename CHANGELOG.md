@@ -20,8 +20,9 @@ specification; until then, entries are grouped by date under **Unreleased**.
   binding (shared and moved on both engines), an absent target at the scene
   origin, all 27 probe coefficients, the 16 local matrix elements and r187's
   constructor defaults for records that omit a field are compared. Malformed
-  light records throw instead of becoming groups. No `three/tsl` name changes:
-  the documented lower bound stays at 812 of 819.
+  light records throw instead of becoming groups; shadow radius, blurSamples and
+  mapType round-trip. No `three/tsl` name changes: the documented lower bound
+  stays at 814 of 819.
 - The Object JSON light reader now starts an unpositioned `DirectionalLight`,
   `SpotLight` or `HemisphereLight` at `Object3D.DEFAULT_UP` `(0, 1, 0)`, which
   is where r187's constructors put it. The previous reader left such a record
@@ -29,8 +30,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
   downward. An authored `position` or `matrix` still overrides it.
 - `writeThreeLight` refuses a non-finite intensity, distance, decay, cone
   angle, rect extent, probe coefficient or colour channel instead of letting
-  `JSON.stringify` store `null`; `writeThreeObject` rejects a `Scene` whose
-  authored ambient term is non-finite for the same reason.
+  `JSON.stringify` store `null`, including after the r187 ×π intensity scale
+  and spot penumbra derivation; `writeThreeObject` rejects a `Scene` whose
+  authored ambient term is non-finite for the same reason. `DirectionalLightShadow`
+  and `PunctualLightShadow` store r187 shadow filter fields for Object JSON.
 
 ### 2026-12-03 — Camera Object JSON round trips (#1383a)
 

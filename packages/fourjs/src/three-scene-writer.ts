@@ -17,7 +17,7 @@ import {
 import { Matrix4 } from "@fourjs/math";
 import { writeThreeColor as color } from "./three-color.js";
 import { createThreeEnvironmentWriter } from "./three-environment-writer.js";
-import { writeThreeLight } from "./three-light-writer.js";
+import { finiteScaled, writeThreeLight } from "./three-light-writer.js";
 
 import {
   Fog,
@@ -427,7 +427,7 @@ export function writeThreeObject(
             uuid: node.id + "-ambient",
             type: "AmbientLight",
             color: color(ambient.map((value) => value / peak)),
-            intensity: Math.PI * peak,
+            intensity: finiteScaled("scene ambient intensity", peak, Math.PI),
           },
         ];
     } else if (node.constructor === Mesh || node.constructor === Renderable) {

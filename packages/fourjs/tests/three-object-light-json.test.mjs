@@ -809,6 +809,79 @@ it("rejects malformed light records instead of substituting a Group", () => {
   }
 });
 
+it("round-trips shadow radius, blurSamples and mapType on casters", () => {
+  for (const make of [
+    () => {
+      const point = new T.PointLight(0xffffff, 1, 0, 2);
+      point.castShadow = true;
+      point.shadow.radius = 4;
+      point.shadow.blurSamples = 16;
+      point.shadow.mapType = T.UnsignedByteType;
+      return point;
+    },
+    () => {
+      const spot = new T.SpotLight(0xffffff, 1);
+      spot.castShadow = true;
+      spot.shadow.radius = 2.5;
+      spot.shadow.blurSamples = 12;
+      spot.shadow.mapType = T.UnsignedByteType;
+      return spot;
+    },
+    () => {
+      const sun = new T.DirectionalLight(0xffffff, 1);
+      sun.castShadow = true;
+      sun.shadow.radius = 3;
+      sun.shadow.blurSamples = 10;
+      sun.shadow.mapType = T.UnsignedByteType;
+      return sun;
+    },
+  ]) {
+    const source = make();
+    const json = saved(source.toJSON().object);
+    expect(json.object.shadow.radius).toBe(source.shadow.radius);
+    expect(json.object.shadow.blurSamples).toBe(source.shadow.blurSamples);
+    expect(json.object.shadow.mapType).toBe(T.UnsignedByteType);
+
+    const { asset, light } = imported(json);
+    try {
+      expect(light.shadow.radius).toBe(source.shadow.radius);
+      expect(light.shadow.blurSamples).toBe(source.shadow.blurSamples);
+      expect(light.shadow.mapType).toBe(T.UnsignedByteType);
+
+      const written = writeThreeObject(asset.root);
+      expect(written.object.shadow.radius).toBe(source.shadow.radius);
+      expect(written.object.shadow.blurSamples).toBe(source.shadow.blurSamples);
+      expect(written.object.shadow.mapType).toBe(T.UnsignedByteType);
+
+      const reference = new T.ObjectLoader().parse(
+        JSON.parse(JSON.stringify(written)),
+      );
+      expect(reference.shadow.radius).toBe(source.shadow.radius);
+      expect(reference.shadow.blurSamples).toBe(source.shadow.blurSamples);
+      expect(reference.shadow.mapType).toBe(T.UnsignedByteType);
+    } finally {
+      asset.dispose();
+    }
+  }
+});
+
+it("refuses intensities whose ×π scale overflows before JSON export", () => {
+  const huge = new PointLight();
+  huge.intensity = 1e308;
+  expect(() => writeThreeObject(huge)).toThrow(RangeError);
+
+  const scene = new Scene();
+  scene.ambientLight[0] = 1e308;
+  expect(() => writeThreeObject(scene)).toThrow(RangeError);
+});
+
+it("refuses a spot penumbra that is not finite after inner/outer division", () => {
+  const spot = new SpotLight();
+  spot.outerConeAngle = 1e-300;
+  spot.innerConeAngle = 1e300;
+  expect(() => writeThreeObject(spot)).toThrow(RangeError);
+});
+
 it("refuses non-finite light values instead of writing JSON null", () => {
   const nonFinite = [
     [
