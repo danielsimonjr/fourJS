@@ -91,6 +91,7 @@ export function registerShadowNodesTest(): void {
     for (const row of rows) {
       let shadowed = 0;
       let lit = 0;
+      let compared = 0;
       for (let index = 0; index < row.expected.length; index += 1) {
         const sample = JSON.stringify(`${row.name}[${index}]`);
         // The padding channels distinguish every row from a cleared target
@@ -112,6 +113,7 @@ export function registerShadowNodesTest(): void {
         expect(row.actual[index][0], `${row.name} fourJS equals r187`).toBe(
           row.reference[index][0],
         );
+        compared += 1;
         if (row.expected[index] === 0) shadowed += 1;
         else lit += 1;
       }
@@ -120,6 +122,14 @@ export function registerShadowNodesTest(): void {
         `${row.name} covers the shadowed outcome`,
       ).toBeGreaterThan(0);
       expect(lit, `${row.name} covers the lit outcome`).toBeGreaterThan(0);
+      // A row whose every sample fell inside the edge band would pass both
+      // coverage asserts above from the CPU mask alone while the engine was
+      // never actually compared. Require the engine equality to have run on at
+      // least half the row.
+      expect(
+        compared,
+        `${row.name} compares engine pixels outside the transition band`,
+      ).toBeGreaterThanOrEqual(row.expected.length / 2);
     }
   });
 }
