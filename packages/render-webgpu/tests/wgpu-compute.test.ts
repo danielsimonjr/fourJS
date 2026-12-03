@@ -1134,3 +1134,53 @@ it("requires a full 16-byte storage stride for each vec3 compute element", () =>
   aligned.dispose();
   material.dispose();
 });
+
+it("sizes a vec3 storage attribute's allocation to the WGSL stride, not the packed words", () => {
+  // r187 pads a storage attribute with itemSize 3 to four components on
+  // upload — "WGSL does not support packed vec3 data in storage buffers" in
+  // WebGPUAttributeUtils.createAttribute — so a vec3 attribute's GPU buffer
+  // is count × 16 bytes, not the count × 12 its packed array occupies.
+  // fourJS's own node-storage guard already demands that stride
+  // (shaderStorageStride("vec3") === 4); an attribute-sized allocation is
+  // therefore both smaller than r187's and too small for fourJS's own binding
+  // check on the same attribute.
+  const device = createRecordingGpu().device as GpuDevice;
+  const attribute = new StorageBufferAttribute(2, 3);
+  attribute.array.set([1, 2, 3, 4, 5, 6]);
+  const buffer = createComputeBuffer(device, { attribute });
+  expect(attribute.array.byteLength).toBe(24);
+  expect(buffer.byteLength).toBe(32);
+  buffer.dispose();
+
+  // The same allocation must satisfy the node-storage guard for that
+  // attribute's own declaration.
+  const builder = new NodeMaterialBuilder();
+  builder.output.color = builder.vec4(builder.storage("xyz", "vec3", 2, 0), 1);
+  const material = builder.build();
+  const fromAttribute = createComputeBuffer(device, { attribute });
+  const release = fromAttribute.bindNodeStorage(material, "xyz");
+  release();
+  fromAttribute.dispose();
+  material.dispose();
+});
+
+it("widens a narrow integer storage attribute to 32-bit words on upload, as r187 does", () => {
+  // r187's createAttribute widens Int8/Int16 to Int32 and Uint8/Uint16 to
+  // Uint32 because WGSL has no 8- or 16-bit storage element types. A compute
+  // buffer sized from the narrow packed array binds a buffer half or a
+  // quarter of the words the shader indexes.
+  const device = createRecordingGpu().device as GpuDevice;
+  for (const [Type, words] of [
+    [Int8Array, 4],
+    [Int16Array, 4],
+    [Uint8Array, 4],
+    [Uint16Array, 4],
+  ] as const) {
+    const attribute = new StorageBufferAttribute(4, 1, Type);
+    const buffer = createComputeBuffer(device, { attribute });
+    // r187 widens every narrow class to one 32-bit word per element, so the
+    // GPU allocation is four words whatever the packed array's width.
+    expect(buffer.byteLength, Type.name).toBe(words * 4);
+    buffer.dispose();
+  }
+});

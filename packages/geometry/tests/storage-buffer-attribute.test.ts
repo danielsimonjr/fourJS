@@ -130,3 +130,62 @@ it("keeps the packed words editable in place and publishable to a backend", () =
   expect(native.getX(0)).toBe(0.5);
   expect(native.getY(1)).toBe(2);
 });
+
+it("keeps a vec3 element packed in the array while the GPU needs four words per element", () => {
+  // r187 keeps the attribute's own array packed (itemSize 3, count × 3 words)
+  // and pads only the GPU copy on upload, reporting itemSize 4 afterwards.
+  // fourJS's attribute is equally packed; the padded layout belongs to the
+  // backend, so the check here records the packed size the allocation must
+  // grow from rather than asserting the padding itself.
+  const reference = new R187StorageBufferAttribute(2, 3);
+  expect(reference.itemSize).toBe(3);
+  expect(reference.array).toHaveLength(6);
+  const native = new StorageBufferAttribute(2, 3);
+  expect(native.itemSize).toBe(3);
+  expect(native.array).toHaveLength(6);
+  // The WGSL storage stride for a vec3 element is four words, so a backend
+  // that sizes the binding from `array.byteLength` alone allocates 24 bytes
+  // where the shader's `array<vec3<f32>>` indexes 32.
+  expect(native.count * 4 * 4).toBe(32);
+  expect(native.array.byteLength).toBe(24);
+});
+
+it("keeps the storage class through a clone, as r187's this.constructor does", () => {
+  // r187's BufferAttribute.clone is `new this.constructor(this.array, this.itemSize)`,
+  // so a storage attribute clones to the same class and keeps both storage flags.
+  const reference = new R187StorageBufferAttribute(2, 3);
+  reference.array.set([1, 2, 3, 4, 5, 6]);
+  const referenceClone = reference.clone();
+  expect(referenceClone.constructor).toBe(R187StorageBufferAttribute);
+  expect(referenceClone.isStorageBufferAttribute).toBe(true);
+  expect(referenceClone.count).toBe(2);
+  expect(referenceClone.itemSize).toBe(3);
+  expect([...referenceClone.array]).toEqual([1, 2, 3, 4, 5, 6]);
+
+  const native = new StorageBufferAttribute(2, 3);
+  native.array.set([1, 2, 3, 4, 5, 6]);
+  const clone = native.clone();
+  expect(clone.constructor).toBe(StorageBufferAttribute);
+  expect(clone.isStorageBufferAttribute).toBe(true);
+  expect(clone.count).toBe(2);
+  expect(clone.itemSize).toBe(3);
+  expect([...clone.array]).toEqual([1, 2, 3, 4, 5, 6]);
+
+  // The instanced class clones to its own class too, keeping the instance rate.
+  const referenceInstanced = new R187StorageInstancedBufferAttribute(2, 2);
+  referenceInstanced.array.set([1, 2, 3, 4]);
+  referenceInstanced.meshPerAttribute = 2;
+  const referenceInstancedClone = referenceInstanced.clone();
+  expect(referenceInstancedClone.constructor).toBe(
+    R187StorageInstancedBufferAttribute,
+  );
+  expect(referenceInstancedClone.meshPerAttribute).toBe(2);
+
+  const instanced = new StorageInstancedBufferAttribute(2, 2);
+  instanced.array.set([1, 2, 3, 4]);
+  const instancedClone = instanced.clone();
+  expect(instancedClone.constructor).toBe(StorageInstancedBufferAttribute);
+  expect(instancedClone.isStorageInstancedBufferAttribute).toBe(true);
+  expect(instancedClone.rate).toBe("instance");
+  expect([...instancedClone.array]).toEqual([1, 2, 3, 4]);
+});
