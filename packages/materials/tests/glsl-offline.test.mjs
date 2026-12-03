@@ -359,6 +359,131 @@ it("bounds runtime loop guards and rejects disjunctions that bypass the static l
   expect(() => compile("|| uv.y > 0.")).toThrow();
 });
 
+it("writes helper out parameters back to the caller's variables", () => {
+  const graph = transpileGlsl(`
+    void plant(out float x) { x = 0.25; }
+    void grow(inout float z, in float delta) { z += delta; }
+    vec4 shade(vec2 uv) {
+      float y;
+      plant(y);
+      float z = 0.5;
+      grow(z, 0.25);
+      return vec4(y, z, y * uv.x + z * uv.y, 1.0);
+    }
+  `);
+  const [red, green] = graph.nodes[graph.color].parts;
+  expect(graph.nodes[red]).toMatchObject({ kind: "constant", value: [0.25] });
+  expect(graph.nodes[green]).toMatchObject({ kind: "binary", op: "add" });
+  expect(graph.nodes[graph.nodes[green].left]).toMatchObject({
+    kind: "constant",
+    value: [0.5],
+  });
+  expect(graph.nodes[graph.nodes[green].right]).toMatchObject({
+    kind: "constant",
+    value: [0.25],
+  });
+  expect(() =>
+    analyzeShaderGraph(JSON.parse(JSON.stringify(graph))),
+  ).not.toThrow();
+});
+
+it("fans output parameters through swizzled caller components", () => {
+  const graph = transpileGlsl(`
+    void split(in vec2 point, out float low, out float high) {
+      low = point.x * 0.5;
+      high = 1.0 - low;
+    }
+    vec4 shade(vec2 uv) {
+      vec2 halves;
+      split(uv, halves.x, halves.y);
+      return vec4(halves, 0.0, 1.0);
+    }
+  `);
+  const halves = graph.nodes[graph.nodes[graph.color].parts[0]];
+  const resolve = (id) => {
+    const node = graph.nodes[id];
+    if (node.kind !== "swizzle") return node;
+    const base = resolve(node.source);
+    if (base.kind === "compose")
+      return resolve(base.parts["xyzw".indexOf(node.pattern)]);
+    return base;
+  };
+  expect(resolve(halves.parts[0])).toMatchObject({
+    kind: "binary",
+    op: "multiply",
+  });
+  expect(resolve(halves.parts[1])).toMatchObject({
+    kind: "binary",
+    op: "subtract",
+  });
+  expect(() =>
+    analyzeShaderGraph(JSON.parse(JSON.stringify(graph))),
+  ).not.toThrow();
+});
+
+it("merges output parameters written on both sides of a branch and on early returns", () => {
+  const branched = transpileGlsl(`
+    void pick(out float x, in float c) {
+      if (c > 0.5) { x = 1.0; } else { x = 0.0; }
+    }
+    vec4 shade(vec2 uv) {
+      float v;
+      pick(v, uv.x);
+      return vec4(v, 0.0, 0.0, 1.0);
+    }
+  `);
+  expect(branched.nodes[branched.nodes[branched.color].parts[0]]).toMatchObject(
+    {
+      kind: "ternary",
+      op: "choose",
+    },
+  );
+  const exits = transpileGlsl(`
+    void step(out float x, in float c) {
+      x = 0.25;
+      if (c > 0.5) { x += 0.25; return; }
+      x += 0.5;
+    }
+    vec4 shade(vec2 uv) {
+      float v;
+      step(v, uv.x);
+      return vec4(v, 0.0, 0.0, 1.0);
+    }
+  `);
+  expect(exits.nodes[exits.nodes[exits.color].parts[0]]).toMatchObject({
+    kind: "ternary",
+    op: "choose",
+  });
+});
+
+it("rejects invalid output parameter usage", () => {
+  const compile = (helpers, call) =>
+    transpileGlsl(
+      helpers + "vec4 shade(vec2 uv){" + call + "return vec4(1.);}",
+    );
+  expect(() =>
+    compile("void f(out float x){x=1.;}", "float y; f(uv.x + 0.1);"),
+  ).toThrow(/assignable/);
+  expect(() => compile("void f(){float k=0.;}", "return vec4(0.);")).toThrow(
+    /requires an output parameter/,
+  );
+  expect(() =>
+    compile("void f(out float x){x=1.;}", "float y; f(y); return vec4(f(y));"),
+  ).toThrow(/cannot be used as a value/);
+  expect(() =>
+    compile(
+      "float f(out float x){return 1.;} float f(in float x){return x;}",
+      "float y; f(y);",
+    ),
+  ).toThrow(/duplicate helper/);
+  expect(() =>
+    compile("void f(const out float x){x=1.;}", "float y; f(y);"),
+  ).toThrow(/const requires an in parameter/);
+  expect(() =>
+    compile("void f(out float x){return 1.;}", "float y; f(y);"),
+  ).toThrow(/cannot return a value/);
+});
+
 it("resolves globals in helper scope when an entry parameter or a local shadows the name", () => {
   for (const shaderToy of [false, true]) {
     function program(parameter, local) {
