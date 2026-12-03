@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
 import { transpileGlsl } from "../../../tools/transpile-glsl.mjs";
 import { analyzeShaderGraph } from "../src/index.js";
@@ -357,6 +359,449 @@ it("bounds runtime loop guards and rejects disjunctions that bypass the static l
   ).not.toThrow();
   expect(() => compile("&& sum < uv.x || uv.y > 0.")).toThrow();
   expect(() => compile("|| uv.y > 0.")).toThrow();
+});
+
+it("writes helper out parameters back to the caller's variables", () => {
+  const graph = transpileGlsl(`
+    void plant(out float x) { x = 0.25; }
+    void grow(inout float z, in float delta) { z += delta; }
+    vec4 shade(vec2 uv) {
+      float y;
+      plant(y);
+      float z = 0.5;
+      grow(z, 0.25);
+      return vec4(y, z, y * uv.x + z * uv.y, 1.0);
+    }
+  `);
+  const [red, green] = graph.nodes[graph.color].parts;
+  expect(graph.nodes[red]).toMatchObject({ kind: "constant", value: [0.25] });
+  expect(graph.nodes[green]).toMatchObject({ kind: "binary", op: "add" });
+  expect(graph.nodes[graph.nodes[green].left]).toMatchObject({
+    kind: "constant",
+    value: [0.5],
+  });
+  expect(graph.nodes[graph.nodes[green].right]).toMatchObject({
+    kind: "constant",
+    value: [0.25],
+  });
+  expect(() =>
+    analyzeShaderGraph(JSON.parse(JSON.stringify(graph))),
+  ).not.toThrow();
+});
+
+it("fans output parameters through swizzled caller components", () => {
+  const graph = transpileGlsl(`
+    void split(in vec2 point, out float low, out float high) {
+      low = point.x * 0.5;
+      high = 1.0 - low;
+    }
+    vec4 shade(vec2 uv) {
+      vec2 halves;
+      split(uv, halves.x, halves.y);
+      return vec4(halves, 0.0, 1.0);
+    }
+  `);
+  const halves = graph.nodes[graph.nodes[graph.color].parts[0]];
+  const resolve = (id) => {
+    const node = graph.nodes[id];
+    if (node.kind !== "swizzle") return node;
+    const base = resolve(node.source);
+    if (base.kind === "compose")
+      return resolve(base.parts["xyzw".indexOf(node.pattern)]);
+    return base;
+  };
+  expect(resolve(halves.parts[0])).toMatchObject({
+    kind: "binary",
+    op: "multiply",
+  });
+  expect(resolve(halves.parts[1])).toMatchObject({
+    kind: "binary",
+    op: "subtract",
+  });
+  expect(() =>
+    analyzeShaderGraph(JSON.parse(JSON.stringify(graph))),
+  ).not.toThrow();
+});
+
+it("merges output parameters written on both sides of a branch and on early returns", () => {
+  const branched = transpileGlsl(`
+    void pick(out float x, in float c) {
+      if (c > 0.5) { x = 1.0; } else { x = 0.0; }
+    }
+    vec4 shade(vec2 uv) {
+      float v;
+      pick(v, uv.x);
+      return vec4(v, 0.0, 0.0, 1.0);
+    }
+  `);
+  expect(branched.nodes[branched.nodes[branched.color].parts[0]]).toMatchObject(
+    {
+      kind: "ternary",
+      op: "choose",
+    },
+  );
+  const exits = transpileGlsl(`
+    void step(out float x, in float c) {
+      x = 0.25;
+      if (c > 0.5) { x += 0.25; return; }
+      x += 0.5;
+    }
+    vec4 shade(vec2 uv) {
+      float v;
+      step(v, uv.x);
+      return vec4(v, 0.0, 0.0, 1.0);
+    }
+  `);
+  expect(exits.nodes[exits.nodes[exits.color].parts[0]]).toMatchObject({
+    kind: "ternary",
+    op: "choose",
+  });
+});
+
+it("rejects invalid output parameter usage", () => {
+  const compile = (helpers, call) =>
+    transpileGlsl(
+      helpers + "vec4 shade(vec2 uv){" + call + "return vec4(1.);}",
+    );
+  expect(() =>
+    compile("void f(out float x){x=1.;}", "float y; f(uv.x + 0.1);"),
+  ).toThrow(/assignable/);
+  expect(() => compile("void f(){float k=0.;}", "return vec4(0.);")).toThrow(
+    /requires an output parameter/,
+  );
+  expect(() =>
+    compile("void f(out float x){x=1.;}", "float y; f(y); return vec4(f(y));"),
+  ).toThrow(/cannot be used as a value/);
+  expect(() =>
+    compile(
+      "float f(out float x){return 1.;} float f(in float x){return x;}",
+      "float y; f(y);",
+    ),
+  ).toThrow(/duplicate helper/);
+  expect(() =>
+    compile("void f(const out float x){x=1.;}", "float y; f(y);"),
+  ).toThrow(/const requires an in parameter/);
+  expect(() =>
+    compile("void f(out float x){return 1.;}", "float y; f(y);"),
+  ).toThrow(/cannot return a value/);
+});
+
+/**
+ * Challenger (C-Team relay, #1385). Evaluates the emitted graph's arithmetic for
+ * a given uv instead of only asserting node kinds, so the out-parameter
+ * semantics are checked as numbers against a hand-computed GLSL answer.
+ */
+function evaluateColor(graph, uv = [0, 0]) {
+  const values = new Map();
+  const binary = (op, a, b) => {
+    const width = Math.max(a.length, b.length);
+    const apply = {
+      add: (x, y) => x + y,
+      subtract: (x, y) => x - y,
+      multiply: (x, y) => x * y,
+      divide: (x, y) => x / y,
+      min: (x, y) => Math.min(x, y),
+      max: (x, y) => Math.max(x, y),
+      step: (x, y) => (y >= x ? 1 : 0),
+    }[op];
+    if (!apply) throw new Error("challenger evaluator: unsupported op " + op);
+    return Array.from({ length: width }, (_, lane) =>
+      apply(a[lane % a.length], b[lane % b.length]),
+    );
+  };
+  const valueOf = (id) => {
+    if (values.has(id)) return values.get(id);
+    const node = graph.nodes[id];
+    let result;
+    switch (node.kind) {
+      case "constant":
+        result = [...node.value];
+        break;
+      case "attribute":
+        result = [...uv];
+        break;
+      case "compose":
+        result = node.parts.flatMap(valueOf);
+        break;
+      case "swizzle":
+        result = [...node.pattern].map(
+          (letter) => valueOf(node.source)["xyzw".indexOf(letter)],
+        );
+        break;
+      case "unary":
+        if (node.op !== "negate") throw new Error("unary " + node.op);
+        result = valueOf(node.source).map((value) => -value);
+        break;
+      case "binary":
+        result = binary(node.op, valueOf(node.left), valueOf(node.right));
+        break;
+      case "ternary":
+        if (node.op !== "choose") throw new Error("ternary " + node.op);
+        result =
+          valueOf(node.inputs[0])[0] !== 0
+            ? valueOf(node.inputs[1])
+            : valueOf(node.inputs[2]);
+        break;
+      case "mix": {
+        const a = valueOf(node.a),
+          b = valueOf(node.b),
+          t = valueOf(node.t);
+        result = a.map(
+          (value, lane) =>
+            value * (1 - t[lane % t.length]) + b[lane] * t[lane % t.length],
+        );
+        break;
+      }
+      default:
+        throw new Error("challenger evaluator: unsupported kind " + node.kind);
+    }
+    values.set(id, result);
+    return result;
+  };
+  return valueOf(graph.color);
+}
+
+it("out parameters read as zero of their type on every call, inout reads the argument", () => {
+  // GLSL: an out argument's incoming value is discarded, so the second call
+  // starts at zero again; an inout argument resumes from the caller's value.
+  const graph = transpileGlsl(`
+    void plant(out float x) { x += 0.25; }
+    void grow(inout float y) { y += 0.25; }
+    vec4 shade(vec2 uv) {
+      float p = 5.0;
+      plant(p);
+      float first = p;
+      plant(p);
+      float q = 0.5;
+      grow(q);
+      float second = q;
+      grow(q);
+      return vec4(first, p, second, q);
+    }
+  `);
+  expect(evaluateColor(graph)).toEqual([0.25, 0.25, 0.75, 1]);
+});
+
+it("writes out parameters back inside a caller loop and a caller branch", () => {
+  // Two iterations of an out that accumulates must still read 0.25, because an
+  // out argument is re-zeroed per call; three inout iterations accumulate.
+  const loop = transpileGlsl(`
+    void bump(out float x) { x += 0.25; }
+    void add(inout float y) { y += 0.25; }
+    vec4 shade(vec2 uv) {
+      float v = 0.0;
+      for (float i = 0.0; i < 2.0; i += 1.0) { bump(v); }
+      float w = 0.5;
+      for (float i = 0.0; i < 3.0; i += 1.0) { add(w); }
+      return vec4(v, w, 0.0, 1.0);
+    }
+  `);
+  expect(evaluateColor(loop)).toEqual([0.25, 1.25, 0, 1]);
+  const guarded = transpileGlsl(`
+    void plant(out float x) { x = 0.75; }
+    vec4 shade(vec2 uv) {
+      float v = 0.1;
+      if (uv.x > 0.5) { plant(v); }
+      return vec4(v, 0.0, 0.0, 1.0);
+    }
+  `);
+  expect(evaluateColor(guarded, [0.1, 0.5])).toEqual([0.1, 0, 0, 1]);
+  expect(evaluateColor(guarded, [0.9, 0.5])).toEqual([0.75, 0, 0, 1]);
+});
+
+it("writes a helper out parameter into one swizzled caller component only", () => {
+  const graph = transpileGlsl(`
+    void low(out float x) { x += 0.25; }
+    void high(out vec2 v) { v = vec2(0.9, 0.8); }
+    vec4 shade(vec2 uv) {
+      vec4 q = vec4(0.1, 0.2, 0.3, 0.4);
+      low(q.y);
+      vec2 pair = vec2(0.5, 0.6);
+      high(pair);
+      return vec4(q.x, q.y, q.z, pair.y);
+    }
+  `);
+  // inout-free: low accumulates onto the zero an out starts from, so q.y is
+  // 0.25 rather than 0.45; the untouched lanes keep their initial values.
+  expect(evaluateColor(graph)).toEqual([0.1, 0.25, 0.3, 0.8]);
+});
+
+it("threads nested helper calls and several out targets through one call", () => {
+  const graph = transpileGlsl(`
+    void inner(out float x) { x = 0.5; }
+    void outer(out float y) { float t; inner(t); y = t + 0.25; }
+    void three(in float k, out float a, out float b, out float c) {
+      a = k; b = k * 2.0; c = k * 3.0;
+    }
+    vec4 shade(vec2 uv) {
+      float v;
+      outer(v);
+      float p; float q; float r;
+      three(0.25, p, q, r);
+      return vec4(v, p, q, r);
+    }
+  `);
+  expect(evaluateColor(graph)).toEqual([0.75, 0.25, 0.5, 0.75]);
+});
+
+it("writes out parameters back from a loop body and an early return in the helper", () => {
+  // The helper's own loop and its divergent early return are separate from the
+  // caller's control flow; both must reach the caller's variable.
+  const looped = transpileGlsl(`
+    void acc(out float x) { for (float i = 0.0; i < 3.0; i += 1.0) { x += 0.25; } }
+    vec4 shade(vec2 uv) { float v; acc(v); return vec4(v, 0.0, 0.0, 1.0); }
+  `);
+  expect(evaluateColor(looped)).toEqual([0.75, 0, 0, 1]);
+  const exited = transpileGlsl(`
+    void step(out float x, in float c) {
+      x = 0.25;
+      if (c > 0.5) {
+        if (c > 0.75) { x = 0.5; return; }
+        x = 0.25;
+      }
+      x += 0.125;
+    }
+    vec4 shade(vec2 uv) { float v; step(v, uv.x); return vec4(v, 0.0, 0.0, 1.0); }
+  `);
+  expect(evaluateColor(exited, [0.9, 0.5])).toEqual([0.5, 0, 0, 1]);
+  expect(evaluateColor(exited, [0.6, 0.5])).toEqual([0.375, 0, 0, 1]);
+  expect(evaluateColor(exited, [0.1, 0.5])).toEqual([0.375, 0, 0, 1]);
+});
+
+it("gates an out-parameter write in a ternary arm and a short-circuit condition", () => {
+  // GLSL evaluates one arm of ?:, and stops an && / || chain at the first
+  // decisive operand, so a helper called there must not write back on the
+  // lanes that skip it. Write-back is multiplied by the same effectMask as
+  // the surrounding selection or conjunction.
+  const ternarySource = `
+    float side(out float x) { x = 1.0; return 0.0; }
+    vec4 shade(vec2 uv) {
+      float v = 0.5;
+      float r = uv.x > 0.5 ? side(v) : 0.25;
+      return vec4(r, v, 0.0, 1.0);
+    }
+  `;
+  const ternary = transpileGlsl(ternarySource);
+  // uv.x = 0.1 takes the else arm, so `side` never runs and v stays 0.5.
+  expect(evaluateColor(ternary, [0.1, 0.5])).toEqual([0.25, 0.5, 0, 1]);
+  expect(evaluateColor(ternary, [0.9, 0.5])).toEqual([0, 1, 0, 1]);
+  const andSource = `
+    float side(out float x) { x = 1.0; return 1.0; }
+    vec4 shade(vec2 uv) {
+      float v = 0.5;
+      float r = 0.0;
+      if (uv.x < 0.5 && side(v) > 0.5) { r = 1.0; }
+      return vec4(r, v, 0.0, 1.0);
+    }
+  `;
+  const conjunction = transpileGlsl(andSource);
+  expect(evaluateColor(conjunction, [0.1, 0.5])).toEqual([1, 1, 0, 1]);
+  // uv.x = 0.9 fails the left operand, so the && chain never calls `side`.
+  expect(evaluateColor(conjunction, [0.9, 0.5])).toEqual([0, 0.5, 0, 1]);
+});
+
+it("gates nested ternary arms, helpers in both arms, and an || right-side write", () => {
+  const nested = transpileGlsl(`
+    float a(out float x) { x = 1.0; return 0.1; }
+    float b(out float x) { x = 0.75; return 0.2; }
+    vec4 shade(vec2 uv) {
+      float v = 0.5;
+      float r = uv.x > 0.5 ? (uv.y > 0.5 ? a(v) : b(v)) : 0.25;
+      return vec4(r, v, 0.0, 1.0);
+    }
+  `);
+  // Outer else: neither helper runs.
+  expect(evaluateColor(nested, [0.1, 0.1])).toEqual([0.25, 0.5, 0, 1]);
+  expect(evaluateColor(nested, [0.1, 0.9])).toEqual([0.25, 0.5, 0, 1]);
+  // Outer then, inner else: only b writes.
+  expect(evaluateColor(nested, [0.9, 0.1])).toEqual([0.2, 0.75, 0, 1]);
+  // Outer then, inner then: only a writes.
+  expect(evaluateColor(nested, [0.9, 0.9])).toEqual([0.1, 1, 0, 1]);
+  const both = transpileGlsl(`
+    float a(out float x) { x = 1.0; return 0.1; }
+    float b(out float x) { x = 0.25; return 0.2; }
+    vec4 shade(vec2 uv) {
+      float v = 0.5;
+      float r = uv.x > 0.5 ? a(v) : b(v);
+      return vec4(r, v, 0.0, 1.0);
+    }
+  `);
+  expect(evaluateColor(both, [0.1, 0.5])).toEqual([0.2, 0.25, 0, 1]);
+  expect(evaluateColor(both, [0.9, 0.5])).toEqual([0.1, 1, 0, 1]);
+  const disjunction = transpileGlsl(`
+    float side(out float x) { x = 1.0; return 1.0; }
+    vec4 shade(vec2 uv) {
+      float v = 0.5;
+      float r = 0.0;
+      if (uv.x > 0.5 || side(v) > 0.5) { r = 1.0; }
+      return vec4(r, v, 0.0, 1.0);
+    }
+  `);
+  // Left operand is true, so the || never evaluates side and v stays 0.5.
+  expect(evaluateColor(disjunction, [0.9, 0.5])).toEqual([1, 0.5, 0, 1]);
+  // Left operand is false, so the right side writes.
+  expect(evaluateColor(disjunction, [0.1, 0.5])).toEqual([1, 1, 0, 1]);
+});
+
+it("writes out parameters back from a braceless if body and rejects a value-context void call", () => {
+  // GLSL allows a statement body without braces; the write-back must still
+  // land inside the branch mask, and a void helper used as a value must stay a
+  // located SyntaxError rather than becoming a silently dropped call.
+  const graph = transpileGlsl(`
+    void plant(out float x) { x = 0.5; }
+    vec4 shade(vec2 uv) {
+      float v = 0.1;
+      if (uv.x > 0.5) plant(v);
+      return vec4(v, 0.0, 0.0, 1.0);
+    }
+  `);
+  expect(evaluateColor(graph, [0.1, 0.5])).toEqual([0.1, 0, 0, 1]);
+  expect(evaluateColor(graph, [0.9, 0.5])).toEqual([0.5, 0, 0, 1]);
+  expect(() =>
+    transpileGlsl(
+      "void f(out float x){x=1.;} vec4 shade(vec2 uv){ float y; float z = f(y); return vec4(z); }",
+    ),
+  ).toThrow(/cannot be used as a value/);
+});
+
+it("rejects a non-void helper with a bare return instead of throwing a TypeError", () => {
+  // Regression guard: a bare `return;` in a value-returning helper or entry
+  // point used to reach the graph builder with no value, which surfaced as a
+  // TypeError from the builder rather than a located GLSL SyntaxError.
+  for (const source of [
+    "vec4 shade(vec2 uv){ return; }",
+    "vec4 shade(vec2 uv){ if (uv.x > 0.5) { return; } return vec4(1.); }",
+    "float f(){ return; } vec4 shade(vec2 uv){ return vec4(f()); }",
+  ]) {
+    expect(() => transpileGlsl(source)).toThrow(SyntaxError);
+    expect(() => transpileGlsl(source)).toThrow(
+      /GLSL \d+:\d+: return requires a value/,
+    );
+  }
+});
+
+it("computes the browser out-parameter fixture's lanes from the shipped GLSL", () => {
+  // Oracle for tests/browser/fixtures/offline-glsl-outparam-check.ts: the spec
+  // hard-codes `[0.25, 0.75, 0.5*u*v + (1 - 0.5*u)*u, 1]` per channel. Read the
+  // fixture the fixture runner compiles and check the emitted graph agrees on
+  // every one of its 16 pixel centres, so a fixture edit cannot leave the spec
+  // asserting a formula the GLSL no longer implements.
+  const source = readFileSync(
+    fileURLToPath(
+      new URL(
+        "../../../tests/browser/fixtures/transpiler-outparams.glsl",
+        import.meta.url,
+      ),
+    ),
+    "utf8",
+  );
+  const graph = transpileGlsl(source);
+  for (let pixel = 0; pixel < 16; pixel++) {
+    const u = ((pixel % 4) + 0.5) / 4,
+      v = (Math.floor(pixel / 4) + 0.5) / 4;
+    const expected = [0.25, 0.75, 0.5 * u * v + (1 - 0.5 * u) * u, 1];
+    expect(evaluateColor(graph, [u, v])).toEqual(expected);
+  }
 });
 
 it("resolves globals in helper scope when an entry parameter or a local shadows the name", () => {
