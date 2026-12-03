@@ -8,6 +8,29 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-03 — Camera Object JSON round trips (#1383a)
+
+- `packages/fourjs/tests/three-object-camera-json.test.mjs` compares
+  `PerspectiveCamera` and `OrthographicCamera` Object JSON against r187 in both
+  directions: r187 `toJSON` reloads in fourJS and in r187 `ObjectLoader`, and
+  `writeThreeObject` output reloads in r187. fov, aspect, near, far, zoom,
+  focus, film gauge and offset, tiled views, layers, up and all 16 local
+  matrix elements are held to authored constants on both engines, including a
+  matrix-owned camera and a hierarchy whose fixed-matrix child survives two
+  parent rotation edits. Malformed camera records throw instead of degrading
+  into groups. No `three/tsl` name changes: the documented lower bound stays
+  at 812 of 819.
+- The Object JSON camera reader now assigns a serialized view tile verbatim
+  the way r187's `ObjectLoader` does and only recomputes the projection. The
+  previous path called `setViewOffset`, which re-derived `aspect` from the
+  tile's full image and lost an aspect authored after tiling or a tile that
+  r187 had cleared. Review (#1469): a missing `enabled` flag is not coerced
+  to true; enabled tiles with non-positive or incomplete dimensions throw like
+  `setViewOffset`; `threeCameraLens` rejects non-finite orthographic bounds,
+  zoom, film gauge/offset and other lens scalars instead of emitting JSON null.
+  Default r187 focus (`10`) and far (`2000`) remain writable; Infinity far is
+  refused because JSON would store `null`.
+
 ### 2026-12-03 — Shader source compatibility decision (RFC 0012, #1405)
 
 - Proposed RFC 0012 (`docs/rfcs/0012-shader-source-compatibility.md`; owner
