@@ -23,7 +23,7 @@ it("resolves serialized LOD children and switches previously hidden levels with 
   expect(lod.children.map((child) => child.id)).toEqual(
     source.children.map((child) => child.uuid),
   );
-  expect(asset.nodes.get(far.uuid)?.visible).toBe(true);
+  expect(asset.nodes.get(far.uuid)?.visible).toBe(false);
   for (const [distance, selected] of [
     [0, near],
     [11, far],
