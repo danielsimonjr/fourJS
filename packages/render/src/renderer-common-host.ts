@@ -55,7 +55,11 @@ export class Color4 {
   /** Alpha, straight (non-premultiplied). **Defaults to one.** */
   a: number;
 
-  /** @param a Alpha; defaults to one, so an omitted argument is never zero. */
+  /**
+   * Builds a linear-light colour; omitted components default to one.
+   *
+   * @param a Alpha; defaults to one, so an omitted argument is never zero.
+   */
   constructor(r = 1, g = 1, b = 1, a = 1) {
     this.r = r;
     this.g = g;
@@ -225,7 +229,11 @@ export class RendererBlendMode {
   /** Whether source RGB already includes its alpha. Defaults to false. */
   premultiplyAlpha = false;
 
-  /** @param blending The mode; defaults to `"normal"`. */
+  /**
+   * Builds a blending configuration; only {@link blending} follows the argument.
+   *
+   * @param blending The mode; defaults to `"normal"`.
+   */
   constructor(blending: RendererBlendingMode = "normal") {
     this.blending = blending;
   }
@@ -517,10 +525,7 @@ export function restoreRendererState(
     renderer.setPixelRatio?.(state.pixelRatio);
   if (state.mrt !== undefined) renderer.setMRT?.(state.mrt);
   if (state.clearColor !== undefined)
-    renderer.setClearColor?.(
-      state.clearColor.clone(),
-      state.clearAlpha ?? state.clearColor.a,
-    );
+    renderer.setClearColor?.(state.clearColor.clone(), state.clearAlpha ?? 1);
   if (state.autoClear !== undefined) renderer.autoClear = state.autoClear;
   if (state.autoClearColor !== undefined)
     renderer.autoClearColor = state.autoClearColor;

@@ -789,8 +789,8 @@ describe("RendererUtils", () => {
 
   it("defaults a hand-built record's face, level and clear alpha", () => {
     // A hand-written record need not carry the face fields, and its clear alpha
-    // may be missing: restore must bind face 0 / level 0 and take the alpha from
-    // the colour, which is what r187's defaults do.
+    // may be missing: restore must bind face 0 / level 0 and pass alpha **1**
+    // into `setClearColor`, matching r187's `state.clearAlpha ?? 1` default.
     const host = stubRenderer();
     host.setRenderTarget({ id: "old" }, 2, 1);
     restoreRendererState(host as RenderStateHost, {
@@ -802,7 +802,7 @@ describe("RendererUtils", () => {
     expect(host.snapshot.target).toEqual({ id: "new" });
     expect([host.snapshot.cube, host.snapshot.mip]).toEqual([0, 0]);
     expect(host.snapshot.clear).toEqual({ r: 0.5, g: 0.25, b: 0.125 });
-    expect(host.snapshot.clearAlpha).toBe(0.75);
+    expect(host.snapshot.clearAlpha).toBe(1);
   });
 });
 
@@ -818,7 +818,7 @@ describe("Challenger probes (1398c review)", () => {
     const a = {},
       b = {},
       c = {};
-    const native = new ChainMap<number>();
+    const native = new ChainMap<number | string>();
     const reference = new RefChainMap();
     native.set([a, b, c], 11);
     reference.set([a, b, c], 11);
@@ -869,12 +869,9 @@ describe("Challenger probes (1398c review)", () => {
     expect(() =>
       reference.set([undefined, {}] as unknown as readonly object[], 1),
     ).toThrow(TypeError);
-    const leafPrimitive = [{}] as unknown as readonly object[];
-    leafPrimitive[0] = 7 as unknown as object;
+    const leafPrimitive: object[] = [7 as unknown as object];
     expect(() => native.set(leafPrimitive, 1)).toThrow(TypeError);
-    expect(() =>
-      reference.set([7 as unknown as object] as readonly object[], 1),
-    ).toThrow(TypeError);
+    expect(() => reference.set(leafPrimitive, 1)).toThrow(TypeError);
     const getPrimitive = [1] as unknown as readonly object[];
     expect(native.get(getPrimitive)).toBeUndefined();
     expect(reference.get(getPrimitive)).toBeUndefined();
@@ -1042,9 +1039,7 @@ describe("Challenger probes (1398c review)", () => {
   it("restores a record without clearAlpha the way r187's default does", () => {
     // r187 passes `state.clearAlpha` straight through, so a real renderer's
     // `setClearColor(color, alpha = 1)` restores alpha **1** when the record
-    // omits it — not the colour's own alpha. fourJS falls back to
-    // `state.clearColor.a` instead, so the two sides must disagree here unless
-    // the helper matches r187.
+    // omits it — not the colour's own alpha.
     const nativeHost = stubRenderer();
     const referenceHost = stubRenderer();
     restoreRendererState(nativeHost as RenderStateHost, {
