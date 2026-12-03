@@ -1741,7 +1741,7 @@ describe("§69 shadow-mask snapshot — challenger", () => {
     const scene = new Scene();
     const geometry = boxGeometry();
     const vertexCount = geometry.positions.length / 3;
-    geometry.joints = new Float32Array(vertexCount * 4);
+    geometry.joints = new Uint16Array(vertexCount * 4);
     const weights = new Float32Array(vertexCount * 4);
     for (let i = 0; i < vertexCount; i += 1) weights[i * 4] = 1;
     geometry.weights = weights;
@@ -1771,7 +1771,7 @@ describe("§69 shadow-mask snapshot — challenger", () => {
     const scene = new Scene();
     const geometry = boxGeometry();
     const vertexCount = geometry.positions.length / 3;
-    geometry.joints = new Float32Array(vertexCount * 4);
+    geometry.joints = new Uint16Array(vertexCount * 4);
     const weights = new Float32Array(vertexCount * 4);
     for (let i = 0; i < vertexCount; i += 1) weights[i * 4] = 1;
     geometry.weights = weights;
