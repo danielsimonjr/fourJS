@@ -922,9 +922,9 @@ source; the materials package exports none of the four spellings, which the
 package test asserts. They stay out of `parity-score.json` and do not count
 toward 819.
 
-| Group                          | Newly counted bindings | Evidence                                                                                                                                                                                                                                                                                                           |
-| ------------------------------ | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| #1464 remainder-b (2)          | `Fn`, `time`           | [Code-wrapper fixture](../tests/browser/fixtures/shader-code-wrappers-page.mjs) · [CPU oracle](../tests/browser/fixtures/shader-code-wrappers-expected.mjs) · [Package checks](../packages/materials/tests/shader-code-wrappers.test.ts) · [WebGL2 and WebGPU spec](../tests/browser/shader-code-wrappers.spec.ts) |
+| Group                 | Newly counted bindings | Evidence                                                                                                                                                                                                                                                                                                           |
+| --------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| #1464 remainder-b (2) | `Fn`, `time`           | [Code-wrapper fixture](../tests/browser/fixtures/shader-code-wrappers-page.mjs) · [CPU oracle](../tests/browser/fixtures/shader-code-wrappers-expected.mjs) · [Package checks](../packages/materials/tests/shader-code-wrappers.test.ts) · [WebGL2 and WebGPU spec](../tests/browser/shader-code-wrappers.spec.ts) |
 
 `glsl`, `glslFn`, `wgsl` and `wgslFn` remain uncredited and out of the score.
 The decision record is
