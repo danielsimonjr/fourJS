@@ -369,9 +369,9 @@ order and compares the same image row.
 ## Named comparisons through #1398c
 
 The five `renderers/common` host utilities below were uncredited. They do not
-overlap the 240 outside names through #1394b, so outside-inventory credit is
-**247** and the documented lower bound is **773 of 819** (526 inventory + 247
-outside). **All five are host-only**: none has a pixel, so each row is a package
+overlap the 242 outside names on this branch through the disk filters of
+#1380c (768 of 819), so outside-inventory credit is **247** and the documented
+lower bound is **773 of 819** (526 inventory + 247 outside). **All five are host-only**: none has a pixel, so each row is a package
 test against the pinned r187 export rather than a browser readback, and there is
 no WebGL2 or WebGPU fixture in this PR. The test builds the r187 value through
 the named `three/tsl` import and the fourJS value from

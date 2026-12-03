@@ -31,6 +31,15 @@ readable; never delete the pointer itself.
   — `saveSceneState` therefore records the colour slot plus the override
   material, and the test asserts r187's extra key is absent on our side.
 
+- 2026-12-03 — Closer review of #1398c (PR #1452) at `e8681ef2`: the five
+  host comparisons, r187 argument order, AdditiveBlending-from-`three`,
+  `clearAlpha ?? 1` restore, and 773 = 526 + 247 all hold. The #1398c
+  entry-point paragraph had said the five names "do not overlap the 240
+  outside names through #1394b" while jumping to 247; that 240 was
+  #1394b's figure and 240 + 5 is 245. The branch's real prior outside
+  count is 242 (768 of 819 after the disk filters of #1380c). Prose now
+  names that 242 so the +5 is not a 7-name jump.
+
 - 2026-12-02 — #1382b adds r187's EON and SH helpers
   (`BRDF_EON`, `EON_DirectionalAlbedo`, `EnvironmentBRDF`, `getShIrradianceAt`)
   as `shaderBrdfEon`, `shaderEonDirectionalAlbedo`, `shaderEnvironmentBrdf`,
