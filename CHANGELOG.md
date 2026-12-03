@@ -8,6 +8,20 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-03 — Host-only renderer utilities (#1398c)
+
+- Added `@fourjs/render` `Color4`, `ChainMap`, `RendererBlendMode`,
+  `InspectorBase` and the frozen `rendererUtils` namespace with its nine save /
+  reset / restore helpers — the host half of r187's `src/renderers/common/`
+  (`BlendMode`, `ChainMap`, `Color4`, `InspectorBase`, `RendererUtils`). The
+  state helpers take a structural `RenderStateHost` instead of a full renderer,
+  so any fourJS `Renderer` is assignable and a backend reports only the members
+  it can. `Color4` holds linear-light components with no hex or CSS parsing
+  (§60a), and `saveSceneState` records the colour background and the override
+  material rather than r187's single `background` union slot. Compared against
+  `three@0.187.0` by a host-only package test; the ledger rises to **773 of
+  819** (526 inventory + 247 outside).
+
 ### 2026-12-03 — Wave 3b plan review (#1448)
 
 - Corrected builder packets #1397a/b, #1398a/c/d and #1428 against `three@0.187.0`:

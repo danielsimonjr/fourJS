@@ -1,6 +1,6 @@
 # Three.js r187 public TSL inventory
 
-The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **768 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
+The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **773 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
 
 | Existing inventory                                             | All names | Names on `three/tsl` |
 | -------------------------------------------------------------- | --------: | -------------------: |
@@ -365,6 +365,56 @@ order and compares the same image row.
 | Group                    | Newly counted bindings | Evidence                                                                                                                                                                                                               |
 | ------------------------ | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | #1394b TSL reflector (1) | `ReflectorNode`        | [Reflector fixture](../tests/browser/fixtures/shader-reflector-page.mjs) · [CPU oracle](../tests/browser/fixtures/shader-reflector-expected.mjs) · [Package checks](../packages/render/tests/shader-reflector.test.ts) |
+
+## Named comparisons through #1398c
+
+The five `renderers/common` host utilities below were uncredited. They do not
+overlap the 240 outside names through #1394b, so outside-inventory credit is
+**247** and the documented lower bound is **773 of 819** (526 inventory + 247
+outside). **All five are host-only**: none has a pixel, so each row is a package
+test against the pinned r187 export rather than a browser readback, and there is
+no WebGL2 or WebGPU fixture in this PR. The test builds the r187 value through
+the named `three/tsl` import and the fourJS value from
+`packages/render/src/renderer-common-host.ts`, calls both with the same input,
+and asserts the same observable result with an independent expected value
+written out in the test.
+
+`Color4(0.2, 0.4, 0.6, 0.8)` stores its four components on both sides, and an
+omitted fourth argument is alpha `1`, not `0`; `copy` takes the source's alpha
+only when the source has one, so a three-component copy keeps the receiver's.
+`ChainMap` returns `7` for `set([a, b], 7)` then `get([a, b])` and misses
+`get([b, a])` on both sides, keeps one-key and two-key paths apart, and throws
+`TypeError` for a string key or an empty path while `get`/`delete` merely miss —
+the split r187 relies on. `BlendMode` with `AdditiveBlending` (three's `2`)
+changes `.blending` alone and leaves `.blendSrc` at `SrcAlphaFactor` (`204`),
+`.blendDst` at `OneMinusSrcAlphaFactor` (`205`) and `.blendEquation` at
+`AddEquation` (`100`), because the constructor has no factor switch. The `r187`
+`InspectorBase` starts idle and enabled, `begin`/`finish` toggle `isRunning` on
+both sides, `setRenderer` returns `this`, and `dispose` finishes a running frame
+before its `dispose` listener sees it. `RendererUtils` is a **frozen namespace**
+on both sides (`Object.isFrozen`), so this is one credit and not nine; its nine
+functions are compared one by one on a stub renderer and a stub scene: the saved
+record carries r187's eighteen renderer keys, `resetRendererState` returns the
+saved state and sets an opaque black clear with every auto-clear and both draw
+filters on (leaving exposure, pixel ratio, scissor and the bound target alone),
+and the scene save/reset/restore round-trips the background and override
+material.
+
+| Group                                      | Newly counted bindings                                              | Evidence                                                                          |
+| ------------------------------------------ | ------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| #1398c renderers/common host utilities (5) | `BlendMode`, `ChainMap`, `Color4`, `InspectorBase`, `RendererUtils` | [Host-only package checks](../packages/render/tests/renderer-common-host.test.ts) |
+
+Two deliberate differences from r187 are stated rather than papered over.
+fourJS's `Color4` holds four **linear-light** components and does not parse hex
+or CSS strings — §60a keeps authoring space (`parseColor`, sRGB) and working
+space apart, and r187's `Color4 extends Color` conflates them. And fourJS models
+no `scene.backgroundNode`: a background is one of three typed authored settings
+(colour, screen texture, cube environment), so `saveSceneState` records the
+colour slot plus the override material, and the test asserts that r187's record
+has the extra `backgroundNode` key while fourJS's does not. `RendererUtils`
+itself takes a structural `RenderStateHost` instead of a full `Renderer`, so any
+fourJS `Renderer` is assignable and a backend adopts the state members it can
+actually report; the test covers a host carrying only `toneMappingExposure`.
 
 ## Reproduce
 
