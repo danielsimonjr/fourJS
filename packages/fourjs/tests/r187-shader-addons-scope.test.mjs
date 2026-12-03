@@ -1,0 +1,102 @@
+import { readFileSync, readdirSync } from "node:fs";
+import { expect, it } from "vitest";
+
+/**
+ * Scope audit of the per-uniform claim in
+ * [R187-SHADER-ADDONS.md](../../../docs/R187-SHADER-ADDONS.md).
+ *
+ * The #1409 packet splits the 52 r187 shader modules into four families, and
+ * each family's PR may only credit its own modules with a per-uniform pixel
+ * comparison. A family PR that quietly widened the claim — marking a module
+ * done on the strength of another family's fixture, or linking a module to a
+ * page that does not draw it — would inflate the evidence without any browser
+ * test noticing, because the browser test only runs the pages that exist.
+ *
+ * These checks read the document and the fixture sources, not a renderer:
+ *
+ * 1. every module in the blur family (#1409b) has exactly one row, and its
+ *    regression cell points at `addon-blur-page.mjs`;
+ * 2. no module outside the blur family points at `addon-blur-page.mjs`, so the
+ *    blur page is not standing in for a module it does not draw;
+ * 3. each credited page really names its module, so a row cannot cite a page
+ *    whose source never imports the shader;
+ * 4. the row count is still 52, matching the modules in the pinned package, so
+ *    a row cannot be added or dropped by accident.
+ */
+
+const read = (rel) =>
+  readFileSync(new URL("../../../" + rel, import.meta.url), "utf8");
+
+const doc = read("docs/R187-SHADER-ADDONS.md");
+const rows = doc.split("\n").filter((line) => line.startsWith("| ["));
+
+/** The blur family this packet owns. */
+const BLUR_FAMILY = [
+  "HorizontalBlurShader",
+  "VerticalBlurShader",
+  "HorizontalTiltShiftShader",
+  "VerticalTiltShiftShader",
+  "ConvolutionShader",
+];
+
+/** `[Module](url) ... | Regression cell |` -> `{ name, regression }`. */
+function parseRow(line) {
+  const name = /^\| \[(\w+)\]/.exec(line)?.[1];
+  const cells = line.split("|");
+  const regression = cells[cells.length - 2] ?? "";
+  return { name, regression };
+}
+
+const parsed = rows.map(parseRow).filter((row) => row.name !== undefined);
+
+it("gives every blur-family module exactly one row pointing at the blur page", () => {
+  for (const name of BLUR_FAMILY) {
+    const matching = parsed.filter((row) => row.name === name);
+    expect(matching.length, `${name} has exactly one row`).toBe(1);
+    expect(
+      matching[0].regression,
+      `${name} cites the blur-family comparison`,
+    ).toContain("addon-blur-page.mjs");
+  }
+});
+
+it("does not let the blur page stand in for any other module", () => {
+  const blur = new Set(BLUR_FAMILY);
+  const outsiders = parsed.filter(
+    (row) =>
+      !blur.has(row.name) && row.regression.includes("addon-blur-page.mjs"),
+  );
+  expect(
+    outsiders.map((row) => row.name),
+    "only the blur family points at addon-blur-page.mjs",
+  ).toEqual([]);
+});
+
+it("has a credited page that names each module it is cited for", () => {
+  const pages = new Map();
+  for (const name of BLUR_FAMILY) {
+    const row = parsed.find((candidate) => candidate.name === name);
+    const page = /addon-blur-page\.mjs/.exec(row.regression)?.[0];
+    expect(page, `${name} cites a page`).toBeTruthy();
+    pages.set(name, read("tests/browser/fixtures/" + page));
+  }
+  for (const [name, source] of pages)
+    expect(source, `${name} is imported by the page`).toContain(name);
+});
+
+it("still covers every shader module in the pinned r187 package", () => {
+  const installed = readdirSync(
+    new URL(
+      "../../../node_modules/three/examples/jsm/shaders",
+      import.meta.url,
+    ),
+  ).filter((file) => file.endsWith(".js"));
+  // The table lists the 52 modules of the pinned package and nothing else.
+  expect(installed.length).toBe(52);
+  expect(parsed.length).toBe(52);
+  const names = new Set(parsed.map((row) => row.name));
+  for (const file of installed)
+    expect(names.has(file.replace(/\.js$/, "")), `${file} has a row`).toBe(
+      true,
+    );
+});
