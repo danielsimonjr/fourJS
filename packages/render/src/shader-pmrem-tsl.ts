@@ -1,0 +1,911 @@
+import { MathUtils } from "@fourjs/math";
+import type { Node } from "@fourjs/scene";
+import { decodeFloat16, encodeFloat16 } from "./float16.js";
+import { CubeRenderTarget } from "./shader-quad-cube.js";
+import type { Renderer } from "./renderer.js";
+import { Texture } from "./texture.js";
+
+/**
+ * r187's minimum PMREM face size: smaller inputs are upsampled so that every
+ * PMREM has enough mip levels (`MIN_SIZE` in
+ * `src/renderers/common/extras/PMREMGenerator.js`).
+ */
+export const PMREM_MIN_SIZE = 256;
+
+/** Log2 of the roughest mip's face size — r187's `LOD_MIN`. */
+export const PMREM_LOD_MIN = 3;
+
+/** VNDF samples per texel for the sharp mip levels — r187's `GGX_SAMPLES`. */
+export const PMREM_GGX_SAMPLES = 256;
+
+/** Source mip edge the rough levels integrate — r187's `INTEGRATION_SIZE`. */
+export const PMREM_INTEGRATION_SIZE = 16;
+
+/** How many of the roughest levels integrate the source instead of sampling it. */
+export const PMREM_INTEGRATION_LEVELS = 3;
+
+/** Stratified spiral samples per blur pass — r187's `BLUR_SAMPLES`. */
+export const PMREM_BLUR_SAMPLES = 20;
+
+/** The golden angle r187's spiral kernels use, in radians. */
+const GOLDEN_ANGLE = 2.399963229728653;
+
+/**
+ * The six GL cube faces as `forward`, `right` and `up` basis vectors, so that
+ * `forward + s * right + t * up` is the direction of the face-local coordinate
+ * `(s, t)` in `[-1, 1]` — GL's own cube-map lookup, which every fourJS sampler
+ * implements on both backends. `PMREM_TSL_CHECK`'s CPU oracle states the same
+ * table as a switch, and the two must agree.
+ */
+const CUBE_FORWARD: readonly (readonly number[])[] = Object.freeze([
+  [1, 0, 0],
+  [-1, 0, 0],
+  [0, 1, 0],
+  [0, -1, 0],
+  [0, 0, 1],
+  [0, 0, -1],
+]);
+const CUBE_RIGHT: readonly (readonly number[])[] = Object.freeze([
+  [0, 0, -1],
+  [0, 0, 1],
+  [1, 0, 0],
+  [1, 0, 0],
+  [1, 0, 0],
+  [-1, 0, 0],
+]);
+const CUBE_UP: readonly (readonly number[])[] = Object.freeze([
+  [0, -1, 0],
+  [0, -1, 0],
+  [0, 0, 1],
+  [0, 0, -1],
+  [0, -1, 0],
+  [0, -1, 0],
+]);
+
+/**
+ * The direction GL's cube lookup assigns to face-local `(s, t)`, both in
+ * `[-1, 1]`, written into `out` and returned.
+ *
+ * `face` is 0–5 in GL order (+X, −X, +Y, −Y, +Z, −Z). This is the direction a
+ * PMREM texel stands for, which is why the comparison evaluates its CPU oracle
+ * with it.
+ */
+export function pmremCubeDirection(
+  face: number,
+  s: number,
+  t: number,
+  out: Float64Array | number[] = [0, 0, 0],
+): Float64Array | number[] {
+  if (!(face >= 0 && face <= 5 && Number.isInteger(face)))
+    throw new RangeError("Cube face index must be 0 through 5.");
+  const f = CUBE_FORWARD[face],
+    r = CUBE_RIGHT[face],
+    u = CUBE_UP[face];
+  out[0] = f[0] + s * r[0] + t * u[0];
+  out[1] = f[1] + s * r[1] + t * u[1];
+  out[2] = f[2] + s * r[2] + t * u[2];
+  return out;
+}
+
+/**
+ * The roughness mip level `lod` of a PMREM with `maxLod` levels has been
+ * prefiltered for — r187's `PMREMGenerator.lodToRoughness`, which its renderers
+ * invert when sampling a PMREM. Level 0 is a mirror and the last level is fully
+ * rough.
+ */
+export function pmremLodToRoughness(lod: number, maxLod: number): number {
+  return maxLod > 0 ? 1 - Math.sqrt(1 - lod / maxLod) : 0;
+}
+
+/**
+ * The face edge a PMREM actually uses for a requested `size`: the largest power
+ * of two at or below it, never smaller than {@link PMREM_MIN_SIZE} — r187's
+ * private `_setSize`, which is why a request for 64 also yields 256.
+ */
+export function pmremCaptureSize(size: number): number {
+  if (!Number.isFinite(size) || size <= 0)
+    throw new RangeError("A PMREM size must be a positive finite number.");
+  return Math.max(PMREM_MIN_SIZE, MathUtils.floorPowerOfTwo(size));
+}
+
+/** Options accepted by {@link PmremGenerator.fromScene}. */
+export interface PmremFromSceneOptions {
+  /**
+   * Requested face edge in texels. Defaults to 256 and resolves through
+   * {@link pmremCaptureSize} — r187's `options.size`.
+   */
+  size?: number;
+  /** Position of the internal cube camera that captures the scene. Defaults to the origin. */
+  position?: readonly [number, number, number];
+  /**
+   * Cube texture to publish into instead of a fresh one. r187's
+   * `options.renderTarget` is its `CubeRenderTarget`; fourJS filters into a cube
+   * {@link Texture}, which is what its environment pipeline samples.
+   */
+  target?: Texture;
+}
+
+/** One level of a cube face pyramid: six `edge × edge` RGBA tiles, GL face order. */
+interface FaceLevel {
+  readonly edge: number;
+  readonly maxIndex: number;
+  readonly data: Float32Array;
+}
+
+/** The source cube and the box-filtered levels below it, level 0 first. */
+interface FacePyramid {
+  readonly base: FaceLevel;
+  readonly levels: readonly FaceLevel[];
+}
+
+/**
+ * A reusable cube sampler. The filter evaluates millions of samples per
+ * capture, so this keeps the face basis, the face-local coordinates and the
+ * four corner indices in reusable scratch space and never allocates inside a
+ * sample.
+ */
+class CubeSampler {
+  readonly levels: readonly FaceLevel[];
+
+  /** The second corner read of a trilinear sample, reused so a sample allocates nothing. */
+  readonly #second = new Float64Array(4);
+  /** `[face, col, row]` of the four bilinear corners. */
+  readonly #corners = new Int32Array(12);
+  /** Whether each corner lies outside its face and must be re-projected. */
+  readonly #outside = new Uint8Array(4);
+
+  constructor(pyramid: FacePyramid) {
+    this.levels = pyramid.levels;
+  }
+
+  /**
+   * Bilinearly samples level `lod` at a direction, for all four channels at
+   * once into `out`.
+   */
+  sample(
+    lod: number,
+    x: number,
+    y: number,
+    z: number,
+    out: Float64Array,
+  ): void {
+    const last = this.levels.length - 1;
+    const low = Math.min(last, Math.max(0, Math.floor(lod)));
+    const blend = Math.min(1, Math.max(0, lod - low));
+    const a = this.levels[low];
+    this.#read(a, x, y, z, 0, out);
+    if (blend === 0 || low === last) return;
+    const b = this.levels[low + 1];
+    const second = this.#second;
+    this.#read(b, x, y, z, 0, second);
+    for (let c = 0; c < 4; c++)
+      out[c] = out[c] * (1 - blend) + second[c] * blend;
+  }
+
+  /** Accumulates `weight × sample(level)` into `out`. */
+  accumulate(
+    lod: number,
+    x: number,
+    y: number,
+    z: number,
+    weight: number,
+    out: Float64Array,
+    scratch: Float64Array,
+  ): void {
+    this.sample(lod, x, y, z, scratch);
+    for (let c = 0; c < 4; c++) out[c] = out[c] + scratch[c] * weight;
+  }
+
+  /** The single level-0 fetch a mirrored (roughness 0) texel needs. */
+  sampleBase(x: number, y: number, z: number, out: Float64Array): void {
+    this.#read(this.levels[0], x, y, z, 0, out);
+  }
+
+  /** Resolves the four bilinear corners of `level` for a direction. */
+  #read(
+    level: FaceLevel,
+    x: number,
+    y: number,
+    z: number,
+    _channelOffset: number,
+    out: Float64Array,
+  ): void {
+    const edge = level.edge;
+    const ax = Math.abs(x),
+      ay = Math.abs(y),
+      az = Math.abs(z);
+    let face: number, s: number, t: number, major: number;
+    if (ax >= ay && ax >= az) {
+      major = ax || 1;
+      if (x >= 0) {
+        face = 0;
+        s = -z / major;
+        t = -y / major;
+      } else {
+        face = 1;
+        s = z / major;
+        t = -y / major;
+      }
+    } else if (ay >= az) {
+      major = ay || 1;
+      if (y >= 0) {
+        face = 2;
+        s = x / major;
+        t = z / major;
+      } else {
+        face = 3;
+        s = x / major;
+        t = -z / major;
+      }
+    } else {
+      major = az || 1;
+      if (z >= 0) {
+        face = 4;
+        s = x / major;
+        t = -y / major;
+      } else {
+        face = 5;
+        s = -x / major;
+        t = -y / major;
+      }
+    }
+    const px = ((s + 1) * edge) / 2 - 0.5,
+      py = ((t + 1) * edge) / 2 - 0.5;
+    const x0 = Math.floor(px),
+      y0 = Math.floor(py);
+    const fx = px - x0,
+      fy = py - y0;
+    const corners = this.#corners,
+      outside = this.#outside;
+    let corner = 0;
+    for (let dy = 0; dy <= 1; dy++)
+      for (let dx = 0; dx <= 1; dx++, corner++) {
+        const col = x0 + dx,
+          row = y0 + dy;
+        corners[corner * 3] = face;
+        corners[corner * 3 + 1] = col;
+        corners[corner * 3 + 2] = row;
+        outside[corner] =
+          col < 0 || row < 0 || col >= edge || row >= edge ? 1 : 0;
+        if (outside[corner])
+          remapCorner(level.edge, face, col, row, corners, corner);
+      }
+    const data = level.data,
+      maxIndex = level.maxIndex;
+    const w00 = (1 - fx) * (1 - fy),
+      w10 = fx * (1 - fy),
+      w01 = (1 - fx) * fy,
+      w11 = fx * fy;
+    const i00 = Math.min(
+      maxIndex,
+      ((corners[0] * edge + corners[2]) * edge + corners[1]) * 4,
+    );
+    const i10 = Math.min(
+      maxIndex,
+      ((corners[3] * edge + corners[5]) * edge + corners[4]) * 4,
+    );
+    const i01 = Math.min(
+      maxIndex,
+      ((corners[6] * edge + corners[8]) * edge + corners[7]) * 4,
+    );
+    const i11 = Math.min(
+      maxIndex,
+      ((corners[9] * edge + corners[11]) * edge + corners[10]) * 4,
+    );
+    for (let c = 0; c < 4; c++)
+      out[c] =
+        data[i00 + c] * w00 +
+        data[i10 + c] * w10 +
+        data[i01 + c] * w01 +
+        data[i11 + c] * w11;
+  }
+}
+
+/** Re-projects a bilinear corner that falls outside its face onto the neighbour. */
+function remapCorner(
+  edge: number,
+  face: number,
+  col: number,
+  row: number,
+  corners: Int32Array,
+  corner: number,
+): void {
+  const direction = pmremCubeDirection(
+    face,
+    (2 * (col + 0.5)) / edge - 1,
+    (2 * (row + 0.5)) / edge - 1,
+  );
+  const x = direction[0],
+    y = direction[1],
+    z = direction[2];
+  const ax = Math.abs(x),
+    ay = Math.abs(y),
+    az = Math.abs(z);
+  let target: number, s: number, t: number, major: number;
+  if (ax >= ay && ax >= az) {
+    major = ax || 1;
+    if (x >= 0) {
+      target = 0;
+      s = -z / major;
+      t = -y / major;
+    } else {
+      target = 1;
+      s = z / major;
+      t = -y / major;
+    }
+  } else if (ay >= az) {
+    major = ay || 1;
+    if (y >= 0) {
+      target = 2;
+      s = x / major;
+      t = z / major;
+    } else {
+      target = 3;
+      s = x / major;
+      t = -z / major;
+    }
+  } else {
+    major = az || 1;
+    if (z >= 0) {
+      target = 4;
+      s = x / major;
+      t = -y / major;
+    } else {
+      target = 5;
+      s = -x / major;
+      t = -y / major;
+    }
+  }
+  corners[corner * 3] = target;
+  corners[corner * 3 + 1] = Math.min(
+    edge - 1,
+    Math.max(0, Math.round(((s + 1) * edge) / 2 - 0.5)),
+  );
+  corners[corner * 3 + 2] = Math.min(
+    edge - 1,
+    Math.max(0, Math.round(((t + 1) * edge) / 2 - 0.5)),
+  );
+}
+
+/** The 2×2 box reduction a generated cube mip level applies. */
+function reduceLevel(level: FaceLevel): FaceLevel {
+  const edge = Math.max(1, level.edge >> 1);
+  const data = new Float32Array(6 * edge * edge * 4);
+  const width = level.edge;
+  for (let face = 0; face < 6; face++)
+    for (let y = 0; y < edge; y++)
+      for (let x = 0; x < edge; x++) {
+        const index = ((face * edge + y) * edge + x) * 4;
+        const sx = Math.min(width - 1, x * 2),
+          sy = Math.min(width - 1, y * 2);
+        const sx1 = Math.min(width - 1, x * 2 + 1),
+          sy1 = Math.min(width - 1, y * 2 + 1);
+        const a = ((face * width + sy) * width + sx) * 4,
+          b = ((face * width + sy) * width + sx1) * 4,
+          c = ((face * width + sy1) * width + sx) * 4,
+          d = ((face * width + sy1) * width + sx1) * 4;
+        for (let channel = 0; channel < 4; channel++)
+          data[index + channel] =
+            (level.data[a + channel] +
+              level.data[b + channel] +
+              level.data[c + channel] +
+              level.data[d + channel]) /
+            4;
+      }
+  return { edge, maxIndex: data.length - 4, data };
+}
+
+function pyramidOf(faces: Float32Array, edge: number): FacePyramid {
+  const base: FaceLevel = { edge, maxIndex: faces.length - 4, data: faces };
+  const levels: FaceLevel[] = [base];
+  let current = base;
+  while (current.edge > 1) {
+    current = reduceLevel(current);
+    levels.push(current);
+  }
+  return { base, levels };
+}
+
+/** Van der Corput radical inverse — r187's `radicalInverse_VdC`. */
+function radicalInverse(bits: number): number {
+  let value = bits >>> 0;
+  value = ((value << 16) | (value >>> 16)) >>> 0;
+  value =
+    ((((value & 0x55555555) << 1) | ((value & 0xaaaaaaaa) >>> 1)) >>> 0) >>> 0;
+  value =
+    ((((value & 0x33333333) << 2) | ((value & 0xcccccccc) >>> 2)) >>> 0) >>> 0;
+  value =
+    ((((value & 0x0f0f0f0f) << 4) | ((value & 0xf0f0f0f0) >>> 4)) >>> 0) >>> 0;
+  value =
+    ((((value & 0x00ff00ff) << 8) | ((value & 0xff00ff00) >>> 8)) >>> 0) >>> 0;
+  return value * 2.3283064365386963e-10;
+}
+
+/** The tangent basis r187 builds for a direction: a canonical `up`, then `T × N`. */
+function tangentBasis(
+  x: number,
+  y: number,
+  z: number,
+): [number, number, number, number, number, number] {
+  const ux = Math.abs(z) < 0.999 ? 0 : 1,
+    uy = 0,
+    uz = Math.abs(z) < 0.999 ? 1 : 0;
+  // T = normalize( up × N )
+  let tx = uy * z - uz * y,
+    ty = uz * x - ux * z,
+    tz = ux * y - uy * x;
+  const length = Math.hypot(tx, ty, tz) || 1;
+  tx /= length;
+  ty /= length;
+  tz /= length;
+  // B = N × T
+  return [tx, ty, tz, y * tz - z * ty, z * tx - x * tz, x * ty - y * tx];
+}
+
+/**
+ * The GGX-filtered radiance r187's `ggxConvolution` computes: VNDF importance
+ * sampling on a Hammersley set, each sample reading the source mip whose solid
+ * angle matches its shadowing through `lodBias`.
+ */
+function ggxRadiance(
+  sampler: CubeSampler,
+  nx: number,
+  ny: number,
+  nz: number,
+  roughness: number,
+  lodBias: number,
+  out: Float64Array,
+  scratch: Float64Array,
+): void {
+  out[0] = out[1] = out[2] = out[3] = 0;
+  if (roughness < 0.001) {
+    sampler.sampleBase(nx, ny, nz, out);
+    return;
+  }
+  const alpha = roughness * roughness,
+    alpha2 = alpha * alpha;
+  const [tx, ty, tz, bx, by, bz] = tangentBasis(nx, ny, nz);
+  let weight = 0;
+  for (let i = 0; i < PMREM_GGX_SAMPLES; i++) {
+    const xi = i / PMREM_GGX_SAMPLES;
+    const invQ = 1 / (1 - xi + alpha2 * xi);
+    const ndotl = (1 - xi - alpha2 * xi) * invQ;
+    if (ndotl <= 0) continue;
+    const phi = radicalInverse(i) * 2 * Math.PI;
+    const sinTheta = 2 * alpha * Math.sqrt(xi * (1 - xi)) * invQ;
+    const cosPhi = Math.cos(phi),
+      sinPhi = Math.sin(phi);
+    const ox = tx * cosPhi + bx * sinPhi,
+      oy = ty * cosPhi + by * sinPhi,
+      oz = tz * cosPhi + bz * sinPhi;
+    const lod = Math.max(Math.log2(alpha2 * invQ) + lodBias, 0);
+    sampler.accumulate(
+      lod,
+      nx * ndotl + ox * sinTheta,
+      ny * ndotl + oy * sinTheta,
+      nz * ndotl + oz * sinTheta,
+      ndotl,
+      out,
+      scratch,
+    );
+    weight += ndotl;
+  }
+  if (weight === 0) out[0] = out[1] = out[2] = 0;
+  else for (let c = 0; c < 4; c++) out[c] = out[c] / weight;
+}
+
+/**
+ * The GGX lobe integrated over every texel of a small source mip — r187's
+ * `ggxIntegration`, which the roughest levels use because it is noise free
+ * where importance sampling is not.
+ */
+function integratedRadiance(
+  sampler: CubeSampler,
+  nx: number,
+  ny: number,
+  nz: number,
+  roughness: number,
+  sourceLod: number,
+  out: Float64Array,
+  scratch: Float64Array,
+): void {
+  out[0] = out[1] = out[2] = out[3] = 0;
+  const alpha = roughness * roughness,
+    alpha2 = alpha * alpha;
+  const texel = 2 / PMREM_INTEGRATION_SIZE;
+  let weight = 0;
+  for (let face = 0; face < 3; face++)
+    for (let y = 0; y < PMREM_INTEGRATION_SIZE; y++)
+      for (let x = 0; x < PMREM_INTEGRATION_SIZE; x++) {
+        const u = (x + 0.5) * texel - 1,
+          v = (y + 0.5) * texel - 1;
+        const dx = face === 0 ? 1 : u,
+          dy = face === 1 ? 1 : face === 2 ? v : u,
+          dz = face === 0 ? v : face === 1 ? v : 1;
+        const inverseDistance = 1 / Math.sqrt(u * u + v * v + 1);
+        const along = nx * dx + ny * dy + nz * dz;
+        const sign = along < 0 ? -1 : 1;
+        const ndotl = Math.abs(along) * inverseDistance;
+        const denominator = alpha2 + 1 + (alpha2 - 1) * ndotl;
+        const sample =
+          (ndotl * inverseDistance * inverseDistance * inverseDistance) /
+          (denominator * denominator);
+        sampler.accumulate(
+          sourceLod,
+          dx * sign,
+          dy * sign,
+          dz * sign,
+          sample,
+          out,
+          scratch,
+        );
+        weight += sample;
+      }
+  if (weight === 0) out[0] = out[1] = out[2] = 0;
+  else for (let c = 0; c < 4; c++) out[c] = out[c] / weight;
+}
+
+/**
+ * One pass of r187's `sphericalGaussianBlur`: stratified inverse-CDF samples of
+ * a spherical Gaussian on a golden-angle spiral, read from level 0.
+ */
+function blurFaces(
+  faces: Float32Array,
+  edge: number,
+  sigma: number,
+): Float32Array {
+  const base: FaceLevel = { edge, maxIndex: faces.length - 4, data: faces };
+  const sampler = new CubeSampler({ base, levels: [base] });
+  const out = new Float32Array(faces.length);
+  const scratch = new Float64Array(4),
+    sum = new Float64Array(4);
+  const thetaMax = Math.min(sigma * 3, Math.PI);
+  const truncation = 1 - Math.exp((-thetaMax * thetaMax) / (2 * sigma * sigma));
+  for (let face = 0; face < 6; face++)
+    for (let y = 0; y < edge; y++)
+      for (let x = 0; x < edge; x++) {
+        const index = ((face * edge + y) * edge + x) * 4;
+        const direction = pmremCubeDirection(
+          face,
+          (2 * (x + 0.5)) / edge - 1,
+          (2 * (y + 0.5)) / edge - 1,
+        );
+        const length = Math.hypot(direction[0], direction[1], direction[2]);
+        const nx = direction[0] / length,
+          ny = direction[1] / length,
+          nz = direction[2] / length;
+        const [tx, ty, tz, bx, by, bz] = tangentBasis(nx, ny, nz);
+        sum[0] = sum[1] = sum[2] = sum[3] = 0;
+        let weight = 0;
+        for (let i = 0; i < PMREM_BLUR_SAMPLES; i++) {
+          const stratum = (i + 0.5) / PMREM_BLUR_SAMPLES;
+          const theta =
+            sigma * Math.sqrt(-2 * Math.log1p(-stratum * truncation));
+          const phi = i * GOLDEN_ANGLE;
+          const sinTheta = Math.sin(theta),
+            cosTheta = Math.cos(theta);
+          const cosPhi = Math.cos(phi),
+            sinPhi = Math.sin(phi);
+          const ox = tx * cosPhi + bx * sinPhi,
+            oy = ty * cosPhi + by * sinPhi,
+            oz = tz * cosPhi + bz * sinPhi;
+          const sampleWeight = theta === 0 ? 1 : sinTheta / theta;
+          sampler.accumulate(
+            0,
+            nx * cosTheta + ox * sinTheta,
+            ny * cosTheta + oy * sinTheta,
+            nz * cosTheta + oz * sinTheta,
+            sampleWeight,
+            sum,
+            scratch,
+          );
+          weight += sampleWeight;
+        }
+        for (let c = 0; c < 4; c++)
+          out[index + c] = weight > 0 ? sum[c] / weight : 0;
+      }
+  return out;
+}
+
+/** A PMREM cube: level 0 plus the filtered levels that follow it. */
+export interface PmremCube {
+  /** Face edge of level 0, in texels. */
+  readonly size: number;
+  /** The last level r187's own chain reaches, `log2(size) − 3`. */
+  readonly maxLod: number;
+  /** Level 0 and every following level down to the 1×1 faces, as RGBA16F bytes. */
+  readonly levels: readonly Uint8Array[];
+}
+
+/**
+ * Rounds a level to the precision it is stored at. r187's source target and
+ * every PMREM level are half-float textures, so its filter reads back
+ * half-float texels; rounding here keeps fourJS's pyramid in the same
+ * arithmetic instead of computing a level from unrounded intermediates.
+ */
+function quantizeLevel(data: Float32Array): Float32Array {
+  return Float32Array.from(data, (value) =>
+    decodeFloat16(encodeFloat16(value)),
+  );
+}
+
+function encodeLevel(data: Float32Array): Uint8Array {
+  const words = new Uint16Array(data.length);
+  for (let i = 0; i < data.length; i++) words[i] = encodeFloat16(data[i]);
+  return new Uint8Array(words.buffer);
+}
+
+/**
+ * Prefilters six captured faces into a PMREM. The sharp levels integrate the
+ * GGX lobe of their roughness with VNDF importance sampling and the three
+ * roughest integrate a small source mip, exactly as r187's `_applyPMREM` does;
+ * level 0 is the capture itself, because roughness 0 samples the source
+ * directly. `sigma > 0` blurs the capture first in two half-variance passes,
+ * r187's `_blur`.
+ *
+ * The returned chain continues past r187's last level at roughness 1 until the
+ * 1×1 faces, because a fourJS cube texture's chain must reach them (§77).
+ */
+export function createPmremCube(
+  faces: Float32Array,
+  options: { readonly size: number; readonly sigma?: number },
+): PmremCube {
+  const size = options.size;
+  if (!Number.isSafeInteger(size) || size <= 0)
+    throw new RangeError("A PMREM face size must be a positive integer.");
+  if (faces.length !== 6 * size * size * 4)
+    throw new RangeError("A PMREM needs six RGBA faces of the given size.");
+  const sigma = options.sigma ?? 0;
+  if (!Number.isFinite(sigma) || sigma < 0)
+    throw new RangeError("A PMREM sigma must be a finite nonnegative angle.");
+  const maxLod = Math.max(0, Math.round(Math.log2(size)) - PMREM_LOD_MIN);
+  let capture = faces;
+  if (sigma > 0) {
+    const pass = Math.min(sigma, Math.PI) / Math.SQRT2;
+    capture = blurFaces(blurFaces(capture, size, pass), size, pass);
+  }
+  capture = quantizeLevel(capture);
+  const sampler = new CubeSampler(pyramidOf(capture, size));
+  const sourceLod = Math.log2(size / PMREM_INTEGRATION_SIZE);
+  const levels: Uint8Array[] = [encodeLevel(capture)];
+  const filtered = new Float64Array(4),
+    scratch = new Float64Array(4);
+  for (let lod = 1; lod <= Math.round(Math.log2(size)); lod++) {
+    const edge = Math.max(1, size >> lod);
+    const data = new Float32Array(6 * edge * edge * 4);
+    const roughness = pmremLodToRoughness(Math.min(lod, maxLod), maxLod);
+    const integrate = lod > maxLod - PMREM_INTEGRATION_LEVELS;
+    const lodBias =
+      !integrate && roughness > 0
+        ? Math.log2(size) +
+          0.5 * Math.log2(6 / (PMREM_GGX_SAMPLES * roughness ** 4)) +
+          0.5
+        : 0;
+    for (let face = 0; face < 6; face++)
+      for (let y = 0; y < edge; y++)
+        for (let x = 0; x < edge; x++) {
+          const direction = pmremCubeDirection(
+            face,
+            (2 * (x + 0.5)) / edge - 1,
+            (2 * (y + 0.5)) / edge - 1,
+          );
+          const length = Math.hypot(direction[0], direction[1], direction[2]);
+          const nx = direction[0] / length,
+            ny = direction[1] / length,
+            nz = direction[2] / length;
+          if (integrate)
+            integratedRadiance(
+              sampler,
+              nx,
+              ny,
+              nz,
+              roughness,
+              sourceLod,
+              filtered,
+              scratch,
+            );
+          else
+            ggxRadiance(
+              sampler,
+              nx,
+              ny,
+              nz,
+              roughness,
+              lodBias,
+              filtered,
+              scratch,
+            );
+          const index = ((face * edge + y) * edge + x) * 4;
+          data[index] = filtered[0];
+          data[index + 1] = filtered[1];
+          data[index + 2] = filtered[2];
+          data[index + 3] = 1;
+        }
+    const stored = quantizeLevel(data);
+    levels.push(encodeLevel(stored));
+  }
+  return { size, maxLod, levels };
+}
+
+/** A PMREM cube published as the cube {@link Texture} fourJS samplers read. */
+export interface PmremResult {
+  /** The filtered cube: level 0 in `data`, the following levels in `radianceMips`. */
+  readonly texture: Texture;
+  /** Face edge of level 0, in texels. */
+  readonly size: number;
+  /** The last level r187's chain reaches; higher levels continue at roughness 1. */
+  readonly maxLod: number;
+}
+
+/**
+ * A native PMREM generator — the fourJS counterpart of the `PMREMGenerator`
+ * class exported by `three/tsl`
+ * (`src/renderers/common/extras/PMREMGenerator.js`), which is a **different
+ * class** from `three`'s `PMREMGenerator` (`src/extras/PMREMGenerator.js`).
+ *
+ * It captures `scene` from the origin through fourJS's cube render target and
+ * prefilters the six faces with r187's VNDF GGX arithmetic. The result is a cube
+ * {@link Texture} whose level 0 is the unfiltered capture and whose
+ * `radianceMips` hold the rough levels — the shape `getEnvironmentLight` and
+ * `bindNodeEnvironment` sample.
+ *
+ * ```ts
+ * const pmrem = new PmremGenerator(renderer);
+ * const { texture } = await pmrem.fromScene(scene, 0);
+ * ```
+ */
+export class PmremGenerator {
+  /** The renderer every capture draws through. */
+  readonly renderer: Renderer;
+
+  #size = PMREM_MIN_SIZE;
+  #maxLod = 0;
+  #disposed = false;
+
+  constructor(renderer: Renderer) {
+    this.renderer = renderer;
+  }
+
+  /** Face edge of the most recent capture, in texels. */
+  get size(): number {
+    return this.#size;
+  }
+
+  /** The last mip level r187's chain for {@link PmremGenerator.size} reaches. */
+  get maxLod(): number {
+    return this.#maxLod;
+  }
+
+  /** Whether {@link PmremGenerator.dispose} has run. */
+  get disposed(): boolean {
+    return this.#disposed;
+  }
+
+  /**
+   * Captures `scene` and returns its prefilters.
+   *
+   * **Asynchronous**, unlike r187's `fromScene`: fourJS reads a target back
+   * through {@link Renderer.readPixels}, which §61 declares asynchronous and
+   * permanently so. The argument order, the size resolution through
+   * {@link pmremCaptureSize}, and the initialized-renderer guard match r187 — a
+   * renderer that reports `initialized === false` rejects with r187's own
+   * message.
+   *
+   * A supplied `options.target` is validated **before** the capture, so a
+   * mismatched cube rejects without drawing six faces nobody will read.
+   */
+  async fromScene(
+    scene: Node,
+    sigma = 0,
+    near = 0.1,
+    far = 100,
+    options: PmremFromSceneOptions = {},
+  ): Promise<PmremResult> {
+    if (this.#disposed)
+      throw new Error("Cannot generate a PMREM from a disposed generator.");
+    if (!(near > 0 && far > near))
+      throw new RangeError(
+        "PMREM clipping distances must satisfy 0 < near < far.",
+      );
+    const state = this.renderer as Renderer & { initialized?: boolean };
+    if (state.initialized === false)
+      throw new Error(
+        "PmremGenerator: .fromScene() called before the backend is initialized. " +
+          'Use "await renderer.initialize()" before using this method.',
+      );
+    const size = pmremCaptureSize(options.size ?? PMREM_MIN_SIZE);
+    if (options.target) assertTarget(options.target, size);
+    const capture = new CubeRenderTarget(size, { format: "rgba16float" });
+    const position = options.position ?? [0, 0, 0];
+    for (const camera of capture.cameras)
+      camera.position.set(position[0], position[1], position[2]);
+    let faces: Float32Array;
+    try {
+      faces = await captureFaces(
+        this.renderer,
+        capture,
+        scene,
+        size,
+        near,
+        far,
+      );
+    } finally {
+      capture.dispose();
+    }
+    const cube = createPmremCube(faces, { size, sigma });
+    this.#size = cube.size;
+    this.#maxLod = cube.maxLod;
+    return publish(cube, options.target);
+  }
+
+  /** Releases the generator. The textures it returned belong to the caller. */
+  dispose(): void {
+    this.#disposed = true;
+  }
+}
+
+/** Captures six RGBA16F faces and de-interleaves the atlas into face order. */
+async function captureFaces(
+  renderer: Renderer,
+  capture: CubeRenderTarget,
+  scene: Node,
+  size: number,
+  near: number,
+  far: number,
+): Promise<Float32Array> {
+  // `CubeRenderTarget.capture` already refuses an incomplete readback, so this
+  // only has to lay the six faces out.
+  const atlas = new Float32Array(
+    await capture.capture(renderer, scene, { near, far }),
+  );
+  const faces = new Float32Array(6 * size * size * 4),
+    atlasRow = 3 * size * 4,
+    faceRow = size * 4;
+  for (let face = 0; face < 6; face++) {
+    const column = face % 3,
+      row = Math.floor(face / 3);
+    for (let y = 0; y < size; y++) {
+      const start = (row * size + y) * atlasRow + column * faceRow;
+      faces.set(
+        atlas.subarray(start, start + faceRow),
+        face * faceRow * size + y * faceRow,
+      );
+    }
+  }
+  return faces;
+}
+
+/** Wraps the filtered levels in the cube {@link Texture} fourJS samples. */
+function publish(cube: PmremCube, target: Texture | undefined): PmremResult {
+  const [level0, ...mips] = cube.levels;
+  const source = {
+    width: cube.size,
+    height: cube.size,
+    dimension: "cube" as const,
+    format: "rgba16float" as const,
+    colorSpace: "linear" as const,
+    data: level0,
+    radianceMips: mips,
+    filter: "linear" as const,
+    mipmaps: true,
+    minFilter: "linear-mipmap-linear" as const,
+  };
+  if (!target)
+    return {
+      texture: new Texture(source),
+      size: cube.size,
+      maxLod: cube.maxLod,
+    };
+  target.source = source;
+  return { texture: target, size: cube.size, maxLod: cube.maxLod };
+}
+
+/** The §85 checks a caller-supplied PMREM target must pass before any capture. */
+function assertTarget(target: Texture, size: number): void {
+  if (target.disposed || target.dimension !== "cube")
+    throw new RangeError("A PMREM target must be a live cube texture.");
+  if (target.width !== size || target.format !== "rgba16float")
+    throw new RangeError(
+      "A PMREM target must be an RGBA16F cube of the generated size.",
+    );
+}

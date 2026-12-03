@@ -8,6 +8,19 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-03 — three/tsl PMREMGenerator (#1398d)
+
+- Added `@fourjs/render` `PmremGenerator` and `createPmremCube`
+  (`shader-pmrem-tsl.ts`), the native counterpart of the `PMREMGenerator`
+  class `three/tsl` exports from `src/renderers/common/extras/`. It captures a
+  scene through the cube render target and prefilters the six faces with
+  r187's own arithmetic — VNDF GGX importance sampling for the sharp levels and
+  a full GGX integration of a small source mip for the three roughest, r187's
+  roughness mapping, 256-texel minimum face size and last-level index — then
+  publishes the result as a cube `Texture` whose level 0 is the unfiltered
+  capture. Compared against `three@0.187.0` on WebGL2 and WebGPU; the ledger
+  rises to **779 of 819** (526 inventory + 253 outside).
+
 ### 2026-12-03 — Shadow-node constructor parity, closing #1380 (#1380b, part 2)
 
 - Added `@fourjs/render` `shaderShadowNode`, the native mirror of r187's
