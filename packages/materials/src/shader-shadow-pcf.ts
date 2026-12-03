@@ -169,8 +169,8 @@ export function shaderPcfShadowFilter(
  * `far / (far - near) + bias` and `depthB` is
  * `-(near * far) / ((far - near) * distance)`. That `maxAbs` divide is the
  * perspective divide a cube face applies to a tap that leaves the axis the
- * fragment entered on; dropping it makes every tap compare against the center
- * reference. The logarithmic-depth branch r187 takes when the renderer runs
+ * fragment entered on; dropping it is `maxAbs = 1` and compares every tap
+ * against `depthA + depthB`. The logarithmic-depth branch r187 takes when the renderer runs
  * with `logarithmicDepthBuffer` is not modelled here — this is the linear one.
  *
  * The tangent frame is r187's: cross the direction with `+Y` when

@@ -143,8 +143,11 @@ export function expectedPcfRows(
  * between r187's WebGL and WebGPU builds: those two disagree about which face
  * a +Z-ish direction reads, and a per-face map would make the expected value
  * build-dependent. The `maxAbs` divide is load-bearing on the nonzero-radius
- * point row at distance 1.5: dropping it makes that row fully lit while the
- * radius-zero rows at three and four units stay dark.
+ * point rows at distance 1.5: dropping it (equivalent to forcing `maxAbs = 1`)
+ * raises every tap's reference so the stored 0.2791 fails the compare and the
+ * mixed means (0.2–0.6) collapse to 0. The radius-zero row at 1.5 also moves
+ * (1 → 0) because the centre direction's largest component is 0.8, not 1. The
+ * radius-zero rows at three and four units stay dark either way.
  */
 export const CUBE_FACE_DEPTH = 0.2791;
 
@@ -192,6 +195,8 @@ export function expectedPointShadow(
     far = 5,
     bias = 0,
     faceDepth = CUBE_FACE_DEPTH,
+    /** When true, skip the per-tap divide (`maxAbs = 1`) to pin that it matters. */
+    dropMaxAbs = false,
   } = {},
 ) {
   const unit = normalize(direction);
@@ -214,7 +219,7 @@ export function expectedPointShadow(
         (tangent[component] * sample[0] + bitangent[component] * sample[1]) *
           texel,
     );
-    const maxAbs = Math.max(...tap.map(Math.abs));
+    const maxAbs = dropMaxAbs ? 1 : Math.max(...tap.map(Math.abs));
     const reference = depthA + depthB / maxAbs;
     faces.push(cubeFace(tap));
     references.push(reference);

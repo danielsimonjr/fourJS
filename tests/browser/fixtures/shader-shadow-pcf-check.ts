@@ -15,6 +15,8 @@ interface ShadowDiskRow {
   expected: number;
   /** The kernel a scalar map size would produce on the non-square map. */
   scalarExpected?: number;
+  /** CPU mean with the per-tap `maxAbs` divide dropped (`maxAbs = 1`). */
+  droppedMaxAbs?: number;
 }
 
 /** r187 `three/tsl` names this fixture compares, one filter each. */
@@ -205,6 +207,60 @@ export function registerShadowPcfTest(): void {
         ),
         `non-square reference ${String(reference)} separates the per-axis kernel from the scalar one`,
       ).toBe(true);
+    }
+
+    // The +X tangent-frame branch (`|x| > |z|`) must not share the z-dominant
+    // kernel: columns 1–3 differ; column 0 coincidentally matches.
+    const point = rows.filter((row) => row.kind === "point");
+    const pointX = rows.filter((row) => row.kind === "point-x");
+    expect(point, "four z-dominant point cells").toHaveLength(4);
+    expect(pointX, "four x-dominant point cells").toHaveLength(4);
+    expect(
+      pointX.some((row) => {
+        const other = point.find(
+          (candidate) => candidate.column === row.column,
+        );
+        return other !== undefined && other.expected !== row.expected;
+      }),
+      "point-x expected values are independent of the z-dominant kernel",
+    ).toBe(true);
+
+    // Dropping the per-tap `maxAbs` divide (forcing `maxAbs = 1`) darkens the
+    // mixed 1.5-unit rows to 0. Radius-zero at 1.5 also moves; at 3 and 4 it
+    // stays 0.
+    for (const row of point) {
+      expect(
+        row.droppedMaxAbs,
+        `maxAbs dropped column ${String(row.column)}`,
+      ).toBe(0);
+      expect(
+        row.droppedMaxAbs,
+        `maxAbs load-bearing column ${String(row.column)}`,
+      ).not.toBe(row.expected);
+    }
+    for (const row of rows.filter(
+      (candidate) =>
+        candidate.kind === "point-center" && candidate.distance === 1.5,
+    )) {
+      expect(row.expected, "radius-zero 1.5-unit row is lit").toBe(1);
+      expect(
+        row.droppedMaxAbs,
+        "radius-zero 1.5-unit row moves without maxAbs",
+      ).toBe(0);
+    }
+    for (const distance of [3, 4]) {
+      for (const row of rows.filter(
+        (candidate) =>
+          candidate.kind === "point-center" && candidate.distance === distance,
+      )) {
+        expect(row.expected, `radius-zero ${String(distance)} stays dark`).toBe(
+          0,
+        );
+        expect(
+          row.droppedMaxAbs,
+          `radius-zero ${String(distance)} stays dark without maxAbs`,
+        ).toBe(0);
+      }
     }
   });
 }

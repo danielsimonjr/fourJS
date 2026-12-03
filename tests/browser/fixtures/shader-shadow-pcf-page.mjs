@@ -456,6 +456,10 @@ window.shadowPcfProbe = async (gpu) => {
           actual: nativeRows[column],
           referencePixels: referenceRows[column],
           expected: expectedPointShadow(column, distance, { radius: 0 }).result,
+          droppedMaxAbs: expectedPointShadow(column, distance, {
+            radius: 0,
+            dropMaxAbs: true,
+          }).result,
         });
       }
     }
@@ -486,6 +490,10 @@ window.shadowPcfProbe = async (gpu) => {
           referencePixels: referenceRows[column],
           expected: expectedPointShadow(column, POINT_DISTANCE, {
             radius: POINT_RADIUS,
+          }).result,
+          droppedMaxAbs: expectedPointShadow(column, POINT_DISTANCE, {
+            radius: POINT_RADIUS,
+            dropMaxAbs: true,
           }).result,
         });
       }
@@ -522,6 +530,11 @@ window.shadowPcfProbe = async (gpu) => {
           expected: expectedPointShadow(column, POINT_DISTANCE, {
             radius: POINT_RADIUS,
             direction: X_DIRECTION,
+          }).result,
+          droppedMaxAbs: expectedPointShadow(column, POINT_DISTANCE, {
+            radius: POINT_RADIUS,
+            direction: X_DIRECTION,
+            dropMaxAbs: true,
           }).result,
         });
       }
