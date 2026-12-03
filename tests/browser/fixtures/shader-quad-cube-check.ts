@@ -193,12 +193,12 @@ export function registerShaderQuadCubeTest(): void {
       );
       expect(native, `fourJS face ${face} texel`).toHaveLength(4);
       const expected = expectedCubeFaceColor(face);
-      // r187's WebGPU cube layout stores the two X hemispheres under swapped
-      // face indices; within-face, WebGL needs flipU+flipV (rot180) relative to
-      // fourJS's GL-aim capture, and WebGPU needs the same rot180 on the mapped face.
+      // After Y-normalization of r187's dump, WebGL matches fourJS face `f`
+      // at the same texel (`same`). WebGPU stores the two X hemispheres under
+      // swapped face indices and needs rot180 on the mapped face.
       const refFace = gpu && face < 2 ? 1 - face : face;
-      const refPx = CUBE_SIZE - 1 - CUBE_TEXEL[0];
-      const refPy = CUBE_SIZE - 1 - CUBE_TEXEL[1];
+      const refPx = gpu ? CUBE_SIZE - 1 - CUBE_TEXEL[0] : CUBE_TEXEL[0];
+      const refPy = gpu ? CUBE_SIZE - 1 - CUBE_TEXEL[1] : CUBE_TEXEL[1];
       const reference = cube.refFaces[refFace][refPy * CUBE_SIZE + refPx];
       expect(reference, `r187 face ${refFace} texel`).toBeTruthy();
       for (const [channel, value] of expected.entries()) {
@@ -403,7 +403,7 @@ export function registerShaderQuadCubeTest(): void {
       expect(
         matches,
         `r187 face mapping for fourJS face ${face} (${gpu ? "WebGPU" : "WebGL2"})`,
-      ).toContain(expectedMatch);
+      ).toEqual([expectedMatch]);
     }
   });
 
