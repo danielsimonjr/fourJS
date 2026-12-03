@@ -4,8 +4,8 @@
   "threeRevision": "0.187.0",
   "totalPublicBindings": 819,
   "inventoryCredit": 526,
-  "outsideBehavioralCredit": 268,
-  "creditedLowerBound": 794,
+  "outsideBehavioralCredit": 271,
+  "creditedLowerBound": 797,
   "ledgerSources": [
     "docs/R187-PARITY-STATUS.md",
     "docs/R187-TSL-ENTRYPOINT.md"
@@ -523,9 +523,17 @@
       "evidence": "docs/R187-TSL-COMPUTE.md",
       "source": "inventory"
     },
+    "ComputeBuiltinNode": {
+      "evidence": "tests/browser/fixtures/shader-compute-dispatch-page.mjs",
+      "source": "outside"
+    },
     "computeKernel": {
       "evidence": "docs/R187-TSL-COMPUTE.md",
       "source": "inventory"
+    },
+    "ComputeNode": {
+      "evidence": "tests/browser/fixtures/shader-compute-dispatch-page.mjs",
+      "source": "outside"
     },
     "computeSkinning": {
       "evidence": "docs/R187-TSL-ACCESSORS.md",
@@ -2674,6 +2682,10 @@
     "subgroupExclusiveMul": {
       "evidence": "docs/R187-TSL-COMPUTE.md",
       "source": "inventory"
+    },
+    "SubgroupFunctionNode": {
+      "evidence": "tests/browser/fixtures/shader-compute-dispatch-page.mjs",
+      "source": "outside"
     },
     "subgroupInclusiveAdd": {
       "evidence": "docs/R187-TSL-COMPUTE.md",

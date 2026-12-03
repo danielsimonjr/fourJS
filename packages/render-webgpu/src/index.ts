@@ -508,3 +508,14 @@ export type {
   ShaderBarrierScope,
   ShaderComputeElementType,
 } from "./shader-compute-class.js";
+export {
+  MAX_COMPUTE_WORKGROUPS_PER_DIMENSION,
+  ShaderComputeBuiltinNode,
+  ShaderComputeNode,
+  ShaderSubgroupFunctionNode,
+} from "./shader-compute-dispatch.js";
+export type {
+  ShaderComputeBuiltinName,
+  ShaderComputeBuiltinNodeType,
+  ShaderComputeSize,
+} from "./shader-compute-dispatch.js";
