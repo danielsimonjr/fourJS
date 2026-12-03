@@ -8,6 +8,22 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-03 — Inspector program counts and buffer/texture bytes (#1389)
+
+- Added `@fourjs/diagnostics` `summarizeBackendMemory` and
+  `countProgramVariants` (`inspector-backend-memory.ts`), which total the
+  resources an application describes: distinct compiled program variants,
+  buffer bytes, and texture and offscreen-target storage including a
+  multisample target's resolve image. A 4×4 RGBA8 texture is 64 bytes; a 4×4
+  RGBA8 target at four samples is 320.
+- `MemoryInspector` takes an optional third argument — a function returning
+  that description — and adds three backend rows plus `sample().backend`. The
+  browser comparison checks the reported integers against an independent sum
+  and against r187's `renderer.info.memory`, whose stage-based program count
+  and single-sampled target accounting differ by design and are stated in the
+  guide. Driver residency, physical GPU totals and automatic pass breakdowns
+  remain out of scope (#1414).
+
 ### 2026-12-03 — three/tsl PMREMGenerator (#1398d)
 
 - Added `@fourjs/render` `PmremGenerator` and `createPmremCube`

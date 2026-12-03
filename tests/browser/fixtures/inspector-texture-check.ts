@@ -106,6 +106,133 @@ export function registerTextureInspectorTest() {
       ),
     );
   });
+  test("inspector reports program counts and buffer and texture bytes that match an independent sum and r187's record", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "inspector-backend-memory-page.mjs",
+      "[data-backend-memory-counts='ready']",
+    );
+    type Backend = {
+      programs: number;
+      buffers: number;
+      bufferBytes: number;
+      textures: number;
+      textureBytes: number;
+      targets: number;
+      targetColorBytes: number;
+      totalBytes: number;
+    };
+    type Counts = {
+      rows: {
+        label: string;
+        native: Backend;
+        dom: string[][];
+        ref: {
+          programs: number;
+          attributeBytes: number;
+          indexAttributeBytes: number;
+          textureBytes: number;
+          renderTargets: number;
+        };
+      }[];
+      geometryBytes: number;
+      targetBytes: number;
+    };
+    const result = await page.evaluate(
+      async (gpu) =>
+        (
+          window as unknown as {
+            backendMemoryCounts(gpu: boolean): Promise<Counts>;
+          }
+        ).backendMemoryCounts(gpu),
+      info.project.name === "webgpu",
+    );
+    // The triangle's position stream: three vertices, three floats each, four
+    // bytes per float. Both sides must bill exactly these 36 bytes.
+    expect(result.geometryBytes).toBe(36);
+    // A 4x4 RGBA8 target at four samples: colour per sample, plus the
+    // single-sampled resolve image the descriptor's own byteLength reports.
+    expect(result.targetBytes).toBe(320);
+    const [baseline, ...rows] = result.rows;
+    expect(baseline.native).toEqual({
+      programs: 0,
+      buffers: 0,
+      bufferBytes: 0,
+      textures: 0,
+      textureBytes: 0,
+      targets: 0,
+      targetColorBytes: 0,
+      totalBytes: 0,
+    });
+    // Independent expectations, written as literals rather than read back from
+    // either engine: distinct compiled variants, the one shared 36-byte
+    // geometry, sampled texture bytes at four bytes per texel, and the one
+    // 4x4 four-sample target (320 bytes) while it is retained.
+    const expected = [
+      ["one program, one buffer", 1, 0, 0, 0],
+      ["shared material", 1, 0, 0, 0],
+      ["4x4 texture", 2, 1, 64, 0],
+      ["8x8 texture", 2, 1, 256, 0],
+      ["4x4 multisample target", 2, 1, 256, 320],
+      ["released target", 2, 1, 256, 0],
+    ] as const;
+    expect(rows.map((row) => row.label)).toEqual(
+      expected.map(([label]) => label),
+    );
+    for (const [
+      i,
+      [label, programs, textures, textureBytes, targetBytes],
+    ] of expected.entries()) {
+      const row = rows[i];
+      expect(row.label).toBe(label);
+      expect(row.native.programs).toBe(programs);
+      expect(row.native.textures).toBe(textures);
+      expect(row.native.textureBytes).toBe(textureBytes + targetBytes);
+      expect(row.native.targets).toBe(targetBytes === 0 ? 0 : 1);
+      expect(row.native.targetColorBytes).toBe(targetBytes);
+      // The buffer row is always the one shared geometry, and the panel's
+      // three backend rows are the same integers the sample returned.
+      expect(row.native.buffers).toBe(1);
+      expect(row.native.bufferBytes).toBe(36);
+      expect(row.native.totalBytes).toBe(36 + textureBytes + targetBytes);
+      expect(row.dom).toEqual([
+        [String(programs), "\u2014"],
+        ["1", "36 Bytes"],
+        [String(textures), String(textureBytes + targetBytes) + " Bytes"],
+      ]);
+      // r187 bills a vertex stage and a fragment stage per surface variant, so
+      // its record grows by twice the variants this scene added — derived from
+      // the description, not copied from the reading.
+      expect(row.ref.programs - baseline.ref.programs).toBe(2 * programs);
+      // It bills each uploaded attribute stream: one 36-byte position stream,
+      // shared by every draw, so the delta from the baseline draw is 36.
+      expect(row.ref.attributeBytes - baseline.ref.attributeBytes).toBe(36);
+      expect(row.ref.indexAttributeBytes).toBe(0);
+      // Its texture total bills each sampled texture and each target colour
+      // texture at one sample, with no resolve image, so the delta is the
+      // sampled bytes plus a 4x4 RGBA8 colour texture whenever a target lives.
+      expect(row.ref.textureBytes - baseline.ref.textureBytes).toBe(
+        textureBytes + (targetBytes === 0 ? 0 : 64),
+      );
+      expect(row.ref.renderTargets - baseline.ref.renderTargets).toBe(
+        row.native.targets,
+      );
+    }
+    // A 4x4 RGBA8 texture is 64 bytes, not 256: four bytes per texel.
+    expect(rows[2].native.textureBytes).toBe(4 * 4 * 4);
+    // Resizing 4x4 to 8x8 changes the total by exactly that difference.
+    expect(rows[3].native.textureBytes - rows[2].native.textureBytes).toBe(
+      8 * 8 * 4 - 4 * 4 * 4,
+    );
+    // The multisample target costs four colour samples plus one resolve.
+    expect(
+      rows[4].native.targetColorBytes - rows[3].native.targetColorBytes,
+    ).toBe(320);
+    // Releasing it removes both the bytes and the count.
+    expect(rows[5].native.totalBytes).toBe(rows[3].native.totalBytes);
+  });
   test("texture inspector previews match the r187 Viewer quad and update from live render targets", async ({
     page,
   }, testInfo) => {
