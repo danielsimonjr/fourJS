@@ -162,3 +162,17 @@ export {
   resetFrameStats,
   solverStatistics,
 } from "./stats.js";
+
+// #1389: application-described program counts and buffer/texture byte totals.
+export type {
+  InspectorBackendMemory,
+  InspectorBackendMemoryDescription,
+  InspectorBufferDescription,
+  InspectorRenderTargetDescription,
+  InspectorTextureDescription,
+  InspectorTextureMipmapDescription,
+} from "./inspector-backend-memory.js";
+export {
+  countProgramVariants,
+  summarizeBackendMemory,
+} from "./inspector-backend-memory.js";
