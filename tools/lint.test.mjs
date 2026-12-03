@@ -20,7 +20,9 @@ import { basename, join } from "node:path";
 import test from "node:test";
 
 import {
+  bunSpawnOptions,
   declarationsBuilt,
+  isLintEntry,
   lint,
   resolveRunner,
   unbuiltPackages,
@@ -220,4 +222,61 @@ test("resolveRunner prefers the current Bun binary", () => {
     .replace(/\.exe$/i, "")
     .toLowerCase();
   assert.equal(name, "bun");
+});
+
+test("resolveRunner keeps a Windows bun.exe path and falls back for node.exe", () => {
+  assert.equal(
+    resolveRunner("C:\\\\Program Files\\\\bun\\\\bun.exe"),
+    "C:\\\\Program Files\\\\bun\\\\bun.exe",
+  );
+  assert.equal(
+    resolveRunner("C:\\\\Program Files\\\\nodejs\\\\node.exe"),
+    "bun",
+  );
+  assert.equal(resolveRunner("/usr/bin/node"), "bun");
+});
+
+test("spawn options hide the Windows console and inherit stdio", () => {
+  const options = bunSpawnOptions("/repo");
+  assert.equal(options.cwd, "/repo");
+  assert.equal(options.stdio, "inherit");
+  assert.equal(options.windowsHide, true);
+});
+
+test("the entry-point guard compares file URLs so Windows paths still match", async () => {
+  const { pathToFileURL } = await import("node:url");
+  const windows = "C:\\\\Users\\\\dev\\\\fourJS\\\\tools\\\\lint.mjs";
+  assert.equal(isLintEntry(windows, pathToFileURL(windows).href), true);
+  assert.equal(isLintEntry(undefined, pathToFileURL(windows).href), false);
+  assert.equal(
+    isLintEntry("/other/lint.mjs", pathToFileURL(windows).href),
+    false,
+  );
+});
+
+test("a null child status is a failure, not success", () => {
+  const root = fakeRepo({ core: "unbuilt" });
+  try {
+    const run = recorder([{ status: null }]);
+    assert.equal(lint({ repositoryRoot: root, runBun: run, log() {} }), 1);
+    assert.deepEqual(run.calls, [["run", "build"]]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("extra arguments reach oxlint and never the build", () => {
+  const root = fakeRepo({ core: "unbuilt" });
+  try {
+    const run = recorder([{ status: 3 }]);
+    lint({
+      repositoryRoot: root,
+      runBun: run,
+      log() {},
+      extraArgs: ["--deny-warnings"],
+    });
+    assert.deepEqual(run.calls, [["run", "build"]]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

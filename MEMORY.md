@@ -32,6 +32,35 @@ readable; never delete the pointer itself.
   are documented-unverifiable; materials code does not throw
   `UNTRUSTED_INPUT_REJECTED` for TSL source strings (#1405 adds that guard).
   #1373 is closed.
+- 2026-12-03 — #1457 closer: the five source-vs-test mismatches named when
+  rejecting `tsconfig` `paths` were independently reproduced with
+  TypeDoc's TypeScript 6, `tsc -p packages/fourjs --lib ES2022,DOM` (DOM
+  pulled in the same way `@types/opentype.js`'s `/// <reference lib="dom" />`
+  does). Four were real and small, so they are fixed in this PR rather than
+  parked on a tracking issue. A fifth fourjs file did not fail under that
+  command. Exact diagnostics before the fix:
+  - `packages/text/src/opentype.ts:2` — `import { parse } from
+"opentype.js/dist/opentype.mjs"` re-exported `parse` from `"opentype.js"`
+    in `opentype-vendor.d.ts`, loading `@types/opentype.js`. With
+    `skipLibCheck: false` that yields `TS6200`: `types/wasm/index.d.ts(32,1)`
+    `Definitions of the following identifiers conflict with those in another
+file: BufferSource, Module, Memory, Instance, Imports, Exports,
+RuntimeError, CompileError, LinkError` against `lib.dom.d.ts`.
+  - `packages/fourjs/tests/css-renderer.test.ts:132` — `TS2352`: `Conversion
+of type 'HTMLElement' to type 'Element' may be a mistake because neither
+type sufficiently overlaps with the other.`
+  - `packages/fourjs/tests/lwo-materials.test.ts:41` — `TS2345`: mock
+    `(path: string) => Texture<unknown, TextureEventMap>` is not assignable
+    to `TextureLoader.load` once DOM makes `Texture<HTMLImageElement, …>`.
+  - `packages/fourjs/tests/pointer-lock-controls.test.ts:41` — `TS2345`:
+    the stub surface is not assignable to r187 `PointerLockControls`'s
+    `HTMLElement | SVGElement | null | undefined`.
+    The OpenType shim now types `parse` locally (no `opentype.js` types). The
+    CSS test stub is `HostElement`. The LWO mock returns
+    `ReturnType<TextureLoader["load"]>`. The pointer-lock r187 constructor
+    takes the stub as `never`.
+    Supersedes the 2026-12-03 sentence that those mismatches stay unfixed
+    because lint keeps using `dist`.
 
 - 2026-12-03 — After merging `origin/main` `0657029e` (#1462 / #1399 part two,
   **805 of 819**) into #1398b, the documented `three/tsl` lower bound is

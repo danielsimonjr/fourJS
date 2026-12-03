@@ -13,9 +13,11 @@
  * tree with `paths` — was measured and rejected: TypeDoc walks each package's
  * `tsconfig.json` (which includes `tests/`), so source resolution makes the
  * Documentation check type-check test files against package sources and fail
- * on five pre-existing mismatches that built-declaration resolution never
- * surfaces. Lint must
- * not dictate how the docs build resolves types.
+ * on source-vs-test mismatches that built-declaration resolution never
+ * surfaces (OpenType's `@types` DOM reference and fourjs tests that collide
+ * with `HTMLElement` once DOM is in the program). Those files were fixed in
+ * #1457's closer; lint still must not dictate how the docs build resolves
+ * types.
  *
  * So lint depends on the declarations existing, and says so. The build is the
  * ordinary root `build` script (the same declaration build CI runs), so a
@@ -26,7 +28,7 @@
 import { existsSync, readdirSync, rmSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { spawnSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -38,12 +40,28 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
  * script is executed some other way (for example `node --run` in a future
  * harness).
  */
-export function resolveRunner() {
-  const name = basename(process.execPath)
+export function resolveRunner(execPath = process.execPath) {
+  const name = basename(execPath.replace(/\\/g, "/"))
     .replace(/\.exe$/i, "")
     .toLowerCase();
-  if (name === "bun") return process.execPath;
+  if (name === "bun") return execPath;
   return "bun";
+}
+
+/**
+ * `spawnSync` options for the Bun child. `windowsHide` keeps a console window
+ * from flashing when `node` (not Bun) launches the wrapper on Windows.
+ */
+export function bunSpawnOptions(cwd = root) {
+  return { cwd, stdio: "inherit", windowsHide: true };
+}
+
+/**
+ * Whether this process is the lint entry point. Compare file URLs so Windows
+ * drive-letter case and separators still match `import.meta.url`.
+ */
+export function isLintEntry(argv1, metaUrl = import.meta.url) {
+  return Boolean(argv1) && metaUrl === pathToFileURL(argv1).href;
 }
 
 /**
@@ -138,15 +156,10 @@ export function lint({
   return result.status ?? 1;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isLintEntry(process.argv[1])) {
   const runner = resolveRunner();
   const status = lint({
-    runBun: (args) =>
-      spawnSync(runner, args, {
-        cwd: root,
-        stdio: "inherit",
-        windowsHide: true,
-      }),
+    runBun: (args) => spawnSync(runner, args, bunSpawnOptions(root)),
     extraArgs: process.argv.slice(2),
   });
   process.exit(status);
