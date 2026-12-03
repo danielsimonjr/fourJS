@@ -6,6 +6,7 @@ import {
   DirectionalLight,
   PerspectiveCamera,
   PointLight,
+  restoreNodeId,
   Scene,
 } from "@fourjs/scene";
 import { NullRenderer } from "../src/index.js";
@@ -563,6 +564,87 @@ describe("challenger: r187 lighting-node defaults and identity", () => {
       { id: mirrorFirst.id, apply: () => order.push("first") },
     ]);
     expect(order).toEqual(["first", "second"]);
+  });
+
+  it("r187 sorts builtin lights by Object3D.id, not array order, including a later light", () => {
+    // `sortLights([ ...materialLightings, ...builtinLights ])` uses each
+    // light's Object3D.id. Creating first then second then later, then
+    // passing [later, second, first], still yields first, second, later.
+    const first = new T.PointLight();
+    const second = new T.PointLight();
+    const later = new T.PointLight();
+    const lightsNode = new (
+      tsl as unknown as { LightsNode: new () => object }
+    ).LightsNode() as unknown as {
+      setLights(list: readonly unknown[]): object;
+      setupLightsNode(builder: unknown): readonly {
+        light: { id: number };
+      }[];
+    };
+    lightsNode.setLights([later, second, first]);
+    const applied = lightsNode.setupLightsNode({
+      getDataFromNode: () => ({}),
+      context: { materialLightings: [] },
+    });
+    expect(applied.map((node) => node.light)).toEqual([first, second, later]);
+  });
+
+  it("interleaves fourJS lights with material lightings by numeric id, including a later prepended light", () => {
+    // r187 concatenates material lightings and builtin lights then sorts.
+    // Lights `node-1` and `node-3` with a material at id 2 must run
+    // light, material, light — even when the later light is first in the array.
+    const order: string[] = [];
+    const builder = new NodeMaterialBuilder();
+    const first = new PointLight();
+    const later = new PointLight();
+    restoreNodeId(first, "node-1");
+    restoreNodeId(later, "node-3");
+    shaderLightingContext(
+      builder,
+      lights([later, first]),
+      {
+        direct: () => {
+          order.push("light");
+        },
+      },
+      [
+        {
+          id: 2,
+          apply: () => {
+            order.push("material");
+          },
+        },
+      ],
+    );
+    expect(order).toEqual(["light", "material", "light"]);
+  });
+
+  it("on an equal numeric id, a material lighting stays ahead of a light", () => {
+    // Concat is `[ ...materialLightings, ...builtinLights ]`; a stable sort
+    // keeps a LightingNode before a Light that happens to share the same
+    // numeric id (Node.id and Object3D.id are separate counters).
+    const order: string[] = [];
+    const builder = new NodeMaterialBuilder();
+    const light = new PointLight();
+    restoreNodeId(light, "node-5");
+    shaderLightingContext(
+      builder,
+      lights([light]),
+      {
+        direct: () => {
+          order.push("light");
+        },
+      },
+      [
+        {
+          id: 5,
+          apply: () => {
+            order.push("material");
+          },
+        },
+      ],
+    );
+    expect(order).toEqual(["material", "light"]);
   });
 
   it("credits r187's own classes and the inheritance chain r187 declares", () => {

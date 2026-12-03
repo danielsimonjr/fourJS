@@ -74,9 +74,12 @@ specification; until then, entries are grouped by date under **Unreleased**.
   import and assert its constructor contract against the mirror. After merging
   `origin/main` at **778 of 819** (#1397a), the documented `three/tsl` behavioral
   lower bound is **787 of 819** (526 inventory + 261 outside). Part of #1380.
-  PR #1449 review: missing AO/irradiance operands throw, material lightings sort by
-  node id like r187, ledger evidence lists the package test first, and the fixture
-  comments no longer masquerade as class comparisons.
+  PR #1449 review: missing AO/irradiance operands throw, evaluation follows
+  r187 `sortLights` on the concatenated material-lighting and light list
+  (numeric id, stable ties keep materials first, a later-created light sorts
+  after earlier ones even when prepended), ledger evidence lists the package
+  test first, and the fixture comments no longer masquerade as class
+  comparisons.
   [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1380b-lighting-contexts)
 
 ### 2026-12-03 — Wave 3b plan review (#1448)

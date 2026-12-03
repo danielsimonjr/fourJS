@@ -5369,7 +5369,13 @@ magnitude-preserving direction transforms for ray picking.
   inventory + **261** outside). `ShaderAONode`/`ShaderIrradianceNode` throw on a
   null/undefined operand instead of letting `multiply`/`add` default operands
   swallow it. Material lightings apply in ascending `id` like r187
-  `LightsNode.setupLightsNode`. Two r187 facts are easy to get wrong:
+  `LightsNode.setupLightsNode`. Closer review: r187 concatenates
+  `materialLightings` and builtin lights then `sortLights` by numeric id
+  (Object3D.id for scene lights, Node.id for lighting nodes — two counters, so
+  equal numbers are possible; the concat plus a stable sort keeps the material
+  lighting first on a tie). A light constructed later has a higher id and
+  applies later even if prepended to the array. The mirror now walks that same
+  concatenated list; bindings stay in array order. Two r187 facts are easy to get wrong:
   `lightingContext`'s backdrop without an alpha REPLACES the total diffuse
   (only an alpha blends), and the method form `backdropAlpha.mix(totalDiffuse,
 backdrop)` is `mixElement` — the alpha is the receiver — so a builder that

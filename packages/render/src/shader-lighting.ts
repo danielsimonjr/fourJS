@@ -53,9 +53,10 @@ export interface ShaderDirectLightInput {
 
 /**
  * Mirror of r187's `LightingModel` hooks for an authored surface graph. The
- * direct term runs once per light of the {@link LightsNode} array, in array
- * order; the indirect term runs once after every direct light and reads the
- * context the {@link ShaderMaterialLighting} contributions have written.
+ * direct term runs once per light of the {@link LightsNode} array, in
+ * `LightsNode.setupLightsNode` id order; the indirect term runs once after
+ * every light and material lighting have been applied, matching
+ * `LightingModel.start`.
  */
 export interface ShaderLightingModel {
   direct(input: ShaderDirectLightInput): void;
@@ -135,7 +136,8 @@ export class ShaderIrradianceNode extends ShaderLightingNode {
  * engine collects a scene's lights into packed arrays; this node is the
  * authoring-side list an application hands to
  * {@link shaderLightingContext} when the shaded graph must evaluate exactly
- * those lights, in array order, independently of what the scene contains.
+ * those lights. Evaluation follows r187's `sortLights` (ascending numeric
+ * id), not the array's authored order.
  */
 export class LightsNode {
   #lights: readonly ShaderBoundLight[];
@@ -182,9 +184,12 @@ export interface ShaderLightingContext {
 /**
  * Mirror of r187's `lightingContext` factory and of the `LightsNode.setup`
  * evaluation it drives. Builds the context — zero irradiance, unit ambient
- * occlusion and four zero reflected-light terms — applies the material
- * lightings in array order, evaluates every light of `lightsNode`'s array the
- * way r187's `PointLightNode` does (its `directPointLight` color and
+ * occlusion and four zero reflected-light terms — then walks the concatenated
+ * `sortLights([ ...materialLightings, ...builtinLights ])` list the way
+ * r187's `LightsNode.setupLightsNode` does (ascending numeric id; a tie keeps
+ * the material lighting ahead of a light, because the concat puts materials
+ * first and the sort is stable), evaluates every light the way r187's
+ * `PointLightNode` does (its `directPointLight` color and
  * `getDistanceAttenuation` falloff, already credited against r187), runs the
  * model's direct and indirect terms, and blends the backdrop into the total
  * diffuse exactly as `LightsNode.setup` does: a backdrop without an alpha
@@ -197,7 +202,8 @@ export interface ShaderLightingContext {
  * @param builder - A surface-domain graph builder.
  * @param lightsNode - The explicit light list to evaluate.
  * @param model - The lighting model, or `null` for a context no model runs in.
- * @param materialLightings - AO and irradiance contributions, sorted by node id.
+ * @param materialLightings - AO and irradiance contributions. Sorted with the
+ *   lights by numeric id, matching r187's `sortLights`.
  * @param backdropNode - A vec3 backdrop replacing or blending over the total diffuse.
  * @param backdropAlphaNode - A float mixing the backdrop over the total diffuse.
  * @throws RangeError when the backdrop operands have the wrong types, or when
@@ -224,50 +230,67 @@ export function shaderLightingContext(
     ambientOcclusion: createLightTerm(one),
     reflectedLight,
   };
-  const sortedMaterialLightings = [...materialLightings].sort(
-    (a, b) => (a.id ?? 0) - (b.id ?? 0),
+  const sceneLights = lightsNode.getLights();
+  // Bindings stay in array order so `fourLightN_*` slots match `getLights()`.
+  // Evaluation walks the r187 concatenated list sorted by numeric id.
+  const bindings: ShaderLightBindings[] = sceneLights.map(
+    (light) => new ShaderLightBindings(builder, light),
   );
-  for (const lighting of sortedMaterialLightings) lighting.apply(context);
-
-  const bindings: ShaderLightBindings[] = [];
-  if (lightsNode.hasLights) {
-    const position = builder
-      .modelMatrix()
-      .multiply(builder.vec4(builder.attribute("position"), 1))
-      .swizzle("xyz");
-    for (const light of lightsNode.getLights()) {
-      const binding = new ShaderLightBindings(builder, light);
-      bindings.push(binding);
-      const delta = binding.read("position").subtract(position);
-      const distance = delta.length();
-      // r187's `directPointLight` calls `lightVector.normalize()`; when the
-      // vector is zero-length, the shader direction is undefined, so the mirror
-      // divides by one instead of producing NaN.
-      const lightDirection = delta.divide(
-        distance.compare("==", 0).choose(builder.constant(1), distance),
-      );
-      // r187's `getDistanceAttenuation` (Frostbite equation 26): the inverse
-      // `max(distance^decay, 0.01)` falloff, windowed by the squared smooth
-      // range cutoff when the light has one.
-      const falloff = distance
-        .pow(binding.read("decay"))
-        .max(0.01)
-        .reciprocal();
-      const range = binding.read("range");
-      const attenuation = range
-        .compare(">", 0)
-        .choose(
-          falloff.multiply(
-            distance.divide(range).fourthPower().oneMinus().clamp().square(),
-          ),
-          falloff,
-        );
-      const lightColor = binding
-        .read("color")
-        .multiply(Math.PI)
-        .multiply(attenuation);
-      model?.direct({ lightColor, lightDirection, reflectedLight });
+  const position =
+    sceneLights.length === 0
+      ? null
+      : builder
+          .modelMatrix()
+          .multiply(builder.vec4(builder.attribute("position"), 1))
+          .swizzle("xyz");
+  type SetupItem =
+    | { kind: "material"; id: number; lighting: ShaderMaterialLighting }
+    | { kind: "light"; id: number; binding: ShaderLightBindings };
+  const setupItems: SetupItem[] = [
+    ...materialLightings.map((lighting) => ({
+      kind: "material" as const,
+      id: lighting.id ?? 0,
+      lighting,
+    })),
+    ...bindings.map((binding, index) => ({
+      kind: "light" as const,
+      id: numericLightId(sceneLights[index]),
+      binding,
+    })),
+  ];
+  setupItems.sort((a, b) => a.id - b.id);
+  for (const item of setupItems) {
+    if (item.kind === "material") {
+      item.lighting.apply(context);
+      continue;
     }
+    const binding = item.binding;
+    const delta = binding.read("position").subtract(position!);
+    const distance = delta.length();
+    // r187's `directPointLight` calls `lightVector.normalize()`; when the
+    // vector is zero-length, the shader direction is undefined, so the mirror
+    // divides by one instead of producing NaN.
+    const lightDirection = delta.divide(
+      distance.compare("==", 0).choose(builder.constant(1), distance),
+    );
+    // r187's `getDistanceAttenuation` (Frostbite equation 26): the inverse
+    // `max(distance^decay, 0.01)` falloff, windowed by the squared smooth
+    // range cutoff when the light has one.
+    const falloff = distance.pow(binding.read("decay")).max(0.01).reciprocal();
+    const range = binding.read("range");
+    const attenuation = range
+      .compare(">", 0)
+      .choose(
+        falloff.multiply(
+          distance.divide(range).fourthPower().oneMinus().clamp().square(),
+        ),
+        falloff,
+      );
+    const lightColor = binding
+      .read("color")
+      .multiply(Math.PI)
+      .multiply(attenuation);
+    model?.direct({ lightColor, lightDirection, reflectedLight });
   }
   model?.indirect?.(context);
 
@@ -293,6 +316,14 @@ export function shaderLightingContext(
     .add(reflectedLight.directSpecular.value)
     .add(reflectedLight.indirectSpecular.value);
   return { outgoing, bindings };
+}
+
+/** r187 `Object3D.id` analogue: the decimal suffix of a generated `node-N` id. */
+const ENGINE_NODE_ID = /^node-(\d+)$/;
+
+function numericLightId(light: ShaderBoundLight): number {
+  const match = ENGINE_NODE_ID.exec(light.id);
+  return match === null ? 0 : Number(match[1]);
 }
 
 /** Builds one mutable term over the builder's snapshot-preserving locals. */

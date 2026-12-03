@@ -369,9 +369,9 @@ order and compares the same image row.
 ## Named comparisons through #1380b lighting contexts
 
 The nine `nodes/lighting` constructor names below were uncredited. They do not
-overlap the 242 outside names through #1380c, so they raise outside-inventory
-credit from **242** to **251** and the documented lower bound to **777 of 819**
-(526 inventory + 251 outside). Each row renders a quad through an explicit
+overlap the 252 outside names on `main` through #1397a, so they raise
+outside-inventory credit from **252** to **261** and the documented lower bound
+to **787 of 819** (526 inventory + 261 outside). Each row renders a quad through an explicit
 lighting context on both engines: the r187 side builds the context with the
 named `three/tsl` constructors on a `MeshBasicNodeMaterial` `fragmentNode`, and
 the fourJS side builds the mirror the new @fourjs/render authoring layer
