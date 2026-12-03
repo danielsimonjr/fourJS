@@ -27,14 +27,23 @@ it("mirrors r187's count × itemSize allocation with the Float32Array default", 
   expect(native.array).toHaveLength(6);
   expect([...native.array]).toEqual([...reference.array]);
   expect(native.isStorageBufferAttribute).toBe(true);
-  expect(native.isStorageInstancedBufferAttribute).toBeUndefined();
-  expect(reference.isStorageBufferAttribute).toBe(true);
-  expect(reference.isStorageInstancedBufferAttribute).toBeUndefined();
+  // The other class's flag is absent, checked with `in` because TypeScript
+  // narrows the declared property set of each class.
+  expect("isStorageInstancedBufferAttribute" in native).toBe(false);
+  expect("isStorageInstancedBufferAttribute" in reference).toBe(false);
   expect(native.rate).toBe("vertex");
 });
 
 it("mirrors r187's explicit typed-array class on the count form", () => {
-  const reference = new R187StorageBufferAttribute(2, 3, Int32Array);
+  // @types/three@0.187.0 omits r187's real third constructor parameter, so
+  // the count form with an explicit class is constructed through
+  // Reflect.construct; the browser fixture constructs it directly through
+  // the named three/tsl import, which is where the credit is proved.
+  const reference = Reflect.construct(R187StorageBufferAttribute, [
+    2,
+    3,
+    Int32Array,
+  ]);
   const native = new StorageBufferAttribute(2, 3, Int32Array);
   expect(native.array).toBeInstanceOf(Int32Array);
   expect(native.array).toHaveLength(6);
@@ -59,7 +68,11 @@ it("adopts a caller's typed array as the buffer, with itemSize still applied", (
 });
 
 it("mirrors r187's instanced storage default of one element per instance", () => {
-  const reference = new R187StorageInstancedBufferAttribute(4, 2, Uint32Array);
+  const reference = Reflect.construct(R187StorageInstancedBufferAttribute, [
+    4,
+    2,
+    Uint32Array,
+  ]);
   const native = new StorageInstancedBufferAttribute(4, 2, Uint32Array);
   expect(native.count).toBe(4);
   expect(native.itemSize).toBe(2);
@@ -67,7 +80,7 @@ it("mirrors r187's instanced storage default of one element per instance", () =>
   expect(native.array).toHaveLength(8);
   expect([...native.array]).toEqual([...reference.array]);
   expect(native.isStorageInstancedBufferAttribute).toBe(true);
-  expect(native.isStorageBufferAttribute).toBeUndefined();
+  expect("isStorageBufferAttribute" in native).toBe(false);
   expect(native.rate).toBe("instance");
   expect(native).toBeInstanceOf(BufferAttribute);
   // r187 derives the per-instance rate from InstancedBufferAttribute's
