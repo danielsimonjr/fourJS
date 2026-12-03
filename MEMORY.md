@@ -10,6 +10,16 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-03 — Wave 4 plan review of PR #1463: the twelve `three/tsl` names
+  missing from `docs/parity-score.json` at `caf56447f` (807/819) are `Fn`,
+  `frontFacing`, `glsl`, `glslFn`, `renderOutput`, `screenCoordinate`,
+  `screenSize`, `screenUV`, `time`, `viewport`, `wgsl`, `wgslFn`. Screen and
+  facing factories, `Fn`, and `time` already have native helpers but no JSON
+  keys. `renderOutput` waits on #1428 (DPR 2 black). `glsl`/`wgsl` wrappers
+  are documented-unverifiable; materials code does not throw
+  `UNTRUSTED_INPUT_REJECTED` for TSL source strings (#1405 adds that guard).
+  #1373 is closed.
+
 - 2026-12-03 — After merging `origin/main` `0657029e` (#1462 / #1399 part two,
   **805 of 819**) into #1398b, the documented `three/tsl` lower bound is
   **807 of 819** (**526** inventory + **281** outside). The two storage

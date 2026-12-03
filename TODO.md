@@ -11,8 +11,9 @@ use it through the native API. Existing behavior can differ where fourJS
 provides the same functionality. For example, ray picking needs the magnitude
 of a transformed direction, so retain the fourJS transform contract.
 
-The remaining in-scope work is queued in [docs/plans/THREEJS-PARITY-PLAN.md](docs/plans/THREEJS-PARITY-PLAN.md)
-and tracked on [#1373](https://github.com/danielsimonjr/fourJS/issues/1373).
+The remaining in-scope work is queued in [docs/plans/THREEJS-PARITY-PLAN.md](docs/plans/THREEJS-PARITY-PLAN.md).
+[#1373](https://github.com/danielsimonjr/fourJS/issues/1373) is closed; remainder
+`three/tsl` names get a new tracking issue from that plan (do not `Closes #1373`).
 TSL parity packets should keep `docs/parity-score.json` in sync via `node tools/check-parity-score.mjs --write` after crediting new bindings (ledger at **807 of 819** after #1380a, #1380b lighting contexts, #1380b shadow nodes, #1380c, #1382a, #1382b, #1394a, #1394b, #1395a, #1395b, #1397a, #1397b, #1398a, #1398c, #1398d, both halves of #1399 and #1398b; CI guard #1401). [#1414](https://github.com/danielsimonjr/fourJS/issues/1414)
 and [#1415](https://github.com/danielsimonjr/fourJS/issues/1415) stay out of the sprint.
 

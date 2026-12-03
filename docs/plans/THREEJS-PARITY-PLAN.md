@@ -1,7 +1,9 @@
 # three.js r187 parity sprint plan
 
 > **For agentic workers:** implement one GitHub issue per PR. Use this file as the
-> queue of record for [#1373](https://github.com/danielsimonjr/fourJS/issues/1373).
+> queue of record for wave 4. [#1373](https://github.com/danielsimonjr/fourJS/issues/1373)
+> is **closed** and must not appear in a `Closes` line. File the remainder
+> tracking issue from the template in this plan, then use that number.
 > Do not write product code from this planning PR.
 >
 > Open packets below have a **Steps** list. Follow
@@ -10,11 +12,15 @@
 
 **Goal:** Close the in-scope r187 gaps: named behavioral credit for the remaining
 `three/tsl` bindings (819 tracked names; `docs/parity-score.json` on `main` at
-`fcabc01c` is **768/819** = 526 inventory + 242 outside) plus the
+`caf56447f` is **807/819** = 526 inventory + 281 outside) plus the
 documentation and capability gaps in `TODO.md`, `docs/R187-*.md`, and
 `docs/COMPATIBILITY.md`. `ToonOutlinePassNode` and `toonOutlinePass` are already
-in that 768, with `PassNode`, `pass`, `passTexture`, and `depthPass`. Fifty-one
-tracked names remain uncredited.
+in that 807, with `PassNode`, `pass`, `passTexture`, and `depthPass`. Twelve
+tracked names remain uncredited. Why they are still out of
+`docs/parity-score.json` is below. **remainder-a** and **remainder-b** share
+one tracking issue (template in this plan; file it, then substitute the
+number). **`renderOutput` is owned by existing [#1428](https://github.com/danielsimonjr/fourJS/issues/1428)**
+and is credited only after that DPR-2 comparison is non-black.
 
 **Architecture:** Native fourJS APIs stay the application surface. r187 TSL names
 are compared through dual-backend Chromium readbacks (WebGL2 and WebGPU,
@@ -25,13 +31,27 @@ test asserts that three-way agreement. Static imports in fixtures are not credit
 `webgpu`, pinned `three@0.187.0` from `packages/math`, inventory CLIs in
 `tools/docs/`.
 
-**Baseline:** fourJS `main` at `fcabc01c` (2026-12-03), score 768/819. Wave 3a
-is merged (#1394a/b, #1395a/b, #1382a/b, #1380a, #1380c). Wave 3b packets below
-were re-checked against
-`three@0.187.0` (`node_modules/three/build/three.tsl.js`, the `three/tsl` entry)
-and that score. #1380b is in progress on another branch; this plan does not
-edit its packet. Constraints in older issue bodies that say “do not edit files
-of #1368–#1372” no longer apply; those PRs are on main.
+**Baseline:** fourJS `main` at `caf56447f` (2026-12-03), score 807/819. Waves 1
+through 3c are merged (#1380, #1382, #1385, #1389, #1394, #1395, #1397, #1398,
+#1399, and the earlier display packets). Dependencies that used to say
+“Wave 3” are satisfied. Constraints in older issue bodies that say “do not edit
+files of #1368–#1372” no longer apply; those PRs are on main. The twelve
+uncredited `three/tsl` names, checked by diffing `Object.keys` of
+`three@0.187.0` `build/three.tsl.js` against `docs/parity-score.json`, are
+`Fn`, `frontFacing`, `glsl`, `glslFn`, `renderOutput`, `screenCoordinate`,
+`screenSize`, `screenUV`, `time`, `viewport`, `wgsl`, and `wgslFn`.
+
+Why each is still uncredited (implementation is not the same as a ledger
+row):
+
+| Name                                                     | Already on main                                                                                                                                                                                | Why the JSON row is missing                                                                                                                                                                                                                                                                              | Packet                                                  |
+| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `frontFacing`                                            | `FrontFacingNode` credited (#1377). Fixtures import `frontFacing`. Native `builder.builtin("frontFacing")`.                                                                                    | Factory never entered `parity-score.json`. Import is not credit.                                                                                                                                                                                                                                         | remainder-a                                             |
+| `screenCoordinate`, `screenSize`, `screenUV`, `viewport` | `ScreenNode`, `screenDPR`, `viewportCoordinate`, `viewportSize`, `viewportUV` credited (#1379 / PR #1424). Native `builder.screenCoordinate()` / `screenSize()` / `screenUV()` / `viewport()`. | Those four factory/scope names were never added to the score. Changelog text that listed `screenUV` as shipped named the helper, not the JSON key.                                                                                                                                                       | remainder-a                                             |
+| `renderOutput`                                           | `RenderOutputNode` credited at DPR 1. Native `shaderRenderOutput`.                                                                                                                             | Factory is absent from the JSON. [#1428](https://github.com/danielsimonjr/fourJS/issues/1428) records the class going black at pixel ratio 2. Do not credit the factory while that defect is open.                                                                                                       | **#1428** (not remainder-a)                             |
+| `time`                                                   | `deltaTime`, `frameId`, `RTTNode` credited (#1394a / PR #1440). `ShaderFrameClock.time` exists.                                                                                                | No `shaderTime` graph helper and no score row. `deltaTime` / `frameId` must not be added again.                                                                                                                                                                                                          | remainder-b                                             |
+| `Fn`                                                     | `shaderFn` stack helper exists. `If` / `Switch` / `Stack` are credited.                                                                                                                        | The r187 `Fn` factory was never compared as a named `three/tsl` export.                                                                                                                                                                                                                                  | remainder-b                                             |
+| `glsl`, `glslFn`, `wgsl`, `wgslFn`                       | `code` / `CodeNode` / `FunctionNode` compile a **closed arithmetic subset** at authoring time (`shader-code-nodes.ts`). Offline `tools/transpile-glsl.mjs` is a developer tool.                | Not GPU injection of raw source. fourJS does **not** currently throw `UNTRUSTED_INPUT_REJECTED` from a TSL `glsl()` helper (that code is used for JSON, fonts, physics buffers, §89). §96 and RFC 0001 forbid source-string materials. **Documented-unverifiable.** Decision record is #1405 / RFC 0012. | remainder-b documents; #1405 owns the RFC and the throw |
 
 **Out of scope:** [#1414](https://github.com/danielsimonjr/fourJS/issues/1414)
 (owner-run hardware) and [#1415](https://github.com/danielsimonjr/fourJS/issues/1415)
@@ -40,7 +60,14 @@ of #1368–#1372” no longer apply; those PRs are on main.
 ## Global constraints
 
 - Branch `cursor/parity-<issue>-<slug>` (example: `cursor/parity-1374-viewport-depth`).
-- PR body must contain `Closes #<issue>` as its own line.
+- The PR that finishes an issue contains `Closes #<issue>` as its own line.
+  Every earlier sub-packet contains `Part of #<issue>` as its own line and
+  does not contain `Closes`, `Fixes`, or `Resolves` anywhere in the body.
+  GitHub auto-closes an issue when it sees those words next to the number.
+  remainder-a and remainder-b each write `Part of #<remainder-issue>` until
+  the other is on `main`; the PR that lands second writes
+  `Closes #<remainder-issue>`. Do not write `Closes #1373`. #1428 writes
+  `Closes #1428`.
 - Target **under about 800 changed lines** per PR. If an issue is larger, land the
   splits listed below as **separate branches from `main`**. Do not stack one
   packet on another packet's branch. Only the PR that merges last says
@@ -76,16 +103,21 @@ the inventory JSON counts in the PR).
 
 **Exclusive fixtures (one concurrent PR may edit):**
 
-| File                                                           | Owner in this sprint                                         |
-| -------------------------------------------------------------- | ------------------------------------------------------------ |
-| `tests/browser/fixtures/shader-display-colors-page.mjs`        | Frozen after #1371. No concurrent edits.                     |
-| `tests/browser/fixtures/shader-mat2-page.ts`                   | **#1378 only.**                                              |
-| `tests/browser/fixtures/shader-code-portion-page.mjs`          | Frozen. Unorm `glsl` / `wgsl` probe. #1395 does not edit it. |
-| `tests/browser/fixtures/texture-upload-check.ts`               | Frozen. Do not append new TSL cases.                         |
-| `tests/browser/fixtures/cube-background-check.ts`              | Frozen.                                                      |
-| `packages/materials/src/node-material-builder.ts`              | **#1391 only** among concurrent builders.                    |
-| `.github/workflows/ci-work.yml`, `tools/ci/parity-ledgers.mjs` | **#1401 only.**                                              |
-| `tools/transpile-glsl.mjs`                                     | **#1385 only.**                                              |
+| File                                                           | Owner in this sprint                                                |
+| -------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `tests/browser/fixtures/shader-display-colors-page.mjs`        | Frozen after #1371. No concurrent edits.                            |
+| `tests/browser/fixtures/shader-mat2-page.ts`                   | **#1378 only.**                                                     |
+| `tests/browser/fixtures/shader-code-portion-page.mjs`          | Frozen. Unorm `glsl` / `wgsl` probe. #1395 does not edit it.        |
+| `tests/browser/fixtures/texture-upload-check.ts`               | Frozen. Do not append new TSL cases.                                |
+| `tests/browser/fixtures/cube-background-check.ts`              | Frozen.                                                             |
+| `packages/materials/src/node-material-builder.ts`              | **#1391 only** among concurrent builders.                           |
+| `.github/workflows/ci-work.yml`, `tools/ci/parity-ledgers.mjs` | **#1401 only.**                                                     |
+| `tools/transpile-glsl.mjs`                                     | Frozen after #1385.                                                 |
+| `docs/rfcs/0012-shader-source-compatibility.md`                | **#1405 only.**                                                     |
+| `tests/browser/fixtures/shader-screen-bindings-page.mjs`       | **remainder-a only.**                                               |
+| `tests/browser/fixtures/shader-code-wrappers-page.mjs`         | **remainder-b only.**                                               |
+| `tests/browser/fixtures/shader-render-output-dpr-page.mjs`     | **#1428 only.**                                                     |
+| `packages/fourjs/src/three-scene-writer.ts`                    | **one of #1383a–d, then #1402a/b after #1383d.** Never two at once. |
 
 Every other TSL issue **creates a new fixture**
 `tests/browser/fixtures/shader-<topic>-page.mjs` and a **new** Playwright spec
@@ -233,51 +265,70 @@ four-slot cap still holds. Every sub-packet branches from `main`. Do not stack.
 | C    | #1385  | M    | **#1395 merged**  | `tools/transpile-glsl.mjs`; new `offline-glsl-outparam-check.ts`             |
 | D    | #1389  | M    | none              | `packages/diagnostics`; `inspector-backend-memory-page.mjs`                  |
 
-### Wave 4 — assets, shadows, inspector, doc gaps
+### Wave 4 — remaining TSL names, assets, shadows, doc gaps
 
-**Flight 4a** (disjoint packages; #1385 and #1389 already ran in flight 3c)
+Re-checked 2026-12-03 against `main` `caf56447f` (807/819) and `three@0.187.0`.
+“Wave 3” dependencies are satisfied. At most four builders run at once inside
+a flight. A later sub-packet branches from `main` after the earlier one has
+merged. Do not stack.
 
-| Slot | Issue | Size | Depends on | Exclusive / primary files                                                                            |
-| ---- | ----- | ---- | ---------- | ---------------------------------------------------------------------------------------------------- |
-| A    | #1383 | M    | Wave 3     | `packages/fourjs/src/three-object.ts`, `three-scene-writer.ts`                                       |
-| B    | #1384 | M    | Wave 3     | new physical MaterialX fixture; do not rewrite credited `mx_*` names                                 |
-| C    | #1405 | M    | none       | new decision record under `docs/` or `docs/rfcs/`; `docs/R187-MATERIALS.md`; `docs/COMPATIBILITY.md` |
-| D    | #1406 | M    | none       | constants audit; `tools/docs/three-parity-inventory.mjs`                                             |
+**Flight 4a — first four (start now).** All from `main`. No exclusive-file
+overlap. At most these four run together. Do not start a fifth 4a builder
+until one of these has merged.
 
-**Flight 4b**
+| Slot | Issue / packet | Size | Depends on | Exclusive / primary files                                                                                                                                                                                                                                                                              | Ledger                                                                                                                               | Closes vs Part of                                                                                      |
+| ---- | -------------- | ---- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| A    | remainder-a    | M    | none       | `packages/materials/src/shader-screen-bindings.ts`; `tests/browser/fixtures/shader-screen-bindings-page.mjs` (and expected/check/specs). Do not edit `screen-coordinate-page.ts` or `shader-clip-distances-page.mjs`.                                                                                  | **+5**: `frontFacing`, `screenCoordinate`, `screenSize`, `screenUV`, `viewport`. Not `renderOutput`.                                 | `Part of #<remainder-issue>` unless remainder-b is already on `main`, then `Closes #<remainder-issue>` |
+| B    | remainder-b    | M    | none       | `packages/materials/src/shader-code-wrappers.ts`; `tests/browser/fixtures/shader-code-wrappers-page.mjs` (and expected/check/specs); host test for `Fn`. Do not edit `shader-code-nodes.ts`, `shader-code-portion-page.mjs`, `shader-time-rtt.ts`, or `docs/rfcs/0012-shader-source-compatibility.md`. | **+2 credited** (`Fn`, `time`). `glsl`, `glslFn`, `wgsl`, `wgslFn` are **documented-unverifiable** (score unchanged for those four). | same last-merge `Closes` rule                                                                          |
+| C    | #1405          | S    | none       | `docs/rfcs/0012-shader-source-compatibility.md`; `packages/materials/tests/shader-source-rejection.test.ts`. Ledger **0**.                                                                                                                                                                             | **0** (names stay out of `parity-score.json`)                                                                                        | `Closes #1405`                                                                                         |
+| D    | #1457          | S    | none       | root `package.json` `lint` script and `tsconfig.base.json` paths.                                                                                                                                                                                                                                      | **0**                                                                                                                                | `Closes #1457`                                                                                         |
 
-| Slot | Issue | Size | Depends on       | Exclusive / primary files                                                                                          |
-| ---- | ----- | ---- | ---------------- | ------------------------------------------------------------------------------------------------------------------ |
-| A    | #1386 | M    | 4a               | `packages/fourjs/src/usdz-blend-shapes.ts`; USD import path                                                        |
-| B    | #1387 | L    | 4a               | `packages/render/src/render-list.ts`, shadow map encoding in `render-webgl` / `render-webgpu`                      |
-| C    | #1402 | M    | **#1383 merged** | `packages/fourjs/src/three-texture.ts`, `three-scene-writer.ts`                                                    |
-| D    | #1409 | L    | none             | shader add-on pixel comparisons; one family per PR; do not edit `dot-film-page.ts` while another add-on PR is open |
+**Flight 4a rest (start from `main` when a first-four slot is free).** Do not
+wait for every first-four PR. Do not run two packets that both edit
+`three-scene-writer.ts`. #1383a–d are serial with each other. #1406b waits
+for #1406a. #1402 stays in 4b until **#1383d** is on `main`.
+
+| Slot | Issue                              | Size   | Depends on | Exclusive / primary files                                                                                                                                                             | Ledger |
+| ---- | ---------------------------------- | ------ | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| E    | #1383a then #1383b, #1383c, #1383d | M each | none       | `three-object.ts`, `three-object-optics.ts`, `three-camera-writer.ts`, `three-light-writer.ts`, `three-scene-writer.ts`. One new test file per sub-packet. Only one of a–d at a time. | **0**  |
+| F    | #1384                              | M      | none       | `tests/browser/fixtures/materialx-physical-sampled-page.mjs`. Do not edit `materialx-sampled-swatch.ts`.                                                                              | **0**  |
+| G    | #1406a then #1406b                 | M each | none       | `docs/R187-CONSTANTS.md`. #1406b after #1406a on `main`.                                                                                                                              | **0**  |
+
+**Flight 4b** (4a need not finish except where a row says so)
+
+| Slot | Issue              | Size   | Depends on        | Exclusive / primary files                                                              |
+| ---- | ------------------ | ------ | ----------------- | -------------------------------------------------------------------------------------- |
+| A    | #1386              | S      | none              | `packages/fourjs/src/usdz-blend-shapes.ts`. Ledger delta **0**.                        |
+| B    | #1387a then #1387b | M each | none              | shadow-map cutout. #1387b starts after #1387a is on `main`.                            |
+| C    | #1402a then #1402b | M each | **#1383d merged** | `three-texture.ts`, `three-scene-writer.ts`. Ledger delta **0**.                       |
+| D    | #1409a–d           | M each | none              | one new add-on fixture per family. Do not edit `dot-film-page.ts`. Ledger delta **0**. |
 
 **Flight 4c**
 
-| Slot | Issue  | Size | Depends on       | Exclusive / primary files                                                |
-| ---- | ------ | ---- | ---------------- | ------------------------------------------------------------------------ |
-| A    | #1388  | L    | **#1387 merged** | new contact-shadow pass beside SSAO in `packages/render`                 |
-| B    | #1403a | M    | 4b               | points/sprites node overrides                                            |
-| C    | #1404  | M    | 4b               | volume node sampling graphs; **new** page                                |
-| D    | #1408  | L    | **#1383 merged** | one loader/exporter family per PR; `docs/guides/three-loader-modules.md` |
+| Slot | Issue    | Size   | Depends on        | Exclusive / primary files                                                                                                     |
+| ---- | -------- | ------ | ----------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| A    | #1388    | S      | none              | `docs/R187-POSTPROCESSING.md` only, plus one inventory test. r187 0.187.0 has no contact-shadow module. Ledger delta **0**.   |
+| B    | #1403a   | M      | none              | points and sprites. New fixture.                                                                                              |
+| C    | #1404    | M      | none              | `volume-sampling-graph-page.mjs`. Do not edit `scalar-volume-page.ts`. Ledger delta **0**.                                    |
+| D    | #1408a–d | M each | **#1383d merged** | one loader or exporter family per PR. Ledger delta **0**.                                                                     |
+| E    | #1454    | M      | **#1387b merged** | `packages/render-webgl/src/gl-shadow-atlas.ts` and the WebGPU shadow depth path. Do not run beside #1387. Ledger delta **0**. |
 
 **Flight 4d**
 
-| Slot | Issue  | Size | Depends on        | Exclusive / primary files                                                                                     |
-| ---- | ------ | ---- | ----------------- | ------------------------------------------------------------------------------------------------------------- |
-| A    | #1403b | M    | **#1403a merged** | wide-line node overrides; do not edit the #1403a fixture                                                      |
-| B    | #1407  | L    | #1405 helpful     | `.four` binary; `scene-serializers.ts`, `manifest-catalog.ts`, `packages/serialization`                       |
-| C    | #1410  | L    | none              | `packages/text/src/sdf-atlas.ts`, `packages/fourjs/src/sdf-text-material.ts`; #1410a then #1410b on this slot |
-| D    | #1428  | S    | none              | `RenderOutputNode` at pixel ratio 2. New page. Do not edit `screen-coordinate-page.ts`. Ledger delta 0.       |
+| Slot | Issue                            | Size   | Depends on                   | Exclusive / primary files                                                                                                                                                               |
+| ---- | -------------------------------- | ------ | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A    | #1403b                           | M      | **#1403a merged**            | wide lines. Do not edit the #1403a fixture.                                                                                                                                             |
+| B    | #1407a, then #1407b, then #1407c | M each | none (#1405 is not required) | `.four` binary. Each branches from `main` after the previous merge. Ledger delta **0**.                                                                                                 |
+| C    | #1410a then #1410b               | M each | none                         | `sdf-atlas.ts`, `sdf-text-material.ts`, then `opentype.ts`. Ledger delta **0**.                                                                                                         |
+| D    | #1428                            | S      | none                         | `shader-render-output-dpr-page.mjs`. Do not edit `screen-coordinate-page.ts` or remainder-a files. Credits **`renderOutput` (+1)** only if the DPR-2 row is non-black on both backends. |
 
-**Flight 4e** (after #1410)
+**Flight 4e** (after #1410b is on `main` for #1411 only)
 
-| Slot | Issue | Size | Depends on       | Exclusive / primary files                                                               |
-| ---- | ----- | ---- | ---------------- | --------------------------------------------------------------------------------------- |
-| A    | #1411 | L    | **#1410 merged** | `packages/text/src/text-layout.ts`, `shaping.ts`, `harfbuzz/`; four child PRs           |
-| B    | #1412 | M    | none             | `packages/scene/src/layers.ts`, `packages/physics/src/collider.ts`, post-process passes |
-| C    | #1413 | L    | none             | `packages/geometry/src/path.ts`, `tessellation.ts`; four child PRs                      |
+| Slot | Issue              | Size   | Depends on        | Exclusive / primary files                                                                                       |
+| ---- | ------------------ | ------ | ----------------- | --------------------------------------------------------------------------------------------------------------- |
+| A    | #1411a–d           | M each | **#1410b merged** | `text-layout.ts`, `shaping.ts`, `harfbuzz/`. Land in order. Not stacked. Ledger delta **0**.                    |
+| B    | #1412a then #1412b | M each | none              | physics packing, then post-process. Ledger delta **0**.                                                         |
+| C    | #1413a–d           | M each | none              | `path.ts` and `tessellation.ts`. Land in order because they share those files. Not stacked. Ledger delta **0**. |
 
 ---
 
@@ -401,8 +452,7 @@ changes. **Split:** `pass*` vs `toonOutlinePass` if >800.
 
 **Names:** `BumpMapNode`, `bumpMap`, `NormalMapNode`, `normalMap`,
 `FrontFacingNode`, `directionToFaceDirection`, `faceDirection`,
-`negateOnBackSide`. (`frontFacing` already compared in
-`shader-clip-distances-page.mjs`.)
+`negateOnBackSide`. `frontFacing` is imported by `shader-clip-distances-page.mjs` but is absent from `docs/parity-score.json` on `caf56447f`. Remainder-a owns it. Do not reopen this merged packet to credit it.
 
 **Files:** `packages/materials/src/graph-surface-normal.ts` (`shaderBumpNormal`);
 new `shader-bump-normal-page.mjs`. Prefer a new page over editing
@@ -429,9 +479,10 @@ PR may.
 
 ### #1379 — ScreenNode remainder and RenderOutputNode (M)
 
-**Names:** `ScreenNode`, `screenDPR`, `viewportCoordinate`, `viewportSize`,
-`viewportUV`, `RenderOutputNode`. Already credited:
-`screenCoordinate`, `screenSize`, `screenUV`, `viewport`, `renderOutput`.
+**Names credited by the merged packet:** `ScreenNode`, `screenDPR`,
+`viewportCoordinate`, `viewportSize`, `viewportUV`, `RenderOutputNode`.
+**Not in `parity-score.json`:** `screenCoordinate`, `screenSize`, `screenUV`,
+`viewport` (remainder-a) and `renderOutput` (#1428).
 
 **Files:** `tests/browser/fixtures/screen-coordinate-page.ts` (this issue owns it
 in Wave 2) **or** new `shader-screen-remainder-page.mjs`;
@@ -451,12 +502,12 @@ second PR.
    - `viewportUV = viewportCoordinate.div(viewportSize)`
    - `class RenderOutputNode` `constructor(colorNode, toneMapping, outputColorSpace)`
 3. CPU: `screenDPR` equals the pixel ratio you set on both renderers (use 1 and 2). `viewportCoordinate` is window coordinate minus viewport origin. `viewportSize` is viewport width and height. `viewportUV` is that coordinate divided by that size. For `RenderOutputNode`, pick one tone operator already credited in `shader-tone-mapping-page.mjs` and apply the same closed-form curve, then the output transfer, in the CPU value.
-4. Do not credit `screenCoordinate`, `screenSize`, `screenUV`, `viewport`, or `renderOutput`. They are already credited. Draw at least two different viewports so no row is a constant equal to the clear color.
+4. On `caf56447f` `screenCoordinate`, `screenSize`, `screenUV`, `viewport`, and `renderOutput` are still absent from `docs/parity-score.json`. This merged packet must not be reopened. Remainder-a owns the first four. #1428 owns `renderOutput`. Draw at least two different viewports so no row is a constant equal to the clear color.
 5. Traps: `RenderOutputNode` argument order is color, then tone mapping, then output color space. A 1×1 target hides a wrong viewport origin. Update the ledger heading list in `tools/docs/parity-score-ledger.mjs` or the new names never enter `parity-score.json`.
 
-### #1428 — RenderOutputNode black at pixel ratio 2 (S, flight 4d slot D)
+### #1428 — RenderOutputNode black at pixel ratio 2, then credit `renderOutput` (S, flight 4d slot D)
 
-Follow-up from #1424 / #1379. `RenderOutputNode` is already credited at pixel ratio 1 in `tests/browser/fixtures/screen-coordinate-page.ts`. Expected ledger delta: **0**. Do not add the name again.
+Follow-up from #1424 / #1379. `RenderOutputNode` the class is already credited at pixel ratio 1 in `tests/browser/fixtures/screen-coordinate-page.ts`. The factory `renderOutput` is **not** in `docs/parity-score.json`. Expected ledger delta: **+1** (`renderOutput`) after the DPR-2 row is non-black on WebGL2 and WebGPU. Do not add `RenderOutputNode` again. Do not credit `renderOutput` if the DPR-2 result is still the clear color.
 
 Branch `cursor/parity-1428-render-output-dpr` from `main`. Template: merged PR #1420 for the float readback. Create `tests/browser/fixtures/shader-render-output-dpr-page.mjs`, `shader-render-output-dpr-expected.mjs`, `shader-render-output-dpr-check.ts`, `tests/browser/shader-render-output-dpr.spec.ts`, and `tests/browser/webgpu/shader-render-output-dpr.spec.ts`. Do not edit `screen-coordinate-page.ts`.
 
@@ -751,7 +802,7 @@ another PR might touch it — copy the pattern. **Depends on:** #1391 merged (fl
 
 ### #1394 — Time, frame, RTT, reflector (two PRs from `main`)
 
-`deltaTime`, `frameId`, `RTTNode`, and `ReflectorNode` are runtime exports of `three/tsl` in `three@0.187.0`. None of those four strings are keys in `docs/parity-score.json` on `60f69970c`. `time`, `rtt`, `reflector`, and `convertToTexture` are different exports. `rtt`, `reflector`, and `convertToTexture` are already inventory credit. Do not credit them. Do not credit `time`.
+`deltaTime`, `frameId`, `RTTNode`, and `ReflectorNode` are credited on `caf56447f`. `rtt`, `reflector`, and `convertToTexture` stay inventory credit. Do not credit them again. `time` is still uncredited. Remainder-b owns it. Do not add it from this merged packet.
 
 **#1394a — clocks and RTT. Expected ledger delta: +3 outside.**
 
@@ -1109,321 +1160,862 @@ PMREM helpers still conflict with #1398d’s diff.
 3. CPU: `range(0.25, 0.75)` on an instanced mesh stays inside [0.25, 0.75] for every instance and is not a single repeated value. `reference$1("roughness", "float", material)` reads back the material's roughness (0.3) and updates when you set 0.6. `NodeMaterialObserver` reports the same changed uniform names as r187 after one uniform write.
 4. Traps: `reference$1` argument order is name, type, object. `range` is min then max. `pmremTexture` level is the third argument. This packet must not run beside #1398d.
 
-### #1383 — Three Object JSON type matrix (M)
+### #1383 — Three Object JSON type matrix (four PRs from `main`)
 
-**Files:** `packages/fourjs/src/three-object.ts`, `three-scene-writer.ts`,
-`packages/fourjs/tests/three-scene-*.test.mjs`, `docs/guides/three-loader-modules.md`.
+`docs/R187-PARITY-STATUS.md` still says the full JSON type matrix is open.
+`ObjectLoader.parseObject` in `src/loaders/ObjectLoader.js` switches on these
+types: `Scene`, `PerspectiveCamera`, `OrthographicCamera`, `AmbientLight`,
+`DirectionalLight`, `PointLight`, `RectAreaLight`, `SpotLight`,
+`HemisphereLight`, `LightProbe`, `SkinnedMesh`, `Mesh`, `InstancedMesh`,
+`BatchedMesh`, `LOD`, `Line`, `LineLoop`, `LineSegments`, `PointCloud`,
+`Points`, `Sprite`, `Group`, `Bone`. Cameras and lights already have native
+classes in `three-object-optics.ts`, `three-camera-writer.ts`, and
+`three-light-writer.ts`. `packages/fourjs/tests/three-scene-writing.test.mjs`
+does not round-trip those camera and light types through r187 `toJSON` and
+`ObjectLoader`.
 
-**Approach:** Pick object types still unmarked in the loader guide; serialize in
-r187, reload in fourJS and r187, compare fields/playback. **Depends on:** none
-required. **Blocks:** #1402. **Split:** one type family per PR; last closes.
+Template: `packages/fourjs/tests/three-scene-writing.test.mjs`. Ledger delta
+**0**. No `three/tsl` names.
 
-**Steps**
+Each sub-packet branches from `main`. They share `three-scene-writer.ts`, so
+land them in order and merge `origin/main` before the next push. Do not stack.
 
-1. Copy an existing round trip in `packages/fourjs/tests/three-scene-writing.test.mjs`. Files: `packages/fourjs/src/three-object.ts`, `three-scene-writer.ts`, `docs/guides/three-loader-modules.md`. One object-type family per PR. The last PR says `Closes #1383`. This blocks #1402 and #1408.
-2. Pick types the loader guide still marks open. Serialize with r187 `Object3D.toJSON`, parse with fourJS and with r187 `ObjectLoader`, and compare the fields. There is no TSL export. Use the r187 class `toJSON` that the type actually implements (read that class in `node_modules/three/src`).
-3. CPU: for a perspective camera, compare fov, aspect, near, far, zoom, film offset, and the 16 local matrix elements. For a light, compare color, intensity, and decay. For a mesh with a morph, compare weights and dictionary keys.
-4. Traps: do not mark a type compared when only the uuid survived. Shared geometry must stay one object after reload. Update the loader guide row in the same PR.
+**#1383a** — `Part of #1383`. Types: `PerspectiveCamera`, `OrthographicCamera`.
+New file `packages/fourjs/tests/three-object-camera-json.test.mjs`. Edit only
+the camera branches of `three-camera-writer.ts`, `three-object-optics.ts`, and
+`three-scene-writer.ts`.
+
+**#1383b** — `Part of #1383`. Types: `AmbientLight`, `DirectionalLight`,
+`PointLight`, `SpotLight`, `HemisphereLight`, `RectAreaLight`, `LightProbe`.
+New file `packages/fourjs/tests/three-object-light-json.test.mjs`. Edit
+`three-light-writer.ts` and the light branch of `three-scene-writer.ts`.
+
+**#1383c** — `Part of #1383`. Types: `BatchedMesh`, `InstancedMesh`, `LOD`,
+`Bone`. New file `packages/fourjs/tests/three-object-batch-json.test.mjs`.
+
+**#1383d** — `Closes #1383`, only after a, b, and c are on `main`. Types still
+missing a field comparison: `Sprite`, `Line`, `LineLoop`, `LineSegments`,
+`Points`, `PointCloud`, `Group`, `Scene`, `Mesh`, `SkinnedMesh`. New file
+`packages/fourjs/tests/three-object-draw-json.test.mjs`. Delete the sentence
+that the full JSON type matrix remains open. If a type already has a field
+comparison in `three-scene-writing.test.mjs`, cite that test and do not write
+a second one.
+
+Steps for every sub-packet:
+
+1. Build the object with r187, call `toJSON()`, parse with fourJS and with
+   r187 `ObjectLoader`, and compare the fields below. Also write the same
+   object from fourJS and parse that JSON with r187.
+2. Camera fields: fov or the ortho frustum, aspect, near, far, zoom, film
+   offset, focus, and all 16 local matrix elements. Light fields: color,
+   intensity, decay or distance, angle and penumbra for a spot, width and
+   height for a rect area, and the sh coefficients for `LightProbe`. Draw
+   types: geometry uuid shared by two meshes, morph weights, and draw range.
+3. A uuid-only match is a failure. Shared geometry must be one object after
+   reload.
+
+**Challenger targets**
+
+- A child with a fixed matrix keeps the authored pivot after two rotation edits.
+- Two meshes that shared a geometry uuid still share one geometry after reload.
+- `LightProbe` sh length is not truncated.
+- `OrthographicCamera` is not parsed as a perspective camera when `fov` is absent.
+- A missing required field throws. It does not become a `Group`.
 
 ### #1384 — Physical MaterialX sampled arithmetic (M)
 
-**Files:** new `tests/browser/fixtures/materialx-physical-sampled-page.mjs`
-(do not pile onto `materialx-sampled-swatch.ts` if Wave 4 peers exist);
-`docs/guides/materialx-shader-functions.md`. Do not re-credit the 49 `mx_*`
-names. **Depends on:** none. **Split:** no.
+Ledger delta **0**. The 49 `mx_*` names are already credited. Do not add them
+again. There is no new `three/tsl` export.
 
-**Steps**
+Template: `tests/browser/fixtures/materialx-sampled-swatch.ts` and its two
+specs. Copy into new files. Do not edit the swatch file.
 
-1. Copy `tests/browser/fixtures/materialx-sampled-swatch.ts` into a new file `tests/browser/fixtures/materialx-physical-sampled-page.mjs` and both specs. Do not edit the swatch file if another Wave 4 PR is open. Do not add the 49 `mx_*` names to the ledger again.
-2. There is no new r187 export. The reference is r187's physical MaterialX surface sampling the same images the existing swatch uses, with roughness and metalness factors from textures.
-3. CPU: roughness texel 0.5 times factor 0.5 is 0.25. Metalness texel 1 times factor 0.75 is 0.75. The lit RGBA comes from the same direct-lighting formula the physical fixture already uses at those two numbers. Compare fourJS, r187, and that formula on WebGL2 and WebGPU.
-4. Traps: re-listing `mx_add` in the new ledger section double-counts and fails `check-parity-score`. A constant magenta quad is not sampled arithmetic.
+Files to create:
 
-### #1385 — Offline GLSL helper output parameters (M)
+- `tests/browser/fixtures/materialx-physical-sampled-page.mjs`
+- `tests/browser/fixtures/materialx-physical-sampled-expected.mjs` (no renderer import)
+- `tests/browser/materialx-physical-sampled.spec.ts`
+- `tests/browser/webgpu/materialx-physical-sampled.spec.ts`
 
-**Files:** `tools/transpile-glsl.mjs`, related materials IR, `docs/guides/custom-shaders.md`,
-prefer a new `offline-glsl-outparam-check.ts` (do not edit
-`offline-tsl-check.ts` or `shader-code-portion-page.mjs`). Unbounded loops
-stay out of scope. **Do not touch `.github/workflows`.** Scheduled in flight
-3c, after #1395. **Depends on:** #1395 merged.
+Files to edit: `docs/guides/materialx-shader-functions.md`,
+`docs/R187-PARITY-STATUS.md` (the physical sampled-arithmetic sentence),
+`TODO.md`, `CHANGELOG.md`, `MEMORY.md`. `Closes #1384`.
 
-**Steps**
+Steps:
 
-1. Start only after #1395 is on `main`. Copy the offline emission comparison in `tests/browser/fixtures/offline-tsl-check.ts` into a new file `tests/browser/fixtures/offline-glsl-outparam-check.ts`. Do not edit `offline-tsl-check.ts`, `shader-code-portion-page.mjs`, or `.github/workflows`.
-2. Change `tools/transpile-glsl.mjs` so a GLSL function output parameter is a written output of the graph. There is no r187 TSL export named for this packet. The reference is the r187 GLSL transpiler output on the same snippet, imported and drawn the way `offline-tsl-check.ts` already draws emitted TSL.
-3. CPU: `void f(out float x) { x = 0.25; }` then `f(y)` yields y = 0.25. A second parameter `inout float z` starting at 0.5 and incremented by 0.25 yields 0.75. Draw both as vec4 lanes.
-4. Traps: unbounded loops stay out of scope. An `out` that is never read back is not a comparison. Do not claim a new `three/tsl` name in `parity-score.json` for this packet.
+1. Sample roughness and metalness from images on a physical MaterialX surface.
+   The unlit sampled swatch is already done. This page is lit.
+2. CPU oracle, independent of both renderers: roughness texel 0.5 times factor
+   0.5 is 0.25. Metalness texel 1 times factor 0.75 is 0.75. The lit RGBA uses
+   the same direct-light formula the existing physical fixture uses at those
+   two numbers. Compare fourJS, r187, and that formula on WebGL2 and WebGPU,
+   at two texels.
+3. A constant magenta quad is a failure. Re-listing `mx_add` fails
+   `check-parity-score`.
 
-### #1386 — Tangent morph streams (USD/USDZ) (M)
+**Challenger targets**
+
+- Swap the two factors and require the products to swap.
+- A metalness of 0 stays dielectric under the same light.
+- The image sample is the texel under test, not the texture's average.
+- Half-float readback is decoded with `DataUtils.fromHalfFloat`.
+- Disposing the roughness texture before the metalness sample goes black. Keep both alive.
+
+### Remainder tracking issue (file this; do not use closed #1373)
+
+Builders need a real `Closes` target. **Do not file this from an agent run.**
+Maintainer: open one issue, then replace `#<remainder-issue>` in this plan.
+
+**Title**
+
+```
+parity: remainder three/tsl names (screen factories, frontFacing, Fn, time; document glsl/wgsl wrappers)
+```
+
+**Body**
+
+```
+Parent: closed #1373 (do not Closes #1373).
+
+twelve uncredited three/tsl names on main caf56447f (807/819):
+frontFacing, screenCoordinate, screenSize, screenUV, viewport, renderOutput,
+Fn, time, glsl, glslFn, wgsl, wgslFn.
+
+Ownership:
+- remainder-a (this issue): frontFacing, screenCoordinate, screenSize, screenUV, viewport. Ledger +5.
+- remainder-b (this issue): credit Fn and time (+2). Document glsl, glslFn, wgsl, wgslFn as documented-unverifiable (not in parity-score.json; they do not count toward 819).
+- #1428 owns renderOutput. Credit it only after the DPR-2 RenderOutputNode comparison is non-black. Do not credit it from remainder-a.
+
+Why the names were left out: #1377 credited FrontFacingNode; #1379 credited ScreenNode / sibling aliases / RenderOutputNode; #1394a credited deltaTime and frameId; #1395a credited code/FunctionNode. Factory names and time/Fn were never added to docs/parity-score.json. Import is not credit.
+
+glsl / glslFn / wgsl / wgslFn: fourJS does not inject raw shader source at runtime (§96, RFC 0001). UNTRUSTED_INPUT_REJECTED exists on FourError but is not currently thrown by a TSL glsl() helper. #1405 writes RFC 0012 and the guarded throw. remainder-b must not add a GPU bypass and must not credit those four.
+
+Splits from main, not stacked. Each PR writes Part of this issue until the
+other is on main; the second merge writes Closes this issue.
+
+Plan: docs/plans/THREEJS-PARITY-PLAN.md remainder packets.
+```
+
+### Remainder — screen factories, `Fn`, `time` (two PRs from `main`)
+
+Closed #1377, #1379, #1394, and #1395 left factory names out of the score.
+Import is not credit. Use `#<remainder-issue>` after it is filed. Do not write
+`Closes #1373`. `renderOutput` is **#1428**.
+
+Template: merged PR #1420
+(`tests/browser/fixtures/shader-viewport-depth-page.mjs`,
+`viewport-depth-check.ts`, both Playwright projects). For `Fn`, also copy the
+host-or-float pattern in
+`tests/browser/fixtures/shader-code-nodes-page.mjs`. Do not edit that file,
+`shader-code-portion-page.mjs`, `shader-clip-distances-page.mjs`, or
+`screen-coordinate-page.ts`.
+
+**remainder-a** names, and only these: `frontFacing`, `screenCoordinate`,
+`screenSize`, `screenUV`, `viewport`. Expected ledger delta **+5**. Branch
+`cursor/parity-remainder-screen-bindings`.
+
+Files to create:
+
+- `packages/materials/src/shader-screen-bindings.ts`
+- `packages/materials/tests/shader-screen-bindings.test.ts`
+- `tests/browser/fixtures/shader-screen-bindings-page.mjs`
+- `tests/browser/fixtures/shader-screen-bindings-expected.mjs`
+- `tests/browser/fixtures/shader-screen-bindings-check.ts`
+- `tests/browser/shader-screen-bindings.spec.ts`
+- `tests/browser/webgpu/shader-screen-bindings.spec.ts`
+
+Append exports at the end of the matching block in
+`packages/materials/src/index.ts`. Register the new heading in
+`tools/docs/parity-score-ledger.mjs`.
+
+Signatures, from `three@0.187.0`:
+
+- `frontFacing` is `nodeImmutable(FrontFacingNode)`. `FrontFacingNode` has
+  `constructor()` and no arguments. In the fragment stage, `BackSide` returns
+  false and every other side returns `builder.getFrontFacing()`. The vertex
+  stage returns true. Draw a front face and a back face.
+- `screenCoordinate` is `ScreenNode` scope `coordinate`. `generate` uses
+  `builder.getFragCoord()`. When `builder.isFlipY()` it rewrites y as
+  `size.y - coord.y` (WebGPU-style window coordinates). WebGL and WebGPU do
+  not share one CPU y. The CPU oracle takes the backend's flip flag.
+- `screenSize` is scope `size`: render-target width and height, or
+  `getDrawingBufferSize` when there is no target. It is a vec2.
+- `viewport` is scope `viewport`: a vec4. On a render target it copies
+  `renderTarget.viewport`. Otherwise it copies `renderer.getViewport` and
+  multiplies by `getPixelRatio()`.
+- `screenUV` is scope `uv`, and `setup` returns `screenCoordinate.div(screenSize)`.
+- Wrap existing `ShaderGraphBuilder` methods (`screenCoordinate`, `screenSize`,
+  `screenUV`, `viewport`, `builtin("frontFacing")`). Do not re-open `node-material-builder.ts`
+  unless a compile break forces a one-line export. Do not construct
+  `RenderOutputNode` here.
+
+CPU: set pixel ratio 1 and 2, and two viewports whose origins differ. The
+center fragment's `screenCoordinate` changes with the viewport origin.
+`screenSize` is the target size in pixels. `viewport.zw` is width and height
+in pixels after the pixel-ratio multiply when drawing to the canvas.
+`screenUV` is coordinate divided by size, using the flipped y when the
+backend flips. `frontFacing` is 1 on the front face and 0 on the back face
+after you write it as a float.
+
+**Challenger targets (remainder-a)**
+
+- Pixel ratio 2 changes `viewport` and does not change a target-sized `screenSize` when the render target is 1×1 in texels.
+- Flipping only the CPU y makes the WebGL row fail and the WebGPU row fail the other way. The oracle takes the backend flag.
+- Two viewport origins change the center `screenCoordinate`; a 1×1 target with origin 0 hides that.
+- Front face reads 1 and back face reads 0 after `float(frontFacing)`.
+- `screenUV` is `screenCoordinate / screenSize`, not `viewportCoordinate / viewportSize`.
+- Do not add `ScreenNode`, `screenDPR`, `viewportCoordinate`, `viewportSize`, `viewportUV`, or `RenderOutputNode` to the score again.
+
+**remainder-b** names: credit **only** `Fn` and `time`. Document `glsl`,
+`glslFn`, `wgsl`, `wgslFn` as documented-unverifiable. Branch
+`cursor/parity-remainder-code-wrappers` from `main`, not from remainder-a.
+Expected ledger delta **+2**. Those four language wrappers stay out of
+`parity-score.json` and **do not count toward 819**.
+
+Files to create:
+
+- `packages/materials/src/shader-code-wrappers.ts`
+- `packages/materials/tests/shader-code-wrappers.test.ts`
+- `tests/browser/fixtures/shader-code-wrappers-page.mjs`
+- `tests/browser/fixtures/shader-code-wrappers-expected.mjs`
+- `tests/browser/fixtures/shader-code-wrappers-check.ts`
+- `tests/browser/shader-code-wrappers.spec.ts`
+- `tests/browser/webgpu/shader-code-wrappers.spec.ts`
+
+Signatures:
+
+- `time` is `uniform(0).setGroup(renderGroup).onRenderUpdate(frame => frame.time)`
+  in `src/nodes/utils/Timer.js`. It is seconds. `deltaTime` and `frameId` are
+  already credited. Do not add them. Drive both renderers from the same
+  explicit clock. Frame 0 reads 0. After advancing 0.5 seconds, both read 0.5.
+- `Fn(jsFunc, layout = null)` in `src/nodes/tsl/TSLCore.js`. Call it.
+  `Fn(({ x }) => x.add(0.25))(float(0.5))` is 0.75. A declared `Fn` that is
+  never called is not credit. Layout `null` is the default.
+- `glsl(src, includes)` is r187 `code(src, includes, "glsl")`.
+  `wgsl(src, includes)` is `code(src, includes, "wgsl")`.
+  `glslFn(code, includes)` and `wgslFn(code, includes)` call `nativeFn` with
+  that language (`src/nodes/code/CodeNode.js`, `FunctionNode.js`). Second
+  argument is includes, not the language.
+- `code` is already credited. Do not add it again.
+- Add `shaderTime` next to `shaderDeltaTime` in a **new** file (do not edit
+  `shader-time-rtt.ts`). Drive `ShaderFrameClock.time` (already accumulated)
+  into that uniform. Argument: builder only, like `shaderDeltaTime`.
+
+**Documented-unverifiable (must not be hidden):** `glsl`, `glslFn`, `wgsl`,
+`wgslFn` are r187 runtime source injectors. fourJS compiles a closed
+arithmetic subset through already-credited `code` / `FunctionNode` and keeps
+the offline transpiler as a developer tool. Grep of the repo: materials
+shader helpers do **not** throw `UNTRUSTED_INPUT_REJECTED`; that `FourError`
+code is specified in §89 and used for JSON, fonts, and physics buffers.
+remainder-b:
+
+1. Writes one paragraph in `docs/R187-TSL-ENTRYPOINT.md` and
+   `docs/R187-PARITY-STATUS.md` naming all four spellings, the RFC path
+   `docs/rfcs/0012-shader-source-compatibility.md`, and issue #1405.
+2. Adds `packages/materials/tests/shader-code-wrappers.test.ts` asserts that
+   `@fourjs/materials` does not export `glslFn` / `wgslFn` / `glsl` / `wgsl`
+   as GPU source injectors (the existing `glsl-tsl-module.test.mjs` already
+   forbids those spellings in the offline TSL module).
+3. Does **not** add a runtime GLSL/WGSL string path. Does **not** credit the
+   four names. Does **not** edit #1405's RFC file.
+
+#1405 is the packet that makes the material parser throw
+`FourError` `UNTRUSTED_INPUT_REJECTED` for raw source, chunk includes, and
+dynamic expression strings. remainder-b may land first and point at the
+planned RFC path.
+
+`Fn` and `time` are not foreign shader source. They stay in credited scope.
+
+**Challenger targets (remainder-b)**
+
+- `Fn` called with the default omitted is not the same pixels as `Fn` called with the value.
+- A declared `Fn` that is never invoked is not credit; the fixture must call it.
+- `time` still reads 0.5 when wall-clock time has moved and the test clock has not.
+- `deltaTime` and `frameId` are not added to `parity-score.json` again.
+- `parity-score.json` after `--write` does not contain `glsl`, `glslFn`, `wgsl`, or `wgslFn`.
+- Layout `null` is the default second argument of `Fn`; swapping jsFunc and layout must fail.
+
+### #1405 — Decide GLSL / shader-chunk / dynamic-node-expression (S)
+
+Ledger delta **0**. This is a decision, not a credit. It owns the four
+`three/tsl` names `glsl`, `glslFn`, `wgsl`, and `wgslFn` as
+**documented-unverifiable**: they stay out of `parity-score.json` and do not
+count toward 819. remainder-b must not credit them.
+
+Acceptance:
+
+- Document: `docs/rfcs/0012-shader-source-compatibility.md`, copied from
+  `docs/rfcs/0000-template.md`. Header status **proposed**. Decision text:
+  fourJS does not accept raw GLSL, `ShaderChunk` includes, or dynamic node
+  expression strings as scene or material input. r187 `glsl` / `wgsl` /
+  `glslFn` / `wgslFn` are therefore non-goals for the 819 ledger. The
+  supported surface is the typed graph plus the offline transpiler. This
+  matches §96. The owner accepts or rejects later. Do not mark the RFC
+  accepted yourself.
+- Also add one row to `docs/COMPATIBILITY.md` and a pointer in
+  `docs/R187-MATERIALS.md`.
+- Guard: `packages/materials/tests/shader-source-rejection.test.ts` feeds a
+  raw GLSL string, a `ShaderChunk` include name, and a dynamic expression
+  string to the material parser. Each throw is `FourError` with code
+  `UNTRUSTED_INPUT_REJECTED` (already in `packages/core/src/errors.ts`).
+  Assert `error.name`, `error.code`, and that no material was returned.
+
+Template: `docs/rfcs/0000-template.md` and an existing `FourError` test in
+`packages/core`. `Closes #1405`. Do not edit `tools/transpile-glsl.mjs`
+(#1385 already merged). The offline compiler may keep accepting a source file
+the developer passed on purpose. The rejection test is for the material and
+scene parsers.
+
+**Challenger targets**
+
+- A typed graph that happens to contain the letters `void main` still compiles.
+- The error code is not `SHADER_COMPILATION_FAILED`.
+- A chunk include does not fall through to a default material.
+- `check-spec` still passes. This RFC does not amend `SPECIFICATION.md`.
+- The RFC is not marked accepted.
+
+### #1406 — Constant-by-constant and legacy utility audit (two PRs from `main`)
+
+Ledger delta **0**. `docs/parity-score.json` is the `three/tsl` route only.
+`src/constants.js` in `three@0.187.0` has 211 `export const` bindings. The
+first is `REVISION = "187"`.
+
+Template: `packages/math` tests that already compare one r187 constant. Do
+not hand-copy all 211 numbers from memory. Read them from
+`node_modules/three/src/constants.js` inside the test, or generate the table
+with a script the test re-runs.
+
+**#1406a** — `Part of #1406`. Numeric and string constants. New
+`docs/R187-CONSTANTS.md` with one row per `export const` in `constants.js`:
+r187 name, r187 value, fourJS name, fourJS value, or "no equivalent". New
+`packages/math/tests/r187-constants.test.ts` fails if a row is missing or the
+numbers differ. `REVISION` is the string `187`.
+
+**#1406b** — `Closes #1406` after #1406a is on `main`. Legacy helpers named by
+`node tools/docs/three-parity-inventory.mjs --json` that are not in
+`constants.js`. New `docs/R187-LEGACY-UTILS.md` and
+`packages/core/tests/r187-legacy-utils.test.ts`. Deprecated names are listed.
+The row says whether fourJS still accepts them. A missing export fails the
+test.
+
+**Challenger targets**
+
+- Changing `RepeatWrapping` in the table without changing the fourJS constant fails.
+- A constant that exists only on one side is a row, not a skip.
+- `REVISION` compared as the number 187 fails the string assert.
+- Adding a `three/tsl` backtick name to the table does not change `parity-score.json`.
+- The generator and the test disagree when a new r187 export appears. The test fails.
+
+### #1457 — Type-aware oxlint before a build (S)
+
+Ledger delta **0**. Dev-experience only. `Closes #1457`.
+
+On a clean checkout, `bun run lint` (`bunx oxlint --type-aware` in the root
+`package.json`) fails because workspace imports resolve to missing `.d.ts`
+output and type as `error`. CI runs `bun run build` first, so CI is green.
+
+Preferred fix: point the type-aware project at workspace sources (`paths` or
+a custom condition) so lint does not need `dist`. The fallback, only if paths
+cannot see the sources, is a `lint` script that runs the declaration build
+first and prints that it is doing so.
+
+Files: root `package.json`, `tsconfig.base.json`, and any package `exports`
+map you must add for the source condition. No fixture. No ledger files.
+
+Acceptance: from a tree with package `dist` removed, `bun run lint` exits 0.
+CI `lint` still exits 0 after the normal build. Do not lower an oxlint rule.
+
+Template: none. This is not a parity packet. Do not copy a shader fixture.
+
+**Challenger targets**
+
+- Delete `packages/physics-box2d/dist` and lint again. `no-unsafe-*` must not return.
+- A real type error in a package source still fails lint.
+- The script does not hide failures behind `|| true`.
+- `bun run lint` from a package directory is still the wrong place. The root script is the one that passes.
+- Documentation checks do not start depending on a full example build because of this change.
+
+### #1386 — Tangent morph streams (USD/USDZ) (S)
+
+Ledger delta **0**. `Closes #1386`.
 
 Owner comment: glTF import (`packages/assets/src/gltf.ts`) and GLB export
-(`packages/geometry/src/glb-export.ts`) already handle morph `TANGENT`. Remaining
-work is **USDZ/USD blend-shape tangent offsets**.
+(`packages/geometry/src/glb-export.ts`) already handle morph `TANGENT`. Do
+not reopen them. `packages/fourjs/src/usdz-blend-shapes.ts` throws
+`RangeError("USD blend shapes cannot encode tangent offsets.")`.
 
-**Files:** `packages/fourjs/src/usdz-blend-shapes.ts` (today throws
-“USD blend shapes cannot encode tangent offsets.”), USD import in
-`packages/assets` / `packages/fourjs`, round-trip test vs r187. If USD has no
-tangent blend-shape stream, document a non-goal in `TODO.md` and
-`docs/R187-PARITY-STATUS.md` instead of inventing a format. **Depends on:** none.
-**Split:** export vs import.
+Verified against `three@0.187.0`: `examples/jsm/exporters/USDZExporter.js`
+writes mesh `normals` and has no blend-shape tangent stream. A search of
+`examples/jsm/loaders/usd` finds no `blendShape`. Do not invent a USD
+attribute.
 
-**Steps**
+Files: `packages/fourjs/src/usdz-blend-shapes.ts` (keep the throw),
+`packages/fourjs/tests/usdz-blend-shapes.test.ts` (assert the throw for
+tangent offsets, and assert position offsets still export), `TODO.md`,
+`docs/R187-PARITY-STATUS.md`, `docs/R187-EXPORTERS.md`. State the non-goal
+and cite those two r187 paths.
 
-1. Read the owner comment on issue #1386. glTF import (`packages/assets/src/gltf.ts`) and GLB export (`packages/geometry/src/glb-export.ts`) already handle morph `TANGENT`. Do not reopen that work. The open file is `packages/fourjs/src/usdz-blend-shapes.ts`, which throws `RangeError("USD blend shapes cannot encode tangent offsets.")`.
-2. Read the USD blend-shape writer in r187 (search `node_modules/three/examples/jsm/exporters` and `addons` for blend shape / USDZ). If the pinned r187 writer has no tangent offset stream, do not invent one. Document the non-goal in `TODO.md` and `docs/R187-PARITY-STATUS.md` and add a test that the throw remains for tangent offsets while positions still round-trip.
-3. If r187 does write tangent offsets, encode the same deltas and compare every tangent frame after import on both sides. CPU expected value is the authored base tangent plus the morph delta times the weight.
-4. Traps: a passing position morph is not tangent credit. Do not change glTF tangent tests in this PR unless a shared helper forces it.
+Template: the existing blend-shape test next to `usdz-blend-shapes.ts`.
 
-### #1387 — Transparent shadow masks (L)
+**Challenger targets**
 
-**Files:** `packages/render/src/render-list.ts` (`castShadow`), shadow map
-shaders in `packages/render-webgl` and `packages/render-webgpu`,
-`packages/scene/src/light.ts` staging comments, new shadow-cutout fixture.
+- A position-only morph still exports.
+- A normal-only morph still exports if the writer already accepts normals. Do not start rejecting normals.
+- A tangent offset still throws the same `RangeError` message.
+- glTF tangent tests are unchanged.
+- The ledger does not gain a `three/tsl` name.
 
-**Approach:** Alpha-cutout / sprite casters write coverage into the shadow map.
-Compare vs r187: cutout caster vs opaque control. **Blocks:** #1388. **Split:**
-WebGL2 encoding then WebGPU if >800.
+### #1387 — Transparent shadow masks (two PRs from `main`)
 
-**Steps**
+Ledger delta **0**. No new `three/tsl` name. This blocks #1454.
 
-1. Copy a shadow fixture that already draws a caster and a receiver. Create a new `shadow-cutout-page` fixture and both specs. Files: `packages/render/src/render-list.ts` (`castShadow`), shadow map shaders in `packages/render-webgl` and `packages/render-webgpu`, comments in `packages/scene/src/light.ts`. This blocks #1388. Split WebGL2 encoding and WebGPU if the diff would pass 800 lines. The last PR closes the issue.
-2. r187 reference is a material with `alphaTest` (or a node equivalent) casting a shadow. Read `src/materials/Material.js` shadow side and the shadow chunk r187 selects when `alphaTest` is set. Compare a cutout caster against an opaque control of the same silhouette.
-3. CPU: a caster texel with alpha 0.1 and `alphaTest` 0.5 does not darken the receiver. A texel with alpha 0.9 does. The opaque control darkens the full silhouette.
-4. Traps: writing depth for every fragment, including transparent ones, fails the cutout case. Do not start #1388 in the same PR.
+r187 `src/renderers/webgl/WebGLShadowMap.js` copies `material.alphaTest` onto
+the depth material (about lines 447–495). `alphaToCoverage` is approximated
+with alphaTest 0.5. A fragment below the test does not write depth.
 
-### #1388 — Contact shadows (L)
+Template: an existing shadow fixture under `tests/browser/fixtures/` that
+draws a caster and a receiver. Copy it. Do not edit
+`shader-shadow-basic-page.mjs` or `shader-shadow-pcf-page.mjs`.
 
-**Depends on:** #1387 merged (same pass stack).
+**#1387a** — `Part of #1387`. WebGL2. New
+`tests/browser/fixtures/shadow-cutout-page.mjs`,
+`shadow-cutout-expected.mjs`, `tests/browser/shadow-cutout.spec.ts`. Edit
+`packages/render/src/render-list.ts` and
+`packages/render-webgl` shadow depth shaders. CPU: alpha 0.1 with alphaTest
+0.5 leaves the receiver lit. Alpha 0.9 darkens it. An opaque control darkens
+the full silhouette.
 
-**Files:** new pass next to SSAO/GTAO under `packages/render/src/`; backend
-wiring; new fixture; `docs/R187-POSTPROCESSING.md`. Pin the r187 example module
-name from `three@0.187.0`. **Split:** CPU/algorithm vs GPU backends.
+**#1387b** — `Closes #1387` after #1387a is on `main`. WebGPU. New
+`tests/browser/webgpu/shadow-cutout.spec.ts` using the same page. Edit
+`packages/render-webgpu` only, plus a merge of the shared list flag if #1387a
+already added it.
 
-**Steps**
+**Challenger targets**
 
-1. Start only after #1387 is on `main`. Add a pass next to the existing SSAO/GTAO passes under `packages/render/src/`. New fixture and both specs. Update `docs/R187-POSTPROCESSING.md`.
-2. The issue text says to use the pinned `three@0.187.0` contact-shadow module name. Searched `node_modules/three` 0.187.0, including `examples/jsm/postprocessing` (30 files). There is no `ContactShadow` export or filename. Do not invent `ContactShadowsNode`. The postprocessing files that do exist and are related are `SSAOPass.js` and `GTAOPass.js`. In the PR, quote the search and either (a) compare against the r187 example file you actually find on this install, or (b) stop and document the absence rather than shipping a lookalike under a made-up r187 name.
-3. If you implement the screen-space contact darkening described in the issue, the CPU value for a test scene is: a red box on a white ground darkens the ground only inside the contact radius and leaves a far texel white. Compare that pattern to whatever r187 module you cited.
-4. Traps: calling SSAO a contact-shadow credit is wrong. Do not close the issue with a renamed SSAO pass.
+- alphaTest 0 still writes the whole caster.
+- A transparent fragment that fails the test must not leave a depth hole in the wrong place (the receiver texel stays lit).
+- The opaque control is darker than the cutout hole at the same receiver texel.
+- Bias stays 0 in this packet. Nonzero bias is #1454.
+- WebGPU is not claimed done by the WebGL2 spec file.
 
-### #1389 — Inspector program counts and buffer/texture bytes (M)
+### #1402 — Field-complete Three texture JSON writer (two PRs from `main`)
 
-Owner comment: #1368 already merged; branch from current main. Scope unchanged.
+Ledger delta **0**. Depends on **#1383d merged**, because both edit
+`three-scene-writer.ts`.
 
-**Files:** `packages/diagnostics`;
-`tests/browser/fixtures/inspector-backend-memory-page.mjs`;
-`docs/guides/three-inspector.md`. **Not** driver residency, physical GPU, or
-automatic pass breakdowns (#1414). Compare reported counts with independently
-summed native resources. **Depends on:** none.
+r187 `Texture.toJSON(meta)` in `src/textures/Texture.js` writes `metadata`
+(version 4.7, type `"Texture"`, generator `"Texture.toJSON"`), `uuid`,
+`name`, `image` (source uuid), `mapping`, `channel`, `repeat`, `offset`,
+`center`, `rotation`, `wrap` as `[wrapS, wrapT]`, `format`, `internalFormat`,
+`type`, `normalized`, `colorSpace`, `minFilter`, `magFilter`, `anisotropy`,
+`flipY`, `generateMipmaps`, `mipmapsAutoUpdate`, `premultiplyAlpha`,
+`unpackAlignment`, and `userData` when non-empty. A root call is
+`meta === undefined || typeof meta === "string"`. On `caf56447f`,
+`three-scene-writer.ts` does not emit `mipmapsAutoUpdate` or `internalFormat`.
 
-**Steps**
+Template: `packages/fourjs/tests/three-scene-writing.test.mjs`.
 
-1. Copy the counting style of `tests/browser/fixtures/inspector-backend-memory-page.mjs`. Extend that fixture. This issue owns it in this sprint. Update `packages/diagnostics` and `docs/guides/three-inspector.md`.
-2. There is no single r187 function that returns "program count". Compare fourJS inspector numbers to a sum you compute by walking the same scene: one program per compiled material variant you created, buffer bytes equal to `byteLength` of each uploaded buffer, texture bytes equal to width × height × bytes per pixel × sample count, including an MSAA resolve when the target has one. Do the same walk against the r187 renderer info where r187 exposes `renderer.info.programs`, `renderer.info.memory.geometries`, and `renderer.info.memory.textures`.
-3. CPU: create 2 programs, 1 geometry of known byte length, and 1 4×4 RGBA8 texture (64 bytes, or 256 if you count RGBA8 incorrectly — assert the real byte size). The inspector reports those integers. Change one texture to 8×8 and assert the new total.
-4. Traps: driver residency, physical GPU totals, and automatic pass breakdowns belong to #1414. Do not report them as done. A test that only checks `expect.any(Number)` does not count.
+**#1402a** — `Part of #1402`. Sampler and format fields. New
+`packages/fourjs/tests/three-texture-json-sampler.test.mjs`. Edit
+`packages/fourjs/src/three-texture.ts` and the texture branch of
+`three-scene-writer.ts`. Deep-compare every field in the list except image
+bytes.
 
-### #1402 — Field-complete Three texture JSON writer (M)
+**#1402b** — `Closes #1402` after #1402a and #1383d are on `main`. Image
+source uuid and `userData`. New
+`packages/fourjs/tests/three-texture-json-image.test.mjs`. The embedded source
+uuid resolves to the same pixels in fourJS and r187. Document any field you
+still omit in `docs/R187-TEXTURES.md` in this PR. Do not omit one to make the
+test pass unless the doc names it and says why.
 
-**Depends on:** #1383 (shared writer).
+**Challenger targets**
 
-**Files:** `packages/fourjs/src/three-texture.ts`, `three-scene-writer.ts`,
-`docs/R187-TEXTURES.md`. Compare every `Texture.toJSON` field listed in the
-issue. Document intentional gaps. **Split:** image/source refs vs sampler fields.
+- `wrap` is a two-element array, not two separate keys.
+- A second `toJSON` with the same meta returns the cached texture object.
+- Empty `userData` is omitted. Non-empty `userData` round-trips.
+- `rotation` is radians.
+- `internalFormat: null` is present if r187 writes null. Do not drop the key.
 
-**Steps**
+### #1409 — Shader add-on per-uniform pixels (four PRs from `main`)
 
-1. Start after #1383 is on `main` (shared `three-scene-writer.ts`). Copy `packages/fourjs/tests/three-scene-writing.test.mjs`. Files: `packages/fourjs/src/three-texture.ts`, `three-scene-writer.ts`, `docs/R187-TEXTURES.md`.
-2. r187 `Texture.toJSON(meta)` in `src/textures/Texture.js` writes: `metadata` (`version` 4.7, `type` `"Texture"`, `generator` `"Texture.toJSON"`), `uuid`, `name`, `image` (source uuid), `mapping`, `channel`, `repeat`, `offset`, `center`, `rotation`, `wrap` as `[wrapS, wrapT]`, `format`, `internalFormat`, `type`, `normalized`, `colorSpace`, `minFilter`, `magFilter`, `anisotropy`, `flipY`, `generateMipmaps`, `mipmapsAutoUpdate`, `premultiplyAlpha`, `unpackAlignment`, and `userData` when non-empty. A root call uses `meta === undefined || typeof meta === "string"`.
-3. CPU: construct one texture, call fourJS's writer and r187 `toJSON`, and deep-compare those fields. Image bytes compare by the embedded source uuid resolving to the same pixels.
-4. Traps: skipping `internalFormat`, `normalized`, or `mipmapsAutoUpdate` fails the issue's field list. Document a field you intentionally omit in `docs/R187-TEXTURES.md` in the same PR. Do not drop sampler fields to make the test pass.
+Ledger delta **0**. `docs/R187-SHADER-ADDONS.md` says Native does not mean a
+per-uniform r187 pixel comparison. Fifty-two modules are in that table.
 
-### #1403 — Node-material customization (L — two PRs)
+Do not edit `tests/browser/fixtures/dot-film-page.ts`. Each PR creates its own
+page. The last PR updates the table so each module in its family points at
+the new comparison. `Closes #1409` only when every module in the table either
+has a per-uniform pixel note or an explicit "no uniforms" note.
 
-**1403a (flight 4c):** `PointsNodeMaterial` / `SpriteNodeMaterial` `positionNode`,
-`scaleNode`, `colorNode`, `opacityNode`.
-**1403b (flight 4d, after 1403a is on `main`):** `Line2NodeMaterial` overrides.
+Stale warning: `FilmShader.js` uniforms are `tDiffuse`, `time`, `intensity`,
+and `grayscale`. There is no `nIntensity`, `sIntensity`, or `sCount`. Read
+the shader file before writing the test.
 
-**Files:** `packages/materials` point/sprite materials in 1403a and line
-materials in 1403b; new fixtures (do not edit existing line2 pages, and do not
-edit the other child’s fixture). **Depends on:** flight 4b. Last PR closes.
+Template: `tests/browser/fixtures/hdr-output-page.ts` for a small effect
+readback, plus both Playwright projects.
 
-**Steps**
+**#1409a** — `Part of #1409`. Film family: `FilmShader`, `DotScreenShader`,
+`DigitalGlitch`, `AfterimageShader`. New
+`tests/browser/fixtures/addon-film-page.mjs` and
+`addon-film-expected.mjs`. Seed `time`. Do not call `Date.now()`.
 
-1. Two PRs. 1403a (points and sprites) lands before 1403b (wide lines). Do not edit the other child's fixture. Do not edit existing `line2` pages. Last PR says `Closes #1403`.
-2. r187 classes in `node_modules/three/src/materials/nodes/`. Each constructor is `constructor(parameters)`. `positionNode` and `scaleNode` are fields on `SpriteNodeMaterial` (and `PointsNodeMaterial` extends it). `colorNode` and `opacityNode` are fields on `NodeMaterial`. `Line2NodeMaterial` uses `colorNode` (its `lineColorNode` setter is deprecated and writes `colorNode`).
-   - `PointsNodeMaterial` and `SpriteNodeMaterial` for 1403a
-   - `Line2NodeMaterial` for 1403b
-     Assign each node override a constant or a simple function of `position`, draw, and read back.
-3. CPU: `positionNode = position + vec3(0.25, 0, 0)` moves the point by 0.25 on X. `scaleNode = 2` doubles the sprite size in pixels versus scale 1. `colorNode = vec3(0.2, 0.4, 0.6)` is that color. `opacityNode = 0.5` blends halfway with a known background. Compute the blend yourself.
-4. Traps: setting the material `color` property is not the same as `colorNode`. A test that only checks the default material does not credit the overrides.
+**#1409b** — `Part of #1409`. Blur family: `HorizontalBlurShader`,
+`VerticalBlurShader`, `HorizontalTiltShiftShader`, `VerticalTiltShiftShader`,
+`ConvolutionShader`. New `addon-blur-page.mjs`.
 
-### #1404 — Volume node materials, arbitrary sampling graphs (M)
+**#1409c** — `Part of #1409`. Color family: `BrightnessContrastShader`,
+`HueSaturationShader`, `ColorCorrectionShader`, `ColorifyShader`,
+`ExposureShader`. New `addon-color-page.mjs`.
 
-**Files:** volume material in `packages/materials`; fixture named from
-`docs/R187-MATERIALS.md` Volume row — **new page** if that fixture is shared.
-Compare custom `scatteringNode`, step count, boundaries vs r187 and an
-independent raymarch. **Depends on:** 4b.
+**#1409d** — `Closes #1409` after the other three are on `main`. Every
+remaining module whose Regression cell is still only `dot-film-page.ts` or
+another shared page that does not set that module's uniforms. One new page
+`addon-rest-page.mjs` if it stays under about 800 changed lines. If it would
+exceed that, split `addon-rest-a` and `addon-rest-b`, both from `main`, and
+only the second says `Closes #1409`.
 
-**Steps**
+CPU: evaluate the shader at two uniform values for one known input color.
+Both pixels differ. Both differ from the clear color.
 
-1. Read the Volume row in `docs/R187-MATERIALS.md`. The current fixture is `tests/browser/fixtures/scalar-volume-page.ts`. Create a new page `volume-sampling-graph-page.mjs` and both specs. Do not rewrite the scalar-volume page while another PR might be on it.
-2. r187 `class VolumeNodeMaterial` is in `src/materials/nodes/VolumeNodeMaterial.js`. `constructor(parameters)`. The file sets `this.steps = 25` and `this.scatteringNode = null`. Compare fourJS to that class, including a non-null `scatteringNode` and a step count other than the default.
-3. CPU: a ray through a box of constant density 0.5 with a known step count accumulates optical depth = density × step length × steps. The transmittance is `exp(-opticalDepth)`. Assert the center pixel against that number and against r187.
-4. Traps: the existing scalar-volume fixture does not credit arbitrary `scatteringNode` graphs. A single opaque cube is not a volume march.
+**Challenger targets**
 
-### #1405 — Decide GLSL / shader-chunk / dynamic-node-expression (M)
+- Default uniforms only, one pixel, fails the review.
+- Grain uses the seeded time. A second run with the same seed matches.
+- Horizontal blur does not also blur vertically on the horizontal-only row.
+- `grayscale: true` changes a saturated input and does not change a grey input.
+- A module not in this PR's list is not marked done in the table.
 
-**Files:** new short decision record (`docs/rfcs/` if it is an ADR, else
-`docs/R187-SHADER-COMPAT.md`); `docs/R187-MATERIALS.md`; `docs/COMPATIBILITY.md`;
-boundary tests that rejected GLSL/chunks/dynamic expressions throw named
-`FourError`s. fourJS typed graphs and closed IR (§96) make full GLSL
-compatibility a likely **non-goal**; say so explicitly. **Depends on:** none.
-Helpful before #1407.
+### #1454 — Shadow bias and normalBias as raw addends (M)
 
-**Steps**
+Ledger delta **0**. `Closes #1454`. Depends on **#1387b merged** so the two
+packets do not edit the shadow depth path at once. Branch from `main` after
+that merge. Do not stack on the #1387 branch.
 
-1. Read `docs/R187-MATERIALS.md` and `docs/COMPATIBILITY.md`. Add a short decision record. Use `docs/rfcs/` when it is an ADR; otherwise add `docs/R187-SHADER-COMPAT.md`. fourJS typed graphs are the supported surface. Full GLSL shader-chunk and dynamic-node-expression compatibility is a non-goal unless you find an owner decision that says otherwise. Say that in the record.
-2. There is no parity export to credit. Boundary tests in the package that parses materials must throw a `FourError` with a stable `code` when given a raw GLSL string, a `shader/chunk` include, or a dynamic node expression string. Assert `error.code` and `error` name.
-3. CPU: none. The tests are rejection tests.
-4. Traps: do not delete existing graph tests. Do not weaken §96. Do not add a `three/tsl` credit. This record is useful before #1407 but #1407 does not wait on it.
+r187 `ShadowNode.js` does `coordZ.add(bias)` (or `sub` when
+`reversedDepthBuffer`). `normalBias` is `normalWorld.mul(normalBias)`, a
+world-space offset, not a fraction of far−near. Point shadows use
+`getPointShadowDepthFn` in `PointShadowNode.js`, which adds `bias` in the
+depth function. fourJS scales bias by the clip range in
+`packages/render-webgl/src/gl-shadow-atlas.ts` (the issue cites line 61) and
+in the WebGPU point-shadow depth path. #1450 credited only bias 0.
 
-### #1406 — Constant-by-constant and legacy utility audit (M)
+Files: those shadow depth paths, a new
+`tests/browser/fixtures/shadow-bias-page.mjs`,
+`shadow-bias-expected.mjs`, `tests/browser/shadow-bias.spec.ts`,
+`tests/browser/webgpu/shadow-bias.spec.ts`, and a short migration note in
+`docs/guides/three-light-functions.md`. Do not edit the #1380 or #1387
+fixtures. Do not re-credit shadow-node names.
 
-**Files:** generated table (test-checked) of `src/constants.js` and legacy
-utils from `node tools/docs/three-parity-inventory.mjs --json`; value-equality
-tests in `packages/core` / `packages/math` / `packages/materials`;
-`docs/R187-PARITY-STATUS.md` core-directory row. **Depends on:** none. **Split:**
-constants vs deprecated utils.
+CPU: pick near, far, and a bias where `bias` and `bias / (far - near)` move
+the shadow edge to different receiver texels. Assert the texel that matches
+the raw addend. Include directional, spot, and point lights, and a non-zero
+`normalBias`.
 
-**Steps**
+**Challenger targets**
 
-1. Run `node tools/docs/three-parity-inventory.mjs --json` and list every export of `node_modules/three/src/constants.js` plus the legacy helpers the inventory names. Add a generated table checked by a package test. Value-equality tests live in `packages/core`, `packages/math`, or `packages/materials`, matching where fourJS already stores that constant.
-2. There is no single function signature. `src/constants.js` starts with `export const REVISION = "187"`. Compare each numeric export to the fourJS constant of the same meaning. Where fourJS uses a different name, the table must show both names and both numbers.
-3. CPU: equality of numbers. `REVISION` is the string `187`. Wrapping constants such as `RepeatWrapping` must match the integer r187 assigns, which you read from `constants.js`, not from memory.
-4. Traps: do not put these constants into `docs/parity-score.json`. That file is the `three/tsl` route only. A missing export in the table fails the test. Do not skip deprecated names; list them and say whether fourJS still accepts them.
+- The scaled interpretation and the raw interpretation disagree on the chosen texel. The test fails if fourJS still scales.
+- bias 0 still matches the old fixture's edge.
+- Reversed depth subtracts bias. It does not add it.
+- `normalBias` along the geometric normal moves the edge. A zero normal does not.
+- Existing scenes that passed a fractional bias need the migration note. Do not silently reinterpret without the note.
 
-### #1407 — `.four` binary package (§79, A-16) (L — three PRs)
+### #1388 — Contact shadows (S, documented absence)
 
-**1407a:** format spec + version row in `docs/COMPATIBILITY.md`
-(`tools/generate-compatibility.mjs`).
-**1407b:** writer.
-**1407c:** reader, truncated/corrupt rejection (§96), round-trips.
+Ledger delta **0**. `Closes #1388`. Depends on nothing. The old dependency on
+#1387 was for a new pass. There is nothing to implement.
 
-**Files:** `packages/fourjs/src/scene-serializers.ts`,
-`packages/fourjs/src/manifest-catalog.ts`, `packages/serialization`. **Depends
-on:** #1405 helpful, not required. Last PR closes.
+Searched `three@0.187.0` `examples/jsm/postprocessing` (30 files) and the
+package tree for a filename containing `contact`. There is no contact-shadow
+module and no `ContactShadows` export. Do not invent `ContactShadowsNode`.
+Do not rename SSAO.
 
-**Steps**
+Acceptance: `docs/R187-POSTPROCESSING.md` gains a row that quotes this search
+and says contact shadows are not in r187 0.187.0. A package test reads the
+installed `examples/jsm/postprocessing` directory and fails if a future bump
+adds a file matching `/contact/i` without a comparison. `TODO.md` drops the
+open contact-shadow claim.
 
-1. Three PRs on `packages/serialization`, `packages/fourjs/src/scene-serializers.ts`, and `manifest-catalog.ts`. 1407a is the format spec and a version row in `docs/COMPATIBILITY.md` via `tools/generate-compatibility.mjs`. 1407b is the writer. 1407c is the reader, truncated and corrupt rejection (§96), and round trips. The last PR closes #1407. #1405 helps but is not required.
-2. There is no r187 export. The spec is fourJS §79. Read `docs/SPECIFICATION.md` section 79 and Appendix A-16 before writing bytes. Version the format independently of package semver.
-3. CPU: write a scene with one node, one transform, and one mesh. Read it back. Positions match exactly. A file truncated in the middle throws `FourError` and does not return a partial scene. A length prefix larger than the remaining bytes throws. The same bytes round-trip twice to the same bytes.
-4. Traps: do not execute code from the file. Do not add a JSON field and call it the binary format. Update the compatibility generator so `bun run check-compat` stays green.
+Template: `docs/R187-POSTPROCESSING.md`. No new GPU fixture.
 
-### #1408 — Additional loader/exporter fixtures (L — n PRs)
+**Challenger targets**
 
-Distinct from #1383 and #1386. Each PR moves **one** least-covered family in
-`docs/guides/three-loader-modules.md` / `docs/R187-EXPORTERS.md` from scoped to
-compared (material extension, animation clip, external resource, or
-write-then-read). **Depends on:** #1383 merged (shared `docs/guides/three-loader-modules.md` and
-`three-scene-writer.ts`). Last remaining family PR
-closes the issue, or leave the issue open until the TODO bullet is honestly
-done — do not close after a single family if the bullet still lists work.
+- The test fails if someone deletes the postprocessing directory check.
+- SSAO's page is not linked as the contact-shadow comparison.
+- The issue is not closed by a new pass with a made-up r187 name.
+- WebGL and WebGPU are not claimed.
+- The ledger is unchanged.
 
-**Steps**
+### #1403 — Node-material customization (two PRs from `main`)
 
-1. Start after #1383 is on `main`. Each PR moves one family in `docs/guides/three-loader-modules.md` or `docs/R187-EXPORTERS.md` from scoped to compared. Do not close #1408 after a single family if the TODO bullet still lists other families.
-2. Pick the least-covered family still marked partial. Read the r187 loader or exporter class in `node_modules/three/examples/jsm/loaders` or `exporters` and compare the fields that class actually writes. One of: material extension, animation clip, external resource, or write-then-read.
-3. CPU: for an animation clip, compare duration, track count, and interpolated values at t = 0 and t = duration / 2. For an external resource, compare the decoded byte length and the first and last pixels.
-4. Traps: a loader that returns a non-null object is not a comparison. Do not edit `usdz-blend-shapes.ts` (that is #1386) or the texture JSON writer beyond what #1402 owns.
+Ledger delta **0** unless you discover a `three/tsl` name that is still
+absent. The class names `PointsNodeMaterial`, `SpriteNodeMaterial`, and
+`Line2NodeMaterial` are not in the 819 `three/tsl` keys. Do not add them to
+`parity-score.json`.
 
-### #1409 — Shader add-on per-uniform pixel comparisons (L — n PRs)
+r187 constructors take `(parameters)`. `positionNode` and `scaleNode` are
+fields on `SpriteNodeMaterial`. `PointsNodeMaterial` extends it. `colorNode`
+and `opacityNode` are fields on `NodeMaterial`. `Line2NodeMaterial` uses
+`colorNode`. Its `lineColorNode` setter is deprecated and writes `colorNode`.
 
-`docs/R187-SHADER-ADDONS.md`: Native ≠ per-uniform r187 pixels. Batch by
-module family (film, blur, color, etc.). New fixtures; do not expand
-`dot-film-page.ts` while another add-on PR is open. **Depends on:** none.
+Template: a small node-material browser page already on `main`. New fixtures
+only.
 
-**Steps**
+**#1403a** — `Part of #1403`. Points and sprites. New
+`tests/browser/fixtures/node-points-sprite-page.mjs`, both specs, and
+`node-points-sprite-expected.mjs`. Edit point and sprite materials under
+`packages/materials`. Do not edit line materials.
 
-1. Read `docs/R187-SHADER-ADDONS.md`. Each PR covers one module family (film, blur, color, and so on). Create a new fixture per family. Do not edit `dot-film-page.ts` while another add-on PR is open. The last family PR closes the issue only when the ledger no longer lists that family as missing per-uniform pixels.
-2. For each uniform in the r187 shader file under `examples/jsm/shaders/` or the add-on module the ledger names, set two different values and read a pixel. Example shape: `FilmShader` uniforms `nIntensity`, `sIntensity`, `sCount`, `grayscale` — read the actual uniform names from the file before writing the test.
-3. CPU: evaluate the shader's formula at those two uniform values for one known input color. Film grain that depends on time must use a seeded time you pass in, not `Date.now()`.
-4. Traps: one screenshot of the default uniforms does not cover the family. Do not credit a module whose test only checks that the page loaded.
+CPU: `positionNode = position + vec3(0.25, 0, 0)` moves the point by 0.25 on
+X. `scaleNode = 2` doubles the sprite against scale 1. `colorNode = vec3(0.2, 0.4, 0.6)`
+is that color. `opacityNode = 0.5` blends halfway with a known background.
 
-### #1410 — Multi-channel SDF text and font rasterization (L — two PRs)
+**#1403b** — `Closes #1403` after #1403a is on `main`. Wide lines. New
+`tests/browser/fixtures/node-wide-line-page.mjs`. Do not edit the #1403a
+fixture or existing `line2` pages. `colorNode` on a wide line changes the
+line and the material `color` property alone does not.
 
-#1372 shipped `createSdfGlyphAtlas` in `packages/text/src/sdf-atlas.ts` and
-`packages/fourjs/src/sdf-text-material.ts` with
+**Challenger targets**
+
+- Setting `material.color` without `colorNode` fails the color row.
+- `scaleNode` 1 matches the unscaled sprite. `scaleNode` 2 does not.
+- `opacityNode` 0.5 is not "some transparency". Compare the blended channel.
+- `lineColorNode` writes through to `colorNode` and is not a second output.
+- A default material with no overrides is not the test.
+
+### #1404 — Volume node materials (M)
+
+Ledger delta **0**. `VolumeNodeMaterial` is not one of the 12 uncredited
+`three/tsl` names. Do not add it to the score.
+
+r187 `src/materials/nodes/VolumeNodeMaterial.js`: `constructor(parameters)`,
+`this.steps = 25`, `this.scatteringNode = null`.
+
+Template: read `tests/browser/fixtures/scalar-volume-page.ts` and copy the
+camera setup into a new page. Do not edit the scalar-volume page.
+
+Files: `tests/browser/fixtures/volume-sampling-graph-page.mjs`,
+`volume-sampling-graph-expected.mjs`, both specs, the volume material in
+`packages/materials`, `docs/R187-MATERIALS.md` Volume row. `Closes #1404`.
+
+CPU: a ray through a constant density 0.5 box accumulates
+optical depth = density × step length × steps. Transmittance is
+`exp(-opticalDepth)`. Use a step count other than 25. The center pixel matches
+that number and r187. A non-null `scatteringNode` changes the pixel.
+
+**Challenger targets**
+
+- steps 25 is not the only row.
+- An opaque cube is not a volume march.
+- `scatteringNode` null and non-null differ.
+- The existing scalar-volume fixture is unchanged.
+- Density 0 leaves the background.
+
+### #1408 — Additional loader and exporter fixtures (four PRs from `main`)
+
+Ledger delta **0**. Depends on **#1383d merged** so the loader guide and
+`three-scene-writer.ts` are not edited twice. Distinct from #1386.
+
+Each PR moves one family from "still open" to "compared" in
+`docs/guides/three-loader-modules.md` or `docs/R187-EXPORTERS.md`. Do not
+close #1408 while the `TODO.md` bullet "Extend file-format and JSON fixtures"
+still lists work.
+
+Template: the comparison test already cited by the row you pick.
+
+**#1408a** — `Part of #1408`. One material extension the guide does not yet
+compare field by field. New test under `packages/fourjs/tests/`.
+
+**#1408b** — `Part of #1408`. One animation clip. Compare duration, track
+count, and interpolated values at t = 0 and t = duration / 2.
+
+**#1408c** — `Part of #1408`. One external image resource. Compare decoded
+byte length and the first and last pixels.
+
+**#1408d** — `Closes #1408` after the other three are on `main` and the TODO
+bullet no longer lists open families. If families remain, this PR does not
+say `Closes`. It says `Part of #1408` and names what is left.
+
+**Challenger targets**
+
+- A non-null loader result is not a comparison.
+- t = 0 and t = duration / 2 differ for a non-constant track.
+- The first and last pixels are not the same assert copied twice.
+- `usdz-blend-shapes.ts` is not edited.
+- The texture JSON field list stays in #1402.
+
+### #1407 — `.four` binary package (three PRs from `main`)
+
+Ledger delta **0**. #1405 is not a dependency. There is no r187 export.
+Read `docs/SPECIFICATION.md` §79 and Appendix A-16 before writing bytes.
+Version the format independently of package semver.
+
+Template: `packages/fourjs/src/scene-serializers.ts` JSON round trip.
+
+**#1407a** — `Part of #1407`. Spec text and a version row produced by
+`tools/generate-compatibility.mjs` into `docs/COMPATIBILITY.md`. No writer yet.
+`bun run check-compat` stays green.
+
+**#1407b** — `Part of #1407` after #1407a is on `main`. Writer in
+`packages/serialization`. A package test writes one node, one transform, and
+one mesh to bytes and checks the header version and the recorded positions.
+It does not need the reader.
+
+**#1407c** — `Closes #1407` after #1407b is on `main`. Reader, truncated and
+corrupt rejection (§96), and a double round trip to the same bytes. A file
+truncated in the middle throws `FourError` and does not return a partial
+scene. A length prefix larger than the remaining bytes throws.
+
+**Challenger targets**
+
+- The same scene written twice is byte-identical.
+- A JSON field is not accepted as the binary format.
+- Truncation does not yield a one-node scene.
+- The reader does not execute bytes from the file.
+- `check-compat` fails if the version row is hand-edited out of sync with the generator.
+
+### #1410 — Multi-channel SDF text (two PRs from `main`)
+
+Ledger delta **0**. No r187 text SDF export.
+
+#1372 already added `packages/text/src/sdf-atlas.ts`,
+`packages/fourjs/src/sdf-text-material.ts`, and
 `tests/browser/fixtures/sdf-text-page.mjs`.
 
-**1410a:** MSDF atlas + median-of-three shader next to those files;
-extend `sdf-text-check.ts` / new MSDF spec; sharp corners.
-**1410b:** bounded TrueType/CFF → distance field from
-`packages/text/src/opentype.ts` so callers need not supply a field.
+Template: `sdf-text-page.mjs` and `sdf-text-check.ts`. Copy. Do not replace
+the single-channel test.
 
-**Docs:** `packages/text/README.md`, `docs/AUDIT-120.md`. Last PR closes.
+**#1410a** — `Part of #1410`. MSDF atlas and a median-of-three shader. New
+`tests/browser/fixtures/msdf-text-page.mjs` and both specs. CPU: channels
+0.2, 0.8, and 0.5 have median 0.5. A right-angle corner in a known glyph stays
+a corner in the coverage.
 
-**Steps**
+**#1410b** — `Closes #1410` after #1410a is on `main`. Bounded TrueType/CFF
+decode in `packages/text/src/opentype.ts` so the caller does not pass a
+distance field. Update `packages/text/README.md` and `docs/AUDIT-120.md` only
+in this PR.
 
-1. Two PRs on the files #1372 already added: `packages/text/src/sdf-atlas.ts` and `packages/fourjs/src/sdf-text-material.ts`, with `tests/browser/fixtures/sdf-text-page.mjs`. 1410a is an MSDF atlas and a median-of-three shader. 1410b is a bounded TrueType/CFF decode in `packages/text/src/opentype.ts` so the caller does not have to supply a distance field. Update `packages/text/README.md`. Update `docs/AUDIT-120.md` only in the last PR, which says `Closes #1410`.
-2. There is no r187 text SDF export to credit. The comparison is the atlas and the shader against a CPU median of three distance channels.
-3. CPU: for a texel whose three channel distances are 0.2, 0.8, and 0.5, the median is 0.5. A sharp corner (a right angle in the glyph outline) stays a corner in the rendered coverage, which you check with a small browser paint of a known glyph.
-4. Traps: a single-channel SDF test does not credit MSDF. Do not start #1411 until #1410 is on `main`.
+**Challenger targets**
 
-### #1411 — Text layout: bidi, fallback, spans, path (L — four PRs)
+- A single-channel SDF fixture does not satisfy the median assert.
+- Median is not the mean. 0.2, 0.8, 0.5 must not become 0.5 only by averaging a different triple.
+- The CFF path rejects a file over the stated size limit.
+- #1411 is not started in this PR.
+- WebGL2 and WebGPU both read the median texel.
 
-**Depends on:** #1410 merged (flight 4e). Do not run beside #1410.
+### #1428 — RenderOutputNode black at pixel ratio 2, then credit `renderOutput` (S)
+
+Ledger delta **+1** (`renderOutput`) after a non-black DPR-2 row.
+`Closes #1428`. `RenderOutputNode` the class is already in the score. Do not
+add it again. Do not credit `renderOutput` while the DPR-2 result is the
+clear color.
+
+Template: the existing `RenderOutputNode` rows. New page
+`tests/browser/fixtures/shader-render-output-dpr-page.mjs`,
+`shader-render-output-dpr-expected.mjs`, `shader-render-output-dpr-check.ts`,
+and both Playwright specs. Do not edit `screen-coordinate-page.ts` or
+remainder-a files.
+
+The page sets pixel ratio 2 on both renderers before the first render, draws
+a known color through `renderOutput(color, toneMapping, outputColorSpace)`
+and through `new RenderOutputNode(...)`, and matches fourJS, r187, and the
+CPU tone curve. Pixel ratio 1 is a second row and must also match.
+`renderOutput` argument order is color, then tone mapping, then output color
+space (r187 `RenderOutputNode.js`).
+
+**Challenger targets**
+
+- Pixel ratio 2 is not skipped.
+- A black clear with a black result fails; the tone-mapped color must differ from the clear on both engines.
+- Argument order stays color, tone mapping, output color space. Reversed arguments must not match.
+- The DPR is set before the first r187 WebGPU render.
+- remainder-a's files are not edited.
+- `RenderOutputNode` is not duplicated in `parity-score.json`.
+
+### #1411 — Text layout (four PRs from `main`)
+
+Ledger delta **0**. Depends on **#1410b merged**. Do not edit `sdf-atlas.ts`
+unless a compile break forces a one-line import.
 
 Files: `packages/text/src/text-layout.ts`, `shaping.ts`,
-`packages/text/src/harfbuzz/`, `packages/text/tests/`. One PR each:
-mixed-direction paragraphs; ordered font
-fallback; rich spans; text on a path. Arabic/Latin fixtures. Update
-`docs/AUDIT-120.md` only when all four land; last PR closes.
+`packages/text/src/harfbuzz/`, `packages/text/tests/`. There is no r187
+export. The reference is the Unicode bidirectional algorithm and the font
+files committed with the tests. Land in this order, each from `main` after
+the previous merge, because they share `text-layout.ts`.
 
-**Steps**
+**#1411a** — `Part of #1411`. Mixed-direction paragraphs. Arabic then Latin
+reorders to the visual order the algorithm specifies.
 
-1. Start only after #1410 is on `main`. Four PRs, one each: mixed-direction paragraphs; ordered font fallback; rich spans; text on a path. Files: `packages/text/src/text-layout.ts`, `shaping.ts`, `packages/text/src/harfbuzz/`, and `packages/text/tests/`. Arabic and Latin fixtures. Update `docs/AUDIT-120.md` only when all four have landed. The last PR closes #1411.
-2. There is no r187 export. The reference is the Unicode bidirectional algorithm for the paragraph tests and the font files you commit under the test fixtures. Read `text-layout.ts` before adding a second layout entry point.
-3. CPU: an Arabic word followed by a Latin word reorders into the visual order the bidi algorithm specifies. Fallback uses the second font only for code points missing from the first. A span with a different size changes only that span's advances. Text on a path places each glyph's origin at the path distance equal to the accumulated advance.
-4. Traps: shaping only Latin does not close the issue. Do not edit `sdf-atlas.ts` in these PRs unless a compile break forces a one-line import.
+**#1411b** — `Part of #1411`. Ordered font fallback. The second font is used
+only for code points missing from the first.
 
-### #1412 — Named layers → collision + post-processing (M)
+**#1411c** — `Part of #1411`. Rich spans. A span with a different size changes
+only that span's advances.
 
-**Files:** `packages/scene/src/layers.ts`, `packages/physics/src/collider.ts`,
-`packages/physics-rapier` 16-bit packing (`conversions2d.ts`), post-process
-inclusion in `packages/render`. Tests like `tests/integration/scene-layers.test.ts`.
-Document and test Rapier layers above 15. **Depends on:** none. **Split:**
-physics vs post-process.
+**#1411d** — `Closes #1411`. Text on a path. Each glyph origin sits at the
+path distance equal to the accumulated advance. Update `docs/AUDIT-120.md`
+only here.
 
-**Steps**
+**Challenger targets**
 
-1. Files: `packages/scene/src/layers.ts`, `packages/physics/src/collider.ts`, `packages/physics-rapier` 16-bit packing (`conversions2d.ts`), and post-process inclusion in `packages/render`. Add tests beside `tests/integration/scene-layers.test.ts`. Split physics and post-process if needed. The last PR closes the issue.
-2. There is no r187 TSL name. The scene layer mask is fourJS's named layers. Rapier group bits are what the collider writes. Read `conversions2d.ts` for the current packing before widening it.
-3. CPU: a layer named in the scene maps to a stable bit. Two bodies on different bits do not collide. Two bodies on the same bit do. A bit above 15 is preserved in the 16-bit mask and documented. A post-process pass included for layer A does not run on an object that is only on layer B.
-4. Traps: silently truncating to 15 bits fails the issue. A test that only checks the layer name string does not prove collision filtering.
+- Latin-only shaping does not close the issue.
+- Fallback does not replace a code point the first font has.
+- A span size change does not move the previous span.
+- Path distance is the advance sum, not the glyph index.
+- The bidi test includes a neutral character between the two runs.
 
-### #1413 — 2D paths: offset, crossings, AA fringe, segment rebuild (L — four PRs)
+### #1412 — Named layers (two PRs from `main`)
 
-Staged in `packages/geometry/src/path.ts` (offset path) and
-`packages/geometry/src/tessellation.ts` (AA fringe, incremental rebuild,
-self-intersections).
+Ledger delta **0**. No `three/tsl` name.
 
-**1413a:** `Path` offset returning a path (joins/caps via §58).
-**1413b:** general crossing / touching contours + fill rules.
-**1413c:** antialias fringe geometry + ShapeMaterial coverage.
-**1413d:** segment-local mesh rebuilds.
+**#1412a** — `Part of #1412`. Files: `packages/scene/src/layers.ts`,
+`packages/physics/src/collider.ts`, `packages/physics-rapier` packing in
+`conversions2d.ts`, tests beside `tests/integration/scene-layers.test.ts`.
+A named layer maps to a stable bit. Different bits do not collide. The same
+bit does. A bit above 15 survives in the 16-bit mask and is documented.
+Read `conversions2d.ts` before widening it.
 
-Each PR: package tests + a browser paint test (`tests/browser/shape-paint.spec.ts`
-pattern, **new spec** rather than editing the shared one concurrently). Last PR
-updates `docs/AUDIT-120.md` and closes.
+**#1412b** — `Closes #1412` after #1412a is on `main`. Post-process inclusion
+in `packages/render`. A pass included for layer A does not run on an object
+that is only on layer B.
 
-**Steps**
+**Challenger targets**
 
-1. Four PRs. Files: `packages/geometry/src/path.ts` and `tessellation.ts`. 1413a: `Path` offset returns a path, with joins and caps from §58. 1413b: crossing and touching contours and both fill rules. 1413c: antialias fringe plus `ShapeMaterial` coverage. 1413d: rebuild one segment without rebuilding the whole mesh. Each PR adds package tests and a new browser spec patterned on `tests/browser/shape-paint.spec.ts`. Do not edit the shared shape-paint spec while another geometry PR is open. The last PR updates `docs/AUDIT-120.md` and closes #1413.
-2. There is no r187 export required. The reference is the path math in §51 and §52 of `docs/SPECIFICATION.md`. Where you compare to three.js `ShapeUtils` or `Shape`, read that class in `node_modules/three/src/extras/` and cite the method you called.
-3. CPU: offset of a unit square by 0.5 is a square of side 2 centered on the same center, for miter joins. A self-crossing bowtie fills differently under nonzero and even-odd. Fringe coverage on a horizontal edge is 0.5 at the exact boundary pixel. Rebuilding segment 2 does not change the vertices of segment 0.
-4. Traps: returning a tessellated mesh from the offset API fails 1413a, which asks for a path. Do not close the issue from 1413a.
+- Truncating to 15 bits fails.
+- A test that only checks the layer name string does not prove filtering.
+- Bit 0 and bit 16 are different.
+- Two bodies on the same bit collide once, not zero times.
+- The post-process test uses a layer the physics test did not hard-code as "always included".
+
+### #1413 — 2D paths (four PRs from `main`)
+
+Ledger delta **0**. No r187 export is required. The reference is §51 and §52
+of `docs/SPECIFICATION.md`. Where you also call three.js `Shape` or
+`ShapeUtils`, cite the method from `src/extras/`.
+
+They share `packages/geometry/src/path.ts` and `tessellation.ts`. Land in
+order, each branched from `main` after the previous merge. Each PR adds
+package tests and a new browser spec. Do not edit `tests/browser/shape-paint.spec.ts`
+while another geometry PR is open.
+
+**#1413a** — `Part of #1413`. `Path` offset returns a path. Joins and caps
+follow §58. Offset of a unit square by 0.5 with miter joins is a square of
+side 2 on the same center. Returning a mesh fails this packet.
+
+**#1413b** — `Part of #1413`. Crossing and touching contours. Nonzero and
+even-odd fill a bowtie differently.
+
+**#1413c** — `Part of #1413`. Antialias fringe and `ShapeMaterial` coverage.
+A horizontal edge is 0.5 at the exact boundary pixel.
+
+**#1413d** — `Closes #1413`. Rebuilding segment 2 does not change segment 0's
+vertices. Update `docs/AUDIT-120.md` only here.
+
+**Challenger targets**
+
+- A bevel join is not asserted with the miter expected path.
+- even-odd and nonzero produce different coverage on the bowtie.
+- The boundary pixel is 0.5, not 0 or 1.
+- Segment 0's vertex buffer is unchanged after a segment 2 edit.
+- #1413a does not say `Closes`.
 
 ### #1414 / #1415 — not this sprint
 
