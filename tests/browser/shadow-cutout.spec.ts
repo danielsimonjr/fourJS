@@ -1,10 +1,36 @@
 import { expect, test } from "@playwright/test";
 import { loadProbe } from "./fixtures/cube-background-check.js";
 
+/**
+ * The rows the fixture renders, restated here rather than imported: the
+ * fixture and its oracle are `.mjs` modules that `tests`' `tsconfig` does not
+ * typecheck, and a spec that imported them could not compile. Restating the
+ * ordered list is also what makes a fixture that silently drops a row fail —
+ * the builder's four-row version would have gone on passing with `cutoff-*`
+ * rows absent.
+ */
+const SHADOW_CUTOUT_LABELS = [
+  "cutout-below",
+  "cutout-above",
+  "opaque-control",
+  "no-test",
+  "cutoff-below",
+  "cutoff-above",
+  "cutoff-equal",
+  "atoc-overrides-cutoff",
+  "opacity-half",
+  "base-alpha",
+  "atoc-no-map",
+  "atoc-no-map-opaque",
+] as const;
+
 interface ShadowCutoutRow {
   label: string;
-  alpha: number;
+  alpha: number | null;
   alphaToCoverage: boolean;
+  cutoff?: number | null;
+  opacity?: number;
+  baseAlpha?: number;
   actual: number[];
   reference: number[];
   expected: number[];
@@ -32,7 +58,7 @@ export function registerShadowCutoutTest(): void {
         }
       ).shadowCutoutProbe(),
     );
-    expect(rows).toHaveLength(4);
+    expect(rows.map((row) => row.label)).toEqual([...SHADOW_CUTOUT_LABELS]);
     for (const row of rows) {
       for (const side of [row.actual, row.reference]) {
         for (let i = 0; i < 8; i++)
@@ -48,31 +74,65 @@ export function registerShadowCutoutTest(): void {
         ).toBeLessThanOrEqual(2);
     }
     const byLabel = new Map(rows.map((row) => [row.label, row]));
-    const below = byLabel.get("cutout-below");
-    const above = byLabel.get("cutout-above");
-    const opaque = byLabel.get("opaque-control");
-    const noTest = byLabel.get("no-test");
-    expect(below).toBeDefined();
-    expect(above).toBeDefined();
-    expect(opaque).toBeDefined();
-    expect(noTest).toBeDefined();
+    const row = (label: string) => {
+      const found = byLabel.get(label);
+      if (!found) throw new Error(`missing row ${label}`);
+      return found;
+    };
     // Every row's lit column stays exactly the clear color on both engines —
-    // a mask that darkens the wrong texel fails here — and the shadowed rows
-    // darken by exactly the receiver's own opacity, not halfway.
-    for (const row of [below, above, opaque, noTest]) {
-      expect(row!.actual[4], `${row!.label} outside stays lit`).toBe(
-        row!.expected[4],
+    // a mask that darkens the wrong texel fails here.
+    for (const label of SHADOW_CUTOUT_LABELS) {
+      const found = row(label);
+      expect(found.actual[4], `${found.label} outside stays lit`).toBe(
+        found.expected[4],
       );
-      expect(row!.reference[4], `${row!.label} r187 outside stays lit`).toBe(
-        row!.expected[4],
+      expect(found.reference[4], `${found.label} r187 outside stays lit`).toBe(
+        found.expected[4],
       );
     }
-    expect(below!.actual[0]).toBe(below!.expected[0]);
-    expect(above!.actual[0]).toBeLessThan(below!.actual[0]);
-    expect(opaque!.actual[0]).toBeLessThan(below!.actual[0]);
-    expect(noTest!.actual[0]).toBeLessThan(below!.actual[0]);
-    for (const row of [above, opaque, noTest])
-      expect(row!.actual[0]).toBe(row!.expected[0]);
+    // A row whose expected value is the lit clear colour must read back as the
+    // clear colour, and a shadowed row must be darker. Without this pair the
+    // per-row `expected` comparison could pass on a fixture that never
+    // darkens anything.
+    for (const label of SHADOW_CUTOUT_LABELS) {
+      const found = row(label);
+      const shadows = found.expected[0] !== Math.round(0.25 * 255);
+      if (shadows) {
+        expect(found.actual[0], `${found.label} darkens`).toBeLessThan(
+          Math.round(0.25 * 255),
+        );
+        expect(found.actual[0], `${found.label} matches expected`).toBe(
+          found.expected[0],
+        );
+      } else {
+        expect(found.actual[0], `${found.label} stays lit`).toBe(
+          found.expected[0],
+        );
+      }
+    }
+    // The packet's headline pair: a hole and an opaque control at the same
+    // receiver texel must differ.
+    expect(row("cutout-below").actual[0]).toBeGreaterThan(
+      row("opaque-control").actual[0],
+    );
+    // The two halves of r187's rule must both be exercised, and the
+    // `alphaCutoff` half must actually cut: a plain `alphaTest` above the
+    // map's alpha is lit, one below is shadowed.
+    expect(row("cutoff-below").actual[0]).toBeGreaterThan(
+      row("cutoff-above").actual[0],
+    );
+    // `alphaToCoverage` overrides an explicit cutoff rather than blending.
+    expect(row("atoc-overrides-cutoff").actual[0]).toBe(
+      row("cutout-above").actual[0],
+    );
+    // r187's depth material never reads the caster's own surface alpha, so a
+    // semi-transparent caster with a surviving map still writes its shadow.
+    for (const label of ["opacity-half", "base-alpha"]) {
+      expect(
+        row(label).actual[0],
+        `${label} shadows like an opaque caster`,
+      ).toBe(row("opaque-control").actual[0]);
+    }
   });
 }
 

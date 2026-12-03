@@ -1562,3 +1562,114 @@ describe("§69 shadow-mask snapshot (#1387a)", () => {
     expect(reused.shadowCutout).toBeNull();
   });
 });
+
+// ---------------------------------------------------------------------------
+// Challenger (#1387a, r187 TSL parity relay). The builder's suite pins the
+// snapshot's shape; these pin the two things the shape alone cannot: what the
+// snapshot must NOT say about a caster the depth shader cannot reproduce, and
+// the derived `factor` branch the builder's cases never reach.
+// ---------------------------------------------------------------------------
+
+describe("§69 shadow-mask snapshot — challenger", () => {
+  const cutouts = (scene: Scene) =>
+    buildRenderList(scene, []).map((item) => item.shadowCutout);
+
+  it("reads a missing opacity as 1 rather than snapshotting NaN", () => {
+    // `render-list.ts`'s `shadowCutoutOf` documents that a structurally typed
+    // double can report `undefined` for `opacity`, and the caster loop's
+    // `opacityOf` reads that as 1. A snapshot that propagates a non-finite
+    // value makes every later `factor < cutoff` comparison false, so a caster
+    // the test should cut away writes its whole silhouette instead.
+    const scene = new Scene();
+    class OpacitylessMaterial extends StandardMaterial {
+      // The double's `opacity` reads as `undefined` — no getter, no value.
+      override get opacity(): number {
+        return undefined as unknown as number;
+      }
+      override set opacity(_value: number) {
+        // A structurally typed double that simply has no such field.
+      }
+    }
+    scene.add(
+      new Renderable(
+        boxGeometry(),
+        new OpacitylessMaterial({
+          baseColor: [1, 1, 1, 0.5],
+          alphaCutoff: 0.5,
+        }),
+      ),
+    );
+
+    const [cutout] = cutouts(scene);
+    expect(cutout).toEqual({ factor: 0.5, cutoff: 0.5 });
+    // The number that would break every `factor < cutoff` test downstream.
+    expect(Number.isFinite(cutout!.factor)).toBe(true);
+  });
+
+  it("composes factor from base alpha × opacity, not from either alone", () => {
+    // The product is the point; the builder's `0.8 × 0.5 = 0.4` case is the
+    // one where the two factors differ, so pin the other direction too: a
+    // factor that dropped the base alpha would read 0.5 here, and one that
+    // dropped `opacity` would read 0.25.
+    const scene = new Scene();
+    scene.add(
+      new Renderable(
+        boxGeometry(),
+        new StandardMaterial({ baseColor: [1, 1, 1, 0.25], alphaCutoff: 0.1 }),
+      ),
+    );
+    const material = new StandardMaterial({ alphaCutoff: 0.1 });
+    material.opacity = 0.5;
+    scene.add(new Renderable(boxGeometry(), material));
+
+    expect(cutouts(scene).map((c) => c!.factor)).toEqual([0.25, 0.5]);
+  });
+
+  it("keeps `alphaToCoverage` on a non-standard family from inventing a pair", () => {
+    // `alphaToCoverage` lives on `Material`, so a `LitMaterial` can carry it.
+    // The caster loop only binds a mask for `standard`, and the snapshot must
+    // agree — a `lit` caster with `alphaToCoverage` still casts its whole
+    // silhouette, and a snapshot here would claim it does not.
+    const scene = new Scene();
+    scene.add(
+      new Renderable(boxGeometry(), new LitMaterial({ alphaToCoverage: true })),
+    );
+    expect(cutouts(scene)).toEqual([null]);
+  });
+
+  it("does not carry a pair onto the §67 mask draw of a clipped caster", () => {
+    // A mask draw is geometry, not content (R-23): the caster pass sets
+    // `castShadow: false` on it, so a snapshot there would be a claim nothing
+    // consumes — and the stale-pair hazard the field documents.
+    const scene = new Scene();
+    const material = new StandardMaterial({ alphaCutoff: 0.5 });
+    const node = new Renderable(boxGeometry(), material);
+    node.clip = true;
+    scene.add(node);
+
+    const items = buildRenderList(scene, []);
+    const mask = items.filter((item) => item.clip?.maskPass === true);
+    expect(mask.length).toBeGreaterThan(0);
+    for (const item of mask) {
+      expect(item.shadowCutout ?? null).toBeNull();
+      expect(item.castShadow).toBe(false);
+    }
+  });
+
+  it("keeps a particle item's slot free of the caster pair it replaced", () => {
+    // The pooled-slot reset, seen from the other side of the builder: a
+    // StandardMaterial caster first, then a particle emitter in the same slot.
+    const scene = new Scene();
+    scene.add(
+      new Renderable(boxGeometry(), new StandardMaterial({ alphaCutoff: 0.5 })),
+    );
+    const out = buildRenderList(scene, []);
+    expect(out[0].shadowCutout).toEqual({ factor: 1, cutoff: 0.5 });
+
+    scene.remove(scene.children[0]);
+    scene.add(new ParticlesDouble());
+    const [particle] = buildRenderList(scene, out);
+    expect(particle.kind).toBe("particles");
+    expect(particle.shadowCutout ?? null).toBeNull();
+  });
+});

@@ -132,20 +132,34 @@ window.shadowCutoutProbe = async () => {
   const trash = [];
   try {
     for (const row of SHADOW_CUTOUT_ROWS) {
-      const nativeMap = alphaTexture(row.alpha);
-      const refMap = new T.DataTexture(
-        new Uint8Array([255, 255, 255, Math.round(row.alpha * 255)]),
-        1,
-        1,
-      );
-      refMap.needsUpdate = true;
-      trash.push(nativeMap, refMap);
+      // `alpha: null` means the caster carries **no map at all** — r187 then
+      // creates no depth-material variant and its depth alpha stays 1, so the
+      // row must not be driven by a zero-alpha texture standing in for "none".
+      const nativeMap = row.alpha === null ? null : alphaTexture(row.alpha);
+      const refMap =
+        row.alpha === null
+          ? null
+          : new T.DataTexture(
+              new Uint8Array([255, 255, 255, Math.round(row.alpha * 255)]),
+              1,
+              1,
+            );
+      if (refMap) refMap.needsUpdate = true;
+      if (nativeMap) trash.push(nativeMap);
+      if (refMap) trash.push(refMap);
       casterMaterial.map = nativeMap;
-      casterMaterial.alphaCutoff = null;
+      casterMaterial.alphaCutoff = row.cutoff ?? null;
       casterMaterial.alphaToCoverage = row.alphaToCoverage;
+      // The caster's own surface alpha. r187's depth material never reads it
+      // (its alpha is its own opacity times the map), so a row that sets it
+      // below 1 is what catches a fourJS snapshot that multiplies it in.
+      casterMaterial.opacity = row.opacity ?? 1;
+      casterMaterial.baseColor[3] = row.baseAlpha ?? 1;
       rcaster.material.map = refMap;
-      rcaster.material.alphaTest = 0;
+      rcaster.material.alphaTest = row.alphaToCoverage ? 0 : (row.cutoff ?? 0);
       rcaster.material.alphaToCoverage = row.alphaToCoverage;
+      rcaster.material.opacity = row.opacity ?? 1;
+      rcaster.material.needsUpdate = true;
 
       resolveWorldTransforms(scene);
       renderer.render(

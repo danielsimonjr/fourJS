@@ -1024,6 +1024,7 @@ class TestStandardMaterial {
   alphaCutoff?: number | null;
   alphaToCoverage?: boolean;
   opacity?: number;
+  textureTransformRows?: Float32Array | null;
   readonly kind = "standard" as const;
 
   readonly baseColor: [number, number, number, number];
@@ -16563,4 +16564,103 @@ it("recompiles existing standard draws when the first live wood material is crea
   ).toBe(true);
   renderer.dispose();
   material.dispose();
+});
+
+// ---------------------------------------------------------------------------
+// Challenger (#1387a, r187 TSL parity relay). The builder's case pins the
+// `alphaToCoverage` → 0.5 uniform. These pin the other half of r187's rule —
+// the plain `alphaTest` copy — and the derived `factor` the builder's case
+// leaves at its default of 1, where a snapshot and a live read agree by
+// accident.
+// ---------------------------------------------------------------------------
+
+describe("§69 shadow mask — challenger (#1387a)", () => {
+  beforeEach(() => {
+    resetDevWarnings();
+    clearRegisteredShadowPipeline();
+  });
+
+  /** Two lit casters plus a shadow light — the seam suite's own scene. */
+  function casterScene(): { root: AmbientRoot } {
+    const root = new AmbientRoot([0.1, 0.1, 0.1]);
+    root.add(new TestShadowLight(8));
+    return { root };
+  }
+
+  /** The three mask-uniform values the caster program last uploaded. */
+  function maskUploads(gl: FakeGl): number[][] {
+    return uploadsAt(gl, shadowUniforms(gl).get("maskParameters")).map((v) =>
+      Array.from(v as ArrayLike<number>),
+    );
+  }
+
+  it("uploads the caster's effective alpha, not a constant 1, on the mask uniform", async () => {
+    // The builder's `alphaToCoverage` case leaves `baseColor[3]` and `opacity`
+    // at 1, so `factor` is 1 either way and the renderer could ignore the
+    // snapshot's `factor` without the test noticing. r187's depth fragment
+    // tests the *depth material's* alpha, but fourJS's caster multiplies its
+    // own surface alpha in; a renderer that dropped the snapshot's factor and
+    // re-derived it from a material double would still pass, so this case
+    // pins the number the caster loop actually hands the shader.
+    const { renderer, gl, camera } = await initialized();
+    renderer.resize(16, 16);
+    registerShadowPipeline();
+    try {
+      const { root } = casterScene();
+      const material = new TestStandardMaterial([1, 1, 1, 0.4]);
+      material.alphaCutoff = 0.5;
+      material.opacity = 0.5;
+      material.map = new TestTexture().asTexture;
+      const geometry = triangleGeometry();
+      geometry.uvs = new Float32Array([0, 0, 1, 0, 0, 1]);
+      root.add(new Renderable(geometry.asGeometry, material.asMaterial));
+      camera.projectionMatrix.identity();
+      camera.viewMatrix.identity();
+      renderer.render(root, [createView(camera)]);
+      // base alpha 0.4 × opacity 0.5 = 0.2, below the 0.5 test. The uniform
+      // is a `Float32Array`, so compare at float32 precision.
+      const [factor, cutoff, flags] = maskUploads(gl).at(-1)!;
+      expect(factor).toBeCloseTo(0.2, 6);
+      expect(cutoff).toBe(0.5);
+      expect(flags).toBe(1);
+    } finally {
+      clearRegisteredShadowPipeline();
+    }
+  });
+
+  it("carries the caster's UV transform rows to the mask uniform", async () => {
+    // A masked caster samples its mask map through the material's UV
+    // transform. Dropping the rows makes an offset or repeat mask sample the
+    // wrong texels while every uniform still looks plausible.
+    const { renderer, gl, camera } = await initialized();
+    renderer.resize(16, 16);
+    registerShadowPipeline();
+    try {
+      const { root } = casterScene();
+      const material = new TestStandardMaterial([1, 1, 1, 1]);
+      material.alphaCutoff = 0.5;
+      material.map = new TestTexture().asTexture;
+      const rows = new Float32Array(40);
+      rows[2] = 0.5;
+      rows[3] = 1;
+      material.textureTransformRows = rows;
+      const geometry = triangleGeometry();
+      geometry.uvs = new Float32Array([0, 0, 1, 0, 0, 1]);
+      root.add(new Renderable(geometry.asGeometry, material.asMaterial));
+      camera.projectionMatrix.identity();
+      camera.viewMatrix.identity();
+      renderer.render(root, [createView(camera)]);
+      const uploaded = gl
+        .callsOf("uniform4fv")
+        .filter(
+          (call) => call.args[0] === shadowUniforms(gl).get("maskUvRows[0]"),
+        )
+        .at(-1);
+      expect(Array.from(uploaded?.args[1] as Float32Array).slice(0, 4)).toEqual(
+        [0, 0, 0.5, 1],
+      );
+    } finally {
+      clearRegisteredShadowPipeline();
+    }
+  });
 });
