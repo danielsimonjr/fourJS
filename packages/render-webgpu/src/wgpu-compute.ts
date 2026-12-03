@@ -147,9 +147,7 @@ function storageGpuStride(itemSize: 1 | 2 | 3 | 4): 1 | 2 | 3 | 4 {
 export function storageAttributeGpuByteLength(
   attribute: StorageAttributeDescriptor,
 ): number {
-  return (
-    attribute.count * storageGpuStride(attribute.itemSize) * 4
-  );
+  return attribute.count * storageGpuStride(attribute.itemSize) * 4;
 }
 
 function storageGpuArray(
@@ -437,11 +435,7 @@ export function writeComputeBuffer(
   const layout = buffer.storageLayout;
   const upload =
     layout !== undefined && data.byteLength === layout.packedByteLength
-      ? encodeStorageAttributeUpload(
-          data,
-          layout.itemSize,
-          layout.count,
-        )
+      ? encodeStorageAttributeUpload(data, layout.itemSize, layout.count)
       : data;
   if (
     !Number.isInteger(byteOffset) ||
