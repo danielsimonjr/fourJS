@@ -374,7 +374,7 @@ credit from **242** to **251** and the documented lower bound to **777 of 819**
 (526 inventory + 251 outside). Each row renders a quad through an explicit
 lighting context on both engines: the r187 side builds the context with the
 named `three/tsl` constructors on a `MeshBasicNodeMaterial` `fragmentNode`, and
-the fourJS side builds the mirror the new `@fourjs/render` authoring layer
+the fourJS side builds the mirror the new @fourjs/render authoring layer
 assembles — a `LightsNode` light array, material-lighting contributions and a
 lighting model over `ShaderLightBindings`-bound lights. Every row is a sampled
 `rgba16float` (fourJS) and half-float (r187) one-row readback on WebGL2 and
