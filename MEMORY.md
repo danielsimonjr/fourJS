@@ -10,9 +10,19 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-03 — #1406a closer: the first 133/78 split is superseded. After mapping
+  `WebGLCoordinateSystem`, `WebGPUCoordinateSystem`, `TangentSpaceNormalMap` and
+  `ObjectSpaceNormalMap`, the table is **137** mapped and **74** no-equivalent
+  (still 211 rows). The audit test reads values from `three/src/constants.js`,
+  resolves union members on the cited identifier, decodes wrap/filter spellings
+  to GL enums, pins `CustomBlending` to `CustomBlendOptions` keys, and treats
+  only value exports (`export const` and value re-exports) as fourJS constants —
+  `export type` and `export type { … }` do not make a "no equivalent" row fail.
+  Ledger stays **812 of 819**.
+
 - 2026-12-03 — #1406a constant audit (#1406): r187 `src/constants.js` has **211**
   `export const` bindings; `docs/R187-CONSTANTS.md` maps **133** to fourJS and records
-  **78** no-equivalent reasons. fourJS defines **no numeric r187-style constants at all**:
+  **78** no-equivalent reasons (superseded by the 137/74 closer note above). fourJS defines **no numeric r187-style constants at all**:
   the same vocabulary lives in string unions (`MaterialSide`, `BlendMode`, `StencilFunc`/
   `StencilOp`, `MaterialTextureWrap`/`Filter`/`MinFilter`, `DepthPacking`, `ActionLoop`,
   `InterpolationMode`, `ShaderToneMappingOperator`, `SmoothTrackEnding`, `ColorSpace`,

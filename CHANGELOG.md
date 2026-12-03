@@ -13,13 +13,14 @@ specification; until then, entries are grouped by date under **Unreleased**.
 - `docs/R187-CONSTANTS.md` enumerates every one of the **211** `export const`
   bindings of r187 `src/constants.js` (beginning with `REVISION = "187"`) and
   maps each to a fourJS constant, a fourJS string-union member, or a
-  documented no-equivalent reason: **133** rows map to fourJS (`MaterialSide`,
+  documented no-equivalent reason: **137** rows map to fourJS (`MaterialSide`,
   `BlendMode`, the custom-blending equations and factors, `StencilFunc`/
   `StencilOp`, the texture wrap/filter/min-filter unions, `DepthPacking`,
   `ActionLoop`, the interpolation and smooth-track-ending unions, the clip
   blend modes, `ShaderToneMappingOperator`, `TextureFormat`,
-  `TextureBlockFormat`, and the color-space/transfer strings); **78** rows
-  record why fourJS has no equivalent. The numeric divergence is deliberate:
+  `TextureBlockFormat`, `WebGLCoordinateSystem`/`WebGPUCoordinateSystem`,
+  `SurfaceNormalMaps.normalSpace`, and the color-space/transfer strings);
+  **74** rows record why fourJS has no equivalent. The numeric divergence is deliberate:
   three renumbers WebGL enums into its own ids while fourJS spells the
   vocabulary as WebGPU/GLSL-name strings and carries the real GL codes in
   `customBlending`. No `three/tsl` name is credited; the documented lower

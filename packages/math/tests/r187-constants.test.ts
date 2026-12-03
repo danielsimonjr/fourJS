@@ -182,6 +182,86 @@ function interfaceFieldKeys(source: string, iface: string): Set<string> {
   );
 }
 
+function parseLiteral(trimmed: string): string | number | null {
+  if (/^"[^"]*"$/.test(trimmed)) return trimmed.slice(1, -1);
+  if (/^0x[\da-f]+$/i.test(trimmed) || /^\d+$/.test(trimmed))
+    return Number(trimmed);
+  return null;
+}
+
+/**
+ * Value bindings only. `export type Name` and `export type { Name }` are not
+ * constants. `export { Name }` (no `from`) picks up a preceding `const Name`.
+ * `export { Name } from "./file"` is followed by the walker, not by this
+ * snippet parser.
+ */
+function collectLiteralBindings(source: string): Map<string, number | string> {
+  const out = new Map<string, number | string>();
+  const locals = new Map<string, number | string>();
+  for (const match of source.matchAll(
+    /^(export\s+)?const ([A-Za-z_$][\w$]*)\s*=\s*([^;\n]+)/gm,
+  )) {
+    const exported = match[1] !== undefined;
+    const name = match[2];
+    const value = parseLiteral(match[3].trim());
+    if (value === null) continue;
+    locals.set(name, value);
+    if (exported) out.set(name, value);
+  }
+  for (const [, specifiers] of source.matchAll(
+    /^export\s+(?!type\b)\{([^}]+)\}(?!\s*from)/gm,
+  )) {
+    for (const spec of specifiers.split(",")) {
+      const trimmed = spec.trim();
+      if (!trimmed || trimmed.startsWith("type ")) continue;
+      const [orig, alias] = trimmed.split(/\s+as\s+/);
+      const local = orig.trim();
+      const name = (alias ?? orig).trim();
+      const value = locals.get(local);
+      if (value !== undefined) out.set(name, value);
+    }
+  }
+  return out;
+}
+
+function resolveTsSibling(fromFile: string, specifier: string): string | null {
+  const bare = specifier.replace(/\.js$/u, "");
+  for (const candidate of [`${bare}.ts`, `${bare}.mts`, `${bare}.js`]) {
+    const path = join(dirname(fromFile), candidate);
+    if (exists(path) && !statSync(path).isDirectory()) return path;
+  }
+  return null;
+}
+
+function followValueReexports(
+  file: string,
+  source: string,
+  out: Map<string, number | string>,
+  visiting: Set<string>,
+): void {
+  if (visiting.has(file)) return;
+  visiting.add(file);
+  for (const [, specifiers, from] of source.matchAll(
+    /^export\s+(?!type\b)\{([^}]+)\}\s*from\s*["']([^"']+)["']/gm,
+  )) {
+    const target = resolveTsSibling(file, from);
+    if (!target) continue;
+    const nested = readFileSync(target, "utf8");
+    const bindings = collectLiteralBindings(nested);
+    followValueReexports(target, nested, bindings, visiting);
+    for (const spec of specifiers.split(",")) {
+      const trimmed = spec.trim();
+      if (!trimmed || trimmed.startsWith("type ")) continue;
+      const [orig, alias] = trimmed.split(/\s+as\s+/);
+      const local = orig.trim();
+      const name = (alias ?? orig).trim();
+      const value = bindings.get(local);
+      if (value !== undefined) out.set(name, value);
+    }
+  }
+  visiting.delete(file);
+}
+
 function packageExportConsts(): Map<string, number | string> {
   const out = new Map<string, number | string>();
   const packagesDir = join(repoRoot, "packages");
@@ -189,14 +269,10 @@ function packageExportConsts(): Map<string, number | string> {
     const src = join(packagesDir, pkg, "src");
     if (!exists(src)) continue;
     walkTs(src, (file, source) => {
-      for (const [, name, literal] of source.matchAll(
-        /export const ([A-Za-z_$][\w$]*)\s*=\s*([^;\n]+)/g,
-      )) {
-        const trimmed = literal.trim();
-        if (/^"[^"]*"$/.test(trimmed)) out.set(name, trimmed.slice(1, -1));
-        else if (/^0x[\da-f]+$/i.test(trimmed) || /^\d+$/.test(trimmed))
-          out.set(name, Number(trimmed));
+      for (const [name, value] of collectLiteralBindings(source)) {
+        out.set(name, value);
       }
+      followValueReexports(file, source, out, new Set());
     });
   }
   return out;
@@ -582,5 +658,22 @@ describe("r187 constants.js audit", () => {
     expect(members?.has("linear")).toBe(true);
     expect(members?.has("srgb-linear")).toBe(false);
     expect(quotedMembers(row.fourJSValue)).toEqual(["linear"]);
+  });
+
+  it("does not treat export type or type-only re-exports as value constants", () => {
+    const source = `
+export type CullFaceNone = 0;
+export type { REVISION } from "./rev.js";
+export { type TimestampQuery } from "./c.js";
+const Hidden = 3;
+export { Hidden };
+export const Visible = 4;
+`;
+    const bindings = collectLiteralBindings(source);
+    expect(bindings.has("CullFaceNone")).toBe(false);
+    expect(bindings.has("REVISION")).toBe(false);
+    expect(bindings.has("TimestampQuery")).toBe(false);
+    expect(bindings.get("Hidden")).toBe(3);
+    expect(bindings.get("Visible")).toBe(4);
   });
 });
