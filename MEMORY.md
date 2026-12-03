@@ -25,6 +25,24 @@ readable; never delete the pointer itself.
   mutation caught only by a CPU-oracle comparison; assert actual == reference
   for every row, separately from each oracle check. Ledger stays **814 of 819**
   (delta 0).
+- 2026-12-03 — Closer review of #1383b (PR #1472): `finiteScaled` validates
+  after the r187 ×π intensity convention so `1e308` cannot become JSON `null`;
+  `assertWrittenFinite` walks the emitted record; spot penumbra is checked
+  after `1 − inner/outer`. `DirectionalLightShadow` and `PunctualLightShadow`
+  carry r187 `radius`, `blurSamples` and `mapType` (1009) for Object JSON;
+  renderers still use native PCF/VSM until map type is honoured. Ledger delta
+  0; bound stays **814 of 819**.
+- 2026-12-03 — #1383b (light Object JSON, ledger delta 0): r187's
+  `DirectionalLight`, `SpotLight` and `HemisphereLight` constructors copy
+  `Object3D.DEFAULT_UP` into `position`, so a record with no `position` and no
+  `matrix` is at `(0, 1, 0)` and a point/rect/ambient light is at the origin.
+  The fourJS reader now mirrors that instead of leaving every light at `(0, 0,
+0)`; an authored position or matrix still wins. `LightProbe` requires exactly
+  27 finite coefficients in both engines (r187 throws on a missing `sh`), so a
+  26- or 28-value record is a malformed record, not a truncation. The writer
+  refuses non-finite light scalars/colours/probe coefficients _before_
+  `JSON.stringify`, because `null` would reload in r187 as the default   rather
+  than as the authored value.
 - 2026-12-03 — #1406a closer after merging #1467: the first 133/78 split is
   superseded. After mapping `WebGLCoordinateSystem`, `WebGPUCoordinateSystem`,
   `TangentSpaceNormalMap` and `ObjectSpaceNormalMap`, the table is **137**

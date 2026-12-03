@@ -24,6 +24,78 @@ import {
 
 type Fields = Record<string, unknown>;
 
+/**
+ * Rejects a light scalar that Object JSON cannot hold.
+ *
+ * `JSON.stringify` turns `NaN` and the infinities into `null`, so an exported
+ * record with `"intensity": null` would reload in r187 as `1` (or, for a cone
+ * angle, as `NaN` through `SpotLightShadow`'s `fov`) — a corrupt document
+ * leaving the engine silently. The reader rejects the same shapes on import.
+ */
+function finite(name: string, value: number): number {
+  if (!Number.isFinite(value))
+    throw new RangeError(
+      "Three light JSON requires a finite " +
+        name +
+        "; got " +
+        String(value) +
+        ".",
+    );
+  return value;
+}
+
+/** Like `finite`, but rejects overflow after the r187 scale (for example ×π). */
+function finiteScaled(name: string, value: number, scale: number): number {
+  const scaled = finite(name, value) * scale;
+  if (!Number.isFinite(scaled))
+    throw new RangeError(
+      "Three light JSON requires a finite " +
+        name +
+        " after scaling; got " +
+        String(scaled) +
+        ".",
+    );
+  return scaled;
+}
+
+/** Rejects any number in a light record that `JSON.stringify` would turn into null. */
+function assertWrittenFinite(record: Fields, path = ""): void {
+  for (const key of Object.keys(record)) {
+    const value: unknown = record[key];
+    const label = path ? `${path}.${key}` : key;
+    if (typeof value === "number") {
+      if (!Number.isFinite(value))
+        throw new RangeError(
+          "Three light JSON requires a finite " + label + ".",
+        );
+    } else if (Array.isArray(value)) {
+      for (let i = 0; i < value.length; i++) {
+        const item: unknown = value[i];
+        if (typeof item === "number" && !Number.isFinite(item))
+          throw new RangeError(
+            "Three light JSON requires a finite " + label + "[" + i + "].",
+          );
+        else if (item && typeof item === "object")
+          assertWrittenFinite(item as Fields, `${label}[${i}]`);
+      }
+    } else if (value && typeof value === "object")
+      assertWrittenFinite(value as Fields, label);
+  }
+}
+
+/** Rejects a native light colour component that Object JSON cannot hold. */
+function finiteColor(name: string, color: ArrayLike<number>) {
+  for (let i = 0; i < 3; i++)
+    if (!Number.isFinite(color[i]))
+      throw new RangeError(
+        "Three light JSON requires a finite " +
+          name +
+          " channel; got " +
+          String(color[i]) +
+          ".",
+      );
+}
+
 /** Converts native emitters and target frames into Three ObjectLoader light records. */
 export function writeThreeLight(
   node: Node,
@@ -34,6 +106,12 @@ export function writeThreeLight(
   },
 ): boolean {
   if (node instanceof LightProbe) {
+    const sh = node.sh.toArray([]);
+    for (let i = 0; i < sh.length; i++)
+      if (!Number.isFinite(sh[i]))
+        throw new RangeError(
+          "Three light probe JSON requires 27 finite coefficients.",
+        );
     if (threeLightAdapter(node) === "ambient") {
       const rgb = node.sh.coefficients[0]
         .clone()
@@ -42,13 +120,13 @@ export function writeThreeLight(
       Object.assign(out, {
         type: "AmbientLight",
         color: writeThreeColor(rgb),
-        intensity: node.intensity * Math.PI,
+        intensity: finiteScaled("ambient intensity", node.intensity, Math.PI),
       });
     } else
       Object.assign(out, {
         type: "LightProbe",
-        sh: node.sh.toArray([]),
-        intensity: node.intensity,
+        sh,
+        intensity: finite("probe intensity", node.intensity),
       });
     return true;
   }
@@ -61,15 +139,17 @@ export function writeThreeLight(
   ))
     return false;
   out.color = writeThreeColor(node.color);
-  out.intensity = node.intensity * Math.PI;
+  finiteColor("colour", node.color);
+  out.intensity = finiteScaled("intensity", node.intensity, Math.PI);
   if (node instanceof RectAreaLight) {
     Object.assign(out, {
       type: "RectAreaLight",
-      intensity: node.intensity,
-      width: node.width,
-      height: node.height,
+      intensity: finite("intensity", node.intensity),
+      width: finite("width", node.width),
+      height: finite("height", node.height),
     });
   } else if (node instanceof HemisphereLight) {
+    finiteColor("ground colour", node.groundColor);
     Object.assign(out, {
       type: "HemisphereLight",
       groundColor: writeThreeColor(node.groundColor),
@@ -113,14 +193,21 @@ export function writeThreeLight(
       };
     } else {
       out.type = node instanceof SpotLight ? "SpotLight" : "PointLight";
-      out.distance = node.range;
-      out.decay = node.decay ?? 2;
+      out.distance = finite("distance", node.range);
+      out.decay = finite("decay", node.decay ?? 2);
       projection = {
         type: "PerspectiveCamera",
         up: threeUpDirection(node.shadow.cameraUp),
         fov:
           node instanceof SpotLight
-            ? (node.outerConeAngle * 360 * (optics?.focus ?? 1)) / Math.PI
+            ? finiteScaled(
+                "spot shadow fov",
+                (finite("outer cone angle", node.outerConeAngle) *
+                  360 *
+                  (optics?.focus ?? 1)) /
+                  Math.PI,
+                1,
+              )
             : 90,
         aspect: optics?.aspect ?? 1,
       };
@@ -134,10 +221,15 @@ export function writeThreeLight(
             );
           out.map = uuid;
         }
-        out.angle = node.outerConeAngle;
-        out.penumbra = node.outerConeAngle
-          ? 1 - node.innerConeAngle / node.outerConeAngle
-          : 0;
+        const outer = finite("outer cone angle", node.outerConeAngle);
+        out.angle = outer;
+        out.penumbra =
+          outer === 0
+            ? 0
+            : finite(
+                "spot penumbra",
+                1 - finite("inner cone angle", node.innerConeAngle) / outer,
+              );
       }
     }
     const shadow = node.shadow;
@@ -147,6 +239,9 @@ export function writeThreeLight(
       bias: -shadow.bias,
       intensity: shadow.intensity,
       normalBias: shadow.normalBias,
+      radius: shadow.radius,
+      blurSamples: shadow.blurSamples,
+      mapType: shadow.mapType,
       camera: {
         ...projection,
         uuid: node.id + "-shadow",
@@ -166,5 +261,8 @@ export function writeThreeLight(
       }
     }
   }
+  assertWrittenFinite(out);
   return true;
 }
+
+export { finiteScaled };

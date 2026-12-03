@@ -17,7 +17,7 @@ import {
 import { Matrix4 } from "@fourjs/math";
 import { writeThreeColor as color } from "./three-color.js";
 import { createThreeEnvironmentWriter } from "./three-environment-writer.js";
-import { writeThreeLight } from "./three-light-writer.js";
+import { finiteScaled, writeThreeLight } from "./three-light-writer.js";
 
 import {
   Fog,
@@ -412,6 +412,14 @@ export function writeThreeObject(
       }
       writeEnvironment(node, result);
       const ambient = node.ambientLight;
+      // Scene ambient irradiance is authored directly, so a non-finite channel
+      // would reach JSON as `null` and reload in r187 as zero. The light
+      // writer rejects the same shapes for emitter records.
+      for (const channel of ambient)
+        if (!Number.isFinite(channel))
+          throw new RangeError(
+            "Three scene ambient JSON requires finite irradiance channels.",
+          );
       const peak = Math.max(...ambient);
       if (peak > 0)
         result.children = [
@@ -419,7 +427,7 @@ export function writeThreeObject(
             uuid: node.id + "-ambient",
             type: "AmbientLight",
             color: color(ambient.map((value) => value / peak)),
-            intensity: Math.PI * peak,
+            intensity: finiteScaled("scene ambient intensity", peak, Math.PI),
           },
         ];
     } else if (node.constructor === Mesh || node.constructor === Renderable) {
