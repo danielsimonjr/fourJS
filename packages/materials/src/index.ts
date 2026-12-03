@@ -610,3 +610,10 @@ export {
   type ShaderPcfShadowFilterOptions,
   type ShaderPointDiskShadowFilterOptions,
 } from "./shader-shadow-pcf.js";
+
+export {
+  shaderFrontFacing,
+  shaderScreenCoordinate,
+  shaderScreenSize,
+  shaderViewport,
+} from "./shader-screen-bindings.js";

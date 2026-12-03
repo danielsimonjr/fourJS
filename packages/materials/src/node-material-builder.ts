@@ -1822,7 +1822,9 @@ export class ShaderGraphBuilder {
   }
 
   /** Value type of an expression, validated with the graph's normal rules. */
-  typeOf(expression: ShaderExpression | ShaderTslFnCallResult): ShaderValueType {
+  typeOf(
+    expression: ShaderExpression | ShaderTslFnCallResult,
+  ): ShaderValueType {
     const id = this.own(expression).nodeId;
     try {
       return analyzeShaderNodeType(this.#nodes, this.domain, id);

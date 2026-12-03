@@ -15,7 +15,14 @@ The remaining in-scope work is queued in [docs/plans/THREEJS-PARITY-PLAN.md](doc
 [#1373](https://github.com/danielsimonjr/fourJS/issues/1373) is closed; the
 remainder `three/tsl` names are tracked in
 [#1464](https://github.com/danielsimonjr/fourJS/issues/1464) (do not `Closes #1373`).
-TSL parity packets should keep `docs/parity-score.json` in sync via `node tools/check-parity-score.mjs --write` after crediting new bindings (ledger at **809 of 819** after #1380a, #1380b lighting contexts, #1380b shadow nodes, #1380c, #1382a, #1382b, #1394a, #1394b, #1395a, #1395b, #1397a, #1397b, #1398a, #1398c, #1398d, both halves of #1399, #1398b and the `Fn` / `time` pair of #1464; CI guard #1401). `glsl`, `glslFn`, `wgsl` and `wgslFn` are documented-unverifiable under §96 and RFC 0001 (#1405) and stay out of the score. [#1414](https://github.com/danielsimonjr/fourJS/issues/1414)
+TSL parity packets should keep `docs/parity-score.json` in sync via
+`node tools/check-parity-score.mjs --write` after crediting new bindings (ledger
+at **814 of 819** after #1380a, #1380b lighting contexts, #1380b shadow nodes,
+#1380c, #1382a, #1382b, #1394a, #1394b, #1395a, #1395b, #1397a, #1397b, #1398a,
+#1398c, #1398d, both halves of #1399, #1398b, the #1464 remainder-a screen
+factories, and the `Fn` / `time` pair of #1464 remainder-b; CI guard #1401).
+`glsl`, `glslFn`, `wgsl` and `wgslFn` are documented-unverifiable under §96 and
+RFC 0001 (#1405) and stay out of the score. [#1414](https://github.com/danielsimonjr/fourJS/issues/1414)
 and [#1415](https://github.com/danielsimonjr/fourJS/issues/1415) stay out of the sprint.
 
 ### 2026-12-01 progress and remaining work
@@ -40,6 +47,7 @@ The six public NodeUtils helpers have direct comparisons for input types, hashin
 - [x] Compare the TSL `ReflectorNode` class with r187 (#1394b). [Reflector fixture](tests/browser/fixtures/shader-reflector-page.mjs) · [CPU oracle](tests/browser/fixtures/shader-reflector-expected.mjs) · [Package checks](packages/render/tests/shader-reflector.test.ts)
 - [x] Compare the r187 `QuadMesh` and `CubeRenderTarget` classes with r187 (#1398a). [Quad and cube fixture](tests/browser/fixtures/shader-quad-cube-page.mjs) · [CPU oracle](tests/browser/fixtures/shader-quad-cube-expected.mjs) · [Package checks](packages/render/tests/shader-quad-cube.test.ts)
 - [x] Compare the `three/tsl` `PMREMGenerator` class with r187 (#1398d). [PMREM fixture](tests/browser/fixtures/shader-pmrem-tsl-page.mjs) · [CPU oracle](tests/browser/fixtures/shader-pmrem-tsl-expected.mjs) · [Package checks](packages/render/tests/shader-pmrem-tsl.test.ts)
+- [x] Compare the r187 screen factories `frontFacing`, `screenCoordinate`, `screenSize`, `screenUV` and `viewport` with r187 (#1464, remainder-a; Fn and time stay with remainder-b, `renderOutput` with #1428). [Screen-bindings fixture](tests/browser/fixtures/shader-screen-bindings-page.mjs) · [CPU oracle](tests/browser/fixtures/shader-screen-bindings-expected.mjs) · [Package checks](packages/materials/tests/shader-screen-bindings.test.ts)
 - [x] Compare `PMREMNode` and `pmremTexture` with r187 (#1399 part two). [Package checks](packages/materials/tests/shader-pmrem-texture.test.ts) · [PMREM texture fixture](tests/browser/fixtures/shader-pmrem-texture-page.mjs) · [CPU oracle](tests/browser/fixtures/shader-pmrem-texture-expected.mjs)
 - [x] Compare `NodeMaterial`, `NodeMaterialObserver`, `RangeNode`, `range`, `reference$1` and `Three_TSL` with r187 (#1399 part one). [Material and namespace package checks](packages/materials/tests/node-material-observer.test.ts) · [Range and reference package checks](packages/materials/tests/shader-range-reference.test.ts)
 - [x] Compare the r187 storage attribute classes on WebGPU with r187 (#1398b). [Storage-attribute fixture](tests/browser/fixtures/storage-attribute-page.mjs) · [CPU oracle](tests/browser/fixtures/storage-attribute-expected.mjs) · [Package checks](packages/geometry/tests/storage-buffer-attribute.test.ts)

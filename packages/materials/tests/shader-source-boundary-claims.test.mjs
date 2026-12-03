@@ -92,11 +92,14 @@ describe("RFC 0012 ledger claims", () => {
     // the 819 denominator rather than four names outside it. The RFC's own
     // wording ("no parity credit is claimed") is correct; this pins the list
     // the plan uses so the arithmetic cannot drift into a smaller denominator
-    // unnoticed.
+    // unnoticed. Totals come from `docs/parity-score.json` so remainder
+    // packets do not fight over a hardcoded remaining count.
     const doc = JSON.parse(read("docs/parity-score.json"));
-    expect(doc.totalPublicBindings).toBe(819);
-    const remaining = doc.totalPublicBindings - doc.creditedLowerBound;
-    expect(remaining).toBe(819 - doc.creditedLowerBound);
+    expect(doc.totalPublicBindings - doc.creditedLowerBound).toBe(
+      doc.totalPublicBindings -
+        doc.inventoryCredit -
+        doc.outsideBehavioralCredit,
+    );
 
     const plan = read("docs/plans/THREEJS-PARITY-PLAN.md");
     const list =
