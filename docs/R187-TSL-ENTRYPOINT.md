@@ -695,15 +695,15 @@ the documented lower bound to **799 of 819** (526 inventory + 273 outside). Once
 the first half is on `main` the two sections sum to **805 of 819** (526 + 279),
 which is the figure this PR reports after merging `main`.
 
-`pmremTexture(value, uvNode, levelNode)` wraps a source texture, generates a
-PMREM for it the first time it is drawn, and samples the result at
-`roughnessToMip(level, maxLod)`. A fourJS graph never generates anything at draw
-time, so the fourJS helper takes the already-filtered cube #1398d's
-`PmremGenerator` published and emits the same lookup: the sampler's cube
-direction, and the level r187's `maxLod × r × (2 − r)` mapping gives a roughness.
-The level mapping is `shaderPmremLevel`, and the host rows check it against
-r187's `PMREMGenerator.lodToRoughness` by composing the two — four levels round
-trip.
+The r187 factory takes the source texture, an optional uv node and an optional
+level node. It wraps the texture, generates a PMREM for it the first time it is
+drawn, and samples the result at the level r187's roughness mapping computes. A
+fourJS graph never generates anything at draw time, so the fourJS helper takes
+the already-filtered cube #1398d's `PmremGenerator` published and emits the same
+lookup: the sampler's cube direction, and the level the same roughness mapping
+gives a roughness. The level mapping is `shaderPmremLevel`: the last level times
+the clamped roughness times two minus that roughness. The host rows check it
+against r187's own inverse by composing the two — four levels round trip.
 
 The pixel rows sample one off-centre texel of one box face at a five-rung
 roughness ladder on WebGL2 and WebGPU: mirror, three interior rungs and fully
