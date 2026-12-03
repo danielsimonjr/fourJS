@@ -28,6 +28,34 @@ readable; never delete the pointer itself.
   refuses non-finite light scalars/colours/probe coefficients _before_
   `JSON.stringify`, because `null` would reload in r187 as the default rather
   than as the authored value.
+- 2026-12-03 — #1406a closer after merging #1467: the first 133/78 split is
+  superseded. After mapping `WebGLCoordinateSystem`, `WebGPUCoordinateSystem`,
+  `TangentSpaceNormalMap` and `ObjectSpaceNormalMap`, the table is **137**
+  mapped and **74** no-equivalent (still 211 rows). The audit test reads values
+  from `three/src/constants.js`, resolves union members on the cited identifier,
+  decodes wrap/filter spellings to GL enums, pins `CustomBlending` to
+  `CustomBlendOptions` keys, and treats only value exports (`export const` and
+  value re-exports) as fourJS constants — `export type` and `export type { … }`
+  do not make a "no equivalent" row fail. Ledger stays **814 of 819** (delta 0).
+
+- 2026-12-03 — #1406a constant audit (#1406): r187 `src/constants.js` has **211**
+  `export const` bindings; `docs/R187-CONSTANTS.md` maps **133** to fourJS and records
+  **78** no-equivalent reasons (superseded by the 137/74 closer note above). fourJS defines **no numeric r187-style constants at all**:
+  the same vocabulary lives in string unions (`MaterialSide`, `BlendMode`, `StencilFunc`/
+  `StencilOp`, `MaterialTextureWrap`/`Filter`/`MinFilter`, `DepthPacking`, `ActionLoop`,
+  `InterpolationMode`, `ShaderToneMappingOperator`, `SmoothTrackEnding`, `ColorSpace`,
+  `TextureBlockFormat`), and `customBlending` carries the real GL codes (`0x300`, `0x8006`)
+  where three renumbers (`200+`, `100+`) — a deliberate divergence, do not "fix" either
+  side. `LinearSRGBColorSpace` (`"srgb-linear"`) is spelled `"linear"` in fourJS.
+  `packages/math/tests/r187-constants.test.ts` imports `three/src/constants.js` (the
+  `./src/*` export) and parses the source text for the export list; `@types/three`'s
+  `constants.d.ts` declares only 209 of the 211 (MOUSE and TOUCH are missing from the
+  types but present at runtime), so values are read through an index signature. The test
+  resolves mapped fourJS cells textually — identifier plus member string in the cited
+  `packages/<pkg>/src/<file>.ts` — because math sits at the bottom of the dependency graph
+  and must not import `@fourjs/materials`/`@fourjs/render`/`@fourjs/animation`. Ledger
+  delta 0; legacy utilities remain with #1406b.
+
 - 2026-12-03 — Closer review of #1464 remainder-b (PR #1467): `shader-tsl-fn-call.ts`
   must not type-import `node-material-builder.js` — that would be a new type-only
   cycle. The deferred-call class takes a host interface; `expression()` checks
