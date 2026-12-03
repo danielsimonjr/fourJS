@@ -76,9 +76,12 @@ export function transpileGlsl(source) {
   let names = globals;
   const helpers = new Map();
   const active = new Set();
+  const assignments = [];
   let calls = 0,
     selections = 0,
     selectionDepth = 0;
+  /** Lanes that may commit side effects while parsing the current subexpression. */
+  let effectMask;
   const samplers = new Set();
   let cursor = 0,
     start = 0,
@@ -134,8 +137,21 @@ export function transpileGlsl(source) {
     names.set(name, resolved);
     return resolved;
   }
-  function invoke(name, args) {
-    const signature = args.map((arg) => builder.typeOf(arg)).join(",");
+  function zeroOf(declared) {
+    return declared === "float"
+      ? builder.constant(0)
+      : builder[declared](
+          ...Array.from({ length: Number(declared[3]) }, () =>
+            builder.constant(0),
+          ),
+        );
+  }
+  function invoke(name, args, targets = [], statement = false) {
+    const signature = args
+      .map((arg, i) =>
+        arg === undefined && targets[i] ? targets[i].type : builder.typeOf(arg),
+      )
+      .join(",");
     const helper = helpers.get(name).get(signature);
     if (!helper) fail("no matching helper " + name + "(" + signature + ")");
     if (active.has(helper)) fail("recursive helper call: " + name);
@@ -144,23 +160,52 @@ export function transpileGlsl(source) {
     const resume = start,
       outer = names;
     names = new Map();
-    helper.params.forEach(({ name }, i) => names.set(name, args[i]));
+    helper.params.forEach((param, i) => {
+      if (param.out !== "out" && args[i] === undefined)
+        fail(
+          "argument for " +
+            (param.out ?? "in") +
+            " parameter " +
+            param.name +
+            " must be initialized",
+        );
+      // An out parameter starts at zero of its type; the body must write it.
+      names.set(param.name, param.out === "out" ? zeroOf(param.type) : args[i]);
+    });
     active.add(helper);
     cursor = helper.body;
     advance();
-    const value = body(undefined, helper.params);
-    if (builder.typeOf(value) !== helper.type)
+    const lowered = body(undefined, helper.params, helper.type === "void");
+    if (helper.type !== "void" && builder.typeOf(lowered.value) !== helper.type)
       fail("return type differs for " + name);
+    if (helper.type === "void" && !statement)
+      fail("void helper " + name + " cannot be used as a value");
     active.delete(helper);
     names = outer;
+    // Output parameters become writes to the caller's variables after the body.
+    helper.params.forEach((param, i) => {
+      if (!param.out) return;
+      const target = targets[i];
+      if (!target)
+        fail(
+          "output parameter " +
+            param.name +
+            " of " +
+            name +
+            " requires an assignable variable",
+        );
+      assignments
+        .at(-1)
+        .assign(target.name, target.pattern, lowered.outs.get(param.name));
+    });
     cursor = resume;
     advance();
-    return value;
+    return lowered.value;
   }
-  function call(name, args) {
+  function call(name, args, targets = [], statement = false) {
     if (name === "shade" || name === "mainImage")
       fail("recursive call to shader entry point: " + name);
-    if (helpers.has(name)) return invoke(name, args);
+    if (helpers.has(name)) return invoke(name, args, targets, statement);
     if (
       name === "float" &&
       args.length === 1 &&
@@ -195,6 +240,63 @@ export function transpileGlsl(source) {
     if (["clamp", "smoothstep"].includes(name) && args.length === 3)
       return builder.ternary(name, ...args);
     fail("unsupported function or argument count: " + name);
+  }
+  // A call argument that is a bare variable (with an optional swizzle) can also
+  // receive an output parameter write; anything else is a plain value.
+  function lvalueTarget() {
+    if (!/^[A-Za-z_]\w*$/.test(current)) return undefined;
+    const name = current;
+    const declared = assignments.at(-1)?.typeOf(name);
+    if (!declared || !names.has(name)) return undefined;
+    const mark = start;
+    advance();
+    let pattern;
+    if (take(".")) {
+      try {
+        pattern = swizzlePattern();
+      } catch {
+        cursor = mark;
+        advance();
+        return undefined;
+      }
+    }
+    if (current !== "," && current !== ")") {
+      cursor = mark;
+      advance();
+      return undefined;
+    }
+    return {
+      name,
+      pattern,
+      type:
+        pattern === undefined
+          ? declared
+          : pattern.length === 1
+            ? "float"
+            : "vec" + pattern.length,
+    };
+  }
+  function parseCallArgs() {
+    const args = [],
+      targets = [];
+    if (!take(")")) {
+      do {
+        const target = lvalueTarget();
+        targets.push(target);
+        if (!target) {
+          args.push(expression());
+          continue;
+        }
+        const value = readValue(target.name);
+        args.push(
+          value === undefined || target.pattern === undefined
+            ? value
+            : value.swizzle(target.pattern),
+        );
+      } while (take(","));
+      expect(")");
+    }
+    return { args, targets };
   }
   function sample(operation) {
     const name = identifier();
@@ -244,14 +346,8 @@ export function transpileGlsl(source) {
         }
       } else if (samplings.has(name) && take("(")) result = sample(name);
       else if (take("(")) {
-        const args = [];
-        if (!take(")")) {
-          do {
-            args.push(expression());
-          } while (take(","));
-          expect(")");
-        }
-        result = call(name, args);
+        const { args, targets } = parseCallArgs();
+        result = call(name, args, targets);
       } else {
         result = readValue(name);
         if (
@@ -303,17 +399,34 @@ export function transpileGlsl(source) {
   function condition(left) {
     function conjunction(first) {
       let value = comparison(first);
-      while (take("&&")) value = value.multiply(comparison(arithmetic()));
+      while (take("&&")) {
+        const saved = effectMask;
+        effectMask = saved ? saved.multiply(value) : value;
+        value = value.multiply(comparison(arithmetic()));
+        effectMask = saved;
+      }
       return value;
     }
     let value = conjunction(left);
-    while (take("||")) value = value.max(conjunction(arithmetic()));
+    while (take("||")) {
+      const saved = effectMask;
+      const inactive = value.choose(0, 1);
+      effectMask = saved ? saved.multiply(inactive) : inactive;
+      value = value.max(conjunction(arithmetic()));
+      effectMask = saved;
+    }
     return value;
   }
-  function selection(test, arms) {
+  function selection(test) {
     if (++selections > MAX_SHADER_GRAPH_NODES || ++selectionDepth > 64)
       fail("conditional expansion limit exceeded");
-    const [yes, no] = arms();
+    const saved = effectMask;
+    effectMask = saved ? saved.multiply(test) : test;
+    const yes = expression();
+    effectMask = saved ? saved.multiply(test.choose(0, 1)) : test.choose(0, 1);
+    expect(":");
+    const no = expression();
+    effectMask = saved;
     selectionDepth--;
     return test.choose(yes, no);
   }
@@ -322,11 +435,7 @@ export function transpileGlsl(source) {
     if (!comparisons.has(current)) return left;
     const test = condition(left);
     expect("?");
-    return selection(test, () => {
-      const yes = expression();
-      expect(":");
-      return [yes, expression()];
-    });
+    return selection(test);
   }
   advance();
   function staticLoopInteger(spelling, allowFloat) {
@@ -418,18 +527,29 @@ export function transpileGlsl(source) {
       while (current && current !== ")") advance();
       expect(")");
     } else {
-      if (resultType === "void") fail("helpers require a return value");
       const params = [];
       if (current !== ")")
         do {
-          const mutable = !take("const");
-          take("in");
+          const immutable = take("const");
+          let qualifier = "in";
+          if (take("out")) qualifier = "out";
+          else if (take("inout")) qualifier = "inout";
+          else take("in");
+          if (immutable && qualifier !== "in")
+            fail("const requires an in parameter");
           const declared = type(),
             param = identifier();
           if (params.some((p) => p.name === param))
             fail("duplicate helper parameter " + param);
-          params.push({ type: declared, name: param, mutable });
+          params.push({
+            type: declared,
+            name: param,
+            mutable: !immutable,
+            out: qualifier === "in" ? undefined : qualifier,
+          });
         } while (take(","));
+      if (resultType === "void" && !params.some((p) => p.out))
+        fail("void helper requires an output parameter");
       const signature = params.map((p) => p.type).join(",");
       if (!helpers.has(name)) helpers.set(name, new Map());
       const overloads = helpers.get(name);
@@ -497,11 +617,14 @@ export function transpileGlsl(source) {
   expect(")");
   builder.output.color = body(output, [
     { name: coordinate, type: "vec2", mutable },
-  ]);
+  ]).value;
   return builder.graph();
 
-  function body(output, params = []) {
+  function body(output, params = [], voidReturn = false) {
     const returns = [];
+    const outputs = params.filter((param) => param.out);
+    const snapshot = () =>
+      new Map(outputs.map((param) => [param.name, names.get(param.name)]));
     let slots = new Map(params.map((param) => [param.name, param]));
     let writes = new Map();
     const outputValue = Symbol("function output");
@@ -510,6 +633,41 @@ export function transpileGlsl(source) {
       slots.set(output, outputSlot);
       names.set(output, undefined);
     }
+    // Call arguments and out-parameter writes land in the innermost active
+    // function body, which owns the visible slots and their write merging.
+    assignments.push({
+      typeOf: (name) => slots.get(name)?.type,
+      assign: (name, pattern, value) => {
+        const slot = slots.get(name);
+        if (!slot) fail("assignment requires an initialized local: " + name);
+        const before = readValue(name);
+        if (pattern !== undefined || effectMask) {
+          if (before === undefined)
+            fail("variable used before assignment: " + name);
+        }
+        if (effectMask) {
+          if (pattern !== undefined) {
+            try {
+              value = before.withComponents(
+                pattern,
+                effectMask.choose(value, before.swizzle(pattern)),
+              );
+            } catch (error) {
+              if (!(error instanceof RangeError)) throw error;
+              fail(error.message);
+            }
+          } else value = effectMask.choose(value, before);
+        } else if (pattern !== undefined) {
+          try {
+            value = before.withComponents(pattern, value);
+          } catch (error) {
+            if (!(error instanceof RangeError)) throw error;
+            fail(error.message);
+          }
+        }
+        assign(slot, value);
+      },
+    });
     const loops = [];
     const enabled = 1;
     let disabled;
@@ -751,11 +909,15 @@ export function transpileGlsl(source) {
       if (immutable || types.has(current)) {
         const declared = type(),
           name = identifier();
-        expect("=");
-        const value = expression();
+        const initialized = take("=");
+        // A declared-but-unwritten local reads as zero of its type in the
+        // closed graph; const declarations still require an initializer.
+        const value = initialized ? expression() : zeroOf(declared);
         expect(";");
-        if (builder.typeOf(value) !== declared)
-          fail("initializer type differs for " + name);
+        if (initialized) {
+          if (builder.typeOf(value) !== declared)
+            fail("initializer type differs for " + name);
+        } else if (immutable) fail("const requires an initializer");
         if (declaredHere.has(name)) fail("duplicate variable " + name);
         declaredHere.add(name);
         slots.set(name, { name, type: declared, mutable: !immutable });
@@ -763,23 +925,39 @@ export function transpileGlsl(source) {
         return true;
       }
       if (take("return")) {
-        const value = output ? names.get(outputValue) : expression();
-        if (!value) fail("return requires an initialized output");
-        expect(";");
+        const bare = take(";");
+        if (!bare && voidReturn) fail("void helper cannot return a value");
+        if (bare && !voidReturn && !output) fail("return requires a value");
+        const value = output
+          ? names.get(outputValue)
+          : bare
+            ? undefined
+            : expression();
+        if ((!bare || output) && !value)
+          fail("return requires an initialized output");
+        if (!bare) expect(";");
         const loopMask = executionMask(),
           path = guard?.();
         const mask =
           loopMask && path ? loopMask.multiply(path) : (loopMask ?? path);
-        returns.push({ mask, value });
+        returns.push({ mask, value, outs: snapshot() });
         // Inactive lanes may still reach a later return outside this loop.
         return loopMask !== undefined;
       }
-      const name = identifier(),
-        slot = slots.get(name);
+      const name = identifier();
+      if (take("(")) {
+        const { args, targets } = parseCallArgs();
+        call(name, args, targets, true);
+        expect(";");
+        return true;
+      }
+      const slot = slots.get(name);
       if (!slot) fail("assignment requires an initialized local: " + name);
       const pattern = take(".") ? swizzlePattern() : undefined;
       const before = readValue(name);
       const compound = infix.get(current.slice(0, -1));
+      if (before === undefined && (compound || pattern !== undefined))
+        fail("variable used before assignment: " + name);
       if (compound && current.endsWith("=")) advance();
       else expect("=");
       let value = expression();
@@ -810,13 +988,25 @@ export function transpileGlsl(source) {
     // Only declarations from this function share the initial block's scope.
     if (block(undefined, new Set(slots.keys()))) {
       const value = names.get(outputValue);
-      if (!output || !value) fail("all paths must produce an output");
-      returns.push({ value });
+      if (!voidReturn && (!output || !value))
+        fail("all paths must produce an output");
+      returns.push({ value, outs: snapshot() });
     }
-    let value = returns.pop().value;
-    for (const entry of returns.reverse())
-      value = entry.mask.choose(entry.value, value);
-    return value;
+    const last = returns.pop();
+    let value = last.value;
+    const merged = new Map(last.outs);
+    for (const entry of returns.reverse()) {
+      if (!voidReturn) value = entry.mask.choose(entry.value, value);
+      for (const [name, written] of entry.outs)
+        merged.set(
+          name,
+          entry.mask === undefined
+            ? written
+            : entry.mask.choose(written, merged.get(name)),
+        );
+    }
+    assignments.pop();
+    return { value, outs: merged };
   }
 }
 

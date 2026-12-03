@@ -755,3 +755,5 @@ produce.
 | -------------------------------- | --------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | #1399 material and namespace (3) | `NodeMaterial`, `NodeMaterialObserver`, `Three_TSL` | [Host-only package checks](../packages/materials/tests/node-material-observer.test.ts) |
 | #1399 range and reference (3)    | `RangeNode`, `range`, `reference$1`                 | [Host-only package checks](../packages/materials/tests/shader-range-reference.test.ts) |
+
+Issue #1385 credits no TSL binding. The offline GLSL transpiler gained helper out and inout parameters, which lower to caller-scope writes in the native graph; the r187 GLSL transpiler emits by-value TSL Fn parameters whose writes do not reach the caller, so the comparison pins that divergence instead of crediting a name. [Out-parameter comparison](../tests/browser/fixtures/offline-glsl-outparam-check.ts) · [Package checks](../packages/materials/tests/glsl-offline.test.mjs)
