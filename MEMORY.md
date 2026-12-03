@@ -45,7 +45,7 @@ readable; never delete the pointer itself.
   27 finite coefficients in both engines (r187 throws on a missing `sh`), so a
   26- or 28-value record is a malformed record, not a truncation. The writer
   refuses non-finite light scalars/colours/probe coefficients _before_
-  `JSON.stringify`, because `null` would reload in r187 as the default   rather
+  `JSON.stringify`, because `null` would reload in r187 as the default rather
   than as the authored value.
 - 2026-12-03 — #1406a closer after merging #1467: the first 133/78 split is
   superseded. After mapping `WebGLCoordinateSystem`, `WebGPUCoordinateSystem`,
