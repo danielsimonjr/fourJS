@@ -692,7 +692,7 @@ route. Neither overlaps the 271 outside names credited on main through #1397b,
 so they raise outside-inventory credit from **271** to **273** and the
 documented lower bound to **799 of 819** (526 inventory + 273 outside).
 
-Both classes take `constructor(count, itemSize, typeClass = Float32Array)`,
+Both classes take constructor(count, itemSize, typeClass = Float32Array),
 where the first argument may be a typed array that becomes the buffer while
 `itemSize` still follows it. The round trip runs on WebGPU only, as the plan
 states: r187 documents storage attributes as WebGPU-only, and fourJS's WebGL 2
