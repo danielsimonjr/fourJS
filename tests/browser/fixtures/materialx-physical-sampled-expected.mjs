@@ -197,7 +197,7 @@ export function expectedDielectricLit(roughness, halves) {
 }
 
 /** The direct-light model's per-channel colour at one sampled factor pair. */
-function litColor(roughness, metalness, halves) {
+export function litColor(roughness, metalness, halves) {
   const alpha = Math.max(roughness, MIN_ROUGHNESS) ** 2;
 
   const dotNL = clamp01(dot3(NORMAL, LIGHT_DIRECTION));

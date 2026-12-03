@@ -398,3 +398,94 @@ it("broadcasts a sampled color3FA scalar power into a color surface", async () =
     tex.dispose();
   }
 });
+
+it("refuses malformed sampled factor graphs on every physical family", async () => {
+  const texture = new Texture({ width: 2, height: 1 });
+  const families = [
+    ["gltf_pbr", "roughness", "metallic"],
+    ["standard_surface", "specular_roughness", "metalness"],
+    ["open_pbr_surface", "specular_roughness", "base_metalness"],
+  ] as const;
+  const metalNode =
+    '<multiply name="metal" type="float"><input name="in1" nodename="sb" output="outz"/><input name="in2" value=".75"/></multiply>';
+  const document = (
+    category: string,
+    rough: string,
+    metal: string,
+    roughNode: string,
+    imageA?: string,
+  ) => {
+    const image =
+      imageA ??
+      '<image name="a" type="color3"><input name="file" value="a.png"/></image>';
+    return (
+      `<materialx>${image}<image name="b" type="color3"><input name="file" value="b.png"/></image>` +
+      `<separate3 name="sa" type="multioutput"><input name="in" nodename="a"/></separate3>` +
+      `<separate3 name="sb" type="multioutput"><input name="in" nodename="b"/></separate3>` +
+      roughNode +
+      metalNode +
+      `<${category} name="ink" type="surfaceshader"><input name="base_color" value=".8,.7,.6"/><input name="${rough}" nodename="rough"/><input name="${metal}" nodename="metal"/></${category}>` +
+      `<surfacematerial name="swatch" type="material"><input name="surfaceshader" nodename="ink"/></surfacematerial></materialx>`
+    );
+  };
+  const wellFormedRough =
+    '<multiply name="rough" type="float"><input name="in1" nodename="sa" output="outy"/><input name="in2" value=".5"/></multiply>';
+  const malformedRough: Record<string, string> = {
+    "reads the red lane":
+      '<multiply name="rough" type="float"><input name="in1" nodename="sa" output="outx"/><input name="in2" value=".5"/></multiply>',
+    "divides by the factor":
+      '<divide name="rough" type="float"><input name="in1" nodename="sa" output="outy"/><input name="in2" value=".5"/></divide>',
+    "mixes the texel with a constant":
+      '<mix name="rough" type="float"><input name="bg" nodename="sa" output="outy"/><input name="fg" value=".25"/><input name="mix" value=".5"/></mix>',
+    "adds a constant":
+      '<add name="rough" type="float"><input name="in1" nodename="sa" output="outy"/><input name="in2" value=".1"/></add>',
+  };
+  try {
+    for (const [category, rough, metal] of families) {
+      const good = await createMaterialXLoader().load(
+        new Response(document(category, rough, metal, wellFormedRough)),
+        "good.mtlx",
+      );
+      const bound = instantiateMaterialXSurface(
+        good.materials[0],
+        () => texture,
+      );
+      try {
+        expect(bound.kind, `${category} well-formed control`).toBe("standard");
+      } finally {
+        bound.dispose();
+      }
+      for (const [name, roughNode] of Object.entries(malformedRough)) {
+        const bad = await createMaterialXLoader().load(
+          new Response(document(category, rough, metal, roughNode)),
+          "bad.mtlx",
+        );
+        expect(
+          () => instantiateMaterialXSurface(bad.materials[0], () => texture),
+          `${category} ${name}`,
+        ).toThrow(/Unsupported sampled/);
+      }
+    }
+    // A per-fragment transform of the sampled texel is refused, not silently
+    // flattened into a factor map.
+    const placed = await createMaterialXLoader().load(
+      new Response(
+        document(
+          "gltf_pbr",
+          "roughness",
+          "metallic",
+          wellFormedRough,
+          '<texcoord name="t1" type="vector2"><input name="index" value="1"/></texcoord>' +
+            '<place2d name="p" type="vector2"><input name="texcoord" nodename="t1"/></place2d>' +
+            '<image name="a" type="color3"><input name="file" value="a.png"/><input name="texcoord" nodename="p"/></image>',
+        ),
+      ),
+      "placed.mtlx",
+    );
+    expect(() =>
+      instantiateMaterialXSurface(placed.materials[0], () => texture),
+    ).toThrow(/Unsupported sampled/);
+  } finally {
+    texture.dispose();
+  }
+});
