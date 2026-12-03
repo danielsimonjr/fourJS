@@ -5375,7 +5375,7 @@ magnitude-preserving direction transforms for ray picking.
   evaluated standalone as a `MeshBasicNodeMaterial` `fragmentNode` works (no lit
   material needed) as long as `renderer.shadowMap.enabled` is true; shadow casters
   sitting between the camera and the receiver MUST carry `colorWrite: false,
-  depthWrite: false` or they cover the receiver in the color pass; and
+depthWrite: false` or they cover the receiver in the color pass; and
   `shadow(light, customShadow)` cannot move a planar mask when geometry matches.
   Supersedes the 774/783-of-819 part-2 draft counts.
 

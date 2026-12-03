@@ -397,7 +397,10 @@ window.shadowNodesProbe = async (gpu) => {
     refOffPoint.shadow.camera.near = POINT.near;
     refOffPoint.shadow.camera.far = POINT.far;
     refScene.add(refOffPoint);
-    const refOffBox = new T.Mesh(new T.BoxGeometry(2, 4, 0.4), invisibleCaster());
+    const refOffBox = new T.Mesh(
+      new T.BoxGeometry(2, 4, 0.4),
+      invisibleCaster(),
+    );
     refOffBox.castShadow = true;
     refOffBox.position.set(-1.2, 0, 1.0);
     refScene.add(refOffBox);
