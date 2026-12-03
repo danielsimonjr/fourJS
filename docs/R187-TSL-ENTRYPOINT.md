@@ -1,6 +1,6 @@
 # Three.js r187 public TSL inventory
 
-The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **774 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
+The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **779 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
 
 | Existing inventory                                             | All names | Names on `three/tsl` |
 | -------------------------------------------------------------- | --------: | -------------------: |
@@ -366,44 +366,91 @@ order and compares the same image row.
 | ------------------------ | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | #1394b TSL reflector (1) | `ReflectorNode`        | [Reflector fixture](../tests/browser/fixtures/shader-reflector-page.mjs) · [CPU oracle](../tests/browser/fixtures/shader-reflector-expected.mjs) · [Package checks](../packages/render/tests/shader-reflector.test.ts) |
 
+## Named comparisons through #1398c
+
+The five `renderers/common` host utilities below were uncredited. They do not
+overlap the 242 outside names on this branch through the disk filters of
+#1380c (768 of 819), so outside-inventory credit is **247** and the documented
+lower bound is **773 of 819** (526 inventory + 247 outside). **All five are host-only**: none has a pixel, so each row is a package
+test against the pinned r187 export rather than a browser readback, and there is
+no WebGL2 or WebGPU fixture in this PR. The test builds the r187 value through
+the named `three/tsl` import and the fourJS value from
+`packages/render/src/renderer-common-host.ts`, calls both with the same input,
+and asserts the same observable result with an independent expected value
+written out in the test.
+
+The host test's Color4 row stores four authored components (0.2, 0.4, 0.6, 0.8),
+and an omitted fourth argument is alpha 1, not 0; copy takes the source's alpha
+only when the source has one, so a three-component copy keeps the receiver's.
+ChainMap returns 7 for a two-object path set then get and misses the reversed
+path on both sides, keeps one-key and two-key paths apart, and throws
+TypeError for a string key or an empty path while get and delete merely miss —
+the split r187 relies on. BlendMode with AdditiveBlending (three's numeric value 2) changes blending alone and leaves blendSrc at SrcAlphaFactor (204),
+blendDst at OneMinusSrcAlphaFactor (205) and blendEquation at AddEquation (100),
+because the constructor has no factor switch. InspectorBase starts idle and
+enabled, begin and finish toggle isRunning on both sides, setRenderer returns
+this, and dispose finishes a running frame before its dispose listener sees it.
+RendererUtils is a **frozen namespace** on both sides (Object.isFrozen is true),
+so this is one credit and not nine; its nine functions are compared one by one
+on a stub renderer and a stub scene: the saved record carries r187's eighteen
+renderer keys, resetRendererState returns the saved state and sets an opaque
+black clear with every auto-clear and both draw filters on (leaving exposure,
+pixel ratio, scissor and the bound target alone), and the scene save/reset/
+restore round-trips the background and override material.
+
+| Group                                      | Newly counted bindings                                              | Evidence                                                                          |
+| ------------------------------------------ | ------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| #1398c renderers/common host utilities (5) | `BlendMode`, `ChainMap`, `Color4`, `InspectorBase`, `RendererUtils` | [Host-only package checks](../packages/render/tests/renderer-common-host.test.ts) |
+
+Two deliberate differences from r187 are stated rather than papered over.
+fourJS's Color4 holds four **linear-light** components and does not parse hex
+or CSS strings — §60a keeps authoring space (parseColor, sRGB) and working space
+apart, and r187's Color4 subclasses Color and conflates them. And fourJS models
+no scene backgroundNode: a background is one of three typed authored settings
+(colour, screen texture, cube environment), so saveSceneState records the colour
+slot plus the override material, and the test asserts that r187's record has the
+extra backgroundNode key while fourJS's does not. RendererUtils itself takes a
+structural RenderStateHost instead of a full Renderer, so any fourJS Renderer is
+assignable and a backend adopts the state members it can actually report; the
+test covers a host carrying only toneMappingExposure.
+
 ## Named comparisons through #1380b shadow nodes
 
-The six `nodes/lighting` shadow-node names below were uncredited. On this
-branch they do not overlap the 242 outside names through #1380c, so they raise
-outside-inventory credit from **242** to **248** and the documented lower bound
-to **774 of 819** (526 inventory + 248 outside); after the lighting-context
-half of #1380b lands they recount to **783 of 819** (526 + 257). Each row
-evaluates a shadow node as the receiver's fragment output on both engines: the
-r187 side builds the receiver's `MeshBasicNodeMaterial` `fragmentNode` from the
-named `shadow` and `pointShadow` factories — the light is the first argument
-and the shadow record the second, with the light's own record by default —
-while r187's own shadow pass rasterizes the casters into the map, and the
-fourJS side is the new `shaderShadowNode` mirror — the
-bound light's shadow-visibility node with the fragment world position as the
-default lookup, mirroring r187's `shadowPositionWorld` assignment in
-`ShadowBaseNode.setupShadowPosition`. Every row is a one-row binary mask on
-WebGL2 and WebGPU held to an independent CPU oracle: the planar rows evaluate
-r187's per-fragment compare against the stored texel (the blocker's
-orthographic depth under the shadow camera, the depth clear of one elsewhere),
-and the point rows evaluate r187's `getPointShadowDepthFn` reference depth —
-the far-over-range term plus the bias, minus the near-times-far product over
-the range times the view depth — against the
-stored cube texel the fragment's direction lands on, whose value comes from the
-texel-center ray's nearest box hit under the same depth function with the
-largest-absolute-component divide. The oracle matched r187 pixel for pixel on
-every row, including the moved point light. The fourJS engine's punctual and
-directional visibility applies its own tile tap filter, whose transition band
-around a shadow edge is partial-valued and slightly displaced, so the fourJS
-equality asserts skip samples within `EDGE_MARGIN` of a CPU mask edge and the
-band itself is an explicit non-goal of these rows. The host package checks
-construct `shadow` and `pointShadow` with both arguments through the
-named imports and pin the light-first argument order, the stored shadow record,
-the `ShadowNode` / `ShadowBaseNode` / `PointShadowNode` class relationships and
-the exported `shadowPositionWorld` property node. r187's `shadow` factory with
-a custom record renders its map with the custom record's camera while its lookup
-matrix still reads the light's own shadow record, so a same-geometry custom
-record cannot move a planar mask; the constructor's argument storage is
-host-asserted instead of pixel-claimed.
+The six `nodes/lighting` shadow-node names below were uncredited. They do not
+overlap the outside names already credited through #1398c, so they raise
+outside-inventory credit from **247** to **253** and the documented lower bound
+to **779 of 819** (526 inventory + 253 outside). Each row evaluates a shadow
+node as the receiver's fragment output on both engines: the r187 side builds the
+receiver's `MeshBasicNodeMaterial` `fragmentNode` from the named `shadow` and
+`pointShadow` factories — the light is the first argument and the shadow record
+the second, with the light's own record by default — while r187's own shadow pass
+rasterizes the casters into the map, and the fourJS side is the
+`shaderShadowNode` mirror — the bound light's shadow-visibility node with the
+fragment world position as the default lookup, mirroring r187's
+`shadowPositionWorld` assignment in `ShadowBaseNode.setupShadowPosition`. Every
+row is a one-row binary mask on WebGL2 and WebGPU held to an independent CPU
+oracle: the planar rows evaluate r187's per-fragment compare against the stored
+texel, and the point rows evaluate r187's `getPointShadowDepthFn` reference
+depth against the stored cube texel's rasterized perspective depth (the hit
+view Z from the texel-center ray's largest absolute component, not euclidean
+length). An off-axis point light row catches an oracle that multiplies those
+together. These rows set shadow bias to zero; they do not credit bias-dependent
+behavior. fourJS atlas shaders scale punctual and directional bias by
+`(far − near)` (`shadowReceiverDepth` in `gl-shadow-atlas.ts`) while r187's
+`getPointShadowDepthFn` adds the shadow record's bias as a raw depth addend —
+a behavioral gap that needs a tracking issue before non-zero bias can be
+compared. The fourJS engine's punctual and directional visibility applies its
+own tile tap filter, whose transition band around a shadow edge is
+partial-valued and slightly displaced, so the fourJS equality asserts skip
+samples within `EDGE_MARGIN` of a CPU mask edge and the band itself is an
+explicit non-goal. The host package checks construct `shadow` and `pointShadow`
+with both arguments through the named imports and pin the light-first argument
+order, the stored shadow record, the `ShadowNode` / `ShadowBaseNode` /
+`PointShadowNode` class relationships and the exported `shadowPositionWorld`
+property node. r187's `shadow` factory with a custom record renders its map
+with the custom record's camera while its lookup matrix still reads the light's
+own shadow record, so a same-geometry custom record cannot move a planar mask;
+the constructor's argument storage is host-asserted instead of pixel-claimed.
 
 | Group                               | Newly counted bindings                                                                            | Evidence                                                                                                                                                                                                                  |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

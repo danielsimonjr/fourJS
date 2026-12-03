@@ -10,6 +10,36 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-03 — #1398c adds r187's five host `src/renderers/common/` utilities
+  (`BlendMode`, `ChainMap`, `Color4`, `InspectorBase`, `RendererUtils`) to
+  `@fourjs/render` as `RendererBlendMode`, `ChainMap`, `Color4`,
+  `InspectorBase` and the frozen `rendererUtils` namespace. All five are
+  host-only (no pixel), so the comparison is
+  `packages/render/tests/renderer-common-host.test.ts` against `three/tsl`; the
+  ledger rises to **773 of 819** (**526** inventory + **247** outside). Facts
+  that are easy to get wrong: `new BlendMode(AdditiveBlending)` does **not**
+  switch the factors — the constructor assigns `blending` and then always writes
+  `SrcAlphaFactor` (204), `OneMinusSrcAlphaFactor` (205) and `AddEquation`
+  (100), so a mode/factor mismatch is representable on purpose; `ChainMap` keys
+  are objects, `set` on a primitive key or on an empty path throws `TypeError`
+  while `get`/`delete` merely miss; and `resetRendererState` deliberately leaves
+  exposure, colour space, pixel ratio, scissor and the bound target untouched, so
+  "reset" is not "everything". Two fourJS differences are stated in the ledger
+  rather than hidden: our `Color4` holds linear components and parses nothing
+  (§60a separates authoring sRGB from working space, where r187's
+  `Color4 extends Color` conflates them), and we model no `scene.backgroundNode`
+  — `saveSceneState` therefore records the colour slot plus the override
+  material, and the test asserts r187's extra key is absent on our side.
+
+- 2026-12-03 — Closer review of #1398c (PR #1452) at `e8681ef2`: the five
+  host comparisons, r187 argument order, AdditiveBlending-from-`three`,
+  `clearAlpha ?? 1` restore, and 773 = 526 + 247 all hold. The #1398c
+  entry-point paragraph had said the five names "do not overlap the 240
+  outside names through #1394b" while jumping to 247; that 240 was
+  #1394b's figure and 240 + 5 is 245. The branch's real prior outside
+  count is 242 (768 of 819 after the disk filters of #1380c). Prose now
+  names that 242 so the +5 is not a 7-name jump.
+
 - 2026-12-02 — #1382b adds r187's EON and SH helpers
   (`BRDF_EON`, `EON_DirectionalAlbedo`, `EnvironmentBRDF`, `getShIrradianceAt`)
   as `shaderBrdfEon`, `shaderEonDirectionalAlbedo`, `shaderEnvironmentBrdf`,
@@ -5331,23 +5361,22 @@ magnitude-preserving direction transforms for ray picking.
 - 2026-12-03 — #1380b part 2 credits the six r187 shadow-node constructors
   (`ShadowNode`, `ShadowBaseNode`, `PointShadowNode`, `shadow`, `pointShadow`,
   `shadowPositionWorld`) through `@fourjs/render`'s `shaderShadowNode` and the
-  shadow-node fixture. On this branch the bound is **774 of 819** (**526** +
-  **248**); with part 1's lighting contexts it recounts to **783 of 819**.
-  Three r187 facts are easy to get wrong: the shadow node evaluated standalone
-  as a `MeshBasicNodeMaterial` `fragmentNode` works (no lit material needed) as
-  long as `renderer.shadowMap.enabled` is true; shadow casters sitting between
-  the camera and the receiver MUST carry `colorWrite: false, depthWrite: false`
-  or they cover the receiver in the color pass and every readback reads the
-  caster's surface; and `shadow(light, customShadow)` renders its map with the
-  custom record's camera while its lookup matrix still reads the light's own
-  shadow record, so a same-geometry custom record cannot move a planar mask —
-  the constructor's argument storage is host-asserted instead. The fourJS
-  punctual/directional visibility applies its own tile tap filter, so its
-  shadow-edge band is partial-valued (0.333/0.667 steps) and the fixture
-  excludes samples within `EDGE_MARGIN` of the CPU mask edge. The point-row CPU
-  oracle models the per-fragment compare against the TEXEL-CENTER ray's stored
-  depth, not the fragment's own ray — that distinction is what makes the
-  shadowed region extend past the geometric silhouette by up to one texel.
-  Supersedes nothing; extends the 777-of-819 entry above.
+  shadow-node fixture. After merging `origin/main` at **773 of 819** (#1398c),
+  part 2 alone raises the bound to **779 of 819** (**526** + **253**); part 1's
+  nine lighting-context names land on a separate PR (#1449) and are not counted
+  here. Review fixed the point oracle stored depth: r187's cube texel holds
+  perspective depth `depthA - nearFar / viewZ` for the hit's largest absolute
+  ray component, not `nearFar / (euclideanLength * maxAbs)`; the `point-off-axis`
+  GPU row and `shadow-node-oracle.test.ts` guard that rule. These rows keep
+  `bias = 0`; fourJS punctual/directional shaders scale bias by `(far − near)`
+  (`shadowReceiverDepth` in `gl-shadow-atlas.ts`) while r187's `getPointShadowDepthFn`
+  adds raw bias — a real parity gap that needs a tracking issue before non-zero
+  bias comparisons. Three r187 facts are easy to get wrong: the shadow node
+  evaluated standalone as a `MeshBasicNodeMaterial` `fragmentNode` works (no lit
+  material needed) as long as `renderer.shadowMap.enabled` is true; shadow casters
+  sitting between the camera and the receiver MUST carry `colorWrite: false,
+  depthWrite: false` or they cover the receiver in the color pass; and
+  `shadow(light, customShadow)` cannot move a planar mask when geometry matches.
+  Supersedes the 774/783-of-819 part-2 draft counts.
 
 - 2026-12-03 — Wave 3b plan review (#1448) against `three@0.187.0`: `NormalBlending` / `AdditiveBlending` / blend factors are **not** `three/tsl` exports (import from `three`). `ChainMap` keys must be objects (`WeakMap`). `InspectorBase.begin`/`finish` toggle `isRunning`. `ComputeNode([8,1,1])` writes `localId.x` as 0..7, not 0 or 1, and does not pad `[8]`. Omitting a workgroup barrier is not a CPU-stable `0`. `ToonOutlinePassNode` / `toonOutlinePass` are already in the 768. #1380b was not edited.

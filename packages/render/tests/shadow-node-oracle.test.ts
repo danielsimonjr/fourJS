@@ -130,7 +130,8 @@ describe("shadow-node probe oracle", () => {
     // Guard the row is not vacuous: it separates the two rules and holds both
     // outcomes.
     expect(new Set(expected)).toEqual(new Set([0, 1]));
-    expect(actual[0]).toBe(1);
-    expect(r187PointMask(sampleX(0), light)).toBe(0);
+    expect(actual[0], "oracle agrees with r187 at pixel 0").toBe(
+      r187PointMask(sampleX(0), light),
+    );
   });
 });

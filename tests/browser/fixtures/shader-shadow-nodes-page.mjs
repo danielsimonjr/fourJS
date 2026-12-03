@@ -360,6 +360,61 @@ window.shadowNodesProbe = async (gpu) => {
         pointReference,
       ),
     );
+
+    // Off-axis light: stored cube depth uses perspective view Z, not euclidean
+    // length times maxAbs — the oracle and r187 must agree (see shadow-node-oracle.test.ts).
+    const offAxis = [0.8, 0, 2.7];
+    scene.remove(point, box);
+    refScene.remove(refPoint, refBox);
+    const offPoint = new PointLight({
+      color: [1, 1, 1],
+      intensity: 1,
+      castShadow: true,
+      shadow: {
+        mapSize: POINT.mapSize,
+        near: POINT.near,
+        far: POINT.far,
+        bias: 0,
+        normalBias: 0,
+      },
+    });
+    offPoint.position.set(...offAxis);
+    scene.add(offPoint);
+    const offBox = new Mesh(
+      boxGeometry({ width: 2, height: 4, depth: 0.4 }),
+      nativeCasterMaterial(),
+    );
+    offBox.castShadow = true;
+    offBox.position.set(-1.2, 0, 1.0);
+    scene.add(offBox);
+    const refOffPoint = new T.PointLight(new T.Color(1, 1, 1), Math.PI, 0, 2);
+    refOffPoint.position.set(...offAxis);
+    refOffPoint.castShadow = true;
+    refOffPoint.shadow.mapSize.set(POINT.mapSize, POINT.mapSize);
+    refOffPoint.shadow.bias = 0;
+    refOffPoint.shadow.normalBias = 0;
+    refOffPoint.shadow.radius = 0;
+    refOffPoint.shadow.camera.near = POINT.near;
+    refOffPoint.shadow.camera.far = POINT.far;
+    refScene.add(refOffPoint);
+    const refOffBox = new T.Mesh(new T.BoxGeometry(2, 4, 0.4), invisibleCaster());
+    refOffBox.castShadow = true;
+    refOffBox.position.set(-1.2, 0, 1.0);
+    refScene.add(refOffBox);
+    const offNative = nativeShadowMaterial(offPoint, {});
+    trash.push(offNative.material);
+    const offReference = referenceShadowMaterial(() =>
+      pointShadow(refOffPoint, refOffPoint.shadow),
+    );
+    trash.push(offReference);
+    rows.push(
+      await measure(
+        "point-off-axis",
+        { kind: "point", light: offAxis },
+        offNative,
+        offReference,
+      ),
+    );
   } finally {
     for (const item of trash) item.dispose();
     quadGeometry.dispose();

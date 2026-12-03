@@ -55,6 +55,7 @@ export function registerShadowNodesTest(): void {
       "shadow-displaced-lookup",
       "point-default",
       "point-moved",
+      "point-off-axis",
     ])
       expect(names.has(name), name).toBe(true);
     for (const row of rows)
@@ -87,6 +88,14 @@ export function registerShadowNodesTest(): void {
       ),
       "moving the point light moves the mask",
     ).toBe(true);
+    const pointOffAxis = byName.get("point-off-axis")!;
+    expect(
+      pointOffAxis.expected.some(
+        (value, index) => value !== pointDefault.expected[index],
+      ),
+      "the off-axis point light moves the mask",
+    ).toBe(true);
+    expect(new Set(pointOffAxis.expected)).toEqual(new Set([0, 1]));
 
     for (const row of rows) {
       let shadowed = 0;

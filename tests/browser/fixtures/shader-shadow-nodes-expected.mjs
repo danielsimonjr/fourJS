@@ -132,9 +132,8 @@ export function expectedPointAt(xq, row) {
   const entry = rayBoxEntry(light, ray, BOX);
   let stored = 1;
   if (entry !== null) {
-    const hitDistance = entry * Math.hypot(centerDx, centerDy, 1);
-    const hitMaxAbs = Math.max(...ray.map((value) => Math.abs(value * entry)));
-    stored = depthA - nearFar / (hitDistance * hitMaxAbs);
+    const hitViewZ = Math.max(...ray.map((value) => Math.abs(value * entry)));
+    stored = depthA - nearFar / hitViewZ;
   }
   return reference <= stored ? 1 : 0;
 }

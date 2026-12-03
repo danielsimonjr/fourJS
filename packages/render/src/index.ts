@@ -900,3 +900,27 @@ export {
   type ShaderReflectorOutput,
   type ShaderReflectorRenderer,
 } from "./shader-reflector.js";
+
+export {
+  ChainMap,
+  Color4,
+  InspectorBase,
+  RendererBlendMode,
+  rendererUtils,
+  resetRendererAndSceneState,
+  resetRendererState,
+  resetSceneState,
+  restoreRendererAndSceneState,
+  restoreRendererState,
+  restoreSceneState,
+  saveRendererAndSceneState,
+  saveRendererState,
+  saveSceneState,
+  type InspectorEventMap,
+  type RendererAndSceneState,
+  type RendererBlendingMode,
+  type RendererState,
+  type RenderObjectFunction,
+  type RenderStateHost,
+  type SceneState,
+} from "./renderer-common-host.js";
