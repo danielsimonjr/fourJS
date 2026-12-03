@@ -137,7 +137,8 @@ describe("r187 constants.js audit", () => {
       }
       mappedRows++;
       const match = /^`([^`]+)`$/.exec(row.fourJSName);
-      expect(match, `fourJS reference format for ${name}`).not.toBeNull();
+      if (match === null)
+        expect.unreachable(`fourJS reference format for ${name}`);
       const reference = match[1];
       const at = reference.indexOf("#");
       expect(at, `identifier separator for ${name}`).toBeGreaterThan(0);
