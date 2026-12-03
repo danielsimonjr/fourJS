@@ -30,6 +30,40 @@ specification; until then, entries are grouped by date under **Unreleased**.
   documented lower bound stays at 814 of 819. WebGPU cutout coverage is
   #1387b; sprite and skinned casters still cast their full silhouette.
 
+### 2026-12-03 — r187 legacy utility audit (#1406b, closes #1406)
+
+- `docs/R187-LEGACY-UTILS.md` enumerates the legacy and utility exports of the
+  r187 core `three` route that are not `src/constants.js` bindings and not
+  classes: **16 module-level helpers** (8 plain functions, 7 plain-object
+  namespaces, 1 `LoadingManager` instance) plus the **2 deprecated class
+  names** the core bundle still exports (`Clock` since r183, `Source` since
+  r186) — **18 rows**, of which **6** map to a real fourJS export (`warn`→
+  `devWarn`, `warnOnce`→`devWarnOnce`, `ColorManagement`, `MathUtils`, the
+  `Clock` type alias of `TimeState`, and `Source`→the renamed
+  `TextureSource`) and **12** record documented no-equivalent reasons (the
+  `src/utils.js` console pair, the `ShaderChunk`/`ShaderLib`/
+  `UniformsLib`/`UniformsUtils` GLSL tables declined by RFC 0012, `Cache`,
+  `DefaultLoadingManager`, `WebGLUtils`, `createCanvasElement`). A
+  member-by-member `MathUtils` table covers all 24 r187 members (21 mapped,
+  `randInt`/`randFloat`/`randFloatSpread` documented as seeded-stream
+  composition).
+- `packages/core/tests/r187-legacy-utils.test.ts` derives the row set from the
+  installed package at test time — route exports from
+  `node_modules/three/build/three.module.js` (the bundle the parity inventory
+  CLI enumerates), constants subtracted, runtime shapes classified, deprecated
+  names read from the pinned `@deprecated` docblocks — and fails on a missing
+  row, a stale row, a changed shape or deprecation release, a mapped row that
+  does not resolve through the fourJS export scan, or a `no equivalent` name
+  that fourJS exports. Mapped values are exercised against r187: every mapped
+  `MathUtils` member at fixed inputs, the bit-identical Mulberry32 stream
+  behind `seededRandom`/`createMulberry32`, all six proper-Euler orders,
+  UUID shape, exact `ColorManagement` conversions, and the console/warning
+  sinks; the declined helpers are probed so the table records what fourJS
+  declines. No `three/tsl` name is credited; the documented lower bound stays
+  at **814 of 819** (ledger delta 0).
+- `packages/core/package.json` gains the test-only `@fourjs/math`,
+  `three` and `@types/three` dev dependencies the audit imports.
+
 ### 2026-12-03 — r187 film-family shader add-ons, per uniform (#1409a)
 
 - `tests/browser/fixtures/addon-film-page.mjs` draws `FilmShader`,
