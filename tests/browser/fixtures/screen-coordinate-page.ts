@@ -147,7 +147,12 @@ async function probe(gpu: boolean, readViewport = false, switchCases = false) {
         const crop = [...new Uint8Array(await native.readPixels(target))];
         let referenceCrop: number[] = [];
         if (readViewport) {
-          rt.viewport.set(rect.x, rect.y, rect.width, rect.height);
+          rt.viewport.set(
+            rect.x,
+            h - rect.y - rect.height,
+            rect.width,
+            rect.height,
+          );
           ref.setRenderTarget(null);
           ref.setRenderTarget(rt);
           ref.render(scene, cam);
@@ -332,7 +337,12 @@ async function remainderProbe(gpu: boolean) {
         const rt = new T.RenderTarget(w, h);
         rt.texture.colorSpace = T.NoColorSpace;
         try {
-          rt.viewport.set(rect.x, rect.y, rect.width, rect.height);
+          rt.viewport.set(
+            rect.x,
+            h - rect.y - rect.height,
+            rect.width,
+            rect.height,
+          );
           ref.setRenderTarget(rt);
           ref.render(scene, cam);
           const refRaw = await ref.readRenderTargetPixelsAsync(rt, 0, 0, w, h);

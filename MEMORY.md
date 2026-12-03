@@ -10,6 +10,19 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-03 — Closer review of #1464 remainder-a (PR #1466): converting
+  `writeEffectViewport` y with `y' = targetHeight - y - height` is the
+  correct r187 top-origin match. GL still scissors/viewports the authored
+  bottom-origin rect; WebGPU `setViewport` already flipped y with
+  `destinationHeight`. Callers pass physical destination height in the same
+  units as rect.y (drawing-buffer or target texels, including DPR). The
+  pre-fix "viewport differs by rectangle height" challenger test was the
+  defect assertion and is replaced by cross-engine equality; the other
+  asymmetric checks remain. Cube-background and screen-coordinate
+  `rt.viewport.set` updates follow the same conversion; remainderProbe
+  rects are vertically symmetric so that path is a no-op. Ledger stays
+  **812 of 819** after merging #1465 (`80b392e1`).
+
 - 2026-12-03 — Closer review of #1405 (PR #1465): CHANGELOG must say RFC 0012 is
   **proposed**, not accepted. Unterminated `/*` keeps the tail for marker
   detection (tokenizer still RangeErrors the missing `*/`, so a directive
@@ -4896,6 +4909,22 @@ kinematic-controller, motion, pose-target, rigid-body`) and requires each regist
   components, adapter contract, camera rigs in `@fourjs/motion`, units in `@fourjs/core`,
   tessellation as a geometry module). `tools/check-spec.mjs` added as the mechanical spec
   checker (future CI docs job).
+- **2026-12-03 — Screen-factory parity conventions (remainder-a of #1464).** The five
+  r187 screen factories are credited at 812 of 819 through
+  `tests/browser/fixtures/shader-screen-bindings-page.mjs`. Two cross-engine conventions
+  the fixture pins, worth remembering for future screen-metric work: (1) screen
+  coordinates are top-left origin with +0.5 pixel centers on BOTH engines and BOTH
+  backends — r187's GLSL builder rewrites the fragment coordinate (isFlipY true for
+  GLSL, false for WGSL) and fourJS emits the same GLSL form while reading WebGPU's
+  position directly; fourJS `readPixels` rows are bottom-up on both backends, and r187's
+  WebGPU readback is flipped in the fixture, so buffer coordinates agree. (2) fourJS
+  effect rects count y from the bottom edge (authoring) while r187 render-target viewports
+  count y from the top; `writeEffectViewport` converts with y' = targetHeight - y - height
+  before binding `passViewport`, so the `viewport` factory matches r187 for any rect. The
+  symmetric fixture still uses 2*y + height == target height (where y' equals y).
+  `shader-screen-bindings-asymmetric-*` probes rects where that identity fails. With a
+  render target bound, pixel ratio does not enter these metrics on either engine — r187's
+  ScreenNode reads the bound target directly — and the fixture asserts that at ratio 2.
 
 ## Open questions
 

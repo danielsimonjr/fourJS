@@ -65,7 +65,26 @@ specification; until then, entries are grouped by date under **Unreleased**.
   script drops the stamp for exactly the packages it found unbuilt. Without
   that, `rm -rf packages/<name>/dist && bun run lint` left the package without
   output and the old lint errors returned.
-- No `three/tsl` name changes: the documented lower bound stays at 807 of 819.
+
+### 2026-12-03 — r187 screen factory bindings (#1464, remainder-a)
+
+- Credited the five `three/tsl` screen factories against r187 on WebGL2 and
+  WebGPU: `frontFacing`, `screenCoordinate`, `screenSize`, `screenUV` and
+  `viewport`. Each row is compared per texel on half-float targets across four
+  passes that vary destination size, viewport rectangle and pixel ratio, plus
+  a double-sided quad drawn front-wound and reverse-wound for facing, against
+  named r187 imports and a geometry-only CPU oracle. The documented lower
+  bound is **812 of 819** (526 inventory + 286 outside). `Fn`, `time`, and the
+  language wrappers stay with the remainder-b packet and #1428.
+- Added `@fourjs/materials` `shaderFrontFacing`, `shaderScreenCoordinate`,
+  `shaderScreenSize` and `shaderViewport` (`shader-screen-bindings.ts`),
+  wrapping the existing screen-graph builtins.
+- `writeEffectViewport` now reports r187's top-origin `viewport.y` while effect-rect
+  authoring stays bottom-origin (§7a). Asymmetric-rect fixtures also compare
+  `viewportCoordinate` and `viewportUV` off-center on WebGL2 and WebGPU.
+- Merged `origin/main` at `80b392e1` (#1465, ledger delta 0); the remainder-a
+  bound stays **812 of 819**. RFC 0012 ledger-claim tests read those totals
+  from `docs/parity-score.json` instead of a frozen remaining count.
 
 ### 2026-12-03 — Wave 4 plan review (PR #1463)
 

@@ -369,7 +369,13 @@ export interface EffectDestinationRect {
   readonly height: number;
 }
 
-/** Writes the rasterized viewport in physical x, y, width, height order for graph shaders. */
+/**
+ * Writes the rasterized viewport as physical `x, y, width, height` for graph
+ * shaders. The numbers match r187's `ScreenNode` `viewport` scope: `y` counts
+ * from the destination top, while {@link EffectDestinationRect} still authors
+ * `y` from the bottom-left (§7a). When a rect is omitted the full destination
+ * is reported.
+ */
 export function writeEffectViewport(
   out: Float32Array,
   offset: number,
@@ -377,10 +383,14 @@ export function writeEffectViewport(
   height: number,
   rect?: EffectDestinationRect,
 ): void {
-  out[offset] = Math.round(rect?.x ?? 0);
-  out[offset + 1] = Math.round(rect?.y ?? 0);
-  out[offset + 2] = Math.round(rect?.width ?? width);
-  out[offset + 3] = Math.round(rect?.height ?? height);
+  const x = Math.round(rect?.x ?? 0);
+  const authoredY = Math.round(rect?.y ?? 0);
+  const w = Math.round(rect?.width ?? width);
+  const h = Math.round(rect?.height ?? height);
+  out[offset] = x;
+  out[offset + 1] = height - authoredY - h;
+  out[offset + 2] = w;
+  out[offset + 3] = h;
 }
 
 /**
