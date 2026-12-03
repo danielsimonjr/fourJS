@@ -154,6 +154,14 @@ export class BatchedMesh<M extends Material> extends Renderable<M> {
   instanceIds(): MapIterator<number> {
     return this.#instances.keys();
   }
+  /** Live geometry handles in ascending ID order; deleted handles are omitted. */
+  geometryIds(): number[] {
+    return [...this.#shapes.keys()].sort((a, b) => a - b);
+  }
+  /** Returns a registered shape snapshot for copying, or `undefined` once its ID is deleted. */
+  getGeometryAt(id: number): BufferGeometry | undefined {
+    return this.#shapes.get(id);
+  }
   /** Sort order for the active viewport. Equal depths retain insertion order. */
   get sortMode() {
     return this.#sortMode;

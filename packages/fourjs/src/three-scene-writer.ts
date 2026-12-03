@@ -22,6 +22,7 @@ import { finiteScaled, writeThreeLight } from "./three-light-writer.js";
 import {
   Fog,
   FogExp2,
+  BatchedMesh,
   Mesh,
   Renderable,
   type Texture,
@@ -42,6 +43,7 @@ import {
 } from "@fourjs/scene";
 
 import { threeInstanceExport, threeSkinBinding } from "./three-object-rigs.js";
+import { threeBatchExport } from "./three-batch.js";
 import { threeCameraLens, threeNodeUp } from "./three-camera-writer.js";
 
 type Fields = Record<string, unknown>;
@@ -377,6 +379,12 @@ export function writeThreeObject(
       Object.assign(result, instances.fields);
       assets(result, instances.geometry, instances.materials);
       children = instances.children;
+    } else if (node instanceof BatchedMesh) {
+      const batch = threeBatchExport(node as BatchedMesh<Material>);
+      Object.assign(result, batch.fields);
+      assets(result, batch.geometry, batch.material);
+      for (const record of batch.textures) textures.set(record.uuid, record);
+      for (const record of batch.images) images.set(record.uuid, record);
     } else if (isLODGroup(node)) {
       result.type = "LOD";
       result.autoUpdate = node.autoUpdate;

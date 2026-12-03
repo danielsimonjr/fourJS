@@ -10,6 +10,31 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-03 — #1383c (batch/instance/LOD/bone Object JSON, ledger delta 0,
+  still **814 of 819**): `packages/fourjs/tests/three-object-batch-json.test.mjs`
+  pins the r187 `ObjectLoader` facts this packet depends on. (1) r187's
+  `Object3D.toJSON` never writes `InstancedMesh.morphTexture` or
+  `BufferGeometry.drawRange`, and `BufferGeometryLoader` has no `drawRange`
+  branch, so per-instance morph weights and a truncated draw range cannot
+  survive either direction — the tests assert the absence instead of inventing a
+  field. (2) r187 keeps a _deleted_ batch instance's last `visible` and
+  `geometryIndex` in `instanceInfo` and marks it only with `active: false`;
+  fourJS writes a bare hole (`geometryIndex: -1`, `visible: false`) because a
+  reloaded native batch has no live entry to read them from — only `active`
+  matches. (3) r187 exposes `maxInstanceCount` but its vertex/index capacities
+  stay in `_maxVertexCount`/`_maxIndexCount`, and `geometryCount` is
+  `_geometryCount`; the tests read those private names deliberately. (4)
+  `writeThreeObject` mints its own geometry UUIDs (`geometry-1`, …) rather than
+  echoing the authored UUID — identity _inside_ a document (two draws sharing
+  one geometry record) is what survives, so tests assert `written.geometries`
+  length 1 and equal child references, not UUID equality. (5) A batch stores one
+  draw range per geometry, so instances of one geometry that disagree are
+  refused; `sortObjects` is a boolean, so a native directional `sortMode`
+  exports as `automatic`. (6) `LOD.toJSON` copies `matrix` without recomputing
+  it, so a caller must `updateMatrix()` before `toJSON()` for an authored
+  position to reach the record. `@fourjs/render BatchedMesh` gained
+  `geometryIds()`/`getGeometryAt(id)`.
+
 - 2026-12-03 — #1409a closer (PR #1475): compared `afterimage-textures-swapped`
   to `afterimage-tnew-latest` (same damp 0.75, frames exchanged) instead of
   `afterimage-damp-half` (damp 0.5). The old pair could differ from damp alone.

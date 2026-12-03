@@ -28,6 +28,7 @@ import {
   type Doc,
 } from "./three-object-data.js";
 import type { ThreeMaterialAsset } from "./three-material.js";
+import { readThreeMorphWeights } from "./three-morph-weights.js";
 
 type Material = ThreeMaterialAsset["material"];
 type Slot = Material | readonly Material[];
@@ -130,8 +131,30 @@ interface InstanceExport {
   geometry: BufferGeometry;
   materials: Slot;
   entries: Map<Node, { mesh: ImportedMesh; slots: Slot; tint?: number[] }>;
+  /**
+   * r187 serializes a mesh-level `morphTargetInfluences` array on an
+   * `InstancedMesh`, but per-instance weights live in `morphTexture`, which
+   * `Object3D.toJSON` never writes. The record's array is the only morph state
+   * that survives, so it is restored as the shared base weight and re-emitted
+   * while every instance still agrees.
+   */
+  morph?: { influences: number[]; dictionary?: Record<string, number> };
+  /** r187 writes `instanceColor` only when the mesh allocated it; an all-white table still counts. */
+  hasInstanceColor: boolean;
 }
 const instanceExports = new WeakMap<Node, InstanceExport>();
+
+/**
+ * Compares a live weight with the serialized one at float32 precision — the
+ * only precision a `MorphWeights` component stores — so a reloaded 0.6 does not
+ * count as an edit of the authored 0.6.
+ */
+function sameWeights(
+  actual: readonly number[] | Float32Array,
+  expected: readonly number[],
+) {
+  return expected.every((weight, i) => actual[i] === Math.fround(weight));
+}
 
 /** Reassembles untouched instance assets and live local poses; edited draws can still export individually. */
 export function threeInstanceExport(node: Node) {
@@ -140,7 +163,7 @@ export function threeInstanceExport(node: Node) {
   const matrices: number[] = [],
     colors: number[] = [],
     children: Node[] = [];
-  let tinted = false;
+  let tinted = source.hasInstanceColor;
   for (const child of node.children) {
     const entry = source.entries.get(child);
     if (!entry) {
@@ -161,7 +184,9 @@ export function threeInstanceExport(node: Node) {
       mesh.layers !== node.layers ||
       mesh.children.length ||
       mesh.skeleton ||
-      mesh.morphTargetWeights?.some((weight) => weight !== 0)
+      (mesh.morphTargetWeights &&
+        source.morph &&
+        !sameWeights(mesh.morphTargetWeights, source.morph.influences))
     )
       return;
     mesh.transform.updateLocalMatrix();
@@ -186,6 +211,14 @@ export function threeInstanceExport(node: Node) {
         array: matrices,
         normalized: false,
       },
+      ...(source.morph
+        ? {
+            morphTargetInfluences: [...source.morph.influences],
+            ...(source.morph.dictionary
+              ? { morphTargetDictionary: { ...source.morph.dictionary } }
+              : {}),
+          }
+        : {}),
       ...(tinted
         ? {
             instanceColor: {
@@ -243,6 +276,34 @@ export function instantiateThreeInstances(
   const host = new Group(),
     local = new Matrix4(),
     layers = finite(d.layers ?? 1) >>> 0;
+  // r187's serialized morph state is one mesh-level weight array shared by
+  // every instance; `morphTexture` (the per-instance table) is never written.
+  const influences =
+    d.morphTargetInfluences === undefined
+      ? undefined
+      : vector(
+          d.morphTargetInfluences,
+          records(d.morphTargetInfluences).length,
+        );
+  const dictionary =
+    d.morphTargetDictionary === undefined
+      ? undefined
+      : Object.fromEntries(
+          Object.entries(doc(d.morphTargetDictionary)).map(([name, index]) => [
+            name,
+            finite(index),
+          ]),
+        );
+  if (influences) {
+    const count = Math.max(
+      geometry.positions1 ? 1 + (geometry.extraMorphTargets?.length ?? 0) : 0,
+      geometry.morphColors?.names.length ?? 0,
+    );
+    if (count && influences.length !== count)
+      throw new RangeError(
+        "Three instance morph influences must match the geometry's target count.",
+      );
+  }
   const entries: InstanceExport["entries"] = new Map();
   for (let i = 0; i < count; i++) {
     const tint = colors?.slice(i * 3, i * 3 + 3).map(finite);
@@ -256,7 +317,15 @@ export function instantiateThreeInstances(
     mesh.transform.matrixAutoUpdate = false;
     local.fromArray(matrices.slice(i * 16, i * 16 + 16).map(finite));
     mesh.transform.setLocalMatrix(local);
-    if (geometry.positions1)
+    if (influences)
+      mesh.addComponent(
+        readThreeMorphWeights(
+          Float32Array.from(influences),
+          dictionary,
+          geometry,
+        ),
+      );
+    else if (geometry.positions1)
       mesh.addComponent(
         new MorphWeights(1 + (geometry.extraMorphTargets?.length ?? 0)),
       );
@@ -265,7 +334,16 @@ export function instantiateThreeInstances(
     entries.set(mesh, { mesh, slots, tint });
     threeInstanceSources.set(mesh, { host, index: i });
   }
-  instanceExports.set(host, { geometry, materials, entries, settings });
+  instanceExports.set(host, {
+    geometry,
+    materials,
+    entries,
+    settings,
+    hasInstanceColor: color !== undefined,
+    ...(influences
+      ? { morph: { influences, ...(dictionary ? { dictionary } : {}) } }
+      : {}),
+  });
   threeInstanceHosts.add(host);
   return host;
 }

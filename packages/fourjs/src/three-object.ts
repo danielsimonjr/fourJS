@@ -51,7 +51,7 @@ import {
 } from "./three-material.js";
 
 import { ThreeSpriteMaterial } from "./three-sprite-material.js";
-import { importThreeBatch } from "./three-batch.js";
+import { importThreeBatch, rememberThreeBatch } from "./three-batch.js";
 import { threeLineDashes } from "./three-line-dashes.js";
 import {
   type Doc,
@@ -411,6 +411,7 @@ export function parseThreeObject(
               frustumCulled: d.frustumCulled !== false,
             },
           );
+          rememberThreeBatch(batch, d);
           node = batch;
           meshes.push(batch);
           break;
