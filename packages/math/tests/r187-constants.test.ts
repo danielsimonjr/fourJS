@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -10,14 +10,10 @@ type ConstantValue = string | number | Record<string, string | number>;
  * Constant-by-constant audit of the pinned `three@0.187.0` `src/constants.js`
  * against [R187-CONSTANTS.md](../../../docs/R187-CONSTANTS.md).
  *
- * The r187 side is read from the installed package at test time — the export
- * list comes from the module source text and the values from the imported
- * module itself — so no number is hand-copied into this file. The fourJS side
- * of a mapped row cites `packages/<pkg>/src/<file>.ts#<Identifier>`; the test
- * reads that file and requires the identifier and every quoted value to occur
- * in it. Cross-package runtime imports are deliberately avoided (math sits at
- * the bottom of the dependency graph), so mapped union members are verified
- * against the declaring source, which is what the doc cell records.
+ * The r187 side is read from the installed package at test time. Mapped fourJS
+ * cells resolve to the cited identifier's declared union or `export const`
+ * value, decode blend factors and equations to GL enums, and reject a
+ * `no equivalent` row when a same-named `export const` exists at the r187 value.
  */
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -84,6 +80,167 @@ function exists(path: string): boolean {
   }
 }
 
+function readPkgSource(reference: string): { path: string; source: string } {
+  const at = reference.indexOf("#");
+  expect(at, `identifier separator in ${reference}`).toBeGreaterThan(0);
+  const path = join(repoRoot, reference.slice(0, at));
+  return { path, source: readFileSync(path, "utf8") };
+}
+
+function quotedMembers(cell: string): string[] {
+  return [...cell.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1]);
+}
+
+function parseJsonCell(cell: string): ConstantValue {
+  const raw = cell.replace(/^`|`$/g, "").trim();
+  return JSON.parse(raw) as ConstantValue;
+}
+
+/** Members of `export type Name = "a" | "b" | ...`. */
+function typeUnionMembers(source: string, name: string): Set<string> | null {
+  const match = new RegExp(
+    `export type ${name}\\s*=([\\s\\S]*?);`,
+  ).exec(source);
+  if (!match) return null;
+  return new Set([...match[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]));
+}
+
+/** Keys of `const equations = { ... } as const` used by BlendEquation. */
+function constObjectKeys(source: string, objectName: string): Set<string> {
+  const match = new RegExp(
+    `const ${objectName}\\s*=\\s*\\{([\\s\\S]*?)\\}\\s*as const`,
+  ).exec(source);
+  expect(match, `${objectName} table`).not.toBeNull();
+  const keys = new Set<string>();
+  for (const m of match![1].matchAll(/^\s*(?:"([^"]+)"|([\w-]+))\s*:/gm)) {
+    keys.add(m[1] ?? m[2]);
+  }
+  return keys;
+}
+
+function constObjectNumeric(
+  source: string,
+  objectName: string,
+): Map<string, number> {
+  const match = new RegExp(
+    `const ${objectName}\\s*=\\s*\\{([\\s\\S]*?)\\}\\s*as const`,
+  ).exec(source);
+  expect(match, `${objectName} table`).not.toBeNull();
+  const out = new Map<string, number>();
+  for (const m of match![1].matchAll(
+    /^\s*(?:"([^"]+)"|([\w-]+))\s*:\s*(0x[\da-f]+|\d+)/gim,
+  )) {
+    const key = m[1] ?? m[2];
+    out.set(key, Number(m[3]));
+  }
+  return out;
+}
+
+function exportConstValue(
+  source: string,
+  name: string,
+): string | number | null {
+  const match = new RegExp(
+    `export const ${name}\\s*=\\s*([^;\\n]+)`,
+  ).exec(source);
+  if (!match) return null;
+  const literal = match[1].trim();
+  if (/^"[^"]*"$/.test(literal)) return literal.slice(1, -1);
+  if (/^0x[\da-f]+$/i.test(literal)) return Number(literal);
+  if (/^\d+$/.test(literal)) return Number(literal);
+  return null;
+}
+
+function propertyUnion(source: string, property: string): Set<string> | null {
+  const prop = new RegExp(
+    `${property}\\??:\\s*([^;\\n]+)`,
+  ).exec(source);
+  if (!prop) return null;
+  return new Set([...prop[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]));
+}
+
+function interfacePropertyUnion(
+  source: string,
+  iface: string,
+  property: string,
+): Set<string> | null {
+  const match = new RegExp(
+    `export interface ${iface}\\s*\\{([\\s\\S]*?)\\n\\}`,
+  ).exec(source);
+  if (!match) return null;
+  const body = match[1];
+  const prop = new RegExp(
+    `${property}\\??:\\s*([^;\\n]+)`,
+  ).exec(body);
+  if (!prop) return null;
+  return new Set([...prop[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]));
+}
+
+function interfaceFieldKeys(source: string, iface: string): Set<string> {
+  const match = new RegExp(
+    `export interface ${iface}\\s*\\{([\\s\\S]*?)\\n\\}`,
+  ).exec(source);
+  if (!match) return new Set();
+  return new Set(
+    [...match[1].matchAll(/^\s*([\w]+)\??\s*:/gm)].map((m) => m[1]),
+  );
+}
+
+function packageExportConsts(): Map<string, number | string> {
+  const out = new Map<string, number | string>();
+  const packagesDir = join(repoRoot, "packages");
+  for (const pkg of readdirSync(packagesDir)) {
+    const src = join(packagesDir, pkg, "src");
+    if (!exists(src)) continue;
+    walkTs(src, (file, source) => {
+      for (const [, name, literal] of source.matchAll(
+        /export const ([A-Za-z_$][\w$]*)\s*=\s*([^;\n]+)/g,
+      )) {
+        const trimmed = literal.trim();
+        if (/^"[^"]*"$/.test(trimmed)) out.set(name, trimmed.slice(1, -1));
+        else if (/^0x[\da-f]+$/i.test(trimmed) || /^\d+$/.test(trimmed))
+          out.set(name, Number(trimmed));
+      }
+    });
+  }
+  return out;
+}
+
+function walkTs(dir: string, visit: (file: string, text: string) => void): void {
+  for (const name of readdirSync(dir)) {
+    const path = join(dir, name);
+    const st = statSync(path);
+    if (st.isDirectory()) walkTs(path, visit);
+    else if (name.endsWith(".ts") && !name.endsWith(".test.ts")) {
+      visit(path, readFileSync(path, "utf8"));
+    }
+  }
+}
+
+const customBlendingSource = readFileSync(
+  join(repoRoot, "packages/materials/src/custom-blending.ts"),
+  "utf8",
+);
+const blendEquations = constObjectNumeric(customBlendingSource, "equations");
+const blendFactors = constObjectNumeric(customBlendingSource, "factors");
+const blendEquationKeys = constObjectKeys(customBlendingSource, "equations");
+const blendFactorKeys = constObjectKeys(customBlendingSource, "factors");
+const customBlendOptionKeys = interfaceFieldKeys(
+  customBlendingSource,
+  "CustomBlendOptions",
+);
+
+const LEGACY_MIPMAP_ALIASES = new Set([
+  "NearestMipMapNearestFilter",
+  "NearestMipmapNearestFilter",
+  "NearestMipMapLinearFilter",
+  "NearestMipmapLinearFilter",
+  "LinearMipMapNearestFilter",
+  "LinearMipmapNearestFilter",
+  "LinearMipMapLinearFilter",
+  "LinearMipmapLinearFilter",
+]);
+
 describe("r187 constants.js audit", () => {
   it("parses one export const per installed module export", () => {
     const runtimeNames = Object.keys(values);
@@ -138,28 +295,202 @@ describe("r187 constants.js audit", () => {
       mappedRows++;
       const match = /^`([^`]+)`$/.exec(row.fourJSName);
       expect(match, `fourJS reference format for ${name}`).not.toBeNull();
-      const reference = match[1];
-      const at = reference.indexOf("#");
-      expect(at, `identifier separator for ${name}`).toBeGreaterThan(0);
-      const path = join(repoRoot, reference.slice(0, at));
-      const identifier = reference.slice(at + 1);
-      const source = readFileSync(path, "utf8");
+      const reference = match![1];
+      const identifier = reference.slice(reference.indexOf("#") + 1);
+      const { source } = readPkgSource(reference);
       expect(
         new RegExp(`\\b${identifier}\\b`).test(source),
         `${identifier} in ${reference} (row ${name})`,
       ).toBe(true);
-      for (const member of row.fourJSValue.matchAll(/"((?:[^"\\]|\\.)*)"/g)) {
-        const spelling = member[1];
-        const asLiteral = source.includes(`"${spelling}"`);
-        const asKey = new RegExp(`(?:^|[\\s{])${spelling}\\s*:`, "m").test(
-          source,
-        );
-        expect(
-          asLiteral || asKey,
-          `member ${member[0]} of ${reference} (row ${name})`,
-        ).toBe(true);
+
+      if (name === "CustomBlending") {
+        expect(/\bfunction customBlending\b/.test(source)).toBe(true);
+        for (const key of ["equation", "src", "dst", "constant"] as const) {
+          expect(
+            customBlendOptionKeys.has(key),
+            `CustomBlendOptions.${key}`,
+          ).toBe(true);
+        }
+        continue;
       }
+
+      const members = quotedMembers(row.fourJSValue);
+      const scalar = row.fourJSValue.replace(/^`|`$/g, "").trim();
+      const numericCell = /^\d+$/.test(scalar);
+      if (numericCell && members.length === 0) {
+        const v = exportConstValue(source, identifier);
+        expect(v, `export const ${identifier}`).not.toBeNull();
+        expect(v).toBe(Number(scalar));
+        continue;
+      }
+
+      expect(members.length, `quoted members for ${name}`).toBeGreaterThan(0);
+
+      if (identifier === "BlendEquation") {
+        for (const member of members) {
+          expect(blendEquationKeys.has(member), `BlendEquation.${member}`).toBe(
+            true,
+          );
+        }
+        continue;
+      }
+
+      if (identifier === "BlendFactor") {
+        for (const member of members) {
+          expect(blendFactorKeys.has(member), `BlendFactor.${member}`).toBe(
+            true,
+          );
+        }
+        continue;
+      }
+
+      const typeMembers = typeUnionMembers(source, identifier);
+      if (typeMembers && typeMembers.size > 0) {
+        for (const member of members) {
+          expect(
+            typeMembers.has(member),
+            `${member} in export type ${identifier} (row ${name})`,
+          ).toBe(true);
+        }
+        continue;
+      }
+
+      const ifaceFields =
+        identifier === "PackedInterpolationOptions"
+          ? (["mode"] as const)
+          : identifier === "SurfaceNormalMaps"
+            ? (["normalSpace"] as const)
+            : ([] as const);
+      let ifaceResolved = false;
+      for (const field of ifaceFields) {
+        const union = interfacePropertyUnion(source, identifier, field);
+        if (!union) continue;
+        for (const member of members) {
+          expect(
+            union.has(member),
+            `${identifier}.${field} includes ${member} (row ${name})`,
+          ).toBe(true);
+        }
+        ifaceResolved = true;
+        break;
+      }
+      if (ifaceResolved) continue;
+
+      const propUnion = propertyUnion(source, identifier);
+      if (propUnion) {
+        for (const member of members) {
+          expect(
+            propUnion.has(member),
+            `${identifier} includes ${member} (row ${name})`,
+          ).toBe(true);
+        }
+        continue;
+      }
+
+      throw new Error(
+        `Could not resolve union for ${identifier} in row ${name}`,
+      );
     }
     expect(mappedRows).toBeGreaterThan(0);
+  });
+
+  it("maps blend equations and factors to the GL enums in customBlending", () => {
+    const rows = docRows();
+    for (const { name } of sourceExports) {
+      const row = rows.get(name)!;
+      if (!row.fourJSName.includes("BlendEquation")) continue;
+      const member = quotedMembers(row.fourJSValue)[0];
+      expect(member, name).toBeDefined();
+      expect(blendEquations.has(member!), `equation ${member}`).toBe(true);
+    }
+    for (const { name } of sourceExports) {
+      const row = rows.get(name)!;
+      if (!row.fourJSName.includes("BlendFactor")) continue;
+      const member = quotedMembers(row.fourJSValue)[0];
+      expect(member, name).toBeDefined();
+      expect(blendFactors.has(member!), `factor ${member}`).toBe(true);
+    }
+  });
+
+  it("keeps texture wrap and filter families injective aside from legacy mip aliases", () => {
+    const rows = docRows();
+    const byTarget = new Map<string, Map<string, string>>();
+    for (const { name } of sourceExports) {
+      const row = rows.get(name)!;
+      if (row.fourJSName === "no equivalent") continue;
+      if (!row.fourJSName.includes("MaterialTexture")) continue;
+      const ref = row.fourJSName.slice(1, -1);
+      const member = quotedMembers(row.fourJSValue)[0];
+      expect(member, name).toBeDefined();
+      let bucket = byTarget.get(ref);
+      if (!bucket) {
+        bucket = new Map();
+        byTarget.set(ref, bucket);
+      }
+      const prior = bucket.get(member!);
+      if (prior && prior !== name) {
+        expect(
+          LEGACY_MIPMAP_ALIASES.has(name) &&
+            LEGACY_MIPMAP_ALIASES.has(prior),
+          `injective wrap/filter map: ${prior} and ${name} both map to ${member}`,
+        ).toBe(true);
+      }
+      bucket.set(member!, name);
+    }
+    const wrapRef = "packages/materials/src/texture.ts#MaterialTextureWrap";
+    const wrap = byTarget.get(wrapRef);
+    expect(wrap?.size).toBe(3);
+    const filterRef = "packages/materials/src/texture.ts#MaterialTextureFilter";
+    expect(byTarget.get(filterRef)?.size).toBe(2);
+    const minRef = "packages/materials/src/texture.ts#MaterialTextureMinFilter";
+    expect(byTarget.get(minRef)?.size).toBe(4);
+  });
+
+  it('does not mark "no equivalent" when a same-named export const exists', () => {
+    const rows = docRows();
+    const exports = packageExportConsts();
+    for (const { name } of sourceExports) {
+      const row = rows.get(name)!;
+      if (row.fourJSName !== "no equivalent") continue;
+      const found = exports.get(name);
+      if (found === undefined) continue;
+      const r187 = values[name];
+      const same =
+        typeof r187 === "number" || typeof r187 === "string"
+          ? found === r187
+          : false;
+      expect(
+        same,
+        `${name} is exported in fourJS as ${JSON.stringify(found)} but documented as no equivalent`,
+      ).toBe(false);
+    }
+  });
+
+  it("verifies WebGL and WebGPU coordinate system values against r187", () => {
+    const rows = docRows();
+    for (const name of ["WebGLCoordinateSystem", "WebGPUCoordinateSystem"]) {
+      const row = rows.get(name)!;
+      expect(row.fourJSName).toContain("matrix4.ts");
+      const { source } = readPkgSource(row.fourJSName.slice(1, -1));
+      const v = exportConstValue(source, name);
+      expect(v).toBe(values[name]);
+      expect(parseJsonCell(row.fourJSValue)).toBe(values[name]);
+    }
+  });
+
+  it("maps normal-map type constants to SurfaceNormalMaps.normalSpace", () => {
+    const rows = docRows();
+    const tangent = rows.get("TangentSpaceNormalMap")!;
+    const object = rows.get("ObjectSpaceNormalMap")!;
+    expect(tangent.fourJSValue).toContain('"tangent"');
+    expect(object.fourJSValue).toContain('"object"');
+    const { source } = readPkgSource(tangent.fourJSName.slice(1, -1));
+    const space = interfacePropertyUnion(
+      source,
+      "SurfaceNormalMaps",
+      "normalSpace",
+    );
+    expect(space?.has("tangent")).toBe(true);
+    expect(space?.has("object")).toBe(true);
   });
 });

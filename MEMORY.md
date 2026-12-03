@@ -11,22 +11,29 @@ readable; never delete the pointer itself.
 ## Standing facts
 
 - 2026-12-03 — #1406a constant audit (#1406): r187 `src/constants.js` has **211**
-  `export const` bindings; `docs/R187-CONSTANTS.md` maps **133** to fourJS and records
-  **78** no-equivalent reasons. fourJS defines **no numeric r187-style constants at all**:
-  the same vocabulary lives in string unions (`MaterialSide`, `BlendMode`, `StencilFunc`/
-  `StencilOp`, `MaterialTextureWrap`/`Filter`/`MinFilter`, `DepthPacking`, `ActionLoop`,
-  `InterpolationMode`, `ShaderToneMappingOperator`, `SmoothTrackEnding`, `ColorSpace`,
-  `TextureBlockFormat`), and `customBlending` carries the real GL codes (`0x300`, `0x8006`)
-  where three renumbers (`200+`, `100+`) — a deliberate divergence, do not "fix" either
-  side. `LinearSRGBColorSpace` (`"srgb-linear"`) is spelled `"linear"` in fourJS.
-  `packages/math/tests/r187-constants.test.ts` imports `three/src/constants.js` (the
-  `./src/*` export) and parses the source text for the export list; `@types/three`'s
-  `constants.d.ts` declares only 209 of the 211 (MOUSE and TOUCH are missing from the
-  types but present at runtime), so values are read through an index signature. The test
-  resolves mapped fourJS cells textually — identifier plus member string in the cited
-  `packages/<pkg>/src/<file>.ts` — because math sits at the bottom of the dependency graph
-  and must not import `@fourjs/materials`/`@fourjs/render`/`@fourjs/animation`. Ledger
-  delta 0: the lower bound stays **812 of 819**; legacy utilities remain with #1406b.
+  `export const` bindings; `docs/R187-CONSTANTS.md` maps **137** to fourJS and records
+  **74** no-equivalent reasons. Most vocabulary lives in string unions (`MaterialSide`,
+  `BlendMode`, `StencilFunc`/`StencilOp`, `MaterialTextureWrap`/`Filter`/`MinFilter`,
+  `DepthPacking`, `ActionLoop`, `InterpolationMode`, `ShaderToneMappingOperator`,
+  `SmoothTrackEnding`, `ColorSpace`, `TextureBlockFormat`, `SurfaceNormalMaps.normalSpace`);
+  `customBlending` carries the real GL codes (`0x300`, `0x8006`) where three renumbers
+  (`200+`, `100+`), and `WebGLCoordinateSystem`/`WebGPUCoordinateSystem` are numeric
+  `export const` values in `matrix4.ts` — deliberate divergences, do not "fix" either side
+  without a doc row. `LinearSRGBColorSpace` (`"srgb-linear"`) is spelled `"linear"` in
+  fourJS. `packages/math/tests/r187-constants.test.ts` imports `three/src/constants.js`,
+  parses the source for the export list, resolves mapped cells to declared union members or
+  numeric exports, decodes blend enums, and scans `no equivalent` rows against package
+  `export const` names. Ledger delta 0: the lower bound stays **812 of 819**; legacy
+  utilities remain with #1406b.
+- 2026-12-03 — Closer review of #1383a (PR #1469): r187 `ObjectLoader` assigns
+  `object.view = Object.assign({}, data.view)` and does not call
+  `setViewOffset`. Cropping is `this.view !== null && this.view.enabled`
+  (truthiness). An empty `view: {}` therefore stays uncropped after
+  `updateProjectionMatrix` — treating it as a positive match is r187 behavior,
+  not a weakened test. Enabled incomplete tiles are NaN in r187; fourJS throws
+  instead. Writer `Number.isFinite` guards refuse JSON-illegal Infinity/NaN
+  (including Infinity far); default focus `10` and default far `2000` are
+  finite and are written. Ledger stays **812 of 819** (delta 0).
 
 - 2026-12-03 — Closer review of #1464 remainder-a (PR #1466): converting
   `writeEffectViewport` y with `y' = targetHeight - y - height` is the
@@ -5593,3 +5600,6 @@ depthWrite: false` or they cover the receiver in the color pass; and
 - 2026-12-03 — #1385 closer: nested `?:` write-back, a helper in both ternary arms, and `||` with the write on the right operand all keep the inactive lane at the pre-call value. Bare `return;` reports `GLSL line:column: return requires a value`. No TSL credit; bound stays **797 of 819**.
 
 - 2026-12-03 — #1399 part two credits `PMREMNode` and `pmremTexture`. Merged onto `main` at **797 of 819**, the branch computes **799 of 819** (526 + 273); after part one is on `main` the two halves sum to **805** (526 + 279). `shaderPmremTexture` samples the cube #1398d's `PmremGenerator` published and applies r187's level mapping `maxLod × r × (2 − r)`; equirectangular PMREM generation is unclaimed. The rough-level gate is max(2×10⁻⁴, three half-float ulps per channel); consecutive ladder rungs must differ.
+
+- 2026-12-03 — #1383a review (#1469): r187 `ObjectLoader` copies `data.view` with `Object.assign` and never coerces a missing `enabled` to true — projection cropping uses `view.enabled` truthiness, so fourJS must not use `enabled !== false` or default tile fields to zero on read. Enabled tiles with incomplete or non-positive dimensions must throw (matching `setViewOffset`); an empty `{}` view stays uncropped with a finite full-frustum projection like r187. `threeCameraLens` must reject non-finite `near`, perspective `aspect`/`fieldOfView`/`focus`, and orthographic bounds before export.
+- 2026-12-03 — #1383a (camera Object JSON matrix, ledger delta 0): `packages/fourjs/tests/three-object-camera-json.test.mjs` round-trips `PerspectiveCamera` and `OrthographicCamera` through r187 `toJSON` → both loaders in both directions, holding fov, aspect, near, far, zoom, focus, filmGauge, filmOffset, tiled views, layers, up and all 16 local matrix elements against authored constants. Two r187 loader facts are pinned: (1) r187's ObjectLoader assigns `object.view = {...data.view}` verbatim instead of calling `setViewOffset`, so the serialized full-image `aspect` survives even when it disagrees with `fullWidth/fullHeight` or when the tile was cleared — `applyViewOffset` in `three-object-optics.ts` now mirrors that (assign the tile, recompute the projection) instead of routing through `setViewOffset`, which overwrote `aspect` via `updateFullImageAspect`; (2) fov degrees round-trip through fourJS's radian storage with up to ~1e-13 degree error, so the fov assertions use a 1e-9-degree window while every other field is exact. `threeFocus` metadata on parsed perspective cameras stays (asserted by `three-object-optics.test.ts`); the fourJS-written record therefore carries `userData.threeFocus` that r187's own record lacks. The fixed-matrix ortho branch and a cleared-tile re-enable probe keep `enabled: false` tiles usable.

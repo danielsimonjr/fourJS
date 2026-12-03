@@ -13,25 +13,50 @@ specification; until then, entries are grouped by date under **Unreleased**.
 - `docs/R187-CONSTANTS.md` enumerates every one of the **211** `export const`
   bindings of r187 `src/constants.js` (beginning with `REVISION = "187"`) and
   maps each to a fourJS constant, a fourJS string-union member, or a
-  documented no-equivalent reason: **133** rows map to fourJS (`MaterialSide`,
+  documented no-equivalent reason: **137** rows map to fourJS (`MaterialSide`,
   `BlendMode`, the custom-blending equations and factors, `StencilFunc`/
   `StencilOp`, the texture wrap/filter/min-filter unions, `DepthPacking`,
   `ActionLoop`, the interpolation and smooth-track-ending unions, the clip
   blend modes, `ShaderToneMappingOperator`, `TextureFormat`,
-  `TextureBlockFormat`, and the color-space/transfer strings); **78** rows
-  record why fourJS has no equivalent. The numeric divergence is deliberate:
-  three renumbers WebGL enums into its own ids while fourJS spells the
-  vocabulary as WebGPU/GLSL-name strings and carries the real GL codes in
-  `customBlending`. No `three/tsl` name is credited; the documented lower
-  bound stays at **812 of 819**.
+  `TextureBlockFormat`, the color-space/transfer strings, projection
+  coordinate-system ids, and normal-map space); **74** rows record why fourJS
+  has no equivalent. The numeric divergence is deliberate: three renumbers WebGL
+  enums into its own ids while fourJS spells the vocabulary as WebGPU/GLSL-name
+  strings and carries the real GL codes in `customBlending`. No `three/tsl` name
+  is credited; the documented lower bound stays at **812 of 819**.
 - `packages/math/tests/r187-constants.test.ts` reads
   `node_modules/three/src/constants.js` at test time — export list from the
   source text, values from the imported module — and fails when a table row
   is missing, when a recorded r187 value differs, when a doc row names an
   export that no longer exists, or when a new r187 constant appears without a
-  row. Mapped fourJS cells must resolve to the identifier and member strings
-  of the cited `packages/<pkg>/src/<file>.ts`. `REVISION` is asserted as the
-  string `"187"`. The legacy utility audit remains open (#1406b).
+  row. Mapped fourJS cells resolve to the cited identifier's union or `export
+  const` value, decode blend factors and equations to GL enums, and reject a
+  `no equivalent` row when a same-named `export const` exists at the r187 value.
+  `REVISION` is asserted as the string `"187"`. The legacy utility audit remains
+  open (#1406b).
+
+### 2026-12-03 — Camera Object JSON round trips (#1383a)
+
+- `packages/fourjs/tests/three-object-camera-json.test.mjs` compares
+  `PerspectiveCamera` and `OrthographicCamera` Object JSON against r187 in both
+  directions: r187 `toJSON` reloads in fourJS and in r187 `ObjectLoader`, and
+  `writeThreeObject` output reloads in r187. fov, aspect, near, far, zoom,
+  focus, film gauge and offset, tiled views, layers, up and all 16 local
+  matrix elements are held to authored constants on both engines, including a
+  matrix-owned camera and a hierarchy whose fixed-matrix child survives two
+  parent rotation edits. Malformed camera records throw instead of degrading
+  into groups. No `three/tsl` name changes: the documented lower bound stays
+  at 812 of 819.
+- The Object JSON camera reader now assigns a serialized view tile verbatim
+  the way r187's `ObjectLoader` does and only recomputes the projection. The
+  previous path called `setViewOffset`, which re-derived `aspect` from the
+  tile's full image and lost an aspect authored after tiling or a tile that
+  r187 had cleared. Review (#1469): a missing `enabled` flag is not coerced
+  to true; enabled tiles with non-positive or incomplete dimensions throw like
+  `setViewOffset`; `threeCameraLens` rejects non-finite orthographic bounds,
+  zoom, film gauge/offset and other lens scalars instead of emitting JSON null.
+  Default r187 focus (`10`) and far (`2000`) remain writable; Infinity far is
+  refused because JSON would store `null`.
 
 ### 2026-12-03 — Shader source compatibility decision (RFC 0012, #1405)
 
