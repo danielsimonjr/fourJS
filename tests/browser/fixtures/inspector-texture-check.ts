@@ -106,6 +106,311 @@ export function registerTextureInspectorTest() {
       ),
     );
   });
+  test("inspector reports program counts and buffer and texture bytes that match an independent sum and r187's record", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "inspector-backend-memory-page.mjs",
+      "[data-backend-memory-counts='ready']",
+    );
+    type Backend = {
+      programs: number;
+      buffers: number;
+      bufferBytes: number;
+      textures: number;
+      textureBytes: number;
+      targets: number;
+      targetColorBytes: number;
+      targetDepthBytes: number;
+      totalBytes: number;
+    };
+    type Counts = {
+      rows: {
+        label: string;
+        native: Backend;
+        dom: string[][];
+        ref: {
+          programs: number;
+          attributeBytes: number;
+          indexAttributeBytes: number;
+          textureBytes: number;
+          renderTargets: number;
+        };
+      }[];
+      geometryBytes: number;
+      indexedGeometryBytes: number;
+      targetBytes: number;
+    };
+    const result = await page.evaluate(
+      async (gpu) =>
+        (
+          window as unknown as {
+            backendMemoryCounts(gpu: boolean): Promise<Counts>;
+          }
+        ).backendMemoryCounts(gpu),
+      info.project.name === "webgpu",
+    );
+    // The triangle's position stream: three vertices, three floats each, four
+    // bytes per float. Both sides must bill exactly these 36 bytes.
+    expect(result.geometryBytes).toBe(36);
+    // The indexed twin: the same 36-byte position stream plus a 6-byte
+    // UnsignedShort index stream — 42 bytes in one geometry byteLength.
+    expect(result.indexedGeometryBytes).toBe(42);
+    // A 4x4 RGBA8 target at four samples: colour per sample, plus the
+    // single-sampled resolve image the descriptor's own byteLength reports.
+    expect(result.targetBytes).toBe(320);
+    const [baseline, ...rows] = result.rows;
+    expect(baseline.native).toEqual({
+      programs: 0,
+      buffers: 0,
+      bufferBytes: 0,
+      textures: 0,
+      textureBytes: 0,
+      targets: 0,
+      targetColorBytes: 0,
+      targetDepthBytes: 0,
+      totalBytes: 0,
+    });
+    // Independent expectations, written as literals rather than read back from
+    // either engine. `refTextureDelta` is what r187's texture total must grow
+    // by from the drawn-empty baseline: sampled bytes, each retained target's
+    // colour texture at one sample, and — only where the target carries one —
+    // its depth texture, also at one sample. `refAttributeDelta` and
+    // `refIndexDelta` are cumulative stream bytes; r187 keeps an index stream
+    // in its own row where the description bills it inside the geometry.
+    const expected = [
+      {
+        label: "one program, one buffer",
+        programs: 1,
+        buffers: 1,
+        bufferBytes: 36,
+        textures: 0,
+        textureBytes: 0,
+        targetColorBytes: 0,
+        targetDepthBytes: 0,
+        targets: 0,
+        refAttributeDelta: 36,
+        refIndexDelta: 0,
+        refTextureDelta: 0,
+        refTargetsDelta: 0,
+      },
+      {
+        // Two distinct material instances that differ only in a uniform:
+        // neither engine may count a second compiled variant for them.
+        label: "distinct materials, one variant",
+        programs: 1,
+        buffers: 1,
+        bufferBytes: 36,
+        textures: 0,
+        textureBytes: 0,
+        targetColorBytes: 0,
+        targetDepthBytes: 0,
+        targets: 0,
+        refAttributeDelta: 36,
+        refIndexDelta: 0,
+        refTextureDelta: 0,
+        refTargetsDelta: 0,
+      },
+      {
+        label: "indexed geometry",
+        programs: 1,
+        buffers: 2,
+        bufferBytes: 36 + 42,
+        textures: 0,
+        textureBytes: 0,
+        targetColorBytes: 0,
+        targetDepthBytes: 0,
+        targets: 0,
+        refAttributeDelta: 72,
+        refIndexDelta: 6,
+        refTextureDelta: 0,
+        refTargetsDelta: 0,
+      },
+      {
+        label: "shared material",
+        programs: 1,
+        buffers: 2,
+        bufferBytes: 36 + 42,
+        textures: 0,
+        textureBytes: 0,
+        targetColorBytes: 0,
+        targetDepthBytes: 0,
+        targets: 0,
+        refAttributeDelta: 72,
+        refIndexDelta: 6,
+        refTextureDelta: 0,
+        refTargetsDelta: 0,
+      },
+      {
+        label: "4x4 texture",
+        programs: 2,
+        buffers: 2,
+        bufferBytes: 36 + 42,
+        textures: 1,
+        textureBytes: 64,
+        targetColorBytes: 0,
+        targetDepthBytes: 0,
+        targets: 0,
+        refAttributeDelta: 72,
+        refIndexDelta: 6,
+        refTextureDelta: 64,
+        refTargetsDelta: 0,
+      },
+      {
+        label: "8x8 texture",
+        programs: 2,
+        buffers: 2,
+        bufferBytes: 36 + 42,
+        textures: 1,
+        textureBytes: 256,
+        targetColorBytes: 0,
+        targetDepthBytes: 0,
+        targets: 0,
+        refAttributeDelta: 72,
+        refIndexDelta: 6,
+        refTextureDelta: 256,
+        refTargetsDelta: 0,
+      },
+      {
+        label: "4x4 multisample target",
+        programs: 2,
+        buffers: 2,
+        bufferBytes: 36 + 42,
+        textures: 1,
+        textureBytes: 256,
+        targetColorBytes: 320,
+        targetDepthBytes: 0,
+        targets: 1,
+        refAttributeDelta: 72,
+        refIndexDelta: 6,
+        // r187 bills the colour texture at one sample: no resolve image.
+        refTextureDelta: 256 + 64,
+        refTargetsDelta: 1,
+      },
+      {
+        label: "released target",
+        programs: 2,
+        buffers: 2,
+        bufferBytes: 36 + 42,
+        textures: 1,
+        textureBytes: 256,
+        targetColorBytes: 0,
+        targetDepthBytes: 0,
+        targets: 0,
+        refAttributeDelta: 72,
+        refIndexDelta: 6,
+        refTextureDelta: 256,
+        refTargetsDelta: 0,
+      },
+      {
+        label: "depth-textured target",
+        programs: 2,
+        buffers: 2,
+        bufferBytes: 36 + 42,
+        textures: 1,
+        textureBytes: 256,
+        // Colour 64 plus a samplable depth attachment at four bytes a texel.
+        targetColorBytes: 64,
+        targetDepthBytes: 64,
+        targets: 1,
+        refAttributeDelta: 72,
+        refIndexDelta: 6,
+        // r187 bills the colour texture and the depth texture, each at one
+        // sample — the same 128 bytes the description reaches by another road.
+        refTextureDelta: 256 + 128,
+        refTargetsDelta: 1,
+      },
+      {
+        label: "released depth target",
+        programs: 2,
+        buffers: 2,
+        bufferBytes: 36 + 42,
+        textures: 1,
+        textureBytes: 256,
+        targetColorBytes: 0,
+        targetDepthBytes: 0,
+        targets: 0,
+        refAttributeDelta: 72,
+        refIndexDelta: 6,
+        refTextureDelta: 256,
+        refTargetsDelta: 0,
+      },
+    ];
+    expect(rows.map((row) => row.label)).toEqual(
+      expected.map(({ label }) => label),
+    );
+    for (const [i, want] of expected.entries()) {
+      const row = rows[i];
+      expect(row.label).toBe(want.label);
+      expect(row.native.programs).toBe(want.programs);
+      expect(row.native.buffers).toBe(want.buffers);
+      expect(row.native.bufferBytes).toBe(want.bufferBytes);
+      expect(row.native.textures).toBe(want.textures);
+      expect(row.native.textureBytes).toBe(
+        want.textureBytes + want.targetColorBytes + want.targetDepthBytes,
+      );
+      expect(row.native.targets).toBe(want.targets);
+      expect(row.native.targetColorBytes).toBe(want.targetColorBytes);
+      expect(row.native.targetDepthBytes).toBe(want.targetDepthBytes);
+      expect(row.native.totalBytes).toBe(
+        want.bufferBytes +
+          want.textureBytes +
+          want.targetColorBytes +
+          want.targetDepthBytes,
+      );
+      // The panel's three backend rows are the same integers the sample
+      // returned, with the program row's size left empty.
+      expect(row.dom).toEqual([
+        [String(want.programs), "\u2014"],
+        [String(want.buffers), `${want.bufferBytes} Bytes`],
+        [
+          String(want.textures),
+          `${want.textureBytes + want.targetColorBytes + want.targetDepthBytes} Bytes`,
+        ],
+      ]);
+      // r187 bills a vertex stage and a fragment stage per surface variant, so
+      // its record grows by twice the variants this scene added — derived from
+      // the description, not copied from the reading.
+      expect(row.ref.programs - baseline.ref.programs).toBe(2 * want.programs);
+      // It bills each uploaded attribute stream, so the delta from the
+      // baseline draw is the cumulative position-stream bytes.
+      expect(row.ref.attributeBytes - baseline.ref.attributeBytes).toBe(
+        want.refAttributeDelta,
+      );
+      expect(
+        row.ref.indexAttributeBytes - baseline.ref.indexAttributeBytes,
+      ).toBe(want.refIndexDelta);
+      expect(row.ref.textureBytes - baseline.ref.textureBytes).toBe(
+        want.refTextureDelta,
+      );
+      expect(row.ref.renderTargets - baseline.ref.renderTargets).toBe(
+        want.refTargetsDelta,
+      );
+    }
+    const byLabel = (label: string) =>
+      rows.find((row) => row.label === label) as (typeof rows)[number];
+    // A 4x4 RGBA8 texture is 64 bytes, not 256: four bytes per texel.
+    expect(byLabel("4x4 texture").native.textureBytes).toBe(4 * 4 * 4);
+    // Resizing 4x4 to 8x8 changes the total by exactly that difference.
+    expect(
+      byLabel("8x8 texture").native.textureBytes -
+        byLabel("4x4 texture").native.textureBytes,
+    ).toBe(8 * 8 * 4 - 4 * 4 * 4);
+    // The multisample target costs four colour samples plus one resolve.
+    expect(
+      byLabel("4x4 multisample target").native.targetColorBytes -
+        byLabel("8x8 texture").native.targetColorBytes,
+    ).toBe(320);
+    // Releasing it removes both the bytes and the count.
+    expect(byLabel("released target").native.totalBytes).toBe(
+      byLabel("8x8 texture").native.totalBytes,
+    );
+    // Releasing the depth target removes its colour and depth bytes too.
+    expect(byLabel("released depth target").native.totalBytes).toBe(
+      byLabel("8x8 texture").native.totalBytes,
+    );
+  });
   test("texture inspector previews match the r187 Viewer quad and update from live render targets", async ({
     page,
   }, testInfo) => {

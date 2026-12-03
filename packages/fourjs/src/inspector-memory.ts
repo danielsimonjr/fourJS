@@ -1,3 +1,8 @@
+import {
+  type InspectorBackendMemory,
+  type InspectorBackendMemoryDescription,
+  summarizeBackendMemory,
+} from "@fourjs/diagnostics";
 import { geometryMemoryBytes, liveGeometryCount } from "@fourjs/geometry";
 import { liveMaterialCount } from "@fourjs/materials";
 import {
@@ -22,6 +27,8 @@ export interface InspectorMemorySample {
   materials: number;
   totalBytes: number;
   renderer?: RendererResourceAllocations;
+  /** Application-described program, buffer and texture totals, when a describer was supplied. */
+  backend?: InspectorBackendMemory;
 }
 
 /** An inspector for resource counts, byte totals and the most recent 512 samples of memory usage. */
@@ -30,12 +37,15 @@ export class MemoryInspector {
   readonly #graph: InspectorHistory;
   readonly #total: ParameterElement;
   readonly #rows: { count: ParameterElement; size: ParameterElement }[];
+  readonly #describeBackend?: () => InspectorBackendMemoryDescription;
   #disposed = false;
   constructor(
     host: ParameterElement,
     private readonly renderer?: Renderer,
+    describeBackend?: () => InspectorBackendMemoryDescription,
   ) {
     const doc = host.ownerDocument;
+    this.#describeBackend = describeBackend;
     this.#root = doc.createElement("section");
     this.#root.setAttribute("aria-label", "Resource memory");
     this.#graph = new InspectorHistory(host, "Resource memory history", [
@@ -58,6 +68,8 @@ export class MemoryInspector {
         "Renderer sampled textures",
         "Renderer targets (color attachments)",
       );
+    if (describeBackend !== undefined)
+      names.push("Backend programs", "Backend buffers", "Backend textures");
     this.#rows = names.map((title) => {
       const row = doc.createElement("tr"),
         label = doc.createElement("th"),
@@ -78,13 +90,26 @@ export class MemoryInspector {
     return this.#graph.values(0);
   }
 
-  /** Reads live allocation counters and refreshes the table and graph. */
+  /**
+   * Reads live allocation counters and refreshes the table and graph.
+   *
+   * When a describer was supplied, the three backend rows report what the
+   * application says it uploaded — program variants, buffer bytes and texture
+   * storage — and {@link InspectorMemorySample.backend} carries the same
+   * integers. No backend is queried and no driver is asked: the caller's
+   * description is the whole input, which is why the numbers are identical on
+   * both backends and reproducible across runs.
+   */
   sample(): InspectorMemorySample {
     if (this.#disposed) throw new Error("Memory inspector is disposed.");
     const geometryBytes = geometryMemoryBytes(),
       textureAndTargetBytes = textureMemoryBytes(),
       targetBytes = renderTargetMemoryBytes();
     const allocations = this.renderer?.getResourceAllocations?.();
+    const backend =
+      this.#describeBackend === undefined
+        ? undefined
+        : summarizeBackendMemory(this.#describeBackend());
     const sample = {
       geometries: liveGeometryCount(),
       geometryBytes,
@@ -95,6 +120,7 @@ export class MemoryInspector {
       materials: liveMaterialCount(),
       totalBytes: geometryBytes + textureAndTargetBytes,
       ...(allocations && { renderer: allocations }),
+      ...(backend && { backend }),
     };
     const counts = [
       sample.geometries,
@@ -102,7 +128,12 @@ export class MemoryInspector {
       sample.renderTargets,
       sample.materials,
     ];
-    const sizes = [geometryBytes, sample.textureBytes, targetBytes, null];
+    const sizes: (number | null)[] = [
+      geometryBytes,
+      sample.textureBytes,
+      targetBytes,
+      null,
+    ];
     if (allocations) {
       counts.push(
         allocations.geometries,
@@ -110,6 +141,12 @@ export class MemoryInspector {
         allocations.renderTargets,
       );
       sizes.push(null, null, allocations.targetColorBytes);
+    }
+    if (backend !== undefined) {
+      // A program has no described size: the panel reports the count it was
+      // told and leaves the size column empty rather than inventing a number.
+      counts.push(backend.programs, backend.buffers, backend.textures);
+      sizes.push(null, backend.bufferBytes, backend.textureBytes);
     }
     this.#rows.forEach(({ count, size }, i) => {
       count.textContent = String(counts[i]);

@@ -51,6 +51,7 @@ The six public NodeUtils helpers have direct comparisons for input types, hashin
 - Extend file-format and JSON fixtures to additional material, animation, external-resource and round-trip cases. [Loader modules](docs/guides/three-loader-modules.md) · [Exporter scope](docs/R187-EXPORTERS.md)
 - Verify further lighting and interactive-tool configurations and collect physical GPU and headset results for the documented device-dependent behaviors. [Lighting](docs/guides/three-light-functions.md) · [Inspector](docs/guides/three-inspector.md) · [Hardware scope](#verification-scope)
 - [x] Compare all 49 public MaterialX shader functions with r187, including 18 procedural fields. [Scoped comparisons](docs/guides/materialx-shader-functions.md)
+- [x] Compare inspector program counts and buffer/texture byte totals with an independent sum and r187's `renderer.info.memory` (#1389). [Counts comparison](tests/browser/fixtures/inspector-backend-memory-page.mjs) · [Package checks](packages/diagnostics/tests/inspector-backend-memory.test.ts) · [Guide](docs/guides/three-inspector.md#program-buffer-and-texture-totals)
 
 The capability table below records the **2026-11-30** review through native guided denoising and VRML extrusion. [Reviewed revision](https://github.com/danielsimonjr/fourJS/tree/535f08e1fc7f2dc29692afc26a05df1daa173c14)
 
