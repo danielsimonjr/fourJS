@@ -115,6 +115,20 @@ export function registerAddonFilmTest(): void {
         ).toBe(true);
     }
 
+    // CHALLENGER: pin each module's row count, so a dropped row cannot
+    // silently shrink one module's comparison while the 41 total still holds.
+    const moduleCounts: Record<string, number> = {
+      FilmShader: 8,
+      DotScreenShader: 8,
+      DigitalGlitch: 18,
+      AfterimageShader: 7,
+    };
+    for (const [module, count] of Object.entries(moduleCounts))
+      expect(
+        rows.filter((row) => row.module === module).length,
+        `${module} row count`,
+      ).toBe(count);
+
     // --- the two structural invariants every row carries ---------------
     for (const row of rows) {
       for (const texel of row.texels) {
@@ -244,7 +258,7 @@ export function registerAddonFilmTest(): void {
         `fourJS grayscale changes the saturated input (channel ${String(channel)})`,
       ).toBeGreaterThan(0.05);
     }
-    for (const name of ["grey", "corner", "edge"]) {
+    for (const name of ["grey", "saturated", "corner", "edge"]) {
       expect(
         Math.abs(grayOn(name)[0] - grayOn(name)[1]),
         `grayscale output is neutral at ${name}`,
@@ -279,6 +293,34 @@ export function registerAddonFilmTest(): void {
         filmTexel("film-time-repeat", name).actual,
         `the same seeded time reproduces ${name} on fourJS`,
       ).toEqual(filmTexel("film-time-a", name).actual);
+    }
+
+    // CHALLENGER: the intensity uniform orders the three rows channel-wise on
+    // both engines. The grain factor is 1 + grain with grain in [0.1, 1], so
+    // every base channel is strictly below its half-intensity value, which is
+    // strictly below its full-intensity value. A constant, inverted or
+    // white-based intensity cannot satisfy the ordering.
+    for (const [name] of TEXELS) {
+      for (const side of ["actual", "reference"] as const) {
+        const zero = filmTexel("film-intensity-zero", name)[side];
+        const half = filmTexel("film-intensity-half", name)[side];
+        const full = filmTexel("film-intensity-full", name)[side];
+        for (let channel = 0; channel < 3; channel++) {
+          expect(
+            zero[channel],
+            `film intensity orders zero < half at ${name} (${side}, channel ${String(channel)})`,
+          ).toBeLessThan(half[channel]);
+          expect(
+            half[channel],
+            `film intensity orders half < full at ${name} (${side}, channel ${String(channel)})`,
+          ).toBeLessThan(full[channel]);
+        }
+      }
+      // The seeded time reseeds fourJS's own grain too, not only r187's.
+      expect(
+        filmTexel("film-time-a", name).actual.slice(0, 3),
+        `time changes the grain at ${name} on fourJS`,
+      ).not.toEqual(filmTexel("film-time-b", name).actual.slice(0, 3));
     }
 
     // --- 2. DotScreenShader --------------------------------------------
@@ -420,6 +462,39 @@ export function registerAddonFilmTest(): void {
         label(get("glitch-bypass-off"), texel) + " is not a bypass",
       ).not.toEqual([...base(texel.bx, texel.by)]);
 
+    // CHALLENGER: the fixture's own geometry must exercise both band
+    // conditions and, at the narrower width, a texel outside both — the
+    // oracle's comment claims some sampled texels fall inside a band and some
+    // outside. Computed from the oracle's band arithmetic, not from pixels, so
+    // a future fixture edit cannot silently stop sampling the bands.
+    const inYBand = (uv: readonly number[], bandWidth: number) =>
+      uv[1] < GLITCH.distortionX + bandWidth &&
+      uv[1] > GLITCH.distortionX - bandWidth * GLITCH.seed;
+    const inXBand = (uv: readonly number[], bandWidth: number) =>
+      uv[0] < GLITCH.distortionY + bandWidth &&
+      uv[0] > GLITCH.distortionY - bandWidth * GLITCH.seed;
+    for (const bandWidth of [0.15, 0.3]) {
+      const memberships = TEXELS.map(([, bx, by]) => {
+        const uv = texelUv(bx, by);
+        return { y: inYBand(uv, bandWidth), x: inXBand(uv, bandWidth) };
+      });
+      expect(
+        memberships.some((entry) => entry.y),
+        `the y band covers a sampled texel at width ${String(bandWidth)}`,
+      ).toBe(true);
+      expect(
+        memberships.some((entry) => entry.x),
+        `the x band covers a sampled texel at width ${String(bandWidth)}`,
+      ).toBe(true);
+    }
+    expect(
+      TEXELS.some(([, bx, by]) => {
+        const uv = texelUv(bx, by);
+        return !inXBand(uv, 0.15) && !inYBand(uv, 0.15);
+      }),
+      "a sampled texel sits outside both bands at the narrow width",
+    ).toBe(true);
+
     // --- 4. AfterimageShader -------------------------------------------
     for (const [id, damp, old, newest] of [
       ["afterimage-damp-half", 0.5, previousTexel, latestTexel],
@@ -465,6 +540,21 @@ export function registerAddonFilmTest(): void {
         dampedAt("afterimage-textures-swapped", name),
         `tOld and tNew are distinct at ${name}`,
       ).not.toEqual(dampedAt("afterimage-damp-half", name));
+    // CHALLENGER: at damp 0 the history is fully expired — the row is exactly
+    // the newest frame on both engines, all four channels. This pins the 0.1
+    // cutoff and that the damping multiplies the history, not the newest frame.
+    for (const texel of get("afterimage-damp-zero").texels) {
+      const newest = latestTexel(texel.bx, texel.by);
+      expect(
+        texel.actual.slice(0, 4),
+        label(get("afterimage-damp-zero"), texel) + " equals the newest frame",
+      ).toEqual([...newest]);
+      expect(
+        texel.reference.slice(0, 4),
+        label(get("afterimage-damp-zero"), texel) +
+          " reference equals the newest frame",
+      ).toEqual([...newest]);
+    }
     expect(rows.length).toBe(41);
   });
 }
