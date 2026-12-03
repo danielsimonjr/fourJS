@@ -56,3 +56,10 @@ export function expectedDielectricLit(
   roughness: number,
   halves: ArrayLike<number>,
 ): number[];
+
+/** The direct-light model's per-channel colour at one sampled factor pair. */
+export function litColor(
+  roughness: number,
+  metalness: number,
+  halves: ArrayLike<number>,
+): number[];
