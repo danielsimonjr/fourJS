@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
 import { transpileGlsl } from "../../../tools/transpile-glsl.mjs";
 import { analyzeShaderGraph } from "../src/index.js";
@@ -728,6 +730,30 @@ it("rejects a non-void helper with a bare return instead of throwing a TypeError
     "float f(){ return; } vec4 shade(vec2 uv){ return vec4(f()); }",
   ])
     expect(() => transpileGlsl(source)).toThrow(SyntaxError);
+});
+
+it("computes the browser out-parameter fixture's lanes from the shipped GLSL", () => {
+  // Oracle for tests/browser/fixtures/offline-glsl-outparam-check.ts: the spec
+  // hard-codes `[0.25, 0.75, 0.5*u*v + (1 - 0.5*u)*u, 1]` per channel. Read the
+  // fixture the fixture runner compiles and check the emitted graph agrees on
+  // every one of its 16 pixel centres, so a fixture edit cannot leave the spec
+  // asserting a formula the GLSL no longer implements.
+  const source = readFileSync(
+    fileURLToPath(
+      new URL(
+        "../../../tests/browser/fixtures/transpiler-outparams.glsl",
+        import.meta.url,
+      ),
+    ),
+    "utf8",
+  );
+  const graph = transpileGlsl(source);
+  for (let pixel = 0; pixel < 16; pixel++) {
+    const u = ((pixel % 4) + 0.5) / 4,
+      v = (Math.floor(pixel / 4) + 0.5) / 4;
+    const expected = [0.25, 0.75, 0.5 * u * v + (1 - 0.5 * u) * u, 1];
+    expect(evaluateColor(graph, [u, v])).toEqual(expected);
+  }
 });
 
 it("resolves globals in helper scope when an entry parameter or a local shadows the name", () => {
