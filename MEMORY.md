@@ -10,6 +10,21 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-03 — #1398b adds r187's two `src/renderers/common/` storage
+  attribute classes to `@fourjs/geometry` as `StorageBufferAttribute` and
+  `StorageInstancedBufferAttribute`: `count × itemSize` elements of a typed
+  array class (default `Float32Array`), or a caller's typed array itself as
+  the buffer with `itemSize` still applied. The WebGPU round trip against r187
+  lives in `tests/browser/fixtures/storage-attribute-page.mjs`; the ledger
+  rises to **799 of 819** (**526** inventory + **273** outside). Facts that
+  are easy to get wrong: r187's `BufferAttribute` does **not** floor a caller
+  array's element count — five words at itemSize 2 report count 2.5 — while
+  fourJS's shared `BufferAttribute` validation rejects a partial trailing
+  element, a stated divergence; and in TSL an integer lane (`instanceIndex`)
+  times a fractional constant truncates to zero unless the lane converts to
+  float first, which is exactly the mistake the float row's `(i+1)/8` term
+  catches.
+
 - 2026-12-03 — #1398c adds r187's five host `src/renderers/common/` utilities
   (`BlendMode`, `ChainMap`, `Color4`, `InspectorBase`, `RendererUtils`) to
   `@fourjs/render` as `RendererBlendMode`, `ChainMap`, `Color4`,

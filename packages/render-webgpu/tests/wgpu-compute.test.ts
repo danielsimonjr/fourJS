@@ -9,6 +9,10 @@
  */
 
 import { NodeMaterialBuilder } from "@fourjs/materials";
+import {
+  StorageBufferAttribute,
+  StorageInstancedBufferAttribute,
+} from "@fourjs/geometry";
 import { nodeStorage } from "../src/wgpu-compute-storage.js";
 import { isFourError, type FourError } from "@fourjs/core";
 import { describe, expect, it } from "vitest";
@@ -125,6 +129,52 @@ describe("createComputeBuffer (§82, §83)", () => {
         .label,
     ).toBe("fourJS:test-positions");
     expect(gpu.callsOf("queue.writeBuffer")[0]?.args[2]).toEqual([1, 2, 3]);
+  });
+
+  it("sizes and fills the allocation from a storage attribute's packed array", () => {
+    const gpu = createRecordingGpu();
+    const attribute = new StorageBufferAttribute(2, 3, Int32Array);
+    attribute.array.set([7, -1, 0x41424344, 5, 6, 7]);
+    const buffer = createComputeBuffer(gpu.device as GpuDevice, { attribute });
+
+    expect(buffer.byteLength).toBe(24);
+    expect(gpu.callsOf("queue.writeBuffer")[0]?.args[2]).toEqual([
+      7, -1, 1094861636, 5, 6, 7,
+    ]);
+    const instanced = new StorageInstancedBufferAttribute(3, 1);
+    instanced.array.set([0.5, -0.25, 1.5]);
+    const instanceBuffer = createComputeBuffer(gpu.device as GpuDevice, {
+      attribute: instanced,
+    });
+    expect(instanceBuffer.byteLength).toBe(12);
+    expect(gpu.callsOf("queue.writeBuffer")[1]?.args[2]).toEqual([
+      0.5, -0.25, 1.5,
+    ]);
+  });
+
+  it("refuses an attribute together with size or data, and a non-word-multiple array", () => {
+    const device = createRecordingGpu().device as GpuDevice;
+    const attribute = new StorageBufferAttribute(2, 2);
+    expect(
+      thrown(() => createComputeBuffer(device, { attribute, size: 16 })).code,
+    ).toBe("INVALID_APPLICATION_STATE");
+    expect(
+      thrown(() =>
+        createComputeBuffer(device, {
+          attribute,
+          data: new Float32Array(4),
+        }),
+      ).code,
+    ).toBe("INVALID_APPLICATION_STATE");
+    // Int8 storage is legal CPU-side, but the §82 storage address space
+    // addresses 4-byte words, so a 3-byte array refuses at creation.
+    expect(
+      thrown(() =>
+        createComputeBuffer(device, {
+          attribute: { array: new Int8Array(3) },
+        }),
+      ).code,
+    ).toBe("INVALID_APPLICATION_STATE");
   });
 
   it("refuses neither-size-nor-data, and both at once", () => {

@@ -4,8 +4,8 @@
   "threeRevision": "0.187.0",
   "totalPublicBindings": 819,
   "inventoryCredit": 526,
-  "outsideBehavioralCredit": 271,
-  "creditedLowerBound": 797,
+  "outsideBehavioralCredit": 273,
+  "creditedLowerBound": 799,
   "ledgerSources": [
     "docs/R187-PARITY-STATUS.md",
     "docs/R187-TSL-ENTRYPOINT.md"
@@ -2595,6 +2595,10 @@
       "evidence": "docs/R187-TSL-COMPUTE.md",
       "source": "inventory"
     },
+    "StorageBufferAttribute": {
+      "evidence": "tests/browser/fixtures/storage-attribute-page.mjs",
+      "source": "outside"
+    },
     "StorageBufferNode": {
       "evidence": "docs/R187-TSL-ACCESSORS.md",
       "source": "inventory"
@@ -2602,6 +2606,10 @@
     "storageElement": {
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
       "source": "inventory"
+    },
+    "StorageInstancedBufferAttribute": {
+      "evidence": "tests/browser/fixtures/storage-attribute-page.mjs",
+      "source": "outside"
     },
     "storageTexture": {
       "evidence": "docs/R187-TSL-ACCESSORS.md",

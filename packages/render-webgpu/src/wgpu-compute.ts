@@ -108,17 +108,25 @@ import {
 export { COMPUTE_ENTRY_POINT };
 export type { ComputeBinding, ComputeBindingAccess, ComputePassDescriptor };
 
-/** Options for {@link createComputeBuffer}: a byte size, or initial contents. */
+/** Options for {@link createComputeBuffer}: a byte size, initial contents, or a storage attribute. */
 export interface ComputeBufferOptions {
   /** Diagnostic name. */
   readonly label?: string;
   /**
    * Allocation size in bytes — a positive multiple of 4 (`writeBuffer`'s own
-   * rule, §62). Exactly one of `size` and `data` must be given.
+   * rule, §62). Exactly one of `size`, `data` and `attribute` must be given.
    */
   readonly size?: number;
   /** Initial contents; the allocation takes the view's `byteLength`. */
   readonly data?: ArrayBufferView;
+  /**
+   * A §82 storage attribute (`packages/geometry`'s `StorageBufferAttribute`
+   * or `StorageInstancedBufferAttribute` — structurally, any attribute whose
+   * `array` is the packed buffer, the compute tier's only need): its array
+   * sizes the allocation and fills it, mirroring r187's renderer-side upload
+   * of a storage attribute. Exactly one of `size`, `data` and `attribute`.
+   */
+  readonly attribute?: { readonly array: ArrayBufferView };
   /** Allow a compute kernel to write native indirect draw or compute arguments into this buffer. */
   readonly indirect?: boolean;
 }
@@ -217,28 +225,38 @@ function refuse(message: string, context: Record<string, unknown>): never {
 }
 
 /**
- * Allocates one storage buffer (§82), uploading `data` when given.
+ * Allocates one storage buffer (§82), uploading `data` — or a storage
+ * attribute's packed array — when given.
  *
  * Throws a `FourError` carrying `INVALID_APPLICATION_STATE` for an option
- * record naming both `size` and `data`, neither, a size that is not a
- * positive multiple of 4, or contents whose `byteLength` is not a multiple
- * of 4 — `writeBuffer`'s and the storage-address-space's shared granularity,
- * surfaced at creation rather than as a device-side validation error later.
+ * record naming anything but exactly one of `size` (bytes), `data` (initial
+ * contents) and `attribute` (a storage attribute's array, `wgpu-compute.ts`),
+ * a size that is not a positive multiple of 4, or contents whose
+ * `byteLength` is not a multiple of 4 — `writeBuffer`'s and the
+ * storage-address-space's shared granularity, surfaced at creation rather
+ * than as a device-side validation error later.
  */
 export function createComputeBuffer(
   device: GpuDevice,
   options: ComputeBufferOptions,
 ): WgpuComputeBuffer {
-  const data = options.data;
+  const data = options.attribute?.array ?? options.data;
   const size = data === undefined ? options.size : data.byteLength;
-  if (
-    size === undefined ||
-    (data !== undefined && options.size !== undefined)
-  ) {
+  const sources = [
+    options.size !== undefined,
+    options.data !== undefined,
+    options.attribute !== undefined,
+  ].filter(Boolean).length;
+  if (size === undefined || sources !== 1) {
     refuse(
-      "createComputeBuffer takes exactly one of `size` (bytes) and `data` " +
-        "(initial contents) (§82).",
-      { size: options.size, hasData: data !== undefined },
+      "createComputeBuffer takes exactly one of `size` (bytes), `data` " +
+        "(initial contents) and `attribute` (a storage attribute's array) " +
+        "(§82).",
+      {
+        size: options.size,
+        hasData: options.data !== undefined,
+        hasAttribute: options.attribute !== undefined,
+      },
     );
   }
   if (!Number.isInteger(size) || size <= 0 || size % 4 !== 0) {
