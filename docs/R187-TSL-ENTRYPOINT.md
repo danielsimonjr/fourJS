@@ -1,6 +1,6 @@
 # Three.js r187 public TSL inventory
 
-The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **797 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
+The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **803 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
 
 | Existing inventory                                             | All names | Names on `three/tsl` |
 | -------------------------------------------------------------- | --------: | -------------------: |
@@ -684,5 +684,76 @@ faces, because a fourJS cube texture's chain must reach them.
 | Group                               | Newly counted binding | Evidence                                                                                                                                                                                                           |
 | ----------------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | #1398d three/tsl PMREMGenerator (1) | `PMREMGenerator`      | [PMREM fixture](../tests/browser/fixtures/shader-pmrem-tsl-page.mjs) · [CPU oracle](../tests/browser/fixtures/shader-pmrem-tsl-expected.mjs) · [Package checks](../packages/render/tests/shader-pmrem-tsl.test.ts) |
+
+## Named comparisons through #1399
+
+Six `three/tsl` spellings that were uncredited on `main` at **797 of 819** are
+compared here: `NodeMaterial`, `NodeMaterialObserver`, `RangeNode`, `range`,
+`reference$1` and `Three_TSL`. None of them overlaps the 271 outside names
+credited through #1397b, so outside-inventory credit rises from **271** to
+**277** and the documented lower bound to **803 of 819** (526 inventory + 277
+outside). The other two names the issue lists, `PMREMNode` and `pmremTexture`,
+are the second half of the split and are not counted here.
+
+Five of the six are host-only, because none of them has a pixel of its own: the
+`NodeMaterial` constructor and its role as the base class of the concrete node
+materials, its `NodeMaterialObserver`, the `three/tsl` `ReferenceBaseNode`
+factory `reference$1`, the `RangeNode` class and its `range` factory, and the
+`Three_TSL` namespace object.
+
+`range` is a host row for a specific reason. Its r187 seed is the object id
+multiplied by a fixed odd constant and exclusive-ored with a per-node salt, and
+object ids are per-process counters, so an r187 mesh and a fourJS renderable
+never share one and a GPU readback would compare two different random draws. The
+comparable half is the mapping, and
+`packages/materials/tests/shader-range-reference.test.ts` re-derives every
+sampled value from the uint32 arithmetic with no shader and no engine, over four
+instances plus a 64-instance range check that no value leaves the two bounds. The
+combined object-hash and salt word is an argument to the fourJS helper, which is
+how one row can state the same seed r187 would use.
+
+`reference$1` is a separate credit from the already-inventoried `reference`:
+`reference$1` constructs a `ReferenceBaseNode` while `reference` constructs a
+`ReferenceNode`, and the test asserts the two constructors are different
+functions before comparing anything. So is `Three_TSL`: the test compares the
+namespace `three/tsl` exports against the one `three/webgpu` exports, with
+strict identity, not a fresh module namespace, which is a different object by
+construction. The namespace holds 687 keys and the authored barrel's ordinary
+`reference` factory; `reference$1` sits beside it as a module export, which is
+why the two names are counted separately.
+
+`NodeMaterialObserver` is compared on the member list and on one write:
+`NODE_MATERIAL_REFRESH_UNIFORMS` is asserted equal, element by element, to
+r187's `refreshUniforms` (77 members), the fourJS observer reports exactly
+`roughness` after a roughness write and nothing on a repeat pass, and r187's own
+`equals` answers false then true for the same edit on a stub render object. The
+plan's `reference$1` row is the material roughness read-back — 0.3, then 0.6
+after a write — and it passes on both sides. fourJS's native counterparts are
+`NodeMaterialObserver`, `shaderRange` and `shaderReference` in
+`packages/materials/src/`, with `NODE_MATERIAL_REFRESH_UNIFORMS` as the shared
+member list.
+
+`NodeMaterial` in fourJS is the existing shader-graph material
+(`packages/materials/src/node-material.ts`), not a new class: the host rows
+compare r187's base-class constructor contract — the `isNodeMaterial`
+discriminant, the `NodeMaterial` type name, fog on, lights off, and Material's
+own defaults through the chain — against r187's base class, and the concrete
+`MeshBasicNodeMaterial` against it as a subclass. fourJS's graph material
+performs the same role at this tier with a frozen `ShaderGraph` in place of
+r187's node properties, which its module header already states.
+
+Two things are deliberately not claimed. r187's observer also folds world
+matrices, geometry versions, instance buffers, lights and the output target into
+its boolean; those belong to r187's render object and have no fourJS counterpart
+at this seam, so the fourJS observer reports on the material alone and its module
+header says so. r187's one-argument `range` call logs a parameter-length warning
+and still builds a node with a zero upper bound; the fourJS mirror takes the same
+default and the test states it rather than asserting a throw r187 does not
+produce.
+
+| Group                            | Newly counted bindings                              | Evidence                                                                               |
+| -------------------------------- | --------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| #1399 material and namespace (3) | `NodeMaterial`, `NodeMaterialObserver`, `Three_TSL` | [Host-only package checks](../packages/materials/tests/node-material-observer.test.ts) |
+| #1399 range and reference (3)    | `RangeNode`, `range`, `reference$1`                 | [Host-only package checks](../packages/materials/tests/shader-range-reference.test.ts) |
 
 Issue #1385 credits no TSL binding. The offline GLSL transpiler gained helper out and inout parameters, which lower to caller-scope writes in the native graph; the r187 GLSL transpiler emits by-value TSL Fn parameters whose writes do not reach the caller, so the comparison pins that divergence instead of crediting a name. [Out-parameter comparison](../tests/browser/fixtures/offline-glsl-outparam-check.ts) · [Package checks](../packages/materials/tests/glsl-offline.test.mjs)
