@@ -20,5 +20,49 @@ export function expectedQuadColor(
   size: number,
 ): readonly number[];
 
+/**
+ * {@link expectedQuadColor} for a non-square target: `u` divides by the width
+ * and `v` by the height.
+ */
+export function expectedQuadColorAt(
+  px: number,
+  py: number,
+  width: number,
+  height: number,
+): readonly number[];
+
 /** The texel the cube capture must show on GL cube face `face`. */
 export function expectedCubeFaceColor(face: number): readonly number[];
+
+/**
+ * The world point a patterned capture shows through GL cube face `face` at
+ * readback texel `(px, py)`, `py` counted from the bottom, of a `size × size`
+ * face — GL's own cube-map lookup, which every fourJS sampler implements.
+ */
+export function cubePatternPoint(
+  face: number,
+  px: number,
+  py: number,
+  size: number,
+): readonly number[];
+
+/**
+ * The pattern colour the fixture's materials write at a world point:
+ * `((x + 2) / 4, (y + 2) / 4, (z + 2) / 4, 1)`.
+ */
+export function cubePatternColorAt(
+  worldX: number,
+  worldY: number,
+  worldZ: number,
+): readonly number[];
+
+/**
+ * The pattern texel GL cube face `face` must show at `(px, py)`, `py` from the
+ * bottom.
+ */
+export function expectedCubePatternColor(
+  face: number,
+  px: number,
+  py: number,
+  size: number,
+): readonly number[];

@@ -278,6 +278,50 @@ describe("CubeRenderTarget", () => {
     cube.dispose();
   });
 
+  /**
+   * `CubeRenderTargetOptions.format` is typed `RenderTargetFormat`, which
+   * includes `"rgba32float"`, and `RenderTarget` accepts it. The readback-size
+   * check must therefore account for a four-byte-per-channel target: this test
+   * hands `capture` exactly the float32 atlas that target produces and expects
+   * it to be accepted and published, not rejected as incomplete.
+   */
+  it("accepts an rgba32float atlas of the requested format", async () => {
+    const size = 2;
+    const cube = new CubeRenderTarget(size, { format: "rgba32float" });
+    const { renderer } = stubRenderer("webgpu", (target) => {
+      expect(target.format).toBe("rgba32float");
+      return Promise.resolve(
+        new Float32Array(3 * size * 2 * size * 4).fill(0.25).buffer,
+      );
+    });
+    const readback = await cube.capture(renderer, new Scene());
+    expect(readback).toBeInstanceOf(Float32Array);
+    expect(readback).toHaveLength(6 * size * size * 4);
+    cube.dispose();
+  });
+
+  /**
+   * The published texture must carry the format the target was asked for. An
+   * `rgba32float` cube published as `rgba16float` is half-float data with a
+   * half-float label but float32 texels uploaded by the backend, which samples
+   * as garbage rather than as a format the caller did not request.
+   */
+  it("publishes the format it was constructed with", () => {
+    for (const format of ["rgba8", "rgba16float", "rgba32float"] as const) {
+      const cube = new CubeRenderTarget(2, { format });
+      const expected =
+        format === "rgba8"
+          ? "rgba8unorm"
+          : format === "rgba16float"
+            ? "rgba16float"
+            : "rgba32float";
+      expect(cube.texture.format, `texture format for ${format}`).toBe(
+        expected,
+      );
+      cube.dispose();
+    }
+  });
+
   it("rejects an incomplete readback", async () => {
     const cube = new CubeRenderTarget(1);
     await expect(
