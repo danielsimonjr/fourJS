@@ -46,6 +46,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
   lands three of four samples on interior columns, pinning the shift where a
   clamped row could not. Each module's row count is pinned so a dropped row
   cannot hide behind the total.
+
 ### 2026-12-03 — Transparent shadow masks, WebGPU tier (#1387b)
 
 - The WebGPU caster pass now consumes the render item's shared `shadowCutout`

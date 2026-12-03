@@ -114,6 +114,112 @@ export function rowWritesShadow(row) {
   return casterWritesShadow(row);
 }
 
+/**
+ * The **spatially varying** rows, appended after {@link SHADOW_CUTOUT_ROWS}.
+ *
+ * Every row in `SHADOW_CUTOUT_ROWS` drives its coverage through a 1×1 map, so
+ * each one is uniform across the caster: a caster pass that sampled the map at
+ * the wrong UV, uploaded no UV transform at all, or read the alpha from the
+ * wrong texel still produces the same flat either/or silhouette. These rows
+ * give the map a real shape instead — one column that survives the test and one
+ * that does not — so the hole can land in the wrong half of the caster's
+ * footprint and a UV transform mistake (offset, repeat, V-flip, or dropping the
+ * transform altogether) becomes a wrong texel rather than an identical one.
+ *
+ * `map` is the map's texel grid as rows of alpha values, in **memory order**
+ * (`DataTexture`'s order, and the order `vMapUv` walks from the bottom of the
+ * quad).
+ */
+export const SHADOW_CUTOUT_SPATIAL_ROWS = [
+  // A 1×2 map, so each texel spans half the caster and the two receiver
+  // columns the probe asserts (`1` and `5`, four columns apart) sit near texel
+  // centres rather than on a texel boundary, where nearest filtering is
+  // implementation-defined and a box-filtered shadow map bleeds by half a
+  // column. Texel 1 is dark, so the caster's right half casts and its left
+  // half does not: a U-mirrored implementation swaps the two columns.
+  {
+    label: "spatial-columns",
+    map: [[0.05, 0.95]],
+    alphaToCoverage: true,
+  },
+  // Half a period of offset turns the pattern around: texel 1 now covers the
+  // caster's *left* half, so the asserted columns swap. A caster pass that
+  // never uploads `offset` reproduces the row above exactly.
+  {
+    label: "spatial-offset-u",
+    map: [[0.05, 0.95]],
+    alphaToCoverage: true,
+    transform: { offset: [0.5, 0] },
+  },
+  // `repeat: [0.5, 1]` compresses the period so only the map's *dark* first
+  // texel falls inside the caster: the whole footprint shadows, where the row
+  // above leaves its right half lit. The map is sampled inside one texel for
+  // the whole footprint, so the row has no seam to bleed across.
+  {
+    label: "spatial-repeat-u",
+    map: [[0.95, 0.05]],
+    alphaToCoverage: true,
+    transform: { repeat: [0.5, 1] },
+  },
+  // A 2×1 map with a dark lower texel: the caster's bottom half shadows and
+  // its top half does not. The probe reads two rows a quarter of the way in
+  // from each edge, well clear of the vertical seam the way the columns above
+  // stay clear of the horizontal ones.
+  {
+    label: "spatial-rows",
+    map: [[0.05], [0.95]],
+    alphaToCoverage: true,
+  },
+  // Half a period of V offset turns the split upside down, so the same two
+  // readback rows swap values. A pass that drops the V half of the transform
+  // reproduces the row above.
+  {
+    label: "spatial-offset-v",
+    map: [[0.05], [0.95]],
+    alphaToCoverage: true,
+    transform: { offset: [0, 0.5] },
+  },
+];
+
+/**
+ * The map texel a spatial row's UV lands in, from the transform fourJS writes
+ * through `writeTextureUvTransform` and r187 writes through `Texture`'s
+ * `matrix` (`setUvTransform`).
+ *
+ * Both spell the same affine map: a sampled `u` becomes
+ * `repeat.x·(c·u + s·v) + offset.x` and a sampled `v` becomes
+ * `repeat.y·(-s·u + c·v) + offset.y`. The **sign of the `s` term in `v`** is
+ * what a mirrored implementation gets wrong, so the helper spells r187's
+ * matrix rather than a rotation of the sampled point. The texel is the grid
+ * entry under `floor(coord · size)` with repeat wrapping; the grids were sized
+ * so that no sampled coordinate lands on a texel boundary, where nearest
+ * filtering is implementation-defined.
+ */
+export function spatialSample(row, u, v) {
+  const repeat = row.transform?.repeat ?? [1, 1];
+  const offset = row.transform?.offset ?? [0, 0];
+  const angle = row.transform?.rotation ?? 0;
+  const c = Math.cos(angle);
+  const s = Math.sin(angle);
+  const su = repeat[0] * (c * u + s * v) + offset[0];
+  const sv = repeat[1] * (-s * u + c * v) + offset[1];
+  const wrap = (value, size) => {
+    const scaled = value * size;
+    const wrapped = ((scaled % size) + size) % size;
+    return Math.min(size - 1, Math.floor(wrapped));
+  };
+  const grid = row.map;
+  // Memory row 0 is the quad's `v = 0` row, so the row index runs with `sv`.
+  return grid[wrap(sv, grid.length)][wrap(su, grid[0].length)];
+}
+
+/** Whether a spatial row's caster survives the r187 test at quad UV `(u, v)`. */
+export function spatialWritesShadow(row, u, v) {
+  const test = row.alphaToCoverage ? 0.5 : (row.cutoff ?? 0);
+  if (test <= 0) return true;
+  return spatialSample(row, u, v) >= test;
+}
+
 /** The expected receiver bytes at the fixture's two sample columns. */
 export function expectedShadowCutout(row) {
   const shadow = casterWritesShadow(row) ? 1 : 0;

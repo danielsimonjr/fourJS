@@ -3527,6 +3527,78 @@ describe("WebgpuRenderer shadows (§69, WP-R1.7)", () => {
     }
   });
 
+  it("keeps the picking pass's own surface-alpha rule out of the caster change (#1387b)", () => {
+    // The packet moved the *caster* pass from a surface-alpha wholesale drop to
+    // a per-fragment map test. The picking pass shares the cutout shader but
+    // keeps its own rule (`baseColor[3] × opacity` against `alphaCutoff`), and
+    // the packet must not have dragged it along. The three probes below are the
+    // ones a shared change would move first:
+    //
+    // 1. `alphaToCoverage` alone still picks — the shadow pass's 0.5
+    //    approximation must not reach the id pass, which has no
+    //    `alphaToCoverage` notion at all.
+    // 2. A surface alpha under the cutoff still rejects the whole draw, even
+    //    with a map whose alpha would survive — the old picking behaviour.
+    // 3. A surface alpha under the cutoff still rejects even when
+    //    `alphaToCoverage` is set, because the shadow pass's override is not
+    //    the picking pass's.
+    const { root } = shadowedScene();
+    const material = new TestStandardMaterial([1, 1, 1, 1]);
+    material.map = new TestTexture();
+    const geometry = texturedTriangle();
+    const mesh = new Renderable(geometry.asGeometry, material.asMaterial);
+    root.add(mesh);
+    const view = createView();
+    registerPickingPipeline();
+    const service = harness.renderer.createPickingService();
+    try {
+      harness.renderer.resize(16, 16);
+      const drawn = () => {
+        harness.gpu.reset();
+        service.update(mesh, view);
+        return harness.gpu.countOf("pass.draw");
+      };
+
+      // 1. `alphaToCoverage` is a *shadow* flag; with no `alphaCutoff` the id
+      // pass has no test at all and draws.
+      material.alphaToCoverage = true;
+      material.alphaCutoff = null;
+      expect(drawn()).toBe(1);
+
+      // 2. Surface alpha below the cutoff: rejected whole, map or no map. The
+      // map's alpha is irrelevant to this rule.
+      material.alphaToCoverage = false;
+      material.alphaCutoff = 0.7;
+      material.baseColor[3] = 0.5;
+      expect(drawn()).toBe(0);
+      material.map = null;
+      expect(drawn()).toBe(0);
+
+      // The same draw above the cutoff picks, so the rejection above is the
+      // surface alpha and not the removed map.
+      material.baseColor[3] = 0.9;
+      expect(drawn()).toBe(1);
+
+      // 3. `alphaToCoverage` does not rescue an under-cutoff surface here: the
+      // shadow pass's 0.5 override is not this pass's rule.
+      material.alphaToCoverage = true;
+      material.baseColor[3] = 0.5;
+      material.alphaCutoff = 0.7;
+      expect(drawn()).toBe(0);
+
+      // And `opacity` still multiplies in, as the pre-packet rule had it.
+      material.baseColor[3] = 1;
+      material.opacity = 0.5;
+      expect(drawn()).toBe(0);
+      material.opacity = 1;
+      material.map = new TestTexture();
+      expect(drawn()).toBe(1);
+    } finally {
+      service.dispose();
+      clearRegisteredPickingPipeline();
+    }
+  });
+
   it("cuts an alphaToCoverage caster at r187's fixed 0.5 depth test (#1387b)", () => {
     const { root, receiver } = shadowedScene();
     // Isolate the block math: nothing but the caster under test may occupy a
@@ -3582,6 +3654,64 @@ describe("WebgpuRenderer shadows (§69, WP-R1.7)", () => {
     harness.gpu.reset();
     harness.renderer.render(root, [view]);
     expect(skipped).toBe(harness.gpu.countOf("pass.draw") - 1);
+  });
+
+  it("leaves the caster mask on bias 0 and keeps the light-block bias intact (#1387b)", () => {
+    // The packet's scope boundary: the cutout is a *fragment test*, and #1454
+    // owns the shadow map's bias. A cutout change that nudged either one would
+    // move every receiver's shadow by a texel or two, which no 1×1-map row in
+    // the shared fixture samples. Here the two are read apart: the mask
+    // uniform the caster pass uploads, and the light block's `shadowParams`
+    // (`bias`, `normalBias`, `1/mapSize`, flags).
+    const { root, receiver, light } = shadowedScene();
+    root.castShadow = false;
+    receiver.castShadow = false;
+    const material = new TestStandardMaterial([1, 1, 1, 1]);
+    material.alphaToCoverage = true;
+    material.map = new TestTexture();
+    root.add(
+      new Renderable(texturedTriangle().asGeometry, material.asMaterial),
+    );
+    const view = createView();
+    harness.renderer.resize(16, 16);
+
+    const readBoth = () => {
+      harness.gpu.reset();
+      harness.renderer.render(root, [view]);
+      const draw = drawUniformUpload(harness.gpu);
+      const { floats } = lightsUpload(harness.gpu);
+      return {
+        // The mask carries only the base factor and the test: a bias stored
+        // in either of the two spare lanes would be a different byte.
+        maskFactor: draw[DRAW_NORMAL_OFFSET / 4],
+        maskTest: draw[DRAW_NORMAL_OFFSET / 4 + 1],
+        // `shadowParams.x/.y` are the light's own bias terms, which the light
+        // — not the caster pass — authors.
+        bias: floats[SHADOW_PARAMS_OFFSET / 4],
+        normalBias: floats[SHADOW_PARAMS_OFFSET / 4 + 1],
+      };
+    };
+
+    // `CastingLightNode` authors a nonzero bias, and the caster's mask must be
+    // exactly its rule regardless: factor 1, the 0.5 approximation.
+    expect(light.shadow.bias).toBe(0.004);
+    expect(readBoth()).toEqual({
+      maskFactor: 1,
+      maskTest: 0.5,
+      bias: Math.fround(0.004),
+      normalBias: Math.fround(0.01),
+    });
+
+    // Change only the light's bias. The mask is unmoved — the cutout does not
+    // read bias — and the light block follows the light. A cutout patch that
+    // had folded bias into the mask (the tempting shortcut for a visible
+    // "shadow acne" symptom) fails here.
+    light.shadow = { ...light.shadow, bias: 0.02, normalBias: 0 };
+    const after = readBoth();
+    expect(after.maskFactor).toBe(1);
+    expect(after.maskTest).toBe(0.5);
+    expect(after.bias).toBe(Math.fround(0.02));
+    expect(after.normalBias).toBe(0);
   });
 
   it("keeps a shadowless lit frame free of every shadow spelling", () => {
