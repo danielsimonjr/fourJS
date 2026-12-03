@@ -1,6 +1,6 @@
 # Three.js r187 public TSL inventory
 
-The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **803 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
+The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **805 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
 
 | Existing inventory                                             | All names | Names on `three/tsl` |
 | -------------------------------------------------------------- | --------: | -------------------: |
@@ -666,10 +666,11 @@ Level 0 has an independent CPU value because roughness 0 samples the unfiltered
 capture, so the red wall reads 1, 0, 0, 1 on both engines and against the
 expected file. Every higher level does not: r187's convolution samples the source
 cubemap, so a CPU formula copied from it would be the implementation checking
-itself. Those rows are fourJS against r187 at the same texel, held to a stated
-absolute band of 0.0002 per channel — about four times the largest observed
-residual of 0.000046, and three orders of magnitude below the 0.46 an unfiltered
-mip differs by, so the band cannot hide a filter that did nothing. Each row also
+itself. Those rows are fourJS against r187 at the same texel, held to the per-channel
+gate max(2×10⁻⁴, three half-float ulps of the brighter of fourJS and r187) — the
+2×10⁻⁴ floor is about four times the largest observed residual of 0.000046, and
+three orders of magnitude below the 0.46 an unfiltered mip differs by, so the
+gate cannot hide a filter that did nothing. Each row also
 fails if level 0 and the last level agree, so a constant table is rejected on
 both engines, and the two reflected texels must differ so a sampler that ignores
 the sign of v cannot pass.
@@ -757,3 +758,54 @@ produce.
 | #1399 range and reference (3)    | `RangeNode`, `range`, `reference$1`                 | [Host-only package checks](../packages/materials/tests/shader-range-reference.test.ts) |
 
 Issue #1385 credits no TSL binding. The offline GLSL transpiler gained helper out and inout parameters, which lower to caller-scope writes in the native graph; the r187 GLSL transpiler emits by-value TSL Fn parameters whose writes do not reach the caller, so the comparison pins that divergence instead of crediting a name. [Out-parameter comparison](../tests/browser/fixtures/offline-glsl-outparam-check.ts) · [Package checks](../packages/materials/tests/glsl-offline.test.mjs)
+
+## Named comparisons through #1399 pmrem texture
+
+The last two `three/tsl` names #1399 lists are compared here: `PMREMNode` and its
+`pmremTexture` factory. They do not overlap the six names the first half of the
+split credits, so after merging `main` at **803 of 819** outside-inventory credit
+rises from **277** to **279** and the documented lower bound to **805 of 819**
+(526 inventory + 279 outside).
+
+The r187 factory takes the source texture, an optional uv node and an optional
+level node. It wraps the texture, generates a PMREM for it the first time it is
+drawn, and samples the result at the level r187's roughness mapping computes. A
+fourJS graph never generates anything at draw time, so the fourJS helper takes
+the already-filtered cube #1398d's `PmremGenerator` published and emits the same
+lookup: the sampler's cube direction, and the level the same roughness mapping
+gives a roughness. The level mapping is `shaderPmremLevel`: the last level times
+the clamped roughness times two minus that roughness. The host rows check it
+against r187's own inverse by composing the two — six levels round trip.
+
+The pixel rows sample one off-centre texel of one box face at a six-rung
+roughness ladder on WebGL2 and WebGPU: mirror, four interior rungs and fully
+rough. The box is a closed six-plane interior with a distinct colour per GL face,
+so no clear colour leaks into any direction and the sampled direction is the
+wall's own. The roughness-0 row has an independent CPU value — roughness 0
+samples the unfiltered capture, so the red wall reads 1, 0, 0 on both engines and
+against the expected file. Every rougher rung is fourJS against r187 at the same
+texel and the same stated roughness, held to the same per-channel gate as #1398d
+(max(2×10⁻⁴, three half-float ulps of the brighter of fourJS and r187)), for the
+same reason: r187's convolution samples the source cubemap, so a CPU formula
+copied from it would be the implementation checking itself. The ladder must move
+away from the mirror row and consecutive rungs must differ, so a lookup stuck at
+one level fails; mutating the level mapping makes the rough-level row red.
+Equirectangular generation through r187's `fromEquirectangular` is not claimed:
+the fourJS helper samples a prefiltered cube the caller binds, which matches the
+fixture and the host row that r187's factory accepts a flat `Texture` while the
+helper emits only a cube lookup.
+
+Two argument-order traps are pinned rather than implied. The level is the third
+argument, so a two-argument call leaves `levelNode` null and sets `uvNode`; a
+call read as (value, level, uv) fails that row. And `three/webgpu` re-exports the
+TSL generator, so the classic `three` generator is the distinct class and the
+host rows assert that.
+
+r187's own classic `WebGLRenderer` is recorded as a rejection rather than
+skipped: the TSL generator guards on the renderer's own `hasInitialized`, which
+the classic renderer has no method for, so it throws before drawing. The chromium
+spec asserts that rather than substituting the WebGPU-class renderer.
+
+| Group                   | Newly counted bindings      | Evidence                                                                                                                                                                                                                                  |
+| ----------------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| #1399 PMREM texture (2) | `PMREMNode`, `pmremTexture` | [PMREM texture fixture](../tests/browser/fixtures/shader-pmrem-texture-page.mjs) · [CPU oracle](../tests/browser/fixtures/shader-pmrem-texture-expected.mjs) · [Package checks](../packages/materials/tests/shader-pmrem-texture.test.ts) |

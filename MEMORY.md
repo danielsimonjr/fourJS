@@ -10,6 +10,24 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-03 — After merging #1399 part one (`7c394b88`, **803 of 819**) into
+  part two, the documented `three/tsl` lower bound is **805 of 819** (**526**
+  inventory + **279** outside). The six leftover names and the two PMREM lookup
+  names do not overlap. Supersedes the 799-of-819 and “after part one merges”
+  sentences below.
+
+- 2026-12-03 — Closer review of #1399 part two (PR #1462): the pixel ladder is
+  six rungs (`0, 0.25, 0.5, 0.8, 0.95, 1`), not five. `PMREMNode` and
+  `pmremTexture` are distinct from #1398d's `PMREMGenerator`. r187
+  `roughnessToMip` is `maxLod × r × (2 − r)` with `r` clamped to `[0, 1]`;
+  `pmremTexture(value, uv, level)` takes the level as the third argument.
+
+- 2026-12-03 — #1399 part two (`shaderPmremTexture`): r187's `pmremTexture` can
+  generate from equirectangular sources; fourJS's helper only samples a caller-bound
+  prefiltered **cube**. Equirect generation is unclaimed, not silently omitted.
+  Rough-level parity rows use per-channel max(2×10⁻⁴, 3 half-float ulps), not a
+  flat "0.0002" band.
+
 - 2026-12-03 — #1398c adds r187's five host `src/renderers/common/` utilities
   (`BlendMode`, `ChainMap`, `Color4`, `InspectorBase`, `RendererUtils`) to
   `@fourjs/render` as `RendererBlendMode`, `ChainMap`, `Color4`,
@@ -5423,3 +5441,5 @@ depthWrite: false` or they cover the receiver in the color pass; and
 - 2026-12-03 — #1385: the offline GLSL transpiler (tools/transpile-glsl.mjs) now lowers helper out and inout parameters to writes in the caller's scope at compile time (out starts at zero of its declared type, inout starts at the caller's value, void helpers must declare at least one output parameter, bare returns keep per-lane pre-return writes). Empirical r187 finding, probe-verified on both backends at three@0.187.0: the r187 GLSL transpiler's TSL encoder lowers out/inout parameters to by-value Fn parameters (a toVar local initialized from the argument), so the emitted module's writes never reach the caller — plant(y) leaves y at 0; and its WGSL encoder emits ptr<function, T> parameter signatures WITHOUT pointer call sites (plant(y), not plant(&y)), which does not compile. So r187's transpiler output cannot serve as a runtime out-param reference; the #1385 fixture draws the r187 TSL module and pins the divergence instead of asserting agreement. No new TSL binding is credited; the lower bound stays 797 of 819.
 - 2026-12-03 — #1385 review: helper out-parameter write-back must use the same ternary and `&&`/`||` effect masks as branch writes; a bare `return;` in a value-returning helper or `shade` entry is a located `SyntaxError` (`return requires a value`), not a graph-builder `TypeError`.
 - 2026-12-03 — #1385 closer: nested `?:` write-back, a helper in both ternary arms, and `||` with the write on the right operand all keep the inactive lane at the pre-call value. Bare `return;` reports `GLSL line:column: return requires a value`. No TSL credit; bound stays **797 of 819**.
+
+- 2026-12-03 — #1399 part two credits `PMREMNode` and `pmremTexture`. Merged onto `main` at **797 of 819**, the branch computes **799 of 819** (526 + 273); after part one is on `main` the two halves sum to **805** (526 + 279). `shaderPmremTexture` samples the cube #1398d's `PmremGenerator` published and applies r187's level mapping `maxLod × r × (2 − r)`; equirectangular PMREM generation is unclaimed. The rough-level gate is max(2×10⁻⁴, three half-float ulps per channel); consecutive ladder rungs must differ.
