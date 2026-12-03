@@ -8,6 +8,21 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-03 — Physical MaterialX sampled arithmetic (#1384)
+
+- A physical (lit) MaterialX surface now draws its image-driven roughness and
+  metalness on WebGL 2 and WebGPU, and both match r187's own `MaterialXLoader`,
+  which builds the same documents into a `MeshPhysicalNodeMaterial`. The
+  comparison covers `gltf_pbr`, `standard_surface` and `open_pbr_surface`, whose
+  native roughness/metalness input names all differ, over three documents: one
+  pair of scales, the same pair exchanged, and a zero-metalness dielectric. Each
+  family and document contributes a sampled-factor row and a lit row at both
+  source texels, checked against r187 and against an independent closed-form
+  direct-light calculation. No new `three/tsl` name is credited (the 49 `mx_*`
+  exports are already in the score), so the documented lower bound is unchanged.
+  [Fixture](tests/browser/fixtures/materialx-physical-sampled-page.mjs) ·
+  [CPU oracle](tests/browser/fixtures/materialx-physical-sampled-expected.mjs)
+
 ### 2026-12-03 — Lint on a clean checkout (#1457)
 
 - `bun run lint` no longer fails before a build. Type-aware oxlint resolves

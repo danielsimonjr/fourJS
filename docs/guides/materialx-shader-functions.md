@@ -30,6 +30,34 @@ builds an unlit graph directly. Procedural ramps default to UV0. Place2d file
 nodes can feed ramp coordinates or a sampled image; the reference fixture uses
 a placed secondary UV set. [Ramps, placement and file comparisons](../../tests/browser/fixtures/materialx-ramps-page.mjs)
 
+## Sampled roughness and metalness on a physical surface
+
+`instantiateMaterialXSurface` routes a sampled arithmetic graph into a physical
+surface's factor maps when the graph is exactly what glTF's metallic-roughness
+workflow needs: a green channel multiplied by a scalar constant for roughness and
+a blue channel multiplied by a scalar constant for metalness. The two channels may
+come from one image or from two, on either UV set. `gltf_pbr`,
+`standard_surface` and `open_pbr_surface` each name those inputs differently
+(`roughness`/`metallic`, `specular_roughness`/`metalness` and
+`specular_roughness`/`base_metalness`), and all three route the same way.
+
+Because the sampled values become material factors rather than a colour, they are
+only visible through the lighting model: roughness moves the specular lobe and
+metalness moves the diffuse/specular split. The comparison therefore renders a lit
+quad under one directional light and reads both the sampled factors and the shaded
+pixels. Three documents share one pair of graphs — one pair of scales, the same
+pair exchanged, and a zero-metalness dielectric — and each is checked at both
+source texels, so a graph that read the wrong channel, the wrong texel or the
+texture's average cannot match. The lit value is also computed independently from
+the closed-form direct-light model, so a shared defect in both renderers would
+still fail. [Physical sampled comparison](../../tests/browser/fixtures/materialx-physical-sampled-page.mjs) ·
+[Independent lit calculation](../../tests/browser/fixtures/materialx-physical-sampled-expected.mjs)
+
+A graph that samples any other combination is refused with a `RangeError` rather
+than silently shaded as a constant: an added or mixed term, a different channel, or
+a per-fragment transform of the sampled value has no factor-map equivalent. Such a
+surface needs an unlit material, or a graph built by hand.
+
 A MaterialX `time` input reads the renderer’s authored `renderTime` in seconds.
 A `frame` input reads its one-based animation frame. Renders inside the same
 `withShaderFrame` share the ordinal. An independent render advances it.
