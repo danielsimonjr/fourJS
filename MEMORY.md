@@ -10,6 +10,26 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-03 — #1409b blur-family add-on comparisons (5 modules, 20 rows,
+  ledger delta 0). Facts worth keeping: (1) choosing **dyadic** uniform values
+  (h/v = 1/8 and 1/4, r = 0.25/0.75, increments ±1/8 on an 8-wide source) makes
+  every tap coordinate exactly representable in float32, so the CPU oracle
+  stays exact and even the fourJS-vs-r187 comparison needs no sine/hash
+  escape hatch — only the tilt-shift rows are held to tolerance, because
+  fourJS's tilt graph pairs symmetric taps while r187 sums the nine taps in
+  ascending order and the non-dyadic Gaussian weights round differently under
+  the two association orders. (2) The axis-only proof needs the _transverse_
+  flat image, not the aligned one: a horizontal blur returns a **row-flat**
+  image (constant along x) unchanged, and any vertical leakage mixes its rows;
+  a vertical blur needs a **column-flat** image. A flat image constant along
+  the blur axis proves nothing (both blurs leave it unchanged). (3)
+  `uImageIncrement`'s direction is only visible over an **asymmetric** kernel:
+  with a symmetric kernel, +inc and −inc give identical pixels. The fixture
+  uses a descending 25-tap ramp plus a single-tap delta at index 6, whose
+  output is exactly the texel at `uv − 6·increment`. (4) r187's
+  `ConvolutionShader` ships `cKernel: []` — the test must supply all 25
+  weights; there is no `buildKernel` export in r187. Ledger stays
+  **814 of 819**.
 - 2026-12-03 — #1409a closer (PR #1475): compared `afterimage-textures-swapped`
   to `afterimage-tnew-latest` (same damp 0.75, frames exchanged) instead of
   `afterimage-damp-half` (damp 0.5). The old pair could differ from damp alone.
