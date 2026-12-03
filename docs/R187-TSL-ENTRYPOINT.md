@@ -701,25 +701,26 @@ materials, its `NodeMaterialObserver`, the `three/tsl` `ReferenceBaseNode`
 factory `reference$1`, the `RangeNode` class and its `range` factory, and the
 `Three_TSL` namespace object.
 
-`range` is a host row for a specific reason. Its r187 seed is
-`imul(object.id, 0x9E3779B9) xor salt`, and object ids are per-process counters,
-so an r187 mesh and a fourJS renderable never share one and a GPU readback would
-compare two different random draws. The comparable half is the mapping, and
+`range` is a host row for a specific reason. Its r187 seed is the object id
+multiplied by a fixed odd constant and exclusive-ored with a per-node salt, and
+object ids are per-process counters, so an r187 mesh and a fourJS renderable
+never share one and a GPU readback would compare two different random draws. The
+comparable half is the mapping, and
 `packages/materials/tests/shader-range-reference.test.ts` re-derives every
 sampled value from the uint32 arithmetic with no shader and no engine, over four
-instances plus a 64-instance range check that no value leaves `[min, max]`. The
+instances plus a 64-instance range check that no value leaves the two bounds. The
 combined object-hash and salt word is an argument to the fourJS helper, which is
 how one row can state the same seed r187 would use.
 
 `reference$1` is a separate credit from the already-inventoried `reference`:
 `reference$1` constructs a `ReferenceBaseNode` while `reference` constructs a
 `ReferenceNode`, and the test asserts the two constructors are different
-functions before comparing anything. So is `Three_TSL`: the test is
-`three/tsl`'s exported namespace against `three/webgpu`'s `TSL`, with `===`, not
-a fresh `import * as` namespace, which is a different object by construction. The
-namespace holds 687 keys and the authored barrel's ordinary `reference` factory;
-`reference$1` sits beside it as a module export, which is why the two names are
-counted separately.
+functions before comparing anything. So is `Three_TSL`: the test compares the
+namespace `three/tsl` exports against the one `three/webgpu` exports, with
+strict identity, not a fresh module namespace, which is a different object by
+construction. The namespace holds 687 keys and the authored barrel's ordinary
+`reference` factory; `reference$1` sits beside it as a module export, which is
+why the two names are counted separately.
 
 `NodeMaterialObserver` is compared on the member list and on one write:
 `NODE_MATERIAL_REFRESH_UNIFORMS` is asserted equal, element by element, to
@@ -746,9 +747,9 @@ matrices, geometry versions, instance buffers, lights and the output target into
 its boolean; those belong to r187's render object and have no fourJS counterpart
 at this seam, so the fourJS observer reports on the material alone and its module
 header says so. r187's one-argument `range` call logs a parameter-length warning
-and still builds a node with its `float()` zero as the upper bound; the fourJS
-mirror takes the same default and the test states it rather than asserting a
-throw r187 does not produce.
+and still builds a node with a zero upper bound; the fourJS mirror takes the same
+default and the test states it rather than asserting a throw r187 does not
+produce.
 
 | Group                            | Newly counted bindings                              | Evidence                                                                               |
 | -------------------------------- | --------------------------------------------------- | -------------------------------------------------------------------------------------- |
