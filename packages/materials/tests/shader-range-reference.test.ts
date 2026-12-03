@@ -617,6 +617,9 @@ describe("challenger: the emitted range graph reproduces r187's arithmetic", () 
     expect(() =>
       shaderRange(builder, builder.uniform("u_gain", "float"), 1),
     ).toThrow(/constant/i);
+    expect(() =>
+      shaderRange(builder, 0, builder.uniform("u_cap", "float")),
+    ).toThrow(/constant/i);
   });
 });
 

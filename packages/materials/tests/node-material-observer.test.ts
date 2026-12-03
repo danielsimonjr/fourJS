@@ -364,4 +364,45 @@ describe("challenger: the dirty report after texture and side edits", () => {
       changed: ["map"],
     });
   });
+
+  it("reports a texture cacheVersion bump", () => {
+    const target: Record<string, unknown> = {
+      map: { isTexture: true, id: 3, version: 0, cacheVersion: 0 },
+    };
+    const observer = new NodeMaterialObserver();
+    observer.observe(target, 1);
+    (target["map"] as { cacheVersion: number }).cacheVersion = 2;
+    expect(observer.observe(target, 2)).toEqual({
+      refresh: true,
+      changed: ["map"],
+    });
+  });
+
+  it("reports a uv transform edit on a texture member", () => {
+    const target: Record<string, unknown> = {
+      map: {
+        isTexture: true,
+        id: 4,
+        version: 0,
+        offset: { x: 0, y: 0 },
+        repeat: { x: 1, y: 1 },
+        center: { x: 0.5, y: 0.5 },
+        rotation: 0,
+        matrix: {
+          elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+        },
+      },
+    };
+    const observer = new NodeMaterialObserver();
+    observer.observe(target, 1);
+    (target["map"] as { offset: { x: number } }).offset.x = 0.25;
+    expect(observer.observe(target, 2)).toEqual({
+      refresh: true,
+      changed: ["map"],
+    });
+    expect(observer.observe(target, 3)).toEqual({
+      refresh: false,
+      changed: [],
+    });
+  });
 });
