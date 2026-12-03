@@ -197,9 +197,10 @@ node`. `rememberThreeBatch` keeps an imported record's capacity and texture
   saturation sign, the luminance weights, the correction multiply or the exposure
   scale each failed the named row.
 - `docs/R187-SHADER-ADDONS.md` now points those five modules at the new
-  comparison and leaves the other 47 rows alone. No `three/tsl` name is
-  credited; the documented lower bound stays at **814 of 819** (526 + 288,
-  delta 0).
+  comparison. With the film and blur families already on `main`, fourteen
+  add-ons compare per uniform and **38** modules remain for #1409d. No
+  `three/tsl` name is credited; the documented lower bound stays at
+  **814 of 819** (526 + 288, delta 0).
 
 ### 2026-12-03 — r187 film-family shader add-ons, per uniform (#1409a)
 

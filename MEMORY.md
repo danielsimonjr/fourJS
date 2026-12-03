@@ -10,6 +10,11 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-03 — #1409c closer (PR #1478): merged `origin/main` at `91abf38b`
+  (#1480 draw-type Object JSON) with a normal merge, keeping both the closed
+  JSON type-matrix paragraph and the 14 per-uniform add-on comparisons
+  (38 remaining). Exposure table now lists 0, 0.5, 2 and 64. Ledger stays
+  **814 of 819** (delta 0). Do not write `Closes #1409`.
 - 2026-12-03 — #1383d (draw and container Object JSON, ledger delta 0) closes
   #1383 and the r187 `ObjectLoader` type matrix.
   `packages/fourjs/tests/three-object-draw-json.test.mjs` round-trips `Sprite`,
