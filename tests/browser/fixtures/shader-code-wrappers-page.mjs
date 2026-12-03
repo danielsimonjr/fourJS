@@ -36,10 +36,12 @@ import {
   FN_DEFAULT,
   FN_INPUTS,
   FN_KINDS,
+  FN_LAYOUT_DEFAULT,
   TIME_STEPS,
   expectedFnRow,
   expectedFrozenTimeRow,
   expectedTimeRow,
+  expectedTwoRendersTimeRow,
 } from "./shader-code-wrappers-expected.mjs";
 
 /**
@@ -105,6 +107,47 @@ const fnRows = [
       shaderTslFn(b, ({ x }) => x.multiply(0.5).add(0.125))({ x }),
     reference: (x) => Fn(({ x }) => x.mul(0.5).add(0.125))({ x }),
   },
+  {
+    kind: "Fn layout default omitted",
+    // r187 completes a missing layout input with the body's destructuring
+    // default, resolved once per function; the fourJS layout binder refuses
+    // the call instead, so this row's fourJS side records the error.
+    native: (b, _live) =>
+      shaderTslFn(b, ({ x = FN_LAYOUT_DEFAULT }) => x.add(0.25), {
+        x: "float",
+        return: "float",
+      })(),
+    reference: (_live, _input) =>
+      Fn(({ x = float(FN_LAYOUT_DEFAULT) }) => x.add(0.25), {
+        x: "float",
+        return: "float",
+      })(),
+  },
+  {
+    kind: "Fn layout wrong input type",
+    // r187 builds the call's input with the declared parameter type, so a
+    // float argument into a vec2 parameter splats and the body still reads
+    // lane 0; the fourJS layout binder refuses the mismatched argument.
+    native: (b, x) =>
+      shaderTslFn(b, ({ x: vector }) => vector.x, {
+        x: "vec2",
+        return: "float",
+      })(x),
+    reference: (x) =>
+      Fn(({ x: vector }) => vector.x, { x: "vec2", return: "float" })(x),
+  },
+  {
+    kind: "Fn layout extra argument",
+    // r187's function call binds only the declared inputs and never reads the
+    // extra record key; the fourJS layout binder refuses the extra key.
+    native: (b, x) =>
+      shaderTslFn(b, ({ x }) => x.add(0.5), { x: "float", return: "float" })({
+        x,
+        y: 3,
+      }),
+    reference: (x) =>
+      Fn(({ x }) => x.add(0.5), { x: "float", return: "float" })({ x, y: 3 }),
+  },
 ];
 
 /** Pads one `Fn` row with its input, so the row moves with the column too. */
@@ -134,17 +177,30 @@ async function runFnRows(native, ref, geometry, target, rt) {
       const actual = [];
       const referenceValues = [];
       const expected = [];
+      let nativeError = null;
       for (const [column, input] of FN_INPUTS.entries()) {
         const builder = new NodeMaterialBuilder();
         const live = builder.uniform("live", "float");
         const nativeInput = builder.uniform("input", "float");
-        const value =
-          row.kind === "Fn default omitted" ||
-          row.kind === "Fn default supplied"
-            ? row.native(builder, live)
-            : row.native(builder, nativeInput);
+        nativeError = null;
+        let value;
+        try {
+          value =
+            row.kind === "Fn default omitted" ||
+            row.kind === "Fn default supplied" ||
+            row.kind === "Fn layout default omitted"
+              ? row.native(builder, live)
+              : row.native(builder, nativeInput);
+        } catch (error) {
+          // A call the fourJS binder refuses must still leave a well-defined
+          // readback; the check asserts the captured error and the value
+          // mismatch separately, so a refused call cannot pass silently.
+          nativeError = error instanceof Error ? error.message : String(error);
+          value = builder.constant(0);
+        }
         builder.output.color =
-          row.kind === "Fn default omitted"
+          row.kind === "Fn default omitted" ||
+          row.kind === "Fn layout default omitted"
             ? // The omitted call took no input, so the row's second lane is the
               // live column value itself; the body never reads it.
               builder.vec4(value, nativeInput, 0.5, 0.25)
@@ -166,7 +222,8 @@ async function runFnRows(native, ref, geometry, target, rt) {
         const refMat = new T.MeshBasicNodeMaterial({ depthTest: false });
         refMat.fragmentNode =
           row.kind === "Fn default omitted" ||
-          row.kind === "Fn default supplied"
+          row.kind === "Fn default supplied" ||
+          row.kind === "Fn layout default omitted"
             ? vec4(row.reference(refLive, refInput), refInput, 0.5, 0.25)
             : vec4(row.reference(refInput), refInput, 0.5, 0.25);
         const refMesh = new T.Mesh(rg, refMat);
@@ -208,6 +265,7 @@ async function runFnRows(native, ref, geometry, target, rt) {
         actual,
         reference: referenceValues,
         expected,
+        error: nativeError,
       });
     }
   } finally {
@@ -346,6 +404,30 @@ async function runTimeRows(native, ref, geometry, target, rt) {
     const frozen = await read("time frozen");
     frozen.expected = [expectedFrozenTimeRow()];
     rows.push(frozen);
+    // One animation frame rendered twice: r187's node frame advances once per
+    // animation tick, so a second render call must leave `time` at one step
+    // past the schedule. A wiring that advances the clock once per render call
+    // gains two steps and fails this row.
+    step = TIME_STEPS[0];
+    const restoreDouble = armScriptedClock(
+      typeof nodeFrame.lastTime === "number"
+        ? nodeFrame.lastTime + step * 1000
+        : 0,
+      step,
+    );
+    try {
+      native.render(scene, [view], undefined, target);
+      native.render(scene, [view], undefined, target);
+      if (refTick !== null) refTick(0);
+      ref.setRenderTarget(rt);
+      ref.render(rs, rc);
+      ref.render(rs, rc);
+    } finally {
+      restoreDouble();
+    }
+    const doubled = await read("time two renders");
+    doubled.expected = [expectedTwoRendersTimeRow()];
+    rows.push(doubled);
   } finally {
     setShaderDrawHooks(material, null);
     material.dispose();

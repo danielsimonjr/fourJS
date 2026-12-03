@@ -17,6 +17,8 @@ export interface CodeWrapperRow {
   readonly reference: readonly (readonly number[])[];
   /** The independent CPU value for the same input. */
   readonly expected: readonly (readonly number[])[];
+  /** The fourJS-side error a refused call produced; a healthy row is `null`. */
+  readonly error?: string | null;
 }
 
 /** The r187 names this probe credits: `Fn` once, then the measured `time` rows. */
@@ -28,11 +30,15 @@ const NAMES = [
   "Fn default omitted",
   "Fn default supplied",
   "Fn named arguments",
+  "Fn layout default omitted",
+  "Fn layout wrong input type",
+  "Fn layout extra argument",
   "time frame 0",
   "time frame 1",
   "time frame 2",
   "time frame 3",
   "time frozen",
+  "time two renders",
 ];
 
 /**
@@ -71,30 +77,8 @@ export function registerShaderCodeWrappersTest(): void {
       gpu,
     );
     expect(rows.map((row) => row.name)).toEqual(NAMES);
-    const timeRows = rows.filter((row) => row.kind === "time");
-    // Five measured rows: four advancing frames plus the repeat. Each one has to
-    // reproduce the CPU schedule in lane 0 as well as r187's own value, and each
-    // earlier row has to differ from the one before it — a frozen uniform is the
-    // failure these rows exist to catch.
-    for (const [index, row] of timeRows.entries()) {
-      expect(row.actual.length, row.name).toBe(1);
-      expect(row.reference.length, row.name).toBe(1);
-      expect(row.expected.length, row.name).toBe(1);
-      expect(row.actual[0], row.name).toEqual(row.reference[0]);
-      // The clock value is exact in float16, so both engines reproduce the CPU
-      // schedule lane for lane rather than within a tolerance.
-      expect(row.actual[0], `${row.name} fourJS`).toEqual(row.expected[0]);
-      expect(row.reference[0], `${row.name} r187`).toEqual(row.expected[0]);
-      if (index < timeRows.length - 1) {
-        expect(row.actual[0][0], `${row.name} moves`).toBeGreaterThan(
-          index === 0 ? 0 : timeRows[index - 1].actual[0][0],
-        );
-      }
-    }
-    const last = timeRows[timeRows.length - 1];
-    const previous = timeRows[timeRows.length - 2];
-    expect(last.actual[0], "frozen clock repeats").toEqual(previous.actual[0]);
     for (const row of rows.filter((entry) => entry.kind === "Fn")) {
+      expect(row.error, `${row.name} builds`).toBeNull();
       expect(row.actual.length, row.name).toBe(3);
       expect(row.reference.length, row.name).toBe(3);
       expect(row.expected.length, row.name).toBe(3);
@@ -126,5 +110,32 @@ export function registerShaderCodeWrappersTest(): void {
         expect(actual, label).toEqual(reference);
       }
     }
+    const timeRows = rows.filter((row) => row.kind === "time");
+    // Six rows: four advancing frames, the frozen repeat, and the frame that
+    // rendered twice. Each one has to reproduce the CPU schedule in lane 0 as
+    // well as r187's own value, and each advancing row has to differ from the
+    // one before it — a frozen uniform is the failure these rows exist to
+    // catch. The frozen row repeats by design and is skipped below.
+    for (const [index, row] of timeRows.entries()) {
+      expect(row.actual.length, row.name).toBe(1);
+      expect(row.reference.length, row.name).toBe(1);
+      expect(row.expected.length, row.name).toBe(1);
+      expect(row.actual[0], row.name).toEqual(row.reference[0]);
+      // The clock value is exact in float16, so both engines reproduce the CPU
+      // schedule lane for lane rather than within a tolerance.
+      expect(row.actual[0], `${row.name} fourJS`).toEqual(row.expected[0]);
+      expect(row.reference[0], `${row.name} r187`).toEqual(row.expected[0]);
+      if (row.name !== "time frozen") {
+        expect(row.actual[0][0], `${row.name} moves`).toBeGreaterThan(
+          index === 0 ? 0 : timeRows[index - 1].actual[0][0],
+        );
+      }
+    }
+    const frozenIndex = timeRows.findIndex((row) => row.name === "time frozen");
+    const frozen = timeRows[frozenIndex];
+    const lastMeasured = timeRows[frozenIndex - 1];
+    expect(frozen.actual[0], "frozen clock repeats").toEqual(
+      lastMeasured.actual[0],
+    );
   });
 }
