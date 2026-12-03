@@ -13,8 +13,18 @@ import { RenderTarget } from "./render-target.js";
 import { encodeFloat16 } from "./float16.js";
 import { Texture } from "./texture.js";
 
-/** Six 90-degree camera directions and their up vectors in native cube sampling order. */
-const FACES = [
+/**
+ * Six 90-degree camera directions and their up vectors in the GL cube layout
+ * fourJS samplers read on every backend (+X, −X, +Y, −Y, +Z, −Z).
+ */
+export const GL_CUBE_FACE_AIMS: readonly (readonly [
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+])[] = [
   [1, 0, 0, 0, -1, 0],
   [-1, 0, 0, 0, -1, 0],
   [0, 1, 0, 0, 0, 1],
@@ -79,7 +89,7 @@ export class CubeCamera extends Group {
       colorSpace: "linear",
       filter: "linear",
     });
-    this.cameras = FACES.map(([x, y, z, ux, uy, uz]) => {
+    this.cameras = GL_CUBE_FACE_AIMS.map(([x, y, z, ux, uy, uz]) => {
       const camera = new PerspectiveCamera({
         fieldOfView: Math.PI / 2,
         aspect: 1,

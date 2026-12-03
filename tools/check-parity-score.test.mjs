@@ -85,8 +85,8 @@ test("committed ledger matches the merged #1374/#1375/#1376/#1377/#1378/#1381/#1
     doc.creditedLowerBound,
     doc.inventoryCredit + doc.outsideBehavioralCredit,
   );
-  assert.equal(doc.outsideBehavioralCredit, 250);
-  assert.equal(doc.creditedLowerBound, 776);
+  assert.equal(doc.outsideBehavioralCredit, 252);
+  assert.equal(doc.creditedLowerBound, 778);
   assert.equal(Object.keys(doc.credited).length, doc.creditedLowerBound);
   for (const [name, row] of Object.entries(doc.credited)) {
     assert.equal(typeof row.evidence, "string", name);

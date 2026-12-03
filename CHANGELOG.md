@@ -37,10 +37,22 @@ specification; until then, entries are grouped by date under **Unreleased**.
   storage words at two operands. WebGL 2's rejection is asserted per class,
   because r187's fallback throws for one class, emits non-compiling GLSL for
   another and comments out the third; fourJS declares no `compute` member at
-  all. Ledger: **776 of 819** (526 inventory + 250 outside).
+  all. After merging `origin/main` `#1451` (#1398a, 775 of 819), the ledger is
+  **778 of 819** (526 inventory + 252 outside).
 - PR #1453 review: the emitters now refuse every WGSL §16.1/§16.2 keyword and
   reserved word, `u32`/`i32` literals outside range, and atomic calls on `f32`
   pointers; the package test pins r187 `BarrierNode` GLSL comment emission.
+
+### 2026-12-03 — TSL QuadMesh and CubeRenderTarget parity (#1398a)
+
+- Added `@fourjs/render` `QuadMesh` and `CubeRenderTarget`
+  (`packages/render/src/shader-quad-cube.ts`), sharing `GL_CUBE_FACE_AIMS` with
+  `CubeCamera`. `CubeRenderTarget` rejects `rgba32float` because cube textures
+  do not support that format. Both classes have direct WebGL2 and WebGPU
+  comparisons against the named `three/tsl` imports, including within-face
+  orientation via a world-space ramp and an asserted throw from r187's classic
+  `WebGLRenderer` on `QuadMesh`. The documented lower bound rises to **775 of
+  819** (526 inventory + 249 outside).
 
 ### 2026-12-03 — Wave 3b plan review (#1448)
 
