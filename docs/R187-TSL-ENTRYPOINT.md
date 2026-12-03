@@ -894,7 +894,6 @@ toward 819.
 | #1464 `Fn` and `time` (2) | `Fn`, `time`           | [Code-wrapper fixture](../tests/browser/fixtures/shader-code-wrappers-page.mjs) · [CPU oracle](../tests/browser/fixtures/shader-code-wrappers-expected.mjs) · [Package checks](../packages/materials/tests/shader-code-wrappers.test.ts) · [WebGL2 and WebGPU spec](../tests/browser/shader-code-wrappers.spec.ts) |
 
 `glsl`, `glslFn`, `wgsl` and `wgslFn` remain uncredited and out of the score.
-The source-compatibility decision record is #1405's packet at
-docs/rfcs/0012-shader-source-compatibility.md; it is not linked above because
-that file does not exist on `main` yet, and a dangling link would fail the docs
-check.
+The decision record is
+[RFC 0012 — shader source compatibility](rfcs/0012-shader-source-compatibility.md)
+(#1405).

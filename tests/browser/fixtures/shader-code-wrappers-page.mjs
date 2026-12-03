@@ -15,7 +15,12 @@ import {
   shaderTslFn,
   shaderTime,
 } from "@fourjs/materials";
-import { Mesh, RenderTarget, setShaderDrawHooks } from "@fourjs/render";
+import {
+  Mesh,
+  RenderTarget,
+  setShaderDrawHooks,
+  withShaderFrame,
+} from "@fourjs/render";
 import {
   registerNodeMaterialPipeline,
   WebglRenderer,
@@ -110,13 +115,15 @@ const fnRows = [
   {
     kind: "Fn layout default omitted",
     // r187 completes a missing layout input with the body's destructuring
-    // default, resolved once per function; the fourJS layout binder refuses
-    // the call instead, so this row's fourJS side records the error.
-    native: (b, _live) =>
-      shaderTslFn(b, ({ x = FN_LAYOUT_DEFAULT }) => x.add(0.25), {
+    // default, resolved once per function; fourJS leaves the name unset so the
+    // body's default applies the same way.
+    native: (b, _live) => {
+      const layoutDefault = b.constant(FN_LAYOUT_DEFAULT);
+      return shaderTslFn(b, ({ x = layoutDefault }) => x.add(0.25), {
         x: "float",
         return: "float",
-      })(),
+      })();
+    },
     reference: (_live, _input) =>
       Fn(({ x = float(FN_LAYOUT_DEFAULT) }) => x.add(0.25), {
         x: "float",
@@ -127,9 +134,9 @@ const fnRows = [
     kind: "Fn layout wrong input type",
     // r187 builds the call's input with the declared parameter type, so a
     // float argument into a vec2 parameter splats and the body still reads
-    // lane 0; the fourJS layout binder refuses the mismatched argument.
+    // lane 0; fourJS splats the float the same way before the layout type check.
     native: (b, x) =>
-      shaderTslFn(b, ({ x: vector }) => vector.x, {
+      shaderTslFn(b, ({ x: vector }) => vector.swizzle("x"), {
         x: "vec2",
         return: "float",
       })(x),
@@ -139,7 +146,7 @@ const fnRows = [
   {
     kind: "Fn layout extra argument",
     // r187's function call binds only the declared inputs and never reads the
-    // extra record key; the fourJS layout binder refuses the extra key.
+    // extra record key; fourJS ignores undeclared record keys the same way.
     native: (b, x) =>
       shaderTslFn(b, ({ x }) => x.add(0.5), { x: "float", return: "float" })({
         x,
@@ -328,8 +335,8 @@ async function runTimeRows(native, ref, geometry, target, rt) {
   setShaderDrawHooks(material, {
     frame: (context) => {
       // One draw hook per render call, whatever the draw count.
-      if (ticked === context.frameId) return;
-      ticked = context.frameId;
+      if (ticked === context.frameNumber) return;
+      ticked = context.frameNumber;
       clock.update();
       material.setUniform(SHADER_TIME_UNIFORM, clock.time);
     },
@@ -416,8 +423,10 @@ async function runTimeRows(native, ref, geometry, target, rt) {
       step,
     );
     try {
-      native.render(scene, [view], undefined, target);
-      native.render(scene, [view], undefined, target);
+      withShaderFrame(native, () => {
+        native.render(scene, [view], undefined, target);
+        native.render(scene, [view], undefined, target);
+      });
       if (refTick !== null) refTick(0);
       ref.setRenderTarget(rt);
       ref.render(rs, rc);

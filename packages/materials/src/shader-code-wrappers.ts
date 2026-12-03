@@ -13,14 +13,14 @@
  * `ShaderGraph` from typed graph operations, and `time` is one scalar uniform,
  * so both are in credited scope.
  *
- * ## `Fn` is eager
+ * ## `Fn` body timing
  *
  * r187 defers a `Fn` body until a backend compiles the call site. A fourJS graph
- * is data (§60), so {@link shaderTslFn} runs the body once per call while the
- * application is being written and inlines the result — the same inlining
- * `shaderFunctionNode` performs from source text. A declared function that is
- * never called therefore contributes no node, which is why
- * {@link ShaderTslFn.generate} refuses to produce a value, exactly as r187's
+ * is data (§60), so {@link shaderTslFn} records a call and runs the body when
+ * that call's value is first materialized into the graph — for example when it
+ * flows into `builder.expression` or {@link ShaderGraphBuilder.typeOf}. A
+ * declared function that is never called therefore contributes no node, which is
+ * why {@link ShaderTslFn.generate} refuses to produce a value, exactly as r187's
  * `FnNode.generate` does.
  */
 import {
@@ -28,12 +28,18 @@ import {
   type ShaderGraphBuilder,
   type ShaderOperand,
 } from "./node-material-builder.js";
-import type { ShaderValueType } from "./shader-graph.js";
+import {
+  SHADER_VALUE_COMPONENTS,
+  type ShaderValueType,
+} from "./shader-graph.js";
+import { ShaderTslFnCallResult } from "./shader-tsl-fn-call.js";
 
 /**
  * Uniform name a {@link shaderTime} graph reads: seconds accumulated by the
- * host, written once per render call. Distinct from
- * `SHADER_DELTA_TIME_UNIFORM`, so one material may read both.
+ * host, written once per animation frame beside `shaderDeltaTime` and
+ * `shaderFrameId` (see `ShaderFrameClock` / `context.frameNumber`), so a
+ * material may read both clocks without double-stepping when one frame issues
+ * several draw calls. Distinct from `SHADER_DELTA_TIME_UNIFORM`.
  */
 export const SHADER_TIME_UNIFORM = "shaderTime";
 
@@ -44,7 +50,7 @@ export const SHADER_TIME_UNIFORM = "shaderTime";
  * `ShaderFrameClock.time` in `shader-time-rtt.ts` already accumulates that value
  * with r187 `NodeFrame.update` semantics, so a host writes
  * `material.setUniform(SHADER_TIME_UNIFORM, clock.time)` from a `"frame"` draw
- * hook beside the delta-time and frame-id writes.
+ * hook keyed on `context.frameNumber` beside the delta-time and frame-id writes.
  */
 export function shaderTime(b: ShaderGraphBuilder): ShaderExpression {
   return b.uniform(SHADER_TIME_UNIFORM, "float");
@@ -215,6 +221,8 @@ function normalizeLayout(layout: ShaderTslFnLayout): NormalizedLayout | null {
 class FnArguments {
   readonly #named: ReadonlyMap<string, ShaderExpression>;
   readonly #ordered: readonly ShaderExpression[];
+  readonly #callArity: number;
+  readonly #recordArgument: boolean;
   #cursor = 0;
 
   constructor(
@@ -222,27 +230,29 @@ class FnArguments {
     layout: NormalizedLayout | null,
     builder: ShaderGraphBuilder,
   ) {
+    this.#callArity = params.length;
     if (layout !== null && layout.inputs.length > 0) {
       this.#named = bindDeclared(params, layout, builder);
-      this.#ordered = layout.inputs.map((input) =>
-        this.#named.get(input.name)!,
-      );
+      this.#recordArgument = false;
+      this.#ordered = layout.inputs.flatMap((input) => {
+        const value = this.#named.get(input.name);
+        return value === undefined ? [] : [value];
+      });
       return;
     }
     const [first] = params;
-    if (params.length === 1 && isPlainRecord(first)) {
-      const record: ReadonlyMap<string, ShaderExpression> = new Map(
+    if (params.length >= 1 && isPlainRecord(first)) {
+      this.#recordArgument = true;
+      this.#named = new Map(
         Object.entries(first).map(([key, value]) => [
           key,
           builder.expression(value),
         ]),
       );
-      this.#named = record;
-      this.#ordered = Object.values(first).map((value) =>
-        builder.expression(value),
-      );
+      this.#ordered = [...this.#named.values()];
       return;
     }
+    this.#recordArgument = false;
     const ordered = params.map((param) =>
       builder.expression(param as ShaderOperand),
     );
@@ -252,6 +262,9 @@ class FnArguments {
 
   /** Resolves one name the body destructured, or the next lane of the call. */
   read(property: string): ShaderExpression | undefined {
+    if (this.#recordArgument) {
+      return this.#named.get(property);
+    }
     const named = this.#named.get(property);
     if (named !== undefined) return named;
     const value = this.#ordered[this.#cursor];
@@ -259,17 +272,42 @@ class FnArguments {
     return value;
   }
 
-  /** True when the name is bound by a record argument or is an in-range lane. */
-  has(property: string): boolean {
-    if (this.#named.has(property)) return true;
-    const lane = Number(property);
-    return Number.isInteger(lane) && lane >= 0 && lane < this.#ordered.length;
-  }
-
   /** Every argument in call order, for a body that iterates or spreads. */
   values(): readonly ShaderExpression[] {
     return this.#ordered;
   }
+
+  /** r187 `params.length` on the proxy — the call's arity, not the record size. */
+  get length(): number {
+    return this.#callArity;
+  }
+}
+
+/** Casts a call operand to the declared layout type, as r187's call builder does. */
+function coerceLayoutArgument(
+  builder: ShaderGraphBuilder,
+  value: ShaderExpression,
+  target: ShaderValueType,
+): ShaderExpression {
+  const actual = builder.typeOf(value);
+  if (actual === target) return value;
+  const width = SHADER_VALUE_COMPONENTS[target];
+  if (actual === "float" && width > 1) {
+    const lanes = Array.from({ length: width }, () => value) as ShaderOperand[];
+    switch (target) {
+      case "vec2":
+        return builder.vec2(...lanes);
+      case "vec3":
+        return builder.vec3(...lanes);
+      case "vec4":
+        return builder.vec4(...lanes);
+      default:
+        break;
+    }
+  }
+  throw new RangeError(
+    `shaderTslFn: argument is ${actual}, but the layout declares ${target}.`,
+  );
 }
 
 /** Binds a call's arguments to a declared layout, checking names and types. */
@@ -280,40 +318,25 @@ function bindDeclared(
 ): ReadonlyMap<string, ShaderExpression> {
   const values = new Map<string, ShaderExpression>();
   const [first] = params;
-  if (params.length === 1 && isPlainRecord(first)) {
-    const extra = Object.keys(first).filter(
-      (key) => !layout.inputs.some((input) => input.name === key),
-    );
-    if (extra.length > 0)
-      throw new RangeError(
-        `shaderTslFn: unknown argument ${JSON.stringify(extra[0])}.`,
-      );
+  if (params.length >= 1 && isPlainRecord(first)) {
     for (const input of layout.inputs) {
-      if (!Object.hasOwn(first, input.name))
-        throw new RangeError(
-          `shaderTslFn: missing argument ${JSON.stringify(input.name)}.`,
-        );
-      const value = builder.expression(first[input.name]);
-      const actual = builder.typeOf(value);
-      if (actual !== input.type)
-        throw new RangeError(
-          `shaderTslFn: argument ${JSON.stringify(input.name)} is ${actual}, but the layout declares ${input.type}.`,
-        );
+      if (!Object.hasOwn(first, input.name)) continue;
+      const value = coerceLayoutArgument(
+        builder,
+        builder.expression(first[input.name]),
+        input.type,
+      );
       values.set(input.name, value);
     }
     return values;
   }
-  if (params.length !== layout.inputs.length)
-    throw new RangeError(
-      `shaderTslFn: the layout declares ${String(layout.inputs.length)} input(s), got ${String(params.length)}.`,
-    );
   for (const [index, input] of layout.inputs.entries()) {
-    const value = builder.expression(params[index] as ShaderOperand);
-    const actual = builder.typeOf(value);
-    if (actual !== input.type)
-      throw new RangeError(
-        `shaderTslFn: argument ${String(index)} is ${actual}, but the layout declares ${input.type}.`,
-      );
+    if (index >= params.length) continue;
+    const value = coerceLayoutArgument(
+      builder,
+      builder.expression(params[index] as ShaderOperand),
+      input.type,
+    );
     values.set(input.name, value);
   }
   return values;
@@ -325,7 +348,7 @@ function parameterRecord(arguments_: FnArguments): ShaderTslFnParameters {
     {},
     {
       get(_target, property) {
-        if (property === "length") return arguments_.values().length;
+        if (property === "length") return arguments_.length;
         // r187's proxy answers `Symbol.iterator` with a generator over the call's
         // parameters, which is what lets a body destructure them as an array.
         if (property === Symbol.iterator)
@@ -334,9 +357,6 @@ function parameterRecord(arguments_: FnArguments): ShaderTslFnParameters {
           };
         if (typeof property !== "string") return undefined;
         return arguments_.read(property);
-      },
-      has(_target, property) {
-        return typeof property === "string" && arguments_.has(property);
       },
       ownKeys() {
         return [...arguments_.values().keys()].map(String);
@@ -356,7 +376,7 @@ function parameterRecord(arguments_: FnArguments): ShaderTslFnParameters {
  */
 export type ShaderTslFn = ((
   ...params: readonly ShaderTslFnArgument[]
-) => ShaderExpression) & {
+) => ShaderExpression | ShaderTslFnCallResult) & {
   /** Mirrors the r187 `isFn` flag on the factory. */
   readonly isFn: true;
   /** Declared inputs and return type, or `null` when no layout was given. */
@@ -384,16 +404,50 @@ export function shaderTslFn(
     );
   let current = normalizeLayout(layout);
   const factory = ((...params: readonly ShaderTslFnArgument[]) => {
-    const arguments_ = new FnArguments(params, current, builder);
-    const result = builder.expression(jsFunc(parameterRecord(arguments_)));
-    if (current !== null && current.returnType !== null) {
-      const actual = builder.typeOf(result);
-      if (actual !== current.returnType)
-        throw new RangeError(
-          `shaderTslFn: the layout declares a ${current.returnType} return, but the body builds ${actual}.`,
-        );
-    }
-    return result;
+    const call = new ShaderTslFnCallResult(
+      builder,
+      () => {
+        const arguments_ = new FnArguments(params, current, builder);
+        const result = builder.expression(jsFunc(parameterRecord(arguments_)));
+        if (current !== null && current.returnType !== null) {
+          const actual = builder.typeOf(result);
+          if (actual !== current.returnType)
+            throw new RangeError(
+              `shaderTslFn: the layout declares a ${current.returnType} return, but the body builds ${actual}.`,
+            );
+        }
+        return result;
+      },
+      () => {
+        const arguments_ = new FnArguments(params, current, builder);
+        jsFunc(parameterRecord(arguments_));
+      },
+    );
+    const chained = new Proxy(call, {
+      get(target, property, receiver): unknown {
+        if (property === "materialize") {
+          return target.materialize.bind(target);
+        }
+        if (property === "runBodyForDiagnostics") {
+          return target.runBodyForDiagnostics.bind(target);
+        }
+        if (property === "nodeId") {
+          return target.nodeId;
+        }
+        if (property === "ownedBy") {
+          return target.ownedBy.bind(target);
+        }
+        if (Object.hasOwn(target, property)) {
+          return Reflect.get(target, property, receiver);
+        }
+        const expression = target.materialize();
+        const value: unknown = expression[property as keyof ShaderExpression];
+        return typeof value === "function"
+          ? (value as (...arguments_: unknown[]) => unknown).bind(expression)
+          : value;
+      },
+    });
+    return chained;
   }) as ShaderTslFn;
   Object.defineProperties(factory, {
     isFn: { value: true as const, enumerable: true },

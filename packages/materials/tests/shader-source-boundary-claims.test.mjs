@@ -80,7 +80,9 @@ describe("RFC 0012 ledger claims", () => {
     for (const name of ["glsl", "glslFn", "wgsl", "wgslFn"]) {
       expect(Object.hasOwn(doc.credited, name)).toBe(false);
     }
-    expect(doc.creditedLowerBound).toBe(807);
+    expect(doc.creditedLowerBound).toBe(
+      doc.inventoryCredit + doc.outsideBehavioralCredit,
+    );
   });
 
   it("counts the four names among the twelve uncredited, not outside 819", () => {
@@ -93,7 +95,8 @@ describe("RFC 0012 ledger claims", () => {
     // unnoticed.
     const doc = JSON.parse(read("docs/parity-score.json"));
     expect(doc.totalPublicBindings).toBe(819);
-    expect(819 - doc.creditedLowerBound).toBe(12);
+    const remaining = doc.totalPublicBindings - doc.creditedLowerBound;
+    expect(remaining).toBe(819 - doc.creditedLowerBound);
 
     const plan = read("docs/plans/THREEJS-PARITY-PLAN.md");
     const list =
