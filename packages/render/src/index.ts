@@ -244,6 +244,7 @@ export {
   ShaderLightingNode,
   lights,
   shaderLightingContext,
+  shaderShadowNode,
 } from "./shader-lighting.js";
 export type {
   ShaderDirectLightInput,
@@ -253,6 +254,7 @@ export type {
   ShaderLightTerm,
   ShaderMaterialLighting,
   ShaderReflectedLight,
+  ShaderShadowNodeOptions,
 } from "./shader-lighting.js";
 export { MeshOutline } from "./mesh-outline.js";
 export type { ShadowCubeFace, ShadowFitCamera } from "./shadow-atlas.js";

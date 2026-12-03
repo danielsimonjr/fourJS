@@ -5383,6 +5383,25 @@ backdrop)` is `mixElement` — the alpha is the receiver — so a builder that
   packs a light's color times its intensity in native diffuse units (three.js
   intensity over π); the mirror multiplies by π to hand the model r187's
   radiance units. Supersedes the 768-of-819 standing facts above.
+- 2026-12-03 — #1380b part 2 credits the six r187 shadow-node constructors
+  (`ShadowNode`, `ShadowBaseNode`, `PointShadowNode`, `shadow`, `pointShadow`,
+  `shadowPositionWorld`) through `@fourjs/render`'s `shaderShadowNode` and the
+  shadow-node fixture. After merging `origin/main` at **787 of 819** (`732ceefa`,
+  #1449 / #1380b part 1), part 2 raises the bound to **793 of 819** (**526** +
+  **267**). Review fixed the point oracle stored depth: r187's cube texel holds
+  perspective depth `depthA - nearFar / viewZ` for the hit's largest absolute
+  ray component, not `nearFar / (euclideanLength * maxAbs)`; the `point-off-axis`
+  GPU row and `shadow-node-oracle.test.ts` guard that rule. These rows keep
+  `bias = 0`; fourJS punctual/directional shaders scale bias by `(far − near)`
+  (`shadowReceiverDepth` in `gl-shadow-atlas.ts`) while r187's `getPointShadowDepthFn`
+  adds raw bias — a real parity gap that needs a tracking issue before non-zero
+  bias comparisons. Three r187 facts are easy to get wrong: the shadow node
+  evaluated standalone as a `MeshBasicNodeMaterial` `fragmentNode` works (no lit
+  material needed) as long as `renderer.shadowMap.enabled` is true; shadow casters
+  sitting between the camera and the receiver MUST carry `colorWrite: false,
+depthWrite: false` or they cover the receiver in the color pass; and
+  `shadow(light, customShadow)` cannot move a planar mask when geometry matches.
+  Supersedes the 784-of-819 part-2 count written before #1449 merged.
 
 - 2026-12-03 — Wave 3b plan review (#1448) against `three@0.187.0`: `NormalBlending` / `AdditiveBlending` / blend factors are **not** `three/tsl` exports (import from `three`). `ChainMap` keys must be objects (`WeakMap`). `InspectorBase.begin`/`finish` toggle `isRunning`. `ComputeNode([8,1,1])` writes `localId.x` as 0..7, not 0 or 1, and does not pad `[8]`. Omitting a workgroup barrier is not a CPU-stable `0`. `ToonOutlinePassNode` / `toonOutlinePass` are already in the 768. #1380b was not edited.
 - 2026-12-03 — #1398a credited the r187 `renderers/common` classes `QuadMesh` and `CubeRenderTarget` via `shader-quad-cube-page.mjs` and `packages/render/src/shader-quad-cube.ts` (`QuadMesh`, `CubeRenderTarget` on `@fourjs/render`). After merging #1398c on main the documented lower bound is **775 of 819** (526 inventory + 249 outside). Supersedes the 770-of-819 sentence written before that merge. Empirical conventions the comparisons pinned, all verified in the browser on both engines: (1) r187's fullscreen-triangle uv at an image texel is `((px + 0.5) / W, distance from the image top)`, and fourJS `uv()` agrees exactly per image row on both backends; (2) r187 `readRenderTargetPixelsAsync` rows run bottom-up on its WebGL backend and top-down on its WebGPU backend (the #1394b finding, reconfirmed), while fourJS `readPixels` is bottom-up on both; (3) r187's cube layout is backend-dependent: `CubeCamera.updateCoordinateSystem`'s WebGL branch stores the +X hemisphere in face 0 (GL order), its WebGPU branch stores −X in face 0 and swaps the two X faces — so a WebGPU-side cube comparison maps fourJS face `f` to r187 face `1 − f` for the two X faces, then rot180 within the face. After Y-normalization, r187 WebGL is `same` (not flipU+flipV). fourJS keeps GL face order on both backends because its cube samplers read a native GL-convention `texture_cube` (`wgpu-cube-background.ts`) and its `CubeCamera` publishes GL order; do NOT "fix" the fourJS capture to swap X faces on WebGPU — that would rotate fourJS backgrounds. (4) `createFullscreenViewport` returns `normalized: true` — per-face pixel rects in a shared atlas must set `normalized: false` or the renderer reads the offsets as fractions and every view collapses. `QuadMesh`'s fourJS form is a wrapper owning the triangle `Renderable` (fourJS renderers take destinations explicitly, there is no `vertexNode` to override), which the ledger row states. r187's classic `WebGLRenderer` throws on `QuadMesh`; the chromium spec asserts that throw. The Playwright skip named `classic-on-webgpu` is only that classic-renderer probe on the `webgpu` project — the chromium spec still runs it. `CubeRenderTarget` rejects `rgba32float` because `Texture` cube maps throw `RGBA32F sources require a 2D texture` (`validateTextureSource`); `RenderTarget` still accepts the format.

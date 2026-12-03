@@ -8,6 +8,32 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-03 — Shadow-node constructor parity, closing #1380 (#1380b, part 2)
+
+- Added `@fourjs/render` `shaderShadowNode`, the native mirror of r187's
+  `shadow(light, shadow)` and `pointShadow(light, shadow)` constructors (light
+  first): the bound light's shadow-visibility node for a surface graph, with the
+  fragment's world position as the default lookup — mirroring r187's
+  `shadowPositionWorld` assignment in `ShadowBaseNode.setupShadowPosition` — and
+  an optional explicit position operand mirroring r187's
+  `receivedShadowPositionNode`.
+- The browser fixture evaluates the shadow nodes as the receiver's fragment
+  output on both engines against an independent CPU oracle: the planar rows hold
+  r187's per-fragment compare against the stored orthographic texel, the point
+  rows hold the `getPointShadowDepthFn` reference depth against the stored cube
+  texel's rasterized perspective depth (largest-absolute-component view Z, not
+  euclidean length), including an off-axis point light row, a displaced-lookup
+  row, and a moved on-axis point light. The engines' own tap-filter transition
+  band around an edge is an explicit non-goal. Point and planar shadow bias
+  semantics are a stated divergence: fourJS scales bias by `(far − near)` while
+  r187 adds raw bias in `getPointShadowDepthFn`; these rows keep `bias = 0`. Host
+  package checks pin the constructors' argument order, stored records and class
+  relationships through the named `three/tsl` imports. After merging
+  `origin/main` at **787 of 819** (`732ceefa`, #1449 / #1380b part 1), the
+  documented `three/tsl` behavioral lower bound is **793 of 819** (526 inventory
+  - 267 outside). Closes #1380.
+    [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1380b-shadow-nodes)
+
 ### 2026-12-03 — Host-only renderer utilities (#1398c)
 
 - Added `@fourjs/render` `Color4`, `ChainMap`, `RendererBlendMode`,
