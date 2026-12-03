@@ -32,7 +32,10 @@ import {
   SHADER_VALUE_COMPONENTS,
   type ShaderValueType,
 } from "./shader-graph.js";
-import { ShaderTslFnCallResult } from "./shader-tsl-fn-call.js";
+import {
+  ShaderTslFnCallResult,
+  type ShaderTslFnCall,
+} from "./shader-tsl-fn-call.js";
 
 /**
  * Uniform name a {@link shaderTime} graph reads: seconds accumulated by the
@@ -376,7 +379,7 @@ function parameterRecord(arguments_: FnArguments): ShaderTslFnParameters {
  */
 export type ShaderTslFn = ((
   ...params: readonly ShaderTslFnArgument[]
-) => ShaderExpression | ShaderTslFnCallResult) & {
+) => ShaderTslFnCall) & {
   /** Mirrors the r187 `isFn` flag on the factory. */
   readonly isFn: true;
   /** Declared inputs and return type, or `null` when no layout was given. */
@@ -447,7 +450,7 @@ export function shaderTslFn(
           : value;
       },
     });
-    return chained;
+    return chained as ShaderTslFnCall;
   }) as ShaderTslFn;
   Object.defineProperties(factory, {
     isFn: { value: true as const, enumerable: true },

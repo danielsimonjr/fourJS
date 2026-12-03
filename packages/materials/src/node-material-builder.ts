@@ -70,7 +70,11 @@ import { integerSampleType, type MaterialTexture } from "./texture.js";
  * vector constant).
  */
 export type ShaderOperand =
-  ShaderExpression | boolean | number | readonly number[];
+  | ShaderExpression
+  | ShaderTslFnCallResult
+  | boolean
+  | number
+  | readonly number[];
 
 /** Literal values copied into a data-only shader graph. */
 export type ShaderInputValue =
@@ -954,6 +958,8 @@ export class ShaderGraphBuilder {
           type: "mat2",
           value: [value, 0, 0, value],
         });
+      if (isShaderTslFnCallResult(value))
+        return this.mat2(this.expression(value));
       if (!(value instanceof ShaderExpression))
         return this.constant(value, { type: "mat2" });
       const type = this.typeOf(value);

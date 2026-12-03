@@ -3,6 +3,13 @@ import type {
   ShaderGraphBuilder,
 } from "./node-material-builder.js";
 
+/**
+ * A deferred `shaderTslFn` call. At runtime a proxy chains {@link ShaderExpression}
+ * methods until the call is materialized; this intersection states that surface for
+ * TypeScript.
+ */
+export type ShaderTslFnCall = ShaderTslFnCallResult & ShaderExpression;
+
 /** Deferred {@link shaderTslFn} call — the body runs when the result is materialized. */
 export class ShaderTslFnCallResult {
   #resolved?: ShaderExpression;
