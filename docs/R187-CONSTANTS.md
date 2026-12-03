@@ -18,7 +18,7 @@ WebGPU/GLSL names, and `customBlending` carries the real GL factor and equation 
 (`"srgb-linear"`) is spelled `"linear"` in fourJS. Legacy three aliases
 (`NearestMipMap*`, `LinearMipMap*`) map to the same fourJS member as their modern
 spellings. This audit covers constants only; the legacy utility exports live in the
-separate legacy-utility audit (#1406b). No `three/tsl` name is credited here and
+separate [legacy-utility audit](R187-LEGACY-UTILS.md) (#1406b). No `three/tsl` name is credited here and
 `docs/parity-score.json` stays at **814 of 819** (ledger delta 0).
 
 | r187 name                          | r187 value                                                                                      | fourJS name                                                               | fourJS value                                                                                                 |
