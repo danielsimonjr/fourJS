@@ -8,6 +8,30 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-03 — Shadow-node constructor parity, closing #1380 (#1380b, part 2)
+
+- Added `@fourjs/render` `shaderShadowNode`, the native mirror of r187's
+  `shadow(light, shadow)` and `pointShadow(light, shadow)` constructors (light
+  first): the bound light's shadow-visibility node for a surface graph, with the
+  fragment's world position as the default lookup — mirroring r187's
+  `shadowPositionWorld` assignment in `ShadowBaseNode.setupShadowPosition` — and
+  an optional explicit position operand mirroring r187's
+  `receivedShadowPositionNode`.
+- The browser fixture evaluates the shadow nodes as the receiver's fragment
+  output on both engines against an independent CPU oracle: the planar rows hold
+  r187's per-fragment compare against the stored orthographic texel, the point
+  rows hold the `getPointShadowDepthFn` reference depth with the
+  largest-absolute-component divide against the stored cube texel, a
+  displaced-lookup row moves the mask, and a moved point light moves it again.
+  The engines' own tap-filter transition band around an edge is an explicit
+  non-goal. Host package checks pin the constructors' argument order, stored
+  records and class relationships through the named `three/tsl` imports. After
+  merging `origin/main` at **768 of 819** (#1447), the documented `three/tsl`
+  behavioral lower bound is **774 of 819** (526 inventory + 248 outside); with
+  the #1380b lighting contexts of part 1 it recounts to **783 of 819** (526
+  inventory + 257 outside). Closes #1380.
+  [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1380b-shadow-nodes)
+
 ### 2026-12-02 — Host-only `js` TSL parity, closing #1395 (#1395b)
 
 - Added `@fourjs/materials` `shaderJs` / `ShaderJsNode`, the host-only member of

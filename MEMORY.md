@@ -5328,3 +5328,24 @@ magnitude-preserving direction transforms for ray picking.
 - 2026-12-02 — After merging `origin/main` `a75fddc9a` (#1445 / #1382b, **765 of 819**) into #1394b, the documented `three/tsl` behavioral lower bound is **766 of 819**: **526** inventory names plus **240** outside names. `ReflectorNode` does not overlap the four EON, environment-BRDF and SH helpers. Supersedes the 762-of-819 standing fact above.
 - 2026-12-03 — After merging `origin/main` `da6046a42` (#1446 / #1394b, **766 of 819**) and landing #1380c's two disk filters, the documented `three/tsl` behavioral lower bound is **768 of 819**: **526** inventory names plus **242** outside names. Supersedes the 767-of-819 and 766-of-819 entries.
 - 2026-12-03 — #1380c closer: dropping `PointShadowFilter`'s per-tap `maxAbs` divide is `maxAbs = 1`, which **darkens** the nonzero-radius 1.5-unit rows (mixed 0.2–0.6 → 0), not lighting them. The radius-zero row at 1.5 also moves (1 → 0) because `|bd3D|∞ = 0.8`. Radius-zero rows at 3 and 4 stay 0 either way. Supersedes the 2026-12-02 sentence that dropping the divide "moves only the 1.5-unit row at nonzero radius".
+- 2026-12-03 — #1380b part 2 credits the six r187 shadow-node constructors
+  (`ShadowNode`, `ShadowBaseNode`, `PointShadowNode`, `shadow`, `pointShadow`,
+  `shadowPositionWorld`) through `@fourjs/render`'s `shaderShadowNode` and the
+  shadow-node fixture. On this branch the bound is **774 of 819** (**526** +
+  **248**); with part 1's lighting contexts it recounts to **783 of 819**.
+  Three r187 facts are easy to get wrong: the shadow node evaluated standalone
+  as a `MeshBasicNodeMaterial` `fragmentNode` works (no lit material needed) as
+  long as `renderer.shadowMap.enabled` is true; shadow casters sitting between
+  the camera and the receiver MUST carry `colorWrite: false, depthWrite: false`
+  or they cover the receiver in the color pass and every readback reads the
+  caster's surface; and `shadow(light, customShadow)` renders its map with the
+  custom record's camera while its lookup matrix still reads the light's own
+  shadow record, so a same-geometry custom record cannot move a planar mask —
+  the constructor's argument storage is host-asserted instead. The fourJS
+  punctual/directional visibility applies its own tile tap filter, so its
+  shadow-edge band is partial-valued (0.333/0.667 steps) and the fixture
+  excludes samples within `EDGE_MARGIN` of the CPU mask edge. The point-row CPU
+  oracle models the per-fragment compare against the TEXEL-CENTER ray's stored
+  depth, not the fragment's own ray — that distinction is what makes the
+  shadowed region extend past the geometric silhouette by up to one texel.
+  Supersedes nothing; extends the 777-of-819 entry above.

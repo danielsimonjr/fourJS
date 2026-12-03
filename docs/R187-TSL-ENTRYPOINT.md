@@ -1,6 +1,6 @@
 # Three.js r187 public TSL inventory
 
-The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **768 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
+The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **774 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
 
 | Existing inventory                                             | All names | Names on `three/tsl` |
 | -------------------------------------------------------------- | --------: | -------------------: |
@@ -365,6 +365,47 @@ order and compares the same image row.
 | Group                    | Newly counted bindings | Evidence                                                                                                                                                                                                               |
 | ------------------------ | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | #1394b TSL reflector (1) | `ReflectorNode`        | [Reflector fixture](../tests/browser/fixtures/shader-reflector-page.mjs) · [CPU oracle](../tests/browser/fixtures/shader-reflector-expected.mjs) · [Package checks](../packages/render/tests/shader-reflector.test.ts) |
+
+## Named comparisons through #1380b shadow nodes
+
+The six `nodes/lighting` shadow-node names below were uncredited. On this
+branch they do not overlap the 242 outside names through #1380c, so they raise
+outside-inventory credit from **242** to **248** and the documented lower bound
+to **774 of 819** (526 inventory + 248 outside); after the lighting-context
+half of #1380b lands they recount to **783 of 819** (526 + 257). Each row
+evaluates a shadow node as the receiver's fragment output on both engines: the
+r187 side builds the receiver's `MeshBasicNodeMaterial` `fragmentNode` from the
+named `shadow(light)` / `shadow(light, shadow)` / `pointShadow(light, shadow)`
+constructors, light first, with r187's own shadow pass rasterizing the casters
+into the map, and the fourJS side is the new `shaderShadowNode` mirror — the
+bound light's shadow-visibility node with the fragment world position as the
+default lookup, mirroring r187's `shadowPositionWorld` assignment in
+`ShadowBaseNode.setupShadowPosition`. Every row is a one-row binary mask on
+WebGL2 and WebGPU held to an independent CPU oracle: the planar rows evaluate
+r187's per-fragment compare against the stored texel (the blocker's
+orthographic depth under the shadow camera, the depth clear of one elsewhere),
+and the point rows evaluate r187's `getPointShadowDepthFn` reference depth —
+`far/(far-near) + bias` minus `(near*far)/((far-near)*viewZ)` — against the
+stored cube texel the fragment's direction lands on, whose value comes from the
+texel-center ray's nearest box hit under the same depth function with the
+largest-absolute-component divide. The oracle matched r187 pixel for pixel on
+every row, including the moved point light. The fourJS engine's punctual and
+directional visibility applies its own tile tap filter, whose transition band
+around a shadow edge is partial-valued and slightly displaced, so the fourJS
+equality asserts skip samples within `EDGE_MARGIN` of a CPU mask edge and the
+band itself is an explicit non-goal of these rows. The host package checks
+construct `shadow(light, shadow)` and `pointShadow(light, shadow)` through the
+named imports and pin the light-first argument order, the stored shadow record,
+the `ShadowNode` / `ShadowBaseNode` / `PointShadowNode` class relationships and
+the exported `shadowPositionWorld` property node. r187's `shadow(light,
+customShadow)` renders its map with the custom record's camera while its lookup
+matrix still reads the light's own shadow record, so a same-geometry custom
+record cannot move a planar mask; the constructor's argument storage is
+host-asserted instead of pixel-claimed.
+
+| Group                               | Newly counted bindings                                                                            | Evidence                                                                                                                                                                                                                  |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| #1380b shadow-node constructors (6) | `PointShadowNode`, `ShadowBaseNode`, `ShadowNode`, `pointShadow`, `shadow`, `shadowPositionWorld` | [Shadow-node fixture](../tests/browser/fixtures/shader-shadow-nodes-page.mjs) · [CPU oracle](../tests/browser/fixtures/shader-shadow-nodes-expected.mjs) · [Package checks](../packages/render/tests/shadow-node.test.ts) |
 
 ## Reproduce
 
