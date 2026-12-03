@@ -10,6 +10,36 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-03 — #1398c adds r187's five host `src/renderers/common/` utilities
+  (`BlendMode`, `ChainMap`, `Color4`, `InspectorBase`, `RendererUtils`) to
+  `@fourjs/render` as `RendererBlendMode`, `ChainMap`, `Color4`,
+  `InspectorBase` and the frozen `rendererUtils` namespace. All five are
+  host-only (no pixel), so the comparison is
+  `packages/render/tests/renderer-common-host.test.ts` against `three/tsl`; the
+  ledger rises to **773 of 819** (**526** inventory + **247** outside). Facts
+  that are easy to get wrong: `new BlendMode(AdditiveBlending)` does **not**
+  switch the factors — the constructor assigns `blending` and then always writes
+  `SrcAlphaFactor` (204), `OneMinusSrcAlphaFactor` (205) and `AddEquation`
+  (100), so a mode/factor mismatch is representable on purpose; `ChainMap` keys
+  are objects, `set` on a primitive key or on an empty path throws `TypeError`
+  while `get`/`delete` merely miss; and `resetRendererState` deliberately leaves
+  exposure, colour space, pixel ratio, scissor and the bound target untouched, so
+  "reset" is not "everything". Two fourJS differences are stated in the ledger
+  rather than hidden: our `Color4` holds linear components and parses nothing
+  (§60a separates authoring sRGB from working space, where r187's
+  `Color4 extends Color` conflates them), and we model no `scene.backgroundNode`
+  — `saveSceneState` therefore records the colour slot plus the override
+  material, and the test asserts r187's extra key is absent on our side.
+
+- 2026-12-03 — Closer review of #1398c (PR #1452) at `e8681ef2`: the five
+  host comparisons, r187 argument order, AdditiveBlending-from-`three`,
+  `clearAlpha ?? 1` restore, and 773 = 526 + 247 all hold. The #1398c
+  entry-point paragraph had said the five names "do not overlap the 240
+  outside names through #1394b" while jumping to 247; that 240 was
+  #1394b's figure and 240 + 5 is 245. The branch's real prior outside
+  count is 242 (768 of 819 after the disk filters of #1380c). Prose now
+  names that 242 so the +5 is not a 7-name jump.
+
 - 2026-12-02 — #1382b adds r187's EON and SH helpers
   (`BRDF_EON`, `EON_DirectionalAlbedo`, `EnvironmentBRDF`, `getShIrradianceAt`)
   as `shaderBrdfEon`, `shaderEonDirectionalAlbedo`, `shaderEnvironmentBrdf`,
