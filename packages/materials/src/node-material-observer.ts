@@ -119,11 +119,88 @@ export interface NodeMaterialObservation {
   readonly changed: readonly string[];
 }
 
+/** r187's per-texture snapshot: id, version, cacheVersion, uv transform. */
+interface TextureObserverSnapshot {
+  readonly id: unknown;
+  readonly version: unknown;
+  readonly cacheVersion: number;
+  readonly transform: TextureTransformSnapshot | null;
+}
+
+/** UV transform fields r187's `getTextureTransformData` tracks. */
+interface TextureTransformSnapshot {
+  readonly offset: readonly [number, number];
+  readonly repeat: readonly [number, number];
+  readonly center: readonly [number, number];
+  readonly rotation: number;
+  readonly matrix?: readonly number[];
+}
+
+function readVec2(
+  value: unknown,
+  fallback: readonly [number, number],
+): readonly [number, number] {
+  if (value && typeof value === "object") {
+    const record = value as { x?: number; y?: number };
+    if (typeof record.x === "number")
+      return [record.x, typeof record.y === "number" ? record.y : 0];
+  }
+  return fallback;
+}
+
+function snapshotTextureTransform(
+  texture: Record<string, unknown>,
+): TextureTransformSnapshot | null {
+  const offset = texture["offset"];
+  if (!offset || typeof offset !== "object") return null;
+  const matrix = texture["matrix"] as
+    { elements?: readonly number[] } | undefined;
+  return {
+    offset: readVec2(offset, [0, 0]),
+    repeat: readVec2(texture["repeat"], [1, 1]),
+    center: readVec2(texture["center"], [0, 0]),
+    rotation: typeof texture["rotation"] === "number" ? texture["rotation"] : 0,
+    ...(matrix?.elements && { matrix: matrix.elements.slice() }),
+  };
+}
+
+function isTextureObserverSnapshot(
+  value: unknown,
+): value is TextureObserverSnapshot {
+  return (
+    value !== null &&
+    typeof value === "object" &&
+    "id" in value &&
+    "version" in value &&
+    "cacheVersion" in value &&
+    "transform" in value
+  );
+}
+
+function sameTextureTransform(
+  a: TextureTransformSnapshot | null,
+  b: TextureTransformSnapshot | null,
+): boolean {
+  if (a === b) return true;
+  if (a === null || b === null) return false;
+  const samePair = (left: readonly number[], right: readonly number[]) =>
+    left.length === right.length &&
+    left.every((component, index) => component === right[index]);
+  if (!samePair(a.offset, b.offset)) return false;
+  if (!samePair(a.repeat, b.repeat)) return false;
+  if (!samePair(a.center, b.center)) return false;
+  if (a.rotation !== b.rotation) return false;
+  if (a.matrix === undefined && b.matrix === undefined) return true;
+  if (a.matrix === undefined || b.matrix === undefined) return false;
+  return samePair(a.matrix, b.matrix);
+}
+
 /**
  * A material's observed surface at one instant. Numbers compare by value;
  * arrays, typed arrays and plain objects by their components, so an in-place
  * mutation of a live colour array is seen (r187 clones such values for the
- * same reason); anything else by identity.
+ * same reason); textures by id, version, cache version and uv transform, as
+ * r187's `getMaterialData` does; anything else by identity.
  */
 function snapshotValue(value: unknown): unknown {
   if (value === null || value === undefined) return null;
@@ -132,6 +209,15 @@ function snapshotValue(value: unknown): unknown {
   if (ArrayBuffer.isView(value) && "length" in value)
     return Array.from(value as unknown as ArrayLike<number>, Number);
   const record = value as Record<string, unknown>;
+  if (record["isTexture"] === true) {
+    return {
+      id: record["id"],
+      version: record["version"],
+      cacheVersion:
+        typeof record["cacheVersion"] === "number" ? record["cacheVersion"] : 0,
+      transform: snapshotTextureTransform(record),
+    } satisfies TextureObserverSnapshot;
+  }
   if (typeof record["x"] === "number")
     return [record["x"], record["y"] ?? 0, record["z"] ?? 0, record["w"] ?? 0];
   return value;
@@ -140,6 +226,14 @@ function snapshotValue(value: unknown): unknown {
 /** Whether two snapshots of one member are the same value. */
 function sameSnapshot(a: unknown, b: unknown): boolean {
   if (a === b) return true;
+  if (isTextureObserverSnapshot(a) && isTextureObserverSnapshot(b)) {
+    return (
+      a.id === b.id &&
+      a.version === b.version &&
+      a.cacheVersion === b.cacheVersion &&
+      sameTextureTransform(a.transform, b.transform)
+    );
+  }
   if (Array.isArray(a) && Array.isArray(b))
     return (
       a.length === b.length && a.every((component, i) => component === b[i])

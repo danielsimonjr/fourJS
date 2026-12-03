@@ -826,6 +826,22 @@ export class ShaderGraphBuilder {
   }
 
   /**
+   * Refuses operands that are not compile-time constants — the same contract
+   * r187's `RangeNode.getConstNode` enforces (only `constant` and `swizzle`
+   * chains over constants qualify).
+   */
+  requireConstantBound(operand: ShaderOperand): void {
+    if (!(operand instanceof ShaderExpression)) return;
+    let node = this.#nodes[this.own(operand).nodeId];
+    while (node.kind === "swizzle") node = this.#nodes[node.source];
+    if (node.kind !== "constant") {
+      throw new RangeError(
+        'THREE.TSL: No constant bound — no "ConstNode" found in node graph.',
+      );
+    }
+  }
+
+  /**
    * Snapshots the built graph — nodes in creation order, outputs resolved —
    * and validates it (`analyzeShaderGraph`, §85: a broken graph is refused
    * here, where the code that built it is on the stack).

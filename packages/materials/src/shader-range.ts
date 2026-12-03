@@ -103,6 +103,8 @@ export class ShaderRangeNode {
    * hashes of `instanceIndex * 4 + seed`, truncated to the value's width.
    */
   build(builder: ShaderGraphBuilder): ShaderExpression {
+    builder.requireConstantBound(this.minNode);
+    builder.requireConstantBound(this.maxNode);
     const width = this.getVectorLength(builder);
     /** A bound's components, widened to the value's width. */
     const lanesOf = (operand: ShaderOperand, label: string) => {
