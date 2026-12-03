@@ -11,20 +11,22 @@ readable; never delete the pointer itself.
 ## Standing facts
 
 - 2026-12-03 — #1406a constant audit (#1406): r187 `src/constants.js` has **211**
-  `export const` bindings; `docs/R187-CONSTANTS.md` maps **137** to fourJS and records
-  **74** no-equivalent reasons. Most vocabulary lives in string unions (`MaterialSide`,
-  `BlendMode`, `StencilFunc`/`StencilOp`, `MaterialTextureWrap`/`Filter`/`MinFilter`,
-  `DepthPacking`, `ActionLoop`, `InterpolationMode`, `ShaderToneMappingOperator`,
-  `SmoothTrackEnding`, `ColorSpace`, `TextureBlockFormat`, `SurfaceNormalMaps.normalSpace`);
-  `customBlending` carries the real GL codes (`0x300`, `0x8006`) where three renumbers
-  (`200+`, `100+`), and `WebGLCoordinateSystem`/`WebGPUCoordinateSystem` are numeric
-  `export const` values in `matrix4.ts` — deliberate divergences, do not "fix" either side
-  without a doc row. `LinearSRGBColorSpace` (`"srgb-linear"`) is spelled `"linear"` in
-  fourJS. `packages/math/tests/r187-constants.test.ts` imports `three/src/constants.js`,
-  parses the source for the export list, resolves mapped cells to declared union members or
-  numeric exports, decodes blend enums, and scans `no equivalent` rows against package
-  `export const` names. Ledger delta 0: the lower bound stays **812 of 819**; legacy
-  utilities remain with #1406b.
+  `export const` bindings; `docs/R187-CONSTANTS.md` maps **133** to fourJS and records
+  **78** no-equivalent reasons. fourJS defines **no numeric r187-style constants at all**:
+  the same vocabulary lives in string unions (`MaterialSide`, `BlendMode`, `StencilFunc`/
+  `StencilOp`, `MaterialTextureWrap`/`Filter`/`MinFilter`, `DepthPacking`, `ActionLoop`,
+  `InterpolationMode`, `ShaderToneMappingOperator`, `SmoothTrackEnding`, `ColorSpace`,
+  `TextureBlockFormat`), and `customBlending` carries the real GL codes (`0x300`, `0x8006`)
+  where three renumbers (`200+`, `100+`) — a deliberate divergence, do not "fix" either
+  side. `LinearSRGBColorSpace` (`"srgb-linear"`) is spelled `"linear"` in fourJS.
+  `packages/math/tests/r187-constants.test.ts` imports `three/src/constants.js` (the
+  `./src/*` export) and parses the source text for the export list; `@types/three`'s
+  `constants.d.ts` declares only 209 of the 211 (MOUSE and TOUCH are missing from the
+  types but present at runtime), so values are read through an index signature. The test
+  resolves mapped fourJS cells textually — identifier plus member string in the cited
+  `packages/<pkg>/src/<file>.ts` — because math sits at the bottom of the dependency graph
+  and must not import `@fourjs/materials`/`@fourjs/render`/`@fourjs/animation`. Ledger
+  delta 0: the lower bound stays **812 of 819**; legacy utilities remain with #1406b.
 - 2026-12-03 — Closer review of #1383a (PR #1469): r187 `ObjectLoader` assigns
   `object.view = Object.assign({}, data.view)` and does not call
   `setViewOffset`. Cropping is `this.view !== null && this.view.enabled`

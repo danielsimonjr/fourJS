@@ -494,4 +494,93 @@ describe("r187 constants.js audit", () => {
     expect(space?.has("tangent")).toBe(true);
     expect(space?.has("object")).toBe(true);
   });
+
+  it("decodes wrap and filter spellings to the GL enum three's id stands for", () => {
+    const GL_CLAMP_TO_EDGE = 0x812f;
+    const GL_REPEAT = 0x2901;
+    const GL_MIRRORED_REPEAT = 0x8370;
+    const GL_NEAREST = 0x2600;
+    const GL_LINEAR = 0x2601;
+    const GL_NEAREST_MIPMAP_NEAREST = 0x2700;
+    const glMipFilter = (within: string, between: string): number =>
+      GL_NEAREST_MIPMAP_NEAREST +
+      Number(within === "linear") +
+      2 * Number(between === "linear");
+
+    const fourJSEnum = (spelling: string): number | undefined => {
+      const table: Record<string, number> = {
+        repeat: GL_REPEAT,
+        "clamp-to-edge": GL_CLAMP_TO_EDGE,
+        "mirrored-repeat": GL_MIRRORED_REPEAT,
+        nearest: GL_NEAREST,
+        linear: GL_LINEAR,
+        "nearest-mipmap-nearest": glMipFilter("nearest", "nearest"),
+        "nearest-mipmap-linear": glMipFilter("nearest", "linear"),
+        "linear-mipmap-nearest": glMipFilter("linear", "nearest"),
+        "linear-mipmap-linear": glMipFilter("linear", "linear"),
+      };
+      if (spelling in table) return table[spelling];
+      const parts = /^(nearest|linear)-mipmap-(nearest|linear)$/.exec(spelling);
+      return parts ? glMipFilter(parts[1], parts[2]) : undefined;
+    };
+
+    const THREE_ID_ENUM: Record<number, number> = {
+      1000: GL_REPEAT,
+      1001: GL_CLAMP_TO_EDGE,
+      1002: GL_MIRRORED_REPEAT,
+      1003: GL_NEAREST,
+      1004: GL_NEAREST_MIPMAP_NEAREST,
+      1005: glMipFilter("nearest", "linear"),
+      1006: GL_LINEAR,
+      1007: glMipFilter("linear", "nearest"),
+      1008: glMipFilter("linear", "linear"),
+    };
+
+    const rows = docRows();
+    for (const name of [
+      "RepeatWrapping",
+      "ClampToEdgeWrapping",
+      "MirroredRepeatWrapping",
+      "NearestFilter",
+      "LinearFilter",
+      "NearestMipmapNearestFilter",
+      "NearestMipMapNearestFilter",
+      "NearestMipmapLinearFilter",
+      "NearestMipMapLinearFilter",
+      "LinearMipmapNearestFilter",
+      "LinearMipMapNearestFilter",
+      "LinearMipmapLinearFilter",
+      "LinearMipMapLinearFilter",
+    ]) {
+      const row = rows.get(name)!;
+      const [spelling] = quotedMembers(row.fourJSValue);
+      const r187 = values[name] as number;
+      expect(fourJSEnum(spelling)).toBe(THREE_ID_ENUM[r187]);
+    }
+  });
+
+  it("records mapped and no-equivalent counts that sum to 211", () => {
+    const rows = docRows();
+    let mapped = 0;
+    for (const row of rows.values()) {
+      if (row.fourJSName !== "no equivalent") mapped++;
+    }
+    const absent = rows.size - mapped;
+    expect(mapped).toBe(137);
+    expect(absent).toBe(74);
+  });
+
+  it("does not export a fourJS REVISION constant", () => {
+    const exports = packageExportConsts();
+    expect(exports.has("REVISION")).toBe(false);
+  });
+
+  it('documents LinearSRGBColorSpace as "linear", not three\'s "srgb-linear"', () => {
+    const row = docRows().get("LinearSRGBColorSpace")!;
+    const { source } = readPkgSource(row.fourJSName.slice(1, -1));
+    const members = typeUnionMembers(source, "ColorSpace");
+    expect(members?.has("linear")).toBe(true);
+    expect(members?.has("srgb-linear")).toBe(false);
+    expect(quotedMembers(row.fourJSValue)).toEqual(["linear"]);
+  });
 });
