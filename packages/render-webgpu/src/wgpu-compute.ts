@@ -108,19 +108,122 @@ import {
 export { COMPUTE_ENTRY_POINT };
 export type { ComputeBinding, ComputeBindingAccess, ComputePassDescriptor };
 
-/** Options for {@link createComputeBuffer}: a byte size, or initial contents. */
+/** Options for {@link createComputeBuffer}: a byte size, initial contents, or a storage attribute. */
 export interface ComputeBufferOptions {
   /** Diagnostic name. */
   readonly label?: string;
   /**
    * Allocation size in bytes — a positive multiple of 4 (`writeBuffer`'s own
-   * rule, §62). Exactly one of `size` and `data` must be given.
+   * rule, §62). Exactly one of `size`, `data` and `attribute` must be given.
    */
   readonly size?: number;
   /** Initial contents; the allocation takes the view's `byteLength`. */
   readonly data?: ArrayBufferView;
+  /**
+   * A §82 storage attribute (`packages/geometry`'s `StorageBufferAttribute`
+   * or `StorageInstancedBufferAttribute` — structurally, any attribute whose
+   * `array` is the packed buffer, the compute tier's only need): its array
+   * sizes the allocation and fills it, mirroring r187's renderer-side upload
+   * of a storage attribute. Exactly one of `size`, `data` and `attribute`.
+   */
+  readonly attribute?: StorageAttributeDescriptor;
   /** Allow a compute kernel to write native indirect draw or compute arguments into this buffer. */
   readonly indirect?: boolean;
+}
+
+/** A storage attribute's packed array together with its layout (§82, r187 upload). */
+export interface StorageAttributeDescriptor {
+  readonly array: ArrayBufferView;
+  readonly itemSize: 1 | 2 | 3 | 4;
+  readonly count: number;
+}
+
+/** WGSL storage layout for one attribute element (`vec3` pads to four words). */
+function storageGpuStride(itemSize: 1 | 2 | 3 | 4): 1 | 2 | 3 | 4 {
+  return itemSize === 3 ? 4 : itemSize;
+}
+
+/** Bytes an r187-style storage attribute upload occupies on the GPU. */
+export function storageAttributeGpuByteLength(
+  attribute: StorageAttributeDescriptor,
+): number {
+  return attribute.count * storageGpuStride(attribute.itemSize) * 4;
+}
+
+function storageGpuArray(
+  array: ArrayBufferView,
+): typeof Float32Array | typeof Int32Array | typeof Uint32Array {
+  if (array instanceof Float32Array) return Float32Array;
+  if (
+    array instanceof Uint8Array ||
+    array instanceof Uint16Array ||
+    array instanceof Uint32Array
+  )
+    return Uint32Array;
+  return Int32Array;
+}
+
+function isNarrowStorageArray(array: ArrayBufferView): boolean {
+  return (
+    array instanceof Int8Array ||
+    array instanceof Int16Array ||
+    array instanceof Uint8Array ||
+    array instanceof Uint16Array
+  );
+}
+
+/**
+ * Packs a storage attribute for `writeBuffer`: widens 8/16-bit scalars to
+ * 32-bit words and pads each `itemSize` 3 element to a four-word stride, as
+ * r187's `WebGPUAttributeUtils.createAttribute` does.
+ */
+export function encodeStorageAttributeUpload(
+  array: ArrayBufferView,
+  itemSize: 1 | 2 | 3 | 4,
+  count: number,
+): Float32Array | Int32Array | Uint32Array {
+  const stride = storageGpuStride(itemSize);
+  const GpuArray = storageGpuArray(array);
+  const out = new GpuArray(count * stride);
+  const narrow = isNarrowStorageArray(array);
+  for (let i = 0; i < count; i++)
+    for (let c = 0; c < itemSize; c++) {
+      const value = (array as Int8Array)[i * itemSize + c];
+      out[i * stride + c] = narrow ? Number(value) : value;
+    }
+  return out;
+}
+
+/**
+ * Drops vec3 upload padding so readback matches the attribute's packed array.
+ * Narrow integer widening stays on the GPU, as r187's readback does.
+ */
+export function decodeStorageAttributeReadback(
+  bytes: ArrayBuffer,
+  layout: StorageAttributeUploadLayout,
+): ArrayBuffer {
+  if (layout.itemSize !== 3 || bytes.byteLength <= layout.packedByteLength) {
+    return bytes;
+  }
+  const stride = storageGpuStride(layout.itemSize);
+  const packed = new ArrayBuffer(layout.packedByteLength);
+  const out = new DataView(packed);
+  const src = new DataView(bytes);
+  for (let i = 0; i < layout.count; i++)
+    for (let c = 0; c < layout.itemSize; c++)
+      out.setUint32(
+        (i * layout.itemSize + c) * 4,
+        src.getUint32((i * stride + c) * 4, true),
+        true,
+      );
+  return packed;
+}
+
+/** Layout retained so {@link writeComputeBuffer} can re-encode packed edits. */
+export interface StorageAttributeUploadLayout {
+  readonly itemSize: 1 | 2 | 3 | 4;
+  readonly count: number;
+  readonly packedByteLength: number;
 }
 
 /**
@@ -154,15 +257,20 @@ export class WgpuComputeBuffer implements ComputeBuffer {
 
   #disposed = false;
 
+  /** When set, {@link writeComputeBuffer} widens and pads packed attribute data. */
+  readonly storageLayout?: StorageAttributeUploadLayout;
+
   /** Internal — obtain instances through `WebgpuRenderer.createComputeBuffer`. */
   constructor(
     buffer: GpuBuffer,
     byteLength: number,
     private readonly device?: GpuDevice,
     private readonly indirect = true,
+    storageLayout?: StorageAttributeUploadLayout,
   ) {
     this.buffer = buffer;
     this.byteLength = byteLength;
+    this.storageLayout = storageLayout;
   }
 
   /** Bind this device allocation directly as read-only vertex or fragment storage. The returned function restores the material's CPU binding. */
@@ -217,28 +325,51 @@ function refuse(message: string, context: Record<string, unknown>): never {
 }
 
 /**
- * Allocates one storage buffer (§82), uploading `data` when given.
+ * Allocates one storage buffer (§82), uploading `data` — or a storage
+ * attribute's packed array — when given.
  *
  * Throws a `FourError` carrying `INVALID_APPLICATION_STATE` for an option
- * record naming both `size` and `data`, neither, a size that is not a
- * positive multiple of 4, or contents whose `byteLength` is not a multiple
- * of 4 — `writeBuffer`'s and the storage-address-space's shared granularity,
- * surfaced at creation rather than as a device-side validation error later.
+ * record naming anything but exactly one of `size` (bytes), `data` (initial
+ * contents) and `attribute` (a storage attribute's array, `wgpu-compute.ts`),
+ * a size that is not a positive multiple of 4, or contents whose
+ * `byteLength` is not a multiple of 4 — `writeBuffer`'s and the
+ * storage-address-space's shared granularity, surfaced at creation rather
+ * than as a device-side validation error later.
  */
 export function createComputeBuffer(
   device: GpuDevice,
   options: ComputeBufferOptions,
 ): WgpuComputeBuffer {
-  const data = options.data;
-  const size = data === undefined ? options.size : data.byteLength;
-  if (
-    size === undefined ||
-    (data !== undefined && options.size !== undefined)
-  ) {
+  const attribute = options.attribute;
+  const packed = attribute?.array ?? options.data;
+  const size =
+    attribute !== undefined
+      ? storageAttributeGpuByteLength(attribute)
+      : packed === undefined
+        ? options.size
+        : packed.byteLength;
+  const sources = [
+    options.size !== undefined,
+    options.data !== undefined,
+    options.attribute !== undefined,
+  ].filter(Boolean).length;
+  if (size === undefined || sources !== 1) {
     refuse(
-      "createComputeBuffer takes exactly one of `size` (bytes) and `data` " +
-        "(initial contents) (§82).",
-      { size: options.size, hasData: data !== undefined },
+      "createComputeBuffer takes exactly one of `size` (bytes), `data` " +
+        "(initial contents) and `attribute` (a storage attribute's array) " +
+        "(§82).",
+      {
+        size: options.size,
+        hasData: options.data !== undefined,
+        hasAttribute: options.attribute !== undefined,
+      },
+    );
+  }
+  if (attribute !== undefined && attribute.array.byteLength % 4 !== 0) {
+    refuse(
+      "A storage attribute's packed array byte length must be a multiple of " +
+        "4 bytes (§62).",
+      { byteLength: attribute.array.byteLength },
     );
   }
   if (!Number.isInteger(size) || size <= 0 || size % 4 !== 0) {
@@ -256,15 +387,35 @@ export function createComputeBuffer(
       GPU_BUFFER_USAGE.COPY_SRC |
       (options.indirect ? GPU_BUFFER_USAGE.INDIRECT : 0),
   });
-  if (data !== undefined) {
+  const upload =
+    attribute === undefined
+      ? packed
+      : encodeStorageAttributeUpload(
+          attribute.array,
+          attribute.itemSize,
+          attribute.count,
+        );
+  if (upload !== undefined) {
     try {
-      device.queue.writeBuffer(buffer, 0, data);
+      device.queue.writeBuffer(buffer, 0, upload);
     } catch (error) {
       buffer.destroy();
       throw error;
     }
   }
-  return new WgpuComputeBuffer(buffer, size, device, options.indirect === true);
+  return new WgpuComputeBuffer(
+    buffer,
+    size,
+    device,
+    options.indirect === true,
+    attribute === undefined
+      ? undefined
+      : {
+          itemSize: attribute.itemSize,
+          count: attribute.count,
+          packedByteLength: attribute.array.byteLength,
+        },
+  );
 }
 
 /**
@@ -288,24 +439,44 @@ export function writeComputeBuffer(
       },
     );
   }
+  const layout = buffer.storageLayout;
+  // Re-encode only when the packed CPU bytes are a different length from the
+  // GPU allocation (vec3 padding or 8/16-bit widening). When those lengths
+  // coincide — 32-bit scalars and vec2/vec4 — packed data already is the GPU
+  // layout, so a length-only match would also fire on an already-encoded
+  // write of the same size.
+  const gpuByteLength =
+    layout === undefined
+      ? undefined
+      : storageAttributeGpuByteLength({
+          array: data,
+          itemSize: layout.itemSize,
+          count: layout.count,
+        });
+  const upload =
+    layout !== undefined &&
+    gpuByteLength !== layout.packedByteLength &&
+    data.byteLength === layout.packedByteLength
+      ? encodeStorageAttributeUpload(data, layout.itemSize, layout.count)
+      : data;
   if (
     !Number.isInteger(byteOffset) ||
     byteOffset < 0 ||
     byteOffset % 4 !== 0 ||
-    data.byteLength % 4 !== 0 ||
-    byteOffset + data.byteLength > buffer.byteLength
+    upload.byteLength % 4 !== 0 ||
+    byteOffset + upload.byteLength > buffer.byteLength
   ) {
     refuse(
       "writeComputeBuffer's range must sit inside the allocation at a " +
         "4-byte-aligned offset with a byte length divisible by four (§62).",
       {
         byteOffset,
-        dataBytes: data.byteLength,
+        dataBytes: upload.byteLength,
         bufferBytes: buffer.byteLength,
       },
     );
   }
-  device.queue.writeBuffer(buffer.buffer, byteOffset, data);
+  device.queue.writeBuffer(buffer.buffer, byteOffset, upload);
 }
 
 /**
@@ -357,9 +528,15 @@ export async function readComputeBufferBytes(
       byteLength,
     );
     if (mapped === null) return null;
-    if (!destination) return mapped.slice(0);
-    new Uint8Array(destination.buffer, 0, byteLength).set(
-      new Uint8Array(mapped),
+    const decoded =
+      buffer.storageLayout !== undefined &&
+      byteOffset === 0 &&
+      byteLength === buffer.byteLength
+        ? decodeStorageAttributeReadback(mapped, buffer.storageLayout)
+        : mapped;
+    if (!destination) return decoded.slice(0);
+    new Uint8Array(destination.buffer, 0, decoded.byteLength).set(
+      new Uint8Array(decoded),
     );
     return destination.buffer;
   } finally {

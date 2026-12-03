@@ -9,6 +9,10 @@
  */
 
 import { NodeMaterialBuilder } from "@fourjs/materials";
+import {
+  StorageBufferAttribute,
+  StorageInstancedBufferAttribute,
+} from "@fourjs/geometry";
 import { nodeStorage } from "../src/wgpu-compute-storage.js";
 import { isFourError, type FourError } from "@fourjs/core";
 import { describe, expect, it } from "vitest";
@@ -41,6 +45,11 @@ import {
   type ComputePassDescriptor,
   type GpuDevice,
 } from "../src/index.js";
+import {
+  decodeStorageAttributeReadback,
+  encodeStorageAttributeUpload,
+  storageAttributeGpuByteLength,
+} from "../src/wgpu-compute.js";
 
 /** A trivial kernel for dispatch tests — content never runs on the double. */
 const DOUBLING_SHADER = `@group(0) @binding(0) var<storage, read_write> data : array<f32>;
@@ -127,6 +136,52 @@ describe("createComputeBuffer (§82, §83)", () => {
     expect(gpu.callsOf("queue.writeBuffer")[0]?.args[2]).toEqual([1, 2, 3]);
   });
 
+  it("sizes and fills the allocation from a storage attribute's packed array", () => {
+    const gpu = createRecordingGpu();
+    const attribute = new StorageBufferAttribute(2, 3, Int32Array);
+    attribute.array.set([7, -1, 0x41424344, 5, 6, 7]);
+    const buffer = createComputeBuffer(gpu.device as GpuDevice, { attribute });
+
+    expect(buffer.byteLength).toBe(32);
+    expect(gpu.callsOf("queue.writeBuffer")[0]?.args[2]).toEqual([
+      7, -1, 1094861636, 0, 5, 6, 7, 0,
+    ]);
+    const instanced = new StorageInstancedBufferAttribute(3, 1);
+    instanced.array.set([0.5, -0.25, 1.5]);
+    const instanceBuffer = createComputeBuffer(gpu.device as GpuDevice, {
+      attribute: instanced,
+    });
+    expect(instanceBuffer.byteLength).toBe(12);
+    expect(gpu.callsOf("queue.writeBuffer")[1]?.args[2]).toEqual([
+      0.5, -0.25, 1.5,
+    ]);
+  });
+
+  it("refuses an attribute together with size or data, and a non-word-multiple array", () => {
+    const device = createRecordingGpu().device as GpuDevice;
+    const attribute = new StorageBufferAttribute(2, 2);
+    expect(
+      thrown(() => createComputeBuffer(device, { attribute, size: 16 })).code,
+    ).toBe("INVALID_APPLICATION_STATE");
+    expect(
+      thrown(() =>
+        createComputeBuffer(device, {
+          attribute,
+          data: new Float32Array(4),
+        }),
+      ).code,
+    ).toBe("INVALID_APPLICATION_STATE");
+    // Int8 storage is legal CPU-side, but the §82 storage address space
+    // addresses 4-byte words, so a 3-byte array refuses at creation.
+    expect(
+      thrown(() =>
+        createComputeBuffer(device, {
+          attribute: { array: new Int8Array(3), itemSize: 1, count: 3 },
+        }),
+      ).code,
+    ).toBe("INVALID_APPLICATION_STATE");
+  });
+
   it("refuses neither-size-nor-data, and both at once", () => {
     const device = createRecordingGpu().device as GpuDevice;
     expect(thrown(() => createComputeBuffer(device, {})).code).toBe(
@@ -189,6 +244,164 @@ describe("createComputeBuffer (§82, §83)", () => {
 
     expect(buffer.disposed).toBe(true);
     expect(gpu.countOf("buffer.destroy")).toBe(1);
+  });
+});
+
+describe("storage attribute GPU packing (r187 parity)", () => {
+  it("reports GPU byte length with vec3 padded to four words", () => {
+    expect(
+      storageAttributeGpuByteLength({
+        array: new Float32Array(6),
+        itemSize: 3,
+        count: 2,
+      }),
+    ).toBe(32);
+    expect(
+      storageAttributeGpuByteLength({
+        array: new Float32Array(4),
+        itemSize: 2,
+        count: 2,
+      }),
+    ).toBe(16);
+  });
+
+  it("encodes vec3 rows with a fourth padding word and widens narrow integers", () => {
+    const vec3 = encodeStorageAttributeUpload(
+      new Float32Array([1, 2, 3, 4, 5, 6]),
+      3,
+      2,
+    );
+    expect(Array.from(vec3)).toEqual([1, 2, 3, 0, 4, 5, 6, 0]);
+
+    const narrow = encodeStorageAttributeUpload(
+      new Int8Array([-1, 2, -3, 4]),
+      2,
+      2,
+    );
+    expect(narrow).toBeInstanceOf(Int32Array);
+    expect(Array.from(narrow)).toEqual([-1, 2, -3, 4]);
+
+    const unsigned = encodeStorageAttributeUpload(
+      new Uint16Array([0xffff, 2]),
+      1,
+      2,
+    );
+    expect(unsigned).toBeInstanceOf(Uint32Array);
+    expect(Array.from(unsigned)).toEqual([0xffff, 2]);
+  });
+
+  it("decodes full-buffer vec3 readback to the packed array length", () => {
+    const layout = { itemSize: 3 as const, count: 2, packedByteLength: 24 };
+    const gpu = new ArrayBuffer(32);
+    const view = new DataView(gpu);
+    view.setFloat32(0, 1, true);
+    view.setFloat32(4, 2, true);
+    view.setFloat32(8, 3, true);
+    view.setFloat32(16, 4, true);
+    view.setFloat32(20, 5, true);
+    view.setFloat32(24, 6, true);
+    const packed = decodeStorageAttributeReadback(gpu, layout);
+    expect(packed.byteLength).toBe(24);
+    expect(Array.from(new Float32Array(packed))).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(decodeStorageAttributeReadback(packed, layout)).toBe(packed);
+    expect(
+      decodeStorageAttributeReadback(gpu, {
+        ...layout,
+        itemSize: 4,
+        packedByteLength: 32,
+      }),
+    ).toBe(gpu);
+  });
+
+  it("re-encodes packed storage edits on writeComputeBuffer", () => {
+    const gpu = createRecordingGpu();
+    const device = gpu.device as GpuDevice;
+    const attribute = new StorageBufferAttribute(2, 3);
+    attribute.array.set([1, 2, 3, 4, 5, 6]);
+    const buffer = createComputeBuffer(device, { attribute });
+    gpu.reset();
+    writeComputeBuffer(device, buffer, attribute.array);
+    expect(gpu.callsOf("queue.writeBuffer")[0]?.args[2]).toEqual([
+      1, 2, 3, 0, 4, 5, 6, 0,
+    ]);
+    buffer.dispose();
+  });
+
+  it("does not re-encode when packed and GPU byte lengths coincide", () => {
+    const gpu = createRecordingGpu();
+    const device = gpu.device as GpuDevice;
+    const attribute = new StorageBufferAttribute(2, 2);
+    attribute.array.set([1, 2, 3, 4]);
+    const buffer = createComputeBuffer(device, { attribute });
+    expect(buffer.byteLength).toBe(attribute.array.byteLength);
+    expect(
+      storageAttributeGpuByteLength({
+        array: attribute.array,
+        itemSize: 2,
+        count: 2,
+      }),
+    ).toBe(attribute.array.byteLength);
+    gpu.reset();
+    writeComputeBuffer(device, buffer, attribute.array);
+    // The recording double stores typed-array contents as a plain array; the
+    // packed vec2 write is already the GPU layout, so it must stay four words
+    // with no padding lane inserted.
+    expect(gpu.callsOf("queue.writeBuffer")[0]?.args[2]).toEqual([1, 2, 3, 4]);
+    buffer.dispose();
+  });
+
+  it("writes an already-padded vec3 upload without packing it as packed CPU words", () => {
+    const gpu = createRecordingGpu();
+    const device = gpu.device as GpuDevice;
+    const attribute = new StorageBufferAttribute(2, 3);
+    const buffer = createComputeBuffer(device, { attribute });
+    const padded = new Float32Array([1, 2, 3, 0, 4, 5, 6, 0]);
+    expect(padded.byteLength).toBe(buffer.byteLength);
+    expect(padded.byteLength).not.toBe(attribute.array.byteLength);
+    gpu.reset();
+    writeComputeBuffer(device, buffer, padded);
+    expect(gpu.callsOf("queue.writeBuffer")[0]?.args[2]).toEqual([
+      1, 2, 3, 0, 4, 5, 6, 0,
+    ]);
+    buffer.dispose();
+  });
+
+  it("still widens packed uint8 and uint16 edits when GPU words are longer", () => {
+    const gpu = createRecordingGpu();
+    const device = gpu.device as GpuDevice;
+    const u8 = new StorageBufferAttribute(4, 1, Uint8Array);
+    u8.array.set([7, 9, 11, 13]);
+    const u8Buffer = createComputeBuffer(device, { attribute: u8 });
+    expect(u8Buffer.byteLength).toBe(16);
+    expect(u8.array.byteLength).toBe(4);
+    gpu.reset();
+    writeComputeBuffer(device, u8Buffer, u8.array);
+    expect(gpu.callsOf("queue.writeBuffer")[0]?.args[2]).toEqual([
+      7, 9, 11, 13,
+    ]);
+    u8Buffer.dispose();
+
+    const u16 = new StorageBufferAttribute(2, 1, Uint16Array);
+    u16.array.set([0xffff, 4]);
+    const u16Buffer = createComputeBuffer(device, { attribute: u16 });
+    expect(u16Buffer.byteLength).toBe(8);
+    expect(u16.array.byteLength).toBe(4);
+    gpu.reset();
+    writeComputeBuffer(device, u16Buffer, u16.array);
+    expect(gpu.callsOf("queue.writeBuffer")[0]?.args[2]).toEqual([0xffff, 4]);
+    u16Buffer.dispose();
+  });
+
+  it("unpads vec3 storage readback when the buffer came from an attribute", async () => {
+    const gpu = createRecordingGpu();
+    const device = gpu.device as GpuDevice;
+    const attribute = new StorageBufferAttribute(2, 3);
+    const buffer = createComputeBuffer(device, { attribute });
+    gpu.reset();
+    const bytes = await readComputeBufferBytes(device, buffer);
+    expect(bytes).not.toBeNull();
+    expect((bytes as ArrayBuffer).byteLength).toBe(24);
+    buffer.dispose();
   });
 });
 
@@ -1083,4 +1296,54 @@ it("requires a full 16-byte storage stride for each vec3 compute element", () =>
   packed.dispose();
   aligned.dispose();
   material.dispose();
+});
+
+it("sizes a vec3 storage attribute's allocation to the WGSL stride, not the packed words", () => {
+  // r187 pads a storage attribute with itemSize 3 to four components on
+  // upload — "WGSL does not support packed vec3 data in storage buffers" in
+  // WebGPUAttributeUtils.createAttribute — so a vec3 attribute's GPU buffer
+  // is count × 16 bytes, not the count × 12 its packed array occupies.
+  // fourJS's own node-storage guard already demands that stride
+  // (shaderStorageStride("vec3") === 4); an attribute-sized allocation is
+  // therefore both smaller than r187's and too small for fourJS's own binding
+  // check on the same attribute.
+  const device = createRecordingGpu().device as GpuDevice;
+  const attribute = new StorageBufferAttribute(2, 3);
+  attribute.array.set([1, 2, 3, 4, 5, 6]);
+  const buffer = createComputeBuffer(device, { attribute });
+  expect(attribute.array.byteLength).toBe(24);
+  expect(buffer.byteLength).toBe(32);
+  buffer.dispose();
+
+  // The same allocation must satisfy the node-storage guard for that
+  // attribute's own declaration.
+  const builder = new NodeMaterialBuilder();
+  builder.output.color = builder.vec4(builder.storage("xyz", "vec3", 2, 0), 1);
+  const material = builder.build();
+  const fromAttribute = createComputeBuffer(device, { attribute });
+  const release = fromAttribute.bindNodeStorage(material, "xyz");
+  release();
+  fromAttribute.dispose();
+  material.dispose();
+});
+
+it("widens a narrow integer storage attribute to 32-bit words on upload, as r187 does", () => {
+  // r187's createAttribute widens Int8/Int16 to Int32 and Uint8/Uint16 to
+  // Uint32 because WGSL has no 8- or 16-bit storage element types. A compute
+  // buffer sized from the narrow packed array binds a buffer half or a
+  // quarter of the words the shader indexes.
+  const device = createRecordingGpu().device as GpuDevice;
+  for (const [Type, words] of [
+    [Int8Array, 4],
+    [Int16Array, 4],
+    [Uint8Array, 4],
+    [Uint16Array, 4],
+  ] as const) {
+    const attribute = new StorageBufferAttribute(4, 1, Type);
+    const buffer = createComputeBuffer(device, { attribute });
+    // r187 widens every narrow class to one 32-bit word per element, so the
+    // GPU allocation is four words whatever the packed array's width.
+    expect(buffer.byteLength, Type.name).toBe(words * 4);
+    buffer.dispose();
+  }
 });

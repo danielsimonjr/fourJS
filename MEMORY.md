@@ -10,6 +10,33 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-03 — After merging `origin/main` `0657029e` (#1462 / #1399 part two,
+  **805 of 819**) into #1398b, the documented `three/tsl` lower bound is
+  **807 of 819** (**526** inventory + **281** outside). The two storage
+  attributes do not overlap `PMREMNode` / `pmremTexture`. Supersedes the
+  799-of-819 and 805-of-819 #1398b sentences.
+
+- 2026-12-03 — Closer review of #1398b (PR #1458): r187
+  `WebGPUAttributeUtils.createAttribute` pads storage `itemSize === 3` to four
+  components and widens Int8/Int16 to Int32 and Uint8/Uint16 to Uint32.
+  `writeComputeBuffer` re-encodes packed CPU bytes only when that packed length
+  differs from the GPU allocation; when the two lengths coincide (32-bit
+  vec2/vec4/scalar) the write is already the GPU layout.
+
+- 2026-12-03 — #1398b adds r187's two `src/renderers/common/` storage
+  attribute classes to `@fourjs/geometry` as `StorageBufferAttribute` and
+  `StorageInstancedBufferAttribute`: `count × itemSize` elements of a typed
+  array class (default `Float32Array`), or a caller's typed array itself as
+  the buffer with `itemSize` still applied. The WebGPU round trip against r187
+  lives in `tests/browser/fixtures/storage-attribute-page.mjs`. Facts that
+  are easy to get wrong: r187's `BufferAttribute` does **not** floor a caller
+  array's element count — five words at itemSize 2 report count 2.5 — while
+  fourJS's shared `BufferAttribute` validation rejects a partial trailing
+  element, a stated divergence; and in TSL an integer lane (`instanceIndex`)
+  times a fractional constant truncates to zero unless the lane converts to
+  float first, which is exactly the mistake the float row's `(i+1)/8` term
+  catches.
+
 - 2026-12-03 — After merging #1399 part one (`7c394b88`, **803 of 819**) into
   part two, the documented `three/tsl` lower bound is **805 of 819** (**526**
   inventory + **279** outside). The six leftover names and the two PMREM lookup

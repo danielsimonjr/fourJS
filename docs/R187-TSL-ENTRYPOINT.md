@@ -1,6 +1,6 @@
 # Three.js r187 public TSL inventory
 
-The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **805 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
+The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **807 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
 
 | Existing inventory                                             | All names | Names on `three/tsl` |
 | -------------------------------------------------------------- | --------: | -------------------: |
@@ -756,6 +756,40 @@ produce.
 | -------------------------------- | --------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | #1399 material and namespace (3) | `NodeMaterial`, `NodeMaterialObserver`, `Three_TSL` | [Host-only package checks](../packages/materials/tests/node-material-observer.test.ts) |
 | #1399 range and reference (3)    | `RangeNode`, `range`, `reference$1`                 | [Host-only package checks](../packages/materials/tests/shader-range-reference.test.ts) |
+
+## Named comparisons through #1398b
+
+The two storage-attribute classes below were uncredited on the `three/tsl`
+route. Neither overlaps the 279 outside names credited through #1399 (including
+the PMREM texture pair on `main` at **805 of 819**), so they raise
+outside-inventory credit from **279** to **281** and the documented lower
+bound to **807 of 819** (526 inventory + 281 outside).
+
+Both classes take constructor(count, itemSize, typeClass = Float32Array),
+where the first argument may be a typed array that becomes the buffer while
+`itemSize` still follows it. The round trip runs on WebGPU only, as the plan
+states: r187 documents storage attributes as WebGPU-only, and fourJS's WebGL 2
+backend has no compute tier to bind one to. The package checks also assert one
+stated guard divergence rather than counting it as matched behavior: fourJS
+rejects a caller array whose element count is not a whole multiple of
+`itemSize`, where r187 keeps the trailing words and reports the fractional
+division (five words at itemSize 2 report count 2.5).
+
+Each row is a full round trip on both engines: publish initial words, dispatch
+a kernel that rewrites element i as a function of i (2v + (i+1)/8 per float
+component; (v xor 0x6699cc33) + i for ints), read the GPU buffer back into
+CPU words, then publish edited words and dispatch the same kernel again so the
+upload direction is proved too. The float rows stay on dyadic rationals and
+the int rows never leave the i32 range, so both readbacks are held to exact
+equality against the renderer-independent oracle. The element-index dependence
+is the catching row: the float lane multiplier must be evaluated in floating
+point (r187 truncates a uint lane times 0.125 to zero unless the lane converts
+first), and the int constant must be the same 0x6699cc33 the oracle uses —
+both mistakes were caught by this check during development before being fixed.
+
+| Group                         | Newly counted bindings                                      | Evidence                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ----------------------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| #1398b storage attributes (2) | `StorageBufferAttribute`, `StorageInstancedBufferAttribute` | [Storage-attribute fixture](../tests/browser/fixtures/storage-attribute-page.mjs) · [CPU oracle](../tests/browser/fixtures/storage-attribute-expected.mjs) · [Package checks](../packages/geometry/tests/storage-buffer-attribute.test.ts) · [Renderer option checks](../packages/render-webgpu/tests/wgpu-compute.test.ts) · [Challenger matrix](../tests/browser/webgpu/storage-attribute-matrix.spec.ts) |
 
 Issue #1385 credits no TSL binding. The offline GLSL transpiler gained helper out and inout parameters, which lower to caller-scope writes in the native graph; the r187 GLSL transpiler emits by-value TSL Fn parameters whose writes do not reach the caller, so the comparison pins that divergence instead of crediting a name. [Out-parameter comparison](../tests/browser/fixtures/offline-glsl-outparam-check.ts) · [Package checks](../packages/materials/tests/glsl-offline.test.mjs)
 

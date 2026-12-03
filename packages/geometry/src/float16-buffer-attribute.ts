@@ -83,7 +83,7 @@ export class Float16BufferAttribute extends BufferAttribute {
     return this.setXYZ(i, x, y, z).setW(i, w);
   }
   /** Preserves the storage encoding and external semantic when gathering packed words. */
-  protected override withArray(array: AttributeArray): Float16BufferAttribute {
+  protected override withArray(array: AttributeArray): this {
     const copy = new Float16BufferAttribute(
       array as Uint16Array,
       this.itemSize,
@@ -91,10 +91,10 @@ export class Float16BufferAttribute extends BufferAttribute {
       this.rate,
     );
     copy.semantic = this.semantic;
-    return copy;
+    return copy as this;
   }
   /** Clones or gathers this half-float stream. */
-  override clone(order?: Uint16Array | Uint32Array): Float16BufferAttribute {
-    return super.clone(order) as Float16BufferAttribute;
+  override clone(order?: Uint16Array | Uint32Array): this {
+    return super.clone(order);
   }
 }

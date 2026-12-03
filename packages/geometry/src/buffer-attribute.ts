@@ -158,7 +158,7 @@ export class BufferAttribute {
     return this.getComponent(index, 3);
   }
   /** Copies source storage, optionally gathering per-vertex entries in a new order. */
-  clone(order?: Uint16Array | Uint32Array): BufferAttribute {
+  clone(order?: Uint16Array | Uint32Array): this {
     const array = this.array;
     if (!order || this.rate === "instance")
       return this.withArray(array.slice());
@@ -174,7 +174,7 @@ export class BufferAttribute {
     return this.withArray(expanded);
   }
   /** Copies the stream declaration together with its external semantic. */
-  protected withArray(array: AttributeArray): BufferAttribute {
+  protected withArray(array: AttributeArray): this {
     const copy = new BufferAttribute(
       array,
       this.itemSize,
@@ -182,7 +182,7 @@ export class BufferAttribute {
       this.rate,
     );
     copy.semantic = this.semantic;
-    return copy;
+    return copy as this;
   }
 }
 

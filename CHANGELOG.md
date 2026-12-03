@@ -51,6 +51,20 @@ specification; until then, entries are grouped by date under **Unreleased**.
   of 819 (526 inventory + 277 outside). `PMREMNode` and `pmremTexture` are the
   second half of the split.
 
+### 2026-12-03 — storage attribute parity (#1398b)
+
+- Added `@fourjs/geometry` `StorageBufferAttribute` and
+  `StorageInstancedBufferAttribute`, the native counterparts of the classes
+  `three/tsl` exports from `src/renderers/common/`: `count × itemSize`
+  elements of a typed-array class (default `Float32Array`), or — when the
+  first argument is already a typed array — that array itself as the buffer
+  with `itemSize` still following it. The instanced form marks one packed
+  element per instance. `WebgpuRenderer.createComputeBuffer` also accepts a
+  `storage attribute`: its packed array sizes the allocation and fills it,
+  mirroring r187's renderer-side upload. Both classes round-trip a float
+  buffer and an int buffer on WebGPU against r187 exactly; after merging
+  #1462 the ledger rises to **807 of 819** (526 inventory + 281 outside).
+
 ### 2026-12-03 — Inspector program counts and buffer/texture bytes (#1389)
 
 - Added `@fourjs/diagnostics` `summarizeBackendMemory` and

@@ -372,3 +372,9 @@ export {
 export { curveTubeGeometry } from "./curve-tube.js";
 
 export { setMorphColorTargets } from "./morph-colors.js";
+
+export {
+  StorageBufferAttribute,
+  StorageInstancedBufferAttribute,
+  type StorageTypeClass,
+} from "./storage-buffer-attribute.js";
