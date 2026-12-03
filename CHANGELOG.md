@@ -21,8 +21,9 @@ specification; until then, entries are grouped by date under **Unreleased**.
 - The `tsconfig` `paths` alternative was measured and rejected: TypeDoc reads
   each package's `tsconfig.json` (which includes `tests/`), so source
   resolution makes the Documentation check type-check test files against
-  package sources and fail on four pre-existing mismatches in files this
-  packet does not own. Lint must not dictate how the docs build resolves types.
+  package sources and fail on five pre-existing mismatches (`text/opentype`
+  and four `fourjs` test DOM typings) in files this packet does not own. Lint
+  must not dictate how the docs build resolves types.
 - `tsc -b` trusts a `.tsbuildinfo` even after `dist/` is deleted, so the
   script drops the stamp for exactly the packages it found unbuilt. Without
   that, `rm -rf packages/<name>/dist && bun run lint` left the package without

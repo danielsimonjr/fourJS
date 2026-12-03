@@ -13,7 +13,8 @@
  * tree with `paths` — was measured and rejected: TypeDoc walks each package's
  * `tsconfig.json` (which includes `tests/`), so source resolution makes the
  * Documentation check type-check test files against package sources and fail
- * on mismatches that built-declaration resolution never surfaces. Lint must
+ * on five pre-existing mismatches that built-declaration resolution never
+ * surfaces. Lint must
  * not dictate how the docs build resolves types.
  *
  * So lint depends on the declarations existing, and says so. The build is the
@@ -23,11 +24,25 @@
  */
 
 import { existsSync, readdirSync, rmSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+
+/**
+ * Bun executable used to run `run build` and `x oxlint`.
+ *
+ * When the entry point is `bun tools/lint.mjs`, `process.execPath` is Bun
+ * (including `bun.exe` on Windows). Fall back to `bun` on `PATH` only when the
+ * script is executed some other way (for example `node --run` in a future
+ * harness).
+ */
+export function resolveRunner() {
+  const name = basename(process.execPath).replace(/\.exe$/i, "").toLowerCase();
+  if (name === "bun") return process.execPath;
+  return "bun";
+}
 
 /**
  * Package directories under `packagesRoot` that carry a declaration build.
@@ -122,9 +137,14 @@ export function lint({
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const runner = resolveRunner();
   const status = lint({
     runBun: (args) =>
-      spawnSync(process.execPath, args, { cwd: root, stdio: "inherit" }),
+      spawnSync(runner, args, {
+        cwd: root,
+        stdio: "inherit",
+        windowsHide: true,
+      }),
     extraArgs: process.argv.slice(2),
   });
   process.exit(status);

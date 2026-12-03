@@ -8,12 +8,23 @@
  */
 
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import test from "node:test";
 
-import { declarationsBuilt, lint, unbuiltPackages } from "./lint.mjs";
+import {
+  declarationsBuilt,
+  lint,
+  resolveRunner,
+  unbuiltPackages,
+} from "./lint.mjs";
 
 /** Creates a fake repository with the named packages in the named state. */
 function fakeRepo(packages) {
@@ -169,12 +180,13 @@ test("the stale build stamp is dropped only for unbuilt packages", () => {
     const kept = join(root, "packages", "core", "tsconfig.build.tsbuildinfo");
     writeFileSync(kept, "{}");
     lint({ repositoryRoot: root, runBun: recorder([{ status: 3 }]), log() {} });
+    assert.equal(existsSync(stamp), false);
+    assert.equal(existsSync(kept), true);
     assert.equal(declarationsBuilt(join(root, "packages"), "scene"), false);
     assert.equal(
       unbuiltPackages(join(root, "packages")).includes("scene"),
       true,
     );
-    // `core` was built, so its stamp must survive.
     assert.equal(
       unbuiltPackages(join(root, "packages")).includes("core"),
       false,
@@ -182,4 +194,28 @@ test("the stale build stamp is dropped only for unbuilt packages", () => {
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test("only index.d.ts present counts as built for the lint gate", () => {
+  const root = fakeRepo({ core: "built" });
+  try {
+    assert.deepEqual(unbuiltPackages(join(root, "packages")), []);
+    rmSync(join(root, "packages", "core", "dist"), { recursive: true });
+    mkdirSync(join(root, "packages", "core", "dist"), { recursive: true });
+    writeFileSync(
+      join(root, "packages", "core", "dist", "index.d.ts"),
+      "export {};\n",
+    );
+    assert.deepEqual(unbuiltPackages(join(root, "packages")), []);
+    const run = recorder();
+    assert.equal(lint({ repositoryRoot: root, runBun: run, log() {} }), 0);
+    assert.deepEqual(run.calls, [["x", "oxlint", "--type-aware"]]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("resolveRunner prefers the current Bun binary", () => {
+  const name = basename(resolveRunner()).replace(/\.exe$/i, "").toLowerCase();
+  assert.equal(name, "bun");
 });
