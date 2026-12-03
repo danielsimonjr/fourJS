@@ -1428,7 +1428,7 @@ it("uploads the rasterized viewport rectangle of a graph draw", () => {
   });
   expect(
     Array.from(gl.callsOf("uniform4fv")[0].args[1] as ArrayLike<number>),
-  ).toEqual([1, 3, 4, 2]);
+  ).toEqual([1, 2, 4, 2]);
   program.dispose();
 });
 

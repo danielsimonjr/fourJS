@@ -1556,7 +1556,7 @@ describe("WgpuNodePipelineStore — §70 graph effects", () => {
       7,
       11,
     );
-    expect(Array.from(lastUpload(gpu)).slice(8, 12)).toEqual([1, 3, 4, 2]);
+    expect(Array.from(lastUpload(gpu)).slice(8, 12)).toEqual([1, 2, 4, 2]);
   });
   it("packs the actual output size and uses builtin position directly for screen coordinates", () => {
     const graph: ShaderGraph = {

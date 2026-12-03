@@ -154,7 +154,7 @@ async function runScreenRows(native, ref, gpu) {
           });
           rt.viewport.set(
             pass.rect.x,
-            pass.rect.y,
+            pass.h - pass.rect.y - pass.rect.height,
             pass.rect.width,
             pass.rect.height,
           );
