@@ -147,6 +147,8 @@ interface FacePyramid {
 class CubeSampler {
   readonly levels: readonly FaceLevel[];
 
+  /** The second corner read of a trilinear sample, reused so a sample allocates nothing. */
+  readonly #second = new Float64Array(4);
   /** `[face, col, row]` of the four bilinear corners. */
   readonly #corners = new Int32Array(12);
   /** Whether each corner lies outside its face and must be re-projected. */
@@ -174,7 +176,7 @@ class CubeSampler {
     this.#read(a, x, y, z, 0, out);
     if (blend === 0 || low === last) return;
     const b = this.levels[low + 1];
-    const second = new Float64Array(4);
+    const second = this.#second;
     this.#read(b, x, y, z, 0, second);
     for (let c = 0; c < 4; c++)
       out[c] = out[c] * (1 - blend) + second[c] * blend;
@@ -788,6 +790,9 @@ export class PmremGenerator {
    * {@link pmremCaptureSize}, and the initialized-renderer guard match r187 — a
    * renderer that reports `initialized === false` rejects with r187's own
    * message.
+   *
+   * A supplied `options.target` is validated **before** the capture, so a
+   * mismatched cube rejects without drawing six faces nobody will read.
    */
   async fromScene(
     scene: Node,
@@ -809,6 +814,7 @@ export class PmremGenerator {
           'Use "await renderer.initialize()" before using this method.',
       );
     const size = pmremCaptureSize(options.size ?? PMREM_MIN_SIZE);
+    if (options.target) assertTarget(options.target, size);
     const capture = new CubeRenderTarget(size, { format: "rgba16float" });
     const position = options.position ?? [0, 0, 0];
     for (const camera of capture.cameras)
@@ -890,12 +896,16 @@ function publish(cube: PmremCube, target: Texture | undefined): PmremResult {
       size: cube.size,
       maxLod: cube.maxLod,
     };
+  target.source = source;
+  return { texture: target, size: cube.size, maxLod: cube.maxLod };
+}
+
+/** The §85 checks a caller-supplied PMREM target must pass before any capture. */
+function assertTarget(target: Texture, size: number): void {
   if (target.disposed || target.dimension !== "cube")
     throw new RangeError("A PMREM target must be a live cube texture.");
-  if (target.width !== cube.size || target.format !== "rgba16float")
+  if (target.width !== size || target.format !== "rgba16float")
     throw new RangeError(
       "A PMREM target must be an RGBA16F cube of the generated size.",
     );
-  target.source = source;
-  return { texture: target, size: cube.size, maxLod: cube.maxLod };
 }

@@ -563,8 +563,8 @@ both engines, and the two reflected texels must differ so a sampler that ignores
 the sign of v cannot pass.
 
 r187's own classic `WebGLRenderer` is recorded as a rejection rather than
-skipped: the class guards on `renderer.hasInitialized()`, which that renderer
-has no method for, so `three/tsl`'s generator throws before drawing. The
+skipped: the class guards on the renderer's own hasInitialized method, which that
+renderer has no method for, so `three/tsl`'s generator throws before drawing. The
 chromium spec asserts that rather than substituting the WebGPU-class renderer.
 fourJS continues its chain past r187's last level at roughness 1 down to the 1×1
 faces, because a fourJS cube texture's chain must reach them.

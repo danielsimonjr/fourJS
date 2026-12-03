@@ -428,8 +428,61 @@ describe("three/tsl PMREMGenerator capture and publishing", () => {
     );
   });
 
+  it("refuses a mismatched target before it captures anything", async () => {
+    // The target is validated up front, so a mismatched cube rejects without
+    // drawing six faces nobody will read. `readPixels` is absent, so a capture
+    // that did run would fail with a different message.
+    const renderer = new NullRenderer();
+    await renderer.initialize();
+    const generator = new PmremGenerator(renderer);
+    const wrongSize = new Texture({
+      width: 128,
+      height: 128,
+      dimension: "cube",
+      format: "rgba16float",
+      colorSpace: "linear",
+    });
+    try {
+      await expect(
+        generator.fromScene(new Scene(), 0, 0.1, 100, {
+          size: 64,
+          target: wrongSize,
+        }),
+      ).rejects.toThrow(/RGBA16F cube of the generated size/);
+    } finally {
+      wrongSize.dispose();
+    }
+
+    const notCube = new Texture({ width: 256, height: 256 });
+    try {
+      await expect(
+        generator.fromScene(new Scene(), 0, 0.1, 100, {
+          size: 64,
+          target: notCube,
+        }),
+      ).rejects.toThrow(/live cube texture/);
+    } finally {
+      notCube.dispose();
+    }
+
+    const disposed = new Texture({
+      width: 256,
+      height: 256,
+      dimension: "cube",
+      format: "rgba16float",
+      colorSpace: "linear",
+    });
+    disposed.dispose();
+    await expect(
+      generator.fromScene(new Scene(), 0, 0.1, 100, {
+        size: 64,
+        target: disposed,
+      }),
+    ).rejects.toThrow(/live cube texture/);
+  });
+
   it(
-    "publishes into a caller's cube texture and refuses a mismatched one",
+    "publishes into a caller's own cube texture",
     { timeout: 120_000 },
     async () => {
       const renderer = captureRenderer(256, (face, texel) =>
@@ -453,42 +506,8 @@ describe("three/tsl PMREMGenerator capture and publishing", () => {
         });
         expect(result.texture).toBe(target);
         expect(target.radianceMips).toHaveLength(Math.log2(256));
-
-        const wrongSize = new Texture({
-          width: 128,
-          height: 128,
-          dimension: "cube",
-          format: "rgba16float",
-          colorSpace: "linear",
-        });
-        try {
-          await expect(
-            generator.fromScene(new Scene(), 0, 0.1, 100, {
-              size: 64,
-              target: wrongSize,
-            }),
-          ).rejects.toThrow(/RGBA16F cube of the generated size/);
-        } finally {
-          wrongSize.dispose();
-        }
-
-        const notCube = new Texture({ width: 256, height: 256 });
-        try {
-          await expect(
-            generator.fromScene(new Scene(), 0, 0.1, 100, {
-              size: 64,
-              target: notCube,
-            }),
-          ).rejects.toThrow(/live cube texture/);
-        } finally {
-          notCube.dispose();
-        }
-
-        target.dispose();
-        await expect(
-          generator.fromScene(new Scene(), 0, 0.1, 100, { size: 64, target }),
-        ).rejects.toThrow(/live cube texture/);
       } finally {
+        target.dispose();
         generator.dispose();
       }
     },
