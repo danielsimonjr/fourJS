@@ -533,13 +533,14 @@ export function registerAddonFilmTest(): void {
     expect(dampedAt("afterimage-damp-half", "grey")[0]).toBeLessThan(
       dampedAt("afterimage-damp-one", "grey")[0],
     );
-    // The swapped row proves the two sampler uniforms are distinct: swapping
-    // them changes the pixel, so a shader that read one texture twice fails.
+    // The swapped row proves the two sampler uniforms are distinct: same damp
+    // as `afterimage-tnew-latest`, but the history and newest frames exchanged,
+    // so a shader that sampled one texture twice cannot pass.
     for (const name of ["grey", "saturated", "corner", "edge"])
       expect(
         dampedAt("afterimage-textures-swapped", name),
         `tOld and tNew are distinct at ${name}`,
-      ).not.toEqual(dampedAt("afterimage-damp-half", name));
+      ).not.toEqual(dampedAt("afterimage-tnew-latest", name));
     // CHALLENGER: at damp 0 the history is fully expired — the row is exactly
     // the newest frame on both engines, all four channels. This pins the 0.1
     // cutoff and that the damping multiplies the history, not the newest frame.
