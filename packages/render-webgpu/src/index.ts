@@ -496,3 +496,15 @@ export { copyWebgpuFramebufferToTexture } from "./framebuffer-copy.js";
 export { clearWebgpuTarget } from "./clear-attachments.js";
 
 export { WebgpuSkinningCompute } from "./skinning-compute.js";
+
+export {
+  ShaderAtomicFunctionNode,
+  ShaderBarrierNode,
+  ShaderComputeElement,
+  ShaderWorkgroupInfoNode,
+  shaderComputeLiteral,
+} from "./shader-compute-class.js";
+export type {
+  ShaderBarrierScope,
+  ShaderComputeElementType,
+} from "./shader-compute-class.js";

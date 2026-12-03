@@ -8,6 +8,23 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-03 — TSL compute classes (#1397a)
+
+- Added `@fourjs/render-webgpu` `ShaderAtomicFunctionNode`, `ShaderBarrierNode`
+  and `ShaderWorkgroupInfoNode` (`shader-compute-class.ts`), the WGSL statement
+  emitters that stand in for r187's `nodes/gpgpu` class declarations on a
+  compute tier that takes trusted WGSL rather than a node graph. `atomicAdd`,
+  the barrier statements and the `var<workgroup>` declaration come out of the
+  emitters' own text, so a wrong spelling fails to compile instead of silently
+  reading zeros.
+- Credited `AtomicFunctionNode`, `BarrierNode` and `WorkgroupInfoNode` from a
+  three-way WebGPU comparison — fourJS emitter, r187 class through
+  `new ComputeNode(...)`, and an independent CPU word list — over unsigned
+  storage words at two operands. WebGL 2's rejection is asserted per class,
+  because r187's fallback throws for one class, emits non-compiling GLSL for
+  another and comments out the third; fourJS declares no `compute` member at
+  all. Ledger: 771 of 819 (526 inventory + 245 outside).
+
 ### 2026-12-03 — Wave 3b plan review (#1448)
 
 - Corrected builder packets #1397a/b, #1398a/c/d and #1428 against `three@0.187.0`:
