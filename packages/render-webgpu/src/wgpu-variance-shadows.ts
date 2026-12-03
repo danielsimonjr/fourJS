@@ -31,7 +31,7 @@ export function registerWebgpuVarianceShadows(): void {
       "\n" +
       source
         .replace(
-          "let receiver = c.z - lights.shadowParams.x;",
+          "let receiver = c.z + lights.shadowParams.x;",
           (match) =>
             match +
             `

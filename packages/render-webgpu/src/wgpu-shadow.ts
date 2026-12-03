@@ -62,8 +62,10 @@
  * (`textureSampleCompare` would trip WGSL's derivative-uniformity analysis
  * there). The four recorded `SHADOW_GLSL` decisions carry over verbatim:
  * outside the volume is lit, the perspective divide stays although the tier's
- * projection is orthographic, `shadowBias` is subtracted from the receiver,
- * and the normal bias offsets the sample **position** in world space.
+ * projection is orthographic, `shadowBias` is r187's raw depth addend on the
+ * receiver's reference (`c.z + shadowBias`, #1454 — a positive bias darkens,
+ * as three's own negative-bias examples expect), and the normal bias offsets
+ * the sample **position** in world space.
  *
  * One line is new, and it is the two-backends line: the receiver's `v`
  * coordinate is `0.5 - ndc.y * 0.5`, not GL's `ndc.y * 0.5 + 0.5`, because
@@ -318,8 +320,7 @@ fn shadowTileTaps(tile : f32, uv : vec2<f32>, receiver : f32) -> f32 {
 }
 
 fn shadowReceiverDepth(z : f32, near : f32, far : f32, bias : f32) -> f32 {
-  let zb = max(z - bias * (far - near), near);
-  return far * (zb - near) / ((far - near) * zb);
+  return far * (z - near) / ((far - near) * z) + bias;
 }
 
 fn sampleDirectionalCascade(cascade : i32, worldPosition : vec3<f32>, n : vec3<f32>) -> f32 {
@@ -329,7 +330,7 @@ fn sampleDirectionalCascade(cascade : i32, worldPosition : vec3<f32>, n : vec3<f
   if (any(c < vec3<f32>(0.0)) || any(c > vec3<f32>(1.0))) {
     return 1.0;
   }
-  return shadowTileTaps(f32(cascade), c.xy, c.z - lights.shadowParams.x);
+  return shadowTileTaps(f32(cascade), c.xy, c.z + lights.shadowParams.x);
 }
 
 fn directionalShadowAtlas(worldPosition : vec3<f32>, n : vec3<f32>) -> f32 {
@@ -372,7 +373,7 @@ fn sampleExtraSun(k : i32, position : vec3<f32>, n : vec3<f32>) -> f32 {
   let ndc = clip.xyz / clip.w;
   let c = vec3<f32>(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5, ndc.z * 0.5 + 0.5);
   if (any(c < vec3<f32>(0.0)) || any(c > vec3<f32>(1.0))) { return 1.0; }
-  return mix(shadowTileTaps(params.x, c.xy, c.z - params.y), 1.0, lights.atlasRange[k].w);
+  return mix(shadowTileTaps(params.x, c.xy, c.z + params.y), 1.0, lights.atlasRange[k].w);
 }
 
 fn extraSunVisibility(index : i32, first : i32, position : vec3<f32>, n : vec3<f32>) -> f32 {
@@ -456,7 +457,7 @@ fn rawShadowFactor(worldPosition : vec3<f32>, n : vec3<f32>) -> f32 {
   if (any(c < vec3<f32>(0.0)) || any(c > vec3<f32>(1.0))) {
     return 1.0;
   }
-  let receiver = c.z - lights.shadowParams.x;
+  let receiver = c.z + lights.shadowParams.x;
   var lit = 0.0;
   for (var y = -1; y <= 1; y = y + 1) {
     for (var x = -1; x <= 1; x = x + 1) {
