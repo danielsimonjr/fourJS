@@ -58,6 +58,10 @@ import {
   type ShaderValueType,
 } from "./shader-graph.js";
 import { NodeMaterial, type NodeMaterialOptions } from "./node-material.js";
+import {
+  isShaderTslFnCallResult,
+  type ShaderTslFnCallResult,
+} from "./shader-tsl-fn-call.js";
 import { integerSampleType, type MaterialTexture } from "./texture.js";
 
 /**
@@ -66,7 +70,11 @@ import { integerSampleType, type MaterialTexture } from "./texture.js";
  * vector constant).
  */
 export type ShaderOperand =
-  ShaderExpression | boolean | number | readonly number[];
+  | ShaderExpression
+  | ShaderTslFnCallResult
+  | boolean
+  | number
+  | readonly number[];
 
 /** Literal values copied into a data-only shader graph. */
 export type ShaderInputValue =
@@ -791,6 +799,7 @@ export class ShaderGraphBuilder {
   readonly output: ShaderGraphOutput = new ShaderGraphOutput(this);
 
   readonly #nodes: ShaderNode[] = [];
+  #tslFnMaterializeDepth = 0;
   /** Capture source locations for nodes authored while enabled. Traces stay outside the serialized graph. */
   captureStackTrace = false;
   #traces?: Map<ShaderNodeId, ShaderStackTrace>;
@@ -949,6 +958,8 @@ export class ShaderGraphBuilder {
           type: "mat2",
           value: [value, 0, 0, value],
         });
+      if (isShaderTslFnCallResult(value))
+        return this.mat2(this.expression(value));
       if (!(value instanceof ShaderExpression))
         return this.constant(value, { type: "mat2" });
       const type = this.typeOf(value);
@@ -1817,7 +1828,9 @@ export class ShaderGraphBuilder {
   }
 
   /** Value type of an expression, validated with the graph's normal rules. */
-  typeOf(expression: ShaderExpression): ShaderValueType {
+  typeOf(
+    expression: ShaderExpression | ShaderTslFnCallResult,
+  ): ShaderValueType {
     const id = this.own(expression).nodeId;
     try {
       return analyzeShaderNodeType(this.#nodes, this.domain, id);
@@ -1833,6 +1846,15 @@ export class ShaderGraphBuilder {
    * @internal
    */
   expression(operand: ShaderOperand): ShaderExpression {
+    if (isShaderTslFnCallResult(operand)) {
+      const resolved = operand.materialize();
+      if (!(resolved instanceof ShaderExpression)) {
+        throw new RangeError(
+          "shaderTslFn: Fn body did not produce a graph expression.",
+        );
+      }
+      return this.own(resolved);
+    }
     if (operand instanceof ShaderExpression) {
       return this.own(operand);
     }
@@ -1844,7 +1866,16 @@ export class ShaderGraphBuilder {
    * another builder made it (§85).
    * @internal
    */
-  own(expression: ShaderExpression): ShaderExpression {
+  own(expression: ShaderExpression | ShaderTslFnCallResult): ShaderExpression {
+    if (isShaderTslFnCallResult(expression)) {
+      const resolved = expression.materialize();
+      if (!(resolved instanceof ShaderExpression)) {
+        throw new RangeError(
+          "shaderTslFn: Fn body did not produce a graph expression.",
+        );
+      }
+      return this.own(resolved);
+    }
     if (!expression.ownedBy(this)) {
       throw new RangeError(
         "ShaderGraphBuilder: this expression belongs to a different builder; " +
@@ -1903,6 +1934,26 @@ export class ShaderGraphBuilder {
       sorted[name] = this.#defines[name];
     }
     return sorted;
+  }
+
+  /** Returns nested `shaderTslFn` materialization depth. @internal */
+  tslFnMaterializeDepth(): number {
+    return this.#tslFnMaterializeDepth;
+  }
+
+  /** Enters a nested `shaderTslFn` materialization scope. @internal */
+  enterTslFnMaterialize(): void {
+    this.#tslFnMaterializeDepth += 1;
+    if (this.#tslFnMaterializeDepth > 64) {
+      throw new RangeError(
+        "shaderTslFn: recursive Fn invocation while building the graph.",
+      );
+    }
+  }
+
+  /** Leaves a nested `shaderTslFn` materialization scope. @internal */
+  leaveTslFnMaterialize(): void {
+    this.#tslFnMaterializeDepth -= 1;
   }
 
   #compose(

@@ -10,15 +10,15 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
-- 2026-12-03 — #1406a closer: the first 133/78 split is superseded. After mapping
-  `WebGLCoordinateSystem`, `WebGPUCoordinateSystem`, `TangentSpaceNormalMap` and
-  `ObjectSpaceNormalMap`, the table is **137** mapped and **74** no-equivalent
-  (still 211 rows). The audit test reads values from `three/src/constants.js`,
-  resolves union members on the cited identifier, decodes wrap/filter spellings
-  to GL enums, pins `CustomBlending` to `CustomBlendOptions` keys, and treats
-  only value exports (`export const` and value re-exports) as fourJS constants —
-  `export type` and `export type { … }` do not make a "no equivalent" row fail.
-  Ledger stays **812 of 819**.
+- 2026-12-03 — #1406a closer after merging #1467: the first 133/78 split is
+  superseded. After mapping `WebGLCoordinateSystem`, `WebGPUCoordinateSystem`,
+  `TangentSpaceNormalMap` and `ObjectSpaceNormalMap`, the table is **137**
+  mapped and **74** no-equivalent (still 211 rows). The audit test reads values
+  from `three/src/constants.js`, resolves union members on the cited identifier,
+  decodes wrap/filter spellings to GL enums, pins `CustomBlending` to
+  `CustomBlendOptions` keys, and treats only value exports (`export const` and
+  value re-exports) as fourJS constants — `export type` and `export type { … }`
+  do not make a "no equivalent" row fail. Ledger stays **814 of 819** (delta 0).
 
 - 2026-12-03 — #1406a constant audit (#1406): r187 `src/constants.js` has **211**
   `export const` bindings; `docs/R187-CONSTANTS.md` maps **133** to fourJS and records
@@ -36,7 +36,16 @@ readable; never delete the pointer itself.
   resolves mapped fourJS cells textually — identifier plus member string in the cited
   `packages/<pkg>/src/<file>.ts` — because math sits at the bottom of the dependency graph
   and must not import `@fourjs/materials`/`@fourjs/render`/`@fourjs/animation`. Ledger
-  delta 0: the lower bound stays **812 of 819**; legacy utilities remain with #1406b.
+  delta 0; legacy utilities remain with #1406b.
+
+- 2026-12-03 — Closer review of #1464 remainder-b (PR #1467): `shader-tsl-fn-call.ts`
+  must not type-import `node-material-builder.js` — that would be a new type-only
+  cycle. The deferred-call class takes a host interface; `expression()` checks
+  `instanceof ShaderExpression` after materialize. Ledger **814 of 819**. The
+  nine r187 challengers (record miss → undefined, get-only `in`, length = arity,
+  mixed record+positional, deferred body, layout defaults, extra keys ignored,
+  `frameNumber` time dedup, float→vec2 splat) hold against pinned r187.
+
 - 2026-12-03 — Closer review of #1383a (PR #1469): r187 `ObjectLoader` assigns
   `object.view = Object.assign({}, data.view)` and does not call
   `setViewOffset`. Cropping is `this.view !== null && this.view.enabled`
@@ -5612,6 +5621,6 @@ depthWrite: false` or they cover the receiver in the color pass; and
 - 2026-12-03 — #1385 closer: nested `?:` write-back, a helper in both ternary arms, and `||` with the write on the right operand all keep the inactive lane at the pre-call value. Bare `return;` reports `GLSL line:column: return requires a value`. No TSL credit; bound stays **797 of 819**.
 
 - 2026-12-03 — #1399 part two credits `PMREMNode` and `pmremTexture`. Merged onto `main` at **797 of 819**, the branch computes **799 of 819** (526 + 273); after part one is on `main` the two halves sum to **805** (526 + 279). `shaderPmremTexture` samples the cube #1398d's `PmremGenerator` published and applies r187's level mapping `maxLod × r × (2 − r)`; equirectangular PMREM generation is unclaimed. The rough-level gate is max(2×10⁻⁴, three half-float ulps per channel); consecutive ladder rungs must differ.
-
 - 2026-12-03 — #1383a review (#1469): r187 `ObjectLoader` copies `data.view` with `Object.assign` and never coerces a missing `enabled` to true — projection cropping uses `view.enabled` truthiness, so fourJS must not use `enabled !== false` or default tile fields to zero on read. Enabled tiles with incomplete or non-positive dimensions must throw (matching `setViewOffset`); an empty `{}` view stays uncropped with a finite full-frustum projection like r187. `threeCameraLens` must reject non-finite `near`, perspective `aspect`/`fieldOfView`/`focus`, and orthographic bounds before export.
 - 2026-12-03 — #1383a (camera Object JSON matrix, ledger delta 0): `packages/fourjs/tests/three-object-camera-json.test.mjs` round-trips `PerspectiveCamera` and `OrthographicCamera` through r187 `toJSON` → both loaders in both directions, holding fov, aspect, near, far, zoom, focus, filmGauge, filmOffset, tiled views, layers, up and all 16 local matrix elements against authored constants. Two r187 loader facts are pinned: (1) r187's ObjectLoader assigns `object.view = {...data.view}` verbatim instead of calling `setViewOffset`, so the serialized full-image `aspect` survives even when it disagrees with `fullWidth/fullHeight` or when the tile was cleared — `applyViewOffset` in `three-object-optics.ts` now mirrors that (assign the tile, recompute the projection) instead of routing through `setViewOffset`, which overwrote `aspect` via `updateFullImageAspect`; (2) fov degrees round-trip through fourJS's radian storage with up to ~1e-13 degree error, so the fov assertions use a 1e-9-degree window while every other field is exact. `threeFocus` metadata on parsed perspective cameras stays (asserted by `three-object-optics.test.ts`); the fourJS-written record therefore carries `userData.threeFocus` that r187's own record lacks. The fixed-matrix ortho branch and a cleared-tile re-enable probe keep `enabled: false` tiles usable.
+- 2026-12-03 — #1464 remainder-b credits `Fn` and `time` via `shader-code-wrappers.ts` on top of remainder-a at **812 of 819**, lifting the bound to **814 of 819** (526 + 288). `shaderTslFn` materializes deferred calls; `time` ticks on `context.frameNumber` inside `withShaderFrame`. `glsl`/`glslFn`/`wgsl`/`wgslFn` stay documented-unverifiable per RFC 0012.

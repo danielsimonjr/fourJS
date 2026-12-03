@@ -19,7 +19,7 @@ WebGPU/GLSL names, and `customBlending` carries the real GL factor and equation 
 (`NearestMipMap*`, `LinearMipMap*`) map to the same fourJS member as their modern
 spellings. This audit covers constants only; the legacy utility exports live in the
 separate legacy-utility audit (#1406b). No `three/tsl` name is credited here and
-`docs/parity-score.json` is unchanged (ledger delta 0).
+`docs/parity-score.json` stays at **814 of 819** (ledger delta 0).
 
 | r187 name                          | r187 value                                                                                      | fourJS name                                                               | fourJS value                                                                                                 |
 | ---------------------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
