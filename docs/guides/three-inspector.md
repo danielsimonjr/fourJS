@@ -144,12 +144,23 @@ const memory = new MemoryInspector(container, renderer, () => ({
 }));
 memory.sample().backend;
 // { programs: 2, buffers: 1, bufferBytes: …, textures: 1,
-//   textureBytes: 64 + 320, targets: 1, targetColorBytes: 320, totalBytes: … }
+//   textureBytes: 64 + 320, targets: 1, targetColorBytes: 320,
+//   targetDepthBytes: 0, totalBytes: … }
 ```
 
-`summarizeBackendMemory(describe())` computes the same record without a panel, and `countProgramVariants(keys)` returns the distinct-key count. A buffer bills its own byte length. A texture bills width times height times depth times bytes per texel times sample count. A target bills its colour and depth attachments per sample plus one resolve image when it is multisampled. A 4x4 RGBA8 texture is therefore 64 bytes. A 4x4 RGBA8 target at four samples is 320 bytes. The panel reports a described program count with no size, because a program has no byte size it was told.
+`summarizeBackendMemory(describe())` computes the same record without a panel, and `countProgramVariants(keys)` returns the distinct-key count. A buffer bills its own byte length. A texture bills width times height times depth times bytes per texel, optional mip levels (`generateMipmaps` or an explicit `mipmaps` list), or a known `byteLength` for block-compressed storage, then multiplies raster `samples`. A target bills colour bytes in `targetColorBytes` (per sample plus one colour resolve when multisampled) and depth bytes in `targetDepthBytes` (per sample, no resolve), matching the renderer cache row that reports colour attachments only. A 4x4 RGBA8 texture is therefore 64 bytes. A 4x4 RGBA8 target at four samples is 320 colour bytes. The panel reports a described program count with no size, because a program has no byte size it was told.
 
-The counts describe what the application uploaded, not what the driver resident. r187's `renderer.info.memory` counts the same scene differently: it bills a vertex and a fragment stage per surface variant, so its program count is twice the variant count, and it bills a target's colour texture at one sample with no resolve image. [Browser comparison against r187](../../tests/browser/fixtures/inspector-texture-check.ts) · [Package checks](../../packages/diagnostics/tests/inspector-backend-memory.test.ts)
+The counts describe what the application uploaded, not what the driver resident. r187's `renderer.info.memory` counts the same scene differently in several pinned ways — the comparison derives r187's expectation from the scene instead of copying fourJS:
+
+- **Programs** — r187 bills a vertex and a fragment stage per surface variant, so its program count is twice the variant count fourJS reports.
+- **Multisample targets** — r187 bills a retained target's colour texture at one sample with no resolve image; fourJS includes every colour sample plus one resolve.
+- **Texture samples** — r187's texture formula ignores `samples`; fourJS multiplies them when the application describes multisampled sampled storage.
+- **Mip chains** — r187 approximates generated mipmaps at ×4/3 base or sums explicit mip levels; set `generateMipmaps` or `mipmaps` on the description to match, otherwise only the base level is billed.
+- **Compressed textures** — r187 records a one-byte placeholder; set `byteLength` to the real block storage. That placeholder is not copied.
+- **Depth renderbuffers** — r187 does not bill a plain depth renderbuffer in `texturesSize` (only samplable depth textures); fourJS includes `targetDepthBytes` when the application describes a depth attachment.
+- **Interleaved attributes** — r187 bills each attribute view at the full interleaved buffer size; fourJS expects one buffer `byteLength` per upload.
+
+[Browser comparison against r187](../../tests/browser/fixtures/inspector-texture-check.ts) · [Package checks](../../packages/diagnostics/tests/inspector-backend-memory.test.ts) · [r187 formula probes](../../packages/diagnostics/tests/inspector-backend-memory-r187.test.ts)
 
 `PerformanceInspector` reads CPU and GPU frame times from `app.stats` when application statistics are enabled. Pass the elapsed time between frames in seconds. The table shows milliseconds and caps overlapping GPU timings at the frame interval or nearest measured parent. A dash indicates an unavailable measurement. Wrap synchronous submissions with `measure()` to record nested CPU timings, or supply pass measurements from a backend profiler in the third argument to `sample()`.
 

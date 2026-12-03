@@ -111,14 +111,31 @@ it("pins r187's mip-chain billing beside the description's base-level-only total
       }),
     ),
   ).toBe(84);
-  // The description interface has no mip field, so it bills the base level
-  // only — 64 for the same texture. A caller with generated mipmaps therefore
-  // under-reports r187's record by the chain, and this row keeps that
-  // divergence pinned to exact numbers instead of leaving it implicit.
+  // Without mip fields the description bills the base level only — 64 for the
+  // same texture. Setting generateMipmaps closes the gap to r187's record.
   expect(
     summarizeBackendMemory({ textures: [{ width: 4, height: 4 }] })
       .textureBytes,
   ).toBe(64);
+  expect(
+    summarizeBackendMemory({
+      textures: [{ width: 4, height: 4, generateMipmaps: true }],
+    }).textureBytes,
+  ).toBe(85);
+  expect(
+    summarizeBackendMemory({
+      textures: [
+        {
+          width: 4,
+          height: 4,
+          mipmaps: [
+            { width: 2, height: 2 },
+            { width: 1, height: 1 },
+          ],
+        },
+      ],
+    }).textureBytes,
+  ).toBe(84);
 });
 
 it("pins r187's one-byte placeholder for a compressed texture", () => {
@@ -127,6 +144,13 @@ it("pins r187's one-byte placeholder for a compressed texture", () => {
   // (one byte per texel) bills 16 for the same 4x4 surface. Neither number is
   // the real BC storage; the divergence stays pinned here rather than silent.
   expect(r187TextureBytes(probeTexture({ isCompressedTexture: true }))).toBe(1);
+  // r187's one-byte placeholder is not copied: describe the real block size with
+  // byteLength when known, or accept a mismatch with the placeholder.
+  expect(
+    summarizeBackendMemory({
+      textures: [{ width: 4, height: 4, byteLength: 1 }],
+    }).textureBytes,
+  ).toBe(1);
   expect(
     summarizeBackendMemory({
       textures: [{ width: 4, height: 4, bytesPerTexel: 1 }],

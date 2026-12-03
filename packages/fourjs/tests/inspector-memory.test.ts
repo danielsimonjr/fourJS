@@ -75,6 +75,7 @@ it("adds backend program, buffer and texture rows from the application's own des
       textureBytes: 64,
       targets: 0,
       targetColorBytes: 0,
+      targetDepthBytes: 0,
       totalBytes: 100,
     });
     const table = host.children[0].children[2];

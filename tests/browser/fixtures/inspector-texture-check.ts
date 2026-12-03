@@ -122,6 +122,7 @@ export function registerTextureInspectorTest() {
       textureBytes: number;
       targets: number;
       targetColorBytes: number;
+      targetDepthBytes: number;
       totalBytes: number;
     };
     type Counts = {
@@ -168,6 +169,7 @@ export function registerTextureInspectorTest() {
       textureBytes: 0,
       targets: 0,
       targetColorBytes: 0,
+      targetDepthBytes: 0,
       totalBytes: 0,
     });
     // Independent expectations, written as literals rather than read back from
@@ -186,6 +188,7 @@ export function registerTextureInspectorTest() {
         textures: 0,
         textureBytes: 0,
         targetColorBytes: 0,
+        targetDepthBytes: 0,
         targets: 0,
         refAttributeDelta: 36,
         refIndexDelta: 0,
@@ -202,6 +205,7 @@ export function registerTextureInspectorTest() {
         textures: 0,
         textureBytes: 0,
         targetColorBytes: 0,
+        targetDepthBytes: 0,
         targets: 0,
         refAttributeDelta: 36,
         refIndexDelta: 0,
@@ -216,6 +220,7 @@ export function registerTextureInspectorTest() {
         textures: 0,
         textureBytes: 0,
         targetColorBytes: 0,
+        targetDepthBytes: 0,
         targets: 0,
         refAttributeDelta: 72,
         refIndexDelta: 6,
@@ -230,6 +235,7 @@ export function registerTextureInspectorTest() {
         textures: 0,
         textureBytes: 0,
         targetColorBytes: 0,
+        targetDepthBytes: 0,
         targets: 0,
         refAttributeDelta: 72,
         refIndexDelta: 6,
@@ -244,6 +250,7 @@ export function registerTextureInspectorTest() {
         textures: 1,
         textureBytes: 64,
         targetColorBytes: 0,
+        targetDepthBytes: 0,
         targets: 0,
         refAttributeDelta: 72,
         refIndexDelta: 6,
@@ -258,6 +265,7 @@ export function registerTextureInspectorTest() {
         textures: 1,
         textureBytes: 256,
         targetColorBytes: 0,
+        targetDepthBytes: 0,
         targets: 0,
         refAttributeDelta: 72,
         refIndexDelta: 6,
@@ -272,6 +280,7 @@ export function registerTextureInspectorTest() {
         textures: 1,
         textureBytes: 256,
         targetColorBytes: 320,
+        targetDepthBytes: 0,
         targets: 1,
         refAttributeDelta: 72,
         refIndexDelta: 6,
@@ -287,6 +296,7 @@ export function registerTextureInspectorTest() {
         textures: 1,
         textureBytes: 256,
         targetColorBytes: 0,
+        targetDepthBytes: 0,
         targets: 0,
         refAttributeDelta: 72,
         refIndexDelta: 6,
@@ -301,7 +311,8 @@ export function registerTextureInspectorTest() {
         textures: 1,
         textureBytes: 256,
         // Colour 64 plus a samplable depth attachment at four bytes a texel.
-        targetColorBytes: 128,
+        targetColorBytes: 64,
+        targetDepthBytes: 64,
         targets: 1,
         refAttributeDelta: 72,
         refIndexDelta: 6,
@@ -318,6 +329,7 @@ export function registerTextureInspectorTest() {
         textures: 1,
         textureBytes: 256,
         targetColorBytes: 0,
+        targetDepthBytes: 0,
         targets: 0,
         refAttributeDelta: 72,
         refIndexDelta: 6,
@@ -336,12 +348,16 @@ export function registerTextureInspectorTest() {
       expect(row.native.bufferBytes).toBe(want.bufferBytes);
       expect(row.native.textures).toBe(want.textures);
       expect(row.native.textureBytes).toBe(
-        want.textureBytes + want.targetColorBytes,
+        want.textureBytes + want.targetColorBytes + want.targetDepthBytes,
       );
       expect(row.native.targets).toBe(want.targets);
       expect(row.native.targetColorBytes).toBe(want.targetColorBytes);
+      expect(row.native.targetDepthBytes).toBe(want.targetDepthBytes);
       expect(row.native.totalBytes).toBe(
-        want.bufferBytes + want.textureBytes + want.targetColorBytes,
+        want.bufferBytes +
+          want.textureBytes +
+          want.targetColorBytes +
+          want.targetDepthBytes,
       );
       // The panel's three backend rows are the same integers the sample
       // returned, with the program row's size left empty.
@@ -350,7 +366,7 @@ export function registerTextureInspectorTest() {
         [String(want.buffers), `${want.bufferBytes} Bytes`],
         [
           String(want.textures),
-          `${want.textureBytes + want.targetColorBytes} Bytes`,
+          `${want.textureBytes + want.targetColorBytes + want.targetDepthBytes} Bytes`,
         ],
       ]);
       // r187 bills a vertex stage and a fragment stage per surface variant, so

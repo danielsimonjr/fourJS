@@ -36,10 +36,11 @@
  *   attribute and index arrays, and a caller with uniform or storage buffers
  *   describes those too.
  * - **Texture bytes** — width × height × depth × bytes per texel × sample
- *   count. A multisampled surface additionally resolves into a
- *   single-sampled image, and that image costs the same as one sample, so it is
- *   added exactly once — the same rule `@fourjs/render`'s
- *   `renderTargetByteLength` applies to a target's colour attachment.
+ *   count, plus optional mip chains and explicit totals. A multisampled surface
+ *   additionally resolves into a single-sampled image, and that image costs the
+ *   same as one sample, so it is added exactly once — the same rule
+ *   `@fourjs/render`'s `renderTargetByteLength` applies to a target's colour
+ *   attachment.
  *
  * Nothing here allocates after the description array's own lifetime: the
  * summariser returns one plain record and reads no clock, so an overlay may
@@ -54,6 +55,17 @@ export interface InspectorBufferDescription {
   readonly byteLength: number;
 }
 
+/** One mip level beyond the base level of a sampled texture. */
+export interface InspectorTextureMipmapDescription {
+  readonly width: number;
+  readonly height: number;
+  /**
+   * Stored mip bytes when known (compressed or already uploaded). Otherwise
+   * width × height × depth × bytesPerTexel is used for this level.
+   */
+  readonly byteLength?: number;
+}
+
 /**
  * One sampled texture as the application describes it.
  *
@@ -61,6 +73,16 @@ export interface InspectorBufferDescription {
  * texel, one layer, one sample. Override them for a half-float surface (8), a
  * single-channel surface (1), an array or volume (`depth`), or a multisampled
  * surface (`samples`).
+ *
+ * When {@link byteLength} is set, it is the total stored size the application
+ * knows (BC/ETC/ASTC blocks, external uploads). r187's compressed placeholder of
+ * one byte is **not** copied automatically — set `byteLength` to match what you
+ * want to report.
+ *
+ * Mip storage: set {@link generateMipmaps} to approximate r187's ×4/3 chain, or
+ * list explicit levels in {@link mipmaps}. Omitted mip fields bill the base
+ * level only (a deliberate divergence from r187 until the caller describes the
+ * chain).
  */
 export interface InspectorTextureDescription {
   readonly width: number;
@@ -69,8 +91,17 @@ export interface InspectorTextureDescription {
   readonly bytesPerTexel?: number;
   /** Layers for an array, slices for a volume, faces for a cube. Defaults to 1. */
   readonly depth?: number;
-  /** Raster samples per texel. Defaults to 1; values above 1 add their resolve image. */
+  /** Raster samples per texel. Defaults to 1; values above 1 multiply storage. */
   readonly samples?: number;
+  /**
+   * Total bytes when block-compressed or otherwise known. Overrides the
+   * width×height product for the base level (mip extras still apply).
+   */
+  readonly byteLength?: number;
+  /** Approximate a generated mip chain the way r187's Info module does (×4/3). */
+  readonly generateMipmaps?: boolean;
+  /** Explicit mip levels billed in addition to the base level. */
+  readonly mipmaps?: readonly InspectorTextureMipmapDescription[];
 }
 
 /**
@@ -119,12 +150,17 @@ export interface InspectorBackendMemory {
   readonly bufferBytes: number;
   /** Sampled textures described, targets excluded. */
   readonly textures: number;
-  /** Total bytes of those textures **and** the targets below, including resolves. */
+  /** Total bytes of those textures and all target attachments below. */
   readonly textureBytes: number;
   /** Offscreen targets described. */
   readonly targets: number;
-  /** Colour-attachment bytes of those targets, included in {@link textureBytes}. */
+  /**
+   * Colour-attachment bytes of those targets (resolve included), included in
+   * {@link textureBytes}. Matches {@link RendererResourceAllocations.targetColorBytes}.
+   */
   readonly targetColorBytes: number;
+  /** Depth-attachment bytes of those targets, included in {@link textureBytes}. */
+  readonly targetDepthBytes: number;
   /** Buffer plus texture bytes — the number the panel's graph plots. */
   readonly totalBytes: number;
 }
@@ -138,6 +174,31 @@ function requireInteger(value: number, minimum: number, name: string): number {
     );
   }
   return value;
+}
+
+function safeAdd(accumulator: number, addend: number, label: string): number {
+  if (addend === 0) return accumulator;
+  const next = accumulator + addend;
+  if (!Number.isSafeInteger(next)) {
+    throw new RangeError(
+      `Inspector backend memory: ${label} exceeds Number.MAX_SAFE_INTEGER.`,
+    );
+  }
+  return next;
+}
+
+function safeProduct(factors: readonly number[], label: string): number {
+  let product = 1;
+  for (const factor of factors) {
+    if (factor === 0) return 0;
+    product *= factor;
+    if (!Number.isSafeInteger(product)) {
+      throw new RangeError(
+        `Inspector backend memory: ${label} exceeds Number.MAX_SAFE_INTEGER.`,
+      );
+    }
+  }
+  return product;
 }
 
 /**
@@ -157,6 +218,65 @@ export function countProgramVariants(keys: readonly string[]): number {
   return new Set(keys).size;
 }
 
+function textureBaseBytes(
+  texture: InspectorTextureDescription,
+  width: number,
+  height: number,
+  depth: number,
+  bytesPerTexel: number,
+): number {
+  if (texture.byteLength !== undefined) {
+    return requireInteger(texture.byteLength, 0, "texture byteLength");
+  }
+  return safeProduct([width, height, depth, bytesPerTexel], "texture storage");
+}
+
+function describedTextureBytes(texture: InspectorTextureDescription): number {
+  const width = requireInteger(texture.width, 0, "texture width");
+  const height = requireInteger(texture.height, 0, "texture height");
+  const depth = requireInteger(texture.depth ?? 1, 1, "texture depth");
+  const bytesPerTexel = requireInteger(
+    texture.bytesPerTexel ?? 4,
+    1,
+    "texture bytesPerTexel",
+  );
+  const samples = requireInteger(texture.samples ?? 1, 1, "texture samples");
+
+  let size = textureBaseBytes(texture, width, height, depth, bytesPerTexel);
+
+  const mipmaps = texture.mipmaps ?? [];
+  if (mipmaps.length > 0) {
+    for (let i = 0; i < mipmaps.length; i++) {
+      const mip = mipmaps[i];
+      const levelLabel = `texture mipmaps[${String(i)}]`;
+      if (mip.byteLength !== undefined) {
+        size = safeAdd(
+          size,
+          requireInteger(mip.byteLength, 0, `${levelLabel}.byteLength`),
+          "texture mip chain",
+        );
+      } else {
+        const mipWidth = requireInteger(mip.width, 1, `${levelLabel}.width`);
+        const mipHeight = requireInteger(mip.height, 1, `${levelLabel}.height`);
+        size = safeAdd(
+          size,
+          safeProduct([mipWidth, mipHeight, depth, bytesPerTexel], levelLabel),
+          "texture mip chain",
+        );
+      }
+    }
+  } else if (texture.generateMipmaps) {
+    size = Math.round((size * 4) / 3);
+    if (!Number.isSafeInteger(size)) {
+      throw new RangeError(
+        "Inspector backend memory: generated mip chain exceeds Number.MAX_SAFE_INTEGER.",
+      );
+    }
+  }
+
+  return safeProduct([size, samples], "texture storage with samples");
+}
+
 /**
  * Sums a description into the integers the inspector reports.
  *
@@ -167,7 +287,8 @@ export function countProgramVariants(keys: readonly string[]): number {
  *   textures: [{ width: 4, height: 4 }],
  * });
  * // { programs: 1, buffers: 1, bufferBytes: 36, textures: 1,
- * //   textureBytes: 64, targets: 0, targetColorBytes: 0, totalBytes: 100 }
+ * //   textureBytes: 64, targets: 0, targetColorBytes: 0,
+ * //   targetDepthBytes: 0, totalBytes: 100 }
  * ```
  *
  * Throws `RangeError` for a non-integer or negative size (§85): a description
@@ -185,28 +306,24 @@ export function summarizeBackendMemory(
 
   let bufferBytes = 0;
   for (const buffer of buffers) {
-    bufferBytes += requireInteger(buffer.byteLength, 0, "buffer byteLength");
+    bufferBytes = safeAdd(
+      bufferBytes,
+      requireInteger(buffer.byteLength, 0, "buffer byteLength"),
+      "buffer bytes",
+    );
   }
 
   let textureBytes = 0;
   for (const texture of textures) {
-    const width = requireInteger(texture.width, 0, "texture width");
-    const height = requireInteger(texture.height, 0, "texture height");
-    const depth = requireInteger(texture.depth ?? 1, 1, "texture depth");
-    const bytesPerTexel = requireInteger(
-      texture.bytesPerTexel ?? 4,
-      1,
-      "texture bytesPerTexel",
+    textureBytes = safeAdd(
+      textureBytes,
+      describedTextureBytes(texture),
+      "texture bytes",
     );
-    const samples = requireInteger(texture.samples ?? 1, 1, "texture samples");
-    const image = width * height * depth * bytesPerTexel;
-    // A multisampled sampled texture is storage, not a raster destination: the
-    // extra samples are what the backend keeps, and there is no resolve image
-    // unless a target asks for one. `samples` is therefore multiplied as-is.
-    textureBytes += image * samples;
   }
 
   let targetColorBytes = 0;
+  let targetDepthBytes = 0;
   for (const target of targets) {
     const width = requireInteger(target.width, 0, "target width");
     const height = requireInteger(target.height, 0, "target height");
@@ -221,14 +338,42 @@ export function summarizeBackendMemory(
       "target depthBytesPerTexel",
     );
     const samples = requireInteger(target.samples ?? 1, 1, "target samples");
-    const color = width * height * colorBytesPerTexel;
-    const depth = width * height * depthBytesPerTexel;
+    const color = safeProduct(
+      [width, height, colorBytesPerTexel],
+      "target colour attachment",
+    );
+    const depth = safeProduct(
+      [width, height, depthBytesPerTexel],
+      "target depth attachment",
+    );
     // The resolve image is one sample's worth of colour, allocated once
     // whatever the sample count — the rule `renderTargetByteLength` states.
-    targetColorBytes += (color + depth) * samples + (samples > 1 ? color : 0);
+    const colorBilled = safeAdd(
+      safeProduct([color, samples], "multisampled target colour"),
+      samples > 1 ? color : 0,
+      "target colour with resolve",
+    );
+    const depthBilled =
+      depthBytesPerTexel > 0
+        ? safeProduct([depth, samples], "multisampled target depth")
+        : 0;
+    targetColorBytes = safeAdd(
+      targetColorBytes,
+      colorBilled,
+      "target colour bytes",
+    );
+    targetDepthBytes = safeAdd(
+      targetDepthBytes,
+      depthBilled,
+      "target depth bytes",
+    );
   }
 
-  textureBytes += targetColorBytes;
+  textureBytes = safeAdd(
+    safeAdd(textureBytes, targetColorBytes, "texture and target colour bytes"),
+    targetDepthBytes,
+    "texture and target depth bytes",
+  );
   return {
     programs,
     buffers: buffers.length,
@@ -237,6 +382,7 @@ export function summarizeBackendMemory(
     textureBytes,
     targets: targets.length,
     targetColorBytes,
-    totalBytes: bufferBytes + textureBytes,
+    targetDepthBytes,
+    totalBytes: safeAdd(bufferBytes, textureBytes, "total bytes"),
   };
 }

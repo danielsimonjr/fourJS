@@ -170,6 +170,7 @@ export type {
   InspectorBufferDescription,
   InspectorRenderTargetDescription,
   InspectorTextureDescription,
+  InspectorTextureMipmapDescription,
 } from "./inspector-backend-memory.js";
 export {
   countProgramVariants,

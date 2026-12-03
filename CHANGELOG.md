@@ -23,6 +23,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
   and single-sampled target accounting differ by design and are stated in the
   guide. Driver residency, physical GPU totals and automatic pass breakdowns
   remain out of scope (#1414).
+- Review (#1460): split `targetColorBytes` from `targetDepthBytes` so the field
+  matches the renderer cache row; added texture `generateMipmaps`, `mipmaps` and
+  `byteLength` descriptors, documented the pinned r187 divergences, and guarded
+  byte products against `Number.MAX_SAFE_INTEGER`.
 
 ### 2026-12-03 — three/tsl PMREMGenerator (#1398d)
 
