@@ -64,9 +64,9 @@ row):
   Every earlier sub-packet contains `Part of #<issue>` as its own line and
   does not contain `Closes`, `Fixes`, or `Resolves` anywhere in the body.
   GitHub auto-closes an issue when it sees those words next to the number.
-  remainder-a and remainder-b each write `Part of #<remainder-issue>` until
+  remainder-a and remainder-b each write `Part of #1464` until
   the other is on `main`; the PR that lands second writes
-  `Closes #<remainder-issue>`. Do not write `Closes #1373`. #1428 writes
+  `Closes #1464`. Do not write `Closes #1373`. #1428 writes
   `Closes #1428`.
 - Target **under about 800 changed lines** per PR. If an issue is larger, land the
   splits listed below as **separate branches from `main`**. Do not stack one
@@ -276,12 +276,12 @@ merged. Do not stack.
 overlap. At most these four run together. Do not start a fifth 4a builder
 until one of these has merged.
 
-| Slot | Issue / packet | Size | Depends on | Exclusive / primary files                                                                                                                                                                                                                                                                              | Ledger                                                                                                                               | Closes vs Part of                                                                                      |
-| ---- | -------------- | ---- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
-| A    | remainder-a    | M    | none       | `packages/materials/src/shader-screen-bindings.ts`; `tests/browser/fixtures/shader-screen-bindings-page.mjs` (and expected/check/specs). Do not edit `screen-coordinate-page.ts` or `shader-clip-distances-page.mjs`.                                                                                  | **+5**: `frontFacing`, `screenCoordinate`, `screenSize`, `screenUV`, `viewport`. Not `renderOutput`.                                 | `Part of #<remainder-issue>` unless remainder-b is already on `main`, then `Closes #<remainder-issue>` |
-| B    | remainder-b    | M    | none       | `packages/materials/src/shader-code-wrappers.ts`; `tests/browser/fixtures/shader-code-wrappers-page.mjs` (and expected/check/specs); host test for `Fn`. Do not edit `shader-code-nodes.ts`, `shader-code-portion-page.mjs`, `shader-time-rtt.ts`, or `docs/rfcs/0012-shader-source-compatibility.md`. | **+2 credited** (`Fn`, `time`). `glsl`, `glslFn`, `wgsl`, `wgslFn` are **documented-unverifiable** (score unchanged for those four). | same last-merge `Closes` rule                                                                          |
-| C    | #1405          | S    | none       | `docs/rfcs/0012-shader-source-compatibility.md`; `packages/materials/tests/shader-source-rejection.test.ts`. Ledger **0**.                                                                                                                                                                             | **0** (names stay out of `parity-score.json`)                                                                                        | `Closes #1405`                                                                                         |
-| D    | #1457          | S    | none       | root `package.json` `lint` script and `tsconfig.base.json` paths.                                                                                                                                                                                                                                      | **0**                                                                                                                                | `Closes #1457`                                                                                         |
+| Slot | Issue / packet | Size | Depends on | Exclusive / primary files                                                                                                                                                                                                                                                                              | Ledger                                                                                                                               | Closes vs Part of                                                            |
+| ---- | -------------- | ---- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
+| A    | remainder-a    | M    | none       | `packages/materials/src/shader-screen-bindings.ts`; `tests/browser/fixtures/shader-screen-bindings-page.mjs` (and expected/check/specs). Do not edit `screen-coordinate-page.ts` or `shader-clip-distances-page.mjs`.                                                                                  | **+5**: `frontFacing`, `screenCoordinate`, `screenSize`, `screenUV`, `viewport`. Not `renderOutput`.                                 | `Part of #1464` unless remainder-b is already on `main`, then `Closes #1464` |
+| B    | remainder-b    | M    | none       | `packages/materials/src/shader-code-wrappers.ts`; `tests/browser/fixtures/shader-code-wrappers-page.mjs` (and expected/check/specs); host test for `Fn`. Do not edit `shader-code-nodes.ts`, `shader-code-portion-page.mjs`, `shader-time-rtt.ts`, or `docs/rfcs/0012-shader-source-compatibility.md`. | **+2 credited** (`Fn`, `time`). `glsl`, `glslFn`, `wgsl`, `wgslFn` are **documented-unverifiable** (score unchanged for those four). | same last-merge `Closes` rule                                                |
+| C    | #1405          | S    | none       | `docs/rfcs/0012-shader-source-compatibility.md`; `packages/materials/tests/shader-source-rejection.test.ts`. Ledger **0**.                                                                                                                                                                             | **0** (names stay out of `parity-score.json`)                                                                                        | `Closes #1405`                                                               |
+| D    | #1457          | S    | none       | root `package.json` `lint` script and `tsconfig.base.json` paths.                                                                                                                                                                                                                                      | **0**                                                                                                                                | `Closes #1457`                                                               |
 
 **Flight 4a rest (start from `main` when a first-four slot is free).** Do not
 wait for every first-four PR. Do not run two packets that both edit
@@ -1261,10 +1261,11 @@ Steps:
 - Half-float readback is decoded with `DataUtils.fromHalfFloat`.
 - Disposing the roughness texture before the metalness sample goes black. Keep both alive.
 
-### Remainder tracking issue (file this; do not use closed #1373)
+### Remainder tracking issue (#1464; do not use closed #1373)
 
-Builders need a real `Closes` target. **Do not file this from an agent run.**
-Maintainer: open one issue, then replace `#<remainder-issue>` in this plan.
+Builders need a real `Closes` target. Issue #1464 was filed from this template
+and is the `Closes` target for the packet that lands second; the placeholder
+below is resolved to #1464.
 
 **Title**
 
@@ -1299,7 +1300,7 @@ Plan: docs/plans/THREEJS-PARITY-PLAN.md remainder packets.
 ### Remainder — screen factories, `Fn`, `time` (two PRs from `main`)
 
 Closed #1377, #1379, #1394, and #1395 left factory names out of the score.
-Import is not credit. Use `#<remainder-issue>` after it is filed. Do not write
+Import is not credit. Use `#1464` after it is filed. Do not write
 `Closes #1373`. `renderOutput` is **#1428**.
 
 Template: merged PR #1420
