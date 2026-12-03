@@ -31,6 +31,17 @@ import {
  * factories but omit the lighting class bindings, so the constructor contracts
  * reach them through this structural view of the same runtime exports.
  */
+interface TslFactories {
+  readonly lights: (lights?: readonly unknown[]) => {
+    getLights(): readonly unknown[];
+    hasLights: boolean;
+    global?: boolean;
+  };
+  readonly lightingContext: (...args: unknown[]) => unknown;
+  readonly float: (value: number) => unknown;
+  readonly vec3: (x: number, y: number, z: number) => unknown;
+}
+
 interface TslLightingClasses {
   readonly AONode: new (aoNode: unknown) => { aoNode: unknown };
   readonly AnalyticLightNode: new (light?: unknown) => {
@@ -75,7 +86,8 @@ function PointLightNodeCtor(): { prototype: object } {
   return classes.PointLightNode;
 }
 
-const classes = TSL as unknown as TslLightingClasses;
+const tsl = TSL as unknown as TslLightingClasses & TslFactories;
+const classes = tsl;
 
 /** Two point lights with distinct positions, ranges and decay exponents. */
 function pointLights(): [PointLight, PointLight] {
@@ -389,7 +401,7 @@ describe("r187 lighting-node constructor contracts", () => {
 
   it("LightsNode carries an array through setLights, like the mirror's LightsNode", () => {
     const light = new T.PointLight();
-    const node = TSL.lights([light]);
+    const node = tsl.lights([light]);
     expect(node.getLights()).toEqual([light]);
     expect(node.hasLights).toBe(true);
     expect(node.global).toBe(true);
@@ -399,7 +411,7 @@ describe("r187 lighting-node constructor contracts", () => {
   });
 
   it("LightingContextNode defaults its later arguments, like the mirror's optional parameters", () => {
-    const node = new classes.LightingContextNode(TSL.lights([]));
+    const node = new classes.LightingContextNode(tsl.lights([]));
     expect(node.lightingModel).toBeNull();
     expect(node.materialLightings).toEqual([]);
     expect(node.backdropNode).toBeNull();
@@ -407,10 +419,10 @@ describe("r187 lighting-node constructor contracts", () => {
   });
 
   it("AONode and IrradianceNode store their node, and LightingNode contributes nothing", () => {
-    const aoNode = TSL.float(0.5);
+    const aoNode = tsl.float(0.5);
     const ao = new classes.AONode(aoNode);
     expect(ao.aoNode).toBe(aoNode);
-    const irradianceNode = TSL.vec3(0.1, 0.2, 0.3);
+    const irradianceNode = tsl.vec3(0.1, 0.2, 0.3);
     const irradiance = new classes.IrradianceNode(irradianceNode);
     expect(irradiance.node).toBe(irradianceNode);
     const base = new classes.LightingNode();
@@ -454,7 +466,7 @@ describe("r187 lighting-node constructor contracts", () => {
 describe("challenger: r187 lighting-node defaults and identity", () => {
   it("lights() takes an array and defaults it to an empty one, like r187's factory", () => {
     // r187: `export const lights = ( lights = [] ) => new LightsNode().setLights( lights )`.
-    const omitted = TSL.lights() as unknown as {
+    const omitted = tsl.lights() as unknown as {
       getLights(): readonly unknown[];
       hasLights: boolean;
     };
@@ -473,9 +485,9 @@ describe("challenger: r187 lighting-node defaults and identity", () => {
     // r187's `constructor( lightsNode, lightingModel = null,
     // materialLightings = [], backdropNode = null, backdropAlphaNode = null )`.
     for (const node of [
-      new classes.LightingContextNode(TSL.lights([])),
+      new classes.LightingContextNode(tsl.lights([])),
       new classes.LightingContextNode(
-        TSL.lights([]),
+        tsl.lights([]),
         undefined,
         undefined,
         undefined,
@@ -525,13 +537,11 @@ describe("challenger: r187 lighting-node defaults and identity", () => {
     // `LightsNode.setupLightsNode` does `sortLights( [ ...materialLightings,
     // ...builtinLights ] )` and `sortLights` sorts by `light.id`. Two nodes
     // created in ascending order and passed in reverse therefore apply in
-    // ascending order; the mirror's context applies its array as given. Pinning
-    // r187's order here is what keeps the divergence explicit instead of
-    // assuming the two agree.
+    // ascending order; the mirror now sorts the same way.
     const first = new classes.LightingNode();
     const second = new classes.LightingNode();
     const lightsNode = new (
-      TSL as unknown as { LightsNode: new () => object }
+      tsl as unknown as { LightsNode: new () => object }
     ).LightsNode();
     const applied = (
       lightsNode as unknown as {
@@ -569,13 +579,13 @@ describe("challenger: r187 lighting-node defaults and identity", () => {
       expect(typeof classes[name], name).toBe("function");
     // The factories really construct the class they are named for, so a fixture
     // that only calls a factory still compares the class.
-    const context = TSL.lightingContext(TSL.lights([])) as unknown;
+    const context = tsl.lightingContext(tsl.lights([])) as unknown;
     expect(context).toBeInstanceOf(
-      (TSL as unknown as { LightingContextNode: new () => object })
+      (tsl as unknown as { LightingContextNode: new () => object })
         .LightingContextNode,
     );
-    expect(TSL.lights([])).toBeInstanceOf(
-      (TSL as unknown as { LightsNode: new () => object }).LightsNode,
+    expect(tsl.lights([])).toBeInstanceOf(
+      (tsl as unknown as { LightsNode: new () => object }).LightsNode,
     );
     // PointLightNode → AnalyticLightNode → LightingNode, the chain that makes
     // `setupDirect` and the per-frame `update` reach a point light.
