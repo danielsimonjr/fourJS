@@ -179,6 +179,25 @@ it("refuses to derive a grid from a node that never got a count", () => {
   expect(() => node.workgroups()).toThrow(/1, 2 or 3 elements/);
 });
 
+it("prepends the numeric-count instanceIndex guard r187's ComputeNode emits", () => {
+  const node = new ShaderComputeNode("out[0u] = 1u;", [8, 1, 1]);
+  node.count = 9;
+  expect(node.usesNumericCountGuard()).toBe(true);
+  expect(node.countGuardBuiltinParameters()).toEqual([
+    "@builtin(global_invocation_id) globalId: vec3<u32>",
+    "@builtin(num_workgroups) numWorkgroups: vec3<u32>",
+  ]);
+  expect(node.flowStatements()).toContain("var instanceIndex : u32;");
+  expect(node.flowStatements()).toContain(
+    "instanceIndex = globalId.x + globalId.y * ( 8u * numWorkgroups.x )",
+  );
+  expect(node.flowStatements()).toContain("if (instanceIndex >= 9u) { return; }");
+  const array = new ShaderComputeNode("out[0u] = 1u;", [8, 1, 1]);
+  array.count = 8;
+  array.dispatchSize = [2, 1, 1];
+  expect(array.usesNumericCountGuard()).toBe(true);
+});
+
 it("emits the workgroup-size header the stored dimensions spell", () => {
   expect(new ShaderComputeNode("k;", [8, 1, 1]).workgroupSizeDirective()).toBe(
     "@compute @workgroup_size( 8, 1, 1 )",

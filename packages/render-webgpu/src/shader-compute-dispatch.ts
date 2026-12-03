@@ -25,9 +25,13 @@
  *   by `compute()`. {@link ShaderComputeNode.workgroups} derives the dispatch
  *   grid the r187 WebGPU backend derives from a numeric count
  *   (`ceil(count / product(workgroupSize))`, clamped at the device's
- *   `maxComputeWorkgroupsPerDimension`), and
+ *   `maxComputeWorkgroupsPerDimension`).
  *   {@link ShaderComputeNode.workgroupSizeDirective} emits the
- *   `@compute @workgroup_size(...)` header.
+ *   `@compute @workgroup_size(...)` header, and
+ *   {@link ShaderComputeNode.flowStatements} prepends the numeric-count guard
+ *   r187 inserts at the head of the kernel (`if (instanceIndex >= count)
+ *   return;` in `ComputeNode.js`), so padding lanes from the ceil rule do not
+ *   write.
  * - {@link ShaderSubgroupFunctionNode} — one subgroup (wave) intrinsic call.
  *   The 25 method constants are r187's `SUBGROUP_*`/`QUAD_*` names verbatim,
  *   the argument order is r187's `(method, aNode, bNode)`, and the WGSL
@@ -316,6 +320,47 @@ export class ShaderComputeNode {
    */
   workgroupSizeDirective(): string {
     return `@compute @workgroup_size( ${this.workgroupSize.join(", ")} )`;
+  }
+
+  /**
+   * Whether r187 would prepend the `instanceIndex >= count` early return
+   * (numeric `.count` set on the node).
+   */
+  usesNumericCountGuard(): boolean {
+    return typeof this.count === "number";
+  }
+
+  /** The workgroup dimensions r187's template fills out to three axes. */
+  private expandedWorkgroupSize(): readonly [number, number, number] {
+    const size = this.workgroupSize;
+    return [size[0], size[1] ?? 1, size[2] ?? 1];
+  }
+
+  /**
+   * The `globalId`/`numWorkgroups` parameters r187's compute template needs
+   * to declare before it assigns `instanceIndex`.
+   */
+  countGuardBuiltinParameters(): readonly string[] {
+    if (!this.usesNumericCountGuard()) return [];
+    const globalId = new ShaderComputeBuiltinNode("globalId", "uvec3");
+    const numWorkgroups = new ShaderComputeBuiltinNode("numWorkgroups", "uvec3");
+    return [globalId.parameter(), numWorkgroups.parameter()];
+  }
+
+  /**
+   * WGSL statements for the compute entry point. Numeric-count dispatches
+   * match r187's `_getWGSLComputeCode`: assign `instanceIndex` from
+   * `globalId` and `numWorkgroups`, then `if (instanceIndex >= count) return`.
+   */
+  flowStatements(): string {
+    if (!this.usesNumericCountGuard()) return this.computeNode;
+    const [sx, sy] = this.expandedWorkgroupSize();
+    const instance = [
+    "var instanceIndex : u32;",
+    `instanceIndex = globalId.x + globalId.y * ( ${String(sx)}u * numWorkgroups.x ) + globalId.z * ( ${String(sx)}u * numWorkgroups.x ) * ( ${String(sy)}u * numWorkgroups.y );`,
+    `if (instanceIndex >= ${String(this.count)}u) { return; }`,
+  ].join("\n  ");
+    return `${instance}\n  ${this.computeNode}`;
   }
 }
 

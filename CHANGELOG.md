@@ -8,6 +8,32 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-03 — Shadow-node constructor parity, closing #1380 (#1380b, part 2)
+
+- Added `@fourjs/render` `shaderShadowNode`, the native mirror of r187's
+  `shadow(light, shadow)` and `pointShadow(light, shadow)` constructors (light
+  first): the bound light's shadow-visibility node for a surface graph, with the
+  fragment's world position as the default lookup — mirroring r187's
+  `shadowPositionWorld` assignment in `ShadowBaseNode.setupShadowPosition` — and
+  an optional explicit position operand mirroring r187's
+  `receivedShadowPositionNode`.
+- The browser fixture evaluates the shadow nodes as the receiver's fragment
+  output on both engines against an independent CPU oracle: the planar rows hold
+  r187's per-fragment compare against the stored orthographic texel, the point
+  rows hold the `getPointShadowDepthFn` reference depth against the stored cube
+  texel's rasterized perspective depth (largest-absolute-component view Z, not
+  euclidean length), including an off-axis point light row, a displaced-lookup
+  row, and a moved on-axis point light. The engines' own tap-filter transition
+  band around an edge is an explicit non-goal. Point and planar shadow bias
+  semantics are a stated divergence: fourJS scales bias by `(far − near)` while
+  r187 adds raw bias in `getPointShadowDepthFn`; these rows keep `bias = 0`. Host
+  package checks pin the constructors' argument order, stored records and class
+  relationships through the named `three/tsl` imports. After merging
+  `origin/main` at **787 of 819** (`732ceefa`, #1449 / #1380b part 1), the
+  documented `three/tsl` behavioral lower bound is **793 of 819** (526 inventory
+  - 267 outside). Closes #1380.
+    [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1380b-shadow-nodes)
+
 ### 2026-12-03 — TSL compute dispatch classes (#1397b)
 
 - Added `@fourjs/render-webgpu` `ShaderComputeBuiltinNode`,
@@ -17,21 +43,20 @@ specification; until then, entries are grouped by date under **Unreleased**.
   rather than a node graph. The builtin emitter spells the `@builtin(...)`
   parameters and component accesses the r187 WGSL builder declares; the
   dispatch emitter stores `workgroupSize` verbatim (no padding — that belongs
-  to `computeKernel`), emits the `@compute @workgroup_size(...)` header and
-  derives the grid the r187 WebGPU backend derives from a numeric count; the
-  subgroup emitter carries r187's 25 method constants and the
+  to `computeKernel`), emits the `@compute @workgroup_size(...)` header,
+  derives the grid the r187 WebGPU backend derives from a numeric count, and
+  prepends the numeric-count instanceIndex guard so padding lanes do not write;
+  the subgroup emitter carries r187's 25 method constants and the
   `enable subgroups;` directive.
 - Credited `ComputeBuiltinNode`, `ComputeNode` and `SubgroupFunctionNode`
   from a three-way WebGPU comparison — fourJS emitter, r187 class, and an
   independent CPU oracle — over unsigned storage words: `localId` components
-  at two workgroup shapes, counted dispatches at counts 8 and 16 over a
-  (8, 1, 1) workgroup, and, on the subgroup-capable SwiftShader stack,
-  two-lane subgroup reductions with the dispatch validation scope recorded
-  empty. WebGL 2's rejection is asserted per class; r187's fallback emits
-  GLSL that does not compile for the builtin and dispatch rows and reports no
-  subgroups feature. After merging `origin/main` #1449 (the #1380b lighting
-  contexts, 787 of 819), the ledger is **790 of 819** (526 inventory + 264
-  outside).
+  at two workgroup shapes, multi-workgroup builtin rows, counted dispatches at
+  counts 8 and 16 over a (8, 1, 1) workgroup, count-bounded rows at 9 and 10,
+  and, on the subgroup-capable SwiftShader stack, two-lane subgroup reductions
+  with the dispatch validation scope recorded empty. WebGL 2's rejection is
+  asserted per class. After merging `origin/main` at **793 of 819**, the ledger
+  is **796 of 819** (526 inventory + 270 outside). Closes #1397.
 
 ### 2026-12-03 — Host-only renderer utilities (#1398c)
 

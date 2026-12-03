@@ -1,6 +1,6 @@
 # Three.js r187 public TSL inventory
 
-The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **790 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
+The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **796 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
 
 | Existing inventory                                             | All names | Names on `three/tsl` |
 | -------------------------------------------------------------- | --------: | -------------------: |
@@ -521,22 +521,23 @@ recorded rejection, not a pixel comparison.
 
 The three remaining `nodes/gpgpu` class exports below complete the family of
 six: the 46 function exports keep their inventory credit in
-`R187-TSL-COMPUTE.md` and are not recounted. They do not overlap the 261
-outside names credited on `main` through #1449, so outside-inventory credit
-is **264** and the documented lower bound is **790 of 819** (526 inventory +
-264 outside).
+`R187-TSL-COMPUTE.md` and are not recounted. They do not overlap the outside
+names credited on `main` through #1380b shadow nodes, so outside-inventory
+credit rises by three to **270** and the documented lower bound is **796 of
+819** (526 inventory + 270 outside).
 
 fourJS's compute tier takes trusted WGSL and a storage-buffer binding list, so
 the native counterpart of these three classes is a dispatch emitter in
 `shader-compute-dispatch.ts`: `ShaderComputeBuiltinNode` (the builtin parameter
 declaration with the WGSL attribute spellings and the component accesses the
 r187 WGSL builder declares for each builtin), `ShaderComputeNode` (the
-verbatim `workgroupSize` storage, the workgroup-size entry-point header, and
-the dispatch grid the r187 WebGPU backend derives from a numeric count), and
-`ShaderSubgroupFunctionNode` (the subgroup call and the subgroups directive
-its module must carry). Each fourJS kernel is composed out of the emitted text
-itself and dispatched, so a wrong spelling is a module that fails to compile
-and a readback of zeros.
+verbatim `workgroupSize` storage, the workgroup-size entry-point header, the
+dispatch grid the r187 WebGPU backend derives from a numeric count, and the
+numeric-count early return at the head of the kernel so padding lanes from the
+ceil rule do not write), and `ShaderSubgroupFunctionNode` (the subgroup call and
+the subgroups directive its module must carry). Each fourJS kernel is composed
+out of the emitted text itself and dispatched, so a wrong spelling is a module
+that fails to compile and a readback of zeros.
 
 `ComputeBuiltinNode` is credited through its `localId` builtin at two
 workgroup shapes: (2, 2, 2) over eight lanes, where the three components of
@@ -545,20 +546,23 @@ scalar linearized series — and (2, 2, 1) over four lanes, where the third
 component stays zero. Both engines write all three components per lane into
 unsigned storage words and agree with the CPU oracle per word; a kernel that
 read the linearized invocation index instead would fail the first shape at
-lanes 2 through 7. `ComputeNode` is credited at count 8 and count 16 over a
-workgroup size of (8, 1, 1): both instances store the size verbatim, the
-native grid is the documented ceil(count / lanes) rule computed independently
-in the check, and the count-16 row dispatches two workgroups whose words are
-twice the local component plus one, so unwritten lanes (zero) cannot pass. The
-`SubgroupFunctionNode` host half constructs the class directly on both sides
-and asserts the method string and operand identity; the GPU half runs when
-both devices report the subgroups feature, which the SwiftShader stack does:
-two lanes holding 3 and 4 reduce to 7, and 5 and 9 to 14, with the dispatch
-validation error scope recorded as empty. The rows dispatch through an
-explicit dispatch size because a numeric count inserts a bounds-check early
-return and WGSL refuses a subgroup reduction under possibly non-uniform
-control flow — recorded here because it is the reason the r187 row cannot use
-the counted form.
+lanes 2 through 7. Additional multi-workgroup rows for `numWorkgroups`,
+`workgroupId`, `globalId` and `localId` distinguish the four vec3 builtins on
+one grid. `ComputeNode` is credited at count 8 and count 16 over a workgroup
+size of (8, 1, 1): both instances store the size verbatim, the native grid is
+the documented ceil(count / lanes) rule computed independently in the check, and
+the count-16 row dispatches two workgroups whose words are twice the local
+component plus one, so unwritten lanes (zero) cannot pass. Rows at counts 9 and
+10 over workgroups that do not divide the count assert the instanceIndex guard
+and leave padding storage at zero. The `SubgroupFunctionNode` host half
+constructs the class directly on both sides and asserts the method string and
+operand identity; the GPU half runs when both devices report the subgroups
+feature, which the SwiftShader stack does: two lanes holding 3 and 4 reduce to
+7, and 5 and 9 to 14, with the dispatch validation error scope recorded as
+empty. The rows dispatch through an explicit dispatch size because a numeric
+count inserts a bounds-check early return and WGSL refuses a subgroup reduction
+under possibly non-uniform control flow — recorded here because it is the reason
+the r187 row cannot use the counted form.
 
 WebGL 2 has no compute stage in fourJS (capability false, member absent, the
 absent-member error asserted). r187's WebGL fallback dispatches compute
@@ -572,6 +576,50 @@ is not reported on that fallback, so no subgroup word runs there.
 | Group                           | Newly counted bindings                                      | Evidence                                                                                                                                                                                                                                                  |
 | ------------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | #1397b TSL compute dispatch (3) | `ComputeBuiltinNode`, `ComputeNode`, `SubgroupFunctionNode` | [Compute-dispatch fixture](../tests/browser/fixtures/shader-compute-dispatch-page.mjs) · [CPU oracle](../tests/browser/fixtures/shader-compute-dispatch-expected.mjs) · [Package checks](../packages/render-webgpu/tests/shader-compute-dispatch.test.ts) |
+
+## Named comparisons through #1380b shadow nodes
+
+The six `nodes/lighting` shadow-node names below were uncredited. They do not
+overlap the outside names already credited through #1380b lighting contexts,
+so they raise outside-inventory credit from **261** to **267** and the
+documented lower bound to **793 of 819** (526 inventory + 267 outside); #1397b
+raises it to **796 of 819** (526 + 270). Each
+row evaluates a shadow
+node as the receiver's fragment output on both engines: the r187 side builds the
+receiver's `MeshBasicNodeMaterial` `fragmentNode` from the named `shadow` and
+`pointShadow` factories — the light is the first argument and the shadow record
+the second, with the light's own record by default — while r187's own shadow pass
+rasterizes the casters into the map, and the fourJS side is the
+`shaderShadowNode` mirror — the bound light's shadow-visibility node with the
+fragment world position as the default lookup, mirroring r187's
+`shadowPositionWorld` assignment in `ShadowBaseNode.setupShadowPosition`. Every
+row is a one-row binary mask on WebGL2 and WebGPU held to an independent CPU
+oracle: the planar rows evaluate r187's per-fragment compare against the stored
+texel, and the point rows evaluate r187's `getPointShadowDepthFn` reference
+depth against the stored cube texel's rasterized perspective depth (the hit
+view Z from the texel-center ray's largest absolute component, not euclidean
+length). An off-axis point light row catches an oracle that multiplies those
+together. These rows set shadow bias to zero; they do not credit bias-dependent
+behavior. fourJS atlas shaders scale punctual and directional bias by the clip range
+(`shadowReceiverDepth` in `gl-shadow-atlas.ts`) while r187's
+`getPointShadowDepthFn` adds the shadow record's bias as a raw depth addend —
+a behavioral gap that needs a tracking issue before non-zero bias can be
+compared. The fourJS engine's punctual and directional visibility applies its
+own tile tap filter, whose transition band around a shadow edge is
+partial-valued and slightly displaced, so the fourJS equality asserts skip
+samples within `EDGE_MARGIN` of a CPU mask edge and the band itself is an
+explicit non-goal. The host package checks construct `shadow` and `pointShadow`
+with both arguments through the named imports and pin the light-first argument
+order, the stored shadow record, the `ShadowNode` / `ShadowBaseNode` /
+`PointShadowNode` class relationships and the exported `shadowPositionWorld`
+property node. r187's `shadow` factory with a custom record renders its map
+with the custom record's camera while its lookup matrix still reads the light's
+own shadow record, so a same-geometry custom record cannot move a planar mask;
+the constructor's argument storage is host-asserted instead of pixel-claimed.
+
+| Group                               | Newly counted bindings                                                                            | Evidence                                                                                                                                                                                                                  |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| #1380b shadow-node constructors (6) | `PointShadowNode`, `ShadowBaseNode`, `ShadowNode`, `pointShadow`, `shadow`, `shadowPositionWorld` | [Shadow-node fixture](../tests/browser/fixtures/shader-shadow-nodes-page.mjs) · [CPU oracle](../tests/browser/fixtures/shader-shadow-nodes-expected.mjs) · [Package checks](../packages/render/tests/shadow-node.test.ts) |
 
 ## Reproduce
 

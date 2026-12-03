@@ -54,6 +54,20 @@ import {
 const OUT_HEADER = `@group(0) @binding(0) var<storage, read_write> out: array<u32>;`;
 const WORDS_HEADER = `@group(0) @binding(0) var<storage, read_write> words: array<u32>;`;
 
+/** Entry-point parameters for a native compute kernel, including count-guard builtins. */
+function computeMainParameters(compute, ...parameters) {
+  const merged = [...parameters];
+  for (const parameter of compute.countGuardBuiltinParameters()) {
+    if (!merged.includes(parameter)) merged.push(parameter);
+  }
+  return merged;
+}
+
+/** The native kernel body, including r187's numeric-count early return when set. */
+function computeMainBody(compute) {
+  return compute.flowStatements();
+}
+
 /** The lane a workgroup-shaped builtin row writes at: the linearized local id. */
 function laneExpression(builtin, shape) {
   const [sx, sy = 1] = shape;
@@ -83,8 +97,8 @@ function builtinShader(shape, count) {
   compute.count = count;
   return {
     shader: `${OUT_HEADER}
-${compute.workgroupSizeDirective()} fn computeMain(${builtin.parameter()}) {
-  ${compute.computeNode}
+${compute.workgroupSizeDirective()} fn computeMain(${computeMainParameters(compute, builtin.parameter()).join(", ")}) {
+  ${computeMainBody(compute)}
 }`,
     workgroups: compute.workgroups(),
     builtin,
@@ -101,14 +115,14 @@ function computeNodeShader(count, scale, offset) {
       ? localId.component("x")
       : `${localId.component("x")} * ${String(scale)}u + ${String(offset)}u`;
   const compute = new ShaderComputeNode(
-    `out[${globalId.component("x")}] = ${expression};`,
+    `out[instanceIndex] = ${expression};`,
     [8, 1, 1],
   );
   compute.count = count;
   return {
     shader: `${OUT_HEADER}
-${compute.workgroupSizeDirective()} fn computeMain(${globalId.parameter()}, ${localId.parameter()}) {
-  ${compute.computeNode}
+${compute.workgroupSizeDirective()} fn computeMain(${computeMainParameters(compute, globalId.parameter(), localId.parameter()).join(", ")}) {
+  ${computeMainBody(compute)}
 }`,
     workgroups: compute.workgroups(),
     compute,
@@ -174,8 +188,8 @@ function builtinGridShader(builtinName, shape, grid) {
       : [index.parameter(), builtin.parameter()];
   return {
     shader: `${OUT_HEADER}
-${compute.workgroupSizeDirective()} fn computeMain(${params.join(", ")}) {
-  ${compute.computeNode}
+${compute.workgroupSizeDirective()} fn computeMain(${computeMainParameters(compute, ...params).join(", ")}) {
+  ${computeMainBody(compute)}
 }`,
     workgroups: compute.workgroups(),
     builtin,
@@ -393,13 +407,13 @@ window.shaderComputeDispatchProbe = async () => {
       const buffer = native.createComputeBuffer({ size: expected.length * 4 });
       const gid = new ShaderComputeBuiltinNode("globalId", "uvec3");
       const compute = new ShaderComputeNode(
-        `out[${gid.component("x")}] = ${gid.component("x")} * ${String(scale)}u + ${String(offset)}u;`,
+        `out[instanceIndex] = instanceIndex * ${String(scale)}u + ${String(offset)}u;`,
         [workgroupX, 1, 1],
       );
       compute.count = count;
       const shader = `${OUT_HEADER}
-${compute.workgroupSizeDirective()} fn computeMain(${gid.parameter()}) {
-  ${compute.computeNode}
+${compute.workgroupSizeDirective()} fn computeMain(${computeMainParameters(compute, gid.parameter()).join(", ")}) {
+  ${computeMainBody(compute)}
 }`;
       native.compute({
         shader,

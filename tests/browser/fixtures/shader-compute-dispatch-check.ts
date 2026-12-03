@@ -189,9 +189,11 @@ export function registerShaderComputeDispatchTest(): void {
         `${label} varies`,
       ).toBe(true);
       expect(row.shader, `${label} emission`).toContain(row.directive);
-      expect(row.shader, `${label} body`).toContain(
-        `out[globalId.x] = localId.x${row.scale === 1 ? "" : ` * ${row.scale}u + ${row.offset}u`};`,
+      expect(row.shader, `${label} guard`).toContain(
+        "if (instanceIndex >= " + String(row.count) + "u) { return; }",
       );
+      const write = `out[instanceIndex] = localId.x${row.scale === 1 ? "" : ` * ${row.scale}u + ${row.offset}u`};`;
+      expect(row.shader, `${label} body`).toContain(write);
     }
     expect(rows[0].expected, "count rows differ").not.toEqual(rows[1].expected);
   });
@@ -300,10 +302,6 @@ export function registerShaderComputeDispatchTest(): void {
     // `ceil(count / lanes) * lanes` lanes and all but `count` of them must be
     // discarded.
     //
-    // DEFECT (#1397b, found by the challenger): `ShaderComputeNode` derives the
-    // grid but emits no bounds check, so `workgroups()` alone writes every lane
-    // the grid covers. See the report on PR #1455 — the assertion below is
-    // expected to stay red until the implementation carries the count guard.
     const rows = report.computeNodes.filter(
       (row) => row.row === "count-bounded",
     );

@@ -4,8 +4,8 @@
   "threeRevision": "0.187.0",
   "totalPublicBindings": 819,
   "inventoryCredit": 526,
-  "outsideBehavioralCredit": 264,
-  "creditedLowerBound": 790,
+  "outsideBehavioralCredit": 270,
+  "creditedLowerBound": 796,
   "ledgerSources": [
     "docs/R187-PARITY-STATUS.md",
     "docs/R187-TSL-ENTRYPOINT.md"
@@ -2127,8 +2127,16 @@
       "evidence": "packages/render/tests/lighting-nodes.test.ts",
       "source": "outside"
     },
+    "pointShadow": {
+      "evidence": "tests/browser/fixtures/shader-shadow-nodes-page.mjs",
+      "source": "outside"
+    },
     "PointShadowFilter": {
       "evidence": "tests/browser/fixtures/shader-shadow-pcf-page.mjs",
+      "source": "outside"
+    },
+    "PointShadowNode": {
+      "evidence": "tests/browser/fixtures/shader-shadow-nodes-expected.mjs",
       "source": "outside"
     },
     "pointUV": {
@@ -2434,6 +2442,22 @@
     "shaderStages": {
       "evidence": "docs/R187-TSL-CORE.md",
       "source": "inventory"
+    },
+    "shadow": {
+      "evidence": "tests/browser/fixtures/shader-shadow-nodes-page.mjs",
+      "source": "outside"
+    },
+    "ShadowBaseNode": {
+      "evidence": "tests/browser/fixtures/shader-shadow-nodes-page.mjs",
+      "source": "outside"
+    },
+    "ShadowNode": {
+      "evidence": "tests/browser/fixtures/shader-shadow-nodes-page.mjs",
+      "source": "outside"
+    },
+    "shadowPositionWorld": {
+      "evidence": "tests/browser/fixtures/shader-shadow-nodes-page.mjs",
+      "source": "outside"
     },
     "shapeCircle": {
       "evidence": "docs/R187-TSL-ENTRYPOINT.md",
