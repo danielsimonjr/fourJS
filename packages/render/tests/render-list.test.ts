@@ -9,6 +9,7 @@ import {
 import {
   LitMaterial,
   NodeMaterialBuilder,
+  SpriteMaterial,
   StandardMaterial,
   UnlitMaterial,
   type Material,
@@ -36,6 +37,8 @@ import {
   Mesh,
   PARTICLE_INSTANCE_FLOATS,
   Renderable,
+  Sprite,
+  Texture,
   buildInterpolatedRenderList,
   buildRenderList,
   groupRenderListByPipeline,
@@ -1654,6 +1657,133 @@ describe("§69 shadow-mask snapshot — challenger", () => {
       expect(item.shadowCutout ?? null).toBeNull();
       expect(item.castShadow).toBe(false);
     }
+  });
+
+  it("re-snapshots the pair when a material toggles its test between builds", () => {
+    // The snapshot is regenerated with the list, so a material that gains a
+    // cutoff — or loses one — between frames must not keep the previous
+    // frame's pair. A cached snapshot (keyed on the material identity rather
+    // than rebuilt) passes every single-frame test and fails here.
+    const scene = new Scene();
+    const material = new StandardMaterial({ baseColor: [1, 1, 1, 0.3] });
+    scene.add(new Renderable(boxGeometry(), material));
+
+    expect(buildRenderList(scene, []).map((item) => item.shadowCutout)).toEqual(
+      [null],
+    );
+
+    material.alphaCutoff = 0.5;
+    expect(buildRenderList(scene, []).map((item) => item.shadowCutout)).toEqual(
+      [{ factor: 0.3, cutoff: 0.5 }],
+    );
+
+    // `alphaToCoverage` then replaces the explicit cutoff with the 0.5
+    // approximation, and the pair's `factor` follows `opacity` live.
+    material.opacity = 0.5;
+    material.alphaToCoverage = true;
+    expect(buildRenderList(scene, []).map((item) => item.shadowCutout)).toEqual(
+      [{ factor: 0.15, cutoff: 0.5 }],
+    );
+
+    // Losing both returns to "writes depth unconditionally".
+    material.alphaToCoverage = false;
+    material.alphaCutoff = null;
+    expect(buildRenderList(scene, []).map((item) => item.shadowCutout)).toEqual(
+      [null],
+    );
+  });
+
+  it("re-snapshots a pooled slot when a caster replaces another caster", () => {
+    // Same slot, different caster: a stale pair from the first caster would
+    // cut the second one's shadow with the wrong test.
+    const scene = new Scene();
+    const first = new StandardMaterial({ alphaCutoff: 0.2 });
+    scene.add(new Renderable(boxGeometry(), first));
+    const out = buildRenderList(scene, []);
+    expect(out[0].shadowCutout).toEqual({ factor: 1, cutoff: 0.2 });
+
+    scene.remove(scene.children[0]);
+    scene.add(
+      new Renderable(
+        boxGeometry(),
+        new StandardMaterial({ baseColor: [1, 1, 1, 0.5], alphaCutoff: 0.9 }),
+      ),
+    );
+    const [reused] = buildRenderList(scene, out);
+    expect(reused.shadowCutout).toEqual({ factor: 0.5, cutoff: 0.9 });
+  });
+
+  it("gives a sprite caster no pair even when its material carries a cutoff", () => {
+    // `SpriteMaterial` has an `alphaCutoff` of its own, and a sprite is skipped
+    // by the caster pass entirely (a §55 quad would cast its rectangle). A
+    // snapshot that read the material's cutoff without checking the family
+    // would claim a sprite caster is masked when nothing consumes the pair —
+    // and the claim would then travel to any backend that trusts the field.
+    const scene = new Scene();
+    const texture = new Texture({
+      width: 1,
+      height: 1,
+      data: new Uint8Array([255, 255, 255, 255]),
+    });
+    const spriteMaterial = new SpriteMaterial({ texture, alphaCutoff: 0.5 });
+    scene.add(new Sprite(spriteMaterial));
+
+    const [item] = buildRenderList(scene, []);
+    expect(item.kind).toBe("sprite");
+    expect(item.shadowCutout ?? null).toBeNull();
+  });
+
+  it("gives a skinned caster no pair, since the skinned depth program has no mask", () => {
+    // `SkinnedShadowProgram` writes its full deformed silhouette (the staged
+    // residue `gl-skinning.ts` documents), so a pair on a skinned item would
+    // be a claim that pass cannot honour. The unlit family *is* the one with a
+    // skinned variant, so this is the case where the draw really happens.
+    const scene = new Scene();
+    const geometry = boxGeometry();
+    const vertexCount = geometry.positions.length / 3;
+    geometry.joints = new Float32Array(vertexCount * 4);
+    const weights = new Float32Array(vertexCount * 4);
+    for (let i = 0; i < vertexCount; i += 1) weights[i * 4] = 1;
+    geometry.weights = weights;
+
+    // A `StandardMaterial` skinned mesh is skipped rather than drawn in bind
+    // pose (no skinned standard pipeline at this tier); the reachable case is
+    // the unlit family, which cannot carry a cutoff — so pin the family rule
+    // directly and then the skinned item's field.
+    const material = new UnlitMaterial();
+    const mesh = new Mesh(geometry, material);
+    const bone = new Bone();
+    mesh.skeleton = new Skeleton([bone]);
+    scene.add(mesh, bone);
+
+    const [item] = buildRenderList(scene, []);
+    expect(item.kind).toBe("skinned-unlit");
+    expect(item.shadowCutout ?? null).toBeNull();
+  });
+
+  it("snapshots a pair for a standard caster it then skips as skinned", () => {
+    // A `StandardMaterial` skinned mesh has no skinned pipeline at this tier,
+    // so the draw is skipped rather than issued in bind pose. The builder
+    // snapshots the pair before that decision, which is consistent: the skip
+    // happens one stage later and no caster ever reads the pair. Pin the
+    // ordering so a future change that starts drawing the skinned standard
+    // caster cannot silently inherit a mask the sibling program ignores.
+    const scene = new Scene();
+    const geometry = boxGeometry();
+    const vertexCount = geometry.positions.length / 3;
+    geometry.joints = new Float32Array(vertexCount * 4);
+    const weights = new Float32Array(vertexCount * 4);
+    for (let i = 0; i < vertexCount; i += 1) weights[i * 4] = 1;
+    geometry.weights = weights;
+
+    const mesh = new Mesh(geometry, new StandardMaterial({ alphaCutoff: 0.5 }));
+    const bone = new Bone();
+    mesh.skeleton = new Skeleton([bone]);
+    scene.add(mesh, bone);
+
+    const items = buildRenderList(scene, []);
+    expect(items.map((item) => item.kind)).toEqual(["standard"]);
+    expect(items[0].shadowCutout).toEqual({ factor: 1, cutoff: 0.5 });
   });
 
   it("keeps a particle item's slot free of the caster pair it replaced", () => {
