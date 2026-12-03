@@ -590,7 +590,11 @@ export type {
   VideoTextureSource,
 } from "./host-texture.js";
 export { copyCameraProjection } from "@fourjs/scene";
-export { CubeCamera, type CubeCameraOptions } from "./cube-camera.js";
+export {
+  CubeCamera,
+  GL_CUBE_FACE_AIMS,
+  type CubeCameraOptions,
+} from "./cube-camera.js";
 export {
   bakeLightProbeGrid,
   type LightProbeBakeOptions,

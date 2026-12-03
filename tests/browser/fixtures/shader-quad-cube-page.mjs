@@ -222,14 +222,20 @@ async function cubeRows(native, ref, gpu) {
         0,
         face,
       );
-      const faceTexels = [];
+      const decoded = [];
       for (let i = 0; i < CUBE_SIZE * CUBE_SIZE; i++)
-        faceTexels.push([
+        decoded.push([
           T.DataUtils.fromHalfFloat(bytes[i * 4]),
           T.DataUtils.fromHalfFloat(bytes[i * 4 + 1]),
           T.DataUtils.fromHalfFloat(bytes[i * 4 + 2]),
           T.DataUtils.fromHalfFloat(bytes[i * 4 + 3]),
         ]);
+      const faceTexels = [];
+      for (let py = 0; py < CUBE_SIZE; py++)
+        for (let px = 0; px < CUBE_SIZE; px++)
+          faceTexels.push(
+            decoded[(gpu ? CUBE_SIZE - 1 - py : py) * CUBE_SIZE + px],
+          );
       refFaces.push(faceTexels);
     }
     return { gpu, nativeFaces, refFaces };

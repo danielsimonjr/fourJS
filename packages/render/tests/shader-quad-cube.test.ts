@@ -3,6 +3,7 @@ import { Scene } from "@fourjs/scene";
 import { describe, expect, it, vi } from "vitest";
 import {
   CubeRenderTarget,
+  GL_CUBE_FACE_AIMS,
   NullRenderer,
   QuadMesh,
   type Renderer,
@@ -21,16 +22,6 @@ import {
 /** r187 `QuadGeometry(flipY = false)`'s attribute arrays, verbatim. */
 const QUAD_POSITIONS = [-1, 3, 0, -1, -1, 0, 3, -1, 0];
 const QUAD_UVS = [0, -1, 0, 1, 2, 1];
-
-/** r187 `CubeCamera.updateCoordinateSystem`'s WebGL-branch face directions. */
-const GL_FACE_AIMS: readonly (readonly number[])[] = [
-  [1, 0, 0],
-  [-1, 0, 0],
-  [0, 1, 0],
-  [0, -1, 0],
-  [0, 0, 1],
-  [0, 0, -1],
-];
 
 function stubRenderer(
   backend: "webgl2" | "webgpu",
@@ -183,15 +174,15 @@ describe("CubeRenderTarget", () => {
       for (const [face, view] of views.entries()) {
         const direction = cameraDirection(view.camera);
         expect(direction[0], `${backend} face ${face}`).toBeCloseTo(
-          GL_FACE_AIMS[face][0],
+          GL_CUBE_FACE_AIMS[face][0],
           5,
         );
         expect(direction[1], `${backend} face ${face}`).toBeCloseTo(
-          GL_FACE_AIMS[face][1],
+          GL_CUBE_FACE_AIMS[face][1],
           5,
         );
         expect(direction[2], `${backend} face ${face}`).toBeCloseTo(
-          GL_FACE_AIMS[face][2],
+          GL_CUBE_FACE_AIMS[face][2],
           5,
         );
       }
@@ -241,9 +232,9 @@ describe("CubeRenderTarget", () => {
       expect(view.width).toBe(size);
       expect(view.height).toBe(size);
       const direction = cameraDirection(view.camera);
-      expect(direction[0]).toBeCloseTo(GL_FACE_AIMS[face][0], 5);
-      expect(direction[1]).toBeCloseTo(GL_FACE_AIMS[face][1], 5);
-      expect(direction[2]).toBeCloseTo(GL_FACE_AIMS[face][2], 5);
+      expect(direction[0]).toBeCloseTo(GL_CUBE_FACE_AIMS[face][0], 5);
+      expect(direction[1]).toBeCloseTo(GL_CUBE_FACE_AIMS[face][1], 5);
+      expect(direction[2]).toBeCloseTo(GL_CUBE_FACE_AIMS[face][2], 5);
     }
     expect(texture.version).toBe(version + 1);
     expect(texture.dimension).toBe("cube");
@@ -279,42 +270,23 @@ describe("CubeRenderTarget", () => {
   });
 
   /**
-   * `CubeRenderTargetOptions.format` is typed `RenderTargetFormat`, which
-   * includes `"rgba32float"`, and `RenderTarget` accepts it. The readback-size
-   * check must therefore account for a four-byte-per-channel target: this test
-   * hands `capture` exactly the float32 atlas that target produces and expects
-   * it to be accepted and published, not rejected as incomplete.
+   * `RenderTarget` accepts `rgba32float`, but {@link Texture} cube maps do not,
+   * so the constructor rejects the format up front with the same constraint
+   * texture validation would raise later.
    */
-  it("accepts an rgba32float atlas of the requested format", async () => {
-    const size = 2;
-    const cube = new CubeRenderTarget(size, { format: "rgba32float" });
-    const { renderer } = stubRenderer("webgpu", (target) => {
-      expect(target.format).toBe("rgba32float");
-      return Promise.resolve(
-        new Float32Array(3 * size * 2 * size * 4).fill(0.25).buffer,
-      );
-    });
-    const readback = await cube.capture(renderer, new Scene());
-    expect(readback).toBeInstanceOf(Float32Array);
-    expect(readback).toHaveLength(6 * size * size * 4);
-    cube.dispose();
+  it("rejects rgba32float because cube textures do not support it", () => {
+    expect(() => new CubeRenderTarget(2, { format: "rgba32float" })).toThrow(
+      RangeError,
+    );
   });
 
-  /**
-   * The published texture must carry the format the target was asked for. An
-   * `rgba32float` cube published as `rgba16float` is half-float data with a
-   * half-float label but float32 texels uploaded by the backend, which samples
-   * as garbage rather than as a format the caller did not request.
-   */
+  /** The published texture must carry the format the target was asked for. */
   it("publishes the format it was constructed with", () => {
-    for (const format of ["rgba8", "rgba16float", "rgba32float"] as const) {
+    for (const [format, expected] of [
+      ["rgba8", "rgba8unorm"],
+      ["rgba16float", "rgba16float"],
+    ] as const) {
       const cube = new CubeRenderTarget(2, { format });
-      const expected =
-        format === "rgba8"
-          ? "rgba8unorm"
-          : format === "rgba16float"
-            ? "rgba16float"
-            : "rgba32float";
       expect(cube.texture.format, `texture format for ${format}`).toBe(
         expected,
       );

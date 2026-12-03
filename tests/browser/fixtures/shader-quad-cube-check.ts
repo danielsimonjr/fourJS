@@ -194,12 +194,12 @@ export function registerShaderQuadCubeTest(): void {
       expect(native, `fourJS face ${face} texel`).toHaveLength(4);
       const expected = expectedCubeFaceColor(face);
       // r187's WebGPU cube layout stores the two X hemispheres under swapped
-      // face indices (its CubeCamera's WebGPU coordinate-system branch); its
-      // WebGL layout is the GL order fourJS captures on both backends.
+      // face indices; within-face, WebGL needs flipU+flipV (rot180) relative to
+      // fourJS's GL-aim capture, and WebGPU needs the same rot180 on the mapped face.
       const refFace = gpu && face < 2 ? 1 - face : face;
-      const refTy = gpu ? CUBE_SIZE - 1 - CUBE_TEXEL[1] : CUBE_TEXEL[1];
-      const reference =
-        cube.refFaces[refFace][refTy * CUBE_SIZE + CUBE_TEXEL[0]];
+      const refPx = CUBE_SIZE - 1 - CUBE_TEXEL[0];
+      const refPy = CUBE_SIZE - 1 - CUBE_TEXEL[1];
+      const reference = cube.refFaces[refFace][refPy * CUBE_SIZE + refPx];
       expect(reference, `r187 face ${refFace} texel`).toBeTruthy();
       for (const [channel, value] of expected.entries()) {
         const bound = halfFloatUnit(value) * 3;

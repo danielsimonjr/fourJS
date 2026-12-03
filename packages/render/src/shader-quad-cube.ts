@@ -12,8 +12,15 @@ import {
 import { Renderable } from "./renderable.js";
 import type { Renderer } from "./renderer.js";
 import { encodeFloat16 } from "./float16.js";
+import { GL_CUBE_FACE_AIMS } from "./cube-camera.js";
 import { RenderTarget, type RenderTargetFormat } from "./render-target.js";
+import type { TextureFormat } from "./texture.js";
 import { Texture } from "./texture.js";
+
+function cubeTextureFormat(format: RenderTargetFormat): TextureFormat {
+  if (format === "rgba16float") return "rgba16float";
+  return "rgba8unorm";
+}
 
 /**
  * The two r187 `three/tsl` renderer-common primitives fourJS mirrors natively:
@@ -116,34 +123,6 @@ export class QuadMesh {
   }
 }
 
-/**
- * Per-face camera aims — direction then up — in the GL cube layout fourJS
- * reads everywhere (its WebGPU cube backgrounds sample a native
- * `texture_cube`, which follows the GL face order): face 0 is the +X
- * hemisphere with up +Y, and the poles follow GL's face orientation. These are
- * r187 `CubeCamera.updateCoordinateSystem`'s WebGL-branch aims.
- *
- * r187's WebGPU branch aims face 0 at **−X** with up −Y and swaps the two X
- * faces, so a cube captured through r187 on its WebGPU backend stores the X
- * hemispheres under the opposite face indices from this table — an engine
- * layout difference the comparison states per row rather than papering over.
- */
-const FACE_AIMS: readonly (readonly [
-  number,
-  number,
-  number,
-  number,
-  number,
-  number,
-])[] = [
-  [1, 0, 0, 0, 1, 0],
-  [-1, 0, 0, 0, 1, 0],
-  [0, 1, 0, 0, 0, -1],
-  [0, -1, 0, 0, 0, 1],
-  [0, 0, 1, 0, 1, 0],
-  [0, 0, -1, 0, 1, 0],
-];
-
 /** Options accepted by {@link CubeRenderTarget}'s constructor. */
 export interface CubeRenderTargetOptions {
   /** Colour attachment format for the face atlas. Defaults to `"rgba8"`. */
@@ -192,8 +171,13 @@ export class CubeRenderTarget {
       throw new RangeError(
         "Cube render target size must be a positive integer.",
       );
+    const format = options.format ?? "rgba8";
+    if (format === "rgba32float")
+      throw new RangeError(
+        "Cube render targets do not support rgba32float; use rgba16float or rgba8.",
+      );
     this.size = size;
-    this.#format = options.format ?? "rgba8";
+    this.#format = format;
     this.#target = new RenderTarget({
       width: 3 * size,
       height: 2 * size,
@@ -204,7 +188,7 @@ export class CubeRenderTarget {
       width: size,
       height: size,
       dimension: "cube",
-      format: this.#format === "rgba16float" ? "rgba16float" : "rgba8unorm",
+      format: cubeTextureFormat(this.#format),
       colorSpace: "linear",
     });
     for (let face = 0; face < 6; face++) {
@@ -279,7 +263,7 @@ export class CubeRenderTarget {
     const depthRange = webgpu ? "zero-to-one" : "negative-one-to-one";
     resolveWorldTransforms(scene);
     for (const [face, camera] of this.#cameras.entries()) {
-      const [dx, dy, dz, ux, uy, uz] = FACE_AIMS[face];
+      const [dx, dy, dz, ux, uy, uz] = GL_CUBE_FACE_AIMS[face];
       camera.lookAt(new Vector3(dx, dy, dz), new Vector3(ux, uy, uz));
       camera.near = near;
       camera.far = far;
@@ -289,9 +273,9 @@ export class CubeRenderTarget {
     renderer.render(scene, this.#views, undefined, this.#target);
     const buffer = await renderer.readPixels(this.#target);
     const pixels =
-      this.#format === "rgba16float"
-        ? new Float32Array(buffer)
-        : new Uint8Array(buffer);
+      this.#format === "rgba8"
+        ? new Uint8Array(buffer)
+        : new Float32Array(buffer);
     if (pixels.length !== 3 * this.size * 2 * this.size * 4)
       throw new RangeError("Incomplete cube render target readback.");
     this.#publish(pixels);
