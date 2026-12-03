@@ -731,7 +731,7 @@ export {
   ShaderLightBindings,
   type ShaderLightProperty,
 } from "./shader-light.js";
-export { shaderShadowNode, type ShaderShadowNodeOptions } from "./lights.js";
+export { shaderShadowNode, type ShaderShadowNodeOptions } from "./shader-lighting.js";
 export {
   setShaderAttributeReferences,
   resolveShaderAttributeReference,
