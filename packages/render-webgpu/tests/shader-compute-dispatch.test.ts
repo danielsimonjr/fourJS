@@ -286,3 +286,139 @@ it("emits the subgroup call, its directive, and refuses the rest", () => {
     () => new ShaderSubgroupFunctionNode("subgroupAdd", "v", true as never),
   ).toThrow(/must be its WGSL expression text/);
 });
+
+it("names the one builtin r187's subgroupSize export declares, and no other", () => {
+  // r187's five exports are five distinct (name, nodeType) pairs, and the
+  // scalar one is the only `uint`. A mirror that swapped two names, or typed
+  // the scalar as a vector, still passes a test that only checks `localId`.
+  const exports = [
+    ["numWorkgroups", "uvec3"],
+    ["workgroupId", "uvec3"],
+    ["globalId", "uvec3"],
+    ["localId", "uvec3"],
+    ["subgroupSize", "uint"],
+  ] as const;
+  for (const [name, nodeType] of exports) {
+    const reference = new ComputeBuiltinNode(name, nodeType);
+    const native = new ShaderComputeBuiltinNode(name, nodeType);
+    expect(reference.getBuiltinName(null as never), name).toBe(name);
+    expect(reference.nodeType, name).toBe(nodeType);
+    expect(native.builtinName, name).toBe(name);
+    expect(native.nodeType, name).toBe(nodeType);
+  }
+  // The five names are five, not one repeated: a mirror carrying one spelling
+  // for all of them would collapse this set.
+  const spellings = new Set(
+    exports.map(([name, nodeType]) =>
+      new ShaderComputeBuiltinNode(name, nodeType).parameter(),
+    ),
+  );
+  expect(spellings.size).toBe(exports.length);
+});
+
+it("declares subgroupSize as a scalar that needs the subgroups feature", () => {
+  const size = new ShaderComputeBuiltinNode("subgroupSize", "uint");
+  expect(size.parameter()).toBe("@builtin(subgroup_size) subgroupSize: u32");
+  expect(size.requiresSubgroups).toBe(true);
+  // The four vector builtins must not claim the feature: requesting it for a
+  // kernel that never reads a subgroup intrinsic makes a module that could run
+  // everywhere fail to compile on a device without it.
+  for (const name of ["numWorkgroups", "workgroupId", "globalId", "localId"]) {
+    const builtin = new ShaderComputeBuiltinNode(name, "uvec3");
+    expect(builtin.requiresSubgroups, name).toBe(false);
+    expect(builtin.wgslType, name).toBe("vec3<u32>");
+  }
+});
+
+it("takes a numeric count as a count and an array as a dispatch size, like compute()", () => {
+  // r187's `compute(node, count)` sets `.count` for a number and
+  // `.dispatchSize` for an array, and the backend reads
+  // `dispatchSize || count`. The two fields are not interchangeable: a count
+  // is divided by the workgroup product and an array is already a grid.
+  const counted = new ShaderComputeNode("k;", [8, 1, 1]);
+  counted.count = 8;
+  expect(counted.workgroups()).toEqual([1, 1, 1]);
+  expect(counted.dispatchSize).toBe(null);
+
+  const dispatched = new ShaderComputeNode("k;", [8, 1, 1]);
+  dispatched.dispatchSize = [8, 1, 1];
+  expect(dispatched.workgroups()).toEqual([8, 1, 1]);
+  expect(dispatched.count).toBe(null);
+
+  // Same count, different workgroup product: the grid tracks the product, and
+  // a non-cube workgroup must multiply all three axes.
+  for (const [size, expected] of [
+    [
+      [8, 1, 1],
+      [2, 1, 1],
+    ],
+    [
+      [2, 2, 2],
+      [2, 1, 1],
+    ],
+    [
+      [2, 2, 1],
+      [4, 1, 1],
+    ],
+    [
+      [4, 2, 2],
+      [1, 1, 1],
+    ],
+  ] as const) {
+    const node = new ShaderComputeNode("k;", size);
+    node.count = 16;
+    expect(node.workgroups(), `[${size.join(",")}]`).toEqual(expected);
+  }
+});
+
+it("derives the two-axis clamp the r187 backend applies past the per-dimension limit", () => {
+  // r187: `dispatchSize[0] = min(n, max)` and `dispatchSize[1] = ceil(n / max)`.
+  // A mirror that only clamped x would dispatch fewer workgroups than the count
+  // needs and leave the tail unwritten.
+  const node = new ShaderComputeNode("k;", [1, 1, 1]);
+  node.count = 65536;
+  expect(node.workgroups(65535)).toEqual([65535, 2, 1]);
+  // Exactly at the limit stays one axis: the clamp is `>`, not `>=`.
+  node.count = 65535;
+  expect(node.workgroups(65535)).toEqual([65535, 1, 1]);
+  // A device with a smaller limit moves the boundary, so the rule cannot be
+  // hard-coded to the WebGPU default.
+  node.count = 300;
+  expect(node.workgroups(128)).toEqual([128, 3, 1]);
+});
+
+it("refuses a subgroup method outside r187's 25 and keeps the operand order", () => {
+  // `(method, aNode, bNode)` — the swap is the whole challenger target, and
+  // the two-operand methods are where it is observable.
+  const twoOperand = new ShaderSubgroupFunctionNode(
+    "subgroupShuffle",
+    "value",
+    "index",
+  );
+  expect(twoOperand.method).toBe("subgroupShuffle");
+  expect(twoOperand.aNode).toBe("value");
+  expect(twoOperand.bNode).toBe("index");
+  expect(twoOperand.wgsl()).toBe("subgroupShuffle( value, index )");
+  // r187's `quadBroadcast` is a two-input method too, so the same order holds
+  // outside the shuffle family.
+  expect(
+    new ShaderSubgroupFunctionNode("quadBroadcast", "value", "lane").wgsl(),
+  ).toBe("quadBroadcast( value, lane )");
+  // The 25 constants are the WGSL function names, not TSL wrapper names.
+  for (const [field, method] of [
+    ["SUBGROUP_SHUFFLE", "subgroupShuffle"],
+    ["SUBGROUP_SHUFFLE_UP", "subgroupShuffleUp"],
+    ["QUAD_BROADCAST", "quadBroadcast"],
+    ["SUBGROUP_BALLOT", "subgroupBallot"],
+  ] as const) {
+    expect(ShaderSubgroupFunctionNode[field], field).toBe(method);
+    expect(() => new ShaderSubgroupFunctionNode(method), method).not.toThrow();
+  }
+  // A method that exists in WGSL but not in r187's class is still refused, so
+  // the set is r187's rather than the language's.
+  for (const name of ["subgroupClusteredAdd", "subgroupMatrixMultiply"]) {
+    expect(() => new ShaderSubgroupFunctionNode(name), name).toThrow(
+      /Unknown subgroup method/,
+    );
+  }
+});

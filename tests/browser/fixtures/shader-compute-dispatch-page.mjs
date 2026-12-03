@@ -38,11 +38,16 @@ import {
   uint,
 } from "three/tsl";
 import {
+  BUILTIN_GRIDS,
   BUILTIN_SHAPES,
   COMPUTE_NODE_COUNTS,
+  NON_DIVIDING_COUNTS,
   SUBGROUP_VALUES,
+  builtinGridExtents,
+  builtinGridWords,
   builtinLocalIdWords,
   computeNodeLocalIdWords,
+  countBoundedWords,
   subgroupSum,
 } from "./shader-compute-dispatch-expected.mjs";
 
@@ -133,6 +138,73 @@ function referenceBuiltinNode(shape, count, attribute) {
   const node = new ComputeNode(fn, shape);
   node.count = count;
   return { node, localId };
+}
+
+/**
+ * One multi-workgroup builtin row's kernel: the word index is the `x`-fastest
+ * global linear position, and the value is the named builtin's `x` component.
+ * The four builtins produce four different word series over the same grid —
+ * a single-workgroup dispatch cannot tell them apart; this one can.
+ *
+ * The index builtin is the row's own node when the row *is* `globalId` — a
+ * second `@builtin(global_invocation_id)` parameter would repeat the name and
+ * the module would not compile.
+ */
+function builtinGridShader(builtinName, shape, grid) {
+  const builtin = new ShaderComputeBuiltinNode(builtinName, "uvec3");
+  const index = builtinName === "globalId" ? builtin : globalIdNode();
+  const [rowStride, planeStride] = builtinGridExtents(shape, grid);
+  const g = (axis) => index.component(axis);
+  const position = () => {
+    let expression = g("x");
+    if ((shape[1] ?? 1) > 1 || (grid[1] ?? 1) > 1)
+      expression += ` + ${g("y")} * ${String(rowStride)}u`;
+    if ((shape[2] ?? 1) > 1 || (grid[2] ?? 1) > 1)
+      expression += ` + ${g("z")} * ${String(planeStride)}u`;
+    return expression;
+  };
+  const compute = new ShaderComputeNode(
+    `out[${position()}] = ${builtin.component("x")};`,
+    shape,
+  );
+  compute.dispatchSize = grid;
+  const params =
+    index === builtin
+      ? [builtin.parameter()]
+      : [index.parameter(), builtin.parameter()];
+  return {
+    shader: `${OUT_HEADER}
+${compute.workgroupSizeDirective()} fn computeMain(${params.join(", ")}) {
+  ${compute.computeNode}
+}`,
+    workgroups: compute.workgroups(),
+    builtin,
+    compute,
+  };
+}
+
+/** The `globalId` node an index expression reads (one per call). */
+function globalIdNode() {
+  return new ShaderComputeBuiltinNode("globalId", "uvec3");
+}
+
+/** Builds the r187 node for one multi-workgroup builtin row. */
+function referenceBuiltinGridNode(builtinName, shape, grid, attribute, words) {
+  const out = storage(attribute, "uint", words);
+  const builtin = new ComputeBuiltinNode(builtinName, "uvec3");
+  const [rowStride, planeStride] = builtinGridExtents(shape, grid);
+  const referenceGlobal = new ComputeBuiltinNode("globalId", "uvec3");
+  const fn = Fn(() => {
+    let position = referenceGlobal.x;
+    if ((shape[1] ?? 1) > 1 || (grid[1] ?? 1) > 1)
+      position = position.add(referenceGlobal.y.mul(uint(rowStride)));
+    if ((shape[2] ?? 1) > 1 || (grid[2] ?? 1) > 1)
+      position = position.add(referenceGlobal.z.mul(uint(planeStride)));
+    out.element(position).assign(builtin.x);
+  })();
+  const node = new ComputeNode(fn, shape);
+  node.dispatchSize = grid;
+  return { node, builtin };
 }
 
 /** Builds the r187 node for one `ComputeNode` row: `.count` set as `compute()` does. */
@@ -260,6 +332,118 @@ window.shaderComputeDispatchProbe = async () => {
       buffer.dispose();
     }
 
+    for (const { shape, grid } of BUILTIN_GRIDS) {
+      for (const builtinName of [
+        "localId",
+        "globalId",
+        "workgroupId",
+        "numWorkgroups",
+      ]) {
+        const expected = builtinGridWords(builtinName, shape, grid);
+        const buffer = native.createComputeBuffer({
+          size: expected.length * 4,
+        });
+        const { shader, workgroups, builtin, compute } = builtinGridShader(
+          builtinName,
+          shape,
+          grid,
+        );
+        native.compute({ shader, workgroups, bindings: [buffer] });
+        const actual = Array.from(
+          new Uint32Array(await native.readComputeBuffer(buffer)),
+        );
+
+        const attribute = new StorageBufferAttribute(
+          new Uint32Array(expected.length),
+          1,
+        );
+        const { node, builtin: referenceBuiltin } = referenceBuiltinGridNode(
+          builtinName,
+          shape,
+          grid,
+          attribute,
+          expected.length,
+        );
+        reference.compute(node);
+        const read = await reference.getArrayBufferAsync(attribute);
+
+        builtins.push({
+          row: "grid",
+          shape,
+          grid,
+          count: expected.length,
+          builtinName: referenceBuiltin.getBuiltinName(),
+          nativeBuiltinName: builtin.builtinName,
+          shader,
+          parameter: builtin.parameter(),
+          nativeWorkgroups: workgroups,
+          nativeWorkgroupSize: Array.from(compute.workgroupSize),
+          referenceWorkgroupSize: Array.from(node.workgroupSize),
+          actual,
+          reference: Array.from(new Uint32Array(read)),
+          expected,
+        });
+        node.dispose();
+        buffer.dispose();
+      }
+    }
+
+    for (const { count, workgroupX, scale, offset } of NON_DIVIDING_COUNTS) {
+      const expected = countBoundedWords(count, workgroupX, scale, offset);
+      const buffer = native.createComputeBuffer({ size: expected.length * 4 });
+      const gid = new ShaderComputeBuiltinNode("globalId", "uvec3");
+      const compute = new ShaderComputeNode(
+        `out[${gid.component("x")}] = ${gid.component("x")} * ${String(scale)}u + ${String(offset)}u;`,
+        [workgroupX, 1, 1],
+      );
+      compute.count = count;
+      const shader = `${OUT_HEADER}
+${compute.workgroupSizeDirective()} fn computeMain(${gid.parameter()}) {
+  ${compute.computeNode}
+}`;
+      native.compute({
+        shader,
+        workgroups: compute.workgroups(),
+        bindings: [buffer],
+      });
+      const actual = Array.from(
+        new Uint32Array(await native.readComputeBuffer(buffer)),
+      );
+
+      const attribute = new StorageBufferAttribute(
+        new Uint32Array(expected.length),
+        1,
+      );
+      const out = storage(attribute, "uint", expected.length);
+      const referenceGid = new ComputeBuiltinNode("globalId", "uvec3");
+      const fn = Fn(() => {
+        out
+          .element(instanceIndex)
+          .assign(referenceGid.x.mul(uint(scale)).add(uint(offset)));
+      })();
+      const node = new ComputeNode(fn, [workgroupX, 1, 1]);
+      node.count = count;
+      reference.compute(node);
+      const read = await reference.getArrayBufferAsync(attribute);
+
+      computeNodes.push({
+        row: "count-bounded",
+        count,
+        scale,
+        offset,
+        shader,
+        directive: compute.workgroupSizeDirective(),
+        nativeWorkgroups: compute.workgroups(),
+        nativeWorkgroupSize: Array.from(compute.workgroupSize),
+        referenceWorkgroupSize: Array.from(node.workgroupSize),
+        actual,
+        reference: Array.from(new Uint32Array(read)),
+        expected,
+      });
+      node.dispose();
+      buffer.dispose();
+    }
+
     if (subgroups.native && subgroups.reference) {
       for (const [a, b] of SUBGROUP_VALUES) {
         const buffer = native.createComputeBuffer({ size: 2 * 4 });
@@ -268,7 +452,6 @@ window.shaderComputeDispatchProbe = async () => {
         const actual = Array.from(
           new Uint32Array(await native.readComputeBuffer(buffer)),
         );
-
         const attribute = new StorageBufferAttribute(new Uint32Array(2), 1);
         const node = referenceSubgroupNode(a, b, attribute);
         reference.backend.device.pushErrorScope("validation");
@@ -358,6 +541,21 @@ window.shaderComputeDispatchWebglProbe = async () => {
   report.computeNode = await outcome((attribute) =>
     referenceComputeNode(8, 1, 0, attribute),
   );
+  // The subgroup class on the WebGL 2 fallback: recorded per name, like the
+  // other two. The fallback reports no subgroups feature, its GLSL builder
+  // emits no subgroup intrinsic, and the buffer stays untouched — but the
+  // method string still comes from the class, so the host half of the credit
+  // holds on this engine too.
+  const subgroupAttribute = new StorageBufferAttribute(new Uint32Array(2), 1);
+  const subgroupErrorsBefore = errors.length;
+  report.subgroup = await outcome((attribute) => ({
+    node: referenceSubgroupNode(3, 4, attribute),
+  }));
+  report.subgroupMethod = new SubgroupFunctionNode(
+    SubgroupFunctionNode.SUBGROUP_ADD,
+    uint(1),
+  ).method;
+  report.subgroupErrors = errors.slice(subgroupErrorsBefore);
   report.refSubgroups = reference.hasFeature("subgroups");
   console.error = realError;
   report.errors = errors;

@@ -16,6 +16,9 @@ interface WebglReport {
   readonly fourJS: { readonly threw: boolean; readonly message: string };
   readonly builtin: WebglOutcome;
   readonly computeNode: WebglOutcome;
+  readonly subgroup: WebglOutcome;
+  readonly subgroupMethod: string;
+  readonly subgroupErrors: readonly string[];
   readonly refSubgroups: boolean;
   readonly errors: readonly string[];
 }
@@ -78,7 +81,16 @@ test("r187 compute-dispatch classes have no WebGL 2 compute path, and neither do
     "compute row left untouched",
   ).toBe(true);
 
-  // Subgroups: recorded. The WebGL fallback does not report the feature, so
-  // no subgroup word runs on this project.
+  // Subgroups: recorded per name, not skipped as a family. The WebGL 2
+  // fallback does not report the feature, so no subgroup word runs; the class
+  // still carries `subgroupAdd`, and the emitted GLSL fails to compile so the
+  // buffer stays untouched.
   expect(report.refSubgroups).toBe(false);
+  expect(report.subgroupMethod).toBe("subgroupAdd");
+  expect(report.subgroup.threw).toBe(false);
+  expect(
+    report.subgroup.words.every((word) => word === 0),
+    "subgroup row left untouched",
+  ).toBe(true);
+  expect(report.subgroupErrors.join("\n")).toMatch(/subgroup/i);
 });

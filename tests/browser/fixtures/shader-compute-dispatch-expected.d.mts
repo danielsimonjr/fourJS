@@ -40,3 +40,51 @@ export function computeNodeLocalIdWords(
 export const SUBGROUP_VALUES: readonly (readonly [number, number])[];
 /** The word `subgroupAdd` broadcasts to every lane of the two-lane workgroup. */
 export function subgroupSum(a: number, b: number): number;
+
+/** The multi-workgroup rows: one shape dispatched as a grid of workgroups. */
+export interface BuiltinGrid {
+  readonly shape: readonly number[];
+  readonly grid: readonly number[];
+}
+
+/** The multi-workgroup rows the builtin comparison runs. */
+export const BUILTIN_GRIDS: readonly BuiltinGrid[];
+/** The lanes one multi-workgroup row covers. */
+export function builtinGridLaneCount(
+  shape: readonly number[],
+  grid: readonly number[],
+): number;
+/** The words one multi-workgroup row leaves in storage. */
+export function builtinGridWords(
+  builtinName: string,
+  shape: readonly number[],
+  grid: readonly number[],
+): number[];
+/**
+ * The x-strides a kernel multiplies `globalId` by to flatten the grid: the
+ * whole-grid `x` extent and the `x`·`y` extent.
+ */
+export function builtinGridExtents(
+  shape: readonly number[],
+  grid: readonly number[],
+): number[];
+
+/** One count whose workgroup product does not divide it. */
+export interface NonDividingCount {
+  readonly count: number;
+  readonly workgroupX: number;
+  readonly scale: number;
+  readonly offset: number;
+}
+
+/** The counts whose workgroup product does not divide them. */
+export const NON_DIVIDING_COUNTS: readonly NonDividingCount[];
+/** The lanes the ceil rule dispatches for one non-dividing count. */
+export function overDispatchedLanes(count: number, workgroupX: number): number;
+/** The words a count-bounded row leaves over the whole over-dispatched grid. */
+export function countBoundedWords(
+  count: number,
+  workgroupX: number,
+  scale: number,
+  offset: number,
+): number[];
