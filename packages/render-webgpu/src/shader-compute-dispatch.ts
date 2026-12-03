@@ -343,7 +343,10 @@ export class ShaderComputeNode {
   countGuardBuiltinParameters(): readonly string[] {
     if (!this.usesNumericCountGuard()) return [];
     const globalId = new ShaderComputeBuiltinNode("globalId", "uvec3");
-    const numWorkgroups = new ShaderComputeBuiltinNode("numWorkgroups", "uvec3");
+    const numWorkgroups = new ShaderComputeBuiltinNode(
+      "numWorkgroups",
+      "uvec3",
+    );
     return [globalId.parameter(), numWorkgroups.parameter()];
   }
 
@@ -356,10 +359,10 @@ export class ShaderComputeNode {
     if (!this.usesNumericCountGuard()) return this.computeNode;
     const [sx, sy] = this.expandedWorkgroupSize();
     const instance = [
-    "var instanceIndex : u32;",
-    `instanceIndex = globalId.x + globalId.y * ( ${String(sx)}u * numWorkgroups.x ) + globalId.z * ( ${String(sx)}u * numWorkgroups.x ) * ( ${String(sy)}u * numWorkgroups.y );`,
-    `if (instanceIndex >= ${String(this.count)}u) { return; }`,
-  ].join("\n  ");
+      "var instanceIndex : u32;",
+      `instanceIndex = globalId.x + globalId.y * ( ${String(sx)}u * numWorkgroups.x ) + globalId.z * ( ${String(sx)}u * numWorkgroups.x ) * ( ${String(sy)}u * numWorkgroups.y );`,
+      `if (instanceIndex >= ${String(this.count)}u) { return; }`,
+    ].join("\n  ");
     return `${instance}\n  ${this.computeNode}`;
   }
 }

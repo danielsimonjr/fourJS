@@ -191,7 +191,9 @@ it("prepends the numeric-count instanceIndex guard r187's ComputeNode emits", ()
   expect(node.flowStatements()).toContain(
     "instanceIndex = globalId.x + globalId.y * ( 8u * numWorkgroups.x )",
   );
-  expect(node.flowStatements()).toContain("if (instanceIndex >= 9u) { return; }");
+  expect(node.flowStatements()).toContain(
+    "if (instanceIndex >= 9u) { return; }",
+  );
   const array = new ShaderComputeNode("out[0u] = 1u;", [8, 1, 1]);
   array.count = 8;
   array.dispatchSize = [2, 1, 1];
