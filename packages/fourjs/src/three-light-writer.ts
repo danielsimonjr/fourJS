@@ -24,6 +24,39 @@ import {
 
 type Fields = Record<string, unknown>;
 
+/**
+ * Rejects a light scalar that Object JSON cannot hold.
+ *
+ * `JSON.stringify` turns `NaN` and the infinities into `null`, so an exported
+ * record with `"intensity": null` would reload in r187 as `1` (or, for a cone
+ * angle, as `NaN` through `SpotLightShadow`'s `fov`) — a corrupt document
+ * leaving the engine silently. The reader rejects the same shapes on import.
+ */
+function finite(name: string, value: number): number {
+  if (!Number.isFinite(value))
+    throw new RangeError(
+      "Three light JSON requires a finite " +
+        name +
+        "; got " +
+        String(value) +
+        ".",
+    );
+  return value;
+}
+
+/** Rejects a native light colour component that Object JSON cannot hold. */
+function finiteColor(name: string, color: ArrayLike<number>) {
+  for (let i = 0; i < 3; i++)
+    if (!Number.isFinite(color[i]))
+      throw new RangeError(
+        "Three light JSON requires a finite " +
+          name +
+          " channel; got " +
+          String(color[i]) +
+          ".",
+      );
+}
+
 /** Converts native emitters and target frames into Three ObjectLoader light records. */
 export function writeThreeLight(
   node: Node,
@@ -34,6 +67,12 @@ export function writeThreeLight(
   },
 ): boolean {
   if (node instanceof LightProbe) {
+    const sh = node.sh.toArray([]);
+    for (let i = 0; i < sh.length; i++)
+      if (!Number.isFinite(sh[i]))
+        throw new RangeError(
+          "Three light probe JSON requires 27 finite coefficients.",
+        );
     if (threeLightAdapter(node) === "ambient") {
       const rgb = node.sh.coefficients[0]
         .clone()
@@ -42,13 +81,13 @@ export function writeThreeLight(
       Object.assign(out, {
         type: "AmbientLight",
         color: writeThreeColor(rgb),
-        intensity: node.intensity * Math.PI,
+        intensity: finite("ambient intensity", node.intensity) * Math.PI,
       });
     } else
       Object.assign(out, {
         type: "LightProbe",
-        sh: node.sh.toArray([]),
-        intensity: node.intensity,
+        sh,
+        intensity: finite("probe intensity", node.intensity),
       });
     return true;
   }
@@ -61,15 +100,17 @@ export function writeThreeLight(
   ))
     return false;
   out.color = writeThreeColor(node.color);
-  out.intensity = node.intensity * Math.PI;
+  finiteColor("colour", node.color);
+  out.intensity = finite("intensity", node.intensity) * Math.PI;
   if (node instanceof RectAreaLight) {
     Object.assign(out, {
       type: "RectAreaLight",
-      intensity: node.intensity,
-      width: node.width,
-      height: node.height,
+      intensity: finite("intensity", node.intensity),
+      width: finite("width", node.width),
+      height: finite("height", node.height),
     });
   } else if (node instanceof HemisphereLight) {
+    finiteColor("ground colour", node.groundColor);
     Object.assign(out, {
       type: "HemisphereLight",
       groundColor: writeThreeColor(node.groundColor),
@@ -113,14 +154,17 @@ export function writeThreeLight(
       };
     } else {
       out.type = node instanceof SpotLight ? "SpotLight" : "PointLight";
-      out.distance = node.range;
-      out.decay = node.decay ?? 2;
+      out.distance = finite("distance", node.range);
+      out.decay = finite("decay", node.decay ?? 2);
       projection = {
         type: "PerspectiveCamera",
         up: threeUpDirection(node.shadow.cameraUp),
         fov:
           node instanceof SpotLight
-            ? (node.outerConeAngle * 360 * (optics?.focus ?? 1)) / Math.PI
+            ? (finite("outer cone angle", node.outerConeAngle) *
+                360 *
+                (optics?.focus ?? 1)) /
+              Math.PI
             : 90,
         aspect: optics?.aspect ?? 1,
       };
@@ -134,9 +178,11 @@ export function writeThreeLight(
             );
           out.map = uuid;
         }
-        out.angle = node.outerConeAngle;
+        out.angle = finite("outer cone angle", node.outerConeAngle);
         out.penumbra = node.outerConeAngle
-          ? 1 - node.innerConeAngle / node.outerConeAngle
+          ? 1 -
+            finite("inner cone angle", node.innerConeAngle) /
+              node.outerConeAngle
           : 0;
       }
     }
