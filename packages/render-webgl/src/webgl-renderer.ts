@@ -4813,11 +4813,12 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
         }
         const material = item.kind === "standard" ? item.material : null;
         // §69's transparent shadow mask (#1387a): the builder snapshots the
-        // depth-pass test (`alphaToCoverage` → fixed 0.5) and the base factor
-        // before the map multiplies in — always 1 on r187's depth material.
+        // depth-pass test (`alphaToCoverage` → fixed 0.5). r187's cloned
+        // MeshDepthMaterial keeps opacity 1, so the base factor before map
+        // alpha is the constant 1, not a snapshotted surface alpha.
         const cutoff =
           item.shadowCutout?.cutoff ?? material?.alphaCutoff ?? null;
-        const factor = item.shadowCutout?.factor ?? 1;
+        const factor = 1;
         const map =
           cutoff !== null && material?.map != null && this.#textures !== null
             ? resolveTexture(

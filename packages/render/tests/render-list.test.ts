@@ -1508,7 +1508,7 @@ it("refreshes inherited group keys on pooled mesh sections within each layer and
 });
 
 describe("§69 shadow-mask snapshot (#1387a)", () => {
-  it("snapshots a StandardMaterial caster's alphaCutoff pair with r187's depth factor", () => {
+  it("snapshots a StandardMaterial caster's alphaCutoff (depth-material opacity stays 1)", () => {
     const scene = new Scene();
     const material = new StandardMaterial({
       baseColor: [1, 1, 1, 0.8],
@@ -1520,7 +1520,7 @@ describe("§69 shadow-mask snapshot (#1387a)", () => {
     const [item] = buildRenderList(scene, []);
     expect(isStandardItem(item)).toBe(true);
     if (isStandardItem(item)) {
-      expect(item.shadowCutout).toEqual({ factor: 1, cutoff: 0.5 });
+      expect(item.shadowCutout).toEqual({ cutoff: 0.5 });
     }
   });
 
@@ -1541,8 +1541,8 @@ describe("§69 shadow-mask snapshot (#1387a)", () => {
 
     const items = buildRenderList(scene, []);
     expect(items.map((item) => item.shadowCutout)).toEqual([
-      { factor: 1, cutoff: 0.5 },
-      { factor: 1, cutoff: 0.5 },
+      { cutoff: 0.5 },
+      { cutoff: 0.5 },
     ]);
   });
 
@@ -1569,15 +1569,15 @@ describe("§69 shadow-mask snapshot (#1387a)", () => {
 // ---------------------------------------------------------------------------
 // Challenger (#1387a, r187 TSL parity relay). The builder's suite pins the
 // snapshot's shape; these pin what the snapshot must NOT say about a caster
-// the depth shader cannot reproduce, and that `factor` stays 1 regardless of
-// the caster's own surface alpha (r187's depth material opacity).
+// the depth shader cannot reproduce, and that surface alpha is not snapshotted
+// (r187's depth material opacity stays 1).
 // ---------------------------------------------------------------------------
 
 describe("§69 shadow-mask snapshot — challenger", () => {
   const cutouts = (scene: Scene) =>
     buildRenderList(scene, []).map((item) => item.shadowCutout);
 
-  it("keeps factor at 1 regardless of missing opacity or surface alpha", () => {
+  it("snapshots only the cutoff, regardless of missing opacity or surface alpha", () => {
     const scene = new Scene();
     class OpacitylessMaterial extends StandardMaterial {
       override get opacity(): number {
@@ -1607,9 +1607,9 @@ describe("§69 shadow-mask snapshot — challenger", () => {
     scene.add(new Renderable(boxGeometry(), material));
 
     expect(cutouts(scene)).toEqual([
-      { factor: 1, cutoff: 0.5 },
-      { factor: 1, cutoff: 0.1 },
-      { factor: 1, cutoff: 0.1 },
+      { cutoff: 0.5 },
+      { cutoff: 0.1 },
+      { cutoff: 0.1 },
     ]);
   });
 
@@ -1625,7 +1625,7 @@ describe("§69 shadow-mask snapshot — challenger", () => {
     expect(cutouts(scene)).toEqual([null]);
   });
 
-  it("does not carry a pair onto the §67 mask draw of a clipped caster", () => {
+  it("does not carry a cutoff onto the §67 mask draw of a clipped caster", () => {
     // A mask draw is geometry, not content (R-23): the caster pass sets
     // `castShadow: false` on it, so a snapshot there would be a claim nothing
     // consumes — and the stale-pair hazard the field documents.
@@ -1644,7 +1644,7 @@ describe("§69 shadow-mask snapshot — challenger", () => {
     }
   });
 
-  it("re-snapshots the pair when a material toggles its test between builds", () => {
+  it("re-snapshots the cutoff when a material toggles its test between builds", () => {
     // The snapshot is regenerated with the list, so a material that gains a
     // cutoff — or loses one — between frames must not keep the previous
     // frame's pair. A cached snapshot (keyed on the material identity rather
@@ -1659,13 +1659,13 @@ describe("§69 shadow-mask snapshot — challenger", () => {
 
     material.alphaCutoff = 0.5;
     expect(buildRenderList(scene, []).map((item) => item.shadowCutout)).toEqual(
-      [{ factor: 1, cutoff: 0.5 }],
+      [{ cutoff: 0.5 }],
     );
 
     material.opacity = 0.5;
     material.alphaToCoverage = true;
     expect(buildRenderList(scene, []).map((item) => item.shadowCutout)).toEqual(
-      [{ factor: 1, cutoff: 0.5 }],
+      [{ cutoff: 0.5 }],
     );
 
     // Losing both returns to "writes depth unconditionally".
@@ -1676,14 +1676,14 @@ describe("§69 shadow-mask snapshot — challenger", () => {
     );
   });
 
-  it("re-snapshots a pooled slot when a caster replaces another caster", () => {
+  it("re-snapshots a pooled slot's cutoff when a caster replaces another caster", () => {
     // Same slot, different caster: a stale pair from the first caster would
     // cut the second one's shadow with the wrong test.
     const scene = new Scene();
     const first = new StandardMaterial({ alphaCutoff: 0.2 });
     scene.add(new Renderable(boxGeometry(), first));
     const out = buildRenderList(scene, []);
-    expect(out[0].shadowCutout).toEqual({ factor: 1, cutoff: 0.2 });
+    expect(out[0].shadowCutout).toEqual({ cutoff: 0.2 });
 
     scene.remove(scene.children[0]);
     scene.add(
@@ -1693,7 +1693,7 @@ describe("§69 shadow-mask snapshot — challenger", () => {
       ),
     );
     const [reused] = buildRenderList(scene, out);
-    expect(reused.shadowCutout).toEqual({ factor: 1, cutoff: 0.9 });
+    expect(reused.shadowCutout).toEqual({ cutoff: 0.9 });
   });
 
   it("gives a sprite caster no pair even when its material carries a cutoff", () => {
@@ -1744,11 +1744,11 @@ describe("§69 shadow-mask snapshot — challenger", () => {
     expect(item.shadowCutout ?? null).toBeNull();
   });
 
-  it("snapshots a pair for a standard caster it then skips as skinned", () => {
+  it("snapshots a cutoff for a standard caster it then skips as skinned", () => {
     // A `StandardMaterial` skinned mesh has no skinned pipeline at this tier,
     // so the draw is skipped rather than issued in bind pose. The builder
-    // snapshots the pair before that decision, which is consistent: the skip
-    // happens one stage later and no caster ever reads the pair. Pin the
+    // snapshots the cutoff before that decision, which is consistent: the skip
+    // happens one stage later and no caster ever reads the cutoff. Pin the
     // ordering so a future change that starts drawing the skinned standard
     // caster cannot silently inherit a mask the sibling program ignores.
     const scene = new Scene();
@@ -1766,7 +1766,7 @@ describe("§69 shadow-mask snapshot — challenger", () => {
 
     const items = buildRenderList(scene, []);
     expect(items.map((item) => item.kind)).toEqual(["standard"]);
-    expect(items[0].shadowCutout).toEqual({ factor: 1, cutoff: 0.5 });
+    expect(items[0].shadowCutout).toEqual({ cutoff: 0.5 });
   });
 
   it("keeps a particle item's slot free of the caster pair it replaced", () => {
@@ -1777,7 +1777,7 @@ describe("§69 shadow-mask snapshot — challenger", () => {
       new Renderable(boxGeometry(), new StandardMaterial({ alphaCutoff: 0.5 })),
     );
     const out = buildRenderList(scene, []);
-    expect(out[0].shadowCutout).toEqual({ factor: 1, cutoff: 0.5 });
+    expect(out[0].shadowCutout).toEqual({ cutoff: 0.5 });
 
     scene.remove(scene.children[0]);
     scene.add(new ParticlesDouble());

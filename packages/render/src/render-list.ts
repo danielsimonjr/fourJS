@@ -208,7 +208,7 @@ function scissorOf(node: object): ScissorRect | null {
 }
 
 /**
- * §69's transparent shadow-mask pair (2026-12-03, #1387a), snapshotted from a
+ * §69's transparent shadow-mask cutoff (2026-12-03, #1387a), snapshotted from a
  * caster's `StandardMaterial` at generation time and shared by every
  * backend's depth-only caster pass.
  *
@@ -219,14 +219,12 @@ function scissorOf(node: object): ScissorRect | null {
  * fragment discards below that test, so a failed fragment writes no depth
  * and the receiver texel under it stays lit. `cutoff` is that test: the
  * material's own `alphaCutoff`, overridden by the 0.5 approximation exactly
- * as r187 overrides `material.alphaTest`, and `factor` is the depth
- * material's own alpha before the map multiplies in — r187's cloned
- * `MeshDepthMaterial` keeps `opacity` 1, so the caster's `baseColor[3]` and
- * `opacity` never reach the depth fragment (`WebGLShadowMap.getDepthMaterial`).
+ * as r187 overrides `material.alphaTest`. r187's cloned `MeshDepthMaterial`
+ * keeps `opacity` 1 and never copies the caster's opacity, so the depth
+ * fragment's base alpha is the constant 1 — not a snapshotted field
+ * (`WebGLShadowMap.getDepthMaterial`).
  */
 export interface ShadowCutout {
-  /** Depth-pass alpha multiplier before the map (`1` on r187's depth material). */
-  factor: number;
   /** Depth-pass alpha test, or `0.5` under `alphaToCoverage`. */
   cutoff: number;
 }
@@ -431,7 +429,7 @@ interface RenderItemBase {
   receiveShadow: boolean;
 
   /**
-   * §69's transparent shadow-mask pair (see {@link ShadowCutout}), snapshotted
+   * §69's transparent shadow-mask cutoff (see {@link ShadowCutout}), snapshotted
    * from the item's material at generation time, or `null` for a caster that
    * writes depth unconditionally — the overwhelmingly common draw, and every
    * draw this feature predates.
@@ -447,7 +445,7 @@ interface RenderItemBase {
    * `null` and casts its full silhouette (the §69 staged tier; sprites are
    * skipped by the caster pass entirely, and a skinned caster draws its own
    * depth-only program without a mask). A particle item and a §67 mask draw
-   * carry `null` too — a pooled slot must not keep a caster's pair from
+   * carry `null` too — a pooled slot must not keep a caster's cutoff from
    * whatever lands in it next.
    *
    * **Optional, and `undefined` means exactly what `null` means** — the R-23
@@ -863,7 +861,7 @@ interface MutableRenderItem extends RenderItemBase {
   /**
    * Required here though optional on the base, for `clip`'s reason: the
    * builders write it on every drawable item, so a pooled slot cannot hand a
-   * stale shadow-mask pair to whatever lands in it next.
+   * stale shadow-mask cutoff to whatever lands in it next.
    */
   shadowCutout: ShadowCutout | null;
   /** §36 trail ribbon; meaningful only on particle items. */
@@ -1385,7 +1383,7 @@ function writeNodeState(
 }
 
 /**
- * The §69 shadow-mask pair a `StandardMaterial` caster snapshots (see
+ * The §69 shadow-mask cutoff a `StandardMaterial` caster snapshots (see
  * {@link ShadowCutout}).
  *
  * `material.alphaToCoverage` overrides `alphaCutoff` with the fixed 0.5 —
@@ -1393,6 +1391,13 @@ function writeNodeState(
  * material.alphaTest` (`WebGLShadowMap.js` line 495), not a blend of the two.
  * No test at all returns `null`: the caster writes depth unconditionally,
  * which is also what a caster the feature predates did.
+ *
+ * r187 also copies `map` and `alphaMap` onto the cloned depth material; it
+ * never copies `opacity`. The depth fragment's base alpha is therefore the
+ * constant 1, and fourJS does not snapshot it. The WebGL caster samples
+ * `map.a` through the material's UV-transform rows (r187 shares the map
+ * texture object, so the same transform applies). `StandardMaterial` has no
+ * separate `alphaMap` slot; node-material `alphaMap` stays out of #1387a.
  */
 function shadowCutoutOf(material: StandardMaterial): ShadowCutout | null {
   const cutoff = material.alphaToCoverage
@@ -1401,9 +1406,7 @@ function shadowCutoutOf(material: StandardMaterial): ShadowCutout | null {
   if (cutoff === null) {
     return null;
   }
-  // r187's shadow depth material keeps opacity 1; only `alphaTest` and `map`
-  // are copied — the tested alpha is map alpha × 1, not the caster surface.
-  return { factor: 1, cutoff };
+  return { cutoff };
 }
 
 function writeSurfaceState(
@@ -1418,7 +1421,7 @@ function writeSurfaceState(
   item.materialId = material.id ?? "";
   // §69's shadow-mask snapshot (see `shadowCutoutOf`): only the
   // metallic-roughness family is consumed by the caster pass, so only it
-  // carries a pair. A `lit`/`unlit`/`sprite`/`node` material casts its full
+  // carries a cutoff. A `lit`/`unlit`/`sprite`/`node` material casts its full
   // silhouette and the field reads `null` — same value, one write.
   item.shadowCutout =
     material.kind === "standard"
@@ -1772,8 +1775,8 @@ function collect(
     // morph weights, for the same reason.
     item.frame = null;
     item.morphWeights = null;
-    // §69's shadow-mask pair (see `shadowCutoutOf`) resets with them: a
-    // particle item casts nothing, and a pooled slot must not keep the pair
+    // §69's shadow-mask cutoff (see `shadowCutoutOf`) resets with them: a
+    // particle item casts nothing, and a pooled slot must not keep the cutoff
     // of the caster it replaced.
     item.shadowCutout = null;
     item.count = node.particleCount;
@@ -1871,8 +1874,8 @@ function collect(
           item.castShadow = false;
           item.receiveShadow = false;
           // A mask is not content (R-23), so it casts no §69 shadow-mask
-          // pair either — the caster pass never reaches a mask draw, and the
-          // pooled slot must not keep the pair of the caster it replaced.
+          // cutoff either — the caster pass never reaches a mask draw, and the
+          // pooled slot must not keep the cutoff of the caster it replaced.
           item.shadowCutout = null;
           item.frustumCulled = false;
           writeWorldMatrix(item, node, pool, next, poses, alpha);

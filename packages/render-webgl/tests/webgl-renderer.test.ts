@@ -16569,9 +16569,9 @@ it("recompiles existing standard draws when the first live wood material is crea
 // ---------------------------------------------------------------------------
 // Challenger (#1387a, r187 TSL parity relay). The builder's case pins the
 // `alphaToCoverage` → 0.5 uniform. These pin the other half of r187's rule —
-// the plain `alphaTest` copy — and the derived `factor` the builder's case
-// leaves at its default of 1, where a snapshot and a live read agree by
-// accident.
+// the plain `alphaTest` copy — and that the caster pass uploads factor 1
+// (MeshDepthMaterial opacity) even when the caster's own surface alpha is
+// below the test.
 // ---------------------------------------------------------------------------
 
 describe("§69 shadow mask — challenger (#1387a)", () => {

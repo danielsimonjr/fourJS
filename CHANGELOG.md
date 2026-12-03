@@ -10,16 +10,17 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ### 2026-12-03 — Transparent shadow masks, WebGL2 tier (#1387a)
 
-- The render list snapshots a `StandardMaterial` caster's §69 shadow-mask pair
-  onto the item (`ShadowCutout`: depth-pass factor `1` before the map
-  multiplies in — matching r187's cloned `MeshDepthMaterial` opacity — and the
-  depth-pass test) so both caster passes read one shared source. The
-  depth-pass test is the material's `alphaCutoff`, or r187's fixed 0.5
-  approximation of `alphaToCoverage`, which overrides an explicit cutoff
-  exactly as r187's `WebGLShadowMap` overrides `material.alphaTest` when
-  copying it onto the shadow depth material. The WebGL2 caster pass consumes
-  the snapshot, so a fragment whose map alpha sits below the test writes no
-  depth and the receiver texel under it stays lit.
+- The render list snapshots a `StandardMaterial` caster's §69 shadow-mask
+  cutoff onto the item (`ShadowCutout.cutoff`) so both caster passes read one
+  shared source. The depth-pass test is the material's `alphaCutoff`, or
+  r187's fixed 0.5 approximation of `alphaToCoverage`, which overrides an
+  explicit cutoff exactly as r187's `WebGLShadowMap` overrides
+  `material.alphaTest` when copying it onto the shadow depth material. r187's
+  cloned `MeshDepthMaterial` keeps opacity 1 and never copies the caster's
+  opacity, so fourJS does not snapshot a depth-pass factor — the WebGL2
+  caster pass multiplies map alpha by the constant 1. A fragment whose map
+  alpha sits below the test writes no depth and the receiver texel under it
+  stays lit.
 - `tests/browser/shadow-cutout-page.mjs` compares the same caster/receiver
   scene — `ShadowMaterial` receiver, invisible half-width caster, one
   directional sun, bias 0 — between fourJS WebGL2 and r187's `WebGLRenderer`
