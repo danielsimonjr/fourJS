@@ -82,7 +82,8 @@ strings in node materials and serialized node JSON.
    that merely mentions a construct still compiles. A malformed snippet
    _inside_ the subset stays an authoring `RangeError` — that is a typo, not a
    refused category. The boundary is pinned by
-   `packages/materials/tests/shader-source-boundary.test.mjs`.
+   `packages/materials/tests/shader-source-boundary.test.mjs` plus the
+   challenger and claims suites beside it.
 
 ## Alternatives
 

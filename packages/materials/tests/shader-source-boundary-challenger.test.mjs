@@ -10,21 +10,11 @@ import {
 /**
  * Adversarial companion to `shader-source-boundary.test.mjs` (RFC 0012, §96).
  *
- * The guard in `shader-code-nodes.ts` is `rawSourceReason`: it runs the
- * line-anchored `PREPROCESSOR_DIRECTIVE` regex against the *original* source,
- * then runs the program-text regexes against a comment-stripped copy. Those two
- * halves disagree about what a comment is, and every case below is one of the
- * consequences:
- *
- * - a comment that mentions a directive is refused (the directive regex never
- *   sees the stripped text), so a legitimate in-subset snippet is rejected;
- * - a directive the comment stripper removes without leaving a line start —
- *   an inline `/* … *\/` prefix, a BOM, a non-nesting `/* /* *\/` — is not
- *   refused at the boundary and falls through to the tokenizer;
- * - `gl_` is matched in WGSL too, where it is legal and means nothing.
- *
- * Each `it` is a minimal reproduction, so a future fix can drive it green
- * without reading the whole guard.
+ * The guard in `shader-code-nodes.ts` is `rawSourceReason`: one
+ * `stripCommentsForMarkers` pass (BOM stripped, comments replaced with spaces
+ * while keeping newlines, first close-delimiter wins, unterminated block tail
+ * kept) then language-aware program markers. These cases stay pinned so that
+ * scan cannot regress into a split original-vs-stripped check.
  */
 
 /** A snippet entirely inside the documented subset. */
@@ -58,6 +48,45 @@ describe("boundary guard: comment stripping disagrees with directive detection",
     expect(node.declarations().has("quarter")).toBe(true);
   });
 
+  it("does not start a block comment after // /*", () => {
+    const hidden = shaderCodeNode(`// /*\n${SUBSET}`, [], "glsl");
+    expect(hidden.declarations().has("quarter")).toBe(true);
+    const error = catchError(() =>
+      shaderCodeNode(`// /*\n#include <common>\n${SUBSET}`, [], "glsl"),
+    );
+    expect(isFourError(error)).toBe(true);
+    expect(error.context).toMatchObject({ reason: "shader-chunk-include" });
+  });
+
+  it("treats // inside /* // */ as comment text, not a line comment", () => {
+    const hidden = shaderCodeNode(
+      `/* // #include <common> */\n${SUBSET}`,
+      [],
+      "glsl",
+    );
+    expect(hidden.declarations().has("quarter")).toBe(true);
+    const error = catchError(() =>
+      shaderCodeNode(`/* // */\n#include <common>\n${SUBSET}`, [], "glsl"),
+    );
+    expect(isFourError(error)).toBe(true);
+    expect(error.context).toMatchObject({ reason: "shader-chunk-include" });
+  });
+
+  it("refuses a directive after CRLF, a bare CR, or a leading tab", () => {
+    for (const source of [
+      `#include <common>\r\n${SUBSET}`,
+      `float pad;\r#include <common>\n${SUBSET}`,
+      `\t#include <common>\n${SUBSET}`,
+    ]) {
+      const error = catchError(() => shaderCodeNode(source, [], "glsl"));
+      expect(isFourError(error)).toBe(true);
+      expect(error.context).toMatchObject({
+        entry: "shaderCodeNode",
+        reason: "shader-chunk-include",
+      });
+    }
+  });
+
   it("does not refuse an in-subset snippet whose block comment mentions #version", () => {
     const source = `/*\n * requires #version 300 es upstream\n */\n${SUBSET}`;
     expect(
@@ -67,10 +96,8 @@ describe("boundary guard: comment stripping disagrees with directive detection",
 
   it("still refuses a real directive after an inline block comment", () => {
     // The complement of the two cases above: here the directive is real
-    // program text and the comment merely precedes it on the same line. The
-    // stripper removes `/* pad */` and leaves `#include` mid-line, so the
-    // line-anchored regex misses it and the tokenizer raises a RangeError for
-    // the unsupported `#` character instead of the §96 refusal.
+    // program text and the comment merely precedes it on the same line.
+    // Spaces replace the comment, so `#include` stays at a line start.
     const source = `/* pad */ #include <common>\n${SUBSET}`;
     const error = catchError(() => shaderCodeNode(source, [], "glsl"));
     expect(isFourError(error)).toBe(true);
@@ -79,9 +106,8 @@ describe("boundary guard: comment stripping disagrees with directive detection",
   });
 
   it("still refuses a real directive after a byte-order mark", () => {
-    // A BOM is the first character of a file a tool wrote; it is not a line
-    // start for `^`, so `#include` is not refused and the tokenizer reports a
-    // bare `#`.
+    // A BOM is stripped before marker detection so `#include` is still at a
+    // line start.
     const source = `\uFEFF#include <common>\n${SUBSET}`;
     const error = catchError(() => shaderCodeNode(source, [], "glsl"));
     expect(isFourError(error)).toBe(true);
@@ -91,8 +117,8 @@ describe("boundary guard: comment stripping disagrees with directive detection",
 
   it("still refuses a real directive hidden behind a non-nested block comment", () => {
     // GLSL block comments do not nest: `/* /* */` ends at the first `*/`, so
-    // `#include` here is real program text. The stripper happens to leave it
-    // mid-line, which the line-anchored regex then misses.
+    // `#include` here is real program text after the comment is replaced with
+    // spaces.
     const source = `/* /* */ #include <common>\n${SUBSET}`;
     const error = catchError(() => shaderCodeNode(source, [], "glsl"));
     expect(isFourError(error)).toBe(true);
@@ -101,11 +127,11 @@ describe("boundary guard: comment stripping disagrees with directive detection",
   });
 
   it("still refuses a directive that is only the last line of a stripped comment", () => {
-    // Unterminated block comment: the stripper stops scanning at the open
-    // delimiter, so the directive is neither stripped nor anchored at a line
-    // start in the original. RFC 0012 says the original source still reaches
-    // the tokenizer, so the outcome must be the *boundary* refusal, not a
-    // tokenizer RangeError about `#`.
+    // Unterminated block comment: the tail is kept verbatim so a directive
+    // that only appears there is still refused at the boundary. The tokenizer
+    // would otherwise raise RangeError for the missing `*/`. The other
+    // direction is not a bypass: tokenize() also refuses an unterminated
+    // comment, so the tail never becomes subset tokens.
     const source = `${SUBSET}\n/*\n#include <common>`;
     const error = catchError(() => shaderCodeNode(source, [], "glsl"));
     expect(isFourError(error)).toBe(true);
@@ -116,11 +142,8 @@ describe("boundary guard: comment stripping disagrees with directive detection",
 
 describe("boundary guard: program-text markers", () => {
   it("refuses a main entry point split by a comment", () => {
-    // `void main` is the GLSL entry-point marker. A comment between the type
-    // and the name hides it from `\bvoid\s+main\s*\(` after stripping (the
-    // stripper joins `void` and `main` into `voidmain`), and the tokenizer
-    // then reports `voidmain` as an unknown value — a RangeError, not the
-    // boundary refusal.
+    // `void main` is the GLSL entry-point marker. Comment characters become
+    // spaces, so `void/*c*/main()` still matches `void\s+main`.
     const error = catchError(() =>
       shaderCodeNode("void/*c*/main() { }", [], "glsl"),
     );
@@ -151,10 +174,8 @@ describe("boundary guard: program-text markers", () => {
 
   it("does not apply the GLSL gl_ marker to a WGSL snippet", () => {
     // `gl_scale` is a perfectly ordinary WGSL function name: WGSL has no
-    // built-ins with that prefix and r187's `wgslFn` would emit it verbatim.
-    // `GLSL_PROGRAM_TEXT` runs before the language is consulted (the language
-    // is not even passed to `rawSourceReason`), so a legal WGSL declaration is
-    // refused as "raw GLSL program text".
+    // built-ins with that prefix. GLSL program markers run only for `glsl`
+    // and expression snippets.
     const source = "fn gl_scale(x: f32) -> f32 { return x * 2.0; }";
     const node = shaderCodeNode(source, [], "wgsl");
     expect(node.language).toBe("wgsl");
@@ -178,10 +199,8 @@ describe("boundary guard: program-text markers", () => {
 
 describe("boundary guard: error shape is entry-point consistent", () => {
   it("names shaderFunctionNode as the entry that refused", () => {
-    // `ShaderFunctionNode` inherits the guard from `ShaderCodeNode`'s
-    // constructor, which hard-codes the entry name, so the context claims
-    // `shaderCodeNode` even when the caller used `shaderFunctionNode`. A host
-    // logging `context.entry` would attribute the refusal to the wrong API.
+    // `ShaderFunctionNode` passes `shaderFunctionNode` as the constructor
+    // entry so `context.entry` names the factory the host called.
     const error = catchError(() =>
       shaderFunctionNode(`#include <common>\n${SUBSET}`, [], "glsl"),
     );
@@ -215,6 +234,31 @@ describe("boundary guard: error shape is entry-point consistent", () => {
     expect(error.context).toMatchObject({
       entry: "shaderExpressionNode",
       reason: "shader-chunk-include",
+    });
+  });
+});
+
+describe("boundary guard: quotes are not string delimiters", () => {
+  it("does not treat a quoted #include as a string that bypasses the tokenizer", () => {
+    // The subset has no string literals. `"` is an unsupported character; a
+    // quoted include must not compile, and `#include` mid-quote is not a
+    // line-anchored directive.
+    expect(() => shaderExpressionNode(screen(), '"#include <common>"')).toThrow(
+      RangeError,
+    );
+  });
+
+  it("still treats /* after a quote as a comment opener", () => {
+    // Quotes do not hide `/*`. An unterminated block keeps the tail, so a
+    // `void main` after `/*` is still the GLSL program marker — not a way to
+    // smuggle entry-point text past the guard, and not a legal expression.
+    const error = catchError(() =>
+      shaderExpressionNode(screen(), '"/* void main() { }"'),
+    );
+    expect(isFourError(error)).toBe(true);
+    expect(error.context).toMatchObject({
+      entry: "shaderExpressionNode",
+      reason: "glsl-program-source",
     });
   });
 });
@@ -260,6 +304,22 @@ describe("boundary guard: ordering", () => {
     );
     expect(isFourError(badIncludes)).toBe(true);
     expect(badIncludes.code).toBe("UNTRUSTED_INPUT_REJECTED");
+
+    const languageOnly = catchError(() => shaderCodeNode(SUBSET, [], "hlsl"));
+    expect(languageOnly).toBeInstanceOf(RangeError);
+    expect(isFourError(languageOnly)).toBe(false);
+  });
+
+  it("names shaderCodeNode when that factory refused", () => {
+    const error = catchError(() =>
+      shaderCodeNode("void main() { }", [], "glsl"),
+    );
+    expect(isFourError(error)).toBe(true);
+    expect(error.context).toMatchObject({
+      entry: "shaderCodeNode",
+      reason: "glsl-program-source",
+    });
+    expect(error.message).toContain("shaderCodeNode");
   });
 });
 

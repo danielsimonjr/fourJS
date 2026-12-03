@@ -10,6 +10,16 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-03 — Closer review of #1405 (PR #1465): CHANGELOG must say RFC 0012 is
+  **proposed**, not accepted. Unterminated `/*` keeps the tail for marker
+  detection (tokenizer still RangeErrors the missing `*/`, so a directive
+  cannot be compiled the other way). `// /*` is a line comment; `/* // */` is
+  one block. JS `/m` `^` matches after CR as well as LF. The subset has no
+  string literals: a quoted `#include` is a tokenizer `RangeError`; `/*` after
+  a quote is still a comment opener. Error order is TypeError, then the
+  `FourError` guard, then language `RangeError`. `context.entry` is
+  `shaderCodeNode`, `shaderFunctionNode`, or `shaderExpressionNode`.
+
 - 2026-12-03 — RFC 0012 proposed (#1405; owner accept pending): arbitrary Three GLSL program
   compatibility, shader-chunk compatibility and dynamic node expressions are
   recorded non-goals; `glsl`/`glslFn`/`wgsl`/`wgslFn` are

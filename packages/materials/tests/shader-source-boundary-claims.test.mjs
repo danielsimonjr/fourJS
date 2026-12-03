@@ -116,6 +116,8 @@ describe("RFC 0012 ledger claims", () => {
     const rfc = read("docs/rfcs/0012-shader-source-compatibility.md");
     const status = /- \*\*Status:\*\* (\S+)/.exec(rfc);
     expect(status?.[1]).toBe("proposed");
+    expect(read("CHANGELOG.md")).toMatch(/Proposed RFC 0012/);
+    expect(read("CHANGELOG.md")).not.toMatch(/Accepted RFC 0012/);
   });
 });
 
