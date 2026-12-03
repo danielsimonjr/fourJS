@@ -27,6 +27,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
   `parity-score.json`: §96 and RFC 0001 forbid a source-string material, and this
   packet adds no runtime GLSL or WGSL path. The package test locks the absence of
   those four exports.
+
 ### 2026-12-03 — Lint on a clean checkout (#1457)
 
 - `bun run lint` no longer fails before a build. Type-aware oxlint resolves
