@@ -196,6 +196,31 @@ export function encodeStorageAttributeUpload(
   return out;
 }
 
+/**
+ * Drops vec3 upload padding so readback matches the attribute's packed array.
+ * Narrow integer widening stays on the GPU, as r187's readback does.
+ */
+export function decodeStorageAttributeReadback(
+  bytes: ArrayBuffer,
+  layout: StorageAttributeUploadLayout,
+): ArrayBuffer {
+  if (layout.itemSize !== 3 || bytes.byteLength <= layout.packedByteLength) {
+    return bytes;
+  }
+  const stride = storageGpuStride(layout.itemSize);
+  const packed = new ArrayBuffer(layout.packedByteLength);
+  const out = new DataView(packed);
+  const src = new DataView(bytes);
+  for (let i = 0; i < layout.count; i++)
+    for (let c = 0; c < layout.itemSize; c++)
+      out.setUint32(
+        (i * layout.itemSize + c) * 4,
+        src.getUint32((i * stride + c) * 4, true),
+        true,
+      );
+  return packed;
+}
+
 /** Layout retained so {@link writeComputeBuffer} can re-encode packed edits. */
 export interface StorageAttributeUploadLayout {
   readonly itemSize: 1 | 2 | 3 | 4;
@@ -487,9 +512,15 @@ export async function readComputeBufferBytes(
       byteLength,
     );
     if (mapped === null) return null;
-    if (!destination) return mapped.slice(0);
-    new Uint8Array(destination.buffer, 0, byteLength).set(
-      new Uint8Array(mapped),
+    const decoded =
+      buffer.storageLayout !== undefined &&
+      byteOffset === 0 &&
+      byteLength === buffer.byteLength
+        ? decodeStorageAttributeReadback(mapped, buffer.storageLayout)
+        : mapped;
+    if (!destination) return decoded.slice(0);
+    new Uint8Array(destination.buffer, 0, decoded.byteLength).set(
+      new Uint8Array(decoded),
     );
     return destination.buffer;
   } finally {
