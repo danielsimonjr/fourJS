@@ -24,6 +24,7 @@
  * approximated — the last is #1385's packet, and an unsupported construct is a
  * compile error, never a silently dropped value (§60, §96).
  */
+import { FourError } from "@fourjs/core";
 import {
   ShaderExpression,
   type ShaderGraphBuilder,
@@ -123,6 +124,148 @@ export interface ShaderSnippetFunction {
   readonly body: readonly SnippetStatement[];
 }
 
+/**
+ * Why the §96 boundary refused a raw shader source string (RFC 0012). Every
+ * reason is a category of r187 source text that a closed graph must not
+ * compile, recorded so a host can log the policy that fired without parsing
+ * the message.
+ */
+type RawSourceReason =
+  /** A `#include` / `#version` directive: r187 `ShaderChunk` splice text. */
+  | "shader-chunk-include"
+  /** GLSL program text: a `main` entry point or a `gl_` built-in. */
+  | "glsl-program-source"
+  /** WGSL program text: entry-point or resource attributes. */
+  | "wgsl-program-source"
+  /** A reference r187 would resolve against its open node grammar. */
+  | "dynamic-node-expression";
+
+/**
+ * Line-anchored GLSL preprocessor directives. The r187 `ShaderChunk` route is
+ * `#include <name>`; `#version` only appears in whole-program text. Anchoring
+ * to a line start keeps a comment that merely mentions the directive from
+ * being refused.
+ */
+const PREPROCESSOR_DIRECTIVE = /^[ \t]*#[ \t]*(?:include|version)\b/m;
+
+/** GLSL program text: the `main` entry point or a `gl_` built-in identifier. */
+const GLSL_PROGRAM_TEXT = /\b(?:void\s+main\s*\(|gl_[A-Za-z])/;
+
+/** WGSL program text: entry-point and resource attributes never appear in a snippet. */
+const WGSL_PROGRAM_TEXT =
+  /@(?:vertex|fragment|compute|builtin|location|group|binding)\b/;
+
+/** Whether to run GLSL-only or WGSL-only program markers on stripped text. */
+type RawSourceLanguageScope = ShaderCodeLanguage | "expression";
+
+/**
+ * Strips GLSL/WGSL comments to whitespace for boundary marker detection.
+ * Newlines are preserved; every other comment character becomes a space so an
+ * inline block comment cannot join tokens such as void and main. Block comments
+ * do not nest: the first close delimiter wins. An unterminated block comment
+ * leaves the tail verbatim so a directive that only appears there is still
+ * refused at the boundary; the original source still reaches the tokenizer for
+ * subset errors.
+ */
+function stripCommentsForMarkers(source: string): string {
+  const body = source.startsWith("\uFEFF") ? source.slice(1) : source;
+  let out = "";
+  let index = 0;
+  while (index < body.length) {
+    if (body.startsWith("//", index)) {
+      while (index < body.length && body[index] !== "\n") {
+        out += " ";
+        index += 1;
+      }
+      if (index < body.length) {
+        out += "\n";
+        index += 1;
+      }
+      continue;
+    }
+    if (body.startsWith("/*", index)) {
+      const end = body.indexOf("*/", index + 2);
+      if (end < 0) {
+        out += body.slice(index);
+        break;
+      }
+      for (let at = index; at < end + 2; at += 1)
+        out += body[at] === "\n" ? "\n" : " ";
+      index = end + 2;
+      continue;
+    }
+    out += body[index];
+    index += 1;
+  }
+  return out;
+}
+
+/**
+ * Classifies raw r187 shader source text before anything parses it. Returns
+ * the boundary reason, or `undefined` when the string carries none of the
+ * program markers and may proceed to the subset compiler.
+ */
+function rawSourceReason(
+  source: string,
+  language: RawSourceLanguageScope,
+): RawSourceReason | undefined {
+  const stripped = stripCommentsForMarkers(source);
+  if (PREPROCESSOR_DIRECTIVE.test(stripped)) return "shader-chunk-include";
+  const checkGlsl = language === "glsl" || language === "expression";
+  const checkWgsl = language === "wgsl" || language === "expression";
+  if (checkGlsl && GLSL_PROGRAM_TEXT.test(stripped))
+    return "glsl-program-source";
+  if (checkWgsl && WGSL_PROGRAM_TEXT.test(stripped))
+    return "wgsl-program-source";
+  return undefined;
+}
+
+const RAW_SOURCE_MESSAGES: Readonly<Record<RawSourceReason, string>> = {
+  "shader-chunk-include":
+    "a shader-chunk include is raw program text, not a graph; fourJS compiles typed shader graphs (§60, RFC 0012).",
+  "glsl-program-source":
+    "raw GLSL program text is not accepted; author a graph or use the offline transpiler (§60, RFC 0012).",
+  "wgsl-program-source":
+    "raw WGSL program text is not accepted; author a graph or use the offline transpiler (§60, RFC 0012).",
+  "dynamic-node-expression":
+    "a dynamic node expression resolves against r187's open node grammar, which a closed graph cannot; only declared types, constructors and included functions resolve here (§60, RFC 0012).",
+};
+
+/**
+ * Refuses raw r187 shader source at the §96 boundary, before the string is
+ * parsed, walked, or compiled (RFC 0012). The message names the entry point
+ * and the category; the `context` carries both.
+ */
+function rejectRawShaderSource(
+  source: string,
+  entry: string,
+  language: RawSourceLanguageScope,
+): void {
+  const reason = rawSourceReason(source, language);
+  if (reason === undefined) return;
+  throw new FourError(
+    "UNTRUSTED_INPUT_REJECTED",
+    `${entry}: ${RAW_SOURCE_MESSAGES[reason]}`,
+    { context: { entry, reason } },
+  );
+}
+
+/** Refuses one dynamic reference in an expression snippet (RFC 0012). */
+function refuseDynamicReference(at: number, name: string): never {
+  throw new FourError(
+    "UNTRUSTED_INPUT_REJECTED",
+    `shader code nodes: unknown value ${JSON.stringify(name)} is a dynamic node expression, not a subset value; ${RAW_SOURCE_MESSAGES["dynamic-node-expression"]}`,
+    {
+      context: {
+        entry: "shaderExpressionNode",
+        reason: "dynamic-node-expression",
+        name,
+        at,
+      },
+    },
+  );
+}
+
 type Token =
   | { readonly kind: "number"; readonly value: number; readonly at: number }
   | { readonly kind: "name"; readonly value: string; readonly at: number }
@@ -213,6 +356,9 @@ class SnippetParser {
     tokens: Token[],
     types: Readonly<Record<string, ShaderSnippetType>>,
     known: ReadonlyMap<string, ShaderSnippetFunction>,
+    /** True when parsing an `ExpressionNode` snippet, where every unresolved
+     * reference is a dynamic node expression rather than a scope typo. */
+    private readonly expression = false,
   ) {
     this.#tokens = tokens;
     this.#types = types;
@@ -608,8 +754,13 @@ class SnippetParser {
     if (RESERVED.has(token.value))
       refuse(token.at, `${JSON.stringify(token.value)} is outside this subset`);
     const type = this.#scope.get(token.value);
-    if (type === undefined)
+    if (type === undefined) {
+      // In an expression snippet there is no scope to have a typo in: every
+      // unresolved name is a reference r187 would resolve against its node
+      // grammar, which fourJS refuses outright (RFC 0012).
+      if (this.expression) refuseDynamicReference(token.at, token.value);
       refuse(token.at, `unknown value ${JSON.stringify(token.value)}`);
+    }
     return { type, ast: { kind: "name", name: token.value } };
   }
 
@@ -648,8 +799,12 @@ class SnippetParser {
       };
     }
     const callee = this.#known.get(name) ?? this.#signatures.get(name);
-    if (callee === undefined)
+    if (callee === undefined) {
+      // Same expression-mode rule as an unresolved name: a call r187's grammar
+      // would resolve is a dynamic node expression (RFC 0012).
+      if (this.expression) refuseDynamicReference(at, name);
       refuse(at, `unknown function ${JSON.stringify(name)}`);
+    }
     if (callee.inputs.length !== args.length)
       refuse(
         at,
@@ -855,9 +1010,20 @@ export class ShaderCodeNode {
     source = "",
     includes: readonly ShaderCodeNode[] = [],
     language: ShaderCodeLanguage = "glsl",
+    entry: "shaderCodeNode" | "shaderFunctionNode" = "shaderCodeNode",
   ) {
     if (typeof source !== "string")
       throw new TypeError("shaderCodeNode: source must be a string.");
+    // The §96 boundary runs before language validation: an invalid spelling still
+    // carries raw program markers, so check both families until the language is
+    // known to be glsl or wgsl (RFC 0012).
+    const boundaryLanguage: RawSourceLanguageScope =
+      language === "wgsl"
+        ? "wgsl"
+        : language === "glsl"
+          ? "glsl"
+          : "expression";
+    rejectRawShaderSource(source, entry, boundaryLanguage);
     for (const include of includeList(includes))
       if (!(include instanceof ShaderCodeNode))
         throw new TypeError(
@@ -959,10 +1125,12 @@ export function shaderExpressionNode(
 ): ShaderExpression {
   if (typeof snippet !== "string")
     throw new TypeError("shaderExpressionNode: snippet must be a string.");
+  rejectRawShaderSource(snippet, "shaderExpressionNode", "expression");
   const parsed = new SnippetParser(
     tokenize(snippet),
     EXPRESSION_TYPES,
     new Map(),
+    true,
   ).parseExpression();
   if (nodeType !== undefined && nodeType !== parsed.type)
     throw new RangeError(
@@ -990,7 +1158,7 @@ export class ShaderFunctionNode extends ShaderCodeNode {
     includes: readonly ShaderCodeNode[] = [],
     language: ShaderCodeLanguage = "glsl",
   ) {
-    super(source, includes, language);
+    super(source, includes, language, "shaderFunctionNode");
     const signature = new SnippetParser(
       tokenize(source),
       language === "wgsl" ? WGSL_TYPES : GLSL_TYPES,

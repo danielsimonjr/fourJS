@@ -10,6 +10,30 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-03 — Closer review of #1405 (PR #1465): CHANGELOG must say RFC 0012 is
+  **proposed**, not accepted. Unterminated `/*` keeps the tail for marker
+  detection (tokenizer still RangeErrors the missing `*/`, so a directive
+  cannot be compiled the other way). `// /*` is a line comment; `/* // */` is
+  one block. JS `/m` `^` matches after CR as well as LF. The subset has no
+  string literals: a quoted `#include` is a tokenizer `RangeError`; `/*` after
+  a quote is still a comment opener. Error order is TypeError, then the
+  `FourError` guard, then language `RangeError`. `context.entry` is
+  `shaderCodeNode`, `shaderFunctionNode`, or `shaderExpressionNode`.
+
+- 2026-12-03 — RFC 0012 proposed (#1405; owner accept pending): arbitrary Three GLSL program
+  compatibility, shader-chunk compatibility and dynamic node expressions are
+  recorded non-goals; `glsl`/`glslFn`/`wgsl`/`wgslFn` are
+  documented-unverifiable with no parity credit. `packages/materials/src/shader-code-nodes.ts`
+  refuses raw source strings with `FourError` `UNTRUSTED_INPUT_REJECTED` and a
+  stable `context.reason` (`shader-chunk-include`, `glsl-program-source`,
+  `wgsl-program-source`, `dynamic-node-expression`) before the subset compiler
+  runs; one comment-aware stripped scan drives preprocessor and program-text
+  markers (BOM strip, space-preserving comment removal, unterminated tail kept
+  for directives) and in-subset syntax errors stay `RangeError`s. Boundary
+  checks: `shader-source-boundary.test.mjs`,
+  `shader-source-boundary-challenger.test.mjs`,
+  `shader-source-boundary-claims.test.mjs`.
+
 - 2026-12-03 — Type-aware lint needs the built declarations, and that is now
   automated rather than documented. `bun run lint` runs `tools/lint.mjs`,
   which checks each package's `dist/index.d.ts`, builds only what is missing,
