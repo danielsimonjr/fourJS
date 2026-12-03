@@ -553,7 +553,7 @@ it("orders DFGLUT.x as scale and fab.y as bias like r187 EnvironmentBRDF", () =>
   const dotNV = 1;
   const specularColor = [0.04, 0.04, 0.04] as const;
   const specularF90 = 1;
-  const halves = GGX_DFG_LUT_HALVES;
+  const halves = GGX_DFG_LUT_HALVES as unknown as readonly number[];
   const oracle = expectedEnvironmentBrdf(
     halves,
     roughness,
