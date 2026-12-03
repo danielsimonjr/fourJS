@@ -1,8 +1,8 @@
 # RFC 0012: Shader source compatibility — Three GLSL, shader chunks and dynamic node expressions
 
-- **Status:** accepted 2026-12-03 (owner decision delegated to the parity program; recorded as issue [#1405](https://github.com/danielsimonjr/fourJS/issues/1405))
+- **Status:** proposed
 - **Date:** 2026-12-03
-- **Owner decision:** accepted 2026-12-03 (issue #1405 directs a per-item decision so no ledger row stays open without one)
+- **Owner decision:** pending (issue [#1405](https://github.com/danielsimonjr/fourJS/issues/1405) records the decision for owner accept or reject)
 - **Spec sections affected:** §57 (materials), §60 (shader system, revision 1.11), §62 (backends), §79–§80 (scene format), §89 (`FourError` codes), §96 (security boundaries), §98 (package architecture)
 
 ## Context

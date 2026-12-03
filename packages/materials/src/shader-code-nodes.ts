@@ -155,30 +155,49 @@ const GLSL_PROGRAM_TEXT = /\b(?:void\s+main\s*\(|gl_[A-Za-z])/;
 const WGSL_PROGRAM_TEXT =
   /@(?:vertex|fragment|compute|builtin|location|group|binding)\b/;
 
+/** Whether to run GLSL-only or WGSL-only program markers on stripped text. */
+type RawSourceLanguageScope = ShaderCodeLanguage | "expression";
+
 /**
- * Removes GLSL/WGSL comments so marker detection only sees program text. The
- * result is never parsed: an unterminated block comment stops the scan and the
- * original source still reaches the tokenizer, which reports it itself.
+ * Strips GLSL/WGSL comments to whitespace for boundary marker detection.
+ * Newlines are preserved; every other comment character becomes a space so an
+ * inline block comment cannot join tokens such as void and main. Block comments
+ * do not nest: the first close delimiter wins. An unterminated block comment
+ * leaves the tail verbatim so a directive that only appears there is still
+ * refused at the boundary; the original source still reaches the tokenizer for
+ * subset errors.
  */
-function withoutComments(source: string): string {
-  let text = "";
+function stripCommentsForMarkers(source: string): string {
+  const body = source.startsWith("\uFEFF") ? source.slice(1) : source;
+  let out = "";
   let index = 0;
-  while (index < source.length) {
-    if (source.startsWith("//", index)) {
-      const newline = source.indexOf("\n", index);
-      index = newline < 0 ? source.length : newline + 1;
+  while (index < body.length) {
+    if (body.startsWith("//", index)) {
+      while (index < body.length && body[index] !== "\n") {
+        out += " ";
+        index += 1;
+      }
+      if (index < body.length) {
+        out += "\n";
+        index += 1;
+      }
       continue;
     }
-    if (source.startsWith("/*", index)) {
-      const end = source.indexOf("*/", index + 2);
-      if (end < 0) break;
+    if (body.startsWith("/*", index)) {
+      const end = body.indexOf("*/", index + 2);
+      if (end < 0) {
+        out += body.slice(index);
+        break;
+      }
+      for (let at = index; at < end + 2; at += 1)
+        out += body[at] === "\n" ? "\n" : " ";
       index = end + 2;
       continue;
     }
-    text += source[index];
+    out += body[index];
     index += 1;
   }
-  return text;
+  return out;
 }
 
 /**
@@ -186,11 +205,18 @@ function withoutComments(source: string): string {
  * the boundary reason, or `undefined` when the string carries none of the
  * program markers and may proceed to the subset compiler.
  */
-function rawSourceReason(source: string): RawSourceReason | undefined {
-  if (PREPROCESSOR_DIRECTIVE.test(source)) return "shader-chunk-include";
-  const text = withoutComments(source);
-  if (GLSL_PROGRAM_TEXT.test(text)) return "glsl-program-source";
-  if (WGSL_PROGRAM_TEXT.test(text)) return "wgsl-program-source";
+function rawSourceReason(
+  source: string,
+  language: RawSourceLanguageScope,
+): RawSourceReason | undefined {
+  const stripped = stripCommentsForMarkers(source);
+  if (PREPROCESSOR_DIRECTIVE.test(stripped)) return "shader-chunk-include";
+  const checkGlsl = language === "glsl" || language === "expression";
+  const checkWgsl = language === "wgsl" || language === "expression";
+  if (checkGlsl && GLSL_PROGRAM_TEXT.test(stripped))
+    return "glsl-program-source";
+  if (checkWgsl && WGSL_PROGRAM_TEXT.test(stripped))
+    return "wgsl-program-source";
   return undefined;
 }
 
@@ -210,8 +236,12 @@ const RAW_SOURCE_MESSAGES: Readonly<Record<RawSourceReason, string>> = {
  * parsed, walked, or compiled (RFC 0012). The message names the entry point
  * and the category; the `context` carries both.
  */
-function rejectRawShaderSource(source: string, entry: string): void {
-  const reason = rawSourceReason(source);
+function rejectRawShaderSource(
+  source: string,
+  entry: string,
+  language: RawSourceLanguageScope,
+): void {
+  const reason = rawSourceReason(source, language);
   if (reason === undefined) return;
   throw new FourError(
     "UNTRUSTED_INPUT_REJECTED",
@@ -980,12 +1010,16 @@ export class ShaderCodeNode {
     source = "",
     includes: readonly ShaderCodeNode[] = [],
     language: ShaderCodeLanguage = "glsl",
+    entry: "shaderCodeNode" | "shaderFunctionNode" = "shaderCodeNode",
   ) {
     if (typeof source !== "string")
       throw new TypeError("shaderCodeNode: source must be a string.");
-    // The §96 boundary runs before the subset compiler: raw r187 program text
-    // is a category fourJS does not compile, whatever the language (RFC 0012).
-    rejectRawShaderSource(source, "shaderCodeNode");
+    // The §96 boundary runs before language validation: an invalid spelling still
+    // carries raw program markers, so check both families until the language is
+    // known to be glsl or wgsl (RFC 0012).
+    const boundaryLanguage: RawSourceLanguageScope =
+      language === "wgsl" ? "wgsl" : language === "glsl" ? "glsl" : "expression";
+    rejectRawShaderSource(source, entry, boundaryLanguage);
     for (const include of includeList(includes))
       if (!(include instanceof ShaderCodeNode))
         throw new TypeError(
@@ -1087,7 +1121,7 @@ export function shaderExpressionNode(
 ): ShaderExpression {
   if (typeof snippet !== "string")
     throw new TypeError("shaderExpressionNode: snippet must be a string.");
-  rejectRawShaderSource(snippet, "shaderExpressionNode");
+  rejectRawShaderSource(snippet, "shaderExpressionNode", "expression");
   const parsed = new SnippetParser(
     tokenize(snippet),
     EXPRESSION_TYPES,
@@ -1120,7 +1154,7 @@ export class ShaderFunctionNode extends ShaderCodeNode {
     includes: readonly ShaderCodeNode[] = [],
     language: ShaderCodeLanguage = "glsl",
   ) {
-    super(source, includes, language);
+    super(source, includes, language, "shaderFunctionNode");
     const signature = new SnippetParser(
       tokenize(source),
       language === "wgsl" ? WGSL_TYPES : GLSL_TYPES,
