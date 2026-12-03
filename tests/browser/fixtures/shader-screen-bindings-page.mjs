@@ -84,10 +84,10 @@ const screenRows = [
   },
 ];
 
-// Every rectangle satisfies 2*y + height == target height, so the same four
-// numbers place the rect on the same rows despite fourJS counting the effect
-// rect's y from the bottom edge and r187 counting a render-target viewport's
-// y from the top.
+// Every rectangle satisfies 2*y + height == target height, so y' = h - y - height
+// equals the authored y for these passes. fourJS converts bottom-origin effect
+// rects to top-origin viewport uniforms before binding; asymmetric rects are in
+// shader-screen-bindings-asymmetric-page.mjs.
 const passes = [
   { dpr: 1, w: 6, h: 4, rect: { x: 1, y: 1, width: 3, height: 2 } },
   { dpr: 1, w: 6, h: 6, rect: { x: 2, y: 2, width: 2, height: 2 } },

@@ -4839,12 +4839,13 @@ kinematic-controller, motion, pose-target, rigid-body`) and requires each regist
   GLSL, false for WGSL) and fourJS emits the same GLSL form while reading WebGPU's
   position directly; fourJS `readPixels` rows are bottom-up on both backends, and r187's
   WebGPU readback is flipped in the fixture, so buffer coordinates agree. (2) fourJS
-  effect rects count y from the bottom edge while r187 render-target viewports count it
-  from the top (both backends; r187's WebGL backend converts), so fixture rects satisfy
-  two times y plus height equals target height to share one set of numbers; the reported
-  rectangle values are the fed numbers on both sides. With a render target bound, pixel
-  ratio does not enter these metrics on either engine — r187's ScreenNode reads the
-  bound target directly — and the fixture asserts that at ratio 2.
+  effect rects count y from the bottom edge (authoring) while r187 render-target viewports
+  count y from the top; `writeEffectViewport` converts with y' = targetHeight - y - height
+  before binding `passViewport`, so the `viewport` factory matches r187 for any rect. The
+  symmetric fixture still uses 2*y + height == target height (where y' equals y).
+  `shader-screen-bindings-asymmetric-*` probes rects where that identity fails. With a
+  render target bound, pixel ratio does not enter these metrics on either engine — r187's
+  ScreenNode reads the bound target directly — and the fixture asserts that at ratio 2.
 
 ## Open questions
 

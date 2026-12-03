@@ -44,17 +44,13 @@ export function expectedAsymmetricRow(
   by: number,
 ): number[] | null;
 
-/** Each engine's `viewport`, in that engine's own y convention. */
-export function expectedViewport(
-  pass: AsymmetricPass,
-  engine: "native" | "reference",
-): number[];
+/** `viewport` on both engines (r187 top-origin y). */
+export function expectedViewport(pass: AsymmetricPass): number[];
 
-/** Expected `viewportUV` for one texel, against the engine's own `viewport`. */
+/** Expected `viewportUV` for one texel. */
 export function expectedViewportUv(
   op: string,
   pass: AsymmetricPass,
   bx: number,
   by: number,
-  engine: "native" | "reference",
 ): number[] | null;

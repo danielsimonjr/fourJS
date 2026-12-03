@@ -862,12 +862,12 @@ geometry-only CPU oracle. Screen y counts from the top of the destination on
 both engines: r187's GLSL builder rewrites the fragment coordinate onto a
 top-left origin and its WGSL builder reads WebGPU's top-left position as is,
 and fourJS emits the same top-left form on WebGL and reads WebGPU's position
-directly. Readback rows are bottom-up on every path the fixture reads. The
-viewport rectangles satisfy two times y plus height equals target height, so
-one set of numbers places each rectangle on the same rows even though fourJS
-effect rects count y from the bottom edge and r187 render-target viewports
-count it from the top; the reported rectangle values are the fed numbers on
-both engines. Pixel ratio is asserted not to enter a target-bound screen
+directly. Readback rows are bottom-up on every path the fixture reads.
+`writeEffectViewport` converts authored effect-rect y to r187's top-origin
+viewport y before binding, so the viewport factory matches r187 for any
+rectangle; the symmetric passes also satisfy two times y plus height equals
+target height. The asymmetric sibling fixture varies rectangles where that
+identity fails. Pixel ratio is asserted not to enter a target-bound screen
 metric on either engine — the duplicate ratio-2 pass of the ratio-1 geometry
 must match it exactly — while a second size and two moved origins make every
 screen row change across passes. `screenUV` is coordinate over destination

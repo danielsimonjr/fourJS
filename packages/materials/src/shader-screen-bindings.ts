@@ -35,9 +35,9 @@ export function shaderScreenSize(b: ShaderGraphBuilder): ShaderExpression {
 
 /**
  * r187 `viewport` factory — the active screen-pass rectangle as physical x, y,
- * width and height. fourJS reports the rectangle's bottom-left origin (§7a);
- * r187 stores the same rectangle with a top-left origin, so a caller that
- * feeds each engine its own convention sees the same drawn region.
+ * width and height. Authored {@link @fourjs/render!EffectDestinationRect | effect
+ * rects} count y from the destination bottom (§7a); the bound uniform matches
+ * r187's render-target viewport with top-origin y.
  */
 export function shaderViewport(b: ShaderGraphBuilder): ShaderExpression {
   return b.viewport();

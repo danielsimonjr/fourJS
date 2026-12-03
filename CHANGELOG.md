@@ -21,6 +21,8 @@ specification; until then, entries are grouped by date under **Unreleased**.
 - Added `@fourjs/materials` `shaderFrontFacing`, `shaderScreenCoordinate`,
   `shaderScreenSize` and `shaderViewport` (`shader-screen-bindings.ts`),
   wrapping the existing screen-graph builtins.
+- `writeEffectViewport` now reports r187's top-origin `viewport.y` while effect-rect
+  authoring stays bottom-origin (§7a).
 
 ### 2026-12-03 — Wave 4 plan review (PR #1463)
 

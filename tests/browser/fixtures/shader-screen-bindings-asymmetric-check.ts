@@ -2,10 +2,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { loadProbe } from "./cube-background-check.js";
 import {
   expectedAsymmetricRow,
-  expectedViewport,
   expectedViewportUv,
   insideRect,
-  referenceViewportY,
 } from "./shader-screen-bindings-asymmetric-expected.mjs";
 
 interface ScreenRow {
@@ -136,10 +134,9 @@ export function registerShaderScreenBindingsAsymmetricTest(): void {
           const actual = row.actual.slice(offset, offset + 4);
           const reference = row.reference.slice(offset, offset + 4);
           const expected = expectedAsymmetricRow(row.op, row, bx, by);
-          const actualExpected =
-            expectedViewportUv(row.op, row, bx, by, "native") ?? expected;
-          const referenceExpected =
-            expectedViewportUv(row.op, row, bx, by, "reference") ?? expected;
+          const viewportUv = expectedViewportUv(row.op, row, bx, by);
+          const actualExpected = viewportUv ?? expected;
+          const referenceExpected = viewportUv ?? expected;
           if (actualExpected === null) {
             expect(actual, `${label(row)} fourJS clear ${bx},${by}`).toEqual([
               0, 0, 0, 0,
@@ -205,60 +202,9 @@ export function registerShaderScreenBindingsAsymmetricTest(): void {
   });
 
   /**
-   * `viewport` reports each engine's own rectangle, and the two only coincide
-   * when 2*y + height == target height — which no pass here satisfies. So the
-   * numbers must differ, by exactly the rectangle height, while describing the
-   * same physical band.
-   */
-  test("viewport differs between the engines by the rectangle height", async ({
-    page,
-  }, testInfo) => {
-    testInfo.setTimeout(120_000);
-    const { screen } = await probe(page, testInfo.project.name === "webgpu");
-    for (const row of screen.filter((each) => each.op === "viewport")) {
-      const offset = rectOffset(row);
-      const actual = row.actual.slice(offset, offset + 4);
-      const reference = row.reference.slice(offset, offset + 4);
-      const native = expectedViewport(row, "native");
-      const ref = expectedViewport(row, "reference");
-      for (let c = 0; c < 4; c++) {
-        expect(actual[c], `${label(row)} fourJS viewport c${c}`).toBe(
-          native[c],
-        );
-        expect(reference[c], `${label(row)} r187 viewport c${c}`).toBe(ref[c]);
-      }
-      // x, width and height agree; y differs by h - 2*y - height.
-      expect(actual[0], `${label(row)} viewport x`).toBe(reference[0]);
-      expect(actual[2], `${label(row)} viewport width`).toBe(reference[2]);
-      expect(actual[3], `${label(row)} viewport height`).toBe(reference[3]);
-      expect(actual[1], `${label(row)} viewport y must not coincide`).not.toBe(
-        reference[1],
-      );
-      expect(
-        Math.abs(actual[1] - reference[1]),
-        `${label(row)} viewport y gap`,
-      ).toBe(Math.abs(row.h - 2 * row.rect.y - row.rect.height));
-      // Same physical band: r187's y for fourJS's rectangle is r187's y.
-      expect(
-        referenceViewportY(
-          {
-            x: actual[0],
-            y: actual[1],
-            width: actual[2],
-            height: actual[3],
-          },
-          row.h,
-        ),
-        `${label(row)} r187 y for fourJS's rect`,
-      ).toBe(reference[1]);
-    }
-  });
-
-  /**
    * The parity claim for the credited name: one number, two engines. On the
-   * asymmetric rects a fourJS `viewport` that reports the bottom-left y while
-   * r187 reports the top-left y disagrees here, which is the defect this test
-   * is for.
+   * asymmetric rects, a mismatch between fourJS and r187 on `viewport.y`
+   * disagrees here.
    */
   test("viewport is the same value on both engines", async ({
     page,
@@ -289,16 +235,8 @@ export function registerShaderScreenBindingsAsymmetricTest(): void {
       for (let by = row.rect.y; by < row.rect.y + row.rect.height; by++) {
         for (let bx = row.rect.x; bx < row.rect.x + row.rect.width; bx++) {
           const offset = 4 * (by * row.w + bx);
-          const nativeExpected =
-            expectedViewportUv(row.op, row, bx, by, "native") ??
-            expectedViewportUv(row.op, row, bx, by, "reference");
-          const refExpected = expectedViewportUv(
-            row.op,
-            row,
-            bx,
-            by,
-            "reference",
-          );
+          const nativeExpected = expectedViewportUv(row.op, row, bx, by);
+          const refExpected = expectedViewportUv(row.op, row, bx, by);
           expect(nativeExpected, `${label(row)} uv at ${bx},${by}`).not.toBe(
             null,
           );

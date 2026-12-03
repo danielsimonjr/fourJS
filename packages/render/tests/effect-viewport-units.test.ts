@@ -25,12 +25,6 @@ describe("writeEffectViewport", () => {
     return [...out];
   };
 
-  it("reports the authored rectangle unchanged", () => {
-    expect(write(6, 6, { x: 1, y: 1, width: 3, height: 2 })).toEqual([
-      1, 1, 3, 2,
-    ]);
-  });
-
   it("reports the r187 render-target viewport y for the same rectangle", () => {
     // The authored rect (y = 1, height = 2) in a 6-tall destination occupies
     // readback rows 1 and 2. r187 stores the same band as y = 6 - 1 - 2 = 3.

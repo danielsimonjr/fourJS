@@ -37,26 +37,23 @@ export function expectedAsymmetricRow(op, pass, bx, by) {
 /**
  * Expected `viewportUV` for one texel, in the engine's own convention.
  *
- * r187 documents `viewportUV = (screenCoordinate - viewport.xy) / viewport.zw`,
- * so the quotient is evaluated against the `viewport` that engine reports: a
- * bottom-left `viewport` produces `(cy - rect.y) / height` and a top-left one
- * produces `(cy - (h - rect.y - height)) / height`. The two agree only when
- * 2*y + height == h, which no pass here satisfies — so this row is a second
- * reading of the y-origin question rather than a restatement of the first.
+ * r187 documents `viewportUV = (screenCoordinate - viewport.xy) / viewport.zw`
+ * with a top-origin `viewport.y`. Both engines bind that convention after
+ * fourJS converts authored effect rects at the uniform write site.
  */
-export function expectedViewportUv(op, pass, bx, by, engine) {
+export function expectedViewportUv(op, pass, bx, by) {
   if (op !== "viewportUV") return null;
   if (!insideRect(pass.rect, bx, by)) return null;
   const cx = bx + 0.5;
   const cy = pass.h - 1 - by + 0.5;
-  const [vx, vy, vw, vh] = expectedViewport(pass, engine);
+  const [vx, vy, vw, vh] = expectedViewport(pass);
   return [(cx - vx) / vw, (cy - vy) / vh, 0, 1];
 }
 
-/** Each engine's `viewport`, in that engine's own y convention. */
-export function expectedViewport(pass, engine) {
+/** `viewport` on both engines: r187 render-target convention (top-origin y). */
+export function expectedViewport(pass) {
   const { h, rect } = pass;
-  const y = engine === "reference" ? referenceViewportY(rect, h) : rect.y;
+  const y = referenceViewportY(rect, h);
   return [rect.x, y, rect.width, rect.height];
 }
 

@@ -13,12 +13,12 @@
  * top-left), and fourJS emits the same top-left form on WebGL and reads
  * WebGPU's top-left position directly.
  *
- * Viewport rectangles are fed with y values that place the rectangle at the
- * same rows on both engines despite the two conventions (fourJS effect rects
- * count y from the bottom edge, r187 render-target viewports from the top):
- * every rect in the fixture satisfies 2*y + height == target height, so one
- * number serves both. The value rows compare what each engine reports for the
- * rectangle itself, which is the same fed numbers on both sides.
+ * The `viewport` factory reports r187's render-target viewport: `y` from the
+ * destination top. fourJS converts authored effect-rect `y` (bottom origin)
+ * with y' = targetHeight - y - height before binding the uniform. Every rect
+ * in this fixture also satisfies 2*y + height == target height, so y' equals
+ * the authored y for these passes; asymmetric coverage lives in the
+ * `shader-screen-bindings-asymmetric-*` probe.
  */
 
 /** Expected RGBA for one texel of a screen-metric row, or null outside the drawn rect. */
@@ -33,7 +33,8 @@ export function expectedScreenRow(op, pass, bx, by) {
   if (op === "screenSize") return [w, h, 0, 1];
   if (op === "screenUV")
     return [cx / w, cy / h, (cy - rect.y) / rect.height, 1];
-  if (op === "viewport") return [rect.x, rect.y, rect.width, rect.height];
+  if (op === "viewport")
+    return [rect.x, h - rect.y - rect.height, rect.width, rect.height];
   return null;
 }
 
