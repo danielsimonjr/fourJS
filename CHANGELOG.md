@@ -19,12 +19,15 @@ specification; until then, entries are grouped by date under **Unreleased**.
   matrix-owned camera and a hierarchy whose fixed-matrix child survives two
   parent rotation edits. Malformed camera records throw instead of degrading
   into groups. No `three/tsl` name changes: the documented lower bound stays
-  at 807 of 819.
+  at 812 of 819.
 - The Object JSON camera reader now assigns a serialized view tile verbatim
   the way r187's `ObjectLoader` does and only recomputes the projection. The
   previous path called `setViewOffset`, which re-derived `aspect` from the
   tile's full image and lost an aspect authored after tiling or a tile that
-  r187 had cleared.
+  r187 had cleared. Review (#1469): a missing `enabled` flag is not coerced
+  to true; enabled tiles with non-positive or incomplete dimensions throw like
+  `setViewOffset`; `threeCameraLens` rejects non-finite orthographic bounds and
+  other lens scalars instead of emitting JSON null.
 
 ### 2026-12-03 — Shader source compatibility decision (RFC 0012, #1405)
 

@@ -110,12 +110,29 @@ export function writeThreeCamera(
 /** Encodes authored perspective or orthographic lens parameters for Three ObjectLoader. */
 export function threeCameraLens(node: PerspectiveCamera | OrthographicCamera) {
   const data: Partial<ThreeCameraRecord> = {};
-  if (
-    !Number.isFinite(node.far) ||
-    (node instanceof PerspectiveCamera && !Number.isFinite(node.focus))
+  if (!Number.isFinite(node.near) || !Number.isFinite(node.far))
+    throw new RangeError(
+      "Three camera JSON requires finite near and far distances.",
+    );
+  if (node instanceof PerspectiveCamera) {
+    if (
+      !Number.isFinite(node.focus) ||
+      !Number.isFinite(node.aspect) ||
+      !Number.isFinite(node.fieldOfView)
+    )
+      throw new RangeError(
+        "Three camera JSON requires finite focus, aspect, and field of view.",
+      );
+  } else if (
+    !(
+      Number.isFinite(node.left) &&
+      Number.isFinite(node.right) &&
+      Number.isFinite(node.top) &&
+      Number.isFinite(node.bottom)
+    )
   )
     throw new RangeError(
-      "Three camera JSON requires finite far and focus distances.",
+      "Three camera JSON requires finite orthographic bounds.",
     );
   Object.assign(data, { near: node.near, far: node.far, zoom: node.zoom });
   if (node.view) data.view = { ...node.view };

@@ -13,6 +13,7 @@ import {
   SpotLight,
   setSpotShadowProjection,
   resolveWorldTransform,
+  type CameraViewOffset,
   type Node,
   type IesAngularTexture,
 } from "@fourjs/scene";
@@ -149,6 +150,32 @@ function camera(data: RecordData) {
   applyViewOffset(c, data);
   return c;
 }
+function positiveViewDimension(n: unknown): n is number {
+  return typeof n === "number" && n > 0 && Number.isFinite(n);
+}
+function validateEnabledViewTile(tile: RecordData): void {
+  for (const key of [
+    "fullWidth",
+    "fullHeight",
+    "offsetX",
+    "offsetY",
+    "width",
+    "height",
+  ] as const) {
+    const v = tile[key];
+    if (!(key in tile) || typeof v !== "number" || !Number.isFinite(v))
+      throw new RangeError("Invalid Three optics field: " + key);
+  }
+  if (
+    !positiveViewDimension(tile.fullWidth) ||
+    !positiveViewDimension(tile.fullHeight) ||
+    !positiveViewDimension(tile.width) ||
+    !positiveViewDimension(tile.height)
+  )
+    throw new RangeError(
+      "Camera view dimensions must be finite and positive, with finite offsets.",
+    );
+}
 function applyViewOffset(
   c: OrthographicCamera | PerspectiveCamera,
   data: RecordData,
@@ -158,15 +185,8 @@ function applyViewOffset(
     // r187's ObjectLoader assigns the serialized tile verbatim instead of
     // calling setViewOffset, so the authored full-image aspect survives; only
     // the projection is recomputed from the recorded tile.
-    c.view = {
-      enabled: tile.enabled !== false,
-      fullWidth: value(tile, "fullWidth", 0),
-      fullHeight: value(tile, "fullHeight", 0),
-      offsetX: value(tile, "offsetX", 0),
-      offsetY: value(tile, "offsetY", 0),
-      width: value(tile, "width", 0),
-      height: value(tile, "height", 0),
-    };
+    c.view = Object.assign({}, tile) as unknown as CameraViewOffset;
+    if (tile.enabled) validateEnabledViewTile(tile);
     c.updateProjectionMatrix();
   }
 }

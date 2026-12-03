@@ -530,7 +530,7 @@ it("keeps the authored aspect for an enabled tile that disagrees with its full i
   }
 });
 
-it("DEFECT reads a view record without `enabled` as disabled, matching r187", () => {
+it("reads a view record without `enabled` as disabled, matching r187", () => {
   // A tile whose `enabled` field is absent is not an enabled tile: r187's
   // `updateProjectionMatrix` tests `this.view.enabled` for truthiness, so the
   // projection stays uncropped. The reader currently coerces a missing
@@ -575,17 +575,25 @@ it("DEFECT reads a view record without `enabled` as disabled, matching r187", ()
   }
 });
 
-it("DEFECT rejects a partial or empty view tile instead of writing a NaN projection", () => {
-  // Before this packet a `view` record went through setViewOffset, whose
-  // positive-finite guard threw on a zero or missing tile field, so a corrupt
-  // record could never reach a camera. The new code writes the tile directly,
-  // so the guard is gone and fullWidth = fullHeight = 0 divides the frustum
-  // into NaN. r187 keeps a usable projection here because it only crops when
-  // `enabled` is truthy. A malformed tile must throw, not produce a camera
-  // whose projectionMatrix and inverseProjectionMatrix are all NaN.
+it("matches r187 for an empty view record and rejects enabled partial tiles", () => {
+  // r187 assigns `view` verbatim and only crops when `enabled` is truthy, so an
+  // empty tile leaves a finite full-frustum projection. Enabled tiles with
+  // missing or non-positive dimensions must not reach updateProjectionMatrix
+  // with values that divide into NaN (setViewOffset threw the same cases).
   for (const type of ["PerspectiveCamera", "OrthographicCamera"]) {
+    const empty = load({ uuid: "empty-view", type, view: {} });
+    const { reference, native } = projection(empty);
+    try {
+      expect(reference.view.enabled).toBeUndefined();
+      expect(native.root.view.enabled).toBeUndefined();
+      expectMatrixClose(
+        Array.from(native.root.projectionMatrix.elements),
+        Array.from(reference.projectionMatrix.elements),
+      );
+    } finally {
+      native.dispose();
+    }
     for (const view of [
-      {},
       { enabled: true },
       { enabled: true, fullWidth: 32, fullHeight: 18 },
       { enabled: true, fullWidth: 0, fullHeight: 18, width: 32, height: 9 },
@@ -871,7 +879,7 @@ it("rejects a lens angle that is a string, NaN, or non-finite", () => {
   }
 });
 
-it("DEFECT rejects a non-finite orthographic bound instead of writing null", () => {
+it("rejects a non-finite orthographic bound instead of writing null", () => {
   // threeCameraLens only guards far and focus, so an ortho camera whose bounds
   // went non-finite is exported with JSON `null` in left/right/top/bottom/near.
   // r187's ObjectLoader then constructs OrthographicCamera(null, ...) and the
