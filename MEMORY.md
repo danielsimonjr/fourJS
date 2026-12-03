@@ -10,6 +10,14 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-03 — Closer review of #1464 remainder-b (PR #1467): `shader-tsl-fn-call.ts`
+  must not type-import `node-material-builder.js` — that would be a new type-only
+  cycle. The deferred-call class takes a host interface; `expression()` checks
+  `instanceof ShaderExpression` after materialize. Ledger **814 of 819**. The
+  nine r187 challengers (record miss → undefined, get-only `in`, length = arity,
+  mixed record+positional, deferred body, layout defaults, extra keys ignored,
+  `frameNumber` time dedup, float→vec2 splat) hold against pinned r187.
+
 - 2026-12-03 — Closer review of #1383a (PR #1469): r187 `ObjectLoader` assigns
   `object.view = Object.assign({}, data.view)` and does not call
   `setViewOffset`. Cropping is `this.view !== null && this.view.enabled`

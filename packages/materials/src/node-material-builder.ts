@@ -1847,7 +1847,13 @@ export class ShaderGraphBuilder {
    */
   expression(operand: ShaderOperand): ShaderExpression {
     if (isShaderTslFnCallResult(operand)) {
-      return this.own(operand.materialize());
+      const resolved = operand.materialize();
+      if (!(resolved instanceof ShaderExpression)) {
+        throw new RangeError(
+          "shaderTslFn: Fn body did not produce a graph expression.",
+        );
+      }
+      return this.own(resolved);
     }
     if (operand instanceof ShaderExpression) {
       return this.own(operand);
@@ -1862,7 +1868,13 @@ export class ShaderGraphBuilder {
    */
   own(expression: ShaderExpression | ShaderTslFnCallResult): ShaderExpression {
     if (isShaderTslFnCallResult(expression)) {
-      return this.own(expression.materialize());
+      const resolved = expression.materialize();
+      if (!(resolved instanceof ShaderExpression)) {
+        throw new RangeError(
+          "shaderTslFn: Fn body did not produce a graph expression.",
+        );
+      }
+      return this.own(resolved);
     }
     if (!expression.ownedBy(this)) {
       throw new RangeError(

@@ -48,6 +48,9 @@ specification; until then, entries are grouped by date under **Unreleased**.
   `parity-score.json`: §96 and RFC 0012 forbid a source-string material, and
   this packet adds no runtime GLSL or WGSL path. The package test locks the
   absence of those four exports.
+- Review (#1467): `shader-tsl-fn-call.ts` no longer type-imports the builder, so
+  `typeOnlyCircularDeps` stays at 21. Package tests lock extra layout keys and
+  float-to-vec2 splat against the same r187 call rules as the GPU rows.
 
 ### 2026-12-03 — Shader source compatibility decision (RFC 0012, #1405)
 

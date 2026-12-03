@@ -630,6 +630,24 @@ it("r187 parity, challenger: self-reference fails loudly instead of hanging", ()
   expect(error).toBeInstanceOf(RangeError);
 });
 
+it("r187 parity, challenger: a declared layout ignores extra record keys, as r187 does", () => {
+  const builder = new NodeMaterialBuilder();
+  const native = shaderTslFn(builder, ({ x }) => x.add(0.5), {
+    x: "float",
+    return: "float",
+  });
+  expect(builder.typeOf(native({ x: 0.25, y: 3 }))).toBe("float");
+});
+
+it("r187 parity, challenger: a float argument into a vec2 layout parameter splats", () => {
+  const builder = new NodeMaterialBuilder();
+  const native = shaderTslFn(builder, ({ x: vector }) => vector.swizzle("x"), {
+    x: "vec2",
+    return: "float",
+  });
+  expect(builder.typeOf(native(0.45))).toBe("float");
+});
+
 it("r187 parity, challenger: ShaderFrameClock matches r187 NodeFrame on zero and negative deltas", () => {
   // r187 NodeFrame.update has no clamping: a delta of zero repeats the value
   // and a negative delta subtracts. The fourJS clock must agree step for step.

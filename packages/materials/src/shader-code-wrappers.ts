@@ -32,10 +32,14 @@ import {
   SHADER_VALUE_COMPONENTS,
   type ShaderValueType,
 } from "./shader-graph.js";
-import {
-  ShaderTslFnCallResult,
-  type ShaderTslFnCall,
-} from "./shader-tsl-fn-call.js";
+import { ShaderTslFnCallResult } from "./shader-tsl-fn-call.js";
+
+/**
+ * A deferred `Fn` call: the runtime object plus the expression methods a body
+ * may chain. The intersection lives here so `shader-tsl-fn-call.ts` does not
+ * type-import this builder module.
+ */
+export type ShaderTslFnCall = ShaderTslFnCallResult & ShaderExpression;
 
 /**
  * Uniform name a {@link shaderTime} graph reads: seconds accumulated by the
@@ -444,6 +448,7 @@ export function shaderTslFn(
           return Reflect.get(target, property, receiver);
         }
         const expression = target.materialize();
+        if (!(expression instanceof ShaderExpression)) return undefined;
         const value: unknown = expression[property as keyof ShaderExpression];
         return typeof value === "function"
           ? (value as (...arguments_: unknown[]) => unknown).bind(expression)
