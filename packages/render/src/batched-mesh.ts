@@ -121,6 +121,7 @@ export class BatchedMesh<M extends Material> extends Renderable<M> {
   #nextGeometry = 0;
   #nextInstance = 0;
   #layoutDirty = false;
+  #instanceColorsAllocated = false;
   #sourceColors = false;
   #sourceMaterial: Material | null = null;
   #shaderColor = false;
@@ -153,6 +154,14 @@ export class BatchedMesh<M extends Material> extends Renderable<M> {
   /** Live instance handles, including hidden entries; deleted handles are omitted. */
   instanceIds(): MapIterator<number> {
     return this.#instances.keys();
+  }
+  /** Live geometry handles in ascending ID order; deleted handles are omitted. */
+  geometryIds(): number[] {
+    return [...this.#shapes.keys()].sort((a, b) => a - b);
+  }
+  /** Returns a registered shape snapshot for copying, or `undefined` once its ID is deleted. */
+  getGeometryAt(id: number): BufferGeometry | undefined {
+    return this.#shapes.get(id);
   }
   /** Sort order for the active viewport. Equal depths retain insertion order. */
   get sortMode() {
@@ -305,11 +314,20 @@ export class BatchedMesh<M extends Material> extends Renderable<M> {
       for (const record of this.#views.values()) record.geometry.markDirty();
     }
   }
+  /** Whether any instance colour slot was authored, including an all-white table. */
+  get instanceColorsAllocated(): boolean {
+    return this.#instanceColorsAllocated;
+  }
+  /** Records that a per-instance colour table exists after import or the first setColorAt. */
+  markInstanceColorsAllocated(): void {
+    this.#instanceColorsAllocated = true;
+  }
   /** Assigns the linear RGBA multiplier applied to this instance's vertex colors. */
   setColorAt(id: number, color: Readonly<ColorRGBA>): void {
     if (!color.every(Number.isFinite))
       throw new RangeError("Batch color must be finite.");
     requireHandle(this.#instances, id, "instance").color = [...color];
+    this.#instanceColorsAllocated = true;
     this.#layoutDirty = true;
   }
   /** Copies the linear instance color multiplier, which defaults to opaque white. */
