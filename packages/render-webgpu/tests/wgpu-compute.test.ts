@@ -45,6 +45,11 @@ import {
   type ComputePassDescriptor,
   type GpuDevice,
 } from "../src/index.js";
+import {
+  decodeStorageAttributeReadback,
+  encodeStorageAttributeUpload,
+  storageAttributeGpuByteLength,
+} from "../src/wgpu-compute.js";
 
 /** A trivial kernel for dispatch tests — content never runs on the double. */
 const DOUBLING_SHADER = `@group(0) @binding(0) var<storage, read_write> data : array<f32>;
@@ -239,6 +244,99 @@ describe("createComputeBuffer (§82, §83)", () => {
 
     expect(buffer.disposed).toBe(true);
     expect(gpu.countOf("buffer.destroy")).toBe(1);
+  });
+});
+
+describe("storage attribute GPU packing (r187 parity)", () => {
+  it("reports GPU byte length with vec3 padded to four words", () => {
+    expect(
+      storageAttributeGpuByteLength({
+        array: new Float32Array(6),
+        itemSize: 3,
+        count: 2,
+      }),
+    ).toBe(32);
+    expect(
+      storageAttributeGpuByteLength({
+        array: new Float32Array(4),
+        itemSize: 2,
+        count: 2,
+      }),
+    ).toBe(16);
+  });
+
+  it("encodes vec3 rows with a fourth padding word and widens narrow integers", () => {
+    const vec3 = encodeStorageAttributeUpload(
+      new Float32Array([1, 2, 3, 4, 5, 6]),
+      3,
+      2,
+    );
+    expect(Array.from(vec3)).toEqual([1, 2, 3, 0, 4, 5, 6, 0]);
+
+    const narrow = encodeStorageAttributeUpload(
+      new Int8Array([-1, 2, -3, 4]),
+      2,
+      2,
+    );
+    expect(narrow).toBeInstanceOf(Int32Array);
+    expect(Array.from(narrow)).toEqual([-1, 2, -3, 4]);
+
+    const unsigned = encodeStorageAttributeUpload(
+      new Uint16Array([0xffff, 2]),
+      1,
+      2,
+    );
+    expect(unsigned).toBeInstanceOf(Uint32Array);
+    expect(Array.from(unsigned)).toEqual([0xffff, 2]);
+  });
+
+  it("decodes full-buffer vec3 readback to the packed array length", () => {
+    const layout = { itemSize: 3 as const, count: 2, packedByteLength: 24 };
+    const gpu = new ArrayBuffer(32);
+    const view = new DataView(gpu);
+    view.setFloat32(0, 1, true);
+    view.setFloat32(4, 2, true);
+    view.setFloat32(8, 3, true);
+    view.setFloat32(16, 4, true);
+    view.setFloat32(20, 5, true);
+    view.setFloat32(24, 6, true);
+    const packed = decodeStorageAttributeReadback(gpu, layout);
+    expect(packed.byteLength).toBe(24);
+    expect(Array.from(new Float32Array(packed))).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(decodeStorageAttributeReadback(packed, layout)).toBe(packed);
+    expect(
+      decodeStorageAttributeReadback(gpu, {
+        ...layout,
+        itemSize: 4,
+        packedByteLength: 32,
+      }),
+    ).toBe(gpu);
+  });
+
+  it("re-encodes packed storage edits on writeComputeBuffer", () => {
+    const gpu = createRecordingGpu();
+    const device = gpu.device as GpuDevice;
+    const attribute = new StorageBufferAttribute(2, 3);
+    attribute.array.set([1, 2, 3, 4, 5, 6]);
+    const buffer = createComputeBuffer(device, { attribute });
+    gpu.reset();
+    writeComputeBuffer(device, buffer, attribute.array);
+    expect(gpu.callsOf("queue.writeBuffer")[0]?.args[2]).toEqual([
+      1, 2, 3, 0, 4, 5, 6, 0,
+    ]);
+    buffer.dispose();
+  });
+
+  it("unpads vec3 storage readback when the buffer came from an attribute", async () => {
+    const gpu = createRecordingGpu();
+    const device = gpu.device as GpuDevice;
+    const attribute = new StorageBufferAttribute(2, 3);
+    const buffer = createComputeBuffer(device, { attribute });
+    gpu.reset();
+    const bytes = await readComputeBufferBytes(device, buffer);
+    expect(bytes).not.toBeNull();
+    expect((bytes as ArrayBuffer).byteLength).toBe(24);
+    buffer.dispose();
   });
 });
 

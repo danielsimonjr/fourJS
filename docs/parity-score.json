@@ -4,8 +4,8 @@
   "threeRevision": "0.187.0",
   "totalPublicBindings": 819,
   "inventoryCredit": 526,
-  "outsideBehavioralCredit": 273,
-  "creditedLowerBound": 799,
+  "outsideBehavioralCredit": 279,
+  "creditedLowerBound": 805,
   "ledgerSources": [
     "docs/R187-PARITY-STATUS.md",
     "docs/R187-TSL-ENTRYPOINT.md"
@@ -1803,6 +1803,14 @@
       "evidence": "packages/materials/tests/shader-tsl-authoring.test.mjs",
       "source": "outside"
     },
+    "NodeMaterial": {
+      "evidence": "packages/materials/tests/node-material-observer.test.ts",
+      "source": "outside"
+    },
+    "NodeMaterialObserver": {
+      "evidence": "packages/materials/tests/node-material-observer.test.ts",
+      "source": "outside"
+    },
     "nodeObject": {
       "evidence": "packages/materials/tests/shader-tsl-authoring.test.mjs",
       "source": "outside"
@@ -2247,8 +2255,16 @@
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
       "source": "inventory"
     },
+    "range": {
+      "evidence": "packages/materials/tests/shader-range-reference.test.ts",
+      "source": "outside"
+    },
     "rangeFogFactor": {
       "evidence": "tests/browser/fixtures/shader-height-fog-page.mjs",
+      "source": "outside"
+    },
+    "RangeNode": {
+      "evidence": "packages/materials/tests/shader-range-reference.test.ts",
       "source": "outside"
     },
     "reciprocal": {
@@ -2258,6 +2274,10 @@
     "reference": {
       "evidence": "docs/R187-TSL-ACCESSORS.md",
       "source": "inventory"
+    },
+    "reference$1": {
+      "evidence": "packages/materials/tests/shader-range-reference.test.ts",
+      "source": "outside"
     },
     "referenceAttribute": {
       "evidence": "docs/R187-TSL-ACCESSORS.md",
@@ -2842,6 +2862,10 @@
     "thickness": {
       "evidence": "docs/R187-TSL-CORE.md",
       "source": "inventory"
+    },
+    "Three_TSL": {
+      "evidence": "packages/materials/tests/node-material-observer.test.ts",
+      "source": "outside"
     },
     "toneMapping": {
       "evidence": "tests/browser/fixtures/shader-tone-mapping-page.mjs",
