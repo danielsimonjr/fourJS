@@ -234,3 +234,134 @@ describe("NodeMaterialObserver tracks r187's refresh members", () => {
     expect(observer.observe(target, 2).changed).toEqual(["depthTest"]);
   });
 });
+
+/* ------------------------------------------------------------------ *
+ * Challenger rows (#1399 relay). The rows above already pin the 77-member
+ * list and one scalar write; these attack the edits the first pass did
+ * not name: a texture swap, a side change, and the texture's own state,
+ * which r187's equals() tracks beyond bare identity.
+ * ------------------------------------------------------------------ */
+
+/** The stub render object shape r187's `equals` reads on the host. */
+function r187RenderObject() {
+  const material = new webgpu.MeshStandardNodeMaterial();
+  const mesh = new webgpu.Mesh(new webgpu.BoxGeometry(1, 1, 1), material);
+  const scene = new webgpu.Scene();
+  scene.add(mesh);
+  mesh.updateMatrixWorld(true);
+  const observer = r187Observer(
+    material as unknown as RefNodeMaterialShape,
+    mesh,
+  );
+  const renderObject = {
+    object: mesh,
+    material,
+    geometry: mesh.geometry,
+    scene,
+    context: { width: 8, height: 8 },
+    lightsNode: new webgpu.LightsNode(),
+    bundle: null,
+    renderer: {
+      getMRT: () => null,
+      getRenderTarget: () => null,
+      getOutputRenderTarget: () => null,
+      getCanvasTarget: () => ({ width: 8, height: 8 }),
+    },
+    _geometries: { attributes: new Map(), disposeVersion: 0 },
+    getVertexBuffers: () => [],
+    getIndex: () => null,
+  };
+  return { material, observer, renderObject };
+}
+
+describe("challenger: the dirty report after texture and side edits", () => {
+  it("reports a map swap on both engines, then silence on a repeat pass", () => {
+    // fourJS: the swapped texture is a new object, so the identity snapshot moves.
+    const target: Record<string, unknown> = {
+      map: { isTexture: true, id: 1, version: 0 },
+    };
+    const observer = new NodeMaterialObserver();
+    observer.observe(target, 1);
+    target["map"] = { isTexture: true, id: 2, version: 0 };
+    expect(observer.observe(target, 2)).toEqual({
+      refresh: true,
+      changed: ["map"],
+    });
+    expect(observer.observe(target, 3)).toEqual({
+      refresh: false,
+      changed: [],
+    });
+    // r187: the same edit through its own equals().
+    const {
+      material,
+      observer: refObserver,
+      renderObject,
+    } = r187RenderObject();
+    expect(refObserver.equals(renderObject, [], 1)).toBe(true);
+    material.map = new webgpu.Texture();
+    expect(refObserver.equals(renderObject, [], 2)).toBe(false);
+    expect(refObserver.equals(renderObject, [], 3)).toBe(true);
+  });
+
+  it("leaves a side change unreported on both engines", () => {
+    // `side` is in neither engine's tracked list: r187's refreshUniforms has
+    // no "side" member, so neither observer may report one.
+    const target: Record<string, unknown> = {
+      map: { isTexture: true, id: 1, version: 0 },
+      roughness: 0.5,
+    };
+    const observer = new NodeMaterialObserver();
+    observer.observe(target, 1);
+    target["side"] = 2;
+    expect(observer.observe(target, 2)).toEqual({
+      refresh: false,
+      changed: [],
+    });
+    const {
+      material,
+      observer: refObserver,
+      renderObject,
+    } = r187RenderObject();
+    expect(refObserver.equals(renderObject, [], 1)).toBe(true);
+    material.side = webgpu.DoubleSide;
+    expect(refObserver.equals(renderObject, [], 2)).toBe(true);
+    expect(refObserver.equals(renderObject, [], 3)).toBe(true);
+  });
+
+  it("sees a texture content change through r187's equals", () => {
+    // r187 stores texture members as {id, version, cacheVersion, transform};
+    // a version bump (what `needsUpdate` performs) is a change even though
+    // the texture object is the same.
+    const {
+      material,
+      observer: refObserver,
+      renderObject,
+    } = r187RenderObject();
+    material.map = new webgpu.Texture();
+    expect(refObserver.equals(renderObject, [], 1)).toBe(true);
+    material.map.needsUpdate = true;
+    expect(refObserver.equals(renderObject, [], 2)).toBe(false);
+    expect(refObserver.equals(renderObject, [], 3)).toBe(true);
+    // The UV transform is tracked too: moving the offset dirties the pass.
+    material.map.offset.set(0.25, 0);
+    expect(refObserver.equals(renderObject, [], 4)).toBe(false);
+  });
+
+  it("sees a texture content change through the fourJS observer too", () => {
+    // fourJS's MaterialTexture carries the same version counter (§53, §77),
+    // so the mirror should treat a texture version bump as a change to the
+    // member holding it, exactly as r187's equals() does. Today the
+    // snapshot keeps texture-shaped objects by identity, so the bump below
+    // goes unreported — r187 answers dirty where fourJS answers clean.
+    const target: Record<string, unknown> = {
+      map: { isTexture: true, id: 7, version: 0 },
+    };
+    const observer = new NodeMaterialObserver();
+    observer.observe(target, 1);
+    (target["map"] as { version: number }).version = 1;
+    expect(observer.observe(target, 2)).toEqual({
+      refresh: true,
+      changed: ["map"],
+    });
+  });
+});
