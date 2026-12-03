@@ -182,11 +182,11 @@ export type { ColorRGB } from "@fourjs/math";
  *   the depth material (a fixed 0.5 under `alphaToCoverage`) and the depth
  *   fragment discards below the test, so a cut-out caster's hole stays lit.
  *   Shipped 2026-12-03 (#1387a) for WebGL2 metallic-roughness casters through
- *   the render item's `shadowCutout` snapshot; sprite casters are still
- *   skipped entirely (a §55 quad would cast its rectangle), skinned casters
- *   still cast their full silhouette, and the WebGPU caster pass learns the
- *   same mask in #1387b. Contact shadows — a screen-space effect, and so
- *   §70's business rather than this record's — remain staged.
+ *   the render item's `shadowCutout` snapshot, and 2026-12-03 (#1387b) for
+ *   WebGPU through the same snapshot; sprite casters are still skipped
+ *   entirely (a §55 quad would cast its rectangle) and skinned casters still
+ *   cast their full silhouette. Contact shadows — a screen-space effect, and
+ *   so §70's business rather than this record's — remain staged.
  */
 export class DirectionalLightShadow {
   #mapSize: number;

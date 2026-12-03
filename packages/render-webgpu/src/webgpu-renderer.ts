@@ -5330,11 +5330,15 @@ export class WebgpuRenderer implements Renderer {
           continue;
         }
         const material = item.kind === "standard" ? item.material : null;
-        const cutoff = material?.alphaCutoff ?? null;
-        const factor =
-          material === null
-            ? 1
-            : material.baseColor[3] * (material.opacity ?? 1);
+        // §69's transparent shadow mask (#1387b): the builder snapshots the
+        // depth-pass test (`alphaToCoverage` → fixed 0.5) off the shared
+        // render-list flag, exactly as the WebGL2 caster pass consumes it
+        // (#1387a). r187's cloned MeshDepthMaterial keeps opacity 1, so the
+        // base factor before map alpha is the constant 1, not a snapshotted
+        // surface alpha.
+        const cutoff =
+          item.shadowCutout?.cutoff ?? material?.alphaCutoff ?? null;
+        const factor = 1;
         const map = material?.map;
         const vertexColors =
           cutoff !== null &&
