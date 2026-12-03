@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import * as T from "three";
 import {
+  Group,
   OrthographicCamera,
   PerspectiveCamera,
   resolveWorldTransform,
@@ -10,6 +11,33 @@ import { parseThreeObject, writeThreeObject } from "../src/index.ts";
 /** fourJS stores lens angles in radians (§7a), so one degree round trip can move the last bits. */
 function expectSameDegrees(actual, expected) {
   expect(Math.abs(actual - expected)).toBeLessThan(1e-9);
+}
+
+/**
+ * Challenger helpers for the rows appended below (#1383a).
+ *
+ * Where fourJS and r187 can disagree the row compares the two engines instead
+ * of asserting a fourJS-only expectation. A row whose name begins with
+ * `DEFECT` is one the implementation currently fails: it is left failing on
+ * purpose so the divergence is visible rather than silently passing.
+ */
+function load(object) {
+  return { metadata: { version: 4.7, type: "Object" }, object };
+}
+
+function projection(json) {
+  const reference = new T.ObjectLoader().parse(
+    JSON.parse(JSON.stringify(json)),
+  );
+  reference.updateProjectionMatrix();
+  const native = parseThreeObject(JSON.parse(JSON.stringify(json)));
+  native.root.updateProjectionMatrix();
+  return { reference, native };
+}
+
+function expectMatrixClose(actual, expected, digits = 9) {
+  for (let i = 0; i < 16; i++)
+    expect(actual[i]).toBeCloseTo(expected[i], digits);
 }
 
 it("round-trips a fully authored perspective camera through r187 ObjectLoader in both directions", () => {
@@ -460,5 +488,424 @@ it("rejects malformed camera records instead of substituting a Group", () => {
     ]).toEqual([-1, 1, 1, -1, 0.1, 2000]);
   } finally {
     ortho.dispose();
+  }
+});
+
+it("keeps the authored aspect for an enabled tile that disagrees with its full image", () => {
+  // r187's ObjectLoader assigns `view` verbatim, so an aspect authored after
+  // setViewOffset survives. Reading the tile through setViewOffset instead
+  // re-derives aspect = fullWidth / fullHeight and silently changes the lens.
+  const original = new T.PerspectiveCamera(41, 1.7, 0.05, 300);
+  original.setViewOffset(40, 30, 10, 6, 20, 15);
+  original.aspect = 0.75;
+  original.updateProjectionMatrix();
+  const json = JSON.parse(JSON.stringify(original.toJSON()));
+  expect(json.object.aspect).toBe(0.75);
+
+  const { reference, native } = projection(json);
+  try {
+    expect(reference.aspect).toBe(0.75);
+    expect(native.root.aspect).toBe(0.75);
+    expect(native.root.view).toEqual({ ...original.view });
+    expectMatrixClose(
+      Array.from(native.root.projectionMatrix.elements),
+      Array.from(reference.projectionMatrix.elements),
+    );
+
+    // The same record written back must not drift the aspect either.
+    const written = writeThreeObject(native.root);
+    expect(written.object.aspect).toBe(0.75);
+    expect(written.object.view).toEqual({ ...original.view });
+    const reloaded = new T.ObjectLoader().parse(
+      JSON.parse(JSON.stringify(written)),
+    );
+    reloaded.updateProjectionMatrix();
+    expect(reloaded.aspect).toBe(0.75);
+    expectMatrixClose(
+      Array.from(reloaded.projectionMatrix.elements),
+      Array.from(original.projectionMatrix.elements),
+    );
+  } finally {
+    native.dispose();
+  }
+});
+
+it("DEFECT reads a view record without `enabled` as disabled, matching r187", () => {
+  // A tile whose `enabled` field is absent is not an enabled tile: r187's
+  // `updateProjectionMatrix` tests `this.view.enabled` for truthiness, so the
+  // projection stays uncropped. The reader currently coerces a missing
+  // `enabled` to `true` (`tile.enabled !== false`), crops the frustum, and
+  // writeThreeObject then bakes `enabled: true` into the exported record —
+  // changing the lens for any consumer that reads it back.
+  const tile = {
+    fullWidth: 32,
+    fullHeight: 18,
+    offsetX: 16,
+    offsetY: 9,
+    width: 16,
+    height: 9,
+  };
+  const json = load({
+    uuid: "view-without-enabled",
+    type: "PerspectiveCamera",
+    fov: 50,
+    aspect: 1,
+    near: 0.1,
+    far: 100,
+    view: tile,
+  });
+
+  const { reference, native } = projection(json);
+  try {
+    // r187: truthiness of the missing flag leaves the full frustum.
+    expect(reference.view.enabled).toBeUndefined();
+    expect(reference.projectionMatrix.elements[0]).toBeCloseTo(
+      new T.PerspectiveCamera(50, 1, 0.1, 100).projectionMatrix.elements[0],
+      12,
+    );
+    expect(native.root.projectionMatrix.elements[0]).toBeCloseTo(
+      reference.projectionMatrix.elements[0],
+      12,
+    );
+
+    const written = writeThreeObject(native.root);
+    expect(written.object.view.enabled).toBeUndefined();
+  } finally {
+    native.dispose();
+  }
+});
+
+it("DEFECT rejects a partial or empty view tile instead of writing a NaN projection", () => {
+  // Before this packet a `view` record went through setViewOffset, whose
+  // positive-finite guard threw on a zero or missing tile field, so a corrupt
+  // record could never reach a camera. The new code writes the tile directly,
+  // so the guard is gone and fullWidth = fullHeight = 0 divides the frustum
+  // into NaN. r187 keeps a usable projection here because it only crops when
+  // `enabled` is truthy. A malformed tile must throw, not produce a camera
+  // whose projectionMatrix and inverseProjectionMatrix are all NaN.
+  for (const type of ["PerspectiveCamera", "OrthographicCamera"]) {
+    for (const view of [
+      {},
+      { enabled: true },
+      { enabled: true, fullWidth: 32, fullHeight: 18 },
+      { enabled: true, fullWidth: 0, fullHeight: 18, width: 32, height: 9 },
+    ]) {
+      const json = load({ uuid: "partial-view", type, view });
+      expect(
+        () => parseThreeObject(JSON.parse(JSON.stringify(json))),
+        `${type} view ${JSON.stringify(view)}`,
+      ).toThrow();
+    }
+  }
+});
+
+it("keeps a scaled parent out of the camera view matrix exactly as r187 does", () => {
+  // r187's Camera.updateMatrixWorld decomposes matrixWorld and drops the scale
+  // before inverting. A camera parented under a non-uniform scale is the case
+  // the projection-only rows cannot see.
+  const root = new T.Group();
+  root.name = "root";
+  root.position.set(1, 2, 3);
+  root.rotation.z = 0.3;
+  root.scale.set(2, 3, 4);
+  const camera = new T.PerspectiveCamera(60, 1.5, 0.1, 500);
+  camera.name = "scaled-child";
+  camera.position.set(-1, 3, 2);
+  camera.rotation.x = -0.4;
+  root.add(camera);
+  root.updateMatrixWorld(true);
+
+  const json = JSON.parse(JSON.stringify(root.toJSON()));
+  const reference = new T.ObjectLoader().parse(json);
+  reference.updateMatrixWorld(true);
+  const native = parseThreeObject(json);
+  try {
+    native.root.transform.updateLocalMatrix();
+    const referenceCamera = reference.getObjectByName("scaled-child");
+    const nativeCamera = native.nodes.get(camera.uuid);
+
+    // A sheared (rotated × non-uniformly scaled) hierarchy is the harder case:
+    // the world matrix carries shear, and both engines still have to agree.
+    expectMatrixClose(
+      Array.from(resolveWorldTransform(nativeCamera).elements),
+      Array.from(referenceCamera.matrixWorld.elements),
+    );
+    nativeCamera.updateViewMatrix();
+    expectMatrixClose(
+      Array.from(nativeCamera.viewMatrix.elements),
+      Array.from(referenceCamera.matrixWorldInverse.elements),
+    );
+    // The scale must be stripped, not merely inverted.
+    expect(nativeCamera.viewMatrix.elements[0]).not.toBeCloseTo(
+      resolveWorldTransform(nativeCamera).elements[0],
+      6,
+    );
+  } finally {
+    native.dispose();
+  }
+});
+
+it("keeps layer bit 31 and an all-layers mask intact through the writer", () => {
+  // Bit 31 is the one bit a 32-bit signed intermediate would turn into a
+  // negative mask; `layers.set(31)` is the r187 way to select it.
+  for (const layer of [31, 0]) {
+    const camera = new T.PerspectiveCamera(50, 1, 0.1, 100);
+    camera.layers.set(layer);
+    const json = JSON.parse(JSON.stringify(camera.toJSON()));
+    expect(json.object.layers).toBe((1 << layer) >>> 0);
+
+    const native = parseThreeObject(json);
+    try {
+      expect(native.root.layers).toBe((1 << layer) >>> 0);
+      const written = writeThreeObject(native.root);
+      expect(written.object.layers).toBe((1 << layer) >>> 0);
+      const reloaded = new T.ObjectLoader().parse(
+        JSON.parse(JSON.stringify(written)),
+      );
+      expect(reloaded.layers.mask).toBe((1 << layer) >>> 0);
+    } finally {
+      native.dispose();
+    }
+  }
+
+  const all = new T.PerspectiveCamera(50, 1, 0.1, 100);
+  all.layers.enableAll();
+  const native = parseThreeObject(JSON.parse(JSON.stringify(all.toJSON())));
+  try {
+    const written = writeThreeObject(native.root);
+    expect(written.object.layers).toBe(0xffffffff);
+    expect(
+      new T.ObjectLoader().parse(JSON.parse(JSON.stringify(written))).layers
+        .mask,
+    ).toBe(0xffffffff);
+  } finally {
+    native.dispose();
+  }
+});
+
+it("matches r187 projection for a tile that runs past the full image", () => {
+  // Offsets larger than the full image are legal: r187 does no clamping, so
+  // the crop can start outside the frame. A clipper added to the reader would
+  // keep the same `view` record but project differently.
+  const camera = new T.OrthographicCamera(-8, 12, 7, -5, 0.02, 400);
+  camera.zoom = 1.4;
+  camera.setViewOffset(20, 10, 18, 8, 6, 4);
+  camera.updateProjectionMatrix();
+  const json = JSON.parse(JSON.stringify(camera.toJSON()));
+
+  const { reference, native } = projection(json);
+  try {
+    expect(native.root.view).toEqual({ ...camera.view });
+    expectMatrixClose(
+      Array.from(native.root.projectionMatrix.elements),
+      Array.from(reference.projectionMatrix.elements),
+    );
+  } finally {
+    native.dispose();
+  }
+});
+
+it("matches r187 when a disabled tile is re-enabled after loading", () => {
+  // `clearViewOffset` keeps the tile so a viewer can restore the tile later.
+  // Both engines must crop identically from the retained record, otherwise the
+  // retained tile is only decorative.
+  const camera = new T.PerspectiveCamera(58, 1.1, 0.15, 260);
+  camera.setViewOffset(48, 32, 12, 8, 24, 16);
+  camera.aspect = 0.9;
+  camera.clearViewOffset();
+  const json = JSON.parse(JSON.stringify(camera.toJSON()));
+
+  const { reference, native } = projection(json);
+  try {
+    expectMatrixClose(
+      Array.from(native.root.projectionMatrix.elements),
+      Array.from(reference.projectionMatrix.elements),
+    );
+    reference.view.enabled = true;
+    native.root.view.enabled = true;
+    reference.updateProjectionMatrix();
+    native.root.updateProjectionMatrix();
+    expect(native.root.aspect).toBe(reference.aspect);
+    expectMatrixClose(
+      Array.from(native.root.projectionMatrix.elements),
+      Array.from(reference.projectionMatrix.elements),
+    );
+  } finally {
+    native.dispose();
+  }
+});
+
+it("survives a hierarchy of fixed-matrix containers above a camera", () => {
+  // Two levels of matrix-owned containers with non-orthogonal bases exercise
+  // the writer's local-matrix path, which the single-level row does not reach.
+  const outer = new T.Group();
+  outer.matrixAutoUpdate = false;
+  outer.matrix.makeRotationY(0.9).setPosition(4, 0, -2);
+  const inner = new T.Group();
+  inner.matrixAutoUpdate = false;
+  inner.matrix
+    .makeRotationZ(-1.1)
+    .scale(new T.Vector3(1.5, 2.5, 0.75))
+    .setPosition(-1, 2, 0);
+  const camera = new T.OrthographicCamera(-3, 3, 2, -2, 0.1, 90);
+  camera.matrixAutoUpdate = false;
+  camera.matrix.makeRotationX(0.33).setPosition(1, -1, 2);
+  inner.add(camera);
+  outer.add(inner);
+  outer.updateMatrixWorld(true);
+
+  const json = JSON.parse(JSON.stringify(outer.toJSON()));
+  const reference = new T.ObjectLoader().parse(json);
+  reference.updateMatrixWorld(true);
+  const native = parseThreeObject(json);
+  try {
+    native.root.transform.updateLocalMatrix();
+    const referenceCamera = reference.children[0].children[0];
+    const nativeCamera = native.root.children[0].children[0];
+    expectMatrixClose(
+      Array.from(nativeCamera.transform.localMatrix.elements),
+      Array.from(referenceCamera.matrix.elements),
+    );
+    expectMatrixClose(
+      Array.from(resolveWorldTransform(nativeCamera).elements),
+      Array.from(referenceCamera.matrixWorld.elements),
+    );
+
+    const written = writeThreeObject(native.root);
+    expect(written.object.children[0].children[0].matrix).toEqual(
+      Array.from(referenceCamera.matrix.elements),
+    );
+  } finally {
+    native.dispose();
+  }
+});
+
+it("accepts a native camera whose lens fields are written from radians", () => {
+  // The fourJS-side source of truth is radians; the written record must land
+  // on the same projection r187 computes from the same degrees.
+  const camera = new PerspectiveCamera({
+    fieldOfView: (37.5 * Math.PI) / 180,
+    aspect: 2.25,
+    near: 0.25,
+    far: 640,
+    zoom: 1.6,
+    focus: 8.5,
+    filmGauge: 42,
+    filmOffset: -2.75,
+  });
+  camera.setViewOffset(48, 27, 12, 6, 24, 13.5);
+  camera.aspect = 1.5;
+  camera.updateProjectionMatrix();
+
+  const written = writeThreeObject(camera);
+  expect(written.object.fov).toBeCloseTo(37.5, 12);
+  expect(written.object.aspect).toBe(1.5);
+  const reloaded = new T.ObjectLoader().parse(
+    JSON.parse(JSON.stringify(written)),
+  );
+  reloaded.updateProjectionMatrix();
+  camera.transform.updateLocalMatrix();
+  expectMatrixClose(
+    Array.from(reloaded.projectionMatrix.elements),
+    Array.from(camera.projectionMatrix.elements),
+  );
+  expect(reloaded.view).toEqual({ ...camera.view });
+  expect(reloaded.layers.mask).toBe(0xffffffff);
+});
+
+it("keeps the fov window inside one double rounding step of a degree", () => {
+  // A 1e-9-degree window is far looser than the actual error (the measured
+  // worst case is just over one ulp), so this row states the real bound and
+  // would still pass if the tolerance were tightened by six orders of
+  // magnitude.
+  for (let degrees = 1; degrees < 180; degrees += 7) {
+    const authored = degrees + 0.123456789;
+    const camera = new T.PerspectiveCamera(authored, 1, 0.1, 100);
+    const native = parseThreeObject(
+      JSON.parse(JSON.stringify(camera.toJSON())),
+    );
+    try {
+      const readBack = (native.root.fieldOfView * 180) / Math.PI;
+      const ulp = Math.abs(authored) * Number.EPSILON;
+      expect(Math.abs(readBack - authored)).toBeLessThan(2 * ulp);
+    } finally {
+      native.dispose();
+    }
+  }
+});
+
+it("rejects a lens angle that is a string, NaN, or non-finite", () => {
+  // The `value()` guard is the only thing standing between a corrupt record and
+  // a camera, so each rejected shape gets its own row rather than one "throws".
+  // NaN and Infinity are passed straight through: JSON has no literal for them,
+  // so a caller parsing an in-memory record is the path that reaches the guard.
+  for (const field of ["fov", "aspect", "near", "far", "zoom", "focus"]) {
+    for (const bad of ["50", "1e3"]) {
+      const json = JSON.parse(
+        JSON.stringify(
+          load({
+            uuid: "bad-" + field,
+            type: "PerspectiveCamera",
+            [field]: bad,
+          }),
+        ),
+      );
+      expect(() => parseThreeObject(json), `${field} = ${bad}`).toThrow(
+        RangeError,
+      );
+    }
+    for (const bad of [
+      Number.NaN,
+      Number.POSITIVE_INFINITY,
+      Number.NEGATIVE_INFINITY,
+    ]) {
+      const json = load({
+        uuid: "bad-" + field,
+        type: "PerspectiveCamera",
+        [field]: bad,
+      });
+      expect(() => parseThreeObject(json), `${field} = ${String(bad)}`).toThrow(
+        RangeError,
+      );
+    }
+  }
+});
+
+it("DEFECT rejects a non-finite orthographic bound instead of writing null", () => {
+  // threeCameraLens only guards far and focus, so an ortho camera whose bounds
+  // went non-finite is exported with JSON `null` in left/right/top/bottom/near.
+  // r187's ObjectLoader then constructs OrthographicCamera(null, ...) and the
+  // projection is non-finite — a silently corrupt record leaves the engine.
+  for (const key of ["left", "right", "top", "bottom", "near"]) {
+    const camera = new OrthographicCamera({ [key]: Number.NaN });
+    expect(() => writeThreeObject(camera), `ortho ${key} = NaN`).toThrow(
+      RangeError,
+    );
+  }
+});
+
+it("keeps a fixed-matrix camera's shear out of the writer's decomposition", () => {
+  // The writer emits `matrix` from the composed local matrix, so an authored
+  // shear has to survive verbatim; a decompose/recompose would drop it.
+  const camera = new T.PerspectiveCamera(50, 1, 0.1, 100);
+  camera.matrixAutoUpdate = false;
+  camera.matrix.set(1, 0.5, 0, 3, 0.25, 1, 0, -2, 0, 0, 1, 7, 0, 0, 0, 1);
+  const json = JSON.parse(JSON.stringify(camera.toJSON()));
+  const native = parseThreeObject(json);
+  try {
+    expect(Array.from(native.root.transform.localMatrix.elements)).toEqual(
+      Array.from(camera.matrix.elements),
+    );
+    const written = writeThreeObject(native.root);
+    expect(written.object.matrix).toEqual(Array.from(camera.matrix.elements));
+    expect(written.object.matrixAutoUpdate).toBe(false);
+    const reloaded = new T.ObjectLoader().parse(
+      JSON.parse(JSON.stringify(written)),
+    );
+    expect(Array.from(reloaded.matrix.elements)).toEqual(
+      Array.from(camera.matrix.elements),
+    );
+  } finally {
+    native.dispose();
   }
 });
