@@ -70,6 +70,11 @@ interface TslLightingClasses {
   };
 }
 
+/** The runtime `PointLightNode` class, for the inheritance-chain checks. */
+function PointLightNodeCtor(): { prototype: object } {
+  return classes.PointLightNode;
+}
+
 const classes = TSL as unknown as TslLightingClasses;
 
 /** Two point lights with distinct positions, ranges and decay exponents. */
@@ -435,5 +440,201 @@ describe("r187 lighting-node constructor contracts", () => {
       },
     });
     expect(touched).toBe(0);
+  });
+});
+
+/**
+ * Challenger pass over #1380b. These host checks cover the constructor and
+ * default contracts a rendered row cannot police — the factory argument shape,
+ * r187's `AONode` null default, the material-lighting order `LightsNode.setup`
+ * actually applies, and the identity of each class the ledger credits. They use
+ * the same structural view of `three/tsl` as the checks above, because the
+ * pinned typings publish the factories but not the classes.
+ */
+describe("challenger: r187 lighting-node defaults and identity", () => {
+  it("lights() takes an array and defaults it to an empty one, like r187's factory", () => {
+    // r187: `export const lights = ( lights = [] ) => new LightsNode().setLights( lights )`.
+    const omitted = TSL.lights() as unknown as {
+      getLights(): readonly unknown[];
+      hasLights: boolean;
+    };
+    expect(omitted.getLights()).toEqual([]);
+    expect(omitted.hasLights).toBe(false);
+    // The mirror's own constructor and setLights default the array the same way,
+    // and `lights()` delegates to them rather than wrapping a non-array.
+    const node = new LightsNode();
+    expect(node.getLights()).toEqual([]);
+    expect(node.hasLights).toBe(false);
+    expect(lights().getLights()).toEqual([]);
+    expect(node.setLights([]).hasLights).toBe(false);
+  });
+
+  it("LightingContextNode defaults arguments 2..5, and explicit undefined lands there too", () => {
+    // r187's `constructor( lightsNode, lightingModel = null,
+    // materialLightings = [], backdropNode = null, backdropAlphaNode = null )`.
+    for (const node of [
+      new classes.LightingContextNode(TSL.lights([])),
+      new classes.LightingContextNode(
+        TSL.lights([]),
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+      ),
+    ]) {
+      expect(node.lightingModel).toBeNull();
+      expect(node.materialLightings).toEqual([]);
+      expect(node.backdropNode).toBeNull();
+      expect(node.backdropAlphaNode).toBeNull();
+    }
+    // The mirror accepts the same two-argument form: the remaining parameters
+    // default, so the context still builds a vec3 with no bindings.
+    const b = new NodeMaterialBuilder();
+    const context = shaderLightingContext(b, lights());
+    b.output.color = b.vec4(context.outgoing, 1);
+    expect(b.typeOf(context.outgoing)).toBe("vec3");
+    expect(context.bindings).toEqual([]);
+  });
+
+  it("refuses a missing AONode operand instead of multiplying by one", () => {
+    // r187's `constructor( aoNode = null )` stores the default and then
+    // multiplies the context by it — a build error there, not a silent pass.
+    expect(new classes.AONode(undefined).aoNode).toBeNull();
+    expect(new classes.AONode(null).aoNode).toBeNull();
+    // `ShaderAONode` documents that fourJS "refuses the missing operand (§85)
+    // instead of building a graph that cannot compile"
+    // (`packages/render/src/shader-lighting.ts:86-88`). It does not: the
+    // operand flows into `ShaderLightTerm.multiply`, whose `other = 1` default
+    // swallows `undefined`, so the graph silently multiplies the ambient
+    // occlusion by one and the contribution vanishes with no error.
+    for (const build of [
+      (b: NodeMaterialBuilder) =>
+        shaderLightingContext(b, lights(), null, [
+          new ShaderAONode(undefined as never),
+        ]),
+      (b: NodeMaterialBuilder) =>
+        shaderLightingContext(b, lights(), null, [
+          new ShaderIrradianceNode(undefined as never),
+        ]),
+    ]) {
+      const b = new NodeMaterialBuilder();
+      expect(() => {
+        b.output.color = b.vec4(build(b).outgoing, 1);
+        b.graph();
+      }).toThrow();
+    }
+  });
+
+  it("r187 applies material lightings in node-id order, not the caller's array order", () => {
+    // `LightsNode.setupLightsNode` does `sortLights( [ ...materialLightings,
+    // ...builtinLights ] )` and `sortLights` sorts by `light.id`. Two nodes
+    // created in ascending order and passed in reverse therefore apply in
+    // ascending order; the mirror's context applies its array as given. Pinning
+    // r187's order here is what keeps the divergence explicit instead of
+    // assuming the two agree.
+    const first = new classes.LightingNode();
+    const second = new classes.LightingNode();
+    const lightsNode = new (
+      TSL as unknown as { LightsNode: new () => object }
+    ).LightsNode();
+    const applied = (
+      lightsNode as unknown as {
+        setupLightsNode(builder: unknown): readonly { id: number }[];
+      }
+    ).setupLightsNode({
+      getDataFromNode: () => ({}),
+      context: { materialLightings: [second, first] },
+    });
+    expect(applied).toHaveLength(2);
+    expect(applied[0]).toBe(first);
+    expect(applied[1]).toBe(second);
+    // And the mirror does keep the caller's order — the opposite of r187's sort.
+    const order: string[] = [];
+    const b = new NodeMaterialBuilder();
+    shaderLightingContext(b, lights(), null, [
+      { apply: () => order.push("second") },
+      { apply: () => order.push("first") },
+    ]);
+    expect(order).toEqual(["second", "first"]);
+  });
+
+  it("credits r187's own classes and the inheritance chain r187 declares", () => {
+    // Every class the ledger credits must be the r187 binding itself.
+    for (const name of [
+      "AONode",
+      "AnalyticLightNode",
+      "IrradianceNode",
+      "LightingContextNode",
+      "LightingNode",
+      "LightsNode",
+      "PointLightNode",
+    ] as const)
+      expect(typeof classes[name], name).toBe("function");
+    // The factories really construct the class they are named for, so a fixture
+    // that only calls a factory still compares the class.
+    const context = TSL.lightingContext(TSL.lights([])) as unknown;
+    expect(context).toBeInstanceOf(
+      (TSL as unknown as { LightingContextNode: new () => object })
+        .LightingContextNode,
+    );
+    expect(TSL.lights([])).toBeInstanceOf(
+      (TSL as unknown as { LightsNode: new () => object }).LightsNode,
+    );
+    // PointLightNode → AnalyticLightNode → LightingNode, the chain that makes
+    // `setupDirect` and the per-frame `update` reach a point light.
+    expect(Object.getPrototypeOf(PointLightNodeCtor().prototype)).toBe(
+      classes.AnalyticLightNode.prototype,
+    );
+    expect(Object.getPrototypeOf(classes.AnalyticLightNode.prototype)).toBe(
+      classes.LightingNode.prototype,
+    );
+    // A scene `PointLight` names that class, which is how the fixture's r187
+    // lights reach `PointLightNode`.
+    expect(
+      (new T.PointLight() as unknown as { _lightNode: unknown })._lightNode,
+    ).toBe(PointLightNodeCtor());
+  });
+
+  it("PointLightNode defaults decay to 2 and keeps an explicit 0, which the mirror binds", () => {
+    const defaults = new classes.PointLightNode(new T.PointLight());
+    defaults.update();
+    expect(defaults.cutoffDistanceNode.value).toBe(0);
+    expect(defaults.decayExponentNode.value).toBe(2);
+    // A decay of 0 is a real r187 value, not a falsy sentinel: the node carries
+    // it through, so the mirror must not treat 0 as "unset".
+    const zero = new classes.PointLightNode(
+      new T.PointLight(undefined, 1, 0, 0),
+    );
+    zero.update();
+    expect(zero.decayExponentNode.value).toBe(0);
+
+    const fourDefault = new PointLight({ range: 0 });
+    const fourZero = new PointLight({ range: 0, decay: 0 });
+    expect(fourDefault.decay).toBeUndefined();
+    expect(fourZero.decay).toBe(0);
+    for (const [light, expectedDecay] of [
+      [fourDefault, 2],
+      [fourZero, 0],
+    ] as const) {
+      const b = new NodeMaterialBuilder();
+      const binding = new ShaderLightBindings(b, light);
+      const decay = binding.read("decay");
+      b.output.color = b.vec4(b.vec3(b.constant(0), decay, b.constant(1)), 1);
+      const material = b.build();
+      const scene = new Scene();
+      scene.add(light, new Mesh(planeGeometry(), material));
+      const [item] = buildRenderList(scene, []);
+      if (item.kind !== "node") throw new Error("Expected a node material");
+      const view = createFullscreenViewport(new PerspectiveCamera());
+      setShaderDrawHooks(material, { material: (c) => binding.update(c) });
+      const updates = beginShaderDrawUpdates(new NullRenderer(), scene);
+      try {
+        updates!.beforeDraw(item, view, 0);
+        expect(material.getUniform("fourLight0_decay")[0]).toBe(expectedDecay);
+      } finally {
+        setShaderDrawHooks(material, null);
+        material.dispose();
+      }
+    }
   });
 });

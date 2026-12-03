@@ -40,9 +40,13 @@ import {
 import {
   BACKDROP_HIGH,
   BACKDROP_LOW,
+  FLAT_BACKDROP,
   IRRADIANCE,
   LIGHT_A,
   LIGHT_B,
+  LIGHT_C_DECAY0,
+  LIGHT_D_PAST_CUTOFF,
+  ORDER_LIGHTS,
   SAMPLE_PIXEL_XS,
   TARGET_SIZE,
   expectedLightingPixel,
@@ -121,27 +125,45 @@ function nativeProbeModel(builder) {
  */
 function nativeRow(lightsList, plan) {
   const b = new NodeMaterialBuilder();
-  const ao = b.uv().swizzle("x");
+  const ao = plan.ao === undefined ? b.uv().swizzle("x") : b.constant(plan.ao);
   const irradiance = b.vec3(...IRRADIANCE);
-  const backdrop = b.vec3(
-    b.constant(BACKDROP_LOW[0]).mix(b.constant(BACKDROP_HIGH[0]), ao),
-    b.constant(BACKDROP_LOW[1]).mix(b.constant(BACKDROP_HIGH[1]), ao),
-    b.constant(BACKDROP_LOW[2]).mix(b.constant(BACKDROP_HIGH[2]), ao),
-  );
+  const backdrop = plan.flatBackdrop
+    ? b.vec3(...FLAT_BACKDROP)
+    : b.vec3(
+        b.constant(BACKDROP_LOW[0]).mix(b.constant(BACKDROP_HIGH[0]), ao),
+        b.constant(BACKDROP_LOW[1]).mix(b.constant(BACKDROP_HIGH[1]), ao),
+        b.constant(BACKDROP_LOW[2]).mix(b.constant(BACKDROP_HIGH[2]), ao),
+      );
+  // `hasAO` / `hasIrradiance` narrow the pair so a row can pin one contribution
+  // at a time. r187's context starts with ambient occlusion 1 and irradiance 0,
+  // so an AO-only row reads as zero and an irradiance-only row must survive
+  // untouched whatever the AO slot does.
   const contributions = plan.materialLightings
     ? [
         ...(plan.baseLighting ? [new ShaderLightingNode()] : []),
-        new ShaderAONode(ao),
-        new ShaderIrradianceNode(irradiance),
+        ...(plan.hasAO === false ? [] : [new ShaderAONode(ao)]),
+        ...(plan.hasIrradiance === false
+          ? []
+          : [new ShaderIrradianceNode(irradiance)]),
       ]
     : [];
+  const usesBackdrop = plan.backdrop || plan.flatBackdrop;
+  // `backdrop: true` is the original sweep row: the viewport-sweeping backdrop
+  // mixed by the same `u` the AO operand carries. A `flatBackdrop` row names its
+  // alpha explicitly instead — `null` is the replace form (no alpha operand at
+  // all) and a number is a constant mix factor.
+  const alphaOperand = plan.flatBackdrop
+    ? plan.backdropAlpha === null || plan.backdropAlpha === undefined
+      ? null
+      : b.constant(plan.backdropAlpha)
+    : ao;
   const context = shaderLightingContext(
     b,
     fourLights(lightsList),
     nativeProbeModel(b),
     contributions,
-    plan.backdrop ? backdrop : null,
-    plan.backdrop ? ao : null,
+    usesBackdrop ? backdrop : null,
+    usesBackdrop ? alphaOperand : null,
   );
   b.output.color = b.vec4(context.outgoing, 1);
   return { material: b.build(), bindings: context.bindings };
@@ -149,13 +171,21 @@ function nativeRow(lightsList, plan) {
 
 /** Builds the r187 lighting context for the same row shape. */
 function referenceRow(refLightsList, plan) {
-  const ao = uv().x;
+  const ao = plan.ao === undefined ? uv().x : plan.ao;
   const irradiance = vec3(...IRRADIANCE);
-  const backdrop = vec3(
-    mix(BACKDROP_LOW[0], BACKDROP_HIGH[0], ao),
-    mix(BACKDROP_LOW[1], BACKDROP_HIGH[1], ao),
-    mix(BACKDROP_LOW[2], BACKDROP_HIGH[2], ao),
-  );
+  const backdrop = plan.flatBackdrop
+    ? vec3(...FLAT_BACKDROP)
+    : vec3(
+        mix(BACKDROP_LOW[0], BACKDROP_HIGH[0], ao),
+        mix(BACKDROP_LOW[1], BACKDROP_HIGH[1], ao),
+        mix(BACKDROP_LOW[2], BACKDROP_HIGH[2], ao),
+      );
+  const usesBackdrop = plan.backdrop || plan.flatBackdrop;
+  const alphaOperand = plan.flatBackdrop
+    ? plan.backdropAlpha === null || plan.backdropAlpha === undefined
+      ? null
+      : plan.backdropAlpha
+    : ao;
   const material = new T.MeshBasicNodeMaterial({ depthWrite: false });
   material.fragmentNode = vec4(
     lightingContext(
@@ -164,12 +194,14 @@ function referenceRow(refLightsList, plan) {
       plan.materialLightings
         ? [
             ...(plan.baseLighting ? [new LightingNode()] : []),
-            new AONode(ao),
-            new IrradianceNode(irradiance),
+            ...(plan.hasAO === false ? [] : [new AONode(ao)]),
+            ...(plan.hasIrradiance === false
+              ? []
+              : [new IrradianceNode(irradiance)]),
           ]
         : [],
-      plan.backdrop ? backdrop : null,
-      plan.backdrop ? ao : null,
+      usesBackdrop ? backdrop : null,
+      usesBackdrop ? alphaOperand : null,
     ),
     1,
   );
@@ -233,8 +265,13 @@ window.lightingNodesProbe = async (gpu) => {
   const geometry = planeGeometry({ width: 2, height: 2 });
   const mesh = new Mesh(geometry);
   scene.add(mesh);
-  const nativeLights = { A: nativeLight(LIGHT_A), B: nativeLight(LIGHT_B) };
-  scene.add(nativeLights.A, nativeLights.B);
+  const nativeLights = {
+    A: nativeLight(LIGHT_A),
+    B: nativeLight(LIGHT_B),
+    C: nativeLight(LIGHT_C_DECAY0),
+    D: nativeLight(LIGHT_D_PAST_CUTOFF),
+  };
+  scene.add(...Object.values(nativeLights));
   const camera = new OrthographicCamera({
     left: -1,
     right: 1,
@@ -254,8 +291,13 @@ window.lightingNodesProbe = async (gpu) => {
   const quadGeometry = new T.PlaneGeometry(2, 2);
   const quad = new T.Mesh(quadGeometry);
   refScene.add(quad);
-  const refLights = { A: referenceLight(LIGHT_A), B: referenceLight(LIGHT_B) };
-  refScene.add(refLights.A, refLights.B);
+  const refLights = {
+    A: referenceLight(LIGHT_A),
+    B: referenceLight(LIGHT_B),
+    C: referenceLight(LIGHT_C_DECAY0),
+    D: referenceLight(LIGHT_D_PAST_CUTOFF),
+  };
+  refScene.add(...Object.values(refLights));
   const quadCamera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
   quadCamera.position.z = 2;
   const rt = new T.RenderTarget(TARGET_SIZE, 1, { type: T.HalfFloatType });
@@ -264,7 +306,13 @@ window.lightingNodesProbe = async (gpu) => {
   // Each row names its lights by key; the page resolves the key to the bound
   // pair of lights and the CPU oracle to the light's authored parameters, so
   // one dropped or reordered light cannot satisfy the rows.
-  const key = (list) => list.map((name) => (name === "A" ? LIGHT_A : LIGHT_B));
+  const LIGHT_BY_KEY = {
+    A: LIGHT_A,
+    B: LIGHT_B,
+    C: LIGHT_C_DECAY0,
+    D: LIGHT_D_PAST_CUTOFF,
+  };
+  const key = (list) => list.map((name) => LIGHT_BY_KEY[name]);
   const plans = [
     { name: "lights-single", keys: ["A"] },
     { name: "lights-pair", keys: ["A", "B"] },
@@ -281,6 +329,69 @@ window.lightingNodesProbe = async (gpu) => {
       keys: ["A", "B"],
       materialLightings: true,
       baseLighting: true,
+    },
+    // Challenger rows. Each targets one r187 behaviour the credited rows above
+    // leave unobservable: a decay-0 falloff, a light past its cutoff, a
+    // three-light array whose model terms do not commute, and the four
+    // backdrop forms the `LightsNode.setup` branch distinguishes.
+    { name: "lights-decay-zero", keys: ["C"] },
+    {
+      // Light D is past its range, so `1 - (d/range)^4` clamps to zero and its
+      // direct term vanishes. The material lightings keep the row off the clear
+      // colour, so the row cannot be satisfied by an empty framebuffer; the
+      // check proves the direct term is what disappeared by comparing against
+      // the same light with an unbounded range.
+      name: "lights-past-cutoff",
+      keys: ["D"],
+      materialLightings: true,
+    },
+    { name: "lights-order-abc", keys: ["A", "C", "B"] },
+    {
+      name: "context-backdrop-replace",
+      keys: ["A", "B"],
+      materialLightings: true,
+      flatBackdrop: true,
+      backdropAlpha: null,
+    },
+    {
+      name: "context-backdrop-alpha0",
+      keys: ["A", "B"],
+      materialLightings: true,
+      flatBackdrop: true,
+      backdropAlpha: 0,
+    },
+    {
+      name: "context-backdrop-alpha-half",
+      keys: ["A", "B"],
+      materialLightings: true,
+      flatBackdrop: true,
+      backdropAlpha: 0.5,
+    },
+    {
+      name: "context-backdrop-alpha1",
+      keys: ["A", "B"],
+      materialLightings: true,
+      flatBackdrop: true,
+      backdropAlpha: 1,
+    },
+    {
+      // AO with no irradiance: r187's context irradiance starts at zero, so the
+      // indirect term has to vanish whatever the AO slot holds. The light keeps
+      // the row off black.
+      name: "contributions-ao-only",
+      keys: ["A"],
+      materialLightings: true,
+      hasIrradiance: false,
+      ao: 0.25,
+    },
+    {
+      // Irradiance with no AO: r187's context ambient occlusion starts at one,
+      // so the irradiance has to pass through untouched. A mirror that
+      // defaulted the occlusion to zero renders this row black.
+      name: "contributions-irradiance-only",
+      keys: ["A"],
+      materialLightings: true,
+      hasAO: false,
     },
   ];
   const rows = [];
@@ -325,19 +436,25 @@ window.lightingNodesProbe = async (gpu) => {
       });
     }
 
-    // The sweep row re-authors the context after light A's intensity and range
-    // move — r187's `AnalyticLightNode` and `PointLightNode` read their
-    // uniforms from the light per frame and the mirror bindings read the same
-    // properties per draw; the host checks pin both update contracts on one
-    // compiled graph.
+    // The sweep row renders a light at its authored intensity and range moved —
+    // r187's `AnalyticLightNode` and `PointLightNode` read their uniforms from
+    // the light per frame and the mirror bindings read the same properties per
+    // draw; the host checks pin both update contracts on one compiled graph.
+    //
+    // The retuned light is a fresh object rather than an in-place edit of
+    // `refLights.A`. r187's WebGPU backend applies a moved light's per-frame
+    // uniforms one render late often enough that editing the shared light made
+    // this row fail about one run in six, with the r187 readback still showing
+    // the previous frame. A distinct light keeps the row measuring the values it
+    // claims to sweep.
     const sweepA = { ...LIGHT_A, threeIntensity: 4 * Math.PI, range: 2.5 };
-    nativeLights.A.intensity = sweepA.threeIntensity / Math.PI;
-    nativeLights.A.range = sweepA.range;
-    refLights.A.intensity = sweepA.threeIntensity;
-    refLights.A.distance = sweepA.range;
+    nativeLights.E = nativeLight(sweepA);
+    refLights.E = referenceLight(sweepA);
+    scene.add(nativeLights.E);
+    refScene.add(refLights.E);
     const sweepPlan = {
       name: "context-sweep",
-      keys: ["A", "B"],
+      keys: ["E", "B"],
       materialLightings: true,
     };
     const built = nativeRow(
@@ -379,10 +496,6 @@ window.lightingNodesProbe = async (gpu) => {
         }),
       ),
     });
-    nativeLights.A.intensity = LIGHT_A.threeIntensity / Math.PI;
-    nativeLights.A.range = LIGHT_A.range;
-    refLights.A.intensity = LIGHT_A.threeIntensity;
-    refLights.A.distance = LIGHT_A.range;
   } finally {
     for (const item of trash) item.dispose();
     geometry.dispose();
@@ -391,6 +504,7 @@ window.lightingNodesProbe = async (gpu) => {
     rt.dispose();
     refLights.A.dispose();
     refLights.B.dispose();
+    refLights.E.dispose();
     native.dispose();
     await ref.dispose();
   }
