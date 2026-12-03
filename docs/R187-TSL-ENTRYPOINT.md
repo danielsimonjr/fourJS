@@ -1,6 +1,6 @@
 # Three.js r187 public TSL inventory
 
-The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **781 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
+The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **784 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
 
 | Existing inventory                                             | All names | Names on `three/tsl` |
 | -------------------------------------------------------------- | --------: | -------------------: |
@@ -422,12 +422,74 @@ The two `renderers/common` class names below were credited in #1398a. They do no
 | ---------------------------------------- | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | #1398a QuadMesh and CubeRenderTarget (2) | `CubeRenderTarget`, `QuadMesh` | [Quad and cube fixture](../tests/browser/fixtures/shader-quad-cube-page.mjs) · [CPU oracle](../tests/browser/fixtures/shader-quad-cube-expected.mjs) · [Package checks](../packages/render/tests/shader-quad-cube.test.ts) |
 
+## Named comparisons through #1397a
+
+The three `nodes/gpgpu` class exports below were uncredited: the 46 function
+exports in the same six modules already have inventory credit in
+`R187-TSL-COMPUTE.md`, and those six modules' default class declarations are
+excluded from that inventory. They do not overlap the 249 outside names credited
+on `main` through #1398a, so outside-inventory credit is **252** and the
+documented lower bound is **778 of 819** (526 inventory + 252 outside). The
+functions `atomicAdd`, `workgroupBarrier`, `workgroupArray` and `compute` keep
+their inventory credit and are not counted again.
+
+fourJS's compute tier takes trusted WGSL and a storage-buffer binding list
+(`ComputePassDescriptor` from the render package), so the native counterpart of
+these three classes is a statement emitter in `shader-compute-class.ts`:
+`ShaderAtomicFunctionNode`, `ShaderBarrierNode` and `ShaderWorkgroupInfoNode`.
+Each row builds the fourJS kernel out of the emitted text itself — the atomic
+call statement, the workgroup buffer declaration with its element addresses, and
+the barrier statement — and dispatches it through `WebgpuRenderer.compute`, so a
+wrong spelling is a module that fails to compile and a readback of zeros. The
+r187 side constructs the class directly and runs it through `ComputeNode` with
+its count set, on WebGPU.
+
+Every row is an unsigned-integer storage readback, never a normalized colour
+target: the operands are 5 and 9 and the successors 6 and 10, which would clip
+through a unorm channel. Each class runs at both operands, so no row can match by
+being constant, and every buffer starts at zeros so a dispatch that silently did
+nothing fails instead of agreeing. `AtomicFunctionNode` adds 5, then 9, to the
+middle word of a buffer holding 1, 2 and 3, and expects a middle word of 7, then 11. `BarrierNode` has lane 0 store the operand, crosses one storage barrier, and
+has lane 1 copy the value and write its successor, so the three words become 5,
+5, 6 and then 9, 9, 10; there is deliberately no barrier-less row, because that
+race is undefined on the GPU. `WorkgroupInfoNode` hands the value between lanes
+through the workgroup buffer and lands on the same 5, 5, 6 and 9, 9, 10, which
+it cannot do without reading lane 0's write.
+
+For `BarrierNode`, the two-lane storage-barrier rows still assert the emitted
+storageBarrier statement text because a kernel without that statement can still
+read the right value on two lanes when dispatch order happens to serialize them.
+A separate 64-lane workgroup-barrier row discriminates ordering: every lane reads
+a neighbour's write only after the emitted workgroupBarrier call, so a
+barrier-less kernel reads zeros on the lanes that get ahead of their writers. The
+`WorkgroupInfoNode` rows still depend on the workgroup declaration and
+workgroupBarrier emission text for the same two-lane reason. Two mutations
+were run against the spec to show it is not vacuous — dropping the atomic
+operand fails the word rows, and emptying the barrier statement or moving the
+buffer out of the workgroup address space fails the emission rows.
+
+WebGL 2 has no compute stage. fourJS states that structurally: the compute
+capability is false and the renderer never declares the compute member at all
+(§82's presence-is-the-capability rule), which the chromium spec asserts by
+calling it and matching the absent-member error. r187's fallback is not one
+mechanism, so the spec records each class. `WorkgroupInfoNode` throws because the
+GLSL builder has no scoped-array method. `AtomicFunctionNode` does not throw: it
+emits an address-of call into GLSL that does not compile, three reports the
+shader error, and the buffer stays untouched. `BarrierNode` does not throw and
+emits the barrier as a comment. None of the three produces a WebGL 2 compute
+result, so the credit is the WebGPU comparison and the chromium spec is the
+recorded rejection, not a pixel comparison.
+
+| Group                          | Newly counted bindings                                   | Evidence                                                                                                                                                                                                                                      |
+| ------------------------------ | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| #1397a TSL compute classes (3) | `AtomicFunctionNode`, `BarrierNode`, `WorkgroupInfoNode` | [Compute-class fixture](../tests/browser/fixtures/shader-compute-class-page.mjs) · [CPU oracle](../tests/browser/fixtures/shader-compute-class-expected.mjs) · [Package checks](../packages/render-webgpu/tests/shader-compute-class.test.ts) |
+
 ## Named comparisons through #1380b shadow nodes
 
 The six `nodes/lighting` shadow-node names below were uncredited. They do not
-overlap the outside names already credited through #1398a, so they raise
-outside-inventory credit from **249** to **255** and the documented lower bound
-to **781 of 819** (526 inventory + 255 outside). Each row evaluates a shadow
+overlap the outside names already credited through #1397a, so they raise
+outside-inventory credit from **252** to **258** and the documented lower bound
+to **784 of 819** (526 inventory + 258 outside). Each row evaluates a shadow
 node as the receiver's fragment output on both engines: the r187 side builds the
 receiver's `MeshBasicNodeMaterial` `fragmentNode` from the named `shadow` and
 `pointShadow` factories — the light is the first argument and the shadow record
