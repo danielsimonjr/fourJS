@@ -155,15 +155,19 @@ function applyViewOffset(
 ) {
   if (data.view) {
     const tile = record(data.view);
-    c.setViewOffset(
-      value(tile, "fullWidth", 0),
-      value(tile, "fullHeight", 0),
-      value(tile, "offsetX", 0),
-      value(tile, "offsetY", 0),
-      value(tile, "width", 0),
-      value(tile, "height", 0),
-    );
-    if (tile.enabled === false) c.clearViewOffset();
+    // r187's ObjectLoader assigns the serialized tile verbatim instead of
+    // calling setViewOffset, so the authored full-image aspect survives; only
+    // the projection is recomputed from the recorded tile.
+    c.view = {
+      enabled: tile.enabled !== false,
+      fullWidth: value(tile, "fullWidth", 0),
+      fullHeight: value(tile, "fullHeight", 0),
+      offsetX: value(tile, "offsetX", 0),
+      offsetY: value(tile, "offsetY", 0),
+      width: value(tile, "width", 0),
+      height: value(tile, "height", 0),
+    };
+    c.updateProjectionMatrix();
   }
 }
 function shadow(
