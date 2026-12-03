@@ -10,6 +10,21 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-03 — #1409a film-family add-on comparisons. Four facts worth
+  keeping: (1) `FilmShader` and `DigitalGlitch` cannot be predicted from `uv`
+  on the CPU — r187's `rand()` is chaotic in the argument's low bits and a GPU
+  `sin` differs from `Math.sin` by up to ~2e-4 over `0..5` (measured on the
+  chromium project), so their oracles solve the hash as one per-texel sample
+  from the r187 render and predict every other uniform from it. (2) The
+  `DotScreenShader` tolerance is structural (`channelUnit` of the row value plus
+  `4 * 2^-12 * (|sinX| + |sinY|)`), not a fraction of the peak; the sine term
+  is why a `sin(x)` at |x| > ~5 is not worth sampling. (3) r187's `DotScreenPass`
+  writes `tSize` from `readBuffer.width/height`, so the _read target's_ size
+  must match the source texture, not just the texture's own dimensions. (4) A
+  fourJS-vs-r187-only assertion inside a per-uniform loop leaves a `grayscale`
+  mutation caught only by a CPU-oracle comparison; assert actual == reference
+  for every row, separately from each oracle check. Ledger stays **814 of 819**
+  (delta 0).
 - 2026-12-03 — #1406a closer after merging #1467: the first 133/78 split is
   superseded. After mapping `WebGLCoordinateSystem`, `WebGPUCoordinateSystem`,
   `TangentSpaceNormalMap` and `ObjectSpaceNormalMap`, the table is **137**
