@@ -9,6 +9,7 @@ import {
 import {
   LitMaterial,
   NodeMaterialBuilder,
+  SpriteMaterial,
   StandardMaterial,
   UnlitMaterial,
   type Material,
@@ -36,6 +37,8 @@ import {
   Mesh,
   PARTICLE_INSTANCE_FLOATS,
   Renderable,
+  Sprite,
+  Texture,
   buildInterpolatedRenderList,
   buildRenderList,
   groupRenderListByPipeline,
@@ -1502,4 +1505,284 @@ it("refreshes inherited group keys on pooled mesh sections within each layer and
     [sections.id, 0],
     [sections.id, 0],
   ]);
+});
+
+describe("§69 shadow-mask snapshot (#1387a)", () => {
+  it("snapshots a StandardMaterial caster's alphaCutoff (depth-material opacity stays 1)", () => {
+    const scene = new Scene();
+    const material = new StandardMaterial({
+      baseColor: [1, 1, 1, 0.8],
+      alphaCutoff: 0.5,
+    });
+    material.opacity = 0.5;
+    scene.add(new Renderable(boxGeometry(), material));
+
+    const [item] = buildRenderList(scene, []);
+    expect(isStandardItem(item)).toBe(true);
+    if (isStandardItem(item)) {
+      expect(item.shadowCutout).toEqual({ cutoff: 0.5 });
+    }
+  });
+
+  it("approximates alphaToCoverage with r187's fixed 0.5 test, overriding alphaCutoff", () => {
+    const scene = new Scene();
+    scene.add(
+      new Renderable(
+        boxGeometry(),
+        new StandardMaterial({ alphaCutoff: 0.3, alphaToCoverage: true }),
+      ),
+    );
+    scene.add(
+      new Renderable(
+        boxGeometry(),
+        new StandardMaterial({ alphaToCoverage: true }),
+      ),
+    );
+
+    const items = buildRenderList(scene, []);
+    expect(items.map((item) => item.shadowCutout)).toEqual([
+      { cutoff: 0.5 },
+      { cutoff: 0.5 },
+    ]);
+  });
+
+  it("writes null when the caster names no test, for other families, and resets a pooled slot", () => {
+    const scene = new Scene();
+    scene.add(new Renderable(boxGeometry(), new StandardMaterial()));
+    scene.add(new Renderable(boxGeometry(), new LitMaterial()));
+
+    const items = buildRenderList(scene, []);
+    expect(items.map((item) => item.shadowCutout)).toEqual([null, null]);
+
+    // A pooled slot that carried a caster last build must not keep its pair
+    // when the same array is rebuilt with a family the caster pass cannot
+    // mask — the same hazard the `material`/`frame` resets exist for.
+    const out = buildRenderList(scene, []);
+    scene.remove(scene.children[0]);
+    scene.remove(scene.children[0]);
+    scene.add(new Renderable(boxGeometry(), new LitMaterial()));
+    const [reused] = buildRenderList(scene, out);
+    expect(reused.shadowCutout).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Challenger (#1387a, r187 TSL parity relay). The builder's suite pins the
+// snapshot's shape; these pin what the snapshot must NOT say about a caster
+// the depth shader cannot reproduce, and that surface alpha is not snapshotted
+// (r187's depth material opacity stays 1).
+// ---------------------------------------------------------------------------
+
+describe("§69 shadow-mask snapshot — challenger", () => {
+  const cutouts = (scene: Scene) =>
+    buildRenderList(scene, []).map((item) => item.shadowCutout);
+
+  it("snapshots only the cutoff, regardless of missing opacity or surface alpha", () => {
+    const scene = new Scene();
+    class OpacitylessMaterial extends StandardMaterial {
+      override get opacity(): number {
+        return undefined as unknown as number;
+      }
+      override set opacity(_value: number) {
+        // A structurally typed double that simply has no such field.
+      }
+    }
+    scene.add(
+      new Renderable(
+        boxGeometry(),
+        new OpacitylessMaterial({
+          baseColor: [1, 1, 1, 0.5],
+          alphaCutoff: 0.5,
+        }),
+      ),
+    );
+    scene.add(
+      new Renderable(
+        boxGeometry(),
+        new StandardMaterial({ baseColor: [1, 1, 1, 0.25], alphaCutoff: 0.1 }),
+      ),
+    );
+    const material = new StandardMaterial({ alphaCutoff: 0.1 });
+    material.opacity = 0.5;
+    scene.add(new Renderable(boxGeometry(), material));
+
+    expect(cutouts(scene)).toEqual([
+      { cutoff: 0.5 },
+      { cutoff: 0.1 },
+      { cutoff: 0.1 },
+    ]);
+  });
+
+  it("keeps `alphaToCoverage` on a non-standard family from inventing a pair", () => {
+    // `alphaToCoverage` lives on `Material`, so a `LitMaterial` can carry it.
+    // The caster loop only binds a mask for `standard`, and the snapshot must
+    // agree — a `lit` caster with `alphaToCoverage` still casts its whole
+    // silhouette, and a snapshot here would claim it does not.
+    const scene = new Scene();
+    scene.add(
+      new Renderable(boxGeometry(), new LitMaterial({ alphaToCoverage: true })),
+    );
+    expect(cutouts(scene)).toEqual([null]);
+  });
+
+  it("does not carry a cutoff onto the §67 mask draw of a clipped caster", () => {
+    // A mask draw is geometry, not content (R-23): the caster pass sets
+    // `castShadow: false` on it, so a snapshot there would be a claim nothing
+    // consumes — and the stale-pair hazard the field documents.
+    const scene = new Scene();
+    const material = new StandardMaterial({ alphaCutoff: 0.5 });
+    const node = new Renderable(boxGeometry(), material);
+    node.clip = true;
+    scene.add(node);
+
+    const items = buildRenderList(scene, []);
+    const mask = items.filter((item) => item.clip?.maskPass === true);
+    expect(mask.length).toBeGreaterThan(0);
+    for (const item of mask) {
+      expect(item.shadowCutout ?? null).toBeNull();
+      expect(item.castShadow).toBe(false);
+    }
+  });
+
+  it("re-snapshots the cutoff when a material toggles its test between builds", () => {
+    // The snapshot is regenerated with the list, so a material that gains a
+    // cutoff — or loses one — between frames must not keep the previous
+    // frame's pair. A cached snapshot (keyed on the material identity rather
+    // than rebuilt) passes every single-frame test and fails here.
+    const scene = new Scene();
+    const material = new StandardMaterial({ baseColor: [1, 1, 1, 0.3] });
+    scene.add(new Renderable(boxGeometry(), material));
+
+    expect(buildRenderList(scene, []).map((item) => item.shadowCutout)).toEqual(
+      [null],
+    );
+
+    material.alphaCutoff = 0.5;
+    expect(buildRenderList(scene, []).map((item) => item.shadowCutout)).toEqual(
+      [{ cutoff: 0.5 }],
+    );
+
+    material.opacity = 0.5;
+    material.alphaToCoverage = true;
+    expect(buildRenderList(scene, []).map((item) => item.shadowCutout)).toEqual(
+      [{ cutoff: 0.5 }],
+    );
+
+    // Losing both returns to "writes depth unconditionally".
+    material.alphaToCoverage = false;
+    material.alphaCutoff = null;
+    expect(buildRenderList(scene, []).map((item) => item.shadowCutout)).toEqual(
+      [null],
+    );
+  });
+
+  it("re-snapshots a pooled slot's cutoff when a caster replaces another caster", () => {
+    // Same slot, different caster: a stale pair from the first caster would
+    // cut the second one's shadow with the wrong test.
+    const scene = new Scene();
+    const first = new StandardMaterial({ alphaCutoff: 0.2 });
+    scene.add(new Renderable(boxGeometry(), first));
+    const out = buildRenderList(scene, []);
+    expect(out[0].shadowCutout).toEqual({ cutoff: 0.2 });
+
+    scene.remove(scene.children[0]);
+    scene.add(
+      new Renderable(
+        boxGeometry(),
+        new StandardMaterial({ baseColor: [1, 1, 1, 0.5], alphaCutoff: 0.9 }),
+      ),
+    );
+    const [reused] = buildRenderList(scene, out);
+    expect(reused.shadowCutout).toEqual({ cutoff: 0.9 });
+  });
+
+  it("gives a sprite caster no pair even when its material carries a cutoff", () => {
+    // `SpriteMaterial` has an `alphaCutoff` of its own, and a sprite is skipped
+    // by the caster pass entirely (a §55 quad would cast its rectangle). A
+    // snapshot that read the material's cutoff without checking the family
+    // would claim a sprite caster is masked when nothing consumes the pair —
+    // and the claim would then travel to any backend that trusts the field.
+    const scene = new Scene();
+    const texture = new Texture({
+      width: 1,
+      height: 1,
+      data: new Uint8Array([255, 255, 255, 255]),
+    });
+    const spriteMaterial = new SpriteMaterial({ texture, alphaCutoff: 0.5 });
+    scene.add(new Sprite(spriteMaterial));
+
+    const [item] = buildRenderList(scene, []);
+    expect(item.kind).toBe("sprite");
+    expect(item.shadowCutout ?? null).toBeNull();
+  });
+
+  it("gives a skinned caster no pair, since the skinned depth program has no mask", () => {
+    // `SkinnedShadowProgram` writes its full deformed silhouette (the staged
+    // residue `gl-skinning.ts` documents), so a pair on a skinned item would
+    // be a claim that pass cannot honour. The unlit family *is* the one with a
+    // skinned variant, so this is the case where the draw really happens.
+    const scene = new Scene();
+    const geometry = boxGeometry();
+    const vertexCount = geometry.positions.length / 3;
+    geometry.joints = new Uint16Array(vertexCount * 4);
+    const weights = new Float32Array(vertexCount * 4);
+    for (let i = 0; i < vertexCount; i += 1) weights[i * 4] = 1;
+    geometry.weights = weights;
+
+    // A `StandardMaterial` skinned mesh is skipped rather than drawn in bind
+    // pose (no skinned standard pipeline at this tier); the reachable case is
+    // the unlit family, which cannot carry a cutoff — so pin the family rule
+    // directly and then the skinned item's field.
+    const material = new UnlitMaterial();
+    const mesh = new Mesh(geometry, material);
+    const bone = new Bone();
+    mesh.skeleton = new Skeleton([bone]);
+    scene.add(mesh, bone);
+
+    const [item] = buildRenderList(scene, []);
+    expect(item.kind).toBe("skinned-unlit");
+    expect(item.shadowCutout ?? null).toBeNull();
+  });
+
+  it("snapshots a cutoff for a standard caster it then skips as skinned", () => {
+    // A `StandardMaterial` skinned mesh has no skinned pipeline at this tier,
+    // so the draw is skipped rather than issued in bind pose. The builder
+    // snapshots the cutoff before that decision, which is consistent: the skip
+    // happens one stage later and no caster ever reads the cutoff. Pin the
+    // ordering so a future change that starts drawing the skinned standard
+    // caster cannot silently inherit a mask the sibling program ignores.
+    const scene = new Scene();
+    const geometry = boxGeometry();
+    const vertexCount = geometry.positions.length / 3;
+    geometry.joints = new Uint16Array(vertexCount * 4);
+    const weights = new Float32Array(vertexCount * 4);
+    for (let i = 0; i < vertexCount; i += 1) weights[i * 4] = 1;
+    geometry.weights = weights;
+
+    const mesh = new Mesh(geometry, new StandardMaterial({ alphaCutoff: 0.5 }));
+    const bone = new Bone();
+    mesh.skeleton = new Skeleton([bone]);
+    scene.add(mesh, bone);
+
+    const items = buildRenderList(scene, []);
+    expect(items.map((item) => item.kind)).toEqual(["standard"]);
+    expect(items[0].shadowCutout).toEqual({ cutoff: 0.5 });
+  });
+
+  it("keeps a particle item's slot free of the caster pair it replaced", () => {
+    // The pooled-slot reset, seen from the other side of the builder: a
+    // StandardMaterial caster first, then a particle emitter in the same slot.
+    const scene = new Scene();
+    scene.add(
+      new Renderable(boxGeometry(), new StandardMaterial({ alphaCutoff: 0.5 })),
+    );
+    const out = buildRenderList(scene, []);
+    expect(out[0].shadowCutout).toEqual({ cutoff: 0.5 });
+
+    scene.remove(scene.children[0]);
+    scene.add(new ParticlesDouble());
+    const [particle] = buildRenderList(scene, out);
+    expect(particle.kind).toBe("particles");
+    expect(particle.shadowCutout ?? null).toBeNull();
+  });
 });

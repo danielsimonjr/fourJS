@@ -295,6 +295,7 @@ export type {
   ParticleRenderItem,
   RenderItem,
   RenderItemKind,
+  ShadowCutout,
   SkinnedLitRenderItem,
   SkinnedUnlitRenderItem,
   SpriteRenderItem,

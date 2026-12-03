@@ -177,11 +177,16 @@ export type { ColorRGB } from "@fourjs/math";
  * §69 lists ten features. Named here rather than sketched, because each is
  * public shape:
  *
- * - **transparent shadow masks** — the depth-only pass writes geometry, not
- *   alpha, so a sprite or a cut-out texture casts nothing here (§55 quads are
- *   skipped by the caster pass entirely rather than casting a hard rectangle).
- * - **contact shadows** — a screen-space effect, and so §70's business rather
- *   than this record's.
+ * - **transparent shadow masks** — the caster pass writes coverage, not
+ *   geometry alone: r187's `WebGLShadowMap` copies `material.alphaTest` onto
+ *   the depth material (a fixed 0.5 under `alphaToCoverage`) and the depth
+ *   fragment discards below the test, so a cut-out caster's hole stays lit.
+ *   Shipped 2026-12-03 (#1387a) for WebGL2 metallic-roughness casters through
+ *   the render item's `shadowCutout` snapshot; sprite casters are still
+ *   skipped entirely (a §55 quad would cast its rectangle), skinned casters
+ *   still cast their full silhouette, and the WebGPU caster pass learns the
+ *   same mask in #1387b. Contact shadows — a screen-space effect, and so
+ *   §70's business rather than this record's — remain staged.
  */
 export class DirectionalLightShadow {
   #mapSize: number;
