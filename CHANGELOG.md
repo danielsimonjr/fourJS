@@ -44,8 +44,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
   parameters and component accesses the r187 WGSL builder declares; the
   dispatch emitter stores `workgroupSize` verbatim (no padding — that belongs
   to `computeKernel`), emits the `@compute @workgroup_size(...)` header,
-  derives the grid the r187 WebGPU backend derives from a numeric count, and
-  prepends the numeric-count instanceIndex guard so padding lanes do not write;
+  derives the grid the r187 WebGPU backend derives from a numeric count, always
+  linearizes `instanceIndex` from `globalId` and `numWorkgroups` as r187's
+  `_getWGSLComputeCode` does (including kernels with no count), and prepends
+  the numeric-count instanceIndex guard so padding lanes do not write;
   the subgroup emitter carries r187's 25 method constants and the
   `enable subgroups;` directive.
 - Credited `ComputeBuiltinNode`, `ComputeNode` and `SubgroupFunctionNode`

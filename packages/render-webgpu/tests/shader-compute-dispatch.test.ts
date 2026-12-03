@@ -200,6 +200,40 @@ it("prepends the numeric-count instanceIndex guard r187's ComputeNode emits", ()
   expect(array.usesNumericCountGuard()).toBe(true);
 });
 
+it("linearizes instanceIndex on every kernel, and only numeric count returns early", () => {
+  // r187's `_getWGSLComputeCode` always writes `var instanceIndex` from
+  // `globalId` and `numWorkgroups`. `ComputeNode.generate` adds the
+  // early return only when `.count` is set. `compute()` never stores a
+  // TSL node in `.count` (non-numbers go to `.dispatchSize`).
+  const kernel = new ShaderComputeNode("out[0u] = 1u;", [4, 2, 1]);
+  expect(kernel.usesNumericCountGuard()).toBe(false);
+  expect(kernel.countGuardBuiltinParameters()).toEqual([
+    "@builtin(global_invocation_id) globalId: vec3<u32>",
+    "@builtin(num_workgroups) numWorkgroups: vec3<u32>",
+  ]);
+  expect(kernel.flowStatements()).toContain("var instanceIndex : u32;");
+  expect(kernel.flowStatements()).toContain(
+    "instanceIndex = globalId.x + globalId.y * ( 4u * numWorkgroups.x ) + globalId.z * ( 4u * numWorkgroups.x ) * ( 2u * numWorkgroups.y );",
+  );
+  expect(kernel.flowStatements()).not.toContain("if (instanceIndex >=");
+  expect(kernel.flowStatements()).toContain("out[0u] = 1u;");
+
+  kernel.dispatchSize = [2, 3, 1];
+  expect(kernel.usesNumericCountGuard()).toBe(false);
+  expect(kernel.flowStatements()).not.toContain("if (instanceIndex >=");
+
+  kernel.count = { isNode: true } as never;
+  expect(kernel.usesNumericCountGuard()).toBe(false);
+  expect(kernel.flowStatements()).not.toMatch(/\[object Object\]/);
+  expect(kernel.flowStatements()).not.toContain("if (instanceIndex >=");
+
+  kernel.count = 10;
+  expect(kernel.usesNumericCountGuard()).toBe(true);
+  expect(kernel.flowStatements()).toContain(
+    "if (instanceIndex >= 10u) { return; }",
+  );
+});
+
 it("emits the workgroup-size header the stored dimensions spell", () => {
   expect(new ShaderComputeNode("k;", [8, 1, 1]).workgroupSizeDirective()).toBe(
     "@compute @workgroup_size( 8, 1, 1 )",

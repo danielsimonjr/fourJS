@@ -28,10 +28,10 @@
  *   `maxComputeWorkgroupsPerDimension`).
  *   {@link ShaderComputeNode.workgroupSizeDirective} emits the
  *   `@compute @workgroup_size(...)` header, and
- *   {@link ShaderComputeNode.flowStatements} prepends the numeric-count guard
- *   r187 inserts at the head of the kernel (`if (instanceIndex >= count)
- *   return;` in `ComputeNode.js`), so padding lanes from the ceil rule do not
- *   write.
+ *   {@link ShaderComputeNode.flowStatements} always linearizes
+ *   `instanceIndex` the way r187's `_getWGSLComputeCode` does, then prepends
+ *   the numeric-count guard (`if (instanceIndex >= count) return;` in
+ *   `ComputeNode.js`) so padding lanes from the ceil rule do not write.
  * - {@link ShaderSubgroupFunctionNode} — one subgroup (wave) intrinsic call.
  *   The 25 method constants are r187's `SUBGROUP_*`/`QUAD_*` names verbatim,
  *   the argument order is r187's `(method, aNode, bNode)`, and the WGSL
@@ -323,8 +323,16 @@ export class ShaderComputeNode {
   }
 
   /**
-   * Whether r187 would prepend the `instanceIndex >= count` early return
-   * (numeric `.count` set on the node).
+   * Whether r187's `ComputeNode.generate` would prepend
+   * `if (instanceIndex >= count) return`.
+   *
+   * r187 keys that branch on `this.count !== null` and then builds
+   * `countNode` as `uniform(this.count, 'uint')`. `compute()` only stores a
+   * JavaScript number in `.count` (arrays and TSL nodes go to
+   * `.dispatchSize`), so the fourJS emitter inlines that number. A
+   * non-number `.count` is not a numeric count: it does not emit
+   * `>= [object Object]u`, and this trusted-WGSL helper has no TSL uniform
+   * to bind a node-valued count through.
    */
   usesNumericCountGuard(): boolean {
     return typeof this.count === "number";
@@ -337,11 +345,11 @@ export class ShaderComputeNode {
   }
 
   /**
-   * The `globalId`/`numWorkgroups` parameters r187's compute template needs
-   * to declare before it assigns `instanceIndex`.
+   * The `globalId`/`numWorkgroups` parameters r187's compute template
+   * (`WGSLNodeBuilder._getWGSLComputeCode`) always declares so it can
+   * assign `instanceIndex`, including kernels with no count.
    */
   countGuardBuiltinParameters(): readonly string[] {
-    if (!this.usesNumericCountGuard()) return [];
     const globalId = new ShaderComputeBuiltinNode("globalId", "uvec3");
     const numWorkgroups = new ShaderComputeBuiltinNode(
       "numWorkgroups",
@@ -351,19 +359,24 @@ export class ShaderComputeNode {
   }
 
   /**
-   * WGSL statements for the compute entry point. Numeric-count dispatches
-   * match r187's `_getWGSLComputeCode`: assign `instanceIndex` from
-   * `globalId` and `numWorkgroups`, then `if (instanceIndex >= count) return`.
+   * WGSL statements for the compute entry point. Matches r187's
+   * `_getWGSLComputeCode` on every kernel: assign a module-local
+   * `instanceIndex` from `globalId` and `numWorkgroups` with the
+   * workgroup-size product (Y and Z axes included, so a 2-D or 3-D grid
+   * is not flattened to `globalId.x`). Then, only for a numeric `.count`,
+   * prepend `ComputeNode.js`'s `if (instanceIndex >= count) return`.
+   * Kernels with no count, or with an array `.dispatchSize` only, still
+   * get the linearization and do not get the early return.
    */
   flowStatements(): string {
-    if (!this.usesNumericCountGuard()) return this.computeNode;
     const [sx, sy] = this.expandedWorkgroupSize();
     const instance = [
       "var instanceIndex : u32;",
       `instanceIndex = globalId.x + globalId.y * ( ${String(sx)}u * numWorkgroups.x ) + globalId.z * ( ${String(sx)}u * numWorkgroups.x ) * ( ${String(sy)}u * numWorkgroups.y );`,
-      `if (instanceIndex >= ${String(this.count)}u) { return; }`,
-    ].join("\n  ");
-    return `${instance}\n  ${this.computeNode}`;
+    ];
+    if (this.usesNumericCountGuard())
+      instance.push(`if (instanceIndex >= ${String(this.count)}u) { return; }`);
+    return `${instance.join("\n  ")}\n  ${this.computeNode}`;
   }
 }
 
