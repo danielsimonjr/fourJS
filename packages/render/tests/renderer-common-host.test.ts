@@ -17,6 +17,8 @@ import { UnlitMaterial } from "@fourjs/materials";
 import { Scene } from "@fourjs/scene";
 import {
   AdditiveBlending,
+  CustomBlending,
+  MultiplyBlending,
   NoBlending,
   NormalBlending,
   OneFactor,
@@ -25,6 +27,7 @@ import {
   SrcAlphaFactor,
   OneMinusSrcAlphaFactor,
   AddEquation,
+  SubtractiveBlending,
   Color,
   Scene as RefScene,
 } from "three";
@@ -55,6 +58,7 @@ import {
   type RenderObjectFunction,
   type RenderStateHost,
   type RenderTarget,
+  type SceneState,
 } from "../src/index.js";
 import {
   getSceneBackgroundColor,
@@ -799,5 +803,297 @@ describe("RendererUtils", () => {
     expect([host.snapshot.cube, host.snapshot.mip]).toEqual([0, 0]);
     expect(host.snapshot.clear).toEqual({ r: 0.5, g: 0.25, b: 0.125 });
     expect(host.snapshot.clearAlpha).toBe(0.75);
+  });
+});
+
+// Challenger probes for #1398c — adversarial rows written against the r187
+// source in `node_modules/three/src/renderers/common/`, not against fourJS's
+// own behaviour. Each one calls the imported `three/tsl` binding alongside the
+// fourJS helper and asserts the same observable result, so an implementation
+// drift shows up as a side-by-side mismatch rather than a restated claim.
+describe("Challenger probes (1398c review)", () => {
+  it("keys a three-object chain and keeps reversed depth-3 paths apart", () => {
+    // The packet's rows stop at depth 2; r187's ChainMap is not depth-limited,
+    // so the intermediate-creation loop must survive a third link on both sides.
+    const a = {},
+      b = {},
+      c = {};
+    const native = new ChainMap<number>();
+    const reference = new RefChainMap();
+    native.set([a, b, c], 11);
+    reference.set([a, b, c], 11);
+    expect(native.get([a, b, c])).toBe(11);
+    expect(reference.get([a, b, c])).toBe(11);
+    expect(native.get([c, b, a])).toBeUndefined();
+    expect(reference.get([c, b, a])).toBeUndefined();
+    // A prefix shared with the depth-3 chain stays its own entry, and a
+    // one-key entry coexists with both.
+    native.set([a], "one");
+    reference.set([a], "one");
+    native.set([a, b], "pair");
+    reference.set([a, b], "pair");
+    expect(native.get([a, b])).toBe("pair");
+    expect(reference.get([a, b])).toBe("pair");
+    expect(native.get([a])).toBe("one");
+    expect(reference.get([a])).toBe("one");
+    expect(native.get([a, b, c])).toBe(11);
+    expect(reference.get([a, b, c])).toBe(11);
+    // Deleting the deep entry leaves the shallow one.
+    expect(native.delete([a, b, c])).toBe(true);
+    expect(reference.delete([a, b, c])).toBe(true);
+    expect(native.get([a, b, c])).toBeUndefined();
+    expect(reference.get([a, b, c])).toBeUndefined();
+    expect(native.get([a, b])).toBe("pair");
+    expect(reference.get([a, b])).toBe("pair");
+    expect(native.keyLengths).toEqual([1, 2, 3]);
+    expect(Object.keys(reference.weakMaps).sort()).toEqual(["1", "2", "3"]);
+  });
+
+  it("throws TypeError for any primitive key and misses on get", () => {
+    // r187's split is `WeakMap` semantics, not validation: every non-object
+    // key throws on `set` (number, boolean, null, undefined) while `get` and
+    // `delete` miss silently. The packet's row only covers string keys.
+    const native = new ChainMap<number>();
+    const reference = new RefChainMap();
+    for (const primitive of [1, true, null]) {
+      const path = [primitive, {}] as unknown as readonly object[];
+      expect(() => native.set(path, 1)).toThrow(TypeError);
+      expect(() => reference.set(path, 1)).toThrow(TypeError);
+      // The failed `set` must not leave a half-written chain behind.
+      expect(native.get(path)).toBeUndefined();
+      expect(reference.get(path)).toBeUndefined();
+    }
+    expect(() => native.set([undefined, {}] as readonly object[], 1)).toThrow(
+      TypeError,
+    );
+    expect(() =>
+      reference.set([undefined, {}] as unknown as readonly object[], 1),
+    ).toThrow(TypeError);
+    const leafPrimitive = [{}] as unknown as readonly object[];
+    leafPrimitive[0] = 7 as unknown as object;
+    expect(() => native.set(leafPrimitive, 1)).toThrow(TypeError);
+    expect(() =>
+      reference.set([7 as unknown as object] as readonly object[], 1),
+    ).toThrow(TypeError);
+    const getPrimitive = [1] as unknown as readonly object[];
+    expect(native.get(getPrimitive)).toBeUndefined();
+    expect(reference.get(getPrimitive)).toBeUndefined();
+    expect(native.delete(getPrimitive)).toBe(false);
+    expect(reference.delete(getPrimitive)).toBe(false);
+  });
+
+  it("maps subtractive, multiply and custom to r187's constants", () => {
+    // The packet's row covers normal/additive/none only. r187's `Blending` has
+    // two more modes plus `CustomBlending`, and the constructor never switches
+    // factors for any of them.
+    expect(SubtractiveBlending).toBe(3);
+    expect(MultiplyBlending).toBe(4);
+    expect(CustomBlending).toBe(5);
+    for (const [name, constant] of [
+      ["subtractive", SubtractiveBlending],
+      ["multiply", MultiplyBlending],
+      ["custom", CustomBlending],
+    ] as const) {
+      const native = new RendererBlendMode(name);
+      const reference = new RefBlendMode(constant);
+      expect(native.blending).toBe(name);
+      expect(reference.blending).toBe(constant);
+      expect(native.blendSrc).toBe("src-alpha");
+      expect(reference.blendSrc).toBe(SrcAlphaFactor);
+      expect(native.blendDst).toBe("one-minus-src-alpha");
+      expect(reference.blendDst).toBe(OneMinusSrcAlphaFactor);
+      expect(native.blendEquation).toBe("add");
+      expect(reference.blendEquation).toBe(AddEquation);
+    }
+  });
+
+  it("emits dispose even without a running frame, once per call", () => {
+    // r187's `dispose` guards only the `finish`, never the event: disposing an
+    // idle inspector still announces itself, and a second dispose emits again.
+    const native = new InspectorBase();
+    const reference = new RefInspector();
+    let nativeCount = 0;
+    let referenceCount = 0;
+    native.events.on("dispose", () => {
+      nativeCount += 1;
+    });
+    reference.addEventListener("dispose", () => {
+      referenceCount += 1;
+    });
+    native.dispose();
+    reference.dispose();
+    expect(nativeCount).toBe(1);
+    expect(referenceCount).toBe(1);
+    expect(native.isRunning).toBe(false);
+    expect(reference.isRunning).toBe(false);
+    native.dispose();
+    reference.dispose();
+    expect(nativeCount).toBe(2);
+    expect(referenceCount).toBe(2);
+    // The event payload matches r187's `{ type: "dispose" }` shape.
+    const payloadInspector = new InspectorBase();
+    const seen: Array<Record<string, unknown>> = [];
+    payloadInspector.events.on("dispose", (event) => seen.push(event));
+    payloadInspector.dispose();
+    expect(seen).toEqual([{ type: "dispose" }]);
+  });
+
+  it("pins the nodeFrame difference: r187 throws, fourJS models none", () => {
+    // The PR states `InspectorBase` has no `nodeFrame` because r187's getter
+    // reaches into `renderer._nodes.nodeFrame`. Check that the difference is
+    // what it says: r187's getter throws while unattached, fourJS has no such
+    // property at all.
+    const reference = new RefInspector();
+    expect(
+      () => (reference as unknown as { nodeFrame: unknown }).nodeFrame,
+    ).toThrow(TypeError);
+    const native = new InspectorBase() as unknown as { nodeFrame?: unknown };
+    expect("nodeFrame" in native).toBe(false);
+    expect(native.nodeFrame).toBeUndefined();
+  });
+
+  it("constructs white with alpha one from no arguments", () => {
+    // r187's constructor has no r/g/b defaults; `Color`'s own initialise to 1.
+    // fourJS hard-codes the same quartet — check it really matches.
+    const native = new Color4();
+    const reference = new RefColor4();
+    expect(native.toArray()).toEqual([1, 1, 1, 1]);
+    expect([reference.r, reference.g, reference.b, reference.a]).toEqual([
+      1, 1, 1, 1,
+    ]);
+    expect(native.equals(reference)).toBe(true);
+  });
+
+  it("ignores an explicitly undefined alpha when copying", () => {
+    // The `color.a !== undefined` guard sees a property that exists but holds
+    // `undefined`; the receiver's alpha must survive on both sides.
+    const native = new Color4(1, 1, 1, 0.9).copy({
+      r: 0.1,
+      g: 0.2,
+      b: 0.3,
+      a: undefined,
+    });
+    expect(native.toArray()).toEqual([0.1, 0.2, 0.3, 0.9]);
+    const reference = new RefColor4(1, 1, 1, 0.9).copy({
+      r: 0.1,
+      g: 0.2,
+      b: 0.3,
+      a: undefined,
+    });
+    expect([reference.r, reference.g, reference.b, reference.a]).toEqual([
+      0.1, 0.2, 0.3, 0.9,
+    ]);
+  });
+
+  it("stores numeric components without r187's ColorManagement decode", () => {
+    // The PR's stated difference: fourJS `Color4` holds four linear-light
+    // numbers and parses nothing, while r187's `Color4 extends Color` decodes
+    // a hex or CSS string from sRGB into the working space. Pin the concrete
+    // numbers so the caveat stays true: 0x808080 sRGB decodes to linear
+    // 0.21586…, not to 128/255.
+    expect(new RefColor4(0x808080).r).toBeCloseTo(0.2158605, 6);
+    expect(new RefColor4("#808080").r).toBeCloseTo(0.2158605, 6);
+    // And fourJS's numeric construction stores the authored value untouched.
+    expect(new Color4(0.5, 0.5, 0.5).r).toBe(0.5);
+  });
+
+  it("fills a pre-seeded clearColor in place on both sides", () => {
+    // r187 passes `state.clearColor || new Color()` into `getClearColor`, so a
+    // caller's pre-seeded colour is reused, not replaced. fourJS claims the
+    // same (`?? new Color4()`); check the identity survives the save.
+    const nativeHost = stubRenderer();
+    const pre = new Color4(9, 9, 9, 9);
+    const state = saveRendererState(nativeHost as RenderStateHost, {
+      clearColor: pre,
+    });
+    expect(state.clearColor).toBe(pre);
+    expect(pre.toArray()).toEqual([0.2, 0.4, 0.6, 0.5]);
+
+    const referenceHost = stubRenderer();
+    const refPre = new RefColor4(9, 9, 9, 9);
+    const refState = RendererUtils.saveRendererState(referenceHost, {
+      clearColor: refPre,
+    });
+    expect(refState.clearColor).toBe(refPre);
+    expect([refPre.r, refPre.g, refPre.b]).toEqual([0.2, 0.4, 0.6]);
+  });
+
+  it("restores the exact override function object", () => {
+    // `typeof state.override === "function"` would pass for any function; the
+    // restored one must be the very object that was saved, on both sides.
+    const fn = () => {};
+    const nativeHost = stubRenderer();
+    const referenceHost = stubRenderer();
+    const nativeFn: RenderObjectFunction = fn;
+    nativeHost.setRenderObjectFunction(nativeFn);
+    referenceHost.setRenderObjectFunction(fn);
+    const state = saveRendererState(nativeHost as RenderStateHost);
+    const reference = RendererUtils.saveRendererState(referenceHost);
+    expect(state.renderObjectFunction).toBe(nativeFn);
+    expect(reference.renderObjectFunction).toBe(fn);
+    nativeHost.setRenderObjectFunction(null);
+    referenceHost.setRenderObjectFunction(null);
+    restoreRendererState(nativeHost as RenderStateHost, state);
+    RendererUtils.restoreRendererState(referenceHost, reference);
+    expect(nativeHost.snapshot.override).toBe(nativeFn);
+    expect(referenceHost.snapshot.override).toBe(fn);
+  });
+
+  it("restores a record without clearAlpha the way r187's default does", () => {
+    // r187 passes `state.clearAlpha` straight through, so a real renderer's
+    // `setClearColor(color, alpha = 1)` restores alpha **1** when the record
+    // omits it — not the colour's own alpha. fourJS falls back to
+    // `state.clearColor.a` instead, so the two sides must disagree here unless
+    // the helper matches r187.
+    const nativeHost = stubRenderer();
+    const referenceHost = stubRenderer();
+    restoreRendererState(nativeHost as RenderStateHost, {
+      renderTarget: { id: "new" } as unknown as RenderTarget,
+      clearColor: new Color4(0.5, 0.25, 0.125, 0.75),
+    });
+    RendererUtils.restoreRendererState(referenceHost, {
+      renderTarget: { id: "new" },
+      clearColor: new RefColor4(0.5, 0.25, 0.125, 0.75),
+    });
+    expect([nativeHost.snapshot.cube, nativeHost.snapshot.mip]).toEqual([0, 0]);
+    expect([referenceHost.snapshot.cube, referenceHost.snapshot.mip]).toEqual([
+      0, 0,
+    ]);
+    expect(referenceHost.snapshot.clear).toEqual({
+      r: 0.5,
+      g: 0.25,
+      b: 0.125,
+    });
+    // The side-by-side check the packet's own hand-built-record row never
+    // makes: both stubs must end on the same alpha.
+    expect(nativeHost.snapshot.clearAlpha).toBe(
+      referenceHost.snapshot.clearAlpha,
+    );
+    expect(referenceHost.snapshot.clearAlpha).toBe(1);
+  });
+
+  it("fills a caller-supplied scene record in place", () => {
+    // `saveSceneState(scene, state = {})` must reuse the record the caller
+    // passed and keep its unrelated keys, on both sides.
+    const nativeScene = new Scene();
+    setSceneBackgroundColor(nativeScene, [0.1, 0.2, 0.3]);
+    const reused: SceneState & { marker: string } = {
+      marker: "kept",
+      background: null,
+      overrideMaterial: null,
+    };
+    expect(saveSceneState(nativeScene, reused)).toBe(reused);
+    expect(reused.background).toEqual([0.1, 0.2, 0.3, 1]);
+    expect(reused.marker).toBe("kept");
+
+    const referenceScene = new RefScene();
+    const refColor = new Color().setRGB(0.1, 0.2, 0.3);
+    referenceScene.background = refColor;
+    const refReused: Record<string, unknown> = { marker: "kept" };
+    expect(RendererUtils.saveSceneState(referenceScene, refReused)).toBe(
+      refReused,
+    );
+    expect(refReused.background).toBe(refColor);
+    expect(refReused.marker).toBe("kept");
   });
 });
