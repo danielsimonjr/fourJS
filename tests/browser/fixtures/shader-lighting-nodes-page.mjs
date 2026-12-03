@@ -186,6 +186,10 @@ async function runNativeRow(native, scene, mesh, camera, target, built) {
   });
   try {
     resolveWorldTransforms(scene);
+    // Render twice: a backend can apply a moved light's per-frame uniforms one
+    // render late, so the first render flushes the update and the second is
+    // the measured one.
+    native.render(scene, [createFullscreenViewport(camera)], undefined, target);
     native.render(scene, [createFullscreenViewport(camera)], undefined, target);
     const pixels = new Float32Array(await native.readPixels(target));
     return SAMPLE_PIXEL_XS.map((px) =>
@@ -200,6 +204,10 @@ async function runNativeRow(native, scene, mesh, camera, target, built) {
 async function runReferenceRow(ref, quadScene, quad, quadCamera, rt, material) {
   quad.material = material;
   ref.setRenderTarget(rt);
+  // Render twice: r187's WebGPU backend can apply a moved light's per-frame
+  // uniforms one render late, so the first render flushes the update and the
+  // second is the measured one.
+  ref.render(quadScene, quadCamera);
   ref.render(quadScene, quadCamera);
   const bytes = await ref.readRenderTargetPixelsAsync(rt, 0, 0, TARGET_SIZE, 1);
   return SAMPLE_PIXEL_XS.map((px) =>
