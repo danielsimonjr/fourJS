@@ -365,10 +365,7 @@ export function createComputeBuffer(
       },
     );
   }
-  if (
-    attribute !== undefined &&
-  attribute.array.byteLength % 4 !== 0
-  ) {
+  if (attribute !== undefined && attribute.array.byteLength % 4 !== 0) {
     refuse(
       "A storage attribute's packed array byte length must be a multiple of " +
         "4 bytes (§62).",
