@@ -119,7 +119,9 @@ export class LOD extends Group {
       );
     const zoom = (camera as Node & { zoom?: number }).zoom ?? 1;
     const effective = distance / (zoom > 0 && Number.isFinite(zoom) ? zoom : 1);
-    const selected = this.#atDistance(effective, previous);
+    const selected = force
+      ? this.#objectForDistance(effective)
+      : this.#atDistance(effective, previous);
     if (selected) {
       this.#active.set(camera, selected.id);
       this.#last = selected.id;
@@ -141,6 +143,19 @@ export class LOD extends Group {
       (camera ? this.#active.get(camera) : this.#last) ??
       (!this.autoUpdate ? this.initialLevel?.id : undefined);
     return this.#atDistance(distance, previous);
+  }
+
+  /** Matches r187 `LOD.getObjectForDistance`: hysteresis follows each level's visibility. */
+  #objectForDistance(distance: number): Node | undefined {
+    if (!this.#levels.length) return undefined;
+    let index = 1;
+    for (; index < this.#levels.length; index++) {
+      const level = this.#levels[index];
+      let threshold = level.distance;
+      if (level.node.visible) threshold -= threshold * level.hysteresis;
+      if (distance < threshold) break;
+    }
+    return this.#levels[index - 1]?.node;
   }
 
   #atDistance(

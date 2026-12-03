@@ -60,6 +60,11 @@ describe("persistent heterogeneous batches", () => {
     expect(() => batch.getMatrixAt(first, new Matrix4())).toThrow(/handle/);
     expect(batch.addInstance(h)).toBeGreaterThan(second);
     expect(batch.getMatrixAt(second, new Matrix4()).elements[12]).toBe(4);
+    // Live geometry handles survive deletion of a neighbour, and a deleted
+    // handle has no snapshot left to copy.
+    expect(batch.geometryIds()).toEqual([h]);
+    expect(batch.getGeometryAt(h)?.vertexCount).toBe(3);
+    expect(batch.getGeometryAt(g)).toBeUndefined();
     batch.dispose();
     batch.dispose();
     expect(batch.geometry.disposed).toBe(true);

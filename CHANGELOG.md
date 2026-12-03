@@ -31,6 +31,39 @@ specification; until then, entries are grouped by date under **Unreleased**.
   documented lower bound stays at 814 of 819. WebGPU cutout coverage is
   #1387b; sprite and skinned casters still cast their full silhouette.
 
+### 2026-12-03 — Batch, instance, LOD and bone Object JSON round trips (#1383c)
+
+- `packages/fourjs/tests/three-object-batch-json.test.mjs` round-trips
+  `BatchedMesh`, `InstancedMesh`, `LOD` and `Bone` through r187 `toJSON` and
+  both loaders, in both directions. `InstancedMesh` covers the count, every
+  `instanceMatrix` element, every `instanceColor` triple and whether the table
+  exists, one shared geometry object after reload, and the mesh-level morph
+  weights and dictionary. `BatchedMesh` covers `maxInstanceCount`, the vertex
+  and index capacities, per-geometry reserved spans and packed draw ranges,
+  per-instance geometry ids, transforms, visibility, RGBA colours, sparse ids
+  and `perObjectFrustumCulled`/`sortObjects`. `LOD` covers every level object,
+  distance and hysteresis plus `autoUpdate`; `Bone` covers its transform and
+  parent/child chain.
+- `three-batch.ts` gained `threeBatchExport`, so `writeThreeObject` now writes a
+  native `BatchedMesh` (geometry, material, capacity, instance table and three
+  embedded data textures) instead of throwing `Unsupported Three scene export
+node`. `rememberThreeBatch` keeps an imported record's capacity and texture
+  UUIDs for re-export.
+- `three-object-rigs.ts` now restores and re-emits an `InstancedMesh`'s
+  mesh-level `morphTargetInfluences`/`morphTargetDictionary`, and distinguishes
+  an allocated all-white `instanceColor` table from an absent one.
+- `@fourjs/render`'s `BatchedMesh` gained `geometryIds()`, `getGeometryAt(id)`,
+  and `instanceColorsAllocated` (set on the first `setColorAt`, including all-white).
+- Review fixes on the packet branch: batch re-export preserves r187 reserved spans and
+  index sentinels (`-1`/`-2`) until the live geometry set changes; LOD JSON keeps
+  authored level visibility and matches r187 `getObjectForDistance` when selection is
+  forced. `autoUpdate` true and false both copy r187 `toJSON` without rewriting
+  default-visible children.
+- Documented gaps with asserting tests: r187 never serializes
+  `InstancedMesh.morphTexture` (per-instance morph weights) or
+  `BufferGeometry.drawRange`, and the writer mints its own geometry UUIDs while
+  keeping one shared object per document.
+
 ### 2026-12-03 — r187 legacy utility audit (#1406b, closes #1406)
 
 - `docs/R187-LEGACY-UTILS.md` enumerates the legacy and utility exports of the

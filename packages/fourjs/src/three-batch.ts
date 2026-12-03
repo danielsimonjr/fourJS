@@ -1,4 +1,4 @@
-import { BufferGeometry } from "@fourjs/geometry";
+import { BufferGeometry, mergeGeometries } from "@fourjs/geometry";
 import { Matrix4, type ColorRGBA } from "@fourjs/math";
 import type { Material } from "@fourjs/materials";
 import { BatchedMesh, type BatchedMeshOptions } from "@fourjs/render";
@@ -16,6 +16,18 @@ function list(v: unknown): unknown[] {
 function integer(v: unknown): number {
   if (typeof v !== "number" || !Number.isSafeInteger(v) || v < 0)
     throw new RangeError("Invalid batch integer.");
+  return v;
+}
+/** Geometry span field that may be the r187 absent-index sentinel. */
+function batchSpan(v: unknown): number {
+  if (typeof v !== "number" || !Number.isSafeInteger(v) || v < -1)
+    throw new RangeError("Invalid batch span.");
+  return v;
+}
+/** Packed cursor or index sentinel (`-1` per span, `-2` when the batch has no index buffer). */
+function batchCursor(v: unknown): number {
+  if (typeof v !== "number" || !Number.isSafeInteger(v) || v < -2)
+    throw new RangeError("Invalid batch cursor.");
   return v;
 }
 function pixels(
@@ -39,9 +51,11 @@ function extract(source: BufferGeometry, d: RecordData) {
   if (first + count > source.vertexCount)
     throw new RangeError("Batch vertex range exceeds packed geometry.");
   let indices;
-  if (source.indices) {
-    const offset = integer(d.indexStart),
-      length = integer(d.indexCount);
+  const indexStart = batchSpan(d.indexStart),
+    indexCount = batchSpan(d.indexCount);
+  if (source.indices && indexStart >= 0 && indexCount >= 0) {
+    const offset = indexStart,
+      length = indexCount;
     if (offset + length > source.indices.length)
       throw new RangeError("Batch index range exceeds packed geometry.");
     indices = source.indices.slice(offset, offset + length);
@@ -107,9 +121,11 @@ export function importThreeBatch<M extends Material>(
         matrix.fromArray(matrices, 16 * id);
         batch.setMatrixAt(id, matrix);
         batch.setVisibleAt(id, info.visible === true);
-        const start =
-          integer(range.start) -
-          integer(source.indices ? range.indexStart : range.vertexStart);
+        const spanStart =
+          source.indices && batchSpan(range.indexStart) >= 0
+            ? batchSpan(range.indexStart)
+            : integer(range.vertexStart);
+        const start = integer(range.start) - spanStart;
         batch.setDrawRangeAt(id, start, integer(range.count));
         if (colors) {
           const k = 4 * id;
@@ -127,4 +143,374 @@ export function importThreeBatch<M extends Material>(
     batch.dispose();
     throw error;
   }
+}
+
+type StoredGeometryInfo = Readonly<{
+  vertexStart: number;
+  vertexCount: number;
+  reservedVertexCount: number;
+  indexStart: number;
+  indexCount: number;
+  reservedIndexCount: number;
+  start: number;
+  count: number;
+  active: boolean;
+}>;
+
+/** Per-batch capacity and texture IDs an imported r187 record authored; a native batch has none. */
+const batchSources = new WeakMap<
+  object,
+  {
+    maxInstanceCount: number;
+    maxVertexCount: number;
+    maxIndexCount: number;
+    matricesTexture: string;
+    indirectTexture: string;
+    colorsTexture?: string;
+    geometryInfo?: StoredGeometryInfo[];
+    nextVertexStart?: number;
+    nextIndexStart?: number;
+    availableGeometryIds?: number[];
+  }
+>();
+const MAX_TINT_CHANNELS = 4;
+
+function storedGeometryInfo(d: RecordData): StoredGeometryInfo[] | undefined {
+  if (!Array.isArray(d.geometryInfo)) return undefined;
+  return list(d.geometryInfo).map((entry) => {
+    const info = record(entry);
+    return {
+      vertexStart: batchSpan(info.vertexStart),
+      vertexCount: batchSpan(info.vertexCount),
+      reservedVertexCount: batchSpan(info.reservedVertexCount),
+      indexStart: batchSpan(info.indexStart),
+      indexCount: batchSpan(info.indexCount),
+      reservedIndexCount: batchSpan(info.reservedIndexCount),
+      start: batchSpan(info.start),
+      count: batchSpan(info.count),
+      active: info.active === true,
+    };
+  });
+}
+
+/** True when the live geometry set still matches the imported r187 layout. */
+function importedLayoutCurrent(
+  batch: BatchedMesh<Material>,
+  authored: readonly StoredGeometryInfo[],
+): boolean {
+  const live = new Set(batch.geometryIds());
+  if (authored.filter((info) => info.active).length !== live.size) return false;
+  for (const [id, info] of authored.entries()) {
+    if (info.active !== live.has(id)) return false;
+    if (!info.active) continue;
+    const shape = batch.getGeometryAt(id);
+    if (
+      !shape ||
+      shape.vertexCount !== info.vertexCount ||
+      (shape.indices?.length ?? (info.indexCount < 0 ? info.indexCount : 0)) !==
+        info.indexCount
+    )
+      return false;
+  }
+  return true;
+}
+
+/** Records the r187 capacity and data-texture UUIDs an imported batch keeps for re-export. */
+export function rememberThreeBatch(batch: object, d: RecordData) {
+  const texture = (key: string) => record(d[key]).uuid;
+  const geometryInfo = storedGeometryInfo(d);
+  batchSources.set(batch, {
+    maxInstanceCount: integer(d.maxInstanceCount),
+    maxVertexCount: integer(d.maxVertexCount),
+    maxIndexCount: integer(d.maxIndexCount),
+    matricesTexture: String(texture("matricesTexture")),
+    indirectTexture: String(texture("indirectTexture")),
+    ...(d.colorsTexture === undefined
+      ? {}
+      : { colorsTexture: String(texture("colorsTexture")) }),
+    ...(geometryInfo ? { geometryInfo } : {}),
+    ...(d.nextVertexStart === undefined
+      ? {}
+      : { nextVertexStart: integer(d.nextVertexStart) }),
+    ...(d.nextIndexStart === undefined
+      ? {}
+      : { nextIndexStart: batchCursor(d.nextIndexStart) }),
+    ...(Array.isArray(d.availableGeometryIds)
+      ? { availableGeometryIds: list(d.availableGeometryIds).map(integer) }
+      : {}),
+  });
+  if (d.colorsTexture !== undefined && batch instanceof BatchedMesh)
+    batch.markInstanceColorsAllocated();
+}
+
+/** r187 pads the matrix texture to whole quads, at least four texels per side. */
+function matrixTextureSide(maxInstanceCount: number) {
+  const side = Math.ceil(Math.sqrt(maxInstanceCount * 4));
+  return Math.max(Math.ceil(side / 4) * 4, 4);
+}
+
+/** r187 sizes the indirect index table to the square root of the instance capacity. */
+function indirectTextureSide(maxInstanceCount: number) {
+  return Math.max(Math.ceil(Math.sqrt(maxInstanceCount)), 1);
+}
+
+type Fields = Record<string, unknown>;
+
+interface BatchExport {
+  geometry: BufferGeometry;
+  material: Material;
+  fields: Fields;
+  textures: Fields[];
+  images: Fields[];
+}
+
+/** Embedded r187 data image: components, dimensions and the array the texture resolves through. */
+function dataImage(
+  uuid: string,
+  format: number,
+  type: number,
+  colorSpace: string,
+  side: number,
+  values: number[],
+  arrayType: "Float32Array" | "Uint32Array",
+): { texture: Fields; image: Fields } {
+  return {
+    texture: {
+      uuid,
+      name: "",
+      image: uuid + "-image",
+      mapping: 300,
+      channel: 0,
+      repeat: [1, 1],
+      offset: [0, 0],
+      center: [0, 0],
+      rotation: 0,
+      wrap: [1001, 1001],
+      format,
+      internalFormat: null,
+      type,
+      normalized: false,
+      colorSpace,
+      minFilter: 1003,
+      magFilter: 1003,
+      anisotropy: 1,
+      flipY: false,
+      generateMipmaps: false,
+      mipmapsAutoUpdate: true,
+      premultiplyAlpha: false,
+      unpackAlignment: 1,
+    },
+    image: {
+      uuid: uuid + "-image",
+      url: { data: values, width: side, height: side, type: arrayType },
+    },
+  };
+}
+
+/**
+ * Writes a fourJS batch as an r187 `BatchedMesh` record and its packed geometry.
+ *
+ * Fields r187 cannot hold are refused instead of approximated: one draw range
+ * per geometry (every instance of a geometry must agree), one index mode for the
+ * whole batch, and one material. `sortObjects` is a boolean in r187, so a
+ * directional `sortMode` exports as `automatic`. Per-instance morph weights live
+ * in `morphTexture`, which r187 never serializes.
+ */
+export function threeBatchExport(batch: BatchedMesh<Material>): BatchExport {
+  const ids = batch.geometryIds(),
+    instances = [...batch.instanceIds()].sort((a, b) => a - b),
+    shapes = ids.map((id) => {
+      const shape = batch.getGeometryAt(id);
+      if (!shape) throw new RangeError("Batch geometry vanished: " + id);
+      return shape;
+    }),
+    indexed = shapes.length ? shapes[0].indices !== undefined : true;
+  if (shapes.some((shape) => (shape.indices !== undefined) !== indexed))
+    throw new TypeError(
+      "A Three batch holds one packed index buffer; every geometry must be indexed or none.",
+    );
+  const source = batchSources.get(batch),
+    geometryCount = ids.length ? ids[ids.length - 1] + 1 : 0,
+    instanceCount = instances.length ? instances[instances.length - 1] + 1 : 0,
+    maxInstanceCount = Math.max(
+      source?.maxInstanceCount ?? 0,
+      instanceCount,
+      1,
+    );
+  const ranges: {
+    vertexStart: number;
+    vertexCount: number;
+    indexStart: number;
+    indexCount: number;
+    start: number;
+    count: number;
+  }[] = [];
+  let vertexStart = 0,
+    indexStart = 0;
+  for (const [n, id] of ids.entries()) {
+    const shape = shapes[n],
+      owners = instances.filter(
+        (instance) => batch.getGeometryIdAt(instance) === id,
+      ),
+      first = owners.length
+        ? batch.getDrawRangeAt(owners[0])
+        : { start: 0, count: shape.drawCount };
+    for (const instance of owners.slice(1)) {
+      const other = batch.getDrawRangeAt(instance);
+      if (other.start !== first.start || other.count !== first.count)
+        throw new RangeError(
+          "A Three batch stores one draw range per geometry; instances of geometry " +
+            id +
+            " disagree.",
+        );
+    }
+    const indexLength = indexed ? (shape.indices?.length ?? 0) : -1;
+    ranges[id] = {
+      vertexStart,
+      vertexCount: shape.vertexCount,
+      indexStart: indexed ? indexStart : -1,
+      indexCount: indexLength,
+      start: (indexed ? indexStart : vertexStart) + first.start,
+      count: first.count,
+    };
+    vertexStart += shape.vertexCount;
+    if (indexed) indexStart += shape.indices?.length ?? 0;
+  }
+  const authored =
+    source?.geometryInfo && importedLayoutCurrent(batch, source.geometryInfo)
+      ? source.geometryInfo
+      : undefined;
+  const geometryInfo = authored
+      ? authored.map((info) => ({ ...info }))
+      : Array.from({ length: geometryCount }, (_, id) =>
+          ranges[id]
+            ? {
+                ...ranges[id],
+                reservedVertexCount: ranges[id].vertexCount,
+                reservedIndexCount: indexed ? ranges[id].indexCount : -1,
+                active: true,
+              }
+            : {
+                vertexStart: -1,
+                vertexCount: -1,
+                reservedVertexCount: -1,
+                indexStart: -1,
+                indexCount: -1,
+                reservedIndexCount: -1,
+                start: -1,
+                count: -1,
+                active: false,
+              },
+        ),
+    live = new Set(instances),
+    instanceInfo = Array.from({ length: instanceCount }, (_, id) =>
+      live.has(id)
+        ? {
+            visible: batch.getVisibleAt(id),
+            active: true,
+            geometryIndex: batch.getGeometryIdAt(id),
+          }
+        : { visible: false, active: false, geometryIndex: -1 },
+    ),
+    activeGeometries = new Set(ids),
+    matrixSide = matrixTextureSide(maxInstanceCount),
+    // r187 packs colours one RGBA texel per instance, not one quad per matrix.
+    colorSide = indirectTextureSide(maxInstanceCount),
+    indirectSide = colorSide,
+    matrices = new Float32Array(matrixSide * matrixSide * 4),
+    matrix = new Matrix4();
+  for (let id = 0; id < (matrixSide * matrixSide) / 4; id++) {
+    matrix.identity();
+    if (live.has(id)) batch.getMatrixAt(id, matrix);
+    matrices.set(matrix.elements, id * 16);
+  }
+  const colors = new Float32Array(
+    colorSide * colorSide * MAX_TINT_CHANNELS,
+  ).fill(1);
+  const tinted =
+    source?.colorsTexture !== undefined || batch.instanceColorsAllocated;
+  for (const id of instances) {
+    const color = batch.getColorAt(id);
+    colors.set(color, id * MAX_TINT_CHANNELS);
+  }
+  const prefix = batch.id + "-batch",
+    matrixTexture = dataImage(
+      source?.matricesTexture ?? prefix + "-matrices",
+      1023,
+      1015,
+      "",
+      matrixSide,
+      Array.from(matrices),
+      "Float32Array",
+    ),
+    indirectTexture = dataImage(
+      source?.indirectTexture ?? prefix + "-indirect",
+      1029,
+      1014,
+      "",
+      indirectSide,
+      Array.from(new Uint32Array(indirectSide * indirectSide)),
+      "Uint32Array",
+    ),
+    colorsTexture = tinted
+      ? dataImage(
+          source?.colorsTexture ?? prefix + "-colors",
+          1023,
+          1015,
+          "srgb-linear",
+          colorSide,
+          Array.from(colors),
+          "Float32Array",
+        )
+      : undefined;
+  return {
+    geometry: mergeGeometries(
+      shapes.length
+        ? shapes
+        : [new BufferGeometry({ positions: new Float32Array(0) })],
+    ),
+    material: batch.material,
+    textures: [
+      matrixTexture.texture,
+      indirectTexture.texture,
+      ...(colorsTexture ? [colorsTexture.texture] : []),
+    ],
+    images: [
+      matrixTexture.image,
+      indirectTexture.image,
+      ...(colorsTexture ? [colorsTexture.image] : []),
+    ],
+    fields: {
+      type: "BatchedMesh",
+      perObjectFrustumCulled: batch.perObjectFrustumCulled,
+      sortObjects: batch.sortMode !== "none",
+      geometryInfo,
+      instanceInfo,
+      availableInstanceIds: instanceInfo.flatMap((info, id) =>
+        info.active ? [] : [id],
+      ),
+      availableGeometryIds:
+        authored && source?.availableGeometryIds
+          ? source.availableGeometryIds
+          : geometryInfo.flatMap((info, id) => (info.active ? [] : [id])),
+      nextIndexStart:
+        authored && source?.nextIndexStart !== undefined
+          ? source.nextIndexStart
+          : indexed
+            ? indexStart
+            : -2,
+      nextVertexStart:
+        authored && source?.nextVertexStart !== undefined
+          ? source.nextVertexStart
+          : vertexStart,
+      geometryCount: geometryInfo.length,
+      maxInstanceCount,
+      maxVertexCount: Math.max(source?.maxVertexCount ?? 0, vertexStart),
+      maxIndexCount: Math.max(source?.maxIndexCount ?? 0, indexStart),
+      geometryInitialized: activeGeometries.size > 0,
+      matricesTexture: matrixTexture.texture,
+      indirectTexture: indirectTexture.texture,
+      ...(colorsTexture ? { colorsTexture: colorsTexture.texture } : {}),
+    },
+  };
 }
