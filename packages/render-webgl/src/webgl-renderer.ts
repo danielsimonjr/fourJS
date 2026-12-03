@@ -4813,16 +4813,11 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
         }
         const material = item.kind === "standard" ? item.material : null;
         // §69's transparent shadow mask (#1387a): the builder snapshots the
-        // caster's alpha pair — the effective surface alpha and the depth-pass
-        // test, `alphaToCoverage` already approximated as the fixed 0.5 r187's
-        // `WebGLShadowMap` writes onto the depth material. A hand-built item
-        // predating the field keeps the pre-snapshot read off its live
-        // material (`alphaCutoff` only), which is what `undefined` means.
+        // depth-pass test (`alphaToCoverage` → fixed 0.5) and the base factor
+        // before the map multiplies in — always 1 on r187's depth material.
         const cutoff =
           item.shadowCutout?.cutoff ?? material?.alphaCutoff ?? null;
-        const factor =
-          item.shadowCutout?.factor ??
-          (material === null ? 1 : material.baseColor[3] * opacityOf(material));
+        const factor = item.shadowCutout?.factor ?? 1;
         const map =
           cutoff !== null && material?.map != null && this.#textures !== null
             ? resolveTexture(

@@ -1508,7 +1508,7 @@ it("refreshes inherited group keys on pooled mesh sections within each layer and
 });
 
 describe("§69 shadow-mask snapshot (#1387a)", () => {
-  it("snapshots a StandardMaterial caster's alphaCutoff pair with its effective alpha", () => {
+  it("snapshots a StandardMaterial caster's alphaCutoff pair with r187's depth factor", () => {
     const scene = new Scene();
     const material = new StandardMaterial({
       baseColor: [1, 1, 1, 0.8],
@@ -1520,7 +1520,7 @@ describe("§69 shadow-mask snapshot (#1387a)", () => {
     const [item] = buildRenderList(scene, []);
     expect(isStandardItem(item)).toBe(true);
     if (isStandardItem(item)) {
-      expect(item.shadowCutout).toEqual({ factor: 0.4, cutoff: 0.5 });
+      expect(item.shadowCutout).toEqual({ factor: 1, cutoff: 0.5 });
     }
   });
 
@@ -1568,24 +1568,18 @@ describe("§69 shadow-mask snapshot (#1387a)", () => {
 
 // ---------------------------------------------------------------------------
 // Challenger (#1387a, r187 TSL parity relay). The builder's suite pins the
-// snapshot's shape; these pin the two things the shape alone cannot: what the
-// snapshot must NOT say about a caster the depth shader cannot reproduce, and
-// the derived `factor` branch the builder's cases never reach.
+// snapshot's shape; these pin what the snapshot must NOT say about a caster
+// the depth shader cannot reproduce, and that `factor` stays 1 regardless of
+// the caster's own surface alpha (r187's depth material opacity).
 // ---------------------------------------------------------------------------
 
 describe("§69 shadow-mask snapshot — challenger", () => {
   const cutouts = (scene: Scene) =>
     buildRenderList(scene, []).map((item) => item.shadowCutout);
 
-  it("reads a missing opacity as 1 rather than snapshotting NaN", () => {
-    // `render-list.ts`'s `shadowCutoutOf` documents that a structurally typed
-    // double can report `undefined` for `opacity`, and the caster loop's
-    // `opacityOf` reads that as 1. A snapshot that propagates a non-finite
-    // value makes every later `factor < cutoff` comparison false, so a caster
-    // the test should cut away writes its whole silhouette instead.
+  it("keeps factor at 1 regardless of missing opacity or surface alpha", () => {
     const scene = new Scene();
     class OpacitylessMaterial extends StandardMaterial {
-      // The double's `opacity` reads as `undefined` — no getter, no value.
       override get opacity(): number {
         return undefined as unknown as number;
       }
@@ -1602,19 +1596,6 @@ describe("§69 shadow-mask snapshot — challenger", () => {
         }),
       ),
     );
-
-    const [cutout] = cutouts(scene);
-    expect(cutout).toEqual({ factor: 0.5, cutoff: 0.5 });
-    // The number that would break every `factor < cutoff` test downstream.
-    expect(Number.isFinite(cutout!.factor)).toBe(true);
-  });
-
-  it("composes factor from base alpha × opacity, not from either alone", () => {
-    // The product is the point; the builder's `0.8 × 0.5 = 0.4` case is the
-    // one where the two factors differ, so pin the other direction too: a
-    // factor that dropped the base alpha would read 0.5 here, and one that
-    // dropped `opacity` would read 0.25.
-    const scene = new Scene();
     scene.add(
       new Renderable(
         boxGeometry(),
@@ -1625,7 +1606,11 @@ describe("§69 shadow-mask snapshot — challenger", () => {
     material.opacity = 0.5;
     scene.add(new Renderable(boxGeometry(), material));
 
-    expect(cutouts(scene).map((c) => c!.factor)).toEqual([0.25, 0.5]);
+    expect(cutouts(scene)).toEqual([
+      { factor: 1, cutoff: 0.5 },
+      { factor: 1, cutoff: 0.1 },
+      { factor: 1, cutoff: 0.1 },
+    ]);
   });
 
   it("keeps `alphaToCoverage` on a non-standard family from inventing a pair", () => {
@@ -1674,15 +1659,13 @@ describe("§69 shadow-mask snapshot — challenger", () => {
 
     material.alphaCutoff = 0.5;
     expect(buildRenderList(scene, []).map((item) => item.shadowCutout)).toEqual(
-      [{ factor: 0.3, cutoff: 0.5 }],
+      [{ factor: 1, cutoff: 0.5 }],
     );
 
-    // `alphaToCoverage` then replaces the explicit cutoff with the 0.5
-    // approximation, and the pair's `factor` follows `opacity` live.
     material.opacity = 0.5;
     material.alphaToCoverage = true;
     expect(buildRenderList(scene, []).map((item) => item.shadowCutout)).toEqual(
-      [{ factor: 0.15, cutoff: 0.5 }],
+      [{ factor: 1, cutoff: 0.5 }],
     );
 
     // Losing both returns to "writes depth unconditionally".
@@ -1710,7 +1693,7 @@ describe("§69 shadow-mask snapshot — challenger", () => {
       ),
     );
     const [reused] = buildRenderList(scene, out);
-    expect(reused.shadowCutout).toEqual({ factor: 0.5, cutoff: 0.9 });
+    expect(reused.shadowCutout).toEqual({ factor: 1, cutoff: 0.9 });
   });
 
   it("gives a sprite caster no pair even when its material carries a cutoff", () => {

@@ -40,9 +40,9 @@ interface ShadowCutoutRow {
  * Compares the r187 transparent shadow mask with the native WebGL2 caster
  * pass. r187's `WebGLShadowMap` copies `material.alphaTest` onto the depth
  * material — or a fixed 0.5 when `material.alphaToCoverage` is set — and the
- * depth fragment discards below the test, so a fragment under it writes no
- * depth and the receiver texel under it stays lit. The fourJS caster pass
- * must treat an `alphaToCoverage` caster the same way.
+ * depth fragment discards where the map's alpha sits below the test (the depth
+ * material's own opacity stays 1). The fourJS caster pass must treat an
+ * `alphaToCoverage` caster the same way.
  */
 export function registerShadowCutoutTest(): void {
   test("transparent shadow cutouts match r187", async ({ page }) => {

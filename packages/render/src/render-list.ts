@@ -219,12 +219,13 @@ function scissorOf(node: object): ScissorRect | null {
  * fragment discards below that test, so a failed fragment writes no depth
  * and the receiver texel under it stays lit. `cutoff` is that test: the
  * material's own `alphaCutoff`, overridden by the 0.5 approximation exactly
- * as r187 overrides `material.alphaTest`, and `factor` is the effective
- * surface alpha the test is applied to (`baseColor[3] × opacity`, §57's
- * "the alpha a backend uploads").
+ * as r187 overrides `material.alphaTest`, and `factor` is the depth
+ * material's own alpha before the map multiplies in — r187's cloned
+ * `MeshDepthMaterial` keeps `opacity` 1, so the caster's `baseColor[3]` and
+ * `opacity` never reach the depth fragment (`WebGLShadowMap.getDepthMaterial`).
  */
 export interface ShadowCutout {
-  /** Effective surface alpha at generation time. */
+  /** Depth-pass alpha multiplier before the map (`1` on r187's depth material). */
   factor: number;
   /** Depth-pass alpha test, or `0.5` under `alphaToCoverage`. */
   cutoff: number;
@@ -1400,12 +1401,9 @@ function shadowCutoutOf(material: StandardMaterial): ShadowCutout | null {
   if (cutoff === null) {
     return null;
   }
-  // §57's "the alpha a backend uploads" — `baseColor[3] × opacity`. The
-  // caster loop's own `opacityOf` reads a missing or non-finite opacity as 1
-  // (a structurally-typed material double reports `undefined`), and the
-  // snapshot must not disagree with it.
-  const opacity = Number.isFinite(material.opacity) ? material.opacity : 1;
-  return { factor: material.baseColor[3] * opacity, cutoff };
+  // r187's shadow depth material keeps opacity 1; only `alphaTest` and `map`
+  // are copied — the tested alpha is map alpha × 1, not the caster surface.
+  return { factor: 1, cutoff };
 }
 
 function writeSurfaceState(

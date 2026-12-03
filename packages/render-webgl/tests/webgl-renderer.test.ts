@@ -16594,14 +16594,10 @@ describe("§69 shadow mask — challenger (#1387a)", () => {
     );
   }
 
-  it("uploads the caster's effective alpha, not a constant 1, on the mask uniform", async () => {
-    // The builder's `alphaToCoverage` case leaves `baseColor[3]` and `opacity`
-    // at 1, so `factor` is 1 either way and the renderer could ignore the
-    // snapshot's `factor` without the test noticing. r187's depth fragment
-    // tests the *depth material's* alpha, but fourJS's caster multiplies its
-    // own surface alpha in; a renderer that dropped the snapshot's factor and
-    // re-derived it from a material double would still pass, so this case
-    // pins the number the caster loop actually hands the shader.
+  it("uploads factor 1 on the mask uniform even when surface alpha is below the test", async () => {
+    // r187's depth material keeps opacity 1; map alpha supplies the test input.
+    // A renderer that multiplied the caster's own base alpha × opacity into
+    // `factor` would cut away this draw before the map is sampled.
     const { renderer, gl, camera } = await initialized();
     renderer.resize(16, 16);
     registerShadowPipeline();
@@ -16617,10 +16613,8 @@ describe("§69 shadow mask — challenger (#1387a)", () => {
       camera.projectionMatrix.identity();
       camera.viewMatrix.identity();
       renderer.render(root, [createView(camera)]);
-      // base alpha 0.4 × opacity 0.5 = 0.2, below the 0.5 test. The uniform
-      // is a `Float32Array`, so compare at float32 precision.
       const [factor, cutoff, flags] = maskUploads(gl).at(-1)!;
-      expect(factor).toBeCloseTo(0.2, 6);
+      expect(factor).toBe(1);
       expect(cutoff).toBe(0.5);
       expect(flags).toBe(1);
     } finally {
