@@ -376,7 +376,9 @@ describe("storage attribute GPU packing (r187 parity)", () => {
     expect(u8.array.byteLength).toBe(4);
     gpu.reset();
     writeComputeBuffer(device, u8Buffer, u8.array);
-    expect(gpu.callsOf("queue.writeBuffer")[0]?.args[2]).toEqual([7, 9, 11, 13]);
+    expect(gpu.callsOf("queue.writeBuffer")[0]?.args[2]).toEqual([
+      7, 9, 11, 13,
+    ]);
     u8Buffer.dispose();
 
     const u16 = new StorageBufferAttribute(2, 1, Uint16Array);
