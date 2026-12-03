@@ -5349,3 +5349,5 @@ magnitude-preserving direction transforms for ray picking.
   depth, not the fragment's own ray — that distinction is what makes the
   shadowed region extend past the geometric silhouette by up to one texel.
   Supersedes nothing; extends the 777-of-819 entry above.
+
+- 2026-12-03 — Wave 3b plan review (#1448) against `three@0.187.0`: `NormalBlending` / `AdditiveBlending` / blend factors are **not** `three/tsl` exports (import from `three`). `ChainMap` keys must be objects (`WeakMap`). `InspectorBase.begin`/`finish` toggle `isRunning`. `ComputeNode([8,1,1])` writes `localId.x` as 0..7, not 0 or 1, and does not pad `[8]`. Omitting a workgroup barrier is not a CPU-stable `0`. `ToonOutlinePassNode` / `toonOutlinePass` are already in the 768. #1380b was not edited.
