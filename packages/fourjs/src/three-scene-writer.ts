@@ -492,7 +492,13 @@ export function writeThreeObject(
       );
     const extra = result.children as Fields[] | undefined;
     if (children.length) {
-      const active = isLODGroup(node)
+      const serializeLodVisibility =
+        isLODGroup(node) &&
+        !node.autoUpdate &&
+        ((node.initialLevel !== undefined &&
+          node.levelIndex(node.initialLevel) > 0) ||
+          node.getCurrentLevel(options.lodView) > 0);
+      const active = serializeLodVisibility
         ? node.levels[node.getCurrentLevel(options.lodView)]?.node
         : undefined;
       result.children = [

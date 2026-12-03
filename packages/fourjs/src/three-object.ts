@@ -584,9 +584,8 @@ export function parseThreeObject(
           finite(level.hysteresis ?? 0),
         );
         // Three serializes visibility from its last camera update. Native LOD
-        // selects per view, so an inactive serialized level must remain drawable.
+        // keeps that authorship for selection and re-export.
         if (!lod.autoUpdate && child.visible) lod.initialLevel ??= child;
-        if (levels.length > 1) child.visible = true;
       }
     }
     const sceneRoot = root!;

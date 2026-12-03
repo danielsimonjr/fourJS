@@ -121,6 +121,7 @@ export class BatchedMesh<M extends Material> extends Renderable<M> {
   #nextGeometry = 0;
   #nextInstance = 0;
   #layoutDirty = false;
+  #instanceColorsAllocated = false;
   #sourceColors = false;
   #sourceMaterial: Material | null = null;
   #shaderColor = false;
@@ -313,11 +314,20 @@ export class BatchedMesh<M extends Material> extends Renderable<M> {
       for (const record of this.#views.values()) record.geometry.markDirty();
     }
   }
+  /** Whether any instance colour slot was authored, including an all-white table. */
+  get instanceColorsAllocated(): boolean {
+    return this.#instanceColorsAllocated;
+  }
+  /** Records that a per-instance colour table exists after import or the first setColorAt. */
+  markInstanceColorsAllocated(): void {
+    this.#instanceColorsAllocated = true;
+  }
   /** Assigns the linear RGBA multiplier applied to this instance's vertex colors. */
   setColorAt(id: number, color: Readonly<ColorRGBA>): void {
     if (!color.every(Number.isFinite))
       throw new RangeError("Batch color must be finite.");
     requireHandle(this.#instances, id, "instance").color = [...color];
+    this.#instanceColorsAllocated = true;
     this.#layoutDirty = true;
   }
   /** Copies the linear instance color multiplier, which defaults to opaque white. */

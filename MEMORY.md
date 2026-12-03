@@ -10,6 +10,15 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-03 — #1383c review (PR #1477): `threeBatchExport` re-exports an
+  imported r187 record's full `geometryInfo`, `nextVertexStart`/`nextIndexStart`
+  (`-2` when unindexed), and `availableGeometryIds` from `rememberThreeBatch`;
+  native batches track `instanceColorsAllocated` on the first `setColorAt` (all-white
+  still exports `colorsTexture`). LOD import keeps serialized level `visible`; export
+  only mirrors frozen selection into child visibility when `autoUpdate` is false and
+  `initialLevel` is not the first level or `getCurrentLevel` is above zero. Forced
+  parity queries (`selectForView(..., force: true)`) use r187
+  `getObjectForDistance` visibility-keyed hysteresis.
 - 2026-12-03 — #1383c (batch/instance/LOD/bone Object JSON, ledger delta 0,
   still **814 of 819**): `packages/fourjs/tests/three-object-batch-json.test.mjs`
   pins the r187 `ObjectLoader` facts this packet depends on. (1) r187's

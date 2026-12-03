@@ -29,8 +29,11 @@ node`. `rememberThreeBatch` keeps an imported record's capacity and texture
 - `three-object-rigs.ts` now restores and re-emits an `InstancedMesh`'s
   mesh-level `morphTargetInfluences`/`morphTargetDictionary`, and distinguishes
   an allocated all-white `instanceColor` table from an absent one.
-- `@fourjs/render`'s `BatchedMesh` gained `geometryIds()` and
-  `getGeometryAt(id)`.
+- `@fourjs/render`'s `BatchedMesh` gained `geometryIds()`, `getGeometryAt(id)`,
+  and `instanceColorsAllocated` (set on the first `setColorAt`, including all-white).
+- Review fixes on the packet branch: batch re-export preserves r187 reserved spans and
+  index sentinels (`-1`/`-2`); LOD JSON keeps authored level visibility and matches
+  r187 `getObjectForDistance` when selection is forced.
 - Documented gaps with asserting tests: r187 never serializes
   `InstancedMesh.morphTexture` (per-instance morph weights) or
   `BufferGeometry.drawRange`, and the writer mints its own geometry UUIDs while
