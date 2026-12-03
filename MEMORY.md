@@ -14,6 +14,22 @@ readable; never delete the pointer itself.
   to `afterimage-tnew-latest` (same damp 0.75, frames exchanged) instead of
   `afterimage-damp-half` (damp 0.5). The old pair could differ from damp alone.
   Merged `origin/main` after #1472. Ledger stays **814 of 819** (delta 0).
+- 2026-12-03 — #1409c colour-family add-on comparisons. Three facts worth
+  keeping: (1) `HueSaturationShader` is the one add-on module whose two engines
+  do not evaluate the same arithmetic — fourJS's `createHueSaturationEffect`
+  bakes the rotation weights on the CPU in double precision, r187's fragment
+  source calls `sin`/`cos` on the GPU and bakes `3.14159265` for pi. Do not
+  compare those rows bit-for-bit; measure the GPU trig error (up to 3.75e-4 over
+  `0..pi/2` here, `TRIG_DEVIATION` = 2^-11) and amplify it as the shader does
+  (`|1-mix| + |mix|` times the input channel sum times `2/3`). The pi constant is
+  the smaller effect and is not what makes the rows differ. (2) Put the row
+  schedule in the oracle file and import it from the fixture page, so the
+  uniforms drawn and the uniforms predicted are one list; a separate schedule
+  per side is how a pair silently stops varying the uniform it names. (3) An
+  effect whose two contrast branches are `1` in one branch still passes a
+  rows-differ check if both branches are wrong — mutate each branch, the
+  per-channel exponent order, the luminance weights and the exposure scale one
+  at a time and watch the named row fail. Ledger stays **814 of 819** (delta 0).
 - 2026-12-03 — #1409a film-family add-on comparisons. Four facts worth
   keeping: (1) `FilmShader` and `DigitalGlitch` cannot be predicted from `uv`
   on the CPU — r187's `rand()` is chaotic in the argument's low bits and a GPU
