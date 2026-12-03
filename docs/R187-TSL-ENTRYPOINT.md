@@ -505,8 +505,8 @@ depth against the stored cube texel's rasterized perspective depth (the hit
 view Z from the texel-center ray's largest absolute component, not euclidean
 length). An off-axis point light row catches an oracle that multiplies those
 together. These rows set shadow bias to zero; they do not credit bias-dependent
-behavior. fourJS atlas shaders scale punctual and directional bias by
-`(far − near)` (`shadowReceiverDepth` in `gl-shadow-atlas.ts`) while r187's
+behavior. fourJS atlas shaders scale punctual and directional bias by the clip range
+(`shadowReceiverDepth` in `gl-shadow-atlas.ts`) while r187's
 `getPointShadowDepthFn` adds the shadow record's bias as a raw depth addend —
 a behavioral gap that needs a tracking issue before non-zero bias can be
 compared. The fourJS engine's punctual and directional visibility applies its
