@@ -2,7 +2,11 @@ import { BufferGeometry } from "@fourjs/geometry";
 import { UnlitMaterial } from "@fourjs/materials";
 import { Texture, RenderTarget, NullRenderer } from "@fourjs/render";
 import { expect, it } from "vitest";
-import { MemoryInspector, PerformanceInspector } from "../src/diagnostics.js";
+import {
+  MemoryInspector,
+  PerformanceInspector,
+  type InspectorBackendMemoryDescription,
+} from "../src/diagnostics.js";
 
 class Element extends EventTarget {
   children: Element[] = [];
@@ -52,6 +56,53 @@ it("samples allocation, resize and disposal without counting target attachments 
   expect(inspector.history).toEqual([]);
   expect(() => inspector.sample()).toThrow(/disposed/);
 });
+it("adds backend program, buffer and texture rows from the application's own description", () => {
+  const host = new Element();
+  let described: InspectorBackendMemoryDescription = {
+    programs: ["unlit"],
+    buffers: [{ byteLength: 36 }],
+    textures: [{ width: 4, height: 4 }],
+    targets: [],
+  };
+  const panel = new MemoryInspector(host, new NullRenderer(), () => described);
+  try {
+    const first = panel.sample();
+    expect(first.backend).toEqual({
+      programs: 1,
+      buffers: 1,
+      bufferBytes: 36,
+      textures: 1,
+      textureBytes: 64,
+      targets: 0,
+      targetColorBytes: 0,
+      targetDepthBytes: 0,
+      totalBytes: 100,
+    });
+    const table = host.children[0].children[2];
+    const backendRows = table.children.slice(-3);
+    expect(backendRows.map((row) => row.children[1].textContent)).toEqual([
+      "1",
+      "1",
+      "1",
+    ]);
+    expect(backendRows[0].children[2].textContent).toBe("—");
+    expect(backendRows[1].children[2].textContent).toBe("36 Bytes");
+    expect(backendRows[2].children[2].textContent).toBe("64 Bytes");
+    described = {
+      programs: ["unlit", "lit"],
+      buffers: [{ byteLength: 36 }],
+      textures: [{ width: 8, height: 8 }],
+      targets: [{ width: 4, height: 4, samples: 4 }],
+    };
+    const second = panel.sample();
+    expect(second.backend?.programs).toBe(2);
+    expect(second.backend?.textureBytes).toBe(8 * 8 * 4 + 320);
+    expect(second.backend?.totalBytes).toBe(36 + 256 + 320);
+  } finally {
+    panel.dispose();
+  }
+});
+
 it("keeps optional renderer cache counts separate from described bytes and history", () => {
   const host = new Element();
   const backend = new NullRenderer();
