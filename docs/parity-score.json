@@ -4,8 +4,8 @@
   "threeRevision": "0.187.0",
   "totalPublicBindings": 819,
   "inventoryCredit": 526,
-  "outsideBehavioralCredit": 256,
-  "creditedLowerBound": 782,
+  "outsideBehavioralCredit": 258,
+  "creditedLowerBound": 784,
   "ledgerSources": [
     "docs/R187-PARITY-STATUS.md",
     "docs/R187-TSL-ENTRYPOINT.md"
@@ -586,6 +586,10 @@
     "cross": {
       "evidence": "docs/R187-TSL-MATH-UTILITIES.md",
       "source": "inventory"
+    },
+    "CubeRenderTarget": {
+      "evidence": "tests/browser/fixtures/shader-quad-cube-page.mjs",
+      "source": "outside"
     },
     "cubeTexture": {
       "evidence": "docs/R187-TSL-ACCESSORS.md",
@@ -2190,6 +2194,10 @@
     "quadBroadcast": {
       "evidence": "docs/R187-TSL-COMPUTE.md",
       "source": "inventory"
+    },
+    "QuadMesh": {
+      "evidence": "tests/browser/fixtures/shader-quad-cube-page.mjs",
+      "source": "outside"
     },
     "quadSwapDiagonal": {
       "evidence": "docs/R187-TSL-COMPUTE.md",
