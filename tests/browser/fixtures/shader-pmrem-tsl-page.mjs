@@ -276,6 +276,84 @@ window.pmremTslProbe = async (gpu) => {
           ),
         });
       }
+
+    // r187's own guard for an uninitialized renderer — the same state the
+    // native generator's package test pins: fromScene before init throws, on
+    // both backends, before drawing anything.
+    let uninitialized;
+    try {
+      const uninitializedRenderer = new T.WebGPURenderer({
+        canvas: document.createElement("canvas"),
+        forceWebGL: !gpu,
+      });
+      new RefPMREMGenerator(uninitializedRenderer).fromScene(referenceBox(), 0);
+      uninitialized = { threw: false, message: "" };
+    } catch (error) {
+      uninitialized = {
+        threw: true,
+        message: String(error && error.message ? error.message : error),
+      };
+    }
+
+    // The two fromScene arguments the sharp capture never exercises: a sigma
+    // above zero must blur on both engines, and a far plane below the box
+    // walls (two units away) must clip them to the background on both engines.
+    const blurredNative = await generator.fromScene(nativeBox(), 0.35);
+    const blurredReference = referenceGenerator.fromScene(referenceBox(), 0.35);
+    const clippedNative = await generator.fromScene(nativeBox(), 0, 0.1, 1.5);
+    const clippedReference = referenceGenerator.fromScene(
+      referenceBox(),
+      0,
+      0.1,
+      1.5,
+    );
+    const firstTexel = SAMPLE_TEXELS[0];
+    const extraRow = async (lod, nativeTexture, referenceTexture) => {
+      const sample = sampledDirection(lod, firstTexel);
+      return {
+        column: sample.column,
+        row: sample.row,
+        native: await drawNativeSample(
+          native,
+          nativeTexture,
+          sample.direction,
+          lod,
+        ),
+        reference: await drawReferenceSample(
+          ref,
+          referenceTexture,
+          sample.direction,
+          lod,
+        ),
+      };
+    };
+    const extra = {
+      blurred: {
+        mip0: await extraRow(
+          0,
+          blurredNative.texture,
+          blurredReference.texture,
+        ),
+        last: await extraRow(
+          MAX_LOD,
+          blurredNative.texture,
+          blurredReference.texture,
+        ),
+      },
+      clipped: {
+        mip0: await extraRow(
+          0,
+          clippedNative.texture,
+          clippedReference.texture,
+        ),
+        last: await extraRow(
+          MAX_LOD,
+          clippedNative.texture,
+          clippedReference.texture,
+        ),
+      },
+    };
+
     return {
       gpu,
       size: result.texture.width,
@@ -285,6 +363,8 @@ window.pmremTslProbe = async (gpu) => {
       clampedSize: pmremCaptureSize(64),
       captureSize: CAPTURE_SIZE,
       rows,
+      extra,
+      uninitialized,
       /** `three/tsl` and `three` export different PMREMGenerator classes. */
       sameClassAsThree: RefPMREMGenerator === ThreePMREMGenerator,
       classic: gpu ? null : classicWebgl(),

@@ -30,6 +30,10 @@ import { NullRenderer, type Renderer } from "../src/renderer.js";
 import { Texture } from "../src/texture.js";
 import type { Viewport } from "@fourjs/scene";
 import { Scene } from "@fourjs/scene";
+import {
+  cubeDirection,
+  levelRoughness as oracleLevelRoughness,
+} from "../../../tests/browser/fixtures/shader-pmrem-tsl-expected.mjs";
 
 /** The six capture colours the publishing tests use, GL face order. */
 const FACE_COLOURS: readonly (readonly number[])[] = [
@@ -543,4 +547,262 @@ describe("three/tsl PMREMGenerator capture and publishing", () => {
       }
     },
   );
+
+  /** Reads a texel of a published result's cube texture, RGBA16F decoded. */
+  function resultTexel(
+    texture: Texture,
+    lod: number,
+    face: number,
+    column: number,
+    row: number,
+  ): number[] {
+    const size = Math.max(1, texture.width >> lod);
+    const level = lod === 0 ? texture.data : texture.radianceMips?.[lod - 1];
+    if (!level) throw new Error(`Missing PMREM level ${String(lod)}`);
+    const words = new Uint16Array(
+      level.buffer,
+      level.byteOffset,
+      level.byteLength / 2,
+    );
+    const index = ((face * size + row) * size + column) * 4;
+    return Array.from(words.slice(index, index + 4), decodeFloat16);
+  }
+
+  it(
+    "reuses the generator across captures and leaves returned textures alive after dispose",
+    { timeout: 120_000 },
+    async () => {
+      const first = captureRenderer(256, (face, texel) =>
+        solid(texel, FACE_COLOURS[face]),
+      );
+      await first.initialize();
+      const generator = new PmremGenerator(first);
+      const sharp = await generator.fromScene(new Scene(), 0);
+
+      // The same generator captures a red-on-black box with fromScene's own
+      // sigma argument, so the blur is tied to the call's second argument and
+      // not only to createPmremCube.
+      const second = captureRenderer(256, (face, texel) =>
+        solid(texel, face === 0 ? [1, 0, 0, 1] : [0, 0, 0, 1]),
+      );
+      await second.initialize();
+      const blurred = await generator.fromScene(new Scene(), 0.6);
+      expect(blurred.texture).not.toBe(sharp.texture);
+      expect(generator.size).toBe(256);
+      expect(generator.maxLod).toBe(5);
+
+      // The blur pulled the black neighbours into the red face's centre; a
+      // fromScene that dropped its sigma would publish the sharp 1.0 again.
+      const sharpCentre = resultTexel(sharp.texture, 0, 0, 128, 128)[0];
+      const blurredCentre = resultTexel(blurred.texture, 0, 0, 128, 128)[0];
+      expect(sharpCentre).toBeGreaterThan(0.99);
+      expect(blurredCentre).toBeLessThan(sharpCentre - 0.1);
+      expect(blurredCentre).toBeGreaterThan(0.2);
+
+      // The first capture is untouched by the second: every face still reads
+      // its own colour at its own index, so the two results share no buffer.
+      for (let face = 0; face < 6; face++) {
+        const texel = resultTexel(sharp.texture, 0, face, 130, 200);
+        for (const [channel, value] of FACE_COLOURS[face].entries())
+          expect(
+            Math.abs(texel[channel] - value),
+            `face ${face} channel ${channel}`,
+          ).toBeLessThan(0.001);
+      }
+
+      // Disposing the generator leaves the returned textures to the caller —
+      // r187's dispose has the same contract ("The PMREMs it returned belong
+      // to the caller and are not disposed").
+      generator.dispose();
+      expect(generator.disposed).toBe(true);
+      expect(sharp.texture.disposed).toBe(false);
+      expect(sharp.texture.data!.byteLength).toBe(6 * 256 * 256 * 8);
+      expect(blurred.texture.radianceMips).toHaveLength(8);
+    },
+  );
+
+  it(
+    "preserves within-face texel positions through the atlas de-interleave",
+    { timeout: 120_000 },
+    async () => {
+      // Solid faces cannot see a row- or face-orientation error inside the
+      // 3×2 atlas, so this capture gives every texel its own colour and holds
+      // the published texels to the function that wrote them.
+      const size = 256;
+      const colour = (face: number, column: number, row: number): number[] => [
+        (face + 1) / 10 + column / size / 10,
+        row / size / 2,
+        (face % 2) / 4 + ((column + row) % size) / size / 8,
+        1,
+      ];
+      const renderer = new NullRenderer();
+      Object.assign(renderer, {
+        readPixels: (): Promise<ArrayBuffer> => {
+          const atlas = new Float32Array(3 * size * 2 * size * 4);
+          const row = size * 4;
+          for (let face = 0; face < 6; face++) {
+            const column = face % 3,
+              top = Math.floor(face / 3);
+            for (let y = 0; y < size; y++) {
+              const start = (top * size + y) * 3 * row + column * row;
+              for (let x = 0; x < size; x++)
+                atlas.set(colour(face, x, y), start + x * 4);
+            }
+          }
+          return Promise.resolve(atlas.buffer);
+        },
+      });
+      await renderer.initialize();
+      const generator = new PmremGenerator(renderer);
+      const result = await generator.fromScene(new Scene(), 0);
+      for (const [face, column, row] of [
+        [0, 0, 0],
+        [0, 255, 255],
+        [4, 137, 91],
+        [5, 200, 63],
+        [3, 17, 240],
+        [2, 255, 0],
+        [1, 0, 255],
+      ] as const) {
+        const texel = resultTexel(result.texture, 0, face, column, row);
+        const expected = colour(face, column, row);
+        for (const [channel, value] of expected.entries())
+          expect(
+            Math.abs(texel[channel] - value),
+            `face ${face} texel (${String(column)}, ${String(row)}) channel ${channel}`,
+          ).toBeLessThan(0.001);
+      }
+    },
+  );
+});
+
+describe("challenger: #1398d cross-checks against r187", () => {
+  it("matches r187's own lodToRoughness static over a grid", () => {
+    // The constants-based assertions above pin three values; this pins every
+    // (lod, maxLod) pair the native mapping can be asked for against the r187
+    // static the docs cite — a drift in the formula fails here before it can
+    // drift into a published mip chain.
+    for (let maxLod = 0; maxLod <= 8; maxLod++)
+      for (let lod = 0; lod <= 9; lod++)
+        expect(
+          pmremLodToRoughness(lod, maxLod),
+          `lod ${lod} of maxLod ${maxLod}`,
+        ).toBe(ReferencePMREMGenerator.lodToRoughness(lod, maxLod));
+  });
+
+  it("agrees with the fixture's independent cube-direction switch", () => {
+    // The oracle in tests/browser/fixtures states GL's lookup as a switch
+    // precisely so it cannot share a mistake with the implementation's basis
+    // table; this is the test that actually compares the two, over every face
+    // and a grid of face-local coordinates.
+    for (let face = 0; face < 6; face++)
+      for (const s of [-1, -0.5, 0, 0.5, 1])
+        for (const t of [-1, -0.5, 0, 0.5, 1]) {
+          // The switch produces signed zeros where the basis sum produces
+          // unsigned ones, so zeros are normalised before the deep compare —
+          // every other component keeps its sign.
+          const zero = (value: number): number => (value === 0 ? 0 : value);
+          expect(
+            Array.from(pmremCubeDirection(face, s, t)).map(zero),
+            `face ${face} at (${String(s)}, ${String(t)})`,
+          ).toEqual(cubeDirection(face, s, t).map(zero));
+        }
+    // And the same texels r187's own fixture maps must map identically.
+    for (let lod = 0; lod <= 5; lod++)
+      expect(pmremLodToRoughness(lod, 5), `fixture level ${lod}`).toBe(
+        oracleLevelRoughness(lod),
+      );
+  });
+
+  it("records the r187 method surface the fromScene comparison does not reach", () => {
+    // The ledger credits the class binding through its fromScene comparison
+    // alone. r187's class also exposes the equirectangular and cubemap entry
+    // points, which fourJS's counterpart does not implement in this packet —
+    // pinned on both sides so that scope is explicit rather than implied.
+    const reference = ReferencePMREMGenerator.prototype as unknown as Record<
+      string,
+      unknown
+    >;
+    for (const method of [
+      "fromEquirectangular",
+      "fromEquirectangularAsync",
+      "fromCubemap",
+      "fromCubemapAsync",
+    ])
+      expect(typeof reference[method], `r187 ${method}`).toBe("function");
+    const native = new PmremGenerator(new NullRenderer());
+    for (const method of ["fromEquirectangular", "fromCubemap"])
+      expect(method in native, `fourJS ${method} out of scope`).toBe(false);
+  });
+
+  it("rejects clipping pairs the capture cannot honour, before capturing", async () => {
+    const renderer = new NullRenderer();
+    await renderer.initialize();
+    const generator = new PmremGenerator(renderer);
+    for (const [near, far] of [
+      [0, 100],
+      [-1, 5],
+      [1, 1],
+      [5, 4],
+      [Number.NaN, 100],
+      [0.1, Number.NaN],
+    ] as const)
+      await expect(
+        generator.fromScene(new Scene(), 0, near, far),
+        `near ${String(near)} far ${String(far)}`,
+      ).rejects.toThrow(/0 < near < far/);
+  });
+
+  it("hands the requested near, far and position to the capture cameras", async () => {
+    // The readback is deliberately short, so the capture rejects right after
+    // the one render call — the plumbing is observed without paying for a
+    // 33-million-sample filter the assertion does not need.
+    const seen: number[][] = [];
+    const renderer = Object.assign(new NullRenderer(), {
+      readPixels: (): Promise<ArrayBuffer> =>
+        Promise.resolve(new ArrayBuffer(64)),
+    }) as unknown as Renderer;
+    await renderer.initialize();
+    Object.assign(renderer, {
+      render: (_root: unknown, views: readonly Viewport[]) => {
+        seen.push(
+          ...views.map((view) => {
+            const camera = view.camera as unknown as {
+              position: { x: number; y: number; z: number };
+              near: number;
+              far: number;
+            };
+            return [
+              camera.position.x,
+              camera.position.y,
+              camera.position.z,
+              camera.near,
+              camera.far,
+            ];
+          }),
+        );
+      },
+    });
+    const generator = new PmremGenerator(renderer);
+    // r187's defaults: near 0.1, far 100, camera at the origin.
+    await expect(generator.fromScene(new Scene(), 0)).rejects.toThrow(
+      /Incomplete cube render target readback/,
+    );
+    expect(seen).toHaveLength(6);
+    for (const [x, y, z, near, far] of seen) {
+      expect([x, y, z]).toEqual([0, 0, 0]);
+      expect(near).toBe(0.1);
+      expect(far).toBe(100);
+    }
+    seen.length = 0;
+    await expect(
+      generator.fromScene(new Scene(), 0, 0.5, 40, { position: [1, -2, 3] }),
+    ).rejects.toThrow(/Incomplete cube render target readback/);
+    expect(seen).toHaveLength(6);
+    for (const [x, y, z, near, far] of seen) {
+      expect([x, y, z]).toEqual([1, -2, 3]);
+      expect(near).toBe(0.5);
+      expect(far).toBe(40);
+    }
+  });
 });

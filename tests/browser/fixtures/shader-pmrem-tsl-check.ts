@@ -75,12 +75,36 @@ interface ProbeResult {
   readonly clampedSize: number;
   readonly captureSize: number;
   readonly rows: readonly Row[];
+  /** sigma and far-plane captures, sampled through both engines' samplers. */
+  readonly extra: {
+    readonly blurred: ExtraRowPair;
+    readonly clipped: ExtraRowPair;
+  };
+  /** r187's `fromScene` on a renderer that never `init()`ed. */
+  readonly uninitialized: {
+    readonly threw: boolean;
+    readonly message: string;
+  };
   /** Whether `three/tsl`'s `PMREMGenerator` is the same function as `three`'s. */
   readonly sameClassAsThree: boolean;
   readonly classic: {
     readonly threw: boolean;
     readonly message: string;
   } | null;
+}
+
+/** One texel of an extra capture, drawn through both engines' samplers. */
+interface ExtraRow {
+  readonly column: number;
+  readonly row: number;
+  readonly native: readonly number[];
+  readonly reference: readonly number[];
+}
+
+/** The two lods an extra capture is sampled at. */
+interface ExtraRowPair {
+  readonly mip0: ExtraRow;
+  readonly last: ExtraRow;
 }
 
 declare global {
@@ -289,18 +313,112 @@ export function registerShaderPmremTslTest(): void {
     expect(classic, "the probe must report the classic outcome").toBeTruthy();
     if (!classic) throw new Error("missing classic outcome");
     // The class guards on `renderer.hasInitialized()`, which the classic
-    // renderer does not implement, so it throws rather than drawing. Either
-    // outcome is acceptable — but it is asserted, not assumed, and a silent
-    // empty capture is not a pass.
-    if (probe.classic.threw)
+    // renderer has no method for, so the call throws a TypeError before
+    // drawing — r187's own source has no silent path here, and the plan
+    // requires the rejection to be asserted rather than allowed as a
+    // "recorded pass". A silent success would mean the WebGPU-class generator
+    // ran on a renderer it was never documented for.
+    expect(
+      classic.threw,
+      `the classic WebGLRenderer has no hasInitialized, so r187's guard must ` +
+        `throw rather than draw (got ${JSON.stringify(classic)})`,
+    ).toBe(true);
+    expect(
+      classic.message,
+      "the throw must carry r187's own guard in its message",
+    ).toMatch(/hasInitialized|initialized/);
+  });
+
+  test("three/tsl PMREMGenerator honours sigma and the far plane like r187", async ({
+    page,
+  }, testInfo) => {
+    const gpu = testInfo.project.name === "webgpu";
+    const probe = await runProbe(page, gpu);
+
+    // The plan's target 3: fromScene before init is r187's own guard, and it
+    // throws on both backends before drawing anything.
+    expect(
+      probe.uninitialized.threw,
+      "r187's fromScene must reject an uninitialized renderer",
+    ).toBe(true);
+    expect(probe.uninitialized.message).toMatch(/initialized/);
+
+    const byKey = new Map(
+      probe.rows.map((row) => [`${row.texel}:${row.lod}`, row]),
+    );
+    const sharpBase = requireRow(byKey, 0, 0);
+    const sharpLast = requireRow(byKey, 0, MAX_LOD);
+    const engineValue = (
+      source: Row | ExtraRow,
+      engine: "native" | "reference",
+    ): readonly number[] => {
+      if (engine === "reference") return source.reference;
+      return "native" in source ? source.native : source.actual;
+    };
+
+    // sigma 0.35 must actually blur on both engines: level 0's red falls well
+    // below the sharp capture's own value, and a fromScene that dropped its
+    // sigma argument would publish the sharp 1.0 again. The blurred chain must
+    // also still move, so a blur followed by a constant filter is not a pass.
+    // Cross-engine, the blurred texels are held to the same band the rough
+    // levels use — measured across both backends, the two engines' blurred
+    // texels agree to the last printed float32 digit, so the band is loose
+    // only against rounding, never against a dropped or mis-scaled sigma.
+    for (const engine of ["native", "reference"] as const) {
+      const blurred = probe.extra.blurred;
+      const sharpRed = engineValue(sharpBase, engine)[0];
       expect(
-        probe.classic.message,
-        "the throw must carry r187's own message",
-      ).toMatch(/hasInitialized|initialized/);
-    else
+        engineValue(blurred.mip0, engine)[0],
+        `sigma must blur level 0 on the ${engine} engine`,
+      ).toBeLessThan(sharpRed - 0.05);
+      expect(engineValue(blurred.mip0, engine)[0]).toBeGreaterThan(0.2);
       expect(
-        probe.classic.message,
-        "a silent pass must be recorded as such",
-      ).toBe("");
+        Math.max(
+          ...[0, 1, 2].map((channel) =>
+            Math.abs(
+              engineValue(blurred.last, engine)[channel] -
+                engineValue(blurred.mip0, engine)[channel],
+            ),
+          ),
+        ),
+        `the blurred chain must still move on the ${engine} engine`,
+      ).toBeGreaterThan(0.01);
+    }
+    for (const row of [probe.extra.blurred.mip0, probe.extra.blurred.last])
+      for (let channel = 0; channel < 4; channel++) {
+        const tolerance = roughTolerance(
+          row.native[channel],
+          row.reference[channel],
+        );
+        expect(
+          Math.abs(row.native[channel] - row.reference[channel]),
+          `sigma 0.35 channel ${channel}: fourJS ${JSON.stringify(row.native)} ` +
+            `vs r187 ${JSON.stringify(row.reference)}`,
+        ).toBeLessThanOrEqual(tolerance);
+      }
+
+    // far = 1.5 clips the two-unit walls on both engines: neither engine may
+    // still see the red wall at either sampled lod, and each engine's clipped
+    // capture must differ from its own sharp one — a fromScene that passed
+    // r187's near/far arguments through untouched would stay red here.
+    for (const engine of ["native", "reference"] as const) {
+      const clipped = probe.extra.clipped;
+      for (const [level, row] of [
+        ["mip0", clipped.mip0],
+        ["last", clipped.last],
+      ] as const) {
+        expect(
+          engineValue(row, engine)[0],
+          `far 1.5 must clip the red wall at ${level} on the ${engine} engine`,
+        ).toBeLessThan(0.5);
+        expect(
+          Math.abs(
+            engineValue(row, engine)[0] -
+              engineValue(level === "mip0" ? sharpBase : sharpLast, engine)[0],
+          ),
+          `the clipped capture must differ from the sharp one at ${level} on the ${engine} engine`,
+        ).toBeGreaterThan(0.05);
+      }
+    }
   });
 }
