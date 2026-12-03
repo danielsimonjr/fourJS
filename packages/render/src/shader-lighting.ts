@@ -77,7 +77,7 @@ export interface ShaderMaterialLighting {
  * contributes nothing on its own; the mirror's base class applies nothing, and
  * the concrete contributions below override `apply`.
  */
-export abstract class ShaderLightingNode implements ShaderMaterialLighting {
+export class ShaderLightingNode implements ShaderMaterialLighting {
   apply(_context: ShaderLightingContextValues): void {}
 }
 

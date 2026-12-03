@@ -285,8 +285,6 @@ window.lightingNodesProbe = async (gpu) => {
   ];
   const rows = [];
   const trash = [];
-  let fullNative = null;
-  let fullReference = null;
   try {
     for (const plan of plans) {
       const built = nativeRow(
@@ -314,10 +312,6 @@ window.lightingNodesProbe = async (gpu) => {
         rt,
         material,
       );
-      if (plan.name === "context-full") {
-        fullNative = built;
-        fullReference = material;
-      }
       rows.push({
         name: plan.name,
         lights: key(plan.keys),
@@ -331,22 +325,37 @@ window.lightingNodesProbe = async (gpu) => {
       });
     }
 
-    // The live row keeps the full row's compiled materials and moves light A's
-    // intensity and range between frames — r187's `AnalyticLightNode` and
-    // `PointLightNode` refresh their uniforms per frame from the light, and
-    // the mirror bindings read the same properties per draw.
+    // The sweep row re-authors the context after light A's intensity and range
+    // move — r187's `AnalyticLightNode` and `PointLightNode` read their
+    // uniforms from the light per frame and the mirror bindings read the same
+    // properties per draw; the host checks pin both update contracts on one
+    // compiled graph.
     const sweepA = { ...LIGHT_A, threeIntensity: 4 * Math.PI, range: 2.5 };
     nativeLights.A.intensity = sweepA.threeIntensity / Math.PI;
     nativeLights.A.range = sweepA.range;
     refLights.A.intensity = sweepA.threeIntensity;
     refLights.A.distance = sweepA.range;
+    const sweepPlan = {
+      name: "context-sweep",
+      keys: ["A", "B"],
+      materialLightings: true,
+    };
+    const built = nativeRow(
+      sweepPlan.keys.map((name) => nativeLights[name]),
+      sweepPlan,
+    );
+    const material = referenceRow(
+      sweepPlan.keys.map((name) => refLights[name]),
+      sweepPlan,
+    );
+    trash.push(built.material, material);
     const actual = await runNativeRow(
       native,
       scene,
       mesh,
       camera,
       target,
-      fullNative,
+      built,
     );
     const reference = await runReferenceRow(
       ref,
@@ -354,7 +363,7 @@ window.lightingNodesProbe = async (gpu) => {
       quad,
       quadCamera,
       rt,
-      fullReference,
+      material,
     );
     rows.push({
       name: "context-sweep",
@@ -370,6 +379,10 @@ window.lightingNodesProbe = async (gpu) => {
         }),
       ),
     });
+    nativeLights.A.intensity = LIGHT_A.threeIntensity / Math.PI;
+    nativeLights.A.range = LIGHT_A.range;
+    refLights.A.intensity = LIGHT_A.threeIntensity;
+    refLights.A.distance = LIGHT_A.range;
   } finally {
     for (const item of trash) item.dispose();
     geometry.dispose();

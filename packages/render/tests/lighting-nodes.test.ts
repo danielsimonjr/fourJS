@@ -10,18 +10,9 @@ import {
 } from "@fourjs/scene";
 import { NullRenderer } from "../src/index.js";
 import * as T from "three/webgpu";
-import {
-  AONode as R187AONode,
-  AnalyticLightNode as R187AnalyticLightNode,
-  IrradianceNode as R187IrradianceNode,
-  LightingContextNode as R187LightingContextNode,
-  LightingNode as R187LightingNode,
-  PointLightNode as R187PointLightNode,
-  float,
-  lights as r187Lights,
-  vec3,
-} from "three/tsl";
+import * as TSL from "three/tsl";
 import { describe, expect, it } from "vitest";
+import type { ShaderLightTerm } from "../src/index.js";
 import {
   LightsNode,
   ShaderAONode,
@@ -34,6 +25,52 @@ import {
   setShaderDrawHooks,
   shaderLightingContext,
 } from "../src/index.js";
+
+/**
+ * The r187 `three/tsl` runtime namespace. The pinned typings publish the
+ * factories but omit the lighting class bindings, so the constructor contracts
+ * reach them through this structural view of the same runtime exports.
+ */
+interface TslLightingClasses {
+  readonly AONode: new (aoNode: unknown) => { aoNode: unknown };
+  readonly AnalyticLightNode: new (light?: unknown) => {
+    colorNode: { value: { r: number; g: number; b: number } };
+    update(): void;
+    isAnalyticLightNode: boolean;
+    updateType: string;
+  };
+  readonly IrradianceNode: new (node: unknown) => { node: unknown };
+  readonly LightingContextNode: new (
+    lightsNode: unknown,
+    lightingModel?: unknown,
+    materialLightings?: unknown,
+    backdropNode?: unknown,
+    backdropAlphaNode?: unknown,
+  ) => {
+    lightingModel: unknown;
+    materialLightings: unknown;
+    backdropNode: unknown;
+    backdropAlphaNode: unknown;
+  };
+  readonly LightingNode: new () => {
+    nodeType: string;
+    isLightingNode: boolean;
+    isCacheable(): boolean;
+  };
+  readonly LightsNode: new () => {
+    setLights(nodes: readonly unknown[]): object;
+    getLights(): readonly unknown[];
+    hasLights: boolean;
+    global: boolean;
+  };
+  readonly PointLightNode: new (light?: unknown) => {
+    cutoffDistanceNode: { value: number };
+    decayExponentNode: { value: number };
+    update(): void;
+  };
+}
+
+const classes = TSL as unknown as TslLightingClasses;
 
 /** Two point lights with distinct positions, ranges and decay exponents. */
 function pointLights(): [PointLight, PointLight] {
@@ -261,7 +298,7 @@ describe("ShaderAONode and ShaderIrradianceNode", () => {
 describe("r187 lighting-node constructor contracts", () => {
   it("AnalyticLightNode updates its color to light color times intensity, which the mirror binding packs", () => {
     const light = new T.PointLight(new T.Color(0.9, 0.5, 0.3), 4 * Math.PI);
-    const node = new R187AnalyticLightNode(light);
+    const node = new classes.AnalyticLightNode(light);
     expect(node.isAnalyticLightNode).toBe(true);
     expect(node.updateType).toBe("frame");
     node.update();
@@ -310,7 +347,7 @@ describe("r187 lighting-node constructor contracts", () => {
 
   it("PointLightNode reads distance and decay, which the mirror binding reads as range and decay", () => {
     const light = new T.PointLight(new T.Color(1, 1, 1), 1, 7, 1.5);
-    const node = new R187PointLightNode(light);
+    const node = new classes.PointLightNode(light);
     node.update();
     expect(node.cutoffDistanceNode.value).toBe(7);
     expect(node.decayExponentNode.value).toBe(1.5);
@@ -347,7 +384,7 @@ describe("r187 lighting-node constructor contracts", () => {
 
   it("LightsNode carries an array through setLights, like the mirror's LightsNode", () => {
     const light = new T.PointLight();
-    const node = r187Lights([light]);
+    const node = TSL.lights([light]);
     expect(node.getLights()).toEqual([light]);
     expect(node.hasLights).toBe(true);
     expect(node.global).toBe(true);
@@ -357,7 +394,7 @@ describe("r187 lighting-node constructor contracts", () => {
   });
 
   it("LightingContextNode defaults its later arguments, like the mirror's optional parameters", () => {
-    const node = new R187LightingContextNode(r187Lights([]));
+    const node = new classes.LightingContextNode(TSL.lights([]));
     expect(node.lightingModel).toBeNull();
     expect(node.materialLightings).toEqual([]);
     expect(node.backdropNode).toBeNull();
@@ -365,50 +402,36 @@ describe("r187 lighting-node constructor contracts", () => {
   });
 
   it("AONode and IrradianceNode store their node, and LightingNode contributes nothing", () => {
-    const aoNode = float(0.5);
-    const ao = new R187AONode(aoNode);
+    const aoNode = TSL.float(0.5);
+    const ao = new classes.AONode(aoNode);
     expect(ao.aoNode).toBe(aoNode);
-    const irradianceNode = vec3(0.1, 0.2, 0.3);
-    const irradiance = new R187IrradianceNode(irradianceNode);
+    const irradianceNode = TSL.vec3(0.1, 0.2, 0.3);
+    const irradiance = new classes.IrradianceNode(irradianceNode);
     expect(irradiance.node).toBe(irradianceNode);
-    const base = new R187LightingNode();
+    const base = new classes.LightingNode();
     expect(base.nodeType).toBe("vec3");
     expect(base.isLightingNode).toBe(true);
     expect(base.isCacheable()).toBe(false);
     // The mirror's base class applies nothing to a context.
     let touched = 0;
+    const termBuilder = new NodeMaterialBuilder();
+    const term = (): ShaderLightTerm => ({
+      value: termBuilder.constant(1),
+      add: () => {
+        touched += 1;
+      },
+      multiply: () => {
+        touched += 1;
+      },
+    });
     new ShaderLightingNode().apply({
-      irradiance: {
-        value: null,
-        add: () => (touched += 1),
-        multiply: () => (touched += 1),
-      },
-      ambientOcclusion: {
-        value: null,
-        add: () => (touched += 1),
-        multiply: () => (touched += 1),
-      },
+      irradiance: term(),
+      ambientOcclusion: term(),
       reflectedLight: {
-        directDiffuse: {
-          value: null,
-          add: () => (touched += 1),
-          multiply: () => (touched += 1),
-        },
-        directSpecular: {
-          value: null,
-          add: () => (touched += 1),
-          multiply: () => (touched += 1),
-        },
-        indirectDiffuse: {
-          value: null,
-          add: () => (touched += 1),
-          multiply: () => (touched += 1),
-        },
-        indirectSpecular: {
-          value: null,
-          add: () => (touched += 1),
-          multiply: () => (touched += 1),
-        },
+        directDiffuse: term(),
+        directSpecular: term(),
+        indirectDiffuse: term(),
+        indirectSpecular: term(),
       },
     });
     expect(touched).toBe(0);

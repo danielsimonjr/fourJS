@@ -23,8 +23,8 @@ specification; until then, entries are grouped by date under **Unreleased**.
   `three/tsl` constructors and through the mirror on WebGL2 and WebGPU, holding
   every sampled texel to an independent CPU oracle: light-array membership, the
   AO and irradiance material lightings, the backdrop blend, the bare
-  `LightingNode` no-op, and a live intensity and range sweep across compiled
-  materials. Host package checks construct each r187 class through the named
+  `LightingNode` no-op, and an intensity and range sweep that re-authors the
+  context. Host package checks construct each r187 class through the named
   import and assert its constructor contract against the mirror. After merging
   `origin/main` at **768 of 819** (#1447), the documented `three/tsl` behavioral
   lower bound is **777 of 819** (526 inventory + 251 outside). Part of #1380.

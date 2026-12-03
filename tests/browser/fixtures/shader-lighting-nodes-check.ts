@@ -93,8 +93,8 @@ export function registerLightingNodesTest(): void {
     ).toBeGreaterThan(0.01);
 
     // The backdrop blend must move the total: the blended row differs from the
-    // unblended row at every sampled pixel, and so does the live sweep row that
-    // keeps the compiled material and moves the light.
+    // unblended row at every sampled pixel, and so does the sweep row that
+    // re-authors the context after the light's intensity and range move.
     const full = rows.find((row) => row.name === "context-full")!;
     const backdrop = rows.find((row) => row.name === "context-backdrop")!;
     const sweep = rows.find((row) => row.name === "context-sweep")!;

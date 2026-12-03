@@ -385,10 +385,10 @@ light vector from world-space positions while r187 derives it from view-space
 accessors. The empty-lights row is purely indirect; the pair row differs from
 the single row at every sample; the backdrop row blends through an alpha; the
 base-contribution row adds r187's bare `LightingNode`, which contributes
-nothing; and the sweep row keeps the compiled material while the light's
-intensity and range move between frames, which exercises r187's
-`AnalyticLightNode` and `PointLightNode` per-frame uniform refresh against the
-mirror's per-draw light bindings. The host package checks construct each r187
+nothing; and the sweep row re-authors the context after the light's intensity
+and range move, with the host checks pinning r187's `AnalyticLightNode` and
+`PointLightNode` per-frame uniform refresh against the mirror's per-draw light
+bindings. The host package checks construct each r187
 class through the named import and assert its constructor contract —
 `AnalyticLightNode`'s frame-update color, `PointLightNode`'s distance and decay
 uniforms, `LightsNode`'s chainable array, `LightingContextNode`'s five-argument
