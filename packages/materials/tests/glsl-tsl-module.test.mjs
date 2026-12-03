@@ -1,7 +1,11 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import Transpiler from "three/addons/transpiler/Transpiler.js";
+import GLSLDecoder from "three/addons/transpiler/GLSLDecoder.js";
+import TSLEncoder from "three/addons/transpiler/TSLEncoder.js";
+import WGSLEncoder from "three/addons/transpiler/WGSLEncoder.js";
 import { expect, it } from "vitest";
 import {
   transpileGlsl,
@@ -86,4 +90,44 @@ it("applies the same syntax and expansion checks to both targets", () => {
     expect(message).toBeTypeOf("string");
     expect(() => transpileGlslToTsl(src)).toThrow(message);
   }
+});
+
+it("reproduces the r187 out-parameter divergence from the pinned encoders", () => {
+  // Challenger (C-Team relay, #1385): the fixture claims r187's TSL encoder
+  // lowers out/inout to by-value Fn parameters and its WGSL encoder emits
+  // pointer signatures with no pointer call sites. Both claims are asserted
+  // here directly against the pinned three@0.187.0, so a fixture edit or an
+  // upstream bump cannot silently keep a stale "divergence" paragraph.
+  const glsl = readFileSync(
+    fileURLToPath(
+      new URL(
+        "../../../tests/browser/fixtures/transpiler-outparams.glsl",
+        import.meta.url,
+      ),
+    ),
+    "utf8",
+  );
+  const tsl = new Transpiler(new GLSLDecoder(), new TSLEncoder()).parse(glsl);
+  // By value: each output parameter is copied into a mutable local, so the
+  // helper's writes stop at that local and never reach the caller.
+  expect(tsl).toContain("const x = x_immutable.toVar();");
+  expect(tsl).toContain("const z = z_immutable.toVar();");
+  expect(tsl).not.toMatch(/ptr<|&\s*[A-Za-z_]/);
+  for (const helper of ["plant", "grow", "split"]) {
+    const body = tsl.split("export const " + helper)[1];
+    expect(body).toBeTypeOf("string");
+    const calls = body.split("shade")[0];
+    // The encoder never emits a write to the caller's variable name.
+    expect(calls).not.toMatch(/\b(y|z|halves)\.assign\(/);
+  }
+  const wgsl = new Transpiler(new GLSLDecoder(), new WGSLEncoder({})).parse(
+    glsl,
+  );
+  // Pointer parameters with no pointer call sites: every call passes the local
+  // by value, which WGSL rejects, so this output cannot compile as written.
+  expect(wgsl.match(/ptr<function, f32>/g)).toHaveLength(4);
+  expect(wgsl).not.toMatch(/\(\s*&/);
+  expect(wgsl).toContain("plant( y )");
+  expect(wgsl).toContain("grow( z, 0.25 )");
+  expect(wgsl).toContain("split( uv, halves.x, halves.y )");
 });

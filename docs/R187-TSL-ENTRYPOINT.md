@@ -686,15 +686,16 @@ faces, because a fourJS cube texture's chain must reach them.
 | ----------------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | #1398d three/tsl PMREMGenerator (1) | `PMREMGenerator`      | [PMREM fixture](../tests/browser/fixtures/shader-pmrem-tsl-page.mjs) · [CPU oracle](../tests/browser/fixtures/shader-pmrem-tsl-expected.mjs) · [Package checks](../packages/render/tests/shader-pmrem-tsl.test.ts) |
 
+Issue #1385 credits no TSL binding. The offline GLSL transpiler gained helper out and inout parameters, which lower to caller-scope writes in the native graph; the r187 GLSL transpiler emits by-value TSL Fn parameters whose writes do not reach the caller, so the comparison pins that divergence instead of crediting a name. [Out-parameter comparison](../tests/browser/fixtures/offline-glsl-outparam-check.ts) · [Package checks](../packages/materials/tests/glsl-offline.test.mjs)
+
 ## Named comparisons through #1399 pmrem texture
 
 The last two `three/tsl` names #1399 lists are compared here: `PMREMNode` and its
 `pmremTexture` factory. They do not overlap the six names the first half of the
-split credits, so on this branch — which starts from the `main` the first half
-has not reached yet — outside-inventory credit rises from **271** to **273** and
-the documented lower bound to **799 of 819** (526 inventory + 273 outside). Once
-the first half is on `main` the two sections sum to **805 of 819** (526 + 279),
-which is the figure this PR reports after merging `main`.
+split credits, so after merging `main` at **797 of 819** outside-inventory credit
+rises from **271** to **273** and the documented lower bound to **799 of 819**
+(526 inventory + 273 outside). Once the first half is on `main` the two sections
+sum to **805 of 819** (526 + 279).
 
 The r187 factory takes the source texture, an optional uv node and an optional
 level node. It wraps the texture, generates a PMREM for it the first time it is
