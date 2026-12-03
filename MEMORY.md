@@ -5328,3 +5328,18 @@ magnitude-preserving direction transforms for ray picking.
 - 2026-12-02 — After merging `origin/main` `a75fddc9a` (#1445 / #1382b, **765 of 819**) into #1394b, the documented `three/tsl` behavioral lower bound is **766 of 819**: **526** inventory names plus **240** outside names. `ReflectorNode` does not overlap the four EON, environment-BRDF and SH helpers. Supersedes the 762-of-819 standing fact above.
 - 2026-12-03 — After merging `origin/main` `da6046a42` (#1446 / #1394b, **766 of 819**) and landing #1380c's two disk filters, the documented `three/tsl` behavioral lower bound is **768 of 819**: **526** inventory names plus **242** outside names. Supersedes the 767-of-819 and 766-of-819 entries.
 - 2026-12-03 — #1380c closer: dropping `PointShadowFilter`'s per-tap `maxAbs` divide is `maxAbs = 1`, which **darkens** the nonzero-radius 1.5-unit rows (mixed 0.2–0.6 → 0), not lighting them. The radius-zero row at 1.5 also moves (1 → 0) because `|bd3D|∞ = 0.8`. Radius-zero rows at 3 and 4 stay 0 either way. Supersedes the 2026-12-02 sentence that dropping the divide "moves only the 1.5-unit row at nonzero radius".
+- 2026-12-03 — #1380b part 1 credits the nine r187 lighting-context constructors
+  (`AONode`, `AnalyticLightNode`, `IrradianceNode`, `LightingContextNode`,
+  `LightingNode`, `LightsNode`, `PointLightNode`, `lightingContext`, `lights`)
+  through the new `@fourjs/render` authoring layer (`lights`, `LightsNode`,
+  `shaderLightingContext`, `ShaderLightingNode`/`ShaderAONode`/
+  `ShaderIrradianceNode`, plus `ShaderLightBindings` `color`/`range`/`decay`
+  members). The documented `three/tsl` behavioral lower bound is **777 of 819**
+  (**526** inventory + **251** outside). Two r187 facts are easy to get wrong:
+  `lightingContext`'s backdrop without an alpha REPLACES the total diffuse
+  (only an alpha blends), and the method form `backdropAlpha.mix(totalDiffuse,
+backdrop)` is `mixElement` — the alpha is the receiver — so a builder that
+  reads it as `mix(backdropAlpha, ...)` inverts the blend. fourJS `ShaderLightBindings`
+  packs a light's color times its intensity in native diffuse units (three.js
+  intensity over π); the mirror multiplies by π to hand the model r187's
+  radiance units. Supersedes the 768-of-819 standing facts above.

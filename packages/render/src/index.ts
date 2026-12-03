@@ -229,13 +229,28 @@ export {
   MAX_DIRECTIONAL_LIGHTS,
   MAX_LIGHT_SLOTS,
   MAX_PUNCTUAL_LIGHTS,
+  LightsNode,
+  ShaderAONode,
+  ShaderIrradianceNode,
+  ShaderLightingNode,
   collectSceneLights,
   collectUnshadowedSceneLights,
+  lights,
+  shaderLightingContext,
   unionViewLayerMask,
   createSceneLights,
   isDirectionalLightSource,
   isHemisphereLightSource,
   isPunctualLightSource,
+} from "./lights.js";
+export type {
+  ShaderDirectLightInput,
+  ShaderLightingContext,
+  ShaderLightingContextValues,
+  ShaderLightingModel,
+  ShaderLightTerm,
+  ShaderMaterialLighting,
+  ShaderReflectedLight,
 } from "./lights.js";
 export { MeshOutline } from "./mesh-outline.js";
 export type { ShadowCubeFace, ShadowFitCamera } from "./shadow-atlas.js";
@@ -729,6 +744,7 @@ export {
 } from "./shader-background.js";
 export {
   ShaderLightBindings,
+  type ShaderBoundLight,
   type ShaderLightProperty,
 } from "./shader-light.js";
 export {

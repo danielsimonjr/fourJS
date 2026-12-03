@@ -142,6 +142,7 @@ export function parseOutsideCreditsFromDocs() {
     "## Named comparisons through #1380a",
     "## Named comparisons through #1380c",
     "## Named comparisons through #1382b",
+    "## Named comparisons through #1380b lighting contexts",
   ];
   for (const heading of comparisonSections) {
     const start = entry.indexOf(heading);

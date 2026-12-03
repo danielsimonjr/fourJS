@@ -8,6 +8,28 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-03 — Lighting-node constructor parity (#1380b, part 1)
+
+- Added `@fourjs/render` `lights()` / `LightsNode`, `shaderLightingContext()`,
+  and the `ShaderLightingNode` / `ShaderAONode` / `ShaderIrradianceNode`
+  material-lighting mirror: an explicit light array evaluated the way r187's
+  `LightingContextNode` and `LightsNode.setup` evaluate one — per-light
+  `PointLightNode` radiance and `getDistanceAttenuation` falloff over
+  `ShaderLightBindings`-bound lights, a `LightingModel`-shaped direct and
+  indirect pair, and the `LightsNode.setup` backdrop blend with and without an
+  alpha. `ShaderLightBindings` gains the `color`, `range` and `decay` live
+  members.
+- The browser fixture renders the same explicit context through r187's named
+  `three/tsl` constructors and through the mirror on WebGL2 and WebGPU, holding
+  every sampled texel to an independent CPU oracle: light-array membership, the
+  AO and irradiance material lightings, the backdrop blend, the bare
+  `LightingNode` no-op, and a live intensity and range sweep across compiled
+  materials. Host package checks construct each r187 class through the named
+  import and assert its constructor contract against the mirror. After merging
+  `origin/main` at **768 of 819** (#1447), the documented `three/tsl` behavioral
+  lower bound is **777 of 819** (526 inventory + 251 outside). Part of #1380.
+  [Entry-point ledger](docs/R187-TSL-ENTRYPOINT.md#named-comparisons-through-1380b-lighting-contexts)
+
 ### 2026-12-02 — Host-only `js` TSL parity, closing #1395 (#1395b)
 
 - Added `@fourjs/materials` `shaderJs` / `ShaderJsNode`, the host-only member of
