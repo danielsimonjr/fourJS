@@ -1,5 +1,7 @@
-import type { PathCommand } from "opentype.js";
-import { parse } from "opentype.js/dist/opentype.mjs";
+import {
+  parse,
+  type OpenTypePathCommand as PathCommand,
+} from "opentype.js/dist/opentype.mjs";
 import { validateFontBytes } from "./shaping.js";
 import { TypefaceFont } from "./typeface.js";
 
@@ -74,7 +76,7 @@ export function parseOpenTypeTypeface(
     resolution: 1000,
     ascender: Math.round(font.ascender * scale),
     boundingBox: font.tables.head,
-    underlineThickness: font.tables.post.underlineThickness as unknown,
+    underlineThickness: font.tables.post.underlineThickness,
     glyphs,
   });
 }

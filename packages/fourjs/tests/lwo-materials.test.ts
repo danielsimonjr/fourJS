@@ -38,10 +38,10 @@ const readImage = (path: string) => {
 it("matches r187 material factors and connected images on the independent LightWave Demo records", async () => {
   const referenceImages = vi
     .spyOn(TextureLoader.prototype, "load")
-    .mockImplementation((path) => {
+    .mockImplementation((path: string) => {
       const t = new ReferenceTexture();
       t.name = path;
-      return t;
+      return t as ReturnType<TextureLoader["load"]>;
     });
   let refs;
   try {
