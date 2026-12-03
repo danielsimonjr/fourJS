@@ -44,8 +44,9 @@ per draw, so moving or retuning a light moves the shading without a rebuild.
 The model mirrors r187's hook shapes: `direct({ lightColor, lightDirection,
 reflectedLight })` runs once per light in array order, and
 `indirect?(context)` runs once afterwards and reads the context the material
-lightings have written. `ShaderLightingNode` is the base contribution that
-applies nothing, mirroring r187's `LightingNode`. A backdrop without an alpha
+lightings have written. Material lightings run in ascending node-id order, as
+r187's `LightsNode.setupLightsNode` does. `ShaderLightingNode` is the base
+contribution that applies nothing, mirroring r187's `LightingNode`. A backdrop without an alpha
 replaces the total diffuse; an alpha mixes it over the total diffuse, exactly
 as `LightsNode.setup` does.
 
@@ -53,8 +54,6 @@ The comparison fixture renders the same explicit context through r187's named
 constructors and through this mirror on WebGL2 and WebGPU and holds every
 sampled texel to an independent CPU evaluation of the same semantics.
 [Lighting-node comparison](../../tests/browser/fixtures/shader-lighting-nodes-page.mjs) · [Package checks](../../packages/render/tests/lighting-nodes.test.ts)
-
-## Clustered point and spot lighting
 
 Register the native surface node pipeline for the active backend. Create a `ClusteredLambertMaterial` from `@fourjs/render`, share it across diffuse receivers and call `material.updateFromScene(scene, camera)` before drawing that camera. `material.update(lights, camera)` accepts an explicit light list. The material owns its two data textures and releases them on disposal.
 

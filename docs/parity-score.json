@@ -4,8 +4,8 @@
   "threeRevision": "0.187.0",
   "totalPublicBindings": 819,
   "inventoryCredit": 526,
-  "outsideBehavioralCredit": 258,
-  "creditedLowerBound": 784,
+  "outsideBehavioralCredit": 261,
+  "creditedLowerBound": 787,
   "ledgerSources": [
     "docs/R187-PARITY-STATUS.md",
     "docs/R187-TSL-ENTRYPOINT.md"
@@ -56,7 +56,7 @@
       "source": "inventory"
     },
     "AnalyticLightNode": {
-      "evidence": "tests/browser/fixtures/shader-lighting-nodes-page.mjs",
+      "evidence": "packages/render/tests/lighting-nodes.test.ts",
       "source": "outside"
     },
     "and": {
@@ -80,7 +80,7 @@
       "source": "inventory"
     },
     "AONode": {
-      "evidence": "tests/browser/fixtures/shader-lighting-nodes-page.mjs",
+      "evidence": "packages/render/tests/lighting-nodes.test.ts",
       "source": "outside"
     },
     "array": {
@@ -130,6 +130,10 @@
     "atomicFunc": {
       "evidence": "docs/R187-TSL-COMPUTE.md",
       "source": "inventory"
+    },
+    "AtomicFunctionNode": {
+      "evidence": "tests/browser/fixtures/shader-compute-class-page.mjs",
+      "source": "outside"
     },
     "atomicLoad": {
       "evidence": "docs/R187-TSL-COMPUTE.md",
@@ -190,6 +194,10 @@
     "backgroundRotation": {
       "evidence": "docs/R187-TSL-ACCESSORS.md",
       "source": "inventory"
+    },
+    "BarrierNode": {
+      "evidence": "tests/browser/fixtures/shader-compute-class-page.mjs",
+      "source": "outside"
     },
     "BasicPointShadowFilter": {
       "evidence": "tests/browser/fixtures/shader-shadow-basic-page.mjs",
@@ -1096,7 +1104,7 @@
       "source": "inventory"
     },
     "IrradianceNode": {
-      "evidence": "tests/browser/fixtures/shader-lighting-nodes-page.mjs",
+      "evidence": "packages/render/tests/lighting-nodes.test.ts",
       "source": "outside"
     },
     "isArrayAsParameter": {
@@ -1156,7 +1164,7 @@
       "source": "inventory"
     },
     "lightingContext": {
-      "evidence": "tests/browser/fixtures/shader-lighting-nodes-page.mjs",
+      "evidence": "packages/render/tests/lighting-nodes.test.ts",
       "source": "outside"
     },
     "LightingContextNode": {
@@ -1164,7 +1172,7 @@
       "source": "outside"
     },
     "LightingNode": {
-      "evidence": "tests/browser/fixtures/shader-lighting-nodes-page.mjs",
+      "evidence": "packages/render/tests/lighting-nodes.test.ts",
       "source": "outside"
     },
     "lightPosition": {
@@ -1176,7 +1184,7 @@
       "source": "inventory"
     },
     "lights": {
-      "evidence": "tests/browser/fixtures/shader-lighting-nodes-page.mjs",
+      "evidence": "packages/render/tests/lighting-nodes.test.ts",
       "source": "outside"
     },
     "lightShadowMatrix": {
@@ -1184,7 +1192,7 @@
       "source": "inventory"
     },
     "LightsNode": {
-      "evidence": "tests/browser/fixtures/shader-lighting-nodes-page.mjs",
+      "evidence": "packages/render/tests/lighting-nodes.test.ts",
       "source": "outside"
     },
     "lightTargetDirection": {
@@ -2108,7 +2116,7 @@
       "source": "outside"
     },
     "PointLightNode": {
-      "evidence": "tests/browser/fixtures/shader-lighting-nodes-page.mjs",
+      "evidence": "packages/render/tests/lighting-nodes.test.ts",
       "source": "outside"
     },
     "PointShadowFilter": {
@@ -3134,6 +3142,10 @@
     "workgroupId": {
       "evidence": "docs/R187-TSL-COMPUTE.md",
       "source": "inventory"
+    },
+    "WorkgroupInfoNode": {
+      "evidence": "tests/browser/fixtures/shader-compute-class-page.mjs",
+      "source": "outside"
     },
     "workingLuminanceCoefficients": {
       "evidence": "docs/guides/shader-display-colors.md",

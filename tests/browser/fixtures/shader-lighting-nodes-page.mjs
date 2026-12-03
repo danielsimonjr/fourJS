@@ -333,7 +333,7 @@ window.lightingNodesProbe = async (gpu) => {
     // Challenger rows. Each targets one r187 behaviour the credited rows above
     // leave unobservable: a decay-0 falloff, a light past its cutoff, a
     // three-light array whose model terms do not commute, and the four
-    // backdrop forms the `LightsNode.setup` branch distinguishes.
+    // backdrop forms the setup branch distinguishes.
     { name: "lights-decay-zero", keys: ["C"] },
     {
       // Light D is past its range, so `1 - (d/range)^4` clamps to zero and its
@@ -437,7 +437,7 @@ window.lightingNodesProbe = async (gpu) => {
     }
 
     // The sweep row renders a light at its authored intensity and range moved —
-    // r187's `AnalyticLightNode` and `PointLightNode` read their uniforms from
+    // r187's analytic and point light nodes read their uniforms from
     // the light per frame and the mirror bindings read the same properties per
     // draw; the host checks pin both update contracts on one compiled graph.
     //

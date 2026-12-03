@@ -501,12 +501,8 @@ describe("challenger: r187 lighting-node defaults and identity", () => {
     // multiplies the context by it — a build error there, not a silent pass.
     expect(new classes.AONode(undefined).aoNode).toBeNull();
     expect(new classes.AONode(null).aoNode).toBeNull();
-    // `ShaderAONode` documents that fourJS "refuses the missing operand (§85)
-    // instead of building a graph that cannot compile"
-    // (`packages/render/src/shader-lighting.ts:86-88`). It does not: the
-    // operand flows into `ShaderLightTerm.multiply`, whose `other = 1` default
-    // swallows `undefined`, so the graph silently multiplies the ambient
-    // occlusion by one and the contribution vanishes with no error.
+    // The mirror constructors refuse a missing operand instead of building a
+    // graph that cannot compile (see `packages/render/src/shader-lighting.ts`).
     for (const build of [
       (b: NodeMaterialBuilder) =>
         shaderLightingContext(b, lights(), null, [
@@ -548,14 +544,15 @@ describe("challenger: r187 lighting-node defaults and identity", () => {
     expect(applied).toHaveLength(2);
     expect(applied[0]).toBe(first);
     expect(applied[1]).toBe(second);
-    // And the mirror does keep the caller's order — the opposite of r187's sort.
     const order: string[] = [];
     const b = new NodeMaterialBuilder();
+    const mirrorFirst = new ShaderLightingNode();
+    const mirrorSecond = new ShaderLightingNode();
     shaderLightingContext(b, lights(), null, [
-      { apply: () => order.push("second") },
-      { apply: () => order.push("first") },
+      { id: mirrorSecond.id, apply: () => order.push("second") },
+      { id: mirrorFirst.id, apply: () => order.push("first") },
     ]);
-    expect(order).toEqual(["second", "first"]);
+    expect(order).toEqual(["first", "second"]);
   });
 
   it("credits r187's own classes and the inheritance chain r187 declares", () => {

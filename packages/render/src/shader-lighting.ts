@@ -67,8 +67,12 @@ export interface ShaderLightingModel {
  * contribution applied to a lighting context before the model runs.
  */
 export interface ShaderMaterialLighting {
+  /** Monotonic id; matches r187's `Node.id` ordering in `LightsNode.setupLightsNode`. */
+  readonly id?: number;
   apply(context: ShaderLightingContextValues): void;
 }
+
+let nextShaderLightingNodeId = 0;
 
 /**
  * Mirror of r187's `LightingNode`: a material lighting contribution applied to
@@ -78,6 +82,8 @@ export interface ShaderMaterialLighting {
  * the concrete contributions below override `apply`.
  */
 export class ShaderLightingNode implements ShaderMaterialLighting {
+  readonly id = nextShaderLightingNodeId++;
+
   apply(_context: ShaderLightingContextValues): void {}
 }
 
@@ -93,6 +99,11 @@ export class ShaderAONode extends ShaderLightingNode {
   /** Constructs the ambient-occlusion contribution from one operand. */
   constructor(aoNode: ShaderOperand) {
     super();
+    if (aoNode == null) {
+      throw new RangeError(
+        "An ambient-occlusion contribution requires an operand.",
+      );
+    }
     this.#aoNode = aoNode;
   }
 
@@ -105,9 +116,12 @@ export class ShaderAONode extends ShaderLightingNode {
 export class ShaderIrradianceNode extends ShaderLightingNode {
   readonly #node: ShaderOperand;
 
-  /** Constructs the irradiance contribution from one node, as r187's constructor requires. */
+  /** Constructs the irradiance contribution from one operand, as r187's constructor requires. */
   constructor(node: ShaderOperand) {
     super();
+    if (node == null) {
+      throw new RangeError("An irradiance contribution requires an operand.");
+    }
     this.#node = node;
   }
 
@@ -183,7 +197,7 @@ export interface ShaderLightingContext {
  * @param builder - A surface-domain graph builder.
  * @param lightsNode - The explicit light list to evaluate.
  * @param model - The lighting model, or `null` for a context no model runs in.
- * @param materialLightings - AO and irradiance contributions, in array order.
+ * @param materialLightings - AO and irradiance contributions, sorted by node id.
  * @param backdropNode - A vec3 backdrop replacing or blending over the total diffuse.
  * @param backdropAlphaNode - A float mixing the backdrop over the total diffuse.
  * @throws RangeError when the backdrop operands have the wrong types, or when
@@ -210,7 +224,10 @@ export function shaderLightingContext(
     ambientOcclusion: createLightTerm(one),
     reflectedLight,
   };
-  for (const lighting of materialLightings) lighting.apply(context);
+  const sortedMaterialLightings = [...materialLightings].sort(
+    (a, b) => (a.id ?? 0) - (b.id ?? 0),
+  );
+  for (const lighting of sortedMaterialLightings) lighting.apply(context);
 
   const bindings: ShaderLightBindings[] = [];
   if (lightsNode.hasLights) {
@@ -223,7 +240,8 @@ export function shaderLightingContext(
       bindings.push(binding);
       const delta = binding.read("position").subtract(position);
       const distance = delta.length();
-      // r187 normalizes with `length || 1`, so a degenerate light vector
+      // r187's `directPointLight` calls `lightVector.normalize()`; when the
+      // vector is zero-length, the shader direction is undefined, so the mirror
       // divides by one instead of producing NaN.
       const lightDirection = delta.divide(
         distance.compare("==", 0).choose(builder.constant(1), distance),
