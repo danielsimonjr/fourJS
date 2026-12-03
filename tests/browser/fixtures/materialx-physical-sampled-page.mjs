@@ -4,45 +4,28 @@
  *
  * The unlit sampled swatch in `materialx-sampled-swatch.ts` already compares
  * image-driven MaterialX arithmetic drawn as a flat colour. This page is the lit
- * sibling: the **same** graphs feed a physical surface's roughness and
- * metalness, so the sampled texels only become visible through r187's
- * direct-light model. A graph that read the wrong channel, the wrong texel, or
- * the texture's average would move the specular lobe and the diffuse/specular
- * split — not merely a colour.
+ * sibling: the **same** graphs feed a physical surface's roughness and metalness,
+ * so the sampled texels only become visible through r187's direct-light model. A
+ * graph that read the wrong channel, the wrong texel or the texture's average
+ * would move the specular lobe and the diffuse/specular split, not merely a
+ * colour.
  *
- * Three physical families are exercised — `gltf_pbr`, `standard_surface` and
- * `open_pbr_surface` — because fourJS maps their roughness and metalness from
- * different input names (`roughness`/`metallic`, `specular_roughness`/
- * `metalness`, `specular_roughness`/`base_metalness`). r187's own loader builds
- * each into a `MeshPhysicalNodeMaterial`, and its `roughnessNode` /
- * `metalnessNode` are what the reference draws.
+ * `gltf_pbr`, `standard_surface` and `open_pbr_surface` are all exercised because
+ * fourJS maps their roughness and metalness from different input names
+ * (`roughness`/`metallic`, `specular_roughness`/`metalness`,
+ * `specular_roughness`/`base_metalness`); r187's own loader builds each into a
+ * `MeshPhysicalNodeMaterial` whose `roughnessNode`/`metalnessNode` the reference
+ * draws.
  *
- * Three documents share one pair of graphs:
+ * Every family and document contributes two rows: `factors` (the sampled
+ * roughness and metalness themselves, through `ShaderMaterialProperties.read` and
+ * r187's factor nodes — what proves the lit row is graph-driven rather than
+ * scalar) and `lit` (the shaded surface, the number the issue compares).
  *
- * - `base` — roughness ×0.5 and metalness ×0.75.
- * - `factorSwap` — the two scales exchanged, so both products must exchange.
- * - `dielectric` — metalness ×0, so every texel samples zero metalness and the
- *   surface must stay a dielectric.
- *
- * The images carry a different value in each of their two columns, and both
- * columns are compared, so a row that sampled the texture average (or the wrong
- * texel) cannot match the per-texel CPU value in
- * `materialx-physical-sampled-expected.mjs`.
- *
- * Every family and document contributes **two** rows:
- *
- * - `factors` — the sampled roughness and metalness themselves, read through
- *   `ShaderMaterialProperties.read` on the native side and through r187's
- *   `roughnessNode` / `metalnessNode` on the reference side. This is what proves
- *   the lit row below is driven by the graphs rather than by the material's
- *   scalar factors.
- * - `lit` — the shaded surface, which is the number the issue asks to compare.
- *
- * Readback conventions: fourJS reads its `rgba16float` target back as float32
- * (`RenderTarget` + `readPixels`); r187 reads a `THREE.HalfFloatType` target as
- * raw binary16 words, which `DataUtils.fromHalfFloat` decodes. The target is one
- * row tall, so the two backends' differing row order cannot matter, and both
- * sides sample the images with `nearest` at texel centres.
+ * Readback conventions: fourJS reads its `rgba16float` target back as float32;
+ * r187 reads a `THREE.HalfFloatType` target as raw binary16 words, decoded with
+ * `DataUtils.fromHalfFloat`. The target is one row tall, so the two backends'
+ * differing row order cannot matter.
  */
 
 import { createMaterialXLoader } from "@fourjs/assets";

@@ -5,20 +5,18 @@
  * Nothing here imports fourJS or three. The fixture feeds the same authored
  * textures to fourJS's `instantiateMaterialXSurface` and to r187's own
  * `MaterialXLoader`, then checks the sampled factors and the lit pixels against
- * these numbers and against each other.
+ * these numbers and each other.
  *
- * ## The two halves of the comparison
- *
- * **Sampled factors.** Each document authors a `multiply(channel, scale)` for
- * roughness and one for metalness, so the factor a texel produces is
+ * **Sampled factors.** Each document authors `multiply(channel, scale)` for
+ * roughness and again for metalness, so a texel produces
  *
  * ```text
  * roughness = roughnessImage[texel].g * roughnessScale
  * metalness = metalnessImage[texel].b * metalnessScale
  * ```
  *
- * **Lit colour.** The physical surface is then shaded by r187's direct-light
- * model for one punctual light, written out per channel:
+ * **Lit colour.** The surface is then shaded by r187's direct-light model for one
+ * punctual light, per channel:
  *
  * ```text
  * alpha    = max(roughness, 0.045)²                        // punctual floor
@@ -34,17 +32,16 @@
  * `specularColor` is the dielectric reflectance r187's
  * `MeshPhysicalNodeMaterial.setupSpecular` derives from its default IOR of 1.5,
  * `((1.5 − 1)/(1.5 + 1))² = 0.04`; `specularColorBlended` is
- * `mix(specularColor, albedo, metalness)` and `specularF90` is
- * `mix(1, 1, metalness)`, i.e. one. The diffuse term uses the *unblended*
- * `specularColor` Fresnel, exactly as `PhysicalLightingModel.direct` does.
- * `irradiance` is π on every channel: fourJS's directional light intensity 1 is
- * r187's intensity π (see `LIGHT`).
+ * `mix(specularColor, albedo, metalness)` and `specularF90` is one. The diffuse
+ * term uses the *unblended* `specularColor` Fresnel, as
+ * `PhysicalLightingModel.direct` does. `irradiance` is π on every channel:
+ * fourJS's directional intensity 1 is r187's π (see `LIGHT`).
  *
- * The DFG table is a **parameter**, supplied by the page from
+ * The DFG table is a **parameter**, supplied by the caller from
  * `GGX_DFG_LUT_HALVES` the way `shader-bsdf-ggx-expected.mjs` takes it, so this
  * file stays free of renderer imports. `packages/render/tests/ggx-energy.test.mjs`
- * proves that table is word-for-word r187's `DFGLUTData`, which is what makes
- * the energy term here a CPU computation rather than a readback.
+ * proves that table is word-for-word r187's `DFGLUTData`, which is what makes the
+ * energy term here a CPU computation rather than a readback.
  */
 
 /** Columns in the comparison target: one per source texel. */
@@ -56,11 +53,7 @@ const MIN_ROUGHNESS = 0.045;
 /** The DFG table is 16 × 16 texels. */
 const DFG_SIZE = 16;
 
-/**
- * The light the fixture places. fourJS's `DirectionalLight` intensity is the
- * irradiance divided by π, so intensity 1 is r187's intensity π; both sides end
- * up with this irradiance on the quad.
- */
+/** fourJS's `DirectionalLight` intensity is irradiance/π, so intensity 1 is r187's π. */
 export const LIGHT = [Math.PI, Math.PI, Math.PI];
 
 /** The quad's view-space frame: camera on +z looking down −z at an unrotated quad. */
@@ -75,25 +68,17 @@ export const LIGHT_DIRECTION = [
   Math.cos(LIGHT_ANGLE),
 ];
 
-/**
- * The dielectric reflectance r187 derives from the MaterialX loader's default
- * IOR of 1.5. It is also fourJS's `DIELECTRIC_F0` for the same IOR.
- */
+/** r187's dielectric reflectance at the loader's default IOR of 1.5; also fourJS's `DIELECTRIC_F0`. */
 export const SPECULAR_COLOR = [0.04, 0.04, 0.04];
 
 /** The documents' authored `base_color`, which is the albedo on both sides. */
 export const BASE_COLOR = [0.8, 0.7, 0.6];
 
 /**
- * The two 2 × 1 RGBA images both documents sample.
- *
- * Only two lanes are read: `ROUGH_IMAGE`'s **green** lane feeds roughness and
- * `METAL_IMAGE`'s **blue** lane feeds metalness. Each lane holds a different
- * value in each column (and never the same value as the other lane), so a graph
- * that read the wrong channel, the wrong texel, or the texture's average cannot
- * reproduce the per-texel numbers below. The green lane's two texels are
- * 128/255 ≈ 0.502 and 51/255 = 0.2; the blue lane's are 255/255 = 1 and
- * 51/255 = 0.2.
+ * The two 2 × 1 RGBA images both documents sample. Only `ROUGH_IMAGE`'s green
+ * lane (128/255 and 51/255) and `METAL_IMAGE`'s blue lane (255/255 and 51/255)
+ * are read, and each column differs, so a graph reading the wrong channel, the
+ * wrong texel or the texture's average cannot reproduce the numbers below.
  */
 export const ROUGH_IMAGE = [10, 128, 20, 255, 30, 51, 40, 255];
 export const METAL_IMAGE = [50, 60, 255, 255, 70, 80, 51, 255];
@@ -109,15 +94,10 @@ export function metalnessTexel(texel) {
 }
 
 /**
- * The three documents. Each is one pair of scales written into the same two
- * graphs:
- *
- * - `base` — the plan's numbers: roughness ×0.5, metalness ×0.75, so texel 1
- *   (green 255) gives exactly 0.1 and texel 0 (blue 255) gives exactly 0.75.
- * - `factorSwap` — the same two scales exchanged, with the graphs untouched.
- *   Every sampled product must exchange by exactly 0.75/0.5 = 1.5.
- * - `dielectric` — metalness ×0, so the sampled metalness is exactly zero at
- *   both texels and the surface must shade as a dielectric.
+ * The three documents, each a pair of scales written into the same two graphs:
+ * `base` (roughness ×0.5, metalness ×0.75), `factorSwap` (those scales
+ * exchanged, so every product must exchange by its ratio) and `dielectric`
+ * (metalness ×0, which must shade as a dielectric).
  */
 export const DOCUMENTS = {
   base: { roughnessScale: 0.5, metalnessScale: 0.75 },
@@ -173,11 +153,9 @@ function visibilityGGX(alpha, dotNL, dotNV) {
 
 /**
  * The `(scale, bias)` pair r187's `DFGLUT` returns at `(roughness, dotNV)`,
- * bilinearly filtered the way the hardware sampler filters it: the lookup
- * coordinate is `uv · 16 − 0.5` clamped into the table, and the four
- * neighbouring texels are blended by its fraction. fourJS's packed energy table
- * uses the same grid, so this is the shared convention rather than a
- * fourJS-specific choice.
+ * bilinearly filtered as the hardware sampler does: the coordinate is
+ * `uv · 16 − 0.5` clamped into the table and the four neighbours blend by its
+ * fraction. fourJS's packed energy table uses the same grid.
  */
 export function expectedDfg(halves, roughness, dotNV) {
   const u = clamp01(roughness) * DFG_SIZE - 0.5;
@@ -203,25 +181,16 @@ export function expectedDfg(halves, roughness, dotNV) {
   );
 }
 
-/**
- * The lit RGBA a document produces at `texel`, written out from the formula in
- * this file's header. `halves` is the 512-word DFG table, which the page
- * supplies so that nothing here imports a renderer.
- */
+/** The lit RGBA a document produces at `texel`. `halves` is the 512-word DFG table. */
 export function expectedLit(document, texel, halves) {
   const [roughness, metalness] = expectedSample(document, texel);
   return litColor(roughness, metalness, halves);
 }
 
 /**
- * The lit RGBA of a surface at a given metalness, independent of which document
- * produced the factors.
- *
- * `expectedLit(document, texel, halves)` is this function at the document's own
- * sampled factors. The check file calls it directly for the zero-metalness
- * challenge row, so that "metalness zero stays dielectric" is compared against a
- * **second** derivation of the closed form (`metalness = 0` substituted by hand)
- * rather than against the same evaluation twice.
+ * The lit RGBA at zero metalness. `expectedLit` is this at a document's own
+ * sampled factors, so the zero-metalness challenge row is checked against a
+ * separate derivation rather than the same evaluation twice.
  */
 export function expectedDielectricLit(roughness, halves) {
   return litColor(roughness, 0, halves);

@@ -24,7 +24,13 @@ import { GGX_DFG_LUT_HALVES } from "@fourjs/render";
  * 3. **CPU agreement.** Each channel is within four binary16 units of the CPU
  *    value, a unit derived from that channel's own magnitude so a dark fragment
  *    cannot hide a swapped argument.
- * 4. **Engine agreement.** fourJS and r187 land on the same binary16 texel.
+ * 4. **Engine agreement.** fourJS and r187 are within two binary16 units of each
+ *    other. They are independent implementations of one formula and are measured
+ *    to drift by at most two units, so they are not required to be bit-equal.
+ *
+ * Two cross-row checks then pin the challenge cases the plan names: the exchanged
+ * document must exchange both sampled products by exactly the ratio of its
+ * scales, and the zero-metalness document must shade as a dielectric.
  */
 export function registerMaterialxPhysicalSampledTest(): void {
   test("physical MaterialX sampled roughness and metalness match r187 and an independent lit calculation", async ({
