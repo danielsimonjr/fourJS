@@ -200,3 +200,101 @@ it("rejects a workgroup buffer the language would refuse", () => {
       .toAtomic(),
   ).toThrow(/no atomic<f32>/);
 });
+
+// ---------------------------------------------------------------------------
+// Challenger additions (#1397a): adversarial rows against the emitters. The
+// WGSL facts these assert were verified against the same SwiftShader/Dawn
+// stack the `webgpu` project runs in CI, via device.createShaderModule
+// compilation errors.
+// ---------------------------------------------------------------------------
+
+it("refuses an argument order that swaps the method and the pointer", () => {
+  const cells = storage(
+    new StorageBufferAttribute(new Uint32Array(3), 1),
+    "uint",
+    3,
+  ).toAtomic();
+  const elementNode = cells.element(uint(1));
+  // r187 does not validate the constructor: swapped, the node carries a node
+  // object as its `method` and a plain string as its pointer. fourJS refuses
+  // the swap at the boundary instead of emitting a module that cannot compile.
+  const swapped = new AtomicFunctionNode(
+    elementNode as unknown as string,
+    "atomicAdd" as unknown as typeof elementNode,
+    uint(5),
+  );
+  expect(swapped.method).toBe(elementNode);
+  expect(
+    () =>
+      new ShaderAtomicFunctionNode(
+        new ShaderComputeElement("words", 1, "u32") as unknown as string,
+        "atomicAdd" as unknown as ShaderComputeElement,
+        5,
+      ),
+  ).toThrow(/Unknown atomic method/);
+});
+
+it("refuses the workgroupArray argument order (type, count) without the scope", () => {
+  // `workgroupArray(type, count)` is r187's *function*; the class constructor
+  // takes (scope, bufferType, bufferCount). Calling the class with the
+  // function's argument order must not quietly name the buffer "uint" —
+  // r187 stores whatever it is handed verbatim.
+  expect(new WorkgroupInfoNode("uint", 4).scope).toBe("uint");
+  expect(
+    () => new ShaderWorkgroupInfoNode("uint", 4 as unknown as string),
+  ).toThrow(/scope 'Workgroup'/);
+});
+
+it("refuses WGSL reserved words beyond shared", () => {
+  // Dawn's WGSL parser rejects each of these as a reserved keyword
+  // ("'class' is a reserved keyword", verified on the SwiftShader stack CI
+  // runs), so an emitter that accepts them hands out a module that cannot
+  // compile — the exact outcome the module contract promises never to emit.
+  for (const word of [
+    "class",
+    "namespace",
+    "type",
+    "typedef",
+    "union",
+    "NULL",
+    "Self",
+    "static",
+    "virtual",
+  ]) {
+    expect(
+      () => new ShaderWorkgroupInfoNode("Workgroup", "uint", 1).setName(word),
+      word,
+    ).toThrow(/WGSL identifier/);
+    expect(() => new ShaderComputeElement(word, 0, "u32"), word).toThrow(
+      /WGSL identifier/,
+    );
+  }
+});
+
+it("refuses integer literals outside the element type's range", () => {
+  // WGSL refuses 4294967296u and i32 literals past ±2**31 ("value cannot be
+  // represented as 'u32'/'i32'", verified on the CI stack); the literal
+  // formatter must not hand a kernel a snippet the language refuses.
+  expect(() => shaderComputeLiteral(4294967296, "u32")).toThrow(RangeError);
+  expect(() => shaderComputeLiteral(2147483648, "i32")).toThrow(RangeError);
+  expect(() => shaderComputeLiteral(-2147483649, "i32")).toThrow(RangeError);
+  expect(shaderComputeLiteral(4294967295, "u32")).toBe("4294967295u");
+  expect(shaderComputeLiteral(-2147483648, "i32")).toBe("-2147483648");
+});
+
+it("refuses atomic calls on f32 pointers — WGSL atomics are i32/u32 only", () => {
+  // WGSL: "no matching call to 'atomicAdd(...)'" — 'T' is 'i32' or 'u32',
+  // verified on the CI stack. The workgroup emitter already refuses
+  // atomic<f32> in toAtomic(); the atomic emitter must refuse it too, or it
+  // hands out a snippet that cannot compile.
+  const weights = new ShaderComputeElement("weights", 3, "f32");
+  expect(() => new ShaderAtomicFunctionNode("atomicAdd", weights, 0.5)).toThrow(
+    /atomic/,
+  );
+  expect(() => new ShaderAtomicFunctionNode("atomicStore", weights, 2)).toThrow(
+    /atomic/,
+  );
+  expect(() => new ShaderAtomicFunctionNode("atomicLoad", weights)).toThrow(
+    /atomic/,
+  );
+});
