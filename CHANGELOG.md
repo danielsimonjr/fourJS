@@ -8,6 +8,13 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-03 — Wave 3b plan review (#1448)
+
+- Corrected builder packets #1397a/b, #1398a/c/d and #1428 against `three@0.187.0`:
+  blending constants live on `three`, `ChainMap` keys are objects, `ComputeNode`
+  workgroup size is unpadded, barrier-omission is not a defined CPU row, and
+  `ToonOutlinePassNode` is already in the 768 ledger. #1380b was left unchanged.
+
 ### 2026-12-02 — Host-only `js` TSL parity, closing #1395 (#1395b)
 
 - Added `@fourjs/materials` `shaderJs` / `ShaderJsNode`, the host-only member of
