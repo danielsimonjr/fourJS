@@ -9,16 +9,7 @@ import {
   Scene,
 } from "@fourjs/scene";
 import * as T from "three/webgpu";
-import {
-  pointShadow as r187PointShadow,
-  shadow as r187Shadow,
-} from "three/tsl";
-import {
-  PointShadowNode as R187PointShadowNode,
-  ShadowBaseNode as R187ShadowBaseNode,
-  ShadowNode as R187ShadowNode,
-  shadowPositionWorld as r187ShadowPositionWorld,
-} from "three/tsl";
+import * as TSL from "three/tsl";
 import { describe, expect, it } from "vitest";
 import {
   Mesh,
@@ -29,6 +20,42 @@ import {
   setShaderDrawHooks,
   shaderShadowNode,
 } from "../src/index.js";
+
+/**
+ * The r187 `three/tsl` runtime namespace. The pinned typings publish the shadow
+ * factories but omit the class bindings, so the constructor contracts reach
+ * them through this structural view of the same runtime exports.
+ */
+interface TslShadowClasses {
+  readonly shadow: (
+    light: unknown,
+    shadow?: unknown,
+  ) => {
+    light: unknown;
+    shadow: unknown;
+  };
+  readonly pointShadow: (
+    light: unknown,
+    shadow?: unknown,
+  ) => {
+    light: unknown;
+    shadow: unknown;
+  };
+  readonly shadowPositionWorld: { name?: unknown };
+}
+
+const classes = TSL as unknown as TslShadowClasses;
+
+/** The constructor names along an instance's prototype chain. */
+function classChain(value: object): string[] {
+  const names: string[] = [];
+  let current: object | null = Object.getPrototypeOf(value);
+  while (current !== null) {
+    names.push(current.constructor.name);
+    current = Object.getPrototypeOf(current);
+  }
+  return names;
+}
 
 /** Builds a bound shadow-visibility graph for one light and returns its parts. */
 function boundShadowGraph(
@@ -56,31 +83,42 @@ function graphKinds(builder: NodeMaterialBuilder): Set<string> {
 describe("r187 shadow-node constructor contracts", () => {
   it("shadow(light, shadow) is light first and defaults the shadow to the light's own record", () => {
     const light = new T.DirectionalLight();
-    const custom = new T.LightShadow(new T.OrthographicCamera());
-    const explicit = r187Shadow(light, custom);
+    // Any record stands in for the second argument: this contract is the
+    // constructor's storage, exercised before any shadow map is built.
+    const custom = { isLightShadow: true };
+    const explicit = classes.shadow(light, custom);
     expect(explicit.light).toBe(light);
     expect(explicit.shadow).toBe(custom);
-    expect(explicit.isShadowNode).toBe(true);
-    expect(explicit).toBeInstanceOf(R187ShadowNode);
-    expect(explicit).toBeInstanceOf(R187ShadowBaseNode);
-    const implicit = r187Shadow(light);
+    expect("isShadowNode" in explicit).toBe(true);
+    expect(classChain(explicit).slice(0, 3)).toEqual([
+      "ShadowNode",
+      "ShadowBaseNode",
+      "Node",
+    ]);
+    const implicit = classes.shadow(light);
     expect(implicit.light).toBe(light);
     expect(implicit.shadow).toBe(light.shadow);
-    expect(implicit).toBeInstanceOf(R187ShadowBaseNode);
+    expect(classChain(implicit).slice(0, 3)).toEqual(
+      classChain(explicit).slice(0, 3),
+    );
+    expect("isShadowBaseNode" in implicit).toBe(true);
     // The shadow lookup's vertex position is the exported `shadowPositionWorld`
     // property node, assigned by `ShadowBaseNode.setupShadowPosition`.
-    expect(r187ShadowPositionWorld.name).toBe("shadowPositionWorld");
+    expect(classes.shadowPositionWorld.name).toBe("shadowPositionWorld");
   });
 
   it("pointShadow(light, shadow) is light first and stores the point shadow record", () => {
     const light = new T.PointLight();
-    const explicit = r187PointShadow(light, light.shadow);
+    const explicit = classes.pointShadow(light, light.shadow);
     expect(explicit.light).toBe(light);
     expect(explicit.shadow).toBe(light.shadow);
-    expect(explicit.isShadowNode).toBe(true);
-    expect(explicit).toBeInstanceOf(R187PointShadowNode);
-    expect(explicit).toBeInstanceOf(R187ShadowNode);
-    expect(explicit).toBeInstanceOf(R187ShadowBaseNode);
+    expect("isShadowNode" in explicit).toBe(true);
+    expect(classChain(explicit).slice(0, 4)).toEqual([
+      "PointShadowNode",
+      "ShadowNode",
+      "ShadowBaseNode",
+      "Node",
+    ]);
   });
 });
 
