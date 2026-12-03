@@ -53,13 +53,22 @@ import {
  * clear colour" is an assertion about a drawn frame rather than about an empty
  * framebuffer.
  *
- * ## Every uniform value is dyadic
+ * ## Uniform values: dyadic, plus one non-dyadic probe
  *
- * `h`/`v` are 1/8 and 1/4 (whole- and two-texel taps on this source), `r` is
- * 0.25 and 0.75, and `uImageIncrement` is ±1/8 on one axis. Every tap
+ * `h`/`v` are mostly 1/8 and 1/4 (whole- and two-texel taps on the 8-wide
+ * axis, and 1/2 and 1 texel on the 4-tall one), `r` is 0.25, 0.375, 0.5 and
+ * 0.75, and `uImageIncrement` is ±1/8 or 1/16 on one axis. Every tap
  * coordinate `uv ± k * h` is therefore exactly representable in float32, so
  * neither engine drifts off a known sample position and the CPU oracle in
  * `addon-blur-expected.mjs` stays exact.
+ *
+ * On the horizontal axis, 1/8 and 1/4 are whole texel steps, so those taps land
+ * on exact centres where a bilinear and a nearest sampler agree: they cannot
+ * see a filtering defect. `vblur-v-eighth` can, because 1/8 of the four-row
+ * image is half a texel. The `0.2` rows are the deliberate filter-sensitive
+ * pair on *both* axes — 0.2 of a texel falls between centres everywhere, and
+ * the oracle samples bilinearly, so a nearest filter moves those rows by tens
+ * of half-float units, far outside the row tolerance.
  *
  * ## Axis-only rows
  *
@@ -284,6 +293,32 @@ async function probe(gpu) {
     "vertical",
     1 / 4,
   );
+  // The one non-dyadic step in this fixture: 0.2 lands every tap between two
+  // texel centres, so the row depends on the sampler *interpolating* rather
+  // than snapping to the nearest texel. On the horizontal axis the dyadic steps
+  // (1/8, 1/4 of an 8-wide source) are whole texels, where a nearest filter
+  // would return the same pixels and a filtering defect would be invisible;
+  // 0.2 of a texel is not, so a nearest filter moves these pixels by tens of
+  // half-float units, far outside the row tolerance. (Vertically only `v` = 1/8
+  // is sub-texel, so this row is what gives the horizontal axis the same
+  // coverage and the vertical axis a value whose half-texel offset differs from
+  // the existing one.)
+  await blurRow(
+    "hblur-h-nondyadic",
+    "HorizontalBlurShader",
+    "h",
+    [1 / 8, 0.2],
+    "horizontal",
+    0.2,
+  );
+  await blurRow(
+    "vblur-v-nondyadic",
+    "VerticalBlurShader",
+    "v",
+    [1 / 8, 0.2],
+    "vertical",
+    0.2,
+  );
   // The column-flat image is constant along y, so a vertical-only blur returns
   // it unchanged at both step values; horizontal leakage would mix columns.
   await blurRow(
@@ -402,6 +437,31 @@ async function probe(gpu) {
     1 / 4,
     0.5,
   );
+  // The focus band at a row's exact centre: `r` is set to the `uv.y` of the
+  // sampled row, so `abs(r - uv.y)` is exactly 0 there and the nine taps
+  // collapse onto the centre texel — the row must reproduce its source exactly
+  // on both engines, while the other sampled rows stay blurred. This is the
+  // only row where the *minimum* of the falloff is asserted; every other tilt
+  // row only says the falloff changes something, which a falloff with the wrong
+  // offset or a floor (a spacing clamped away from zero) would still satisfy.
+  await tiltRow(
+    "tilth-focus-exact",
+    "HorizontalTiltShiftShader",
+    "r",
+    [0.375, 0.5],
+    "horizontal",
+    1 / 8,
+    0.375,
+  );
+  await tiltRow(
+    "tiltv-focus-exact",
+    "VerticalTiltShiftShader",
+    "r",
+    [0.375, 0.5],
+    "vertical",
+    1 / 8,
+    0.375,
+  );
 
   // --- ConvolutionShader: tDiffuse, cKernel, uImageIncrement ------------
   /** One convolution row over the 25-tap r187 kernel array and UV increment. */
@@ -461,6 +521,23 @@ async function probe(gpu) {
     ],
     KERNEL_RAMP,
     [0, 1 / 8],
+  );
+  // A delta kernel at half-texel steps: the single non-zero tap must land on a
+  // *different* source column at each sampled texel. At 1/8 the six-tap shift
+  // pushes every one of the four sampled texels past column 0, so that row's
+  // "is the shifted texel" assertion was satisfied by the clamp and could not
+  // tell a wrong shift from a clamped one. At 1/16 the four samples land on
+  // columns 0, 0, 3 and 2, so the assertion pins an interior texel — the only
+  // place a sign or half-width error in the centring is observable.
+  await convRow(
+    "conv-delta-halfstep",
+    "uImageIncrement",
+    [
+      [1 / 8, 0],
+      [1 / 16, 0],
+    ],
+    KERNEL_DELTA,
+    [1 / 16, 0],
   );
 
   source.dispose();

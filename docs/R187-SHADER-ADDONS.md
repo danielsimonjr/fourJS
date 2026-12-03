@@ -26,16 +26,25 @@ they are exact.
 `HorizontalTiltShiftShader`, `VerticalTiltShiftShader` and `ConvolutionShader`.
 Its oracle lives in `tests/browser/fixtures/addon-blur-expected.mjs` (also
 renderer-free) and shares the film family's source image, texel addresses and
-clear colour. Every uniform value a row sets is dyadic — `h`/`v` of 1/8 and
-1/4, `r` of 0.25 and 0.75, `uImageIncrement` of ±1/8 — so every tap coordinate
-is exact in float32 and the oracle predicts each pixel from the shader's own
-arithmetic with no free sample. Two structural rows draw the horizontal shader
-over a row-flat image (constant along x) and the vertical shader over a
-column-flat image (constant along y): each must return its input unchanged at
-both step values, which is what rules out leakage onto the other axis. The
-convolution rows prove both the 25-tap kernel contents (a descending ramp
-against a single-tap delta whose output is exactly one shifted texel) and the
-`uImageIncrement` direction (right, left and up over the asymmetric ramp).
+clear colour. Uniform values are dyadic except one deliberate probe — `h`/`v`
+of 1/8 and 1/4, `r` of 0.25, 0.375, 0.5 and 0.75, `uImageIncrement` of ±1/8 or
+1/16, and `h`/`v` of **0.2** — so every tap coordinate is exact in float32 and
+the oracle predicts each pixel from the shader's own arithmetic with no free
+sample. The 0.2 rows are the filter-sensitive pair: on an 8x4 source a tap of
+1/8 or 1/4 of the width is a whole texel, where linear and nearest sampling
+agree, while 0.2 of a texel lands between centres, so a sampler that snapped
+instead of interpolating would move those rows by tens of half-float units. Two
+structural rows draw the horizontal shader over a row-flat image (constant
+along x) and the vertical shader over a column-flat image (constant along y):
+each must return its input unchanged at both step values, which is what rules
+out leakage onto the other axis. The tilt-shift rows include an exact-focus
+pair — `r` set to a sampled row's own `uv.y`, so the falloff is exactly zero and
+the row must reproduce its source — which is the only place the effect's
+minimum is observable. The convolution rows prove both the 25-tap kernel
+contents (a descending ramp against a single-tap delta whose output is exactly
+one shifted texel, at 1/8 and at a 1/16 step whose landing texel is interior)
+and the `uImageIncrement` direction (right, left and up over the asymmetric
+ramp).
 
 Families still waiting are tracked per issue. #1409a and #1409b are the film
 and blur families above; the other 43 modules still point at the shared fixture

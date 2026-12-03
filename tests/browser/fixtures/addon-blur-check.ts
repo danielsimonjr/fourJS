@@ -9,6 +9,7 @@ import {
   KERNEL_DELTA,
   KERNEL_RAMP,
   rowFlatTexel,
+  sampleImageNearestAt,
   sourceTexel,
   tiltShiftExpected,
   texelUv,
@@ -99,13 +100,13 @@ export function registerAddonBlurTest(): void {
     }
 
     // CHALLENGER: pin each module's row count, so a dropped row cannot
-    // silently shrink one module's comparison while the 20 total still holds.
+    // silently shrink one module's comparison while the 25 total still holds.
     const moduleCounts: Record<string, number> = {
-      HorizontalBlurShader: 4,
-      VerticalBlurShader: 4,
-      HorizontalTiltShiftShader: 4,
-      VerticalTiltShiftShader: 4,
-      ConvolutionShader: 4,
+      HorizontalBlurShader: 5,
+      VerticalBlurShader: 5,
+      HorizontalTiltShiftShader: 5,
+      VerticalTiltShiftShader: 5,
+      ConvolutionShader: 5,
     };
     for (const [module, count] of Object.entries(moduleCounts))
       expect(
@@ -158,6 +159,8 @@ export function registerAddonBlurTest(): void {
       ["hblur-h-quarter", "horizontal", 1 / 4],
       ["vblur-v-eighth", "vertical", 1 / 8],
       ["vblur-v-quarter", "vertical", 1 / 4],
+      ["hblur-h-nondyadic", "horizontal", 0.2],
+      ["vblur-v-nondyadic", "vertical", 0.2],
     ] as const)
       for (const texel of get(id).texels) {
         const expected = blurExpected({
@@ -177,11 +180,68 @@ export function registerAddonBlurTest(): void {
     for (const [a, b] of [
       ["hblur-h-eighth", "hblur-h-quarter"],
       ["vblur-v-eighth", "vblur-v-quarter"],
+      ["hblur-h-eighth", "hblur-h-nondyadic"],
+      ["vblur-v-eighth", "vblur-v-nondyadic"],
     ] as const)
       expect(
         get(a).texels.map((texel) => texel.actual),
         `${a} and ${b} differ`,
       ).not.toEqual(get(b).texels.map((texel) => texel.actual));
+
+    // CHALLENGER: the non-dyadic rows must depend on the sampler *interpolating*
+    // and not on it snapping to the nearest texel. On the horizontal axis the
+    // dyadic steps are whole texels, where linear and nearest sampling agree;
+    // 0.2 taps fall between centres on both axes. Each texel's r187 reference
+    // must therefore sit within the row tolerance of the linear prediction and
+    // far outside it from the nearest one — so the oracle comparison above
+    // really exercises bilinear filtering instead of passing under either
+    // filter. The nearest distance is asserted per texel on the channel where
+    // the two filters disagree most, because one channel (alpha here) can
+    // coincide.
+    for (const [id, axis] of [
+      ["hblur-h-nondyadic", "horizontal"],
+      ["vblur-v-nondyadic", "vertical"],
+    ] as const) {
+      let worstLinear = 0,
+        nearestGap = Infinity;
+      for (const texel of get(id).texels) {
+        const uv = texelUv(texel.bx, texel.by);
+        const linear = blurExpected({ uv, axis, step: 0.2 });
+        const nearest = blurExpected({
+          uv,
+          axis,
+          step: 0.2,
+          sampler: sampleImageNearestAt,
+        });
+        let texelGap = 0,
+          texelLinear = 0;
+        for (let channel = 0; channel < 4; channel++) {
+          texelGap = Math.max(
+            texelGap,
+            Math.abs(linear[channel] - nearest[channel]) /
+              tolerance(linear[channel]),
+          );
+          texelLinear = Math.max(
+            texelLinear,
+            Math.abs(texel.reference[channel] - linear[channel]) /
+              tolerance(linear[channel]),
+          );
+        }
+        worstLinear = Math.max(worstLinear, texelLinear);
+        nearestGap = Math.min(nearestGap, texelGap);
+      }
+      // r187 is the linear filter, so its pixels are the linear prediction...
+      expect(
+        worstLinear,
+        `${id} r187 matches bilinear sampling`,
+      ).toBeLessThanOrEqual(1);
+      // ...and switching to nearest would miss by at least one tolerance unit
+      // on every sampled texel, which is what makes this row filter-sensitive.
+      expect(
+        nearestGap,
+        `${id} distinguishes bilinear from nearest sampling`,
+      ).toBeGreaterThan(1);
+    }
 
     // CHALLENGER: the axis-only rows. The row-flat image is constant along x,
     // so a horizontal-only blur returns it exactly at both step values on
@@ -217,6 +277,8 @@ export function registerAddonBlurTest(): void {
       ["tiltv-r-threequarters", "vertical", 1 / 8, 0.75],
       ["tiltv-v-eighth", "vertical", 1 / 8, 0.5],
       ["tiltv-v-quarter", "vertical", 1 / 4, 0.5],
+      ["tilth-focus-exact", "horizontal", 1 / 8, 0.375],
+      ["tiltv-focus-exact", "vertical", 1 / 8, 0.375],
     ] as const)
       for (const texel of get(id).texels) {
         const uv = texelUv(texel.bx, texel.by);
@@ -262,6 +324,35 @@ export function registerAddonBlurTest(): void {
         );
     }
 
+    // CHALLENGER: the focus band's *minimum*. `r = 0.375` is exactly the uv.y
+    // of row 1, so `abs(r - uv.y)` is exactly zero there and the nine taps
+    // coincide on the centre texel: that row of both tilt shaders must
+    // reproduce the source, on both engines. Every other tilt row only shows
+    // the falloff changing something, which a falloff with a wrong offset or a
+    // floor — a spacing clamped away from zero, so the effect never fully
+    // focuses — would still satisfy. These rows are the only place the exact
+    // zero is observable.
+    for (const id of ["tilth-focus-exact", "tiltv-focus-exact"] as const) {
+      const focused = get(id).texels.filter((texel) => texel.by === 1);
+      expect(focused.length, `${id} samples row 1`).toBeGreaterThan(0);
+      for (const texel of focused) {
+        const source = sourceTexel(texel.bx, texel.by);
+        for (const side of ["actual", "reference"] as const)
+          for (let channel = 0; channel < 4; channel++)
+            expect(
+              Math.abs(texel[side][channel] - source[channel]),
+              `${id} texel ${texel.name} ${side} channel ${String(channel)} at the exact focus row`,
+            ).toBeLessThanOrEqual(tolerance(source[channel]));
+      }
+      // The sampled rows outside the band must still move, so the row is not
+      // sharp everywhere and passing by ignoring `r` altogether.
+      for (const texel of get(id).texels.filter((t) => t.by !== 1))
+        expect(
+          Math.abs(texel.actual[0] - sourceTexel(texel.bx, texel.by)[0]),
+          `${id} texel ${texel.name} is blurred away from the focus row`,
+        ).toBeGreaterThan(tolerance(texel.actual[0]) * 8);
+    }
+
     // --- 3. ConvolutionShader -------------------------------------------
     // Both kernels and all three increments, per texel against the oracle.
     for (const [id, kernel, increment] of [
@@ -269,6 +360,7 @@ export function registerAddonBlurTest(): void {
       ["conv-kernel-delta", KERNEL_DELTA, [1 / 8, 0]],
       ["conv-increment-left", KERNEL_RAMP, [-1 / 8, 0]],
       ["conv-increment-up", KERNEL_RAMP, [0, 1 / 8]],
+      ["conv-delta-halfstep", KERNEL_DELTA, [1 / 16, 0]],
     ] as const)
       for (const texel of get(id).texels) {
         const expected = convolutionExpected({
@@ -285,26 +377,46 @@ export function registerAddonBlurTest(): void {
     // The delta kernel's output is exactly the texel six steps up-increment
     // from the sampled one: one tap of weight 1, all coordinates dyadic, so
     // no averaging and no rounding can hide it on either engine.
-    for (const texel of get("conv-kernel-delta").texels) {
-      const shifted = sourceTexel(
-        Math.min(WIDTH - 1, Math.max(0, texel.bx - 6)),
-        texel.by,
-      );
-      expect(
-        texel.actual,
-        label(get("conv-kernel-delta"), texel) + " is the shifted texel",
-      ).toEqual([...shifted]);
-      expect(
-        texel.reference,
-        label(get("conv-kernel-delta"), texel) +
-          " reference is the shifted texel",
-      ).toEqual([...shifted]);
-    }
+    //
+    // CHALLENGER: this row alone is weak evidence. At 1/8 the six-tap shift
+    // pushes every one of the four sampled texels past column 0, so the clamp
+    // satisfies the assertion and a wrong shift width would still match. The
+    // 1/16 row below lands three of the four samples on *interior* columns, so
+    // the shift is pinned where a sign or half-width error is observable; both
+    // rows are checked, and at least one interior landing is required.
+    let interiorLandings = 0;
+    for (const [id, taps] of [
+      ["conv-kernel-delta", 6],
+      ["conv-delta-halfstep", 3],
+    ] as const)
+      for (const texel of get(id).texels) {
+        const unclamped = texel.bx - taps;
+        if (unclamped >= 0 && unclamped <= WIDTH - 1) interiorLandings++;
+        const shifted = sourceTexel(
+          Math.min(WIDTH - 1, Math.max(0, unclamped)),
+          texel.by,
+        );
+        expect(
+          texel.actual,
+          label(get(id), texel) + " is the shifted texel",
+        ).toEqual([...shifted]);
+        expect(
+          texel.reference,
+          label(get(id), texel) + " reference is the shifted texel",
+        ).toEqual([...shifted]);
+      }
+    // Without an interior landing the whole "exactly one shifted texel" claim
+    // would be a statement about the clamp, not about the convolution.
+    expect(
+      interiorLandings,
+      "delta rows land on interior texels",
+    ).toBeGreaterThan(0);
     // Kernel contents and increment direction both matter.
     for (const [a, b] of [
       ["conv-kernel-ramp", "conv-kernel-delta"],
       ["conv-kernel-ramp", "conv-increment-left"],
       ["conv-kernel-ramp", "conv-increment-up"],
+      ["conv-delta-halfstep", "conv-kernel-delta"],
     ] as const)
       expect(
         get(a).texels.map((texel) => texel.actual),
@@ -318,6 +430,6 @@ export function registerAddonBlurTest(): void {
     expect(KERNEL_RAMP.length).toBe(25);
     expect(KERNEL_DELTA.filter((weight) => weight !== 0).length).toBe(1);
 
-    expect(rows.length).toBe(20);
+    expect(rows.length).toBe(25);
   });
 }

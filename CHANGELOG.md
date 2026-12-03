@@ -28,7 +28,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
   a descending ramp against a single-tap delta whose output is exactly one
   shifted texel — and the `uImageIncrement` direction (right, left and up
   over the asymmetric ramp kernel).
-- No package behaviour changed. All **20** rows agree between fourJS and r187
+- No package behaviour changed. All **25** rows agree between fourJS and r187
   on both backends within the half-float tolerance of the row's own value
   (the tilt-shift pair sum is accumulated in a different association order
   than r187's sequential tap sum, so those rows are held to that tolerance
@@ -36,6 +36,16 @@ specification; until then, entries are grouped by date under **Unreleased**.
   five modules at the new comparison and leaves the other 43 rows alone. No
   `three/tsl` name is credited; the documented lower bound stays at
   **814 of 819** (526 + 288, delta 0).
+- Challenger coverage added on top of the packet's 20 rows: `h`/`v` = 0.2 is
+  the one non-dyadic step, so every tap lands between texel centres and the
+  row is sensitive to the sampler filtering rather than only to the tap
+  weights (the dyadic 1/8 and 1/4 steps are whole texels on the 8-wide axis,
+  where linear and nearest sampling agree); an exact-focus tilt pair sets `r`
+  to a sampled row's own `uv.y`, where the falloff is exactly zero and the row
+  must reproduce its source; and a delta-kernel convolution at a 1/16 step
+  lands three of four samples on interior columns, pinning the shift where a
+  clamped row could not. Each module's row count is pinned so a dropped row
+  cannot hide behind the total.
 
 ### 2026-12-03 — r187 legacy utility audit (#1406b, closes #1406)
 

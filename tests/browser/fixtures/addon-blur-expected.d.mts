@@ -32,6 +32,24 @@ export function sampleImageAt(
 /** The nine r187 Gaussian weights, in ascending tap order (tap −4 first). */
 export const BLUR_WEIGHTS: number[];
 
+/** Nearest-texel sample of a row-major RGBA image at normalized `(u, v)`. */
+export function sampleImageNearestAt(
+  at: TexelAt,
+  u: number,
+  v: number,
+  width?: number,
+  height?: number,
+): number[];
+
+/** A texture filter: `(at, u, v, width, height)` to an RGBA sample. */
+export type ImageSampler = (
+  at: TexelAt,
+  u: number,
+  v: number,
+  width?: number,
+  height?: number,
+) => number[];
+
 /** `HorizontalBlurShader` / `VerticalBlurShader`'s output for one texel. */
 export function blurExpected(args: {
   uv: readonly [number, number];
@@ -40,6 +58,7 @@ export function blurExpected(args: {
   at?: TexelAt;
   width?: number;
   height?: number;
+  sampler?: ImageSampler;
 }): number[];
 
 /** `HorizontalTiltShiftShader` / `VerticalTiltShiftShader`'s output for one texel. */

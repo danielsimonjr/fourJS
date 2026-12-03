@@ -77,9 +77,30 @@ export const BLUR_WEIGHTS = [
   0.051, 0.0918, 0.12245, 0.1531, 0.1633, 0.1531, 0.12245, 0.0918, 0.051,
 ];
 
-function accumulate(at, uv, offsets, weights, width, height) {
+/**
+ * Nearest-texel sample of a row-major RGBA image at normalized `(u, v)`.
+ *
+ * This is what the same shader would read if its sampler were configured
+ * `NearestFilter` instead of `LinearFilter`, and it exists for one purpose: to
+ * show that a row is **filter-sensitive**. On this 8x4 source a tap offset that
+ * is a whole number of texels lands on an exact centre, where both filters
+ * agree, so those rows are blind to the sampler mode and a backend that quietly
+ * switched to nearest would pass them. Measured against the base image, the
+ * blind rows are `hblur-h-eighth`, `hblur-h-quarter` and `vblur-v-quarter` (an
+ * 8-wide axis at 1/8 or 1/4, and a 4-tall axis at 1/4, are 1 and 2 texels);
+ * `vblur-v-eighth` is *not* blind, because 1/8 of four rows is half a texel.
+ * The `0.2` rows are the deliberate filter-sensitive pair on both axes, where
+ * linear and nearest differ by tens of half-float units.
+ */
+export function sampleImageNearestAt(at, u, v, width = WIDTH, height = HEIGHT) {
+  const x = Math.min(width - 1, Math.max(0, Math.round(u * width - 0.5)));
+  const y = Math.min(height - 1, Math.max(0, Math.round(v * height - 0.5)));
+  return at(x, y);
+}
+
+function accumulate(at, uv, offsets, weights, width, height, sampler) {
   const samples = offsets.map(([du, dv]) =>
-    sampleImageAt(at, uv[0] + du, uv[1] + dv, width, height),
+    sampler(at, uv[0] + du, uv[1] + dv, width, height),
   );
   return [0, 1, 2, 3].map((channel) =>
     samples.reduce((sum, sample, i) => sum + sample[channel] * weights[i], 0),
@@ -91,6 +112,10 @@ function accumulate(at, uv, offsets, weights, width, height) {
  * taps spaced `step` apart along one axis only. The axis is the shader's own
  * identity, so a horizontal row whose output also moved vertically cannot
  * match this value.
+ *
+ * `sampler` selects the texture filter the shader would see; it defaults to the
+ * linear one r187 and fourJS both configure, and {@link sampleImageNearestAt}
+ * substitutes nearest sampling for the filter-sensitivity rows.
  */
 export function blurExpected({
   uv,
@@ -99,11 +124,12 @@ export function blurExpected({
   at = sourceTexel,
   width = WIDTH,
   height = HEIGHT,
+  sampler = sampleImageAt,
 }) {
   const offsets = [];
   for (let k = -4; k <= 4; k++)
     offsets.push(axis === "horizontal" ? [k * step, 0] : [0, k * step]);
-  return accumulate(at, uv, offsets, BLUR_WEIGHTS, width, height);
+  return accumulate(at, uv, offsets, BLUR_WEIGHTS, width, height, sampler);
 }
 
 /**
@@ -125,7 +151,15 @@ export function tiltShiftExpected({
   const offsets = [];
   for (let k = -4; k <= 4; k++)
     offsets.push(axis === "horizontal" ? [k * spacing, 0] : [0, k * spacing]);
-  return accumulate(at, uv, offsets, BLUR_WEIGHTS, width, height);
+  return accumulate(
+    at,
+    uv,
+    offsets,
+    BLUR_WEIGHTS,
+    width,
+    height,
+    sampleImageAt,
+  );
 }
 
 /**
@@ -148,7 +182,7 @@ export function convolutionExpected({
     (i - half) * increment[0],
     (i - half) * increment[1],
   ]);
-  return accumulate(at, uv, offsets, kernel, width, height);
+  return accumulate(at, uv, offsets, kernel, width, height, sampleImageAt);
 }
 
 /** `ConvolutionShader` kernel A: a descending 25-tap ramp, normalized. Its asymmetry is what makes `uImageIncrement`'s sign visible. */

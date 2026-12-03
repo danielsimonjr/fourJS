@@ -10,7 +10,7 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
-- 2026-12-03 — #1409b blur-family add-on comparisons (5 modules, 20 rows,
+- 2026-12-03 — #1409b blur-family add-on comparisons (5 modules, 25 rows,
   ledger delta 0). Facts worth keeping: (1) choosing **dyadic** uniform values
   (h/v = 1/8 and 1/4, r = 0.25/0.75, increments ±1/8 on an 8-wide source) makes
   every tap coordinate exactly representable in float32, so the CPU oracle
@@ -29,6 +29,24 @@ readable; never delete the pointer itself.
   output is exactly the texel at `uv − 6·increment`. (4) r187's
   `ConvolutionShader` ships `cKernel: []` — the test must supply all 25
   weights; there is no `buildKernel` export in r187. Ledger stays
+  **814 of 819**.
+- 2026-12-03 — #1409b challenger pass (adds 5 rows, 20 → 25). Findings worth
+  keeping: (1) A **dyadic-only** fixture is blind to the sampler mode on the
+  wide axis: 1/8 and 1/4 of an 8-texel width are whole texels, where linear
+  and nearest filtering agree exactly. Vertically 1/8 of four rows _is_ half a
+  texel, so `vblur-v-eighth` already caught a nearest filter; horizontally
+  nothing did until `h`/`v` = 0.2 was added. The oracle now takes a `sampler`
+  parameter and the check asserts each 0.2 row's r187 pixels sit inside the
+  linear prediction but at least one tolerance unit away from the nearest one.
+  (2) A tilt-shift focus row at `r` = a sampled row's own `uv.y` makes
+  `abs(r - uv.y)` exactly zero, so that row must reproduce its source; without
+  it every tilt row only showed the falloff _changing_ something, which a
+  spacing floor (never fully focusing) or a flipped `r` sign could also do.
+  (3) A single-tap delta convolution at 1/8 shifts all four sampled texels
+  past column 0, so its "exactly one shifted texel" assertion was satisfied by
+  the clamp; the 1/16 row lands three of four samples on interior columns.
+  (4) `vblur-v-eighth` being filter-sensitive means "dyadic ⇒ filter-blind" is
+  false in general — it depends on source size per axis. Ledger stays
   **814 of 819**.
 - 2026-12-03 — #1409a closer (PR #1475): compared `afterimage-textures-swapped`
   to `afterimage-tnew-latest` (same damp 0.75, frames exchanged) instead of
