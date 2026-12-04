@@ -28,8 +28,6 @@ interface TexelRow {
   readonly name: string;
   readonly bx: number;
   readonly by: number;
-  readonly hash: number;
-  readonly fourJsHash: number;
   readonly actual: number[];
   readonly reference: number[];
 }
@@ -95,10 +93,9 @@ function oracle(
         normalZ: s.normalZ,
       });
     case "TriangleBlurShader":
-      // The hash is not reproducible on the CPU, so this module's rows are
-      // pinned by the fitted-offset check in step 4 instead. Returning an empty
-      // prediction keeps a caller from silently "passing" against a made-up
-      // hash.
+      // The GPU `rand()` hash is not reproducible on the CPU; rows are pinned by
+      // the fitted-offset check instead. Returning an empty prediction keeps a
+      // caller from silently "passing" against a made-up hash.
       return [];
     case "ACESFilmicToneMappingShader":
       return side === "fourjs"
@@ -148,9 +145,9 @@ function rowTolerance(
  *    module's own measured deviation term where one applies;
  * 2. fourJS and r187 agree on every sampled channel;
  * 3. the row is off the clear colour, so it cannot pass by drawing nothing;
- * 4. the row varies across the sampled texels, moves when its uniform moves,
- *    and differs from its own source, so neither engine could pass by ignoring
- *    the uniform or by returning the input untouched.
+ * 4. the row varies across the sampled texels and moves when its uniform
+ *    moves, so neither engine could pass by ignoring the uniform or by
+ *    returning a constant.
  */
 export function registerAddonRestBTest(): void {
   test("focus, Frei-Chen, Sobel, normal map, triangle blur, ACES and output transforms match r187 per uniform", async ({
@@ -276,13 +273,13 @@ export function registerAddonRestBTest(): void {
     }
 
     // --- 2. fourJS equals r187 ------------------------------------------
-    // Five of the seven modules compare bit-for-bit: both engines compile the
-    // same arithmetic. `OutputShader` carries the measured sRGB exponent
-    // difference (`SRGB_EXPONENT_DEVIATION`), because fourJS encodes with
-    // `1 / 2.4` where r187's chunk prints `0.41666`. `TriangleBlurShader` is
-    // not compared pixel-to-pixel: r187's `rand()` and fourJS's `mod(pi)`-folded
-    // hash genuinely differ, so each side is pinned by the fitted-offset check
-    // instead. `ACESFilmicToneMappingShader` writes its tone map *unencoded*
+    // Six of the seven modules compare bit-for-bit between the engines: both
+    // compile the same arithmetic, and fourJS's triangle-blur hash chain matches
+    // r187's `rand()` (`mod(dot(uv, (12.9898, 78.233)), PI)` in
+    // `ShaderChunk/common.glsl.js`). `OutputShader` carries
+    // `SRGB_EXPONENT_DEVIATION`, a source-level `0.41666` versus `1 / 2.4`
+    // difference that is below one half-float write unit and does not resolve in
+    // pixels, but the term still documents the literal mismatch. `ACESFilmicToneMappingShader` writes its tone map *unencoded*
     // while fourJS's operator appends the sRGB encode, so the two sides are
     // pinned to their own curves in step 1 and related to each other in step 4.
     const SAME_PIXEL = new Set([
@@ -290,6 +287,7 @@ export function registerAddonRestBTest(): void {
       "FreiChenShader",
       "SobelOperatorShader",
       "NormalMapShader",
+      "TriangleBlurShader",
       "OutputShader",
     ]);
     for (const row of rows) {
@@ -568,13 +566,13 @@ export function registerAddonRestBTest(): void {
     }
 
     // The `SRGB_EXPONENT_DEVIATION` term the `OutputShader` rows carry is a
-    // *measurement*, not a convenience: the worst difference between r187's
-    // literal `0.41666` exponent and fourJS's `1 / 2.4` over `(0, 1]` must sit
-    // within its power of two — strictly above the next lower one, so an
-    // inflated constant could not quietly admit a larger real divergence, and
-    // at or below `2 ** -17`, so the term cannot grow beyond the documented
-    // value. This is pure CPU arithmetic over the two encodes the oracle
-    // itself defines, so it pins the constant against both drift directions.
+    // *measurement* of r187's literal `0.41666` versus fourJS's `1 / 2.4` in
+    // source, not a measured pixel divergence: `2^-17` is ~75× below one
+    // half-float write unit, so rgba16float readback cannot resolve it. The
+    // bound still has to sit within its power of two — strictly above half of
+    // it so an inflated constant could not admit a larger real curve mismatch,
+    // and at or below `2 ** -17` itself. Pure CPU arithmetic over the two
+    // encodes the oracle defines pins the constant against drift.
     {
       let worst = 0;
       for (let i = 1; i <= 4096; i++) {
@@ -594,13 +592,13 @@ export function registerAddonRestBTest(): void {
       ).toBeGreaterThan(SRGB_EXPONENT_DEVIATION / 2);
     }
 
-    // `TriangleBlurShader` hashes the sampled coordinate with r187's `rand()`,
-    // which no CPU function reproduces. What *is* exact is everything the hash
-    // feeds, so each engine's tap offset is fitted from its own rendered palette
-    // pixel and **all four channels** of that pixel are then predicted from the
-    // single fitted offset. A wrong tap count, a flat weight, a missing
-    // normalisation or a wrong tap direction cannot satisfy that; and a fit that
-    // left a large residual would mean the shader is not this triangle kernel.
+    // `TriangleBlurShader` uses the same `rand()` as r187; fourJS and r187 agree
+    // bit-for-bit on every non-identity row above. A CPU oracle still cannot
+    // reproduce the GPU sine/hash, so each engine's tap offset is fitted from
+    // its own rendered palette pixel and **all four channels** are predicted
+    // from that single offset — pinning the twenty-one taps, weights and
+    // normalisation independent of trig readback. Fitted offsets must agree
+    // across engines at each texel.
     for (const id of [
       "triangle-delta-quarter",
       "triangle-delta-diagonal",
@@ -608,8 +606,24 @@ export function registerAddonRestBTest(): void {
       const row = get(id);
       const delta = row.settings.delta as readonly [number, number];
       for (const texel of row.texels) {
+        const fitActual = fitTriangleOffset(
+          texel.actual,
+          texel.bx,
+          texel.by,
+          delta,
+        );
+        const fitReference = fitTriangleOffset(
+          texel.reference,
+          texel.bx,
+          texel.by,
+          delta,
+        );
+        expect(
+          fitActual.offset,
+          `${id} fitted offset matches at ${texel.name}`,
+        ).toBeCloseTo(fitReference.offset, 12);
         for (const side of ["actual", "reference"] as const) {
-          const fit = fitTriangleOffset(texel[side], texel.bx, texel.by, delta);
+          const fit = side === "actual" ? fitActual : fitReference;
           expect(
             fit.offset,
             `${id} fitted offset in [0,1) at ${texel.name} (${side})`,

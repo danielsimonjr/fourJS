@@ -17,17 +17,17 @@
  *
  * ## What each module is, and why its row is exact
  *
- * The twenty-four modules of this packet fall into three shapes:
+ * The seven screen-space modules this page draws, plus seventeen scene passes
+ * documented in {@link SCENE_MODULES}, fall into three shapes:
  *
  * 1. **Closed-form screen-space filters.** `FocusShader`, `FreiChenShader`,
  *    `SobelOperatorShader`, `NormalMapShader` and `TriangleBlurShader` are a
  *    fixed function of the source texels around a sampled coordinate. The
- *    first four are pure arithmetic over named texels; `TriangleBlurShader`
- *    uses r187's `rand(uv)` hash, which is not reproducible from `uv` alone
- *    (the same reason the film family's `FilmShader` is not), so its oracle
- *    takes that one scalar per texel from the r187 render and predicts every
- *    other term — the twenty-one tap positions, the weights and the
- *    normalisation — exactly from it.
+ *    first four are pure arithmetic over named texels. `TriangleBlurShader`
+ *    matches r187's `rand(uv)` on the GPU (`mod(dot(uv,(12.9898,78.233)),PI)`)
+ *    but the hash is not reproducible on the CPU, so the oracle fits each
+ *    engine's tap offset from its rendered pixel and predicts every other term
+ *    — twenty-one tap positions, weights and normalisation — from that offset.
  * 2. **Output transforms.** `ACESFilmicToneMappingShader` and `OutputShader`
  *    apply a named, closed-form tone curve and an sRGB transfer to one sampled
  *    texel. Both are computed here in double precision from the shader's own
@@ -293,12 +293,11 @@ export function triangleFractions(offset) {
  * `o = rand(vUv)`: the 21 taps `uv + delta * percent`, the triangular weights
  * `1 - |percent|`, and the division by their sum.
  *
- * r187's `rand()` is chaotic in the low bits of its argument and a GPU sine is
- * not the CPU's, so this oracle cannot reproduce the hash itself — exactly the
- * situation the film family documented for `FilmShader`. It is therefore driven
- * by the offset {@link fitTriangleOffset} recovers from a rendered pixel, and
- * predicting *every* channel of that pixel from the single fitted offset is the
- * assertion.
+ * The GPU `sin` behind r187's `rand()` is not the CPU's, so this oracle cannot
+ * reproduce the hash from `uv` alone. It is driven by the offset
+ * {@link fitTriangleOffset} recovers from a rendered pixel; predicting every
+ * channel from that single offset pins the kernel while fourJS and r187 still
+ * agree bit-for-bit in the cross-engine step.
  */
 export function triangleBlurExpected(
   bx,
@@ -352,9 +351,9 @@ export function triangleWeightSum(offset) {
  * Fits the shader's tap offset `o` (`rand(vUv)`, in `[0, 1)`) to one engine's
  * rendered palette pixel.
  *
- * r187's `rand()` cannot be reproduced on the CPU — it is chaotic in the low
- * bits of its argument and a GPU sine is not the CPU's — so no oracle here
- * claims to know it. What *is* exactly known is everything the hash feeds: the
+ * r187's `rand()` cannot be reproduced on the CPU (the GPU sine differs), so no
+ * oracle here claims to know the hash from coordinates alone. What *is* exactly
+ * known is everything the hash feeds: the
  * twenty-one tap fractions `(t + o - 0.5) / 10`, the triangular weights
  * `1 - |fraction|`, their normalisation, and the tap positions `uv + delta *
  * fraction`. A palette pixel is a function of `o` alone once `delta` and the
@@ -483,8 +482,9 @@ export function acesFilmicEncodedExpected(base, exposure) {
  * r187 `sRGBTransferOETF`'s encode, with the literal `0.41666` exponent the
  * chunk prints — **not** `1 / 2.4`, which differs in the fifth decimal. The
  * fourJS output transform uses `1 / 2.4` (it is `linearToSrgb`'s curve), so
- * {@link SRGB_EXPONENT_DEVIATION} is the measured worst difference and the
- * `OutputShader` sRGB row carries it.
+ * {@link SRGB_EXPONENT_DEVIATION} is the measured worst *source* difference
+ * (below one half-float write unit, so it does not show up in pixels) and the
+ * `OutputShader` row carries it for documentation.
  */
 export function outputSrgbEncode(value) {
   const channel =
@@ -505,11 +505,11 @@ export function fourSrgbEncode(value) {
 }
 
 /**
- * The measured worst difference between r187's `0.41666` exponent and
- * `1 / 2.4` over `(0, 1)`: `6.2e-6`, the next power of two above the value this
- * VM measured (`6.2098e-6`, at `0.0907`). The `OutputShader` sRGB row adds
- * `1.055 * this` per channel, which is the exact amplification of the
- * exponent difference.
+ * The measured worst *source* difference between r187's `0.41666` exponent and
+ * `1 / 2.4` over `(0, 1]`: `6.2e-6`, rounded up to `2^-17` (~75× below one
+ * half-float write unit, so rgba16float readback does not resolve it). The
+ * `OutputShader` row still adds `1.055 * this` per channel so the documented
+ * literal mismatch cannot inflate quietly.
  */
 export const SRGB_EXPONENT_DEVIATION = 2 ** -17;
 

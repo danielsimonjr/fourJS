@@ -18,14 +18,14 @@ specification; until then, entries are grouped by date under **Unreleased**.
   (`resolution`), `NormalMapShader` (`resolution`, `height`),
   `TriangleBlurShader` (`delta`), `ACESFilmicToneMappingShader` (`exposure`)
   and `OutputShader` (`toneMappingExposure`).
-- Six of the seven compare bit-for-bit between fourJS and r187.
-  `TriangleBlurShader` hashes each texel with r187's `rand()`, which no CPU
-  function reproduces, so its oracle fits each engine's own tap offset from its
-  rendered palette pixel and predicts all four channels from that one offset;
-  the 21 taps, their triangular weights and their normalisation are still
-  pinned exactly. `OutputShader` encodes with r187's literal `0.41666`
-  exponent where fourJS uses `1 / 2.4`, carried as the measured
-  `SRGB_EXPONENT_DEVIATION` (2^-17). `ACESFilmicToneMappingShader` writes its
+- Five filter modules plus `TriangleBlurShader` compare bit-for-bit between
+  fourJS and r187 on all 23 rows (eleven uniforms; `TriangleBlurShader.delta`
+  includes the `delta = 0` identity row). fourJS's triangle-blur hash matches
+  r187's `rand()`; the CPU oracle fits each engine's tap offset from its
+  rendered pixel to pin the 21-tap kernel because GPU sine is not replayable on
+  the CPU. `OutputShader` documents r187's literal `0.41666` versus fourJS's
+  `1 / 2.4` as `SRGB_EXPONENT_DEVIATION` (2^-17), a source-level gap below
+  half-float pixel resolution. `ACESFilmicToneMappingShader` writes its
   tone map unencoded while fourJS's `aces-filmic` operator appends the sRGB
   encode, so each side is predicted by its own curve and fourJS is asserted to
   be the sRGB encode of r187.

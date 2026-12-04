@@ -10,6 +10,16 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-04 — **Supersedes the TriangleBlur and row-count bullets in the
+  2026-12-03 #1409d-b entry.** #1409d-b is **Part of #1409** (seventeen
+  scene-simulation modules remain). It is 7 modules, **23 rows** (eleven
+  uniforms; `TriangleBlurShader.delta` has three rows including `delta = 0`
+  identity), ledger delta 0. fourJS `createTriangleBlurEffect` matches r187
+  `rand()` (`mod(dot(uv,(12.9898,78.233)),PI)` in `ShaderChunk/common.glsl.js`);
+  compare fourJS and r187 bit-for-bit and keep per-engine offset fitting only to
+  pin the 21-tap kernel on the CPU oracle (GPU sine not replayable). (Prior
+  narrative claiming genuine hash divergence up to 0.777 was wrong.)
+
 - 2026-12-03 — #1409d-b remaining add-on comparisons (7 modules, 22 rows, 11
   uniforms, ledger delta 0; closes #1409). Facts worth keeping: (1) r187
   `TriangleBlurShader`'s `rand()` and fourJS's `createTriangleBlurEffect` hash
@@ -17,7 +27,8 @@ readable; never delete the pointer itself.
   pi-*anti*periodic, so the hash moves by up to 1 at some texels (measured
   0.777 at palette texel (3,1)); do not compare those two pixels directly and do
   not call fourJS wrong. The oracle fits each engine's own tap offset from its
-  palette pixel instead, which still pins all 21 weights exactly. (2) r187
+  palette pixel instead, which still pins all 21 weights exactly. **Superseded
+  2026-12-04: the hash matches r187; see the entry above.** (2) r187
   `ACESFilmicToneMappingShader` writes its tone map **unencoded**; fourJS has no
   tone-map-only screen effect, and its `aces-filmic` operator lives inside the
   output transform which always appends sRGB. Compare each side to its own curve
@@ -51,8 +62,8 @@ readable; never delete the pointer itself.
   shared-fixture scope audit in
   `packages/fourjs/tests/r187-shader-addons-scope.test.mjs` now guards the
   rest-a page the same way it guards blur/colour. 24 modules remain for
-  #1409d-b, which closes #1409. Ledger stays **814 of 819**. Do not write
-  `Closes #1409` in this PR.
+  #1409d-b (**Part of #1409**; seventeen scene-simulation modules stay open).
+  Ledger stays **814 of 819**. Do not write `Closes #1409` in #1409d-b.
 - 2026-12-03 — #1409c closer (PR #1478): merged `origin/main` at `082ce922`
   (#1479 WebGPU shadow cutout) after `91abf38b` (#1480 draw-type Object JSON),
   both as normal merges. Kept the closed JSON type-matrix paragraph, the

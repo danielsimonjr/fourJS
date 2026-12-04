@@ -68,11 +68,11 @@ import {
  *
  * ## Random samples
  *
- * `TriangleBlurShader` hashes the sampled coordinate with r187's `rand()`,
- * which no CPU function reproduces (see the film family's `FilmShader` note).
- * Its rows record the hash each sampled texel produced **on the r187 render**
- * and hand it to the oracle, which predicts every other term exactly. Nothing
- * here calls `Date.now()` or reads a wall clock.
+ * `TriangleBlurShader` uses r187's `rand()` hash on both engines; fourJS folds
+ * the sine argument with `mod(pi)` like `ShaderChunk/common.glsl.js`. A CPU
+ * oracle cannot reproduce the GPU sine, so the check fits each engine's tap
+ * offset from its pixel and pins the twenty-one-tap kernel from that offset.
+ * Nothing here calls `Date.now()` or reads a wall clock.
  */
 
 const SOURCE_IMAGE = sourceImage();
