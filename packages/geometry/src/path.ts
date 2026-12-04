@@ -2940,12 +2940,10 @@ function expandRingsAtRepeatedVertices(rings: readonly Point2D[][]): Point2D[][]
 
 /** Recursive split at the first repeated vertex pair in `ring`. */
 function splitInputRingAtRepeatedVertices(ring: readonly Point2D[]): Point2D[][] {
-  let firstAt = -1;
   let splitAt = -1;
   outer: for (let i = 0; i < ring.length; i += 1) {
     for (let j = i + 1; j < ring.length; j += 1) {
       if (ring[i].x === ring[j].x && ring[i].y === ring[j].y) {
-        firstAt = i;
         splitAt = j;
         break outer;
       }
@@ -3697,22 +3695,14 @@ function arrangementFill(
     );
     regions.push({ outline: ring, holes });
   }
-  return finalizeArrangementRegions(
-    regions,
-    rings,
-    fillRule,
-    ringWeights,
-  );
+  return finalizeArrangementRegions(regions);
 }
 
 /** Cleans, splits, and culls arrangement regions so tessellation can sum them. */
 function finalizeArrangementRegions(
   regions: readonly PathFillRings[],
-  rings: readonly (readonly Point2D[])[],
-  fillRule: FillRule,
-  ringWeights: readonly number[],
 ): PathFillRings[] {
-  let out: PathFillRings[] = [];
+  const out: PathFillRings[] = [];
   for (const region of regions) {
     let outline = removeCollinearVertices(region.outline);
     const holes = region.holes.map((hole) => removeCollinearVertices(hole));
@@ -3755,9 +3745,9 @@ function regionTriangulationIsHealthy(
   }
   const points = [outline, ...holes].flat();
   for (let i = 0; i < indices.length; i += 3) {
-    const a = points[indices[i]!];
-    const b = points[indices[i + 1]!];
-    const c = points[indices[i + 2]!];
+    const a = points[indices[i]];
+    const b = points[indices[i + 1]];
+    const c = points[indices[i + 2]];
     const cross = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
     if (cross <= 0) {
       return false;
