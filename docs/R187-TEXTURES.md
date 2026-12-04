@@ -109,9 +109,16 @@ texture actually resolves. A cube keeps `unpackAlignment: 4`, because r187's
 cube is always RGBA8 or RGBA16F, whose row bytes are a multiple of four, so the
 aligned value describes it exactly.
 
-`premultiplyAlpha`, `mipmapsAutoUpdate` and `normalized` round-trip through
-`TextureSource` and the Three reader; the writer serialises the instance values
-rather than r187 constructor defaults alone.
+`premultiplyAlpha` and `mipmapsAutoUpdate` round-trip through `TextureSource`
+and the Three reader, and both renderers honour them: WebGL sets
+`UNPACK_PREMULTIPLY_ALPHA_WEBGL` and skips `generateMipmap` when auto-update is
+false; WebGPU sets copy-external `premultipliedAlpha`, premultiplies RGBA8
+`writeTexture` bytes, and skips the mip blit. `normalized` is JSON round-trip
+metadata only — fourJS encodes unorm versus integer sampling in
+`Texture.format` (`rgba8unorm` versus `rgba8uint` / `rgba8sint`) rather than a
+separate unpack flag. An omitted JSON `colorSpace` key still imports as working
+space `linear` (exported `srgb-linear`); only an explicit r187 `""` sets
+`TextureSource.colorSpaceJson`.
 
 Compressed storage is refused rather than approximated: r187 has no
 `format`/`type` constant pair for a BC7, ETC2 or ASTC container, so

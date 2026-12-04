@@ -231,7 +231,7 @@ function textureSource(image: ImagePixels, doc: RecordData): TextureSource {
     "minFilter",
   );
   const mag = doc.magFilter ?? (image.host ? 1006 : 1003);
-  const color = doc.colorSpace ?? "";
+  const color = doc.colorSpace;
   const options: TextureSource = {
     ...source,
     wrapS: wraps[integer(s, 1000, 1002, "wrapS") - 1000],
@@ -247,11 +247,13 @@ function textureSource(image: ImagePixels, doc: RecordData): TextureSource {
     colorSpace:
       color === "srgb"
         ? "srgb"
-        : color === "srgb-linear"
+        : color === "srgb-linear" || color === undefined
           ? "linear"
           : color === ""
             ? undefined
             : bad("color space"),
+    // Only an explicit r187 `""` (NoColorSpace) is preserved for re-export.
+    // An omitted key keeps the historical working-space `linear` tag.
     colorSpaceJson: color === "" ? "" : undefined,
   };
   return options;

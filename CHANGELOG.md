@@ -8,6 +8,50 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-04 — Three texture JSON writer, image source and userData (#1402b)
+
+- `writeThreeTexture` now completes the r187 `Texture.toJSON` record: `image`
+  carries the source UUID, written after `name` in r187's key order, and a
+  document call serialises the texture's source into `meta.images` — r187
+  `TextureSource.toJSON`'s `uuid` plus a `url` of the data-texture pixel-table
+  shape (`data` as a plain array, `width`, `height`, typed-array name), or six
+  face records in three's orientation for a cube. The UUID is minted per
+  source object on first export and kept for its lifetime, so two textures
+  sharing one source write two texture records pointing at one image entry,
+  and a second write never replaces the cached record. A root call writes the
+  UUID but no image table, as r187 does.
+- The writer embeds the texture's current CPU texels: R8, RG8 and RGBA8 byte
+  tables verbatim and binary16 words for `rgba16float`. Formats or layouts
+  neither reader restores with the same texels — `rgba8uint`/`rgba8sint` (the
+  Three reader has no integer pixel-format or signed-component entry),
+  `rgba32float` (the reader restores embedded float32 texels at binary16
+  precision), no CPU-side texels, and authored cube mip levels — throw and ask
+  for external records; each refusal is documented in `docs/R187-TEXTURES.md`.
+- `userData` is written from a new binding option (fourJS textures carry no
+  user data of their own), only when non-empty as r187's guard does, as the
+  record's last key, and as a copy the caller cannot mutate afterwards.
+- `createThreeEnvironmentWriter` reuses the shared image helper for its
+  backdrop and environment records, which now also key their `url` objects in
+  r187's `data`/`width`/`height`/`type` order.
+- New
+  `packages/fourjs/tests/three-texture-json-image.test.mjs` compares the
+  image half field by field and as serialized JSON against real r187
+  `toJSON()` output — a data texture, a shared-source pair, a cube, binary16
+  texels and empty/non-empty `userData` — and reloads one written document
+  through r187 `ObjectLoader` and the fourJS reader, asserting the decoded
+  pixels match on both sides. Ledger delta 0: the parity score stays at
+  #1428's **815 of 819**.
+
+### 2026-12-04 — Three texture JSON sampler flags on import and upload (#1402a audit)
+
+- An omitted JSON `colorSpace` key still imports as working-space `linear`
+  (re-exported `srgb-linear`). Only an explicit r187 `""` (`NoColorSpace`) sets
+  `TextureSource.colorSpaceJson`.
+- WebGL and WebGPU honour `premultiplyAlpha` on upload and `mipmapsAutoUpdate`
+  when generating mip chains. `normalized` remains JSON metadata; GPU layout
+  stays `Texture.format`. The first-3d-scene gzip budget is 60.63 kB for the
+  added upload helpers (measured 60.627 kB gzipped).
+
 ### 2026-12-03 — Remaining shader add-on per-uniform comparisons (#1409d-b)
 
 - `tests/browser/fixtures/addon-rest-b-page.mjs` and its renderer-free CPU
@@ -62,40 +106,6 @@ specification; until then, entries are grouped by date under **Unreleased**.
 - `renderOutput` (the factory) enters the TSL parity score; `RenderOutputNode` (the
   class) was already credited and is unchanged. Ledger **814 → 815 of 819**
   (526 inventory + 289 outside).
-
-### 2026-12-04 — Three texture JSON writer, image source and userData (#1402b)
-
-- `writeThreeTexture` now completes the r187 `Texture.toJSON` record: `image`
-  carries the source UUID, written after `name` in r187's key order, and a
-  document call serialises the texture's source into `meta.images` — r187
-  `TextureSource.toJSON`'s `uuid` plus a `url` of the data-texture pixel-table
-  shape (`data` as a plain array, `width`, `height`, typed-array name), or six
-  face records in three's orientation for a cube. The UUID is minted per
-  source object on first export and kept for its lifetime, so two textures
-  sharing one source write two texture records pointing at one image entry,
-  and a second write never replaces the cached record. A root call writes the
-  UUID but no image table, as r187 does.
-- The writer embeds the texture's current CPU texels: R8, RG8 and RGBA8 byte
-  tables verbatim and binary16 words for `rgba16float`. Formats or layouts
-  neither reader restores with the same texels — `rgba8uint`/`rgba8sint` (the
-  Three reader has no integer pixel-format or signed-component entry),
-  `rgba32float` (the reader restores embedded float32 texels at binary16
-  precision), no CPU-side texels, and authored cube mip levels — throw and ask
-  for external records; each refusal is documented in `docs/R187-TEXTURES.md`.
-- `userData` is written from a new binding option (fourJS textures carry no
-  user data of their own), only when non-empty as r187's guard does, as the
-  record's last key, and as a copy the caller cannot mutate afterwards.
-- `createThreeEnvironmentWriter` reuses the shared image helper for its
-  backdrop and environment records, which now also key their `url` objects in
-  r187's `data`/`width`/`height`/`type` order.
-- New
-  `packages/fourjs/tests/three-texture-json-image.test.mjs` compares the
-  image half field by field and as serialized JSON against real r187
-  `toJSON()` output — a data texture, a shared-source pair, a cube, binary16
-  texels and empty/non-empty `userData` — and reloads one written document
-  through r187 `ObjectLoader` and the fourJS reader, asserting the decoded
-  pixels match on both sides. Ledger delta 0: the parity score stays at
-  #1428's **815 of 819**.
 
 ### 2026-12-04 — Three texture JSON writer, sampler and format fields (#1402a)
 
