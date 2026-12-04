@@ -1,6 +1,6 @@
 # Three.js r187 public TSL inventory
 
-The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **814 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
+The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **815 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
 
 | Existing inventory                                             | All names | Names on `three/tsl` |
 | -------------------------------------------------------------- | --------: | -------------------: |
@@ -934,3 +934,41 @@ toward 819.
 The decision record is
 [RFC 0012 — shader source compatibility](rfcs/0012-shader-source-compatibility.md)
 (#1405).
+
+## Named comparisons through #1428
+
+One `three/tsl` name was uncredited after #1464 remainder-b at **814 of 819**:
+the `renderOutput` factory in nodes/display/RenderOutputNode.js. It raises
+outside-inventory credit from **288** to **289** and the documented lower bound
+to **815 of 819** (526 inventory + 289 outside). `RenderOutputNode`, the class,
+was already credited through #1379 and is not counted again; the factory is a
+distinct export and a distinct spelling.
+
+The comparison runs r187's factory and r187's class against fourJS
+`shaderRenderOutput` and a renderer-free double-precision curve, at pixel ratio
+2 and at pixel ratio 1, on WebGL2 and WebGPU. Each row draws two authored HDR
+swatches on the left and right halves of the effect rectangle through Reinhard
+tone mapping and the sRGB output transfer, so a row that read one colour, or the
+clear colour, would not match. Swatch B is premultiplied with alpha 0.4, so the
+default unpremultiply/premultiply pair is not a no-op; the CPU oracle applies
+that pair around Reinhard-then-sRGB. The r187 readback is a half-float
+target decoded with DataUtils.fromHalfFloat; the fourJS readback is 8-bit and
+carries half a quantisation step of extra budget. Both sides keep r187's default
+premultiplied-alpha handling enabled.
+
+Pixel ratio 2 is the point of the packet. The pixel-ratio fixture imports
+`renderOutput` and `RenderOutputNode` from `three/tsl` so device-pixel-ratio 2
+rows build cleanly on both backends. The earlier black readback on
+screen-coordinate-page.ts came from a dual module graph in that harness, not from
+r187; the parity status note for this packet records the import-specifier root
+cause and the stack overflow symptom. r187 needed no change, and no divergence is
+recorded.
+
+The comparison also carries a negative control: the same page draws a third row
+with the tone operator and the colour space swapped. r187 cannot build that
+graph, so the covered texels stay black and the check asserts exactly that
+mismatch against the CPU curve.
+
+| Group     | Newly counted bindings | Evidence                                                                                                                                                                                                                                                                                                                   |
+| --------- | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| #1428 (1) | `renderOutput`         | [Pixel-ratio fixture](../tests/browser/fixtures/shader-render-output-dpr-page.mjs) · [CPU oracle](../tests/browser/fixtures/shader-render-output-dpr-expected.mjs) · [WebGL2 and WebGPU spec](../tests/browser/shader-render-output-dpr.spec.ts) · [Package checks](../packages/render/tests/shader-render-output.test.ts) |
