@@ -161,6 +161,12 @@ specification; until then, entries are grouped by date under **Unreleased**.
   existing `FourError` (`INVALID_APPLICATION_STATE`) — not a `RangeError`, which
   is what the plan's prose says and what the test records as a divergence —
   unchanged in behaviour.
+- `validateColliderDescriptor` still accepts the full §24 32-bit bit set
+  (`ALL_COLLISION_GROUPS` and bits 16–31 included). The 16-bit half is
+  enforced only by the Rapier packers. `addBody` destroys created colliders
+  then the body on a refused `createCollider`; a destroy that itself throws
+  does not replace the original error. `addCollider` rolls back a solver
+  collider whose id read fails before the world indexes it.
 - Ledger delta **0** — no `three/tsl` name. §46's post-processing inclusion is
   still open.
 

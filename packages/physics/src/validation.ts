@@ -40,8 +40,6 @@
 import { FourError } from "@fourjs/core";
 import type { Matrix3 } from "@fourjs/math";
 
-import { ALL_COLLISION_GROUPS } from "./queries.js";
-
 import type {
   AngularJointMotor,
   ColliderDescriptor,
@@ -111,23 +109,11 @@ function requirePositive(field: string, value: number): void {
   }
 }
 
-const SOLVER_COLLISION_HALF_MASK = 0xffff;
-
-/**
- * §24/§37: shipped solver adapters pack each half into 16 bits. `ALL_COLLISION_GROUPS`
- * is the sentinel for "every group"; any other value must fit the half.
- */
-function requireSolverCollisionHalf(field: string, value: number): void {
-  if (value === ALL_COLLISION_GROUPS) {
-    return;
-  }
-  if (
-    !Number.isInteger(value) ||
-    value < 0 ||
-    value > SOLVER_COLLISION_HALF_MASK
-  ) {
+/** §24: `collisionGroups` and `collisionMask` are 32-bit bit sets. */
+function requireBitSet(field: string, value: number): void {
+  if (!Number.isInteger(value) || value < 0 || value > 0xffffffff) {
     fail(
-      `${field} must be an integer in [0, 65535] (or ALL_COLLISION_GROUPS); got ${String(value)} (§24, §37).`,
+      `${field} must be an integer bit set in [0, 0xffffffff]; got ${String(value)} (§24, §85).`,
       { field, value },
     );
   }
@@ -352,10 +338,10 @@ export function validateColliderDescriptor(
     requireNonNegative("density", desc.density);
   }
   if (desc.collisionGroups !== undefined) {
-    requireSolverCollisionHalf("collisionGroups", desc.collisionGroups);
+    requireBitSet("collisionGroups", desc.collisionGroups);
   }
   if (desc.collisionMask !== undefined) {
-    requireSolverCollisionHalf("collisionMask", desc.collisionMask);
+    requireBitSet("collisionMask", desc.collisionMask);
   }
   if (desc.offset !== undefined) {
     requirePlanarVector("offset.position", desc.offset.position, dimension);

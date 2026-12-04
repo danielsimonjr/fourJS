@@ -39,7 +39,7 @@ import {
   RigidBody,
   type CollisionShape,
 } from "../src/index.js";
-import type { PhysicsColliderHandle } from "../src/types.js";
+import type { PhysicsBodyHandle, PhysicsColliderHandle } from "../src/types.js";
 import { FakeSolverAdapter, FakeTuningSolverAdapter } from "./fake-adapter.js";
 
 /** Everything `PhysicsWorldInit` carries except the adapter, which is the fake. */
@@ -770,4 +770,100 @@ describe("#1412a challenger — a refused collider leaves no half-built body (§
     expect(() => world.addBody(node)).not.toThrow();
     expect(adapter.bodies.size).toBe(1);
   });
+
+  it("destroys a collider that already succeeded when a later sibling is refused", async () => {
+    const { adapter, world } = await readyWorld({
+      adapter: new RefuseAfterFirstColliderAdapter(),
+    });
+    const node = bodyNode();
+    attachChild(node, makeCollider());
+
+    expectFourError(() => {
+      world.addBody(node);
+    });
+    expect(adapter.bodies.size).toBe(0);
+    expect(adapter.colliders.size).toBe(0);
+
+    expect(() => world.addBody(bodyNode())).not.toThrow();
+    expect(adapter.bodies.size).toBe(1);
+  });
+
+  it("keeps the original error when rollback destroy throws", async () => {
+    const adapter = new DestroyThrowingAdapter();
+    const world = new PhysicsWorld({ dimension: "2d", adapter });
+    await world.initialize();
+    const node = bodyNode();
+    attachChild(node, makeCollider());
+
+    const error = expectFourError(() => {
+      world.addBody(node);
+    });
+    expect(error.message).toContain("16 bits");
+    expect(error.message).not.toContain("rollback destroy");
+    expect(adapter.bodies.size).toBe(0);
+    expect(adapter.colliders.size).toBe(0);
+  });
+
+  it("destroys a collider whose getColliderId throws during addCollider", async () => {
+    const adapter = new IdThrowingAdapter();
+    const world = new PhysicsWorld({ dimension: "2d", adapter });
+    await world.initialize();
+    const node = bodyNode();
+    world.addBody(node);
+    expect(adapter.bodies.size).toBe(1);
+    expect(adapter.colliders.size).toBe(1);
+
+    const late = makeCollider();
+    attachChild(node, late);
+    const error = expectFourError(() => {
+      world.addCollider(late);
+    });
+    expect(error.message).toContain("collider id refused");
+    expect(world.getColliderHandle(late)).toBeUndefined();
+    expect(adapter.colliders.size).toBe(1);
+    expect(adapter.bodies.size).toBe(1);
+  });
 });
+
+/**
+ * Same refuse as {@link RefusingColliderAdapter}, then throws from destroy so
+ * the world's rollback cannot hide the packer error behind a teardown failure.
+ */
+class RefuseAfterFirstColliderAdapter extends FakeTuningSolverAdapter {
+  override createCollider(desc: ColliderDescriptor): PhysicsColliderHandle {
+    if (this.colliders.size >= 1) {
+      throw new FourError(
+        "INVALID_APPLICATION_STATE",
+        "Rapier packs collision groups into 16 bits; got 65536 (§24, §37).",
+        { context: { field: "collisionGroups", value: 65536 } },
+      );
+    }
+    return super.createCollider(desc);
+  }
+}
+
+class DestroyThrowingAdapter extends RefuseAfterFirstColliderAdapter {
+  override destroyCollider(handle: PhysicsColliderHandle): void {
+    super.destroyCollider(handle);
+    throw new Error("rollback destroyCollider failed");
+  }
+
+  override destroyBody(handle: PhysicsBodyHandle): void {
+    super.destroyBody(handle);
+    throw new Error("rollback destroyBody failed");
+  }
+}
+
+/** Succeeds `createCollider` then refuses the id read used to index it. */
+class IdThrowingAdapter extends FakeTuningSolverAdapter {
+  override getColliderId(handle: PhysicsColliderHandle): number {
+    if (this.colliders.size > 1) {
+      throw new FourError(
+        "INVALID_APPLICATION_STATE",
+        "collider id refused (§85).",
+        { context: { field: "collider" } },
+      );
+    }
+    return super.getColliderId(handle);
+  }
+}

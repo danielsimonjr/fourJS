@@ -548,6 +548,13 @@ describe("Collider §46 layer filtering (#1412a, 2026-12-04)", () => {
     expect(collider.collisionMask).toBe(32768);
   });
 
+  it("still derives a bit-16 membership; the packer, not the collider, refuses it", () => {
+    const { collider } = colliderOn(1 << 16);
+    collider.enableLayerFiltering(1 << 16);
+    expect(collider.collisionGroups).toBe(65536);
+    expect(collider.collisionMask).toBe(65536);
+  });
+
   // --- #1412a challenger pass ------------------------------------------------
 
   it("re-enabling after a disable re-derives from the node's current layer", () => {

@@ -472,7 +472,7 @@ describe("validateColliderDescriptor (§24, §25)", () => {
   );
 
   it.each(["collisionGroups", "collisionMask"] as const)(
-    "rejects a %s outside the solver's 16-bit half",
+    "rejects a %s that is not a 32-bit bit set",
     (field) => {
       expect(
         expectFourError(() => {
@@ -482,13 +482,20 @@ describe("validateColliderDescriptor (§24, §25)", () => {
       expectFourError(() => {
         validateColliderDescriptor(collider({ [field]: -1 }), "2d");
       });
-      const overflow = expectFourError(() => {
-        validateColliderDescriptor(collider({ [field]: 0x1_0000 }), "2d");
+      expectFourError(() => {
+        validateColliderDescriptor(collider({ [field]: 0x1_0000_0000 }), "2d");
       });
-      expect(overflow.message).toContain("must be an integer in [0, 65535]");
-      expect(overflow.message).toContain("65536");
     },
   );
+
+  it("accepts ALL_COLLISION_GROUPS and a bit-16 mask that Rapier later refuses", () => {
+    expect(() => {
+      validateColliderDescriptor(
+        collider({ collisionGroups: 0xffffffff, collisionMask: 1 << 16 }),
+        "2d",
+      );
+    }).not.toThrow();
+  });
 
   it("applies the §21 plane rule to the offset transform", () => {
     const offset = new Transform();
