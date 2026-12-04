@@ -639,3 +639,147 @@ it("maps r187's declared sampler defaults onto native sampler options", async ()
   expect(mipmapped.mipmaps).toBe(true);
   expect([...mipmapped.data]).toEqual([...native.data]);
 });
+
+// ---------------------------------------------------------------------------
+// Challenger additions. Each test pins behaviour a targeted mutation of the
+// decoder survived before it was written: the image-ID field skip, the 15-bit
+// two-byte pixel stride, the declared-pixel-count bound on RLE packets, the
+// high byte of a 16-bit palette index, and RLE packets that cross a row
+// boundary under a top-origin descriptor.
+// ---------------------------------------------------------------------------
+
+it("recovers the image when the file carries a non-empty image identification field", async () => {
+  // The header's first byte is the ID-field length: both decoders must skip
+  // those bytes before the first pixel, palette or packet. A decoder that
+  // starts the payload at byte 18 reads the four ID bytes as pixels here.
+  const header = new Uint8Array(18);
+  header[0] = 4;
+  header[2] = RGB;
+  write16(header, 12, 2);
+  write16(header, 14, 1);
+  header[16] = 24;
+  const bytes = new Uint8Array([
+    ...header,
+    9,
+    9,
+    9,
+    9,
+    ...colourBytes([255, 0, 0]),
+    ...colourBytes([0, 0, 255]),
+  ]);
+  const { reference, native } = await decode(bytes);
+  expectSameImage(reference, native);
+  expect(fourTexel(native, 0, 0)).toEqual([255, 0, 0, 255]);
+  expect(fourTexel(native, 1, 0)).toEqual([0, 0, 255, 255]);
+});
+
+it("decodes successive 15-bit pixels two bytes apart, which r187 refuses", async () => {
+  // A 15-bit pixel still occupies two bytes, so the row's second pixel is
+  // read at byte offset 2, not 1: a stride of floor(15 / 8) would read the
+  // first pixel's high byte as the second pixel's low one and decode green
+  // as red. r187 refuses 15-bit before any pixel is read (recorded
+  // divergence), so only the native side is compared against the authors.
+  const bytes = tgaFile({
+    width: 2,
+    height: 1,
+    depth: 15,
+    payload: [0x1f, 0x00, 0xe0, 0x03],
+  });
+  expect(() => new TGALoader().parse(bytes.slice().buffer)).toThrow(
+    /Invalid pixel size 15/,
+  );
+  const native = await createTgaTextureLoader().parse(bytes.slice().buffer);
+  expect([...native.data]).toEqual([0, 0, 255, 255, 0, 255, 0, 255]);
+});
+
+it("refuses an RLE repeat packet that would overrun the declared pixel count", async () => {
+  // A repeat packet of three pixels for a 2 x 1 image cannot be placed: the
+  // packet-count bound must refuse it, not wrap the extra pixels off the end
+  // of the image. r187 also fails here, but from an unguarded
+  // pixel_data.set past the buffer (a TypedArray range error), so both
+  // engines refuse — fourJS with its packet error instead.
+  const bytes = tgaFile({
+    type: RLE_RGB,
+    width: 2,
+    height: 1,
+    payload: [0x82, 255, 0, 0],
+  });
+  expect(() => new TGALoader().parse(bytes.slice().buffer)).toThrow();
+  await expect(
+    createTgaTextureLoader().parse(bytes.slice().buffer),
+  ).rejects.toThrow(/Invalid TGA pixel packet/);
+});
+
+it("reads the high byte of a 16-bit palette index", async () => {
+  // Index 256 is stored little-endian as bytes [0, 1]; a decoder that reads
+  // only the low byte resolves it to entry 0 and returns red instead of
+  // blue. r187 refuses the 300-entry map (recorded divergence), so the
+  // lookup is asserted against the authored entries.
+  const entries = [];
+  for (let entry = 0; entry < 300; entry++) {
+    entries.push(
+      entry === 0 ? [255, 0, 0] : entry === 256 ? [0, 0, 255] : [0, 0, 0],
+    );
+  }
+  const bytes = tgaFile({
+    type: INDEXED,
+    width: 2,
+    height: 1,
+    depth: 16,
+    colormap: { depth: 24, entries },
+    payload: [0, 1, 0, 0],
+  });
+  expect(() => new TGALoader().parse(bytes.slice().buffer)).toThrow(
+    /Invalid type colormap data/,
+  );
+  const native = await createTgaTextureLoader().parse(bytes.slice().buffer);
+  expect(fourTexel(native, 0, 0)).toEqual([0, 0, 255, 255]);
+  expect(fourTexel(native, 1, 0)).toEqual([255, 0, 0, 255]);
+});
+
+it("matches r187 on RLE packets that cross a row boundary under a top-origin descriptor", async () => {
+  // The stored order is top row first (descriptor 32) and the repeat packet
+  // does not respect the scan-line boundary: a raw packet of two, then a
+  // repeat of two whose second texel lands on the next row's first column,
+  // then a raw packet of two. The rows stay non-uniform and differ from each
+  // other, and every texel is asserted, so a decoder that reset its column
+  // per packet, or mirrored the rows, disagrees with r187 here.
+  const authored = [
+    [
+      [255, 0, 0],
+      [0, 255, 0],
+      [0, 0, 255],
+    ],
+    [
+      [0, 0, 255],
+      [40, 50, 60],
+      [70, 80, 90],
+    ],
+  ];
+  const bytes = tgaFile({
+    type: RLE_RGB,
+    width: 3,
+    height: 2,
+    descriptor: 32,
+    payload: [
+      0x01,
+      ...colourBytes([255, 0, 0]),
+      ...colourBytes([0, 255, 0]),
+      0x81,
+      ...colourBytes([0, 0, 255]),
+      0x01,
+      ...colourBytes([40, 50, 60]),
+      ...colourBytes([70, 80, 90]),
+    ],
+  });
+  const { reference, native } = await decode(bytes);
+  expectSameImage(reference, native);
+  const seen = new Set();
+  for (let y = 0; y < 2; y++) {
+    for (let x = 0; x < 3; x++) {
+      expect(fourTexel(native, x, y)).toEqual([...authored[y][x], 255]);
+      seen.add(fourTexel(native, x, y).join(","));
+    }
+  }
+  expect(seen.size).toBe(5);
+});
