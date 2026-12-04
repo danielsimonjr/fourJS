@@ -46,7 +46,14 @@ function finiteScatteringTriple(
   return triple;
 }
 
-/** Uniform world scale per axis; refuses shear and non-uniform scale for emission marching. */
+/**
+ * Uniform world scale per axis; refuses shear and non-uniform scale for emission
+ * marching. Both shaders pack one scalar (`worldStep = delta * p[8].z`). r187's
+ * `VolumetricLightingModel` instead marches camera→fragment in world space
+ * (`stepSize = length(endPos - startPos) / steps`), so a general affine mesh
+ * still has a correct world-length step. That case is tracked as #1508; this
+ * packet keeps the similarity refusal the challenger tests pin.
+ */
 function emissionVoxelWorldScale(matrix: Matrix4): number {
   const axes = [0, 1, 2].map((i) =>
     new Vector3().setFromMatrixColumn(matrix, i),

@@ -35,6 +35,14 @@ scatteringNode` (a decay-0 point light has attenuation exactly 1), so an
   `matrixWorld` even when column lengths match: the emission shader carries
   one voxel world-scale scalar, so the matrix must be a uniform-scale similarity
   (same orthogonality test as sculpt picking).
+- 2026-12-04 — #1404 closer: r187 `VolumetricLightingModel` marches
+  camera→fragment in world space (`stepSize = length(endPos − startPos) /
+steps`, samples at `startPos + rayDir * distTravelled`). That handles a
+  sheared or non-uniformly scaled mesh. fourJS emission uses one scalar
+  `worldStep = delta * p[8].z`, so the similarity refusal stays. General
+  affine is [#1508](https://github.com/danielsimonjr/fourJS/issues/1508),
+  not this packet: the comparison is a uniformly scaled unit box and the
+  challenger tests pin the refusal. Ledger still **815 of 819**.
 - 2026-12-04 — **#1407b `.four` binary writer.** `encodeFourBinaryPackage`
   lives in `packages/serialization/src/four-binary-writer.ts` and is the only
   thing that emits a package; the layout is still `docs/guides/four-binary.md`

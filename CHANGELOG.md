@@ -37,7 +37,9 @@ specification; until then, entries are grouped by date under **Unreleased**.
   off) and its volumetric lighting model are asserted on the probe.
   `scalar-volume-page.ts` is untouched. Ledger delta 0 —
   `VolumeNodeMaterial` is not a `three/tsl` binding and the documented lower
-  bound stays **815 of 819**.
+  bound stays **815 of 819**. Native emission still requires a similarity
+  `matrixWorld`; r187's world-space march on a general affine mesh is
+  [#1508](https://github.com/danielsimonjr/fourJS/issues/1508).
 
 ### 2026-12-04 — The `.four` binary package writer
 
