@@ -10,6 +10,27 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-04 — **Fill-pass complexity guards are counts, not clocks (#1516).**
+  `packages/geometry/tests/path-bowtie.test.ts` used wall-clock budgets for
+  `fillRings` (100 ms convex 2000-gon, 1 s 200-vertex star) and flaked on shared
+  CI runners at 110 ms (#1513) and 165 ms (#1515, #1516), passing on re-run. A
+  duration on a shared host measures the host; the property actually wanted was
+  _which loop runs_. `packages/geometry/src/fill-work.ts` is now the internal
+  probe (`measureFillRingsWork`, counters `points` / `corners` / `pairChecks` /
+  `predicates` / `bandEdges` / `vertexPairs`), each tick one comparison against
+  an `undefined` module-level probe, **never exported from the barrel**. The
+  tests assert: convex `pairChecks === 0` and `bandEdges === 0`; linear counters
+  grow < 8× from n to 4n (quadratic gives 16×); the star sets both non-zero; a
+  concave sawtooth pays > 10⁶ pair checks at n = 2000 and > 8× from n to 4n.
+  Mutation evidence (recorded so nobody has to re-derive it): an O(n²) loop on
+  the convex fast path → growth 15.9 (> 8) fails; removing the self-scan skip →
+  `pairChecks` 374 750 ≠ 0 fails; `isRingConvex` always true → 11 tests fail.
+  Do not reintroduce a timing assertion in a unit test for this pass.
+  **Gotcha:** the repeated-vertex pre-pass is Θ(n²) for _every_ input, convex
+  included, so a convex fill is **not** linear in wall-clock despite skipping the
+  crossing scan — which is exactly why the test asserts the crossing-scan count
+  rather than total work or a duration. `benchmarks/fill-rings.mjs` records that
+  absolute cost; it asserts counts only.
 - 2026-12-04 — **#1408c TGA comparison (Part of #1408, ledger delta 0).** r187
   `TGALoader.parse` returns RGBA8 `data` indexed `(y * width + x) * 4` with
   `y = 0` the **top** image row, plus `flipY: true`, `generateMipmaps: true`
