@@ -694,6 +694,14 @@ Maximum call stack size exceeded` inside `Node.build()` and r187's readback
   types by name to keep the import typed without `any`/`@ts-ignore`. Ledger
   delta **0**; the bound stays **815 of 819**.
 
+- 2026-12-04 — #1486 closer: the three-graph allowlist matches the path
+  relative to `tests/browser/fixtures/`, not the basename, so a nested
+  `storage-image-page.mjs` cannot inherit the constants.js exception.
+  Mixed named `{ type X, Value }` import/export clauses stay runtime loads;
+  `export type { … }` and `export { type X }` stay erased. `strippedOfComments`
+  still deletes comment bodies via `blankedComments` (callers:
+  `check-docs.mjs`, `apply-publish-names.mjs`, the dependency-graph generator).
+
 - **2026-09-20 — Dogfood cycle 10: `math`, `scene`, `core` — the last three
   packages never dogfooded, and the ones everything depends on.** Three
   agents, consumer seat through the umbrella subpaths only, Node + Chrome.

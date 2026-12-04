@@ -25,10 +25,12 @@ specification; until then, entries are grouped by date under **Unreleased**.
   and also imports `three/tsl` or `three/webgpu` (static, side-effect or dynamic
   import, comments stripped first). One allowlist entry — `NodeAccess` from the
   import-free `three/src/nodes/core/constants.js` in `storage-image-page.mjs` —
-  is named with its reason, and the test fails if a second file borrows it or if
-  the pinned constants module grows an import. A negative self-test feeds the
-  scanner a synthetic offending import and expects failure. Ledger delta **0**;
-  the bound stays **815 of 819**.
+  is named with its relative fixture path, and the test fails if a second file
+  borrows it, if a nested file shares only the basename, or if the pinned
+  constants module grows an import. Mixed `{ type X, Value }` import and export
+  clauses count as runtime loads; type-only `export type` / `export { type X }`
+  do not. A negative self-test feeds the scanner a synthetic offending import
+  and expects failure. Ledger delta **0**; the bound stays **815 of 819**.
 - `tests/browser/fixtures/three-tsl-display-nodes.d.ts` declares the two
   `three/tsl` names that `@types/three@0.187.0` only defaults, re-exporting the
   types the pinned package already ships, so the fixture keeps one module graph

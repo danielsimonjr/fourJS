@@ -31,8 +31,9 @@ const FIXTURES = new URL("../../../tests/browser/fixtures/", import.meta.url);
  * The only accepted `three/src` import: a plain constants module with no
  * imports of its own, so it does not pull a second node core into the page.
  * `storage-image-page.mjs` needs `NodeAccess` and `three/tsl` does not
- * re-export it. The allowlist is one (file, specifier) pair: a second file
- * using the specifier fails, and so does any other `three/src` import in the
+ * re-export it. The allowlist is one (relative-path, specifier) pair from the fixtures
+ * root: a second file using the specifier fails, a nested file that only
+ * shares the basename fails, and so does any other `three/src` import in the
  * allowlisted file.
  */
 const ALLOWED = [
@@ -130,22 +131,19 @@ const isThreeSource = (specifier) =>
  * The `three/src` specifiers that break the one-graph rule, given a file name
  * and its source. An empty array means the file is clean.
  *
- * @param {string} file Fixture file name, for the allowlist.
+ * @param {string} file Path relative to `tests/browser/fixtures/`.
  * @param {string} source Fixture source text.
  * @returns {string[]} Offending specifiers.
  */
 export function secondGraphImports(file, source) {
-  const base = file.includes("/")
-      ? file.slice(file.lastIndexOf("/") + 1)
-      : file,
-    specifiers = specifiersOf(source),
+  const specifiers = specifiersOf(source),
     graph = specifiers.filter((specifier) => GRAPH_SPECIFIERS.has(specifier)),
     sources = specifiers.filter(isThreeSource);
   if (graph.length === 0) return [];
   return sources.filter(
     (specifier) =>
       !ALLOWED.some(
-        (entry) => entry.file === base && entry.specifier === specifier,
+        (entry) => entry.file === file && entry.specifier === specifier,
       ),
   );
 }
@@ -192,6 +190,13 @@ it("allows the storage-image constants import only where it is named", () => {
   expect(
     secondGraphImports(
       "another-page.mjs",
+      `import * as T from "three/webgpu";\nimport { NodeAccess } from "${entry.specifier}";\n`,
+    ),
+  ).toEqual([entry.specifier]);
+  // Basename matching would allow a nested copy of the same file name.
+  expect(
+    secondGraphImports(
+      `nested/${entry.file}`,
       `import * as T from "three/webgpu";\nimport { NodeAccess } from "${entry.specifier}";\n`,
     ),
   ).toEqual([entry.specifier]);
@@ -256,6 +261,12 @@ it("passes fixtures that use one graph, or cite three/src only in prose", () => 
       'import { vec4 } from "three/tsl";\nimport ScreenNode, { type RenderOutputNode } from "three/src/nodes/display/ScreenNode.js";',
     ),
   ).toEqual(["three/src/nodes/display/ScreenNode.js"]);
+  expect(
+    secondGraphImports(
+      "mixed-named-page.ts",
+      'import { vec4 } from "three/tsl";\nimport { type RenderOutputNode, ScreenNode } from "three/src/nodes/display/ScreenNode.js";',
+    ),
+  ).toEqual(["three/src/nodes/display/ScreenNode.js"]);
 });
 
 // --- Challenger additions (#1486) -------------------------------------------
@@ -280,6 +291,21 @@ it("catches an `export * from` that loads three/src beside the graph", () => {
       'import * as T from "three/webgpu";\nexport * from "three/src/nodes/display/RenderOutputNode.js";',
     ),
   ).toEqual(["three/src/nodes/display/RenderOutputNode.js"]);
+});
+
+it("treats mixed export clauses as runtime loads and type-only exports as erased", () => {
+  expect(
+    secondGraphImports(
+      "mixed-export-page.ts",
+      'import { vec4 } from "three/tsl";\nexport { type ScreenNode, RenderOutputNode } from "three/src/nodes/display/RenderOutputNode.js";',
+    ),
+  ).toEqual(["three/src/nodes/display/RenderOutputNode.js"]);
+  expect(
+    secondGraphImports(
+      "type-export-page.ts",
+      'import { vec4 } from "three/tsl";\nexport type { ScreenNode } from "three/src/nodes/display/ScreenNode.js";\nexport { type RenderOutputNode } from "three/src/nodes/display/RenderOutputNode.js";',
+    ),
+  ).toEqual([]);
 });
 
 it("catches a dynamic import whose specifier sits in a template literal", () => {
@@ -333,7 +359,9 @@ it("scans every module fixture file, including any nested subfolder", () => {
   // Everything unscanned is a recorded non-module format (today: GLSL only),
   // so a new fixture format fails here instead of escaping the guard.
   const scanned = new Set(fixtureFiles),
-    unscanned = readdirSync(FIXTURES).filter((file) => !scanned.has(file));
+    unscanned = readdirSync(FIXTURES, { recursive: true }).filter(
+      (file) => /\.[a-z0-9]+$/i.test(file) && !scanned.has(file),
+    );
   expect(
     unscanned.every((file) => file.endsWith(".glsl")),
     `unscanned non-module fixtures: ${unscanned.join(", ")}`,
