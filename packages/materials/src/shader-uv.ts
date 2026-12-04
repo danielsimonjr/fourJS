@@ -182,11 +182,23 @@ export function depthSafeShaderUv(
     .choose(screenUv, refractedUv);
 }
 
-/** Deterministic scalar noise from 2D shader coordinates using the r187 rand function. */
-export function shaderCoordinateRandom(uv: ShaderExpression): ShaderExpression {
-  return uv
-    .dot([12.9898, 78.233])
-    .mod(Math.PI)
+/** The sine-argument fold of the shared coordinate hash. `"modPi"` folds the
+ * dot product with `mod(·, π)` before `sin` (r187 `common.glsl.js` `rand()`,
+ * triangle-blur style); `"plain"` hashes the raw dot product (r187
+ * `HalftoneShader`/`DigitalGlitchShader` style). The two variants disagree
+ * wherever the folded argument crosses an odd multiple of π, so call sites
+ * must name the one their reference pass uses. */
+export type ShaderRandomVariant = "modPi" | "plain";
+
+/** Deterministic scalar noise from 2D shader coordinates, in the named variant. */
+export function shaderCoordinateRandom(
+  uv: ShaderExpression,
+  variant: ShaderRandomVariant = "modPi",
+): ShaderExpression {
+  if (variant !== "modPi" && variant !== "plain")
+    throw new RangeError("Unknown coordinate-random variant.");
+  const dotted = uv.dot([12.9898, 78.233]);
+  return (variant === "plain" ? dotted : dotted.mod(Math.PI))
     .sin()
     .multiply(43758.5453)
     .fract();

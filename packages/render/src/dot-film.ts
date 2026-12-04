@@ -1,4 +1,8 @@
-import { ShaderGraphBuilder, type ShaderGraph } from "@fourjs/materials";
+import {
+  ShaderGraphBuilder,
+  shaderCoordinateRandom,
+  type ShaderGraph,
+} from "@fourjs/materials";
 import { Vector2 } from "@fourjs/math";
 import type { GraphEffect, ScreenEffectRenderer } from "./effect-pass.js";
 import type { RenderTarget } from "./render-target.js";
@@ -34,13 +38,9 @@ function filmGraph(): ShaderGraph {
   const b = new ShaderGraphBuilder("screen"),
     source = b.sampler("source"),
     base = source.swizzle("xyz");
-  const uv = b.uv().add(b.uniform("time", "float")).fract();
-  const hash = uv
-    .dot([12.9898, 78.233])
-    .mod(Math.PI)
-    .sin()
-    .multiply(43758.5453)
-    .fract();
+  const hash = shaderCoordinateRandom(
+    b.uv().add(b.uniform("time", "float")).fract(),
+  );
   const grain = base.add(base.multiply(hash.add(0.1).clamp()));
   const rgb = base.mix(grain, b.uniform("intensity", "float"));
   const luma = rgb.dot([0.2126, 0.7152, 0.0722]);

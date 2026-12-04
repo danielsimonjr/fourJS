@@ -450,6 +450,7 @@ export {
   rotateMaterialXVector,
   spherizeShaderUv,
   shaderCoordinateRandom,
+  type ShaderRandomVariant,
   spriteSheetShaderUv,
   shaderChecker,
   shaderShapeCircle,
