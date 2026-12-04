@@ -413,6 +413,30 @@ Check all of these before you push.
   sentence that says the PR does not close the issue. The plan's last
   sub-packet is the only one that writes `Closes #N`, and only after the other
   parts are already on `main`.
+- **One three module graph.** A browser fixture imports r187 from `three/tsl`
+  or `three/webgpu` only. `three/src/...` is a second copy of the node core
+  (`tsl.RenderOutputNode === src.default` is false). #1485's
+  `screen-coordinate-page.ts` imported `RenderOutputNode` and `ScreenNode`
+  from `three/src/nodes/display/` beside `three/tsl`, and at pixel ratio 2
+  `Node.build()` threw `RangeError: Maximum call stack size exceeded` while
+  the r187 reference went black. That is issue #1486. `three/src/nodes/core/constants.js`
+  has no further imports and may stay allowlisted. Do not import `SMAAPass`:
+  it pulls `three/src`.
+- **Named-comparison prose is not code.** In `docs/R187-TSL-ENTRYPOINT.md`,
+  a fenced code span or an inline code span inside the "Named comparisons"
+  prose is parsed as a binding by `tools/ci/parity-ledgers.mjs` and the page
+  stops routing. Write that prose as sentences. Backtick only a `three/tsl`
+  export that the ledger is supposed to count.
+- **Premultiplied alpha needs a fractional alpha.** An opaque swatch
+  (`alpha = 1`) is identical whether or not the RGB was premultiplied.
+  #1483's texture JSON round trip had to use a non-default
+  `premultiplyAlpha` with an alpha below 1 before the flag changed a byte.
+  A row that claims premultiplication uses alpha `0.5` and a non-grey RGB.
+- **Divergence is a source quote.** A sentence that fourJS and r187 disagree
+  is not evidence. Open the pinned `three@0.187.0` file, quote the function,
+  and show the texel where the two results differ. #1409d-b's note that
+  native FXAA diverges was that kind of sentence. The #1409e FXAA packet
+  checks `FXAAShader.js` before it repeats the claim.
 
 ## Definition of done
 
