@@ -13,12 +13,23 @@ type Triplet = [number, number, number];
 /** A Wavefront texture reference in the material library’s coordinate system. */
 export interface MtlTexture {
   uri: string;
+  /** Scale from -s, in the file’s u, v, w order; w defaults to 1. */
   scale: Triplet;
+  /** Offset from -o, in the file’s u, v, w order; w defaults to 0. */
   offset: Triplet;
   clamp: boolean;
   bumpMultiplier: number;
   /** Base and gain applied to sampled values by the -mm option. */
   range: [number, number];
+  /**
+   * Colour space of the image texels — `"srgb"` for the diffuse and emissive
+   * slots and `"linear"` for every other slot, matching r187 `MTLLoader`’s
+   * `setMapForType`, which assigns `SRGBColorSpace` to `map` and `emissiveMap`
+   * and leaves the rest without a colour space. A resolver decodes the map
+   * accordingly (§60a); the material channels themselves stay in the authored
+   * 0–1 sRGB encoding.
+   */
+  colorSpace: "srgb" | "linear";
 }
 /** Conversion settings for Wavefront material libraries from different exporters. */
 export interface MtlLoaderOptions extends MeshLoaderOptions {
@@ -64,7 +75,10 @@ function numeric(token: string | undefined) {
   if (!Number.isFinite(value)) invalid("Expected finite MTL number.");
   return value;
 }
-function texture(args: string[]): MtlTexture {
+function texture(
+  args: string[],
+  colorSpace: MtlTexture["colorSpace"],
+): MtlTexture {
   const map: MtlTexture = {
     uri: "",
     scale: [1, 1, 1],
@@ -72,6 +86,7 @@ function texture(args: string[]): MtlTexture {
     clamp: false,
     bumpMultiplier: 1,
     range: [0, 1],
+    colorSpace,
   };
   let i = 0;
   while (i < args.length && args[i].startsWith("-")) {
@@ -114,6 +129,8 @@ const maps = new Map<string, keyof MtlMaterial["maps"]>([
   ["disp", "displacement"],
   ["map_d", "alpha"],
 ] as const);
+/** Slots whose texels r187 `MTLLoader` tags `SRGBColorSpace`. */
+const srgbMaps = new Set<keyof MtlMaterial["maps"]>(["diffuse", "emissive"]);
 
 /** Reads named Wavefront materials for selection by OBJ usemtl ranges. */
 export function createMtlLoader(
@@ -172,7 +189,10 @@ export function createMtlLoader(
             }
           } else if (map) {
             budget.take(128);
-            material.maps[map] = texture(args);
+            material.maps[map] = texture(
+              args,
+              srgbMaps.has(map) ? "srgb" : "linear",
+            );
           } else if (op === "ns") material.shininess = numeric(args[0]);
           else if (op === "ni") material.opticalDensity = numeric(args[0]);
           else if (op === "illum")

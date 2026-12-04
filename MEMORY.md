@@ -31,6 +31,66 @@ readable; never delete the pointer itself.
   (measured 0.3052), the same reason the older gtao test averaged rows.
   (5) The r187 GTAOShader transcription is proven input-exact to 2.3e-4; both
   Playwright projects produce bit-identical AO outputs.
+- 2026-12-04 — #1409e-2 closer (PR #1497): merged `origin/main` (brought in
+  #1408a). No ledger change. Bound stays **815 of 819** (526 + 289). Independent
+  review kept the r187 add-on import (`BokehShader` from `BokehShader2.js`),
+  unpacked `.x` depth, `dithering` 0, `RINGS` 3 / `SAMPLES` 4, both Playwright
+  projects, and the CPU oracle. Do not write `Closes #1409`.
+
+- 2026-12-04 — #1409e-2 (Bokeh2/DOFMip, ledger delta 0 — crediting is
+  #1409e-9's). Facts worth keeping: (1) `BokehShader2` declares **no
+  `DEPTH_PACKING` define at all** and reads `texture2D( tDepth, vUv.xy ).x`, so
+  the #1409e-0 harness's red-channel window depth is already its form — the
+  `DEPTH_PACKING = 0` caution belongs to the v1 `BokehShader` of #1409e-1 only.
+  (2) fourJS's `createOpticalBokehPass` samples a 24-bit depth attachment while
+  r187 reads the harness's half-float red copy. The check gates both red
+  channels to the oracle's half-rounded depth exactly; a single half-float
+  oracle for every row keeps CPU/GPU agreement within the bound (worst prediction
+  gap 7.4e-4; worst fourJS/r187 gap 9.8e-4 on Bokeh2). The challenger's
+  saturated `maxblur` pair clamps away any residual thin-lens divergence. (3) `DOFMipMapShader` and `createMipDepthOfFieldEffect`
+  share one read (red channel) and compare bit-for-bit; their only term is the
+  measured mip-filter deviation, 1.26e-4 over the write unit, carried as
+  `MIP_FILTER_LEVEL_DEVIATION` (`2^-12`). (4) A `generateMipmap` chain of an
+  RGBA8 image must round **each** level back to eight bits — a float model
+  drifts a whole level by level 3. (5) `BokehShader2`'s ring taps and chromatic
+  fringe are unobservable on a texel inside one flat surface (every tap reads
+  the same colour), so a honest row pins the circle of confusion and the
+  highlight boost, not the gather's internal weighting; a row crossing a
+  silhouette would see them but no such footprint stays on harness-gated
+  texels. (6) `ShaderPass.render` overwrites its `textureID` uniform with
+  `readBuffer.texture`, so two modules with different colour inputs need
+  separate read targets. (7) A `Uint16Array` readback flip must stride in
+  _words_, not bytes.
+- 2026-12-04 — challenger amendment to #1409e-2's fact (5) above, from the
+  adversarial pass on PR #1497: a silhouette-crossing row that observes the
+  gather's ring bias, fringe offsets and `RINGS`/`SAMPLES` **does** exist —
+  saturate the blur clamp first. At `focalDepth` 1 the thin-lens blur is
+  1.75–2.28 at every harness texel, so `clamp(blur, 0, 1)` makes both
+  engines' depth reads agree exactly and the crossing gather holds the
+  standard bound; the pair varies `maxblur` (1 vs 0.5) instead of
+  `focalDepth`/`fstop`, because a saturated pair cannot move its pixels
+  otherwise. On the flat rows the "perturbing CoC/linearize/focalDepth by a
+  few per cent fails" claim is false (measured 5e-4–1e-3, inside the ~2e-3
+  tolerance) — those terms are pinned only grossly; the crossing rows pin
+  them at 2.6e-1.
+- 2026-12-04 — **#1408a MTL comparison (Part of #1408, ledger delta 0).** r187
+  `MTLLoader` keeps every non-colour directive as the raw line remainder, so
+  `materialsInfo.<name>.ns` is the string `"32"`; the number appears only when
+  `create()` builds the `MeshPhongMaterial`. `Kd`/`Ks`/`Ke` are decoded to the
+  working colour space by `ColorManagement.colorSpaceToWorking(…, SRGB)`, whose
+  rounded constants differ from the exact IEC curve by a few parts in 10^11 —
+  not by anything a half-float or a pixel could see, but enough that the test
+  compares within `1e-10` instead of `toEqual`. `setMapForType` tags only `map`
+  and `emissiveMap` with `SRGBColorSpace`; every other slot keeps `""`. Four
+  r187 defects are **not** copied: `getTextureParams` splices four tokens for
+  `-s` and `-o` while Wavefront writes w only when non-zero, so a two-value
+  `-o -0.5 1 red.png` leaves `texture.offset` at `(0, 0)` and loads
+  `-0.5 1 red.png`; `-clamp` is not a recognised option, so it stays in the
+  filename and the sampler keeps `RepeatWrapping`; `createMaterial_` parses
+  `d -halo 0.5` as NaN and leaves opacity 1; and it has no `map_ka` case, so
+  ambient maps never load. fourJS now records a `colorSpace` on every
+  `MtlTexture`.
+
 - 2026-12-04 — #1403a point/sprite node-override comparison (Part of #1403,
   ledger delta 0). Facts worth keeping: (1) r187's `PointsNodeMaterial`
   point path (`setupVertexSprite`) builds its quad from the raw
