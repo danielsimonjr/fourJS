@@ -46,6 +46,8 @@
  * with no free sample anywhere.
  */
 
+import { bilinearSample } from "./addon-scene-inputs-expected.mjs";
+
 /** Source width in texels. */
 export const WIDTH = 8;
 /** Source height in texels. */
@@ -112,23 +114,12 @@ export function texelUv(bx, by, width = WIDTH, height = HEIGHT) {
  * `LinearFilter` default on a non-repeating texture.
  */
 export function sampleSource(u, v, width = WIDTH, height = HEIGHT) {
-  const x = u * width - 0.5,
-    y = v * height - 0.5;
-  const x0 = Math.floor(x),
-    y0 = Math.floor(y);
-  const fx = x - x0,
-    fy = y - y0;
-  const at = (bx, by) =>
-    sourceTexel(
-      Math.min(width - 1, Math.max(0, bx)),
-      Math.min(height - 1, Math.max(0, by)),
-    );
-  return [0, 1, 2, 3].map(
-    (c) =>
-      at(x0, y0)[c] * (1 - fx) * (1 - fy) +
-      at(x0 + 1, y0)[c] * fx * (1 - fy) +
-      at(x0, y0 + 1)[c] * (1 - fx) * fy +
-      at(x0 + 1, y0 + 1)[c] * fx * fy,
+  return bilinearSample(
+    (bx, by) => sourceTexel(bx, by),
+    u * width,
+    v * height,
+    width,
+    height,
   );
 }
 

@@ -45,6 +45,77 @@ specification; until then, entries are grouped by date under **Unreleased**.
   graph is not the plain-colour graph. Ledger delta 0 (815 of 819):
   `Line2NodeMaterial` is not a `three/tsl` key.
 
+### 2026-12-04 — SSR and FXAA compared on the shared scene inputs (#1409e-5)
+
+- New `tests/browser/fixtures/addon-scene-trace-page.mjs` and its oracle,
+  check and both Playwright specs compare r187 `SSRShader` and
+  `FXAAShader` over the shared 32×32 scene-input harness on WebGL2 and
+  WebGPU, with `packages/fourjs/tests/r187-shader-addons-e5.test.mjs`
+  pinning the packet scope and the transcriptions. `SSRShader` runs
+  `maxDistance` (2/8) and `thickness` (0.05/0.5) rows; the harness's
+  visible surfaces reflect into empty space under the harness camera, so
+  the renderer-free port traces zero writes over all 1024 texels on either
+  engine's images and the rows hold the miss path three-way. Reflective-camera
+  rows exercise landed hits (`maxDistance` 0.1/2 so the distance-break
+  clamp is observable; `thickness` 0.05/0.5 once hits land).
+  `createScreenSpaceReflectionPass` selects the
+  r187 screen-space march with `kernel: "r187"`; the default `"view-space"`
+  kernel keeps the original fourJS path (including packed mask normals) and
+  is never inferred from texture size. The comparison composites the
+  unblurred scratch buffer — r187 `OUTPUT.SSR`, not `OUTPUT.Default` (Default
+  is the blurred composite). FXAA adds `{ kind: "fxaa", variant: "r187" }`
+  for the r187 kernel; `{ kind: "fxaa" }` stays the quality variant. The
+  first-3d-scene gzip budget is 60.64 kB (was 60.63 kB) for the r187 FXAA
+  kernel in the WebGL effect program. Ledger
+  delta 0;
+  `docs/R187-SHADER-ADDONS.md` and the shared scope test are untouched.
+
+### 2026-12-04 — Halftone and velocity scene-input add-ons compared per uniform
+
+- Eighteen `HalftoneShader` rows (two per uniform: plan `radius`, `rotateR` and
+  `scatter`, plus `blending`, `greyscale`, all five `shape` values including
+  `line`/`diamond`, and `multiply`/`add`/`lighter`/`darker` blending modes) and
+  four `VelocityShader` rows (a camera pan and a model
+  translation, each at two published matrix pairs) now draw on the shared
+  #1409e-0 32×32 scene-input harness, on WebGL2 and WebGPU, against a
+  renderer-free CPU port of both pinned sources in
+  `tests/browser/fixtures/addon-scene-motion-expected.mjs`
+  (#1409e-6, Part of #1409).
+- Every Halftone row samples texels where all twenty-seven of its gather taps
+  lie on one uniform colour, which takes the disc-angle hash off the pixel.
+  The CPU port evaluates `sin`/`cos` with SwiftShader's order-5 polynomial
+  (`ShaderCore.cpp`), the same function the pinned ANGLE and Dawn adapters run
+  on a uniform. Host `cos(π/4)` is `0.707106769`; the uniform on that adapter
+  is `0.707151353`, and the line shape's two in-slope corners turn the
+  `0.00285` texel phase error into the old `4.612e-3` (a constant-folded
+  probe matched libm to 4e-6 and hid this). With the polynomial in the port,
+  float32 ShaderPass output matches to `2.2e-6` and the half-float store is
+  the rest: measured worst `1.20e-4` (bound `1.3e-4`) on the zero-scatter
+  rows and `3.0e-5` (bound `6e-5`) on `scatter = 0.5`. A hash replaced by
+  zero, by the unhashed grid position, or by a random stand-in still moves
+  the sampled texels by 0.05 to 0.22. Both engines agree with each other.
+- The clamp-to-edge bilinear sampler and its footprint, and SwiftShader's
+  `sin`/`cos`, now live once in `addon-scene-inputs-expected.mjs`. The DOF2
+  and motion oracles import them; the DOF v1 field sample and the film
+  source sample use the same weights. Bounds stay `1.3e-4` and `6e-5`.
+- `VelocityShader` is a vertex-stage material, not a screen filter. Its
+  `modelMatrixPrev`, `currentProjectionViewMatrix` and
+  `previousProjectionViewMatrix` are published, fourJS `MotionVectorPass`
+  reproduces the same pair across two renders of the harness box, and the
+  oracle is the NDC delta of a box-interior vertex. r187's packed
+  `packDepthToRG` output matches to a measured 9.6e-3 and fourJS's signed-UV
+  output to 1.3e-4. The published matrix pairs keep the camera's view depth
+  unchanged, so `w` is equal on both sides of the subtraction and the two
+  encodings are comparable.
+- `createAddonSceneInputs` also returns the harness's `box` and `sphere`
+  meshes, so a later packet can draw one of them without rebuilding the scene.
+- Both Playwright projects run
+  (`tests/browser/addon-scene-motion.spec.ts` and
+  `tests/browser/webgpu/addon-scene-motion.spec.ts`), the packet's scope test is
+  `packages/fourjs/tests/r187-shader-addons-e6.test.mjs`, and the parity ledger
+  delta is 0 — crediting is #1409e-9's. `docs/R187-SHADER-ADDONS.md` and the
+  shared scope test are untouched.
+
 ### 2026-12-04 — TGA decoder compared with r187 TGALoader (#1408c)
 
 - `packages/assets/tests/tga-r187.test.mjs` decodes the same bytes with the
@@ -135,38 +206,16 @@ specification; until then, entries are grouped by date under **Unreleased**.
   the destination clear colour survives. Ledger
   delta 0 — crediting is #1409e-9's.
 
+> > > > > > > origin/main
+
 ### 2026-12-04 — Volume node-material sampling graphs compared with r187 (#1404)
 
 - `packages/render` `ScalarVolume` gained an emission–absorption march
-  (`mode: "emission"`) with an authored `steps` count (1–887, the bounded
-  march's own limit) and a per-channel `scattering` tint: each step's tinted
-  field density attenuates the accumulated radiance and adds emission weighted
-  by the world-length step, accumulated back to front over the
-  camera-to-exit ray — the same recurrence r187's `VolumetricLightingModel`
-  applies. The packed uniform block grew from nine to eleven `vec4`s on both
-  backends, carrying the step count, the uniform voxel world scale (validated:
-  a non-similarity `matrixWorld`, including shear with equal column lengths,
-  is refused) and an optional `scattering` tint of exactly three finite
-  channels, and the camera position in voxel space so the march spans the
-  camera and not just the near-plane clip origin.
-- `tests/browser/fixtures/volume-sampling-graph-page.mjs` compares the native
-  march against r187 `VolumeNodeMaterial` (imported from `three/webgpu`) on
-  WebGL2 and WebGPU: a unit box of constant density 0.5 with both cameras on
-  the box's entry-face plane, a decay-0 point light whose attenuation is
-  exactly 1, and grey rows at steps 8 and 32, a red `scatteringNode` row
-  (`vec3(1, 0, 0)` times the density) against the grey rows, and an empty
-  field that leaves the clear colour on both engines. The centre and two
-  symmetric off-axis texels of a half-float target are held to the
-  renderer-free recurrence in `volume-sampling-graph-expected.mjs` within a
-  couple of half-float units, the rows must differ from each other and from
-  the clear colour, and the r187 material defaults (steps 25, null offset and
-  scattering nodes, lights, transparency, `BackSide`, depth test and write
-  off) and its volumetric lighting model are asserted on the probe.
-  `scalar-volume-page.ts` is untouched. Ledger delta 0 —
-  `VolumeNodeMaterial` is not a `three/tsl` binding and the documented lower
-  bound stays **815 of 819**. Native emission still requires a similarity
-  `matrixWorld`; r187's world-space march on a general affine mesh is
-  [#1508](https://github.com/danielsimonjr/fourJS/issues/1508).
+  (`mode: "emission"`) with an authored `steps` count and per-channel
+  `scattering` tint over the camera-to-exit ray, matching r187's
+  `VolumetricLightingModel`. Browser fixtures compare the native march against
+  r187 `VolumeNodeMaterial` on WebGL2 and WebGPU. Ledger delta 0 — the
+  documented lower bound stays **815 of 819**.
 
 ### 2026-12-04 — Contact shadows recorded as a documented r187 absence
 

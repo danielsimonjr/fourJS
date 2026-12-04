@@ -10,6 +10,16 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-04 — #1409e-5 closer: `createScreenSpaceReflectionPass` takes an
+  explicit `kernel: "r187" | "view-space"` (default `"view-space"`). The
+  screen-space r187 march is never selected from normal-map size. Parity
+  readback is `OUTPUT.SSR` (unblurred scratch); `OUTPUT.Default` is the
+  blurred composite and is not compared. `{kind:"fxaa", variant:"r187"}`
+  matches `FXAAShader`; `{kind:"fxaa"}` is the quality filter. Reflective
+  `maxDistance` 2 vs 4 was pixel-identical on the CPU field; the pair is
+  0.1 vs 2 so the distance-break clamp is observable. Ledger stays
+  **815 of 819**. Do not write `Closes #1409`.
+
 - 2026-12-04 — **#1408c TGA comparison (Part of #1408, ledger delta 0).** r187
   `TGALoader.parse` returns RGBA8 `data` indexed `(y * width + x) * 4` with
   `y = 0` the **top** image row, plus `flipY: true`, `generateMipmaps: true`
@@ -6316,6 +6326,51 @@ depthWrite: false` or they cover the receiver in the color pass; and
 
 ## 2026-12-04
 
+- 2026-12-04 — **#1409e-6 escalation (supersedes the closer below on the
+  Halftone bound).** The 4.612e-3 gap is SwiftShader's runtime `sin`/`cos`,
+  not half-float storage and not a 0.003-texel UV guess. Experiment on
+  ANGLE/SwiftShader, RGBA32F readback, line shape, clear-blue ink, texel
+  `(26, 5)`: `vUV * size` and `gl_FragCoord` are both `(26.5, 5.5)`; forcing
+  `p = vec2(26.5, 5.5)` still returns coverage `0.149300`. `cos` of the
+  rotate uniform is `0.707151353` (`sin²+cos² = 1.000126`); the same bits as
+  a GLSL literal constant-fold to libm `0.707106769`. That is SwiftShader
+  `Sin5` (`A x^5 + B x^3 + C x` on `sin(2πx)`, `pi2 = 1/(2*3.1415926535)`).
+  `mod(length(n·p), 2.5)` becomes `0.130270` instead of `0.127417`. Two
+  corners sit in `|rad−dist|/1.25`, so coverage moves by
+  `2*0.002853/1.25 = 0.004565` (0.153904 → 0.149300). The GPU half-float is
+  `0.149292`. Across every zero-scatter row texel the float32 pass matches
+  the port to `2.2e-6`; the `rgba16float` store's worst is `1.20e-4` (bound
+  **1.3e-4**). The scatter row, with `rand`'s `sin` on the same polynomial,
+  worst is `3.0e-5` (bound **6e-5**). Ledger stays **815 of 819**. Do not
+  write a closing keyword for #1409.
+
+- 2026-12-04 — **#1409e-6 review (PR #1515), shared sampler.** The
+  clamp-to-edge bilinear sample and its four-texel footprint now live once,
+  as `bilinearSample` / `bilinearFootprint` in
+  `addon-scene-inputs-expected.mjs`. The DOF2 oracle's exported
+  `sampleImage(x, y)` and `bilinearFootprint(x, y)` are wrappers over that
+  pair (same two-argument behaviour); its mip sample uses the same function
+  at the level's size. The motion oracle's byte-image sample is a lookup
+  passed into the same function. The DOF v1 UV field sample and the film
+  `sampleSource` are the same weights after `u * width`. The blur fixture's
+  UV sampler stays local. `swiftShaderSin` / `swiftShaderCos` moved to the
+  same harness module so a later `fract(sin(dot))` hash imports them.
+  Tolerances stay `1.3e-4` and `6e-5`. Ledger **815 of 819**.
+
+- 2026-12-04 — **#1409e-6 closer (PR #1515).** The 4.612e-3 zero-scatter
+  CPU gap on Halftone **line** is not a missing `pow(1.5)` step and not
+  float32 vs float64 `pow`: SwiftShader highp GLSL of
+  `pow(abs(0.2),1.5)*2.5 − hypot(n·(p−c))` at `p=(26.5,5.5)` returns
+  0.153908 against the CPU port's 0.153904 (delta 4e-6); `Math.pow(0.2,1.5)`
+  vs `fround` is 2e-8; fourJS's RGB-halftone graph interpreted in IEEE JS
+  matches the port at that texel. The 4.8e-3 bound is the measured residual
+  of the **full** ShaderPass / `createRgbHalftonePasses` path (half-float
+  0.149292 at `grid-d`/`grid-b`) against that closed form — two line
+  corners sit in the `|rad−dist|/aa` slope, so ~0.003 texels of equivalent
+  normal offset becomes 4.8e-3 of coverage. Do not lower the bound without
+  a new full-pass measurement. Ledger **815 of 819**. Do not write
+  `Closes #1409`.
+
 - 2026-12-04 — **#1409e-4 closer (after PR #1510 merge).** r187
   `PoissonDenoiseShader.js` lines 162–164 discard when
   `depth == 1. || dot(viewNormal, viewNormal) == 0.` so the destination
@@ -6404,3 +6459,6 @@ noiseResolution` scales **per pixel**; fourJS's existing
 - 2026-12-04 — #1413b closer: the stitch-and-centroid-probe arrangement over-counted extra painted faces and dropped skinny painted lobes on 5/200 seeded polygons. Independent grid sampling and a dense y-scan on the original edges agreed with the y-banded scanline oracle, not the stitch. Crossing fill now emits convex triangles from those same y-bands (event ys at vertices and proper crossings, winding along each band). Nesting for non-crossing rings is unchanged. Ledger delta **0**; **815 of 819**. Do not write `Closes #1413`.
 - 2026-12-04 — #1413b (`Path.fillRings` crossing contours, ledger delta 0): `groupPathRings` now takes an **arrangement** path when any two ring edges meet off a shared vertex. The plain nesting pass is unchanged and still answers every non-crossing path exactly as before (its probes, zero-shoelace drop and hole ownership are all still there). Crossing fill is the y-banded painted set of the flattened rings (not a centroid-classified stitch). Geometry facts worth keeping: the bowtie (0,0)-(1,1)-(0,1)-(1,0) winds +1/−1 in its lobes, so **both** rules fill both lobes (plan's original "empty even-odd" sentence was wrong, corrected in the plan); the regular pentagram's centre pentagon winds 2 (nonzero `1.122570`, even-odd `0.775677`, centre `0.346893`); same-direction overlapping squares are 7/6, opposite-direction 6/6. Performance guards that must stay: the pass returns `{crossing:false}` without building edges when no ring bounds overlap and every ring is `isRingConvex` **with turning number 1** — the turning-number half is not optional, a pentagram is convex-turning but winds twice and would otherwise skip the pass. `tests/determinism/golden/path.json` fillRings half moved deliberately. The render `Polygon` no longer refuses a self-intersecting outline.
 - 2026-12-04 — #1388 (contact shadows, ledger delta 0): contact shadows are a **documented r187 absence**, not an open fourJS build row. The pinned `three@0.187.0` ships no contact-shadow module in `examples/jsm/postprocessing` (30 modules, none matching /contact/i) and no contact-shadow export anywhere in the package; the word appears only in comment lines in `examples/jsm/tsl/display/SSSNode.js`, `examples/jsm/lighting/vxgi/VXGIVolume.js` and `examples/jsm/lighting/vxgi/VXGINode.js`. r187's contact-shadow _example_ composes the effect from existing pieces (orthographic depth render + HorizontalBlurShader/VerticalBlurShader), so there is no r187 module name to map, no `ContactShadowsNode` to invent, and SSAO/GTAO must not be renamed or linked as the comparison. fourJS has native equivalents for the composing pieces (graph scene/depth pass + the #725 nine-tap horizontal/vertical blur) — the composition is expressible, but no pixel parity is claimed for the composed effect. Enforced by `packages/render/tests/r187-contact-shadow-absence.test.ts` (pins the 30-module listing by name, so deleting the directory check fails; scans the whole installed package for /contact/i filenames and export statements).
+- 2026-12-04 — #1409e-5 (SSR/FXAA trace packet, ledger delta 0): the #1409e-0 harness scene has **no possible screen-space reflection** — the box's front face reflects downward toward the camera, its top face rises over the box, and the sphere's visible cap turns every ray away, so the r187 `SSRShader` port and the fourJS native kernel both write nowhere over all 1024 texels at any `maxDistance`/`thickness`. The e-5 rows therefore pin the miss path as a three-way agreement instead of pretending uniform sensitivity, and the packet test pins the trace profile (16 box-top origins reach r187's backfaces-as-opaque break at `maxDistance` 8 on far-plane samples whose unpacked background normal is exactly `(0.5,0.5,0.5) → (0,0,0)` — structural, tolerance-free; a wrong `tNormal` binding lights 845 texels). Two r187 facts worth keeping: `SSRShader`'s `MAX_STEP` default is 0 (a march that never runs; `SSRPass` sets the resolution's larger side), and the module leaves `gl_FragColor` unassigned on the miss path — undefined GLSL, transparent black on the pinned SwiftShader runner — so the well-defined comparison is r187 `SSRPass`'s own `OUTPUT.Default` composite (transparent `SrcAlpha`/`OneMinusSrcAlpha` copy of the SSR scratch over the beauty prefill), which turns the transparent-black miss into the source texel exactly as fourJS's zero-strength inline mix does. Also re-confirmed: fourJS `readPixels` on an `rgba16float` target returns **decoded** float32 (r187's `readRenderTargetPixelsAsync` returns raw half bits — double-decoding with `fromHalfFloat` silently zeroes every texel; caught here before review, worth re-checking in later e-packets). The #1409d-b FXAA divergence claim is now measured: r187's catlikecoding port (luma 0.3/0.59/0.11, thresholds 0.0312/0.063, steps 1/1.5/2/2/2/4, guess 8) vs fourJS's quality variant (luma 0.2126/0.7152/0.0722, corner samples, skip `max(0.0312, high·0.125)`, ±8-clamped direction) — identical on flat interiors, per-channel deltas 0.0702/0.2526/0.5706 at the three harness edges; both algorithms are legitimate, so the delta is documented, not "fixed".
+- 2026-12-04 — #1409e-6 review (PR #1515): expanded Halftone rows to all five r187 `shape` values (`line`/`diamond` grid texels) and the four non-linear `blendingMode` values (`multiply`/`add` at `blending` 1, `lighter`/`darker` at 0.5 on the radius screen texels — r187 names `LIGHTER`/`DARKER`, not min/max). Both engines still agree bit for bit; worst zero-scatter CPU gap on both projects is **4.612e-3** at line-shape `pow(1.5)` (bound raised to **4.8e-3**). Shared hash: `shaderCoordinateRandom` in `packages/materials/src/shader-uv.ts` uses `mod(π)` before `sin`; Halftone and several render passes inline the Halftone `rand()` without that fold — follow-up dedupe only. Ledger **815 of 819** unchanged.
+- 2026-12-04 — #1409e-6 (HalftoneShader + VelocityShader per-uniform comparison, Part of #1409, ledger delta **0**): two keepable findings. (1) r187 `HalftoneShader`'s `rand()` is called _inside_ `getSample()` for the nine-tap disc's start angle, not only for the `scatter` corner displacement, so "`scatter = 0` turns `rand` off" is false in general — it cancels only when every tap's bilinear footprint lies on one uniform colour, and the packet samples such texels (asserted per engine by `halftoneUniformFootprint`). With that, the zero-scatter rows match the CPU port to 3.1e-3 and the `scatter = 0.5` row still pins the hash to a 0.035 measured term (zero / unhashed / random stand-ins move 0.05–0.22). (2) r187 `VelocityShader` divides each clip position by its **own** `w`, and fourJS `MotionVectorPass` does the same (`ndc(current) - ndc(previous)` then `* 0.5`), so the two agree whenever `w` is unchanged; the published matrix pairs keep the camera's view depth fixed and the r187 packed RGBA matches to 9.6e-3 (`packDepthToRG` low byte) while fourJS signed UV matches to 1.3e-4. `createAddonSceneInputs` now also returns the harness `box`/`sphere` meshes. Bound **815 of 819**.

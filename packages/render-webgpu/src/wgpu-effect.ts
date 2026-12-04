@@ -53,6 +53,7 @@ import {
 } from "./webgpu-device.js";
 import { MAP_SAMPLER_BINDING, MAP_TEXTURE_BINDING } from "./wgpu-bindings.js";
 import { FRAGMENT_ENTRY_POINT, VERTEX_ENTRY_POINT } from "./wgpu-unlit.js";
+import { FXAA_R187_WGSL } from "./fxaa-r187.wgsl.js";
 
 /**
  * The effect kinds this *fixed-effect family* draws — `ScreenEffect`'s closed
@@ -62,7 +63,7 @@ import { FRAGMENT_ENTRY_POINT, VERTEX_ENTRY_POINT } from "./wgpu-unlit.js";
  * becomes a fourth member here.
  */
 export type WgpuEffectKind =
-  "fxaa" | "copy" | "grade" | "output-transform" | "tone-map";
+  "fxaa" | "fxaa-r187" | "copy" | "grade" | "output-transform" | "tone-map";
 
 /** Vertices of the effect's full-screen triangle — the clear draw's idiom. */
 export const EFFECT_PASS_VERTEX_COUNT = 3;
@@ -155,6 +156,16 @@ fn ${VERTEX_ENTRY_POINT}(@builtin(vertex_index) index : u32) -> EffectOutput {
  *   Alpha is a coverage fraction, not a light quantity, and is not encoded.
  */
 export function effectShaderSource(kind: WgpuEffectKind): string {
+  if (kind === "fxaa-r187") {
+    return `${EFFECT_COMMON_WGSL}
+${FXAA_R187_WGSL}
+@fragment
+fn ${FRAGMENT_ENTRY_POINT}(input: EffectOutput) -> @location(0) vec4<f32> {
+  let uv = input.uv;
+  let texel = textureSampleLevel(sourceTexture, sourceSampler, uv, 0.0);
+  return vec4<f32>(fxaaR187(uv), texel.a);
+}`;
+  }
   if (kind === "fxaa") {
     return `${EFFECT_COMMON_WGSL}
 const LUMA = vec3<f32>(0.2126, 0.7152, 0.0722);

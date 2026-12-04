@@ -56,6 +56,7 @@ import {
   NEAR,
   OCCLUSION_GATES,
   SIZE,
+  bilinearSample,
   sceneTexel,
 } from "./addon-scene-inputs-expected.mjs";
 
@@ -168,25 +169,7 @@ function colourTexture() {
  * floor/ceil texel pair).
  */
 function bilinear(field, u, v) {
-  const x = u * SIZE - 0.5;
-  const y = v * SIZE - 0.5;
-  const i0 = Math.floor(x);
-  const j0 = Math.floor(y);
-  const fx = x - i0;
-  const fy = y - j0;
-  const at = (i, j) =>
-    field[Math.min(SIZE - 1, Math.max(0, j))][
-      Math.min(SIZE - 1, Math.max(0, i))
-    ];
-  const out = [0, 0, 0, 0];
-  for (const [i, j, weight] of [
-    [i0, j0, (1 - fx) * (1 - fy)],
-    [i0 + 1, j0, fx * (1 - fy)],
-    [i0, j0 + 1, (1 - fx) * fy],
-    [i0 + 1, j0 + 1, fx * fy],
-  ])
-    for (let c = 0; c < 4; c++) out[c] += weight * at(i, j)[c];
-  return out;
+  return bilinearSample((i, j) => field[j][i], u * SIZE, v * SIZE);
 }
 
 /**
