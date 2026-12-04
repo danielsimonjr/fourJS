@@ -14,8 +14,9 @@ specification; until then, entries are grouped by date under **Unreleased**.
   r187 add-on `TGALoader` (`three/addons/loaders/TGALoader.js`) and with
   `createTgaTextureLoader()` and compares the image texel for texel: 24- and
   32-bit direct colour, 8- and 16-bit greyscale with alpha, 8-bit palette
-  indices with a non-zero colour-map origin, raw and repeated RLE packets, and
-  all four stored origins (vertical, horizontal and both). A six-colour
+  indices with a non-zero colour-map origin, and raw and repeated RLE packets
+  (24- and 32-bit direct colour in all four stored origins, plus a top-origin
+  file whose packets cross a row boundary). A six-colour
   two-row probe and an assert that the six texels are distinct make a mirrored
   origin, a swapped channel or a single-pixel decoder fail, and the loader's
   own response path and its declared mipmap filter are covered too.
@@ -33,10 +34,13 @@ specification; until then, entries are grouped by date under **Unreleased**.
   before the image type, so a 16-bit palette index is decoded as a packed
   5-5-5 colour; `tgaParse`'s unchecked `subarray` turns a short payload into
   black pixels; an out-of-range palette index reads as opaque black; and
-  interleaved storage is read as sequential. fourJS scales 5 bits to 8 with
+  interleaved storage is read as sequential; and an indexed colour map must be
+  exactly 24 bits and at most 256 entries. fourJS scales 5 bits to 8 with
   `(five << 3) | (five >> 2)`, keeps the attribute bit's polarity, looks the
   palette up, reads a 32-bit palette entry's alpha and resolves a 300-entry
-  colour map, and refuses the other three.
+  colour map, and refuses the other three. An RLE overrun is refused on both
+  sides; r187 throws from unguarded `pixel_data.set` while fourJS reports
+  `Invalid TGA pixel packet`.
 - `packages/assets/tests/texture.test.ts` is untouched. Ledger delta **0** —
   the `TGALoader.js` loader-guide row now records the comparison, and the
   documented lower bound stays **815 of 819**.

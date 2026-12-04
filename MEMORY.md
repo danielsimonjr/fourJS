@@ -18,8 +18,8 @@ readable; never delete the pointer itself.
   sampler unless asked, so the fixture reads fourJS by
   `height - 1 - y` and a `flipY: false` read reproduces r187's bytes exactly.
   Comparing the two buffers index-for-index inverts any image taller than one
-  texel — the mutation (read `row = y`) fails 5 of the 16 rows. Five r187
-  defects are **not** copied: (1) `tgaGetImageData16bits` writes
+  texel — the mutation (read `row = y`) fails 7 of 22 tests (6 of the
+  original 17). Six r187 decode behaviours are **not** copied: (1) `tgaGetImageData16bits` writes
   `(color & 0x7C00) >> 7`, `(color & 0x03E0) >> 2`, `(color & 0x001F) << 3`,
   which shifts a 5-bit channel left three places without replicating its high
   bits, so **every** channel stops at 248 and levels 249–255 are unreachable
@@ -36,7 +36,10 @@ readable; never delete the pointer itself.
   extension. (6) `tgaCheckHeader`'s indexed branch refuses any colour map
   that is not exactly 24 bits or is longer than 256 entries; fourJS sizes each
   entry by its declared depth, so a 32-bit BGRA entry keeps its alpha, and
-  bounds the index by the declared count, so a 300-entry map resolves. Bound stays **815 of 819** (526 + 289).
+  bounds the index by the declared count, so a 300-entry map resolves. An RLE
+  repeat packet that overruns the declared pixel count is refused on both
+  sides; r187's unguarded `pixel_data.set` throws a TypedArray range error
+  while fourJS reports `Invalid TGA pixel packet`. Bound stays **815 of 819** (526 + 289).
 - 2026-12-04 — #1404 (volume node materials, ledger delta 0). The native
   scalar-volume pass marches its emission–absorption mode over the
   **camera-to-exit ray**, not the near-plane clip origin: the packed uniform
