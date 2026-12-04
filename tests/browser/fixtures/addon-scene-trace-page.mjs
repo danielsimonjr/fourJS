@@ -10,7 +10,6 @@ import { PerspectiveCamera } from "@fourjs/scene";
 import { createAddonSceneInputs } from "./addon-scene-inputs-page.mjs";
 import {
   FAR,
-  FIELD_OF_VIEW,
   NEAR,
   SIZE,
 } from "./addon-scene-inputs-expected.mjs";
