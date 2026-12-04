@@ -8,7 +8,31 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
-<<<<<<< HEAD
+### 2026-12-04 — GTAO and SAO scene-input add-on comparisons (#1409e-3)
+
+- New `tests/browser/fixtures/addon-scene-ao-page.mjs` with its CPU oracle,
+  check and both Playwright specs compares r187 `GTAOShader` and `SAOShader`
+  per uniform on the #1409e-0 shared 32×32 scene-input harness: ten rows
+  (GTAO radius/scale over a 2×2 grid; SAO `kernelRadius`, `scale` and the
+  `randomSeed` 0/1 pair), drawn by fourJS's native AO passes and the r187
+  modules over the harness depth and packed normals, on WebGL2 and WebGPU,
+  against a renderer-free oracle transcribing the pinned shader sources.
+- r187 GTAO rows match the input-exact CPU prediction within eight half-float
+  write units (measured worst **r187-vs-input-exact** 2.3e-4). fourJS GTAO
+  versus input-exact CPU worst 0.0149 (`gtao-scale-double` box-front).
+  Engine-against-engine GTAO stays **0.0151** because fourJS samples the
+  24-bit attachment and r187 `getDepth` samples the harness half-float copy;
+  the optional `depthTexture` input (same pattern as Bokeh/DLB) can bind that
+  copy, but on Chromium it does not reduce the worst delta and the radius
+  pair stops moving. SAO is gated by a hash-free spiral-angle reconstruction
+  per engine (10 half-float units); the 0.31 fourJS-vs-r187 envelope is not
+  asserted because it spans the output as the spiral start sweeps. Both
+  projects bit-stable.
+- `tNoise` is the transcribed r187 magic-square noise (5×5 — a 4×4 tile
+  cannot express the 5-periodic rotation field fourJS's GTAO computes
+  procedurally). `packages/fourjs/tests/r187-shader-addons-e3.test.mjs` pins
+  the packet scope. Ledger delta 0.
+
 ### 2026-12-04 — `Path.offset` lands (#1413a, Part of #1413)
 
 - `@fourjs/geometry`'s `Path` gained `offset(distance, options)` — §51's
@@ -26,7 +50,9 @@ specification; until then, entries are grouped by date under **Unreleased**.
   sweeps the radius-|distance| arc with sagitta-`tolerance` chords. Where the
   two offset segments **cross** — a reflex corner grown outward, or any convex
   corner of a ring shrunk inward — the contour takes the offset lines'
-  intersection with no limit: that point is the offset corner. An **open**
+  intersection only when that point lies on both segments' extents; otherwise
+  §58 joins apply and a swallow-band cap keeps narrow-notch offsets inside the
+  true dilation and simple for §52. An **open**
   subpath offsets to the closed boundary of the ribbon between the subpath
   and its offset curve (Clipper's `etOpen*` answer), so §58's caps have
   geometry to describe: `butt` cuts through the endpoint, `square` extends
@@ -52,32 +78,6 @@ specification; until then, entries are grouped by date under **Unreleased**.
   `docs/AUDIT-120.md`'s row is untouched (it updates when all four #1413
   packets land). Ledger delta **0** — no `three/tsl` name is credited and
   `docs/parity-score.json` is unchanged.
-=======
-### 2026-12-04 — GTAO and SAO scene-input add-on comparisons (#1409e-3)
-
-- New `tests/browser/fixtures/addon-scene-ao-page.mjs` with its CPU oracle,
-  check and both Playwright specs compares r187 `GTAOShader` and `SAOShader`
-  per uniform on the #1409e-0 shared 32×32 scene-input harness: ten rows
-  (GTAO radius/scale over a 2×2 grid; SAO `kernelRadius`, `scale` and the
-  `randomSeed` 0/1 pair), drawn by fourJS's native AO passes and the r187
-  modules over the harness depth and packed normals, on WebGL2 and WebGPU,
-  against a renderer-free oracle transcribing the pinned shader sources.
-- r187 GTAO rows match the input-exact CPU prediction within eight half-float
-  write units (measured worst **r187-vs-input-exact** 2.3e-4). fourJS GTAO
-  versus input-exact CPU worst 0.0149 (`gtao-scale-double` box-front).
-  Engine-against-engine GTAO stays **0.0151** because fourJS samples the
-  24-bit attachment and r187 `getDepth` samples the harness half-float copy;
-  the optional `depthTexture` input (same pattern as Bokeh/DLB) can bind that
-  copy, but on Chromium it does not reduce the worst delta and the radius
-  pair stops moving. SAO is gated by a hash-free spiral-angle reconstruction
-  per engine (10 half-float units); the 0.31 fourJS-vs-r187 envelope is not
-  asserted because it spans the output as the spiral start sweeps. Both
-  projects bit-stable.
-- `tNoise` is the transcribed r187 magic-square noise (5×5 — a 4×4 tile
-  cannot express the 5-periodic rotation field fourJS's GTAO computes
-  procedurally). `packages/fourjs/tests/r187-shader-addons-e3.test.mjs` pins
-  the packet scope. Ledger delta 0.
->>>>>>> origin/main
 
 ### 2026-12-04 — BokehShader2 and DOFMipMapShader compared on the shared scene inputs (#1409e-2)
 

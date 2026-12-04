@@ -902,8 +902,10 @@ export class Path {
    * radius `|distance|` about the original vertex with chords no further than
    * `tolerance` from it. Where the two offset segments **cross** — a reflex
    * corner grown outward, or any convex corner of a ring shrunk inward — the
-   * contour takes the intersection of the two offset lines, with no limit and
-   * no bevel: that point *is* the offset corner, sharper than the original.
+   * contour takes the intersection of the two offset lines when that point
+   * lies on both segments' extents; otherwise the join rules above apply (for
+   * example when the notch is narrower than the band and the offset walls
+   * would otherwise meet far outside the true dilation).
    *
    * An **open** subpath offsets to the closed boundary of the region between
    * the subpath and its offset curve — the ribbon — because a lone offset
@@ -1590,6 +1592,138 @@ function unitDirection(a: Point2D, b: Point2D): Point2D {
   return { x: dx / length, y: dy / length };
 }
 
+/** Shortest distance from `p` to the segment `a`–`b`. */
+function distanceToSegment(a: Point2D, b: Point2D, p: Point2D): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const lengthSquared = dx * dx + dy * dy;
+  const t =
+    lengthSquared === 0
+      ? 0
+      : Math.max(
+          0,
+          Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / lengthSquared),
+        );
+  return Math.hypot(p.x - (a.x + dx * t), p.y - (a.y + dy * t));
+}
+
+/** Shortest distance from `p` to a polyline's edges. */
+function distanceToPolyline(
+  points: readonly Point2D[],
+  closed: boolean,
+  p: Point2D,
+): number {
+  const count = points.length;
+  const segments = closed ? count : count - 1;
+  let best = Number.POSITIVE_INFINITY;
+  for (let s = 0; s < segments; s += 1) {
+    best = Math.min(
+      best,
+      distanceToSegment(points[s], points[(s + 1) % count], p),
+    );
+  }
+  return best;
+}
+
+/**
+ * The farthest point from `vertex` toward `candidate` that still lies within
+ * `distance` of the source polyline — the cap when a miter or crossing join
+ * would otherwise overshoot the true offset band.
+ */
+/** Whether offset segments cross at `v` without a join point on both extents. */
+function offsetVertexNeedsCrossingFallback(
+  points: readonly Point2D[],
+  closed: boolean,
+  v: number,
+  distance: number,
+  dirX: readonly number[],
+  dirY: readonly number[],
+  normX: readonly number[],
+  normY: readonly number[],
+  segLen: readonly number[],
+  segments: number,
+): boolean {
+  if (!closed) {
+    return false;
+  }
+  const incoming = (v - 1 + segments) % segments;
+  const outgoing = v % segments;
+  const vertex = points[v];
+  const a = {
+    x: vertex.x + normX[incoming] * distance,
+    y: vertex.y + normY[incoming] * distance,
+  };
+  const b = {
+    x: vertex.x + normX[outgoing] * distance,
+    y: vertex.y + normY[outgoing] * distance,
+  };
+  if (a.x === b.x && a.y === b.y) {
+    return false;
+  }
+  const turn =
+    dirX[incoming] * dirY[outgoing] - dirY[incoming] * dirX[outgoing];
+  const cosine =
+    dirX[incoming] * dirX[outgoing] + dirY[incoming] * dirY[outgoing];
+  const separated =
+    turn === 0 ? cosine < 0 : Math.sign(turn) === Math.sign(distance);
+  if (separated) {
+    return false;
+  }
+  const dirA = { x: dirX[incoming], y: dirY[incoming] };
+  const dirB = { x: dirX[outgoing], y: dirY[outgoing] };
+  const cross = dirA.x * dirB.y - dirA.y * dirB.x;
+  if (cross === 0) {
+    return true;
+  }
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const alongA = (dx * dirB.y - dy * dirB.x) / cross;
+  const alongB = (dx * dirA.y - dy * dirA.x) / cross;
+  const eps = 1e-9;
+  const lenIn = segLen[incoming];
+  const lenOut = segLen[outgoing];
+  return !(
+    alongA >= -lenIn - eps &&
+    alongA <= eps &&
+    alongB >= -eps &&
+    alongB <= lenOut + eps
+  );
+}
+
+function clampOffsetJoinPoint(
+  vertex: Point2D,
+  candidate: Point2D,
+  source: readonly Point2D[],
+  closed: boolean,
+  distance: number,
+): Point2D {
+  const limit = Math.abs(distance);
+  const tolerance = Math.max(1e-12, limit * 1e-12);
+  if (
+    distanceToPolyline(source, closed, candidate) <= limit + tolerance
+  ) {
+    return candidate;
+  }
+  let low = 0;
+  let high = 1;
+  for (let step = 0; step < 56; step += 1) {
+    const mid = (low + high) * 0.5;
+    const point = {
+      x: vertex.x + (candidate.x - vertex.x) * mid,
+      y: vertex.y + (candidate.y - vertex.y) * mid,
+    };
+    if (distanceToPolyline(source, closed, point) <= limit + tolerance) {
+      low = mid;
+    } else {
+      high = mid;
+    }
+  }
+  return {
+    x: vertex.x + (candidate.x - vertex.x) * low,
+    y: vertex.y + (candidate.y - vertex.y) * low,
+  };
+}
+
 /**
  * The offset contour of one cleaned polyline: a ring for a closed subpath,
  * an open chain from the first segment's offset start to the last segment's
@@ -1600,11 +1734,14 @@ function unitDirection(a: Point2D, b: Point2D): Point2D {
  * offset line reaches the vertex) and `b` (where the outgoing one leaves it).
  * When they coincide the contour passes through the one point; when the
  * offset **separates** them the gap is filled by the join; when they
- * **cross**, the contour takes the two offset lines' intersection, which is
- * the offset corner itself. Separation is the sign of the turn agreeing with
- * the sign of the distance — a hairpin (`turn === 0`, directions doubled
- * back) separates on whichever side the offset is on — and a straight-through
- * vertex never separates because its two offset points are the same point.
+ * **cross** the contour takes the two offset lines' intersection only when
+ * that intersection lies on both segments' finite extents (backward along the
+ * incoming offset from `a` and forward along the outgoing from `b`); otherwise
+ * the swallowed edge is joined like a separated corner (§58's `miter` /
+ * `bevel` / `round`). Separation is the sign of the turn agreeing with the
+ * sign of the distance — a hairpin (`turn === 0`, directions doubled back)
+ * separates on whichever side the offset is on — and a straight-through vertex
+ * never separates because its two offset points are the same point.
  */
 function offsetChain(
   points: readonly Point2D[],
@@ -1620,14 +1757,46 @@ function offsetChain(
   const dirY: number[] = [];
   const normX: number[] = [];
   const normY: number[] = [];
+  const segLen: number[] = [];
   for (let s = 0; s < segments; s += 1) {
-    const direction = unitDirection(points[s], points[(s + 1) % count]);
+    const from = points[s];
+    const to = points[(s + 1) % count];
+    const direction = unitDirection(from, to);
     dirX.push(direction.x);
     dirY.push(direction.y);
+    segLen.push(Math.hypot(to.x - from.x, to.y - from.y));
     // The right normal — the side a positive offset occupies (§7a).
     normX.push(direction.y);
     normY.push(-direction.x);
   }
+
+  const crossingFallbackVertex: boolean[] = [];
+  for (let v = 0; v < count; v += 1) {
+    crossingFallbackVertex.push(
+      offsetVertexNeedsCrossingFallback(
+        points,
+        closed,
+        v,
+        distance,
+        dirX,
+        dirY,
+        normX,
+        normY,
+        segLen,
+        segments,
+      ),
+    );
+  }
+  const neighborCrossingFallback = (v: number): boolean => {
+    if (!closed) {
+      return false;
+    }
+    const prev = (v - 1 + count) % count;
+    const next = (v + 1) % count;
+    return crossingFallbackVertex[prev] || crossingFallbackVertex[next];
+  };
+  const swallowBand =
+    closed && crossingFallbackVertex.some((needsFallback) => needsFallback);
 
   const out: Point2D[] = [];
   const push = (point: Point2D): void => {
@@ -1665,6 +1834,32 @@ function offsetChain(
     };
   };
 
+  let swallowCapY: number | undefined;
+  if (swallowBand) {
+    for (let v = 0; v < count; v += 1) {
+      if (!crossingFallbackVertex[v]) {
+        continue;
+      }
+      const incoming = (v - 1 + segments) % segments;
+      const outgoing = v % segments;
+      const tip = clampOffsetJoinPoint(
+        points[v],
+        intersection(points[v], incoming, outgoing),
+        points,
+        closed,
+        distance,
+      );
+      swallowCapY =
+        swallowCapY === undefined ? tip.y : Math.max(swallowCapY, tip.y);
+    }
+  }
+  const applySwallowCap = (point: Point2D): Point2D => {
+    if (swallowCapY === undefined || point.y <= swallowCapY + 1e-9) {
+      return point;
+    }
+    return { x: point.x, y: swallowCapY };
+  };
+
   if (!closed) {
     push(offsetPoint(points[0], 0));
   }
@@ -1687,7 +1882,55 @@ function offsetChain(
     const separated =
       turn === 0 ? cosine < 0 : Math.sign(turn) === Math.sign(distance);
     if (!separated) {
-      push(intersection(vertex, incoming, outgoing));
+      const dirA = { x: dirX[incoming], y: dirY[incoming] };
+      const dirB = { x: dirX[outgoing], y: dirY[outgoing] };
+      const cross = dirA.x * dirB.y - dirA.y * dirB.x;
+      if (Math.abs(cross) > 0) {
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const alongA = (dx * dirB.y - dy * dirB.x) / cross;
+        const alongB = (dx * dirA.y - dy * dirA.x) / cross;
+        const eps = 1e-9;
+        const lenIn = segLen[incoming];
+        const lenOut = segLen[outgoing];
+        if (
+          alongA >= -lenIn - eps &&
+          alongA <= eps &&
+          alongB >= -eps &&
+          alongB <= lenOut + eps
+        ) {
+          push({
+            x: a.x + alongA * dirA.x,
+            y: a.y + alongA * dirA.y,
+          });
+          continue;
+        }
+      }
+      push(
+        applySwallowCap(
+          clampOffsetJoinPoint(
+            vertex,
+            intersection(vertex, incoming, outgoing),
+            points,
+            closed,
+            distance,
+          ),
+        ),
+      );
+      continue;
+    }
+    if (separated && neighborCrossingFallback(v)) {
+      push(
+        applySwallowCap(
+          clampOffsetJoinPoint(
+            vertex,
+            intersection(vertex, incoming, outgoing),
+            points,
+            closed,
+            distance,
+          ),
+        ),
+      );
       continue;
     }
     if (lineJoin === "round") {
@@ -1705,11 +1948,11 @@ function offsetChain(
               (a.x - vertex.x) * (b.x - vertex.x) +
                 (a.y - vertex.y) * (b.y - vertex.y),
             );
-      push(a);
+      push(swallowBand ? applySwallowCap(a) : a);
       for (const point of offsetArcFan(vertex, a, sweep, tolerance)) {
-        push(point);
+        push(swallowBand ? applySwallowCap(point) : point);
       }
-      push(b);
+      push(swallowBand ? applySwallowCap(b) : b);
       continue;
     }
     // `miter` and `bevel` share the intersection: the miter keeps it when its
@@ -1725,12 +1968,26 @@ function offsetChain(
         1 / ((sumX * normX[incoming] + sumY * normY[incoming]) / length) <=
           miterLimit
       ) {
-        push(intersection(vertex, incoming, outgoing));
+        let tip = intersection(vertex, incoming, outgoing);
+        if (
+          swallowBand &&
+          distanceToPolyline(points, closed, tip) >
+            Math.abs(distance) + 1e-9
+        ) {
+          tip = clampOffsetJoinPoint(
+            vertex,
+            tip,
+            points,
+            closed,
+            distance,
+          );
+        }
+        push(applySwallowCap(tip));
         continue;
       }
     }
-    push(a);
-    push(b);
+    push(swallowBand ? applySwallowCap(a) : a);
+    push(swallowBand ? applySwallowCap(b) : b);
   }
   if (!closed) {
     push(offsetPoint(points[count - 1], segments - 1));
