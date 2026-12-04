@@ -204,20 +204,12 @@ export function wideLineGeometry(
     uvB: readonly [number, number],
     uvC: readonly [number, number],
   ) {
-    const corners = negativeDeterminant
-      ? [
-          [a, uvA],
-          [b, uvB],
-          [c, uvC],
-        ]
-      : [
-          [a, uvA],
-          [c, uvC],
-          [b, uvB],
-        ];
-    for (const [v, u] of corners) {
-      positions.push(v[0], v[1], v[2]);
-      uvs?.push(u[0], u[1]);
+    if (negativeDeterminant) {
+      positions.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+      uvs?.push(uvA[0], uvA[1], uvB[0], uvB[1], uvC[0], uvC[1]);
+    } else {
+      positions.push(a[0], a[1], a[2], c[0], c[1], c[2], b[0], b[1], b[2]);
+      uvs?.push(uvA[0], uvA[1], uvC[0], uvC[1], uvB[0], uvB[1]);
     }
   }
   function appendRoundCap(
