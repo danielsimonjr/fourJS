@@ -196,7 +196,7 @@ it("triangle-blur pins the mod(π) rand jitter at r187's folded chain", () => {
 
 it("rgb-halftone pins the plain HalftoneShader rand at every scattered corner", () => {
   const source = new RenderTarget({ width: 24, height: 16 }),
-    scratch = [
+    scratch: [RenderTarget, RenderTarget] = [
       new RenderTarget({ width: 24, height: 16 }),
       new RenderTarget({ width: 24, height: 16 }),
     ];
