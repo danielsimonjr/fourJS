@@ -320,6 +320,41 @@ steps`, samples at `startPos + rayDir * distTravelled`). That handles a
   size-attenuation branch). Do not write `Closes #1403` in #1403a; #1403b
   owns the wide-line packet and the close.
 
+- 2026-12-04 — #1403b wide-line node-override comparison (closes #1403,
+  ledger delta 0). Facts worth keeping: (1) r187's `Line2NodeMaterial`
+  inherits `colorNode`/`opacityNode` from `NodeMaterial`
+  (`setupDiffuseColor`: `colorNode ? vec4(colorNode) : materialColor`, then
+  `diffuseColor.a *= opacityNode ?? materialOpacity`) and defaults to
+  `NoBlending`, so an override writes its alpha into the target raw — the
+  opacity row differs from the colour row in alpha alone, and fourJS's
+  default opaque node material (`fragColor = vec4(c.rgb, c.a * opacity)`,
+  blending disabled) reproduces that exactly; no new materials symbol was
+  needed, `NodeMaterialBuilder.output.color` is the override.
+  (2) The deprecated `lineColorNode` alias (since r185) writes through to
+  `colorNode` — getter reads it, setter warns once and assigns — pinned by
+  `packages/materials/tests/line2-node-color.test.ts` against the
+  `three/webgpu` export. (3) r187's screen-space endcap discard keeps
+  `vUv.x² + b² ≤ 1`; because the offset's aspect-undo gives the cap-depth
+  and the perpendicular the same pixel scale for an axis-aligned segment,
+  the visible cap is a half-disc of radius linewidth/2 centered on the
+  endpoint — NOT the half-ellipse a naive uv reading suggests (the first
+  oracle draft assumed 1 uv.y unit = one linewidth and over-predicted 8 cap texels per end; shipped (6 per end at linewidth 4).
+  fourJS `wideLineGeometry` now defaults
+  to `cap: "round"` and tessellates the same half-disc through a shared helper
+  with `worldWideLineGeometry`, so the browser check compares every texel on
+  both backends. The `opacity` row sets fourJS `Material.opacity` while the
+  graph keeps alpha 1, matching r187 `opacityNode`; `opacity-graph` holds
+  graph alpha 0.5 with property 1. Dashed Line2 stays square: r187
+  `Line2NodeMaterial` `alphaLine` discards `vUv.y < -1 || vUv.y > 1` when
+  `useDash` is set (`src/materials/nodes/Line2NodeMaterial.js`), so
+  `defaultWideLineCap` returns `"butt"` for `pathUvs` / `dash` / `segments`.
+  The 6-mismatch dash rows on CI run 47396084002 were this default leaking
+  round fans into `pathUvs` strokes at `7b6f0a539`, not an environmental
+  WebGPU flake. MSAA stays deferred: single-sample `rgba16float`,
+  `alphaToCoverage: false`. (4) The band sits at world y 0.125, off the frame's vertical
+  middle, so a row-flipped readback cannot reproduce it even though a
+  centered ortho frustum maps y=0 to the middle row.
+
 - 2026-12-04 — **#1407a closer pins (follow-up to merged #1492).** Unknown
   four-character ids and reserved `PHYS`/`ANIM`/`REPL` may appear before,
   between, or after `SCEN`/`MANI`/`BLOB`; they do not enter the canonical-order
