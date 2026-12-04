@@ -488,6 +488,15 @@ describe("validateColliderDescriptor (§24, §25)", () => {
     },
   );
 
+  it("accepts ALL_COLLISION_GROUPS and a bit-16 mask that Rapier later refuses", () => {
+    expect(() => {
+      validateColliderDescriptor(
+        collider({ collisionGroups: 0xffffffff, collisionMask: 1 << 16 }),
+        "2d",
+      );
+    }).not.toThrow();
+  });
+
   it("applies the §21 plane rule to the offset transform", () => {
     const offset = new Transform();
     offset.position.set(0, 0, 1);

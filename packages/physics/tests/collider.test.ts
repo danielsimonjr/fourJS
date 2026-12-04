@@ -426,3 +426,177 @@ describe("Collider disposal (§83 stability audit, 2026-09-11)", () => {
     expect(collider.shape).toEqual({ type: "sphere", radius: 0.5 });
   });
 });
+
+describe("Collider §46 layer filtering (#1412a, 2026-12-04)", () => {
+  /** A node carrying a body and a collider, the arrangement a world registers. */
+  function colliderOn(layers: number): { node: Group; collider: Collider } {
+    const node = new Group();
+    node.layers = layers;
+    node.addComponent(new RigidBody({ type: "dynamic" }));
+    return { node, collider: node.addComponent(sphereCollider()) };
+  }
+
+  it("leaves both §24 bit sets alone until an author asks for filtering", () => {
+    const { collider } = colliderOn(0b0100);
+    expect(collider.layerFiltering).toBe(false);
+    expect(collider.layerFilter).toBeUndefined();
+    expect(collider.collisionGroups).toBe(ALL_COLLISION_GROUPS);
+    expect(collider.collisionMask).toBe(ALL_COLLISION_GROUPS);
+    // Nothing rewrote them even with a node layer present.
+    expect(collider.syncLayerFilter()).toBe(false);
+    expect(collider.collisionGroups).toBe(ALL_COLLISION_GROUPS);
+  });
+
+  it("derives membership from the node's layer and the filter from its own mask", () => {
+    const { collider } = colliderOn(0b0100);
+    collider.enableLayerFiltering(0b1011);
+
+    expect(collider.layerFiltering).toBe(true);
+    // Membership is the node's layer exactly — no widening, no default bit.
+    expect(collider.collisionGroups).toBe(0b0100);
+    expect(collider.collisionMask).toBe(0b1011);
+    // And the descriptor an adapter receives carries the derived values.
+    expect(collider.toDescriptor(makeBodyHandle("b")).collisionGroups).toBe(
+      0b0100,
+    );
+  });
+
+  it("treats an omitted filter as every layer rather than as none", () => {
+    const { collider } = colliderOn(0b0010);
+    collider.enableLayerFiltering();
+
+    expect(collider.collisionGroups).toBe(0b0010);
+    expect(collider.collisionMask).toBe(ALL_COLLISION_GROUPS);
+  });
+
+  it("accepts the empty mask as a parked collider, not as an error", () => {
+    const { collider } = colliderOn(0b0001);
+    collider.setLayerFilter(0);
+    expect(collider.collisionMask).toBe(0);
+  });
+
+  it("reports whether the derived values changed", () => {
+    const { collider } = colliderOn(0b1000);
+    collider.enableLayerFiltering(0b1111);
+    // The enable call already wrote them, so the next sync is a no-op.
+    expect(collider.syncLayerFilter()).toBe(false);
+
+    // Moving the node is picked up on the next sync, and reports the change.
+    const node = collider.host as Group;
+    node.layers = 0b0001;
+    expect(collider.syncLayerFilter()).toBe(true);
+    expect(collider.collisionGroups).toBe(0b0001);
+  });
+
+  it("keeps a filter that omits the collider's own layer, so one-way audiences stay expressible", () => {
+    const { collider } = colliderOn(0b0100);
+    collider.enableLayerFiltering(0b0001);
+    // Membership and filter are independent: a collider on layer 2 that only
+    // accepts layer 1 is a real configuration, and nothing adds bit 2 for it.
+    expect(collider.collisionGroups).toBe(0b0100);
+    expect(collider.collisionMask).toBe(0b0001);
+  });
+
+  it("has no membership to derive without a Node host", () => {
+    const registry = new ComponentRegistry();
+    const collider = registry.add(sphereCollider());
+    expect(collider.membershipLayer).toBeUndefined();
+
+    collider.enableLayerFiltering(0b0011);
+    // Refused rather than invented: the registry host has no layers field.
+    expect(collider.collisionGroups).toBe(ALL_COLLISION_GROUPS);
+    expect(collider.syncLayerFilter()).toBe(false);
+  });
+
+  it("stops deriving when filtering is turned off and keeps the last values", () => {
+    const { collider } = colliderOn(0b0100);
+    collider.enableLayerFiltering(0b1100);
+    collider.disableLayerFiltering();
+
+    expect(collider.layerFiltering).toBe(false);
+    expect(collider.collisionGroups).toBe(0b0100);
+    expect(collider.collisionMask).toBe(0b1100);
+    // A later node move no longer reaches the collider.
+    (collider.host as Group).layers = 0b1000;
+    expect(collider.syncLayerFilter()).toBe(false);
+    expect(collider.collisionGroups).toBe(0b0100);
+  });
+
+  it("refuses a malformed mask with a named field error", () => {
+    const { collider } = colliderOn(0b0001);
+    let caught: unknown;
+    try {
+      collider.setLayerFilter(1.5);
+    } catch (error) {
+      caught = error;
+    }
+    // §46 masks are scene-graph values, so the refusal is the same code
+    // `applyLayers` and `assertLayerMask` use, not §24's descriptor code.
+    expect(isFourError(caught)).toBe(true);
+    const error = caught as Error & { code: string };
+    expect(error.code).toBe("INVALID_SCENE_GRAPH");
+    expect(error.message).toContain("Collider.setLayerFilter(filter)");
+    expect(error.message).toContain("[0, 0xffffffff]");
+    expect(collider.layerFiltering).toBe(false);
+  });
+
+  it("keeps a layer index at 15 inside the 16-bit packing half", () => {
+    // The registry's bit for index 15, which is the highest a Rapier half holds.
+    const { collider } = colliderOn(1 << 15);
+    collider.enableLayerFiltering(1 << 15);
+    expect(collider.collisionGroups).toBe(32768);
+    expect(collider.collisionMask).toBe(32768);
+  });
+
+  it("still derives a bit-16 membership; the packer, not the collider, refuses it", () => {
+    const { collider } = colliderOn(1 << 16);
+    collider.enableLayerFiltering(1 << 16);
+    expect(collider.collisionGroups).toBe(65536);
+    expect(collider.collisionMask).toBe(65536);
+  });
+
+  // --- #1412a challenger pass ------------------------------------------------
+
+  it("re-enabling after a disable re-derives from the node's current layer", () => {
+    const { collider } = colliderOn(0b0100);
+    collider.enableLayerFiltering(0b1111);
+    collider.disableLayerFiltering();
+    // The node moved while filtering was off: the re-enable must read the
+    // layer as it is now, not replay the last derived membership.
+    (collider.host as Group).layers = 0b1000;
+    collider.enableLayerFiltering(0b1111);
+
+    expect(collider.layerFiltering).toBe(true);
+    expect(collider.collisionGroups).toBe(0b1000);
+    expect(collider.collisionMask).toBe(0b1111);
+  });
+
+  it("does not resurrect the pre-enable authored bit sets on disable", () => {
+    const { collider } = colliderOn(0b0100);
+    // Authored before filtering was ever on — the numbers the collider would
+    // fall back to if disable restored a snapshot.
+    collider.collisionGroups = 0b0010;
+    collider.collisionMask = 0b0001;
+    collider.enableLayerFiltering(0b1100);
+    expect(collider.collisionGroups).toBe(0b0100);
+
+    collider.disableLayerFiltering();
+    // The recorded decision: disable keeps the last *derived* values rather
+    // than restoring the pre-enable authoring, because the derived pair is
+    // what the collider was last simulated with.
+    expect(collider.collisionGroups).toBe(0b0100);
+    expect(collider.collisionMask).toBe(0b1100);
+  });
+
+  it("survives an enable/disable/enable cycle without losing the filter", () => {
+    const { collider } = colliderOn(0b0010);
+    collider.enableLayerFiltering(0b0101);
+    collider.disableLayerFiltering();
+    collider.enableLayerFiltering(0b0101);
+
+    expect(collider.layerFiltering).toBe(true);
+    expect(collider.collisionGroups).toBe(0b0010);
+    expect(collider.collisionMask).toBe(0b0101);
+    expect(collider.syncLayerFilter()).toBe(false);
+  });
+});

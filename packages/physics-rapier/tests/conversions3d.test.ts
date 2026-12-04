@@ -244,6 +244,52 @@ describe("interaction group packing (§24)", () => {
       /collisionMask must be an integer/u,
     );
   });
+
+  // #1412a challenger pass: the 2D suite pins index 15's round trip and the
+  // index-16 refusal in full; the 3D packer is a separate copy of that check,
+  // so it needs its own.
+  it("round-trips layer index 15 (bit 32768) through both halves", () => {
+    const bit = 1 << 15;
+    expect(bit).toBe(32768);
+    const packed = packInteractionGroups3d(bit, bit);
+    expect(packed).toBe(0x80008000);
+    expect(packed >>> 16).toBe(32768);
+    expect(packed & 0xffff).toBe(32768);
+    expect(packInteractionGroups3d(bit, 1)).toBe(0x80000001);
+    expect(packInteractionGroups3d(1, bit)).toBe(0x00018000);
+  });
+
+  it("refuses layer index 16 (bit 65536) with the 3D message, both halves", () => {
+    const bit = 1 << 16;
+    expect(bit).toBe(65536);
+
+    let caught: unknown;
+    try {
+      packInteractionGroups3d(bit, bit);
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(FourError);
+    const error = caught as FourError;
+    expect(error.name).toBe("FourError");
+    expect(error.code).toBe("INVALID_APPLICATION_STATE");
+    expect(error.message).toBe(
+      "Rapier 3D packs collision groups and masks into one 32-bit value, " +
+        "16 bits each, so collisionGroups must be an integer in [0, 65535] " +
+        "(or ALL_COLLISION_GROUPS); got 65536 (§24, §37).",
+    );
+    expect(error.context).toEqual({
+      dimension: "3d",
+      field: "collisionGroups",
+      value: 65536,
+    });
+    // The filter half refuses under its own field name, with the 3D dimension.
+    expect(() => packInteractionGroups3d(1, bit)).toThrowError(
+      /collisionMask must be an integer in \[0, 65535\].*got 65536/u,
+    );
+    // Bit 15 and bit 16 are different values, and only the former packs.
+    expect(packInteractionGroups3d(1 << 15, 1) >>> 16).toBe(32768);
+  });
 });
 
 describe("quaternion point rotation", () => {

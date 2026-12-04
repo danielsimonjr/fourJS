@@ -1311,6 +1311,7 @@ export class PhysicsWorld {
     this.#collectColliders(node, body, colliders);
     body.validateFor(this.#dimension);
     for (const collider of colliders) {
+      collider.syncLayerFilter();
       collider.validateFor(this.#dimension);
     }
 
@@ -1324,43 +1325,59 @@ export class PhysicsWorld {
     }
     const usesPlane = body.space === "local-plane";
     this.#applyAuthoringToSolverDescriptor(descriptor, usesPlane);
-    const handle = this.#adapter.createBody(descriptor);
-    const id = this.#adapter.getBodyId(handle);
 
     const tracked =
       this.#poses !== undefined &&
       shouldTrackPose(body.type, node.transformAuthority);
-    const registration: BodyRegistration = {
-      node,
-      body,
-      handle,
-      id,
-      type: body.type,
-      colliders: [],
-      tracked,
-      localPlane: usesPlane,
-      publishPending: true,
-      publishedAuthority: null,
-    };
 
-    for (const collider of colliders) {
-      const colliderHandle = this.#adapter.createCollider(
-        collider.toDescriptor(handle),
-      );
-      const colliderRegistration: ColliderRegistration = {
-        collider,
-        handle: colliderHandle,
-        id: this.#adapter.getColliderId(colliderHandle),
-        body: registration,
-        dirty: false,
+    let bodyHandle: PhysicsBodyHandle | undefined;
+    let registration!: BodyRegistration;
+    const createdColliderHandles: PhysicsColliderHandle[] = [];
+    try {
+      bodyHandle = this.#adapter.createBody(descriptor);
+      const id = this.#adapter.getBodyId(bodyHandle);
+      const pending: BodyRegistration = {
+        node,
+        body,
+        handle: bodyHandle,
+        id,
+        type: body.type,
+        colliders: [],
+        tracked,
+        localPlane: usesPlane,
+        publishPending: true,
+        publishedAuthority: null,
       };
-      registration.colliders.push(colliderRegistration);
+
+      for (const collider of colliders) {
+        const colliderHandle = this.#adapter.createCollider(
+          collider.toDescriptor(bodyHandle),
+        );
+        createdColliderHandles.push(colliderHandle);
+        pending.colliders.push({
+          collider,
+          handle: colliderHandle,
+          id: this.#adapter.getColliderId(colliderHandle),
+          body: pending,
+          dirty: false,
+        });
+        noteSolverCollider(1);
+      }
+      registration = pending;
+    } catch (error) {
+      this.#rollbackUnregisteredSolverObjects(
+        bodyHandle,
+        createdColliderHandles,
+      );
+      throw error;
+    }
+
+    for (const colliderRegistration of registration.colliders) {
       this.#collidersById.set(colliderRegistration.id, colliderRegistration);
-      noteSolverCollider(1);
     }
 
     this.#bodiesByNode.set(node, registration);
-    this.#bodiesById.set(id, registration);
+    this.#bodiesById.set(registration.id, registration);
     this.#bodiesByComponent.set(body, registration);
     for (const colliderRegistration of registration.colliders) {
       this.#collidersByComponent.set(
@@ -1500,22 +1517,42 @@ export class PhysicsWorld {
         },
       );
     }
+    collider.syncLayerFilter();
     collider.validateFor(this.#dimension);
 
-    const handle = this.#adapter.createCollider(
-      collider.toDescriptor(registration.handle),
-    );
-    noteSolverCollider(1);
-    const colliderRegistration: ColliderRegistration = {
-      collider,
-      handle,
-      id: this.#adapter.getColliderId(handle),
-      body: registration,
-      dirty: false,
-    };
-    registration.colliders.push(colliderRegistration);
-    this.#collidersById.set(colliderRegistration.id, colliderRegistration);
-    this.#collidersByComponent.set(collider, colliderRegistration);
+    let handle: PhysicsColliderHandle | undefined;
+    try {
+      handle = this.#adapter.createCollider(
+        collider.toDescriptor(registration.handle),
+      );
+      noteSolverCollider(1);
+      const colliderRegistration: ColliderRegistration = {
+        collider,
+        handle,
+        id: this.#adapter.getColliderId(handle),
+        body: registration,
+        dirty: false,
+      };
+      registration.colliders.push(colliderRegistration);
+      this.#collidersById.set(colliderRegistration.id, colliderRegistration);
+      this.#collidersByComponent.set(collider, colliderRegistration);
+    } catch (error) {
+      if (handle !== undefined && !this.#collidersByComponent.has(collider)) {
+        const leftover = registration.colliders.findIndex(
+          (entry) => entry.handle === handle,
+        );
+        if (leftover >= 0) {
+          registration.colliders.splice(leftover, 1);
+        }
+        try {
+          this.#adapter.destroyCollider(handle);
+          noteSolverCollider(-1);
+        } catch {
+          // Keep the original registration error (§85).
+        }
+      }
+      throw error;
+    }
 
     this.#refreshMassAfterColliderChange(registration);
     this.#warnUnhonouredMaterial(registration.node, collider);
@@ -1687,6 +1724,11 @@ export class PhysicsWorld {
    * hold is **refused**, rather than silently doing nothing: passing the wrong
    * one is the mistake this call exists to make visible.
    *
+   * A collider with §46 layer filtering on ({@link Collider.layerFiltering})
+   * also has its two §24 bit sets recomputed from its node's layer by
+   * {@link Collider.syncLayerFilter} here, which is the call an author makes
+   * after moving a node to another layer without re-registering its body.
+   *
    * On an adapter without the §37 property seam
    * ({@link PhysicsWorld.supportsLiveProperties} `false`) the request is
    * accepted and consumed but reaches no solver; the collider's values still
@@ -1705,6 +1747,7 @@ export class PhysicsWorld {
         { context: { adapter: this.#adapter.name } },
       );
     }
+    collider.syncLayerFilter();
     if (registration.dirty) {
       return;
     }
@@ -4492,6 +4535,37 @@ export class PhysicsWorld {
       `Adapter ${JSON.stringify(this.#adapter.name)} does not implement SolverJointAccess and cannot carry §28 joints; it is missing ${missing.join(", ")} (§37, plan P6-1). Joints need more than §37's createJoint/destroyJoint: an id to order by (§33), a reaction to compare against break thresholds (plan P6-2), and live limit/motor reconfiguration.`,
       { context: { adapter: this.#adapter.name, missing } },
     );
+  }
+
+  /**
+   * Frees solver objects created during a failed {@link PhysicsWorld.addBody}
+   * before the world indexes them (§85).
+   *
+   * Colliders go first, then the body: both Rapier adapters' `destroyCollider`
+   * require a live collider record, and `destroyBody` forgets any that remain.
+   * Each destroy is isolated so a rollback throw cannot replace the original
+   * registration error.
+   */
+  #rollbackUnregisteredSolverObjects(
+    bodyHandle: PhysicsBodyHandle | undefined,
+    createdColliderHandles: readonly PhysicsColliderHandle[],
+  ): void {
+    for (let index = createdColliderHandles.length - 1; index >= 0; index--) {
+      try {
+        this.#adapter.destroyCollider(createdColliderHandles[index]);
+        noteSolverCollider(-1);
+      } catch {
+        // Continue so the body can still be freed.
+      }
+    }
+    if (bodyHandle === undefined) {
+      return;
+    }
+    try {
+      this.#adapter.destroyBody(bodyHandle);
+    } catch {
+      // Caller still throws the original error.
+    }
   }
 
   /**

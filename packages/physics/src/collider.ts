@@ -83,7 +83,12 @@ import {
   type Component,
   type ComponentHost,
 } from "@fourjs/core";
-import { Node, Transform } from "@fourjs/scene";
+import {
+  Node,
+  Transform,
+  assertLayerMask,
+  type LayerMask,
+} from "@fourjs/scene";
 
 import type { ColliderDescriptor } from "./descriptors.js";
 import type { CollisionEvent, TriggerEvent } from "./events.js";
@@ -253,6 +258,51 @@ export class Collider
   collisionMask: number;
 
   /**
+   * When `true`, §46 layer masks on the host node drive {@link
+   * Collider.collisionGroups} and {@link Collider.collisionMask} (decision,
+   * #1412a, 2026-12-04).
+   *
+   * Off by default, so a collider written before §46 existed behaves exactly
+   * as it always did: its two bit sets are numbers the author assigned and
+   * nothing rewrites them. Turn it on with
+   * {@link Collider.enableLayerFiltering} and the pair becomes *derived*:
+   *
+   * ```ts
+   * collider.enableLayerFiltering(layerMask("world", "debris"));
+   * // membership ← node.layers (the layer the node is on)
+   * // filter     ← the layers this collider accepts
+   * ```
+   *
+   * The mapping is the one §46 asks for — "layers should compile to efficient
+   * masks internally" — applied to §24's two fields. Rapier offers 16 bits per
+   * half, so a layer at index 16 or above cannot be represented by a Rapier
+   * world; `@fourjs/physics-rapier`'s `packInteractionGroups` refuses such a
+   * value with a `FourError` (`INVALID_APPLICATION_STATE`) instead of
+   * truncating it. See {@link Collider.layerFilter}.
+   */
+  layerFiltering = false;
+
+  /**
+   * The layers this collider accepts, for {@link Collider.layerFiltering}
+   * (decision, #1412a, 2026-12-04).
+   *
+   * `undefined` — the default — means "accept every layer", which is how a
+   * collider that only declares membership behaves: it is on layer *A* and
+   * collides with whatever its filter mask admits.
+   *
+   * The value is used as authored, so a collider that must collide with peers
+   * on its own layer names that layer in the mask. Nothing is added implicitly:
+   * a mask that omits the collider's own layer leaves it unable to collide with
+   * its peers, which is a legitimate configuration (a one-way audience) and is
+   * reported by the derived `collisionMask` a caller can read back.
+   *
+   * Assign it through {@link Collider.enableLayerFiltering} or
+   * {@link Collider.setLayerFilter} rather than directly, both of which turn
+   * {@link Collider.layerFiltering} on and validate the mask.
+   */
+  layerFilter: LayerMask | undefined = undefined;
+
+  /**
    * Builds a collider from `options`, validated against §24, §25, and §85.
    *
    * The shape is checked on its own terms (parameters, convexity) and the
@@ -386,6 +436,116 @@ export class Collider
    */
   get effectiveDensity(): number {
     return resolveDensity(this.density, this.material);
+  }
+
+  // --- §46 layer filtering (#1412a) -----------------------------------------
+
+  /**
+   * The §46 layer mask this collider's node belongs to, or
+   * `undefined` while the collider has no `Node` host (decision, #1412a).
+   *
+   * Read live from `host.layers`, so a node moved to another layer between
+   * steps is honoured on the next `world.refreshCollider`. A bare
+   * `ComponentRegistry` host has no `layers` field, which is why this is
+   * `undefined` rather than a default mask: inventing one would make a
+   * registry-hosted collider silently collide with everything on a layer it
+   * never named.
+   */
+  get membershipLayer(): LayerMask | undefined {
+    const host = this.host;
+    return host !== null && host instanceof Node ? host.layers : undefined;
+  }
+
+  /**
+   * Turns {@link Collider.layerFiltering} on and sets {@link
+   * Collider.layerFilter} (decision, #1412a, 2026-12-04).
+   *
+   * ```ts
+   * collider.enableLayerFiltering(layerMask("world", "debris"));
+   * ```
+   *
+   * The mask is validated the same way every other §46 mask is
+   * (`assertLayerMask`, §85), and the derived §24 bit sets are written
+   * immediately so a collider registered *after* this call is filtered from its
+   * first step. A collider already registered with a world needs
+   * `world.refreshCollider(collider)` to push the new values into the solver —
+   * §24's fields are plain data and the world cannot observe a write (see
+   * `PhysicsWorld.refreshCollider`).
+   *
+   * `undefined` means "accept every layer", matching {@link
+   * Collider.layerFilter}'s default. `NO_LAYERS` (`0`) is accepted and means
+   * what `@fourjs/scene` says it means — a mask that matches nothing — so a
+   * collider can be parked out of every interaction without being disarmed.
+   *
+   * @throws FourError `INVALID_SCENE_GRAPH` when `filter` is not a well-formed
+   * {@link LayerMask} (§85).
+   */
+  enableLayerFiltering(filter?: LayerMask): void {
+    this.setLayerFilter(filter);
+  }
+
+  /**
+   * Sets {@link Collider.layerFilter}, turns {@link Collider.layerFiltering} on,
+   * and writes the derived §24 bit sets — see {@link
+   * Collider.enableLayerFiltering} for the contract.
+   */
+  setLayerFilter(filter: LayerMask | undefined): void {
+    if (filter !== undefined) {
+      assertLayerMask(filter, "Collider.setLayerFilter(filter)");
+    }
+    this.layerFilter = filter;
+    this.layerFiltering = true;
+    this.#applyLayerFiltering();
+  }
+
+  /**
+   * Turns layer filtering off and leaves the last derived bit sets as the
+   * collider's own values (decision, #1412a).
+   *
+   * Kept rather than restoring a snapshot of the previous numbers: the derived
+   * values are the ones the collider was last simulated with, and a solver that
+   * keeps colliding along them until the author says otherwise is the honest
+   * outcome — silently flipping a body's filter back mid-scene is the class of
+   * surprise §42's single-authority rule exists to prevent.
+   */
+  disableLayerFiltering(): void {
+    this.layerFiltering = false;
+  }
+
+  /**
+   * Recomputes {@link Collider.collisionGroups} and
+   * {@link Collider.collisionMask} from the host node's layer and {@link
+   * Collider.layerFilter} (decision, #1412a).
+   *
+   * Idempotent, allocation-free, and a no-op unless {@link
+   * Collider.layerFiltering} is on and the collider has a `Node` host. Called
+   * by {@link Collider.enableLayerFiltering}, by `PhysicsWorld.addBody`, and by
+   * `PhysicsWorld.refreshCollider`, so the three entry points that can hand this
+   * collider to a solver all see the same derived values.
+   *
+   * @returns whether the two bit sets changed, which is what a registered
+   * collider needs to know before asking for a solver refresh.
+   */
+  syncLayerFilter(): boolean {
+    if (!this.layerFiltering) {
+      return false;
+    }
+    return this.#applyLayerFiltering();
+  }
+
+  /** {@link Collider.syncLayerFilter}'s body; see the two fields it writes. */
+  #applyLayerFiltering(): boolean {
+    const membership = this.membershipLayer;
+    if (membership === undefined) {
+      return false;
+    }
+    const filter = this.layerFilter ?? ALL_COLLISION_GROUPS;
+    if (membership === this.collisionGroups && filter === this.collisionMask) {
+      return false;
+    }
+    this.collisionGroups = membership;
+    this.collisionMask = filter;
+    return true;
   }
 
   // --- world registration ---------------------------------------------------
