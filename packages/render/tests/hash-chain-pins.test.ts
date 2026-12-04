@@ -12,18 +12,12 @@ import { evaluate, hashChains } from "./hash-chain-evaluator.js";
 /**
  * Challenger pins for #1517 (PR #1522).
  *
- * `hash-pins.test.ts` pins each call site's hash **operator**: the `dot`
- * constants, the `mod(π)` fold or its absence, `× 43758.5453` and `fract`. It
- * evaluates that chain with the probe bound at the `dot` node's left input
- * (`hashValue` → `new Map([[dot.left, probe]])`), which leaves the operand
- * expression unevaluated. Anything upstream of the dot — `q.floor()`,
- * `uv + seed`, `fract(uv + time)`, `uv + (0.4, 0.6)`, the glitch `coords`
- * product — can change without moving a single pinned number.
- *
- * This file evaluates each chain **from the graph's leaves** with the pass's
- * own uniform values, against literals captured from the pre-refactor inline
- * code on `main` (the same 6ebcc58b6 base the PR branched from), and adds the
- * two structural facts the operand side needs:
+ * `hash-pins.test.ts` is structural only (fold present/absent, consumer
+ * wiring). This file is the single source of truth for whole-chain **values**.
+ * It evaluates each chain **from the graph's leaves** with the pass's own
+ * uniform values, against literals captured from the pre-refactor inline
+ * code on `origin/main`, and adds the two structural facts the operand side
+ * needs:
  *
  * 1. each of the seven call sites hashes *its own* input, not a shared one —
  *    proven by requiring the five halftone corner chains to differ; and

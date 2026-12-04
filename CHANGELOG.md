@@ -22,11 +22,13 @@ specification; until then, entries are grouped by date under **Unreleased**.
   `createRgbHalftonePasses` (plain, all five scattered corners) and
   `GlitchPass` (plain). Generated graphs are node-for-node identical; no pass
   changes value.
-- New byte-for-byte pins (`packages/render/tests/hash-pins.test.ts`,
-  `packages/materials/tests/shader-hash-pin.test.ts`) capture each call
-  site's hash chain — exact constants, fold presence and a CPU-evaluated
-  float64 value per probe — with no tolerance; swapping a variant at any call
-  site fails that site's pin. Parity ledger stays at 815 of 819 (delta 0).
+- Byte-for-byte whole-chain float64 pins live in
+  `packages/render/tests/hash-chain-pins.test.ts` (operands evaluated from
+  graph leaves; literals captured on pre-refactor `main`).
+  `hash-pins.test.ts` is structural only (variant fold and consumer wiring).
+  `shader-hash-pin.test.ts` / `shader-hash-contract.test.ts` pin the helper
+  and its `"modPi"` default. No tolerance; swapping a variant or an upstream
+  operand fails. Parity ledger stays at 815 of 819 (delta 0).
 - CPU hashes in `@fourjs/geometry` (`skyscraper.ts`) and `fourJS`
   (`city-*.ts`, `skyscraper*.ts`) reuse the same constants in different
   formulas and are deliberately untouched.

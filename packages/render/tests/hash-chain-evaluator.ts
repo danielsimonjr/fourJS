@@ -3,14 +3,12 @@ import type { ShaderGraph, ShaderNode } from "@fourjs/materials";
 /**
  * Shared CPU evaluator for the #1517 hash pins.
  *
- * The PR's `hash-pins.test.ts` binds its probe **at the `dot` node**:
- * `hashValue` evaluates the chain with `new Map([[dot.left, probe]])`. That
- * pins the hash *operator* (the `mod(π)` fold, the constants, the scale) but
- * it never evaluates anything **upstream of the dot** — the operand
- * expression (`q.floor()`, `uv + seed`, `fract(uv + time)`, `uv + (0.4, 0.6)`,
- * `coords`). A call site can therefore change its input and keep the PR's pins
- * green. These helpers walk the whole chain from the graph's leaves instead,
- * so an operand change is a value change.
+ * Whole-chain evaluation for `hash-chain-pins.test.ts`. Binding a probe at
+ * the `dot` node's left input would pin the hash *operator* (the `mod(π)`
+ * fold, the constants, the scale) without evaluating anything **upstream of
+ * the dot** — the operand (`q.floor()`, `uv + seed`, `fract(uv + time)`,
+ * `uv + (0.4, 0.6)`, `coords`). These helpers walk the chain from the graph's
+ * leaves instead, so an operand change is a value change.
  *
  * Only the operators the seven call sites actually build are implemented; an
  * unknown node kind throws, so a graph that grows a new operator fails loudly
