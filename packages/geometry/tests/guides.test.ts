@@ -160,6 +160,7 @@ describe("screen-space wide lines", () => {
     viewportWidth: 120,
     viewportHeight: 80,
     width: 8,
+    cap: "butt" as const,
   };
   it("maintains the authored width in pixels at different depths and clips near/far crossings", () => {
     for (const depthRange of ["negative-one-to-one", "zero-to-one"] as const) {
