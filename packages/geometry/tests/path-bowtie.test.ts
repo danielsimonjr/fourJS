@@ -56,6 +56,7 @@
  * crossing case and is not used as one.
  */
 
+import { readFileSync } from "node:fs";
 import { ShapePath, ShapeUtils, Vector2 } from "three";
 import { describe, expect, it } from "vitest";
 
@@ -65,6 +66,7 @@ import {
   triangulatePolygon,
   type Point2D,
 } from "../src/index.js";
+import * as geometryPublicApi from "../src/index.js";
 import { measureFillRingsWork } from "../src/fill-work.js";
 
 /** Signed area of `ring` from its triangulation: every triangle, summed. */
@@ -1378,5 +1380,231 @@ describe("challenger — complexity of the fill pipeline (#1413b target 5, #1516
     expect(result).toHaveLength(1);
     expect(work.corners).toBe(8);
     expect(work.pairChecks).toBe(0);
+  });
+
+  it("replaces the wall-clock budgets this file used to carry", () => {
+    // The defect #1516 fixed was a wall-clock budget; this scan is the guard
+    // against reintroducing one anywhere in this file. The needles are
+    // assembled from pieces so the assertion cannot match its own source.
+    const source = readFileSync(
+      new URL("./path-bowtie.test.ts", import.meta.url),
+      "utf8",
+    );
+    const banned = [
+      "performanc" + "e.now",
+      "Date.no" + "w",
+      "hrtim" + "e",
+      "process.hrtim" + "e",
+    ];
+    for (const needle of banned) {
+      expect(source.includes(needle), `banned timing API: ${needle}`).toBe(
+        false,
+      );
+    }
+  });
+});
+
+describe("challenger — the fill-work probe itself (#1516)", () => {
+  it("counts a repeated measurement identically and never accumulates", () => {
+    const first = measureFillRingsWork(() =>
+      contours("nonzero", regularRing(500)).fillRings(),
+    ).work;
+    const second = measureFillRingsWork(() =>
+      contours("nonzero", regularRing(500)).fillRings(),
+    ).work;
+    // The PR's core claim: the counters are integers, identical on every run.
+    // A counter that accumulated across measurements, or that memoized its way
+    // to a cheaper second fill, would show here first.
+    expect(second).toEqual(first);
+    expect(second.pairChecks).toBe(0);
+    expect(second.corners).toBe(500);
+  });
+
+  it("keeps the outer probe armed and correct across a nested refusal", () => {
+    // The nested refusal throws *before* arming, so the outer measurement must
+    // survive it with its record intact — not disarmed, not reset to zero.
+    const { work } = measureFillRingsWork(() => {
+      expect(() =>
+        measureFillRingsWork(() => contours("nonzero", regularRing(8))),
+      ).toThrow(/already armed/u);
+      return contours("nonzero", regularRing(16)).fillRings();
+    });
+    expect(work.corners).toBe(16);
+    expect(work.pairChecks).toBe(0);
+  });
+
+  it("starts every measurement from zero even when the previous one threw mid-count", () => {
+    // A throw *after* the counters have ticked is the case the `finally` exists
+    // for: the aborted record must be discarded, not merged into the next one.
+    expect(() =>
+      measureFillRingsWork(() => {
+        contours("nonzero", regularRing(64)).fillRings();
+        throw new Error("measured fill aborted after counting");
+      }),
+    ).toThrow(/aborted after counting/u);
+    const { work } = measureFillRingsWork(() =>
+      contours("nonzero", regularRing(8)).fillRings(),
+    );
+    expect(work.corners).toBe(8);
+    expect(work.pairChecks).toBe(0);
+  });
+
+  it("stays behind the package barrel and out of the exports map", () => {
+    // The probe is internal test instrumentation; nothing outside the package
+    // may reach it. The barrel must not re-export it and the package manifest
+    // must not expose a deep path to it.
+    const exported = Object.keys(geometryPublicApi);
+    expect(exported).not.toContain("measureFillRingsWork");
+    expect(exported.filter((name) => name.startsWith("countFill"))).toEqual([]);
+    const manifest = JSON.parse(
+      readFileSync(new URL("../package.json", import.meta.url), "utf8"),
+    ) as { exports: Record<string, unknown> };
+    expect(JSON.stringify(manifest.exports)).not.toContain("fill-work");
+  });
+
+  it("counts exactly the repeated-vertex pre-pass's pairwise scan for a simple ring", () => {
+    // For a ring with no repeated vertex the pre-pass compares every vertex
+    // pair exactly once — n·(n−1)/2 — before the convexity question is asked.
+    // Pinning the exact count is what makes the documented "Θ(n²) for every
+    // input" claim falsifiable: a regression that skipped or doubled the scan
+    // moves this integer.
+    const n = 500;
+    const exact = (n * (n - 1)) / 2;
+    const convex = measureFillRingsWork(() =>
+      contours("nonzero", regularRing(n)).fillRings(),
+    ).work;
+    const concave = measureFillRingsWork(() =>
+      contours(
+        "nonzero",
+        regularRing(n, (i) => (i % 2 === 0 ? 10 : 5)),
+      ).fillRings(),
+    ).work;
+    expect(convex.vertexPairs).toBe(exact);
+    expect(concave.vertexPairs).toBe(exact);
+  });
+
+  it("windows the convex ring's linear counters absolutely, not only as a ratio", () => {
+    // The growth test above bounds `corners + predicates` at 8× from n to 4n.
+    // That bound has a hole: a quadratic loop whose tick is sparse stays under
+    // it (mutation-proven — one tick per 512 vertex pairs grows the count
+    // ≈ 6.4×, inside the 8× ratio, while being Θ(n²) in real work). The
+    // absolute window closes it: one corner and one winding probe per vertex
+    // is the whole convex fast path today; twice that is still linear, more
+    // is not.
+    const n = 2000;
+    const { work } = measureFillRingsWork(() =>
+      contours("nonzero", regularRing(n)).fillRings(),
+    );
+    expect(work.corners).toBeGreaterThanOrEqual(n);
+    expect(work.corners).toBeLessThanOrEqual(2 * n);
+    expect(work.predicates).toBeGreaterThanOrEqual(n);
+    expect(work.predicates).toBeLessThanOrEqual(2 * n);
+    expect(work.points).toBeLessThanOrEqual(4 * n);
+    expect(work.pairChecks).toBe(0);
+  });
+
+  it("gives a clockwise convex ring the fast path and a clockwise concave ring the scan", () => {
+    // The fast path must not quietly depend on the authored winding: a convex
+    // ring traced clockwise has turning number −1 and still cannot cross
+    // itself, and a concave one owes the pairwise scan in either direction.
+    const clockwise = (n: number): [number, number][] =>
+      [...regularRing(n)].reverse();
+    const clockwiseSawtooth = (n: number): [number, number][] =>
+      [...regularRing(n, (i) => (i % 2 === 0 ? 10 : 5))].reverse();
+    const convex = measureFillRingsWork(() =>
+      contours("nonzero", clockwise(500)).fillRings(),
+    );
+    expect(convex.result).toHaveLength(1);
+    expect(convex.work.pairChecks).toBe(0);
+    expect(convex.work.bandEdges).toBe(0);
+    expect(convex.work.corners).toBe(500);
+    const concave = measureFillRingsWork(() =>
+      contours("nonzero", clockwiseSawtooth(500)).fillRings(),
+    );
+    expect(concave.work.pairChecks).toBeGreaterThan(0);
+    // And the orientation change must not change the answer.
+    expect(filledArea(contours("nonzero", clockwise(500)))).toBeCloseTo(
+      scanlineFillArea([clockwise(500)], "nonzero"),
+      6,
+    );
+    expect(filledArea(contours("nonzero", clockwiseSawtooth(500)))).toBeCloseTo(
+      scanlineFillArea([clockwiseSawtooth(500)], "nonzero"),
+      6,
+    );
+  });
+
+  it("pays the inter-ring scan for nested convex rings and none for disjoint ones", () => {
+    // The `convex` skip in `contoursCross` is per ring *and self only*: a
+    // convex ring still compares its edges against other rings whose bounds
+    // overlap, because two convex rings can cross each other. A regression
+    // that skipped every pair touched by a convex ring would misroute real
+    // crossings to the nesting pass — this count is what catches it.
+    const nested = measureFillRingsWork(() =>
+      contours(
+        "nonzero",
+        [
+          [-4, -4],
+          [4, -4],
+          [4, 4],
+          [-4, 4],
+        ],
+        [
+          [-2, -2],
+          [2, -2],
+          [2, 2],
+          [-2, 2],
+        ],
+      ).fillRings(),
+    );
+    expect(nested.result).toHaveLength(1);
+    expect(nested.work.pairChecks).toBeGreaterThan(0);
+    expect(nested.work.bandEdges).toBe(0);
+    const disjoint = measureFillRingsWork(() =>
+      contours(
+        "nonzero",
+        [
+          [0, 0],
+          [1, 0],
+          [1, 1],
+          [0, 1],
+        ],
+        [
+          [5, 5],
+          [6, 5],
+          [6, 6],
+          [5, 6],
+        ],
+      ).fillRings(),
+    );
+    expect(disjoint.result).toHaveLength(2);
+    expect(disjoint.work.pairChecks).toBe(0);
+    expect(disjoint.work.bandEdges).toBe(0);
+  });
+
+  it("restores the 3× concave-vs-convex discrimination at a second size", () => {
+    // The like-for-like replacement for `concaveMs > convexMs * 3` is asserted
+    // at n = 2000 above; a second size keeps the restored ratio from being a
+    // single-point coincidence tuned to one input.
+    for (const n of [500, 1000]) {
+      const convex = measureFillRingsWork(() =>
+        contours("nonzero", regularRing(n)).fillRings(),
+      ).work;
+      const concave = measureFillRingsWork(() =>
+        contours(
+          "nonzero",
+          regularRing(n, (i) => (i % 2 === 0 ? 10 : 5)),
+        ).fillRings(),
+      ).work;
+      const total = (w: typeof convex): number =>
+        w.points +
+        w.vertexPairs +
+        w.corners +
+        w.pairChecks +
+        w.predicates +
+        w.bandEdges;
+      expect(concave.pairChecks, `n = ${n}`).toBeGreaterThan(0);
+      expect(convex.pairChecks, `n = ${n}`).toBe(0);
+      expect(total(concave) / total(convex), `n = ${n}`).toBeGreaterThan(3);
+    }
   });
 });
