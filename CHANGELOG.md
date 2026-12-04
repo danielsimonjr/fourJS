@@ -8,6 +8,30 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-04 — Multi-channel signed-distance text
+
+- Encode a three-channel (MSDF) glyph distance field into the same atlas
+  cells and metrics the single-channel encoder fills, and sample it through
+  a median-of-three combine — `max(min(r, g), min(max(r, g), b))` — in
+  `SdfTextMaterial`'s new `"rgb"` channel path on WebGL 2 and WebGPU. The
+  median discards the far-edge contamination a multi-channel field carries
+  near corners; a mean combine leaks ink into the notch and erodes the
+  convex corner instead.
+- The browser fixture draws an L built from six known outline edges (no
+  system font): the notch texel one diagonal step out of the concave corner
+  decodes to an exact empty coverage, the joint texel inside the elbow to an
+  exact full-ink coverage, and the CPU median gates (`0.2, 0.8, 0.5 → 0.5`
+  and `0.1, 0.2, 0.9 → 0.2`, where the mean is `0.4`) fail an averaging
+  implementation. r187 has no core multi-channel SDF text path (troika is an
+  external package), so the comparison is against the renderer-free CPU
+  oracle. [MSDF fixture](tests/browser/fixtures/msdf-text-page.mjs) · [CPU
+  oracle](tests/browser/fixtures/msdf-text-expected.mjs)
+- Review on #1410a rebuilt the fixture field on three edge subsets (median
+  shifted to match the analytic distance), refused invalid `channels` values on
+  `SdfTextMaterial`, shared `encodeSignedDistanceByte` inside `@fourjs/text`
+  without adding it to the package barrel, and kept the integrated-ink and
+  challenger gates.
+
 ### 2026-12-04 — GTAO and SAO scene-input add-on comparisons (#1409e-3)
 
 - New `tests/browser/fixtures/addon-scene-ao-page.mjs` with its CPU oracle,
