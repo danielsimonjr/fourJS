@@ -8,6 +8,50 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-04 — `Path.offset` lands (#1413a, Part of #1413)
+
+- `@fourjs/geometry`'s `Path` gained `offset(distance, options)` — §51's
+  "offset path" row, the one the module header had staged behind §58's join
+  and cap model. It returns a **new `Path`** of `moveTo`/`lineTo`/`close`
+  commands over the flattening, never a mesh: §52's tessellator is what turns
+  one into the other. The distance is signed, positive to the right of the
+  direction of travel (§7a) — a counter-clockwise ring grows, a clockwise one
+  shrinks — and each subpath is offset independently, in command order.
+- Closed subpaths join at every vertex on the side the offset occupies,
+  exactly as the §58 stroke band does: `miter` extends both offset edges to
+  their intersection and falls back to a `bevel` past `miterLimit` times the
+  distance (the same ratio `expandStroke` applies, default
+  `DEFAULT_MITER_LIMIT`), `bevel` bridges the two offset points, `round`
+  sweeps the radius-|distance| arc with sagitta-`tolerance` chords. Where the
+  two offset segments **cross** — a reflex corner grown outward, or any convex
+  corner of a ring shrunk inward — the contour takes the offset lines'
+  intersection with no limit: that point is the offset corner. An **open**
+  subpath offsets to the closed boundary of the ribbon between the subpath
+  and its offset curve (Clipper's `etOpen*` answer), so §58's caps have
+  geometry to describe: `butt` cuts through the endpoint, `square` extends
+  the cut by |distance| (the stroke square cap's half width), `round` sweeps
+  the semicircle.
+- Acceptance, asserted vertex-exact on the CPU
+  (`packages/geometry/tests/path-offset.test.ts`): the centred CCW unit
+  square offsets by 0.5 into the side-2 miter square on the same centre, and
+  the bevel join on the same square gives the eight-vertex ring whose
+  0.5·√2 chamfers cut every corner — not the miter square (the bevel and
+  round variants are mutation-checked against the miter path). An r187
+  winding anchor pins the convention on `ShapeUtils.isClockWise`
+  (`three`, not `three/tsl` — r187 `Shape` has no offset to compare).
+- `tests/browser/path-offset.spec.ts` (chromium/WebGL2; no `webgpu` spec —
+  the page is a WebGL 2 paint test) paints both offset rings as red
+  `PathShape`s on a black clear and probes pixels: inside the grown square
+  but outside the original, past the boundary, inside the chamfer's keep, and
+  in the miter-only corner region that changes when the join does.
+- Documented limits: offsetting a ring inward past its inradius returns the
+  inverted ring the arithmetic describes (a point-reflected trim square for
+  the unit square) rather than an error or a cleaned union — resolving those
+  self-crossings stays with the planar-subdivision pass §52 wants.
+  `docs/AUDIT-120.md`'s row is untouched (it updates when all four #1413
+  packets land). Ledger delta **0** — no `three/tsl` name is credited and
+  `docs/parity-score.json` is unchanged.
+
 ### 2026-12-04 — BokehShader2 and DOFMipMapShader compared on the shared scene inputs (#1409e-2)
 
 - `tests/browser/fixtures/addon-scene-dof2-page.mjs` draws r187

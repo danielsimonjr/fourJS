@@ -29,9 +29,9 @@
  * owns nodes. A `Path` is neither — it is the 2D geometry source `R-23`'s shape
  * nodes, `R-16`'s paints, `R-26`'s SVG bridge and §56's text-on-a-path all read.
  *
- * ## What ships here, and what is staged (§51, 2026-08-09)
+ * ## What ships here, and what is staged (§51, 2026-08-09; offset 2026-12-04)
  *
- * §51 lists seventeen required operations. Thirteen are here:
+ * §51 lists seventeen required operations. Fourteen are here:
  *
  * | §51 operation                     | this module                                                 |
  * | --------------------------------- | ----------------------------------------------------------- |
@@ -46,10 +46,10 @@
  * | compute length                    | {@link Path.length}                                           |
  * | evaluate point, tangent, normal   | {@link Path.pointAt}, {@link Path.tangentAt}, {@link Path.normalAt} |
  * | closest-point query               | {@link Path.closestPoint}                                     |
+ * | offset path                       | {@link Path.offset} (§58's joins and caps over the flattening) |
  * | fill rules (nonzero, even-odd)    | {@link Path.fillRule}, honoured by {@link Path.fillRings}     |
  *
- * The remaining four: **offset path** still needs §58's join and cap model
- * (gap `R-16`). **union / intersection / subtraction / xor** ship here as
+ * The rest: **union / intersection / subtraction / xor** ship here as
  * flatten-then-clip — see {@link booleanOp}. That is not a planar subdivision
  * of the curve arrangement (the packet §52 still wants for self-intersections);
  * it is an honest polygon Boolean on flattened closed contours, exact for
@@ -125,6 +125,12 @@
  * {@link Path.transform} is cross-platform on a path of points and lines and
  * curves, and same-runtime on a path containing an arc — mapping an arc needs
  * the matrix's scale and rotation, which needs `Math.sqrt` and `Math.atan2`.
+ * {@link Path.offset} is same-runtime throughout, for the same one-line
+ * reason: every offset point divides by a segment length, the miter-limit
+ * comparison takes one more `Math.sqrt`, and `round` joins and caps evaluate
+ * `Math.cos`/`Math.sin` fans — while its `miter`, `bevel` and crossing
+ * corners are exact on axis-aligned and Pythagorean input at binary-fraction
+ * distances, which is what the offset tests assert vertex for vertex.
  *
  * Order-dependence is closed the way `R-25` closed it: commands are processed
  * in list order, subpaths in command order, rings in subpath order, and every
@@ -168,7 +174,11 @@ import type { Matrix3 } from "@fourjs/math";
 
 import { booleanPolygons, type BooleanOp } from "./path-boolean.js";
 import { requirePositive } from "./primitive-support.js";
-import type { Point2D, Polyline2D } from "./tessellation.js";
+import {
+  DEFAULT_MITER_LIMIT,
+  type Point2D,
+  type Polyline2D,
+} from "./tessellation.js";
 
 export type { BooleanOp } from "./path-boolean.js";
 
@@ -391,6 +401,33 @@ export interface PathClosestPoint {
    * path, `0 … 1` — the same parameter {@link Path.pointAt} takes.
    */
   readonly t: number;
+}
+
+/** How two offset segments meet at a corner (§58 `StrokeStyle.lineJoin`). */
+export type PathOffsetLineJoin = "miter" | "bevel" | "round";
+
+/** How an open subpath's offset ends are finished (§58 `StrokeStyle.lineCap`). */
+export type PathOffsetLineCap = "butt" | "round" | "square";
+
+/** Options of {@link Path.offset}. */
+export interface PathOffsetOptions {
+  /** How corners are filled (§58). Defaults to `"miter"`. */
+  lineJoin?: PathOffsetLineJoin;
+  /** How an open subpath's offset ends are finished (§58). Defaults to `"butt"`. */
+  lineCap?: PathOffsetLineCap;
+  /**
+   * Ratio of the miter's reach past the corner to the offset distance past
+   * which a `"miter"` join is drawn as a `"bevel"`; at least 1, defaults to
+   * {@link DEFAULT_MITER_LIMIT} — the same ratio the stroke band applies, so
+   * one limit serves both operations.
+   */
+  miterLimit?: number;
+  /**
+   * Flattening tolerance for the subpaths, and the sagitta tolerance for
+   * round joins and caps, in world units. Defaults to
+   * {@link DEFAULT_FLATTEN_TOLERANCE}.
+   */
+  tolerance?: number;
 }
 
 /**
@@ -822,6 +859,125 @@ export class Path {
   /** §51 exclusive-or of the filled regions. See {@link booleanOp}. */
   xor(other: Path, tolerance = DEFAULT_FLATTEN_TOLERANCE): Path {
     return booleanOp(this, other, "xor", tolerance);
+  }
+
+  /**
+   * Offsets every subpath by `distance` world units perpendicular to its
+   * direction of travel (§51 "offset path"), returning a **new path** of
+   * straight segments — a path, never a mesh; §52's tessellator is what turns
+   * one into the other.
+   *
+   * ```ts
+   * const grown = new Path()
+   *   .moveTo(-0.5, -0.5).lineTo(0.5, -0.5).lineTo(0.5, 0.5).lineTo(-0.5, 0.5)
+   *   .close()
+   *   .offset(0.5, { lineJoin: "miter" });
+   * grown.flatten(); // (−1, −1), (1, −1), (1, 1), (−1, 1) — a square of side 2
+   * ```
+   *
+   * ## The signed distance
+   *
+   * The offset lies to the **right** of the direction of travel for a positive
+   * `distance` and to the left for a negative one (§7a's Y-up plane): a
+   * counter-clockwise ring — the winding every §50 shape produces — grows for
+   * a positive distance and shrinks for a negative one, which is what "offset
+   * a shape outward" means without a second rule. The receiver is untouched;
+   * the result carries this path's {@link Path.fillRule}.
+   *
+   * ## What the result is made of
+   *
+   * Each subpath is taken on its flattening at `tolerance` — the same
+   * polylines {@link Path.polylines} reports and §52's stroke expansion
+   * consumes — so a curve offsets as the polygon its flattening already is,
+   * and the result holds only `moveTo`, `lineTo` and `close` commands.
+   * Subpaths are offset independently, in command order.
+   *
+   * A **closed** subpath stays closed: its offset ring is joined at every
+   * vertex, on the side the offset occupies. Where the two offset segments
+   * **separate** — a convex corner of a ring grown outward — the join is
+   * §58's: a `miter` extends both offset edges to their intersection and
+   * falls back to a `bevel` when the spike reaches `miterLimit` times the
+   * offset distance (the stroke band's rule and the same ratio), a `bevel`
+   * bridges the two offset points directly, and a `round` sweeps the arc of
+   * radius `|distance|` about the original vertex with chords no further than
+   * `tolerance` from it. Where the two offset segments **cross** — a reflex
+   * corner grown outward, or any convex corner of a ring shrunk inward — the
+   * contour takes the intersection of the two offset lines, with no limit and
+   * no bevel: that point *is* the offset corner, sharper than the original.
+   *
+   * An **open** subpath offsets to the closed boundary of the region between
+   * the subpath and its offset curve — the ribbon — because a lone offset
+   * curve has no place where §58's caps can live. The boundary runs along the
+   * offset curve, across the far cap, back along the subpath itself and
+   * across the starting cap; this is the answer the standard offsetting
+   * libraries give open paths (Clipper's `etOpen*` end types). The cap is
+   * §58's: `butt` cuts straight across through the endpoint, `square`
+   * extends the cut `|distance|` beyond it — half the width of the band the
+   * two chains bound, which is the stroke square cap's extension — and
+   * `round` sweeps the semicircle of radius `|distance|` about the endpoint.
+   * A hairpin — a subpath doubling exactly back on itself — is its own open
+   * end on the inside, and its join follows the same three rules about the
+   * vertex.
+   *
+   * ## What contributes nothing, and what is not handled
+   *
+   * A subpath with fewer than two distinct points offsets to nothing, and so
+   * does any result that collapses below three distinct points. Offsetting a
+   * ring **inward past its inradius** inverts it: the per-corner arithmetic
+   * still runs, and what comes back is the inverted ring that arithmetic
+   * describes — not an error, and not a cleaned union. Detecting and
+   * resolving those self-crossings is the planar-subdivision pass §52 still
+   * wants (the same gap the Boolean operations document), and until it lands
+   * an inverted offset is the caller's to notice.
+   *
+   * ## Determinism and cost
+   *
+   * Same-runtime tier (§33), like {@link Path.length}: every offset point
+   * divides by a segment length, the miter-limit comparison takes one more
+   * square root, and `round` joins and caps evaluate `Math.cos`/`Math.sin`
+   * fans. `miter`, `bevel` and crossing corners are exact floating-point
+   * results for axis-aligned and Pythagorean segments when the distance is
+   * itself a binary fraction — which is what the offset tests assert vertex
+   * for vertex. Emission is
+   * command order, vertices in list order; there are no ties to break.
+   *
+   * @param distance Signed offset distance in world units; positive to the
+   *   right of travel. Must be finite; zero is allowed and closes the
+   *   flattened subpaths in place.
+   * @param options Joins, caps, miter limit and tolerances — see
+   *   {@link PathOffsetOptions}.
+   */
+  offset(distance: number, options: PathOffsetOptions = {}): Path {
+    requireFinite("distance", distance);
+    const tolerance = options.tolerance ?? DEFAULT_FLATTEN_TOLERANCE;
+    requirePositive("tolerance", tolerance);
+    const miterLimit = options.miterLimit ?? DEFAULT_MITER_LIMIT;
+    if (!Number.isFinite(miterLimit) || miterLimit < 1) {
+      throw new RangeError(
+        `Path.offset miterLimit must be a finite number of at least 1; got ` +
+          `${String(miterLimit)} (§85).`,
+      );
+    }
+    const result = new Path({ fillRule: this.fillRule });
+    for (const polyline of this.polylines(tolerance)) {
+      const ring = offsetPolyline(
+        polyline,
+        distance,
+        options.lineJoin ?? "miter",
+        options.lineCap ?? "butt",
+        miterLimit,
+        tolerance,
+      );
+      if (ring === undefined) {
+        continue;
+      }
+      result.moveTo(ring[0].x, ring[0].y);
+      for (let i = 1; i < ring.length; i += 1) {
+        result.lineTo(ring[i].x, ring[i].y);
+      }
+      result.close();
+    }
+    return result;
   }
 
   /**
@@ -1359,6 +1515,393 @@ function closedFillRings(path: Path, tolerance: number): Point2D[][] {
     }
   }
   return rings;
+}
+
+// ---------------------------------------------------------------------------
+// Offsetting (§51 "offset path"; §58's joins and caps)
+// ---------------------------------------------------------------------------
+
+/**
+ * Hard ceiling on the chords of one round join or cap — a **termination
+ * guarantee, not a quality target**, in {@link MAX_SUBDIVISION_DEPTH}'s sense.
+ *
+ * `offsetArcStep` can only return zero when `tolerance / radius` underflows,
+ * which asks for a chord finer than the coordinates can express; without a cap
+ * the step count would be `Infinity` and the fan would never end.
+ */
+const MAX_OFFSET_FAN_STEPS = 4096;
+
+/**
+ * Largest angular step whose chord's sagitta stays within `tolerance` on a
+ * circle of `radius` — the bound §52's round joins and caps use, restated here
+ * because the offset builds its fans beside the flattening rather than inside
+ * the tessellation module.
+ */
+function offsetArcStep(radius: number, tolerance: number): number {
+  const ratio = 1 - tolerance / radius;
+  return ratio <= -1 ? TAU / 3 : Math.min(TAU / 3, 2 * Math.acos(ratio));
+}
+
+/**
+ * The intermediate points of the arc about `center` that starts at `start` and
+ * sweeps `sweep` radians — `start` and the sweep's landing point are the
+ * caller's, pushed exactly where the contour needs them; only the chords
+ * between are sampled here.
+ *
+ * One `Math.cos`/`Math.sin` pair per fan and an incremental rotation, the
+ * same shape §52's round joins use (same-runtime tier, §33).
+ */
+function offsetArcFan(
+  center: Point2D,
+  start: Point2D,
+  sweep: number,
+  tolerance: number,
+): Point2D[] {
+  const dx = start.x - center.x;
+  const dy = start.y - center.y;
+  const radius = Math.sqrt(dx * dx + dy * dy);
+  if (radius === 0 || sweep === 0) {
+    return [];
+  }
+  const steps = Math.min(
+    MAX_OFFSET_FAN_STEPS,
+    Math.max(1, Math.ceil(Math.abs(sweep) / offsetArcStep(radius, tolerance))),
+  );
+  const cosStep = Math.cos(sweep / steps);
+  const sinStep = Math.sin(sweep / steps);
+  const points: Point2D[] = [];
+  let x = dx;
+  let y = dy;
+  for (let i = 1; i < steps; i += 1) {
+    const nextX = x * cosStep - y * sinStep;
+    const nextY = x * sinStep + y * cosStep;
+    x = nextX;
+    y = nextY;
+    points.push({ x: center.x + x, y: center.y + y });
+  }
+  return points;
+}
+
+/** The unit direction from `a` to `b` — distinct points, per the callers. */
+function unitDirection(a: Point2D, b: Point2D): Point2D {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const length = Math.sqrt(dx * dx + dy * dy);
+  return { x: dx / length, y: dy / length };
+}
+
+/**
+ * The offset contour of one cleaned polyline: a ring for a closed subpath,
+ * an open chain from the first segment's offset start to the last segment's
+ * offset end otherwise — the ribbon's two chains and a closed subpath's whole
+ * boundary are both this walk.
+ *
+ * Per vertex, the two offset points are `a` (where the incoming segment's
+ * offset line reaches the vertex) and `b` (where the outgoing one leaves it).
+ * When they coincide the contour passes through the one point; when the
+ * offset **separates** them the gap is filled by the join; when they
+ * **cross**, the contour takes the two offset lines' intersection, which is
+ * the offset corner itself. Separation is the sign of the turn agreeing with
+ * the sign of the distance — a hairpin (`turn === 0`, directions doubled
+ * back) separates on whichever side the offset is on — and a straight-through
+ * vertex never separates because its two offset points are the same point.
+ */
+function offsetChain(
+  points: readonly Point2D[],
+  closed: boolean,
+  distance: number,
+  lineJoin: PathOffsetLineJoin,
+  miterLimit: number,
+  tolerance: number,
+): Point2D[] {
+  const count = points.length;
+  const segments = closed ? count : count - 1;
+  const dirX: number[] = [];
+  const dirY: number[] = [];
+  const normX: number[] = [];
+  const normY: number[] = [];
+  for (let s = 0; s < segments; s += 1) {
+    const direction = unitDirection(points[s], points[(s + 1) % count]);
+    dirX.push(direction.x);
+    dirY.push(direction.y);
+    // The right normal — the side a positive offset occupies (§7a).
+    normX.push(direction.y);
+    normY.push(-direction.x);
+  }
+
+  const out: Point2D[] = [];
+  const push = (point: Point2D): void => {
+    const last = out[out.length - 1];
+    if (last === undefined || last.x !== point.x || last.y !== point.y) {
+      out.push(point);
+    }
+  };
+  /** Where `segment`'s offset line puts the point that was at `vertex`. */
+  const offsetPoint = (vertex: Point2D, segment: number): Point2D => ({
+    x: vertex.x + normX[segment] * distance,
+    y: vertex.y + normY[segment] * distance,
+  });
+  /**
+   * Where the two offset lines meet: the miter tip of a corner the offset
+   * separates, the trim point of a corner it crosses. `vertex + (n₀ + n₁) ·
+   * distance / (1 + n₀·n₁)` — the bisector form, exact for axis-aligned and
+   * Pythagorean input; the hairpin's `1 + n₀·n₁` is zero and its caller
+   * never reaches here.
+   */
+  const intersection = (
+    vertex: Point2D,
+    incoming: number,
+    outgoing: number,
+  ): Point2D => {
+    const sumX = normX[incoming] + normX[outgoing];
+    const sumY = normY[incoming] + normY[outgoing];
+    const denominator =
+      1 +
+      (normX[incoming] * normX[outgoing] + normY[incoming] * normY[outgoing]);
+    const scale = distance / denominator;
+    return {
+      x: vertex.x + sumX * scale,
+      y: vertex.y + sumY * scale,
+    };
+  };
+
+  if (!closed) {
+    push(offsetPoint(points[0], 0));
+  }
+  const first = closed ? 0 : 1;
+  const last = closed ? count - 1 : count - 2;
+  for (let v = first; v <= last; v += 1) {
+    const incoming = (v - 1 + segments) % segments;
+    const outgoing = v % segments;
+    const vertex = points[v];
+    const a = offsetPoint(vertex, incoming);
+    const b = offsetPoint(vertex, outgoing);
+    if (a.x === b.x && a.y === b.y) {
+      push(a);
+      continue;
+    }
+    const turn =
+      dirX[incoming] * dirY[outgoing] - dirY[incoming] * dirX[outgoing];
+    const cosine =
+      dirX[incoming] * dirX[outgoing] + dirY[incoming] * dirY[outgoing];
+    const separated =
+      turn === 0 ? cosine < 0 : Math.sign(turn) === Math.sign(distance);
+    if (!separated) {
+      push(intersection(vertex, incoming, outgoing));
+      continue;
+    }
+    if (lineJoin === "round") {
+      // The signed rotation taking `a − vertex` onto `b − vertex` is the one
+      // bulging to the offset side; the hairpin's is a half turn, whose sign
+      // is the offset's.
+      const sweep =
+        turn === 0
+          ? distance > 0
+            ? Math.PI
+            : -Math.PI
+          : Math.atan2(
+              (a.x - vertex.x) * (b.y - vertex.y) -
+                (a.y - vertex.y) * (b.x - vertex.x),
+              (a.x - vertex.x) * (b.x - vertex.x) +
+                (a.y - vertex.y) * (b.y - vertex.y),
+            );
+      push(a);
+      for (const point of offsetArcFan(vertex, a, sweep, tolerance)) {
+        push(point);
+      }
+      push(b);
+      continue;
+    }
+    // `miter` and `bevel` share the intersection: the miter keeps it when its
+    // reach stays within the limit, and both fall back to the bevel — the
+    // straight bridge from `a` to `b` — otherwise. The hairpin's normal sum
+    // is zero, its length with it, and every finite limit bevels, as in §52.
+    if (lineJoin === "miter") {
+      const sumX = normX[incoming] + normX[outgoing];
+      const sumY = normY[incoming] + normY[outgoing];
+      const length = Math.sqrt(sumX * sumX + sumY * sumY);
+      if (
+        length > 0 &&
+        1 / ((sumX * normX[incoming] + sumY * normY[incoming]) / length) <=
+          miterLimit
+      ) {
+        push(intersection(vertex, incoming, outgoing));
+        continue;
+      }
+    }
+    push(a);
+    push(b);
+  }
+  if (!closed) {
+    push(offsetPoint(points[count - 1], segments - 1));
+  }
+  return out;
+}
+
+/**
+ * The closed boundary of the region between an open polyline and its offset
+ * curve — the ribbon: the offset chain forward, the far cap, the offset chain
+ * of the reversed polyline (the mirror curve) and the starting cap. See
+ * {@link Path.offset} for why an open subpath closes.
+ */
+function offsetRibbon(
+  points: readonly Point2D[],
+  distance: number,
+  lineJoin: PathOffsetLineJoin,
+  lineCap: PathOffsetLineCap,
+  miterLimit: number,
+  tolerance: number,
+): Point2D[] {
+  const forward = offsetChain(
+    points,
+    false,
+    distance,
+    lineJoin,
+    miterLimit,
+    tolerance,
+  );
+  const backward = offsetChain(
+    points.slice().reverse(),
+    false,
+    distance,
+    lineJoin,
+    miterLimit,
+    tolerance,
+  );
+  const count = points.length;
+  const endOutward = unitDirection(points[count - 2], points[count - 1]);
+  const startOutward = unitDirection(points[1], points[0]);
+  /**
+   * One cap's interior points: the semicircle about `center` for `round`,
+   * the cut extended `|distance|` along `outward` for `square` — the stroke
+   * square cap's extension, half the width of the band these two chains
+   * bound — and nothing at all for `butt`, whose cap is the straight edge
+   * the contour draws anyway.
+   */
+  const capPoints = (
+    center: Point2D,
+    from: Point2D,
+    to: Point2D,
+    outward: Point2D,
+  ): Point2D[] => {
+    if (lineCap === "round") {
+      return offsetArcFan(
+        center,
+        from,
+        distance > 0 ? Math.PI : -Math.PI,
+        tolerance,
+      );
+    }
+    if (lineCap === "square") {
+      const extension = Math.abs(distance);
+      return [
+        {
+          x: from.x + outward.x * extension,
+          y: from.y + outward.y * extension,
+        },
+        { x: to.x + outward.x * extension, y: to.y + outward.y * extension },
+      ];
+    }
+    return [];
+  };
+  return [
+    ...forward,
+    ...capPoints(
+      points[count - 1],
+      forward[forward.length - 1],
+      backward[0],
+      endOutward,
+    ),
+    ...backward,
+    ...capPoints(
+      points[0],
+      backward[backward.length - 1],
+      forward[0],
+      startOutward,
+    ),
+  ];
+}
+
+/**
+ * Offsets one flattened subpath, or `undefined` when nothing survives: the
+ * subpath is cleaned the way §52's expansion cleans a stroke's (consecutive
+ * duplicates and a closed ring's repeated first point dropped), a zero
+ * distance closes the flattening in place, and the ring is normalized and
+ * range-checked before it becomes commands.
+ */
+function offsetPolyline(
+  polyline: Polyline2D,
+  distance: number,
+  lineJoin: PathOffsetLineJoin,
+  lineCap: PathOffsetLineCap,
+  miterLimit: number,
+  tolerance: number,
+): Point2D[] | undefined {
+  const clean: Point2D[] = [];
+  for (const point of polyline.points) {
+    const previous = clean[clean.length - 1];
+    if (
+      previous === undefined ||
+      previous.x !== point.x ||
+      previous.y !== point.y
+    ) {
+      clean.push(point);
+    }
+  }
+  if (
+    polyline.closed &&
+    clean.length > 1 &&
+    clean[0].x === clean[clean.length - 1].x &&
+    clean[0].y === clean[clean.length - 1].y
+  ) {
+    clean.pop();
+  }
+  if (clean.length < 2) {
+    return undefined;
+  }
+  if (distance === 0) {
+    // A zero offset is the flattening itself: the ring for a closed subpath,
+    // the polyline closed for an open one — the zero-width ribbon.
+    return clean.length >= 3 ? clean : undefined;
+  }
+  const ring = polyline.closed
+    ? offsetChain(clean, true, distance, lineJoin, miterLimit, tolerance)
+    : offsetRibbon(clean, distance, lineJoin, lineCap, miterLimit, tolerance);
+  return finishRing(ring);
+}
+
+/**
+ * Drops a ring's consecutive duplicates and a trailing point equal to its
+ * first — the same normalization the flattening applies — refuses
+ * coordinates the arithmetic overflowed (§85), and reports `undefined` for
+ * whatever is left with fewer than three distinct points.
+ */
+function finishRing(ring: readonly Point2D[]): Point2D[] | undefined {
+  const out: Point2D[] = [];
+  for (const point of ring) {
+    if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) {
+      throw new RangeError(
+        `Path.offset: the offset distance overflows the finite coordinate ` +
+          `range — (${String(point.x)}, ${String(point.y)}) (§85).`,
+      );
+    }
+    const previous = out[out.length - 1];
+    if (
+      previous === undefined ||
+      previous.x !== point.x ||
+      previous.y !== point.y
+    ) {
+      out.push(point);
+    }
+  }
+  if (
+    out.length > 1 &&
+    out[0].x === out[out.length - 1].x &&
+    out[0].y === out[out.length - 1].y
+  ) {
+    out.pop();
+  }
+  return out.length >= 3 ? out : undefined;
 }
 
 // ---------------------------------------------------------------------------
