@@ -4,8 +4,8 @@
   "threeRevision": "0.187.0",
   "totalPublicBindings": 819,
   "inventoryCredit": 526,
-  "outsideBehavioralCredit": 288,
-  "creditedLowerBound": 814,
+  "outsideBehavioralCredit": 289,
+  "creditedLowerBound": 815,
   "ledgerSources": [
     "docs/R187-PARITY-STATUS.md",
     "docs/R187-TSL-ENTRYPOINT.md"
@@ -2378,6 +2378,10 @@
     "renderGroup": {
       "evidence": "docs/R187-TSL-CORE.md",
       "source": "inventory"
+    },
+    "renderOutput": {
+      "evidence": "tests/browser/fixtures/shader-render-output-dpr-page.mjs",
+      "source": "outside"
     },
     "RenderOutputNode": {
       "evidence": "tests/browser/fixtures/screen-coordinate-page.ts",

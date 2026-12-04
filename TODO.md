@@ -17,10 +17,11 @@ remainder `three/tsl` names are tracked in
 [#1464](https://github.com/danielsimonjr/fourJS/issues/1464) (do not `Closes #1373`).
 TSL parity packets should keep `docs/parity-score.json` in sync via
 `node tools/check-parity-score.mjs --write` after crediting new bindings (ledger
-at **814 of 819** after #1380a, #1380b lighting contexts, #1380b shadow nodes,
+at **815 of 819** after #1380a, #1380b lighting contexts, #1380b shadow nodes,
 #1380c, #1382a, #1382b, #1394a, #1394b, #1395a, #1395b, #1397a, #1397b, #1398a,
 #1398c, #1398d, both halves of #1399, #1398b, the #1464 remainder-a screen
-factories, and the `Fn` / `time` pair of #1464 remainder-b; CI guard #1401).
+factories, the `Fn` / `time` pair of #1464 remainder-b, and `renderOutput` of
+#1428; CI guard #1401).
 `glsl`, `glslFn`, `wgsl` and `wgslFn` are documented-unverifiable under §96 and
 RFC 0001 (#1405) and stay out of the score. [#1414](https://github.com/danielsimonjr/fourJS/issues/1414)
 and [#1415](https://github.com/danielsimonjr/fourJS/issues/1415) stay out of the sprint.
@@ -52,6 +53,7 @@ The six public NodeUtils helpers have direct comparisons for input types, hashin
 - [x] Compare the r187 `QuadMesh` and `CubeRenderTarget` classes with r187 (#1398a). [Quad and cube fixture](tests/browser/fixtures/shader-quad-cube-page.mjs) · [CPU oracle](tests/browser/fixtures/shader-quad-cube-expected.mjs) · [Package checks](packages/render/tests/shader-quad-cube.test.ts)
 - [x] Compare the `three/tsl` `PMREMGenerator` class with r187 (#1398d). [PMREM fixture](tests/browser/fixtures/shader-pmrem-tsl-page.mjs) · [CPU oracle](tests/browser/fixtures/shader-pmrem-tsl-expected.mjs) · [Package checks](packages/render/tests/shader-pmrem-tsl.test.ts)
 - [x] Compare the r187 screen factories `frontFacing`, `screenCoordinate`, `screenSize`, `screenUV` and `viewport` with r187 (#1464, remainder-a; Fn and time stay with remainder-b, `renderOutput` with #1428). [Screen-bindings fixture](tests/browser/fixtures/shader-screen-bindings-page.mjs) · [CPU oracle](tests/browser/fixtures/shader-screen-bindings-expected.mjs) · [Package checks](packages/materials/tests/shader-screen-bindings.test.ts)
+- [x] Credit the r187 `renderOutput` factory after the `RenderOutputNode` pixel-ratio-2 comparison stopped reading black, and fix the cause (a second copy of three's node core loaded through `three/src/.../RenderOutputNode.js`) (#1428). [Pixel-ratio fixture](tests/browser/fixtures/shader-render-output-dpr-page.mjs) · [CPU oracle](tests/browser/fixtures/shader-render-output-dpr-expected.mjs) · [Package checks](packages/render/tests/shader-render-output.test.ts)
 - [x] Compare the r187 `Fn` factory and `time` uniform with r187 (#1464, remainder-b). Document `glsl`, `glslFn`, `wgsl` and `wgslFn` as documented-unverifiable. [Code-wrappers fixture](tests/browser/fixtures/shader-code-wrappers-page.mjs) · [CPU oracle](tests/browser/fixtures/shader-code-wrappers-expected.mjs) · [Package checks](packages/materials/tests/shader-code-wrappers.test.ts)
 - [x] Compare `PMREMNode` and `pmremTexture` with r187 (#1399 part two). [Package checks](packages/materials/tests/shader-pmrem-texture.test.ts) · [PMREM texture fixture](tests/browser/fixtures/shader-pmrem-texture-page.mjs) · [CPU oracle](tests/browser/fixtures/shader-pmrem-texture-expected.mjs)
 - [x] Compare `NodeMaterial`, `NodeMaterialObserver`, `RangeNode`, `range`, `reference$1` and `Three_TSL` with r187 (#1399 part one). [Material and namespace package checks](packages/materials/tests/node-material-observer.test.ts) · [Range and reference package checks](packages/materials/tests/shader-range-reference.test.ts)

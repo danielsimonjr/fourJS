@@ -10,6 +10,12 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-04 — #1409d-b merge of `origin/main` at `c50395f6` (#1485,
+  `renderOutput` at DPR 2, Closes #1428). This packet still adds no TSL credit.
+  The documented lower bound is **815 of 819** (526 + 289). The seventeen
+  scene-input modules listed in `SCENE_MODULES` stay open. Do not write
+  `Closes #1409`.
+
 - 2026-12-04 — #1409d-b closer merge of `origin/main` at `628f475c` (#1483
   texture JSON sampler fields). Ledger stays **814 of 819** (delta 0). The
   seventeen scene-input modules listed in `SCENE_MODULES` stay open. Do not
@@ -646,6 +652,24 @@ type sufficiently overlaps with the other.`
 - 2026-12-01 — Debug joint overlays read live adapter-local anchors. Captured force arrows use submitted linear force commands and the application points for the last completed step.
 
 ## Decisions
+
+- 2026-12-04 — #1428: the r187 `RenderOutputNode` black-at-DPR-2 reading was a
+  **harness artifact, not r187 behavior**. `screen-coordinate-page.ts` imported
+  the class from `three/src/nodes/display/RenderOutputNode.js`; that specifier
+  resolves to a **second module graph** — `import { RenderOutputNode } from
+"three/tsl"` and that file's default export are _not_ the same class
+  (`sameCtor: false`), and the page therefore carries two copies of three's node
+  core. Measured on the real page with WebGL2/SwiftShader: with the `three/src`
+  import present the fixture's second pass (DPR 2) throws `THREE.TSL: RangeError:
+Maximum call stack size exceeded` inside `Node.build()` and r187's readback
+  comes back black; the identical page importing every r187 node from
+  `three/tsl` matches the CPU curve at both ratios with no console error. So the
+  fix was to compare through `three/tsl`, the entry point the pinned renderer is
+  built from; r187 needed no change and no divergence is recorded.
+  `renderOutput` credited; `RenderOutputNode` (already credited) unchanged.
+  Ledger **815 of 819** (526 + 289). Note for later packets: the same
+  `three/src/...` imports are still in `screen-coordinate-page.ts`; its DPR-1
+  rows pass, but a new multi-pass comparison should not copy that import style.
 
 - **2026-09-20 — Dogfood cycle 10: `math`, `scene`, `core` — the last three
   packages never dogfooded, and the ones everything depends on.** Three
