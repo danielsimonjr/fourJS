@@ -19,7 +19,9 @@ specification; until then, entries are grouped by date under **Unreleased**.
   visible surfaces reflect into empty space under the harness camera, so
   the renderer-free port traces zero writes over all 1024 texels on either
   engine's images and the rows hold the miss path three-way. Reflective-camera
-  rows exercise landed hits. `createScreenSpaceReflectionPass` selects the
+  rows exercise landed hits (`maxDistance` 0.1/2 so the distance-break
+  clamp is observable; `thickness` 0.05/0.5 once hits land).
+  `createScreenSpaceReflectionPass` selects the
   r187 screen-space march with `kernel: "r187"`; the default `"view-space"`
   kernel keeps the original fourJS path (including packed mask normals) and
   is never inferred from texture size. The comparison composites the

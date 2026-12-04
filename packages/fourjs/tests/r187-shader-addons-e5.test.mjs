@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import * as E from "../../../tests/browser/fixtures/addon-scene-trace-expected.mjs";
 import * as I from "../../../tests/browser/fixtures/addon-scene-inputs-expected.mjs";
+import * as R from "../../../tests/browser/fixtures/addon-scene-trace-reflective-expected.mjs";
 
 /**
  * The #1409e-5 packet scope: r187 `SSRShader` and `FXAAShader` drawn over
@@ -330,6 +331,26 @@ describe("the schedule's declared bounds hold over the analytic field", () => {
       ).toBeGreaterThan(0.3);
       expect(traced.band).toBe(traced.minThickness);
     }
+  });
+
+  it("the reflective maxDistance pair changes the landed hit count", () => {
+    const images = R.reflectiveImages();
+    const writes = (row) => {
+      let count = 0;
+      for (let by = 0; by < I.SIZE; by++)
+        for (let bx = 0; bx < I.SIZE; bx++)
+          if (E.ssrShaderExpected(images, settings(row), bx, by).written)
+            count += 1;
+      return count;
+    };
+    const near = E.SSR_ROWS.find(
+      (row) => row.id === "ssr-reflective-maxdistance-near",
+    );
+    const far = E.SSR_ROWS.find(
+      (row) => row.id === "ssr-reflective-maxdistance-far",
+    );
+    expect(writes(near)).toBe(4);
+    expect(writes(far)).toBe(13);
   });
 
   it("the thickness pair's profiles are identical — the documented inertness", () => {

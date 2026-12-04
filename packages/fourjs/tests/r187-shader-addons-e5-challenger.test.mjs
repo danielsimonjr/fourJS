@@ -179,6 +179,26 @@ describe("thickness is only inert on the harness scene", () => {
     );
   });
 
+  it("reflective maxDistance 0.1 vs 2 changes the landed hit set", () => {
+    const images = R.reflectiveImages();
+    const hits = (maxDistance) => {
+      const config = settings(maxDistance, 0.5);
+      const out = [];
+      for (let by = 0; by < SIZE; by++)
+        for (let bx = 0; bx < SIZE; bx++) {
+          const r187 = E.ssrShaderExpected(images, config, bx, by);
+          if (r187.written) out.push(`${String(bx)},${String(by)}`);
+        }
+      return out.join("|");
+    };
+    expect(
+      hits(0.1),
+      "maxDistance 0.1 must land fewer reflections than 2 so the clamp is observable",
+    ).not.toBe(hits(2));
+    expect(hits(0.1).split("|").filter(Boolean).length).toBe(4);
+    expect(hits(2).split("|").filter(Boolean).length).toBe(13);
+  });
+
   it("varying thickness moves the pixels once reflections land", () => {
     const images = R.reflectiveImages();
     const fingerprint = (thickness) => {

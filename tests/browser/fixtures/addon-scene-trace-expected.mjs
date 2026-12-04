@@ -874,8 +874,8 @@ export const SSR_ROWS = [
     scene: "reflective",
     module: "SSRShader",
     uniform: "maxDistance",
-    values: [2, 4],
-    settings: { maxDistance: 2, thickness: 0.5 },
+    values: [0.1, 2],
+    settings: { maxDistance: 0.1, thickness: 0.5 },
     texels: SSR_REFLECTIVE_TEXELS,
   },
   {
@@ -883,8 +883,8 @@ export const SSR_ROWS = [
     scene: "reflective",
     module: "SSRShader",
     uniform: "maxDistance",
-    values: [2, 4],
-    settings: { maxDistance: 4, thickness: 0.5 },
+    values: [0.1, 2],
+    settings: { maxDistance: 2, thickness: 0.5 },
     texels: SSR_REFLECTIVE_TEXELS,
   },
   {

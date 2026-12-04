@@ -15,7 +15,9 @@ readable; never delete the pointer itself.
   screen-space r187 march is never selected from normal-map size. Parity
   readback is `OUTPUT.SSR` (unblurred scratch); `OUTPUT.Default` is the
   blurred composite and is not compared. `{kind:"fxaa", variant:"r187"}`
-  matches `FXAAShader`; `{kind:"fxaa"}` is the quality filter. Ledger stays
+  matches `FXAAShader`; `{kind:"fxaa"}` is the quality filter. Reflective
+  `maxDistance` 2 vs 4 was pixel-identical on the CPU field; the pair is
+  0.1 vs 2 so the distance-break clamp is observable. Ledger stays
   **815 of 819**. Do not write `Closes #1409`.
 
 - 2026-12-04 — #1404 (volume node materials, ledger delta 0). The native
