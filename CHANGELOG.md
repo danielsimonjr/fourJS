@@ -125,7 +125,6 @@ specification; until then, entries are grouped by date under **Unreleased**.
   host-image `Texture` defaults, and a cube keeps `unpackAlignment: 4` as
   r187's `CubeTexture` does.
 
-
 ### 2026-12-03 — Shadow bias and normalBias as raw addends (#1454)
 
 - The receiver-side shadow chunks of both backends now apply
