@@ -8,6 +8,26 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-04 — USDZ tangent morph offsets recorded as a documented non-goal (#1386)
+
+- `docs/R187-EXPORTERS.md` marks the USDZ row's tangent blend-shape offsets as
+  a documented non-goal, verified against the pinned three@0.187.0 sources:
+  `examples/jsm/exporters/USDZExporter.js` writes no blend shapes at all — its
+  mesh properties are `faceVertexCounts`, `faceVertexIndices`, `normals` and
+  `points` — and `examples/jsm/loaders/usd` (`USDAParser`, `USDComposer`,
+  `USDCParser`) defines no blend-shape tangent token, so no USD attribute was
+  invented. The same decision is recorded in the asset-interchange bullet of
+  `docs/R187-PARITY-STATUS.md`, and `TODO.md` drops the open "tangent morph
+  streams remain unsupported" wording. `packages/assets/src/gltf.ts` (import)
+  and `packages/geometry/src/glb-export.ts` (export) already handle morph
+  `TANGENT` streams and are untouched.
+- `packages/fourjs/tests/usdz-blend-shapes.test.ts` keeps the existing
+  `RangeError` "tangent offsets" guard unchanged, adds explicit position-only
+  and normal-only export round-trips, and adds a source pin that reads the
+  installed `node_modules/three/examples/jsm/exporters/USDZExporter.js` (and
+  the `loaders/usd` directory) and fails if a future three bump writes a
+  tangent blend-shape attribute. Ledger delta 0; no package behaviour changed.
+
 ### 2026-12-04 — Volume node-material sampling graphs compared with r187 (#1404)
 
 - `packages/render` `ScalarVolume` gained an emission–absorption march
