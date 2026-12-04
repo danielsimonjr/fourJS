@@ -439,6 +439,38 @@ describe("the guide must not leave #1407c guessing", () => {
     // "at most once" constrains packages, but the reader's behaviour on a
     // violating package — refuse, or keep one and warn — is nowhere stated.
     expect(prose).toMatch(/second `?SCEN`?[^.]*refus/i);
+    expect(prose).toMatch(/second `?MANI`?[^.]*refus/i);
+    expect(prose).toContain("INVALID_SCENE_GRAPH");
+  });
+
+  it("refuses a package with no SCEN chunk", () => {
+    expect(prose).toMatch(/no `SCEN` chunk[^.]*INVALID_SCENE_GRAPH/i);
+  });
+
+  it("states zero-length payload rules for known and extension ids", () => {
+    expect(guide).toMatch(
+      /`payloadBytes` may be `0` for an unknown[\s\S]*four-character id/,
+    );
+    expect(guide).toMatch(
+      /`payloadBytes` may not be `0` for `SCEN`, `MANI`, or `BLOB`/,
+    );
+    expect(guide).toContain("INVALID_SCENE_GRAPH");
+  });
+
+  it("states BLOB key bytes as u16 length plus UTF-8 key", () => {
+    expect(guide).toMatch(
+      /Inside a `BLOB` payload[\s\S]*unsigned 16-bit little-endian/,
+    );
+    expect(guide).toMatch(/Those key bytes are UTF-8 \(no[\s\S]*terminator\)/);
+  });
+
+  it("names UNTRUSTED_INPUT_REJECTED for truncation rules 2 through 4", () => {
+    expect(prose).toMatch(
+      /fails rule 2, 3, or 4[\s\S]*UNTRUSTED_INPUT_REJECTED/i,
+    );
+    expect(prose).toMatch(
+      /decodeSceneDocument[\s\S]*UNTRUSTED_INPUT_REJECTED/i,
+    );
   });
 
   it("answers what a reader does with known sections out of canonical order", () => {

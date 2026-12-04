@@ -10,6 +10,16 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-04 — **#1407c reader semantics (guide contract, Tom/owner).** Missing
+  `SCEN`, a second `SCEN`/`MANI`, or known written sections (`SCEN`/`MANI`/`BLOB`)
+  out of `FOUR_BINARY_SECTION_ORDER` → `INVALID_SCENE_GRAPH` (strict; unknown
+  chunk positions are still preserved). Zero-length `payloadBytes` is allowed
+  only for unknown or preserved-not-interpreted ids; never for `SCEN`/`MANI`/`BLOB`.
+  Truncation under bounded-decoding rules 2–4 → `UNTRUSTED_INPUT_REJECTED`
+  (same §96 code as `decodeSceneDocument` length refusal, not a new code).
+  `docs/plans/THREEJS-PARITY-PLAN.md` #1407 defers to `docs/guides/four-binary.md`
+  only — the old uint32/numeric-tag sketch is retired.
+
 - 2026-12-04 — **`.four` binary package layout (#1407a, part of #1407).** The
   container is specified in `docs/guides/four-binary.md` and declared as
   `FOUR_BINARY_*` in `@fourjs/serialization/src/binary.ts`. Facts to keep:

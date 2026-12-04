@@ -18,6 +18,15 @@ specification; until then, entries are grouped by date under **Unreleased**.
   stays `Texture.format`. The first-3d-scene gzip budget is 60.63 kB for the
   added upload helpers (measured 60.627 kB gzipped).
 
+### 2026-12-04 — `.four` binary reader contract pinned in guide (#1407a, PR #1492 review)
+
+- `docs/guides/four-binary.md` now states #1407c refusal semantics: missing or
+  duplicate `SCEN`/`MANI`, strict canonical order for known written sections,
+  zero-length payload rules, explicit `BLOB` key encoding, and
+  `UNTRUSTED_INPUT_REJECTED` for truncation rules 2–4 (reusing the JSON path's
+  §96 code). `docs/plans/THREEJS-PARITY-PLAN.md` #1407 points at the guide
+  instead of the retired numeric-tag sketch.
+
 ### 2026-12-04 — `.four` binary package: layout specified, version row generated (#1407a)
 
 - `docs/guides/four-binary.md` fixes the §79 `.four` binary container: a

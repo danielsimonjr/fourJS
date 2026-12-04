@@ -79,7 +79,7 @@ and canonical form (below) forbids exactly that.
 | ------ | -------------------------------------------------------------------------- | -------------------- |
 | `SCEN` | UTF-8 canonical JSON text, exactly `encodeSceneDocument(document)`         | by #1407b            |
 | `MANI` | UTF-8 canonical JSON asset manifest, keys in ascending UTF-8 byte order    | by #1407b            |
-| `BLOB` | `u16` key length, key bytes, resource bytes — one chunk per embedded asset | by #1407b            |
+| `BLOB` | unsigned little-endian `u16` key byte length, UTF-8 key bytes (no NUL), then resource bytes for the rest of the payload — one chunk per embedded asset | by #1407b            |
 | `PHYS` | reserved: `u16` adapter-name length, adapter name, solver bytes (§34)      | no — reserved        |
 | `ANIM` | reserved: opaque animation-state bytes                                     | no — reserved        |
 | `REPL` | reserved: opaque §34 replay bytes                                          | no — reserved        |
@@ -95,6 +95,44 @@ embedded.
 definitions remain clean". Their ids are reserved in version 1 — a future version
 defines their payloads without renumbering anything — and a version-1 reader
 neither writes nor interprets them.
+
+Inside a `BLOB` payload the key length is an unsigned 16-bit little-endian
+integer counting the key bytes that follow. Those key bytes are UTF-8 (no
+terminator). Every byte after the key is the embedded resource; the sum of the
+two-byte prefix, the key, and the resource must equal `payloadBytes`.
+
+## Reader semantics (#1407c)
+
+These rules are in addition to version negotiation and the §96 length checks
+below. They do not interpret reserved or unknown payloads; preservation rules
+still apply to chunks whose ids this build does not define.
+
+**Required and duplicate known sections.** `SCEN` must be present exactly once.
+A package with no `SCEN` chunk is refused with `FourError` code
+`INVALID_SCENE_GRAPH`. A second `SCEN` chunk is refused with
+`INVALID_SCENE_GRAPH`, and a second `MANI` chunk is refused with
+`INVALID_SCENE_GRAPH` as well. The reader does not keep the first and warn, and
+it does not return a partial scene.
+
+**Canonical order for known written sections.** After the header, each chunk
+whose id is `SCEN`, `MANI`, or `BLOB` must appear in the same relative order
+as `FOUR_BINARY_SECTION_ORDER`: `SCEN` before any `MANI` or `BLOB`,
+`MANI` before any `BLOB`, and `BLOB` chunks in ascending UTF-8 byte order of
+their keys. If a known written section is out of canonical order (for example
+`MANI` before `SCEN`), the reader refuses the package with
+`INVALID_SCENE_GRAPH`. That is stricter than preserving arrival order, but it
+does not conflict with §79 extension preservation: ids outside
+`FOUR_BINARY_SECTION_IDS` are not reordered by the reader; they stay
+where they were read, and a writer that re-serializes a *valid* package still
+emits the canonical order for `SCEN`, `MANI`, and `BLOB` so a load/save cycle
+on an already-valid file is byte-identical.
+
+**Zero-length chunk payloads.** `payloadBytes` may be `0` for an unknown
+four-character id or for a chunk this build preserves but does not interpret
+(including reserved ids when a future writer emits them with an empty payload).
+`payloadBytes` may not be `0` for `SCEN`, `MANI`, or `BLOB`: each of those is
+refused with `INVALID_SCENE_GRAPH`, because an empty scene or manifest is not a
+§79 document and a `BLOB` must contain at least the two-byte key-length prefix.
 
 ## Canonical form: one scene, one byte sequence
 
@@ -169,8 +207,10 @@ The rules a reader applies, in order:
    `ANIM` and `REPL` are opaque, and no section is ever evaluated as script,
    imported as a module, or used as a shader source (§96).
 
-A package truncated in the middle fails rule 2, 3, or 4 and throws `FourError`;
-it does not return a partial scene. A package whose `SCEN` payload is text that is
+A package truncated in the middle fails rule 2, 3, or 4 and throws `FourError`
+with code `UNTRUSTED_INPUT_REJECTED` — the same code `decodeSceneDocument` uses
+for §96 length refusals on scene text, not a container-specific code. It does
+not return a partial scene. A package whose `SCEN` payload is text that is
 not a §79 document fails inside `decodeSceneDocument` — the container does not
 pre-validate the scene, because the function that owns the schema is the only place
 that can say what a valid scene is.
