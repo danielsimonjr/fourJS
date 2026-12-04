@@ -2237,9 +2237,11 @@ No writer. `bun run check-compat` stays green.
 **#1407b** — `Part of #1407` after #1407a is on `main`. Writer in
 `packages/serialization` (new `four-binary-writer.ts`, exported from that
 package's index). Test
-`packages/serialization/tests/four-binary-writer.test.ts`: one node, one
-transform, one triangle. Assert the magic, version `1`, and the three
-positions. No reader in this PR.
+`packages/serialization/tests/four-binary-writer.test.ts`: one scene with
+one child node. Assert the magic, version `1`, and that the `SCEN` payload
+equals `encodeSceneDocument` for that document. Follow
+`docs/guides/four-binary.md`; do not revive the retired numeric-tag sketch.
+No reader in this PR.
 
 **#1407c** — `Closes #1407` after #1407b is on `main`. Reader
 `four-binary-reader.ts`, truncated and corrupt rejection (§96), and a

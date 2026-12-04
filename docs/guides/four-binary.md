@@ -86,10 +86,10 @@ and canonical form (below) forbids exactly that.
 
 `SCEN` is present in every package and at most once. `MANI` is optional and at
 most once. `BLOB` repeats, once per key, and a `BLOB` key that `MANI` does not
-declare is refused — a payload nothing refers to is dead weight a reader would
-silently keep. A `MANI` key with no `BLOB` is legitimate: the manifest is §79's
-map from logical key to URL and hash, and an asset fetched from a URL is not
-embedded.
+declare is refused with `INVALID_SCENE_GRAPH` — a payload nothing refers to is
+dead weight a reader would silently keep. A `MANI` key with no `BLOB` is
+legitimate: the manifest is §79's map from logical key to URL and hash, and an
+asset fetched from a URL is not embedded.
 
 `PHYS`, `ANIM` and `REPL` are §79's "separate optional sections so static scene
 definitions remain clean". Their ids are reserved in version 1 — a future version
@@ -99,7 +99,14 @@ neither writes nor interprets them.
 Inside a `BLOB` payload the key length is an unsigned 16-bit little-endian
 integer counting the key bytes that follow. Those key bytes are UTF-8 (no
 terminator). Every byte after the key is the embedded resource; the sum of the
-two-byte prefix, the key, and the resource must equal `payloadBytes`.
+two-byte prefix, the key, and the resource must equal `payloadBytes`. The
+prefix cannot name a key longer than `FOUR_BINARY_MAXIMUM_BLOB_KEY_BYTES` =
+**65 535** UTF-8 bytes (`u16` max). That ceiling sits well below
+`FOUR_BINARY_MAXIMUM_BYTES` (32 MiB) and `@fourjs/core`'s
+`DEFAULT_MAXIMUM_TEXT_LENGTH`; it is a field-width bound, not a second §96
+package budget. A writer refuses a longer key rather than truncating it. A
+`payloadBytes` smaller than `2 + keyLength`, or a key that is not valid UTF-8,
+fails rule 4 or 5 below.
 
 ## Reader semantics (#1407c)
 
@@ -121,11 +128,18 @@ as `FOUR_BINARY_SECTION_ORDER`: `SCEN` before any `MANI` or `BLOB`,
 their keys. If a known written section is out of canonical order (for example
 `MANI` before `SCEN`), the reader refuses the package with
 `INVALID_SCENE_GRAPH`. That is stricter than preserving arrival order, but it
-does not conflict with §79 extension preservation: ids outside
-`FOUR_BINARY_SECTION_IDS` are not reordered by the reader; they stay
-where they were read, and a writer that re-serializes a _valid_ package still
-emits the canonical order for `SCEN`, `MANI`, and `BLOB` so a load/save cycle
-on an already-valid file is byte-identical.
+does not conflict with §79 extension preservation.
+
+Unknown four-character ids (anything outside `FOUR_BINARY_SECTION_IDS`) and
+reserved ids (`PHYS`, `ANIM`, `REPL`) **may appear before, between, or after**
+`SCEN` / `MANI` / `BLOB`. They do not enter the canonical-order check: a
+package `EXTN`, `SCEN`, `PHYS`, `MANI`, `BLOB` is valid if the written ids
+still appear in that relative order. The reader leaves those chunks where they
+were read. A first-authoring writer emits reserved ids only after the written
+sections; a writer that re-saves a _valid_ package keeps unknown and reserved
+chunks in their original positions relative to their neighbours, and still
+emits `SCEN`, `MANI`, and `BLOB` in canonical relative order, so a load/save
+cycle on an already-valid file is byte-identical.
 
 **Zero-length chunk payloads.** `payloadBytes` may be `0` for an unknown
 four-character id or for a chunk this build preserves but does not interpret
@@ -190,7 +204,7 @@ act on each field is that comparison — never an allocation sized from it.
 The rules a reader applies, in order:
 
 1. **length first** — a package longer than `FOUR_BINARY_MAXIMUM_BYTES` is refused
-   before the header is read;
+   with `UNTRUSTED_INPUT_REJECTED` before the header is read;
 2. **header complete** — fewer than `headerBytes` bytes, or a `headerBytes` smaller
    than 16, or a `headerBytes` past `byteLength`, is a truncation;
 3. **`byteLength` agrees with the input** — a package whose declared length differs
@@ -209,7 +223,8 @@ The rules a reader applies, in order:
 
 A package truncated in the middle fails rule 2, 3, or 4 and throws `FourError`
 with code `UNTRUSTED_INPUT_REJECTED` — the same code `decodeSceneDocument` uses
-for §96 length refusals on scene text, not a container-specific code. It does
+for §96 length refusals on scene text, and the same code rule 1 uses for an
+oversize package, not a container-specific code. It does
 not return a partial scene. A package whose `SCEN` payload is text that is
 not a §79 document fails inside `decodeSceneDocument` — the container does not
 pre-validate the scene, because the function that owns the schema is the only place
@@ -240,6 +255,7 @@ that can say what a valid scene is.
 | chunk header `8` bytes                 | `FOUR_BINARY_CHUNK_HEADER_BYTES`                   |
 | 32 MiB total                           | `FOUR_BINARY_MAXIMUM_BYTES`                        |
 | 4096 chunk records                     | `FOUR_BINARY_MAXIMUM_CHUNKS`                       |
+| 65 535 UTF-8 `BLOB` key bytes          | `FOUR_BINARY_MAXIMUM_BLOB_KEY_BYTES`               |
 | `SCEN`, `MANI`, `BLOB` and their order | `FOUR_BINARY_SECTION_ORDER`                        |
 | the three reserved ids                 | `FOUR_BINARY_RESERVED_SECTION_IDS`                 |
 | all six ids                            | `FOUR_BINARY_SECTION_IDS`, `isFourBinarySectionId` |

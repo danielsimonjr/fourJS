@@ -10,6 +10,16 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-04 — **#1407a closer pins (follow-up to merged #1492).** Unknown
+  four-character ids and reserved `PHYS`/`ANIM`/`REPL` may appear before,
+  between, or after `SCEN`/`MANI`/`BLOB`; they do not enter the canonical-order
+  check and a re-save keeps them in place. `BLOB` key length is `u16`
+  (`FOUR_BINARY_MAXIMUM_BLOB_KEY_BYTES` = 65 535), below
+  `FOUR_BINARY_MAXIMUM_BYTES`. Named refusal codes
+  (`INVALID_SCENE_GRAPH`, `SERIALIZATION_VERSION_MISMATCH`,
+  `UNTRUSTED_INPUT_REJECTED`) are members of `FourErrorCode`. Rule 1 oversize
+  packages use `UNTRUSTED_INPUT_REJECTED` like rules 2–4. Ledger **815 of 819**.
+
 - 2026-12-04 — #1409e-0 closer: the colour and normal-pass `RenderTarget`s
   keep the default `depth: true` (same as r187 `depthBuffer: true`). The
   depth-copy target is a full-screen graph pass and **must** stay
