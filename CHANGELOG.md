@@ -22,10 +22,12 @@ specification; until then, entries are grouped by date under **Unreleased**.
   sits 0.125 world units off the frame's vertical middle so a row-flipped
   readback cannot reproduce it, and every band edge lands on an integer pixel
   boundary so rasterization coverage is exactly the closed-form inside test.
-- Round screen-space endcaps match r187's half-disc discard: fourJS
-  `wideLineGeometry` tessellates the same 6 texels per end at width 4
-  that r187's unit-circle discard paints (twelve total beyond the butt band),
-  sharing the round-cap fan helper with `worldWideLineGeometry`. The opacity
+- Round endcaps match r187's half-disc discard: the parity fixture builds
+  fourJS geometry through `worldWideLineGeometry` with `cap: "round"`, sharing
+  the round-cap fan helper with screen-space `wideLineGeometry` (six painted
+  texels per end at width 4, twelve total beyond the butt band). Dashed
+  screen-space strokes still default to butt ends when `pathUvs` is enabled.
+  The opacity
   row drives fourJS `Material.opacity` (graph alpha 1, property 0.5) against
   r187 `opacityNode`, and the `opacity-graph` row holds graph alpha 0.5 with
   material opacity 1; multisampled (`alphaToCoverage`) edges remain unverified.
