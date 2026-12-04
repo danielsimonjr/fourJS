@@ -93,6 +93,40 @@ output on both engines and holds every sampled texel to an independent CPU
 oracle of r187's compare and point-depth semantics.
 [Shadow-node comparison](../../tests/browser/fixtures/shader-shadow-nodes-page.mjs) · [Package checks](../../packages/render/tests/shadow-node.test.ts)
 
+### Shadow bias and normalBias units (r187 parity)
+
+fourJS applies `light.shadow.bias` exactly as three.js r187 does: a **raw depth
+addend on the receiver's reference depth**, in the shadow map's own windowed
+`[0, 1]` depth space — `ShadowNode`'s `coordZ.add(bias)` for directional and
+spot maps, `getPointShadowDepthFn`'s biased `depthA` for point lights. A
+positive bias demands deeper occluders and therefore _darkens_; three's own
+examples fight shadow acne with small **negative** values (for example
+`-0.005` on a point light). It is never a fraction of the clip range.
+`normalBias` is unchanged and matches r187: a world-space offset along the
+fragment's normal, applied to the lookup position before the shadow projection.
+
+Before this change fourJS subtracted the bias from the receiver's depth and, on
+the perspective spot and point atlas paths, scaled it by `far − near` first. A
+scene tuned under that reading needs two adjustments:
+
+- **Directional and spot maps (single map or atlas):** the sign flips. A
+  previously positive `bias` that was hiding acne now worsens it; negate it, or
+  set `0` (r187's own default) and tune `normalBias` instead.
+- **Spot and point atlas maps:** the magnitude changes too. The old engine read
+  `bias` as a fraction of the clip range — `bias = 0.005` with a `far − near`
+  of 50 acted like a 0.25-view-unit offset, while r187 treats the same value as
+  a 0.005 depth addend. To convert, divide the old view-space offset by
+  `far − near` and flip the sign: `bias_r187 = -(old_view_space_offset / (far − near))`.
+
+The engine's built-in default biases (`0.0015` directional, `0.001` punctual)
+predate the change and are not silently remapped; pass an explicit `bias`
+(usually `0`, or a small negative value where acne matters) on lights whose
+shadow edges you care about. The comparison rows in
+[shadow-bias.spec.ts](../../tests/browser/shadow-bias.spec.ts) and its WebGPU
+twin pin the r187 semantics for directional, spot and point lights, including a
+non-zero `normalBias` and a reversed-depth reference row.
+[Bias comparison](../../tests/browser/fixtures/shadow-bias-page.mjs) · [CPU oracle](../../tests/browser/fixtures/shadow-bias-expected.mjs)
+
 Register the native surface node pipeline for the active backend. Create a `ClusteredLambertMaterial` from `@fourjs/render`, share it across diffuse receivers and call `material.updateFromScene(scene, camera)` before drawing that camera. `material.update(lights, camera)` accepts an explicit light list. The material owns its two data textures and releases them on disposal.
 
 The CPU assigns finite point spheres and spot cone bounds to screen tiles and logarithmic depth slices. Each fragment reads its cell's indices and evaluates direct diffuse lighting for up to eight lights. The full view can contain up to 2,047 lights. Lists exceeding the configured per-cell capacity retain the first entries in far-to-near sphere-center order, following r187. Dimensions, ranges and precision limits are checked during setup and updates. The light textures store binary16 values.
