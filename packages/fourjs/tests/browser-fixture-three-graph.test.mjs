@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { expect, it } from "vitest";
-import { strippedOfComments } from "../../../tools/strip-comments.mjs";
+import { blankedComments } from "../../../tools/strip-comments.mjs";
 
 /**
  * One three.js module graph in every browser fixture (#1486).
@@ -18,9 +18,11 @@ import { strippedOfComments } from "../../../tools/strip-comments.mjs";
  *
  * The guard reads the fixture sources, not a renderer. A file that imports
  * `three/src/` and also imports `three/tsl` or `three/webgpu` fails, except
- * for the one allowlisted specifier below. Comments are stripped first,
- * because several fixtures cite `three/src` paths in prose and a commented-out
- * import never loads anything.
+ * for the one allowlisted specifier below. Comments and string bodies are
+ * blanked first ({@link blankedComments}), because several fixtures cite
+ * `three/src` paths in prose and a `//` or `/*` inside a string must not hide
+ * a real import on the next clause. String bodies stay readable so specifiers
+ * inside quotes are not erased.
  */
 
 const FIXTURES = new URL("../../../tests/browser/fixtures/", import.meta.url);
@@ -70,15 +72,35 @@ function isTypeOnlyClause(clause) {
 }
 
 /**
+ * @param {string} clause The text between `export` and `from`.
+ * @returns {boolean} Whether the re-export is erased at build time.
+ */
+function isTypeOnlyExportClause(clause) {
+  const trimmed = clause.trim();
+  if (/^type\s/.test(trimmed)) return true;
+  if (trimmed === "*" || trimmed.startsWith("* as ")) return false;
+  if (!trimmed.startsWith("{")) return false;
+  const body = trimmed.slice(1, trimmed.lastIndexOf("}")),
+    entries = body
+      .split(",")
+      .map((entry) => entry.trim())
+      .filter(Boolean);
+  return entries.length > 0 && entries.every((entry) => /^type\s/.test(entry));
+}
+
+/**
  * Every module specifier a source loads at runtime: static imports that bind a
- * value, side-effect imports, and dynamic imports. Type-only imports are
- * dropped because they emit nothing.
+ * value, side-effect imports, re-exports, and dynamic imports. Type-only
+ * imports and re-exports are dropped because they emit nothing.
+ *
+ * Known limit: a dynamic specifier built by concatenation, such as
+ * `import("three/src/" + "nodes/display/ScreenNode.js")`, is not resolved.
  *
  * @param {string} source Fixture source text.
  * @returns {string[]} Runtime module specifiers, in source order.
  */
 function specifiersOf(source) {
-  const code = strippedOfComments(source),
+  const code = blankedComments(source),
     found = [];
   // `[^;]*?` spans newlines, so a multi-line named import is one clause, and it
   // stops at the first `;` so an unterminated tail cannot swallow the next line.
@@ -86,8 +108,13 @@ function specifiersOf(source) {
     /\bimport\s+([^;]*?)\bfrom\s*["']([^"']+)["']/g,
   ))
     if (!isTypeOnlyClause(match[1])) found.push(match[2]);
+  for (const match of code.matchAll(
+    /\bexport\s+([^;]*?)\bfrom\s*["']([^"']+)["']/g,
+  ))
+    if (!isTypeOnlyExportClause(match[1])) found.push(match[2]);
   for (const pattern of [
     /\bimport\s*\(\s*["']([^"']+)["']\s*\)/g,
+    /\bimport\s*\(\s*`([^`${}]+)`\s*\)/g,
     /\bimport\s+["']([^"']+)["']/g,
   ])
     for (const match of code.matchAll(pattern)) found.push(match[1]);
@@ -106,21 +133,22 @@ const isThreeSource = (specifier) =>
  * @returns {string[]} Offending specifiers.
  */
 export function secondGraphImports(file, source) {
-  const specifiers = specifiersOf(source),
+  const base = file.includes("/") ? file.slice(file.lastIndexOf("/") + 1) : file,
+    specifiers = specifiersOf(source),
     graph = specifiers.filter((specifier) => GRAPH_SPECIFIERS.has(specifier)),
     sources = specifiers.filter(isThreeSource);
   if (graph.length === 0) return [];
   return sources.filter(
     (specifier) =>
       !ALLOWED.some(
-        (entry) => entry.file === file && entry.specifier === specifier,
+        (entry) => entry.file === base && entry.specifier === specifier,
       ),
   );
 }
 
-const fixtureFiles = readdirSync(FIXTURES)
+const fixtureFiles = readdirSync(FIXTURES, { recursive: true })
   .filter((file) => /\.(?:ts|mts|js|mjs)$/.test(file))
-  .sort();
+  .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 
 const read = (file) => readFileSync(new URL(file, FIXTURES), "utf8");
 

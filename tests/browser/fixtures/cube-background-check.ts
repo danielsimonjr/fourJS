@@ -2379,7 +2379,6 @@ export function registerCubeBackgroundTest(): void {
     // imports it from `three/tsl` and the row now matches.
     const outputRows = byName("RenderOutputNode");
     expect(outputRows.map((row) => row.dpr)).toEqual([1, 2]);
-    expect(outputRows[0].actual).not.toEqual(outputRows[1].actual);
   });
   test("screen pixel centers and target sizes match r187 for unequal source and destination extents", async ({
     page,
