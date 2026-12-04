@@ -99,9 +99,10 @@ window.shaderRenderOutputDprProbe = async (gpu) => {
   const cam = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
   cam.position.z = 2;
   const quad = new T.PlaneGeometry(2, 2);
+  const nativeCanvas = document.createElement("canvas");
   const rows = [];
   try {
-    await native.initialize({ canvas: document.createElement("canvas") });
+    await native.initialize({ canvas: nativeCanvas });
     await ref.init();
     ref.outputColorSpace = T.LinearSRGBColorSpace;
     native.resize(8, 8, passes[0].dpr);
@@ -168,6 +169,13 @@ window.shaderRenderOutputDprProbe = async (gpu) => {
             h,
             rect,
             ratio: ref.getPixelRatio(),
+            // The drawing buffers themselves, not the reported ratio: a
+            // `setPixelRatio` that only stored the number would still satisfy
+            // `ratio === dpr`, so the check also asserts these doubled.
+            refW: ref.domElement.width,
+            refH: ref.domElement.height,
+            nativeW: nativeCanvas.width,
+            nativeH: nativeCanvas.height,
             clear: cleared,
             reference,
             actual: [...new Uint8Array(await native.readPixels(target))],

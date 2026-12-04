@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { loadProbe } from "./cube-background-check.js";
 import {
   RENDER_OUTPUT_CLEAR,
+  RENDER_OUTPUT_SWATCHES,
   expectedRenderOutput,
   expectedRenderOutputRow,
   swatchIndex,
@@ -14,6 +15,12 @@ interface RenderOutputRow {
   h: number;
   rect: { x: number; y: number; width: number; height: number };
   ratio: number;
+  /** The r187 canvas drawing buffer, in device pixels, when this row rendered. */
+  refW: number;
+  refH: number;
+  /** The fourJS canvas drawing buffer, in device pixels, when this row rendered. */
+  nativeW: number;
+  nativeH: number;
   /** The clear colour as this backend stored it, three 8-bit channels. */
   clear: number[];
   reference: number[];
@@ -82,8 +89,8 @@ export function registerShaderRenderOutputDprTest(): void {
     for (const row of rows) expect(row.ratio, label(row)).toBe(row.dpr);
 
     const swatches = [
-      expectedRenderOutput([0.75, 0.2, 0.1, 1]),
-      expectedRenderOutput([2, 0.5, 0.05, 1]),
+      expectedRenderOutput(RENDER_OUTPUT_SWATCHES[0]),
+      expectedRenderOutput(RENDER_OUTPUT_SWATCHES[1]),
     ];
     expect(swatches[0]).not.toEqual(swatches[1]);
     // The whole comparison is void if a tone-mapped swatch equals the colour the
@@ -99,6 +106,24 @@ export function registerShaderRenderOutputDprTest(): void {
 
     const credited = rows.filter((row) => row.path !== "reversed");
     expect(credited.length).toBe(4);
+
+    // The ratio must be really applied, not just reported: both drawing
+    // buffers are read off the canvases each row rendered into, and the
+    // ratio-2 buffers must be exactly twice the ratio-1 ones. A page that
+    // only stored the number (or resized one engine but not the other) fails
+    // here, on both the WebGL2 and the WebGPU project.
+    const bufferAt = (dpr: number) => credited.find((row) => row.dpr === dpr)!;
+    const atOneBuffers = bufferAt(1);
+    const atTwoBuffers = bufferAt(2);
+    for (const key of ["refW", "refH", "nativeW", "nativeH"] as const) {
+      const one = atOneBuffers[key];
+      expect(
+        atTwoBuffers[key],
+        `drawing buffer ${key} doubled for pixel ratio 2`,
+      ).toBe(one * 2);
+      expect(one, `drawing buffer ${key} nonzero`).toBeGreaterThan(0);
+    }
+
     for (const row of credited) {
       const message = label(row);
       const cleared = row.clear.map((v) => v / 255);
