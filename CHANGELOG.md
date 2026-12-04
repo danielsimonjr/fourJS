@@ -63,7 +63,6 @@ specification; until then, entries are grouped by date under **Unreleased**.
   comparisons; the remaining 24 wait for #1409d-b, which closes #1409.
 - Also removes one unused import (`spatialWritesShadow`) left in
   `tests/browser/fixtures/shadow-cutout-page.mjs` by the #1479 review.
->>>>>>> origin/main
 
 ### 2026-12-03 — Draw and container Object JSON round trips (#1383d)
 
