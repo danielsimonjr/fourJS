@@ -13,9 +13,16 @@ describe("cube / array / 3D texture sources (§77, R-30c)", () => {
       data: new Uint8Array(2 * 2 * 6 * 4),
     });
     expect(t.dimension).toBe("cube");
+    expect(t.name).toBe("");
     expect(t.depth).toBe(6);
     expect(t.byteLength).toBe(96);
     t.dispose();
+  });
+
+  it("exposes an optional source name the same way other descriptor fields do", () => {
+    const named = new Texture({ width: 1, height: 1, name: "albedo" });
+    expect(named.name).toBe("albedo");
+    named.dispose();
   });
 
   it("accepts an explicit cube depth of 6 and a 2d depth of 1", () => {
