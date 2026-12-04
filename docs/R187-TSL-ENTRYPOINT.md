@@ -949,8 +949,9 @@ The comparison runs r187's factory and r187's class against fourJS
 2 and at pixel ratio 1, on WebGL2 and WebGPU. Each row draws two authored HDR
 swatches on the left and right halves of the effect rectangle through Reinhard
 tone mapping and the sRGB output transfer, so a row that read one colour, or the
-clear colour, would not match. The CPU oracle matches the Reinhard-then-sRGB
-steps documented in the fixture expected file. The r187 readback is a half-float
+clear colour, would not match. Swatch B is premultiplied with alpha 0.4, so the
+default unpremultiply/premultiply pair is not a no-op; the CPU oracle applies
+that pair around Reinhard-then-sRGB. The r187 readback is a half-float
 target decoded with DataUtils.fromHalfFloat; the fourJS readback is 8-bit and
 carries half a quantisation step of extra budget. Both sides keep r187's default
 premultiplied-alpha handling enabled.

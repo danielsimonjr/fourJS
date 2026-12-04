@@ -22,8 +22,9 @@ specification; until then, entries are grouped by date under **Unreleased**.
   matches the CPU curve at both ratios with no console error. A new page therefore
   imports both `renderOutput` and `RenderOutputNode` from `three/tsl` and compares
   them at pixel ratios 2 and 1 against fourJS `shaderRenderOutput` and a
-  renderer-free Reinhard-then-sRGB curve over two authored HDR swatches, on WebGL2
-  and WebGPU.
+  renderer-free Reinhard-then-sRGB curve over two authored HDR swatches (the
+  right-hand swatch has alpha 0.4 so the default premultiplied path is not a
+  no-op), on WebGL2 and WebGPU.
 - `renderOutput` (the factory) enters the TSL parity score; `RenderOutputNode` (the
   class) was already credited and is unchanged. Ledger **814 → 815 of 819**
   (526 inventory + 289 outside).

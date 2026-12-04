@@ -24,10 +24,14 @@
 /** The clear colour both renderers are given. No row may equal it. */
 export const RENDER_OUTPUT_CLEAR = [0.02, 0.05, 0.11, 1];
 
-/** Swatch A (left of the rectangle) and B (right), in linear HDR. */
+/**
+ * Swatch A (left of the rectangle) and B (right), as premultiplied linear HDR.
+ * A is opaque. B has alpha 0.4 so the default `premultipliedAlpha: true` path
+ * is not a no-op: unpremultiply, tone-map, encode, then multiply RGB by alpha.
+ */
 export const RENDER_OUTPUT_SWATCHES = [
   [0.75, 0.2, 0.1, 1],
-  [2, 0.5, 0.05, 1],
+  [2, 0.5, 0.05, 0.4],
 ];
 
 /** r187's exponent in `sRGBTransferOETF`, not the exact 1/2.4. */
@@ -47,16 +51,27 @@ export function linearToSrgb(value) {
 }
 
 /**
- * The closed-form value of one RGBA input through the output transform.
+ * The closed-form value of one premultiplied RGBA input through r187's default
+ * output transform: unpremultiply, optional Reinhard, sRGB OETF, premultiply.
  * `toneMapped: false` is the transform a caller gets when the tone operator is
  * absent, which is what a reversed argument pair degenerates to.
+ * `premultiplied: false` skips the unpremultiply/premultiply pair so a check
+ * can prove the alpha-less formula cannot match swatch B.
  */
-export function expectedRenderOutput(rgba, toneMapped = true) {
+export function expectedRenderOutput(
+  rgba,
+  toneMapped = true,
+  premultiplied = true,
+) {
+  const a = Math.min(1, Math.max(0, rgba[3]));
   return [
-    ...[0, 1, 2].map((c) =>
-      linearToSrgb(toneMapped ? toneMapReinhard(rgba[c]) : rgba[c]),
-    ),
-    rgba[3],
+    ...[0, 1, 2].map((c) => {
+      const straight = premultiplied ? (a === 0 ? 0 : rgba[c] / a) : rgba[c];
+      const mapped = toneMapped ? toneMapReinhard(straight) : straight;
+      const encoded = linearToSrgb(mapped);
+      return premultiplied ? encoded * a : encoded;
+    }),
+    a,
   ];
 }
 

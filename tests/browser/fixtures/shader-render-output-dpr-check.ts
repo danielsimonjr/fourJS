@@ -93,6 +93,16 @@ export function registerShaderRenderOutputDprTest(): void {
       expectedRenderOutput(RENDER_OUTPUT_SWATCHES[1]),
     ];
     expect(swatches[0]).not.toEqual(swatches[1]);
+    // Swatch B is the premultiply witness: alpha < 1, so skipping r187's
+    // unpremultiply/premultiply pair yields a different RGB. A fixture that
+    // only used opaque colours would not catch a fourJS helper that dropped
+    // the default `premultipliedAlpha: true` path.
+    expect(RENDER_OUTPUT_SWATCHES[0][3]).toBe(1);
+    expect(RENDER_OUTPUT_SWATCHES[1][3]).toBeLessThan(1);
+    expect(swatches[1][3]).toBe(RENDER_OUTPUT_SWATCHES[1][3]);
+    expect(swatches[1].slice(0, 3)).not.toEqual(
+      expectedRenderOutput(RENDER_OUTPUT_SWATCHES[1], true, false).slice(0, 3),
+    );
     // The whole comparison is void if a tone-mapped swatch equals the colour the
     // target is cleared to: a black clear with a black result would then pass by
     // construction. Both are read from the same module, so making them equal

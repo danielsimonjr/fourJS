@@ -25,10 +25,11 @@ export function toneMapReinhard(value: number): number;
 /** r187's linear-to-sRGB output transfer. */
 export function linearToSrgb(value: number): number;
 
-/** One RGBA input through the output transform. */
+/** One premultiplied RGBA input through the output transform. */
 export function expectedRenderOutput(
   rgba: readonly number[],
   toneMapped?: boolean,
+  premultiplied?: boolean,
 ): number[];
 
 /** Which swatch a texel shows: 0, 1, or -1 outside the rectangle or on the split. */
