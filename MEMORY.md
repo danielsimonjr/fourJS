@@ -10,6 +10,29 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-03 — #1409d-a screen-space add-on comparisons (10 modules, 36 rows,
+  17 uniforms, ledger delta 0). Facts worth keeping: (1) with dyadic uniform
+  values every row of these ten one-tap modules compares **bit-for-bit**
+  between fourJS and r187 on both projects — no trig escape hatch was needed
+  for the engines themselves, only for the CPU oracle; (2) the kaleidoscope
+  fold is the one module whose GPU `atan`/`cos`/`sin` moves its _sample
+  position_, so its oracle tolerance needs the source gradient (2.5 per uv
+  unit — adjacent palette texels differ by up to 5/16 over a 1/8 step) times
+  the measured angular deviation `KALEIDO_DEVIATION` = 2^-10 (measured worst
+  6.0e-4 rad-equivalent across every row on both projects); (3) the film
+  family's palette image never crosses `BleachBypassShader`'s 0.45 luminance
+  pivot (max luminance ≈ 0.44), so that family draws a brighter flat source
+  with the alpha pattern kept — a flat _rgb_ row still varies because
+  `A2 = opacity * alpha`; (4) a blend against an _inverted_ second image
+  collapses a half-and-half blend to flat grey and fails the varies invariant
+  — a channel-rotated twin keeps it texel-dependent; (5) `CopyShader` and
+  `UnpackDepthRGBAShader` are driven through r187's `ShaderPass` with
+  `tDiffuse` (blend with `"tDiffuse1"` plus an explicit `tDiffuse2`), and the
+  shared-fixture scope audit in
+  `packages/fourjs/tests/r187-shader-addons-scope.test.mjs` now guards the
+  rest-a page the same way it guards blur/colour. 24 modules remain for
+  #1409d-b, which closes #1409. Ledger stays **814 of 819**. Do not write
+  `Closes #1409` in this PR.
 - 2026-12-03 — #1409c closer (PR #1478): merged `origin/main` at `082ce922`
   (#1479 WebGPU shadow cutout) after `91abf38b` (#1480 draw-type Object JSON),
   both as normal merges. Kept the closed JSON type-matrix paragraph, the
