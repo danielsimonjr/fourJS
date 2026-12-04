@@ -8,6 +8,33 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-03 — Screen-space shader add-on per-uniform comparisons (#1409d-a)
+
+- `tests/browser/fixtures/addon-rest-a-page.mjs` and its renderer-free CPU
+  oracle `addon-rest-a-expected.mjs` compare ten more r187 shader add-on
+  modules per uniform on WebGL2 and WebGPU: `BleachBypassShader` (`opacity`),
+  `BlendShader` (`mixRatio`, `opacity`), `CopyShader` (`opacity`),
+  `KaleidoShader` (`sides`, `angle`), `LuminosityHighPassShader`
+  (`luminosityThreshold`, `smoothWidth`, `defaultColor`, `defaultOpacity`),
+  `MirrorShader` (`side`), `RGBShiftShader` (`amount`, `angle`),
+  `SepiaShader` (`amount`), `UnpackDepthRGBAShader` (`opacity`) and
+  `VignetteShader` (`offset`, `darkness`) — seventeen non-texture uniforms,
+  each at two values over the film family's palette image. The
+  `BleachBypassShader` rows draw a brighter flat source whose luminance
+  crosses the shader's `0.45` pivot so the overlay mix leaves its shadow
+  branch, and the `BlendShader` rows add the palette's channel-rotated twin as
+  the shader's second input. Every sampled channel of every row compares
+  bit-for-bit between fourJS and r187 on both projects; against the oracle the
+  mirror, copy, blend, depth-display and shift rows are exact too, and the
+  kaleidoscope fold carries the measured GPU angular deviation
+  (`KALEIDO_DEVIATION`, 2^-10) as an explicit structural term.
+- `BasicShader`, `GammaCorrectionShader`, `LuminosityShader` and
+  `TechnicolorShader` declare no uniforms and now say so explicitly in the
+  add-on table. Twenty-four of the 52 modules now have per-uniform
+  comparisons; the remaining 24 wait for #1409d-b, which closes #1409.
+- Also removes one unused import (`spatialWritesShadow`) left in
+  `tests/browser/fixtures/shadow-cutout-page.mjs` by the #1479 review.
+
 ### 2026-12-03 — Draw and container Object JSON round trips (#1383d)
 
 - `packages/fourjs/tests/three-object-draw-json.test.mjs` compares `Sprite`,
