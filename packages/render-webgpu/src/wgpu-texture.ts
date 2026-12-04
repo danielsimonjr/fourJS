@@ -1435,11 +1435,22 @@ function premultipliedUpload(
   )
     return data;
   const out = new Uint8Array(data);
-  for (let i = 0; i + 3 < out.length; i += 4) {
-    const a = out[i + 3]!;
-    out[i] = Math.round((out[i]! * a) / 255);
-    out[i + 1] = Math.round((out[i + 1]! * a) / 255);
-    out[i + 2] = Math.round((out[i + 2]! * a) / 255);
+  const length = out.length - (out.length % 4);
+  for (let i = 0; i < length; i += 4) {
+    const a = out.at(i + 3);
+    const r = out.at(i);
+    const g = out.at(i + 1);
+    const b = out.at(i + 2);
+    if (
+      a === undefined ||
+      r === undefined ||
+      g === undefined ||
+      b === undefined
+    )
+      break;
+    out[i] = Math.round((r * a) / 255);
+    out[i + 1] = Math.round((g * a) / 255);
+    out[i + 2] = Math.round((b * a) / 255);
   }
   return out;
 }
