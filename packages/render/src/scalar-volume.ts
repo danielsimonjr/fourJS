@@ -10,13 +10,25 @@ export interface ScalarVolume {
   depthComposite?: boolean;
   data: Texture;
   colorMap: Texture;
-  mode: "mip" | "isosurface";
+  mode: "mip" | "isosurface" | "emission";
   colorLimits?: readonly [number, number];
   threshold?: number;
   matrixWorld?: Matrix4;
+  /** Emission–absorption sample count along the camera-to-exit ray, 1 to 887 like the bounded march. */
+  steps?: number;
+  /** Per-channel density multiplier applied to the sampled field in emission mode; defaults to grey. */
+  scattering?: readonly [number, number, number];
 }
 
-/** Packs a camera ray transform and rendering parameters for the native scalar-volume shaders. */
+/** Packs a camera ray transform and rendering parameters for the native scalar-volume shaders.
+ *
+ * The packed layout is eleven `vec4`s: the clip matrix, the field size and mode,
+ * the color limits, the exit-face reprojection, the depth-composite flag, the
+ * emission-march step count and voxel world scale, the per-channel scattering
+ * tint, and the camera position in voxel space. The emission march spans the
+ * camera-to-exit ray so its optical depth matches a camera-anchored reference
+ * march, not just the near-plane clip origin.
+ */
 export function scalarVolumeParameters(
   volume: ScalarVolume,
   camera: Camera,
@@ -28,6 +40,8 @@ export function scalarVolumeParameters(
     mode,
     threshold = 0.5,
     colorLimits: [low, high] = [0, 1],
+    steps,
+    scattering,
   } = volume;
   const formats = ["r8unorm", "rg8unorm", "rgba8unorm", "rgba16float"];
   if (
@@ -46,12 +60,23 @@ export function scalarVolumeParameters(
   )
     throw new RangeError("Expected a live filterable 2D colormap.");
   if (
-    (mode !== "mip" && mode !== "isosurface") ||
+    (mode !== "mip" && mode !== "isosurface" && mode !== "emission") ||
     ![low, high, threshold].every(Number.isFinite) ||
     !(high > low)
   )
     throw new RangeError(
       "Invalid scalar volume mode, threshold or color limits.",
+    );
+  const emission = mode === "emission";
+  if (!emission && (steps !== undefined || scattering !== undefined))
+    throw new RangeError("Volume steps and scattering require emission mode.");
+  if (
+    emission &&
+    (!(Number.isInteger(steps) && (steps ?? 0) >= 1 && (steps ?? 0) <= 887) ||
+      (scattering !== undefined && !scattering.every(Number.isFinite)))
+  )
+    throw new RangeError(
+      "Emission volume needs integer steps in [1, 887] and a finite scattering tint.",
     );
   camera.updateViewMatrix();
   const clip = copyCameraProjection(
@@ -63,18 +88,61 @@ export function scalarVolumeParameters(
   const determinant = clip.determinant();
   if (!Number.isFinite(determinant) || determinant === 0)
     throw new RangeError("Singular volume projection.");
-  const values = new Float32Array(36);
+  const values = new Float32Array(44);
   // Reproject the exit face into the target convention after ray-box intersection.
   const e = clip.elements;
   values.set([e[2], e[6], e[10], e[14], e[3], e[7], e[11], e[15]], 24);
   values[32] = volume.depthComposite ? (reversedDepth ? -1 : 1) : 0;
+  if (emission) {
+    const local = (volume.matrixWorld ?? new Matrix4()).clone();
+    const columnLength = (offset: number) =>
+      Math.hypot(
+        local.elements[offset],
+        local.elements[offset + 1],
+        local.elements[offset + 2],
+      );
+    const [sx, sy, sz] = [columnLength(0), columnLength(4), columnLength(8)];
+    const voxel = (sx + sy + sz) / 3;
+    if (
+      Math.max(sx, sy, sz) > voxel * (1 + 1e-6) ||
+      Math.min(sx, sy, sz) < voxel * (1 - 1e-6)
+    )
+      throw new RangeError(
+        "Emission volume marching needs a uniformly scaled matrixWorld.",
+      );
+    values[33] = steps ?? 0;
+    values[34] = voxel;
+    const [r, g, b] = scattering ?? [1, 1, 1];
+    values.set([r, g, b], 36);
+    // Camera position in voxel space, so the march can span camera to exit.
+    const world = local.invert();
+    const w = camera.getViewWorldMatrix(new Matrix4()).elements;
+    const [x, y, z] = [w[12], w[13], w[14]];
+    values.set(
+      [
+        world.elements[0] * x +
+          world.elements[4] * y +
+          world.elements[8] * z +
+          world.elements[12],
+        world.elements[1] * x +
+          world.elements[5] * y +
+          world.elements[9] * z +
+          world.elements[13],
+        world.elements[2] * x +
+          world.elements[6] * y +
+          world.elements[10] * z +
+          world.elements[14],
+      ],
+      40,
+    );
+  }
   values.set(clip.invert().elements);
   values.set(
     [
       data.width,
       data.height,
       data.depth,
-      mode === "mip" ? 0 : 1,
+      mode === "mip" ? 0 : mode === "isosurface" ? 1 : 2,
       low,
       high,
       threshold,

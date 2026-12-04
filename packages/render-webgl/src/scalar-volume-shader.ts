@@ -3,7 +3,7 @@ export const scalarVolumeGlsl = `#version 300 es
 precision highp float;
 uniform highp sampler3D scalarData;
 uniform sampler2D colorMap;
-uniform vec4 p[9];
+uniform vec4 p[11];
 in vec2 uv;
 out vec4 result;
 float sampleScalar(vec3 pos){return textureLod(scalarData,pos,0.0).r;}
@@ -29,6 +29,27 @@ vec4 march(vec2 uv, out float depth) {
  if(exitAt<0.0 || exitAt<=entry || (farPoint.w>0.0 && exitAt*farPoint.w>dot(farPoint.xyz-origin*farPoint.w,dir))){return vec4(0.0);}
  vec4 exitPoint=vec4(origin+exitAt*dir,1.0);
  depth=.5*(dot(p[6],exitPoint)/dot(p[7],exitPoint)+1.0);
+ if(p[4].w==2.0){
+  // Emission-absorption march over the camera-to-exit ray, matching r187's VolumetricLightingModel:
+  // each sample's tinted density attenuates the accumulated radiance and adds emission per unit length.
+  int samples=int(p[8].y);
+  float back=dot(origin-p[10].xyz,dir);
+  float delta=(exitAt-entry+back)/float(samples);
+  float worldStep=delta*p[8].z;
+  vec3 texel=dir*(delta/size);
+  vec3 walk=(origin+dir*exitAt)/size;
+  vec3 outgoing=vec3(0.0);
+  for(int j=0;j<887;j++){
+   if(j>=samples){break;}
+   vec3 pos=walk*size;
+   // A half-texel slack keeps boundary samples that clamped sampling still covers inside the medium.
+   float inside=(pos.x>=-0.501&&pos.x<=size.x-0.499&&pos.y>=-0.501&&pos.y<=size.y-0.499&&pos.z>=-0.501&&pos.z<=size.z-0.499)?1.0:0.0;
+   vec3 density=p[9].xyz*(sampleScalar(walk)*inside);
+   outgoing=outgoing*exp(-density*worldStep)+density*worldStep;
+   walk-=texel;
+  }
+  return vec4(outgoing,1.0);
+ }
  int count=int(floor(exitAt-entry+0.5));
  if(count<1){return vec4(0.0);}
  vec3 step=dir*((exitAt-entry)/float(count))/size;

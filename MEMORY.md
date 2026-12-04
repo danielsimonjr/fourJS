@@ -10,6 +10,27 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-04 — #1404 (volume node materials, ledger delta 0). The native
+  scalar-volume pass marches its emission–absorption mode over the
+  **camera-to-exit ray**, not the near-plane clip origin: the packed uniform
+  block now carries the camera position in voxel space (p[10]) and the
+  emission branch rebases `span = exitAt − entry + back` with
+  `back = dot(origin − camObj, dir)`. This matters because r187's
+  `VolumetricLightingModel` always marches cameraPosition→fragment — the
+  step grid aligns with the native march only when both span the same segment.
+  With the camera on the box's entry-face plane both engines sample
+  camera + i·(camera−exit)/steps and the sums agree; r187's front-to-back
+  versus back-to-front branch depends on the camera sitting within twice the
+  mesh's `modelRadius`, and the two branches weight samples differently for
+  varying density, so pin the compared geometry instead of relying on the
+  branch. r187's volumetric density is `0.01 · lightColor ·
+scatteringNode` (a decay-0 point light has attenuation exactly 1), so an
+  intensity-50 white light reproduces the native grey density 0.5 and
+  intensity 100 with a `vec3(1,0,0)·0.5` graph reproduces the red one. The
+  r187 material renders nothing at all without a qualifying light
+  (`distance !== undefined`) — `DirectionalLight` is ignored by its
+  `direct()`.
+
 - 2026-12-04 — #1409e-2 closer (PR #1497): merged `origin/main` (brought in
   #1408a). No ledger change. Bound stays **815 of 819** (526 + 289). Independent
   review kept the r187 add-on import (`BokehShader` from `BokehShader2.js`),
