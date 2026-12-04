@@ -88,11 +88,13 @@ const SWIZZLE_INDEX: Readonly<Record<string, number>> = {
   a: 3,
 };
 
-const asArray = (value: Value): readonly number[] =>
-  Array.isArray(value) ? value : [value];
+const isVec = (value: Value): value is readonly number[] =>
+  Array.isArray(value);
 
-const asScalar = (value: Value): number =>
-  Array.isArray(value) ? value[0] : value;
+const asArray = (value: Value): readonly number[] =>
+  isVec(value) ? value : [value];
+
+const asScalar = (value: Value): number => (isVec(value) ? value[0] : value);
 
 function unaryScalar(op: string, x: number): number {
   switch (op) {
@@ -200,7 +202,7 @@ export function evaluate(
         value =
           node.op === "length"
             ? Math.hypot(...asArray(source))
-            : Array.isArray(source)
+            : isVec(source)
               ? source.map((x) => unaryScalar(node.op, x))
               : unaryScalar(node.op, source);
         break;
@@ -212,7 +214,7 @@ export function evaluate(
           const a = asArray(left),
             b = asArray(right);
           value = a.reduce((sum, x, i) => sum + x * b[i], 0);
-        } else if (Array.isArray(left) || Array.isArray(right)) {
+        } else if (isVec(left) || isVec(right)) {
           const a = asArray(left),
             b = asArray(right);
           value =
@@ -223,7 +225,7 @@ export function evaluate(
               : b.map((y, i) =>
                   binaryScalar(node.op, a[i] ?? asScalar(left), y),
                 );
-        } else value = binaryScalar(node.op, left, right);
+        } else value = binaryScalar(node.op, asScalar(left), asScalar(right));
         break;
       }
       case "mix": {
