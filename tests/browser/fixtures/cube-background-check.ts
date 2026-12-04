@@ -2373,6 +2373,12 @@ export function registerCubeBackgroundTest(): void {
     expect(frameRows[0].actual.slice(0, 2)).toEqual([128, 128]);
     expect(frameRows[1].actual.slice(0, 2)).toEqual([191, 128]);
     expect(frameRows[0].actual).not.toEqual(frameRows[1].actual);
+    // The class row ran at both pixel ratios. It used to be skipped at ratio 2
+    // because the page imported the class from `three/src`, which loaded a
+    // second copy of three's node core and threw in `Node.build()`; #1486
+    // imports it from `three/tsl` and the row now matches.
+    const outputRows = byName("RenderOutputNode");
+    expect(outputRows.map((row) => row.dpr)).toEqual([1, 2]);
   });
   test("screen pixel centers and target sizes match r187 for unequal source and destination extents", async ({
     page,

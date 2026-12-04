@@ -37,6 +37,59 @@ specification; until then, entries are grouped by date under **Unreleased**.
   has no default for either. Ledger delta **0** — crediting is #1409e-9's.
   `docs/R187-SHADER-ADDONS.md` and the shared scope test are untouched.
 
+### 2026-12-04 — Point and sprite node-material overrides match r187 (#1403a)
+
+- `tests/browser/fixtures/node-points-sprite-page.mjs` and its renderer-free
+  CPU oracle `node-points-sprite-expected.mjs` compare the r187
+  `PointsNodeMaterial` and `SpriteNodeMaterial` per-node overrides on WebGL 2
+  and WebGPU, texel by texel on a half-float target: `positionNode` shifts
+  every point 0.25 world units on X, `scaleNode` doubles the point size and
+  the sprite footprint against the matching scale-1 rows,
+  `colorNode = vec3(0.2, 0.4, 0.6)` paints exactly that colour, and
+  `opacityNode = 0.5` blends halfway with the known background. Every row
+  also matches between the engines bit-for-bit after half-float decode.
+- The `material-color` challenger row sets r187's plain `material.color`
+  without a `colorNode` and must not produce the colour row's value.
+  fourJS's `blendMode: "source-over"` preset carries r187's separate alpha
+  factors (`ONE`, `ONE_MINUS_SRC_ALPHA`) — the plain `"normal"` preset would
+  weight the alpha channel by the source alpha, which r187 does not.
+- `packages/materials` packages the override semantics as
+  `shaderPointSpriteNodeClipPosition` (points, extending
+  `shaderPointSpriteClipPosition` with the `positionNode`/`scaleNode`
+  fields) and `shaderSpriteNodeClipPosition` (sprites, r187's view-space
+  corner sum for an axis-aligned orthographic view), with graph-level package
+  checks. Ledger delta **0** — the material class names are not `three/tsl`
+  keys, so the bound stays **815 of 819**. `Line2NodeMaterial` node overrides
+  stay open for #1403b.
+
+### 2026-12-04 — One three module graph in browser fixtures (#1486)
+
+- `tests/browser/fixtures/screen-coordinate-page.ts` imported `RenderOutputNode`
+  and `ScreenNode` from `three/src/nodes/display/*.js` beside `three/tsl`.
+  That specifier resolves to a second copy of three's node core (`three/tsl`'s
+  `RenderOutputNode` is not `three/src`'s default export), so the page carried
+  two node graphs and `Node.build()` recursed until the stack overflowed at
+  pixel ratio 2. Both classes are real named exports of `three/tsl`; the two
+  `three/src` lines now import them by name from there. The pixel-ratio-2
+  `RenderOutputNode` row that #1428 had to skip now runs and matches r187 on
+  WebGL2 and WebGPU with the same tolerances, and the check requires the row at
+  both ratios rather than trusting the skip.
+- New `packages/fourjs/tests/browser-fixture-three-graph.test.mjs` reads every
+  file under `tests/browser/fixtures/` and fails when a file imports `three/src/`
+  and also imports `three/tsl` or `three/webgpu` (static, side-effect or dynamic
+  import, comments stripped first). One allowlist entry — `NodeAccess` from the
+  import-free `three/src/nodes/core/constants.js` in `storage-image-page.mjs` —
+  is named with its relative fixture path, and the test fails if a second file
+  borrows it, if a nested file shares only the basename, or if the pinned
+  constants module grows an import. Mixed `{ type X, Value }` import and export
+  clauses count as runtime loads; type-only `export type` / `export { type X }`
+  do not. A negative self-test feeds the scanner a synthetic offending import
+  and expects failure. Ledger delta **0**; the bound stays **815 of 819**.
+- `tests/browser/fixtures/three-tsl-display-nodes.d.ts` declares the two
+  `three/tsl` names that `@types/three@0.187.0` only defaults, re-exporting the
+  types the pinned package already ships, so the fixture keeps one module graph
+  and typechecks without `any`, `@ts-ignore` or `@ts-expect-error`.
+
 ### 2026-12-04 — Shared scene-input harness for the scene-input add-on packets (#1409e-0)
 
 - `tests/browser/fixtures/addon-scene-inputs-page.mjs` and its renderer-free
@@ -112,6 +165,18 @@ specification; until then, entries are grouped by date under **Unreleased**.
   when generating mip chains. `normalized` remains JSON metadata; GPU layout
   stays `Texture.format`. The first-3d-scene gzip budget is 60.63 kB for the
   added upload helpers (measured 60.627 kB gzipped).
+
+### 2026-12-04 — `.four` binary closer pins (#1407a follow-up)
+
+- Guide and tests now pin: the named `FourError` codes exist on
+  `@fourjs/core`'s `FourErrorCode` union; unknown and reserved chunks may
+  appear before, between, or after `SCEN`/`MANI`/`BLOB` without entering the
+  canonical-order check; a `BLOB` key missing from `MANI` is
+  `INVALID_SCENE_GRAPH`; rule 1 oversize packages use
+  `UNTRUSTED_INPUT_REJECTED`; `FOUR_BINARY_MAXIMUM_BLOB_KEY_BYTES` is `u16`
+  max (65 535) and sits below the 32 MiB §96 ceiling. `#1407b` plan steps
+  follow the guide (no numeric-tag "three positions" leftover). Ledger stays
+  **815 of 819**.
 
 ### 2026-12-04 — `.four` binary reader contract pinned in guide (#1407a, PR #1492 review)
 

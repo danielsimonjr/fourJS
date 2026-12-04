@@ -30,9 +30,9 @@ import {
   viewportSize,
   viewportUV,
   vec4,
+  RenderOutputNode,
+  ScreenNode,
 } from "three/tsl";
-import RenderOutputNode from "three/src/nodes/display/RenderOutputNode.js";
-import ScreenNode from "three/src/nodes/display/ScreenNode.js";
 
 async function probe(gpu: boolean, readViewport = false, switchCases = false) {
   registerNodeMaterialPipeline();
@@ -321,10 +321,6 @@ async function remainderProbe(gpu: boolean) {
       ref.setPixelRatio(pass.dpr);
       const { w, h, rect } = pass;
       for (const row of cases) {
-        // r187 RenderOutputNode stays off the clear color at pixel ratio 1.
-        // After setPixelRatio(2) that class writes black on this renderer while
-        // the screen-metric rows still match, so the class comparison stays at 1.
-        if (row.name === "RenderOutputNode" && pass.dpr !== 1) continue;
         const b = new ShaderGraphBuilder("screen");
         b.output.color = row.native(b);
         const graph = b.graph();
