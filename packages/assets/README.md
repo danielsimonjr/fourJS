@@ -418,7 +418,7 @@ Pass an initialized `rhino3dm` 8.35.0 module to `createRhinoLoader(codec)`. The 
 
 ## Wavefront material libraries
 
-Load an MTL file with `createMtlLoader()` and look up each OBJ draw range’s `material` in the returned map. Materials retain authored RGB values, shininess, opacity, optical density and illumination model. Set `normalizeRGB` for libraries that write ambient, diffuse and specular colors as 0–255 values. `ignoreZeroRGBs` treats black entries in those channels as unspecified, and `invertTrProperty` reads Tr as opacity. These options also apply to external libraries loaded by `createNativeObjLoader`. Texture bindings preserve filenames relative to the MTL file, UV offsets and scales, clamp mode, bump strength and sample range.
+Load an MTL file with `createMtlLoader()` and look up each OBJ draw range’s `material` in the returned map. Materials retain authored RGB values, shininess, opacity, optical density and illumination model. Set `normalizeRGB` for libraries that write ambient, diffuse and specular colors as 0–255 values. `ignoreZeroRGBs` treats black entries in those channels as unspecified, and `invertTrProperty` reads Tr as opacity. These options also apply to external libraries loaded by `createNativeObjLoader`. Texture bindings preserve filenames relative to the MTL file, UV offsets and scales, clamp mode, bump strength and sample range. Each binding also carries the colour space r187 `MTLLoader` assigns it: `"srgb"` for the diffuse and emissive maps and `"linear"` for every other slot. [r187 comparison](tests/mtl-r187.test.mjs)
 
 ## Autodesk FBX meshes and transforms
 

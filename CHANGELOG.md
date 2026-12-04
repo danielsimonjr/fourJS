@@ -27,6 +27,83 @@ specification; until then, entries are grouped by date under **Unreleased**.
   oracle. [MSDF fixture](tests/browser/fixtures/msdf-text-page.mjs) · [CPU
   oracle](tests/browser/fixtures/msdf-text-expected.mjs)
 
+### 2026-12-04 — BokehShader2 and DOFMipMapShader compared on the shared scene inputs (#1409e-2)
+
+- `tests/browser/fixtures/addon-scene-dof2-page.mjs` draws r187
+  `BokehShader2` and `DOFMipMapShader` on fourJS and on r187 from the #1409e-0
+  harness's own scene, and `addon-scene-dof2-expected.mjs` predicts both with a
+  renderer-free CPU port of each fragment. Six rows for `BokehShader2` —
+  `focalDepth` and `fstop` at two values plus the challenger's `maxblur` pair
+  (below) — and four for `DOFMipMapShader` (`focus` and `maxblur` at two
+  values): ten rows, five uniforms, on WebGL2 and WebGPU against r187 and the
+  oracle.
+- `BokehShader2` declares **no `DEPTH_PACKING` define** and reads
+  `texture2D( tDepth, vUv.xy ).x`, so the harness's window-depth-in-red is
+  already its form and nothing is configured — unlike the v1 `BokehShader` of
+  #1409e-1, whose module default is packed. `DOFMipMapShader` reads the same
+  red channel and samples `tColor` with a mip **bias**, so the page uploads the
+  harness colour as a mipmapped texture on both engines; `BokehShader2` gets
+  the base level, which is what it samples.
+- fourJS's effect pass may sample a 24-bit depth attachment while r187 reads
+  the harness's half-float red copy; the check gates both red channels to the
+  oracle's half-rounded depth and uses one quantisation in the CPU port (worst
+  measured prediction gap 7.4e-4). `DOFMipMapShader` shares one read
+  and compares bit-for-bit between the engines; its rows carry the measured
+  `MIP_FILTER_LEVEL_DEVIATION` (`2^-12`) for the mip filter's own latitude,
+  worst excess over the half-float write unit 1.26e-4.
+- Dithering is off on every row (`dithering` 0) and the dither path is **not**
+  claimed; the `noise` bool's 1×1 texel `(0.5, 0.5, 0.5, 1)` is pinned from the
+  expected file. `RINGS` (3) and `SAMPLES` (4) are stated, because the module
+  has no default for either. Ledger delta **0** — crediting is #1409e-9's.
+  `docs/R187-SHADER-ADDONS.md` and the shared scope test are untouched.
+- Challenger pass (same packet, adversarial review): the gather's internal
+  weighting is now **observed**, not merely declared unobserved. The
+  challenger's `BokehShader2` `maxblur` pair (0.5 and 1 at `focalDepth` 1,
+  `fstop` 8 — a focus plane that saturates the module's `clamp(blur, 0, 1)`
+  at every harness texel on both engines' depth reads, so the 24-bit against
+  half-float divergence is clamped away and the rows hold the standard exact
+  bound) gathers three texels out and crosses the sphere's and the box's
+  silhouettes, where the taps stop reading one colour: mutating the ring-bias
+  weight 0.5 → 0.3, the fringe 0.7 → 0.4, `RINGS` 3 → 2 or `SAMPLES` 4 → 6
+  moves a pixel 1.1e-2 to 2.0e-1 against a tolerance near 2e-3, while the
+  flat rows moved none of them past it (at most 1.9e-3, fringe exactly 0).
+  The check now also gates the two engines' harness colour images byte for
+  byte, the red-channel depth at the four texels exactly against the oracle
+  (the claim the flat rows relied on but never asserted), and the harness
+  colour at every gather-footprint texel.
+
+### 2026-12-04 — Wavefront MTL library compared with r187 MTLLoader (#1408a)
+
+- `packages/assets/tests/mtl-r187.test.mjs` parses one `.mtl` string with the
+  r187 add-on `MTLLoader` (from `three/addons/loaders/MTLLoader.js`) and with
+  `createMtlLoader()`, and compares both of r187's surfaces: its raw
+  `materialsInfo` record and the `MeshPhongMaterial` that `create` builds.
+  `diffuse` and `specular` agree as authored numbers, and after the exact IEC
+  sRGB decode they agree with r187's `ColorManagement.SRGBToLinear` channels to
+  within a few parts in 10^11. `Ns` agrees as r187's raw string and as the
+  parsed `shininess`. A three-value `-s u v w`/`-o u v w` map agrees on repeat,
+  offset and the requested texture URL.
+- `MtlTexture` now carries `colorSpace`: `"srgb"` for the diffuse and emissive
+  slots and `"linear"` for every other slot, matching r187 `setMapForType`,
+  which tags `map` and `emissiveMap` with `SRGBColorSpace` and leaves the rest
+  empty. A resolver uses it to decode the image; the material channels keep the
+  authored 0–1 sRGB encoding.
+- Four r187 behaviours are recorded divergences rather than copied.
+  `getTextureParams` splices four tokens for `-s` and for `-o` although
+  Wavefront writes the third value only when non-zero, so
+  `map_Kd -s 2 3 -o -0.5 1 red.png` leaves r187's `texture.offset` at `(0, 0)`
+  and asks the texture loader for `-0.5 1 red.png`; fourJS reads the two
+  written values and keeps the file. r187 has no `-clamp` option, so
+  `-clamp on` stays in the filename and the sampler keeps `RepeatWrapping`.
+  `createMaterial_` parses `d` with `parseFloat` on the whole remainder, so
+  `d -halo 0.5` yields NaN, opacity stays 1 and `transparent` stays false;
+  fourJS reads the value after `-halo`. And `createMaterial_` has no case for
+  `map_ka`, so ambient maps are never loaded; fourJS records them. All four
+  are asserted, not copied.
+- `mtl.test.ts` is untouched. Ledger delta **0** — the loader guide row now
+  records the comparison in `docs/guides/three-loader-modules.md`, and the
+  bound stays **815 of 819**.
+
 ### 2026-12-04 — First scene-input shader add-on comparisons: Bokeh and depth-limited blur (#1409e-1)
 
 - `tests/browser/fixtures/addon-scene-dof-page.mjs`, its renderer-free CPU
