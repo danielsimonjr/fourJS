@@ -10,6 +10,12 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-04 — #1409e-2 closer (PR #1497): merged `origin/main` (brought in
+  #1408a). No ledger change. Bound stays **815 of 819** (526 + 289). Independent
+  review kept the r187 add-on import (`BokehShader` from `BokehShader2.js`),
+  unpacked `.x` depth, `dithering` 0, `RINGS` 3 / `SAMPLES` 4, both Playwright
+  projects, and the CPU oracle. Do not write `Closes #1409`.
+
 - 2026-12-04 — #1409e-2 (Bokeh2/DOFMip, ledger delta 0 — crediting is
   #1409e-9's). Facts worth keeping: (1) `BokehShader2` declares **no
   `DEPTH_PACKING` define at all** and reads `texture2D( tDepth, vUv.xy ).x`, so
