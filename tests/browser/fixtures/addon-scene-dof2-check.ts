@@ -372,12 +372,13 @@ export function registerAddonSceneDof2Test(): void {
     // early-out and differ by at most 7.4e-4, so the engines are compared on
     // the standard half-float bound (`tolerance(reference)` — about 2e-3 at
     // the object texels where the gap lives); the measured worst fourJS/r187
-    // gap on a Bokeh2 row is 1.4e-3. The challenger's `maxblur` rows saturate
-    // the blur clamp on both sides, so their two predictions are identical
-    // and they compare under the same bound. Every DOF row compares exactly.
-    // The engines' harness colour images and depth copies are gated exactly
-    // above, so what this bound admits is the depth quantisation itself, not
-    // a second derivation.
+    // gap on a Bokeh2 row is 9.8e-4, one half-float write unit at the
+    // sphere's boosted green (chromium). The challenger's `maxblur` rows
+    // saturate the blur clamp on both sides, so their two predictions are
+    // identical and they compare under the same bound. Every DOF row
+    // compares exactly. The engines' harness colour images and depth copies
+    // are gated exactly above, so what this bound admits is the depth
+    // quantisation itself, not a second derivation.
     for (const row of rows) {
       const bound = rowBound(row);
       for (const texel of row.texels)
