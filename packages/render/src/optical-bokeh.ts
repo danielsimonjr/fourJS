@@ -1,5 +1,6 @@
 import {
   ShaderGraphBuilder,
+  shaderCoordinateRandom,
   type ShaderGraph,
   type ShaderExpression,
 } from "@fourjs/materials";
@@ -121,8 +122,7 @@ function makeGraph(
       .multiply(d.subtract(f).divide(d.multiply(fStop).multiply(0.03)));
   }
   blur = blur.clamp();
-  const random = (p: ShaderExpression) =>
-    p.dot([12.9898, 78.233]).mod(Math.PI).sin().multiply(43758.5453).fract();
+  const random = (p: ShaderExpression) => shaderCoordinateRandom(p);
   const noise = b
     .vec2(random(uv), random(uv.add([0.4, 0.6])))
     .multiply(b.uniform("dithering", "float"));

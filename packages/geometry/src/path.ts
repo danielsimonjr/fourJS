@@ -175,6 +175,17 @@
 import { doubleSignedArea } from "./contour-area.js";
 import type { Matrix3 } from "@fourjs/math";
 
+import {
+  countFillBandEdge,
+  countFillCorner,
+  countFillPairCheck,
+  countFillPoint,
+  countFillPredicate,
+  countFillRetraceCheck,
+  countFillRingPairCheck,
+  countFillTileOp,
+  countFillVertexPair,
+} from "./fill-work.js";
 import { booleanPolygons, type BooleanOp } from "./path-boolean.js";
 import { requirePositive } from "./primitive-support.js";
 import {
@@ -2396,6 +2407,7 @@ function windingNumber(
 ): number {
   let winding = 0;
   for (let i = 0; i < ring.length; i += 1) {
+    countFillPredicate();
     const a = ring[i];
     const b = ring[(i + 1) % ring.length];
     // Positive when the probe lies to the left of the directed edge `a → b`.
@@ -2869,6 +2881,7 @@ function prepareFillRings(
       maxX = -Infinity,
       maxY = -Infinity;
     for (const point of points) {
+      countFillPoint();
       minX = Math.min(minX, point.x);
       minY = Math.min(minY, point.y);
       maxX = Math.max(maxX, point.x);
@@ -2892,6 +2905,7 @@ function decomposeRetracedLaps(
   ring: readonly Point2D[],
 ): { lap: Point2D[]; count: number } | undefined {
   for (let lapSize = 1; lapSize <= ring.length / 2; lapSize += 1) {
+    countFillRetraceCheck();
     if (ring.length % lapSize !== 0) {
       continue;
     }
@@ -2902,6 +2916,7 @@ function decomposeRetracedLaps(
     const lap = ring.slice(0, lapSize);
     let matches = true;
     for (let i = lapSize; i < ring.length; i += 1) {
+      countFillRetraceCheck();
       const p = ring[i];
       const q = lap[i % lapSize];
       if (p.x !== q.x || p.y !== q.y) {
@@ -2937,6 +2952,7 @@ function splitInputRingAtRepeatedVertices(
   let splitAt = -1;
   outer: for (let i = 0; i < ring.length; i += 1) {
     for (let j = i + 1; j < ring.length; j += 1) {
+      countFillVertexPair();
       if (ring[i].x === ring[j].x && ring[i].y === ring[j].y) {
         splitAt = j;
         break outer;
@@ -2961,6 +2977,7 @@ function splitInputRingAtRepeatedVertices(
     let innerSplit = -1;
     inner: for (let i = 0; i < current.length; i += 1) {
       for (let j = i + 1; j < current.length; j += 1) {
+        countFillVertexPair();
         if (current[i].x === current[j].x && current[i].y === current[j].y) {
           innerFirst = i;
           innerSplit = j;
@@ -3201,6 +3218,7 @@ function contoursCross(
       for (const other of neighbours[ring]) {
         if (other === ring && convex[ring]) continue;
         for (const candidate of rings[other]) {
+          countFillPairCheck();
           if (candidate.x < own.minX || candidate.x > own.maxX) continue;
           if (candidate.y < own.minY || candidate.y > own.maxY) continue;
           if (
@@ -3235,6 +3253,7 @@ function contoursCross(
         ) {
           const c = second[other];
           const d = second[(other + 1) % second.length];
+          countFillPairCheck();
           if (
             Math.max(c.x, d.x) < own.minX ||
             Math.min(c.x, d.x) > own.maxX ||
@@ -3271,6 +3290,7 @@ function overlappingRingPairs(bounds: readonly RingBounds[]): number[][] {
   for (const ring of order) {
     const mine = bounds[ring];
     for (const other of order) {
+      countFillRingPairCheck();
       if (other === ring) continue;
       const box = bounds[other];
       if (box.minX > mine.maxX) break;
@@ -3311,6 +3331,7 @@ function isRingConvex(ring: readonly Point2D[]): boolean {
   let sign = 0;
   const directions: Point2D[] = [];
   for (let i = 0; i < count; i += 1) {
+    countFillCorner();
     const a = ring[i];
     const b = ring[(i + 1) % count];
     const c = ring[(i + 2) % count];
@@ -3344,6 +3365,7 @@ function strictlyInside(
   a: Point2D,
   b: Point2D,
 ): number | undefined {
+  countFillPredicate();
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   const lengthSquared = dx * dx + dy * dy;
@@ -3399,6 +3421,7 @@ function collinearOverlapInterval(
   if (lengthSquared === 0) {
     return undefined;
   }
+  countFillPredicate();
   if ((c.x - a.x) * rY - (c.y - a.y) * rX !== 0) {
     return undefined;
   }
@@ -3427,6 +3450,7 @@ function properCrossing(
   const sX = d.x - c.x;
   const sY = d.y - c.y;
   const den = rX * sY - rY * sX;
+  countFillPredicate();
   const denTol = Math.max(snap * 1e-9, 1e-20);
   if (Math.abs(den) <= denTol) {
     return undefined;
@@ -3564,6 +3588,7 @@ function scanlineTiles(
     const min1 = Math.min(e1.ay, e1.by);
     const max1 = Math.max(e1.ay, e1.by);
     for (let j = i + 1; j < edges.length; j += 1) {
+      countFillPairCheck();
       const e2 = edges[j];
       if (max1 < Math.min(e2.ay, e2.by) || min1 > Math.max(e2.ay, e2.by)) {
         continue;
@@ -3741,6 +3766,7 @@ function scanlineTiles(
       let from = -1;
       const next: { left: number; right: number }[] = [];
       for (const hit of active) {
+        countFillBandEdge();
         leftWinding[hit] = winding;
         winding += edges[hit].dir;
         const now = paints(winding, fillRule);
@@ -4004,6 +4030,7 @@ function dissolvePaintedTiles(
   };
   const raw: { a: number; b: number; tile: number }[] = [];
   for (const segment of segments) {
+    countFillTileOp();
     const a = intern(segment.x1, segment.y1);
     const b = intern(segment.x2, segment.y2);
     if (a !== b) raw.push({ a, b, tile: segment.tile });
@@ -4020,6 +4047,7 @@ function dissolvePaintedTiles(
   }
   const directed: { a: number; b: number; tile: number }[] = [];
   for (const edge of raw) {
+    countFillTileOp();
     const ay = verts[edge.a].y;
     const by = verts[edge.b].y;
     if (Math.abs(ay - by) > snap) {
@@ -4046,6 +4074,7 @@ function dissolvePaintedTiles(
     if (x1 < x0) mids.reverse();
     const chain = [edge.a, ...mids, edge.b];
     for (let i = 0; i + 1 < chain.length; i += 1) {
+      countFillTileOp();
       if (chain[i] !== chain[i + 1]) {
         directed.push({ a: chain[i], b: chain[i + 1], tile: edge.tile });
       }
@@ -4082,11 +4111,13 @@ function dissolvePaintedTiles(
   }
   const boundaryEdges: { a: number; b: number; tile: number }[] = [];
   for (const list of halves.values()) {
+    countFillTileOp();
     const pending = list.slice();
     for (let i = 0; i < pending.length; i += 1) {
       const edge = pending[i];
       if (edge === undefined) continue;
       for (let j = i + 1; j < pending.length; j += 1) {
+        countFillTileOp();
         const other = pending[j];
         if (other !== undefined && other.a === edge.b && other.b === edge.a) {
           uniteTiles(edge.tile, other.tile);
@@ -4119,6 +4150,7 @@ function dissolvePaintedTiles(
         const guard = verts.length + 2;
         let steps = 0;
         while (current !== start && steps < guard) {
+          countFillTileOp();
           cycle.push(current);
           const next = takeNextEdge(prev, current, outgoing, verts) as number;
           prev = current;
@@ -4158,6 +4190,7 @@ function dissolvePaintedTiles(
     let bestAbs = Infinity;
     const probe = loops[i].inside;
     for (let j = 0; j < i; j += 1) {
+      countFillTileOp();
       const abs = Math.abs(loops[j].area);
       if (abs <= Math.abs(loops[i].area) || abs >= bestAbs) continue;
       if (pointInSimpleRing(loops[j].ring, probe.x, probe.y)) {
@@ -4201,6 +4234,7 @@ function tileRingsFromSegments(
 ): PathFillRings[] {
   const byTile = new Map<number, Point2D[]>();
   for (const segment of segments) {
+    countFillTileOp();
     let ring = byTile.get(segment.tile);
     if (ring === undefined) {
       ring = [{ x: segment.x1, y: segment.y1 }];
@@ -4210,6 +4244,7 @@ function tileRingsFromSegments(
   }
   const regions: PathFillRings[] = [];
   for (const ring of byTile.values()) {
+    countFillTileOp();
     const last = ring[ring.length - 1];
     const first = ring[0];
     if (
@@ -4430,6 +4465,7 @@ function flattenSubpaths(
   };
 
   for (const command of commands) {
+    countFillPoint();
     switch (command.kind) {
       case "move":
         finish(false);

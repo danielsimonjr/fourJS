@@ -1,6 +1,7 @@
 import { SeededRandom } from "@fourjs/core";
 import {
   ShaderGraphBuilder,
+  shaderCoordinateRandom,
   type ShaderGraph,
   type ShaderExpression,
 } from "@fourjs/materials";
@@ -70,11 +71,7 @@ function glitchGraph(): ShaderGraph {
     .floor()
     .multiply(seed)
     .multiply([1, 50]);
-  const noise = coords
-    .dot([12.9898, 78.233])
-    .sin()
-    .multiply(43758.5453)
-    .fract()
+  const noise = shaderCoordinateRandom(coords, "plain")
     .multiply(amount)
     .multiply(40);
   b.output.color = channels.add(noise);
