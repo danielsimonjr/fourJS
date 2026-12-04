@@ -29,6 +29,26 @@ specification; until then, entries are grouped by date under **Unreleased**.
   delta 0;
   `docs/R187-SHADER-ADDONS.md` and the shared scope test are untouched.
 
+### 2026-12-04 — USDZ tangent morph offsets recorded as a documented non-goal (#1386)
+
+- `docs/R187-EXPORTERS.md` marks the USDZ row's tangent blend-shape offsets as
+  a documented non-goal, verified against the pinned three@0.187.0 sources:
+  `examples/jsm/exporters/USDZExporter.js` writes no blend shapes at all — its
+  mesh properties are `faceVertexCounts`, `faceVertexIndices`, `normals` and
+  `points` — and `examples/jsm/loaders/usd` (`USDAParser`, `USDComposer`,
+  `USDCParser`) defines no blend-shape tangent token, so no USD attribute was
+  invented. The same decision is recorded in the asset-interchange bullet of
+  `docs/R187-PARITY-STATUS.md`, and `TODO.md` drops the open "tangent morph
+  streams remain unsupported" wording. `packages/assets/src/gltf.ts` (import)
+  and `packages/geometry/src/glb-export.ts` (export) already handle morph
+  `TANGENT` streams and are untouched.
+- `packages/fourjs/tests/usdz-blend-shapes.test.ts` keeps the existing
+  `RangeError` "tangent offsets" guard unchanged, adds explicit position-only
+  and normal-only export round-trips, and adds a source pin that reads the
+  installed `node_modules/three/examples/jsm/exporters/USDZExporter.js` (and
+  the `loaders/usd` directory) and fails if a future three bump writes a
+  tangent blend-shape attribute. Ledger delta 0; no package behaviour changed.
+
 ### 2026-12-04 — Screen-space occlusion and Poisson denoise shader add-ons
 
 - Add `createHemisphereAmbientOcclusionPass` to `@fourjs/render`: r187
@@ -55,8 +75,9 @@ specification; until then, entries are grouped by date under **Unreleased**.
   with `SAMPLES` left at the module's 16 and `SAMPLE_VECTORS` injected from
   the oracle's recorded disk). SSAO is bit-exact between the engines at every
   gate and over the whole frame on both projects; Poisson rows use the same
-  half-float write-unit bound, with clear-depth texels pinning r187's discard
-  against fourJS's source passthrough. Ledger
+  half-float write-unit bound. Clear-depth fragments discard on both engines
+  (`ShaderGraph.coverage` matches r187 `PoissonDenoiseShader`'s `discard`), so
+  the destination clear colour survives. Ledger
   delta 0 — crediting is #1409e-9's.
 
 > > > > > > > origin/main

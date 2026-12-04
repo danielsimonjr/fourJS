@@ -245,3 +245,86 @@ it("reads shapes without position offsets and leaves unmatched animation tokens 
   ]);
   scene.dispose();
 });
+
+it("exports a position-only target and round-trips its offsets", async () => {
+  const positions = Float32Array.of(0, 0, 0, 1, 0, 0, 0, 1, 0);
+  const g = new BufferGeometry({
+    positions,
+    normals: Float32Array.of(0, 0, 1, 0, 0, 1, 0, 0, 1),
+    positions1: positions.map((v, i) => v + (i % 3 === 2 ? 1 : 0)),
+  });
+  const m = new Mesh(g, new StandardMaterial());
+  m.addComponent(new MorphWeights([0.5]));
+  const out = instantiateUsd(
+    await createUsdLoader().load(
+      new Response(exportMeshSceneUsdz(m)),
+      "positions.usdz",
+    ),
+  );
+  expect([...out.meshes[0].morphTargetWeights!]).toEqual([0.5]);
+  expect([...out.meshes[0].bindGeometry.positions1!]).toEqual([
+    ...g.positions1!,
+  ]);
+  out.dispose();
+});
+
+it("exports a normal-only target with a nonzero default weight and round-trips its normal offsets", async () => {
+  const g = new BufferGeometry({
+    positions: new Float32Array(9),
+    normals: Float32Array.of(0, 0, 1, 0, 0, 1, 0, 0, 1),
+    normals1: Float32Array.of(0, 1, 0, 0, 1, 0, 0, 1, 0),
+  });
+  const m = new Mesh(g, new StandardMaterial());
+  m.addComponent(new MorphWeights([0.25]));
+  const out = instantiateUsd(
+    await createUsdLoader().load(
+      new Response(exportMeshSceneUsdz(m)),
+      "normals.usdz",
+    ),
+  );
+  expect([...out.meshes[0].morphTargetWeights!]).toEqual([0.25]);
+  expect([...out.meshes[0].bindGeometry.normals1!]).toEqual([...g.normals1!]);
+  out.dispose();
+});
+
+it("pins r187 USDZExporter to writing no tangent blend-shape attribute", async () => {
+  const source = await readFile(
+    new URL(
+      "../../../node_modules/three/examples/jsm/exporters/USDZExporter.js",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+  const code = source
+    .split("\n")
+    .filter((line) => !/^\s*(\/\/|\*|\/\*)/.test(line))
+    .join("\n");
+  // USD attribute declarations are template properties such as
+  // "normal3f[] normals = [...]" and "vector3f[] offsets = [...]"; a tangent
+  // blend-shape stream would declare one the same way.
+  expect(
+    code.match(/[\w.]+\[\]\s*[\w.:<>"']*tangent[\w.:<>"']*\s*=/i),
+    "r187 USDZExporter still writes no tangent attribute",
+  ).toBeNull();
+  expect(
+    code
+      .split("\n")
+      .filter(
+        (line) => /tangent/i.test(line) && /blend|morph|shape/i.test(line),
+      ),
+    "r187 USDZExporter keeps tangents out of blend-shape or morph context",
+  ).toEqual([]);
+  for (const name of ["USDAParser.js", "USDComposer.js", "USDCParser.js"]) {
+    const loader = await readFile(
+      new URL(
+        "../../../node_modules/three/examples/jsm/loaders/usd/" + name,
+        import.meta.url,
+      ),
+      "utf8",
+    );
+    expect(
+      /blendshape/i.test(loader) && /tangent/i.test(loader),
+      name + " keeps blend shapes and tangents disjoint",
+    ).toBe(false);
+  }
+});

@@ -6259,6 +6259,20 @@ depthWrite: false` or they cover the receiver in the color pass; and
 
 ## 2026-12-04
 
+- 2026-12-04 — **#1409e-4 closer (after PR #1510 merge).** r187
+  `PoissonDenoiseShader.js` lines 162–164 discard when
+  `depth == 1. || dot(viewNormal, viewNormal) == 0.` so the destination
+  survives. fourJS now matches that at the root: `createPoissonDenoisePass`
+  sets `output.coverage` to occupied×`step(ε, n·n)`, which both backends
+  compile as `if (n <= 0.0) discard`. Source passthrough at clear depth was
+  the wrong operator. Existing callers that already clear the destination
+  keep the same sky colour; callers that accumulated into an uncleared
+  target now keep that target, as r187 does. SSAO whole-image comparison
+  skips only harness texels whose depth is the clear value (the `(0,0)`
+  corner is asserted to be that region) and requires the
+  `kernelRadius`/`minDistance` pair to move occupied pixels on both engines.
+  Ledger stays **815 of 819**. Do not write closing keywords for #1409.
+
 - 2026-12-04 — **#1409e-4 review fixes (PR #1510).** Composer review: Poisson
   `noise` render-target alias guard; depth validation allows `depthTexture`
   without an attachment (hemisphere-shaped); Poisson clear-depth documented in

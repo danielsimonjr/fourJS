@@ -1,7 +1,8 @@
 /**
- * CPU evaluator for screen-domain graphs emitted by hemisphere SSAO and similar
- * effect passes. Supports the node kinds those graphs use so shader-body
- * mutations fail package tests without a browser.
+ * CPU evaluator for a real screen-domain `ShaderGraph`: it walks
+ * `graph.nodes` in insertion order and returns `values[graph.color]`. It does
+ * not re-derive SSAO or Poisson. A body mutation (dropping the 1-minus,
+ * doubling the kernelRadius multiply) therefore changes this result.
  */
 
 const broadcast = (a, b, op) => {
