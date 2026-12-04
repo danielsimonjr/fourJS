@@ -88,6 +88,7 @@ zero-length unknown chunks, and opaque reserved payloads). Nine tests are left
 - the reader accepts a zero-length `BLOB` key, then the writer refuses to re-save
   the decoded package (`A BLOB key must be a non-empty string`), so the package
   cannot complete the load/save cycle the empty-`MANI` refusal exists to protect.
+
 ### 2026-12-04 — SSR and FXAA compared on the shared scene inputs (#1409e-5)
 
 - New `tests/browser/fixtures/addon-scene-trace-page.mjs` and its oracle,
