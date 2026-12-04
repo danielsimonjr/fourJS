@@ -83,8 +83,7 @@ function evaluateNode(
     }
     case "compose": {
       const parts = node.parts.flatMap((id) => values[id]);
-      if (node.type === "vec4")
-        return [parts[0], parts[1], parts[2], parts[3]];
+      if (node.type === "vec4") return [parts[0], parts[1], parts[2], parts[3]];
       if (node.type === "vec2") return [parts[0], parts[1]];
       return [parts[0], parts[1], parts[2]];
     }

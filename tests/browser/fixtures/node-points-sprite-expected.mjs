@@ -225,8 +225,7 @@ function texelCovered(row, px, py) {
   return rowCenters(row).some(([cx, cy]) => {
     const lx = px - pixelX(cx);
     const ly = py - pixelY(cy);
-    if (!row.rotation)
-      return Math.abs(lx) < half && Math.abs(ly) < half;
+    if (!row.rotation) return Math.abs(lx) < half && Math.abs(ly) < half;
     const c = Math.cos(-OVERRIDE_ROTATION);
     const s = Math.sin(-OVERRIDE_ROTATION);
     const rx = c * lx - s * ly;
