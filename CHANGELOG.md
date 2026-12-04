@@ -31,6 +31,37 @@ specification; until then, entries are grouped by date under **Unreleased**.
   `docs/COMPATIBILITY.md`'s generated Writes cell is `1` while Reads stays `—`:
   no reader exists yet (#1407c). Part of #1407.
 
+### 2026-12-04 — MDD point cache compared with r187 MDDLoader (#1408b)
+
+- `MddAsset.sample` keeps a single float64 lerp of the two bracketing
+  frames. r187's CPU mixer (`PropertyMixer` number tracks in a
+  `Float64Array`, `Mesh.getVertexPosition` in `Vector3`) is that same
+  mix; a `Float32Array` two-term `+=` in a test helper differs by one
+  binary32 ulp (~1.2e-7 relative) and is not the library contract.
+- `packages/assets/tests/mdd-r187.test.mjs` encodes big-endian MDD caches,
+  including a two-frame one-point clip (times `0` and `1`, positions
+  `(0, 0, 0)` then `(2, 0, 0)`) and a three-frame two-point clip with
+  non-uniform times `0`, `0.25` and `1`, parses each with the r187 add-on
+  `MDDLoader` (from `three/addons/loaders/MDDLoader.js`) and with
+  `parseMdd`/`createMddLoader`,
+  and compares the r187 clip duration (`times[times.length - 1]`), the
+  morph-target count, the point count and the stored per-frame morph positions.
+  The comparison then samples r187's clip with its own `AnimationMixer`:
+  `MDDLoader.parse` encodes frame `i` as one morph target and builds a diagonal
+  `.morphTargetInfluences` keyframe track (`values[totalFrames * i + i] = 1`),
+  so linear interpolation between keyframes gives influences `(1 - w, w)` and —
+  because the influence sum is always 1 and `morphTargetsRelative` is false —
+  the rendered position is the influence-weighted mix of the stored absolute
+  morph positions. That agrees with fourJS `sample` at t = 0, t = 0.5 (the real
+  mix `(1, 0, 0)`, asserted different from the t = 0 pose) and t = 1 (the
+  clamp-held last frame `(2, 0, 0)`; the mixer runs `LoopOnce` with
+  `clampWhenFinished` because the default `LoopRepeat` wraps a sample at
+  exactly `clip.duration` back to frame 0).
+- `xyz.test.ts` is untouched — it still covers only the byte-limit behaviour.
+  Ledger delta **0** — the `MDDLoader.js` loader-guide row now records the
+  comparison in `docs/guides/three-loader-modules.md`, and the bound stays
+  **815 of 819**.
+
 ### 2026-12-04 — Multi-channel signed-distance text
 
 - Encode a three-channel (MSDF) glyph distance field into the same atlas
