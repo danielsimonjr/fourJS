@@ -115,6 +115,13 @@ test("a name in a comment is not a delegation edge", () => {
   assert.ok(!strippedOfComments(body).includes("besselOrderDispatch"));
 });
 
+test("strippedOfComments keeps // inside a string from swallowing the next line", () => {
+  const source = 'const marker = "a//b"; import { vec4 } from "three/tsl";';
+  assert.ok(
+    strippedOfComments(source).includes('import { vec4 } from "three/tsl"'),
+  );
+});
+
 test("blankedComments blanks comments but keeps string and template bodies", () => {
   const src =
     'const a = "x/*y"; /* c */ const b = `t//u`; // tail\nconst c = 1;';

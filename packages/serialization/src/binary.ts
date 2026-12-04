@@ -113,6 +113,16 @@ export const FOUR_BINARY_MAXIMUM_BYTES = 33_554_432;
 export const FOUR_BINARY_MAXIMUM_CHUNKS = 4096;
 
 /**
+ * The ceiling on a `BLOB` key's UTF-8 byte length — `u16` max, 65 535.
+ *
+ * The on-wire prefix is an unsigned 16-bit little-endian length, so a longer
+ * key cannot be encoded. This is a field-width bound, not a second §96 package
+ * budget: it is far below {@link FOUR_BINARY_MAXIMUM_BYTES} and below
+ * `@fourjs/core`'s `DEFAULT_MAXIMUM_TEXT_LENGTH`.
+ */
+export const FOUR_BINARY_MAXIMUM_BLOB_KEY_BYTES = 65_535;
+
+/**
  * The section ids this format defines, in the order a writer emits them.
  *
  * Declared as a value rather than described in prose because the order *is* the

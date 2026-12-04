@@ -3,7 +3,11 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-import { DEFAULT_MAXIMUM_TEXT_LENGTH } from "@fourjs/core";
+import {
+  DEFAULT_MAXIMUM_TEXT_LENGTH,
+  FourError,
+  type FourErrorCode,
+} from "@fourjs/core";
 
 import {
   FOUR_BINARY_CHUNK_HEADER_BYTES,
@@ -11,6 +15,7 @@ import {
   FOUR_BINARY_HEADER_BYTES,
   FOUR_BINARY_MAGIC,
   FOUR_BINARY_MAGIC_BYTES,
+  FOUR_BINARY_MAXIMUM_BLOB_KEY_BYTES,
   FOUR_BINARY_MAXIMUM_BYTES,
   FOUR_BINARY_MAXIMUM_CHUNKS,
   FOUR_BINARY_RESERVED_SECTION_IDS,
@@ -315,6 +320,7 @@ describe("the guide names the constants it is pinned to", () => {
       "FOUR_BINARY_CHUNK_HEADER_BYTES",
       "FOUR_BINARY_MAXIMUM_BYTES",
       "FOUR_BINARY_MAXIMUM_CHUNKS",
+      "FOUR_BINARY_MAXIMUM_BLOB_KEY_BYTES",
       "FOUR_BINARY_SECTION_ORDER",
       "FOUR_BINARY_SECTION_IDS",
       "isFourBinarySectionId",
@@ -399,6 +405,7 @@ describe("the guide's contract prose is pinned against drift", () => {
       "FOUR_BINARY_CHUNK_HEADER_BYTES",
       "FOUR_BINARY_MAXIMUM_BYTES",
       "FOUR_BINARY_MAXIMUM_CHUNKS",
+      "FOUR_BINARY_MAXIMUM_BLOB_KEY_BYTES",
       "FOUR_BINARY_SECTION_ORDER",
       "FourBinarySectionId",
       "FOUR_BINARY_RESERVED_SECTION_IDS",
@@ -474,11 +481,52 @@ describe("the guide must not leave #1407c guessing", () => {
   });
 
   it("answers what a reader does with known sections out of canonical order", () => {
-    // The canonical order is stated as the writer's; whether a reader refuses
-    // an out-of-order package or accepts and preserves the arrival order is
-    // not said, and the two choices produce different round trips.
     expect(prose).toMatch(
-      /out of (?:canonical )?order[^.]*?(?:refus|preserv|accept)/i,
+      /out of canonical order[\s\S]{0,80}INVALID_SCENE_GRAPH/,
     );
+  });
+
+  it("lets unknown and reserved ids appear anywhere relative to known written ids", () => {
+    expect(prose).toContain("may appear before, between, or after");
+    expect(prose).toContain("`SCEN` / `MANI` / `BLOB`");
+    expect(prose).toContain("do not enter the canonical-order check");
+    expect(prose).toContain("keeps unknown and reserved chunks");
+  });
+
+  it("refuses a BLOB whose key MANI does not declare", () => {
+    expect(prose).toMatch(
+      /`BLOB` key that `MANI` does not declare is refused with `INVALID_SCENE_GRAPH`/,
+    );
+  });
+
+  it("pins the BLOB key u16 ceiling below the §96 package bound", () => {
+    expect(FOUR_BINARY_MAXIMUM_BLOB_KEY_BYTES).toBe(65_535);
+    expect(FOUR_BINARY_MAXIMUM_BLOB_KEY_BYTES).toBe((1 << 16) - 1);
+    expect(FOUR_BINARY_MAXIMUM_BLOB_KEY_BYTES).toBeLessThan(
+      FOUR_BINARY_MAXIMUM_BYTES,
+    );
+    expect(FOUR_BINARY_MAXIMUM_BLOB_KEY_BYTES).toBeLessThan(
+      DEFAULT_MAXIMUM_TEXT_LENGTH,
+    );
+    expect(guide).toContain("FOUR_BINARY_MAXIMUM_BLOB_KEY_BYTES");
+    expect(guide).toContain("65 535");
+  });
+
+  it("names UNTRUSTED_INPUT_REJECTED for the rule-1 oversize package as well", () => {
+    expect(prose).toMatch(
+      /longer than `FOUR_BINARY_MAXIMUM_BYTES` is refused with `UNTRUSTED_INPUT_REJECTED`/,
+    );
+  });
+
+  it("uses FourError codes that exist on @fourjs/core's FourErrorCode union", () => {
+    const named = [
+      "INVALID_SCENE_GRAPH",
+      "SERIALIZATION_VERSION_MISMATCH",
+      "UNTRUSTED_INPUT_REJECTED",
+    ] as const satisfies readonly FourErrorCode[];
+    for (const code of named) {
+      expect(new FourError(code, "pin").code).toBe(code);
+      expect(guide).toContain(code);
+    }
   });
 });
