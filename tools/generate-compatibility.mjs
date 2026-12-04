@@ -80,9 +80,10 @@ const RENDERER_END = "<!-- END GENERATED: renderer-backends -->";
  * rather than a constructed object. Every cell is read from the shipped
  * declarations — `SCENE_FORMAT_VERSION` and `FOUR_BINARY_STATUS` from
  * `@fourjs/serialization`, the replay version range from
- * `@fourjs/diagnostics` — so the `.four` row cannot say "implemented" before a
- * writer exists: `FOUR_BINARY_STATUS` carries empty `writes`/`reads` lists, and
- * the row renders those as `—`. The block is rendered by
+ * `@fourjs/diagnostics` — so the `.four` row cannot claim a version in a cell
+ * no code backs: `FOUR_BINARY_STATUS` lists the versions `encodeFourBinaryPackage`
+ * writes and `decodeFourBinaryPackage` reads, and an empty list renders as
+ * `—`. The block is rendered by
  * `tools/docs/compatibility-formats.mjs`, which is pure and therefore testable.
  */
 const FORMATS_BEGIN = FORMATS_MARKER_BEGIN;
