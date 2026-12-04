@@ -15,8 +15,8 @@ specification; until then, entries are grouped by date under **Unreleased**.
   `TextureSource.colorSpaceJson`.
 - WebGL and WebGPU honour `premultiplyAlpha` on upload and `mipmapsAutoUpdate`
   when generating mip chains. `normalized` remains JSON metadata; GPU layout
-  stays `Texture.format`. The first-3d-scene gzip budget is 60.65 kB for the
-  added upload helpers.
+  stays `Texture.format`. The first-3d-scene gzip budget is 60.63 kB for the
+  added upload helpers (measured 60.627 kB gzipped).
 
 ### 2026-12-03 — Remaining shader add-on per-uniform comparisons (#1409d-b)
 
