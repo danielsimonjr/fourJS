@@ -445,9 +445,7 @@ describe("the OpenType font-to-distance-field generator", () => {
         view.setUint16(view.getUint32(record + 8) + 18, 0);
       }
     }
-    expectCode(() =>
-      createOpenTypeMsdfAtlas(patched, { characters: "C" }),
-    );
+    expectCode(() => createOpenTypeMsdfAtlas(patched, { characters: "C" }));
     expectCode(() => parseOpenTypeTypeface(patched));
   });
 
