@@ -1,0 +1,148 @@
+/**
+ * Operation counting for {@link Path.fillRings} — internal test instrumentation
+ * for the fill pipeline's complexity, never part of the public API.
+ *
+ * ## Why this exists
+ *
+ * The scaling guards in `tests/path-bowtie.test.ts` used to be wall-clock
+ * budgets (`fillRings` on a 2000-gon "within 100 ms"). A shared CI runner is not
+ * a repeatable instrument: the same code measured 110 ms on one run and 165 ms
+ * on another while nothing about the algorithm had changed (#1513, #1515,
+ * #1516). What those budgets were really guarding is a **complexity** property
+ * of the fill pass, not a duration:
+ *
+ * - a convex ring must **skip** the pairwise self-scan in `contoursCross`, which
+ *   is the Θ(n²) work the convex fast path exists for; and
+ * - the work that does happen must not grow faster than the input.
+ *
+ * These counters measure exactly those two things, so the tests can assert on
+ * integers that are identical on every host instead of on a clock.
+ *
+ * ## What is counted, and where
+ *
+ * | counter      | incremented at                                                        | growth |
+ * | ------------ | --------------------------------------------------------------------- | ------ |
+ * | `points`     | every flattened command and every ring point measured                  | Θ(n)   |
+ * | `corners`    | every corner `isRingConvex` examines                                   | Θ(n)   |
+ * | `pairChecks` | every candidate pair visited by `contoursCross` or `scanlineTiles`     | 0 on the convex fast path, Θ(n²) once the scan runs |
+ * | `predicates` | every orientation/intersection predicate evaluated                     | Θ(n) when the fast path holds |
+ * | `bandEdges`  | every active edge visited while a y-band's winding is recomputed        | 0 unless the arrangement runs |
+ *
+ * `points` + `corners` + `predicates` is the work a convex ring is allowed to
+ * do, and it must stay linear. `pairChecks` is the quadratic self-scan; a
+ * convex ring with no overlapping neighbour reports **zero** of it. The two
+ * are deliberately separate signals because they fail differently: losing the
+ * fast path moves `pairChecks` off zero, while a regression *inside* the work
+ * that always runs moves `predicates`.
+ *
+ * ## Cost when nothing is measuring
+ *
+ * Every tick is one comparison against a module-level probe that is `undefined`
+ * in production and in any test that does not call
+ * {@link measureFillRingsWork}. No allocation, no writes, one perfectly
+ * predicted branch per counted site. The counters are deliberately **not**
+ * exported from the package barrel (`index.ts`): nothing outside this package
+ * may depend on them.
+ *
+ * The probe is module-level mutable state for the same reason
+ * `@fourjs/math`'s allocation counter is: it is diagnostic, no simulation code
+ * reads it, and it is not part of any determinism checksum (§33).
+ */
+
+/** How much work one {@link measureFillRingsWork} call observed. */
+export interface FillRingsWork {
+  /** Flattened commands plus ring points measured. Linear in the input size. */
+  points: number;
+  /**
+   * Vertex pairs compared by the repeated-vertex pre-pass
+   * (`splitInputRingAtRepeatedVertices`). Θ(n²) for **every** input, convex or
+   * not: it decides where a contour revisits a vertex and so runs before the
+   * convexity question is asked. Counted so a test can show that the fast path
+   * changes the *crossing* scan and not this.
+   */
+  vertexPairs: number;
+  /** Corners examined by the convexity test. Linear in the ring size. */
+  corners: number;
+  /**
+   * Candidate edge pairs visited by the crossing scan (`contoursCross`) or the
+   * arrangement's crossing sweep (`scanlineTiles`). This is the Θ(n²) work the
+   * convex fast path exists to skip.
+   */
+  pairChecks: number;
+  /**
+   * Orientation and intersection predicates evaluated: `strictlyInside`,
+   * `properCrossing`, `collinearSegmentsOverlap` and one `windingNumber` step
+   * per edge. Linear while the convex fast path holds.
+   */
+  predicates: number;
+  /** Active edges visited while one y-band's winding was recomputed. */
+  bandEdges: number;
+}
+
+/** The counters ticks write into, or `undefined` when nobody is measuring. */
+let active: FillRingsWork | undefined;
+
+/** One command was flattened, or one ring point was measured. */
+export function countFillPoint(): void {
+  if (active !== undefined) active.points += 1;
+}
+
+/** One vertex pair was compared by the repeated-vertex pre-pass. */
+export function countFillVertexPair(): void {
+  if (active !== undefined) active.vertexPairs += 1;
+}
+
+/** One corner was examined by the convexity test. */
+export function countFillCorner(): void {
+  if (active !== undefined) active.corners += 1;
+}
+
+/** One candidate edge pair was visited by a crossing scan or sweep. */
+export function countFillPairCheck(): void {
+  if (active !== undefined) active.pairChecks += 1;
+}
+
+/** One geometric predicate was evaluated. */
+export function countFillPredicate(): void {
+  if (active !== undefined) active.predicates += 1;
+}
+
+/** One active edge was visited while a y-band's winding was recomputed. */
+export function countFillBandEdge(): void {
+  if (active !== undefined) active.bandEdges += 1;
+}
+
+/**
+ * Runs `run` with the fill probes armed and reports what it counted.
+ *
+ * The probe is process-wide and not reentrant: a nested call would attribute
+ * one fill's work to another, so it throws rather than reporting a number that
+ * is quietly wrong. The probe is disarmed even when `run` throws, so a failing
+ * assertion cannot leave the counters armed for the next test.
+ *
+ * Test instrumentation only — see the module header.
+ */
+export function measureFillRingsWork<T>(run: () => T): {
+  readonly result: T;
+  readonly work: FillRingsWork;
+} {
+  if (active !== undefined) {
+    throw new Error(
+      "measureFillRingsWork: a fill-work probe is already armed; measure one fill at a time.",
+    );
+  }
+  const work: FillRingsWork = {
+    points: 0,
+    vertexPairs: 0,
+    corners: 0,
+    pairChecks: 0,
+    predicates: 0,
+    bandEdges: 0,
+  };
+  active = work;
+  try {
+    return { result: run(), work };
+  } finally {
+    active = undefined;
+  }
+}

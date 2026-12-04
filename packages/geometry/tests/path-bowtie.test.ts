@@ -65,6 +65,7 @@ import {
   triangulatePolygon,
   type Point2D,
 } from "../src/index.js";
+import { measureFillRingsWork } from "../src/fill-work.js";
 
 /** Signed area of `ring` from its triangulation: every triangle, summed. */
 function triangleSignedArea(a: Point2D, b: Point2D, c: Point2D): number {
@@ -1133,64 +1134,169 @@ describe("challenger — property: seeded self-intersecting polygons vs the scan
   });
 });
 
-describe("challenger — scaling and the convex fast path (#1413b target 5)", () => {
-  it("fills a 200-vertex self-crossing star within a linear-ish time bound", () => {
-    // Vertices of a regular 200-gon visited in step-97 order: every edge
-    // crosses many others, so the arrangement runs at full size.
-    const raw: [number, number][] = [];
-    for (let i = 0; i < 200; i += 1) {
-      const angle = (2 * Math.PI * i) / 200;
-      raw.push([10 * Math.cos(angle), 10 * Math.sin(angle)]);
-    }
-    const ring: [number, number][] = [];
-    for (let i = 0; i < 200; i += 1) {
-      ring.push(raw[(i * 97) % 200]);
-    }
+/**
+ * A regular `n`-gon of circumradius 10, each vertex's radius chosen by
+ * `radius` — `() => 10` is a convex ring, `i % 2 === 0 ? 10 : 5` a concave
+ * sawtooth of the same vertex count.
+ */
+function regularRing(
+  n: number,
+  radius: (i: number) => number = () => 10,
+): [number, number][] {
+  const points: [number, number][] = [];
+  for (let i = 0; i < n; i += 1) {
+    const angle = (2 * Math.PI * i) / n;
+    points.push([radius(i) * Math.cos(angle), radius(i) * Math.sin(angle)]);
+  }
+  return points;
+}
+
+describe("challenger — complexity of the fill pipeline (#1413b target 5, #1516)", () => {
+  // These guards used to be wall-clock budgets ("convex 2000-gon within
+  // 100 ms"). A shared CI runner is not a repeatable instrument — the same code
+  // measured 110 ms on one run and 165 ms on another (#1513, #1515, #1516) —
+  // so they now assert on the operation counts the budgets were really about,
+  // read from the internal `measureFillRingsWork` probe. Counts are integers,
+  // identical on every host, with no timing in the assertion.
+
+  it("fills a 200-vertex self-crossing star through the arrangement pass", () => {
+    // A regular 200-gon visited in step-97 order: every edge crosses many
+    // others, so the arrangement runs at full size rather than the nesting pass.
+    const raw = regularRing(200);
+    const ring = raw.map((_, i): [number, number] => raw[(i * 97) % 200]);
     const path = contours("nonzero", ring);
-    const start = performance.now();
-    const area = filledArea(path);
-    const elapsed = performance.now() - start;
-    // The oracle is the same scanline integration; the star's fill must be
-    // right as well as fast — a dropped piece would show here.
-    expect(area).toBeCloseTo(scanlineFillArea([ring], "nonzero"), 6);
-    // O(crossings) convex tiles; CI coverage instruments each triangulatePolygon.
-    expect(elapsed, "200-vertex star fillRings + triangulation").toBeLessThan(
-      1_000,
+    const { result: regions, work } = measureFillRingsWork(() =>
+      path.fillRings(),
     );
+    const area = filledArea(path);
+    // The oracle is the same scanline integration; the star's fill must be
+    // right as well as bounded — a dropped piece would show here.
+    expect(area).toBeCloseTo(scanlineFillArea([ring], "nonzero"), 6);
+    expect(regions).toHaveLength(1);
+    // The arrangement pass is the crossing one: it compares edge pairs and
+    // recomputes a band's winding. A star that took the nesting fast path would
+    // report zero of both and be wrong about the fill.
+    expect(work.pairChecks).toBeGreaterThan(0);
+    expect(work.bandEdges).toBeGreaterThan(0);
+    // One ring of 200 vertices: flattening and the convexity test are linear,
+    // so the input-size counters stay inside a linear constant of `n`. A
+    // quadratic pass at this size would be 4·10⁴, far past the bound.
+    expect(work.points).toBeLessThanOrEqual(8 * 200);
+    expect(work.corners).toBeLessThanOrEqual(8 * 200);
+    expect(work.predicates).toBeLessThanOrEqual(8 * 200);
   });
 
-  it("keeps the convex fast path for a simple convex ring", () => {
-    // A 2000-gon convex ring must skip the O(n²) self-scan (turning number 1),
-    // while a same-size concave sawtooth must pay it. If the convexity test
-    // ever mis-rejects a convex ring, the two times converge.
-    const ring = (radius: (i: number) => number): [number, number][] => {
-      const points: [number, number][] = [];
-      for (let i = 0; i < 2000; i += 1) {
-        const angle = (2 * Math.PI * i) / 2000;
-        points.push([radius(i) * Math.cos(angle), radius(i) * Math.sin(angle)]);
-      }
-      return points;
+  it("keeps the convex fast path — no quadratic crossing scan", () => {
+    // The convex fast path exists to skip `contoursCross`'s pairwise self-scan.
+    // That scan is Θ(n²) over one ring's own edges, so at n and 4n it would grow
+    // by ~16×; nothing about it is linear.
+    const small = measureFillRingsWork(() =>
+      contours("nonzero", regularRing(500)).fillRings(),
+    );
+    const large = measureFillRingsWork(() =>
+      contours("nonzero", regularRing(2000)).fillRings(),
+    );
+    expect(small.result).toHaveLength(1);
+    expect(large.result).toHaveLength(1);
+
+    // Exactly zero: a convex ring with no overlapping neighbour never enters
+    // the crossing scan at all. Any regression that drops the fast path — or
+    // that makes `isRingConvex` mis-reject a regular polygon — turns this
+    // non-zero. (Proved by mutation: see the PR body.)
+    expect(small.work.pairChecks).toBe(0);
+    expect(large.work.pairChecks).toBe(0);
+    // ...and the arrangement's y-band sweep must not run either, which is what
+    // separates "skipped the scan" from "entered the arrangement cheaply".
+    expect(small.work.bandEdges).toBe(0);
+    expect(large.work.bandEdges).toBe(0);
+
+    // The convexity test and the winding probes are linear per ring: 4× the
+    // vertices, at most 8× the count. A quadratic step here would give 16×.
+    const linearSmall = small.work.corners + small.work.predicates;
+    const linearLarge = large.work.corners + large.work.predicates;
+    expect(linearLarge).toBeGreaterThan(linearSmall);
+    expect(linearLarge / linearSmall).toBeLessThan(8);
+    // Flattening is linear too, and is counted separately from the ring probes.
+    expect(large.work.points).toBeLessThanOrEqual(8 * 2000);
+    // The same linear bound stated as growth, which is what the old budget
+    // stood in for: 4× the vertices must not cost more than 8× the work.
+    const flattenSmall = small.work.points;
+    expect(large.work.points / flattenSmall).toBeLessThan(8);
+  });
+
+  it("pays the quadratic crossing scan for a same-size concave ring", () => {
+    // The complement of the test above, so the convex check cannot be vacuous:
+    // the sawtooth is *not* convex, so `contoursCross` runs and compares the
+    // ring's own edge pairs. If the convexity test started accepting every ring
+    // — the failure the old wall-clock ratio caught — this count would collapse
+    // to zero alongside the convex one and this test would fail.
+    const { work } = measureFillRingsWork(() =>
+      contours(
+        "nonzero",
+        regularRing(2000, (i) => (i % 2 === 0 ? 10 : 5)),
+      ).fillRings(),
+    );
+    // One ring's own edges, compared pairwise: n·(n−1)/2 ≈ 2·10⁶ at n = 2000.
+    expect(work.pairChecks).toBeGreaterThan(1_000_000);
+    // And its corner loop returns early on the first turn reversal, so the
+    // convexity test itself is *not* what makes this input expensive.
+    expect(work.corners).toBeLessThan(10);
+  });
+
+  it("scans a concave ring quadratically and a convex one not at all", () => {
+    // The n → 4n growth the wall-clock budget used to stand in for, in the
+    // deterministic form: the concave crossing scan is Θ(n²) — 16× from n to 4n
+    // — while the convex fast path stays off it entirely. A ratio bound of 8
+    // passes linear-or-n·log n (≈4–4.4× here) and fails a quadratic outright.
+    const concaveRatio = (): number => {
+      const small = measureFillRingsWork(() =>
+        contours(
+          "nonzero",
+          regularRing(250, (i) => (i % 2 === 0 ? 10 : 5)),
+        ).fillRings(),
+      ).work.pairChecks;
+      const large = measureFillRingsWork(() =>
+        contours(
+          "nonzero",
+          regularRing(1000, (i) => (i % 2 === 0 ? 10 : 5)),
+        ).fillRings(),
+      ).work.pairChecks;
+      return large / small;
     };
-    const convex = contours(
-      "nonzero",
-      ring(() => 10),
+    // 4n multiplies the pair count by about 16: (4n)(4n−1) / (n)(n−1).
+    expect(concaveRatio()).toBeGreaterThan(8);
+
+    const convexPairs = (n: number): number =>
+      measureFillRingsWork(() =>
+        contours("nonzero", regularRing(n)).fillRings(),
+      ).work.pairChecks;
+    expect(convexPairs(250)).toBe(0);
+    expect(convexPairs(1000)).toBe(0);
+  });
+
+  it("arms one probe at a time and disarms it after a throw", () => {
+    // The probe is process-wide, so a nested measurement would attribute one
+    // fill's work to another. It refuses instead, and it disarms even when the
+    // measured call throws — otherwise a failing assertion would leave every
+    // later test counting against a discarded record.
+    expect(() =>
+      measureFillRingsWork(() =>
+        measureFillRingsWork(() => contours("nonzero", regularRing(8))),
+      ),
+    ).toThrow(/already armed/u);
+
+    expect(() =>
+      measureFillRingsWork(() => {
+        throw new Error("measured fill failed");
+      }),
+    ).toThrow(/measured fill failed/u);
+
+    // A fresh measurement still works, and counts only its own fill.
+    const { result, work } = measureFillRingsWork(() =>
+      contours("nonzero", regularRing(8)).fillRings(),
     );
-    const concave = contours(
-      "nonzero",
-      ring((i) => (i % 2 === 0 ? 10 : 5)),
-    );
-    const convexStart = performance.now();
-    const convexRegions = convex.fillRings();
-    const convexMs = performance.now() - convexStart;
-    const concaveStart = performance.now();
-    const concaveRegions = concave.fillRings();
-    const concaveMs = performance.now() - concaveStart;
-    expect(convexRegions).toHaveLength(1);
-    expect(concaveRegions).toHaveLength(1);
-    expect(convexMs, "convex 2000-gon fillRings").toBeLessThan(100);
-    expect(
-      concaveMs,
-      `concave ${String(concaveMs)}ms vs convex ${String(convexMs)}ms`,
-    ).toBeGreaterThan(convexMs * 3);
+    expect(result).toHaveLength(1);
+    expect(work.corners).toBe(8);
+    expect(work.pairChecks).toBe(0);
   });
 });

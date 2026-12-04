@@ -175,6 +175,14 @@
 import { doubleSignedArea } from "./contour-area.js";
 import type { Matrix3 } from "@fourjs/math";
 
+import {
+  countFillBandEdge,
+  countFillCorner,
+  countFillPairCheck,
+  countFillPoint,
+  countFillPredicate,
+  countFillVertexPair,
+} from "./fill-work.js";
 import { booleanPolygons, type BooleanOp } from "./path-boolean.js";
 import { requirePositive } from "./primitive-support.js";
 import {
@@ -2396,6 +2404,7 @@ function windingNumber(
 ): number {
   let winding = 0;
   for (let i = 0; i < ring.length; i += 1) {
+    countFillPredicate();
     const a = ring[i];
     const b = ring[(i + 1) % ring.length];
     // Positive when the probe lies to the left of the directed edge `a → b`.
@@ -2869,6 +2878,7 @@ function prepareFillRings(
       maxX = -Infinity,
       maxY = -Infinity;
     for (const point of points) {
+      countFillPoint();
       minX = Math.min(minX, point.x);
       minY = Math.min(minY, point.y);
       maxX = Math.max(maxX, point.x);
@@ -2937,6 +2947,7 @@ function splitInputRingAtRepeatedVertices(
   let splitAt = -1;
   outer: for (let i = 0; i < ring.length; i += 1) {
     for (let j = i + 1; j < ring.length; j += 1) {
+      countFillVertexPair();
       if (ring[i].x === ring[j].x && ring[i].y === ring[j].y) {
         splitAt = j;
         break outer;
@@ -3201,6 +3212,7 @@ function contoursCross(
       for (const other of neighbours[ring]) {
         if (other === ring && convex[ring]) continue;
         for (const candidate of rings[other]) {
+          countFillPairCheck();
           if (candidate.x < own.minX || candidate.x > own.maxX) continue;
           if (candidate.y < own.minY || candidate.y > own.maxY) continue;
           if (
@@ -3235,6 +3247,7 @@ function contoursCross(
         ) {
           const c = second[other];
           const d = second[(other + 1) % second.length];
+          countFillPairCheck();
           if (
             Math.max(c.x, d.x) < own.minX ||
             Math.min(c.x, d.x) > own.maxX ||
@@ -3311,6 +3324,7 @@ function isRingConvex(ring: readonly Point2D[]): boolean {
   let sign = 0;
   const directions: Point2D[] = [];
   for (let i = 0; i < count; i += 1) {
+    countFillCorner();
     const a = ring[i];
     const b = ring[(i + 1) % count];
     const c = ring[(i + 2) % count];
@@ -3344,6 +3358,7 @@ function strictlyInside(
   a: Point2D,
   b: Point2D,
 ): number | undefined {
+  countFillPredicate();
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   const lengthSquared = dx * dx + dy * dy;
@@ -3399,6 +3414,7 @@ function collinearOverlapInterval(
   if (lengthSquared === 0) {
     return undefined;
   }
+  countFillPredicate();
   if ((c.x - a.x) * rY - (c.y - a.y) * rX !== 0) {
     return undefined;
   }
@@ -3427,6 +3443,7 @@ function properCrossing(
   const sX = d.x - c.x;
   const sY = d.y - c.y;
   const den = rX * sY - rY * sX;
+  countFillPredicate();
   const denTol = Math.max(snap * 1e-9, 1e-20);
   if (Math.abs(den) <= denTol) {
     return undefined;
@@ -3564,6 +3581,7 @@ function scanlineTiles(
     const min1 = Math.min(e1.ay, e1.by);
     const max1 = Math.max(e1.ay, e1.by);
     for (let j = i + 1; j < edges.length; j += 1) {
+      countFillPairCheck();
       const e2 = edges[j];
       if (max1 < Math.min(e2.ay, e2.by) || min1 > Math.max(e2.ay, e2.by)) {
         continue;
@@ -3741,6 +3759,7 @@ function scanlineTiles(
       let from = -1;
       const next: { left: number; right: number }[] = [];
       for (const hit of active) {
+        countFillBandEdge();
         leftWinding[hit] = winding;
         winding += edges[hit].dir;
         const now = paints(winding, fillRule);
@@ -4430,6 +4449,7 @@ function flattenSubpaths(
   };
 
   for (const command of commands) {
+    countFillPoint();
     switch (command.kind) {
       case "move":
         finish(false);
