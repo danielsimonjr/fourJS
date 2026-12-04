@@ -566,6 +566,32 @@ export interface TextureSource {
    * the texture is complete either way.
    */
   readonly anisotropy?: number;
+
+  /**
+   * r187 `Texture.premultiplyAlpha` — whether uploaded RGBA is premultiplied by
+   * alpha before sampling. Defaults to `false` for JSON round-trip and for
+   * upload when omitted.
+   */
+  readonly premultiplyAlpha?: boolean;
+
+  /**
+   * r187 `Texture.mipmapsAutoUpdate` — whether the engine may rebuild mip
+   * levels when the base image changes. Defaults to `true` when omitted.
+   */
+  readonly mipmapsAutoUpdate?: boolean;
+
+  /**
+   * r187 `Texture.normalized` — whether integer texels are normalised to
+   * `[0, 1]` on upload. Defaults to `false` when omitted.
+   */
+  readonly normalized?: boolean;
+
+  /**
+   * Forces the r187 `colorSpace` string written by Three texture JSON export
+   * (`""`, `"srgb"`, or `"srgb-linear"`) without changing {@link Texture.colorSpace}
+   * used for rendering. Set when reloading r187 `NoColorSpace` textures.
+   */
+  readonly colorSpaceJson?: string;
 }
 
 /**
@@ -1158,6 +1184,21 @@ export class Texture implements Disposable, SpriteTexture {
    */
   get anisotropy(): number {
     return this.#source.anisotropy ?? 1;
+  }
+
+  /** r187 `premultiplyAlpha`; defaults to `false`. */
+  get premultiplyAlpha(): boolean {
+    return this.#source.premultiplyAlpha ?? false;
+  }
+
+  /** r187 `mipmapsAutoUpdate`; defaults to `true`. */
+  get mipmapsAutoUpdate(): boolean {
+    return this.#source.mipmapsAutoUpdate ?? true;
+  }
+
+  /** r187 `normalized`; defaults to `false`. */
+  get normalized(): boolean {
+    return this.#source.normalized ?? false;
   }
 
   /**

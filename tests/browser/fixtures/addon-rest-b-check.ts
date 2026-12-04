@@ -135,8 +135,9 @@ function rowTolerance(
 
 /**
  * The r187 remaining-add-on comparison (#1409d-b): seven screen-space modules,
- * every non-texture uniform at two values, on whichever Playwright project
- * loads the page.
+ * eleven non-texture uniforms, 23 rows (most uniforms at two values;
+ * `TriangleBlurShader.delta` has three, including the identity `delta = 0`),
+ * on whichever Playwright project loads the page.
  *
  * Four things are asserted for every row and every sampled channel:
  *
@@ -192,7 +193,9 @@ export function registerAddonRestBTest(): void {
     }
 
     // The fixture's row set is exactly the oracle's schedule: a row cannot be
-    // dropped from, or invented in, one side only.
+    // dropped from, or invented in, one side only. Twenty-three rows: ten
+    // uniforms at two values plus `TriangleBlurShader.delta` at three.
+    expect(REST_B_ROWS.length, "23 scheduled rows").toBe(23);
     expect(rows.map((row) => row.id)).toEqual(REST_B_ROWS.map((row) => row.id));
 
     // Eleven non-texture uniforms across the seven modules. A module

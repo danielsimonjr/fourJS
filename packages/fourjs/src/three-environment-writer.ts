@@ -1,4 +1,3 @@
-import { filters, wraps } from "./three-texture-sampling.js";
 import type { Matrix4 } from "@fourjs/math";
 import {
   float16Words,
@@ -13,6 +12,10 @@ import {
 import type { Scene } from "@fourjs/scene";
 import { writeThreeColor } from "./three-color.js";
 import { packThreeCubeFaces } from "./three-cube-faces.js";
+import {
+  writeThreeTextureRecord,
+  type ThreeTextureUv,
+} from "./three-texture.js";
 
 type Fields = Record<string, unknown>;
 
@@ -22,8 +25,8 @@ const formats = new Map([
   ["rgba8unorm", 1023],
   ["rgba16float", 1023],
 ]);
-/** Converts a screen background's affine UV transform to ObjectLoader's offset, repeat and rotation. */
-function textureTransform(matrix: Matrix4) {
+/** Recovers a screen background's authored offset, repeat and rotation from its affine UV matrix. */
+function textureTransform(matrix: Matrix4): ThreeTextureUv {
   const m = matrix.elements;
   const sx = Math.hypot(m[0], m[4]);
   const rotation = sx ? Math.atan2(m[4], m[0]) : Math.atan2(-m[1], m[5]);
@@ -126,25 +129,16 @@ export function createThreeEnvironmentWriter(
       imageIds.set(source, image);
     }
     if (!transform) cubeIds.set(source, uuid);
-    textures.set(uuid, {
-      uuid,
-      image,
-      mapping: source.dimension === "cube" ? 301 : 300,
-      format: formats.get(source.format),
-      type: source.format === "rgba16float" ? 1016 : 1009,
-      colorSpace: source.colorSpace === "srgb" ? "srgb" : "srgb-linear",
-      wrap: [
-        1000 + wraps.indexOf(source.wrapS),
-        1000 + wraps.indexOf(source.wrapT),
-      ],
-      minFilter: 1003 + filters.indexOf(source.minFilter),
-      magFilter: source.filter === "linear" ? 1006 : 1003,
-      anisotropy: source.anisotropy,
-      generateMipmaps: source.mipmaps,
-      flipY: false,
-      unpackAlignment: 1,
-      ...(transform && textureTransform(transform)),
+    const {
+      uuid: _identity,
+      name,
+      ...fields
+    } = writeThreeTextureRecord(source, {
+      uv: transform ? textureTransform(transform) : undefined,
     });
+    // `Object3D.toJSON`'s extractFromCache deletes every cached texture's
+    // `metadata` key, and its key order puts `image` right after `name`.
+    textures.set(uuid, { uuid, name, image, ...fields });
     return uuid;
   }
   return (scene: Scene, out: Fields) => {

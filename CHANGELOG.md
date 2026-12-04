@@ -9,7 +9,6 @@ specification; until then, entries are grouped by date under **Unreleased**.
 ## [Unreleased]
 
 ### 2026-12-03 — Remaining shader add-on per-uniform comparisons (#1409d-b)
-
 - `tests/browser/fixtures/addon-rest-b-page.mjs` and its renderer-free CPU
   oracle `addon-rest-b-expected.mjs` compare the last seven screen-space and
   output r187 shader add-on modules per uniform on WebGL2 and WebGPU:
@@ -41,6 +40,35 @@ specification; until then, entries are grouped by date under **Unreleased**.
   merged dedicated fixture and the reason is recorded in
   `docs/R187-SHADER-ADDONS.md`. The TSL score stays **814 of 819** (ledger
   delta 0).
+
+### 2026-12-04 — Three texture JSON writer, sampler and format fields (#1402a)
+
+- `writeThreeTexture` (`packages/fourjs/src/three-texture.ts`, exported from
+  `fourJS`) writes the r187 `Texture.toJSON` record for a native texture:
+  `metadata` (4.7, `Texture`, `Texture.toJSON`), `mapping`, `channel`,
+  `repeat`/`offset`/`center`/`rotation`, `wrap` as the two-element
+  `[wrapS, wrapT]` array, `format`, the explicit `internalFormat: null`, `type`,
+  `normalized`, `colorSpace`, `minFilter`, `magFilter`, `anisotropy`, `flipY`,
+  `generateMipmaps`, `mipmapsAutoUpdate`, `premultiplyAlpha` and
+  `unpackAlignment`. Untagged native textures export `colorSpace: "srgb-linear"`
+  (not r187's default `""`); r187 `NoColorSpace` reloads set
+  `TextureSource.colorSpaceJson`. The writer takes the binding's authored UV parameters, so a
+  signed or zero repeat survives the round trip. A document call (`meta` an
+  object) caches the record by texture UUID and returns that same object on a
+  second call; a root call (`meta` omitted or a string) writes the header.
+  Compressed storage is refused, because r187 has no format/type pair for it.
+- `packages/fourjs/tests/three-texture-json-sampler.test.mjs` compares every
+  field against a real r187 texture, key by key and as serialized JSON. The image
+  source UUID and `userData` stay with #1402b.
+- `createThreeEnvironmentWriter` now builds its generated backdrop and
+  environment texture records with the same helper, so those records gained
+  `internalFormat: null`, `mipmapsAutoUpdate`, `channel`, `center` and
+  `normalized` and use the writer's colour-space spelling.
+- Documented divergences in `docs/R187-TEXTURES.md`: fourJS is CPU-backed, so it
+  emits the `DataTexture` `flipY`/`unpackAlignment` shape rather than r187's
+  host-image `Texture` defaults, and a cube keeps `unpackAlignment: 4` as
+  r187's `CubeTexture` does.
+>>>>>>> origin/main
 
 ### 2026-12-03 — Shadow bias and normalBias as raw addends (#1454)
 

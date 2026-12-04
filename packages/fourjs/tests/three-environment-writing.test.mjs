@@ -147,6 +147,46 @@ it.each([
   },
 );
 
+it("keeps the colour space an untagged background texture resolves to, as the scene writer wrote before the shared texture helper", () => {
+  // An untagged fourJS texture resolves R-15's "linear" colour space, which
+  // r187 spells "srgb-linear"; only a texture that opts out of colour
+  // management entirely serialises r187's NoColorSpace "". Writing "" would
+  // re-label working-space texels as unmanaged colour for every Three
+  // consumer of the document, and it is a change to an existing generated
+  // record rather than one of the fields the shared helper adds.
+  const cubeReference = new T.CubeTexture([]);
+  cubeReference.colorSpace = T.LinearSRGBColorSpace;
+  const flatReference = new T.DataTexture(new Uint8Array(4), 1, 1);
+  flatReference.colorSpace = T.LinearSRGBColorSpace;
+  const cubeScene = new Scene();
+  const cube = new Texture({
+    width: 1,
+    height: 1,
+    dimension: "cube",
+    data: new Uint8Array(24),
+    mipmaps: true,
+  });
+  const flatScene = new Scene();
+  const flat = new Texture({
+    width: 1,
+    height: 1,
+    data: Uint8Array.of(1, 2, 3, 255),
+  });
+  try {
+    setCubeBackground(cubeScene, cube);
+    setSceneTextureBackground(flatScene, flat, { intensity: 1 });
+    expect(writeThreeObject(cubeScene).textures[0].colorSpace).toBe(
+      cubeReference.toJSON().colorSpace,
+    );
+    expect(writeThreeObject(flatScene).textures[0].colorSpace).toBe(
+      flatReference.toJSON().colorSpace,
+    );
+  } finally {
+    cube.dispose();
+    flat.dispose();
+  }
+});
+
 it("keeps untextured background and environment strengths across a Three round trip", () => {
   const original = new T.Scene();
   original.background = new T.Color(0x332255);
