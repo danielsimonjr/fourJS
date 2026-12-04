@@ -8,6 +8,15 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-04 — SSR and FXAA trace parity review (#1409e-5 / PR #1509)
+
+- `createScreenSpaceReflectionPass` marches r187's screen-space `SSRShader`
+  (band `max(3·minThickness, thickness)`, first-hit composite) within the graph
+  node budget; reflective-camera rows on WebGL2 and WebGPU exercise landed
+  hits against the CPU oracle. `SSRPass` `OUTPUT.Default` blur is reproduced
+  before composite; `MAX_STEP` is the resolution diagonal. FXAA adds
+  `{ kind: "fxaa", variant: "r187" }` on both backends.
+
 ### 2026-12-04 — SSR and FXAA compared on the shared scene inputs (#1409e-5)
 
 - New `tests/browser/fixtures/addon-scene-trace-page.mjs` and its oracle,
