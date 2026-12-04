@@ -869,9 +869,9 @@ describe("typeface glyphs with overlapping contours", () => {
     });
     const mesh = font.geometry("A", { depth: 10, bevelEnabled: false });
     const { positions, normals, indices } = mesh;
-    expect(indices).toBeDefined();
-    expect(normals).toBeDefined();
-    if (normals === undefined || indices === undefined) return;
+    if (normals === undefined || indices === undefined) {
+      throw new Error("extruded glyph is missing normals or indices");
+    }
     let internal = 0;
     const covers = (x: number, y: number): boolean => {
       // Size 1 over resolution 10 scales the font units by 0.1: [0,2]² ∪ [1,3]².
@@ -879,10 +879,10 @@ describe("typeface glyphs with overlapping contours", () => {
       const inSecond = x > 1 && x < 3 && y > 1 && y < 3;
       return inFirst || inSecond;
     };
-    for (let i = 0; i < indices!.length; i += 3) {
-      const a = indices![i];
-      const b = indices![i + 1];
-      const c = indices![i + 2];
+    for (let i = 0; i < indices.length; i += 3) {
+      const a = indices[i];
+      const b = indices[i + 1];
+      const c = indices[i + 2];
       const nz =
         Math.abs(normals[a * 3 + 2]) +
         Math.abs(normals[b * 3 + 2]) +

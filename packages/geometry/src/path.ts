@@ -3618,26 +3618,74 @@ function scanlineTiles(
     );
   const active: number[] = [];
   const place = new Int32Array(edges.length).fill(-1);
+  const leftWinding = new Int32Array(edges.length);
+  const changesPaint = (edge: number): boolean =>
+    paints(leftWinding[edge], fillRule) !==
+    paints(leftWinding[edge] + edges[edge].dir, fillRule);
+  const endpointAt = new Set<number>();
+  for (const edge of edges) {
+    endpointAt.add(yKey(edge.ay));
+    endpointAt.add(yKey(edge.by));
+  }
   let cursor = 0;
+  let windingReady = false;
   const segments: TileSegment[] = [];
   const spans: Span[] = [];
+  const open: Span[] = [];
+  const closeOpen = (y1: number): void => {
+    for (const run of open) {
+      if (!(y1 > run.y0)) continue;
+      const xL1 = xAt(run.left, y1);
+      const xR1 = xAt(run.right, y1);
+      if ((run.xL0 - run.xR0) * (xL1 - xR1) < 0) {
+        const denom = xL1 - run.xL0 - (xR1 - run.xR0);
+        const yCross =
+          denom === 0
+            ? (run.y0 + y1) / 2
+            : run.y0 + ((run.xR0 - run.xL0) / denom) * (y1 - run.y0);
+        const t = (yCross - run.y0) / (y1 - run.y0);
+        const xCross = run.xL0 + t * (xL1 - run.xL0);
+        pushTile(segments, run.xL0, run.y0, run.xR0, run.y0, xCross, yCross);
+        pushTile(segments, xL1, y1, xCross, yCross, xR1, y1);
+      } else if (!solid) {
+        spans.push({
+          y0: run.y0,
+          y1,
+          xL0: run.xL0,
+          xR0: run.xR0,
+          xL1,
+          xR1,
+          left: run.left,
+          right: run.right,
+        });
+      }
+    }
+    open.length = 0;
+  };
   for (let k = 0; k + 1 < bands.length; k += 1) {
     const yLow = bands[k];
     const yHigh = bands[k + 1];
     if (!(yHigh > yLow)) continue;
     const y = (yLow + yHigh) / 2;
-    let write = 0;
-    for (let i = 0; i < active.length; i += 1) {
-      const edge = edges[active[i]];
-      if (edge.ay <= y ? edge.by > y : edge.by <= y)
-        active[write++] = active[i];
-      else place[active[i]] = -1;
+    let removed = false;
+    if (endpointAt.has(yKey(yLow))) {
+      let write = 0;
+      for (let i = 0; i < active.length; i += 1) {
+        const edge = edges[active[i]];
+        if (edge.ay <= y ? edge.by > y : edge.by <= y)
+          active[write++] = active[i];
+        else {
+          place[active[i]] = -1;
+          removed = true;
+        }
+      }
+      active.length = write;
+      for (let i = 0; i < active.length; i += 1) place[active[i]] = i;
     }
-    active.length = write;
-    for (let i = 0; i < active.length; i += 1) place[active[i]] = i;
+    let boundarySwap = false;
+    let messy = false;
     const pairs = swapAt.get(yKey(yLow));
     if (pairs !== undefined) {
-      let messy = false;
       for (const [first, second] of pairs) {
         const ia = place[first];
         const ib = place[second];
@@ -3646,11 +3694,27 @@ function scanlineTiles(
         else {
           const lo = ia < ib ? ia : ib;
           if (xAt(active[lo], y) > xAt(active[lo + 1], y)) {
-            const swap = active[lo];
-            active[lo] = active[lo + 1];
-            active[lo + 1] = swap;
-            place[active[lo]] = lo;
-            place[active[lo + 1]] = lo + 1;
+            const leftEdge = active[lo];
+            const rightEdge = active[lo + 1];
+            const wasBoundary =
+              windingReady &&
+              (changesPaint(leftEdge) || changesPaint(rightEdge));
+            active[lo] = rightEdge;
+            active[lo + 1] = leftEdge;
+            place[rightEdge] = lo;
+            place[leftEdge] = lo + 1;
+            if (windingReady) {
+              const winding = leftWinding[leftEdge];
+              leftWinding[rightEdge] = winding;
+              leftWinding[leftEdge] = winding + edges[rightEdge].dir;
+              if (
+                wasBoundary ||
+                changesPaint(leftEdge) ||
+                changesPaint(rightEdge)
+              ) {
+                boundarySwap = true;
+              }
+            } else boundarySwap = true;
           }
         }
       }
@@ -3661,6 +3725,7 @@ function scanlineTiles(
         for (let i = 0; i < active.length; i += 1) place[active[i]] = i;
       }
     }
+    let inserted = false;
     while (cursor < byLower.length) {
       const index = byLower[cursor];
       const edge = edges[index];
@@ -3680,49 +3745,74 @@ function scanlineTiles(
       }
       active.splice(lo, 0, index);
       for (let i = lo; i < active.length; i += 1) place[active[i]] = i;
+      inserted = true;
     }
-    let winding = 0;
-    let painted = false;
-    let from = -1;
-    for (const hit of active) {
-      winding += edges[hit].dir;
-      const now = paints(winding, fillRule);
-      if (now === painted) continue;
-      if (now) {
-        from = hit;
-        painted = true;
-      } else if (from >= 0) {
-        const xL0 = xAt(from, yLow);
-        const xR0 = xAt(hit, yLow);
-        const xR1 = xAt(hit, yHigh);
-        const xL1 = xAt(from, yHigh);
-        // The two boundaries cross inside the band (a bowtie lobe pinched to
-        // a point). Two triangles, still with the fill on the left.
-        if ((xL0 - xR0) * (xL1 - xR1) < 0) {
-          const denom = xL1 - xL0 - (xR1 - xR0);
-          const yCross =
-            denom === 0 ? y : yLow + ((xR0 - xL0) / denom) * (yHigh - yLow);
-          const t = (yCross - yLow) / (yHigh - yLow);
-          const xCross = xL0 + t * (xL1 - xL0);
-          pushTile(segments, xL0, yLow, xR0, yLow, xCross, yCross);
-          pushTile(segments, xL1, yHigh, xCross, yCross, xR1, yHigh);
-        } else if (solid) {
-          pushTile(segments, xL0, yLow, xR0, yLow, xR1, yHigh, xL1, yHigh);
-        } else {
-          spans.push({
+    if (removed || inserted || messy || boundarySwap || !windingReady) {
+      let winding = 0;
+      let painted = false;
+      let from = -1;
+      const next: { left: number; right: number }[] = [];
+      for (const hit of active) {
+        leftWinding[hit] = winding;
+        winding += edges[hit].dir;
+        const now = paints(winding, fillRule);
+        if (now === painted) continue;
+        if (now) {
+          from = hit;
+          painted = true;
+        } else if (from >= 0) {
+          next.push({ left: from, right: hit });
+          painted = false;
+          from = -1;
+        }
+      }
+      windingReady = true;
+      let same = next.length === open.length;
+      for (let i = 0; same && i < next.length; i += 1) {
+        same = next[i].left === open[i].left && next[i].right === open[i].right;
+      }
+      if (!same) {
+        if (!solid) closeOpen(yLow);
+        else {
+          for (const run of open) {
+            const xL1 = xAt(run.left, yLow);
+            const xR1 = xAt(run.right, yLow);
+            pushTile(
+              segments,
+              run.xL0,
+              run.y0,
+              run.xR0,
+              run.y0,
+              xR1,
+              yLow,
+              xL1,
+              yLow,
+            );
+          }
+          open.length = 0;
+        }
+        for (const pair of next) {
+          open.push({
             y0: yLow,
-            y1: yHigh,
-            xL0,
-            xR0,
-            xL1,
-            xR1,
-            left: from,
-            right: hit,
+            y1: yLow,
+            xL0: xAt(pair.left, yLow),
+            xR0: xAt(pair.right, yLow),
+            xL1: 0,
+            xR1: 0,
+            left: pair.left,
+            right: pair.right,
           });
         }
-        painted = false;
-        from = -1;
       }
+    }
+  }
+  if (!solid) closeOpen(bands[bands.length - 1] ?? 0);
+  else {
+    const y1 = bands[bands.length - 1] ?? 0;
+    for (const run of open) {
+      const xL1 = xAt(run.left, y1);
+      const xR1 = xAt(run.right, y1);
+      pushTile(segments, run.xL0, run.y0, run.xR0, run.y0, xR1, y1, xL1, y1);
     }
   }
   if (!solid) emitSpanBoundary(segments, spans, snap);
