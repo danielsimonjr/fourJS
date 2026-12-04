@@ -11,6 +11,10 @@ it("defaultWideLineCap keeps dashed, segmented, and path-distance strokes square
   expect(defaultWideLineCap({ pathUvs: true })).toBe("butt");
   expect(defaultWideLineCap({ dash: true })).toBe("butt");
   expect(defaultWideLineCap({})).toBe("round");
+  expect(defaultWideLineCap()).toBe("round");
+  expect(
+    defaultWideLineCap({ segments: false, pathUvs: false, dash: false }),
+  ).toBe("round");
 });
 
 it("appendCapFanIndices matches clip-space winding for cap fans", () => {
