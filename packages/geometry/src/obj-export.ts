@@ -49,6 +49,10 @@ function objColor(value: number): string {
  * Vertex references are global across meshes; normals and UVs have independent
  * index spaces. Transformed normals use the inverse transpose, and mirrored
  * meshes reverse their face winding so transformed front faces remain outward.
+ *
+ * Group names are written as `g` records before the `o` object record because several
+ * readers, including r187 `OBJLoader`, treat both keywords as object starts; keeping
+ * `g` first preserves the authored object name on the geometry that follows.
  */
 export function exportObj(
   meshes: readonly ObjMesh[],
