@@ -118,7 +118,7 @@ const normaliseZero = (values) =>
  * normalised direction, whose float32 rounding is a few ulps of the unit
  * length; positions are compared exactly.
  */
-function expectSameNumbers(actual, expected, tolerance = 1e-6) {
+function expectSameNumbers(actual, expected, tolerance = 1e-7) {
   expect(actual).toHaveLength(expected.length);
   actual.forEach((value, index) =>
     expect(Math.abs(value - expected[index])).toBeLessThanOrEqual(tolerance),
@@ -268,7 +268,7 @@ it("writes the world-space triangle r187's OBJExporter writes", () => {
   nativeNormals.forEach((normal, index) => {
     expectSameNumbers(normal, referenceNormals[index], 1e-7);
     expect(normal).toEqual(referenceNormals[index].map(Math.fround));
-    expectSameNumbers(normal, WORLD_NORMAL);
+    expectSameNumbers(normal, WORLD_NORMAL, 1e-7);
   });
 });
 
@@ -292,10 +292,11 @@ it("reloads the native export with r187 OBJLoader and the native loader alike", 
   ]);
 
   // Named non-position fields.
-  expectSameNumbers([...asset.normals].slice(0, 3), WORLD_NORMAL);
+  expectSameNumbers([...asset.normals].slice(0, 3), WORLD_NORMAL, 1e-7);
   expectSameNumbers(
     [...child.geometry.attributes.normal.array].slice(0, 3),
     WORLD_NORMAL,
+    1e-7,
   );
   expect([...asset.normals].slice(3, 6)).toEqual(
     [...asset.normals].slice(0, 3),
@@ -330,7 +331,7 @@ it("reads r187's own export back through the native loader", async () => {
   // r187 writes three `vn` records transformed by the world normal matrix, so
   // the reload keeps those world-space directions rather than the local
   // authored ones or a re-derived face normal.
-  expectSameNumbers([...asset.normals].slice(0, 3), WORLD_NORMAL);
+  expectSameNumbers([...asset.normals].slice(0, 3), WORLD_NORMAL, 1e-7);
   expect(
     normaliseZero([
       ...reference.children[0].geometry.attributes.normal.array,
@@ -354,7 +355,7 @@ it("round-trips export → load → export without moving a vertex", async () =>
 
     expect(reloaded.positions.length / 3).toBe(3);
     expect([...reloaded.positions]).toEqual(WORLD_FLOAT32);
-    expectSameNumbers([...reloaded.normals].slice(0, 3), WORLD_NORMAL);
+    expectSameNumbers([...reloaded.normals].slice(0, 3), WORLD_NORMAL, 1e-7);
     expect(nativeParts(reloaded)).toEqual(nativeParts(asset));
     expect(nativeParts(reloaded)).toEqual(r187Parts(reference));
   } finally {
@@ -533,6 +534,7 @@ it("reverses mirrored faces where r187's OBJExporter keeps the authored winding"
   expectSameNumbers(
     [...asset.normals].slice(0, 3),
     [...reference.normals].slice(0, 3).map((value) => -value),
+    1e-7,
   );
   expect(Math.abs([...asset.normals][2])).toBeGreaterThan(0.1);
 });
