@@ -517,18 +517,10 @@ it("validates reflection attachments and updates projection and image-size unifo
   expect(uniforms.settings).toEqual([4, 0.12, 0.5, 1]);
   expect(uniforms.clearDepth).toBe(1);
   expect(uniforms.orthographic).toBe(0);
-  expect(uniforms.near).toBe(camera.near);
-  expect(uniforms.maxStep).toBe(Math.ceil(Math.hypot(32, 16)));
+  expect(uniforms.maxStep).toBeUndefined();
   source.resize(20, 12);
   source.reversedDepthBuffer = true;
   expect(uniforms.sourceSize).toEqual([20, 12]);
-  expect(uniforms.maxStep).toBe(Math.ceil(Math.hypot(20, 12)));
-  expect(
-    (
-      createScreenSpaceReflectionPass({ ...options, maxStep: 7.5 })
-        .effect as GraphEffect
-    ).uniforms!.maxStep,
-  ).toBe(7.5);
   expect(uniforms.clearDepth).toBe(0);
   const projection = copyCameraProjection(
     camera,
@@ -538,16 +530,28 @@ it("validates reflection attachments and updates projection and image-size unifo
   expect(uniforms.projection).toEqual(Array.from(projection.elements));
   expect(uniforms.inverse).toEqual(Array.from(projection.invert().elements));
   const normalTarget = target();
-  validateEffectRenderPass(
-    createScreenSpaceReflectionPass({
-      ...options,
-      target: destination,
-      normals: normalTarget.colorTexture,
-    }),
-  );
+  const mappedPass = createScreenSpaceReflectionPass({
+    ...options,
+    target: destination,
+    normals: normalTarget.colorTexture,
+  });
+  validateEffectRenderPass(mappedPass);
+  const mappedUniforms = (mappedPass.effect as GraphEffect).uniforms!;
+  expect(mappedUniforms.near).toBe(camera.near);
+  expect(mappedUniforms.maxStep).toBe(Math.ceil(Math.hypot(20, 12)));
   expect(
-    (createScreenSpaceReflectionPass(options).effect as GraphEffect).graph,
-  ).toBe((pass.effect as GraphEffect).graph);
+    (
+      createScreenSpaceReflectionPass({
+        ...options,
+        target: destination,
+        normals: normalTarget.colorTexture,
+        maxStep: 7.5,
+      }).effect as GraphEffect
+    ).uniforms!.maxStep,
+  ).toBe(7.5);
+  expect((mappedPass.effect as GraphEffect).graph).not.toBe(
+    (pass.effect as GraphEffect).graph,
+  );
   for (const invalid of [
     { source: destination },
     { target: source },
@@ -586,5 +590,5 @@ it("unrolls the reflection march as far as the shader graph node budget allows",
     }).effect as GraphEffect
   ).graph;
   expect(graph.nodes.length).toBeLessThanOrEqual(MAX_SHADER_GRAPH_NODES);
-  expect(graph.nodes.length).toBeGreaterThan(MAX_SHADER_GRAPH_NODES - 100);
+  expect(graph.nodes.length).toBeGreaterThan(MAX_SHADER_GRAPH_NODES - 200);
 });

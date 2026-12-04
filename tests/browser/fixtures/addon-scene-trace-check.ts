@@ -138,7 +138,9 @@ export function registerAddonSceneTraceTest(): void {
       "the drawn rows match the schedule",
     ).toEqual([...SSR_ROWS, ...FXAA_ROWS].map((row) => row.id));
     for (const row of result.rows) {
-      const scheduled = [...SSR_ROWS, ...FXAA_ROWS].find((entry) => entry.id === row.id);
+      const scheduled = [...SSR_ROWS, ...FXAA_ROWS].find(
+        (entry) => entry.id === row.id,
+      );
       const expectedTexels =
         (scheduled as { texels?: typeof SSR_TEXELS } | undefined)?.texels ??
         (row.module === "SSRShader" ? SSR_TEXELS : FXAA_TEXELS);
@@ -153,9 +155,7 @@ export function registerAddonSceneTraceTest(): void {
     expect(ssrRows.length, "the SSR rows exist").toBe(SSR_ROWS.length);
     const harnessImages = sharedImages(result);
     const harnessEngineImages = nativeImages(result);
-    const reflectiveImages = (
-      result: ProbeResult,
-    ): TraceImages => ({
+    const reflectiveImages = (result: ProbeResult): TraceImages => ({
       colour: result.reflectiveColourImage ?? [],
       depth: result.reflectiveDepthImage ?? [],
       normal: result.reflectiveNormalImage ?? [],
@@ -165,7 +165,7 @@ export function registerAddonSceneTraceTest(): void {
       depth: result.reflectiveDepth24Image ?? [],
       normal: result.reflectiveNormalImage ?? [],
     });
-  for (const row of ssrRows) {
+    for (const row of ssrRows) {
       const reflective = row.scene === "reflective";
       const images = reflective ? reflectiveImages(result) : harnessImages;
       const engineImages = reflective

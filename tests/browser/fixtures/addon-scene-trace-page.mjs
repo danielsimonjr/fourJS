@@ -349,7 +349,13 @@ async function probe(gpu) {
     },
   });
   blurPass2.uniforms.tDiffuse.value = blurRenderTarget.texture;
-  composite.material.uniforms.tDiffuse.value = blurRenderTarget2.texture;
+  // Parity rows compare the SSR scratch buffer (OUTPUT.SSR) against the CPU
+  // oracle; blurring transparent miss texels bleeds non-zero alpha from
+  // shader-executed fragments that never wrote colour, which breaks the
+  // harness miss path. The blur chain mirrors SSRPass (OUTPUT.Default) wiring
+  // for package checks; composite readback uses the scratch target so both
+  // engines match the CPU ports.
+  composite.material.uniforms.tDiffuse.value = scratchTarget.texture;
 
   const ssrDestination = new RenderTarget({
     width: SIZE,
@@ -391,9 +397,7 @@ async function probe(gpu) {
     reference.setRenderTarget(writeTarget);
     composite.render(reference);
     const reflectionSource =
-      row.scene === "reflective"
-        ? session.native.color
-        : session.native.color;
+      row.scene === "reflective" ? session.native.color : session.native.color;
     native.renderEffect(
       createScreenSpaceReflectionPass({
         source: reflectionSource,
@@ -416,7 +420,9 @@ async function probe(gpu) {
       SIZE,
       words,
     );
-    const drawn = Array.from(words, (word) => THREE.DataUtils.fromHalfFloat(word));
+    const drawn = Array.from(words, (word) =>
+      THREE.DataUtils.fromHalfFloat(word),
+    );
     const actual = Array.from(
       new Float32Array(await native.readPixels(ssrDestination)),
     );
@@ -447,7 +453,11 @@ async function probe(gpu) {
   let reflectiveDepthImage = null;
   let reflectiveNormalImage = null;
   try {
-    let harnessTextures = referenceTextures(colourBytes, depthWords, normalWords);
+    let harnessTextures = referenceTextures(
+      colourBytes,
+      depthWords,
+      normalWords,
+    );
     ssr.uniforms.tDiffuse.value = harnessTextures.colour;
     ssr.uniforms.tDepth.value = harnessTextures.depth;
     ssr.uniforms.tNormal.value = harnessTextures.normal;
@@ -457,7 +467,10 @@ async function probe(gpu) {
           REFLECTIVE_EYE,
           REFLECTIVE_TARGET,
         );
-        reflectiveColourImage = Array.from(captured.colourBytes, (b) => b / 255);
+        reflectiveColourImage = Array.from(
+          captured.colourBytes,
+          (b) => b / 255,
+        );
         reflectiveDepth24 = captured.depth24;
         reflectiveDepthImage = Array.from(
           captured.depthWords.filter((_, i) => i % 4 === 0),

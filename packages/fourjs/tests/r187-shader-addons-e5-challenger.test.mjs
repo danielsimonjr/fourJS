@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import * as E from "../../tests/browser/fixtures/addon-scene-trace-expected.mjs";
-import * as I from "../../tests/browser/fixtures/addon-scene-inputs-expected.mjs";
-import * as R from "../../tests/browser/fixtures/addon-scene-trace-reflective-expected.mjs";
+import * as E from "../../../tests/browser/fixtures/addon-scene-trace-expected.mjs";
+import * as I from "../../../tests/browser/fixtures/addon-scene-inputs-expected.mjs";
+import * as R from "../../../tests/browser/fixtures/addon-scene-trace-reflective-expected.mjs";
 
 /**
  * Challenger review of #1409e-5 (PR #1509), the `SSRShader` + `FXAAShader`

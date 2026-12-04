@@ -63,12 +63,7 @@ import { FXAA_R187_WGSL } from "./fxaa-r187.wgsl.js";
  * becomes a fourth member here.
  */
 export type WgpuEffectKind =
-  | "fxaa"
-  | "fxaa-r187"
-  | "copy"
-  | "grade"
-  | "output-transform"
-  | "tone-map";
+  "fxaa" | "fxaa-r187" | "copy" | "grade" | "output-transform" | "tone-map";
 
 /** Vertices of the effect's full-screen triangle — the clear draw's idiom. */
 export const EFFECT_PASS_VERTEX_COUNT = 3;

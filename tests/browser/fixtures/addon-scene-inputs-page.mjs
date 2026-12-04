@@ -437,7 +437,7 @@ export async function createAddonSceneInputs(gpu) {
       helper.quaternion.z,
       helper.quaternion.w,
     );
-  camera.updateProjectionMatrix();
+    camera.updateProjectionMatrix();
     const refCamera = referenceSceneParts.camera;
     refCamera.position.copy(helper.position);
     refCamera.quaternion.copy(helper.quaternion);
@@ -526,7 +526,11 @@ export async function createAddonSceneInputs(gpu) {
       kind: "effect",
       source: colorTarget.colorTexture,
       target: staging,
-      effect: { kind: "graph", graph: stagingBuilder.graph(), sourceDepth: true },
+      effect: {
+        kind: "graph",
+        graph: stagingBuilder.graph(),
+        sourceDepth: true,
+      },
     });
     const packedDepth = new Uint8Array(await native.readPixels(staging));
     staging.dispose();

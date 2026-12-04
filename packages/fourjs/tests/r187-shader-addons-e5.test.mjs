@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import * as E from "../../tests/browser/fixtures/addon-scene-trace-expected.mjs";
-import * as I from "../../tests/browser/fixtures/addon-scene-inputs-expected.mjs";
+import * as E from "../../../tests/browser/fixtures/addon-scene-trace-expected.mjs";
+import * as I from "../../../tests/browser/fixtures/addon-scene-inputs-expected.mjs";
 
 /**
  * The #1409e-5 packet scope: r187 `SSRShader` and `FXAAShader` drawn over
@@ -347,7 +347,9 @@ describe("the schedule's declared bounds hold over the analytic field", () => {
 
   it("each row pair differs in exactly the setting it names", () => {
     const byUniform = new Map();
-    for (const row of E.SSR_ROWS.filter((entry) => entry.scene !== "reflective")) {
+    for (const row of E.SSR_ROWS.filter(
+      (entry) => entry.scene !== "reflective",
+    )) {
       const key = `SSRShader.${row.uniform}`;
       byUniform.set(key, [...(byUniform.get(key) ?? []), row]);
     }
@@ -390,9 +392,10 @@ describe("the schedule's declared bounds hold over the analytic field", () => {
           Math.abs(r187.pixel[1] - native.pixel[1]),
           Math.abs(r187.pixel[2] - native.pixel[2]),
         );
-        expect(delta, `${name} the r187 variant matches the shader port`).toBeLessThan(
-          1e-6,
-        );
+        expect(
+          delta,
+          `${name} the r187 variant matches the shader port`,
+        ).toBeLessThan(1e-6);
       }
     }
     const worst = Math.max(

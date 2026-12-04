@@ -33,10 +33,102 @@ export interface ScreenSpaceReflectionOptions {
   readonly maxStep?: number;
 }
 
-const kernels = new Map<boolean, { graph: ShaderGraph; steps: number }>();
+const r187Kernel = { graph: null as ShaderGraph | null, steps: 0 };
 
 /** One-pixel samples the unrolled march aims for, matching r187's diagonal of a 32 by 32 target. */
 const TARGET_STEPS = 46;
+
+/** View-space fractional steps for SSR without a normal map (pre-r187 parity path). */
+const LEGACY_VIEW_STEPS = 16;
+
+function textureSize(texture: RenderTargetTexture | Texture): [number, number] {
+  if ("renderTarget" in texture)
+    return [texture.renderTarget.width, texture.renderTarget.height];
+  return [texture.width, texture.height];
+}
+
+/**
+ * Original fourJS view-space march. Screen-space r187 parity applies only
+ * when a full-screen normal map is bound (as in `SSRShader` / `SSRPass`).
+ */
+function legacyReflectionKernel(withNormals: boolean): ShaderGraph {
+  const b = new ShaderGraphBuilder("screen"),
+    uv = b.attribute("uv");
+  const settings = b.uniform("settings", "vec4"),
+    projection = b.uniform("projection", "mat4"),
+    inverse = b.uniform("inverse", "mat4");
+  const one = b.constant(1),
+    zero = b.constant(0),
+    two = b.constant(2),
+    epsilon = b.constant(1e-6);
+  const signedUv = (coord: ShaderExpression) =>
+    coord.multiply(two).subtract(one);
+  const depth = (coord: ShaderExpression) =>
+    b.sampler("sourceDepth", coord).swizzle("x");
+  const reconstruct = (coord: ShaderExpression, d: ShaderExpression) => {
+    const h = inverse.multiply(b.vec4(signedUv(coord), d, one));
+    return h.swizzle("xyz").divide(h.swizzle("w").max(epsilon));
+  };
+  const center = depth(uv),
+    origin = reconstruct(uv, center);
+  const map = withNormals ? b.sampler("normals", uv) : null;
+  const n = map
+    ? signedUv(map.swizzle("xyz"))
+    : origin.dFdx().cross(origin.dFdy());
+  const normal = n.divide(n.length().max(epsilon));
+  const incident = origin
+    .normalize()
+    .mix([0, 0, -1], b.uniform("orthographic", "float"));
+  const direction = incident.reflect(normal);
+  const clear = b.uniform("clearDepth", "float");
+  const occupied = (d: ShaderExpression) =>
+    epsilon.step(d.subtract(clear).abs());
+  const source = b.sampler("source");
+  const size = b.uniform("sourceSize", "vec2");
+  const sourcePixel = uv.multiply(size).floor();
+  const maxDistance = settings.swizzle("x"),
+    thickness = settings.swizzle("y"),
+    falloff = settings.swizzle("w");
+  const half = b.constant(0.5);
+  let remaining = occupied(center).multiply(epsilon.step(n.length()));
+  let hitUv = uv,
+    weight = zero;
+  for (let i = 1; i <= LEGACY_VIEW_STEPS; i++) {
+    const fraction = b.constant(i / LEGACY_VIEW_STEPS);
+    const point = origin.add(
+      direction.multiply(maxDistance.multiply(fraction)),
+    );
+    const clip = projection.multiply(b.vec4(point, one)),
+      w = clip.swizzle("w");
+    const xy = clip.swizzle("xy").divide(w.max(epsilon)),
+      coord = xy.multiply(half).add(half);
+    const d = depth(coord),
+      sample = reconstruct(coord, d);
+    const gap = sample.swizzle("z").subtract(point.swizzle("z"));
+    const bounds = xy.abs(),
+      inside = bounds.swizzle("x").max(bounds.swizzle("y")).step(one);
+    const hit = remaining
+      .multiply(inside)
+      .multiply(epsilon.step(w))
+      .multiply(occupied(d))
+      .multiply(half.step(coord.multiply(size).floor().distance(sourcePixel)))
+      .multiply(epsilon.step(gap))
+      .multiply(gap.step(thickness));
+    hitUv = hitUv.mix(coord, hit);
+    weight = weight.add(hit.multiply(one.subtract(fraction.multiply(falloff))));
+    remaining = remaining.subtract(hit);
+  }
+  const strength = weight
+    .multiply(settings.swizzle("z"))
+    .multiply(map ? map.swizzle("w") : one);
+  b.output.color = b.vec4(
+    source
+      .swizzle("xyz")
+      .mix(b.sampler("source", hitUv).swizzle("xyz"), strength),
+    source.swizzle("w"),
+  );
+  return b.graph();
+}
 
 function buildKernel(mapped: boolean, steps: number): ShaderGraphBuilder {
   const b = new ShaderGraphBuilder("screen"),
@@ -205,18 +297,36 @@ function reflectionKernel(mapped: boolean): {
   return { graph: buildKernel(mapped, steps).graph(), steps };
 }
 
-function kernelFor(mapped: boolean): { graph: ShaderGraph; steps: number } {
-  let kernel = kernels.get(mapped);
-  if (!kernel) {
-    kernel = reflectionKernel(mapped);
-    kernels.set(mapped, kernel);
+type KernelKind = "legacy" | "legacy-mapped" | "r187";
+
+function resolveKernelKind(
+  normals: ScreenSpaceReflectionOptions["normals"],
+  source: RenderTarget,
+): KernelKind {
+  if (!normals) return "legacy";
+  const [width, height] = textureSize(normals);
+  return width === source.width && height === source.height
+    ? "r187"
+    : "legacy-mapped";
+}
+
+function kernelFor(kind: KernelKind): { graph: ShaderGraph; steps: number } {
+  if (kind !== "r187")
+    return {
+      graph: legacyReflectionKernel(kind === "legacy-mapped"),
+      steps: LEGACY_VIEW_STEPS,
+    };
+  if (!r187Kernel.graph) {
+    const built = reflectionKernel(true);
+    r187Kernel.graph = built.graph;
+    r187Kernel.steps = built.steps;
   }
-  return kernel;
+  return { graph: r187Kernel.graph, steps: r187Kernel.steps };
 }
 
 /** Samples the reflection march covers: the unrolled graph is bounded by the shader node budget. */
 export function screenSpaceReflectionSteps(mapped = false): number {
-  return kernelFor(mapped).steps;
+  return mapped ? kernelFor("r187").steps : LEGACY_VIEW_STEPS;
 }
 
 /** Traces a reflected view-space ray against the scene depth and composites the first hit over scene color. */
@@ -256,8 +366,8 @@ export function createScreenSpaceReflectionPass(
     throw new RangeError(
       "Invalid screen-space reflection distance, thickness, opacity or step limit.",
     );
-  const mapped = !!normals;
-  const { graph } = kernelFor(mapped);
+  const kind = resolveKernelKind(normals, source);
+  const { graph } = kernelFor(kind);
   const matrix = new Matrix4();
   const current = () =>
     copyCameraProjection(
@@ -265,6 +375,37 @@ export function createScreenSpaceReflectionPass(
       matrix,
       source.reversedDepthBuffer ? "reversed-zero-to-one" : "zero-to-one",
     );
+  const uniforms: Record<string, number | number[]> = {
+    settings: [maxDistance, thickness, opacity, Number(distanceFalloff)],
+    get sourceSize() {
+      return [source.width, source.height];
+    },
+    get projection() {
+      return Array.from(current().elements);
+    },
+    get inverse() {
+      return Array.from(current().invert().elements);
+    },
+    get clearDepth() {
+      return source.reversedDepthBuffer ? 0 : 1;
+    },
+    get orthographic() {
+      return Number(camera.projectionMatrix.elements[15] === 1);
+    },
+  };
+  if (kind === "r187") {
+    Object.assign(uniforms, {
+      get maxStep() {
+        return (
+          maxStep ??
+          Math.ceil(Math.sqrt(source.width ** 2 + source.height ** 2))
+        );
+      },
+      get near() {
+        return camera.near;
+      },
+    });
+  }
   return {
     kind: "effect",
     source: source.colorTexture,
@@ -274,33 +415,7 @@ export function createScreenSpaceReflectionPass(
       graph,
       sourceDepth: true,
       ...(normals ? { textures: { normals } } : {}),
-      uniforms: {
-        settings: [maxDistance, thickness, opacity, Number(distanceFalloff)],
-        get sourceSize() {
-          return [source.width, source.height];
-        },
-        get projection() {
-          return Array.from(current().elements);
-        },
-        get inverse() {
-          return Array.from(current().invert().elements);
-        },
-        get clearDepth() {
-          return source.reversedDepthBuffer ? 0 : 1;
-        },
-        get maxStep() {
-          return (
-            maxStep ??
-            Math.ceil(Math.sqrt(source.width ** 2 + source.height ** 2))
-          );
-        },
-        get near() {
-          return camera.near;
-        },
-        get orthographic() {
-          return Number(camera.projectionMatrix.elements[15] === 1);
-        },
-      },
+      uniforms,
     },
   };
 }
