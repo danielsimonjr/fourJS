@@ -18,6 +18,7 @@ import { expect, it } from "vitest";
  *    regression cell points at `addon-blur-page.mjs`;
  * 2. no module outside the blur family points at `addon-blur-page.mjs`, so the
  *    blur page is not standing in for a module it does not draw;
+ * 1b. same for the colour family (#1409c) and `addon-color-page.mjs`;
  * 3. each credited page really names its module, so a row cannot cite a page
  *    whose source never imports the shader;
  * 4. the row count is still 52, matching the modules in the pinned package, so
@@ -37,6 +38,15 @@ const BLUR_FAMILY = [
   "HorizontalTiltShiftShader",
   "VerticalTiltShiftShader",
   "ConvolutionShader",
+];
+
+/** The colour family this packet owns. */
+const COLOR_FAMILY = [
+  "BrightnessContrastShader",
+  "HueSaturationShader",
+  "ColorCorrectionShader",
+  "ColorifyShader",
+  "ExposureShader",
 ];
 
 /** `[Module](url) ... | Regression cell |` -> `{ name, regression }`. */
@@ -72,11 +82,46 @@ it("does not let the blur page stand in for any other module", () => {
   ).toEqual([]);
 });
 
-it("has a credited page that names each module it is cited for", () => {
+it("gives every colour-family module exactly one row pointing at the colour page", () => {
+  for (const name of COLOR_FAMILY) {
+    const matching = parsed.filter((row) => row.name === name);
+    expect(matching.length, `${name} has exactly one row`).toBe(1);
+    expect(
+      matching[0].regression,
+      `${name} cites the colour-family comparison`,
+    ).toContain("addon-color-page.mjs");
+  }
+});
+
+it("does not let the colour page stand in for any other module", () => {
+  const colour = new Set(COLOR_FAMILY);
+  const outsiders = parsed.filter(
+    (row) =>
+      !colour.has(row.name) && row.regression.includes("addon-color-page.mjs"),
+  );
+  expect(
+    outsiders.map((row) => row.name),
+    "only the colour family points at addon-color-page.mjs",
+  ).toEqual([]);
+});
+
+it("has a credited blur page that names each blur module it is cited for", () => {
   const pages = new Map();
   for (const name of BLUR_FAMILY) {
     const row = parsed.find((candidate) => candidate.name === name);
     const page = /addon-blur-page\.mjs/.exec(row.regression)?.[0];
+    expect(page, `${name} cites a page`).toBeTruthy();
+    pages.set(name, read("tests/browser/fixtures/" + page));
+  }
+  for (const [name, source] of pages)
+    expect(source, `${name} is imported by the page`).toContain(name);
+});
+
+it("has a credited colour page that names each colour module it is cited for", () => {
+  const pages = new Map();
+  for (const name of COLOR_FAMILY) {
+    const row = parsed.find((candidate) => candidate.name === name);
+    const page = /addon-color-page\.mjs/.exec(row.regression)?.[0];
     expect(page, `${name} cites a page`).toBeTruthy();
     pages.set(name, read("tests/browser/fixtures/" + page));
   }

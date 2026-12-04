@@ -10,6 +10,12 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-03 — #1409c closer (PR #1478): merged `origin/main` at `082ce922`
+  (#1479 WebGPU shadow cutout) after `91abf38b` (#1480 draw-type Object JSON),
+  both as normal merges. Kept the closed JSON type-matrix paragraph, the
+  #1387b WebGPU cutout notes, and the 14 per-uniform add-on comparisons
+  (38 remaining). Exposure table lists 0, 0.5, 2 and 64. Ledger stays
+  **814 of 819** (delta 0). Do not write `Closes #1409`.
 - 2026-12-03 — #1383d (draw and container Object JSON, ledger delta 0) closes
   #1383 and the r187 `ObjectLoader` type matrix.
   `packages/fourjs/tests/three-object-draw-json.test.mjs` round-trips `Sprite`,
@@ -128,6 +134,24 @@ readable; never delete the pointer itself.
   to `afterimage-tnew-latest` (same damp 0.75, frames exchanged) instead of
   `afterimage-damp-half` (damp 0.5). The old pair could differ from damp alone.
   Merged `origin/main` after #1472. Ledger stays **814 of 819** (delta 0).
+- 2026-12-03 — #1409c colour-family add-on comparisons. Three facts worth
+  keeping: (1) `HueSaturationShader` is the one add-on module whose two engines
+  do not evaluate the same arithmetic — fourJS's `createHueSaturationEffect`
+  bakes the rotation weights on the CPU in double precision, r187's fragment
+  source calls `sin`/`cos` on the GPU and bakes `3.14159265` for pi. Do not
+  compare those rows bit-for-bit; measure the GPU trig error (up to 1.16e-4 over
+  u in `(0, pi)` on Chromium, `TRIG_DEVIATION` = 2^-13) and amplify it as the shader does
+  (`|1-mix| + |mix|` times the input channel sum times `2/3`). The pi constant is
+  the smaller effect and is not what makes the rows differ. (2) Put the row
+  schedule in the oracle file and import it from the fixture page, so the
+  uniforms drawn and the uniforms predicted are one list; a separate schedule
+  per side is how a pair silently stops varying the uniform it names. (3) An
+  effect whose two contrast branches are `1` in one branch still passes a
+  rows-differ check if both branches are wrong — mutate each branch, the
+  per-channel exponent order, the luminance weights and the exposure scale one
+  at a time and watch the named row fail. Ledger stays **814 of 819** (delta 0).
+- 2026-12-03 — #1409c PR #1478 review: prior `TRIG_DEVIATION` = 2^-11 cited 3.75e-4,
+  which did not reproduce; tightened to 2^-13 above the measured 1.16e-4 max.
 - 2026-12-03 — #1409a film-family add-on comparisons. Four facts worth
   keeping: (1) `FilmShader` and `DigitalGlitch` cannot be predicted from `uv`
   on the CPU — r187's `rand()` is chaotic in the argument's low bits and a GPU
