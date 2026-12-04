@@ -7,6 +7,7 @@ import {
   createGroundTruthAmbientOcclusionPasses,
   createScalableObscurancePasses,
 } from "@fourjs/render";
+import { ShaderGraphBuilder } from "@fourjs/materials";
 import {
   OrthographicCamera,
   Scene,
@@ -145,6 +146,47 @@ function packed3(image) {
   return out;
 }
 
+/**
+ * Reads a target's sampleable depth attachment back at the full 24-bit
+ * precision the attachment holds, through an RGBA8 integer packing of the
+ * window depth (`round(depth * 16777215)` split into three bytes) — the
+ * `readPackedDepth` technique, inlined here because that helper is not on
+ * `@fourjs/render`'s published surface. This is the depth fourJS's AO passes
+ * read; the half-float export beside it is a *coarser* copy (r187's side).
+ */
+async function readDepth24(renderer, source) {
+  const builder = new ShaderGraphBuilder("screen");
+  const word = builder.unary(
+    "round",
+    builder.sampler("sourceDepth").swizzle("x").multiply(16777215),
+  );
+  builder.output.color = builder
+    .vec4(
+      word.divide(65536).floor(),
+      word.divide(256).floor().mod(256),
+      word.mod(256),
+      255,
+    )
+    .divide(255);
+  const staging = new RenderTarget({
+    width: SIZE,
+    height: SIZE,
+    format: "rgba8",
+    depth: false,
+  });
+  try {
+    renderer.renderEffect({
+      kind: "effect",
+      source: source.colorTexture,
+      target: staging,
+      effect: { kind: "graph", graph: builder.graph(), sourceDepth: true },
+    });
+    return new Uint8Array(await renderer.readPixels(staging));
+  } finally {
+    staging.dispose();
+  }
+}
+
 async function probe(gpu) {
   const session = await createAddonSceneInputs(gpu);
   const reference = new THREE.WebGLRenderer({
@@ -199,6 +241,24 @@ async function probe(gpu) {
     depth: Array.from(nativeDepth.filter((_, i) => i % 4 === 0)),
     normal: packed3(nativeNormal),
   };
+  // The depth the fourJS passes actually sample: the colour render's own
+  // 24-bit fixed-point attachment, read back at full 24-bit precision. This is
+  // deliberately *not* `nativeImages.depth` (the half-float export above): the
+  // challenger's hash-free reconstruction is evaluated on the depth the shader
+  // beneath it read, so a pass reading a different depth source cannot hide
+  // inside an angle tolerance.
+  const packedDepth = await readDepth24(
+    session.native.renderer,
+    session.native.color,
+  );
+  const nativeActualDepth = Array.from(
+    { length: SIZE * SIZE },
+    (_, i) =>
+      (packedDepth[4 * i] * 65536 +
+        packedDepth[4 * i + 1] * 256 +
+        packedDepth[4 * i + 2]) /
+      16777215,
+  );
   const refDepth = halfTexture(depthImage, THREE.NearestFilter);
   const refNormal = halfTexture(normalImage, THREE.LinearFilter);
   const refNoise = noiseTexture();
@@ -325,6 +385,17 @@ async function probe(gpu) {
         uniform: row.uniform,
         values: row.values,
         settings,
+        // The depth image each side's own shader read, red channel only.
+        // fourJS's SAO pass samples `sourceDepth` on the colour render — a
+        // 24-bit fixed-point attachment, finer than the half-float copy this
+        // harness exports — and r187 samples the half-float copy uploaded as
+        // `tDepth`. The challenger's hash-free reconstruction is evaluated on
+        // exactly these images, so a wrong depth source cannot hide inside an
+        // angle tolerance.
+        depthImages: {
+          actual: nativeActualDepth,
+          reference: depthImage.filter((_, index) => index % 4 === 0),
+        },
         texels: AO_TEXELS.map(({ name, bx, by }) => {
           const offset = 4 * (by * SIZE + bx);
           const prediction = aoExpected(row, bx, by);
@@ -359,8 +430,11 @@ async function probe(gpu) {
   }
   return {
     rows,
+    nativeImages,
     nativeDepthImage: nativeImages.depth,
     referenceDepthImage: referenceImages.depth,
+    /** 24-bit depth on fourJS's own sampled attachment, red-channel order, bottom-up. */
+    nativeSampledDepthImage: nativeActualDepth,
   };
 }
 

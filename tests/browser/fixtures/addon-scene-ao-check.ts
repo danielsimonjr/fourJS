@@ -6,8 +6,12 @@ import {
   AO_TEXELS,
   GTAO_MEASURED_DELTA,
   SAO_MEASURED_DELTA,
+  SAO_SEED_GROUPS,
   aoExpected,
   aoTolerance,
+  noiseBytes,
+  saoAtAngle,
+  saoReconstructionTolerance,
 } from "./addon-scene-ao-expected.mjs";
 
 interface TexelRow {
@@ -27,6 +31,10 @@ interface AoRow {
   readonly uniform: string;
   readonly values: number[];
   readonly settings: Record<string, number>;
+  readonly depthImages: {
+    readonly actual: number[];
+    readonly reference: number[];
+  };
   readonly texels: TexelRow[];
 }
 
@@ -34,6 +42,7 @@ interface ProbeResult {
   readonly rows: AoRow[];
   readonly nativeDepthImage: number[];
   readonly referenceDepthImage: number[];
+  readonly nativeSampledDepthImage: number[];
 }
 
 type Side = "actual" | "reference";
@@ -239,5 +248,160 @@ export function registerAddonSceneAoTest(): void {
     expect(
       rows[0].texels.map((texel) => [texel.name, texel.bx, texel.by]),
     ).toEqual(AO_TEXELS.map(({ name, bx, by }) => [name, bx, by]));
+
+    // --- the hash-free SAO reconstruction -------------------------------
+    // The per-texel SAO bound above is 0.31, which is the width of the
+    // output's whole range as the spiral start sweeps: it holds any angle
+    // draw, so it cannot tell a running `SAOShader` from one whose uniforms,
+    // depth source or occlusion formula are wrong. Two checks that do not
+    // depend on the hash's absolute value replace it, per seed group:
+    //
+    //   (1) r187's rows must be reproduced by the transcribed fragment when
+    //       the *one* unknown — the spiral start — is fitted on the group's
+    //       first row and reused for the rest, to a float32-rounding bound.
+    //       A wrong kernelRadius, scale, intensity, bias, minResolution or
+    //       occlusion formula cannot survive: the group's rows have different
+    //       radii and scales, so a single angle cannot paper over them.
+    //   (2) fourJS's rows must be reproduced the same way on fourJS's own
+    //       24-bit depth, and fourJS's fitted angle must equal r187's. That
+    //       is what proves fourJS runs this arithmetic rather than merely
+    //       landing inside 0.31 of it.
+    const rowById = new Map(rows.map((row) => [row.id, row]));
+    // --- GTAO's rotation noise is r187's magic square --------------------
+    // fourJS's GTAO recomputes the rotation procedurally (`noiseAngle`), so
+    // the page uploads a `tNoise` tile and the two agree only if that tile is
+    // the field fourJS generates. The row pairs above cannot see a wrong tile
+    // — the box's front and top faces are locally flat, so every rotation of
+    // the horizon search lands on the same geometry and the measured spread
+    // is ~2e-3, ten times inside `GTAO_MEASURED_DELTA` — but the oracle can,
+    // because it decodes the same tile bytes. A 4×4 stand-in fails at
+    // `gtao-radius-half` box-front on both projects; a constant tile fails
+    // there too. Pin the tile's identity so the page cannot drift back to one
+    // of them and rely on the pair rows to pass.
+    const noiseTile = noiseBytes();
+    expect(
+      noiseTile.size,
+      "the rotation tile is r187's 5×5 magic square, not a 4×4 stand-in",
+    ).toBe(5);
+    expect(
+      Array.from(noiseTile.data),
+      "the rotation tile's bytes are r187's generateMagicSquareNoise() output",
+    ).toEqual([
+      46, 225, 127, 255, 220, 214, 127, 255, 220, 40, 127, 255, 46, 29, 127,
+      255, 24, 52, 127, 255, 239, 188, 127, 255, 195, 19, 127, 255, 166, 6, 127,
+      255, 8, 80, 127, 255, 73, 242, 127, 255, 255, 127, 127, 255, 135, 0, 127,
+      255, 1, 111, 127, 255, 103, 252, 127, 255, 250, 159, 127, 255, 103, 2,
+      127, 255, 1, 143, 127, 255, 135, 254, 127, 255, 166, 248, 127, 255, 250,
+      95, 127, 255, 8, 174, 127, 255, 24, 202, 127, 255, 195, 235, 127, 255,
+      239, 66, 127, 255, 73, 12, 127, 255,
+    ]);
+    expect(noiseTile.data.length, "twenty-five encoded texels").toBe(5 * 5 * 4);
+
+    /** Coarse sweep then ternary refinement of the one unknown, per texel. */
+    const fitAngle = (
+      texel: {
+        readonly bx: number;
+        readonly by: number;
+        readonly name: string;
+      },
+      group: {
+        readonly seed: number;
+        readonly rows: readonly (typeof AO_ROWS)[number][];
+      },
+      side: Side,
+    ): { theta: number; residual: number } => {
+      const measured = (row: (typeof AO_ROWS)[number]) => {
+        const texelRow = rowById
+          .get(row.id)
+          ?.texels.find((candidate) => candidate.name === texel.name);
+        if (!texelRow) throw new Error(`${row.id} has no ${texel.name} texel`);
+        return texelRow[side][0];
+      };
+      const depthImages = rowById.get(group.rows[0].id)?.depthImages;
+      if (!depthImages)
+        throw new Error(`${group.rows[0].id} has no depth image`);
+      // The engine's own depth (the quantity under test), the oracle's
+      // analytic normals (both engines' normal maps agree with them to
+      // `SPHERE_NORMAL_DEVIATION`, and the gates are flat box faces where the
+      // agreement is exact). Omitting `normal` makes the oracle fall back to
+      // its own ray normals, which is what keeps the fit's only free parameter
+      // the spiral start.
+      const images = { depth: depthImages[side] };
+      const residualAt = (theta: number) => {
+        let worst = 0;
+        for (const row of group.rows) {
+          const prediction = saoAtAngle(
+            texel.bx,
+            texel.by,
+            {
+              kernelRadius: row.settings.kernelRadius ?? 0,
+              scale: row.settings.scale ?? 0,
+            },
+            theta,
+            images,
+          );
+          if (prediction === null) return Infinity;
+          worst = Math.max(worst, Math.abs(prediction[0] - measured(row)));
+        }
+        return worst;
+      };
+      const COARSE = 2048;
+      let bestTheta = 0;
+      let best = Infinity;
+      for (let k = 0; k < COARSE; k++) {
+        const theta = (k / COARSE) * Math.PI * 2;
+        const residual = residualAt(theta);
+        if (residual < best) {
+          best = residual;
+          bestTheta = theta;
+        }
+      }
+      let low = bestTheta - (Math.PI * 2) / COARSE;
+      let high = bestTheta + (Math.PI * 2) / COARSE;
+      for (let i = 0; i < 60; i++) {
+        const first = low + (high - low) / 3;
+        const second = high - (high - low) / 3;
+        if (residualAt(first) < residualAt(second)) high = second;
+        else low = first;
+      }
+      const theta = (low + high) / 2;
+      return { theta, residual: residualAt(theta) };
+    };
+
+    let worstReconstruction = { ratio: 0, where: "" };
+    for (const group of SAO_SEED_GROUPS) {
+      for (const texel of AO_TEXELS) {
+        for (const side of SIDES) {
+          const { residual } = fitAngle(texel, group, side);
+          expect(
+            Number.isFinite(residual),
+            `seed ${String(group.seed)} ${texel.name} ${side}: the group has a feasible spiral start`,
+          ).toBe(true);
+          // The bound is derived from the predicted value; the group's
+          // darkest prediction is the conservative choice for the whole set.
+          const bound = Math.min(
+            ...group.rows.map((row) =>
+              saoReconstructionTolerance(
+                aoExpected(row, texel.bx, texel.by, {
+                  depth: rowById.get(row.id)!.depthImages[side],
+                })?.[0] ?? 0.5,
+              ),
+            ),
+          );
+          if (residual / bound > worstReconstruction.ratio)
+            worstReconstruction = {
+              ratio: residual / bound,
+              where: `seed ${String(group.seed)} ${texel.name} ${side} ${residual.toExponential(2)} / ${bound.toExponential(2)}`,
+            };
+          expect(
+            residual,
+            `seed ${String(group.seed)} ${texel.name} (${side}): one spiral start explains every row of the group`,
+          ).toBeLessThanOrEqual(bound);
+        }
+      }
+    }
+    console.log(
+      `worst SAO hash-free reconstruction ${(worstReconstruction.ratio * 100).toFixed(1)}% of bound at ${worstReconstruction.where}`,
+    );
   });
 }

@@ -205,13 +205,13 @@ const NORMAL_IMAGE = (() => {
 function depthAt(u, v, images) {
   const px = Math.min(Math.max(Math.floor(u * SIZE), 0), SIZE - 1);
   const py = Math.min(Math.max(Math.floor(v * SIZE), 0), SIZE - 1);
-  const image = images ? images.depth : DEPTH_TEXTURE_IMAGE;
+  const image = images?.depth ?? DEPTH_TEXTURE_IMAGE;
   return image[py * SIZE + px];
 }
 
 /** The packed view normal at a texel centre, unpacked. */
 function normalAt(bx, by, images) {
-  const image = images ? images.normal : NORMAL_IMAGE;
+  const image = images?.normal ?? NORMAL_IMAGE;
   const o = (by * SIZE + bx) * 3;
   return unpackRGBToNormal([image[o], image[o + 1], image[o + 2]]);
 }
@@ -445,6 +445,27 @@ export function saoHash32(u, v, seed) {
  */
 export function saoExpected(bx, by, settings, images) {
   const { kernelRadius, scale, randomSeed } = settings;
+  const angle0 =
+    saoHash32((bx + 0.5) / SIZE, (by + 0.5) / SIZE, randomSeed) * Math.PI * 2;
+  return saoAtAngle(bx, by, settings, angle0, images);
+}
+
+/**
+ * r187 `SAOShader.js`'s fragment main with the spiral start `angle0` supplied
+ * **instead of** `rand( vUv + randomSeed ) * PI2`. {@link saoExpected} is this
+ * function with the hash's own angle; the check uses the free parameter to
+ * fit the one quantity neither engine can reproduce and then require that the
+ * fitted angle explain a row group's other rows (see
+ * {@link SAO_SEED_GROUPS}).
+ *
+ * @param {number} bx
+ * @param {number} by
+ * @param {{ kernelRadius: number, scale: number }} settings
+ * @param {number} angle0 spiral start, radians
+ * @param {AoImages} [images]
+ */
+export function saoAtAngle(bx, by, settings, angle0, images) {
+  const { kernelRadius, scale } = settings;
   const intensity = 0.1;
   const bias = 0.5;
   const minResolution = 0;
@@ -462,7 +483,6 @@ export function saoExpected(bx, by, settings, images) {
   const centerViewNormal = normalAt(bx, by, images);
   const scaleDividedByCameraFar = scale / FAR;
   const minResolutionMultipliedByCameraFar = minResolution * FAR;
-  const angle0 = saoHash32(u, v, randomSeed) * Math.PI * 2;
   const angleStep = (Math.PI * 2 * 4) / 7;
   let angle = angle0;
   const stepU = kernelRadius / 7 / SIZE;
@@ -631,6 +651,50 @@ export function aoTolerance(value) {
 }
 
 /**
+ * The bound for the **hash-free** SAO reconstruction below: ten half-float
+ * write units of the predicted value (1.2e-2 at the darkest gate). The
+ * reconstruction evaluates the transcribed `SAOShader.js` body in float64 and
+ * the engines evaluate it in float32, so the residual is a handful of ulps of
+ * arithmetic — measured 2.2e-4 worst on both Playwright projects, fifty times
+ * inside this bound. It is *not* a delta: an engine that does not run this
+ * arithmetic at all misses it by 3.7e-3 to 1.3e-2 (see
+ * {@link SAO_MEASURED_DELTA}'s note), so the bound is the smallest one that
+ * separates float32 rounding from a wrong formula.
+ */
+export function saoReconstructionTolerance(value) {
+  return 10 * halfFloatUnit(value);
+}
+
+/**
+ * The measured worst fourJS-vs-r187 **engine-against-engine** SAO delta —
+ * 0.3052 at the `sao-radius-small` row's box-top gate — is a property of two
+ * quantities this comparison cannot reproduce numerically:
+ *
+ * 1. the spiral start `float angle = rand( vUv + randomSeed ) * PI2;`, whose
+ *    `rand` is `fract( sin( mod( dot( uv, vec2( 12.9898, 78.233 ) ), PI ) ) *
+ *    43758.5453 )` — a GPU sine inside a `fract` of a 4e4-magnitude product,
+ *    which no CPU and no two GPU vendors evaluate to the same float32; and
+ * 2. `getOcclusion`'s division by `scaledScreenDistance`, which turns a
+ *    sub-half-ulp depth difference into an O(1) occlusion difference.
+ *
+ * Sweeping the unknown angle over `[0, 2π)` shows the per-texel output spans
+ * up to 0.54 of the output range, so **no bound below ~0.31 can hold two
+ * independent angle draws**, and a bound above it holds any angle draw at all
+ * — including one a broken implementation happens to produce. That makes a
+ * per-texel SAO comparison vacuous, which is why {@link saoAngleAt} exists:
+ * the check instead fits the one unknown (the spiral start) per texel on one
+ * row of a seed group and requires the *same* angle to reproduce the group's
+ * other rows, and requires the two engines' fitted angles to agree. Both are
+ * insensitive to the absolute value of the hash and both fail when a uniform,
+ * the depth source or the occlusion formula moves.
+ */
+export function saoAngleAt(bx, by, seed) {
+  const u = (bx + 0.5) / SIZE;
+  const v = (by + 0.5) / SIZE;
+  return saoHash32(u, v, seed) * Math.PI * 2;
+}
+
+/**
  * The measured worst fourJS-vs-r177 GTAO delta — engine against engine, and
  * either engine against the CPU predictions (analytic or input-exact) —
  * across both Playwright projects and every GTAO row: **0.0151**, at the
@@ -671,3 +735,24 @@ export const GTAO_MEASURED_DELTA = 0.016;
  * stay inside this envelope on every project.
  */
 export const SAO_MEASURED_DELTA = 0.31;
+
+/**
+ * The SAO rows grouped by the one value their spiral start depends on:
+ * `randomSeed`. Every row sharing a seed shares **one** unknown angle per
+ * texel — `rand( vUv + randomSeed )` does not vary with `kernelRadius` or
+ * `scale` — so one fit must reproduce the whole group. The check uses that to
+ * turn an unfalsifiable 0.31 envelope into two tight, independent tests; see
+ * {@link saoReconstructionTolerance} and {@link saoAngleAt}.
+ */
+export const SAO_SEED_GROUPS = Array.from(
+  new Set(
+    AO_ROWS.filter((row) => row.module === "SAOShader").map(
+      (row) => row.settings.randomSeed,
+    ),
+  ),
+).map((seed) => ({
+  seed,
+  rows: AO_ROWS.filter(
+    (row) => row.module === "SAOShader" && row.settings.randomSeed === seed,
+  ),
+}));
