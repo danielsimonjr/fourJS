@@ -454,6 +454,17 @@ export const SPHERE_NORMAL_DEVIATION = 2 ** -8;
  * artefact — while the CPU-vs-rendered tolerance above stays at two whole
  * units because a value can land on either side of a half-float midpoint.
  */
+export const MIN_GATE_DEPTH_GAP = (() => {
+  const depths = GATES.filter(
+    (gate) => sceneTexel(gate.bx, gate.by).kind !== "background",
+  ).map((gate) => sceneTexel(gate.bx, gate.by).depth);
+  let smallest = Infinity;
+  for (let a = 0; a < depths.length; a++)
+    for (let b = a + 1; b < depths.length; b++)
+      smallest = Math.min(smallest, Math.abs(depths[a] - depths[b]));
+  return smallest;
+})();
+
 // ---------------------------------------------------------------------------
 // Shared bilinear sample and SwiftShader trig
 // ---------------------------------------------------------------------------
@@ -504,16 +515,7 @@ export function bilinearFootprint(x, y, width = SIZE, height = SIZE) {
   ]);
 }
 
-/**
- * SwiftShader's runtime `sin`/`cos` (`src/Pipeline/ShaderCore.cpp`).
- *
- * Playwright pins ANGLE and Dawn to SwiftShader. A GLSL `cos(literal)` is
- * constant-folded with host libm, but `cos`/`sin` of a **uniform** run this
- * order-5 polynomial of `sin(2πx)` on `[-1/4, 1/4]`, in float32, after the
- * same range reduction. `#1409e-6` uses it for the halftone grid; a later
- * packet's `fract(sin(dot(...)))` hash should call {@link swiftShaderSin}
- * rather than copying the polynomial.
- */
+/** SwiftShader `Sin5` coefficients and the range-reduction constants, in float32. */
 const SWIFT_SQRT3 = Math.fround(Math.sqrt(3));
 const SWIFT_SIN_A = Math.fround((36288 - 20736 * SWIFT_SQRT3) / 5);
 const SWIFT_SIN_B = Math.fround(288 * SWIFT_SQRT3 - 540);
@@ -542,7 +544,16 @@ function swiftSin5(x) {
   );
 }
 
-/** SwiftShader `Sin`: range-reduce then the order-5 polynomial. */
+/**
+ * SwiftShader's runtime `sin` (`src/Pipeline/ShaderCore.cpp`): range-reduce,
+ * then the order-5 polynomial.
+ *
+ * Playwright pins ANGLE and Dawn to SwiftShader. A GLSL `cos(literal)` is
+ * constant-folded with host libm, but `cos`/`sin` of a **uniform** run this
+ * polynomial of `sin(2πx)` on `[-1/4, 1/4]`, in float32. `#1409e-6` uses it
+ * for the halftone grid; a later packet's `fract(sin(dot(...)))` hash should
+ * call this rather than copying the polynomial.
+ */
 export function swiftShaderSin(angle) {
   const f = Math.fround;
   const scaled = f(f(f(angle) * f(-SWIFT_INV_TAU)) + SWIFT_QUARTER);
@@ -557,14 +568,3 @@ export function swiftShaderCos(angle) {
   const z = f(SWIFT_QUARTER - Math.abs(f(scaled - f(swiftRound(scaled)))));
   return swiftSin5(z);
 }
-
-export const MIN_GATE_DEPTH_GAP = (() => {
-  const depths = GATES.filter(
-    (gate) => sceneTexel(gate.bx, gate.by).kind !== "background",
-  ).map((gate) => sceneTexel(gate.bx, gate.by).depth);
-  let smallest = Infinity;
-  for (let a = 0; a < depths.length; a++)
-    for (let b = a + 1; b < depths.length; b++)
-      smallest = Math.min(smallest, Math.abs(depths[a] - depths[b]));
-  return smallest;
-})();
