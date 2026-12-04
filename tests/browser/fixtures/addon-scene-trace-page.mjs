@@ -384,6 +384,12 @@ async function probe(gpu) {
     ssr.uniforms.tNormal.value = texturePack.normal;
     ssr.uniforms.maxDistance.value = row.settings.maxDistance;
     ssr.uniforms.thickness.value = row.settings.thickness;
+    ssr.uniforms.cameraProjectionMatrix.value.copy(
+      projCamera.projectionMatrix,
+    );
+    ssr.uniforms.cameraInverseProjectionMatrix.value.copy(
+      projCamera.projectionMatrixInverse,
+    );
     readTarget.texture = texturePack.colour;
     prefill.material.uniforms.tDiffuse.value = texturePack.colour;
     reference.setRenderTarget(writeTarget);
@@ -396,11 +402,9 @@ async function probe(gpu) {
     blurPass2.render(reference, blurRenderTarget2, blurRenderTarget, 0, false);
     reference.setRenderTarget(writeTarget);
     composite.render(reference);
-    const reflectionSource =
-      row.scene === "reflective" ? session.native.color : session.native.color;
     native.renderEffect(
       createScreenSpaceReflectionPass({
-        source: reflectionSource,
+        source: session.native.color,
         camera: session.native.camera,
         target: ssrDestination,
         normals: session.native.normal.colorTexture,

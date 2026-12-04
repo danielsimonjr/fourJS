@@ -529,7 +529,10 @@ it("validates reflection attachments and updates projection and image-size unifo
   );
   expect(uniforms.projection).toEqual(Array.from(projection.elements));
   expect(uniforms.inverse).toEqual(Array.from(projection.invert().elements));
-  const normalTarget = target();
+  const normalTarget = new RenderTarget({
+    width: source.width,
+    height: source.height,
+  });
   const mappedPass = createScreenSpaceReflectionPass({
     ...options,
     target: destination,
