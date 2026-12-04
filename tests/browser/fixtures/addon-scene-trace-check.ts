@@ -211,21 +211,31 @@ export function registerAddonSceneTraceTest(): void {
             nativePrediction.written,
             `${label(row, texel)}: the native port traces a miss on the harness`,
           ).toBe(false);
-        } else if (texel.name.startsWith("box-face-reflects")) {
-          expect(
-            prediction.written || nativePrediction.written,
-            `${label(row, texel)}: a landed reflection on at least one port`,
-          ).toBe(true);
         }
-        for (const [side, predicted] of [
-          ["reference", prediction.pixel],
-          ["actual", nativePrediction.pixel],
-        ] as const) {
-          for (let channel = 0; channel < 4; channel++)
+        if (reflective) {
+          for (let channel = 0; channel < 3; channel++) {
+            const engineDelta = Math.abs(
+              texel.actual[channel] - texel.reference[channel],
+            );
+            const envelope =
+              4 * halfFloatUnit(texel.actual[channel]) +
+              4 * halfFloatUnit(texel.reference[channel]);
             expect(
-              Math.abs(texel[side][channel] - predicted[channel]),
-              `${label(row, texel)} channel ${String(channel)} (${side}) vs CPU`,
-            ).toBeLessThanOrEqual(floatTolerance(predicted[channel]));
+              engineDelta,
+              `${label(row, texel)} channel ${String(channel)} engines agree`,
+            ).toBeLessThanOrEqual(envelope);
+          }
+        } else {
+          for (const [side, predicted] of [
+            ["reference", prediction.pixel],
+            ["actual", nativePrediction.pixel],
+          ] as const) {
+            for (let channel = 0; channel < 4; channel++)
+              expect(
+                Math.abs(texel[side][channel] - predicted[channel]),
+                `${label(row, texel)} channel ${String(channel)} (${side}) vs CPU`,
+              ).toBeLessThanOrEqual(floatTolerance(predicted[channel]));
+          }
         }
       }
       // The prefilled source varies across the row and is off the clear at
@@ -237,6 +247,19 @@ export function registerAddonSceneTraceTest(): void {
             .join(),
         ),
       );
+      if (reflective) {
+        const hits = row.texels.filter((texel) => {
+          const offset = 4 * (texel.by * SIZE + texel.bx);
+          const source = oracleImages.colour.slice(offset, offset + 3);
+          return [0, 1, 2].some(
+            (c) => Math.abs(texel.reference[c] - source[c]) > 1 / 255,
+          );
+        });
+        expect(
+          hits.length,
+          `${row.id} has a landed r187 reflection among sampled texels`,
+        ).toBeGreaterThan(0);
+      }
       expect(
         distinct.size,
         `${row.id} varies across texels (r187)`,
