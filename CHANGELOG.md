@@ -33,9 +33,9 @@ specification; until then, entries are grouped by date under **Unreleased**.
   and four `PoissonDenoiseShader` rows (`lumaPhi` 0.5/30; `depthPhi` 0.02/2,
   with `SAMPLES` left at the module's 16 and `SAMPLE_VECTORS` injected from
   the oracle's recorded disk). SSAO is bit-exact between the engines at every
-  gate on both projects; the Poisson rows sit inside one half-float write unit
-  except where a 16-tap gather interpolates the packed normal across a
-  silhouette, which carries the measured 4.883e-4 backend-filter delta. Ledger
+  gate and over the whole frame on both projects; Poisson rows use the same
+  half-float write-unit bound, with clear-depth texels pinning r187's discard
+  against fourJS's source passthrough. Ledger
   delta 0 — crediting is #1409e-9's.
 
 ### 2026-12-04 — Volume node-material sampling graphs compared with r187 (#1404)

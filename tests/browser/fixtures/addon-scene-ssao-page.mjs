@@ -222,10 +222,9 @@ async function probe(gpu) {
 
   // Both engines consume the *same* three images, as #1409e-1 does: fourJS's
   // own readbacks are uploaded to fourJS and handed to r187 as `DataTexture`
-  // copies. The harness's two depth copies can differ by one half-float step
-  // at a silhouette texel (measured 4.9e-4 at `(23, 11)`, which the Poisson
-  // gather reaches from the sphere gate), so sampling each engine's own copy
-  // would measure the harness rather than the shader.
+  // copies. Sampling each engine's own depth attachment would measure the
+  // harness rather than the shader (fourJS's 24-bit staircase versus r187's
+  // half-float copy), so both sides upload one shared depth image.
   const nativeDepth = new Float32Array(
     await session.native.renderer.readPixels(session.native.depth),
   );
@@ -376,8 +375,9 @@ async function probe(gpu) {
             camera: session.native.camera,
             target: destination,
             kernel: SSAO_KERNEL,
-            normals: session.native.normal.colorTexture,
+            normals: nativeNormalTexture,
             noise: nativeSsaoNoise,
+            depthTexture: nativeDepthTexture,
             kernelRadius: row.settings.kernelRadius,
             minDistance: row.settings.minDistance,
             maxDistance: row.settings.maxDistance,
@@ -428,6 +428,9 @@ async function probe(gpu) {
         uniform: row.uniform,
         values: row.values,
         settings: row.settings,
+        ...(row.module === "SSAOShader"
+          ? { frame: { actual, reference: expected } }
+          : {}),
         texels: TEXELS.map(({ name, bx, by }) => {
           const offset = 4 * (by * SIZE + bx);
           return {

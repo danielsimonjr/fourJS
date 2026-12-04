@@ -6251,6 +6251,14 @@ depthWrite: false` or they cover the receiver in the color pass; and
 
 ## 2026-12-04
 
+- 2026-12-04 — **#1409e-4 review fixes (PR #1510).** Composer review: Poisson
+  `noise` render-target alias guard; depth validation allows `depthTexture`
+  without an attachment (hemisphere-shaped); Poisson clear-depth documented in
+  `docs/R187-SHADER-ADDONS.md` and pinned in the check; fourJS SSAO samples the
+  shared half-float depth copy with whole-frame bit-exact gating;
+  `POISSON_MEASURED_DELTA` removed (engines match at gates on one tolerance);
+  `hemisphere-ambient-occlusion-graph.test.mjs` evaluates the graph body against
+  `ssaoExpected`. Ledger stays **815 of 819**, delta 0.
 - 2026-12-04 — **#1409e-4 challenger audit (PR #1510, branch `cursor/parity-1409e4-ssao-poisson`).**
   Mutation sweep of `createHemisphereAmbientOcclusionPass` (16 mutations) and
   `createPoissonDenoisePass` (6): every shader-body mutation is caught only by

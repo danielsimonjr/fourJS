@@ -56,8 +56,10 @@ export function createPoissonDenoisePass(
     normalPhi = 5,
     depthPhi = 5,
   } = options;
+  const depthTexture = options.depthTexture;
   if (
-    !source.depthTexture ||
+    !(source.depthTexture || depthTexture) ||
+    source === target ||
     ![
       radius,
       samples,
@@ -84,9 +86,7 @@ export function createPoissonDenoisePass(
       "Expected sampleable scene depth and valid Poisson denoising parameters.",
     );
   if (
-    !(source.depthTexture || options.depthTexture) ||
-    source === target ||
-    [signal, normals, options.depthTexture].some(
+    [signal, normals, depthTexture, noise].some(
       (t) => t && "renderTarget" in t && t.renderTarget === target,
     )
   )
@@ -158,7 +158,7 @@ export function createPoissonDenoisePass(
     base.swizzle("w"),
   );
   const m = new Matrix4();
-  const depthInput = options.depthTexture;
+  const depthInput = depthTexture;
   const pass: EffectRenderPass = {
     kind: "effect",
     source: source.colorTexture,

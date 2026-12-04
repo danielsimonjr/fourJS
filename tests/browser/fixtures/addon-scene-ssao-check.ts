@@ -1,15 +1,13 @@
 import { expect, test } from "@playwright/test";
 import { loadProbe } from "./cube-background-check.js";
-import { CLEAR } from "./addon-scene-inputs-expected.mjs";
+import { CLEAR, SIZE } from "./addon-scene-inputs-expected.mjs";
 import {
   ROWS,
   analyticEligible,
   TEXELS,
-  POISSON_MEASURED_DELTA,
   engineTolerance,
   expected,
   halfFloatOf,
-  singleSurfaceFootprint,
   ssaoThresholdMargins,
   tolerance,
 } from "./addon-scene-ssao-expected.mjs";
@@ -30,6 +28,7 @@ interface Row {
   readonly settings: Record<string, number>;
   readonly texels: TexelRow[];
   readonly clearTexel: { actual: number[]; reference: number[] };
+  readonly frame?: { actual: number[]; reference: number[] };
 }
 
 interface Images {
@@ -228,16 +227,9 @@ export function registerAddonSceneSsaoTest(): void {
             const delta = Math.abs(pixels[channel] - prediction[channel]);
             if (delta > worst.delta)
               worst = { delta, where: `${label(row, texel)} ${what}` };
-            // Engine against engine: the write unit, except where a Poisson
-            // gather interpolates the packed normal across a silhouette —
-            // a backend's own filter arithmetic, documented on
-            // POISSON_MEASURED_DELTA. A single-surface footprint never relaxes.
             const bound =
               what === "fourJS vs r187"
-                ? row.module === "PoissonDenoiseShader" &&
-                  !singleSurfaceFootprint(texel.bx, texel.by)
-                  ? POISSON_MEASURED_DELTA
-                  : engineTolerance(prediction[channel])
+                ? engineTolerance(prediction[channel])
                 : tolerance(prediction[channel]);
             expect(
               delta,
@@ -249,8 +241,9 @@ export function registerAddonSceneSsaoTest(): void {
         // linear-depth gap sits at least 1e-4 from both thresholds. Re-derive
         // that margin from the oracle here instead of trusting the sentence: a
         // sample sitting on a threshold flips the occlusion count between the
-        // engines for a rounding-sized reason, and fourJS samples the 24-bit
-        // attachment while r187 samples the half-float copy.
+        // engines for a rounding-sized reason. Both sides sample the shared
+        // half-float depth copy; the SSAO frame comparison below guards the
+        // whole image, not only these gates.
         if (row.module === "SSAOShader") {
           const margins = ssaoThresholdMargins(
             texel.bx,
@@ -267,6 +260,33 @@ export function registerAddonSceneSsaoTest(): void {
               `${label(row, texel)} threshold margin`,
             ).toBeGreaterThanOrEqual(1e-4);
         }
+      }
+
+      if (row.module === "SSAOShader") {
+        const frame = row.frame;
+        if (frame === undefined)
+          throw new Error(`${row.id}: SSAO rows must return the full frame`);
+        expect(frame.actual.length, `${row.id} frame length`).toBe(
+          4 * SIZE * SIZE,
+        );
+        expect(frame.reference.length, `${row.id} frame reference length`).toBe(
+          4 * SIZE * SIZE,
+        );
+        for (let by = 0; by < SIZE; by++)
+          for (let bx = 0; bx < SIZE; bx++) {
+            if (bx === 0 && by === 0) continue;
+            const offset = 4 * (by * SIZE + bx);
+            for (let channel = 0; channel < 3; channel++) {
+              const ref = frame.reference[offset + channel];
+              const delta = Math.abs(
+                frame.actual[offset + channel] - ref,
+              );
+              expect(
+                delta,
+                `${row.id} frame (${String(bx)},${String(by)}) channel ${String(channel)} fourJS vs r187`,
+              ).toBeLessThanOrEqual(engineTolerance(ref));
+            }
+          }
       }
     }
     console.log(

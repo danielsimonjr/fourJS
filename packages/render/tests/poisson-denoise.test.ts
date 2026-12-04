@@ -95,7 +95,32 @@ it("keeps the attachment-bound default and accepts an explicit red-channel depth
     createPoissonDenoisePass({ ...options, noise: target.colorTexture }),
   ).toThrow();
 
-  for (const pass of [plain, copied]) pass.dispose();
+  source.dispose();
+  target.dispose();
+  normals.dispose();
+  depth.dispose();
+});
+
+it("accepts an explicit depth copy when the source has no depth attachment", () => {
+  const camera = new OrthographicCamera(),
+    source = new RenderTarget({ width: 16, height: 8 }),
+    target = new RenderTarget({ width: 16, height: 8 }),
+    normals = new Texture({
+      width: 1,
+      height: 1,
+      data: Uint8Array.of(128, 128, 255, 255),
+    });
+  const depth = new Texture({ width: 16, height: 8 });
+  const pass = createPoissonDenoisePass({
+    source,
+    camera,
+    normals,
+    target,
+    depthTexture: depth,
+  });
+  if (pass.effect.kind !== "graph") throw Error("Expected graph");
+  expect(pass.effect.sourceDepth).toBeUndefined();
+  expect(pass.effect.textures).toMatchObject({ sourceDepth: depth });
   source.dispose();
   target.dispose();
   normals.dispose();

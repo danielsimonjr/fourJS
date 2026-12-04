@@ -77,7 +77,6 @@ export function expected(
 ): readonly [number, number, number, number] | null;
 export function tolerance(value: number): number;
 export function engineTolerance(value: number): number;
-export const POISSON_MEASURED_DELTA: number;
 export function singleSurfaceFootprint(bx: number, by: number): boolean;
 export function poissonFootprint(
   bx: number,

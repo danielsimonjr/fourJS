@@ -871,35 +871,13 @@ export function tolerance(value) {
  * without either being wrong; `halfFloatUnit(0)` would report that step as the
  * denormal floor and leave no head-room at all.
  *
- * The Poisson rows carry a **measured engine delta** on top of this and do not
- * use it; see {@link POISSON_MEASURED_DELTA}. SSAO is bit-exact between the
- * engines on both Playwright projects, so this bound is what applies there.
+ * SSAO and Poisson rows on the scene-input harness both use the shared
+ * half-float depth copy on fourJS and r187, and the check applies this bound
+ * for every fourJS-versus-r187 comparison.
  */
 export function engineTolerance(value) {
   return halfFloatUnit(value) + 2 ** -24;
 }
-
-/**
- * The Poisson rows' **measured** fourJS-vs-r187 delta: **4.883e-4**, at the
- * `poisson-luma-narrow` row's `box-occludes-sphere` gate on both Playwright
- * projects.
- *
- * The cause is the gather, not the fragment: that gate's 16-tap footprint
- * covers box, sphere and background texels (`poissonFootprint` reports 25, 19
- * and 5), so several taps bilinearly interpolate the **packed view normal**
- * across a surface discontinuity. Interpolating a discontinuous normal is a
- * backend's own filtering business — WebGL 2 and WebGPU round the half-float
- * lerp differently — and `normalSimilarity` then raises the difference to
- * `normalPhi`, so a sub-texel filter difference reaches the output.
- *
- * Every gate whose footprint stays on one surface is bit-exact between the
- * engines (`box-front` at `(16, 12)`, all 51 taps on the box, compares 1.00000
- * against 1.00000). The check therefore applies {@link engineTolerance}
- * wherever {@link singleSurfaceFootprint} holds and this measured bound only
- * where the gather crosses a silhouette — it never relaxes a single-surface
- * row.
- */
-export const POISSON_MEASURED_DELTA = 4.9e-4;
 
 /** Whether one Poisson row's gather at a texel stays on that texel's surface. */
 export function singleSurfaceFootprint(bx, by) {
