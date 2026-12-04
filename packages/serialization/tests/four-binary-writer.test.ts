@@ -463,3 +463,493 @@ describe("the writer refuses a package no reader would accept (§96, §79)", () 
     expect(error.context).toEqual({ expected: SCENE_FORMAT_VERSION, found: 2 });
   });
 });
+
+/* Challenger tests (the C-Team relay). Each target below is an adversarial
+ * probe the packet's own tests do not make; a test left failing marks a
+ * defect, not a TODO. */
+
+describe("the bytes parse independently, field by field (DataView, little-endian)", () => {
+  // A package with every section kind, so the walk crosses records of all ids.
+  const bytes = encodeFourBinaryPackage({
+    document,
+    manifest: {
+      alpha: { url: "/alpha.png", hash: "sha256-01" },
+      beta: { url: "/beta.png" },
+    },
+    blobs: [
+      { key: "beta", bytes: Uint8Array.from([4, 5, 6, 7]) },
+      { key: "alpha", bytes: Uint8Array.from([8]) },
+    ],
+  });
+
+  /** A fully independent little-endian parse of the whole package. */
+  function parse(bytes: Uint8Array) {
+    const read = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const magic = String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]);
+    const header = {
+      magic,
+      formatVersion: read.getUint16(4, true),
+      flags: read.getUint16(6, true),
+      headerBytes: read.getUint16(8, true),
+      chunkCount: read.getUint16(10, true),
+      byteLength: read.getUint32(12, true),
+    };
+    const chunks: {
+      id: string;
+      start: number;
+      end: number;
+      payloadBytes: number;
+    }[] = [];
+    let offset = header.headerBytes;
+    for (let i = 0; i < header.chunkCount; i += 1) {
+      const id = String.fromCharCode(
+        bytes[offset],
+        bytes[offset + 1],
+        bytes[offset + 2],
+        bytes[offset + 3],
+      );
+      const payloadBytes = read.getUint32(offset + 4, true);
+      const start = offset;
+      const end = offset + 8 + payloadBytes;
+      expect(end).toBeLessThanOrEqual(header.byteLength);
+      chunks.push({ id, start, end, payloadBytes });
+      offset = end;
+    }
+    return { header, chunks, walkEnd: offset };
+  }
+
+  const { header, chunks, walkEnd } = parse(bytes);
+
+  it("decodes every header field as the guide's table spells it", () => {
+    expect(header).toEqual({
+      magic: "FOUR",
+      formatVersion: 1,
+      flags: 0,
+      headerBytes: 16,
+      chunkCount: 4,
+      byteLength: bytes.length,
+    });
+    expect(header.byteLength).toBe(bytes.length);
+    expect(bytes.byteOffset).toBe(0);
+  });
+
+  it("walks the records with no gap, no overlap, and no byte left over", () => {
+    expect(chunks[0].start).toBe(header.headerBytes);
+    for (let i = 1; i < chunks.length; i += 1) {
+      expect(chunks[i].start).toBe(chunks[i - 1].end);
+    }
+    expect(walkEnd).toBe(header.byteLength);
+    expect(header.byteLength).toBe(bytes.length);
+  });
+
+  it("emits every chunk id as four uppercase ASCII characters in canonical order", () => {
+    expect(chunks.map(({ id }) => id)).toEqual([
+      "SCEN",
+      "MANI",
+      "BLOB",
+      "BLOB",
+    ]);
+    for (const { id } of chunks) {
+      expect(id).toMatch(/^[A-Z]{4}$/);
+    }
+  });
+
+  it("carries a BLOB key prefix whose two parts sum to the payload length", () => {
+    for (const chunk of chunks.filter(({ id }) => id === "BLOB")) {
+      const keyBytes = new DataView(
+        bytes.buffer,
+        bytes.byteOffset + chunk.start + 8,
+      ).getUint16(0, true);
+      expect(2 + keyBytes).toBeLessThanOrEqual(chunk.payloadBytes);
+    }
+  });
+});
+
+describe("MANI and BLOB order keys by UTF-8 bytes, not by UTF-16 code units", () => {
+  // U+FF61 (HALFWIDTH IDEOGRAPHIC FULL STOP) encodes to `EF BD A1`; U+1F600
+  // (an astral-plane emoji) encodes to `F0 9F 98 80`. UTF-8 byte order puts
+  // U+FF61 first. UTF-16 *code-unit* order puts U+1F600 first, because its
+  // lead surrogate 0xD83D is below 0xFF61 — the exact case where the two
+  // orders disagree, and the one a plain `Array.prototype.sort` gets wrong.
+  const halfwidth = "\uFF61";
+  const astral = "\u{1F600}";
+  const canonicalOrder = ["a", halfwidth, astral];
+
+  const manifest = {
+    [astral]: { url: "/astral.png" },
+    [halfwidth]: { url: "/halfwidth.png" },
+    a: { url: "/a.png" },
+  };
+  const bytes = encodeFourBinaryPackage({
+    document,
+    manifest,
+    blobs: [
+      { key: astral, bytes: Uint8Array.from([3]) },
+      { key: halfwidth, bytes: Uint8Array.from([2]) },
+      { key: "a", bytes: Uint8Array.from([1]) },
+    ],
+  });
+  const records = chunkRecords(bytes);
+
+  // Non-vacuousness guard: if these keys ever stop distinguishing the two
+  // orders, this test no longer tests UTF-8 ordering and must be re-keyed.
+  it("uses keys whose UTF-16 order genuinely differs from their UTF-8 order", () => {
+    const codeUnitOrder = [astral, halfwidth].sort();
+    expect(codeUnitOrder).toEqual([astral, halfwidth]);
+    expect(canonicalOrder.slice(1)).toEqual([halfwidth, astral]);
+  });
+
+  it("writes the manifest keys in ascending UTF-8 byte order", () => {
+    const text = new TextDecoder().decode(records[1].payload);
+    expect(text).toBe(
+      `{"a":{"url":"/a.png"},"${halfwidth}":{"url":"/halfwidth.png"},"${astral}":{"url":"/astral.png"}}`,
+    );
+    expect(JSON.parse(text) && Object.keys(JSON.parse(text))).toEqual(
+      canonicalOrder,
+    );
+  });
+
+  it("writes the BLOB chunks in the same UTF-8 byte order", () => {
+    expect(records.slice(2).map(blobKey)).toEqual(canonicalOrder);
+  });
+});
+
+describe("the u16 BLOB-key ceiling is a UTF-8 byte count, not a UTF-16 length", () => {
+  /** The longest key of `bytesPerChar`-byte characters that fits 65 535 bytes. */
+  const keyOf = (chars: number, character: string) => character.repeat(chars);
+
+  it("accepts a three-byte-character key of exactly 65 535 UTF-8 bytes", () => {
+    // 21 845 × U+FF61 = 65 535 UTF-8 bytes; its UTF-16 length is 21 845.
+    const key = keyOf(21_845, "\uFF61");
+    expect(new TextEncoder().encode(key).length).toBe(
+      FOUR_BINARY_MAXIMUM_BLOB_KEY_BYTES,
+    );
+    const record = chunkRecords(
+      encodeFourBinaryPackage({
+        document,
+        manifest: { [key]: { url: "/max" } },
+        blobs: [{ key, bytes: Uint8Array.from([1]) }],
+      }),
+    )[2];
+    expect(blobKey(record)).toBe(key);
+    expect(record.payloadBytes).toBe(
+      2 + FOUR_BINARY_MAXIMUM_BLOB_KEY_BYTES + 1,
+    );
+  });
+
+  it("refuses 65 536 UTF-8 bytes of the same three-byte characters", () => {
+    const key = keyOf(21_845, "\uFF61") + "a";
+    expect(new TextEncoder().encode(key).length).toBe(
+      FOUR_BINARY_MAXIMUM_BLOB_KEY_BYTES + 1,
+    );
+    refusal(
+      () =>
+        encodeFourBinaryPackage({
+          document,
+          manifest: { [key]: { url: "/over" } },
+          blobs: [{ key, bytes: Uint8Array.from([1]) }],
+        }),
+      "INVALID_SCENE_GRAPH",
+    );
+  });
+
+  it("refuses an astral key whose UTF-16 length is far below the ceiling but whose UTF-8 length is over it", () => {
+    // 16 384 × U+1F600 = 65 536 UTF-8 bytes; the UTF-16 length is only
+    // 32 768 code units, which a code-unit check would wrongly accept.
+    const key = keyOf(16_384, "\u{1F600}");
+    expect(key.length).toBe(32_768);
+    expect(key.length).toBeLessThan(FOUR_BINARY_MAXIMUM_BLOB_KEY_BYTES);
+    expect(new TextEncoder().encode(key).length).toBe(
+      FOUR_BINARY_MAXIMUM_BLOB_KEY_BYTES + 1,
+    );
+    refusal(
+      () =>
+        encodeFourBinaryPackage({
+          document,
+          manifest: { [key]: { url: "/over" } },
+          blobs: [{ key, bytes: Uint8Array.from([1]) }],
+        }),
+      "INVALID_SCENE_GRAPH",
+    );
+  });
+});
+
+describe("the §96 byte ceiling is measured on the final byte length, headers and records included", () => {
+  /** Overhead of the fixed parts of the exact-limit package below. */
+  function overheadFor(manifestText: string, key: string): number {
+    const sceneBytes = new TextEncoder().encode(
+      encodeSceneDocument(document),
+    ).length;
+    const manifestBytes = new TextEncoder().encode(manifestText).length;
+    return (
+      FOUR_BINARY_HEADER_BYTES +
+      (FOUR_BINARY_CHUNK_HEADER_BYTES + sceneBytes) +
+      (FOUR_BINARY_CHUNK_HEADER_BYTES + manifestBytes) +
+      (FOUR_BINARY_CHUNK_HEADER_BYTES + 2 + key.length)
+    );
+  }
+
+  it("accepts a package whose final byte length is exactly FOUR_BINARY_MAXIMUM_BYTES", () => {
+    const manifestText = '{"big":{"url":"/big.bin"}}';
+    const key = "big";
+    const blobBytes =
+      FOUR_BINARY_MAXIMUM_BYTES - overheadFor(manifestText, key);
+    expect(blobBytes).toBeGreaterThan(0);
+    const bytes = encodeFourBinaryPackage({
+      document,
+      manifest: { [key]: { url: "/big.bin" } },
+      blobs: [{ key, bytes: new Uint8Array(blobBytes) }],
+    });
+    // Both the field and the array sit exactly on the ceiling: an off-by-one
+    // anywhere in the measurement (a forgotten record header, the package
+    // header, or the key prefix) moves one of these two numbers off it.
+    expect(
+      new DataView(bytes.buffer, bytes.byteOffset).getUint32(12, true),
+    ).toBe(FOUR_BINARY_MAXIMUM_BYTES);
+    expect(bytes.length).toBe(FOUR_BINARY_MAXIMUM_BYTES);
+  });
+
+  it("refuses one byte past it, reporting the final byte length as observed", () => {
+    const manifestText = '{"big":{"url":"/big.bin"}}';
+    const key = "big";
+    const blobBytes =
+      FOUR_BINARY_MAXIMUM_BYTES - overheadFor(manifestText, key) + 1;
+    const error = refusal(
+      () =>
+        encodeFourBinaryPackage({
+          document,
+          manifest: { [key]: { url: "/big.bin" } },
+          blobs: [{ key, bytes: new Uint8Array(blobBytes) }],
+        }),
+      "UNTRUSTED_INPUT_REJECTED",
+    );
+    expect(error.context?.limitName).toBe("byteLength");
+    expect(error.context?.observed).toBe(FOUR_BINARY_MAXIMUM_BYTES + 1);
+  });
+
+  it("accepts exactly FOUR_BINARY_MAXIMUM_CHUNKS chunks and refuses one more", () => {
+    const build = (extra: number) => {
+      const blobs = Array.from(
+        { length: FOUR_BINARY_MAXIMUM_CHUNKS - 2 + extra },
+        (_, i) => {
+          const key = `k${String(i).padStart(4, "0")}`;
+          return { key, bytes: new Uint8Array(0) };
+        },
+      );
+      const manifest = Object.fromEntries(
+        blobs.map(({ key }) => [key, { url: `/${key}` }]),
+      );
+      return encodeFourBinaryPackage({ document, manifest, blobs });
+    };
+    const bytes = build(0);
+    expect(
+      new DataView(bytes.buffer, bytes.byteOffset).getUint16(10, true),
+    ).toBe(FOUR_BINARY_MAXIMUM_CHUNKS);
+    const error = refusal(() => build(1), "UNTRUSTED_INPUT_REJECTED");
+    expect(error.context?.limitName).toBe("chunkCount");
+    expect(error.context?.observed).toBe(FOUR_BINARY_MAXIMUM_CHUNKS + 1);
+  });
+});
+
+describe("the output does not alias the caller's input", () => {
+  it("does not change when the caller mutates its blob bytes after encoding", () => {
+    const callerBytes = Uint8Array.from([1, 2, 3, 4]);
+    const bytes = encodeFourBinaryPackage({
+      document,
+      manifest: { v: { url: "/v" } },
+      blobs: [{ key: "v", bytes: callerBytes }],
+    });
+    const snapshot = Uint8Array.from(bytes);
+    callerBytes.set([9, 9, 9, 9]);
+    expect(bytes).toEqual(snapshot);
+    // And the package does not share memory with the caller's buffer at all.
+    expect(bytes.buffer).not.toBe(callerBytes.buffer);
+  });
+
+  it("embeds only a nonzero-byteOffset view's bytes, not its backing buffer's", () => {
+    const backing = new Uint8Array(12);
+    backing.set([7, 8, 9, 10], 4);
+    const view = new Uint8Array(backing.buffer, 4, 4);
+    const bytes = encodeFourBinaryPackage({
+      document,
+      manifest: { v: { url: "/v" } },
+      blobs: [{ key: "v", bytes: view }],
+    });
+    const record = chunkRecords(bytes)[2];
+    expect([...record.payload.subarray(2 + 1)]).toEqual([7, 8, 9, 10]);
+    expect(record.payloadBytes).toBe(2 + 1 + 4);
+    backing.set([1, 1, 1, 1], 4);
+    expect([...bytes.subarray(bytes.length - 4)]).toEqual([7, 8, 9, 10]);
+  });
+});
+
+describe("the bytes type is exactly what the guide says", () => {
+  it("accepts a Buffer (a Uint8Array subclass) and writes the same bytes as a plain Uint8Array", () => {
+    const resource = [11, 22, 33];
+    // A pooled Buffer also has a nonzero byteOffset into its backing pool.
+    const buffer = Buffer.allocUnsafe(8);
+    buffer.set(resource, 0);
+    const fromBuffer = encodeFourBinaryPackage({
+      document,
+      manifest: { b: { url: "/b" } },
+      blobs: [{ key: "b", bytes: buffer.subarray(0, 3) }],
+    });
+    const fromPlain = encodeFourBinaryPackage({
+      document,
+      manifest: { b: { url: "/b" } },
+      blobs: [{ key: "b", bytes: Uint8Array.from(resource) }],
+    });
+    expect(fromBuffer).toEqual(fromPlain);
+  });
+
+  it("refuses a DataView and an ArrayBuffer as blob bytes", () => {
+    for (const bad of [
+      new DataView(new ArrayBuffer(4)),
+      new ArrayBuffer(4),
+    ] as unknown[]) {
+      const error = refusal(
+        () =>
+          encodeFourBinaryPackage({
+            document,
+            manifest: { b: { url: "/b" } },
+            blobs: [{ key: "b", bytes: bad as unknown as Uint8Array }],
+          }),
+        "INVALID_SCENE_GRAPH",
+      );
+      expect(error.message).toContain("Uint8Array");
+    }
+  });
+});
+
+describe("the same input in a different insertion order gives byte-identical output", () => {
+  it("reorders manifest rows and entry fields, and blob chunks, canonically", () => {
+    const astral = "\u{1F600}";
+    const halfwidth = "\uFF61";
+    const first = encodeFourBinaryPackage({
+      document,
+      manifest: {
+        [astral]: { url: "/astral", hash: "sha256-b" },
+        [halfwidth]: { hash: "sha256-a", url: "/halfwidth" },
+      },
+      blobs: [
+        { key: astral, bytes: Uint8Array.from([2]) },
+        { key: halfwidth, bytes: Uint8Array.from([1]) },
+      ],
+    });
+    const second = encodeFourBinaryPackage({
+      document,
+      manifest: {
+        [halfwidth]: { url: "/halfwidth", hash: "sha256-a" },
+        [astral]: { hash: "sha256-b", url: "/astral" },
+      },
+      blobs: [
+        { key: halfwidth, bytes: Uint8Array.from([1]) },
+        { key: astral, bytes: Uint8Array.from([2]) },
+      ],
+    });
+    expect(second).toEqual(first);
+  });
+
+  it("keeps output identical when two distinct keys UTF-8-encode to the same bytes", () => {
+    // A lone surrogate encodes to exactly U+FFFD's bytes (EF BF BD), so two
+    // *distinct* manifest keys can collide on the wire. Canonical form says
+    // the insertion order must not matter even then.
+    const surrogate = "\uD800";
+    const replacement = "\uFFFD";
+    expect(new TextEncoder().encode(surrogate)).toEqual(
+      new TextEncoder().encode(replacement),
+    );
+    const first = encodeFourBinaryPackage({
+      document,
+      manifest: {
+        [surrogate]: { url: "/x" },
+        [replacement]: { url: "/y" },
+      },
+    });
+    const second = encodeFourBinaryPackage({
+      document,
+      manifest: {
+        [replacement]: { url: "/y" },
+        [surrogate]: { url: "/x" },
+      },
+    });
+    expect(second).toEqual(first);
+  });
+});
+
+describe("the writer refuses to emit a package its own reader must reject", () => {
+  it("emits a BLOB whose key bytes decode back to a key the manifest declares", () => {
+    // A lone surrogate cannot be written as UTF-8; TextEncoder silently
+    // replaces it with U+FFFD. Whatever the writer does, the package it
+    // emits must be self-consistent: the BLOB key, decoded strictly, must
+    // be one of the keys MANI declares (refusing the key outright is also
+    // acceptable — the silent middle behaviour is the defect).
+    let bytes: Uint8Array | undefined;
+    try {
+      bytes = encodeFourBinaryPackage({
+        document,
+        manifest: { ["\uD800"]: { url: "/surrogate" } },
+        blobs: [{ key: "\uD800", bytes: Uint8Array.from([5]) }],
+      });
+    } catch {
+      return; // refused: also consistent
+    }
+    const records = chunkRecords(bytes);
+    const mani = JSON.parse(
+      new TextDecoder().decode(records[1].payload),
+    ) as Record<string, unknown>;
+    const blobKeyDecoded = new TextDecoder("utf-8", { fatal: true }).decode(
+      records[2].payload.subarray(
+        2,
+        2 +
+          new DataView(
+            records[2].payload.buffer,
+            records[2].payload.byteOffset,
+          ).getUint16(0, true),
+      ),
+    );
+    expect(Object.keys(mani)).toContain(blobKeyDecoded);
+  });
+
+  it("refuses a blobs field that is not an array", () => {
+    // The manifest's own not-an-object / not-an-array refusals are
+    // INVALID_SCENE_GRAPH; the blobs container gets the same question.
+    const error = refusal(
+      () =>
+        encodeFourBinaryPackage({
+          document,
+          blobs: {} as unknown as readonly FourBinaryBlob[],
+        }),
+      "INVALID_SCENE_GRAPH",
+    );
+    expect(error.message).toContain("BLOB");
+  });
+});
+
+describe("reserved sections stay reserved", () => {
+  it("ignores PHYS, ANIM and REPL fields on the input and emits none of them", () => {
+    const plain = encodeFourBinaryPackage({ document });
+    const withReserved = encodeFourBinaryPackage({
+      document,
+      phys: { adapter: "rapier", bytes: Uint8Array.from([1, 2, 3]) },
+      anim: Uint8Array.from([1]),
+      repl: Uint8Array.from([2]),
+    } as unknown as FourBinaryPackageInput);
+    expect(withReserved).toEqual(plain);
+    const ids = chunkRecords(withReserved).map(({ id }) => id);
+    expect(ids).not.toContain("PHYS");
+    expect(ids).not.toContain("ANIM");
+    expect(ids).not.toContain("REPL");
+  });
+
+  it("emits no reserved id in any section of a package with manifest and blobs", () => {
+    const ids = chunkRecords(
+      encodeFourBinaryPackage({
+        document,
+        manifest: { robot: { url: "/robot.glb" } },
+        blobs: [{ key: "robot", bytes: Uint8Array.from([1]) }],
+      }),
+    ).map(({ id }) => id);
+    expect(ids).toEqual(["SCEN", "MANI", "BLOB"]);
+  });
+});
