@@ -98,6 +98,12 @@ const SIDES: readonly Side[] = ["actual", "reference"];
 const label = (row: HalftoneRow, texel: HalftoneTexel) =>
   `${row.id} (${row.module}.${row.uniform}) texel ${texel.name} ${String(texel.bx)},${String(texel.by)}`;
 
+/** Two compared values per uniform, except `shape` and `blendingMode` (two pairs each). */
+const HALFTONE_UNIFORM_ROW_COUNT: Readonly<Record<string, number>> = {
+  "HalftoneShader.shape": 4,
+  "HalftoneShader.blendingMode": 4,
+};
+
 /** The harness colour image bytes a footprint row carries, as an RGBA byte image. */
 function imageFrom(footprint: readonly FootprintTexel[]): Uint8Array {
   const bytes = new Uint8Array(SIZE * SIZE * 4);
@@ -112,10 +118,11 @@ function imageFrom(footprint: readonly FootprintTexel[]): Uint8Array {
 }
 
 /**
- * The `HalftoneShader` and `VelocityShader` comparison (#1409e-6): six
- * `HalftoneShader` rows (`radius` and `rotateR` at two values each, and the
- * plan's `scatter` 0/0.5 pair) and four `VelocityShader` rows (a camera pan and
- * a model translation, each at two published matrix pairs) — on whichever
+ * The `HalftoneShader` and `VelocityShader` comparison (#1409e-6): sixteen
+ * `HalftoneShader` rows (two per uniform: `radius`, `rotateR`, `scatter`,
+ * `blending`, `greyscale`, `shape`, and `blendingMode`) and four
+ * `VelocityShader` rows (a camera pan and a model translation, each at two
+ * published matrix pairs) — on whichever
  * Playwright project loads the page, against r187 and against the
  * renderer-free CPU port in `addon-scene-motion-expected.mjs`.
  *
@@ -182,14 +189,19 @@ export function registerAddonSceneMotionTest(): void {
       "radius, rotateR, scatter, blending, greyscale and shape each have a row pair",
     ).toEqual([
       "HalftoneShader.blending",
+      "HalftoneShader.blendingMode",
       "HalftoneShader.greyscale",
       "HalftoneShader.radius",
       "HalftoneShader.rotateR",
       "HalftoneShader.scatter",
       "HalftoneShader.shape",
     ]);
-    for (const [key, list] of pairs)
-      expect(list.length, `${key} has a row pair`).toBe(2);
+    for (const [key, list] of pairs) {
+      const expectedRows = HALFTONE_UNIFORM_ROW_COUNT[key] ?? 2;
+      expect(list.length, `${key} has the scheduled row count`).toBe(
+        expectedRows,
+      );
+    }
 
     // --- the schedule's declared settings are the page's -----------------
     for (const [index, row] of halftone.entries()) {
@@ -369,19 +381,24 @@ export function registerAddonSceneMotionTest(): void {
     const PAIR_MOVEMENT = 0.05;
     for (const [key, list] of pairs) {
       for (const side of SIDES) {
-        const moved = list[0].texels.some((texel, index) =>
-          [0, 1, 2].some(
-            (channel) =>
-              Math.abs(
-                texel[side][channel] -
-                  (list[1]?.texels[index]?.[side][channel] ?? 0),
-              ) > PAIR_MOVEMENT,
-          ),
-        );
-        expect(
-          moved,
-          `${key} moves a channel between its two rows (${side})`,
-        ).toBe(true);
+        for (let pair = 0; pair < list.length; pair += 2) {
+          const first = list[pair];
+          const second = list[pair + 1];
+          if (!first || !second) continue;
+          const moved = first.texels.some((texel, index) =>
+            [0, 1, 2].some(
+              (channel) =>
+                Math.abs(
+                  texel[side][channel] -
+                    (second.texels[index]?.[side][channel] ?? 0),
+                ) > PAIR_MOVEMENT,
+            ),
+          );
+          expect(
+            moved,
+            `${key} pair ${String(pair / 2)} moves a channel (${side})`,
+          ).toBe(true);
+        }
       }
     }
 

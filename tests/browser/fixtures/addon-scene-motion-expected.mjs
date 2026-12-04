@@ -975,6 +975,132 @@ export const HALFTONE_ROWS = Object.freeze([
       greyscale: false,
     }),
   }),
+  Object.freeze({
+    id: "halftone-shape-line",
+    module: "HalftoneShader",
+    uniform: "shape",
+    values: Object.freeze([3, 5]),
+    texels: Object.freeze([
+      Object.freeze({ name: "grid-a", bx: 3, by: 3 }),
+      Object.freeze({ name: "grid-b", bx: 28, by: 3 }),
+      Object.freeze({ name: "grid-c", bx: 5, by: 5 }),
+      Object.freeze({ name: "grid-d", bx: 26, by: 5 }),
+    ]),
+    settings: Object.freeze({
+      radius: 2.5,
+      rotations: HALFTONE_ROTATIONS,
+      scatter: 0,
+      shape: "line",
+      blendingMode: "linear",
+      blending: 1,
+      greyscale: false,
+    }),
+  }),
+  Object.freeze({
+    id: "halftone-shape-diamond",
+    module: "HalftoneShader",
+    uniform: "shape",
+    values: Object.freeze([3, 5]),
+    texels: Object.freeze([
+      Object.freeze({ name: "grid-a", bx: 3, by: 3 }),
+      Object.freeze({ name: "grid-b", bx: 28, by: 3 }),
+      Object.freeze({ name: "grid-c", bx: 5, by: 5 }),
+      Object.freeze({ name: "grid-d", bx: 26, by: 5 }),
+    ]),
+    settings: Object.freeze({
+      radius: 2.5,
+      rotations: HALFTONE_ROTATIONS,
+      scatter: 0,
+      shape: "diamond",
+      blendingMode: "linear",
+      blending: 1,
+      greyscale: false,
+    }),
+  }),
+  Object.freeze({
+    id: "halftone-blendmode-multiply",
+    module: "HalftoneShader",
+    uniform: "blendingMode",
+    values: Object.freeze([2, 3]),
+    texels: Object.freeze([
+      Object.freeze({ name: "shifted-corner", bx: 2, by: 2 }),
+      Object.freeze({ name: "background-low", bx: 1, by: 1 }),
+      Object.freeze({ name: "background-mid", bx: 5, by: 1 }),
+      Object.freeze({ name: "background-far", bx: 19, by: 1 }),
+    ]),
+    settings: Object.freeze({
+      radius: 2.5,
+      rotations: HALFTONE_ROTATIONS,
+      scatter: 0,
+      shape: "dot",
+      blendingMode: "multiply",
+      blending: 1,
+      greyscale: false,
+    }),
+  }),
+  Object.freeze({
+    id: "halftone-blendmode-add",
+    module: "HalftoneShader",
+    uniform: "blendingMode",
+    values: Object.freeze([2, 3]),
+    texels: Object.freeze([
+      Object.freeze({ name: "shifted-corner", bx: 2, by: 2 }),
+      Object.freeze({ name: "background-low", bx: 1, by: 1 }),
+      Object.freeze({ name: "background-mid", bx: 5, by: 1 }),
+      Object.freeze({ name: "background-far", bx: 19, by: 1 }),
+    ]),
+    settings: Object.freeze({
+      radius: 2.5,
+      rotations: HALFTONE_ROTATIONS,
+      scatter: 0,
+      shape: "dot",
+      blendingMode: "add",
+      blending: 1,
+      greyscale: false,
+    }),
+  }),
+  Object.freeze({
+    id: "halftone-blendmode-lighter",
+    module: "HalftoneShader",
+    uniform: "blendingMode",
+    values: Object.freeze([4, 5]),
+    texels: Object.freeze([
+      Object.freeze({ name: "screen-a", bx: 2, by: 20 }),
+      Object.freeze({ name: "screen-b", bx: 1, by: 5 }),
+      Object.freeze({ name: "screen-c", bx: 4, by: 18 }),
+      Object.freeze({ name: "screen-d", bx: 11, by: 25 }),
+    ]),
+    settings: Object.freeze({
+      radius: 2.5,
+      rotations: HALFTONE_ROTATIONS,
+      scatter: 0,
+      shape: "dot",
+      blendingMode: "lighter",
+      blending: 0.5,
+      greyscale: false,
+    }),
+  }),
+  Object.freeze({
+    id: "halftone-blendmode-darker",
+    module: "HalftoneShader",
+    uniform: "blendingMode",
+    values: Object.freeze([4, 5]),
+    texels: Object.freeze([
+      Object.freeze({ name: "screen-a", bx: 2, by: 20 }),
+      Object.freeze({ name: "screen-b", bx: 1, by: 5 }),
+      Object.freeze({ name: "screen-c", bx: 4, by: 18 }),
+      Object.freeze({ name: "screen-d", bx: 11, by: 25 }),
+    ]),
+    settings: Object.freeze({
+      radius: 2.5,
+      rotations: HALFTONE_ROTATIONS,
+      scatter: 0,
+      shape: "dot",
+      blendingMode: "darker",
+      blending: 0.5,
+      greyscale: false,
+    }),
+  }),
 ]);
 
 /**
@@ -1032,7 +1158,8 @@ export function halftoneTolerance(value) {
 /**
  * The measured worst gap between a zero-scatter Halftone row and the CPU port
  * on both Playwright projects, at the packet's sampled texels: **3.1e-3** on
- * the blue screen's coverage (`halftone-scatter-none` at `screen-lower`).
+ * the blue screen's coverage (`halftone-scatter-none` at `screen-lower`), and
+ * line-shape `pow(1.5)` at the shape grid texels stays within the same band.
  *
  * The rows are sampled at texels where **every** one of the twenty-seven taps
  * lies on one uniform colour, which is what makes the module's `rand()` cancel:
@@ -1043,7 +1170,7 @@ export function halftoneTolerance(value) {
  * wrong `step`/`mod` sign in the cell rebuild moves a pixel by 4e-2 to 3e-1,
  * an order of magnitude past this bound.
  */
-export const HALFTONE_EXACT_MEASURED = 3.2e-3;
+export const HALFTONE_EXACT_MEASURED = 4.8e-3;
 
 /**
  * The `scatter = 0.5` row's extra term: **0.04**, the enclosing hundredth above

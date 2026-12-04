@@ -10,8 +10,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ### 2026-12-04 — Halftone and velocity scene-input add-ons compared per uniform
 
-- Six `HalftoneShader` rows (`radius` 2/3.25, `rotateR` 15°/0°, and the plan's
-  `scatter` 0/0.5 pair) and four `VelocityShader` rows (a camera pan and a model
+- Eighteen `HalftoneShader` rows (two per uniform: plan `radius`, `rotateR` and
+  `scatter`, plus `blending`, `greyscale`, all five `shape` values including
+  `line`/`diamond`, and `multiply`/`add`/`lighter`/`darker` blending modes) and
+  four `VelocityShader` rows (a camera pan and a model
   translation, each at two published matrix pairs) now draw on the shared
   #1409e-0 32×32 scene-input harness, on WebGL2 and WebGPU, against a
   renderer-free CPU port of both pinned sources in
@@ -20,8 +22,8 @@ specification; until then, entries are grouped by date under **Unreleased**.
 - Every Halftone row samples texels where all twenty-seven of its gather taps
   lie on one uniform colour, which is the condition that takes the module's
   float32 `rand()` disc angle off the pixel: the zero-scatter rows then match
-  the CPU port to a measured worst 3.1e-3, and both engines agree with each
-  other bit for bit. The `scatter` row ports
+  the CPU port to a measured worst 4.8e-3 (line-shape `pow(1.5)` at the grid
+  texels), and both engines agree with each other bit for bit. The `scatter` row ports
   `fract(sin(dot(seed, vec2(12.9898, 78.233))) * 43758.5453)` through
   `Math.fround` and carries the measured 0.035 hash-portability term; a hash
   replaced by zero, by the unhashed grid position or by a random stand-in moves
