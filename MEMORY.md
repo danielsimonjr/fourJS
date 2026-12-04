@@ -6175,6 +6175,26 @@ depthWrite: false` or they cover the receiver in the color pass; and
 
 ## 2026-12-04
 
+- 2026-12-04 — **#1409e-4 SSAO and Poisson denoise (Part of #1409, ledger delta 0).**
+  Two facts worth keeping. First, r187 `SSAOShader`'s estimator is _not_ the
+  paired-horizon one `createAmbientOcclusionPass` implements nor SAO's scaled
+  spiral: it reorients a constant `vec3 kernel[KERNEL_SIZE]` through
+  `mat3(tangent, bitangent, viewNormal)` and counts samples whose
+  `viewZToOrthographicDepth(point.z) - viewZToOrthographicDepth(getViewZ(tDepth))`
+  gap lies inside `(minDistance, maxDistance)`. Both operands are
+  **linear** depths, but only the texture side goes through
+  `perspectiveDepthToViewZ` — applying the same decode to the sample point's
+  already-view-space z is the bug that made every row read 1.0. It lives in
+  `createHemisphereAmbientOcclusionPass` rather than as an option on either AO
+  pass. Second, `PoissonDenoiseShader`'s `noiseUv = uv * resolution /
+noiseResolution` scales **per pixel**; fourJS's existing
+  `fract(pixel / tileSize)` in `createPoissonDenoisePass` already produces the
+  same tile texel at every fragment (both land on texel centres for a 4x4 tile
+  on a 32x32 target), so it needed no change — an earlier "fix" to multiply by
+  resolution instead was wrong and was reverted. The Poisson gates whose 16-tap
+  footprint crosses a silhouette differ between the backends by a measured
+  4.883e-4 through the bilinear normal lerp and its `normalPhi` power; gates
+  with a single-surface footprint are bit-exact.
 - 2026-12-04 — #1402a closer audit (#1487): `colorSpaceJson` is set only for an **explicit** r187 `colorSpace: ""`. `doc.colorSpace ?? ""` had collapsed an omitted key into NoColorSpace, so every default DataTexture import would re-export `""` instead of working-space `srgb-linear`. `premultiplyAlpha` drives WebGL `UNPACK_PREMULTIPLY_ALPHA_WEBGL` on buffer uploads (r187 skips unpack flags only for `ImageBitmap` sources); WebGPU copies external images with `premultipliedAlpha` and mirrors the WebGL unpack on `queue.writeTexture` for default RGBA8 (`Math.round(rgb * a / 255)`, not float formats or integer textures — r187 `WebGPUTextureUtils._copyBufferToTexture` does not premultiply; the CPU path exists so both backends match). `mipmapsAutoUpdate: false` skips `generateMipmap` when `generateMipmaps` is true (r187 `textureNeedsGenerateMipmaps` ∧ `mipmapsAutoUpdate === true`; WebGPU `Textures.js` auto-generates under the same guard). `normalized` stays JSON metadata. Ledger delta **0**; documented lower bound **815 of 819**.
 - 2026-12-04 — #1402a closer audit: `colorSpaceJson` is set only for an **explicit** r187 `colorSpace: ""`. `doc.colorSpace ?? ""` had collapsed an omitted key into NoColorSpace, so every default DataTexture import would re-export `""` instead of working-space `srgb-linear`. `premultiplyAlpha` now drives WebGL `UNPACK_PREMULTIPLY_ALPHA_WEBGL` and WebGPU copy-external / RGBA8 `writeTexture` premultiply; `mipmapsAutoUpdate: false` skips `generateMipmap` / the WebGPU mip blit. `normalized` stays JSON metadata (`Texture.format` is the GPU discriminator). **Superseded by the #1487 entry above for ledger bound and r187 upload-path notes.**
 - 2026-12-04 — #1402a review (#1483): `colorSpaceTag` uses resolved working-space export (`srgb-linear` for untagged native textures, matching pre-helper `three-environment-writer.ts` on `main`), not r187's default `NoColorSpace` `""`; reload r187 `""` via `TextureSource.colorSpaceJson`, set on import when `colorSpace` is `""`. `premultiplyAlpha`, `mipmapsAutoUpdate`, and `normalized` live on `TextureSource` and round-trip through the Three reader (premultiplied/normalized no longer rejected at parse).

@@ -8,6 +8,36 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-04 — Screen-space occlusion and Poisson denoise shader add-ons
+
+- Add `createHemisphereAmbientOcclusionPass` to `@fourjs/render`: r187
+  `SSAOShader`'s tangent-frame hemisphere kernel. A constant view-space kernel
+  is reoriented by `mat3(tangent, bitangent, viewNormal)` from the sampled
+  normal and rotation tile, each sample is projected back to the screen, and a
+  sample counts when its linear-depth gap lies inside
+  `(minDistance, maxDistance)`. The output is the module's own
+  `vec4(vec3(1 - occlusion), 1)` visibility buffer, and `vec4(1)` on the clear
+  depth. `kernelRadius` is a view-space reach and the two thresholds are
+  absolute linear-depth gaps, so this is not an option on
+  `createAmbientOcclusionPass` (paired horizons) or
+  `createScalableObscurancePasses` (SAO's scaled spiral).
+- `createPoissonDenoisePass` accepts an optional red-channel `depthTexture`, so
+  a caller can sample a half-float window-depth copy in place of the source's
+  24-bit attachment — the same wiring `createBokehPass` and
+  `createDepthLimitedBlurPass` gained in #1409e-1 — and its `noise` option
+  accepts a render-target texture as well as a plain one.
+- Compare both modules per uniform against r187 on WebGL 2 and WebGPU over the
+  shared #1409e scene-input harness: four `SSAOShader` rows (`kernelRadius`
+  0.985/1.1918 at a fixed `minDistance`; `minDistance` 0.0005/0.012 at a fixed
+  radius, with an eight-entry constant kernel and a fixed 4×4 rotation tile)
+  and four `PoissonDenoiseShader` rows (`lumaPhi` 0.5/30; `depthPhi` 0.02/2,
+  with `SAMPLES` left at the module's 16 and `SAMPLE_VECTORS` injected from
+  the oracle's recorded disk). SSAO is bit-exact between the engines at every
+  gate on both projects; the Poisson rows sit inside one half-float write unit
+  except where a 16-tap gather interpolates the packed normal across a
+  silhouette, which carries the measured 4.883e-4 backend-filter delta. Ledger
+  delta 0 — crediting is #1409e-9's.
+
 ### 2026-12-04 — Multi-channel signed-distance text
 
 - Encode a three-channel (MSDF) glyph distance field into the same atlas

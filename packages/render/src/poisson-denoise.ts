@@ -16,7 +16,7 @@ export interface PoissonDenoiseOptions {
   readonly normals: Texture | RenderTargetTexture;
   readonly signal?: Texture | RenderTargetTexture;
   readonly target?: RenderTarget | null;
-  readonly noise?: Texture;
+  readonly noise?: Texture | RenderTargetTexture;
   readonly noiseChannel?: 0 | 1 | 2 | 3;
   readonly radius?: number;
   readonly samples?: number;
@@ -25,6 +25,15 @@ export interface PoissonDenoiseOptions {
   readonly lumaPhi?: number;
   readonly normalPhi?: number;
   readonly depthPhi?: number;
+  /**
+   * Optional red-channel window-depth texture sampled in place of the
+   * source's own depth attachment. r187 `PoissonDenoiseShader.getDepth` is
+   * `textureLod(tDepth, uv.xy, 0.0).r`, and the #1409e scene-input harness
+   * holds window depth in exactly that channel of a half-float copy, so
+   * passing it here makes both sides sample one depth image instead of the
+   * attachment's 24-bit fixed-point staircase.
+   */
+  readonly depthTexture?: Texture | RenderTargetTexture;
 }
 
 /** Filters linear RGB using luminance, view-space plane distance and encoded view normals. Preserves center alpha and clear-depth pixels. */
@@ -75,8 +84,9 @@ export function createPoissonDenoisePass(
       "Expected sampleable scene depth and valid Poisson denoising parameters.",
     );
   if (
+    !(source.depthTexture || options.depthTexture) ||
     source === target ||
-    [signal, normals].some(
+    [signal, normals, options.depthTexture].some(
       (t) => t && "renderTarget" in t && t.renderTarget === target,
     )
   )
@@ -148,6 +158,7 @@ export function createPoissonDenoisePass(
     base.swizzle("w"),
   );
   const m = new Matrix4();
+  const depthInput = options.depthTexture;
   const pass: EffectRenderPass = {
     kind: "effect",
     source: source.colorTexture,
@@ -155,8 +166,9 @@ export function createPoissonDenoisePass(
     effect: {
       kind: "graph",
       graph: b.graph(),
-      sourceDepth: true,
+      ...(depthInput ? {} : { sourceDepth: true as const }),
       textures: {
+        ...(depthInput ? { sourceDepth: depthInput } : {}),
         normals,
         ...(signal ? { signal } : {}),
         ...(noise ? { noise } : {}),
