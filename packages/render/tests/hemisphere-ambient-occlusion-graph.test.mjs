@@ -10,7 +10,10 @@ import {
   ROWS,
   ssaoExpected,
 } from "../../../tests/browser/fixtures/addon-scene-ssao-expected.mjs";
-import { SIZE, sceneTexel } from "../../../tests/browser/fixtures/addon-scene-inputs-expected.mjs";
+import {
+  SIZE,
+  sceneTexel,
+} from "../../../tests/browser/fixtures/addon-scene-inputs-expected.mjs";
 
 const depthImage = new Float64Array(SIZE * SIZE);
 const normalImage = new Float64Array(SIZE * SIZE * 3);
@@ -36,12 +39,7 @@ function sampleTexture(name, uv) {
     const bx = clampTexel(Math.floor(u * SIZE));
     const by = clampTexel(Math.floor(v * SIZE));
     const o = (by * SIZE + bx) * 3;
-  return [
-      normalImage[o],
-      normalImage[o + 1],
-      normalImage[o + 2],
-      1,
-    ];
+    return [normalImage[o], normalImage[o + 1], normalImage[o + 2], 1];
   }
   if (name === "noise") {
     const px = Math.floor(u * 4);
@@ -85,7 +83,11 @@ function colorAt(pass, bx, by, source) {
 
 it("scales the occlusion loop with the kernel length", () => {
   const camera = new PerspectiveCamera({ near: 0.1, far: 20 });
-  const source = new RenderTarget({ width: SIZE, height: SIZE, depthTexture: true });
+  const source = new RenderTarget({
+    width: SIZE,
+    height: SIZE,
+    depthTexture: true,
+  });
   const target = new RenderTarget({ width: SIZE, height: SIZE });
   const normals = new Texture({
     width: SIZE,
@@ -129,7 +131,11 @@ it("evaluates the graph body against the renderer-free SSAO oracle", () => {
   if (oracle === null) throw new Error("oracle discarded gate texel");
 
   const camera = new PerspectiveCamera({ near: 0.1, far: 20 });
-  const source = new RenderTarget({ width: SIZE, height: SIZE, depthTexture: true });
+  const source = new RenderTarget({
+    width: SIZE,
+    height: SIZE,
+    depthTexture: true,
+  });
   const target = new RenderTarget({ width: SIZE, height: SIZE });
   const normals = new Texture({
     width: SIZE,

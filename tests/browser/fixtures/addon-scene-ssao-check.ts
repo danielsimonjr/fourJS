@@ -278,9 +278,7 @@ export function registerAddonSceneSsaoTest(): void {
             const offset = 4 * (by * SIZE + bx);
             for (let channel = 0; channel < 3; channel++) {
               const ref = frame.reference[offset + channel];
-              const delta = Math.abs(
-                frame.actual[offset + channel] - ref,
-              );
+              const delta = Math.abs(frame.actual[offset + channel] - ref);
               expect(
                 delta,
                 `${row.id} frame (${String(bx)},${String(by)}) channel ${String(channel)} fourJS vs r187`,
