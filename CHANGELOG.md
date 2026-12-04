@@ -22,8 +22,11 @@ specification; until then, entries are grouped by date under **Unreleased**.
 - Every Halftone row samples texels where all twenty-seven of its gather taps
   lie on one uniform colour, which is the condition that takes the module's
   float32 `rand()` disc angle off the pixel: the zero-scatter rows then match
-  the CPU port to a measured worst 4.8e-3 (line-shape `pow(1.5)` at the grid
-  texels), and both engines agree with each other bit for bit. The `scatter` row ports
+  the CPU port to a measured worst 4.612e-3 (bound 4.8e-3) on the line-shape
+  rows at `grid-d`/`grid-b`. Isolated highp GLSL of that branch at the texel
+  centre matches the CPU port to 4e-6 (`pow` itself to 2e-8); the 4.6e-3 is
+  the full ShaderPass residual, not a missing `pow` step. Both engines agree
+  with each other bit for bit. The `scatter` row ports
   `fract(sin(dot(seed, vec2(12.9898, 78.233))) * 43758.5453)` through
   `Math.fround` and carries the measured 0.035 hash-portability term; a hash
   replaced by zero, by the unhashed grid position or by a random stand-in moves

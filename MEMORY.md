@@ -6251,6 +6251,20 @@ depthWrite: false` or they cover the receiver in the color pass; and
 
 ## 2026-12-04
 
+- 2026-12-04 — **#1409e-6 closer (PR #1515).** The 4.612e-3 zero-scatter
+  CPU gap on Halftone **line** is not a missing `pow(1.5)` step and not
+  float32 vs float64 `pow`: SwiftShader highp GLSL of
+  `pow(abs(0.2),1.5)*2.5 − hypot(n·(p−c))` at `p=(26.5,5.5)` returns
+  0.153908 against the CPU port's 0.153904 (delta 4e-6); `Math.pow(0.2,1.5)`
+  vs `fround` is 2e-8; fourJS's RGB-halftone graph interpreted in IEEE JS
+  matches the port at that texel. The 4.8e-3 bound is the measured residual
+  of the **full** ShaderPass / `createRgbHalftonePasses` path (half-float
+  0.149292 at `grid-d`/`grid-b`) against that closed form — two line
+  corners sit in the `|rad−dist|/aa` slope, so ~0.003 texels of equivalent
+  normal offset becomes 4.8e-3 of coverage. Do not lower the bound without
+  a new full-pass measurement. Ledger **815 of 819**. Do not write
+  `Closes #1409`.
+
 - 2026-12-04 — **#1409e-4 closer (after PR #1510 merge).** r187
   `PoissonDenoiseShader.js` lines 162–164 discard when
   `depth == 1. || dot(viewNormal, viewNormal) == 0.` so the destination

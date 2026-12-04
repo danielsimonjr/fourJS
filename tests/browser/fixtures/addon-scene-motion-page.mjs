@@ -35,13 +35,13 @@ import { createAddonSceneInputs } from "./addon-scene-inputs-page.mjs";
  * half-float, so the screened coverage is compared without an eight-bit round
  * trip.
  *
- * Every row sets `blending` to 1, which reduces the module's `blendColour()` to
- * the screened value itself (`blend(a, b, 1.0 - 1.0) = a`), `shape` to the
- * module default `DOT`, `blendingMode` to `LINEAR`, and `greyscale`/`disable`
- * off. A zero-scatter row therefore takes the module's `rand()` disc-angle term
- * off the pixel, which is what lets it be held to the exact half-float write
- * unit; the one `scatter = 0.5` row keeps the term and carries the measured
- * delta the oracle file documents.
+ * Zero-scatter rows sample texels whose gather is one uniform colour, which
+ * takes the module's `rand()` disc-angle off the pixel. Linear rows default
+ * `blending` to 1 (so `blendColour()` is the screen). The schedule also draws
+ * blending 0.5, greyscale, every `shape` int 1–5, and r187's `blendingMode`
+ * ints (`LINEAR` 1, `MULTIPLY` 2, `ADD` 3, `LIGHTER` 4, `DARKER` 5). The one
+ * `scatter = 0.5` row keeps the hash and carries the measured delta the
+ * oracle file documents.
  *
  * ## `VelocityShader` — a vertex-stage material, not a screen filter
  *

@@ -118,9 +118,9 @@ function imageFrom(footprint: readonly FootprintTexel[]): Uint8Array {
 }
 
 /**
- * The `HalftoneShader` and `VelocityShader` comparison (#1409e-6): sixteen
- * `HalftoneShader` rows (two per uniform: `radius`, `rotateR`, `scatter`,
- * `blending`, `greyscale`, `shape`, and `blendingMode`) and four
+ * The `HalftoneShader` and `VelocityShader` comparison (#1409e-6): eighteen
+ * `HalftoneShader` rows (two each for `radius`, `rotateR`, `scatter`,
+ * `blending` and `greyscale`; four each for `shape` and `blendingMode`) and four
  * `VelocityShader` rows (a camera pan and a model translation, each at two
  * published matrix pairs) — on whichever
  * Playwright project loads the page, against r187 and against the

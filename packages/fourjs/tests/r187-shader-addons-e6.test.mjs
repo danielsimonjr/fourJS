@@ -273,4 +273,41 @@ describe("#1409e-6 oracle arithmetic (pinned, renderer-free)", () => {
       ).toBeLessThan(1e-6);
     expect(edge[3]).toBe(1);
   });
+
+  it("keeps line-shape pow(1.5) as IEEE arithmetic, not a 4e-3 f32 gap", () => {
+    // Isolated: the closed form at the measured grid-d centre with clear-blue
+    // ink is 0.153904. SwiftShader highp GLSL of the same branch at the same
+    // p is 0.153908. Math.pow vs fround(pow) is 2e-8. The browser bound of
+    // 4.8e-3 is the full pass residual, documented on HALFTONE_EXACT_MEASURED.
+    const bytes = new Uint8Array(32 * 32 * 4);
+    for (let index = 0; index < 32 * 32; index++)
+      bytes.set([13, 13, 51, 255], index * 4);
+    const settings = {
+      radius: 2.5,
+      rotations: oracle.HALFTONE_ROTATIONS,
+      scatter: 0,
+      shape: "line",
+      blendingMode: "linear",
+      blending: 1,
+    };
+    const pixel = oracle.halftoneExpected(bytes, 26, 5, settings);
+    expect(Math.abs(pixel[2] - 0.1539036796487322)).toBeLessThan(1e-12);
+    expect(pixel[0]).toBe(0);
+    expect(pixel[1]).toBe(0);
+    const f32Pow = Math.fround(Math.pow(Math.fround(0.2), Math.fround(1.5)));
+    expect(Math.abs(Math.pow(0.2, 1.5) - f32Pow)).toBeLessThan(1e-7);
+    expect(oracle.HALFTONE_EXACT_MEASURED).toBe(4.8e-3);
+  });
+});
+
+describe("#1409e-6 blend-mode ints", () => {
+  it("maps lighter/darker onto r187 BLENDING_LIGHTER/DARKER", () => {
+    expect(page).toMatch(/lighter:\s*4/);
+    expect(page).toMatch(/darker:\s*5/);
+    expect(page).toMatch(/multiply:\s*2/);
+    expect(page).toMatch(/add:\s*3/);
+    expect(page).toMatch(/linear:\s*1/);
+    expect(page).toMatch(/line:\s*3/);
+    expect(page).toMatch(/diamond:\s*5/);
+  });
 });

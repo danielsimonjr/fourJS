@@ -28,9 +28,10 @@
  *   whatever angle the hash picks, so the hash cancels and the row is the
  *   screen arithmetic alone. {@link halftoneUniformFootprint} states that
  *   condition and the check asserts it on each engine's own image.
- * - `blending` is 1 on every row, so the module's `blendColour()` reduces to
- *   the screened value itself: `blend(a, b, 1.0 - 1.0) = a`. The rows therefore
- *   compare the screen, not the blend, and the check asserts `blending` is 1.
+ * - Linear rows keep `blending` at 1 so `blendColour()` reduces to the
+ *   screened value (`blend(a, b, 1.0 - 1.0) = a`). The `blending` pair also
+ *   draws 0.5, and the `blendingMode` rows use multiply/add at blending 1 and
+ *   lighter/darker at 0.5, matching r187's `BLENDING_*` ints 2–5.
  * - Each row samples its own four texels rather than a shared set: a cell grid
  *   that shows a fractional screen on the background does not also show one on
  *   the box at the same spacing, and a shared set would force a row to a flat
@@ -741,10 +742,10 @@ export const HALFTONE_ROTATIONS = Object.freeze([
 ]);
 
 /**
- * One `HalftoneShader` row: the uniform it moves, the two values that uniform
- * takes across its pair, and the settings it draws with. Every row keeps
- * `blending` 1, `shape` the module default `DOT`, `blendingMode` `LINEAR`,
- * `greyscale` and `disable` off.
+ * One `HalftoneShader` row: the uniform it moves, the values that uniform
+ * takes across its pair or quartet, and the settings it draws with. Rows that
+ * are not themselves the `shape` / `blending` / `blendingMode` / `greyscale`
+ * pair keep the module defaults (`DOT`, linear, blending 1, greyscale off).
  */
 export const HALFTONE_ROWS = Object.freeze([
   Object.freeze({
@@ -1156,19 +1157,24 @@ export function halftoneTolerance(value) {
 }
 
 /**
- * The measured worst gap between a zero-scatter Halftone row and the CPU port
- * on both Playwright projects, at the packet's sampled texels: **3.1e-3** on
- * the blue screen's coverage (`halftone-scatter-none` at `screen-lower`), and
- * line-shape `pow(1.5)` at the shape grid texels stays within the same band.
+ * The measured worst gap between a zero-scatter Halftone **pass** and this
+ * file's closed form, at the packet's sampled texels: **4.612e-3** on
+ * `halftone-shape-line` texel `grid-d` / `grid-b` channel 2 (CPU 0.153904,
+ * GPU half-float 0.149292) on both Playwright projects.
  *
- * The rows are sampled at texels where **every** one of the twenty-seven taps
- * lies on one uniform colour, which is what makes the module's `rand()` cancel:
- * a nine-sample disc over nine identical texels is that texel whatever angle
- * the hash picks. What remains is float32 against float64 in `pow`, `sin` and
- * the bilinear weights, plus the destination's half-float storage. A wrong
- * `1.125` exponent, a `radius * 0.66` disc, eight taps instead of nine, or a
- * wrong `step`/`mod` sign in the cell rebuild moves a pixel by 4e-2 to 3e-1,
- * an order of magnitude past this bound.
+ * That gap is **not** `float32` vs `float64` `pow(x, 1.5)`. A SwiftShader
+ * highp GLSL pass that rebuilds the module's line branch at the texel centre
+ * `p = (26.5, 5.5)` with ink `0.2` returns 0.153908 — 4e-6 from this port,
+ * and `pow(0.2, 1.5)` itself differs from `Math.pow` by 2e-8. Interpreting
+ * fourJS's RGB-halftone graph in IEEE JS matches this port bit-for-bit at
+ * that texel. The 4.612e-3 is the residual of the **full** ShaderPass /
+ * `createRgbHalftonePasses` path (interpolated `vUV`, nine hashed taps, half-
+ * float store) against the closed form at integer centres. On the line shape
+ * two corners sit in the `|rad − dist| / aa` slope, so 0.003 texels of
+ * equivalent normal offset becomes 2 × 0.003 / 1.25 = 4.8e-3 of coverage;
+ * a wrong `1.5` exponent, a Euclidean dist instead of the projected line
+ * dist, or an `aa` of `radius * 0.5` without the 1.25 cap still moves a
+ * pixel by 4e-2 to 3e-1, an order of magnitude past this bound.
  */
 export const HALFTONE_EXACT_MEASURED = 4.8e-3;
 
