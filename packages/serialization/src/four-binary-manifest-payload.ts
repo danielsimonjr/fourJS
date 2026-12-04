@@ -111,106 +111,51 @@ function readJsonString(
 }
 
 /**
- * Skips one JSON value starting at `start`; returns the index after it.
- *
- * @throws FourError `INVALID_SCENE_GRAPH` when the value is malformed
+ * Skips one manifest row value — a JSON object `{ url, hash? }` — starting at
+ * `start`.
  */
-function skipJsonValue(text: string, start: number): number {
+function skipManifestRowValue(text: string, start: number): number {
   let i = skipWhitespace(text, start);
-  if (i >= text.length) {
-    throw refuse("A MANI payload's JSON value is truncated.");
+  if (text.charCodeAt(i) !== 0x7b) {
+    throw refuse(
+      "A MANI payload's manifest row must be a JSON object of { url, hash? }.",
+    );
   }
-  const first = text.charCodeAt(i);
-  if (first === 0x22) {
-    return readJsonString(text, i).end;
-  }
-  if (first === 0x7b) {
-    let depth = 0;
-    let inString = false;
-    let escape = false;
-    for (; i < text.length; i += 1) {
-      const unit = text.charCodeAt(i);
-      if (inString) {
-        if (escape) {
-          escape = false;
-          continue;
-        }
-        if (unit === 0x5c) {
-          escape = true;
-          continue;
-        }
-        if (unit === 0x22) {
-          inString = false;
-        }
+  let depth = 0;
+  let inString = false;
+  let escape = false;
+  for (; i < text.length; i += 1) {
+    const unit = text.charCodeAt(i);
+    if (inString) {
+      if (escape) {
+        escape = false;
+        continue;
+      }
+      if (unit === 0x5c) {
+        escape = true;
         continue;
       }
       if (unit === 0x22) {
-        inString = true;
-        continue;
+        inString = false;
       }
-      if (unit === 0x7b) {
-        depth += 1;
-        continue;
-      }
-      if (unit === 0x7d) {
-        depth -= 1;
-        if (depth === 0) {
-          return i + 1;
-        }
+      continue;
+    }
+    if (unit === 0x22) {
+      inString = true;
+      continue;
+    }
+    if (unit === 0x7b) {
+      depth += 1;
+      continue;
+    }
+    if (unit === 0x7d) {
+      depth -= 1;
+      if (depth === 0) {
+        return i + 1;
       }
     }
-    throw refuse("A MANI payload's JSON object is not closed.");
   }
-  if (first === 0x5b) {
-    let depth = 0;
-    let inString = false;
-    let escape = false;
-    for (; i < text.length; i += 1) {
-      const unit = text.charCodeAt(i);
-      if (inString) {
-        if (escape) {
-          escape = false;
-          continue;
-        }
-        if (unit === 0x5c) {
-          escape = true;
-          continue;
-        }
-        if (unit === 0x22) {
-          inString = false;
-        }
-        continue;
-      }
-      if (unit === 0x22) {
-        inString = true;
-        continue;
-      }
-      if (unit === 0x5b) {
-        depth += 1;
-        continue;
-      }
-      if (unit === 0x5d) {
-        depth -= 1;
-        if (depth === 0) {
-          return i + 1;
-        }
-      }
-    }
-    throw refuse("A MANI payload's JSON array is not closed.");
-  }
-  if (
-    text.startsWith("true", i) ||
-    text.startsWith("false", i) ||
-    text.startsWith("null", i)
-  ) {
-    const literal = text.startsWith("true", i)
-      ? "true"
-      : text.startsWith("false", i)
-        ? "false"
-        : "null";
-    return i + literal.length;
-  }
-  throw refuse("A MANI payload's JSON value is not recognized.");
+  throw refuse("A MANI payload's JSON object is not closed.");
 }
 
 /**
@@ -251,7 +196,7 @@ export function assertManifestTextHasNoDuplicateKeys(text: string): void {
         "A MANI payload's JSON object must separate each key from its value with ':'.",
       );
     }
-    i = skipJsonValue(text, i + 1);
+    i = skipManifestRowValue(text, i + 1);
     i = skipWhitespace(text, i);
     if (text.charCodeAt(i) === 0x7d) {
       return;

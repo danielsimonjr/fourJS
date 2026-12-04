@@ -412,6 +412,25 @@ describe("the writer refuses a package no reader would accept (§96, §79)", () 
       "INVALID_SCENE_GRAPH",
     );
     expect(noInput.message).toContain("package input must be an object");
+    const badManiBytes = refusal(
+      () =>
+        encodeFourBinaryPackage({
+          document,
+          manifest: { robot: { url: "/robot.glb" } },
+          manifestPayloadBytes: "not bytes" as unknown as Uint8Array,
+        }),
+      "INVALID_SCENE_GRAPH",
+    );
+    expect(badManiBytes.message).toContain("manifestPayloadBytes");
+    const badHeaderPad = refusal(
+      () =>
+        encodeFourBinaryPackage({
+          document,
+          headerExtensionBytes: 0 as unknown as Uint8Array,
+        }),
+      "INVALID_SCENE_GRAPH",
+    );
+    expect(badHeaderPad.message).toContain("headerExtensionBytes");
   });
 
   it("refuses a package past FOUR_BINARY_MAXIMUM_BYTES boundedly", () => {
