@@ -8,6 +8,31 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-04 — Point and sprite node-material overrides match r187 (#1403a)
+
+- `tests/browser/fixtures/node-points-sprite-page.mjs` and its renderer-free
+  CPU oracle `node-points-sprite-expected.mjs` compare the r187
+  `PointsNodeMaterial` and `SpriteNodeMaterial` per-node overrides on WebGL 2
+  and WebGPU, texel by texel on a half-float target: `positionNode` shifts
+  every point 0.25 world units on X, `scaleNode` doubles the point size and
+  the sprite footprint against the matching scale-1 rows,
+  `colorNode = vec3(0.2, 0.4, 0.6)` paints exactly that colour, and
+  `opacityNode = 0.5` blends halfway with the known background. Every row
+  also matches between the engines bit-for-bit after half-float decode.
+- The `material-color` challenger row sets r187's plain `material.color`
+  without a `colorNode` and must not produce the colour row's value.
+  fourJS's `blendMode: "source-over"` preset carries r187's separate alpha
+  factors (`ONE`, `ONE_MINUS_SRC_ALPHA`) — the plain `"normal"` preset would
+  weight the alpha channel by the source alpha, which r187 does not.
+- `packages/materials` packages the override semantics as
+  `shaderPointSpriteNodeClipPosition` (points, extending
+  `shaderPointSpriteClipPosition` with the `positionNode`/`scaleNode`
+  fields) and `shaderSpriteNodeClipPosition` (sprites, r187's view-space
+  corner sum for an axis-aligned orthographic view), with graph-level package
+  checks. Ledger delta **0** — the material class names are not `three/tsl`
+  keys, so the bound stays **815 of 819**. `Line2NodeMaterial` node overrides
+  stay open for #1403b.
+
 ### 2026-12-04 — One three module graph in browser fixtures (#1486)
 
 - `tests/browser/fixtures/screen-coordinate-page.ts` imported `RenderOutputNode`

@@ -88,3 +88,43 @@ export function shaderPointSpriteClipPosition(
     .multiply(clip.swizzle("w"));
   return clip.add(builder.vec4(offset, 0, 0));
 }
+
+/**
+ * r187 `PointsNodeMaterial`'s per-node overrides for a sprite-drawn point, as
+ * `setupVertexSprite` applies them. `positionNode` replaces the point center
+ * (r187's default is the object's `position`), and `scaleNode` multiplies the
+ * point size — r187 splats the override to `vec2` before multiplying, so a
+ * scalar doubles both axes of a rectangular point alike.
+ */
+export interface ShaderPointNodeOverrides {
+  /** Point-center replacement — r187's `positionNode` field. */
+  positionNode?: ShaderOperand;
+  /** Point-size multiplier — r187's `scaleNode` field. */
+  scaleNode?: ShaderOperand;
+}
+
+/**
+ * Builds the sprite-drawn point vertex position with the r187
+ * `PointsNodeMaterial` per-node overrides applied. `center` is the point
+ * center used when no `positionNode` override is set, `pixelSize` the
+ * material's point size in physical pixels (r187's `materialPointSize` role,
+ * already including `screenDPR` and any perspective attenuation the caller
+ * applies), and `viewportSize` the physical viewport extent — all consumed by
+ * {@link shaderPointSpriteClipPosition}, whose clip-space form this composes.
+ */
+export function shaderPointSpriteNodeClipPosition(
+  builder: ShaderGraphBuilder,
+  center: ShaderOperand,
+  pixelSize: ShaderOperand,
+  viewportSize: ShaderOperand,
+  overrides: ShaderPointNodeOverrides = {},
+): ShaderExpression {
+  const position = overrides.positionNode ?? center;
+  const size =
+    overrides.scaleNode === undefined
+      ? pixelSize
+      : builder
+          .expression(pixelSize)
+          .multiply(builder.expression(overrides.scaleNode));
+  return shaderPointSpriteClipPosition(builder, position, size, viewportSize);
+}
