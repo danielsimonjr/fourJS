@@ -25,18 +25,21 @@
  *    solver-call sequence, byte for byte.
  */
 
-import { isFourError } from "@fourjs/core";
+import { FourError, isFourError } from "@fourjs/core";
 import { Vector3 } from "@fourjs/math";
 import { Group } from "@fourjs/scene";
 import { describe, expect, it, vi } from "vitest";
 
+import type { ColliderDescriptor } from "../src/descriptors.js";
 import type { CollisionEvent, PhysicsWorldInit } from "../src/index.js";
 import {
+  ALL_COLLISION_GROUPS,
   Collider,
   PhysicsWorld,
   RigidBody,
   type CollisionShape,
 } from "../src/index.js";
+import type { PhysicsBodyHandle, PhysicsColliderHandle } from "../src/types.js";
 import { FakeSolverAdapter, FakeTuningSolverAdapter } from "./fake-adapter.js";
 
 /** Everything `PhysicsWorldInit` carries except the adapter, which is the fake. */
@@ -598,3 +601,269 @@ describe("runtime collider changes and §33/§34 (PH-5)", () => {
     expect(await run(false)).toEqual(await run(true));
   });
 });
+
+describe("§46 layer filtering at registration (#1412a, 2026-12-04)", () => {
+  it("derives addBody's collider descriptor from the node's layer", async () => {
+    const { adapter, world } = await readyWorld({
+      adapter: new FakeTuningSolverAdapter(),
+    });
+    const node = bodyNode();
+    node.layers = 0b0100;
+    const collider = node.getComponent(Collider)!;
+    collider.enableLayerFiltering(0b0110);
+    // A direct write before registration: the world's own scan is what makes
+    // the *solver* see the derived pair, not the earlier enable call. Moving
+    // the node afterwards is the realistic version — the collider was built
+    // before its node knew which layer it would be on.
+    collider.collisionGroups = ALL_COLLISION_GROUPS;
+    collider.collisionMask = ALL_COLLISION_GROUPS;
+
+    world.addBody(node);
+
+    // The values the solver was handed, read back from the adapter's record of
+    // the descriptor passed to `createCollider`.
+    const created = adapter.colliders.get(1);
+    expect(created?.descriptor.collisionGroups).toBe(0b0100);
+    expect(created?.descriptor.collisionMask).toBe(0b0110);
+    expect(collider.collisionGroups).toBe(0b0100);
+    expect(collider.collisionMask).toBe(0b0110);
+
+    // And the same pair reaches the live-property seam on refresh.
+    adapter.calls.length = 0;
+    world.refreshCollider(collider);
+    world.step(1 / 60);
+    const filtered = adapter.callsOf("setColliderFilter");
+    expect(filtered).toHaveLength(1);
+    // The collider is solid, on layer 2, and accepts layers 1 and 2.
+    expect(filtered[0].args).toEqual([false, 0b0100, 0b0110]);
+  });
+
+  it("derives addCollider's runtime filter from the node's layer", async () => {
+    const { adapter, world } = await readyWorld();
+    const node = bodyNode();
+    world.addBody(node);
+    const late = makeCollider();
+    const child = attachChild(node, late);
+    // The collider is authored while its node is still on the default layer,
+    // and the node is moved afterwards — the common order, where a prefab is
+    // built first and placed second.
+    late.setLayerFilter(0b1001);
+    child.layers = 0b1000;
+    expect(late.collisionGroups).toBe(1);
+
+    world.addCollider(late);
+
+    expect(late.collisionGroups).toBe(0b1000);
+    expect(late.collisionMask).toBe(0b1001);
+    // `createCollider`'s recorded argument is the shape tag, so the descriptor
+    // is read back from the adapter's own collider record.
+    const stored = adapter.colliders.get(2);
+    expect(stored?.descriptor.collisionGroups).toBe(0b1000);
+    expect(stored?.descriptor.collisionMask).toBe(0b1001);
+  });
+
+  it("re-derives on refreshCollider after the node moves, even when already dirty", async () => {
+    const { adapter, world } = await readyWorld({
+      adapter: new FakeTuningSolverAdapter(),
+    });
+    const node = bodyNode();
+    node.layers = 0b0001;
+    const collider = node.getComponent(Collider)!;
+    collider.enableLayerFiltering(0b0011);
+    world.addBody(node);
+
+    node.layers = 0b0010;
+    world.refreshCollider(collider);
+    // A second request while the first is still pending must re-read the layer,
+    // not short-circuit past the sync.
+    node.layers = 0b0100;
+    world.refreshCollider(collider);
+    expect(collider.collisionGroups).toBe(0b0100);
+
+    adapter.calls.length = 0;
+    world.step(1 / 60);
+    const filtered = adapter.callsOf("setColliderFilter");
+    expect(filtered).toHaveLength(1);
+    expect(filtered[0].args).toEqual([false, 0b0100, 0b0011]);
+  });
+
+  // --- #1412a challenger pass ------------------------------------------------
+
+  it("does not re-derive a moved node's filter without a refreshCollider call", async () => {
+    const { adapter, world } = await readyWorld({
+      adapter: new FakeTuningSolverAdapter(),
+    });
+    const node = bodyNode();
+    node.layers = 0b0001;
+    const collider = node.getComponent(Collider)!;
+    collider.enableLayerFiltering(0b0011);
+    world.addBody(node);
+
+    // The documented contract: the world cannot observe a plain field write,
+    // so moving the node's layer reaches the solver only through
+    // refreshCollider. Nothing re-derives on its own during a step.
+    adapter.clearCalls();
+    node.layers = 0b0100;
+    world.step(1 / 60);
+
+    expect(adapter.callsOf("setColliderFilter")).toHaveLength(0);
+    expect(collider.collisionGroups).toBe(0b0001);
+  });
+});
+
+/**
+ * A solver that refuses a collider descriptor whose membership half exceeds
+ * Rapier's 16 bits — what `@fourjs/physics-rapier`'s `packGroupHalf` does.
+ *
+ * The structural double accepts every 32-bit mask, so without this override
+ * the world's behaviour when a *solver* rejects a descriptor mid-registration
+ * is unobservable.
+ */
+class RefusingColliderAdapter extends FakeTuningSolverAdapter {
+  override createCollider(desc: ColliderDescriptor): PhysicsColliderHandle {
+    const groups = desc.collisionGroups ?? ALL_COLLISION_GROUPS;
+    if (groups !== ALL_COLLISION_GROUPS && groups > 0xffff) {
+      throw new FourError(
+        "INVALID_APPLICATION_STATE",
+        `Rapier packs collision groups into 16 bits; got ${String(groups)} (§24, §37).`,
+        { context: { field: "collisionGroups", value: groups } },
+      );
+    }
+    return super.createCollider(desc);
+  }
+}
+
+describe("#1412a challenger — a refused collider leaves no half-built body (§85)", () => {
+  it("destroys the solver body it already created when a collider is refused", async () => {
+    const { adapter, world } = await readyWorld({
+      adapter: new RefusingColliderAdapter(),
+    });
+    const node = bodyNode();
+    // Layer 16's bit: legal for §46's 32-bit registry, refused by Rapier's
+    // 16-bit half once layer filtering derives it into `collisionGroups`.
+    node.layers = 1 << 16;
+    const collider = node.getComponent(Collider)!;
+    collider.enableLayerFiltering();
+
+    let caught: unknown;
+    try {
+      world.addBody(node);
+    } catch (error) {
+      caught = error;
+    }
+    expect(isFourError(caught)).toBe(true);
+
+    // addBody's own contract (§85, stated in its doc comment): "Validate
+    // everything before the adapter is touched, so a rejected registration
+    // leaves no half-built body in the solver." The body was created before
+    // the collider was, so honouring the contract means destroying it when
+    // the collider is refused.
+    expect(adapter.bodies.size).toBe(0);
+    expect(adapter.colliders.size).toBe(0);
+
+    // And a retry must not stack a second solver body onto the leaked one.
+    // Disabling keeps the last derived values (the recorded decision), so the
+    // author resets the pair by hand before re-registering.
+    collider.disableLayerFiltering();
+    collider.collisionGroups = ALL_COLLISION_GROUPS;
+    collider.collisionMask = ALL_COLLISION_GROUPS;
+    expect(() => world.addBody(node)).not.toThrow();
+    expect(adapter.bodies.size).toBe(1);
+  });
+
+  it("destroys a collider that already succeeded when a later sibling is refused", async () => {
+    const { adapter, world } = await readyWorld({
+      adapter: new RefuseAfterFirstColliderAdapter(),
+    });
+    const node = bodyNode();
+    attachChild(node, makeCollider());
+
+    expectFourError(() => {
+      world.addBody(node);
+    });
+    expect(adapter.bodies.size).toBe(0);
+    expect(adapter.colliders.size).toBe(0);
+
+    expect(() => world.addBody(bodyNode())).not.toThrow();
+    expect(adapter.bodies.size).toBe(1);
+  });
+
+  it("keeps the original error when rollback destroy throws", async () => {
+    const adapter = new DestroyThrowingAdapter();
+    const world = new PhysicsWorld({ dimension: "2d", adapter });
+    await world.initialize();
+    const node = bodyNode();
+    attachChild(node, makeCollider());
+
+    const error = expectFourError(() => {
+      world.addBody(node);
+    });
+    expect(error.message).toContain("16 bits");
+    expect(error.message).not.toContain("rollback destroy");
+    expect(adapter.bodies.size).toBe(0);
+    expect(adapter.colliders.size).toBe(0);
+  });
+
+  it("destroys a collider whose getColliderId throws during addCollider", async () => {
+    const adapter = new IdThrowingAdapter();
+    const world = new PhysicsWorld({ dimension: "2d", adapter });
+    await world.initialize();
+    const node = bodyNode();
+    world.addBody(node);
+    expect(adapter.bodies.size).toBe(1);
+    expect(adapter.colliders.size).toBe(1);
+
+    const late = makeCollider();
+    attachChild(node, late);
+    const error = expectFourError(() => {
+      world.addCollider(late);
+    });
+    expect(error.message).toContain("collider id refused");
+    expect(world.getColliderHandle(late)).toBeUndefined();
+    expect(adapter.colliders.size).toBe(1);
+    expect(adapter.bodies.size).toBe(1);
+  });
+});
+
+/**
+ * Same refuse as {@link RefusingColliderAdapter}, then throws from destroy so
+ * the world's rollback cannot hide the packer error behind a teardown failure.
+ */
+class RefuseAfterFirstColliderAdapter extends FakeTuningSolverAdapter {
+  override createCollider(desc: ColliderDescriptor): PhysicsColliderHandle {
+    if (this.colliders.size >= 1) {
+      throw new FourError(
+        "INVALID_APPLICATION_STATE",
+        "Rapier packs collision groups into 16 bits; got 65536 (§24, §37).",
+        { context: { field: "collisionGroups", value: 65536 } },
+      );
+    }
+    return super.createCollider(desc);
+  }
+}
+
+class DestroyThrowingAdapter extends RefuseAfterFirstColliderAdapter {
+  override destroyCollider(handle: PhysicsColliderHandle): void {
+    super.destroyCollider(handle);
+    throw new Error("rollback destroyCollider failed");
+  }
+
+  override destroyBody(handle: PhysicsBodyHandle): void {
+    super.destroyBody(handle);
+    throw new Error("rollback destroyBody failed");
+  }
+}
+
+/** Succeeds `createCollider` then refuses the id read used to index it. */
+class IdThrowingAdapter extends FakeTuningSolverAdapter {
+  override getColliderId(handle: PhysicsColliderHandle): number {
+    if (this.colliders.size > 1) {
+      throw new FourError(
+        "INVALID_APPLICATION_STATE",
+        "collider id refused (§85).",
+        { context: { field: "collider" } },
+      );
+    }
+    return super.getColliderId(handle);
+  }
+}

@@ -2395,8 +2395,8 @@ sum). Update the layout sentences in `docs/AUDIT-120.md` only here.
 Ledger delta **0**. No `three/tsl` name. Verified on `aa1c1e209`:
 `packages/scene/src/layers.ts` is a 32-bit name registry.
 `packages/physics-rapier/src/conversions2d.ts` already narrows one 32-bit
-mask to Rapier's 16-bit half and throws a `RangeError` when the value is
-outside `[0, 65535]`. Do not widen that packer and do not truncate.
+mask to Rapier's 16-bit half and throws `FourError` when the value is outside
+`[0, 65535]`. Do not widen that packer and do not truncate.
 `tests/integration/scene-layers.test.ts` exists and does not drive a
 collider. `docs/AUDIT-120.md` still says propagation into collision
 filtering and post-processing is open.
@@ -2412,7 +2412,8 @@ A named layer maps to a stable bit. Two bodies whose membership bit and
 filter bit overlap collide once. Two bodies on different bits do not
 collide. Bit index 15 (value `32768`) round-trips through
 `packInteractionGroups`. Bit index 16 (value `65536`) throws the existing
-`RangeError` and the test asserts that message. Document the 16-bit limit
+`FourError` (`INVALID_APPLICATION_STATE`), not a `RangeError`, and the test
+asserts that class, code, and message. Document the 16-bit limit
 next to the throw. Do not drop the high bit and continue.
 
 **#1412b** — `Closes #1412` after #1412a is on `main`. Post-process
@@ -2424,7 +2425,7 @@ layer B. Update the layers paragraph in `docs/AUDIT-120.md` only here.
 
 **Challenger targets**
 
-- Truncating bit 16 to 16 bits fails the test. The existing `RangeError` is the expected result.
+- Truncating bit 16 to 16 bits fails the test. The existing `FourError` is the expected result.
 - A test that only checks the layer name string does not prove filtering.
 - Bit 0 and bit 16 are different. Bit 15 is inside the Rapier half.
 - Two bodies on the same bit collide once, not zero times.

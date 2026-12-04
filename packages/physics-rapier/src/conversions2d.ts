@@ -310,6 +310,25 @@ export function toRapierJointAxis2d(
  * Values above bit 15 cannot be represented and are **rejected**;
  * `ALL_COLLISION_GROUPS` (`0xffffffff`) is the one exception, because "every
  * group" is still every group at 16 bits.
+ *
+ * ## The 16-bit limit, next to the throw (#1412a)
+ *
+ * A §46 layer at index `i` maps to bit value `1 << i`. Bit 15 is `32768`, the
+ * highest value that survives this packing. Bit 16 is `65536` — one bit above
+ * Rapier's half — and this function **throws** instead of dropping it: the
+ * error is a `FourError` (its `name` is `"FourError"`, and its `code` is
+ * `INVALID_APPLICATION_STATE`), carrying a message that names the field, the
+ * offending value, and the `[0, 65535]` range. It is **not** a `RangeError`,
+ * because every input failure in this adapter is a §89 `FourError`; the
+ * three-way integration test asserts the concrete class and the message. A
+ * silently truncated membership is a body that collides with the wrong things
+ * and reports no error anywhere, which is the failure mode this check exists
+ * to make impossible.
+ *
+ * The engine-level mask stays 32 bits (§46's `LayerMask`), so layers 16–31 are
+ * perfectly usable for camera visibility, viewport masks, picking, and
+ * post-processing. Only a Rapier contact filter cannot express them, and only
+ * for the group/mask pair this function packs.
  */
 export function packInteractionGroups(groups: number, mask: number): number {
   return (

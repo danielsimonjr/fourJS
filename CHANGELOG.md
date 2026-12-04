@@ -37,6 +37,30 @@ specification; until then, entries are grouped by date under **Unreleased**.
   `VolumeNodeMaterial` is not a `three/tsl` binding and the documented lower
   bound stays **815 of 819**.
 
+### 2026-12-04 — Multi-channel signed-distance text
+
+- Encode a three-channel (MSDF) glyph distance field into the same atlas
+  cells and metrics the single-channel encoder fills, and sample it through
+  a median-of-three combine — `max(min(r, g), min(max(r, g), b))` — in
+  `SdfTextMaterial`'s new `"rgb"` channel path on WebGL 2 and WebGPU. The
+  median discards the far-edge contamination a multi-channel field carries
+  near corners; a mean combine leaks ink into the notch and erodes the
+  convex corner instead.
+- The browser fixture draws an L built from six known outline edges (no
+  system font): the notch texel one diagonal step out of the concave corner
+  decodes to an exact empty coverage, the joint texel inside the elbow to an
+  exact full-ink coverage, and the CPU median gates (`0.2, 0.8, 0.5 → 0.5`
+  and `0.1, 0.2, 0.9 → 0.2`, where the mean is `0.4`) fail an averaging
+  implementation. r187 has no core multi-channel SDF text path (troika is an
+  external package), so the comparison is against the renderer-free CPU
+  oracle. [MSDF fixture](tests/browser/fixtures/msdf-text-page.mjs) · [CPU
+  oracle](tests/browser/fixtures/msdf-text-expected.mjs)
+- Review on #1410a rebuilt the fixture field on three edge subsets (median
+  shifted to match the analytic distance), refused invalid `channels` values on
+  `SdfTextMaterial`, shared `encodeSignedDistanceByte` inside `@fourjs/text`
+  without adding it to the package barrel, and kept the integrated-ink and
+  challenger gates.
+
 ### 2026-12-04 — GTAO and SAO scene-input add-on comparisons (#1409e-3)
 
 - New `tests/browser/fixtures/addon-scene-ao-page.mjs` with its CPU oracle,
@@ -61,6 +85,55 @@ specification; until then, entries are grouped by date under **Unreleased**.
   cannot express the 5-periodic rotation field fourJS's GTAO computes
   procedurally). `packages/fourjs/tests/r187-shader-addons-e3.test.mjs` pins
   the packet scope. Ledger delta 0.
+
+### 2026-12-04 — `Path.offset` lands (#1413a, Part of #1413)
+
+- `@fourjs/geometry`'s `Path` gained `offset(distance, options)` — §51's
+  "offset path" row, the one the module header had staged behind §58's join
+  and cap model. It returns a **new `Path`** of `moveTo`/`lineTo`/`close`
+  commands over the flattening, never a mesh: §52's tessellator is what turns
+  one into the other. The distance is signed, positive to the right of the
+  direction of travel (§7a) — a counter-clockwise ring grows, a clockwise one
+  shrinks — and each subpath is offset independently, in command order.
+- Closed subpaths join at every vertex on the side the offset occupies,
+  exactly as the §58 stroke band does: `miter` extends both offset edges to
+  their intersection and falls back to a `bevel` past `miterLimit` times the
+  distance (the same ratio `expandStroke` applies, default
+  `DEFAULT_MITER_LIMIT`), `bevel` bridges the two offset points, `round`
+  sweeps the radius-|distance| arc with sagitta-`tolerance` chords. Where the
+  two offset segments **cross** — a reflex corner grown outward, or any convex
+  corner of a ring shrunk inward — the contour takes the offset lines'
+  intersection only when that point lies on both segments' extents; otherwise
+  a swallowed run is dropped and the gap is joined through the offset-side
+  intersection of the radius-`|d|` disks at the surviving vertices (round
+  fans around those vertices when `lineJoin` is `round`). That construction
+  is a function of the two vertices and the signed distance, not of a
+  coordinate axis. An **open**
+  subpath offsets to the closed boundary of the ribbon between the subpath
+  and its offset curve (Clipper's `etOpen*` answer), so §58's caps have
+  geometry to describe: `butt` cuts through the endpoint, `square` extends
+  the cut by |distance| (the stroke square cap's half width), `round` sweeps
+  the semicircle.
+- Acceptance, asserted vertex-exact on the CPU
+  (`packages/geometry/tests/path-offset.test.ts`): the centred CCW unit
+  square offsets by 0.5 into the side-2 miter square on the same centre, and
+  the bevel join on the same square gives the eight-vertex ring whose
+  0.5·√2 chamfers cut every corner — not the miter square (the bevel and
+  round variants are mutation-checked against the miter path). An r187
+  winding anchor pins the convention on `ShapeUtils.isClockWise`
+  (`three`, not `three/tsl` — r187 `Shape` has no offset to compare).
+- `tests/browser/path-offset.spec.ts` (chromium/WebGL2; no `webgpu` spec —
+  the page is a WebGL 2 paint test) paints both offset rings as red
+  `PathShape`s on a black clear and probes pixels: inside the grown square
+  but outside the original, past the boundary, inside the chamfer's keep, and
+  in the miter-only corner region that changes when the join does.
+- Documented limits: offsetting a ring inward past its inradius returns the
+  inverted ring the arithmetic describes (a point-reflected trim square for
+  the unit square) rather than an error or a cleaned union — resolving those
+  self-crossings stays with the planar-subdivision pass §52 wants.
+  `docs/AUDIT-120.md`'s row is untouched (it updates when all four #1413
+  packets land). Ledger delta **0** — no `three/tsl` name is credited and
+  `docs/parity-score.json` is unchanged.
 
 ### 2026-12-04 — BokehShader2 and DOFMipMapShader compared on the shared scene inputs (#1409e-2)
 
@@ -138,6 +211,42 @@ specification; until then, entries are grouped by date under **Unreleased**.
 - `mtl.test.ts` is untouched. Ledger delta **0** — the loader guide row now
   records the comparison in `docs/guides/three-loader-modules.md`, and the
   bound stays **815 of 819**.
+
+### 2026-12-04 — Named layers drive collision filtering (#1412a)
+
+- `Collider` gained opt-in §46 layer propagation:
+  `enableLayerFiltering(filter?)` / `setLayerFilter(filter)` write
+  `collisionGroups` from the host node's `layers` mask and `collisionMask` from
+  a layer mask the author names, `syncLayerFilter()` re-derives the pair and
+  reports whether it changed, and `disableLayerFiltering()` leaves the last
+  derived values in place. Filtering is **off** by default, so every collider
+  that never asks behaves exactly as it did.
+- `PhysicsWorld.addBody`, `addCollider` and `refreshCollider` call
+  `syncLayerFilter` before the descriptor reaches the solver, so a collider
+  authored before its node was placed on a layer still registers the right
+  pair, and moving a node between layers takes effect on `refreshCollider`.
+- `tests/integration/scene-layers.test.ts` appends six cases that drive **real
+  Rapier colliders** rather than asserting masks: a membership/filter overlap
+  collides exactly once and rests on the floor, disjoint bits fall straight
+  through (0 events, `y < -2`), and two bodies alone on one layer meet in
+  mid-air and report one `collisionstart` each. Layer index 15 (`32768`)
+  round-trips `packInteractionGroups` as `0x80008000`; index 16 (`65536`)
+  throws, with the test asserting the concrete class, code and message.
+- `packages/physics-rapier/src/conversions2d.ts` documents the 16-bit limit
+  beside the throw: bit 15 is the highest a Rapier half carries, bit 16 is
+  refused rather than truncated, and layers 16–31 still work for camera
+  visibility, viewport masks, picking and post-processing. The refusal is the
+  existing `FourError` (`INVALID_APPLICATION_STATE`) — not a `RangeError`, which
+  is what the plan's prose says and what the test records as a divergence —
+  unchanged in behaviour.
+- `validateColliderDescriptor` still accepts the full §24 32-bit bit set
+  (`ALL_COLLISION_GROUPS` and bits 16–31 included). The 16-bit half is
+  enforced only by the Rapier packers. `addBody` destroys created colliders
+  then the body on a refused `createCollider`; a destroy that itself throws
+  does not replace the original error. `addCollider` rolls back a solver
+  collider whose id read fails before the world indexes it.
+- Ledger delta **0** — no `three/tsl` name. §46's post-processing inclusion is
+  still open.
 
 ### 2026-12-04 — First scene-input shader add-on comparisons: Bokeh and depth-limited blur (#1409e-1)
 
