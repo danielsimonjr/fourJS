@@ -32,6 +32,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
   the same stored depth the r187 shaders read instead of the unrounded depth
   attachment. The far-plane discard row holds the clear colour at the
   background gate on both engines.
+
 ### 2026-12-04 — One three module graph in browser fixtures (#1486)
 
 - `tests/browser/fixtures/screen-coordinate-page.ts` imported `RenderOutputNode`
