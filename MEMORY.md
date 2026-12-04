@@ -10,6 +10,12 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-04 — **#1410b review (PR #1521):** OpenType MSDF generation wraps every
+  vendor glyph touch in `UNTRUSTED_INPUT_REJECTED`, requires core SFNT tables in
+  the directory walk, scales Bézier subdivisions with `pixelsPerEm`, records
+  `leftBearing` on the atlas for negative LSB ink, and uses direction-wedge edge
+  subsets. Browser oracle `CURVE_SUBDIVISIONS` is **512**, not the generator count.
+  Ledger stays **815 of 819**.
 - 2026-12-04 — **#1407c closer (PR #1518):** `manifestPayloadBytes` is a
   byte-identical shortcut for the _same_ live rows only. Editing, adding, or
   removing a `manifest` row rebuilds canonical `MANI` text. `headerExtensionBytes`
