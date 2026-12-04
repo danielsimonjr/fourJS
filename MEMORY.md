@@ -6251,6 +6251,32 @@ depthWrite: false` or they cover the receiver in the color pass; and
 
 ## 2026-12-04
 
+- 2026-12-04 — **#1409e-4 challenger audit (PR #1510, branch `cursor/parity-1409e4-ssao-poisson`).**
+  Mutation sweep of `createHemisphereAmbientOcclusionPass` (16 mutations) and
+  `createPoissonDenoisePass` (6): every shader-body mutation is caught only by
+  the browser check — the hemisphere unit test pins uniform plumbing and never
+  evaluates the graph body. Two survivors are unfalsifiable on this harness,
+  not gaps: r187's `vec3(texture(tNoise, ...).r)` makes the SSAO noise tile
+  direction-constant (normalize removes the magnitude), so no nonzero tile and
+  no `noiseScale` can move the output on either side; and the SSAO background
+  arm writes `vec4(1)` on both engines whatever the arm computes, because
+  occlusion is 0 at every clear-depth texel of this scene (the
+  `(minDistance, maxDistance)` window rejects far-plane occluders). The
+  Poisson plane-distance sign is likewise absorbed by `abs()`, matching r187.
+  Measured facts now pinned by tests: the engines' harness colour images agree
+  byte for byte (asserted, dof2-style); the SSAO clear-depth corner is exactly
+  `vec4(1)` on both engines; fourJS's Poisson pass **writes** the
+  RGBA8-quantised clear colour at clear-depth texels while r187 **discards**
+  (half-float clear colour survives) — a one-quantisation-step semantic
+  difference, now pinned rather than hidden; and the SSAO rows' promised 1e-4
+  threshold margin is re-derived from the oracle in the check. Two live
+  findings for the composer: `createPoissonDenoisePass` accepts a
+  render-target `noise` texture without the alias guard its widened type
+  implies (failing test left in `packages/render/tests/poisson-denoise.test.ts`),
+  and feeding fourJS's SSAO pass the shared half-float depth copy (the option
+  this packet adds) makes fourJS bit-exact with r187 over the whole image —
+  without it the engines flip one occlusion count at (15,16), (16,13), (16,14)
+  and (12,15) on three of the four rows, invisible to the gate-only check.
 - 2026-12-04 — **#1409e-4 SSAO and Poisson denoise (Part of #1409, ledger delta 0).**
   Two facts worth keeping. First, r187 `SSAOShader`'s estimator is _not_ the
   paired-horizon one `createAmbientOcclusionPass` implements nor SAO's scaled

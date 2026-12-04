@@ -438,6 +438,14 @@ async function probe(gpu) {
             reference: expected.slice(offset, offset + 4),
           };
         }),
+        // The clear-depth corner texel (0, 0), which the gate list excludes:
+        // `SSAOShader` takes its `vec4(1.0)` arm there and
+        // `PoissonDenoiseShader` discards, so the pair pins each engine's
+        // clear-depth behaviour rather than the shaders' arithmetic.
+        clearTexel: {
+          actual: actual.slice(0, 4),
+          reference: expected.slice(0, 4),
+        },
       });
     }
   } finally {
@@ -464,7 +472,14 @@ async function probe(gpu) {
     // The harness textures outlive every pass above; dispose the session last.
     await session.dispose();
   }
-  return { rows, images };
+  return {
+    rows,
+    images,
+    // Both engines' harness colour images, for the byte-for-byte agreement the
+    // engine-against-engine rows implicitly rely on (the dof2 page's pattern).
+    nativeColour: Array.from(nativeColour),
+    referenceColour: Array.from(referenceColourAligned),
+  };
 }
 
 /** Flips a top-down r187 WebGPU byte readback into the oracle's order. */

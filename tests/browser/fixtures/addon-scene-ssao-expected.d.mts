@@ -58,6 +58,11 @@ export function ssaoExpected(
   settings: SsaoSettings,
   images?: SceneImages,
 ): readonly [number, number, number, number] | null;
+export function ssaoThresholdMargins(
+  bx: number,
+  by: number,
+  settings: SsaoSettings,
+): readonly (readonly [number, number])[] | null;
 export function poissonExpected(
   bx: number,
   by: number,

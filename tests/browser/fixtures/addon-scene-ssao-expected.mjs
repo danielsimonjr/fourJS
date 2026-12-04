@@ -433,6 +433,86 @@ export function ssaoExpected(bx, by, settings, images) {
   return [value, value, value, 1];
 }
 
+/**
+ * The smallest distance from any of the texel's kernel samples' linear-depth
+ * gap to either row threshold — the margin the row schedule promises. The
+ * check re-derives it from this oracle (the same chain `ssaoExpected`
+ * evaluates) instead of trusting the schedule's sentence, so a future row
+ * whose sample lands on a threshold cannot pass silently: on a half-float
+ * depth copy a sample sitting on `minDistance` or `maxDistance` flips the
+ * occlusion count between engines for a rounding-sized reason.
+ *
+ * Returns `null` at the background texel, where the shader takes its
+ * `vec4(1.0)` arm and evaluates no samples.
+ *
+ * @param {number} bx
+ * @param {number} by
+ * @param {{ kernelRadius: number, minDistance: number, maxDistance: number }} settings
+ * @returns {number[] | null} `[delta - minDistance, maxDistance - delta]` per sample
+ */
+export function ssaoThresholdMargins(bx, by, settings) {
+  const { kernelRadius, minDistance, maxDistance } = settings;
+  const u = (bx + 0.5) / SIZE;
+  const v = (by + 0.5) / SIZE;
+  const depth = depthAt(u, v);
+  if (depth === 1) return null;
+  const viewZ = perspectiveDepthToViewZ(depth);
+  const clipW = PROJECTION[11] * viewZ + PROJECTION[15];
+  const clip = [
+    (u - 0.5) * 2 * clipW,
+    (v - 0.5) * 2 * clipW,
+    (depth - 0.5) * 2 * clipW,
+    clipW,
+  ];
+  const homogeneous = [0, 1, 2, 3].map((row) =>
+    [0, 1, 2, 3].reduce(
+      (sum, column) =>
+        sum + PROJECTION_INVERSE[column * 4 + row] * clip[column],
+      0,
+    ),
+  );
+  const position = [
+    homogeneous[0] / homogeneous[3],
+    homogeneous[1] / homogeneous[3],
+    homogeneous[2] / homogeneous[3],
+  ];
+  const normal = normalAtTexel(bx, by);
+  const random = ssaoNoise(bx, by);
+  const noiseVector = [random, random, random];
+  const tangent = unit3(
+    noiseVector.map(
+      (value, c) => value - normal[c] * dot3(noiseVector, normal),
+    ),
+  );
+  const bitangent = cross3(normal, tangent);
+  const kernelMatrix = [tangent, bitangent, normal];
+  return SSAO_KERNEL.map((entry) => {
+    const sampleVector = [0, 1, 2].map(
+      (c) =>
+        kernelMatrix[0][c] * entry[0] +
+        kernelMatrix[1][c] * entry[1] +
+        kernelMatrix[2][c] * entry[2],
+    );
+    const point = position.map(
+      (value, c) => value + sampleVector[c] * kernelRadius,
+    );
+    const projected = [
+      PROJECTION[0] * point[0],
+      PROJECTION[5] * point[1],
+      PROJECTION[10] * point[2] + PROJECTION[14],
+      -point[2],
+    ];
+    const sampleU = (projected[0] / projected[3]) * 0.5 + 0.5;
+    const sampleV = (projected[1] / projected[3]) * 0.5 + 0.5;
+    const realDepth = viewZToOrthographicDepth(
+      perspectiveDepthToViewZ(depthAt(sampleU, sampleV)),
+    );
+    const sampleDepth = viewZToOrthographicDepth(point[2]);
+    const delta = sampleDepth - realDepth;
+    return [delta - minDistance, maxDistance - delta];
+  });
+}
+
 // ---------------------------------------------------------------------------
 // PoissonDenoiseShader, transcribed
 // ---------------------------------------------------------------------------

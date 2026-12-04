@@ -63,3 +63,20 @@ it("keeps the oracle renderer-free and its inputs fixed", () => {
   expect(expected).toContain("POISSON_SAMPLE_VECTORS");
   expect(expected).toContain("POISSON_SAMPLES");
 });
+
+it("applies the Poisson measured delta only where the gather crosses a silhouette", () => {
+  // The relaxed 4.883e-4 bound exists for mixed-surface footprints, where the
+  // two backends' bilinear lerp of the packed view normal can disagree. A
+  // single-surface footprint must stay on `engineTolerance` — if the measured
+  // delta were applied there, a sub-tolerance backend drift at a
+  // single-surface gate would pass unexamined. Pin the check's bound choice
+  // to its condition rather than trusting the comment above it.
+  const check = read("tests/browser/fixtures/addon-scene-ssao-check.ts");
+  expect(check).toMatch(
+    /row\.module === "PoissonDenoiseShader" &&\s*!singleSurfaceFootprint\(texel\.bx, texel\.by\)\s*\?\s*POISSON_MEASURED_DELTA/,
+  );
+  // ...and the oracle must keep exposing the per-texel classifier the gate
+  // reads, so the bound cannot silently widen to every texel.
+  const expected = read("tests/browser/fixtures/addon-scene-ssao-expected.mjs");
+  expect(expected).toContain("export function singleSurfaceFootprint");
+});
