@@ -494,18 +494,12 @@ describe("R-38 — §46's names survive the round trip a scene file needs", () =
  * #1412a — §46's named layers reach §24's collision filtering, driven through a
  * real Rapier 2D solver (2026-12-04).
  *
- * The claims above are about the render side of §46. These are about the
- * physics side, and they are checked the way the specification states the
- * mapping: **a named layer becomes a stable bit**, that bit becomes a collider's
- * membership and filter, and Rapier's mutual interaction rule decides the pair.
- * The bodies are real `Group`s carrying `RigidBody` and `Collider` components and
- * stepped by `PhysicsWorld`, so nothing here tests a mask in isolation — a
- * filtering bug that leaves the collider fields right and the solver wrong
- * fails these.
- *
+ * The claims above are about §46's render side. These check the physics side by
+ * stepping real `Group`s carrying `RigidBody` and `Collider` components, so a
+ * bug that leaves the collider fields right and the solver wrong still fails.
  * The last two cases pin the limit the §46 registry does not have: Rapier packs
- * two 16-bit halves, so a layer at index 15 survives the packing and index 16 is
- * refused rather than truncated.
+ * two 16-bit halves, so index 15 survives and index 16 is refused rather than
+ * truncated.
  */
 
 /** One fixed step (§10), the value the physics helpers use. */
@@ -522,10 +516,9 @@ async function openLayerWorld(): Promise<PhysicsWorld> {
   const floor = new Group();
   floor.name = "floor";
   floor.transform.position.set(0, -0.5, 0);
-  // The floor is explicitly on the default layer and accepts every layer,
-  // rather than relying on `ALL_COLLISION_GROUPS` for membership: a case that
-  // narrows a ball to one named layer must be blocked by *that* layer, not by a
-  // floor that happens to belong to all 32.
+  // Explicit default-layer membership and an accept-every-layer filter, so a
+  // ball narrowed to one named layer is blocked by *that* layer rather than by
+  // a floor that happens to belong to all 32.
   floor.layers = layerMask(DEFAULT_LAYER_NAME);
   floor.addComponent(new RigidBody({ type: "static" }));
   floor.addComponent(
