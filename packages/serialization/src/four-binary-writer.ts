@@ -140,6 +140,12 @@ export interface FourBinaryPackageInput {
   readonly document: SceneDocument;
   /** The §79 asset manifest, written as `MANI` when it has at least one key. */
   readonly manifest?: FourBinaryAssetManifest;
+  /**
+   * The exact `MANI` payload bytes from a prior {@link decodeFourBinaryPackage}
+   * read, re-emitted verbatim on save so a load/save cycle stays byte-identical
+   * when the on-disk manifest text is already valid but not in canonical form.
+   */
+  readonly manifestPayloadBytes?: Uint8Array;
   /** Embedded resources, written as `BLOB` chunks in ascending key order. */
   readonly blobs?: readonly FourBinaryBlob[];
   /**
@@ -148,6 +154,11 @@ export interface FourBinaryPackageInput {
    * {@link FourBinaryPreservedChunk}.
    */
   readonly preserved?: readonly FourBinaryPreservedChunk[];
+  /**
+   * Header extension bytes that followed the fixed 16-byte header on read (bytes
+   * `[16, headerBytes)`), re-emitted before the first chunk on save.
+   */
+  readonly headerExtensionBytes?: Uint8Array;
 }
 
 /** UTF-8 codec for section payloads; a module constant so nothing allocates twice. */
@@ -202,6 +213,28 @@ export function assertWellFormedKey(
     `${label} key ${JSON.stringify(key)} is not well-formed Unicode; lone surrogate code units are refused.`,
     { key, kind },
   );
+}
+
+/**
+ * The shared well-formed-key gate for manifest and `BLOB` keys — non-empty,
+ * well-formed Unicode — used on write and read so neither side accepts a key the
+ * other refuses.
+ *
+ * @param key the candidate key
+ * @param kind which section named it, for the refusal message
+ * @throws FourError `INVALID_SCENE_GRAPH` when `key` is empty or not well-formed
+ */
+export function assertPackageKey(key: string, kind: "manifest" | "BLOB"): void {
+  if (key.length === 0) {
+    if (kind === "BLOB") {
+      throw refuse("A BLOB key must be a non-empty string.");
+    }
+    throw refuse(
+      `Asset manifest key ${JSON.stringify(key)} is empty; empty keys are refused as empty, not as ill-formed.`,
+      { key, kind },
+    );
+  }
+  assertWellFormedKey(key, kind);
 }
 
 /** A structural refusal — the package input cannot describe a valid package. */
@@ -332,7 +365,7 @@ function prepareManifest(
     throw refuse("A .four package's manifest must be an object, not an array.");
   }
   const rows = Object.keys(manifest).map((key) => {
-    assertWellFormedKey(key, "manifest");
+    assertPackageKey(key, "manifest");
     return {
       key,
       bytes: encoder.encode(key),
@@ -399,10 +432,10 @@ function prepareBlobs(
     }
     const key = blob.key;
     const bytes = blob.bytes;
-    if (typeof key !== "string" || key.length === 0) {
+    if (typeof key !== "string") {
       throw refuse("A BLOB key must be a non-empty string.");
     }
-    assertWellFormedKey(key, "BLOB");
+    assertPackageKey(key, "BLOB");
     if (!(bytes instanceof Uint8Array)) {
       throw refuse(
         `BLOB key ${JSON.stringify(key)} has bytes that are not a Uint8Array.`,
@@ -544,8 +577,11 @@ function preparePreserved(
 }
 
 /** Total package length for a set of chunks, header included. */
-function packageByteLength(chunks: readonly PreparedChunk[]): number {
-  let total = FOUR_BINARY_HEADER_BYTES;
+function packageByteLength(
+  chunks: readonly PreparedChunk[],
+  headerBytes: number,
+): number {
+  let total = headerBytes;
   for (const chunk of chunks) {
     total += FOUR_BINARY_CHUNK_HEADER_BYTES + chunk.payload.length;
   }
@@ -584,9 +620,21 @@ export function encodeFourBinaryPackage(
   const blobs = prepareBlobs(input.blobs, manifest);
   const scene = encoder.encode(encodeSceneDocument(input.document));
 
+  let maniPayload: Uint8Array | null = null;
+  if (input.manifestPayloadBytes !== undefined) {
+    if (!(input.manifestPayloadBytes instanceof Uint8Array)) {
+      throw refuse(
+        "A .four package's manifestPayloadBytes must be a Uint8Array from a prior decode.",
+      );
+    }
+    maniPayload = input.manifestPayloadBytes;
+  } else if (manifest !== null) {
+    maniPayload = manifest.payload;
+  }
+
   const written: PreparedChunk[] = [{ id: "SCEN", payload: scene }];
-  if (manifest !== null) {
-    written.push({ id: "MANI", payload: manifest.payload });
+  if (maniPayload !== null) {
+    written.push({ id: "MANI", payload: maniPayload });
   }
   for (const blob of blobs) {
     written.push({ id: "BLOB", payload: blob.payload });
@@ -607,7 +655,18 @@ export function encodeFourBinaryPackage(
   if (chunks.length > FOUR_BINARY_MAXIMUM_CHUNKS) {
     throw refusedLimit("chunkCount", FOUR_BINARY_MAXIMUM_CHUNKS, chunks.length);
   }
-  const total = packageByteLength(chunks);
+  const headerExtension = input.headerExtensionBytes;
+  let headerBytes = FOUR_BINARY_HEADER_BYTES;
+  if (headerExtension !== undefined) {
+    if (!(headerExtension instanceof Uint8Array)) {
+      throw refuse(
+        "A .four package's headerExtensionBytes must be a Uint8Array from a prior decode.",
+      );
+    }
+    headerBytes = FOUR_BINARY_HEADER_BYTES + headerExtension.length;
+  }
+
+  const total = packageByteLength(chunks, headerBytes);
   if (total > FOUR_BINARY_MAXIMUM_BYTES) {
     throw refusedLimit("byteLength", FOUR_BINARY_MAXIMUM_BYTES, total);
   }
@@ -617,11 +676,14 @@ export function encodeFourBinaryPackage(
   bytes.set(FOUR_BINARY_MAGIC_BYTES, 0);
   view.setUint16(4, FOUR_BINARY_FORMAT_VERSION, true);
   view.setUint16(6, FOUR_BINARY_RULES.flags, true);
-  view.setUint16(8, FOUR_BINARY_HEADER_BYTES, true);
+  view.setUint16(8, headerBytes, true);
   view.setUint16(10, chunks.length, true);
   view.setUint32(12, total, true);
+  if (headerExtension !== undefined && headerExtension.length > 0) {
+    bytes.set(headerExtension, FOUR_BINARY_HEADER_BYTES);
+  }
 
-  let offset = FOUR_BINARY_HEADER_BYTES;
+  let offset = headerBytes;
   for (const chunk of chunks) {
     bytes.set(idBytes(chunk.id), offset);
     view.setUint32(offset + 4, chunk.payload.length, true);

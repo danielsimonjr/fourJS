@@ -839,10 +839,6 @@ describe("DEFECT: an accepted package is not always byte-identical on re-save", 
   });
 
   it("DEFECT: duplicate MANI keys must be refused, not silently collapsed", () => {
-    // Two rows, one key: a reader that lets the last win accepts a package whose
-    // re-save is shorter than its input, and a `MANI` object cannot express the
-    // duplicate, so the information is gone either way. Refusing it is the only
-    // answer that keeps the load/save property; today it is accepted.
     const bytes = buildPackage([
       scen,
       {
@@ -850,10 +846,14 @@ describe("DEFECT: an accepted package is not always byte-identical on re-save", 
         payload: encoder.encode('{"a":{"url":"/1"},"a":{"url":"/2"}}'),
       },
     ]);
-    const decoded = decodeFourBinaryPackage(bytes);
-    // Accepted with the last row winning, and not byte-identical on re-save.
-    expect(decoded.manifest).toEqual({ a: { url: "/2" } });
-    expectSameBytes(encodeFourBinaryPackage(decoded), bytes);
+    expect(() => decodeFourBinaryPackage(bytes)).toThrow(FourError);
+    try {
+      decodeFourBinaryPackage(bytes);
+    } catch (error) {
+      expect(error).toBeInstanceOf(FourError);
+      expect((error as FourError).code).toBe("INVALID_SCENE_GRAPH");
+      expect((error as FourError).message).toContain("repeats manifest key");
+    }
   });
 
   it("DEFECT: a MANI payload with whitespace must be refused or preserved", () => {
@@ -878,17 +878,18 @@ describe("DEFECT: an accepted package is not always byte-identical on re-save", 
 
 describe("DEFECT: an empty BLOB key decodes but cannot be re-saved", () => {
   it('DEFECT: BLOB key "" must be refused on read or writable on save', () => {
-    // The guide refuses an empty key "as empty, not as ill-formed", and the
-    // writer enforces that. The reader does not: it decodes a zero-length key,
-    // then `encodeFourBinaryPackage(decoded)` throws
-    // "A BLOB key must be a non-empty string" — an accepted package that cannot
-    // be re-saved, exactly what the empty-MANI refusal exists to prevent.
     const bytes = buildPackage([
       scen,
       { id: "MANI", payload: encoder.encode('{"":{"url":"/a"}}') },
       { id: "BLOB", payload: Uint8Array.from([0, 0, 5]) },
     ]);
-    const decoded = decodeFourBinaryPackage(bytes);
-    expect(() => encodeFourBinaryPackage(decoded)).not.toThrow();
+    expect(() => decodeFourBinaryPackage(bytes)).toThrow(FourError);
+    try {
+      decodeFourBinaryPackage(bytes);
+    } catch (error) {
+      expect(error).toBeInstanceOf(FourError);
+      expect((error as FourError).code).toBe("INVALID_SCENE_GRAPH");
+      expect((error as FourError).message).toContain("non-empty");
+    }
   });
 });

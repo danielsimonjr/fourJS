@@ -70,11 +70,12 @@ import {
   type FourBinaryPreservedChunk,
 } from "./binary.js";
 import { decodeSceneDocument, type SceneDocument } from "./format.js";
+import { assertManifestTextHasNoDuplicateKeys } from "./four-binary-manifest-payload.js";
 import {
   type FourBinaryAssetEntry,
   type FourBinaryAssetManifest,
   type FourBinaryBlob,
-  assertWellFormedKey,
+  assertPackageKey,
   prepareEntry,
 } from "./four-binary-writer.js";
 
@@ -84,6 +85,16 @@ export interface FourBinaryDecodedPackage {
   readonly document: SceneDocument;
   /** The §79 asset manifest, decoded from the `MANI` payload when one is present. */
   readonly manifest?: FourBinaryAssetManifest;
+  /**
+   * The exact `MANI` payload bytes read from the package, for byte-identical
+   * re-save when the on-disk manifest text is valid but not canonical.
+   */
+  readonly manifestPayloadBytes?: Uint8Array;
+  /**
+   * Header extension bytes read after the fixed 16-byte header (`[16, headerBytes)`),
+   * for byte-identical re-save when the header is wider than version 1's 16 bytes.
+   */
+  readonly headerExtensionBytes?: Uint8Array;
   /**
    * The embedded resources, one per `BLOB` chunk in ascending key order, when
    * the package carries any. Each `bytes` view aliases the package bytes
@@ -214,10 +225,9 @@ function compareBytes(a: Uint8Array, b: Uint8Array): number {
  *   of valid rows, a key is not well-formed Unicode, or it declares no key
  */
 function decodeManifest(payload: Uint8Array): FourBinaryAssetManifest {
-  const value = parseUntrustedJson(
-    strictTextOf(payload, "MANI"),
-    ".four asset manifest",
-  );
+  const text = strictTextOf(payload, "MANI");
+  const value = parseUntrustedJson(text, ".four asset manifest");
+  assertManifestTextHasNoDuplicateKeys(text);
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     throw refuse(
       "A .four package's MANI payload must be a JSON object of { url, hash? } manifest rows.",
@@ -226,8 +236,14 @@ function decodeManifest(payload: Uint8Array): FourBinaryAssetManifest {
   const source = value as Record<string, unknown>;
   const manifest: Record<string, FourBinaryAssetEntry> = {};
   for (const key of Object.keys(source)) {
-    assertWellFormedKey(key, "manifest");
-    manifest[key] = prepareEntry(key, source[key]);
+    assertPackageKey(key, "manifest");
+    const entry = prepareEntry(key, source[key]);
+    Object.defineProperty(manifest, key, {
+      value: entry,
+      enumerable: true,
+      configurable: true,
+      writable: true,
+    });
   }
   if (Object.keys(manifest).length === 0) {
     throw refuse(
@@ -530,6 +546,7 @@ export function decodeFourBinaryPackage(
         cause,
       );
     }
+    assertPackageKey(key, "BLOB");
     if (previousKeyBytes !== undefined) {
       const order = compareBytes(previousKeyBytes, keyBytes);
       if (order > 0) {
@@ -567,8 +584,15 @@ export function decodeFourBinaryPackage(
 
   // Canonical order puts MANI before every BLOB, so the manifest is decoded
   // before the declared-key check runs against any of them.
+  const headerExtensionBytes =
+    headerBytes > FOUR_BINARY_HEADER_BYTES
+      ? bytes.subarray(FOUR_BINARY_HEADER_BYTES, headerBytes)
+      : undefined;
+
   const manifest =
     mani === undefined ? undefined : decodeManifest(payloadOf(bytes, mani));
+  const manifestPayloadBytes =
+    mani === undefined ? undefined : payloadOf(bytes, mani);
   const declared = new Set(manifest === undefined ? [] : Object.keys(manifest));
   for (const blob of blobs) {
     if (!declared.has(blob.key)) {
@@ -586,6 +610,10 @@ export function decodeFourBinaryPackage(
   } = { document };
   if (manifest !== undefined) {
     decoded.manifest = manifest;
+    decoded.manifestPayloadBytes = manifestPayloadBytes;
+  }
+  if (headerExtensionBytes !== undefined && headerExtensionBytes.length > 0) {
+    decoded.headerExtensionBytes = headerExtensionBytes;
   }
   if (blobs.length > 0) {
     decoded.blobs = Object.freeze(

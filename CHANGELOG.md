@@ -38,6 +38,19 @@ specification; until then, entries are grouped by date under **Unreleased**.
   (`node tools/generate-compatibility.mjs`). Ledger delta 0: no `three/tsl`
   name is credited and the documented lower bound stays 815 of 819.
 
+### 2026-12-04 — `.four` binary reader review (#1407c, PR #1518)
+
+- `assertPackageKey` and `assertManifestTextHasNoDuplicateKeys` align the writer
+  and reader: empty manifest/`BLOB` keys are refused on both paths, duplicate
+  top-level `MANI` keys are refused before `JSON.parse` can last-win them, and
+  a manifest `__proto__` row is stored with `Object.defineProperty` so it cannot
+  re-parent the decoded manifest object.
+- `decodeFourBinaryPackage` carries `manifestPayloadBytes` and
+  `headerExtensionBytes` for byte-identical load/save when on-disk `MANI` text or
+  a widened header is already valid; `encodeFourBinaryPackage` re-emits them.
+- `docs/guides/four-binary.md` documents the shared key gate, duplicate-row
+  refusal, and re-save preservation rules.
+
 ### 2026-12-04 — challenger review of #1407c (tests only, no implementation change)
 
 `packages/serialization/tests/four-binary-challenger.test.ts` probes the reader

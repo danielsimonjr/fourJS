@@ -670,6 +670,23 @@ describe("the MANI payload is validated like the writer's manifest input", () =>
     expect(error.message).toContain("declares no key");
   });
 
+  it("refuses duplicate top-level MANI keys before JSON.parse can last-win them", () => {
+    const error = invalid(() =>
+      decodeFourBinaryPackage(
+        buildPackage([
+          scen,
+          {
+            id: "MANI",
+            payload: new TextEncoder().encode(
+              '{"a":{"url":"/1"},"a":{"url":"/2"}}',
+            ),
+          },
+        ]),
+      ),
+    );
+    expect(error.message).toContain("repeats manifest key");
+  });
+
   it("refuses a row that is not exactly { url, hash? }", () => {
     for (const text of [
       '{"a":{"url":""}}',

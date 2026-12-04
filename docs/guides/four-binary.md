@@ -117,16 +117,24 @@ package budget. A writer refuses a longer key rather than truncating it. A
 fails rule 4 or 5 below.
 
 **Well-formed manifest and `BLOB` keys.** Every manifest key and every `BLOB`
-key must be well-formed Unicode: no lone surrogate code units. The writer refuses
-ill-formed keys with `INVALID_SCENE_GRAPH` rather than letting `TextEncoder`
-replace a surrogate with U+FFFD (bytes `EF BF BD`), which would let two distinct
-JavaScript strings share the same UTF-8 bytes and break ascending-key order and
-determinism. Accepted keys are sorted and written by their UTF-8 bytes; that
-order is total because well-formed strings encode injectively. `MANI` `url` and
-`hash` values, and the `SCEN` document, are not UTF-8-encoded as raw strings:
-they pass through `JSON.stringify`, which escapes a lone surrogate as `\udXXX`,
-so those fields round-trip without U+FFFD substitution. Empty `BLOB` keys are
-refused as empty, not as ill-formed — the empty string is well-formed Unicode.
+key must be well-formed Unicode: no lone surrogate code units. The writer and
+reader share one gate (`assertPackageKey` in `@fourjs/serialization`): empty keys
+are refused as empty, not as ill-formed, and ill-formed keys are refused with
+`INVALID_SCENE_GRAPH` rather than letting `TextEncoder` replace a surrogate with
+U+FFFD (bytes `EF BF BD`), which would let two distinct JavaScript strings share
+the same UTF-8 bytes and break ascending-key order and determinism. A manifest
+key named `__proto__` is an ordinary row, assigned with `Object.defineProperty`
+on decode so `JSON.parse`'s own-key semantics cannot re-parent the manifest
+object. Accepted keys are sorted and written by their UTF-8 bytes; that order is
+total because well-formed strings encode injectively. `MANI` `url` and `hash`
+values, and the `SCEN` document, are not UTF-8-encoded as raw strings: they
+pass through `JSON.stringify`, which escapes a lone surrogate as `\udXXX`, so
+those fields round-trip without U+FFFD substitution.
+
+**One row per `MANI` key in the wire text.** `JSON.parse` last-wins on duplicate
+top-level keys, which would silently drop manifest rows and break byte-identical
+re-save. The reader scans the `MANI` payload text and refuses a repeated key
+with `INVALID_SCENE_GRAPH` before it builds the in-memory manifest.
 
 ## Writer (#1407b)
 
@@ -220,6 +228,15 @@ comparable in a review:
   emit it in its original position relative to its neighbours. Preservation is not
   interpretation: the payload stays opaque bytes, and a version-1 reader never
   executes one — it never becomes a scene node, a resource key, or code.
+
+- **Byte-identical re-save for valid on-disk packages.** When a package's
+  `SCEN` payload is already canonical scene text, a load through
+  `decodeFourBinaryPackage` and a save through `encodeFourBinaryPackage` are
+  byte-identical if the file was valid: the decoded value carries
+  `manifestPayloadBytes` (the exact `MANI` bytes read) and `headerExtensionBytes`
+  (header bytes `[16, headerBytes)` when the header is wider than 16), and the
+  writer re-emits those before it canonicalizes a freshly authored manifest. A
+  writer-authored package is already canonical, so those fields are absent.
 
 ## Version negotiation (§80, §90)
 
