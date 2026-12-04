@@ -990,9 +990,9 @@ describe("challenger — degenerate and touching configurations (#1413b target 3
 
   it("fills a contour that traverses a square twice — winding 2", () => {
     // The retraced square winds 2 about its interior: nonzero paints it
-    // (area 1), even-odd does not (area 0). The retrace is edges lying exactly
-    // on each other, which the arrangement must resolve rather than hand the
-    // doubled ring to the tessellator.
+    // (area 1), even-odd does not (area 0). `decomposeRetracedLaps` collapses
+    // the retrace to one convex lap with weight 2, so the crossing scan never
+    // runs (`pairChecks` stays 0) and nesting handles the weight.
     const ring: OracleRing = [
       [0, 0],
       [1, 0],
@@ -1180,6 +1180,7 @@ describe("challenger — complexity of the fill pipeline (#1413b target 5, #1516
     // report zero of both and be wrong about the fill.
     expect(work.pairChecks).toBeGreaterThan(0);
     expect(work.bandEdges).toBeGreaterThan(0);
+    expect(work.tileOps).toBeGreaterThan(0);
     // One ring of 200 vertices: flattening and the convexity test are linear,
     // so the input-size counters stay inside a linear constant of `n`. A
     // quadratic pass at this size would be 4·10⁴, far past the bound.
@@ -1213,17 +1214,17 @@ describe("challenger — complexity of the fill pipeline (#1413b target 5, #1516
     expect(large.work.bandEdges).toBe(0);
 
     // The convexity test and the winding probes are linear per ring: 4× the
-    // vertices, at most 8× the count. A quadratic step here would give 16×.
+    // vertices → 4× the count (measured ≈ 4.0 here). Bound 4.5× leaves room for
+    // fixed overhead; a sparse quadratic tick (e.g. every 512 pairs) would land
+    // ≈ 5.3× and fail this bound, while true linear still passes.
     const linearSmall = small.work.corners + small.work.predicates;
     const linearLarge = large.work.corners + large.work.predicates;
     expect(linearLarge).toBeGreaterThan(linearSmall);
-    expect(linearLarge / linearSmall).toBeLessThan(8);
+    expect(linearLarge / linearSmall).toBeLessThanOrEqual(4.5);
     // Flattening is linear too, and is counted separately from the ring probes.
-    expect(large.work.points).toBeLessThanOrEqual(8 * 2000);
-    // The same linear bound stated as growth, which is what the old budget
-    // stood in for: 4× the vertices must not cost more than 8× the work.
+    expect(large.work.points).toBeLessThanOrEqual(4 * 2000 + 8);
     const flattenSmall = small.work.points;
-    expect(large.work.points / flattenSmall).toBeLessThan(8);
+    expect(large.work.points / flattenSmall).toBeLessThanOrEqual(4.5);
   });
 
   it("pays the quadratic crossing scan for a same-size concave ring", () => {
@@ -1317,17 +1318,23 @@ describe("challenger — complexity of the fill pipeline (#1413b target 5, #1516
     const convexTotal =
       convex.points +
       convex.vertexPairs +
+      convex.retraceChecks +
+      convex.ringPairChecks +
       convex.corners +
       convex.pairChecks +
       convex.predicates +
-      convex.bandEdges;
+      convex.bandEdges +
+      convex.tileOps;
     const concaveTotal =
       concave.points +
       concave.vertexPairs +
+      concave.retraceChecks +
+      concave.ringPairChecks +
       concave.corners +
       concave.pairChecks +
       concave.predicates +
-      concave.bandEdges;
+      concave.bandEdges +
+      concave.tileOps;
     expect(concaveTotal).toBeGreaterThan(convexTotal * 3);
 
     // Both fills produce one region from the same ring, so the extra work is
@@ -1484,10 +1491,10 @@ describe("challenger — the fill-work probe itself (#1516)", () => {
   });
 
   it("windows the convex ring's linear counters absolutely, not only as a ratio", () => {
-    // The growth test above bounds `corners + predicates` at 8× from n to 4n.
-    // That bound has a hole: a quadratic loop whose tick is sparse stays under
-    // it (mutation-proven — one tick per 512 vertex pairs grows the count
-    // ≈ 6.4×, inside the 8× ratio, while being Θ(n²) in real work). The
+    // The growth test above bounds `corners + predicates` at 4.5× from n to 4n.
+    // A sparse quadratic tick (one per 512 vertex pairs) lands ≈ 5.3× and fails
+    // that bound; the absolute window below pins the governed linear counters
+    // directly. The
     // absolute window closes it: one corner and one winding probe per vertex
     // is the whole convex fast path today; twice that is still linear, more
     // is not.
@@ -1581,6 +1588,70 @@ describe("challenger — the fill-work probe itself (#1516)", () => {
     expect(disjoint.work.bandEdges).toBe(0);
   });
 
+  it("pins retrace decomposition ticks on a convex ring", () => {
+    // `decomposeRetracedLaps` runs on every ring before convexity is known.
+    // These exact counts catch an extra ticked loop in that function (mutation-
+    // proven: an unticked Θ(n²) injection there still evades counts, which is
+    // why every loop in the function increments `retraceChecks`).
+    const at = (n: number): number =>
+      measureFillRingsWork(() =>
+        contours("nonzero", regularRing(n)).fillRings(),
+      ).work.retraceChecks;
+    expect(at(500)).toBe(261);
+    expect(at(2000)).toBe(1019);
+    expect(at(2000) / at(500)).toBeLessThanOrEqual(4.5);
+  });
+
+  it("counts recursive repeated-vertex scans on a shared-corner contour", () => {
+    const ring: OracleRing = [
+      [0, 0],
+      [1, 0],
+      [1, 1],
+      [2, 1],
+      [2, 2],
+      [1, 2],
+      [1, 1],
+      [0, 1],
+    ];
+    const { work } = measureFillRingsWork(() =>
+      contours("nonzero", ring).fillRings(),
+    );
+    // Outer scan 28 pairs + inner recursive scan 18 pairs on the split pieces.
+    expect(work.vertexPairs).toBe(46);
+  });
+
+  it("grows ringPairChecks with the square of the ring count", () => {
+    const manyDisjoint = (count: number): Path => {
+      const rings: OracleRing[] = [];
+      for (let i = 0; i < count; i += 1) {
+        const x = (i % 10) * 5;
+        const y = Math.floor(i / 10) * 5;
+        rings.push([
+          [x, y],
+          [x + 1, y],
+          [x + 1, y + 1],
+          [x, y + 1],
+        ]);
+      }
+      return contours("nonzero", ...rings);
+    };
+    const ten = measureFillRingsWork(() => manyDisjoint(10).fillRings()).work;
+    const forty = measureFillRingsWork(() => manyDisjoint(40).fillRings()).work;
+    expect(ten.ringPairChecks).toBe(64);
+    expect(forty.ringPairChecks).toBe(916);
+    expect(forty.ringPairChecks / ten.ringPairChecks).toBeGreaterThan(8);
+  });
+
+  it("ticks dissolve and tile rebuild on a crossing star", () => {
+    const raw = regularRing(200);
+    const ring = raw.map((_, i): [number, number] => raw[(i * 97) % 200]);
+    const { work } = measureFillRingsWork(() =>
+      contours("nonzero", ring).fillRings(),
+    );
+    expect(work.bandEdges).toBeGreaterThan(0);
+    expect(work.tileOps).toBeGreaterThan(1000);
+  });
+
   it("restores the 3× concave-vs-convex discrimination at a second size", () => {
     // The like-for-like replacement for `concaveMs > convexMs * 3` is asserted
     // at n = 2000 above; a second size keeps the restored ratio from being a
@@ -1598,10 +1669,13 @@ describe("challenger — the fill-work probe itself (#1516)", () => {
       const total = (w: typeof convex): number =>
         w.points +
         w.vertexPairs +
+        w.retraceChecks +
+        w.ringPairChecks +
         w.corners +
         w.pairChecks +
         w.predicates +
-        w.bandEdges;
+        w.bandEdges +
+        w.tileOps;
       expect(concave.pairChecks, `n = ${n}`).toBeGreaterThan(0);
       expect(convex.pairChecks, `n = ${n}`).toBe(0);
       expect(total(concave) / total(convex), `n = ${n}`).toBeGreaterThan(3);

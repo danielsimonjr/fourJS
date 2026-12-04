@@ -181,6 +181,9 @@ import {
   countFillPairCheck,
   countFillPoint,
   countFillPredicate,
+  countFillRetraceCheck,
+  countFillRingPairCheck,
+  countFillTileOp,
   countFillVertexPair,
 } from "./fill-work.js";
 import { booleanPolygons, type BooleanOp } from "./path-boolean.js";
@@ -2902,6 +2905,7 @@ function decomposeRetracedLaps(
   ring: readonly Point2D[],
 ): { lap: Point2D[]; count: number } | undefined {
   for (let lapSize = 1; lapSize <= ring.length / 2; lapSize += 1) {
+    countFillRetraceCheck();
     if (ring.length % lapSize !== 0) {
       continue;
     }
@@ -2912,6 +2916,7 @@ function decomposeRetracedLaps(
     const lap = ring.slice(0, lapSize);
     let matches = true;
     for (let i = lapSize; i < ring.length; i += 1) {
+      countFillRetraceCheck();
       const p = ring[i];
       const q = lap[i % lapSize];
       if (p.x !== q.x || p.y !== q.y) {
@@ -2972,6 +2977,7 @@ function splitInputRingAtRepeatedVertices(
     let innerSplit = -1;
     inner: for (let i = 0; i < current.length; i += 1) {
       for (let j = i + 1; j < current.length; j += 1) {
+        countFillVertexPair();
         if (current[i].x === current[j].x && current[i].y === current[j].y) {
           innerFirst = i;
           innerSplit = j;
@@ -3284,6 +3290,7 @@ function overlappingRingPairs(bounds: readonly RingBounds[]): number[][] {
   for (const ring of order) {
     const mine = bounds[ring];
     for (const other of order) {
+      countFillRingPairCheck();
       if (other === ring) continue;
       const box = bounds[other];
       if (box.minX > mine.maxX) break;
@@ -4023,6 +4030,7 @@ function dissolvePaintedTiles(
   };
   const raw: { a: number; b: number; tile: number }[] = [];
   for (const segment of segments) {
+    countFillTileOp();
     const a = intern(segment.x1, segment.y1);
     const b = intern(segment.x2, segment.y2);
     if (a !== b) raw.push({ a, b, tile: segment.tile });
@@ -4039,6 +4047,7 @@ function dissolvePaintedTiles(
   }
   const directed: { a: number; b: number; tile: number }[] = [];
   for (const edge of raw) {
+    countFillTileOp();
     const ay = verts[edge.a].y;
     const by = verts[edge.b].y;
     if (Math.abs(ay - by) > snap) {
@@ -4065,6 +4074,7 @@ function dissolvePaintedTiles(
     if (x1 < x0) mids.reverse();
     const chain = [edge.a, ...mids, edge.b];
     for (let i = 0; i + 1 < chain.length; i += 1) {
+      countFillTileOp();
       if (chain[i] !== chain[i + 1]) {
         directed.push({ a: chain[i], b: chain[i + 1], tile: edge.tile });
       }
@@ -4101,11 +4111,13 @@ function dissolvePaintedTiles(
   }
   const boundaryEdges: { a: number; b: number; tile: number }[] = [];
   for (const list of halves.values()) {
+    countFillTileOp();
     const pending = list.slice();
     for (let i = 0; i < pending.length; i += 1) {
       const edge = pending[i];
       if (edge === undefined) continue;
       for (let j = i + 1; j < pending.length; j += 1) {
+        countFillTileOp();
         const other = pending[j];
         if (other !== undefined && other.a === edge.b && other.b === edge.a) {
           uniteTiles(edge.tile, other.tile);
@@ -4138,6 +4150,7 @@ function dissolvePaintedTiles(
         const guard = verts.length + 2;
         let steps = 0;
         while (current !== start && steps < guard) {
+          countFillTileOp();
           cycle.push(current);
           const next = takeNextEdge(prev, current, outgoing, verts) as number;
           prev = current;
@@ -4177,6 +4190,7 @@ function dissolvePaintedTiles(
     let bestAbs = Infinity;
     const probe = loops[i].inside;
     for (let j = 0; j < i; j += 1) {
+      countFillTileOp();
       const abs = Math.abs(loops[j].area);
       if (abs <= Math.abs(loops[i].area) || abs >= bestAbs) continue;
       if (pointInSimpleRing(loops[j].ring, probe.x, probe.y)) {
@@ -4220,6 +4234,7 @@ function tileRingsFromSegments(
 ): PathFillRings[] {
   const byTile = new Map<number, Point2D[]>();
   for (const segment of segments) {
+    countFillTileOp();
     let ring = byTile.get(segment.tile);
     if (ring === undefined) {
       ring = [{ x: segment.x1, y: segment.y1 }];
@@ -4229,6 +4244,7 @@ function tileRingsFromSegments(
   }
   const regions: PathFillRings[] = [];
   for (const ring of byTile.values()) {
+    countFillTileOp();
     const last = ring[ring.length - 1];
     const first = ring[0];
     if (

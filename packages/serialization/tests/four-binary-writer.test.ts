@@ -11,6 +11,7 @@ import {
   FOUR_BINARY_MAXIMUM_BYTES,
   FOUR_BINARY_MAXIMUM_CHUNKS,
   SCENE_FORMAT_VERSION,
+  decodeFourBinaryPackage,
   encodeFourBinaryPackage,
   encodeSceneDocument,
   type FourBinaryAssetManifest,
@@ -412,6 +413,25 @@ describe("the writer refuses a package no reader would accept (§96, §79)", () 
       "INVALID_SCENE_GRAPH",
     );
     expect(noInput.message).toContain("package input must be an object");
+    const badManiBytes = refusal(
+      () =>
+        encodeFourBinaryPackage({
+          document,
+          manifest: { robot: { url: "/robot.glb" } },
+          manifestPayloadBytes: "not bytes" as unknown as Uint8Array,
+        }),
+      "INVALID_SCENE_GRAPH",
+    );
+    expect(badManiBytes.message).toContain("manifestPayloadBytes");
+    const badHeaderPad = refusal(
+      () =>
+        encodeFourBinaryPackage({
+          document,
+          headerExtensionBytes: 0 as unknown as Uint8Array,
+        }),
+      "INVALID_SCENE_GRAPH",
+    );
+    expect(badHeaderPad.message).toContain("headerExtensionBytes");
   });
 
   it("refuses a package past FOUR_BINARY_MAXIMUM_BYTES boundedly", () => {
@@ -1138,5 +1158,119 @@ describe("reserved sections stay reserved", () => {
       }),
     ).map(({ id }) => id);
     expect(ids).toEqual(["SCEN", "MANI", "BLOB"]);
+  });
+});
+
+describe("preserved payload bytes must not go stale (#1407c closer)", () => {
+  it("rebuilds MANI when the live manifest adds, changes, or drops a row", () => {
+    const original = encodeFourBinaryPackage({
+      document,
+      manifest: { a: { url: "/a" } },
+    });
+    const paddedMani = new TextEncoder().encode('{ "a" : { "url" : "/a" } }');
+    const decoded = decodeFourBinaryPackage(original);
+    const withPad = encodeFourBinaryPackage({
+      ...decoded,
+      manifestPayloadBytes: paddedMani,
+    });
+    const mani = chunkRecords(withPad).find((chunk) => chunk.id === "MANI");
+    expect(mani).toBeDefined();
+    expect(new TextDecoder().decode(mani!.payload)).toBe(
+      '{ "a" : { "url" : "/a" } }',
+    );
+
+    const changed = encodeFourBinaryPackage({
+      ...decoded,
+      manifest: { a: { url: "/edited" } },
+      manifestPayloadBytes: paddedMani,
+    });
+    const changedMani = chunkRecords(changed).find(
+      (chunk) => chunk.id === "MANI",
+    );
+    expect(new TextDecoder().decode(changedMani!.payload)).toBe(
+      '{"a":{"url":"/edited"}}',
+    );
+
+    const added = encodeFourBinaryPackage({
+      ...decoded,
+      manifest: { a: { url: "/a" }, b: { url: "/b" } },
+      manifestPayloadBytes: paddedMani,
+    });
+    expect(
+      new TextDecoder().decode(
+        chunkRecords(added).find((chunk) => chunk.id === "MANI")!.payload,
+      ),
+    ).toBe('{"a":{"url":"/a"},"b":{"url":"/b"}}');
+
+    const removed = encodeFourBinaryPackage({
+      ...decoded,
+      manifest: undefined,
+      manifestPayloadBytes: paddedMani,
+    });
+    expect(chunkRecords(removed).map(({ id }) => id)).toEqual(["SCEN"]);
+
+    const garbage = encodeFourBinaryPackage({
+      document,
+      manifest: { a: { url: "/a" } },
+      manifestPayloadBytes: Uint8Array.from([0xff, 0xfe, 0xfd]),
+    });
+    expect(
+      new TextDecoder().decode(
+        chunkRecords(garbage).find((chunk) => chunk.id === "MANI")!.payload,
+      ),
+    ).toBe('{"a":{"url":"/a"}}');
+    const notObject = encodeFourBinaryPackage({
+      document,
+      manifest: { a: { url: "/a" } },
+      manifestPayloadBytes: new TextEncoder().encode("[]"),
+    });
+    expect(
+      new TextDecoder().decode(
+        chunkRecords(notObject).find((chunk) => chunk.id === "MANI")!.payload,
+      ),
+    ).toBe('{"a":{"url":"/a"}}');
+    const truncated = encodeFourBinaryPackage({
+      document,
+      manifest: { a: { url: "/a" } },
+      manifestPayloadBytes: new TextEncoder().encode("{"),
+    });
+    expect(
+      new TextDecoder().decode(
+        chunkRecords(truncated).find((chunk) => chunk.id === "MANI")!.payload,
+      ),
+    ).toBe('{"a":{"url":"/a"}}');
+  });
+
+  it("rewrites header fields when the chunk table changes, keeping only the pad", () => {
+    const wide = encodeFourBinaryPackage({
+      document,
+      headerExtensionBytes: Uint8Array.from([9, 8, 7, 6]),
+    });
+    const decoded = decodeFourBinaryPackage(wide);
+    expect(decoded.headerExtensionBytes).toEqual(Uint8Array.from([9, 8, 7, 6]));
+    const originalView = viewOf(wide);
+    expect(originalView.getUint16(10, true)).toBe(1);
+
+    const grown = encodeFourBinaryPackage({
+      ...decoded,
+      manifest: { robot: { url: "/robot.glb" } },
+      blobs: [{ key: "robot", bytes: Uint8Array.from([1, 2, 3]) }],
+    });
+    const grownView = viewOf(grown);
+    expect(grownView.getUint16(8, true)).toBe(20);
+    expect(grownView.getUint16(10, true)).toBe(3);
+    expect(grownView.getUint16(10, true)).not.toBe(
+      originalView.getUint16(10, true),
+    );
+    expect(grownView.getUint32(12, true)).toBe(grown.byteLength);
+    expect(grownView.getUint32(12, true)).not.toBe(
+      originalView.getUint32(12, true),
+    );
+    expect(grown.subarray(16, 20)).toEqual(Uint8Array.from([9, 8, 7, 6]));
+    expect(chunkRecords(grown).map(({ id }) => id)).toEqual([
+      "SCEN",
+      "MANI",
+      "BLOB",
+    ]);
   });
 });

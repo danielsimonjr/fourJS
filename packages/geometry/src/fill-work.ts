@@ -22,12 +22,15 @@
  *
  * | counter       | incremented at                                                       | growth |
  * | ------------- | -------------------------------------------------------------------- | ------ |
- * | `points`      | every flattened command and every ring point measured                 | Θ(n)   |
- * | `vertexPairs` | every vertex pair compared by the repeated-vertex pre-pass            | Θ(n²) for **every** input |
- * | `corners`     | every corner `isRingConvex` examines                                  | Θ(n)   |
- * | `pairChecks`  | every candidate pair visited by `contoursCross` or `scanlineTiles`    | 0 on the convex fast path, Θ(n²) once the scan runs |
- * | `predicates`  | every orientation/intersection predicate evaluated                    | Θ(n) when the fast path holds |
- * | `bandEdges`   | every active edge visited while a y-band's winding is recomputed       | 0 unless the arrangement runs |
+ * | `points`        | every flattened command and every ring point measured                 | Θ(n)   |
+ * | `vertexPairs`   | every vertex pair compared by the repeated-vertex pre-pass            | Θ(n²) for **every** input |
+ * | `retraceChecks` | every lap-size trial and point compare in `decomposeRetracedLaps`      | Θ(n²) per input ring |
+ * | `ringPairChecks`| every ring–ring bounds overlap candidate in `overlappingRingPairs`     | Θ(r²) in ring count r |
+ * | `corners`       | every corner `isRingConvex` examines                                  | Θ(n)   |
+ * | `pairChecks`    | every candidate edge pair in `contoursCross` or `scanlineTiles`        | 0 on the convex fast path, Θ(n²) once the scan runs |
+ * | `predicates`    | every orientation/intersection predicate evaluated                    | Θ(n) when the fast path holds |
+ * | `bandEdges`     | every active edge visited while a y-band's winding is recomputed       | 0 unless the arrangement runs |
+ * | `tileOps`       | hot loops in `dissolvePaintedTiles` and `tileRingsFromSegments`        | 0 unless the arrangement runs |
  *
  * `points` + `corners` + `predicates` is the work a convex ring is allowed to
  * do, and it must stay linear. `pairChecks` is the quadratic self-scan; a
@@ -68,6 +71,13 @@ export interface FillRingsWork {
    * changes the *crossing* scan and not this.
    */
   vertexPairs: number;
+  /** Lap-size trials and point compares in `decomposeRetracedLaps`. Θ(n²) per ring. */
+  retraceChecks: number;
+  /**
+   * Ring–ring bounds overlap candidates in `overlappingRingPairs`. Θ(r²) in the
+   * number of rings r (sweep-stopped, but still counted at every visit).
+   */
+  ringPairChecks: number;
   /** Corners examined by the convexity test. Linear in the ring size. */
   corners: number;
   /**
@@ -84,6 +94,11 @@ export interface FillRingsWork {
   predicates: number;
   /** Active edges visited while one y-band's winding was recomputed. */
   bandEdges: number;
+  /**
+   * Steps through `dissolvePaintedTiles` (cancel/stitch/nest) and
+   * `tileRingsFromSegments` segment walks. Zero unless the arrangement runs.
+   */
+  tileOps: number;
 }
 
 /** The counters ticks write into, or `undefined` when nobody is measuring. */
@@ -97,6 +112,16 @@ export function countFillPoint(): void {
 /** One vertex pair was compared by the repeated-vertex pre-pass. */
 export function countFillVertexPair(): void {
   if (active !== undefined) active.vertexPairs += 1;
+}
+
+/** One lap-size trial or point compare in `decomposeRetracedLaps`. */
+export function countFillRetraceCheck(): void {
+  if (active !== undefined) active.retraceChecks += 1;
+}
+
+/** One ring–ring bounds overlap candidate in `overlappingRingPairs`. */
+export function countFillRingPairCheck(): void {
+  if (active !== undefined) active.ringPairChecks += 1;
 }
 
 /** One corner was examined by the convexity test. */
@@ -117,6 +142,11 @@ export function countFillPredicate(): void {
 /** One active edge was visited while a y-band's winding was recomputed. */
 export function countFillBandEdge(): void {
   if (active !== undefined) active.bandEdges += 1;
+}
+
+/** One hot-loop step in the arrangement dissolve / tile-rebuild tail. */
+export function countFillTileOp(): void {
+  if (active !== undefined) active.tileOps += 1;
 }
 
 /**
@@ -141,10 +171,13 @@ export function measureFillRingsWork<T>(run: () => T): {
   const work: FillRingsWork = {
     points: 0,
     vertexPairs: 0,
+    retraceChecks: 0,
+    ringPairChecks: 0,
     corners: 0,
     pairChecks: 0,
     predicates: 0,
     bandEdges: 0,
+    tileOps: 0,
   };
   active = work;
   try {

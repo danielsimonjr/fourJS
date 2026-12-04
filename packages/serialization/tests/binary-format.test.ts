@@ -252,18 +252,19 @@ describe("the §96 bounds match the guide", () => {
   });
 });
 
-describe("FOUR_BINARY_STATUS is why the §90 row shows one em dash", () => {
-  it("says this build writes version 1 and reads nothing", () => {
+describe("FOUR_BINARY_STATUS is why the §90 row shows two 1 cells", () => {
+  it("says this build writes version 1 and reads version 1", () => {
     expect(FOUR_BINARY_STATUS.formatVersion).toBe(FOUR_BINARY_FORMAT_VERSION);
     expect([...FOUR_BINARY_STATUS.writes]).toEqual([
       FOUR_BINARY_FORMAT_VERSION,
     ]);
-    expect([...FOUR_BINARY_STATUS.reads]).toEqual([]);
+    expect([...FOUR_BINARY_STATUS.reads]).toEqual([FOUR_BINARY_FORMAT_VERSION]);
     expect(Object.isFrozen(FOUR_BINARY_STATUS)).toBe(true);
   });
 
-  it("names the writer's module and the staged reader in the guide", () => {
-    expect(guide).toContain("the writer implements it and no reader does yet");
+  it("names the writer's and the reader's modules in the guide", () => {
+    expect(guide).toContain("four-binary-writer.ts");
+    expect(guide).toContain("four-binary-reader.ts");
     expect(guide).toContain("#1407b");
     expect(guide).toContain("#1407c");
   });
