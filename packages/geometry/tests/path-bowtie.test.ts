@@ -500,9 +500,18 @@ type OracleRing = readonly (readonly [number, number])[];
  * sorted crossings is exact, and the band's painted width is linear in y, so
  * the trapezoid sum is the area up to floating-point rounding (~1e-12 here).
  */
-function scanlineFillArea(rings: readonly OracleRing[], rule: "nonzero" | "even-odd"): number {
+function scanlineFillArea(
+  rings: readonly OracleRing[],
+  rule: "nonzero" | "even-odd",
+): number {
   const ys: number[] = [];
-  const edges: { ax: number; ay: number; bx: number; by: number; dir: number }[] = [];
+  const edges: {
+    ax: number;
+    ay: number;
+    bx: number;
+    by: number;
+    dir: number;
+  }[] = [];
   for (const ring of rings) {
     for (let i = 0; i < ring.length; i += 1) {
       const [ax, ay] = ring[i];
@@ -591,10 +600,10 @@ function expectOracleArea(
 ): void {
   for (const rule of ["nonzero", "even-odd"] as const) {
     const want = scanlineFillArea(rings, rule);
-    expect(filledArea(contours(rule, ...rings)), `${label} [${rule}]`).toBeCloseTo(
-      want,
-      6,
-    );
+    expect(
+      filledArea(contours(rule, ...rings)),
+      `${label} [${rule}]`,
+    ).toBeCloseTo(want, 6);
   }
 }
 
@@ -656,7 +665,10 @@ describe("challenger — non-crossing outputs are unchanged from main (#1413b ta
         [1, -1],
         [-1, -1],
       ]);
-      expect(filledArea(contours(fillRule, outer, hole)), fillRule).toBeCloseTo(32, 9);
+      expect(filledArea(contours(fillRule, outer, hole)), fillRule).toBeCloseTo(
+        32,
+        9,
+      );
     }
   });
 });
@@ -679,7 +691,10 @@ describe("challenger — holes under both rules (#1413b target 2)", () => {
       const regions = contours(fillRule, outer, hole).fillRings();
       expect(regions, fillRule).toHaveLength(1);
       expect(regions[0].holes, fillRule).toHaveLength(1);
-      expect(filledArea(contours(fillRule, outer, hole)), fillRule).toBeCloseTo(48, 9);
+      expect(filledArea(contours(fillRule, outer, hole)), fillRule).toBeCloseTo(
+        48,
+        9,
+      );
     }
   });
 
@@ -829,7 +844,15 @@ describe("challenger — degenerate and touching configurations (#1413b target 3
         [0, 2],
         [1, 0],
       ]),
-      [[[0, 0], [2, 0], [2, 2], [0, 2], [1, 0]]],
+      [
+        [
+          [0, 0],
+          [2, 0],
+          [2, 2],
+          [0, 2],
+          [1, 0],
+        ],
+      ],
       "self vertex on own edge",
     );
   });
@@ -845,7 +868,15 @@ describe("challenger — degenerate and touching configurations (#1413b target 3
         [1, 1],
         [0, 1],
       ]),
-      [[[0, 0], [0, 0], [1, 0], [1, 1], [0, 1]]],
+      [
+        [
+          [0, 0],
+          [0, 0],
+          [1, 0],
+          [1, 1],
+          [0, 1],
+        ],
+      ],
       "zero-length edge",
     );
   });
@@ -921,7 +952,9 @@ describe("challenger — property: seeded self-intersecting polygons vs the scan
       state = (state * 1664525 + 1013904223) >>> 0;
       return state / 4294967296;
     };
-    const collinearOverlap = (ring: readonly (readonly [number, number])[]): boolean => {
+    const collinearOverlap = (
+      ring: readonly (readonly [number, number])[],
+    ): boolean => {
       const n = ring.length;
       for (let i = 0; i < n; i += 1) {
         const [ax, ay] = ring[i];
@@ -1016,7 +1049,9 @@ describe("challenger — scaling and the convex fast path (#1413b target 5)", ()
     // The oracle is the same scanline integration; the star's fill must be
     // right as well as fast — a dropped piece would show here.
     expect(area).toBeCloseTo(scanlineFillArea([ring], "nonzero"), 6);
-    expect(elapsed, "200-vertex star fillRings + triangulation").toBeLessThan(3_000);
+    expect(elapsed, "200-vertex star fillRings + triangulation").toBeLessThan(
+      3_000,
+    );
   });
 
   it("keeps the convex fast path for a simple convex ring", () => {
@@ -1031,8 +1066,14 @@ describe("challenger — scaling and the convex fast path (#1413b target 5)", ()
       }
       return points;
     };
-    const convex = contours("nonzero", ring(() => 10));
-    const concave = contours("nonzero", ring((i) => (i % 2 === 0 ? 10 : 5)));
+    const convex = contours(
+      "nonzero",
+      ring(() => 10),
+    );
+    const concave = contours(
+      "nonzero",
+      ring((i) => (i % 2 === 0 ? 10 : 5)),
+    );
     const convexStart = performance.now();
     const convexRegions = convex.fillRings();
     const convexMs = performance.now() - convexStart;
