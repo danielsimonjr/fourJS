@@ -66,7 +66,10 @@
  *
  * Import this file for the scene contract (`SIZE`, camera constants,
  * {@link cameraPose}, {@link sceneTexel}, {@link GATES}, {@link OCCLUSION_GATES},
- * packing helpers). Import `createAddonSceneInputs` from
+ * packing helpers), the shared clamp-to-edge bilinear sampler
+ * ({@link bilinearSample}, {@link bilinearFootprint}), and SwiftShader's
+ * runtime `sin`/`cos` ({@link swiftShaderSin}, {@link swiftShaderCos}) for
+ * later packets that hash with `fract(sin(dot(...)))`. Import `createAddonSceneInputs` from
  * `addon-scene-inputs-page.mjs` to obtain the live `tColor` / `tDepth` /
  * `tNormal` targets on both engines. Do not rebuild the camera with `lookAt`,
  * do not invent a second box/sphere layout, and do not sample silhouette
@@ -461,3 +464,107 @@ export const MIN_GATE_DEPTH_GAP = (() => {
       smallest = Math.min(smallest, Math.abs(depths[a] - depths[b]));
   return smallest;
 })();
+
+// ---------------------------------------------------------------------------
+// Shared bilinear sample and SwiftShader trig
+// ---------------------------------------------------------------------------
+
+/**
+ * Bilinear sample at a continuous **texel** coordinate, clamp-to-edge.
+ * `(0.5, 0.5)` is the centre of texel `(0, 0)`. `texel` is called only with
+ * indices already clamped into the image and returns that texel's channels.
+ * A UV sample is this function at `(u * width, v * height)`.
+ */
+export function bilinearSample(texel, x, y, width = SIZE, height = SIZE) {
+  const fx = x - 0.5;
+  const fy = y - 0.5;
+  const x0 = Math.floor(fx);
+  const y0 = Math.floor(fy);
+  const tx = fx - x0;
+  const ty = fy - y0;
+  const at = (bx, by) =>
+    texel(
+      Math.min(width - 1, Math.max(0, bx)),
+      Math.min(height - 1, Math.max(0, by)),
+    );
+  const a = at(x0, y0);
+  const b = at(x0 + 1, y0);
+  const c = at(x0, y0 + 1);
+  const d = at(x0 + 1, y0 + 1);
+  return a.map(
+    (_, channel) =>
+      a[channel] * (1 - tx) * (1 - ty) +
+      b[channel] * tx * (1 - ty) +
+      c[channel] * (1 - tx) * ty +
+      d[channel] * tx * ty,
+  );
+}
+
+/** The texels a bilinear sample at `(x, y)` mixes, clamped into the image. */
+export function bilinearFootprint(x, y, width = SIZE, height = SIZE) {
+  const x0 = Math.floor(x - 0.5);
+  const y0 = Math.floor(y - 0.5);
+  return [
+    [x0, y0],
+    [x0 + 1, y0],
+    [x0, y0 + 1],
+    [x0 + 1, y0 + 1],
+  ].map(([bx, by]) => [
+    Math.min(width - 1, Math.max(0, bx)),
+    Math.min(height - 1, Math.max(0, by)),
+  ]);
+}
+
+/** SwiftShader `Sin5` coefficients and the range-reduction constants, in float32. */
+const SWIFT_SQRT3 = Math.fround(Math.sqrt(3));
+const SWIFT_SIN_A = Math.fround((36288 - 20736 * SWIFT_SQRT3) / 5);
+const SWIFT_SIN_B = Math.fround(288 * SWIFT_SQRT3 - 540);
+const SWIFT_SIN_C = Math.fround((47 - 9 * SWIFT_SQRT3) / 5);
+const SWIFT_QUARTER = Math.fround(0.25);
+const SWIFT_INV_TAU = Math.fround(
+  1 / Math.fround(2 * Math.fround(3.1415926535)),
+);
+
+function swiftRound(value) {
+  const rounded = Math.fround(value);
+  const floor = Math.floor(rounded);
+  const fraction = rounded - floor;
+  if (fraction > 0.5) return floor + 1;
+  if (fraction < 0.5) return floor;
+  return floor % 2 === 0 ? floor : floor + 1;
+}
+
+function swiftSin5(x) {
+  const f = Math.fround;
+  const reduced = f(x);
+  const square = f(reduced * reduced);
+  return f(
+    f(f(f(SWIFT_SIN_A * square) + SWIFT_SIN_B) * square + SWIFT_SIN_C) *
+      reduced,
+  );
+}
+
+/**
+ * SwiftShader's runtime `sin` (`src/Pipeline/ShaderCore.cpp`): range-reduce,
+ * then the order-5 polynomial.
+ *
+ * Playwright pins ANGLE and Dawn to SwiftShader. A GLSL `cos(literal)` is
+ * constant-folded with host libm, but `cos`/`sin` of a **uniform** run this
+ * polynomial of `sin(2πx)` on `[-1/4, 1/4]`, in float32. `#1409e-6` uses it
+ * for the halftone grid; a later packet's `fract(sin(dot(...)))` hash should
+ * call this rather than copying the polynomial.
+ */
+export function swiftShaderSin(angle) {
+  const f = Math.fround;
+  const scaled = f(f(f(angle) * f(-SWIFT_INV_TAU)) + SWIFT_QUARTER);
+  const z = f(SWIFT_QUARTER - Math.abs(f(scaled - f(swiftRound(scaled)))));
+  return swiftSin5(z);
+}
+
+/** SwiftShader `Cos`: the same polynomial, phase-shifted by a quarter turn. */
+export function swiftShaderCos(angle) {
+  const f = Math.fround;
+  const scaled = f(f(angle) * SWIFT_INV_TAU);
+  const z = f(SWIFT_QUARTER - Math.abs(f(scaled - f(swiftRound(scaled)))));
+  return swiftSin5(z);
+}
