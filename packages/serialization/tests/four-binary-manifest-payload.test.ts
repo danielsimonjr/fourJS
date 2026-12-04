@@ -31,6 +31,48 @@ describe("assertManifestTextHasNoDuplicateKeys", () => {
     ).not.toThrow();
   });
 
+  it("treats JSON unicode escapes of the same key as a duplicate", () => {
+    expect(() =>
+      assertManifestTextHasNoDuplicateKeys(
+        '{"a":{"url":"/1"},"\\u0061":{"url":"/2"}}',
+      ),
+    ).toThrow(FourError);
+    expect(() =>
+      assertManifestTextHasNoDuplicateKeys(
+        '{"\\u0061":{"url":"/1"},"a":{"url":"/2"}}',
+      ),
+    ).toThrow(FourError);
+    try {
+      assertManifestTextHasNoDuplicateKeys(
+        '{"a":{"url":"/1"},"\\u0061":{"url":"/2"}}',
+      );
+    } catch (error) {
+      expect((error as FourError).code).toBe("INVALID_SCENE_GRAPH");
+      expect((error as FourError).message).toContain('"a"');
+    }
+  });
+
+  it("does not treat nested object keys as top-level duplicates", () => {
+    expect(() =>
+      assertManifestTextHasNoDuplicateKeys(
+        '{"a":{"url":"/1","inner":{"a":{"url":"/nested"}}},"b":{"url":"/2"}}',
+      ),
+    ).not.toThrow();
+  });
+
+  it("does not treat a key that only appears inside a string value as a duplicate", () => {
+    expect(() =>
+      assertManifestTextHasNoDuplicateKeys(
+        '{"a":{"url":"{\\"a\\":{\\"url\\":\\"/1\\"}}"},"b":{"url":"/2"}}',
+      ),
+    ).not.toThrow();
+    expect(() =>
+      assertManifestTextHasNoDuplicateKeys(
+        '{"a":{"url":"{a}"},"brace":{"url":"}a{"}}',
+      ),
+    ).not.toThrow();
+  });
+
   it("refuses duplicate top-level keys", () => {
     expect(() =>
       assertManifestTextHasNoDuplicateKeys(

@@ -235,8 +235,14 @@ comparable in a review:
   byte-identical if the file was valid: the decoded value carries
   `manifestPayloadBytes` (the exact `MANI` bytes read) and `headerExtensionBytes`
   (header bytes `[16, headerBytes)` when the header is wider than 16), and the
-  writer re-emits those before it canonicalizes a freshly authored manifest. A
-  writer-authored package is already canonical, so those fields are absent.
+  writer re-emits those only while they still describe the package being saved.
+  An edited, added, or removed live `manifest` row rebuilds canonical `MANI`
+  text instead of the stale original bytes. `headerExtensionBytes` is padding
+  after the 16-byte prefix; `formatVersion`, `flags`, `headerBytes`,
+  `chunkCount`, and `byteLength` are always rewritten from the package being
+  saved, so a later edit that changes the chunk table cannot keep a stale
+  header word. A writer-authored package is already canonical, so those fields
+  are absent.
 
 ## Version negotiation (§80, §90)
 

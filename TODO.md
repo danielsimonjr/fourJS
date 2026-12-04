@@ -2682,8 +2682,9 @@ leak + `pointercancel`), `A-15` (unregistered components no longer dropped on sa
       `DirectionalLight` have §79 node-type pairs (`registerRenderSerializers`, chained
       by `composeSceneNodeTypes`). Geometry/material are **references** resolved through
       the injected `SceneResourceCatalog` seam; §79's manifest (key → URL + content
-      hash) remains staged behind A-18 content hashing. Still open under A-16: the §80
-      `.four` binary package format and the manifest document itself
+      hash) remains staged behind A-18 content hashing. The §80 `.four` binary
+      package and the manifest document closed 2026-12-04 (#1407a layout,
+      #1407b writer, #1407c reader: `FOUR_BINARY_STATUS` writes `1` / reads `1`).
 - [x] **A-6 remainder — re-read 2026-08-30.** `app.assets`, `app.stats`
       (`FrameStats`; this is §45's diagnostics surface), `app.physics`,
       `autoResize`, and `reducedMotion` all shipped. `app.input` is

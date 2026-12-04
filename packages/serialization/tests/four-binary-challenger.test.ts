@@ -775,6 +775,21 @@ describe("DEFECT: a manifest key of __proto__ re-parents the decoded manifest", 
       Object.getPrototypeOf(decoded.manifest as object),
       "a decoded manifest must not carry a custom prototype",
     ).toBe(Object.prototype);
+    expect("a" in (decoded.manifest as object)).toBe(true);
+    expect(Object.hasOwn(decoded.manifest as object, "__proto__")).toBe(true);
+    const spread = { ...(decoded.manifest as Record<string, { url: string }>) };
+    expect(Object.hasOwn(spread, "__proto__")).toBe(true);
+    expect(Object.getOwnPropertyDescriptor(spread, "__proto__")?.value).toEqual(
+      {
+        url: "/evil",
+      },
+    );
+    expect(
+      Object.getOwnPropertyDescriptor(Object.prototype, "polluted"),
+    ).toBeUndefined();
+    expect(
+      (Object.prototype as unknown as { url?: string }).url,
+    ).toBeUndefined();
     // And the guide's load/save property must hold.
     expectSameBytes(encodeFourBinaryPackage(decoded), bytes);
   });

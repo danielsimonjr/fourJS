@@ -8,6 +8,19 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-04 — `.four` binary closer: stale MANI bytes and duplicate-key scan (#1407c)
+
+- `encodeFourBinaryPackage` re-emits `manifestPayloadBytes` only when the live
+  `manifest` still describes those rows; an added, removed, or edited row
+  rebuilds canonical `MANI` text. `headerExtensionBytes` stay padding after a
+  rewritten 16-byte header, so `chunkCount` and `byteLength` cannot go stale.
+- `assertManifestTextHasNoDuplicateKeys` is pinned for JSON unicode escapes of
+  the same key (`"a"` vs `"\\u0061"`), nested object keys, and keys that appear
+  only inside string values. `decodeManifest` documents why it cannot reuse
+  `cloneJsonValue` (refuses `__proto__`) or `parseAssetManifest` (`@fourjs/assets`
+  is not a serialization dependency; it also uses `Object.create(null)`).
+- Ledger delta 0; documented lower bound stays **815 of 819**.
+
 ### 2026-12-04 — `.four` binary package reader (#1407c, closes #1407)
 
 - `packages/serialization/src/four-binary-reader.ts` adds

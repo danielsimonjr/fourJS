@@ -226,6 +226,13 @@ function compareBytes(a: Uint8Array, b: Uint8Array): number {
  */
 function decodeManifest(payload: Uint8Array): FourBinaryAssetManifest {
   const text = strictTextOf(payload, "MANI");
+  // `parseUntrustedJson` is the §96 size/depth gate (`JSON.parse` plus bounds).
+  // `cloneJsonValue` cannot rebuild this map: it refuses a `__proto__` own key,
+  // and a `.four` MANI row of that name is an ordinary asset key (guide).
+  // `parseAssetManifest` lives in `@fourjs/assets`, which this package must not
+  // import (§3.1), rebuilds into `Object.create(null)` (the challenger pins
+  // `Object.prototype`), and applies a same-origin URL policy the container
+  // does not own. Rows are therefore copied here with `Object.defineProperty`.
   const value = parseUntrustedJson(text, ".four asset manifest");
   assertManifestTextHasNoDuplicateKeys(text);
   if (typeof value !== "object" || value === null || Array.isArray(value)) {

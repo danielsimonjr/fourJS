@@ -142,8 +142,8 @@ export interface FourBinaryPackageInput {
   readonly manifest?: FourBinaryAssetManifest;
   /**
    * The exact `MANI` payload bytes from a prior {@link decodeFourBinaryPackage}
-   * read, re-emitted verbatim on save so a load/save cycle stays byte-identical
-   * when the on-disk manifest text is already valid but not in canonical form.
+   * read. Re-emitted only when {@link FourBinaryPackageInput.manifest} still
+   * describes the same rows, so an edited map cannot keep stale on-disk text.
    */
   readonly manifestPayloadBytes?: Uint8Array;
   /** Embedded resources, written as `BLOB` chunks in ascending key order. */
@@ -156,7 +156,9 @@ export interface FourBinaryPackageInput {
   readonly preserved?: readonly FourBinaryPreservedChunk[];
   /**
    * Header extension bytes that followed the fixed 16-byte header on read (bytes
-   * `[16, headerBytes)`), re-emitted before the first chunk on save.
+   * `[16, headerBytes)`). Re-emitted as padding only; the 16-byte prefix
+   * (`formatVersion`, `flags`, `headerBytes`, `chunkCount`, `byteLength`) is
+   * always rewritten from the package being saved.
    */
   readonly headerExtensionBytes?: Uint8Array;
 }
@@ -385,6 +387,52 @@ function prepareManifest(
     })
     .join(",")}}`;
   return { payload: encoder.encode(text), keys };
+}
+
+/** Byte-wise equality for two UTF-8 payloads. */
+function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
+  if (a.length !== b.length) {
+    return false;
+  }
+  for (let i = 0; i < a.length; i += 1) {
+    if (a[i] !== b[i]) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Whether preserved `MANI` bytes describe the same rows as the live manifest.
+ *
+ * Whitespace and key order on disk may differ from canonical form; the live
+ * map is the source of truth once a caller has edited it.
+ */
+function preservedManifestBytesMatchLive(
+  payload: Uint8Array,
+  live: PreparedManifest,
+): boolean {
+  let text: string;
+  try {
+    text = new TextDecoder("utf-8", { fatal: true }).decode(payload);
+  } catch {
+    return false;
+  }
+  let value: unknown;
+  try {
+    value = JSON.parse(text) as unknown;
+  } catch {
+    return false;
+  }
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return false;
+  }
+  try {
+    const fromBytes = prepareManifest(value as FourBinaryAssetManifest);
+    return fromBytes !== null && sameBytes(fromBytes.payload, live.payload);
+  } catch {
+    return false;
+  }
 }
 
 /** A prepared `BLOB` chunk: its key bytes and its complete payload. */
@@ -620,16 +668,23 @@ export function encodeFourBinaryPackage(
   const blobs = prepareBlobs(input.blobs, manifest);
   const scene = encoder.encode(encodeSceneDocument(input.document));
 
-  let maniPayload: Uint8Array | null = null;
+  // Preserved on-disk MANI bytes are only a byte-identical shortcut for the
+  // same rows. An edited, added, or removed live row must rebuild canonical
+  // text — never re-emit stale payload bytes beside a different `manifest`.
+  let maniPayload: Uint8Array | null =
+    manifest === null ? null : manifest.payload;
   if (input.manifestPayloadBytes !== undefined) {
     if (!(input.manifestPayloadBytes instanceof Uint8Array)) {
       throw refuse(
         "A .four package's manifestPayloadBytes must be a Uint8Array from a prior decode.",
       );
     }
-    maniPayload = input.manifestPayloadBytes;
-  } else if (manifest !== null) {
-    maniPayload = manifest.payload;
+    if (
+      manifest !== null &&
+      preservedManifestBytesMatchLive(input.manifestPayloadBytes, manifest)
+    ) {
+      maniPayload = input.manifestPayloadBytes;
+    }
   }
 
   const written: PreparedChunk[] = [{ id: "SCEN", payload: scene }];
