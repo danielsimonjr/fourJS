@@ -72,6 +72,8 @@ function isTypeOnlyClause(clause) {
 }
 
 /**
+ * Whether an `export … from` clause is erased at build time (type-only).
+ *
  * @param {string} clause The text between `export` and `from`.
  * @returns {boolean} Whether the re-export is erased at build time.
  */
@@ -133,7 +135,9 @@ const isThreeSource = (specifier) =>
  * @returns {string[]} Offending specifiers.
  */
 export function secondGraphImports(file, source) {
-  const base = file.includes("/") ? file.slice(file.lastIndexOf("/") + 1) : file,
+  const base = file.includes("/")
+      ? file.slice(file.lastIndexOf("/") + 1)
+      : file,
     specifiers = specifiersOf(source),
     graph = specifiers.filter((specifier) => GRAPH_SPECIFIERS.has(specifier)),
     sources = specifiers.filter(isThreeSource);
