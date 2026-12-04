@@ -152,20 +152,41 @@ describe("the receiver chunk and the caster module", () => {
   it("ports SHADOW_GLSL tap for tap, with the v flip and Level taps", () => {
     // The four recorded SHADOW_GLSL decisions, spelled in the text: the
     // normal bias offsets the position, the divide survives the orthographic
-    // tier, outside-the-volume is lit, and the bias subtracts from the
-    // receiver. The two deliberate differences: v flips for the top-left map
-    // origin, and the comparison is a Level tap (no derivatives, legal under
-    // the non-uniform normal guard).
+    // tier, outside-the-volume is lit, and the bias is r187's raw addend on
+    // the receiver's reference (#1454 — `c.z + bias`, the sign three's own
+    // negative-bias examples expect). The two deliberate differences: v flips
+    // for the top-left map origin, and the comparison is a Level tap (no
+    // derivatives, legal under the non-uniform normal guard).
     expect(SHADOW_FACTOR_WGSL).toContain(
       "worldPosition + n * lights.shadowParams.y",
     );
     expect(SHADOW_FACTOR_WGSL).toContain("lightSpace.xyz / lightSpace.w");
     expect(SHADOW_FACTOR_WGSL).toContain("0.5 - ndc.y * 0.5");
     expect(SHADOW_FACTOR_WGSL).toContain("return 1.0;");
-    expect(SHADOW_FACTOR_WGSL).toContain("c.z - lights.shadowParams.x");
+    expect(SHADOW_FACTOR_WGSL).toContain("c.z + lights.shadowParams.x");
     expect(SHADOW_FACTOR_WGSL).toContain("textureSampleCompareLevel");
     expect(SHADOW_FACTOR_WGSL).not.toContain("textureSampleCompare(");
     expect(SHADOW_FACTOR_WGSL).toContain("lit / 9.0");
+  });
+
+  it("adds the bias as r187's raw addend in every receiver branch (#1454)", () => {
+    // r187's `ShadowNode` adds the bias to the receiver's reference (and
+    // subtracts it under reversed depth), and `getPointShadowDepthFn` folds
+    // it into the point reference raw. The old fourJS reading — scaled by
+    // `far - near` in view space, subtracted from the receiver — must stay
+    // out of the text.
+    expect(SHADOW_FACTOR_WGSL).toContain(
+      "shadowTileTaps(f32(cascade), c.xy, c.z + lights.shadowParams.x)",
+    );
+    expect(SHADOW_FACTOR_WGSL).toContain(
+      "shadowTileTaps(params.x, c.xy, c.z + params.y)",
+    );
+    expect(SHADOW_FACTOR_WGSL).toContain(
+      "return far * (z - near) / ((far - near) * z) + bias;",
+    );
+    expect(SHADOW_FACTOR_WGSL).not.toContain("c.z - lights.shadowParams.x");
+    expect(SHADOW_FACTOR_WGSL).not.toContain("c.z - params.y");
+    expect(SHADOW_FACTOR_WGSL).not.toContain("bias * (far - near)");
   });
 
   it("casts through the shared DrawUniforms block with the receiver's association", () => {

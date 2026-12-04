@@ -42,6 +42,35 @@ specification; until then, entries are grouped by date under **Unreleased**.
   `docs/R187-SHADER-ADDONS.md`. The TSL score stays **814 of 819** (ledger
   delta 0).
 
+### 2026-12-03 — Shadow bias and normalBias as raw addends (#1454)
+
+- The receiver-side shadow chunks of both backends now apply
+  `light.shadow.bias` exactly as three.js r187 does: a raw depth addend on the
+  receiver's reference depth in the shadow map's windowed `[0, 1]` space
+  (`packages/render-webgl/src/gl-program.ts`, `gl-shadow-atlas.ts`,
+  `packages/render-webgpu/src/wgpu-shadow.ts`). Previously fourJS subtracted
+  the bias from the receiver and, on the perspective spot and point atlas
+  paths, scaled it by `far − near` first — with the same `light.shadow.bias`
+  the two engines produced different shadow edges. A positive bias now
+  darkens, as r187's `coordZ.add(bias)` implies; the variance-filter installers
+  follow the same receiver.
+- New browser comparison `tests/browser/shadow-bias.spec.ts` and its WebGPU
+  twin render non-zero bias and non-zero normalBias rows for directional, spot
+  and point lights against r187's shadow-node pipeline and a CPU oracle, with a
+  blocker wall whose depth crosses the receiver plane so the raw and scaled
+  readings move the shadow edge to different texels, and a reversed-depth
+  reference row. Package text pins live in
+  `packages/render-webgl/tests/gl-shadow-bias.test.ts` and
+  `packages/render-webgpu/tests/wgpu-shadow.test.ts`.
+- The `ies-light` gpu-readback fixture's receiver now opts out of casting
+  (`castShadow = false`): fourJS meshes cast by default, and r187's addend rule
+  no longer cushions a receiver that fills its own "empty" shadow map.
+- `docs/guides/three-light-functions.md` gains a migration note for scenes
+  tuned under the old scaled reading (negate previously positive biases;
+  divide old view-space offsets by `far − near`). The built-in default biases
+  are unchanged and are called out in the note. Ledger delta 0: the parity
+  score stays **814 of 819**.
+
 ### 2026-12-03 — Screen-space shader add-on per-uniform comparisons (#1409d-a)
 
 - `tests/browser/fixtures/addon-rest-a-page.mjs` and its renderer-free CPU

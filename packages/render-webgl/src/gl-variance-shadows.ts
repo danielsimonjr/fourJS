@@ -40,7 +40,7 @@ export function registerGlVarianceShadows(): void {
           (match) => match + "\n" + moments,
         )
         .replace(
-          "float receiver = c.z - shadowBias;",
+          "float receiver = c.z + shadowBias;",
           (match) =>
             match +
             `

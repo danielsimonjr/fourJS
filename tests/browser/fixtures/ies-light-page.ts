@@ -55,6 +55,10 @@ export async function probeIesLight(backend: "webgl" | "webgpu") {
     standard = new Mesh(geom, physical);
   standard.visible = false;
   receiver.receiveShadow = true;
+  // fourJS meshes cast by default; the fixture's `emptyShadow` row needs the
+  // map genuinely empty, so the receiver must not fill it with its own depth
+  // (#1454: r187's addend rule no longer cushions a self-casting receiver).
+  receiver.castShadow = false;
   const blockGeometry = planeGeometry({ width: 0.2, height: 0.8 }),
     block = new Mesh(blockGeometry, diffuse);
   block.castShadow = true;

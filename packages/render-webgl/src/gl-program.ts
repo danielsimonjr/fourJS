@@ -1353,9 +1353,13 @@ export const SHADOW_ATLAS_BRANCH_MARKER = "//@shadow-atlas-branch";
  * - **The perspective divide is performed although this tier's projection is
  *   orthographic** (`w` is 1). It costs one division per fragment and is what
  *   lets §69's spot-light shadows reuse this chunk unchanged when they land.
- * - **`shadowBias` is subtracted from the receiver rather than added to the
- *   caster**, so the sign convention matches every other engine's: a positive
- *   bias moves the surface *towards* the light.
+ * - **`shadowBias` is r187's raw depth addend on the receiver's reference**
+ *   (`ShadowNode`'s `coordZ.add(bias)`; #1454): the receiver claims the depth
+ *   `c.z + shadowBias` in the map's own windowed `[0, 1]` space, so a positive
+ *   bias demands deeper occluders and *darkens* — the sign three's own
+ *   examples exploit with small negative values. It is never a fraction of
+ *   `far − near`; see `docs/guides/three-light-functions.md` for scenes tuned
+ *   under the older scaled reading.
  * - **The normal bias offsets the sample position, not the depth.** It is a
  *   world-space displacement (§40 metres), the only form that scales correctly
  *   with a surface's slope; a constant depth bias cannot.
@@ -1396,7 +1400,7 @@ float rawShadowFactor(vec3 worldPosition, vec3 n) {
   if (any(lessThan(c, vec3(0.0))) || any(greaterThan(c, vec3(1.0)))) {
     return 1.0;
   }
-  float receiver = c.z - shadowBias;
+  float receiver = c.z + shadowBias;
   float lit = 0.0;
   for (int y = -1; y <= 1; y += 1) {
     for (int x = -1; x <= 1; x += 1) {
