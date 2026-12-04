@@ -122,7 +122,7 @@ describe("#1409e-2 oracle scope", () => {
     ).toBe(false);
   });
 
-  it("exports the eight-row schedule and the two per-module oracles", () => {
+  it("exports the ten-row schedule and the two per-module oracles", () => {
     for (const name of [
       "BOKEH2_ROWS",
       "DOF_ROWS",
@@ -171,7 +171,7 @@ describe("#1409e-2 check scope", () => {
       checkSource.match(/\btest\(/g)?.length,
       "exactly one browser test",
     ).toBe(1);
-    for (const uniform of ["focalDepth", "fstop", "focus", "maxblur"])
+    for (const uniform of ["focalDepth", "fstop", "maxblur", "focus"])
       expect(checkSource, `${uniform} has rows`).toContain(uniform);
   });
 });

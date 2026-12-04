@@ -3,7 +3,7 @@
  * (`addon-scene-dof2-expected.mjs`) of the #1409e-2 scene-input packet.
  */
 
-/** One row's lens (or mip) settings. Extra `precision` selects a depth read. */
+/** One row's lens (or mip) settings. */
 export interface Dof2Settings {
   readonly focalDepth?: number;
   readonly fstop?: number;
@@ -11,8 +11,6 @@ export interface Dof2Settings {
   readonly coc?: number;
   readonly focus?: number;
   readonly maxblur?: number;
-  /** `"24-bit"` predicts the fourJS depth attachment; omit for r187's half float. */
-  readonly precision?: "24-bit";
 }
 
 /** One scheduled row: the uniform it moves and the settings it draws with. */
@@ -69,7 +67,6 @@ export function halfRound(value: number): number;
 export function toHalfBits(value: number): number;
 export function fromHalfBits(bits: number): number;
 export function depthAt(bx: number, by: number): number;
-export function depth24At(bx: number, by: number): number;
 export function imageTexel(bx: number, by: number): readonly number[];
 export function sampleImage(x: number, y: number): number[];
 export function bilinearFootprint(x: number, y: number): number[][];

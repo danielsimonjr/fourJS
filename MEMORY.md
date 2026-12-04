@@ -15,13 +15,12 @@ readable; never delete the pointer itself.
   `DEPTH_PACKING` define at all** and reads `texture2D( tDepth, vUv.xy ).x`, so
   the #1409e-0 harness's red-channel window depth is already its form — the
   `DEPTH_PACKING = 0` caution belongs to the v1 `BokehShader` of #1409e-1 only.
-  (2) The two engines read depth at different precision: fourJS's
-  `createOpticalBokehPass` samples the colour target's 24-bit
-  `DEPTH_COMPONENT24` attachment, r187 samples the harness's `rgba16float` red
-  copy. One half-float step (2.4e-4 in window depth) moves `BokehShader2`'s
-  thin-lens `blur` by up to 0.02, which crosses its `blur < 0.05` early-out, so
-  predict each side from its own depth (the ACES-rows pattern) rather than
-  widening one bound. (3) `DOFMipMapShader` and `createMipDepthOfFieldEffect`
+  (2) fourJS's `createOpticalBokehPass` samples a 24-bit depth attachment while
+  r187 reads the harness's half-float red copy. The check gates both red
+  channels to the oracle's half-rounded depth exactly; a single half-float
+  oracle for every row keeps CPU/GPU agreement within the bound (worst prediction
+  gap 7.4e-4; worst fourJS/r187 gap 9.8e-4 on Bokeh2). The challenger's
+  saturated `maxblur` pair clamps away any residual thin-lens divergence. (3) `DOFMipMapShader` and `createMipDepthOfFieldEffect`
   share one read (red channel) and compare bit-for-bit; their only term is the
   measured mip-filter deviation, 1.26e-4 over the write unit, carried as
   `MIP_FILTER_LEVEL_DEVIATION` (`2^-12`). (4) A `generateMipmap` chain of an

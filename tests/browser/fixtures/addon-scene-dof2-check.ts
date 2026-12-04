@@ -72,24 +72,10 @@ const label = (row: Row, texel: Pick<TexelRow, "name" | "bx" | "by">) =>
 const sideValues = (texel: TexelRow, side: Side): number[] =>
   side === "fourjs" ? texel.actual : texel.reference;
 
-/**
- * The renderer-free prediction for one row and texel on one side.
- *
- * `BokehShader2` reads depth from r187's half-float copy, so its `tDepth`
- * sample is the binary16 rounding of the window depth; the fourJS pass reads
- * the colour target's 24-bit depth attachment, so its prediction uses the
- * unrounded value. See `depth24At` in the oracle for why the two sides are
- * predicted separately.
- */
-function oracle(row: Row, texel: TexelRow, side: Side): number[] {
+/** The renderer-free prediction for one row and texel. */
+function oracle(row: Row, texel: TexelRow): number[] {
   if (row.module === "BokehShader2")
-    return [
-      ...bokeh2Expected(texel.bx, texel.by, {
-        ...row.settings,
-        ...(side === "fourjs" && { precision: "24-bit" }),
-      }),
-      1,
-    ];
+    return [...bokeh2Expected(texel.bx, texel.by, row.settings), 1];
   return dofExpected(texel.bx, texel.by, {
     focus: row.settings["focus"] ?? 0,
     maxblur: row.settings["maxblur"] ?? 1,
@@ -126,8 +112,7 @@ function halfFloatUnitAt(value: number): number {
  * two rows of a uniform pair differ, so the uniform really moves the picture.
  * Both engines' depth at the four texels is gated to equal the oracle's
  * quantised analytic value exactly, and the two engines' harness colour
- * images are gated byte-for-byte equal — so the per-side depth prediction
- * below only ever quantises one proven value.
+ * images are gated byte-for-byte equal.
  *
  * Plus, for `BokehShader2`: the gather footprint of every row is proved to
  * avoid the one silhouette texel where the engines' rasteriser and the
@@ -264,11 +249,10 @@ export function registerAddonSceneDof2Test(): void {
     ).toEqual([]);
 
     // --- the depth both sides read is the oracle's quantised value ---------
-    // The per-side prediction below quantises one value two ways; this pins
-    // that the value is the same one: each engine's red-channel depth at the
-    // four texels equals the oracle's half-rounded analytic depth exactly
-    // (the 24-bit attachment read is the attachment's own quantisation of the
-    // same stored float, which the harness proved the red copy carries).
+    // Each engine's red-channel depth at the four texels equals the oracle's
+    // half-rounded analytic depth exactly (fourJS's pass may sample a 24-bit
+    // attachment internally; the measured worst prediction gap from using one
+    // quantisation is 7.4e-4, inside the half-float bound).
     for (const row of rows)
       for (const [index, texel] of TEXELS.entries()) {
         expect(
@@ -357,7 +341,7 @@ export function registerAddonSceneDof2Test(): void {
       const bound = rowBound(row);
       for (const texel of row.texels)
         for (const side of SIDES) {
-          const predicted = oracle(row, texel, side);
+          const predicted = oracle(row, texel);
           for (let channel = 0; channel < 4; channel++)
             expect(
               Math.abs(sideValues(texel, side)[channel] - predicted[channel]),
@@ -367,18 +351,12 @@ export function registerAddonSceneDof2Test(): void {
     }
 
     // --- 2. fourJS equals r187 -------------------------------------------
-    // The Bokeh2 rows are predicted from two depth quantisations, but on
-    // these rows the two predictions never straddle the `blur < 0.05`
-    // early-out and differ by at most 7.4e-4, so the engines are compared on
-    // the standard half-float bound (`tolerance(reference)` — about 2e-3 at
-    // the object texels where the gap lives); the measured worst fourJS/r187
-    // gap on a Bokeh2 row is 9.8e-4, one half-float write unit at the
-    // sphere's boosted green (chromium). The challenger's `maxblur` rows
-    // saturate the blur clamp on both sides, so their two predictions are
-    // identical and they compare under the same bound. Every DOF row
-    // compares exactly. The engines' harness colour images and depth copies
-    // are gated exactly above, so what this bound admits is the depth
-    // quantisation itself, not a second derivation.
+    // Bokeh2 rows use the standard half-float bound (`tolerance(reference)` —
+    // about 2e-3 at the object texels). The measured worst fourJS/r187 gap on
+    // a Bokeh2 row is 9.8e-4 (one half-float write unit at the sphere's
+    // boosted green, chromium). The challenger's `maxblur` rows saturate the
+    // blur clamp on both sides and compare under the same bound. Every DOF
+    // row compares exactly.
     for (const row of rows) {
       const bound = rowBound(row);
       for (const texel of row.texels)

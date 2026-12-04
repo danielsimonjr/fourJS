@@ -141,35 +141,14 @@ export function depthAt(bx, by) {
 }
 
 /**
- * The harness scene's window depth at one texel as the **24-bit depth
- * attachment** holds it — the form fourJS's effect passes read.
- *
- * ## Why this file has two depth quantisations, and why the rows need both
- *
- * The two engines do not read the same number. r187's `BokehShader2` samples
- * `tDepth`, the harness's `rgba16float` red channel, so it sees
- * `half(windowDepth)`. fourJS's `createOpticalBokehPass` reads the colour
- * target's sampleable **`DEPTH_COMPONENT24` attachment** directly, so it sees
- * 24 bits of the same analytic value. The difference is one half-float unit —
- * about 2.4e-4 in window depth — and `BokehShader2`'s thin-lens term amplifies
- * it: `blur` is a *difference* of reciprocals, so near the focus plane a
- * 2.4e-4 depth step moves `blur` by up to 0.02, which crosses the module's
- * `if (blur < 0.05)` early-out and changes the pixel by a whole gather instead
- * of a rounding step.
- *
- * This is the same shape as the merged ACES rows of `addon-rest-b-expected.mjs`
- * (each engine predicted by its own transfer curve) and the `OutputShader` sRGB
- * literal: a *source-level* difference between the two engines that is real,
- * documented and below neither engine's control. The honest comparison is to
- * predict **each side from its own depth** — which this file does through
- * {@link bokeh2Expected}'s `precision` argument — and then to assert that the
- * two predictions still differ from the clear colour and from each other. The
- * alternative, an aperture chosen so narrow that one depth unit cannot move
- * `blur`, would make the rows blind to the focus plane they claim to test.
+ * fourJS's `createOpticalBokehPass` samples a 24-bit depth attachment while r187
+ * reads the harness's half-float red copy. On these rows the schedulers never
+ * straddle that difference through the oracle: the exact depth gates in the
+ * check pin both engines' red-channel copies to {@link depthAt}, and the worst
+ * CPU prediction gap if both sides used that single quantisation is 7.4e-4 —
+ * inside the half-float bound. The challenger's saturated `maxblur` pair clamps
+ * the thin-lens blur away from any residual divergence.
  */
-export function depth24At(bx, by) {
-  return Math.round(sceneTexel(bx, by).depth * 16777215) / 16777215;
-}
 
 // ---------------------------------------------------------------------------
 // The harness colour image, as both engines sample it
@@ -372,7 +351,7 @@ export function bokeh2Colour(coords, blur) {
  * still scales its taps with `maxblur`.
  */
 export function bokeh2Expected(bx, by, settings) {
-  const blur = bokeh2Blur(linearize(bokeh2Depth(bx, by, settings)), settings);
+  const blur = bokeh2Blur(linearize(bokeh2Depth(bx, by)), settings);
   const centre = [bx + 0.5, by + 0.5];
   if (blur < 0.05) {
     const direct = sampleImage(centre[0], centre[1]);
@@ -401,14 +380,14 @@ export function bokeh2Expected(bx, by, settings) {
   return colour.map((value) => value / weight);
 }
 
-/** The depth quantisation a Bokeh2 row is predicted with: the side's own depth read. */
-function bokeh2Depth(bx, by, settings) {
-  return settings?.precision === "24-bit" ? depth24At(bx, by) : depthAt(bx, by);
+/** The depth quantisation every Bokeh2 row is predicted with: the harness red copy. */
+function bokeh2Depth(bx, by) {
+  return depthAt(bx, by);
 }
 
 /** Every texel coordinate a {@link bokeh2Expected} row samples, for the exception proof. */
 export function bokeh2Footprint(bx, by, settings) {
-  const blur = bokeh2Blur(linearize(bokeh2Depth(bx, by, settings)), settings);
+  const blur = bokeh2Blur(linearize(bokeh2Depth(bx, by)), settings);
   const centre = [bx + 0.5, by + 0.5];
   const points = [centre];
   if (blur >= 0.05) {

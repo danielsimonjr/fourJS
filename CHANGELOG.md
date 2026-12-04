@@ -25,11 +25,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
   red channel and samples `tColor` with a mip **bias**, so the page uploads the
   harness colour as a mipmapped texture on both engines; `BokehShader2` gets
   the base level, which is what it samples.
-- The two engines read depth at different precision — fourJS's effect pass
-  samples the colour target's 24-bit `DEPTH_COMPONENT24` attachment, r187
-  samples the harness's half-float red copy — and `BokehShader2`'s thin-lens
-  term amplifies the difference, so each side is predicted from its own depth
-  (the same shape as the merged ACES rows). `DOFMipMapShader` shares one read
+- fourJS's effect pass may sample a 24-bit depth attachment while r187 reads
+  the harness's half-float red copy; the check gates both red channels to the
+  oracle's half-rounded depth and uses one quantisation in the CPU port (worst
+  measured prediction gap 7.4e-4). `DOFMipMapShader` shares one read
   and compares bit-for-bit between the engines; its rows carry the measured
   `MIP_FILTER_LEVEL_DEVIATION` (`2^-12`) for the mip filter's own latitude,
   worst excess over the half-float write unit 1.26e-4.
