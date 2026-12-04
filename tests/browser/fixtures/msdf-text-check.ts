@@ -265,5 +265,31 @@ export function registerMsdfTextTest(): void {
     }
     expect(probe.rows[1].pixels).not.toEqual(probe.rows[0].pixels);
     expect(probe.rows[2].pixels).not.toEqual(probe.rows[1].pixels);
+
+    // Total rendered ink is an integral of the same coverage every per-pixel
+    // rule above checks, and unlike a per-pixel byte it is stable across the
+    // engines' derivative quads: the L is 33 cell texels (a 3x10 stem plus a
+    // 4x3 foot less their 3x3 overlap), so each frame's red sum must equal
+    // 33 * scale^2 * opacity. Every combine other than the median integrates
+    // to a measurably different area — the mean adds ~19%, max and the green
+    // channel ~48%, the alpha channel floods ~118%, and min, the red channel
+    // and a same-shape inverted combine all lose ~6% — and so does a wrong
+    // threshold (+81%). This is the row that fails when the per-pixel rules'
+    // excluded ramp band hides the defect. The 3% window is set from the
+    // measured margin: the median lands within 1.5% on both engines, the
+    // nearest wrong combine is 5.3% away.
+    const L_AREA = 33;
+    for (const row of probe.rows) {
+      const ink =
+        row.pixels.reduce(
+          (sum, byte, index) => (index % 4 === 0 ? sum + byte : sum),
+          0,
+        ) / 255;
+      const expectedArea = L_AREA * row.scale * row.scale * row.opacity;
+      expect(
+        Math.abs(ink - expectedArea) / expectedArea,
+        `integrated ink at scale ${row.scale}, opacity ${row.opacity}: ${ink.toFixed(2)} vs ${expectedArea.toFixed(2)}`,
+      ).toBeLessThan(0.025);
+    }
   });
 }

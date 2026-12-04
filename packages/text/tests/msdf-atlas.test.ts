@@ -271,3 +271,102 @@ describe("multi-channel glyph distances", () => {
     ).toBeGreaterThan(0.05);
   });
 });
+
+describe("the encoded ramp band", () => {
+  // The encoder maps a signed distance in [-range, +range] onto [0, 255] with
+  // `round((clamp(d/range) * 0.5 + 0.5) * 255)`. The browser check's
+  // saturation rule only pins the two clamped ends, so a wrong divisor, a
+  // wrong sign, or a half-texel offset in the distance would pass it as long
+  // as the ends still saturate. These rows pin the intermediate bytes.
+  const encode = (distance: number, range: number): number =>
+    Math.round((Math.max(-1, Math.min(1, distance / range)) * 0.5 + 0.5) * 255);
+
+  /** Builds an atlas whose first texels carry `probe` in channel `channel`. */
+  const atlasWith = (probe: readonly number[], channel = 0) => {
+    const layout = buildGlyphAtlas();
+    const field = new Float32Array(layout.width * layout.height * 3);
+    probe.forEach((distance, texel) => {
+      field[texel * 3 + channel] = distance;
+    });
+    return { layout, atlas: createMsdfGlyphAtlas(layout, field, 2) };
+  };
+
+  it("pins the quarter, half, three-quarter and zero points of the ramp", () => {
+    const range = 2;
+    const probe = [-range, -1.5, -1, -0.5, 0, 0.5, 1, 1.5, range];
+    const { atlas } = atlasWith(probe);
+    const red = (texel: number): number => atlas.data[texel * 4];
+    expect(probe.map((_, i) => red(i))).toEqual(
+      probe.map((distance) => encode(distance, range)),
+    );
+    // `+range` is exactly 1.0 and `-range` exactly 0.0 — never one byte inside.
+    expect(red(0)).toBe(0);
+    expect(red(8)).toBe(255);
+    // The zero point is half intensity; anything else shifts the contour.
+    expect(red(4)).toBe(128);
+    // Two probes half a range apart move the ramp by 32 bytes (63.75 before
+    // rounding), so a distance divided by 2 or multiplied by 2 lands 16 or 64
+    // bytes away — a whole encoding step times 16, not a rounding wobble.
+    expect(red(7) - red(6)).toBe(32);
+    expect(red(6) - red(5)).toBe(32);
+    expect(encode(1, range)).toBe(191);
+    expect(encode(0.5, range)).toBe(159);
+    // A doubled divisor or a doubled distance moves this probe to a different
+    // byte: the ramp is what tells a wrong scale from a correct one.
+    expect(encode(1, range / 2)).toBe(255);
+    expect(encode(1, range * 2)).toBe(159);
+    expect(red(6)).not.toBe(encode(1, range * 2));
+    expect(red(6)).not.toBe(encode(1, range / 2));
+  });
+
+  it("decodes each ramp probe back to its distance within half an encoding step", () => {
+    const range = 2;
+    const step = (2 * range) / 255;
+    const probe = [-1.75, -1, -0.4, 0, 0.25, 0.9, 1.6];
+    const { atlas } = atlasWith(probe);
+    probe.forEach((distance, texel) => {
+      const decoded = (atlas.data[texel * 4] / 255 - 0.5) * 2 * range;
+      expect(
+        Math.abs(decoded - distance),
+        `distance ${distance}`,
+      ).toBeLessThanOrEqual(step / 2);
+    });
+  });
+
+  it("keeps channel order red, green, blue — a reversed encoder changes the decode", () => {
+    const layout = buildGlyphAtlas();
+    const field = new Float32Array(layout.width * layout.height * 3);
+    // Three distinct distances whose median (0.5) differs from the smallest
+    // (-1.5) and the largest (1.5), so an `rgb` -> `bgr` write order shows.
+    field.set([-1.5, 0.5, 1.5]);
+    const atlas = createMsdfGlyphAtlas(layout, field, 2);
+    expect([...atlas.data.subarray(0, 4)]).toEqual([
+      encode(-1.5, 2),
+      encode(0.5, 2),
+      encode(1.5, 2),
+      255,
+    ]);
+    const channels = [0, 1, 2].map((c) => atlas.data[c] / 255);
+    const median = medianOfThree(channels[0], channels[1], channels[2]);
+    expect((median - 0.5) * 2 * 2).toBeCloseTo(0.5, 1);
+  });
+
+  it("checks the field length before it scans for non-finite samples", () => {
+    const layout = buildGlyphAtlas();
+    // A short field that also holds a NaN must be refused for its length: the
+    // length check runs first, so the caller is told the field's shape is
+    // wrong rather than which texel of a field it cannot use is bad.
+    const short = new Float32Array(3);
+    short[1] = NaN;
+    expect(() => createMsdfGlyphAtlas(layout, short, 2)).toThrow(/texel/);
+    // A zero-sized layout with an exactly matching empty field is the one case
+    // that encodes nothing; a nonzero field against it is still a length error.
+    expect(() =>
+      createMsdfGlyphAtlas(
+        { ...layout, width: 0, height: 0 },
+        new Float32Array(3),
+        2,
+      ),
+    ).toThrow(/texel/);
+  });
+});
