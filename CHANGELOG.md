@@ -32,6 +32,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
   rows and `3.0e-5` (bound `6e-5`) on `scatter = 0.5`. A hash replaced by
   zero, by the unhashed grid position, or by a random stand-in still moves
   the sampled texels by 0.05 to 0.22. Both engines agree with each other.
+- The clamp-to-edge bilinear sampler and its footprint, and SwiftShader's
+  `sin`/`cos`, now live once in `addon-scene-inputs-expected.mjs`. The DOF2
+  and motion oracles import them; the DOF v1 field sample and the film
+  source sample use the same weights. Bounds stay `1.3e-4` and `6e-5`.
 - `VelocityShader` is a vertex-stage material, not a screen filter. Its
   `modelMatrixPrev`, `currentProjectionViewMatrix` and
   `previousProjectionViewMatrix` are published, fourJS `MotionVectorPass`

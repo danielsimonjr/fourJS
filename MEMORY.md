@@ -6299,6 +6299,19 @@ depthWrite: false` or they cover the receiver in the color pass; and
   worst is `3.0e-5` (bound **6e-5**). Ledger stays **815 of 819**. Do not
   write a closing keyword for #1409.
 
+- 2026-12-04 — **#1409e-6 review (PR #1515), shared sampler.** The
+  clamp-to-edge bilinear sample and its four-texel footprint now live once,
+  as `bilinearSample` / `bilinearFootprint` in
+  `addon-scene-inputs-expected.mjs`. The DOF2 oracle's exported
+  `sampleImage(x, y)` and `bilinearFootprint(x, y)` are wrappers over that
+  pair (same two-argument behaviour); its mip sample uses the same function
+  at the level's size. The motion oracle's byte-image sample is a lookup
+  passed into the same function. The DOF v1 UV field sample and the film
+  `sampleSource` are the same weights after `u * width`. The blur fixture's
+  UV sampler stays local. `swiftShaderSin` / `swiftShaderCos` moved to the
+  same harness module so a later `fract(sin(dot))` hash imports them.
+  Tolerances stay `1.3e-4` and `6e-5`. Ledger **815 of 819**.
+
 - 2026-12-04 — **#1409e-6 closer (PR #1515).** The 4.612e-3 zero-scatter
   CPU gap on Halftone **line** is not a missing `pow(1.5)` step and not
   float32 vs float64 `pow`: SwiftShader highp GLSL of

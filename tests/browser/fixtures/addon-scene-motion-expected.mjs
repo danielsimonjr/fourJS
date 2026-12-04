@@ -71,9 +71,13 @@ import {
   FIELD_OF_VIEW,
   NEAR,
   SIZE,
+  bilinearFootprint,
+  bilinearSample,
   cameraPose,
   halfFloatUnit,
   sceneTexel,
+  swiftShaderCos,
+  swiftShaderSin,
 } from "./addon-scene-inputs-expected.mjs";
 
 export { CLEAR, EYE, FAR, FIELD_OF_VIEW, NEAR, SIZE, halfFloatUnit };
@@ -202,66 +206,10 @@ const fract = (value) => value - Math.floor(value);
 const glslMod = (value, period) => value - period * Math.floor(value / period);
 
 /**
- * SwiftShader's runtime `sin`/`cos` (`src/Pipeline/ShaderCore.cpp`).
- *
- * Playwright pins ANGLE and Dawn to SwiftShader. A GLSL `cos(literal)` is
- * constant-folded with host libm, but `cos`/`sin` of a **uniform** — the
- * grid angle, the scatter angle, the disc angle, and `rand`'s `sin(dot)` —
- * run this order-5 polynomial of `sin(2πx)` on `[-1/4, 1/4]`, in float32,
- * after the same range reduction. At `rotateB = π/4` it returns
- * `0.707151353` where libm returns `0.707106769`. That `4.46e-5` normal
- * error moves the line-shape grid phase by `0.00287` texels, and the two
- * corners that sit in `|rad − dist| / aa` turn it into `0.00459` of
- * coverage — the whole of the old `4.612e-3` gap. Isolated highp of the
- * line branch matched libm only because that probe folded the angle.
- */
-const SWIFT_SQRT3 = Math.fround(Math.sqrt(3));
-const SWIFT_SIN_A = Math.fround((36288 - 20736 * SWIFT_SQRT3) / 5);
-const SWIFT_SIN_B = Math.fround(288 * SWIFT_SQRT3 - 540);
-const SWIFT_SIN_C = Math.fround((47 - 9 * SWIFT_SQRT3) / 5);
-const SWIFT_QUARTER = Math.fround(0.25);
-const SWIFT_INV_TAU = Math.fround(
-  1 / Math.fround(2 * Math.fround(3.1415926535)),
-);
-
-function swiftRound(value) {
-  const rounded = Math.fround(value);
-  const floor = Math.floor(rounded);
-  const fraction = rounded - floor;
-  if (fraction > 0.5) return floor + 1;
-  if (fraction < 0.5) return floor;
-  return floor % 2 === 0 ? floor : floor + 1;
-}
-
-function swiftSin5(x) {
-  const f = Math.fround;
-  const reduced = f(x);
-  const square = f(reduced * reduced);
-  return f(
-    f(f(f(SWIFT_SIN_A * square) + SWIFT_SIN_B) * square + SWIFT_SIN_C) *
-      reduced,
-  );
-}
-
-/** SwiftShader `Sin`: range-reduce then {@link swiftSin5}. */
-export function swiftShaderSin(angle) {
-  const f = Math.fround;
-  const scaled = f(f(f(angle) * f(-SWIFT_INV_TAU)) + SWIFT_QUARTER);
-  const z = f(SWIFT_QUARTER - Math.abs(f(scaled - f(swiftRound(scaled)))));
-  return swiftSin5(z);
-}
-
-/** SwiftShader `Cos`: the same polynomial, phase-shifted by a quarter turn. */
-export function swiftShaderCos(angle) {
-  const f = Math.fround;
-  const scaled = f(f(angle) * SWIFT_INV_TAU);
-  const z = f(SWIFT_QUARTER - Math.abs(f(scaled - f(swiftRound(scaled)))));
-  return swiftSin5(z);
-}
-
-/**
  * r187 `HalftoneShader.js`'s `rand()`, ported in float32 with SwiftShader's
- * `sin`: `fract(sin(dot(seed.xy, vec2(12.9898, 78.233))) * 43758.5453)`.
+ * `sin` ({@link swiftShaderSin} from the harness):
+ * `fract(sin(dot(seed.xy, vec2(12.9898, 78.233))) * 43758.5453)`.
+ * At `rotateB = π/4` that `cos` is `0.707151353` where libm is `0.707106769`.
  */
 export function halftoneRand(seed) {
   const f = Math.fround;
@@ -301,49 +249,19 @@ export function analyticColourBytes(bx, by) {
  * units and one uv unit is `SIZE` texels.
  */
 function sampleImage(bytes, x, y) {
-  const fx = x - 0.5;
-  const fy = y - 0.5;
-  const x0 = Math.floor(fx);
-  const y0 = Math.floor(fy);
-  const tx = fx - x0;
-  const ty = fy - y0;
-  const at = (bx, by) => {
-    const cx = Math.min(SIZE - 1, Math.max(0, bx));
-    const cy = Math.min(SIZE - 1, Math.max(0, by));
-    const offset = 4 * (cy * SIZE + cx);
-    return [
-      bytes[offset] / 255,
-      bytes[offset + 1] / 255,
-      bytes[offset + 2] / 255,
-      bytes[offset + 3] / 255,
-    ];
-  };
-  const a = at(x0, y0);
-  const b = at(x0 + 1, y0);
-  const c = at(x0, y0 + 1);
-  const d = at(x0 + 1, y0 + 1);
-  return [0, 1, 2, 3].map(
-    (channel) =>
-      a[channel] * (1 - tx) * (1 - ty) +
-      b[channel] * tx * (1 - ty) +
-      c[channel] * (1 - tx) * ty +
-      d[channel] * tx * ty,
+  return bilinearSample(
+    (bx, by) => {
+      const offset = 4 * (by * SIZE + bx);
+      return [
+        bytes[offset] / 255,
+        bytes[offset + 1] / 255,
+        bytes[offset + 2] / 255,
+        bytes[offset + 3] / 255,
+      ];
+    },
+    x,
+    y,
   );
-}
-
-/** The four bilinear texels a sample at `(x, y)` mixes, clamped into the image. */
-function bilinearFootprint(x, y) {
-  const x0 = Math.floor(x - 0.5);
-  const y0 = Math.floor(y - 0.5);
-  return [
-    [x0, y0],
-    [x0 + 1, y0],
-    [x0, y0 + 1],
-    [x0 + 1, y0 + 1],
-  ].map(([bx, by]) => [
-    Math.min(SIZE - 1, Math.max(0, bx)),
-    Math.min(SIZE - 1, Math.max(0, by)),
-  ]);
 }
 
 /**
