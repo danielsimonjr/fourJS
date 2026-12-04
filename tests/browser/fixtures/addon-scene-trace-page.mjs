@@ -411,7 +411,8 @@ async function probe(gpu) {
     const actual = Array.from(
       new Float32Array(await native.readPixels(ssrDestination)),
     );
-    const texels = (row.texels ?? SSR_TEXELS).map(({ name, bx, by }) => {
+    const sourceRgba = Array.from(colourBytes, (byte) => byte / 255);
+    const scheduled = (row.texels ?? SSR_TEXELS).map(({ name, bx, by }) => {
       const offset = 4 * (by * SIZE + bx);
       return {
         name,
@@ -421,6 +422,27 @@ async function probe(gpu) {
         reference: drawn.slice(offset, offset + 4),
       };
     });
+    const hits = [];
+    if (row.scene === "reflective") {
+      for (let by = 0; by < SIZE; by++)
+        for (let bx = 0; bx < SIZE; bx++) {
+          const offset = 4 * (by * SIZE + bx);
+          if (
+            [0, 1, 2].some(
+              (c) =>
+                Math.abs(drawn[offset + c] - sourceRgba[offset + c]) > 1 / 255,
+            )
+          )
+            hits.push({
+              name: `hit-${String(bx)}-${String(by)}`,
+              bx,
+              by,
+              actual: actual.slice(offset, offset + 4),
+              reference: drawn.slice(offset, offset + 4),
+            });
+        }
+    }
+    const texels = hits.length > 0 ? hits.slice(0, 8) : scheduled;
     return {
       id: row.id,
       module: row.module,
@@ -469,6 +491,18 @@ async function probe(gpu) {
         ssr.uniforms.tDiffuse.value = harnessTextures.colour;
         ssr.uniforms.tDepth.value = harnessTextures.depth;
         ssr.uniforms.tNormal.value = harnessTextures.normal;
+        rows.push(
+          await runSsrRow(
+            row,
+            captured.colourBytes,
+            captured.depthWords,
+            captured.normalWords,
+            captured.depth24,
+            harnessTextures,
+            projectionCamera,
+          ),
+        );
+        continue;
       }
       rows.push(
         await runSsrRow(

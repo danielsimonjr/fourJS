@@ -8379,6 +8379,25 @@ describe("WebglRenderer.renderEffect — drawing one (§70, R-6)", () => {
     expect(uploadsAt(gl, effectUniforms(gl).get("useGrade"))).toEqual([1]);
   });
 
+  it("selects the r187 FXAA kernel when the effect names it", async () => {
+    const { renderer, gl } = await initialized();
+    const source = new RenderTarget({ width: 8, height: 8 });
+    renderer.renderEffect(effectPass(source, { kind: "fxaa" }));
+    gl.reset();
+
+    renderer.renderEffect(
+      effectPass(source, { kind: "fxaa", variant: "r187" }),
+    );
+    expect(uploadsAt(gl, effectUniforms(gl).get("useFxaaR187"))).toEqual([1]);
+    expect(uploadsAt(gl, effectUniforms(gl).get("useFxaa"))).toEqual([0]);
+
+    renderer.renderEffect(effectPass(source, { kind: "fxaa" }));
+    expect(uploadsAt(gl, effectUniforms(gl).get("useFxaaR187"))).toEqual([
+      1, 0,
+    ]);
+    expect(uploadsAt(gl, effectUniforms(gl).get("useFxaa"))).toEqual([0, 1]);
+  });
+
   it("uploads tone and exposure changes, including the identity reset", async () => {
     const { renderer, gl } = await initialized();
     const source = new RenderTarget({ width: 2, height: 2 });
