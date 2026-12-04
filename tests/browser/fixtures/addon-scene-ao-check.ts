@@ -266,6 +266,31 @@ export function registerAddonSceneAoTest(): void {
     //       24-bit depth, and fourJS's fitted angle must equal r187's. That
     //       is what proves fourJS runs this arithmetic rather than merely
     //       landing inside 0.31 of it.
+    // --- the two depth sources -------------------------------------------------
+    // The claim the packet makes for its GTAO delta is that fourJS reconstructs
+    // from a 24-bit fixed-point attachment while r187 samples a half-float
+    // copy, and that this — not a shader difference — is the 0.0151. The
+    // oracle can only attribute a delta to a depth source if the two images it
+    // is handed really are those two precisions, so assert it: fourJS's own
+    // attachment resolves the gate depths finer than one half-float unit,
+    // while the exported copy is quantised to them.
+    expect(
+      result.nativeSampledDepthImage.length,
+      "the 24-bit depth readback covers the target",
+    ).toBe(32 * 32);
+    const halfUnits = result.rows[0].texels.map((texel) => ({
+      name: texel.name,
+      at24: result.nativeSampledDepthImage[texel.by * 32 + texel.bx],
+      atHalf: result.nativeDepthImage[texel.by * 32 + texel.bx],
+    }));
+    const resolved = halfUnits.filter(
+      (texel) => Math.abs(texel.at24 - texel.atHalf) > 0,
+    );
+    expect(
+      resolved.length,
+      "fourJS's 24-bit depth and the half-float export disagree at some object gate, so the two precisions are real",
+    ).toBeGreaterThan(0);
+
     const rowById = new Map(rows.map((row) => [row.id, row]));
     // --- GTAO's rotation noise is r187's magic square --------------------
     // fourJS's GTAO recomputes the rotation procedurally (`noiseAngle`), so

@@ -430,7 +430,6 @@ async function probe(gpu) {
   }
   return {
     rows,
-    nativeImages,
     nativeDepthImage: nativeImages.depth,
     referenceDepthImage: referenceImages.depth,
     /** 24-bit depth on fourJS's own sampled attachment, red-channel order, bottom-up. */
