@@ -21,6 +21,40 @@ readable; never delete the pointer itself.
   the page, package tests, and the `fourjs` fixture-integrity gates — not a
   package API. Ledger **815 of 819**; Part of #1410 only.
 
+- 2026-12-04 — #1409e-3 closer: (1) Dropped the SAO fourJS-vs-r187 0.31
+  main-loop assertion; that envelope is the output range as the spiral start
+  sweeps and cannot fail. The per-engine hash-free spiral-angle fit remains
+  the SAO gate. (2) GTAO fourJS sampling the 24-bit attachment while r187
+  reads the harness half-float copy is how each pass reads depth. Binding
+  the copy as fourJS `depthTexture` (nearest) tightens WebGPU but on
+  Chromium SwiftShader the engine-against-engine worst stays 0.0151 and the
+  radius pair stops moving, so the comparison keeps the attachment path.
+  Optional `depthTexture` remains on GTAO and SAO for production, matching
+  Bokeh/DLB. Ledger still **815 of 819**. Do not write `Closes #1409`.
+- 2026-12-04 — #1409e-3 AO comparisons (Part of #1409, ledger delta 0). Facts
+  worth keeping: (1) **three's WebGPURenderer rewrites the camera's
+  projectionMatrix in place** to the [0,1] depth convention while rendering —
+  on the shared #1409e harness the r187 camera carries the standard [-1,1]
+  matrix only under the WebGL-backed session, so a later GLSL pass fed
+  `refCamera.projectionMatrix` silently mis-unprojects under project webgpu
+  (GTAO reconstructed viewZ(2d−1)); build pass matrices from a fresh
+  PerspectiveCamera with the harness fov/aspect/near/far instead. (2) The
+  harness depth copies are bit-identical across engines AND projects; the AO
+  deltas come from the depth STAIRCASE PLACEMENT differing between fourJS's
+  24-bit attachment and r187's half-float copy, not from the texel values.
+  (3) r187 `generateMagicSquareNoise()` is the only noise texture fourJS's
+  procedural GTAO rotation (`noiseAngle`) reproduces — the byte decode
+  `floor(cos·127.5+127.5)/127.5−1` matches on both sides — so the plan's
+  "4×4 tNoise" is unsatisfiable and the packet documents the 5×5 magic square
+  instead. (4) SAO's `getOcclusion` divides by `scaledScreenDistance`, so on
+  near-flat geometry a same-surface sample's contribution hinges on a
+  sub-half-ulp depth-rung difference and swings O(1); SAO rows are bounded
+  (measured 0.3052), the same reason the older gtao test averaged rows.
+  (5) The r187 GTAOShader transcription is proven input-exact to 2.3e-4
+  (r187-vs-input-exact CPU only); fourJS-vs-input-exact GTAO worst is 0.0149
+  from sampling `DEPTH_COMPONENT24` while the oracle uses that same 24-bit
+  readback — not a shader bug. Both Playwright projects produce bit-identical
+  AO outputs per engine.
 - 2026-12-04 — #1409e-2 closer (PR #1497): merged `origin/main` (brought in
   #1408a). No ledger change. Bound stays **815 of 819** (526 + 289). Independent
   review kept the r187 add-on import (`BokehShader` from `BokehShader2.js`),
