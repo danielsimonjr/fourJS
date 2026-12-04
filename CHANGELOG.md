@@ -27,7 +27,9 @@ specification; until then, entries are grouped by date under **Unreleased**.
   is never inferred from texture size. The comparison composites the
   unblurred scratch buffer — r187 `OUTPUT.SSR`, not `OUTPUT.Default` (Default
   is the blurred composite). FXAA adds `{ kind: "fxaa", variant: "r187" }`
-  for the r187 kernel; `{ kind: "fxaa" }` stays the quality variant. Ledger
+  for the r187 kernel; `{ kind: "fxaa" }` stays the quality variant. The
+  first-3d-scene gzip budget is 60.64 kB (was 60.63 kB) for the r187 FXAA
+  kernel in the WebGL effect program. Ledger
   delta 0;
   `docs/R187-SHADER-ADDONS.md` and the shared scope test are untouched.
 
