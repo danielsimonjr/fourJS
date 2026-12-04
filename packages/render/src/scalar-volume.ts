@@ -1,4 +1,4 @@
-import { Matrix4 } from "@fourjs/math";
+import { Matrix4, Vector3 } from "@fourjs/math";
 import { copyCameraProjection, type Camera } from "@fourjs/scene";
 import type { Texture } from "./texture.js";
 
@@ -18,6 +18,55 @@ export interface ScalarVolume {
   steps?: number;
   /** Per-channel density multiplier applied to the sampled field in emission mode; defaults to grey. */
   scattering?: readonly [number, number, number];
+}
+
+const EMISSION_SCATTERING_ERROR =
+  "Emission volume needs integer steps in [1, 887] and a finite scattering tint.";
+
+/** Reads an optional emission tint: exactly three finite numbers, array or array-like. */
+function finiteScatteringTriple(
+  scattering: ScalarVolume["scattering"],
+): readonly [number, number, number] | undefined {
+  if (scattering === undefined) return undefined;
+  if (
+    scattering === null ||
+    (typeof scattering !== "object" && typeof scattering !== "function")
+  )
+    throw new RangeError(EMISSION_SCATTERING_ERROR);
+  const { length } = scattering as { length?: unknown };
+  if (length !== 3) throw new RangeError(EMISSION_SCATTERING_ERROR);
+  const like = scattering as ArrayLike<number>;
+  const triple: [number, number, number] = [
+    Number(like[0]),
+    Number(like[1]),
+    Number(like[2]),
+  ];
+  if (!triple.every(Number.isFinite))
+    throw new RangeError(EMISSION_SCATTERING_ERROR);
+  return triple;
+}
+
+/** Uniform world scale per axis; refuses shear and non-uniform scale for emission marching. */
+function emissionVoxelWorldScale(matrix: Matrix4): number {
+  const axes = [0, 1, 2].map((i) =>
+    new Vector3().setFromMatrixColumn(matrix, i),
+  );
+  const scales = axes.map((axis) => axis.lengthSq());
+  const max = Math.max(...scales);
+  const min = Math.min(...scales);
+  const tolerance = max * 1e-10;
+  if (
+    !Number.isFinite(max) ||
+    min <= Number.EPSILON ||
+    max - min > tolerance ||
+    axes.some((a, i) =>
+      axes.slice(i + 1).some((b) => Math.abs(a.dot(b)) > tolerance),
+    )
+  )
+    throw new RangeError(
+      "Emission volume marching needs a uniformly scaled matrixWorld.",
+    );
+  return Math.sqrt((scales[0] + scales[1] + scales[2]) / 3);
 }
 
 /** Packs a camera ray transform and rendering parameters for the native scalar-volume shaders.
@@ -72,12 +121,12 @@ export function scalarVolumeParameters(
     throw new RangeError("Volume steps and scattering require emission mode.");
   if (
     emission &&
-    (!(Number.isInteger(steps) && (steps ?? 0) >= 1 && (steps ?? 0) <= 887) ||
-      (scattering !== undefined && !scattering.every(Number.isFinite)))
+    !(Number.isInteger(steps) && (steps ?? 0) >= 1 && (steps ?? 0) <= 887)
   )
-    throw new RangeError(
-      "Emission volume needs integer steps in [1, 887] and a finite scattering tint.",
-    );
+    throw new RangeError(EMISSION_SCATTERING_ERROR);
+  const scatteringTint = emission
+    ? finiteScatteringTriple(scattering)
+    : undefined;
   camera.updateViewMatrix();
   const clip = copyCameraProjection(
     camera,
@@ -95,24 +144,10 @@ export function scalarVolumeParameters(
   values[32] = volume.depthComposite ? (reversedDepth ? -1 : 1) : 0;
   if (emission) {
     const local = (volume.matrixWorld ?? new Matrix4()).clone();
-    const columnLength = (offset: number) =>
-      Math.hypot(
-        local.elements[offset],
-        local.elements[offset + 1],
-        local.elements[offset + 2],
-      );
-    const [sx, sy, sz] = [columnLength(0), columnLength(4), columnLength(8)];
-    const voxel = (sx + sy + sz) / 3;
-    if (
-      Math.max(sx, sy, sz) > voxel * (1 + 1e-6) ||
-      Math.min(sx, sy, sz) < voxel * (1 - 1e-6)
-    )
-      throw new RangeError(
-        "Emission volume marching needs a uniformly scaled matrixWorld.",
-      );
+    const voxel = emissionVoxelWorldScale(local);
     values[33] = steps ?? 0;
     values[34] = voxel;
-    const [r, g, b] = scattering ?? [1, 1, 1];
+    const [r, g, b] = scatteringTint ?? [1, 1, 1];
     values.set([r, g, b], 36);
     // Camera position in voxel space, so the march can span camera to exit.
     const world = local.invert();

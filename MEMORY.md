@@ -30,6 +30,11 @@ scatteringNode` (a decay-0 point light has attenuation exactly 1), so an
   r187 material renders nothing at all without a qualifying light
   (`distance !== undefined`) — `DirectionalLight` is ignored by its
   `direct()`.
+  `scalarVolumeParameters` rejects emission `scattering` unless it is
+  array-like with exactly three finite numbers, and rejects a sheared
+  `matrixWorld` even when column lengths match: the emission shader carries
+  one voxel world-scale scalar, so the matrix must be a uniform-scale similarity
+  (same orthogonality test as sculpt picking).
 - 2026-12-04 — **#1412a named layers → §24 collision filtering (Part of #1412,
   ledger delta 0).** Decision: layer propagation into collision filtering is
   **opt-in per collider** (`Collider.layerFiltering`, default false), not

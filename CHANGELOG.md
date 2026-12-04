@@ -17,8 +17,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
   by the world-length step, accumulated back to front over the
   camera-to-exit ray — the same recurrence r187's `VolumetricLightingModel`
   applies. The packed uniform block grew from nine to eleven `vec4`s on both
-  backends, carrying the step count, the uniform voxel world scale (validated:
-  a non-uniform `matrixWorld` is refused) and the camera position in voxel
+  backends,   carrying the step count, the uniform voxel world scale (validated:
+  a non-similarity `matrixWorld`, including shear with equal column lengths,
+  is refused) and an optional `scattering` tint of exactly three finite
+  channels; and the camera position in voxel
   space so the march spans the camera and not just the near-plane clip origin.
 - `tests/browser/fixtures/volume-sampling-graph-page.mjs` compares the native
   march against r187 `VolumeNodeMaterial` (imported from `three/webgpu`) on
