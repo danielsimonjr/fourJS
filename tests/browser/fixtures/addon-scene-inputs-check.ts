@@ -6,6 +6,7 @@ import {
   COLOR_UNIT,
   GATES,
   MIN_GATE_DEPTH_GAP,
+  OCCLUSION_GATES,
   SAMPLED_TEXELS,
   SILHOUETTES,
   SPHERE_COLOR,
@@ -36,6 +37,9 @@ interface ProbeResult {
 
 /** The texture kinds the harness builds, in page order. */
 const TEXTURES = ["color", "depth", "normal"] as const;
+
+/** Gate texels that must match the oracle, including occlusion rows. */
+const MATCHED_GATES = [...GATES, ...OCCLUSION_GATES];
 
 /** The two engines' readbacks a texel row carries. */
 type Side = "actual" | "reference";
@@ -108,8 +112,16 @@ export function registerAddonSceneInputsTest(): void {
         texture(name).texels.map((entry) => [entry.name, entry.bx, entry.by]),
       ).toEqual(SAMPLED_TEXELS.map(({ name, bx, by }) => [name, bx, by]));
 
+    for (const gate of OCCLUSION_GATES) {
+      const oracle = sceneTexel(gate.bx, gate.by);
+      expect(
+        oracle.kind,
+        `occlusion gate ${gate.name} shows the nearer box surface`,
+      ).toBe("box");
+    }
+
     // --- 1. every gate texel against the renderer-free oracle ------------
-    for (const gate of GATES) {
+    for (const gate of MATCHED_GATES) {
       const oracle = sceneTexel(gate.bx, gate.by);
       const color = texel(texture("color"), gate.name);
       const depth = texel(texture("depth"), gate.name);
@@ -188,7 +200,7 @@ export function registerAddonSceneInputsTest(): void {
     // only if a value sat within ~1e-5 of a rounding midpoint, which no gate
     // value here does — one step apart at most. The colour bound is one RGBA8
     // LSB for the same reason.
-    for (const gate of GATES)
+    for (const gate of MATCHED_GATES)
       for (const name of TEXTURES) {
         const row = texel(texture(name), gate.name);
         for (let c = 0; c < 4; c++)

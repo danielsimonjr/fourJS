@@ -28,6 +28,7 @@ const {
   FAR,
   FIELD_OF_VIEW,
   GATES,
+  OCCLUSION_GATES,
   MIN_GATE_DEPTH_GAP,
   NEAR,
   SAMPLED_TEXELS,
@@ -320,16 +321,24 @@ describe("the sampler indices are what the page and oracle agree on", () => {
     }
   });
 
-  it("the sphere-box-overlap silhouette really meets a surface", () => {
-    const overlap = SILHOUETTES.find(
-      (texel) => texel.name === "sphere-box-overlap",
-    );
-    expect(overlap, "the overlap silhouette exists").toBeDefined();
-    const { box, sphere } = entries(overlap.bx, overlap.by);
-    expect(
-      box !== null || sphere !== null,
-      "the overlap silhouette hits a surface",
-    ).toBe(true);
+  it("each occlusion gate hits both surfaces with the box in front", () => {
+    for (const gate of OCCLUSION_GATES) {
+      const { box, sphere } = entries(gate.bx, gate.by);
+      expect(box, `${gate.name} hits the box`).not.toBeNull();
+      expect(sphere, `${gate.name} hits the sphere`).not.toBeNull();
+      expect(box.distance, `${gate.name} box nearer than sphere`).toBeLessThan(
+        sphere.distance,
+      );
+      expect(kindAt(gate.bx, gate.by), `${gate.name} oracle kind`).toBe("box");
+    }
+  });
+
+  it("the sphere-near-box silhouette is sphere-only on the ray", () => {
+    const near = SILHOUETTES.find((texel) => texel.name === "sphere-near-box");
+    expect(near, "the near-box silhouette exists").toBeDefined();
+    const { box, sphere } = entries(near.bx, near.by);
+    expect(sphere, "the silhouette hits the sphere").not.toBeNull();
+    expect(box, "the silhouette does not lie on the box front").toBeNull();
   });
 });
 

@@ -286,7 +286,6 @@ async function probe(gpu) {
     width: SIZE,
     height: SIZE,
     format: "rgba16float",
-    depth: false,
   });
   const depthGraph = new ShaderGraphBuilder("screen");
   depthGraph.output.color = depthGraph.vec4(
@@ -299,7 +298,6 @@ async function probe(gpu) {
     width: SIZE,
     height: SIZE,
     format: "rgba16float",
-    depth: false,
   });
 
   const referenceSceneParts = referenceScene();

@@ -18,9 +18,14 @@ specification; until then, entries are grouped by date under **Unreleased**.
   window depth (red channel of a half-float target) and packed view-space
   normals. The camera pose is computed once in the oracle file and uploaded to
   both engines; neither engine runs its own `lookAt`.
+- Review on #1491: the normal-pass render target keeps the default depth
+  buffer so box-front occlusion is depth-tested (texel `19,14` gates as
+  `box-occludes-sphere`); the mis-set `depth: false` was harness-only — fourJS
+  defaults match r187 `depthBuffer: true`.
 - The harness's own spec (`tests/browser/addon-scene-inputs.spec.ts` plus the
   WebGPU project twin) holds gate texels — box front, box top, sphere
-  interior, background — to fourJS equals r187 equals the CPU oracle per
+  interior, background, plus the box-occludes-sphere occlusion row — to fourJS
+  equals r187 equals the CPU oracle per
   channel, proves the three inputs are not constants, and prints the
   silhouette texels ungated. Depth is window depth, **not** RGBA-packed
   depth: r187 `BokehShader` rows must set `defines.DEPTH_PACKING = 0` to read

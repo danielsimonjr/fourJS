@@ -363,6 +363,15 @@ export const GATES = [
 ];
 
 /**
+ * Texels where the box and sphere both lie on the ray but the nearer surface
+ * wins — the only place a missing depth test writes the wrong normal. Gated
+ * like {@link GATES}: both engines must match the oracle's nearer surface.
+ */
+export const OCCLUSION_GATES = [
+  { name: "box-occludes-sphere", bx: 19, by: 14 },
+];
+
+/**
  * Texels on or beside a silhouette, printed by the check for inspection and
  * gated for nothing: rasterization at an edge is a renderer's own business,
  * and the plan's gates sit away from every edge.
@@ -371,13 +380,12 @@ export const SILHOUETTES = [
   { name: "left-of-box", bx: 10, by: 12 },
   { name: "right-of-sphere", bx: 26, by: 15 },
   { name: "below-box", bx: 16, by: 17 },
-  { name: "sphere-box-overlap", bx: 21, by: 13 },
+  { name: "sphere-near-box", bx: 21, by: 13 },
   { name: "sphere-right", bx: 25, by: 14 },
 ];
 
 /** Every texel the page samples, gates first. */
-/** Every texel the page samples, gates first. */
-export const SAMPLED_TEXELS = [...GATES, ...SILHOUETTES];
+export const SAMPLED_TEXELS = [...GATES, ...OCCLUSION_GATES, ...SILHOUETTES];
 
 // ---------------------------------------------------------------------------
 // Tolerances

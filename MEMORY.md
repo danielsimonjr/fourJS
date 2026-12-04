@@ -10,6 +10,14 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-04 — #1409e-0 review: the normal-pass `RenderTarget` must keep the
+  default `depth: true` (same as r187 `RenderTarget`'s `depthBuffer: true`).
+  Omitting depth on that target disabled the depth test, so fourJS wrote the
+  sphere's normal through the box at texel `(19, 14)` while r187 occluded
+  correctly. fourJS and r187 both default to an allocated depth buffer; the
+  first harness revision misconfigured `depth: false` on the normal and depth
+  copy targets, not a library divergence.
+
 - 2026-12-04 — #1409e-0 shared scene-input harness (Part of #1409, ledger
   delta 0). Facts worth keeping: (1) the harness's `tDepth` is **window depth
   in the red channel** of an `rgba16float` target — r187 `BokehShader`'s

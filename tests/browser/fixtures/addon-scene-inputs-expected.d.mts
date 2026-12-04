@@ -55,6 +55,7 @@ export const SPHERE_RADIUS: number;
 export const SPHERE_SEGMENTS: SphereSegments;
 export const COLOR_UNIT: number;
 export const GATES: readonly SampledTexel[];
+export const OCCLUSION_GATES: readonly SampledTexel[];
 export const SILHOUETTES: readonly SampledTexel[];
 export const SAMPLED_TEXELS: readonly SampledTexel[];
 
