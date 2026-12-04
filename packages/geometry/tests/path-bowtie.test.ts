@@ -477,3 +477,574 @@ describe("§51 crossing contours — the r187 reference", () => {
     expect(nativeSame.fillRings()[0].holes).toHaveLength(0);
   });
 });
+
+// ---------------------------------------------------------------------------
+// Challenger pass (#1413b) — adversarial cases against the arrangement pass.
+//
+// The oracle for every expected area below is an independent **scanline**
+// integration (`scanlineFillArea`): event lines at every vertex y and every
+// pairwise edge-crossing y, the painted x-intervals read off the winding
+// between crossings, trapezoid-summed. It shares no code with the arrangement
+// pass — no piece classification, no stitching, no per-face probe — so a
+// stitch, probe, or paint defect cannot hide behind the oracle.
+// ---------------------------------------------------------------------------
+
+/** Rings as the oracle takes them. */
+type OracleRing = readonly (readonly [number, number])[];
+
+/**
+ * Exact filled area of `rings` under `rule`, by y-banded scanline integration.
+ *
+ * Within a band bounded by consecutive event ys no two edges cross, so every
+ * edge contributes at most one crossing x per sample line; the winding between
+ * sorted crossings is exact, and the band's painted width is linear in y, so
+ * the trapezoid sum is the area up to floating-point rounding (~1e-12 here).
+ */
+function scanlineFillArea(rings: readonly OracleRing[], rule: "nonzero" | "even-odd"): number {
+  const ys: number[] = [];
+  const edges: { ax: number; ay: number; bx: number; by: number; dir: number }[] = [];
+  for (const ring of rings) {
+    for (let i = 0; i < ring.length; i += 1) {
+      const [ax, ay] = ring[i];
+      const [bx, by] = ring[(i + 1) % ring.length];
+      ys.push(ay);
+      // A horizontal edge never meets a sample line; the half-open rule below
+      // counts each non-horizontal edge exactly once per line it spans.
+      if (ay !== by) {
+        edges.push({ ax, ay, bx, by, dir: by > ay ? 1 : -1 });
+      }
+    }
+  }
+  for (let i = 0; i < edges.length; i += 1) {
+    for (let j = i + 1; j < edges.length; j += 1) {
+      const e1 = edges[i];
+      const e2 = edges[j];
+      const rX = e1.bx - e1.ax;
+      const rY = e1.by - e1.ay;
+      const sX = e2.bx - e2.ax;
+      const sY = e2.by - e2.ay;
+      const den = rX * sY - rY * sX;
+      if (den === 0) continue;
+      const t = ((e2.ax - e1.ax) * sY - (e2.ay - e1.ay) * sX) / den;
+      const u = ((e2.ax - e1.ax) * rY - (e2.ay - e1.ay) * rX) / den;
+      if (t > 0 && t < 1 && u > 0 && u < 1) {
+        ys.push(e1.ay + t * rY);
+      }
+    }
+  }
+  const bands = [...new Set(ys)].sort((a, b) => a - b);
+  let area = 0;
+  for (let k = 0; k + 1 < bands.length; k += 1) {
+    const y = (bands[k] + bands[k + 1]) / 2;
+    const height = bands[k + 1] - bands[k];
+    if (height === 0) continue;
+    const hits: { x: number; d: number }[] = [];
+    for (const e of edges) {
+      if (e.ay <= y ? e.by > y : e.by <= y) {
+        hits.push({
+          x: e.ax + ((y - e.ay) * (e.bx - e.ax)) / (e.by - e.ay),
+          d: e.dir,
+        });
+      }
+    }
+    hits.sort((a, b) => a.x - b.x || a.d - b.d);
+    let winding = 0;
+    let painted = false;
+    let paintedFrom = 0;
+    for (const hit of hits) {
+      winding += hit.d;
+      const now = rule === "even-odd" ? (winding & 1) !== 0 : winding !== 0;
+      if (now !== painted) {
+        if (now) {
+          paintedFrom = hit.x;
+        } else {
+          area += (hit.x - paintedFrom) * height;
+        }
+        painted = now;
+      }
+    }
+  }
+  return area;
+}
+
+/** Builds one path from `contours`, each a closed subpath, under `fillRule`. */
+function contours(
+  fillRule: "nonzero" | "even-odd",
+  ...rings: readonly OracleRing[]
+): Path {
+  const path = new Path({ fillRule });
+  for (const ring of rings) {
+    addContour(path, ring);
+  }
+  return path;
+}
+
+/**
+ * Triangulated area under an oracle assertion: the fill must triangulate
+ * (no refusal), every triangle must be finite and counter-clockwise (checked
+ * inside {@link filledArea}), and the area must match the scanline oracle.
+ */
+function expectOracleArea(
+  path: Path,
+  rings: readonly OracleRing[],
+  label: string,
+): void {
+  for (const rule of ["nonzero", "even-odd"] as const) {
+    const want = scanlineFillArea(rings, rule);
+    expect(filledArea(contours(rule, ...rings)), `${label} [${rule}]`).toBeCloseTo(
+      want,
+      6,
+    );
+  }
+}
+
+describe("challenger — non-crossing outputs are unchanged from main (#1413b target 1)", () => {
+  // Pinned from main @ 421c5fb45, before the arrangement pass existed. A
+  // concave or holed path whose edges never meet must take the same nesting
+  // route and produce the same regions it always did.
+  it("pins the concave L-shape's grouping and area", () => {
+    const ring: OracleRing = [
+      [0, 0],
+      [2, 0],
+      [2, 1],
+      [1, 1],
+      [1, 2],
+      [0, 2],
+    ];
+    for (const fillRule of ["nonzero", "even-odd"] as const) {
+      const regions = contours(fillRule, ring).fillRings();
+      expect(regions, fillRule).toHaveLength(1);
+      expect(regions[0].outline.map((p) => [p.x, p.y])).toEqual([
+        [0, 0],
+        [2, 0],
+        [2, 1],
+        [1, 1],
+        [1, 2],
+        [0, 2],
+      ]);
+      expect(regions[0].holes, fillRule).toHaveLength(0);
+      expect(filledArea(contours(fillRule, ring)), fillRule).toBeCloseTo(3, 9);
+    }
+  });
+
+  it("pins the concave path with a hole's grouping and area", () => {
+    const outer: OracleRing = [
+      [-3, -3],
+      [3, -3],
+      [3, 3],
+      [-3, 3],
+    ];
+    const hole: OracleRing = [
+      [-1, 1],
+      [1, 1],
+      [1, -1],
+      [-1, -1],
+    ];
+    for (const fillRule of ["nonzero", "even-odd"] as const) {
+      const regions = contours(fillRule, outer, hole).fillRings();
+      expect(regions, fillRule).toHaveLength(1);
+      expect(regions[0].outline.map((p) => [p.x, p.y])).toEqual([
+        [-3, -3],
+        [3, -3],
+        [3, 3],
+        [-3, 3],
+      ]);
+      expect(regions[0].holes, fillRule).toHaveLength(1);
+      expect(regions[0].holes[0].map((p) => [p.x, p.y])).toEqual([
+        [-1, 1],
+        [1, 1],
+        [1, -1],
+        [-1, -1],
+      ]);
+      expect(filledArea(contours(fillRule, outer, hole)), fillRule).toBeCloseTo(32, 9);
+    }
+  });
+});
+
+describe("challenger — holes under both rules (#1413b target 2)", () => {
+  it("cuts a reversed inner square out under both rules", () => {
+    const outer: OracleRing = [
+      [-4, -4],
+      [4, -4],
+      [4, 4],
+      [-4, 4],
+    ];
+    const hole: OracleRing = [
+      [2, -2],
+      [-2, -2],
+      [-2, 2],
+      [2, 2],
+    ];
+    for (const fillRule of ["nonzero", "even-odd"] as const) {
+      const regions = contours(fillRule, outer, hole).fillRings();
+      expect(regions, fillRule).toHaveLength(1);
+      expect(regions[0].holes, fillRule).toHaveLength(1);
+      expect(filledArea(contours(fillRule, outer, hole)), fillRule).toBeCloseTo(48, 9);
+    }
+  });
+
+  it("fills a same-direction inner square under nonzero and holes it under even-odd", () => {
+    const outer: OracleRing = [
+      [-4, -4],
+      [4, -4],
+      [4, 4],
+      [-4, 4],
+    ];
+    const inner: OracleRing = [
+      [-2, -2],
+      [2, -2],
+      [2, 2],
+      [-2, 2],
+    ];
+    // The overlap winds +2: painted by nonzero (the inner ring contributes no
+    // boundary), cleared by even-odd (the inner ring is a hole).
+    const nonzeroRegions = contours("nonzero", outer, inner).fillRings();
+    expect(nonzeroRegions).toHaveLength(1);
+    expect(nonzeroRegions[0].holes).toHaveLength(0);
+    expect(filledArea(contours("nonzero", outer, inner))).toBeCloseTo(64, 9);
+    const evenOddRegions = contours("even-odd", outer, inner).fillRings();
+    expect(evenOddRegions).toHaveLength(1);
+    expect(evenOddRegions[0].holes).toHaveLength(1);
+    expect(filledArea(contours("even-odd", outer, inner))).toBeCloseTo(48, 9);
+  });
+});
+
+describe("challenger — degenerate and touching configurations (#1413b target 3)", () => {
+  it("fills two squares overlapping along part of an edge, same direction", () => {
+    // The shared run is traversed twice in the same direction; the overlap
+    // winds +2, so even-odd clears it (1.5 − 0.5) while nonzero keeps it.
+    expectOracleArea(
+      contours(
+        "nonzero",
+        [
+          [0, 0],
+          [1, 0],
+          [1, 1],
+          [0, 1],
+        ],
+        [
+          [0.5, 0],
+          [1.5, 0],
+          [1.5, 1],
+          [0.5, 1],
+        ],
+      ),
+      [
+        [
+          [0, 0],
+          [1, 0],
+          [1, 1],
+          [0, 1],
+        ],
+        [
+          [0.5, 0],
+          [1.5, 0],
+          [1.5, 1],
+          [0.5, 1],
+        ],
+      ],
+      "same-direction collinear overlap",
+    );
+  });
+
+  it("fills two squares overlapping along part of an edge, opposite directions", () => {
+    // The overlap winds 0: empty under both rules, 0.5 + 0.5 survives.
+    expectOracleArea(
+      contours(
+        "nonzero",
+        [
+          [0, 0],
+          [1, 0],
+          [1, 1],
+          [0, 1],
+        ],
+        [
+          [1.5, 0],
+          [0.5, 0],
+          [0.5, 1],
+          [1.5, 1],
+        ],
+      ),
+      [
+        [
+          [0, 0],
+          [1, 0],
+          [1, 1],
+          [0, 1],
+        ],
+        [
+          [1.5, 0],
+          [0.5, 0],
+          [0.5, 1],
+          [1.5, 1],
+        ],
+      ],
+      "opposite-direction collinear overlap",
+    );
+  });
+
+  it("keeps a vertex lying exactly on another ring's edge two regions", () => {
+    // A triangle whose apex touches the square's bottom edge at (2, 0): the
+    // edge must be split there, and both regions must survive intact.
+    expectOracleArea(
+      contours(
+        "nonzero",
+        [
+          [0, 0],
+          [4, 0],
+          [4, 4],
+          [0, 4],
+        ],
+        [
+          [1, -2],
+          [3, -2],
+          [2, 0],
+        ],
+      ),
+      [
+        [
+          [0, 0],
+          [4, 0],
+          [4, 4],
+          [0, 4],
+        ],
+        [
+          [1, -2],
+          [3, -2],
+          [2, 0],
+        ],
+      ],
+      "vertex on foreign edge",
+    );
+  });
+
+  it("keeps a vertex lying exactly on its own ring's edge one region", () => {
+    // (1, 0) sits strictly inside the ring's own bottom edge — a self-touch
+    // the arrangement must split, leaving the square minus the spike's cut.
+    expectOracleArea(
+      contours("nonzero", [
+        [0, 0],
+        [2, 0],
+        [2, 2],
+        [0, 2],
+        [1, 0],
+      ]),
+      [[[0, 0], [2, 0], [2, 2], [0, 2], [1, 0]]],
+      "self vertex on own edge",
+    );
+  });
+
+  it("fills a ring carrying a zero-length edge", () => {
+    // `Path.flatten` drops the consecutive duplicate before grouping; the fill
+    // answer must still be the unit square under either rule.
+    expectOracleArea(
+      contours("nonzero", [
+        [0, 0],
+        [0, 0],
+        [1, 0],
+        [1, 1],
+        [0, 1],
+      ]),
+      [[[0, 0], [0, 0], [1, 0], [1, 1], [0, 1]]],
+      "zero-length edge",
+    );
+  });
+
+  it("fills a contour that traverses a square twice — winding 2", () => {
+    // The retraced square winds 2 about its interior: nonzero paints it
+    // (area 1), even-odd does not (area 0). The retrace is edges lying exactly
+    // on each other, which the arrangement must resolve rather than hand the
+    // doubled ring to the tessellator.
+    const ring: OracleRing = [
+      [0, 0],
+      [1, 0],
+      [1, 1],
+      [0, 1],
+      [0, 0],
+      [1, 0],
+      [1, 1],
+      [0, 1],
+    ];
+    expect(filledArea(contours("nonzero", ring))).toBeCloseTo(1, 6);
+    expect(filledArea(contours("even-odd", ring))).toBeCloseTo(0, 6);
+  });
+
+  it("fills two squares sharing a vertex as one contour — a repeated vertex", () => {
+    // The single contour revisits (1, 1); both squares wind 1, so the fill is
+    // two regions of total area 2 under either rule, and the output must be
+    // simple enough for the tessellator to accept.
+    const ring: OracleRing = [
+      [0, 0],
+      [1, 0],
+      [1, 1],
+      [2, 1],
+      [2, 2],
+      [1, 2],
+      [1, 1],
+      [0, 1],
+    ];
+    expect(filledArea(contours("nonzero", ring))).toBeCloseTo(2, 6);
+    expect(filledArea(contours("even-odd", ring))).toBeCloseTo(2, 6);
+  });
+
+  it("fills two near-parallel quads whose edges cross with a 1e-9 denominator", () => {
+    // A's bottom edge (0,0)→(4,1e-9) and B's top edge (0,6e-9)→(4,0.5e-9)
+    // cross at x ≈ 3.69 with den ≈ −2.6e-8: the crossing is ill-conditioned,
+    // and each edge computes it from its own direction, so the two split
+    // points can differ in their last bits. The arrangement must still keep
+    // both quads: the union is 16 minus a wedge of area ~1.1e-8.
+    const a: OracleRing = [
+      [0, 0],
+      [4, 1e-9],
+      [4, 2],
+      [0, 2],
+    ];
+    const b: OracleRing = [
+      [0, 6e-9],
+      [4, 0.5e-9],
+      [4, -2],
+      [0, -2],
+    ];
+    for (const fillRule of ["nonzero", "even-odd"] as const) {
+      expect(filledArea(contours(fillRule, a, b)), fillRule).toBeCloseTo(16, 6);
+    }
+  });
+});
+
+describe("challenger — property: seeded self-intersecting polygons vs the scanline oracle (#1413b target 4)", () => {
+  it("matches the oracle on 200 seeded random self-crossing polygons", () => {
+    // Deterministic LCG so a failure names an exact polygon. Vertices are
+    // distinct integer-grid points; polygons with collinear overlapping edges
+    // are resampled — that configuration has its own targeted tests above.
+    let state = 0x2f6e2b1;
+    const next = (): number => {
+      state = (state * 1664525 + 1013904223) >>> 0;
+      return state / 4294967296;
+    };
+    const collinearOverlap = (ring: readonly (readonly [number, number])[]): boolean => {
+      const n = ring.length;
+      for (let i = 0; i < n; i += 1) {
+        const [ax, ay] = ring[i];
+        const [bx, by] = ring[(i + 1) % n];
+        for (let j = i + 2; j < n; j += 1) {
+          if (i === 0 && j === n - 1) continue;
+          const [cx, cy] = ring[j];
+          const [dx, dy] = ring[(j + 1) % n];
+          if (
+            (bx - ax) * (cy - ay) - (by - ay) * (cx - ax) === 0 &&
+            (bx - ax) * (dy - ay) - (by - ay) * (dx - ax) === 0
+          ) {
+            const dotC = (cx - ax) * (bx - ax) + (cy - ay) * (by - ay);
+            const dotD = (dx - ax) * (bx - ax) + (dy - ay) * (by - ay);
+            const len = (bx - ax) ** 2 + (by - ay) ** 2;
+            if (
+              (dotC > 0 && dotC < len) ||
+              (dotD > 0 && dotD < len) ||
+              (dotC <= 0 && dotD >= len)
+            ) {
+              return true;
+            }
+          }
+        }
+      }
+      return false;
+    };
+    let failures = 0;
+    const firstFailure: string[] = [];
+    for (let trial = 0; trial < 200; trial += 1) {
+      const count = 5 + Math.floor(next() * 8);
+      const coords = new Set<string>();
+      while (coords.size < count) {
+        coords.add(`${Math.floor(next() * 12)},${Math.floor(next() * 12)}`);
+      }
+      const ring = [...coords].map((key) => {
+        const [x, y] = key.split(",").map(Number);
+        return [x, y] as [number, number];
+      });
+      if (collinearOverlap(ring)) {
+        trial -= 1;
+        continue;
+      }
+      const fillRule = trial % 2 === 0 ? "nonzero" : "even-odd";
+      const want = scanlineFillArea([ring], fillRule);
+      let got = 0;
+      try {
+        got = filledArea(contours(fillRule, ring));
+      } catch (error) {
+        failures += 1;
+        if (firstFailure.length < 5) {
+          firstFailure.push(
+            `trial ${String(trial)} (${fillRule}) refused: ${String((error as Error).message).slice(0, 120)} points ${JSON.stringify(ring)}`,
+          );
+        }
+        continue;
+      }
+      if (Math.abs(got - want) > 1e-6) {
+        failures += 1;
+        if (firstFailure.length < 5) {
+          firstFailure.push(
+            `trial ${String(trial)} (${fillRule}) area ${String(got)} vs oracle ${String(want)} points ${JSON.stringify(ring)}`,
+          );
+        }
+      }
+    }
+    expect(
+      failures,
+      `${String(failures)} of 200 seeded polygons disagree with the scanline oracle`,
+    ).toBe(0);
+    expect(firstFailure).toHaveLength(0);
+  });
+});
+
+describe("challenger — scaling and the convex fast path (#1413b target 5)", () => {
+  it("fills a 200-vertex self-crossing star within a linear-ish time bound", () => {
+    // Vertices of a regular 200-gon visited in step-97 order: every edge
+    // crosses many others, so the arrangement runs at full size.
+    const raw: [number, number][] = [];
+    for (let i = 0; i < 200; i += 1) {
+      const angle = (2 * Math.PI * i) / 200;
+      raw.push([10 * Math.cos(angle), 10 * Math.sin(angle)]);
+    }
+    const ring: [number, number][] = [];
+    for (let i = 0; i < 200; i += 1) {
+      ring.push(raw[(i * 97) % 200]);
+    }
+    const path = contours("nonzero", ring);
+    const start = performance.now();
+    const area = filledArea(path);
+    const elapsed = performance.now() - start;
+    // The oracle is the same scanline integration; the star's fill must be
+    // right as well as fast — a dropped piece would show here.
+    expect(area).toBeCloseTo(scanlineFillArea([ring], "nonzero"), 6);
+    expect(elapsed, "200-vertex star fillRings + triangulation").toBeLessThan(3_000);
+  });
+
+  it("keeps the convex fast path for a simple convex ring", () => {
+    // A 2000-gon convex ring must skip the O(n²) self-scan (turning number 1),
+    // while a same-size concave sawtooth must pay it. If the convexity test
+    // ever mis-rejects a convex ring, the two times converge.
+    const ring = (radius: (i: number) => number): [number, number][] => {
+      const points: [number, number][] = [];
+      for (let i = 0; i < 2000; i += 1) {
+        const angle = (2 * Math.PI * i) / 2000;
+        points.push([radius(i) * Math.cos(angle), radius(i) * Math.sin(angle)]);
+      }
+      return points;
+    };
+    const convex = contours("nonzero", ring(() => 10));
+    const concave = contours("nonzero", ring((i) => (i % 2 === 0 ? 10 : 5)));
+    const convexStart = performance.now();
+    const convexRegions = convex.fillRings();
+    const convexMs = performance.now() - convexStart;
+    const concaveStart = performance.now();
+    const concaveRegions = concave.fillRings();
+    const concaveMs = performance.now() - concaveStart;
+    expect(convexRegions).toHaveLength(1);
+    expect(concaveRegions).toHaveLength(1);
+    expect(convexMs, "convex 2000-gon fillRings").toBeLessThan(100);
+    expect(
+      concaveMs,
+      `concave ${String(concaveMs)}ms vs convex ${String(convexMs)}ms`,
+    ).toBeGreaterThan(convexMs * 3);
+  });
+});
