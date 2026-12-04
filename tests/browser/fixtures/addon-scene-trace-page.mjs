@@ -8,7 +8,13 @@ import { RenderTarget, createScreenSpaceReflectionPass } from "@fourjs/render";
 import { registerEffectPipeline } from "@fourjs/render-webgl";
 import { PerspectiveCamera } from "@fourjs/scene";
 import { createAddonSceneInputs } from "./addon-scene-inputs-page.mjs";
-import { FAR, NEAR, SIZE } from "./addon-scene-inputs-expected.mjs";
+import {
+  FAR,
+  NEAR,
+  SIZE,
+  TARGET,
+  cameraPose,
+} from "./addon-scene-inputs-expected.mjs";
 import {
   FXAA_ROWS,
   FXAA_TEXELS,
@@ -528,6 +534,13 @@ async function probe(gpu) {
         ),
       );
     }
+    const harnessPose = cameraPose();
+    await session.rerenderAtLookAt(
+      harnessPose.position,
+      TARGET,
+      harnessPose.quaternion,
+    );
+    readTarget.texture = textures.colour;
     for (const row of FXAA_ROWS) {
       fxaa.uniforms.tDiffuse.value = textures.colour;
       fxaa.render(reference, writeTarget, readTarget, 0, false);
