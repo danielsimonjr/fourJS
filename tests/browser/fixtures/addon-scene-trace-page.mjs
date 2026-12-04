@@ -245,16 +245,9 @@ async function probe(gpu) {
   session.native.camera.updateProjectionMatrix();
   // three's WebGPURenderer rewrites the camera's projectionMatrix in place to
   // the [0, 1] depth convention while rendering, so the session camera's
-  // matrices are only the harness's own under the WebGL-backed session. The
-  // GLSL add-on shaders expect the WebGL convention, so the passes get the
-  // matrices of a fresh camera with the harness's fov/aspect/near/far —
-  // bit-identical to what the harness camera was built with.
-  const projectionCamera = new THREE.PerspectiveCamera(
-    (FIELD_OF_VIEW * 180) / Math.PI,
-    1,
-    NEAR,
-    FAR,
-  );
+  // The dedicated r187 scene camera (WebGL depth convention), kept in sync
+  // with the harness and reflective poses by `createAddonSceneInputs`.
+  const projectionCamera = session.reference.camera;
   const colourBytes = new Uint8Array(
     await native.readPixels(session.native.color),
   );
@@ -384,9 +377,7 @@ async function probe(gpu) {
     ssr.uniforms.tNormal.value = texturePack.normal;
     ssr.uniforms.maxDistance.value = row.settings.maxDistance;
     ssr.uniforms.thickness.value = row.settings.thickness;
-    ssr.uniforms.cameraProjectionMatrix.value.copy(
-      projCamera.projectionMatrix,
-    );
+    ssr.uniforms.cameraProjectionMatrix.value.copy(projCamera.projectionMatrix);
     ssr.uniforms.cameraInverseProjectionMatrix.value.copy(
       projCamera.projectionMatrixInverse,
     );
@@ -488,18 +479,6 @@ async function probe(gpu) {
         ssr.uniforms.tDiffuse.value = harnessTextures.colour;
         ssr.uniforms.tDepth.value = harnessTextures.depth;
         ssr.uniforms.tNormal.value = harnessTextures.normal;
-        projectionCamera.position.set(
-          REFLECTIVE_EYE[0],
-          REFLECTIVE_EYE[1],
-          REFLECTIVE_EYE[2],
-        );
-        projectionCamera.lookAt(
-          REFLECTIVE_TARGET[0],
-          REFLECTIVE_TARGET[1],
-          REFLECTIVE_TARGET[2],
-        );
-        projectionCamera.updateProjectionMatrix();
-        session.native.camera.updateProjectionMatrix();
       }
       rows.push(
         await runSsrRow(
