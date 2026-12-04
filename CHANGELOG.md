@@ -8,6 +8,42 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-04 — Halftone and velocity scene-input add-ons compared per uniform
+
+- Six `HalftoneShader` rows (`radius` 2/3.25, `rotateR` 15°/0°, and the plan's
+  `scatter` 0/0.5 pair) and four `VelocityShader` rows (a camera pan and a model
+  translation, each at two published matrix pairs) now draw on the shared
+  #1409e-0 32×32 scene-input harness, on WebGL2 and WebGPU, against a
+  renderer-free CPU port of both pinned sources in
+  `tests/browser/fixtures/addon-scene-motion-expected.mjs`
+  (#1409e-6, Part of #1409).
+- Every Halftone row samples texels where all twenty-seven of its gather taps
+  lie on one uniform colour, which is the condition that takes the module's
+  float32 `rand()` disc angle off the pixel: the zero-scatter rows then match
+  the CPU port to a measured worst 3.1e-3, and both engines agree with each
+  other bit for bit. The `scatter` row ports
+  `fract(sin(dot(seed, vec2(12.9898, 78.233))) * 43758.5453)` through
+  `Math.fround` and carries the measured 0.035 hash-portability term; a hash
+  replaced by zero, by the unhashed grid position or by a random stand-in moves
+  the sampled texels by 0.05 to 0.22, so the bound still catches it.
+- `VelocityShader` is a vertex-stage material, not a screen filter. Its
+  `modelMatrixPrev`, `currentProjectionViewMatrix` and
+  `previousProjectionViewMatrix` are published, fourJS `MotionVectorPass`
+  reproduces the same pair across two renders of the harness box, and the
+  oracle is the NDC delta of a box-interior vertex. r187's packed
+  `packDepthToRG` output matches to a measured 9.6e-3 and fourJS's signed-UV
+  output to 1.3e-4. The published matrix pairs keep the camera's view depth
+  unchanged, so `w` is equal on both sides of the subtraction and the two
+  encodings are comparable.
+- `createAddonSceneInputs` also returns the harness's `box` and `sphere`
+  meshes, so a later packet can draw one of them without rebuilding the scene.
+- Both Playwright projects run
+  (`tests/browser/addon-scene-motion.spec.ts` and
+  `tests/browser/webgpu/addon-scene-motion.spec.ts`), the packet's scope test is
+  `packages/fourjs/tests/r187-shader-addons-e6.test.mjs`, and the parity ledger
+  delta is 0 — crediting is #1409e-9's. `docs/R187-SHADER-ADDONS.md` and the
+  shared scope test are untouched.
+
 ### 2026-12-04 — USDZ tangent morph offsets recorded as a documented non-goal (#1386)
 
 - `docs/R187-EXPORTERS.md` marks the USDZ row's tangent blend-shape offsets as
