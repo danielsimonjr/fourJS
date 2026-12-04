@@ -217,7 +217,7 @@ function uploadDrawable(gl: WebglContext, texture: CacheableTexture): void {
     const previous = Number(gl.getParameter(flip)),
       premultiply = 0x9241,
       priorAlpha = Number(gl.getParameter(premultiply));
-    gl.pixelStorei!(premultiply, 0);
+    gl.pixelStorei!(premultiply, texture.premultiplyAlpha === true ? 1 : 0);
     gl.pixelStorei!(flip, 1);
     try {
       gl.texElementSubImage2D(GL.TEXTURE_2D, 0, 0, 0, drawable.image);
@@ -391,7 +391,7 @@ export class TextureCache {
     try {
       if (texture.drawable) {
         uploadDrawable(gl, texture);
-        if (texture.mipmaps) gl.generateMipmap?.(target);
+        if (shouldGenerateMipmaps(texture)) gl.generateMipmap?.(target);
         return true;
       }
       const ctx = gl as CompressedUpload;
@@ -427,47 +427,49 @@ export class TextureCache {
           type = uploadType(texture.format);
         const pixels = (bytes: Uint8Array) => uploadPixels(bytes, type);
         const data = texture.data;
-        withTightRows(gl, bytesPerTexel, () => {
-          if (layers) {
-            for (const [layer, bytes] of layers)
-              gl.texSubImage3D!(
+        withUnpackPremultiply(gl, texture.premultiplyAlpha, () =>
+          withTightRows(gl, bytesPerTexel, () => {
+            if (layers) {
+              for (const [layer, bytes] of layers)
+                gl.texSubImage3D!(
+                  target,
+                  0,
+                  0,
+                  0,
+                  layer,
+                  texture.width,
+                  texture.height,
+                  1,
+                  format,
+                  type,
+                  pixels(bytes),
+                );
+            } else {
+              const { x, y, width, height } = region!;
+              const rowBytes = width * bytesPerTexel;
+              const packed = new Uint8Array(rowBytes * height);
+              for (let row = 0; row < height; row++) {
+                const start = ((y + row) * texture.width + x) * bytesPerTexel;
+                packed.set(
+                  data.subarray(start, start + rowBytes),
+                  row * rowBytes,
+                );
+              }
+              gl.texSubImage2D!(
                 target,
                 0,
-                0,
-                0,
-                layer,
-                texture.width,
-                texture.height,
-                1,
+                x,
+                y,
+                width,
+                height,
                 format,
                 type,
-                pixels(bytes),
-              );
-          } else {
-            const { x, y, width, height } = region!;
-            const rowBytes = width * bytesPerTexel;
-            const packed = new Uint8Array(rowBytes * height);
-            for (let row = 0; row < height; row++) {
-              const start = ((y + row) * texture.width + x) * bytesPerTexel;
-              packed.set(
-                data.subarray(start, start + rowBytes),
-                row * rowBytes,
+                pixels(packed),
               );
             }
-            gl.texSubImage2D!(
-              target,
-              0,
-              x,
-              y,
-              width,
-              height,
-              format,
-              type,
-              pixels(packed),
-            );
-          }
-        });
-        if (texture.mipmaps) gl.generateMipmap?.(target);
+          }),
+        );
+        if (shouldGenerateMipmaps(texture)) gl.generateMipmap?.(target);
         return true;
       }
       return false;
@@ -718,113 +720,119 @@ export class TextureCache {
                     ? GL.SRGB8_ALPHA8
                     : GL.RGBA8;
     let blockFormat: number | undefined;
-    withTightRows(gl, stride, () => {
-      if (compressedLevels !== null) {
-        // An authored chain can stop before 1x1. Clamp mip selection to its final level.
-        gl.texParameteri(
-          target,
-          0x813d /* TEXTURE_MAX_LEVEL */,
-          compressedLevels.length - 1,
-        );
-        const code =
-          texture.colorSpace === "srgb"
-            ? compressedEntry![4]
-            : compressedEntry![3];
-        if (target === GL.TEXTURE_2D_ARRAY) blockFormat = code;
-        compressedLevels.forEach((bytes, level) => {
-          const ctx = gl as CompressedUpload;
-          const width = Math.max(1, texture.width >> level),
-            height = Math.max(1, texture.height >> level);
-          if (target === GL.TEXTURE_2D_ARRAY) {
-            ctx.compressedTexImage3D!(
-              target,
-              level,
-              code,
-              width,
-              height,
-              texture.depth!,
-              0,
-              bytes,
-            );
-            return;
+    withUnpackPremultiply(gl, texture.premultiplyAlpha, () =>
+      withTightRows(gl, stride, () => {
+        if (compressedLevels !== null) {
+          // An authored chain can stop before 1x1. Clamp mip selection to its final level.
+          gl.texParameteri(
+            target,
+            0x813d /* TEXTURE_MAX_LEVEL */,
+            compressedLevels.length - 1,
+          );
+          const code =
+            texture.colorSpace === "srgb"
+              ? compressedEntry![4]
+              : compressedEntry![3];
+          if (target === GL.TEXTURE_2D_ARRAY) blockFormat = code;
+          compressedLevels.forEach((bytes, level) => {
+            const ctx = gl as CompressedUpload;
+            const width = Math.max(1, texture.width >> level),
+              height = Math.max(1, texture.height >> level);
+            if (target === GL.TEXTURE_2D_ARRAY) {
+              ctx.compressedTexImage3D!(
+                target,
+                level,
+                code,
+                width,
+                height,
+                texture.depth!,
+                0,
+                bytes,
+              );
+              return;
+            }
+            const cube = target === GL.TEXTURE_CUBE_MAP;
+            const faces = cube ? 6 : 1,
+              faceBytes = bytes.length / faces;
+            for (let face = 0; face < faces; face++)
+              ctx.compressedTexImage2D!(
+                cube ? GL.TEXTURE_CUBE_MAP_POSITIVE_X + face : target,
+                level,
+                code,
+                width,
+                height,
+                0,
+                cube
+                  ? bytes.subarray(face * faceBytes, (face + 1) * faceBytes)
+                  : bytes,
+              );
+          });
+        } else if (target === GL.TEXTURE_2D) {
+          gl.texImage2D(
+            GL.TEXTURE_2D,
+            0,
+            internal,
+            texture.width,
+            texture.height,
+            0,
+            external,
+            type,
+            data,
+          );
+          if (texture.drawable) uploadDrawable(gl, texture);
+        } else if (target === GL.TEXTURE_CUBE_MAP) {
+          // Six faces, +X -X +Y -Y +Z -Z, each a `width * height * 4` slice.
+          const mips = cubeMips;
+          for (let level = 0; level <= (mips?.length ?? 0); level++) {
+            const edge = Math.max(1, texture.width >> level),
+              faceComponents = edge * edge * (half ? 4 : stride);
+            const values =
+              level === 0
+                ? data
+                : half
+                  ? float16Words(mips![level - 1])
+                  : mips![level - 1];
+            for (let face = 0; face < 6; face++) {
+              gl.texImage2D(
+                GL.TEXTURE_CUBE_MAP_POSITIVE_X + face,
+                level,
+                internal,
+                edge,
+                edge,
+                0,
+                external,
+                type,
+                values?.subarray(
+                  face * faceComponents,
+                  (face + 1) * faceComponents,
+                ) ?? null,
+              );
+            }
           }
-          const cube = target === GL.TEXTURE_CUBE_MAP;
-          const faces = cube ? 6 : 1,
-            faceBytes = bytes.length / faces;
-          for (let face = 0; face < faces; face++)
-            ctx.compressedTexImage2D!(
-              cube ? GL.TEXTURE_CUBE_MAP_POSITIVE_X + face : target,
-              level,
-              code,
-              width,
-              height,
-              0,
-              cube
-                ? bytes.subarray(face * faceBytes, (face + 1) * faceBytes)
-                : bytes,
-            );
-        });
-      } else if (target === GL.TEXTURE_2D) {
-        gl.texImage2D(
-          GL.TEXTURE_2D,
-          0,
-          internal,
-          texture.width,
-          texture.height,
-          0,
-          external,
-          type,
-          data,
-        );
-        if (texture.drawable) uploadDrawable(gl, texture);
-      } else if (target === GL.TEXTURE_CUBE_MAP) {
-        // Six faces, +X -X +Y -Y +Z -Z, each a `width * height * 4` slice.
-        const mips = cubeMips;
-        for (let level = 0; level <= (mips?.length ?? 0); level++) {
-          const edge = Math.max(1, texture.width >> level),
-            faceComponents = edge * edge * (half ? 4 : stride);
-          const values =
-            level === 0
-              ? data
-              : half
-                ? float16Words(mips![level - 1])
-                : mips![level - 1];
-          for (let face = 0; face < 6; face++) {
-            gl.texImage2D(
-              GL.TEXTURE_CUBE_MAP_POSITIVE_X + face,
-              level,
-              internal,
-              edge,
-              edge,
-              0,
-              external,
-              type,
-              values?.subarray(
-                face * faceComponents,
-                (face + 1) * faceComponents,
-              ) ?? null,
-            );
-          }
+        } else {
+          gl.texImage3D?.(
+            target,
+            0,
+            internal,
+            texture.width,
+            texture.height,
+            texture.depth ?? 1,
+            0,
+            external,
+            type,
+            data,
+          );
         }
-      } else {
-        gl.texImage3D?.(
-          target,
-          0,
-          internal,
-          texture.width,
-          texture.height,
-          texture.depth ?? 1,
-          0,
-          external,
-          type,
-          data,
-        );
-      }
-    });
+      }),
+    );
     // R-30: the arguments are the texture's own, defaulting to the pair this
     // module hard-coded before 2026-08-13 — the same four calls in the same
     // order with the same enums for every texture that names neither.
-    if (mipmaps && compressedLevels === null && cubeMips === undefined) {
+    if (
+      shouldGenerateMipmaps(texture) &&
+      compressedLevels === null &&
+      cubeMips === undefined
+    ) {
       // R-30b: before the sampler state, because the chain has to exist by the
       // time a mip-choosing min filter is written — and because `generateMipmap`
       // reads the level-0 image this call just uploaded.
@@ -954,6 +962,8 @@ function textureState(texture: CacheableTexture): string {
     texture.wrapR ?? texture.wrap,
     texture.mipmaps,
     texture.anisotropy,
+    texture.premultiplyAlpha === true,
+    texture.mipmapsAutoUpdate !== false,
   ].join("|");
 }
 
@@ -970,6 +980,30 @@ function textureUploadTick(): Promise<void> {
 
 function externalFormat(stride: number): number {
   return stride === 1 ? 0x1903 : stride === 2 ? 0x8227 : GL.RGBA;
+}
+
+const UNPACK_PREMULTIPLY_ALPHA = 0x9241;
+
+function shouldGenerateMipmaps(texture: CacheableTexture): boolean {
+  return texture.mipmaps === true && texture.mipmapsAutoUpdate !== false;
+}
+
+function withUnpackPremultiply(
+  gl: WebglContext,
+  premultiply: boolean | undefined,
+  upload: () => void,
+): void {
+  if (premultiply !== true) {
+    upload();
+    return;
+  }
+  const previous = Number(gl.getParameter(UNPACK_PREMULTIPLY_ALPHA));
+  gl.pixelStorei!(UNPACK_PREMULTIPLY_ALPHA, 1);
+  try {
+    upload();
+  } finally {
+    gl.pixelStorei!(UNPACK_PREMULTIPLY_ALPHA, previous);
+  }
 }
 
 /** Tightly packed narrow rows do not carry WebGL's default four-byte padding. */

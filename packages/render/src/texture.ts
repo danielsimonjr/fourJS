@@ -568,28 +568,32 @@ export interface TextureSource {
   readonly anisotropy?: number;
 
   /**
-   * r187 `Texture.premultiplyAlpha` — whether uploaded RGBA is premultiplied by
-   * alpha before sampling. Defaults to `false` for JSON round-trip and for
-   * upload when omitted.
+   * r187 `Texture.premultiplyAlpha`. Defaults to `false`. WebGL uploads set
+   * `UNPACK_PREMULTIPLY_ALPHA_WEBGL`; WebGPU sets copy-external
+   * `premultipliedAlpha` and premultiplies RGBA8 `writeTexture` bytes.
    */
   readonly premultiplyAlpha?: boolean;
 
   /**
-   * r187 `Texture.mipmapsAutoUpdate` — whether the engine may rebuild mip
-   * levels when the base image changes. Defaults to `true` when omitted.
+   * r187 `Texture.mipmapsAutoUpdate`. Defaults to `true`. When `false`,
+   * backends do not call `generateMipmap` / the WebGPU mip blit even if
+   * {@link TextureSource.mipmaps} is true.
    */
   readonly mipmapsAutoUpdate?: boolean;
 
   /**
-   * r187 `Texture.normalized` — whether integer texels are normalised to
-   * `[0, 1]` on upload. Defaults to `false` when omitted.
+   * r187 `Texture.normalized`. JSON round-trip only: fourJS encodes unorm
+   * versus integer sampling in {@link TextureSource.format} (`rgba8unorm`
+   * versus `rgba8uint` / `rgba8sint`), so this flag does not change GPU
+   * upload.
    */
   readonly normalized?: boolean;
 
   /**
    * Forces the r187 `colorSpace` string written by Three texture JSON export
    * (`""`, `"srgb"`, or `"srgb-linear"`) without changing {@link Texture.colorSpace}
-   * used for rendering. Set when reloading r187 `NoColorSpace` textures.
+   * used for rendering. Set only when reloading an explicit r187 `""`
+   * (`NoColorSpace`); an omitted JSON `colorSpace` key is not this.
    */
   readonly colorSpaceJson?: string;
 }
@@ -1186,17 +1190,17 @@ export class Texture implements Disposable, SpriteTexture {
     return this.#source.anisotropy ?? 1;
   }
 
-  /** r187 `premultiplyAlpha`; defaults to `false`. */
+  /** r187 `premultiplyAlpha`; defaults to `false`. Applied on GPU upload. */
   get premultiplyAlpha(): boolean {
     return this.#source.premultiplyAlpha ?? false;
   }
 
-  /** r187 `mipmapsAutoUpdate`; defaults to `true`. */
+  /** r187 `mipmapsAutoUpdate`; defaults to `true`. Applied when generating mips. */
   get mipmapsAutoUpdate(): boolean {
     return this.#source.mipmapsAutoUpdate ?? true;
   }
 
-  /** r187 `normalized`; defaults to `false`. */
+  /** r187 `normalized`; JSON metadata only. Defaults to `false`. */
   get normalized(): boolean {
     return this.#source.normalized ?? false;
   }

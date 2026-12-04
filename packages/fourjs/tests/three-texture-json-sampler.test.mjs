@@ -2,7 +2,11 @@ import { expect, it } from "vitest";
 import * as T from "three";
 import { Scene } from "@fourjs/scene";
 import { Texture, setSceneTextureBackground } from "@fourjs/render";
-import { writeThreeObject, writeThreeTexture } from "../src/index.ts";
+import {
+  parseThreeTextureResources,
+  writeThreeObject,
+  writeThreeTexture,
+} from "../src/index.ts";
 
 /**
  * Sampler and format half of the r187 `Texture.toJSON` record (#1402a).
@@ -399,6 +403,20 @@ it("writes a non-default mapping constant the caller supplies", () => {
   });
   expect(actual.mapping).toBe(303);
   expectSame(actual, reference);
+});
+
+it("re-exports parseThreeTextureResources sampler flags without changing omitted colour space", () => {
+  const reference = linearR187DataTexture(new Uint8Array(8), 2, 1);
+  reference.premultiplyAlpha = true;
+  reference.mipmapsAutoUpdate = false;
+  reference.normalized = true;
+  const resources = parseThreeTextureResources({
+    textures: [reference.toJSON()],
+    images: [reference.source.toJSON()],
+  });
+  const imported = resources.resolveTexture(reference.uuid);
+  expectSame(writeThreeTexture(imported, undefined), reference);
+  resources.dispose();
 });
 
 it("matches r187's non-default premultiplyAlpha, mipmapsAutoUpdate and normalized", () => {

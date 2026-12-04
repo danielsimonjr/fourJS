@@ -277,6 +277,22 @@ export interface MaterialTexture {
    * mistake, and the concrete class refuses it.
    */
   readonly anisotropy?: number;
+
+  /**
+   * r187 `Texture.premultiplyAlpha`. Optional; absent means `false`.
+   * Backends unpack RGBA with `UNPACK_PREMULTIPLY_ALPHA_WEBGL` / WebGPU
+   * `premultipliedAlpha` (and a CPU premultiply of RGBA8 `writeTexture`
+   * bytes) when this is `true`.
+   */
+  readonly premultiplyAlpha?: boolean;
+
+  /**
+   * r187 `Texture.mipmapsAutoUpdate`. Optional; absent means `true`.
+   * When `false`, backends still allocate a mip chain if
+   * {@link MaterialTexture.mipmaps} is set, but they do not rebuild levels
+   * 1…n from the base image.
+   */
+  readonly mipmapsAutoUpdate?: boolean;
 }
 
 /** Shader binding type for a supported integer texture. */
