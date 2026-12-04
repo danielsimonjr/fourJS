@@ -10,6 +10,22 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-04 — **#1408a MTL comparison (Part of #1408, ledger delta 0).** r187
+  `MTLLoader` keeps every non-colour directive as the raw line remainder, so
+  `materialsInfo.<name>.ns` is the string `"32"`; the number appears only when
+  `create()` builds the `MeshPhongMaterial`. `Kd`/`Ks`/`Ke` are decoded to the
+  working colour space by `ColorManagement.colorSpaceToWorking(…, SRGB)`, whose
+  rounded constants differ from the exact IEC curve by a few parts in 10^11 —
+  not by anything a half-float or a pixel could see, but enough that the test
+  compares within `1e-10` instead of `toEqual`. `setMapForType` tags only `map`
+  and `emissiveMap` with `SRGBColorSpace`; every other slot keeps `""`. Two
+  r187 defects are **not** copied: `getTextureParams` splices four tokens for
+  `-s` and `-o` while Wavefront writes w only when non-zero, so a two-value
+  `-o -0.5 1 red.png` leaves `texture.offset` at `(0, 0)` and loads
+  `-0.5 1 red.png`; and `-clamp` is not a recognised option, so it stays in the
+  filename and the sampler keeps `RepeatWrapping`. fourJS now records a
+  `colorSpace` on every `MtlTexture`.
+
 - 2026-12-04 — #1403a point/sprite node-override comparison (Part of #1403,
   ledger delta 0). Facts worth keeping: (1) r187's `PointsNodeMaterial`
   point path (`setupVertexSprite`) builds its quad from the raw
