@@ -2,7 +2,8 @@ import { ShaderGraphBuilder, type ShaderGraph } from "@fourjs/materials";
 import type { Camera } from "@fourjs/scene";
 import { projectionUniform } from "./depth-projection.js";
 import type { EffectRenderPass } from "./effect-pass.js";
-import type { RenderTarget } from "./render-target.js";
+import type { RenderTarget, RenderTargetTexture } from "./render-target.js";
+import type { Texture } from "./texture.js";
 /** A symmetric RGBA kernel with offsets in source pixels and a depth cutoff in scene units. */
 export interface DepthLimitedBlurOptions {
   readonly source: RenderTarget;
@@ -13,6 +14,16 @@ export interface DepthLimitedBlurOptions {
   readonly weights: readonly number[];
   /** One offset for each noncentral weight, ordered from the center outward. */
   readonly offsets: readonly (readonly [number, number])[];
+  /**
+   * Optional red-channel window-depth texture sampled in place of the
+   * source's own depth attachment. The #1409e scene-input harness stores
+   * window depth in the red channel of a half-float copy, and the r187
+   * `DepthLimitedBlurShader` comparison reads that copy — deciding the
+   * per-tap depth breaks from the unrounded attachment could break on the
+   * other side of a cutoff the reference does not. The texture must hold
+   * window depth in the source's own depth convention.
+   */
+  readonly depthTexture?: RenderTargetTexture | Texture;
 }
 const kernels = new Map<number, ShaderGraph>();
 function kernel(radius: number): ShaderGraph {
@@ -62,11 +73,16 @@ function kernel(radius: number): ShaderGraph {
   return graph;
 }
 /** Blurs source RGBA until each side independently encounters a depth discontinuity. Far-plane pixels preserve the destination. */
-export function createDepthLimitedBlurPass(
-  o: DepthLimitedBlurOptions,
-): EffectRenderPass {
-  const { source, camera, target = null, depthCutoff, weights, offsets } = o;
-  if (!source.depthTexture || target === source)
+export function createDepthLimitedBlurPass({
+  source,
+  camera,
+  target = null,
+  depthCutoff,
+  weights,
+  offsets,
+  depthTexture,
+}: DepthLimitedBlurOptions): EffectRenderPass {
+  if ((!source.depthTexture && !depthTexture) || target === source)
     throw new RangeError(
       "Depth-limited blur requires sampleable depth and a distinct destination.",
     );
@@ -112,7 +128,9 @@ export function createDepthLimitedBlurPass(
     target,
     effect: {
       kind: "graph",
-      sourceDepth: true,
+      ...(depthTexture
+        ? { textures: { sourceDepth: depthTexture } }
+        : { sourceDepth: true }),
       graph: kernel(offsets.length),
       uniforms,
     },
