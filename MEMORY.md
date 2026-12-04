@@ -10,6 +10,50 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-04 — #1409e-0 closer: the colour and normal-pass `RenderTarget`s
+  keep the default `depth: true` (same as r187 `depthBuffer: true`). The
+  depth-copy target is a full-screen graph pass and **must** stay
+  `depth: false` — it samples `colorTarget.depthTexture` into red, the same
+  pattern as `readPackedDepth`. A depth attachment on that copy target is not
+  the scene depth and must not be sampled. Later #1409e packets import
+  `createAddonSceneInputs` from the page rather than forking the scene.
+
+- 2026-12-04 — #1409e-0 review: the normal-pass `RenderTarget` must keep the
+  default `depth: true` (same as r187 `RenderTarget`'s `depthBuffer: true`).
+  Omitting depth on that target disabled the depth test, so fourJS wrote the
+  sphere's normal through the box at texel `(19, 14)` while r187 occluded
+  correctly. fourJS and r187 both default to an allocated depth buffer; the
+  first harness revision misconfigured `depth: false` on the **normal**
+  target. The depth-copy target's `depth: false` is the correct flat-pass
+  setting (superseded in part by the closer entry above).
+
+- 2026-12-04 — #1409e-0 shared scene-input harness (Part of #1409, ledger
+  delta 0). Facts worth keeping: (1) the harness's `tDepth` is **window depth
+  in the red channel** of an `rgba16float` target — r187 `BokehShader`'s
+  module default `'DEPTH_PACKING': 1` expects RGBA-packed depth instead, so
+  every Bokeh row in #1409e-1 must set `defines.DEPTH_PACKING = 0`; the note
+  lives in `addon-scene-inputs-expected.mjs`. (2) fourJS's WebGL backend
+  **refuses `rgba32float` render targets** (`gl-render-target.ts` returns
+  null without `EXT_color_buffer_float` promotion) — half-float targets are
+  the portable choice for comparison readbacks. (3) The camera pose is
+  decomposed once in the oracle file and uploaded to both engines; neither
+  engine's `lookAt` is called. (4) Window
+  depth is a function of the **axial** camera-space distance (the view ray's
+  z component is −1, so the ray parameter t _is_ the axial distance) — an
+  oracle that multiplies by the ray's euclidean length is wrong by up to
+  ~0.3 half-float units at these gates. (5) The engines' per-fragment sphere
+  normals trail the analytic ray normal by ~1e-3–2.4e-3 packed at the
+  sphere's ~7-texel screen size — invariant across tessellation (64→512) and
+  across the interpolated-vs-analytic normal paths, bit-identical between
+  fourJS and r187 at the gate — carried as the measured
+  `SPHERE_NORMAL_DEVIATION` (2^-8); flat box faces and the fixed-function
+  depth stay exact. (6) r187's WebGPU-class renderer `readRenderTargetPixelsAsync`
+  **returns** a typed array (no destination buffer parameter, unlike
+  `WebGLRenderer`), half-float targets come back as raw half bits, and its
+  rows are top-down under WebGPU (flip when `gpu`). (7) fourJS's `packNormalToRGB`
+  graph method does **not** normalize (r187's chunk does) — normalize before
+  packing when the input is an interpolated normal.
+
 - 2026-12-04 — **#1407c reader semantics (guide contract, Tom/owner).** Missing
   `SCEN`, a second `SCEN`/`MANI`, or known written sections (`SCEN`/`MANI`/`BLOB`)
   out of `FOUR_BINARY_SECTION_ORDER` → `INVALID_SCENE_GRAPH` (strict; unknown
