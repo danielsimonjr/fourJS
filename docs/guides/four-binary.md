@@ -75,14 +75,14 @@ There is **no alignment padding**: a chunk starts at the byte where the previous
 one ended. Padding would make the byte sequence depend on a choice nobody reads,
 and canonical form (below) forbids exactly that.
 
-| Id     | Payload                                                                    | Written in version 1 |
-| ------ | -------------------------------------------------------------------------- | -------------------- |
-| `SCEN` | UTF-8 canonical JSON text, exactly `encodeSceneDocument(document)`         | by #1407b            |
-| `MANI` | UTF-8 canonical JSON asset manifest, keys in ascending UTF-8 byte order    | by #1407b            |
+| Id     | Payload                                                                                                                                                | Written in version 1 |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------- |
+| `SCEN` | UTF-8 canonical JSON text, exactly `encodeSceneDocument(document)`                                                                                     | by #1407b            |
+| `MANI` | UTF-8 canonical JSON asset manifest, keys in ascending UTF-8 byte order                                                                                | by #1407b            |
 | `BLOB` | unsigned little-endian `u16` key byte length, UTF-8 key bytes (no NUL), then resource bytes for the rest of the payload — one chunk per embedded asset | by #1407b            |
-| `PHYS` | reserved: `u16` adapter-name length, adapter name, solver bytes (§34)      | no — reserved        |
-| `ANIM` | reserved: opaque animation-state bytes                                     | no — reserved        |
-| `REPL` | reserved: opaque §34 replay bytes                                          | no — reserved        |
+| `PHYS` | reserved: `u16` adapter-name length, adapter name, solver bytes (§34)                                                                                  | no — reserved        |
+| `ANIM` | reserved: opaque animation-state bytes                                                                                                                 | no — reserved        |
+| `REPL` | reserved: opaque §34 replay bytes                                                                                                                      | no — reserved        |
 
 `SCEN` is present in every package and at most once. `MANI` is optional and at
 most once. `BLOB` repeats, once per key, and a `BLOB` key that `MANI` does not
@@ -123,7 +123,7 @@ their keys. If a known written section is out of canonical order (for example
 `INVALID_SCENE_GRAPH`. That is stricter than preserving arrival order, but it
 does not conflict with §79 extension preservation: ids outside
 `FOUR_BINARY_SECTION_IDS` are not reordered by the reader; they stay
-where they were read, and a writer that re-serializes a *valid* package still
+where they were read, and a writer that re-serializes a _valid_ package still
 emits the canonical order for `SCEN`, `MANI`, and `BLOB` so a load/save cycle
 on an already-valid file is byte-identical.
 
