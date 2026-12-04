@@ -413,6 +413,12 @@ Check all of these before you push.
   sentence that says the PR does not close the issue. The plan's last
   sub-packet is the only one that writes `Closes #N`, and only after the other
   parts are already on `main`.
+  This applies to every PR body, not only packet PRs. A plan or docs PR
+  that quotes a future packet's line ("#1403b (Closes #1403) waits for it")
+  closes that issue on merge. #1489 did exactly that and auto-closed #1386,
+  #1388, #1403, #1404, #1408 and #1409, which had to be reopened. In a plan
+  PR body, name a future closer as "the last packet of #N" and never put a
+  closing word in front of the number.
 - **One three module graph.** A browser fixture imports r187 from `three/tsl`
   or `three/webgpu` only. `three/src/...` is a second copy of the node core
   (`tsl.RenderOutputNode === src.default` is false). #1485's

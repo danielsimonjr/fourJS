@@ -10,6 +10,30 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-04 — #1403a point/sprite node-override comparison (Part of #1403,
+  ledger delta 0). Facts worth keeping: (1) r187's `PointsNodeMaterial`
+  point path (`setupVertexSprite`) builds its quad from the raw
+  `positionGeometry` corner, not from the sprite's `alignedPosition`, and
+  `scaleNode` multiplies the computed point size — while the same field on
+  `SpriteNodeMaterial` multiplies the sprite scale; both were pinned against
+  fourJS's packaged helpers (`shaderPointSpriteNodeClipPosition`,
+  `shaderSpriteNodeClipPosition`) texel by texel on a half-float target.
+  (2) r187's non-premultiplied normal blending weights the ALPHA channel by
+  `ONE`, not `SRC_ALPHA`; fourJS's `"normal"` preset applies `SRC_ALPHA` to
+  all four channels, so the fixture materials declare
+  `blendMode: "source-over"`, whose separate alpha factors are exactly
+  r187's — without it the opacity row's alpha reads 0.75 against r187's 1.
+  (3) r187's WebGPU readback rows run top-first while fourJS's `readPixels`
+  and r187's WebGL readback both run bottom-first; the page flips r187's rows
+  on the WebGPU project only, and the CPU oracle speaks bottom-first.
+  (4) r187's `SpriteNodeMaterial.setupPositionView` places the center with
+  `modelViewMatrix`, scales the corner by `modelWorldMatrix` column lengths
+  and `scaleNode`, then rotates with `rotationNode || materialRotation` in
+  view space before projection; fourJS's `shaderSpriteNodeClipPosition`
+  mirrors that path for axis-aligned orthographic views (no perspective
+  size-attenuation branch). Do not write `Closes #1403` in #1403a; #1403b
+  owns the wide-line packet and the close.
+
 - 2026-12-04 — **#1407a closer pins (follow-up to merged #1492).** Unknown
   four-character ids and reserved `PHYS`/`ANIM`/`REPL` may appear before,
   between, or after `SCEN`/`MANI`/`BLOB`; they do not enter the canonical-order
