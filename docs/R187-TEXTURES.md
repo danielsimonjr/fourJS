@@ -54,9 +54,12 @@ reordered key fails:
   written as an explicit `null` because fourJS names no GL internal format, and
   the key stays present: `ObjectLoader` reads a missing key and `null` the same,
   but a field comparison does not;
-- `colorSpace` as r187's string — `"srgb"`, `"srgb-linear"` for fourJS's
-  `"linear"`, or `""` for an untagged texture, with a `"color"` role resolving
-  to sRGB;
+- `colorSpace` as r187's string — `"srgb"` for fourJS's `"srgb"` or a
+  `"color"` role with no authored tag, `"srgb-linear"` for an untagged
+  working-space texture (fourJS's resolved `"linear"`; r187's default
+  `NoColorSpace` is `""`, which fourJS does not use for native textures unless
+  `TextureSource.colorSpaceJson` is `""`, including after reloading r187
+  `NoColorSpace`), or `""` for a `"data"` map with no authored tag;
 - `minFilter` and `magFilter` across all six and both values respectively;
 - `anisotropy`, `flipY`, `generateMipmaps`, `mipmapsAutoUpdate`,
   `premultiplyAlpha` and `unpackAlignment`.
@@ -80,6 +83,10 @@ texture actually resolves. A cube keeps `unpackAlignment: 4`, because r187's
 `CubeTexture` subclasses the base `Texture` and only overrides `flipY`; a fourJS
 cube is always RGBA8 or RGBA16F, whose row bytes are a multiple of four, so the
 aligned value describes it exactly.
+
+`premultiplyAlpha`, `mipmapsAutoUpdate` and `normalized` round-trip through
+`TextureSource` and the Three reader; the writer serialises the instance values
+rather than r187 constructor defaults alone.
 
 Compressed storage is refused rather than approximated: r187 has no
 `format`/`type` constant pair for a BC7, ETC2 or ASTC container, so

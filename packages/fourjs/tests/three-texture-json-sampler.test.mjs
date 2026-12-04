@@ -36,6 +36,13 @@ function expectSame(actual, reference) {
   expect(JSON.stringify(comparable(actual))).toBe(JSON.stringify(expected));
 }
 
+/** Aligns an r187 reference with an untagged fourJS texture (`srgb-linear` export). */
+function linearR187DataTexture(...args) {
+  const texture = new T.DataTexture(...args);
+  texture.colorSpace = T.LinearSRGBColorSpace;
+  return texture;
+}
+
 /** Bytes per texel for the uncompressed formats these rows author. */
 const BYTES_PER_TEXEL = {
   r8unorm: 1,
@@ -69,6 +76,10 @@ function nativeTexture({
   anisotropy = 1,
   colorSpace,
   role,
+  colorSpaceJson,
+  premultiplyAlpha,
+  mipmapsAutoUpdate,
+  normalized,
 } = {}) {
   const texels = width * height * (dimension === "cube" ? 6 : 1);
   return new Texture({
@@ -86,6 +97,10 @@ function nativeTexture({
     anisotropy,
     colorSpace,
     role,
+    colorSpaceJson,
+    premultiplyAlpha,
+    mipmapsAutoUpdate,
+    normalized,
   });
 }
 
@@ -146,7 +161,7 @@ it.each([
 ])(
   "writes the %s minification filter and its r187 magnification partner",
   (minFilter, constant, magFilter) => {
-    const reference = new T.DataTexture(new Uint8Array(8), 2, 1);
+    const reference = linearR187DataTexture(new Uint8Array(8), 2, 1);
     reference.minFilter = constant;
     reference.magFilter = magFilter;
     reference.generateMipmaps = minFilter.includes("-mipmap-");
@@ -173,7 +188,7 @@ it.each([
 ])(
   "maps %s storage to r187's format and type constants",
   (format, r187Format, r187Type, expectedFormat, expectedType) => {
-    const reference = new T.DataTexture(
+    const reference = linearR187DataTexture(
       new Uint8Array(8),
       2,
       1,
@@ -190,7 +205,7 @@ it.each([
 );
 
 it("writes wrap as the two-element r187 array rather than two keys", () => {
-  const reference = new T.DataTexture(new Uint8Array(8), 2, 1);
+  const reference = linearR187DataTexture(new Uint8Array(8), 2, 1);
   reference.wrapS = T.MirroredRepeatWrapping;
   reference.wrapT = T.ClampToEdgeWrapping;
   const actual = writeThreeTexture(
@@ -205,7 +220,7 @@ it("writes wrap as the two-element r187 array rather than two keys", () => {
 });
 
 it("keeps internalFormat as an explicit null and rotation in radians", () => {
-  const reference = new T.DataTexture(new Uint8Array(8), 2, 1);
+  const reference = linearR187DataTexture(new Uint8Array(8), 2, 1);
   reference.rotation = 1.25;
   reference.offset.set(0.3, -0.4);
   reference.repeat.set(-2, 0);
@@ -260,7 +275,7 @@ it.each([
     { colorSpace: "linear" },
     "srgb-linear",
   ],
-  ["no colour space", T.NoColorSpace, {}, ""],
+  ["no colour space", T.NoColorSpace, { colorSpaceJson: "" }, ""],
   ["colour role", T.SRGBColorSpace, { role: "color" }, "srgb"],
   ["data role", T.NoColorSpace, { role: "data" }, ""],
 ])(
@@ -280,6 +295,7 @@ it("writes a cube texture with r187's cube mapping and sampler defaults", () => 
     () => new T.DataTexture(new Uint8Array(4), 1, 1),
   );
   const reference = new T.CubeTexture(faces);
+  reference.colorSpace = T.LinearSRGBColorSpace;
   const native = nativeTexture({
     width: 1,
     height: 1,
@@ -376,7 +392,7 @@ it("documents the host-image Texture defaults fourJS does not hold", () => {
 it("writes a non-default mapping constant the caller supplies", () => {
   // The reader accepts 300, 303 and 304 for a 2D texture, so a caller can
   // hand the writer an equirect mapping for an environment-style 2D source.
-  const reference = new T.DataTexture(new Uint8Array(8), 2, 1);
+  const reference = linearR187DataTexture(new Uint8Array(8), 2, 1);
   reference.mapping = T.EquirectangularReflectionMapping;
   const actual = writeThreeTexture(nativeTexture(), undefined, {
     mapping: T.EquirectangularReflectionMapping,
@@ -386,15 +402,21 @@ it("writes a non-default mapping constant the caller supplies", () => {
 });
 
 it("matches r187's non-default premultiplyAlpha, mipmapsAutoUpdate and normalized", () => {
-  // r187 serialises each flag's own value; fourJS's `Texture` holds none of
-  // the three, so `writeThreeTexture` substitutes r187's defaults. No row
-  // above authors a non-default value, so the substitution never failed a
-  // comparison. The divergence is not recorded in docs/R187-TEXTURES.md — a
-  // Three document with premultiplied or hand-managed mipmaps would reload
-  // differently with no note saying why.
-  const reference = new T.DataTexture(new Uint8Array(8), 2, 1);
+  // r187 serialises each flag from the instance; fourJS carries the same three
+  // fields on `TextureSource` so a non-default value survives import and export.
+  const reference = linearR187DataTexture(new Uint8Array(8), 2, 1);
   reference.premultiplyAlpha = true;
   reference.mipmapsAutoUpdate = false;
   reference.normalized = true;
-  expectSame(writeThreeTexture(nativeTexture(), undefined), reference);
+  expectSame(
+    writeThreeTexture(
+      nativeTexture({
+        premultiplyAlpha: true,
+        mipmapsAutoUpdate: false,
+        normalized: true,
+      }),
+      undefined,
+    ),
+    reference,
+  );
 });

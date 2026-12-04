@@ -17,7 +17,9 @@ specification; until then, entries are grouped by date under **Unreleased**.
   `[wrapS, wrapT]` array, `format`, the explicit `internalFormat: null`, `type`,
   `normalized`, `colorSpace`, `minFilter`, `magFilter`, `anisotropy`, `flipY`,
   `generateMipmaps`, `mipmapsAutoUpdate`, `premultiplyAlpha` and
-  `unpackAlignment`. The writer takes the binding's authored UV parameters, so a
+  `unpackAlignment`. Untagged native textures export `colorSpace: "srgb-linear"`
+  (not r187's default `""`); r187 `NoColorSpace` reloads set
+  `TextureSource.colorSpaceJson`. The writer takes the binding's authored UV parameters, so a
   signed or zero repeat survives the round trip. A document call (`meta` an
   object) caches the record by texture UUID and returns that same object on a
   second call; a root call (`meta` omitted or a string) writes the header.

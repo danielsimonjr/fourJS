@@ -176,11 +176,9 @@ function storage(image: ImagePixels, doc: RecordData) {
     image.data.length !== image.width * image.height * channels ||
     (half && channels !== 4) ||
     doc.internalFormat != null ||
-    doc.normalized === true ||
     doc.compareFunction != null
   )
     bad("storage");
-  if (flag(doc.premultiplyAlpha, false)) bad("premultiplied alpha");
   const flip = flag(doc.flipY, image.host);
   const stride = image.width * channels,
     outChannels = channels === 3 ? 4 : channels;
@@ -238,12 +236,18 @@ function textureSource(image: ImagePixels, doc: RecordData): TextureSource {
       mag === 1006 ? "linear" : mag === 1003 ? "nearest" : bad("magFilter"),
     mipmaps: flag(doc.generateMipmaps, image.host),
     anisotropy: finite(doc.anisotropy ?? 1),
+    premultiplyAlpha: flag(doc.premultiplyAlpha, false),
+    mipmapsAutoUpdate: flag(doc.mipmapsAutoUpdate, true),
+    normalized: flag(doc.normalized, false),
     colorSpace:
       color === "srgb"
         ? "srgb"
-        : color === "" || color === "srgb-linear"
+        : color === "srgb-linear"
           ? "linear"
-          : bad("color space"),
+          : color === ""
+            ? undefined
+            : bad("color space"),
+    colorSpaceJson: color === "" ? "" : undefined,
   };
   return options;
 }
@@ -370,15 +374,21 @@ export function writeThreeTexture(
 /**
  * r187's `colorSpace` string for a native texture.
  *
- * fourJS spells the working space `"linear"`; r187 spells it `"srgb-linear"`,
- * and a texture with no authored tag is r187's empty `NoColorSpace` string. A
- * `"color"` role with no authored tag resolves to sRGB, exactly as
- * {@link Texture.colorSpace} does.
+ * fourJS spells the working space `"linear"`; r187 spells it `"srgb-linear"`.
+ * Use {@link Texture.colorSpace}'s resolution (and `role`) so an untagged
+ * working-space texture serialises the same way `three-environment-writer.ts`
+ * did on `main`, not r187's empty `NoColorSpace` default. A `"data"` map with
+ * no authored tag still serialises as `""`, matching r187 data textures.
  */
 function colorSpaceTag(texture: Texture): string {
-  if (texture.source.colorSpace === undefined)
-    return texture.role === "color" ? "srgb" : "";
-  return texture.colorSpace === "srgb" ? "srgb" : "srgb-linear";
+  const json = texture.source.colorSpaceJson;
+  if (json !== undefined) return json;
+  if (texture.source.colorSpace !== undefined) {
+    return texture.source.colorSpace === "srgb" ? "srgb" : "srgb-linear";
+  }
+  if (texture.role === "color") return "srgb";
+  if (texture.role === "data") return "";
+  return "srgb-linear";
 }
 
 /**
@@ -426,15 +436,15 @@ export function writeThreeTextureRecord(
     format: storage.format,
     internalFormat: null,
     type: storage.type,
-    normalized: false,
+    normalized: texture.normalized,
     colorSpace: colorSpaceTag(texture),
     minFilter: 1003 + filters.indexOf(texture.minFilter),
     magFilter: texture.filter === "linear" ? 1006 : 1003,
     anisotropy: texture.anisotropy,
     flipY: false,
     generateMipmaps: texture.mipmaps,
-    mipmapsAutoUpdate: true,
-    premultiplyAlpha: false,
+    mipmapsAutoUpdate: texture.mipmapsAutoUpdate,
+    premultiplyAlpha: texture.premultiplyAlpha,
     // r187's `CubeTexture` overrides only `flipY`; `unpackAlignment` keeps the
     // base `Texture` default of 4, where a `DataTexture` sets 1. A fourJS cube
     // is always RGBA8 or RGBA16F, so its row bytes are a multiple of 4 and the
