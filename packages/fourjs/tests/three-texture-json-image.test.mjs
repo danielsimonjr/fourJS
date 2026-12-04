@@ -816,12 +816,15 @@ it("reloads its own array and 3D image records instead of rejecting them", () =>
   // `threeImageURL` accepts every format in `jsonImageFormats` on any
   // dimension, so an array or 3D source is embedded. r187's `serializeImage`
   // drops `depth` and writes width/height only, which is fine for r187 because
-  // its reader does not validate the length. fourJS's `readImage` does:
-  // it rejects `values.length > width * height * 4`. So a written array/3D
-  // record has to reload through the fourJS reader the writer's own
-  // doc-comment points at ("the same records `parseThreeTextureResources`
-  // and r187's `ObjectLoader` read back"), or the writer has to refuse the
-  // dimension the way it refuses a cube mip chain.
+  // its reader does not validate the length. fourJS's `readImage` does: it
+  // rejects `values.length > width * height * 4`. The helper's own doc-comment
+  // promises "the same records `parseThreeTextureResources` and r187's
+  // `ObjectLoader` read back", so a written array/3D record has to reload
+  // through the fourJS reader, or the writer has to refuse the dimension the
+  // way it refuses a cube mip chain. (`origin/main` has the same gap — the
+  // writer there also embeds these and the reader rejects them — but the
+  // packet's own helper now owns the refusal decision, so this is the row that
+  // pins it.)
   for (const [dimension, depth] of [
     ["array", 2],
     ["3d", 2],
