@@ -26,6 +26,9 @@ export interface NativeSsrSettings {
   readonly maxDistance: number;
   readonly thickness: number;
   readonly opacity: number;
+  readonly maxStep?: number;
+  readonly unrolled?: number;
+  readonly distanceFalloff?: boolean;
   readonly near: number;
   readonly far: number;
 }
@@ -117,8 +120,11 @@ export declare const NATIVE_FXAA_DIRECTION_CLAMP: number;
 /** The texels every SSR row samples. */
 export declare const SSR_TEXELS: readonly SampledTexel[];
 
-/** The `MAX_STEP` define the page sets (the resolution's larger side). */
+/** The `MAX_STEP` define the page sets (the resolution diagonal, as r187's `SSRPass`). */
 export declare const SSR_MAX_STEP: number;
+
+/** One-pixel samples fourJS's unrolled reflection march covers on the harness. */
+export declare const NATIVE_SSR_UNROLLED_STEPS: number;
 
 /** The pinned SSR opacity (1: the two composite conventions coincide). */
 export declare const SSR_OPACITY: number;

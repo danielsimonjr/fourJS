@@ -14,7 +14,7 @@ import * as I from "../../tests/browser/fixtures/addon-scene-inputs-expected.mjs
  *    add-on shader module, and does not touch `SCENE_FAMILY` (the shared
  *    scope test and the add-on table stay #1409e-9's to edit);
  * 2. the page's wiring matches what the r187 sources demand: `MAX_STEP` set
- *    to the resolution's larger side (the module default 0 never marches),
+ *    to the resolution diagonal (the module default 0 never marches),
  *    `SELECTIVE` on over the 1×1 white `tMetalness`, attenuation and Fresnel
  *    off so `op` is the raw uniform, the prefilled-destination convention
  *    for the write-only-on-hit module, and FXAA's resolution at the harness
@@ -79,7 +79,7 @@ describe("the #1409e-5 packet scope", () => {
 });
 
 describe("the page wiring matches the r187 sources' demands", () => {
-  it("sets MAX_STEP to the resolution's larger side and the comparison defines", () => {
+  it("sets MAX_STEP to the resolution diagonal and the comparison defines", () => {
     expect(page.includes("MAX_STEP: SSR_MAX_STEP")).toBe(true);
     expect(page.includes("DISTANCE_ATTENUATION: false")).toBe(true);
     expect(page.includes("FRESNEL: false")).toBe(true);
@@ -228,9 +228,8 @@ describe("the oracle transcribes the r187 sources it replays", () => {
 
   it("the fourJS fxaa effect is the algorithm the native port transcribes", () => {
     // `FxaaEffect` is the declared descriptor the packet compares against.
-    expect(effectPass).toMatch(
-      /export interface FxaaEffect \{\s*readonly kind: "fxaa";\s*\}/,
-    );
+    expect(effectPass).toMatch(/export interface FxaaEffect/);
+    expect(effectPass).toMatch(/variant\?: "standard" \| "r187"/);
     // The backends' fxaa bodies agree statement for statement; the native
     // port transcribes that shared algorithm, and the effect-pass citation
     // the packet asks for is the descriptor surface.
@@ -348,7 +347,7 @@ describe("the schedule's declared bounds hold over the analytic field", () => {
 
   it("each row pair differs in exactly the setting it names", () => {
     const byUniform = new Map();
-    for (const row of E.SSR_ROWS) {
+    for (const row of E.SSR_ROWS.filter((entry) => entry.scene !== "reflective")) {
       const key = `SSRShader.${row.uniform}`;
       byUniform.set(key, [...(byUniform.get(key) ?? []), row]);
     }
@@ -365,7 +364,7 @@ describe("the schedule's declared bounds hold over the analytic field", () => {
     }
   });
 
-  it("the FXAA ports classify and diverge exactly as the check asserts", () => {
+  it("the FXAA r187 variant matches the shader port on the harness", () => {
     const skipStates = E.FXAA_TEXELS.map((texel) => ({
       name: texel.name,
       r187: E.fxaaShaderExpected(images, texel.bx, texel.by),
@@ -391,8 +390,8 @@ describe("the schedule's declared bounds hold over the analytic field", () => {
           Math.abs(r187.pixel[1] - native.pixel[1]),
           Math.abs(r187.pixel[2] - native.pixel[2]),
         );
-        expect(delta, `${name} the two algorithms diverge`).toBeGreaterThan(
-          0.05,
+        expect(delta, `${name} the r187 variant matches the shader port`).toBeLessThan(
+          1e-6,
         );
       }
     }
@@ -405,10 +404,7 @@ describe("the schedule's declared bounds hold over the analytic field", () => {
         ),
       ),
     );
-    // The measured per-channel worst over the analytic colour field, at the
-    // sphere's lower-left silhouette texel (22, 11).
-    expect(worst).toBeGreaterThan(0.5);
-    expect(worst).toBeLessThan(0.65);
+    expect(worst).toBeLessThan(1e-6);
     const sphereEdge = skipStates.find(
       ({ name }) => name === "sphere-lower-left",
     );

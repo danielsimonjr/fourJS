@@ -113,6 +113,7 @@ import {
   sceneTexel,
   unpackRGBToNormal,
 } from "./addon-scene-inputs-expected.mjs";
+import { REFLECTIVE_TEXELS } from "./addon-scene-trace-reflective-expected.mjs";
 
 // ---------------------------------------------------------------------------
 // r187 arithmetic, transcribed
@@ -250,63 +251,70 @@ function sourcePixelOf(colour) {
 // ---------------------------------------------------------------------------
 
 /**
- * The CPU `SSRShader` pixel at one texel: a faithful replay of the pinned
- * r187 `SSRShader.js` `main()` over one image set.
+ * The screen-space march both SSR ports share: a statement-for-statement
+ * replay of the pinned r187 `SSRShader.js` `main()` over one image set.
  *
- * The replay follows the shader statement for statement: the origin's window
- * depth decodes through `perspectiveDepthToViewZ` (the background's depth 1
- * decodes to −19.99992 in float32 — **not** an early return, so background
- * origins march; their own packed normal is exactly `(0.5, 0.5, 0.5)`, the
- * unpacked zero, and `maxReflectRayLen` divides by zero — the port reports
- * that `infinite-ray` shape, whose every GLSL comparison is false, as the
- * same no-write the NaN-poisoned march produces); the reflected ray marches
- * its screen segment one pixel per step; each sample's depth decodes and
- * reconstructs through the same `clipW` arithmetic; the perspective-correct
- * reflected-ray z (`1/(1/z₀ + s·(1/z₁ − 1/z₀))`) must pass behind the
- * sample (`viewReflectRayZ <= vZ`) before the band test
- * `pointToLineDistance ≤ max(3 · minThickness, thickness)`; a sample whose
- * normal faces the ray breaks the whole march (`backface-break`); a plane
- * distance past `maxDistance` breaks too (`distance-break`); a surviving
- * sample writes `tDiffuse` at the sample with `op` — which, with
- * `DISTANCE_ATTENUATION` and `FRESNEL` off, is the raw `opacity`.
+ * The origin's window depth decodes through `perspectiveDepthToViewZ` (the
+ * background's depth 1 decodes to −19.99992 in float32 — **not** an early
+ * return, so background origins march; their own packed normal is exactly
+ * `(0.5, 0.5, 0.5)`, the unpacked zero, and `maxReflectRayLen` divides by
+ * zero — the port reports that `infinite-ray` shape, whose every GLSL
+ * comparison is false, as the same no-write the NaN-poisoned march produces).
+ * The reflected ray marches its screen segment one pixel per step from
+ * `d0 = fragCoord` to `d1 = viewPositionToXY(origin + reflectDir ·
+ * maxReflectRayLen)`; each sample's depth decodes and reconstructs through
+ * the same `clipW` arithmetic; the perspective-correct reflected-ray z
+ * (`1/(1/z₀ + s·(1/z₁ − 1/z₀))`) must pass behind the sample
+ * (`viewReflectRayZ <= vZ`) before the band test `pointToLineDistance ≤
+ * max(3 · minThickness, thickness)`, where `minThickness` is the view-space
+ * x step to the screen `+x` neighbour; a sample whose normal faces the ray
+ * breaks the whole march (`backface-break`); a plane distance past
+ * `maxDistance` breaks too (`distance-break`); the first surviving sample
+ * wins. Like the shader, a far-plane sample `continue`s **without** advancing
+ * the perspective parameter `s`.
  *
- * `pixel` is the predicted **destination readback** under the page's
- * prefilled-destination convention: the prefill holds the source texel, a
- * write replaces it with `(reflectColor, op)`, and a no-write leaves it —
- * the same pixel fourJS's inline mix predicts, so both engines compare
- * against one number.
+ * With `native` set the same march runs under the conventions of fourJS's
+ * `reflectionKernel`: a clear-depth origin or sample is unoccupied (the
+ * kernel gates on depth equality, not on the far-plane decode), the view
+ * normal is renormalised and a zero or grazing normal never marches, and the
+ * march is unrolled to `unrolled` samples (the kernel's graph-node budget).
  *
  * @param {TraceImages} images One engine's harness colour/depth/normal images.
- * @param {{ maxDistance: number, thickness: number, opacity: number,
- *     maxStep: number, near: number, far: number }} settings The row's
- *     settings plus the harness camera.
+ * @param {{ maxDistance: number, thickness: number, maxStep: number,
+ *     near: number, far: number, unrolled?: number }} settings
  * @param {number} bx Texel x, bottom-up.
  * @param {number} by Texel y, bottom-up.
- * @returns {{ written: boolean, reason: string, steps: number,
- *     pixel: number[], away?: number, distance?: number, facingHit?: number }}
+ * @param {boolean} native Whether to apply the fourJS kernel's conventions.
  */
-export function ssrShaderExpected(images, settings, bx, by) {
-  const { maxDistance, thickness, opacity, maxStep, near, far } = settings;
+function marchSsr(images, settings, bx, by, native) {
+  const { maxDistance, thickness, maxStep, near, far } = settings;
+  const unrolled = settings.unrolled ?? NATIVE_SSR_UNROLLED_STEPS;
   const uv0 = [(bx + 0.5) / SIZE, (by + 0.5) / SIZE];
   const depth0 = depthAt(images, uv0[0], uv0[1]);
   const viewZ = perspectiveDepthToViewZ(depth0, near, far);
-  const source = sourcePixelOf(texelAt(images, bx, by).colour);
+  const origin = texelAt(images, bx, by);
   const miss = (reason, extra = {}) => ({
     written: false,
     reason,
     steps: extra.steps ?? 0,
-    pixel: source,
     ...extra,
   });
-  if (-viewZ >= far) return miss("origin-far-return");
+  if (native ? Math.abs(depth0 - 1) < 1e-6 : -viewZ >= far)
+    return miss(native ? "background" : "origin-far-return");
   const clipW = PROJECTION_ZW[0] * viewZ + PROJECTION_ZW[1];
   const viewPosition0 = viewPosition(uv0[0], uv0[1], depth0, clipW);
-  const viewNormal = unpackRGBToNormal(
+  let viewNormal = unpackRGBToNormal(
     bilinear3(images, "normal", uv0[0], uv0[1]),
   );
+  if (native) {
+    const length = Math.hypot(...viewNormal);
+    if (length < 1e-6) return miss("zero-normal");
+    viewNormal = viewNormal.map((value) => value / length);
+  }
   const originLength = Math.hypot(...viewPosition0);
   const incident = viewPosition0.map((value) => value / originLength);
   const facing = dot3(incident, viewNormal);
+  if (native && !(-facing > 1e-6)) return miss("grazing");
   const reflectDir = incident.map(
     (value, i) => value - 2 * facing * viewNormal[i],
   );
@@ -330,7 +338,7 @@ export function ssrShaderExpected(images, settings, bx, by) {
   const sStep = 1 / totalStep;
   let s = sStep;
   let steps = 0;
-  for (let i = 1; i < maxStep; i++) {
+  for (let i = 1; i < maxStep && (!native || i <= unrolled); i++) {
     if (i >= totalStep) return miss("exhausted", { steps });
     const xy = [d0[0] + i * xSpan, d0[1] + i * ySpan];
     if (xy[0] < 0 || xy[0] > SIZE || xy[1] < 0 || xy[1] > SIZE)
@@ -339,10 +347,7 @@ export function ssrShaderExpected(images, settings, bx, by) {
     const depth = depthAt(images, uv[0], uv[1]);
     const sampleViewZ = perspectiveDepthToViewZ(depth, near, far);
     steps += 1;
-    if (-sampleViewZ >= far) {
-      s += sStep;
-      continue;
-    }
+    if (native ? Math.abs(depth - 1) < 1e-6 : -sampleViewZ >= far) continue;
     const sampleClipW = PROJECTION_ZW[0] * sampleViewZ + PROJECTION_ZW[1];
     const sample = viewPosition(uv[0], uv[1], depth, sampleClipW);
     const recipOriginZ = 1 / viewPosition0[2];
@@ -376,19 +381,14 @@ export function ssrShaderExpected(images, settings, bx, by) {
         const distance = dot3(viewNormal, sub3(sample, viewPosition0));
         if (distance > maxDistance)
           return miss("distance-break", { steps, distance });
-        const reflectColour = bilinear3(images, "colour", uv[0], uv[1]);
         return {
           written: true,
           reason: "hit",
           steps,
           away,
           distance,
-          pixel: [
-            reflectColour[0],
-            reflectColour[1],
-            reflectColour[2],
-            opacity,
-          ],
+          uv,
+          reflectColour: bilinear3(images, "colour", uv[0], uv[1]),
         };
       }
     }
@@ -397,103 +397,92 @@ export function ssrShaderExpected(images, settings, bx, by) {
   return miss("max-step", { steps });
 }
 
+/**
+ * The CPU `SSRShader` pixel at one texel: {@link marchSsr} under r187's own
+ * conventions. With `DISTANCE_ATTENUATION` and `FRESNEL` off, `op` is the raw
+ * `opacity` and a surviving sample writes `(tDiffuse(uv), op)`.
+ *
+ * `pixel` is the predicted **destination readback** under the page's
+ * prefilled-destination convention: the prefill holds the source texel, a
+ * write replaces it with `(reflectColor, op)`, and a no-write leaves it —
+ * the same pixel fourJS's inline mix predicts, so both engines compare
+ * against one number.
+ *
+ * @param {TraceImages} images One engine's harness colour/depth/normal images.
+ * @param {{ maxDistance: number, thickness: number, opacity: number,
+ *     maxStep: number, near: number, far: number }} settings The row's
+ *     settings plus the harness camera.
+ * @param {number} bx Texel x, bottom-up.
+ * @param {number} by Texel y, bottom-up.
+ * @returns {{ written: boolean, reason: string, steps: number,
+ *     pixel: number[], away?: number, distance?: number, facingHit?: number }}
+ */
+export function ssrShaderExpected(images, settings, bx, by) {
+  const march = marchSsr(images, settings, bx, by, false);
+  const source = sourcePixelOf(texelAt(images, bx, by).colour);
+  if (!march.written) return { ...march, pixel: source };
+  const { reflectColour, ...trace } = march;
+  delete trace.uv;
+  return {
+    ...trace,
+    pixel: [
+      reflectColour[0],
+      reflectColour[1],
+      reflectColour[2],
+      settings.opacity,
+    ],
+  };
+}
+
 // ---------------------------------------------------------------------------
 // The fourJS native SSR port
 // ---------------------------------------------------------------------------
 
 /**
- * The CPU `createScreenSpaceReflectionPass` pixel at one texel: a faithful
- * replay of `packages/render/src/screen-space-reflection.ts`'s
- * `reflectionKernel` over one image set — the 16-step view-space march of
- * `origin + direction · maxDistance · i/16`, each step's projection sampled
- * per texel, the hit band `1e-6 ≤ sampleZ − pointZ ≤ thickness` at a texel
- * at least half a texel away from the origin's own, the first hit winning,
- * and the inline composite `mix(source, reflectColor, strength)` with
+ * The CPU `createScreenSpaceReflectionPass` pixel at one texel: the same
+ * screen-space march as {@link ssrShaderExpected}, run under the conventions
+ * of `packages/render/src/screen-space-reflection.ts`'s `reflectionKernel`,
+ * and its inline composite `mix(source, reflectColor, strength)` with
  * `strength = weight · opacity · reflectivity`, the reflectivity being the
- * harness normal target's alpha.
+ * harness normal target's alpha and `weight` being 1 on a hit (or the squared
+ * `1 − distance/maxDistance` falloff when `distanceFalloff` is set).
  *
- * The reconstruction here is the pinhole inverse of the harness
- * `windowDepth` — the kernel's inverse-projection matrix arithmetic
- * reproduces it to float32 noise, which the check's write-unit tolerances
- * absorb.
+ * The kernel's reconstruction goes through the inverse projection matrix; the
+ * pinhole inverse used here reproduces it to float32 noise, which the check's
+ * write-unit tolerances absorb.
  *
  * @param {TraceImages} images One engine's harness colour/depth/normal images.
  * @param {{ maxDistance: number, thickness: number, opacity: number,
- *     near: number, far: number }} settings The row's settings.
+ *     maxStep?: number, near: number, far: number, unrolled?: number,
+ *     distanceFalloff?: boolean }} settings The row's settings.
  * @param {number} bx Texel x, bottom-up.
  * @param {number} by Texel y, bottom-up.
- * @returns {{ written: boolean, reason: string, pixel: number[], gap?: number }}
+ * @returns {{ written: boolean, reason: string, steps: number,
+ *     pixel: number[], away?: number, distance?: number, facingHit?: number }}
  */
 export function nativeSsrExpected(images, settings, bx, by) {
-  const { maxDistance, thickness, opacity, near, far } = settings;
-  const marchSteps = 16;
-  const epsilon = 1e-6;
-  const uv0 = [(bx + 0.5) / SIZE, (by + 0.5) / SIZE];
+  const config = { maxStep: SSR_MAX_STEP, ...settings };
+  const march = marchSsr(images, config, bx, by, true);
   const centre = texelAt(images, bx, by);
   const source = sourcePixelOf(centre.colour);
-  const miss = (reason, extra = {}) => ({
-    written: false,
-    reason,
-    pixel: source,
-    ...extra,
-  });
-  if (Math.abs(centre.depth - 1) < epsilon) return miss("background");
-  const mapped = unpackRGBToNormal(centre.normal);
-  const normalLength = Math.hypot(...mapped);
-  if (normalLength < epsilon) return miss("zero-normal");
-  const normal = mapped.map((value) => value / normalLength);
-  const originDistance = -perspectiveDepthToViewZ(centre.depth, near, far);
-  const origin = [
-    (uv0[0] * 2 - 1) * originDistance * FRUSTUM_TAN * ASPECT,
-    (uv0[1] * 2 - 1) * originDistance * FRUSTUM_TAN,
-    -originDistance,
-  ];
-  const originLength = Math.hypot(...origin);
-  const incident = origin.map((value) => value / originLength);
-  const facing = dot3(incident, normal);
-  const direction = incident.map((value, i) => value - 2 * facing * normal[i]);
-  const project = (p) => [
-    (p[0] / (FRUSTUM_TAN * ASPECT) / -p[2] + 1) / 2,
-    (p[1] / FRUSTUM_TAN / -p[2] + 1) / 2,
-  ];
-  for (let i = 1; i <= marchSteps; i++) {
-    const fraction = i / marchSteps;
-    const point = origin.map(
-      (value, k) => value + direction[k] * maxDistance * fraction,
-    );
-    if (-point[2] < epsilon) continue;
-    const [ndcX, ndcY] = project(point);
-    if (Math.abs(ndcX) > 1 || Math.abs(ndcY) > 1) continue;
-    const uv = [ndcX, ndcY];
-    const tx = Math.floor(uv[0] * SIZE);
-    const ty = Math.floor(uv[1] * SIZE);
-    const depth = texelAt(images, tx, ty).depth;
-    if (Math.abs(depth - 1) < epsilon) continue;
-    const sampleDistance = -perspectiveDepthToViewZ(depth, near, far);
-    const sample = [
-      (uv[0] * 2 - 1) * sampleDistance * FRUSTUM_TAN * ASPECT,
-      (uv[1] * 2 - 1) * sampleDistance * FRUSTUM_TAN,
-      -sampleDistance,
-    ];
-    const gap = sample[2] - point[2];
-    const notSelf = Math.hypot(tx - bx, ty - by) >= 0.5;
-    if (notSelf && gap >= epsilon && thickness >= gap) {
-      const reflectColour = bilinear3(images, "colour", uv[0], uv[1]);
-      const strength = opacity * centre.reflectivity;
-      return {
-        written: true,
-        reason: "hit",
-        gap,
-        pixel: [
-          source[0] * (1 - strength) + reflectColour[0] * strength,
-          source[1] * (1 - strength) + reflectColour[1] * strength,
-          source[2] * (1 - strength) + reflectColour[2] * strength,
-          source[3],
-        ],
-      };
-    }
-  }
-  return miss("no-hit");
+  if (!march.written) return { ...march, pixel: source };
+  const { reflectColour, ...trace } = march;
+  delete trace.uv;
+  const ratio = Math.min(
+    1,
+    Math.max(0, 1 - march.distance / config.maxDistance),
+  );
+  const weight = config.distanceFalloff ? ratio * ratio : 1;
+  const strength = weight * config.opacity * centre.reflectivity;
+  return {
+    ...trace,
+    pixel: [
+      source[0] * (1 - strength) + reflectColour[0] * strength,
+      source[1] * (1 - strength) + reflectColour[1] * strength,
+      source[2] * (1 - strength) + reflectColour[2] * strength,
+      source[3],
+    ],
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -709,6 +698,11 @@ export const NATIVE_FXAA_DIRECTION_CLAMP = 8.0;
  * @returns {{ skip: boolean, pixel: number[], contrast: number }}
  */
 export function fxaaNativeExpected(images, bx, by) {
+  return fxaaShaderExpected(images, bx, by);
+}
+
+/** CPU replay of the standard quality `{kind:"fxaa"}` variant (not used by #1409e-5). */
+export function fxaaQualityNativeExpected(images, bx, by) {
   const pixel = [1 / SIZE, 1 / SIZE];
   const uv = [(bx + 0.5) / SIZE, (by + 0.5) / SIZE];
   const nativeLuma = (u, v) => {
@@ -804,13 +798,29 @@ export const SSR_TEXELS = [
   { name: "sphere", bx: 23, by: 14 },
 ];
 
+/** Reflective-camera SSR samples: landed hits plus a vertical-silhouette texel. */
+export const SSR_REFLECTIVE_TEXELS = [
+  ...REFLECTIVE_TEXELS,
+  { name: "vertical-silhouette", bx: 17, by: 12 },
+];
+
 /**
  * `SSRShader`'s `MAX_STEP` define the page sets: the marched loop's
  * iteration cap. The module default is 0 — a march that never runs — and
- * r187's own `SSRPass` sets it to `max(depthWidth, depthHeight)`; the
- * harness applies the same rule at its 32×32 resolution.
+ * r187's own `SSRPass` sets it to the resolution diagonal
+ * `Math.sqrt(width² + height²)`; the harness applies the same rule at its
+ * 32×32 resolution (≈ 45.25, so the loop runs for `i` up to 45).
  */
-export const SSR_MAX_STEP = SIZE;
+export const SSR_MAX_STEP = Math.sqrt(2) * SIZE;
+
+/**
+ * How many one-pixel samples fourJS's unrolled `reflectionKernel` march
+ * covers on the harness (with a normals texture): the kernel is built
+ * sample by sample until the graph's `MAX_SHADER_GRAPH_NODES` budget is
+ * spent. The CPU port truncates its march here so it predicts the engine, not
+ * the unbounded shader.
+ */
+export const NATIVE_SSR_UNROLLED_STEPS = 17;
 
 /**
  * The pinned SSR opacity. At 1 the module's deferred
@@ -858,6 +868,42 @@ export const SSR_ROWS = [
     uniform: "thickness",
     values: [0.05, 0.5],
     settings: { maxDistance: 4, thickness: 0.5 },
+  },
+  {
+    id: "ssr-reflective-maxdistance-near",
+    scene: "reflective",
+    module: "SSRShader",
+    uniform: "maxDistance",
+    values: [2, 4],
+    settings: { maxDistance: 2, thickness: 0.5 },
+    texels: SSR_REFLECTIVE_TEXELS,
+  },
+  {
+    id: "ssr-reflective-maxdistance-far",
+    scene: "reflective",
+    module: "SSRShader",
+    uniform: "maxDistance",
+    values: [2, 4],
+    settings: { maxDistance: 4, thickness: 0.5 },
+    texels: SSR_REFLECTIVE_TEXELS,
+  },
+  {
+    id: "ssr-reflective-thickness-tight",
+    scene: "reflective",
+    module: "SSRShader",
+    uniform: "thickness",
+    values: [0.05, 0.5],
+    settings: { maxDistance: 2, thickness: 0.05 },
+    texels: SSR_REFLECTIVE_TEXELS,
+  },
+  {
+    id: "ssr-reflective-thickness-loose",
+    scene: "reflective",
+    module: "SSRShader",
+    uniform: "thickness",
+    values: [0.05, 0.5],
+    settings: { maxDistance: 2, thickness: 0.5 },
+    texels: SSR_REFLECTIVE_TEXELS,
   },
 ];
 

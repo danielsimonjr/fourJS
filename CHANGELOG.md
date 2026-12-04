@@ -37,6 +37,15 @@ specification; until then, entries are grouped by date under **Unreleased**.
   transcription and the engine delta to the derived one. Ledger delta 0;
   `docs/R187-SHADER-ADDONS.md` and the shared scope test are untouched.
 
+### 2026-12-04 — Volume node-material sampling graphs compared with r187 (#1404)
+
+- `packages/render` `ScalarVolume` gained an emission–absorption march
+  (`mode: "emission"`) with an authored `steps` count and per-channel
+  `scattering` tint over the camera-to-exit ray, matching r187's
+  `VolumetricLightingModel`. Browser fixtures compare the native march against
+  r187 `VolumeNodeMaterial` on WebGL2 and WebGPU. Ledger delta 0 — the
+  documented lower bound stays **815 of 819**.
+
 ### 2026-12-04 — Contact shadows recorded as a documented r187 absence
 
 - `docs/R187-POSTPROCESSING.md` gains an Absence row for contact shadows

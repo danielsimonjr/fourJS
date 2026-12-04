@@ -11,6 +11,7 @@ import {
 import {
   FXAA_ROWS,
   FXAA_TEXELS,
+  NATIVE_SSR_UNROLLED_STEPS,
   SSR_MAX_STEP,
   SSR_OPACITY,
   SSR_ROWS,
@@ -35,6 +36,7 @@ interface Row {
   readonly uniform: string | null;
   readonly values: unknown;
   readonly settings: Record<string, number>;
+  readonly scene?: string;
   readonly texels: TexelRow[];
 }
 
@@ -45,6 +47,10 @@ interface ProbeResult {
   readonly depthImage: number[];
   readonly depth24Image: number[];
   readonly normalImage: number[];
+  readonly reflectiveColourImage: number[] | null;
+  readonly reflectiveDepthImage: number[] | null;
+  readonly reflectiveDepth24Image: number[] | null;
+  readonly reflectiveNormalImage: number[] | null;
 }
 
 interface TraceImages {
@@ -132,19 +138,39 @@ export function registerAddonSceneTraceTest(): void {
       "the drawn rows match the schedule",
     ).toEqual([...SSR_ROWS, ...FXAA_ROWS].map((row) => row.id));
     for (const row of result.rows) {
-      const expected = row.module === "SSRShader" ? SSR_TEXELS : FXAA_TEXELS;
+      const scheduled = [...SSR_ROWS, ...FXAA_ROWS].find((entry) => entry.id === row.id);
+      const expectedTexels =
+        (scheduled as { texels?: typeof SSR_TEXELS } | undefined)?.texels ??
+        (row.module === "SSRShader" ? SSR_TEXELS : FXAA_TEXELS);
       expect(
         row.texels.map((texel) => [texel.name, texel.bx, texel.by]),
         `${row.id} texel set`,
-      ).toEqual(expected.map(({ name, bx, by }) => [name, bx, by]));
+      ).toEqual(expectedTexels.map(({ name, bx, by }) => [name, bx, by]));
     }
 
     // --- 1. the SSR rows: the miss path, held on both engines -------------
     const ssrRows = result.rows.filter((row) => row.module === "SSRShader");
     expect(ssrRows.length, "the SSR rows exist").toBe(SSR_ROWS.length);
-    const images = sharedImages(result);
-    const engineImages = nativeImages(result);
-    for (const row of ssrRows) {
+    const harnessImages = sharedImages(result);
+    const harnessEngineImages = nativeImages(result);
+    const reflectiveImages = (
+      result: ProbeResult,
+    ): TraceImages => ({
+      colour: result.reflectiveColourImage ?? [],
+      depth: result.reflectiveDepthImage ?? [],
+      normal: result.reflectiveNormalImage ?? [],
+    });
+    const reflectiveEngineImages = (result: ProbeResult): TraceImages => ({
+      colour: result.reflectiveColourImage ?? [],
+      depth: result.reflectiveDepth24Image ?? [],
+      normal: result.reflectiveNormalImage ?? [],
+    });
+  for (const row of ssrRows) {
+      const reflective = row.scene === "reflective";
+      const images = reflective ? reflectiveImages(result) : harnessImages;
+      const engineImages = reflective
+        ? reflectiveEngineImages(result)
+        : harnessEngineImages;
       const settings = {
         maxDistance: row.settings.maxDistance,
         thickness: row.settings.thickness,
@@ -153,6 +179,10 @@ export function registerAddonSceneTraceTest(): void {
         near: NEAR,
         far: FAR,
       };
+      const nativeSettings = {
+        ...settings,
+        unrolled: NATIVE_SSR_UNROLLED_STEPS,
+      };
       for (const texel of row.texels) {
         const prediction = ssrShaderExpected(
           images,
@@ -160,20 +190,24 @@ export function registerAddonSceneTraceTest(): void {
           texel.bx,
           texel.by,
         );
-        expect(
-          prediction.written,
-          `${label(row, texel)}: the port traces a miss on the shared images`,
-        ).toBe(false);
+        if (!reflective) {
+          expect(
+            prediction.written,
+            `${label(row, texel)}: the port traces a miss on the harness images`,
+          ).toBe(false);
+        }
         const nativePrediction = nativeSsrExpected(
           engineImages,
-          settings,
+          nativeSettings,
           texel.bx,
           texel.by,
         );
-        expect(
-          nativePrediction.written,
-          `${label(row, texel)}: the native port traces a miss`,
-        ).toBe(false);
+        if (!reflective) {
+          expect(
+            nativePrediction.written,
+            `${label(row, texel)}: the native port traces a miss on the harness`,
+          ).toBe(false);
+        }
         for (const [side, predicted] of [
           ["reference", prediction.pixel],
           ["actual", nativePrediction.pixel],

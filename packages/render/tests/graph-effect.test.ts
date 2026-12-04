@@ -9,6 +9,7 @@
 import { Matrix4 } from "@fourjs/math";
 import { planeGeometry } from "@fourjs/geometry";
 import {
+  MAX_SHADER_GRAPH_NODES,
   NodeMaterial,
   ShaderGraphBuilder,
   type ShaderGraph,
@@ -21,12 +22,15 @@ import {
 } from "@fourjs/scene";
 import { describe, expect, it } from "vitest";
 
+import { NATIVE_SSR_UNROLLED_STEPS } from "../../../tests/browser/fixtures/addon-scene-trace-expected.mjs";
+
 import {
   RenderGraph,
   createBloomPasses,
   createDepthOfFieldPass,
   createAmbientOcclusionPass,
   createScreenSpaceReflectionPass,
+  screenSpaceReflectionSteps,
   ColorLutEffect,
   RenderTarget,
   Renderable,
@@ -513,9 +517,18 @@ it("validates reflection attachments and updates projection and image-size unifo
   expect(uniforms.settings).toEqual([4, 0.12, 0.5, 1]);
   expect(uniforms.clearDepth).toBe(1);
   expect(uniforms.orthographic).toBe(0);
+  expect(uniforms.near).toBe(camera.near);
+  expect(uniforms.maxStep).toBe(Math.ceil(Math.hypot(32, 16)));
   source.resize(20, 12);
   source.reversedDepthBuffer = true;
   expect(uniforms.sourceSize).toEqual([20, 12]);
+  expect(uniforms.maxStep).toBe(Math.ceil(Math.hypot(20, 12)));
+  expect(
+    (
+      createScreenSpaceReflectionPass({ ...options, maxStep: 7.5 })
+        .effect as GraphEffect
+    ).uniforms!.maxStep,
+  ).toBe(7.5);
   expect(uniforms.clearDepth).toBe(0);
   const projection = copyCameraProjection(
     camera,
@@ -544,9 +557,34 @@ it("validates reflection attachments and updates projection and image-size unifo
     { maxDistance: NaN },
     { maxDistance: 0 },
     { thickness: 0 },
+    { maxStep: 0 },
+    { maxStep: NaN },
   ]) {
     expect(() =>
       createScreenSpaceReflectionPass({ ...options, ...invalid }),
     ).toThrow(RangeError);
   }
+});
+
+it("unrolls the reflection march as far as the shader graph node budget allows", () => {
+  for (const mapped of [false, true]) {
+    const steps = screenSpaceReflectionSteps(mapped);
+    expect(steps).toBeGreaterThan(8);
+    expect(steps).toBeLessThanOrEqual(46);
+  }
+  expect(screenSpaceReflectionSteps(true)).toBe(NATIVE_SSR_UNROLLED_STEPS);
+  const source = new RenderTarget({
+    width: 32,
+    height: 32,
+    depthTexture: true,
+  });
+  const graph = (
+    createScreenSpaceReflectionPass({
+      source,
+      camera: new PerspectiveCamera(),
+      normals: target().colorTexture,
+    }).effect as GraphEffect
+  ).graph;
+  expect(graph.nodes.length).toBeLessThanOrEqual(MAX_SHADER_GRAPH_NODES);
+  expect(graph.nodes.length).toBeGreaterThan(MAX_SHADER_GRAPH_NODES - 100);
 });

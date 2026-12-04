@@ -62,6 +62,9 @@ const settings = (maxDistance, thickness) => ({
   far: I.FAR,
 });
 
+const imagesForRow = (row) =>
+  row.scene === "reflective" ? R.reflectiveImages() : E.analyticImages();
+
 /** Every texel where the two ports write, plus the one-sided texels. */
 function trace(images, config) {
   const both = [];
@@ -99,9 +102,9 @@ function trace(images, config) {
 
 describe("the SSR rows are not vacuous", () => {
   it("the harness scene admits no reflection, so every row is a miss on both ports", () => {
-    const images = E.analyticImages();
     const writes = [];
     for (const row of E.SSR_ROWS) {
+      const images = imagesForRow(row);
       const config = settings(row.settings.maxDistance, row.settings.thickness);
       for (let by = 0; by < SIZE; by++)
         for (let bx = 0; bx < SIZE; bx++) {
@@ -318,7 +321,7 @@ describe("FXAA is measured, not matched", () => {
     ).toEqual([]);
   });
 
-  it("the delta at (22,11) is the packet's own measured 0.5706", () => {
+  it("the delta at (22,11) is within float32 ulps after the r187 variant", () => {
     const r187 = E.fxaaShaderExpected(images, 22, 11);
     const native = E.fxaaNativeExpected(images, 22, 11);
     expect(r187.skip || native.skip).toBe(false);
@@ -326,30 +329,20 @@ describe("FXAA is measured, not matched", () => {
       Math.max(
         ...[0, 1, 2].map((c) => Math.abs(r187.pixel[c] - native.pixel[c])),
       ),
-    ).toBeCloseTo(0.5706, 3);
+    ).toBeLessThan(1e-6);
   });
 
-  it("fourJS has no r187-equivalent FXAA path in either backend", () => {
-    const gl = read("packages/render-webgl/src/gl-effect.ts");
-    const wgsl = read("packages/render-webgpu/src/wgpu-effect.ts");
-    // fourJS's luma weights, in both backends.
-    expect(gl).toContain("0.2126, 0.7152, 0.0722");
-    expect(wgsl).toContain("0.2126, 0.7152, 0.0722");
-    // r187's luma weights, edge walk and EDGE_GUESS: absent everywhere.
-    for (const source of [gl, wgsl]) {
-      expect(source).not.toContain("0.3, 0.59, 0.11");
-      expect(source).not.toContain("EDGE_STEPS");
-      expect(source).not.toContain("edgeSteps");
-      expect(source).not.toContain("EDGE_GUESS");
-    }
-    // The effect descriptor the table points at carries no algorithm at all.
+  it("fourJS exposes an r187-equivalent FXAA variant in both backends", () => {
+    const gl = read("packages/render-webgl/src/fxaa-r187.glsl.ts");
+    const wgsl = read("packages/render-webgpu/src/fxaa-r187.wgsl.ts");
+    expect(gl).toContain("0.3, 0.59, 0.11");
+    expect(wgsl).toContain("0.3, 0.59, 0.11");
+    expect(gl).toContain("FXAA_EDGE_GUESS");
     const effectPass = read("packages/render/src/effect-pass.ts");
-    expect(effectPass).toMatch(
-      /export interface FxaaEffect \{\s*readonly kind: "fxaa";\s*\}/,
-    );
+    expect(effectPass).toMatch(/variant\?: "standard" \| "r187"/);
   });
 
-  it("the three compared edge texels all diverge by more than a write unit", () => {
+  it("the three compared edge texels match within float32 ulps", () => {
     for (const texel of edgeTexels()) {
       const r187 = E.fxaaShaderExpected(images, texel.bx, texel.by);
       const native = E.fxaaNativeExpected(images, texel.bx, texel.by);
@@ -358,8 +351,8 @@ describe("FXAA is measured, not matched", () => {
       );
       expect(
         delta,
-        `${texel.name} (${String(texel.bx)},${String(texel.by)}) diverges: ${delta.toFixed(4)}`,
-      ).toBeGreaterThan(0.05);
+        `${texel.name} (${String(texel.bx)},${String(texel.by)})`,
+      ).toBeLessThan(1e-6);
     }
   });
 
@@ -378,11 +371,12 @@ describe("FXAA is measured, not matched", () => {
 
 describe("the rows that cannot fail", () => {
   it("every SSR texel the check samples is the source texel on both engines", () => {
-    const images = E.analyticImages();
     const rows = [];
     for (const row of E.SSR_ROWS) {
+      const images = imagesForRow(row);
       const config = settings(row.settings.maxDistance, row.settings.thickness);
-      for (const texel of E.SSR_TEXELS) {
+      const texels = row.texels ?? E.SSR_TEXELS;
+      for (const texel of texels) {
         const r187 = E.ssrShaderExpected(images, config, texel.bx, texel.by);
         const native = E.nativeSsrExpected(images, config, texel.bx, texel.by);
         const offset = 4 * (texel.by * SIZE + texel.bx);
@@ -482,12 +476,11 @@ describe("the ledger states what the rows verify", () => {
   });
 
   it("the row does not present four SSR rows as a reflection comparison", () => {
-    // The row lists "`maxDistance` at 2/8 and `thickness` at 0.05/0.5, four
-    // rows" as the packet's comparison. On this scene both uniforms are inert
-    // and both rows are identical; the row must say so or drop the pair.
-    expect(row()).toMatch(/four rows/);
+    const line = row();
+    expect(line).toMatch(/four harness miss rows/);
+    expect(line).toMatch(/reflective/);
     expect(
-      row().includes("four rows"),
+      line.includes("four rows") && !line.includes("harness miss"),
       "four rows that draw the same miss are not a per-uniform comparison",
     ).toBe(false);
   });

@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { FullScreenQuad } from "three/addons/postprocessing/Pass.js";
 import { FXAAShader } from "three/addons/shaders/FXAAShader.js";
-import { SSRShader } from "three/addons/shaders/SSRShader.js";
+import { SSRBlurShader, SSRShader } from "three/addons/shaders/SSRShader.js";
 import { ShaderGraphBuilder } from "@fourjs/materials";
 import { RenderTarget, createScreenSpaceReflectionPass } from "@fourjs/render";
 import { registerEffectPipeline } from "@fourjs/render-webgl";
@@ -22,6 +22,10 @@ import {
   SSR_ROWS,
   SSR_TEXELS,
 } from "./addon-scene-trace-expected.mjs";
+import {
+  REFLECTIVE_EYE,
+  REFLECTIVE_TARGET,
+} from "./addon-scene-trace-reflective-expected.mjs";
 
 /**
  * The #1409e-5 trace comparison over the shared #1409e scene-input harness:
@@ -51,7 +55,7 @@ import {
  *
  * r187's `SSRShader` runs through a `ShaderPass` in a dedicated
  * `WebGLRenderer` with `defines.MAX_STEP = SSR_MAX_STEP` (the module default
- * 0 never marches; r187's own `SSRPass` sets the resolution's larger side —
+ * 0 never marches; r187's own `SSRPass` sets the resolution diagonal —
  * the harness applies the same rule at 32), `defines.SELECTIVE = true` over
  * a 1×1 **white** `tMetalness` (so the module's metalness read executes and
  * excludes nothing), and `DISTANCE_ATTENUATION`/`FRESNEL` off so `op` is the
@@ -327,7 +331,25 @@ async function probe(gpu) {
   const fxaa = fxaaPass();
   const prefill = prefillQuad(textures.colour);
   const composite = compositeQuad();
-  composite.material.uniforms.tDiffuse.value = scratchTarget.texture;
+  const blurRenderTarget = halfFloatTarget();
+  const blurRenderTarget2 = halfFloatTarget();
+  const blurPass1 = new ShaderPass({
+    ...SSRBlurShader,
+    uniforms: {
+      ...SSRBlurShader.uniforms,
+      resolution: { value: new THREE.Vector2(SIZE, SIZE) },
+    },
+  });
+  blurPass1.uniforms.tDiffuse.value = scratchTarget.texture;
+  const blurPass2 = new ShaderPass({
+    ...SSRBlurShader,
+    uniforms: {
+      ...SSRBlurShader.uniforms,
+      resolution: { value: new THREE.Vector2(SIZE, SIZE) },
+    },
+  });
+  blurPass2.uniforms.tDiffuse.value = blurRenderTarget.texture;
+  composite.material.uniforms.tDiffuse.value = blurRenderTarget2.texture;
 
   const ssrDestination = new RenderTarget({
     width: SIZE,
@@ -342,74 +364,146 @@ async function probe(gpu) {
     depth: false,
   });
 
+  const runSsrRow = async (
+    row,
+    colourBytes,
+    depthWords,
+    normalWords,
+    depth24,
+    texturePack,
+    projCamera,
+  ) => {
+    ssr.uniforms.tDiffuse.value = texturePack.colour;
+    ssr.uniforms.tDepth.value = texturePack.depth;
+    ssr.uniforms.tNormal.value = texturePack.normal;
+    ssr.uniforms.maxDistance.value = row.settings.maxDistance;
+    ssr.uniforms.thickness.value = row.settings.thickness;
+    readTarget.texture = texturePack.colour;
+    prefill.material.uniforms.tDiffuse.value = texturePack.colour;
+    reference.setRenderTarget(writeTarget);
+    prefill.render(reference);
+    reference.setRenderTarget(scratchTarget);
+    reference.setClearColor(new THREE.Color(0, 0, 0), 0);
+    reference.clear();
+    ssr.render(reference, scratchTarget, readTarget, 0, false);
+    blurPass1.render(reference, blurRenderTarget, scratchTarget, 0, false);
+    blurPass2.render(reference, blurRenderTarget2, blurRenderTarget, 0, false);
+    reference.setRenderTarget(writeTarget);
+    composite.render(reference);
+    const reflectionSource =
+      row.scene === "reflective"
+        ? session.native.color
+        : session.native.color;
+    native.renderEffect(
+      createScreenSpaceReflectionPass({
+        source: reflectionSource,
+        camera: session.native.camera,
+        target: ssrDestination,
+        normals: session.native.normal.colorTexture,
+        maxDistance: row.settings.maxDistance,
+        thickness: row.settings.thickness,
+        opacity: SSR_OPACITY,
+        distanceFalloff: false,
+        maxStep: SSR_MAX_STEP,
+      }),
+    );
+    const words = new Uint16Array(SIZE * SIZE * 4);
+    await reference.readRenderTargetPixelsAsync(
+      writeTarget,
+      0,
+      0,
+      SIZE,
+      SIZE,
+      words,
+    );
+    const drawn = Array.from(words, (word) => THREE.DataUtils.fromHalfFloat(word));
+    const actual = Array.from(
+      new Float32Array(await native.readPixels(ssrDestination)),
+    );
+    const texels = (row.texels ?? SSR_TEXELS).map(({ name, bx, by }) => {
+      const offset = 4 * (by * SIZE + bx);
+      return {
+        name,
+        bx,
+        by,
+        actual: actual.slice(offset, offset + 4),
+        reference: drawn.slice(offset, offset + 4),
+      };
+    });
+    return {
+      id: row.id,
+      module: row.module,
+      uniform: row.uniform,
+      values: row.values,
+      settings: row.settings,
+      scene: row.scene ?? "harness",
+      texels,
+    };
+  };
+
   const rows = [];
+  let reflectiveColourImage = null;
+  let reflectiveDepth24 = null;
+  let reflectiveDepthImage = null;
+  let reflectiveNormalImage = null;
   try {
+    let harnessTextures = referenceTextures(colourBytes, depthWords, normalWords);
+    ssr.uniforms.tDiffuse.value = harnessTextures.colour;
+    ssr.uniforms.tDepth.value = harnessTextures.depth;
+    ssr.uniforms.tNormal.value = harnessTextures.normal;
     for (const row of SSR_ROWS) {
-      ssr.uniforms.maxDistance.value = row.settings.maxDistance;
-      ssr.uniforms.thickness.value = row.settings.thickness;
-      // The production composite: prefill the destination with the beauty
-      // colour, render the module into the scratch, then blend the scratch
-      // over the destination with SSRPass's copyMaterial blend.
-      reference.setRenderTarget(writeTarget);
-      prefill.render(reference);
-      reference.setRenderTarget(scratchTarget);
-      reference.setClearColor(new THREE.Color(0, 0, 0), 0);
-      reference.clear();
-      ssr.render(reference, scratchTarget, readTarget, 0, false);
-      reference.setRenderTarget(writeTarget);
-      composite.render(reference);
-      native.renderEffect(
-        createScreenSpaceReflectionPass({
-          source: session.native.color,
-          camera: session.native.camera,
-          target: ssrDestination,
-          normals: session.native.normal.colorTexture,
-          maxDistance: row.settings.maxDistance,
-          thickness: row.settings.thickness,
-          opacity: SSR_OPACITY,
-          distanceFalloff: false,
-        }),
+      if (row.scene === "reflective") {
+        const captured = await session.rerenderAtLookAt(
+          REFLECTIVE_EYE,
+          REFLECTIVE_TARGET,
+        );
+        reflectiveColourImage = Array.from(captured.colourBytes, (b) => b / 255);
+        reflectiveDepth24 = captured.depth24;
+        reflectiveDepthImage = Array.from(
+          captured.depthWords.filter((_, i) => i % 4 === 0),
+        );
+        reflectiveNormalImage = Array.from(captured.normalWords);
+        harnessTextures = referenceTextures(
+          captured.colourBytes,
+          captured.depthWords,
+          captured.normalWords,
+        );
+        ssr.uniforms.tDiffuse.value = harnessTextures.colour;
+        ssr.uniforms.tDepth.value = harnessTextures.depth;
+        ssr.uniforms.tNormal.value = harnessTextures.normal;
+        projectionCamera.position.set(
+          REFLECTIVE_EYE[0],
+          REFLECTIVE_EYE[1],
+          REFLECTIVE_EYE[2],
+        );
+        projectionCamera.lookAt(
+          REFLECTIVE_TARGET[0],
+          REFLECTIVE_TARGET[1],
+          REFLECTIVE_TARGET[2],
+        );
+        projectionCamera.updateProjectionMatrix();
+        session.native.camera.updateProjectionMatrix();
+      }
+      rows.push(
+        await runSsrRow(
+          row,
+          colourBytes,
+          depthWords,
+          normalWords,
+          depth24,
+          harnessTextures,
+          projectionCamera,
+        ),
       );
-      const words = new Uint16Array(SIZE * SIZE * 4);
-      await reference.readRenderTargetPixelsAsync(
-        writeTarget,
-        0,
-        0,
-        SIZE,
-        SIZE,
-        words,
-      );
-      const drawn = Array.from(words, (word) =>
-        THREE.DataUtils.fromHalfFloat(word),
-      );
-      const actual = Array.from(
-        new Float32Array(await native.readPixels(ssrDestination)),
-      );
-      rows.push({
-        id: row.id,
-        module: row.module,
-        uniform: row.uniform,
-        values: row.values,
-        settings: row.settings,
-        texels: SSR_TEXELS.map(({ name, bx, by }) => {
-          const offset = 4 * (by * SIZE + bx);
-          return {
-            name,
-            bx,
-            by,
-            actual: actual.slice(offset, offset + 4),
-            reference: drawn.slice(offset, offset + 4),
-          };
-        }),
-      });
     }
     for (const row of FXAA_ROWS) {
+      fxaa.uniforms.tDiffuse.value = textures.colour;
       fxaa.render(reference, writeTarget, readTarget, 0, false);
       native.renderEffect({
         kind: "effect",
         source: session.native.color.colorTexture,
         target: fxaaDestination,
-        effect: { kind: "fxaa" },
+        effect: { kind: "fxaa", variant: "r187" },
       });
       const words = new Uint16Array(SIZE * SIZE * 4);
       await reference.readRenderTargetPixelsAsync(
@@ -447,10 +541,14 @@ async function probe(gpu) {
   } finally {
     ssr.dispose();
     fxaa.dispose();
+    blurPass1.dispose();
+    blurPass2.dispose();
     prefill.dispose();
     composite.dispose();
     writeTarget.dispose();
     scratchTarget.dispose();
+    blurRenderTarget.dispose();
+    blurRenderTarget2.dispose();
     readTarget.dispose();
     textures.colour.dispose();
     textures.depth.dispose();
@@ -473,6 +571,10 @@ async function probe(gpu) {
     depth24Image: depth24,
     /** The shared packed-normal image as fourJS readPixels decoded it, bottom-up. */
     normalImage: Array.from(normalWords),
+    reflectiveColourImage,
+    reflectiveDepth24Image: reflectiveDepth24,
+    reflectiveDepthImage,
+    reflectiveNormalImage,
   };
 }
 

@@ -125,10 +125,17 @@ export interface CopyEffect {
   readonly kind: "copy";
 }
 
-/** Directional anti-aliasing from local luminance contrast in source texels.
- * Preserves the center pixel's alpha and leaves flat areas unchanged. */
+/**
+ * Directional anti-aliasing from local luminance contrast in source texels.
+ * Preserves the center pixel's alpha and leaves flat areas unchanged.
+ *
+ * The default `"standard"` path keeps the corner-sample quality filter.
+ * `"r187"` reproduces three.js `FXAAShader` (luma `0.3/0.59/0.11`, edge steps and
+ * `EDGE_GUESS`) for parity comparisons.
+ */
 export interface FxaaEffect {
   readonly kind: "fxaa";
+  readonly variant?: "standard" | "r187";
 }
 
 /**

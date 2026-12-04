@@ -113,6 +113,7 @@ export {
 } from "./ambient-occlusion.js";
 export {
   createScreenSpaceReflectionPass,
+  screenSpaceReflectionSteps,
   type ScreenSpaceReflectionOptions,
 } from "./screen-space-reflection.js";
 export {
