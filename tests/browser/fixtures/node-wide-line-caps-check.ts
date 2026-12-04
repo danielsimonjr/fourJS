@@ -120,11 +120,16 @@ export function registerWideLineShapeSensitivityTest(): void {
     // differ from the colour row in alpha ALONE, on both engines.
     const colored = frameOf(rows, "color");
     const faded = frameOf(rows, "opacity");
+    const graphFade = frameOf(rows, "opacity-graph");
     for (const [engine, frame] of [
       ["fourJS", faded.actual],
       ["r187", faded.reference],
+      ["fourJS-graph", graphFade.actual],
+      ["r187-graph", graphFade.reference],
     ] as const) {
-      const base = engine === "fourJS" ? colored.actual : colored.reference;
+      const base = engine.startsWith("fourJS")
+        ? colored.actual
+        : colored.reference;
       let rgbDiffs = 0;
       const alphas = new Set<string>();
       for (let i = 0; i < WIDTH * HEIGHT; i++) {

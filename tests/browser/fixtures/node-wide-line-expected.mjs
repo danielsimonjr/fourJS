@@ -30,10 +30,10 @@
  * endpoint by `dir · linewidth` in the aspect-undone offset space and
  * discards fragments outside `vUv.x² + b² ≤ 1`. For this axis-aligned segment
  * the visible cap is a **half-disc of radius half the line width** (2 px at
- * width 4) centered on each endpoint. fourJS `wideLineGeometry` tessellates the
- * same semicircle with its default `cap: "round"`. `capTexels()` lists texels
- * the cap paints that the rectangular butt band alone would miss; both engines
- * must match there.
+ * width 4) centered on each endpoint. fourJS tessellates the same semicircle
+ * (`worldWideLineGeometry` with `cap: "round"`, matching `wideLineGeometry`'s
+ * solid default). `capTexels()` lists texels the cap paints that the
+ * rectangular butt band alone would miss; both engines must match there.
  *
  * ## Material model
  *
@@ -157,8 +157,8 @@ export function referenceCovered(px, py) {
 }
 
 /**
- * The texels r187's endcaps draw that the fourJS butt end leaves at the
- * background — the pinned divergence, in `[bx, by]` bottom-first texel units.
+ * The texels r187's endcaps draw beyond the rectangular butt band, in
+ * `[bx, by]` bottom-first texel units. Both engines must paint them.
  */
 export function capTexels() {
   const texels = [];
@@ -172,10 +172,9 @@ export function capTexels() {
 
 /**
  * Expected RGBA of one texel as a float in the target's linear space — the
- * value a half-float readback decodes to within one rounding step. `side`
- * selects which engine's coverage shapes the texel.
+ * value a half-float readback decodes to within one rounding step.
  */
-export function expectedTexel(row, bx, by, side = "fourjs") {
+export function expectedTexel(row, bx, by) {
   const px = bx + 0.5;
   const py = by + 0.5;
   const covered = referenceCovered(px, py);

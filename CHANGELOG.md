@@ -22,14 +22,22 @@ specification; until then, entries are grouped by date under **Unreleased**.
   sits 0.125 world units off the frame's vertical middle so a row-flipped
   readback cannot reproduce it, and every band edge lands on an integer pixel
   boundary so rasterization coverage is exactly the closed-form inside test.
+- **Behaviour change:** solid screen-space `wideLineGeometry` now defaults to
+  `cap: "round"` (r187 `Line2NodeMaterial` half-disc endcaps). Independent
+  segments, `pathUvs` strokes, and dashed world-space lines stay **butt**:
+  r187 discards `vUv.y < -1 || vUv.y > 1` whenever `useDash` is set, so dashed
+  Line2/LineMaterial ends are square, not round. Existing geometry tests that
+  count butt vertices pass `cap: "butt"` explicitly.
 - Round endcaps match r187's half-disc discard: the parity fixture builds
   fourJS geometry through `worldWideLineGeometry` with `cap: "round"`, sharing
-  the round-cap fan helper with screen-space `wideLineGeometry` (6 texels per end at width 4, twelve total beyond the butt band). Dashed
-  screen-space strokes still default to butt ends when `pathUvs` is enabled.
-  The opacity
+  `appendCapFanIndices` / `defaultWideLineCap` with screen-space
+  `wideLineGeometry` (6 texels per end at width 4). The opacity
   row drives fourJS `Material.opacity` (graph alpha 1, property 0.5) against
   r187 `opacityNode`, and the `opacity-graph` row holds graph alpha 0.5 with
-  material opacity 1; multisampled (`alphaToCoverage`) edges remain unverified.
+  material opacity 1; they must agree. Multisampled (`alphaToCoverage`) edges
+  remain unverified because the fixture renders to a single-sample
+  `rgba16float` target (`alphaToCoverage: false`); round caps do not enable a
+  meaningful MSAA row without a multisampled readback path comparable to r187.
 - `packages/materials/tests/line2-node-color.test.ts` is the host check: it
   assigns the deprecated `Line2NodeMaterial.lineColorNode` alias on the pinned
   three@0.187.0 export and asserts it writes through to `colorNode` (getter
@@ -73,7 +81,8 @@ specification; until then, entries are grouped by date under **Unreleased**.
 - `packages/assets/tests/texture.test.ts` is untouched. Ledger delta **0** —
   the `TGALoader.js` loader-guide row now records the comparison, and the
   documented lower bound stays **815 of 819**.
->>>>>>> origin/main
+
+> > > > > > > origin/main
 
 ### 2026-12-04 — USDZ tangent morph offsets recorded as a documented non-goal (#1386)
 

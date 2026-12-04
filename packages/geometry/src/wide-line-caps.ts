@@ -4,11 +4,23 @@ export type WideLineCap = "round" | "butt";
 /** Segments on a full projected cap ring (each end uses half of these). */
 export const WIDE_LINE_ROUND_CAP_SEGMENTS = 32;
 
-/** Solid polylines default to round ends; dashed strokes keep square butt ends. */
+/**
+ * Solid polylines default to round ends. Dashed / path-distance / independent
+ * pair strokes stay square: r187 `Line2NodeMaterial` discards the cap region
+ * (`vUv.y < -1 || vUv.y > 1`) whenever `useDash` is set, so dash cuts and
+ * dashed polyline ends are butt, not half-discs.
+ */
 export function defaultWideLineCap(
-  dashOrOptions?: boolean | { readonly segments?: boolean; readonly pathUvs?: boolean; readonly dash?: boolean },
+  dashOrOptions?:
+    | boolean
+    | {
+        readonly segments?: boolean;
+        readonly pathUvs?: boolean;
+        readonly dash?: boolean;
+      },
 ): WideLineCap {
-  if (typeof dashOrOptions === "boolean") return dashOrOptions ? "butt" : "round";
+  if (typeof dashOrOptions === "boolean")
+    return dashOrOptions ? "butt" : "round";
   const o = dashOrOptions ?? {};
   return o.segments || o.pathUvs || o.dash ? "butt" : "round";
 }

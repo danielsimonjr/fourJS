@@ -20,8 +20,8 @@ function bandRowCount(pixelWidth: number): number {
 
 it("exclusive half-width bands keep odd line widths inside the closed-form model", () => {
   expect(LINE_PIXEL_WIDTH % 2).toBe(0);
-  expect(bandRowCount(4)).toBe(4);
-  expect(bandRowCount(5)).toBe(5);
+  for (let width = 1; width <= 8; width++)
+    expect(bandRowCount(width), `width ${width}`).toBe(width);
   expect(BAND_HALF).toBe(LINE_PIXEL_WIDTH / 2);
   expect(Number.isInteger(CENTER_ROW - BAND_HALF)).toBe(true);
   expect(Number.isInteger(CENTER_ROW + BAND_HALF)).toBe(true);
@@ -46,8 +46,10 @@ it("round endcaps add triangles beyond a butt stroke on a simple segment", () =>
   };
   const butt = wideLineGeometry(points, { ...opts, cap: "butt" });
   const round = wideLineGeometry(points, { ...opts, cap: "round" });
+  const def = wideLineGeometry(points, opts);
   expect(round.vertexCount).toBeGreaterThan(butt.vertexCount);
   expect(round.positions.length).toBeGreaterThan(butt.positions.length);
+  expect(def.vertexCount).toBe(round.vertexCount);
 });
 
 it("cap texels sit outside the butt band but inside the stadium", () => {

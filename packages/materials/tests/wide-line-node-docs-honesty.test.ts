@@ -130,8 +130,7 @@ function shippedFrame(): number[][] {
   const spec = { kind: "color", color: true } as const;
   const out: number[][] = [];
   for (let by = 0; by < HEIGHT; by++)
-    for (let bx = 0; bx < WIDTH; bx++)
-      out.push(expectedTexel(spec, bx, by, "fourjs"));
+    for (let bx = 0; bx < WIDTH; bx++) out.push(expectedTexel(spec, bx, by));
   return out;
 }
 
@@ -141,7 +140,7 @@ function mirroredRows(): number[][] {
   const out: number[][] = [];
   for (let by = 0; by < HEIGHT; by++)
     for (let bx = 0; bx < WIDTH; bx++)
-      out.push(expectedTexel(spec, bx, HEIGHT - 1 - by, "fourjs"));
+      out.push(expectedTexel(spec, bx, HEIGHT - 1 - by));
   return out;
 }
 
@@ -224,13 +223,18 @@ it("the band's covered texels depend on the line width", () => {
 it("the opacity row differs from the colour row in alpha alone", () => {
   const color = ROWS.find((r) => r.kind === "color");
   const opacity = ROWS.find((r) => r.kind === "opacity");
+  const graph = ROWS.find((r) => r.kind === "opacity-graph");
   expect(color, "colour row").toBeDefined();
   expect(opacity, "opacity row").toBeDefined();
+  expect(graph, "opacity-graph row").toBeDefined();
   const c = rowColor(color!),
     o = rowColor(opacity!),
+    g = rowColor(graph!),
     atOne = rowColor({ ...opacity!, shaderOpacity: false });
   expect(c.slice(0, 3)).toEqual(o.slice(0, 3));
   expect(o[3]).toBe(OVERRIDE_OPACITY);
+  expect(g[3]).toBe(OVERRIDE_OPACITY);
+  expect(o).toEqual(g);
   expect(OVERRIDE_OPACITY).toBeGreaterThan(0);
   expect(OVERRIDE_OPACITY).toBeLessThan(1);
   // Mutating opacity to 1 collapses the row onto the colour row.
@@ -460,22 +464,20 @@ it("the docs record round endcaps as compared scope, not a divergence", () => {
 });
 
 /**
- * The composer can reuse an existing fourJS round cap instead of inventing
- * one. `worldWideLineGeometry` already builds r187-shaped round ends — the
- * convex hull of a 32-segment projected sphere at each unclipped endpoint —
- * behind a `cap: "round" | "butt"` option that defaults to round on solid
- * lines. The screen-space `wideLineGeometry` the fixture uses has no such
- * option at all, which is the whole of the recorded divergence. This row
- * records where the code to reuse already lives, so closing the gap does not
- * mean writing a second cap routine.
+ * Screen- and world-space builders share `wide-line-caps.ts` (cap type,
+ * default, fan winding). The parity fixture builds fourJS geometry through
+ * `worldWideLineGeometry` with `cap: "round"`.
  */
 it("screen- and world-space wide lines share the round-cap helper", () => {
   const shared = read("packages/geometry/src/wide-line-caps.ts");
   expect(shared).toMatch(/type WideLineCap = "round" \| "butt"/);
+  expect(shared).toMatch(/appendCapFanIndices/);
   const world = read("packages/geometry/src/world-wide-lines.ts");
   expect(world, "the sphere-fan cap builder").toMatch(/function sphere\(/);
   expect(world, "the round branch").toMatch(/cap === "round" && !clipped/);
+  expect(world, "shared fan winding").toMatch(/appendCapFanIndices/);
   const screen = read("packages/geometry/src/wide-lines.ts");
   expect(screen, "wideLineGeometry cap option").toMatch(/cap\?:\s*WideLineCap/);
   expect(screen, "round cap tessellation").toMatch(/appendRoundCap/);
+  expect(screen, "shared default").toMatch(/defaultWideLineCap/);
 });

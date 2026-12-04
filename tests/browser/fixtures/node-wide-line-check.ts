@@ -91,6 +91,7 @@ export function registerWideLineNodeTest(): void {
     const baseline = frameOf(rows, "baseline");
     const colored = frameOf(rows, "color");
     const faded = frameOf(rows, "opacity");
+    const graphFade = frameOf(rows, "opacity-graph");
     const plain = frameOf(rows, "material-color");
     // colorNode recolours the band; the plain material colour fails that row.
     expect(colored.actual, `${label(colored)} recolours`).not.toEqual(
@@ -112,6 +113,22 @@ export function registerWideLineNodeTest(): void {
     expect(faded.reference, `${label(faded)} fades`).not.toEqual(
       colored.reference,
     );
+    expect(
+      graphFade.actual,
+      `${label(graphFade)} fades through graph alpha`,
+    ).not.toEqual(colored.actual);
+    expect(
+      graphFade.reference,
+      `${label(graphFade)} fades through graph alpha`,
+    ).not.toEqual(colored.reference);
+    expect(
+      faded.actual,
+      `${label(faded)} material.opacity matches graph α 0.5`,
+    ).toEqual(graphFade.actual);
+    expect(
+      faded.reference,
+      `${label(faded)} opacityNode matches graph α 0.5`,
+    ).toEqual(graphFade.reference);
     // Every row leaves its override visible somewhere on both engines: no row
     // is a constant frame or the clear colour alone.
     for (const row of rows) {

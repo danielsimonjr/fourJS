@@ -4,6 +4,7 @@ import { dashedLineGeometry, type DashedLineOptions } from "./dashed-line.js";
 import type { Point3D } from "./primitives-3d.js";
 import {
   WIDE_LINE_ROUND_CAP_SEGMENTS,
+  appendCapFanIndices,
   defaultWideLineCap,
   type WideLineCap,
 } from "./wide-line-caps.js";
@@ -158,10 +159,7 @@ export function worldWideLineGeometry(
       p.view.applyMatrix4(inverse);
       positions.push(p.view.x, p.view.y, p.view.z);
     }
-    for (let k = 1; k + 1 < hull.length; k++) {
-      if (determinant < 0) indices.push(first, first + k + 1, first + k);
-      else indices.push(first, first + k, first + k + 1);
-    }
+    appendCapFanIndices(indices, first, hull.length - 2, determinant < 0);
   }
   spans.dispose();
   return new BufferGeometry({

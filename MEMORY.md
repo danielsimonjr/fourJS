@@ -300,7 +300,14 @@ steps`, samples at `startPos + rayDir * distTravelled`). That handles a
   with `worldWideLineGeometry`, so the browser check compares every texel on
   both backends. The `opacity` row sets fourJS `Material.opacity` while the
   graph keeps alpha 1, matching r187 `opacityNode`; `opacity-graph` holds
-  graph alpha 0.5 with property 1. (4) The band sits at world y 0.125, off the frame's vertical
+  graph alpha 0.5 with property 1. Dashed Line2 stays square: r187
+  `Line2NodeMaterial` `alphaLine` discards `vUv.y < -1 || vUv.y > 1` when
+  `useDash` is set (`src/materials/nodes/Line2NodeMaterial.js`), so
+  `defaultWideLineCap` returns `"butt"` for `pathUvs` / `dash` / `segments`.
+  The 6-mismatch dash rows on CI run 47396084002 were this default leaking
+  round fans into `pathUvs` strokes at `7b6f0a539`, not an environmental
+  WebGPU flake. MSAA stays deferred: single-sample `rgba16float`,
+  `alphaToCoverage: false`. (4) The band sits at world y 0.125, off the frame's vertical
   middle, so a row-flipped readback cannot reproduce it even though a
   centered ortho frustum maps y=0 to the middle row.
 
