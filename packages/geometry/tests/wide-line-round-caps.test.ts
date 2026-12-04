@@ -1,4 +1,6 @@
+import { Matrix4 } from "@fourjs/math";
 import { expect, it } from "vitest";
+import { wideLineGeometry } from "../src/wide-lines.js";
 import {
   BAND_HALF,
   CENTER_ROW,
@@ -23,6 +25,23 @@ it("exclusive half-width bands keep odd line widths inside the closed-form model
   expect(BAND_HALF).toBe(LINE_PIXEL_WIDTH / 2);
   expect(Number.isInteger(CENTER_ROW - BAND_HALF)).toBe(true);
   expect(Number.isInteger(CENTER_ROW + BAND_HALF)).toBe(true);
+});
+
+it("round endcaps add triangles beyond a butt stroke on a simple segment", () => {
+  const points = [
+    { x: -0.5, y: 0, z: 0 },
+    { x: 0.5, y: 0, z: 0 },
+  ];
+  const opts = {
+    clipFromLocal: new Matrix4(),
+    viewportWidth: 64,
+    viewportHeight: 64,
+    width: 4,
+  };
+  const butt = wideLineGeometry(points, { ...opts, cap: "butt" });
+  const round = wideLineGeometry(points, { ...opts, cap: "round" });
+  expect(round.vertexCount).toBeGreaterThan(butt.vertexCount);
+  expect(round.positions.length).toBeGreaterThan(butt.positions.length);
 });
 
 it("cap texels sit outside the butt band but inside the stadium", () => {

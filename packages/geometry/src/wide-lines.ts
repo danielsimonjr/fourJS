@@ -57,7 +57,8 @@ export function wideLineGeometry(
     segments = false,
     closed = false,
     miterLimit = 4,
-    cap = defaultWideLineCap(segments),
+    pathUvs = false,
+    cap = defaultWideLineCap({ segments, pathUvs }),
   } = options;
   if (
     ![w, h, width, miterLimit].every((n) => Number.isFinite(n) && n > 0) ||
@@ -182,8 +183,8 @@ export function wideLineGeometry(
     p: Vector4,
     off: Offset,
     side: number,
-    alongDistance: number,
-    across: number,
+    _alongDistance: number,
+    _across: number,
   ) {
     local
       .set(
@@ -206,8 +207,11 @@ export function wideLineGeometry(
     const verts = negativeDeterminant ? [a, b, c] : [a, c, b];
     const uvs3 = negativeDeterminant ? [uvA, uvB, uvC] : [uvA, uvC, uvB];
     for (let i = 0; i < 3; i++) {
-      positions.push(verts[i]![0], verts[i]![1], verts[i]![2]);
-      uvs?.push(uvs3[i]![0], uvs3[i]![1]);
+      const v = verts[i],
+        u = uvs3[i];
+      if (!v || !u) continue;
+      positions.push(v[0], v[1], v[2]);
+      uvs?.push(u[0], u[1]);
     }
   }
   function appendRoundCap(
@@ -232,15 +236,14 @@ export function wideLineGeometry(
       arc.push(vertexAt(p, off, 1, alongDistance, across));
       arcUv.push([alongDistance, across]);
     }
-    for (let i = 0; i < arcSteps; i++)
-      pushCapTriangle(
-        center,
-        arc[i]!,
-        arc[i + 1]!,
-        centerUv,
-        arcUv[i]!,
-        arcUv[i + 1]!,
-      );
+    for (let i = 0; i < arcSteps; i++) {
+      const a = arc[i],
+        b = arc[i + 1],
+        ua = arcUv[i],
+        ub = arcUv[i + 1];
+      if (!a || !b || !ua || !ub) continue;
+      pushCapTriangle(center, a, b, centerUv, ua, ub);
+    }
   }
   if (!segments) {
     const count =

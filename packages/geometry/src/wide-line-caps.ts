@@ -5,8 +5,12 @@ export type WideLineCap = "round" | "butt";
 export const WIDE_LINE_ROUND_CAP_SEGMENTS = 32;
 
 /** Solid polylines default to round ends; dashed strokes keep square butt ends. */
-export function defaultWideLineCap(dash?: boolean): WideLineCap {
-  return dash ? "butt" : "round";
+export function defaultWideLineCap(
+  dashOrOptions?: boolean | { readonly segments?: boolean; readonly pathUvs?: boolean; readonly dash?: boolean },
+): WideLineCap {
+  if (typeof dashOrOptions === "boolean") return dashOrOptions ? "butt" : "round";
+  const o = dashOrOptions ?? {};
+  return o.segments || o.pathUvs || o.dash ? "butt" : "round";
 }
 
 /**
