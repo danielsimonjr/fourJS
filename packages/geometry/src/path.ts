@@ -179,7 +179,6 @@ import { booleanPolygons, type BooleanOp } from "./path-boolean.js";
 import { requirePositive } from "./primitive-support.js";
 import {
   DEFAULT_MITER_LIMIT,
-  triangulatePolygon,
   type Point2D,
   type Polyline2D,
 } from "./tessellation.js";
@@ -816,10 +815,10 @@ export class Path {
    * Nesting is the easy case. When the path's edges **meet** — a bowtie, a
    * pentagram drawn as one self-crossing contour, two overlapping squares — the
    * fill state on either side of a ring's boundary is no longer one value, and
-   * "is this ring a hole" stops being well posed. The answer is then the faces
-   * the edges cut the plane into: every edge is split where another crosses or
-   * ends on it, each face's winding number is read from the whole path, and a
-   * face is returned exactly when {@link Path.fillRule} paints that number.
+   * "is this ring a hole" stops being well posed. The answer is then the painted
+   * y-banded trapezoids of those flattened rings: event ordinates at vertices
+   * and proper crossings, winding along each band, convex triangles whose union
+   * is exactly the fill.
    *
    * The two rules agree on a bowtie — its lobes wind `+1` and `−1` and neither
    * rule reads the sign, so both are painted, giving area `0.5` either way —
@@ -2788,12 +2787,7 @@ export function groupPathRings(
     prepared.ringWeights,
   );
   if (cuts.crossing) {
-    return arrangementFill(
-      prepared.rings,
-      cuts,
-      fillRule,
-      prepared.ringWeights,
-    );
+    return arrangementFill(prepared.rings, fillRule, prepared.ringWeights);
   }
   return classifyNestedRings(prepared, fillRule);
 }
@@ -2930,7 +2924,9 @@ function decomposeRetracedLaps(
  * Splits a contour wherever it revisits a vertex, so two regions that meet only
  * at a corner (or a retraced lap) become separate rings the arrangement can fill.
  */
-function expandRingsAtRepeatedVertices(rings: readonly Point2D[][]): Point2D[][] {
+function expandRingsAtRepeatedVertices(
+  rings: readonly Point2D[][],
+): Point2D[][] {
   const out: Point2D[][] = [];
   for (const ring of rings) {
     out.push(...splitInputRingAtRepeatedVertices(ring));
@@ -2939,7 +2935,9 @@ function expandRingsAtRepeatedVertices(rings: readonly Point2D[][]): Point2D[][]
 }
 
 /** Recursive split at the first repeated vertex pair in `ring`. */
-function splitInputRingAtRepeatedVertices(ring: readonly Point2D[]): Point2D[][] {
+function splitInputRingAtRepeatedVertices(
+  ring: readonly Point2D[],
+): Point2D[][] {
   let splitAt = -1;
   outer: for (let i = 0; i < ring.length; i += 1) {
     for (let j = i + 1; j < ring.length; j += 1) {
@@ -2954,7 +2952,11 @@ function splitInputRingAtRepeatedVertices(ring: readonly Point2D[]): Point2D[][]
   }
   const simple: Point2D[][] = [];
   const pending: Point2D[][] = [ring.slice()];
-  for (let guard = ring.length + 4; guard >= 0 && pending.length > 0; guard -= 1) {
+  for (
+    let guard = ring.length + 4;
+    guard >= 0 && pending.length > 0;
+    guard -= 1
+  ) {
     const current = pending.pop();
     if (current === undefined) {
       break;
@@ -3599,10 +3601,7 @@ function properCrossing(
 }
 
 /**
- * Fills rings whose edges cross or touch, by splitting them into the pieces the
- * arrangement cuts and keeping the pieces the fill rule paints.
- *
- * ## Why the arrangement, and not a smarter grouping
+ * Fills rings whose edges cross or touch.
  *
  * The nested pass answers a ring by comparing the fill state on either side of
  * its boundary, which is only well posed when the ring has one fill state on
@@ -3612,577 +3611,199 @@ function properCrossing(
  * pentagram is the same ring winding **twice** about its centre pentagon, the
  * one place the two rules genuinely disagree on a single contour.
  *
- * ## How it works
- *
- * Every edge is split at every point another edge crosses it or ends on it
- * ({@link cutRingEdges}), so each resulting piece has a well-defined fill state
- * on either side of it that no vertex interrupts. A piece is kept, dropped, or
- * **reversed** so the survivors all run with the filled side on their left; the
- * survivors are then stitched into closed rings ({@link stitchPieces}).
- *
- * The stitched rings tile the plane, but a boundary can revisit a vertex where
- * two faces meet only there — the bowtie's two lobes share the crossing — so
- * {@link splitOnRepeatedVertex} splits each into its simple faces. A face is
- * then painted or not by reading the winding at a point strictly inside it
- * ({@link ringProbe}), and every unpainted face nested inside a painted one
- * becomes its hole. That per-face reading, rather than the nesting pass's
- * containment inference, is what keeps two faces sharing only a corner vertex
- * two separate regions — and it is why the nesting pass is not called here at
- * all.
+ * Crossing input is filled by y-banded trapezoids of the flattened rings: event
+ * ordinates at every vertex and every proper edge crossing, painted x-intervals
+ * from the winding along a sample in each band, convex triangles as the output.
+ * A stitch of painted-boundary pieces mis-classified non-convex faces (a
+ * centroid can sit outside the face) and is not used.
  */
 function arrangementFill(
   rings: readonly (readonly Point2D[])[],
-  cuts: RingCuts,
   fillRule: FillRule,
   ringWeights: readonly number[],
 ): PathFillRings[] {
-  let minX = Infinity,
-    minY = Infinity,
-    maxX = -Infinity,
-    maxY = -Infinity;
-  for (const ring of rings) {
-    for (const point of ring) {
-      minX = Math.min(minX, point.x);
-      minY = Math.min(minY, point.y);
-      maxX = Math.max(maxX, point.x);
-      maxY = Math.max(maxY, point.y);
+  // Stitching painted-boundary pieces mis-classified non-convex faces (a
+  // centroid/longest-edge probe can sit outside the face, and a merged walk
+  // can triangulate unpainted bays). Y-banded trapezoids of the flattened
+  // input are the fill: within a band no two edges cross, so the painted
+  // x-intervals are exact, each tile is convex, and the union matches the
+  // winding number on the original edges.
+  return scanlineFillRegions(rings, fillRule, ringWeights);
+}
+
+interface ScanlineEdge {
+  readonly ax: number;
+  readonly ay: number;
+  readonly bx: number;
+  readonly by: number;
+  readonly dir: number;
+}
+
+/**
+ * Convex tiles of the painted set: one trapezoid (or triangle) per painted
+ * x-interval in each y-band between vertex and crossing ordinates.
+ */
+function scanlineFillRegions(
+  rings: readonly (readonly Point2D[])[],
+  fillRule: FillRule,
+  ringWeights: readonly number[],
+): PathFillRings[] {
+  const ys: number[] = [];
+  const edges: ScanlineEdge[] = [];
+  for (let index = 0; index < rings.length; index += 1) {
+    const ring = rings[index];
+    const weight = ringWeights[index] ?? 1;
+    for (let i = 0; i < ring.length; i += 1) {
+      const a = ring[i];
+      const b = ring[(i + 1) % ring.length];
+      ys.push(a.y);
+      if (a.y !== b.y) {
+        edges.push({
+          ax: a.x,
+          ay: a.y,
+          bx: b.x,
+          by: b.y,
+          dir: (b.y > a.y ? 1 : -1) * weight,
+        });
+      }
     }
   }
-  const arrangementScale = Math.max(maxX - minX, maxY - minY, 1);
-  const maxProbeStep = Math.max(arrangementScale * 1e-10, 1e-15);
-  const kept: CutEdge[] = [];
-  for (const edge of cuts.edges) {
-    const state = pieceState(
-      edge,
-      rings,
-      fillRule,
-      ringWeights,
-      maxProbeStep,
-    );
-    if (state === "keep") {
-      kept.push(edge);
-    } else if (state === "reverse") {
-      // Reversing keeps the filled side on the left, which is the invariant the
-      // stitch and the resulting rings rely on.
-      kept.push({ from: edge.to, to: edge.from });
+  for (let i = 0; i < edges.length; i += 1) {
+    for (let j = i + 1; j < edges.length; j += 1) {
+      const e1 = edges[i];
+      const e2 = edges[j];
+      const rX = e1.bx - e1.ax;
+      const rY = e1.by - e1.ay;
+      const sX = e2.bx - e2.ax;
+      const sY = e2.by - e2.ay;
+      const den = rX * sY - rY * sX;
+      if (den === 0) {
+        continue;
+      }
+      const t = ((e2.ax - e1.ax) * sY - (e2.ay - e1.ay) * sX) / den;
+      const u = ((e2.ax - e1.ax) * rY - (e2.ay - e1.ay) * rX) / den;
+      if (t >= 0 && t <= 1 && u >= 0 && u <= 1) {
+        ys.push(e1.ay + t * rY);
+      }
     }
   }
-  const stitched = stitchPieces(kept);
-  // The stitched rings tile the plane without overlap, so the fill state on
-  // each side of every one of them is the rule's answer at the *face* it
-  // bounds — measured once at a point inside, not inferred from which ring
-  // contains which. That inference is what the nesting pass does, and it is
-  // wrong here: two pieces of a pentagram share a corner vertex without either
-  // containing the other.
+  const bands = [...new Set(ys)].sort((a, b) => a - b);
   const regions: PathFillRings[] = [];
-  for (const ring of stitched) {
-    if (
-      !paints(
-        windingAt(rings, ringRepresentativeProbe(ring), ringWeights),
-        fillRule,
-      )
-    ) {
+  for (let k = 0; k + 1 < bands.length; k += 1) {
+    const yLow = bands[k];
+    const yHigh = bands[k + 1];
+    const height = yHigh - yLow;
+    if (height === 0) {
       continue;
     }
-    const holes = stitched.filter(
-      (other) =>
-        other !== ring &&
-        !paints(
-          windingAt(rings, ringRepresentativeProbe(other), ringWeights),
-          fillRule,
-        ) &&
-        enclosesRing(ring, other),
+    const y = (yLow + yHigh) / 2;
+    const hits: { x: number; d: number; edge: ScanlineEdge }[] = [];
+    for (const edge of edges) {
+      if (edge.ay <= y ? edge.by > y : edge.by <= y) {
+        hits.push({
+          x: edgeXAt(edge, y),
+          d: edge.dir,
+          edge,
+        });
+      }
+    }
+    hits.sort((a, b) => a.x - b.x || a.d - b.d);
+    let winding = 0;
+    let painted = false;
+    let fromHit: (typeof hits)[number] | undefined;
+    for (const hit of hits) {
+      winding += hit.d;
+      const now = paints(winding, fillRule);
+      if (now === painted) {
+        continue;
+      }
+      if (now) {
+        fromHit = hit;
+        painted = true;
+      } else if (fromHit !== undefined) {
+        for (const tile of trapezoidTiles(
+          fromHit.edge,
+          hit.edge,
+          yLow,
+          yHigh,
+        )) {
+          regions.push({ outline: tile, holes: [] });
+        }
+        painted = false;
+        fromHit = undefined;
+      }
+    }
+  }
+  return regions;
+}
+
+function edgeXAt(edge: ScanlineEdge, y: number): number {
+  return edge.ax + ((y - edge.ay) * (edge.bx - edge.ax)) / (edge.by - edge.ay);
+}
+
+/** Convex triangles for a painted interval (never a self-crossing quad). */
+function trapezoidTiles(
+  left: ScanlineEdge,
+  right: ScanlineEdge,
+  yLow: number,
+  yHigh: number,
+): Point2D[][] {
+  const a = { x: edgeXAt(left, yLow), y: yLow };
+  const b = { x: edgeXAt(right, yLow), y: yLow };
+  const c = { x: edgeXAt(right, yHigh), y: yHigh };
+  const d = { x: edgeXAt(left, yHigh), y: yHigh };
+  if ((a.x - b.x) * (d.x - c.x) < 0) {
+    const denom = d.x - a.x - (c.x - b.x);
+    const yCross =
+      denom === 0
+        ? (yLow + yHigh) / 2
+        : yLow + ((b.x - a.x) / denom) * (yHigh - yLow);
+    const t = (yCross - yLow) / (yHigh - yLow);
+    const cross = { x: a.x + t * (d.x - a.x), y: yCross };
+    return [simpleRing([a, b, cross]), simpleRing([d, c, cross])].filter(
+      (tile): tile is Point2D[] => tile !== undefined,
     );
-    regions.push({ outline: ring, holes });
   }
-  return finalizeArrangementRegions(regions);
-}
-
-/** Cleans, splits, and culls arrangement regions so tessellation can sum them. */
-function finalizeArrangementRegions(
-  regions: readonly PathFillRings[],
-): PathFillRings[] {
-  const out: PathFillRings[] = [];
-  for (const region of regions) {
-    let outline = removeCollinearVertices(region.outline);
-    const holes = region.holes.map((hole) => removeCollinearVertices(hole));
-  pendingRegion: {
-      if (regionTriangulationIsHealthy(outline, holes)) {
-        out.push({ outline, holes });
-        break pendingRegion;
-      }
-      const squeezed = squeezeDegenerateVertices(outline);
-      if (
-        squeezed !== outline &&
-        regionTriangulationIsHealthy(squeezed, holes)
-      ) {
-        out.push({ outline: squeezed, holes });
-        break pendingRegion;
-      }
-      outline = squeezed;
-      if (holes.length > 0) {
-        out.push({ outline, holes });
-        break pendingRegion;
-      }
-      for (const piece of splitRingForTriangulation(outline)) {
-        out.push({ outline: piece, holes: [] });
-      }
-    }
+  const first = [simpleRing([a, b, c]), simpleRing([a, c, d])].filter(
+    (tile): tile is Point2D[] => tile !== undefined,
+  );
+  if (first.length > 0) {
+    return first;
   }
-  return cullNestedArrangementRegions(out);
-}
-
-/** True when {@link triangulatePolygon} succeeds with strictly CCW triangles. */
-function regionTriangulationIsHealthy(
-  outline: readonly Point2D[],
-  holes: readonly (readonly Point2D[])[],
-): boolean {
-  let indices;
-  try {
-    indices = triangulatePolygon(outline, holes);
-  } catch {
-    return false;
-  }
-  const points = [outline, ...holes].flat();
-  for (let i = 0; i < indices.length; i += 3) {
-    const a = points[indices[i]];
-    const b = points[indices[i + 1]];
-    const c = points[indices[i + 2]];
-    const cross = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
-    if (cross <= 0) {
-      return false;
-    }
-  }
-  return true;
-}
-
-/** Simplifies a ring until {@link regionTriangulationIsHealthy} or no vertex left to drop. */
-function squeezeDegenerateVertices(ring: readonly Point2D[]): Point2D[] {
-  let current = removeCollinearVertices(ring);
-  for (let guard = current.length + 2; guard >= 0; guard -= 1) {
-    if (regionTriangulationIsHealthy(current, [])) {
-      return current;
-    }
-    if (current.length <= 3) {
-      return current;
-    }
-    let dropAt = 0;
-    let minAbs = Infinity;
-    const count = current.length;
-    for (let i = 0; i < count; i += 1) {
-      const a = current[(i + count - 1) % count];
-      const b = current[i];
-      const c = current[(i + 1) % count];
-      const cross = Math.abs(
-        (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x),
-      );
-      if (cross < minAbs) {
-        minAbs = cross;
-        dropAt = i;
-      }
-    }
-    current = current.filter((_, index) => index !== dropAt);
-  }
-  return current;
-}
-
-function removeCollinearVertices(ring: readonly Point2D[]): Point2D[] {
-  const count = ring.length;
-  if (count < 3) {
-    return ring.slice();
-  }
-  const out: Point2D[] = [];
-  for (let i = 0; i < count; i += 1) {
-    const a = ring[(i + count - 1) % count];
-    const b = ring[i];
-    const c = ring[(i + 1) % count];
-    const cross = (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x);
-    if (cross !== 0) {
-      out.push(b);
-    }
-  }
-  if (out.length < 3) {
-    return ring.slice();
-  }
-  return out.length === count ? (ring as Point2D[]) : out;
-}
-
-/**
- * Recursively bisects a hole-free outline until each piece triangulates.
- * Only splits along vertex chords that both halves can triangulate.
- */
-function splitRingForTriangulation(ring: readonly Point2D[]): Point2D[][] {
-  const clean = removeCollinearVertices(ring);
-  try {
-    triangulatePolygon(clean, []);
-    return [clean];
-  } catch {
-    // not simple enough for the ear clipper — try one split
-  }
-  for (let split = 2; split < clean.length - 1; split += 1) {
-    const first = clean.slice(0, split + 1);
-    const second = clean.slice(split).concat([clean[0]]);
-    try {
-      triangulatePolygon(first, []);
-      triangulatePolygon(second, []);
-      return [
-        ...splitRingForTriangulation(first),
-        ...splitRingForTriangulation(second),
-      ];
-    } catch {
-      continue;
-    }
-  }
-  return [clean];
-}
-
-/**
- * Drops arrangement faces whose interior lies inside a larger painted face, so
- * triangulation does not double-count overlapping tiles.
- */
-function cullNestedArrangementRegions(
-  regions: readonly PathFillRings[],
-): PathFillRings[] {
-  if (regions.length <= 1) {
-    return regions.slice();
-  }
-  const keep = regions.map(() => true);
-  for (let i = 0; i < regions.length; i += 1) {
-    if (!keep[i]) {
-      continue;
-    }
-    let cx = 0;
-    let cy = 0;
-    for (const point of regions[i].outline) {
-      cx += point.x;
-      cy += point.y;
-    }
-    cx /= regions[i].outline.length;
-    cy /= regions[i].outline.length;
-    const areaI = Math.abs(doubleSignedArea(regions[i].outline));
-    for (let j = 0; j < regions.length; j += 1) {
-      if (i === j || !keep[j]) {
-        continue;
-      }
-      const areaJ = Math.abs(doubleSignedArea(regions[j].outline));
-      if (areaJ <= areaI) {
-        continue;
-      }
-      if (windingNumber(cx, cy, regions[j].outline) !== 0) {
-        keep[i] = false;
-        break;
-      }
-    }
-  }
-  return regions.filter((_, index) => keep[index]);
-}
-
-/** The winding number of the input rings at `point`. */
-function windingAt(
-  rings: readonly (readonly Point2D[])[],
-  point: Point2D,
-  weights: readonly number[] = rings.map(() => 1),
-): number {
-  return rings.reduce(
-    (sum, ring, index) =>
-      sum + (weights[index] ?? 1) * windingNumber(point.x, point.y, ring),
-    0,
+  return [simpleRing([a, b, d]), simpleRing([b, c, d])].filter(
+    (tile): tile is Point2D[] => tile !== undefined,
   );
 }
 
-/**
- * A point used to read the fill rule for an arrangement face: the vertex
- * average when it lies inside the face, otherwise {@link ringProbe}'s nudge.
- */
-function ringRepresentativeProbe(ring: readonly Point2D[]): Point2D {
-  let x = 0;
-  let y = 0;
-  for (const point of ring) {
-    x += point.x;
-    y += point.y;
+function simpleRing(points: readonly Point2D[]): Point2D[] | undefined {
+  const unique: Point2D[] = [];
+  for (const point of points) {
+    const last = unique[unique.length - 1];
+    if (last !== undefined && last.x === point.x && last.y === point.y) {
+      continue;
+    }
+    unique.push(point);
   }
-  x /= ring.length;
-  y /= ring.length;
-  if (windingNumber(x, y, ring) !== 0) {
-    return { x, y };
-  }
-  return ringProbe(ring);
-}
-
-/**
- * A point strictly inside a ring: its longest edge's midpoint nudged to the
- * left when the ring is counter-clockwise and to the right when it is not.
- *
- * Every ring here is a face of the arrangement, so a nudge smaller than the
- * face is strictly inside it and the winding read at that point is the face's
- * own answer.
- */
-function ringProbe(ring: readonly Point2D[]): Point2D {
-  const inward = doubleSignedArea(ring) > 0 ? 1 : -1;
-  let bestIndex = 0;
-  let bestLength = -1;
-  for (let i = 0; i < ring.length; i += 1) {
-    const a = ring[i];
-    const b = ring[(i + 1) % ring.length];
-    const length = Math.hypot(b.x - a.x, b.y - a.y);
-    if (length > bestLength) {
-      bestLength = length;
-      bestIndex = i;
+  if (unique.length >= 3) {
+    const first = unique[0];
+    const last = unique[unique.length - 1];
+    if (last.x === first.x && last.y === first.y) {
+      unique.pop();
     }
   }
-  const a = ring[bestIndex];
-  const b = ring[(bestIndex + 1) % ring.length];
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
-  const length = bestLength === 0 ? 1 : bestLength;
-  const step = Math.min(length * 1e-3, 1e-3);
-  return {
-    x: (a.x + b.x) / 2 - inward * (dy / length) * step,
-    y: (a.y + b.y) / 2 + inward * (dx / length) * step,
-  };
-}
-
-/** Whether `inner` is a hole strictly nested in `outer`, not touching at a vertex. */
-function enclosesRing(
-  outer: readonly Point2D[],
-  inner: readonly Point2D[],
-): boolean {
-  for (const p of inner) {
-    for (const q of outer) {
-      if (p.x === q.x && p.y === q.y) {
-        return false;
-      }
-    }
+  const signed = unique.length < 3 ? 0 : doubleSignedArea(unique);
+  if (unique.length < 3 || Math.abs(signed) < 1e-12) {
+    return undefined;
   }
-  const probe = ringProbe(inner);
-  return windingNumber(probe.x, probe.y, outer) !== 0;
-}
-
-/**
- * Where the fill rule puts a piece: keep it as it runs, reverse it, or drop it.
- *
- * The test is the fill state on the piece's **left** side, a hair off its
- * midpoint, against the original rings. The piece is a boundary of the painted
- * set exactly when the left is painted and the right is not — `keep` — or the
- * reverse — `reverse` — and contributes nothing when both sides agree, which is
- * what removes a piece running through the middle of a painted region.
- */
-function pieceState(
-  edge: CutEdge,
-  rings: readonly (readonly Point2D[])[],
-  fillRule: FillRule,
-  ringWeights: readonly number[],
-  maxProbeStep: number,
-): "keep" | "reverse" | "drop" {
-  const dx = edge.to.x - edge.from.x;
-  const dy = edge.to.y - edge.from.y;
-  const length = Math.hypot(dx, dy);
-  if (length === 0) {
-    return "drop";
+  if (signed < 0) {
+    unique.reverse();
   }
-  const midX = (edge.from.x + edge.to.x) / 2;
-  const midY = (edge.from.y + edge.to.y) / 2;
-  // A hair off the edge, small enough to stay inside the face on each side and
-  // large enough that a rounding in the winding test cannot land on the edge.
-  const step = Math.min(length * 1e-4, maxProbeStep);
-  const leftX = midX - (dy / length) * step;
-  const leftY = midY + (dx / length) * step;
-  const rightX = midX + (dy / length) * step;
-  const rightY = midY - (dx / length) * step;
-  const left = filledAt(rings, leftX, leftY, fillRule, ringWeights);
-  const right = filledAt(rings, rightX, rightY, fillRule, ringWeights);
-  if (left === right) {
-    return "drop";
-  }
-  return left ? "keep" : "reverse";
-}
-
-/** Whether the fill rule paints the point over `rings`. */
-function filledAt(
-  rings: readonly (readonly Point2D[])[],
-  x: number,
-  y: number,
-  fillRule: FillRule,
-  ringWeights: readonly number[],
-): boolean {
-  return paints(
-    rings.reduce(
-      (sum, ring, index) =>
-        sum + (ringWeights[index] ?? 1) * windingNumber(x, y, ring),
-      0,
-    ),
-    fillRule,
-  );
+  return unique;
 }
 
 /** Whether the fill rule paints a winding number (§51). */
 function paints(winding: number, fillRule: FillRule): boolean {
   return fillRule === "even-odd" ? (winding & 1) !== 0 : winding !== 0;
-}
-
-/**
- * Stitches directed pieces into closed rings, turning left at each vertex.
- *
- * Pieces are visited in order, so the walk and every ring it produces are
- * deterministic. Each vertex of the surviving set has equal numbers of leaving
- * and arriving pieces (the painted region's boundary is a closed curve), so the
- * walk always finds a way out — and taking the next piece **counter-clockwise**
- * from the arriving direction keeps it on the painted region's boundary rather
- * than cutting a corner through it, which is what makes a bowtie's two lobes two
- * separate rings.
- */
-function stitchPieces(pieces: readonly CutEdge[]): Point2D[][] {
-  const unused = pieces.map((piece) => ({ from: piece.from, to: piece.to }));
-  const rings: Point2D[][] = [];
-  while (unused.length > 0) {
-    const start = unused.shift();
-    if (start === undefined) break;
-    const ring: Point2D[] = [start.from];
-    let current = start;
-    for (let guard = pieces.length + 1; guard >= 0; guard -= 1) {
-      if (current.to.x === start.from.x && current.to.y === start.from.y) {
-        break;
-      }
-      ring.push(current.to);
-      const next = nextPiece(unused, current);
-      if (next < 0) break;
-      current = unused.splice(next, 1)[0];
-    }
-    const signed = doubleSignedArea(ring);
-    if (ring.length >= 3 && signed > 0) {
-      rings.push(ring);
-    } else if (ring.length >= 3 && signed < 0) {
-      rings.push(ring.slice().reverse());
-    }
-  }
-  // A stitch that walks a vertex twice covers two faces that touch only there.
-  // Splitting on the repeat turns them back into the two faces the arrangement
-  // describes, which is what keeps a bowtie two regions and stops the output
-  // from being a polygon whose boundary revisits a point.
-  return rings.flatMap(splitOnRepeatedVertex);
-}
-
-/**
- * Splits a ring wherever a vertex recurs, so each piece is a **simple** ring.
- *
- * A boundary that revisits a point is the stitched signature of two faces
- * meeting there. The two occurrences divide the walk into two closed walks —
- * the run between them, and the rest of the ring rejoined — so both pieces are
- * kept, each closed implicitly. Recursing handles three or more faces meeting
- * at one point.
- */
-function splitOnRepeatedVertex(ring: readonly Point2D[]): Point2D[][] {
-  const pieces: Point2D[][] = [];
-  const pending: Point2D[][] = [ring.slice()];
-  for (
-    let guard = ring.length + 2;
-    guard >= 0 && pending.length > 0;
-    guard -= 1
-  ) {
-    const current = pending.pop();
-    if (current === undefined) break;
-    let splitAt = -1;
-    let firstAt = -1;
-    outer: for (let i = 0; i < current.length; i += 1) {
-      for (let j = i + 1; j < current.length; j += 1) {
-        if (current[i].x === current[j].x && current[i].y === current[j].y) {
-          splitAt = j;
-          firstAt = i;
-          break outer;
-        }
-      }
-    }
-    if (splitAt < 0) {
-      const signed = doubleSignedArea(current);
-      if (current.length >= 3 && signed > 0) {
-        pieces.push(current);
-      } else if (current.length >= 3 && signed < 0) {
-        pieces.push(current.slice().reverse());
-      }
-      continue;
-    }
-    // The run between the two occurrences is one closed loop…
-    const loop = current.slice(firstAt, splitAt);
-    // …and the rest of the ring, its two ends now joined, is the other.
-    const rest = current
-      .slice(0, firstAt + 1)
-      .concat(current.slice(splitAt + 1));
-    if (loop.length >= 3) pending.push(loop);
-    if (rest.length >= 3) pending.push(rest);
-  }
-  return pieces;
-}
-
-/**
- * Index of the piece to take after `current`: among the unused pieces leaving
- * `current.to`, the first met rotating counter-clockwise from the reverse of the
- * arriving direction.
- */
-function nextPiece(
-  unused: readonly { from: Point2D; to: Point2D }[],
-  current: { from: Point2D; to: Point2D },
-): number {
-  const backX = current.from.x - current.to.x;
-  const backY = current.from.y - current.to.y;
-  let best = -1;
-  for (let i = 0; i < unused.length; i += 1) {
-    const candidate = unused[i];
-    if (
-      candidate.from.x !== current.to.x ||
-      candidate.from.y !== current.to.y
-    ) {
-      continue;
-    }
-    if (best < 0) {
-      best = i;
-      continue;
-    }
-    const incumbent = unused[best];
-    if (
-      ccwAngleGreater(
-        candidate.to.x - candidate.from.x,
-        candidate.to.y - candidate.from.y,
-        incumbent.to.x - incumbent.from.x,
-        incumbent.to.y - incumbent.from.y,
-        backX,
-        backY,
-      )
-    ) {
-      best = i;
-    }
-  }
-  return best;
-}
-
-/**
- * Whether `(ax, ay)` is further counter-clockwise from the reference `(rx, ry)`
- * than `(bx, by)` is, on the full `(0, 2π]` sweep.
- *
- * A half-plane key first — the `atan2` branch cut placed on the reference ray —
- * then a cross product inside one half, so the answer is exact for any two
- * non-zero vectors and no transcendental decides a stitch.
- */
-function ccwAngleGreater(
-  ax: number,
-  ay: number,
-  bx: number,
-  by: number,
-  rx: number,
-  ry: number,
-): boolean {
-  const halfA = halfOf(ax, ay, rx, ry);
-  const halfB = halfOf(bx, by, rx, ry);
-  if (halfA !== halfB) {
-    return halfA > halfB;
-  }
-  return rx * ay - ry * ax < rx * by - ry * bx;
-}
-
-/** Which half of the sweep from `r` a direction lies in: 0 for `[0, π)`, 1 for `[π, 2π)`. */
-function halfOf(ax: number, ay: number, rx: number, ry: number): number {
-  const cross = rx * ay - ry * ax;
-  const dot = rx * ax + ry * ay;
-  return cross > 0 || (cross === 0 && dot > 0) ? 0 : 1;
 }
 
 /** One flattened subpath. */

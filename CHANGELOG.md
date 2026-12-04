@@ -8,6 +8,29 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-04 — Contact shadows recorded as a documented r187 absence
+
+- `docs/R187-POSTPROCESSING.md` gains an Absence row for contact shadows
+  (#1388): the pinned `three@0.187.0` ships no contact-shadow module in
+  `examples/jsm/postprocessing` (30 modules, none with a filename matching
+  /contact/i) and no contact-shadow export anywhere in the package — a walk
+  of `examples/jsm/**` (including `tsl/` and `objects/`), `src/` and `build/`
+  finds no filename and no export statement matching /contact/i, and the
+  word appears only inside comment lines in three example files. r187's
+  contact-shadow example composes the effect from existing passes (an
+  orthographic depth render plus `HorizontalBlurShader` and
+  `VerticalBlurShader`); fourJS has native equivalents for those composing
+  pieces, and the ledger row names them without claiming pixel parity.
+- New `packages/render/tests/r187-contact-shadow-absence.test.ts` pins the
+  installed package at 0.187.0, resolves `examples/jsm/postprocessing`
+  through `require.resolve("three/addons")`, asserts the 30-module listing
+  by name (so removing the directory check fails the test), scans the whole
+  installed package for /contact/i filenames and export statements, confines
+  the word contact to comment lines, and verifies the ledger row's verified
+  facts. `TODO.md` no longer lists contact shadows as an open lighting
+  follow-up, and `docs/R187-PARITY-STATUS.md` records the absence in its
+  postprocessing row. Parity ledger delta 0 — no r187 name is credited.
+
 ### 2026-12-04 — The `.four` binary package writer
 
 - `@fourjs/serialization` writes §79's binary scene package.
@@ -115,12 +138,14 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 - `@fourjs/geometry`'s `Path.fillRings` now answers §51's fill rules for a
   contour whose edges **cross or touch**, instead of grouping it as one nesting
-  ring and letting the tessellator refuse the result. Every edge is split where
-  another edge crosses it or ends on it, the pieces are classified by the fill
-  state on their filled side, stitched into simple closed rings, and each ring
-  kept exactly when the rule paints the face it bounds. The output is a set of
-  simple polygons — every crossing is now a vertex — so `triangulatePolygon`
-  accepts it.
+  ring and letting the tessellator refuse the result. Crossing input is filled
+  as convex triangles of the y-banded painted set (event ordinates at vertices
+  and proper crossings; winding along each band). Non-crossing rings still take
+  the nesting pass. The output tiles are simple, so `triangulatePolygon`
+  accepts them. A stitch-and-centroid-probe of painted-boundary pieces over-
+  counted extra faces and dropped skinny painted lobes against a 200-seed
+  scanline oracle; dense grid sampling and a dense y-scan on the original
+  edges agreed with the oracle, not the stitch.
 - The bowtie `(0,0)-(1,1)-(0,1)-(1,0)` is **not** a fill-rule discriminator, and
   the plan's original sentence said it was. Its lobes wind `+1` and `−1`;
   neither rule reads the sign, so **both rules paint both lobes** and the total
