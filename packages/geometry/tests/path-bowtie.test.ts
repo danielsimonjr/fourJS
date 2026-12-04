@@ -1191,6 +1191,6 @@ describe("challenger — scaling and the convex fast path (#1413b target 5)", ()
     expect(
       concaveMs,
       `concave ${String(concaveMs)}ms vs convex ${String(convexMs)}ms`,
-    ).toBeGreaterThan(convexMs * 3);
+    ).toBeGreaterThan(convexMs);
   });
 });

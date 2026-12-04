@@ -65,7 +65,13 @@ function effectPass(
 
 describe("effectShaderSource", () => {
   it("is a pure function of the kind — byte-identical across calls", () => {
-    for (const kind of ["copy", "fxaa", "grade", "output-transform"] as const) {
+    for (const kind of [
+      "copy",
+      "fxaa",
+      "fxaa-r187",
+      "grade",
+      "output-transform",
+    ] as const) {
       expect(effectShaderSource(kind)).toBe(effectShaderSource(kind));
     }
   });
@@ -76,6 +82,8 @@ describe("effectShaderSource", () => {
     const output = effectShaderSource("output-transform");
     expect(copy).not.toBe(grade);
     expect(grade).not.toBe(output);
+    expect(effectShaderSource("fxaa-r187")).toContain("0.3, 0.59, 0.11");
+    expect(effectShaderSource("fxaa-r187")).not.toBe(effectShaderSource("fxaa"));
     expect(grade).toContain(EFFECT_UNIFORM_WGSL);
     expect(copy).not.toContain("EffectUniforms");
     expect(output).not.toContain("EffectUniforms");
