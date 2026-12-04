@@ -870,6 +870,8 @@ describe("typeface glyphs with overlapping contours", () => {
     const mesh = font.geometry("A", { depth: 10, bevelEnabled: false });
     const { positions, normals, indices } = mesh;
     expect(indices).toBeDefined();
+    expect(normals).toBeDefined();
+    if (normals === undefined || indices === undefined) return;
     let internal = 0;
     const covers = (x: number, y: number): boolean => {
       // Size 1 over resolution 10 scales the font units by 0.1: [0,2]² ∪ [1,3]².

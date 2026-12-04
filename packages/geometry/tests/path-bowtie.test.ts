@@ -430,7 +430,7 @@ describe("§51 extruded crossing contours have no internal walls", () => {
         capped: true,
       });
       const { positions, normals, indices } = mesh;
-      if (indices === undefined) continue;
+      if (indices === undefined || normals === undefined) continue;
       for (let i = 0; i < indices.length; i += 3) {
         const a = indices[i];
         const b = indices[i + 1];
