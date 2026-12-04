@@ -8,6 +8,39 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-04 — OBJ write-then-read round trip compared with r187 (#1408d)
+
+- `packages/fourjs/tests/obj-roundtrip-r187.test.mjs` writes one asymmetric
+  triangle under a parent that is rotated about an off-axis, scaled by three
+  different factors and translated, then reads the text back with both the
+  native `createObjLoader()` and the r187 add-on `OBJLoader.parse`. A second
+  row writes the same scene through r187 `OBJExporter.parse` and reads it back
+  with both loaders, and a third writes, reads, re-instantiates through
+  `instantiateObj` and writes again.
+- Every row compares the vertex count and each of the three world-space
+  positions, plus the object name, the material name and the three `vn`
+  directions, against the other engine and against an arithmetic oracle
+  written in the fixture. The oracle applies the authored quaternion, scale
+  and translation from the rotation-matrix form, with no fourJS or r187 matrix
+  class, so two readers agreeing on a wrong file cannot pass. The parent is
+  asymmetric — the three corners share no x value — so a transposed rotation,
+  a swapped corner or a dropped scale factor changes the numbers. Both writers
+  emit world-space positions and world-space normals (fourJS through the
+  inverse transpose of the linear part, r187 through `Matrix3.getNormalMatrix`),
+  so the reloaded normals are the authored directions transformed rather than
+  face normals.
+- Five r187 `OBJExporter` behaviours are recorded divergences, not copied, and
+  each is asserted on both sides: the exporter never reads
+  `geometry.drawRange`, so a submitted sub-range writes the skipped triangles
+  too; a mirrored mesh keeps the authored winding because the face record has
+  no determinant test, so its world-space front face points inward; every point
+  index goes on one `p` record, which Wavefront reads as a polyline; `usemtl`
+  is skipped when the material has no name (and there is no id fallback); and
+  the exporter has no way to write a `mtllib` record at all.
+- No package behaviour changed. Ledger delta **0** — the `OBJExporter.parse`
+  and `OBJLoader.js` rows now record the comparison, and the documented lower
+  bound stays **815 of 819**.
+
 ### 2026-12-04 — TGA decoder compared with r187 TGALoader (#1408c)
 
 - `packages/assets/tests/tga-r187.test.mjs` decodes the same bytes with the

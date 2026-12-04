@@ -10,6 +10,35 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-04 — **#1408d OBJ round trip (closes #1408, ledger delta 0).** r187
+  `OBJExporter.parse` transforms positions by `matrixWorld` and normals by
+  `Matrix3.getNormalMatrix( mesh.matrixWorld )` then `normalize()`, so its `v`
+  and `vn` records are **world space**; fourJS `exportObj` does the same with
+  `linear.invert().transpose()`. Text equality holds for `v` records (both
+  print the float64 world position with `String`), but fourJS rounds normals to
+  float32 first (`objNumber`) and r187 does not, so `vn` records agree only to
+  the float32 rounding; compare normals at 1e-7 and their float32 roundings
+  exactly. Attribute block order also differs: fourJS interleaves `v`/`vt`/`vn`
+  per vertex, r187 writes the vertex block, then UVs, then normals — compare
+  records, never line by line.
+- 2026-12-04 — **#1408d divergences (assert both sides, do not copy).** r187
+  `OBJExporter` ignores `geometry.drawRange` (loops run to `vertices.count` /
+  `indices.count`); keeps a mirrored mesh's authored winding (face record is
+  `indices.getX( i + m ) + 1`, no determinant test) while fourJS reverses the
+  corner order on a negative determinant; writes every point index on **one**
+  `p` record (a polyline to Wavefront) where fourJS writes one per point, even
+  though r187's own `OBJLoader.addPointGeometry` still decodes one point per
+  index; guards `usemtl` with `if ( mesh.material && mesh.material.name )` and
+  has no id fallback; and cannot write `mtllib` at all (`output` starts empty
+  and only `parseMesh`/`parseLine`/`parsePoints` append).
+- 2026-12-04 — **`Group.rotation.set(x, y, z)` is not Euler angles.** In fourJS
+  `Node.rotation` is the live `Quaternion`, so `rotation.set(x, y, z)` leaves
+  `w` at 0 and the local matrix becomes all-NaN, which
+  `exportMeshSceneObj` then refuses with "OBJ mesh transforms must be finite
+  and affine." Author a rotated parent with `rotation.fromArray([x, y, z, w])`
+  or `rotation.setFromEuler(...)`; the r187 equivalent is
+  `object.quaternion.set(...)`.
+
 - 2026-12-04 — **#1408c TGA comparison (Part of #1408, ledger delta 0).** r187
   `TGALoader.parse` returns RGBA8 `data` indexed `(y * width + x) * 4` with
   `y = 0` the **top** image row, plus `flipY: true`, `generateMipmaps: true`
