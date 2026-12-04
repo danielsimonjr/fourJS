@@ -430,6 +430,127 @@ export async function createAddonSceneInputs(gpu) {
     reference.render(refScene, refCamera);
   }
 
+  async function rerenderAtLookAt(eye, target, quaternion) {
+    camera.transform.position.set(eye[0], eye[1], eye[2]);
+    camera.transform.rotation.set(
+      quaternion[0],
+      quaternion[1],
+      quaternion[2],
+      quaternion[3],
+    );
+    camera.updateProjectionMatrix();
+    const refCamera = referenceSceneParts.camera;
+    refCamera.position.set(eye[0], eye[1], eye[2]);
+    refCamera.quaternion.set(
+      quaternion[0],
+      quaternion[1],
+      quaternion[2],
+      quaternion[3],
+    );
+    refCamera.updateProjectionMatrix();
+    resolveWorldTransforms(scene);
+    for (const pass of passes) {
+      box.material = pass.boxMaterial;
+      sphere.material = pass.sphereMaterial;
+      const {
+        scene: refScene,
+        camera: refCam,
+        box: refBox,
+        sphere: refSphere,
+      } = referenceSceneParts;
+      refBox.material =
+        pass.texture === "color"
+          ? refBoxColor
+          : pass.texture === "depth"
+            ? refDepthMaterial
+            : refBoxNormalMaterial;
+      refSphere.material =
+        pass.texture === "color"
+          ? refSphereColor
+          : pass.texture === "depth"
+            ? refDepthMaterial
+            : refSphereNormalMaterial;
+      if (pass.texture === "depth") {
+        native.render(
+          scene,
+          [{ ...view, clearColor: pass.nativeClear }],
+          undefined,
+          colorTarget,
+        );
+        native.renderEffect({
+          kind: "effect",
+          source: colorTarget.colorTexture,
+          target: depthTarget,
+          effect: {
+            kind: "graph",
+            graph: depthGraph.graph(),
+            sourceDepth: true,
+          },
+        });
+      } else {
+        const tgt = pass.texture === "color" ? colorTarget : normalTarget;
+        native.render(
+          scene,
+          [{ ...view, clearColor: pass.nativeClear }],
+          undefined,
+          tgt,
+        );
+      }
+      const refTarget =
+        pass.texture === "color"
+          ? refColorTarget
+          : pass.texture === "depth"
+            ? refDepthTarget
+            : refNormalTarget;
+      reference.setRenderTarget(refTarget);
+      reference.setClearColor(pass.refClear(), 1);
+      reference.render(refScene, refCam);
+    }
+    const colourBytes = new Uint8Array(await native.readPixels(colorTarget));
+    const depthWords = new Float32Array(await native.readPixels(depthTarget));
+    const normalWords = new Float32Array(await native.readPixels(normalTarget));
+    const stagingBuilder = new ShaderGraphBuilder("screen");
+    const word = stagingBuilder.unary(
+      "round",
+      stagingBuilder.sampler("sourceDepth").swizzle("x").multiply(16777215),
+    );
+    stagingBuilder.output.color = stagingBuilder
+      .vec4(
+        word.divide(65536).floor(),
+        word.divide(256).floor().mod(256),
+        word.mod(256),
+        255,
+      )
+      .divide(255);
+    const staging = new RenderTarget({
+      width: SIZE,
+      height: SIZE,
+      format: "rgba8",
+      depth: false,
+    });
+    native.renderEffect({
+      kind: "effect",
+      source: colorTarget.colorTexture,
+      target: staging,
+      effect: {
+        kind: "graph",
+        graph: stagingBuilder.graph(),
+        sourceDepth: true,
+      },
+    });
+    const packedDepth = new Uint8Array(await native.readPixels(staging));
+    staging.dispose();
+    const depth24 = Array.from(
+      { length: SIZE * SIZE },
+      (_, i) =>
+        (packedDepth[4 * i] * 65536 +
+          packedDepth[4 * i + 1] * 256 +
+          packedDepth[4 * i + 2]) /
+        16777215,
+    );
+    return { colourBytes, depthWords, normalWords, depth24 };
+  }
+
   async function dispose() {
     for (const material of [boxColor, sphereColor, boxNormals, sphereNormals])
       material.dispose();
@@ -471,6 +592,7 @@ export async function createAddonSceneInputs(gpu) {
       normal: refNormalTarget,
     },
     dispose,
+    rerenderAtLookAt,
   };
 }
 
