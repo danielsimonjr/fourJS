@@ -746,6 +746,37 @@ Maximum call stack size exceeded` inside `Node.build()` and r187's readback
   `three/src/...` imports are still in `screen-coordinate-page.ts`; its DPR-1
   rows pass, but a new multi-pass comparison should not copy that import style.
 
+- 2026-12-04 — #1486 **supersedes the "still in screen-coordinate-page.ts"
+  note above**: those two `three/src/nodes/display/` imports are gone. That
+  page now imports `RenderOutputNode` and `ScreenNode` by name from `three/tsl`,
+  so the DPR-2 class row #1428 had to skip runs at both ratios in
+  `cube-background.spec.ts` and the WebGPU specs, unchanged tolerances, and the
+  check asserts `dpr` `[1, 2]` for that row instead of trusting a skip.
+  Decision: **the one-graph rule is now enforced, not remembered.**
+  `packages/fourjs/tests/browser-fixture-three-graph.test.mjs` scans every file
+  under `tests/browser/fixtures/` (517 today) and fails a file that imports
+  `three/src/` beside `three/tsl` or `three/webgpu`; static, side-effect and
+  dynamic imports all count, and comments are stripped first because several
+  fixtures cite `three/src` paths in prose. One allowlist pair —
+  `storage-image-page.mjs` + `three/src/nodes/core/constants.js` (`NodeAccess`
+  is not re-exported by `three/tsl` and the module has no imports) — is named
+  with its reason; a second file borrowing it fails, and so does the pinned
+  constants module growing an import. `three/src` inside a **package** test is
+  still fine (no TSL graph there), which is why the guard is scoped to fixtures.
+  Gotcha: `@types/three@0.187.0` declares these two classes only as **default**
+  exports, so `export *` from `src/nodes/TSL.d.ts` never surfaces them;
+  `tests/browser/fixtures/three-tsl-display-nodes.d.ts` re-exports the pinned
+  types by name to keep the import typed without `any`/`@ts-ignore`. Ledger
+  delta **0**; the bound stays **815 of 819**.
+
+- 2026-12-04 — #1486 closer: the three-graph allowlist matches the path
+  relative to `tests/browser/fixtures/`, not the basename, so a nested
+  `storage-image-page.mjs` cannot inherit the constants.js exception.
+  Mixed named `{ type X, Value }` import/export clauses stay runtime loads;
+  `export type { … }` and `export { type X }` stay erased. `strippedOfComments`
+  still deletes comment bodies via `blankedComments` (callers:
+  `check-docs.mjs`, `apply-publish-names.mjs`, the dependency-graph generator).
+
 - **2026-09-20 — Dogfood cycle 10: `math`, `scene`, `core` — the last three
   packages never dogfooded, and the ones everything depends on.** Three
   agents, consumer seat through the umbrella subpaths only, Node + Chrome.

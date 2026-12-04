@@ -24,19 +24,30 @@
  * reads one line differently from a compiler, not a corrupted artifact.
  *
  * Known limit, recorded rather than hidden: a `//` sequence inside a
- * multi-line template literal is stripped as though it began a line comment.
- * `[^:'"`\\]` before the `//` already spares `https://`, a `//` inside a
- * single-line string, and an escaped one; the multi-line case needs a real
- * tokenizer and has never occurred in this tree. It can only make a check
- * blind to a line, never make it fabricate a violation.
+ * multi-line template literal body is still treated as a line comment by
+ * {@link blankedComments}. Single-quoted, double-quoted, and template bodies
+ * without `${}` respect string boundaries. The multi-line-template case has
+ * never occurred in this tree. It can only make a check blind to a line, never
+ * make it fabricate a violation.
  *
  * @param {string} text Source or emitted code.
  * @returns {string} The same text with block and line comments removed.
  */
 export function strippedOfComments(text) {
-  return text
-    .replace(/\/\*[\s\S]*?\*\//g, "")
-    .replace(/(^|[^:'"`\\])\/\/[^\n]*/g, "$1");
+  const blanked = blankedComments(text);
+  let out = "";
+  for (let index = 0; index < text.length; index++) {
+    const c = text[index],
+      b = blanked[index];
+    if (c === b) {
+      out += c;
+      continue;
+    }
+    // Comment body: {@link blankedComments} replaced it with a space.
+    if (b === " " && c !== " ") continue;
+    out += c;
+  }
+  return out;
 }
 
 /**

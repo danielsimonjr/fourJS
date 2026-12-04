@@ -962,7 +962,10 @@ rows build cleanly on both backends. The earlier black readback on
 screen-coordinate-page.ts came from a dual module graph in that harness, not from
 r187; the parity status note for this packet records the import-specifier root
 cause and the stack overflow symptom. r187 needed no change, and no divergence is
-recorded.
+recorded. #1486 removed the last two `three/src` imports from that page and added
+`packages/fourjs/tests/browser-fixture-three-graph.test.mjs`, which fails any
+fixture importing `three/src/` beside `three/tsl` or `three/webgpu`; the
+pixel-ratio-2 class row now runs instead of being skipped.
 
 The comparison also carries a negative control: the same page draws a third row
 with the tone operator and the colour space swapped. r187 cannot build that
