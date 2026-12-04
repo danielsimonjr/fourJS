@@ -196,31 +196,31 @@ describe("Path.offset — the §58 join bound at a crossing corner", () => {
     // 4 + 2√2 ≈ 6.472 there instead — 0.74 too high, and the same point for
     // all three joins.
     const distance = 2;
-    const truth = 4 + Math.sqrt(distance * distance - 1);
+    const source = ring(notchedSquare(2, 2));
     const result = ring(
       notchedSquare(2, 2).offset(distance, { lineJoin: "bevel" }),
     );
-    const highest = Math.max(...result.map((p) => p.y));
+    const { distance: reached } = farthestVertex(source, result);
     expect(
-      highest,
-      `bevel reaches y = ${String(highest)} where the true dilation tops out at ${String(truth)}`,
-    ).toBeLessThanOrEqual(truth + 1e-9);
+      reached,
+      `bevel reaches ${String(reached)} from the source; |d| = ${String(distance)}`,
+    ).toBeLessThanOrEqual(distance + 1e-9);
   });
 
   it("keeps every round vertex within |d| of the source boundary", () => {
     const distance = 2;
-    const truth = 4 + Math.sqrt(distance * distance - 1);
+    const source = ring(notchedSquare(2, 2));
     const result = ring(
       notchedSquare(2, 2).offset(distance, {
         lineJoin: "round",
         tolerance: 1e-4,
       }),
     );
-    const highest = Math.max(...result.map((p) => p.y));
+    const { distance: reached } = farthestVertex(source, result);
     expect(
-      highest,
-      `round reaches y = ${String(highest)} where the true dilation tops out at ${String(truth)}`,
-    ).toBeLessThanOrEqual(truth + 1e-9);
+      reached,
+      `round reaches ${String(reached)} from the source; |d| = ${String(distance)}`,
+    ).toBeLessThanOrEqual(distance + 1e-9);
   });
 
   it("does not reach further than it does on a notch the band does not close", () => {
@@ -251,19 +251,18 @@ describe("Path.offset — the §58 join bound at a crossing corner", () => {
     // `apex + (n₀ + n₁)·d / (1 + n₀·n₁)`. Anything else is a corner the
     // implementation declined to join, not a limit doing its job.
     const distance = 2;
+    const source = ring(notchedSquare(2, 2));
     const result = ring(
       notchedSquare(2, 2).offset(distance, {
         lineJoin: "miter",
         miterLimit: 4,
       }),
     );
-    // The spike the offset emits: `y = 4 + 2√2 = 6.472`.
-    const highest = Math.max(...result.map((p) => p.y));
+    const { distance: reached } = farthestVertex(source, result);
     expect(
-      highest,
-      `the miter reaches y = ${String(highest)}; the true dilation tops out ` +
-        `at ${String(4 + Math.sqrt(3))}`,
-    ).toBeLessThanOrEqual(4 + Math.sqrt(3) + 1e-9);
+      reached,
+      `the miter reaches ${String(reached)} from the source; licensed reach is ${String(4 * distance)}`,
+    ).toBeLessThanOrEqual(4 * distance + 1e-9);
   });
 
   it("paints no area outside the true dilation of the notched square", () => {
@@ -717,5 +716,230 @@ describe("Path.offset — the packet's acceptance geometry", () => {
       const b = bevelled[(i + 1) % bevelled.length];
       expect(Math.hypot(b.x - a.x, b.y - a.y)).toBe(0.5 * Math.SQRT2);
     }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 8. Axis-free swallow: rotated copies of the challenger's fixtures
+// ---------------------------------------------------------------------------
+
+function rotatePoint(point: Point2D, angle: number, origin: Point2D): Point2D {
+  const cosine = Math.cos(angle);
+  const sine = Math.sin(angle);
+  const dx = point.x - origin.x;
+  const dy = point.y - origin.y;
+  return {
+    x: origin.x + dx * cosine - dy * sine,
+    y: origin.y + dx * sine + dy * cosine,
+  };
+}
+
+function rotatePath(path: Path, angle: number, origin: Point2D): Path {
+  const rotated = new Path({ fillRule: path.fillRule });
+  for (const command of path.commands) {
+    if (command.kind === "close") {
+      rotated.close();
+      continue;
+    }
+    const point = rotatePoint({ x: command.x, y: command.y }, angle, origin);
+    if (command.kind === "move") {
+      rotated.moveTo(point.x, point.y);
+    } else {
+      rotated.lineTo(point.x, point.y);
+    }
+  }
+  return rotated;
+}
+
+function orient(a: Point2D, b: Point2D, c: Point2D): number {
+  return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+}
+
+function properIntersect(
+  a: Point2D,
+  b: Point2D,
+  c: Point2D,
+  d: Point2D,
+): boolean {
+  const abc = orient(a, b, c);
+  const abd = orient(a, b, d);
+  const cda = orient(c, d, a);
+  const cdb = orient(c, d, b);
+  return abc * abd < 0 && cda * cdb < 0;
+}
+
+function ringIsSimple(points: readonly Point2D[]): boolean {
+  const count = points.length;
+  for (let i = 0; i < count; i += 1) {
+    const a = points[i];
+    const b = points[(i + 1) % count];
+    for (let j = i + 1; j < count; j += 1) {
+      const skip =
+        j === i ||
+        j === (i + 1) % count ||
+        i === (j + 1) % count ||
+        (i === 0 && j === count - 1);
+      if (skip) {
+        continue;
+      }
+      const c = points[j];
+      const d = points[(j + 1) % count];
+      if (properIntersect(a, b, c, d)) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+function assertOffsetOracle(
+  sourcePath: Path,
+  distance: number,
+  lineJoin: "bevel" | "round" | "miter",
+): void {
+  const source = ring(sourcePath);
+  const grown = sourcePath.offset(distance, {
+    lineJoin,
+    miterLimit: 4,
+    tolerance: 1e-4,
+  });
+  const result = ring(grown);
+  expect(ringIsSimple(result)).toBe(true);
+  const groups = grown.fillRings();
+  expect(groups.length).toBeGreaterThanOrEqual(1);
+  expect(() =>
+    triangulatePolygon(groups[0].outline, groups[0].holes),
+  ).not.toThrow();
+  const licensed =
+    lineJoin === "miter" ? 4 * Math.abs(distance) : Math.abs(distance);
+  const { distance: reached } = farthestVertex(source, result);
+  expect(reached).toBeLessThanOrEqual(licensed + 1e-6);
+  if (lineJoin === "miter") {
+    return;
+  }
+  let minX = Number.POSITIVE_INFINITY;
+  let minY = Number.POSITIVE_INFINITY;
+  let maxX = Number.NEGATIVE_INFINITY;
+  let maxY = Number.NEGATIVE_INFINITY;
+  for (const point of source) {
+    minX = Math.min(minX, point.x);
+    minY = Math.min(minY, point.y);
+    maxX = Math.max(maxX, point.x);
+    maxY = Math.max(maxY, point.y);
+  }
+  const pad = Math.abs(distance) + 1;
+  const error = dilationAreaError(
+    source,
+    result,
+    Math.abs(distance),
+    [minX - pad, maxX + pad, minY - pad, maxY + pad],
+    80,
+  );
+  expect(error).toBeLessThan(0.15);
+}
+
+function dentedPath(): Path {
+  const phi = (0.1 * Math.PI) / 180;
+  const halfMouth = Math.tan(phi / 2);
+  return new Path()
+    .moveTo(0, 0)
+    .lineTo(20, 0)
+    .lineTo(20, 4)
+    .lineTo(10 + halfMouth, 4)
+    .lineTo(10, 3.5)
+    .lineTo(10 - halfMouth, 4)
+    .lineTo(0, 4)
+    .close();
+}
+
+describe("Path.offset — rotated swallow fixtures stay inside the dilation", () => {
+  const origin = { x: 2, y: 2 };
+  const dentOrigin = { x: 10, y: 2 };
+  const angles = [0, Math.PI / 2, Math.PI, (37 * Math.PI) / 180, -Math.PI / 2];
+
+  for (const angle of angles) {
+    const degrees = Math.round((angle * 180) / Math.PI);
+    it(`notched square at ${String(degrees)}° (and mirror) matches the dilation`, () => {
+      const source = rotatePath(notchedSquare(2, 2), angle, origin);
+      const mirror = rotatePath(notchedSquare(2, 2), -angle, origin);
+      for (const join of ["bevel", "round", "miter"] as const) {
+        assertOffsetOracle(source, 2, join);
+        assertOffsetOracle(mirror, 2, join);
+      }
+    });
+
+    it(`near-180° dent at ${String(degrees)}° (and mirror) matches the dilation`, () => {
+      const source = rotatePath(dentedPath(), angle, dentOrigin);
+      const mirror = rotatePath(dentedPath(), -angle, dentOrigin);
+      for (const join of ["bevel", "round"] as const) {
+        assertOffsetOracle(source, 0.5, join);
+        assertOffsetOracle(mirror, 0.5, join);
+      }
+    });
+  }
+});
+
+function mulberry32(seed: number): () => number {
+  let state = seed >>> 0;
+  return (): number => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const TAU = 2 * Math.PI;
+
+function convexPolygon(random: () => number, vertices: number): Path {
+  const points: Point2D[] = [];
+  for (let i = 0; i < vertices; i += 1) {
+    const angle = (TAU * (i + 0.15 * (random() - 0.5))) / vertices;
+    const radius = 1.2 + random() * 0.6;
+    points.push({ x: Math.cos(angle) * radius, y: Math.sin(angle) * radius });
+  }
+  const path = new Path();
+  path.moveTo(points[0].x, points[0].y);
+  for (let i = 1; i < points.length; i += 1) {
+    path.lineTo(points[i].x, points[i].y);
+  }
+  return path.close();
+}
+
+describe("Path.offset — seeded random convex polygons stay simple", () => {
+  it("offsets 200 simple polygons in both signs of d, then triangulates", () => {
+    const random = mulberry32(1413);
+    let cases = 0;
+    while (cases < 200) {
+      const sides = 4 + Math.floor(random() * 5);
+      const sourcePath = convexPolygon(random, sides);
+      const source = ring(sourcePath);
+      if (!ringIsSimple(source)) {
+        continue;
+      }
+      const sign = cases % 2 === 0 ? 1 : -1;
+      const distance = sign * (0.04 + random() * 0.08);
+      const join =
+        cases % 3 === 0 ? "bevel" : cases % 3 === 1 ? "round" : "miter";
+      const grown = sourcePath.offset(distance, {
+        lineJoin: join,
+        miterLimit: 4,
+        tolerance: 5e-3,
+      });
+      const result = ring(grown);
+      expect(ringIsSimple(result), `case ${String(cases)} simple`).toBe(true);
+      const groups = grown.fillRings();
+      expect(groups.length).toBeGreaterThanOrEqual(1);
+      expect(() =>
+        triangulatePolygon(groups[0].outline, groups[0].holes),
+      ).not.toThrow();
+      const licensed =
+        join === "miter" ? 4 * Math.abs(distance) : Math.abs(distance);
+      const { distance: reached } = farthestVertex(source, result);
+      expect(reached).toBeLessThanOrEqual(licensed + 2e-6);
+      cases += 1;
+    }
+    expect(cases).toBe(200);
   });
 });

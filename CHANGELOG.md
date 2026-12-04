@@ -75,8 +75,11 @@ specification; until then, entries are grouped by date under **Unreleased**.
   two offset segments **cross** — a reflex corner grown outward, or any convex
   corner of a ring shrunk inward — the contour takes the offset lines'
   intersection only when that point lies on both segments' extents; otherwise
-  §58 joins apply and a swallow-band cap keeps narrow-notch offsets inside the
-  true dilation and simple for §52. An **open**
+  a swallowed run is dropped and the gap is joined through the offset-side
+  intersection of the radius-`|d|` disks at the surviving vertices (round
+  fans around those vertices when `lineJoin` is `round`). That construction
+  is a function of the two vertices and the signed distance, not of a
+  coordinate axis. An **open**
   subpath offsets to the closed boundary of the ribbon between the subpath
   and its offset curve (Clipper's `etOpen*` answer), so §58's caps have
   geometry to describe: `butt` cuts through the endpoint, `square` extends

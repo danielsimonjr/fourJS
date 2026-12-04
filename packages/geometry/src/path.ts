@@ -903,9 +903,13 @@ export class Path {
    * `tolerance` from it. Where the two offset segments **cross** — a reflex
    * corner grown outward, or any convex corner of a ring shrunk inward — the
    * contour takes the intersection of the two offset lines when that point
-   * lies on both segments' extents; otherwise the join rules above apply (for
-   * example when the notch is narrower than the band and the offset walls
-   * would otherwise meet far outside the true dilation).
+   * lies on both segments' extents. When it does not — a notch narrower than
+   * the band, whose offset walls would meet far outside the true dilation —
+   * the swallowed vertices are dropped and the gap is joined through the
+   * offset-side intersection of the radius-`|distance|` disks at the two
+   * surviving vertices (a vertex-centred round fan when `lineJoin` is
+   * `round`). That construction is a function of the two vertices and the
+   * signed distance; it does not prefer an axis.
    *
    * An **open** subpath offsets to the closed boundary of the region between
    * the subpath and its offset curve — the ribbon — because a lone offset
@@ -1625,11 +1629,6 @@ function distanceToPolyline(
   return best;
 }
 
-/**
- * The farthest point from `vertex` toward `candidate` that still lies within
- * `distance` of the source polyline — the cap when a miter or crossing join
- * would otherwise overshoot the true offset band.
- */
 /** Whether offset segments cross at `v` without a join point on both extents. */
 function offsetVertexNeedsCrossingFallback(
   points: readonly Point2D[],
@@ -1679,9 +1678,9 @@ function offsetVertexNeedsCrossingFallback(
   const dy = b.y - a.y;
   const alongA = (dx * dirB.y - dy * dirB.x) / cross;
   const alongB = (dx * dirA.y - dy * dirA.x) / cross;
-  const eps = 1e-9;
   const lenIn = segLen[incoming];
   const lenOut = segLen[outgoing];
+  const eps = 1e-6 * Math.max(1, lenIn, lenOut);
   return !(
     alongA >= -lenIn - eps &&
     alongA <= eps &&
@@ -1695,9 +1694,9 @@ function clampOffsetJoinPoint(
   candidate: Point2D,
   source: readonly Point2D[],
   closed: boolean,
-  distance: number,
+  reach: number,
 ): Point2D {
-  const limit = Math.abs(distance);
+  const limit = Math.abs(reach);
   const tolerance = Math.max(1e-12, limit * 1e-12);
   if (distanceToPolyline(source, closed, candidate) <= limit + tolerance) {
     return candidate;
@@ -1720,6 +1719,78 @@ function clampOffsetJoinPoint(
     x: vertex.x + (candidate.x - vertex.x) * low,
     y: vertex.y + (candidate.y - vertex.y) * low,
   };
+}
+
+/**
+ * The two intersections of equal-radius circles at `a` and `b`, or nothing
+ * when the disks are disjoint or coincident. Axis-free: the perpendicular
+ * offset from the midpoint is built from `(b − a)`, never from a coordinate
+ * axis.
+ */
+function equalCircleIntersections(
+  a: Point2D,
+  b: Point2D,
+  radius: number,
+): Point2D[] {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const dist = Math.hypot(dx, dy);
+  if (dist === 0 || radius <= 0) {
+    return [];
+  }
+  const reach = 2 * radius;
+  if (dist > reach + 1e-9) {
+    return [];
+  }
+  const midX = (a.x + b.x) * 0.5;
+  const midY = (a.y + b.y) * 0.5;
+  const half = dist * 0.5;
+  const heightSq = radius * radius - half * half;
+  if (heightSq <= 1e-18) {
+    return [{ x: midX, y: midY }];
+  }
+  const height = Math.sqrt(Math.max(0, heightSq));
+  const ux = dx / dist;
+  const uy = dy / dist;
+  return [
+    { x: midX + uy * height, y: midY - ux * height },
+    { x: midX - uy * height, y: midY + ux * height },
+  ];
+}
+
+/**
+ * The intersection of the radius-`|distance|` disks at `left` and `right`
+ * that lies to the offset side of the chord `left → right` — right of travel
+ * for a positive distance, left for a negative one. That point is the
+ * Minkowski vertex of a swallowed run: it does not depend on which way the
+ * notch points.
+ */
+function swallowGapPoint(
+  left: Point2D,
+  right: Point2D,
+  distance: number,
+): Point2D | undefined {
+  const radius = Math.abs(distance);
+  const hits = equalCircleIntersections(left, right, radius);
+  if (hits.length === 0) {
+    return undefined;
+  }
+  const dirX = right.x - left.x;
+  const dirY = right.y - left.y;
+  const rightX = dirY;
+  const rightY = -dirX;
+  const sign = distance >= 0 ? 1 : -1;
+  let best = hits[0];
+  let bestScore = Number.NEGATIVE_INFINITY;
+  for (const hit of hits) {
+    const score =
+      sign * ((hit.x - left.x) * rightX + (hit.y - left.y) * rightY);
+    if (score > bestScore) {
+      bestScore = score;
+      best = hit;
+    }
+  }
+  return best;
 }
 
 /**
@@ -1785,16 +1856,65 @@ function offsetChain(
       ),
     );
   }
-  const neighborCrossingFallback = (v: number): boolean => {
-    if (!closed) {
-      return false;
+  /**
+   * Vertices whose offset walls do not meet on both finite extents *and*
+   * whose neighbouring disks of radius `|distance|` do meet: the notch (or
+   * spike) is swallowed, and the contour jumps from the vertex before the
+   * run to the vertex after it through those disks' offset-side intersection.
+   * Runs whose disks do not meet keep the vertex and honour `lineJoin`
+   * about it. Nothing here reads a coordinate axis.
+   */
+  const swallowSkip: boolean[] = new Array<boolean>(count).fill(false);
+  if (closed) {
+    const radius = Math.abs(distance);
+    for (let start = 0; start < count; start += 1) {
+      if (!crossingFallbackVertex[start]) {
+        continue;
+      }
+      const pred = (start - 1 + count) % count;
+      if (crossingFallbackVertex[pred]) {
+        continue;
+      }
+      let end = start;
+      for (let step = 0; step < count - 1; step += 1) {
+        const next = (end + 1) % count;
+        if (!crossingFallbackVertex[next]) {
+          break;
+        }
+        end = next;
+      }
+      const left = pred;
+      const right = (end + 1) % count;
+      const incoming = (start - 1 + segments) % segments;
+      const outgoing = start % segments;
+      const sumX = normX[incoming] + normX[outgoing];
+      const sumY = normY[incoming] + normY[outgoing];
+      const denominator =
+        1 +
+        (normX[incoming] * normX[outgoing] + normY[incoming] * normY[outgoing]);
+      const far =
+        Math.abs(denominator) > 1e-18 &&
+        distanceToPolyline(points, closed, {
+          x: points[start].x + (sumX * distance) / denominator,
+          y: points[start].y + (sumY * distance) / denominator,
+        }) >
+          radius + 1e-6;
+      const span = Math.hypot(
+        points[right].x - points[left].x,
+        points[right].y - points[left].y,
+      );
+      if (far && span <= 2 * radius + 1e-9 && left !== right) {
+        let v = start;
+        for (;;) {
+          swallowSkip[v] = true;
+          if (v === end) {
+            break;
+          }
+          v = (v + 1) % count;
+        }
+      }
     }
-    const prev = (v - 1 + count) % count;
-    const next = (v + 1) % count;
-    return crossingFallbackVertex[prev] || crossingFallbackVertex[next];
-  };
-  const swallowBand =
-    closed && crossingFallbackVertex.some((needsFallback) => needsFallback);
+  }
 
   const out: Point2D[] = [];
   const push = (point: Point2D): void => {
@@ -1832,30 +1952,104 @@ function offsetChain(
     };
   };
 
-  let swallowCapY: number | undefined;
-  if (swallowBand) {
-    for (let v = 0; v < count; v += 1) {
-      if (!crossingFallbackVertex[v]) {
-        continue;
+  const joinSweep = (
+    vertex: Point2D,
+    from: Point2D,
+    to: Point2D,
+    turn: number,
+  ): number =>
+    turn === 0
+      ? distance > 0
+        ? Math.PI
+        : -Math.PI
+      : Math.atan2(
+          (from.x - vertex.x) * (to.y - vertex.y) -
+            (from.y - vertex.y) * (to.x - vertex.x),
+          (from.x - vertex.x) * (to.x - vertex.x) +
+            (from.y - vertex.y) * (to.y - vertex.y),
+        );
+
+  const emitLineJoin = (
+    vertex: Point2D,
+    incoming: number,
+    outgoing: number,
+    a: Point2D,
+    b: Point2D,
+    turn: number,
+  ): void => {
+    if (lineJoin === "round") {
+      push(a);
+      for (const point of offsetArcFan(
+        vertex,
+        a,
+        joinSweep(vertex, a, b, turn),
+        tolerance,
+      )) {
+        push(point);
       }
-      const incoming = (v - 1 + segments) % segments;
-      const outgoing = v % segments;
-      const tip = clampOffsetJoinPoint(
-        points[v],
-        intersection(points[v], incoming, outgoing),
-        points,
-        closed,
-        distance,
-      );
-      swallowCapY =
-        swallowCapY === undefined ? tip.y : Math.max(swallowCapY, tip.y);
+      push(b);
+      return;
     }
-  }
-  const applySwallowCap = (point: Point2D): Point2D => {
-    if (swallowCapY === undefined || point.y <= swallowCapY + 1e-9) {
-      return point;
+    if (lineJoin === "miter") {
+      const sumX = normX[incoming] + normX[outgoing];
+      const sumY = normY[incoming] + normY[outgoing];
+      const length = Math.sqrt(sumX * sumX + sumY * sumY);
+      if (
+        length > 0 &&
+        1 / ((sumX * normX[incoming] + sumY * normY[incoming]) / length) <=
+          miterLimit
+      ) {
+        const tip = clampOffsetJoinPoint(
+          vertex,
+          intersection(vertex, incoming, outgoing),
+          points,
+          closed,
+          miterLimit * Math.abs(distance),
+        );
+        push(tip);
+        return;
+      }
     }
-    return { x: point.x, y: swallowCapY };
+    push(a);
+    push(b);
+  };
+
+  const emitGap = (left: number, right: number): void => {
+    const incoming = (left - 1 + segments) % segments;
+    const outgoing = right % segments;
+    const start = offsetPoint(points[left], incoming);
+    const end = offsetPoint(points[right], outgoing);
+    const gap = swallowGapPoint(points[left], points[right], distance);
+    if (gap === undefined) {
+      push(start);
+      push(end);
+      return;
+    }
+    if (lineJoin === "round") {
+      push(start);
+      for (const point of offsetArcFan(
+        points[left],
+        start,
+        joinSweep(points[left], start, gap, 1),
+        tolerance,
+      )) {
+        push(point);
+      }
+      push(gap);
+      for (const point of offsetArcFan(
+        points[right],
+        gap,
+        joinSweep(points[right], gap, end, 1),
+        tolerance,
+      )) {
+        push(point);
+      }
+      push(end);
+      return;
+    }
+    push(start);
+    push(gap);
+    push(end);
   };
 
   if (!closed) {
@@ -1864,6 +2058,22 @@ function offsetChain(
   const first = closed ? 0 : 1;
   const last = closed ? count - 1 : count - 2;
   for (let v = first; v <= last; v += 1) {
+    if (closed && swallowSkip[v]) {
+      continue;
+    }
+    const pred = (v - 1 + count) % count;
+    const succ = (v + 1) % count;
+    if (closed && swallowSkip[pred]) {
+      continue;
+    }
+    if (closed && swallowSkip[succ]) {
+      let right = succ;
+      while (swallowSkip[right]) {
+        right = (right + 1) % count;
+      }
+      emitGap(v, right);
+      continue;
+    }
     const incoming = (v - 1 + segments) % segments;
     const outgoing = v % segments;
     const vertex = points[v];
@@ -1888,9 +2098,9 @@ function offsetChain(
         const dy = b.y - a.y;
         const alongA = (dx * dirB.y - dy * dirB.x) / cross;
         const alongB = (dx * dirA.y - dy * dirA.x) / cross;
-        const eps = 1e-9;
         const lenIn = segLen[incoming];
         const lenOut = segLen[outgoing];
+        const eps = 1e-6 * Math.max(1, lenIn, lenOut);
         if (
           alongA >= -lenIn - eps &&
           alongA <= eps &&
@@ -1904,81 +2114,10 @@ function offsetChain(
           continue;
         }
       }
-      push(
-        applySwallowCap(
-          clampOffsetJoinPoint(
-            vertex,
-            intersection(vertex, incoming, outgoing),
-            points,
-            closed,
-            distance,
-          ),
-        ),
-      );
+      emitLineJoin(vertex, incoming, outgoing, a, b, turn);
       continue;
     }
-    if (separated && neighborCrossingFallback(v)) {
-      push(
-        applySwallowCap(
-          clampOffsetJoinPoint(
-            vertex,
-            intersection(vertex, incoming, outgoing),
-            points,
-            closed,
-            distance,
-          ),
-        ),
-      );
-      continue;
-    }
-    if (lineJoin === "round") {
-      // The signed rotation taking `a − vertex` onto `b − vertex` is the one
-      // bulging to the offset side; the hairpin's is a half turn, whose sign
-      // is the offset's.
-      const sweep =
-        turn === 0
-          ? distance > 0
-            ? Math.PI
-            : -Math.PI
-          : Math.atan2(
-              (a.x - vertex.x) * (b.y - vertex.y) -
-                (a.y - vertex.y) * (b.x - vertex.x),
-              (a.x - vertex.x) * (b.x - vertex.x) +
-                (a.y - vertex.y) * (b.y - vertex.y),
-            );
-      push(swallowBand ? applySwallowCap(a) : a);
-      for (const point of offsetArcFan(vertex, a, sweep, tolerance)) {
-        push(swallowBand ? applySwallowCap(point) : point);
-      }
-      push(swallowBand ? applySwallowCap(b) : b);
-      continue;
-    }
-    // `miter` and `bevel` share the intersection: the miter keeps it when its
-    // reach stays within the limit, and both fall back to the bevel — the
-    // straight bridge from `a` to `b` — otherwise. The hairpin's normal sum
-    // is zero, its length with it, and every finite limit bevels, as in §52.
-    if (lineJoin === "miter") {
-      const sumX = normX[incoming] + normX[outgoing];
-      const sumY = normY[incoming] + normY[outgoing];
-      const length = Math.sqrt(sumX * sumX + sumY * sumY);
-      if (
-        length > 0 &&
-        1 / ((sumX * normX[incoming] + sumY * normY[incoming]) / length) <=
-          miterLimit
-      ) {
-        let tip = intersection(vertex, incoming, outgoing);
-        if (
-          swallowBand &&
-          distanceToPolyline(points, closed, tip) > Math.abs(distance) + 1e-9
-        ) {
-          tip = clampOffsetJoinPoint(vertex, tip, points, closed, distance);
-        }
-        push(applySwallowCap(tip));
-        continue;
-      }
-    }
-    push(swallowBand ? applySwallowCap(a) : a);
-    push(swallowBand ? applySwallowCap(b) : b);
+    emitLineJoin(vertex, incoming, outgoing, a, b, turn);
   }
   if (!closed) {
     push(offsetPoint(points[count - 1], segments - 1));
