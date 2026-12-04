@@ -8,6 +8,35 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-04 — SSR and FXAA compared on the shared scene inputs (#1409e-5)
+
+- New `tests/browser/fixtures/addon-scene-trace-page.mjs` and its oracle,
+  check and both Playwright specs compare r187 `SSRShader` and
+  `FXAAShader` over the shared 32×32 scene-input harness on WebGL2 and
+  WebGPU, with `packages/fourjs/tests/r187-shader-addons-e5.test.mjs`
+  pinning the packet scope and the transcriptions. `SSRShader` runs
+  `maxDistance` (2/8) and `thickness` (0.05/0.5) rows; the harness's
+  visible surfaces reflect into empty space under the harness camera, so
+  the renderer-free port traces zero writes over all 1024 texels on either
+  engine's images and the rows hold the miss path three-way: the depth
+  decode, the view reconstruction, the reflection vector, the screen-space
+  march, the far-plane skip, r187's backfaces-as-opaque break (structural
+  at the far-plane samples because the unpacked background normal is
+  exactly zero — 845 of 1024 texels light up under a wrong-`tNormal`
+  mutation) and the no-write destination, reproduced through r187
+  `SSRPass`'s own beauty composite so the write-only-on-hit module's
+  destination is well defined. `SELECTIVE` runs on a 1×1 white
+  `tMetalness`, `MAX_STEP` overrides the module's never-marching default
+  0, and `DISTANCE_ATTENUATION`/`FRESNEL` are off so `op` is the raw
+  uniform fourJS's strength mirrors; the `thickness` pair is documented as
+  minThickness-dominated and inert on this scene. The #1409d-b FXAA
+  divergence sentence is now a measurement: r187's catlikecoding port and
+  fourJS's `{kind: "fxaa"}` quality variant are different algorithms that
+  agree exactly on flat interiors and differ at the harness edges by
+  measured per-channel deltas up to 0.571, each engine held to its own
+  transcription and the engine delta to the derived one. Ledger delta 0;
+  `docs/R187-SHADER-ADDONS.md` and the shared scope test are untouched.
+
 ### 2026-12-04 — Contact shadows recorded as a documented r187 absence
 
 - `docs/R187-POSTPROCESSING.md` gains an Absence row for contact shadows
