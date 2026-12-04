@@ -41,6 +41,29 @@ specification; until then, entries are grouped by date under **Unreleased**.
   `matrixWorld`; r187's world-space march on a general affine mesh is
   [#1508](https://github.com/danielsimonjr/fourJS/issues/1508).
 
+### 2026-12-04 — Contact shadows recorded as a documented r187 absence
+
+- `docs/R187-POSTPROCESSING.md` gains an Absence row for contact shadows
+  (#1388): the pinned `three@0.187.0` ships no contact-shadow module in
+  `examples/jsm/postprocessing` (30 modules, none with a filename matching
+  /contact/i) and no contact-shadow export anywhere in the package — a walk
+  of `examples/jsm/**` (including `tsl/` and `objects/`), `src/` and `build/`
+  finds no filename and no export statement matching /contact/i, and the
+  word appears only inside comment lines in three example files. r187's
+  contact-shadow example composes the effect from existing passes (an
+  orthographic depth render plus `HorizontalBlurShader` and
+  `VerticalBlurShader`); fourJS has native equivalents for those composing
+  pieces, and the ledger row names them without claiming pixel parity.
+- New `packages/render/tests/r187-contact-shadow-absence.test.ts` pins the
+  installed package at 0.187.0, resolves `examples/jsm/postprocessing`
+  through `require.resolve("three/addons")`, asserts the 30-module listing
+  by name (so removing the directory check fails the test), scans the whole
+  installed package for /contact/i filenames and export statements, confines
+  the word contact to comment lines, and verifies the ledger row's verified
+  facts. `TODO.md` no longer lists contact shadows as an open lighting
+  follow-up, and `docs/R187-PARITY-STATUS.md` records the absence in its
+  postprocessing row. Parity ledger delta 0 — no r187 name is credited.
+
 ### 2026-12-04 — The `.four` binary package writer
 
 - `@fourjs/serialization` writes §79's binary scene package.
