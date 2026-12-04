@@ -439,8 +439,9 @@ export function registerAddonSceneMotionTest(): void {
     }
 
     // --- the measured terms the rows carry are measurements --------------
-    // `HALFTONE_EXACT_MEASURED` and `HALFTONE_SCATTER_DELTA` are documented as
-    // the worst observed gaps; the test asserts the observation it documents.
+    // `HALFTONE_EXACT_MEASURED` (4.8e-3) is the enclosing bound of the measured
+    // 4.612e-3 gap between the closed form at texel centres and ShaderPass's
+    // sampled output; `HALFTONE_SCATTER_DELTA` is the scatter-row hash term.
     expect(
       worstExact.delta,
       "the zero-scatter rows match the port within the documented measurement",
