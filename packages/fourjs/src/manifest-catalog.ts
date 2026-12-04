@@ -27,7 +27,9 @@
  * ```
  *
  * `get(key)` stays synchronous. Streaming and hot-reload are A-18; the
- * §80 `.four` binary is the other A-16 half — neither is this packet.
+ * §79 `.four` binary package is the other A-16 half — its layout is specified in
+ * `docs/guides/four-binary.md` and its writer and reader are #1407b/#1407c, so
+ * none of this is a binary-format change.
  */
 
 import {
