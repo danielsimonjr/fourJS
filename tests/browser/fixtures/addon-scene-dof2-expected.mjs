@@ -64,6 +64,8 @@ import {
   SIZE,
   SPHERE_CENTER,
   SPHERE_RADIUS,
+  bilinearFootprint as sharedBilinearFootprint,
+  bilinearSample,
   halfFloatUnit,
   sceneTexel,
 } from "./addon-scene-inputs-expected.mjs";
@@ -188,9 +190,6 @@ export function imageTexel(bx, by) {
   return sceneTexel(bx, by).color.map(quantise);
 }
 
-/** Clamp a texel coordinate to the image, the sampler's `clamp-to-edge` addressing. */
-const clampIndex = (value, max) => Math.min(max, Math.max(0, value));
-
 /**
  * Bilinear sample of the harness colour image at a continuous texel
  * coordinate, `clamp-to-edge`, exactly what `texture2D(tColor, uv)` performs
@@ -198,39 +197,12 @@ const clampIndex = (value, max) => Math.min(max, Math.max(0, value));
  * coordinates: `(0.5, 0.5)` is the centre of texel `(0, 0)`.
  */
 export function sampleImage(x, y) {
-  const fx = x - 0.5;
-  const fy = y - 0.5;
-  const x0 = Math.floor(fx);
-  const y0 = Math.floor(fy);
-  const tx = fx - x0;
-  const ty = fy - y0;
-  const at = (bx, by) =>
-    imageTexel(clampIndex(bx, SIZE - 1), clampIndex(by, SIZE - 1));
-  const a = at(x0, y0);
-  const b = at(x0 + 1, y0);
-  const c = at(x0, y0 + 1);
-  const d = at(x0 + 1, y0 + 1);
-  return [0, 1, 2, 3].map(
-    (channel) =>
-      a[channel] * (1 - tx) * (1 - ty) +
-      b[channel] * tx * (1 - ty) +
-      c[channel] * (1 - tx) * ty +
-      d[channel] * tx * ty,
-  );
+  return bilinearSample((bx, by) => imageTexel(bx, by), x, y);
 }
 
 /** The four texels a bilinear sample at `(x, y)` mixes. */
 export function bilinearFootprint(x, y) {
-  const fx = x - 0.5;
-  const fy = y - 0.5;
-  const x0 = Math.floor(fx);
-  const y0 = Math.floor(fy);
-  return [
-    [x0, y0],
-    [x0 + 1, y0],
-    [x0, y0 + 1],
-    [x0 + 1, y0 + 1],
-  ].map(([bx, by]) => [clampIndex(bx, SIZE - 1), clampIndex(by, SIZE - 1)]);
+  return sharedBilinearFootprint(x, y);
 }
 
 // ---------------------------------------------------------------------------
@@ -472,25 +444,7 @@ export const MIP_LEVELS = (() => {
 /** Bilinear sample of one mip level at a continuous texel coordinate, `clamp-to-edge`. */
 export function sampleMip(level, x, y) {
   const size = level.length;
-  const fx = x - 0.5;
-  const fy = y - 0.5;
-  const x0 = Math.floor(fx);
-  const y0 = Math.floor(fy);
-  const tx = fx - x0;
-  const ty = fy - y0;
-  const at = (bx, by) =>
-    level[clampIndex(by, size - 1)][clampIndex(bx, size - 1)];
-  const a = at(x0, y0);
-  const b = at(x0 + 1, y0);
-  const c = at(x0, y0 + 1);
-  const d = at(x0 + 1, y0 + 1);
-  return [0, 1, 2, 3].map(
-    (channel) =>
-      a[channel] * (1 - tx) * (1 - ty) +
-      b[channel] * tx * (1 - ty) +
-      c[channel] * (1 - tx) * ty +
-      d[channel] * tx * ty,
-  );
+  return bilinearSample((bx, by) => level[by][bx], x, y, size, size);
 }
 
 /**
