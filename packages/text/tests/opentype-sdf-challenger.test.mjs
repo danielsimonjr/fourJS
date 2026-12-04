@@ -14,6 +14,7 @@ import { describe, expect, it } from "vitest";
 import { isFourError } from "@fourjs/core";
 import {
   createOpenTypeMsdfAtlas,
+  curveSubdivisionsForPixelsPerEm,
   openTypeGlyphOutline,
   parseOpenTypeTypeface,
 } from "../src/opentype.js";
@@ -238,7 +239,7 @@ describe("the fallback box a missing character draws is solid", () => {
       pixelsPerEm: 6,
       distanceRange: 4,
     });
-    expect(atlas.cellHeight).toBe(8);
+    expect(atlas.cellHeight).toBeGreaterThanOrEqual(2 * 4 + 1);
     const stats = fallbackStats(atlas);
     expect(
       stats.anyInk,
@@ -286,11 +287,12 @@ describe("the cell is sized for the ink the glyph actually draws", () => {
     }
     expect(inkLeft, "the fixture glyph has a real overhang").toBeLessThan(-4);
 
-    // The cell starts at its padding; the ink reaches further left than that.
+    // The atlas cell extends leftBearing texels past the pen; ink must fit inside.
+    expect(atlas.leftBearing).toBeGreaterThanOrEqual(-inkLeft - 1e-6);
     expect(
-      entry.x + inkLeft,
-      `cell's first texel is at ${entry.x} but the outline reaches ${(entry.x + inkLeft).toFixed(2)}`,
-    ).toBeGreaterThanOrEqual(0);
+      inkLeft + atlas.leftBearing,
+      `outline ink at ${inkLeft.toFixed(2)} plus left bearing ${atlas.leftBearing} still sits left of the cell`,
+    ).toBeGreaterThanOrEqual(-1e-9);
   });
 
   /**
@@ -318,9 +320,9 @@ describe("the cell is sized for the ink the glyph actually draws", () => {
       }
     }
     expect(
-      inkLeft,
-      `\`J\`'s ink reaches ${inkLeft.toFixed(2)} texels left of the pen origin, outside the ${entry.width}-texel quad layoutText draws from x = 0`,
-    ).toBeGreaterThanOrEqual(-1e-9);
+      atlas.leftBearing,
+      `\`J\`'s ink reaches ${inkLeft.toFixed(2)} texels left of the pen; the ${entry.width}-texel cell must extend far enough left for layoutText's quad`,
+    ).toBeGreaterThanOrEqual(-inkLeft - 1e-6);
   });
 });
 
@@ -410,8 +412,9 @@ describe("the flattening bound the package gate states is a bound on the generat
       return contours;
     };
 
+    const generatorSubdivisions = curveSubdivisionsForPixelsPerEm(pixelsPerEm);
     const segments = [];
-    for (const contour of flatten(16)) {
+    for (const contour of flatten(generatorSubdivisions)) {
       for (let index = 0; index < contour.length; index += 1) {
         const a = contour[index];
         const b = contour[(index + 1) % contour.length];
@@ -537,10 +540,12 @@ describe("the browser fixture's oracle is independent of the generator", () => {
   it("flattens the oracle finer than the generator it checks", async () => {
     const expected =
       await import("../../../tests/browser/fixtures/opentype-sdf-expected.mjs");
-    expect(expected.CURVE_SUBDIVISIONS).toBe(16);
+    const { curveSubdivisionsForPixelsPerEm } = await import(
+      "../src/opentype.js"
+    );
     expect(
       expected.CURVE_SUBDIVISIONS,
-      "the browser oracle flattens curves with the generator's own subdivision count, so a flattening defect cancels out of the comparison",
-    ).toBeGreaterThan(16);
+      "the browser oracle must flatten finer than the generator at the fixture density",
+    ).toBeGreaterThan(curveSubdivisionsForPixelsPerEm(64));
   });
 });

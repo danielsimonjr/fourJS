@@ -3,15 +3,15 @@
 The §79 scene file has two spellings. `*.four.json` is the shipped one: canonical
 JSON text that [`@fourjs/serialization`](../../packages/serialization/README.md)
 produces with `encodeSceneDocument` and validates with `decodeSceneDocument`.
-`*.four` is the binary package. **Its layout is specified here and versioned
-here; the writer implements it and no reader does yet** — the writer is #1407b
-and the reader is #1407c, and both build on this page and on the constants this
+`*.four` is the binary package. **Its layout is specified and versioned here,
+and the writer and the reader both implement it** — the writer is #1407b and
+the reader is #1407c, and both build on this page and on the constants this
 page is pinned to.
 
 | Written by | Ships today | Where the contract lives                               |
 | ---------- | ----------- | ------------------------------------------------------ |
 | #1407b     | yes         | this page + `FOUR_BINARY_*` in `@fourjs/serialization` |
-| #1407c     | no          | this page + the same constants                         |
+| #1407c     | yes         | this page + the same constants                         |
 
 The constants are a live declaration, not a copy of this page:
 `docs/COMPATIBILITY.md`'s format-version table is generated from them by
@@ -96,6 +96,14 @@ definitions remain clean". Their ids are reserved in version 1 — a future vers
 defines their payloads without renumbering anything — and a version-1 reader
 neither writes nor interprets them.
 
+A re-saving writer takes those chunks back through the `preserved` input: one
+`{ id, bytes, position }` entry per preserved chunk, where `position` counts the
+written sections that preceded it. The writer re-emits each entry immediately
+before written section `position` (the last group after the final written
+section), never copying more than the bytes it was handed and never
+interpreting any of them, so a load/save cycle on an already-valid file is
+byte-identical.
+
 Inside a `BLOB` payload the key length is an unsigned 16-bit little-endian
 integer counting the key bytes that follow. Those key bytes are UTF-8 (no
 terminator). Every byte after the key is the embedded resource; the sum of the
@@ -109,24 +117,34 @@ package budget. A writer refuses a longer key rather than truncating it. A
 fails rule 4 or 5 below.
 
 **Well-formed manifest and `BLOB` keys.** Every manifest key and every `BLOB`
-key must be well-formed Unicode: no lone surrogate code units. The writer refuses
-ill-formed keys with `INVALID_SCENE_GRAPH` rather than letting `TextEncoder`
-replace a surrogate with U+FFFD (bytes `EF BF BD`), which would let two distinct
-JavaScript strings share the same UTF-8 bytes and break ascending-key order and
-determinism. Accepted keys are sorted and written by their UTF-8 bytes; that
-order is total because well-formed strings encode injectively. `MANI` `url` and
-`hash` values, and the `SCEN` document, are not UTF-8-encoded as raw strings:
-they pass through `JSON.stringify`, which escapes a lone surrogate as `\udXXX`,
-so those fields round-trip without U+FFFD substitution. Empty `BLOB` keys are
-refused as empty, not as ill-formed — the empty string is well-formed Unicode.
+key must be well-formed Unicode: no lone surrogate code units. The writer and
+reader share one gate (`assertPackageKey` in `@fourjs/serialization`): empty keys
+are refused as empty, not as ill-formed, and ill-formed keys are refused with
+`INVALID_SCENE_GRAPH` rather than letting `TextEncoder` replace a surrogate with
+U+FFFD (bytes `EF BF BD`), which would let two distinct JavaScript strings share
+the same UTF-8 bytes and break ascending-key order and determinism. A manifest
+key named `__proto__` is an ordinary row, assigned with `Object.defineProperty`
+on decode so `JSON.parse`'s own-key semantics cannot re-parent the manifest
+object. Accepted keys are sorted and written by their UTF-8 bytes; that order is
+total because well-formed strings encode injectively. `MANI` `url` and `hash`
+values, and the `SCEN` document, are not UTF-8-encoded as raw strings: they
+pass through `JSON.stringify`, which escapes a lone surrogate as `\udXXX`, so
+those fields round-trip without U+FFFD substitution.
+
+**One row per `MANI` key in the wire text.** `JSON.parse` last-wins on duplicate
+top-level keys, which would silently drop manifest rows and break byte-identical
+re-save. The reader scans the `MANI` payload text and refuses a repeated key
+with `INVALID_SCENE_GRAPH` before it builds the in-memory manifest.
 
 ## Writer (#1407b)
 
-`encodeFourBinaryPackage({ document, manifest?, blobs? })` in
-[`@fourjs/serialization`](../../packages/serialization/README.md) emits exactly
+`encodeFourBinaryPackage({ document, manifest?, blobs?, preserved? })` in
+[`@fourjs/serialization`](../../packages/serialization/README.md)'s
+`four-binary-writer.ts` emits exactly
 the bytes above: the header, a `SCEN` chunk whose payload is
 `encodeSceneDocument(document)`'s UTF-8 bytes, an optional `MANI` chunk in
-canonical key order, and one `BLOB` chunk per embedded asset in the same order.
+canonical key order, one `BLOB` chunk per embedded asset in the same order, and
+every `preserved` chunk re-emitted at the position it was read at (§80).
 It writes `PHYS`, `ANIM` and `REPL` never, and it refuses with
 `INVALID_SCENE_GRAPH` a manifest or `BLOB` key that is not well-formed Unicode,
 a `blobs` argument that is not an array, a `BLOB` whose key the manifest does
@@ -138,6 +156,17 @@ reader must reject.
 
 ## Reader semantics (#1407c)
 
+`decodeFourBinaryPackage(bytes)` in
+[`@fourjs/serialization`](../../packages/serialization/README.md)'s
+`four-binary-reader.ts` walks the
+header and the chunk records and returns `{ document, manifest?, blobs?,
+preserved? }`: the scene document from the `SCEN` payload via
+`decodeSceneDocument`, the manifest rows from the `MANI` payload validated by
+the same row check the writer applies, one `{ key, bytes }` per `BLOB` chunk in
+key order, and every reserved or unknown chunk as opaque `{ id, bytes,
+position }` entries. Passing the decoded result back to
+`encodeFourBinaryPackage` re-emits the package byte for byte.
+
 These rules are in addition to version negotiation and the §96 length checks
 below. They do not interpret reserved or unknown payloads; preservation rules
 still apply to chunks whose ids this build does not define.
@@ -147,7 +176,10 @@ A package with no `SCEN` chunk is refused with `FourError` code
 `INVALID_SCENE_GRAPH`. A second `SCEN` chunk is refused with
 `INVALID_SCENE_GRAPH`, and a second `MANI` chunk is refused with
 `INVALID_SCENE_GRAPH` as well. The reader does not keep the first and warn, and
-it does not return a partial scene.
+it does not return a partial scene. A `MANI` payload that is a JSON object
+declaring no key is refused with `INVALID_SCENE_GRAPH` for the same reason: the
+canonical form writes no `MANI` chunk for an empty manifest, so a package
+carrying one could not be re-saved byte-identically.
 
 **Canonical order for known written sections.** After the header, each chunk
 whose id is `SCEN`, `MANI`, or `BLOB` must appear in the same relative order
@@ -196,6 +228,21 @@ comparable in a review:
   emit it in its original position relative to its neighbours. Preservation is not
   interpretation: the payload stays opaque bytes, and a version-1 reader never
   executes one — it never becomes a scene node, a resource key, or code.
+
+- **Byte-identical re-save for valid on-disk packages.** When a package's
+  `SCEN` payload is already canonical scene text, a load through
+  `decodeFourBinaryPackage` and a save through `encodeFourBinaryPackage` are
+  byte-identical if the file was valid: the decoded value carries
+  `manifestPayloadBytes` (the exact `MANI` bytes read) and `headerExtensionBytes`
+  (header bytes `[16, headerBytes)` when the header is wider than 16), and the
+  writer re-emits those only while they still describe the package being saved.
+  An edited, added, or removed live `manifest` row rebuilds canonical `MANI`
+  text instead of the stale original bytes. `headerExtensionBytes` is padding
+  after the 16-byte prefix; `formatVersion`, `flags`, `headerBytes`,
+  `chunkCount`, and `byteLength` are always rewritten from the package being
+  saved, so a later edit that changes the chunk table cannot keep a stale
+  header word. A writer-authored package is already canonical, so those fields
+  are absent.
 
 ## Version negotiation (§80, §90)
 
@@ -289,5 +336,5 @@ that can say what a valid scene is.
 | all six ids                            | `FOUR_BINARY_SECTION_IDS`, `isFourBinarySectionId` |
 
 All of them are exported by `@fourjs/serialization` (and therefore by the umbrella
-`fourJS/serialization`). The package's README records that the writer and reader
-are staged; this page is the contract they implement.
+`fourJS/serialization`). The package's README records both halves; this page is
+the contract they implement.

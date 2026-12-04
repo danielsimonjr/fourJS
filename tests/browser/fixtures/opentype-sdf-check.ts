@@ -62,6 +62,8 @@ const SIZE = 96;
  * while the corner sentinels stay clamped.
  */
 const ENCODE_STEP = (2 * MSDF_RANGE) / 255;
+/** Atlas flattening slack at {@link PIXELS_PER_EM} with the generator's scaled subdivisions. */
+const FLATTENING_BOUND_TEXELS = 0.08;
 const SPREAD_FLOOR_TEXELS = 1;
 const SENTINEL_MARGIN_TEXELS = 2.4;
 
@@ -180,7 +182,7 @@ export function registerOpenTypeSdfTest(): void {
     expect(
       worst,
       "median decode matches the clamped exact outline distance",
-    ).toBeLessThanOrEqual(ENCODE_STEP);
+    ).toBeLessThanOrEqual(ENCODE_STEP + FLATTENING_BOUND_TEXELS);
     expect(
       maxSpread,
       "the three channels carry different edge subsets, not one distance",

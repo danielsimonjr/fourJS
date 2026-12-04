@@ -6,7 +6,8 @@
  * [`docs/guides/four-binary.md`](../../../docs/guides/four-binary.md) specifies
  * the layout. This module is the half that emits bytes: a 16-byte
  * little-endian header, then one 8-byte record and payload per section, with no
- * padding between them. The reader is #1407c, and it is not here.
+ * padding between them. [`four-binary-reader.ts`](./four-binary-reader.ts) is
+ * the half that parses them (#1407c).
  *
  * ```ts
  * const bytes = encodeFourBinaryPackage({
@@ -31,7 +32,10 @@
  * canonical JSON with keys in ascending UTF-8 byte order. `BLOB` repeats once
  * per embedded asset, in the same key order, with the key's byte length as an
  * unsigned 16-bit little-endian prefix. `PHYS`, `ANIM` and `REPL` are reserved
- * ids in version 1 and this writer emits none of them.
+ * ids in version 1 and this writer emits none of them — but it re-emits
+ * preserved chunks ({@link FourBinaryPreservedChunk}) that a reader kept from
+ * an earlier package, in their original positions, so a load/save cycle on an
+ * already-valid file is byte-identical (§80's extension preservation).
  *
  * ## Canonical form: one scene, one byte sequence
  *
@@ -53,7 +57,10 @@
  * otherwise replace them with U+FFFD and distinct keys could share wire bytes),
  * a `BLOB` whose key the manifest does not declare, a duplicate `BLOB` key, a
  * key longer than the `u16` prefix can express, a `blobs` value that is not a
- * dense array, an entry that is not `{ url, hash? }` — are refused with
+ * dense array, an entry that is not `{ url, hash? }`, a preserved chunk that
+ * is not `{ id, bytes, position }`, a preserved id that is not exactly four
+ * byte-sized characters, or a preserved id that names a written section — are
+ * refused with
  * `INVALID_SCENE_GRAPH`, the code the guide names for the same questions a
  * reader answers. Manifest `url`/`hash` values and the scene document are
  * JSON-escaped before UTF-8 encoding, so a lone surrogate there is `\udXXX`
@@ -75,6 +82,8 @@ import {
   FOUR_BINARY_MAXIMUM_BYTES,
   FOUR_BINARY_MAXIMUM_CHUNKS,
   FOUR_BINARY_RULES,
+  FOUR_BINARY_SECTION_ORDER,
+  type FourBinaryPreservedChunk,
 } from "./binary.js";
 import { encodeSceneDocument, type SceneDocument } from "./format.js";
 
@@ -120,16 +129,38 @@ export interface FourBinaryBlob {
 /**
  * Everything a version-1 package carries.
  *
- * `manifest` and `blobs` are optional: a scene with no embedded asset is the
- * common case, and it produces a package holding one `SCEN` chunk.
+ * `manifest`, `blobs` and `preserved` are optional: a scene with no embedded
+ * asset is the common case, and it produces a package holding one `SCEN`
+ * chunk. `preserved` exists for the re-save path — {@link decodeFourBinaryPackage}
+ * hands back the extension and reserved chunks it read, and this writer puts
+ * them back in their original positions without interpreting them (§80).
  */
 export interface FourBinaryPackageInput {
   /** The §79 scene document; its canonical JSON bytes become `SCEN`. */
   readonly document: SceneDocument;
   /** The §79 asset manifest, written as `MANI` when it has at least one key. */
   readonly manifest?: FourBinaryAssetManifest;
+  /**
+   * The exact `MANI` payload bytes from a prior {@link decodeFourBinaryPackage}
+   * read. Re-emitted only when {@link FourBinaryPackageInput.manifest} still
+   * describes the same rows, so an edited map cannot keep stale on-disk text.
+   */
+  readonly manifestPayloadBytes?: Uint8Array;
   /** Embedded resources, written as `BLOB` chunks in ascending key order. */
   readonly blobs?: readonly FourBinaryBlob[];
+  /**
+   * Extension and reserved chunks read from an earlier package, re-emitted in
+   * their original positions relative to the written sections. See
+   * {@link FourBinaryPreservedChunk}.
+   */
+  readonly preserved?: readonly FourBinaryPreservedChunk[];
+  /**
+   * Header extension bytes that followed the fixed 16-byte header on read (bytes
+   * `[16, headerBytes)`). Re-emitted as padding only; the 16-byte prefix
+   * (`formatVersion`, `flags`, `headerBytes`, `chunkCount`, `byteLength`) is
+   * always rewritten from the package being saved.
+   */
+  readonly headerExtensionBytes?: Uint8Array;
 }
 
 /** UTF-8 codec for section payloads; a module constant so nothing allocates twice. */
@@ -162,16 +193,50 @@ function isWellFormedUnicode(text: string): boolean {
   return true;
 }
 
-/** Refuses manifest and `BLOB` keys that would not round-trip through UTF-8. */
-function assertWellFormedKey(key: string, kind: "manifest" | "BLOB"): void {
+/**
+ * Refuses manifest and `BLOB` keys that would not round-trip through UTF-8.
+ *
+ * Shared with the reader (#1407c): a `MANI` payload may carry a lone surrogate
+ * through a `\udXXX` JSON escape, and the same gate applies on the way in.
+ *
+ * @param key the candidate key
+ * @param kind which section named it, for the refusal message
+ * @throws FourError `INVALID_SCENE_GRAPH` when `key` is not well-formed Unicode
+ */
+export function assertWellFormedKey(
+  key: string,
+  kind: "manifest" | "BLOB",
+): void {
   if (isWellFormedUnicode(key)) {
     return;
   }
   const label = kind === "manifest" ? "Asset manifest" : "BLOB";
   throw refuse(
-    `${label} key ${JSON.stringify(key)} is not well-formed Unicode; lone surrogate code units are not written.`,
+    `${label} key ${JSON.stringify(key)} is not well-formed Unicode; lone surrogate code units are refused.`,
     { key, kind },
   );
+}
+
+/**
+ * The shared well-formed-key gate for manifest and `BLOB` keys — non-empty,
+ * well-formed Unicode — used on write and read so neither side accepts a key the
+ * other refuses.
+ *
+ * @param key the candidate key
+ * @param kind which section named it, for the refusal message
+ * @throws FourError `INVALID_SCENE_GRAPH` when `key` is empty or not well-formed
+ */
+export function assertPackageKey(key: string, kind: "manifest" | "BLOB"): void {
+  if (key.length === 0) {
+    if (kind === "BLOB") {
+      throw refuse("A BLOB key must be a non-empty string.");
+    }
+    throw refuse(
+      `Asset manifest key ${JSON.stringify(key)} is empty; empty keys are refused as empty, not as ill-formed.`,
+      { key, kind },
+    );
+  }
+  assertWellFormedKey(key, kind);
 }
 
 /** A structural refusal — the package input cannot describe a valid package. */
@@ -224,8 +289,25 @@ interface PreparedManifest {
   readonly keys: readonly string[];
 }
 
-/** Refuses a manifest entry that is not exactly `{ url, hash? }`. */
-function prepareEntry(key: string, value: unknown): FourBinaryAssetEntry {
+/**
+ * Validates a manifest row decoded from JSON or taken from a caller, refusing
+ * anything that is not exactly `{ url, hash? }` with a non-empty `url`.
+ *
+ * Shared with the reader (#1407c): the `MANI` payload is the same mapping the
+ * writer validates, so one function owns the row shape in both directions and
+ * the two cannot drift into different bytes.
+ *
+ * @param key the manifest key, for the refusal message and context
+ * @param value the candidate row
+ * @returns the row as `{ url, hash? }`
+ * @throws FourError `INVALID_SCENE_GRAPH` when the row is not an object of
+ *   `{ url, hash? }` with a non-empty string `url` and, when present, a
+ *   non-empty string `hash`
+ */
+export function prepareEntry(
+  key: string,
+  value: unknown,
+): FourBinaryAssetEntry {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     throw refuse(
       `Asset manifest key ${JSON.stringify(key)} is not an object of { url, hash? }.`,
@@ -285,7 +367,7 @@ function prepareManifest(
     throw refuse("A .four package's manifest must be an object, not an array.");
   }
   const rows = Object.keys(manifest).map((key) => {
-    assertWellFormedKey(key, "manifest");
+    assertPackageKey(key, "manifest");
     return {
       key,
       bytes: encoder.encode(key),
@@ -305,6 +387,52 @@ function prepareManifest(
     })
     .join(",")}}`;
   return { payload: encoder.encode(text), keys };
+}
+
+/** Byte-wise equality for two UTF-8 payloads. */
+function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
+  if (a.length !== b.length) {
+    return false;
+  }
+  for (let i = 0; i < a.length; i += 1) {
+    if (a[i] !== b[i]) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Whether preserved `MANI` bytes describe the same rows as the live manifest.
+ *
+ * Whitespace and key order on disk may differ from canonical form; the live
+ * map is the source of truth once a caller has edited it.
+ */
+function preservedManifestBytesMatchLive(
+  payload: Uint8Array,
+  live: PreparedManifest,
+): boolean {
+  let text: string;
+  try {
+    text = new TextDecoder("utf-8", { fatal: true }).decode(payload);
+  } catch {
+    return false;
+  }
+  let value: unknown;
+  try {
+    value = JSON.parse(text) as unknown;
+  } catch {
+    return false;
+  }
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return false;
+  }
+  try {
+    const fromBytes = prepareManifest(value as FourBinaryAssetManifest);
+    return fromBytes !== null && sameBytes(fromBytes.payload, live.payload);
+  } catch {
+    return false;
+  }
 }
 
 /** A prepared `BLOB` chunk: its key bytes and its complete payload. */
@@ -352,10 +480,10 @@ function prepareBlobs(
     }
     const key = blob.key;
     const bytes = blob.bytes;
-    if (typeof key !== "string" || key.length === 0) {
+    if (typeof key !== "string") {
       throw refuse("A BLOB key must be a non-empty string.");
     }
-    assertWellFormedKey(key, "BLOB");
+    assertPackageKey(key, "BLOB");
     if (!(bytes instanceof Uint8Array)) {
       throw refuse(
         `BLOB key ${JSON.stringify(key)} has bytes that are not a Uint8Array.`,
@@ -399,9 +527,109 @@ interface PreparedChunk {
   readonly payload: Uint8Array;
 }
 
+/**
+ * Validates the preserved extension chunks and groups them by position.
+ *
+ * `position` counts the written sections — `SCEN`, then the optional `MANI`,
+ * then the key-ordered `BLOB`s — that precede the chunk, so re-emitting each
+ * group just before written section `position` (and the last group after the
+ * final written section) puts every preserved chunk back between the same
+ * neighbours it was read between. Chunks sharing a position keep the order
+ * they were handed in, which is the order the reader read them in.
+ *
+ * The bytes are never copied or interpreted here; the caller's `Uint8Array` is
+ * written out verbatim, exactly as a reader preserved it.
+ *
+ * @param preserved the preserved chunks, or `undefined` when the package
+ *   carries none
+ * @param writtenCount how many written sections the package will hold
+ * @returns each position mapped to the chunks that precede written section at
+ *   that index, in input order
+ * @throws FourError `INVALID_SCENE_GRAPH` when `preserved` is not a dense
+ *   array, an entry is not `{ id, bytes, position }`, an id is not exactly
+ *   four byte-sized characters, an id is a written section id, `bytes` is not
+ *   a `Uint8Array`, or `position` is not an integer in `[0, writtenCount]`
+ */
+function preparePreserved(
+  preserved: readonly FourBinaryPreservedChunk[] | undefined,
+  writtenCount: number,
+): Map<number, PreparedChunk[]> {
+  const grouped = new Map<number, PreparedChunk[]>();
+  if (preserved === undefined) {
+    return grouped;
+  }
+  if (!Array.isArray(preserved)) {
+    throw refuse(
+      "A .four package's preserved field must be an array of preserved { id, bytes, position } chunks.",
+    );
+  }
+  for (let i = 0; i < preserved.length; i += 1) {
+    if (!Object.hasOwn(preserved, i)) {
+      throw refuse(
+        "A .four package's preserved field must be a dense array of preserved { id, bytes, position } chunks.",
+        { index: i },
+      );
+    }
+  }
+  // `Array.isArray` narrows a readonly array to `any[]`, so the element type
+  // is restated for the walk that follows.
+  for (const chunk of preserved as readonly FourBinaryPreservedChunk[]) {
+    if (typeof chunk !== "object" || chunk === null || Array.isArray(chunk)) {
+      throw refuse(
+        "A preserved chunk must be an object of { id, bytes, position }.",
+      );
+    }
+    const id = chunk.id;
+    const bytes = chunk.bytes;
+    const position = chunk.position;
+    if (typeof id !== "string" || id.length !== 4) {
+      throw refuse(
+        `A preserved chunk id must be exactly four characters; got ${JSON.stringify(id)}.`,
+      );
+    }
+    for (let i = 0; i < id.length; i += 1) {
+      if (id.charCodeAt(i) > 0xff) {
+        throw refuse(
+          `A preserved chunk id must spell four bytes; ${JSON.stringify(id)} carries a character outside Latin-1.`,
+        );
+      }
+    }
+    if ((FOUR_BINARY_SECTION_ORDER as readonly string[]).includes(id)) {
+      throw refuse(
+        `A preserved chunk id ${id} is a written section; SCEN, MANI and BLOB are re-emitted from their decoded content, never preserved.`,
+      );
+    }
+    if (!(bytes instanceof Uint8Array)) {
+      throw refuse(
+        `Preserved chunk ${id} has bytes that are not a Uint8Array.`,
+      );
+    }
+    if (
+      typeof position !== "number" ||
+      !Number.isInteger(position) ||
+      position < 0 ||
+      position > writtenCount
+    ) {
+      throw refuse(
+        `Preserved chunk ${id}'s position must be an integer between 0 and ${String(writtenCount)}, the number of written sections this package holds.`,
+      );
+    }
+    const at = grouped.get(position);
+    if (at === undefined) {
+      grouped.set(position, [{ id, payload: bytes }]);
+    } else {
+      at.push({ id, payload: bytes });
+    }
+  }
+  return grouped;
+}
+
 /** Total package length for a set of chunks, header included. */
-function packageByteLength(chunks: readonly PreparedChunk[]): number {
-  let total = FOUR_BINARY_HEADER_BYTES;
+function packageByteLength(
+  chunks: readonly PreparedChunk[],
+  headerBytes: number,
+): number {
+  let total = headerBytes;
   for (const chunk of chunks) {
     total += FOUR_BINARY_CHUNK_HEADER_BYTES + chunk.payload.length;
   }
@@ -411,15 +639,17 @@ function packageByteLength(chunks: readonly PreparedChunk[]): number {
 /**
  * Encodes a `.four` binary package (§79) for one scene document and its assets.
  *
- * @param input the scene document, and optionally its manifest and embedded
- *   resources
+ * @param input the scene document, and optionally its manifest, embedded
+ *   resources, and preserved extension chunks
  * @returns the package bytes: a 16-byte little-endian header, then a `SCEN`
- *   chunk, an optional `MANI` chunk, and one `BLOB` chunk per embedded asset
+ *   chunk, an optional `MANI` chunk, one `BLOB` chunk per embedded asset, and
+ *   every preserved chunk between the written sections its `position` names
  * @throws FourError `INVALID_SCENE_GRAPH` for a package input that cannot be
  *   written — a manifest or `BLOB` key that is not well-formed Unicode, a
  *   `blobs` value that is not an array, a `BLOB` key the manifest does not
- *   declare, a duplicate key, a key longer than the `u16` prefix, or a
- *   manifest entry that is not `{ url, hash? }`
+ *   declare, a duplicate key, a key longer than the `u16` prefix, a manifest
+ *   entry that is not `{ url, hash? }`, or a preserved chunk that is not
+ *   `{ id, bytes, position }` with a four-byte non-written id
  * @throws FourError `UNTRUSTED_INPUT_REJECTED` when the result would exceed
  *   {@link FOUR_BINARY_MAXIMUM_BYTES} or {@link FOUR_BINARY_MAXIMUM_CHUNKS}
  * @throws FourError `SERIALIZATION_VERSION_MISMATCH` when the document declares
@@ -438,18 +668,60 @@ export function encodeFourBinaryPackage(
   const blobs = prepareBlobs(input.blobs, manifest);
   const scene = encoder.encode(encodeSceneDocument(input.document));
 
-  const chunks: PreparedChunk[] = [{ id: "SCEN", payload: scene }];
-  if (manifest !== null) {
-    chunks.push({ id: "MANI", payload: manifest.payload });
+  // Preserved on-disk MANI bytes are only a byte-identical shortcut for the
+  // same live rows. An edited, added, or removed row must rebuild canonical
+  // text — never re-emit stale payload bytes beside a different `manifest`.
+  let maniPayload: Uint8Array | null =
+    manifest === null ? null : manifest.payload;
+  if (input.manifestPayloadBytes !== undefined) {
+    if (!(input.manifestPayloadBytes instanceof Uint8Array)) {
+      throw refuse(
+        "A .four package's manifestPayloadBytes must be a Uint8Array from a prior decode.",
+      );
+    }
+    if (
+      manifest !== null &&
+      preservedManifestBytesMatchLive(input.manifestPayloadBytes, manifest)
+    ) {
+      maniPayload = input.manifestPayloadBytes;
+    }
+  }
+
+  const written: PreparedChunk[] = [{ id: "SCEN", payload: scene }];
+  if (maniPayload !== null) {
+    written.push({ id: "MANI", payload: maniPayload });
   }
   for (const blob of blobs) {
-    chunks.push({ id: "BLOB", payload: blob.payload });
+    written.push({ id: "BLOB", payload: blob.payload });
+  }
+  const preserved = preparePreserved(input.preserved, written.length);
+
+  const chunks: PreparedChunk[] = [];
+  for (let i = 0; i < written.length; i += 1) {
+    for (const chunk of preserved.get(i) ?? []) {
+      chunks.push(chunk);
+    }
+    chunks.push(written[i]);
+  }
+  for (const chunk of preserved.get(written.length) ?? []) {
+    chunks.push(chunk);
   }
 
   if (chunks.length > FOUR_BINARY_MAXIMUM_CHUNKS) {
     throw refusedLimit("chunkCount", FOUR_BINARY_MAXIMUM_CHUNKS, chunks.length);
   }
-  const total = packageByteLength(chunks);
+  const headerExtension = input.headerExtensionBytes;
+  let headerBytes = FOUR_BINARY_HEADER_BYTES;
+  if (headerExtension !== undefined) {
+    if (!(headerExtension instanceof Uint8Array)) {
+      throw refuse(
+        "A .four package's headerExtensionBytes must be a Uint8Array from a prior decode.",
+      );
+    }
+    headerBytes = FOUR_BINARY_HEADER_BYTES + headerExtension.length;
+  }
+
+  const total = packageByteLength(chunks, headerBytes);
   if (total > FOUR_BINARY_MAXIMUM_BYTES) {
     throw refusedLimit("byteLength", FOUR_BINARY_MAXIMUM_BYTES, total);
   }
@@ -459,11 +731,14 @@ export function encodeFourBinaryPackage(
   bytes.set(FOUR_BINARY_MAGIC_BYTES, 0);
   view.setUint16(4, FOUR_BINARY_FORMAT_VERSION, true);
   view.setUint16(6, FOUR_BINARY_RULES.flags, true);
-  view.setUint16(8, FOUR_BINARY_HEADER_BYTES, true);
+  view.setUint16(8, headerBytes, true);
   view.setUint16(10, chunks.length, true);
   view.setUint32(12, total, true);
+  if (headerExtension !== undefined && headerExtension.length > 0) {
+    bytes.set(headerExtension, FOUR_BINARY_HEADER_BYTES);
+  }
 
-  let offset = FOUR_BINARY_HEADER_BYTES;
+  let offset = headerBytes;
   for (const chunk of chunks) {
     bytes.set(idBytes(chunk.id), offset);
     view.setUint32(offset + 4, chunk.payload.length, true);

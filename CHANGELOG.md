@@ -32,6 +32,87 @@ specification; until then, entries are grouped by date under **Unreleased**.
   checks live in `packages/text/tests/opentype-sdf.test.mjs`. Ledger delta 0
   (no r187 text SDF export); the documented lower bound stays at 815 of 819.
 
+### 2026-12-04 — `.four` binary closer: stale MANI bytes and duplicate-key scan (#1407c)
+
+- `encodeFourBinaryPackage` re-emits `manifestPayloadBytes` only when the live
+  `manifest` still describes those rows; an added, removed, or edited row
+  rebuilds canonical `MANI` text. `headerExtensionBytes` stay padding after a
+  rewritten 16-byte header, so `chunkCount` and `byteLength` cannot go stale.
+- `assertManifestTextHasNoDuplicateKeys` is pinned for JSON unicode escapes of
+  the same key (`"a"` vs `"\\u0061"`), nested object keys, and keys that appear
+  only inside string values. `decodeManifest` documents why it cannot reuse
+  `cloneJsonValue` (refuses `__proto__`) or `parseAssetManifest` (`@fourjs/assets`
+  is not a serialization dependency; it also uses `Object.create(null)`).
+- Ledger delta 0; documented lower bound stays **815 of 819**.
+
+### 2026-12-04 — `.four` binary package reader (#1407c, closes #1407)
+
+- `packages/serialization/src/four-binary-reader.ts` adds
+  `decodeFourBinaryPackage(bytes)`: it walks the §79 container's 16-byte
+  header and 8-byte chunk records under §96's bounded-decoding rules — the
+  input length is compared before the header is read, the declared
+  `byteLength` must agree with the bytes handed in, every record header and
+  payload must fit the bytes that remain, the walk must end exactly at the
+  last byte, and section text is decoded as strict UTF-8 — and never returns
+  a partial scene.
+- Truncation, hostile length fields, a bad magic and non-zero `flags` throw
+  `FourError` `UNTRUSTED_INPUT_REJECTED` (the same code `decodeSceneDocument`
+  uses for its §96 refusals, with `limitName`/`limit`/`observed` context); an
+  unsupported container version throws `SERIALIZATION_VERSION_MISMATCH` with
+  `context: { expected, found }`. Structural mistakes — no `SCEN`, a second
+  `SCEN`/`MANI`, written sections out of canonical order, a zero-length
+  `SCEN`/`MANI`/`BLOB` payload, a `BLOB` key the manifest does not declare, a
+  duplicate or out-of-order key — throw `INVALID_SCENE_GRAPH`. The `SCEN`
+  payload is handed to `decodeSceneDocument` untouched, so the binary and
+  JSON spellings of a scene cannot validate differently.
+- Reserved (`PHYS`, `ANIM`, `REPL`) and unknown chunks are preserved, never
+  interpreted (§96): they come back as opaque `{ id, bytes, position }`
+  entries, and the writer's new optional `preserved` input re-emits them at
+  their original positions, so write → read → write is byte-identical twice
+  over and a load/save cycle keeps extension data (§80).
+- `FOUR_BINARY_STATUS.reads` becomes `1`, so the generated §90 row in
+  `docs/COMPATIBILITY.md` reads Writes `1`, Reads `1`
+  (`node tools/generate-compatibility.mjs`). Ledger delta 0: no `three/tsl`
+  name is credited and the documented lower bound stays 815 of 819.
+
+### 2026-12-04 — `.four` binary reader review (#1407c, PR #1518)
+
+- `assertPackageKey` and `assertManifestTextHasNoDuplicateKeys` align the writer
+  and reader: empty manifest/`BLOB` keys are refused on both paths, duplicate
+  top-level `MANI` keys are refused before `JSON.parse` can last-win them, and
+  a manifest `__proto__` row is stored with `Object.defineProperty` so it cannot
+  re-parent the decoded manifest object.
+- `decodeFourBinaryPackage` carries `manifestPayloadBytes` and
+  `headerExtensionBytes` for byte-identical load/save when on-disk `MANI` text or
+  a widened header is already valid; `encodeFourBinaryPackage` re-emits them.
+- `docs/guides/four-binary.md` documents the shared key gate, duplicate-row
+  refusal, and re-save preservation rules.
+
+### 2026-12-04 — challenger review of #1407c (tests only, no implementation change)
+
+`packages/serialization/tests/four-binary-challenger.test.ts` probes the reader
+and the writer's `preserved` path. Targets the shipped code satisfies are pinned
+as `holds:` tests (payload lengths near 2^32 that would wrap a 32-bit
+`offset + 8 + payloadBytes`, the exact 32 MiB boundary, header widths, aliased
+and overlapping records, non-zero `byteOffset` and `SharedArrayBuffer` windows,
+invalid and overlong UTF-8, UTF-8 (not UTF-16) BLOB key order, adjacent and
+zero-length unknown chunks, and opaque reserved payloads). Nine tests are left
+**failing on purpose** because they expose defects:
+
+- the reader copies `MANI` rows into a plain `{}`, so a `__proto__` own key
+  replaces the manifest's prototype instead of becoming a row — the row is
+  dropped from `Object.keys`, answers from the prototype, and the re-save is not
+  byte-identical against the `MANI`/load-save property;
+- `encodeFourBinaryPackage` accepts a `JSON.parse`d manifest that carries an own
+  `__proto__` key and writes bytes its own reader refuses — the writer/reader
+  manifest gate disagrees on the same input;
+- an accepted package is not always byte-identical on re-save: unsorted or
+  duplicate `MANI` keys, non-canonical whitespace in `MANI`, and a `headerBytes`
+  wider than 16 all decode and then re-save differently;
+- the reader accepts a zero-length `BLOB` key, then the writer refuses to re-save
+  the decoded package (`A BLOB key must be a non-empty string`), so the package
+  cannot complete the load/save cycle the empty-`MANI` refusal exists to protect.
+
 ### 2026-12-04 — Wide-line node-material overrides match r187 (#1403b)
 
 - `tests/browser/fixtures/node-wide-line-page.mjs` compares r187

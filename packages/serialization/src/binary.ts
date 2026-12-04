@@ -14,9 +14,11 @@
  *
  * ## Why the constants live here and not in a writer
  *
- * The plan splits the format across three packets: this one declares the
- * layout, #1407b adds the writer ([`four-binary-writer.ts`](./four-binary-writer.ts)),
- * #1407c adds the bounded reader. Declaring the numbers first is what lets the
+ * The plan split the format across three packets: this one declares the
+ * layout, #1407b added the writer
+ * ([`four-binary-writer.ts`](./four-binary-writer.ts)), and #1407c added the
+ * bounded reader ([`four-binary-reader.ts`](./four-binary-reader.ts)).
+ * Declaring the numbers first is what lets the
  * §90 format-version table in `docs/COMPATIBILITY.md` be *generated* from a
  * live declaration instead of hand-copied — the same rule the solver and
  * renderer tables follow — and it is what makes the guide checkable: a table of
@@ -64,8 +66,8 @@ export const FOUR_BINARY_MAGIC = "FOUR";
 /**
  * The container format version this build specifies **and writes**.
  *
- * {@link FOUR_BINARY_STATUS} records that #1407b's writer emits version `1`; the
- * bounded reader is #1407c and is not here yet, so `reads` is still empty.
+ * {@link FOUR_BINARY_STATUS} records that #1407b's writer emits version `1`
+ * and #1407c's reader accepts it.
  *
  * `1`. §80 makes format versioning independent of package semantic versioning,
  * so this number moves only when the container's shape changes, and every bump
@@ -206,7 +208,8 @@ export function isFourBinarySectionId(
  * The wire rules that are not a single number, declared as data so the guide and
  * the reader's tests name them instead of restating them in prose.
  *
- * Nothing here executes — #1407c is the reader — and each field exists because
+ * Nothing here executes — `decodeFourBinaryPackage` is what enforces
+ * these rules — and each field exists because
  * the alternative is a fact that lives only in a paragraph: a writer that used
  * the host's byte order would break §79 determinism, and a reader that ignored a
  * non-zero `flags` word would silently accept behaviour it does not implement.
@@ -221,26 +224,53 @@ export const FOUR_BINARY_RULES = Object.freeze({
 });
 
 /**
+ * One extension or reserved chunk a reader preserved and a re-saving writer
+ * must put back where it was (§79, §80).
+ *
+ * The layout carries no schema for these payloads — a version-1 reader never
+ * interprets them, so what comes back is exactly the bytes and the *position*
+ * they were read at. `position` counts the written sections (`SCEN`, `MANI`,
+ * `BLOB`, in canonical output order) that precede the chunk, which is the
+ * only position a canonical writer can reproduce: the written sections always
+ * re-emit in {@link FOUR_BINARY_SECTION_ORDER}, so "after N written sections"
+ * pins the chunk between the same neighbours it had. A reader hands these
+ * back unchanged; a writer re-emits them without interpreting a byte (§96).
+ */
+export interface FourBinaryPreservedChunk {
+  /**
+   * The preserved chunk's four-byte id, spelled as the characters its bytes
+   * decode to. A written id (`SCEN`, `MANI`, `BLOB`) is refused — those
+   * sections are re-emitted from their decoded content, never preserved —
+   * while reserved ids (`PHYS`, `ANIM`, `REPL`) and unknown ids are exactly
+   * what preservation is for.
+   */
+  readonly id: string;
+  /** The opaque payload bytes, preserved verbatim. */
+  readonly bytes: Uint8Array;
+  /** How many written sections precede this chunk in the package. */
+  readonly position: number;
+}
+
+/**
  * What this build actually does with a `.four` package, as data.
  *
  * This is the declaration `docs/COMPATIBILITY.md`'s §90 format-version row is
  * generated from, and it exists so that row cannot claim more than the tree
  * does. `writes` names version `1` because
- * {@link encodeFourBinaryPackage} emits one (#1407b); `reads` is still empty
- * because no reader exists yet (#1407c), which is why the generated row shows
- * `1` in Writes and `—` in Reads.
+ * {@link encodeFourBinaryPackage} emits one (#1407b); `reads` names it because
+ * {@link decodeFourBinaryPackage} accepts one (#1407c).
  *
  * The two lists are separate for exactly that reason: writing a package and
  * opening one are different claims, and a build that can save but not load — or
- * the reverse during a migration window — must be able to say so. A `1` in
- * `reads` before a reader exists would be a compatibility claim no code backs,
- * and the row is the one place a user looks to find out whether a file written
- * by another build will open.
+ * the reverse during a migration window — must be able to say so. A `1` in a
+ * cell before the matching code exists would be a compatibility claim no code
+ * backs, and the row is the one place a user looks to find out whether a file
+ * written by another build will open.
  */
 export interface FourBinaryFormatStatus {
   /** The container version this module specifies. */
   readonly formatVersion: number;
-  /** Container versions this build can read. Empty until #1407c lands. */
+  /** Container versions this build can read. */
   readonly reads: readonly number[];
   /** Container versions this build can write. */
   readonly writes: readonly number[];
@@ -249,6 +279,6 @@ export interface FourBinaryFormatStatus {
 /** This build's `.four` support, read by `tools/generate-compatibility.mjs`. */
 export const FOUR_BINARY_STATUS: FourBinaryFormatStatus = Object.freeze({
   formatVersion: FOUR_BINARY_FORMAT_VERSION,
-  reads: Object.freeze([]),
+  reads: Object.freeze([FOUR_BINARY_FORMAT_VERSION]),
   writes: Object.freeze([FOUR_BINARY_FORMAT_VERSION]),
 });

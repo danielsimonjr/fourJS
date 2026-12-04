@@ -96,13 +96,25 @@ const DEFAULT_ATLAS_PIXELS_PER_EM = 16;
 /** Default distance from the contour to either encoded extreme, in texels. */
 const DEFAULT_ATLAS_DISTANCE_RANGE = 4;
 
+/** Minimum Bézier segments at the reference density (32 texels/em). */
+const MIN_CURVE_SUBDIVISIONS = 16;
+
+/** Reference texels/em for {@link MIN_CURVE_SUBDIVISIONS}. */
+const REFERENCE_ATLAS_PIXELS_PER_EM = 32;
+
 /**
- * Line segments one Bézier flattens into. Fixed rather than adaptive so the
- * same font bytes flatten identically on every machine (§33); the browser
- * fixture's pinned contour is flattened with the same count, and a change to
- * this number must regenerate that contour.
+ * Bézier segments for one atlas density. Scales with texels/em so the
+ * flattening error stays within the package gate's measured bound (§33
+ * deterministic function of `pixelsPerEm` only).
  */
-const CURVE_SUBDIVISIONS = 16;
+export function curveSubdivisionsForPixelsPerEm(pixelsPerEm: number): number {
+  return Math.max(
+    MIN_CURVE_SUBDIVISIONS,
+    Math.ceil(
+      (MIN_CURVE_SUBDIVISIONS * pixelsPerEm) / REFERENCE_ATLAS_PIXELS_PER_EM,
+    ),
+  );
+}
 
 /** SFNT version tags this decoder accepts: 1.0 TrueType, `OTTO` and `true`. */
 const SFNT_VERSION_1 = 0x00010000;
@@ -156,6 +168,7 @@ function validateSfntDirectory(view: Uint8Array): void {
       },
     );
   }
+  const tableTags: string[] = [];
   for (let index = 0; index < count; index += 1) {
     const record = 12 + index * 16;
     const offset = header.getUint32(record + 8);
@@ -174,6 +187,65 @@ function validateSfntDirectory(view: Uint8Array): void {
         },
       );
     }
+    tableTags.push(
+      String.fromCharCode(
+        view[record],
+        view[record + 1],
+        view[record + 2],
+        view[record + 3],
+      ),
+    );
+  }
+  const required = ["head", "hhea", "maxp", "cmap"];
+  if (tag === SFNT_VERSION_1) {
+    required.push("hmtx");
+  }
+  const present = new Set(tableTags);
+  for (const name of required) {
+    if (!present.has(name)) {
+      throw new FourError(
+        "UNTRUSTED_INPUT_REJECTED",
+        "Font is missing a required table",
+        { context: { table: name } },
+      );
+    }
+  }
+}
+
+function refuseUntrustedInput(message: string, cause: unknown): never {
+  throw new FourError("UNTRUSTED_INPUT_REJECTED", message, {
+    cause,
+    context: cause instanceof Error ? { detail: cause.message } : undefined,
+  });
+}
+
+function validateFontVerticalMetrics(font: OpenTypeFont): void {
+  if (
+    !Number.isFinite(font.ascender) ||
+    !Number.isFinite(font.descender) ||
+    font.ascender === undefined ||
+    font.descender === undefined
+  ) {
+    throw new FourError(
+      "UNTRUSTED_INPUT_REJECTED",
+      "Font vertical metrics are missing or invalid",
+      {
+        context: {
+          ascender: font.ascender,
+          descender: font.descender,
+        },
+      },
+    );
+  }
+}
+
+function glyphOutlineCommands(glyph: {
+  readonly path: { readonly commands: readonly PathCommand[] };
+}): readonly PathCommand[] {
+  try {
+    return glyph.path.commands;
+  } catch (cause) {
+    return refuseUntrustedInput("Font glyph outline could not be read", cause);
   }
 }
 
@@ -209,6 +281,7 @@ function decodeOpenTypeFont(
       { context: { unitsPerEm: font.unitsPerEm } },
     );
   }
+  validateFontVerticalMetrics(font);
   return font;
 }
 
@@ -265,7 +338,11 @@ export function parseOpenTypeTypeface(
     if (!glyph.unicodes.length) continue;
     const entry = {
       ha: Math.round((glyph.advanceWidth ?? 0) * scale),
-      o: outline(glyph.path.commands, scale, options.reversed ?? false),
+      o: outline(
+        glyphOutlineCommands(glyph),
+        scale,
+        options.reversed ?? false,
+      ),
     };
     for (const unicode of glyph.unicodes)
       glyphs[String.fromCodePoint(unicode)] = entry;
@@ -309,6 +386,7 @@ function flattenOutline(
   commands: readonly PathCommand[],
   scale: number,
   baseline: number,
+  curveSubdivisions: number,
 ): TexelContour[] {
   const contours: TexelPoint[][] = [];
   let current: TexelPoint[] = [];
@@ -338,8 +416,8 @@ function flattenOutline(
       const cy = command.y1 * scale + baseline;
       const ex = command.x * scale;
       const ey = command.y * scale + baseline;
-      for (let step = 1; step <= CURVE_SUBDIVISIONS; step += 1) {
-        const t = step / CURVE_SUBDIVISIONS;
+      for (let step = 1; step <= curveSubdivisions; step += 1) {
+        const t = step / curveSubdivisions;
         const u = 1 - t;
         push(
           u * u * x0 + 2 * u * t * cx + t * t * ex,
@@ -355,8 +433,8 @@ function flattenOutline(
       const c2y = command.y2 * scale + baseline;
       const ex = command.x * scale;
       const ey = command.y * scale + baseline;
-      for (let step = 1; step <= CURVE_SUBDIVISIONS; step += 1) {
-        const t = step / CURVE_SUBDIVISIONS;
+      for (let step = 1; step <= curveSubdivisions; step += 1) {
+        const t = step / curveSubdivisions;
         const u = 1 - t;
         push(
           u * u * u * x0 +
@@ -489,7 +567,11 @@ function channelField(
   ];
 }
 
-/** Round-robin edge subsets; below three segments every channel tracks all edges. */
+/**
+ * Three edge subsets by direction wedge so channels stay distinct on smooth
+ * outlines as well as corners; below three segments every channel tracks all
+ * edges.
+ */
 export function edgeSubsets(
   segments: readonly TexelSegment[],
 ): readonly [
@@ -501,8 +583,27 @@ export function edgeSubsets(
     return [segments, segments, segments];
   }
   const subsets: TexelSegment[][] = [[], [], []];
-  for (let index = 0; index < segments.length; index += 1) {
-    subsets[index % 3].push(segments[index]);
+  const wedge = (Math.PI * 2) / 3;
+  for (const segment of segments) {
+    const dx = segment.bx - segment.ax;
+    const dy = segment.by - segment.ay;
+    let angle = Math.atan2(dy, dx);
+    if (angle < 0) {
+      angle += Math.PI * 2;
+    }
+    const bucket = Math.min(2, Math.floor(angle / wedge));
+    subsets[bucket].push(segment);
+  }
+  let widest = 0;
+  for (let index = 1; index < 3; index += 1) {
+    if (subsets[index].length > subsets[widest].length) {
+      widest = index;
+    }
+  }
+  for (let index = 0; index < 3; index += 1) {
+    if (subsets[index].length === 0) {
+      subsets[index].push(subsets[widest][0]);
+    }
   }
   return [subsets[0], subsets[1], subsets[2]];
 }
@@ -538,7 +639,10 @@ export function openTypeGlyphOutline(
   if (!glyph || glyph.unicodes.length === 0) {
     return undefined;
   }
-  return { commands: glyph.path.commands, unitsPerEm: font.unitsPerEm };
+  return {
+    commands: glyphOutlineCommands(glyph),
+    unitsPerEm: font.unitsPerEm,
+  };
 }
 
 /**
@@ -604,12 +708,14 @@ export function createOpenTypeMsdfAtlas(
   }
   const font = decodeOpenTypeFont(view, options.maximumFontBytes);
   const scale = pixelsPerEm / font.unitsPerEm;
+  const curveSubdivisions = curveSubdivisionsForPixelsPerEm(pixelsPerEm);
   const ascent = Math.max(1, Math.round(font.ascender * scale));
   const descent = Math.max(1, Math.round(-font.descender * scale));
-  const cellHeight = ascent + descent;
+  const inset = Math.ceil(distanceRange);
 
   const packed: PackedGlyph[] = [];
   let inkRight = 0;
+  let inkLeft = 0;
   let advanceRight = 0;
   for (const char of characters) {
     const index = font.charToGlyphIndex(char);
@@ -624,9 +730,20 @@ export function createOpenTypeMsdfAtlas(
     }
     const advance = (glyph.advanceWidth ?? 0) * scale;
     advanceRight = Math.max(advanceRight, advance);
-    const contours = flattenOutline(glyph.path.commands, scale, descent);
+    let contours: TexelContour[];
+    try {
+      contours = flattenOutline(
+        glyphOutlineCommands(glyph),
+        scale,
+        descent,
+        curveSubdivisions,
+      );
+    } catch (cause) {
+      refuseUntrustedInput("Font glyph outline could not be flattened", cause);
+    }
     for (const contour of contours) {
       for (const point of contour) {
+        inkLeft = Math.min(inkLeft, point.x);
         inkRight = Math.max(inkRight, point.x);
       }
     }
@@ -637,9 +754,10 @@ export function createOpenTypeMsdfAtlas(
       "OpenType atlas: none of the requested characters are mapped by the font.",
     );
   }
-  const inset = Math.ceil(distanceRange);
+  const inkExtentLeft = Math.min(0, inkLeft);
+  const cellHeight = Math.max(ascent + descent, 2 * inset + 1);
   const cellWidth = Math.max(
-    Math.ceil(Math.max(advanceRight, inkRight)) + inset,
+    Math.ceil(Math.max(advanceRight, inkRight) - inkExtentLeft) + inset,
     2 * inset + 1,
   );
   if (cellWidth > MAXIMUM_ATLAS_SIDE || cellHeight > MAXIMUM_ATLAS_SIDE) {
@@ -702,7 +820,12 @@ export function createOpenTypeMsdfAtlas(
       for (let y = 0; y < cellHeight; y += 1) {
         for (let x = 0; x < cellWidth; x += 1) {
           const texel = ((cellY + y) * width + cellX + x) * 3;
-          const channels = channelField(x + 0.5, y + 0.5, segments, subsets);
+          const channels = channelField(
+            inkExtentLeft + x + 0.5,
+            y + 0.5,
+            segments,
+            subsets,
+          );
           field[texel] = channels[0];
           field[texel + 1] = channels[1];
           field[texel + 2] = channels[2];
@@ -719,16 +842,43 @@ export function createOpenTypeMsdfAtlas(
     glyphsById.set(glyph.glyphIndex, entry);
   }
   // The fallback: one filled box inset by the distance range, in the cell
-  // after the packed glyphs. Same segment machinery, pen-relative placement.
+  // after the packed glyphs. The inset shrinks when needed so at least one
+  // interior texel reaches full ink at the encoded range.
+  const fallbackInset = Math.max(
+    0,
+    Math.min(
+      inset,
+      Math.floor(
+        (Math.min(cellWidth, cellHeight) - 2 * inset - 1) / 2,
+      ),
+    ),
+  );
   const box = flattenOutline(
     [
-      { type: "M", x: inset, y: inset - descent },
-      { type: "L", x: cellWidth - inset, y: inset - descent },
-      { type: "L", x: cellWidth - inset, y: ascent - inset },
-      { type: "L", x: inset, y: ascent - inset },
+      {
+        type: "M",
+        x: inkExtentLeft + fallbackInset,
+        y: fallbackInset - descent,
+      },
+      {
+        type: "L",
+        x: inkExtentLeft + cellWidth - fallbackInset,
+        y: fallbackInset - descent,
+      },
+      {
+        type: "L",
+        x: inkExtentLeft + cellWidth - fallbackInset,
+        y: ascent - fallbackInset,
+      },
+      {
+        type: "L",
+        x: inkExtentLeft + fallbackInset,
+        y: ascent - fallbackInset,
+      },
     ],
     1,
     descent,
+    curveSubdivisions,
   );
   const fallbackIndex = packed.length;
   const fallbackCellX = padding + (fallbackIndex % columns) * strideX;
@@ -739,7 +889,12 @@ export function createOpenTypeMsdfAtlas(
     for (let y = 0; y < cellHeight; y += 1) {
       for (let x = 0; x < cellWidth; x += 1) {
         const texel = ((fallbackCellY + y) * width + fallbackCellX + x) * 3;
-        const channels = channelField(x + 0.5, y + 0.5, segments, subsets);
+        const channels = channelField(
+          inkExtentLeft + x + 0.5,
+          y + 0.5,
+          segments,
+          subsets,
+        );
         field[texel] = channels[0];
         field[texel + 1] = channels[1];
         field[texel + 2] = channels[2];
@@ -761,6 +916,7 @@ export function createOpenTypeMsdfAtlas(
     descent,
     lineHeight: cellHeight,
     padding,
+    leftBearing: -inkExtentLeft,
   };
   return createMsdfGlyphAtlas(layout, field, distanceRange);
 }

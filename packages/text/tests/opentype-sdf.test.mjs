@@ -405,7 +405,7 @@ describe("the OpenType font-to-distance-field generator", () => {
     );
   });
 
-  it("round-robins edge subsets and keeps tiny outlines whole", () => {
+  it("partitions edge subsets by direction wedge and keeps tiny outlines whole", () => {
     const segment = (ax, ay, bx, by) => ({ ax, ay, bx, by });
     const lone = [segment(0, 0, 1, 0)];
     for (const tiny of [[], lone, [lone[0], segment(1, 0, 1, 1)]]) {
@@ -421,9 +421,9 @@ describe("the OpenType font-to-distance-field generator", () => {
       segment(0, 1, 0, 0),
     ];
     const subsets = edgeSubsets(four);
-    expect(subsets[0]).toEqual([four[0], four[3]]);
-    expect(subsets[1]).toEqual([four[1]]);
-    expect(subsets[2]).toEqual([four[2]]);
+    expect(subsets[0]).toEqual([four[0], four[1]]);
+    expect(subsets[1]).toEqual([four[2]]);
+    expect(subsets[2]).toEqual([four[3]]);
   });
 
   it("refuses a font whose units-per-em is not positive", () => {

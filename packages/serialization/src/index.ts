@@ -6,7 +6,8 @@
  * text), `serializer.ts` turns a live scene graph into one and back through a
  * per-type component-serializer registry, `migration.ts` upgrades older
  * documents, and `binary.ts` declares the binary container's constants while
- * `four-binary-writer.ts` writes one (the bounded reader is staged, #1407c).
+ * `four-binary-writer.ts` writes one and `four-binary-reader.ts` reads one
+ * back (#1407b, #1407c).
  *
  * ```ts
  * const registry = createDefaultComponentSerializers();
@@ -31,9 +32,14 @@ export const PACKAGE_NAME = "@fourjs/serialization";
 // states the boundary argument.
 export { COMPONENT_SERIALIZERS, SCENE_MIGRATIONS } from "./capabilities.js";
 
-// The `.four` binary package (§79): its declared layout (`binary.ts`) and the
-// writer (#1407b). No reader in this release — see `docs/guides/four-binary.md`.
-export type { FourBinaryFormatStatus, FourBinarySectionId } from "./binary.js";
+// The `.four` binary package (§79): its declared layout (`binary.ts`), the
+// writer (#1407b) and the bounded reader (#1407c). See
+// `docs/guides/four-binary.md` for the contract both implement.
+export type {
+  FourBinaryFormatStatus,
+  FourBinaryPreservedChunk,
+  FourBinarySectionId,
+} from "./binary.js";
 export {
   FOUR_BINARY_CHUNK_HEADER_BYTES,
   FOUR_BINARY_FORMAT_VERSION,
@@ -58,6 +64,9 @@ export type {
   FourBinaryPackageInput,
 } from "./four-binary-writer.js";
 export { encodeFourBinaryPackage } from "./four-binary-writer.js";
+
+export type { FourBinaryDecodedPackage } from "./four-binary-reader.js";
+export { decodeFourBinaryPackage } from "./four-binary-reader.js";
 
 export type {
   ComponentDocument,

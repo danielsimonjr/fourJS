@@ -144,10 +144,11 @@ export const PIXELS_PER_EM = 64;
 /** The atlas distance range the page encodes with, in texels. */
 export const MSDF_RANGE = 2;
 /**
- * Line segments one Bézier flattens into — the same fixed count the generator
- * in packages/text/src/opentype.ts documents; keep the two in step.
+ * Line segments the browser oracle flattens into — finer than the generator's
+ * density-scaled count so a flattening defect cannot cancel out of the GPU
+ * gate (the package test uses 512 for the same reason).
  */
-export const CURVE_SUBDIVISIONS = 16;
+export const CURVE_SUBDIVISIONS = 512;
 
 /** Decodes the embedded base64 font into bytes the generator and parser take. */
 export function decodeFontBytes() {

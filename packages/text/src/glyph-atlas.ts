@@ -167,6 +167,12 @@ export interface GlyphAtlas {
   /** Pixels from the baseline to a cell's bottom edge. */
   readonly descent: number;
 
+  /**
+   * Texels the cell extends to the left of the pen origin (negative left side
+   * bearing). OpenType MSDF atlases set this; bitmap atlases omit it (`0`).
+   */
+  readonly leftBearing?: number;
+
   /** Baseline-to-baseline distance in pixels at single spacing. */
   readonly lineHeight: number;
 

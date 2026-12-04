@@ -71,9 +71,8 @@ test("a hand-edited Writes cell on the .four row is detected", () => {
 });
 
 test("a hand-edited Reads cell on the .four row is detected", () => {
-  // Challenger (#1492): claiming a reader (#1407c) exists must be detected.
-  // #1407b's writer makes the Writes cell `1`; the Reads cell stays `—` until
-  // the bounded reader lands, so forging it is still an unbacked claim.
+  // Challenger (#1492): claiming a version no reader accepts must be detected.
+  // #1407c's reader makes the Reads cell `1`, so `2` is the unbacked claim.
   const committed = committedFormatVersionsBlock(doc);
   assert.notEqual(committed, null);
   const row = committed
@@ -83,9 +82,9 @@ test("a hand-edited Reads cell on the .four row is detected", () => {
   const cells = row.split("|").map((cellText) => cellText.trim());
   // ["", Format, Constant, Writes, Reads, Where, ""]
   assert.equal(cells[3], "`1`", "Writes is implemented by #1407b");
-  assert.equal(cells[4], "—", "Reads is not implemented yet");
+  assert.equal(cells[4], "`1`", "Reads is implemented by #1407c");
   const forgedCells = [...cells];
-  forgedCells[4] = "`1`";
+  forgedCells[4] = "`2`";
   const forgedRow = forgedCells
     .map((cellText, index) =>
       index === 0 || index === forgedCells.length - 1
@@ -114,13 +113,13 @@ test("every row of the committed block is regenerated, not appended", () => {
   }
 });
 
-test("the .four row states the written version and no reader", () => {
+test("the .four row states the read and written version", () => {
   assert.equal(
     live.binary.formatVersion,
     serialization.FOUR_BINARY_FORMAT_VERSION,
   );
   assert.deepEqual([...live.binary.writes], [1]);
-  assert.deepEqual([...live.binary.reads], []);
+  assert.deepEqual([...live.binary.reads], [1]);
   const committed = committedFormatVersionsBlock(doc);
   assert.notEqual(committed, null);
   const row = committed
@@ -131,23 +130,30 @@ test("the .four row states the written version and no reader", () => {
   // `["", Format, Constant, Writes, Reads, Where, ""]`
   assert.equal(cells[2], "`FOUR_BINARY_FORMAT_VERSION`");
   assert.equal(cells[3], "`1`");
-  assert.equal(cells[4], "—");
+  assert.equal(cells[4], "`1`");
   assert.equal(cells[5], "`@fourjs/serialization`");
 });
 
 test("writes and reads are separate columns", () => {
-  // The live declaration is exactly that shape: a writer, still no reader. The
-  // two cells differ, so neither can be a copy of the other.
+  // The live declaration writes and reads version 1; a writer-only or
+  // reader-only build renders an em dash in exactly one cell, so neither
+  // column can be a copy of the other.
   const liveRow = renderFormatVersionsBlock(live)
     .split("\n")
     .find((line) => line.includes("`.four` binary package (§79)"));
   assert.ok(liveRow);
-  assert.match(liveRow, /\| `1`\s*\| —\s*\|/);
+  assert.match(liveRow, /\| `1`\s*\| `1`\s*\|/);
+  const writerOnly = renderFormatVersionsBlock({
+    ...live,
+    binary: { formatVersion: 1, writes: [1], reads: [] },
+  });
+  assert.match(writerOnly, /\| `1`\s*\| —\s*\|/);
   const readerOnly = renderFormatVersionsBlock({
     ...live,
     binary: { formatVersion: 1, writes: [], reads: [1] },
   });
   assert.match(readerOnly, /\| —\s*\| `1`\s*\|/);
+  assert.notEqual(writerOnly, renderFormatVersionsBlock(live));
   assert.notEqual(readerOnly, renderFormatVersionsBlock(live));
 });
 
