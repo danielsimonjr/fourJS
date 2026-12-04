@@ -10,6 +10,27 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-04 — #1409e-3 AO comparisons (Part of #1409, ledger delta 0). Facts
+  worth keeping: (1) **three's WebGPURenderer rewrites the camera's
+  projectionMatrix in place** to the [0,1] depth convention while rendering —
+  on the shared #1409e harness the r187 camera carries the standard [-1,1]
+  matrix only under the WebGL-backed session, so a later GLSL pass fed
+  `refCamera.projectionMatrix` silently mis-unprojects under project webgpu
+  (GTAO reconstructed viewZ(2d−1)); build pass matrices from a fresh
+  PerspectiveCamera with the harness fov/aspect/near/far instead. (2) The
+  harness depth copies are bit-identical across engines AND projects; the AO
+  deltas come from the depth STAIRCASE PLACEMENT differing between fourJS's
+  24-bit attachment and r187's half-float copy, not from the texel values.
+  (3) r187 `generateMagicSquareNoise()` is the only noise texture fourJS's
+  procedural GTAO rotation (`noiseAngle`) reproduces — the byte decode
+  `floor(cos·127.5+127.5)/127.5−1` matches on both sides — so the plan's
+  "4×4 tNoise" is unsatisfiable and the packet documents the 5×5 magic square
+  instead. (4) SAO's `getOcclusion` divides by `scaledScreenDistance`, so on
+  near-flat geometry a same-surface sample's contribution hinges on a
+  sub-half-ulp depth-rung difference and swings O(1); SAO rows are bounded
+  (measured 0.3052), the same reason the older gtao test averaged rows.
+  (5) The r187 GTAOShader transcription is proven input-exact to 2.3e-4; both
+  Playwright projects produce bit-identical AO outputs.
 - 2026-12-04 — #1403a point/sprite node-override comparison (Part of #1403,
   ledger delta 0). Facts worth keeping: (1) r187's `PointsNodeMaterial`
   point path (`setupVertexSprite`) builds its quad from the raw

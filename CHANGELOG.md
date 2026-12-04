@@ -8,6 +8,26 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-04 — GTAO and SAO scene-input add-on comparisons (#1409e-3)
+
+- New `tests/browser/fixtures/addon-scene-ao-page.mjs` with its CPU oracle,
+  check and both Playwright specs compares r187 `GTAOShader` and `SAOShader`
+  per uniform on the #1409e-0 shared 32×32 scene-input harness: ten rows
+  (GTAO radius/scale over a 2×2 grid; SAO `kernelRadius`, `scale` and the
+  `randomSeed` 0/1 pair), drawn by fourJS's native AO passes and the r187
+  modules over the harness depth and packed normals, on WebGL2 and WebGPU,
+  against a renderer-free oracle transcribing the pinned shader sources.
+- The r187 GTAO rows match the input-exact CPU prediction within eight
+  half-float write units (measured worst 2.3e-4). Remaining deltas are
+  measured, documented constants: GTAO 0.0151 worst (fourJS's 24-bit depth
+  attachment versus r187's half-float depth-copy staircase) and SAO 0.3052
+  worst (the GPU spiral hash plus `getOcclusion`'s division amplifying
+  same-surface quantisation rungs); both are bit-stable across projects.
+- `tNoise` is the transcribed r187 magic-square noise (5×5 — a 4×4 tile
+  cannot express the 5-periodic rotation field fourJS's GTAO computes
+  procedurally). `packages/fourjs/tests/r187-shader-addons-e3.test.mjs` pins
+  the packet scope. Ledger delta 0.
+
 ### 2026-12-04 — Point and sprite node-material overrides match r187 (#1403a)
 
 - `tests/browser/fixtures/node-points-sprite-page.mjs` and its renderer-free
