@@ -78,3 +78,54 @@ it("assembles depth-guided passes and follows the camera, clipping convention an
   expect(() => createScalableObscurancePasses(options)).toThrow();
   for (const t of [source, a, b, target, normals]) t.dispose();
 });
+it("samples an explicit red-channel depth texture instead of the attachment", () => {
+  const camera = new PerspectiveCamera({ far: 20 }),
+    source = new RenderTarget({ width: 16, height: 8, depthTexture: true }),
+    copy = new RenderTarget({
+      width: 16,
+      height: 8,
+      format: "rgba16float",
+      depth: false,
+    }),
+    target = new RenderTarget({ width: 16, height: 8 });
+  try {
+    const [pass] = createScalableObscurancePasses({
+      source,
+      camera,
+      target,
+      blurRadius: 0,
+      depthTexture: copy.colorTexture,
+    });
+    validateEffectRenderPass(pass);
+    if (pass.effect.kind !== "graph") throw new Error();
+    expect(pass.effect.sourceDepth).toBeUndefined();
+    expect(pass.effect.textures?.sourceDepth).toBe(copy.colorTexture);
+    const plain = new RenderTarget({ width: 16, height: 8 });
+    const [withoutAttachment] = createScalableObscurancePasses({
+      source: plain,
+      camera,
+      target,
+      blurRadius: 0,
+      depthTexture: copy.colorTexture,
+    });
+    validateEffectRenderPass(withoutAttachment);
+    plain.dispose();
+    for (const depthTexture of [
+      new Texture({ width: 1, height: 1, dimension: "cube" }),
+      new Texture({ width: 1, height: 1, dimension: "3d", depth: 1 }),
+    ]) {
+      const [rejected] = createScalableObscurancePasses({
+        source,
+        camera,
+        target,
+        blurRadius: 0,
+        depthTexture,
+      });
+      expect(() => validateEffectRenderPass(rejected)).toThrow(RangeError);
+    }
+  } finally {
+    source.dispose();
+    copy.dispose();
+    target.dispose();
+  }
+});
