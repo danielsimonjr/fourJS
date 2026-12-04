@@ -8,6 +8,29 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-04 — The `.four` binary package writer
+
+- `@fourjs/serialization` writes §79's binary scene package.
+  `encodeFourBinaryPackage({ document, manifest?, blobs? })` emits the 16-byte
+  little-endian header (`FOUR`, version `1`, zero flags, `headerBytes`, chunk
+  count, `byteLength`), then 8-byte chunk records with no padding: `SCEN` whose
+  payload is exactly `encodeSceneDocument`'s UTF-8 bytes, an optional `MANI`
+  written as canonical JSON with keys in ascending UTF-8 byte order, and one
+  `BLOB` per embedded asset in the same order with a `u16` key-length prefix.
+  `PHYS`, `ANIM` and `REPL` stay reserved. The same input always produces the
+  same bytes, so a checked-in `.four` file is comparable in a review.
+- The writer refuses what its reader must reject: manifest and `BLOB` keys that
+  are not well-formed Unicode (no lone surrogates — otherwise `TextEncoder`
+  would alias distinct keys on the wire), a `blobs` field that is not a dense
+  array, a `BLOB` key the manifest does not declare, a duplicate key, and a key
+  longer than the `u16` prefix are `INVALID_SCENE_GRAPH`; a result past the §96
+  byte or chunk ceiling is `UNTRUSTED_INPUT_REJECTED` naming the limit and the
+  measurement. `MANI` `url`/`hash` and the `SCEN` document go through
+  `JSON.stringify`, so a lone surrogate there is `\udXXX` on the wire, not
+  U+FFFD. `FOUR_BINARY_STATUS.writes` now reads `1`, so
+  `docs/COMPATIBILITY.md`'s generated Writes cell is `1` while Reads stays `—`:
+  no reader exists yet (#1407c). Part of #1407.
+
 ### 2026-12-04 — MDD point cache compared with r187 MDDLoader (#1408b)
 
 - `MddAsset.sample` keeps a single float64 lerp of the two bracketing
@@ -441,9 +464,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
   `FOUR_BINARY_MAXIMUM_CHUNKS`, `FOUR_BINARY_SECTION_ORDER`,
   `FOUR_BINARY_RESERVED_SECTION_IDS`, `FOUR_BINARY_SECTION_IDS`,
   `FOUR_BINARY_MAGIC_BYTES`, `isFourBinarySectionId`, `FOUR_BINARY_RULES`, and
-  `FOUR_BINARY_STATUS`. **Nothing writes or reads a package**: the writer is
-  #1407b and the bounded reader #1407c, and this packet only fixes the bytes
-  they must produce and accept.
+  `FOUR_BINARY_STATUS`. **Nothing writes or reads a package** at this point in
+  the log: the writer is #1407b and the bounded reader #1407c, and this packet
+  only fixes the bytes they must produce and accept. (#1407b has since landed —
+  see the writer entry above; the reader is still staged.)
 - `docs/COMPATIBILITY.md`'s §90 format-version table is now a **third generated
   block**. `tools/generate-compatibility.mjs` renders it from
   `SCENE_FORMAT_VERSION`, `FOUR_BINARY_STATUS` and the replay version range, so
