@@ -258,7 +258,7 @@ When the sampled slots of a glTF material share one coordinate set, the loader s
 
 A primitive can sample two distinct glTF UV sets across its material slots. The loader orders the used sets by index, converts them to bottom-origin `uvs` and `uvs1`, and records the slots that select the secondary stream. Both uncompressed and Draco attributes use this mapping.
 
-`createTgaTextureLoader()` loads direct-color, grayscale and palette-indexed TGA textures, including RLE packets. It converts the file's horizontal and vertical origins to the native texture orientation and accepts the texture loader's decoded-size and expansion limits.
+`createTgaTextureLoader()` loads direct-color, grayscale and palette-indexed TGA textures, including RLE packets. It converts the file's horizontal and vertical origins to the native texture orientation and accepts the texture loader's decoded-size and expansion limits. The decoded image compares texel for texel with the r187 add-on `TGALoader` on direct colour in all four stored origins, greyscale, palette and RLE files (including cross-row packets); the loader guide records the six r187 decode behaviours it does not copy. [r187 comparison](tests/tga-r187.test.mjs)
 
 Use `createBvhLoader()` to load text BVH motion capture. The returned
 `BvhAsset` retains the source hierarchy, local joint offsets, ordered motion
