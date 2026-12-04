@@ -62,6 +62,8 @@ export const ROW_CLEAR: readonly [number, number, number, number];
 export const TEXELS: readonly Dof2Texel[];
 export const BOKEH2_ROWS: readonly Dof2Row[];
 export const DOF_ROWS: readonly Dof2Row[];
+/** The challenger rows whose gather crosses a silhouette. */
+export const BOKEH2_STRADDLE_IDS: readonly string[];
 
 export function halfRound(value: number): number;
 export function toHalfBits(value: number): number;

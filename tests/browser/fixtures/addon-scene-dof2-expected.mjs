@@ -30,12 +30,14 @@
  * The harness colour image is the analytic scene at every texel except one
  * silhouette texel `(11, 8)` where both engines rasterise the box one texel
  * past the centre-ray oracle (measured: the engines agree with each other
- * there bit for bit, and agree with the oracle at all other 1023 texels). Both
- * packets' rows sample the sphere interior and its neighbourhood, three to
- * eleven texels from that texel, and every bilinear tap the rows take lands in
- * a region the harness already matched. {@link BOKEH2_ORACLE_EXCEPTION} names
- * the texel and {@link reachesOracleException} proves, for the schedule this
- * file exports, that no tap touches it.
+ * there bit for bit, and agree with the oracle at all other 1023 texels). The
+ * flat rows sample the sphere interior and its neighbourhood, three to eleven
+ * texels from that texel; the challenger's `maxblur` rows gather three texels
+ * past it and do cross silhouettes, so their check gates the harness colour at
+ * every footprint texel on both engines instead of assuming this paragraph.
+ * {@link BOKEH2_ORACLE_EXCEPTION} names the texel and {@link bokeh2Footprint}
+ * enumerates, for the schedule this file exports, every tap's bilinear
+ * footprint — the check proves none of them touches it.
  *
  * ## The depth is quantised, and the oracle quantises it too
  *
@@ -363,6 +365,11 @@ export function bokeh2Colour(coords, blur) {
  * `focalDepth` is the focus plane, `dithering` 0 and `maxblur` 1.
  *
  * Returns the RGB the fragment writes; the module sets `gl_FragColor.a = 1.0`.
+ *
+ * `settings.maxblur` is the module's own `maxblur` uniform (default 1): the
+ * fragment multiplies the ring radius by it, `w = (1.0/textureWidth) * blur *
+ * maxblur`, after clamping `blur` — so a row whose blur saturates at the clamp
+ * still scales its taps with `maxblur`.
  */
 export function bokeh2Expected(bx, by, settings) {
   const blur = bokeh2Blur(linearize(bokeh2Depth(bx, by, settings)), settings);
@@ -373,8 +380,8 @@ export function bokeh2Expected(bx, by, settings) {
   }
   // `w` is the ring tap radius in **texels**: the fragment's `w` is in uv
   // (`(1.0/textureWidth) * blur * maxblur`), and `coords` there is uv, so the
-  // ring step is `ring * blur` texels. `maxblur` is 1 for every Bokeh2 row.
-  const w = blur;
+  // ring step is `ring * blur * maxblur` texels.
+  const w = blur * (settings?.maxblur ?? 1);
   let colour = sampleImage(centre[0], centre[1]).slice(0, 3);
   let weight = 1;
   for (let ring = 1; ring <= BOKEH2_RINGS; ring++) {
@@ -405,7 +412,7 @@ export function bokeh2Footprint(bx, by, settings) {
   const centre = [bx + 0.5, by + 0.5];
   const points = [centre];
   if (blur >= 0.05) {
-    const w = blur;
+    const w = blur * (settings?.maxblur ?? 1);
     const fringe = BOKEH2_FRINGE * blur;
     for (let ring = 1; ring <= BOKEH2_RINGS; ring++) {
       const ringSamples = ring * BOKEH2_SAMPLES;
@@ -564,7 +571,9 @@ export const TEXELS = Object.freeze([
 
 /**
  * The `BokehShader2` rows: `focalDepth` at two values, then `fstop` at two
- * values. `maxblur` stays at the module default (1) and the dithering input at
+ * values, then the challenger's `maxblur` pair at a focus plane that
+ * saturates the blur clamp (see the pair's own comment). `maxblur` stays at
+ * the module default (1) on the flat rows and the dithering input at
  * the 1×1 texel above — `dithering` is 0 on every row, so the `rand()` term is
  * identically zero and the dither path is **not** claimed. `RINGS` (3) and
  * `SAMPLES` (4) are the values r187's own examples pass; the module declares no
@@ -606,6 +615,49 @@ export const BOKEH2_ROWS = Object.freeze([
     values: Object.freeze([8, 16]),
     settings: Object.freeze({ focalDepth: 5, fstop: 16 }),
   }),
+  /**
+   * The challenger rows (added by the #1409e-2 adversarial pass): at
+   * `focalDepth` 1 the thin-lens blur saturates at the `clamp(…, 0.0, 1.0)`
+   * at **every** harness texel — 1.75 to 2.28 before the clamp at `fstop` 8 —
+   * on both engines' depth reads, so the one measured engine divergence (the
+   * 24-bit against the half-float depth) is clamped away and these rows are
+   * held to the standard exact bound. What they buy is the gather's internal
+   * structure, which the flat rows above cannot see: with `maxblur` 1 the
+   * ring taps reach a radius of `3 * blur * maxblur` = 3 texels plus the
+   * `0.7 * blur` fringe offsets, and at these four texels the disc crosses
+   * the sphere's and the box's silhouettes — the taps no longer all read one
+   * colour, so the ring-bias weight, the chromatic fringe offsets, `RINGS`,
+   * `SAMPLES` and the `maxblur` scaling itself all move the mean (mutated:
+   * bias 0.5 → 0.3 moves a pixel 1.1e-2, fringe 0.7 → 0.4 1.2e-1, `RINGS` 3 →
+   * 2 2.0e-1, `SAMPLES` 4 → 6 2.6e-2, against a tolerance near 2e-3 — every
+   * one of those passes unnoticed on the flat rows). The check gates the
+   * harness colour at every footprint texel on both engines, so the crossing
+   * is measured, not assumed.
+   */
+  Object.freeze({
+    id: "bokeh2-maxblur-one",
+    module: "BokehShader2",
+    uniform: "maxblur",
+    values: Object.freeze([0.5, 1]),
+    settings: Object.freeze({ focalDepth: 1, fstop: 8, maxblur: 1 }),
+  }),
+  Object.freeze({
+    id: "bokeh2-maxblur-half",
+    module: "BokehShader2",
+    uniform: "maxblur",
+    values: Object.freeze([0.5, 1]),
+    settings: Object.freeze({ focalDepth: 1, fstop: 8, maxblur: 0.5 }),
+  }),
+]);
+
+/**
+ * The two challenger rows whose gather crosses a silhouette. Their four
+ * scheduled texels mix colours, so the check's per-surface floor does not
+ * apply to them; the check instead asserts the mixing itself.
+ */
+export const BOKEH2_STRADDLE_IDS = Object.freeze([
+  "bokeh2-maxblur-one",
+  "bokeh2-maxblur-half",
 ]);
 
 /**

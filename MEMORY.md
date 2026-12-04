@@ -35,6 +35,18 @@ readable; never delete the pointer itself.
   `readBuffer.texture`, so two modules with different colour inputs need
   separate read targets. (7) A `Uint16Array` readback flip must stride in
   _words_, not bytes.
+- 2026-12-04 — challenger amendment to #1409e-2's fact (5) above, from the
+  adversarial pass on PR #1497: a silhouette-crossing row that observes the
+  gather's ring bias, fringe offsets and `RINGS`/`SAMPLES` **does** exist —
+  saturate the blur clamp first. At `focalDepth` 1 the thin-lens blur is
+  1.75–2.28 at every harness texel, so `clamp(blur, 0, 1)` makes both
+  engines' depth reads agree exactly and the crossing gather holds the
+  standard bound; the pair varies `maxblur` (1 vs 0.5) instead of
+  `focalDepth`/`fstop`, because a saturated pair cannot move its pixels
+  otherwise. On the flat rows the "perturbing CoC/linearize/focalDepth by a
+  few per cent fails" claim is false (measured 5e-4–1e-3, inside the ~2e-3
+  tolerance) — those terms are pinned only grossly; the crossing rows pin
+  them at 2.6e-1.
 - 2026-12-04 — #1403a point/sprite node-override comparison (Part of #1403,
   ledger delta 0). Facts worth keeping: (1) r187's `PointsNodeMaterial`
   point path (`setupVertexSprite`) builds its quad from the raw

@@ -7,6 +7,7 @@ import {
   BOKEH2_RINGS,
   BOKEH2_ROWS,
   BOKEH2_SAMPLES,
+  BOKEH2_STRADDLE_IDS,
   BOKEH2_THRESHOLD,
   COLOR_UNIT,
   DOF_ROWS,
@@ -16,10 +17,12 @@ import {
   TEXELS,
   bokeh2Expected,
   bokeh2Footprint,
+  depthAt,
   dofExpected,
   dofLod,
   dofTolerance,
   halfRound,
+  imageTexel,
   tolerance,
 } from "./addon-scene-dof2-expected.mjs";
 import { FAR, NEAR, SIZE, sceneTexel } from "./addon-scene-inputs-expected.mjs";
@@ -32,12 +35,24 @@ interface TexelRow {
   readonly reference: number[];
 }
 
+/** One footprint texel's harness colour, both engines, as eight-bit bytes. */
+interface HarnessGate {
+  readonly bx: number;
+  readonly by: number;
+  readonly native: number[];
+  readonly reference: number[];
+}
+
 interface Row {
   readonly id: string;
   readonly module: string;
   readonly uniform: string;
   readonly values: unknown;
   readonly settings: Record<string, number>;
+  /** Both engines' red-channel window depth at the four texels, decoded. */
+  readonly depths: { actual: number; reference: number }[];
+  /** Bokeh2 rows only: the gather footprint's harness colour, both engines. */
+  readonly harnessGates?: HarnessGate[];
   readonly texels: TexelRow[];
 }
 
@@ -46,11 +61,11 @@ const SIDES: readonly Side[] = ["fourjs", "r187"];
 
 /** The two r187 modules this page draws, and the uniforms each declares. */
 const DECLARED: Readonly<Record<string, readonly string[]>> = {
-  BokehShader2: ["focalDepth", "fstop"],
+  BokehShader2: ["focalDepth", "fstop", "maxblur"],
   DOFMipMapShader: ["focus", "maxblur"],
 };
 
-const label = (row: Row, texel: TexelRow) =>
+const label = (row: Row, texel: Pick<TexelRow, "name" | "bx" | "by">) =>
   `${row.id} (${row.module}.${row.uniform}) texel ${texel.name} ${String(texel.bx)},${String(texel.by)}`;
 
 /** The field of a texel row that belongs to one engine. */
@@ -93,10 +108,11 @@ function halfFloatUnitAt(value: number): number {
 }
 
 /**
- * The `BokehShader2` and `DOFMipMapShader` comparison (#1409e-2): four rows
- * each — `focalDepth` and `fstop` at two values, then `focus` and `maxblur` at
- * two values — on whichever Playwright project loads the page, against r187
- * and against the renderer-free CPU oracle in `addon-scene-dof2-expected.mjs`.
+ * The `BokehShader2` and `DOFMipMapShader` comparison (#1409e-2): four
+ * `focalDepth`/`fstop`/`focus`/`maxblur` row pairs plus the challenger's
+ * `BokehShader2` `maxblur` pair — on whichever Playwright project loads the
+ * page, against r187 and against the renderer-free CPU oracle in
+ * `addon-scene-dof2-expected.mjs`.
  *
  * Both modules sample the #1409e-0 harness's scene: its RGBA8 colour (the
  * mipmapped copy for `DOFMipMapShader`, the base level for `BokehShader2`) and
@@ -108,6 +124,10 @@ function halfFloatUnitAt(value: number): number {
  * term); the engines agree with each other; the row is off the clear colour on
  * **both** engines; the row is not a constant across its four texels; and the
  * two rows of a uniform pair differ, so the uniform really moves the picture.
+ * Both engines' depth at the four texels is gated to equal the oracle's
+ * quantised analytic value exactly, and the two engines' harness colour
+ * images are gated byte-for-byte equal — so the per-side depth prediction
+ * below only ever quantises one proven value.
  *
  * Plus, for `BokehShader2`: the gather footprint of every row is proved to
  * avoid the one silhouette texel where the engines' rasteriser and the
@@ -116,22 +136,39 @@ function halfFloatUnitAt(value: number): number {
  *
  * ## What these rows observe, and what they do not
  *
- * The sampled texels sit inside one flat surface, so a row's value is a
- * weighted mean of taps that all read *the same colour*. That is exactly the
- * harness's contract (a gate texel is one the harness already matched), and it
- * means the rows pin the terms that change **which** colour is read and **by
- * how much it is boosted**: the circle of confusion (`focalDepth`, `fstop`,
- * `focalLength`, `CoC`, `linearize`'s `znear`/`zfar`), the highlight boost's
- * threshold and gain, and `DOFMipMapShader`'s lod (`focus`, `maxblur`). Each of
- * those was mutation-tested: perturbing any of them by a few per cent fails
- * this check.
+ * The four flat rows' sampled texels sit inside one flat surface, so a row's
+ * value is a weighted mean of taps that all read *the same colour*. That is
+ * exactly the harness's contract (a gate texel is one the harness already
+ * matched), and it means those rows pin the terms that change **which** colour
+ * is read and **by how much it is boosted**: the circle of confusion
+ * (`focalDepth`, `fstop`, `focalLength`, `CoC`, `linearize`'s `znear`/`zfar`)
+ * and the highlight boost's threshold and gain — grossly, not finely (a
+ * per-cent drift in `CoC`, `znear` or `focalDepth` moves a flat row's pixel
+ * 5e-4 to 1e-3, inside the tolerance; a wrong formula moves it far past), and
+ * `DOFMipMapShader`'s lod (`focus`, `maxblur`), where one shifted mip moves a
+ * pixel 2.7e-1. The gather's *internal structure* — the ring-bias weight, the
+ * chromatic fringe offsets, and the `RINGS`/`SAMPLES` tap layout —
+ * redistributes taps across one colour and leaves that mean unchanged; on the
+ * flat rows a bias/fringe/rings/samples mutation moves a pixel at most
+ * ~2e-3, inside the tolerance.
  *
- * They do **not** observe the gather's internal structure — the ring bias
- * weight and the chromatic fringe offsets — because those redistribute taps
- * across a surface of one colour, which leaves the mean unchanged. A row that
- * crossed a silhouette would observe them, but no such row's gather footprint
- * stays on texels the harness gates, so this packet does not claim it. That
- * limitation is stated here rather than hidden behind a passing row.
+ * The challenger's `maxblur` pair closes exactly that hole. At `focalDepth` 1
+ * the thin-lens blur saturates at the module's `clamp(…, 0.0, 1.0)` at every
+ * harness texel (1.75 to 2.28 before the clamp at `fstop` 8) on **both**
+ * engines' depth reads, so the one measured engine divergence — fourJS's
+ * 24-bit depth attachment against r187's half-float copy — is clamped away
+ * and the pair is held to the standard exact bound. Its `maxblur` 1 row
+ * gathers to a radius of `3 * blur * maxblur` = 3 texels plus the `0.7 *
+ * blur` fringe offsets, which crosses the sphere's and the box's silhouettes
+ * at these four texels: the taps no longer all read one colour, so the
+ * ring-bias weight, the fringe offsets, `RINGS`, `SAMPLES` and `maxblur`
+ * itself all move the mean (each mutation moves a pixel 1.1e-2 to 2.0e-1
+ * against a tolerance near 2e-3). The pair's row payload carries the harness
+ * colour at every footprint texel on both engines, gated below against the
+ * oracle's analytic image — the crossing is measured, not assumed — and the
+ * mixing itself is asserted: the wide gather's sphere texels sit strictly
+ * between the background's colour and the boosted pure-surface colour of the
+ * narrow row.
  */
 export function registerAddonSceneDof2Test(): void {
   test("BokehShader2 and DOFMipMapShader match r187 per uniform on the shared scene inputs", async ({
@@ -145,11 +182,14 @@ export function registerAddonSceneDof2Test(): void {
       "addon-scene-dof2-page.mjs",
       "[data-addon-scene-dof2='ready']",
     );
-    const rows = await page.evaluate(
+    const { rows, harnessColourMismatches } = await page.evaluate(
       (gpu) =>
         (
           window as unknown as {
-            addonSceneDof2Probe(gpu: boolean): Promise<Row[]>;
+            addonSceneDof2Probe(gpu: boolean): Promise<{
+              rows: Row[];
+              harnessColourMismatches: unknown[][];
+            }>;
           }
         ).addonSceneDof2Probe(gpu),
       info.project.name === "webgpu",
@@ -178,11 +218,11 @@ export function registerAddonSceneDof2Test(): void {
       rows.map((row) => row.id),
       "the row set is the schedule",
     ).toEqual(schedule.map((row) => row.id));
-    expect(rows.length, "eight scheduled rows").toBe(8);
+    expect(rows.length, "ten scheduled rows").toBe(10);
     expect(
       Object.values(DECLARED).reduce((total, names) => total + names.length, 0),
-      "the page declares four uniforms",
-    ).toBe(4);
+      "the page declares five uniforms",
+    ).toBe(5);
     for (const [module, uniforms] of Object.entries(DECLARED))
       for (const uniform of uniforms)
         expect(
@@ -212,6 +252,35 @@ export function registerAddonSceneDof2Test(): void {
       ).toBe(true);
     }
 
+    // --- the two engines render one harness picture ------------------------
+    // Every row's taps — the crossing rows' included — read each engine's own
+    // copy of the harness colour, and the oracle models one picture. The two
+    // readbacks are compared byte for byte across the whole image, so a
+    // backend that rasterised a texel the other does not fails here by name
+    // instead of shifting some gather's mean.
+    expect(
+      harnessColourMismatches,
+      "the engines' harness colour images agree byte for byte",
+    ).toEqual([]);
+
+    // --- the depth both sides read is the oracle's quantised value ---------
+    // The per-side prediction below quantises one value two ways; this pins
+    // that the value is the same one: each engine's red-channel depth at the
+    // four texels equals the oracle's half-rounded analytic depth exactly
+    // (the 24-bit attachment read is the attachment's own quantisation of the
+    // same stored float, which the harness proved the red copy carries).
+    for (const row of rows)
+      for (const [index, texel] of TEXELS.entries()) {
+        expect(
+          row.depths[index].reference,
+          `${label(row, texel)} r187 depth is the oracle's half-rounded value`,
+        ).toBe(depthAt(texel.bx, texel.by));
+        expect(
+          row.depths[index].actual,
+          `${label(row, texel)} fourJS depth copy is the oracle's value`,
+        ).toBe(depthAt(texel.bx, texel.by));
+      }
+
     // --- the exception texel is never sampled -----------------------------
     // `BokehShader2`'s bilinear gather is the only path here that can reach a
     // silhouette. Proven for every row rather than assumed: each row's whole
@@ -230,6 +299,41 @@ export function registerAddonSceneDof2Test(): void {
           ),
           `${label(row, texel)} avoids the silhouette exception texel`,
         ).toBe(false);
+      }
+      // The oracle predicts every tap from the analytic image; the page
+      // carried the harness colour at every footprint texel from both
+      // engines. Gate them byte for byte, so the prediction's colour input is
+      // measured where this row actually samples it — not assumed from the
+      // harness's gates, which stop short of the silhouettes the crossing
+      // rows' gathers reach.
+      const expectedBytes = new Map(
+        (row.harnessGates ?? []).map((gate) => [`${gate.bx},${gate.by}`, gate]),
+      );
+      const touched = new Set<string>();
+      for (const texel of row.texels)
+        for (const [bx, by] of bokeh2Footprint(
+          texel.bx,
+          texel.by,
+          row.settings,
+        ))
+          touched.add(`${bx},${by}`);
+      expect(
+        [...touched].every((key) => expectedBytes.has(key)),
+        `${row.id} carried a harness gate for every footprint texel`,
+      ).toBe(true);
+      for (const [key, gate] of expectedBytes) {
+        if (!touched.has(key)) continue;
+        const wanted = imageTexel(gate.bx, gate.by).map((value) =>
+          Math.round(value * 255),
+        );
+        expect(
+          gate.native,
+          `${row.id} fourJS harness colour at ${key}`,
+        ).toEqual(wanted);
+        expect(
+          gate.reference,
+          `${row.id} r187 harness colour at ${key}`,
+        ).toEqual(wanted);
       }
     }
 
@@ -263,11 +367,17 @@ export function registerAddonSceneDof2Test(): void {
     }
 
     // --- 2. fourJS equals r187 -------------------------------------------
-    // The Bokeh2 rows are predicted from two depth quantisations, so the two
-    // engines are compared on a bound that admits the coarser read: one
-    // `dofTolerance`-scale unit. Measured worst fourJS/r187 gap on a Bokeh2
-    // row is 1.4e-3 against that 3.9e-3 bound; every other row compares
-    // exactly.
+    // The Bokeh2 rows are predicted from two depth quantisations, but on
+    // these rows the two predictions never straddle the `blur < 0.05`
+    // early-out and differ by at most 7.4e-4, so the engines are compared on
+    // the standard half-float bound (`tolerance(reference)` — about 2e-3 at
+    // the object texels where the gap lives); the measured worst fourJS/r187
+    // gap on a Bokeh2 row is 1.4e-3. The challenger's `maxblur` rows saturate
+    // the blur clamp on both sides, so their two predictions are identical
+    // and they compare under the same bound. Every DOF row compares exactly.
+    // The engines' harness colour images and depth copies are gated exactly
+    // above, so what this bound admits is the depth quantisation itself, not
+    // a second derivation.
     for (const row of rows) {
       const bound = rowBound(row);
       for (const texel of row.texels)
@@ -307,8 +417,9 @@ export function registerAddonSceneDof2Test(): void {
     // eight-bit count: `BokehShader2`'s f-stop pair moves the sphere's green by
     // 1.7e-2 and the focus pair by 3.3e-2, while the background texel is the
     // same under both (it has no circle of confusion), so a fixed count would
-    // pass on the background alone. Measured minima across the four pairs are
-    // one order of magnitude above this bound.
+    // pass on the background alone. The challenger's `maxblur` pair moves the
+    // sphere's green by 2.6e-1. Measured minima across the five pairs sit
+    // above this bound — the tightest (the f-stop pair) by about 1.7×.
     const PAIR_MOVEMENT = 1e-2;
     for (const [module, uniforms] of Object.entries(DECLARED))
       for (const uniform of uniforms) {
@@ -339,7 +450,11 @@ export function registerAddonSceneDof2Test(): void {
     // adds, so every tap is at least its own sample, and the gather is a
     // weighted mean of such taps over one surface. The background texel is
     // excluded — its samples are the clear colour, which is darker than both
-    // objects. An engine-level check that consults no oracle.
+    // objects. The challenger's crossing rows are excluded too — their
+    // gathers deliberately mix colours past a silhouette — and get the mixing
+    // assertions below instead. An engine-level check that consults no
+    // oracle.
+    const straddle = new Set<string>(BOKEH2_STRADDLE_IDS);
     for (const row of rows) {
       if (row.module !== "BokehShader2") continue;
       for (const texel of row.texels)
@@ -348,6 +463,7 @@ export function registerAddonSceneDof2Test(): void {
             sideValues(texel, side)[3],
             `${label(row, texel)} is opaque (${side})`,
           ).toBe(1);
+          if (straddle.has(row.id)) continue;
           const surface = sceneTexel(texel.bx, texel.by);
           if (surface.kind === "background") continue;
           const channel = surface.kind === "box" ? 0 : 1;
@@ -356,6 +472,29 @@ export function registerAddonSceneDof2Test(): void {
             `${label(row, texel)} is at least its surface colour (${side})`,
           ).toBeGreaterThanOrEqual(1 - COLOR_UNIT);
         }
+    }
+    // The crossing rows' mixing, pinned on both engines: at `maxblur` 1 the
+    // gather's radius reaches three texels plus the fringe offsets, which
+    // crosses the sphere's silhouette and the sphere/box boundary at these
+    // texels, so the wide row's sphere-texel green must sit strictly between
+    // the narrow row's boosted pure-surface green and the background's —
+    // proving the taps really left the surface (a gather that never crossed,
+    // or one that ignored the ring layout, cannot sit in between).
+    for (const name of ["sphere-upper", "sphere-centre"]) {
+      const wide = texelOf(get("bokeh2-maxblur-one"), name);
+      const narrow = texelOf(get("bokeh2-maxblur-half"), name);
+      for (const side of SIDES) {
+        const wideGreen = sideValues(wide, side)[1];
+        const narrowGreen = sideValues(narrow, side)[1];
+        expect(
+          wideGreen,
+          `${name} ${side}: the wide gather's green sits below the pure surface's`,
+        ).toBeLessThan(narrowGreen - 0.05);
+        expect(
+          wideGreen,
+          `${name} ${side}: the wide gather's green stays above the background's`,
+        ).toBeGreaterThan(0.05 + 0.05);
+      }
     }
 
     // The highlight boost has a closed form: a tap of luminance `lum` is scaled

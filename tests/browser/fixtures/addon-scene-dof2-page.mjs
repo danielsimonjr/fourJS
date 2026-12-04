@@ -19,6 +19,7 @@ import {
   ROW_CLEAR,
   SIZE,
   TEXELS,
+  bokeh2Footprint,
   fromHalfBits,
 } from "./addon-scene-dof2-expected.mjs";
 import { createAddonSceneInputs } from "./addon-scene-inputs-page.mjs";
@@ -240,6 +241,13 @@ async function probe(gpu) {
   const nativeColour = nativeColourTexture(nativeColourBytes, true);
   const refColour = referenceColourTexture(referenceColourBytes, true);
   const refDepth = referenceDepthTexture(referenceDepth);
+  // The native side's own red-channel depth copy, read back once for the
+  // check's depth gates. The bokeh pass reads the colour target's depth
+  // attachment, which the harness proved equal to this copy; the mip effect
+  // reads the copy itself.
+  const nativeDepthPixels = new Float32Array(
+    await native.readPixels(session.native.depth),
+  );
   // The 1x1 dithering input, pinned by the expected file and uploaded on both
   // engines. `BokehShader2`'s fragment never samples it (see the module note);
   // it is here so the input is a real texel and its bool derives from one.
@@ -299,6 +307,37 @@ async function probe(gpu) {
   dofRead.texture = refColour;
 
   const rows = [];
+  /**
+   * The harness colour at every texel any scheduled texel's gather footprint
+   * can reach, from each engine's own readback: the oracle predicts the
+   * gather's taps from the analytic image, so the check gates the image it
+   * relies on at exactly the texels it relies on them.
+   */
+  function gatherGates(settings) {
+    const seen = new Map();
+    for (const { bx, by } of TEXELS)
+      for (const [gx, gy] of bokeh2Footprint(bx, by, settings))
+        seen.set(`${gx},${gy}`, [gx, gy]);
+    return [...seen.values()].map(([gx, gy]) => {
+      const index = 4 * (gy * SIZE + gx);
+      return {
+        bx: gx,
+        by: gy,
+        native: [
+          nativeColourBytes[index],
+          nativeColourBytes[index + 1],
+          nativeColourBytes[index + 2],
+          nativeColourBytes[index + 3],
+        ],
+        reference: [
+          referenceColourBytes[index],
+          referenceColourBytes[index + 1],
+          referenceColourBytes[index + 2],
+          referenceColourBytes[index + 3],
+        ],
+      };
+    });
+  }
   /** Clears both destinations, runs `draw`, and records the sampled texels. */
   async function capture(schedule, draw) {
     native.render(
@@ -336,6 +375,20 @@ async function probe(gpu) {
       values: schedule.values,
       settings: schedule.settings,
       image: { actual, reference: expected },
+      depths: TEXELS.map(({ bx, by }) => {
+        const index = by * SIZE + bx;
+        return {
+          actual: nativeDepthPixels[4 * index],
+          reference: referenceDepth[index],
+        };
+      }),
+      // The harness colour at every texel the row's gather can reach, both
+      // engines: the oracle predicts those taps from the analytic image, so
+      // the crossing rows (whose gathers sample past a silhouette) gate them
+      // here instead of assuming the harness's development measurement.
+      ...(schedule.module === "BokehShader2" && {
+        harnessGates: gatherGates(schedule.settings),
+      }),
       texels: TEXELS.map(({ name, bx, by }) => {
         const offset = 4 * (by * SIZE + bx);
         return {
@@ -354,6 +407,7 @@ async function probe(gpu) {
       const { focalDepth, fstop } = schedule.settings;
       bokehPass.uniforms.focalDepth.value = focalDepth;
       bokehPass.uniforms.fstop.value = fstop;
+      bokehPass.uniforms.maxblur.value = schedule.settings.maxblur ?? 1;
       await capture(schedule, () => {
         native.renderEffect(
           createOpticalBokehPass({
@@ -364,7 +418,7 @@ async function probe(gpu) {
             focusDistance: focalDepth,
             focalLength: 24,
             fStop: fstop,
-            maxBlur: 1,
+            maxBlur: schedule.settings.maxblur ?? 1,
             rings: BOKEH2_RINGS,
             samples: BOKEH2_SAMPLES,
             dithering: 0,
@@ -411,7 +465,27 @@ async function probe(gpu) {
     reference.dispose();
     await session.dispose();
   }
-  return rows;
+  // The two engines' harness colour images, compared byte for byte: the
+  // oracle models one picture, and every row's taps — the crossing rows'
+  // included — read from each engine's own copy of it.
+  const harnessColourMismatches = [];
+  for (let index = 0; index < SIZE * SIZE; index++) {
+    for (let channel = 0; channel < 4; channel++) {
+      const at = 4 * index + channel;
+      if (nativeColourBytes[at] !== referenceColourBytes[at]) {
+        harnessColourMismatches.push([
+          index % SIZE,
+          Math.floor(index / SIZE),
+          channel,
+          nativeColourBytes[at],
+          referenceColourBytes[at],
+        ]);
+        break;
+      }
+    }
+    if (harnessColourMismatches.length >= 8) break;
+  }
+  return { rows, harnessColourMismatches };
 }
 
 window.addonSceneDof2Probe = probe;

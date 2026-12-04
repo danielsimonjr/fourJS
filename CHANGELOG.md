@@ -13,9 +13,11 @@ specification; until then, entries are grouped by date under **Unreleased**.
 - `tests/browser/fixtures/addon-scene-dof2-page.mjs` draws r187
   `BokehShader2` and `DOFMipMapShader` on fourJS and on r187 from the #1409e-0
   harness's own scene, and `addon-scene-dof2-expected.mjs` predicts both with a
-  renderer-free CPU port of each fragment. Four rows each: `focalDepth` and
-  `fstop` at two values, then `focus` and `maxblur` at two values — eight rows,
-  four uniforms, on WebGL2 and WebGPU against r187 and the oracle.
+  renderer-free CPU port of each fragment. Six rows for `BokehShader2` —
+  `focalDepth` and `fstop` at two values plus the challenger's `maxblur` pair
+  (below) — and four for `DOFMipMapShader` (`focus` and `maxblur` at two
+  values): ten rows, five uniforms, on WebGL2 and WebGPU against r187 and the
+  oracle.
 - `BokehShader2` declares **no `DEPTH_PACKING` define** and reads
   `texture2D( tDepth, vUv.xy ).x`, so the harness's window-depth-in-red is
   already its form and nothing is configured — unlike the v1 `BokehShader` of
@@ -36,6 +38,21 @@ specification; until then, entries are grouped by date under **Unreleased**.
   expected file. `RINGS` (3) and `SAMPLES` (4) are stated, because the module
   has no default for either. Ledger delta **0** — crediting is #1409e-9's.
   `docs/R187-SHADER-ADDONS.md` and the shared scope test are untouched.
+- Challenger pass (same packet, adversarial review): the gather's internal
+  weighting is now **observed**, not merely declared unobserved. The
+  challenger's `BokehShader2` `maxblur` pair (0.5 and 1 at `focalDepth` 1,
+  `fstop` 8 — a focus plane that saturates the module's `clamp(blur, 0, 1)`
+  at every harness texel on both engines' depth reads, so the 24-bit against
+  half-float divergence is clamped away and the rows hold the standard exact
+  bound) gathers three texels out and crosses the sphere's and the box's
+  silhouettes, where the taps stop reading one colour: mutating the ring-bias
+  weight 0.5 → 0.3, the fringe 0.7 → 0.4, `RINGS` 3 → 2 or `SAMPLES` 4 → 6
+  moves a pixel 1.1e-2 to 2.0e-1 against a tolerance near 2e-3, while the
+  flat rows moved none of them past it (at most 1.9e-3, fringe exactly 0).
+  The check now also gates the two engines' harness colour images byte for
+  byte, the red-channel depth at the four texels exactly against the oracle
+  (the claim the flat rows relied on but never asserted), and the harness
+  colour at every gather-footprint texel.
 
 ### 2026-12-04 — Point and sprite node-material overrides match r187 (#1403a)
 
