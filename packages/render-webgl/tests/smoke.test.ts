@@ -34,8 +34,43 @@ describe("@fourjs/render-webgl", () => {
     });
     cache.acquire(frozen);
     expect(mipmap).not.toHaveBeenCalled();
+    const chained = new Texture({
+      width: 2,
+      height: 2,
+      data: new Uint8Array(16),
+      mipmaps: true,
+    });
+    cache.acquire(chained);
+    expect(mipmap).toHaveBeenCalled();
     premultiplied.dispose();
     frozen.dispose();
+    chained.dispose();
+    cache.dispose();
+  });
+
+  it("resolves async uploads immediately when the host has no timers", async () => {
+    const { gl } = createRecordingGl();
+    gl.fenceSync = vi.fn(() => ({}));
+    gl.deleteSync = vi.fn();
+    gl.clientWaitSync = vi
+      .fn()
+      .mockReturnValueOnce(0x911b)
+      .mockReturnValue(0x911a);
+    const cache = new TextureCache(gl);
+    const texture = new Texture({
+      width: 1,
+      height: 1,
+      data: new Uint8Array(4),
+    });
+    const host = globalThis as { setTimeout?: typeof setTimeout };
+    const previous = host.setTimeout;
+    delete host.setTimeout;
+    try {
+      expect(await cache.acquireAsync(texture)).not.toBeNull();
+    } finally {
+      host.setTimeout = previous;
+    }
+    texture.dispose();
     cache.dispose();
   });
 });
