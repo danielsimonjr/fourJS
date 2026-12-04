@@ -3764,6 +3764,10 @@ function trapezoidTiles(
       (tile): tile is Point2D[] => tile !== undefined,
     );
   }
+  const quad = simpleRing([a, b, c, d]);
+  if (quad !== undefined) {
+    return [quad];
+  }
   const first = [simpleRing([a, b, c]), simpleRing([a, c, d])].filter(
     (tile): tile is Point2D[] => tile !== undefined,
   );
