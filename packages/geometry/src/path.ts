@@ -179,6 +179,7 @@ import { booleanPolygons, type BooleanOp } from "./path-boolean.js";
 import { requirePositive } from "./primitive-support.js";
 import {
   DEFAULT_MITER_LIMIT,
+  triangulatePolygon,
   type Point2D,
   type Polyline2D,
 } from "./tessellation.js";
@@ -815,10 +816,10 @@ export class Path {
    * Nesting is the easy case. When the path's edges **meet** — a bowtie, a
    * pentagram drawn as one self-crossing contour, two overlapping squares — the
    * fill state on either side of a ring's boundary is no longer one value, and
-   * "is this ring a hole" stops being well posed. The answer is then the painted
-   * y-banded trapezoids of those flattened rings: event ordinates at vertices
-   * and proper crossings, winding along each band, convex triangles whose union
-   * is exactly the fill.
+   * "is this ring a hole" stops being well posed. The painted set is measured by
+   * y-banded trapezoids, then adjacent tiles that share an edge are dissolved
+   * back into the maximal simple outlines and holes of that set — one region per
+   * connected component, not one region per band.
    *
    * The two rules agree on a bowtie — its lobes wind `+1` and `−1` and neither
    * rule reads the sign, so both are painted, giving area `0.5` either way —
@@ -2781,12 +2782,7 @@ export function groupPathRings(
   if (prepared.rings.length === 0) {
     return [];
   }
-  const cuts = cutRingEdges(
-    prepared.rings,
-    prepared.bounds,
-    prepared.ringWeights,
-  );
-  if (cuts.crossing) {
+  if (contoursCross(prepared.rings, prepared.bounds, prepared.ringWeights)) {
     return arrangementFill(prepared.rings, fillRule, prepared.ringWeights);
   }
   return classifyNestedRings(prepared, fillRule);
@@ -3128,55 +3124,35 @@ function nestedVerdict(
 // crossing contour. Grouping rings cannot express either answer: it is a
 // property of the *arrangement* the edges cut the plane into, not of the rings
 // taken one at a time.
+// Crossing contours are filled by measuring the painted set in y-bands — exact
+// while no two edges cross inside a band — and dissolving tiles that share an
+// edge into the maximal simple outlines and holes of that set. One connected
+// component is one region. A y-band quad is not a region: extruders and glyph
+// builders would otherwise grow a side wall (and a bevel) along every internal
+// edge.
 //
-// So this pass does what §52 stages for its own self-intersection tier. It
-// splits every edge wherever another edge crosses it or ends on it, walks the
-// faces of the resulting planar arrangement, and keeps the faces the fill rule
-// paints. Every crossing is then a vertex of the output too, so no two output
-// edges meet except at a shared end — exactly `triangulatePolygon`'s input
-// contract — and the painted set's area is the sum of the painted faces'.
-
-/** One directed piece of an input ring, between two consecutive arrangement vertices. */
-interface CutEdge {
-  readonly from: Point2D;
-  readonly to: Point2D;
-}
-
-/** The arrangement of the input rings' edges, plus what triggered it. */
-interface RingCuts {
-  /**
-   * Whether any two edges met somewhere other than a vertex they already
-   * shared. When false the rings only nest and the containment pass answers.
-   */
-  readonly crossing: boolean;
-  /** One directed piece per section of an input edge between split points. */
-  readonly edges: readonly CutEdge[];
-}
+// r187 `ShapePath.toShapes` does not resolve a self-crossing contour. It
+// classifies each subpath from a single interior sample, drops a subpath whose
+// shoelace is zero, and `ExtrudeGeometry` ear-clips the raw curves
+// (`ShapeUtils.triangulateShape`). A pentagram or a bowtie therefore stays
+// self-crossing on the r187 side, and a bowtie (shoelace zero) is dropped.
+// fourJS reports the fill-rule region instead, because §52's tessellator and
+// every consumer of `fillRings` require simple rings.
 
 /**
- * Splits every ring edge at every point on it where another edge starts, ends,
- * or crosses it.
+ * Whether any two edges meet off a vertex they already share: a proper
+ * crossing, a collinear overlap, or a vertex lying in another's interior.
  *
- * Split points are **interned** in one pool, so the pieces either side of a
- * touch — a shared vertex, a shared collinear run, a crossing the two edges
- * computed from opposite directions — name the same objects and the face walk
- * below needs no coordinate comparison.
- *
- * `crossing` stays false when nothing met off a shared vertex, which is the
- * ordinary nesting case the cheaper containment pass keeps answering exactly as
- * it always did.
- *
- * **Cost.** Ring pairs whose bounding boxes are disjoint cannot meet, so they
- * are skipped before any edge is compared. That is what keeps a letter "O" — or
- * a thousand disjoint glyph outlines, `R-26`'s SVG import — linear-ish, while a
- * single self-crossing contour still costs its own edge count squared, which is
- * the size of the problem it poses.
+ * Returns on the first hit. The negative case — a simple concave ring — still
+ * compares its own edges, which is the cost the convex fast path exists to
+ * skip. A self-crossing star returns as soon as the first pair meets, and does
+ * not build a split graph the fill never reads.
  */
-function cutRingEdges(
+function contoursCross(
   rings: readonly (readonly Point2D[])[],
   bounds: readonly RingBounds[],
   ringWeights: readonly number[],
-): RingCuts {
+): boolean {
   let boundsMinX = Infinity,
     boundsMinY = Infinity,
     boundsMaxX = -Infinity,
@@ -3194,30 +3170,6 @@ function cutRingEdges(
   );
   const vertexSnap = Math.max(arrangementScale * 1e-10, 1e-12);
   const minCollinearOverlap = Math.max(arrangementScale * 1e-8, 1e-10);
-  const interned: Point2D[] = [];
-  const intern = (x: number, y: number): Point2D => {
-    for (const point of interned) {
-      if (
-        Math.abs(point.x - x) <= vertexSnap &&
-        Math.abs(point.y - y) <= vertexSnap
-      ) {
-        return point;
-      }
-    }
-    const point = { x, y };
-    interned.push(point);
-    return point;
-  };
-  /** Points on the *interior* of each edge, keyed `ring:edge`. */
-  const splitsOn = new Map<string, Point2D[]>();
-  let crossing = false;
-
-  // Ring pairs that can meet at all. Disjoint bounds are the common case for a
-  // path holding many glyphs, and skipping them is what keeps this pass from
-  // costing every ring squared: a hundred glyph outlines or a thousand disjoint
-  // diagram parts must not pay a million box tests to learn they never touch.
-  // Rings are swept in `minX` order and only x-overlapping pairs reach the y
-  // test, so the candidate set is proportional to what actually overlaps.
   const neighbours = overlappingRingPairs(bounds);
   let anyNeighbour = false;
   for (let ring = 0; ring < neighbours.length; ring += 1) {
@@ -3232,25 +3184,14 @@ function cutRingEdges(
     !weightedContour &&
     rings.every((ring) => isRingConvex(ring))
   ) {
-    // No two rings overlap and every ring is simple: nothing can meet anything,
-    // so there is no arrangement to build. This is the whole cost of a page of
-    // disjoint glyph outlines.
-    return { crossing: false, edges: [] };
+    return false;
   }
-
-  // A convex ring cannot cross or touch itself, so its own edges need no
-  // self-scan. That is the whole cost of a page of glyph outlines or a
-  // thousand-part diagram: without it every ring pays its vertex count squared
-  // to rediscover that a 64-gon is simple.
   const convex = rings.map((ring) => isRingConvex(ring));
-
   for (let ring = 0; ring < rings.length; ring += 1) {
     const points = rings[ring];
     for (let edge = 0; edge < points.length; edge += 1) {
       const a = points[edge];
       const b = points[(edge + 1) % points.length];
-      intern(a.x, a.y);
-      intern(b.x, b.y);
       const own = {
         minX: Math.min(a.x, b.x),
         minY: Math.min(a.y, b.y),
@@ -3262,21 +3203,17 @@ function cutRingEdges(
         for (const candidate of rings[other]) {
           if (candidate.x < own.minX || candidate.x > own.maxX) continue;
           if (candidate.y < own.minY || candidate.y > own.maxY) continue;
-          // An endpoint of this very edge needs no split: it is already one.
           if (
             (candidate.x === a.x && candidate.y === a.y) ||
             (candidate.x === b.x && candidate.y === b.y)
           ) {
             continue;
           }
-          if (strictlyInside(candidate, a, b) === undefined) continue;
-          addSplit(splitsOn, ring, edge, intern(candidate.x, candidate.y));
-          crossing = true;
+          if (strictlyInside(candidate, a, b) !== undefined) return true;
         }
       }
     }
   }
-
   for (let i = 0; i < rings.length; i += 1) {
     const first = rings[i];
     for (let edge = 0; edge < first.length; edge += 1) {
@@ -3291,9 +3228,6 @@ function cutRingEdges(
       for (const j of neighbours[i]) {
         if (i === j && convex[i]) continue;
         const second = rings[j];
-        // Consecutive edges of one ring share an endpoint by construction; a
-        // proper crossing needs two interior points, so skipping the self pair
-        // is enough — no neighbour bookkeeping.
         for (
           let other = i === j ? edge + 1 : 0;
           other < second.length;
@@ -3309,53 +3243,15 @@ function cutRingEdges(
           ) {
             continue;
           }
-          const hit = properCrossing(a, b, c, d, vertexSnap);
-          if (hit !== undefined) {
-            crossing = true;
-            const point = intern(hit.x, hit.y);
-            addSplit(splitsOn, i, edge, point);
-            addSplit(splitsOn, j, other, point);
-            continue;
-          }
+          if (properCrossing(a, b, c, d, vertexSnap) !== undefined) return true;
           if (collinearSegmentsOverlap(a, b, c, d, minCollinearOverlap)) {
-            crossing = true;
-            for (const overlap of collinearOverlapInterior(
-              a,
-              b,
-              c,
-              d,
-              minCollinearOverlap,
-            )) {
-              const point = intern(overlap.x, overlap.y);
-              addSplit(splitsOn, i, edge, point);
-              addSplit(splitsOn, j, other, point);
-            }
+            return true;
           }
         }
       }
     }
   }
-
-  const edges: CutEdge[] = [];
-  for (let ring = 0; ring < rings.length; ring += 1) {
-    const points = rings[ring];
-    for (let edge = 0; edge < points.length; edge += 1) {
-      const a = points[edge];
-      const b = points[(edge + 1) % points.length];
-      const interior = splitsOn.get(`${String(ring)}:${String(edge)}`);
-      const stops: Point2D[] = [intern(a.x, a.y)];
-      if (interior !== undefined) {
-        interior.sort((p, q) => alongSegment(p, q, a, b));
-        stops.push(...interior);
-      }
-      stops.push(intern(b.x, b.y));
-      for (let i = 0; i + 1 < stops.length; i += 1) {
-        if (stops[i] === stops[i + 1]) continue;
-        edges.push({ from: stops[i], to: stops[i + 1] });
-      }
-    }
-  }
-  return { crossing, edges };
+  return false;
 }
 
 /**
@@ -3431,31 +3327,6 @@ function isRingConvex(ring: readonly Point2D[]): boolean {
     }
   }
   return Math.abs(windingNumber(0, 0, directions)) === 1;
-}
-
-/** Records `point` as a split of edge `edge` of `ring`, once. */
-function addSplit(
-  splits: Map<string, Point2D[]>,
-  ring: number,
-  edge: number,
-  point: Point2D,
-): void {
-  const key = `${String(ring)}:${String(edge)}`;
-  const list = splits.get(key);
-  if (list === undefined) {
-    splits.set(key, [point]);
-  } else if (!list.includes(point)) {
-    list.push(point);
-  }
-}
-
-/** Orders two points along the segment `a → b` by their projection onto it. */
-function alongSegment(p: Point2D, q: Point2D, a: Point2D, b: Point2D): number {
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
-  return (
-    (p.x - a.x) * dx + (p.y - a.y) * dy - ((q.x - a.x) * dx + (q.y - a.y) * dy)
-  );
 }
 
 /**
@@ -3544,33 +3415,6 @@ function collinearOverlapInterval(
   return { low, high, rX, rY };
 }
 
-function collinearOverlapInterior(
-  a: Point2D,
-  b: Point2D,
-  c: Point2D,
-  d: Point2D,
-  minOverlapLength: number,
-): Point2D[] {
-  const interval = collinearOverlapInterval(a, b, c, d);
-  if (interval === undefined) {
-    return [];
-  }
-  const { low, high, rX, rY } = interval;
-  const length = Math.hypot(rX, rY);
-  if ((high - low) * length < minOverlapLength) {
-    return [];
-  }
-  const points: Point2D[] = [];
-  const margin = 1e-15;
-  if (low > margin && low < 1 - margin) {
-    points.push({ x: a.x + low * rX, y: a.y + low * rY });
-  }
-  if (high > margin && high < 1 - margin && high !== low) {
-    points.push({ x: a.x + high * rX, y: a.y + high * rY });
-  }
-  return points;
-}
-
 function properCrossing(
   a: Point2D,
   b: Point2D,
@@ -3601,34 +3445,51 @@ function properCrossing(
 }
 
 /**
- * Fills rings whose edges cross or touch.
+ * Fills rings whose edges cross or touch, as maximal simple regions.
  *
- * The nested pass answers a ring by comparing the fill state on either side of
- * its boundary, which is only well posed when the ring has one fill state on
- * each side — what nesting guarantees and crossing breaks. The bowtie is the
- * smallest witness: one ring, winding +1 in the upper lobe and −1 in the lower,
- * and **both rules paint both lobes**, because neither rule reads the sign. The
- * pentagram is the same ring winding **twice** about its centre pentagon, the
- * one place the two rules genuinely disagree on a single contour.
- *
- * Crossing input is filled by y-banded trapezoids of the flattened rings: event
- * ordinates at every vertex and every proper edge crossing, painted x-intervals
- * from the winding along a sample in each band, convex triangles as the output.
- * A stitch of painted-boundary pieces mis-classified non-convex faces (a
- * centroid can sit outside the face) and is not used.
+ * Y-bands measure the painted set: between consecutive event ordinates no two
+ * edges cross, so each painted x-interval is an exact trapezoid. Those
+ * trapezoids are not the output. Shared edges cancel, horizontal runs are
+ * split at every vertex on that ordinate so a T-junction cannot hide an
+ * internal edge, and the remaining cycles are the outlines and holes of the
+ * fill. A probe for nesting is the midpoint of the first even-odd span of a
+ * horizontal ray through the cycle, which lies in that cycle.
  */
 function arrangementFill(
   rings: readonly (readonly Point2D[])[],
   fillRule: FillRule,
   ringWeights: readonly number[],
 ): PathFillRings[] {
-  // Stitching painted-boundary pieces mis-classified non-convex faces (a
-  // centroid/longest-edge probe can sit outside the face, and a merged walk
-  // can triangulate unpainted bays). Y-banded trapezoids of the flattened
-  // input are the fill: within a band no two edges cross, so the painted
-  // x-intervals are exact, each tile is convex, and the union matches the
-  // winding number on the original edges.
-  return scanlineFillRegions(rings, fillRule, ringWeights);
+  const tiles = scanlineTiles(rings, fillRule, ringWeights);
+  const regions = dissolvePaintedTiles(tiles);
+  return regionsAreClean(regions)
+    ? regions
+    : tileRingsFromSegments(scanlineTiles(rings, fillRule, ringWeights, true));
+}
+
+/**
+ * The dissolved rings are what extruders consume. A hole that only touches its
+ * outline, or a ring the ear clipper cannot cut into positive triangles, is
+ * replaced by the convex tiles of that same fill — still the right area, and
+ * still simple. The common contours (a pentagram, two squares) stay one ring.
+ */
+function regionsAreClean(regions: readonly PathFillRings[]): boolean {
+  try {
+    for (const region of regions) {
+      const points = [region.outline, ...region.holes].flat();
+      const indices = triangulatePolygon(region.outline, region.holes);
+      for (let i = 0; i < indices.length; i += 3) {
+        const a = points[indices[i]];
+        const b = points[indices[i + 1]];
+        const c = points[indices[i + 2]];
+        const signed = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+        if (!(signed > 0)) return false;
+      }
+    }
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 interface ScanlineEdge {
@@ -3637,17 +3498,28 @@ interface ScanlineEdge {
   readonly bx: number;
   readonly by: number;
   readonly dir: number;
+  pins: { y: number; x: number }[];
 }
 
-/**
- * Convex tiles of the painted set: one trapezoid (or triangle) per painted
- * x-interval in each y-band between vertex and crossing ordinates.
- */
-function scanlineFillRegions(
+interface TileSegment {
+  readonly x1: number;
+  readonly y1: number;
+  readonly x2: number;
+  readonly y2: number;
+  readonly tile: number;
+}
+
+/** Painted trapezoid boundaries, directed with the fill on the left. */
+function scanlineTiles(
   rings: readonly (readonly Point2D[])[],
   fillRule: FillRule,
   ringWeights: readonly number[],
-): PathFillRings[] {
+  solid = false,
+): TileSegment[] {
+  let minX = Infinity,
+    minY = Infinity,
+    maxX = -Infinity,
+    maxY = -Infinity;
   const ys: number[] = [];
   const edges: ScanlineEdge[] = [];
   for (let index = 0; index < rings.length; index += 1) {
@@ -3656,6 +3528,10 @@ function scanlineFillRegions(
     for (let i = 0; i < ring.length; i += 1) {
       const a = ring[i];
       const b = ring[(i + 1) % ring.length];
+      minX = Math.min(minX, a.x);
+      minY = Math.min(minY, a.y);
+      maxX = Math.max(maxX, a.x);
+      maxY = Math.max(maxY, a.y);
       ys.push(a.y);
       if (a.y !== b.y) {
         edges.push({
@@ -3664,145 +3540,739 @@ function scanlineFillRegions(
           bx: b.x,
           by: b.y,
           dir: (b.y > a.y ? 1 : -1) * weight,
+          pins: [],
         });
       }
     }
   }
+  if (edges.length === 0) return [];
+  const scale = Math.max(maxX - minX, maxY - minY, 1);
+  const snap = Math.max(scale * 1e-9, 1e-12);
+  const yKey = (y: number): number => Math.round(y / snap);
+  const remember = (edge: number, y: number, x: number): void => {
+    edges[edge].pins.push({ y, x });
+  };
   for (let i = 0; i < edges.length; i += 1) {
+    remember(i, edges[i].ay, edges[i].ax);
+    remember(i, edges[i].by, edges[i].bx);
+  }
+  const swapAt = new Map<number, [number, number][]>();
+  for (let i = 0; i < edges.length; i += 1) {
+    const e1 = edges[i];
+    const rX = e1.bx - e1.ax;
+    const rY = e1.by - e1.ay;
+    const min1 = Math.min(e1.ay, e1.by);
+    const max1 = Math.max(e1.ay, e1.by);
     for (let j = i + 1; j < edges.length; j += 1) {
-      const e1 = edges[i];
       const e2 = edges[j];
-      const rX = e1.bx - e1.ax;
-      const rY = e1.by - e1.ay;
+      if (max1 < Math.min(e2.ay, e2.by) || min1 > Math.max(e2.ay, e2.by)) {
+        continue;
+      }
       const sX = e2.bx - e2.ax;
       const sY = e2.by - e2.ay;
       const den = rX * sY - rY * sX;
-      if (den === 0) {
-        continue;
-      }
+      if (den === 0) continue;
       const t = ((e2.ax - e1.ax) * sY - (e2.ay - e1.ay) * sX) / den;
       const u = ((e2.ax - e1.ax) * rY - (e2.ay - e1.ay) * rX) / den;
-      if (t >= 0 && t <= 1 && u >= 0 && u <= 1) {
-        ys.push(e1.ay + t * rY);
-      }
+      if (t < 0 || t > 1 || u < 0 || u > 1) continue;
+      const y = e1.ay + t * rY;
+      const x = e1.ax + t * rX;
+      ys.push(y);
+      remember(i, y, x);
+      remember(j, y, x);
+      const key = yKey(y);
+      const pairs = swapAt.get(key);
+      if (pairs === undefined) swapAt.set(key, [[i, j]]);
+      else pairs.push([i, j]);
     }
   }
-  const bands = [...new Set(ys)].sort((a, b) => a - b);
-  const regions: PathFillRings[] = [];
+  for (const edge of edges) {
+    edge.pins.sort((a, b) => a.y - b.y);
+  }
+  const xAt = (edge: number, y: number): number => {
+    const pins = edges[edge].pins;
+    let lo = 0;
+    let hi = pins.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (pins[mid].y < y - snap) lo = mid + 1;
+      else hi = mid;
+    }
+    if (lo < pins.length && pins[lo].y - y <= snap) return pins[lo].x;
+    const e = edges[edge];
+    return e.ax + ((y - e.ay) * (e.bx - e.ax)) / (e.by - e.ay);
+  };
+  ys.sort((a, b) => a - b);
+  const bands: number[] = [];
+  for (const y of ys) {
+    if (bands.length === 0 || y - bands[bands.length - 1] > snap) bands.push(y);
+  }
+  // One entry per edge, ordered by the lower endpoint, so a band only scans
+  // the edges that can still be open rather than every edge of the contour.
+  const byLower = edges
+    .map((_, index) => index)
+    .sort(
+      (a, b) =>
+        Math.min(edges[a].ay, edges[a].by) -
+          Math.min(edges[b].ay, edges[b].by) || a - b,
+    );
+  const active: number[] = [];
+  const place = new Int32Array(edges.length).fill(-1);
+  let cursor = 0;
+  const segments: TileSegment[] = [];
+  const spans: Span[] = [];
   for (let k = 0; k + 1 < bands.length; k += 1) {
     const yLow = bands[k];
     const yHigh = bands[k + 1];
-    const height = yHigh - yLow;
-    if (height === 0) {
-      continue;
-    }
+    if (!(yHigh > yLow)) continue;
     const y = (yLow + yHigh) / 2;
-    const hits: { x: number; d: number; edge: ScanlineEdge }[] = [];
-    for (const edge of edges) {
-      if (edge.ay <= y ? edge.by > y : edge.by <= y) {
-        hits.push({
-          x: edgeXAt(edge, y),
-          d: edge.dir,
-          edge,
-        });
+    let write = 0;
+    for (let i = 0; i < active.length; i += 1) {
+      const edge = edges[active[i]];
+      if (edge.ay <= y ? edge.by > y : edge.by <= y)
+        active[write++] = active[i];
+      else place[active[i]] = -1;
+    }
+    active.length = write;
+    for (let i = 0; i < active.length; i += 1) place[active[i]] = i;
+    const pairs = swapAt.get(yKey(yLow));
+    if (pairs !== undefined) {
+      let messy = false;
+      for (const [first, second] of pairs) {
+        const ia = place[first];
+        const ib = place[second];
+        if (ia < 0 || ib < 0) continue;
+        if (Math.abs(ia - ib) !== 1) messy = true;
+        else {
+          const lo = ia < ib ? ia : ib;
+          if (xAt(active[lo], y) > xAt(active[lo + 1], y)) {
+            const swap = active[lo];
+            active[lo] = active[lo + 1];
+            active[lo + 1] = swap;
+            place[active[lo]] = lo;
+            place[active[lo + 1]] = lo + 1;
+          }
+        }
+      }
+      if (messy) {
+        active.sort(
+          (a, b) => xAt(a, y) - xAt(b, y) || edges[a].dir - edges[b].dir,
+        );
+        for (let i = 0; i < active.length; i += 1) place[active[i]] = i;
       }
     }
-    hits.sort((a, b) => a.x - b.x || a.d - b.d);
+    while (cursor < byLower.length) {
+      const index = byLower[cursor];
+      const edge = edges[index];
+      if (Math.min(edge.ay, edge.by) > y) break;
+      cursor += 1;
+      if (!(edge.ay <= y ? edge.by > y : edge.by <= y)) continue;
+      const x = xAt(index, y);
+      let lo = 0;
+      let hi = active.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        const other = active[mid];
+        const delta = xAt(other, y) - x;
+        if (delta < 0 || (delta === 0 && edges[other].dir <= edge.dir))
+          lo = mid + 1;
+        else hi = mid;
+      }
+      active.splice(lo, 0, index);
+      for (let i = lo; i < active.length; i += 1) place[active[i]] = i;
+    }
     let winding = 0;
     let painted = false;
-    let fromHit: (typeof hits)[number] | undefined;
-    for (const hit of hits) {
-      winding += hit.d;
+    let from = -1;
+    for (const hit of active) {
+      winding += edges[hit].dir;
       const now = paints(winding, fillRule);
-      if (now === painted) {
-        continue;
-      }
+      if (now === painted) continue;
       if (now) {
-        fromHit = hit;
+        from = hit;
         painted = true;
-      } else if (fromHit !== undefined) {
-        for (const tile of trapezoidTiles(
-          fromHit.edge,
-          hit.edge,
-          yLow,
-          yHigh,
-        )) {
-          regions.push({ outline: tile, holes: [] });
+      } else if (from >= 0) {
+        const xL0 = xAt(from, yLow);
+        const xR0 = xAt(hit, yLow);
+        const xR1 = xAt(hit, yHigh);
+        const xL1 = xAt(from, yHigh);
+        // The two boundaries cross inside the band (a bowtie lobe pinched to
+        // a point). Two triangles, still with the fill on the left.
+        if ((xL0 - xR0) * (xL1 - xR1) < 0) {
+          const denom = xL1 - xL0 - (xR1 - xR0);
+          const yCross =
+            denom === 0 ? y : yLow + ((xR0 - xL0) / denom) * (yHigh - yLow);
+          const t = (yCross - yLow) / (yHigh - yLow);
+          const xCross = xL0 + t * (xL1 - xL0);
+          pushTile(segments, xL0, yLow, xR0, yLow, xCross, yCross);
+          pushTile(segments, xL1, yHigh, xCross, yCross, xR1, yHigh);
+        } else if (solid) {
+          pushTile(segments, xL0, yLow, xR0, yLow, xR1, yHigh, xL1, yHigh);
+        } else {
+          spans.push({
+            y0: yLow,
+            y1: yHigh,
+            xL0,
+            xR0,
+            xL1,
+            xR1,
+            left: from,
+            right: hit,
+          });
         }
         painted = false;
-        fromHit = undefined;
+        from = -1;
       }
     }
+  }
+  if (!solid) emitSpanBoundary(segments, spans, snap);
+  return segments;
+}
+
+interface Span {
+  readonly y0: number;
+  readonly y1: number;
+  readonly xL0: number;
+  readonly xR0: number;
+  readonly xL1: number;
+  readonly xR1: number;
+  readonly left: number;
+  readonly right: number;
+}
+
+/** Slanted paint-changes, plus horizontals only where the neighbour band is empty. */
+function emitSpanBoundary(
+  out: TileSegment[],
+  spans: readonly Span[],
+  snap: number,
+): void {
+  const key = (y: number): number => Math.round(y / snap);
+  const byLow = new Map<number, Span[]>();
+  const byHigh = new Map<number, Span[]>();
+  let tile = out.length;
+  const along = new Map<
+    number,
+    { y0: number; y1: number; x0: number; x1: number; down: boolean }[]
+  >();
+  const pushAlong = (
+    edge: number,
+    y0: number,
+    x0: number,
+    y1: number,
+    x1: number,
+    down: boolean,
+  ): void => {
+    const list = along.get(edge);
+    const piece = { y0, y1, x0, x1, down };
+    if (list === undefined) along.set(edge, [piece]);
+    else list.push(piece);
+  };
+  for (const span of spans) {
+    pushAlong(span.left, span.y1, span.xL1, span.y0, span.xL0, true);
+    pushAlong(span.right, span.y0, span.xR0, span.y1, span.xR1, false);
+    const low = byLow.get(key(span.y0));
+    if (low === undefined) byLow.set(key(span.y0), [span]);
+    else low.push(span);
+    const high = byHigh.get(key(span.y1));
+    if (high === undefined) byHigh.set(key(span.y1), [span]);
+    else high.push(span);
+  }
+  for (const pieces of along.values()) {
+    pieces.sort((a, b) => Math.max(b.y0, b.y1) - Math.max(a.y0, a.y1));
+    let run = pieces[0];
+    const flush = (): void => {
+      if (run === undefined || Math.abs(run.y0 - run.y1) <= snap) return;
+      out.push({ x1: run.x0, y1: run.y0, x2: run.x1, y2: run.y1, tile });
+      tile += 1;
+    };
+    for (let i = 1; i < pieces.length; i += 1) {
+      const piece = pieces[i];
+      const runLow = Math.min(run.y0, run.y1);
+      const pieceHigh = Math.max(piece.y0, piece.y1);
+      if (piece.down === run.down && Math.abs(pieceHigh - runLow) <= snap) {
+        const lowY = Math.min(piece.y0, piece.y1);
+        const lowX = piece.y0 < piece.y1 ? piece.x0 : piece.x1;
+        const highY = Math.max(run.y0, run.y1);
+        const highX = run.y0 > run.y1 ? run.x0 : run.x1;
+        run = run.down
+          ? { y0: highY, x0: highX, y1: lowY, x1: lowX, down: true }
+          : { y0: lowY, x0: lowX, y1: highY, x1: highX, down: false };
+      } else {
+        flush();
+        run = piece;
+      }
+    }
+    flush();
+  }
+  const ys = new Set<number>();
+  for (const span of spans) {
+    ys.add(span.y0);
+    ys.add(span.y1);
+  }
+  const rangesAt = (
+    list: readonly Span[] | undefined,
+    y: number,
+    atLow: boolean,
+  ): [number, number][] => {
+    if (list === undefined) return [];
+    const ranges: [number, number][] = [];
+    for (const span of list) {
+      if ((atLow ? span.y0 : span.y1) !== y) continue;
+      const a = atLow ? span.xL0 : span.xL1;
+      const b = atLow ? span.xR0 : span.xR1;
+      const lo = a < b ? a : b;
+      const hi = a < b ? b : a;
+      if (hi - lo > snap) ranges.push([lo, hi]);
+    }
+    return ranges;
+  };
+  for (const y of ys) {
+    const above = rangesAt(byLow.get(key(y)), y, true);
+    const below = rangesAt(byHigh.get(key(y)), y, false);
+    const emit = (
+      mine: [number, number][],
+      other: [number, number][],
+      leftToRight: boolean,
+    ) => {
+      for (const [start, end] of mine) {
+        let pieces: [number, number][] = [[start, end]];
+        for (const [cutLo, cutHi] of other) {
+          const next: [number, number][] = [];
+          for (const [lo, hi] of pieces) {
+            if (cutHi <= lo + snap || cutLo >= hi - snap) next.push([lo, hi]);
+            else {
+              if (cutLo > lo + snap) next.push([lo, cutLo]);
+              if (cutHi < hi - snap) next.push([cutHi, hi]);
+            }
+          }
+          pieces = next;
+        }
+        for (const [lo, hi] of pieces) {
+          if (hi - lo <= snap) continue;
+          out.push(
+            leftToRight
+              ? { x1: lo, y1: y, x2: hi, y2: y, tile }
+              : { x1: hi, y1: y, x2: lo, y2: y, tile },
+          );
+          tile += 1;
+        }
+      }
+    };
+    emit(below, above, false);
+    emit(above, below, true);
+  }
+}
+
+/** CCW boundary of a triangle or quad. Degenerate corners are skipped. */
+function pushTile(out: TileSegment[], ...coords: number[]): void {
+  const points: { x: number; y: number }[] = [];
+  for (let i = 0; i < coords.length; i += 2) {
+    const x = coords[i];
+    const y = coords[i + 1];
+    const last = points[points.length - 1];
+    if (last !== undefined && last.x === x && last.y === y) continue;
+    points.push({ x, y });
+  }
+  if (points.length >= 2) {
+    const first = points[0];
+    const last = points[points.length - 1];
+    if (first.x === last.x && first.y === last.y) points.pop();
+  }
+  if (points.length < 3) return;
+  const signed = doubleSignedArea(points);
+  if (Math.abs(signed) < 1e-18) return;
+  if (signed < 0) points.reverse();
+  const tile = out.length;
+  for (let i = 0; i < points.length; i += 1) {
+    const a = points[i];
+    const b = points[(i + 1) % points.length];
+    out.push({ x1: a.x, y1: a.y, x2: b.x, y2: b.y, tile });
+  }
+}
+
+interface DissolvedVertex {
+  readonly x: number;
+  readonly y: number;
+}
+
+/**
+ * Cancels every edge two tiles traverse in opposite directions and chains
+ * what remains into outlines (fill on the left) and holes.
+ */
+function dissolvePaintedTiles(
+  segments: readonly TileSegment[],
+): PathFillRings[] {
+  if (segments.length === 0) return [];
+  let minX = Infinity,
+    minY = Infinity,
+    maxX = -Infinity,
+    maxY = -Infinity;
+  for (const segment of segments) {
+    minX = Math.min(minX, segment.x1, segment.x2);
+    minY = Math.min(minY, segment.y1, segment.y2);
+    maxX = Math.max(maxX, segment.x1, segment.x2);
+    maxY = Math.max(maxY, segment.y1, segment.y2);
+  }
+  const scale = Math.max(maxX - minX, maxY - minY, 1);
+  const snap = Math.max(scale * 1e-9, 1e-12);
+  const verts: DissolvedVertex[] = [];
+  const indexOf = new Map<string, number>();
+  const intern = (x: number, y: number): number => {
+    const key = `${String(Math.round(x / snap))},${String(Math.round(y / snap))}`;
+    const found = indexOf.get(key);
+    if (found !== undefined) return found;
+    const id = verts.length;
+    verts.push({ x, y });
+    indexOf.set(key, id);
+    return id;
+  };
+  const raw: { a: number; b: number; tile: number }[] = [];
+  for (const segment of segments) {
+    const a = intern(segment.x1, segment.y1);
+    const b = intern(segment.x2, segment.y2);
+    if (a !== b) raw.push({ a, b, tile: segment.tile });
+  }
+  const byY = new Map<number, number[]>();
+  for (let id = 0; id < verts.length; id += 1) {
+    const key = Math.round(verts[id].y / snap);
+    const list = byY.get(key);
+    if (list === undefined) byY.set(key, [id]);
+    else list.push(id);
+  }
+  for (const list of byY.values()) {
+    list.sort((p, q) => verts[p].x - verts[q].x);
+  }
+  const directed: { a: number; b: number; tile: number }[] = [];
+  for (const edge of raw) {
+    const ay = verts[edge.a].y;
+    const by = verts[edge.b].y;
+    if (Math.abs(ay - by) > snap) {
+      directed.push(edge);
+      continue;
+    }
+    const list = byY.get(Math.round(ay / snap)) ?? [];
+    const x0 = verts[edge.a].x;
+    const x1 = verts[edge.b].x;
+    const lo = Math.min(x0, x1);
+    const hi = Math.max(x0, x1);
+    let left = 0;
+    let right = list.length;
+    while (left < right) {
+      const mid = (left + right) >> 1;
+      if (verts[list[mid]].x <= lo + snap) left = mid + 1;
+      else right = mid;
+    }
+    let end = left;
+    while (end < list.length && verts[list[end]].x < hi - snap) end += 1;
+    const mids = list
+      .slice(left, end)
+      .filter((id) => id !== edge.a && id !== edge.b);
+    if (x1 < x0) mids.reverse();
+    const chain = [edge.a, ...mids, edge.b];
+    for (let i = 0; i + 1 < chain.length; i += 1) {
+      if (chain[i] !== chain[i + 1]) {
+        directed.push({ a: chain[i], b: chain[i + 1], tile: edge.tile });
+      }
+    }
+  }
+  // Tiles that share an edge are one face. Only that face's boundary is
+  // walked, so two regions that merely touch at a vertex cannot be stitched
+  // into a single self-crossing ring.
+  const parentOf = new Map<number, number>();
+  const findTile = (tile: number): number => {
+    let root = tile;
+    while (parentOf.has(root)) root = parentOf.get(root) as number;
+    let cursor = tile;
+    while (cursor !== root) {
+      const next = parentOf.get(cursor) as number;
+      parentOf.set(cursor, root);
+      cursor = next;
+    }
+    return root;
+  };
+  const uniteTiles = (left: number, right: number): void => {
+    const a = findTile(left);
+    const b = findTile(right);
+    if (a !== b) parentOf.set(a, b);
+  };
+  const halves = new Map<string, { a: number; b: number; tile: number }[]>();
+  for (const edge of directed) {
+    const lo = edge.a < edge.b ? edge.a : edge.b;
+    const hi = edge.a < edge.b ? edge.b : edge.a;
+    const key = `${String(lo)},${String(hi)}`;
+    const list = halves.get(key);
+    if (list === undefined) halves.set(key, [edge]);
+    else list.push(edge);
+  }
+  const boundaryEdges: { a: number; b: number; tile: number }[] = [];
+  for (const list of halves.values()) {
+    const pending = list.slice();
+    for (let i = 0; i < pending.length; i += 1) {
+      const edge = pending[i];
+      if (edge === undefined) continue;
+      for (let j = i + 1; j < pending.length; j += 1) {
+        const other = pending[j];
+        if (other !== undefined && other.a === edge.b && other.b === edge.a) {
+          uniteTiles(edge.tile, other.tile);
+          pending[i] = undefined as unknown as (typeof pending)[number];
+          pending[j] = undefined as unknown as (typeof pending)[number];
+          break;
+        }
+      }
+    }
+    for (const edge of pending) {
+      if (edge !== undefined) boundaryEdges.push(edge);
+    }
+  }
+  const boundary = new Map<number, { a: number; b: number }[]>([
+    [0, boundaryEdges.map((edge) => ({ a: edge.a, b: edge.b }))],
+  ]);
+  const cycles: number[][] = [];
+  for (const edges of boundary.values()) {
+    const outgoing = new Map<number, number[]>();
+    for (const edge of edges) {
+      const list = outgoing.get(edge.a);
+      if (list === undefined) outgoing.set(edge.a, [edge.b]);
+      else list.push(edge.b);
+    }
+    for (const [start, firsts] of outgoing) {
+      while (firsts.length > 0) {
+        const cycle: number[] = [start];
+        let prev = start;
+        let current = firsts.pop() as number;
+        const guard = verts.length + 2;
+        let steps = 0;
+        while (current !== start && steps < guard) {
+          cycle.push(current);
+          const next = takeNextEdge(prev, current, outgoing, verts);
+          if (next === undefined) break;
+          prev = current;
+          current = next;
+          steps += 1;
+        }
+        if (current === start && cycle.length >= 3) {
+          for (const simple of splitPinchedCycle(cycle)) cycles.push(simple);
+        }
+      }
+    }
+  }
+  const loops: { ring: Point2D[]; area: number; inside: Point2D }[] = [];
+  for (const cycle of cycles) {
+    const ring: Point2D[] = [];
+    for (const id of cycle) {
+      const point = verts[id];
+      const last = ring[ring.length - 1];
+      if (last !== undefined && last.x === point.x && last.y === point.y)
+        continue;
+      ring.push({ x: point.x, y: point.y });
+    }
+    if (ring.length >= 2) {
+      const first = ring[0];
+      const last = ring[ring.length - 1];
+      if (first.x === last.x && first.y === last.y) ring.pop();
+    }
+    const simplified = dropCollinearRing(ring);
+    const area = simplified.length < 3 ? 0 : doubleSignedArea(simplified) / 2;
+    if (simplified.length < 3 || Math.abs(area) < 1e-12) continue;
+    loops.push({ ring: simplified, area, inside: interiorOfRing(simplified) });
+  }
+  loops.sort((a, b) => Math.abs(b.area) - Math.abs(a.area));
+  const parent = new Array<number>(loops.length).fill(-1);
+  for (let i = 0; i < loops.length; i += 1) {
+    let best = -1;
+    let bestAbs = Infinity;
+    const probe = loops[i].inside;
+    for (let j = 0; j < i; j += 1) {
+      const abs = Math.abs(loops[j].area);
+      if (abs <= Math.abs(loops[i].area) || abs >= bestAbs) continue;
+      if (pointInSimpleRing(loops[j].ring, probe.x, probe.y)) {
+        best = j;
+        bestAbs = abs;
+      }
+    }
+    parent[i] = best;
+  }
+  const depthOf = (index: number): number => {
+    let depth = 0;
+    let cursor = parent[index];
+    while (cursor >= 0) {
+      depth += 1;
+      cursor = parent[cursor];
+    }
+    return depth;
+  };
+  const regions: PathFillRings[] = [];
+  const holeLists = new Map<number, Point2D[][]>();
+  for (let i = 0; i < loops.length; i += 1) {
+    if (depthOf(i) % 2 !== 0) continue;
+    if (loops[i].area < 0) loops[i].ring.reverse();
+    const holes: Point2D[][] = [];
+    regions.push({ outline: loops[i].ring, holes });
+    holeLists.set(i, holes);
+  }
+  for (let i = 0; i < loops.length; i += 1) {
+    if (depthOf(i) % 2 !== 1) continue;
+    if (loops[i].area > 0) loops[i].ring.reverse();
+    let owner = parent[i];
+    while (owner >= 0 && depthOf(owner) % 2 === 1) owner = parent[owner];
+    holeLists.get(owner)?.push(loops[i].ring);
   }
   return regions;
 }
 
-function edgeXAt(edge: ScanlineEdge, y: number): number {
-  return edge.ax + ((y - edge.ay) * (edge.bx - edge.ax)) / (edge.by - edge.ay);
+/** Rebuilds convex tile rings from their boundary segments, in edge order. */
+function tileRingsFromSegments(
+  segments: readonly TileSegment[],
+): PathFillRings[] {
+  const byTile = new Map<number, Point2D[]>();
+  for (const segment of segments) {
+    let ring = byTile.get(segment.tile);
+    if (ring === undefined) {
+      ring = [{ x: segment.x1, y: segment.y1 }];
+      byTile.set(segment.tile, ring);
+    }
+    ring.push({ x: segment.x2, y: segment.y2 });
+  }
+  const regions: PathFillRings[] = [];
+  for (const ring of byTile.values()) {
+    const last = ring[ring.length - 1];
+    const first = ring[0];
+    if (
+      last !== undefined &&
+      first !== undefined &&
+      last.x === first.x &&
+      last.y === first.y
+    ) {
+      ring.pop();
+    }
+    if (ring.length >= 3) regions.push({ outline: ring, holes: [] });
+  }
+  return regions;
 }
 
-/** Convex triangles for a painted interval (never a self-crossing quad). */
-function trapezoidTiles(
-  left: ScanlineEdge,
-  right: ScanlineEdge,
-  yLow: number,
-  yHigh: number,
-): Point2D[][] {
-  const a = { x: edgeXAt(left, yLow), y: yLow };
-  const b = { x: edgeXAt(right, yLow), y: yLow };
-  const c = { x: edgeXAt(right, yHigh), y: yHigh };
-  const d = { x: edgeXAt(left, yHigh), y: yHigh };
-  if ((a.x - b.x) * (d.x - c.x) < 0) {
-    const denom = d.x - a.x - (c.x - b.x);
-    const yCross =
-      denom === 0
-        ? (yLow + yHigh) / 2
-        : yLow + ((b.x - a.x) / denom) * (yHigh - yLow);
-    const t = (yCross - yLow) / (yHigh - yLow);
-    const cross = { x: a.x + t * (d.x - a.x), y: yCross };
-    return [simpleRing([a, b, cross]), simpleRing([d, c, cross])].filter(
-      (tile): tile is Point2D[] => tile !== undefined,
+/**
+ * Splits a cycle that revisits a vertex into the simple loops meeting there.
+ * A bowtie's lobes touch at the crossing and must stay two rings; a walk that
+ * steps from one lobe into the other comes back through that vertex.
+ */
+function splitPinchedCycle(cycle: readonly number[]): number[][] {
+  const loops: number[][] = [];
+  const current: number[] = [];
+  const at = new Map<number, number>();
+  const visit = (vertex: number): void => {
+    const previous = at.get(vertex);
+    if (previous !== undefined) {
+      const loop = current.slice(previous);
+      if (loop.length >= 3) loops.push(loop);
+      for (let i = current.length - 1; i > previous; i -= 1) {
+        at.delete(current[i]);
+        current.pop();
+      }
+      return;
+    }
+    at.set(vertex, current.length);
+    current.push(vertex);
+  };
+  for (const vertex of cycle) visit(vertex);
+  visit(cycle[0]);
+  return loops;
+}
+
+/** Drops vertices that do not turn, so a straight run is one edge. */
+function dropCollinearRing(ring: readonly Point2D[]): Point2D[] {
+  if (ring.length < 4) return [...ring];
+  const kept: Point2D[] = [];
+  const count = ring.length;
+  for (let i = 0; i < count; i += 1) {
+    const previous = ring[(i + count - 1) % count];
+    const current = ring[i];
+    const next = ring[(i + 1) % count];
+    const cross =
+      (current.x - previous.x) * (next.y - current.y) -
+      (current.y - previous.y) * (next.x - current.x);
+    if (Math.abs(cross) > 1e-9) kept.push(current);
+  }
+  return kept.length >= 3 ? kept : [...ring];
+}
+
+/** Outgoing edge that keeps the filled side on the left of a CCW walk. */
+function takeNextEdge(
+  previous: number,
+  at: number,
+  outgoing: Map<number, number[]>,
+  verts: readonly DissolvedVertex[],
+): number | undefined {
+  const options = outgoing.get(at);
+  if (options === undefined || options.length === 0) return undefined;
+  if (options.length === 1) return options.pop();
+  const back = Math.atan2(
+    verts[previous].y - verts[at].y,
+    verts[previous].x - verts[at].x,
+  );
+  let best = 0;
+  let bestDelta = Infinity;
+  for (let i = 0; i < options.length; i += 1) {
+    const to = options[i];
+    const angle = Math.atan2(
+      verts[to].y - verts[at].y,
+      verts[to].x - verts[at].x,
     );
+    let delta = back - angle;
+    delta %= Math.PI * 2;
+    if (delta <= 0) delta += Math.PI * 2;
+    if (delta < bestDelta) {
+      bestDelta = delta;
+      best = i;
+    }
   }
-  const quad = simpleRing([a, b, c, d]);
-  if (quad !== undefined) {
-    return [quad];
-  }
-  const first = [simpleRing([a, b, c]), simpleRing([a, c, d])].filter(
-    (tile): tile is Point2D[] => tile !== undefined,
-  );
-  if (first.length > 0) {
-    return first;
-  }
-  return [simpleRing([a, b, d]), simpleRing([b, c, d])].filter(
-    (tile): tile is Point2D[] => tile !== undefined,
-  );
+  return options.splice(best, 1)[0];
 }
 
-function simpleRing(points: readonly Point2D[]): Point2D[] | undefined {
-  const unique: Point2D[] = [];
-  for (const point of points) {
-    const last = unique[unique.length - 1];
-    if (last !== undefined && last.x === point.x && last.y === point.y) {
-      continue;
+/** A point strictly inside a simple ring: midpoint of the first ray span. */
+function interiorOfRing(ring: readonly Point2D[]): Point2D {
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const point of ring) {
+    minY = Math.min(minY, point.y);
+    maxY = Math.max(maxY, point.y);
+  }
+  const samples = [0.5, 0.37, 0.63, 0.25, 0.75];
+  for (const fraction of samples) {
+    const y = minY + (maxY - minY) * fraction;
+    const xs: number[] = [];
+    for (let i = 0; i < ring.length; i += 1) {
+      const a = ring[i];
+      const b = ring[(i + 1) % ring.length];
+      if (a.y > y === b.y > y) continue;
+      xs.push(a.x + ((y - a.y) * (b.x - a.x)) / (b.y - a.y));
     }
-    unique.push(point);
-  }
-  if (unique.length >= 3) {
-    const first = unique[0];
-    const last = unique[unique.length - 1];
-    if (last.x === first.x && last.y === first.y) {
-      unique.pop();
+    xs.sort((a, b) => a - b);
+    if (xs.length >= 2 && xs[1] > xs[0]) {
+      return { x: (xs[0] + xs[1]) / 2, y };
     }
   }
-  const signed = unique.length < 3 ? 0 : doubleSignedArea(unique);
-  if (unique.length < 3 || Math.abs(signed) < 1e-12) {
-    return undefined;
+  const first = ring[0];
+  return { x: first.x, y: first.y };
+}
+
+/** Even-odd point-in-polygon for a simple ring. */
+function pointInSimpleRing(
+  ring: readonly Point2D[],
+  x: number,
+  y: number,
+): boolean {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i, i += 1) {
+    const a = ring[i];
+    const b = ring[j];
+    if (
+      a.y > y !== b.y > y &&
+      x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x
+    ) {
+      inside = !inside;
+    }
   }
-  if (signed < 0) {
-    unique.reverse();
-  }
-  return unique;
+  return inside;
 }
 
 /** Whether the fill rule paints a winding number (§51). */

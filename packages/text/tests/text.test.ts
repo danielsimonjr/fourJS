@@ -852,3 +852,54 @@ describe("native typeface outlines", () => {
     expect(() => font.geometry("O", { tolerance: 0 })).toThrow();
   });
 });
+
+describe("typeface glyphs with overlapping contours", () => {
+  it("extrudes two overlapping squares as one shell, with no internal wall", () => {
+    const font = new TypefaceFont({
+      resolution: 10,
+      ascender: 8,
+      underlineThickness: 1,
+      boundingBox: { yMin: -2, yMax: 9 },
+      glyphs: {
+        A: {
+          ha: 40,
+          o: "m 0 0 l 20 0 l 20 20 l 0 20 m 10 10 l 30 10 l 30 30 l 10 30",
+        },
+      },
+    });
+    const mesh = font.geometry("A", { depth: 10, bevelEnabled: false });
+    const { positions, normals, indices } = mesh;
+    expect(indices).toBeDefined();
+    let internal = 0;
+    const covers = (x: number, y: number): boolean => {
+      // Size 1 over resolution 10 scales the font units by 0.1: [0,2]² ∪ [1,3]².
+      const inFirst = x > 0 && x < 2 && y > 0 && y < 2;
+      const inSecond = x > 1 && x < 3 && y > 1 && y < 3;
+      return inFirst || inSecond;
+    };
+    for (let i = 0; i < indices!.length; i += 3) {
+      const a = indices![i];
+      const b = indices![i + 1];
+      const c = indices![i + 2];
+      const nz =
+        Math.abs(normals[a * 3 + 2]) +
+        Math.abs(normals[b * 3 + 2]) +
+        Math.abs(normals[c * 3 + 2]);
+      if (nz > 1e-6) continue;
+      const mx = (positions[a * 3] + positions[b * 3] + positions[c * 3]) / 3;
+      const my =
+        (positions[a * 3 + 1] + positions[b * 3 + 1] + positions[c * 3 + 1]) /
+        3;
+      const nx = normals[a * 3];
+      const ny = normals[a * 3 + 1];
+      if (
+        covers(mx + nx * 0.05, my + ny * 0.05) &&
+        covers(mx - nx * 0.05, my - ny * 0.05)
+      ) {
+        internal += 1;
+      }
+    }
+    expect(internal).toBe(0);
+    mesh.dispose();
+  });
+});

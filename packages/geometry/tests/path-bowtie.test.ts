@@ -37,11 +37,9 @@
  *
  * ## Touching contours
  *
- * Two squares sharing one vertex, and two sharing a whole edge, have no crossing
- * at all, but a tessellator handed the two rings as one region would still
- * produce overlapping triangles. The answer is that they are two regions: their
- * areas sum to `2`, both triangulate, and every triangle's signed area is
- * positive — the same contract `tessellation.test.ts` states.
+ * Two squares sharing one vertex stay two regions. Two squares sharing a whole
+ * edge cancel that edge (it is walked both ways) and become one rectangle, so
+ * an extruder does not build a wall down the middle.
  *
  * ## The oracle
  *
@@ -61,7 +59,12 @@
 import { ShapePath, ShapeUtils, Vector2 } from "three";
 import { describe, expect, it } from "vitest";
 
-import { Path, triangulatePolygon, type Point2D } from "../src/index.js";
+import {
+  Path,
+  extrudeGeometry,
+  triangulatePolygon,
+  type Point2D,
+} from "../src/index.js";
 
 /** Signed area of `ring` from its triangulation: every triangle, summed. */
 function triangleSignedArea(a: Point2D, b: Point2D, c: Point2D): number {
@@ -259,6 +262,21 @@ describe("§51 crossing contours — where the rules disagree", () => {
     expect(covers(evenOdd, 0, 0)).toBe(false);
     expect(covers(nonzero, 0, 0.85)).toBe(true);
     expect(covers(evenOdd, 0, 0.85)).toBe(true);
+
+    // Nonzero is one simple decagon (five tips and five crossings), no hole.
+    // Even-odd is five tip triangles. They meet only at vertices, so they are
+    // not one decagon with a pentagon hole — that frame would be connected
+    // across edges the fill does not have.
+    const nonzeroRings = nonzero.fillRings();
+    expect(nonzeroRings).toHaveLength(1);
+    expect(nonzeroRings[0].holes).toHaveLength(0);
+    expect(nonzeroRings[0].outline).toHaveLength(10);
+    const evenOddRings = evenOdd.fillRings();
+    expect(evenOddRings).toHaveLength(5);
+    for (const region of evenOddRings) {
+      expect(region.holes).toHaveLength(0);
+      expect(region.outline).toHaveLength(3);
+    }
   });
 
   it("fills two same-direction squares' overlap under nonzero and clears it under even-odd", () => {
@@ -291,6 +309,18 @@ describe("§51 crossing contours — where the rules disagree", () => {
     // Outside the overlap, inside the first square: painted by both.
     expect(covers(nonzero, 0.5, 0.5)).toBe(true);
     expect(covers(evenOdd, 0.5, 0.5)).toBe(true);
+    // Nonzero unions them into one staircase octagon. Even-odd leaves two L
+    // hexagons that touch only at the overlap's corners.
+    const nz = nonzero.fillRings();
+    expect(nz).toHaveLength(1);
+    expect(nz[0].holes).toHaveLength(0);
+    expect(nz[0].outline).toHaveLength(8);
+    const eo = evenOdd.fillRings();
+    expect(eo).toHaveLength(2);
+    for (const region of eo) {
+      expect(region.holes).toHaveLength(0);
+      expect(region.outline).toHaveLength(6);
+    }
   });
 
   it("clears two opposite-direction squares' overlap under both rules", () => {
@@ -322,6 +352,14 @@ describe("§51 crossing contours — where the rules disagree", () => {
     expect(covers(evenOdd, 1.5, 1.5)).toBe(false);
     expect(covers(nonzero, 0.5, 0.5)).toBe(true);
     expect(covers(evenOdd, 0.5, 0.5)).toBe(true);
+    for (const path of [nonzero, evenOdd]) {
+      const regions = path.fillRings();
+      expect(regions).toHaveLength(2);
+      for (const region of regions) {
+        expect(region.holes).toHaveLength(0);
+        expect(region.outline).toHaveLength(6);
+      }
+    }
   });
 });
 
@@ -368,12 +406,78 @@ describe("§51 touching contours", () => {
         [1, 1],
       ]);
       expect(filledArea(path), fillRule).toBeCloseTo(2, 9);
-      // No degenerate triangles: the tessellator emits only positive-area
-      // triangles (the assertion lives inside `filledArea`).
-      for (const region of path.fillRings()) {
-        expect(region.outline.length).toBeGreaterThanOrEqual(3);
-      }
+      // The shared edge is traversed both ways and cancels, so the fill is
+      // one 1×2 rectangle and an extruder has no wall between the squares.
+      const regions = path.fillRings();
+      expect(regions, fillRule).toHaveLength(1);
+      expect(regions[0].holes).toHaveLength(0);
+      expect(regions[0].outline).toHaveLength(4);
     }
+  });
+});
+
+describe("§51 extruded crossing contours have no internal walls", () => {
+  /** A side-wall triangle whose 2D edge has fill on both sides. */
+  function internalWallCount(path: Path): number {
+    const regions = path.fillRings();
+    let walls = 0;
+    for (const { outline, holes } of regions) {
+      const mesh = extrudeGeometry({
+        shape: outline,
+        holes,
+        depth: 1,
+        bevelEnabled: false,
+        capped: true,
+      });
+      const { positions, normals, indices } = mesh;
+      if (indices === undefined) continue;
+      for (let i = 0; i < indices.length; i += 3) {
+        const a = indices[i];
+        const b = indices[i + 1];
+        const c = indices[i + 2];
+        const nz =
+          Math.abs(normals[a * 3 + 2]) +
+          Math.abs(normals[b * 3 + 2]) +
+          Math.abs(normals[c * 3 + 2]);
+        if (nz > 1e-6) continue;
+        const mx = (positions[a * 3] + positions[b * 3] + positions[c * 3]) / 3;
+        const my =
+          (positions[a * 3 + 1] + positions[b * 3 + 1] + positions[c * 3 + 1]) /
+          3;
+        const nx = normals[a * 3];
+        const ny = normals[a * 3 + 1];
+        const eps = 1e-3;
+        if (
+          covers(path, mx + nx * eps, my + ny * eps) &&
+          covers(path, mx - nx * eps, my - ny * eps)
+        ) {
+          walls += 1;
+        }
+      }
+      mesh.dispose();
+    }
+    return walls;
+  }
+
+  it("extrudes a nonzero pentagram as one shell", () => {
+    expect(internalWallCount(contour("nonzero", PENTAGRAM))).toBe(0);
+  });
+
+  it("extrudes overlapping squares without a wall through the overlap", () => {
+    const path = new Path({ fillRule: "nonzero" });
+    addContour(path, [
+      [0, 0],
+      [2, 0],
+      [2, 2],
+      [0, 2],
+    ]);
+    addContour(path, [
+      [1, 1],
+      [3, 1],
+      [3, 3],
+      [1, 3],
+    ]);
+    expect(internalWallCount(path)).toBe(0);
   });
 });
 
@@ -1051,7 +1155,7 @@ describe("challenger — scaling and the convex fast path (#1413b target 5)", ()
     expect(area).toBeCloseTo(scanlineFillArea([ring], "nonzero"), 6);
     // O(crossings) convex tiles; CI coverage instruments each triangulatePolygon.
     expect(elapsed, "200-vertex star fillRings + triangulation").toBeLessThan(
-      30_000,
+      1_000,
     );
   });
 

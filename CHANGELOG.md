@@ -138,26 +138,36 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 - `@fourjs/geometry`'s `Path.fillRings` now answers §51's fill rules for a
   contour whose edges **cross or touch**, instead of grouping it as one nesting
-  ring and letting the tessellator refuse the result. Crossing input is filled
-  as convex triangles of the y-banded painted set (event ordinates at vertices
-  and proper crossings; winding along each band). Non-crossing rings still take
-  the nesting pass. The output tiles are simple, so `triangulatePolygon`
-  accepts them. A stitch-and-centroid-probe of painted-boundary pieces over-
-  counted extra faces and dropped skinny painted lobes against a 200-seed
-  scanline oracle; dense grid sampling and a dense y-scan on the original
-  edges agreed with the oracle, not the stitch.
+  ring and letting the tessellator refuse the result. The painted set is still
+  measured in y-bands (event ordinates at vertices and proper crossings), then
+  adjacent painted tiles are dissolved into the fill rule's **maximal simple
+  outlines and holes**. A y-band quad is not a region: `extrudeGeometry` and
+  typeface extrusion build a side wall per ring edge, so tile output was an
+  internal wall. Non-crossing rings still take the nesting pass. A few
+  adversarial rings whose hole only touches the outline, which
+  `triangulatePolygon` refuses, fall back to the convex tiles of that same
+  fill so the area stays exact. A stitch-and-centroid-probe of painted-boundary
+  pieces over-counted extra faces and dropped skinny painted lobes against a
+  200-seed scanline oracle.
 - The bowtie `(0,0)-(1,1)-(0,1)-(1,0)` is **not** a fill-rule discriminator, and
   the plan's original sentence said it was. Its lobes wind `+1` and `−1`;
   neither rule reads the sign, so **both rules paint both lobes** and the total
   area is `0.5` either way. The fixtures that do separate the rules:
   - a **pentagram** drawn as one self-crossing contour, whose centre pentagon
-    winds twice — `1.122570` under nonzero, `0.775677` under even-odd, the
-    difference being the `0.346893` centre;
-  - two **overlapping same-direction squares** in one path — `7` under nonzero,
-    `6` under even-odd;
-  - the **opposite-direction** pair — `6` under both, overlap empty.
-- Touching contours (two squares sharing a vertex, and sharing an edge) stay two
-  regions, both triangulable, with total area `2`.
+    winds twice — `1.122570` under nonzero (one 10-vertex decagon, no hole),
+    `0.775677` under even-odd (five tip triangles; they meet only at vertices,
+    so this is not one outer ring plus a pentagon hole), the difference being
+    the `0.346893` centre;
+  - two **overlapping same-direction squares** in one path — `7` under nonzero
+    (one staircase octagon) and `6` under even-odd (two L hexagons);
+  - the **opposite-direction** pair — `6` under both, two L hexagons, overlap empty.
+- Two squares sharing a vertex stay two regions. Two squares sharing an edge
+  cancel that edge and become one rectangle (total area `2` either way), so the
+  shared edge is not an internal wall.
+- r187 `ShapePath.toShapes` classifies each subpath by one interior sample and
+  does not split a self-crossing contour; `ExtrudeGeometry` ear-clips the raw
+  curves. A bowtie has shoelace zero and is dropped. fourJS reports the fill-rule
+  region as simple rings instead. That divergence is intentional.
 - Every area and interior point is asserted from the **triangulated output**;
   the r187 anchors are `ShapeUtils.area` for the pieces and `ShapePath.toShapes`
   for the nesting cases (r187 `triangulateShape` refuses a self-crossing
@@ -166,7 +176,9 @@ specification; until then, entries are grouped by date under **Unreleased**.
   pixel — painted nonzero, clear even-odd — plus a tip and a gap.
 - The arrangement pass is skipped entirely when no two rings' bounds overlap and
   every ring is convex, so a page of disjoint glyph outlines still costs what it
-  did before (a 1,025-ring fill went from 5.65 ms to 7.7 ms in-process).
+  did before. The 200-vertex self-crossing star (step 97) fills in well under a
+  second under coverage; the bound in the test is 1 second, not a loosened
+  30 second ceiling. The 200-seed scanline oracle stays at tolerance `1e-6`.
 - `tests/determinism/golden/path.json`'s `fillRings` half moved as a deliberate
   semantic change; the note in the golden file records why, and flattening,
   subdivision, reversal and simplification still produce the same numbers.
