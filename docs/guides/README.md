@@ -121,15 +121,14 @@ A nineteenth covers the §35 soft-body package that shipped with RFC 0011:
 19. **[Soft bodies](soft-bodies.md)** — attaching a `SoftBody`, registering
     `SoftBodySystem`, one-way coupling to a `PhysicsWorld`, and snapshots.
 
-A twentieth is not a §93 item either: it specifies a format whose writer and
-reader are still staged, because the bytes have to be agreed before either can
-be written.
+A twentieth is not a §93 item either: it specifies a format whose reader is
+still staged, because the bytes have to be agreed before they can be read.
 
 20. **[The `.four` binary package layout](four-binary.md)** — §79's header,
     chunk records, canonical section order and §96 bounds, as `FOUR_BINARY_*`
-    constants; the writer (#1407b) and reader (#1407c) implement it against this
-    page, and `docs/COMPATIBILITY.md`'s format-version row is generated from the
-    same declaration.
+    constants; the writer (#1407b) emits exactly this layout and the reader
+    (#1407c) will read it, and `docs/COMPATIBILITY.md`'s format-version row is
+    generated from the same declaration.
 
 ## Guide coverage, counted
 

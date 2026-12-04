@@ -32,8 +32,9 @@ import {
  * The `.four` binary package's declared layout (§79) against
  * [four-binary.md](../../../docs/guides/four-binary.md).
  *
- * Nothing here writes or reads a package — #1407b and #1407c do. What it pins is
- * the direction of truth the guide claims: every number and id the page states is
+ * The writer (#1407b) and reader (#1407c) are what emit and parse a package;
+ * what this file pins is the direction of truth the guide claims: every number
+ * and id the page states is
  * decoded out of the page's own tables and compared with the exported constant,
  * so a guide that drifts from the code fails here instead of misleading the
  * implementer who works from it.
@@ -251,18 +252,18 @@ describe("the §96 bounds match the guide", () => {
   });
 });
 
-describe("FOUR_BINARY_STATUS is why the §90 row shows em dashes", () => {
-  it("specifies version 1 while writing and reading nothing", () => {
+describe("FOUR_BINARY_STATUS is why the §90 row shows one em dash", () => {
+  it("says this build writes version 1 and reads nothing", () => {
     expect(FOUR_BINARY_STATUS.formatVersion).toBe(FOUR_BINARY_FORMAT_VERSION);
-    expect([...FOUR_BINARY_STATUS.writes]).toEqual([]);
+    expect([...FOUR_BINARY_STATUS.writes]).toEqual([
+      FOUR_BINARY_FORMAT_VERSION,
+    ]);
     expect([...FOUR_BINARY_STATUS.reads]).toEqual([]);
     expect(Object.isFrozen(FOUR_BINARY_STATUS)).toBe(true);
   });
 
-  it("states in the guide that nothing writes or reads a package yet", () => {
-    expect(guide).toContain(
-      "no code in this repository writes or reads one yet",
-    );
+  it("names the writer's module and the staged reader in the guide", () => {
+    expect(guide).toContain("the writer implements it and no reader does yet");
     expect(guide).toContain("#1407b");
     expect(guide).toContain("#1407c");
   });

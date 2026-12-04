@@ -1,6 +1,6 @@
 /**
- * The §79 `.four` binary package — its declared layout, and nothing that
- * writes or reads one yet.
+ * The §79 `.four` binary package — its declared layout, and the constants the
+ * writer beside it emits.
  *
  * §79 gives the human-readable scene file (`.four.json`, implemented in
  * `format.ts`) and permits a binary package (`.four`). This module is the
@@ -15,12 +15,12 @@
  * ## Why the constants live here and not in a writer
  *
  * The plan splits the format across three packets: this one declares the
- * layout, #1407b adds the writer, #1407c adds the bounded reader. Declaring the
- * numbers first is what lets the §90 format-version table in
- * `docs/COMPATIBILITY.md` be *generated* from a live declaration instead of
- * hand-copied — the same rule the solver and renderer tables follow — and it is
- * what makes the guide checkable: a table of offsets with no code behind it is
- * prose, and prose has no type checker.
+ * layout, #1407b adds the writer ([`four-binary-writer.ts`](./four-binary-writer.ts)),
+ * #1407c adds the bounded reader. Declaring the numbers first is what lets the
+ * §90 format-version table in `docs/COMPATIBILITY.md` be *generated* from a
+ * live declaration instead of hand-copied — the same rule the solver and
+ * renderer tables follow — and it is what makes the guide checkable: a table of
+ * offsets with no code behind it is prose, and prose has no type checker.
  *
  * Two decisions are load-bearing and therefore stated as values rather than
  * left to the writer:
@@ -62,9 +62,10 @@
 export const FOUR_BINARY_MAGIC = "FOUR";
 
 /**
- * The container format version this build specifies. **No writer and no reader
- * implement it yet** — #1407b and #1407c do, and `binary.ts`'s
- * {@link FOUR_BINARY_STATUS} is what says so in the generated §90 table.
+ * The container format version this build specifies **and writes**.
+ *
+ * {@link FOUR_BINARY_STATUS} records that #1407b's writer emits version `1`; the
+ * bounded reader is #1407c and is not here yet, so `reads` is still empty.
  *
  * `1`. §80 makes format versioning independent of package semantic versioning,
  * so this number moves only when the container's shape changes, and every bump
@@ -224,23 +225,24 @@ export const FOUR_BINARY_RULES = Object.freeze({
  *
  * This is the declaration `docs/COMPATIBILITY.md`'s §90 format-version row is
  * generated from, and it exists so that row cannot claim more than the tree
- * does. Today both lists are empty: the layout is specified (this module and
- * `docs/guides/four-binary.md`) and nothing in the repository writes or reads a
- * package. #1407b adds {@link FOUR_BINARY_FORMAT_VERSION} to `writes` and
- * #1407c adds it to `reads`; the generated table then changes with no hand edit
- * to the document, which is the same rule the solver and renderer tables
- * follow.
+ * does. `writes` names version `1` because
+ * {@link encodeFourBinaryPackage} emits one (#1407b); `reads` is still empty
+ * because no reader exists yet (#1407c), which is why the generated row shows
+ * `1` in Writes and `—` in Reads.
  *
- * An empty list is the honest spelling of "not implemented yet" — a `1` here
- * would be a compatibility claim no code backs, and the row is the one place a
- * user looks to find out whether a file written by another build will open.
+ * The two lists are separate for exactly that reason: writing a package and
+ * opening one are different claims, and a build that can save but not load — or
+ * the reverse during a migration window — must be able to say so. A `1` in
+ * `reads` before a reader exists would be a compatibility claim no code backs,
+ * and the row is the one place a user looks to find out whether a file written
+ * by another build will open.
  */
 export interface FourBinaryFormatStatus {
   /** The container version this module specifies. */
   readonly formatVersion: number;
   /** Container versions this build can read. Empty until #1407c lands. */
   readonly reads: readonly number[];
-  /** Container versions this build can write. Empty until #1407b lands. */
+  /** Container versions this build can write. */
   readonly writes: readonly number[];
 }
 
@@ -248,5 +250,5 @@ export interface FourBinaryFormatStatus {
 export const FOUR_BINARY_STATUS: FourBinaryFormatStatus = Object.freeze({
   formatVersion: FOUR_BINARY_FORMAT_VERSION,
   reads: Object.freeze([]),
-  writes: Object.freeze([]),
+  writes: Object.freeze([FOUR_BINARY_FORMAT_VERSION]),
 });

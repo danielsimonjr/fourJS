@@ -66,9 +66,10 @@ export function versions(list) {
  * writes nothing else and accepts nothing else (§80). A replay recording reads
  * its whole supported range and writes the newest, because PH-6 makes a
  * document declare the lowest version that expresses it. The `.four` package
- * reads and writes nothing while `FOUR_BINARY_STATUS` says so — the row is the
- * place a reader looks to learn whether another build's file will open, so an
- * empty list must render as "not implemented", never as a version.
+ * writes version `1` through #1407b's writer while its Reads list is still
+ * empty, so the row proves the two cells answer different questions — the row
+ * is the place a reader looks to learn whether another build's file will open,
+ * so a version must never appear in a cell no code backs.
  *
  * @param {FormatDeclarations} declarations the live declarations
  * @returns {string[][]} header-compatible rows, `Format` first
@@ -108,8 +109,9 @@ export const FORMATS_PROVENANCE = [
   "     Do not edit by hand: run `node tools/generate-compatibility.mjs`, and",
   "     `node tools/generate-compatibility.mjs --check` to verify. A `—` in",
   "     Writes or Reads means this build neither writes nor reads that format;",
-  "     the `.four` layout is specified in `docs/guides/four-binary.md`, and the",
-  "     writer and reader are tracked as #1407b and #1407c. -->",
+  "     the `.four` layout is specified in `docs/guides/four-binary.md`, its",
+  "     writer is `encodeFourBinaryPackage` (#1407b), and its bounded reader is",
+  "     still staged (#1407c). -->",
 ];
 
 /**

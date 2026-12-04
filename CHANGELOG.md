@@ -38,6 +38,83 @@ specification; until then, entries are grouped by date under **Unreleased**.
   silhouette, which carries the measured 4.883e-4 backend-filter delta. Ledger
   delta 0 — crediting is #1409e-9's.
 
+### 2026-12-04 — Contact shadows recorded as a documented r187 absence
+
+- `docs/R187-POSTPROCESSING.md` gains an Absence row for contact shadows
+  (#1388): the pinned `three@0.187.0` ships no contact-shadow module in
+  `examples/jsm/postprocessing` (30 modules, none with a filename matching
+  /contact/i) and no contact-shadow export anywhere in the package — a walk
+  of `examples/jsm/**` (including `tsl/` and `objects/`), `src/` and `build/`
+  finds no filename and no export statement matching /contact/i, and the
+  word appears only inside comment lines in three example files. r187's
+  contact-shadow example composes the effect from existing passes (an
+  orthographic depth render plus `HorizontalBlurShader` and
+  `VerticalBlurShader`); fourJS has native equivalents for those composing
+  pieces, and the ledger row names them without claiming pixel parity.
+- New `packages/render/tests/r187-contact-shadow-absence.test.ts` pins the
+  installed package at 0.187.0, resolves `examples/jsm/postprocessing`
+  through `require.resolve("three/addons")`, asserts the 30-module listing
+  by name (so removing the directory check fails the test), scans the whole
+  installed package for /contact/i filenames and export statements, confines
+  the word contact to comment lines, and verifies the ledger row's verified
+  facts. `TODO.md` no longer lists contact shadows as an open lighting
+  follow-up, and `docs/R187-PARITY-STATUS.md` records the absence in its
+  postprocessing row. Parity ledger delta 0 — no r187 name is credited.
+
+### 2026-12-04 — The `.four` binary package writer
+
+- `@fourjs/serialization` writes §79's binary scene package.
+  `encodeFourBinaryPackage({ document, manifest?, blobs? })` emits the 16-byte
+  little-endian header (`FOUR`, version `1`, zero flags, `headerBytes`, chunk
+  count, `byteLength`), then 8-byte chunk records with no padding: `SCEN` whose
+  payload is exactly `encodeSceneDocument`'s UTF-8 bytes, an optional `MANI`
+  written as canonical JSON with keys in ascending UTF-8 byte order, and one
+  `BLOB` per embedded asset in the same order with a `u16` key-length prefix.
+  `PHYS`, `ANIM` and `REPL` stay reserved. The same input always produces the
+  same bytes, so a checked-in `.four` file is comparable in a review.
+- The writer refuses what its reader must reject: manifest and `BLOB` keys that
+  are not well-formed Unicode (no lone surrogates — otherwise `TextEncoder`
+  would alias distinct keys on the wire), a `blobs` field that is not a dense
+  array, a `BLOB` key the manifest does not declare, a duplicate key, and a key
+  longer than the `u16` prefix are `INVALID_SCENE_GRAPH`; a result past the §96
+  byte or chunk ceiling is `UNTRUSTED_INPUT_REJECTED` naming the limit and the
+  measurement. `MANI` `url`/`hash` and the `SCEN` document go through
+  `JSON.stringify`, so a lone surrogate there is `\udXXX` on the wire, not
+  U+FFFD. `FOUR_BINARY_STATUS.writes` now reads `1`, so
+  `docs/COMPATIBILITY.md`'s generated Writes cell is `1` while Reads stays `—`:
+  no reader exists yet (#1407c). Part of #1407.
+
+### 2026-12-04 — MDD point cache compared with r187 MDDLoader (#1408b)
+
+- `MddAsset.sample` keeps a single float64 lerp of the two bracketing
+  frames. r187's CPU mixer (`PropertyMixer` number tracks in a
+  `Float64Array`, `Mesh.getVertexPosition` in `Vector3`) is that same
+  mix; a `Float32Array` two-term `+=` in a test helper differs by one
+  binary32 ulp (~1.2e-7 relative) and is not the library contract.
+- `packages/assets/tests/mdd-r187.test.mjs` encodes big-endian MDD caches,
+  including a two-frame one-point clip (times `0` and `1`, positions
+  `(0, 0, 0)` then `(2, 0, 0)`) and a three-frame two-point clip with
+  non-uniform times `0`, `0.25` and `1`, parses each with the r187 add-on
+  `MDDLoader` (from `three/addons/loaders/MDDLoader.js`) and with
+  `parseMdd`/`createMddLoader`,
+  and compares the r187 clip duration (`times[times.length - 1]`), the
+  morph-target count, the point count and the stored per-frame morph positions.
+  The comparison then samples r187's clip with its own `AnimationMixer`:
+  `MDDLoader.parse` encodes frame `i` as one morph target and builds a diagonal
+  `.morphTargetInfluences` keyframe track (`values[totalFrames * i + i] = 1`),
+  so linear interpolation between keyframes gives influences `(1 - w, w)` and —
+  because the influence sum is always 1 and `morphTargetsRelative` is false —
+  the rendered position is the influence-weighted mix of the stored absolute
+  morph positions. That agrees with fourJS `sample` at t = 0, t = 0.5 (the real
+  mix `(1, 0, 0)`, asserted different from the t = 0 pose) and t = 1 (the
+  clamp-held last frame `(2, 0, 0)`; the mixer runs `LoopOnce` with
+  `clampWhenFinished` because the default `LoopRepeat` wraps a sample at
+  exactly `clip.duration` back to frame 0).
+- `xyz.test.ts` is untouched — it still covers only the byte-limit behaviour.
+  Ledger delta **0** — the `MDDLoader.js` loader-guide row now records the
+  comparison in `docs/guides/three-loader-modules.md`, and the bound stays
+  **815 of 819**.
+
 ### 2026-12-04 — Multi-channel signed-distance text
 
 - Encode a three-channel (MSDF) glyph distance field into the same atlas
@@ -440,9 +517,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
   `FOUR_BINARY_MAXIMUM_CHUNKS`, `FOUR_BINARY_SECTION_ORDER`,
   `FOUR_BINARY_RESERVED_SECTION_IDS`, `FOUR_BINARY_SECTION_IDS`,
   `FOUR_BINARY_MAGIC_BYTES`, `isFourBinarySectionId`, `FOUR_BINARY_RULES`, and
-  `FOUR_BINARY_STATUS`. **Nothing writes or reads a package**: the writer is
-  #1407b and the bounded reader #1407c, and this packet only fixes the bytes
-  they must produce and accept.
+  `FOUR_BINARY_STATUS`. **Nothing writes or reads a package** at this point in
+  the log: the writer is #1407b and the bounded reader #1407c, and this packet
+  only fixes the bytes they must produce and accept. (#1407b has since landed —
+  see the writer entry above; the reader is still staged.)
 - `docs/COMPATIBILITY.md`'s §90 format-version table is now a **third generated
   block**. `tools/generate-compatibility.mjs` renders it from
   `SCENE_FORMAT_VERSION`, `FOUR_BINARY_STATUS` and the replay version range, so
