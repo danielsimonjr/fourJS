@@ -7,6 +7,7 @@ import {
   TextureLoader,
 } from "three";
 import { MTLLoader } from "three/addons/loaders/MTLLoader.js";
+import { srgbToLinear } from "@fourjs/math";
 import { createMtlLoader } from "../src/index.js";
 
 /**
@@ -48,12 +49,14 @@ function exactSrgbToLinear(component) {
       : Math.pow((magnitude + 0.055) / 1.055, 2.4);
   return component < 0 ? -decoded : decoded;
 }
-async function compare(text) {
+async function compare(text, options = {}) {
   const stub = stubTextures();
   try {
-    const creator = new MTLLoader().parse(text, "m/");
+    const parser = new MTLLoader();
+    if (Object.keys(options).length > 0) parser.setMaterialOptions(options);
+    const creator = parser.parse(text, "m/");
     const material = creator.create("paint");
-    const library = await createMtlLoader().load(
+    const library = await createMtlLoader(options).load(
       new Response(text),
       "m/paint.mtl",
     );
@@ -234,4 +237,130 @@ map_d mask.png
     expect(four.maps[slot].colorSpace).toBe(srgb ? "srgb" : "linear");
     expect(material[r187Slot].colorSpace).toBe(srgb ? SRGBColorSpace : "");
   }
+});
+
+// ---------------------------------------------------------------------------
+// Challenger additions (PR #1499 review). Each block below pins r187 behaviour
+// that the packet rows above did not reach, and ties the decode oracle to the
+// decoder fourJS actually ships.
+// ---------------------------------------------------------------------------
+
+it("decodes through @fourjs/math's own srgbToLinear, including the linear segment", async () => {
+  // The packet colour sits in the power segment only. These channels are all
+  // below the 0.04045 breakpoint, so both decoders take their linear branch:
+  // r187 multiplies by 0.0773993808, the exact IEC curve divides by 12.92.
+  const { info, material, four } = await compare(
+    "newmtl paint\nKd 0.03 0.02 0.01\n",
+  );
+  expect(info.kd).toEqual([0.03, 0.02, 0.01]);
+  expect(four.diffuse).toEqual(info.kd);
+  // @fourjs/math's `srgbToLinear` is the decoder `instantiateObj` actually
+  // applies to the authored channels this test stores in `four`; it must be
+  // the exact IEC curve the comment above relies on, not an approximation.
+  four.diffuse.forEach((channel, index) => {
+    expect(srgbToLinear(channel)).toBe(exactSrgbToLinear(channel));
+    const decoded = material.color.toArray()[index];
+    expect(Math.abs(exactSrgbToLinear(channel) - decoded)).toBeLessThan(1e-10);
+    // Dark channels still move by far more than the decoder disagreement.
+    expect(Math.abs(decoded - channel)).toBeGreaterThan(0.001);
+  });
+});
+
+it("matches r187's emissive decode and its raw Ke record", async () => {
+  const { info, material, four } = await compare(
+    "newmtl paint\nKe 0.8 0.6 0.4\n",
+  );
+  expect(info.ke).toEqual([0.8, 0.6, 0.4]);
+  expect(four.emissive).toEqual(info.ke);
+  expect(material.emissive.toArray()).toEqual(info.ke.map(r187SrgbToLinear));
+  // r187 decodes Ke with the same colour management as Kd/Ks; fourJS's stored
+  // channel, decoded exactly, must land inside the same tight window.
+  four.emissive.forEach((channel, index) => {
+    const decoded = material.emissive.toArray()[index];
+    expect(srgbToLinear(channel)).toBe(exactSrgbToLinear(channel));
+    expect(Math.abs(exactSrgbToLinear(channel) - decoded)).toBeLessThan(1e-10);
+    expect(Math.abs(decoded - channel)).toBeGreaterThan(0.05);
+  });
+});
+
+it("compares the bump multiplier and -mm base/gain with r187's material fields", async () => {
+  const text = `newmtl paint
+bump -bm 2.5 -mm 0.1 3 bump.png
+disp -mm 0.25 4 disp.png
+`;
+  const { material, four, urls } = await compare(text);
+  // r187 `getTextureParams` folds `-bm` into the material-level `bumpScale`
+  // and `-mm` into `displacementBias`/`displacementScale`; the disp line runs
+  // last, so its pair wins. fourJS records both per map slot.
+  expect(material.bumpScale).toBe(2.5);
+  expect(four.maps.bump.bumpMultiplier).toBe(material.bumpScale);
+  expect(material.displacementBias).toBe(0.25);
+  expect(material.displacementScale).toBe(4);
+  expect(four.maps.displacement.range).toEqual([
+    material.displacementBias,
+    material.displacementScale,
+  ]);
+  expect(four.maps.bump.range).toEqual([0.1, 3]);
+  expect(four.maps.bump.uri).toBe("bump.png");
+  expect(four.maps.displacement.uri).toBe("disp.png");
+  expect(urls).toEqual(["m/bump.png", "m/disp.png"]);
+});
+
+it("matches r187 dissolve and transparency handling, including the -halo misread", async () => {
+  const dissolve = await compare("newmtl paint\nd 0.5\n");
+  expect(dissolve.info.d).toBe("0.5");
+  expect(dissolve.four.opacity).toBe(Number(dissolve.info.d));
+  expect(dissolve.material.opacity).toBe(0.5);
+  expect(dissolve.material.transparent).toBe(true);
+
+  const tr = await compare("newmtl paint\ntr 0.3\n");
+  expect(tr.four.opacity).toBe(0.7);
+  expect(tr.material.opacity).toBe(0.7);
+  expect(tr.material.transparent).toBe(true);
+
+  // Recorded divergence, r187 `createMaterial_`: `case 'd'` parses the whole
+  // remainder with `parseFloat`, so the documented `d -halo 0.5` variant
+  // yields NaN, keeps opacity 1 and never turns the material transparent.
+  // fourJS reads the value after `-halo`.
+  const halo = await compare("newmtl paint\nd -halo 0.5\n");
+  expect(halo.info.d).toBe("-halo 0.5");
+  expect(halo.material.opacity).toBe(1);
+  expect(halo.material.transparent).toBe(false);
+  expect(halo.four.opacity).toBe(0.5);
+
+  // r187 turns `map_d` into an alpha map and always sets `transparent`.
+  const mask = await compare("newmtl paint\nmap_d mask.png\n");
+  expect(mask.material.transparent).toBe(true);
+  expect(mask.material.opacity).toBe(1);
+  expect(mask.four.maps.alpha.uri).toBe("mask.png");
+  expect(mask.four.maps.alpha.colorSpace).toBe("linear");
+});
+
+it("drops the ambient map the way r187's create does", async () => {
+  // Recorded divergence: r187 `createMaterial_` has no case for `map_ka`, so
+  // the ambient map is never loaded (no URL requested, no `aoMap`). fourJS
+  // records it in its own ambient slot for a resolver to use.
+  const { material, four, urls } = await compare(
+    "newmtl paint\nmap_ka amb.png\n",
+  );
+  expect(material.aoMap).toBeNull();
+  expect(material.map).toBeNull();
+  expect(urls).toEqual([]);
+  expect(four.maps.ambient.uri).toBe("amb.png");
+  expect(four.maps.ambient.colorSpace).toBe("linear");
+});
+
+it("applies normalizeRGB and ignoreZeroRGBs exactly as r187's convert does", async () => {
+  const { info, four } = await compare(
+    `newmtl paint
+Kd 0 0 0
+Ks 230 51 26
+`,
+    { normalizeRGB: true, ignoreZeroRGBs: true },
+  );
+  // Both readers drop the all-zero diffuse record and normalise Ks by 255.
+  expect(info.kd).toBeUndefined();
+  expect(four.diffuse).toBeUndefined();
+  expect(info.ks).toEqual([230 / 255, 51 / 255, 26 / 255]);
+  expect(four.specular).toEqual(info.ks);
 });
