@@ -370,6 +370,74 @@ it("fourJS has no line material, so the no-source-changed claim holds", () => {
 });
 
 /**
+ * `MEMORY.md` says the first oracle draft over-predicted the caps by 8 texels
+ * per end and that the shipped model corrected it. The shipped prose still
+ * states the pre-correction number, so the same entry contradicts itself and
+ * the reader is told a superseded figure as the current one. This is the
+ * counterpart of the count row above, kept separate because the cause is the
+ * correction note surviving beside the stale number.
+ */
+it("the correction note and the shipped cap count do not contradict", () => {
+  const memory = read("MEMORY.md");
+  const section = memory.slice(
+    memory.indexOf("r187's screen-space endcap discard"),
+    memory.indexOf("The band sits at world y 0.125"),
+  );
+  expect(section.length, "the #1403b memory entry is present").toBeGreaterThan(
+    0,
+  );
+  const overPredicted = /over-predicted (\d+) cap texels per end/.exec(section);
+  expect(
+    overPredicted,
+    "the entry records the first draft's over-prediction",
+  ).not.toBeNull();
+  const shipped = /\((\d+) per end at linewidth/.exec(section);
+  expect(shipped, "the entry records the shipped per-end count").not.toBeNull();
+  const caps = capTexels();
+  const actual = caps.filter(([bx]) => bx < WIDTH / 2).length;
+  // Whatever the historic draft got wrong, the number in the shipped clause
+  // has to be the count the oracle actually produces.
+  expect(Number(shipped?.[1]), "the shipped per-end count").toBe(actual);
+});
+
+/**
+ * `opacityNode` has a direct fourJS analogue the fixture never uses.
+ *
+ * r187's fragment is `diffuseColor.a *= opacityNode`; fourJS's node pipeline
+ * compiles the same multiply from `Material.opacity`
+ * (`packages/render-webgl/src/gl-node-program.ts` emits
+ * `fragColor = vec4(c.rgb, c.a * opacity)`, and the WebGPU node program packs
+ * `material.opacity` into the draw uniforms). Measured on both backends while
+ * this test was written: graph alpha 1 with material opacity 0.5 lands 0.5,
+ * and 0.5 x 0.5 lands 0.25.
+ *
+ * The `opacity` row instead hard-codes `0.5` into the graph's own alpha, so
+ * it never reaches the material property — exactly the mechanism the
+ * `material-color` row exists to test on the colour side. The packet compares
+ * the colour override against its property and the opacity override only
+ * against itself, which is the asymmetric half of the plan's "setting
+ * `material.color` without `colorNode` fails the colour row" target.
+ *
+ * Left failing until the fixture gains an `opacity`-property row (or the docs
+ * say why the property is out of scope).
+ */
+it("the opacity row exercises fourJS's material opacity, not only the graph", () => {
+  const page = read("tests/browser/fixtures/node-wide-line-page.mjs");
+  // The host-check half: the property really is the r187 analogue, so the
+  // missing row would compare something real rather than a non-feature.
+  const webgl = read("packages/render-webgl/src/gl-node-program.ts");
+  expect(
+    webgl,
+    "the WebGL node pipeline multiplies the graph alpha by material opacity",
+  ).toMatch(/c\.a\s*\*\s*opacity/);
+  // The fixture half: nothing sets the material property.
+  expect(
+    page,
+    "the opacity row must set the fourJS material's own opacity for a property-level comparison",
+  ).toMatch(/\bopacity\s*:/);
+});
+
+/**
  * The recorded parity-gap scope must name the caps as an open gap, not as a
  * match, because this PR carries the closing keyword for #1403. If the docs
  * were edited to claim the caps match, the narrowing would become a false
@@ -387,4 +455,30 @@ it("the docs record the endcaps as a divergence, not a match", () => {
   const status = read("docs/R187-PARITY-STATUS.md");
   expect(status).toMatch(/#1403b/);
   expect(status).toMatch(/endcaps pinned|endcaps? .*divergence|butt ends/i);
+});
+
+/**
+ * The composer can reuse an existing fourJS round cap instead of inventing
+ * one. `worldWideLineGeometry` already builds r187-shaped round ends — the
+ * convex hull of a 32-segment projected sphere at each unclipped endpoint —
+ * behind a `cap: "round" | "butt"` option that defaults to round on solid
+ * lines. The screen-space `wideLineGeometry` the fixture uses has no such
+ * option at all, which is the whole of the recorded divergence. This row
+ * records where the code to reuse already lives, so closing the gap does not
+ * mean writing a second cap routine.
+ */
+it("a round-cap implementation already exists in the geometry package", () => {
+  const world = read("packages/geometry/src/world-wide-lines.ts");
+  expect(world, "the cap option").toMatch(/cap\?:\s*"round"\s*\|\s*"butt"/);
+  expect(world, "a default of round on solid lines").toMatch(
+    /cap\s*=\s*dash\s*\?\s*"butt"\s*:\s*"round"/,
+  );
+  expect(world, "the sphere-fan cap builder").toMatch(/function sphere\(/);
+  expect(world, "the round branch").toMatch(/cap === "round" && !clipped/);
+  // The screen-space builder the fixture uses offers no cap at all.
+  const screen = read("packages/geometry/src/wide-lines.ts");
+  expect(screen, "wideLineGeometry has no cap option").not.toMatch(
+    /\bcap\??\s*:/,
+  );
+  expect(screen, "and documents its butt ends").toMatch(/butt ends/);
 });
