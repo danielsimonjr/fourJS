@@ -128,6 +128,22 @@ readable; never delete the pointer itself.
   few per cent fails" claim is false (measured 5e-4–1e-3, inside the ~2e-3
   tolerance) — those terms are pinned only grossly; the crossing rows pin
   them at 2.6e-1.
+- 2026-12-04 — **#1408b MDD comparison (Part of #1408, ledger delta 0).** r187
+  `MDDLoader.parse` builds one morph target per authored frame and a
+  `.morphTargetInfluences` `NumberKeyframeTrack` whose value array is the
+  identity matrix (`values[totalFrames * i + i] = 1`). Sampling that clip with
+  an `AnimationMixer` and weighting the morph positions by the influences is
+  exactly what a mesh renders: the `morphtarget_vertex` chunk computes
+  `transformed *= (1 - sum(influences))` before adding the weighted morph
+  offsets when `morphTargetsRelative` is false, and MDD stores absolute
+  positions, so with influence sum 1 the base contributes nothing. Two mixer
+  gotchas the test pins: a plain `Array` works as the root's
+  `morphTargetInfluences` while a `Float32Array` made the Direct binding
+  undefined after `setTime`, and the default `LoopRepeat` wraps a sample at
+  exactly `clip.duration` back to frame 0 — use `LoopOnce` +
+  `clampWhenFinished` to reach the last keyframe. fourJS needed no change;
+  `parseMdd` matched r187 exactly on the two-frame probe. `xyz.test.ts` is
+  untouched. Bound stays **815 of 819** (526 + 289).
 - 2026-12-04 — **#1408a MTL comparison (Part of #1408, ledger delta 0).** r187
   `MTLLoader` keeps every non-colour directive as the raw line remainder, so
   `materialsInfo.<name>.ns` is the string `"32"`; the number appears only when

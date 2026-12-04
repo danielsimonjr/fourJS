@@ -8,6 +8,30 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-04 — MDD point cache compared with r187 MDDLoader (#1408b)
+
+- `packages/assets/tests/mdd-r187.test.mjs` encodes the two-frame, one-point
+  big-endian MDD cache (times `0` and `1`, positions `(0, 0, 0)` then
+  `(2, 0, 0)`), parses it with the r187 add-on `MDDLoader` (from
+  `three/addons/loaders/MDDLoader.js`) and with `parseMdd`/`createMddLoader`,
+  and compares the r187 clip duration (`times[times.length - 1]`), the
+  morph-target count, the point count and the stored per-frame morph positions.
+  The comparison then samples r187's clip with its own `AnimationMixer`:
+  `MDDLoader.parse` encodes frame `i` as one morph target and builds a diagonal
+  `.morphTargetInfluences` keyframe track (`values[totalFrames * i + i] = 1`),
+  so linear interpolation between keyframes gives influences `(1 - w, w)` and —
+  because the influence sum is always 1 and `morphTargetsRelative` is false —
+  the rendered position is the influence-weighted mix of the stored absolute
+  morph positions. That agrees with fourJS `sample` at t = 0, t = 0.5 (the real
+  mix `(1, 0, 0)`, asserted different from the t = 0 pose) and t = 1 (the
+  clamp-held last frame `(2, 0, 0)`; the mixer runs `LoopOnce` with
+  `clampWhenFinished` because the default `LoopRepeat` wraps a sample at
+  exactly `clip.duration` back to frame 0).
+- `xyz.test.ts` is untouched — it still covers only the byte-limit behaviour.
+  Ledger delta **0** — the `MDDLoader.js` loader-guide row now records the
+  comparison in `docs/guides/three-loader-modules.md`, and the bound stays
+  **815 of 819**.
+
 ### 2026-12-04 — Multi-channel signed-distance text
 
 - Encode a three-channel (MSDF) glyph distance field into the same atlas

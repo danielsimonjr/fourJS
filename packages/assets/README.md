@@ -270,6 +270,9 @@ Use `createMddLoader()` to load LightWave MDD vertex animation, or call `parseMd
 `cache.sample(timeInSeconds, positions)` with a reusable XYZ buffer matching the
 original mesh's vertex order, then assign the result to `geometry.positions`.
 Sampling interpolates between the file's timestamps and holds the endpoints.
+The parsed cache compares with the r187 add-on `MDDLoader` on clip duration,
+morph-target and point counts, stored frames and the position sampled through
+r187's own `AnimationMixer`. [r187 comparison](tests/mdd-r187.test.mjs)
 
 An omitted glTF accessor buffer view initializes a native stream to zero. These streams share the aggregate decoded byte budget with sparse accessors. Optional Draco primitives still require usable uncompressed data when no decoder is supplied.
 
