@@ -8,6 +8,35 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-04 — BokehShader2 and DOFMipMapShader compared on the shared scene inputs (#1409e-2)
+
+- `tests/browser/fixtures/addon-scene-dof2-page.mjs` draws r187
+  `BokehShader2` and `DOFMipMapShader` on fourJS and on r187 from the #1409e-0
+  harness's own scene, and `addon-scene-dof2-expected.mjs` predicts both with a
+  renderer-free CPU port of each fragment. Four rows each: `focalDepth` and
+  `fstop` at two values, then `focus` and `maxblur` at two values — eight rows,
+  four uniforms, on WebGL2 and WebGPU against r187 and the oracle.
+- `BokehShader2` declares **no `DEPTH_PACKING` define** and reads
+  `texture2D( tDepth, vUv.xy ).x`, so the harness's window-depth-in-red is
+  already its form and nothing is configured — unlike the v1 `BokehShader` of
+  #1409e-1, whose module default is packed. `DOFMipMapShader` reads the same
+  red channel and samples `tColor` with a mip **bias**, so the page uploads the
+  harness colour as a mipmapped texture on both engines; `BokehShader2` gets
+  the base level, which is what it samples.
+- The two engines read depth at different precision — fourJS's effect pass
+  samples the colour target's 24-bit `DEPTH_COMPONENT24` attachment, r187
+  samples the harness's half-float red copy — and `BokehShader2`'s thin-lens
+  term amplifies the difference, so each side is predicted from its own depth
+  (the same shape as the merged ACES rows). `DOFMipMapShader` shares one read
+  and compares bit-for-bit between the engines; its rows carry the measured
+  `MIP_FILTER_LEVEL_DEVIATION` (`2^-12`) for the mip filter's own latitude,
+  worst excess over the half-float write unit 1.26e-4.
+- Dithering is off on every row (`dithering` 0) and the dither path is **not**
+  claimed; the `noise` bool's 1×1 texel `(0.5, 0.5, 0.5, 1)` is pinned from the
+  expected file. `RINGS` (3) and `SAMPLES` (4) are stated, because the module
+  has no default for either. Ledger delta **0** — crediting is #1409e-9's.
+  `docs/R187-SHADER-ADDONS.md` and the shared scope test are untouched.
+
 ### 2026-12-04 — Shared scene-input harness for the scene-input add-on packets (#1409e-0)
 
 - `tests/browser/fixtures/addon-scene-inputs-page.mjs` and its renderer-free

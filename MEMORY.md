@@ -10,6 +10,32 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-04 — #1409e-2 (Bokeh2/DOFMip, ledger delta 0 — crediting is
+  #1409e-9's). Facts worth keeping: (1) `BokehShader2` declares **no
+  `DEPTH_PACKING` define at all** and reads `texture2D( tDepth, vUv.xy ).x`, so
+  the #1409e-0 harness's red-channel window depth is already its form — the
+  `DEPTH_PACKING = 0` caution belongs to the v1 `BokehShader` of #1409e-1 only.
+  (2) The two engines read depth at different precision: fourJS's
+  `createOpticalBokehPass` samples the colour target's 24-bit
+  `DEPTH_COMPONENT24` attachment, r187 samples the harness's `rgba16float` red
+  copy. One half-float step (2.4e-4 in window depth) moves `BokehShader2`'s
+  thin-lens `blur` by up to 0.02, which crosses its `blur < 0.05` early-out, so
+  predict each side from its own depth (the ACES-rows pattern) rather than
+  widening one bound. (3) `DOFMipMapShader` and `createMipDepthOfFieldEffect`
+  share one read (red channel) and compare bit-for-bit; their only term is the
+  measured mip-filter deviation, 1.26e-4 over the write unit, carried as
+  `MIP_FILTER_LEVEL_DEVIATION` (`2^-12`). (4) A `generateMipmap` chain of an
+  RGBA8 image must round **each** level back to eight bits — a float model
+  drifts a whole level by level 3. (5) `BokehShader2`'s ring taps and chromatic
+  fringe are unobservable on a texel inside one flat surface (every tap reads
+  the same colour), so a honest row pins the circle of confusion and the
+  highlight boost, not the gather's internal weighting; a row crossing a
+  silhouette would see them but no such footprint stays on harness-gated
+  texels. (6) `ShaderPass.render` overwrites its `textureID` uniform with
+  `readBuffer.texture`, so two modules with different colour inputs need
+  separate read targets. (7) A `Uint16Array` readback flip must stride in
+  _words_, not bytes.
+
 - 2026-12-04 — #1409e-0 closer: the colour and normal-pass `RenderTarget`s
   keep the default `depth: true` (same as r187 `depthBuffer: true`). The
   depth-copy target is a full-screen graph pass and **must** stay
