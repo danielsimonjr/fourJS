@@ -1188,7 +1188,7 @@ describe("challenger — scaling and the convex fast path (#1413b target 5)", ()
     expect(convexRegions).toHaveLength(1);
     expect(concaveRegions).toHaveLength(1);
     // Coverage instruments every Path helper; 100 ms is a plain-run budget and
-    // doubles under v8 on the geometry shard (observed 200 ms on CI).
+    // roughly doubles under v8 on the geometry shard (CI observed 200 ms).
     expect(convexMs, "convex 2000-gon fillRings").toBeLessThan(1_000);
     expect(
       concaveMs,
