@@ -134,6 +134,19 @@ and the `renderOutput` factory of #1428 raises it to **815 of 819**
   #1410b. [MSDF fixture](../tests/browser/fixtures/msdf-text-page.mjs) ·
   [CPU oracle](../tests/browser/fixtures/msdf-text-expected.mjs)
 
+- **`.four` binary package writer.** `encodeFourBinaryPackage` now writes
+  §79's binary container — a 16-byte little-endian header, 8-byte chunk
+  records with no padding, `SCEN` as exactly `encodeSceneDocument`'s bytes,
+  canonical `MANI` and key-ordered `BLOB` chunks — and refuses a package its
+  reader must reject, so the generated §90 row reads Writes `1`, Reads `—`.
+  r187 has no equivalent binary scene container (its `Object3D.toJSON` is the
+  text form, which the existing Object JSON comparisons already cover), so
+  this credits no `three/tsl` name and the documented lower bound stays at
+  **815 of 819**. The bounded reader is #1407c.
+  [Writer](../packages/serialization/src/four-binary-writer.ts) ·
+  [Writer checks](../packages/serialization/tests/four-binary-writer.test.ts) ·
+  [Layout guide](guides/four-binary.md)
+
 ### Largest remaining gaps
 
 - **Shader authoring and rendering.** Control flow, structured storage and material behavior have scoped tests. The physical-frame fixture compares geometric roughness and anisotropy across authored, reconstructed and mirrored tangent frames. The wider vocabulary and backend combinations still need comparisons. The core, math and accessor inventories each cover their named operations. [Physical frames](../tests/browser/fixtures/physical-material-frame-page.mjs) · [Core-node inventory](R187-TSL-CORE.md) · [Math and utilities](R187-TSL-MATH-UTILITIES.md) · [Accessors](R187-TSL-ACCESSORS.md)

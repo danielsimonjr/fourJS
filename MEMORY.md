@@ -10,6 +10,26 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-04 — **#1407b `.four` binary writer.** `encodeFourBinaryPackage`
+  lives in `packages/serialization/src/four-binary-writer.ts` and is the only
+  thing that emits a package; the layout is still `docs/guides/four-binary.md`
+  plus `FOUR_BINARY_*`, not a second schema. Four decisions a later packet must
+  not undo: (1) `SCEN` is `encodeSceneDocument`'s UTF-8 bytes, so the container
+  has no schema and cannot validate a scene differently from `.four.json`;
+  (2) the manifest row type (`FourBinaryAssetEntry`) is re-declared here rather
+  than imported from `@fourjs/assets`, because `@fourjs/serialization` may
+  depend on `core`/`math`/`scene` only — the writer emits `url` then `hash` and
+  refuses any other field, so the two cannot drift into different bytes;
+  (3) the writer enforces the reader's rules on the way out — undeclared or
+  duplicate `BLOB` keys and keys past `FOUR_BINARY_MAXIMUM_BLOB_KEY_BYTES` are
+  `INVALID_SCENE_GRAPH`, and an over-budget package is `UNTRUSTED_INPUT_REJECTED`
+  with `{ limitName, limit, observed }`; (4) `FOUR_BINARY_STATUS.writes` is now
+  `[1]` and `reads` stays `[]`, so the generated §90 row shows Writes `1`,
+  Reads `—` — do **not** add `1` to `reads` until #1407c exists, and do not
+  hand-edit that generated block. `tools/generate-compatibility.test.mjs` now
+  forges the Writes cell with `2` and the Reads cell with `1`, both detected.
+  Ledger delta **0**; bound stays **815 of 819**.
+
 - 2026-12-04 — **#1410a MSDF closer (review PR #1500).** The browser fixture field
   round-robins the L's six edges into three channel subsets, then shifts all three
   subset distances by `exact − median(subsets)` so the median decode matches the
