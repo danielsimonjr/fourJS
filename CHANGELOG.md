@@ -10,9 +10,11 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ### 2026-12-04 — MDD point cache compared with r187 MDDLoader (#1408b)
 
-- `MddAsset.sample` accumulates the two bracketing frames in float32 (the
-  same way r187 morph-target influences blend) instead of a single float64
-  lerp stored once.
+- `MddAsset.sample` keeps a single float64 lerp of the two bracketing
+  frames. r187's CPU mixer (`PropertyMixer` number tracks in a
+  `Float64Array`, `Mesh.getVertexPosition` in `Vector3`) is that same
+  mix; a `Float32Array` two-term `+=` in a test helper differs by one
+  binary32 ulp (~1.2e-7 relative) and is not the library contract.
 - `packages/assets/tests/mdd-r187.test.mjs` encodes big-endian MDD caches,
   including a two-frame one-point clip (times `0` and `1`, positions
   `(0, 0, 0)` then `(2, 0, 0)`) and a three-frame two-point clip with

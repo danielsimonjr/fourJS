@@ -50,6 +50,18 @@ function buildMdd(times, frames, points = 1) {
  * `LoopOnce` with `clampWhenFinished` holds the last keyframe: the default
  * `LoopRepeat` wraps a sample at exactly `clip.duration` back to frame 0,
  * which would report frame 0's pose for `t = 1`.
+ *
+ * Positions are mixed two ways:
+ * - `position` is JS Number accumulation of `influence * morph[i]`, the same
+ *   arithmetic as r187 `Mesh.getVertexPosition` (`src/objects/Mesh.js`) after
+ *   `PropertyMixer` writes influences into a Float64Array
+ *   (`src/animation/PropertyMixer.js`, default/`number` branch). fourJS
+ *   `sample` must match this exactly.
+ * - `positionFloat32` writes the same terms into a `Float32Array` with `+=`.
+ *   That store is the test helper's (and a GPU morph buffer's) rounding, not
+ *   r187's CPU mixer. On the non-uniform probe it differs by one binary32 ulp
+ *   (~1.2e-7 relative). Compare it with that relative tolerance, never by
+ *   changing fourJS to round through float32.
  */
 function sampleR187(bytes, time) {
   const { clip, morphTargets } = new MDDLoader().parse(bytes);
@@ -63,15 +75,36 @@ function sampleR187(bytes, time) {
   mixer.setTime(time);
   const influences = [...root.morphTargetInfluences];
   const stride = morphTargets[0].count * 3;
-  const position = new Float32Array(stride);
+  const position = Array.from({ length: stride }, () => 0);
+  const positionFloat32 = new Float32Array(stride);
   for (let frame = 0; frame < morphTargets.length; frame++) {
     const array = morphTargets[frame].array;
     const weight = influences[frame];
     for (let channel = 0; channel < stride; channel++) {
       position[channel] += weight * array[channel];
+      positionFloat32[channel] += weight * array[channel];
     }
   }
-  return { clip, morphTargets, influences, position: [...position] };
+  return {
+    clip,
+    morphTargets,
+    influences,
+    position,
+    positionFloat32: [...positionFloat32],
+  };
+}
+
+/** Relative ~1.2e-7: one IEEE-754 binary32 ulp of a unit-scale value. */
+const FLOAT32_RELATIVE = 1.2e-7;
+
+function expectWithinFloat32Relative(actual, expected) {
+  expect(actual).toHaveLength(expected.length);
+  for (let i = 0; i < actual.length; i++) {
+    const scale = Math.max(Math.abs(expected[i]), Math.abs(actual[i]), 1);
+    expect(Math.abs(actual[i] - expected[i])).toBeLessThanOrEqual(
+      FLOAT32_RELATIVE * scale,
+    );
+  }
 }
 
 /** Copies every point's XYZ at `time` from a fourJS `MddAsset`. */
@@ -149,6 +182,10 @@ it("matches r187 when loaded through createMddLoader", async () => {
   expect([...cache.sample(0, out)]).toEqual([...morphTargets[0].array]);
   const midway = sampleR187(bytes, 0.5);
   expect([...cache.sample(0.5, out)]).toEqual(midway.position);
+  expectWithinFloat32Relative(
+    [...cache.sample(0.5, out)],
+    midway.positionFloat32,
+  );
   expect([...cache.sample(0.5, out)]).toEqual([1, 0, 0]);
   expect([...cache.sample(1, out)]).toEqual([...morphTargets[1].array]);
 });
@@ -184,7 +221,21 @@ it("samples between non-uniform frames on both points against r187", () => {
   expect(reference.influences[0]).toBe(0);
   expect(reference.influences[1]).toBeCloseTo(2 / 3, 12);
   expect(reference.influences[2]).toBeCloseTo(1 / 3, 12);
-  expect(sampleFour(cache, 0.5, out)).toEqual(reference.position);
+  // CPU mix at t = 0.5: w = 1/3 between frames at 0.25 and 1.
+  // Point 0: (2/3)*1 + (1/3)*3 = 5/3; point 1: (2/3)*11 + (1/3)*13 = 35/3.
+  // `sample` writes into a Float32Array, so the stored value is one
+  // binary32 rounding of that float64 lerp (`Math.fround`), not a second
+  // two-term accumulation.
+  const cpu = [Math.fround(5 / 3), 0, 0, Math.fround(35 / 3), 0, 0];
+  expect(sampleFour(cache, 0.5, out)).toEqual(cpu);
+  expectWithinFloat32Relative(sampleFour(cache, 0.5, out), reference.position);
+  expectWithinFloat32Relative(
+    sampleFour(cache, 0.5, out),
+    reference.positionFloat32,
+  );
+  // The helper's Float32Array `+=` is where ~1.2e-7 appears; fourJS must not
+  // be rewritten to match that store bit-for-bit.
+  expect(reference.positionFloat32).not.toEqual(reference.position);
   expect(sampleFour(cache, 0.5, out)).not.toEqual(sampleFour(cache, 0.25, out));
   expect(sampleFour(cache, 0.5, out)).not.toEqual(sampleFour(cache, 0, out));
   // Point 1 must move independently of point 0 (not only the first triplet).

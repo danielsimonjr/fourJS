@@ -143,9 +143,13 @@ readable; never delete the pointer itself.
   exactly `clip.duration` back to frame 0 — use `LoopOnce` +
   `clampWhenFinished` to reach the last keyframe. A three-frame two-point
   cache with times `0`, `0.25` and `1` catches samplers that assume uniform
-  spacing or only the first point. On non-rational blends, r187 morph blending
-  accumulates each influence term in float32; review fixed `MddAsset.sample` to
-  match (a single float64 lerp stored once differed by ~1.2×10⁻⁷). `xyz.test.ts`
+  spacing or only the first point. The ~1.2×10⁻⁷ gap on that probe is the
+  test helper writing `influence * morph` into a `Float32Array` with `+=`
+  (one binary32 ulp of ~5/3), not r187's CPU path: `PropertyMixer`
+  (`src/animation/PropertyMixer.js`) uses a `Float64Array` for number
+  tracks, and `Mesh.getVertexPosition` (`src/objects/Mesh.js`) mixes in
+  `Vector3` (JS Number). fourJS therefore keeps the float64 lerp; the
+  helper's float32 store is compared with relative ~1.2e-7. `xyz.test.ts`
   is untouched. Bound stays **815 of 819** (526 + 289).
 - 2026-12-04 — **#1408a MTL comparison (Part of #1408, ledger delta 0).** r187
   `MTLLoader` keeps every non-colour directive as the raw line remainder, so

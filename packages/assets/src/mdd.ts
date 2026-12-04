@@ -79,13 +79,18 @@ export function parseMdd(
         end === start
           ? 0
           : Math.max(0, Math.min(1, (time - start) / (end - start)));
-      // Match r187 morph-target blending: each influence contribution is
-      // accumulated in float32, the same as `AnimationMixer` + MDDLoader.
-      const lowerWeight = 1 - weight;
+      // One float64 lerp of the two bracketing frames. r187's CPU path is
+      // the same arithmetic: PropertyMixer stores number tracks in a
+      // Float64Array (src/animation/PropertyMixer.js, default branch of the
+      // constructor) and Mesh.getVertexPosition mixes morph offsets in
+      // Vector3 (JS Number) at src/objects/Mesh.js. A Float32Array two-term
+      // `+=` of the same mix — the old test helper, or a GPU morph store —
+      // differs by about one binary32 ulp (~1.2e-7 relative). That is not
+      // the CPU contract, so this method does not round through float32.
       for (let i = 0; i < stride; i++) {
-        positions[i] = 0;
-        positions[i] += lowerWeight * data[frames + lower * stride + i];
-        positions[i] += weight * data[frames + upper * stride + i];
+        const a = data[frames + lower * stride + i];
+        const b = data[frames + upper * stride + i];
+        positions[i] = (1 - weight) * a + weight * b;
       }
       return positions;
     },
