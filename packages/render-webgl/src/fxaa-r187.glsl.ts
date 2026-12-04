@@ -36,7 +36,8 @@ vec3 fxaaR187(vec2 uv) {
   f *= 1.0 / 12.0;
   f = abs(f - m);
   f = clamp(f / contrast, 0.0, 1.0);
-  float pixelBlend = f * f * (3.0 - 2.0 * f);
+  float blendFactor = f * f * (3.0 - 2.0 * f);
+  float pixelBlend = blendFactor * blendFactor;
   float horizontal = abs(n + s - 2.0 * m) * 2.0 + abs(ne + se - 2.0 * e) + abs(nw + sw - 2.0 * w);
   float vertical = abs(e + w - 2.0 * m) * 2.0 + abs(ne + nw - 2.0 * n) + abs(se + sw - 2.0 * s);
   bool isHorizontal = horizontal >= vertical;
