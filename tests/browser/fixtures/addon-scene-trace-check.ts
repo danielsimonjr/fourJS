@@ -21,7 +21,6 @@ import {
   nativeSsrExpected,
   ssrShaderExpected,
 } from "./addon-scene-trace-expected.mjs";
-import { reflectiveImages as cpuReflectiveImages } from "./addon-scene-trace-reflective-expected.mjs";
 
 interface TexelRow {
   readonly name: string;
@@ -152,6 +151,11 @@ export function registerAddonSceneTraceTest(): void {
     expect(ssrRows.length, "the SSR rows exist").toBe(SSR_ROWS.length);
     const harnessImages = sharedImages(result);
     const harnessEngineImages = nativeImages(result);
+    const capturedReflectiveImages = (probe: ProbeResult): TraceImages => ({
+      colour: probe.reflectiveColourImage ?? [],
+      depth: probe.reflectiveDepthImage ?? [],
+      normal: probe.reflectiveNormalImage ?? [],
+    });
     const capturedReflectiveEngineImages = (
       probe: ProbeResult,
     ): TraceImages => ({
@@ -159,9 +163,15 @@ export function registerAddonSceneTraceTest(): void {
       depth: probe.reflectiveDepth24Image ?? [],
       normal: probe.reflectiveNormalImage ?? [],
     });
+    expect(
+      result.reflectiveColourImage?.length,
+      "the page returns the reflective pose images",
+    ).toBe(SIZE * SIZE * 4);
     for (const row of ssrRows) {
       const reflective = row.scene === "reflective";
-      const oracleImages = reflective ? cpuReflectiveImages() : harnessImages;
+      const oracleImages = reflective
+        ? capturedReflectiveImages(result)
+        : harnessImages;
       const engineImages = reflective
         ? capturedReflectiveEngineImages(result)
         : harnessEngineImages;
@@ -201,6 +211,11 @@ export function registerAddonSceneTraceTest(): void {
             nativePrediction.written,
             `${label(row, texel)}: the native port traces a miss on the harness`,
           ).toBe(false);
+        } else if (texel.name.startsWith("box-face-reflects")) {
+          expect(
+            prediction.written || nativePrediction.written,
+            `${label(row, texel)}: a landed reflection on at least one port`,
+          ).toBe(true);
         }
         for (const [side, predicted] of [
           ["reference", prediction.pixel],
@@ -340,7 +355,7 @@ export function registerAddonSceneTraceTest(): void {
     for (const row of ssrRows) {
       const reflective = row.scene === "reflective";
       const rowOracleImages = reflective
-        ? cpuReflectiveImages()
+        ? capturedReflectiveImages(result)
         : harnessImages;
       const rowEngineImages = reflective
         ? capturedReflectiveEngineImages(result)
