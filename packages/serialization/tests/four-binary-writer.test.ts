@@ -812,7 +812,7 @@ describe("the bytes type is exactly what the guide says", () => {
           encodeFourBinaryPackage({
             document,
             manifest: { b: { url: "/b" } },
-            blobs: [{ key: "b", bytes: bad as unknown as Uint8Array }],
+            blobs: [{ key: "b", bytes: bad as Uint8Array }],
           }),
         "INVALID_SCENE_GRAPH",
       );
@@ -852,28 +852,37 @@ describe("the same input in a different insertion order gives byte-identical out
 
   it("keeps output identical when two distinct keys UTF-8-encode to the same bytes", () => {
     // A lone surrogate encodes to exactly U+FFFD's bytes (EF BF BD), so two
-    // *distinct* manifest keys can collide on the wire. Canonical form says
-    // the insertion order must not matter even then.
+    // *distinct* manifest keys could collide on the wire if both were written.
+    // The writer refuses the ill-formed key so collation stays total.
     const surrogate = "\uD800";
     const replacement = "\uFFFD";
     expect(new TextEncoder().encode(surrogate)).toEqual(
       new TextEncoder().encode(replacement),
     );
-    const first = encodeFourBinaryPackage({
+    const base = {
       document,
       manifest: {
         [surrogate]: { url: "/x" },
         [replacement]: { url: "/y" },
       },
-    });
-    const second = encodeFourBinaryPackage({
+    };
+    const swapped = {
       document,
       manifest: {
         [replacement]: { url: "/y" },
         [surrogate]: { url: "/x" },
       },
-    });
-    expect(second).toEqual(first);
+    };
+    const first = refusal(
+      () => encodeFourBinaryPackage(base),
+      "INVALID_SCENE_GRAPH",
+    );
+    const second = refusal(
+      () => encodeFourBinaryPackage(swapped),
+      "INVALID_SCENE_GRAPH",
+    );
+    expect(first.message).toContain("well-formed Unicode");
+    expect(second.message).toContain("well-formed Unicode");
   });
 });
 

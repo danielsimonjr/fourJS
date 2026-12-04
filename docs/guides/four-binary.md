@@ -108,6 +108,14 @@ package budget. A writer refuses a longer key rather than truncating it. A
 `payloadBytes` smaller than `2 + keyLength`, or a key that is not valid UTF-8,
 fails rule 4 or 5 below.
 
+**Well-formed manifest and `BLOB` keys.** Every manifest key and every `BLOB`
+key must be well-formed Unicode: no lone surrogate code units. The writer refuses
+ill-formed keys with `INVALID_SCENE_GRAPH` rather than letting `TextEncoder`
+replace a surrogate with U+FFFD (bytes `EF BF BD`), which would let two distinct
+JavaScript strings share the same UTF-8 bytes and break ascending-key order and
+determinism. Accepted keys are sorted and written by their UTF-8 bytes; that
+order is total because well-formed strings encode injectively.
+
 ## Writer (#1407b)
 
 `encodeFourBinaryPackage({ document, manifest?, blobs? })` in
@@ -116,8 +124,10 @@ the bytes above: the header, a `SCEN` chunk whose payload is
 `encodeSceneDocument(document)`'s UTF-8 bytes, an optional `MANI` chunk in
 canonical key order, and one `BLOB` chunk per embedded asset in the same order.
 It writes `PHYS`, `ANIM` and `REPL` never, and it refuses with
-`INVALID_SCENE_GRAPH` a `BLOB` whose key the manifest does not declare, a key
-that repeats, and a key longer than the `u16` prefix. A package past the §96
+`INVALID_SCENE_GRAPH` a manifest or `BLOB` key that is not well-formed Unicode,
+a `blobs` argument that is not an array, a `BLOB` whose key the manifest does
+not declare, a key that repeats, and a key longer than the `u16` prefix. A
+package past the §96
 byte or chunk ceiling is refused with `UNTRUSTED_INPUT_REJECTED`, naming the
 limit and the measurement that broke it — a writer does not emit a file its own
 reader must reject.

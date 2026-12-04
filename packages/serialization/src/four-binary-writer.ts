@@ -48,11 +48,14 @@
  * a package longer than {@link FOUR_BINARY_MAXIMUM_BYTES} or holding more than
  * {@link FOUR_BINARY_MAXIMUM_CHUNKS} chunks is refused with
  * `UNTRUSTED_INPUT_REJECTED`, naming the limit and the measurement that broke
- * it. Structural mistakes in the package input — a `BLOB` whose key the
- * manifest does not declare, a duplicate `BLOB` key, a key longer than the
- * `u16` prefix can express, an entry that is not `{ url, hash? }` — are refused
- * with `INVALID_SCENE_GRAPH`, the code the guide names for the same questions
- * a reader answers.
+ * it. Structural mistakes in the package input — a manifest or `BLOB` key that
+ * is not well-formed Unicode (lone surrogates are refused; `TextEncoder` would
+ * otherwise replace them with U+FFFD and distinct keys could share wire bytes),
+ * a `BLOB` whose key the manifest does not declare, a duplicate `BLOB` key, a
+ * key longer than the `u16` prefix can express, a `blobs` value that is not an
+ * array, an entry that is not `{ url, hash? }` — are refused with
+ * `INVALID_SCENE_GRAPH`, the code the guide names for the same questions a
+ * reader answers.
  *
  * A malformed *scene* is not re-validated here: `encodeSceneDocument` owns that
  * schema and throws its own codes (`SERIALIZATION_VERSION_MISMATCH` for a
@@ -129,6 +132,45 @@ export interface FourBinaryPackageInput {
 
 /** UTF-8 codec for section payloads; a module constant so nothing allocates twice. */
 const encoder = new TextEncoder();
+
+/**
+ * Whether `text` is well-formed Unicode (no lone surrogate code units).
+ *
+ * Uses `String.prototype.isWellFormed` when the runtime provides it; otherwise
+ * scans code units so UTF-8 encoding stays injective over accepted keys.
+ */
+function isWellFormedUnicode(text: string): boolean {
+  const wellFormed = (text as string & { isWellFormed?: () => boolean })
+    .isWellFormed;
+  if (typeof wellFormed === "function") {
+    return wellFormed.call(text);
+  }
+  for (let i = 0; i < text.length; i += 1) {
+    const unit = text.charCodeAt(i);
+    if (unit >= 0xd800 && unit <= 0xdbff) {
+      const trail = text.charCodeAt(i + 1);
+      if (trail < 0xdc00 || trail > 0xdfff) {
+        return false;
+      }
+      i += 1;
+    } else if (unit >= 0xdc00 && unit <= 0xdfff) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/** Refuses manifest and `BLOB` keys that would not round-trip through UTF-8. */
+function assertWellFormedKey(key: string, kind: "manifest" | "BLOB"): void {
+  if (isWellFormedUnicode(key)) {
+    return;
+  }
+  const label = kind === "manifest" ? "Asset manifest" : "BLOB";
+  throw refuse(
+    `${label} key ${JSON.stringify(key)} is not well-formed Unicode; lone surrogate code units are not written.`,
+    { key, kind },
+  );
+}
 
 /** A structural refusal — the package input cannot describe a valid package. */
 function refuse(message: string, context?: Record<string, unknown>): FourError {
@@ -240,11 +282,14 @@ function prepareManifest(
   if (Array.isArray(manifest)) {
     throw refuse("A .four package's manifest must be an object, not an array.");
   }
-  const rows = Object.keys(manifest).map((key) => ({
-    key,
-    bytes: encoder.encode(key),
-    entry: prepareEntry(key, manifest[key]),
-  }));
+  const rows = Object.keys(manifest).map((key) => {
+    assertWellFormedKey(key, "manifest");
+    return {
+      key,
+      bytes: encoder.encode(key),
+      entry: prepareEntry(key, manifest[key]),
+    };
+  });
   if (rows.length === 0) {
     return null;
   }
@@ -278,19 +323,29 @@ function prepareBlobs(
   blobs: readonly FourBinaryBlob[] | undefined,
   manifest: PreparedManifest | null,
 ): readonly PreparedBlob[] {
-  if (blobs === undefined || blobs.length === 0) {
+  if (blobs === undefined) {
+    return [];
+  }
+  if (!Array.isArray(blobs)) {
+    throw refuse(
+      "A .four package's blobs field must be an array of BLOB { key, bytes } entries.",
+    );
+  }
+  if (blobs.length === 0) {
     return [];
   }
   const declared = new Set(manifest?.keys ?? []);
   const seen = new Set<string>();
-  const prepared = blobs.map((blob) => {
+  const prepared = blobs.map((blob: FourBinaryBlob) => {
     if (typeof blob !== "object" || blob === null) {
       throw refuse("A BLOB entry must be an object of { key, bytes }.");
     }
-    const { key, bytes } = blob;
+    const key = blob.key;
+    const bytes = blob.bytes;
     if (typeof key !== "string" || key.length === 0) {
       throw refuse("A BLOB key must be a non-empty string.");
     }
+    assertWellFormedKey(key, "BLOB");
     if (!(bytes instanceof Uint8Array)) {
       throw refuse(
         `BLOB key ${JSON.stringify(key)} has bytes that are not a Uint8Array.`,
@@ -351,9 +406,10 @@ function packageByteLength(chunks: readonly PreparedChunk[]): number {
  * @returns the package bytes: a 16-byte little-endian header, then a `SCEN`
  *   chunk, an optional `MANI` chunk, and one `BLOB` chunk per embedded asset
  * @throws FourError `INVALID_SCENE_GRAPH` for a package input that cannot be
- *   written — a `BLOB` key the manifest does not declare, a duplicate key, a key
- *   longer than the `u16` prefix, or a manifest entry that is not
- *   `{ url, hash? }`
+ *   written — a manifest or `BLOB` key that is not well-formed Unicode, a
+ *   `blobs` value that is not an array, a `BLOB` key the manifest does not
+ *   declare, a duplicate key, a key longer than the `u16` prefix, or a
+ *   manifest entry that is not `{ url, hash? }`
  * @throws FourError `UNTRUSTED_INPUT_REJECTED` when the result would exceed
  *   {@link FOUR_BINARY_MAXIMUM_BYTES} or {@link FOUR_BINARY_MAXIMUM_CHUNKS}
  * @throws FourError `SERIALIZATION_VERSION_MISMATCH` when the document declares
