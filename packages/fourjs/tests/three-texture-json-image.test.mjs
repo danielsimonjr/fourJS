@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
 import * as T from "three";
 import { Texture } from "@fourjs/render";
 import { packThreeCubeFaces } from "../src/three-cube-faces.js";
@@ -486,6 +487,7 @@ it("reloads one written document through r187 ObjectLoader and the fourJS reader
     expect([...fB.source.data]).toEqual(Array.from(bytes));
     expect(fCube.dimension).toBe("cube");
     expect([...fCube.source.data]).toEqual(Array.from(packed));
+
     // The decoded pixels match across engines: r187's reloaded face texels
     // are the three-oriented form of fourJS's reloaded native texels, and the
     // conversion between the two is the writer's own face swap and reflection.
@@ -502,4 +504,385 @@ it("reloads one written document through r187 ObjectLoader and the fourJS reader
   } finally {
     resources.dispose();
   }
+});
+
+/**
+ * Challenger rows (#1402b review). Each one attacks a claim the PR makes — in
+ * its description, in `docs/R187-TEXTURES.md`, or in the writer's own
+ * comments — rather than re-testing a row the packet already covers. A row
+ * that fails names a defect; a row that passes is the evidence that the claim
+ * holds under a state the packet's own fixture does not author.
+ */
+
+it("holds the shared-source contract when a second texture is built from the first's source object", () => {
+  // The packet's shared-source row builds both textures from one source
+  // literal. `new Texture(other.source)` is the engine's own way to share a
+  // source by reference, so the same promise has to hold when the pairing
+  // comes from the API rather than from the test's literal.
+  const bytes = texelBytes();
+  const original = new Texture({ width: 2, height: 2, data: bytes });
+  const cloned = new Texture(original.source);
+  expect(cloned.source).toBe(original.source);
+  const meta = { textures: {}, images: {} };
+  const first = writeThreeTexture(original, meta);
+  const second = writeThreeTexture(cloned, meta);
+  expect(second.image).toBe(first.image);
+  expect(Object.keys(meta.images)).toEqual([first.image]);
+
+  // r187's reference: `clone()` keeps `this.source`, so one image entry.
+  const reference = linearR187DataTexture(bytes, 2, 2);
+  const refMeta = { textures: {}, images: {} };
+  const refFirst = reference.toJSON(refMeta);
+  const refSecond = reference.clone().toJSON(refMeta);
+  expect(refSecond.image).toBe(refFirst.image);
+  expect(Object.keys(refMeta.images)).toEqual([refFirst.image]);
+  expectSameImage(meta.images[first.image], refMeta.images[refFirst.image]);
+});
+
+it("keeps a shared source's cached image entry when the texels change between textures", () => {
+  // r187's `TextureSource.toJSON` early-returns on `meta.images[uuid]`, so the
+  // document's first image record wins even though the second texture now
+  // holds different bytes. The writer has to do the same: a re-serialise that
+  // overwrote the entry would make the first texture reload as the second's
+  // pixels, which no pixel comparison of the packet's own rows would catch
+  // because both sides author identical sources.
+  const bytes = texelBytes();
+  const source = { width: 2, height: 2, data: bytes };
+  const first = new Texture(source);
+  const second = new Texture(source);
+  const meta = { textures: {}, images: {} };
+  const firstRecord = writeThreeTexture(first, meta);
+  const image = meta.images[firstRecord.image];
+  const written = [...image.url.data];
+  bytes[0] = 200;
+  writeThreeTexture(second, meta);
+  expect(meta.images[firstRecord.image]).toBe(image);
+  expect(meta.images[firstRecord.image].url.data).toEqual(written);
+  // r187 does the same with a mutated shared image.
+  const reference = linearR187DataTexture(bytes, 2, 2);
+  const refMeta = { textures: {}, images: {} };
+  const refRecord = reference.toJSON(refMeta);
+  const refImage = refMeta.images[refRecord.image];
+  const refWritten = [...refImage.url.data];
+  reference.source.data.data[0] = 7;
+  reference.clone().toJSON(refMeta);
+  expect(refMeta.images[refRecord.image]).toBe(refImage);
+  expect(refMeta.images[refRecord.image].url.data).toEqual(refWritten);
+});
+
+it("leaves an already-populated document untouched when a later source is refused", () => {
+  // The packet's refusal row only inspects an empty document. r187 evaluates
+  // `this.source.toJSON(meta)` before caching, so a refusal cannot disturb
+  // records an earlier texture already wrote either — that is the failure mode
+  // a partial write would create and an empty-document assertion cannot see.
+  const meta = { textures: {}, images: {} };
+  const good = writeThreeTexture(nativeTexture({ data: texelBytes() }), meta);
+  const before = JSON.stringify(meta);
+  const refused = [
+    new Texture({ width: 2, height: 2, format: "rgba8uint" }),
+    new Texture({ width: 2, height: 2, format: "rgba32float" }),
+    new Texture({ width: 2, height: 2 }),
+  ];
+  for (const texture of refused)
+    expect(() => writeThreeTexture(texture, meta)).toThrow();
+  expect(JSON.stringify(meta)).toBe(before);
+  expect(Object.keys(meta.textures)).toEqual([good.uuid]);
+  expect(Object.keys(meta.images)).toEqual([good.image]);
+});
+
+it("round-trips userData as a deep copy that a nested mutation cannot reach", () => {
+  // The packet mutates only a top-level key, which a shallow `{ ...userData }`
+  // would also survive. r187 assigns `this.userData` by reference, so its
+  // record shares structure with the texture; fourJS has to copy instead, and
+  // only a nested edit proves the copy is deep.
+  const userData = { nested: { a: [1, { b: 2 }] }, list: [3] };
+  const texture = nativeTexture({ data: texelBytes() });
+  const actual = writeThreeTexture(texture, undefined, { userData });
+  userData.nested.a[1].b = 99;
+  userData.list.push(4);
+  expect(actual.userData).toEqual({ nested: { a: [1, { b: 2 }] }, list: [3] });
+  // `JSON.stringify` cannot distinguish a reference from a copy, so assert
+  // identity separately.
+  expect(actual.userData).not.toBe(userData);
+  expect(actual.userData.nested).not.toBe(userData.nested);
+});
+
+it("embeds a 3x3 cube's six faces in face order, not only a square one", () => {
+  // Both packet cube rows are 2x2, where a face is 16 bytes and a stride bug
+  // that happened to be a power of two would still land on a boundary. A 3x3
+  // face is 36 bytes and a marker texel at a distinct offset per face pins
+  // which face went where and which orientation survived the swap.
+  const stride = 3 * 3 * 4;
+  const faces = Array.from({ length: 6 }, (_, face) => {
+    const data = new Uint8Array(stride);
+    data[face * 4] = 200 + face;
+    data[stride - 1] = 255;
+    return data;
+  });
+  const packed = packThreeCubeFaces(
+    faces.map((data) => ({ width: 3, height: 3, data })),
+  );
+  const cube = nativeTexture({
+    width: 3,
+    height: 3,
+    dimension: "cube",
+    data: packed,
+  });
+  const meta = { textures: {}, images: {} };
+  const actual = writeThreeTexture(cube, meta);
+  const url = meta.images[actual.image].url;
+  expect(Array.isArray(url)).toBe(true);
+  expect(url).toHaveLength(6);
+  url.forEach((face, i) => {
+    expect(face.width).toBe(3);
+    expect(face.height).toBe(3);
+    expect(Object.keys(face)).toEqual(["data", "width", "height", "type"]);
+    expect(face.data).toEqual(Array.from(faces[i]));
+  });
+  // And the fourJS reader restores the native texels, so the face order is not
+  // only self-consistent.
+  const resources = parseThreeTextureResources({
+    textures: [actual],
+    images: [meta.images[actual.image]],
+  });
+  try {
+    expect([...resources.resolveTexture(actual.uuid).source.data]).toEqual(
+      Array.from(packed),
+    );
+  } finally {
+    resources.dispose();
+  }
+});
+
+it("refuses every format outside the embedded image table, not only the three named", () => {
+  // `docs/R187-TEXTURES.md` names rgba8uint, rgba8sint and rgba32float as the
+  // formats the writer will not embed, and says the rest are matched. A format
+  // that slipped into neither list would write a record that reloads as
+  // different pixels, so enumerate the native formats rather than trusting the
+  // prose: each is either embedded with matching texels or refused.
+  const embedded = new Set([
+    "r8unorm",
+    "rg8unorm",
+    "rgba8unorm",
+    "rgba16float",
+  ]);
+  const texelBytesFor = {
+    r8unorm: (n) => new Uint8Array(n),
+    rg8unorm: (n) => new Uint8Array(n * 2),
+    rgba8unorm: (n) => new Uint8Array(n * 4),
+    rgba8uint: (n) => new Uint8Array(n * 4),
+    rgba8sint: (n) => new Uint8Array(n * 4),
+    rgba16float: (n) => new Uint8Array(n * 8),
+    rgba32float: (n) => new Uint8Array(n * 16),
+  };
+  for (const [format, bytes] of Object.entries(texelBytesFor)) {
+    const texture = new Texture({
+      width: 2,
+      height: 2,
+      format,
+      ...(format === "rgba16float" || format === "rgba32float"
+        ? { colorSpace: "linear" }
+        : {}),
+      filter: "nearest",
+      minFilter: "nearest",
+      data: bytes(4),
+    });
+    const meta = { textures: {}, images: {} };
+    if (embedded.has(format)) {
+      const record = writeThreeTexture(texture, meta);
+      expect(meta.images[record.image]).toBeDefined();
+    } else {
+      expect(() => writeThreeTexture(texture, meta)).toThrow(
+        /external Three texture/,
+      );
+      expect(Object.keys(meta.images)).toEqual([]);
+    }
+  }
+});
+
+it("names a radiance cube's authored mip chain as a refusal instead of dropping it", () => {
+  // `threeImageURL` refuses `source.cubeMips` because the base-face record
+  // would silently drop the chain. A GGX-prefiltered environment keeps its
+  // chain in `radianceMips` instead, and `Texture.cubeMips` reports it — the
+  // refusal has to see it too, or a prefiltered environment writes six base
+  // faces and reloads with no roughness levels at all.
+  const texture = new Texture({
+    width: 2,
+    height: 2,
+    dimension: "cube",
+    format: "rgba16float",
+    colorSpace: "linear",
+    data: new Uint8Array(192).fill(1),
+    radianceMips: [new Uint8Array(48).fill(2)],
+    filter: "linear",
+    minFilter: "linear-mipmap-linear",
+    mipmaps: true,
+  });
+  expect(texture.cubeMips).toHaveLength(1);
+  expect(texture.source.cubeMips).toBeUndefined();
+  const meta = { textures: {}, images: {} };
+  expect(() => writeThreeTexture(texture, meta)).toThrow(
+    /external Three texture/,
+  );
+  expect(Object.keys(meta.images)).toEqual([]);
+});
+
+it("round-trips a narrow-channel cube through both readers at the alignment it writes", () => {
+  // `unpackAlignment: 4` is justified in the source by "a fourJS cube is
+  // always RGBA8 or RGBA16F". Narrow channels are native cube formats too, so
+  // pin what a 2x2 R8 cube actually produces: six faces in three's order,
+  // r187 decoding them to the written bytes, and the fourJS reader restoring
+  // the native texels. A row-alignment regression would move one of those.
+  const nativeBytes = Uint8Array.from({ length: 24 }, (_, i) => i + 1);
+  const narrow = new Texture({
+    width: 2,
+    height: 2,
+    dimension: "cube",
+    format: "r8unorm",
+    colorSpace: "linear",
+    data: nativeBytes,
+    filter: "nearest",
+    minFilter: "nearest",
+  });
+  const meta = { textures: {}, images: {} };
+  const actual = writeThreeTexture(narrow, meta);
+  const url = meta.images[actual.image].url;
+  expect(url).toHaveLength(6);
+  const nativeFaces = Array.from({ length: 6 }, (_, face) => ({
+    width: 2,
+    height: 2,
+    data: nativeBytes.subarray(face * 4, (face + 1) * 4),
+  }));
+  const threeOrdered = packThreeCubeFaces(nativeFaces);
+  url.forEach((face, i) =>
+    expect(face.data).toEqual([...threeOrdered.subarray(i * 4, (i + 1) * 4)]),
+  );
+
+  vi.stubGlobal("HTMLImageElement", class {});
+  const doc = {
+    metadata: { version: 4.7, type: "Object", generator: "fourJS" },
+    object: {
+      uuid: "root",
+      type: "Scene",
+      children: [
+        { uuid: "mesh", type: "Mesh", geometry: "geo", material: "mat" },
+      ],
+    },
+    geometries: [
+      {
+        uuid: "geo",
+        type: "BufferGeometry",
+        data: {
+          attributes: {
+            position: {
+              itemSize: 3,
+              type: "Float32Array",
+              array: [0, 0, 0, 1, 0, 0, 0, 1, 0],
+              normalized: false,
+            },
+          },
+        },
+      },
+    ],
+    materials: [
+      { uuid: "mat", type: "MeshBasicMaterial", envMap: actual.uuid },
+    ],
+    textures: [actual],
+    images: [meta.images[actual.image]],
+  };
+  const loaded = new T.ObjectLoader().parse(doc);
+  const cube = loaded.children[0].material.envMap;
+  expect(cube.isCubeTexture).toBe(true);
+  cube.image.forEach((face, i) =>
+    expect([...face.image.data]).toEqual([
+      ...threeOrdered.subarray(i * 4, (i + 1) * 4),
+    ]),
+  );
+
+  const resources = parseThreeTextureResources({
+    textures: [actual],
+    images: [meta.images[actual.image]],
+  });
+  try {
+    const back = resources.resolveTexture(actual.uuid);
+    expect(back.format).toBe("r8unorm");
+    expect([...back.source.data]).toEqual([...nativeBytes]);
+  } finally {
+    resources.dispose();
+  }
+});
+
+it("reloads its own array and 3D image records instead of rejecting them", () => {
+  // `threeImageURL` accepts every format in `jsonImageFormats` on any
+  // dimension, so an array or 3D source is embedded. r187's `serializeImage`
+  // drops `depth` and writes width/height only, which is fine for r187 because
+  // its reader does not validate the length. fourJS's `readImage` does:
+  // it rejects `values.length > width * height * 4`. So a written array/3D
+  // record has to reload through the fourJS reader the writer's own
+  // doc-comment points at ("the same records `parseThreeTextureResources`
+  // and r187's `ObjectLoader` read back"), or the writer has to refuse the
+  // dimension the way it refuses a cube mip chain.
+  for (const [dimension, depth] of [
+    ["array", 2],
+    ["3d", 2],
+  ]) {
+    const texture = new Texture({
+      width: 2,
+      height: 2,
+      dimension,
+      depth,
+      data: new Uint8Array(2 * 2 * depth * 4).fill(4),
+      filter: "nearest",
+      minFilter: "nearest",
+    });
+    const meta = { textures: {}, images: {} };
+    const record = writeThreeTexture(texture, meta);
+    expect(() => {
+      const resources = parseThreeTextureResources({
+        textures: [record],
+        images: [meta.images[record.image]],
+      });
+      resources.dispose();
+    }).not.toThrow();
+  }
+});
+
+it("matches r187's texture `name`, or names the omission in R187-TEXTURES.md", () => {
+  // The PR's close condition, in its own words: "every key r187 `Texture.toJSON`
+  // writes is either matched or named in docs/R187-TEXTURES.md". `name` is one
+  // of those keys. The default case holds — r187's own default is `""` and the
+  // writer emits `""` — but a texture that carries an authored name serialises
+  // as unnamed, and the docs' Divergences section lists `flipY`,
+  // `unpackAlignment`, the min filter and the refused storages without ever
+  // mentioning `name`. So an importer loses an authored name and nothing warns
+  // them, which is the one thing the close condition rules out.
+  const reference = linearR187DataTexture(texelBytes(), 2, 2);
+  const refDefault = reference.toJSON();
+  const native = nativeTexture({
+    data: texelBytes(),
+    filter: "nearest",
+    minFilter: "nearest",
+  });
+  const actual = writeThreeTexture(native);
+  // Field-complete: the record has every key r187 writes.
+  expect(Object.keys(actual)).toEqual(Object.keys(refDefault));
+  // Unnamed textures agree with r187.
+  expect(actual.name).toBe(refDefault.name);
+
+  // A named one must either survive or be documented as lost. The docs already
+  // use the word "name" once, in "written after `name` in r187's key order", so
+  // the check is scoped to the section that documents lost fields — a passing
+  // mention elsewhere is not documentation of the omission.
+  reference.name = "albedo-map";
+  const namedRef = reference.toJSON();
+  const docs = readFileSync(
+    new URL("../../../docs/R187-TEXTURES.md", import.meta.url),
+    "utf8",
+  );
+  const divergences = docs.slice(docs.indexOf("### Divergences"));
+  expect(divergences).not.toBe("");
+  // Field names in this doc are quoted in backticks (`flipY`, `userData`); the
+  // bare word "name" also appears as a verb, so match the quoted form only.
+  const documented = /`name`/.test(divergences);
+  expect(actual.name === namedRef.name || documented).toBe(true);
 });
