@@ -29,6 +29,12 @@ export interface ScalableObscuranceOptions {
   readonly blurRadius?: number;
   readonly blurStdDev?: number;
   readonly blurDepthCutoff?: number;
+  /**
+   * Optional red-channel window-depth texture sampled in place of the
+   * source's own depth attachment. r187 `SAOShader.getDepth` reads
+   * `texture2D(tDepth, screenPosition).x` from the harness half-float copy.
+   */
+  readonly depthTexture?: Texture | RenderTargetTexture;
 }
 function output(
   b: ShaderGraphBuilder,
@@ -156,9 +162,10 @@ export function createScalableObscurancePasses(
     blurRadius = 8,
     blurStdDev = 4,
     blurDepthCutoff = 0.01,
+    depthTexture,
   } = options;
   if (
-    !source.depthTexture ||
+    !(source.depthTexture || depthTexture) ||
     source === target ||
     !Number.isFinite(camera.far) ||
     ![
@@ -230,7 +237,19 @@ export function createScalableObscurancePasses(
     kind: "effect",
     source: source.colorTexture,
     target: destination,
-    effect: { kind: "graph", graph, sourceDepth: true, textures, uniforms },
+    effect: {
+      kind: "graph",
+      graph,
+      ...(depthTexture
+        ? {
+            textures: {
+              sourceDepth: depthTexture,
+              ...textures,
+            },
+          }
+        : { sourceDepth: true as const, textures }),
+      uniforms,
+    },
   });
   const mix = !blurRadius && composite;
   const passes = [
