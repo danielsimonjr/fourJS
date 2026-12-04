@@ -5,6 +5,7 @@ import { Texture, float16Words } from "@fourjs/render";
 import {
   createThreeTextureLoader,
   parseThreeTextureResources,
+  writeThreeTexture,
 } from "../src/three-texture.js";
 
 function tables(texture: T.Texture) {
@@ -208,6 +209,8 @@ it("uses r187 DataTexture and image Texture defaults when optional fields are om
     expect(tex.minFilter).toBe(host ? "linear-mipmap-linear" : "nearest");
     expect(tex.mipmaps).toBe(host);
     expect(tex.colorSpace).toBe("linear");
+    expect(tex.source.colorSpaceJson).toBeUndefined();
+    expect(writeThreeTexture(tex).colorSpace).toBe("srgb-linear");
     expect(tex.wrapS).toBe("clamp-to-edge");
     expect(tex.data![0]).toBe(host ? 9 : 7);
     expect(asset.bindings.get("t")?.matrix.toArray()).toEqual([
@@ -216,6 +219,27 @@ it("uses r187 DataTexture and image Texture defaults when optional fields are om
     asset.dispose();
   }
 });
+it("round-trips explicit NoColorSpace and sampler flags through parse and write", () => {
+  const t = new T.DataTexture(Uint8Array.of(1, 2, 3, 255), 1, 1);
+  t.colorSpace = T.NoColorSpace;
+  t.premultiplyAlpha = true;
+  t.mipmapsAutoUpdate = false;
+  t.normalized = true;
+  const r = parseThreeTextureResources(tables(t));
+  const map = r.resolveTexture(t.uuid) as Texture;
+  expect(map.premultiplyAlpha).toBe(true);
+  expect(map.mipmapsAutoUpdate).toBe(false);
+  expect(map.normalized).toBe(true);
+  expect(map.source.colorSpaceJson).toBe("");
+  expect(map.colorSpace).toBe("linear");
+  const written = writeThreeTexture(map);
+  expect(written.colorSpace).toBe("");
+  expect(written.premultiplyAlpha).toBe(true);
+  expect(written.mipmapsAutoUpdate).toBe(false);
+  expect(written.normalized).toBe(true);
+  r.dispose();
+});
+
 it("accepts externally stored texture definitions without an embedded image", () => {
   const map = new Texture({ width: 1, height: 1 });
   const resources = parseThreeTextureResources(
