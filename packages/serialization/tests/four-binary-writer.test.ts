@@ -812,7 +812,7 @@ describe("the bytes type is exactly what the guide says", () => {
           encodeFourBinaryPackage({
             document,
             manifest: { b: { url: "/b" } },
-            blobs: [{ key: "b", bytes: bad as unknown as Uint8Array }],
+            blobs: [{ key: "b", bytes: bad as Uint8Array }],
           }),
         "INVALID_SCENE_GRAPH",
       );
