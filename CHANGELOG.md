@@ -8,6 +8,36 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-04 — `.four` binary package reader (#1407c, closes #1407)
+
+- `packages/serialization/src/four-binary-reader.ts` adds
+  `decodeFourBinaryPackage(bytes)`: it walks the §79 container's 16-byte
+  header and 8-byte chunk records under §96's bounded-decoding rules — the
+  input length is compared before the header is read, the declared
+  `byteLength` must agree with the bytes handed in, every record header and
+  payload must fit the bytes that remain, the walk must end exactly at the
+  last byte, and section text is decoded as strict UTF-8 — and never returns
+  a partial scene.
+- Truncation, hostile length fields, a bad magic and non-zero `flags` throw
+  `FourError` `UNTRUSTED_INPUT_REJECTED` (the same code `decodeSceneDocument`
+  uses for its §96 refusals, with `limitName`/`limit`/`observed` context); an
+  unsupported container version throws `SERIALIZATION_VERSION_MISMATCH` with
+  `context: { expected, found }`. Structural mistakes — no `SCEN`, a second
+  `SCEN`/`MANI`, written sections out of canonical order, a zero-length
+  `SCEN`/`MANI`/`BLOB` payload, a `BLOB` key the manifest does not declare, a
+  duplicate or out-of-order key — throw `INVALID_SCENE_GRAPH`. The `SCEN`
+  payload is handed to `decodeSceneDocument` untouched, so the binary and
+  JSON spellings of a scene cannot validate differently.
+- Reserved (`PHYS`, `ANIM`, `REPL`) and unknown chunks are preserved, never
+  interpreted (§96): they come back as opaque `{ id, bytes, position }`
+  entries, and the writer's new optional `preserved` input re-emits them at
+  their original positions, so write → read → write is byte-identical twice
+  over and a load/save cycle keeps extension data (§80).
+- `FOUR_BINARY_STATUS.reads` becomes `1`, so the generated §90 row in
+  `docs/COMPATIBILITY.md` reads Writes `1`, Reads `1`
+  (`node tools/generate-compatibility.mjs`). Ledger delta 0: no `three/tsl`
+  name is credited and the documented lower bound stays 815 of 819.
+
 ### 2026-12-04 — TGA decoder compared with r187 TGALoader (#1408c)
 
 - `packages/assets/tests/tga-r187.test.mjs` decodes the same bytes with the

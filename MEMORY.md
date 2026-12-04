@@ -10,6 +10,31 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-04 — **#1407c `.four` binary reader (closes #1407, ledger delta 0).**
+  `decodeFourBinaryPackage` in `packages/serialization/src/four-binary-reader.ts`
+  parses the guide's layout with these facts worth keeping: (1) the §96 checks
+  run in the guide's own order — input length, then `headerBytes` (< 16,
+  short input, past the package's own `byteLength`), then `byteLength` == the
+  bytes handed in, then the chunk walk (record header and payload bounded, walk
+  ending exactly at the last byte) — all `UNTRUSTED_INPUT_REJECTED` with
+  `limitName`/`limit`/`observed` context, the same code `decodeSceneDocument`
+  uses, never a container-specific second code; (2) bad magic is
+  `UNTRUSTED_INPUT_REJECTED` too, version mismatch keeps
+  `SERIALIZATION_VERSION_MISMATCH` with `{ expected, found }`; (3) written-
+  section structure — no `SCEN`, second `SCEN`/`MANI`, out-of-canonical-order,
+  zero-length `SCEN`/`MANI`/`BLOB`, `BLOB` key not declared, duplicate or
+  out-of-order keys, an empty `{}` `MANI` object — is `INVALID_SCENE_GRAPH`;
+  the empty-`MANI` refusal is a reader-side rule the guide now states, because
+  the writer canonical form writes no `MANI` chunk for an empty manifest and
+  the load/save cycle must stay byte-identical; (4) preserved chunks come back
+  as `{ id, bytes, position }` where `position` counts the written sections
+  that preceded them — the writer's new optional `preserved` input re-emits
+  them at that position, which is what makes write → read → write byte-
+  identical and satisfies §80 preservation without interpreting a byte;
+  (5) `FOUR_BINARY_STATUS.reads` is now `[1]`, so the generated §90 row shows
+  Writes `1`, Reads `1` — `binary-format.test.ts` and
+  `tools/generate-compatibility.test.mjs` pin the two-`1` shape. Bound stays
+  **815 of 819** (526 + 289).
 - 2026-12-04 — **#1408c TGA comparison (Part of #1408, ledger delta 0).** r187
   `TGALoader.parse` returns RGBA8 `data` indexed `(y * width + x) * 4` with
   `y = 0` the **top** image row, plus `flipY: true`, `generateMipmaps: true`

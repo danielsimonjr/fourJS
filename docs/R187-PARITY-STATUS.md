@@ -142,13 +142,30 @@ and the `renderOutput` factory of #1428 raises it to **815 of 819**
   §79's binary container — a 16-byte little-endian header, 8-byte chunk
   records with no padding, `SCEN` as exactly `encodeSceneDocument`'s bytes,
   canonical `MANI` and key-ordered `BLOB` chunks — and refuses a package its
-  reader must reject, so the generated §90 row reads Writes `1`, Reads `—`.
-  r187 has no equivalent binary scene container (its `Object3D.toJSON` is the
+  reader must reject. r187 has no equivalent binary scene container (its
+  `Object3D.toJSON` is the
   text form, which the existing Object JSON comparisons already cover), so
   this credits no `three/tsl` name and the documented lower bound stays at
-  **815 of 819**. The bounded reader is #1407c.
+  **815 of 819**.
   [Writer](../packages/serialization/src/four-binary-writer.ts) ·
   [Writer checks](../packages/serialization/tests/four-binary-writer.test.ts) ·
+  [Layout guide](guides/four-binary.md)
+- **`.four` binary package reader.** `decodeFourBinaryPackage` now reads the
+  same container back under §96's bounded-decoding rules: the header and every
+  chunk record are checked against the bytes that actually exist before
+  anything is allocated from them, truncation at any boundary, a hostile
+  length field, a bad magic, a non-zero `flags` word and an unsupported
+  version are refused with the JSON reader's own `UNTRUSTED_INPUT_REJECTED`
+  and `SERIALIZATION_VERSION_MISMATCH` codes, and no partial scene is ever
+  returned. The `SCEN` payload decodes through `decodeSceneDocument` untouched;
+  reserved (`PHYS`, `ANIM`, `REPL`) and unknown chunks come back as opaque
+  bytes at their original positions, and re-encoding the decoded package is
+  byte-identical, so a load/save cycle preserves extension data (§80) without
+  executing a byte of it (§96). r187 has no equivalent binary scene container,
+  so this credits no `three/tsl` name and the documented lower bound stays at
+  **815 of 819**. The generated §90 row now reads Writes `1`, Reads `1`.
+  [Reader](../packages/serialization/src/four-binary-reader.ts) ·
+  [Reader checks](../packages/serialization/tests/four-binary-reader.test.ts) ·
   [Layout guide](guides/four-binary.md)
 
 ### Largest remaining gaps
