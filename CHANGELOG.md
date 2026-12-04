@@ -28,11 +28,42 @@ specification; until then, entries are grouped by date under **Unreleased**.
   reference row. Package text pins live in
   `packages/render-webgl/tests/gl-shadow-bias.test.ts` and
   `packages/render-webgpu/tests/wgpu-shadow.test.ts`.
+- The `ies-light` gpu-readback fixture's receiver now opts out of casting
+  (`castShadow = false`): fourJS meshes cast by default, and r187's addend rule
+  no longer cushions a receiver that fills its own "empty" shadow map.
 - `docs/guides/three-light-functions.md` gains a migration note for scenes
   tuned under the old scaled reading (negate previously positive biases;
   divide old view-space offsets by `far − near`). The built-in default biases
   are unchanged and are called out in the note. Ledger delta 0: the parity
   score stays **814 of 819**.
+
+### 2026-12-03 — Screen-space shader add-on per-uniform comparisons (#1409d-a)
+
+- `tests/browser/fixtures/addon-rest-a-page.mjs` and its renderer-free CPU
+  oracle `addon-rest-a-expected.mjs` compare ten more r187 shader add-on
+  modules per uniform on WebGL2 and WebGPU: `BleachBypassShader` (`opacity`),
+  `BlendShader` (`mixRatio`, `opacity`), `CopyShader` (`opacity`),
+  `KaleidoShader` (`sides`, `angle`), `LuminosityHighPassShader`
+  (`luminosityThreshold`, `smoothWidth`, `defaultColor`, `defaultOpacity`),
+  `MirrorShader` (`side`), `RGBShiftShader` (`amount`, `angle`),
+  `SepiaShader` (`amount`), `UnpackDepthRGBAShader` (`opacity`) and
+  `VignetteShader` (`offset`, `darkness`) — seventeen non-texture uniforms,
+  each at two values over the film family's palette image. The
+  `BleachBypassShader` rows draw a brighter flat source whose luminance
+  crosses the shader's `0.45` pivot so the overlay mix leaves its shadow
+  branch, and the `BlendShader` rows add the palette's channel-rotated twin as
+  the shader's second input. Every sampled channel of every row compares
+  bit-for-bit between fourJS and r187 on both projects; against the oracle the
+  mirror, copy, blend, depth-display and shift rows are exact too, and the
+  kaleidoscope fold carries the measured GPU angular deviation
+  (`KALEIDO_DEVIATION`, 2^-10) as an explicit structural term.
+- `BasicShader`, `GammaCorrectionShader`, `LuminosityShader` and
+  `TechnicolorShader` declare no uniforms and now say so explicitly in the
+  add-on table. Twenty-four of the 52 modules now have per-uniform
+  comparisons; the remaining 24 wait for #1409d-b, which closes #1409.
+- Also removes one unused import (`spatialWritesShadow`) left in
+  `tests/browser/fixtures/shadow-cutout-page.mjs` by the #1479 review.
+>>>>>>> origin/main
 
 ### 2026-12-03 — Draw and container Object JSON round trips (#1383d)
 
@@ -217,6 +248,42 @@ node`. `rememberThreeBatch` keeps an imported record's capacity and texture
   at **814 of 819** (ledger delta 0).
 - `packages/core/package.json` gains the test-only `@fourjs/math`,
   `three` and `@types/three` dev dependencies the audit imports.
+
+### 2026-12-03 — r187 colour-family shader add-ons, per uniform (#1409c)
+
+- `tests/browser/fixtures/addon-color-page.mjs` draws `BrightnessContrastShader`,
+  `HueSaturationShader`, `ColorCorrectionShader`, `ColorifyShader` and
+  `ExposureShader` through fourJS and through r187 on both WebGL2 and WebGPU, at
+  **two or three values of every non-texture uniform**, over one known 8x4
+  `rgba16float` input. The row schedule itself lives in the oracle file, so the
+  uniforms the page draws and the uniforms the CPU predicts cannot drift apart.
+- `tests/browser/fixtures/addon-color-expected.mjs` is the independent CPU
+  oracle; it imports no renderer. Four of the five modules are closed forms it
+  computes exactly from uv — the two signed contrast branches about the 0.5
+  pivot, per-channel `mul * (rgb + add) ** pow`, Rec. 709 luminance times a tint,
+  and the exposure scale — and every channel of those four compares bit-for-bit
+  between the two engines.
+- `HueSaturationShader` is the one module the two engines compute differently:
+  fourJS bakes the rotation weights on the CPU in double precision while r187's
+  fragment source calls `sin`/`cos` on the GPU and bakes the literal
+  `3.14159265` for pi. The oracle predicts each engine with its own arithmetic,
+  and the hue row tolerance carries the measured GPU trig error
+  (`TRIG_DEVIATION`, 2^-13, above the 1.16e-4 worst case over u in `(0, pi)` on Chromium)
+  amplified exactly as the shader amplifies it — the only tolerance above the
+  half-float write unit anywhere in the packet.
+- No package behaviour changed: all **22** rows and **352** sampled channel
+  values agree (bit-exactly on four modules, within that one measured term on the
+  hue rows) between fourJS and r187 on both backends, so the work here is the
+  comparison that proves the five modules were already right. Each of the five
+  modules was also proven to catch a deliberate defect: reverting the contrast
+  branch, the hue channel order, the `1.001` saturation constant, the negative
+  saturation sign, the luminance weights, the correction multiply or the exposure
+  scale each failed the named row.
+- `docs/R187-SHADER-ADDONS.md` now points those five modules at the new
+  comparison. With the film and blur families already on `main`, fourteen
+  add-ons compare per uniform and **38** modules remain for #1409d. No
+  `three/tsl` name is credited; the documented lower bound stays at
+  **814 of 819** (526 + 288, delta 0).
 
 ### 2026-12-03 — r187 film-family shader add-ons, per uniform (#1409a)
 
