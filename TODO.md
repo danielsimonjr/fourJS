@@ -17,10 +17,11 @@ remainder `three/tsl` names are tracked in
 [#1464](https://github.com/danielsimonjr/fourJS/issues/1464) (do not `Closes #1373`).
 TSL parity packets should keep `docs/parity-score.json` in sync via
 `node tools/check-parity-score.mjs --write` after crediting new bindings (ledger
-at **814 of 819** after #1380a, #1380b lighting contexts, #1380b shadow nodes,
+at **815 of 819** after #1380a, #1380b lighting contexts, #1380b shadow nodes,
 #1380c, #1382a, #1382b, #1394a, #1394b, #1395a, #1395b, #1397a, #1397b, #1398a,
 #1398c, #1398d, both halves of #1399, #1398b, the #1464 remainder-a screen
-factories, and the `Fn` / `time` pair of #1464 remainder-b; CI guard #1401).
+factories, the `Fn` / `time` pair of #1464 remainder-b, and `renderOutput` of
+#1428; CI guard #1401).
 `glsl`, `glslFn`, `wgsl` and `wgslFn` are documented-unverifiable under §96 and
 RFC 0001 (#1405) and stay out of the score. [#1414](https://github.com/danielsimonjr/fourJS/issues/1414)
 and [#1415](https://github.com/danielsimonjr/fourJS/issues/1415) stay out of the sprint.
@@ -81,6 +82,7 @@ The six public NodeUtils helpers have direct comparisons for input types, hashin
 - [x] Compare all seven r187 light Object JSON types with r187 (`AmbientLight`, `DirectionalLight`, `PointLight`, `SpotLight`, `HemisphereLight`, `RectAreaLight`, `LightProbe`): colour, intensity, decay and distance, spot angle and penumbra, rect width and height, the hemisphere ground colour, directional/spot target handling, all 27 probe coefficients, the 16 local matrix elements and r187's constructor defaults, in both directions (#1383b). [Light JSON tests](packages/fourjs/tests/three-object-light-json.test.mjs)
 - [x] Compare the `BatchedMesh`, `InstancedMesh`, `LOD` and `Bone` Object JSON round trips with r187 in both directions: instance count, every `instanceMatrix` element, `instanceColor` presence and values, one shared geometry object after reload, morph weights, LOD level objects/distance/hysteresis/autoUpdate, and the bone transform and parent/child chain; batch capacity, per-geometry reserved spans, per-instance geometry ids, transforms, visibility and colours, plus `perObjectFrustumCulled`/`sortObjects` (#1383c). Documented gaps with asserting tests: r187 never serializes `InstancedMesh.morphTexture` (per-instance morph weights) or `BufferGeometry.drawRange`, and the writer mints its own geometry UUIDs while keeping one shared object per document. [Batch JSON tests](packages/fourjs/tests/three-object-batch-json.test.mjs)
 - [x] Compare the draw and container Object JSON types with r187 in both directions, closing the type matrix (#1383d): `Sprite` (centre, camera rotation, size attenuation, tint, opacity, 16 local matrix elements), `Line`/`LineLoop`/`LineSegments` (authored index stream, one shared geometry object after reload, per-draw transforms, a multi-group section emitted as `LineSegments` so it is not expanded twice), `Points` and the legacy `PointCloud` record (size, attenuation, colour), `Group` versus the `Object3D` scope reset, `Scene` (background colour, named linear/exponential fog, background and environment strengths), `Mesh` (shared geometry, per-draw morph weights and dictionary, fixed matrix and pivot) and `SkinnedMesh` (bind mode, bind matrix, one shared rig with the authored skeleton UUID, one shared geometry). [Draw JSON tests](packages/fourjs/tests/three-object-draw-json.test.mjs)
+- [x] Compare the sampler and format fields of the Three texture JSON writer with r187 (#1402a): `writeThreeTexture` writes `mapping`, `channel`, `repeat`/`offset`/`center`/`rotation` (radians), `wrap` as the two-element array, `format`, the explicit `internalFormat: null`, `type`, `normalized`, `colorSpace`, `minFilter`/`magFilter`, `anisotropy`, `flipY`, `generateMipmaps`, `mipmapsAutoUpdate`, `premultiplyAlpha` and `unpackAlignment`, caches a shared texture by UUID, and is compared field by field against r187 on every row. The image source UUID and `userData` are #1402b. [Sampler JSON comparison](packages/fourjs/tests/three-texture-json-sampler.test.mjs) · [Texture ledger](docs/R187-TEXTURES.md#three-texture-json-writer)
 
 The capability table below records the **2026-11-30** review through native guided denoising and VRML extrusion. [Reviewed revision](https://github.com/danielsimonjr/fourJS/tree/535f08e1fc7f2dc29692afc26a05df1daa173c14)
 

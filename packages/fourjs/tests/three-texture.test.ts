@@ -153,7 +153,6 @@ it("rejects malformed tables, unresolved references, unsupported layouts and inv
       { colorSpace: "p3" },
       { channel: -1 },
       { mapping: 306 },
-      { premultiplyAlpha: true },
       { flipY: 2 },
       { format: 1011 },
       { type: 1016 },
