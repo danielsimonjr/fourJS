@@ -18,13 +18,15 @@ readable; never delete the pointer itself.
   rounded constants differ from the exact IEC curve by a few parts in 10^11 —
   not by anything a half-float or a pixel could see, but enough that the test
   compares within `1e-10` instead of `toEqual`. `setMapForType` tags only `map`
-  and `emissiveMap` with `SRGBColorSpace`; every other slot keeps `""`. Two
+  and `emissiveMap` with `SRGBColorSpace`; every other slot keeps `""`. Four
   r187 defects are **not** copied: `getTextureParams` splices four tokens for
   `-s` and `-o` while Wavefront writes w only when non-zero, so a two-value
   `-o -0.5 1 red.png` leaves `texture.offset` at `(0, 0)` and loads
-  `-0.5 1 red.png`; and `-clamp` is not a recognised option, so it stays in the
-  filename and the sampler keeps `RepeatWrapping`. fourJS now records a
-  `colorSpace` on every `MtlTexture`.
+  `-0.5 1 red.png`; `-clamp` is not a recognised option, so it stays in the
+  filename and the sampler keeps `RepeatWrapping`; `createMaterial_` parses
+  `d -halo 0.5` as NaN and leaves opacity 1; and it has no `map_ka` case, so
+  ambient maps never load. fourJS now records a `colorSpace` on every
+  `MtlTexture`.
 
 - 2026-12-04 — #1403a point/sprite node-override comparison (Part of #1403,
   ledger delta 0). Facts worth keeping: (1) r187's `PointsNodeMaterial`

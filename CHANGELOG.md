@@ -24,13 +24,18 @@ specification; until then, entries are grouped by date under **Unreleased**.
   which tags `map` and `emissiveMap` with `SRGBColorSpace` and leaves the rest
   empty. A resolver uses it to decode the image; the material channels keep the
   authored 0–1 sRGB encoding.
-- Two r187 behaviours are recorded divergences rather than copied.
+- Four r187 behaviours are recorded divergences rather than copied.
   `getTextureParams` splices four tokens for `-s` and for `-o` although
   Wavefront writes the third value only when non-zero, so
   `map_Kd -s 2 3 -o -0.5 1 red.png` leaves r187's `texture.offset` at `(0, 0)`
   and asks the texture loader for `-0.5 1 red.png`; fourJS reads the two
-  written values and keeps the file. r187 also has no `-clamp` option. The
-  comparison asserts both, and neither is worked around.
+  written values and keeps the file. r187 has no `-clamp` option, so
+  `-clamp on` stays in the filename and the sampler keeps `RepeatWrapping`.
+  `createMaterial_` parses `d` with `parseFloat` on the whole remainder, so
+  `d -halo 0.5` yields NaN, opacity stays 1 and `transparent` stays false;
+  fourJS reads the value after `-halo`. And `createMaterial_` has no case for
+  `map_ka`, so ambient maps are never loaded; fourJS records them. All four
+  are asserted, not copied.
 - `mtl.test.ts` is untouched. Ledger delta **0** — the loader guide row now
   records the comparison in `docs/guides/three-loader-modules.md`, and the
   bound stays **815 of 819**.
