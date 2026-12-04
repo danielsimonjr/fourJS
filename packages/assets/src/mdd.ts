@@ -79,10 +79,13 @@ export function parseMdd(
         end === start
           ? 0
           : Math.max(0, Math.min(1, (time - start) / (end - start)));
+      // Match r187 morph-target blending: each influence contribution is
+      // accumulated in float32, the same as `AnimationMixer` + MDDLoader.
+      const lowerWeight = 1 - weight;
       for (let i = 0; i < stride; i++) {
-        const a = data[frames + lower * stride + i];
-        const b = data[frames + upper * stride + i];
-        positions[i] = (1 - weight) * a + weight * b;
+        positions[i] = 0;
+        positions[i] += lowerWeight * data[frames + lower * stride + i];
+        positions[i] += weight * data[frames + upper * stride + i];
       }
       return positions;
     },

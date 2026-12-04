@@ -14,16 +14,17 @@ function buildMdd(times, frames, points = 1) {
   const view = new DataView(
     new ArrayBuffer(8 + 4 * (times.length + times.length * stride)),
   );
-  view.setUint32(0, times.length);
-  view.setUint32(4, points);
+  // DataView uses big-endian byte order, matching r187 `MDDLoader.parse`.
+  view.setUint32(0, times.length, false);
+  view.setUint32(4, points, false);
   let offset = 8;
   for (const time of times) {
-    view.setFloat32(offset, time);
+    view.setFloat32(offset, time, false);
     offset += 4;
   }
   for (const frame of frames) {
     for (const value of frame) {
-      view.setFloat32(offset, value);
+      view.setFloat32(offset, value, false);
       offset += 4;
     }
   }
@@ -61,14 +62,24 @@ function sampleR187(bytes, time) {
   action.play();
   mixer.setTime(time);
   const influences = [...root.morphTargetInfluences];
-  const position = [0, 0, 0];
+  const stride = morphTargets[0].count * 3;
+  const position = new Float32Array(stride);
   for (let frame = 0; frame < morphTargets.length; frame++) {
-    for (let channel = 0; channel < 3; channel++) {
-      position[channel] +=
-        influences[frame] * morphTargets[frame].array[channel];
+    const array = morphTargets[frame].array;
+    const weight = influences[frame];
+    for (let channel = 0; channel < stride; channel++) {
+      position[channel] += weight * array[channel];
     }
   }
-  return { clip, morphTargets, influences, position };
+  return { clip, morphTargets, influences, position: [...position] };
+}
+
+/** Copies every point's XYZ at `time` from a fourJS `MddAsset`. */
+function sampleFour(cache, time, out) {
+  const stride = cache.pointCount * 3;
+  if (!out || out.length !== stride) out = new Float32Array(stride);
+  cache.sample(time, out);
+  return [...out];
 }
 
 // Two frames, one point: the point rests at the origin for t = 0 and slides
@@ -140,4 +151,55 @@ it("matches r187 when loaded through createMddLoader", async () => {
   expect([...cache.sample(0.5, out)]).toEqual(midway.position);
   expect([...cache.sample(0.5, out)]).toEqual([1, 0, 0]);
   expect([...cache.sample(1, out)]).toEqual([...morphTargets[1].array]);
+});
+
+// Three frames and two points with non-uniform timestamps: a sampler that
+// assumes uniform spacing or only the first point would pass the two-frame case
+// above but fails here.
+const nonUniformBytes = buildMdd(
+  [0, 0.25, 1],
+  [
+    [0, 0, 0, 10, 0, 0],
+    [1, 0, 0, 11, 0, 0],
+    [3, 0, 0, 13, 0, 0],
+  ],
+  2,
+);
+
+it("matches r187 on duration for non-uniform frame times (not frame count)", () => {
+  const cache = parseMdd(nonUniformBytes);
+  const { clip } = new MDDLoader().parse(nonUniformBytes);
+  expect(cache.times.length).toBe(3);
+  expect(clip.duration).toBe(1);
+  expect(cache.times[cache.times.length - 1]).toBe(clip.duration);
+  expect(clip.duration).not.toBe(cache.times.length);
+});
+
+it("samples between non-uniform frames on both points against r187", () => {
+  const cache = parseMdd(nonUniformBytes);
+  const out = new Float32Array(6);
+  // Between authored frames 1 (t = 0.25) and 2 (t = 1) at t = 0.5:
+  // influence weight w = (0.5 - 0.25) / (1 - 0.25) = 1/3.
+  const reference = sampleR187(nonUniformBytes, 0.5);
+  expect(reference.influences[0]).toBe(0);
+  expect(reference.influences[1]).toBeCloseTo(2 / 3, 12);
+  expect(reference.influences[2]).toBeCloseTo(1 / 3, 12);
+  expect(sampleFour(cache, 0.5, out)).toEqual(reference.position);
+  expect(sampleFour(cache, 0.5, out)).not.toEqual(sampleFour(cache, 0.25, out));
+  expect(sampleFour(cache, 0.5, out)).not.toEqual(sampleFour(cache, 0, out));
+  // Point 1 must move independently of point 0 (not only the first triplet).
+  expect(reference.position[3]).toBeGreaterThan(reference.position[0]);
+});
+
+it("matches r187 header layout byte-for-byte on the counts and times", () => {
+  const view = new DataView(nonUniformBytes);
+  expect(view.getUint32(0, false)).toBe(3);
+  expect(view.getUint32(4, false)).toBe(2);
+  expect(view.getFloat32(8, false)).toBe(0);
+  expect(view.getFloat32(12, false)).toBe(0.25);
+  expect(view.getFloat32(16, false)).toBe(1);
+  const { morphTargets, clip } = new MDDLoader().parse(nonUniformBytes);
+  expect(clip.tracks[0].times).toEqual(new Float32Array([0, 0.25, 1]));
+  expect(morphTargets.length).toBe(3);
+  expect(morphTargets[1].array).toEqual(new Float32Array([1, 0, 0, 11, 0, 0]));
 });

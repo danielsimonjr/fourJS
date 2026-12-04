@@ -10,10 +10,15 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ### 2026-12-04 — MDD point cache compared with r187 MDDLoader (#1408b)
 
-- `packages/assets/tests/mdd-r187.test.mjs` encodes the two-frame, one-point
-  big-endian MDD cache (times `0` and `1`, positions `(0, 0, 0)` then
-  `(2, 0, 0)`), parses it with the r187 add-on `MDDLoader` (from
-  `three/addons/loaders/MDDLoader.js`) and with `parseMdd`/`createMddLoader`,
+- `MddAsset.sample` accumulates the two bracketing frames in float32 (the
+  same way r187 morph-target influences blend) instead of a single float64
+  lerp stored once.
+- `packages/assets/tests/mdd-r187.test.mjs` encodes big-endian MDD caches,
+  including a two-frame one-point clip (times `0` and `1`, positions
+  `(0, 0, 0)` then `(2, 0, 0)`) and a three-frame two-point clip with
+  non-uniform times `0`, `0.25` and `1`, parses each with the r187 add-on
+  `MDDLoader` (from `three/addons/loaders/MDDLoader.js`) and with
+  `parseMdd`/`createMddLoader`,
   and compares the r187 clip duration (`times[times.length - 1]`), the
   morph-target count, the point count and the stored per-frame morph positions.
   The comparison then samples r187's clip with its own `AnimationMixer`:

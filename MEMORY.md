@@ -141,9 +141,12 @@ readable; never delete the pointer itself.
   `morphTargetInfluences` while a `Float32Array` made the Direct binding
   undefined after `setTime`, and the default `LoopRepeat` wraps a sample at
   exactly `clip.duration` back to frame 0 — use `LoopOnce` +
-  `clampWhenFinished` to reach the last keyframe. fourJS needed no change;
-  `parseMdd` matched r187 exactly on the two-frame probe. `xyz.test.ts` is
-  untouched. Bound stays **815 of 819** (526 + 289).
+  `clampWhenFinished` to reach the last keyframe. A three-frame two-point
+  cache with times `0`, `0.25` and `1` catches samplers that assume uniform
+  spacing or only the first point. On non-rational blends, r187 morph blending
+  accumulates each influence term in float32; review fixed `MddAsset.sample` to
+  match (a single float64 lerp stored once differed by ~1.2×10⁻⁷). `xyz.test.ts`
+  is untouched. Bound stays **815 of 819** (526 + 289).
 - 2026-12-04 — **#1408a MTL comparison (Part of #1408, ledger delta 0).** r187
   `MTLLoader` keeps every non-colour directive as the raw line remainder, so
   `materialsInfo.<name>.ns` is the string `"32"`; the number appears only when
