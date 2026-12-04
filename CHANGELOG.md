@@ -24,8 +24,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
   boundary so rasterization coverage is exactly the closed-form inside test.
 - Round endcaps match r187's half-disc discard: the parity fixture builds
   fourJS geometry through `worldWideLineGeometry` with `cap: "round"`, sharing
-  the round-cap fan helper with screen-space `wideLineGeometry` (six painted
-  texels per end at width 4, twelve total beyond the butt band). Dashed
+  the round-cap fan helper with screen-space `wideLineGeometry` (6 texels per end at width 4, twelve total beyond the butt band). Dashed
   screen-space strokes still default to butt ends when `pathUvs` is enabled.
   The opacity
   row drives fourJS `Material.opacity` (graph alpha 1, property 0.5) against

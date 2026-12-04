@@ -29,11 +29,17 @@ it("exclusive half-width bands keep odd line widths inside the closed-form model
 
 it("round endcaps add triangles beyond a butt stroke on a simple segment", () => {
   const points = [
-    { x: -0.5, y: 0, z: 0 },
-    { x: 0.5, y: 0, z: 0 },
+    { x: -0.5, y: 0, z: -2 },
+    { x: 0.5, y: 0, z: -2 },
   ];
   const opts = {
-    clipFromLocal: new Matrix4(),
+    clipFromLocal: new Matrix4().setPerspective(
+      Math.PI / 2,
+      1,
+      0.1,
+      10,
+      "negative-one-to-one",
+    ),
     viewportWidth: 64,
     viewportHeight: 64,
     width: 4,
