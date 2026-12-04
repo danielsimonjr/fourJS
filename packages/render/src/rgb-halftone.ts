@@ -1,5 +1,6 @@
 import {
   ShaderGraphBuilder,
+  shaderCoordinateRandom,
   type ShaderGraph,
   type ShaderExpression,
 } from "@fourjs/materials";
@@ -53,13 +54,7 @@ function channelKernel(
     tau = b.constant(2 * Math.PI),
     half = radius.multiply(0.5);
   const hashAngle = (q: ShaderExpression) =>
-    q
-      .floor()
-      .dot([12.9898, 78.233])
-      .sin()
-      .multiply(43758.5453)
-      .fract()
-      .multiply(tau);
+    shaderCoordinateRandom(q.floor(), "plain").multiply(tau);
   const unit = (a: ShaderExpression) => b.vec2(a.cos(), a.sin());
   // Match the nearest corner before scattering. All four corners receive its one shared displacement.
   const u = p.dot(n),

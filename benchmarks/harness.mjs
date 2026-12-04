@@ -164,6 +164,11 @@ export const SUITE = Object.freeze(
       record: "pick-latency",
       what: "RFC 0005 id-pass cost vs the flagship/R-8 list and fence-vs-stall pick latency",
     },
+    {
+      file: "fill-rings.mjs",
+      record: "fill-rings",
+      what: "§51 Path.fillRings complexity by input size; convex fast path as a count (#1516)",
+    },
   ].map((entry) => Object.freeze(entry)),
 );
 

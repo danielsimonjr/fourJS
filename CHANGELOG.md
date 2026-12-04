@@ -43,6 +43,31 @@ specification; until then, entries are grouped by date under **Unreleased**.
   and `OBJLoader.js` rows now record the comparison, and the documented lower
   bound stays **815 of 819**.
 
+### 2026-12-04 — One shared fract(sin(dot)) hash helper across render and materials (#1517)
+
+- `shaderCoordinateRandom` in `@fourjs/materials` now takes an explicit
+  variant: `"modPi"` (default, unchanged — r187 `common.glsl.js` `rand()`,
+  which folds the sine argument with `mod(·, π)`) or `"plain"` (r187
+  `HalftoneShader`/`DigitalGlitchShader` style, which hashes the raw dot
+  product). The two variants disagree wherever the folded argument crosses an
+  odd multiple of π, so the variant is part of the call site's contract.
+- The six render passes that inlined the hash now call the shared helper:
+  `createTriangleBlurEffect` (modπ), `createOpticalBokehPass` (modπ, both
+  dither offsets), `createScalableObscurancePasses` (modπ), `FilmPass` (modπ),
+  `createRgbHalftonePasses` (plain, all five scattered corners) and
+  `GlitchPass` (plain). Generated graphs are node-for-node identical; no pass
+  changes value.
+- Byte-for-byte whole-chain float64 pins live in
+  `packages/render/tests/hash-chain-pins.test.ts` (operands evaluated from
+  graph leaves; literals captured on pre-refactor `main`).
+  `hash-pins.test.ts` is structural only (variant fold and consumer wiring).
+  `shader-hash-pin.test.ts` / `shader-hash-contract.test.ts` pin the helper
+  and its `"modPi"` default. No tolerance; swapping a variant or an upstream
+  operand fails. Parity ledger stays at 815 of 819 (delta 0).
+- CPU hashes in `@fourjs/geometry` (`skyscraper.ts`) and `fourJS`
+  (`city-*.ts`, `skyscraper*.ts`) reuse the same constants in different
+  formulas and are deliberately untouched.
+
 ### 2026-12-04 — `.four` binary closer: stale MANI bytes and duplicate-key scan (#1407c)
 
 - `encodeFourBinaryPackage` re-emits `manifestPayloadBytes` only when the live
@@ -185,6 +210,57 @@ zero-length unknown chunks, and opaque reserved payloads). Nine tests are left
   kernel in the WebGL effect program. Ledger
   delta 0;
   `docs/R187-SHADER-ADDONS.md` and the shared scope test are untouched.
+
+### 2026-12-04 — Deterministic complexity checks replace the fill-pass wall-clock budget (#1516)
+
+- `packages/geometry/tests/path-bowtie.test.ts` no longer asserts on
+  **wall-clock time**. Its `fillRings` scaling guards were a 100 ms budget for a
+  convex 2000-gon and a 1 s budget for a 200-vertex self-crossing star; the
+  first flaked on shared CI runners at 110 ms (#1513) and 165 ms (#1515, #1516)
+  and passed on re-run, because a duration on a shared host measures the host.
+- This also **reverts the unjustified widening** that #1509 (main `0719b2e4`)
+  applied without a root cause: the star budget had become 5 s, the convex
+  budget 1 s, and the concave-vs-convex discrimination had been weakened from
+  `> convexMs * 3` to `> convexMs`. All three are gone; the discriminations they
+  stood for now run in operations and are stricter than the originals.
+- `@fourjs/geometry` gained an **internal** `src/fill-work.ts` probe —
+  `measureFillRingsWork(run)` plus six counters — that counts the operations a
+  complexity guard is about: flattened commands and ring points (`points`),
+  repeated-vertex pre-pass pairs (`vertexPairs`), convexity corners (`corners`),
+  crossing-scan edge pairs (`pairChecks`), geometric predicates (`predicates`)
+  and active edges per y-band (`bandEdges`). Each tick is one comparison against
+  an `undefined` probe, so production pays a predicted branch and no allocation;
+  the module is **not** exported from the package barrel, and no simulation or
+  public API reads it.
+- The replacements assert **counts**, which are identical on every host:
+  a regular 500- and 2000-gon report `pairChecks === 0` and
+  `bandEdges === 0` (the convex fast path, as a count rather than a duration),
+  linear counters grow by less than 8× from n to 4n while a quadratic step
+  would give 16×, the 200-vertex step-97 star enters the arrangement
+  (`pairChecks > 0`, `bandEdges > 0`), and a same-size concave sawtooth still
+  pays the Θ(n²) scan (`pairChecks` > 10⁶, ratio > 8 from n to 4n).
+- The old `concaveMs > convexMs * 3` comparison is restated in operations, at
+  both of the honest totals: the fast path's _governed_ work (`corners` +
+  `pairChecks` + `predicates`) is 1 591× smaller on the convex ring than on the
+  concave one, and the _whole_ fill (every counter, the shared pre-pass
+  included — what a timer actually measured) is 4.17× smaller, clearing the
+  original 3× with the shared cost kept in rather than factored out.
+- Mutation checks confirm the new tests are not vacuous: an O(n²) loop injected
+  on the convex fast path fails the growth bound (ratio 15.9 vs 8); removing the
+  self-scan skip fails the zero `pairChecks` assertion (374 750 vs 0); skipping
+  the self-scan for _every_ ring fails `concaveTotal > convexTotal * 3`
+  (6 003 005 vs 6 021 003) as well as the area oracles; and making the convexity
+  test accept every ring fails thirteen tests.
+- `benchmarks/fill-rings.mjs` (registered in `harness.mjs`'s `SUITE`) records
+  the absolute cost and real scaling a clock is good for: convex, concave and
+  crossing-star inputs at 250–4 000 vertices, with the count columns as the
+  result and every millisecond recorded, never gated. It records one finding:
+  the repeated-vertex pre-pass (`splitInputRingAtRepeatedVertices`) compares
+  every vertex pair for **any** input, convex included, so `fillRings` on a
+  convex ring is quadratic in wall-clock even though its crossing scan is
+  skipped. That is a separate performance issue and is not changed here.
+- No threshold moved: package coverage stays at its 95% gate, the size budget
+  is untouched, and the TSL ledger stays at **815 of 819** (delta 0).
 
 ### 2026-12-04 — Halftone and velocity scene-input add-ons compared per uniform
 
