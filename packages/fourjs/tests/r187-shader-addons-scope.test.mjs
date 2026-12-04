@@ -19,6 +19,7 @@ import { expect, it } from "vitest";
  * 2. no module outside the blur family points at `addon-blur-page.mjs`, so the
  *    blur page is not standing in for a module it does not draw;
  * 1b. same for the colour family (#1409c) and `addon-color-page.mjs`;
+ * 1c. same for the screen-space family (#1409d-a) and `addon-rest-a-page.mjs`;
  * 3. each credited page really names its module, so a row cannot cite a page
  *    whose source never imports the shader;
  * 4. the row count is still 52, matching the modules in the pinned package, so
@@ -47,6 +48,20 @@ const COLOR_FAMILY = [
   "ColorCorrectionShader",
   "ColorifyShader",
   "ExposureShader",
+];
+
+/** The screen-space family #1409d-a owns. */
+const REST_A_FAMILY = [
+  "BleachBypassShader",
+  "BlendShader",
+  "CopyShader",
+  "KaleidoShader",
+  "LuminosityHighPassShader",
+  "MirrorShader",
+  "RGBShiftShader",
+  "SepiaShader",
+  "UnpackDepthRGBAShader",
+  "VignetteShader",
 ];
 
 /** `[Module](url) ... | Regression cell |` -> `{ name, regression }`. */
@@ -122,6 +137,41 @@ it("has a credited colour page that names each colour module it is cited for", (
   for (const name of COLOR_FAMILY) {
     const row = parsed.find((candidate) => candidate.name === name);
     const page = /addon-color-page\.mjs/.exec(row.regression)?.[0];
+    expect(page, `${name} cites a page`).toBeTruthy();
+    pages.set(name, read("tests/browser/fixtures/" + page));
+  }
+  for (const [name, source] of pages)
+    expect(source, `${name} is imported by the page`).toContain(name);
+});
+
+it("gives every screen-space module exactly one row pointing at the rest-a page", () => {
+  for (const name of REST_A_FAMILY) {
+    const matching = parsed.filter((row) => row.name === name);
+    expect(matching.length, `${name} has exactly one row`).toBe(1);
+    expect(
+      matching[0].regression,
+      `${name} cites the screen-space comparison`,
+    ).toContain("addon-rest-a-page.mjs");
+  }
+});
+
+it("does not let the rest-a page stand in for any other module", () => {
+  const restA = new Set(REST_A_FAMILY);
+  const outsiders = parsed.filter(
+    (row) =>
+      !restA.has(row.name) && row.regression.includes("addon-rest-a-page.mjs"),
+  );
+  expect(
+    outsiders.map((row) => row.name),
+    "only the screen-space family points at addon-rest-a-page.mjs",
+  ).toEqual([]);
+});
+
+it("has a credited rest-a page that names each screen-space module it is cited for", () => {
+  const pages = new Map();
+  for (const name of REST_A_FAMILY) {
+    const row = parsed.find((candidate) => candidate.name === name);
+    const page = /addon-rest-a-page\.mjs/.exec(row.regression)?.[0];
     expect(page, `${name} cites a page`).toBeTruthy();
     pages.set(name, read("tests/browser/fixtures/" + page));
   }

@@ -15,7 +15,6 @@ import {
   expectedShadowCutout,
   SHADOW_CUTOUT_ROWS,
   SHADOW_CUTOUT_SPATIAL_ROWS,
-  spatialWritesShadow,
 } from "./shadow-cutout-expected.mjs";
 
 // r187's shadow depth material derives its tested alpha from its own opacity
