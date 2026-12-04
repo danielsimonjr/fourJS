@@ -216,6 +216,11 @@ export {
 export { exportObj, type ObjMesh } from "./obj-export.js";
 export { wideLineGeometry, type WideLineOptions } from "./wide-lines.js";
 export {
+  WIDE_LINE_ROUND_CAP_SEGMENTS,
+  defaultWideLineCap,
+  type WideLineCap,
+} from "./wide-line-caps.js";
+export {
   exportPly,
   type PlyExportOptions,
   type PlyFormat,

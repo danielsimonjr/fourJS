@@ -8,6 +8,43 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-04 — Wide-line node-material overrides match r187 (#1403b)
+
+- `tests/browser/fixtures/node-wide-line-page.mjs` compares r187
+  `Line2NodeMaterial` per-node overrides with fourJS's node-material surface
+  on a 4-pixel solid segment behind an orthographic camera, texel by texel on
+  WebGL 2 and WebGPU against a renderer-free CPU oracle
+  (`node-wide-line-expected.mjs`). The rows are the un-overridden baseline,
+  `colorNode = vec3(0.2, 0.4, 0.6)`, `colorNode` plus `opacityNode = 0.5`
+  (r187's line material defaults to `NoBlending`, so the raw alpha lands in
+  the target and the row differs from the colour row in alpha alone), and the
+  plain `material.color` control (red) that fails the colour row. The band
+  sits 0.125 world units off the frame's vertical middle so a row-flipped
+  readback cannot reproduce it, and every band edge lands on an integer pixel
+  boundary so rasterization coverage is exactly the closed-form inside test.
+- **Behaviour change:** solid screen-space `wideLineGeometry` now defaults to
+  `cap: "round"` (r187 `Line2NodeMaterial` half-disc endcaps). Independent
+  segments, `pathUvs` strokes, and dashed world-space lines stay **butt**:
+  r187 discards `vUv.y < -1 || vUv.y > 1` whenever `useDash` is set, so dashed
+  Line2/LineMaterial ends are square, not round. Existing geometry tests that
+  count butt vertices pass `cap: "butt"` explicitly.
+- Round endcaps match r187's half-disc discard: the parity fixture builds
+  fourJS geometry through `worldWideLineGeometry` with `cap: "round"`, sharing
+  `appendCapFanIndices` / `defaultWideLineCap` with screen-space
+  `wideLineGeometry` (6 texels per end at width 4). The opacity
+  row drives fourJS `Material.opacity` (graph alpha 1, property 0.5) against
+  r187 `opacityNode`, and the `opacity-graph` row holds graph alpha 0.5 with
+  material opacity 1; they must agree. Multisampled (`alphaToCoverage`) edges
+  remain unverified because the fixture renders to a single-sample
+  `rgba16float` target (`alphaToCoverage: false`); round caps do not enable a
+  meaningful MSAA row without a multisampled readback path comparable to r187.
+- `packages/materials/tests/line2-node-color.test.ts` is the host check: it
+  assigns the deprecated `Line2NodeMaterial.lineColorNode` alias on the pinned
+  three@0.187.0 export and asserts it writes through to `colorNode` (getter
+  and setter, one output, `NoBlending` default), and that a fourJS override
+  graph is not the plain-colour graph. Ledger delta 0 (815 of 819):
+  `Line2NodeMaterial` is not a `three/tsl` key.
+
 ### 2026-12-04 — SSR and FXAA compared on the shared scene inputs (#1409e-5)
 
 - New `tests/browser/fixtures/addon-scene-trace-page.mjs` and its oracle,
@@ -166,6 +203,8 @@ specification; until then, entries are grouped by date under **Unreleased**.
 - `packages/assets/tests/texture.test.ts` is untouched. Ledger delta **0** —
   the `TGALoader.js` loader-guide row now records the comparison, and the
   documented lower bound stays **815 of 819**.
+
+> > > > > > > origin/main
 
 ### 2026-12-04 — USDZ tangent morph offsets recorded as a documented non-goal (#1386)
 
