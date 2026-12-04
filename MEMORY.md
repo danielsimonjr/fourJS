@@ -29,8 +29,11 @@ readable; never delete the pointer itself.
   near-flat geometry a same-surface sample's contribution hinges on a
   sub-half-ulp depth-rung difference and swings O(1); SAO rows are bounded
   (measured 0.3052), the same reason the older gtao test averaged rows.
-  (5) The r187 GTAOShader transcription is proven input-exact to 2.3e-4; both
-  Playwright projects produce bit-identical AO outputs.
+  (5) The r187 GTAOShader transcription is proven input-exact to 2.3e-4
+  (r187-vs-input-exact CPU only); fourJS-vs-input-exact GTAO worst is 0.0149
+  from sampling `DEPTH_COMPONENT24` while the oracle uses that same 24-bit
+  readback — not a shader bug. Both Playwright projects produce bit-identical
+  AO outputs per engine.
 - 2026-12-04 — #1409e-2 closer (PR #1497): merged `origin/main` (brought in
   #1408a). No ledger change. Bound stays **815 of 819** (526 + 289). Independent
   review kept the r187 add-on import (`BokehShader` from `BokehShader2.js`),

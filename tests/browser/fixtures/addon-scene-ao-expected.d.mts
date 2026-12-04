@@ -39,6 +39,8 @@ export interface AoRow {
 
 export const AO_TEXELS: readonly SampledTexel[];
 export const NOISE_SIZE: number;
+export const GTAO_R187_INPUT_EXACT_WORST: number;
+export const GTAO_FOURJS_INPUT_EXACT_WORST: number;
 export const GTAO_MEASURED_DELTA: number;
 export const SAO_MEASURED_DELTA: number;
 

@@ -17,12 +17,14 @@ specification; until then, entries are grouped by date under **Unreleased**.
   `randomSeed` 0/1 pair), drawn by fourJS's native AO passes and the r187
   modules over the harness depth and packed normals, on WebGL2 and WebGPU,
   against a renderer-free oracle transcribing the pinned shader sources.
-- The r187 GTAO rows match the input-exact CPU prediction within eight
-  half-float write units (measured worst 2.3e-4). Remaining deltas are
-  measured, documented constants: GTAO 0.0151 worst (fourJS's 24-bit depth
-  attachment versus r187's half-float depth-copy staircase) and SAO 0.3052
-  worst (the GPU spiral hash plus `getOcclusion`'s division amplifying
-  same-surface quantisation rungs); both are bit-stable across projects.
+- r187 GTAO rows match the input-exact CPU prediction within eight half-float
+  write units (measured worst **r187-vs-input-exact** 2.3e-4). fourJS GTAO
+  rows versus input-exact CPU worst 0.0149 at the same depth-staircase texel
+  (`gtao-scale-double` box-front). Remaining engine deltas are measured
+  constants: GTAO 0.015 envelope and SAO 0.3052 worst (GPU spiral hash plus
+  `getOcclusion` division on quantisation rungs). SAO per-texel CPU checks use
+  hash-free spiral-angle reconstruction instead of the 0.31 output envelope.
+  Both projects bit-stable.
 - `tNoise` is the transcribed r187 magic-square noise (5×5 — a 4×4 tile
   cannot express the 5-periodic rotation field fourJS's GTAO computes
   procedurally). `packages/fourjs/tests/r187-shader-addons-e3.test.mjs` pins

@@ -67,10 +67,10 @@ import {
 
 /**
  * The texels every AO row samples: the harness's object gates. The background
- * gate `(0, 0)` is excluded — both shaders discard background centres, so a
- * background row shows the clear colour on r187 and the pass's own unoccluded
- * value on fourJS, and the packet's "differs from the clear colour" bar is
- * about drawn AO pixels.
+ * gate `(0, 0)` is excluded — GTAO discards when `depth >= 1.0` (clear depth)
+ * and SAO discards when `centerDepth >= 1.0 - EPSILON`, so sampling the
+ * harness background would not run the fragment on r187 and would not satisfy
+ * the packet's "off the clear colour on both engines" bar.
  */
 export const AO_TEXELS = [...GATES, ...OCCLUSION_GATES].filter(
   (gate) => gate.name !== "background",
@@ -319,8 +319,8 @@ const unit3 = (v) => {
  * `SCENE_CLIP_BOX: 0`, `PERSPECTIVE_CAMERA: 1`) at one harness texel, with
  * `radius` and `scale` from the row. Returns the shader's `ao` — the ambient
  * *visibility* the module outputs as `vec4(vec3(ao), 1.)` — as an RGBA
- * quadruple, or `null` where the shader discards (background centres; not
- * sampled).
+ * quadruple, or `null` where the shader discards (`depth >= 1.0` at the
+ * harness centre; background is not sampled).
  *
  * @param {number} bx
  * @param {number} by
@@ -642,9 +642,11 @@ export function aoExpected(row, bx, by, images) {
  * prediction of the r187 side: eight half-float write units of the predicted
  * value. This covers the engines' float32 evaluation of arithmetic the oracle
  * runs in float64 — transcendental ulps through `acos` near the clamped
- * horizons dominate. Measured against the pinned r187 sources on both
- * Playwright projects the GTAO rows' worst error is 2.3e-4, far inside the
- * bound; the SAO rows cannot use it (the spiral hash below).
+ * horizons dominate. Measured on both Playwright projects the **r187** GTAO
+ * rows' worst **r187-vs-input-exact** error is 2.3e-4, far inside the bound.
+ * fourJS GTAO rows use {@link GTAO_MEASURED_DELTA} against input-exact
+ * predictions (0.0149 worst — the 24-bit depth staircase); SAO rows cannot
+ * use this bound (the spiral hash below).
  */
 export function aoTolerance(value) {
   return 8 * halfFloatUnit(value);
@@ -684,9 +686,9 @@ export function saoReconstructionTolerance(value) {
  * per-texel SAO comparison vacuous, which is why {@link saoAngleAt} exists:
  * the check instead fits the one unknown (the spiral start) per texel on one
  * row of a seed group and requires the *same* angle to reproduce the group's
- * other rows, and requires the two engines' fitted angles to agree. Both are
- * insensitive to the absolute value of the hash and both fail when a uniform,
- * the depth source or the occlusion formula moves.
+ * other rows on that engine's own depth image. The fit is insensitive to the
+ * absolute hash value and fails when a uniform, depth source or occlusion
+ * formula moves.
  */
 export function saoAngleAt(bx, by, seed) {
   const u = (bx + 0.5) / SIZE;
@@ -694,11 +696,23 @@ export function saoAngleAt(bx, by, seed) {
   return saoHash32(u, v, seed) * Math.PI * 2;
 }
 
+/** Worst r187 GTAO row vs its input-exact CPU prediction (both projects). */
+export const GTAO_R187_INPUT_EXACT_WORST = 2.3e-4;
+
 /**
- * The measured worst fourJS-vs-r177 GTAO delta — engine against engine, and
- * either engine against the CPU predictions (analytic or input-exact) —
- * across both Playwright projects and every GTAO row: **0.0151**, at the
- * `gtao-scale-double` row's box-front gate. The cause is the depth source,
+ * Worst fourJS GTAO row vs its input-exact CPU prediction (both projects):
+ * **0.0149** at `gtao-scale-double` box-front — the oracle fed fourJS's own
+ * 24-bit sampled depths, so this isolates depth-staircase error from shader
+ * transcription.
+ */
+export const GTAO_FOURJS_INPUT_EXACT_WORST = 0.0149;
+
+/**
+ * The measured worst GTAO delta — engine against engine, fourJS against either
+ * CPU prediction, or r187 against the analytic CPU — across both Playwright
+ * projects and every GTAO row: **0.0149** worst fourJS-vs-input-exact at
+ * `gtao-scale-double` box-front; **0.0151** engine-against-engine at the same
+ * texel. The cause is the depth source,
  * not the shader: fourJS's passes reconstruct sample positions from the
  * render's own `DEPTH_COMPONENT24` attachment (24-bit fixed point) while
  * r187 samples the harness's half-float window-depth copy, and on surfaces

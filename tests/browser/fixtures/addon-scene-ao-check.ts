@@ -171,23 +171,31 @@ export function registerAddonSceneAoTest(): void {
           number[],
           readonly number[],
           "exact-reference" | "general",
-        ][] = [
-          [
-            "r187 vs input-exact CPU",
-            texel.reference,
-            texel.predictionReference,
-            "exact-reference",
-          ],
-          ["r187 vs analytic CPU", texel.reference, analytic, "general"],
-          [
-            "fourJS vs input-exact CPU",
-            texel.actual,
-            texel.predictionNative,
-            "general",
-          ],
-          ["fourJS vs analytic CPU", texel.actual, analytic, "general"],
-          ["fourJS vs r187", texel.actual, texel.reference, "general"],
-        ];
+        ][] =
+          row.module === "GTAOShader"
+            ? [
+                [
+                  "r187 vs input-exact CPU",
+                  texel.reference,
+                  texel.predictionReference,
+                  "exact-reference",
+                ],
+                ["r187 vs analytic CPU", texel.reference, analytic, "general"],
+                [
+                  "fourJS vs input-exact CPU",
+                  texel.actual,
+                  texel.predictionNative,
+                  "general",
+                ],
+                ["fourJS vs analytic CPU", texel.actual, analytic, "general"],
+                ["fourJS vs r187", texel.actual, texel.reference, "general"],
+              ]
+            : [
+                // SAO CPU rows cannot use the 0.31 envelope: it spans the
+                // output range as the spiral start sweeps. Engine-vs-engine and
+                // the hash-free reconstruction below carry the packet.
+                ["fourJS vs r187", texel.actual, texel.reference, "general"],
+              ];
         for (const [what, pixels, prediction, kind] of comparisons) {
           if (prediction.length === 0)
             throw new Error(
@@ -250,11 +258,10 @@ export function registerAddonSceneAoTest(): void {
     ).toEqual(AO_TEXELS.map(({ name, bx, by }) => [name, bx, by]));
 
     // --- the hash-free SAO reconstruction -------------------------------
-    // The per-texel SAO bound above is 0.31, which is the width of the
-    // output's whole range as the spiral start sweeps: it holds any angle
-    // draw, so it cannot tell a running `SAOShader` from one whose uniforms,
-    // depth source or occlusion formula are wrong. Two checks that do not
-    // depend on the hash's absolute value replace it, per seed group:
+    // SAO rows in the main loop only compare fourJS vs r187 inside the 0.31
+    // measured envelope. That envelope spans the output as the spiral start
+    // sweeps and cannot prove transcription by itself. Per seed group, per
+    // engine, these checks replace the vacuous per-texel SAO-vs-CPU rows:
     //
     //   (1) r187's rows must be reproduced by the transcribed fragment when
     //       the *one* unknown — the spiral start — is fitted on the group's
@@ -263,9 +270,9 @@ export function registerAddonSceneAoTest(): void {
     //       occlusion formula cannot survive: the group's rows have different
     //       radii and scales, so a single angle cannot paper over them.
     //   (2) fourJS's rows must be reproduced the same way on fourJS's own
-    //       24-bit depth, and fourJS's fitted angle must equal r187's. That
-    //       is what proves fourJS runs this arithmetic rather than merely
-    //       landing inside 0.31 of it.
+    //       24-bit sampled depth. A cross-engine angle comparison is not
+    //       asserted: the two shaders read different depth staircases, so the
+    //       optimal spiral start differs even when both run the same formula.
     // --- the two depth sources -------------------------------------------------
     // The claim the packet makes for its GTAO delta is that fourJS reconstructs
     // from a 24-bit fixed-point attachment while r187 samples a half-float
