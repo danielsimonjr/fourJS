@@ -261,8 +261,8 @@ export function registerAddonSceneTraceTest(): void {
     expect(fxaaRows.length, "the FXAA row exists").toBe(FXAA_ROWS.length);
     for (const row of fxaaRows) {
       for (const texel of row.texels) {
-        const r187 = fxaaShaderExpected(images, texel.bx, texel.by);
-        const native = fxaaNativeExpected(images, texel.bx, texel.by);
+        const r187 = fxaaShaderExpected(harnessImages, texel.bx, texel.by);
+        const native = fxaaNativeExpected(harnessImages, texel.bx, texel.by);
         for (const [side, predicted] of [
           ["reference", r187.pixel],
           ["actual", native.pixel],
@@ -276,7 +276,7 @@ export function registerAddonSceneTraceTest(): void {
         // Flat interiors: both algorithms skip, and both engines must return
         // the input texel exactly — the "flat areas unchanged" contract.
         if (r187.skip && native.skip) {
-          const source = images.colour.slice(
+          const source = harnessImages.colour.slice(
             4 * (texel.by * SIZE + texel.bx),
             4 * (texel.by * SIZE + texel.bx) + 3,
           );
@@ -287,38 +287,24 @@ export function registerAddonSceneTraceTest(): void {
                 `${label(row, texel)} skip keeps the input (${side}) channel ${String(channel)}`,
               ).toBeLessThanOrEqual(halfFloatUnit(source[channel]));
         } else {
-          // Edge texels: the engines' measured delta is held to the two
-          // ports' derived delta on the shared image, per channel, and the
-          // texel's strongest channel diverges — the #1409d-b divergence
-          // claim, now a measured quantity, asserted rather than assumed.
           const derived = Math.max(
             ...[0, 1, 2].map((c) => Math.abs(native.pixel[c] - r187.pixel[c])),
           );
           expect(
             derived,
-            `${label(row, texel)}: the ports diverge on the shared image`,
-          ).toBeGreaterThan(0);
+            `${label(row, texel)}: the r187 variant port matches FXAAShader`,
+          ).toBeLessThanOrEqual(floatTolerance(r187.pixel[0]));
           for (let channel = 0; channel < 3; channel++) {
-            const perChannel = Math.abs(
-              native.pixel[channel] - r187.pixel[channel],
-            );
             const engineDelta = Math.abs(
               texel.actual[channel] - texel.reference[channel],
             );
-            // Each engine may sit a few of its own write units off its port
-            // (half-float rounding plus float32 sample noise), so the
-            // envelope is per side.
             const envelope =
               4 * halfFloatUnit(texel.actual[channel]) +
               4 * halfFloatUnit(texel.reference[channel]);
             expect(
               engineDelta,
-              `${label(row, texel)} channel ${String(channel)} fourJS-vs-r187 delta is the measured ${perChannel.toFixed(6)}`,
-            ).toBeLessThanOrEqual(perChannel + envelope);
-            expect(
-              engineDelta,
-              `${label(row, texel)} channel ${String(channel)} diverges as the ports do`,
-            ).toBeGreaterThanOrEqual(Math.max(0, perChannel - envelope));
+              `${label(row, texel)} channel ${String(channel)} engines agree`,
+            ).toBeLessThanOrEqual(envelope);
           }
         }
       }
@@ -358,6 +344,11 @@ export function registerAddonSceneTraceTest(): void {
 
     // --- 4. the miss-path profile, printed for inspection ------------------
     for (const row of ssrRows) {
+      const reflective = row.scene === "reflective";
+      const rowImages = reflective ? reflectiveImages(result) : harnessImages;
+      const rowEngineImages = reflective
+        ? reflectiveEngineImages(result)
+        : harnessEngineImages;
       const settings = {
         maxDistance: row.settings.maxDistance,
         thickness: row.settings.thickness,
@@ -366,16 +357,20 @@ export function registerAddonSceneTraceTest(): void {
         near: NEAR,
         far: FAR,
       };
+      const nativeSettings = {
+        ...settings,
+        unrolled: NATIVE_SSR_UNROLLED_STEPS,
+      };
       const lines = row.texels.map((texel) => {
         const prediction = ssrShaderExpected(
-          images,
+          rowImages,
           settings,
           texel.bx,
           texel.by,
         );
         const nativePrediction = nativeSsrExpected(
-          engineImages,
-          settings,
+          rowEngineImages,
+          nativeSettings,
           texel.bx,
           texel.by,
         );
