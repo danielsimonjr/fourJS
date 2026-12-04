@@ -56,21 +56,24 @@ test("the committed block matches the live declarations", () => {
   assert.equal(committed, renderFormatVersionsBlock(live));
 });
 
-test("a hand-edited cell is detected", () => {
+test("a hand-edited Writes cell on the .four row is detected", () => {
   const committed = committedFormatVersionsBlock(doc);
   assert.notEqual(committed, null);
-  // The exact edit a well-meaning contributor makes: claim the writer exists.
-  const forged = committed.replace(
-    /\| `\.four` binary package \(§79\) \| `FOUR_BINARY_FORMAT_VERSION`\s*\| —\s*\|/,
-    "| `.four` binary package (§79) | `FOUR_BINARY_FORMAT_VERSION` | `1` |",
-  );
+  // The edit a well-meaning contributor makes: claim a version this build does
+  // not write. Writes is `1` because #1407b's writer emits it, so `2` is forged.
+  const row = committed
+    .split("\n")
+    .find((line) => line.includes("`.four` binary package (§79)"));
+  assert.ok(row, "the .four row exists");
+  const forged = committed.replace(row, row.replace("| `1`", "| `2`"));
   assert.notEqual(forged, committed, "the forged row parsed");
   assert.notEqual(forged, renderFormatVersionsBlock(live));
 });
 
 test("a hand-edited Reads cell on the .four row is detected", () => {
-  // Challenger (#1492): the test above forges only the Writes cell. Claiming a
-  // reader (#1407c) exists must be detected just as reliably.
+  // Challenger (#1492): claiming a reader (#1407c) exists must be detected.
+  // #1407b's writer makes the Writes cell `1`; the Reads cell stays `—` until
+  // the bounded reader lands, so forging it is still an unbacked claim.
   const committed = committedFormatVersionsBlock(doc);
   assert.notEqual(committed, null);
   const row = committed
@@ -79,7 +82,7 @@ test("a hand-edited Reads cell on the .four row is detected", () => {
   assert.ok(row, "the .four row exists");
   const cells = row.split("|").map((cellText) => cellText.trim());
   // ["", Format, Constant, Writes, Reads, Where, ""]
-  assert.equal(cells[3], "—", "Writes is not implemented yet");
+  assert.equal(cells[3], "`1`", "Writes is implemented by #1407b");
   assert.equal(cells[4], "—", "Reads is not implemented yet");
   const forgedCells = [...cells];
   forgedCells[4] = "`1`";
@@ -111,12 +114,12 @@ test("every row of the committed block is regenerated, not appended", () => {
   }
 });
 
-test("the .four row states the specified version and no implementation", () => {
+test("the .four row states the written version and no reader", () => {
   assert.equal(
     live.binary.formatVersion,
     serialization.FOUR_BINARY_FORMAT_VERSION,
   );
-  assert.deepEqual([...live.binary.writes], []);
+  assert.deepEqual([...live.binary.writes], [1]);
   assert.deepEqual([...live.binary.reads], []);
   const committed = committedFormatVersionsBlock(doc);
   assert.notEqual(committed, null);
@@ -127,24 +130,25 @@ test("the .four row states the specified version and no implementation", () => {
   const cells = row.split("|").map((cell) => cell.trim());
   // `["", Format, Constant, Writes, Reads, Where, ""]`
   assert.equal(cells[2], "`FOUR_BINARY_FORMAT_VERSION`");
-  assert.equal(cells[3], "—");
+  assert.equal(cells[3], "`1`");
   assert.equal(cells[4], "—");
   assert.equal(cells[5], "`@fourjs/serialization`");
 });
 
 test("writes and reads are separate columns", () => {
-  // A hypothetical #1407b: a writer, still no reader. The two cells must differ.
-  const writerOnly = renderFormatVersionsBlock({
-    ...live,
-    binary: { formatVersion: 1, writes: [1], reads: [] },
-  });
-  assert.match(writerOnly, /\| `1`\s*\| —\s*\|/);
+  // The live declaration is exactly that shape: a writer, still no reader. The
+  // two cells differ, so neither can be a copy of the other.
+  const liveRow = renderFormatVersionsBlock(live)
+    .split("\n")
+    .find((line) => line.includes("`.four` binary package (§79)"));
+  assert.ok(liveRow);
+  assert.match(liveRow, /\| `1`\s*\| —\s*\|/);
   const readerOnly = renderFormatVersionsBlock({
     ...live,
     binary: { formatVersion: 1, writes: [], reads: [1] },
   });
   assert.match(readerOnly, /\| —\s*\| `1`\s*\|/);
-  assert.notEqual(writerOnly, readerOnly);
+  assert.notEqual(readerOnly, renderFormatVersionsBlock(live));
 });
 
 test("the replay row reads its whole range and writes the newest", () => {

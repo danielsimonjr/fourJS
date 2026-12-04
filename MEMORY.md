@@ -35,6 +35,26 @@ scatteringNode` (a decay-0 point light has attenuation exactly 1), so an
   `matrixWorld` even when column lengths match: the emission shader carries
   one voxel world-scale scalar, so the matrix must be a uniform-scale similarity
   (same orthogonality test as sculpt picking).
+- 2026-12-04 — **#1407b `.four` binary writer.** `encodeFourBinaryPackage`
+  lives in `packages/serialization/src/four-binary-writer.ts` and is the only
+  thing that emits a package; the layout is still `docs/guides/four-binary.md`
+  plus `FOUR_BINARY_*`, not a second schema. Four decisions a later packet must
+  not undo: (1) `SCEN` is `encodeSceneDocument`'s UTF-8 bytes, so the container
+  has no schema and cannot validate a scene differently from `.four.json`;
+  (2) the manifest row type (`FourBinaryAssetEntry`) is re-declared here rather
+  than imported from `@fourjs/assets`, because `@fourjs/serialization` may
+  depend on `core`/`math`/`scene` only — the writer emits `url` then `hash` and
+  refuses any other field, so the two cannot drift into different bytes;
+  (3) the writer enforces the reader's rules on the way out — undeclared or
+  duplicate `BLOB` keys and keys past `FOUR_BINARY_MAXIMUM_BLOB_KEY_BYTES` are
+  `INVALID_SCENE_GRAPH`, and an over-budget package is `UNTRUSTED_INPUT_REJECTED`
+  with `{ limitName, limit, observed }`; (4) `FOUR_BINARY_STATUS.writes` is now
+  `[1]` and `reads` stays `[]`, so the generated §90 row shows Writes `1`,
+  Reads `—` — do **not** add `1` to `reads` until #1407c exists, and do not
+  hand-edit that generated block. `tools/generate-compatibility.test.mjs` now
+  forges the Writes cell with `2` and the Reads cell with `1`, both detected.
+  Ledger delta **0**; bound stays **815 of 819**.
+
 - 2026-12-04 — **#1412a named layers → §24 collision filtering (Part of #1412,
   ledger delta 0).** Decision: layer propagation into collision filtering is
   **opt-in per collider** (`Collider.layerFiltering`, default false), not
@@ -153,6 +173,29 @@ scatteringNode` (a decay-0 point light has attenuation exactly 1), so an
   few per cent fails" claim is false (measured 5e-4–1e-3, inside the ~2e-3
   tolerance) — those terms are pinned only grossly; the crossing rows pin
   them at 2.6e-1.
+- 2026-12-04 — **#1408b MDD comparison (Part of #1408, ledger delta 0).** r187
+  `MDDLoader.parse` builds one morph target per authored frame and a
+  `.morphTargetInfluences` `NumberKeyframeTrack` whose value array is the
+  identity matrix (`values[totalFrames * i + i] = 1`). Sampling that clip with
+  an `AnimationMixer` and weighting the morph positions by the influences is
+  exactly what a mesh renders: the `morphtarget_vertex` chunk computes
+  `transformed *= (1 - sum(influences))` before adding the weighted morph
+  offsets when `morphTargetsRelative` is false, and MDD stores absolute
+  positions, so with influence sum 1 the base contributes nothing. Two mixer
+  gotchas the test pins: a plain `Array` works as the root's
+  `morphTargetInfluences` while a `Float32Array` made the Direct binding
+  undefined after `setTime`, and the default `LoopRepeat` wraps a sample at
+  exactly `clip.duration` back to frame 0 — use `LoopOnce` +
+  `clampWhenFinished` to reach the last keyframe. A three-frame two-point
+  cache with times `0`, `0.25` and `1` catches samplers that assume uniform
+  spacing or only the first point. The ~1.2×10⁻⁷ gap on that probe is the
+  test helper writing `influence * morph` into a `Float32Array` with `+=`
+  (one binary32 ulp of ~5/3), not r187's CPU path: `PropertyMixer`
+  (`src/animation/PropertyMixer.js`) uses a `Float64Array` for number
+  tracks, and `Mesh.getVertexPosition` (`src/objects/Mesh.js`) mixes in
+  `Vector3` (JS Number). fourJS therefore keeps the float64 lerp; the
+  helper's float32 store is compared with relative ~1.2e-7. `xyz.test.ts`
+  is untouched. Bound stays **815 of 819** (526 + 289).
 - 2026-12-04 — **#1408a MTL comparison (Part of #1408, ledger delta 0).** r187
   `MTLLoader` keeps every non-colour directive as the raw line remainder, so
   `materialsInfo.<name>.ns` is the string `"32"`; the number appears only when
@@ -6213,4 +6256,6 @@ depthWrite: false` or they cover the receiver in the color pass; and
 - 2026-12-04 — #1409e-1 (BokehShader + DepthLimitedBlurShader per uniform over the #1409e-0 harness, ledger delta 0): the DOF rows feed both engines the _same_ harness textures (fourJS in-engine, r187 via DataTexture copies of the fourJS readback), so the engines' defocus radii are bit-identical — the oracle defocuses from `halfRound(analytic)`, and every harness texel's analytic depth clears the nearest half-float midpoint by ≥3.65e-6 (the 24-bit quantum is 6e-8), which is what makes `half(24-bit depth) == halfRound(analytic)` guaranteed rather than lucky. Measured rasterization fact worth keeping: at 32×32 both engines cover the box's top-corner texels `(11,8)`/`(20,8)` although the analytic centre ray misses them by 0.005 texels — pixel-centre ties at straight polygon edges are engine-defined, so scene-input oracles must keep every tap support ≥0.05 texels from a silhouette (`boundaryMargin` in `addon-scene-dof-expected.mjs`, asserted by `r187-shader-addons-e1.test.mjs`). The bokeh defocus amplifies depth error by ~137 view-space units per depth unit here, so a native pass sampling the _unrounded_ depth attachment defocuses up to half a texel away from an r187 pass reading the half-float copy — `createBokehPass`/`createDepthLimitedBlurPass` now take an optional red-channel `depthTexture` (validated by the graph effect's own input check; a cube/3D texture throws in `validateEffectRenderPass`). r187 gotchas pinned by the e1 test: `ShaderPass` copies `shader.defines` (`DEPTH_PACKING` 0 override works), but `DepthLimitedBlurShader`'s `sampleUvOffsets`/`sampleWeights` uniform arrays are `KERNEL_RADIUS+1` long and the unused index-0 entries must still be populated or the WebGL array upload reads `undefined`. `DataUtils.toHalfFloat` truncates — do not use it to model a render target's f32→f16 write, which rounds to nearest even.
 - 2026-12-04 — #1410a (MSDF atlas + median-of-three text sampling, Part of #1410, ledger delta 0): r187 has **no** core multi-channel SDF text path — troika-three-text is an external package, not three — so the packet's comparison is a renderer-free CPU oracle, not an r187 readback, and no `three/tsl` name is credited. The fwidth-based edge reconstruction's byte values at gradient kinks depend on the derivative quad's measured values, so the browser check pins the sampled median's saturated regions byte-exactly, the rendered contour's ink side wherever the pixel centre sits ≥ 1 texel from the analytic contour (the bilinear stencil dilutes a corner texel's ink, wobbling the reconstructed contour ≤ ~0.35 texel at a 90° vertex), and the corner sentinel pixels; it deliberately does not pin ramp-band bytes. Lesson worth keeping: a per-pixel Playwright `expect` costs ~ms and turned a 3 s spec into 5 min — accumulate violations in plain arrays and assert once per row.
 - 2026-12-04 — #1413a closer (PR #1502): the post-review swallow-band Y cap and neighbour miter override were axis-specific (they only satisfied an upward notch). They are replaced by dropping swallowed vertices whose offset-line intersection leaves the `|d|` band when the surviving vertices' radius-`|d|` disks still meet, then joining through the offset-side circle-circle point (round fans around those vertices). Rotated copies of the challenger's notch and near-180° dent (0°/90°/180°/37° and mirrors) plus 200 seeded convex polygons in both signs of `d` pin that the rule is not Y-up. Ledger stays **815 of 819**. Do not write `Closes #1413`.
+- 2026-12-04 — #1407b closer (#1504): the well-formed-key gate is the complete path, not a patch. Strings UTF-8-encoded outside `JSON.stringify` are `BLOB` keys and `MANI` keys — both gated. `MANI` `url`/`hash` and `SCEN` text are `JSON.stringify` then `TextEncoder`, so a lone surrogate round-trips as `\udXXX` without U+FFFD. `isWellFormedUnicode` refuses a trailing high surrogate and a leading low surrogate, accepts a valid pair, and leaves the empty-string rule on the BLOB empty-key check. Container guards cover manifest / entries / blobs / blob entries (null, numbers, objects, sparse arrays). The three challenger tests from `09aac95ca` pass by `INVALID_SCENE_GRAPH` refusal without weaker assertions. No reader. Ledger stays **815 of 819**.
+- 2026-12-04 — #1407b review (#1504): manifest and `BLOB` keys must be well-formed Unicode — lone surrogates are refused with `INVALID_SCENE_GRAPH` so UTF-8 byte order stays total and wire keys match `MANI`; `blobs` must be an array. Challenger UTF-8-collision determinism test now expects refusal, not silent emission. Ledger delta **0**; bound **815 of 819**.
 - 2026-12-04 — #1413a (`Path.offset`, ledger delta 0): the §51 offset row landed in `packages/geometry/src/path.ts` as `Path.offset(distance, options)` returning a new path of straight segments over the flattening — never a mesh. Semantics worth keeping: the distance is signed **to the right of travel** (§7a), so a CCW ring grows for positive and shrinks for negative — the acceptance's centred unit square at +0.5 is the side-2 miter square. Per vertex the offset either _separates_ (sign of turn agrees with sign of distance; the §58 join fills the gap: miter with the stroke band's `1/cosHalf ≤ miterLimit` ratio, bevel, or a radius-|distance| round fan at sagitta tolerance) or _crosses_ (the contour takes the offset lines' intersection only when that point lies on both finite extents). A swallowed notch — offset walls that would meet off the segments, disks of radius `|d|` at the surviving vertices still overlapping — drops the inner vertices and joins through the offset-side circle-circle intersection (round fans around those vertices when `lineJoin` is `round`). That rule is a function of the two vertices and the signed distance; it must not clamp a coordinate axis. An **open** subpath offsets to the closed ribbon boundary (offset curve + cap + the subpath itself + cap — Clipper's `etOpen*` answer) because a lone offset curve has nowhere for §58's caps to live; butt cuts through the endpoint, square extends by |distance| (the stroke cap's half width), round sweeps the semicircle. Inward offsets past the inradius return the inverted ring the arithmetic describes (a point reflection preserves winding, so nothing warns) — self-crossing cleanup stays with the planar-subdivision pass. Exactness: miter/bevel/trim vertices are exact for axis-aligned/Pythagorean segments at binary-fraction distances; the operation is same-runtime tier overall (`sqrt` normalization, `atan2` sweeps, cos/sin fans). r187 has no `Shape.offset`; the winding anchor is r187 `ShapeUtils.isClockWise` (`area < 0`), imported from `three` (not `three/tsl`) in `path-offset.test.ts`. Browser spec is chromium/WebGL2 only (`PathShape` + `UnlitMaterial`, two probes per join, the bevel-only-cleared corner at (0.9, 0.9) is the discriminating row); the fixture page is bundled from source but the browser resolves `@fourjs/geometry` through `dist`, so a mutation check must rebuild before rerunning (the #1387b trap, re-hit and re-confirmed here).

@@ -17,11 +17,11 @@ specification; until then, entries are grouped by date under **Unreleased**.
   by the world-length step, accumulated back to front over the
   camera-to-exit ray — the same recurrence r187's `VolumetricLightingModel`
   applies. The packed uniform block grew from nine to eleven `vec4`s on both
-  backends,   carrying the step count, the uniform voxel world scale (validated:
+  backends, carrying the step count, the uniform voxel world scale (validated:
   a non-similarity `matrixWorld`, including shear with equal column lengths,
   is refused) and an optional `scattering` tint of exactly three finite
-  channels; and the camera position in voxel
-  space so the march spans the camera and not just the near-plane clip origin.
+  channels, and the camera position in voxel space so the march spans the
+  camera and not just the near-plane clip origin.
 - `tests/browser/fixtures/volume-sampling-graph-page.mjs` compares the native
   march against r187 `VolumeNodeMaterial` (imported from `three/webgpu`) on
   WebGL2 and WebGPU: a unit box of constant density 0.5 with both cameras on
@@ -38,6 +38,60 @@ specification; until then, entries are grouped by date under **Unreleased**.
   `scalar-volume-page.ts` is untouched. Ledger delta 0 —
   `VolumeNodeMaterial` is not a `three/tsl` binding and the documented lower
   bound stays **815 of 819**.
+
+### 2026-12-04 — The `.four` binary package writer
+
+- `@fourjs/serialization` writes §79's binary scene package.
+  `encodeFourBinaryPackage({ document, manifest?, blobs? })` emits the 16-byte
+  little-endian header (`FOUR`, version `1`, zero flags, `headerBytes`, chunk
+  count, `byteLength`), then 8-byte chunk records with no padding: `SCEN` whose
+  payload is exactly `encodeSceneDocument`'s UTF-8 bytes, an optional `MANI`
+  written as canonical JSON with keys in ascending UTF-8 byte order, and one
+  `BLOB` per embedded asset in the same order with a `u16` key-length prefix.
+  `PHYS`, `ANIM` and `REPL` stay reserved. The same input always produces the
+  same bytes, so a checked-in `.four` file is comparable in a review.
+- The writer refuses what its reader must reject: manifest and `BLOB` keys that
+  are not well-formed Unicode (no lone surrogates — otherwise `TextEncoder`
+  would alias distinct keys on the wire), a `blobs` field that is not a dense
+  array, a `BLOB` key the manifest does not declare, a duplicate key, and a key
+  longer than the `u16` prefix are `INVALID_SCENE_GRAPH`; a result past the §96
+  byte or chunk ceiling is `UNTRUSTED_INPUT_REJECTED` naming the limit and the
+  measurement. `MANI` `url`/`hash` and the `SCEN` document go through
+  `JSON.stringify`, so a lone surrogate there is `\udXXX` on the wire, not
+  U+FFFD. `FOUR_BINARY_STATUS.writes` now reads `1`, so
+  `docs/COMPATIBILITY.md`'s generated Writes cell is `1` while Reads stays `—`:
+  no reader exists yet (#1407c). Part of #1407.
+
+### 2026-12-04 — MDD point cache compared with r187 MDDLoader (#1408b)
+
+- `MddAsset.sample` keeps a single float64 lerp of the two bracketing
+  frames. r187's CPU mixer (`PropertyMixer` number tracks in a
+  `Float64Array`, `Mesh.getVertexPosition` in `Vector3`) is that same
+  mix; a `Float32Array` two-term `+=` in a test helper differs by one
+  binary32 ulp (~1.2e-7 relative) and is not the library contract.
+- `packages/assets/tests/mdd-r187.test.mjs` encodes big-endian MDD caches,
+  including a two-frame one-point clip (times `0` and `1`, positions
+  `(0, 0, 0)` then `(2, 0, 0)`) and a three-frame two-point clip with
+  non-uniform times `0`, `0.25` and `1`, parses each with the r187 add-on
+  `MDDLoader` (from `three/addons/loaders/MDDLoader.js`) and with
+  `parseMdd`/`createMddLoader`,
+  and compares the r187 clip duration (`times[times.length - 1]`), the
+  morph-target count, the point count and the stored per-frame morph positions.
+  The comparison then samples r187's clip with its own `AnimationMixer`:
+  `MDDLoader.parse` encodes frame `i` as one morph target and builds a diagonal
+  `.morphTargetInfluences` keyframe track (`values[totalFrames * i + i] = 1`),
+  so linear interpolation between keyframes gives influences `(1 - w, w)` and —
+  because the influence sum is always 1 and `morphTargetsRelative` is false —
+  the rendered position is the influence-weighted mix of the stored absolute
+  morph positions. That agrees with fourJS `sample` at t = 0, t = 0.5 (the real
+  mix `(1, 0, 0)`, asserted different from the t = 0 pose) and t = 1 (the
+  clamp-held last frame `(2, 0, 0)`; the mixer runs `LoopOnce` with
+  `clampWhenFinished` because the default `LoopRepeat` wraps a sample at
+  exactly `clip.duration` back to frame 0).
+- `xyz.test.ts` is untouched — it still covers only the byte-limit behaviour.
+  Ledger delta **0** — the `MDDLoader.js` loader-guide row now records the
+  comparison in `docs/guides/three-loader-modules.md`, and the bound stays
+  **815 of 819**.
 
 ### 2026-12-04 — Multi-channel signed-distance text
 
@@ -441,9 +495,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
   `FOUR_BINARY_MAXIMUM_CHUNKS`, `FOUR_BINARY_SECTION_ORDER`,
   `FOUR_BINARY_RESERVED_SECTION_IDS`, `FOUR_BINARY_SECTION_IDS`,
   `FOUR_BINARY_MAGIC_BYTES`, `isFourBinarySectionId`, `FOUR_BINARY_RULES`, and
-  `FOUR_BINARY_STATUS`. **Nothing writes or reads a package**: the writer is
-  #1407b and the bounded reader #1407c, and this packet only fixes the bytes
-  they must produce and accept.
+  `FOUR_BINARY_STATUS`. **Nothing writes or reads a package** at this point in
+  the log: the writer is #1407b and the bounded reader #1407c, and this packet
+  only fixes the bytes they must produce and accept. (#1407b has since landed —
+  see the writer entry above; the reader is still staged.)
 - `docs/COMPATIBILITY.md`'s §90 format-version table is now a **third generated
   block**. `tools/generate-compatibility.mjs` renders it from
   `SCENE_FORMAT_VERSION`, `FOUR_BINARY_STATUS` and the replay version range, so
