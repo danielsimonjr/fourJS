@@ -60,19 +60,27 @@ head_sha=$(node tools/ci/verified-pr.mjs "$pr_number" danielsimonjr/fourJS) &&
   ```
 
 - `generate-compatibility.mjs` — §90 compatibility-table generator (added 2026-08-07, gap
-  A-26; renderer backends added 2026-09-06, A-26 follow-up). Rebuilds the solver-adapter
-  and renderer-backend blocks of `docs/COMPATIBILITY.md` between their generated-block
-  markers from **live** capability declarations (imports each built `dist/`, constructs
+  A-26; renderer backends added 2026-09-06, A-26 follow-up; document format versions
+  added 2026-12-04, #1407a). Rebuilds the solver-adapter,
+  renderer-backend and format-version blocks of `docs/COMPATIBILITY.md` between their
+  generated-block markers from **live** declarations (imports each built `dist/`, constructs
   the adapter or renderer, reads `capabilities`; probes
   `SolverBodyAccess`/`SolverJointAccess` structurally against `@fourjs/physics`'s emitted
   declarations; parses `RendererCapabilities` members from `@fourjs/render`'s emitted
-  `renderer.d.ts`). Requires a built tree. Adding an adapter or renderer package adds a
-  column with no tool edit.
+  `renderer.d.ts`; reads `SCENE_FORMAT_VERSION`, `FOUR_BINARY_STATUS` and the replay version
+  range from their shipped barrels). Requires a built tree. Adding an adapter or renderer
+  package adds a column with no tool edit, and a writer or reader landing for the `.four`
+  package flips a `—` in the format table because the cell is `FOUR_BINARY_STATUS`'s list,
+  not a transcription.
 
   ```sh
-  bun run check-compat                # CI gate — fails if the committed doc drifted
+  bun run check-compat                # CI gate — doc drift AND generator tests
   node tools/generate-compatibility.mjs   # regenerate in place after an adapter change
+  node --test tools/generate-compatibility.test.mjs   # the format block alone
   ```
+
+  The format block is rendered by `tools/docs/compatibility-formats.mjs`, which is pure so
+  the test can compare a hand-edited row against the regenerated one without writing a file.
 
 - `render-guides.mjs` — Pages HTML for `docs/guides/*.md` (added 2026-09-06). Pages
   serves files and does not render Markdown, so the docs workflow runs this at
