@@ -8,6 +8,31 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-04 — One shared fract(sin(dot)) hash helper across render and materials (#1517)
+
+- `shaderCoordinateRandom` in `@fourjs/materials` now takes an explicit
+  variant: `"modPi"` (default, unchanged — r187 `common.glsl.js` `rand()`,
+  which folds the sine argument with `mod(·, π)`) or `"plain"` (r187
+  `HalftoneShader`/`DigitalGlitchShader` style, which hashes the raw dot
+  product). The two variants disagree wherever the folded argument crosses an
+  odd multiple of π, so the variant is part of the call site's contract.
+- The six render passes that inlined the hash now call the shared helper:
+  `createTriangleBlurEffect` (modπ), `createOpticalBokehPass` (modπ, both
+  dither offsets), `createScalableObscurancePasses` (modπ), `FilmPass` (modπ),
+  `createRgbHalftonePasses` (plain, all five scattered corners) and
+  `GlitchPass` (plain). Generated graphs are node-for-node identical; no pass
+  changes value.
+- Byte-for-byte whole-chain float64 pins live in
+  `packages/render/tests/hash-chain-pins.test.ts` (operands evaluated from
+  graph leaves; literals captured on pre-refactor `main`).
+  `hash-pins.test.ts` is structural only (variant fold and consumer wiring).
+  `shader-hash-pin.test.ts` / `shader-hash-contract.test.ts` pin the helper
+  and its `"modPi"` default. No tolerance; swapping a variant or an upstream
+  operand fails. Parity ledger stays at 815 of 819 (delta 0).
+- CPU hashes in `@fourjs/geometry` (`skyscraper.ts`) and `fourJS`
+  (`city-*.ts`, `skyscraper*.ts`) reuse the same constants in different
+  formulas and are deliberately untouched.
+
 ### 2026-12-04 — `.four` binary closer: stale MANI bytes and duplicate-key scan (#1407c)
 
 - `encodeFourBinaryPackage` re-emits `manifestPayloadBytes` only when the live

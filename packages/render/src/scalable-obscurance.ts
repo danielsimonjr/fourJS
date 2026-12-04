@@ -1,5 +1,6 @@
 import {
   ShaderGraphBuilder,
+  shaderCoordinateRandom,
   type ShaderExpression,
   type ShaderGraph,
 } from "@fourjs/materials";
@@ -65,14 +66,9 @@ function obscurance(mapped: boolean, composite: boolean): ShaderGraph {
     intensity = p.swizzle("w");
   const valid = (d: ShaderExpression) =>
     b.constant(0.000001).step(d.subtract(b.uniform("clear", "float")).abs());
-  const angle = uv
-    .add(b.uniform("seed", "float"))
-    .dot([12.9898, 78.233])
-    .mod(Math.PI)
-    .sin()
-    .multiply(43758.5453)
-    .fract()
-    .multiply(2 * Math.PI);
+  const angle = shaderCoordinateRandom(
+    uv.add(b.uniform("seed", "float")),
+  ).multiply(2 * Math.PI);
   const radius = b.uniform("radiusStep", "vec2");
   let sum = b.constant(0),
     count = b.constant(0),
